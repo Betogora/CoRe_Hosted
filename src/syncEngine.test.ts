@@ -144,6 +144,64 @@ test("manual sync pulls cloud deltas even when the outbox is empty", async () =>
   assert.equal(result.syncStatus.status, "saved");
 });
 
+function prefilledOutbox(mutations: any[]) {
+  const storage = createMemoryStorage();
+  storage.setItem("outbox", JSON.stringify(mutations.map((mutation) => ({ userId: "user-1", deviceId: device.id, table: null, entityId: null, baseRevision: null, payload: {}, createdAt: "2026-07-09T09:00:00.000Z", flushedAt: null, retryCount: 0, ...mutation }))));
+  return createTestOutbox(storage);
+}
+
+const noteMutations = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `note-${String(index).padStart(4, "0")}`, type: SYNC_MUTATION_TYPES.entityMutation, entityId: `note-${index}`, payload: { table: "notes", entity: { id: `note-${index}` } } }));
+
+test("a large outbox goes out in slices, each confirmed locally before the next is sent", async () => {
+  const outbox = prefilledOutbox(noteMutations(2_500));
+  const pendingBeforeSlice: number[] = [];
+  const engine = createTestEngine({
+    adapter: acknowledgingAdapter((mutations) => { pendingBeforeSlice.push(outbox.count()); assert.equal(mutations.length <= 1_000, true); }),
+    outbox,
+    device,
+  });
+
+  const result = await engine.syncNow();
+
+  assert.deepEqual(pendingBeforeSlice, [2_500, 1_500, 500]);
+  assert.equal(outbox.count(), 0);
+  assert.equal(result.syncStatus.status, "saved");
+});
+
+test("a take-back waits when its answer failed in an earlier slice", async () => {
+  const outbox = prefilledOutbox([
+    ...noteMutations(999),
+    { id: "review_event-a", type: SYNC_MUTATION_TYPES.reviewAtomic, payload: { event: { id: "event-a" } } },
+    { id: "review_undo_event-a", type: SYNC_MUTATION_TYPES.reviewUndo, payload: { event: { id: "event-a" } } },
+  ]);
+  const sent: string[] = [];
+  const engine = createTestEngine({
+    adapter: {
+      async registerDevice() {},
+      async applyMutationBatch(mutations: any[]) {
+        sent.push(...mutations.map((mutation) => mutation.id));
+        const failed = mutations.filter((mutation) => mutation.id === "review_event-a").map((mutation) => mutation.id);
+        return {
+          acknowledgedMutationIds: mutations.map((mutation) => mutation.id).filter((id) => !failed.includes(id)),
+          failedMutationIds: failed,
+          failures: failed.map((mutationId) => ({ mutationId, error: new Error("offline") })),
+          conflicts: [],
+        };
+      },
+    },
+    outbox,
+    device,
+    setTimer: () => 1,
+    clearTimer: () => undefined,
+  });
+
+  const result = await engine.syncNow();
+  assert.equal(result.deferred, true);
+
+  assert.equal(sent.includes("review_undo_event-a"), false);
+  assert.deepEqual(outbox.listPending().map((mutation) => mutation.id).sort(), ["review_event-a", "review_undo_event-a"]);
+});
+
 test("after sending, conflicts are listed alongside the pull and stored once it applied", async () => {
   const order: string[] = [];
   let finishPull!: () => void;

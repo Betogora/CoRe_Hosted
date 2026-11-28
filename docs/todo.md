@@ -35,19 +35,9 @@ Reihenfolge: A7 und T5 nach Bedarf.
 
 - [ ] **A7 – Große Datenmengen und Editoren:** je Punkt ein eigener
       Commit, jeder mit eigener Messung zuerst.
-  - Upload nach großen Importen (ergänzt „Erste Synchronisation großer
-    Konten“, die den Download betrifft): Der Start lädt die ganze Outbox
-    per `getAll()`, der Flush sendet einen Batch mit `select *` zur
-    Existenzprüfung, Inserts nacheinander mit `.select("*")` und
-    bestätigt lokal erst am Ende (`src/indexedDbOutbox.ts:34,110`,
-    `src/indexedDbImportCommit.ts:101-108,253-255,294-297`,
-    `src/syncEngine.ts:505-528`, `src/cloudRevisionedWrites.ts:298-306,416`).
-    In Scheiben senden und je Scheibe bestätigen, Existenz nur über
-    `id, revision`, Inserts mit `CLOUD_WRITE_CONCURRENCY`. Löschreihenfolge
-    und „Insert bleibt Insert“ gelten weiter.
-  - Bestätigungen lesen je Zeile einzeln
-    (`src/indexedDbCoreRepository.ts:748-791`); bündeln wie in
-    `writeNoteGraphs`.
+  - Der Start lädt die ganze Outbox samt Nutzlast per `getAll()`
+    (`src/indexedDbCoreRepository.ts:103`); nach großen Importen hält er
+    sie bis zum Upload im Speicher.
   - Cloud-Medien: `resolveMedia` (`src/mediaStore.ts:119-128,256-286`)
     lädt fehlende Dateien je Sitzung neu und öffnet die Datenbank je
     Datei. Geladene Blobs ungepinnt speichern (`evictUnpinnedMedia` räumt

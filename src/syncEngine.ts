@@ -160,6 +160,8 @@ interface SyncFlushResult {
   retryScheduled?: boolean;
 }
 
+const SYNC_SLICE_SIZE = 1_000;
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -516,27 +518,40 @@ export function createSyncEngine({
         let batchFailure: unknown = null;
         const remaining = orderMutationBatch(batch);
         if (remaining.length > 0 && adapter.applyMutationBatch) {
-          try {
-            const batchResult = await adapter.applyMutationBatch(remaining, { deviceId: syncDevice.id, flushedAt: result.flushedAt });
-            result.conflicts = batchResult?.conflicts ?? [];
-            const remainingIds = new Set(remaining.map((mutation) => mutation.id));
-            const acknowledgedMutationIds = (batchResult?.acknowledgedMutationIds ?? []).filter((id: string) => remainingIds.has(id));
-            if (acknowledgedMutationIds.length > 0 && batchResult?.persistedRows?.length > 0) {
-              await persistMutationAcknowledgements?.(batchResult.persistedRows);
+          // Each slice is confirmed locally before the next is sent, so an interrupted large upload keeps its progress.
+          const failedIds = new Set<string>();
+          for (let start = 0; start < remaining.length; start += SYNC_SLICE_SIZE) {
+            // A take-back whose answer failed in an earlier slice waits with it.
+            const waiting = remaining.slice(start, start + SYNC_SLICE_SIZE).filter((mutation) => mutation.type === SYNC_MUTATION_TYPES.reviewUndo && failedIds.has(`review_${mutation.payload?.event?.id}`));
+            if (waiting.length) {
+              const retry = createRetryableMutationError();
+              outbox.markFailed(waiting.map((mutation) => mutation.id), retry);
+              batchFailure ??= retry;
             }
-            const failedMutationIds = (batchResult?.failedMutationIds ?? []).filter((id: string) => remainingIds.has(id));
-            outbox.markFlushed(acknowledgedMutationIds, result.flushedAt);
-            outbox.remove(acknowledgedMutationIds);
-            outbox.markFailed(failedMutationIds, new Error("Mutation konnte nicht synchronisiert werden."));
-            if (failedMutationIds.length > 0) {
-              const failureErrors = (batchResult?.failures ?? [])
-                .filter((failure: { mutationId?: string; error?: unknown } | null) => failedMutationIds.includes(failure?.mutationId) && failure?.error)
-                .map((failure: { error: unknown }) => failure.error);
-              batchFailure = failureErrors.find((error: unknown) => !isSyncConflictError(error)) ?? null;
+            const slice = remaining.slice(start, start + SYNC_SLICE_SIZE).filter((mutation) => !waiting.includes(mutation));
+            try {
+              const batchResult = await adapter.applyMutationBatch(slice, { deviceId: syncDevice.id, flushedAt: result.flushedAt });
+              const sliceIds = new Set(slice.map((mutation) => mutation.id));
+              const acknowledgedMutationIds = (batchResult?.acknowledgedMutationIds ?? []).filter((id: string) => sliceIds.has(id));
+              if (acknowledgedMutationIds.length > 0 && batchResult?.persistedRows?.length > 0) {
+                await persistMutationAcknowledgements?.(batchResult.persistedRows);
+              }
+              const failedMutationIds = (batchResult?.failedMutationIds ?? []).filter((id: string) => sliceIds.has(id));
+              outbox.markFlushed(acknowledgedMutationIds, result.flushedAt);
+              outbox.remove(acknowledgedMutationIds);
+              outbox.markFailed(failedMutationIds, new Error("Mutation konnte nicht synchronisiert werden."));
+              for (const id of failedMutationIds) failedIds.add(id);
+              if (failedMutationIds.length > 0) {
+                const failureErrors = (batchResult?.failures ?? [])
+                  .filter((failure: { mutationId?: string; error?: unknown } | null) => failedMutationIds.includes(failure?.mutationId) && failure?.error)
+                  .map((failure: { error: unknown }) => failure.error);
+                batchFailure ??= failureErrors.find((error: unknown) => !isSyncConflictError(error)) ?? null;
+              }
+            } catch (error) {
+              outbox.markFailed(slice.map((mutation) => mutation.id), error);
+              throw error;
             }
-          } catch (error) {
-            outbox.markFailed(remaining.map((mutation) => mutation.id), error);
-            throw error;
+            if (start + SYNC_SLICE_SIZE < remaining.length) await outbox.flushPersistence?.();
           }
         } else if (remaining.length > 0) {
           batchFailure = new Error("Sync-Adapter unterstützt diese Mutation nicht.");
