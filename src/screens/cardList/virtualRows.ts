@@ -29,7 +29,7 @@ export function visibleRange(offsets: Float64Array, top: number, bottom: number)
 }
 
 /**
- * @internal Measured row heights; an unmeasured row assumes the first height measured for its estimate, so rows
+ * Measured row heights; an unmeasured row assumes the first height measured for its estimate, so rows
  * that all differ from the estimate the same way recompute the offsets once instead of on every scroll.
  */
 export function createRowHeights(tolerance: number) {
