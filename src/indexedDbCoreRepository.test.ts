@@ -266,6 +266,26 @@ test("das Zurücknehmen einer Bewertung entfernt das Ereignis und stellt Lernsta
   repository.close();
 });
 
+test("eine zweimal bestätigte Karte behält den Lernstand der ersten Bestätigung und die Revision der zweiten", async () => {
+  const initialState = workspaceState(2);
+  const repository = await openRepository(initialState);
+  const result = answerVariant(initialState.decks[0], "card-0", null, "good", { now: "2026-08-20T08:00:00.000Z" });
+
+  await repository.persistMutationAcknowledgements([
+    { table: "cards", row: { id: "card-0", updated_at: result.updatedCard.updatedAt, deleted_at: null }, entity: result.updatedCard },
+    { table: "cards", row: { id: "card-0", revision: 4, updated_at: result.updatedCard.updatedAt, deleted_at: null, updated_by_device_id: "device-b" } },
+    { table: "cards", row: { id: "card-1", revision: 3, updated_at: result.updatedCard.updatedAt, deleted_at: null, updated_by_device_id: "device-b" } },
+  ]);
+
+  const [answered, other] = await Promise.all([repository.loadCardBody("card-0"), repository.loadCardBody("card-1")]);
+  assert.deepEqual(answered?.card.study, result.updatedCard.study);
+  assert.equal(answered?.card.revision, 4);
+  assert.equal(other?.card.revision, 3);
+  const catalog = (await repository.listCatalogPage("deck-idb")).items;
+  assert.deepEqual(catalog.map((entry) => [entry.id, entry.bodyRevision]).sort(), [["card-0", 4], ["card-1", 3]]);
+  repository.close();
+});
+
 test("eine Rücknahme folgt ihrer Bewertung auch bei vorauslaufender Simulationsuhr", async () => {
   const initialState = workspaceState(1);
   const repository = await openRepository(initialState);
