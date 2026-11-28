@@ -54,8 +54,6 @@ Reihenfolge: A7 und T5 nach Bedarf.
     `sessionStorage`-Schreiben je Taste (`src/ui/RichTextEditor.tsx:46-64,179,348-357`,
     `src/manualCreationDraft.ts:79-90`). Pässe auf bereits bereinigtem
     Text sparen, Entwurf entprellen und bei `pagehide` spülen.
-  - Stapelauswahl baut alle Optionen auch geschlossen
-    (`src/ui/selectUi.tsx:371-378,447-470`); erst bei `open` erzeugen.
 
 ### Tests
 

@@ -444,7 +444,8 @@ export const DeckSelect = forwardRef<HTMLButtonElement, DeckSelectProps>(functio
             {specialOption.value === value ? OPTION_CHECK : null}
           </button>
         ) : null}
-        {visibleRows.map((row) => {
+        {/* Closed, the content is not mounted; its options are built only when they show. */}
+        {open && visibleRows.map((row) => {
           const visibleDepth = getVisibleDeckDepth(row.depth);
           const selected = row.deck.id === value;
           return (
@@ -542,7 +543,7 @@ export function DeckMultiSelect({ decks, value, onValueChange }: DeckMultiSelect
           {value === "all" ? OPTION_CHECK : null}
         </button>
         <div aria-hidden="true" className="core-menu-separator" />
-        {visibleRows.map((row) => {
+        {open && visibleRows.map((row) => {
           const inherited = hasDeckAncestor(parentByDeckId, row.deck.id, selectedDeckIds);
           const checked = selectedDeckIds.has(row.deck.id) || inherited;
           const visibleDepth = getVisibleDeckDepth(row.depth);
