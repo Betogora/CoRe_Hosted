@@ -47,9 +47,6 @@ Reihenfolge: A7 und T5 nach Bedarf.
     (`src/screens/DeckMindMapsPanel.tsx:64,132,266-274,378,427-440`).
     Viewport während der Geste per Ref setzen, Bühne memoisieren.
     Autospeichern, Undo und Gestenabbruch bleiben.
-  - Kartenliste: `rowOffsets` läuft bei abweichender Zeilenhöhe über alle
-    Treffer (`src/screens/cardList/virtualRows.ts:4-8,58-62,93-109`); erste
-    gemessene Höhe als Schätzwert nehmen.
   - Rich-Text-Editor: drei bis vier xss-Pässe und ein synchrones
     `sessionStorage`-Schreiben je Taste (`src/ui/RichTextEditor.tsx:46-64,179,348-357`,
     `src/manualCreationDraft.ts:79-90`). Pässe auf bereits bereinigtem
