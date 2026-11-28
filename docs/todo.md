@@ -42,11 +42,6 @@ Reihenfolge: A7 und T5 nach Bedarf.
     lädt fehlende Dateien je Sitzung neu und öffnet die Datenbank je
     Datei. Geladene Blobs ungepinnt speichern (`evictUnpinnedMedia` räumt
     sie ab), eine Transaktion je Kartenmenge.
-  - Mindmap: Jede Zeigerbewegung rendert die ganze Fläche, der Stift
-    kopiert je Bewegung alle Punkte
-    (`src/screens/DeckMindMapsPanel.tsx:64,132,266-274,378,427-440`).
-    Viewport während der Geste per Ref setzen, Bühne memoisieren.
-    Autospeichern, Undo und Gestenabbruch bleiben.
   - Rich-Text-Editor: drei bis vier xss-Pässe und ein synchrones
     `sessionStorage`-Schreiben je Taste (`src/ui/RichTextEditor.tsx:46-64,179,348-357`,
     `src/manualCreationDraft.ts:79-90`). Pässe auf bereits bereinigtem
