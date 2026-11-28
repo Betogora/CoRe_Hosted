@@ -435,3 +435,32 @@ test("die Medienfreigabe fragt höchstens täglich, nach einer vollen Seite sofo
   await store.releaseUnreferencedMedia();
   assert.equal(lists, 4);
 });
+
+test("eine aus der Cloud geladene Datei bleibt ungepinnt lokal, eine manipulierte nicht", async () => {
+  const indexedDB = new IDBFactory();
+  let signs = 0, fetches = 0;
+  let body = new Uint8Array([1, 2, 3, 4]);
+  const store = createAccountMediaStore({
+    client: signingClient(LOCAL_URL, () => { signs += 1; }),
+    supabaseUrl: LOCAL_URL,
+    userId: "cloud-cache-user",
+    indexedDB,
+    fetchImpl: async () => { fetches += 1; return new Response(body, { headers: { "content-type": "image/png" } }); },
+  });
+  const settled = async () => { for (let index = 0; index < 50; index += 1) await new Promise((resolve) => setImmediate(resolve)); };
+
+  body = new Uint8Array([9, 9, 9, 9]);
+  (await store.resolveMedia({ "offline.png": BYTES_SHA1 })).revoke();
+  await settled();
+  (await store.resolveMedia({ "offline.png": BYTES_SHA1 })).revoke();
+  assert.equal(fetches, 2, "eine Datei mit falscher Prüfsumme wird nicht übernommen");
+
+  body = new Uint8Array([1, 2, 3, 4]);
+  (await store.resolveMedia({ "offline.png": BYTES_SHA1 })).revoke();
+  await settled();
+  const again = await store.resolveMedia({ "offline.png": BYTES_SHA1 });
+  assert.equal(fetches, 3);
+  assert.equal(signs, 3, "die zweite Anzeige signiert und lädt nichts");
+  assert.ok(again.urls["offline.png"]);
+  again.revoke();
+});

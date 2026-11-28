@@ -29,23 +29,7 @@ Für alle Pakete gilt:
 - Unverändert lassen: `quality` (rund 50 s, Engpass Typecheck samt knip),
   Modultests (179 Dateien in 12 s) und RLS (21 Fälle in 6 s).
 
-Reihenfolge: A7 und T5 nach Bedarf.
-
-### App
-
-- [ ] **A7 – Große Datenmengen und Editoren:** je Punkt ein eigener
-      Commit, jeder mit eigener Messung zuerst.
-  - Der Start lädt die ganze Outbox samt Nutzlast per `getAll()`
-    (`src/indexedDbCoreRepository.ts:103`); nach großen Importen hält er
-    sie bis zum Upload im Speicher.
-  - Cloud-Medien: `resolveMedia` (`src/mediaStore.ts:119-128,256-286`)
-    lädt fehlende Dateien je Sitzung neu und öffnet die Datenbank je
-    Datei. Geladene Blobs ungepinnt speichern (`evictUnpinnedMedia` räumt
-    sie ab), eine Transaktion je Kartenmenge.
-  - Rich-Text-Editor: drei bis vier xss-Pässe und ein synchrones
-    `sessionStorage`-Schreiben je Taste (`src/ui/RichTextEditor.tsx:46-64,179,348-357`,
-    `src/manualCreationDraft.ts:79-90`). Pässe auf bereits bereinigtem
-    Text sparen, Entwurf entprellen und bei `pagehide` spülen.
+Reihenfolge: T5 nach Bedarf.
 
 ### Tests
 
