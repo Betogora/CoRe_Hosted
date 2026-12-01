@@ -1,4 +1,5 @@
 import { readFileSync, realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, searchForWorkspaceRoot, type HtmlTagDescriptor, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -131,6 +132,27 @@ export function resolveReleaseInfo({ version = packageJson.version } = {}) {
   return { version };
 }
 
+/**
+ * `docs/*.html` are self-contained bundles from `docs:build`; Vite's HTML transform would re-process their inlined
+ * styles and scripts (about 5 MB) on every request, which cost the catalog tests one to four seconds per page.
+ */
+function serveBuiltDocs(): Plugin {
+  return {
+    name: "core-built-docs",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split("?")[0] ?? "";
+        if (!/^\/docs\/[\w-]+\.html$/.test(path)) { next(); return; }
+        readFile(fileURLToPath(new URL(`.${path}`, import.meta.url))).then((html) => {
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          res.end(html);
+        }, () => next());
+      });
+    },
+  };
+}
+
 function localAiRoutes(): Plugin {
   return {
     name: "core-local-ai-routes",
@@ -171,7 +193,7 @@ export default defineConfig({
   define: {
     __CORE_RELEASE_INFO__: JSON.stringify(resolveReleaseInfo()),
   },
-  plugins: [react(), preloadSessionClient(), listFeatureChunks(), listBuildAssets(), localAiRoutes()],
+  plugins: [react(), preloadSessionClient(), listFeatureChunks(), listBuildAssets(), serveBuiltDocs(), localAiRoutes()],
   resolve: {
     // CoRe uses no Realtime channels; the stub keeps the WebSocket client (about 15 KiB gzip) out of the start graph.
     alias: [{ find: /^@supabase\/realtime-js$/, replacement: fileURLToPath(new URL("./src/supabaseRealtimeStub.ts", import.meta.url)) }],

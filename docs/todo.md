@@ -10,42 +10,6 @@ laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
 externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs.
 „Später“ ist geparkt.
 
-## P6: Performance und Testlaufzeit
-
-Analyse vom 2026-11-26 auf Commit `1f304798`; läuft unabhängig von P5.
-Zeilenangaben gelten für diesen Stand. Gemessen sind Bundle,
-Production-Header und CI-Zeiten. Alles zu Start, Sync und Rendering stammt
-aus Code-Lektüre: Der Mechanismus ist belegt, die Zeitersparnis geschätzt.
-Solche Pakete beginnen deshalb mit ihrer Messung (Schritt 0).
-
-Für alle Pakete gilt:
-
-- Alle Pakete entstehen auf einem gemeinsamen Branch, je Paket ein Commit,
-  dessen Nachricht die Kennzahl vorher und nachher nennt; gemergt wird
-  gemeinsam über einen Pull Request.
-- Der Branch berührt Service Worker und Chunking, später auch Bootstrap
-  und Sync: vor dem gemeinsamen Merge
-  `gh workflow run weekly-performance.yml --ref <branch>`.
-- Unverändert lassen: `quality` (rund 50 s, Engpass Typecheck samt knip),
-  Modultests (179 Dateien in 12 s) und RLS (21 Fälle in 6 s).
-
-Reihenfolge: T5 nach Bedarf.
-
-### Tests
-
-- [ ] **T5 – Erst messen, dann entscheiden:**
-  - Production-Build mit `vite preview` statt Dev-Server für die
-    Supabase-Suite (rund 240 Kaltstarts laden 312 ungebündelte Module;
-    möglich 60 bis 100 s). Im Build registriert sich der Service Worker;
-    `auth-resilience` und das Beta-Artefakt bräuchten eigene Builds.
-  - `docs/ui-elements.html` (5,1 MB) läuft bei jedem der 131 Seitenaufrufe
-    durch `transformIndexHtml` und PostCSS. Erst mit `curl -w
-    "%{time_total}"` auf `?preview=screens` messen.
-  - `gate:push` läuft je Pull Request viermal (CI am PR, Vercel-Preview,
-    CI auf `main`, Vercel-Production). Der Lauf auf `main` wäre
-    verzichtbar, wenn der Branch-Schutz aktuelle Branches verlangt; nicht
-    geprüft.
-
 ## Offene Nachweise
 
 Abnahmen gebauter Funktionen; sie brauchen echte Geräte oder Daten, keinen
