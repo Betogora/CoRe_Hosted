@@ -29,43 +29,7 @@ Für alle Pakete gilt:
 - Unverändert lassen: `quality` (rund 50 s, Engpass Typecheck samt knip),
   Modultests (179 Dateien in 12 s) und RLS (21 Fälle in 6 s).
 
-Reihenfolge: A7 und T5 nach Bedarf.
-
-### App
-
-- [ ] **A7 – Große Datenmengen und Editoren:** je Punkt ein eigener
-      Commit, jeder mit eigener Messung zuerst.
-  - Upload nach großen Importen (ergänzt „Erste Synchronisation großer
-    Konten“, die den Download betrifft): Der Start lädt die ganze Outbox
-    per `getAll()`, der Flush sendet einen Batch mit `select *` zur
-    Existenzprüfung, Inserts nacheinander mit `.select("*")` und
-    bestätigt lokal erst am Ende (`src/indexedDbOutbox.ts:34,110`,
-    `src/indexedDbImportCommit.ts:101-108,253-255,294-297`,
-    `src/syncEngine.ts:505-528`, `src/cloudRevisionedWrites.ts:298-306,416`).
-    In Scheiben senden und je Scheibe bestätigen, Existenz nur über
-    `id, revision`, Inserts mit `CLOUD_WRITE_CONCURRENCY`. Löschreihenfolge
-    und „Insert bleibt Insert“ gelten weiter.
-  - Bestätigungen lesen je Zeile einzeln
-    (`src/indexedDbCoreRepository.ts:748-791`); bündeln wie in
-    `writeNoteGraphs`.
-  - Cloud-Medien: `resolveMedia` (`src/mediaStore.ts:119-128,256-286`)
-    lädt fehlende Dateien je Sitzung neu und öffnet die Datenbank je
-    Datei. Geladene Blobs ungepinnt speichern (`evictUnpinnedMedia` räumt
-    sie ab), eine Transaktion je Kartenmenge.
-  - Mindmap: Jede Zeigerbewegung rendert die ganze Fläche, der Stift
-    kopiert je Bewegung alle Punkte
-    (`src/screens/DeckMindMapsPanel.tsx:64,132,266-274,378,427-440`).
-    Viewport während der Geste per Ref setzen, Bühne memoisieren.
-    Autospeichern, Undo und Gestenabbruch bleiben.
-  - Kartenliste: `rowOffsets` läuft bei abweichender Zeilenhöhe über alle
-    Treffer (`src/screens/cardList/virtualRows.ts:4-8,58-62,93-109`); erste
-    gemessene Höhe als Schätzwert nehmen.
-  - Rich-Text-Editor: drei bis vier xss-Pässe und ein synchrones
-    `sessionStorage`-Schreiben je Taste (`src/ui/RichTextEditor.tsx:46-64,179,348-357`,
-    `src/manualCreationDraft.ts:79-90`). Pässe auf bereits bereinigtem
-    Text sparen, Entwurf entprellen und bei `pagehide` spülen.
-  - Stapelauswahl baut alle Optionen auch geschlossen
-    (`src/ui/selectUi.tsx:371-378,447-470`); erst bei `open` erzeugen.
+Reihenfolge: T5 nach Bedarf.
 
 ### Tests
 

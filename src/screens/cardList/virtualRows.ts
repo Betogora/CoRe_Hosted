@@ -28,6 +28,26 @@ export function visibleRange(offsets: Float64Array, top: number, bottom: number)
   return { start, end: Math.max(start, low) };
 }
 
+/**
+ * Measured row heights; an unmeasured row assumes the first height measured for its estimate, so rows
+ * that all differ from the estimate the same way recompute the offsets once instead of on every scroll.
+ */
+export function createRowHeights(tolerance: number) {
+  const sizes = new Map<string, number>();
+  const calibrated = new Map<number, number>();
+  const assumed = (key: string, estimate: number) => sizes.get(key) ?? calibrated.get(estimate) ?? estimate;
+  return {
+    assumed,
+    /** `true` when the offsets must be recomputed. */
+    record(key: string, estimate: number, height: number) {
+      if (height <= 0 || Math.abs(assumed(key, estimate) - height) <= tolerance) return false;
+      sizes.set(key, height);
+      if (!calibrated.has(estimate)) calibrated.set(estimate, height);
+      return true;
+    },
+  };
+}
+
 function scrollParent(element: HTMLElement): HTMLElement | null {
   for (let parent = element.parentElement; parent; parent = parent.parentElement) {
     const { overflowY } = getComputedStyle(parent);
@@ -52,13 +72,13 @@ export function useVirtualRows({ count, keyAt, estimate, overscan = 800 }: {
   overscan?: number;
 }) {
   const listRef = React.useRef<HTMLElement | null>(null);
-  const sizes = React.useRef(new Map<string, number>());
+  const heights = React.useRef(createRowHeights(MEASURE_TOLERANCE_PX)).current;
   const [measureVersion, setMeasureVersion] = React.useState(0);
   const [viewport, setViewport] = React.useState(INITIAL_VIEWPORT);
   const offsets = React.useMemo(
-    () => rowOffsets(count, (index) => sizes.current.get(keyAt(index)) ?? estimate(index)),
-    // measureVersion stands for the measured sizes, which live in a ref.
-    [count, estimate, keyAt, measureVersion],
+    () => rowOffsets(count, (index) => heights.assumed(keyAt(index), estimate(index))),
+    // measureVersion stands for the measured heights, which live in a ref.
+    [count, estimate, heights, keyAt, measureVersion],
   );
 
   React.useLayoutEffect(() => {
@@ -97,13 +117,7 @@ export function useVirtualRows({ count, keyAt, estimate, overscan = 800 }: {
     list.querySelectorAll<HTMLElement>("[data-virtual-key]").forEach((row, position) => {
       const index = renderedStart.current + position;
       if (index >= count) return;
-      const key = row.dataset.virtualKey!;
-      const height = row.getBoundingClientRect().height;
-      const assumed = sizes.current.get(key) ?? estimate(index);
-      if (height > 0 && Math.abs(assumed - height) > MEASURE_TOLERANCE_PX) {
-        sizes.current.set(key, height);
-        changed = true;
-      }
+      if (heights.record(row.dataset.virtualKey!, estimate(index), row.getBoundingClientRect().height)) changed = true;
     });
     if (changed) setMeasureVersion((version) => version + 1);
   });
