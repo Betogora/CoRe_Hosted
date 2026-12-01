@@ -751,41 +751,41 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
         if (!relevant.length) return;
         const transaction = database.transaction([STORE.decks, STORE.notes, STORE.cards, STORE.variants, STORE.cardCatalog, STORE.bodyResidency, STORE.deckStudySummaries, STORE.syncMetadata], "readwrite");
         const touchedCards = new Set<string>();
+        const storeFor = (table: string) => transaction.objectStore(({ decks: STORE.decks, notes: STORE.notes, cards: STORE.cards, card_variants: STORE.variants } as Record<string, string>)[table]);
+        const keyOf = (table: string, id: string) => `${table}\u0000${id}`;
+        // Read at once; a row acknowledged twice continues from what the first acknowledgement stored.
+        const stored = new Map<string, any>(await Promise.all(relevant.map(async ({ table, row }) => [keyOf(table, row.id), await requestResult<any>(storeFor(table).get(row.id))] as const)));
         for (const { table, row, entity } of relevant) {
-          const storeName = ({ decks: STORE.decks, notes: STORE.notes, cards: STORE.cards, card_variants: STORE.variants } as Record<string, string>)[table];
-          const store = transaction.objectStore(storeName);
-          const current = await requestResult<any>(store.get(row.id));
+          const current = stored.get(keyOf(table, row.id));
           if (!current) continue;
           const pending = pendingEntityMutation(table, row.id);
           if (pending && (Boolean((pending.payload as any)?.tombstone) !== Boolean(row.deleted_at) || pending.type === "review-undo" && Date.parse(row.updated_at) !== Date.parse((pending.payload as any)?.[table === "cards" ? "card" : "variant"]?.updatedAt))) continue;
-          if (table === "cards" && entity) {
-            store.put(cardRecord({ ...entity, variants: [] }));
-            touchedCards.add(row.id);
-            continue;
-          }
-          store.put({
+          const next = table === "cards" && entity ? cardRecord({ ...entity, variants: [] }) : {
             ...current,
             revision: Number(row.revision ?? current.revision ?? 1),
             ...(table === "decks" ? {} : { updatedAt: row.updated_at ?? current.updatedAt }),
             deletedAt: row.deleted_at ?? current.deletedAt ?? null,
             updatedByDeviceId: row.updated_by_device_id ?? current.updatedByDeviceId ?? null,
-          });
-          if (table === "cards") touchedCards.add(row.id);
-          if (table === "card_variants") touchedCards.add(current.cardId);
+          };
+          storeFor(table).put(next);
+          stored.set(keyOf(table, row.id), next);
+          if (table === "cards" || table === "card_variants") touchedCards.add(table === "cards" ? row.id : current.cardId);
         }
         // Keep local catalog revisions equal to the cloud so resident bodies stay current.
-        for (const cardId of touchedCards) {
-          const [card] = await readCardBodies(transaction, [cardId]);
-          if (!card) continue;
-          const note = await requestResult<Note | undefined>(transaction.objectStore(STORE.notes).get(card.noteId)) ?? null;
-          const before = await requestResult<StoredCardCatalog | undefined>(transaction.objectStore(STORE.cardCatalog).get(cardId)) ?? null;
-          const catalog = note ? catalogRecordFor(card, note, before) : before ? { ...before, bodyRevision: card.revision, studyRevision: card.studyRevision } : null;
-          if (!catalog) continue;
-          await applyReplicaCatalogChange(transaction, card.deckId, before, catalog);
+        const touchedIds = [...touchedCards], cards = await readCardBodies(transaction, touchedIds);
+        const read = <T,>(store: string, ids: Array<string | undefined>) => Promise.all(ids.map((id) => id === undefined ? undefined : requestResult<T | undefined>(transaction.objectStore(store).get(id))));
+        const [notes, catalogs, residencies] = await Promise.all([read<Note>(STORE.notes, cards.map((card) => card?.noteId)), read<StoredCardCatalog>(STORE.cardCatalog, touchedIds), read<CardBodyResidencyRecord>(STORE.bodyResidency, touchedIds)]);
+        const catalogChanges: Array<{ deckId: string; before: StoredCardCatalog | null; after: StoredCardCatalog }> = [];
+        for (const [index, card] of cards.entries()) {
+          const before = catalogs[index] ?? null;
+          const catalog = !card ? null : notes[index] ? catalogRecordFor(card, notes[index], before) : before ? { ...before, bodyRevision: card.revision, studyRevision: card.studyRevision } : null;
+          if (!card || !catalog) continue;
+          catalogChanges.push({ deckId: card.deckId, before, after: catalog });
           transaction.objectStore(STORE.cardCatalog).put(catalog); markCatalogChanged(catalog.id);
-          const residency = await requestResult<CardBodyResidencyRecord | undefined>(transaction.objectStore(STORE.bodyResidency).get(cardId));
+          const residency = residencies[index];
           if (residency && residency.state !== "catalog-only") transaction.objectStore(STORE.bodyResidency).put({ ...residency, bodyRevision: catalog.bodyRevision, studyRevision: catalog.studyRevision, dependencyRevision: catalog.dependencyRevision });
         }
+        await applyReplicaCatalogChanges(transaction, catalogChanges);
         await transactionDone(transaction);
         shell = await loadShell(database);
       });

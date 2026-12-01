@@ -33,6 +33,7 @@ import {
   chunkRows,
   mapWithConcurrency,
   upsertRows,
+  selectExistingIds,
   selectRowsByField,
   selectRowById,
   requireBaseRevision,
@@ -296,14 +297,22 @@ async function softDeleteEntityForUser(client: CloudClient, user: CloudUser, inp
   });
 }
 
-async function insertRowsReturning(client: CloudClient, table: string, rows: object[]) {
-  const inserted: unknown[] = [];
-  for (const chunk of chunkRows(rows)) {
-    const { data, error } = await cloudTable(client, table).insert(chunk).select("*");
-    if (error) throw error;
-    inserted.push(...toArray(data));
-  }
-  return inserted;
+const ACKNOWLEDGEMENT_COLUMNS = "id, revision, updated_at, deleted_at, updated_by_device_id";
+
+/** `concurrency` 1 keeps a parent row ahead of its children. */
+async function insertRowsReturning(client: CloudClient, table: string, rows: object[], { columns = "*", concurrency = 1 }: { columns?: string; concurrency?: number } = {}) {
+  let failed = false;
+  const chunks = await mapWithConcurrency(chunkRows(rows), async (chunk) => {
+    // After a failed chunk the caller falls back to single rows; further chunks would only race it.
+    if (failed) return [];
+    const { data, error } = await cloudTable(client, table).insert(chunk).select(columns);
+    if (error) {
+      failed = true;
+      throw error;
+    }
+    return toArray(data);
+  }, concurrency);
+  return chunks.flat();
 }
 
 export interface CloudEntityPage {
@@ -377,7 +386,7 @@ async function upsertImportSourceRows(client: CloudClient, user: CloudUser, enti
   }));
   const persisted: CloudRow[] = [];
   for (const chunk of chunkRows(rows)) {
-    const { data, error } = await cloudTable(client, entityTable).upsert(chunk, { onConflict: ACCOUNT_UPSERT_CONFLICT }).select("id, revision, updated_at, deleted_at, updated_by_device_id");
+    const { data, error } = await cloudTable(client, entityTable).upsert(chunk, { onConflict: ACCOUNT_UPSERT_CONFLICT }).select(ACKNOWLEDGEMENT_COLUMNS);
     if (error) throw error;
     persisted.push(...validateRevisionAcknowledgements(data ?? []));
   }
@@ -414,10 +423,16 @@ export async function applyEntityMutationBatch(client: CloudClient, mutations: E
   if (rows.some((row) => !row)) throw new Error(`Entity-Mutation wird für ${entityTable} nicht unterstützt.`);
   // Only revisioned tables reach this point; their rows carry a string id.
   const validRows = rows as Array<CloudRow & { id: string }>;
-  const remoteRows = await selectRowsByField(client, entityTable as AccountTable, user.id, "id", validRows.map((row) => row.id));
+  // New rows only need to be absent; those already stored (a retried upload) load their full rows afterwards.
+  const insertIds = validRows.filter((_, index) => mutations[index].baseRevision == null).map((row) => row.id);
+  const [existingInsertIds, remoteRows] = await Promise.all([
+    selectExistingIds(client, entityTable, user.id, insertIds),
+    selectRowsByField(client, entityTable as AccountTable, user.id, "id", validRows.filter((_, index) => mutations[index].baseRevision != null).map((row) => row.id)),
+  ]);
+  if (existingInsertIds.size) remoteRows.push(...await selectRowsByField(client, entityTable as AccountTable, user.id, "id", [...existingInsertIds]));
   const remoteById = new Map(remoteRows.map((row) => [row.id, row]));
   const results = new Array(mutations.length);
-  const inserts = mutations.flatMap((mutation, index) => mutation.baseRevision == null && !remoteById.has(validRows[index].id) ? [{ mutation, index }] : []);
+  const inserts = mutations.flatMap((mutation, index) => mutation.baseRevision == null && !existingInsertIds.has(validRows[index].id) ? [{ mutation, index }] : []);
   if (inserts.length) {
     const flushedAt = requireTimestamp(options.flushedAt, nowIso, "Flush-Zeitpunkt ist ungültig.");
     const deviceId = requireNonEmptyString(options.deviceId, "Geräte-ID fehlt.");
@@ -428,7 +443,11 @@ export async function applyEntityMutationBatch(client: CloudClient, mutations: E
       updated_at: flushedAt,
     }));
     try {
-      const persisted = validateRevisionAcknowledgements(await insertRowsReturning(client, entityTable, candidates));
+      const persisted = validateRevisionAcknowledgements(await insertRowsReturning(client, entityTable, candidates, {
+        // Only what an acknowledgement stores locally.
+        columns: ACKNOWLEDGEMENT_COLUMNS,
+        concurrency: entityTable === "decks" ? 1 : CLOUD_WRITE_CONCURRENCY,
+      }));
       const persistedById = new Map(persisted.map((row) => [row.id, row]));
       for (const { index } of inserts) results[index] = revisionMutationResult(entityTable, persistedById.get(validRows[index].id), { applied: true });
     } catch {

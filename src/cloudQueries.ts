@@ -177,10 +177,9 @@ export async function selectKeysetRows<Row extends { id: string }>(client: Cloud
 }
 
 export async function selectRowsByField(client: CloudClient, table: AccountTable, userId: string, field: string, values: string[]) {
-  const uniqueValues = [...new Set(values.filter(Boolean))];
-  const rows: CloudRow[] = [];
-  for (let offset = 0; offset < uniqueValues.length; offset += 100) {
-    const batch = uniqueValues.slice(offset, offset + 100);
+  const batches = idBatches(values);
+  const pages = await mapWithConcurrency(batches, async (batch) => {
+    const rows: CloudRow[] = [];
     let cursor: string | null = null;
     while (true) {
       let query = cloudTable(client, table)
@@ -199,8 +198,24 @@ export async function selectRowsByField(client: CloudClient, table: AccountTable
       if (!nextCursor || nextCursor === cursor) throw new Error(`Cloud-Pagination für ${table} konnte nicht fortgesetzt werden.`);
       cursor = nextCursor;
     }
-  }
-  return uniqueRowsById(rows);
+    return rows;
+  });
+  return uniqueRowsById(pages.flat());
+}
+
+/** Which of `ids` exist in `table`, reading only the id column; a batch of 100 ids never exceeds one page. */
+export async function selectExistingIds(client: CloudClient, table: string, userId: string, ids: string[]) {
+  const pages = await mapWithConcurrency(idBatches(ids), async (batch) => {
+    const { data, error } = await cloudTable(client, table).select("id").eq("user_id", userId).in("id", batch);
+    if (error) throw error;
+    return toArray(data).map((row) => (row as { id?: unknown })?.id).filter((id): id is string => typeof id === "string");
+  });
+  return new Set(pages.flat());
+}
+
+function idBatches(values: string[]) {
+  const unique = [...new Set(values.filter(Boolean))];
+  return Array.from({ length: Math.ceil(unique.length / 100) }, (_, index) => unique.slice(index * 100, index * 100 + 100));
 }
 
 export async function selectRowById<Row>(client: CloudClient, table: string, userId: string, entityId: string, validate: (rows: unknown) => Row[]) {

@@ -435,3 +435,43 @@ test("die Medienfreigabe fragt höchstens täglich, nach einer vollen Seite sofo
   await store.releaseUnreferencedMedia();
   assert.equal(lists, 4);
 });
+
+test("eine aus der Cloud geladene Datei bleibt ungepinnt lokal, eine manipulierte nicht", async () => {
+  const indexedDB = new IDBFactory();
+  let signs = 0, fetches = 0;
+  let body = new Uint8Array([1, 2, 3, 4]);
+  const store = createAccountMediaStore({
+    client: signingClient(LOCAL_URL, () => { signs += 1; }),
+    supabaseUrl: LOCAL_URL,
+    userId: "cloud-cache-user",
+    indexedDB,
+    fetchImpl: async () => { fetches += 1; return new Response(body, { headers: { "content-type": "image/png" } }); },
+  });
+  // Storing runs after the card shows; wait for the record itself rather than a number of ticks.
+  const kept = async () => {
+    const db = await openRawDatabase(indexedDB);
+    const record = await new Promise((resolve) => { const request = db.transaction("assets", "readonly").objectStore("assets").get(`cloud-cache-user\u0000${BYTES_SHA1}`); request.onsuccess = () => resolve(request.result); });
+    db.close();
+    return Boolean(record);
+  };
+  const waitForKept = async (expected: boolean, timeoutMs: number) => {
+    const until = Date.now() + timeoutMs;
+    while (await kept() !== expected && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 10));
+    return kept();
+  };
+
+  body = new Uint8Array([9, 9, 9, 9]);
+  (await store.resolveMedia({ "offline.png": BYTES_SHA1 })).revoke();
+  assert.equal(await waitForKept(true, 300), false, "eine Datei mit falscher Prüfsumme wird nicht übernommen");
+  (await store.resolveMedia({ "offline.png": BYTES_SHA1 })).revoke();
+  assert.equal(fetches, 2);
+
+  body = new Uint8Array([1, 2, 3, 4]);
+  (await store.resolveMedia({ "offline.png": BYTES_SHA1 })).revoke();
+  assert.equal(await waitForKept(true, 5_000), true);
+  const again = await store.resolveMedia({ "offline.png": BYTES_SHA1 });
+  assert.equal(fetches, 3);
+  assert.equal(signs, 3, "die zweite Anzeige signiert und lädt nichts");
+  assert.ok(again.urls["offline.png"]);
+  again.revoke();
+});
