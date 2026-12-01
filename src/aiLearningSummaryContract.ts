@@ -41,7 +41,7 @@ const tokenCount = v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)));
 const successSchema = v.strictObject({
   summary: generatedSchema,
   model: text(200),
-  privacyMode: v.picklist(["zdr", "non_zdr"]),
+  privacyMode: v.literal("zdr"),
   promptVersion: v.literal(AI_LEARNING_SUMMARY_PROMPT_VERSION),
   usage: v.nullable(v.strictObject({ promptTokens: tokenCount, completionTokens: tokenCount, totalTokens: tokenCount })),
 });

@@ -152,7 +152,10 @@ Frage/Antwort (85,4 %, Ziel 95 %) und Karten aus einer Quelle (86,8 %, Ziel
 - [ ] **Lange Quellen über die ganze Länge:** Ein Auftrag ergibt höchstens
       100 Karten, die Abschnitte (bis 6.000 Zeichen) laufen der Reihe nach.
       Bei Normal (3,5–5 Karten je 1.000 Zeichen) ist nach etwa 20.000 Zeichen
-      (≈ 7 Seiten) Schluss, der Rest wird nicht abgefragt. Vorschlag: ein
+      (≈ 7 Seiten) Schluss, der Rest wird nicht abgefragt. Am Eval belegt
+      (`source-cards-v3`): Alle Läufe auf den vier Quellen mit rund 72.000
+      Zeichen enden an der Grenze, die letzte belegte Stelle liegt bei 26–49 %
+      der Quelle, Kernaussagen (Q6) 31 % statt 77 % bei kurzen. Vorschlag: ein
       günstiger Gliederungsaufruf vorab, der die 100 Karten auf alle
       Abschnitte verteilt; Alternative ist die ganze Quelle als Kontext.
       Braucht eine Ergänzung von ADR-011 und eine eigene Hillclimb-Welle.
@@ -173,10 +176,6 @@ Frage/Antwort (85,4 %, Ziel 95 %) und Karten aus einer Quelle (86,8 %, Ziel
       Prüfaufruf für Varianten oder der Modellvergleich gegen
       `openai/gpt-6-luna` (DeepSeek V4.1 Flash ohne Reasoning, Claude Haiku
       5.5 `medium`).
-- [ ] **Kleinkram, zusammen mit dem KI-Kontingent:** Specs („nie im
-      Hintergrund“) und ADR-011 (vorausschauende Variante) abgleichen;
-      `non_zdr` aus dem Antwortschema der Zusammenfassung streichen, weil
-      keine Route es mehr liefert.
 
 ## Später
 
