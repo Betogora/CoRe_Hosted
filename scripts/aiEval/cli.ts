@@ -7,7 +7,7 @@ import { definitionFor, judgeItemsFor, type EvalDefinition } from "./definitions
 import { generate, payloadBuilder, payloadFingerprint, readAnswers, readMeta, runDirectory, type Candidate } from "./generate.ts";
 import { JUDGE_INSTRUCTIONS_FILE, answerRef, referenceRef, borderlineCases, buildJudgeTable, labelRef, readLabels, readVerdicts, type JudgeBlock, type JudgeCache, type JudgeItem, type JudgeKey, type VerdictReading } from "./judge.ts";
 import { LEDGER_FILE, REQUEST_TYPES, bestRun, confirmationState, parseLedger, readLedger, resultsFile, type EvalLedger, type EvalRun } from "./ledger.ts";
-import { agreement, compare, decide, evaluateAnswers, ledgerRun, renderBorderline, renderReport, summarize, type AnswerResult } from "./score.ts";
+import { agreement, compare, coverageGains, decide, evaluateAnswers, ledgerRun, renderBorderline, renderReport, summarize, type AnswerResult } from "./score.ts";
 
 const USAGE = `npm run ai-eval -- <befehl> <anfragetyp> [optionen]
 
@@ -15,7 +15,7 @@ const USAGE = `npm run ai-eval -- <befehl> <anfragetyp> [optionen]
   generate <typ> --run <name> [--split dev|train|holdout|all] [--repetitions <n>] [--budget <usd>] [--concurrency <n>] [--candidate <name>] [--dry]
   table <typ> --run <name>                      Richterblöcke des Laufs schreiben
   more <typ> --run <name> [--budget <usd>]         kippende Fälle für Kandidat und Bestand zweimal nachmessen
-  score <typ> --run <name> --judge <modell> [--baseline] [--simplify] [--target <kriterien,kategorien>] [--confirm] [--change "<satz>"] [--reason "<zwei sätze>"] [--record]
+  score <typ> --run <name> --judge <modell> [--baseline] [--simplify] [--target <kriterien,kategorien>] [--coverage <kriterium>] [--confirm] [--change "<satz>"] [--reason "<zwei sätze>"] [--record]
   calibration-table <typ>                       Richterblöcke aus den Handurteilen schreiben
   calibration-score <typ> --judge <modell> [--record]
 
@@ -103,7 +103,7 @@ async function main(argv: string[]) {
     budget: { type: "string", default: "1" }, concurrency: { type: "string", default: "4" }, candidate: { type: "string" },
     corpus: { type: "string" }, seed: { type: "string", default: String(SEED) }, baseline: { type: "boolean", default: false }, simplify: { type: "boolean", default: false },
     change: { type: "string" }, record: { type: "boolean", default: false }, judge: { type: "string" },
-    target: { type: "string" }, reason: { type: "string" }, confirm: { type: "boolean", default: false },
+    target: { type: "string" }, coverage: { type: "string" }, reason: { type: "string" }, confirm: { type: "boolean", default: false },
   } });
   if (!command || !id) throw new Error(USAGE);
   const definition = definitionFor(id);
@@ -187,6 +187,7 @@ async function main(argv: string[]) {
     const target = values.target ? values.target.split(",").map((entry) => entry.trim()).filter(Boolean) : [];
     if (confirm && (meta.candidate || meta.repetitions < CONFIRM_REPETITIONS)) throw new Error(`Eine Sammelprüfung misst den Code ohne Kandidat mit mindestens ${CONFIRM_REPETITIONS} Wiederholungen.`);
     if (confirm && target.length) throw new Error("Eine Sammelprüfung entscheidet über den ganzen Teil, ohne --target.");
+    if (values.coverage && (confirm || target.length)) throw new Error("--coverage entscheidet allein, ohne --target und --confirm.");
     const reference = values.baseline || !decides ? null : referenceFor(ledger, type.id, confirm);
     if (decides && !values.baseline && !reference) throw new Error("Im Ledger steht noch kein Bestand. Den ersten Lauf mit --baseline auswerten.");
     if (reference && reference.judge.fingerprint !== judge.fingerprint && !meta.dry) throw new Error(`Der Bestand wurde mit einem anderen Richterauftrag oder Bogen bewertet (${reference.judge.fingerprint}, jetzt ${judge.fingerprint}). Die Reihe mit --baseline neu beginnen.`);
@@ -204,7 +205,9 @@ async function main(argv: string[]) {
       remeasuredCost = remeasured.reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0);
       const before = [...readJson(file) as AnswerResult[], ...evaluateAnswers(definition, cases.filter((entry) => remeasured.some((row) => row.caseId === entry.id)), 0, remeasured, verdicts, { refFor: referenceRef, unsure })];
       comparison = compare(results, before, random, target, type.critical);
-      ({ decision, failed } = decide(comparison, values.simplify));
+      const coverage = values.coverage ? coverageGains(results, before, values.coverage) : null;
+      if (coverage) console.log(`${coverage.id} je Gruppe: ${coverage.gains.map(({ group, gain }) => `${group} ${gain >= 0 ? "+" : ""}${Math.round(gain * 100)} Pkt.`).join(", ") || "keine Gruppe"}`);
+      ({ decision, failed } = decide(comparison, values.simplify, coverage));
       if (decision === "accepted" && !confirm && state.pending) decision = "provisional";
     }
     const report = renderReport({ type, run: name, meta, summary, comparison, decision, failed, controls, judge: judged ? judge : null });

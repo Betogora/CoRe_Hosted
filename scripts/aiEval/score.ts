@@ -171,12 +171,30 @@ const DECISIVE_SHARE = 0.9;
 const TARGET_MARGIN = 2;
 const REST_MARGIN = 1;
 const NOT_BETTER = "besser in weniger als 90 % der Stichproben";
+const COVERAGE_GAIN = 0.15;
+type Coverage = { id: string; gains: { group: string; gain: number }[] };
 
-/** `failed` nennt die verletzten Bedingungen; leer heißt übernommen oder vorläufig übernommen. */
-export function decide(comparison: ReturnType<typeof compare>, simplify = false) {
+/** Je Gruppe, die das Kriterium `id` auf beiden Seiten hat: mittlerer Anteil des Kandidaten minus Bestand. */
+export function coverageGains(candidate: readonly AnswerResult[], reference: readonly AnswerResult[], id: string): Coverage {
+  const byGroup = (results: readonly AnswerResult[]) => {
+    const groups = new Map<string, number[]>();
+    for (const result of results) if (id in result.criteria) groups.set(result.group ?? result.caseId, [...groups.get(result.group ?? result.caseId) ?? [], result.criteria[id]]);
+    return groups;
+  };
+  const before = byGroup(reference);
+  return { id, gains: [...byGroup(candidate)].flatMap(([group, values]) => before.has(group) ? [{ group, gain: round(mean(values) - mean(before.get(group)!)) }] : []) };
+}
+
+/**
+ * `failed` nennt die verletzten Bedingungen; leer heißt übernommen oder vorläufig übernommen.
+ * Mit `coverage` gilt die Kürzungsregel für den Hauptwert, und das Kriterium muss in jeder Gruppe, die es trägt, um 15 Punkte steigen.
+ */
+export function decide(comparison: ReturnType<typeof compare>, simplify = false, coverage: Coverage | null = null) {
+  const lenient = simplify || Boolean(coverage);
   const failed = [
-    ...(simplify ? comparison.worse < DECISIVE_SHARE : comparison.better >= DECISIVE_SHARE) ? [] : [simplify ? "schlechter in mindestens 90 % der Stichproben" : NOT_BETTER],
+    ...(lenient ? comparison.worse < DECISIVE_SHARE : comparison.better >= DECISIVE_SHARE) ? [] : [lenient ? "schlechter in mindestens 90 % der Stichproben" : NOT_BETTER],
     ...Object.entries(comparison.critical).filter(([, worse]) => worse >= DECISIVE_SHARE).map(([id]) => `kritisches Kriterium ${id} schlechter in mindestens 90 % der Stichproben`),
+    ...coverage && (!coverage.gains.length || coverage.gains.some(({ gain }) => gain < COVERAGE_GAIN)) ? [`${coverage.id} steigt nicht in jeder Gruppe um mindestens 15 Punkte`] : [],
   ];
   const targeted = comparison.targeted;
   if (targeted && failed.length === 1 && failed[0] === NOT_BETTER) {

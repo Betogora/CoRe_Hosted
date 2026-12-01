@@ -29,5 +29,17 @@
     "Nitrate dürfen nicht zusammen mit Phosphodiesterase-5-Hemmern gegeben werden; nach Sildenafil muss mindestens 24 Stunden, nach Tadalafil mindestens 48 Stunden gewartet werden.",
     "Eine Hypokaliämie verstärkt die Wirkung und Toxizität von Herzglykosiden, weil Kalium und Glykoside um dieselbe Bindungsstelle konkurrieren.",
     "Bei mechanischer Herzklappenprothese und mittel- bis hochgradiger Mitralklappenstenose sind DOAK kontraindiziert, und es werden Vitamin-K-Antagonisten verwendet."
+  ],
+  "core": [
+    1,
+    4,
+    5,
+    12,
+    15,
+    16,
+    18,
+    19,
+    20,
+    22
   ]
 }
