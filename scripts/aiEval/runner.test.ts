@@ -8,7 +8,7 @@ import { corpusCategory, definitionFor, judgeItemsFor, numberTokens, rephrased, 
 import { generate, mockCompletion, payloadBuilder, payloadFingerprint, readAnswers, type AnswerRow, type Outcome } from "./generate.ts";
 import { answerRef, borderlineCases, buildJudgeTable, labelRef, readLabels, readVerdicts, referenceRef, unsureKey, type JudgeBlock, type Label, type Verdicts } from "./judge.ts";
 import { REQUEST_TYPES } from "./ledger.ts";
-import { agreement, compare, decide, evaluateAnswers, summarize, type AnswerResult } from "./score.ts";
+import { agreement, compare, coverageGains, decide, evaluateAnswers, summarize, type AnswerResult } from "./score.ts";
 
 const variant = definitionFor("card-variant-basic");
 const help = definitionFor("card-help");
@@ -310,6 +310,21 @@ test("Vergleich: übernommen erst ab 90 % „besser“, verworfen ab 90 % „sch
   assert.throws(() => compare(better, [result("fremd", 0, true)], seededRandom(5)), /keinen gemeinsamen Fall/);
 });
 
+test("Abdeckung entscheidet nur mit nicht schlechterem Hauptwert und einem Zuwachs in jeder Gruppe, die das Kriterium trägt", () => {
+  const entry = (caseId: string, group: string, main: boolean, q7?: number): AnswerResult => ({ ...result(caseId, 0, main), group, criteria: { M2: main ? 1 : 0, ...q7 === undefined ? {} : { Q7: q7 } } });
+  const reference = [entry("a", "lang-1", true, 0.3), entry("b", "lang-2", true, 0.4), ...Array.from({ length: 12 }, (_, index) => entry(`k${index}`, `k${index}`, true))];
+  const covered = (second: number) => [entry("a", "lang-1", true, 0.8), entry("b", "lang-2", true, second), ...reference.slice(2)];
+  const wide = coverageGains(covered(0.7), reference, "Q7");
+  assert.deepEqual(wide.gains, [{ group: "lang-1", gain: 0.5 }, { group: "lang-2", gain: 0.3 }]);
+  assert.equal(decide(compare(covered(0.7), reference, seededRandom(5)), false, wide).decision, "accepted");
+  const partial = coverageGains(covered(0.5), reference, "Q7");
+  assert.deepEqual(decide(compare(covered(0.5), reference, seededRandom(5)), false, partial).failed, ["Q7 steigt nicht in jeder Gruppe um mindestens 15 Punkte"]);
+  const worse = reference.map((item, index) => index < 2 ? { ...covered(0.7)[index] } : entry(item.caseId, item.group!, index > 9));
+  assert.match(decide(compare(worse, reference, seededRandom(5)), false, coverageGains(worse, reference, "Q7")).failed.join(), /schlechter in mindestens 90 % der Stichproben/);
+  assert.deepEqual(coverageGains(reference, reference, "Q9").gains, []);
+  assert.equal(decide(compare(reference, reference, seededRandom(5)), false, coverageGains(reference, reference, "Q9")).decision, "rejected", "ohne Gruppe mit dem Kriterium gibt es keinen Zuwachs");
+});
+
 test("Bootstrap zieht Gruppen: Fälle derselben Quelle machen das Intervall breiter als einzeln gezogene", () => {
   const ids = Array.from({ length: 40 }, (_, index) => `c${index}`);
   const reference = ids.map((id, index) => result(id, 0, index % 2 === 0));
@@ -361,6 +376,10 @@ test("Karten aus einer Quelle: jedes Prüfdokument wird gelesen, das PDF über s
   const pdf = sourceCards.parseRequest({ source: "ohmsches-gesetz.pdf", profile: "weniger" }) as { units: { label: string }[]; settings: { amount: string } };
   assert.deepEqual([...new Set(pdf.units.map((unit) => unit.label))], ["Seite 1", "Seite 3"]);
   assert.equal(pdf.settings.amount, "less");
+  const long = sourceCards.parseRequest({ source: "herz-kreislauf.md", profile: "standard" }) as { keypoints: string[]; core: number[] };
+  const ids = sourceCards.judged(long).map((criterion) => criterion.id);
+  assert.deepEqual([ids.filter((id) => id.startsWith("Q7:")).length, ids.filter((id) => id.startsWith("Q6:")).length], [long.core.length, long.keypoints.length - long.core.length]);
+  assert.ok(ids.includes("Q7:herz-kreislauf-1") && !ids.includes("Q6:herz-kreislauf-1"));
   assert.equal(sourceCards.parseRequest({ source: "fehlt.md", profile: "standard" }), null);
   assert.equal(sourceCards.parseRequest({ source: "zellatmung.md", profile: "viel" }), null);
 });

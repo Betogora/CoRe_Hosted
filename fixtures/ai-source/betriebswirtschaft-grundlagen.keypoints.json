@@ -30,5 +30,17 @@
     "Mängelansprüche bei beweglichen Sachen verjähren in zwei Jahren ab Ablieferung, bei einem Bauwerk in fünf Jahren.",
     "Zeigt sich beim Verbrauchsgüterkauf innerhalb eines Jahres seit Gefahrübergang ein Mangel, wird vermutet, dass die Sache schon bei Gefahrübergang mangelhaft war; bei lebenden Tieren gilt dies für sechs Monate.",
     "Beim beiderseitigen Handelsgeschäft muss der Käufer die Ware unverzüglich untersuchen und Mängel unverzüglich rügen, sonst gilt die Ware als genehmigt und er verliert seine Mängelrechte."
+  ],
+  "core": [
+    2,
+    5,
+    8,
+    12,
+    13,
+    19,
+    21,
+    22,
+    24,
+    26
   ]
 }

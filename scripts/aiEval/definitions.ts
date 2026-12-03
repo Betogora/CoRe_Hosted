@@ -261,7 +261,8 @@ const hash = (text: string) => createHash("sha1").update(text).digest("hex");
 const sample = <Item>(items: readonly Item[], identity: (item: Item) => string, count: number) => [...items].sort((a, b) => hash(identity(a)).localeCompare(hash(identity(b)))).slice(0, count);
 const keypointCriteria = (prefix: string, scope: string, points: readonly string[], pass: string, fail: string): JudgedCriterion[] =>
   points.map((point, index) => ({ id: `${prefix}:${scope}-${index + 1}`, title: `${prefix === "Z9" ? "Widerspruch" : "Kernaussage"} ${index + 1}`, pass: `${pass} ${point}`, fail: `${fail} ${point}` }));
-const pointsSchema = v.strictObject({ keypoints: v.array(v.pipe(v.string(), v.minLength(1))) });
+/** `core` nennt die zentralen Kernaussagen einer langen Quelle als Nummern ab 1; sie zählen unter Q7 statt Q6. */
+const pointsSchema = v.strictObject({ keypoints: v.array(v.pipe(v.string(), v.minLength(1))), core: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), []) });
 
 const SOURCE_DIRECTORY = "fixtures/ai-source";
 const SOURCE_PROFILES = {
@@ -272,7 +273,7 @@ const SOURCE_PROFILES = {
 } as const satisfies Record<string, Partial<AiSourceSettings>>;
 const COUNT_PROFILES: readonly string[] = ["weniger", "mehr"];
 
-type SourceCardsCase = { source: string; profile: keyof typeof SOURCE_PROFILES; settings: AiSourceSettings; units: SourceUnit[]; characters: number; keypoints: string[] };
+type SourceCardsCase = { source: string; profile: keyof typeof SOURCE_PROFILES; settings: AiSourceSettings; units: SourceUnit[]; characters: number; keypoints: string[]; core: number[] };
 type SourceCard = GeneratedSourceCard & { sourceLabels: string[] };
 /** `stopped` ist `limit`, wenn die Obergrenze von 100 Vorschlägen den Auftrag beendet hat, `error` bei einem Abbruch. */
 type SourceCardsOutput = { cards: SourceCard[]; warnings: string[]; discarded: number; failed: number; portions: number; stopped: "limit" | "error" | null };
@@ -292,7 +293,8 @@ const SOURCE_CRITERIA: Record<"Q2" | "Q3" | "Q4" | "Q5", JudgedCriterion> = {
   Q5: { id: "Q5", title: "Auswahloptionen", pass: "Jede Option ist eindeutig richtig oder falsch markiert, die falschen Optionen sind plausibel, und bei Single Choice ist genau eine richtig.", fail: "Eine Option ist falsch markiert oder mehrdeutig, oder eine falsche Option ist offensichtlich unsinnig." },
 };
 const sourceKeypoints = (request: SourceCardsCase) => keypointCriteria("Q6", request.source.replace(/\.[a-z]+$/, ""), request.keypoints,
-  "Mindestens eine Karte fragt diese Aussage der Quelle ab:", "Keine Karte fragt diese Aussage der Quelle ab:");
+  "Mindestens eine Karte fragt diese Aussage der Quelle ab:", "Keine Karte fragt diese Aussage der Quelle ab:")
+  .map((criterion, index) => request.core.includes(index + 1) ? { ...criterion, id: criterion.id.replace(/^Q6/, "Q7"), title: `Zentrale ${criterion.title}` } : criterion);
 const formLabel = (form: string) => AI_SOURCE_CARD_FORMS.find(({ value }) => value === form)?.label ?? form;
 const cardAnswer = (card: GeneratedSourceCard) => card.back || card.options.filter((option) => option.correct).map((option) => option.text).join("; ");
 
@@ -306,8 +308,8 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
     if (!parsed.success || !existsSync(`${SOURCE_DIRECTORY}/${parsed.output.source}`)) return null;
     const { source, profile } = parsed.output;
     const units = readSourceUnits(source);
-    const keypoints = v.parse(pointsSchema, readJson(`${SOURCE_DIRECTORY}/${source.replace(/\.[a-z]+$/, "")}.keypoints.json`)).keypoints;
-    return { source, profile, settings: { ...createAiSourceCreationDraft().settings, ...SOURCE_PROFILES[profile] } as AiSourceSettings, units, characters: units.reduce((sum, unit) => sum + unit.text.length, 0), keypoints };
+    const { keypoints, core } = v.parse(pointsSchema, readJson(`${SOURCE_DIRECTORY}/${source.replace(/\.[a-z]+$/, "")}.keypoints.json`));
+    return { source, profile, settings: { ...createAiSourceCreationDraft().settings, ...SOURCE_PROFILES[profile] } as AiSourceSettings, units, characters: units.reduce((sum, unit) => sum + unit.text.length, 0), keypoints, core };
   },
   buildPayload: (request) => buildSourceCardsToolPayload({ settings: request.settings, units: sourcePortions(request.units)[0].map((unit, index) => ({ id: `s${index + 1}`, ...unit })), avoid: [], limit: MAX_AI_SOURCE_CARDS }),
   async run(request, send) {
