@@ -109,24 +109,27 @@ neuen Code.
 ## P5-Nachschlag: KI-Hillclimb
 
 P5 ist am 2026-11-25 abgeschlossen; Stand je Route und Verlauf auf der Seite
-[KI-Eval](ai-eval.md), Regel in ADR-049. Unter Ziel liegen am Rückhalt
-Frage/Antwort (85,4 %, Ziel 95 %) und Karten aus einer Quelle (86,8 %, Ziel
-90 %).
+[KI-Eval](ai-eval.md), Regel in ADR-049. Unter Ziel liegt am Rückhalt
+Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
+95 %) wird bewusst nicht weiter verfolgt.
 
 - [ ] **Lange Quellen über die ganze Länge:** Ein Auftrag ergibt höchstens
       100 Karten, die Abschnitte (bis 6.000 Zeichen) laufen der Reihe nach.
       Bei Normal (3,5–5 Karten je 1.000 Zeichen) ist nach etwa 20.000 Zeichen
       (≈ 7 Seiten) Schluss, der Rest wird nicht abgefragt. Am Eval belegt
-      (`source-cards-v3`): Alle Läufe auf den vier Quellen mit rund 72.000
-      Zeichen enden an der Grenze, die letzte belegte Stelle liegt bei 26–49 %
-      der Quelle, Kernaussagen (Q6) 31 % statt 77 % bei kurzen. Vorschlag: ein
-      günstiger Gliederungsaufruf vorab, der die 100 Karten auf alle
-      Abschnitte verteilt; Alternative ist die ganze Quelle als Kontext.
-      Braucht eine Ergänzung von ADR-011 und eine eigene Hillclimb-Welle.
-      Nachweis: letzte belegte Stelle bei Quellen über 20.000 Zeichen nahe am
-      Ende, Hauptwert nicht schlechter. In derselben Welle: mehr Single Choice
-      (bei allen Formen 4 % statt jeder achten Karte) und keine Doppelfragen
-      aus Tabellenzeilen.
+      (`source-cards-v3`): Alle Läufe auf den Quellen mit rund 72.000 Zeichen
+      enden an der Grenze, die letzte belegte Stelle liegt bei 26–49 % der
+      Quelle, zentrale Kernaussagen (Q7) 32 %. Ein Kontingent nach Länge
+      (die 100 Karten anteilig auf alle Abschnitte, 2026-12-03) belegte bis
+      zum Ende und hob Q7 um 36 Punkte, wurde aber abgelehnt: Q2 sank nur bei
+      kurzen Quellen, deren Anfrage unverändert blieb. Offen: ob `--coverage`
+      nur Fälle mit geänderter Anfrage vergleicht (Ergänzung von ADR-049),
+      dann erneut messen; danach ein Gliederungsaufruf, der nach Lernwert
+      statt Länge verteilt (braucht eine Ergänzung von ADR-011 und lange
+      Quellen mit ungleich wichtigen Teilen). Nachweis: letzte belegte Stelle
+      nahe am Ende, Q7 in jeder langen Gruppe +15 Punkte, Hauptwert nicht
+      schlechter. In derselben Welle: mehr Single Choice (bei allen Formen
+      4 % statt jeder achten Karte) und keine Doppelfragen aus Tabellenzeilen.
 - [ ] **Quiz auf `source-cards-v3` klären:** Ein Quiz schickt eine
       Stichprobe in einer Anfrage, die v3 auf 6.000 Zeichen begrenzt. Ein
       PDF-Quiz fragt so nur etwa ein bis zwei zufällige Seiten ab. Zu klären:
@@ -135,11 +138,6 @@ Frage/Antwort (85,4 %, Ziel 95 %) und Karten aus einer Quelle (86,8 %, Ziel
       Kartenmenge Mehr weiter genau die gewählte Fragenzahl liefert (gemessen
       nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
       Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten.
-- [ ] **Frage/Antwort unter Ziel:** Zuerst 20–30 Handurteile je Anfragetyp
-      gegen den Richter, um zu klären, ob er zu streng ist. Erst danach ein
-      Prüfaufruf für Varianten oder der Modellvergleich gegen
-      `openai/gpt-6-luna` (DeepSeek V4.1 Flash ohne Reasoning, Claude Haiku
-      5.5 `medium`).
 
 ## Später
 

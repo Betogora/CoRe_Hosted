@@ -3751,6 +3751,79 @@
         "obergrenze_erreicht": 0.1667,
         "verworfen": 0.0625
       }
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-03-v4-dev",
+      "date": "2026-12-02",
+      "split": "dev",
+      "promptVersion": "source-cards-v4",
+      "candidate": null,
+      "fingerprint": "fa246044829dc9e5",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Kontingent nach Länge: die 100 Vorschläge verteilen sich anteilig über alle Abschnitte, Ungenutztes geht weiter, Abschnitte wachsen ab 72.000 Zeichen",
+      "decision": "rejected",
+      "cases": 24,
+      "repetitions": 2,
+      "main": 0.8715,
+      "low": 0.8019,
+      "high": 0.9375,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9694,
+        "Q3": 0.8813,
+        "Q4": 0.975,
+        "Q5": 0.8889,
+        "Q6": 0.7502,
+        "Q7": 0.682
+      },
+      "outcomes": {
+        "answer": 48,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00277,
+      "costTotalUsd": 0.133,
+      "latencyP90Ms": 94466,
+      "judge": {
+        "model": "claude-opus-5-5",
+        "fingerprint": "35429f8740020ab3",
+        "entries": 239,
+        "cached": 9,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.0714,
+          "Q5": 0,
+          "Q6": 0.0935,
+          "Q7": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9388,
+        "anteil_lueckentext": 0.0277,
+        "anteil_multiple_choice": 0.0193,
+        "anteil_single_choice": 0.0142,
+        "belegte_stellen": 0.9384,
+        "karten": 43.2292,
+        "karten_je_1000_zeichen": 4.8946,
+        "letzte_belegte_stelle": 0.9993,
+        "obergrenze_erreicht": 0,
+        "verworfen": 0.1458
+      },
+      "comparison": {
+        "noise": 0.0408,
+        "better": 0.345,
+        "gained": 7,
+        "lost": 6
+      }
     }
   ],
   "calibrations": []
