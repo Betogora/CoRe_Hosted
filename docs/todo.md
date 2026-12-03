@@ -1,6 +1,6 @@
 # CoRe TODO
 
-Stand: 2026-11-26
+Stand: 2026-12-03
 
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
@@ -84,11 +84,14 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
       (`source-cards-v3`): Alle Läufe auf den Quellen mit rund 72.000 Zeichen
       enden an der Grenze, die letzte belegte Stelle liegt bei 26–49 % der
       Quelle, zentrale Kernaussagen (Q7) 32 %. Ein Kontingent nach Länge
-      (die 100 Karten anteilig auf alle Abschnitte, 2026-12-03) belegte bis
-      zum Ende und hob Q7 um 36 Punkte, wurde aber abgelehnt: Q2 sank nur bei
-      kurzen Quellen, deren Anfrage unverändert blieb. Offen: ob `--coverage`
-      nur Fälle mit geänderter Anfrage vergleicht (Ergänzung von ADR-049),
-      dann erneut messen; danach ein Gliederungsaufruf, der nach Lernwert
+      (Ledger-Lauf `2026-12-03-v4-dev`, nicht übernommen: `limit` je
+      Abschnitt = offene Karten × Abschnittslänge ÷ noch offene Länge,
+      mindestens 1; Abschnitte mindestens 6.000 Zeichen und Länge ÷ 12)
+      belegte bis zum Ende und hob Q7 um 36 Punkte, wurde aber abgelehnt: Q2
+      sank nur bei Quellen mit ein oder zwei Abschnitten, deren Anfrage dabei
+      byte-gleich bleibt, also durch Streuung. Offen: ob `--coverage` nur
+      Fälle mit geänderter Anfrage vergleicht (Ergänzung von ADR-049), dann
+      erneut messen; danach ein Gliederungsaufruf, der nach Lernwert
       statt Länge verteilt (braucht eine Ergänzung von ADR-011 und lange
       Quellen mit ungleich wichtigen Teilen). Nachweis: letzte belegte Stelle
       nahe am Ende, Q7 in jeder langen Gruppe +15 Punkte, Hauptwert nicht
