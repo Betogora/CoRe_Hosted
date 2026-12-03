@@ -87,6 +87,7 @@ Noch nie nachgewiesen: DB-Restore-Probe, Storage-Restore-Probe, realer Alarmempf
 - **2026-11-22** — Browsersuite verschlankt (Testsuite D): billigere Konto-Resets, zusammengelegte Überschneidungen, Breitenschleifen über die Matrix; Supabase-Flows im CI-Volllauf von `affected-e2e` 6,9 → 6,2 min (120 → 115 Tests, Lauf 45026219206 gegen 45041047899).
 - **2026-11-27** — Testlaufzeit (P6, T1–T4): Katalog mit vier Workern, Supabase-Flows in drei Shards, lesende Tests auf einem gemeinsamen Reset; volle Supabase-Suite in `affected-e2e` 4,9 min (Shards 143, 146 und 149 s Tests), `catalog-e2e` 3,3 min (Lauf 46067216167).
 - **2026-11-28** — Start, Sync und Lernstart ohne wartende Roundtrips (P6, A4): je Bewertung 2 statt 5 Roundtrips nacheinander, erster Sync ohne Konfliktabruf bei konfliktfreiem Bootstrap, Medienfreigabe täglich, Anmeldung ohne vorgeschalteten Profil-Upsert, Lernstart aus dem vollständigen lokalen Katalog. Start-Gates neu: Lernstart p75 694 ms (vorher 1.161 ms), Review lokal gespeichert p95 77 ms, Delta-Sync p75 419 ms (Lauf 46081858235).
+- **2026-12-01** — P6 abgeschlossen: große Datenmengen und Editoren (A7: Upload nach Importen gleichzeitig und in bestätigten Scheiben, gebündelte Bestätigungen, lokale Cloud-Medien, Mindmap-Gesten ohne Render, Stapelauswahl und Kartenliste); der Dev-Server liefert `docs/*.html` unverändert aus, `catalog-e2e` lokal mit 4 Workern 293–315 → 126–149 s (T5).
 
 ### Oktober 2026
 
