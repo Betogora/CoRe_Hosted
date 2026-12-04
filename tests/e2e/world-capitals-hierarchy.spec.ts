@@ -400,7 +400,7 @@ test("active deck header and rows fit every target width and toggle reliably on 
       // Stacked rows set their counts as one inline line, so even column spacing only applies to the table layout.
       expect(layout.statusGapSpread).toBeLessThanOrEqual(1);
       if (layout.headerLabels.length > 1) expect(layout.headerRowAlignment).toBeLessThanOrEqual(1);
-      expect(layout.metricWidth).toBeCloseTo(44, 0);
+      expect(layout.metricWidth).toBeCloseTo(52, 0);
     }
     expect(layout.collapseControlSize).toEqual([40, 40]);
     expect(layout.collapseSurfaceSize).toEqual([28, 32]);

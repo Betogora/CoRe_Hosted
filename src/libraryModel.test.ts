@@ -9,6 +9,7 @@ import {
   createCardTableModel,
   createDeckLibraryModel,
   reuseEqualRows,
+  sortDeckTreeRows,
   createStudyHeatmapModel,
 } from "./libraryModel.ts";
 import { createStudyHeatmapModelFromCounts, createStudyHeatmapWindow } from "./studyHeatmapModel.ts";
@@ -689,4 +690,27 @@ test("rows of a later now keep their identity while their content stays, and a c
   assert.notEqual(reused, first);
   assert.equal(reused[0], first[0]);
   assert.equal(reused[1], renamed[1]);
+});
+
+test("deck tree sorting orders siblings on every level and keeps subtrees under their parent", () => {
+  const row = (name: string, depth: number, newCards: number, dueCards = 0) => ({ name, depth, summary: { newCards, inProgressCards: 0, dueCards } });
+  const rows = [
+    row("Allgemeinwissen", 0, 0),
+    row("Wissenschaft", 1, 0),
+    row("KI-Varianten", 0, 6),
+    row("KI-Varianten reif", 0, 0, 6),
+    row("Medizin", 0, 101, 3),
+    row("Anatomie", 1, 25, 3),
+    row("Histologie", 2, 5, 2),
+    row("Makroskopie", 2, 20, 1),
+    row("Pharmakologie", 1, 64),
+    row("Psychologie", 1, 12),
+  ];
+  const names = (sorted: typeof rows) => sorted.map((entry) => entry.name);
+
+  assert.equal(sortDeckTreeRows(rows, { field: "name", direction: "asc" }), rows);
+  assert.deepEqual(names(sortDeckTreeRows(rows, { field: "newCards", direction: "desc" })), ["Medizin", "Pharmakologie", "Anatomie", "Makroskopie", "Histologie", "Psychologie", "KI-Varianten", "Allgemeinwissen", "Wissenschaft", "KI-Varianten reif"]);
+  assert.deepEqual(names(sortDeckTreeRows(rows, { field: "newCards", direction: "asc" })), ["Allgemeinwissen", "Wissenschaft", "KI-Varianten reif", "KI-Varianten", "Medizin", "Psychologie", "Anatomie", "Histologie", "Makroskopie", "Pharmakologie"]);
+  assert.deepEqual(names(sortDeckTreeRows(rows, { field: "dueCards", direction: "desc" })), ["KI-Varianten reif", "Medizin", "Anatomie", "Histologie", "Makroskopie", "Pharmakologie", "Psychologie", "Allgemeinwissen", "Wissenschaft", "KI-Varianten"]);
+  assert.deepEqual(names(sortDeckTreeRows(rows, { field: "name", direction: "desc" })), ["Medizin", "Psychologie", "Pharmakologie", "Anatomie", "Makroskopie", "Histologie", "KI-Varianten reif", "KI-Varianten", "Allgemeinwissen", "Wissenschaft"]);
 });

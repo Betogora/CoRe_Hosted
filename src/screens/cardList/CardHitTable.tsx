@@ -256,7 +256,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
                 </label>
               ) : null}
             />
-            <SortHeader field="nextStudyDate" label="Datum" sort={sort} onChange={onSort}>
+            <SortHeader field="nextStudyDate" label="Fälligkeit" sort={sort} onChange={onSort}>
               <span ref={dueSampleRef} aria-hidden="true" className="invisible block h-0 w-max overflow-hidden whitespace-nowrap core-body tabular-nums">00.00.0000</span>
             </SortHeader>
             <SortHeader field="variants" label="Varianten" sort={sort} onChange={onSort} />
