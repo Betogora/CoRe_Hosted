@@ -20,7 +20,16 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
 
     await menu.getByRole("button", { name: "Erstellen" }).click();
     const createMenu = page.locator('[data-navigation-menu="create"]');
-    await expect(createMenu.getByRole("button")).toHaveText(["Karten selbst erstellen", "Import", "Karten automatisch erstellen lassen"]);
+    const ways = createMenu.getByRole("button");
+    await expect(ways).toHaveCount(3);
+    for (const [index, name] of ["Karten selbst erstellen", "Import", "Karten automatisch erstellen lassen"].entries()) await expect(ways.nth(index)).toHaveAccessibleName(name);
+    await expect(ways.nth(1)).toHaveAccessibleDescription("APKG, COLPKG, TXT, CSV, TSV");
+    await createMenu.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+    // The menu continues the command bar: same width, hanging from its bottom edge.
+    const [bar, panel] = await Promise.all([menu.boundingBox(), createMenu.boundingBox()]);
+    expect(Math.abs(panel!.x - bar!.x)).toBeLessThan(1);
+    expect(Math.abs(panel!.width - bar!.width)).toBeLessThan(1);
+    expect(Math.abs(panel!.y - (bar!.y + bar!.height))).toBeLessThan(1);
     await createMenu.getByRole("button", { name: "Import", exact: true }).click();
     await expect(page).toHaveURL(/\/neue-karten\?method=import$/);
     await expect(createMenu).toHaveCount(0);

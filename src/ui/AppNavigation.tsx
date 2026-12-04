@@ -380,64 +380,67 @@ function SimulationStatus({ simulationDateLabel, simulationOffsetMinutes, onRese
   );
 }
 
-type CreateMenuProps = Pick<AppNavigationProps, "onCreate"> & { leavesView: boolean; trigger: React.ReactElement<React.ButtonHTMLAttributes<HTMLButtonElement>>; triggerRef: React.RefObject<HTMLButtonElement | null> };
+type CommandBarProps = Pick<AppNavigationProps, "navigationItems" | "activeView" | "onNavigate" | "onCreate" | "onPreloadView">;
 
-function CreateMenu({ leavesView, trigger, triggerRef, onCreate }: CreateMenuProps) {
-  const popover = useRadixPopover(triggerRef);
+function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPreloadView }: CommandBarProps) {
+  const createRef = React.useRef<HTMLButtonElement>(null);
+  const popover = useRadixPopover(createRef);
   const navigated = React.useRef(false);
-  if (!popover) return React.cloneElement(trigger, { "aria-disabled": true });
+  const id = React.useId();
+  const tabs = navigationItems.map((view) => {
+    const NavIcon = getIcon(view.iconKey);
+    const create = view.id === "neue-karten";
+    const preload = () => onPreloadView?.(view.id);
+    const tab = (
+      <button
+        key={view.id}
+        ref={create ? createRef : undefined}
+        type="button"
+        className="core-command-tab core-body font-semibold"
+        aria-current={view.id === activeView ? "page" : undefined}
+        onPointerEnter={preload}
+        onFocus={preload}
+        onTouchStart={preload}
+        onClick={create ? undefined : () => onNavigate(view.id)}
+      >
+        <NavIcon className="shrink-0" size={16} aria-hidden="true" /><span>{view.label}</span>
+        {create ? <ChevronDown className="core-command-chevron shrink-0" size={14} aria-hidden="true" /> : null}
+      </button>
+    );
+    if (!create) return tab;
+    if (!popover) return React.cloneElement(tab, { "aria-disabled": true });
+    return <popover.Trigger key={view.id} asChild>{tab}</popover.Trigger>;
+  });
+  const bar = <nav aria-label="Hauptmenü" data-app-navigation="true" className="core-command-bar">{tabs}</nav>;
+  if (!popover) return bar;
   const Popover = popover;
   return (
     <Popover.Root>
-      <Popover.Trigger asChild>{trigger}</Popover.Trigger>
+      <Popover.Anchor asChild>{bar}</Popover.Anchor>
       <Popover.Portal>
         <Popover.Content
-          align="center"
-          sideOffset={10}
-          collisionPadding={16}
-          className="core-overlay z-[60] grid w-max gap-0.5 rounded-panel p-1.5"
+          align="start"
+          avoidCollisions={false}
+          className="core-create-menu z-[60] grid gap-0.5"
           data-navigation-menu="create"
           aria-label="Erstellen"
           onCloseAutoFocus={(event) => { if (navigated.current) event.preventDefault(); navigated.current = false; }}
         >
           {creationMethods.map((method) => (
             <Popover.Close asChild key={method.id}>
-              <button type="button" className="core-menu-row" data-creation-method={method.id} onClick={() => {
+              <button type="button" className="core-create-way" data-creation-method={method.id} aria-labelledby={`${id}-${method.id}`} aria-describedby={`${id}-${method.id}-detail`} onClick={() => {
                 // A new view focuses its heading (App); only then must the popover not pull focus back to the tab.
-                navigated.current = leavesView;
+                navigated.current = activeView !== "neue-karten";
                 onCreate(method.id);
               }}>
-                <method.icon size={16} aria-hidden="true" />{method.title}
+                <span className="core-create-way-icon" aria-hidden="true"><method.icon size={18} /></span>
+                <span className="grid min-w-0 gap-0.5"><span id={`${id}-${method.id}`} className="core-body font-semibold text-core-text">{method.title}</span><span id={`${id}-${method.id}-detail`} className="core-caption text-core-muted">{method.detail}</span></span>
               </button>
             </Popover.Close>
           ))}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
-  );
-}
-
-function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPreloadView }: Pick<AppNavigationProps, "navigationItems" | "activeView" | "onNavigate" | "onCreate" | "onPreloadView">) {
-  const createRef = React.useRef<HTMLButtonElement>(null);
-  return (
-    <nav aria-label="Hauptmenü" data-app-navigation="true" className="core-command-bar">
-      {navigationItems.map((view) => {
-        const NavIcon = getIcon(view.iconKey);
-        const icon = <NavIcon className="shrink-0" size={16} aria-hidden="true" />;
-        const preload = () => onPreloadView?.(view.id);
-        const tab = {
-          type: "button" as const,
-          className: "core-command-tab core-body font-semibold",
-          "aria-current": view.id === activeView ? "page" as const : undefined,
-          onPointerEnter: preload,
-          onFocus: preload,
-          onTouchStart: preload,
-        };
-        return view.id === "neue-karten"
-          ? <CreateMenu key={view.id} leavesView={activeView !== view.id} triggerRef={createRef} onCreate={onCreate} trigger={<button ref={createRef} {...tab}>{icon}<span>{view.label}</span><ChevronDown className="core-command-chevron shrink-0" size={14} aria-hidden="true" /></button>} />
-          : <button key={view.id} {...tab} onClick={() => onNavigate(view.id)}>{icon}<span>{view.label}</span></button>;
-      })}
-    </nav>
   );
 }
 
