@@ -5,6 +5,7 @@ import { DEFAULT_EASY_DAYS, createEasyDaysDueCounts, shiftEasyDaysDueCounts } fr
 import { cancelFieldTiming, startFieldTiming } from "../fieldTimings.ts";
 import { getLearningDayKey } from "../learningDay.ts";
 import { variantPresentation } from "../coreVariantService.ts";
+import { documentTitle } from "../menuModel.ts";
 import { resolveReviewShortcut, reviewShortcutGroups } from "../reviewShortcuts.ts";
 import { createReviewResponseTimer } from "../reviewTiming.ts";
 import { formatSimulationDate, formatSimulationDuration } from "../simulationClock.ts";
@@ -134,6 +135,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   const [showSettings, setShowSettings] = React.useState(false);
   const [showAiHelp, setShowAiHelp] = React.useState(false);
   const [showShortcuts, setShowShortcuts] = React.useState(false);
+  React.useEffect(() => { document.title = documentTitle("lernen", deck.name); }, [deck.name]);
   const [showSidePanel, setShowSidePanel] = React.useState(false);
   const [sideWidth, setSideWidth] = React.useState(0);
   const sidePanelId = React.useId();

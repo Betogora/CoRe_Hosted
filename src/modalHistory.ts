@@ -18,6 +18,13 @@ function depthOf(state: unknown) {
   return typeof depth === "number" ? depth : 0;
 }
 
+/** `state` without a dialog's depth, for a route's entry; a reload on a dialog's entry keeps the depth in the state. */
+export function withoutModalDepth(state: unknown) {
+  if (!state || typeof state !== "object") return state;
+  const { [DEPTH_KEY]: _depth, ...route } = state as Record<string, unknown>;
+  return route;
+}
+
 export function createModalHistory() {
   let target: ModalHistoryTarget | null = null;
   /** Dialogs whose entry lies above the route's own entry, bottom first; `entries[i]` has depth i + 1. */

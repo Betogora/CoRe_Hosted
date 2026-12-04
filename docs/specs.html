@@ -3874,6 +3874,15 @@ input[type="number"]::-webkit-outer-spin-button {
   margin: 0;
 }
 
+:where(a, button, summary, label, input, select, textarea, [role="button"], [tabindex]) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A long press on a drag handle starts the drag, not the iOS link and image menu. */
+:where([data-deck-row], .dashboard-widget-grip, [data-week-task], [data-drag-handle]) {
+  -webkit-touch-callout: none;
+}
+
 /* Pull-to-refresh and the rubber band would reload or shift the page while a drag or a study session holds it. */
 :root:has(.core-study-mode, .core-mindmap-panel, [data-drag-state="active"], .dashboard-widget-drag-preview, [data-drag-preview]) {
   overscroll-behavior-y: none;
@@ -4919,6 +4928,32 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   color: #ffffff;
 }
 
+/* The drop lands on the page below, so the overlay lets the pointer through. */
+.core-app-file-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: var(--core-space-lg);
+  pointer-events: none;
+  background: var(--core-backdrop);
+}
+
+.core-app-file-drop-panel {
+  display: grid;
+  justify-items: center;
+  gap: var(--core-space-sm);
+  width: min(100%, 28rem);
+  padding: var(--core-space-xl) var(--core-space-lg);
+  border: 2px dashed var(--core-action-primary);
+  border-radius: var(--core-radius-panel);
+  background: var(--core-surface-raised);
+  color: var(--core-text);
+  text-align: center;
+  box-shadow: var(--core-shadow-raised);
+}
+
 /* The layout takes only the text line; an invisible margin keeps the touch height around it. */
 .core-show-more { position: relative; min-height: 0; }
 .core-show-more::before { content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--core-button-height)) / 2)); }
@@ -5111,9 +5146,11 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   opacity: 0.42;
 }
 
+/* Pages scale to the width; a scrollbar that came and went with their height would rescale them without end. */
 .core-pdf-scroll {
   height: 37rem;
   overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--core-surface-muted);
   scroll-behavior: smooth;
 }
@@ -5187,6 +5224,17 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-pdf-text-layer .markedContent {
   display: contents;
+}
+
+.core-pdf-text-layer .core-pdf-match {
+  border-radius: calc(var(--core-radius-marker) / 3);
+  background: color-mix(in srgb, var(--core-warning) 38%, transparent);
+  color: transparent;
+}
+
+.core-pdf-text-layer .core-pdf-match[data-current="true"] {
+  background: color-mix(in srgb, var(--core-warning) 72%, transparent);
+  outline: 2px solid var(--core-warning);
 }
 
 .core-pdf-text-layer ::-moz-selection {
@@ -9394,17 +9442,17 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h2 id="specs--4-karten-erstellen-und-importieren" class="core-heading-2" tabindex="-1">4. Karten erstellen und importieren <a class="docs-anchor" href="#specs--4-karten-erstellen-und-importieren" aria-label="Link zu 4. Karten erstellen und importieren">#</a></h2>
 <h3 id="specs--erstellungswege" class="core-heading-3" tabindex="-1">Erstellungswege <a class="docs-anchor" href="#specs--erstellungswege" aria-label="Link zu Erstellungswege">#</a></h3>
-<p>Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach.</p>
+<p>Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach. Ein abgelegtes oder an die installierte App geteiltes Anki-Paket öffnet den Import, ein geteiltes PDF die Erstellung aus einer Quelle; anderes weist CoRe ab.</p>
 <h3 id="specs--manuell-erstellen" class="core-heading-3" tabindex="-1">Manuell erstellen <a class="docs-anchor" href="#specs--manuell-erstellen" aria-label="Link zu Manuell erstellen">#</a></h3>
 <p>Karten entstehen ohne Dokumentquelle; mehrere Karten nacheinander sind der Normalfall.</p>
 <ul>
 <li>Die Erstellung beginnt mit Vorder- und Rückseite; Auswahlfragen, Bildverdeckung, Lücken, Formeln und Bausteine folgen den <a href="#specs--inhaltsformen">Inhaltsformen</a>.</li>
 <li>Nach dem Speichern bleibt der Entwurf offen: Der Zielstapel bleibt gewählt, bewusst festgehaltene Felder bleiben gefüllt.</li>
 <li>Bilder stehen direkt in den Feldern. Große JPEG-, PNG- und WebP-Bilder werden vor dem Speichern auf Full HD verkleinert; alle anderen bleiben unverändert.</li>
-<li>Die Vorschau zeigt jede Karte des Entwurfs so, wie sie später gelernt wird.</li>
+<li>Die Vorschau zeigt jede Karte des Entwurfs wie beim Lernen.</li>
 <li>Neben dem Entwurf lässt sich eine Quelle (PDF, Text, Markdown) öffnen, um Text zu übernehmen; sie wird nicht gespeichert.</li>
-<li>Speichern ist ein einzelner, exklusiver Versuch: erst Bilder auf dem Gerät, dann die Karte auf dem Gerät, dann der Upload. Mehrfaches Auslösen erzeugt höchstens eine Karte.</li>
-<li>Scheitert etwas vor der lokalen Kartenspeicherung, bleibt der Entwurf. Danach gilt die Karte als gespeichert, und Upload und Sync werden nachgeholt.</li>
+<li>Speichern ist ein einzelner Versuch: erst Bilder, dann die Karte auf dem Gerät, dann der Upload; mehrfaches Auslösen erzeugt höchstens eine Karte.</li>
+<li>Scheitert etwas vor der lokalen Kartenspeicherung, bleibt der Entwurf; danach gilt die Karte als gespeichert, Upload und Sync folgen.</li>
 <li>Der Entwurf überdauert im Browser-Tab Bereichswechsel und Neuladen, nie im Konto; Bilder kein Neuladen (mit Hinweis). Aus einem Stapel geöffnet, gilt dieser. Verworfen wird er nur nach Rückfrage.</li>
 <li><strong>Bewusst nicht:</strong> automatisches Speichern von Entwürfen im Konto.</li>
 </ul>
@@ -9422,11 +9470,11 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <p>Vorhandene Anki-Stapel werden vollständig auf dem Gerät gelesen und übernommen.</p>
 <figure class="docs-diagram"><figcaption>Vom Anki-Paket zur lernbaren Karte</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Auf dem Gerät</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Paket wählen</strong><span>Anki-Paket bis 2 GiB</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Analyse</strong><span>abbrechbar, ändert nichts</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Bericht und Vorschau</strong><span>je Notiztyp: Karten, Lernstand, Warnungen</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Übernahme</strong><span>lokal gespeichert, Medien eingereiht</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box" data-tone="success"><strong>Lernbar</strong><span>sofort, auch vor dem Sync</span></li></ol></div><p class="docs-diagram-down">danach im Hintergrund, je für sich</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Synchronisierung ins Konto</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="info"><strong>Inhalte und Karten</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Lernstand und Verlauf</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Medien</strong></li></ol></div></figure>
 <ul>
-<li>Anki-Pakete bis 2 GiB verarbeitet der Browser selbst; größere werden abgewiesen.</li>
-<li>Die Analyse lässt sich abbrechen und ändert nichts; die Übernahme läuft durch.</li>
+<li>Pakete über 2 GiB weist CoRe ab.</li>
+<li>Die Analyse ist abbrechbar, nicht die Übernahme.</li>
 <li>Der Bericht nennt je Notiztyp Übersetzung, Inhalte und Karten, übernommenen Lernstand, nur generisch oder nicht Übernommenes, fehlende Medien und Originallayout; Beispielkarten erscheinen wie im Review, ohne technische Kennungen.</li>
 <li>Jede Anki-Notiz wird ein Inhalt, jede Anki-Karte eine CoRe-Karte; die Stapelhierarchie bleibt vollständig.</li>
-<li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg nennt bis zu drei Beispielkarten. Sync und Medien-Upload laufen im Hintergrund; scheitern sie, bleiben die Karten lokal lernbar.</li>
+<li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg nennt bis zu drei Beispielkarten. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.</li>
 <li>Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.</li>
 <li>Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.</li>
 <li>Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.</li>
@@ -10049,7 +10097,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <p>Probe: Ein Satz gehört hinein, wenn er nach einer vollständigen Neugestaltung der Oberfläche unverändert gälte und eine Abweichung davon ein fachlicher Fehler wäre.</p>
 <p>Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte, statt sie zu ergänzen. Wo Funktionen logisch voneinander abhängen, steht ein Schaubild als <code>schaubild</code>-Block direkt beim Text und wird mit ihm geändert (Schreibweise in <a href="index.html#readme--pflege"><code>README.md</code></a>). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.687</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">52.442</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">328</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>307</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.352</td><td>30,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.105</td><td>27,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>415</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>663</td><td>8,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>933</td><td>12,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,9 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.722</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">52.949</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">333</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>307</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.354</td><td>30,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.138</td><td>27,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>415</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>663</td><td>8,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>933</td><td>12,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,8 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

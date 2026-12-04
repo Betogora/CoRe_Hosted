@@ -2,7 +2,7 @@ import React from "react";
 import type { LucideIcon } from "lucide-react";
 import { AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarClock, ChevronLeft, CircleHelp, CloudAlert, CloudOff, Home, Layers, Menu, PlusSquare, RefreshCw, Settings } from "lucide-react";
 import { createPortal } from "react-dom";
-import type { MenuViewId } from "../menuModel.ts";
+import { documentTitle, type MenuViewId } from "../menuModel.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import type { SyncStatus } from "../coreTypes.ts";
 import { formatSimulationDuration } from "../simulationClock.ts";
@@ -485,6 +485,7 @@ export function AppNavigation(props: AppNavigationProps) {
   useShellOffsets(hidden, headerRefs, props.scrollRegionRef);
   const instant = !useFirstInput();
   const responsiveProps = { ...props, activeView: navigationActiveView, hidden, instant };
+  React.useEffect(() => { document.title = documentTitle(props.activeView); }, [props.activeView]);
 
   return (
     <>

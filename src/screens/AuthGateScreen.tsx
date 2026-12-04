@@ -152,7 +152,7 @@ export function AuthGateScreen({
                       required
                       {...fieldError("password").invalid}
                     />
-                    <IconButton variant="ghost" className="absolute right-1" label={passwordShown ? "Passwort verbergen" : "Passwort anzeigen"} icon={passwordShown ? EyeOff : Eye} onClick={() => setPasswordShown(!passwordShown)} />
+                    <IconButton type="button" variant="ghost" className="absolute right-1" label={passwordShown ? "Passwort verbergen" : "Passwort anzeigen"} icon={passwordShown ? EyeOff : Eye} onClick={() => setPasswordShown(!passwordShown)} />
                   </span>
                   {fieldError("password").message}
                 </div>

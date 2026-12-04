@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createModalHistory } from "./modalHistory.ts";
+import { createModalHistory, withoutModalDepth } from "./modalHistory.ts";
 
 /** A browser history whose traversals arrive as popstate only on `deliver`, as in the browser after the current task. */
 function fakeBrowser(routes: string[]) {
@@ -157,4 +157,9 @@ test("detach forgets the dialogs and writes nothing more", () => {
   browser.modals.open(() => {});
   browser.deliver();
   assert.deepEqual(browser.stack, [{ route: "a" }, { route: "a", coreModalDepth: 1 }]);
+});
+
+test("a route's entry drops the depth a reload on a dialog's entry left in the state", () => {
+  assert.deepEqual(withoutModalDepth({ route: "karten", coreModalDepth: 1 }), { route: "karten" });
+  assert.equal(withoutModalDepth(null), null);
 });
