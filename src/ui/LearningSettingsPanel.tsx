@@ -16,7 +16,7 @@ import { createDeckLearningSettingsDraft, type DeckLearningSettingsDraft } from 
 import { ActionButton, IconButton } from "./actionUi.tsx";
 import { ActionDialog, CoreSegmentedControl, CoreTag } from "./coreUi.tsx";
 import { CoreNumberField } from "./CoreNumberField.tsx";
-import { useSuccessToast } from "./feedbackUi.tsx";
+import { useToast } from "./feedbackUi.tsx";
 import { CoreSlider, CoreSwitch } from "./formControls.tsx";
 import { InfoHint } from "./InfoHint.tsx";
 import { CoreSelect } from "./selectUi.tsx";
@@ -117,7 +117,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
   /** Null while the row shows the selection; otherwise the name being typed for a new or the selected own profile. */
   const [profileEdit, setProfileEdit] = React.useState<{ mode: "create" | "rename"; name: string } | null>(null);
   const [deleteProfileId, setDeleteProfileId] = React.useState<string | null>(null);
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const profileNameRef = React.useRef<HTMLInputElement>(null);
   const profileMenuRef = React.useRef<HTMLButtonElement>(null);
   // The menu keeps the focus away from its button while its action opens the name field or a dialog.
@@ -179,9 +179,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
     const nextDraft = createDeckLearningSettingsDraft(next);
     if (!onApplyProfile(nextDraft)) return;
     setSelectedProfileId(selectedProfile.id);
-    setSuccessToast(context === "global"
-      ? `Lernprofil „${selectedProfile.name}“ ist ausgewählt. Speichere die Änderungen, um es als Standard zu übernehmen.`
-      : `Lernprofil „${selectedProfile.name}“ wurde auf diesen Stapel angewandt.`);
+    if (context !== "global") showToast(`Lernprofil „${selectedProfile.name}“ angewandt.`);
   }
 
   function submitProfileEdit(event: React.FormEvent) {
@@ -191,10 +189,10 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
       const result = createLearningProfileTemplate(profiles, { name: profileEdit.name, defaultName: defaultProfileName, settings: draft });
       onProfilesChange(result.profiles);
       setSelectedProfileId(result.template.id);
-      setSuccessToast(`Lernprofil „${result.template.name}“ wurde angelegt.`);
+      showToast(`Lernprofil „${result.template.name}“ angelegt.`);
     } else if (selectedCustomProfile) {
       onProfilesChange(renameLearningProfileTemplate(profiles, selectedCustomProfile.id, profileEdit.name));
-      setSuccessToast("Lernprofil wurde umbenannt.");
+      showToast("Lernprofil umbenannt.");
     }
     setProfileEdit(null);
   }
@@ -202,9 +200,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
   function updateProfile() {
     if (!selectedCustomProfile) return;
     onProfilesChange(updateLearningProfileTemplate(profiles, selectedCustomProfile.id, draft));
-    setSuccessToast(context === "global"
-      ? "Lernprofil wurde mit den aktuellen globalen Werten aktualisiert. Vorhandene Stapel bleiben unverändert."
-      : "Lernprofil wurde mit den aktuellen Stapelwerten aktualisiert. Andere Stapel bleiben unverändert.");
+    showToast("Lernprofil aktualisiert.");
   }
 
   function confirmDeleteProfile() {
@@ -212,7 +208,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
     onProfilesChange(deleteLearningProfileTemplate(profiles, deleteProfileId));
     setSelectedProfileId("custom");
     setDeleteProfileId(null);
-    setSuccessToast("Lernprofil wurde gelöscht. Bereits kopierte Stapelwerte bleiben erhalten.");
+    showToast("Lernprofil gelöscht.");
   }
 
   function handOn(action: () => void) {

@@ -15,7 +15,7 @@ import { InfoHint } from "../ui/InfoHint.tsx";
 import { readCoreTheme, toggleCoreTheme } from "../coreTheme.ts";
 import { useHeatmapHistoryColor } from "../ui/StudyHeatmap.tsx";
 import { useStudyTimerColor } from "../ui/PomodoroPill.tsx";
-import { useSuccessToast } from "../ui/feedbackUi.tsx";
+import { useToast } from "../ui/feedbackUi.tsx";
 import { createGeneralSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual, type GeneralSettingsDraft } from "../settingsDraft.ts";
 import { SyncConflictPanel } from "./SyncConflictPanel.tsx";
 import { formatStorageBytes } from "../workspaceStorage.ts";
@@ -94,7 +94,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
   const [draft, setDraft] = React.useState<GeneralSettingsDraft>(persistedDraft);
   const [accountMessage, setAccountMessage] = React.useState("");
   const [accountBusy, setAccountBusy] = React.useState(false);
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const [heatmapColor, setHeatmapColor] = useHeatmapHistoryColor();
   const [timerColor, setTimerColor] = useStudyTimerColor();
   const [theme, setTheme] = React.useState(readCoreTheme);
@@ -127,13 +127,13 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
       setBaseline(savedDraft);
       setDraft(savedDraft);
       setAccountMessage("");
-      setSuccessToast("Allgemeine Einstellungen wurden gespeichert.", { appearance: "neutral" });
+      showToast("Einstellungen gespeichert.");
       return "saved";
     } catch (error) {
       setAccountMessage(error instanceof Error ? error.message : "Allgemeine Einstellungen konnten nicht gespeichert werden.");
       return "failed";
     }
-  }, [draft, onSaveSettings, setSuccessToast]);
+  }, [draft, onSaveSettings, showToast]);
 
   const saveDraftRef = React.useRef(saveDraft);
   saveDraftRef.current = saveDraft;
@@ -155,7 +155,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
 
   async function syncNow() {
     setAccountBusy(true);
-    setSuccessToast("");
+    showToast("");
     try {
       await onSyncNow();
       setAccountMessage("");
@@ -169,9 +169,9 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
   async function copyFieldTimings() {
     try {
       await navigator.clipboard.writeText(formatFieldTimingsReport(readFieldTimings(), readFieldTimingContext(workspaceStore.get().deckSummaries)));
-      setSuccessToast("Leistungsdaten kopiert.");
+      showToast("Leistungsdaten kopiert.");
     } catch {
-      setSuccessToast("Leistungsdaten konnten nicht kopiert werden.", { appearance: "neutral" });
+      showToast("Kopieren fehlgeschlagen.", { tone: "error" });
     }
   }
 

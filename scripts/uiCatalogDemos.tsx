@@ -28,7 +28,7 @@ import { createDeckLearningSettingsDraft } from "../src/settingsDraft.ts";
 import { createPomodoroTimer, createPomodoroTimerFromSeconds, pausePomodoroTimer, resumePomodoroTimer, type PomodoroTimer } from "../src/pomodoroTimer.ts";
 import { ActionButton, CloseButton, CrossLinkButton, Disclosure, IconButton, ShowMoreButton } from "../src/ui/actionUi.tsx";
 import { ActionDialog, CardMarkButton, CoreIconSegmentedControl, CoreTag, CoreModeControl, CoreSegmentedControl, CoreSlidingTabs, CoreTriStateControl, CoreVerdictControl, EmptyState, PageHeader, SoftPanel, StatTile, type CoreTriState } from "../src/ui/coreUi.tsx";
-import { StatusMessage, useSuccessToast } from "../src/ui/feedbackUi.tsx";
+import { StatusMessage, useToast } from "../src/ui/feedbackUi.tsx";
 import { createAccountMediaStore, type AccountMediaStore } from "../src/mediaStore.ts";
 import { CoreSelect, DeckMultiSelect, DeckSelect } from "../src/ui/selectUi.tsx";
 import { CoreTooltip } from "../src/ui/tooltipUi.tsx";
@@ -180,7 +180,7 @@ export function Demo({ title, children, wide = false }: { title: string; childre
 }
 
 function ActionsDemo({ section }: { section: string }) {
-  const toast = useSuccessToast();
+  const toast = useToast();
   return <>
     {section === "buttons" && <Demo title="ActionButton · Varianten und Zustände">
       <div className="catalog-row">{(["primary", "secondary", "destructive"] as const).map((variant) => <ActionButton key={variant} variant={variant} icon={variant === "destructive" ? Trash2 : Save} onClick={() => toast("Beispielaktion ausgeführt.")}>{variant === "primary" ? "Speichern" : variant === "secondary" ? "Abbrechen" : "Löschen"}</ActionButton>)}</div>
@@ -234,7 +234,7 @@ function StructureDemo({ section }: { section: string }) {
   const [dialog, setDialog] = useState<"s" | "m" | "l" | null>(null);
   const [dialogTab, setDialogTab] = useState<"content" | "study">("content");
   const [discardOpen, setDiscardOpen] = useState(false);
-  const toast = useSuccessToast();
+  const toast = useToast();
   return <>
     {section === "struktur" && <Demo title="SectionHeader · mit Zähler und Aktion, daneben ohne" wide><div className="catalog-two">
       <SoftPanel className="p-5"><SectionHeader level={3} title="Aktive Stapel" count={8} action={<CoreIconSegmentedControl ariaLabel="Stapelansicht" value={view} options={[{ value: "tiles", label: "Als Kacheln anzeigen", icon: Grid2x2 }, { value: "list", label: "Als Liste anzeigen", icon: List }]} onValueChange={setView} />} /></SoftPanel>
@@ -364,11 +364,11 @@ function FeedbackDemo({ section }: { section: string }) {
   const [dialog, setDialog] = useState(false);
   const [bar, setBar] = useState(false);
   const [variantBar, setVariantBar] = useState<"running" | "outcome" | null>(null);
-  const toast = useSuccessToast();
+  const toast = useToast();
   const progress = { total: 40, completedTodayCount: 16, newCount: 12, inProgressCount: 4, dueCount: 8 };
   return <>
     {section === "feedback" && <Demo title="StatusMessage · alle Töne">{(["info", "success", "warning", "error"] as const).map((tone) => <StatusMessage key={tone} tone={tone}>{({ info: "Die Synchronisierung steht noch aus.", success: "Karte wurde erfolgreich gespeichert.", warning: "Einige Medien fehlen.", error: "Der Import konnte nicht abgeschlossen werden." })[tone]}</StatusMessage>)}</Demo>}
-    {section === "feedback" && <Demo title="SuccessToast und SuccessToastProvider"><div className="catalog-row"><ActionButton variant="primary" onClick={() => toast("Karte wurde erfolgreich gespeichert.")}>Erfolg anzeigen</ActionButton><ActionButton variant="secondary" onClick={() => toast("Karte ausgesetzt. Der Lernstand bleibt erhalten.", { appearance: "neutral" })}>Neutralen Hinweis anzeigen</ActionButton><ActionButton variant="secondary" onClick={() => toast("Karte nach „Europa“ verschoben.", { action: { label: "Rückgängig", onAction: () => toast("Verschieben rückgängig gemacht.") } })}>Mit Rückgängig anzeigen</ActionButton></div></Demo>}
+    {section === "feedback" && <Demo title="Toast · Erfolg, Hinweis, Fehler, Rückgängig und Aktion"><div className="catalog-row"><ActionButton variant="primary" onClick={() => toast("Karte gespeichert.")}>Erfolg</ActionButton><ActionButton variant="secondary" onClick={() => toast("Lerntimer abgelaufen.", { tone: "info" })}>Hinweis</ActionButton><ActionButton variant="secondary" onClick={() => toast("Rückgängig fehlgeschlagen.", { tone: "error" })}>Fehler</ActionButton><ActionButton variant="secondary" onClick={() => toast("Karte nach „Europa“ verschoben.", { undo: () => toast("Rückgängig gemacht.") })}>Mit Rückgängig</ActionButton><ActionButton variant="secondary" onClick={() => toast("Lernbremse erreicht: 4-mal vergessen.", { tone: "info", action: { label: "Bearbeiten", onAction: () => toast("Editor geöffnet.") } })}>Mit Aktion</ActionButton></div></Demo>}
     {section === "dialogs" && <Demo title="ActionDialog"><ActionButton variant="destructive" onClick={() => setDialog(true)}>Löschdialog öffnen</ActionButton><ActionDialog open={dialog} title="Stapel löschen?" description="Diese Demo verändert ausschließlich ihren eigenen Zustand." confirmLabel="Löschen" cancelLabel="Abbrechen" discardLabel="Entwurf verwerfen" destructive onConfirm={() => { setDialog(false); toast("Beispiel bestätigt."); }} onCancel={() => setDialog(false)} onDiscard={() => setDialog(false)} /></Demo>}
     {section === "dialogs" && <Demo title="SettingsSaveBar"><ActionButton variant="secondary" onClick={() => setBar(true)}>Speicherleiste öffnen</ActionButton><SettingsSaveBar open={bar} failed={false} mode="global" onSave={() => { setBar(false); toast("Beispiel gespeichert."); }} onDiscard={() => setBar(false)} /></Demo>}
     {section === "progress" && <Demo title="DailyReviewProgress"><DailyReviewProgress progress={progress} /></Demo>}
@@ -394,7 +394,7 @@ function NavigationDemo({ section }: { section: string }) {
     store.set({ syncStatus: syncDemoStatus });
     return store;
   }, [syncDemo]);
-  const toast = useSuccessToast();
+  const toast = useToast();
   return <>
     {section === "navigation" && <Demo title="AppNavigation" wide><div className="catalog-row"><CoreSelect ariaLabel="Sync-Zustand" value={syncDemo} onValueChange={setSyncDemo} options={[{ value: "saved", label: "Synchronisiert (kein Icon)" }, { value: "manual", label: "Manuell, ausstehend" }, { value: "offline", label: "Offline" }, { value: "error", label: "Fehler" }, { value: "conflict", label: "2 Konflikte" }]} /><ActionButton variant="secondary" onClick={() => setShowShell(true)}>App-Navigation öffnen</ActionButton></div>{showShell && <div className="catalog-shell-preview" onKeyDown={(event) => { if (event.key === "Escape") setShowShell(false); }}><WorkspaceStoreContext.Provider value={syncDemoStore}><AppNavigation activeView={view} navigationItems={menu.listNavigationItems()} simulationOffsetMinutes={0} simulationDateLabel="2. Oktober 2026" pomodoroTimer={null} onPomodoroPauseChange={() => undefined} onNavigate={setView} settingsOpen={false} onOpenSettings={() => toast("Einstellungsdialog geöffnet.")} onResetSimulation={() => undefined} manualSync={syncDemo === "manual"} onSyncNow={() => toast("Beispiel synchronisiert.")} onOpenSyncSettings={(target) => toast(target === "sync-conflicts" ? "Konflikte in den Einstellungen geöffnet." : "Synchronisierung in den Einstellungen geöffnet.")} back={subpage ? { title: "Karte selbst erstellen", label: "Erstellen", onSelect: () => setSubpage(false) } : null} /></WorkspaceStoreContext.Provider><div className="catalog-shell-content"><h2 className="core-heading-2">Navigation: {subpage ? "Karte selbst erstellen" : menu.getView(view)?.label ?? "Lernen"}</h2><div className="catalog-row">{subpage ? null : <ActionButton variant="secondary" onClick={() => setSubpage(true)}>Unterseite öffnen</ActionButton>}<ActionButton variant="primary" autoFocus onClick={() => setShowShell(false)}>Vorschau schließen</ActionButton></div></div></div>}</Demo>}
     {section === "navigation" && <Demo title="CoreWordmark"><span className="core-heading-1"><CoreWordmark /></span></Demo>}
@@ -406,7 +406,7 @@ function DecksDemo({ section }: { section: string }) {
   const [decks, setDecks] = useState(substackDemoDecks);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [treeView, setTreeView] = useState<DeckTreeView>("list");
-  const toast = useSuccessToast();
+  const toast = useToast();
   const rows = createDeckLibraryModel(decks, { now: `${today}T12:00:00Z`, timeZone: "Europe/Berlin" }).rows;
   const row = rows.find((entry) => entry.id === deck.id)!;
   function mode(id: string, coreMode: CoreMode) { setDecks((current) => current.map((entry) => entry.id === id ? { ...entry, deckSettings: { ...entry.deckSettings, coreMode } } : entry)); }
@@ -511,7 +511,7 @@ function TagsAndFlagsDemo() {
 }
 
 function EditorToolbarDemo() {
-  const toast = useSuccessToast();
+  const toast = useToast();
   const [tool, setTool] = useState<"text" | "pen" | "eraser">("text");
   const [penColor, setPenColor] = useState("#3b7dd8");
   const [width, setWidth] = useState("4");
@@ -778,7 +778,7 @@ function ProductViewsDemo({ kind }: { kind: string }) {
       return { id: `catalog-review-${index}`, userId: "catalog", deckId: "catalog-statistics", cardId: item.id, variantId: null, rating: (["again", "hard", "good", "easy"] as const)[index % 4], answeredAt, responseTimeMs: 1800 + index * 100, schedulerBefore: { card: { state: "review", intervalDays: 3 + index } }, schedulerAfter: {}, flags: {}, createdAt: answeredAt };
     }) }), child];
   }, []);
-  const toast = useSuccessToast();
+  const toast = useToast();
   const workspace = React.useMemo(() => ({ ...createCoreRepository().getState(), decks: sampleDecks }), []);
   const navigate = React.useCallback<React.ComponentProps<typeof DashboardScreen>["onNavigate"]>((id, fields) => createViewRoute(id ?? "uebersicht", fields), []);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -1003,7 +1003,7 @@ export const DEMO_GROUPS = [
   { id: "auswahlfelder", section: "primitive", title: "Kontrollkästchen, Optionen und Regler", description: "Auswahl einzelner und mehrerer Werte, Ein/Aus-Zustände und Werte auf einer Skala.", components: ["CoreCheckbox", "CoreRadio", "CoreSwitch", "CoreModeControl", "CoreSlider"], render: ChoiceControlsDemo },
   { id: "badges", section: "primitive", title: "Etiketten", description: "Gemeinsames Tag in fünf Tönen und mit Farbpunkt.", components: ["CoreTag"], render: BadgesDemo },
   { id: "tooltips", section: "primitive", title: "Tooltips", description: "Hinweise mit Text, Wert oder Stapelidentität und der Info-Hinweis hinter einem Zeilentitel.", components: ["CoreTooltip", "CoreTooltipProvider", "InfoHint"], render: () => <ActionsDemo section="tooltips" /> },
-  { id: "feedback", section: "primitive", title: "Statusmeldungen und Toasts", description: "Info, Erfolg, Warnung, Fehler und schließbare Toasts.", components: ["StatusMessage", "SuccessToast", "SuccessToastProvider"], render: () => <FeedbackDemo section="feedback" /> },
+  { id: "feedback", section: "primitive", title: "Statusmeldungen und Toasts", description: "Info, Erfolg, Warnung, Fehler und schließbare Toasts.", components: ["StatusMessage", "Toast", "ToastProvider"], render: () => <FeedbackDemo section="feedback" /> },
   { id: "progress", section: "primitive", title: "Fortschritt", description: "Tagesfortschritt, Lerntimer sowie bestimmte und unbestimmte Prozessanzeigen.", components: ["DailyReviewProgress", "PomodoroPill", "StudyTimerTile", "VariantGenerationBar"], render: () => <><FeedbackDemo section="progress" /><LearningDemo section="progress" /><ProductViewsDemo kind="import" /></> },
   { id: "dialogs", section: "primitive", title: "Dialoge", description: "Bestätigung, Dialograhmen, Speicherleiste, Kartenvorschau und Lerneinstellungen.", components: ["ActionDialog", "DialogFrame", "SettingsSaveBar", "CardPreviewDialog", "StudySettingsOverlay"], render: () => <><FeedbackDemo section="dialogs" /><StructureDemo section="dialogs" /><ContentDemo section="dialogs" /><LearningDemo section="dialogs" /></> },
   { id: "tags-flags", section: "primitive", title: "Tags und Flaggen", description: "Tag-Eingabe, Flaggenwähler, Flaggenmarke und Flaggen-Icon.", components: ["TagInput", "FlagPicker", "FlagDot", "FlagIcon"], render: TagsAndFlagsDemo },

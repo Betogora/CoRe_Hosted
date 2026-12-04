@@ -112,7 +112,7 @@ test("[Vertrag: typgerechter Basic-Lebenszyklus] @beta-core Basic erstellen, bea
   await expect(backEditor).toContainText("Basic Antwort neu");
   await expect(frontEditor).toContainText("Basic Frage neu");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Karte wurde erfolgreich gespeichert." }).last()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Karte gespeichert." }).last()).toBeVisible();
 
   await expect.poll(async () => {
     const state = await readActiveAccountState(page);
@@ -127,7 +127,7 @@ test("[Vertrag: typgerechter Basic-Lebenszyklus] @beta-core Basic erstellen, bea
   expect("versionLog" in savedCard.note).toBe(false);
   const sourceUrl = page.url();
   await page.getByTestId("card-detail-dialog").getByRole("button", { name: "Duplizieren", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Kopie wurde erfolgreich direkt unter der Ausgangskarte erstellt." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Kopie unter der Karte angelegt." })).toBeVisible();
   await expect(page).toHaveURL(sourceUrl);
   const copiedState = await readActiveAccountState(page);
   const copiedDeck = copiedState.decks.find((candidate: { id: string }) => candidate.id === deck.id);
@@ -318,7 +318,7 @@ test("[Vertrag: modale Kartenvorschau] @beta-core Erstellung und Editor zeigen d
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("textbox", { name: "Feld Vorderseite", exact: true })).toContainText("Ungespeicherte Editorfrage");
   await page.getByRole("textbox", { name: "Feld Vorderseite", exact: true }).press("Control+Enter");
-  await expect(page.getByText("Karte wurde erfolgreich gespeichert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Karte gespeichert.", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Feld Vorderseite", exact: true })).toContainText("Ungespeicherte Editorfrage");
   const mobileBox = await editorDialog.boundingBox();
   expect(mobileBox).not.toBeNull();
@@ -369,7 +369,7 @@ test("[Vertrag: KI-Basic-Variante] @golden-e2e @beta-core @hosted-core abgefange
   await expect(generateButton).toBeDisabled();
   await expect(generateButton).toHaveAttribute("aria-busy", "true");
   releaseProvider();
-  await expect(page.getByRole("status").filter({ hasText: "Variante wurde generiert." }).last()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Variante generiert." }).last()).toBeVisible();
 
   await expect.poll(async () => {
     const state = await readActiveAccountState(page);
@@ -378,7 +378,7 @@ test("[Vertrag: KI-Basic-Variante] @golden-e2e @beta-core @hosted-core abgefange
   }).toBe("Wofür nutzt die Zelle ATP?");
   await page.getByRole("button", { name: "Detailansicht schließen" }).click();
   // The editor's message outlives the dialog and lies over the navigation until it is dismissed.
-  await page.getByRole("button", { name: "Erfolgsmeldung schließen" }).click();
+  await page.getByRole("button", { name: "Meldung schließen" }).click();
   await openNavigationMenuItem(page, "Einstellungen");
   await openSettingsArea(settingsDialog(page), "daten");
   await page.getByRole("button", { name: "Jetzt synchronisieren" }).click();
@@ -418,7 +418,7 @@ test("[Vertrag: typgerechter Reverse-Lebenszyklus] @beta-core Reverse erzeugt zw
   await page.getByRole("textbox", { name: "Feld Vorderseite", exact: true }).fill("Reverse vorne neu");
   await page.getByRole("textbox", { name: "Feld Rückseite", exact: true }).fill("Reverse hinten neu");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Karte wurde erfolgreich gespeichert." }).last()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Karte gespeichert." }).last()).toBeVisible();
 
   const savedState = await readActiveAccountState(page);
   const savedDeck = savedState.decks.find((candidate: { id: string }) => candidate.id === deck.id);
@@ -752,7 +752,7 @@ test("[Vertrag: typgerechter Cloze-Lebenszyklus] @beta-core jede Lückengruppe b
 
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await removalDialog.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Karte wurde erfolgreich gespeichert." }).last()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Karte gespeichert." }).last()).toBeVisible();
 
   await expect.poll(async () => (await readActiveAccountState(page)).decks.find((candidate: { id: string }) => candidate.id === deck.id).cards.length).toBe(1);
   const savedDeck = (await readActiveAccountState(page)).decks.find((candidate: { id: string }) => candidate.id === deck.id);
@@ -838,7 +838,7 @@ test("[Vertrag: typgerechter Multiple-Choice-Lebenszyklus] @beta-core Optionen, 
   await page.getByLabel("Option 2 als richtig markieren").uncheck();
   await page.getByRole("textbox", { name: "Feld Erklärung", exact: true }).fill("Gamma neu ist nach der Bearbeitung richtig.");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Karte wurde erfolgreich gespeichert." }).last()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Karte gespeichert." }).last()).toBeVisible();
 
   const savedState = await readActiveAccountState(page);
   const savedCard = savedState.decks.find((candidate: { id: string }) => candidate.id === deck.id).cards[0];

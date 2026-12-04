@@ -2,7 +2,7 @@ import React from "react";
 import { CheckCircle2, GitMerge, RefreshCw, RotateCcw } from "lucide-react";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { CoreTag } from "../ui/coreUi.tsx";
-import { useSuccessToast } from "../ui/feedbackUi.tsx";
+import { useToast } from "../ui/feedbackUi.tsx";
 import { CoreRadio } from "../ui/formControls.tsx";
 
 const FIELD_SOURCES = [["local", "Dieser Browser"], ["remote", "Cloud im Account"]];
@@ -47,7 +47,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflict }: an
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<any>(null);
   const [error, setError] = React.useState("");
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const [mergeConflictId, setMergeConflictId] = React.useState<any>(null);
   const [fieldChoices, setFieldChoices] = React.useState<Record<string | number, Record<string | number, string>>>({});
 
@@ -78,13 +78,13 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflict }: an
   async function decide(conflict: any, decision: { action: any; fieldChoices?: any; }) {
     setBusyId(conflict.id);
     setError("");
-    setSuccessToast("");
+    showToast("");
     try {
       const result = await onResolveConflict?.(conflict.id, decision);
       setConflicts(result?.conflicts ?? await onListConflicts?.() ?? []);
       setMergeConflictId(null);
       setFieldChoices((current) => ({ ...current, [conflict.id]: {} }));
-      setSuccessToast(decision.action === "ignore" ? "Konflikt wurde für später zurückgestellt." : decision.action === "reopen" ? "Konflikt wurde wieder aufgenommen." : "Konfliktentscheidung wurde synchronisiert.");
+      showToast(decision.action === "ignore" ? "Konflikt zurückgestellt." : decision.action === "reopen" ? "Konflikt wieder aufgenommen." : "Konfliktentscheidung synchronisiert.");
       window.requestAnimationFrame(() => refreshButtonRef.current?.focus());
     } catch (decisionError) {
       setError(decisionError instanceof Error ? decisionError.message : "Konfliktentscheidung konnte nicht gespeichert werden.");
@@ -133,7 +133,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflict }: an
         remaining = result?.conflicts ?? remaining.filter((conflict: any) => conflict.id !== conflictId);
       }
       setConflicts(remaining);
-      setSuccessToast(direction === "local" ? "Der Stand dieses Browsers wurde für die Konflikte übernommen." : "Der Cloud-Stand wurde für die Konflikte übernommen.");
+      showToast(direction === "local" ? "Stand dieses Browsers übernommen." : "Cloud-Stand übernommen.");
     } catch (decisionError) {
       setError(decisionError instanceof Error ? decisionError.message : "Konfliktentscheidung konnte nicht gespeichert werden.");
     } finally {

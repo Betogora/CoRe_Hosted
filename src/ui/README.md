@@ -149,7 +149,7 @@ Die gemeinsame Mittelschicht aus ADR-051, je Baustein eine Datei in `src/ui/`. L
 
 ## Feedback und Status
 
-Direktimport: `import { StatusMessage, SuccessToast, SuccessToastProvider, useSuccessToast } from "../ui/feedbackUi.tsx"`.
+Direktimport: `import { StatusMessage, Toast, ToastProvider, useToast } from "../ui/feedbackUi.tsx"`.
 
 `StatusMessage` verlangt `tone="info | success | warning | error"`. `announce="polite"` erzeugt eine Status-Live-Region, `announce="assertive"` einen Alert und der Standard `false` keine Live-Region. Farbe, Rand und Standardicon liegen im Modul; der Aufrufer entscheidet, ob eine Zustandsänderung angekündigt werden muss.
 
@@ -161,17 +161,15 @@ Direktimport: `import { StatusMessage, SuccessToast, SuccessToastProvider, useSu
 
 Für spezialisierte Strukturen stehen `core-status-info`, `core-status-success`, `core-status-warning` und `core-status-error` bereit.
 
-`SuccessToast` zeigt eine kurze, abgeschlossene Erfolgsmeldung als schließbares Overlay oben rechts und blendet sie nach zehn Sekunden mit einer kurzen, ausschließlich über Deckkraft und Transformation laufenden Animation automatisch aus. Bei reduzierter Bewegung entfällt der sichtbare Übergang. Die Breite folgt dem Inhalt bis zur Viewport-Grenze; der feste Schließen-Slot bleibt rechts erhalten und Haken, Text sowie Schließen-Aktion sind vertikal ausgerichtet. Unter 640 px nimmt der Toast die volle Breite ein, und eine Aktion wie `Rückgängig` steht in eigener Zeile unter der Meldung, damit der Text nie im Wort umbricht. `SuccessToastProvider` besitzt produktweit den einzigen Toast-State und Portal-Host; `useSuccessToast` ersetzt die aktuelle Meldung und startet auch bei identischem Text die Anzeigedauer neu, ohne den auslösenden Screen für die Darstellung erneut zu rendern. Der optionale Aufrufwert `{ appearance: "neutral" }` behält Erfolgssemantik und Haken, verwendet aber die neutrale Overlay-Fläche; globale und stapelbezogene Speicherbestätigungen nutzen diese Form, da der Pink-Akzent ausschließlich die vorgelagerte Speicherentscheidung hervorhebt. Kontextabhängige Ergebnisse, Ladehinweise, Warnungen und Fehler bleiben als `StatusMessage` beziehungsweise fachliche Struktur inline.
+`Toast` meldet ein Ergebnis kurz als schließbare, randlose Vollfläche oben rechts, unter 640 px in voller Breite. `tone` wählt Fläche und Icon: `success` (Standard, Grün wie das erreichte Tagesziel), `info` (Markenblau) für Hinweise und Folgen, die nichts bestätigen, `error` (Rot) für Fehlschläge. Erfolg und Hinweis ohne Aktion verschwinden nach 6 s, mit Aktion nach 10 s, Fehler erst durch Schließen; Mauszeiger, Tastaturfokus und Ziehen halten den Ablauf an. Die ganze Fläche lässt sich seitlich wegwischen; erst ab einem Drittel der Breite oder bei schnellem Wisch verschwindet sie, sonst federt sie zurück. Toasts liegen über modalen Dialogen, bei geöffnetem Dialog ab 640 px oben mittig, damit Kreuz und Dialogaktionen frei bleiben; ein Toast mit Aktion läuft dort erst nach dem Schließen ab, weil die Fokusfalle die Tastatur bis dahin fernhält. `ToastProvider` besitzt produktweit den einzigen Toast-State und Portal-Host; `useToast` ersetzt die aktuelle Meldung samt Aktion und startet die Anzeigedauer neu. Kontextabhängige Ergebnisse, Ladehinweise, Warnungen und Fehler eines Formulars bleiben als `StatusMessage` inline.
+
+`{ undo }` zeigt `Rückgängig` mit Pfeil, `{ action: { label, onAction } }` eine andere Aktion ohne Icon; beide sind flache Schaltflächen in einer Schattierung der Toastfarbe und schließen den Toast vor dem Ausführen. Die Aktion ist nie der einzige Weg zurück: Das auslösende Bedienelement zeigt seinen Zustand weiter selbst. Texte folgen „Objekt + Partizip.“ ohne „erfolgreich“; nach jedem Rückgängig folgt `Rückgängig gemacht.` (Erfolg), ein teilweises oder zu spätes Rückgängig als Hinweis, ein Fehlschlag als `error`.
 
 ```tsx
-const setSuccessToast = useSuccessToast();
-setSuccessToast("Import erfolgreich abgeschlossen.");
-```
-
-Mit `{ action: { label, onAction } }` erhält der Toast eine Sekundäraktion, etwa `Rückgängig` für Sofortaktionen im Karteneditor (W7, W20). Mauszeiger und Tastaturfokus halten den Ablauf der zehn Sekunden an; ein neuer Toast ersetzt den vorigen samt Aktion. Die Aktion schließt den Toast und ist nie der einzige Weg zurück: Das auslösende Bedienelement zeigt seinen Zustand weiter selbst. Toasts liegen unter modalen Dialogen und laufen erst ab, wenn der letzte geschlossen ist, damit sie keine Dialogbedienung verdecken und `Rückgängig` erreichbar bleibt.
-
-```tsx
-setSuccessToast("Karte verschoben.", { action: { label: "Rückgängig", onAction: undo } });
+const showToast = useToast();
+showToast("Karte gespeichert.");
+showToast("Karte verschoben.", { undo });
+showToast("Lernbremse erreicht: 4-mal vergessen.", { tone: "info", action: { label: "Bearbeiten", onAction: edit } });
 ```
 
 `SettingsSaveBar` aus `src/ui/SettingsSaveBar.tsx` ist die einzige Speicheraktion für ungespeicherte allgemeine, globale Lern- und stapelbezogene Einstellungen. Sie ist eine beschriftete, höflich angekündigte `core-overlay`-Region ohne eigenen Backdrop oder Fokusfalle, steht als statische Fußzeile im Rahmen der Einstellungsdialoge (`src/screens/SettingsDialogFrame.tsx`) und hebt sich durch dezente semantische Pink-Akzentrollen, eine ruhig getönte Fläche, einen dünnen Akzentrahmen und den neutralen Overlay-Schatten vom Seiteninhalt ab. Die Akzentrollen besitzen eigene kontrastgerechte Light- und Dark-Werte und färben nur die Aktionen innerhalb dieser Leiste; ein farbiger Glow wird nicht verwendet. Das zugängliche Kreuz rechts oben verwirft den gesamten offenen Entwurf und stellt den letzten gespeicherten Stand wieder her; während eines Speichervorgangs ist es gesperrt. Allgemeine Einstellungen und Stapeleinstellungen ohne Unterstapel zeigen eine Speicheraktion. Globale Lerneinstellungen zeigen `Auf alle Stapel anwenden` vor `Auf alle neuen Stapel anwenden`; ein Stapel mit Unterstapeln zeigt `Stapel und Unterstapel speichern` vor `Nur diesen Stapel speichern`. Beide Reichweitenpaare verwenden dasselbe responsive Zweispaltenraster. Draft, gespeicherter Vergleichsstand, Geltungsbereich, Persistenz und Fehler gehören `useSettingsOverlay`, `deckCommands.ts` und dem jeweiligen Screen; blockierte Navigation wird verworfen und nach dem Speichern nicht automatisch fortgesetzt.

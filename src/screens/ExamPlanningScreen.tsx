@@ -1,6 +1,6 @@
 import React from "react";
 import { examColor } from "./examPlanningUi.ts";
-import { CalendarCheck, Plus, RefreshCcw, RotateCcw } from "lucide-react";
+import { CalendarCheck, Plus, RefreshCcw } from "lucide-react";
 import type { ExamDailyTask, ExamPlan, ExamPlanningSettings, StudyTimeCapacity } from "../coreTypes.ts";
 import { removeExamPlan, upsertExamPlan } from "../examPlanSettings.ts";
 import { getExamCurrentProgress } from "../examPlanning.ts";
@@ -8,7 +8,7 @@ import { getLearningDayKey, getLearningTimeZone } from "../learningDay.ts";
 import { getGlobalSchedulerPreferences } from "../learningProfiles.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { ActionDialog, EmptyState, PageHeader, SoftPanel } from "../ui/coreUi.tsx";
-import { StatusMessage } from "../ui/feedbackUi.tsx";
+import { StatusMessage, useToast } from "../ui/feedbackUi.tsx";
 import { SectionHeader } from "../ui/SectionHeader.tsx";
 import { ExamPlanEditor } from "./ExamPlanEditor.tsx";
 import { ExamCalendar } from "./ExamCalendar.tsx";
@@ -44,7 +44,6 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
   const [editing, setEditing] = React.useState<ExamPlan | "new" | null>(null);
   const [openExamId, setOpenExamId] = React.useState<string | null>(null);
   const closedExamId = React.useRef<string | null>(null);
-  const undoButton = React.useRef<HTMLButtonElement>(null);
   function leaveExam() { closedExamId.current = openExamId; setOpenExamId(null); }
   React.useLayoutEffect(() => {
     if (openExamId || !closedExamId.current) return;
@@ -54,8 +53,11 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
   const [editorDirty, setEditorDirty] = React.useState(false);
   const [pendingEditor, setPendingEditor] = React.useState<{ next: ExamPlan | "new" | null; leave?: boolean } | null>(null);
   const [statusChange, setStatusChange] = React.useState<{ exam: ExamPlan; status: ExamPlan["status"] } | null>(null);
-  const [deletedPlan, setDeletedPlan] = React.useState<{ exam: ExamPlan; index: number; blocks: NonNullable<StudyTimeCapacity["timeBlocks"]>; tasks: NonNullable<ExamPlanningSettings["dailyTasks"]> } | null>(null);
   const [deleting, setDeleting] = React.useState<ExamPlan | null>(null);
+  const showToast = useToast();
+  // The undo outlives this render; it restores into the planning as it is then.
+  const latestPlanning = React.useRef(preferences.examPlanning);
+  latestPlanning.current = preferences.examPlanning;
   const [saving, setSaving] = React.useState(false);
   const [actionError, setActionError] = React.useState("");
   const planning = useExamForecast({ decks: state.decks, exams, capacity, preferences, timeZone, now, onLoadPlanningData, includeInactive: true });
@@ -66,6 +68,19 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
   React.useEffect(() => () => onDraftStateChange?.(false), [onDraftStateChange]);
   const addDisabled = !state.decks.length || Boolean(calendarDraft) || saving;
   const sortedExams = exams.slice().sort((a, b) => Number(a.status !== "active") - Number(b.status !== "active") || a.examDate.localeCompare(b.examDate));
+
+  async function restorePlan(deleted: { exam: ExamPlan; index: number; blocks: NonNullable<StudyTimeCapacity["timeBlocks"]>; tasks: NonNullable<ExamPlanningSettings["dailyTasks"]> }) {
+    try {
+      const restored = upsertExamPlan(latestPlanning.current, deleted.exam);
+      restored.exams = restored.exams.filter((exam) => exam.id !== deleted.exam.id);
+      restored.exams.splice(deleted.index, 0, deleted.exam);
+      if (deleted.blocks.length) restored.capacity = { ...restored.capacity, timeBlocks: [...(restored.capacity.timeBlocks ?? []), ...deleted.blocks] };
+      if (deleted.tasks.length) restored.dailyTasks = [...(restored.dailyTasks ?? []), ...deleted.tasks];
+      if (await save(restored)) showToast("Rückgängig gemacht.");
+    } catch {
+      showToast("Rückgängig fehlgeschlagen.", { tone: "error" });
+    }
+  }
 
   async function save(next: typeof preferences.examPlanning) {
     setSaving(true);
@@ -118,10 +133,10 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
         onCancel={() => setDeleting(null)}
         onConfirm={async () => {
           if (deleting && await save(removeExamPlan(preferences.examPlanning, deleting.id))) {
-            setDeletedPlan({ exam: deleting, index: exams.findIndex((exam) => exam.id === deleting.id), blocks: capacity.timeBlocks?.filter((block) => block.examId === deleting.id) ?? [], tasks: preferences.examPlanning.dailyTasks?.filter((task) => task.examId === deleting.id) ?? [] });
+            const deleted = { exam: deleting, index: exams.findIndex((exam) => exam.id === deleting.id), blocks: capacity.timeBlocks?.filter((block) => block.examId === deleting.id) ?? [], tasks: preferences.examPlanning.dailyTasks?.filter((task) => task.examId === deleting.id) ?? [] };
+            showToast(`Prüfung „${deleting.name}“ gelöscht.`, { undo: () => void restorePlan(deleted) });
             setDeleting(null);
             setOpenExamId(null);
-            requestAnimationFrame(() => undoButton.current?.focus());
           }
         }}
       />
@@ -176,18 +191,6 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
       <div className="grid min-w-0 gap-4">
       <SectionHeader level={3} id="exam-list-title" title="Deine Prüfungen" action={exams.length === 0 || forecast ? <>{exams.length === 0 ? <IconButton label="Erste Prüfung planen" icon={Plus} disabled={addDisabled} onClick={() => requestEditing("new")} /> : null}{forecast ? <IconButton label="Plan neu berechnen" icon={RefreshCcw} variant="ghost" disabled={busy} onClick={reload} /> : null}</> : undefined} />
-      {deletedPlan ? <StatusMessage tone="success" announce="polite"><div className="flex flex-wrap items-center gap-3"><span>{deletedPlan.exam.name} wurde gelöscht.</span><ActionButton ref={undoButton} variant="secondary" icon={RotateCcw} loading={saving} onClick={async () => {
-        try {
-        const restored = upsertExamPlan(preferences.examPlanning, deletedPlan.exam);
-        restored.exams = restored.exams.filter((exam) => exam.id !== deletedPlan.exam.id);
-        restored.exams.splice(deletedPlan.index, 0, deletedPlan.exam);
-        if (deletedPlan.blocks.length) restored.capacity = { ...restored.capacity, timeBlocks: [...(restored.capacity.timeBlocks ?? []), ...deletedPlan.blocks] };
-        if (deletedPlan.tasks.length) restored.dailyTasks = [...(restored.dailyTasks ?? []), ...deletedPlan.tasks];
-        if (await save(restored)) setDeletedPlan(null);
-        } catch (failure) {
-          setActionError(failure instanceof Error ? failure.message : "Die Prüfung konnte nicht wiederhergestellt werden.");
-        }
-      }}>Rückgängig</ActionButton></div></StatusMessage> : null}
       {exams.length === 0 ? (
         <EmptyState
           icon={CalendarCheck}

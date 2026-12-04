@@ -594,7 +594,7 @@ test("Lerneinstellungen speichern Markierung, Aussetzung und Kartenreihenfolge s
   const question = await cardContent.innerText();
   await dialog.getByRole("switch", { name: "Aussetzen", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const toast = page.locator('[data-success-toast-region="true"]');
+  const toast = page.locator('[data-toast-region="true"]');
   await expect(toast).toContainText("Karte ausgesetzt.");
   const suspendedCount = async () => (await readAppState(page)).decks
     .find((deck: { id: string }) => deck.id === DECK_IDS.europe)
@@ -814,7 +814,7 @@ test("deck settings save appearance, learning, scheduler and CoRe values togethe
   await expect(saveBar).toHaveCount(1);
   await saveBar.getByRole("button", { name: "Speichern" }).click();
   await expect(saveBar).toHaveCount(0);
-  await expect(page.getByText("Stapeleinstellungen wurden für den Stapel gespeichert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Für „Afrika“ gespeichert.", { exact: true })).toBeVisible();
 
   await expect.poll(async () => {
     const deck = (await readAppState(page)).decks.find((candidate: { id: string }) => candidate.id === DECK_IDS.africa);
@@ -872,7 +872,7 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
   await openSettingsArea(deckSettingsDialog(page), "scheduler");
   await page.getByRole("group", { name: "Varianten ab Haltbarkeit" }).getByRole("button", { name: "Früher", exact: true }).click();
   await page.getByTestId("settings-save-bar").getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Stapeleinstellungen wurden für den Stapel gespeichert." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Für „Afrika“ gespeichert." })).toBeVisible();
   await deckSettingsDialog(page).getByRole("button", { name: "Stapeleinstellungen schließen" }).click();
   await mainMenu(page).getByRole("button", { name: "Karten", exact: true }).click();
   await expect(page.locator("[data-card-row]").first()).toBeVisible();
@@ -948,7 +948,7 @@ test("card rescheduling preserves scheduler state and keeps version history out 
   // Der Schalter ist kontrolliert und folgt dem gespeicherten Zustand erst nach der Mutation.
   await page.getByRole("switch", { name: "Aussetzen", exact: true }).click();
   await expect(page.getByRole("switch", { name: "Aussetzen", exact: true })).toBeChecked();
-  await expect(page.locator('[data-success-toast-region="true"]')).toContainText("Karte ausgesetzt.");
+  await expect(page.locator('[data-toast-region="true"]')).toContainText("Karte ausgesetzt.");
   await expect.poll(async () => (await storedCard(page, DECK_IDS.africa, "card_world_capitals_civ"))?.status).toBe("suspended");
   const before = await storedCard(page, DECK_IDS.africa, "card_world_capitals_civ");
   const reviewEventsBefore = (await readAppState(page)).decks
@@ -969,7 +969,7 @@ test("card rescheduling preserves scheduler state and keeps version history out 
   await expect(dueDate).toContainText(`${selectedDay}.${selectedMonth}.${selectedYear}`);
   await expect(page.getByRole("button", { name: "Neu planen" })).toBeEnabled();
   await page.getByRole("button", { name: "Neu planen" }).click();
-  const toast = page.locator('[data-success-toast-region="true"]');
+  const toast = page.locator('[data-toast-region="true"]');
   await expect(toast).toContainText(`Nächste Fälligkeit auf ${selectedDay}.${selectedMonth}.${selectedYear} gelegt.`);
   await expect(toast.getByRole("button", { name: "Rückgängig" })).toBeVisible();
 
@@ -1005,14 +1005,14 @@ test("a card moved out of the opened deck, moved back and duplicated stays reach
 
   await expect(editor).toHaveCount(0);
   await expect(row).toHaveCount(0);
-  const toast = page.locator('[data-success-toast-region="true"]');
+  const toast = page.locator('[data-toast-region="true"]');
   await expect(toast).toContainText("Karte nach „Asien“ verschoben.");
   await toast.getByRole("button", { name: "Rückgängig" }).click();
   await expect(editor.getByTestId("card-deck").getByText("Europa", { exact: true })).toBeVisible();
   await expect.poll(async () => Boolean(await storedCard(page, DECK_IDS.europe, "card_world_capitals_alb"))).toBe(true);
 
   await editor.getByRole("button", { name: "Duplizieren", exact: true }).click();
-  await expect(toast).toContainText("Kopie wurde erfolgreich direkt unter der Ausgangskarte erstellt.");
+  await expect(toast).toContainText("Kopie unter der Karte angelegt.");
   await expect(editor.getByRole("heading", { level: 2 })).toHaveText("Was ist die Hauptstadt von Albanien?");
   const europe = (await readAppState(page)).decks.find((deck: { id: string }) => deck.id === DECK_IDS.europe);
   const copy = europe.cards.find((card: any) => card.id !== "card_world_capitals_alb" && frontHtml(card)?.includes("Albanien") && frontHtml(card)?.includes("(Kopie)"));

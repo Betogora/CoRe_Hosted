@@ -10,7 +10,7 @@ import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
 import { DeckAppearanceIcon, deckIconOptions, getDeckIcon } from "../ui/deckAppearance.tsx";
-import { useSuccessToast } from "../ui/feedbackUi.tsx";
+import { useToast } from "../ui/feedbackUi.tsx";
 import { LearningSettingsPanel } from "../ui/LearningSettingsPanel.tsx";
 import { ActionDialog, CoreModeControl, CoreTag, EmptyState } from "../ui/coreUi.tsx";
 import { SettingsDialogFrame } from "./SettingsDialogFrame.tsx";
@@ -107,7 +107,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
   const targetsNewCards = section === "neue-karten";
   const area: DeckSettingsArea = section === "start" ? "stapel" : targetsNewCards ? "tagesrunde" : section;
   const showAreaList = section === "start";
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const deckSummaries = useWorkspaceValue((snapshot) => snapshot.deckSummaries);
   const deckRow = React.useMemo(() => deleteDialogOpen && deck ? createDeckLibraryModel(decks, { deckSummaries }).rows.find((row) => row.id === deck.id) ?? null : null, [deck, decks, deckSummaries, deleteDialogOpen]);
 
@@ -162,11 +162,9 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
     setBaseline(savedDraft);
     setDraft(savedDraft);
     setFeedback("");
-    setSuccessToast(scope === "deck-tree"
-      ? "Stapeleinstellungen wurden für den Stapel und alle Unterstapel gespeichert."
-      : "Stapeleinstellungen wurden für den Stapel gespeichert.", { appearance: "neutral" });
+    showToast(scope === "deck-tree" ? `Für „${result.deck.name}“ und Unterstapel gespeichert.` : `Für „${result.deck.name}“ gespeichert.`);
     return "saved";
-  }, [activeDraft, baseline, deck, onSaveSettings, setSuccessToast]);
+  }, [activeDraft, baseline, deck, onSaveSettings, showToast]);
 
   const saveDraftRef = React.useRef(saveDraft);
   saveDraftRef.current = saveDraft;

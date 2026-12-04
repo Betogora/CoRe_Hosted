@@ -165,7 +165,7 @@ test("[Vertrag: Batch, Pins, Deckpfade und Draftschutz] @beta-core fünf Karten 
     await expect(page.getByRole("textbox", { name: "Rückseite" })).toBeFocused();
     await page.keyboard.type(`Batch-Antwort ${index}`);
     await page.getByRole("button", { name: "Karte speichern" }).click();
-    await expect(page.getByRole("status")).toContainText("Karte wurde erfolgreich gespeichert.");
+    await expect(page.getByRole("status")).toContainText("Karte gespeichert.");
     await expect(page.getByRole("heading", { name: "Karte selbst erstellen" })).toBeVisible();
     await expect(page.getByText(`${index} ${index === 1 ? "Karte" : "Karten"} in dieser Sitzung erstellt.`)).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Vorderseite" })).toBeFocused();
@@ -190,7 +190,7 @@ test("[Vertrag: Batch, Pins, Deckpfade und Draftschutz] @beta-core fünf Karten 
   await page.getByRole("textbox", { name: "Vorderseite" }).fill("Angeheftete Frage");
   await page.getByRole("textbox", { name: "Rückseite" }).fill("Einmalige Antwort");
   await page.getByRole("button", { name: "Karte speichern" }).click();
-  await expect(page.getByRole("status")).toContainText("Karte wurde erfolgreich gespeichert.");
+  await expect(page.getByRole("status")).toContainText("Karte gespeichert.");
   await expect(page.getByRole("textbox", { name: "Vorderseite" })).toContainText("Angeheftete Frage");
   await expect(page.getByRole("textbox", { name: "Rückseite" })).toHaveText("");
   await expect(page.getByRole("switch", { name: "Vorderseite nach dem Speichern behalten" })).toBeChecked();
@@ -200,7 +200,7 @@ test("[Vertrag: Batch, Pins, Deckpfade und Draftschutz] @beta-core fünf Karten 
   await page.getByRole("textbox", { name: "Vorderseite" }).fill("Einmalige Frage");
   await page.getByRole("textbox", { name: "Rückseite" }).fill("Angeheftete Antwort");
   await page.getByRole("button", { name: "Karte speichern" }).click();
-  await expect(page.getByRole("status")).toContainText("Karte wurde erfolgreich gespeichert.");
+  await expect(page.getByRole("status")).toContainText("Karte gespeichert.");
   await expect(page.getByRole("textbox", { name: "Vorderseite" })).toHaveText("");
   await expect(page.getByRole("textbox", { name: "Rückseite" })).toContainText("Angeheftete Antwort");
   await expect(page.getByRole("textbox", { name: "Vorderseite" })).toBeFocused();
@@ -265,7 +265,7 @@ test("[Vertrag: große manuelle Bilder] Speichern bleibt exklusiv und zeigt Byte
 
     releaseUpload();
     await expect(progress).toHaveAttribute("aria-valuenow", "100", { timeout: 30_000 });
-    await expect(page.locator('[data-success-toast-region="true"]')).toContainText("Karte wurde erfolgreich gespeichert.");
+    await expect(page.locator('[data-toast-region="true"]')).toContainText("Karte gespeichert.");
     await expect(page.getByText("1 Karte in dieser Sitzung erstellt.")).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Vorderseite" })).toBeFocused();
     const state = await readActiveAccountState(page);
@@ -283,7 +283,7 @@ test("[Vertrag: Offline-Medien] genau eine lokale Karte erhält eine eindeutige 
     await clickManualSaveTwice(page);
     const warning = "Karte und Bilder sind lokal gespeichert. Die Cloud-Synchronisierung wird automatisch fortgesetzt.";
     await expect(page.getByRole("status").filter({ hasText: warning }).last()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("Karte wurde erfolgreich gespeichert.", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Karte gespeichert.", { exact: true })).toHaveCount(0);
     await expect(page.getByText("1 Karte in dieser Sitzung erstellt.")).toBeVisible();
     const state = await readActiveAccountState(page);
     expect(state.decks.find((deck: Deck) => deck.id === DECK_IDS.target).cards).toHaveLength(2);
@@ -319,14 +319,12 @@ test("[Vertrag: Karten- und Stapellöschung] @beta-core Bestätigung, Undo und A
   await page.getByRole("button", { name: "Löschen", exact: true }).click();
   await cardDialog.getByRole("button", { name: "Löschen", exact: true }).click();
   await expect.poll(async () => !(await readActiveAccountState(page)).decks.some((deck: Deck) => deck.cards.some((card) => card.id === existingCardId))).toBe(true);
-  const deletionToast = page.locator('[data-success-toast-region="true"]');
-  await expect(deletionToast).toContainText("Karte wurde erfolgreich gelöscht.");
+  const deletionToast = page.locator('[data-toast-region="true"]');
+  await expect(deletionToast).toContainText("„Bestehende Karte“ gelöscht.");
   await expect(page.getByTestId(`deck-card-${existingCardId}`)).toHaveCount(0);
   await expect(page.getByTestId("card-detail-dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Rückgängig" })).toBeVisible();
-  await deletionToast.getByRole("button", { name: "Erfolgsmeldung schließen" }).click();
-  await expect(deletionToast).toHaveCount(0);
-  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await deletionToast.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(deletionToast).toContainText("Rückgängig gemacht.");
   await expect(page.getByTestId("card-detail-dialog").getByRole("heading", { level: 2 })).toHaveText("Bestehende Karte");
   await expect.poll(async () => (await readActiveAccountState(page)).decks.some((deck: Deck) => deck.cards.some((card) => card.id === existingCardId))).toBe(true);
   await page.reload();
@@ -365,10 +363,9 @@ test("[Vertrag: Offline-Kartenlöschung] lokal gelöschte Karten werden nach Rec
     await page.getByRole("dialog", { name: "Karte löschen" }).getByRole("button", { name: "Löschen", exact: true }).click();
 
     await expect.poll(async () => !(await readActiveAccountState(page)).decks.some((deck: Deck) => deck.cards.some((card) => card.id === existingCardId))).toBe(true);
-    await expect(page.locator('[data-success-toast-region="true"]')).toContainText("Karte wurde erfolgreich gelöscht.");
+    await expect(page.locator('[data-toast-region="true"]')).toContainText("„Bestehende Karte“ gelöscht.");
     await expect(page.getByTestId(`deck-card-${existingCardId}`)).toHaveCount(0);
     await expect(page.getByTestId("card-detail-dialog")).toHaveCount(0);
-    await expect(page.getByText(/„Bestehende Karte“ gelöscht/)).toBeVisible();
     expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
   } finally {
     await context.setOffline(false);

@@ -7,7 +7,7 @@ import { getLearningDayKey } from "../../learningDay.ts";
 import { calculateRetrievability, getDurabilityDays, getMaturityBand } from "../../scheduler.ts";
 import { ActionButton } from "../../ui/actionUi.tsx";
 import { ActionDialog } from "../../ui/coreUi.tsx";
-import { useSuccessToast } from "../../ui/feedbackUi.tsx";
+import { useToast } from "../../ui/feedbackUi.tsx";
 import { CardEditorSection as Section } from "./CardEditorSection.tsx";
 import { RetrievabilityChart } from "./RetrievabilityChart.tsx";
 import { createRetrievabilityCurve } from "./retrievabilityCurve.ts";
@@ -86,7 +86,7 @@ export interface CardEditorStudyTabProps {
 
 export function CardEditorStudyTab({ graph, card, now, dayStartHour, timeZone, services }: CardEditorStudyTabProps) {
   const online = useOnline();
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const [confirmReset, setConfirmReset] = React.useState(false);
   const [resetting, setResetting] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -116,7 +116,7 @@ export function CardEditorStudyTab({ graph, card, now, dayStartHour, timeZone, s
     try {
       await services.runCardAction(graph, card.id, { kind: "reset" });
       setConfirmReset(false);
-      setSuccessToast("Lernstand zurückgesetzt. Die Karte ist wieder neu.");
+      showToast("Lernstand zurückgesetzt.");
     } catch {
       setError("Der Lernstand konnte nicht zurückgesetzt werden.");
     } finally {
