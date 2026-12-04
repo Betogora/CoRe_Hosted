@@ -16,24 +16,27 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     const page = await freshPage();
 
     const menu = mainMenu(page);
-    await expect(menu.getByRole("button")).toHaveText(["Heute", "Lernen", "Erstellen", "Karten", "Prüfung"]);
+    await expect(menu.getByRole("button")).toHaveText(["Heute", "Lernen", "Erstellen", "Prüfung", "Karten"]);
 
     await menu.getByRole("button", { name: "Erstellen" }).click();
-    await expect(page.getByRole("button", { name: /Karten selbst erstellen/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Import\b/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Karten automatisch erstellen lassen/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Erstellungsart" }).getByRole("button")).toHaveCount(3);
+    const createMenu = page.locator('[data-navigation-menu="create"]');
+    await expect(createMenu.getByRole("button")).toHaveText(["Karten selbst erstellen", "Import", "Karten automatisch erstellen lassen"]);
+    await createMenu.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(page).toHaveURL(/\/neue-karten\?method=import$/);
+    await expect(createMenu).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Karten importieren" })).toBeVisible();
     await expect(page.locator("header[data-navigation-layout]:visible").getByRole("button", { name: "Menü", exact: true })).toBeVisible();
   });
 
-  test("app chrome switches exactly at the 1280 pixel top bar breakpoint", async () => {
+  test("app chrome switches exactly at the 768 pixel top bar breakpoint", async () => {
     const page = await freshPage();
 
     const topBar = page.locator('[data-navigation-layout="top-bar"]');
     const mobileHeader = page.locator('[data-navigation-layout="mobile-header"]');
     const bottomNavigation = page.locator('[data-navigation-layout="bottom-bar"]');
 
-    await page.setViewportSize({ width: 1279, height: 900 });
+    await page.goto("/");
+    await page.setViewportSize({ width: 767, height: 900 });
     await expect(topBar).toBeHidden();
     await expect(mobileHeader).toBeVisible();
     await expect(bottomNavigation).toBeVisible();
@@ -46,7 +49,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     await expect(settingsDialog(page)).toBeVisible();
     await expect(mobileMenuButton).toHaveClass(/!text-core-action/);
 
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 768, height: 900 });
     await expect(topBar).toBeVisible();
     await expect(mobileHeader).toBeHidden();
     await expect(bottomNavigation).toBeHidden();
@@ -79,7 +82,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
         }),
       };
     });
-    expect(desktopLayout.panel).toEqual({ x: 16, y: 16, width: 1248 - desktopLayout.scrollbar, height: 48 });
+    expect(desktopLayout.panel).toEqual({ x: 0, y: 0, width: 768 - desktopLayout.scrollbar, height: 55 });
     expect(desktopLayout.navigationCenterOffset).toBeLessThan(1);
     expect(desktopLayout.utilitiesRightOfNavigation).toBe(true);
     expect(desktopLayout.utilitiesInOneRow).toBe(true);
@@ -266,7 +269,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
 
   test("creation choices stay compact in both desktop target viewports", async () => {
     const page = await freshPage();
-    await mainMenu(page).getByRole("button", { name: "Erstellen" }).click();
+    await page.goto("/neue-karten");
 
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
       await page.setViewportSize(viewport);

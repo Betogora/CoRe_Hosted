@@ -28,13 +28,14 @@ function renderNavigation(activeView = "uebersicht", simulationOffsetMinutes = 0
       settingsOpen={settingsOpen}
       onOpenSettings={() => undefined}
       onNavigate={() => undefined}
+      onCreate={() => undefined}
       onResetSimulation={() => undefined}
       back={back}
     /></WorkspaceStoreContext.Provider>,
   );
 }
 
-test("subpages turn the floating card into the docked bar with back and title, keeping both groups mounted", () => {
+test("subpages swap brand and back in the top bar and float back with the title on phones", () => {
   const hub = renderNavigation();
   assert.equal((hub.match(/data-shell-mode="hub"/g) ?? []).length, 2);
   for (const group of hub.match(/<div class="core-shell-(brand|back)[^"]*"[^>]*>/g) ?? []) {
@@ -44,10 +45,13 @@ test("subpages turn the floating card into the docked bar with back and title, k
   const app = renderNavigation("erstellen", 0, null, { status: "idle" }, false, false, { title: "Karte selbst erstellen", label: "Erstellen", onSelect: () => undefined });
   assert.equal((app.match(/data-shell-mode="app"/g) ?? []).length, 2);
   const groups = app.match(/<div class="core-shell-(brand|back)[^"]*"[^>]*>/g) ?? [];
-  assert.equal(groups.length, 4);
+  assert.equal(groups.length, 2);
   for (const group of groups) assert.equal(group.includes("inert"), group.includes("core-shell-brand"));
   assert.equal((app.match(/<button[^>]*aria-label="Zurück zu Erstellen"[^>]*>[\s\S]*?Karte selbst erstellen<\/span><\/button>/g) ?? []).length, 2);
-  assert.equal((app.match(/<h1 class="core-shell-lead/g) ?? []).length, 2);
+  assert.equal((app.match(/<h1 class="core-shell-lead/g) ?? []).length, 1);
+  const mobileHeader = app.match(/<header[^>]*data-navigation-layout="mobile-header"[\s\S]*?<\/header>/)?.[0] ?? "";
+  assert.doesNotMatch(mobileHeader, /data-navigation-brand/);
+  assert.match(mobileHeader, /<div class="core-mobile-float"><button[^>]*aria-label="Zurück zu Erstellen"/);
 
   const withIcon = renderNavigation("kartenstapel", 0, null, { status: "idle" }, false, false, { title: "Kapitel", label: "Lernen", icon: <span data-deck-icon="true" />, onSelect: () => undefined });
   assert.equal((withIcon.match(/<button[^>]*aria-label="Zurück zu Lernen"[^>]*>[\s\S]*?data-deck-icon="true"[\s\S]*?Kapitel<\/span><\/button>/g) ?? []).length, 2);
@@ -84,7 +88,7 @@ test("automatic sync stays out of the header until something needs attention", (
 test("manual sync keeps a direct sync action that marks pending changes", () => {
   const saved = renderNavigation("uebersicht", 0, null, { status: "saved", message: "Synchronisiert.", savedAt: "2026-08-14T16:00:00.000Z" }, true);
   assert.equal((saved.match(/aria-label="Jetzt synchronisieren"/g) ?? []).length, 2);
-  assert.doesNotMatch(saved, /<\/button><span[^>]*aria-hidden="true"><\/span>/);
+  assert.doesNotMatch(saved, /<\/button><span(?![^>]*core-command-divider)[^>]*aria-hidden="true"><\/span>/);
 
   const pending = renderNavigation("uebersicht", 0, null, { status: "pending", message: "Ausstehend.", pendingCount: 2 }, true);
   assert.equal((pending.match(/aria-label="Ausstehende Änderungen synchronisieren"/g) ?? []).length, 2);
@@ -94,9 +98,9 @@ test("manual sync keeps a direct sync action that marks pending changes", () => 
   assert.equal((saving.match(/<button[^>]*disabled=""[^>]*aria-label="Synchronisiert gerade"|<button[^>]*aria-label="Synchronisiert gerade"[^>]*disabled=""/g) ?? []).length, 2);
 });
 
-test("app navigation exposes five primary entries and marks card management as its own tab", () => {
+test("app navigation exposes five primary entries as a text command bar and an icon-only bottom bar", () => {
   const markup = renderNavigation("kartenstapel");
-  const expectedTabOrder = ["Heute", "Lernen", "Erstellen", "Karten", "Prüfung"];
+  const expectedTabOrder = ["Heute", "Lernen", "Erstellen", "Prüfung", "Karten"];
 
   assert.match(markup, /data-navigation-layout="top-bar"/);
   assert.match(markup, /data-navigation-layout="mobile-header"/);
@@ -105,41 +109,41 @@ test("app navigation exposes five primary entries and marks card management as i
   for (let index = 1; index < expectedTabOrder.length; index += 1) {
     assert.ok(topBarNavigation.indexOf(`>${expectedTabOrder[index - 1]}</span>`) < topBarNavigation.indexOf(`>${expectedTabOrder[index]}</span>`));
   }
-  for (const label of expectedTabOrder) assert.match(topBarNavigation, new RegExp(`</svg><span>${label}</span>`));
+  for (const label of expectedTabOrder) assert.doesNotMatch(topBarNavigation, new RegExp(`</svg><span>${label}</span>`));
+  assert.match(topBarNavigation, />Erstellen<\/span><svg[^>]*lucide-chevron-down/);
+  assert.equal((topBarNavigation.match(/class="core-command-divider"/g) ?? []).length, 4);
   const bottomBarMarkup = markup.match(/<nav[^>]*data-navigation-layout="bottom-bar"[\s\S]*?<\/nav>/)?.[0] ?? "";
-  for (const label of expectedTabOrder) assert.equal((bottomBarMarkup.match(new RegExp(`>${label}</span>`, "g")) ?? []).length, 1);
   for (let index = 1; index < expectedTabOrder.length; index += 1) {
-    assert.ok(bottomBarMarkup.indexOf(`>${expectedTabOrder[index - 1]}</span>`) < bottomBarMarkup.indexOf(`>${expectedTabOrder[index]}</span>`));
+    assert.ok(bottomBarMarkup.indexOf(`aria-label="${expectedTabOrder[index - 1]}"`) < bottomBarMarkup.indexOf(`aria-label="${expectedTabOrder[index]}"`));
   }
   assert.equal((bottomBarMarkup.match(/<button/g) ?? []).length, 5);
   assert.match(bottomBarMarkup, /lucide-layers/);
   assert.doesNotMatch(markup, />Statistik</);
-  assert.doesNotMatch(bottomBarMarkup, />Mehr<\/span>/);
   assert.equal((markup.match(/aria-current="page"/g) ?? []).length, 2);
   assert.match(topBarNavigation, /aria-current="page"[^>]*>[\s\S]*?>Karten<\/span>/);
-  assert.match(bottomBarMarkup, /aria-current="page"[^>]*>[\s\S]*?>Karten<\/span>/);
-  assert.match(markup, /bottom:max\(0\.75rem, env\(safe-area-inset-bottom\)\)/);
+  assert.match(bottomBarMarkup, /<button[^>]*aria-label="Karten"[^>]*aria-current="page"/);
 });
 
-test("CoRe brand links both navigation layouts to today", () => {
+test("CoRe brand links both navigation layouts to today, the phone shows only the wordmark", () => {
   const markup = renderNavigation("neue-karten");
 
   const brandButtons = markup.match(/<button[^>]*data-navigation-brand="true"[\s\S]*?<\/button>/g) ?? [];
   assert.equal(brandButtons.length, 2);
-  for (const brand of brandButtons) {
-    assert.match(brand, /<img src="\/core-brain\.svg" alt=""/);
-    assert.equal(brand.replace(/<[^>]+>/g, ""), "CoRe");
-  }
+  assert.match(brandButtons[0], /<img src="\/core-brain\.svg" alt=""/);
+  assert.doesNotMatch(brandButtons[1], /<img/);
+  for (const brand of brandButtons) assert.equal(brand.replace(/<[^>]+>/g, ""), "CoRe");
 });
 
-test("bottom navigation keeps every icon before its visible label and exactly one current page", () => {
+test("bottom navigation names every icon and marks exactly one current page", () => {
   for (const activeView of ["uebersicht", "lernen", "neue-karten", "kartenstapel", "pruefungen"]) {
     const markup = renderNavigation(activeView);
     const bottomBar = markup.match(/<nav[^>]*data-navigation-layout="bottom-bar"[\s\S]*?<\/nav>/)?.[0] ?? "";
     assert.equal((bottomBar.match(/aria-current="page"/g) ?? []).length, 1);
-    assert.equal((bottomBar.match(/aria-hidden="true"/g) ?? []).length, 5);
-    assert.doesNotMatch(bottomBar, /sr-only/);
-    for (const label of ["Heute", "Lernen", "Erstellen", "Karten", "Prüfung"]) assert.match(bottomBar, new RegExp(`</svg><span[^>]*>${label}</span>`));
+    assert.equal((bottomBar.match(/<svg[^>]*aria-hidden="true"/g) ?? []).length, 5);
+    for (const label of ["Heute", "Lernen", "Erstellen", "Prüfung", "Karten"]) {
+      assert.match(bottomBar, new RegExp(`<button[^>]*aria-label="${label}"`));
+      assert.doesNotMatch(bottomBar, new RegExp(`>${label}<`));
+    }
   }
 });
 
@@ -148,7 +152,7 @@ test("the menu button marks an open settings dialog or a menu page while the bot
   const settingsMarkup = renderNavigation("lernen", 0, null, { status: "idle" }, false, true);
   const settingsBottomBar = settingsMarkup.match(/<nav[^>]*data-navigation-layout="bottom-bar"[\s\S]*?<\/nav>/)?.[0] ?? "";
   assert.equal(activeMenuButtons(settingsMarkup), 2);
-  assert.match(settingsBottomBar, /aria-current="page"[^>]*>[\s\S]*?>Lernen<\/span>/);
+  assert.match(settingsBottomBar, /<button[^>]*aria-label="Lernen"[^>]*aria-current="page"/);
   assert.equal(activeMenuButtons(renderNavigation("lernen")), 0);
   assert.equal(activeMenuButtons(renderNavigation("statistik")), 2);
   assert.equal(activeMenuButtons(renderNavigation("hilfe")), 2);
@@ -156,7 +160,7 @@ test("the menu button marks an open settings dialog or a menu page while the bot
 
   const simulatorMarkup = renderNavigation("simulator");
   const bottomBarMarkup = simulatorMarkup.match(/<nav[^>]*data-navigation-layout="bottom-bar"[\s\S]*?<\/nav>/)?.[0] ?? "";
-  assert.match(bottomBarMarkup, /aria-current="page"[^>]*>[\s\S]*?>Lernen<\/span>/);
+  assert.match(bottomBarMarkup, /<button[^>]*aria-label="Lernen"[^>]*aria-current="page"/);
 });
 
 test("responsive navigation keeps sync and one menu button as its only utilities", () => {
