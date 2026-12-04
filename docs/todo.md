@@ -7,9 +7,10 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code und
 laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
-externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs,
-der Community-Modus ist entschieden und noch nicht begonnen. „Später“ ist
-geparkt.
+externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs.
+Erratum-Modus und Community-Modus sind entschieden und noch nicht begonnen;
+der Erratum-Modus kommt vor dem Community-Modus, weil er Meldungen aus der
+laufenden App liefert. „Später“ ist geparkt.
 
 ## Offene Nachweise
 
@@ -106,6 +107,124 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
       Kartenmenge Mehr weiter genau die gewählte Fragenzahl liefert (gemessen
       nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
       Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten.
+
+## Erratum-Modus
+
+Meldungen aus der App, entschieden am 2026-12-04. Jedes angemeldete Konto
+meldet aus jeder Ansicht, was nicht funktioniert oder stört. Eine Meldung
+trägt Kommentar, Art, Ort, Gerät, Boxen und einen Schnappschuss der
+sichtbaren Ansicht als Text, damit ein Coding-Agent die Ursache später
+nachvollzieht. Der Modus bleibt dauerhaft und trotzdem rückbaubar: Alles
+liegt unter `src/erratum/` und wird erst beim Öffnen nachgeladen; die App
+berührt ihn nur am Menüeintrag, am nachgeladenen Einstieg der App-Shell und
+an der Leseschnittstelle des Kartenhosts. Kerntypen, Repository, Sync,
+Outbox und IndexedDB bleiben unberührt. Bewusst nicht: Bild, Freihand,
+Schwärzen, Video, Klickverläufe, Konsolen- und Netzwerkprotokolle; „Meine
+Meldungen“, Bearbeiten nach dem Senden, Antworten, Benachrichtigungen;
+automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
+
+- [ ] **ER1 – Tabelle und Abruf:** Eine eigene Migration
+      (`supabase migration new`) legt `erratum_reports` an: ID vom Client
+      (ein erneutes Senden erzeugt kein Duplikat), Konto, Zeitpunkt, Art
+      (Fehler, Verbesserung, Wunsch), Kommentar, Status (offen, erledigt,
+      verworfen), Release und `context` als JSONB mit Objekt- und
+      Größenprüfung wie bei `learning_quizzes`. Einziger Fremdschlüssel ist
+      das Konto (`auth.users`, löscht mit); Stapel-, Karten- und
+      Inhalts-IDs stehen als Text im Kontext. Keine Frist. RLS: Konten
+      legen eigene Meldungen an und lesen sie; Ändern und Löschen sind
+      nicht freigegeben, `anon` hat keinen Zugriff, der Status wechselt nur
+      per CLI. Die Tabelle kommt in `supabase/verify_schema_v1.sql`, die
+      Typen aus `npm run db:types:generate`; `cloudRepository*.ts`,
+      `syncEngine.ts` und `indexedDb*.ts` ändern sich nicht. Der Skill
+      `erratum-reports` (Inhalt in `.agents/skills/`, Verweis in
+      `.claude/skills/`) liest offene Meldungen per
+      `supabase db query --linked` als lesbare Liste und setzt auf Zuruf
+      den Status; keine Automatisierung. Eine ADR hält fest, dass der
+      Betreiber Meldungen samt Ansichtsinhalt liest;
+      [`specs.md`](specs.md) ergänzt das unter „Sicherheit und
+      Datenschutz“, [`architecture.md`](architecture.md) nennt die Tabelle
+      unter „Cloud-Schnittstellen“ als außerhalb des Syncs. Die
+      Remote-Migration läuft vor dem Merge. Nachweis: eigene Datei
+      `tests/rls/erratum-reports.test.ts` (eigenes Anlegen und Lesen,
+      fremdes Lesen leer, kein Ändern und Löschen, `anon` ohne Zugriff),
+      `verify_schema_v1.sql` grün, der Skill listet eine Testmeldung.
+- [ ] **ER2 – Modus und Editor:** „Erratum melden“ steht im Menü
+      (`NavigationMenu` in `src/ui/AppNavigation.tsx`) als Aktion wie
+      „Einstellungen“, nicht als View in `menuModel.ts` und nicht als Route
+      in `appNavigation.ts`. `appFeatureLoading.tsx` bekommt das Feature
+      `erratum`; `App.tsx` rendert den Einstieg nur bei geöffnetem Modus und
+      reicht Supabase-Client und Konto-ID hinein. Der Modus friert die
+      Ansicht ein (`inert` auf allem außer der eigenen Ebene, auch auf
+      Dialogen und Toasts am `body`), liegt über allen Ebenen und fängt
+      Esc ab, bevor ein Dialog darunter schließt. Die Leiste nutzt
+      `EditorToolbar` und `EditorToolbarContext` mit `IconButton` und
+      `CoreTooltip` wie Zusammenfassung und Mindmap: Box aufziehen,
+      Rückgängig und Wiederholen (Verlauf und Tastenkürzel wie in der
+      Mindmap), Box entfernen; dazu Kommentar, Art als
+      `CoreSegmentedControl`, „Senden“ und „Abbrechen“ als `ActionButton`,
+      Bestätigung per `showToast`. Boxen sind optional und liegen relativ
+      zum Viewport. Gesendet wird direkt an Supabase mit einer eigenen
+      Prüfung in `src/erratum/`: Kommentar, Art, Release
+      (`APP_RUNTIME_INFO`), URL, Viewport, Pixeldichte, Theme, Zeigerart,
+      Scrollposition, Boxen. Ohne Verbindung erscheint ein Fehler, der
+      Entwurf bleibt bis zum Schließen. Eine Regel in
+      `scripts/verifyModuleBoundaries.ts` erlaubt Importe aus
+      `src/erratum/` nur in `appFeatureLoading.tsx`; eigene Styles liegen
+      im Ordner. Offen vor Baubeginn: Der Lernmodus ersetzt die App-Shell
+      samt Menü, und modale Dialoge verdecken es. Vorschlag: Der
+      Menüeintrag kann die Aufnahme auch vormerken; ein schwebender Knopf
+      aus `src/erratum/` bleibt dann über Lernmodus und Dialogen, bis er
+      die Ansicht aufnimmt. [`specs.md`](specs.md) bekommt den Abschnitt
+      „Erratum melden“ ohne UI-Detail, [`architecture.md`](architecture.md)
+      die Zeile für `src/erratum/` und die Importgrenze, der UI-Katalog die
+      Menü-Demo. Nachweis: Modultests für Boxverlauf und Meldungsprüfung;
+      E2E `erratum.spec.ts` aus einem Bildschirm, einem offenen Dialog und
+      dem Lernmodus, mit und ohne Box, mit Rückgängig und Wiederholen,
+      danach URL und Zustand unverändert, offline mit Fehler und erhaltenem
+      Entwurf; initialer Importgraph vor und nach dem Paket gleich groß
+      (CI und Vercel); visuelle Matrix in voller Stufe mit 1279 und
+      1280 × 900, Light und Dark, Touch und 200 % Zoom.
+- [ ] **ER3 – Kontext:** Die Meldung nimmt beim Öffnen einmal auf, was
+      sichtbar ist. Seitenschnappschuss: bereinigte Struktur der Elemente
+      im Viewport mit Klartext, Rolle, Klassen-Tokens und gemessener
+      Geometrie, samt der Karten-Frames (`CardPresentationSurface` rendert
+      Karten in `iframe srcDoc`, gleiche Herkunft); Formularwerte maskiert,
+      Passwortfelder nie gelesen, nichts außerhalb der sichtbaren Ansicht.
+      Jede Box bekommt einen Anker auf das Element darunter:
+      Bildschirmüberschrift, Region, Rolle und zugänglicher Name,
+      vorhandene `data-*`-Attribute. Offene Dialoge und Overlays stehen mit
+      Rolle und Namen im Ort. Gezeigte Karte: Der Kartenhost
+      `src/ui/NoteCardContent.tsx` trägt neben `data-note-card` die
+      Inhalts- und Karten-ID, `contentRevision` und `studyRevision` als
+      `data-*`-Attribute; der Erratum-Code liest sie aus dem DOM. Das deckt
+      Lernmodus, „Nur üben“, Kartenvorschau, Editor- und Importvorschau ab,
+      ohne dass sie den Modus kennen. Bei einer Variante ist die Karten-ID
+      die der Variante (`variantPresentation`); die Karte folgt aus Inhalt
+      und `promptKey`. [`architecture.md`](architecture.md) nennt die
+      Attribute unter „Kartendarstellung“ als Lesevertrag; der Skill zeigt
+      Anker, Karte und Schnappschuss eingerückt als Text. Nachweis:
+      Modultests für Bereinigung, Maskierung und Anker;
+      `NoteCardContent.test.tsx` für die Attribute; das E2E prüft im
+      Datensatz Route, Anker, Kartentext aus dem Frame, die gezeigte Karte
+      im Lernmodus und in der Kartenvorschau sowie ein maskiertes
+      Formularfeld.
+- [ ] **ER4 – Messung und Grenzen:** Der Schnappschuss wird je Ansicht bei
+      390 × 844 und 1440 × 900 gemessen (Mittel und Maximum in KB, gzip):
+      Kartenverwaltung mit vielen Treffern (die Tabelle rendert über
+      `virtualRows.ts` nur das Fenster plus Überhang), Stapelübersicht mit
+      großem Baum (`DeckTree` rendert alle Zeilen), Lernmodus mit langer
+      Karte und Originallayout, Karteneditor, Zusammenfassung und Mindmap
+      im Editor mit vielen Knoten, Statistik (Diagramme als SVG),
+      Monatskalender der Prüfungen, Heute und ein Einstellungsdialog.
+      Daraus folgen feste Grenzen: Knoten- und Zeichenlimit, lange Listen
+      gekürzt mit Angabe der Gesamtzahl, SVG nur als Fläche; die
+      Größenprüfung der Tabelle sinkt auf die gemessene Grenze. Eine
+      Hillclimb-Runde nur bei Ausreißern oder wenn ein Agent auf einem
+      Messsatz aus echten Darstellungsfehlern (Umbruch, abgeschnittener
+      Text, falscher Zustand) die Ursache nicht erkennt; nur dann kommt ein
+      Bild der Boxen dazu. Nachweis: Tabelle mit Mittel und Maximum je
+      Ansicht und die Grenzen in [`test-portfolio.md`](test-portfolio.md),
+      alle Ansichten darunter; Modultests für Kürzung und Limits.
 
 ## Community-Modus
 
