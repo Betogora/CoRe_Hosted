@@ -64,7 +64,6 @@ function AdaptiveDeckName({ name, className }: { name: string; className: string
 function DeckSortButton({ field, label, sort, onSortChange }: { field: DeckTreeSortField; label: string; sort: DeckTreeSort; onSortChange: (sort: DeckTreeSort) => void }) {
   const active = sort.field === field;
   const SortIcon = active && sort.direction === "desc" ? ArrowDown : ArrowUp;
-  // Counts start with the most cards, names with A.
   const next: DeckTreeSort = active ? { field, direction: sort.direction === "asc" ? "desc" : "asc" } : { field, direction: field === "name" ? "asc" : "desc" };
   return (
     <button
