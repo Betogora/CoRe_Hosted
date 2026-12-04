@@ -78,7 +78,7 @@ export function PinnedDecksWidget({ rows, decks, pinnedDeckIds, frequentDeckIds,
             <div className="dashboard-pin-meta core-caption">
               {shownCounts.length ? <dl className="contents" aria-label={`Lernstand für ${row.path}`}>
                 {shownCounts.map((count) => <div key={count.metric} className="dashboard-pin-count" style={{ "--core-deck-count-color": count.color } as React.CSSProperties}>
-                  <dt className="text-core-muted">{count.label.toLowerCase()}</dt>
+                  <dt>{count.label}</dt>
                   <dd className="core-deck-summary-count-value">{summary[count.key]}</dd>
                 </div>)}
               </dl> : null}
@@ -88,17 +88,17 @@ export function PinnedDecksWidget({ rows, decks, pinnedDeckIds, frequentDeckIds,
             </div>
           </div>
           <div className="flex items-center gap-1">
-            {isPinned
-              ? <IconButton icon={PinOff} variant="ghost" label={`${row.path} lösen`} onClick={(event) => { unpinButton.current = event.currentTarget; setUnpinning(row); }} />
-              : <IconButton icon={Pin} variant="ghost" label={`${row.path} anpinnen`} onClick={() => pin(id)} />}
             {startable ? <button type="button" className="core-action-primary dashboard-pin-play" aria-label={`${row.path} lernen`} onClick={() => onStudy(row)}>
               <Play size={16} fill="currentColor" aria-hidden="true" />
             </button> : null}
+            {isPinned
+              ? <IconButton icon={PinOff} variant="ghost" label={`${row.path} lösen`} onClick={(event) => { unpinButton.current = event.currentTarget; setUnpinning(row); }} />
+              : <IconButton icon={Pin} variant="ghost" label={`${row.path} anpinnen`} onClick={() => pin(id)} />}
           </div>
         </li>;
       })}
     </ul>
-    <CrossLinkButton className="mt-3" onSelect={onOpenLibrary}>Alle Stapel ansehen</CrossLinkButton>
+    <CrossLinkButton className="mt-3 self-start" onSelect={onOpenLibrary}>Alle Stapel ansehen</CrossLinkButton>
     <ActionDialog
       open={unpinning !== null}
       title="Stapel lösen?"
