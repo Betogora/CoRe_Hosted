@@ -7377,7 +7377,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   background: var(--core-surface);
   box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
   /* Keeps the open shape until the create menu has slid back behind the bar. */
-  transition: border-radius 0s 180ms, border-color 0s 180ms, box-shadow 0s 180ms;
+  transition: border-radius 0s 180ms, border-width 0s 180ms, padding 0s 180ms, box-shadow 0s 180ms;
 }
 
 .core-command-tab {
@@ -7415,8 +7415,12 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 /* While the create menu is open the bar squares its bottom and drops its bottom edge and shadow; the menu's sides
    continue the bar's. */
 .core-command-bar:has(> [data-state="open"]) {
-  border-radius: calc(var(--core-button-height) / 2 + 3px + var(--core-border-width)) calc(var(--core-button-height) / 2 + 3px + var(--core-border-width)) 0 0;
-  border-bottom-color: transparent;
+  /* Padding replaces the bottom edge, so the side edges run straight into the menu's without a mitred corner. */
+  padding-bottom: calc(3px + var(--core-border-width));
+  border-bottom: 0;
+  border-radius: calc(var(--core-button-height) / 2 + 3px + var(--core-border-width));
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
   box-shadow: none;
   transition: none;
 }
@@ -7431,7 +7435,9 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   padding: 0.125rem 0.375rem 0.375rem;
   border: var(--core-border-width) solid var(--core-border);
   border-top: 0;
-  border-radius: 0 0 calc(var(--core-button-height) / 2 + 3px + var(--core-border-width)) calc(var(--core-button-height) / 2 + 3px + var(--core-border-width));
+  border-radius: calc(var(--core-button-height) / 2 + 3px + var(--core-border-width));
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
   background: var(--core-surface);
   box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
 }

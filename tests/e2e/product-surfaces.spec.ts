@@ -18,7 +18,10 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     const menu = mainMenu(page);
     await expect(menu.getByRole("button")).toHaveText(["Heute", "Lernen", "Erstellen", "Prüfung", "Karten"]);
 
-    await menu.getByRole("button", { name: "Erstellen" }).click();
+    const createTab = menu.getByRole("button", { name: "Erstellen" });
+    // Until the popover has loaded, the tab leads to the creation hub instead.
+    await expect(createTab).toHaveAttribute("aria-haspopup", "dialog");
+    await createTab.click();
     const createMenu = page.locator('[data-navigation-menu="create"]');
     const ways = createMenu.getByRole("button");
     await expect(ways).toHaveCount(3);

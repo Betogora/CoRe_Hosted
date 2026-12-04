@@ -15,12 +15,15 @@ import { PomodoroPill } from "./PomodoroPill.tsx";
 import { SHELL_REVEAL_EVENT, type ShellBack } from "./shellBack.ts";
 
 type RadixPopover = typeof import("@radix-ui/react-popover");
-// Radix and Floating UI stay out of the start graph; the menu is the only popover of the shell and loads them once it mounts.
+// Radix and Floating UI stay out of the start graph; the shell's menus load them once they mount.
 let radixPopover: RadixPopover | null = null;
 
-function useRadixPopover(menuButtonRef: React.RefObject<HTMLButtonElement | null>) {
+const focusTargets = (scope: HTMLElement | null) => (scope ? [scope, ...scope.querySelectorAll("button")] : []);
+
+/** `scope` is the element the popover parts replace once Radix has loaded; it or a button inside it may hold the focus. */
+function useRadixPopover(scopeRef: React.RefObject<HTMLElement | null>) {
   const [popover, setPopover] = React.useState(radixPopover);
-  const refocus = React.useRef(false);
+  const refocus = React.useRef(-1);
   React.useEffect(() => {
     if (popover) return undefined;
     let active = true;
@@ -28,17 +31,17 @@ function useRadixPopover(menuButtonRef: React.RefObject<HTMLButtonElement | null
     import("@radix-ui/react-popover").then((module) => {
       radixPopover = module;
       if (!active) return;
-      refocus.current = document.activeElement === menuButtonRef.current;
+      refocus.current = focusTargets(scopeRef.current).indexOf(document.activeElement as HTMLElement);
       setPopover(module);
     }, () => undefined);
     return () => { active = false; };
-  }, [menuButtonRef, popover]);
+  }, [scopeRef, popover]);
   React.useLayoutEffect(() => {
-    // The popover trigger replaces the waiting button; keyboard focus moves along.
-    if (!popover || !refocus.current) return;
-    refocus.current = false;
-    menuButtonRef.current?.focus();
-  }, [menuButtonRef, popover]);
+    // The popover parts remount the waiting elements; keyboard focus moves along.
+    if (!popover || refocus.current < 0) return;
+    focusTargets(scopeRef.current)[refocus.current]?.focus();
+    refocus.current = -1;
+  }, [scopeRef, popover]);
   return popover;
 }
 
@@ -383,8 +386,8 @@ function SimulationStatus({ simulationDateLabel, simulationOffsetMinutes, onRese
 type CommandBarProps = Pick<AppNavigationProps, "navigationItems" | "activeView" | "onNavigate" | "onCreate" | "onPreloadView">;
 
 function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPreloadView }: CommandBarProps) {
-  const createRef = React.useRef<HTMLButtonElement>(null);
-  const popover = useRadixPopover(createRef);
+  const navRef = React.useRef<HTMLElement>(null);
+  const popover = useRadixPopover(navRef);
   const navigated = React.useRef(false);
   const id = React.useId();
   const tabs = navigationItems.map((view) => {
@@ -394,24 +397,22 @@ function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPrelo
     const tab = (
       <button
         key={view.id}
-        ref={create ? createRef : undefined}
         type="button"
         className="core-command-tab core-body font-semibold"
         aria-current={view.id === activeView ? "page" : undefined}
         onPointerEnter={preload}
         onFocus={preload}
         onTouchStart={preload}
-        onClick={create ? undefined : () => onNavigate(view.id)}
+        onClick={create && popover ? undefined : () => onNavigate(view.id)}
       >
         <NavIcon className="shrink-0" size={16} aria-hidden="true" /><span>{view.label}</span>
         {create ? <ChevronDown className="core-command-chevron shrink-0" size={14} aria-hidden="true" /> : null}
       </button>
     );
-    if (!create) return tab;
-    if (!popover) return React.cloneElement(tab, { "aria-disabled": true });
+    if (!create || !popover) return tab;
     return <popover.Trigger key={view.id} asChild>{tab}</popover.Trigger>;
   });
-  const bar = <nav aria-label="Hauptmenü" data-app-navigation="true" className="core-command-bar">{tabs}</nav>;
+  const bar = <nav ref={navRef} aria-label="Hauptmenü" data-app-navigation="true" className="core-command-bar">{tabs}</nav>;
   if (!popover) return bar;
   const Popover = popover;
   return (
@@ -421,6 +422,7 @@ function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPrelo
         <Popover.Content
           align="start"
           avoidCollisions={false}
+          hideWhenDetached
           className="core-create-menu z-[60] grid gap-0.5"
           data-navigation-menu="create"
           aria-label="Erstellen"
