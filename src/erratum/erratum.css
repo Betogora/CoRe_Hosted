@@ -6,6 +6,8 @@
   /* Above dialogs (80), hints (90) and toasts (95), below tooltips (100). */
   z-index: 98;
   outline: none;
+  /* A modal list below sets `pointer-events: none` on the body. */
+  pointer-events: auto;
 }
 
 /* The frozen app keeps what it showed: no toast times out, no spinner turns on. */

@@ -19,7 +19,8 @@ export interface ErratumModeProps {
   onClose: () => void;
 }
 
-const MOD = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Strg";
+const SHORTCUT_KEYS = erratumShortcutKeys();
+const [MOD] = SHORTCUT_KEYS;
 const KIND_OPTIONS: { value: ErratumKind; label: string }[] = [
   { value: "bug", label: "Fehler" },
   { value: "improvement", label: "Verbesserung" },
@@ -58,6 +59,10 @@ function useFrozenApp(layerRef: React.RefObject<HTMLElement | null>) {
     // Dialogs, menus and toasts that the app portals to the body while the mode is open.
     const observer = new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach(freeze)));
     observer.observe(document.body, { childList: true });
+    // Open popovers and lists below dismiss on focus or pointer events outside them, which they hear at the document.
+    const keepOverlays = (event: Event) => { if (event.target instanceof Node && layer?.contains(event.target)) event.stopPropagation(); };
+    document.body.addEventListener("focusin", keepOverlays);
+    document.body.addEventListener("pointerdown", keepOverlays);
     const { scrollX, scrollY } = window;
     // The window scrollbar lies outside the layer; in the capture phase the app's own scroll listeners never see the move.
     const holdScroll = () => { if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY); };
@@ -67,6 +72,8 @@ function useFrozenApp(layerRef: React.RefObject<HTMLElement | null>) {
     layer?.addEventListener("wheel", holdWheel, { passive: false });
     return () => {
       observer.disconnect();
+      document.body.removeEventListener("focusin", keepOverlays);
+      document.body.removeEventListener("pointerdown", keepOverlays);
       window.removeEventListener("scroll", holdScroll, true);
       layer?.removeEventListener("wheel", holdWheel);
       for (const node of frozen) {
@@ -82,8 +89,8 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
   const showToast = useToast();
   const layerRef = React.useRef<HTMLDivElement>(null);
   const commentRef = React.useRef<HTMLTextAreaElement>(null);
-  // One ID per draft: a retry after a lost answer meets its own row instead of creating a second one.
-  const [id] = React.useState(() => crypto.randomUUID());
+  // One ID per sent content: a retry after a lost answer meets its own row, a changed draft gets a row of its own.
+  const attemptRef = React.useRef<{ id: string; content: string } | null>(null);
   const [history, setHistory] = React.useState(EMPTY_BOX_HISTORY);
   const [selected, setSelected] = React.useState<ErratumBox | null>(null);
   const [drawing, setDrawing] = React.useState(true);
@@ -119,7 +126,9 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
 
   async function send() {
     if (sending) return;
-    const result = createErratumReport({ id, kind, comment, boxes }, readEnvironment());
+    const content = JSON.stringify([kind, comment, boxes]);
+    if (attemptRef.current?.content !== content) attemptRef.current = { id: crypto.randomUUID(), content };
+    const result = createErratumReport({ id: attemptRef.current.id, kind, comment, boxes }, readEnvironment());
     if ("error" in result) {
       setError(result.error);
       commentRef.current?.focus();
@@ -140,7 +149,7 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
   // In the capture phase at the window, so neither a dialog below nor a screen shortcut reacts to a key meant for the layer.
   const handleKey = useStableCallback((event: KeyboardEvent) => {
     event.stopPropagation();
-    if (event.type !== "keydown") return;
+    if (event.type !== "keydown" || event.isComposing) return;
     const target = event.target instanceof Element ? event.target : null;
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -215,7 +224,7 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
   const dockLabel = `Leiste nach ${dock === "start" ? "unten" : "oben"}`;
   const dockButton = <CoreTooltip label={dockLabel} side="bottom"><IconButton type="button" variant="ghost" icon={dock === "start" ? ArrowDownToLine : ArrowUpToLine} label={dockLabel} onClick={() => setDock(dock === "start" ? "end" : "start")} /></CoreTooltip>;
   const kindControl = <CoreSegmentedControl ariaLabel="Art des Feedbacks" className="core-erratum-kind" options={KIND_OPTIONS} value={kind} onValueChange={setKind} disabled={sending} />;
-  const shortcut = <span className="core-erratum-keys" aria-hidden="true">{erratumShortcutKeys().join("+")}</span>;
+  const shortcut = <span className="core-erratum-keys" aria-hidden="true">{SHORTCUT_KEYS.join("+")}</span>;
   const commentField = (
     <textarea
       ref={commentRef}
@@ -237,9 +246,11 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
   </>;
   const failure = error ? <StatusMessage tone="error" announce="assertive" className="core-erratum-error">{error}</StatusMessage> : null;
   const title = <h2 className="core-heading-3 core-erratum-title">Feedback</h2>;
+  // The mouse's back and forward buttons would change the view below and drop the draft.
+  const holdHistoryButtons = (event: React.MouseEvent) => { if (event.button === 3 || event.button === 4) event.preventDefault(); };
 
   return createPortal(
-    <div ref={layerRef} className="core-erratum-layer" data-dock={dock} data-dragging={draft ? "true" : undefined} role="dialog" aria-modal="true" aria-label="Feedback" aria-keyshortcuts={ERRATUM_ARIA_KEYSHORTCUTS} tabIndex={-1}>
+    <div ref={layerRef} className="core-erratum-layer" data-dock={dock} data-dragging={draft ? "true" : undefined} role="dialog" aria-modal="true" aria-label="Feedback" aria-keyshortcuts={ERRATUM_ARIA_KEYSHORTCUTS} tabIndex={-1} onMouseUp={holdHistoryButtons}>
       <div
         className="core-erratum-canvas"
         data-drawing={drawing || undefined}

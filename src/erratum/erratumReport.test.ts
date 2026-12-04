@@ -73,7 +73,7 @@ test("Boxen enden am Viewport; Boxen außerhalb entfallen", () => {
   ]);
 });
 
-function clientAnswering(answer: { error: { code: string } | null } | Error, inserted: unknown[] = []) {
+function clientAnswering(answer: { error: { code?: string; message?: string } | null; status?: number } | Error, inserted: unknown[] = []) {
   return {
     from: (table: string) => ({
       insert: (row: unknown) => ({
@@ -97,8 +97,10 @@ test("gesendet wird genau die geprüfte Meldung in erratum_reports", async () =>
 
 test("ein Duplikat der eigenen ID gilt als gesendet, fehlende Verbindung und Ablehnung nicht", async () => {
   const report = reportOf(createErratumReport(draft, environment));
-  assert.equal(await sendErratumReport(clientAnswering({ error: { code: "23505" } }), report), "sent");
-  assert.equal(await sendErratumReport(clientAnswering({ error: { code: "" } }), report), "offline");
+  assert.equal(await sendErratumReport(clientAnswering({ error: { code: "23505" }, status: 409 }), report), "sent");
+  assert.equal(await sendErratumReport(clientAnswering({ error: { code: "" }, status: 0 }), report), "offline");
   assert.equal(await sendErratumReport(clientAnswering(new TypeError("Failed to fetch")), report), "offline");
-  assert.equal(await sendErratumReport(clientAnswering({ error: { code: "42501" } }), report), "failed");
+  assert.equal(await sendErratumReport(clientAnswering({ error: { code: "42501" }, status: 403 }), report), "failed");
+  // A gateway answering with an HTML page carries no PostgREST code, yet the server was reached.
+  assert.equal(await sendErratumReport(clientAnswering({ error: { message: "<html>" }, status: 502 }), report), "failed");
 });

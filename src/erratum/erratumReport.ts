@@ -101,11 +101,11 @@ export type ErratumSendResult = "sent" | "offline" | "failed";
 /** Sends once; the caller keeps the draft and its ID for a retry. */
 export async function sendErratumReport(client: Pick<SupabaseClient<Database>, "from">, report: ErratumReport): Promise<ErratumSendResult> {
   try {
-    const { error } = await client.from("erratum_reports").insert(report).abortSignal(AbortSignal.timeout(SEND_TIMEOUT_MS));
+    const { error, status } = await client.from("erratum_reports").insert(report).abortSignal(AbortSignal.timeout(SEND_TIMEOUT_MS));
     // A retry whose first answer was lost meets its own row: the report has arrived.
     if (!error || error.code === "23505") return "sent";
-    // A request that never reached the database carries no error code.
-    return error.code ? "failed" : "offline";
+    // Status 0: the request got no answer at all.
+    return status ? "failed" : "offline";
   } catch {
     return "offline";
   }

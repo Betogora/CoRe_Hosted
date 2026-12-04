@@ -129,6 +129,8 @@ const ErratumMode = React.lazy<React.ComponentType<ErratumModeProps>>(() => load
  */
 export function useErratumEntry(client: ErratumModeProps["client"] | null | undefined) {
   const [open, setOpen] = React.useState(false);
+  // Signing out ends the mode; it must not reappear over the next sign-in.
+  if (open && !client) setOpen(false);
   const showToast = useToast();
   const show = React.useCallback(() => {
     // Loaded before it renders: a failed download stays a message instead of reaching the app's error boundary.

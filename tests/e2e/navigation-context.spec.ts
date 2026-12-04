@@ -848,7 +848,7 @@ test("[Vertrag: Feedback] Menü, offener Dialog und Lernmodus melden, ohne Ansic
   await page.keyboard.press("Control+Shift+Period");
   await expect(feedback).toBeVisible();
   await feedback.getByLabel("Kommentar").fill("Die Antwort steht zu dicht an der Frage.");
-  await feedback.getByRole("radio", { name: "Verbesserung" }).or(feedback.getByRole("button", { name: "Verbesserung" })).click();
+  await feedback.getByRole("button", { name: "Verbesserung" }).click();
   await context.setOffline(true);
   await feedback.getByRole("button", { name: "Senden" }).click();
   await expect(feedback.getByText("Keine Verbindung. Dein Feedback wurde nicht gesendet.")).toBeVisible();

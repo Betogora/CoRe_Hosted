@@ -30,7 +30,7 @@ Was gebaut, vorbereitet oder abgeschaltet ist und welche Lücken bekannt sind, n
 
 ### Bereiche und Gesamtbild
 
-- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Prüfung` und `Karten`; Statistik, Hilfe und Einstellungen ergänzen sie. Feedback meldet aus jeder Ansicht Fehler, Verbesserungen und Wünsche an den Betreiber, ohne sie zu verändern.
+- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Prüfung` und `Karten`; Statistik, Hilfe und Einstellungen ergänzen sie. Feedback meldet aus jeder Ansicht Fehler und Wünsche an den Betreiber, ohne sie zu verändern.
 - `Lernen` führt vom Stapel in die Sitzung, `Karten` verwaltet alle Karten aller Stapel. Beide teilen den zuletzt gewählten Stapel.
 - Ansicht, Stapel, Karte und Sitzung sind Teil des Links: Reload, Direktlink und Browser-Zurück führen an dieselbe Stelle.
 
@@ -913,7 +913,7 @@ Jede Einstellung gilt für genau einen Bereich.
 
 ### Hilfe
 
-- Die Hilfe erklärt, wie man mit CoRe lernt und ehrlich bewertet.
+- Die Hilfe erklärt, wie man mit CoRe lernt und ehrlich bewertet; jede Seite hat eine teilbare Adresse.
 - Zwei geführte Geschichten erklären, warum CoRe Abrufreize wechselt (Active Recall wird Smarter Recall) und wie der Scheduler plant (Spaced Repetition wird Content Repetition).
 - Sie erklärt Abrufwahrscheinlichkeit, Haltbarkeit und Schwierigkeit qualitativ, ohne scheinbar exakte Werte, und verspricht keine feste Wiederholungsnummer für Varianten.
 - Die Hilfe verändert weder Karten noch Lernstand; ihre Aussagen stimmen mit Kapitel [Lernen](#5-lernen) überein.
@@ -999,7 +999,7 @@ Gruppe:
 - Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.
 - Geheimnisse liegen nur auf dem Server und nie in Protokollen.
 - Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.
-- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen), die angeklickte AMBOSS-Suche und Feedback an den Betreiber ohne Kontobezug (ADR-053).
+- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen), die angeklickte AMBOSS-Suche und Feedback ohne Kontobezug (ADR-053).
 - Datenschutztexte versprechen nur, was technisch wirksam ist.
 
 ### Bedienbarkeit
