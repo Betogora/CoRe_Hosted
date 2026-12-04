@@ -390,17 +390,17 @@ test("heatmap color is picked in the appearance settings and persists for the da
   await trigger.click();
   const popover = page.getByTestId("color-wheel-popover");
   await expect(page.getByRole("slider", { name: /Farbkreis/ })).toBeVisible();
-  await expect(popover.getByRole("radio")).toHaveCount(14);
-  await popover.getByRole("radio", { name: "Farbe #3FA66B" }).click();
-  await expect(popover.getByRole("radio", { name: "Farbe #3FA66B" })).toHaveAttribute("aria-checked", "true");
-  await expect(heatmap).toHaveAttribute("data-heatmap-history-color", "#3fa66b");
-  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("core.studyHeatmap.historyColor.v2"))).toBe("#3fa66b");
+  await expect(popover.getByRole("radio")).toHaveCount(12);
+  await popover.getByRole("radio", { name: "Farbe #2C7DA0" }).click();
+  await expect(popover.getByRole("radio", { name: "Farbe #2C7DA0" })).toHaveAttribute("aria-checked", "true");
+  await expect(heatmap).toHaveAttribute("data-heatmap-history-color", "#2c7da0");
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("core.studyHeatmap.historyColor.v2"))).toBe("#2c7da0");
   await page.keyboard.press("Escape");
   await expect(popover).toBeHidden();
   await expect(trigger).toBeFocused();
 
   await page.goto("/");
-  await expect(heatmap).toHaveAttribute("data-heatmap-history-color", "#3fa66b");
+  await expect(heatmap).toHaveAttribute("data-heatmap-history-color", "#2c7da0");
 });
 
 test("[Vertrag: Tastaturfokus bei Navigation und Overlays] Fokus folgt Seiten- und Overlaywechseln", async ({ page }: any) => {

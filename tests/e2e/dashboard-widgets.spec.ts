@@ -524,8 +524,8 @@ test("die Heatmap-Farbe lässt sich im Bearbeitungsmodus am Widget wählen", asy
   await expect(picker).toHaveCount(1);
   await expect(page.locator('[data-dashboard-widget="heatmap"]').getByRole("button", { name: "Heatmap-Farbe ändern", exact: true })).toBeVisible();
   await picker.click();
-  await page.getByRole("radio", { name: "Farbe #3FA66B", exact: true }).click();
-  await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#3fa66b");
+  await page.getByRole("radio", { name: "Farbe #2C7DA0", exact: true }).click();
+  await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#2c7da0");
 });
 
 test("die Lerntimer-Farbe lässt sich getrennt von der Heatmap am Widget wählen", async ({ page }) => {
@@ -534,8 +534,8 @@ test("die Lerntimer-Farbe lässt sich getrennt von der Heatmap am Widget wählen
   await expect(tile).toHaveCSS("background-color", "rgb(185, 94, 0)");
   await page.getByRole("button", { name: "Seite bearbeiten", exact: true }).click();
   await page.locator('[data-dashboard-widget="timer"]').getByRole("button", { name: "Lerntimer-Farbe ändern", exact: true }).click();
-  await page.getByRole("radio", { name: "Farbe #3FA66B", exact: true }).click();
-  await expect(tile).toHaveCSS("background-color", "rgb(63, 166, 107)");
+  await page.getByRole("radio", { name: "Farbe #2C7DA0", exact: true }).click();
+  await expect(tile).toHaveCSS("background-color", "rgb(44, 125, 160)");
   await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#b95e00");
-  expect(await page.evaluate(() => localStorage.getItem("core.studyTimer.color.v1"))).toBe("#3fa66b");
+  expect(await page.evaluate(() => localStorage.getItem("core.studyTimer.color.v1"))).toBe("#2c7da0");
 });

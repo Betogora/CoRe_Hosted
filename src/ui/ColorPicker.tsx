@@ -2,11 +2,17 @@ import * as Popover from "@radix-ui/react-popover";
 import React from "react";
 import { Palette } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { clampNumber, hexToHsv, hsvToHex, normalizeColor } from "../colorMath.ts";
+import { clampNumber, hexToHsv, hsvToHex, normalizeColor, tintColor } from "../colorMath.ts";
 import { IconButton } from "./actionUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 
-export const COLOR_PICKER_PRESETS = [
+// Light and dark values of the chromatic brand tokens in src/styles.css; themeContract.test.ts fails when they drift.
+const CORE_PICKER_COLORS = ["#003049", "#2c7da0", "#4f93c4", "#78a1b6", "#d07d41", "#b95e00"];
+
+export const COLOR_PICKER_PRESETS: readonly string[] = [...CORE_PICKER_COLORS, ...CORE_PICKER_COLORS.map((color) => tintColor(color, 0.55))];
+
+/** Basic colors of the text and drawing tools in editors, which keep a full rainbow. */
+export const EDITOR_COLOR_PRESETS = [
   "#e5484d", "#f28c28", "#edb72a", "#3fa66b", "#0d8e90", "#3b7dd8", "#8b5cf6",
   "#f5a3a6", "#f9c48f", "#f6dd8e", "#9ed5b3", "#8acfd0", "#a4c2ee", "#c9b4fa",
 ] as const;
@@ -39,7 +45,7 @@ export function ColorSwatchRow<T extends string>({ label, colors, value, onChang
   onChange: (color: T | string) => void;
   className?: string;
 }) {
-  const [custom, setCustom] = React.useState(() => normalizeColor(value, COLOR_PICKER_PRESETS[7]));
+  const [custom, setCustom] = React.useState(() => normalizeColor(value, EDITOR_COLOR_PRESETS[7]));
   return (
     <div role="group" aria-label={label} className={className}>
       {colors.map((color) => (
@@ -47,7 +53,7 @@ export function ColorSwatchRow<T extends string>({ label, colors, value, onChang
           <ColorSwatchButton color={color.color ?? color.value} aria-label={`${label} ${color.label}`} aria-pressed={value === color.value} onClick={() => onChange(color.value)} />
         </CoreTooltip>
       ))}
-      <ColorPicker variant="tool" icon={Palette} ariaLabel={`${label} frei wählen`} value={normalizeColor(value, custom)} onValueCommit={(color) => { setCustom(color); onChange(color); }} />
+      <ColorPicker variant="tool" icon={Palette} ariaLabel={`${label} frei wählen`} value={normalizeColor(value, custom)} presets={EDITOR_COLOR_PRESETS} onValueCommit={(color) => { setCustom(color); onChange(color); }} />
     </div>
   );
 }
@@ -113,6 +119,7 @@ export function ColorPicker({
   const pendingPositionRef = React.useRef<ColorWheelPosition | null>(null);
   const animationFrameRef = React.useRef<number | null>(null);
   const tool = variant === "tool";
+  const swatchColumns = presets.length > 7 ? Math.ceil(presets.length / 2) : presets.length;
 
   function applyPosition(nextPosition: ColorWheelPosition) {
     const nextColor = colorFromWheelPosition(nextPosition);
@@ -210,8 +217,8 @@ export function ColorPicker({
           collisionPadding={12}
           aria-label={ariaLabel}
           data-testid="color-wheel-popover"
-          className="core-overlay z-[90] w-[min(17rem,calc(100vw-1.5rem))] p-3.5 outline-none"
-          style={{ borderRadius: TOOLBOX_POPOVER_RADIUS }}
+          className="core-overlay core-color-picker-popover z-[90] outline-none"
+          style={{ borderRadius: TOOLBOX_POPOVER_RADIUS, "--core-color-swatch-columns": swatchColumns } as React.CSSProperties}
           // A text selection stays in its editor while a tool color is applied there.
           onFocusOutside={tool ? (event) => event.preventDefault() : undefined}
           // Escape closes only the picker, not a surrounding editor or dialog in the React tree.
@@ -226,7 +233,7 @@ export function ColorPicker({
             aria-valuemax={360}
             aria-valuenow={Math.round(position.hue)}
             aria-valuetext={`${previewColor}, ${Math.round(position.intensity * 100)} %`}
-            className="relative mx-auto aspect-square w-full max-w-48 touch-none rounded-round border border-core-border outline-none"
+            className="core-color-picker-wheel relative aspect-square touch-none rounded-round border border-core-border outline-none"
             style={{
               boxShadow: TOOLBOX_INNER_SHADOW,
               backgroundImage: "radial-gradient(circle, #fff 0%, rgb(255 255 255 / 0) 100%), conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
@@ -272,24 +279,26 @@ export function ColorPicker({
               }}
             />
           </div>
-          <div role="radiogroup" aria-label="Farbvorschläge" className="core-color-swatch-grid mt-3 border-t border-core-border pt-3">
-            {presets.map((preset) => {
-              const presetColor = normalizeColor(preset, normalizedValue);
-              return (
-                <ColorSwatchButton
-                  key={presetColor}
-                  color={presetColor}
-                  role="radio"
-                  aria-checked={presetColor === previewColor}
-                  aria-label={`Farbe ${presetColor.toUpperCase()}`}
-                  onMouseDown={tool ? (event) => event.preventDefault() : undefined}
-                  onClick={() => {
-                    applyColor(presetColor);
-                    commitColor(presetColor);
-                  }}
-                />
-              );
-            })}
+          <div className="core-color-swatch-section">
+            <div role="radiogroup" aria-label="Farbvorschläge" className="core-color-swatch-grid">
+              {presets.map((preset) => {
+                const presetColor = normalizeColor(preset, normalizedValue);
+                return (
+                  <ColorSwatchButton
+                    key={presetColor}
+                    color={presetColor}
+                    role="radio"
+                    aria-checked={presetColor === previewColor}
+                    aria-label={`Farbe ${presetColor.toUpperCase()}`}
+                    onMouseDown={tool ? (event) => event.preventDefault() : undefined}
+                    onClick={() => {
+                      applyColor(presetColor);
+                      commitColor(presetColor);
+                    }}
+                  />
+                );
+              })}
+            </div>
           </div>
         </Popover.Content>
       </Portal>

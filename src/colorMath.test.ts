@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { colorContrast, ensureTextContrast, resolveCssColor } from "./colorMath.ts";
+import { colorContrast, ensureTextContrast, resolveCssColor, tintColor } from "./colorMath.ts";
 
 test("Kontrast entspricht den WCAG-Referenzwerten", () => {
   assert.equal(colorContrast("#000000", "#ffffff"), 21);
@@ -22,4 +22,10 @@ test("Feldfarben behalten ausreichenden Kontrast oder werden nur in ihrer Hellig
   for (const background of ["#ffffff", "#262e3a"]) for (const color of ["#ffff00", "#0000ff", "#ff0000", "#aaaaaa"]) {
     assert.ok(colorContrast(ensureTextContrast(color, background), background) >= 4.5);
   }
+});
+
+test("Abtönen mischt eine Farbe anteilig mit Weiß", () => {
+  assert.equal(tintColor("#003049", 0.55), "#738d9b");
+  assert.equal(tintColor("#b95e00", 1), "#b95e00");
+  assert.equal(tintColor("#b95e00", 0), "#ffffff");
 });

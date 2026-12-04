@@ -5,10 +5,10 @@ import type { LucideIcon } from "lucide-react";
 import { sanitizeCardHtml } from "../htmlSafety.ts";
 import { normalizeRichTextEditorHtml, normalizeRichTextForEditor, textToCardHtml } from "../richText.ts";
 import { CoreTooltip } from "./tooltipUi.tsx";
-import { COLOR_PICKER_PRESETS, ColorPicker } from "./ColorPicker.tsx";
+import { EDITOR_COLOR_PRESETS, ColorPicker } from "./ColorPicker.tsx";
 
-const textColorPresets = ["#181d25", "#667492", ...COLOR_PICKER_PRESETS.slice(0, 5)];
-const highlightColorPresets = COLOR_PICKER_PRESETS.slice(7);
+const textColorPresets = ["#181d25", "#667492", ...EDITOR_COLOR_PRESETS.slice(0, 5)];
+const highlightColorPresets = EDITOR_COLOR_PRESETS.slice(7);
 
 interface TextSelectionOffsets {
   start: number;

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { tintColor } from "./colorMath.ts";
+import { COLOR_PICKER_PRESETS } from "./ui/ColorPicker.tsx";
 
 const styles = readFileSync("src/styles.css", "utf8").replace(/\r\n/g, "\n");
 const lightTokens = styles.match(/:root\s*\{([\s\S]*?)\n\}/)![1];
@@ -58,6 +60,18 @@ test("six group depths darken in light mode, lighten in dark mode and color thei
   for (let depth = 0; depth <= 5; depth += 1) {
     assert.match(styles, new RegExp(`\\.core-deck-summary-row\\[data-deck-depth="${depth}"\\]\\s*\\{\\s*background-color:\\s*var\\(--core-group-depth-${depth}\\)`));
   }
+});
+
+test("color picker quick colors are the chromatic CoRe brand colors above their 55 % tint", () => {
+  const brand = [
+    tokenColor("brand-primary", lightTokens),
+    tokenColor("info", lightTokens),
+    tokenColor("brand-primary", darkTokens),
+    tokenColor("help-stack-border", lightTokens),
+    tokenColor("brand-accent", darkTokens),
+    tokenColor("brand-accent", lightTokens),
+  ].map((hex) => `#${hex.toLowerCase()}`);
+  assert.deepEqual(COLOR_PICKER_PRESETS, [...brand, ...brand.map((color) => tintColor(color, 0.55))]);
 });
 
 test("primary actions keep AA text contrast in both themes", () => {
