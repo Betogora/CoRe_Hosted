@@ -9,6 +9,7 @@ import { NoteLayoutContext, type NoteLayoutSource } from "../ui/noteLayoutContex
 import { CoreTag, SoftPanel, StatTile } from "../ui/coreUi.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
+import { sharedFileTarget } from "../sharedFile.ts";
 import { isTextImportFile } from "../textImport.ts";
 import { formatBytes } from "./screenConstants.ts";
 
@@ -23,6 +24,9 @@ export interface ApkgImportPanelProps {
   onCompleted: (completion: ImportCompletion) => unknown;
   onTextFile: (file: File) => unknown;
   interruptedImport?: InterruptedImport | null;
+  /** A package dropped on the app; the panel takes it once and reads it like a chosen file. */
+  pendingFile?: File | null;
+  onPendingFileTaken?: () => void;
 }
 
 type ImportUiStatus = "idle" | "analyzing" | "preview" | "committing" | "failed" | "cancelled";
@@ -120,7 +124,7 @@ function NotetypeReport({ report }: { report: ApkgTranslationReport }) {
   );
 }
 
-export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionCurrent, onResetSession, onCompleted, onTextFile, interruptedImport = null }: ApkgImportPanelProps) {
+export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionCurrent, onResetSession, onCompleted, onTextFile, interruptedImport = null, pendingFile = null, onPendingFileTaken }: ApkgImportPanelProps) {
   const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
   const showToast = useToast();
   const { selectedFile, job, preview, isParsing, completion, phaseProgress } = session;
@@ -154,6 +158,12 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
     onCompleted(completion);
     onResetSession();
   }, [completion, isSessionCurrent, onCompleted, onResetSession, sessionVersion]);
+
+  React.useEffect(() => {
+    if (!pendingFile || sharedFileTarget(pendingFile.name) !== "import") return;
+    onPendingFileTaken?.();
+    void parseFile(pendingFile);
+  }, [pendingFile]);
 
   function reportProgress(phase: ApkgProgressPhase, percent: number) {
     const next = normalizeProgress(percent);

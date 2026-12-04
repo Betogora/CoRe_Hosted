@@ -650,6 +650,8 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
   await tagDialog.locator("input").first().press("Enter");
   await tagDialog.getByRole("button", { name: "Tags hinzufügen" }).click();
   await expect(page.getByText("Tags zu 1 Karte hinzugefügt")).toBeVisible();
+  // The message lies over the dialogs' close button.
+  await page.getByRole("button", { name: "Meldung schließen" }).click();
   await expect.poll(tagsOf).toEqual(["Duplikat"]);
 
   const openTagManager = async () => {

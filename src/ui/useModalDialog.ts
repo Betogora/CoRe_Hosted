@@ -1,4 +1,5 @@
 import React from "react";
+import { modalHistory } from "../modalHistory.ts";
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), iframe, [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -21,6 +22,7 @@ export function useModalDialog({
   startFocusRef,
   stopEscapePropagation = false,
   returnFocus,
+  historyEntry = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -30,6 +32,8 @@ export function useModalDialog({
   stopEscapePropagation?: boolean;
   /** Replaces focusing the return target after closing, even when another element took the focus meanwhile. */
   returnFocus?: (target: HTMLElement | null) => void;
+  /** False for a dialog whose route entry already lets Back close it. */
+  historyEntry?: boolean;
 }) {
   const dialogRef = React.useRef<HTMLDivElement | null>(null);
   const initialFocusRef = React.useRef<HTMLButtonElement | null>(null);
@@ -46,6 +50,11 @@ export function useModalDialog({
   React.useLayoutEffect(() => {
     if (open) fallbackReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }, [open]);
+
+  React.useEffect(() => {
+    if (open && historyEntry) return modalHistory.open(() => onCloseRef.current());
+    return undefined;
+  }, [historyEntry, open]);
 
   React.useEffect(() => {
     if (!open) return undefined;

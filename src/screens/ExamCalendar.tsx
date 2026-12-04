@@ -8,7 +8,7 @@ import { CoreDatePicker } from "../ui/CoreDatePicker.tsx";
 import { SoftPanel, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { CoreSelect } from "../ui/selectUi.tsx";
-import { examColor, formatExamClock as clock, formatExamCount, formatExamDate, formatExamMinutes } from "./examPlanningUi.ts";
+import { examColor, examTimeFieldError, formatExamClock as clock, formatExamCount, formatExamDate, formatExamMinutes } from "./examPlanningUi.ts";
 import { getExamCalendarWork, isExamCalendarDayLocked } from "../examCalendarModel.ts";
 import { ExamMonthCalendar } from "./ExamMonthCalendar.tsx";
 import { ExamWeekCalendar } from "./ExamWeekCalendar.tsx";
@@ -42,6 +42,9 @@ export function ExamCalendar({ exams, capacity, forecast, decks, today, busy, in
   const [blockExam, setBlockExam] = React.useState(initialExamId ?? exams.find((exam) => exam.status === "active")?.id ?? "");
   const [start, setStart] = React.useState("08:00");
   const [end, setEnd] = React.useState("11:00");
+  const [showBlockErrors, setShowBlockErrors] = React.useState(false);
+  const blockErrorId = React.useId();
+  const blockErrors = showBlockErrors ? { start: examTimeFieldError(start, 15), end: examTimeFieldError(end, 15) } : null;
   const [error, setError] = React.useState("");
   const [swap, setSwap] = React.useState("");
   const shown = exams.filter((exam) => !hiddenExamIds.has(exam.id));
@@ -131,10 +134,15 @@ export function ExamCalendar({ exams, capacity, forecast, decks, today, busy, in
       })}</ul> : null}
       <div className="grid min-w-0 gap-5">
         {selectedBlocks.length ? <ul className="grid content-start gap-2" aria-label="Lernblöcke an diesem Tag">{selectedBlocks.map((block) => <li key={block.id} className="flex min-w-0 items-center gap-2 rounded-inset bg-core-subtle py-1.5 pl-3 pr-1.5"><span className="min-w-0 flex-1 break-words core-body tabular-nums text-core-text">{clock(block.start)}–{clock(block.end)} · {block.examId === null ? "Lernzeit ohne Fach" : exams.find((exam) => exam.id === block.examId)?.name}</span><IconButton label={`Lernblock ${clock(block.start)} löschen`} icon={Trash2} variant="destructive-quiet" onClick={() => change(exams, { ...capacity, timeBlocks: capacity.timeBlocks?.filter((entry) => entry.id !== block.id) })} /></li>)}</ul> : null}
-        <form className="grid min-w-0 content-start gap-3" onSubmit={(event) => { event.preventDefault(); change(exams, { ...capacity, timeBlocks: [...(capacity.timeBlocks ?? []), { id: `time_${crypto.randomUUID()}`, date, start: parseClock(start), end: parseClock(end), examId: blockTarget }] }); }}>
+        <form noValidate className="grid min-w-0 content-start gap-3" onSubmit={(event) => {
+          event.preventDefault();
+          const invalid = (["start", "end"] as const).find((name) => examTimeFieldError(name === "start" ? start : end, 15));
+          setShowBlockErrors(Boolean(invalid));
+          if (invalid) return void (event.currentTarget.elements.namedItem(invalid) as HTMLInputElement).focus();
+          change(exams, { ...capacity, timeBlocks: [...(capacity.timeBlocks ?? []), { id: `time_${crypto.randomUUID()}`, date, start: parseClock(start), end: parseClock(end), examId: blockTarget }] }); }}>
           <h5 className="core-control-label font-semibold text-core-text">Lernblock reservieren</h5>
           <CoreSelect className="w-full" ariaLabel="Prüfung für Lernblock" value={blockTarget ?? ""} options={[...blockSubjects.map((exam) => ({ value: exam.id, label: exam.name })), { value: "", label: "Ohne Fach" }]} onValueChange={setBlockExam} />
-          <div className="grid min-w-0 grid-cols-2 gap-3"><label className="core-field-group min-w-0"><span className="core-field-label">Von</span><input type="time" step={900} required className="core-field" value={start} onChange={(event) => setStart(event.target.value)} /></label><label className="core-field-group min-w-0"><span className="core-field-label">Bis</span><input type="time" step={900} required className="core-field" value={end} onChange={(event) => setEnd(event.target.value)} /></label></div>
+          <div className="grid min-w-0 grid-cols-2 gap-3"><div className="core-field-group min-w-0"><label className="core-field-group min-w-0"><span className="core-field-label">Von</span><input name="start" type="time" step={900} required className="core-field" aria-invalid={Boolean(blockErrors?.start)} aria-describedby={blockErrors?.start ? `${blockErrorId}-start` : undefined} value={start} onChange={(event) => setStart(event.target.value)} /></label>{blockErrors?.start ? <p id={`${blockErrorId}-start`} className="core-field-error" role="alert">{blockErrors.start}</p> : null}</div><div className="core-field-group min-w-0"><label className="core-field-group min-w-0"><span className="core-field-label">Bis</span><input name="end" type="time" step={900} required className="core-field" aria-invalid={Boolean(blockErrors?.end)} aria-describedby={blockErrors?.end ? `${blockErrorId}-end` : undefined} value={end} onChange={(event) => setEnd(event.target.value)} /></label>{blockErrors?.end ? <p id={`${blockErrorId}-end`} className="core-field-error" role="alert">{blockErrors.end}</p> : null}</div></div>
           <ActionButton type="submit" variant="secondary" icon={Plus} disabled={busy || start >= end}>Lernblock hinzufügen</ActionButton>
         </form>
       </div>

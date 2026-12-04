@@ -41,6 +41,7 @@ import { NoteLayoutContext, type NoteLayoutSource } from "./ui/noteLayoutContext
 import { ShellBackContext, type ShellBack } from "./ui/shellBack.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
 import { VariantGenerationBarWiring } from "./screens/VariantGenerationBarWiring.tsx";
+import { ImportDropWiring } from "./screens/ImportDropWiring.tsx";
 import { useCardVariantBatch } from "./useCardVariantBatch.ts";
 import { CARD_VARIANT_BATCH_LIMIT } from "./cardVariantBatch.ts";
 import { SettingsSaveBar } from "./ui/SettingsSaveBar.tsx";
@@ -125,12 +126,11 @@ function AppContent() {
   const featurePreloadingAllowed = () => !["saving", "pending"].includes(workspaceStore.get().syncStatus.status);
   const screenRegionRef = React.useRef<HTMLElement | null>(null);
   const [shellBack, setShellBack] = React.useState<ShellBack | null>(null);
-  const navigation = useNavigationGuard({ authPhase, defaultViewId: menu.defaultViewId, settingsBlocksNavigation: (route) => settings.blocksNavigation(route) });
+  const navigation = useNavigationGuard({ authPhase, defaultViewId: menu.defaultViewId, scrollRegionRef: screenRegionRef, settingsBlocksNavigation: (route) => settings.blocksNavigation(route) });
   const { activeView, studyRequest, focusedDeckId, deckContent, creationMethod, settingsSection, deckSettings, navigateToView, navigateToViewNow, resetBrowserRouteToDefault, pendingNavigation } = navigation;
   const settings = useSettingsOverlay(navigation);
   const { openSettings, openDeckSettings } = settings;
   const clock = useLearningClock(activeView);
-  const { learningNow } = clock;
   const pomodoro = usePomodoroTimer(cloudUser?.id);
   React.useEffect(() => {
     let active = true;
@@ -217,7 +217,7 @@ function AppContent() {
   const studyPreparation = React.useMemo(() => workspaceRepository ? createStudyPreparation({
     store: workspaceStore, repository: workspaceRepository, hydration: workspaceHydrationService, cloud: supabase ?? null, now: latestLearningNow,
   }) : null, [latestLearningNow, supabase, workspaceHydrationService, workspaceRepository, workspaceStore]);
-  const study = useStudySession({ preparation: studyPreparation, repository: workspaceRepository, cardCommands, refresh: latestRefresh, requestSync, now: learningNow });
+  const study = useStudySession({ preparation: studyPreparation, repository: workspaceRepository, cardCommands, refresh: latestRefresh, requestSync, now: clock.learningNow });
   const deckCommands = React.useMemo(() => workspaceRepository ? createDeckCommands({
     store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, refresh: latestRefresh,
     requestSync: () => syncEngineRef.current?.requestSync(), syncNow: latestSyncNow, updateStudyDecks: study.setDecks,
@@ -334,7 +334,7 @@ function AppContent() {
     return (
       <AppServicesContext.Provider value={services}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<LoadingScreen message="Lernmodus wird geladen." />}>
         <StudyModeWiring />
-      </React.Suspense>{deckSettingsDialog}</NoteLayoutContext.Provider></AppServicesContext.Provider>
+      </React.Suspense>{deckSettingsDialog}<ImportDropWiring /></NoteLayoutContext.Provider></AppServicesContext.Provider>
     );
   }
 
@@ -351,7 +351,7 @@ function AppContent() {
             navigationItems={navigationItems}
             activeView={activeView === "kartenstapel" && deckContent ? "lernen" : activeView}
             simulationOffsetMinutes={clock.simulationOffsetMinutes}
-            simulationDateLabel={formatSimulationDate(learningNow)}
+            simulationDateLabel={formatSimulationDate(clock.learningNow)}
             pomodoroTimer={pomodoro.pomodoroTimer} onPomodoroPauseChange={pomodoro.changePomodoroPause}
             manualSync={state.profile.uiPreferences.syncIntervalMinutes === 0}
             onSyncNow={() => void sync.syncNow()}
@@ -409,7 +409,7 @@ function AppContent() {
           </React.Suspense>
         ) : null}
         {deckSettingsDialog}
-        <VariantGenerationBarWiring />
+        <VariantGenerationBarWiring /><ImportDropWiring />
         <ActionDialog
           open={Boolean(coreEnableDeck)}
           title={`CoRe für „${coreEnableDeck?.name ?? ""}“ einschalten`}

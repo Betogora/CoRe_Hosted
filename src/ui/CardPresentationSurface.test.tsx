@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { buildSrcdoc } from "../presentationFrame.ts";
+import { buildSrcdoc, zoomableImage } from "../presentationFrame.ts";
 import type { NotePresentationResult } from "../notePresentation.ts";
 import { CardPresentationSurface, fitReviewFrameToContent } from "./CardPresentationSurface.tsx";
 
@@ -90,4 +90,16 @@ test("remeasures review content from a collapsed frame instead of retaining a ta
   assert.equal(style.height, "73px");
   // Media stay within the window, because `vh` inside the content-sized frame would refer to the frame itself.
   assert.equal(rootStyle.get("--core-media-max-height"), "500px");
+});
+
+test("the frame repeats the app's selection colours and offers zoom only for free-standing images", () => {
+  assert.match(buildSrcdoc("", "", "light"), /::selection\{background:#003049;color:#ffffff\}/);
+  assert.match(buildSrcdoc("", "", "dark"), /::selection\{background:#7ab8e3;color:#0b1823\}/);
+  assert.match(buildSrcdoc("", "", "light"), /img:not\(:is\(a, \.core-occlusion, #image-occlusion-container\) img\)\{cursor:zoom-in\}/);
+  // Frame elements come from another window; the check asks the element itself, not this window's Element.
+  const free = { matches: () => true }, linked = { matches: () => false };
+  assert.equal(zoomableImage(free as unknown as EventTarget), free);
+  assert.equal(zoomableImage(linked as unknown as EventTarget), null);
+  assert.equal(zoomableImage({} as EventTarget), null);
+  assert.equal(zoomableImage(null), null);
 });

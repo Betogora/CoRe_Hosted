@@ -93,7 +93,7 @@ export function ExamTopicOrder({ topics, disabled = false, onChange }: {
       onPointerUp={finish} onPointerCancel={cancel} onLostPointerCapture={cancel}
       onKeyDownCapture={(event) => { if (event.key === "Escape" && drag.current) { event.preventDefault(); event.stopPropagation(); cancel(); } }}>
       {order.map((id, index) => <li key={id} data-topic-id={id} className={`flex min-w-0 items-center gap-2 py-1 ${preview?.id === id ? "opacity-40" : ""}`}>
-        <IconButton icon={GripVertical} variant="ghost" label={`${names.get(id)} verschieben`} aria-describedby={helpId} disabled={disabled || topics.length < 2} className="shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+        <IconButton icon={GripVertical} variant="ghost" label={`${names.get(id)} verschieben`} aria-describedby={helpId} disabled={disabled || topics.length < 2} className="shrink-0 touch-none select-none cursor-grab active:cursor-grabbing" data-drag-handle="true"
           onPointerDown={(event) => { if (event.button !== 0 || disabled || !list.current) return; event.preventDefault(); event.currentTarget.focus({ preventScroll: true }); const rect = event.currentTarget.closest("li")!.getBoundingClientRect(); drag.current = { id, order: [...order], startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, width: rect.width, moved: false, handle: event.currentTarget, scroller: scrollParent(list.current) }; list.current.setPointerCapture(event.pointerId); }}
           onKeyDown={(event) => { if (!drag.current && ["ArrowUp", "ArrowDown"].includes(event.key)) { event.preventDefault(); move(id, event.key === "ArrowUp" ? -1 : 1, event.currentTarget); } }} />
         <span className="min-w-0 flex-1 break-words core-body text-core-text">{names.get(id)}</span>
@@ -101,6 +101,6 @@ export function ExamTopicOrder({ topics, disabled = false, onChange }: {
       </li>)}
     </ol>
     <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
-    {preview ? createPortal(<div aria-hidden="true" className="pointer-events-none fixed z-[75] flex min-h-control items-center gap-3 rounded-control border border-core-action bg-core-surface p-3 core-body text-core-text shadow-floating" style={{ left: preview.x, top: preview.y, width: preview.width }}><GripVertical size={16} className="shrink-0 text-core-muted" /><span className="min-w-0 break-words">{names.get(preview.id)}</span></div>, document.body) : null}
+    {preview ? createPortal(<div aria-hidden="true" data-drag-preview="true" className="pointer-events-none fixed z-[75] flex min-h-control items-center gap-3 rounded-control border border-core-action bg-core-surface p-3 core-body text-core-text shadow-floating" style={{ left: preview.x, top: preview.y, width: preview.width }}><GripVertical size={16} className="shrink-0 text-core-muted" /><span className="min-w-0 break-words">{names.get(preview.id)}</span></div>, document.body) : null}
   </details>;
 }

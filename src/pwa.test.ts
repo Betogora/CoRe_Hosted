@@ -184,3 +184,36 @@ test("service worker registration tolerates unsupported browsers and registratio
   assert.equal(await registerCoreServiceWorker(null), null);
   assert.equal(await registerCoreServiceWorker({ register: async () => { throw new Error("Unavailable"); } }), null);
 });
+
+test("a file shared to the installed app is kept for the app and the share lands on the start page", async () => {
+  const entries = new Map<string, Map<string, Response>>();
+  const listeners = new Map<string, (event: unknown) => void>();
+  runInNewContext(workerSource, {
+    self: { location: { origin }, addEventListener: (name: string, listener: (event: unknown) => void) => listeners.set(name, listener) },
+    caches: { open: async (name: string) => {
+      const cache = entries.get(name) ?? new Map<string, Response>();
+      entries.set(name, cache);
+      return { put: async (key: string, response: Response) => { cache.set(key, response); } };
+    } },
+    URL, Response,
+  });
+  const form = new FormData();
+  form.append("file", new File(["APKG"], "Herz & Kreislauf.apkg", { type: "application/zip" }));
+  let result: Promise<Response> | undefined;
+  listeners.get("fetch")!({ request: new Request(`${origin}/share-target`, { method: "POST", body: form }), respondWith: (response: Promise<Response>) => { result = response; } });
+  const response = await result!;
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("Location"), `${origin}/`);
+  const stored = entries.get("core-shared-file")?.get("/__core-shared-file");
+  assert.equal(decodeURIComponent(stored?.headers.get("X-Core-File-Name") ?? ""), "Herz & Kreislauf.apkg");
+  assert.equal(await stored?.text(), "APKG");
+});
+
+test("the manifest offers CoRe as a share target for Anki packages and PDFs", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
+  assert.equal(manifest.share_target.action, "/share-target");
+  assert.equal(manifest.share_target.method, "POST");
+  assert.equal(manifest.share_target.enctype, "multipart/form-data");
+  assert.deepEqual(manifest.share_target.params.files.map((entry: { name: string }) => entry.name), ["file"]);
+  for (const accept of [".apkg", ".colpkg", ".pdf"]) assert.ok(manifest.share_target.params.files[0].accept.includes(accept), accept);
+});
