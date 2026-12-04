@@ -8,7 +8,7 @@ import { ActionButton, IconButton } from "./actionUi.tsx";
 import { CoreModeControl } from "./coreUi.tsx";
 import { DialogFrame } from "./DialogFrame.tsx";
 import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
-import { useSuccessToast } from "./feedbackUi.tsx";
+import { useToast } from "./feedbackUi.tsx";
 import { DeckSelect } from "./selectUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 
@@ -28,7 +28,7 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
   const [moveDialogOpen, setMoveDialogOpen] = React.useState(false);
   const [moveTargetId, setMoveTargetId] = React.useState(row.deck.parentDeckId ?? "");
   const [moveError, setMoveError] = React.useState("");
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   // The menu hands the focus back to its button only after a dialog it opens closes; returning it while the dialog
   // opens would show the button's tooltip above the dialog.
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -64,11 +64,8 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
     }
 
     const target = decks.find((candidate) => candidate.id === moveTargetId);
-    setSuccessToast(result?.changedDeckIds.length === 0
-      ? `Stapel „${row.deck.name}“ bleibt an der bisherigen Stelle.`
-      : target
-        ? `Stapel „${row.deck.name}“ unter „${target.name}“ verschoben.`
-        : `Stapel „${row.deck.name}“ auf die Hauptebene verschoben.`);
+    if (result?.changedDeckIds.length === 0) showToast(`Stapel „${row.deck.name}“ bleibt an der bisherigen Stelle.`, { tone: "info" });
+    else showToast(target ? `Stapel „${row.deck.name}“ unter „${target.name}“ verschoben.` : `Stapel „${row.deck.name}“ auf die Hauptebene verschoben.`);
     setMoveDialogOpen(false);
   }
 

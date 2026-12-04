@@ -324,7 +324,7 @@ test("general and learning settings each save their sections together through on
   await expect(page.getByRole("button", { name: /^(Profil|Lerntag|Automatik) speichern$/ })).toHaveCount(0);
   await saveBar.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(saveBar).toHaveCount(0);
-  await expect(page.getByText("Allgemeine Einstellungen wurden gespeichert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Einstellungen gespeichert.", { exact: true })).toBeVisible();
 
   await openSettingsArea(dialog, "lerntag");
   await expect(dialog.getByRole("heading", { name: "Lerntag & Planung", exact: true })).toBeVisible();
@@ -332,7 +332,7 @@ test("general and learning settings each save their sections together through on
   await page.getByTestId("card-settings-learn-ahead").fill("45");
   await saveBar.getByRole("button", { name: "Auf alle neuen Stapel anwenden", exact: true }).click();
   await expect(saveBar).toHaveCount(0);
-  await expect(page.getByText("Lerneinstellungen wurden als Standard für neue Stapel gespeichert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Als Standard für neue Stapel gespeichert.", { exact: true })).toBeVisible();
   await expect.poll(async () => {
     const state = await readActiveAccountState(page);
     return {

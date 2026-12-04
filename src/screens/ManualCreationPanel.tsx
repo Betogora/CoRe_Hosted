@@ -19,7 +19,7 @@ import { clearManualDraft, restoredDraftDeck, restoreManualDraft, storeManualDra
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { ActionDialog, CoreSegmentedControl, SoftPanel } from "../ui/coreUi.tsx";
 import { EditorToolbar, EditorToolbarContext } from "../ui/EditorToolbar.tsx";
-import { useSuccessToast } from "../ui/feedbackUi.tsx";
+import { useToast } from "../ui/feedbackUi.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
 import { CoreCheckbox, CoreRadio, CoreSwitch } from "../ui/formControls.tsx";
 import { PdfDocumentViewer } from "../ui/PdfDocumentViewer.tsx";
@@ -158,7 +158,7 @@ export function ManualCreationPanel({
   const [documentText, setDocumentText] = React.useState("");
   const [status, setStatus] = React.useState(restored?.imagesLost ? "Bilder des Entwurfs gehen beim Neuladen verloren. Füge sie erneut ein." : "");
   const [statusType, setStatusType] = React.useState<"status" | "warning" | "alert">(restored?.imagesLost ? "warning" : "status");
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const [fieldErrors, setFieldErrors] = React.useState<ManualNoteErrors>({});
   const [restoredImages] = React.useState(() => new Map((restored?.images ?? []).map((attachment): [string, ManualImageDraft] => [attachment.sha1, { attachment, previewUrl: URL.createObjectURL(attachment.blob) }])));
   const imageDraftsRef = React.useRef(restoredImages);
@@ -474,7 +474,7 @@ export function ManualCreationPanel({
     startNextDraft({ type: "discard" });
     clearManualDraft(accountId);
     setStatus("");
-    setSuccessToast("");
+    showToast("");
   }
 
   function recordSavedCard(deck: Deck, mediaStatus: { status: string; message: string }) {
@@ -485,7 +485,7 @@ export function ManualCreationPanel({
     setStatus(failed
       ? mediaStatus.message || "Die Karte ist lokal gespeichert, aber mindestens ein Bild ist unvollständig."
       : pending ? "Karte und Bilder sind lokal gespeichert. Die Cloud-Synchronisierung wird automatisch fortgesetzt." : "");
-    setSuccessToast(failed || pending ? "" : "Karte wurde erfolgreich gespeichert.");
+    showToast(failed || pending ? "" : "Karte gespeichert.");
   }
 
   async function saveManualCard() {
@@ -497,7 +497,7 @@ export function ManualCreationPanel({
         .filter((field, index) => !normalizedFieldNames[index] || normalizedFieldNames.filter((name) => name === normalizedFieldNames[index]).length > 1)
         .map((field) => field.id);
       if (invalidFieldIds.length) {
-        setSuccessToast("");
+        showToast("");
         setInvalidAdditionalFieldIds(invalidFieldIds);
         setStatusType("alert");
         setStatus("Zusatzfelder benötigen eindeutige Namen.");
@@ -512,7 +512,7 @@ export function ManualCreationPanel({
       } satisfies ManualCreationInput;
       const validation = workflow.validateManualCard(snapshot);
       if (!validation.ok) {
-        setSuccessToast("");
+        showToast("");
         setFieldErrors(validation.errors);
         setStatusType("alert");
         setStatus("Bitte die markierten Felder prüfen.");
@@ -530,7 +530,7 @@ export function ManualCreationPanel({
       if (!creatingDeck && !decks.some((deck) => deck.id === selectedDeckId)) throw new Error("Der gewählte Kartenstapel ist nicht mehr verfügbar.");
       const attachmentSnapshot = workflow.getReferencedManualImages(snapshot);
       const hasAttachments = attachmentSnapshot.length > 0;
-      setSuccessToast("");
+      showToast("");
       setStatus("");
       setSaveProgress({
         label: hasAttachments ? "Bilder werden lokal gesichert" : "Karte wird lokal gespeichert",
@@ -563,7 +563,7 @@ export function ManualCreationPanel({
       recordSavedCard(saved.deck, mediaResult);
     } catch (error) {
       setSaveProgress(null);
-      setSuccessToast("");
+      showToast("");
       setStatusType("alert");
       setStatus(error instanceof Error ? error.message : "Karte konnte nicht gespeichert werden.");
     } finally {

@@ -7,7 +7,7 @@ import type { Card, CardVariant, Deck, Note } from "../../coreTypes.ts";
 import { aiVariantFieldText, type AiCardVariantSource } from "../../aiCardVariantContract.ts";
 import { ActionButton, CrossLinkButton, IconButton } from "../../ui/actionUi.tsx";
 import { ActionDialog } from "../../ui/coreUi.tsx";
-import { useSuccessToast } from "../../ui/feedbackUi.tsx";
+import { useToast } from "../../ui/feedbackUi.tsx";
 import { RichTextEditor } from "../../ui/RichTextEditor.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
 import { VARIANT_STATE_TONE, variantStateMarks } from "./cardEditorModel.ts";
@@ -100,7 +100,7 @@ export interface CardEditorVariantsTabProps {
 }
 
 export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVariant, onUpdateVariant, onOpenDeckSettings }: CardEditorVariantsTabProps) {
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState("");
   const [pendingDeletion, setPendingDeletion] = React.useState<CardVariant | null>(null);
@@ -118,7 +118,7 @@ export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVa
     setStatus("");
     try {
       await action();
-      setSuccessToast(success);
+      showToast(success);
       return true;
     } catch (error) {
       setStatus(error instanceof Error ? error.message : failure);
@@ -153,12 +153,12 @@ export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVa
                 busy={busyId !== null}
                 reactivationBlocked={reactivationBlocked}
                 canGenerate={eligibility.eligible}
-                onEdit={(text) => act(variant.id, () => services.editVariant(card.id, variant.id, text), "Die Variante wurde gespeichert.", "Die Variante konnte nicht gespeichert werden.")}
+                onEdit={(text) => act(variant.id, () => services.editVariant(card.id, variant.id, text), "Variante gespeichert.", "Die Variante konnte nicht gespeichert werden.")}
                 onRegenerate={() => void act(variant.id, async () => {
                   await onGenerateVariant(card.id);
                   await onUpdateVariant(card.id, variant.id, "delete");
-                }, "Die Variante wurde neu generiert.", "Die Variante konnte nicht neu generiert werden.")}
-                onUpdate={(action) => void act(variant.id, () => onUpdateVariant(card.id, variant.id, action), action === "reactivate" ? "Die Variante wird wieder abgefragt." : "Die Variante wird nicht mehr abgefragt.", "Die Variante konnte nicht geändert werden.")}
+                }, "Variante neu generiert.", "Die Variante konnte nicht neu generiert werden.")}
+                onUpdate={(action) => void act(variant.id, () => onUpdateVariant(card.id, variant.id, action), action === "reactivate" ? "Variante wird wieder abgefragt." : "Variante wird nicht mehr abgefragt.", "Die Variante konnte nicht geändert werden.")}
                 onDelete={() => setPendingDeletion(variant)}
               />
             ))}
@@ -173,7 +173,7 @@ export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVa
         {status ? <p className="core-body text-core-warning" role="status" aria-live="polite">{status}</p> : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ActionButton variant="secondary" icon={Sparkles} loading={generating} disabled={!eligibility.eligible || busyId !== null}
-            onClick={() => void act("generate", () => onGenerateVariant(card.id), hasOutdated ? "Veraltete Variante wurde ersetzt." : "Variante wurde generiert.", "Die Variante konnte nicht generiert werden.")}>
+            onClick={() => void act("generate", () => onGenerateVariant(card.id), hasOutdated ? "Veraltete Variante ersetzt." : "Variante generiert.", "Die Variante konnte nicht generiert werden.")}>
             {refusal ? "Erneut versuchen" : hasOutdated ? "Variante neu generieren" : variants.length ? "Weitere Variante generieren" : "Variante generieren"}
           </ActionButton>
           <CrossLinkButton onSelect={onOpenDeckSettings}><Settings size={15} aria-hidden="true" />Stapeleinstellungen</CrossLinkButton>
@@ -190,7 +190,7 @@ export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVa
         onConfirm={() => {
           const variant = pendingDeletion;
           setPendingDeletion(null);
-          if (variant) void act(variant.id, () => onUpdateVariant(card.id, variant.id, "delete"), "Die Variante wurde gelöscht.", "Die Variante konnte nicht geändert werden.");
+          if (variant) void act(variant.id, () => onUpdateVariant(card.id, variant.id, "delete"), "Variante gelöscht.", "Die Variante konnte nicht geändert werden.");
         }}
       />
     </div>

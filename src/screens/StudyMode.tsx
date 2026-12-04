@@ -24,7 +24,7 @@ import {
   updateDailyReviewSessionIndex,
 } from "../reviewService.ts";
 import { useNoteMediaPrefetch, useNoteMediaUrls } from "../ui/cardMedia.tsx";
-import { useSuccessToast } from "../ui/feedbackUi.tsx";
+import { useToast } from "../ui/feedbackUi.tsx";
 import { DAILY_REVIEW_PROGRESS_SEGMENTS, DailyReviewProgress } from "../ui/DailyReviewProgress.tsx";
 import { PomodoroPill } from "../ui/PomodoroPill.tsx";
 import { NoteCardContent, revealLabel, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
@@ -145,7 +145,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   const completionHeadingRef = React.useRef<HTMLHeadingElement>(null);
   const effectiveLearningDayKey = learningDayKey || getLearningDayKey(getNow(), { dayStartHour, timeZone }) || "";
   const previousLearningDayKeyRef = React.useRef(effectiveLearningDayKey);
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const responseTimer = React.useMemo(() => createReviewResponseTimer(), []);
   const rootDeck = sessionDecks.find((candidate) => candidate.id === deckId) ?? deck ?? sessionDecks[0] ?? null;
   const queuePlanKey = JSON.stringify([
@@ -390,8 +390,8 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     undoStackRef.current.push({ review: { result, previous: current.card }, key: reviewedKey, session: effectiveReviewSession, progress: sessionDailyProgress });
     if (result.leechTriggered) {
       const { deckId: leechDeckId, cardId: leechCardId } = current;
-      setSuccessToast(`Lernbremse: ${result.updatedCard.study.lapses}-mal vergessen`, {
-        appearance: "neutral",
+      showToast(`Lernbremse erreicht: ${result.updatedCard.study.lapses}-mal vergessen.`, {
+        tone: "info",
         action: { label: "Bearbeiten", onAction: () => onEditCard(leechDeckId, leechCardId) },
       });
     }
@@ -421,7 +421,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     shownKeyRef.current = last.key;
     setShowAnswer(false);
     setShowOriginal(false);
-    if (announce) setSuccessToast("review" in last ? "Bewertung zurückgenommen." : "Aussetzen zurückgenommen.", { appearance: "neutral" });
+    if (announce) showToast("review" in last ? "Bewertung zurückgenommen." : "Aussetzen zurückgenommen.");
   }
 
   function applyStudyState(deckId: string, cardId: string, patch: CardStudyStatePatch) {
@@ -455,13 +455,10 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     setReviewSession((session) => removeDailyReviewSessionItem(session ?? effectiveReviewSession, currentKey));
     setShowAnswer(false);
     setShowOriginal(false);
-    setSuccessToast("Karte ausgesetzt.", {
-      action: {
-        label: "Rückgängig",
-        onAction: () => undoStackRef.current.at(-1) === step
-          ? undoLastStep(false)
-          : setSuccessToast("Rückgängig ist nicht mehr möglich: Die Sitzung ist inzwischen weitergegangen.", { appearance: "neutral" }),
-      },
+    showToast("Karte ausgesetzt.", {
+      undo: () => undoStackRef.current.at(-1) === step
+        ? undoLastStep()
+        : showToast("Nicht mehr rückgängig: Die Sitzung ist weitergegangen.", { tone: "info" }),
     });
   }
 

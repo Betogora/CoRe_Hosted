@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronRight, FileText, GraduationCap, Layers, ListChecks, Network, Play, RotateCcw, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileText, GraduationCap, Layers, ListChecks, Network, Play, type LucideIcon } from "lucide-react";
 import type { CardDraftGuard, DecksScreenProps } from "../appScreenProps.ts";
 import { noteTextIndex } from "../coreModel.ts";
 import { collectDeckTreeIds } from "../coreWorkspace.ts";
@@ -15,7 +15,7 @@ import { CoreTabPanel, CoreTabs } from "../ui/CoreTabs.tsx";
 import { DECK_CONTENT_TABS } from "./screenConstants.ts";
 import { DeckAppearanceIcon, getDeckAppearance } from "../ui/deckAppearance.tsx";
 import { DialogFrame } from "../ui/DialogFrame.tsx";
-import { useSuccessToast } from "../ui/feedbackUi.tsx";
+import { useToast } from "../ui/feedbackUi.tsx";
 import { cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck } from "../cardSearchQuery.ts";
 import { AdvancedCardSearch } from "./cardSearch/AdvancedCardSearch.tsx";
 import { CardSearchBar } from "./cardSearch/CardSearchBar.tsx";
@@ -157,11 +157,9 @@ export function DecksScreen({
   const searchMenu = React.useMemo(() => createCardSearchMenu({ decks: libraryDecks, tags: tagDirectory, flagNames: cardEditor.flagNames, noteTypes }), [cardEditor.flagNames, libraryDecks, noteTypes, tagDirectory]);
   const [deckStatus, setDeckStatus] = React.useState("");
   const [deckStatusType, setDeckStatusType] = React.useState<"status" | "alert">("status");
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const [pendingCardDelete, setPendingCardDelete] = React.useState<{ deckId: string; cardId: string; graph: NoteGraph } | null>(null);
-  const preserveToastForSelectionChange = React.useRef(false);
   const [deletingCard, setDeletingCard] = React.useState(false);
-  const [deletedCardUndo, setDeletedCardUndo] = React.useState<{ deckId: string; cardId: string; undo: CardBatchResult["undo"]; description: string } | null>(null);
   const [pendingDetailAction, setPendingDetailAction] = React.useState<PendingDetailAction | null>(null);
   const [savingPendingDraft, setSavingPendingDraft] = React.useState(false);
   const cardDraftGuardRef = React.useRef<CardDraftGuard | null>(null);
@@ -201,12 +199,6 @@ export function DecksScreen({
     cardDraftGuardRef.current = guard;
     onDraftStateChange(guard);
   }, [onDraftStateChange]);
-
-  React.useEffect(() => {
-    // Closing the editor keeps its message: the undo of an immediate action lies below the dialog until then.
-    if (preserveToastForSelectionChange.current) preserveToastForSelectionChange.current = false;
-    else if (selectedCardId) setSuccessToast("");
-  }, [selectedCardId, setSuccessToast]);
 
   React.useEffect(() => {
     if (!detailOpen) return;
@@ -320,13 +312,13 @@ export function DecksScreen({
         setLastUndo(null);
         void result.undo().then(({ restoredCount, skippedCount }) => {
           onUndone?.();
-          setSuccessToast(skippedCount
-            ? `Rückgängig gemacht: ${cardCount(restoredCount)}. ${cardCount(skippedCount)} wurden inzwischen geändert und bleiben so.`
-            : `Rückgängig gemacht: ${cardCount(restoredCount)}`, { appearance: skippedCount ? "neutral" : "success" });
-        }, () => setSuccessToast("Rückgängig ist fehlgeschlagen.", { appearance: "neutral" }));
+          showToast(skippedCount
+            ? `${restoredCount.toLocaleString("de-DE")} von ${cardCount(restoredCount + skippedCount)} zurückgenommen. ${skippedCount.toLocaleString("de-DE")} wurden inzwischen geändert.`
+            : `Rückgängig gemacht: ${cardCount(restoredCount)}.`, { tone: skippedCount ? "info" : "success" });
+        }, () => showToast("Rückgängig fehlgeschlagen.", { tone: "error" }));
       };
       setLastUndo(() => undo);
-      setSuccessToast(done(cardCount(result.changedCount)), { action: { label: "Rückgängig", onAction: undo } });
+      showToast(`${done(cardCount(result.changedCount))}.`, { undo });
       return true;
     } catch (error) {
       setDeckStatusType("alert");
@@ -408,15 +400,14 @@ export function DecksScreen({
     const visibleDeckHeaderTop = visibleDeckHeader?.getBoundingClientRect().top;
     setDeletingCard(true);
     setDeckStatus("");
-    setSuccessToast("");
+    showToast("");
     try {
       const result = await cardEditor.runCardAction(deletion.graph, deletion.cardId, { kind: "delete" });
       if (!result.changedCount) throw new Error("Löschung fehlgeschlagen.");
-      setDeletedCardUndo({ deckId: deletion.deckId, cardId: deletion.cardId, undo: result.undo, description });
       setPendingCardDelete(null);
-      preserveToastForSelectionChange.current = true;
       onSelectDeck(deletion.deckId);
-      setSuccessToast(deletion.graph.cards.length > 1 ? `Inhalt mit ${deletion.graph.cards.length} Karten wurde erfolgreich gelöscht.` : "Karte wurde erfolgreich gelöscht.");
+      const deleted = { deckId: deletion.deckId, cardId: deletion.cardId, undo: result.undo };
+      showToast(deletion.graph.cards.length > 1 ? `„${description}“ mit ${deletion.graph.cards.length} Karten gelöscht.` : `„${description}“ gelöscht.`, { undo: () => void undoCardDelete(deleted) });
       if (contentRegion && visibleDeckHeader && visibleDeckHeaderTop !== undefined) {
         window.requestAnimationFrame(() => {
           if (visibleDeckHeader.isConnected) {
@@ -433,20 +424,17 @@ export function DecksScreen({
     }
   }
 
-  async function undoCardDelete() {
-    if (!deletedCardUndo) return;
+  async function undoCardDelete(deleted: { deckId: string; cardId: string; undo: CardBatchResult["undo"] }) {
     try {
-      await deletedCardUndo.undo();
-      onSelectDeck(deletedCardUndo.deckId, deletedCardUndo.cardId);
+      await deleted.undo();
+      onSelectDeck(deleted.deckId, deleted.cardId);
       setDeckStatus("");
       setDeckStatusType("status");
-      setSuccessToast("Kartenlöschung wurde erfolgreich rückgängig gemacht.");
-      setDeletedCardUndo(null);
+      showToast("Rückgängig gemacht.");
     } catch {
-      onSelectDeck(deletedCardUndo.deckId, deletedCardUndo.cardId);
+      onSelectDeck(deleted.deckId, deleted.cardId);
       setDeckStatus("Kartenlöschung lokal rückgängig gemacht; die Cloud-Synchronisierung steht noch aus.");
       setDeckStatusType("alert");
-      setDeletedCardUndo(null);
     }
   }
 
@@ -456,8 +444,6 @@ export function DecksScreen({
 
   function handleCardMoved(deckId: string, cardId: string) {
     if (contentDeckId && !libraryDecks.some((deck) => deck.id === deckId)) {
-      // The move's undo toast must outlive the closed editor; undo reopens the card in its former deck.
-      preserveToastForSelectionChange.current = true;
       closeDetail();
       return;
     }
@@ -628,12 +614,6 @@ export function DecksScreen({
         ) : null}
         {selectedPage?.loadError ? <p className="core-body font-semibold core-status-error" role="alert">{selectedPage.loadError}</p> : null}
         {deckStatus ? <p className={"core-body font-semibold " + (deckStatusType === "alert" ? "core-status-error" : "core-status-info")} role={deckStatusType}>{deckStatus}</p> : null}
-        {deletedCardUndo ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-panel border border-core-border bg-core-subtle px-4 py-3">
-            <p className="min-w-0 flex-1 truncate core-body text-core-text">„{deletedCardUndo.description}“ gelöscht.</p>
-            <ActionButton type="button" variant="secondary" icon={RotateCcw} onClick={() => void undoCardDelete()}>Rückgängig</ActionButton>
-          </div>
-        ) : null}
       </div>
 
       {deferredQuery.trim() ? <MatchingDecks groups={tableModel.groups.filter((group) => group.deckMatches)} onOpen={(deckId) => changeQuery(withCardSearchDeck(cardSearchTerms(query).join(" "), deckId))} /> : null}

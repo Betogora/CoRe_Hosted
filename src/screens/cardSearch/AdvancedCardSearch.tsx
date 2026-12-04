@@ -6,7 +6,7 @@ import type { SavedCardSearch } from "../../coreTypes.ts";
 import { SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_LENGTH } from "../../uiPreferences.ts";
 import { ActionButton, CloseButton, CrossLinkButton, Disclosure, IconButton } from "../../ui/actionUi.tsx";
 import { CoreTriStateControl } from "../../ui/coreUi.tsx";
-import { StatusMessage, useSuccessToast } from "../../ui/feedbackUi.tsx";
+import { StatusMessage, useToast } from "../../ui/feedbackUi.tsx";
 import { FlagDot } from "../../ui/flagUi.tsx";
 import { CoreSelect } from "../../ui/selectUi.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
@@ -214,7 +214,7 @@ function SavedSearches({ query, onQueryChange, searches, onSearchesChange, draft
   onDraftDone: () => void;
 }) {
   const [renamingId, setRenamingId] = React.useState<string | null>(null);
-  const setToast = useSuccessToast();
+  const setToast = useToast();
   const latest = React.useRef(searches);
   latest.current = searches;
   const expression = query.trim();
@@ -252,14 +252,11 @@ function SavedSearches({ query, onQueryChange, searches, onSearchesChange, draft
                   <IconButton type="button" label={`„${search.name}“ löschen`} icon={Trash2} variant="destructive-quiet" onClick={() => {
                     onSearchesChange(latest.current.filter((entry) => entry.id !== search.id));
                     setToast(`Suche „${search.name}“ gelöscht.`, {
-                      appearance: "neutral",
-                      action: {
-                        label: "Rückgängig",
-                        onAction: () => {
-                          const next = [...latest.current];
-                          next.splice(Math.min(index, next.length), 0, search);
-                          onSearchesChange(next);
-                        },
+                      undo: () => {
+                        const next = [...latest.current];
+                        next.splice(Math.min(index, next.length), 0, search);
+                        onSearchesChange(next);
+                        setToast("Rückgängig gemacht.");
                       },
                     });
                   }} />

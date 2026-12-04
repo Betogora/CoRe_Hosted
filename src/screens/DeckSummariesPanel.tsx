@@ -10,7 +10,7 @@ import { createLearningSummary, createSummarySettings, deleteLearningSummary, gr
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { summaryDetailByLength } from "../learningSummarySettings.ts";
 import { ActionDialog, CoreSegmentedControl, CoreTag } from "../ui/coreUi.tsx";
-import { StatusMessage, useSuccessToast } from "../ui/feedbackUi.tsx";
+import { StatusMessage, useToast } from "../ui/feedbackUi.tsx";
 import { CreationMenu, CreationMenuAction, CreationMenuForm } from "../ui/CreationMenu.tsx";
 import { CoreCheckbox } from "../ui/formControls.tsx";
 import { SummaryDocumentEditor } from "./SummaryDocumentEditor.tsx";
@@ -76,7 +76,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
   const triggerFocusRef = React.useRef(false);
   const panelRef = React.useRef<HTMLElement>(null);
   const fieldId = React.useId();
-  const toast = useSuccessToast();
+  const toast = useToast();
   const defaultTitle = deck.name.trim().slice(0, 120) || "Zusammenfassung";
   const dirty = view === "editor" ? JSON.stringify(draft) !== JSON.stringify(saved ?? blank)
     : view === "create" && (Boolean(source) || JSON.stringify(settings) !== JSON.stringify(initialSettings()));

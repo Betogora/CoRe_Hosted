@@ -9,7 +9,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEMO_GROUPS } from "./uiCatalogDemos.tsx";
 import { CoreTooltipProvider } from "../src/ui/tooltipUi.tsx";
-import { SuccessToastProvider } from "../src/ui/feedbackUi.tsx";
+import { ToastProvider } from "../src/ui/feedbackUi.tsx";
 import postcss from "postcss";
 
 test("Eingebettete Bibliothekszeichen bleiben gültiges HTML und behalten ihre JavaScript-Werte", () => {
@@ -171,7 +171,7 @@ test("Der Dokumentationsrahmen verwendet CoRe-Typografie und die gemeinsame Radi
 
 test("Alle Kataloggruppen rendern ihre echten Komponenten mit gültigen Demodaten", () => {
   for (const group of DEMO_GROUPS) {
-    const rendered = renderToStaticMarkup(React.createElement(CoreTooltipProvider, null, React.createElement(SuccessToastProvider, null, React.createElement(group.render))));
+    const rendered = renderToStaticMarkup(React.createElement(CoreTooltipProvider, null, React.createElement(ToastProvider, null, React.createElement(group.render))));
     assert.match(rendered, /class="catalog-demo/);
     assert.match(rendered, /<h4>/);
   }
