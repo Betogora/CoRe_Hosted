@@ -8,7 +8,7 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code und
 laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
 externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs.
-Der Erratum-Modus ist begonnen und kommt vor dem Community-Modus, weil er
+Der Feedback-Modus ist begonnen und kommt vor dem Community-Modus, weil er
 Meldungen aus der laufenden App liefert; der Community-Modus ist entschieden
 und noch nicht begonnen. „Später“ ist geparkt.
 
@@ -108,11 +108,11 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
       nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
       Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten.
 
-## Erratum-Modus
+## Feedback-Modus
 
 Meldungen aus der App, entschieden am 2026-12-04. Jedes angemeldete Konto
-meldet aus jeder Ansicht, was nicht funktioniert oder stört. Tabelle
-`erratum_reports`, Rechte und der Abruf-Skill `erratum-reports` stehen:
+meldet aus jeder Ansicht, was nicht funktioniert oder stört. Modus,
+Tabelle `erratum_reports` und Abruf-Skill `erratum-reports` stehen:
 kontoneutral, Clients legen nur an (ADR-053). Eine Meldung trägt
 Kommentar, Art, Ort, Gerät, Boxen und einen Schnappschuss der sichtbaren
 Ansicht als Text, damit ein Coding-Agent die Ursache später nachvollzieht.
@@ -125,44 +125,6 @@ Schwärzen, Video, Klickverläufe, Konsolen- und Netzwerkprotokolle; „Meine
 Meldungen“, Bearbeiten nach dem Senden, Antworten, Benachrichtigungen;
 automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
 
-- [ ] **ER2 – Modus und Editor:** „Erratum melden“ steht im Menü
-      (`NavigationMenu` in `src/ui/AppNavigation.tsx`) als Aktion wie
-      „Einstellungen“, nicht als View in `menuModel.ts` und nicht als Route
-      in `appNavigation.ts`. `appFeatureLoading.tsx` bekommt das Feature
-      `erratum`; `App.tsx` rendert den Einstieg nur bei geöffnetem Modus und
-      reicht den Supabase-Client hinein. Der Modus friert die
-      Ansicht ein (`inert` auf allem außer der eigenen Ebene, auch auf
-      Dialogen und Toasts am `body`), liegt über allen Ebenen und fängt
-      Esc ab, bevor ein Dialog darunter schließt. Die Leiste nutzt
-      `EditorToolbar` und `EditorToolbarContext` mit `IconButton` und
-      `CoreTooltip` wie Zusammenfassung und Mindmap: Box aufziehen,
-      Rückgängig und Wiederholen (Verlauf und Tastenkürzel wie in der
-      Mindmap), Box entfernen; dazu Kommentar, Art als
-      `CoreSegmentedControl`, „Senden“ und „Abbrechen“ als `ActionButton`,
-      Bestätigung per `showToast`. Boxen sind optional und liegen relativ
-      zum Viewport. Gesendet wird direkt in `erratum_reports` mit einer
-      eigenen Prüfung in `src/erratum/`: Kommentar, Art, Release
-      (`APP_RUNTIME_INFO`), URL, Viewport, Pixeldichte, Theme, Zeigerart,
-      Scrollposition, Boxen; ein Duplikatfehler (`23505`) beim erneuten
-      Senden derselben ID gilt als gesendet. Ohne Verbindung erscheint
-      ein Fehler, der Entwurf bleibt bis zum Schließen. Eine Regel in
-      `scripts/verifyModuleBoundaries.ts` erlaubt Importe aus
-      `src/erratum/` nur in `appFeatureLoading.tsx`; eigene Styles liegen
-      im Ordner. Weil der Lernmodus die App-Shell samt Menü ersetzt und
-      modale Dialoge das Menü verdecken, öffnet zusätzlich ein
-      Tastenkürzel den Modus überall; der Listener sitzt in der App-Shell
-      vor der Verzweigung in den Lernmodus und lädt erst beim Auslösen
-      nach. Das Erratum-Fenster nennt das Kürzel. [`specs.md`](specs.md)
-      bekommt den Abschnitt
-      „Erratum melden“ ohne UI-Detail, [`architecture.md`](architecture.md)
-      die Zeile für `src/erratum/` und die Importgrenze, der UI-Katalog die
-      Menü-Demo. Nachweis: Modultests für Boxverlauf und Meldungsprüfung;
-      E2E `erratum.spec.ts` aus einem Bildschirm, einem offenen Dialog und
-      dem Lernmodus, mit und ohne Box, mit Rückgängig und Wiederholen,
-      danach URL und Zustand unverändert, offline mit Fehler und erhaltenem
-      Entwurf; initialer Importgraph vor und nach dem Paket gleich groß
-      (CI und Vercel); visuelle Matrix in voller Stufe mit 1279 und
-      1280 × 900, Light und Dark, Touch und 200 % Zoom.
 - [ ] **ER3 – Kontext:** Die Meldung nimmt beim Öffnen einmal auf, was
       sichtbar ist. Seitenschnappschuss: bereinigte Struktur der Elemente
       im Viewport mit Klartext, Rolle, Klassen-Tokens und gemessener
@@ -175,7 +137,7 @@ automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
       Rolle und Namen im Ort. Gezeigte Karte: Der Kartenhost
       `src/ui/NoteCardContent.tsx` trägt neben `data-note-card` die
       Inhalts- und Karten-ID, `contentRevision` und `studyRevision` als
-      `data-*`-Attribute; der Erratum-Code liest sie aus dem DOM. Das deckt
+      `data-*`-Attribute; der Feedback-Code liest sie aus dem DOM. Das deckt
       Lernmodus, „Nur üben“, Kartenvorschau, Editor- und Importvorschau ab,
       ohne dass sie den Modus kennen. Bei einer Variante ist die Karten-ID
       die der Variante (`variantPresentation`); die Karte folgt aus Inhalt

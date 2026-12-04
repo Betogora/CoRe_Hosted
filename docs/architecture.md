@@ -20,7 +20,7 @@ Nicht hinein gehört:
 
 Probe: Ein Satz gehört nicht hinein, wenn er falsch wird, sobald man eine Funktion umbenennt oder umbaut, ohne dass sich ein Vertrag ändert. Umsetzungsdetails stehen in Code, Kommentaren und Tests.
 
-Form: Stichpunkte oder Tabellenzeilen, ein Gedanke je Punkt. Eine geänderte Regel ersetzt die alte, statt sie zu ergänzen. Angepasst wird sie nur, wenn sich Eigentümer, Invariante oder öffentliche Schnittstelle ändern. `npm run check:docs` begrenzt ihre Größe (`DOC_LIMITS` in `scripts/generateDocs.ts`).
+Form: Stichpunkte oder Tabellenzeilen, je ein Gedanke. Angepasst wird sie nur, wenn sich Eigentümer, Invariante oder öffentliche Schnittstelle ändern. `npm run check:docs` begrenzt ihre Größe (`DOC_LIMITS` in `scripts/generateDocs.ts`).
 
 ## Systembild
 
@@ -62,7 +62,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 ## Modulkarte
 
-Pfade liegen unter `src/`, soweit kein anderer angegeben ist. Private Teilmodule stehen nur, wo sie eine Importgrenze bilden.
+Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule stehen nur, wo sie eine Importgrenze bilden.
 
 ### Screens und Verdrahtung
 
@@ -161,11 +161,12 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ## Importgrenzen
 
-`scripts/verifyModuleBoundaries.ts` prüft sie in `npm run typecheck`; Ausnahmen und Obergrenzen, die nur sinken dürfen, stehen dort als `IMPORT_EXCEPTIONS` und `MODULE_LIMITS`.
+`scripts/verifyModuleBoundaries.ts` prüft sie in `npm run typecheck`; Ausnahmen und nur sinkende Obergrenzen stehen dort als `IMPORT_EXCEPTIONS` und `MODULE_LIMITS`.
 
 - `screens/` und `ui/` laden Persistenz-, Sync- und Cloud-Module höchstens als Typ.
 - APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über `apkgImport.ts`; `coreModel/` nur über `coreModel.ts`.
 - `ui/` importiert nichts aus `screens/`.
+- `erratum/` (Feedback) nur über `appFeatureLoading.tsx`; im Startpaket allein `erratumShortcut.ts`.
 - `.ts`-Module direkt unter `src/` außer `use*.ts` und `appScreenProps.ts` kennen weder React noch `screens/` oder `ui/`.
 
 ## Navigation und URL-Kontext
@@ -252,7 +253,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Cloud-Schnittstellen
 
-- Tabellen mit Owner-RLS: `decks`, `notes`, `cards`, `card_variants`, `review_events`, `note_sources`, `note_type_sources`, `note_search`, `media_files`, `note_media`, `profiles`, `sync_devices`, `sync_conflicts`, `learning_summaries`, `learning_mind_maps`, `learning_quizzes`; Projektionen `card_catalog`, `deck_study_summaries`, `review_statistics_daily`; ohne Konto und Sync, nur einfügbar: `erratum_reports` (ADR-053).
+- Tabellen mit Owner-RLS: `decks`, `notes`, `cards`, `card_variants`, `review_events`, `note_sources`, `note_type_sources`, `note_search`, `media_files`, `note_media`, `profiles`, `sync_devices`, `sync_conflicts`, `learning_summaries`, `learning_mind_maps`, `learning_quizzes`; Projektionen `card_catalog`, `deck_study_summaries`, `review_statistics_daily`; nur einfügbar, ohne Konto: `erratum_reports` (ADR-053).
 - Projektionen pflegen anweisungsbezogene Trigger ohne fachliche Revisionsänderung. Nur Stapel, Katalog, Summaries, `note_type_sources` und `note_search` tragen `sync_change_id`.
 
 | RPC | Liefert |

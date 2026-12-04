@@ -2,7 +2,7 @@
 
 **Stand:** 2026-11-26
 
-**CoRe ist ein Lernwerkzeug für alle, die große Stoffmengen über Monate sicher im Kopf behalten müssen, zuerst für Studierende und Auszubildende auf dem Weg zur Prüfung.** Es wiederholt nicht Karten, sondern Inhalte: Gefestigtes Wissen kehrt in neuer Formulierung zurück, damit Verstehen geübt wird statt Wiedererkennen. Ziel ist Wissen, das in der Prüfung abrufbar ist, auch wenn die Frage anders gestellt wird.
+**CoRe ist ein Lernwerkzeug für alle, die große Stoffmengen über Monate sicher im Kopf behalten müssen, zuerst für Studierende und Auszubildende auf dem Weg zur Prüfung.** Es wiederholt nicht Karten, sondern Inhalte: Gefestigtes Wissen kehrt in neuer Formulierung zurück, damit Verstehen geübt wird statt Wiedererkennen. Ziel ist Wissen, das in der Prüfung auch bei anders gestellter Frage abrufbar ist.
 
 Die Specs beschreiben je Funktion Absicht, Regeln und Entscheidungen, sodass sich das Produkt ohne Blick in den Code prüfen lässt. Wie die Datei gepflegt wird, steht [am Ende](#pflege-dieser-datei).
 
@@ -30,7 +30,7 @@ Was gebaut, vorbereitet oder abgeschaltet ist und welche Lücken bekannt sind, n
 
 ### Bereiche und Gesamtbild
 
-- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Karten` und `Prüfung`; Statistik, Hilfe und Einstellungen ergänzen sie.
+- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Karten` und `Prüfung`; Statistik, Hilfe und Einstellungen ergänzen sie. Feedback meldet aus jeder Ansicht Fehler, Verbesserungen und Wünsche an den Betreiber, ohne sie zu verändern.
 - `Lernen` führt vom Stapel in die Sitzung, `Karten` verwaltet alle Karten aller Stapel. Beide teilen den zuletzt gewählten Stapel.
 - Ansicht, Stapel, Karte und Sitzung sind Teil des Links: Reload, Direktlink und Browser-Zurück führen an dieselbe Stelle.
 
@@ -817,7 +817,7 @@ Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik
 
 `Karten` ist die Gesamtverwaltung aller Karten aller Stapel: suchen, auswählen, gemeinsam ändern, pflegen und gezielt lernen.
 
-- Die Kartenverwaltung ist eine flache, sortierbare Liste, im geöffneten Stapel begrenzt auf seinen Teilbaum; die Stapelstruktur ordnet `Lernen`.
+- Sie ist eine flache, sortierbare Liste, im geöffneten Stapel begrenzt auf seinen Teilbaum; die Stapelstruktur ordnet `Lernen`.
 - Ausgesetzte, markierte, geflaggte und zu klärende Karten bleiben sichtbar und gekennzeichnet.
 - Suche, Sortierung und Blättern arbeiten über den ganzen Bestand, ohne ihn vollständig zu laden ([Große Bestände](#große-bestände)).
 - **Bewusst nicht:** Kartenerstellung und Stapelaktionen an dieser Stelle.
@@ -874,7 +874,7 @@ Die Statistik zeigt Lernaktivität, Planung und Gedächtnismodell für gewählte
 
 - Ein gemeinsamer Filter aus Zeitraum und Umfang (ganze Sammlung oder Stapel, Unterstapel ohne Doppelzählung) steuert alle Bereiche außer der Heatmap.
 - Drei Arten von Werten bleiben unterscheidbar: Historie (Gelerntes), Momentaufnahme (heutige Reife, Schwierigkeit, Haltbarkeit, Abrufwahrscheinlichkeit) und Ausblick (Rückstand, künftige Fälligkeiten).
-- Bestandsverteilungen (Intervalle, Stabilität, Schwierigkeit, Abrufwahrscheinlichkeit) haben feste, stets vollständige Töpfe; Schwierigkeit, Stabilität und Abrufwahrscheinlichkeit zählen nur gelernte Karten.
+- Bestandsverteilungen (Intervalle, Stabilität, Schwierigkeit, Abrufwahrscheinlichkeit) haben feste, stets vollständige Töpfe; außer Intervallen zählen sie nur gelernte Karten.
 - Ausgewertet wird im Konto; noch nicht synchronisierte Bewertungen fließen sofort ein.
 - Die wahre Erinnerungsquote zählt je Karte und Lerntag nur die erste Wiederholung nach mindestens einem Tag Abstand.
 - Historische Kategorien folgen Anki und dem Zustand vor der Antwort; der Kartenstatus zählt die Reife.
@@ -913,7 +913,7 @@ Jede Einstellung gilt für genau einen Bereich.
 
 ### Hilfe
 
-- Die Hilfe erklärt, wie man mit CoRe lernt und ehrlich bewertet; jede Seite hat eine teilbare Adresse.
+- Die Hilfe erklärt, wie man mit CoRe lernt und ehrlich bewertet.
 - Zwei geführte Geschichten erklären, warum CoRe Abrufreize wechselt (Active Recall wird Smarter Recall) und wie der Scheduler plant (Spaced Repetition wird Content Repetition).
 - Sie erklärt Abrufwahrscheinlichkeit, Haltbarkeit und Schwierigkeit qualitativ, ohne scheinbar exakte Werte, und verspricht keine feste Wiederholungsnummer für Varianten.
 - Die Hilfe verändert weder Karten noch Lernstand; ihre Aussagen stimmen mit Kapitel [Lernen](#5-lernen) überein.
@@ -922,7 +922,7 @@ Jede Einstellung gilt für genau einen Bereich.
 
 Der Simulator verschiebt die Lernzeit der eigenen Karten in die Zukunft, um Planung und Verlauf zu prüfen ([ADR-013](decisions.md#adr-013--transiente-lernuhr-für-echte-accountkarten)).
 
-- Das Umstellen der Uhr verändert keine Karte. Alle Bereiche rechnen dann mit demselben simulierten Zeitpunkt.
+- Das Umstellen der Uhr verändert keine Karte; alle Bereiche rechnen mit demselben simulierten Zeitpunkt.
 - Bewertungen im Zukunftsmodus sind echte Bewertungen mit simuliertem Zeitpunkt und gehen den normalen Speicher- und Syncweg. Die Rückkehr zu heute setzt nur die Uhr zurück; solche Bewertungen bleiben.
 - Die Simulation gilt nur in diesem Browser und endet mit Reload oder Abmelden. Eine aktive Simulation ist überall sichtbar; während einer Sitzung lässt sich die Zeit nicht umstellen.
 - Sync, Anmeldung, Medien und Bearbeitungszeiten nutzen immer die echte Uhr.
@@ -999,7 +999,7 @@ Gruppe:
 - Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.
 - Geheimnisse liegen nur auf dem Server und nie in Protokollen.
 - Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.
-- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen), die angeklickte AMBOSS-Suche und Erratum-Meldungen an den Betreiber ohne Kontobezug (ADR-053).
+- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen), die angeklickte AMBOSS-Suche und Feedback an den Betreiber ohne Kontobezug (ADR-053).
 - Datenschutztexte versprechen nur, was technisch wirksam ist.
 
 ### Bedienbarkeit
