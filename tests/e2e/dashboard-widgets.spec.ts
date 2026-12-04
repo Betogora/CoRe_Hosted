@@ -531,11 +531,11 @@ test("die Heatmap-Farbe lässt sich im Bearbeitungsmodus am Widget wählen", asy
 test("die Lerntimer-Farbe lässt sich getrennt von der Heatmap am Widget wählen", async ({ page }) => {
   await page.goto("/docs/ui-elements.html?preview=dashboard");
   const tile = page.locator('[data-dashboard-widget="timer"] .core-study-timer-tile');
-  await expect(tile).toHaveCSS("background-color", "rgb(185, 94, 0)");
+  await expect(tile).toHaveCSS("background-color", "rgb(239, 125, 0)");
   await page.getByRole("button", { name: "Seite bearbeiten", exact: true }).click();
   await page.locator('[data-dashboard-widget="timer"]').getByRole("button", { name: "Lerntimer-Farbe ändern", exact: true }).click();
   await page.getByRole("radio", { name: "Farbe #2C7DA0", exact: true }).click();
   await expect(tile).toHaveCSS("background-color", "rgb(44, 125, 160)");
-  await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#b95e00");
+  await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#ef7d00");
   expect(await page.evaluate(() => localStorage.getItem("core.studyTimer.color.v1"))).toBe("#2c7da0");
 });

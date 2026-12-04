@@ -26,6 +26,6 @@ test("Feldfarben behalten ausreichenden Kontrast oder werden nur in ihrer Hellig
 
 test("Abtönen mischt eine Farbe anteilig mit Weiß", () => {
   assert.equal(tintColor("#003049", 0.55), "#738d9b");
-  assert.equal(tintColor("#b95e00", 1), "#b95e00");
-  assert.equal(tintColor("#b95e00", 0), "#ffffff");
+  assert.equal(tintColor("#ef7d00", 1), "#ef7d00");
+  assert.equal(tintColor("#ef7d00", 0), "#ffffff");
 });

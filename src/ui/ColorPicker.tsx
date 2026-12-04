@@ -7,7 +7,7 @@ import { IconButton } from "./actionUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 
 // Light and dark values of the chromatic brand tokens in src/styles.css; themeContract.test.ts fails when they drift.
-const CORE_PICKER_COLORS = ["#003049", "#2c7da0", "#4f93c4", "#78a1b6", "#d07d41", "#b95e00"];
+const CORE_PICKER_COLORS = ["#003049", "#2c7da0", "#4f93c4", "#78a1b6", "#f5893a", "#ef7d00"];
 
 export const COLOR_PICKER_PRESETS: readonly string[] = [...CORE_PICKER_COLORS, ...CORE_PICKER_COLORS.map((color) => tintColor(color, 0.55))];
 

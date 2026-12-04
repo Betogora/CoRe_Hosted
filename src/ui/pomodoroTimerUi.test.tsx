@@ -31,7 +31,7 @@ test("the settings row marks a running timer with its remaining time and keeps t
 
 test("the ready tile offers start, the three durations and the pencil, with the minutes as the editable field", () => {
   const markup = renderToStaticMarkup(<StudyTimerTile timer={null} onStart={noop} onPause={noop} onResume={noop} onReset={noop} />);
-  assert.match(markup, /class="core-study-timer-tile" style="--core-study-timer:#b95e00;--core-study-timer-on:#ffffff" data-state="ready"/);
+  assert.match(markup, /class="core-study-timer-tile" style="--core-study-timer:#ef7d00;--core-study-timer-on:#111827" data-state="ready"/);
   assert.match(markup, /<h2 class="core-study-timer-label">Lerntimer<\/h2>/);
   assert.match(markup, /aria-label="Minuten"[^>]*role="spinbutton"[^>]*value="25"/);
   assert.match(markup, /:00<\/span>/);
