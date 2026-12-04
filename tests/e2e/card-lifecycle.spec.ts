@@ -650,8 +650,6 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
   await tagDialog.locator("input").first().press("Enter");
   await tagDialog.getByRole("button", { name: "Tags hinzufügen" }).click();
   await expect(page.getByText("Tags zu 1 Karte hinzugefügt")).toBeVisible();
-  // The message lies over the dialogs' close button.
-  await page.getByRole("button", { name: "Meldung schließen" }).click();
   await expect.poll(tagsOf).toEqual(["Duplikat"]);
 
   const openTagManager = async () => {
@@ -659,24 +657,20 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
     await page.getByRole("button", { name: "Tags verwalten" }).click();
     return page.getByRole("dialog", { name: "Tags verwalten" });
   };
-  // Online the directory comes from the cloud, so a fresh tag shows once it is synchronized.
-  let manager = page.getByRole("dialog", { name: "Tags verwalten" });
-  await expect(async () => {
-    manager = await openTagManager();
-    const row = manager.locator('li[data-tag="Duplikat"]');
-    if (!await row.isVisible()) {
-      await manager.getByRole("button", { name: "Schließen" }).click();
-      throw new Error("Tag noch nicht synchronisiert");
-    }
-    await expect(row).toContainText("1 Inhalt");
-  }).toPass({ timeout: 20_000 });
+  // Online the directory comes from the cloud, so a fresh tag shows once it is synchronized. Reopening the
+  // manager would cancel the directory load in flight, so it opens once and waits for that load.
+  await expect(page.locator('[data-navigation-utilities="true"][data-sync-status="saved"]').first()).toBeAttached({ timeout: 20_000 });
+  let manager = await openTagManager();
+  await expect(manager.locator('li[data-tag="Duplikat"]')).toContainText("1 Inhalt", { timeout: 20_000 });
   await manager.getByRole("button", { name: "Duplikat umbenennen" }).click();
   await manager.getByRole("textbox", { name: "Neuer Name für Duplikat" }).fill("Geo::Doppelt");
   await manager.getByRole("button", { name: "Umbenennen", exact: true }).click();
   await expect(page.getByText("Tag bei 1 Karte umbenannt")).toBeVisible();
   await expect(manager.locator('li[data-tag="Geo::Doppelt"]')).toBeVisible();
   await expect.poll(tagsOf).toEqual(["Geo::Doppelt"]);
-  await manager.getByRole("button", { name: "Schließen" }).click();
+  // The undo toast covers the dialog's close button and pauses while the dialog is open, so the dialog closes by key.
+  await page.keyboard.press("Escape");
+  await expect(manager).toHaveCount(0);
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect.poll(tagsOf).toEqual(["Duplikat"]);
 
@@ -685,7 +679,8 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
   await manager.getByRole("button", { name: "Löschen bestätigen" }).click();
   await expect(page.getByText("Tag bei 1 Karte gelöscht")).toBeVisible();
   await expect.poll(tagsOf).toEqual([""]);
-  await manager.getByRole("button", { name: "Schließen" }).click();
+  await page.keyboard.press("Escape");
+  await expect(manager).toHaveCount(0);
 
   await selectSurplus();
   await page.getByTestId("card-selection-actions").click();
