@@ -47,7 +47,10 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
   function leaveExam() { closedExamId.current = openExamId; setOpenExamId(null); }
   React.useLayoutEffect(() => {
     if (openExamId || !closedExamId.current) return;
-    document.querySelector<HTMLElement>(`[data-testid="exam-card-${CSS.escape(closedExamId.current)}"]`)?.focus();
+    // A deleted exam has no card left; focus moves to the next card or, with none left, to the list's own action.
+    (document.querySelector<HTMLElement>(`[data-testid="exam-card-${CSS.escape(closedExamId.current)}"]`)
+      ?? document.querySelector<HTMLElement>('[data-testid^="exam-card-"]:not(:disabled)')
+      ?? document.querySelector<HTMLElement>(".core-section-header:has(#exam-list-title) button:not(:disabled)"))?.focus();
     closedExamId.current = null;
   }, [openExamId]);
   const [editorDirty, setEditorDirty] = React.useState(false);
@@ -136,7 +139,7 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
             const deleted = { exam: deleting, index: exams.findIndex((exam) => exam.id === deleting.id), blocks: capacity.timeBlocks?.filter((block) => block.examId === deleting.id) ?? [], tasks: preferences.examPlanning.dailyTasks?.filter((task) => task.examId === deleting.id) ?? [] };
             showToast(`Prüfung „${deleting.name}“ gelöscht.`, { undo: () => void restorePlan(deleted) });
             setDeleting(null);
-            setOpenExamId(null);
+            leaveExam();
           }
         }}
       />

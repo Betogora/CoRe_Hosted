@@ -92,6 +92,11 @@ export function Toast({
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const current = swipe.current;
     if (!current || current.pointerId !== event.pointerId) return;
+    // A release outside the toast never reaches it before the capture starts; without a pressed button there is no swipe.
+    if (!event.buttons) {
+      swipe.current = null;
+      return;
+    }
     const dx = event.clientX - current.x;
     if (!current.active) {
       if (Math.abs(dx) < SWIPE_SLOP) return;
@@ -145,20 +150,20 @@ export function Toast({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
       // Below the navigation head (--shell-offset is 0 while it is hidden by scrolling) and flush with its edges, so its navigation stays reachable.
-      className={`core-toast pointer-events-auto fixed right-2 top-[calc(var(--shell-offset,4.5rem)+0.5rem)] z-[95] flex !w-fit max-w-[calc(100vw-1rem)] items-center gap-3 rounded-panel py-2 pl-4 pr-2 shadow-raised max-sm:left-2 max-sm:!w-auto max-sm:items-start sm:max-w-[calc(100vw-4rem)] xl:right-[max(1rem,calc((100%-80rem)/2))] ${className}`}
+      className={`core-toast pointer-events-auto fixed right-2 top-[calc(var(--shell-offset,4.5rem)+0.5rem)] z-[95] flex !w-fit max-w-[calc(100vw-1rem)] items-start gap-2.5 rounded-panel py-1.5 pl-3.5 pr-1.5 shadow-raised max-sm:left-2 max-sm:!w-auto sm:max-w-[calc(100vw-4rem)] xl:right-[max(1rem,calc((100%-80rem)/2))] ${className}`}
     >
-      <Icon className="shrink-0 max-sm:mt-3" size={16} aria-hidden="true" />
+      <Icon className="mt-[calc((var(--core-button-height)-1.125rem)/2)] shrink-0" size={18} aria-hidden="true" />
       {/* On a phone the action takes its own line below the message, so the message never breaks inside a word. */}
-      <div className="flex min-w-0 flex-1 items-center gap-3 max-sm:flex-wrap max-sm:gap-y-1">
-        <div className="min-w-0 flex-1 break-words core-body font-medium max-sm:basis-[calc(100%-3.5rem)]">{children}</div>
+      <div className="flex min-w-0 flex-1 items-start gap-3 max-sm:flex-wrap max-sm:gap-y-1">
+        <div className="min-w-0 flex-1 break-words py-[calc((var(--core-button-height)-var(--core-leading-body))/2)] core-body font-medium max-sm:basis-[calc(100%-3.5rem)]">{children}</div>
         {action ? (
-          <button type="button" className="core-toast-action core-control-label max-sm:order-last" onClick={() => {
+          <button type="button" className="core-toast-action core-control-label max-sm:order-last max-sm:mb-1" onClick={() => {
             onDismiss();
             action.onAction();
           }}>{action.label}</button>
         ) : null}
         {undo ? (
-          <button type="button" className="core-toast-action core-control-label max-sm:order-last" onClick={() => {
+          <button type="button" className="core-toast-action core-control-label max-sm:order-last max-sm:mb-1" onClick={() => {
             onDismiss();
             undo();
           }}><RotateCcw size={16} aria-hidden="true" />Rückgängig</button>
@@ -178,8 +183,10 @@ const ToastContext = createContext<ToastSetter>(() => {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastOptions & { id: number; message: string } | null>(null);
+  // Counted apart from the state: a toast shown right after the previous one closed still remounts and restarts its timer.
+  const nextId = useRef(0);
   const show = useCallback((message: string, options?: ToastOptions) => {
-    setToast((current) => message ? { ...options, id: (current?.id ?? 0) + 1, message } : null);
+    setToast(message ? { ...options, id: ++nextId.current, message } : null);
   }, []);
 
   return (

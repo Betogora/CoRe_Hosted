@@ -1986,22 +1986,29 @@ button.core-steps-step:disabled {
   transition: transform 200ms ease-out, opacity 200ms ease-out;
 }
 
-[data-core-theme="dark"] .core-toast[data-tone="success"] {
-  --toast-bg: var(--core-success);
-  --toast-fg: var(--core-text-on-accent);
-}
-
 .core-toast[data-tone="info"] {
   --toast-bg: var(--core-brand-primary);
   --toast-fg: var(--core-text-on-accent);
 }
 
 .core-toast[data-tone="error"] {
-  --toast-bg: var(--core-danger);
+  --toast-bg: color-mix(in srgb, var(--core-danger) 90%, #000);
+}
+
+[data-core-theme="dark"] .core-toast {
+  --toast-fg: var(--core-text-on-accent);
+}
+
+[data-core-theme="dark"] .core-toast[data-tone="success"] {
+  --toast-bg: var(--core-success);
+}
+
+[data-core-theme="dark"] .core-toast[data-tone="info"] {
+  --toast-bg: color-mix(in srgb, var(--core-brand-primary) 84%, #fff);
 }
 
 [data-core-theme="dark"] .core-toast[data-tone="error"] {
-  --toast-fg: var(--core-text-on-accent);
+  --toast-bg: color-mix(in srgb, var(--core-danger) 84%, #fff);
 }
 
 .core-toast[data-duration="short"] {
@@ -2043,21 +2050,29 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   align-items: center;
   gap: var(--core-space-xs);
   min-height: var(--core-button-height);
-  padding: 0 var(--core-space-md);
+  padding: 0 0.875rem;
   border: 0;
-  border-radius: var(--core-radius-control);
-  background: color-mix(in srgb, var(--toast-fg) 16%, transparent);
+  border-radius: var(--core-radius-inset);
+  background: color-mix(in srgb, var(--toast-fg) 18%, transparent);
   color: var(--toast-fg);
+  font-weight: 600;
   cursor: pointer;
 }
 
-.core-toast-action:hover,
-.core-toast .core-close-button:not(:disabled):hover {
-  background: color-mix(in srgb, var(--toast-fg) 24%, transparent);
+.core-toast-action:hover {
+  background: color-mix(in srgb, var(--toast-fg) 28%, transparent);
+}
+
+.core-toast .core-close-button {
+  border-radius: var(--core-radius-inset);
 }
 
 .core-toast .core-close-button:not(:disabled) {
   color: var(--toast-fg);
+}
+
+.core-toast .core-close-button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--toast-fg) 14%, transparent);
 }
 
 .core-file-drop[data-drop-state="idle"]:hover {

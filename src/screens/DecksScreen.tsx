@@ -159,7 +159,6 @@ export function DecksScreen({
   const [deckStatusType, setDeckStatusType] = React.useState<"status" | "alert">("status");
   const showToast = useToast();
   const [pendingCardDelete, setPendingCardDelete] = React.useState<{ deckId: string; cardId: string; graph: NoteGraph } | null>(null);
-  const preserveToastForSelectionChange = React.useRef(false);
   const [deletingCard, setDeletingCard] = React.useState(false);
   const [pendingDetailAction, setPendingDetailAction] = React.useState<PendingDetailAction | null>(null);
   const [savingPendingDraft, setSavingPendingDraft] = React.useState(false);
@@ -200,12 +199,6 @@ export function DecksScreen({
     cardDraftGuardRef.current = guard;
     onDraftStateChange(guard);
   }, [onDraftStateChange]);
-
-  React.useEffect(() => {
-    // Closing the editor keeps its message: the undo of an immediate action lies below the dialog until then.
-    if (preserveToastForSelectionChange.current) preserveToastForSelectionChange.current = false;
-    else if (selectedCardId) showToast("");
-  }, [selectedCardId, showToast]);
 
   React.useEffect(() => {
     if (!detailOpen) return;
@@ -412,7 +405,6 @@ export function DecksScreen({
       const result = await cardEditor.runCardAction(deletion.graph, deletion.cardId, { kind: "delete" });
       if (!result.changedCount) throw new Error("Löschung fehlgeschlagen.");
       setPendingCardDelete(null);
-      preserveToastForSelectionChange.current = true;
       onSelectDeck(deletion.deckId);
       const deleted = { deckId: deletion.deckId, cardId: deletion.cardId, undo: result.undo };
       showToast(deletion.graph.cards.length > 1 ? `„${description}“ mit ${deletion.graph.cards.length} Karten gelöscht.` : `„${description}“ gelöscht.`, { undo: () => void undoCardDelete(deleted) });
@@ -435,7 +427,6 @@ export function DecksScreen({
   async function undoCardDelete(deleted: { deckId: string; cardId: string; undo: CardBatchResult["undo"] }) {
     try {
       await deleted.undo();
-      preserveToastForSelectionChange.current = true;
       onSelectDeck(deleted.deckId, deleted.cardId);
       setDeckStatus("");
       setDeckStatusType("status");
@@ -453,8 +444,6 @@ export function DecksScreen({
 
   function handleCardMoved(deckId: string, cardId: string) {
     if (contentDeckId && !libraryDecks.some((deck) => deck.id === deckId)) {
-      // The move's undo toast must outlive the closed editor; undo reopens the card in its former deck.
-      preserveToastForSelectionChange.current = true;
       closeDetail();
       return;
     }

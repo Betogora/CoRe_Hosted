@@ -228,8 +228,8 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
       // there still reaches the learner after the screen moved on.
       cloudTask.subscribe((cloudResult) => { if (cloudResult.status === "blocked") showToast(cloudResult.message, { tone: "error" }); });
       void mediaTask?.result.then(
-        (mediaResult) => { if (mediaResult.status !== "cloud-ready") showToast(mediaResult.message, { tone: "error" }); },
-        () => { if (cloudTask.status !== "blocked") showToast("Die Medien sind auf diesem Gerät gespeichert; ihr Upload wird später wiederholt.", { tone: "error" }); },
+        (mediaResult) => { if (mediaResult.status !== "cloud-ready") showToast(mediaResult.message, { tone: mediaResult.status === "local-pending" || mediaResult.status === "paused" ? "info" : "error" }); },
+        () => { if (cloudTask.status !== "blocked") showToast("Die Medien sind auf diesem Gerät gespeichert; ihr Upload wird später wiederholt.", { tone: "info" }); },
       );
       updateSession((current) => ({
         ...current,
