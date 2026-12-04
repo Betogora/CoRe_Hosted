@@ -1,7 +1,8 @@
 import React from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarClock, ChevronLeft, CircleHelp, CloudAlert, CloudOff, Home, Layers, Menu, PlusSquare, RefreshCw, Settings } from "lucide-react";
+import { AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarClock, ChevronDown, ChevronLeft, CircleHelp, CloudAlert, CloudOff, Home, Layers, Menu, PlusSquare, RefreshCw, Settings } from "lucide-react";
 import { createPortal } from "react-dom";
+import { creationMethods, type SelectableCreationMethod } from "../creationMethods.ts";
 import type { MenuViewId } from "../menuModel.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import type { SyncStatus } from "../coreTypes.ts";
@@ -14,12 +15,15 @@ import { PomodoroPill } from "./PomodoroPill.tsx";
 import { SHELL_REVEAL_EVENT, type ShellBack } from "./shellBack.ts";
 
 type RadixPopover = typeof import("@radix-ui/react-popover");
-// Radix and Floating UI stay out of the start graph; the menu is the only popover of the shell and loads them once it mounts.
+// Radix and Floating UI stay out of the start graph; the shell's menus load them once they mount.
 let radixPopover: RadixPopover | null = null;
 
-function useRadixPopover(menuButtonRef: React.RefObject<HTMLButtonElement | null>) {
+const focusTargets = (scope: HTMLElement | null) => (scope ? [scope, ...scope.querySelectorAll("button")] : []);
+
+/** `scope` is the element the popover parts replace once Radix has loaded; it or a button inside it may hold the focus. */
+function useRadixPopover(scopeRef: React.RefObject<HTMLElement | null>) {
   const [popover, setPopover] = React.useState(radixPopover);
-  const refocus = React.useRef(false);
+  const refocus = React.useRef(-1);
   React.useEffect(() => {
     if (popover) return undefined;
     let active = true;
@@ -27,17 +31,17 @@ function useRadixPopover(menuButtonRef: React.RefObject<HTMLButtonElement | null
     import("@radix-ui/react-popover").then((module) => {
       radixPopover = module;
       if (!active) return;
-      refocus.current = document.activeElement === menuButtonRef.current;
+      refocus.current = focusTargets(scopeRef.current).indexOf(document.activeElement as HTMLElement);
       setPopover(module);
     }, () => undefined);
     return () => { active = false; };
-  }, [menuButtonRef, popover]);
+  }, [scopeRef, popover]);
   React.useLayoutEffect(() => {
-    // The popover trigger replaces the waiting button; keyboard focus moves along.
-    if (!popover || !refocus.current) return;
-    refocus.current = false;
-    menuButtonRef.current?.focus();
-  }, [menuButtonRef, popover]);
+    // The popover parts remount the waiting elements; keyboard focus moves along.
+    if (!popover || refocus.current < 0) return;
+    focusTargets(scopeRef.current)[refocus.current]?.focus();
+    refocus.current = -1;
+  }, [scopeRef, popover]);
   return popover;
 }
 
@@ -55,6 +59,7 @@ export interface AppNavigationProps {
   pomodoroTimer: PomodoroTimer | null;
   onPomodoroPauseChange: (paused: boolean) => unknown;
   onNavigate: (viewId: MenuViewId) => unknown;
+  onCreate: (method: SelectableCreationMethod) => unknown;
   onPreloadView?: (viewId: MenuViewId) => unknown;
   onResetSimulation: () => unknown;
   manualSync: boolean;
@@ -64,7 +69,7 @@ export interface AppNavigationProps {
   onOpenSettings: () => unknown;
   onPreloadSettings?: () => unknown;
   back: ShellBack | null;
-  /** Scrolls the content on wide screens; narrower layouts scroll the window. */
+  /** Scrolls the content from 768 px on; phones scroll the window. */
   scrollRegionRef?: React.RefObject<HTMLElement | null>;
 }
 
@@ -83,7 +88,6 @@ function getIcon(iconKey: string) {
 interface ResponsiveNavigationProps extends AppNavigationProps {
   hidden: boolean;
   instant: boolean;
-  headerRef: React.RefObject<HTMLElement | null>;
 }
 
 const SCROLL_STEP = 8;
@@ -172,22 +176,22 @@ function useFirstInput() {
   return hadInput;
 }
 
-function NavigationBrand({ onNavigate }: Pick<AppNavigationProps, "onNavigate">) {
+function NavigationBrand({ onNavigate, logo }: Pick<AppNavigationProps, "onNavigate"> & { logo: boolean }) {
   return (
     <button
       type="button"
       data-navigation-brand="true"
       onClick={() => onNavigate("uebersicht")}
-      className="flex items-center gap-1 min-[360px]:gap-3 rounded-inset text-left outline-none"
+      className="flex items-center gap-3 rounded-inset text-left outline-none"
     >
-      <img src="/core-brain.svg" alt="" className="size-9 shrink-0 xl:size-10" draggable={false} />
+      {logo ? <img src="/core-brain.svg" alt="" className="size-8 shrink-0" draggable={false} /> : null}
       <CoreWordmark />
     </button>
   );
 }
 
 // Brand and back group stay mounted on top of each other so they can cross-fade.
-function ShellLead({ back, brandClassName, onNavigate }: { back: ShellBack | null; brandClassName: string } & Pick<AppNavigationProps, "onNavigate">) {
+function ShellLead({ back, onNavigate }: { back: ShellBack | null } & Pick<AppNavigationProps, "onNavigate">) {
   // On the way back the left subpage's title fades out with its group instead of vanishing at once.
   const [lastBack, setLastBack] = React.useState(back);
   if (back && back !== lastBack) setLastBack(back);
@@ -203,8 +207,8 @@ function ShellLead({ back, brandClassName, onNavigate }: { back: ShellBack | nul
   }, [hasLeftSubpage, lastBack]);
   return (
     <h1 className="core-shell-lead min-w-0">
-      <div ref={brandRef} className={`core-shell-brand ${brandClassName} justify-self-start text-core-text`} inert={Boolean(back)}>
-        <NavigationBrand onNavigate={onNavigate} />
+      <div ref={brandRef} className="core-shell-brand core-brand justify-self-start text-core-text" inert={Boolean(back)}>
+        <NavigationBrand onNavigate={onNavigate} logo />
       </div>
       <div ref={backRef} className="core-shell-back flex min-w-0" inert={!back}>
         <button
@@ -213,7 +217,7 @@ function ShellLead({ back, brandClassName, onNavigate }: { back: ShellBack | nul
           aria-label={backLabel}
           title={backLabel}
           onClick={() => back?.onSelect()}
-          className="-ml-2 flex h-button min-w-0 items-center gap-1.5 rounded-control pl-1.5 pr-3 text-core-text transition-colors hover:bg-core-hover [&>svg]:text-core-muted hover:[&>svg]:text-core-action"
+          className="core-command-back core-floating-pill"
         >
           <ChevronLeft className="shrink-0" size={20} aria-hidden="true" />
           {shownBack?.icon ? <span className="flex shrink-0" aria-hidden="true">{shownBack.icon}</span> : null}
@@ -379,98 +383,146 @@ function SimulationStatus({ simulationDateLabel, simulationOffsetMinutes, onRese
   );
 }
 
-function DesktopTopBar({ back, hidden, instant, headerRef, navigationItems, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings }: ResponsiveNavigationProps) {
+type CommandBarProps = Pick<AppNavigationProps, "navigationItems" | "activeView" | "onNavigate" | "onCreate" | "onPreloadView">;
+
+function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPreloadView }: CommandBarProps) {
+  const navRef = React.useRef<HTMLElement>(null);
+  const popover = useRadixPopover(navRef);
+  const navigated = React.useRef(false);
+  const id = React.useId();
+  const tabs = navigationItems.map((view) => {
+    const NavIcon = getIcon(view.iconKey);
+    const create = view.id === "neue-karten";
+    const preload = () => onPreloadView?.(view.id);
+    const tab = (
+      <button
+        key={view.id}
+        type="button"
+        className="core-command-tab core-body font-semibold"
+        aria-current={view.id === activeView ? "page" : undefined}
+        onPointerEnter={preload}
+        onFocus={preload}
+        onTouchStart={preload}
+        onClick={create && popover ? undefined : () => onNavigate(view.id)}
+      >
+        <NavIcon className="shrink-0" size={16} aria-hidden="true" /><span>{view.label}</span>
+        {create ? <ChevronDown className="core-command-chevron shrink-0" size={14} aria-hidden="true" /> : null}
+      </button>
+    );
+    if (!create || !popover) return tab;
+    return <popover.Trigger key={view.id} asChild>{tab}</popover.Trigger>;
+  });
+  const bar = <nav ref={navRef} aria-label="Hauptmenü" data-app-navigation="true" className="core-command-bar">{tabs}</nav>;
+  if (!popover) return bar;
+  const Popover = popover;
+  return (
+    <Popover.Root>
+      <Popover.Anchor asChild>{bar}</Popover.Anchor>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          avoidCollisions={false}
+          hideWhenDetached
+          className="core-create-menu z-[60] grid gap-0.5"
+          data-navigation-menu="create"
+          aria-label="Erstellen"
+          onCloseAutoFocus={(event) => { if (navigated.current) event.preventDefault(); navigated.current = false; }}
+        >
+          {creationMethods.map((method) => (
+            <Popover.Close asChild key={method.id}>
+              <button type="button" className="core-create-way" data-creation-method={method.id} aria-labelledby={`${id}-${method.id}`} aria-describedby={`${id}-${method.id}-detail`} onClick={() => {
+                // A new view focuses its heading (App); only then must the popover not pull focus back to the tab.
+                navigated.current = activeView !== "neue-karten";
+                onCreate(method.id);
+              }}>
+                <span className="core-create-way-icon" aria-hidden="true"><method.icon size={18} /></span>
+                <span className="grid min-w-0 gap-0.5"><span id={`${id}-${method.id}`} className="core-body font-semibold text-core-text">{method.title}</span><span id={`${id}-${method.id}-detail`} className="core-caption text-core-muted">{method.detail}</span></span>
+              </button>
+            </Popover.Close>
+          ))}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+function TopBar({ back, hidden, instant, headerRef, navigationItems, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onCreate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings }: ResponsiveNavigationProps & { headerRef: React.RefObject<HTMLElement | null> }) {
   return (
     // Placed over the scrolling content region (App), so hiding it frees the space instead of leaving an empty row.
-    <header ref={headerRef} className="core-shell-header hidden min-w-0 xl:relative xl:z-30 xl:col-start-1 xl:row-start-1 xl:mr-[var(--shell-scrollbar,0px)] xl:block" data-navigation-layout="top-bar" data-shell-mode={back ? "app" : "hub"} data-shell-hidden={hidden || undefined} data-shell-instant={instant || undefined}>
-      <div className="core-shell-frame">
-        <div className="core-shell-bar mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-6" data-shell-bar="true">
-          <ShellLead back={back} brandClassName="core-brand" onNavigate={onNavigate} />
-
-          <nav aria-label="Hauptmenü" data-app-navigation="true" className="flex items-center gap-1">
-            {navigationItems.map((view) => {
-              const NavIcon = getIcon(view.iconKey);
-              const isActive = view.id === activeView;
-
-              return (
-                <button
-                  key={view.id}
-                  type="button"
-                  onClick={() => onNavigate(view.id)}
-                  onPointerEnter={() => onPreloadView?.(view.id)}
-                  onFocus={() => onPreloadView?.(view.id)}
-                  onTouchStart={() => onPreloadView?.(view.id)}
-                  className={`core-body flex h-11 items-center gap-2 whitespace-nowrap rounded-control px-4 font-semibold transition-colors ${
-                    isActive ? "bg-core-subtle text-core-action" : "text-core-text hover:bg-core-subtle hover:text-core-action"
-                  }`}
-                  aria-current={isActive ? "page" : undefined}
-                >
-                  <NavIcon className="shrink-0" size={16} aria-hidden="true" />
-                  <span>{view.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
+    <header ref={headerRef} className="core-shell-header hidden min-w-0 md:relative md:z-30 md:col-start-1 md:row-start-1 md:mr-[var(--shell-scrollbar,0px)] md:block" data-navigation-layout="top-bar" data-shell-mode={back ? "app" : "hub"} data-shell-hidden={hidden || undefined} data-shell-instant={instant || undefined}>
+      <div className="core-top-bar px-4 sm:px-6" data-shell-bar="true">
+        <div className="core-top-bar-row">
+          <ShellLead back={back} onNavigate={onNavigate} />
+          <CommandBar navigationItems={navigationItems} activeView={activeView} onNavigate={onNavigate} onCreate={onCreate} onPreloadView={onPreloadView} />
           <div className="flex min-w-0 items-center justify-end gap-3">
             <PomodoroPill timer={pomodoroTimer} onPauseChange={onPomodoroPauseChange} />
             <NavigationUtilityButtons activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} />
           </div>
         </div>
       </div>
-      {simulationOffsetMinutes > 0 ? <div className="core-shell-status px-4"><SimulationStatus simulationDateLabel={simulationDateLabel} simulationOffsetMinutes={simulationOffsetMinutes} onResetSimulation={onResetSimulation} /></div> : null}
+      {simulationOffsetMinutes > 0 ? <div className="core-shell-status px-4 pt-2"><SimulationStatus simulationDateLabel={simulationDateLabel} simulationOffsetMinutes={simulationOffsetMinutes} onResetSimulation={onResetSimulation} /></div> : null}
     </header>
   );
 }
 
-function MobileHeader({ back, hidden, instant, headerRef, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings }: ResponsiveNavigationProps) {
+function MobileHeader({ back, hidden, floatRef, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings }: ResponsiveNavigationProps & { floatRef: React.RefObject<HTMLDivElement | null> }) {
+  const backLabel = back ? `Zurück zu ${back.label}` : undefined;
+  const brandRef = React.useRef<HTMLHeadingElement>(null);
+  const hadBack = React.useRef(Boolean(back));
+  React.useEffect(() => {
+    // The back pill unmounts under the focus; within the same view nothing else takes it.
+    if (hadBack.current && !back && document.activeElement === document.body) brandRef.current?.querySelector("button")?.focus();
+    hadBack.current = Boolean(back);
+  }, [back]);
   return (
-    <header ref={headerRef} className="core-mobile-header core-shell-header sticky top-0 z-30 min-w-0 xl:hidden" data-navigation-layout="mobile-header" data-shell-mode={back ? "app" : "hub"} data-shell-hidden={hidden || undefined} data-shell-instant={instant || undefined}>
-      <div className="core-shell-frame">
-        <div className="core-shell-bar flex min-w-0 items-center justify-between gap-3 px-3" data-shell-bar="true">
-          <ShellLead back={back} brandClassName="core-mobile-brand core-brand" onNavigate={onNavigate} />
+    // Only the floating row covers content, so it alone is measured for the shell offsets.
+    <header className="core-mobile-header min-w-0 md:hidden" data-navigation-layout="mobile-header" data-shell-mode={back ? "app" : "hub"} data-shell-hidden={hidden || undefined}>
+      <h1 ref={brandRef} className="core-mobile-header-row core-mobile-brand text-core-text">
+        {back ? null : <NavigationBrand onNavigate={onNavigate} logo={false} />}
+      </h1>
+      <div ref={floatRef} className="core-mobile-float">
+        {back ? (
+          <button type="button" data-navigation-back="true" aria-label={backLabel} title={backLabel} onClick={() => back.onSelect()} className="core-mobile-back core-floating-pill">
+            <ChevronLeft className="shrink-0" size={20} aria-hidden="true" />
+            {back.icon ? <span className="flex shrink-0" aria-hidden="true">{back.icon}</span> : null}
+            <span className="min-w-0 truncate core-heading-3">{back.title}</span>
+          </button>
+        ) : <span />}
+        <div className="flex shrink-0 items-center gap-2">
           <PomodoroPill timer={pomodoroTimer} onPauseChange={onPomodoroPauseChange} />
           <NavigationUtilityButtons activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} />
         </div>
       </div>
-      {simulationOffsetMinutes > 0 ? <div className="core-shell-status px-2"><SimulationStatus simulationDateLabel={simulationDateLabel} simulationOffsetMinutes={simulationOffsetMinutes} onResetSimulation={onResetSimulation} /></div> : null}
+      {simulationOffsetMinutes > 0 ? <div className="pt-2"><SimulationStatus simulationDateLabel={simulationDateLabel} simulationOffsetMinutes={simulationOffsetMinutes} onResetSimulation={onResetSimulation} /></div> : null}
     </header>
   );
 }
 
 function MobileBottomNavigation({ navigationItems, activeView, onNavigate, onPreloadView }: AppNavigationProps) {
-  const { containerRef, indicator } = useSlidingSelection<HTMLElement>(activeView, navigationItems);
+  const { containerRef, indicator } = useSlidingSelection<HTMLDivElement>(activeView, navigationItems);
   return (
-    <nav
-      ref={containerRef}
-      aria-label="Mobile Hauptnavigation"
-      data-app-navigation="true"
-      data-navigation-layout="bottom-bar"
-      data-sliding={indicator ? "true" : undefined}
-      className="core-mobile-bottom-navigation fixed left-[50dvw] z-40 grid w-[calc(100dvw-2rem)] max-w-[34rem] -translate-x-1/2 grid-cols-5 gap-1 rounded-panel border border-core-border bg-[var(--core-selection-track)] p-[3px] shadow-raised sm:w-[calc(100dvw-6rem)] xl:hidden"
-      style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
-    >
-      {indicator ? <span aria-hidden="true" className="core-segmented-control-indicator" style={{ transform: `translate(${indicator.x}px, ${indicator.y}px)`, width: indicator.width, height: indicator.height }} /> : null}
-      {navigationItems.map((view) => {
-        const NavIcon = getIcon(view.iconKey);
-        const isActive = view.id === activeView;
-
-        return (
-          <button
-            key={view.id}
-            type="button"
-            onClick={() => onNavigate(view.id)}
-            onPointerEnter={() => onPreloadView?.(view.id)}
-            onFocus={() => onPreloadView?.(view.id)}
-            onTouchStart={() => onPreloadView?.(view.id)}
-            className={`relative z-[1] flex min-h-[3.25rem] min-w-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1.5 transition-colors ${isActive ? "bg-core-surface text-core-action shadow-indicator" : "text-core-muted hover:text-core-text"}`}
-            aria-current={isActive ? "page" : undefined}
-          >
-            <NavIcon size={18} aria-hidden="true" />
-            <span className="w-full truncate text-center core-caption font-semibold leading-4">{view.label}</span>
-          </button>
-        );
-      })}
+    <nav aria-label="Mobile Hauptnavigation" data-app-navigation="true" data-navigation-layout="bottom-bar" className="core-mobile-bottom-navigation fixed inset-x-0 bottom-0 z-40 md:hidden">
+      <div ref={containerRef} className="core-mobile-bottom-row">
+        {indicator ? <span aria-hidden="true" className="core-mobile-bottom-marker" style={{ transform: `translateX(${indicator.x + indicator.width / 2}px)` }} /> : null}
+        {navigationItems.map((view) => {
+          const NavIcon = getIcon(view.iconKey);
+          const preload = () => onPreloadView?.(view.id);
+          return (
+            <button
+              key={view.id}
+              type="button"
+              aria-label={view.label}
+              aria-current={view.id === activeView ? "page" : undefined}
+              onClick={() => onNavigate(view.id)}
+              onPointerEnter={preload}
+              onFocus={preload}
+              onTouchStart={preload}
+            >
+              <NavIcon size={24} aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 }
@@ -479,7 +531,7 @@ export function AppNavigation(props: AppNavigationProps) {
   const navigationActiveView = props.activeView === "simulator" ? "lernen" : props.activeView;
   const mobileBottomNavigation = <MobileBottomNavigation {...props} activeView={navigationActiveView} />;
   const desktopRef = React.useRef<HTMLElement>(null);
-  const mobileRef = React.useRef<HTMLElement>(null);
+  const mobileRef = React.useRef<HTMLDivElement>(null);
   const headerRefs = React.useMemo(() => [desktopRef, mobileRef], []);
   const hidden = useHiddenOnScrollDown(`${props.activeView}:${props.back?.title ?? ""}`, headerRefs, props.scrollRegionRef);
   useShellOffsets(hidden, headerRefs, props.scrollRegionRef);
@@ -488,8 +540,8 @@ export function AppNavigation(props: AppNavigationProps) {
 
   return (
     <>
-      <DesktopTopBar {...responsiveProps} headerRef={desktopRef} />
-      <MobileHeader {...responsiveProps} headerRef={mobileRef} />
+      <TopBar {...responsiveProps} headerRef={desktopRef} />
+      <MobileHeader {...responsiveProps} floatRef={mobileRef} />
       {typeof document === "undefined" ? mobileBottomNavigation : createPortal(mobileBottomNavigation, document.body)}
     </>
   );

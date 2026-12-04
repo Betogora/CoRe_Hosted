@@ -767,20 +767,20 @@ test("[Vertrag: Lerninhalte] Zusammenfassungen und Mindmaps liegen online: ein z
 });
 
 test("[Vertrag: Navigation] ein Direktaufruf zeigt seine Ansicht ab dem ersten Bild, ohne hereingleitende Markierung", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 844 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     const target = globalThis as typeof globalThis & { __firstNavigationFrame?: { active: string; offset: number } };
     const sample = () => {
       const navigation = document.querySelector('[data-navigation-layout="bottom-bar"]');
-      const indicator = navigation?.querySelector<HTMLElement>(".core-segmented-control-indicator");
+      const indicator = navigation?.querySelector<HTMLElement>(".core-mobile-bottom-marker");
       const active = navigation?.querySelector<HTMLElement>('[aria-current="page"]');
       if (!indicator || !active) {
         requestAnimationFrame(sample);
         return;
       }
       target.__firstNavigationFrame = {
-        active: active.textContent?.trim() ?? "",
-        offset: Math.round(Math.abs(indicator.getBoundingClientRect().x - active.getBoundingClientRect().x)),
+        active: active.getAttribute("aria-label") ?? "",
+        offset: Math.round(Math.abs(indicator.getBoundingClientRect().x + indicator.getBoundingClientRect().width / 2 - active.getBoundingClientRect().x - active.getBoundingClientRect().width / 2)),
       };
     };
     requestAnimationFrame(sample);
