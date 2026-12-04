@@ -668,7 +668,9 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
   await expect(page.getByText("Tag bei 1 Karte umbenannt")).toBeVisible();
   await expect(manager.locator('li[data-tag="Geo::Doppelt"]')).toBeVisible();
   await expect.poll(tagsOf).toEqual(["Geo::Doppelt"]);
-  await manager.getByRole("button", { name: "Schließen" }).click();
+  // The undo toast covers the dialog's close button and pauses while the dialog is open, so the dialog closes by key.
+  await page.keyboard.press("Escape");
+  await expect(manager).toHaveCount(0);
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect.poll(tagsOf).toEqual(["Duplikat"]);
 
@@ -677,7 +679,8 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
   await manager.getByRole("button", { name: "Löschen bestätigen" }).click();
   await expect(page.getByText("Tag bei 1 Karte gelöscht")).toBeVisible();
   await expect.poll(tagsOf).toEqual([""]);
-  await manager.getByRole("button", { name: "Schließen" }).click();
+  await page.keyboard.press("Escape");
+  await expect(manager).toHaveCount(0);
 
   await selectSurplus();
   await page.getByTestId("card-selection-actions").click();
