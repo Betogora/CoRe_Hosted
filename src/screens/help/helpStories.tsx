@@ -227,7 +227,7 @@ function useScrollStory(stepCount: number) {
     if (!container) return undefined;
 
     let animationFrame = 0;
-    const desktop = window.matchMedia("(min-width: 1280px)").matches;
+    const desktop = window.matchMedia("(min-width: 768px)").matches;
     const scrollRegion = desktop ? container.closest<HTMLElement>(".core-screen-region") : null;
     const scrollTarget: Window | HTMLElement = scrollRegion ?? window;
     const steps = Array.from(container.querySelectorAll<HTMLElement>("[data-story-step]"));

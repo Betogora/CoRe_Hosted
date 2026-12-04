@@ -30,7 +30,7 @@ Was gebaut, vorbereitet oder abgeschaltet ist und welche Lücken bekannt sind, n
 
 ### Bereiche und Gesamtbild
 
-- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Karten` und `Prüfung`; Statistik, Hilfe und Einstellungen ergänzen sie.
+- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Prüfung` und `Karten`; Statistik, Hilfe und Einstellungen ergänzen sie.
 - `Lernen` führt vom Stapel in die Sitzung, `Karten` verwaltet alle Karten aller Stapel. Beide teilen den zuletzt gewählten Stapel.
 - Ansicht, Stapel, Karte und Sitzung sind Teil des Links: Reload, Direktlink und Browser-Zurück führen an dieselbe Stelle.
 

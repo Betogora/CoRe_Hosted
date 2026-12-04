@@ -117,7 +117,7 @@ const views: MenuView[] = [
     stats: [],
   },
 ];
-const primaryNavigationOrder: MenuViewId[] = ["uebersicht", "lernen", "neue-karten", "kartenstapel", "pruefungen"];
+const primaryNavigationOrder: MenuViewId[] = ["uebersicht", "lernen", "neue-karten", "pruefungen", "kartenstapel"];
 
 /** The browser tab's title: the area as the navigation names it, in a study session with its deck. */
 export function documentTitle(viewId: string, deckName = "") {
