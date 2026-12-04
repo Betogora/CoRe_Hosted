@@ -996,10 +996,10 @@ Gruppe:
 
 ### Sicherheit und Datenschutz
 
-- Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.
+- Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar; Erratum-Meldungen liest nur der Betreiber, ohne Kontobezug (ADR-053).
 - Geheimnisse liegen nur auf dem Server und nie in Protokollen.
 - Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.
-- Inhalte verlassen CoRe nur über die [KI-Funktionen](#6-ki-funktionen) und die ausdrücklich angeklickte AMBOSS-Suche.
+- Inhalte verlassen CoRe nur über die [KI-Funktionen](#6-ki-funktionen) und die angeklickte AMBOSS-Suche.
 - Datenschutztexte versprechen nur, was technisch wirksam ist.
 
 ### Bedienbarkeit
@@ -1008,7 +1008,7 @@ Gruppe:
 - Kernabläufe funktionieren mit Tastatur, Touch und Screenreader, bei 200 % Zoom und mit reduzierter Bewegung. Bedeutung wird nie nur durch Farbe vermittelt.
 - Abbrechen eines Dialogs verändert keine Fachdaten.
 - Texte sind korrektes Deutsch; technische Bezeichnungen gelangen nicht ungefiltert in die Oberfläche.
-- Es gibt einen hellen und einen dunklen Modus, von Hand gewählt. Die Designsprache regeln [ADR-046](decisions.md#adr-046--vollständige-toolbox-designsprache) und [ADR-051](decisions.md#adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht), die Bausteine zeigt der [UI-Katalog](ui-elements.html).
+- Es gibt einen hellen und einen dunklen Modus, von Hand gewählt. Die Designsprache regeln [ADR-046](decisions.md#adr-046--vollständige-toolbox-designsprache) und [ADR-051](decisions.md#adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht).
 - Hinweistexte erklären nur Folgen, Abwägungen und nicht offensichtliches Verhalten.
 
 ### Rückmeldungen und Zuverlässigkeit

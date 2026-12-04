@@ -8,9 +8,9 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code und
 laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
 externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs.
-Erratum-Modus und Community-Modus sind entschieden und noch nicht begonnen;
-der Erratum-Modus kommt vor dem Community-Modus, weil er Meldungen aus der
-laufenden App liefert. „Später“ ist geparkt.
+Der Erratum-Modus ist begonnen und kommt vor dem Community-Modus, weil er
+Meldungen aus der laufenden App liefert; der Community-Modus ist entschieden
+und noch nicht begonnen. „Später“ ist geparkt.
 
 ## Offene Nachweise
 
@@ -111,48 +111,20 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
 ## Erratum-Modus
 
 Meldungen aus der App, entschieden am 2026-12-04. Jedes angemeldete Konto
-meldet aus jeder Ansicht, was nicht funktioniert oder stört; gespeichert
-wird kontoneutral in einer gemeinsamen Tabelle. Eine Meldung
-trägt Kommentar, Art, Ort, Gerät, Boxen und einen Schnappschuss der
-sichtbaren Ansicht als Text, damit ein Coding-Agent die Ursache später
-nachvollzieht. Der Modus bleibt dauerhaft und trotzdem rückbaubar: Alles
-liegt unter `src/erratum/` und wird erst beim Öffnen nachgeladen; die App
-berührt ihn nur am Menüeintrag, am nachgeladenen Einstieg der App-Shell und
-an der Leseschnittstelle des Kartenhosts. Kerntypen, Repository, Sync,
+meldet aus jeder Ansicht, was nicht funktioniert oder stört. Tabelle
+`erratum_reports`, Rechte und der Abruf-Skill `erratum-reports` stehen:
+kontoneutral, Clients legen nur an (ADR-053). Eine Meldung trägt
+Kommentar, Art, Ort, Gerät, Boxen und einen Schnappschuss der sichtbaren
+Ansicht als Text, damit ein Coding-Agent die Ursache später nachvollzieht.
+Der Modus bleibt dauerhaft und trotzdem rückbaubar: Alles liegt unter
+`src/erratum/` und wird erst beim Öffnen nachgeladen; die App berührt ihn
+nur am Menüeintrag, am nachgeladenen Einstieg der App-Shell und an der
+Leseschnittstelle des Kartenhosts. Kerntypen, Repository, Sync,
 Outbox und IndexedDB bleiben unberührt. Bewusst nicht: Bild, Freihand,
 Schwärzen, Video, Klickverläufe, Konsolen- und Netzwerkprotokolle; „Meine
 Meldungen“, Bearbeiten nach dem Senden, Antworten, Benachrichtigungen;
 automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
 
-- [ ] **ER1 – Tabelle und Abruf:** Eine eigene Migration
-      (`supabase migration new`) legt `erratum_reports` an: ID vom Client
-      (ein erneutes Senden erzeugt kein Duplikat), Zeitpunkt, Art
-      (Fehler, Verbesserung, Wunsch), Kommentar, Status (offen, erledigt,
-      verworfen), Release und `context` als JSONB mit Objekt- und
-      Größenprüfung wie bei `learning_quizzes`. Die Tabelle ist
-      kontoneutral: keine Konto-Spalte, keine Fremdschlüssel; Stapel-,
-      Karten- und Inhalts-IDs stehen nur als Text im Kontext. Meldungen
-      überleben damit eine Kontolöschung. Keine Frist. RLS: angemeldete
-      Konten dürfen nur anlegen; Lesen, Ändern und Löschen sind für Clients
-      nicht freigegeben, `anon` hat keinen Zugriff, gelesen und der Status
-      gewechselt wird nur per CLI. Die Tabelle kommt in
-      `supabase/verify_schema_v1.sql`, die
-      Typen aus `npm run db:types:generate`; `cloudRepository*.ts`,
-      `syncEngine.ts` und `indexedDb*.ts` ändern sich nicht. Der Skill
-      `erratum-reports` (Inhalt in `.agents/skills/`, Verweis in
-      `.claude/skills/`) liest offene Meldungen per
-      `supabase db query --linked` als lesbare Liste und setzt auf Zuruf
-      den Status; keine Automatisierung. Eine ADR hält fest, dass der
-      Betreiber Meldungen samt Ansichtsinhalt liest und dass sie ohne
-      Kontobezug auch nach einer Kontolöschung bleiben;
-      [`specs.md`](specs.md) ergänzt das unter „Sicherheit und
-      Datenschutz“, [`architecture.md`](architecture.md) nennt die Tabelle
-      unter „Cloud-Schnittstellen“ als außerhalb des Syncs. Die
-      Remote-Migration läuft vor dem Merge. Nachweis: eigene Datei
-      `tests/rls/erratum-reports.test.ts` (Anlegen erlaubt, auch doppelt
-      ohne Fehler; Lesen, Ändern und Löschen für jedes Konto verweigert;
-      `anon` ohne Zugriff),
-      `verify_schema_v1.sql` grün, der Skill listet eine Testmeldung.
 - [ ] **ER2 – Modus und Editor:** „Erratum melden“ steht im Menü
       (`NavigationMenu` in `src/ui/AppNavigation.tsx`) als Aktion wie
       „Einstellungen“, nicht als View in `menuModel.ts` und nicht als Route
@@ -168,11 +140,12 @@ automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
       Mindmap), Box entfernen; dazu Kommentar, Art als
       `CoreSegmentedControl`, „Senden“ und „Abbrechen“ als `ActionButton`,
       Bestätigung per `showToast`. Boxen sind optional und liegen relativ
-      zum Viewport. Gesendet wird direkt an Supabase mit einer eigenen
-      Prüfung in `src/erratum/`: Kommentar, Art, Release
+      zum Viewport. Gesendet wird direkt in `erratum_reports` mit einer
+      eigenen Prüfung in `src/erratum/`: Kommentar, Art, Release
       (`APP_RUNTIME_INFO`), URL, Viewport, Pixeldichte, Theme, Zeigerart,
-      Scrollposition, Boxen. Ohne Verbindung erscheint ein Fehler, der
-      Entwurf bleibt bis zum Schließen. Eine Regel in
+      Scrollposition, Boxen; ein Duplikatfehler (`23505`) beim erneuten
+      Senden derselben ID gilt als gesendet. Ohne Verbindung erscheint
+      ein Fehler, der Entwurf bleibt bis zum Schließen. Eine Regel in
       `scripts/verifyModuleBoundaries.ts` erlaubt Importe aus
       `src/erratum/` nur in `appFeatureLoading.tsx`; eigene Styles liegen
       im Ordner. Offen vor Baubeginn: Der Lernmodus ersetzt die App-Shell

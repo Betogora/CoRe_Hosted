@@ -9930,10 +9930,10 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h2 id="specs--11-qualität-und-abnahme" class="core-heading-2" tabindex="-1">11. Qualität und Abnahme <a class="docs-anchor" href="#specs--11-qualität-und-abnahme" aria-label="Link zu 11. Qualität und Abnahme">#</a></h2>
 <h3 id="specs--sicherheit-und-datenschutz" class="core-heading-3" tabindex="-1">Sicherheit und Datenschutz <a class="docs-anchor" href="#specs--sicherheit-und-datenschutz" aria-label="Link zu Sicherheit und Datenschutz">#</a></h3>
 <ul>
-<li>Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.</li>
+<li>Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar; Erratum-Meldungen liest nur der Betreiber, ohne Kontobezug (ADR-053).</li>
 <li>Geheimnisse liegen nur auf dem Server und nie in Protokollen.</li>
 <li>Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.</li>
-<li>Inhalte verlassen CoRe nur über die <a href="#specs--6-ki-funktionen">KI-Funktionen</a> und die ausdrücklich angeklickte AMBOSS-Suche.</li>
+<li>Inhalte verlassen CoRe nur über die <a href="#specs--6-ki-funktionen">KI-Funktionen</a> und die angeklickte AMBOSS-Suche.</li>
 <li>Datenschutztexte versprechen nur, was technisch wirksam ist.</li>
 </ul>
 <h3 id="specs--bedienbarkeit" class="core-heading-3" tabindex="-1">Bedienbarkeit <a class="docs-anchor" href="#specs--bedienbarkeit" aria-label="Link zu Bedienbarkeit">#</a></h3>
@@ -9942,7 +9942,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Kernabläufe funktionieren mit Tastatur, Touch und Screenreader, bei 200 % Zoom und mit reduzierter Bewegung. Bedeutung wird nie nur durch Farbe vermittelt.</li>
 <li>Abbrechen eines Dialogs verändert keine Fachdaten.</li>
 <li>Texte sind korrektes Deutsch; technische Bezeichnungen gelangen nicht ungefiltert in die Oberfläche.</li>
-<li>Es gibt einen hellen und einen dunklen Modus, von Hand gewählt. Die Designsprache regeln <a href="decisions.md#adr-046--vollst%C3%A4ndige-toolbox-designsprache">ADR-046</a> und <a href="decisions.md#adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht">ADR-051</a>, die Bausteine zeigt der <a href="ui-elements.html">UI-Katalog</a>.</li>
+<li>Es gibt einen hellen und einen dunklen Modus, von Hand gewählt. Die Designsprache regeln <a href="decisions.md#adr-046--vollst%C3%A4ndige-toolbox-designsprache">ADR-046</a> und <a href="decisions.md#adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht">ADR-051</a>.</li>
 <li>Hinweistexte erklären nur Folgen, Abwägungen und nicht offensichtliches Verhalten.</li>
 </ul>
 <h3 id="specs--rückmeldungen-und-zuverlässigkeit" class="core-heading-3" tabindex="-1">Rückmeldungen und Zuverlässigkeit <a class="docs-anchor" href="#specs--rückmeldungen-und-zuverlässigkeit" aria-label="Link zu Rückmeldungen und Zuverlässigkeit">#</a></h3>

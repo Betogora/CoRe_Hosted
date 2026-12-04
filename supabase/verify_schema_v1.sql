@@ -15,7 +15,7 @@ begin
     ('profiles'), ('decks'), ('note_type_sources'), ('notes'), ('note_sources'), ('cards'),
     ('card_variants'), ('review_events'), ('review_statistics_daily'), ('media_files'), ('note_media'),
     ('sync_devices'), ('sync_conflicts'), ('card_catalog'), ('deck_study_summaries'), ('learning_summaries'),
-    ('learning_mind_maps'), ('learning_quizzes')
+    ('learning_mind_maps'), ('learning_quizzes'), ('erratum_reports')
   ) as expected(name)
   where to_regclass(format('public.%I', expected.name)) is null;
   if missing_tables is not null then
@@ -113,7 +113,7 @@ begin
   foreach table_name in array array[
     'profiles', 'decks', 'note_type_sources', 'notes', 'note_sources', 'cards', 'card_variants', 'review_events',
     'review_statistics_daily', 'media_files', 'note_media', 'sync_devices', 'sync_conflicts', 'card_catalog', 'deck_study_summaries',
-    'learning_summaries', 'learning_mind_maps', 'learning_quizzes'
+    'learning_summaries', 'learning_mind_maps', 'learning_quizzes', 'erratum_reports'
   ]
   loop
     if not exists (
@@ -162,6 +162,23 @@ begin
   or has_table_privilege('anon', format('public.%I', table_names.name), 'SELECT');
   if missing_policies is not null then
     raise exception 'Owner-Policy oder Tabellenrechte fehlen für: %', missing_policies;
+  end if;
+
+  if exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'erratum_reports' and c.column_name = 'user_id')
+     or not exists (
+       select 1 from pg_policies
+       where schemaname = 'public' and tablename = 'erratum_reports' and roles = array['authenticated']::name[] and cmd = 'INSERT'
+     )
+     or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'erratum_reports' and cmd <> 'INSERT')
+     or not has_column_privilege('authenticated', 'public.erratum_reports', 'context', 'INSERT')
+     or has_column_privilege('authenticated', 'public.erratum_reports', 'status', 'INSERT')
+     or has_column_privilege('authenticated', 'public.erratum_reports', 'created_at', 'INSERT')
+     or has_any_column_privilege('authenticated', 'public.erratum_reports', 'SELECT')
+     or has_any_column_privilege('authenticated', 'public.erratum_reports', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.erratum_reports', 'DELETE')
+     or has_any_column_privilege('anon', 'public.erratum_reports', 'SELECT')
+     or has_any_column_privilege('anon', 'public.erratum_reports', 'INSERT') then
+    raise exception 'Erratum-Meldungen sind nicht kontoneutral oder nicht nur anlegbar.';
   end if;
 
   select pg_get_constraintdef(oid) into constraint_definition
