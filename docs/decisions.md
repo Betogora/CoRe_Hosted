@@ -231,3 +231,11 @@ stehen in [`todo.md`](todo.md).
 **Entscheidung:** Hauptbereiche zeigen die schwebende Karte mit Marke, Unterseiten eine breite Leiste mit Rückweg und Titel. Beim Wechsel springt das Layout sofort auf die Zielhöhe; animiert werden nur `clip-path`, `translate` und `opacity`. Einstellungen, Statistik und Hilfe liegen in einem Menü, Hell und Dunkel ist eine Einstellung der Darstellung; Sync-Hinweis und Pomodoro bleiben sichtbar. Der Kopf weicht beim Herunterscrollen aus und kehrt beim Hochscrollen zurück, auf Smartphone und Desktop gleich.
 **Konsequenzen:** Wer den Kopf ändert, hält die Messung aus dem PR bei: Layout-Durchläufe je Übergang wie ohne Animation. Angeheftete Elemente richten sich nach dem Versatz des Kopfes, auf dem Desktop liegt der Kopf über dem scrollenden Inhalt. Die Verträge stehen bei `AppNavigation` in `src/ui/README.md`.
 **Datum:** 2026-11-22
+
+## ADR-053 — Erratum-Meldungen kontoneutral und nur anlegbar
+
+**Status:** angenommen
+**Kontext:** Testende sollen aus der laufenden App melden, was nicht funktioniert oder stört, mit genug Kontext, dass ein Coding-Agent die Ursache nachvollzieht. Dafür braucht die Meldung den sichtbaren Ansichtsinhalt samt Text, also auch Karteninhalte. Verworfen wurden eine Konto-Spalte (nur nötig für „Meine Meldungen“ und Löschen mit dem Konto, beides nicht gewollt), externe Feedback-Dienste (zusätzlicher Anbieter, Bilder außer Haus) und ein Weg über Outbox und Sync (Meldungen sind keine Kontodaten).
+**Entscheidung:** Meldungen liegen in einer gemeinsamen Tabelle `erratum_reports` ohne Konto-Spalte und ohne Fremdschlüssel; Stapel-, Karten- und Inhalts-IDs stehen nur als Text im Kontext. Angemeldete Konten dürfen nur anlegen, Zeitpunkt und Status setzt die Datenbank. Lesen, Status setzen und Löschen geschieht nur durch den Betreiber per Supabase-CLI. Meldungen haben keine Frist.
+**Konsequenzen:** Der Betreiber liest den gemeldeten Ansichtsinhalt; Meldungen bleiben nach einer Kontolöschung erhalten und lassen sich keinem Konto zuordnen, auch nicht für Auskunft oder Löschung. Ohne Kontobezug lässt sich die Zahl der Meldungen je Konto nicht begrenzen, nur die Größe je Meldung. Ein erneutes Senden derselben Meldungs-ID scheitert als Duplikat und gilt im Client als gesendet. Die noch ausstehende Datenschutzerklärung muss beides nennen.
+**Datum:** 2026-12-04

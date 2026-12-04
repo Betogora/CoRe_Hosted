@@ -442,6 +442,36 @@ export type Database = {
         }
         Relationships: []
       }
+      erratum_reports: {
+        Row: {
+          comment: string
+          context: Json
+          created_at: string
+          id: string
+          kind: string
+          release: string
+          status: string
+        }
+        Insert: {
+          comment: string
+          context: Json
+          created_at?: string
+          id: string
+          kind: string
+          release: string
+          status?: string
+        }
+        Update: {
+          comment?: string
+          context?: Json
+          created_at?: string
+          id?: string
+          kind?: string
+          release?: string
+          status?: string
+        }
+        Relationships: []
+      }
       learning_mind_maps: {
         Row: {
           deck_id: string

@@ -22,6 +22,7 @@ function renderNavigation(activeView = "uebersicht", simulationOffsetMinutes = 0
       simulationDateLabel="Sonntag, 9. August 2026"
       pomodoroTimer={pomodoroTimer}
       onPomodoroPauseChange={() => undefined}
+      onOpenErratum={() => undefined}
       manualSync={manualSync}
       onSyncNow={() => undefined}
       onOpenSyncSettings={() => undefined}
