@@ -111,7 +111,8 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
 ## Erratum-Modus
 
 Meldungen aus der App, entschieden am 2026-12-04. Jedes angemeldete Konto
-meldet aus jeder Ansicht, was nicht funktioniert oder stört. Eine Meldung
+meldet aus jeder Ansicht, was nicht funktioniert oder stört; gespeichert
+wird kontoneutral in einer gemeinsamen Tabelle. Eine Meldung
 trägt Kommentar, Art, Ort, Gerät, Boxen und einen Schnappschuss der
 sichtbaren Ansicht als Text, damit ein Coding-Agent die Ursache später
 nachvollzieht. Der Modus bleibt dauerhaft und trotzdem rückbaubar: Alles
@@ -125,35 +126,39 @@ automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
 
 - [ ] **ER1 – Tabelle und Abruf:** Eine eigene Migration
       (`supabase migration new`) legt `erratum_reports` an: ID vom Client
-      (ein erneutes Senden erzeugt kein Duplikat), Konto, Zeitpunkt, Art
+      (ein erneutes Senden erzeugt kein Duplikat), Zeitpunkt, Art
       (Fehler, Verbesserung, Wunsch), Kommentar, Status (offen, erledigt,
       verworfen), Release und `context` als JSONB mit Objekt- und
-      Größenprüfung wie bei `learning_quizzes`. Einziger Fremdschlüssel ist
-      das Konto (`auth.users`, löscht mit); Stapel-, Karten- und
-      Inhalts-IDs stehen als Text im Kontext. Keine Frist. RLS: Konten
-      legen eigene Meldungen an und lesen sie; Ändern und Löschen sind
-      nicht freigegeben, `anon` hat keinen Zugriff, der Status wechselt nur
-      per CLI. Die Tabelle kommt in `supabase/verify_schema_v1.sql`, die
+      Größenprüfung wie bei `learning_quizzes`. Die Tabelle ist
+      kontoneutral: keine Konto-Spalte, keine Fremdschlüssel; Stapel-,
+      Karten- und Inhalts-IDs stehen nur als Text im Kontext. Meldungen
+      überleben damit eine Kontolöschung. Keine Frist. RLS: angemeldete
+      Konten dürfen nur anlegen; Lesen, Ändern und Löschen sind für Clients
+      nicht freigegeben, `anon` hat keinen Zugriff, gelesen und der Status
+      gewechselt wird nur per CLI. Die Tabelle kommt in
+      `supabase/verify_schema_v1.sql`, die
       Typen aus `npm run db:types:generate`; `cloudRepository*.ts`,
       `syncEngine.ts` und `indexedDb*.ts` ändern sich nicht. Der Skill
       `erratum-reports` (Inhalt in `.agents/skills/`, Verweis in
       `.claude/skills/`) liest offene Meldungen per
       `supabase db query --linked` als lesbare Liste und setzt auf Zuruf
       den Status; keine Automatisierung. Eine ADR hält fest, dass der
-      Betreiber Meldungen samt Ansichtsinhalt liest;
+      Betreiber Meldungen samt Ansichtsinhalt liest und dass sie ohne
+      Kontobezug auch nach einer Kontolöschung bleiben;
       [`specs.md`](specs.md) ergänzt das unter „Sicherheit und
       Datenschutz“, [`architecture.md`](architecture.md) nennt die Tabelle
       unter „Cloud-Schnittstellen“ als außerhalb des Syncs. Die
       Remote-Migration läuft vor dem Merge. Nachweis: eigene Datei
-      `tests/rls/erratum-reports.test.ts` (eigenes Anlegen und Lesen,
-      fremdes Lesen leer, kein Ändern und Löschen, `anon` ohne Zugriff),
+      `tests/rls/erratum-reports.test.ts` (Anlegen erlaubt, auch doppelt
+      ohne Fehler; Lesen, Ändern und Löschen für jedes Konto verweigert;
+      `anon` ohne Zugriff),
       `verify_schema_v1.sql` grün, der Skill listet eine Testmeldung.
 - [ ] **ER2 – Modus und Editor:** „Erratum melden“ steht im Menü
       (`NavigationMenu` in `src/ui/AppNavigation.tsx`) als Aktion wie
       „Einstellungen“, nicht als View in `menuModel.ts` und nicht als Route
       in `appNavigation.ts`. `appFeatureLoading.tsx` bekommt das Feature
       `erratum`; `App.tsx` rendert den Einstieg nur bei geöffnetem Modus und
-      reicht Supabase-Client und Konto-ID hinein. Der Modus friert die
+      reicht den Supabase-Client hinein. Der Modus friert die
       Ansicht ein (`inert` auf allem außer der eigenen Ebene, auch auf
       Dialogen und Toasts am `body`), liegt über allen Ebenen und fängt
       Esc ab, bevor ein Dialog darunter schließt. Die Leiste nutzt
