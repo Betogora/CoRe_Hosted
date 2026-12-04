@@ -31,6 +31,8 @@ test("Ctrl/Cmd+1–7 flag the current card, `?` opens the overview also with Shi
   assert.equal(resolveReviewShortcut({ key: "8", ctrlKey: true }, answer), null);
   assert.equal(resolveReviewShortcut({ key: "1", ctrlKey: true }, { hasCurrent: false }), null);
   assert.equal(resolveReviewShortcut({ key: "1", ctrlKey: true, shiftKey: true }, answer), null);
+  assert.deepEqual(resolveReviewShortcut({ key: "3", ctrlKey: true, target: { tagName: "INPUT" } }, answer), { type: "flag", flag: 3 }, "auch aus dem Antwortfeld");
+  assert.equal(resolveReviewShortcut({ key: "z", ctrlKey: true, target: { tagName: "INPUT" } }, answer), null, "Strg+Z bleibt beim Feld");
   assert.deepEqual(resolveReviewShortcut({ key: "?", shiftKey: true }, { hasCurrent: false }), { type: "shortcuts" });
   assert.equal(resolveReviewShortcut({ key: "?", ctrlKey: true }, answer), null);
   assert.equal(resolveReviewShortcut({ key: "?", target: { tagName: "INPUT" } }, answer), null);

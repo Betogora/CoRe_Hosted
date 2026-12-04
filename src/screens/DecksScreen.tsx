@@ -642,7 +642,7 @@ export function DecksScreen({
             onStudy={canStudyHits ? () => setHitStudy("selection") : undefined}
             onPrepareReplace={onPrepareTextReplace ? prepareSelectionReplace : undefined}
             onRun={runSelectionAction}
-            request={selection.request}
+            request={selection.request} menu={selection.menu} onMenuClose={selection.closeMenu}
           />
         ) : null}
         sort={cardSort}
@@ -656,7 +656,7 @@ export function DecksScreen({
         onSelect={stableRequestCardSelection}
         isChecked={selection.isChecked}
         selecting={selection.selecting}
-        onToggleCheck={selection.toggle}
+        onToggleCheck={selection.toggle} onRowMenu={canSelect && !runningBatch ? selection.openMenu : undefined}
       />
   </section>;
 

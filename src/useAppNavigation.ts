@@ -198,7 +198,6 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation,
       return;
     }
     if (historyInitializedRef.current) return;
-    window.history.scrollRestoration = "manual";
     const normalized = normalizeAppRoute(parseAppRouteFromUrl(window.location.href));
     historyInitializedRef.current = true;
     historyPositionRef.current = readAppHistoryPosition(window.history.state) ?? 0;

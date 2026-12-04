@@ -40,6 +40,8 @@ export interface CardSelection {
   anchor: number | null;
   /** An action asked for by a key; it ends with the selection, so a new selection never reopens its dialog. */
   request: CardSelectionRequest | null;
+  /** The card whose context menu is open, and where. */
+  menu: { cardId: string; x: number; y: number } | null;
 }
 
 /** Loaded rows of the hit list by their position; positions without a row are not loaded. */
@@ -51,11 +53,13 @@ export type CardSelectionEvent =
   | { type: "all-hits" }
   | { type: "select"; ids: readonly string[] }
   | { type: "key-action"; cardId: string; request: CardSelectionRequest }
+  | { type: "menu"; cardId: string; x: number; y: number }
+  | { type: "menu-close" }
   | { type: "clear" }
   | { type: "scope"; scope: string };
 
 export function emptyCardSelection(scope: string): CardSelection {
-  return { scope, selecting: false, checkedIds: new Set(), allHits: false, anchor: null, request: null };
+  return { scope, selecting: false, checkedIds: new Set(), allHits: false, anchor: null, request: null, menu: null };
 }
 
 function hitPosition(rows: HitRows, cardId: string) {
@@ -64,7 +68,7 @@ function hitPosition(rows: HitRows, cardId: string) {
 }
 
 function isEmpty(selection: CardSelection) {
-  return !selection.selecting && !selection.allHits && !selection.checkedIds.size && selection.anchor === null && !selection.request;
+  return !selection.selecting && !selection.allHits && !selection.checkedIds.size && selection.anchor === null && !selection.request && !selection.menu;
 }
 
 export function reduceCardSelection(selection: CardSelection, event: CardSelectionEvent): CardSelection {
@@ -94,6 +98,14 @@ export function reduceCardSelection(selection: CardSelection, event: CardSelecti
         ? { ...selection, selecting: true, allHits: false, checkedIds: new Set([event.cardId]), request: event.request }
         : { ...selection, request: event.request };
     }
+    case "menu": {
+      const menu = { cardId: event.cardId, x: event.x, y: event.y };
+      return isCardChecked(selection, event.cardId)
+        ? { ...selection, selecting: true, menu }
+        : { ...selection, selecting: true, allHits: false, checkedIds: new Set([event.cardId]), anchor: null, menu };
+    }
+    case "menu-close":
+      return selection.menu ? { ...selection, menu: null } : selection;
     case "clear":
       return isEmpty(selection) ? selection : emptyCardSelection(selection.scope);
     case "scope":

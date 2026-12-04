@@ -11,6 +11,7 @@ import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
 import { useToast } from "./feedbackUi.tsx";
 import { DeckSelect } from "./selectUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
+import type { MenuPoint } from "./useContextMenu.ts";
 
 type DeckOptionsRow = Pick<DeckLibraryRow, "id" | "deck" | "path" | "coreMode">;
 
@@ -22,9 +23,17 @@ export interface DeckOptionsMenuProps {
   onSetCoreMode: (deckId: string, mode: CoreMode) => unknown;
   onOpenSettings: (deckId: string) => unknown;
   onMoveDeck: (deckId: string, parentDeckId: string | null) => DeckMutationResult | null;
+  /** Opens the menu at this point instead of at its button, as a context menu. */
+  menuPoint?: MenuPoint | null;
+  onMenuPointClose?: () => void;
 }
 
-export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks, onStudy, onPractice, onSetCoreMode, onOpenSettings, onMoveDeck }: DeckOptionsMenuProps) {
+export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks, onStudy, onPractice, onSetCoreMode, onOpenSettings, onMoveDeck, menuPoint = null, onMenuPointClose }: DeckOptionsMenuProps) {
+  const [open, setOpen] = React.useState(false);
+  const anchor = React.useMemo(() => menuPoint && { current: { getBoundingClientRect: () => DOMRect.fromRect(menuPoint) } }, [menuPoint]);
+  // Outlives the point, which is gone by the time the closing menu hands the focus back.
+  const openedAtPoint = React.useRef(false);
+  if (menuPoint) openedAtPoint.current = true;
   const [moveDialogOpen, setMoveDialogOpen] = React.useState(false);
   const [moveTargetId, setMoveTargetId] = React.useState(row.deck.parentDeckId ?? "");
   const [moveError, setMoveError] = React.useState("");
@@ -71,7 +80,12 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
 
   return (
     <>
-      <Popover.Root>
+      <Popover.Root open={open || Boolean(menuPoint)} onOpenChange={(next) => {
+        setOpen(next);
+        if (next) openedAtPoint.current = false;
+        else onMenuPointClose?.();
+      }}>
+        {anchor ? <Popover.Anchor virtualRef={anchor} /> : null}
         <CoreTooltip label={`Stapeloptionen für ${row.deck.name}`} deckAppearance={deckAppearance}>
           <Popover.Trigger asChild>
             <IconButton
@@ -88,11 +102,16 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
           <Popover.Content
             data-testid={`deck-options-menu-${row.id}`}
             onCloseAutoFocus={(event) => {
-              if (!openingDialog.current) return;
-              openingDialog.current = false;
-              event.preventDefault();
+              if (openingDialog.current) {
+                openingDialog.current = false;
+                event.preventDefault();
+              } else if (openedAtPoint.current) {
+                // A context menu hands the focus back to its row, not to the options button.
+                event.preventDefault();
+                triggerRef.current?.closest("[data-deck-row]")?.querySelector<HTMLElement>("[data-deck-row-activation]")?.focus();
+              }
             }}
-            align="end"
+            align={anchor ? "start" : "end"}
             sideOffset={6}
             collisionPadding={16}
             className="core-overlay z-[60] grid w-72 gap-1 rounded-panel p-1.5"

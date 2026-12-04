@@ -38,7 +38,7 @@ export function TagManagerDialog({ tags, onRename, onClose }: TagManagerDialogPr
   return (
     <DialogFrame open title="Tags verwalten" onClose={onClose}>
         <div className="grid gap-3" data-testid="tag-manager">
-          <input className="core-field w-full" value={filter} placeholder="Tags durchsuchen" aria-label="Tags durchsuchen" onChange={(event) => setFilter(event.target.value)} />
+          <input className="core-field w-full" value={filter} placeholder="Tags durchsuchen" aria-label="Tags durchsuchen" autoComplete="off" enterKeyHint="search" spellCheck={false} onChange={(event) => setFilter(event.target.value)} />
           {shown.length ? (
             <ul className="grid gap-1" aria-label="Tags">
               {shown.map((entry) => (

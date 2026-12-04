@@ -48,6 +48,9 @@ export function CardSearchBar({ query, onQueryChange, decks, categories, advance
             placeholder={placeholder}
             aria-label="Karten durchsuchen"
             aria-keyshortcuts="/ Control+F Meta+F"
+            autoComplete="off"
+            enterKeyHint="search"
+            spellCheck={false}
             aria-describedby={hint ? "card-search-hint" : undefined}
             onChange={(event) => {
               const next = withCardSearchText(query, event.target.value);

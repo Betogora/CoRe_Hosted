@@ -14,7 +14,7 @@ import { TagInput } from "../../ui/TagInput.tsx";
 import { useStableCallback } from "../../ui/useStableCallback.ts";
 import { cardCount } from "./cardListModel.ts";
 import { TextReplaceDialog } from "./TextReplaceDialog.tsx";
-import { CARD_ACTION_KEYS, type CardSelectionActionId } from "./cardSelectionModel.ts";
+import { CARD_ACTION_KEYS, type CardSelection, type CardSelectionActionId } from "./cardSelectionModel.ts";
 
 type MenuActionId = CardSelectionActionId;
 
@@ -98,9 +98,12 @@ export interface CardSelectionBarProps {
   onPrepareReplace?: () => Promise<TextReplaceSession>;
   onRun: (action: CardBatchAction, done: (cards: string) => string) => Promise<void>;
   request?: { id: CardSelectionActionId; flag?: number; nonce: number } | null;
+  /** The row whose context menu is open; it offers the same actions as the bar. */
+  menu?: CardSelection["menu"];
+  onMenuClose?: () => void;
 }
 
-export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled, onSelectAllHits, onClear, decks, flagNames, loadTagDirectory, now, dayStartHour, timeZone, onGenerateVariants, onStudy, onPrepareReplace, onRun, request }: CardSelectionBarProps) {
+export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled, onSelectAllHits, onClear, decks, flagNames, loadTagDirectory, now, dayStartHour, timeZone, onGenerateVariants, onStudy, onPrepareReplace, onRun, request, menu, onMenuClose }: CardSelectionBarProps) {
   const [dialog, setDialog] = React.useState<DialogState | null>(null);
   const actionsRef = React.useRef<HTMLButtonElement | null>(null);
   const [running, setRunning] = React.useState(false);
@@ -166,6 +169,27 @@ export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled
     }
   }
 
+  const menuRows = (returnFocus: () => HTMLElement | null | undefined) => MENU.filter((entry) => (entry.id !== "variants" || onGenerateVariants) && (entry.id !== "replace" || onPrepareReplace) && (entry.id !== "study" || onStudy)).map(({ id, label: entryLabel, icon: Icon }, index) => (
+    <React.Fragment key={id}>
+      {index > 0 && GROUP_STARTS.has(id) ? <div className="core-menu-separator" role="separator" /> : null}
+      <Popover.Close asChild>
+        <button type="button" aria-keyshortcuts={CARD_ACTION_KEYS[id]?.keys} className="core-menu-row" data-tone={id === "delete" ? "danger" : undefined} onClick={() => {
+          // Makes the opener the dialog's return target; the popover then sees the focus moved out and no longer pulls it back from the dialog's start.
+          returnFocus()?.focus();
+          open(id);
+        }}>
+          <Icon size={16} aria-hidden="true" />{entryLabel}
+          {CARD_ACTION_KEYS[id] ? <span className="ml-auto pl-4 core-caption tabular-nums text-core-muted" aria-hidden="true">{CARD_ACTION_KEYS[id].label}</span> : null}
+        </button>
+      </Popover.Close>
+    </React.Fragment>
+  ));
+  // Kept past the close, when the menu is gone but its row takes the focus back.
+  const menuCardRef = React.useRef<string | null>(null);
+  if (menu) menuCardRef.current = menu.cardId;
+  const menuRow = () => menuCardRef.current ? document.querySelector<HTMLElement>(`[data-testid="deck-card-${CSS.escape(menuCardRef.current)}"]`) : null;
+  const menuPoint = React.useMemo(() => menu && { current: { getBoundingClientRect: () => DOMRect.fromRect({ x: menu.x, y: menu.y }) } }, [menu]);
+
   const effect = dialog && dialog.id !== "study" && dialog.id !== "replace" ? EFFECT[dialog.id] : null;
   const patch = (next: Partial<DialogState>) => setDialog((current) => current && { ...current, ...next });
   const fields = dialog ? (
@@ -200,21 +224,25 @@ export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content align="end" sideOffset={6} collisionPadding={16} className="core-overlay z-[60] grid max-h-[min(32rem,var(--radix-popover-content-available-height))] w-max gap-0.5 overflow-y-auto rounded-panel p-1.5">
-            {MENU.filter((entry) => (entry.id !== "variants" || onGenerateVariants) && (entry.id !== "replace" || onPrepareReplace) && (entry.id !== "study" || onStudy)).map(({ id, label: entryLabel, icon: Icon }, index) => (
-              <React.Fragment key={id}>
-                {index > 0 && GROUP_STARTS.has(id) ? <div className="core-menu-separator" role="separator" /> : null}
-                <Popover.Close asChild>
-                  <button type="button" aria-keyshortcuts={CARD_ACTION_KEYS[id]?.keys} className="core-menu-row" data-tone={id === "delete" ? "danger" : undefined} onClick={() => {
-                    // Makes the trigger the dialog's return target; the popover then sees the focus moved out and no longer pulls it back from the dialog's start.
-                    actionsRef.current?.focus();
-                    open(id);
-                  }}>
-                    <Icon size={16} aria-hidden="true" />{entryLabel}
-                    {CARD_ACTION_KEYS[id] ? <span className="ml-auto pl-4 core-caption tabular-nums text-core-muted" aria-hidden="true">{CARD_ACTION_KEYS[id].label}</span> : null}
-                  </button>
-                </Popover.Close>
-              </React.Fragment>
-            ))}
+            {menuRows(() => actionsRef.current)}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+      <Popover.Root open={Boolean(menu)} onOpenChange={(next) => { if (!next) onMenuClose?.(); }}>
+        {menuPoint ? <Popover.Anchor virtualRef={menuPoint} /> : null}
+        <Popover.Portal>
+          <Popover.Content
+            align="start"
+            sideOffset={2}
+            collisionPadding={16}
+            data-testid="card-row-menu"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              if (document.activeElement === document.body) menuRow()?.focus();
+            }}
+            className="core-overlay z-[60] grid max-h-[min(32rem,var(--radix-popover-content-available-height))] w-max gap-0.5 overflow-y-auto rounded-panel p-1.5"
+          >
+            {menuRows(menuRow)}
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>

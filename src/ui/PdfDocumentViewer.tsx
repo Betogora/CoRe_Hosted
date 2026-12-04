@@ -477,6 +477,9 @@ export function PdfDocumentViewer({ document, src, onSelection }: PdfDocumentVie
             placeholder="Im PDF suchen"
             aria-label="Im PDF suchen"
             aria-describedby={searchCountId}
+            autoComplete="off"
+            enterKeyHint="search"
+            spellCheck={false}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {

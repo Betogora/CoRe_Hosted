@@ -49,14 +49,16 @@ function keepsKey(target: EventTarget | null = null, key: string) {
 
 export function resolveReviewShortcut(event: { key: any; target?: any; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean }, { hasCurrent = false, showAnswer = false }: any = {}) {
   const key = String(event?.key ?? "").toLowerCase();
-  if (keepsKey(event?.target, key)) return null;
   const command = Boolean(event.ctrlKey || event.metaKey);
+  // Edits no text, so it flags the card also from the answer field.
+  if (command && hasCurrent && !event.altKey && !event.shiftKey && FLAG_KEY.test(key)) return { type: "flag", flag: Number(key) };
+  if (keepsKey(event?.target, key)) return null;
   // Most layouts type `?` with Shift.
   if (key === "?" && !command && !event.altKey) return { type: "shortcuts" };
   if (event.altKey || event.shiftKey) return null;
   if (key === UNDO_KEY && !command || key === "z" && command) return { type: "undo" };
   if (!hasCurrent) return null;
-  if (command) return FLAG_KEY.test(key) ? { type: "flag", flag: Number(key) } : null;
+  if (command) return null;
   if (key === "escape") return { type: "exit" };
   if (key === EDIT_KEY) return { type: "edit" };
   if (key === " " || key === "enter") return showAnswer ? { type: "rate", rating: "good" } : { type: "reveal" };

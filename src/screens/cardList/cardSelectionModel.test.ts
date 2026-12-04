@@ -95,6 +95,18 @@ test("selecting every hit starts the selection", () => {
   assert.equal(selectionCount(all, 40), 40);
 });
 
+test("the context menu of an unchecked card selects that card alone, of a checked one keeps the selection", () => {
+  const alone = run(toggle("a"), toggle("b"), { type: "menu", cardId: "c", x: 10, y: 20 });
+  assert.deepEqual([...alone.checkedIds], ["c"]);
+  assert.deepEqual(alone.menu, { cardId: "c", x: 10, y: 20 });
+  const kept = run(toggle("a"), toggle("b"), { type: "menu", cardId: "b", x: 1, y: 2 });
+  assert.deepEqual([...kept.checkedIds].sort(), ["a", "b"]);
+  const closed = reduceCardSelection(kept, { type: "menu-close" });
+  assert.equal(closed.menu, null);
+  assert.deepEqual([...closed.checkedIds].sort(), ["a", "b"], "das Schließen des Menüs behält die Auswahl");
+  assert.equal(reduceCardSelection(run(), { type: "menu-close" }).menu, null);
+});
+
 test("a key names its card action, and mark and suspend switch to their opposite", () => {
   assert.deepEqual(cardActionForKey("s", undefined), { id: "deck" });
   assert.deepEqual(cardActionForKey("4", undefined), { id: "flag", flag: 4 });
