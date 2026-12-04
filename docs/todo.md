@@ -1,14 +1,15 @@
 # CoRe TODO
 
-Stand: 2026-12-03
+Stand: 2026-12-04
 
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
 
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code und
 laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
-externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs.
-„Später“ ist geparkt.
+externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs,
+der Community-Modus ist entschieden und noch nicht begonnen. „Später“ ist
+geparkt.
 
 ## Offene Nachweise
 
@@ -106,6 +107,50 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
       nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
       Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten.
 
+## Community-Modus
+
+Geteilte Stapel per Link, entschieden am 2026-12-04. Stapel sind privat,
+bis ihr Besitzer sie veröffentlicht; Lernstand, Lerneinstellungen und
+Lerndaten anderer bleiben unsichtbar. Übernommene Inhalte folgen dem
+Reimport-Vertrag. Bewusst nicht: Katalog und Suche, Bewertungen, Profile,
+Ranglisten, Admin-Oberfläche, Weiterveröffentlichen übernommener Stapel,
+Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
+(eventuell später als Premium-Funktion).
+
+- [ ] **K1 – Veröffentlichen:** Eine ADR löst „Stapel sind privat“ aus
+      ADR-001 ab. Jeder Stapel mit Teilbaum wird als unveränderlicher
+      Schnappschuss veröffentlicht: Inhalte, Medien, Tags ohne `marked`,
+      `leech` und Flaggen, KI-Varianten nur als Text. Der Autor bestätigt
+      seine Rechte und gibt optional einen Anzeigenamen an (keine E-Mail,
+      keine Profilseite). Neue Versionen entstehen nur bewusst; der Stapel
+      zeigt unveröffentlichte Änderungen. Jeder mit dem Link kann übernehmen.
+      Ein erneuerter Link macht nur den alten ungültig; Zurückziehen beendet
+      zusätzlich die Updates. Bestehende Kopien bleiben in beiden Fällen.
+      Der Autor sieht nur die Zahl der Übernahmen.
+      Die Sichtbarkeit ist im Modell angelegt, damit ein Katalog später nur
+      eine weitere Stufe ist. Nachweis: RLS-Tests, dass ohne Link nichts und
+      mit Link nur der Schnappschuss lesbar ist und kein Lernstand darin
+      liegt.
+- [ ] **K2 – Vorschau und Übernahme:** Die Vorschau zeigt ohne Konto Titel,
+      Anzeigename, Kartenzahl und einige Beispielkarten. Übernommen wird nach
+      der Anmeldung als neuer Hauptstapel über `coreModel`; jede Notiz kennt
+      ihre Herkunft (Veröffentlichung, Notiz-Kennung), Medien werden in den
+      Kontospeicher kopiert. Derselbe Link führt erneut zum vorhandenen
+      Stapel und bietet wieder Folgen an. Meldeformular auf der Vorschau
+      (Art. 16 DSA): Meldung in eine Tabelle und per Mail an den Betreiber;
+      Sperre per Skript mit Runbook in [`operations.md`](operations.md),
+      Kopien bleiben. Nachweis: E2E Veröffentlichen und Übernehmen mit
+      zweitem Konto, offline lernbar, Medien vorhanden.
+- [ ] **K3 – Updates:** Neue Versionen kommen automatisch an, mit Hinweis
+      auf korrigierte, neue und entfernte Inhalte; Folgen ist je Stapel
+      abschaltbar, verpasste Versionen kommen beim erneuten Folgen.
+      Unbearbeitete Inhalte übernehmen die Version; bearbeitete Inhalte,
+      Lernstand, Aussetzung, Markierung und Stapelplatz bleiben. Vom Autor
+      entfernte Inhalte bleiben lernbar, werden gekennzeichnet und lassen
+      sich gesammelt löschen; vom Empfänger gelöschte kommen nie zurück.
+      Varianten folgen dem Autor, außer selbst erzeugte oder bearbeitete.
+      Nachweis: Modultests je Regel und ein E2E über zwei Versionen.
+
 ## Später
 
 ### KI
@@ -170,8 +215,8 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
 - Native App nach ADR-036.
 - Serverseitiger APKG-Import, falls Import auf Mobilgeräten nötig wird.
 - AMBOSS-Tooltips nur über eine offizielle Kooperation oder API.
-- Community-Modus planen; Lernmengen und Lerndaten anderer bleiben unsichtbar
-  (Agenda 6.2, 6.4).
+- Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit
+  Suche und Moderation; Änderungsvorschläge an den Autor.
 
 ### Oberfläche
 

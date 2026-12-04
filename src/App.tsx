@@ -36,7 +36,7 @@ import { ActionDialog, EmptyState, SoftPanel } from "./ui/coreUi.tsx";
 import { ActionButton } from "./ui/actionUi.tsx";
 import { CoreCheckbox } from "./ui/formControls.tsx";
 import { CoreWordmark } from "./ui/CoreWordmark.tsx";
-import { useSuccessToast } from "./ui/feedbackUi.tsx";
+import { useToast } from "./ui/feedbackUi.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "./ui/noteLayoutContext.ts";
 import { ShellBackContext, type ShellBack } from "./ui/shellBack.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
@@ -96,7 +96,7 @@ export function App() {
 function AppContent() {
   const workspaceStore = useWorkspaceStore();
   const navigationItems = React.useMemo(() => menu.listNavigationItems(), []);
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const account = useAccountWorkspace({
     opened(boot) {
       workspaceStore.clear();
@@ -230,7 +230,7 @@ function AppContent() {
   const importSession = useImportSession(importCommands, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine) && Boolean(supabase), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
   const flagNamesKey = state?.profile.uiPreferences.flagNames.join("\n") ?? "";
   const cardEditorServices = React.useMemo(() => cardCommands?.createCardEditorServices(flagNamesKey.split("\n"), openSettings) ?? null, [cardCommands, flagNamesKey, openSettings]);
-  const variantBatch = useCardVariantBatch({ cards: workspaceHydrationService, store: workspaceStore, generate: (...args) => cardCommands!.generateDeckCardVariant(...args), onToast: setSuccessToast });
+  const variantBatch = useCardVariantBatch({ cards: workspaceHydrationService, store: workspaceStore, generate: (...args) => cardCommands!.generateDeckCardVariant(...args), onToast: showToast });
 
   // Preloading pauses while a sync runs; following the store directly spares the app a render per status.
   React.useEffect(() => {

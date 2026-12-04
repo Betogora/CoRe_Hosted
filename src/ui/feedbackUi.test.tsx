@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StatusMessage, SuccessToast } from "./feedbackUi.tsx";
+import { StatusMessage, Toast } from "./feedbackUi.tsx";
 
 test("StatusMessage maps every tone and keeps color-independent visible content", () => {
   for (const tone of ["info", "success", "warning", "error"] as const) {
@@ -22,27 +22,32 @@ test("StatusMessage owns polite and assertive announcement semantics", () => {
   assert.doesNotMatch(assertive, /aria-live=/);
 });
 
-test("SuccessToast renders a success announcement with a dismiss action", () => {
-  const markup = renderToStaticMarkup(<SuccessToast onDismiss={() => undefined}>Stapel erfolgreich angelegt.</SuccessToast>);
+test("Toast announces success politely and lasts briefly without an action", () => {
+  const markup = renderToStaticMarkup(<Toast onDismiss={() => undefined}>Stapel angelegt.</Toast>);
 
-  assert.match(markup, /data-success-toast-region="true"/);
-  assert.match(markup, /data-appearance="success"/);
-  assert.match(markup, /core-status-success/);
+  assert.match(markup, /data-toast-region="true"/);
+  assert.match(markup, /data-tone="success"/);
+  assert.match(markup, /data-duration="short"/);
   assert.match(markup, /role="status"/);
-  assert.match(markup, /aria-label="Erfolgsmeldung schließen"/);
-  assert.match(markup, /Stapel erfolgreich angelegt\./);
+  assert.match(markup, /aria-label="Meldung schließen"/);
+  assert.match(markup, /Stapel angelegt\./);
 });
 
-test("SuccessToast can keep a completed settings save visually neutral", () => {
-  const markup = renderToStaticMarkup(<SuccessToast appearance="neutral" onDismiss={() => undefined}>Einstellungen wurden gespeichert.</SuccessToast>);
+test("Toast keeps an error until it is closed and announces it as an alert", () => {
+  const markup = renderToStaticMarkup(<Toast tone="error" onDismiss={() => undefined}>Rückgängig fehlgeschlagen.</Toast>);
 
-  assert.match(markup, /data-appearance="neutral"/);
-  assert.match(markup, /core-status-success/);
-  assert.match(markup, /role="status"/);
+  assert.match(markup, /data-tone="error"/);
+  assert.match(markup, /data-duration="until-closed"/);
+  assert.match(markup, /role="alert"/);
+  assert.doesNotMatch(markup, /aria-live=/);
 });
 
-test("SuccessToast offers an undo action next to the dismiss control", () => {
-  const markup = renderToStaticMarkup(<SuccessToast onDismiss={() => undefined} action={{ label: "Rückgängig", onAction: () => undefined }}>Karte verschoben.</SuccessToast>);
-  assert.match(markup, /core-action-secondary[^>]*><svg[\s\S]*?<span>Rückgängig<\/span>/);
-  assert.match(markup, /aria-label="Erfolgsmeldung schließen"/);
+test("Toast offers undo with its icon and other actions without it", () => {
+  const undo = renderToStaticMarkup(<Toast onDismiss={() => undefined} undo={() => undefined}>Karte verschoben.</Toast>);
+  assert.match(undo, /data-duration="long"/);
+  assert.match(undo, /class="core-toast-action[^"]*"><svg[\s\S]*?<\/svg>Rückgängig<\/button>/);
+
+  const action = renderToStaticMarkup(<Toast tone="info" onDismiss={() => undefined} action={{ label: "Bearbeiten", onAction: () => undefined }}>Lernbremse erreicht.</Toast>);
+  assert.match(action, /data-tone="info"/);
+  assert.match(action, /class="core-toast-action[^"]*">Bearbeiten<\/button>/);
 });

@@ -462,7 +462,7 @@ test("learning rows activate directly while expand and settings remain independe
   await expect(deckNameInput).toBeFocused();
   await expect(deckNameInput).toHaveValue("");
   await expect(parentSelect).toContainText("Welt-Hauptstädte / Europa");
-  await expect(page.getByText("Unterstapel „Europa Ergänzung“ wurde erfolgreich angelegt.")).toBeVisible();
+  await expect(page.getByText("Unterstapel „Europa Ergänzung“ angelegt.")).toBeVisible();
 
   await rootRow.getByRole("button", { name: "Unterstapel von Welt-Hauptstädte ausblenden" }).click();
   await expect(europeRow).toBeHidden();
@@ -581,7 +581,7 @@ test("deck presentation form saves name, icon and color together", async ({ page
   await expect(saveBar).toBeVisible();
   await saveButton.click();
   await expect(saveBar).toHaveCount(0);
-  await expect(page.getByText("Stapeleinstellungen wurden für den Stapel gespeichert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Für „Europa kompakt“ gespeichert.", { exact: true })).toBeVisible();
   await expect(page.getByTestId("deck-settings-title-name")).toHaveText("Europa kompakt");
   await expect(page.getByTestId("deck-settings-title-name")).toHaveCount(1);
   for (const viewport of [

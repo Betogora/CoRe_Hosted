@@ -1,10 +1,10 @@
 import React from "react";
 import { createEmptyApkgImportSession, disposeApkgImportPreview, hasVisibleApkgImportSession, type ApkgImportSession } from "./apkgImportSession.ts";
 import type { ImportCommands } from "./importCommands.ts";
-import { useSuccessToast } from "./ui/feedbackUi.tsx";
+import { useToast } from "./ui/feedbackUi.tsx";
 
 export function useImportSession(commands: ImportCommands | null, accountId: string | null, retranslationReady: boolean, openImport: () => void) {
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const [session, setSessionState] = React.useState<ApkgImportSession>(() => createEmptyApkgImportSession());
   const sessionRef = React.useRef(session);
   const accountIdRef = React.useRef<string | null>(null);
@@ -49,10 +49,10 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
     let active = true;
     void commands.getInterruptedImport().then((interrupted) => {
       if (!active || !interrupted) return;
-      setSuccessToast(`Der Import von „${interrupted.fileName}“ wurde unterbrochen.`, { appearance: "neutral", action: { label: "Fortsetzen", onAction: openImport } });
+      showToast(`Import von „${interrupted.fileName}“ unterbrochen.`, { tone: "info", action: { label: "Fortsetzen", onAction: openImport } });
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [commands, openImport, setSuccessToast]);
+  }, [commands, openImport, showToast]);
 
   React.useEffect(() => {
     if (!session.isParsing) return undefined;
@@ -67,11 +67,11 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
     void commands.retranslate()
       .then((count) => {
         if (!active || count === 0) return;
-        setSuccessToast(`${count.toLocaleString("de-DE")} ${count === 1 ? "Inhalt" : "Inhalte"} mit verbesserter Darstellung aktualisiert.`);
+        showToast(`${count.toLocaleString("de-DE")} ${count === 1 ? "Inhalt" : "Inhalte"} mit verbesserter Darstellung aktualisiert.`, { tone: "info" });
       })
       .catch(() => undefined);
     return () => { active = false; };
-  }, [commands, retranslationReady, setSuccessToast]);
+  }, [commands, retranslationReady, showToast]);
 
   return {
     session,

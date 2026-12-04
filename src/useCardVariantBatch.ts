@@ -6,6 +6,7 @@ import { collectDeckTreeIds } from "./coreWorkspace.ts";
 import { DEFAULT_CARD_TABLE_SORT } from "./libraryModel.ts";
 import { catalogEntryFromCard, type CardCatalogEntry } from "./workspaceReplica.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
+import type { ToastTone } from "./ui/feedbackUi.tsx";
 
 interface BatchCardSource {
   queryCardPage(request: { deckId: string; deckIds: readonly string[]; query: string; page: number; pageSize: number; sort: typeof DEFAULT_CARD_TABLE_SORT }): Promise<{ items: CardCatalogEntry[]; hasMore: boolean; totalCount?: number; limitedToLocalCatalog?: boolean }>;
@@ -27,7 +28,7 @@ export function useCardVariantBatch({ cards, store, generate, onToast }: {
   cards: BatchCardSource | null;
   store: Pick<WorkspaceStore, "get">;
   generate: (deckId: string, cardId: string, mode: CardVariantBatchMode) => Promise<unknown>;
-  onToast: (message: string, options?: { appearance?: "success" | "neutral" }) => void;
+  onToast: (message: string, options?: { tone?: ToastTone }) => void;
 }) {
   const [view, setView] = React.useState<CardVariantBatchView | null>(null);
   const controllerRef = React.useRef<AbortController | null>(null);
@@ -77,7 +78,7 @@ export function useCardVariantBatch({ cards, store, generate, onToast }: {
         return;
       }
       setView(null);
-      onToast(summary.message, { appearance: result.created > 0 && !result.stopped ? "success" : "neutral" });
+      onToast(summary.message, { tone: result.created > 0 && !result.stopped ? "success" : "info" });
     }, (error: unknown) => {
       setView((current) => current && { ...current, outcome: error instanceof Error ? error.message : "Die Karten konnten nicht geladen werden." });
     }).finally(() => {

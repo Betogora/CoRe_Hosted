@@ -1746,9 +1746,6 @@ video {
 .z-\[60\] {
   z-index: 60;
 }
-.z-\[65\] {
-  z-index: 65;
-}
 .z-\[70\] {
   z-index: 70;
 }
@@ -1760,6 +1757,9 @@ video {
 }
 .z-\[90\] {
   z-index: 90;
+}
+.z-\[95\] {
+  z-index: 95;
 }
 .order-last {
   order: 9999;
@@ -1926,6 +1926,9 @@ video {
 }
 .mt-\[0\.2em\] {
   margin-top: 0.2em;
+}
+.mt-\[calc\(\(var\(--core-button-height\)-1\.125rem\)\/2\)\] {
+  margin-top: calc((var(--core-button-height) - 1.125rem) / 2);
 }
 .mt-px {
   margin-top: 1px;
@@ -2694,9 +2697,6 @@ video {
 .items-end {
   align-items: flex-end;
 }
-.\!items-center {
-  align-items: center !important;
-}
 .items-center {
   align-items: center;
 }
@@ -3156,6 +3156,10 @@ video {
   padding-top: 2rem;
   padding-bottom: 2rem;
 }
+.py-\[calc\(\(var\(--core-button-height\)-var\(--core-leading-body\)\)\/2\)\] {
+  padding-top: calc((var(--core-button-height) - var(--core-leading-body)) / 2);
+  padding-bottom: calc((var(--core-button-height) - var(--core-leading-body)) / 2);
+}
 .\!pl-10 {
   padding-left: 2.5rem !important;
 }
@@ -3216,6 +3220,9 @@ video {
 .pl-3 {
   padding-left: 0.75rem;
 }
+.pl-3\.5 {
+  padding-left: 0.875rem;
+}
 .pl-4 {
   padding-left: 1rem;
 }
@@ -3248,9 +3255,6 @@ video {
 }
 .pr-14 {
   padding-right: 3.5rem;
-}
-.pr-2 {
-  padding-right: 0.5rem;
 }
 .pr-3 {
   padding-right: 0.75rem;
@@ -4715,7 +4719,7 @@ button.core-steps-step:disabled {
   .core-tabs-tab { transition: none; }
 }
 
-@keyframes core-success-toast-dismiss {
+@keyframes core-toast-dismiss {
   from {
     opacity: 1;
     transform: translateY(0);
@@ -4727,25 +4731,107 @@ button.core-steps-step:disabled {
   }
 }
 
-.core-success-toast {
-  animation: core-success-toast-dismiss 200ms ease-out 10s forwards;
+.core-toast {
+  --toast-bg: color-mix(in srgb, var(--core-success) 78%, #000);
+  --toast-fg: #fff;
+  border: 0;
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  touch-action: pan-y;
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
+  cursor: grab;
+  transition: transform 200ms ease-out, opacity 200ms ease-out;
 }
 
-.core-success-toast:hover,
-.core-success-toast:focus-within,
-body:has([aria-modal="true"]) .core-success-toast {
+.core-toast[data-tone="info"] {
+  --toast-bg: var(--core-brand-primary);
+  --toast-fg: var(--core-text-on-accent);
+}
+
+.core-toast[data-tone="error"] {
+  --toast-bg: color-mix(in srgb, var(--core-danger) 90%, #000);
+}
+
+[data-core-theme="dark"] .core-toast {
+  --toast-fg: var(--core-text-on-accent);
+}
+
+[data-core-theme="dark"] .core-toast[data-tone="success"] {
+  --toast-bg: var(--core-success);
+}
+
+[data-core-theme="dark"] .core-toast[data-tone="info"] {
+  --toast-bg: color-mix(in srgb, var(--core-brand-primary) 84%, #fff);
+}
+
+[data-core-theme="dark"] .core-toast[data-tone="error"] {
+  --toast-bg: color-mix(in srgb, var(--core-danger) 84%, #fff);
+}
+
+.core-toast[data-duration="short"] {
+  animation: core-toast-dismiss 200ms ease-out 6s forwards;
+}
+
+.core-toast[data-duration="long"] {
+  animation: core-toast-dismiss 200ms ease-out 10s forwards;
+}
+
+/* A toast with an action outlasts open dialogs: their focus trap keeps the keyboard away from it until they close. */
+.core-toast:hover,
+.core-toast:focus-within,
+.core-toast[data-swiping],
+body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   animation-play-state: paused;
 }
 
-.core-success-toast,
-.core-success-toast[data-appearance="neutral"] {
-  border-color: var(--core-border);
-  background: var(--core-surface-raised);
-  color: var(--core-text);
+@media (min-width: 640px) {
+  body:has([aria-modal="true"]) .core-toast {
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
 }
 
-.core-success-toast[data-appearance="neutral"] > svg {
-  color: var(--core-text-muted);
+.core-toast[data-swiping] {
+  cursor: grabbing;
+  transition: none;
+}
+
+.core-toast[data-leaving] {
+  animation: none;
+}
+
+.core-toast-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--core-space-xs);
+  min-height: var(--core-button-height);
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: var(--core-radius-inset);
+  background: color-mix(in srgb, var(--toast-fg) 18%, transparent);
+  color: var(--toast-fg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.core-toast-action:hover {
+  background: color-mix(in srgb, var(--toast-fg) 28%, transparent);
+}
+
+.core-toast .core-close-button {
+  border-radius: var(--core-radius-inset);
+}
+
+.core-toast .core-close-button:not(:disabled) {
+  color: var(--toast-fg);
+}
+
+.core-toast .core-close-button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--toast-fg) 14%, transparent);
 }
 
 .core-file-drop[data-drop-state="idle"]:hover {
@@ -7779,6 +7865,10 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     order: 9999;
   }
 
+  .max-sm\:mb-1 {
+    margin-bottom: 0.25rem;
+  }
+
   .max-sm\:hidden {
     display: none;
   }
@@ -7797,10 +7887,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 
   .max-sm\:flex-wrap {
     flex-wrap: wrap;
-  }
-
-  .max-sm\:\!items-start {
-    align-items: flex-start !important;
   }
 
   .max-sm\:gap-0 {
@@ -8661,9 +8747,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .\[\&\>svg\]\:z-\[1\]>svg {
   z-index: 1;
 }
-.\[\&\>svg\]\:\!mt-0>svg {
-  margin-top: 0px !important;
-}
 .\[\&\>svg\]\:size-\[15px\]>svg {
   width: 15px;
   height: 15px;
@@ -8673,12 +8756,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 .hover\:\[\&\>svg\]\:text-core-action>svg:hover {
   color: var(--core-action-primary);
-}
-@media not all and (min-width: 640px) {
-
-  .max-sm\:\[\&\>svg\]\:\!mt-3>svg {
-    margin-top: 0.75rem !important;
-  }
 }
 @media (min-width: 768px) {
 

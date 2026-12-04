@@ -8,7 +8,7 @@ import { NoteCardContent } from "../ui/NoteCardContent.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "../ui/noteLayoutContext.ts";
 import { CoreTag, SoftPanel, StatTile } from "../ui/coreUi.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
-import { useSuccessToast } from "../ui/feedbackUi.tsx";
+import { useToast } from "../ui/feedbackUi.tsx";
 import { isTextImportFile } from "../textImport.ts";
 import { formatBytes } from "./screenConstants.ts";
 
@@ -122,7 +122,7 @@ function NotetypeReport({ report }: { report: ApkgTranslationReport }) {
 
 export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionCurrent, onResetSession, onCompleted, onTextFile, interruptedImport = null }: ApkgImportPanelProps) {
   const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const { selectedFile, job, preview, isParsing, completion, phaseProgress } = session;
   const sessionVersion = session.version;
   const sampleUrlsBySha1 = useSampleMediaUrls(preview?.sampleMedia ?? EMPTY_MEDIA);
@@ -226,10 +226,10 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
       const { rootDeck, createdCount, keptLocalEdits, olderInPackage, missingInPackage, cloudTask, mediaTask } = result;
       // The cards are learnable now; cloud confirmation and media upload continue in the background, and a failure
       // there still reaches the learner after the screen moved on.
-      cloudTask.subscribe((cloudResult) => { if (cloudResult.status === "blocked") setSuccessToast(cloudResult.message, { appearance: "neutral" }); });
+      cloudTask.subscribe((cloudResult) => { if (cloudResult.status === "blocked") showToast(cloudResult.message, { tone: "error" }); });
       void mediaTask?.result.then(
-        (mediaResult) => { if (mediaResult.status !== "cloud-ready") setSuccessToast(mediaResult.message, { appearance: "neutral" }); },
-        () => { if (cloudTask.status !== "blocked") setSuccessToast("Die Medien sind auf diesem Gerät gespeichert; ihr Upload wird später wiederholt.", { appearance: "neutral" }); },
+        (mediaResult) => { if (mediaResult.status !== "cloud-ready") showToast(mediaResult.message, { tone: mediaResult.status === "local-pending" || mediaResult.status === "paused" ? "info" : "error" }); },
+        () => { if (cloudTask.status !== "blocked") showToast("Die Medien sind auf diesem Gerät gespeichert; ihr Upload wird später wiederholt.", { tone: "info" }); },
       );
       updateSession((current) => ({
         ...current,

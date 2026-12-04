@@ -152,14 +152,14 @@ test("[Vertrag: Stapelinhalte] Flächeneinstieg, Vorschautabs und gemeinsamer Ed
   await page.reload();
   await page.getByRole("textbox", { name: "Feld Vorderseite", exact: true }).fill("Geändert im Stapel");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByText("Karte wurde erfolgreich gespeichert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Karte gespeichert.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Detailansicht schließen", exact: true }).click();
   await expect(page).toHaveURL(`/kartenstapel?deck=${DECK_IDS.childB}&content=1&tab=cards`);
   await page.goto(`/kartenstapel?deck=${DECK_IDS.childB}&card=${CARD_IDS.b1}&cardTab=content`);
   await expect(page.getByRole("textbox", { name: "Feld Vorderseite", exact: true })).toContainText("Geändert im Stapel");
   await page.getByRole("textbox", { name: "Feld Rückseite", exact: true }).fill("Geändert in Gesamtverwaltung");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByText("Karte wurde erfolgreich gespeichert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Karte gespeichert.", { exact: true })).toBeVisible();
   await page.goto(`/kartenstapel?deck=${DECK_IDS.childB}&card=${CARD_IDS.b1}&cardTab=content&content=1`);
   await expect(page.getByRole("textbox", { name: "Feld Rückseite", exact: true })).toContainText("Geändert in Gesamtverwaltung");
   await page.goto("/lernen");
@@ -184,7 +184,7 @@ test("[Vertrag: Stapelinhalte] Elternstapel zeigt Unterkarten und erhält den In
   await page.reload();
   await page.getByRole("textbox", { name: "Feld Vorderseite", exact: true }).fill("Unterkarte im Hauptstapel geändert");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByText("Karte wurde erfolgreich gespeichert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Karte gespeichert.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Detailansicht schließen", exact: true }).click();
   await expect(page).toHaveURL(`/kartenstapel?deck=${DECK_IDS.rootB}&content=1&tab=cards`);
   await expect(page.getByTestId(`deck-card-${CARD_IDS.b1}`)).toContainText("Unterkarte im Hauptstapel geändert");
@@ -419,8 +419,7 @@ test("[Vertrag: Kartenverwaltung] Aussetzen aktualisiert die Kartenzeile ohne Ed
   });
   expect(detailWasRemoved).toBe(false);
 
-  // The toast lies below the editor, so the editor closes first.
-  const toast = page.locator('[data-success-toast-region="true"]');
+  const toast = page.locator('[data-toast-region="true"]');
   await expect(toast).toContainText("Karte reaktiviert.");
   await detail.getByRole("button", { name: "Detailansicht schließen" }).click();
   await toast.getByRole("button", { name: "Rückgängig" }).click();
@@ -599,7 +598,7 @@ test("[Vertrag: Review-Stapeleinstellungen] gespeicherte Lernschritte gelten sof
   await openSettingsArea(dialog, "scheduler");
   await dialog.getByRole("group", { name: "Lernschritte" }).getByRole("button", { name: "Länger", exact: true }).click();
   await page.getByTestId("settings-save-bar").getByRole("button", { name: "Stapel und Unterstapel speichern" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Stapeleinstellungen wurden für den Stapel und alle Unterstapel gespeichert." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Für „Bereich A“ und Unterstapel gespeichert." })).toBeVisible();
   await dialog.getByRole("button", { name: "Stapeleinstellungen schließen" }).click();
 
   await expect(page.getByRole("button", { name: "Bewertung Gut: 15 min" })).toBeVisible();

@@ -177,7 +177,7 @@ export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
   for (const name of groups.keys()) {
     if (!components.some((component) => component.name === name)) throw new Error(`Katalogeintrag ${name} besitzt keine exportierte UI-Komponente.`);
     // Toast und Kontextprovider erscheinen über ihre tatsächlichen Verbraucher.
-    if (name !== "SuccessToast" && !new RegExp(`<${name}(?:[\\s/>]|\\b)`).test(demoSource)) throw new Error(`Sichtbare Demo für ${name} fehlt.`);
+    if (name !== "Toast" && !new RegExp(`<${name}(?:[\\s/>]|\\b)`).test(demoSource)) throw new Error(`Sichtbare Demo für ${name} fehlt.`);
   }
   const tokens = new Map<string, CatalogData["tokens"][number]>();
   const classes = new Set<string>();

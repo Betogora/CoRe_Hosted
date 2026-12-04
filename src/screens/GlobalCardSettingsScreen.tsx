@@ -13,7 +13,7 @@ import { FlagIcon, flagName } from "../ui/flagUi.tsx";
 import { InfoHint } from "../ui/InfoHint.tsx";
 import { normalizeFlagNames } from "../uiPreferences.ts";
 import { CoreNumberField } from "../ui/CoreNumberField.tsx";
-import { useSuccessToast } from "../ui/feedbackUi.tsx";
+import { useToast } from "../ui/feedbackUi.tsx";
 import { CoreRadio } from "../ui/formControls.tsx";
 import { LearningSettingsPanel } from "../ui/LearningSettingsPanel.tsx";
 import { PomodoroTimerControl } from "../ui/pomodoroTimerUi.tsx";
@@ -75,7 +75,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, t
   const [baseline, setBaseline] = React.useState<GlobalCardSettingsDraft>(persistedDraft);
   const [draft, setDraft] = React.useState<GlobalCardSettingsDraft>(persistedDraft);
   const [errorMessage, setErrorMessage] = React.useState("");
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
 
   React.useEffect(() => {
     setDraft((current) => rebaseSettingsDraft(current, baseline, persistedDraft));
@@ -98,15 +98,15 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, t
       setBaseline(normalized);
       setDraft(normalized);
       setErrorMessage("");
-      setSuccessToast(scope === "all-decks"
-        ? "Lerneinstellungen wurden auf alle Stapel angewandt und als Standard gespeichert."
-        : "Lerneinstellungen wurden als Standard für neue Stapel gespeichert.", { appearance: "neutral" });
+      showToast(scope === "all-decks"
+        ? "Auf alle Stapel angewandt und als Standard gespeichert."
+        : "Als Standard für neue Stapel gespeichert.");
       return "saved";
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Lerneinstellungen konnten nicht gespeichert werden.");
       return "failed";
     }
-  }, [draft, onSaveSettings, setSuccessToast]);
+  }, [draft, onSaveSettings, showToast]);
 
   const saveDraftRef = React.useRef(saveDraft);
   saveDraftRef.current = saveDraft;

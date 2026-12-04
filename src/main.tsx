@@ -5,7 +5,7 @@ import { AppErrorBoundary } from "./AppErrorBoundary.tsx";
 import { markAppStarted, markServiceWorkerContext } from "./appPerformance.ts";
 import { initializeCoreTheme } from "./coreTheme.ts";
 import { registerAppModuleLoadErrors, registerCoreServiceWorker } from "./pwa.ts";
-import { SuccessToastProvider } from "./ui/feedbackUi.tsx";
+import { ToastProvider } from "./ui/feedbackUi.tsx";
 import { CoreTooltipProvider } from "./ui/tooltipUi.tsx";
 import "./styles.css";
 import "./ui/brainMascot.css";
@@ -33,9 +33,9 @@ if (!rootElement) throw new Error("CoRe-Rootelement fehlt.");
 createRoot(rootElement).render(
   <AppErrorBoundary>
     <CoreTooltipProvider>
-      <SuccessToastProvider>
+      <ToastProvider>
         <ApplicationRoot />
-      </SuccessToastProvider>
+      </ToastProvider>
     </CoreTooltipProvider>
   </AppErrorBoundary>,
 );
