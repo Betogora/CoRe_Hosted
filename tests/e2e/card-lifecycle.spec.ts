@@ -657,17 +657,11 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
     await page.getByRole("button", { name: "Tags verwalten" }).click();
     return page.getByRole("dialog", { name: "Tags verwalten" });
   };
-  // Online the directory comes from the cloud, so a fresh tag shows once it is synchronized.
-  let manager = page.getByRole("dialog", { name: "Tags verwalten" });
-  await expect(async () => {
-    manager = await openTagManager();
-    const row = manager.locator('li[data-tag="Duplikat"]');
-    if (!await row.isVisible()) {
-      await manager.getByRole("button", { name: "Schließen" }).click();
-      throw new Error("Tag noch nicht synchronisiert");
-    }
-    await expect(row).toContainText("1 Inhalt");
-  }).toPass({ timeout: 20_000 });
+  // Online the directory comes from the cloud, so a fresh tag shows once it is synchronized. Reopening the
+  // manager would cancel the directory load in flight, so it opens once and waits for that load.
+  await expect(page.locator('[data-navigation-utilities="true"][data-sync-status="saved"]').first()).toBeAttached({ timeout: 20_000 });
+  let manager = await openTagManager();
+  await expect(manager.locator('li[data-tag="Duplikat"]')).toContainText("1 Inhalt", { timeout: 20_000 });
   await manager.getByRole("button", { name: "Duplikat umbenennen" }).click();
   await manager.getByRole("textbox", { name: "Neuer Name für Duplikat" }).fill("Geo::Doppelt");
   await manager.getByRole("button", { name: "Umbenennen", exact: true }).click();
