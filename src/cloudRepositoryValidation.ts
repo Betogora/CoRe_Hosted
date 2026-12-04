@@ -305,6 +305,15 @@ export function validateAccountRows(table: AccountTable, input: unknown): Accoun
   return parseRows(accountRowSchemas[table] as v.GenericSchema<unknown, AccountRow>, input, `Cloud-Daten für ${table} hatten ein ungültiges Format.`);
 }
 
+// Postgres returns `+00:00` offsets, local writes `toISOString()`; one instant must keep one spelling in the model.
+function isoTimestamp(value: unknown): string {
+  return new Date(String(value)).toISOString();
+}
+
+function nullableIsoTimestamp(value: unknown): string | null {
+  return value == null ? null : isoTimestamp(value);
+}
+
 function syncMetadata(row: AccountRow) {
   return {
     createdAt: String(row.created_at),
@@ -355,16 +364,16 @@ export function cardFromRow(row: AccountRow, variants: CardVariant[] = []): Card
   const study = cardStudyFromReviewState(createReviewState({
     ...(row.study_extra as Record<string, unknown>),
     state: row.state,
-    dueAt: row.due_at,
+    dueAt: isoTimestamp(row.due_at),
     stability: row.stability,
     difficulty: row.difficulty,
     reps: row.reps,
     lapses: row.lapses,
     intervalDays: row.interval_days,
     learningStepIndex: row.learning_step_index,
-    lastReviewedAt: row.last_reviewed_at,
+    lastReviewedAt: nullableIsoTimestamp(row.last_reviewed_at),
     lastRating: row.last_rating,
-    leechedAt: row.leeched_at ?? null,
+    leechedAt: nullableIsoTimestamp(row.leeched_at),
     sourceSchedulerData: row.source_scheduler ?? null,
   }));
   return {
@@ -622,14 +631,14 @@ export function validateCardStudyStateRows(input: unknown): CardStudySnapshot[] 
     status: row.status,
     study: {
       state: row.state,
-      dueAt: row.due_at,
+      dueAt: isoTimestamp(row.due_at),
       stability: row.stability,
       difficulty: row.difficulty,
       reps: row.reps,
       lapses: row.lapses,
       intervalDays: row.interval_days,
       learningStepIndex: row.learning_step_index,
-      lastReviewedAt: row.last_reviewed_at,
+      lastReviewedAt: nullableIsoTimestamp(row.last_reviewed_at),
       lastRating: row.last_rating,
     },
     studyRevision: row.study_revision,
