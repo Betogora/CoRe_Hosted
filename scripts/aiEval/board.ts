@@ -19,7 +19,10 @@ const FIELD_LABELS: Record<string, string> = {
   vorderseite: "Vorderseite", rueckseite: "Rückseite", lueckentext: "Lückentext", loesung: "Lösung", frage: "Frage", art: "Art", optionen: "Optionen",
   vorhandene_varianten: "Vorhandene Varianten", modus: "Modus", zusatz: "Zusatz", verlauf: "Verlauf", antwort: "Antwort", referenz: "Referenz",
 };
-const MODES: Record<string, string> = { explain: "Erklären", example: "Beispiel", question: "Eigene Frage" };
+const VALUE_LABELS: Record<string, Record<string, string>> = {
+  modus: { explain: "Erklären", example: "Beispiel", question: "Eigene Frage" },
+  art: { single: "Single Choice", multiple: "Multiple Choice", kprim: "Kprim" },
+};
 
 /** `repetitions` nennt alle Wiederholungen mit genau dieser Ausgabe. */
 export type BoardOutput = { repetitions: number[]; fields: Record<string, string> };
@@ -72,7 +75,7 @@ export function parseBoardResult(board: Board, value: unknown): BoardResult {
 const letter = (index: number) => String.fromCharCode(65 + index);
 const percent = (part: number, whole: number) => `**${whole ? Math.round(part / whole * 100) : 0} %** (${part} von ${whole})`;
 const quote = (text: string) => text.split("\n").map((line) => `> ${line}`).join("\n");
-const fields = (values: Record<string, string>) => Object.entries(values).map(([key, value]) => `- ${FIELD_LABELS[key] ?? key}: ${key === "modus" ? MODES[value] ?? value : value.includes("\n") ? `\n${quote(value)}` : value}`).join("\n");
+const fields = (values: Record<string, string>) => Object.entries(values).map(([key, value]) => `- ${FIELD_LABELS[key] ?? key}: ${VALUE_LABELS[key]?.[value] ?? (value.includes("\n") ? `\n${quote(value)}` : value)}`).join("\n");
 
 export const boardRunKey = (decision: Pick<BoardDecision, "requestType" | "run">) => `${decision.requestType}/${decision.run}`;
 
@@ -232,7 +235,7 @@ function answer(d) {
 }
 function done(d) { var a = state.answers[d.id]; return !!a && a.outputs.every(function (o) { return o.rating; }); }
 function fieldHtml(key, value, same, lead) {
-  var shown = key === "modus" ? (DATA.modes[value] || value) : value;
+  var shown = (DATA.values[key] || {})[value] || value;
   return '<div class="field"><div class="name">' + esc(DATA.labels[key] || key) + '</div>' + (same ? '<div class="same">wie Eingabe</div>' : '<div class="value' + (lead && value.length <= 160 ? " lead" : "") + '">' + esc(shown) + '</div>') + '</div>';
 }
 function title(d) {
@@ -351,7 +354,7 @@ render();
 `;
 
 export function renderBoardPage(board: Board) {
-  const data = { board, ratings: BOARD_RATINGS, tags: TAGS, labels: FIELD_LABELS, modes: MODES, types: Object.fromEntries(REQUEST_TYPES.map((type) => [type.id, type.label])) };
+  const data = { board, ratings: BOARD_RATINGS, tags: TAGS, labels: FIELD_LABELS, values: VALUE_LABELS, types: Object.fromEntries(REQUEST_TYPES.map((type) => [type.id, type.label])) };
   // Escaping "<" keeps "</script>" inside card text from ending the data block.
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return `<!doctype html>
