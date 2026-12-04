@@ -7369,6 +7369,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 
 .core-command-bar {
+  position: relative;
   display: flex;
   align-items: center;
   padding: 3px;
@@ -7381,6 +7382,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 
 .core-command-tab {
+  position: relative;
   display: flex;
   height: var(--core-button-height);
   align-items: center;
@@ -7402,14 +7404,18 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   color: var(--core-action-primary);
 }
 
-.core-command-chevron {
-  margin-inline: -0.25rem -0.125rem;
-  color: var(--core-text-muted);
-  transition: rotate 150ms ease;
+.core-command-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--core-radius-round);
+  background: var(--core-selection-track);
+  pointer-events: none;
+  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1), width 800ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.core-command-tab[data-state="open"] .core-command-chevron {
-  rotate: 180deg;
+.core-command-bar[data-sliding="true"] > .core-command-tab[aria-current="page"] {
+  background: transparent;
 }
 
 /* While the create menu is open the bar squares its bottom and drops its bottom edge and shadow; the menu's sides
@@ -7592,21 +7598,12 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   background: var(--core-canvas);
 }
 
-.core-mobile-bottom-navigation::before {
-  content: "";
-  position: absolute;
-  inset: auto 0 100%;
-  height: 1.5rem;
-  pointer-events: none;
-  background: linear-gradient(to top, var(--core-canvas), transparent);
-}
-
 .core-mobile-bottom-row {
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   max-width: 30rem;
-  height: 3.5rem;
+  height: 3.125rem;
   margin-inline: auto;
 }
 
