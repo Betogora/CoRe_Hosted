@@ -3050,9 +3050,6 @@ video {
 .p-3 {
   padding: 0.75rem;
 }
-.p-3\.5 {
-  padding: 0.875rem;
-}
 .p-4 {
   padding: 1rem;
 }
@@ -3626,7 +3623,7 @@ video {
   --core-exam-on-color: #ffffff;
   --core-brand-primary: #003049;
   --core-brand-secondary: #c1dae7;
-  --core-brand-accent: #b95e00;
+  --core-brand-accent: #ef7d00;
   --core-brand-surface: #fcf1d7;
   --core-brand-fog: #dce3e7;
   --core-brand-ink: #1b2d3b;
@@ -3660,6 +3657,8 @@ video {
   --core-settings-save-border: var(--core-brand-secondary);
   --core-accent: var(--core-brand-accent);
   --core-accent-surface: #f7f0eb;
+  /* The accent and --core-warning look alike; categories next to each other use this darker orange instead. */
+  --core-accent-deep: #b95e00;
   --core-info: #2c7da0;
   --core-success: #079455;
   --core-warning: #dc8a06;
@@ -3720,7 +3719,7 @@ video {
   color-scheme: dark;
   --core-brand-primary: #4f93c4;
   --core-brand-secondary: #2b4a5e;
-  --core-brand-accent: #d07d41;
+  --core-brand-accent: #f5893a;
   --core-brand-surface: #4a3e25;
   --core-brand-fog: #2a333d;
   --core-brand-ink: #dbe4ea;
@@ -3750,6 +3749,7 @@ video {
   --core-settings-save-border: var(--core-brand-secondary);
   --core-accent: var(--core-brand-accent);
   --core-accent-surface: #382518;
+  --core-accent-deep: #d07d41;
   --core-info: #7ab8e3;
   --core-success: #3cc27a;
   --core-warning: #eaa23a;
@@ -5200,16 +5200,34 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--core-text) 30%, transparent), 0 0 0 2px var(--core-surface), 0 0 0 3px var(--core-border);
 }
 
-.core-color-swatch-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  justify-items: center;
+/* Wheel, line and dots keep one 14 px gap to each other and to the popover edge; the dot rows span exactly the wheel's width. */
+.core-color-picker-popover {
+  --core-color-swatch-step: 2.125rem;
+  padding: 0.875rem 0.875rem 0.4375rem;
 }
 
-/* Seven columns fit the picker only below the shared minimum button width. */
+.core-color-picker-wheel {
+  width: calc(var(--core-color-swatch-columns) * var(--core-color-swatch-step) - 0.875rem);
+}
+
+.core-color-swatch-section {
+  margin-top: 0.875rem;
+  border-top: var(--core-border-width) solid var(--core-border);
+  padding-top: 0.4375rem;
+}
+
+.core-color-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--core-color-swatch-columns), var(--core-color-swatch-step));
+  grid-auto-rows: var(--core-color-swatch-step);
+  margin-inline: calc((1.25rem - var(--core-color-swatch-step)) / 2);
+}
+
+/* Cells are smaller than the shared button; neighbouring buttons only share their hover margin. */
 .core-color-swatch-grid > .core-color-swatch {
   width: 100%;
   min-width: 0;
+  margin-block: calc((var(--core-color-swatch-step) - var(--core-button-height)) / 2);
 }
 
 .core-rich-text-tool {
@@ -6485,7 +6503,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 .core-statistics-poster[data-tone="lead"] { --poster-bg: var(--core-brand-primary); --poster-fg: var(--core-text-on-accent); --poster-max: 5rem; }
 .core-statistics-poster[data-tone="soft"] { --poster-bg: var(--core-brand-secondary); --poster-fg: var(--core-brand-ink); }
-.core-statistics-poster[data-tone="streak"] { --poster-bg: var(--core-accent); --poster-fg: #fff; }
+.core-statistics-poster[data-tone="streak"] { --poster-bg: var(--core-accent); --poster-fg: #111827; }
 [data-core-theme="dark"] .core-statistics-poster[data-tone="streak"] { --poster-bg: color-mix(in srgb, var(--core-accent) 82%, #000); }
 
 .core-statistics-poster-label {

@@ -4,7 +4,7 @@ import { colorContrast, normalizeColor } from "../colorMath.ts";
 import { getPomodoroTimerSnapshot, type PomodoroTimer } from "../pomodoroTimer.ts";
 
 const STUDY_TIMER_COLOR_STORAGE_KEY = "core.studyTimer.color.v1";
-const STUDY_TIMER_DEFAULT_COLOR = "#b95e00";
+const STUDY_TIMER_DEFAULT_COLOR = "#ef7d00";
 
 function readStoredTimerColor() {
   if (typeof window === "undefined") return STUDY_TIMER_DEFAULT_COLOR;
