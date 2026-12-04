@@ -101,6 +101,6 @@ export function ExamTopicOrder({ topics, disabled = false, onChange }: {
       </li>)}
     </ol>
     <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
-    {preview ? createPortal(<div aria-hidden="true" className="pointer-events-none fixed z-[75] flex min-h-control items-center gap-3 rounded-control border border-core-action bg-core-surface p-3 core-body text-core-text shadow-floating" style={{ left: preview.x, top: preview.y, width: preview.width }}><GripVertical size={16} className="shrink-0 text-core-muted" /><span className="min-w-0 break-words">{names.get(preview.id)}</span></div>, document.body) : null}
+    {preview ? createPortal(<div aria-hidden="true" data-drag-preview="true" className="pointer-events-none fixed z-[75] flex min-h-control items-center gap-3 rounded-control border border-core-action bg-core-surface p-3 core-body text-core-text shadow-floating" style={{ left: preview.x, top: preview.y, width: preview.width }}><GripVertical size={16} className="shrink-0 text-core-muted" /><span className="min-w-0 break-words">{names.get(preview.id)}</span></div>, document.body) : null}
   </details>;
 }

@@ -16,6 +16,7 @@ import { CoreCheckbox } from "../ui/formControls.tsx";
 import { SummaryDocumentEditor } from "./SummaryDocumentEditor.tsx";
 import { CoreSelect } from "../ui/selectUi.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
+import { useSaveShortcut } from "../ui/useSaveShortcut.ts";
 
 const SOURCE_MATERIAL = [{ value: "cards-and-source", label: "Karten und Quelle" }, { value: "source", label: "Nur Quelle" }] as const;
 
@@ -158,6 +159,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
     onDraftStateChange(dirty || busy ? { focus: focusCurrent, save: persist } : null);
     return () => onDraftStateChange(null);
   }, [dirty, busy, persist, onDraftStateChange]);
+  useSaveShortcut(view === "editor", dirty && !busy ? () => void persist() : null);
 
   React.useEffect(() => {
     if (!dirty) return;

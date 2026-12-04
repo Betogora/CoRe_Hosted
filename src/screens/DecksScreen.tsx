@@ -292,7 +292,7 @@ export function DecksScreen({
     listHitIds: onListHitCardIds && ((query, sort) => onListHitCardIds({ deckIds: hitScope, query, searchContext, sort })),
   });
   const [lastUndo, setLastUndo] = React.useState<(() => void) | null>(null);
-  const refocusKeyRow = useCardListKeys({ selection, canSelect, rows: hitList.rowsByIndex, undo: lastUndo });
+  const { refocusKeyRow, shortcutsDialog } = useCardListKeys({ selection, canSelect, rows: hitList.rowsByIndex, undo: lastUndo });
   const [runningBatch, setRunningBatch] = React.useState(false);
 
   const runSelectionAction = async (action: CardBatchAction, done: (cards: string) => string) => {
@@ -486,7 +486,7 @@ export function DecksScreen({
     }
     if (selectedCardLoading) {
       return (
-        <DialogFrame open size="l" title="Karte" testId="card-detail-dialog" className={cardEditorFrameClass()} closeLabel="Detailansicht schließen" onClose={closeDetail}>
+        <DialogFrame open size="l" title="Karte" testId="card-detail-dialog" className={cardEditorFrameClass()} closeLabel="Detailansicht schließen" historyEntry={false} onClose={closeDetail}>
           <div className="px-5 pt-5" data-testid="card-detail-loading">
             <div className="core-statistics-load-track" role="progressbar" aria-label="Karte wird geladen"><span aria-hidden="true" /></div>
           </div>
@@ -494,7 +494,7 @@ export function DecksScreen({
       );
     }
     return (
-      <DialogFrame open size="l" title="Karte" testId="card-detail-dialog" className={cardEditorFrameClass()} closeLabel="Detailansicht schließen" onClose={closeDetail}>
+      <DialogFrame open size="l" title="Karte" testId="card-detail-dialog" className={cardEditorFrameClass()} closeLabel="Detailansicht schließen" historyEntry={false} onClose={closeDetail}>
         <div className="grid flex-1 place-items-center p-6">
           {selectedDeckMissing ? (
             <EmptyState
@@ -616,7 +616,7 @@ export function DecksScreen({
         {deckStatus ? <p className={"core-body font-semibold " + (deckStatusType === "alert" ? "core-status-error" : "core-status-info")} role={deckStatusType}>{deckStatus}</p> : null}
       </div>
 
-      {deferredQuery.trim() ? <MatchingDecks groups={tableModel.groups.filter((group) => group.deckMatches)} onOpen={(deckId) => changeQuery(withCardSearchDeck(cardSearchTerms(query).join(" "), deckId))} /> : null}
+      {shortcutsDialog}{deferredQuery.trim() ? <MatchingDecks groups={tableModel.groups.filter((group) => group.deckMatches)} onOpen={(deckId) => changeQuery(withCardSearchDeck(cardSearchTerms(query).join(" "), deckId))} /> : null}
       <CardHitTable
         items={items}
         rowOf={rowOf}

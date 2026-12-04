@@ -19,15 +19,17 @@ export interface DialogFrameProps {
   returnFocusRef?: React.RefObject<HTMLElement | null>;
   /** Element that receives focus on opening; otherwise the close button. */
   startFocusRef?: React.RefObject<HTMLElement | null>;
+  /** False for a dialog whose route entry already lets Back close it. */
+  historyEntry?: boolean;
   testId?: string;
   className?: string;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   children: ReactNode;
 }
 
-export function DialogFrame({ open, title, subtitle, leading, actions, onClose, size = "m", tabs, footer, closeLabel = "Schließen", returnFocusRef, startFocusRef, testId, className, onKeyDown, children }: DialogFrameProps) {
+export function DialogFrame({ open, title, subtitle, leading, actions, onClose, size = "m", tabs, footer, closeLabel = "Schließen", returnFocusRef, startFocusRef, historyEntry, testId, className, onKeyDown, children }: DialogFrameProps) {
   const titleId = React.useId();
-  const { dialogRef, initialFocusRef } = useModalDialog({ open, onClose, returnFocusRef, startFocusRef, stopEscapePropagation: true });
+  const { dialogRef, initialFocusRef } = useModalDialog({ open, onClose, returnFocusRef, startFocusRef, stopEscapePropagation: true, historyEntry });
   if (!open) return null;
 
   const dialog = (

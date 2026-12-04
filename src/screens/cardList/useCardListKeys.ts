@@ -1,15 +1,25 @@
 import React from "react";
 import type { createCardTableRow } from "../../libraryModel.ts";
+import { MOD_KEY, ShortcutsDialog, type ShortcutGroup } from "../../ui/ShortcutsDialog.tsx";
 import { useStableCallback } from "../../ui/useStableCallback.ts";
-import type { CardSelectionRequest } from "./cardSelectionModel.ts";
+import { cardActionShortcuts } from "./CardSelectionBar.tsx";
+import { cardActionForKey } from "./cardSelectionModel.ts";
 import type { CardSelectionState } from "./useCardSelection.ts";
+
+const CARD_LIST_SHORTCUTS: ShortcutGroup[] = [
+  { title: "Liste", shortcuts: [[`/ oder ${MOD_KEY} + F`, "Suche"], ["↑ / ↓", "Zwischen Karten wechseln"], ["X", "Karte auswählen, mit ⇧ bis hierhin"], [`${MOD_KEY} + A`, "Alle Treffer auswählen"], ["Escape", "Auswahl aufheben"], [`${MOD_KEY} + Z`, "Rückgängig"], ["?", "Diese Übersicht"]] },
+  { title: "Karte oder Auswahl", shortcuts: cardActionShortcuts() },
+];
+
+/** The search field exists exactly while the card list shows. */
+const searchField = () => document.querySelector<HTMLInputElement>('input[aria-label="Karten durchsuchen"]');
 
 /**
  * Routes the card list's keys to the selection; returns what restores the focus once the action a key asked for ends,
- * on the row that asked, as soon as the reloaded list renders it.
+ * on the row that asked, as soon as the reloaded list renders it, and the shortcut overview `?` opens.
  */
 export function useCardListKeys({ selection, canSelect, rows, undo }: {
-  selection: Pick<CardSelectionState, "selecting" | "toggle" | "clear" | "requestAction">;
+  selection: Pick<CardSelectionState, "selecting" | "toggle" | "clear" | "requestAction" | "selectAllHits">;
   canSelect: boolean;
   rows: ReadonlyMap<number, ReturnType<typeof createCardTableRow>>;
   /** Undoes the last action with Ctrl+Z; null without one. */
@@ -17,6 +27,7 @@ export function useCardListKeys({ selection, canSelect, rows, undo }: {
 }) {
   const keyActionRowRef = React.useRef<string | null>(null);
   const [focusRowAfterAction, setFocusRowAfterAction] = React.useState<string | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   React.useEffect(() => {
     if (!focusRowAfterAction) return;
     const row = document.querySelector<HTMLElement>(`[data-testid="deck-card-${CSS.escape(focusRowAfterAction)}"]`);
@@ -27,18 +38,37 @@ export function useCardListKeys({ selection, canSelect, rows, undo }: {
   const handleListKey = useStableCallback((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.altKey) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
+    if (target?.closest('[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]') || document.querySelector('[aria-modal="true"]')) return;
+    const command = event.ctrlKey || event.metaKey ? event.key.toLowerCase() : null;
+    const search = searchField();
+    // Also from the search field itself, so the browser's page search never opens over the list.
+    if (command === "f" && !event.shiftKey && search) {
+      event.preventDefault();
+      search.focus();
+      search.select();
+      return;
+    }
     // Text entry keeps its keys; a checkbox (the header's or a row's) leaves Escape, `/` and undo to the list.
     if (target && (target.isContentEditable || ["TEXTAREA", "SELECT"].includes(target.tagName) || (target instanceof HTMLInputElement && target.type !== "checkbox"))) return;
-    if (target?.closest('[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]') || document.querySelector('[aria-modal="true"]')) return;
-    if (event.ctrlKey || event.metaKey) {
-      if (event.key.toLowerCase() !== "z" || event.shiftKey || !undo) return;
-      event.preventDefault();
-      undo();
+    if (command) {
+      if (event.shiftKey) return;
+      if (command === "a" && canSelect && search && rows.size) {
+        event.preventDefault();
+        selection.selectAllHits();
+      } else if (command === "z" && undo) {
+        event.preventDefault();
+        undo();
+      }
       return;
     }
     if (event.key === "/") {
       event.preventDefault();
-      document.querySelector<HTMLInputElement>('input[aria-label="Karten durchsuchen"]')?.focus();
+      search?.focus();
+      return;
+    }
+    if (event.key === "?" && search) {
+      event.preventDefault();
+      setShortcutsOpen(true);
       return;
     }
     if (event.key === "Escape" && selection.selecting) {
@@ -65,14 +95,7 @@ export function useCardListKeys({ selection, canSelect, rows, undo }: {
       selection.toggle(cardId, event.shiftKey);
       return;
     }
-    const entry = [...rows.values()].find((row) => row.id === cardId)?.entry;
-    const request: Omit<CardSelectionRequest, "nonce"> | null = /^[1-7]$/.test(key) ? { id: "flag", flag: Number(key) }
-      : key === "0" ? { id: "flag-remove" }
-        : key === "m" ? { id: entry?.marked ? "unmark" : "mark" }
-          : key === "a" ? { id: entry && !entry.reviewable ? "unsuspend" : "suspend" }
-            : key === "s" ? { id: "deck" }
-              : key === "t" ? { id: "tags-add" }
-                : event.key === "Delete" ? { id: "delete" } : null;
+    const request = cardActionForKey(event.key, [...rows.values()].find((row) => row.id === cardId)?.entry);
     if (!request) return;
     event.preventDefault();
     keyActionRowRef.current = cardId;
@@ -82,8 +105,10 @@ export function useCardListKeys({ selection, canSelect, rows, undo }: {
     window.addEventListener("keydown", handleListKey);
     return () => window.removeEventListener("keydown", handleListKey);
   }, [handleListKey]);
-  return React.useCallback(() => {
+  const refocusKeyRow = React.useCallback(() => {
     setFocusRowAfterAction(keyActionRowRef.current);
     keyActionRowRef.current = null;
   }, []);
+  const shortcutsDialog = React.createElement(ShortcutsDialog, { open: shortcutsOpen, groups: CARD_LIST_SHORTCUTS, onClose: () => setShortcutsOpen(false) });
+  return { refocusKeyRow, shortcutsDialog };
 }

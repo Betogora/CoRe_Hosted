@@ -6,6 +6,29 @@ export interface CardSelectionRequest {
   nonce: number;
 }
 
+/** Keys that ask for an action on the focused row, or on the selection; `keys` as `aria-keyshortcuts` names them. */
+export const CARD_ACTION_KEYS: Partial<Record<CardSelectionActionId, { label: string; keys: string }>> = {
+  deck: { label: "S", keys: "S" },
+  "tags-add": { label: "T", keys: "T" },
+  flag: { label: "1–7", keys: "1 2 3 4 5 6 7" },
+  "flag-remove": { label: "0", keys: "0" },
+  mark: { label: "M", keys: "M" },
+  unmark: { label: "M", keys: "M" },
+  suspend: { label: "A", keys: "A" },
+  unsuspend: { label: "A", keys: "A" },
+  delete: { label: "Entf", keys: "Delete" },
+};
+
+/** The action `key` asks for; mark and suspend switch to their opposite on a card that already has them. */
+export function cardActionForKey(key: string, card: { marked: boolean; reviewable: boolean } | undefined): Omit<CardSelectionRequest, "nonce"> | null {
+  const ids = (Object.keys(CARD_ACTION_KEYS) as CardSelectionActionId[])
+    .filter((id) => CARD_ACTION_KEYS[id]!.keys.toLowerCase().split(" ").includes(key.toLowerCase()));
+  if (ids.includes("flag")) return { id: "flag", flag: Number(key) };
+  if (ids.includes("mark")) return { id: card?.marked ? "unmark" : "mark" };
+  if (ids.includes("suspend")) return { id: card && !card.reviewable ? "unsuspend" : "suspend" };
+  return ids[0] ? { id: ids[0] } : null;
+}
+
 export interface CardSelection {
   /** Search and decks the selection belongs to; another one empties it. */
   scope: string;
@@ -62,7 +85,7 @@ export function reduceCardSelection(selection: CardSelection, event: CardSelecti
       return { ...selection, selecting: true, allHits: false, checkedIds, anchor: position };
     }
     case "all-hits":
-      return { ...selection, allHits: true };
+      return { ...selection, selecting: true, allHits: true };
     case "select":
       return { ...selection, selecting: event.ids.length > 0, checkedIds: new Set(event.ids), allHits: false, anchor: null, request: null };
     case "key-action": {

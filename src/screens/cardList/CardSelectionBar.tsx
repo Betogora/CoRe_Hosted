@@ -14,28 +14,38 @@ import { TagInput } from "../../ui/TagInput.tsx";
 import { useStableCallback } from "../../ui/useStableCallback.ts";
 import { cardCount } from "./cardListModel.ts";
 import { TextReplaceDialog } from "./TextReplaceDialog.tsx";
-import type { CardSelectionActionId } from "./cardSelectionModel.ts";
+import { CARD_ACTION_KEYS, type CardSelectionActionId } from "./cardSelectionModel.ts";
 
 type MenuActionId = CardSelectionActionId;
 
-const MENU: ReadonlyArray<{ id: MenuActionId; label: string; icon: LucideIcon; shortcut?: { label: string; keys: string } }> = [
+const MENU: ReadonlyArray<{ id: MenuActionId; label: string; icon: LucideIcon }> = [
   { id: "study", label: "Auswahl lernen", icon: GraduationCap },
-  { id: "deck", label: "Stapel ändern", icon: MoveRight, shortcut: { label: "S", keys: "S" } },
+  { id: "deck", label: "Stapel ändern", icon: MoveRight },
   { id: "replace", label: "Suchen und Ersetzen", icon: Replace },
-  { id: "tags-add", label: "Tags hinzufügen", icon: Tag, shortcut: { label: "T", keys: "T" } },
+  { id: "tags-add", label: "Tags hinzufügen", icon: Tag },
   { id: "tags-remove", label: "Tags entfernen", icon: Tags },
-  { id: "flag", label: "Flagge setzen", icon: Flag, shortcut: { label: "1–7", keys: "1 2 3 4 5 6 7" } },
-  { id: "flag-remove", label: "Flagge entfernen", icon: FlagOff, shortcut: { label: "0", keys: "0" } },
-  { id: "mark", label: "Markieren", icon: Star, shortcut: { label: "M", keys: "M" } },
-  { id: "unmark", label: "Markierung entfernen", icon: StarOff, shortcut: { label: "M", keys: "M" } },
-  { id: "suspend", label: "Aussetzen", icon: Pause, shortcut: { label: "A", keys: "A" } },
-  { id: "unsuspend", label: "Reaktivieren", icon: Play, shortcut: { label: "A", keys: "A" } },
+  { id: "flag", label: "Flagge setzen", icon: Flag },
+  { id: "flag-remove", label: "Flagge entfernen", icon: FlagOff },
+  { id: "mark", label: "Markieren", icon: Star },
+  { id: "unmark", label: "Markierung entfernen", icon: StarOff },
+  { id: "suspend", label: "Aussetzen", icon: Pause },
+  { id: "unsuspend", label: "Reaktivieren", icon: Play },
   { id: "bury", label: "Zurückstellen", icon: CalendarClock },
   { id: "due", label: "Fälligkeit setzen", icon: CalendarRange },
   { id: "reset", label: "Lernstand zurücksetzen", icon: RotateCcw },
   { id: "variants", label: "Varianten generieren", icon: Sparkles },
-  { id: "delete", label: "Löschen", icon: Trash2, shortcut: { label: "Entf", keys: "Delete" } },
+  { id: "delete", label: "Löschen", icon: Trash2 },
 ];
+
+/** The action keys with the actions they ask for, one line per key; mark and suspend share theirs with their opposite. */
+export function cardActionShortcuts(): Array<[keys: string, action: string]> {
+  const actions = new Map<string, string[]>();
+  for (const { id, label } of MENU) {
+    const key = CARD_ACTION_KEYS[id]?.label;
+    if (key) actions.set(key, [...actions.get(key) ?? [], label]);
+  }
+  return [...actions].map(([key, labels]) => [key, labels.join(" oder ")]);
+}
 
 type DialogActionId = Exclude<MenuActionId, "study" | "replace">;
 
@@ -190,17 +200,17 @@ export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content align="end" sideOffset={6} collisionPadding={16} className="core-overlay z-[60] grid max-h-[min(32rem,var(--radix-popover-content-available-height))] w-max gap-0.5 overflow-y-auto rounded-panel p-1.5">
-            {MENU.filter((entry) => (entry.id !== "variants" || onGenerateVariants) && (entry.id !== "replace" || onPrepareReplace) && (entry.id !== "study" || onStudy)).map(({ id, label: entryLabel, icon: Icon, shortcut }, index) => (
+            {MENU.filter((entry) => (entry.id !== "variants" || onGenerateVariants) && (entry.id !== "replace" || onPrepareReplace) && (entry.id !== "study" || onStudy)).map(({ id, label: entryLabel, icon: Icon }, index) => (
               <React.Fragment key={id}>
                 {index > 0 && GROUP_STARTS.has(id) ? <div className="core-menu-separator" role="separator" /> : null}
                 <Popover.Close asChild>
-                  <button type="button" aria-keyshortcuts={shortcut?.keys} className="core-menu-row" data-tone={id === "delete" ? "danger" : undefined} onClick={() => {
+                  <button type="button" aria-keyshortcuts={CARD_ACTION_KEYS[id]?.keys} className="core-menu-row" data-tone={id === "delete" ? "danger" : undefined} onClick={() => {
                     // Makes the trigger the dialog's return target; the popover then sees the focus moved out and no longer pulls it back from the dialog's start.
                     actionsRef.current?.focus();
                     open(id);
                   }}>
                     <Icon size={16} aria-hidden="true" />{entryLabel}
-                    {shortcut ? <span className="ml-auto pl-4 core-caption tabular-nums text-core-muted" aria-hidden="true">{shortcut.label}</span> : null}
+                    {CARD_ACTION_KEYS[id] ? <span className="ml-auto pl-4 core-caption tabular-nums text-core-muted" aria-hidden="true">{CARD_ACTION_KEYS[id].label}</span> : null}
                   </button>
                 </Popover.Close>
               </React.Fragment>

@@ -12,6 +12,30 @@ const RATING_KEY_MAP: Record<string, "again" | "hard" | "good" | "easy"> = {
   [RATING_SHORTCUT_KEYS.easy]: "easy",
 };
 
+const UNDO_KEY = "u";
+const EDIT_KEY = "e";
+const FLAG_KEY = /^[1-7]$/;
+
+/**
+ * The review keys as the shortcut overview lists them; `mod` is the command key and `ratingLabels` name the ratings
+ * as their buttons do.
+ */
+export function reviewShortcutGroups(mod: string, ratingLabels: readonly string[]) {
+  return [
+    { title: "Karte", shortcuts: [
+      ["Leertaste oder Enter", "Antwort zeigen, danach mit Gut bewerten"],
+      [`${RATING_SHORTCUT_KEYS.again}–${RATING_SHORTCUT_KEYS.easy}`, `Bewerten: ${ratingLabels.join(", ")}`],
+      [`${mod} + 1–7`, "Flagge setzen, dieselbe noch einmal entfernt sie"],
+      [EDIT_KEY.toUpperCase(), "Karte bearbeiten"],
+    ] },
+    { title: "Sitzung", shortcuts: [
+      [`${UNDO_KEY.toUpperCase()} oder ${mod} + Z`, "Letzte Bewertung zurücknehmen"],
+      ["Escape", "Sitzung beenden"],
+      ["?", "Diese Übersicht"],
+    ] },
+  ] satisfies Array<{ title: string; shortcuts: Array<[string, string]> }>;
+}
+
 const TEXT_TARGETS = ["input", "textarea", "select"];
 const ACTIVATABLE_TARGETS = ["button", "a", "summary"];
 
@@ -27,11 +51,14 @@ export function resolveReviewShortcut(event: { key: any; target?: any; ctrlKey?:
   const key = String(event?.key ?? "").toLowerCase();
   if (keepsKey(event?.target, key)) return null;
   const command = Boolean(event.ctrlKey || event.metaKey);
+  // Most layouts type `?` with Shift.
+  if (key === "?" && !command && !event.altKey) return { type: "shortcuts" };
   if (event.altKey || event.shiftKey) return null;
-  if (key === "u" && !command || key === "z" && command) return { type: "undo" };
-  if (!hasCurrent || command) return null;
+  if (key === UNDO_KEY && !command || key === "z" && command) return { type: "undo" };
+  if (!hasCurrent) return null;
+  if (command) return FLAG_KEY.test(key) ? { type: "flag", flag: Number(key) } : null;
   if (key === "escape") return { type: "exit" };
-  if (key === "e") return { type: "edit" };
+  if (key === EDIT_KEY) return { type: "edit" };
   if (key === " " || key === "enter") return showAnswer ? { type: "rate", rating: "good" } : { type: "reveal" };
   if (showAnswer && RATING_KEY_MAP[key]) return { type: "rate", rating: RATING_KEY_MAP[key] };
   return null;

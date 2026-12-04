@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveReviewShortcut } from "./reviewShortcuts.ts";
+import { RATING_SHORTCUT_KEYS, resolveReviewShortcut, reviewShortcutGroups } from "./reviewShortcuts.ts";
 
 const question = { hasCurrent: true, showAnswer: false };
 const answer = { hasCurrent: true, showAnswer: true };
@@ -23,7 +23,26 @@ test("E edits the card, U and Ctrl/Cmd+Z take back the last rating even after th
   assert.deepEqual(resolveReviewShortcut({ key: "z", metaKey: true }, { hasCurrent: false }), { type: "undo" });
   assert.equal(resolveReviewShortcut({ key: "e" }, { hasCurrent: false }), null);
   assert.equal(resolveReviewShortcut({ key: "z", ctrlKey: true, shiftKey: true }, answer), null);
-  assert.equal(resolveReviewShortcut({ key: "1", ctrlKey: true }, answer), null);
+});
+
+test("Ctrl/Cmd+1–7 flag the current card, `?` opens the overview also with Shift", () => {
+  assert.deepEqual(resolveReviewShortcut({ key: "1", ctrlKey: true }, answer), { type: "flag", flag: 1 });
+  assert.deepEqual(resolveReviewShortcut({ key: "7", metaKey: true }, question), { type: "flag", flag: 7 });
+  assert.equal(resolveReviewShortcut({ key: "8", ctrlKey: true }, answer), null);
+  assert.equal(resolveReviewShortcut({ key: "1", ctrlKey: true }, { hasCurrent: false }), null);
+  assert.equal(resolveReviewShortcut({ key: "1", ctrlKey: true, shiftKey: true }, answer), null);
+  assert.deepEqual(resolveReviewShortcut({ key: "?", shiftKey: true }, { hasCurrent: false }), { type: "shortcuts" });
+  assert.equal(resolveReviewShortcut({ key: "?", ctrlKey: true }, answer), null);
+  assert.equal(resolveReviewShortcut({ key: "?", target: { tagName: "INPUT" } }, answer), null);
+});
+
+test("the overview names the keys the resolver reads", () => {
+  const rows = new Map(reviewShortcutGroups("Strg", ["Nochmal", "Schwer", "Gut", "Leicht"]).flatMap((group) => group.shortcuts));
+  assert.equal(rows.get(`${RATING_SHORTCUT_KEYS.again}–${RATING_SHORTCUT_KEYS.easy}`), "Bewerten: Nochmal, Schwer, Gut, Leicht");
+  assert.deepEqual(resolveReviewShortcut({ key: "e" }, answer), { type: "edit" });
+  assert.ok(rows.has("E"));
+  assert.ok(rows.has("U oder Strg + Z"));
+  assert.ok(rows.has("Strg + 1–7"));
 });
 
 test("keys typed into fields stay theirs", () => {

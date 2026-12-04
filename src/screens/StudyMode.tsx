@@ -5,7 +5,7 @@ import { DEFAULT_EASY_DAYS, createEasyDaysDueCounts, shiftEasyDaysDueCounts } fr
 import { cancelFieldTiming, startFieldTiming } from "../fieldTimings.ts";
 import { getLearningDayKey } from "../learningDay.ts";
 import { variantPresentation } from "../coreVariantService.ts";
-import { resolveReviewShortcut } from "../reviewShortcuts.ts";
+import { resolveReviewShortcut, reviewShortcutGroups } from "../reviewShortcuts.ts";
 import { createReviewResponseTimer } from "../reviewTiming.ts";
 import { formatSimulationDate, formatSimulationDuration } from "../simulationClock.ts";
 import {
@@ -27,6 +27,7 @@ import { useNoteMediaPrefetch, useNoteMediaUrls } from "../ui/cardMedia.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { DAILY_REVIEW_PROGRESS_SEGMENTS, DailyReviewProgress } from "../ui/DailyReviewProgress.tsx";
 import { PomodoroPill } from "../ui/PomodoroPill.tsx";
+import { MOD_KEY, ShortcutsDialog } from "../ui/ShortcutsDialog.tsx";
 import { NoteCardContent, revealLabel, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
 import { StudySettingsOverlay } from "../ui/StudySettingsOverlay.tsx";
 import { ActionButton, CloseButton, IconButton } from "../ui/actionUi.tsx";
@@ -111,6 +112,8 @@ const STUDY_OPEN_COUNTS = DAILY_REVIEW_PROGRESS_SEGMENTS.filter((segment) => seg
 // Cards rendered and media loaded ahead: enough to answer quickly without holding many images.
 const PREFETCH_CARD_COUNT = 3;
 
+const STUDY_SHORTCUTS = reviewShortcutGroups(MOD_KEY, ratingButtons.map((button) => button.label));
+
 export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answeredToday, deckId, mediaStore, getNow, learningDayKey, dayStartHour = 0, learnAheadMinutes = 20, leechThreshold, easyDays = DEFAULT_EASY_DAYS, dueForecast = null, timeZone, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro, onPomodoroPauseChange, onExit, onReturnToLearn, onEditCard, onEditDeck, flagNames, onSetCardStudyState, onSetDeckReviewOrder, onReview, onUndoReview, onAskCardHelp, sessionPlan, renderSidePanel, bufferSize = 50, hasMoreCards = false, onLoadMoreCards }: StudyModeProps) {
   const [sessionDecks, setSessionDecks] = React.useState(decks);
   const [sessionNotes, setSessionNotes] = React.useState(() => new Map(notes.map((note) => [note.id, note])));
@@ -130,6 +133,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   const [showOriginal, setShowOriginal] = React.useState(false);
   const [showSettings, setShowSettings] = React.useState(false);
   const [showAiHelp, setShowAiHelp] = React.useState(false);
+  const [showShortcuts, setShowShortcuts] = React.useState(false);
   const [showSidePanel, setShowSidePanel] = React.useState(false);
   const [sideWidth, setSideWidth] = React.useState(0);
   const sidePanelId = React.useId();
@@ -510,17 +514,15 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
       if (showSettings || showAiHelp || shortcutsSuspended) return;
       // Keys in the summary panel and its dialogs belong to the summary.
       if (event.target instanceof Element && event.target.closest("[data-study-side-panel], [role='dialog'], [role='alertdialog']")) return;
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && /^[1-7]$/.test(event.key) && current) {
-        event.preventDefault();
-        const flag = Number(event.key);
-        updateCurrentStudyState({ flag: current.card.ankiFlag === flag ? 0 : flag });
-        return;
-      }
       const action = resolveReviewShortcut(event, { hasCurrent: Boolean(current), showAnswer });
       if (!action) return;
 
       event.preventDefault();
-      if (action.type === "exit") {
+      if (action.type === "flag" && current) {
+        updateCurrentStudyState({ flag: current.card.ankiFlag === action.flag ? 0 : action.flag! });
+      } else if (action.type === "shortcuts") {
+        setShowShortcuts(true);
+      } else if (action.type === "exit") {
         onExit();
       } else if (action.type === "reveal") {
         revealAnswer();
@@ -740,6 +742,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
         {showAnswer && helpCard ? <StudyAiHelp card={helpCard} onAsk={onAskCardHelp} open={showAiHelp} onOpenChange={setShowAiHelp} returnFocusRef={cardContentRef} /> : null}
       </div>
     </main>
+    <ShortcutsDialog open={showShortcuts} groups={STUDY_SHORTCUTS} onClose={() => setShowShortcuts(false)} restoreFocus={() => cardContentRef.current?.focus({ preventScroll: true })} />
     {renderSidePanel ? <StudySidePanel id={sidePanelId} open={showSidePanel} onClose={closeSidePanel} renderContent={() => renderSidePanel(revealSidePanel)} onWidthChange={setSideWidth} /> : null}</>
   );
 }

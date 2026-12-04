@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState, type AnimationEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type AnimationEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CircleAlert, CircleCheck, Info, RotateCcw, TriangleAlert, type LucideIcon } from "lucide-react";
 import { CloseButton } from "./actionUi.tsx";
@@ -188,6 +188,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((message: string, options?: ToastOptions) => {
     setToast(message ? { ...options, id: ++nextId.current, message } : null);
   }, []);
+  const undo = toast?.undo, toastId = toast?.id;
+  useEffect(() => {
+    if (!undo) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "z" || event.repeat) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && (target.isContentEditable || ["TEXTAREA", "SELECT"].includes(target.tagName) || (target instanceof HTMLInputElement && target.type !== "checkbox"))) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      // Runs after every other listener of this key, so an undo of the screen itself takes precedence.
+      window.setTimeout(() => {
+        if (event.defaultPrevented) return;
+        setToast((current) => current?.id === toastId ? null : current);
+        undo();
+      });
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [undo, toastId]);
 
   return (
     <ToastContext.Provider value={show}>

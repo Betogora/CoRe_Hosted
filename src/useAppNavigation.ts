@@ -10,6 +10,7 @@ import {
   normalizeAppRoute,
   parseAppRouteFromUrl,
 } from "./appNavigation.ts";
+import { modalHistory } from "./modalHistory.ts";
 
 export type CreationMethod = "manual" | "import" | "ai-source" | "";
 
@@ -127,12 +128,14 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation 
     const normalized = normalizeAppRoute(route);
     const url = `${appRouteToUrl(normalized)}${preserveHash ? window.location.hash : ""}`;
     const position = replace ? historyPositionRef.current : historyPositionRef.current + 1;
-    const historyState = {
-      ...createAppHistoryState(normalized, { currentState: window.history.state }),
-      [appHistoryPositionKey]: position,
-    };
-    if (replace) window.history.replaceState(historyState, "", url);
-    else window.history.pushState(historyState, "", url);
+    modalHistory.write(() => {
+      const historyState = {
+        ...createAppHistoryState(normalized, { currentState: window.history.state }),
+        [appHistoryPositionKey]: position,
+      };
+      if (replace) window.history.replaceState(historyState, "", url);
+      else window.history.pushState(historyState, "", url);
+    });
     historyPositionRef.current = position;
     currentRouteRef.current = normalized;
     if (apply) setProjection(projectAppRoute(normalized));
@@ -192,7 +195,9 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation 
 
   React.useEffect(() => {
     if (!shouldShowAppShell(authPhase)) return undefined;
-    return subscribeToBrowserNavigation(window, (historyState, url) => {
+    const detachModalHistory = modalHistory.attach(window);
+    const unsubscribe = subscribeToBrowserNavigation(window, (historyState, url) => {
+      if (modalHistory.handlePopState(historyState)) return;
       const nextRoute = parseAppRouteFromUrl(url);
       const currentRoute = currentRouteRef.current;
       const nextPosition = readAppHistoryPosition(historyState);
@@ -203,7 +208,7 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation 
       }
       if (onBeforeNavigationRef.current?.(nextRoute, "browser")) {
         if (nextPosition !== null && nextPosition !== historyPositionRef.current) {
-          window.history.go(historyPositionRef.current - nextPosition);
+          modalHistory.go(historyPositionRef.current - nextPosition);
           return;
         }
         writeBrowserRoute(currentRoute, { replace: true, preserveHash: true });
@@ -212,6 +217,10 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation 
       if (nextPosition !== null) historyPositionRef.current = nextPosition;
       applyRoute(nextRoute);
     });
+    return () => {
+      unsubscribe();
+      detachModalHistory();
+    };
   }, [applyRoute, authPhase, writeBrowserRoute]);
 
   return {
