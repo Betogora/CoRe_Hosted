@@ -1922,9 +1922,6 @@ video {
 .mt-\[0\.2em\] {
   margin-top: 0.2em;
 }
-.mt-\[calc\(\(var\(--core-button-height\)-1\.125rem\)\/2\)\] {
-  margin-top: calc((var(--core-button-height) - 1.125rem) / 2);
-}
 .mt-px {
   margin-top: 1px;
 }
@@ -4752,14 +4749,6 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   animation-play-state: paused;
 }
 
-@media (min-width: 640px) {
-  body:has([aria-modal="true"]) .core-toast {
-    right: auto;
-    left: 50%;
-    translate: -50% 0;
-  }
-}
-
 .core-toast[data-swiping] {
   cursor: grabbing;
   transition: none;
@@ -5646,7 +5635,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .core-card-editor-frame .core-dialog-frame-body {
@@ -8102,6 +8091,10 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     margin-bottom: 0.25rem;
   }
 
+  .max-sm\:mt-\[calc\(\(var\(--core-button-height\)-1\.125rem\)\/2\)\] {
+    margin-top: calc((var(--core-button-height) - 1.125rem) / 2);
+  }
+
   .max-sm\:hidden {
     display: none;
   }
@@ -8289,8 +8282,8 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     max-width: 18rem;
   }
 
-  .sm\:max-w-\[calc\(100vw-4rem\)\] {
-    max-width: calc(100vw - 4rem);
+  .sm\:max-w-\[min\(40rem\2c calc\(100vw-4rem\)\)\] {
+    max-width: min(40rem, calc(100vw - 4rem));
   }
 
   .sm\:max-w-xs {
