@@ -11,7 +11,7 @@ import {
 import { IconButton } from "../ui/actionUi.tsx";
 import { ActionDialog, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { CreationMenu, CreationMenuForm } from "../ui/CreationMenu.tsx";
-import { StatusMessage, useSuccessToast } from "../ui/feedbackUi.tsx";
+import { StatusMessage, useToast } from "../ui/feedbackUi.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
 import { CoreCheckbox, CoreSlider } from "../ui/formControls.tsx";
 import { QuizResult, QuizSaveCards } from "./QuizResult.tsx";
@@ -80,7 +80,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const formRef = React.useRef<HTMLDivElement>(null);
   const panelRef = React.useRef<HTMLElement>(null);
-  const toast = useSuccessToast();
+  const toast = useToast();
   const quizOf = (quizId: string) => quizzes?.find((quiz) => quiz.id === quizId) ?? null;
   const runQuiz = view.name === "run" && run ? quizOf(run.quizId) : null;
   const shownQuiz = view.name === "result" || view.name === "save" ? quizOf(view.quizId) : null;

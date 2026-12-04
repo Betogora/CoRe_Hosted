@@ -1,4 +1,5 @@
 import React from "react";
+import { DEFAULT_DECK_TREE_SORT, type DeckTreeSort, type DeckTreeSortField } from "../libraryModel.ts";
 
 export type DeckTreeView = "list" | "tiles";
 
@@ -32,4 +33,32 @@ export function useStoredDeckTreeView() {
     window.dispatchEvent(new CustomEvent(DECK_TREE_VIEW_EVENT, { detail: next }));
   }, []);
   return [view, changeView] as const;
+}
+
+const DECK_TREE_SORT_STORAGE_KEY = "core.deckSort.v1";
+const DECK_TREE_SORT_FIELDS: readonly DeckTreeSortField[] = ["name", "newCards", "inProgressCards", "dueCards"];
+
+function readStoredDeckTreeSort(): DeckTreeSort {
+  if (typeof window === "undefined") return DEFAULT_DECK_TREE_SORT;
+  try {
+    const [field, direction] = (window.localStorage.getItem(DECK_TREE_SORT_STORAGE_KEY) ?? "").split(":");
+    const storedField = DECK_TREE_SORT_FIELDS.find((candidate) => candidate === field);
+    return storedField && (direction === "asc" || direction === "desc") ? { field: storedField, direction } : DEFAULT_DECK_TREE_SORT;
+  } catch {
+    return DEFAULT_DECK_TREE_SORT;
+  }
+}
+
+/** Browser-local like the view, so the order survives a study session. */
+export function useStoredDeckTreeSort() {
+  const [sort, setSort] = React.useState(readStoredDeckTreeSort);
+  const changeSort = React.useCallback((next: DeckTreeSort) => {
+    setSort(next);
+    try {
+      window.localStorage.setItem(DECK_TREE_SORT_STORAGE_KEY, `${next.field}:${next.direction}`);
+    } catch {
+      // Die Sortierung gilt dann nur, solange die Ansicht offen ist.
+    }
+  }, []);
+  return [sort, changeSort] as const;
 }

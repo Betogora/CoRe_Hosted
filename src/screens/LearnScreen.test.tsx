@@ -56,7 +56,10 @@ test("learning rows expose shared counts, direct activation, settings and drag-a
   assert.doesNotMatch(markup, />Kacheln<|>Liste</);
   assert.match(markup, /data-deck-view="list"/);
   assert.doesNotMatch(markup, /Karten verwalten|Neue Karten|Stapel anlegen|learn-deck-create-toggle|core-overlay/);
-  assert.match(markup, /data-testid="deck-summary-header"[^>]*aria-hidden="true"/);
+  assert.doesNotMatch(markup, /data-testid="deck-summary-header"[^>]*aria-hidden/);
+  assert.match(markup, /data-deck-sortable="true"/);
+  assert.match(markup, /aria-label="Stapel, aufsteigend sortiert; Richtung umkehren" data-deck-sort="name"/);
+  for (const [label, field] of [["Neu", "newCards"], ["Offen", "inProgressCards"], ["Fällig", "dueCards"]]) assert.match(markup, new RegExp(`aria-label="Nach ${label} sortieren" data-deck-sort="${field}"`));
   assert.match(markup, />Stapel<[\s\S]*>Neu<[\s\S]*>Offen<[\s\S]*>Fällig</);
   assert.match(markup, /core-action-ghost/);
   assert.doesNotMatch(markup, /Lernen öffnen/);

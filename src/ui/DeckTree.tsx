@@ -1,10 +1,10 @@
 import React, { type CSSProperties, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Grid2x2, List, PanelsTopLeft, Play, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Grid2x2, List, PanelsTopLeft, Play, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { createDeckPlacementValidator, type DeckMutationResult } from "../coreWorkspace.ts";
 import type { CoreMode, Deck } from "../coreTypes.ts";
 import { DECK_DEPTH_INDENT_PX, getVisibleDeckDepth } from "../deckHierarchy.ts";
-import { reuseEqualRows, type DeckLibraryRow } from "../libraryModel.ts";
+import { reuseEqualRows, sortDeckTreeRows, type DeckLibraryRow, type DeckTreeSort, type DeckTreeSortField } from "../libraryModel.ts";
 import { DeckOptionsMenu } from "./DeckOptionsMenu.tsx";
 import { ActionButton, IconButton } from "./actionUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
@@ -61,15 +61,36 @@ function AdaptiveDeckName({ name, className }: { name: string; className: string
   );
 }
 
-function DeckSummaryHeader() {
+function DeckSortButton({ field, label, sort, onSortChange }: { field: DeckTreeSortField; label: string; sort: DeckTreeSort; onSortChange: (sort: DeckTreeSort) => void }) {
+  const active = sort.field === field;
+  const SortIcon = active && sort.direction === "desc" ? ArrowDown : ArrowUp;
+  const next: DeckTreeSort = active ? { field, direction: sort.direction === "asc" ? "desc" : "asc" } : { field, direction: field === "name" ? "asc" : "desc" };
   return (
-    <div className="core-deck-summary-container min-w-0" data-testid="deck-summary-header" aria-hidden="true">
+    <button
+      type="button"
+      onClick={() => onSortChange(next)}
+      className="core-table-header-control inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-inset hover:text-core-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--core-border-interactive)]"
+      aria-label={active ? `${label}, ${sort.direction === "desc" ? "absteigend" : "aufsteigend"} sortiert; Richtung umkehren` : `Nach ${label} sortieren`}
+      data-deck-sort={field}
+    >
+      <span className={`min-w-0 truncate${field === "name" ? "" : " core-deck-summary-metric-label-full"}`}>{label}</span>
+      <SortIcon size={14} aria-hidden="true" className={`shrink-0 ${active ? "opacity-100" : "opacity-35"}`} />
+    </button>
+  );
+}
+
+function DeckSummaryHeader({ sort, onSortChange }: { sort?: DeckTreeSort; onSortChange?: (sort: DeckTreeSort) => void }) {
+  const sortable = sort && onSortChange ? { sort, onSortChange } : null;
+  return (
+    <div className="core-deck-summary-container min-w-0" data-testid="deck-summary-header" aria-hidden={sortable ? undefined : "true"}>
       <div data-deck-study-header="true" className="core-deck-summary-responsive core-table-header-row grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1 border-b border-core-border px-1 core-caption font-medium text-core-muted">
-        <span className="min-w-0 truncate whitespace-nowrap">Stapel</span>
+        {sortable ? <span className="flex min-w-0"><DeckSortButton field="name" label="Stapel" {...sortable} /></span> : <span className="min-w-0 truncate whitespace-nowrap">Stapel</span>}
         <div className="core-deck-summary-counts core-deck-summary-metrics grid items-center text-center">
           {DECK_COUNT_DEFINITIONS.map((count) => (
             <span key={count.metric} className="core-deck-summary-count min-w-0">
-              <span className="core-deck-summary-metric-label-full">{count.label}</span>
+              {sortable
+                ? <DeckSortButton field={count.valueKey} label={count.label} {...sortable} />
+                : <span className="core-deck-summary-metric-label-full">{count.label}</span>}
             </span>
           ))}
         </div>
@@ -160,6 +181,9 @@ export interface DeckTreeProps {
   onMoveDeck: (deckId: string, parentDeckId: string | null) => DeckMutationResult | null;
   collapsedDeckIds: string[];
   onDeckExpansionChange: (deckId: string, expanded: boolean) => unknown;
+  /** Orders the list view; tiles stay alphabetical. Without `onSortChange` the column header is plain text. */
+  sort?: DeckTreeSort;
+  onSortChange?: (sort: DeckTreeSort) => void;
 }
 
 interface DropIntent {
@@ -358,7 +382,7 @@ function useStableRows(rows: DeckLibraryRow[]) {
   return React.useMemo(() => previous.current = reuseEqualRows(previous.current, rows), [rows]);
 }
 
-export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", contentAfterRows, onActivate, onStudy, onPractice, onOpenSettings, onSetDeckCoreMode, onMoveDeck, collapsedDeckIds, onDeckExpansionChange }: DeckTreeProps) {
+export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", contentAfterRows, onActivate, onStudy, onPractice, onOpenSettings, onSetDeckCoreMode, onMoveDeck, collapsedDeckIds, onDeckExpansionChange, sort, onSortChange }: DeckTreeProps) {
   const [draggedDeckId, setDraggedDeckId] = React.useState<string | null>(null);
   const [dropIntent, setDropIntent] = React.useState<DropIntent | null>(null);
   const [dragFocusLayout, setDragFocusLayout] = React.useState<DragFocusLayout | null>(null);
@@ -384,7 +408,8 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     return [...groups.values()].flat();
   }, [rootDeckIds, rows]);
   const [collapsedDeckIdSet, setCollapsedDeckIdSet] = React.useState(() => new Set(collapsedDeckIds));
-  const visibleRows = React.useMemo(() => getVisibleRows(shownRows, collapsedDeckIdSet), [collapsedDeckIdSet, shownRows]);
+  const listRows = React.useMemo(() => sort ? sortDeckTreeRows(shownRows, sort) : shownRows, [shownRows, sort]);
+  const visibleRows = React.useMemo(() => getVisibleRows(listRows, collapsedDeckIdSet), [collapsedDeckIdSet, listRows]);
   const rowGroups = React.useMemo(() => {
     const groups: { root: DeckLibraryRow; rows: DeckLibraryRow[] }[] = [];
     for (const row of visibleRows) {
@@ -729,6 +754,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
         className="core-deck-tree-container min-w-0"
         data-testid={`${mode}-deck-list`}
         data-deck-view={view}
+        data-deck-sortable={onSortChange ? "true" : undefined}
         onPointerMove={movePointer}
         onPointerUp={endPointer}
         onPointerCancel={cancelPointer}
@@ -746,7 +772,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
             </div>
           ) : visibleRows.length > 0 ? (
             <div className="core-deck-tree-rows min-w-0 max-w-full">
-              <DeckSummaryHeader />
+              <DeckSummaryHeader sort={sort} onSortChange={onSortChange} />
               <div className="core-deck-tree-groups">
                 {rowGroups.map((group) => (
                   <section

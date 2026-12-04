@@ -5,8 +5,8 @@ import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { CoreIconSegmentedControl, EmptyState } from "../ui/coreUi.tsx";
 import { DECK_TREE_VIEW_OPTIONS, DeckTree } from "../ui/DeckTree.tsx";
-import { useStoredDeckTreeView } from "../ui/deckTreeView.ts";
-import { useSuccessToast } from "../ui/feedbackUi.tsx";
+import { useStoredDeckTreeSort, useStoredDeckTreeView } from "../ui/deckTreeView.ts";
+import { useToast } from "../ui/feedbackUi.tsx";
 import { DeckSelect } from "../ui/selectUi.tsx";
 import { LearningAreaHeader } from "./LearningAreaHeader.tsx";
 import type { Deck } from "../coreTypes.ts";
@@ -45,9 +45,10 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
   const library = React.useMemo(() => createDeckLibraryModel(decks, { now, dayStartHour, learnAheadMinutes, timeZone, deckSummaries }), [dayStartHour, deckSummaries, decks, learnAheadMinutes, now, timeZone]);
   const [deckDraft, setDeckDraft] = React.useState(() => createDefaultDeckDraft(initialParentDeckId));
   const [deckView, setDeckView] = useStoredDeckTreeView();
+  const [deckSort, setDeckSort] = useStoredDeckTreeSort();
   const [deckStatus, setDeckStatus] = React.useState("");
   const [deckStatusType, setDeckStatusType] = React.useState<"status" | "alert">("status");
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const deckNameRef = React.useRef<HTMLInputElement | null>(null);
   const focusedRow = library.rows.find((row) => row.id === focusedDeckId) ?? null;
   const eligibleParentDeckIds = React.useMemo(() => library.rows.map((row) => row.id), [library.rows]);
@@ -73,7 +74,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
     event.preventDefault();
     const name = deckDraft.name.trim();
     if (!name) {
-      setSuccessToast("");
+      showToast("");
       setDeckStatus("Bitte gib einen Stapelnamen ein.");
       setDeckStatusType("alert");
       return;
@@ -84,7 +85,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
       parentDeckId: deckDraft.parentDeckId || null,
     });
     if (!created) {
-      setSuccessToast("");
+      showToast("");
       setDeckStatus("Der Stapel konnte nicht angelegt werden.");
       setDeckStatusType("alert");
       return;
@@ -92,9 +93,9 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
     setDeckDraft(createDefaultDeckDraft(created.parentDeckId ?? ""));
     setDeckStatus("");
     setDeckStatusType("status");
-    setSuccessToast(created.parentDeckId
-      ? `Unterstapel „${created.name}“ wurde erfolgreich angelegt.`
-      : `Stapel „${created.name}“ wurde erfolgreich angelegt.`);
+    showToast(created.parentDeckId
+      ? `Unterstapel „${created.name}“ angelegt.`
+      : `Stapel „${created.name}“ angelegt.`);
     window.requestAnimationFrame(() => deckNameRef.current?.focus());
   }
 
@@ -146,6 +147,8 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
         contentAfterRows={deckCreateForm}
         collapsedDeckIds={collapsedDeckIds}
         onDeckExpansionChange={onSetDeckExpanded}
+        sort={deckSort}
+        onSortChange={setDeckSort}
         onActivate={(row) => onOpenDeckContent(row.id)}
         onStudy={(row) => onStartDeck(row.deck)}
         onPractice={onPracticeDeck && ((row, returnFocus) => onPracticeDeck(row.deck, returnFocus))}

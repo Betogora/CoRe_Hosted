@@ -8,7 +8,7 @@ import type { NoteGraph } from "../../workspaceReplica.ts";
 import { CrossLinkButton, IconButton } from "../../ui/actionUi.tsx";
 import { CoreTabPanel, CoreTabs } from "../../ui/CoreTabs.tsx";
 import { DialogFrame } from "../../ui/DialogFrame.tsx";
-import { useSuccessToast } from "../../ui/feedbackUi.tsx";
+import { useToast } from "../../ui/feedbackUi.tsx";
 import { FlagDot } from "../../ui/flagUi.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
 import { CARD_EDITOR_TAB_LABELS, cardEditorTitle, cardHeaderLabel } from "./cardEditorModel.ts";
@@ -83,7 +83,7 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
   const { note } = graph;
   const card = graph.cards.find((candidate) => candidate.id === cardId) ?? null;
   const panelId = `${React.useId().replace(/:/g, "")}-panel`;
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   // The content tab stays mounted once opened, so its draft survives tab changes.
   const [contentMounted, setContentMounted] = React.useState(tab === "content");
   const [pendingCards, setPendingCards] = React.useState<PendingCard[]>([]);
@@ -111,7 +111,7 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
     setIsDuplicating(true);
     setDuplicateError("");
     try {
-      if (await props.onDuplicateNote()) setSuccessToast("Kopie wurde erfolgreich direkt unter der Ausgangskarte erstellt.");
+      if (await props.onDuplicateNote()) showToast("Kopie unter der Karte angelegt.");
       else setDuplicateError("Die Karte konnte nicht kopiert werden.");
     } catch {
       setDuplicateError("Die Kopie ist lokal erstellt; die Cloud-Synchronisierung steht noch aus.");

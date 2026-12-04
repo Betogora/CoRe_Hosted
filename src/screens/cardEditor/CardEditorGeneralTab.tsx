@@ -11,7 +11,7 @@ import { ActionButton, IconButton } from "../../ui/actionUi.tsx";
 import { CardMarkButton } from "../../ui/coreUi.tsx";
 import { CoreDatePicker } from "../../ui/CoreDatePicker.tsx";
 import { DialogFrame } from "../../ui/DialogFrame.tsx";
-import { useSuccessToast } from "../../ui/feedbackUi.tsx";
+import { useToast } from "../../ui/feedbackUi.tsx";
 import { CoreSwitch } from "../../ui/formControls.tsx";
 import { FlagPicker } from "../../ui/flagUi.tsx";
 import { DeckSelect } from "../../ui/selectUi.tsx";
@@ -96,7 +96,7 @@ export interface CardEditorGeneralTabProps {
 export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, timeZone, services, pendingCards, onSetFlag, onSetMarked, onSelectCard, onCardMoved, deckName }: CardEditorGeneralTabProps) {
   const { note } = graph;
   const online = useOnline();
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const dayOptions = React.useMemo(() => ({ dayStartHour, timeZone }), [dayStartHour, timeZone]);
   const dueDateKey = card.study.dueAt ? getLearningDayKey(card.study.dueAt, dayOptions) ?? "" : "";
   const todayKey = getLearningDayKey(now, dayOptions) ?? "";
@@ -122,17 +122,15 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
 
   /** Undo is a new, synced change and drops out with a note if the card changed meanwhile. */
   function offerUndo(message: string, undo: () => Promise<{ restoredCount: number }>) {
-    setSuccessToast(message, {
-      action: {
-        label: "Rückgängig",
-        onAction: () => void (async () => {
-          if (!(await undo()).restoredCount) {
-            setSuccessToast("Rückgängig ist nicht mehr möglich: Die Karte wurde inzwischen geändert.", { appearance: "neutral" });
-            return;
-          }
-          setEventsVersion((version) => version + 1);
-        })().catch(() => setSuccessToast("Rückgängig ist fehlgeschlagen.", { appearance: "neutral" })),
-      },
+    showToast(message, {
+      undo: () => void (async () => {
+        if (!(await undo()).restoredCount) {
+          showToast("Nicht mehr rückgängig: Die Karte wurde inzwischen geändert.", { tone: "info" });
+          return;
+        }
+        setEventsVersion((version) => version + 1);
+        showToast("Rückgängig gemacht.");
+      })().catch(() => showToast("Rückgängig fehlgeschlagen.", { tone: "error" })),
     });
   }
 

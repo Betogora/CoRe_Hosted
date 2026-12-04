@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Disclosure } from "../src/ui/actionUi.tsx";
 import { CoreTooltipProvider } from "../src/ui/tooltipUi.tsx";
-import { SuccessToastProvider } from "../src/ui/feedbackUi.tsx";
+import { ToastProvider } from "../src/ui/feedbackUi.tsx";
 import { CatalogPreview, DEMO_GROUPS, NOTE_CASE_TITLES, NoteCaseDemo, StudyDemo, type CatalogCardKind, type CatalogSectionId } from "./uiCatalogDemos.tsx";
 
 export interface CatalogData {
@@ -179,7 +179,7 @@ function Catalog() {
     const cards = visible.filter((card) => card.section === section.id);
     return cards.length ? [{ id: section.id, label: section.nav }, ...cards.map((card) => ({ id: card.id, label: card.title, depth: 3 }))] : [];
   }), [visible]);
-  return <CoreTooltipProvider><SuccessToastProvider><CatalogFrame
+  return <CoreTooltipProvider><ToastProvider><CatalogFrame
     title="UI-Elements"
     navigation={navigation}
     footer={<>UI-Elements · {data.components.length} Komponenten · {data.tokens.length} Tokens · {data.icons.length} Icons · Quellenstand <code>{data.sourceHash}</code></>}
@@ -196,7 +196,7 @@ function Catalog() {
         </article>)}</div>
       </section>;
     })}
-  </CatalogFrame></SuccessToastProvider></CoreTooltipProvider>;
+  </CatalogFrame></ToastProvider></CoreTooltipProvider>;
 }
 
 function CardBlocks() {
@@ -204,7 +204,7 @@ function CardBlocks() {
   const visible = React.useMemo(() => CARD_BLOCKS.filter((block) => !query || [block.label, block.description, block.creation, ...block.demos.map((demo) => "case" in demo ? NOTE_CASE_TITLES[demo.case] : demo.title)].join(" ").toLocaleLowerCase("de").includes(query)), [query]);
   const visibleGroups = React.useMemo(() => CARD_GROUPS.filter((group) => !query || `${group.title} ${group.description}`.toLocaleLowerCase("de").includes(query)), [query]);
   const navigation = React.useMemo(() => [...visible.map((block) => ({ id: block.id, label: block.label })), ...visibleGroups.map((group) => ({ id: group.id, label: group.title }))], [visible, visibleGroups]);
-  return <CoreTooltipProvider><SuccessToastProvider><CatalogFrame
+  return <CoreTooltipProvider><ToastProvider><CatalogFrame
     title="Kartenbausteine"
     navigation={navigation}
     footer={<>Alle Komponenten der Oberfläche zeigt <a href="ui-elements.html">UI-Elements</a>.</>}
@@ -220,10 +220,10 @@ function CardBlocks() {
       <div className="catalog-section-heading"><h2>{group.title}</h2><p>{group.description}</p></div>
       <div className="catalog-demo-grid"><group.render /></div>
     </section>)}
-  </CatalogFrame></SuccessToastProvider></CoreTooltipProvider>;
+  </CatalogFrame></ToastProvider></CoreTooltipProvider>;
 }
 
 const preview = new URLSearchParams(window.location.search).get("preview");
 createRoot(document.getElementById("catalog-root")!).render(preview
-  ? <CoreTooltipProvider><SuccessToastProvider><CatalogPreview kind={preview} /></SuccessToastProvider></CoreTooltipProvider>
+  ? <CoreTooltipProvider><ToastProvider><CatalogPreview kind={preview} /></ToastProvider></CoreTooltipProvider>
   : document.body.dataset.catalog === "cards" ? <CardBlocks /> : <Catalog />);

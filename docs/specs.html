@@ -1746,9 +1746,6 @@ video {
 .z-\[60\] {
   z-index: 60;
 }
-.z-\[65\] {
-  z-index: 65;
-}
 .z-\[70\] {
   z-index: 70;
 }
@@ -1760,6 +1757,9 @@ video {
 }
 .z-\[90\] {
   z-index: 90;
+}
+.z-\[95\] {
+  z-index: 95;
 }
 .order-last {
   order: 9999;
@@ -1926,6 +1926,9 @@ video {
 }
 .mt-\[0\.2em\] {
   margin-top: 0.2em;
+}
+.mt-\[calc\(\(var\(--core-button-height\)-1\.125rem\)\/2\)\] {
+  margin-top: calc((var(--core-button-height) - 1.125rem) / 2);
 }
 .mt-px {
   margin-top: 1px;
@@ -2694,9 +2697,6 @@ video {
 .items-end {
   align-items: flex-end;
 }
-.\!items-center {
-  align-items: center !important;
-}
 .items-center {
   align-items: center;
 }
@@ -3153,6 +3153,10 @@ video {
   padding-top: 2rem;
   padding-bottom: 2rem;
 }
+.py-\[calc\(\(var\(--core-button-height\)-var\(--core-leading-body\)\)\/2\)\] {
+  padding-top: calc((var(--core-button-height) - var(--core-leading-body)) / 2);
+  padding-bottom: calc((var(--core-button-height) - var(--core-leading-body)) / 2);
+}
 .\!pl-10 {
   padding-left: 2.5rem !important;
 }
@@ -3213,6 +3217,9 @@ video {
 .pl-3 {
   padding-left: 0.75rem;
 }
+.pl-3\.5 {
+  padding-left: 0.875rem;
+}
 .pl-4 {
   padding-left: 1rem;
 }
@@ -3245,9 +3252,6 @@ video {
 }
 .pr-14 {
   padding-right: 3.5rem;
-}
-.pr-2 {
-  padding-right: 0.5rem;
 }
 .pr-3 {
   padding-right: 0.75rem;
@@ -4233,6 +4237,11 @@ svg.lucide {
   grid-template-columns: repeat(3, 2.75rem);
   width: 8.25rem;
 }
+/* Room for the sort arrow beside „Offen“ and „Fällig“. */
+.core-deck-tree-container[data-deck-view="list"][data-deck-sortable="true"] .core-deck-summary-metrics {
+  grid-template-columns: repeat(3, 3.25rem);
+  width: 9.75rem;
+}
 .core-deck-tree-container[data-deck-view="list"] .core-deck-summary-metric-label-full { display: inline; }
 .core-deck-tree-container[data-deck-view="list"] .core-deck-summary-actions {
   margin: 0;
@@ -4707,7 +4716,7 @@ button.core-steps-step:disabled {
   .core-tabs-tab { transition: none; }
 }
 
-@keyframes core-success-toast-dismiss {
+@keyframes core-toast-dismiss {
   from {
     opacity: 1;
     transform: translateY(0);
@@ -4719,25 +4728,107 @@ button.core-steps-step:disabled {
   }
 }
 
-.core-success-toast {
-  animation: core-success-toast-dismiss 200ms ease-out 10s forwards;
+.core-toast {
+  --toast-bg: color-mix(in srgb, var(--core-success) 78%, #000);
+  --toast-fg: #fff;
+  border: 0;
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  touch-action: pan-y;
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
+  cursor: grab;
+  transition: transform 200ms ease-out, opacity 200ms ease-out;
 }
 
-.core-success-toast:hover,
-.core-success-toast:focus-within,
-body:has([aria-modal="true"]) .core-success-toast {
+.core-toast[data-tone="info"] {
+  --toast-bg: var(--core-brand-primary);
+  --toast-fg: var(--core-text-on-accent);
+}
+
+.core-toast[data-tone="error"] {
+  --toast-bg: color-mix(in srgb, var(--core-danger) 90%, #000);
+}
+
+[data-core-theme="dark"] .core-toast {
+  --toast-fg: var(--core-text-on-accent);
+}
+
+[data-core-theme="dark"] .core-toast[data-tone="success"] {
+  --toast-bg: var(--core-success);
+}
+
+[data-core-theme="dark"] .core-toast[data-tone="info"] {
+  --toast-bg: color-mix(in srgb, var(--core-brand-primary) 84%, #fff);
+}
+
+[data-core-theme="dark"] .core-toast[data-tone="error"] {
+  --toast-bg: color-mix(in srgb, var(--core-danger) 84%, #fff);
+}
+
+.core-toast[data-duration="short"] {
+  animation: core-toast-dismiss 200ms ease-out 6s forwards;
+}
+
+.core-toast[data-duration="long"] {
+  animation: core-toast-dismiss 200ms ease-out 10s forwards;
+}
+
+/* A toast with an action outlasts open dialogs: their focus trap keeps the keyboard away from it until they close. */
+.core-toast:hover,
+.core-toast:focus-within,
+.core-toast[data-swiping],
+body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   animation-play-state: paused;
 }
 
-.core-success-toast,
-.core-success-toast[data-appearance="neutral"] {
-  border-color: var(--core-border);
-  background: var(--core-surface-raised);
-  color: var(--core-text);
+@media (min-width: 640px) {
+  body:has([aria-modal="true"]) .core-toast {
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
 }
 
-.core-success-toast[data-appearance="neutral"] > svg {
-  color: var(--core-text-muted);
+.core-toast[data-swiping] {
+  cursor: grabbing;
+  transition: none;
+}
+
+.core-toast[data-leaving] {
+  animation: none;
+}
+
+.core-toast-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--core-space-xs);
+  min-height: var(--core-button-height);
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: var(--core-radius-inset);
+  background: color-mix(in srgb, var(--toast-fg) 18%, transparent);
+  color: var(--toast-fg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.core-toast-action:hover {
+  background: color-mix(in srgb, var(--toast-fg) 28%, transparent);
+}
+
+.core-toast .core-close-button {
+  border-radius: var(--core-radius-inset);
+}
+
+.core-toast .core-close-button:not(:disabled) {
+  color: var(--toast-fg);
+}
+
+.core-toast .core-close-button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--toast-fg) 14%, transparent);
 }
 
 .core-file-drop[data-drop-state="idle"]:hover {
@@ -7789,6 +7880,10 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     order: 9999;
   }
 
+  .max-sm\:mb-1 {
+    margin-bottom: 0.25rem;
+  }
+
   .max-sm\:hidden {
     display: none;
   }
@@ -7807,10 +7902,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 
   .max-sm\:flex-wrap {
     flex-wrap: wrap;
-  }
-
-  .max-sm\:\!items-start {
-    align-items: flex-start !important;
   }
 
   .max-sm\:gap-0 {
@@ -8671,9 +8762,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .\[\&\>svg\]\:z-\[1\]>svg {
   z-index: 1;
 }
-.\[\&\>svg\]\:\!mt-0>svg {
-  margin-top: 0px !important;
-}
 .\[\&\>svg\]\:size-\[15px\]>svg {
   width: 15px;
   height: 15px;
@@ -8683,12 +8771,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 .hover\:\[\&\>svg\]\:text-core-action>svg:hover {
   color: var(--core-action-primary);
-}
-@media not all and (min-width: 640px) {
-
-  .max-sm\:\[\&\>svg\]\:\!mt-3>svg {
-    margin-top: 0.75rem !important;
-  }
 }
 @media (min-width: 768px) {
 
@@ -9122,13 +9204,13 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h3 id="specs--stapel" class="core-heading-3" tabindex="-1">Stapel <a class="docs-anchor" href="#specs--stapel" aria-label="Link zu Stapel">#</a></h3>
 <ul>
-<li>Stapel bilden eine Hierarchie ohne Tiefenlimit (<a href="decisions.md#adr-041--stapelhierarchie-und-stapelsammlung">ADR-041</a>); ein Elternstapel fasst alle Unterstapel zusammen. Sortiert wird je Ebene alphabetisch wie in Anki.</li>
+<li>Stapel bilden eine Hierarchie ohne Tiefenlimit (<a href="decisions.md#adr-041--stapelhierarchie-und-stapelsammlung">ADR-041</a>); ein Elternstapel fasst alle Unterstapel zusammen. Standard ist je Ebene alphabetisch wie in Anki.</li>
 <li>Jeder Stapel trägt eigene Lernoptionen. Ein neuer Stapel erhält den Standard als eigene Werte.</li>
 <li>Verschieben macht einen Stapel samt Unterbaum zum direkten Unterstapel des Ziels oder zum Hauptstapel. Ausgeschlossen sind nur der Stapel selbst und seine Nachfahren. Importherkunft und Tags bleiben.</li>
-<li>Das Löschen eines Stapelbaums ist endgültig, nennt vorher Unterstapel und Kartenzahl und wird durch späteren Sync nicht rückgängig.</li>
-<li>Je Stapel zeigen <code>Heute</code> und <code>Lernen</code> die Tageszahlen <code>Neu</code>, <code>Offen</code> und <code>Fällig</code> nach <a href="#specs--tagesrunde-und-limits">Tagesrunde und Limits</a>; Elternstapel zählen ihren Teilbaum.</li>
+<li>Das Löschen eines Stapelbaums ist endgültig, auch gegen späteren Sync, und nennt vorher Unterstapel und Kartenzahl.</li>
+<li>Je Stapel zeigen <code>Heute</code> und <code>Lernen</code> die Tageszahlen <code>Neu</code>, <code>Offen</code> und <code>Fällig</code> nach <a href="#specs--tagesrunde-und-limits">Tagesrunde und Limits</a>; Elternstapel zählen ihren Teilbaum. <code>Lernen</code> sortiert auch danach oder Z–A, je Ebene, bei Gleichstand alphabetisch.</li>
 <li>Ein geöffneter Stapel bündelt Unterstapel, die Karten des ganzen Teilbaums, Zusammenfassungen, Mindmap und Quizze; gelernt wird aus den Unterstapeln.</li>
-<li>Wo ein Stapel gewählt wird, steht sein vollständiger Pfad, damit gleichnamige Unterstapel unterscheidbar bleiben.</li>
+<li>Jede Stapelwahl zeigt den vollständigen Pfad, damit gleichnamige Unterstapel unterscheidbar bleiben.</li>
 </ul>
 <h2 id="specs--3-kernjourneys" class="core-heading-2" tabindex="-1">3. Kernjourneys <a class="docs-anchor" href="#specs--3-kernjourneys" aria-label="Link zu 3. Kernjourneys">#</a></h2>
 <p>Jede Journey nennt Zweck, Ablauf und Akzeptanz. Sie ist bestanden, wenn ihr Ablauf ohne Entwicklerwissen gelingt und alle verlinkten Regeln erfüllt sind.</p>
@@ -9666,7 +9748,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <ul>
 <li>Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben. Anordnung und eigene To-dos gelten je Konto nur in diesem Browser.</li>
 <li><strong>Erststart:</strong> Ein neues Konto beginnt ohne erfundene Daten. Ohne Stapel führt die Seite zu Import, manueller Karte oder Demo; Demo-Stapel entstehen nur auf ausdrückliche Aktion, einmalig, ohne Lernhistorie.</li>
-<li><strong>Tagesstand:</strong> Er fasst alle Hauptstapel ohne Doppelzählung in <code>Gelernt</code>, <code>Neu</code>, <code>Offen</code> und <code>Fällig</code> zusammen (<a href="#specs--tagesrunde-und-limits">Tagesrunde und Limits</a>).</li>
+<li><strong>Tagesstand:</strong> fasst alle Hauptstapel ohne Doppelzählung in <code>Gelernt</code>, <code>Neu</code>, <code>Offen</code> und <code>Fällig</code> zusammen (<a href="#specs--tagesrunde-und-limits">Tagesrunde und Limits</a>).</li>
 <li><strong>Lernstart:</strong> nennt und startet den alphabetisch ersten Hauptstapel mit verfügbaren Karten; warten nur Lernschritte, kündigt er späteres Weiterlernen an, sonst bietet er zusätzliche neue Karten an.</li>
 <li><strong>Impuls:</strong> einer von 60 eigenen Lernimpulsen, je Lerntag stabil, auch offline.</li>
 <li><strong>To-dos:</strong> eigene und Planeraufgaben, letztere direkt lernbar; ohne Baustein bleiben sie.</li>
@@ -9677,7 +9759,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <p><code>Karten</code> ist die Gesamtverwaltung aller Karten aller Stapel: suchen, auswählen, gemeinsam ändern, pflegen und gezielt lernen.</p>
 <ul>
 <li>Die Kartenverwaltung ist eine flache, sortierbare Liste, im geöffneten Stapel begrenzt auf seinen Teilbaum; die Stapelstruktur ordnet <code>Lernen</code>.</li>
-<li>Ausgesetzte, markierte, geflaggte und zu klärende Karten bleiben sichtbar und sind als solche gekennzeichnet.</li>
+<li>Ausgesetzte, markierte, geflaggte und zu klärende Karten bleiben sichtbar und gekennzeichnet.</li>
 <li>Suche, Sortierung und Blättern arbeiten über den ganzen Bestand, ohne ihn vollständig zu laden (<a href="#specs--gro%C3%9Fe-best%C3%A4nde">Große Bestände</a>).</li>
 <li><strong>Bewusst nicht:</strong> Kartenerstellung und Stapelaktionen an dieser Stelle.</li>
 </ul>
@@ -9707,7 +9789,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Treffer einer Suche oder eine Auswahl lassen sich unabhängig von Fälligkeit und Tageslimits lernen, ohne ausgesetzte und heute zurückgestellte Karten.</li>
 <li><strong>Vorziehen</strong> (Standard) ist eine normale Sitzung mit gespeicherten Bewertungen; nicht fällige Karten zählen als vorgezogen mit den tatsächlich vergangenen Tagen. Jede Karte folgt ihrem Stapel; Geschwister werden nicht zurückgestellt, Tageslimits nicht verbraucht.</li>
 <li><strong>Nur üben</strong> ändert nichts: kein Lernstand, kein Termin, kein Bewertungsereignis. <code>Nochmal</code> und <code>Schwer</code> holen die Karte in derselben Übung zurück, <code>Gut</code> und <code>Leicht</code> beenden sie.</li>
-<li>Ein Stapel lässt sich samt Unterstapeln direkt aus der Stapelliste frei üben: alle seine Karten nach denselben Regeln wie <code>Nur üben</code>, in der Reihenfolge des Stapels oder gemischt.</li>
+<li>Ein Stapel lässt sich samt Unterstapeln direkt aus der Stapelliste frei üben, nach den Regeln von <code>Nur üben</code>, in Stapelreihenfolge oder gemischt.</li>
 </ul>
 <h3 id="specs--karteneditor" class="core-heading-3" tabindex="-1">Karteneditor <a class="docs-anchor" href="#specs--karteneditor" aria-label="Link zu Karteneditor">#</a></h3>
 <ul>
@@ -9913,7 +9995,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <p>Probe: Ein Satz gehört hinein, wenn er nach einer vollständigen Neugestaltung der Oberfläche unverändert gälte und eine Abweichung davon ein fachlicher Fehler wäre.</p>
 <p>Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte, statt sie zu ergänzen. Wo Funktionen logisch voneinander abhängen, steht ein Schaubild als <code>schaubild</code>-Block direkt beim Text und wird mit ihm geändert (Schreibweise in <a href="index.html#readme--pflege"><code>README.md</code></a>). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.645</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">51.873</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">325</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>307</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.371</td><td>31 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.105</td><td>27,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>404</td><td>5,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>663</td><td>8,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>883</td><td>11,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,9 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.629</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">52.076</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">325</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>307</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.350</td><td>30,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.105</td><td>27,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>409</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>663</td><td>8,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>883</td><td>11,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>12 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

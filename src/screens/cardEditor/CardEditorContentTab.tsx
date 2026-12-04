@@ -8,7 +8,7 @@ import type { AccountMediaStore } from "../../mediaStore.ts";
 import type { NoteGraph } from "../../workspaceReplica.ts";
 import { ActionButton, IconButton } from "../../ui/actionUi.tsx";
 import { ActionDialog } from "../../ui/coreUi.tsx";
-import { useSuccessToast } from "../../ui/feedbackUi.tsx";
+import { useToast } from "../../ui/feedbackUi.tsx";
 import type { RichTextImageActions } from "../../ui/RichTextEditor.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
 import { cardStateLabel, draftChangeSummary, outdatedVariantCount, removedCardsDescription, valueForStructure, type NoteContentPlan } from "./cardEditorModel.ts";
@@ -108,7 +108,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
   const [saveError, setSaveError] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
   const [pendingRemoval, setPendingRemoval] = React.useState<{ content: NoteContent; plan: NoteContentPlan; outdated: number } | null>(null);
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const saveRef = React.useRef<() => Promise<boolean>>(async () => false);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const labelOptions = { dayStartHour, timeZone };
@@ -209,9 +209,9 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
       adoptSaved(saved);
       setFieldErrors({});
       setSaveStatus("");
-      setSuccessToast(outdated === 0
-        ? "Karte wurde erfolgreich gespeichert."
-        : `Karte wurde erfolgreich gespeichert. ${outdated === 1 ? "1 Variante ist veraltet und wird nicht mehr abgefragt." : `${outdated} Varianten sind veraltet und werden nicht mehr abgefragt.`}`);
+      showToast(outdated === 0
+        ? "Karte gespeichert."
+        : `Karte gespeichert. ${outdated === 1 ? "1 Variante ist veraltet und wird nicht mehr abgefragt." : `${outdated} Varianten sind veraltet und werden nicht mehr abgefragt.`}`);
       return true;
     } catch {
       setSaveError(true);

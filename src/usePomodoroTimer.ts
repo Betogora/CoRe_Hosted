@@ -1,9 +1,9 @@
 import React from "react";
 import { clearPomodoroTimer, createPomodoroTimerFromSeconds, getPomodoroTimerStorageKey, pausePomodoroTimer, readPomodoroTimer, resumePomodoroTimer, writePomodoroTimer, type PomodoroTimer } from "./pomodoroTimer.ts";
-import { useSuccessToast } from "./ui/feedbackUi.tsx";
+import { useToast } from "./ui/feedbackUi.tsx";
 
 export function usePomodoroTimer(userId: string | undefined) {
-  const setSuccessToast = useSuccessToast();
+  const showToast = useToast();
   const [pomodoroTimer, setPomodoroTimer] = React.useState<PomodoroTimer | null>(null);
   const pomodoroTimerRef = React.useRef<PomodoroTimer | null>(null);
 
@@ -45,12 +45,12 @@ export function usePomodoroTimer(userId: string | undefined) {
       const removed = clearPomodoroTimer(userId, storedTimer.id);
       pomodoroTimerRef.current = null;
       setPomodoroTimer(null);
-      if (removed) setSuccessToast("Lerntimer abgelaufen.");
+      if (removed) showToast("Lerntimer abgelaufen.", { tone: "info" });
       return;
     }
     pomodoroTimerRef.current = storedTimer;
     setPomodoroTimer(storedTimer);
-  }, [userId, setSuccessToast]);
+  }, [userId, showToast]);
 
   React.useEffect(() => {
     if (!userId || typeof window === "undefined") return undefined;
@@ -69,7 +69,7 @@ export function usePomodoroTimer(userId: string | undefined) {
         const removed = clearPomodoroTimer(accountUserId, nextTimer.id);
         pomodoroTimerRef.current = null;
         setPomodoroTimer(null);
-        if (removed) setSuccessToast("Lerntimer abgelaufen.");
+        if (removed) showToast("Lerntimer abgelaufen.", { tone: "info" });
         return;
       }
       pomodoroTimerRef.current = nextTimer;
@@ -78,7 +78,7 @@ export function usePomodoroTimer(userId: string | undefined) {
 
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
-  }, [userId, setSuccessToast]);
+  }, [userId, showToast]);
 
   React.useEffect(() => {
     const timer = pomodoroTimer;
@@ -99,7 +99,7 @@ export function usePomodoroTimer(userId: string | undefined) {
       clearPomodoroTimer(accountUserId, activeTimer.id);
       pomodoroTimerRef.current = null;
       setPomodoroTimer(null);
-      setSuccessToast("Lerntimer abgelaufen.");
+      showToast("Lerntimer abgelaufen.", { tone: "info" });
     }
 
     checkExpiry();
@@ -107,7 +107,7 @@ export function usePomodoroTimer(userId: string | undefined) {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [userId, pomodoroTimer, setSuccessToast]);
+  }, [userId, pomodoroTimer, showToast]);
 
   return { pomodoroTimer, startPomodoro, changePomodoroPause, resetPomodoro };
 }
