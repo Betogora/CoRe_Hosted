@@ -12,6 +12,7 @@ import {
 } from "./appNavigation.ts";
 import { browserScrollPage, restoreScroll, type ScrollOffsets } from "./historyScroll.ts";
 import { modalHistory, withoutModalDepth } from "./modalHistory.ts";
+import { revealShellHeader } from "./ui/shellBack.ts";
 
 export type CreationMethod = "manual" | "import" | "ai-source" | "";
 
@@ -119,7 +120,11 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation,
   const onBeforeNavigationRef = React.useRef(onBeforeNavigation);
   const [projection, setProjection] = React.useState<AppNavigationProjection>(() => projectAppRoute(currentRouteRef.current));
   onBeforeNavigationRef.current = onBeforeNavigation;
-  const [scrollPage] = React.useState(() => browserScrollPage(() => scrollRegionRef?.current ?? null));
+  const [scrollPage] = React.useState(() => {
+    const page = browserScrollPage(() => scrollRegionRef?.current ?? null);
+    // Scrolling back is no scroll down: the view behind a history entry arrives with the navigation head shown.
+    return { ...page, write: (offsets: ScrollOffsets) => { page.write(offsets); revealShellHeader(); } };
+  });
   /** Where each history position was left; the app restores it on Back and Forward itself. */
   const scrollByPositionRef = React.useRef(new Map<number, ScrollOffsets>());
   const cancelScrollRestoreRef = React.useRef(() => {});
