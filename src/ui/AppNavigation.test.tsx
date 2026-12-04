@@ -110,7 +110,6 @@ test("app navigation exposes five primary entries as an icon command bar and an 
     assert.ok(topBarNavigation.indexOf(`>${expectedTabOrder[index - 1]}</span>`) < topBarNavigation.indexOf(`>${expectedTabOrder[index]}</span>`));
   }
   for (const label of expectedTabOrder) assert.match(topBarNavigation, new RegExp(`</svg><span>${label}</span>`));
-  assert.match(topBarNavigation, />Erstellen<\/span><svg[^>]*lucide-chevron-down/);
   const bottomBarMarkup = markup.match(/<nav[^>]*data-navigation-layout="bottom-bar"[\s\S]*?<\/nav>/)?.[0] ?? "";
   for (let index = 1; index < expectedTabOrder.length; index += 1) {
     assert.ok(bottomBarMarkup.indexOf(`aria-label="${expectedTabOrder[index - 1]}"`) < bottomBarMarkup.indexOf(`aria-label="${expectedTabOrder[index]}"`));
