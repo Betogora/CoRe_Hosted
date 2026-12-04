@@ -155,6 +155,16 @@ test("Cloudzeilen weisen ungültige Revisionen und JSONB-Strukturen vor der Übe
   assert.throws(() => noteFromRow({ ...note, content: { schemaVersion: 1, fields: [] } }), /ungültig/);
 });
 
+test("Lernstand-Zeitstempel aus Postgres erscheinen im lokalen ISO-Format", () => {
+  const { rows } = fixture();
+  const row = { ...rows.cards[0], due_at: "2026-12-06T00:00:00+00:00", last_reviewed_at: "2026-12-04T09:30:00.5+01:00", leeched_at: "2026-12-04T09:30:00+00:00" };
+  const { study } = cardFromRow(validateAccountRows("cards", [row])[0]);
+  assert.equal(study.dueAt, "2026-12-06T00:00:00.000Z");
+  assert.equal(study.lastReviewedAt, "2026-12-04T08:30:00.500Z");
+  assert.equal(study.leechedAt, "2026-12-04T09:30:00.000Z");
+  assert.equal(cardFromRow(validateAccountRows("cards", [{ ...row, last_reviewed_at: null, leeched_at: null }])[0]).study.lastReviewedAt, null);
+});
+
 test("die Variantensperre einer Karte geht als JSONB-Spalte hin und zurück; fremde Formen werden abgewiesen", () => {
   const { note, card } = fixture();
   const variantRefusal = { state: "failing" as const, failures: 3, promptVersion: "card-variant-v5", contentRevision: 1, updatedAt: now };
@@ -351,7 +361,7 @@ test("Lernstände ganzer Stapel kommen ohne Kartenkörper und seitenweise nach K
   ]);
   assert.deepEqual(snapshots[0], {
     cardId: "card-00000", deckId: "deck-a", noteId: "note-0", status: "active",
-    study: { state: "review", dueAt: "2026-10-20T08:00:00+00:00", stability: 12.5, difficulty: 4.2, reps: 3, lapses: 1, intervalDays: 9, learningStepIndex: 0, lastReviewedAt: "2026-10-11T08:00:00+00:00", lastRating: "good" },
+    study: { state: "review", dueAt: "2026-10-20T08:00:00.000Z", stability: 12.5, difficulty: 4.2, reps: 3, lapses: 1, intervalDays: 9, learningStepIndex: 0, lastReviewedAt: "2026-10-11T08:00:00.000Z", lastRating: "good" },
     studyRevision: 4,
     activeVariantCount: 2,
     createdAt: "2026-10-01T08:00:00+00:00",
