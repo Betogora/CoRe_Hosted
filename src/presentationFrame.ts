@@ -6,6 +6,10 @@ export function buildSrcdoc(html: string, css: string, theme: "light" | "dark", 
   const background = reviewSurface ? "transparent" : theme === "dark" ? "#17151f" : "#ffffff";
   const foreground = theme === "dark" ? "#f4f0ff" : "#211b2b";
   const separator = theme === "dark" ? "#536078" : "#d5dbe5";
+  const muted = theme === "dark" ? "#8b96a2" : "#6b7280";
+  const thumb = `color-mix(in srgb,${muted} 45%,transparent)`;
+  // The frame is its own document, so it repeats the app scrollbar from styles.css.
+  const scrollbar = `::-webkit-scrollbar{width:.75rem;height:.75rem}::-webkit-scrollbar-button{display:none;width:0;height:0}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{border:.25rem solid transparent;border-radius:9999px;background:${thumb} padding-box}::-webkit-scrollbar-thumb:hover{background-color:${muted}}@supports not selector(::-webkit-scrollbar){:root{scrollbar-width:thin;scrollbar-color:${thumb} transparent}}`;
   const night = theme === "dark" ? "nightMode night_mode" : "";
   const typography = cardClass
     ? "body{padding:20px}"
@@ -15,7 +19,7 @@ export function buildSrcdoc(html: string, css: string, theme: "light" | "dark", 
   const reviewOverrides = !reviewSurface || cardClass ? "" : "html{scrollbar-gutter:stable}html,body{background:transparent!important}";
   const rootClass = cardClass && night ? ` class="${night}"` : "";
   const bodyClass = cardClass ? ` class="${[cardClass, night].filter(Boolean).join(" ")}"` : "";
-  return `<!doctype html><html${rootClass}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; font-src data: blob:; form-action 'none'; frame-src 'none'; img-src data: blob:; media-src data: blob:; object-src 'none'; script-src 'none'; style-src 'unsafe-inline'"><meta name="color-scheme" content="${theme}"><style>:root{color-scheme:${theme}}html,body{margin:0;max-width:100%;overflow-wrap:anywhere}body{box-sizing:border-box;background:${background};color:${foreground};font-family:"Manrope Variable",Manrope,ui-sans-serif,system-ui,sans-serif;font-size:1rem;line-height:1.5}${typography}:where(img,video){height:auto;max-width:100%;max-height:var(--core-media-max-height,none);object-fit:contain}${css}${reviewOverrides}</style></head><body${bodyClass}>${html}</body></html>`;
+  return `<!doctype html><html${rootClass}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; font-src data: blob:; form-action 'none'; frame-src 'none'; img-src data: blob:; media-src data: blob:; object-src 'none'; script-src 'none'; style-src 'unsafe-inline'"><meta name="color-scheme" content="${theme}"><style>:root{color-scheme:${theme}}${scrollbar}html,body{margin:0;max-width:100%;overflow-wrap:anywhere}body{box-sizing:border-box;background:${background};color:${foreground};font-family:"Manrope Variable",Manrope,ui-sans-serif,system-ui,sans-serif;font-size:1rem;line-height:1.5}${typography}:where(img,video){height:auto;max-width:100%;max-height:var(--core-media-max-height,none);object-fit:contain}${css}${reviewOverrides}</style></head><body${bodyClass}>${html}</body></html>`;
 }
 
 export function resolvePresentationMedia(srcdoc: string, mediaUrls: Record<string, string>): string {
