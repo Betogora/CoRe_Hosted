@@ -996,10 +996,10 @@ Gruppe:
 
 ### Sicherheit und Datenschutz
 
-- Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar; Erratum-Meldungen liest nur der Betreiber, ohne Kontobezug (ADR-053).
+- Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.
 - Geheimnisse liegen nur auf dem Server und nie in Protokollen.
 - Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.
-- Inhalte verlassen CoRe nur über die [KI-Funktionen](#6-ki-funktionen) und die angeklickte AMBOSS-Suche.
+- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen), die angeklickte AMBOSS-Suche und Erratum-Meldungen an den Betreiber ohne Kontobezug (ADR-053).
 - Datenschutztexte versprechen nur, was technisch wirksam ist.
 
 ### Bedienbarkeit

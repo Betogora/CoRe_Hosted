@@ -8,7 +8,7 @@ create table public.erratum_reports (
   status text not null default 'open' check (status in ('open', 'done', 'rejected')),
   release text not null check (pg_catalog.char_length(release) between 1 and 64),
   context jsonb not null
-    check (pg_catalog.jsonb_typeof(context) = 'object' and pg_catalog.pg_column_size(context) <= 2097152)
+    check (pg_catalog.jsonb_typeof(context) = 'object' and pg_catalog.pg_column_size(context) <= 262144)
 );
 comment on table public.erratum_reports is 'Kontoneutrale Meldungen aus dem Erratum-Modus; context enthält Ort, Gerät, Boxen und Ansichtsschnappschuss.';
 

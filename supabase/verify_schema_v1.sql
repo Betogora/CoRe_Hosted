@@ -164,15 +164,18 @@ begin
     raise exception 'Owner-Policy oder Tabellenrechte fehlen für: %', missing_policies;
   end if;
 
-  if exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'erratum_reports' and c.column_name = 'user_id')
+  if (select array_agg(c.column_name::text order by c.column_name) from information_schema.columns c
+      where c.table_schema = 'public' and c.table_name = 'erratum_reports')
+       is distinct from array['comment', 'context', 'created_at', 'id', 'kind', 'release', 'status']
+     or (select array_agg(p.column_name::text order by p.column_name) from information_schema.column_privileges p
+      where p.table_schema = 'public' and p.table_name = 'erratum_reports' and p.grantee = 'authenticated' and p.privilege_type = 'INSERT')
+       is distinct from array['comment', 'context', 'id', 'kind', 'release']
+     or exists (select 1 from pg_trigger where tgrelid = 'public.erratum_reports'::regclass and not tgisinternal)
      or not exists (
        select 1 from pg_policies
        where schemaname = 'public' and tablename = 'erratum_reports' and roles = array['authenticated']::name[] and cmd = 'INSERT'
      )
      or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'erratum_reports' and cmd <> 'INSERT')
-     or not has_column_privilege('authenticated', 'public.erratum_reports', 'context', 'INSERT')
-     or has_column_privilege('authenticated', 'public.erratum_reports', 'status', 'INSERT')
-     or has_column_privilege('authenticated', 'public.erratum_reports', 'created_at', 'INSERT')
      or has_any_column_privilege('authenticated', 'public.erratum_reports', 'SELECT')
      or has_any_column_privilege('authenticated', 'public.erratum_reports', 'UPDATE')
      or has_table_privilege('authenticated', 'public.erratum_reports', 'DELETE')

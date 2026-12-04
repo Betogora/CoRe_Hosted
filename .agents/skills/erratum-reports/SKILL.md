@@ -14,8 +14,16 @@ Meldungen liegen kontoneutral in `public.erratum_reports` (ADR-053). Clients dü
 
 ## 2. Offene Meldungen lesen
 
+Erst die Liste ohne Kontext, weil ein Kontext bis zu 256 KiB groß sein kann und lange Werkzeugausgaben gekürzt werden:
+
 ```sh
-npx supabase db query --linked --output-format json "select id, created_at, kind, release, comment, context from public.erratum_reports where status = 'open' order by created_at"
+npx supabase db query --linked --output-format json "select id, created_at, kind, release, comment, pg_column_size(context) as context_bytes from public.erratum_reports where status = 'open' order by created_at"
+```
+
+Dann den Kontext je Meldung einzeln, bei großen Werten in eine Datei im Scratchpad umgeleitet und abschnittsweise gelesen:
+
+```sh
+npx supabase db query --linked --output-format json "select context from public.erratum_reports where id = '<id>'"
 ```
 
 Lege jede Meldung als Block vor: laufende Nummer, Zeitpunkt, Art (`bug` Fehler, `improvement` Verbesserung, `wish` Wunsch), Release, Kommentar, dann `context` lesbar mit Ort und Boxen zuerst und dem Ansichtsschnappschuss eingerückt darunter. Gruppiere nach Ort und kennzeichne Meldungen, die offensichtlich dasselbe meinen.
@@ -31,7 +39,7 @@ Lege jede Meldung als Block vor: laufende Nummer, Zeitpunkt, Art (`bug` Fehler, 
 Nur auf Zuruf des Nutzers und mit genannten Meldungen. Zeige Ref und IDs, dann:
 
 ```sh
-npx supabase db query --linked "update public.erratum_reports set status = 'done' where id in ('<id>', '<id>')"
+npx supabase db query --linked --output-format json "update public.erratum_reports set status = 'done' where id in ('<id>', '<id>') and status = 'open' returning id, status"
 ```
 
-Für verworfene Meldungen `status = 'rejected'`. Melde danach, wie viele Zeilen geändert wurden.
+Für verworfene Meldungen `status = 'rejected'`. Melde danach die zurückgegebenen Zeilen; fehlt eine ID, war sie vertippt oder nicht mehr offen.

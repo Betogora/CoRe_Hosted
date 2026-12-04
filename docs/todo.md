@@ -197,7 +197,7 @@ automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
       Monatskalender der Prüfungen, Heute und ein Einstellungsdialog.
       Daraus folgen feste Grenzen: Knoten- und Zeichenlimit, lange Listen
       gekürzt mit Angabe der Gesamtzahl, SVG nur als Fläche; die
-      Größenprüfung der Tabelle sinkt auf die gemessene Grenze. Eine
+      Größenprüfung der Tabelle folgt der gemessenen Grenze. Eine
       Hillclimb-Runde nur bei Ausreißern oder wenn ein Agent auf einem
       Messsatz aus echten Darstellungsfehlern (Umbruch, abgeschnittener
       Text, falscher Zustand) die Ursache nicht erkennt; nur dann kommt ein
