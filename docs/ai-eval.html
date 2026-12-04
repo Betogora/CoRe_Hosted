@@ -7392,20 +7392,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   rotate: 180deg;
 }
 
-.core-command-divider {
-  flex: none;
-  width: var(--core-border-width);
-  height: 1rem;
-  background: var(--core-border-interactive);
-  transition: opacity 150ms ease;
-}
-
-/* Next to the marked or touched area the divider gives way; the area's surface separates on its own. */
-.core-command-divider:has(+ .core-command-tab:is(:hover, [data-state="open"], [aria-current])),
-.core-command-tab:is(:hover, [data-state="open"], [aria-current]) + .core-command-divider {
-  opacity: 0;
-}
-
 .core-command-back {
   display: flex;
   min-width: 0;

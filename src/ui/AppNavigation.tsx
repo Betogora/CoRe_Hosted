@@ -421,7 +421,9 @@ function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPrelo
   const createRef = React.useRef<HTMLButtonElement>(null);
   return (
     <nav aria-label="Hauptmenü" data-app-navigation="true" className="core-command-bar">
-      {navigationItems.map((view, index) => {
+      {navigationItems.map((view) => {
+        const NavIcon = getIcon(view.iconKey);
+        const icon = <NavIcon className="shrink-0" size={16} aria-hidden="true" />;
         const preload = () => onPreloadView?.(view.id);
         const tab = {
           type: "button" as const,
@@ -431,14 +433,9 @@ function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPrelo
           onFocus: preload,
           onTouchStart: preload,
         };
-        return (
-          <React.Fragment key={view.id}>
-            {index > 0 ? <span className="core-command-divider" aria-hidden="true" /> : null}
-            {view.id === "neue-karten"
-              ? <CreateMenu leavesView={activeView !== view.id} triggerRef={createRef} onCreate={onCreate} trigger={<button ref={createRef} {...tab}><span>{view.label}</span><ChevronDown className="core-command-chevron shrink-0" size={14} aria-hidden="true" /></button>} />
-              : <button {...tab} onClick={() => onNavigate(view.id)}><span>{view.label}</span></button>}
-          </React.Fragment>
-        );
+        return view.id === "neue-karten"
+          ? <CreateMenu key={view.id} leavesView={activeView !== view.id} triggerRef={createRef} onCreate={onCreate} trigger={<button ref={createRef} {...tab}>{icon}<span>{view.label}</span><ChevronDown className="core-command-chevron shrink-0" size={14} aria-hidden="true" /></button>} />
+          : <button key={view.id} {...tab} onClick={() => onNavigate(view.id)}>{icon}<span>{view.label}</span></button>;
       })}
     </nav>
   );

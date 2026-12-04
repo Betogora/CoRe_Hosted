@@ -88,7 +88,7 @@ test("automatic sync stays out of the header until something needs attention", (
 test("manual sync keeps a direct sync action that marks pending changes", () => {
   const saved = renderNavigation("uebersicht", 0, null, { status: "saved", message: "Synchronisiert.", savedAt: "2026-08-14T16:00:00.000Z" }, true);
   assert.equal((saved.match(/aria-label="Jetzt synchronisieren"/g) ?? []).length, 2);
-  assert.doesNotMatch(saved, /<\/button><span(?![^>]*core-command-divider)[^>]*aria-hidden="true"><\/span>/);
+  assert.doesNotMatch(saved, /<\/button><span[^>]*aria-hidden="true"><\/span>/);
 
   const pending = renderNavigation("uebersicht", 0, null, { status: "pending", message: "Ausstehend.", pendingCount: 2 }, true);
   assert.equal((pending.match(/aria-label="Ausstehende Änderungen synchronisieren"/g) ?? []).length, 2);
@@ -98,7 +98,7 @@ test("manual sync keeps a direct sync action that marks pending changes", () => 
   assert.equal((saving.match(/<button[^>]*disabled=""[^>]*aria-label="Synchronisiert gerade"|<button[^>]*aria-label="Synchronisiert gerade"[^>]*disabled=""/g) ?? []).length, 2);
 });
 
-test("app navigation exposes five primary entries as a text command bar and an icon-only bottom bar", () => {
+test("app navigation exposes five primary entries as an icon command bar and an icon-only bottom bar", () => {
   const markup = renderNavigation("kartenstapel");
   const expectedTabOrder = ["Heute", "Lernen", "Erstellen", "Prüfung", "Karten"];
 
@@ -109,9 +109,8 @@ test("app navigation exposes five primary entries as a text command bar and an i
   for (let index = 1; index < expectedTabOrder.length; index += 1) {
     assert.ok(topBarNavigation.indexOf(`>${expectedTabOrder[index - 1]}</span>`) < topBarNavigation.indexOf(`>${expectedTabOrder[index]}</span>`));
   }
-  for (const label of expectedTabOrder) assert.doesNotMatch(topBarNavigation, new RegExp(`</svg><span>${label}</span>`));
+  for (const label of expectedTabOrder) assert.match(topBarNavigation, new RegExp(`</svg><span>${label}</span>`));
   assert.match(topBarNavigation, />Erstellen<\/span><svg[^>]*lucide-chevron-down/);
-  assert.equal((topBarNavigation.match(/class="core-command-divider"/g) ?? []).length, 4);
   const bottomBarMarkup = markup.match(/<nav[^>]*data-navigation-layout="bottom-bar"[\s\S]*?<\/nav>/)?.[0] ?? "";
   for (let index = 1; index < expectedTabOrder.length; index += 1) {
     assert.ok(bottomBarMarkup.indexOf(`aria-label="${expectedTabOrder[index - 1]}"`) < bottomBarMarkup.indexOf(`aria-label="${expectedTabOrder[index]}"`));
