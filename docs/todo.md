@@ -148,11 +148,12 @@ automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
       ein Fehler, der Entwurf bleibt bis zum Schließen. Eine Regel in
       `scripts/verifyModuleBoundaries.ts` erlaubt Importe aus
       `src/erratum/` nur in `appFeatureLoading.tsx`; eigene Styles liegen
-      im Ordner. Offen vor Baubeginn: Der Lernmodus ersetzt die App-Shell
-      samt Menü, und modale Dialoge verdecken es. Vorschlag: Der
-      Menüeintrag kann die Aufnahme auch vormerken; ein schwebender Knopf
-      aus `src/erratum/` bleibt dann über Lernmodus und Dialogen, bis er
-      die Ansicht aufnimmt. [`specs.md`](specs.md) bekommt den Abschnitt
+      im Ordner. Weil der Lernmodus die App-Shell samt Menü ersetzt und
+      modale Dialoge das Menü verdecken, öffnet zusätzlich ein
+      Tastenkürzel den Modus überall; der Listener sitzt in der App-Shell
+      vor der Verzweigung in den Lernmodus und lädt erst beim Auslösen
+      nach. Das Erratum-Fenster nennt das Kürzel. [`specs.md`](specs.md)
+      bekommt den Abschnitt
       „Erratum melden“ ohne UI-Detail, [`architecture.md`](architecture.md)
       die Zeile für `src/erratum/` und die Importgrenze, der UI-Katalog die
       Menü-Demo. Nachweis: Modultests für Boxverlauf und Meldungsprüfung;
@@ -200,9 +201,12 @@ automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
       Hillclimb-Runde nur bei Ausreißern oder wenn ein Agent auf einem
       Messsatz aus echten Darstellungsfehlern (Umbruch, abgeschnittener
       Text, falscher Zustand) die Ursache nicht erkennt; nur dann kommt ein
-      Bild der Boxen dazu. Nachweis: Tabelle mit Mittel und Maximum je
-      Ansicht und die Grenzen in [`test-portfolio.md`](test-portfolio.md),
-      alle Ansichten darunter; Modultests für Kürzung und Limits.
+      Bild der Boxen dazu. Dazu wird der Einstieg auf Touch-Geräten neu
+      vorgelegt (Kürzel gibt es dort nicht; Vorschlag: schwebender Knopf
+      über Lernmodus und Dialogen). Nachweis: Tabelle mit Mittel und
+      Maximum je Ansicht und die Grenzen in
+      [`test-portfolio.md`](test-portfolio.md), alle Ansichten darunter;
+      Modultests für Kürzung und Limits; Entscheidung zum Touch-Einstieg.
 
 ## Community-Modus
 
