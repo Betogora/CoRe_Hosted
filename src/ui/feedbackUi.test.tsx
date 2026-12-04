@@ -51,3 +51,14 @@ test("Toast offers undo with its icon and other actions without it", () => {
   assert.match(action, /data-tone="info"/);
   assert.match(action, /class="core-toast-action[^"]*">Bearbeiten<\/button>/);
 });
+
+test("Toast shortens a long name in quotes to one line and keeps the outcome", () => {
+  const markup = renderToStaticMarkup(<Toast onDismiss={() => undefined}>„A. pancreatica magna • Ursprung: A. splenica • Verlauf: Zieht dorsal des Pankreasschwanzes nach kaudal“ mit 2 Karten gelöscht.</Toast>);
+  assert.match(markup, /„A\. pancreatica magna • Ursprung…“ mit 2 Karten gelöscht\./);
+
+  const short = renderToStaticMarkup(<Toast onDismiss={() => undefined}>Stapel „Europa“ unter „Welt-Hauptstädte“ verschoben.</Toast>);
+  assert.match(short, /Stapel „Europa“ unter „Welt-Hauptstädte“ verschoben\./);
+
+  const word = renderToStaticMarkup(<Toast onDismiss={() => undefined}>Import von „Ankiphil-Vorklinik-Anatomie-Makroskopie-Situs.apkg“ unterbrochen.</Toast>);
+  assert.match(word, /Import von „Ankiphil-Vorklinik-Anatomie-Makrosko…“ unterbrochen\./);
+});

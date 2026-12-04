@@ -1,6 +1,6 @@
 import React from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarClock, ChevronDown, ChevronLeft, CircleHelp, CloudAlert, CloudOff, Home, Layers, Menu, PlusSquare, RefreshCw, Settings } from "lucide-react";
+import { AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarClock, ChevronLeft, CircleHelp, CloudAlert, CloudOff, Home, Layers, Menu, PlusSquare, RefreshCw, Settings } from "lucide-react";
 import { createPortal } from "react-dom";
 import { creationMethods, type SelectableCreationMethod } from "../creationMethods.ts";
 import { documentTitle, type MenuViewId } from "../menuModel.ts";
@@ -388,6 +388,12 @@ type CommandBarProps = Pick<AppNavigationProps, "navigationItems" | "activeView"
 function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPreloadView }: CommandBarProps) {
   const navRef = React.useRef<HTMLElement>(null);
   const popover = useRadixPopover(navRef);
+  // Radix remounts the bar once it has loaded; the marker then measures and observes the new one.
+  const { containerRef: markerRef, indicator } = useSlidingSelection<HTMLElement>(activeView, React.useMemo(() => [navigationItems, popover], [navigationItems, popover]));
+  const setNav = React.useCallback((element: HTMLElement | null) => {
+    navRef.current = element;
+    markerRef.current = element;
+  }, [markerRef]);
   const navigated = React.useRef(false);
   const id = React.useId();
   const tabs = navigationItems.map((view) => {
@@ -406,13 +412,17 @@ function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPrelo
         onClick={create && popover ? undefined : () => onNavigate(view.id)}
       >
         <NavIcon className="shrink-0" size={16} aria-hidden="true" /><span>{view.label}</span>
-        {create ? <ChevronDown className="core-command-chevron shrink-0" size={14} aria-hidden="true" /> : null}
       </button>
     );
     if (!create || !popover) return tab;
     return <popover.Trigger key={view.id} asChild>{tab}</popover.Trigger>;
   });
-  const bar = <nav ref={navRef} aria-label="Hauptmenü" data-app-navigation="true" className="core-command-bar">{tabs}</nav>;
+  const bar = (
+    <nav ref={setNav} aria-label="Hauptmenü" data-app-navigation="true" data-sliding={indicator ? "true" : undefined} className="core-command-bar">
+      {indicator ? <span aria-hidden="true" className="core-command-marker" style={{ transform: `translate(${indicator.x}px, ${indicator.y}px)`, width: indicator.width, height: indicator.height }} /> : null}
+      {tabs}
+    </nav>
+  );
   if (!popover) return bar;
   const Popover = popover;
   return (

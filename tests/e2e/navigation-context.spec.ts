@@ -791,3 +791,22 @@ test("[Vertrag: Navigation] ein Direktaufruf zeigt seine Ansicht ab dem ersten B
       .toEqual({ active: label, offset: 0 });
   }
 });
+
+test("[Vertrag: Navigation] die Marke der Kommandoleiste folgt dem aktiven Ziel auch nach dem Nachladen des Erstellen-Menüs", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.goto("/lernen");
+  const bar = page.locator('header[data-navigation-layout="top-bar"] nav');
+  // Loading the menu remounts the bar; the marker has to measure and observe the new one.
+  await expect(bar.getByRole("button", { name: "Erstellen" })).toHaveAttribute("aria-haspopup", "dialog");
+  const misfit = () => bar.evaluate((nav) => {
+    const marker = nav.querySelector(".core-command-marker")?.getBoundingClientRect();
+    const active = nav.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+    return marker && active ? [Math.round(marker.x - active.x), Math.round(marker.width - active.width)] : null;
+  });
+  await expect.poll(misfit).toEqual([0, 0]);
+  // Below 1024 px the tabs narrow without a change of the active view.
+  await page.setViewportSize({ width: 900, height: 844 });
+  await expect.poll(misfit).toEqual([0, 0]);
+  await bar.getByRole("button", { name: "Karten" }).click();
+  await expect.poll(misfit).toEqual([0, 0]);
+});
