@@ -53,17 +53,17 @@ test("gespeicherte Suchen behalten Reihenfolge und verwerfen Unbrauchbares", () 
   assert.deepEqual(normalizeUiPreferences({}).savedSearches, [], "ein Profil ohne gespeicherte Suchen bleibt gültig");
 });
 
-test("Heute-Pins bleiben in ihrer Reihenfolge, ohne Dubletten und höchstens vier", () => {
-  assert.deepEqual(normalizeUiPreferences({ dashboardPinnedDeckIds: ["a", "b", "a", "", 3, "c", "d", "e"] }).dashboardPinnedDeckIds, ["a", "b", "c", "d"]);
+test("Heute-Pins bleiben in ihrer Reihenfolge, ohne Dubletten und höchstens sechs", () => {
+  assert.deepEqual(normalizeUiPreferences({ dashboardPinnedDeckIds: ["a", "b", "a", "", 3, "c", "d", "e", "f", "g"] }).dashboardPinnedDeckIds, ["a", "b", "c", "d", "e", "f"]);
 });
 
-test("das Heute-Widget füllt bis vier Stapel auf: Pins, dann oft gelernte, dann Hauptstapel", () => {
-  const existing = new Set(["p1", "p2", "f1", "f2", "m1", "m2"]);
-  assert.deepEqual(fillDashboardDecks(["p1", "gone"], ["f1", "p1", "f2"], ["m1", "m2"], existing), [
-    { id: "p1", pinned: true }, { id: "f1", pinned: false }, { id: "f2", pinned: false }, { id: "m1", pinned: false },
+test("das Heute-Widget füllt bis sechs Stapel auf: Pins, dann oft gelernte, dann Hauptstapel", () => {
+  const existing = new Set(["p1", "p2", "p3", "p4", "f1", "f2", "m1", "m2", "m3"]);
+  assert.deepEqual(fillDashboardDecks(["p1", "gone"], ["f1", "p1", "f2"], ["m1", "m2", "m3"], existing), [
+    { id: "p1", pinned: true }, { id: "f1", pinned: false }, { id: "f2", pinned: false }, { id: "m1", pinned: false }, { id: "m2", pinned: false }, { id: "m3", pinned: false },
   ]);
   assert.deepEqual(fillDashboardDecks([], [], ["m1", "m2"], existing), [{ id: "m1", pinned: false }, { id: "m2", pinned: false }]);
-  assert.ok(fillDashboardDecks(["p1", "p2", "f1", "f2"], ["m1"], ["m2"], existing).every((entry) => entry.pinned));
+  assert.ok(fillDashboardDecks(["p1", "p2", "p3", "p4", "f1", "f2"], ["m1"], ["m2"], existing).every((entry) => entry.pinned));
 });
 
 test("beim Ersetzen ist der am niedrigsten gerankte Pin vorgewählt, ungerankte zuerst", () => {

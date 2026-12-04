@@ -9,7 +9,7 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   dashboardStudyDays: [],
 };
 
-export const DASHBOARD_PIN_LIMIT = 4;
+export const DASHBOARD_PIN_LIMIT = 6;
 const STUDY_DAY_WINDOW = 14;
 const STUDY_DAY_LIMIT = 500;
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
