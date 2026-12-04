@@ -279,8 +279,8 @@ test("[Vertrag: Kartenverwaltung] Kartenzeilen bleiben auch in schmalen Viewport
     expect(geometry.documentFitsViewport).toBe(true);
     expect(geometry.sortFieldOverflow).toBe("ellipsis");
     expect(geometry.sortFieldWhiteSpace).toBe("nowrap");
-    expect(geometry.headerLabels).toEqual(["Sortierfeld", "Datum", "Varianten"]);
-    expect(geometry.headerAccessibleNames).toEqual(["Sortierfeld aufsteigend sortieren", "Datum aufsteigend sortieren", "Varianten aufsteigend sortieren"]);
+    expect(geometry.headerLabels).toEqual(["Sortierfeld", "Fälligkeit", "Varianten"]);
+    expect(geometry.headerAccessibleNames).toEqual(["Sortierfeld aufsteigend sortieren", "Fälligkeit aufsteigend sortieren", "Varianten aufsteigend sortieren"]);
     expect(geometry.headersFit).toBe(true);
     for (const offset of geometry.headerRightOffsets) expect(offset, "Sortierkopf schließt rechtsbündig mit seiner Spalte").toBeLessThanOrEqual(1);
     expect(geometry.dueLabels).toEqual(["23.08.2026", "Neu"]);
@@ -314,7 +314,7 @@ test("[Vertrag: Kartenverwaltung] Stapel, Sortierung und ungespeicherte Änderun
   await search.fill("");
   await expect(page.getByTestId(`deck-card-${CARD_IDS.b2}`)).toBeVisible();
 
-  const dueHeader = page.getByRole("columnheader", { name: /Datum/ });
+  const dueHeader = page.getByRole("columnheader", { name: /Fälligkeit/ });
   await dueHeader.getByRole("button").click();
   await expect(dueHeader).toHaveAttribute("aria-sort", "ascending");
   await dueHeader.getByRole("button").click();

@@ -147,13 +147,13 @@ Karte
 
 ### Stapel
 
-- Stapel bilden eine Hierarchie ohne Tiefenlimit ([ADR-041](decisions.md#adr-041--stapelhierarchie-und-stapelsammlung)); ein Elternstapel fasst alle Unterstapel zusammen. Sortiert wird je Ebene alphabetisch wie in Anki.
+- Stapel bilden eine Hierarchie ohne Tiefenlimit ([ADR-041](decisions.md#adr-041--stapelhierarchie-und-stapelsammlung)); ein Elternstapel fasst alle Unterstapel zusammen. Standard ist je Ebene alphabetisch wie in Anki.
 - Jeder Stapel trägt eigene Lernoptionen. Ein neuer Stapel erhält den Standard als eigene Werte.
 - Verschieben macht einen Stapel samt Unterbaum zum direkten Unterstapel des Ziels oder zum Hauptstapel. Ausgeschlossen sind nur der Stapel selbst und seine Nachfahren. Importherkunft und Tags bleiben.
-- Das Löschen eines Stapelbaums ist endgültig, nennt vorher Unterstapel und Kartenzahl und wird durch späteren Sync nicht rückgängig.
-- Je Stapel zeigen `Heute` und `Lernen` die Tageszahlen `Neu`, `Offen` und `Fällig` nach [Tagesrunde und Limits](#tagesrunde-und-limits); Elternstapel zählen ihren Teilbaum.
+- Das Löschen eines Stapelbaums ist endgültig, auch gegen späteren Sync, und nennt vorher Unterstapel und Kartenzahl.
+- Je Stapel zeigen `Heute` und `Lernen` die Tageszahlen `Neu`, `Offen` und `Fällig` nach [Tagesrunde und Limits](#tagesrunde-und-limits); Elternstapel zählen ihren Teilbaum. `Lernen` sortiert auch danach oder Z–A, je Ebene, bei Gleichstand alphabetisch.
 - Ein geöffneter Stapel bündelt Unterstapel, die Karten des ganzen Teilbaums, Zusammenfassungen, Mindmap und Quizze; gelernt wird aus den Unterstapeln.
-- Wo ein Stapel gewählt wird, steht sein vollständiger Pfad, damit gleichnamige Unterstapel unterscheidbar bleiben.
+- Jede Stapelwahl zeigt den vollständigen Pfad, damit gleichnamige Unterstapel unterscheidbar bleiben.
 
 ## 3. Kernjourneys
 
@@ -806,7 +806,7 @@ Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik
 
 - Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben. Anordnung und eigene To-dos gelten je Konto nur in diesem Browser.
 - **Erststart:** Ein neues Konto beginnt ohne erfundene Daten. Ohne Stapel führt die Seite zu Import, manueller Karte oder Demo; Demo-Stapel entstehen nur auf ausdrückliche Aktion, einmalig, ohne Lernhistorie.
-- **Tagesstand:** Er fasst alle Hauptstapel ohne Doppelzählung in `Gelernt`, `Neu`, `Offen` und `Fällig` zusammen ([Tagesrunde und Limits](#tagesrunde-und-limits)).
+- **Tagesstand:** fasst alle Hauptstapel ohne Doppelzählung in `Gelernt`, `Neu`, `Offen` und `Fällig` zusammen ([Tagesrunde und Limits](#tagesrunde-und-limits)).
 - **Lernstart:** nennt und startet den alphabetisch ersten Hauptstapel mit verfügbaren Karten; warten nur Lernschritte, kündigt er späteres Weiterlernen an, sonst bietet er zusätzliche neue Karten an.
 - **Impuls:** einer von 60 eigenen Lernimpulsen, je Lerntag stabil, auch offline.
 - **To-dos:** eigene und Planeraufgaben, letztere direkt lernbar; ohne Baustein bleiben sie.
@@ -818,7 +818,7 @@ Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik
 `Karten` ist die Gesamtverwaltung aller Karten aller Stapel: suchen, auswählen, gemeinsam ändern, pflegen und gezielt lernen.
 
 - Die Kartenverwaltung ist eine flache, sortierbare Liste, im geöffneten Stapel begrenzt auf seinen Teilbaum; die Stapelstruktur ordnet `Lernen`.
-- Ausgesetzte, markierte, geflaggte und zu klärende Karten bleiben sichtbar und sind als solche gekennzeichnet.
+- Ausgesetzte, markierte, geflaggte und zu klärende Karten bleiben sichtbar und gekennzeichnet.
 - Suche, Sortierung und Blättern arbeiten über den ganzen Bestand, ohne ihn vollständig zu laden ([Große Bestände](#große-bestände)).
 - **Bewusst nicht:** Kartenerstellung und Stapelaktionen an dieser Stelle.
 
@@ -848,7 +848,7 @@ Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik
 - Treffer einer Suche oder eine Auswahl lassen sich unabhängig von Fälligkeit und Tageslimits lernen, ohne ausgesetzte und heute zurückgestellte Karten.
 - **Vorziehen** (Standard) ist eine normale Sitzung mit gespeicherten Bewertungen; nicht fällige Karten zählen als vorgezogen mit den tatsächlich vergangenen Tagen. Jede Karte folgt ihrem Stapel; Geschwister werden nicht zurückgestellt, Tageslimits nicht verbraucht.
 - **Nur üben** ändert nichts: kein Lernstand, kein Termin, kein Bewertungsereignis. `Nochmal` und `Schwer` holen die Karte in derselben Übung zurück, `Gut` und `Leicht` beenden sie.
-- Ein Stapel lässt sich samt Unterstapeln direkt aus der Stapelliste frei üben: alle seine Karten nach denselben Regeln wie `Nur üben`, in der Reihenfolge des Stapels oder gemischt.
+- Ein Stapel lässt sich samt Unterstapeln direkt aus der Stapelliste frei üben, nach den Regeln von `Nur üben`, in Stapelreihenfolge oder gemischt.
 
 ### Karteneditor
 

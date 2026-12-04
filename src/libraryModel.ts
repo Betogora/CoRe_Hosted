@@ -132,6 +132,32 @@ export function reuseEqualRows(previous: DeckLibraryRow[], rows: DeckLibraryRow[
   return next.length === previous.length && next.every((row, index) => row === previous[index]) ? previous : next;
 }
 
+export type DeckTreeSortField = "name" | "newCards" | "inProgressCards" | "dueCards";
+export interface DeckTreeSort {
+  field: DeckTreeSortField;
+  direction: "asc" | "desc";
+}
+export const DEFAULT_DECK_TREE_SORT: DeckTreeSort = { field: "name", direction: "asc" };
+
+/** Orders siblings on every level and keeps each subtree under its parent. Expects rows in tree order with names ascending per level, so equal counts stay alphabetical. */
+export function sortDeckTreeRows<Row extends { depth: number; summary: Record<Exclude<DeckTreeSortField, "name">, number> }>(rows: Row[], sort: DeckTreeSort): Row[] {
+  if (!rows.length || (sort.field === "name" && sort.direction === "asc")) return rows;
+  const sign = sort.direction === "asc" ? 1 : -1;
+  const sortLevel = (level: Row[]): Row[] => {
+    const branches: Row[][] = [];
+    for (const row of level) {
+      if (row.depth === level[0].depth) branches.push([row]);
+      else branches[branches.length - 1].push(row);
+    }
+    const { field } = sort;
+    const ordered = field === "name"
+      ? branches.reverse()
+      : branches.sort(([left], [right]) => (left.summary[field] - right.summary[field]) * sign);
+    return ordered.flatMap(([head, ...descendants]) => [head, ...(descendants.length ? sortLevel(descendants) : [])]);
+  };
+  return sortLevel(rows);
+}
+
 export function createCardSearchContext(
   query: string,
   decks: Deck[],

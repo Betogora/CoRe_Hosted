@@ -21,7 +21,7 @@ import { NoteLayoutContext, type NoteLayoutSource } from "../src/ui/noteLayoutCo
 import { catalogEntryFromCard } from "../src/workspaceReplica.ts";
 import { matchesCardSearch, parseCardSearchQuery, searchesDuplicates } from "../src/cardSearchQuery.ts";
 import { duplicateContents, groupDuplicates, surplusDuplicateCardIds } from "../src/duplicateContents.ts";
-import { createDeckLibraryModel } from "../src/libraryModel.ts";
+import { createDeckLibraryModel, DEFAULT_DECK_TREE_SORT, type DeckTreeSort } from "../src/libraryModel.ts";
 import { createStudyHeatmapModelFromCounts } from "../src/studyHeatmapModel.ts";
 import { shiftDayKey } from "../src/learningDay.ts";
 import { createDeckLearningSettingsDraft } from "../src/settingsDraft.ts";
@@ -406,6 +406,7 @@ function DecksDemo({ section }: { section: string }) {
   const [decks, setDecks] = useState(substackDemoDecks);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [treeView, setTreeView] = useState<DeckTreeView>("list");
+  const [treeSort, setTreeSort] = useState<DeckTreeSort>(DEFAULT_DECK_TREE_SORT);
   const toast = useSuccessToast();
   const rows = createDeckLibraryModel(decks, { now: `${today}T12:00:00Z`, timeZone: "Europe/Berlin" }).rows;
   const row = rows.find((entry) => entry.id === deck.id)!;
@@ -414,7 +415,7 @@ function DecksDemo({ section }: { section: string }) {
   return <>
     {section === "stapel" && <Demo title="DeckSubstacksPanel" wide><DeckSubstacksPanel rows={rows} current={row} onOpenDeck={(id) => toast(`Stapel: ${rows.find((entry) => entry.id === id)?.path}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} /></Demo>}
     {section === "stapel" && <Demo title="DeckOptionsMenu"><DeckOptionsMenu row={row} decks={decks} onStudy={() => toast("Lernen gestartet.")} onPractice={() => toast("Alle Karten frei üben geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} /></Demo>}
-    {section === "stapel" && <Demo title="DeckTree" wide><div className="catalog-row"><CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={treeView} onValueChange={setTreeView} /></div><DeckTree rows={rows} mode="learn" view={treeView} onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
+    {section === "stapel" && <Demo title="DeckTree" wide><div className="catalog-row"><CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={treeView} onValueChange={setTreeView} /></div><DeckTree rows={rows} mode="learn" view={treeView} sort={treeSort} onSortChange={setTreeSort} onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
       const ids: readonly string[] = typeof id === "string" ? [id] : id;
       return expanded ? current.filter((value) => !ids.includes(value)) : [...new Set([...current, ...ids])];
     })} /></Demo>}

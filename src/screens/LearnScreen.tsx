@@ -5,7 +5,7 @@ import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { CoreIconSegmentedControl, EmptyState } from "../ui/coreUi.tsx";
 import { DECK_TREE_VIEW_OPTIONS, DeckTree } from "../ui/DeckTree.tsx";
-import { useStoredDeckTreeView } from "../ui/deckTreeView.ts";
+import { useStoredDeckTreeSort, useStoredDeckTreeView } from "../ui/deckTreeView.ts";
 import { useSuccessToast } from "../ui/feedbackUi.tsx";
 import { DeckSelect } from "../ui/selectUi.tsx";
 import { LearningAreaHeader } from "./LearningAreaHeader.tsx";
@@ -45,6 +45,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
   const library = React.useMemo(() => createDeckLibraryModel(decks, { now, dayStartHour, learnAheadMinutes, timeZone, deckSummaries }), [dayStartHour, deckSummaries, decks, learnAheadMinutes, now, timeZone]);
   const [deckDraft, setDeckDraft] = React.useState(() => createDefaultDeckDraft(initialParentDeckId));
   const [deckView, setDeckView] = useStoredDeckTreeView();
+  const [deckSort, setDeckSort] = useStoredDeckTreeSort();
   const [deckStatus, setDeckStatus] = React.useState("");
   const [deckStatusType, setDeckStatusType] = React.useState<"status" | "alert">("status");
   const setSuccessToast = useSuccessToast();
@@ -146,6 +147,8 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
         contentAfterRows={deckCreateForm}
         collapsedDeckIds={collapsedDeckIds}
         onDeckExpansionChange={onSetDeckExpanded}
+        sort={deckSort}
+        onSortChange={setDeckSort}
         onActivate={(row) => onOpenDeckContent(row.id)}
         onStudy={(row) => onStartDeck(row.deck)}
         onPractice={onPracticeDeck && ((row, returnFocus) => onPracticeDeck(row.deck, returnFocus))}

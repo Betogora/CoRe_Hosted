@@ -368,8 +368,8 @@ test("cards page lists every card of every deck as one flat sortable list withou
   assert.ok(markup.indexOf("Karten durchsuchen") < markup.indexOf('aria-label="Karten durchsuchen"'));
   assert.ok(markup.indexOf('aria-label="Karten durchsuchen"') < markup.indexOf('data-testid="card-library-table"'));
   assert.match(markup, /Sortierfeld/);
-  assert.match(markup, /Datum/);
-  assert.match(markup, /aria-label="Datum aufsteigend sortieren"/);
+  assert.match(markup, /Fälligkeit/);
+  assert.match(markup, /aria-label="Fälligkeit aufsteigend sortieren"/);
   assert.match(markup, /aria-label="Varianten aufsteigend sortieren"/);
   assert.match(markup, /aria-sort="ascending"/);
   assert.doesNotMatch(markup, /aria-label="Lernstand für|aria-label="Gesamtfortschritt für|data-deck-count=|data-donut-/);
