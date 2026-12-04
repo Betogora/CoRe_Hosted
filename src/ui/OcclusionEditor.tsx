@@ -41,7 +41,7 @@ const MODE_OPTIONS = [
   { value: "hide-one-guess-one", label: "Nur eine" },
 ] as const;
 
-const GROUP_COLORS = ["var(--core-brand-accent)", "var(--core-brand-primary)", "var(--core-warning)", "var(--core-success)", "var(--core-brand-secondary)"];
+const GROUP_COLORS = ["var(--core-accent-deep)", "var(--core-brand-primary)", "var(--core-warning)", "var(--core-success)", "var(--core-brand-secondary)"];
 const SHAPE_NAMES: Record<OcclusionMask["shape"]["kind"], string> = { rect: "Rechteck", ellipse: "Ellipse", polygon: "Polygon", text: "Text", overlay: "Maskenbild" };
 
 function groupColor(mask: OcclusionMask) {

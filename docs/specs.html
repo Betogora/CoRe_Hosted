@@ -3027,9 +3027,6 @@ video {
 .p-3 {
   padding: 0.75rem;
 }
-.p-3\.5 {
-  padding: 0.875rem;
-}
 .p-4 {
   padding: 1rem;
 }
@@ -3589,7 +3586,7 @@ video {
   --core-exam-on-color: #ffffff;
   --core-brand-primary: #003049;
   --core-brand-secondary: #c1dae7;
-  --core-brand-accent: #b95e00;
+  --core-brand-accent: #ef7d00;
   --core-brand-surface: #fcf1d7;
   --core-brand-fog: #dce3e7;
   --core-brand-ink: #1b2d3b;
@@ -3623,6 +3620,8 @@ video {
   --core-settings-save-border: var(--core-brand-secondary);
   --core-accent: var(--core-brand-accent);
   --core-accent-surface: #f7f0eb;
+  /* The accent and --core-warning look alike; categories next to each other use this darker orange instead. */
+  --core-accent-deep: #b95e00;
   --core-info: #2c7da0;
   --core-success: #079455;
   --core-warning: #dc8a06;
@@ -3683,7 +3682,7 @@ video {
   color-scheme: dark;
   --core-brand-primary: #4f93c4;
   --core-brand-secondary: #2b4a5e;
-  --core-brand-accent: #d07d41;
+  --core-brand-accent: #f5893a;
   --core-brand-surface: #4a3e25;
   --core-brand-fog: #2a333d;
   --core-brand-ink: #dbe4ea;
@@ -3713,6 +3712,7 @@ video {
   --core-settings-save-border: var(--core-brand-secondary);
   --core-accent: var(--core-brand-accent);
   --core-accent-surface: #382518;
+  --core-accent-deep: #d07d41;
   --core-info: #7ab8e3;
   --core-success: #3cc27a;
   --core-warning: #eaa23a;
@@ -5148,16 +5148,34 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--core-text) 30%, transparent), 0 0 0 2px var(--core-surface), 0 0 0 3px var(--core-border);
 }
 
-.core-color-swatch-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  justify-items: center;
+/* Wheel, line and dots keep one 14 px gap to each other and to the popover edge; the dot rows span exactly the wheel's width. */
+.core-color-picker-popover {
+  --core-color-swatch-step: 2.125rem;
+  padding: 0.875rem 0.875rem 0.4375rem;
 }
 
-/* Seven columns fit the picker only below the shared minimum button width. */
+.core-color-picker-wheel {
+  width: calc(var(--core-color-swatch-columns) * var(--core-color-swatch-step) - 0.875rem);
+}
+
+.core-color-swatch-section {
+  margin-top: 0.875rem;
+  border-top: var(--core-border-width) solid var(--core-border);
+  padding-top: 0.4375rem;
+}
+
+.core-color-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--core-color-swatch-columns), var(--core-color-swatch-step));
+  grid-auto-rows: var(--core-color-swatch-step);
+  margin-inline: calc((1.25rem - var(--core-color-swatch-step)) / 2);
+}
+
+/* Cells are smaller than the shared button; neighbouring buttons only share their hover margin. */
 .core-color-swatch-grid > .core-color-swatch {
   width: 100%;
   min-width: 0;
+  margin-block: calc((var(--core-color-swatch-step) - var(--core-button-height)) / 2);
 }
 
 .core-rich-text-tool {
@@ -6406,7 +6424,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 .core-statistics-poster[data-tone="lead"] { --poster-bg: var(--core-brand-primary); --poster-fg: var(--core-text-on-accent); --poster-max: 5rem; }
 .core-statistics-poster[data-tone="soft"] { --poster-bg: var(--core-brand-secondary); --poster-fg: var(--core-brand-ink); }
-.core-statistics-poster[data-tone="streak"] { --poster-bg: var(--core-accent); --poster-fg: #fff; }
+.core-statistics-poster[data-tone="streak"] { --poster-bg: var(--core-accent); --poster-fg: #111827; }
 [data-core-theme="dark"] .core-statistics-poster[data-tone="streak"] { --poster-bg: color-mix(in srgb, var(--core-accent) 82%, #000); }
 
 .core-statistics-poster-label {
@@ -7358,6 +7376,8 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   border-radius: var(--core-radius-round);
   background: var(--core-surface);
   box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+  /* Keeps the open shape until the create menu has slid back behind the bar. */
+  transition: border-radius 0s 180ms, border-color 0s 180ms, box-shadow 0s 180ms;
 }
 
 .core-command-tab {
@@ -7390,6 +7410,82 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 
 .core-command-tab[data-state="open"] .core-command-chevron {
   rotate: 180deg;
+}
+
+/* While the create menu is open the bar squares its bottom and drops its bottom edge and shadow; the menu's sides
+   continue the bar's. */
+.core-command-bar:has(> [data-state="open"]) {
+  border-radius: calc(var(--core-button-height) / 2 + 3px + var(--core-border-width)) calc(var(--core-button-height) / 2 + 3px + var(--core-border-width)) 0 0;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  transition: none;
+}
+
+/* Radix's positioned wrapper stays put and clips at the bar; only the menu moves, so the compositor runs it alone. */
+[data-radix-popper-content-wrapper]:has(> .core-create-menu) {
+  clip-path: inset(0 -3rem -3rem -3rem);
+}
+
+.core-create-menu {
+  width: var(--radix-popper-anchor-width);
+  padding: 0.125rem 0.375rem 0.375rem;
+  border: var(--core-border-width) solid var(--core-border);
+  border-top: 0;
+  border-radius: 0 0 calc(var(--core-button-height) / 2 + 3px + var(--core-border-width)) calc(var(--core-button-height) / 2 + 3px + var(--core-border-width));
+  background: var(--core-surface);
+  box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+}
+
+/* The shadow lies below the hidden menu; it fades with the first and last part of the way. */
+.core-create-menu[data-state="open"] {
+  animation: core-create-menu-open 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Radix keeps the content mounted until this animation ends. */
+.core-create-menu[data-state="closed"] {
+  animation: core-create-menu-close 180ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes core-create-menu-open {
+  from { translate: 0 -100%; opacity: 0; }
+  38% { opacity: 1; }
+}
+
+@keyframes core-create-menu-close {
+  60% { opacity: 1; }
+  to { translate: 0 -100%; opacity: 0; }
+}
+
+.core-create-way {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: calc(var(--core-button-height) / 2 + 5px);
+  text-align: left;
+  transition: background-color 150ms ease;
+}
+
+.core-create-way:is(:hover, :focus-visible) {
+  background: var(--core-surface-muted);
+}
+
+.core-create-way-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--core-radius-round);
+  background: var(--core-selection-track);
+  color: var(--core-action-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .core-command-bar {
+    transition-delay: 0s;
+  }
 }
 
 .core-command-back {
@@ -10106,7 +10202,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <p>Probe: Ein Satz gehört hinein, wenn er nach einer vollständigen Neugestaltung der Oberfläche unverändert gälte und eine Abweichung davon ein fachlicher Fehler wäre.</p>
 <p>Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte, statt sie zu ergänzen. Wo Funktionen logisch voneinander abhängen, steht ein Schaubild als <code>schaubild</code>-Block direkt beim Text und wird mit ihm geändert (Schreibweise in <a href="index.html#readme--pflege"><code>README.md</code></a>). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.607</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">52.207</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">326</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>307</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.350</td><td>30,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.083</td><td>27,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>409</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>663</td><td>8,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>883</td><td>11,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>12 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.607</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">52.312</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">326</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>307</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.350</td><td>30,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.083</td><td>27,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>409</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>663</td><td>8,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>883</td><td>11,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>12 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";
