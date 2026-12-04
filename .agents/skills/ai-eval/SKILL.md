@@ -40,6 +40,15 @@ Den Rückhalt (`--split holdout`) misst du nur zur Baseline und am Ende einer Re
 
 Tabellen für den Nutzer zeigen je Zelle einen Wert: fett die Prozentzahl richtiger Antworten, dahinter „(x von n)“; Kosten und Latenz nur, wenn sie vom Bestand abweichen.
 
+## Entscheidungsboard
+
+Nur auf Wunsch des Nutzers, für Varianten und KI hilft. Es zeigt nur Trainingsfälle.
+
+1. Je Anfragetyp einen Lauf auf dem Trainingsteil ohne Kandidat: `generate <typ> --run <datum>-train --split train`. Für den Vergleich mit dem Richter danach `table`, Richter und `score` ohne `--record`.
+2. `npm run ai-eval -- board <name> --runs <typ>/<lauf>,<typ>/<lauf>` und dem Nutzer die genannte `board.html` geben. Er speichert sein Ergebnis auf der Seite.
+3. `npm run ai-eval -- board-score <name> --file <ergebnis.json>` schreibt `auswertung.md`.
+4. Einen Subagenten mit dem stärksten Modell `auswertung.md` und den Prompt der Route lesen lassen; er liefert nach dem Auftrag darin Fehlerbilder und Kandidatendateien. Die Kandidaten laufen als Runde ab Schritt 2 von „Eine Runde“.
+
 ## Kalibrierung des Richters
 
 Nur auf Wunsch des Nutzers. Handurteile stehen in `fixtures/ai-eval/<typ>.labels.json`.
