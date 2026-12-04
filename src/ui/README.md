@@ -42,7 +42,10 @@ Gewicht. `core-metric` setzt Ziffern proportional mit `-0.01em` Laufweite;
 tabellarische Ziffern (`tabular-nums`) bleiben Tabellenspalten und Zählern
 vorbehalten. Die Palette besteht aus den ToolBox-Markenfarben
 `--core-brand-*` und den semantischen Rollen; Primär ist `#003049`, Info und Diagramme `#2c7da0`, der Akzent
-`#ef7d00` (dunkel `#f5893a`); auf Akzentflächen steht dunkle Schrift.
+`#ef7d00` (dunkel `#f5893a`); auf Akzentflächen steht dunkle Schrift. Wo Orange
+direkt neben der Warnfarbe eine eigene Kategorie trägt (Wiederlernen in
+Diagrammen, erste Okklusionsgruppe), steht `--core-accent-deep` `#b95e00`
+(dunkel `#d07d41`).
 Listen kennen zwei Zeilendichten: Komfortzeile 48 px, Kompaktzeile 36 px; die
 Kartentabelle bleibt bewusst enger. Alle Menüs und Auswahllisten teilen eine
 Zeilenhöhe (`--core-menu-row-height`: 32 px, bei Touch 44 px) in einem Popover
