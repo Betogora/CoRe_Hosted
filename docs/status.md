@@ -10,7 +10,7 @@ Nachweise in [`history.md`](history.md).
 
 CoRe ist ein auf den freigegebenen Kartenlern-Kern reduzierter Web-MVP auf Vercel
 und Supabase. Alle Bereiche der Hauptnavigation (`Heute`, `Lernen`, `Erstellen`,
-`Karten`, `Prüfung`) sowie Statistik, Einstellungen, Hilfe, Feedback und Simulator sind
+`Prüfung`, `Karten`) sowie Statistik, Einstellungen, Hilfe, Feedback und Simulator sind
 gebaut und entsprechen den Specs, soweit unten keine Lücke genannt ist. Die
 manuelle Produkt-, Accessibility- und Hosted-Betriebsabnahme ist noch nicht
 vollständig.

@@ -10,7 +10,8 @@ import { ActionButton } from "../ui/actionUi.tsx";
 import { PageHeader, SoftPanel } from "../ui/coreUi.tsx";
 import type { ImportCompletion } from "../apkgImportSession.ts";
 import { ApkgCardSample, ApkgImportPanel, useSampleMediaUrls } from "./ApkgImportPanel.tsx";
-import { CreationHome, creationMethods } from "./CreationHome.tsx";
+import { creationMethods } from "../creationMethods.ts";
+import { CreationHome } from "./CreationHome.tsx";
 import { ManualCreationPanel } from "./ManualCreationPanel.tsx";
 import { AiSourceCreationPanel } from "./AiSourceCreationPanel.tsx";
 import { TextImportPanel } from "./TextImportPanel.tsx";
@@ -53,6 +54,12 @@ export function CreationScreen({
   const completionHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
   const [sessionCompletion, setSessionCompletion] = React.useState<{ deckId: string; createdCount: number; kind: CreationCompletionKind; importResult?: Pick<ImportCompletion, "reimport" | "samples" | "sampleMedia"> } | null>(null);
   const [textImportFile, setTextImportFile] = React.useState<File | null>(null);
+  // Leaving the completion by navigation (the top-bar menu) drops `completedDeckId` without remounting this screen.
+  const [shownCompletedDeckId, setShownCompletedDeckId] = React.useState(completedDeckId);
+  if (shownCompletedDeckId !== completedDeckId) {
+    setShownCompletedDeckId(completedDeckId);
+    if (!completedDeckId) setSessionCompletion(null);
+  }
   const [localApkgImportSession, setLocalApkgImportSession] = React.useState(() => createEmptyApkgImportSession());
   const apkgImportSession = controlledApkgImportSession ?? localApkgImportSession;
   const apkgImportSessionRef = React.useRef(apkgImportSession);

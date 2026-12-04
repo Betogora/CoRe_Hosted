@@ -75,7 +75,7 @@
   --core-exam-on-color: #ffffff;
   --core-brand-primary: #003049;
   --core-brand-secondary: #c1dae7;
-  --core-brand-accent: #b95e00;
+  --core-brand-accent: #ef7d00;
   --core-brand-surface: #fcf1d7;
   --core-brand-fog: #dce3e7;
   --core-brand-ink: #1b2d3b;
@@ -109,6 +109,8 @@
   --core-settings-save-border: var(--core-brand-secondary);
   --core-accent: var(--core-brand-accent);
   --core-accent-surface: #f7f0eb;
+  /* The accent and --core-warning look alike; categories next to each other use this darker orange instead. */
+  --core-accent-deep: #b95e00;
   --core-info: #2c7da0;
   --core-success: #079455;
   --core-warning: #dc8a06;
@@ -169,7 +171,7 @@
   color-scheme: dark;
   --core-brand-primary: #4f93c4;
   --core-brand-secondary: #2b4a5e;
-  --core-brand-accent: #d07d41;
+  --core-brand-accent: #f5893a;
   --core-brand-surface: #4a3e25;
   --core-brand-fog: #2a333d;
   --core-brand-ink: #dbe4ea;
@@ -199,6 +201,7 @@
   --core-settings-save-border: var(--core-brand-secondary);
   --core-accent: var(--core-brand-accent);
   --core-accent-surface: #382518;
+  --core-accent-deep: #d07d41;
   --core-info: #7ab8e3;
   --core-success: #3cc27a;
   --core-warning: #eaa23a;
@@ -450,11 +453,6 @@ summary {
     box-shadow: var(--core-selection-indicator-shadow);
     pointer-events: none;
     transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), width 120ms cubic-bezier(0.22, 1, 0.36, 1), height 120ms ease;
-  }
-
-  .core-mobile-bottom-navigation[data-sliding="true"] button[aria-current="page"] {
-    background: transparent;
-    box-shadow: none;
   }
 
   .core-segmented-control[data-sliding="true"] .core-segmented-control-option[aria-pressed="true"] {
@@ -1143,21 +1141,6 @@ summary {
     .core-date-calendar-heading, .core-date-calendar-nav, .core-date-calendar-year { min-height: 2.75rem; }
     .core-date-calendar-nav { width: 2.75rem; height: 2.75rem; }
     .core-date-calendar-year { height: 2.75rem; }
-  }
-}
-
-@media (max-width: 26.8125rem) {
-  .core-mobile-header .core-shell-bar:has([data-navigation-utility="sync"], [data-pomodoro-pill]) [data-navigation-brand] > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .core-mobile-header .core-shell-bar:has([data-navigation-utility="sync"], [data-pomodoro-pill]) [data-navigation-utilities="true"] {
-    gap: 0;
   }
 }
 
@@ -2438,16 +2421,34 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--core-text) 30%, transparent), 0 0 0 2px var(--core-surface), 0 0 0 3px var(--core-border);
 }
 
-.core-color-swatch-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  justify-items: center;
+/* Wheel, line and dots keep one 14 px gap to each other and to the popover edge; the dot rows span exactly the wheel's width. */
+.core-color-picker-popover {
+  --core-color-swatch-step: 2.125rem;
+  padding: 0.875rem 0.875rem 0.4375rem;
 }
 
-/* Seven columns fit the picker only below the shared minimum button width. */
+.core-color-picker-wheel {
+  width: calc(var(--core-color-swatch-columns) * var(--core-color-swatch-step) - 0.875rem);
+}
+
+.core-color-swatch-section {
+  margin-top: 0.875rem;
+  border-top: var(--core-border-width) solid var(--core-border);
+  padding-top: 0.4375rem;
+}
+
+.core-color-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--core-color-swatch-columns), var(--core-color-swatch-step));
+  grid-auto-rows: var(--core-color-swatch-step);
+  margin-inline: calc((1.25rem - var(--core-color-swatch-step)) / 2);
+}
+
+/* Cells are smaller than the shared button; neighbouring buttons only share their hover margin. */
 .core-color-swatch-grid > .core-color-swatch {
   width: 100%;
   min-width: 0;
+  margin-block: calc((var(--core-color-swatch-step) - var(--core-button-height)) / 2);
 }
 
 .core-rich-text-tool {
@@ -2901,33 +2902,6 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 @media (max-width: 18.75rem) {
   .core-centered-viewport {
     padding: 0.25rem;
-  }
-
-  .core-mobile-header .core-shell-frame {
-    --shell-gutter: 0.25rem;
-  }
-
-  .core-mobile-header .core-shell-bar {
-    gap: 0.125rem;
-  }
-
-  .core-mobile-brand {
-    font-size: 0;
-  }
-
-  .core-mobile-brand::first-letter {
-    font-size: var(--core-type-body-large);
-  }
-
-  .core-mobile-header [data-navigation-utilities="true"] {
-    gap: 0;
-  }
-
-  .core-mobile-bottom-navigation {
-    width: calc(100dvw - 0.5rem);
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-    padding-inline: 0.125rem;
   }
 
   .core-auth-panel {
@@ -3899,7 +3873,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 .core-statistics-poster[data-tone="lead"] { --poster-bg: var(--core-brand-primary); --poster-fg: var(--core-text-on-accent); --poster-max: 5rem; }
 .core-statistics-poster[data-tone="soft"] { --poster-bg: var(--core-brand-secondary); --poster-fg: var(--core-brand-ink); }
-.core-statistics-poster[data-tone="streak"] { --poster-bg: var(--core-accent); --poster-fg: #fff; }
+.core-statistics-poster[data-tone="streak"] { --poster-bg: var(--core-accent); --poster-fg: #111827; }
 [data-core-theme="dark"] .core-statistics-poster[data-tone="streak"] { --poster-bg: color-mix(in srgb, var(--core-accent) 82%, #000); }
 
 .core-statistics-poster-label {
@@ -4133,8 +4107,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-quiz-question > [role="group"] { grid-column: 1 / -1; }
 .core-quiz-question .core-mcq-option .core-body { font: var(--core-weight-control) var(--core-type-body-large)/var(--core-leading-body-large) var(--core-font-sans); }
 .core-quiz-bar { position: sticky; bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: var(--core-space-md); min-width: 0; padding: var(--core-space-sm) var(--core-space-sm) var(--core-space-sm) var(--core-space-md); border-radius: var(--core-radius-panel); }
-/* Below 80rem the bottom navigation of the app floats over the content. */
-@media (max-width: 79.9375rem) {
+/* Below 48rem the bottom navigation of the app lies over the content. */
+@media (max-width: 47.9375rem) {
   body:has(.core-mobile-bottom-navigation) .core-quiz-bar { bottom: calc(env(safe-area-inset-bottom) + 5.5rem); }
 }
 .core-quiz-score { display: flex; align-items: center; gap: var(--core-space-xl); min-width: 0; }
@@ -4447,7 +4421,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .dashboard-poster.exam-today-head { padding: 1.25rem; }
 }
 .exam-plan-actions { bottom: calc(env(safe-area-inset-bottom) + 6rem); }
-@media (min-width: 1280px) { .exam-plan-actions { bottom: 0; } }
+@media (min-width: 768px) { .exam-plan-actions { bottom: 0; } }
 .exam-calendar-layout { container-type: inline-size; }
 .exam-topic-panel { container-type: inline-size; container-name: exam-topics; }
 @container exam-topics (min-width: 40rem) {
@@ -4708,7 +4682,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-pill { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem 0 0.3125rem; border-radius: var(--core-radius-round); background: linear-gradient(90deg, color-mix(in srgb, var(--core-study-timer) 76%, #000) 0 var(--core-study-timer-elapsed), var(--core-study-timer) var(--core-study-timer-elapsed)); color: var(--core-study-timer-on); font: 750 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-pill-icon { display: grid; flex: none; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: var(--core-radius-round); background: var(--core-study-timer-on); color: var(--core-study-timer); }
 .core-study-timer-pill[data-paused] .core-study-timer-pill-time { opacity: 0.7; }
-.core-mobile-header .core-study-timer-pill { margin-inline-start: auto; }
 @media (prefers-reduced-motion: reduce) { .core-study-timer-level { transition: none; } }
 @media (max-width: 639px) {
   .core-study-timer-clock { margin-top: 2.25rem; }
@@ -4732,83 +4705,8 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
 }
 
-/* The layout jumps to the target height at once; only a clipped surface, translate and opacity move, so the
-   page below is neither laid out nor rasterised again in every frame. */
-.core-shell-frame {
-  --shell-gutter: 0.5rem;
-  --shell-ease: cubic-bezier(0.2, 0, 0, 1);
-  --shell-card-inset: max(var(--shell-gutter), calc((100% - 80rem) / 2));
-  position: relative;
-  isolation: isolate;
-  padding-inline: var(--shell-gutter);
-  border-bottom: var(--core-border-width) solid transparent;
-  /* The border switches once at the end instead of being recomputed in every frame. */
-  transition: border-color 0s;
-}
-
-[data-navigation-layout="top-bar"] .core-shell-frame {
-  --shell-gutter: 1rem;
-}
-
-[data-shell-mode="hub"] .core-shell-frame {
-  padding-bottom: calc(2rem - var(--core-border-width));
-}
-
-[data-shell-mode="app"] .core-shell-frame {
-  border-bottom-color: var(--core-border);
-  transition-delay: 280ms;
-}
-
-.core-shell-frame::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: 5rem;
-  pointer-events: none;
-  background-color: var(--core-surface);
-  clip-path: inset(0 0 2rem 0 round 0);
-  transition: clip-path 280ms var(--shell-ease);
-}
-
-[data-shell-mode="hub"] .core-shell-frame::before {
-  clip-path: inset(0.5rem var(--shell-card-inset) 0.5rem round var(--core-radius-panel));
-}
-
-/* Border and shadow of the card do not morph, they only fade. */
-.core-shell-frame::after {
-  content: "";
-  position: absolute;
-  top: 0.5rem;
-  right: var(--shell-card-inset);
-  left: var(--shell-card-inset);
-  z-index: -1;
-  height: 4rem;
-  pointer-events: none;
-  border: var(--core-border-width) solid var(--core-border);
-  border-radius: var(--core-radius-panel);
-  box-shadow: var(--core-shadow-floating);
-  opacity: 0;
-  transition: opacity 140ms var(--shell-ease);
-}
-
-[data-shell-mode="hub"] .core-shell-frame::after {
-  opacity: 1;
-  transition-delay: 140ms;
-}
-
-/* Own layers from the start: the transition begins without laying out new layers. */
-.core-shell-bar {
-  height: 3rem;
-  transition: translate 280ms var(--shell-ease);
-  will-change: translate;
-}
-
-[data-shell-mode="hub"] .core-shell-bar {
-  translate: 0 1rem;
-}
-
 .core-shell-lead {
+  --shell-ease: cubic-bezier(0.2, 0, 0, 1);
   display: grid;
   align-items: center;
 }
@@ -4821,7 +4719,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   transition:
     opacity 140ms var(--shell-ease) 120ms,
     translate 280ms var(--shell-ease) 80ms;
-  will-change: translate, opacity;
 }
 
 [data-shell-mode="app"] .core-shell-brand {
@@ -4836,7 +4733,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   transition:
     opacity 120ms var(--shell-ease),
     translate 280ms var(--shell-ease);
-  will-change: translate, opacity;
 }
 
 [data-shell-mode="app"] .core-shell-back {
@@ -4845,17 +4741,9 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   transition-delay: 70ms;
 }
 
-[data-shell-instant] .core-shell-frame,
-[data-shell-instant] .core-shell-frame::before,
-[data-shell-instant] .core-shell-frame::after,
-[data-shell-instant] .core-shell-bar,
 [data-shell-instant] .core-shell-brand,
 [data-shell-instant] .core-shell-back {
   transition: none;
-}
-
-[data-shell-mode="app"] .core-shell-status {
-  padding-top: 0.5rem;
 }
 
 /* Over scrolled content only the bar and the status take pointer input, never the transparent margins. */
@@ -4866,7 +4754,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     visibility 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.core-shell-bar,
+.core-top-bar,
 .core-shell-status {
   pointer-events: auto;
 }
@@ -4884,24 +4772,311 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 
 /* AppNavigation sets --shell-height and --shell-offset (0 while hidden). Sticky insets count from the scroll
-   area's padding edge; on wide screens the content region scrolls with the bar height plus 2.5rem above. */
+   area's padding edge; from 768 px the content region scrolls with the bar height plus 1.25rem above. */
 :root {
   --shell-sticky-top: var(--shell-offset, 0px);
   scroll-padding-top: var(--shell-height, 0px);
 }
 
-@media (min-width: 80rem) {
+@media (min-width: 48rem) {
   :root {
-    --shell-sticky-top: calc(var(--shell-offset, 0px) - var(--shell-height, 0px) - 2.5rem);
+    --shell-sticky-top: calc(var(--shell-offset, 0px) - var(--shell-height, 0px) - 1.25rem);
   }
 }
 
-/* The global rule only shortens durations; without delays card, border and brand switch together. */
+/* The global rule only shortens durations; without delays brand and back switch together. */
 @media (prefers-reduced-motion: reduce) {
-  .core-shell-frame,
-  .core-shell-frame::after,
   .core-shell-brand,
   .core-shell-back {
     transition-delay: 0s !important;
   }
+}
+
+.core-floating-pill {
+  border: var(--core-border-width) solid var(--core-border);
+  border-radius: var(--core-radius-round);
+  background: var(--core-surface);
+  box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+}
+
+.core-top-bar {
+  border-bottom: var(--core-border-width) solid var(--core-border);
+  background: var(--core-canvas);
+}
+
+.core-top-bar-row {
+  display: grid;
+  /* Timer and utilities never shrink under the command bar; it leaves the centre instead. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 80rem;
+  height: 3.375rem;
+  margin-inline: auto;
+}
+
+.core-command-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border: var(--core-border-width) solid var(--core-border);
+  border-radius: var(--core-radius-round);
+  background: var(--core-surface);
+  box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+  /* Keeps the open shape until the create menu has slid back behind the bar. */
+  transition: border-radius 0s 180ms, border-width 0s 180ms, padding 0s 180ms, box-shadow 0s 180ms;
+}
+
+.core-command-tab {
+  position: relative;
+  display: flex;
+  height: var(--core-button-height);
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 1rem;
+  border-radius: var(--core-radius-round);
+  color: var(--core-text-secondary);
+  white-space: nowrap;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.core-command-tab:is(:hover, [data-state="open"]) {
+  background: var(--core-surface-muted);
+  color: var(--core-text);
+}
+
+.core-command-tab[aria-current="page"] {
+  background: var(--core-selection-track);
+  color: var(--core-action-primary);
+}
+
+.core-command-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--core-radius-round);
+  background: var(--core-selection-track);
+  pointer-events: none;
+  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1), width 800ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.core-command-bar[data-sliding="true"] > .core-command-tab[aria-current="page"] {
+  background: transparent;
+}
+
+/* While the create menu is open the bar squares its bottom and drops its bottom edge and shadow; the menu's sides
+   continue the bar's. */
+.core-command-bar:has(> [data-state="open"]) {
+  /* Padding replaces the bottom edge, so the side edges run straight into the menu's without a mitred corner. */
+  padding-bottom: calc(3px + var(--core-border-width));
+  border-bottom: 0;
+  border-radius: calc(var(--core-button-height) / 2 + 3px + var(--core-border-width));
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: none;
+  transition: none;
+}
+
+/* Radix's positioned wrapper stays put and clips at the bar; only the menu moves, so the compositor runs it alone. */
+[data-radix-popper-content-wrapper]:has(> .core-create-menu) {
+  clip-path: inset(0 -3rem -3rem -3rem);
+}
+
+.core-create-menu {
+  width: var(--radix-popper-anchor-width);
+  padding: 0.125rem 0.375rem 0.375rem;
+  border: var(--core-border-width) solid var(--core-border);
+  border-top: 0;
+  border-radius: calc(var(--core-button-height) / 2 + 3px + var(--core-border-width));
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  background: var(--core-surface);
+  box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+}
+
+/* The shadow lies below the hidden menu; it fades with the first and last part of the way. */
+.core-create-menu[data-state="open"] {
+  animation: core-create-menu-open 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Radix keeps the content mounted until this animation ends. */
+.core-create-menu[data-state="closed"] {
+  animation: core-create-menu-close 180ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes core-create-menu-open {
+  from { translate: 0 -100%; opacity: 0; }
+  38% { opacity: 1; }
+}
+
+@keyframes core-create-menu-close {
+  60% { opacity: 1; }
+  to { translate: 0 -100%; opacity: 0; }
+}
+
+.core-create-way {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: calc(var(--core-button-height) / 2 + 5px);
+  text-align: left;
+  transition: background-color 150ms ease;
+}
+
+.core-create-way:is(:hover, :focus-visible) {
+  background: var(--core-surface-muted);
+}
+
+.core-create-way-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--core-radius-round);
+  background: var(--core-selection-track);
+  color: var(--core-action-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .core-command-bar {
+    transition-delay: 0s;
+  }
+}
+
+.core-command-back {
+  display: flex;
+  min-width: 0;
+  height: calc(var(--core-button-height) + 6px + 2 * var(--core-border-width));
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.5rem 1rem;
+  color: var(--core-text);
+  transition: background-color 150ms ease;
+}
+
+.core-command-back:hover {
+  background: var(--core-surface-muted);
+}
+
+:is(.core-command-back, .core-mobile-back) > svg {
+  color: var(--core-text-muted);
+}
+
+@media (max-width: 63.9375rem) {
+  .core-command-tab {
+    padding-inline: 0.625rem;
+    gap: 0.375rem;
+  }
+
+  [data-shell-mode="app"] .core-top-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+}
+
+.core-mobile-header {
+  padding: max(0.5rem, env(safe-area-inset-top)) 1rem 0;
+  transition: visibility 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.core-mobile-header-row {
+  display: flex;
+  height: 2.5rem;
+  align-items: center;
+}
+
+.core-mobile-brand {
+  font: 700 1.1875rem/1 var(--core-font-sans);
+}
+
+.core-mobile-float {
+  position: fixed;
+  inset: 0 1rem auto;
+  z-index: 40;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  pointer-events: none;
+  transition:
+    translate 200ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.core-mobile-float > * {
+  pointer-events: auto;
+}
+
+.core-mobile-header[data-shell-hidden],
+.core-mobile-header[data-shell-hidden] .core-mobile-float {
+  visibility: hidden;
+}
+
+.core-mobile-header[data-shell-hidden] .core-mobile-float {
+  translate: 0 calc(-100% - 0.5rem);
+}
+
+.core-mobile-float [data-navigation-utility] {
+  width: 2.5rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  border: var(--core-border-width) solid var(--core-border);
+  border-radius: var(--core-radius-round);
+  background: var(--core-surface);
+  box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+  color: var(--core-text);
+}
+
+.core-mobile-back {
+  display: flex;
+  min-width: 0;
+  height: 2.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline: 0.5rem 1rem;
+  color: var(--core-text);
+}
+
+.core-mobile-bottom-navigation {
+  padding: 0 0.5rem max(0.25rem, env(safe-area-inset-bottom));
+  background: var(--core-canvas);
+}
+
+.core-mobile-bottom-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 30rem;
+  height: 3.125rem;
+  margin-inline: auto;
+}
+
+.core-mobile-bottom-row > button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: var(--core-text-secondary);
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms ease;
+}
+
+.core-mobile-bottom-row > button[aria-current="page"] {
+  color: var(--core-action-primary);
+}
+
+.core-mobile-bottom-marker {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 4rem;
+  height: 2.25rem;
+  margin: -1.125rem 0 0 -2rem;
+  border-radius: var(--core-radius-round);
+  background: color-mix(in srgb, var(--core-text) 8%, transparent);
+  pointer-events: none;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }

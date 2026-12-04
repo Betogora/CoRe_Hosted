@@ -767,20 +767,20 @@ test("[Vertrag: Lerninhalte] Zusammenfassungen und Mindmaps liegen online: ein z
 });
 
 test("[Vertrag: Navigation] ein Direktaufruf zeigt seine Ansicht ab dem ersten Bild, ohne hereingleitende Markierung", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 844 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     const target = globalThis as typeof globalThis & { __firstNavigationFrame?: { active: string; offset: number } };
     const sample = () => {
       const navigation = document.querySelector('[data-navigation-layout="bottom-bar"]');
-      const indicator = navigation?.querySelector<HTMLElement>(".core-segmented-control-indicator");
+      const indicator = navigation?.querySelector<HTMLElement>(".core-mobile-bottom-marker");
       const active = navigation?.querySelector<HTMLElement>('[aria-current="page"]');
       if (!indicator || !active) {
         requestAnimationFrame(sample);
         return;
       }
       target.__firstNavigationFrame = {
-        active: active.textContent?.trim() ?? "",
-        offset: Math.round(Math.abs(indicator.getBoundingClientRect().x - active.getBoundingClientRect().x)),
+        active: active.getAttribute("aria-label") ?? "",
+        offset: Math.round(Math.abs(indicator.getBoundingClientRect().x + indicator.getBoundingClientRect().width / 2 - active.getBoundingClientRect().x - active.getBoundingClientRect().width / 2)),
       };
     };
     requestAnimationFrame(sample);
@@ -790,6 +790,25 @@ test("[Vertrag: Navigation] ein Direktaufruf zeigt seine Ansicht ab dem ersten B
     await expect.poll(() => page.evaluate(() => (globalThis as typeof globalThis & { __firstNavigationFrame?: unknown }).__firstNavigationFrame ?? null))
       .toEqual({ active: label, offset: 0 });
   }
+});
+
+test("[Vertrag: Navigation] die Marke der Kommandoleiste folgt dem aktiven Ziel auch nach dem Nachladen des Erstellen-Menüs", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.goto("/lernen");
+  const bar = page.locator('header[data-navigation-layout="top-bar"] nav');
+  // Loading the menu remounts the bar; the marker has to measure and observe the new one.
+  await expect(bar.getByRole("button", { name: "Erstellen" })).toHaveAttribute("aria-haspopup", "dialog");
+  const misfit = () => bar.evaluate((nav) => {
+    const marker = nav.querySelector(".core-command-marker")?.getBoundingClientRect();
+    const active = nav.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+    return marker && active ? [Math.round(marker.x - active.x), Math.round(marker.width - active.width)] : null;
+  });
+  await expect.poll(misfit).toEqual([0, 0]);
+  // Below 1024 px the tabs narrow without a change of the active view.
+  await page.setViewportSize({ width: 900, height: 844 });
+  await expect.poll(misfit).toEqual([0, 0]);
+  await bar.getByRole("button", { name: "Karten" }).click();
+  await expect.poll(misfit).toEqual([0, 0]);
 });
 
 test("[Vertrag: Feedback] Menü, offener Dialog und Lernmodus melden, ohne Ansicht oder URL zu ändern", async ({ page, context }) => {
