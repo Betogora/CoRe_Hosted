@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { loadEnv } from "vite";
 import { AI_SOURCE_CARDS_PROMPT_VERSION } from "../../src/aiSourceCardsContract.ts";
-import { switchColorScheme } from "./support/navigationMenu.ts";
+import { revealNavigation, shellBackButton, switchColorScheme } from "./support/navigationMenu.ts";
 
 async function openCatalogFlow(page: Page) {
   await page.goto("/docs/ui-elements.html?preview=screens");
@@ -290,7 +290,7 @@ test("echte App schützt den Quellenentwurf bei Navigation und Browser-Zurück",
   await page.getByRole("button", { name: "Karten automatisch erstellen lassen", exact: true }).click();
   await expect(page).toHaveURL(/method=ai-source/);
   await page.locator('input[type="file"]').setInputFiles(sourceFile);
-  await page.getByRole("button", { name: "Erstellen", exact: true }).last().click();
+  await shellBackButton(page).click();
   const guard = page.getByRole("dialog", { name: "Ungespeicherten Entwurf verlassen?" });
   await expect(guard).toBeVisible();
   await guard.getByRole("button", { name: "Weiter bearbeiten" }).click();
@@ -405,7 +405,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("option", { name: "Fachsprache verwenden", exact: true }).click();
       await panel.getByRole("button", { name: "Auftrag prüfen", exact: true }).click();
       await capture("summary");
-      await page.getByRole("button", { name: "Erstellen", exact: true }).last().click();
+      await revealNavigation(page);
+      await shellBackButton(page).click();
       await expect(page.getByRole("dialog", { name: "Ungespeicherten Entwurf verlassen?" })).toBeVisible();
       await capture("draft-dialog");
       await page.getByRole("dialog").getByRole("button", { name: "Verwerfen und verlassen", exact: true }).click();

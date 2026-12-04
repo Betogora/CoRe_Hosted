@@ -345,8 +345,8 @@ function AppContent() {
 
   return (
     <AppServicesContext.Provider value={services}>
-      <main className="min-h-dvh min-w-0 overflow-x-clip bg-core-surface text-core-text xl:h-dvh xl:overflow-y-hidden">
-        <div className="grid min-h-dvh min-w-0 w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-x-clip bg-core-canvas xl:h-dvh xl:min-h-0 xl:overflow-hidden">
+      <main className="min-h-dvh min-w-0 overflow-x-clip bg-core-surface text-core-text md:h-dvh md:overflow-y-hidden">
+        <div className="grid min-h-dvh min-w-0 w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-x-clip bg-core-canvas md:h-dvh md:min-h-0 md:overflow-hidden">
           <AppNavigation
             navigationItems={navigationItems}
             activeView={activeView === "kartenstapel" && deckContent ? "lernen" : activeView}
@@ -360,11 +360,11 @@ function AppContent() {
             onOpenSettings={() => openSettings("start")}
             onPreloadSettings={() => { if (featurePreloadingAllowed() && allowsBrowserSpeculativePreloading()) void preloadSettingsDialog(); }}
             onPreloadView={(viewId) => { if (featurePreloadingAllowed() && allowsBrowserSpeculativePreloading()) void preloadAppView(viewId); }}
-            onNavigate={(viewId) => navigateToView(viewId, { focusedDeckId })}
+            onNavigate={(viewId) => navigateToView(viewId, { focusedDeckId })} onCreate={(creationMethod) => navigateToView("neue-karten", { creationMethod })}
             onResetSimulation={() => clock.changeSimulationOffset(0)} back={shellBack} scrollRegionRef={screenRegionRef}
           />
 
-          <section ref={screenRegionRef} className="core-screen-region min-w-0 overflow-x-clip px-4 pb-32 pt-8 outline-none sm:px-6 xl:relative xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:overflow-x-hidden xl:overflow-y-auto xl:pb-10 xl:pt-[calc(var(--shell-height,5rem)+2.5rem)] xl:scroll-pt-[var(--shell-height,5rem)]" tabIndex={-1} aria-label="Seiteninhalt">
+          <section ref={screenRegionRef} className="core-screen-region min-w-0 overflow-x-clip px-4 pb-24 pt-2 outline-none sm:px-6 md:relative md:col-start-1 md:row-span-2 md:row-start-1 md:overflow-x-hidden md:overflow-y-auto md:pb-10 md:pt-[calc(var(--shell-height,3.5rem)+1.25rem)] md:scroll-pt-[var(--shell-height,3.5rem)]" tabIndex={-1} aria-label="Seiteninhalt">
             <div className="mx-auto w-full min-w-0 max-w-7xl">
               <ShellBackContext.Provider value={setShellBack}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<ScreenLoadingFallback />}>
                 {studyRequest && !state.decks.some((deck) => deck.id === studyRequest.deckId) ? (

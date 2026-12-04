@@ -99,8 +99,8 @@ Menüs und Kernjourneys geprüft.
 Die volle Stufe gilt für Navigation, App-Shell, Breakpoints, gemeinsame
 Komponenten aus `src/ui/` und Produktfreigaben.
 
-- Bei Änderungen an Navigation, Shell oder Breakpoints zusätzlich 1279 × 900 und
-  1280 × 900; weitere betroffene Breakpoints jeweils unmittelbar darunter und darauf.
+- Bei Änderungen an Navigation, Shell oder Breakpoints zusätzlich 767 × 900 und
+  768 × 900; weitere betroffene Breakpoints jeweils unmittelbar darunter und darauf.
 - Light und Dark gehören immer dazu, auch wenn nur in einem Modus entwickelt wurde.
 - Prüfkriterien: lesbare lange Inhalte, vollständige Beschriftungen, keine
   Überlagerungen, saubere Umbrüche, Touchziele (mit Touch-Emulation in jeder
