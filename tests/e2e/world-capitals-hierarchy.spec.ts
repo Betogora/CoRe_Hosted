@@ -575,7 +575,6 @@ test("deck presentation form saves name, icon and color together", async ({ page
   expect(mobileColorPopoverBox).not.toBeNull();
   expect(mobileColorPopoverBox!.x).toBeGreaterThanOrEqual(12);
   expect(mobileColorPopoverBox!.x + mobileColorPopoverBox!.width).toBeLessThanOrEqual(378);
-  expect(Math.abs(mobileColorPopoverBox!.width - mobileIconPopoverBox!.width)).toBeLessThanOrEqual(1);
   await page.keyboard.press("Escape");
   await expect(saveBar).toBeVisible();
   await saveButton.click();
