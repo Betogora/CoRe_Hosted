@@ -163,7 +163,7 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
             align={anchor ? "start" : "end"}
             sideOffset={6}
             collisionPadding={16}
-            className="core-overlay z-[60] grid w-72 gap-1 rounded-panel p-1.5"
+            className="core-overlay z-[60] grid w-max max-w-[min(18rem,calc(100vw-1.5rem))] gap-1 rounded-panel p-1.5"
           >
             <div className="flex min-w-0 items-center gap-2.5 px-2.5 pt-2">
               <DeckAppearanceIcon appearance={deckAppearance} className="size-4" iconSize={16} data-deck-icon="true" style={{ backgroundColor: "transparent" }} />
