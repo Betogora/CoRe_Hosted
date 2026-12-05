@@ -1,18 +1,18 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
-import { Dumbbell, Layers, MoreHorizontal, MoveRight, Play, Settings } from "lucide-react";
+import { Dumbbell, Layers, MoreHorizontal, MoveRight, Play, Settings, Trash2 } from "lucide-react";
 import { createDeckPlacementValidator, type DeckMutationResult } from "../coreWorkspace.ts";
 import type { CoreMode, Deck } from "../coreTypes.ts";
 import type { DeckLibraryRow } from "../libraryModel.ts";
 import { ActionButton, IconButton } from "./actionUi.tsx";
-import { CoreModeControl } from "./coreUi.tsx";
+import { ActionDialog, CoreModeControl } from "./coreUi.tsx";
 import { DialogFrame } from "./DialogFrame.tsx";
 import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
 import { useToast } from "./feedbackUi.tsx";
 import { DeckSelect } from "./selectUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 
-type DeckOptionsRow = Pick<DeckLibraryRow, "id" | "deck" | "path" | "coreMode">;
+type DeckOptionsRow = Pick<DeckLibraryRow, "id" | "deck" | "path" | "coreMode" | "descendantCount" | "summary">;
 
 export interface DeckOptionsMenuProps {
   row: DeckOptionsRow;
@@ -22,12 +22,44 @@ export interface DeckOptionsMenuProps {
   onSetCoreMode: (deckId: string, mode: CoreMode) => unknown;
   onOpenSettings: (deckId: string) => unknown;
   onMoveDeck: (deckId: string, parentDeckId: string | null) => DeckMutationResult | null;
+  /** Resolves false when the deck tree could not be deleted. */
+  onDeleteDeck: (deckId: string) => Promise<boolean>;
 }
 
-export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks, onStudy, onPractice, onSetCoreMode, onOpenSettings, onMoveDeck }: DeckOptionsMenuProps) {
+interface DeckDeleteDialogProps {
+  open: boolean;
+  deckName: string;
+  descendantCount: number;
+  totalCards: number;
+  deleting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+  restoreFocus?: (reason: "cancel" | "discard" | "confirm") => void;
+}
+
+export function DeckDeleteDialog({ open, deckName, descendantCount, totalCards, deleting, onCancel, onConfirm, restoreFocus }: DeckDeleteDialogProps) {
+  return (
+    <ActionDialog
+      open={open}
+      title="Stapelbaum löschen?"
+      description={<div className="grid gap-2"><p>„{deckName}“ und alle Inhalte dieses Stapelbaums werden als gelöscht markiert.</p><ul className="list-disc pl-6"><li>{descendantCount} Unterstapel</li><li>{totalCards} {totalCards === 1 ? "aktive Karte" : "aktive Karten"}</li></ul></div>}
+      confirmLabel="Stapelbaum löschen"
+      cancelLabel="Abbrechen"
+      confirmLoading={deleting}
+      destructive
+      restoreFocus={restoreFocus}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
+export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks, onStudy, onPractice, onSetCoreMode, onOpenSettings, onMoveDeck, onDeleteDeck }: DeckOptionsMenuProps) {
   const [moveDialogOpen, setMoveDialogOpen] = React.useState(false);
   const [moveTargetId, setMoveTargetId] = React.useState(row.deck.parentDeckId ?? "");
   const [moveError, setMoveError] = React.useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const showToast = useToast();
   // The menu hands the focus back to its button only after a dialog it opens closes; returning it while the dialog
   // opens would show the button's tooltip above the dialog.
@@ -67,6 +99,23 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
     if (result?.changedDeckIds.length === 0) showToast(`Stapel „${row.deck.name}“ bleibt an der bisherigen Stelle.`, { tone: "info" });
     else showToast(target ? `Stapel „${row.deck.name}“ unter „${target.name}“ verschoben.` : `Stapel „${row.deck.name}“ auf die Hauptebene verschoben.`);
     setMoveDialogOpen(false);
+  }
+
+  function openDeleteDialog() {
+    openingDialog.current = true;
+    setDeleteDialogOpen(true);
+  }
+
+  async function confirmDelete() {
+    setDeleting(true);
+    const deleted = await onDeleteDeck(row.id).catch(() => false);
+    setDeleting(false);
+    if (!deleted) {
+      showToast("Der Stapel konnte nicht gelöscht werden.", { tone: "error" });
+      return;
+    }
+    setDeleteDialogOpen(false);
+    showToast(`Stapel „${row.deck.name}“ gelöscht.`);
   }
 
   return (
@@ -135,6 +184,11 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
                   <MoveRight size={16} aria-hidden="true" />Verschieben
                 </button>
               </Popover.Close>
+              <Popover.Close asChild>
+                <button type="button" className="core-menu-row" data-tone="danger" data-testid={`deck-delete-button-${row.id}`} onClick={openDeleteDialog}>
+                  <Trash2 size={16} aria-hidden="true" />Löschen
+                </button>
+              </Popover.Close>
             </div>
           </Popover.Content>
         </Popover.Portal>
@@ -169,6 +223,17 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
               {moveError ? <p className="core-body mt-3 font-semibold text-core-text" role="alert">{moveError}</p> : null}
         </DialogFrame>
       ) : null}
+
+      <DeckDeleteDialog
+        open={deleteDialogOpen}
+        deckName={row.deck.name}
+        descendantCount={row.descendantCount}
+        totalCards={row.summary.totalCards}
+        deleting={deleting}
+        restoreFocus={(reason) => { if (reason === "cancel") triggerRef.current?.focus(); }}
+        onCancel={() => setDeleteDialogOpen(false)}
+        onConfirm={() => void confirmDelete()}
+      />
     </>
   );
 });

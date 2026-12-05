@@ -116,6 +116,7 @@ function renderScreen(decks: Deck[], { syncConflictCardIds, deckSummaries, cardP
     }),
     onUpdateVariant: async () => undefined,
     onMoveDeck: () => null,
+    onDeleteDeck: async () => false,
     onOpenLearn: () => undefined,
     onOpenDeckContent: () => undefined,
 

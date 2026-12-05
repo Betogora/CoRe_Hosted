@@ -94,7 +94,7 @@ export function DecksScreen({
   onListHitCardIds,
   variantGenerationRunning = false,
   onUpdateVariant,
-  onMoveDeck,
+  onMoveDeck, onDeleteDeck,
   onOpenLearn,
   onOpenCardSettings,
   onOpenDeckSettings,
@@ -533,7 +533,7 @@ export function DecksScreen({
   const content = contentDeckId && contentTab === "children" ? (
     contentRow && contentLibrary ? contentRow.hasChildren ? <DeckSubstacksPanel key={contentRow.id} rows={contentLibrary.rows} current={contentRow}
       onOpenDeck={(id) => onOpenDeckContent(id, "children")}
-      onStudy={onStartDeck} onPractice={onPracticeDeck} onOpenSettings={onOpenDeckSettings} onSetCoreMode={onSetDeckCoreMode} onMoveDeck={onMoveDeck} />
+      onStudy={onStartDeck} onPractice={onPracticeDeck} onOpenSettings={onOpenDeckSettings} onSetCoreMode={onSetDeckCoreMode} onMoveDeck={onMoveDeck} onDeleteDeck={onDeleteDeck} />
       : <DeckContentPlaceholder label="Unterstapel" icon={Layers} title="Keine Unterstapel" testId="deck-content-substacks"
         action={<ActionButton variant="primary" icon={Play} disabled={!hasStudyCards} onClick={() => onStartDeck(contentRow.deck)}>Karten lernen</ActionButton>} />
       : <EmptyState icon={Layers} title="Stapel nicht gefunden oder nicht verfügbar." />

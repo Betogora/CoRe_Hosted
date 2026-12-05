@@ -347,6 +347,16 @@ test("[Vertrag: Karten- und Stapellöschung] @beta-core Bestätigung, Undo und A
   await expect(page.getByTestId(`card-group-${DECK_IDS.rootA}`)).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId(`card-group-${DECK_IDS.rootA}`)).toHaveCount(0);
+
+  await mainMenu(page).getByRole("button", { name: "Lernen", exact: true }).click();
+  await page.getByTestId(`deck-options-${DECK_IDS.rootB}`).click();
+  await page.getByTestId(`deck-delete-button-${DECK_IDS.rootB}`).click();
+  await expect(deckDialog).toContainText("Bereich B");
+  await expect(deckDialog).toContainText("1 Unterstapel");
+  await deckDialog.getByRole("button", { name: "Stapelbaum löschen" }).click();
+  await expect(page.locator('[data-toast-region="true"]')).toContainText("Stapel „Bereich B“ gelöscht.");
+  await expect(page.getByTestId(`deck-options-${DECK_IDS.rootB}`)).toHaveCount(0);
+  await expect.poll(async () => (await readActiveAccountState(page)).decks.some((deck: Deck) => deck.id === DECK_IDS.rootB || deck.id === DECK_IDS.childB)).toBe(false);
 });
 
 test("[Vertrag: Offline-Kartenlöschung] lokal gelöschte Karten werden nach Reconnect nicht reaktiviert", async ({ page, context }) => {
