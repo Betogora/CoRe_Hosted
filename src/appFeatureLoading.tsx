@@ -7,7 +7,7 @@ import { isErratumShortcut } from "./erratum/erratumShortcut.ts";
 import type { SettingsDialogProps } from "./screens/SettingsDialog.tsx";
 import { useToast } from "./ui/feedbackUi.tsx";
 
-type AppFeatureId = "card-settings" | "creation" | "dashboard" | "deck-settings" | "decks" | "erratum" | "exams" | "help" | "learn" | "settings" | "settings-dialog" | "simulator" | "statistics" | "study";
+type AppFeatureId = "card-settings" | "creation" | "dashboard" | "deck-settings" | "decks" | "erratum" | "exams" | "help" | "import-drop" | "learn" | "settings" | "settings-dialog" | "simulator" | "statistics" | "study";
 
 // `chunk` is the build's chunk name of the screen module or of its wiring, which loads the screen with it; the build
 // lists its files under that name.
@@ -20,6 +20,7 @@ const featureLoaders = {
   // The stylesheet travels with the mode, so the start stylesheet does not grow.
   erratum: { chunk: "ErratumMode", load: () => Promise.all([import("./erratum/ErratumMode.tsx"), import("./erratum/erratum.css")]).then(([{ ErratumMode }]) => ({ default: ErratumMode })) },
   exams: { chunk: "ExamPlanningScreenWiring", load: () => import("./screens/ExamPlanningScreenWiring.tsx").then(({ ExamPlanningScreenWiring }) => ({ default: ExamPlanningScreenWiring })) },
+  "import-drop": { chunk: "ImportDropWiring", load: () => import("./screens/ImportDropWiring.tsx").then(({ ImportDropWiring }) => ({ default: ImportDropWiring })) },
   help: { chunk: "HelpScreenWiring", load: () => import("./screens/HelpScreenWiring.tsx").then(({ HelpScreenWiring }) => ({ default: HelpScreenWiring })) },
   learn: { chunk: "LearnScreenWiring", load: () => import("./screens/LearnScreenWiring.tsx").then(({ LearnScreenWiring }) => ({ default: LearnScreenWiring })) },
   settings: { chunk: "SettingsScreenWiring", load: () => import("./screens/SettingsScreenWiring.tsx").then(({ SettingsScreenWiring }) => ({ default: SettingsScreenWiring })) },
@@ -114,6 +115,7 @@ export const DecksScreenWiring = React.lazy(() => loadAppFeature("decks"));
 export const ExamPlanningScreenWiring = React.lazy(() => loadAppFeature("exams"));
 export const HelpScreenWiring = React.lazy(() => loadAppFeature("help"));
 export const LearnScreenWiring = React.lazy(() => loadAppFeature("learn"));
+export const ImportDropWiring = React.lazy(() => loadAppFeature("import-drop"));
 export const GlobalCardSettingsScreenWiring = React.lazy(() => loadAppFeature("card-settings"));
 export const SimulatorScreenWiring = React.lazy(() => loadAppFeature("simulator"));
 export const SettingsDialog = React.lazy<React.ComponentType<SettingsDialogProps>>(() => loadAppFeature("settings-dialog") as Promise<{ default: React.ComponentType<SettingsDialogProps> }>);

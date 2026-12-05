@@ -8,10 +8,11 @@ import { createDeckLibraryModel, type DeckLibrarySummary } from "../libraryModel
 import { ActionButton } from "../ui/actionUi.tsx";
 import { CoreDatePicker } from "../ui/CoreDatePicker.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
-import { commitNumberInput } from "../ui/CoreNumberField.tsx";
+import { commitNumberInput, CoreNumberField } from "../ui/CoreNumberField.tsx";
 import { ActionDialog, PageHeader } from "../ui/coreUi.tsx";
 import { CoreCheckbox, CoreRadio, CoreSwitch } from "../ui/formControls.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
+import { useSaveShortcut } from "../ui/useSaveShortcut.ts";
 import { MetricRow } from "../ui/MetricRow.tsx";
 import { Steps } from "../ui/Steps.tsx";
 import { ExamCalendar } from "./ExamCalendar.tsx";
@@ -84,6 +85,11 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
   const topicOrder = getExamTopicOrder(decks, plan).filter((id) => (rows.find((row) => row.id === id)?.directInventory.totalCards ?? 0) > 0);
   const selectedCards = rows.filter((row) => selected.has(row.id)).reduce((sum, row) => sum + row.directInventory.totalCards, 0);
   function patch(fields: Partial<ExamPlan>) { setPlan((value) => ({ ...value, ...fields })); }
+  function save() {
+    if (!valid) { setShowErrors(true); return; }
+    void onSave({ ...plan, name: plan.name.trim(), ...embedded ? {} : { status: initialPlan?.status ?? "active" }, updatedAt: new Date().toISOString() }, capacity);
+  }
+  useSaveShortcut(true, dirty && !saving && (embedded || step === 3) ? save : null);
   function patchCapacity(fields: Partial<StudyTimeCapacity>) { setCapacity((value) => ({ ...value, ...fields })); }
   function go(next: number) {
     if (next > step && !canAdvance) {
@@ -129,14 +135,14 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
         <fieldset className="grid min-w-0 gap-3"><legend className="mb-3 core-field-label">{formatExamCount(selected.size, "Stapel", "Stapel")} · {formatExamCount(selectedCards, "Karte", "Karten")}</legend><ExamDeckSelection rows={rows} selected={selected} onToggle={toggleDeck} /></fieldset>
         {showErrors && !selected.size ? <p role="alert" className="core-field-error">Wähle mindestens einen Stapel.</p> : null}
         {selectionError ? <StatusMessage tone="error">{selectionError}</StatusMessage> : null}
-        <div className="grid min-w-0 gap-2"><label htmlFor={`${plan.id}-buffer`} className="core-field-label">Puffer vor der Prüfung · Tage</label><div className="flex min-w-0 items-center gap-3"><div className="w-20 shrink-0 sm:w-24"><input id={`${plan.id}-buffer`} type="number" inputMode="numeric" className="core-field" min={1} max={365} value={plan.bufferDays} onChange={(event) => patch({ bufferDays: Math.min(365, Math.max(1, Math.round(Number(event.target.value) || 1))) })} /></div><p className={`min-w-0 ${HINT}`}>Letzte neue Karten am <span className="whitespace-nowrap">{formatExamDate(getExamLastNewDate(plan))}</span></p></div></div>
+        <div className="grid min-w-0 gap-2"><label htmlFor={`${plan.id}-buffer`} className="core-field-label">Puffer vor der Prüfung · Tage</label><div className="flex min-w-0 items-center gap-3"><CoreNumberField id={`${plan.id}-buffer`} className="w-20 shrink-0 sm:w-24" value={plan.bufferDays} min={1} max={365} onChange={(bufferDays) => patch({ bufferDays })} /><p className={`min-w-0 ${HINT}`}>Letzte neue Karten am <span className="whitespace-nowrap">{formatExamDate(getExamLastNewDate(plan))}</span></p></div></div>
         <ExamTopicOrder topics={topicOrder.map((id) => ({ id, name: decks.find((deck) => deck.id === id)!.name }))} disabled={saving} onChange={(topicOrder) => patch({ topicOrder })} />
       </div></details> : null}
       {embedded ? <details className="group min-w-0"><Summary>Lernzeit und weitere Einstellungen</Summary><div className="mt-4 grid gap-6">{renderPlanningOptions()}</div></details> : null}
       {!embedded && step === 2 ? <div className="grid max-w-2xl gap-6">{renderPlanningOptions()}</div> : null}
       {valid && (embedded || step === 3) ? renderPreview() : null}
       {saveError ? <StatusMessage tone="error" announce="assertive">{saveError}</StatusMessage> : null}
-      {embedded ? <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end"><ActionButton variant="secondary" disabled={saving} onClick={cancel}>Abbrechen</ActionButton><ActionButton variant="primary" icon={Save} loading={saving} onClick={() => { if (!valid) setShowErrors(true); else void onSave({ ...plan, name: plan.name.trim(), updatedAt: new Date().toISOString() }, capacity); }}>Speichern</ActionButton></div> : step < 3 ? <div className="max-w-2xl">{renderStepActions()}</div> : null}
+      {embedded ? <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end"><ActionButton variant="secondary" disabled={saving} onClick={cancel}>Abbrechen</ActionButton><ActionButton variant="primary" icon={Save} loading={saving} onClick={save}>Speichern</ActionButton></div> : step < 3 ? <div className="max-w-2xl">{renderStepActions()}</div> : null}
     </fieldset>
     {!embedded && step === 3 ? <>
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]" data-testid="exam-preview-layout">
@@ -201,5 +207,5 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
       {summary.issues.map((issue) => <StatusMessage key={issue} tone="info">{issue}</StatusMessage>)}</> : null}
   </div>; }
   function renderCalendar() { return <ExamCalendar exams={plannedExams} capacity={capacity} forecast={current ? forecast : null} decks={decks} today={today} initialExamId={plan.id} busy={busy} onChange={(nextExams, nextCapacity) => { const changed = nextExams.find((exam) => exam.id === plan.id); if (changed) patch(changed); setCapacity(nextCapacity); }} />; }
-  function renderStepActions() { return <div className="core-step-actions">{step > 0 ? <ActionButton variant="secondary" icon={ChevronLeft} aria-label="Vorheriger Schritt" disabled={saving} onClick={() => go(step - 1)}>{step === 3 ? <><span className="sm:hidden">Zurück</span><span className="hidden sm:inline">Vorheriger Schritt</span></> : "Vorheriger Schritt"}</ActionButton> : <span aria-hidden="true" />}{step < 3 ? <ActionButton variant="primary" icon={ChevronRight} disabled={saving} onClick={() => go(step + 1)}>{["Weiter zum Lernstoff", "Weiter zur Lernzeit", "Lernplan ansehen"][step]}</ActionButton> : <ActionButton variant="primary" icon={Save} loading={saving} disabled={!valid} onClick={() => void onSave({ ...plan, name: plan.name.trim(), status: initialPlan?.status ?? "active", updatedAt: new Date().toISOString() }, capacity)}>{initialPlan ? "Speichern" : "Plan aktivieren"}</ActionButton>}</div>; }
+  function renderStepActions() { return <div className="core-step-actions">{step > 0 ? <ActionButton variant="secondary" icon={ChevronLeft} aria-label="Vorheriger Schritt" disabled={saving} onClick={() => go(step - 1)}>{step === 3 ? <><span className="sm:hidden">Zurück</span><span className="hidden sm:inline">Vorheriger Schritt</span></> : "Vorheriger Schritt"}</ActionButton> : <span aria-hidden="true" />}{step < 3 ? <ActionButton variant="primary" icon={ChevronRight} disabled={saving} onClick={() => go(step + 1)}>{["Weiter zum Lernstoff", "Weiter zur Lernzeit", "Lernplan ansehen"][step]}</ActionButton> : <ActionButton variant="primary" icon={Save} loading={saving} disabled={!valid} onClick={save}>{initialPlan ? "Speichern" : "Plan aktivieren"}</ActionButton>}</div>; }
 }

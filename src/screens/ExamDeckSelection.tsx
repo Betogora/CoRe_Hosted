@@ -27,7 +27,7 @@ export function ExamDeckSelection({ rows, selected, onToggle }: {
   return <div className="grid min-w-0 gap-3" data-testid="exam-deck-selection">
     <span className="relative flex min-w-0">
       <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-core-muted" />
-      <input type="text" role="searchbox" aria-label="Stapel durchsuchen" placeholder="Stapel durchsuchen" value={query} onChange={(event) => setQuery(event.target.value)} className={`core-field min-w-0 !pl-10 ${query ? "!pr-12" : ""}`} />
+      <input type="text" role="searchbox" aria-label="Stapel durchsuchen" placeholder="Stapel durchsuchen" autoComplete="off" enterKeyHint="search" spellCheck={false} value={query} onChange={(event) => setQuery(event.target.value)} className={`core-field min-w-0 !pl-10 ${query ? "!pr-12" : ""}`} />
       {query ? <span className="absolute right-1 top-1/2 -translate-y-1/2"><IconButton label="Stapelsuche leeren" icon={X} variant="ghost" onClick={() => setQuery("")} /></span> : null}
     </span>
     <ul aria-label="Stapel für die Prüfung" className="grid max-h-[28rem] min-w-0 content-start gap-1 overflow-y-auto rounded-control border border-core-border p-1">

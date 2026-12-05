@@ -15,5 +15,25 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "file",
+          "accept": [
+            ".apkg",
+            ".colpkg",
+            ".pdf",
+            "application/pdf",
+            "application/zip",
+            "application/octet-stream"
+          ]
+        }
+      ]
+    }
+  }
 }

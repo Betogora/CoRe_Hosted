@@ -16,6 +16,7 @@ import { CoreCheckbox } from "../ui/formControls.tsx";
 import { SummaryDocumentEditor } from "./SummaryDocumentEditor.tsx";
 import { CoreSelect } from "../ui/selectUi.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
+import { useSaveShortcut } from "../ui/useSaveShortcut.ts";
 
 const SOURCE_MATERIAL = [{ value: "cards-and-source", label: "Karten und Quelle" }, { value: "source", label: "Nur Quelle" }] as const;
 
@@ -158,6 +159,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
     onDraftStateChange(dirty || busy ? { focus: focusCurrent, save: persist } : null);
     return () => onDraftStateChange(null);
   }, [dirty, busy, persist, onDraftStateChange]);
+  useSaveShortcut(view === "editor", dirty && !busy ? () => void persist() : null);
 
   React.useEffect(() => {
     if (!dirty) return;
@@ -234,7 +236,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
         </CreationMenuForm>}
         <CreationMenuAction icon={PenLine} label="Zusammenfassung schreiben" disabled={busy || loading || Boolean(loadError)} onSelect={() => request(startManual)} />
       </CreationMenu>
-      <label className="core-field-group"><span className="sr-only">Zusammenfassungen durchsuchen</span><span className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-core-muted" size={17} aria-hidden="true"/><input className="core-field w-full !pl-10" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Zusammenfassungen durchsuchen" aria-label="Zusammenfassungen durchsuchen" /></span></label>
+      <label className="core-field-group"><span className="sr-only">Zusammenfassungen durchsuchen</span><span className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-core-muted" size={17} aria-hidden="true"/><input className="core-field w-full !pl-10" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Zusammenfassungen durchsuchen" aria-label="Zusammenfassungen durchsuchen" autoComplete="off" enterKeyHint="search" spellCheck={false} /></span></label>
       {loading ? <StatusMessage tone="info" announce="polite">Zusammenfassungen werden geladen …</StatusMessage>
         : loadError ? <><StatusMessage tone="error" announce="assertive">{loadError}</StatusMessage><ActionButton variant="secondary" onClick={() => setRetry((value) => value + 1)}>Erneut laden</ActionButton></>
         : summaries.length ? <>

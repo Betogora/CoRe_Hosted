@@ -2,6 +2,9 @@ const CACHE_NAME = "core-app-shell-v1";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg"];
 // Asset lists of the latest and the previous build: a tab opened before the last deploy keeps its chunks offline.
 const ASSET_BUILDS = "/__core-asset-builds";
+// A file shared to the installed app waits here until the app takes it; `src/sharedFile.ts` reads the same names.
+const SHARED_FILE_CACHE = "core-shared-file";
+const SHARED_FILE_URL = "/__core-shared-file";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
@@ -37,10 +40,24 @@ async function refreshShell(response) {
   if (!previous || await previous.text() !== html || !(await cache.match(ASSET_BUILDS))) await pruneAssets(cache);
 }
 
+async function receiveSharedFile(request) {
+  const form = await request.formData();
+  const file = form.getAll("file").find((entry) => typeof entry === "object" && entry !== null && "name" in entry);
+  if (file) {
+    const cache = await caches.open(SHARED_FILE_CACHE);
+    await cache.put(SHARED_FILE_URL, new Response(file, { headers: { "Content-Type": file.type || "application/octet-stream", "X-Core-File-Name": encodeURIComponent(file.name) } }));
+  }
+  return Response.redirect(new URL("/", self.location.origin).href, 303);
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET") return;
   const url = new URL(request.url);
+  if (request.method === "POST" && url.origin === self.location.origin && url.pathname === "/share-target") {
+    event.respondWith(receiveSharedFile(request).catch(() => Response.redirect(new URL("/", self.location.origin).href, 303)));
+    return;
+  }
+  if (request.method !== "GET") return;
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   const isScript = request.destination === "script" || /\.(?:m?js)$/.test(url.pathname);

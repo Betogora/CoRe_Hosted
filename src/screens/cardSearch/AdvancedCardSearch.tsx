@@ -6,6 +6,7 @@ import type { SavedCardSearch } from "../../coreTypes.ts";
 import { SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_LENGTH } from "../../uiPreferences.ts";
 import { ActionButton, CloseButton, CrossLinkButton, Disclosure, IconButton } from "../../ui/actionUi.tsx";
 import { CoreTriStateControl } from "../../ui/coreUi.tsx";
+import { CoreNumberField } from "../../ui/CoreNumberField.tsx";
 import { StatusMessage, useToast } from "../../ui/feedbackUi.tsx";
 import { FlagDot } from "../../ui/flagUi.tsx";
 import { CoreSelect } from "../../ui/selectUi.tsx";
@@ -84,6 +85,7 @@ function TermForm({ terms, label, query, onQueryChange, term, children }: {
   return (
     <div className="grid min-w-0 gap-3">
       <form
+        noValidate
         className="flex min-w-0 flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
@@ -126,19 +128,19 @@ function FieldTerms({ terms, query, onQueryChange }: { terms: string[]; query: s
 
 function SinceTerms({ terms, query, onQueryChange, categories }: { terms: string[]; query: string; onQueryChange: (query: string) => void; categories: readonly CardSearchMenuCategory[] }) {
   const [kind, setKind] = React.useState<string>(CARD_SEARCH_SINCE_OPTIONS[0].value);
-  const [days, setDays] = React.useState("7");
+  const [days, setDays] = React.useState(7);
+  const daysId = React.useId();
   const option = CARD_SEARCH_SINCE_OPTIONS.find((candidate) => candidate.value === kind)!;
-  const count = Number(days);
   return (
-    <TermForm terms={terms} label={(bare) => cardSearchTermLabel(bare, categories).label} query={query} onQueryChange={onQueryChange} term={Number.isInteger(count) && count >= 1 && count <= 9999 ? option.term(count) : null}>
+    <TermForm terms={terms} label={(bare) => cardSearchTermLabel(bare, categories).label} query={query} onQueryChange={onQueryChange} term={option.term(days)}>
       <div className="grid min-w-0 flex-[2] basis-44 gap-1">
         <span className="core-field-label">Was</span>
         <CoreSelect ariaLabel="Was" value={kind} onValueChange={setKind} options={CARD_SEARCH_SINCE_OPTIONS} className="w-full" />
       </div>
-      <label className="grid min-w-0 flex-1 basis-28 gap-1">
-        <span className="core-field-label">Letzte Tage</span>
-        <input className="core-field" type="number" inputMode="numeric" min={1} max={9999} value={days} onChange={(event) => setDays(event.target.value)} />
-      </label>
+      <div className="grid min-w-0 flex-1 basis-28 gap-1">
+        <label htmlFor={daysId} className="core-field-label">Letzte Tage</label>
+        <CoreNumberField id={daysId} testId="card-search-since-days" value={days} min={1} max={9999} onChange={setDays} />
+      </div>
     </TermForm>
   );
 }

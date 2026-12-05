@@ -123,7 +123,8 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.defaultPrevented) return;
     const command = event.ctrlKey || event.metaKey;
-    if (command && event.key === "Enter") {
+    // Ctrl/Cmd+S saves like the save shortcut of other editors and never opens the browser's save dialog.
+    if (command && (event.key === "Enter" || !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s")) {
       event.preventDefault();
       const guard = draftGuardRef.current;
       if (guard && "save" in guard) void guard.save();
@@ -153,6 +154,7 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
     <DialogFrame
       open
       size="l"
+      historyEntry={false}
       testId="card-detail-dialog"
       className={cardEditorFrameClass(note.marked)}
       title={<span tabIndex={-1} className="outline-none" data-card-editor-heading>{cardEditorTitle(note)}</span>}
