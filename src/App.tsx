@@ -4,7 +4,7 @@ import { ChevronRight, Database, Layers, Sparkles } from "lucide-react";
 import { authPhases, createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell, shouldShowAuthGate } from "./accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
-import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, GlobalCardSettingsScreenWiring, HelpScreenWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
+import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
 import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
 import { createCardCommands } from "./cardCommands.ts";
 import { createDeckCommands } from "./deckCommands.ts";
@@ -41,7 +41,6 @@ import { NoteLayoutContext, type NoteLayoutSource } from "./ui/noteLayoutContext
 import { ShellBackContext, type ShellBack } from "./ui/shellBack.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
 import { VariantGenerationBarWiring } from "./screens/VariantGenerationBarWiring.tsx";
-import { ImportDropWiring } from "./screens/ImportDropWiring.tsx";
 import { useCardVariantBatch } from "./useCardVariantBatch.ts";
 import { CARD_VARIANT_BATCH_LIMIT } from "./cardVariantBatch.ts";
 import { SettingsSaveBar } from "./ui/SettingsSaveBar.tsx";
@@ -334,7 +333,7 @@ function AppContent() {
     return (
       <AppServicesContext.Provider value={services}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<LoadingScreen message="Lernmodus wird geladen." />}>
         <StudyModeWiring />
-      </React.Suspense>{deckSettingsDialog}{erratum.layer}<ImportDropWiring /></NoteLayoutContext.Provider></AppServicesContext.Provider>
+      </React.Suspense>{deckSettingsDialog}{erratum.layer}<React.Suspense fallback={null}><ImportDropWiring /></React.Suspense></NoteLayoutContext.Provider></AppServicesContext.Provider>
     );
   }
 
@@ -409,7 +408,7 @@ function AppContent() {
           </React.Suspense>
         ) : null}
         {deckSettingsDialog}{erratum.layer}
-        <VariantGenerationBarWiring /><ImportDropWiring />
+        <VariantGenerationBarWiring /><React.Suspense fallback={null}><ImportDropWiring /></React.Suspense>
         <ActionDialog
           open={Boolean(coreEnableDeck)}
           title={`CoRe für „${coreEnableDeck?.name ?? ""}“ einschalten`}
