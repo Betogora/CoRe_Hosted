@@ -19,6 +19,8 @@ export function CreationScreenWiring() {
       onApkgImportSessionChange={importSession.setSession}
       isApkgImportSessionCurrent={importSession.isCurrent}
       onResetApkgImportSession={importSession.reset}
+      pendingFile={importSession.pendingFile}
+      onPendingFileTaken={() => importSession.setPendingFile(null)}
       initialMethod={resolveApkgCreationMethod(creationMethod, importSession.session)}
       initialTargetDeckId={creationDeckId}
       completedDeckId={completedDeckId}

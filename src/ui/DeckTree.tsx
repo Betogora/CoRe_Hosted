@@ -6,6 +6,7 @@ import type { CoreMode, Deck } from "../coreTypes.ts";
 import { DECK_DEPTH_INDENT_PX, getVisibleDeckDepth } from "../deckHierarchy.ts";
 import { reuseEqualRows, sortDeckTreeRows, type DeckLibraryRow, type DeckTreeSort, type DeckTreeSortField } from "../libraryModel.ts";
 import { DeckOptionsMenu } from "./DeckOptionsMenu.tsx";
+import { useContextMenu, type MenuPoint } from "./useContextMenu.ts";
 import { ActionButton, IconButton } from "./actionUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
@@ -336,7 +337,10 @@ const DeckTreeRow = React.memo(function DeckTreeRow({ row, mode, presentation, d
   ) : <span className="core-deck-study-button" aria-hidden="true" />;
   const study = React.useCallback(() => onStudy(row), [onStudy, row]);
   const practice = React.useMemo(() => onPractice && ((returnFocus: HTMLElement | null) => onPractice(row, returnFocus)), [onPractice, row]);
-  const optionsMenu = <DeckOptionsMenu row={row} decks={decks} onStudy={study} onPractice={practice} onSetCoreMode={onSetCoreMode} onOpenSettings={onOpenSettings} onMoveDeck={onMoveDeck} />;
+  const [menuPoint, setMenuPoint] = React.useState<MenuPoint | null>(null);
+  const menuTrigger = useContextMenu(setMenuPoint);
+  const closeMenu = React.useCallback(() => setMenuPoint(null), []);
+  const optionsMenu = <DeckOptionsMenu row={row} decks={decks} onStudy={study} onPractice={practice} onSetCoreMode={onSetCoreMode} onOpenSettings={onOpenSettings} onMoveDeck={onMoveDeck} menuPoint={menuPoint} onMenuPointClose={closeMenu} />;
 
   return (
     <div
@@ -347,6 +351,7 @@ const DeckTreeRow = React.memo(function DeckTreeRow({ row, mode, presentation, d
       data-drop-state={dropState}
       data-drag-state={isDragged ? "active" : undefined}
       data-selected={isSelected ? "true" : undefined}
+      {...menuTrigger}
       className={`core-deck-summary-row relative min-w-0 select-none${tile ? presentation === "subfolder" ? " core-deck-subfolder-card" : " core-deck-folder-card" : ""}`}
     >
       <button

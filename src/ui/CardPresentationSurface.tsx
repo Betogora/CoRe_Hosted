@@ -1,8 +1,11 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { finishFieldTiming } from "../fieldTimings.ts";
-import { resolvePresentationMedia } from "../presentationFrame.ts";
+import { resolvePresentationMedia, zoomableImage } from "../presentationFrame.ts";
 import type { NotePresentationResult } from "../notePresentation.ts";
+import { CloseButton } from "./actionUi.tsx";
 import { StatusMessage } from "./feedbackUi.tsx";
+import { useModalDialog } from "./useModalDialog.ts";
 
 const PRESENTATION_FONT_SOURCES = [
   { path: "/fonts/manrope/manrope-variable.woff2", weight: "200 800" },
@@ -44,6 +47,19 @@ export function fitReviewFrameToContent(frame: HTMLIFrameElement, frameDocument:
   frame.style.height = `${lastReviewFrameHeight}px`;
 }
 
+type ZoomedImage = { src: string; alt: string };
+
+function ImageZoom({ image, onClose }: { image: ZoomedImage; onClose: () => void }) {
+  const { dialogRef, initialFocusRef } = useModalDialog({ open: true, onClose, stopEscapePropagation: true });
+  return createPortal(
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={image.alt || "Bild"} className="core-image-zoom" data-testid="card-image-zoom" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <CloseButton ref={initialFocusRef} label="Bild schließen" className="core-image-zoom-close" onClick={onClose} />
+      <img src={image.src} alt={image.alt} className="core-image-zoom-image" />
+    </div>,
+    document.body,
+  );
+}
+
 export interface CardPresentationSurfaceProps {
   presentation: NotePresentationResult | null;
   onTextSelectionChange?: (text: string) => void;
@@ -76,6 +92,7 @@ export function CardPresentationSurface({
   const frameFitCleanupRef = React.useRef<(() => void) | null>(null);
   const selectionCleanupRef = React.useRef<(() => void) | null>(null);
   const loadedRef = React.useRef(false);
+  const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -155,6 +172,12 @@ export function CardPresentationSurface({
               const forwarded = new KeyboardEvent("keydown", { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing, bubbles: true, cancelable: true });
               if (!frameRef.current?.dispatchEvent(forwarded)) event.preventDefault();
             });
+            frameDocument?.addEventListener("click", (event) => {
+              const image = zoomableImage(event.target);
+              if (!image) return;
+              event.preventDefault();
+              setZoomedImage({ src: image.currentSrc || image.src, alt: image.alt });
+            });
             if (scrollTargetId && !concealed) frameDocument?.getElementById(scrollTargetId)?.scrollIntoView({ block: "nearest" });
             if (onTextSelectionChange && frameDocument) {
               const update = () => onTextSelectionChange(frameDocument.getSelection()?.toString().trim() ?? "");
@@ -165,6 +188,7 @@ export function CardPresentationSurface({
           }}
         />
       </div>
+      {zoomedImage ? <ImageZoom image={zoomedImage} onClose={() => setZoomedImage(null)} /> : null}
     </div>
   );
 }
