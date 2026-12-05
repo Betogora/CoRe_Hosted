@@ -169,7 +169,8 @@ test("learning shows the full grouped tree without progress ring and direct drag
   await expect(deckMenu.getByRole("button", { name: "Verschieben" })).toBeVisible();
   await expect(deckMenu.getByRole("button", { name: "Lernen", exact: true })).toBeVisible();
   await expect(deckMenu.getByRole("button", { name: "Alle Karten frei üben" })).toBeVisible();
-  await expect(deckMenu.getByRole("button", { name: /Umbenennen|Unterstapel|Löschen/ })).toHaveCount(0);
+  await expect(deckMenu.getByRole("button", { name: "Löschen", exact: true })).toBeVisible();
+  await expect(deckMenu.getByRole("button", { name: /Umbenennen|Unterstapel/ })).toHaveCount(0);
   await deckMenu.getByRole("button", { name: "Einstellungen" }).click();
   await expect(page).toHaveURL(new RegExp(`/lernen\\?(?:.*&)?settingsDeck=${DECK_IDS.root}&settings=start$`));
   await deckSettingsDialog(page).getByRole("button", { name: "Stapeleinstellungen schließen" }).click();
