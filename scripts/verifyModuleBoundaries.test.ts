@@ -96,6 +96,21 @@ test("Regel 5: Domänenmodule direkt unter src/ bleiben frei von React und UI", 
   ]);
 });
 
+test("Regel 6: erratum/ lädt nur appFeatureLoading.tsx; das Startpaket kennt allein das Tastenkürzel", () => {
+  const violations = importViolations({
+    "src/appFeatureLoading.tsx": 'import type { ErratumModeProps } from "./erratum/ErratumMode.tsx";\nconst load = () => import("./erratum/ErratumMode.tsx");',
+    "src/ui/AppNavigation.tsx": 'import { erratumShortcutKeys } from "../erratum/erratumShortcut.ts";',
+    "src/erratum/ErratumMode.tsx": 'import { addBox } from "./boxHistory.ts";',
+    "src/App.tsx": 'import { ErratumMode } from "./erratum/ErratumMode.tsx";',
+    "src/screens/StudyMode.tsx": 'import type { ErratumBox } from "../erratum/boxHistory.ts";',
+  });
+  const remedy = "den Modus nur über src/appFeatureLoading.tsx nachladen; im Startpaket ist allein src/erratum/erratumShortcut.ts erlaubt.";
+  assert.deepEqual(violations, [
+    `src/App.tsx: Regel „6 erratum/ nur über appFeatureLoading.tsx“ – importiert src/erratum/ErratumMode.tsx als Wert; ${remedy}`,
+    `src/screens/StudyMode.tsx: Regel „6 erratum/ nur über appFeatureLoading.tsx“ – importiert src/erratum/boxHistory.ts als Typ; ${remedy}`,
+  ]);
+});
+
 test("Eingetragene Ausnahmen werden geduldet, veraltete zum Streichen gemeldet", () => {
   const files = { "src/render.ts": 'import { refs } from "./coreModel/noteContent.ts";', "src/coreModel/noteContent.ts": "" };
   const rule = "3 coreModel/ nur über coreModel.ts";

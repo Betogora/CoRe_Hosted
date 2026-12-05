@@ -61,6 +61,14 @@ const IMPORT_RULES: readonly ImportRule[] = [
     typeImportsAllowed: false,
     remedy: "React- und UI-Code in .tsx, einen use*-Hook oder ein Domänenmodul verschieben",
   },
+  {
+    id: "6 erratum/ nur über appFeatureLoading.tsx",
+    appliesTo: (file) => !file.startsWith("src/erratum/") && file !== "src/appFeatureLoading.tsx",
+    // The shortcut module is the mode's only part of the start graph; the app shell and the menu read the shortcut from it.
+    forbids: (target) => target.startsWith("src/erratum/") && target !== "src/erratum/erratumShortcut.ts",
+    typeImportsAllowed: false,
+    remedy: "den Modus nur über src/appFeatureLoading.tsx nachladen; im Startpaket ist allein src/erratum/erratumShortcut.ts erlaubt",
+  },
 ];
 
 /** Bekannte Verstöße; die Liste darf nur schrumpfen. */

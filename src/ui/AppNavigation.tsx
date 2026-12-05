@@ -1,11 +1,12 @@
 import React from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarClock, ChevronLeft, CircleHelp, CloudAlert, CloudOff, Home, Layers, Menu, PlusSquare, RefreshCw, Settings } from "lucide-react";
+import { AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarClock, ChevronLeft, CircleHelp, CloudAlert, CloudOff, Home, Layers, Menu, MessageSquareText, PlusSquare, RefreshCw, Settings } from "lucide-react";
 import { createPortal } from "react-dom";
 import { creationMethods, type SelectableCreationMethod } from "../creationMethods.ts";
 import { documentTitle, type MenuViewId } from "../menuModel.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import type { SyncStatus } from "../coreTypes.ts";
+import { ERRATUM_ARIA_KEYSHORTCUTS } from "../erratum/erratumShortcut.ts";
 import { formatSimulationDuration } from "../simulationClock.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { IconButton } from "./actionUi.tsx";
@@ -68,6 +69,7 @@ export interface AppNavigationProps {
   settingsOpen: boolean;
   onOpenSettings: () => unknown;
   onPreloadSettings?: () => unknown;
+  onOpenErratum: () => unknown;
   back: ShellBack | null;
   /** Scrolls the content from 768 px on; phones scroll the window. */
   scrollRegionRef?: React.RefObject<HTMLElement | null>;
@@ -286,15 +288,15 @@ function SyncUtilityButton({ syncStatus, manualSync, onSyncNow, onOpenSyncSettin
   );
 }
 
-type UtilityProps = Pick<AppNavigationProps, "activeView" | "onNavigate" | "onPreloadView" | "manualSync" | "onSyncNow" | "onOpenSyncSettings" | "settingsOpen" | "onOpenSettings" | "onPreloadSettings">;
+type UtilityProps = Pick<AppNavigationProps, "activeView" | "onNavigate" | "onPreloadView" | "manualSync" | "onSyncNow" | "onOpenSyncSettings" | "settingsOpen" | "onOpenSettings" | "onPreloadSettings" | "onOpenErratum">;
 
-type NavigationMenuProps = Pick<AppNavigationProps, "activeView" | "onNavigate" | "onPreloadView" | "onOpenSettings"> & {
+type NavigationMenuProps = Pick<AppNavigationProps, "activeView" | "onNavigate" | "onPreloadView" | "onOpenSettings" | "onOpenErratum"> & {
   Popover: RadixPopover;
   trigger: React.ReactElement;
   menuButtonRef: React.RefObject<HTMLButtonElement | null>;
 };
 
-function NavigationMenu({ Popover, activeView, onNavigate, onPreloadView, onOpenSettings, trigger, menuButtonRef }: NavigationMenuProps) {
+function NavigationMenu({ Popover, activeView, onNavigate, onPreloadView, onOpenSettings, onOpenErratum, trigger, menuButtonRef }: NavigationMenuProps) {
   const navigatedFromMenu = React.useRef(false);
   const pageRow = (viewId: "statistik" | "hilfe", utility: string, label: string, Icon: LucideIcon) => {
     const preload = () => onPreloadView?.(viewId);
@@ -336,13 +338,23 @@ function NavigationMenu({ Popover, activeView, onNavigate, onPreloadView, onOpen
           </Popover.Close>
           {pageRow("statistik", "statistics", "Statistik", BarChart3)}
           {pageRow("hilfe", "help", "Hilfe", CircleHelp)}
+          <div className="core-menu-separator" role="separator" />
+          <Popover.Close asChild>
+            <button type="button" className="core-menu-row" data-navigation-utility="erratum" aria-keyshortcuts={ERRATUM_ARIA_KEYSHORTCUTS} onClick={() => {
+              // The mode returns the focus to the element that held it when it opened.
+              menuButtonRef.current?.focus();
+              onOpenErratum();
+            }}>
+              <MessageSquareText size={16} aria-hidden="true" />Feedback
+            </button>
+          </Popover.Close>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
 }
 
-function NavigationUtilityButtons({ activeView, onNavigate, onPreloadView, settingsOpen, onOpenSettings, ...syncProps }: UtilityProps) {
+function NavigationUtilityButtons({ activeView, onNavigate, onPreloadView, settingsOpen, onOpenSettings, onOpenErratum, ...syncProps }: UtilityProps) {
   const syncStatus = useWorkspaceValue((snapshot) => snapshot.syncStatus);
   const menuTargetActive = settingsOpen || activeView === "statistik" || activeView === "hilfe";
   const menuButtonRef = React.useRef<HTMLButtonElement>(null);
@@ -367,7 +379,7 @@ function NavigationUtilityButtons({ activeView, onNavigate, onPreloadView, setti
     <div className="flex shrink-0 items-center gap-0 min-[360px]:gap-1.5" data-navigation-utilities="true" data-sync-status={syncStatus.status}>
       <SyncUtilityButton syncStatus={syncStatus} {...syncProps} />
       {popover
-        ? <NavigationMenu Popover={popover} activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} onOpenSettings={onOpenSettings} trigger={menuButton} menuButtonRef={menuButtonRef} />
+        ? <NavigationMenu Popover={popover} activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} onOpenSettings={onOpenSettings} onOpenErratum={onOpenErratum} trigger={menuButton} menuButtonRef={menuButtonRef} />
         : React.cloneElement(menuButton, { "aria-disabled": true })}
     </div>
   );
@@ -456,7 +468,7 @@ function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPrelo
   );
 }
 
-function TopBar({ back, hidden, instant, headerRef, navigationItems, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onCreate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings }: ResponsiveNavigationProps & { headerRef: React.RefObject<HTMLElement | null> }) {
+function TopBar({ back, hidden, instant, headerRef, navigationItems, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onCreate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings, onOpenErratum }: ResponsiveNavigationProps & { headerRef: React.RefObject<HTMLElement | null> }) {
   return (
     // Placed over the scrolling content region (App), so hiding it frees the space instead of leaving an empty row.
     <header ref={headerRef} className="core-shell-header hidden min-w-0 md:relative md:z-30 md:col-start-1 md:row-start-1 md:mr-[var(--shell-scrollbar,0px)] md:block" data-navigation-layout="top-bar" data-shell-mode={back ? "app" : "hub"} data-shell-hidden={hidden || undefined} data-shell-instant={instant || undefined}>
@@ -466,7 +478,7 @@ function TopBar({ back, hidden, instant, headerRef, navigationItems, activeView,
           <CommandBar navigationItems={navigationItems} activeView={activeView} onNavigate={onNavigate} onCreate={onCreate} onPreloadView={onPreloadView} />
           <div className="flex min-w-0 items-center justify-end gap-3">
             <PomodoroPill timer={pomodoroTimer} onPauseChange={onPomodoroPauseChange} />
-            <NavigationUtilityButtons activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} />
+            <NavigationUtilityButtons activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} onOpenErratum={onOpenErratum} />
           </div>
         </div>
       </div>
@@ -475,7 +487,7 @@ function TopBar({ back, hidden, instant, headerRef, navigationItems, activeView,
   );
 }
 
-function MobileHeader({ back, hidden, floatRef, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings }: ResponsiveNavigationProps & { floatRef: React.RefObject<HTMLDivElement | null> }) {
+function MobileHeader({ back, hidden, floatRef, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings, onOpenErratum }: ResponsiveNavigationProps & { floatRef: React.RefObject<HTMLDivElement | null> }) {
   const backLabel = back ? `Zurück zu ${back.label}` : undefined;
   const brandRef = React.useRef<HTMLHeadingElement>(null);
   const hadBack = React.useRef(Boolean(back));
@@ -500,7 +512,7 @@ function MobileHeader({ back, hidden, floatRef, activeView, simulationOffsetMinu
         ) : <span />}
         <div className="flex shrink-0 items-center gap-2">
           <PomodoroPill timer={pomodoroTimer} onPauseChange={onPomodoroPauseChange} />
-          <NavigationUtilityButtons activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} />
+          <NavigationUtilityButtons activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} onOpenErratum={onOpenErratum} />
         </div>
       </div>
       {simulationOffsetMinutes > 0 ? <div className="pt-2"><SimulationStatus simulationDateLabel={simulationDateLabel} simulationOffsetMinutes={simulationOffsetMinutes} onResetSimulation={onResetSimulation} /></div> : null}

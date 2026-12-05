@@ -810,3 +810,57 @@ test("[Vertrag: Navigation] die Marke der Kommandoleiste folgt dem aktiven Ziel 
   await bar.getByRole("button", { name: "Karten" }).click();
   await expect.poll(misfit).toEqual([0, 0]);
 });
+
+test("[Vertrag: Feedback] Menü, offener Dialog und Lernmodus melden, ohne Ansicht oder URL zu ändern", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  const feedback = page.getByRole("dialog", { name: "Feedback", exact: true });
+  const scope = feedback.getByRole("status");
+  await page.goto("/lernen");
+  await waitForApp(page);
+  await page.locator("header[data-navigation-layout]:visible").getByRole("button", { name: "Menü", exact: true }).click();
+  await page.locator("[data-navigation-menu]").getByRole("button", { name: "Feedback", exact: true }).click();
+  await expect(feedback).toBeVisible();
+  await expect(scope).toHaveText("Ganze Ansicht");
+  await page.mouse.move(300, 400);
+  await page.mouse.down();
+  await page.mouse.move(600, 600, { steps: 5 });
+  await page.mouse.up();
+  await expect(scope).toHaveText("1 Box");
+  await feedback.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(scope).toHaveText("Ganze Ansicht");
+  await feedback.getByRole("button", { name: "Wiederholen" }).click();
+  await expect(scope).toHaveText("1 Box");
+  await page.keyboard.press("Escape");
+  await expect(feedback).toBeHidden();
+  await expect(page).toHaveURL("/lernen");
+
+  await openNavigationMenuItem(page, "Einstellungen");
+  await page.keyboard.press("Control+Shift+Period");
+  await expect(feedback).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(feedback).toBeHidden();
+  await expect(settingsDialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settingsDialog(page)).toBeHidden();
+
+  await startDeckFromCards(page, DECK_IDS.childA);
+  const url = page.url();
+  await page.keyboard.press("Control+Shift+Period");
+  await expect(feedback).toBeVisible();
+  await feedback.getByLabel("Kommentar").fill("Die Antwort steht zu dicht an der Frage.");
+  await feedback.getByRole("button", { name: "Verbesserung" }).click();
+  await context.setOffline(true);
+  await feedback.getByRole("button", { name: "Senden" }).click();
+  await expect(feedback.getByText("Keine Verbindung. Dein Feedback wurde nicht gesendet.")).toBeVisible();
+  await expect(feedback.getByLabel("Kommentar")).toHaveValue("Die Antwort steht zu dicht an der Frage.");
+  await context.setOffline(false);
+  const request = page.waitForRequest((candidate) => candidate.url().includes("/rest/v1/erratum_reports") && candidate.method() === "POST");
+  await feedback.getByRole("button", { name: "Erneut senden" }).click();
+  const body = (await request).postDataJSON();
+  expect(body).toMatchObject({ kind: "improvement", comment: "Die Antwort steht zu dicht an der Frage.", context: { url, boxes: [] } });
+  expect(body).not.toHaveProperty("status");
+  await expect(page.getByText("Feedback gesendet")).toBeVisible();
+  await expect(feedback).toBeHidden();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByRole("button", { name: "Antwort anzeigen" })).toBeVisible();
+});

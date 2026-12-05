@@ -4,7 +4,7 @@ import { ChevronRight, Database, Layers, Sparkles } from "lucide-react";
 import { authPhases, createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell, shouldShowAuthGate } from "./accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
-import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, GlobalCardSettingsScreenWiring, HelpScreenWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring } from "./appFeatureLoading.tsx";
+import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, GlobalCardSettingsScreenWiring, HelpScreenWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
 import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
 import { createCardCommands } from "./cardCommands.ts";
 import { createDeckCommands } from "./deckCommands.ts";
@@ -129,7 +129,7 @@ function AppContent() {
   const navigation = useNavigationGuard({ authPhase, defaultViewId: menu.defaultViewId, scrollRegionRef: screenRegionRef, settingsBlocksNavigation: (route) => settings.blocksNavigation(route) });
   const { activeView, studyRequest, focusedDeckId, deckContent, creationMethod, settingsSection, deckSettings, navigateToView, navigateToViewNow, resetBrowserRouteToDefault, pendingNavigation } = navigation;
   const settings = useSettingsOverlay(navigation);
-  const { openSettings, openDeckSettings } = settings;
+  const { openSettings, openDeckSettings } = settings, erratum = useErratumEntry(shouldShowAppShell(authPhase) ? supabase : null);
   const clock = useLearningClock(activeView);
   const pomodoro = usePomodoroTimer(cloudUser?.id);
   React.useEffect(() => {
@@ -334,7 +334,7 @@ function AppContent() {
     return (
       <AppServicesContext.Provider value={services}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<LoadingScreen message="Lernmodus wird geladen." />}>
         <StudyModeWiring />
-      </React.Suspense>{deckSettingsDialog}<ImportDropWiring /></NoteLayoutContext.Provider></AppServicesContext.Provider>
+      </React.Suspense>{deckSettingsDialog}{erratum.layer}<ImportDropWiring /></NoteLayoutContext.Provider></AppServicesContext.Provider>
     );
   }
 
@@ -357,7 +357,7 @@ function AppContent() {
             onSyncNow={() => void sync.syncNow()}
             onOpenSyncSettings={(target) => openSettings(target === "sync" ? "daten" : "konflikte")}
             settingsOpen={Boolean(settingsSection)}
-            onOpenSettings={() => openSettings("start")}
+            onOpenSettings={() => openSettings("start")} onOpenErratum={erratum.show}
             onPreloadSettings={() => { if (featurePreloadingAllowed() && allowsBrowserSpeculativePreloading()) void preloadSettingsDialog(); }}
             onPreloadView={(viewId) => { if (featurePreloadingAllowed() && allowsBrowserSpeculativePreloading()) void preloadAppView(viewId); }}
             onNavigate={(viewId) => navigateToView(viewId, { focusedDeckId })} onCreate={(creationMethod) => navigateToView("neue-karten", { creationMethod })}
@@ -408,7 +408,7 @@ function AppContent() {
             </SettingsDialog>
           </React.Suspense>
         ) : null}
-        {deckSettingsDialog}
+        {deckSettingsDialog}{erratum.layer}
         <VariantGenerationBarWiring /><ImportDropWiring />
         <ActionDialog
           open={Boolean(coreEnableDeck)}

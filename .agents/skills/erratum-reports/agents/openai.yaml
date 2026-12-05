@@ -1,0 +1,7 @@
+interface:
+  display_name: "Erratum Reports"
+  short_description: "Offene Erratum-Meldungen lesen und Status setzen"
+  default_prompt: "Nutze $erratum-reports, um die offenen Erratum-Meldungen aus CoRe als lesbare Liste vorzulegen."
+
+policy:
+  allow_implicit_invocation: true

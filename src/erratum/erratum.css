@@ -1,0 +1,202 @@
+/* Loaded with the erratum mode only; the start stylesheet stays untouched. */
+
+.core-erratum-layer {
+  position: fixed;
+  inset: 0;
+  /* Above dialogs (80), hints (90) and toasts (95), below tooltips (100). */
+  z-index: 98;
+  outline: none;
+  /* A modal list below sets `pointer-events: none` on the body. */
+  pointer-events: auto;
+}
+
+/* The frozen app keeps what it showed: no toast times out, no spinner turns on. */
+[data-erratum-frozen],
+[data-erratum-frozen] *,
+[data-erratum-frozen] *::before,
+[data-erratum-frozen] *::after {
+  animation-play-state: paused !important;
+}
+
+.core-erratum-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.core-erratum-canvas[data-drawing] {
+  cursor: crosshair;
+}
+
+.core-erratum-box {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: var(--core-border-width-strong) solid var(--core-accent);
+  border-radius: var(--core-radius-marker);
+  background: color-mix(in srgb, var(--core-accent) 7%, transparent);
+  cursor: pointer;
+}
+
+.core-erratum-box[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--core-accent) 16%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--core-accent) 35%, transparent);
+}
+
+.core-erratum-box[data-draft] {
+  border-style: dashed;
+  pointer-events: none;
+}
+
+/* Above the box, so it covers nothing of what the box marks; inside only where the viewport ends above it. */
+.core-erratum-box-number {
+  position: absolute;
+  bottom: 100%;
+  left: calc(-1 * var(--core-border-width-strong));
+  min-width: 1.25rem;
+  padding-inline: var(--core-space-xs);
+  border-radius: var(--core-radius-marker) var(--core-radius-marker) 0 0;
+  background: var(--core-accent);
+  color: var(--core-text-on-accent);
+  font: var(--core-weight-emphasis) var(--core-type-caption)/1.25rem var(--core-font-sans);
+  text-align: center;
+}
+
+.core-erratum-box[data-number-inside] > .core-erratum-box-number {
+  top: calc(-1 * var(--core-border-width-strong));
+  bottom: auto;
+  border-radius: var(--core-radius-marker) 0 var(--core-radius-marker) 0;
+}
+
+.core-erratum-box:not([data-number-inside]) {
+  border-top-left-radius: 0;
+}
+
+.core-erratum-panel {
+  position: absolute;
+  touch-action: none;
+  transition: opacity 120ms ease;
+}
+
+/* A box may run under the panel while it is drawn. */
+.core-erratum-layer[data-dragging] .core-erratum-panel {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.core-erratum-bar {
+  box-shadow: var(--core-shadow-raised);
+}
+
+.core-erratum-title {
+  flex: none;
+}
+
+.core-erratum-canvas {
+  box-shadow: inset 0 0 0 3px var(--core-accent);
+}
+
+.core-erratum-panel {
+  left: 50%;
+  width: min(60rem, calc(100% - 2 * var(--core-space-md)));
+  transform: translateX(-50%);
+}
+
+.core-erratum-layer[data-dock="start"] .core-erratum-panel { top: var(--core-space-md); }
+.core-erratum-layer[data-dock="end"] .core-erratum-panel { bottom: max(var(--core-space-md), env(safe-area-inset-bottom)); }
+
+.core-erratum-bar {
+  gap: var(--core-space-sm) var(--core-space-md);
+}
+
+.core-erratum-keys {
+  flex: none;
+  color: var(--core-text-secondary);
+  font: var(--core-weight-body) var(--core-type-caption)/var(--core-leading-caption) var(--core-font-sans);
+  white-space: nowrap;
+}
+
+/* Without a keyboard-class pointer the shortcut is of no use. */
+@media not (any-pointer: fine) {
+  .core-erratum-keys { display: none; }
+}
+
+/* The tools sit in the head row instead of in a row of their own. */
+.core-erratum-tools.core-editor-toolbar-context {
+  flex: 0 1 auto;
+  margin-inline: 0;
+  padding: 0;
+  border-top: 0;
+  overflow: visible;
+}
+
+/* Four tools never scroll sideways, so the narrow-screen scroll fade of editor toolbars has nothing to fade. */
+.core-erratum-tools .core-editor-toolbar-tools {
+  flex: none;
+  margin-inline-start: 0;
+  overflow: visible;
+}
+
+.core-erratum-tools .core-editor-toolbar-tools::after {
+  content: none;
+}
+
+.core-erratum-tool[aria-pressed="true"] {
+  background: var(--core-action-soft);
+}
+
+.core-erratum-tool[aria-pressed="true"] > svg {
+  color: var(--core-action-primary);
+}
+
+.core-erratum-scope {
+  flex: none;
+  white-space: nowrap;
+}
+
+.core-erratum-form {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* Grows with its text; browsers without `field-sizing` keep the two rows of the markup. */
+.core-erratum-comment {
+  display: block;
+  width: 100%;
+  min-height: calc(2 * var(--core-control-height) - var(--core-space-sm));
+  max-height: 8.75rem;
+  padding: 0.5rem 0.75rem;
+  resize: none;
+  field-sizing: content;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.core-erratum-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--core-space-sm) var(--core-space-md);
+}
+
+.core-erratum-kind {
+  flex: none;
+}
+
+.core-erratum-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--core-space-sm);
+  margin-left: auto;
+}
+
+@media (max-width: 47.99rem) {
+  /* Title and scope share the first line; the tools follow on their own. */
+  .core-erratum-tools { order: 1; flex: 1 0 100%; }
+  .core-erratum-tools .core-editor-tool-group:first-child { padding-inline-start: 0; border-inline-start: 0; }
+  .core-erratum-form { order: 2; }
+  .core-erratum-footer > .core-erratum-kind { flex: 1 1 100%; width: 100%; }
+}

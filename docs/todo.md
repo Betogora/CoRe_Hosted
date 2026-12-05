@@ -7,9 +7,10 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code und
 laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
-externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs,
-der Community-Modus ist entschieden und noch nicht begonnen. „Später“ ist
-geparkt.
+externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs.
+Der Feedback-Modus ist begonnen und kommt vor dem Community-Modus, weil er
+Meldungen aus der laufenden App liefert; der Community-Modus ist entschieden
+und noch nicht begonnen. „Später“ ist geparkt.
 
 ## Offene Nachweise
 
@@ -106,6 +107,68 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
       Kartenmenge Mehr weiter genau die gewählte Fragenzahl liefert (gemessen
       nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
       Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten.
+
+## Feedback-Modus
+
+Meldungen aus der App, entschieden am 2026-12-04. Jedes angemeldete Konto
+meldet aus jeder Ansicht, was nicht funktioniert oder stört. Modus,
+Tabelle `erratum_reports` und Abruf-Skill `erratum-reports` stehen:
+kontoneutral, Clients legen nur an (ADR-053). Eine Meldung trägt
+Kommentar, Art, Ort, Gerät, Boxen und einen Schnappschuss der sichtbaren
+Ansicht als Text, damit ein Coding-Agent die Ursache später nachvollzieht.
+Der Modus bleibt dauerhaft und trotzdem rückbaubar: Alles liegt unter
+`src/erratum/` und wird erst beim Öffnen nachgeladen; die App berührt ihn
+nur am Menüeintrag, am nachgeladenen Einstieg der App-Shell und an der
+Leseschnittstelle des Kartenhosts. Kerntypen, Repository, Sync,
+Outbox und IndexedDB bleiben unberührt. Bewusst nicht: Bild, Freihand,
+Schwärzen, Video, Klickverläufe, Konsolen- und Netzwerkprotokolle; „Meine
+Meldungen“, Bearbeiten nach dem Senden, Antworten, Benachrichtigungen;
+automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
+
+- [ ] **ER3 – Kontext:** Die Meldung nimmt beim Öffnen einmal auf, was
+      sichtbar ist. Seitenschnappschuss: bereinigte Struktur der Elemente
+      im Viewport mit Klartext, Rolle, Klassen-Tokens und gemessener
+      Geometrie, samt der Karten-Frames (`CardPresentationSurface` rendert
+      Karten in `iframe srcDoc`, gleiche Herkunft); Formularwerte maskiert,
+      Passwortfelder nie gelesen, nichts außerhalb der sichtbaren Ansicht.
+      Jede Box bekommt einen Anker auf das Element darunter:
+      Bildschirmüberschrift, Region, Rolle und zugänglicher Name,
+      vorhandene `data-*`-Attribute. Offene Dialoge und Overlays stehen mit
+      Rolle und Namen im Ort. Gezeigte Karte: Der Kartenhost
+      `src/ui/NoteCardContent.tsx` trägt neben `data-note-card` die
+      Inhalts- und Karten-ID, `contentRevision` und `studyRevision` als
+      `data-*`-Attribute; der Feedback-Code liest sie aus dem DOM. Das deckt
+      Lernmodus, „Nur üben“, Kartenvorschau, Editor- und Importvorschau ab,
+      ohne dass sie den Modus kennen. Bei einer Variante ist die Karten-ID
+      die der Variante (`variantPresentation`); die Karte folgt aus Inhalt
+      und `promptKey`. [`architecture.md`](architecture.md) nennt die
+      Attribute unter „Kartendarstellung“ als Lesevertrag; der Skill zeigt
+      Anker, Karte und Schnappschuss eingerückt als Text. Nachweis:
+      Modultests für Bereinigung, Maskierung und Anker;
+      `NoteCardContent.test.tsx` für die Attribute; das E2E prüft im
+      Datensatz Route, Anker, Kartentext aus dem Frame, die gezeigte Karte
+      im Lernmodus und in der Kartenvorschau sowie ein maskiertes
+      Formularfeld.
+- [ ] **ER4 – Messung und Grenzen:** Der Schnappschuss wird je Ansicht bei
+      390 × 844 und 1440 × 900 gemessen (Mittel und Maximum in KB, gzip):
+      Kartenverwaltung mit vielen Treffern (die Tabelle rendert über
+      `virtualRows.ts` nur das Fenster plus Überhang), Stapelübersicht mit
+      großem Baum (`DeckTree` rendert alle Zeilen), Lernmodus mit langer
+      Karte und Originallayout, Karteneditor, Zusammenfassung und Mindmap
+      im Editor mit vielen Knoten, Statistik (Diagramme als SVG),
+      Monatskalender der Prüfungen, Heute und ein Einstellungsdialog.
+      Daraus folgen feste Grenzen: Knoten- und Zeichenlimit, lange Listen
+      gekürzt mit Angabe der Gesamtzahl, SVG nur als Fläche; die
+      Größenprüfung der Tabelle folgt der gemessenen Grenze. Eine
+      Hillclimb-Runde nur bei Ausreißern oder wenn ein Agent auf einem
+      Messsatz aus echten Darstellungsfehlern (Umbruch, abgeschnittener
+      Text, falscher Zustand) die Ursache nicht erkennt; nur dann kommt ein
+      Bild der Boxen dazu. Dazu wird der Einstieg auf Touch-Geräten neu
+      vorgelegt (Kürzel gibt es dort nicht; Vorschlag: schwebender Knopf
+      über Lernmodus und Dialogen). Nachweis: Tabelle mit Mittel und
+      Maximum je Ansicht und die Grenzen in
+      [`test-portfolio.md`](test-portfolio.md), alle Ansichten darunter;
+      Modultests für Kürzung und Limits; Entscheidung zum Touch-Einstieg.
 
 ## Community-Modus
 
