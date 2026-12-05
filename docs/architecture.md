@@ -72,7 +72,7 @@ Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule ste
 | `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../src/screens/README.md)) |
 | `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../src/ui/README.md), [UI-Elements](ui-elements.html)) |
 | `appFeatureLoading.tsx`, `appFeaturePreload.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
-| `pwa.ts`, `public/sw.js` | Service Worker und Modulladefehler als deutscher Neuladehinweis |
+| `pwa.ts`, `public/sw.js`, `sharedFile.ts` | Service Worker, Share Target, Neuladehinweis bei Modulfehlern |
 
 ### Dienste und Hooks
 
@@ -82,7 +82,7 @@ Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule ste
 | `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts` | Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038) |
 | `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync-Lebenszyklus, Status und Konflikte |
 | `workspaceStore.ts`, `useWorkspaceStore.ts` | Store des geöffneten Kontos ohne React; Bildschirme abonnieren nur ihren Teil |
-| `appNavigation.ts`, `useAppNavigation.ts` | typisierter AppRoute und einzige Browser-History-Anbindung |
+| `appNavigation.ts`, `useAppNavigation.ts`, `modalHistory.ts` | typisierter AppRoute, einzige History-Anbindung samt Dialogen |
 | `useNavigationGuard.ts`, `useSettingsOverlay.ts` | Entwurfsschutz vor jeder Navigation; Einstellungsdialoge mit Entwurf |
 | `studyPreparation.ts`, `useStudyStart.ts`, `useStudySession.ts` | Lernsitzung vorbereiten (ohne React), starten und führen |
 | `useLearningClock.ts`, `learningDay.ts`, `simulationClock.ts` | Lernzeit mit Simulationsversatz, Tagesbeginn, Zeitzone und Lerntagwechsel |
@@ -219,7 +219,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 - `ui/NoteCardContent.tsx` ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Eingabe-, Auswahl- und Darstellungszustand. Medien löst er über `note.media` auf.
 - Feld-HTML durchläuft `sanitizeNoteHtml`, Vorlagen-HTML `sanitizeLayoutHtml` (`htmlSafety.ts`). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.
 - Originallayout (ADR-047): Die Regel steht einmal in `originalLayout.ts`, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über `NoteLayoutContext`, den die App an die replizierten `noteTypeSources` und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose.
-- Vorgerenderte Ergebnisse und aufgelöste Medien werden je Inhaltsobjekt beziehungsweise Medienmenge geteilt; Varianten sind eigene Objekte und teilen nichts mit ihrem Original.
+- Vorgerenderte Ergebnisse und aufgelöste Medien werden je Inhaltsobjekt bzw. Medienmenge geteilt; Varianten sind eigene Objekte und teilen nichts mit ihrem Original.
 
 ## Persistenz, Sync und Medien
 
@@ -350,9 +350,9 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 - `examPlanning.ts` ist die öffentliche Planungsschnittstelle; die Kontaktplanung in `examContactPlanning.ts` ist privat, deterministisch und teilt mit der Lastverteilung ein Hauptthread-Budget.
 - `workspaceHydrationService.loadExamPlanningData` lädt Lernstände über `list_account_card_study_states` und ersetzt sie durch noch nicht synchronisierte Antworten.
 - Die Zeitzone aller Prüfungsansichten liefert `getLearningTimeZone` (Profil, sonst Browser, sonst UTC).
-- Die Tagescheckliste besitzt `examDailyTasks.ts` mit Grenzen in `EXAM_PLANNING_LIMITS`; `deckCommands.ts` mischt sie in den jeweils aktuellen Profilstand.
+- Die Tagescheckliste besitzt `examDailyTasks.ts` mit Grenzen in `EXAM_PLANNING_LIMITS`; `deckCommands.ts` mischt sie in den Profilstand.
 - `createExamSessionDecks` und `Treffer lernen` markieren ihren transienten Wurzelstapel mit `plannedOrder`; nur dann hebt `reviewService.ts` Mengengrenzen auf und erhält die Reihenfolge, ohne die Planung zu kennen.
-- Ohne Verbindung meldet die Prognose `offline`, die Tagesaufgaben arbeiten mit den gespeicherten Zielen und der Sitzungsstart mit den lokal vorhandenen Zielkarten.
+- Ohne Verbindung meldet die Prognose `offline`, die Tagesaufgaben arbeiten mit den gespeicherten Zielen und der Sitzungsstart mit den lokalen Zielkarten.
 
 ## KI und Lerninhalte
 
@@ -373,7 +373,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 - Online liegen sie in `learning_summaries` (eine Zeile je Fassung), `learning_mind_maps` (Zeilen-ID = Stapel-ID) und `learning_quizzes` (eine Zeile je Quiz), mit `document` als versioniertem JSONB, Owner-RLS, Fremdschlüssel auf den eigenen Stapel und `deleted_at` (ADR-043).
 - Die Datenbank vergibt `revision` und `updated_at` per Trigger; `cloudLearningDocuments.ts` schreibt nur gegen die bekannte Revision. Ohne Supabase-Client bleibt alles lokal.
 - Speichern schreibt zuerst lokal und lädt dann hoch; offline Gespeichertes bleibt als ausstehend markiert und wird beim nächsten Öffnen abgeglichen.
-- Konflikte: Eine Zusammenfassung erhält eine `Konfliktfassung von …`, das Original den Cloudstand. Ein Quiz ergänzt den Cloudstand um die eigenen Durchgänge. Bei einer Mindmap gewinnt der zuletzt gespeicherte Stand; ein gleichzeitiges erstes Speichern (`23505`) gilt ebenfalls als Konflikt.
+- Konflikte: Eine Zusammenfassung erhält eine `Konfliktfassung von …`, das Original den Cloudstand. Ein Quiz ergänzt den Cloudstand um die eigenen Durchgänge. Bei einer Mindmap gewinnt der zuletzt gespeicherte Stand; ein gleichzeitiges erstes Speichern (`23505`) gilt auch als Konflikt.
 - Mindmap-Bilder liegen lokal unter ihrem SHA-1 und online im privaten Bucket `learning-mind-map-images` (`<userId>/<sha1>`). Sie werden vor der Map hochgeladen und erst freigegeben, wenn keine lokale und keine Online-Map sie mehr nutzt.
 - Erweiterungen des Dokumentformats sind optional, damit ältere Fassungen lesbar bleiben. In Mindmaps bilden `parentId` die azyklische Hierarchie und `edges` unabhängige Querverbindungen.
 - Mindmap-Operationen besitzt `learningMindMaps.ts`, der Screen nur Auswahl, Gesten und Ansicht. Autospeichern über `latestSaver.ts` überschreibt nie einen neueren Stand mit einem älteren.

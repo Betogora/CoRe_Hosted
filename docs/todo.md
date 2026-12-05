@@ -280,7 +280,15 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 - AMBOSS-Tooltips nur über eine offizielle Kooperation oder API.
 - Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit
   Suche und Moderation; Änderungsvorschläge an den Autor.
+- Systembenachrichtigungen: Ende des Lerntimers bei verdecktem Tab, später
+  Lernerinnerungen per Push.
+- Zahl fälliger Karten am Symbol der installierten App (`setAppBadge`).
+- Bildschirm wach halten, solange Lerntimer oder Pomodoro laufen (Wake Lock).
+- Eigener Eintrag „App installieren“ in den Einstellungen statt nur des
+  Browserhinweises (`beforeinstallprompt`).
 
 ### Oberfläche
 
 - Bild einer eigenen Bildverdeckung im Karteneditor austauschen.
+- Eigene Bedienung für Audio und Video in Karten; heute die nativen
+  Bedienelemente im skriptlosen Kartenframe, ein Player müsste außerhalb liegen.

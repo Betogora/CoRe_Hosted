@@ -39,6 +39,8 @@ import { FlagDot, FlagIcon, FlagPicker } from "../src/ui/flagUi.tsx";
 import { TagInput } from "../src/ui/TagInput.tsx";
 import { ColorPicker, ColorSwatchButton, ColorSwatchRow, EDITOR_COLOR_PRESETS } from "../src/ui/ColorPicker.tsx";
 import { FileDropField } from "../src/ui/FileDropField.tsx";
+import { AppFileDrop } from "../src/ui/AppFileDrop.tsx";
+import { MOD_KEY, ShortcutsDialog } from "../src/ui/ShortcutsDialog.tsx";
 import { SettingsSaveBar } from "../src/ui/SettingsSaveBar.tsx";
 import { VariantGenerationBar } from "../src/ui/VariantGenerationBar.tsx";
 import { AppNavigation } from "../src/ui/AppNavigation.tsx";
@@ -345,6 +347,7 @@ function FormsDemo({ section }: { section: string }) {
   const [scope, setScope] = useState<"all" | string[]>([deck.id]);
   const [date, setDate] = useState(today);
   const [fileName, setFileName] = useState("");
+  const [pageDrop, setPageDrop] = useState(false);
   const [learnAhead, setLearnAhead] = useState(20);
   const [fontSize, setFontSize] = useState(16);
   return <>
@@ -357,11 +360,13 @@ function FormsDemo({ section }: { section: string }) {
     {section === "forms" && <Demo title="CoreNumberField · Einstellungszeile" wide><div className="core-settings-list w-full"><div className="core-settings-row"><label htmlFor="catalog-learn-ahead" className="core-settings-row-title">Lernkarten vorziehen</label><div className="core-settings-row-control"><CoreNumberField id="catalog-learn-ahead" value={learnAhead} min={0} max={720} unit="Min." className="w-32" onChange={setLearnAhead} /></div></div><div className="core-settings-row" data-layout="inline"><span className="core-settings-row-title">Profilzeitzone</span><div className="core-settings-row-control"><span className="core-settings-row-value">Europe/Berlin</span></div></div></div></Demo>}
     {section === "forms" && <Demo title="CoreNumberField · mit Minus und Plus"><CoreNumberField id="catalog-font-size" stepLabel="Schriftgröße" ariaLabel="Schriftgröße in Pixel" value={fontSize} min={10} max={32} onChange={setFontSize} /></Demo>}
     {section === "forms" && <Demo title="FileDropField"><FileDropField accept="image/*" pasteImages ariaLabel="Bild einfügen oder ablegen" prompt="Bild mit Strg+V einfügen oder hier ablegen" detail="PNG, JPEG, GIF oder WebP" actionLabel={fileName ? "Bild ersetzen" : "Bild auswählen"} onFile={(file) => setFileName(file.name)}>{fileName && <p className="core-body">{fileName}</p>}</FileDropField></Demo>}
+    {section === "forms" && <Demo title="AppFileDrop · Datei irgendwo auf die Seite ziehen"><ActionButton variant="secondary" aria-pressed={pageDrop} onClick={() => setPageDrop(!pageDrop)}>{pageDrop ? "Seitenablage ausschalten" : "Seitenablage einschalten"}</ActionButton>{pageDrop ? <AppFileDrop title="Zum Importieren ablegen" caption="Anki-Paket (.apkg, .colpkg)" onFile={(file) => setFileName(file.name)} /> : null}</Demo>}
   </>;
 }
 
 function FeedbackDemo({ section }: { section: string }) {
   const [dialog, setDialog] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   const [bar, setBar] = useState(false);
   const [variantBar, setVariantBar] = useState<"running" | "outcome" | null>(null);
   const toast = useToast();
@@ -370,6 +375,7 @@ function FeedbackDemo({ section }: { section: string }) {
     {section === "feedback" && <Demo title="StatusMessage · alle Töne">{(["info", "success", "warning", "error"] as const).map((tone) => <StatusMessage key={tone} tone={tone}>{({ info: "Die Synchronisierung steht noch aus.", success: "Karte wurde erfolgreich gespeichert.", warning: "Einige Medien fehlen.", error: "Der Import konnte nicht abgeschlossen werden." })[tone]}</StatusMessage>)}</Demo>}
     {section === "feedback" && <Demo title="Toast · Erfolg, Hinweis, Fehler, Rückgängig, Aktion und langer Name"><div className="catalog-row"><ActionButton variant="primary" onClick={() => toast("Karte gespeichert.")}>Erfolg</ActionButton><ActionButton variant="secondary" onClick={() => toast("Lerntimer abgelaufen.", { tone: "info" })}>Hinweis</ActionButton><ActionButton variant="secondary" onClick={() => toast("Rückgängig fehlgeschlagen.", { tone: "error" })}>Fehler</ActionButton><ActionButton variant="secondary" onClick={() => toast("Karte nach „Europa“ verschoben.", { undo: () => toast("Rückgängig gemacht.") })}>Mit Rückgängig</ActionButton><ActionButton variant="secondary" onClick={() => toast("Lernbremse erreicht: 4-mal vergessen.", { tone: "info", action: { label: "Bearbeiten", onAction: () => toast("Editor geöffnet.") } })}>Mit Aktion</ActionButton><ActionButton variant="secondary" onClick={() => toast("„A. pancreatica magna • Ursprung: A. splenica • Verlauf: Zieht dorsal des Pankreasschwanzes nach kaudal“ mit 2 Karten gelöscht.", { undo: () => toast("Rückgängig gemacht.") })}>Mit langem Namen</ActionButton></div></Demo>}
     {section === "dialogs" && <Demo title="ActionDialog"><ActionButton variant="destructive" onClick={() => setDialog(true)}>Löschdialog öffnen</ActionButton><ActionDialog open={dialog} title="Stapel löschen?" description="Diese Demo verändert ausschließlich ihren eigenen Zustand." confirmLabel="Löschen" cancelLabel="Abbrechen" discardLabel="Entwurf verwerfen" destructive onConfirm={() => { setDialog(false); toast("Beispiel bestätigt."); }} onCancel={() => setDialog(false)} onDiscard={() => setDialog(false)} /></Demo>}
+    {section === "dialogs" && <Demo title="ShortcutsDialog"><ActionButton variant="secondary" onClick={() => setShortcuts(true)}>Tastenkürzel öffnen</ActionButton><ShortcutsDialog open={shortcuts} onClose={() => setShortcuts(false)} groups={[{ title: "Liste", shortcuts: [["/", "Suche fokussieren"], [`${MOD_KEY}+A`, "Alle Treffer auswählen"]] }, { title: "Karte oder Auswahl", shortcuts: [["M", "Markieren oder Markierung entfernen"], ["Entf", "Löschen"]] }]} /></Demo>}
     {section === "dialogs" && <Demo title="SettingsSaveBar"><ActionButton variant="secondary" onClick={() => setBar(true)}>Speicherleiste öffnen</ActionButton><SettingsSaveBar open={bar} failed={false} mode="global" onSave={() => { setBar(false); toast("Beispiel gespeichert."); }} onDiscard={() => setBar(false)} /></Demo>}
     {section === "progress" && <Demo title="DailyReviewProgress"><DailyReviewProgress progress={progress} /></Demo>}
     {section === "progress" && <Demo title="DailyReviewProgress · Tooltip unter dem Balken"><DailyReviewProgress progress={progress} tooltipSide="bottom" testId="study-daily-progress-below" /></Demo>}
@@ -495,7 +501,7 @@ function ContentDemo({ section }: { section: string }) {
     {section === "editor" && <Demo title="RichTextEditor · Dokumentwerkzeuge" wide><RichTextEditor value={text} onChange={setText} ariaLabel="Beispiel-Dokument mit Dokumentwerkzeugen" isActive documentTools /></Demo>}
     {section === "editor" && <Demo title="RichTextEditor · Dokumentwerkzeuge mit Kartenwerkzeugen" wide><RichTextEditor value={text} onChange={setText} ariaLabel="Beispiel-Karte mit Dokumentwerkzeugen" isActive documentTools clozeActions={{ groupId: 1 }} imageActions={{ mediaUrls, prepare: prepareImage }} /></Demo>}
     {section === "colors" && <Demo title="ColorPicker, ColorSwatchButton und ColorSwatchRow · Picker, Picker mit Symbol für Flächen in dieser Farbe, Farbfeld und Farbreihe mit freier Farbe"><div className="catalog-row"><ColorPicker ariaLabel="Farbe wählen" value={color} onValueCommit={setColor} /><ColorPicker icon={Palette} ariaLabel="Farbe über Symbol wählen" value={color} onValueCommit={setColor} /><ColorSwatchButton color={color} aria-label="Farbfeld" aria-pressed /><ColorSwatchRow className="flex flex-wrap items-center gap-1" label="Stiftfarbe" colors={EDITOR_COLOR_PRESETS.slice(0, 5).map((preset) => ({ value: preset, label: preset.toUpperCase() }))} value={color} onChange={setColor} /></div></Demo>}
-    {section === "media" && <Demo title="PdfDocumentViewer" wide><PdfDemo /></Demo>}
+    {section === "media" && <Demo title="PdfDocumentViewer · Strg+F sucht im ganzen PDF" wide><PdfDemo /></Demo>}
   </>;
 }
 
@@ -558,9 +564,14 @@ function NoteBlocksDemo() {
 function PdfDemo() {
   const [src, setSrc] = useState<string | null>(null);
   React.useEffect(() => {
-    const bodies = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 240] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
-    const stream = "BT /F1 20 Tf 32 180 Td (CoRe - Lernen mit Kontext) Tj 0 -36 Td /F1 12 Tf (Diesen Text kannst du markieren.) Tj ET";
-    bodies.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    // Eight pages, so the search also reaches pages the viewer has not rendered yet.
+    const lines = [["CoRe - Lernen mit Kontext", "Diesen Text kannst du markieren."], ["Herz und Kreislauf", "Der linke Ventrikel pumpt Blut in die Aorta."], ["Atmung", "Die Lunge tauscht Gase aus."], ["Niere", "Die Niere filtert das Blut."], ["Leber", "Die Leber speichert Glykogen."], ["Nervensystem", "Neurone leiten Signale weiter."], ["Muskeln", "Muskeln ziehen sich zusammen."], ["Wiederholung", "Der Ventrikel und die Aorta kommen wieder vor."]];
+    const pageIds = lines.map((_line, index) => 4 + index * 2);
+    const bodies = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${lines.length} >>`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+    lines.forEach(([title, text], index) => {
+      const stream = `BT /F1 20 Tf 32 180 Td (${title}) Tj 0 -36 Td /F1 12 Tf (${text}) Tj ET`;
+      bodies.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 240] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageIds[index] + 1} 0 R >>`, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    });
     let pdf = "%PDF-1.4\n";
     const offsets = [0];
     bodies.forEach((body, index) => { offsets.push(pdf.length); pdf += `${index + 1} 0 obj\n${body}\nendobj\n`; });
@@ -1003,13 +1014,13 @@ export type CatalogSectionId = "grundlagen" | "primitive" | "shared" | "fachmust
 export const DEMO_GROUPS = [
   { id: "aktionen", section: "primitive", title: "Buttons und Aufklapper", description: "Text-, Icon-, Querlink-, Aufklapp-, Aktionskarten-, Markierungs- und Bewertungsbuttons.", components: ["ActionButton", "IconButton", "CloseButton", "CrossLinkButton", "ShowMoreButton", "Disclosure", "CreationActionCard", "CardMarkButton", "CardStudyStateControls"], render: () => <><ActionsDemo section="buttons" /><ControlsDemo section="buttons" /><LearningDemo section="buttons" /></> },
   { id: "auswahl", section: "primitive", title: "Segmentauswahl", description: "Segmente, gleitende Tabs, reine Icon-Auswahl, Dreifach-Schalter und Richtig-falsch-Urteil.", components: ["CoreSegmentedControl", "CoreSlidingTabs", "CoreIconSegmentedControl", "CoreTriStateControl", "CoreVerdictControl"], render: () => <ControlsDemo section="segments" /> },
-  { id: "formulare", section: "primitive", title: "Eingabe- und Auswahlfelder", description: "Text, Zahl mit Einheit, Passwort, mehrzeilige Eingaben, Select, Datum, Datei, Einstellungszeilen und Lerneinstellungen.", components: ["CoreSelect", "CoreNumberField", "DeckSelect", "DeckMultiSelect", "CoreDatePicker", "FileDropField", "PomodoroTimerControl", "LearningSettingsPanel"], wide: true, render: () => <><FormsDemo section="forms" /><LearningDemo section="forms" /></> },
+  { id: "formulare", section: "primitive", title: "Eingabe- und Auswahlfelder", description: "Text, Zahl mit Einheit, Passwort, mehrzeilige Eingaben, Select, Datum, Datei, Seitenablage, Einstellungszeilen und Lerneinstellungen.", components: ["CoreSelect", "CoreNumberField", "DeckSelect", "DeckMultiSelect", "CoreDatePicker", "FileDropField", "AppFileDrop", "PomodoroTimerControl", "LearningSettingsPanel"], wide: true, render: () => <><FormsDemo section="forms" /><LearningDemo section="forms" /></> },
   { id: "auswahlfelder", section: "primitive", title: "Kontrollkästchen, Optionen und Regler", description: "Auswahl einzelner und mehrerer Werte, Ein/Aus-Zustände und Werte auf einer Skala.", components: ["CoreCheckbox", "CoreRadio", "CoreSwitch", "CoreModeControl", "CoreSlider"], render: ChoiceControlsDemo },
   { id: "badges", section: "primitive", title: "Etiketten", description: "Gemeinsames Tag in fünf Tönen und mit Farbpunkt.", components: ["CoreTag"], render: BadgesDemo },
   { id: "tooltips", section: "primitive", title: "Tooltips", description: "Hinweise mit Text, Wert oder Stapelidentität und der Info-Hinweis hinter einem Zeilentitel.", components: ["CoreTooltip", "CoreTooltipProvider", "InfoHint"], render: () => <ActionsDemo section="tooltips" /> },
   { id: "feedback", section: "primitive", title: "Statusmeldungen und Toasts", description: "Info, Erfolg, Warnung, Fehler und schließbare Toasts.", components: ["StatusMessage", "Toast", "ToastProvider"], render: () => <FeedbackDemo section="feedback" /> },
   { id: "progress", section: "primitive", title: "Fortschritt", description: "Tagesfortschritt, Lerntimer sowie bestimmte und unbestimmte Prozessanzeigen.", components: ["DailyReviewProgress", "PomodoroPill", "StudyTimerTile", "VariantGenerationBar"], render: () => <><FeedbackDemo section="progress" /><LearningDemo section="progress" /><ProductViewsDemo kind="import" /></> },
-  { id: "dialogs", section: "primitive", title: "Dialoge", description: "Bestätigung, Dialograhmen, Speicherleiste, Kartenvorschau und Lerneinstellungen.", components: ["ActionDialog", "DialogFrame", "SettingsSaveBar", "CardPreviewDialog", "StudySettingsOverlay"], render: () => <><FeedbackDemo section="dialogs" /><StructureDemo section="dialogs" /><ContentDemo section="dialogs" /><LearningDemo section="dialogs" /></> },
+  { id: "dialogs", section: "primitive", title: "Dialoge", description: "Bestätigung, Dialograhmen, Tastenkürzel, Speicherleiste, Kartenvorschau und Lerneinstellungen.", components: ["ActionDialog", "DialogFrame", "ShortcutsDialog", "SettingsSaveBar", "CardPreviewDialog", "StudySettingsOverlay"], render: () => <><FeedbackDemo section="dialogs" /><StructureDemo section="dialogs" /><ContentDemo section="dialogs" /><LearningDemo section="dialogs" /></> },
   { id: "tags-flags", section: "primitive", title: "Tags und Flaggen", description: "Tag-Eingabe, Flaggenwähler, Flaggenmarke und Flaggen-Icon.", components: ["TagInput", "FlagPicker", "FlagDot", "FlagIcon"], render: TagsAndFlagsDemo },
   { id: "colors", section: "primitive", title: "Farbwahl", description: "Farbfeld oder Werkzeug, Farbkreis und Schnellwahl.", components: ["ColorPicker", "ColorSwatchButton", "ColorSwatchRow"], render: () => <ContentDemo section="colors" /> },
   { id: "erstellmenue", section: "shared", title: "Erstellmenü", description: "Aktionsflächen mit aufklappendem Formular, erweiterten Einstellungen und Wartezustand; Zusammenfassung und Quiz teilen es.", components: ["CreationMenu", "CreationMenuAction", "CreationMenuForm"], wide: true, render: CreationMenuDemo },
@@ -1022,7 +1033,7 @@ export const DEMO_GROUPS = [
   { id: "inhalt", section: "karten", title: "Kartendarstellung", description: "Kartenfläche der Verwaltungsvorschau mit Vorder- und Rückseite.", components: ["CardPresentationSurface", "NoteCardContent", "ChoiceOptionList"], wide: true, render: () => <><ContentDemo section="inhalt" /><ChoiceOptionListDemo /></> },
   { id: "editor", section: "fachmuster", title: "Texteditor und Inhaltsbausteine", description: "Arbeitsleiste, Rich-Text-Toolbar und Inhaltsbausteine.", components: ["EditorToolbar", "EditorToolbarContext", "RichTextEditor", "NoteBlockControls"], wide: true, render: () => <><EditorToolbarDemo /><ContentDemo section="editor" /><NoteBlocksDemo /></> },
   { id: "bildverdeckung-editor", section: "fachmuster", title: "Bildverdeckungs-Editor", description: "Masken zeichnen, gruppieren und den Verdeckungsmodus wählen.", components: ["OcclusionEditor"], wide: true, render: OcclusionEditorDemo },
-  { id: "media", section: "fachmuster", title: "PDF-Vorschau", description: "PDF-Vorschau mit Textauswahl.", components: ["PdfDocumentViewer"], wide: true, render: () => <ContentDemo section="media" /> },
+  { id: "media", section: "fachmuster", title: "PDF-Vorschau", description: "PDF-Vorschau mit Textauswahl und Suche.", components: ["PdfDocumentViewer"], wide: true, render: () => <ContentDemo section="media" /> },
   { id: "icon-rollen", section: "icons", title: "Häufige Icon-Rollen", description: "Wiederkehrende Aktionen und ihre Lucide-Icons.", components: [], render: IconRolesDemo },
   { id: "brain-mascots", section: "icons", title: "Gehirn-Maskottchen und Motivation", description: "SVG-Maskottchen mit interaktiven Augen und täglicher Lernimpuls.", components: ["BrainMascot", "DailyMotivationWidget"], wide: true, render: () => <><Demo title="BrainMascot"><BrainMascot id="pastell-lernen" interactive /></Demo><Demo title="DailyMotivationWidget · „Dein Impuls“ als Plakat in Kachelhöhe"><div style={{ height: "29rem", maxWidth: "26rem" }}><DailyMotivationWidget now="2026-10-29T12:00:00Z" timeZone="Europe/Berlin" dayStartHour={3} /></div></Demo></> },
 ] satisfies Array<{ id: string; section: CatalogSectionId; title: string; description: string; components: string[]; wide?: boolean; render: () => React.ReactNode }>;

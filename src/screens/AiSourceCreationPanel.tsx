@@ -16,10 +16,14 @@ import { CoreSelect, DeckSelect } from "../ui/selectUi.tsx";
 import { Steps } from "../ui/Steps.tsx";
 import { AiSourceProposalEditor } from "./AiSourceProposalEditor.tsx";
 import { AiSourceProposalList } from "./AiSourceProposalList.tsx";
+import { sharedFileTarget } from "../sharedFile.ts";
 import { useOnline } from "./cardEditor/useOnline.ts";
 import { formatBytes } from "./screenConstants.ts";
 
 type AiSourceCreationPanelProps = Pick<CreationScreenProps, "decks" | "initialTargetDeckId" | "onDraftStateChange" | "onSaveManualNote"> & {
+  /** A PDF shared to the app, for this panel to take as its source. */
+  pendingFile?: File | null;
+  onPendingFileTaken?: () => void;
   onRequestSourceCards?: AiSourceCardsRequester;
   onFinish: (completion: { deckId: string; createdCount: number }) => void;
 };
@@ -35,7 +39,7 @@ const steps = ["Quelle und Stapel", "Kartenformen", "Vorgaben"];
 const HINT = "core-body text-core-muted";
 const cardFormIcons = { basic: MessageSquare, cloze: TextCursorInput, "single-choice": CircleDot, "multiple-choice": ListChecks };
 
-export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftStateChange, onSaveManualNote, onRequestSourceCards, onFinish }: AiSourceCreationPanelProps) {
+export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftStateChange, onSaveManualNote, onRequestSourceCards, onFinish, pendingFile = null, onPendingFileTaken }: AiSourceCreationPanelProps) {
   const [draft, setDraft] = React.useState(() => createAiSourceCreationDraft(initialTargetDeckId));
   const initialDraft = React.useRef(draft);
   const nameEdited = React.useRef(false);
@@ -105,6 +109,15 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
     if (error) return;
     setDraft((current) => ({ ...current, file, deckName: nameEdited.current ? current.deckName : suggestSourceDeckName(file.name) }));
   }
+
+  // A running generation keeps its source; the shared file then waits until the run has ended.
+  React.useEffect(() => {
+    if (!pendingFile || sharedFileTarget(pendingFile.name) !== "ai-source" || run?.phase === "running") return;
+    onPendingFileTaken?.();
+    setReview(false);
+    setStep(0);
+    selectFile(pendingFile);
+  }, [pendingFile, run?.phase]);
 
   /** Focuses after a frame, once the step holding the missing field has rendered. */
   function showMissing(field = errors.source ? sourceRef : errors.target ? targetRef : formatsRef) {

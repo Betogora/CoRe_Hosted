@@ -261,6 +261,9 @@ function DeckPickerContent({
                 }
               }}
               placeholder="Stapel suchen"
+              autoComplete="off"
+              enterKeyHint="search"
+              spellCheck={false}
               aria-label="Stapel suchen"
               aria-controls={listboxId}
               className="min-h-control min-w-0 flex-1 bg-transparent core-body text-core-text placeholder:text-core-muted"

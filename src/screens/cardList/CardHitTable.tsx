@@ -5,6 +5,7 @@ import type { CardCatalogEntry, NoteGraph } from "../../workspaceReplica.ts";
 import { FlagDot } from "../../ui/flagUi.tsx";
 import { CoreTag, EmptyState } from "../../ui/coreUi.tsx";
 import { CoreCheckbox } from "../../ui/formControls.tsx";
+import { useContextMenu, type MenuPoint } from "../../ui/useContextMenu.ts";
 import type { createHitListModel } from "./cardListModel.ts";
 import type { useVirtualRows } from "./virtualRows.ts";
 
@@ -63,25 +64,16 @@ interface CardTableRowViewProps {
   checked: boolean;
   selecting: boolean;
   onToggleCheck: (cardId: string, range: boolean) => void;
+  /** Opens the card's menu at the pointer; absent where cards cannot be selected. */
+  onRowMenu?: (cardId: string, point: MenuPoint) => void;
 }
 
-const LONG_PRESS_MS = 500;
-
 /** Memoized so a page of up to 50 rows does not repaint on unrelated state changes. */
-const CardTableRowView = React.memo(function CardTableRowView({ virtualKey, deckId, card, frontPreview, nextStudyLabel, selected, marked, flag, flagNames, syncConflict, deckPath, onSelect, checked, selecting, onToggleCheck }: CardTableRowViewProps) {
+const CardTableRowView = React.memo(function CardTableRowView({ virtualKey, deckId, card, frontPreview, nextStudyLabel, selected, marked, flag, flagNames, syncConflict, deckPath, onSelect, checked, selecting, onToggleCheck, onRowMenu }: CardTableRowViewProps) {
   const suspended = !card.reviewable;
-  const pressTimer = React.useRef<number | null>(null);
-  const pressed = React.useRef(false);
-  const cancelPress = () => {
-    if (pressTimer.current !== null) window.clearTimeout(pressTimer.current);
-    pressTimer.current = null;
-  };
+  const menuTrigger = useContextMenu(onRowMenu ? (point) => onRowMenu(card.id, point) : null);
   const activate = (event: React.MouseEvent) => {
     event.stopPropagation();
-    if (pressed.current) {
-      pressed.current = false;
-      return;
-    }
     if (selecting || event.ctrlKey || event.metaKey || event.shiftKey) onToggleCheck(card.id, event.shiftKey);
     else onSelect(deckId, card.id);
   };
@@ -89,19 +81,7 @@ const CardTableRowView = React.memo(function CardTableRowView({ virtualKey, deck
     <tr
       data-virtual-key={virtualKey}
       onClick={activate}
-      onPointerDown={(event) => {
-        if (event.pointerType !== "touch") return;
-        cancelPress();
-        pressTimer.current = window.setTimeout(() => {
-          pressTimer.current = null;
-          pressed.current = true;
-          onToggleCheck(card.id, false);
-        }, LONG_PRESS_MS);
-      }}
-      onPointerUp={cancelPress}
-      onPointerCancel={cancelPress}
-      onPointerMove={(event) => { if (event.pointerType === "touch" && (Math.abs(event.movementX) > 4 || Math.abs(event.movementY) > 4)) cancelPress(); }}
-      onContextMenu={(event) => { if (pressed.current) event.preventDefault(); }}
+      {...menuTrigger}
       className={`cursor-pointer border-b border-core-border transition-colors ${checked ? "bg-core-info-soft" : suspended ? "bg-core-warning-soft hover:bg-core-warning-soft" : selected ? "bg-core-info-soft" : "bg-core-surface hover:bg-core-subtle"}`}
       data-selected={selected ? "true" : undefined}
       data-suspended={suspended ? "true" : undefined}
@@ -182,7 +162,7 @@ export function MatchingDecks({ groups, onOpen }: { groups: ReadonlyArray<{ id: 
 
 
 
-export function CardHitTable({ items, rowOf, virtual, loading, searching, selectionBar, sort, onSort, onStartSelecting, selectedCardId, selectedGraph, flagNames, syncConflictCardIds, deckPathOf, onSelect, isChecked, selecting, onToggleCheck }: {
+export function CardHitTable({ items, rowOf, virtual, loading, searching, selectionBar, sort, onSort, onStartSelecting, selectedCardId, selectedGraph, flagNames, syncConflictCardIds, deckPathOf, onSelect, isChecked, selecting, onToggleCheck, onRowMenu }: {
   items: CardListItem[];
   rowOf: (item: Extract<CardListItem, { kind: "card" }>) => CardHitRow | undefined;
   virtual: ReturnType<typeof useVirtualRows>;
@@ -202,6 +182,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
   isChecked: (cardId: string) => boolean;
   selecting: boolean;
   onToggleCheck: (cardId: string, range: boolean) => void;
+  onRowMenu?: (cardId: string, point: MenuPoint) => void;
 }) {
   const theadRef = React.useRef<HTMLTableSectionElement>(null);
   const dueColumnRef = React.useRef<HTMLTableColElement>(null);
@@ -311,6 +292,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
               checked={isChecked(card.id)}
               selecting={selecting}
               onToggleCheck={onToggleCheck}
+              onRowMenu={onRowMenu}
             />
           );
         })}

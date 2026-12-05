@@ -20,6 +20,9 @@ export type CreationScreenViewProps = Partial<CreationScreenProps> & {
   /** Sends one portion of a source to the AI; absent, automatic creation stays unavailable. */
   onRequestSourceCards?: AiSourceCardsRequester;
   accountId?: string;
+  /** A file dropped on or shared to the app, for the import or the source creation to take. */
+  pendingFile?: File | null;
+  onPendingFileTaken?: () => void;
 };
 
 const NO_MEDIA: ImportCompletion["sampleMedia"] = [];
@@ -50,10 +53,17 @@ export function CreationScreen({
   onOpenDashboard = () => undefined,
   onRequestSourceCards,
   accountId,
+  pendingFile = null,
+  onPendingFileTaken,
 }: CreationScreenViewProps) {
   const completionHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
   const [sessionCompletion, setSessionCompletion] = React.useState<{ deckId: string; createdCount: number; kind: CreationCompletionKind; importResult?: Pick<ImportCompletion, "reimport" | "samples" | "sampleMedia"> } | null>(null);
   const [textImportFile, setTextImportFile] = React.useState<File | null>(null);
+  React.useEffect(() => {
+    if (!pendingFile) return;
+    setSessionCompletion(null);
+    setTextImportFile(null);
+  }, [pendingFile]);
   // Leaving the completion by navigation (the top-bar menu) drops `completedDeckId` without remounting this screen.
   const [shownCompletedDeckId, setShownCompletedDeckId] = React.useState(completedDeckId);
   if (shownCompletedDeckId !== completedDeckId) {
@@ -108,7 +118,7 @@ export function CreationScreen({
 
   function renderSelectedMethod() {
     if (selectedMethod === "ai-source") {
-      return <>{methodHeader()}<AiSourceCreationPanel key={initialTargetDeckId} decks={decks} initialTargetDeckId={initialTargetDeckId} onDraftStateChange={onDraftStateChange} onSaveManualNote={onSaveManualNote} onRequestSourceCards={onRequestSourceCards} onFinish={({ deckId, createdCount }) => completeSession(deckId, createdCount, "ai-source")} /></>;
+      return <>{methodHeader()}<AiSourceCreationPanel key={initialTargetDeckId} decks={decks} initialTargetDeckId={initialTargetDeckId} onDraftStateChange={onDraftStateChange} onSaveManualNote={onSaveManualNote} onRequestSourceCards={onRequestSourceCards} pendingFile={pendingFile} onPendingFileTaken={onPendingFileTaken} onFinish={({ deckId, createdCount }) => completeSession(deckId, createdCount, "ai-source")} /></>;
     }
     if (selectedMethod === "import") {
       return (
@@ -135,6 +145,8 @@ export function CreationScreen({
             isSessionCurrent={isApkgImportSessionCurrent}
             onResetSession={onResetApkgImportSession}
             interruptedImport={interruptedImport}
+            pendingFile={pendingFile}
+            onPendingFileTaken={onPendingFileTaken}
             onTextFile={setTextImportFile}
             onCompleted={(completion) => {
               completeSession(completion.deck.id, completion.createdCount, "import", completion);

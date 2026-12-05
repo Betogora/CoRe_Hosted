@@ -345,6 +345,8 @@ test("[Vertrag: Karten- und Stapellöschung] @beta-core Bestätigung, Undo und A
   await deckSettings.getByRole("button", { name: "Löschen", exact: true }).click();
   await deckDialog.getByRole("button", { name: "Stapelbaum löschen" }).click();
   await expect(page.getByTestId(`card-group-${DECK_IDS.rootA}`)).toHaveCount(0);
+  // The route leaves the deck dialog once the confirmation's history entry is gone; a reload before would be cancelled by that step back.
+  await expect(page).not.toHaveURL(/settingsDeck=/);
   await page.reload();
   await expect(page.getByTestId(`card-group-${DECK_IDS.rootA}`)).toHaveCount(0);
 

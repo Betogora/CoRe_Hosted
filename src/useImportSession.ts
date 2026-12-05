@@ -7,6 +7,8 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
   const showToast = useToast();
   const [session, setSessionState] = React.useState<ApkgImportSession>(() => createEmptyApkgImportSession());
   const sessionRef = React.useRef(session);
+  /** A file dropped on or shared to the app that the import or the source creation has not taken yet. */
+  const [pendingFile, setPendingFile] = React.useState<File | null>(null);
   const accountIdRef = React.useRef<string | null>(null);
 
   const setSession = React.useCallback((update: React.SetStateAction<ApkgImportSession>) => {
@@ -76,6 +78,8 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
   return {
     session,
     setSession,
+    pendingFile,
+    setPendingFile,
     reset,
     isCurrent,
     hasVisibleSession: () => hasVisibleApkgImportSession(sessionRef.current),

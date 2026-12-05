@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createMenuModel } from "./menuModel.ts";
+import { createMenuModel, documentTitle } from "./menuModel.ts";
 
 test("lists the navigation items in product order", () => {
   const menu = createMenuModel();
@@ -80,4 +80,11 @@ test("lists all view metadata without exposing internal array references", () =>
   views[0].stats.push({ label: "Mutation", value: "bad" });
 
   assert.equal(menu.listViews()[0].stats.length, 2);
+});
+
+test("titles the browser tab with the area, in a study session with its deck", () => {
+  assert.equal(documentTitle("kartenstapel"), "Karten – CoRe");
+  assert.equal(documentTitle("pruefungen"), "Prüfung – CoRe");
+  assert.equal(documentTitle("hilfe"), "Hilfe – CoRe");
+  assert.equal(documentTitle("lernen", "Anatomie"), "Lernen · Anatomie – CoRe");
 });

@@ -31,7 +31,7 @@ export interface SettingsDialogFrameProps<S extends string> {
 export function SettingsDialogFrame<S extends string>({ title, closeLabel, navigationLabel, testId, groups, activeSection, showAreaList, onSelectSection, onShowAreaList, onClose, back, navigationHeader, footer, children }: SettingsDialogFrameProps<S>) {
   const titleId = React.useId();
   // Escape belongs to the dialog; otherwise a study session underneath would also read it as "exit".
-  const { dialogRef, initialFocusRef } = useModalDialog({ open: true, onClose, stopEscapePropagation: true });
+  const { dialogRef, initialFocusRef } = useModalDialog({ open: true, onClose, stopEscapePropagation: true, historyEntry: false });
   const contentRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
