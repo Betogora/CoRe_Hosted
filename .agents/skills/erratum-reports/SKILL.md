@@ -20,13 +20,16 @@ Erst die Liste ohne Kontext, weil ein Kontext bis zu 256 KiB groß sein kann und
 npx supabase db query --linked --output-format json "select id, created_at, kind, release, comment, pg_column_size(context) as context_bytes from public.erratum_reports where status = 'open' order by created_at"
 ```
 
-Dann den Kontext je Meldung einzeln, bei großen Werten in eine Datei im Scratchpad umgeleitet und abschnittsweise gelesen:
+Dann je Meldung den Kontext ohne Schnappschuss und den Schnappschuss als Text, bei großen Werten in eine Datei im Scratchpad umgeleitet und abschnittsweise gelesen:
 
 ```sh
-npx supabase db query --linked --output-format json "select context from public.erratum_reports where id = '<id>'"
+npx supabase db query --linked --output-format json "select context - 'snapshot' as context from public.erratum_reports where id = '<id>'"
+npx supabase db query --linked --output-format json "select context->>'snapshot' as snapshot from public.erratum_reports where id = '<id>'"
 ```
 
-Lege jede Meldung als Block vor: laufende Nummer, Zeitpunkt, Art (`bug` Fehler, `improvement` Verbesserung, `wish` Wunsch), Release, Kommentar, dann `context` lesbar mit Ort und Boxen zuerst und dem Ansichtsschnappschuss eingerückt darunter. Gruppiere nach Ort und kennzeichne Meldungen, die offensichtlich dasselbe meinen.
+Der Kontext trägt `url`, Viewport, Gerät und Scrollstand; `location` mit Bildschirmüberschrift und offenen Dialogen, Menüs und Listen (`overlays`); `boxes` mit Viewport-Koordinaten und je einem `anchor` (Überschrift, Region, Rolle, Name, `data-*`-Attribute, Karte); `cards` mit den gezeigten Karten (`noteId`, `cardId`, `promptKey`, Revisionen; bei einer Variante ist `cardId` die der Variante). Der Schnappschuss hat je sichtbarem Element eine eingerückte Zeile `- rolle "Name" .core-klassen [data-*] (Zustände) @x,y B×H: Text`; Formularfelder zeigen nur `[value: n chars]`, Passwortfelder `[password]`.
+
+Lege jede Meldung als Block vor: laufende Nummer, Zeitpunkt, Art (`bug` Fehler, `improvement` Verbesserung, `wish` Wunsch), Release, Kommentar, Ort (URL, Überschrift, Overlays), je Box den Anker und die Karte, dann den Schnappschuss eingerückt darunter. Gruppiere nach Ort und kennzeichne Meldungen, die offensichtlich dasselbe meinen.
 
 ## 3. Grenzen
 

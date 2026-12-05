@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types.ts";
 import type { ErratumBox } from "./boxHistory.ts";
+import { anchorFor, shownCards, viewLocation, viewOutline, type ErratumAnchor, type ShownCard, type ViewLocation, type ViewNode } from "./viewSnapshot.ts";
 
 export const ERRATUM_KINDS = ["bug", "improvement", "wish"] as const;
 export type ErratumKind = (typeof ERRATUM_KINDS)[number];
@@ -44,7 +45,11 @@ export interface ErratumReport {
     theme: "light" | "dark";
     pointer: "fine" | "coarse";
     scroll: Point & { content: number | null };
-    boxes: ErratumBox[];
+    location: ViewLocation;
+    boxes: Array<ErratumBox & { anchor: ErratumAnchor | null }>;
+    cards: ShownCard[];
+    /** The view as read when the mode opened, one indented line per element. */
+    snapshot: string;
   };
 }
 
@@ -56,7 +61,7 @@ const isCount = (value: number) => Number.isFinite(value) && value >= 0;
 const isSize = (size: Size) => isCount(size.width) && isCount(size.height) && size.width > 0 && size.height > 0;
 
 /** Checks a draft against the table's constraints and shapes the stored record; boxes are cut to the viewport. */
-export function createErratumReport(draft: ErratumDraft, environment: ErratumEnvironment): ErratumReportResult {
+export function createErratumReport(draft: ErratumDraft, environment: ErratumEnvironment, view: readonly ViewNode[]): ErratumReportResult {
   const comment = draft.comment.trim();
   if (!comment) return { error: "Beschreibe kurz, was dir aufgefallen ist." };
   if ([...comment].length > ERRATUM_COMMENT_MAX) return { error: `Der Kommentar ist zu lang (höchstens ${ERRATUM_COMMENT_MAX} Zeichen).` };
@@ -90,7 +95,10 @@ export function createErratumReport(draft: ErratumDraft, environment: ErratumEnv
         theme,
         pointer,
         scroll: { x: Math.round(scroll.x), y: Math.round(scroll.y), content: scroll.content === null ? null : Math.round(scroll.content) },
-        boxes,
+        location: viewLocation(view),
+        boxes: boxes.map((box) => ({ ...box, anchor: anchorFor(view, box) })),
+        cards: shownCards(view),
+        snapshot: viewOutline(view),
       },
     },
   };
