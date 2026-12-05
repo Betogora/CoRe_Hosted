@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createBasicNote, createNote } from "../coreModel.ts";
 import type { NoteContent, NoteField } from "../coreTypes.ts";
 import type { NotePresentationResult } from "../notePresentation.ts";
-import { preparedAnswerFrame, preparesAnswerAhead, revealLabel } from "./NoteCardContent.tsx";
+import { NoteCardContent, preparedAnswerFrame, preparesAnswerAhead, revealLabel } from "./NoteCardContent.tsx";
 
 const field = (id: string, role: NoteField["role"], html: string): NoteField => ({ id, name: id, role, html });
 const graph = (fields: NoteField[], interaction: NoteContent["interaction"]) => createNote({ deckId: "deck", content: { schemaVersion: 1, fields, interaction, speech: [], tags: [] } });
@@ -54,4 +55,11 @@ test("the host's reveal action checks choices with several answers and shows eve
   assert.equal(revealLabel(choice("single")), "Antwort anzeigen");
   assert.equal(revealLabel(createBasicNote("deck", "Hauptstadt von Portugal?", "Lissabon").note), "Antwort anzeigen");
   assert.equal(revealLabel(undefined), "Antwort anzeigen");
+});
+
+test("the host names its card for the Feedback mode while the card is still being prepared", () => {
+  const { note, cards: [card] } = createBasicNote("deck", "Hauptstadt von Portugal?", "Lissabon");
+  const markup = renderToStaticMarkup(<NoteCardContent note={{ ...note, contentRevision: 4 }} card={{ ...card, id: "card-variant", studyRevision: 9 }} revealed={false} onReveal={() => undefined} />);
+  assert.match(markup, new RegExp(`^<div class="relative grid min-w-0 gap-4" data-note-card="${card.promptKey}" data-note-id="${note.id}" data-card-id="card-variant" data-content-revision="4" data-study-revision="9">`));
+  assert.match(markup, /Kartendarstellung wird vorbereitet/);
 });

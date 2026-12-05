@@ -13,6 +13,7 @@ import { useStableCallback } from "../ui/useStableCallback.ts";
 import { addBox, boxBetween, EMPTY_BOX_HISTORY, redoBoxes, removeBox, undoBoxes, type ErratumBox } from "./boxHistory.ts";
 import { createErratumReport, ERRATUM_COMMENT_MAX, sendErratumReport, type ErratumEnvironment, type ErratumKind } from "./erratumReport.ts";
 import { ERRATUM_ARIA_KEYSHORTCUTS, erratumShortcutKeys, isErratumShortcut } from "./erratumShortcut.ts";
+import { cleanView, readView } from "./viewSnapshot.ts";
 
 export interface ErratumModeProps {
   client: SupabaseClient<Database>;
@@ -91,6 +92,8 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
   const commentRef = React.useRef<HTMLTextAreaElement>(null);
   // One ID per sent content: a retry after a lost answer meets its own row, a changed draft gets a row of its own.
   const attemptRef = React.useRef<{ id: string; content: string } | null>(null);
+  // Read while rendering the mode's first frame: the layer is not in the document yet and the app is not frozen.
+  const [view] = React.useState(() => cleanView(readView(document)));
   const [history, setHistory] = React.useState(EMPTY_BOX_HISTORY);
   const [selected, setSelected] = React.useState<ErratumBox | null>(null);
   const [drawing, setDrawing] = React.useState(true);
@@ -128,7 +131,7 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
     if (sending) return;
     const content = JSON.stringify([kind, comment, boxes]);
     if (attemptRef.current?.content !== content) attemptRef.current = { id: crypto.randomUUID(), content };
-    const result = createErratumReport({ id: attemptRef.current.id, kind, comment, boxes }, readEnvironment());
+    const result = createErratumReport({ id: attemptRef.current.id, kind, comment, boxes }, readEnvironment(), view);
     if ("error" in result) {
       setError(result.error);
       commentRef.current?.focus();
