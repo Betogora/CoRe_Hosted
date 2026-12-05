@@ -173,8 +173,13 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   }, [card, layout, note, surface, theme, typedAnswer]);
   React.useEffect(() => () => cancelPreparation.current?.(), []);
 
-  if (error) return <StatusMessage tone="error" announce="assertive">{error}</StatusMessage>;
-  if (!presentation) return <StatusMessage tone="info" announce="polite">Kartendarstellung wird vorbereitet …</StatusMessage>;
+  // Read by the Feedback mode to name the card on screen; the ID is the variant's while a variant is shown.
+  const host = {
+    className: "relative grid min-w-0 gap-4", "data-note-card": card.promptKey, "data-note-id": note.id, "data-card-id": card.id,
+    "data-content-revision": note.contentRevision, "data-study-revision": card.studyRevision,
+  };
+  if (error) return <div {...host}><StatusMessage tone="error" announce="assertive">{error}</StatusMessage></div>;
+  if (!presentation) return <div {...host}><StatusMessage tone="info" announce="polite">Kartendarstellung wird vorbereitet …</StatusMessage></div>;
   // Until the answer side matches the final input, the question stays visible instead of a loading state.
   const answerResult = !revealed ? null : typedAnswer === undefined ? presentation.answer : typedResult?.typed === typedAnswer ? typedResult.result : null;
   // An original layout turns to its back like in Anki; the back repeats the front through `{{FrontSide}}`.
@@ -197,7 +202,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
     window.speechSynthesis.speak(utterance);
   };
 
-  return <div className="relative grid min-w-0 gap-4" data-note-card={card.promptKey}>
+  return <div {...host}>
     {presentation.mathCss && interaction.kind === "choice" ? <style>{presentation.mathCss}</style> : null}
     {oneFrame && prepared === "shown" ? null : <CardPresentationSurface {...frameProps} presentation={oneFrame && answerResult ? answerResult : presentation.question} title={oneFrame && answerResult ? "Aufgedeckte Karte" : "Frage"} scrollTargetId={original && answerResult && surface === "review" ? "answer" : undefined} onLoad={prepareAnswer} />}
 
