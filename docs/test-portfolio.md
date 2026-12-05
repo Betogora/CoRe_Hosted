@@ -181,6 +181,34 @@ Geprüft werden sie so:
   ist kein Freigabenachweis. Feld-p75/p95 und die vollständige 100k-Browserjourney
   misst der Lauf nicht.
 
+### Feedback-Schnappschuss
+
+Gemessen am 2026-12-06 gegen lokales Supabase mit Weltstädte-Seed plus 90 Stapeln
+in drei Ebenen, 2.400 Karten und einer langen Karte (Liste, Tabelle), je bei
+390 × 844 und 1440 × 900. Kalender, Zusammenfassung und Mindmap stammen aus der
+Katalogvorschau. Gemessen wurden Ort, gezeigte Karten und Gliederung als JSON.
+Weil nur Sichtbares gelesen wird, wächst der Schnappschuss mit der Fläche, nicht
+mit der Datenmenge. Die Erfassung dauerte höchstens 27 ms.
+
+| Ansicht | gzip Mittel / Max (KB) | roh Max (KB) | Zeilen Max |
+| --- | --- | --- | --- |
+| Heute | 1,8 / 2,4 | 8,6 | 108 |
+| Stapelübersicht (alle Zeilen gerendert) | 2,6 / 2,9 | 28,4 | 287 |
+| Kartenverwaltung, alle Karten / Suche | 2,1 / 2,3 | 12,5 | 159 |
+| Karteneditor | 3,5 / 3,8 | 18,0 | 216 |
+| Lernmodus, lange Karte mit Antwort | 1,4 / 1,5 | 6,8 | 50 |
+| Statistik | 1,5 / 1,6 | 5,2 | 75 |
+| Einstellungen | 2,5 / 3,2 | 12,3 | 165 |
+| Prüfungen, Monatskalender | 2,6 / 3,1 | 11,6 | 122 |
+| Zusammenfassung im Editor | 1,5 / 1,7 | 5,6 | 65 |
+| Mindmap aus einer Zusammenfassung | 1,8 / 2,0 | 7,1 | 76 |
+| Dichtetest, 3.000 Textzellen über der App | 4,3 | 33,5 | 558 |
+
+Die Grenzen liegen etwa beim Doppelten des größten Werts: Text je Element
+2.000 Zeichen, 60 Geschwister, 1.000 Zeilen und 64 KiB UTF-8 je Gliederung.
+Gekürztes nennt seine Gesamtzahl. `erratum_reports.context` lässt 128 KiB zu.
+Die Modultests in `src/erratum/viewSnapshot.test.ts` sichern die Kürzung ab.
+
 ## Kategorien
 
 | Kategorie | Inhalt | Läuft in |

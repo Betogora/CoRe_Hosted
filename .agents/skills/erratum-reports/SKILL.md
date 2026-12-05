@@ -14,7 +14,7 @@ Meldungen liegen kontoneutral in `public.erratum_reports` (ADR-053). Clients dü
 
 ## 2. Offene Meldungen lesen
 
-Erst die Liste ohne Kontext, weil ein Kontext bis zu 256 KiB groß sein kann und lange Werkzeugausgaben gekürzt werden:
+Erst die Liste ohne Kontext, weil ein Kontext bis zu 128 KiB groß sein kann und lange Werkzeugausgaben gekürzt werden:
 
 ```sh
 npx supabase db query --linked --output-format json "select id, created_at, kind, release, comment, pg_column_size(context) as context_bytes from public.erratum_reports where status = 'open' order by created_at"
