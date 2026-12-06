@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowDownToLine, ArrowUpToLine, Redo2, Send, SquareDashed, Trash2, Undo2 } from "lucide-react";
 import { APP_RUNTIME_INFO } from "../appRuntime.ts";
+import { modalHistory } from "../modalHistory.ts";
 import type { Database } from "../database.types.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { CoreSegmentedControl, CoreTag } from "../ui/coreUi.tsx";
@@ -103,11 +104,22 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
   const [sending, setSending] = React.useState(false);
   const [error, setError] = React.useState("");
   const [dock, setDock] = React.useState<"start" | "end">("start");
+  const [discarding, setDiscarding] = React.useState(false);
   const gestureRef = React.useRef<{ pointer: number; start: { x: number; y: number }; box: ErratumBox | null } | null>(null);
   const { boxes } = history;
   const selectedBox = selected && boxes.includes(selected) ? selected : null;
 
   useFrozenApp(layerRef);
+  const handleBack = useStableCallback(() => {
+    if (sending) return;
+    if (boxes.length || comment.trim()) setDiscarding(true);
+    else onClose();
+  });
+  React.useEffect(() => modalHistory.open(handleBack), [handleBack]);
+  const resume = () => {
+    setDiscarding(false);
+    commentRef.current?.focus({ preventScroll: true });
+  };
   React.useLayoutEffect(() => {
     // A touch keyboard would cover half of the frozen view before anything is marked.
     (window.matchMedia("(pointer: coarse)").matches ? layerRef.current : commentRef.current)?.focus({ preventScroll: true });
@@ -161,6 +173,7 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
     else if (key === "Escape") {
       handled();
       if (gestureRef.current) cancelGesture();
+      else if (discarding) resume();
       else if (!sending) onClose();
     } else if (mod && key === "Enter") {
       handled();
@@ -249,11 +262,9 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
   </>;
   const failure = error ? <StatusMessage tone="error" announce="assertive" className="core-erratum-error">{error}</StatusMessage> : null;
   const title = <h2 className="core-heading-3 core-erratum-title">Feedback</h2>;
-  // The mouse's back and forward buttons would change the view below and drop the draft.
-  const holdHistoryButtons = (event: React.MouseEvent) => { if (event.button === 3 || event.button === 4) event.preventDefault(); };
 
   return createPortal(
-    <div ref={layerRef} className="core-erratum-layer" data-dock={dock} data-dragging={draft ? "true" : undefined} role="dialog" aria-modal="true" aria-label="Feedback" aria-keyshortcuts={ERRATUM_ARIA_KEYSHORTCUTS} tabIndex={-1} onMouseUp={holdHistoryButtons}>
+    <div ref={layerRef} className="core-erratum-layer" data-dock={dock} data-dragging={draft ? "true" : undefined} role="dialog" aria-modal="true" aria-label="Feedback" aria-keyshortcuts={ERRATUM_ARIA_KEYSHORTCUTS} tabIndex={-1}>
       <div
         className="core-erratum-canvas"
         data-drawing={drawing || undefined}
@@ -286,8 +297,16 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
             {commentField}
             {failure}
             <div className="core-erratum-footer">
-              {kindControl}
-              <div className="core-erratum-actions">{actions}</div>
+              {discarding ? <>
+                <p className="core-body" role="alert">Feedback verwerfen?</p>
+                <div className="core-erratum-actions">
+                  <ActionButton type="button" variant="secondary" autoFocus onClick={resume}>Weiter bearbeiten</ActionButton>
+                  <ActionButton type="button" variant="destructive" disabled={sending} onClick={onClose}>Verwerfen</ActionButton>
+                </div>
+              </> : <>
+                {kindControl}
+                <div className="core-erratum-actions">{actions}</div>
+              </>}
             </div>
           </div>
         </EditorToolbar>

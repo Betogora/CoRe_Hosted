@@ -914,3 +914,37 @@ test("[Vertrag: Feedback] Menü, offener Dialog und Lernmodus melden, ohne Ansic
   expect(frameLines(preview.context.snapshot, "Frage").join("\n")).toContain("Karte B1");
   await expect(feedback).toBeHidden();
 });
+
+test("[Vertrag: Feedback] Lernmodus und Dialoge öffnen es im Kopf; Zurück schließt nur den Modus und fragt bei einem Entwurf", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const feedback = page.getByRole("dialog", { name: "Feedback", exact: true });
+  const discard = feedback.getByRole("alert");
+  await startDeckFromCards(page, DECK_IDS.childA);
+  const url = page.url();
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await expect(feedback).toBeVisible();
+  await page.goBack();
+  await expect(feedback).toBeHidden();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByRole("button", { name: "Antwort anzeigen" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await feedback.getByLabel("Kommentar").fill("Die Karte springt beim Aufdecken.");
+  await page.goBack();
+  await expect(discard).toHaveText("Feedback verwerfen?");
+  await feedback.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(feedback.getByLabel("Kommentar")).toHaveValue("Die Karte springt beim Aufdecken.");
+  await expect(feedback.getByLabel("Kommentar")).toBeFocused();
+  await page.goBack();
+  await feedback.getByRole("button", { name: "Verwerfen" }).click();
+  await expect(feedback).toBeHidden();
+  await expect(page).toHaveURL(url);
+
+  await page.goto("/lernen");
+  await openNavigationMenuItem(page, "Einstellungen");
+  await settingsDialog(page).getByRole("button", { name: "Feedback", exact: true }).click();
+  await expect(feedback).toBeVisible();
+  await page.goBack();
+  await expect(feedback).toBeHidden();
+  await expect(settingsDialog(page)).toBeVisible();
+});

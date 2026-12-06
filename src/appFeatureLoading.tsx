@@ -4,6 +4,7 @@ import { markAppPerformance, measureAppPerformance } from "./appPerformance.ts";
 import { allowsBrowserAutomaticPreloading, createChunkPrefetcher, FEATURE_CHUNKS_ELEMENT_ID, parseFeatureChunks, type FeatureChunks } from "./appFeaturePreload.ts";
 import type { ErratumModeProps } from "./erratum/ErratumMode.tsx";
 import { isErratumShortcut } from "./erratum/erratumShortcut.ts";
+export { FeedbackEntryContext } from "./ui/feedbackEntry.ts";
 import type { SettingsDialogProps } from "./screens/SettingsDialog.tsx";
 import { useToast } from "./ui/feedbackUi.tsx";
 
@@ -151,5 +152,5 @@ export function useErratumEntry(client: ErratumModeProps["client"] | null | unde
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [client, show]);
   const layer = open && client ? <React.Suspense fallback={null}><ErratumMode client={client} onClose={() => setOpen(false)} /></React.Suspense> : null;
-  return { show, layer };
+  return { show, entry: client ? show : null, layer };
 }

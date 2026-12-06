@@ -1,6 +1,7 @@
 import React, { type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseButton } from "./actionUi.tsx";
+import { FeedbackButton } from "./FeedbackButton.tsx";
 import { useModalDialog } from "./useModalDialog.ts";
 
 export interface DialogFrameProps {
@@ -50,6 +51,7 @@ export function DialogFrame({ open, title, subtitle, leading, actions, onClose, 
             </div>
           ) : <h2 id={titleId} className="core-dialog-frame-title">{title}</h2>}
           {actions}
+          <FeedbackButton />
           <CloseButton ref={initialFocusRef} label={closeLabel} onClick={onClose} />
         </header>
         {tabs ? <div className="core-dialog-frame-tabs">{tabs}</div> : null}

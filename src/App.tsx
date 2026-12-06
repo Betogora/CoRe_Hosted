@@ -4,7 +4,7 @@ import { ChevronRight, Database, Layers, Sparkles } from "lucide-react";
 import { authPhases, createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell, shouldShowAuthGate } from "./accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
-import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
+import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
 import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
 import { createCardCommands } from "./cardCommands.ts";
 import { createDeckCommands } from "./deckCommands.ts";
@@ -331,9 +331,9 @@ function AppContent() {
   if (studyRequest && !study.decks) return <LoadingScreen message="Lernsitzung wird vorbereitet." />;
   if (studyRequest && studyDeck) {
     return (
-      <AppServicesContext.Provider value={services}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<LoadingScreen message="Lernmodus wird geladen." />}>
+      <AppServicesContext.Provider value={services}><FeedbackEntryContext.Provider value={erratum.entry}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<LoadingScreen message="Lernmodus wird geladen." />}>
         <StudyModeWiring />
-      </React.Suspense>{deckSettingsDialog}{erratum.layer}<React.Suspense fallback={null}><ImportDropWiring /></React.Suspense></NoteLayoutContext.Provider></AppServicesContext.Provider>
+      </React.Suspense>{deckSettingsDialog}{erratum.layer}<React.Suspense fallback={null}><ImportDropWiring /></React.Suspense></NoteLayoutContext.Provider></FeedbackEntryContext.Provider></AppServicesContext.Provider>
     );
   }
 
@@ -343,7 +343,7 @@ function AppContent() {
   const { emptyStudyStart, studyPreparationFailure } = studyStart;
 
   return (
-    <AppServicesContext.Provider value={services}>
+    <AppServicesContext.Provider value={services}><FeedbackEntryContext.Provider value={erratum.entry}>
       <main className="min-h-dvh min-w-0 overflow-x-clip bg-core-surface text-core-text md:h-dvh md:overflow-y-hidden">
         <div className="grid min-h-dvh min-w-0 w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-x-clip bg-core-canvas md:h-dvh md:min-h-0 md:overflow-hidden">
           <AppNavigation
@@ -497,6 +497,6 @@ function AppContent() {
           }}
         />
       </main>
-    </AppServicesContext.Provider>
+    </FeedbackEntryContext.Provider></AppServicesContext.Provider>
   );
 }

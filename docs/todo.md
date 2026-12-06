@@ -1,6 +1,6 @@
 # CoRe TODO
 
-Stand: 2026-12-04
+Stand: 2026-12-06
 
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
@@ -8,9 +8,8 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code und
 laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
 externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs.
-Der Feedback-Modus ist begonnen und kommt vor dem Community-Modus, weil er
-Meldungen aus der laufenden App liefert; der Community-Modus ist entschieden
-und noch nicht begonnen. „Später“ ist geparkt.
+Der Community-Modus ist entschieden und noch nicht begonnen. „Später“ ist
+geparkt.
 
 ## Offene Nachweise
 
@@ -107,32 +106,6 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
       Kartenmenge Mehr weiter genau die gewählte Fragenzahl liefert (gemessen
       nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
       Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten.
-
-## Feedback-Modus
-
-Meldungen aus der App, entschieden am 2026-12-04. Jedes angemeldete Konto
-meldet aus jeder Ansicht, was nicht funktioniert oder stört. Modus,
-Kontext, Tabelle `erratum_reports` und Abruf-Skill `erratum-reports` stehen:
-kontoneutral, Clients legen nur an (ADR-053). Eine Meldung trägt
-Kommentar, Art, Ort, Gerät, Boxen und einen Schnappschuss der sichtbaren
-Ansicht als Text, damit ein Coding-Agent die Ursache später nachvollzieht.
-Der Modus bleibt dauerhaft und trotzdem rückbaubar: Alles liegt unter
-`src/erratum/` und wird erst beim Öffnen nachgeladen; die App berührt ihn
-nur am Menüeintrag, am nachgeladenen Einstieg der App-Shell und an der
-Leseschnittstelle des Kartenhosts. Kerntypen, Repository, Sync,
-Outbox und IndexedDB bleiben unberührt. Bewusst nicht: Bild, Freihand,
-Schwärzen, Video, Klickverläufe, Konsolen- und Netzwerkprotokolle; „Meine
-Meldungen“, Bearbeiten nach dem Senden, Antworten, Benachrichtigungen;
-automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
-
-- [ ] **ER4 – Touch-Einstieg und Zurück-Geste:** Der Einstieg auf
-      Touch-Geräten wird neu vorgelegt (Kürzel gibt es dort nicht;
-      Vorschlag: schwebender Knopf über Lernmodus und Dialogen), ebenso die
-      Zurück-Geste, die den Modus heute samt Entwurf verlässt. Ein Bild der
-      Boxen oder eine Hillclimb-Runde am Schnappschuss kommt nur dazu, wenn
-      ein Agent an echten Meldungen (Umbruch, abgeschnittener Text, falscher
-      Zustand) die Ursache nicht erkennt. Nachweis: Entscheidung per
-      A/B-Aufnahmen bei 390 × 844, E2E für Einstieg und Zurück-Geste.
 
 ## Community-Modus
 
@@ -253,6 +226,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 
 ### Oberfläche
 
+- Feedback: Bild der Boxen oder Hillclimb am Schnappschuss nur, wenn ein Agent
+  an echten Meldungen die Ursache nicht erkennt.
 - Bild einer eigenen Bildverdeckung im Karteneditor austauschen.
 - Eigene Bedienung für Audio und Video in Karten; heute die nativen
   Bedienelemente im skriptlosen Kartenframe, ein Player müsste außerhalb liegen.
