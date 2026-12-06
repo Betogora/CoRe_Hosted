@@ -4918,16 +4918,11 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   }
 }
 
-/* Below 768 px the document scrolls. A scrollbar that came with a page's height would shift everything sideways;
-   mirrored gutters keep content and fixed bars centred. Touch screens overlay their scrollbar and reserve nothing. */
-@media (max-width: 47.9375rem) and (pointer: fine) {
+/* Below 768 px the document scrolls, and a scrollbar that came with a page's height would shift everything sideways.
+   A reserved root gutter would also move the containing block of every fixed sheet, overlay and positioned target. */
+@media (max-width: 47.9375rem) {
   :root {
-    scrollbar-gutter: stable both-edges;
-  }
-
-  /* A dialog's scroll lock (react-remove-scroll) adds the scrollbar width as margin; the gutter already stays. */
-  :root body[data-scroll-locked] {
-    margin-right: 0 !important;
+    scrollbar-width: none;
   }
 }
 

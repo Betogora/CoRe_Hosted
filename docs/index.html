@@ -7459,6 +7459,21 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   :root {
     --shell-sticky-top: calc(var(--shell-offset, 0px) - var(--shell-height, 0px) - 1.25rem);
   }
+
+  /* A scrollbar that came with a page's height would shift bar and content sideways, so with a fine pointer the
+     region (App) reserves its gutter and gives it back through the end padding; touch screens overlay their
+     scrollbar. The bar spans the gutter, so the track starts below it. */
+  .core-screen-region::-webkit-scrollbar-track {
+    margin-top: calc(var(--shell-offset, 0px) + var(--core-space-xs));
+  }
+}
+
+/* Below 768 px the document scrolls, and a scrollbar that came with a page's height would shift everything sideways.
+   A reserved root gutter would also move the containing block of every fixed sheet, overlay and positioned target. */
+@media (max-width: 47.9375rem) {
+  :root {
+    scrollbar-width: none;
+  }
 }
 
 /* The global rule only shortens durations; without delays brand and back switch together. */
@@ -8668,10 +8683,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     margin-right: 0.25rem;
   }
 
-  .md\:mr-\[var\(--shell-scrollbar\2c 0px\)\] {
-    margin-right: var(--shell-scrollbar,0px);
-  }
-
   .md\:block {
     display: block;
   }
@@ -9137,6 +9148,20 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 
 .\[\&_svg\]\:animate-spin svg {
   animation: spin 1s linear infinite;
+}
+
+@media (min-width: 768px) {
+
+  @media(pointer:fine) {
+
+    .md\:\[\@media\(pointer\:fine\)\]\:pr-\[calc\(1\.5rem-var\(--core-scrollbar-size\)\)\] {
+      padding-right: calc(1.5rem - var(--core-scrollbar-size));
+    }
+
+    .md\:\[\@media\(pointer\:fine\)\]\:\[scrollbar-gutter\:stable\] {
+      scrollbar-gutter: stable;
+    }
+  }
 }
 
 .brain-mascot { position: relative; min-width: 0; width: 100%; max-width: 400px; margin-inline: auto; text-align: center; }
