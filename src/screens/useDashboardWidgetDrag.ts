@@ -1,5 +1,7 @@
 import React from "react";
+import { GripVertical } from "lucide-react";
 import type { DashboardWidgetId } from "../dashboardWidgets.ts";
+import { useDragChip } from "../ui/useDragChip.tsx";
 
 interface Gesture {
   id: DashboardWidgetId;
@@ -11,9 +13,6 @@ interface Gesture {
   startY: number;
   x: number;
   y: number;
-  offsetX: number;
-  offsetY: number;
-  width: number;
   moved: boolean;
   target: DashboardWidgetId | null;
   scroller: HTMLElement | null;
@@ -24,9 +23,6 @@ interface DragPreview {
   id: DashboardWidgetId;
   adding: boolean;
   overBoard: boolean;
-  x: number;
-  y: number;
-  width: number;
   target: DashboardWidgetId | null;
 }
 
@@ -37,9 +33,11 @@ function findScrollParent(element: HTMLElement) {
   return null;
 }
 
-export function useDashboardWidgetDrag(onDrop: (from: DashboardWidgetId, to: DashboardWidgetId | null, adding: boolean) => void) {
+const GRIP = React.createElement(GripVertical, { size: 16, "aria-hidden": true });
+
+export function useDashboardWidgetDrag(onDrop: (from: DashboardWidgetId, to: DashboardWidgetId | null, adding: boolean) => void, titleOf: (id: DashboardWidgetId) => string) {
   const grid = React.useRef<HTMLDivElement>(null);
-  const ghost = React.useRef<HTMLDivElement>(null);
+  const chip = useDragChip();
   const gesture = React.useRef<Gesture | null>(null);
   const frame = React.useRef<number | null>(null);
   const suppressClick = React.useRef(false);
@@ -56,11 +54,15 @@ export function useDashboardWidgetDrag(onDrop: (from: DashboardWidgetId, to: Das
 
   React.useEffect(() => () => { clear(); }, []);
 
-  function cancel() {
+  /** `landing` is where the chip glides on release; without it the chip returns to the drag start. */
+  function cancel(landing: Element | null = null) {
     const current = clear();
-    if (current?.moved) suppressClick.current = true;
+    // Releasing the capture reports a lost capture afterwards; that late call must not pull the chip back.
+    if (!current) return;
+    if (current.moved) suppressClick.current = true;
+    chip.end(landing);
     setPreview(null);
-    if (current?.handle.isConnected) current.handle.focus({ preventScroll: true });
+    if (current.handle.isConnected) current.handle.focus({ preventScroll: true });
   }
 
   function update() {
@@ -88,10 +90,10 @@ export function useDashboardWidgetDrag(onDrop: (from: DashboardWidgetId, to: Das
       }
     }
     current.target = target;
-    const width = Math.min(current.width, window.innerWidth - 16);
-    const height = ghost.current?.offsetHeight ?? 80;
-    const next = { id: current.id, adding: current.adding, overBoard: current.overBoard, x: Math.max(8, Math.min(current.x - current.offsetX, window.innerWidth - width - 8)), y: Math.max(8, Math.min(current.y - current.offsetY, window.innerHeight - height - 8)), width, target: current.target };
-    setPreview((previous) => previous && previous.x === next.x && previous.y === next.y && previous.width === next.width && previous.target === next.target && previous.overBoard === next.overBoard ? previous : next);
+    const placing = Boolean(current.target && current.target !== current.id);
+    chip.show({ key: current.id, label: titleOf(current.id), leading: GRIP, status: placing ? "Loslassen zum Platzieren" : "Auf den gewünschten Platz ziehen" }, current.x, current.y);
+    const next = { id: current.id, adding: current.adding, overBoard: current.overBoard, target: current.target };
+    setPreview((previous) => previous && previous.target === next.target && previous.overBoard === next.overBoard ? previous : next);
   }
 
   function animate() {
@@ -106,13 +108,12 @@ export function useDashboardWidgetDrag(onDrop: (from: DashboardWidgetId, to: Das
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
     suppressClick.current = false;
-    const rect = widget.getBoundingClientRect();
     const bounds = grid.current!.getBoundingClientRect();
     const slots = [...grid.current!.querySelectorAll<HTMLElement>("[data-dashboard-widget]")].map((entry) => {
       const slot = entry.getBoundingClientRect();
       return { id: entry.dataset.dashboardWidget as DashboardWidgetId, left: slot.left - bounds.left, top: slot.top - bounds.top, right: slot.right - bounds.left, bottom: slot.bottom - bounds.top };
     });
-    gesture.current = { id, adding, overBoard: false, handle: event.currentTarget, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, width: rect.width, moved: false, target: null, scroller: findScrollParent(widget), slots };
+    gesture.current = { id, adding, overBoard: false, handle: event.currentTarget, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false, target: null, scroller: findScrollParent(widget), slots };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -133,8 +134,10 @@ export function useDashboardWidgetDrag(onDrop: (from: DashboardWidgetId, to: Das
     update();
     const target = current.target;
     suppressClick.current = current.moved;
-    cancel();
-    if (current.moved && current.overBoard && (current.adding || (target && current.id !== target))) onDrop(current.id, target, current.adding);
+    const dropping = current.moved && current.overBoard && (current.adding || (target && current.id !== target));
+    // The live preview already shows the widget in its new slot.
+    cancel(dropping ? grid.current?.querySelector(`[data-dashboard-widget="${current.id}"]`) ?? null : null);
+    if (dropping) onDrop(current.id, target, current.adding);
   }
 
   function keyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -147,5 +150,5 @@ export function useDashboardWidgetDrag(onDrop: (from: DashboardWidgetId, to: Das
     suppressClick.current = false;
     return suppressed;
   }
-  return { grid, ghost, preview, start, move, finish, cancel, keyDown, consumeClick };
+  return { grid, chip: chip.node, preview, start, move, finish, cancel: () => cancel(), keyDown, consumeClick };
 }

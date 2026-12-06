@@ -103,7 +103,7 @@ async function startDeckDrag(page: Page, source: Locator) {
 async function cancelDeckDrag(page: Page) {
   await page.mouse.move(4, 4);
   await page.mouse.up();
-  await expect(page.getByTestId("deck-drag-focus-overlay")).toHaveCount(0);
+  await expect(page.getByTestId("drag-chip")).toHaveCount(0);
 }
 
 async function dispatchTopLevelDrop(page: Page, source: Locator, dropZoneTestId: string) {
@@ -187,18 +187,15 @@ test("learning shows the full grouped tree without progress ring and direct drag
 test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Reset", () => {
   const freshPage = shareFreshLocalState();
 
-  test("deck drag focus uses square row holes with desktop top bar and mobile bottom bar targets", async () => {
+  test("deck drag shows the chip without dimming and offers the top bar or bottom bar as top-level target", async () => {
     const page = await freshPage();
     await page.setViewportSize({ width: 1536, height: 1000 });
     await mainMenu(page).getByRole("button", { name: "Lernen" }).click();
 
     const source = page.getByTestId(`learn-deck-row-${DECK_IDS.root}`);
     await startDeckDrag(page, source);
-    const overlay = page.getByTestId("deck-drag-focus-overlay");
-    await expect(overlay).toBeVisible();
-    const sourceHole = overlay.locator('[data-drag-focus-hole="true"]');
-    await expect(sourceHole).toHaveCount(1);
-    expect(await sourceHole.getAttribute("rx")).toBeNull();
+    await expect(page.getByTestId("drag-chip")).toContainText("Welt-Hauptstädte");
+    await expect(source).not.toHaveAttribute("data-drop-state");
     const topBarPanel = page.locator('[data-navigation-layout="top-bar"] [data-shell-bar]');
     const topBarTarget = page.getByTestId("learn-top-drop-zone");
     await expect(topBarTarget).toHaveAttribute("data-deck-top-drop-placement", "top-bar");
