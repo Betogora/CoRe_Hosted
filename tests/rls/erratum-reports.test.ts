@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { createClient, type PostgrestError, type SupabaseClient } from "@supabase/supabase-js";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
@@ -43,6 +43,10 @@ test("Erratum-Meldungen sind kontoneutral und für Clients nur anlegbar", async 
   assert.equal((await a.from("erratum_reports").insert(report)).error?.code, "23505", "erneutes Senden legt kein Duplikat an");
   assertDenied(await a.from("erratum_reports").insert({ ...report, id: randomUUID(), status: "done" }), "Status vom Client");
   assertDenied(await a.from("erratum_reports").insert({ ...report, id: randomUUID(), created_at: "2020-01-01T00:00:00Z" }), "Zeitpunkt vom Client");
+  // Random text, because the size check counts the compressed column.
+  const snapshot = (kib: number) => randomBytes(kib * 768).toString("base64");
+  assert.equal((await a.from("erratum_reports").insert({ ...report, id: randomUUID(), context: { snapshot: snapshot(96) } })).error, null, "die gekürzte Gliederung samt Kontext passt");
+  assert.equal((await a.from("erratum_reports").insert({ ...report, id: randomUUID(), context: { snapshot: snapshot(160) } })).error?.code, "23514", "ein größerer Kontext wird abgelehnt");
 
   for (const [name, client] of [["A", a], ["B", b], ["anon", anon]] as const) {
     assertDenied(await client.from("erratum_reports").select("id").eq("id", report.id), `${name} liest`);

@@ -191,26 +191,45 @@ function describeValue(value: string | null | undefined): string {
   return value ? ` [value: ${[...value].length} chars]` : " [value: empty]";
 }
 
+// About twice the largest measured view (docs/test-portfolio.md); `text` counts characters, `bytes` UTF-8 bytes.
+export const OUTLINE_LIMITS = { text: 2000, siblings: 60, lines: 1000, bytes: 64 * 1024 } as const;
+
+function shorten(text: string): string {
+  const characters = [...text];
+  return characters.length > OUTLINE_LIMITS.text ? `${characters.slice(0, OUTLINE_LIMITS.text).join("")}… [${characters.length} chars]` : text;
+}
+
 function outlineLines(nodes: readonly ViewNode[], depth: number): string[] {
-  return nodes.flatMap((node) => {
+  const indent = "  ".repeat(depth);
+  const lines = nodes.slice(0, OUTLINE_LIMITS.siblings).flatMap((node) => {
     const data = Object.entries(node.data).map(([key, value]) => `${key}=${value}`).join(" ");
     const line = [
-      `${"  ".repeat(depth)}- ${node.role || node.tag}`,
-      node.name ? ` ${JSON.stringify(node.name)}` : "",
+      `${indent}- ${node.role || node.tag}`,
+      node.name ? ` ${JSON.stringify(shorten(node.name))}` : "",
       node.classes.length ? ` .${node.classes.join(".")}` : "",
       data ? ` [${data}]` : "",
       node.states.length ? ` (${node.states.join(", ")})` : "",
       describeValue(node.value),
       ` @${node.rect.x},${node.rect.y} ${node.rect.width}×${node.rect.height}`,
-      node.text && node.text !== node.name ? `: ${node.text}` : "",
+      node.text && node.text !== node.name ? `: ${shorten(node.text)}` : "",
     ].join("");
     return [line, ...outlineLines(node.children, depth + 1)];
   });
+  const hidden = nodes.length - OUTLINE_LIMITS.siblings;
+  return hidden > 0 ? [...lines, `${indent}- … ${hidden} more`] : lines;
 }
 
-/** One indented line per element; form values appear only as their length. */
+const encoder = new TextEncoder();
+
+/** One indented line per element; form values appear only as their length. Cut to `OUTLINE_LIMITS`; a closing line counts what was left out. */
 export function viewOutline(nodes: readonly ViewNode[]): string {
-  return outlineLines(nodes, 0).join("\n");
+  const lines = outlineLines(nodes, 0);
+  let bytes = 0;
+  for (const [index, line] of lines.entries()) {
+    bytes += encoder.encode(line).length + 1;
+    if (index === OUTLINE_LIMITS.lines || bytes > OUTLINE_LIMITS.bytes) return [...lines.slice(0, index), `- … ${lines.length - index} more lines`].join("\n");
+  }
+  return lines.join("\n");
 }
 
 function* walk(nodes: readonly ViewNode[], ancestors: readonly ViewNode[] = []): Generator<{ node: ViewNode; ancestors: readonly ViewNode[] }> {

@@ -125,27 +125,14 @@ Schwärzen, Video, Klickverläufe, Konsolen- und Netzwerkprotokolle; „Meine
 Meldungen“, Bearbeiten nach dem Senden, Antworten, Benachrichtigungen;
 automatische Umsetzung, To-do-Erzeugung, externe Feedback-Dienste.
 
-- [ ] **ER4 – Messung und Grenzen:** Der Schnappschuss wird je Ansicht bei
-      390 × 844 und 1440 × 900 gemessen (Mittel und Maximum in KB, gzip):
-      Kartenverwaltung mit vielen Treffern (die Tabelle rendert über
-      `virtualRows.ts` nur das Fenster plus Überhang), Stapelübersicht mit
-      großem Baum (`DeckTree` rendert alle Zeilen), Lernmodus mit langer
-      Karte und Originallayout, Karteneditor, Zusammenfassung und Mindmap
-      im Editor mit vielen Knoten, Statistik (Diagramme als SVG),
-      Monatskalender der Prüfungen, Heute und ein Einstellungsdialog.
-      Daraus folgen feste Grenzen: Knoten- und Zeichenlimit, lange Listen
-      gekürzt mit Angabe der Gesamtzahl; die Größenprüfung der Tabelle
-      folgt der gemessenen Grenze. Eine
-      Hillclimb-Runde nur bei Ausreißern oder wenn ein Agent auf einem
-      Messsatz aus echten Darstellungsfehlern (Umbruch, abgeschnittener
-      Text, falscher Zustand) die Ursache nicht erkennt; nur dann kommt ein
-      Bild der Boxen dazu. Dazu wird der Einstieg auf Touch-Geräten neu
-      vorgelegt (Kürzel gibt es dort nicht; Vorschlag: schwebender Knopf
-      über Lernmodus und Dialogen), ebenso die Zurück-Geste, die den Modus
-      heute samt Entwurf verlässt. Nachweis: Tabelle mit Mittel und
-      Maximum je Ansicht und die Grenzen in
-      [`test-portfolio.md`](test-portfolio.md), alle Ansichten darunter;
-      Modultests für Kürzung und Limits; Entscheidung zum Touch-Einstieg.
+- [ ] **ER4 – Touch-Einstieg und Zurück-Geste:** Der Einstieg auf
+      Touch-Geräten wird neu vorgelegt (Kürzel gibt es dort nicht;
+      Vorschlag: schwebender Knopf über Lernmodus und Dialogen), ebenso die
+      Zurück-Geste, die den Modus heute samt Entwurf verlässt. Ein Bild der
+      Boxen oder eine Hillclimb-Runde am Schnappschuss kommt nur dazu, wenn
+      ein Agent an echten Meldungen (Umbruch, abgeschnittener Text, falscher
+      Zustand) die Ursache nicht erkennt. Nachweis: Entscheidung per
+      A/B-Aufnahmen bei 390 × 844, E2E für Einstieg und Zurück-Geste.
 
 ## Community-Modus
 
