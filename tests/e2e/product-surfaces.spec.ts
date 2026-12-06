@@ -72,7 +72,6 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     await expect(desktopMenuButton).toHaveClass(/core-action-ghost/);
     await expect(desktopMenuButton).toHaveClass(/!text-core-action/);
     await expect(page.locator('[aria-label="Seiteninhalt"]')).toHaveCSS("padding-left", "24px");
-    await expect(page.locator('[aria-label="Seiteninhalt"]')).toHaveCSS("padding-right", "24px");
     const desktopLayout = await topBar.evaluate((element) => {
       const panel = element.querySelector<HTMLElement>("[data-shell-bar]")!;
       const region = document.querySelector<HTMLElement>('[aria-label="Seiteninhalt"]')!;
@@ -82,7 +81,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
       const targets = Array.from(element.querySelectorAll<HTMLElement>("nav button, [data-navigation-utility]"));
       const utilities = Array.from(element.querySelectorAll<HTMLElement>("[data-navigation-utility]")).map((target) => target.getBoundingClientRect());
       return {
-        scrollbar: region.offsetWidth - region.clientWidth,
+        endInset: Number.parseFloat(getComputedStyle(region).paddingRight) + region.offsetWidth - region.clientWidth,
         panel: { x: panelRect.x, y: panelRect.y, width: panelRect.width, height: panelRect.height },
         navigationCenterOffset: Math.abs(navigationRect.x + navigationRect.width / 2 - (panelRect.x + panelRect.width / 2)),
         utilitiesRightOfNavigation: utilities.every((rect) => rect.x >= navigationRect.right),
@@ -94,7 +93,9 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
         }),
       };
     });
-    expect(desktopLayout.panel).toEqual({ x: 0, y: 0, width: 768 - desktopLayout.scrollbar, height: 55 });
+    // The reserved scrollbar gutter plus the end padding mirror the 24 px start padding.
+    expect(desktopLayout.endInset).toBe(24);
+    expect(desktopLayout.panel).toEqual({ x: 0, y: 0, width: 768, height: 55 });
     expect(desktopLayout.navigationCenterOffset).toBeLessThan(1);
     expect(desktopLayout.utilitiesRightOfNavigation).toBe(true);
     expect(desktopLayout.utilitiesInOneRow).toBe(true);

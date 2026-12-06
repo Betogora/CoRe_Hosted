@@ -363,7 +363,7 @@ function AppContent() {
             onResetSimulation={() => clock.changeSimulationOffset(0)} back={shellBack} scrollRegionRef={screenRegionRef}
           />
 
-          <section ref={screenRegionRef} className="core-screen-region min-w-0 overflow-x-clip px-4 pb-24 pt-2 outline-none sm:px-6 md:relative md:col-start-1 md:row-span-2 md:row-start-1 md:overflow-x-hidden md:overflow-y-auto md:pb-10 md:pt-[calc(var(--shell-height,3.5rem)+1.25rem)] md:scroll-pt-[var(--shell-height,3.5rem)]" tabIndex={-1} aria-label="Seiteninhalt">
+          <section ref={screenRegionRef} className="core-screen-region min-w-0 overflow-x-clip px-4 pb-24 pt-2 outline-none sm:px-6 md:[@media(pointer:fine)]:pr-[calc(1.5rem-var(--core-scrollbar-size))] md:[@media(pointer:fine)]:[scrollbar-gutter:stable] md:relative md:col-start-1 md:row-span-2 md:row-start-1 md:overflow-x-hidden md:overflow-y-auto md:pb-10 md:pt-[calc(var(--shell-height,3.5rem)+1.25rem)] md:scroll-pt-[var(--shell-height,3.5rem)]" tabIndex={-1} aria-label="Seiteninhalt">
             <div className="mx-auto w-full min-w-0 max-w-7xl">
               <ShellBackContext.Provider value={setShellBack}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<ScreenLoadingFallback />}>
                 {studyRequest && !state.decks.some((deck) => deck.id === studyRequest.deckId) ? (
