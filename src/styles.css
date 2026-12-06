@@ -4871,6 +4871,11 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   :root {
     --shell-sticky-top: calc(var(--shell-offset, 0px) - var(--shell-height, 0px) - 1.25rem);
   }
+
+  /* A classic scrollbar narrows the region once a page scrolls and shifts bar and content sideways. */
+  .core-screen-region {
+    scrollbar-width: none;
+  }
 }
 
 /* The global rule only shortens durations; without delays brand and back switch together. */

@@ -137,26 +137,22 @@ function useHiddenOnScrollDown(page: string, headerRefs: React.RefObject<HTMLEle
   return hidden;
 }
 
-const SHELL_PROPERTIES = ["--shell-height", "--shell-offset", "--shell-scrollbar"];
+const SHELL_PROPERTIES = ["--shell-height", "--shell-offset"];
 
 // Sticky page elements, scroll padding and the toast follow the bar through these properties (see styles.css).
-function useShellOffsets(hidden: boolean, headerRefs: React.RefObject<HTMLElement | null>[], scrollRegionRef?: React.RefObject<HTMLElement | null>) {
+function useShellOffsets(hidden: boolean, headerRefs: React.RefObject<HTMLElement | null>[]) {
   React.useEffect(() => {
     const root = document.documentElement;
-    const region = scrollRegionRef?.current ?? null;
     const update = () => {
       const height = Math.max(0, ...headerRefs.map((ref) => ref.current?.offsetHeight ?? 0));
       root.style.setProperty("--shell-height", `${height}px`);
       root.style.setProperty("--shell-offset", hidden ? "0px" : `${height}px`);
-      // The desktop head lies over the content region and leaves its scrollbar uncovered.
-      root.style.setProperty("--shell-scrollbar", `${region ? region.offsetWidth - region.clientWidth : 0}px`);
     };
     const observer = new ResizeObserver(update);
-    // The region's own box also changes with its head-dependent padding; its content wrapper only follows the scrollbar.
-    for (const element of [...headerRefs.map((ref) => ref.current), region?.firstElementChild]) if (element) observer.observe(element);
+    for (const element of headerRefs.map((ref) => ref.current)) if (element) observer.observe(element);
     update();
     return () => observer.disconnect();
-  }, [hidden, headerRefs, scrollRegionRef]);
+  }, [hidden, headerRefs]);
   React.useEffect(() => () => {
     for (const property of SHELL_PROPERTIES) document.documentElement.style.removeProperty(property);
   }, []);
@@ -471,7 +467,7 @@ function CommandBar({ navigationItems, activeView, onNavigate, onCreate, onPrelo
 function TopBar({ back, hidden, instant, headerRef, navigationItems, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onCreate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings, onOpenErratum }: ResponsiveNavigationProps & { headerRef: React.RefObject<HTMLElement | null> }) {
   return (
     // Placed over the scrolling content region (App), so hiding it frees the space instead of leaving an empty row.
-    <header ref={headerRef} className="core-shell-header hidden min-w-0 md:relative md:z-30 md:col-start-1 md:row-start-1 md:mr-[var(--shell-scrollbar,0px)] md:block" data-navigation-layout="top-bar" data-shell-mode={back ? "app" : "hub"} data-shell-hidden={hidden || undefined} data-shell-instant={instant || undefined}>
+    <header ref={headerRef} className="core-shell-header hidden min-w-0 md:relative md:z-30 md:col-start-1 md:row-start-1 md:block" data-navigation-layout="top-bar" data-shell-mode={back ? "app" : "hub"} data-shell-hidden={hidden || undefined} data-shell-instant={instant || undefined}>
       <div className="core-top-bar px-4 sm:px-6" data-shell-bar="true">
         <div className="core-top-bar-row">
           <ShellLead back={back} onNavigate={onNavigate} />
@@ -556,7 +552,7 @@ export function AppNavigation(props: AppNavigationProps) {
   const mobileRef = React.useRef<HTMLDivElement>(null);
   const headerRefs = React.useMemo(() => [desktopRef, mobileRef], []);
   const hidden = useHiddenOnScrollDown(`${props.activeView}:${props.back?.title ?? ""}`, headerRefs, props.scrollRegionRef);
-  useShellOffsets(hidden, headerRefs, props.scrollRegionRef);
+  useShellOffsets(hidden, headerRefs);
   const instant = !useFirstInput();
   const responsiveProps = { ...props, activeView: navigationActiveView, hidden, instant };
   React.useEffect(() => { document.title = documentTitle(props.activeView); }, [props.activeView]);
