@@ -2,6 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { CloseButton, IconButton } from "../ui/actionUi.tsx";
+import { FeedbackButton } from "../ui/FeedbackButton.tsx";
 import { useModalDialog } from "../ui/useModalDialog.ts";
 
 export interface SettingsDialogArea<S extends string> {
@@ -74,6 +75,7 @@ export function SettingsDialogFrame<S extends string>({ title, closeLabel, navig
             </>
           ) : null}
           <h2 id={titleId} className="flex min-w-0 flex-1 items-center gap-3 core-heading-2 text-core-text">{title}</h2>
+          <FeedbackButton />
           <CloseButton ref={initialFocusRef} label={closeLabel} onClick={onClose} />
         </header>
         <div className="flex min-h-0 flex-1">
