@@ -1,6 +1,6 @@
 import React from "react";
 // Pages load lazily; registering stays out of the start graph with them (the shell only reads, in shellActions.ts).
-import { islandMounted, NO_SHELL_ACTIONS, showShellActions, shownShellActions, subscribeShellActions, type ShellAction } from "./shellActions.ts";
+import { ISLAND_QUERY, islandMounted, NO_SHELL_ACTIONS, showShellActions, shownShellActions, subscribeShellActions, type ShellAction } from "./shellActions.ts";
 
 function sameShape(registered: readonly ShellAction[], actions: readonly ShellAction[]) {
   return registered.length === actions.length && registered.every((entry, index) => {
@@ -9,9 +9,6 @@ function sameShape(registered: readonly ShellAction[], actions: readonly ShellAc
       && entry.group === action.group && entry.controls === action.controls && entry.expanded === action.expanded && entry.count?.value === action.count?.value && entry.count?.label === action.count?.label;
   });
 }
-
-// Only the phone header carries the island; from 768 px the page shows its actions itself.
-const ISLAND_QUERY = "(max-width: 47.9375rem)";
 
 function subscribeIsland(listener: () => void) {
   const query = window.matchMedia(ISLAND_QUERY);

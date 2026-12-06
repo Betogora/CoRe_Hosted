@@ -13,7 +13,7 @@ import { IconButton } from "./actionUi.tsx";
 import { useSlidingSelection } from "./coreUi.tsx";
 import { CoreWordmark } from "./CoreWordmark.tsx";
 import { PomodoroPill } from "./PomodoroPill.tsx";
-import { useShownShellActions } from "./shellActions.ts";
+import { ISLAND_QUERY, useShownShellActions } from "./shellActions.ts";
 import { SHELL_REVEAL_EVENT, type ShellBack } from "./shellBack.ts";
 
 type RadixPopover = typeof import("@radix-ui/react-popover");
@@ -50,17 +50,27 @@ function useRadixPopover(scopeRef: React.RefObject<HTMLElement | null>) {
 type IslandParts = typeof import("./IslandActions.tsx");
 let islandParts: IslandParts | null = null;
 
-// Only phones show page actions in the island; their parts load with the first page that has some.
+// The island's action parts stay out of the start graph and load as soon as a phone shows the island.
 function useIslandParts(needed: boolean) {
   const [parts, setParts] = React.useState(islandParts);
   React.useEffect(() => {
     if (parts || !needed) return undefined;
     let active = true;
-    import("./IslandActions.tsx").then((module) => {
-      islandParts = module;
-      if (active) setParts(module);
-    }, () => undefined);
-    return () => { active = false; };
+    const query = window.matchMedia(ISLAND_QUERY);
+    const load = () => {
+      if (!query.matches) return;
+      query.removeEventListener("change", load);
+      import("./IslandActions.tsx").then((module) => {
+        islandParts = module;
+        if (active) setParts(module);
+      }, () => undefined);
+    };
+    query.addEventListener("change", load);
+    load();
+    return () => {
+      active = false;
+      query.removeEventListener("change", load);
+    };
   }, [needed, parts]);
   return parts;
 }
@@ -309,7 +319,7 @@ function SyncUtilityButton({ syncStatus, buttonClass, manualSync, onSyncNow, onO
   );
 }
 
-/** `bar`: the desktop top bar, where pages keep their own actions and sync and menu stand alone. */
+/** `bar`: the desktop top bar, which hosts no page actions. */
 type IslandProps = Pick<AppNavigationProps, "activeView" | "onNavigate" | "onPreloadView" | "manualSync" | "onSyncNow" | "onOpenSyncSettings" | "settingsOpen" | "onOpenSettings" | "onPreloadSettings" | "onOpenErratum"> & { instant: boolean; bar?: boolean };
 
 type NavigationMenuProps = Pick<AppNavigationProps, "activeView" | "onNavigate" | "onPreloadView" | "onOpenSettings" | "onOpenErratum"> & {
@@ -377,12 +387,13 @@ function NavigationMenu({ Popover, activeView, onNavigate, onPreloadView, onOpen
 }
 
 function NavigationIsland({ instant, bar = false, activeView, onNavigate, onPreloadView, settingsOpen, onOpenSettings, onOpenErratum, ...syncProps }: IslandProps) {
-  const actions = useShownShellActions();
+  const parts = useIslandParts(!bar);
+  // A failed load leaves the actions with their pages.
+  const actions = useShownShellActions(Boolean(parts));
   const syncStatus = useWorkspaceValue((snapshot) => snapshot.syncStatus);
   const menuTargetActive = settingsOpen || activeView === "statistik" || activeView === "hilfe";
   const menuButtonRef = React.useRef<HTMLButtonElement>(null);
   const popover = useRadixPopover(menuButtonRef);
-  const parts = useIslandParts(!bar && actions.length > 0);
   const buttonClass = bar ? "size-button shrink-0 rounded-control" : "core-island-button";
   const menuButton = (
     <IconButton

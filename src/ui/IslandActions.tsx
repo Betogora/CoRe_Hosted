@@ -30,7 +30,7 @@ function IslandAction({ action }: { action: ShellAction }) {
 // The focused page action, so its replacement in the other part of the island can take the focus over.
 let focusedAction: string | null = null;
 
-/** Slides between its content's width and none; on the way out the last content fades with its space instead of vanishing at once. */
+// On the way out the last content stays and fades with its space instead of vanishing at once.
 function IslandSlide<Content>({ content, instant, className, children }: { content: Content | null; instant: boolean; className: string; children: (content: Content) => React.ReactNode }) {
   const [shown, setShown] = React.useState(content);
   if (content !== null && content !== shown) setShown(content);
@@ -79,7 +79,6 @@ function IslandChoice({ actions }: { actions: readonly ShellAction[] }) {
   );
 }
 
-/** The page's main action, or its choice of views, beside the island. */
 export function IslandLead({ actions, instant }: { actions: readonly ShellAction[]; instant: boolean }) {
   const leads = React.useMemo(() => {
     const lead = actions.filter((action) => action.lead);
@@ -88,7 +87,6 @@ export function IslandLead({ actions, instant }: { actions: readonly ShellAction
   return <IslandSlide content={leads} instant={instant} className="core-island-lead-slot">{(shown) => shown[0].group ? <IslandChoice actions={shown} /> : <IslandAction action={shown[0]} />}</IslandSlide>;
 }
 
-/** The page's other actions inside the island, before sync and menu. */
 export function IslandOthers({ actions, instant }: { actions: readonly ShellAction[]; instant: boolean }) {
   const others = React.useMemo(() => {
     const rest = actions.filter((action) => !action.lead);

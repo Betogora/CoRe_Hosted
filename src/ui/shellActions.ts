@@ -7,7 +7,6 @@ export interface ShellAction {
   icon: LucideIcon;
   onSelect: () => void;
   disabled?: boolean;
-  /** The page's main action: the island sets it apart and shows its label. */
   lead?: boolean;
   /** Toggle state, shown in the button's form; absent for plain actions. */
   pressed?: boolean;
@@ -24,8 +23,11 @@ export const NO_SHELL_ACTIONS: readonly ShellAction[] = [];
 let shownActions = NO_SHELL_ACTIONS;
 const listeners = new Set<() => void>();
 
-// Mounted islands; without one (product previews, tests) pages keep their actions.
+// Islands ready to show actions; without one (product previews, tests, a failed load) pages keep their actions.
 let islands = 0;
+
+// Only the phone header carries the island; from 768 px the page shows its actions itself.
+export const ISLAND_QUERY = "(max-width: 47.9375rem)";
 
 function notify() {
   for (const listener of listeners) listener();
@@ -44,15 +46,16 @@ export function subscribeShellActions(listener: () => void) {
 export const shownShellActions = () => shownActions;
 export const islandMounted = () => islands > 0;
 
-/** The mounted page's actions, for the navigation island, which hosts them while it is mounted. */
-export function useShownShellActions() {
+/** The mounted page's actions, for the navigation island; pages hand them over only while one is `hosting`. */
+export function useShownShellActions(hosting: boolean) {
   React.useLayoutEffect(() => {
+    if (!hosting) return undefined;
     islands += 1;
     notify();
     return () => {
       islands -= 1;
       notify();
     };
-  }, []);
+  }, [hosting]);
   return React.useSyncExternalStore(subscribeShellActions, shownShellActions, () => NO_SHELL_ACTIONS);
 }

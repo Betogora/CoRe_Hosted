@@ -828,6 +828,13 @@ test("[Vertrag: Navigation] auf dem Telefon trägt die Insel die Aktionen des Ta
   await expect(float.locator(".core-island-slide[data-open]")).toHaveCount(0);
 });
 
+test("[Vertrag: Navigation] scheitert das Nachladen der Insel, behalten die Seiten ihre Aktionen", async ({ page }) => {
+  await page.route("**/IslandActions*", (route) => route.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pruefungen");
+  await expect(page.getByRole("region", { name: "Seiteninhalt", exact: true }).getByRole("button", { name: "Prüfung hinzufügen", exact: true })).toBeVisible();
+});
+
 test("[Vertrag: Navigation] die Marke der Kommandoleiste folgt dem aktiven Ziel auch nach dem Nachladen des Erstellen-Menüs", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto("/lernen");
