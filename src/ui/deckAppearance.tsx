@@ -32,7 +32,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { DECK_ICON_KEYS, normalizeDeckAppearance } from "../coreModel.ts";
+import { DECK_ICON_KEYS, normalizeDeckAppearance } from "../deckAppearanceModel.ts";
 import type { Deck, DeckAppearance } from "../coreTypes.ts";
 
 const iconByKey: Record<string, LucideIcon> = {

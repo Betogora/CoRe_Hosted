@@ -5,10 +5,7 @@ import { DEFAULT_EASY_DAYS } from "./easyDays.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import {
   clearCloudAuthRedirectParams,
-  createCloudProfile,
   createCloudAuthRedirectUrl,
-  createPendingCloudProfile,
-  createProfileRow,
   formatCloudAuthError,
   getCloudUser,
   getCloudWorkspaceUser,
@@ -21,6 +18,7 @@ import {
   signUpCloudAccount,
   updateCloudPassword,
 } from "./cloudAuth.ts";
+import { createCloudProfile, createPendingCloudProfile, createProfileRow } from "./cloudProfile.ts";
 
 const user = {
   id: "00000000-0000-4000-8000-000000000001",

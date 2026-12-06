@@ -63,8 +63,9 @@ scope and gates.
 
 ## Repository Boundaries
 
-- `src/App.tsx` is the app shell and orchestrates the current UI screens.
-  Product UI lives in `src/screens/`; domain logic belongs in focused modules
+- `src/App.tsx` covers sign-in and loading; the lazily loaded
+  `src/WorkspaceShell.tsx` is the app shell and orchestrates the current UI
+  screens. Product UI lives in `src/screens/`; domain logic belongs in focused modules
   rather than React callers.
 - Before adding product UI, inspect `src/ui/README.md` for available theme,
   action, feedback, structure, form, progress, and specialized modules. Reuse

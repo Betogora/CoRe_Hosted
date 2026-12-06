@@ -41,8 +41,8 @@ test("Regel 1: Screens und UI importieren Persistenz nur als Typ", () => {
     "src/screens/Liste.test.tsx": 'import { pushCards } from "../syncEngine.ts";',
   });
   assert.deepEqual(violations, [
-    "src/screens/Liste.tsx: Regel „1 Persistenz nicht in UI“ – importiert src/syncEngine.ts als Wert; Daten und Befehle über App.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`.",
-    "src/ui/Ablage.tsx: Regel „1 Persistenz nicht in UI“ – importiert src/indexedDbStore.ts als Wert; Daten und Befehle über App.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`.",
+    "src/screens/Liste.tsx: Regel „1 Persistenz nicht in UI“ – importiert src/syncEngine.ts als Wert; Daten und Befehle über WorkspaceShell.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`.",
+    "src/ui/Ablage.tsx: Regel „1 Persistenz nicht in UI“ – importiert src/indexedDbStore.ts als Wert; Daten und Befehle über WorkspaceShell.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`.",
   ]);
 });
 

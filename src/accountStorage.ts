@@ -1,8 +1,6 @@
-import * as v from "valibot";
-
 const ACCOUNT_STORAGE_PREFIX = "core.accountState.v2";
 const SYNC_DEVICE_KEY = "core.syncDevice.v2";
-const deviceIdSchema = v.pipe(v.string(), v.regex(/^device_[A-Za-z0-9_-]+$/));
+const deviceIdPattern = /^device_[A-Za-z0-9_-]+$/;
 
 function getStorage(storage: any = null) {
   if (storage) return storage;
@@ -33,7 +31,7 @@ export function createAccountStorage(userId: any, storage: any = null) {
 export function getOrCreateSyncDeviceId(storage: any = null) {
   const resolvedStorage = getStorage(storage);
   const existing = resolvedStorage.getItem(SYNC_DEVICE_KEY);
-  if (v.safeParse(deviceIdSchema, existing).success) return existing;
+  if (typeof existing === "string" && deviceIdPattern.test(existing)) return existing;
   const id = typeof crypto !== "undefined" && crypto.randomUUID
     ? `device_${crypto.randomUUID()}`
     : `device_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;

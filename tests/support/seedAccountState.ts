@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { saveCloudProfile } from "../../src/cloudAuth.ts";
+import { saveCloudProfile } from "../../src/cloudProfile.ts";
 import { createCloudStateRows } from "../../src/cloudRepository.ts";
 
 const DELETE_ORDER = ["media_files", "review_events", "card_variants", "cards", "note_sources", "notes", "note_type_sources", "decks"] as const;

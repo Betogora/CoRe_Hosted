@@ -4,7 +4,8 @@ import { CalendarRange, Download, FolderPlus, Layers, RefreshCw, Settings, Spark
 import type { DeckSettingsSection } from "../appNavigation.ts";
 import type { DeckSettingsSaveScope, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
 import { CARD_VARIANT_BATCH_LIMIT } from "../cardVariantBatch.ts";
-import { createDefaultDeckSettings, normalizeDeckAppearance } from "../coreModel.ts";
+import { createDefaultDeckSettings } from "../coreModel.ts";
+import { normalizeDeckAppearance } from "../deckAppearanceModel.ts";
 import { createDeckLibraryModel } from "../libraryModel.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { ActionButton } from "../ui/actionUi.tsx";

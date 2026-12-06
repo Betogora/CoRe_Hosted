@@ -55,6 +55,9 @@ export function allowsBrowserAutomaticPreloading(): boolean {
   });
 }
 
+/** Chunk of the signed-in app; it loads with every signed-in start, so feature chunks are measured on top of it. */
+export const WORKSPACE_SHELL_CHUNK = "WorkspaceShell";
+
 /** Element in `index.html` where the build lists each feature chunk's files (`vite.config.ts`). */
 export const FEATURE_CHUNKS_ELEMENT_ID = "core-feature-chunks";
 

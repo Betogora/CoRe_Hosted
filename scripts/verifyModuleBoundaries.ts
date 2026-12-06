@@ -28,11 +28,11 @@ const IMPORT_RULES: readonly ImportRule[] = [
       || /^src\/indexedDb[^/]*\.ts$/.test(target)
       || target.startsWith("@supabase/"),
     typeImportsAllowed: true,
-    remedy: "Daten und Befehle über App.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`",
+    remedy: "Daten und Befehle über WorkspaceShell.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`",
   },
   {
     id: "2 APKG-Interna privat",
-    appliesTo: (file) => (inUiLayer(file) || file === "src/App.tsx") && !isTest(file),
+    appliesTo: (file) => (inUiLayer(file) || file === "src/App.tsx" || file === "src/WorkspaceShell.tsx") && !isTest(file),
     forbids: (target) =>
       /^src\/(?:apkgImportWorker|apkgImportWorkerProtocol|apkgImportInternal|zipReader|sqliteReader)\.ts$/.test(target),
     typeImportsAllowed: false,
@@ -76,7 +76,8 @@ const IMPORT_EXCEPTIONS: readonly ImportException[] = [];
 
 /** Obergrenzen, die nur sinken dürfen: Istwert darüber oder darunter bricht ab. */
 const MODULE_LIMITS: readonly ModuleLimit[] = [
-  { file: "src/App.tsx", measure: "Zeilen", max: 502 },
+  { file: "src/App.tsx", measure: "Zeilen", max: 80 },
+  { file: "src/WorkspaceShell.tsx", measure: "Zeilen", max: 447 },
   { file: "src/appScreenProps.ts", measure: "Zeilen", max: 171 },
   { file: "src/screens/DecksScreen.tsx", measure: "Zeilen", max: 717 },
   { file: "src/cloudRepository.ts", measure: "Zeilen", max: 404 },

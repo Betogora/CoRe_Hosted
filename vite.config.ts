@@ -3,13 +3,14 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, searchForWorkspaceRoot, type HtmlTagDescriptor, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { FEATURE_CHUNKS_ELEMENT_ID } from "./src/appFeaturePreload.ts";
+import { FEATURE_CHUNKS_ELEMENT_ID, WORKSPACE_SHELL_CHUNK } from "./src/appFeaturePreload.ts";
 
 const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
 export function manualChunkForModule(moduleId = "") {
   const id = String(moduleId).replaceAll("\\", "/");
   if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react-vendor";
+  if (id.includes("/node_modules/@supabase/storage-js/")) return undefined;
   if (id.includes("/node_modules/@supabase/")) return "supabase-vendor";
   if (id.includes("/node_modules/ts-fsrs/")) return "scheduler-vendor";
   if (id.includes("/node_modules/xss/")) return "html-safety-vendor";
@@ -86,13 +87,17 @@ export function featureChunkMap(bundle: Record<string, FeatureChunk>) {
   };
   const dynamicImportsOf = (files: Iterable<string>) => [...files].flatMap((file) => chunks.get(file)?.dynamicImports ?? []);
   const start = closure([...chunks.values()].filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName));
+  const shell = [...chunks.values()].find((chunk) => chunk.name === WORKSPACE_SHELL_CHUNK)?.fileName;
+  const signedIn = shell ? closure([shell], new Set(start)) : start;
   return Object.fromEntries([...new Set(dynamicImportsOf(start))].filter((file) => !start.has(file)).map((file) => {
-    // The start graph is loaded already; walking into it would add every screen it imports dynamically.
-    const own = [...closure([file], new Set(start))].filter((ownFile) => !start.has(ownFile));
-    const loaded = new Set([...start, ...own]);
+    // The start graph, and for a screen the shell, is loaded already; walking into it would add every screen it imports dynamically.
+    const baseline = file === shell ? start : signedIn;
+    const own = [...closure([file], new Set(baseline))].filter((ownFile) => !baseline.has(ownFile));
+    const loaded = new Set([...baseline, ...own]);
     return [chunks.get(file)?.name ?? file, {
       files: own,
-      parts: [...closure(dynamicImportsOf(own), new Set(loaded))].filter((part) => !loaded.has(part) && (chunks.get(part)?.code?.length ?? 0) <= FEATURE_PART_MAX_BYTES),
+      // The shell's dynamic imports are whole features and modules used on demand, not sub-areas of one screen.
+      parts: file === shell ? [] : [...closure(dynamicImportsOf(own), new Set(loaded))].filter((part) => !loaded.has(part) && (chunks.get(part)?.code?.length ?? 0) <= FEATURE_PART_MAX_BYTES),
     }];
   }));
 }
@@ -195,8 +200,13 @@ export default defineConfig({
   },
   plugins: [react(), preloadSessionClient(), listFeatureChunks(), listBuildAssets(), serveBuiltDocs(), localAiRoutes()],
   resolve: {
-    // CoRe uses no Realtime channels; the stub keeps the WebSocket client (about 15 KiB gzip) out of the start graph.
-    alias: [{ find: /^@supabase\/realtime-js$/, replacement: fileURLToPath(new URL("./src/supabaseRealtimeStub.ts", import.meta.url)) }],
+    // CoRe uses no Realtime channels and no Edge Functions, and Storage only for media; the stubs keep the WebSocket
+    // client (about 15 KiB gzip), the functions client and the storage client out of the start graph.
+    alias: [
+      { find: /^@supabase\/realtime-js$/, replacement: fileURLToPath(new URL("./src/supabaseRealtimeStub.ts", import.meta.url)) },
+      { find: /^@supabase\/functions-js$/, replacement: fileURLToPath(new URL("./src/supabaseFunctionsStub.ts", import.meta.url)) },
+      { find: /^@supabase\/storage-js$/, replacement: fileURLToPath(new URL("./src/supabaseStorageStub.ts", import.meta.url)) },
+    ],
   },
   worker: {
     format: "es",

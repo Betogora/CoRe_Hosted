@@ -1,9 +1,7 @@
 export {
-  DECK_ICON_KEYS,
   REVIEW_RATINGS,
   createDefaultDeckSettings,
   makeId,
-  normalizeDeckAppearance,
   stableContentHash,
 } from "./coreModel/coreValues.ts";
 export {

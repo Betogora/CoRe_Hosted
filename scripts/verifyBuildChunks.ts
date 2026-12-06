@@ -2,10 +2,12 @@ import { readFile, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
+import { WORKSPACE_SHELL_CHUNK } from "../src/appFeaturePreload.ts";
 
 export const DEFAULT_MAX_CHUNK_BYTES = 500_000;
-export const DEFAULT_INITIAL_GZIP_BYTES = 265 * 1024;
-export const TARGET_INITIAL_GZIP_BYTES = 250 * 1024;
+export const DEFAULT_INITIAL_GZIP_BYTES = 140 * 1024;
+export const TARGET_INITIAL_GZIP_BYTES = 130 * 1024;
+export const DEFAULT_SIGNED_IN_GZIP_BYTES = 275 * 1024;
 export const DEFAULT_LAZY_ROUTE_GZIP_BYTES = 200 * 1024;
 export const DEFAULT_WORKER_GZIP_BYTES = 525 * 1024;
 
@@ -34,6 +36,9 @@ export function readModulePreloads(html: string): string[] {
   return [...html.matchAll(/<link\b[^>]*rel="modulepreload"[^>]*href="\/?([^"]+)"/g)].map((match) => match[1]);
 }
 
+/** A stored session loads these right after the start graph; the screens load on top of them. */
+const SIGNED_IN_START_CHUNKS = [WORKSPACE_SHELL_CHUNK, "authenticatedWorkspaceBoot"];
+
 export function collectCompressedBudgetGroups(manifest: ViteManifest = {}, preloadedFiles: string[] = []) {
   const entries = Object.entries(manifest);
   const preloaded = new Set(preloadedFiles);
@@ -41,27 +46,36 @@ export function collectCompressedBudgetGroups(manifest: ViteManifest = {}, prelo
   const initialGraphKeys = new Set(initialKeys.flatMap((key) => [...manifestGraph(manifest, key)]));
   const filesForKeys = (keys: Iterable<string>) => [...new Set([...keys].map((key) => manifest[key]?.file).filter((file): file is string => Boolean(file && /\.m?js$/i.test(file))))].sort();
   const initial = filesForKeys(initialGraphKeys);
+  const signedInKeys = entries.filter(([, entry]) => entry.isDynamicEntry && SIGNED_IN_START_CHUNKS.includes(entry.name ?? "")).map(([key]) => key);
+  const signedInGraphKeys = new Set(initialGraphKeys);
+  for (const key of signedInKeys) manifestGraph(manifest, key, signedInGraphKeys);
+  const signedIn = filesForKeys(signedInGraphKeys);
   const lazyRoutes = Object.fromEntries(entries
     .filter(([, entry]) => entry.isDynamicEntry)
-    .map(([key, entry]) => [entry.name ?? key, filesForKeys([...manifestGraph(manifest, key)].filter((dependencyKey) => !initialGraphKeys.has(dependencyKey)))]));
+    .map(([key, entry]) => {
+      const baseline = signedInKeys.includes(key) ? initialGraphKeys : signedInGraphKeys;
+      return [entry.name ?? key, filesForKeys([...manifestGraph(manifest, key)].filter((dependencyKey) => !baseline.has(dependencyKey)))];
+    }));
   const workers = [...new Set(entries
     .filter(([key, entry]) => /worker/i.test(key) || /worker/i.test(entry.file) || /worker/i.test(entry.src ?? ""))
     .map(([, entry]) => entry.file)
     .filter((file) => /\.m?js$/i.test(file)))].sort();
-  return { initial, lazyRoutes, workers };
+  return { initial, signedIn, lazyRoutes, workers };
 }
 
 export function findCompressedBudgetViolations(
   manifest: ViteManifest,
   gzipSizeByFile: Record<string, number>,
-  budgets = { initial: DEFAULT_INITIAL_GZIP_BYTES, lazyRoute: DEFAULT_LAZY_ROUTE_GZIP_BYTES, worker: DEFAULT_WORKER_GZIP_BYTES },
+  budgets = { initial: DEFAULT_INITIAL_GZIP_BYTES, signedIn: DEFAULT_SIGNED_IN_GZIP_BYTES, lazyRoute: DEFAULT_LAZY_ROUTE_GZIP_BYTES, worker: DEFAULT_WORKER_GZIP_BYTES },
   preloadedFiles: string[] = [],
 ) {
   const groups = collectCompressedBudgetGroups(manifest, preloadedFiles);
   const total = (files: string[]) => files.reduce((sum, file) => sum + Number(gzipSizeByFile[file] ?? 0), 0);
-  const violations: Array<{ kind: "initial" | "lazy-route" | "worker"; name: string; bytes: number; maxBytes: number }> = [];
+  const violations: Array<{ kind: "initial" | "signed-in" | "lazy-route" | "worker"; name: string; bytes: number; maxBytes: number }> = [];
   const initialBytes = total(groups.initial);
   if (initialBytes > budgets.initial) violations.push({ kind: "initial", name: "initialer Importgraph", bytes: initialBytes, maxBytes: budgets.initial });
+  const signedInBytes = total(groups.signedIn);
+  if (signedInBytes > budgets.signedIn) violations.push({ kind: "signed-in", name: "angemeldeter Start", bytes: signedInBytes, maxBytes: budgets.signedIn });
   for (const [name, files] of Object.entries(groups.lazyRoutes)) {
     const bytes = total(files);
     if (bytes > budgets.lazyRoute) violations.push({ kind: "lazy-route", name, bytes, maxBytes: budgets.lazyRoute });
@@ -96,7 +110,7 @@ export async function verifyBuildChunks({ distDirectory = "dist", maxBytes = DEF
   const files = collectBudgetedJavaScriptFiles(manifest);
   const preloadedFiles = readModulePreloads(await readFile(path.join(distDirectory, "index.html"), "utf8"));
   const compressedGroups = collectCompressedBudgetGroups(manifest, preloadedFiles);
-  const compressedFiles = [...new Set([...compressedGroups.initial, ...Object.values(compressedGroups.lazyRoutes).flat(), ...compressedGroups.workers])];
+  const compressedFiles = [...new Set([...compressedGroups.signedIn, ...Object.values(compressedGroups.lazyRoutes).flat(), ...compressedGroups.workers])];
   const sizeByFile = Object.fromEntries(
     await Promise.all(
       files.map(async (file) => {
@@ -120,6 +134,7 @@ export async function verifyBuildChunks({ distDirectory = "dist", maxBytes = DEF
   const largest = files.map((file) => ({ file, bytes: sizeByFile[file] })).sort((left, right) => right.bytes - left.bytes)[0];
   const compressedSummary = {
     initialBytes: compressedGroups.initial.reduce((sum, file) => sum + Number(gzipSizeByFile[file] ?? 0), 0),
+    signedInBytes: compressedGroups.signedIn.reduce((sum, file) => sum + Number(gzipSizeByFile[file] ?? 0), 0),
     largestLazyRouteBytes: Math.max(0, ...Object.values(compressedGroups.lazyRoutes)
       .map((files) => files.reduce((sum, file) => sum + Number(gzipSizeByFile[file] ?? 0), 0))),
   };
@@ -132,7 +147,8 @@ async function main() {
   const initial = `${(result.compressedSummary.initialBytes / 1024).toFixed(1)} KiB gzip`;
   const target = result.compressedSummary.initialBytes <= TARGET_INITIAL_GZIP_BYTES ? "Ziel eingehalten" : "unter hartem Maximum";
   const largestLazyRoute = `${(result.compressedSummary.largestLazyRouteBytes / 1024).toFixed(1)} KiB gzip`;
-  console.log(`Build-Chunk-Budget eingehalten: ${result.files.length} Chunks, Initialgraph ${initial} (${target}), größter Lazy-Graph ${largestLazyRoute}, größter Chunk ${largest}.`);
+  const signedIn = `${(result.compressedSummary.signedInBytes / 1024).toFixed(1)} KiB gzip`;
+  console.log(`Build-Chunk-Budget eingehalten: ${result.files.length} Chunks, Initialgraph ${initial} (${target}), angemeldeter Start ${signedIn}, größter Lazy-Graph ${largestLazyRoute}, größter Chunk ${largest}.`);
 }
 
 const entryPoint = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : "";

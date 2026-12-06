@@ -77,3 +77,19 @@ test("die Chunkliste nennt je Bildschirm seine Dateien außerhalb des Startgraph
     LearnScreen: { files: ["Learn.js", "shared.js"], parts: [] },
   });
 });
+
+test("die Chunkliste misst Bildschirme auf der Arbeitsbereich-Shell, die Shell auf dem Startgraphen", () => {
+  const chunk = (fileName: string, extra: Record<string, unknown> = {}) => ({ type: "chunk", fileName, code: "x", ...extra });
+  const bundle = {
+    "index.js": chunk("index.js", { isEntry: true, dynamicImports: ["Shell.js", "Decks.js"] }),
+    "Shell.js": chunk("Shell.js", { name: "WorkspaceShell", imports: ["index.js", "model.js"], dynamicImports: ["media.js"] }),
+    "model.js": chunk("model.js"),
+    "media.js": chunk("media.js"),
+    "Decks.js": chunk("Decks.js", { name: "DecksScreen", imports: ["model.js", "table.js"] }),
+    "table.js": chunk("table.js"),
+  };
+  assert.deepEqual(featureChunkMap(bundle), {
+    WorkspaceShell: { files: ["Shell.js", "model.js"], parts: [] },
+    DecksScreen: { files: ["Decks.js", "table.js"], parts: [] },
+  });
+});

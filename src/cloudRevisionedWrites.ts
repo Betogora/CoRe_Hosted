@@ -1,4 +1,4 @@
-import { createProfilePatchRow, createProfileRow } from "./cloudAuth.ts";
+import { createProfilePatchRow, createProfileRow } from "./cloudProfile.ts";
 import type { Card, CardVariant, ReviewEvent } from "./coreTypes.ts";
 import {
   cardFromRow,

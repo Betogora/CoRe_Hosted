@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { normalizeDeckAppearance } from "../coreModel.ts";
+import { normalizeDeckAppearance } from "../deckAppearanceModel.ts";
 import { DECK_ICON_PICKER_KEYS, DeckAppearanceIcon, deckIconOptions } from "./deckAppearance.tsx";
 
 test("deck appearance uses the selected color for icon and a borderless translucent tile surface", () => {

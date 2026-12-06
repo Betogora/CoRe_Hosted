@@ -22,7 +22,8 @@
     "src/coreTypes.ts"
   ],
   "ignoreDependencies": [
-    "supabase"
+    "supabase",
+    "@supabase/storage-js"
   ],
   "ignoreExportsUsedInFile": true,
   "playwright": false

@@ -1,5 +1,6 @@
 import { normalizeLearningProfileSource, normalizeLearningSettings, type LearningSettingsInput } from "../deckSettings.ts";
 import type { CoreMode, DeckAppearance, DeckSettings, DeckSource, ReviewRating, VariantQualityStatus } from "../coreTypes.ts";
+import { normalizeDeckAppearance } from "../deckAppearanceModel.ts";
 
 interface DeckSettingsInput extends LearningSettingsInput {
   appearance?: Partial<DeckAppearance>;
@@ -10,42 +11,6 @@ interface DeckSettingsInput extends LearningSettingsInput {
 export const CORE_DECK_SOURCES = ["anki-apkg", "manual"] as const satisfies readonly DeckSource[];
 
 const CORE_MODES = ["on", "off"] as const satisfies readonly CoreMode[];
-export const DECK_ICON_KEYS = [
-  "book-open",
-  "folder",
-  "graduation-cap",
-  "notebook",
-  "pencil",
-  "pen-line",
-  "braces",
-  "terminal",
-  "music",
-  "gift",
-  "scissors",
-  "palette",
-  "stethoscope",
-  "asterisk",
-  "flower",
-  "briefcase",
-  "chart-column",
-  "circle",
-  "dumbbell",
-  "scale",
-  "microscope",
-  "plane",
-  "globe",
-  "wrench",
-  "flask",
-  "brain",
-  "heart",
-  "shopping-bag",
-  "badge-dollar",
-  "school",
-];
-const DEFAULT_DECK_APPEARANCE = {
-  iconKey: "book-open",
-  iconColor: "#6f7e9e",
-};
 export const VARIANT_STATUSES = ["draft", "active", "rejected", "flagged", "disabled"] as const satisfies readonly VariantQualityStatus[];
 export const REVIEW_RATINGS = ["again", "hard", "good", "easy"] as const satisfies readonly ReviewRating[];
 
@@ -67,21 +32,6 @@ export function stableContentHash(value: unknown, prefix = "hash"): string {
   }
 
   return `${prefix}_${(hash >>> 0).toString(16).padStart(8, "0")}`;
-}
-
-const deckIconColorPattern = /^#[0-9a-f]{6}$/i;
-
-export function normalizeDeckAppearance(appearance: Partial<DeckAppearance> = {}): DeckAppearance {
-  const requestedIconKey = appearance.iconKey;
-  const iconKey = typeof requestedIconKey === "string" && DECK_ICON_KEYS.includes(requestedIconKey as typeof DECK_ICON_KEYS[number])
-    ? requestedIconKey
-    : DEFAULT_DECK_APPEARANCE.iconKey;
-  const iconColor = String(appearance?.iconColor ?? "").trim();
-
-  return {
-    iconKey,
-    iconColor: deckIconColorPattern.test(iconColor) ? iconColor.toLowerCase() : DEFAULT_DECK_APPEARANCE.iconColor,
-  };
 }
 
 export function createDefaultDeckSettings(settings: DeckSettingsInput = {}): DeckSettings {

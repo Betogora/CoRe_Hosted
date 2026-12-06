@@ -148,7 +148,8 @@ Zielwerte:
 | Erste Seite eines 100k-Stapels und Lernstart | p75 ≤ 1 s, p95 ≤ 2 s |
 | Review lokal dauerhaft gespeichert | p95 ≤ 250 ms |
 | Normaler Delta-Sync | p75 ≤ 2 s, p95 ≤ 5 s, nie startblockierend |
-| Initiales JavaScript (gzip) | Ziel ≤ 250 KiB, Grenze 265 KiB |
+| Initiales JavaScript bis zur Anmeldung (gzip) | Ziel ≤ 130 KiB, Grenze 140 KiB |
+| Angemeldeter Start mit App-Shell und Arbeitsbereichsstart (gzip) | Grenze 275 KiB |
 | Normaler Feature-Tab (gzip) | Ziel ≤ 150 KiB, Grenze 200 KiB |
 | Statistik-Tab (gzip) | Ziel ≤ 175 KiB, Grenze 200 KiB; die Diagrammbibliothek macht rund 80 % aus. Radix und Floating UI (rund 23 KiB) zählen rechnerisch mit, lädt aber schon die App-Shell, sobald ihre Navigation einhängt |
 | Bootstrapdaten | < 200 KiB komprimiert, ohne Kartenkörper oder Medien |
@@ -156,8 +157,8 @@ Zielwerte:
 
 Geprüft werden sie so:
 
-- Der Production-Build erzwingt die Bundle-Grenzen (265 KiB gzip initial, 200 KiB
-  je Lazy-Feature) bei jedem `gate:push`.
+- Der Production-Build erzwingt die Bundle-Grenzen (140 KiB gzip initial, 275 KiB
+  angemeldeter Start, 200 KiB je Lazy-Feature darüber) bei jedem `gate:push`.
 - `npm run performance:measure:local` startet lokales Supabase, baut die
   E2E-Production-App und misst je zehn gedrosselte Läufe (Chromium, etwa 1,6 Mbit/s,
   150 ms RTT, vierfache CPU-Verlangsamung) für wiederkehrenden Browser, frischen

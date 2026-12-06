@@ -1,9 +1,4 @@
-import * as v from "valibot";
-import type { CloudClient } from "./cloudQueries.ts";
-import type { Tables } from "./database.types.ts";
-import { withGlobalSchedulerPreferences } from "./deckSettings.ts";
-import type { ProfilePatch } from "./profileIntegrity.ts";
-import { normalizeUiPreferences } from "./uiPreferences.ts";
+import type { ProfilesTable } from "./cloudProfile.ts";
 
 const SESSION_MISSING_CODES = new Set(["AuthSessionMissingError", "session_not_found"]);
 
@@ -23,15 +18,13 @@ interface CloudAuthHistory {
   replaceState(data: unknown, unused: string, url?: string | URL | null): void;
 }
 
-type ProfileRow = Tables<"profiles">;
-
-interface CloudAuthUser {
+export interface CloudAuthUser {
   id: string;
   email?: string | null;
   created_at?: string;
 }
 
-interface ProfileFields {
+export interface ProfileFields {
   userId?: string;
   email?: string | null;
   displayName?: string;
@@ -48,7 +41,7 @@ interface AuthAnswer<Data> {
 }
 
 /** `from` stays `unknown` for the same reason as in `CloudClient` (cloudQueries.ts). */
-interface UserClient<User extends CloudAuthUser> {
+export interface UserClient<User extends CloudAuthUser> {
   auth: {
     getUser(): PromiseLike<AuthAnswer<{ user: User | null }>>;
     getSession?(): PromiseLike<AuthAnswer<{ session: { user: User } | null }>>;
@@ -63,52 +56,12 @@ interface AuthClient<Auth> {
 
 type RedirectOptions = { emailRedirectTo?: string };
 
-interface ProfileQuery {
-  eq(column: string, value: string): ProfileQuery;
-  gt(column: string, value: string): ProfileQuery;
-  maybeSingle(): PromiseLike<{ data: unknown; error: unknown }>;
-}
-
-interface ProfilesTable {
-  select(columns: string): ProfileQuery;
-  upsert(row: object, options: { onConflict: string; ignoreDuplicates?: boolean }): PromiseLike<{ error: unknown }> & {
-    select(columns: string): { single(): PromiseLike<{ data: unknown; error: unknown }> };
-  };
-}
-const profileRowSchema = v.looseObject({
-  id: v.string(),
-  email: v.optional(v.string()),
-  display_name: v.optional(v.string()),
-  timezone: v.optional(v.string()),
-  onboarding_complete: v.optional(v.boolean()),
-  scheduler_preferences: v.optional(v.record(v.string(), v.unknown())),
-  ui_preferences: v.optional(v.record(v.string(), v.unknown())),
-  created_at: v.optional(v.string()),
-  updated_at: v.optional(v.string()),
-});
-
-function validateProfileRow(input: unknown): ProfileRow {
-  const result = v.safeParse(profileRowSchema, input);
-  if (!result.success) throw new Error("Cloud-Profildaten hatten ein ungültiges Format.");
-  return result.output as ProfileRow;
-}
-
-function nowIso() {
+export function nowIso() {
   return new Date().toISOString();
 }
 
-function normalizeEmail(email: unknown) {
+export function normalizeEmail(email: unknown) {
   return String(email ?? "").trim().toLowerCase();
-}
-
-function accountFromUser(user: Partial<CloudAuthUser> | null | undefined, status = "signed-in", timestamp = nowIso()) {
-  return {
-    status,
-    authProvider: "supabase",
-    userId: user?.id ?? null,
-    createdAt: user?.created_at ?? timestamp,
-    lastSignedInAt: timestamp,
-  };
 }
 
 function isSessionMissing(error: any) {
@@ -214,58 +167,6 @@ function getDefaultAuthRedirectTo() {
   return createCloudAuthRedirectUrl(window.location.origin);
 }
 
-export function createProfileRow<Fields extends ProfileFields>(profile: Fields | null | undefined, user: CloudAuthUser, timestamp = nowIso()) {
-  const email = normalizeEmail(user?.email ?? profile?.email);
-
-  return {
-    id: user.id,
-    email,
-    display_name: String(profile?.displayName ?? "").trim() || email.split("@")[0] || "",
-    timezone: profile?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "Europe/Berlin",
-    onboarding_complete: Boolean(profile?.onboardingComplete ?? true),
-    scheduler_preferences: withGlobalSchedulerPreferences(profile ?? {}).schedulerPreferences,
-    ui_preferences: { ...normalizeUiPreferences(profile?.uiPreferences) },
-    updated_at: timestamp,
-  };
-}
-
-/** Only the patched columns; both preference objects carry only their patched top-level keys. */
-export function createProfilePatchRow(patch: ProfilePatch) {
-  return {
-    ...(patch.displayName === undefined ? {} : { display_name: patch.displayName }),
-    ...(patch.timezone === undefined ? {} : { timezone: patch.timezone }),
-    ...(patch.onboardingComplete === undefined ? {} : { onboarding_complete: patch.onboardingComplete }),
-    ...(patch.schedulerPreferences ? { scheduler_preferences: patch.schedulerPreferences } : {}),
-    ...(patch.uiPreferences ? { ui_preferences: patch.uiPreferences } : {}),
-  };
-}
-
-/** The account profile when its row changed after `since` (whenever `since` is null); null when unchanged. */
-export async function loadCloudProfileChange(client: CloudClient, userId: string, since: string | null) {
-  const query = (client.from("profiles") as ProfilesTable).select("*").eq("id", userId);
-  const { data, error } = await (since ? query.gt("updated_at", since) : query).maybeSingle();
-  if (error) throw error;
-  if (data == null) return null;
-  const row = validateProfileRow(data);
-  return { updatedAt: row.updated_at ?? null, profile: createCloudProfile(row, { id: userId, email: row.email ?? null }) };
-}
-
-export function createCloudProfile<Fields extends ProfileFields>(row: unknown, user: CloudAuthUser | null | undefined, fallback: Fields | ProfileFields = {}, timestamp = nowIso()) {
-  const validatedRow = row == null ? null : validateProfileRow(row);
-  const email = normalizeEmail(validatedRow?.email ?? user?.email ?? fallback?.email);
-
-  return withGlobalSchedulerPreferences({
-    userId: user?.id ?? validatedRow?.id ?? fallback?.userId ?? "local-user",
-    email,
-    displayName: validatedRow?.display_name ?? fallback?.displayName ?? email.split("@")[0] ?? "",
-    timezone: validatedRow?.timezone ?? fallback?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "Europe/Berlin",
-    onboardingComplete: validatedRow?.onboarding_complete ?? fallback?.onboardingComplete ?? true,
-    schedulerPreferences: validatedRow?.scheduler_preferences ?? fallback?.schedulerPreferences,
-    uiPreferences: normalizeUiPreferences(validatedRow?.ui_preferences ?? fallback?.uiPreferences),
-    account: accountFromUser(user ?? { id: validatedRow?.id, email, created_at: validatedRow?.created_at }, "signed-in", timestamp),
-  });
-}
-
 function isConnectivityFailure(error: any) {
   const combined = `${String(error?.code ?? "")} ${String(error?.message ?? "")} ${String(error?.cause?.message ?? "")}`.toLowerCase();
   return combined.includes("failed to fetch")
@@ -273,21 +174,6 @@ function isConnectivityFailure(error: any) {
     || combined.includes("networkerror")
     || combined.includes("network request failed")
     || combined.includes("offline");
-}
-
-export function createPendingCloudProfile<Fields extends ProfileFields>(profile: Fields | null | undefined, user: CloudAuthUser | null | undefined, timestamp = nowIso()) {
-  const email = normalizeEmail(user?.email ?? profile?.email);
-
-  return withGlobalSchedulerPreferences({
-    userId: user?.id ?? profile?.userId ?? "local-user",
-    email,
-    displayName: profile?.displayName || email.split("@")[0] || "",
-    timezone: profile?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "Europe/Berlin",
-    onboardingComplete: Boolean(profile?.onboardingComplete),
-    schedulerPreferences: profile?.schedulerPreferences,
-    uiPreferences: normalizeUiPreferences(profile?.uiPreferences),
-    account: accountFromUser(user, "pending-email-confirmation", timestamp),
-  });
 }
 
 export function markCloudSignedOut<Fields extends ProfileFields>(profile: Fields, timestamp = nowIso()) {
@@ -359,17 +245,6 @@ export async function getCloudWorkspaceUser<User extends CloudAuthUser>(
   }
 }
 
-export async function saveCloudProfile<User extends CloudAuthUser>(client: UserClient<User>, profile: ProfileFields, timestamp = nowIso()) {
-  const user = await getCurrentUser(client);
-  if (!user) throw new Error("Bitte melde dich zuerst an.");
-
-  const row = createProfileRow(profile, user, timestamp);
-  const { data, error } = await (client.from("profiles") as ProfilesTable).upsert(row, { onConflict: "id" }).select("*").single();
-  if (error) throw error;
-
-  return createCloudProfile(data, user, profile, timestamp);
-}
-
 export async function signUpCloudAccount<User extends CloudAuthUser>(
   client: UserClient<User> & AuthClient<{
     signUp(credentials: { email: string; password: string; options: RedirectOptions & { data: Record<string, unknown> } }): PromiseLike<AuthAnswer<{ user: User | null; session: unknown }>>;
@@ -384,6 +259,8 @@ export async function signUpCloudAccount<User extends CloudAuthUser>(
   if (!email || !email.includes("@")) throw new Error("Eine gültige E-Mail-Adresse ist erforderlich.");
   if (String(password ?? "").length < 8) throw new Error("Das Passwort muss mindestens 8 Zeichen haben.");
 
+  // Loaded before the request, so a failed load leaves no account half signed in; the workspace preload has it cached.
+  const { createCloudProfile, createPendingCloudProfile, saveCloudProfile } = await import("./cloudProfile.ts");
   const { data, error } = await client.auth.signUp({
     email,
     password,
@@ -414,6 +291,8 @@ export async function signInCloudAccount<User extends CloudAuthUser>(
   const email = normalizeEmail(profile?.email);
   if (!email || !email.includes("@")) throw new Error("Eine gültige E-Mail-Adresse ist erforderlich.");
 
+  // See signUpCloudAccount.
+  const { createCloudProfile, createProfileRow } = await import("./cloudProfile.ts");
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
   if (!data.user) throw new Error("Anmeldung konnte nicht bestätigt werden.");

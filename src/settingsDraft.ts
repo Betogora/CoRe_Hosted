@@ -1,5 +1,5 @@
 import type { Deck, DeckAppearance, DeckSettings, EasyDays, GlobalSchedulerPreferences, LearningProfileSource, Profile, SyncIntervalMinutes } from "./coreTypes.ts";
-import { normalizeDeckAppearance } from "./coreModel.ts";
+import { normalizeDeckAppearance } from "./deckAppearanceModel.ts";
 import { normalizeLearnAheadMinutes, normalizeLearningProfileSource, normalizeLeechThreshold, normalizeLearningSettings, type LearningSettingsInput } from "./deckSettings.ts";
 import { normalizeEasyDays } from "./easyDays.ts";
 import { normalizeDayStartHour } from "./learningDay.ts";

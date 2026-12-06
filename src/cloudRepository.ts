@@ -1,4 +1,4 @@
-import { createCloudProfile } from "./cloudAuth.ts";
+import { createCloudProfile } from "./cloudProfile.ts";
 import { parseCardSearchQuery } from "./cardSearchQuery.ts";
 import type { CardVariant, Deck, Note, ReviewEvent } from "./coreTypes.ts";
 import {

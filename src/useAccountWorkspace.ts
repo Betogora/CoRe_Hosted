@@ -2,9 +2,10 @@ import React from "react";
 import type { User } from "@supabase/supabase-js";
 import { authPhaseForSession, authPhases, createSyncConflictStatus, createSyncErrorStatus, createSyncPendingStatus, createSyncSavedStatus, createSyncSavingStatus } from "./accountSession.ts";
 import type { AuthPhase } from "./accountSession.ts";
-import { prefetchOpeningView } from "./appFeatureLoading.tsx";
+import { prefetchOpeningView, preloadWorkspaceShell } from "./appFeatureLoading.tsx";
 import { markCloudBootstrapReady, markCloudSyncReady, markWorkspaceLocalReady } from "./appPerformance.ts";
-import { bootAuthenticatedWorkspace, startAuthenticatedWorkspaceSessionLifecycle, type AuthenticatedWorkspaceBootResult } from "./authenticatedWorkspaceBoot.ts";
+import type { AuthenticatedWorkspaceBootResult } from "./authenticatedWorkspaceBoot.ts";
+import { startAuthenticatedWorkspaceSessionLifecycle } from "./authenticatedWorkspaceSession.ts";
 import { clearCloudAuthRedirectParams, formatCloudAuthError, getCloudUser, resetCloudPassword, signInCloudAccount, signInWithMagicLink, signOutCloudAccount, signUpCloudAccount, updateCloudPassword } from "./cloudAuth.ts";
 import type { Profile, SyncStatus } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
@@ -15,6 +16,7 @@ import type { AccountSyncEngine } from "./syncEngine.ts";
 import type { AccountBaselineState } from "./workspaceReplica.ts";
 
 type SupabaseBrowserClient = ReturnType<typeof createSupabaseBrowserClient>;
+const loadWorkspaceBoot = () => import("./authenticatedWorkspaceBoot.ts");
 interface SignInInput { email: string; password: string }
 interface SignUpInput extends SignInInput { displayName: string }
 interface EmailInput { email: string }
@@ -27,6 +29,8 @@ interface AccountWorkspaceEvents {
   discarded: () => void;
   signedOut: () => void;
 }
+
+export type AccountWorkspace = ReturnType<typeof useAccountWorkspace>;
 
 /** Every start gets a run id; a discarded or newer start makes the results of older ones void. */
 export function useAccountWorkspace(events: AccountWorkspaceEvents) {
@@ -71,11 +75,13 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents) {
     bootRunRef.current = runId;
     setAuthPhase("loading-cloud");
     prefetchOpeningView();
+    void preloadWorkspaceShell().catch(() => undefined);
     setAuthMessage("");
     setBaselineLoadFailed(false);
     stopCloudBootstrapRetry();
 
     if (!supabase) throw new Error("Supabase ist für diese Umgebung nicht konfiguriert.");
+    const { bootAuthenticatedWorkspace } = await loadWorkspaceBoot();
     const started = await bootAuthenticatedWorkspace(supabase, user);
     if (bootRunRef.current !== runId) {
       started.stopCloudBootstrapRetry();
@@ -141,6 +147,9 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents) {
       setAuthMessage("Anmeldung konnte nicht geladen werden. Bitte lade die Seite neu.");
       setAuthMessageType("alert");
     });
+    // A stored session boots right after its check; the code it needs downloads alongside instead of afterwards.
+    void loadWorkspaceBoot().catch(() => undefined);
+    void preloadWorkspaceShell().catch(() => undefined);
     return () => { active = false; };
   }, []);
 

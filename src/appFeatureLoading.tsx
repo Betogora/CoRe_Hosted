@@ -1,14 +1,15 @@
 import React from "react";
 import { parseAppRouteFromUrl, type AppViewId } from "./appNavigation.ts";
 import { markAppPerformance, measureAppPerformance } from "./appPerformance.ts";
-import { allowsBrowserAutomaticPreloading, createChunkPrefetcher, FEATURE_CHUNKS_ELEMENT_ID, parseFeatureChunks, type FeatureChunks } from "./appFeaturePreload.ts";
+import { allowsBrowserAutomaticPreloading, createChunkPrefetcher, FEATURE_CHUNKS_ELEMENT_ID, parseFeatureChunks, type FeatureChunks, WORKSPACE_SHELL_CHUNK } from "./appFeaturePreload.ts";
 import type { ErratumModeProps } from "./erratum/ErratumMode.tsx";
 import { isErratumShortcut } from "./erratum/erratumShortcut.ts";
 export { FeedbackEntryContext } from "./ui/feedbackEntry.ts";
 import type { SettingsDialogProps } from "./screens/SettingsDialog.tsx";
+import type { WorkspaceShellProps } from "./WorkspaceShell.tsx";
 import { useToast } from "./ui/feedbackUi.tsx";
 
-type AppFeatureId = "card-settings" | "creation" | "dashboard" | "deck-settings" | "decks" | "erratum" | "exams" | "help" | "import-drop" | "learn" | "settings" | "settings-dialog" | "simulator" | "statistics" | "study";
+type AppFeatureId = "card-settings" | "creation" | "dashboard" | "deck-settings" | "decks" | "erratum" | "exams" | "help" | "import-drop" | "learn" | "settings" | "settings-dialog" | "simulator" | "statistics" | "study" | "workspace";
 
 // `chunk` is the build's chunk name of the screen module or of its wiring, which loads the screen with it; the build
 // lists its files under that name.
@@ -29,6 +30,7 @@ const featureLoaders = {
   simulator: { chunk: "SimulatorScreenWiring", load: () => import("./screens/SimulatorScreenWiring.tsx").then(({ SimulatorScreenWiring }) => ({ default: SimulatorScreenWiring })) },
   statistics: { chunk: "StatisticsScreenWiring", load: () => import("./screens/StatisticsScreenWiring.tsx").then(({ StatisticsScreenWiring }) => ({ default: StatisticsScreenWiring })) },
   study: { chunk: "StudyModeWiring", load: () => import("./screens/StudyModeWiring.tsx").then(({ StudyModeWiring }) => ({ default: StudyModeWiring })) },
+  workspace: { chunk: WORKSPACE_SHELL_CHUNK, load: () => import("./WorkspaceShell.tsx").then(({ WorkspaceShell }) => ({ default: WorkspaceShell })) },
 } satisfies Record<AppFeatureId, { chunk: string; load: () => Promise<{ default: React.ComponentType<any> }> }>;
 
 const featurePromises = new Map<AppFeatureId, Promise<{ default: React.ComponentType<any> }>>();
@@ -105,6 +107,10 @@ export function prefetchOpeningView() {
   if (route.mode !== "study") void prefetchAppView(route.viewId).catch(() => undefined);
 }
 
+export function preloadWorkspaceShell(): Promise<unknown> {
+  return loadAppFeature("workspace");
+}
+
 export function preloadSettingsDialog(): Promise<unknown> {
   return Promise.all([loadAppFeature("settings-dialog"), loadAppFeature("settings"), loadAppFeature("card-settings")]);
 }
@@ -123,6 +129,7 @@ export const SettingsDialog = React.lazy<React.ComponentType<SettingsDialogProps
 export const SettingsScreenWiring = React.lazy(() => loadAppFeature("settings"));
 export const StatisticsScreenWiring = React.lazy(() => loadAppFeature("statistics"));
 export const StudyModeWiring = React.lazy(() => loadAppFeature("study"));
+export const WorkspaceShell = React.lazy<React.ComponentType<WorkspaceShellProps>>(() => loadAppFeature("workspace") as Promise<{ default: React.ComponentType<WorkspaceShellProps> }>);
 
 const ErratumMode = React.lazy<React.ComponentType<ErratumModeProps>>(() => loadAppFeature("erratum") as Promise<{ default: React.ComponentType<ErratumModeProps> }>);
 

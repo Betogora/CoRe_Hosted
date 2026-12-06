@@ -6,6 +6,7 @@ import { tintColor } from "./colorMath.ts";
 import { COLOR_PICKER_PRESETS } from "./ui/ColorPicker.tsx";
 
 const styles = readFileSync("src/styles.css", "utf8").replace(/\r\n/g, "\n");
+const shellFiles = ["src/App.tsx", "src/AppLoadingScreen.tsx", "src/WorkspaceShell.tsx"];
 const lightTokens = styles.match(/:root\s*\{([\s\S]*?)\n\}/)![1];
 const darkTokens = styles.match(/\[data-core-theme="dark"\]\s*\{([\s\S]*?)\n\}/)![1];
 
@@ -89,7 +90,7 @@ test("review rating labels keep AA contrast on their fill in both themes", () =>
 });
 
 test("product UI consumes the shared geometry scale instead of independent utility values", () => {
-  for (const file of ["src/App.tsx", "src/AppErrorBoundary.tsx", ...productionFiles("src/screens"), ...productionFiles("src/ui"), "scripts/uiCatalogDemos.tsx"]) {
+  for (const file of [...shellFiles, "src/AppErrorBoundary.tsx", ...productionFiles("src/screens"), ...productionFiles("src/ui"), "scripts/uiCatalogDemos.tsx"]) {
     const source = readFileSync(file, "utf8");
     assert.doesNotMatch(source, /\brounded(?:-[trbl])?-(?:sm|md|lg|xl|[23]xl|full|\[[^\]]+\])/, file);
     assert.doesNotMatch(source, /\bshadow-(?:sm|md|lg|xl|2xl|inner|\[)/, file);
@@ -101,7 +102,7 @@ test("product UI consumes the shared geometry scale instead of independent utili
 });
 
 test("productive TSX does not reintroduce the replaced palette or named status utilities", () => {
-  const source = ["src/App.tsx", "src/AppErrorBoundary.tsx", ...productionFiles("src/screens"), ...productionFiles("src/ui")]
+  const source = [...shellFiles, "src/AppErrorBoundary.tsx", ...productionFiles("src/screens"), ...productionFiles("src/ui")]
     .map((path) => readFileSync(path, "utf8"))
     .join("\n");
   assert.doesNotMatch(source, /#(?:17214f|66709a|4f5eb1|dfe4f5|4e5b8c|eef1fb|f8f9fe)/i);
@@ -110,7 +111,7 @@ test("productive TSX does not reintroduce the replaced palette or named status u
 });
 
 test("pointer focus stays frameless while keyboard focus shows one outline", () => {
-  const source = ["src/App.tsx", "src/AppErrorBoundary.tsx", ...productionFiles("src/screens"), ...productionFiles("src/ui")]
+  const source = [...shellFiles, "src/AppErrorBoundary.tsx", ...productionFiles("src/screens"), ...productionFiles("src/ui")]
     .map((path) => readFileSync(path, "utf8"))
     .join("\n");
   assert.match(styles, /:focus\s*\{[\s\S]*?outline:\s*none\s*!important;[\s\S]*?--tw-ring-shadow:\s*0 0 #0000\s*!important;/);
@@ -129,7 +130,7 @@ test("weights separate label, action and heading; only floating layers cast shad
   const metric = styles.match(/\.core-metric\s*\{[^}]*\}/)![0];
   assert.match(metric, /letter-spacing:\s*-0\.01em;/);
   assert.doesNotMatch(metric, /tabular-nums/);
-  const source = ["src/App.tsx", ...productionFiles("src/screens"), ...productionFiles("src/ui")].map((path) => readFileSync(path, "utf8")).join("\n");
+  const source = [...shellFiles, ...productionFiles("src/screens"), ...productionFiles("src/ui")].map((path) => readFileSync(path, "utf8")).join("\n");
   assert.doesNotMatch(source, /["`][^"`\n]*\bcore-heading-[123]\b[^"`\n]*\bfont-(?:semibold|bold)\b/, "Überschriften tragen ihr Gewicht selbst");
   assert.doesNotMatch(source, /["`][^"`\n]*\bfont-(?:semibold|bold)\b[^"`\n]*\bcore-heading-[123]\b/, "Überschriften tragen ihr Gewicht selbst");
 });
