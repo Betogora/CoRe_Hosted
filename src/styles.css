@@ -4872,9 +4872,19 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     --shell-sticky-top: calc(var(--shell-offset, 0px) - var(--shell-height, 0px) - 1.25rem);
   }
 
-  /* A classic scrollbar narrows the region once a page scrolls and shifts bar and content sideways. */
-  .core-screen-region {
-    scrollbar-width: none;
+  /* A scrollbar that came with a page's height would shift bar and content sideways, so with a fine pointer the
+     region (App) reserves its gutter and gives it back through the end padding; touch screens overlay their
+     scrollbar. The bar spans the gutter, so the track starts below it. */
+  .core-screen-region::-webkit-scrollbar-track {
+    margin-top: calc(var(--shell-offset, 0px) + var(--core-space-xs));
+  }
+}
+
+/* Below 768 px the document scrolls. A scrollbar that came with a page's height would shift everything sideways;
+   mirrored gutters keep content and fixed bars centred. Touch screens overlay their scrollbar and reserve nothing. */
+@media (max-width: 47.9375rem) and (pointer: fine) {
+  :root {
+    scrollbar-gutter: stable both-edges;
   }
 }
 
