@@ -9,7 +9,7 @@ import { CoreWordmark } from "../src/ui/CoreWordmark.tsx";
 import { BrainMascot } from "../src/ui/BrainMascot.tsx";
 import { DailyMotivationWidget } from "../src/screens/DailyMotivationWidget.tsx";
 import React, { useRef, useState } from "react";
-import { ArrowUpRight, Ban, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Copy, Eraser, Eye, FileSpreadsheet, FileText, Grid2x2, Info, Layers, List, Maximize2, MoreHorizontal, Palette, Pencil, PenLine, Play, Plus, RefreshCw, Save, Settings, Sparkles, Star, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Ban, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Copy, Eraser, Eye, FileSpreadsheet, FileText, Grid2x2, Info, Layers, List, Maximize2, Menu, MoreHorizontal, Palette, Pencil, PenLine, Play, Plus, RefreshCw, Save, Settings, Sparkles, Star, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { addCardVariant, addNoteField, applyCardStudyStatePatch, cardStudyFromReviewState, type OcclusionMode, createBasicNote, createCoreDeck, createManualNoteContent, createNote, createReviewState, noteBlocks, type ManualContentKind } from "../src/coreModel.ts";
 import type { CardStudyStatePatch, Deck, ExamPlanningSettings, CoreMode, NewReviewOrder, NoteContent, NoteField, OcclusionMask, SavedCardSearch, SyncStatus } from "../src/coreTypes.ts";
 import type { CardEditorServices, DecksCardPageRequest } from "../src/appScreenProps.ts";
@@ -68,7 +68,10 @@ import { CardPresentationSurface } from "../src/ui/CardPresentationSurface.tsx";
 import { RichTextEditor } from "../src/ui/RichTextEditor.tsx";
 import { EditorToolbar, EditorToolbarContext } from "../src/ui/EditorToolbar.tsx";
 import { PdfDocumentViewer } from "../src/ui/PdfDocumentViewer.tsx";
-import { LearningAreaHeader } from "../src/screens/LearningAreaHeader.tsx";
+import { cardSettingsShellAction, LearningAreaHeader } from "../src/screens/LearningAreaHeader.tsx";
+import { cardFilterShellAction } from "../src/screens/cardSearch/CardSearchBar.tsx";
+import { useShellActions } from "../src/ui/useShellActions.ts";
+import { IslandLead, IslandOthers } from "../src/ui/IslandActions.tsx";
 import { ratingButtons } from "../src/screens/screenConstants.ts";
 import { AuthGateScreen } from "../src/screens/AuthGateScreen.tsx";
 import { SyncConflictPanel } from "../src/screens/SyncConflictPanel.tsx";
@@ -398,6 +401,24 @@ function FeedbackDemo({ section }: { section: string }) {
   </>;
 }
 
+function IslandDemoActions({ kind }: { kind: string }) {
+  const toast = useToast();
+  const [deckView, setDeckView] = useState("list");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const settings = cardSettingsShellAction(() => toast("Lerneinstellungen geöffnet."));
+  useShellActions(kind === "exam" ? [{ id: "exam-add", label: "Prüfung hinzufügen", icon: Plus, lead: true, onSelect: () => toast("Prüfungseditor geöffnet.") }]
+    : kind === "learn" ? [...DECK_TREE_VIEW_OPTIONS.map((option) => ({ id: `deck-view-${option.value}`, label: option.label, icon: option.icon, group: "Stapelansicht", lead: true, pressed: deckView === option.value, onSelect: () => setDeckView(option.value) })), settings]
+      : kind === "cards" ? [cardFilterShellAction("tag:Europa is:due", filterOpen, setFilterOpen, "catalog-island-filter"), settings] : []);
+  return null;
+}
+
+function IslandPartsDemo() {
+  const toast = useToast();
+  const [filterOpen, setFilterOpen] = useState(false);
+  const actions = [cardFilterShellAction("tag:Europa is:due", filterOpen, setFilterOpen, "catalog-island-parts-filter"), cardSettingsShellAction(() => toast("Lerneinstellungen geöffnet."))];
+  return <div className="flex items-center"><IslandLead actions={actions} instant={false} /><div className="core-island core-floating-pill"><IslandOthers actions={actions} instant={false} /><IconButton variant="ghost" icon={Menu} label="Menü" className="core-island-button" onClick={() => toast("Menü geöffnet.")} /></div></div>;
+}
+
 function NavigationDemo({ section }: { section: string }) {
   const menu = createMenuModel();
   const [view, setView] = useState("uebersicht");
@@ -406,6 +427,7 @@ function NavigationDemo({ section }: { section: string }) {
   const [navTimer, setNavTimer] = useState<PomodoroTimer | null>(null);
   const [simulation, setSimulation] = useState(false);
   const [syncDemo, setSyncDemo] = useState("saved");
+  const [islandDemo, setIslandDemo] = useState("exam");
   // A layout effect runs before the navigation's own title effect, so it keeps the catalog's title for the close.
   React.useLayoutEffect(() => {
     if (!showShell) return;
@@ -424,7 +446,8 @@ function NavigationDemo({ section }: { section: string }) {
   }, [syncDemo]);
   const toast = useToast();
   return <>
-    {section === "navigation" && <Demo title="AppNavigation" wide><div className="catalog-row"><CoreSelect ariaLabel="Sync-Zustand" value={syncDemo} onValueChange={setSyncDemo} options={[{ value: "saved", label: "Synchronisiert (kein Icon)" }, { value: "manual", label: "Manuell, ausstehend" }, { value: "offline", label: "Offline" }, { value: "error", label: "Fehler" }, { value: "conflict", label: "2 Konflikte" }]} /><CoreSwitch label="Lerntimer" checked={navTimer !== null} onCheckedChange={(on) => setNavTimer(on ? createPomodoroTimer(25, Date.now() - 7 * 60_000) : null)} /><CoreSwitch label="Simulation" checked={simulation} onCheckedChange={setSimulation} /><ActionButton variant="secondary" onClick={() => setShowShell(true)}>App-Navigation öffnen</ActionButton></div>{showShell && <div className="catalog-shell-preview" onKeyDown={(event) => { if (event.key === "Escape") setShowShell(false); }}><WorkspaceStoreContext.Provider value={syncDemoStore}><AppNavigation activeView={view} navigationItems={menu.listNavigationItems()} simulationOffsetMinutes={simulation ? 3 * 1440 : 0} simulationDateLabel="5. Oktober 2026" pomodoroTimer={navTimer} onPomodoroPauseChange={(paused) => setNavTimer((current) => current && (paused ? pausePomodoroTimer(current) : resumePomodoroTimer(current)))} onNavigate={setView} onCreate={(method) => toast(`Erstellungsweg ${method} geöffnet.`)} settingsOpen={false} onOpenSettings={() => toast("Einstellungsdialog geöffnet.")} onOpenErratum={() => toast("Feedback geöffnet.")} onResetSimulation={() => setSimulation(false)} manualSync={syncDemo === "manual"} onSyncNow={() => toast("Beispiel synchronisiert.")} onOpenSyncSettings={(target) => toast(target === "sync-conflicts" ? "Konflikte in den Einstellungen geöffnet." : "Synchronisierung in den Einstellungen geöffnet.")} back={subpage === "creation" ? { title: "Karte selbst erstellen", label: "Erstellen", onSelect: () => setSubpage(null) } : subpage === "deck" ? { title: child.name, label: "Lernen", icon: <DeckAppearanceIcon deck={child} className="size-6" iconSize={14} />, onSelect: () => setSubpage(null) } : null} /></WorkspaceStoreContext.Provider><div className="catalog-shell-content"><h2 className="core-heading-2">Navigation: {subpage === "creation" ? "Karte selbst erstellen" : subpage === "deck" ? child.name : menu.getView(view)?.label ?? "Lernen"}</h2><div className="catalog-row">{subpage ? null : <><ActionButton variant="secondary" onClick={() => setSubpage("creation")}>Unterseite öffnen</ActionButton><ActionButton variant="secondary" onClick={() => setSubpage("deck")}>Stapelinhalt öffnen</ActionButton></>}<ActionButton variant="primary" autoFocus onClick={() => setShowShell(false)}>Vorschau schließen</ActionButton></div></div></div>}</Demo>}
+    {section === "navigation" && <Demo title="Inselaktionen"><IslandPartsDemo /></Demo>}
+    {section === "navigation" && <Demo title="AppNavigation" wide><div className="catalog-row"><CoreSelect ariaLabel="Sync-Zustand" value={syncDemo} onValueChange={setSyncDemo} options={[{ value: "saved", label: "Synchronisiert (kein Icon)" }, { value: "manual", label: "Manuell, ausstehend" }, { value: "offline", label: "Offline" }, { value: "error", label: "Fehler" }, { value: "conflict", label: "2 Konflikte" }]} /><CoreSelect ariaLabel="Inselaktionen" value={islandDemo} onValueChange={setIslandDemo} options={[{ value: "none", label: "Ohne Seitenaktion" }, { value: "exam", label: "Prüfungen" }, { value: "learn", label: "Lernen" }, { value: "cards", label: "Karten" }]} /><CoreSwitch label="Lerntimer" checked={navTimer !== null} onCheckedChange={(on) => setNavTimer(on ? createPomodoroTimer(25, Date.now() - 7 * 60_000) : null)} /><CoreSwitch label="Simulation" checked={simulation} onCheckedChange={setSimulation} /><ActionButton variant="secondary" onClick={() => setShowShell(true)}>App-Navigation öffnen</ActionButton></div>{showShell && <div className="catalog-shell-preview" onKeyDown={(event) => { if (event.key === "Escape") setShowShell(false); }}><WorkspaceStoreContext.Provider value={syncDemoStore}><AppNavigation activeView={view} navigationItems={menu.listNavigationItems()} simulationOffsetMinutes={simulation ? 3 * 1440 : 0} simulationDateLabel="5. Oktober 2026" pomodoroTimer={navTimer} onPomodoroPauseChange={(paused) => setNavTimer((current) => current && (paused ? pausePomodoroTimer(current) : resumePomodoroTimer(current)))} onNavigate={setView} onCreate={(method) => toast(`Erstellungsweg ${method} geöffnet.`)} settingsOpen={false} onOpenSettings={() => toast("Einstellungsdialog geöffnet.")} onOpenErratum={() => toast("Feedback geöffnet.")} onResetSimulation={() => setSimulation(false)} manualSync={syncDemo === "manual"} onSyncNow={() => toast("Beispiel synchronisiert.")} onOpenSyncSettings={(target) => toast(target === "sync-conflicts" ? "Konflikte in den Einstellungen geöffnet." : "Synchronisierung in den Einstellungen geöffnet.")} back={subpage === "creation" ? { title: "Karte selbst erstellen", label: "Erstellen", onSelect: () => setSubpage(null) } : subpage === "deck" ? { title: child.name, label: "Lernen", icon: <DeckAppearanceIcon deck={child} className="size-6" iconSize={14} />, onSelect: () => setSubpage(null) } : null} /></WorkspaceStoreContext.Provider><div className="catalog-shell-content"><IslandDemoActions kind={subpage ? "none" : islandDemo} /><h2 className="core-heading-2">Navigation: {subpage === "creation" ? "Karte selbst erstellen" : subpage === "deck" ? child.name : menu.getView(view)?.label ?? "Lernen"}</h2><div className="catalog-row">{subpage ? null : <><ActionButton variant="secondary" onClick={() => setSubpage("creation")}>Unterseite öffnen</ActionButton><ActionButton variant="secondary" onClick={() => setSubpage("deck")}>Stapelinhalt öffnen</ActionButton></>}<ActionButton variant="primary" autoFocus onClick={() => setShowShell(false)}>Vorschau schließen</ActionButton></div></div></div>}</Demo>}
     {section === "navigation" && <Demo title="CoreWordmark"><span className="core-heading-1"><CoreWordmark /></span></Demo>}
     {section === "headings" && <Demo title="LearningAreaHeader" wide><div className="grid gap-6">{(["overview", "cards"] as const).map((area) => <LearningAreaHeader key={area} area={area} onOpenCardSettings={() => toast("Lerneinstellungen gewählt.")} viewControl={area === "overview" ? <CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value="list" onValueChange={(next) => toast(next === "tiles" ? "Kacheln gewählt." : "Liste gewählt.")} /> : undefined} />)}</div></Demo>}
   </>;
@@ -1051,7 +1074,7 @@ export const DEMO_GROUPS = [
   { id: "flaechen", section: "shared", title: "Flächen und leere Zustände", description: "Inhaltsflächen und leere Zustände.", components: ["SoftPanel", "EmptyState"], render: () => <FoundationsDemo section="surfaces" /> },
   { id: "struktur", section: "shared", title: "Abschnittskopf, Schritte und Reiter", description: "Kopf jeder Fläche, nummerierte Schritte und Unterstreichungs-Reiter, im Stapelkopf und im Karteneditor.", components: ["SectionHeader", "Steps", "CoreTabs", "CoreTabPanel"], wide: true, render: () => <StructureDemo section="struktur" /> },
   { id: "headings", section: "shared", title: "Seitenköpfe", description: "Seitentitel sowie Köpfe von Lernen und Kartenverwaltung.", components: ["PageHeader", "LearningAreaHeader"], render: () => <><FoundationsDemo section="headings" /><NavigationDemo section="headings" /></> },
-  { id: "navigation", section: "shared", title: "Navigation und Einstellungsdialog", description: "Responsive Hauptnavigation, CoRe-Wortmarke und der gemeinsame Rahmen der Einstellungsdialoge.", components: ["AppNavigation", "CoreWordmark", "SettingsDialog"], render: () => <><NavigationDemo section="navigation" /><ProductViewsDemo kind="settings" /></> },
+  { id: "navigation", section: "shared", title: "Navigation und Einstellungsdialog", description: "Responsive Hauptnavigation, CoRe-Wortmarke und der gemeinsame Rahmen der Einstellungsdialoge.", components: ["AppNavigation", "IslandLead", "IslandOthers", "CoreWordmark", "SettingsDialog"], render: () => <><NavigationDemo section="navigation" /><ProductViewsDemo kind="settings" /></> },
   { id: "stapel", section: "shared", title: "Stapelbaum, Menü, Identität und Kartentabelle", description: "Sortierbarer Stapelbaum mit seinen Zeilen, Unterstapel, Optionsmenü mit Löschdialog, Icon und Farbe eines Stapels sowie die Kartentabelle der Kartenverwaltung.", components: ["DeckOptionsMenu", "DeckDeleteDialog", "DeckTree", "DeckAppearanceIcon"], wide: true, render: () => <><DecksDemo section="stapel" /><FoundationsDemo section="symbols" /><ProductViewsDemo kind="decks" /></> },
   { id: "charts", section: "fachmuster", title: "Kennzahlen und Heatmap", description: "Einzelne Kennzahl, Kennzahlzeile und Lern-Heatmap.", components: ["StatTile", "MetricRow", "StudyHeatmap"], wide: true, render: () => <><FoundationsDemo section="charts" /><DecksDemo section="charts" /></> },
   { id: "inhalt", section: "karten", title: "Kartendarstellung", description: "Kartenfläche der Verwaltungsvorschau mit Vorder- und Rückseite und die Auswahlliste von Karte und Quiz.", components: ["CardPresentationSurface", "NoteCardContent", "ChoiceOptionList"], wide: true, render: () => <><ContentDemo section="inhalt" /><ChoiceOptionListDemo /></> },

@@ -18,7 +18,7 @@ import { DialogFrame } from "../ui/DialogFrame.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck } from "../cardSearchQuery.ts";
 import { AdvancedCardSearch } from "./cardSearch/AdvancedCardSearch.tsx";
-import { CardSearchBar } from "./cardSearch/CardSearchBar.tsx";
+import { cardFilterShellAction, CardSearchBar } from "./cardSearch/CardSearchBar.tsx";
 import { createCardSearchMenu } from "./cardSearch/cardSearchMenu.ts";
 import { HIT_LIST_KEY, useCardSearch } from "./cardList/useCardSearch.ts";
 import { CardHitTable, MatchingDecks } from "./cardList/CardHitTable.tsx";
@@ -31,7 +31,8 @@ import { HitStudyFlow } from "./cardList/HitStudyFlow.tsx";
 import type { CardBatchAction, CardBatchResult } from "../cardBatchActions.ts";
 import { CardEditorDialog, cardEditorFrameClass, type CardEditorHitNavigation } from "./cardEditor/CardEditorDialog.tsx";
 import { DeckSubstacksPanel } from "./DeckSubstacksPanel.tsx";
-import { LearningAreaHeader } from "./LearningAreaHeader.tsx";
+import { cardSettingsShellAction, LearningAreaHeader } from "./LearningAreaHeader.tsx";
+import { useShellActions } from "../ui/useShellActions.ts";
 import { useShellBack } from "../ui/shellBack.ts";
 
 interface PendingDetailAction {
@@ -170,6 +171,7 @@ export function DecksScreen({
     decks, libraryDecks, cardPages, deckSummaries, noteTypes, now, dayStartHour, learnAheadMinutes, timeZone,
     onRequestCardPage, paused: Boolean(contentDeckId && contentTab !== "cards"), selectedCardId, pendingHit, linkedQuery: cardQuery,
   });
+  const actionsInIsland = useShellActions([...(contentDeckId && contentTab !== "cards" ? [] : [cardFilterShellAction(query, advancedSearchOpen, setAdvancedSearchOpen, "advanced-card-search")]), ...(contentDeckId ? [] : [cardSettingsShellAction(onOpenCardSettings)])]);
   const unsupportedTerms = React.useMemo(() => unsupportedCardSearchTerms(deferredQuery), [deferredQuery]);
   const searchResultCount = deferredQuery.trim() && !cardsLoading ? hitList.totalCardCount : null;
   const groupById = React.useMemo(() => new Map(tableModel.allGroups.map((group) => [group.id, group])), [tableModel.allGroups]);
@@ -555,9 +557,7 @@ export function DecksScreen({
           onQueryChange={changeQuery}
           decks={libraryDecks}
           categories={searchMenu}
-          advancedOpen={advancedSearchOpen}
-          onAdvancedOpenChange={setAdvancedSearchOpen}
-          advancedId="advanced-card-search"
+          advancedOpen={advancedSearchOpen} onAdvancedOpenChange={actionsInIsland ? undefined : setAdvancedSearchOpen} advancedId="advanced-card-search"
           resultCount={searchResultCount}
           resultAction={searchResultCount && (canStudyHits || (canSelect && searchingDuplicates && onListSurplusDuplicateIds)) ? (
             <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
@@ -680,7 +680,7 @@ export function DecksScreen({
               onValueChange={(tab) => requestDetailAction(() => onOpenDeckContent(contentDeckId, tab))} />
           </div>
         </div>
-      ) : <LearningAreaHeader area="cards" onOpenCardSettings={onOpenCardSettings} />}
+      ) : <LearningAreaHeader area="cards" onOpenCardSettings={actionsInIsland ? undefined : onOpenCardSettings} />}
 
       {contentDeckId ? <CoreTabPanel panelId={contentPanelId} value={contentTab} className="grid min-w-0 gap-6 outline-none">{content}</CoreTabPanel> : content}
       {detailOpen ? renderDetailLayer() : null}

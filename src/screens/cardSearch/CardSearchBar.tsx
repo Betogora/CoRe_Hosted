@@ -1,21 +1,39 @@
 import React from "react";
-import { Layers, ListFilter, Search, X } from "lucide-react";
+import { Filter, Layers, ListFilter, Search, X } from "lucide-react";
 import { cardSearchTerms, cardSearchText, withCardSearchDeck, withCardSearchText, withoutCardSearchItem } from "../../cardSearchQuery.ts";
 import type { Deck } from "../../coreTypes.ts";
 import { CrossLinkButton } from "../../ui/actionUi.tsx";
 import { StatusMessage } from "../../ui/feedbackUi.tsx";
 import { DeckSelect } from "../../ui/selectUi.tsx";
+import type { ShellAction } from "../../ui/shellActions.ts";
 import { cardSearchConflictMessage, cardSearchTermLabel, type CardSearchMenuCategory } from "./cardSearchMenu.ts";
 
 const ALL_DECKS = "__all__";
+const isDeckTerm = (term: string) => /^did:/i.test(term);
 
+// The deck filter has its own field and does not count.
+function filterCount(query: string) {
+  const terms = cardSearchTerms(query);
+  const deckTerm = terms.find(isDeckTerm);
+  return terms.filter((term) => term !== deckTerm).length;
+}
+
+export function cardFilterShellAction(query: string, advancedOpen: boolean, onAdvancedOpenChange: (open: boolean) => void, advancedId: string): ShellAction {
+  const count = filterCount(query);
+  return {
+    id: "card-filter", label: "Erweiterte Suche", icon: Filter, lead: true, count: count ? { value: count, label: `${count} Filter aktiv` } : undefined,
+    pressed: advancedOpen, controls: advancedId, expanded: advancedOpen, onSelect: () => onAdvancedOpenChange(!advancedOpen),
+  };
+}
+
+/** Without `onAdvancedOpenChange` the navigation island holds the advanced search button. */
 export function CardSearchBar({ query, onQueryChange, decks, categories, advancedOpen, onAdvancedOpenChange, advancedId, resultCount, resultAction, placeholder, hint, children }: {
   query: string;
   onQueryChange: (query: string) => void;
   decks: Deck[];
   categories: readonly CardSearchMenuCategory[];
   advancedOpen: boolean;
-  onAdvancedOpenChange: (open: boolean) => void;
+  onAdvancedOpenChange?: (open: boolean) => void;
   advancedId: string;
   resultCount: number | null;
   resultAction?: React.ReactNode;
@@ -31,9 +49,9 @@ export function CardSearchBar({ query, onQueryChange, decks, categories, advance
     // Only a changed query moves the field; `input` is the one rendered with it.
   }, [query]);
   const terms = cardSearchTerms(query);
-  const deckTerm = terms.find((term) => /^did:/i.test(term));
+  const deckTerm = terms.find(isDeckTerm);
   const deckValue = deckTerm ? deckTerm.slice("did:".length) : ALL_DECKS;
-  const filterCount = terms.filter((term) => term !== deckTerm).length;
+  const activeFilters = filterCount(query);
   const conflict = cardSearchConflictMessage(query, categories);
 
   return (
@@ -69,7 +87,7 @@ export function CardSearchBar({ query, onQueryChange, decks, categories, advance
             onValueChange={(value) => onQueryChange(withCardSearchDeck(query, value === ALL_DECKS ? null : value))}
           />
         </div>
-        <button
+        {onAdvancedOpenChange ? <button
           type="button"
           aria-pressed={advancedOpen}
           aria-expanded={advancedOpen}
@@ -79,8 +97,8 @@ export function CardSearchBar({ query, onQueryChange, decks, categories, advance
         >
           <ListFilter size={16} aria-hidden="true" />
           <span className="max-md:sr-only">Erweiterte Suche</span>
-          {filterCount ? <span className="grid min-h-5 min-w-5 place-items-center rounded-round bg-core-action px-1 core-caption font-bold text-core-on-accent max-md:absolute max-md:-right-1.5 max-md:-top-1.5" aria-label={`${filterCount} Filter aktiv`}>{filterCount}</span> : null}
-        </button>
+          {activeFilters ? <span className="grid min-h-5 min-w-5 place-items-center rounded-round bg-core-action px-1 core-caption font-bold text-core-on-accent max-md:absolute max-md:-right-1.5 max-md:-top-1.5" aria-label={`${activeFilters} Filter aktiv`}>{activeFilters}</span> : null}
+        </button> : null}
       </div>
       {hint ? <p id="card-search-hint" className="core-field-hint" data-testid="card-search-unsupported">{hint}</p> : null}
       {children}
