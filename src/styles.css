@@ -4886,6 +4886,11 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   :root {
     scrollbar-gutter: stable both-edges;
   }
+
+  /* A dialog's scroll lock (react-remove-scroll) adds the scrollbar width as margin; the gutter already stays. */
+  :root body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
 }
 
 /* The global rule only shortens durations; without delays brand and back switch together. */
