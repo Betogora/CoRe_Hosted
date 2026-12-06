@@ -3,6 +3,7 @@ import type { Card, Note } from "../coreTypes.ts";
 import { useAppServices } from "../useAppServices.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { DecksScreen } from "./DecksScreen.tsx";
+import { useDeckDeletion } from "./useDeckDeletion.ts";
 import { useDeckPractice } from "./useDeckPractice.tsx";
 
 export function DecksScreenWiring() {
@@ -11,6 +12,7 @@ export function DecksScreenWiring() {
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const { focusedDeckId, selectedCardId, deckContent, deckContentTab, cardEditorTab, cardEditorReturnContext, cardQuery, navigateToRoute, navigateToView, navigateToViewNow } = navigation;
   const deckPractice = useDeckPractice();
+  const deleteDeck = useDeckDeletion();
   if (!state) return null;
   const learningContentAccount = cardCommands.learningContentAccount();
   return (
@@ -79,6 +81,7 @@ export function DecksScreenWiring() {
           },
         ), { replace: true }) : undefined}
         onMoveDeck={deckCommands.moveDeck}
+        onDeleteDeck={deleteDeck}
         onOpenLearn={(deckId = null) => navigateToView("lernen", { focusedDeckId: deckId || null })}
         onOpenCardSettings={() => settings.openSettings("lerntag")}
         onDraftStateChange={navigation.handleCardDraftStateChange}
