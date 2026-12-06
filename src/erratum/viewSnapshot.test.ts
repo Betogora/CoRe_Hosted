@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { anchorFor, cleanView, shownCards, viewLocation, viewOutline, type ViewNode, type ViewRect } from "./viewSnapshot.ts";
+import { anchorFor, cleanView, OUTLINE_LIMITS, shownCards, viewLocation, viewOutline, type ViewNode, type ViewRect } from "./viewSnapshot.ts";
 
 const rect = (x: number, y: number, width: number, height: number): ViewRect => ({ x, y, width, height });
 const node = (fields: Partial<ViewNode> & Pick<ViewNode, "rect">): ViewNode => ({ tag: "div", role: "", name: "", text: "", classes: [], data: {}, states: [], children: [], ...fields });
@@ -88,6 +88,29 @@ test("Anker: eine kleine Box in einem großen Element trifft das kleinste Elemen
   assert.equal(anchorFor(view, { x: 400, y: 120, width: 30, height: 20 })?.role, "p");
   assert.equal(anchorFor(view, { x: 400, y: 400, width: 600, height: 40 })?.role, "main");
   assert.equal(anchorFor(view.slice(1), { x: 10, y: 10, width: 40, height: 40 }), null);
+});
+
+test("Grenzen: lange Texte und Geschwisterlisten werden mit ihrer Gesamtzahl gekürzt", () => {
+  const long = node({ tag: "p", text: "🧠".repeat(OUTLINE_LIMITS.text + 5), rect: rect(0, 0, 10, 10) });
+  const line = viewOutline([long]);
+  assert.ok(line.endsWith(`: ${"🧠".repeat(OUTLINE_LIMITS.text)}… [${OUTLINE_LIMITS.text + 5} chars]`));
+
+  const list = node({ tag: "ul", role: "list", rect: rect(0, 0, 10, 10), children: Array.from({ length: OUTLINE_LIMITS.siblings + 15 }, (_, index) => node({ tag: "li", role: "listitem", text: `Tag ${index}`, rect: rect(0, index, 10, 1) })) });
+  const lines = viewOutline([list]).split("\n");
+  assert.equal(lines.length, OUTLINE_LIMITS.siblings + 2);
+  assert.equal(lines.at(-1), "  - … 15 more");
+});
+
+test("Grenzen: die Gliederung endet nach der Zeilen- oder Bytegrenze mit der Zahl der fehlenden Zeilen", () => {
+  const rows = (count: number, text: string) => Array.from({ length: count }, (_, index) => node({ tag: "li", text, rect: rect(0, index, 10, 1) }));
+  const deep = Array.from({ length: 20 }, (_, index) => node({ tag: "ul", role: "list", rect: rect(0, index, 10, 1), children: rows(OUTLINE_LIMITS.siblings - 1, "Zeile") }));
+  const byLines = viewOutline(deep).split("\n");
+  assert.equal(byLines.length, OUTLINE_LIMITS.lines + 1);
+  assert.equal(byLines.at(-1), `- … ${20 * OUTLINE_LIMITS.siblings - OUTLINE_LIMITS.lines} more lines`);
+
+  const bySize = viewOutline(rows(50, "ä".repeat(OUTLINE_LIMITS.text)));
+  assert.ok(new TextEncoder().encode(bySize).length <= OUTLINE_LIMITS.bytes + 40);
+  assert.match(bySize, /\n- … \d+ more lines$/);
 });
 
 test("Anker: eine Box auf einem offenen Dialog trifft nichts aus der Ansicht hinter ihm", () => {
