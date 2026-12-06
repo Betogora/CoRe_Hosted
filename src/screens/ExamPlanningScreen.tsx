@@ -10,6 +10,7 @@ import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { ActionDialog, EmptyState, PageHeader, SoftPanel } from "../ui/coreUi.tsx";
 import { StatusMessage, useToast } from "../ui/feedbackUi.tsx";
 import { SectionHeader } from "../ui/SectionHeader.tsx";
+import { useShellActions } from "../ui/useShellActions.ts";
 import { ExamPlanEditor } from "./ExamPlanEditor.tsx";
 import { ExamCalendar } from "./ExamCalendar.tsx";
 import { ExamDashboardWidget } from "./ExamDashboardWidget.tsx";
@@ -70,6 +71,7 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
   React.useEffect(() => { onDraftStateChange?.(dirty); }, [dirty, onDraftStateChange]);
   React.useEffect(() => () => onDraftStateChange?.(false), [onDraftStateChange]);
   const addDisabled = !state.decks.length || Boolean(calendarDraft) || saving;
+  const addInIsland = useShellActions(editing === "new" || exams.some((exam) => exam.id === openExamId) ? [] : [{ id: "exam-add", label: "Prüfung hinzufügen", icon: Plus, lead: true, disabled: addDisabled, onSelect: () => requestEditing("new") }]);
   const sortedExams = exams.slice().sort((a, b) => Number(a.status !== "active") - Number(b.status !== "active") || a.examDate.localeCompare(b.examDate));
 
   async function restorePlan(deleted: { exam: ExamPlan; index: number; blocks: NonNullable<StudyTimeCapacity["timeBlocks"]>; tasks: NonNullable<ExamPlanningSettings["dailyTasks"]> }) {
@@ -181,7 +183,7 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
     <div className="grid min-w-0 gap-6" data-testid="exam-planning-screen">
       <PageHeader
         title="Prüfungen"
-        action={<ActionButton variant="primary" icon={Plus} className="max-sm:min-w-button max-sm:gap-0 max-sm:px-0 max-sm:[&>span]:sr-only" disabled={addDisabled} onClick={() => requestEditing("new")}>Prüfung hinzufügen</ActionButton>}
+        action={addInIsland ? undefined : <ActionButton variant="primary" icon={Plus} className="max-sm:min-w-button max-sm:gap-0 max-sm:px-0 max-sm:[&>span]:sr-only" disabled={addDisabled} onClick={() => requestEditing("new")}>Prüfung hinzufügen</ActionButton>}
       />
       {actionError ? <StatusMessage tone="error" announce="assertive">{actionError}</StatusMessage> : null}
       {error ? (

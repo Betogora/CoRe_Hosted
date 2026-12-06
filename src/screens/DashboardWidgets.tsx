@@ -8,6 +8,7 @@ import { SectionHeader } from "../ui/SectionHeader.tsx";
 import { CoreCheckbox } from "../ui/formControls.tsx";
 import { BrainMascot } from "../ui/BrainMascot.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
+import { useShellActions } from "../ui/useShellActions.ts";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
 import { useHeatmapHistoryColor } from "../ui/StudyHeatmap.tsx";
@@ -75,6 +76,7 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
     refocusToggle.current = true;
     setEditing(!editing);
   }
+  const toggleInIsland = useShellActions([{ id: "dashboard-edit", label: editing ? "Fertig" : "Seite bearbeiten", icon: editing ? Check : Pencil, lead: editing, controls: "dashboard-customize", expanded: editing, onSelect: toggleEditing }]);
   // The edit toggle and its done button are different elements; keep keyboard focus on whichever replaces the other.
   React.useEffect(() => {
     if (refocusToggle.current) toggle.current?.focus({ preventScroll: true });
@@ -94,7 +96,7 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
   const libraryToggle = (placement: "header" | "below") => libraryOverflows || libraryExpanded ? <button type="button" className="dashboard-widget-library-more" data-placement={placement} aria-expanded={libraryExpanded} aria-controls={libraryId} onClick={() => setLibraryExpanded(!libraryExpanded)}>{libraryExpanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}<span>{libraryExpanded ? "Weniger Widgets" : "Weitere Widgets"}</span></button> : null;
   const contents = { ...children, timer: <StudyTimerTile timer={timer} onStart={onStartTimer} onPause={onPauseTimer} onResume={onResumeTimer} onReset={onResetTimer} />, todos: <DashboardTodos todos={preferences.todos} onChange={(todos) => update({ ...preferences, todos })} planner={planner} onOpenPlanner={onOpenPlanner} /> };
   return <div className="grid min-w-0 gap-4 dashboard-modules" onPointerMove={drag.move} onPointerUp={drag.finish} onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel} onKeyDownCapture={drag.keyDown}>
-    {header(editing
+    {header(toggleInIsland ? null : editing
       ? <ActionButton ref={toggle} variant="primary" icon={Check} aria-expanded aria-controls="dashboard-customize" onClick={toggleEditing}>Fertig</ActionButton>
       : <CoreTooltip label="Seite bearbeiten"><IconButton ref={toggle} variant="ghost" icon={Pencil} label="Seite bearbeiten" aria-expanded={false} aria-controls="dashboard-customize" onClick={toggleEditing} /></CoreTooltip>)}
     {storageError ? <StatusMessage tone="error">Die Änderungen sind aktuell nur bis zum Neuladen verfügbar. Der Browserspeicher ist nicht erreichbar.</StatusMessage> : null}

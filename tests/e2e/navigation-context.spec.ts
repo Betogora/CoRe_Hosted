@@ -792,6 +792,49 @@ test("[Vertrag: Navigation] ein Direktaufruf zeigt seine Ansicht ab dem ersten B
   }
 });
 
+test("[Vertrag: Navigation] auf dem Telefon trägt die Insel die Aktionen des Tabs und weicht dem klebenden Tabellenkopf", async ({ page }) => {
+  const extra = Array.from({ length: 30 }, (_, index) => card(`navigation-island-${index}`, DECK_IDS.childA, `Inselkarte ${index}`, "Antwort"));
+  await seedAccount(seedDecks().map((deck) => deck.id === DECK_IDS.childA ? { ...deck, cards: [...deck.cards, ...extra] } : deck));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const float = page.locator(".core-mobile-float");
+  const inIsland = (name: string) => float.locator(".core-island-slide[data-open]").getByRole("button", { name, exact: true });
+  const content = page.getByRole("region", { name: "Seiteninhalt", exact: true });
+
+  await page.goto("/pruefungen");
+  await expect(content.getByRole("button", { name: "Prüfung hinzufügen", exact: true })).toHaveCount(0);
+  await inIsland("Prüfung hinzufügen").click();
+  await expect(page.getByTestId("exam-plan-inspector")).toBeVisible();
+  await expect(inIsland("Prüfung hinzufügen")).toHaveCount(0);
+
+  await page.goto("/kartenstapel");
+  await expect(inIsland("Lerneinstellungen")).toBeVisible();
+  await expect(content.getByRole("button", { name: /^Erweiterte Suche/ })).toHaveCount(0);
+  const head = page.getByTestId("card-library-table").locator("thead");
+  await expect(head).not.toHaveAttribute("data-stuck");
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(0, 900);
+  await expect(head).toHaveAttribute("data-stuck", "");
+  await page.mouse.wheel(0, -120);
+  await expect(float).toBeHidden();
+  await page.mouse.wheel(0, -2000);
+  await expect(head).not.toHaveAttribute("data-stuck");
+  await expect(float).toBeVisible();
+  await inIsland("Erweiterte Suche").click();
+  await expect(page.getByRole("region", { name: "Erweiterte Suche" })).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await expect(content.getByRole("button", { name: /^Erweiterte Suche/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(content.getByRole("button", { name: "Lerneinstellungen", exact: true })).toBeVisible();
+  await expect(float.locator(".core-island-slide[data-open]")).toHaveCount(0);
+});
+
+test("[Vertrag: Navigation] scheitert das Nachladen der Insel, behalten die Seiten ihre Aktionen", async ({ page }) => {
+  await page.route("**/IslandActions*", (route) => route.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pruefungen");
+  await expect(page.getByRole("region", { name: "Seiteninhalt", exact: true }).getByRole("button", { name: "Prüfung hinzufügen", exact: true })).toBeVisible();
+});
+
 test("[Vertrag: Navigation] die Marke der Kommandoleiste folgt dem aktiven Ziel auch nach dem Nachladen des Erstellen-Menüs", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto("/lernen");

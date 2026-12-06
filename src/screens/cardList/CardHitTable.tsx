@@ -206,6 +206,19 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
     observer.observe(sample);
     return () => observer.disconnect();
   }, [barShown, tableShown]);
+  // A stuck head marks itself for its own bottom line and, on phones, to keep the navigation island away (styles.css).
+  React.useEffect(() => {
+    const head = theadRef.current;
+    if (!head) return undefined;
+    const update = () => head.toggleAttribute("data-stuck", head.getBoundingClientRect().top - (head.closest("table")?.getBoundingClientRect().top ?? 0) > 0.5);
+    update();
+    document.addEventListener("scroll", update, { capture: true, passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      document.removeEventListener("scroll", update, { capture: true });
+      window.removeEventListener("resize", update);
+    };
+  }, [tableShown]);
   return tableShown ? (
     <div className="min-w-0 max-w-full overflow-clip rounded-panel border border-core-border bg-core-surface" data-testid="card-library-sheet">
   <table className="w-full table-fixed border-collapse" data-testid="card-library-table" aria-busy={loading || undefined} aria-rowcount={items.length}>
@@ -215,7 +228,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
         <col className="w-20 sm:w-[5.5rem]" />
       </colgroup>
       {/* From xl the screen region scrolls; its top padding (xl:py-10 in App) would otherwise hold the header 40 px low. */}
-      <thead ref={theadRef} onChangeCapture={(event) => { toggledInHeader.current = event.target instanceof HTMLInputElement && event.target.type === "checkbox" && event.currentTarget.contains(event.target); }} onClickCapture={(event) => { if (event.target instanceof Element && event.target.closest(".core-card-selection-close")) toggledInHeader.current = true; }} className="sticky top-[var(--shell-sticky-top)] z-10 bg-core-surface">
+      <thead ref={theadRef} onChangeCapture={(event) => { toggledInHeader.current = event.target instanceof HTMLInputElement && event.target.type === "checkbox" && event.currentTarget.contains(event.target); }} onClickCapture={(event) => { if (event.target instanceof Element && event.target.closest(".core-card-selection-close")) toggledInHeader.current = true; }} className="sticky top-0 z-10 bg-core-surface md:top-[var(--shell-sticky-top)]">
         {selectionBar ? (
           <tr className="core-card-table-header border-b border-core-border">
             <th scope="col" colSpan={3} className="p-0 text-left font-normal">

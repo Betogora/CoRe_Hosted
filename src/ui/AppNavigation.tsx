@@ -13,6 +13,7 @@ import { IconButton } from "./actionUi.tsx";
 import { useSlidingSelection } from "./coreUi.tsx";
 import { CoreWordmark } from "./CoreWordmark.tsx";
 import { PomodoroPill } from "./PomodoroPill.tsx";
+import { ISLAND_QUERY, useShownShellActions } from "./shellActions.ts";
 import { SHELL_REVEAL_EVENT, type ShellBack } from "./shellBack.ts";
 
 type RadixPopover = typeof import("@radix-ui/react-popover");
@@ -44,6 +45,34 @@ function useRadixPopover(scopeRef: React.RefObject<HTMLElement | null>) {
     refocus.current = -1;
   }, [scopeRef, popover]);
   return popover;
+}
+
+type IslandParts = typeof import("./IslandActions.tsx");
+let islandParts: IslandParts | null = null;
+
+// The island's action parts stay out of the start graph and load as soon as a phone shows the island.
+function useIslandParts(needed: boolean) {
+  const [parts, setParts] = React.useState(islandParts);
+  React.useEffect(() => {
+    if (parts || !needed) return undefined;
+    let active = true;
+    const query = window.matchMedia(ISLAND_QUERY);
+    const load = () => {
+      if (!query.matches) return;
+      query.removeEventListener("change", load);
+      import("./IslandActions.tsx").then((module) => {
+        islandParts = module;
+        if (active) setParts(module);
+      }, () => undefined);
+    };
+    query.addEventListener("change", load);
+    load();
+    return () => {
+      active = false;
+      query.removeEventListener("change", load);
+    };
+  }, [needed, parts]);
+  return parts;
 }
 
 interface AppNavigationItem {
@@ -89,18 +118,22 @@ function getIcon(iconKey: string) {
 
 interface ResponsiveNavigationProps extends AppNavigationProps {
   hidden: boolean;
+  scrolled: boolean;
   instant: boolean;
 }
 
 const SCROLL_STEP = 8;
 const HIDE_BELOW = 96;
+const COMPACT_BELOW = 24;
 
 function clampScroll(value: number, max: number) {
   return Math.min(Math.max(value, 0), Math.max(max, 0));
 }
 
-function useHiddenOnScrollDown(page: string, headerRefs: React.RefObject<HTMLElement | null>[], scrollRegionRef?: React.RefObject<HTMLElement | null>) {
+/** `hidden` while scrolling down; `scrolled` once the head floats over content instead of the page's own top. */
+function useShellScroll(page: string, headerRefs: React.RefObject<HTMLElement | null>[], scrollRegionRef?: React.RefObject<HTMLElement | null>) {
   const [hidden, setHidden] = React.useState(false);
+  const [scrolled, setScrolled] = React.useState(false);
   React.useEffect(() => {
     const region = scrollRegionRef?.current ?? null;
     const root = document.documentElement;
@@ -109,6 +142,7 @@ function useHiddenOnScrollDown(page: string, headerRefs: React.RefObject<HTMLEle
     let lastY = scrollY();
     const onScroll = () => {
       const y = scrollY();
+      setScrolled(y > COMPACT_BELOW);
       if (Math.abs(y - lastY) < SCROLL_STEP) return;
       // Keyboard focus in the bar, its open menu and a deck drag (drop zone) keep it in place.
       const keepShown = headerRefs.some((ref) => ref.current?.matches(":has(:focus-visible)")) || Boolean(document.querySelector("[data-navigation-menu], [data-deck-top-drop-zone]"));
@@ -130,11 +164,12 @@ function useHiddenOnScrollDown(page: string, headerRefs: React.RefObject<HTMLEle
       region?.removeEventListener("scroll", onScroll);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener(SHELL_REVEAL_EVENT, reveal);
-      // A new page starts with the head shown.
+      // A new page starts at its top with the head shown.
       setHidden(false);
+      setScrolled(false);
     };
   }, [page, headerRefs, scrollRegionRef]);
-  return hidden;
+  return { hidden, scrolled };
 }
 
 const SHELL_PROPERTIES = ["--shell-height", "--shell-offset"];
@@ -226,9 +261,9 @@ function ShellLead({ back, onNavigate }: { back: ShellBack | null } & Pick<AppNa
   );
 }
 
-type SyncUtilityProps = { syncStatus: SyncStatus } & Pick<AppNavigationProps, "manualSync" | "onSyncNow" | "onOpenSyncSettings" | "onPreloadSettings">;
+type SyncUtilityProps = { syncStatus: SyncStatus; buttonClass: string } & Pick<AppNavigationProps, "manualSync" | "onSyncNow" | "onOpenSyncSettings" | "onPreloadSettings">;
 
-function SyncUtilityButton({ syncStatus, manualSync, onSyncNow, onOpenSyncSettings, onPreloadSettings }: SyncUtilityProps) {
+function SyncUtilityButton({ syncStatus, buttonClass, manualSync, onSyncNow, onOpenSyncSettings, onPreloadSettings }: SyncUtilityProps) {
   const preloadSettings = () => onPreloadSettings?.();
   const problem = syncStatus.status === "conflict" ? {
     icon: AlertTriangle,
@@ -257,7 +292,7 @@ function SyncUtilityButton({ syncStatus, manualSync, onSyncNow, onOpenSyncSettin
           onPointerEnter={preloadSettings}
           onFocus={preloadSettings}
           onTouchStart={preloadSettings}
-          className="size-button shrink-0 rounded-control"
+          className={buttonClass}
         />
         {syncStatus.status === "conflict" ? <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-round bg-core-warning px-1 core-caption font-bold text-core-text" aria-hidden="true">{syncStatus.conflictCount}</span> : null}
         {syncStatus.status === "error" ? <span className="absolute right-1.5 top-1.5 size-2 rounded-round bg-core-danger" aria-hidden="true" /> : null}
@@ -277,14 +312,15 @@ function SyncUtilityButton({ syncStatus, manualSync, onSyncNow, onOpenSyncSettin
         icon={RefreshCw}
         onClick={onSyncNow}
         disabled={syncStatus.status === "saving"}
-        className={`size-button shrink-0 rounded-control ${syncStatus.status === "saving" ? "[&_svg]:animate-spin" : ""}`}
+        className={`${buttonClass} ${syncStatus.status === "saving" ? "[&_svg]:animate-spin" : ""}`}
       />
       {pending ? <span className="absolute right-1.5 top-1.5 size-2 rounded-round bg-core-action" aria-hidden="true" /> : null}
     </span>
   );
 }
 
-type UtilityProps = Pick<AppNavigationProps, "activeView" | "onNavigate" | "onPreloadView" | "manualSync" | "onSyncNow" | "onOpenSyncSettings" | "settingsOpen" | "onOpenSettings" | "onPreloadSettings" | "onOpenErratum">;
+/** `bar`: the desktop top bar, which hosts no page actions. */
+type IslandProps = Pick<AppNavigationProps, "activeView" | "onNavigate" | "onPreloadView" | "manualSync" | "onSyncNow" | "onOpenSyncSettings" | "settingsOpen" | "onOpenSettings" | "onPreloadSettings" | "onOpenErratum"> & { instant: boolean; bar?: boolean };
 
 type NavigationMenuProps = Pick<AppNavigationProps, "activeView" | "onNavigate" | "onPreloadView" | "onOpenSettings" | "onOpenErratum"> & {
   Popover: RadixPopover;
@@ -350,11 +386,15 @@ function NavigationMenu({ Popover, activeView, onNavigate, onPreloadView, onOpen
   );
 }
 
-function NavigationUtilityButtons({ activeView, onNavigate, onPreloadView, settingsOpen, onOpenSettings, onOpenErratum, ...syncProps }: UtilityProps) {
+function NavigationIsland({ instant, bar = false, activeView, onNavigate, onPreloadView, settingsOpen, onOpenSettings, onOpenErratum, ...syncProps }: IslandProps) {
+  const parts = useIslandParts(!bar);
+  // A failed load leaves the actions with their pages.
+  const actions = useShownShellActions(Boolean(parts));
   const syncStatus = useWorkspaceValue((snapshot) => snapshot.syncStatus);
   const menuTargetActive = settingsOpen || activeView === "statistik" || activeView === "hilfe";
   const menuButtonRef = React.useRef<HTMLButtonElement>(null);
   const popover = useRadixPopover(menuButtonRef);
+  const buttonClass = bar ? "size-button shrink-0 rounded-control" : "core-island-button";
   const menuButton = (
     <IconButton
       ref={menuButtonRef}
@@ -367,16 +407,30 @@ function NavigationUtilityButtons({ activeView, onNavigate, onPreloadView, setti
       onPointerEnter={syncProps.onPreloadSettings}
       onFocus={syncProps.onPreloadSettings}
       onTouchStart={syncProps.onPreloadSettings}
-      className={`size-button shrink-0 rounded-control ${menuTargetActive ? "!bg-core-subtle !text-core-action" : ""}`}
+      className={`${buttonClass} ${menuTargetActive ? "!bg-core-subtle !text-core-action" : ""}`}
     />
   );
+  const menu = popover
+    ? <NavigationMenu Popover={popover} activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} onOpenSettings={onOpenSettings} onOpenErratum={onOpenErratum} trigger={menuButton} menuButtonRef={menuButtonRef} />
+    : React.cloneElement(menuButton, { "aria-disabled": true });
+
+  if (bar) {
+    return (
+      <div className="flex shrink-0 items-center gap-1.5" data-navigation-utilities="true" data-sync-status={syncStatus.status}>
+        <SyncUtilityButton syncStatus={syncStatus} buttonClass={buttonClass} {...syncProps} />
+        {menu}
+      </div>
+    );
+  }
 
   return (
-    <div className="flex shrink-0 items-center gap-0 min-[360px]:gap-1.5" data-navigation-utilities="true" data-sync-status={syncStatus.status}>
-      <SyncUtilityButton syncStatus={syncStatus} {...syncProps} />
-      {popover
-        ? <NavigationMenu Popover={popover} activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} onOpenSettings={onOpenSettings} onOpenErratum={onOpenErratum} trigger={menuButton} menuButtonRef={menuButtonRef} />
-        : React.cloneElement(menuButton, { "aria-disabled": true })}
+    <div className="flex flex-none items-center" data-navigation-utilities="true" data-sync-status={syncStatus.status}>
+      {parts ? <parts.IslandLead actions={actions} instant={instant} /> : null}
+      <div className="core-island core-floating-pill">
+        {parts ? <parts.IslandOthers actions={actions} instant={instant} /> : null}
+        <SyncUtilityButton syncStatus={syncStatus} buttonClass={buttonClass} {...syncProps} />
+        {menu}
+      </div>
     </div>
   );
 }
@@ -474,7 +528,7 @@ function TopBar({ back, hidden, instant, headerRef, navigationItems, activeView,
           <CommandBar navigationItems={navigationItems} activeView={activeView} onNavigate={onNavigate} onCreate={onCreate} onPreloadView={onPreloadView} />
           <div className="flex min-w-0 items-center justify-end gap-3">
             <PomodoroPill timer={pomodoroTimer} onPauseChange={onPomodoroPauseChange} />
-            <NavigationUtilityButtons activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} onOpenErratum={onOpenErratum} />
+            <NavigationIsland bar instant={instant} activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} onOpenErratum={onOpenErratum} />
           </div>
         </div>
       </div>
@@ -483,7 +537,7 @@ function TopBar({ back, hidden, instant, headerRef, navigationItems, activeView,
   );
 }
 
-function MobileHeader({ back, hidden, floatRef, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings, onOpenErratum }: ResponsiveNavigationProps & { floatRef: React.RefObject<HTMLDivElement | null> }) {
+function MobileHeader({ back, hidden, scrolled, instant, floatRef, activeView, simulationOffsetMinutes, simulationDateLabel, pomodoroTimer, onPomodoroPauseChange, onNavigate, onPreloadView, onResetSimulation, manualSync, onSyncNow, onOpenSyncSettings, settingsOpen, onOpenSettings, onPreloadSettings, onOpenErratum }: ResponsiveNavigationProps & { floatRef: React.RefObject<HTMLDivElement | null> }) {
   const backLabel = back ? `Zurück zu ${back.label}` : undefined;
   const brandRef = React.useRef<HTMLHeadingElement>(null);
   const hadBack = React.useRef(Boolean(back));
@@ -492,10 +546,29 @@ function MobileHeader({ back, hidden, floatRef, activeView, simulationOffsetMinu
     if (hadBack.current && !back && document.activeElement === document.body) brandRef.current?.querySelector("button")?.focus();
     hadBack.current = Boolean(back);
   }, [back]);
+  const toolsRef = React.useRef<HTMLDivElement>(null);
+  // Timer and island may grow over the wordmark on narrow phones; it then gives way, as it does on subpages.
+  const [crowded, setCrowded] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const tools = toolsRef.current;
+    if (!tools) return undefined;
+    const measure = () => {
+      const brand = brandRef.current?.querySelector("button");
+      setCrowded(Boolean(brand) && tools.getBoundingClientRect().left < brand!.getBoundingClientRect().right + 8);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(tools);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [back]);
   return (
     // Only the floating row covers content, so it alone is measured for the shell offsets.
-    <header className="core-mobile-header min-w-0 md:hidden" data-navigation-layout="mobile-header" data-shell-mode={back ? "app" : "hub"} data-shell-hidden={hidden || undefined}>
-      <h1 ref={brandRef} className="core-mobile-header-row core-mobile-brand text-core-text">
+    <header className="core-mobile-header min-w-0 md:hidden" data-navigation-layout="mobile-header" data-shell-mode={back ? "app" : "hub"} data-shell-hidden={hidden || undefined} data-shell-scrolled={scrolled || undefined}>
+      <h1 ref={brandRef} className="core-mobile-header-row core-mobile-brand text-core-text" data-crowded={crowded || undefined} inert={crowded}>
         {back ? null : <NavigationBrand onNavigate={onNavigate} logo={false} />}
       </h1>
       <div ref={floatRef} className="core-mobile-float">
@@ -506,9 +579,9 @@ function MobileHeader({ back, hidden, floatRef, activeView, simulationOffsetMinu
             <span className="min-w-0 truncate core-heading-3">{back.title}</span>
           </button>
         ) : <span />}
-        <div className="flex shrink-0 items-center gap-2">
+        <div ref={toolsRef} className="flex shrink-0 items-center gap-2">
           <PomodoroPill timer={pomodoroTimer} onPauseChange={onPomodoroPauseChange} />
-          <NavigationUtilityButtons activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} onOpenErratum={onOpenErratum} />
+          <NavigationIsland instant={instant} activeView={activeView} onNavigate={onNavigate} onPreloadView={onPreloadView} manualSync={manualSync} onSyncNow={onSyncNow} onOpenSyncSettings={onOpenSyncSettings} settingsOpen={settingsOpen} onOpenSettings={onOpenSettings} onPreloadSettings={onPreloadSettings} onOpenErratum={onOpenErratum} />
         </div>
       </div>
       {simulationOffsetMinutes > 0 ? <div className="pt-2"><SimulationStatus simulationDateLabel={simulationDateLabel} simulationOffsetMinutes={simulationOffsetMinutes} onResetSimulation={onResetSimulation} /></div> : null}
@@ -551,10 +624,10 @@ export function AppNavigation(props: AppNavigationProps) {
   const desktopRef = React.useRef<HTMLElement>(null);
   const mobileRef = React.useRef<HTMLDivElement>(null);
   const headerRefs = React.useMemo(() => [desktopRef, mobileRef], []);
-  const hidden = useHiddenOnScrollDown(`${props.activeView}:${props.back?.title ?? ""}`, headerRefs, props.scrollRegionRef);
+  const { hidden, scrolled } = useShellScroll(`${props.activeView}:${props.back?.title ?? ""}`, headerRefs, props.scrollRegionRef);
   useShellOffsets(hidden, headerRefs);
   const instant = !useFirstInput();
-  const responsiveProps = { ...props, activeView: navigationActiveView, hidden, instant };
+  const responsiveProps = { ...props, activeView: navigationActiveView, hidden, scrolled, instant };
   React.useEffect(() => { document.title = documentTitle(props.activeView); }, [props.activeView]);
 
   return (
