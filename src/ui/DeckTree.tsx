@@ -13,6 +13,7 @@ import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
 import { LEARNING_STATUS_UI } from "./learningStatusUi.ts";
 import { useStableCallback } from "./useStableCallback.ts";
 import { revealShellHeader } from "./shellBack.ts";
+import { useDragChip } from "./useDragChip.tsx";
 import type { DeckTreeView } from "./deckTreeView.ts";
 
 const DECK_COUNT_DEFINITIONS = [
@@ -200,7 +201,7 @@ interface PointerDrag {
   startY: number;
   dragging: boolean;
   captureElement: HTMLButtonElement;
-  targetElement: HTMLElement | null;
+  targetElement: Element | null;
   validatePlacement: ReturnType<typeof createDeckPlacementValidator> | null;
   intent: DropIntent | null;
 }
@@ -212,13 +213,10 @@ interface ViewportRect {
   height: number;
 }
 
-interface DragFocusLayout {
-  sourceRect: ViewportRect | null;
-  targetRect: ViewportRect | null;
-  topLevelTarget: { placement: TopLevelPlacement; rect: ViewportRect } | null;
+interface TopLevelTarget {
+  placement: "top-bar" | "bottom-bar";
+  rect: ViewportRect;
 }
-
-type TopLevelPlacement = "top-bar" | "bottom-bar";
 
 const POINTER_DRAG_THRESHOLD = 6;
 
@@ -238,43 +236,8 @@ function sameRect(left: ViewportRect | null, right: ViewportRect | null) {
     && left.height === right.height);
 }
 
-function sameDragFocusLayout(left: DragFocusLayout | null, right: DragFocusLayout) {
-  return Boolean(left
-    && sameRect(left.sourceRect, right.sourceRect)
-    && sameRect(left.targetRect, right.targetRect)
-    && left.topLevelTarget?.placement === right.topLevelTarget?.placement
-    && sameRect(left.topLevelTarget?.rect ?? null, right.topLevelTarget?.rect ?? null));
-}
-
-function expandedRect(rect: ViewportRect | null, amount: number) {
-  return rect ? {
-    x: rect.x - amount,
-    y: rect.y - amount,
-    width: rect.width + amount * 2,
-    height: rect.height + amount * 2,
-  } : null;
-}
-
-function DeckDragFocusOverlay({ maskId, holes }: { maskId: string; holes: ViewportRect[] }) {
-  return (
-    <svg
-      className="pointer-events-none fixed inset-0 size-full"
-      style={{ zIndex: 70 }}
-      aria-hidden="true"
-      data-deck-drag-overlay="true"
-      data-testid="deck-drag-focus-overlay"
-    >
-      <defs>
-        <mask id={maskId} maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse">
-          <rect width="100%" height="100%" fill="white" />
-          {holes.map((hole, index) => (
-            <rect key={index} x={hole.x} y={hole.y} width={hole.width} height={hole.height} fill="black" data-drag-focus-hole="true" />
-          ))}
-        </mask>
-      </defs>
-      <rect width="100%" height="100%" fill="var(--core-backdrop)" mask={`url(#${maskId})`} />
-    </svg>
-  );
+function sameTopLevelTarget(left: TopLevelTarget | null, right: TopLevelTarget | null) {
+  return left === right || Boolean(left && right && left.placement === right.placement && sameRect(left.rect, right.rect));
 }
 
 function getVisibleRows(rows: DeckLibraryRow[], collapsedDeckIds: Set<string>) {
@@ -392,11 +355,11 @@ function useStableRows(rows: DeckLibraryRow[]) {
 export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", contentAfterRows, onActivate, onStudy, onPractice, onOpenSettings, onSetDeckCoreMode, onMoveDeck, onDeleteDeck, collapsedDeckIds, onDeckExpansionChange, sort, onSortChange }: DeckTreeProps) {
   const [draggedDeckId, setDraggedDeckId] = React.useState<string | null>(null);
   const [dropIntent, setDropIntent] = React.useState<DropIntent | null>(null);
-  const [dragFocusLayout, setDragFocusLayout] = React.useState<DragFocusLayout | null>(null);
+  const [topLevelTarget, setTopLevelTarget] = React.useState<TopLevelTarget | null>(null);
   const [dragStatus, setDragStatus] = React.useState("");
   const pointerDragRef = React.useRef<PointerDrag | null>(null);
   const suppressedClickDeckIdRef = React.useRef<string | null>(null);
-  const dragMaskId = React.useId().replaceAll(":", "");
+  const dragChip = useDragChip();
   const rows = useStableRows(modelRows);
   const decks = React.useMemo(() => rows.map((row) => row.deck), [rows]);
   const shownRows = React.useMemo(() => {
@@ -498,31 +461,28 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     onDeckExpansionChange(deckId, expanded);
   }
 
-  function clearDragState() {
+  /** `landing` is where the chip glides on release; without it the chip returns to the drag start. */
+  function clearDragState(landing: Element | null = null) {
     const drag = pointerDragRef.current;
     if (drag?.captureElement.hasPointerCapture?.(drag.pointerId)) drag.captureElement.releasePointerCapture(drag.pointerId);
     pointerDragRef.current = null;
+    dragChip.end(landing);
     setDraggedDeckId(null);
     setDropIntent(null);
-    setDragFocusLayout(null);
+    setTopLevelTarget(null);
   }
 
-  const measureDragFocusLayout = React.useCallback(() => {
-    const drag = pointerDragRef.current;
-    if (!drag?.dragging) return;
-
-    const sourceRect = viewportRect(drag.captureElement.closest("[data-deck-row='true']"));
-    const targetRect = viewportRect(drag.targetElement);
+  const measureTopLevelTarget = React.useCallback(() => {
+    if (!pointerDragRef.current?.dragging) return;
     // The card is a pseudo-element; the bar sits inside it with 8 px above and below.
     const topBarRect = viewportRect(document.querySelector("[data-navigation-layout='top-bar'] [data-shell-bar]"), 8, 0);
     const bottomBarRect = topBarRect ? null : viewportRect(document.querySelector("[data-navigation-layout='bottom-bar']"));
-    const topLevelTarget = topBarRect
+    const next = topBarRect
       ? { placement: "top-bar" as const, rect: topBarRect }
       : bottomBarRect
         ? { placement: "bottom-bar" as const, rect: bottomBarRect }
         : null;
-    const nextLayout = { sourceRect, targetRect, topLevelTarget };
-    setDragFocusLayout((current) => sameDragFocusLayout(current, nextLayout) ? current : nextLayout);
+    setTopLevelTarget((current) => sameTopLevelTarget(current, next) ? current : next);
   }, []);
 
   React.useEffect(() => {
@@ -532,7 +492,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
-        measureDragFocusLayout();
+        measureTopLevelTarget();
       });
     };
     document.addEventListener("scroll", scheduleMeasurement, true);
@@ -547,7 +507,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
       window.removeEventListener("resize", scheduleMeasurement);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [draggedDeckId, measureDragFocusLayout]);
+  }, [draggedDeckId, measureTopLevelTarget]);
 
   function deckDropIntent(targetDeckId: string | null): DropIntent {
     const drag = pointerDragRef.current;
@@ -563,10 +523,12 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
       clearDragState();
       return;
     }
+    const landing = pointerDragRef.current?.targetElement ?? null;
 
     const result = onMoveDeck(sourceDeckId, intent.targetDeckId);
+    const moved = Boolean(result && !result.error && result.changedDeckIds.length > 0);
     if (result?.error) setDragStatus(result.error);
-    else if (!result || result.changedDeckIds.length === 0) setDragStatus("Stapel bleibt an dieser Stelle.");
+    else if (!moved) setDragStatus("Stapel bleibt an dieser Stelle.");
     else {
       setDragStatus(intent.targetDeckId
         ? "Stapel als Unterstapel verschoben."
@@ -575,7 +537,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
       if (targetDeckId && collapsedDeckIdSet.has(targetDeckId)) setDeckExpanded(targetDeckId, true);
       if (targetDeckId && view === "tiles") setFolderDeckId(targetDeckId);
     }
-    clearDragState();
+    clearDragState(moved ? landing : null);
   }
 
   function pointerDropIntent(clientX: number, clientY: number): DropIntent | null {
@@ -587,8 +549,10 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     }
     const topLevelTarget = target.closest("[data-deck-top-drop-zone='true']");
     const row = topLevelTarget ? null : target.closest<HTMLElement>("[data-deck-row='true']");
-    if (drag) drag.targetElement = row?.dataset.deckId ? row : null;
-    return topLevelTarget ? deckDropIntent(null) : row?.dataset.deckId ? deckDropIntent(row.dataset.deckId) : null;
+    // The dragged deck's own row is where the drag starts, not a target.
+    const targetDeckId = row?.dataset.deckId !== drag?.deckId ? row?.dataset.deckId : undefined;
+    if (drag) drag.targetElement = topLevelTarget ?? (targetDeckId ? row : null);
+    return topLevelTarget ? deckDropIntent(null) : targetDeckId ? deckDropIntent(targetDeckId) : null;
   }
 
   function startPointer(event: React.PointerEvent<HTMLButtonElement>, row: DeckLibraryRow) {
@@ -618,14 +582,24 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
       drag.validatePlacement = createDeckPlacementValidator(decks, drag.deckId);
       setDraggedDeckId(drag.deckId);
       setDragStatus("");
-      measureDragFocusLayout();
+      measureTopLevelTarget();
     }
     event.preventDefault();
     const intent = pointerDropIntent(event.clientX, event.clientY);
+    const source = rowById.get(drag.deckId);
+    if (source) {
+      const target = intent?.targetDeckId ? rowById.get(intent.targetDeckId) : null;
+      dragChip.show({
+        key: source.id,
+        label: source.name,
+        leading: <DeckAppearanceIcon deck={source.deck} className="size-6" iconSize={16} style={{ backgroundColor: "transparent" }} />,
+        status: intent?.error ?? (intent ? target ? `In ${target.name}` : "Auf die Hauptebene" : undefined),
+        invalid: Boolean(intent?.error),
+      }, event.clientX, event.clientY);
+    }
     if (intent?.targetDeckId === drag.intent?.targetDeckId && intent?.error === drag.intent?.error) return;
     drag.intent = intent;
     setDropIntent(intent);
-    measureDragFocusLayout();
   }
 
   function endPointer(event: React.PointerEvent<HTMLDivElement>) {
@@ -667,41 +641,25 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
   const stableMoveDeck = useStableCallback(onMoveDeck);
   const stableDeleteDeck = useStableCallback(onDeleteDeck);
 
-  const topDropActive = draggedDeckId && dropIntent?.targetDeckId === null;
-  const focusHoles = [
-    expandedRect(dragFocusLayout?.sourceRect ?? null, 3),
-    expandedRect(dragFocusLayout?.targetRect ?? null, 3),
-  ]
-    .filter((rect): rect is ViewportRect => rect !== null)
-    .filter((rect, index, rects) => rects.findIndex((candidate) => sameRect(candidate, rect)) === index);
-  const portalContent = draggedDeckId && typeof document !== "undefined" ? createPortal(
-    <>
-      <DeckDragFocusOverlay maskId={dragMaskId} holes={focusHoles} />
-      {dragFocusLayout?.topLevelTarget ? (
-        <div
-          className={`pointer-events-auto grid min-h-control w-full place-items-center rounded-control border-strong border-dashed px-4 text-center core-body font-semibold transition ${
-            topDropActive && dropIntent?.error
-              ? "border-core-danger bg-core-danger-soft text-core-danger"
-              : topDropActive
-                ? "border-core-action bg-core-info-soft text-core-action"
-                : "border-core-border-strong bg-core-raised text-core-muted"
-          }`}
-          style={{
-            position: "fixed",
-            left: dragFocusLayout.topLevelTarget.rect.x,
-            top: dragFocusLayout.topLevelTarget.rect.y,
-            width: dragFocusLayout.topLevelTarget.rect.width,
-            height: dragFocusLayout.topLevelTarget.rect.height,
-            zIndex: 71,
-          }}
-          data-deck-top-drop-zone="true"
-          data-deck-top-drop-placement={dragFocusLayout.topLevelTarget.placement}
-          data-testid={`${mode}-top-drop-zone`}
-        >
-          Auf die Hauptebene verschieben
-        </div>
-      ) : null}
-    </>,
+  const topDropState = draggedDeckId && dropIntent?.targetDeckId === null ? dropIntent.error ? "invalid" : "valid" : undefined;
+  const topLevelZone = draggedDeckId && topLevelTarget && typeof document !== "undefined" ? createPortal(
+    <div
+      className="pointer-events-auto grid min-h-control w-full place-items-center rounded-control border-strong border-dashed border-core-action bg-core-raised px-4 text-center core-body font-semibold text-core-action"
+      style={{
+        position: "fixed",
+        left: topLevelTarget.rect.x,
+        top: topLevelTarget.rect.y,
+        width: topLevelTarget.rect.width,
+        height: topLevelTarget.rect.height,
+        zIndex: 71,
+      }}
+      data-deck-top-drop-zone="true"
+      data-deck-top-drop-placement={topLevelTarget.placement}
+      data-drop-state={topDropState}
+      data-testid={`${mode}-top-drop-zone`}
+    >
+      Auf die Hauptebene verschieben
+    </div>,
     document.body,
   ) : null;
 
@@ -799,7 +757,8 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
           {contentAfterRows ? <div className="core-deck-tree-create">{contentAfterRows}</div> : null}
         </div>
       </section>
-      {portalContent}
+      {topLevelZone}
+      {dragChip.node}
     </>
   );
 }

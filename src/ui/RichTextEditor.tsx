@@ -182,6 +182,7 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
   const [highlightColor, setHighlightColor] = React.useState<string>(highlightColorPresets[2]);
   const [colorMenuOpen, setColorMenuOpen] = React.useState(false);
   const [clozeStatus, setClozeStatus] = React.useState("");
+  const [fileDragging, setFileDragging] = React.useState(false);
   const [imageStatus, setImageStatus] = React.useState("");
   const [imageError, setImageError] = React.useState("");
   const [isPreparingImages, setIsPreparingImages] = React.useState(false);
@@ -595,6 +596,7 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+    setFileDragging(false);
     if (!imageActions || event.dataTransfer.files.length === 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -719,6 +721,7 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
       <div
         ref={editorRef}
         className={fieldClass}
+        data-drop-state={fileDragging ? "dragging" : undefined}
         contentEditable
         role="textbox"
         aria-label={ariaLabel}
@@ -760,8 +763,10 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
           if (imageActions && Array.from(event.dataTransfer.items).some((item) => item.kind === "file" && item.type.startsWith("image/"))) {
             event.preventDefault();
             event.dataTransfer.dropEffect = "copy";
+            setFileDragging(true);
           }
         }}
+        onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFileDragging(false); }}
         onDrop={handleDrop}
       />
       </div>

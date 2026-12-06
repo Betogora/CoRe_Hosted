@@ -1,5 +1,4 @@
 import React from "react";
-import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronUp, CornerDownLeft, GripVertical, LayoutGrid, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { DASHBOARD_WIDGETS, moveDashboardWidget, readDashboardPreferences, writeDashboardPreferences, type DashboardPreferences, type DashboardWidgetId } from "../dashboardWidgets.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
@@ -67,7 +66,7 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
     update({ ...preferences, widgets: preferences.widgets.filter((entry) => entry.id !== id) });
     setAnnouncement(`${DASHBOARD_WIDGETS.find((widget) => widget.id === id)?.title} entfernt.`);
   }
-  const drag = useDashboardWidgetDrag((from, to, adding) => { if (adding) add(from, to); else if (to) move(from, to); });
+  const drag = useDashboardWidgetDrag((from, to, adding) => { if (adding) add(from, to); else if (to) move(from, to); }, (id) => DASHBOARD_WIDGETS.find((widget) => widget.id === id)!.title);
   const pendingAddition = drag.preview?.adding && drag.preview.overBoard ? drag.preview : null;
   const widgets = pendingAddition ? addedWidgets(pendingAddition.id, pendingAddition.target) : drag.preview?.target && !drag.preview.adding ? moveDashboardWidget(preferences.widgets, drag.preview.id, drag.preview.target) : preferences.widgets;
   useDashboardWidgetLayout(drag.grid, widgets.map((widget) => widget.id).join(",") + (pendingAddition ? ":preview" : ":saved"));
@@ -116,7 +115,7 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
       {preferences.widgets.map((widget) => {
         const index = preferences.widgets.findIndex((entry) => entry.id === widget.id);
         const definition = DASHBOARD_WIDGETS.find((entry) => entry.id === widget.id)!;
-        return <section key={widget.id} style={{ order: widgets.findIndex((entry) => entry.id === widget.id) }} aria-label={definition.title} data-dashboard-widget={widget.id} data-width={definition.width} data-editing={editing} data-dragging={drag.preview?.id === widget.id} data-drop-target={drag.preview?.target === widget.id && drag.preview.id !== widget.id} className="dashboard-widget">
+        return <section key={widget.id} style={{ order: widgets.findIndex((entry) => entry.id === widget.id) }} aria-label={definition.title} data-dashboard-widget={widget.id} data-width={definition.width} data-editing={editing} data-drag-state={drag.preview?.id === widget.id ? "active" : undefined} data-drop-state={drag.preview?.target === widget.id && drag.preview.id !== widget.id ? "valid" : undefined} className="dashboard-widget">
           <div className="dashboard-widget-body">{editing ? <div className="dashboard-widget-tools">
             <IconButton variant="ghost" icon={GripVertical} label={`${definition.title} verschieben`} aria-describedby={dragHelpId} className="dashboard-widget-grip" onPointerDown={(event) => drag.start(event, widget.id)} onKeyDown={(event) => {
               if (drag.preview) return;
@@ -132,7 +131,7 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
       })}
       {pendingAddition ? <section data-dashboard-widget={pendingAddition.id} data-width={DASHBOARD_WIDGETS.find((entry) => entry.id === pendingAddition.id)!.width} className="dashboard-widget dashboard-widget-placeholder" style={{ order: widgets.findIndex((entry) => entry.id === pendingAddition.id) }} aria-hidden="true"><div className="dashboard-widget-body p-5"><WidgetMiniature id={pendingAddition.id} /><p className="core-caption">Hier platzieren</p></div></section> : null}
     </div>
-    {drag.preview ? createPortal(<div ref={drag.ghost} className="dashboard-widget-drag-preview" data-testid="dashboard-widget-drag-preview" aria-hidden="true" style={{ left: drag.preview.x, top: drag.preview.y, width: drag.preview.width }}><GripVertical size={16} className="shrink-0 text-core-muted" /><div className="min-w-0"><p className="break-words core-heading-3">{DASHBOARD_WIDGETS.find((widget) => widget.id === drag.preview!.id)?.title}</p><p className="core-caption text-core-muted">{drag.preview.target && drag.preview.target !== drag.preview.id ? "Loslassen zum Platzieren" : "Auf den gewünschten Platz ziehen"}</p></div></div>, document.body) : null}
+    {drag.chip}
   </div>;
 }
 

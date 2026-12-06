@@ -56,14 +56,14 @@ async function beginDrag(page: Page) {
   await expect.poll(async () => {
     const rect = (await page.locator('[data-dashboard-widget="learning"]').boundingBox())!;
     await page.mouse.move(rect.x + rect.width / 2, rect.y + 70, { steps: 2 });
-    return page.locator('[data-dashboard-widget="learning"]').getAttribute("data-drop-target");
-  }).toBe("true");
-  await expect(page.getByTestId("dashboard-widget-drag-preview")).toBeVisible();
-  const preview = await page.getByTestId("dashboard-widget-drag-preview").boundingBox();
+    return page.locator('[data-dashboard-widget="learning"]').getAttribute("data-drop-state");
+  }).toBe("valid");
+  await expect(page.getByTestId("drag-chip")).toBeVisible();
+  const preview = await page.getByTestId("drag-chip").boundingBox();
   expect(preview).not.toBeNull();
   expect(preview!.x).toBeGreaterThanOrEqual(0);
   expect(preview!.x + preview!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  await expect(page.locator('[data-dashboard-widget="learning"]')).toHaveAttribute("data-drop-target", "true");
+  await expect(page.locator('[data-dashboard-widget="learning"]')).toHaveAttribute("data-drop-state", "valid");
 }
 
 test("Kacheln stehen ab 640 px nebeneinander: zwei Spalten bis 999, drei ab 1000", async ({ page }) => {
@@ -93,7 +93,7 @@ for (const { width, height } of sizes) for (const theme of matrixThemes) {
     if (visualOutput) await page.screenshot({ path: info.outputPath("02-ziehen.png") });
     await page.keyboard.press("Escape");
     await page.mouse.up();
-    await expect(page.getByTestId("dashboard-widget-drag-preview")).toHaveCount(0);
+    await expect(page.getByTestId("drag-chip")).toHaveCount(0);
     await expect.poll(() => order(page)).toEqual(defaults);
     await expect(page.getByRole("button", { name: "Fertig", exact: true })).toBeVisible();
     await beginDrag(page);
@@ -121,7 +121,7 @@ test("Widget-Drag scrollt den tatsächlichen Inhaltsbereich und Escape verwirft 
   await expect.poll(() => product.evaluate((element) => element.scrollTop)).toBeGreaterThan(before + 100);
   await page.keyboard.press("Escape"); await page.mouse.up();
   await expect.poll(() => order(page)).toEqual(defaults);
-  await expect(page.getByTestId("dashboard-widget-drag-preview")).toHaveCount(0);
+  await expect(page.getByTestId("drag-chip")).toHaveCount(0);
 });
 
 test("Touch-Drag übernimmt erst beim Loslassen; touchCancel verwirft die Vorschau", async ({ page }) => {
@@ -139,12 +139,12 @@ test("Touch-Drag übernimmt erst beim Loslassen; touchCancel verwirft die Vorsch
       target = { x: rect!.x + rect!.width / 2, y: rect!.y + 70 };
     }
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [target] });
-    await expect(page.getByTestId("dashboard-widget-drag-preview")).toBeVisible();
+    await expect(page.getByTestId("drag-chip")).toBeVisible();
     await expect.poll(() => order(page)).toEqual(defaults);
     await expect.poll(async () => (await previewOrder(page))[0]).toBe("timer");
     await session.send("Input.dispatchTouchEvent", { type: cancel ? "touchCancel" : "touchEnd", touchPoints: [] });
     await expect.poll(() => order(page)).toEqual(cancel ? defaults : ["timer", "learning", "motivation", "decks", "todos", "heatmap"]);
-    await expect(page.getByTestId("dashboard-widget-drag-preview")).toHaveCount(0);
+    await expect(page.getByTestId("drag-chip")).toHaveCount(0);
   }
   await session.detach();
 });
