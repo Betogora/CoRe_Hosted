@@ -134,6 +134,7 @@ export interface DecksScreenProps extends DeckTreeScreenProps {
   onOpenLearn: (deckId?: string | null) => unknown;
   onOpenCardSettings: () => unknown;
   onMoveDeck: (deckId: string, parentDeckId?: string | null) => DeckMutationResult | null;
+  onDeleteDeck: (deckId: string) => Promise<boolean>;
   onDraftStateChange: (guard: CardDraftGuard | null) => void;
   savedSearches: readonly SavedCardSearch[];
   onSavedSearchesChange: (searches: SavedCardSearch[]) => unknown;
@@ -162,9 +163,7 @@ export interface DecksCardPage {
   sort: CardTableSort;
   deckIds?: string[];
   selected?: (NoteGraph & { cardId: string }) | null;
-  /**
-   * The card the last answered request asked for; while it differs from the selection, the selection is still loading.
-   */
+  /** The card the last answered request asked for; while it differs from the selection, the selection is still loading. */
   requestedCardId?: string | null;
   loadError?: string | null;
   limitedToLocalCatalog?: boolean;

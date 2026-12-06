@@ -29,6 +29,7 @@ export interface LearnScreenProps extends DeckTreeScreenProps {
   onOpenDeckContent: (deckId: string) => unknown;
   onOpenCardSettings: () => unknown;
   onMoveDeck: (deckId: string, parentDeckId: string | null) => DeckMutationResult | null;
+  onDeleteDeck: (deckId: string) => Promise<boolean>;
   collapsedDeckIds: string[];
   onSetDeckExpanded: (deckId: string, expanded: boolean) => unknown;
 }
@@ -40,7 +41,7 @@ function createDefaultDeckDraft(parentDeckId = "") {
   };
 }
 
-export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZone, onStartDeck, onPracticeDeck, onCreateDeck, focusedDeckId = null, initialParentDeckId = "", onDeckCreationHandled, onFocusDeck, onOpenCardCreation, onOpenDecks, onOpenDeckContent, onOpenCardSettings, onOpenDeckSettings, onSetDeckCoreMode, onMoveDeck, collapsedDeckIds, onSetDeckExpanded }: LearnScreenProps) {
+export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZone, onStartDeck, onPracticeDeck, onCreateDeck, focusedDeckId = null, initialParentDeckId = "", onDeckCreationHandled, onFocusDeck, onOpenCardCreation, onOpenDecks, onOpenDeckContent, onOpenCardSettings, onOpenDeckSettings, onSetDeckCoreMode, onMoveDeck, onDeleteDeck, collapsedDeckIds, onSetDeckExpanded }: LearnScreenProps) {
   const deckSummaries = useWorkspaceValue((snapshot) => snapshot.deckSummaries);
   const library = React.useMemo(() => createDeckLibraryModel(decks, { now, dayStartHour, learnAheadMinutes, timeZone, deckSummaries }), [dayStartHour, deckSummaries, decks, learnAheadMinutes, now, timeZone]);
   const [deckDraft, setDeckDraft] = React.useState(() => createDefaultDeckDraft(initialParentDeckId));
@@ -155,6 +156,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
         onOpenSettings={onOpenDeckSettings}
         onSetDeckCoreMode={onSetDeckCoreMode}
         onMoveDeck={onMoveDeck}
+        onDeleteDeck={onDeleteDeck}
       />
 
       {focusedDeckMissing ? (

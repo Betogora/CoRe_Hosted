@@ -13,9 +13,10 @@ interface DeckSubstacksPanelProps {
   onOpenSettings: (deckId: string) => unknown;
   onSetCoreMode: (deckId: string, mode: CoreMode) => unknown;
   onMoveDeck: (deckId: string, parentDeckId: string | null) => DeckMutationResult | null;
+  onDeleteDeck: (deckId: string) => Promise<boolean>;
 }
 
-export function DeckSubstacksPanel({ rows, current, onOpenDeck, onStudy, onPractice, onOpenSettings, onSetCoreMode, onMoveDeck }: DeckSubstacksPanelProps) {
+export function DeckSubstacksPanel({ rows, current, onOpenDeck, onStudy, onPractice, onOpenSettings, onSetCoreMode, onMoveDeck, onDeleteDeck }: DeckSubstacksPanelProps) {
   const [collapsedDeckIds, setCollapsedDeckIds] = useState(() => rows.filter((row) => row.hasChildren && row.id !== current.id).map((row) => row.id));
   const rootDeckIds = useMemo(() => [current.id], [current.id]);
   return (
@@ -32,6 +33,7 @@ export function DeckSubstacksPanel({ rows, current, onOpenDeck, onStudy, onPract
         onOpenSettings={onOpenSettings}
         onSetDeckCoreMode={onSetCoreMode}
         onMoveDeck={onMoveDeck}
+        onDeleteDeck={onDeleteDeck}
       />
     </div>
   );

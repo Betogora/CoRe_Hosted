@@ -2,6 +2,7 @@ import type { DeckCommands } from "../deckCommands.ts";
 import { useAppServices } from "../useAppServices.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { LearnScreen } from "./LearnScreen.tsx";
+import { useDeckDeletion } from "./useDeckDeletion.ts";
 import { useDeckPractice } from "./useDeckPractice.tsx";
 
 export function LearnScreenWiring() {
@@ -9,6 +10,7 @@ export function LearnScreenWiring() {
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const { focusedDeckId, deckCreationParentId, navigateToView, navigateToViewNow } = navigation;
   const deckPractice = useDeckPractice();
+  const deleteDeck = useDeckDeletion();
   if (!state) return null;
 
   function openLearn(deckId: string | null = null) {
@@ -46,6 +48,7 @@ export function LearnScreenWiring() {
         onOpenDeckSettings={(deckId) => settings.openDeckSettings(deckId)}
         onSetDeckCoreMode={requestDeckCoreMode}
         onMoveDeck={deckCommands.moveDeck}
+        onDeleteDeck={deleteDeck}
         collapsedDeckIds={state.profile.uiPreferences.learnCollapsedDeckIds}
         onSetDeckExpanded={deckCommands.saveDeckExpansion}
       />

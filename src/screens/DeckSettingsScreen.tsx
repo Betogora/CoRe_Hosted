@@ -13,6 +13,7 @@ import { DeckAppearanceIcon, deckIconOptions, getDeckIcon } from "../ui/deckAppe
 import { useToast } from "../ui/feedbackUi.tsx";
 import { LearningSettingsPanel } from "../ui/LearningSettingsPanel.tsx";
 import { ActionDialog, CoreModeControl, CoreTag, EmptyState } from "../ui/coreUi.tsx";
+import { DeckDeleteDialog } from "../ui/DeckOptionsMenu.tsx";
 import { SettingsDialogFrame } from "./SettingsDialogFrame.tsx";
 import { DeckSelect } from "../ui/selectUi.tsx";
 import { createDeckLearningSettingsDraft, createDeckSettingsDraft, normalizeDeckSettingsDraft, settingsDraftsEqual, type DeckLearningSettingsDraft, type DeckSettingsDraft } from "../settingsDraft.ts";
@@ -370,7 +371,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       )}
     </div>
 
-      <ActionDialog open={deleteDialogOpen} title="Stapelbaum löschen?" description={<div className="grid gap-2"><p>„{deck.name}“ und alle Inhalte dieses Stapelbaums werden als gelöscht markiert.</p><ul className="list-disc pl-6"><li>{deckRow?.descendantCount ?? 0} Unterstapel</li><li>{deckRow?.summary.totalCards ?? 0} {(deckRow?.summary.totalCards ?? 0) === 1 ? "aktive Karte" : "aktive Karten"}</li></ul></div>} confirmLabel="Stapelbaum löschen" cancelLabel="Abbrechen" confirmLoading={deleting} destructive onCancel={() => setDeleteDialogOpen(false)} onConfirm={() => void confirmDelete()} />
+      <DeckDeleteDialog open={deleteDialogOpen} deckName={deck.name} descendantCount={deckRow?.descendantCount ?? 0} totalCards={deckRow?.summary.totalCards ?? 0} deleting={deleting} onCancel={() => setDeleteDialogOpen(false)} onConfirm={() => void confirmDelete()} />
       <ActionDialog
         open={refreshDialogOpen}
         title="Varianten neu generieren?"

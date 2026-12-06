@@ -21,7 +21,7 @@ const rows = createDeckLibraryModel(decks).rows;
 
 test("deck tree keeps one visual header and all three accessibly labelled metrics in every row", () => {
   const markup = renderToStaticMarkup(
-    <DeckTree rows={rows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={rows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.match(markup, /aria-label="Inhalte von Bereich öffnen"/);
@@ -62,7 +62,7 @@ test("deck tree keeps one visual header and all three accessibly labelled metric
 test("deck tree rows offer `Karten lernen` only for decks with work today", () => {
   const workRows = createDeckLibraryModel(createWorldCapitalsSeed().decks, { now: "2026-08-06T10:00:00.000Z" }).rows;
   const markup = renderToStaticMarkup(
-    <DeckTree rows={workRows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={workRows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.match(markup, /aria-label="Welt-Hauptstädte lernen"[^>]*class="core-action-primary [^>]*>.*?>Karten lernen<\/span><\/button>/);
@@ -71,10 +71,10 @@ test("deck tree rows offer `Karten lernen` only for decks with work today", () =
 test("deck tree places caller content below the collection and omits an empty row frame", () => {
   const content = <form data-testid="panel-content"><input aria-label="Stapelname" /></form>;
   const populated = renderToStaticMarkup(
-    <DeckTree rows={rows} mode="learn" contentAfterRows={content} collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={rows} mode="learn" contentAfterRows={content} collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
   const empty = renderToStaticMarkup(
-    <DeckTree rows={[]} mode="learn" contentAfterRows={content} collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={[]} mode="learn" contentAfterRows={content} collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.ok(populated.indexOf('data-testid="deck-summary-header"') < populated.indexOf('data-testid="panel-content"'));
@@ -93,7 +93,7 @@ test("deck tree maps six visible levels to group depths and clamps anything deep
     cards: [],
   }));
   const markup = renderToStaticMarkup(
-    <DeckTree rows={createDeckLibraryModel(deepDecks).rows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={createDeckLibraryModel(deepDecks).rows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   for (let depth = 0; depth <= 5; depth += 1) {
@@ -108,7 +108,7 @@ test("deck tree maps six visible levels to group depths and clamps anything deep
   }
 
   const collapsed = renderToStaticMarkup(
-    <DeckTree rows={createDeckLibraryModel(deepDecks).rows} mode="learn" collapsedDeckIds={["depth-8"]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={createDeckLibraryModel(deepDecks).rows} mode="learn" collapsedDeckIds={["depth-8"]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
   assert.match(collapsed, /data-testid="learn-deck-row-depth-8"/);
   assert.doesNotMatch(collapsed, /data-testid="learn-deck-row-depth-9"|data-testid="learn-deck-row-depth-12"/);
@@ -116,7 +116,7 @@ test("deck tree maps six visible levels to group depths and clamps anything deep
 
 test("deck tree keeps the compact summary order", () => {
   const learning = renderToStaticMarkup(
-    <DeckTree rows={rows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={rows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.match(learning, /Stapeloptionen für Bereich/);
@@ -132,7 +132,7 @@ test("deck tree groups every main deck with its subdecks without a tinted surfac
     createCoreDeck({ id: "second-root", name: "Zweiter Bereich", hierarchyPath: ["Zweiter Bereich"], source: "manual", cards: [] }),
   ];
   const markup = renderToStaticMarkup(
-    <DeckTree rows={createDeckLibraryModel(groupedDecks).rows} mode="learn" collapsedDeckIds={["root"]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={createDeckLibraryModel(groupedDecks).rows} mode="learn" collapsedDeckIds={["root"]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.equal((markup.match(/aria-label="Stapelgruppe [^"]+" data-deck-group=/g) ?? []).length, 2);
@@ -146,7 +146,7 @@ test("deck tree tiles show main decks as tiles with study and options beside the
     createCoreDeck({ id: "leaf-root", name: "Einzelstapel", hierarchyPath: ["Einzelstapel"], source: "manual", cards: [] }),
   ]).rows;
   const markup = renderToStaticMarkup(
-    <DeckTree rows={tileRows} mode="learn" view="tiles" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={tileRows} mode="learn" view="tiles" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.match(markup, /data-deck-view="tiles"/);
@@ -168,7 +168,7 @@ test("deck tree content mode shows one branch with its opened deck as group head
     createCoreDeck({ id: "other", name: "Anderer Bereich", hierarchyPath: ["Anderer Bereich"], source: "manual", cards: [] }),
   ]).rows;
   const render = (collapsedDeckIds: string[]) => renderToStaticMarkup(
-    <DeckTree rows={branchRows} rootDeckIds={["child"]} mode="content" collapsedDeckIds={collapsedDeckIds} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={branchRows} rootDeckIds={["child"]} mode="content" collapsedDeckIds={collapsedDeckIds} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
   const markup = render([]);
 
@@ -186,7 +186,7 @@ test("deck tree content mode shows one branch with its opened deck as group head
 
 test("deck tree projects a persisted collapsed parent", () => {
   const markup = renderToStaticMarkup(
-    <DeckTree rows={rows} mode="learn" collapsedDeckIds={["root"]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={rows} mode="learn" collapsedDeckIds={["root"]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.match(markup, /Unterstapel von Bereich anzeigen/);
@@ -195,7 +195,7 @@ test("deck tree projects a persisted collapsed parent", () => {
 
 test("deck tree fills every hovered row neutrally across its activation surface", () => {
   const markup = renderToStaticMarkup(
-    <DeckTree rows={rows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={rows} mode="learn" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.equal((markup.match(/data-deck-row-activation="true"[^>]*class="[^"]*hover:bg-core-subtle/g) ?? []).length, 2);
@@ -208,7 +208,7 @@ test("deck tree limits the collection to the selected main decks in their order"
     createCoreDeck({ id: "third-root", name: "Dritter Bereich", hierarchyPath: ["Dritter Bereich"], source: "manual", cards: [] }),
   ]).rows;
   const markup = renderToStaticMarkup(
-    <DeckTree rows={selectableRows} rootDeckIds={["third-root", "root"]} mode="content" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} />,
+    <DeckTree rows={selectableRows} rootDeckIds={["third-root", "root"]} mode="content" collapsedDeckIds={[]} onDeckExpansionChange={() => undefined} onActivate={() => undefined} onStudy={() => undefined} onOpenSettings={() => undefined} onSetDeckCoreMode={() => undefined} onMoveDeck={() => null} onDeleteDeck={async () => false} />,
   );
 
   assert.deepEqual([...markup.matchAll(/data-testid="content-deck-row-([^"]+)"/g)].map((match) => match[1]), ["third-root", "root", "child"]);
