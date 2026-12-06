@@ -1,6 +1,6 @@
 # CoRe-Architektur
 
-**Rolle:** Aufbau der Codebase, Eigentümer, Invarianten und öffentliche Schnittstellen. **Stand:** 2026-11-14.
+**Rolle:** Aufbau der Codebase, Eigentümer, Invarianten und öffentliche Schnittstellen. **Stand:** 2026-12-06.
 Produktverhalten: [Specs](specs.md). Ist-Stand: [Status](status.md). Betrieb: [Operations](operations.md). Abwägungen: [Entscheidungen](decisions.md). Offene Umbauten: [TODO](todo.md). Anki-Format: [Anki-Referenz](anki-format-analysis.md).
 
 ## Pflege dieser Datei
@@ -18,7 +18,7 @@ Nicht hinein gehört:
 - Maße, Breakpoints, Tastenkürzel, Messwerte und Etappenkürzel aus der Planung.
 - Was die [Specs](specs.md) fachlich regeln, offene Umbauten ([TODO](todo.md)) und Betriebsabläufe ([Operations](operations.md)).
 
-Probe: Ein Satz gehört nicht hinein, wenn er falsch wird, sobald man eine Funktion umbenennt oder umbaut, ohne dass sich ein Vertrag ändert. Umsetzungsdetails stehen in Code, Kommentaren und Tests.
+Probe: Ein Satz gehört nicht hinein, wenn er falsch wird, sobald man eine Funktion umbenennt oder umbaut, ohne dass sich ein Vertrag ändert.
 
 Form: Stichpunkte oder Tabellenzeilen, je ein Gedanke. Angepasst wird sie nur, wenn sich Eigentümer, Invariante oder öffentliche Schnittstelle ändern. `npm run check:docs` begrenzt ihre Größe (`DOC_LIMITS` in `scripts/generateDocs.ts`).
 
@@ -82,7 +82,7 @@ Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule ste
 | `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts` | Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038) |
 | `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync-Lebenszyklus, Status und Konflikte |
 | `workspaceStore.ts`, `useWorkspaceStore.ts` | Store des geöffneten Kontos ohne React; Bildschirme abonnieren nur ihren Teil |
-| `appNavigation.ts`, `useAppNavigation.ts`, `modalHistory.ts` | typisierter AppRoute, einzige History-Anbindung samt Dialogen |
+| `appNavigation.ts`, `useAppNavigation.ts`, `modalHistory.ts`, `historyScroll.ts` | typisierter AppRoute, einzige History-Anbindung samt Dialogen und Scrollposition |
 | `useNavigationGuard.ts`, `useSettingsOverlay.ts` | Entwurfsschutz vor jeder Navigation; Einstellungsdialoge mit Entwurf |
 | `studyPreparation.ts`, `useStudyStart.ts`, `useStudySession.ts` | Lernsitzung vorbereiten (ohne React), starten und führen |
 | `useLearningClock.ts`, `learningDay.ts`, `simulationClock.ts` | Lernzeit mit Simulationsversatz, Tagesbeginn, Zeitzone und Lerntagwechsel |
@@ -147,7 +147,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `cloudMediaStore.ts` | Supabase Storage, Signed URLs, TUS |
 | `cloudLearningDocuments.ts` | revisionierte Tabellen der Zusammenfassungen und Mindmaps |
 | `supabaseClient.ts`, `supabaseRealtimeStub.ts` | Supabase-Client; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet |
-| `aiRouteRequest.ts`, `ai*Contract.ts`, `aiCardVariant.ts`, `aiCardHelp.ts`, `aiLearningSummary.ts` | Browseraufrufe und validierte Verträge der drei KI-Routen |
+| `aiRouteRequest.ts`, `ai*Contract.ts`, `aiCardVariant.ts`, `aiCardHelp.ts`, `aiLearningSummary.ts`, `aiSourceCards.ts` | Browseraufrufe und validierte Verträge der KI-Routen |
 | `api/ai/*.ts`, `server/aiRoute.ts` | Vercel Functions; `createAiRoute` bildet die Hülle, jede Route liefert Parse, Payload und Extraktion |
 | `supabase/migrations/`, `supabase/verify_schema_v1.sql` | ausführbare SQL-Quellen; `database.types.ts` wird nur daraus erzeugt |
 
@@ -166,7 +166,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 - `screens/` und `ui/` laden Persistenz-, Sync- und Cloud-Module höchstens als Typ.
 - APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über `apkgImport.ts`; `coreModel/` nur über `coreModel.ts`.
 - `ui/` importiert nichts aus `screens/`.
-- `erratum/` (Feedback) nur über `appFeatureLoading.tsx`; im Startpaket allein `erratumShortcut.ts`.
+- `erratum/` (Feedback) nur über `appFeatureLoading.tsx`; im Startpaket allein `erratumShortcut.ts`, Köpfe über `ui/feedbackEntry.ts`. Kerntypen, Repository, Sync und IndexedDB kennen es nicht.
 - `.ts`-Module direkt unter `src/` außer `use*.ts` und `appScreenProps.ts` kennen weder React noch `screens/` oder `ui/`.
 
 ## Navigation und URL-Kontext
@@ -174,7 +174,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 - `AppRoute` trägt View sowie zulässigen Stapel-, Karten-, Erstellungs-, Review- und Einstellungskontext; Parse und Serialize prüfen die Kombinationen, unbekannte Routen führen zur Übersicht.
 - Einstellungsdialoge sind URL-Kontext jeder View, keine eigenen Routen. Öffnen legt einen History-Eintrag an, Bereichs- und Reiterwechsel ersetzen ihn, Schließen geht zurück.
 - Die Sitzungsstapel `exam-session` und `hit-session` bestehen nur in der Sitzung; nach einem Neuladen wird die Prüfungseinheit neu vorbereitet.
-- Entwürfe und Fokus bleiben transient. Offene Erstellungs-, Prüfungs-, Karten- und Einstellungsentwürfe halten App- und Browsernavigation an, bis gespeichert oder verworfen ist (`useNavigationGuard`).
+- Entwürfe und Fokus bleiben transient. Offene Entwürfe halten App- und Browsernavigation an, bis gespeichert oder verworfen ist (`useNavigationGuard`).
 
 ## Domäneninvarianten
 
@@ -216,7 +216,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 - `notePresentation.ts` rendert validierte `Note`/`Card`-Paare asynchron. Das Ergebnis trägt `srcdoc`, zugänglichen Text, Medienverweise, Interaktionen, Diagnosen und das Layout `core` oder `original`.
 - `presentationFrame.ts` besitzt das gemeinsame CSP-Gerüst und die Auflösung zu `blob:`/`data:`-URLs. `CardPresentationSurface` zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als `blob:` vom Host; der Rahmen lädt nichts nach.
-- `ui/NoteCardContent.tsx` ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Eingabe-, Auswahl- und Darstellungszustand. Medien kommen aus `note.media`. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als `data-*` (Feedback).
+- `ui/NoteCardContent.tsx` ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien kommen aus `note.media`. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als `data-*` (Feedback).
 - Feld-HTML durchläuft `sanitizeNoteHtml`, Vorlagen-HTML `sanitizeLayoutHtml` (`htmlSafety.ts`). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.
 - Originallayout (ADR-047): Die Regel steht einmal in `originalLayout.ts`, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über `NoteLayoutContext`, den die App an die replizierten `noteTypeSources` und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose.
 - Vorgerenderte Ergebnisse und aufgelöste Medien werden je Inhaltsobjekt bzw. Medienmenge geteilt; Varianten sind eigene Objekte und teilen nichts mit ihrem Original.

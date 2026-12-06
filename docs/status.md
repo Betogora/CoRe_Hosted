@@ -1,6 +1,6 @@
 # CoRe-Status
 
-Stand: 2026-11-23
+Stand: 2026-12-06
 
 Was heute vorhanden ist und was noch fehlt. Das Verhalten jeder Funktion steht
 in [`specs.md`](specs.md), offene Arbeit in [`todo.md`](todo.md), datierte
@@ -26,7 +26,7 @@ vollständig.
 
 ## Reifestatus
 
-- **Core:** Account, Heute, Erstellen (manuell, APKG-Import, Karten aus einer Quelle per KI), Lernen, Kartenverwaltung und Karteneditor, Prüfungsplaner, Zusammenfassungen und Mindmaps, Statistik, Einstellungen, accountgebundene Persistenz mit Sync. Bildverdeckung gehört zum Kern.
+- **Core:** Account, Heute, Erstellen (manuell, APKG-Import, Karten aus einer Quelle per KI), Lernen, Kartenverwaltung und Karteneditor, Prüfungsplaner, Zusammenfassungen, Mindmaps und Quiz, Statistik, Einstellungen, accountgebundene Persistenz mit Sync. Bildverdeckung gehört zum Kern.
 - **Disabled:** Anki-Pakete über 2 GiB (ohne Serverfallback abgewiesen), Magic Link (eigener Schalter), DOCX/OCR bei der manuellen Erstellung und bei Zusammenfassungen, vollständige Account-Auskunft und -Löschung.
 - **Entfernt:** Labs-Oberflächen und -Routen, serverseitiger APKG-Import und ihre Persistenz.
 
@@ -36,11 +36,11 @@ Die verbindliche Reifeentscheidung steht in [ADR-001](decisions.md#adr-001--prod
 
 - **Abnahmen:** P0-Produktgate mit Zielviewports, Tastatur- und Screenreader-Abnahme offen; Hosted-Account-Lifecycle, vollständiger Art.-15-Export und Löschung fehlen.
 - **Betrieb:** realer Alarmempfang sowie getrennte DB- und Storage-Restore-Proben fehlen ([`operations.md`](operations.md#6-datenbank-rls-und-restore)).
-- **Performance:** Alle gedrosselten Startgates bestehen („Neues Gerät bis Dashboard“ p75 2.574 ms bei 3.000 ms Grenze). Offen sind die vollständige 100k-Browserjourney, Feldwerte von Testgeräten (die App zeichnet sie lokal auf, ADR-050; eingesammelt ist noch nichts) und Hosted-Rohdatenkapazität: 1 Mio. physische `review_events` überschreiten das aktuelle Volume; der tägliche Statistikrollup funktioniert.
+- **Performance:** Alle gedrosselten Startgates bestehen („Neues Gerät bis Dashboard“ p75 2.574 ms bei 3.000 ms Grenze, Lernstart p75 694 ms, Review lokal gespeichert p95 77 ms, Delta-Sync p75 419 ms). Offen sind die vollständige 100k-Browserjourney, Feldwerte von Testgeräten (die App zeichnet sie lokal auf, ADR-050; eingesammelt ist noch nichts) und Hosted-Rohdatenkapazität: 1 Mio. physische `review_events` überschreiten das aktuelle Volume; der tägliche Statistikrollup funktioniert.
 - **Import-Korpus:** Ankizin v5, Ankiphil, Dellas, Image Occlusion Enhanced, Anki-Bildverdeckung und ein Auszug mit FSRS-Lernstand werden vollständig übersetzt. AnKing sowie Lernstände mit Lern-, Wiederlern-, ausgesetzten, begrabenen und geflaggten Karten fehlen im Korpus und sind nur synthetisch über die Matrix belegt.
 - **Bewusst nicht ausgeführt:** Template-JavaScript, Add-on- und Custom-Filter, native LaTeX-Toolchains und nicht browserfähige Codecs bleiben erhalten, laufen aber nicht.
 - **Bewusst anders als Anki:** Lücken, die nur in einem Feld außerhalb der Frage stehen, ergeben keine Karte (Anki erzeugt eine mit leerer Vorderseite). `{{C1::…}}` mit großem C gilt als Lücke, in Anki nicht; gespeicherte Inhalte hängen an dieser Lesart.
 - **Begraben:** Stapelzähler zählen zwei noch unbeantwortete Geschwister bis zur ersten Antwort beide (Anki zeigt eines). Ein Gerät mit unvollständigem lokalen Katalog übernimmt Antworten erst mit dem nächsten Bootstrap in die Zähler.
 - **Speicher:** Ein vollständiger 10-GB-Medienbestand ist im Browser nicht garantiert; Browser-Eviction bleibt Plattformgrenze. Die native App mit lokaler Vollreplik (ADR-036) ist nicht begonnen.
-- **KI-Prompts:** Stand 2026-11-25, Entscheidungsteil (Rückhalt in Klammern): Variante Frage/Antwort 91 % (85 %) und Lückentext 95 % (95 %) mit `card-variant-v6` und Reasoning `medium`, Auswahl 96 % (94 %) auf `low`, KI hilft mit `card-help-v3` und `medium` 91 % (100 %), Karten aus einer Quelle mit `source-cards-v3` 84 % (87 %), Zusammenfassung mit `learning-summary-v7` und `medium` 93 % (89,6 %). Am Rückhalt erreichen Lückentext und KI hilft ihr Ziel, die Zusammenfassung knapp nicht; Frage/Antwort und Karten aus einer Quelle liegen darunter.
-- **Gerätelokal:** Dashboard-Layout und eigene To-dos liegen pro Konto nur im Browser und synchronisieren nicht.
+- **KI-Prompts:** Stand 2026-11-25, Entscheidungsteil (Rückhalt in Klammern): Variante Frage/Antwort 91 % (85 %) und Lückentext 95 % (95 %) mit `card-variant-v6` und Reasoning `medium`, Auswahl 96 % (94 %) auf `low`, KI hilft mit `card-help-v3` und `medium` 91 % (100 %), Karten aus einer Quelle mit `source-cards-v3` nach neuer Baseline vom 2026-12-03 88 % (82 %), Zusammenfassung mit `learning-summary-v7` und `medium` 93 % (89,6 %). Am Rückhalt erreichen Lückentext und KI hilft ihr Ziel, die Zusammenfassung knapp nicht; Frage/Antwort und Karten aus einer Quelle liegen darunter.
+- **Gerätelokal:** Dashboard-Layout, eigene To-dos sowie Ansicht und Sortierung der Stapelliste liegen pro Konto nur im Browser und synchronisieren nicht.

@@ -1,17 +1,17 @@
 import React from "react";
-import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ChevronDown, GripVertical } from "lucide-react";
 import { IconButton } from "../ui/actionUi.tsx";
 import { CoreTag } from "../ui/coreUi.tsx";
+import { useDragChip } from "../ui/useDragChip.tsx";
 
 interface Topic { id: string; name: string }
 interface Drag {
   id: string; order: string[]; startX: number; startY: number; x: number; y: number;
-  offsetX: number; offsetY: number; width: number; moved: boolean; handle: HTMLButtonElement;
+  moved: boolean; handle: HTMLButtonElement;
   /** The page region that scrolls; `null` means the window. */
   scroller: HTMLElement | null;
 }
-interface Preview { id: string; order: string[]; x: number; y: number; width: number }
+interface Preview { id: string; order: string[] }
 
 function scrollParent(element: HTMLElement) {
   for (let node = element.parentElement; node; node = node.parentElement) {
@@ -27,6 +27,7 @@ export function ExamTopicOrder({ topics, disabled = false, onChange }: {
   const drag = React.useRef<Drag | null>(null);
   const frame = React.useRef<number | null>(null);
   const [preview, setPreview] = React.useState<Preview | null>(null);
+  const chip = useDragChip();
   const [announcement, setAnnouncement] = React.useState("");
   const helpId = React.useId();
   React.useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
@@ -44,12 +45,16 @@ export function ExamTopicOrder({ topics, disabled = false, onChange }: {
     if (disabled || target < 0 || target >= next.length) return;
     next.splice(index, 1); next.splice(target, 0, id); commit(next, id, handle);
   }
-  function cancel() {
+  /** `landing` is where the chip glides on release; without it the chip returns to the drag start. */
+  function cancel(landing: Element | null = null) {
     const gesture = drag.current;
+    // Releasing the capture reports a lost capture afterwards; that late call must not pull the chip back.
+    if (!gesture) return;
     drag.current = null;
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null; setPreview(null);
-    if (gesture) focus(gesture.handle);
+    chip.end(landing);
+    focus(gesture.handle);
   }
   function updatePreview() {
     const gesture = drag.current, element = list.current;
@@ -67,8 +72,9 @@ export function ExamTopicOrder({ topics, disabled = false, onChange }: {
       gesture.order = rows.map((row) => row.dataset.topicId!);
       gesture.order.splice(target < 0 ? rows.length : target, 0, gesture.id);
     }
-    const next = { id: gesture.id, order: gesture.order, x: gesture.x - gesture.offsetX, y: gesture.y - gesture.offsetY, width: gesture.width };
-    setPreview((previous) => previous && previous.x === next.x && previous.y === next.y && previous.order.every((id, i) => id === next.order[i]) ? previous : next);
+    chip.show({ key: gesture.id, label: names.get(gesture.id) ?? "", leading: <GripVertical size={16} aria-hidden="true" /> }, gesture.x, gesture.y);
+    const next = { id: gesture.id, order: gesture.order };
+    setPreview((previous) => previous && previous.order.every((id, i) => id === next.order[i]) ? previous : next);
   }
   function animate() { updatePreview(); frame.current = requestAnimationFrame(animate); }
   function finish(event: React.PointerEvent<HTMLOListElement>) {
@@ -77,8 +83,9 @@ export function ExamTopicOrder({ topics, disabled = false, onChange }: {
     gesture.x = event.clientX; gesture.y = event.clientY;
     if (gesture.moved) updatePreview();
     const bounds = element.getBoundingClientRect();
-    cancel();
-    if (gesture.moved && !disabled && gesture.x >= bounds.left && gesture.x <= bounds.right && gesture.y >= bounds.top && gesture.y <= bounds.bottom) commit(gesture.order, gesture.id, gesture.handle);
+    const dropping = gesture.moved && !disabled && gesture.x >= bounds.left && gesture.x <= bounds.right && gesture.y >= bounds.top && gesture.y <= bounds.bottom;
+    cancel(dropping ? element.querySelector(`[data-topic-id="${CSS.escape(gesture.id)}"]`) : null);
+    if (dropping) commit(gesture.order, gesture.id, gesture.handle);
   }
 
   if (!topics.length) return null;
@@ -90,17 +97,17 @@ export function ExamTopicOrder({ topics, disabled = false, onChange }: {
     <p id={helpId} className="sr-only">Am Griff ziehen, um Themen zu verschieben. Alternativ die Pfeilschaltflächen oder am Griff die Pfeiltasten verwenden. Escape bricht das Ziehen ab.</p>
     <ol ref={list} aria-label="Themenreihenfolge" className="grid max-h-[28rem] divide-y divide-core-border overflow-y-auto border-t border-core-border px-3"
       onPointerMove={(event) => { const gesture = drag.current; if (!gesture) return; gesture.x = event.clientX; gesture.y = event.clientY; if (!gesture.moved && Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY) > 6) { gesture.moved = true; animate(); } }}
-      onPointerUp={finish} onPointerCancel={cancel} onLostPointerCapture={cancel}
+      onPointerUp={finish} onPointerCancel={() => cancel()} onLostPointerCapture={() => cancel()}
       onKeyDownCapture={(event) => { if (event.key === "Escape" && drag.current) { event.preventDefault(); event.stopPropagation(); cancel(); } }}>
-      {order.map((id, index) => <li key={id} data-topic-id={id} className={`flex min-w-0 items-center gap-2 py-1 ${preview?.id === id ? "opacity-40" : ""}`}>
+      {order.map((id, index) => <li key={id} data-topic-id={id} data-drag-state={preview?.id === id ? "active" : undefined} className="flex min-w-0 items-center gap-2 py-1">
         <IconButton icon={GripVertical} variant="ghost" label={`${names.get(id)} verschieben`} aria-describedby={helpId} disabled={disabled || topics.length < 2} className="shrink-0 touch-none select-none cursor-grab active:cursor-grabbing" data-drag-handle="true"
-          onPointerDown={(event) => { if (event.button !== 0 || disabled || !list.current) return; event.preventDefault(); event.currentTarget.focus({ preventScroll: true }); const rect = event.currentTarget.closest("li")!.getBoundingClientRect(); drag.current = { id, order: [...order], startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, width: rect.width, moved: false, handle: event.currentTarget, scroller: scrollParent(list.current) }; list.current.setPointerCapture(event.pointerId); }}
+          onPointerDown={(event) => { if (event.button !== 0 || disabled || !list.current) return; event.preventDefault(); event.currentTarget.focus({ preventScroll: true }); drag.current = { id, order: [...order], startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false, handle: event.currentTarget, scroller: scrollParent(list.current) }; list.current.setPointerCapture(event.pointerId); }}
           onKeyDown={(event) => { if (!drag.current && ["ArrowUp", "ArrowDown"].includes(event.key)) { event.preventDefault(); move(id, event.key === "ArrowUp" ? -1 : 1, event.currentTarget); } }} />
         <span className="min-w-0 flex-1 break-words core-body text-core-text">{names.get(id)}</span>
         <div className="flex shrink-0 gap-1">{[-1, 1].map((direction) => <IconButton key={direction} variant="ghost" icon={direction < 0 ? ArrowUp : ArrowDown} label={`${names.get(id)} ${direction < 0 ? "nach oben" : "nach unten"}`} disabled={disabled || index + direction < 0 || index + direction >= order.length} onClick={(event) => move(id, direction, event.currentTarget)} />)}</div>
       </li>)}
     </ol>
     <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
-    {preview ? createPortal(<div aria-hidden="true" data-drag-preview="true" className="pointer-events-none fixed z-[75] flex min-h-control items-center gap-3 rounded-control border border-core-action bg-core-surface p-3 core-body text-core-text shadow-floating" style={{ left: preview.x, top: preview.y, width: preview.width }}><GripVertical size={16} className="shrink-0 text-core-muted" /><span className="min-w-0 break-words">{names.get(preview.id)}</span></div>, document.body) : null}
+    {chip.node}
   </details>;
 }

@@ -111,7 +111,7 @@ function useHiddenOnScrollDown(page: string, headerRefs: React.RefObject<HTMLEle
       const y = scrollY();
       if (Math.abs(y - lastY) < SCROLL_STEP) return;
       // Keyboard focus in the bar, its open menu and a deck drag (drop zone) keep it in place.
-      const keepShown = headerRefs.some((ref) => ref.current?.matches(":has(:focus-visible)")) || Boolean(document.querySelector("[data-navigation-menu], [data-deck-drag-overlay]"));
+      const keepShown = headerRefs.some((ref) => ref.current?.matches(":has(:focus-visible)")) || Boolean(document.querySelector("[data-navigation-menu], [data-deck-top-drop-zone]"));
       setHidden(y > lastY && y > HIDE_BELOW && !keepShown);
       lastY = y;
     };

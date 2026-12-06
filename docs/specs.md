@@ -30,7 +30,7 @@ Was gebaut, vorbereitet oder abgeschaltet ist und welche Lücken bekannt sind, n
 
 ### Bereiche und Gesamtbild
 
-- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Prüfung` und `Karten`; Statistik, Hilfe und Einstellungen ergänzen sie. Feedback meldet aus jeder Ansicht Fehler und Wünsche an den Betreiber, ohne sie zu verändern.
+- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Prüfung` und `Karten`; Statistik, Hilfe und Einstellungen ergänzen sie. Feedback meldet aus jeder Ansicht Fehler und Wünsche an den Betreiber, ohne sie zu verändern; Zurück verlässt nur Feedback, eine begonnene Meldung erst nach Rückfrage.
 - `Lernen` führt vom Stapel in die Sitzung, `Karten` verwaltet alle Karten aller Stapel. Beide teilen den zuletzt gewählten Stapel.
 - Ansicht, Stapel, Karte und Sitzung sind Teil des Links: Reload, Direktlink und Browser-Zurück führen an dieselbe Stelle.
 
@@ -1060,6 +1060,6 @@ Nicht hinein gehört:
 - **Technik:** Module, Tabellen, Routen und Protokolle stehen in [`architecture.md`](architecture.md), Messwerte und Budgets in [`test-portfolio.md`](test-portfolio.md), Offenes in [`todo.md`](todo.md).
 - **Vollständige Aufzählungen,** die die App selbst zeigt (Suchsyntax, Tastenkürzel, Formatlisten).
 
-Probe: Ein Satz gehört hinein, wenn er nach einer vollständigen Neugestaltung der Oberfläche unverändert gälte und eine Abweichung davon ein fachlicher Fehler wäre.
+Probe: Ein Satz gehört hinein, wenn er nach einer Neugestaltung der Oberfläche unverändert gälte und eine Abweichung ein fachlicher Fehler wäre.
 
-Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte, statt sie zu ergänzen. Wo Funktionen logisch voneinander abhängen, steht ein Schaubild als `schaubild`-Block direkt beim Text und wird mit ihm geändert (Schreibweise in [`README.md`](README.md#pflege)). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.
+Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte. Hängen Funktionen voneinander ab, steht ein `schaubild`-Block beim Text und wird mit ihm geändert (Schreibweise in [`README.md`](README.md#pflege)). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.
