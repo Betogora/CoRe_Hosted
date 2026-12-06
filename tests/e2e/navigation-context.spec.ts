@@ -874,6 +874,8 @@ test("[Vertrag: Feedback] Menü, offener Dialog und Lernmodus melden, ohne Ansic
 
   await startDeckFromCards(page, DECK_IDS.childA);
   await expect(page.frameLocator("[data-note-card] iframe").first().getByText("Karte A")).toBeVisible();
+  // The review frame starts 1 px high and takes its content height only after loading.
+  await expect.poll(async () => (await page.locator("[data-note-card] iframe").first().boundingBox())?.height ?? 0).toBeGreaterThan(1);
   const url = page.url();
   await page.keyboard.press("Control+Shift+Period");
   await expect(feedback).toBeVisible();

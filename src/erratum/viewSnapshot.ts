@@ -83,7 +83,8 @@ function nameOf(element: Element): string {
 function statesOf(element: Element, role: string): string[] {
   const states: string[] = [];
   const attribute = (name: string) => element.getAttribute(name);
-  if ((element as Partial<HTMLButtonElement>).disabled || attribute("aria-disabled") === "true") states.push("disabled");
+  // `:disabled` also covers controls inside a disabled fieldset, which their own `disabled` property does not.
+  if (element.matches(":disabled") || attribute("aria-disabled") === "true") states.push("disabled");
   const checkable = element.localName === "input" && ["checkbox", "radio"].includes((element as HTMLInputElement).type);
   const checked = checkable ? (element as HTMLInputElement).checked || attribute("aria-checked") : attribute("aria-checked");
   if (checked === true || checked === "true") states.push("checked");
@@ -110,7 +111,7 @@ function valueOf(element: Element): string | null | undefined {
 const holdsInlineOnly = (element: Element) => [...element.children].every((child) => INLINE_TAGS.has(child.localName) && !child.hasAttribute("role"));
 // Adjacent spans often stand side by side as separate labels; a space keeps their words apart.
 const inlineText = (element: Element): string => [...element.childNodes]
-  .map((node) => node.nodeType === 3 ? node.textContent : node.nodeType === 1 && shown(node as Element) ? ` ${inlineText(node as Element)} ` : "").join("");
+  .map((node) => node.nodeType === 3 ? node.textContent : node.nodeType === 1 && (node as Element).localName !== "textarea" && shown(node as Element) ? ` ${inlineText(node as Element)} ` : "").join("");
 
 function ownText(element: Element, runningText: boolean): string {
   if (element.localName === "textarea") return "";
