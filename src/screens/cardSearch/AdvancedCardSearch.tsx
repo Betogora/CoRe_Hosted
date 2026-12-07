@@ -1,4 +1,5 @@
 import React from "react";
+import { focusOnMount } from "../../ui/focusOnMount.ts";
 import { BookmarkPlus, Check, ChevronLeft, ChevronRight, Copy, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { cardSearchTermState, cardSearchTerms, cardSearchTermsOfKind, cardSearchText, withCardSearchTermState } from "../../cardSearchQuery.ts";
 import { fieldSearchKey } from "../../coreModel.ts";
@@ -198,7 +199,7 @@ function NameForm({ initialName, label, submitLabel, onSubmit, onCancel }: {
         }
       }}
     >
-      <input className="core-field min-w-0 flex-1" value={name} maxLength={SAVED_SEARCH_NAME_LENGTH} aria-label={label} autoFocus onFocus={(event) => event.currentTarget.select()} onChange={(event) => setName(event.target.value)} />
+      <input className="core-field min-w-0 flex-1" value={name} maxLength={SAVED_SEARCH_NAME_LENGTH} aria-label={label} ref={focusOnMount} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setName(event.target.value)} />
       <ActionButton type="submit" variant="secondary" icon={Check} disabled={!name.trim()} className="max-sm:hidden">{submitLabel}</ActionButton>
       <IconButton type="submit" label={submitLabel} icon={Check} disabled={!name.trim()} className="sm:hidden" />
       <IconButton type="button" label="Abbrechen" icon={X} variant="ghost" onClick={onCancel} />

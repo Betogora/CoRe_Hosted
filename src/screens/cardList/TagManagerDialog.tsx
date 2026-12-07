@@ -3,6 +3,7 @@ import { Check, Pencil, Trash2, X } from "lucide-react";
 import type { TagDirectoryEntry } from "../../tagDirectory.ts";
 import { IconButton } from "../../ui/actionUi.tsx";
 import { DialogFrame } from "../../ui/DialogFrame.tsx";
+import { focusOnMount } from "../../ui/focusOnMount.ts";
 
 export interface TagManagerDialogProps {
   tags: readonly TagDirectoryEntry[];
@@ -49,7 +50,7 @@ export function TagManagerDialog({ tags, onRename, onClose }: TagManagerDialogPr
                       const name = editing.name.trim();
                       if (name && key(name) !== key(entry.tag)) void run(entry.tag, mergesInto ?? name);
                     }}>
-                      <input className="core-field min-w-0 flex-1" value={editing.name} autoFocus aria-label={`Neuer Name für ${entry.tag}`} onChange={(event) => setEditing({ tag: entry.tag, name: event.target.value })} />
+                      <input className="core-field min-w-0 flex-1" value={editing.name} ref={focusOnMount} aria-label={`Neuer Name für ${entry.tag}`} onChange={(event) => setEditing({ tag: entry.tag, name: event.target.value })} />
                       <IconButton type="submit" label={mergesInto ? `Mit ${mergesInto} zusammenführen` : "Umbenennen"} icon={Check} variant="secondary" disabled={busy} />
                       <IconButton label="Abbrechen" icon={X} variant="ghost" onClick={() => setEditing(null)} />
                     </form>
