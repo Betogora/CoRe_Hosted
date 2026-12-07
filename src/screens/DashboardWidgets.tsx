@@ -17,6 +17,7 @@ import { StudyTimerTile } from "../ui/pomodoroTimerUi.tsx";
 import { useDashboardWidgetDrag } from "./useDashboardWidgetDrag.ts";
 import { useDashboardWidgetLayout } from "./useDashboardWidgetLayout.ts";
 import { DashboardTaskText } from "./DashboardTaskText.tsx";
+import { focusOnMount } from "../ui/focusOnMount.ts";
 
 export function DashboardWidgets({ userId, header, children, planner, onOpenPlanner, timer, onStartTimer, onPauseTimer, onResumeTimer, onResetTimer }: {
   userId: string;
@@ -166,7 +167,7 @@ function DashboardTodos({ todos, onChange, planner, onOpenPlanner }: { todos: Da
     </div>
     {adding ? <form className="dashboard-poster-action dashboard-todos-add" onSubmit={(event) => { event.preventDefault(); if (!text.trim() || todos.length >= 500) return; onChange([...todos, { id: crypto.randomUUID(), text: text.trim(), done: false }]); close(true); }} onBlur={(event) => { if (!text.trim() && !event.currentTarget.contains(event.relatedTarget)) close(); }}>
       <Plus size={20} aria-hidden="true" />
-      <input autoFocus aria-label="Eigene Aufgabe" placeholder="Was hast du dir vorgenommen?" maxLength={500} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); close(true); } }} />
+      <input ref={focusOnMount} aria-label="Eigene Aufgabe" placeholder="Was hast du dir vorgenommen?" maxLength={500} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); close(true); } }} />
       <button type="submit" aria-label="Aufgabe hinzufügen" disabled={!text.trim() || todos.length >= 500}><CornerDownLeft size={18} aria-hidden="true" /></button>
     </form> : <button ref={addButton} type="button" className="dashboard-poster-action dashboard-todos-add" onClick={() => setAdding(true)}><Plus size={20} aria-hidden="true" />Neue Aufgabe</button>}
   </section>;

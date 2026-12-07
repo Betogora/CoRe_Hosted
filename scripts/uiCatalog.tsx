@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { installReactParity } from "../src/preactReactParity.ts";
 import { Disclosure } from "../src/ui/actionUi.tsx";
 import { CoreTooltipProvider } from "../src/ui/tooltipUi.tsx";
 import { ToastProvider } from "../src/ui/feedbackUi.tsx";
@@ -224,6 +225,7 @@ function CardBlocks() {
 }
 
 const preview = new URLSearchParams(window.location.search).get("preview");
+installReactParity(window);
 createRoot(document.getElementById("catalog-root")!).render(preview
   ? <CoreTooltipProvider><ToastProvider><CatalogFeedbackEntry><CatalogPreview kind={preview} /></CatalogFeedbackEntry></ToastProvider></CoreTooltipProvider>
   : document.body.dataset.catalog === "cards" ? <CardBlocks /> : <Catalog />);

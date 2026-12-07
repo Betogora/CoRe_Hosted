@@ -15,6 +15,7 @@ import { addBox, boxBetween, EMPTY_BOX_HISTORY, redoBoxes, removeBox, undoBoxes,
 import { createErratumReport, ERRATUM_COMMENT_MAX, sendErratumReport, type ErratumEnvironment, type ErratumKind } from "./erratumReport.ts";
 import { ERRATUM_ARIA_KEYSHORTCUTS, erratumShortcutKeys, isErratumShortcut } from "./erratumShortcut.ts";
 import { cleanView, readView } from "./viewSnapshot.ts";
+import { focusOnMount } from "../ui/focusOnMount.ts";
 
 export interface ErratumModeProps {
   client: SupabaseClient<Database>;
@@ -300,7 +301,7 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
               {discarding ? <>
                 <p className="core-body" role="alert">Feedback verwerfen?</p>
                 <div className="core-erratum-actions">
-                  <ActionButton type="button" variant="secondary" autoFocus onClick={resume}>Weiter bearbeiten</ActionButton>
+                  <ActionButton type="button" variant="secondary" ref={focusOnMount} onClick={resume}>Weiter bearbeiten</ActionButton>
                   <ActionButton type="button" variant="destructive" disabled={sending} onClick={onClose}>Verwerfen</ActionButton>
                 </div>
               </> : <>

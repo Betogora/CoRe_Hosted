@@ -1,6 +1,6 @@
 # CoRe TODO
 
-Stand: 2026-12-06
+Stand: 2026-12-07
 
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
@@ -8,8 +8,9 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code und
 laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
 externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs.
-Der Community-Modus ist entschieden und noch nicht begonnen. „Später“ ist
-geparkt.
+P7 sucht große Performance-Gewinne bei gleichem Verhalten und gleicher
+Optik. Der Community-Modus ist entschieden und noch nicht begonnen. „Später“
+ist geparkt.
 
 ## Offene Nachweise
 
@@ -106,6 +107,71 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
       Kartenmenge Mehr weiter genau die gewählte Fragenzahl liefert (gemessen
       nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
       Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten.
+
+## P7: Performance-Hillclimb
+
+Verhalten und Optik bleiben gleich. Jedes Paket misst zuerst und übernimmt
+nur, was seine Messgröße verbessert, ohne ein Gate aus
+[`test-portfolio.md`](test-portfolio.md#performance-gates) zu verschlechtern.
+Reihenfolge: H1 vor H3 und dem Compiler in H4 (Budget), H2 vor H3 (kein
+Umzug von Code, der neu entsteht); H5–H7 unabhängig, H6 vor dem ersten
+externen Release, solange der Cutover ohne Migrationskette geht.
+
+- [ ] **H1 – Start, Rest:** Start aus der gespeicherten Sitzung, ohne
+      auf den Token-Refresh zu warten (auth-js wartet bei weniger als 90 s
+      Restlaufzeit auf `POST /token`, nach über einer Stunde Pause also fast
+      jeden Start); Brotli 11 vorkomprimiert, falls
+      Vercel es ausliefert (heute ist Vercels Brotli größer als gzip -9);
+      gepaarte Startmessung als Werkzeug (Varianten abwechselnd auf einem
+      Runner, mindestens 20 Läufe), weil getrennte Läufe zwischen Runnern
+      bis 45 % streuen. Nachweis: gepaarter Median und p75 je Szenario
+      besser als main.
+- [ ] **H2 – Lokale Datenhaltung:** Login bis vollständiger Katalog bei
+      50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s
+      (lokaler Anteil der ersten Synchronisation großer Konten). Messbank in
+      echtem Chromium-IndexedDB neu bauen; weniger Indizes allein reichen
+      für Massenaktionen nicht (auch ohne Index über 1 s).
+      Hebel: Katalogindizes 6 → 3 (`deckSort` und `deckVariants` liest nur die
+      lokale Suche, `deckReviewDue` nur die Stapelzählung), Katalog in Blöcken
+      je Stapel samt Gegenprobe Bewertung, ein Outbox-Eintrag je
+      Massenaktion, Katalogzeilen nur bei geänderten Feldern, größere und
+      parallele Seiten beim Erstabgleich; SQLite-WASM auf OPFS als
+      Vergleichsmessung. „Review lokal gespeichert“ p95 bleibt ≤ 77 ms.
+- [ ] **H3 – Datenarbeit im Worker:** längster Hauptthread-Task bei Sync,
+      Import und Suche höchstens 50 ms bei vierfacher CPU-Drossel. Stufen:
+      APKG-Worker schreibt selbst in IndexedDB; Sync mit Validierung und
+      Schreiben im Worker (Sitzungstoken übergeben, `localStorage` fehlt
+      dort); Suchindex und Prüfungsprognose im Worker; Sanitizer und KaTeX
+      ohne DOM prüfen. Mehrere Tabs über Web Locks.
+- [ ] **H4 – Statistik, Kartenwechsel, Compiler:** Statistik-Reiter 175 →
+      45 KiB gzip ohne recharts (nur `d3-scale` und `d3-shape`), pixelgleich
+      je Diagramm, Zeitraum, Theme und Breite über `?preview=statistics`.
+      Rahmen der nächsten Karte unsichtbar vorab einhängen (Audio, Höhe,
+      Fokus, `inert` prüfen); Ziel: Bewertung bis nächste Karte in einem
+      Frame. React Compiler je Verzeichnis, zuerst `screens/cardList` und
+      `ui/DeckTree`, gemessen an Bundle-Zuwachs und Commits je Revision;
+      deckt den Rest der Revisionskaskade unter „Später“.
+- [ ] **H5 – KI-Wartezeit und -Kosten:** Karten aus einer Quelle 74 → 30 s
+      p90 bei gleichem Hauptwert (ADR-049). Systemprompts mit festem Teil
+      vorn für Prompt-Caching (vorher klären, ob es unter ZDR greift);
+      Abschnitte in Wellen von zwei bis drei mit Duplikatfilter im Client
+      (hängt am Kontingent-Punkt im P5-Nachschlag); Ausgabetokens je Route
+      aus dem Ledger; Kaltstart der Functions; Gleichzeitigkeit im
+      Variantenlauf. Streaming für Zusammenfassung und KI hilft nur nach
+      eigener Entscheidung.
+- [ ] **H6 – Speicherbedarf in Postgres:** Bytes je Bewertung und je 1.000
+      Inhalte −50 %, gemessen mit `measure:footprint` und Tabellen- und
+      Indexgrößen der Benchmark-Fixture. Hebel: `scheduler_before` in
+      `review_events` (Leser: Zurücknehmen, Replay) entfallen lassen oder
+      typisieren, `review_events_retention_idx` gegen
+      `review_events_user_card_answered_idx` (Nutzung über
+      `pg_stat_user_indexes`), Text-IDs als UUID, `real` statt `numeric`,
+      `lz4` als TOAST-Kompression. Statistik-RPC p95 bleibt unter 1.000 ms.
+- [ ] **H7 – PR-Rückmeldung:** bis grün 5 → 3 min. Chromium in CI cachen,
+      Inbucket nur im Shard mit `auth-lifecycle`, migrierten Stand als Dump
+      statt `migration up`, Shards nach gemessenen Dauern, `.tsbuildinfo`
+      cachen und nativen TypeScript-Compiler vergleichen, knip-Aufrufe
+      zusammenlegen, Anteil voller Läufe neu messen.
 
 ## Community-Modus
 

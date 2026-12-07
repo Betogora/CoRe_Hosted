@@ -2,14 +2,25 @@ import { readFileSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, searchForWorkspaceRoot, type HtmlTagDescriptor, type Plugin } from "vite";
-import react from "@vitejs/plugin-react";
+import preact from "@preact/preset-vite";
 import { FEATURE_CHUNKS_ELEMENT_ID } from "./src/appFeaturePreload.ts";
 
 const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
+/**
+ * The browser runs React's API on `preact/compat` (about 50 KiB gzip less at start); Node scripts and tests keep React.
+ * recharts recognizes fragments through `react-is`, which must therefore know Preact's elements.
+ */
+export const PREACT_COMPAT_ALIASES = [
+  { find: /^react-dom\/client$/, replacement: "preact/compat/client" },
+  { find: /^react-dom$/, replacement: "preact/compat" },
+  { find: /^react\/jsx(-dev)?-runtime$/, replacement: "preact/compat/jsx$1-runtime" },
+  { find: /^react(?:-is)?$/, replacement: "preact/compat" },
+];
+
 export function manualChunkForModule(moduleId = "") {
   const id = String(moduleId).replaceAll("\\", "/");
-  if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react-vendor";
+  if (/\/node_modules\/preact\//.test(id)) return "react-vendor";
   if (id.includes("/node_modules/@supabase/")) return "supabase-vendor";
   if (id.includes("/node_modules/ts-fsrs/")) return "scheduler-vendor";
   if (id.includes("/node_modules/xss/")) return "html-safety-vendor";
@@ -113,6 +124,41 @@ function listFeatureChunks(): Plugin {
   };
 }
 
+/** The entry, its static imports and the preloaded session client: everything every start runs. */
+export function startChunkFiles(bundle: Record<string, PreloadableChunk & { isEntry?: boolean }>) {
+  const chunks = new Map(Object.values(bundle).filter((chunk) => chunk.type === "chunk").map((chunk) => [chunk.fileName, chunk]));
+  const files = new Set<string>();
+  const visit = (file: string) => {
+    if (files.has(file) || !chunks.has(file)) return;
+    files.add(file);
+    for (const imported of chunks.get(file)!.imports ?? []) visit(imported);
+  };
+  for (const chunk of chunks.values()) {
+    if (chunk.isEntry || String(chunk.facadeModuleId ?? "").replaceAll("\\", "/").endsWith("/src/supabaseClient.ts")) visit(chunk.fileName);
+  }
+  return files;
+}
+
+/**
+ * V8 otherwise compiles each function lazily on its first call, on the main thread; this compile hint (Chrome 136+)
+ * compiles the start chunks eagerly while they stream in.
+ */
+function compileStartChunksEagerly(): Plugin {
+  return {
+    name: "core-compile-start-chunks",
+    apply: "build",
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        for (const file of startChunkFiles(bundle)) {
+          const chunk = bundle[file];
+          if (chunk.type === "chunk") chunk.code = `//# allFunctionsCalledOnLoad\n${chunk.code}`;
+        }
+      },
+    },
+  };
+}
+
 /** `public/sw.js` reads this list to drop cached assets of older builds. */
 function listBuildAssets(): Plugin {
   return {
@@ -193,10 +239,13 @@ export default defineConfig({
   define: {
     __CORE_RELEASE_INFO__: JSON.stringify(resolveReleaseInfo()),
   },
-  plugins: [react(), preloadSessionClient(), listFeatureChunks(), listBuildAssets(), serveBuiltDocs(), localAiRoutes()],
+  plugins: [preact({ reactAliasesEnabled: false }), preloadSessionClient(), listFeatureChunks(), listBuildAssets(), compileStartChunksEagerly(), serveBuiltDocs(), localAiRoutes()],
   resolve: {
-    // CoRe uses no Realtime channels; the stub keeps the WebSocket client (about 15 KiB gzip) out of the start graph.
-    alias: [{ find: /^@supabase\/realtime-js$/, replacement: fileURLToPath(new URL("./src/supabaseRealtimeStub.ts", import.meta.url)) }],
+    alias: [
+      // CoRe uses no Realtime channels; the stub keeps the WebSocket client (about 15 KiB gzip) out of the start graph.
+      { find: /^@supabase\/realtime-js$/, replacement: fileURLToPath(new URL("./src/supabaseRealtimeStub.ts", import.meta.url)) },
+      ...PREACT_COMPAT_ALIASES,
+    ],
   },
   worker: {
     format: "es",

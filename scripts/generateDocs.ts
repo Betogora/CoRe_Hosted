@@ -14,6 +14,7 @@ import tailwindcss from "tailwindcss";
 import autoprefixer from "autoprefixer";
 import tailwindConfig from "../tailwind.config.ts";
 import { DEMO_GROUPS } from "./uiCatalogDemos.tsx";
+import { PREACT_COMPAT_ALIASES } from "../vite.config.ts";
 import { synchronizeBrainLogo } from "./generateMascots.tsx";
 import type { CatalogData } from "./uiCatalog.tsx";
 import { StatTile } from "../src/ui/coreUi.tsx";
@@ -242,7 +243,7 @@ function catalogInputHash() {
     .map(([, specifier]) => path.relative(root, path.resolve(root, path.dirname(file), specifier)).replaceAll("\\", "/"))
     .filter((target) => !target.startsWith("src/") && existsSync(path.join(root, target))));
   const hash = createHash("sha256");
-  for (const file of [...new Set([...sources, ...imported, ...inputFiles("public"), "scripts/uiCatalog.tsx", "scripts/uiCatalogDemos.tsx", "scripts/generateDocs.ts", "scripts/docsSite.ts", "package-lock.json", "tsconfig.json", "tailwind.config.ts"])].sort()) {
+  for (const file of [...new Set([...sources, ...imported, ...inputFiles("public"), "scripts/uiCatalog.tsx", "scripts/uiCatalogDemos.tsx", "scripts/generateDocs.ts", "scripts/docsSite.ts", "package-lock.json", "tsconfig.json", "tailwind.config.ts", "vite.config.ts"])].sort()) {
     hash.update(`${file}\n`).update(BINARY_INPUT.test(file) ? readFileSync(path.join(root, file)) : text(file)).update("\n");
   }
   return hash.digest("hex");
@@ -262,7 +263,7 @@ function runtimeHeader(inputs: string, runtime: string) { return `/*catalog-runt
 
 async function buildCatalogRuntime(fonts: Map<string, string>, images: Map<string, string>) {
   const pdfWorker = (await transformWithEsbuild(readFileSync(path.join(root, "node_modules/pdfjs-dist/build/pdf.worker.mjs"), "utf8"), "pdf.worker.js", { minify: true, target: "es2022" })).code;
-  const bundle = await build({ configFile: false, logLevel: "error", publicDir: false, define: { "process.env.NODE_ENV": '"production"' }, esbuild: { supported: { "template-literal": false } },
+  const bundle = await build({ configFile: false, logLevel: "error", publicDir: false, resolve: { alias: PREACT_COMPAT_ALIASES }, define: { "process.env.NODE_ENV": '"production"' }, esbuild: { supported: { "template-literal": false } },
     worker: { format: "es", rollupOptions: { output: { inlineDynamicImports: true } } },
     plugins: [{ name: "docs-inline-runtime-assets", transform(code, id) {
       const normalized = id.replaceAll("\\", "/");
