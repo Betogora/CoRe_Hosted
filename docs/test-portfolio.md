@@ -268,6 +268,14 @@ getrennt mit realer SMTP-Zustellung abgenommen.
 4. Keine vollständige automatisierte Accessibility- und Screenshot-Abnahme; ARIA-, Tastatur- und Geometrieprüfungen ersetzen die Pflichtmatrix nicht.
 5. Globale Storage-Orphan-Reconciliation und Postgres-Disaster-Restore sind keine Produktverträge; das Heavy-Gate ist kein Nachweis dafür.
 
+## Bekannte Fallen
+
+- **Linux rendert Text breiter:** Chromium in CI rundet Glyphenbreiten auf ganze Pixel (ein Datum ist dort etwa 80 statt 76,5 px breit). Spaltenbreiten nicht auf ein unter Windows gemessenes Textmaß festlegen, sondern Reserve lassen oder die gerenderte Breite messen; enge Spalten vor dem Push mit `letter-spacing: 0.35px` auf `body *` simulieren.
+- **Toast über dem Dialog-Kreuz:** Der Toast steht bewusst oben rechts über dem Schließen-Kreuz offener Dialoge und pausiert dort mit Rückgängig. Hängt ein Klick auf „Schließen“, im Call-Log nach einem abfangenden Toast suchen und den Dialog per `Escape` schließen.
+- **Supabase-Specs nur mit einem Worker:** `playwright.config.ts` setzt `workers: 1`, weil alle Flows ein Konto teilen; `--workers=2` erzeugt Dutzende Scheinfehler.
+- **Lokal unter Windows:** „Die Marke der Kommandoleiste folgt dem aktiven Ziel …“ in `navigation-context.spec.ts` scheitert mit `[0, -0]` statt `[0, 0]`, auch auf unverändertem `main`; in CI grün.
+- **Einzelner Flake:** „Freie Text- und Markerfarben …“ in `mindmaps.spec.ts` verliert gelegentlich die Auswahl. Erst den Screenshot im Artefakt prüfen, dann den Job neu starten; erst bei Wiederholung untersuchen.
+
 ## Pflegevertrag
 
 - Ein Test wird nur entfernt, wenn sein Vertrag anderswo nachweisbar bleibt oder aus dem Produkt entfernt wurde.
