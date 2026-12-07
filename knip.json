@@ -22,7 +22,8 @@
     "src/coreTypes.ts"
   ],
   "ignoreDependencies": [
-    "supabase"
+    "supabase",
+    "preact"
   ],
   "ignoreExportsUsedInFile": true,
   "playwright": false

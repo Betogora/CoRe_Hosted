@@ -1,6 +1,6 @@
 # CoRe-Architektur
 
-**Rolle:** Aufbau der Codebase, Eigentümer, Invarianten und öffentliche Schnittstellen. **Stand:** 2026-12-06.
+**Rolle:** Aufbau der Codebase, Eigentümer, Invarianten und öffentliche Schnittstellen. **Stand:** 2026-12-07.
 Produktverhalten: [Specs](specs.md). Ist-Stand: [Status](status.md). Betrieb: [Operations](operations.md). Abwägungen: [Entscheidungen](decisions.md). Offene Umbauten: [TODO](todo.md). Anki-Format: [Anki-Referenz](anki-format-analysis.md).
 
 ## Pflege dieser Datei
@@ -20,11 +20,11 @@ Nicht hinein gehört:
 
 Probe: Ein Satz gehört nicht hinein, wenn er falsch wird, sobald man eine Funktion umbenennt oder umbaut, ohne dass sich ein Vertrag ändert.
 
-Form: Stichpunkte oder Tabellenzeilen, je ein Gedanke. Angepasst wird sie nur, wenn sich Eigentümer, Invariante oder öffentliche Schnittstelle ändern. `npm run check:docs` begrenzt ihre Größe (`DOC_LIMITS` in `scripts/generateDocs.ts`).
+Form: Stichpunkte oder Tabellenzeilen, je ein Gedanke. `npm run check:docs` begrenzt ihre Größe (`DOC_LIMITS` in `scripts/generateDocs.ts`).
 
 ## Systembild
 
-CoRe ist eine Vite-/React-SPA in TypeScript. Jede Änderung wird zuerst in einer accountgebundenen IndexedDB-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und drei authentifizierte KI-Routen.
+CoRe ist eine Vite-SPA in TypeScript mit React-API auf `preact/compat`. Jede Änderung wird zuerst in einer accountgebundenen IndexedDB-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und drei authentifizierte KI-Routen.
 
 ```schaubild
 Titel: Schichten; Abhängigkeiten zeigen nur nach unten
@@ -295,7 +295,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### App-Shell und Vorladen
 
-- Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich und wie API-Pfade ohne SPA-Rewrite. `public/sw.js` cacht JavaScript nur mit passendem MIME-Typ, behält Assets der letzten zwei Builds (`sw-assets.json`). Kein automatischer Reload: offene Entwürfe bleiben.
+- Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich, ohne SPA-Rewrite. `public/sw.js` startet App-Routen aus dem gespeicherten HTML (Netzstand ab dem nächsten Start), cacht JavaScript nur mit passendem MIME-Typ und behält Assets der letzten zwei Builds (`sw-assets.json`). Kein automatischer Reload: offene Entwürfe bleiben.
 - Automatisches Vorladen lädt Bildschirm-Chunks nur herunter; ausgeführt erst bei Absicht oder Aufruf.
 
 ## API-Vertrag
@@ -312,7 +312,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 - Der Worker erhält die Datei, liest sie mit `readAnkiPackage`, übersetzt einmal und hält den Importgraphen bis Commit oder Verwerfen. Der ZIP-Leser (auch ZIP64) liest Einträge einzeln aus dem `Blob`.
 - Beim Commit streamt der Worker begrenzte Chunks in Fremdschlüsselreihenfolge und Medien einzeln mit SHA-1-Prüfung; der Main Thread schreibt jeden Chunk in IndexedDB, bevor er den nächsten anfordert.
-- Die flüchtige Importsitzung überlebt interne Navigation; nach einem Neuladen laufen nur Outbox und Medienqueue weiter. `interruptedImport` im Meta-Store vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import läuft nach jedem gespeicherten Sync erneut und zieht in den nächsten Arbeitsbereich des Kontos mit.
+- Die flüchtige Importsitzung überlebt interne Navigation; nach einem Neuladen laufen nur Outbox und Medienqueue weiter. `interruptedImport` im Meta-Store vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
 
 ### Reimport
 

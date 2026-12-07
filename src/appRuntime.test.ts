@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { FEATURE_PART_MAX_BYTES, featureChunkMap, manualChunkForModule, resolveReleaseInfo, sessionClientPreloadTags } from "../vite.config.ts";
+import { FEATURE_PART_MAX_BYTES, PREACT_COMPAT_ALIASES, featureChunkMap, manualChunkForModule, resolveReleaseInfo, sessionClientPreloadTags, startChunkFiles } from "../vite.config.ts";
 import { normalizeAppRuntimeInfo } from "./appRuntime.ts";
 
 test("release info exposes only the package version", () => {
@@ -28,8 +28,19 @@ test("runtime info normalizes only the version and ignores extra input fields", 
   }), { version: "0.2.0" });
 });
 
-test("build chunking isolates React and Supabase without inventing broad vendor buckets", () => {
-  assert.equal(manualChunkForModule("C:/repo/node_modules/react-dom/client.js"), "react-vendor");
+test("the browser build resolves React, its DOM renderer, JSX runtimes and react-is to Preact", () => {
+  const resolve = (specifier: string) => {
+    const alias = PREACT_COMPAT_ALIASES.find(({ find }) => find.test(specifier));
+    return alias ? specifier.replace(alias.find, alias.replacement) : specifier;
+  };
+  assert.deepEqual(
+    ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "react-is", "react-dom/server", "reactflow"].map(resolve),
+    ["preact/compat", "preact/compat", "preact/compat/client", "preact/compat/jsx-runtime", "preact/compat/jsx-dev-runtime", "preact/compat", "react-dom/server", "reactflow"],
+  );
+});
+
+test("build chunking isolates Preact and Supabase without inventing broad vendor buckets", () => {
+  assert.equal(manualChunkForModule("C:/repo/node_modules/preact/compat/dist/compat.mjs"), "react-vendor");
   assert.equal(manualChunkForModule("C:/repo/node_modules/@supabase/auth-js/index.js"), "supabase-vendor");
   assert.equal(manualChunkForModule("C:/repo/node_modules/ts-fsrs/dist/index.js"), "scheduler-vendor");
   assert.equal(manualChunkForModule("C:/repo/node_modules/xss/dist/xss.js"), "html-safety-vendor");
@@ -76,4 +87,16 @@ test("die Chunkliste nennt je Bildschirm seine Dateien außerhalb des Startgraph
     DecksScreen: { files: ["Decks.js", "shared.js"], parts: ["Summary.js", "editor.js"] },
     LearnScreen: { files: ["Learn.js", "shared.js"], parts: [] },
   });
+});
+
+test("eager compilation covers the entry graph and the session client, not lazy screens", () => {
+  const bundle = {
+    "assets/index.js": { type: "chunk", fileName: "assets/index.js", isEntry: true, imports: ["assets/react-vendor.js"] },
+    "assets/react-vendor.js": { type: "chunk", fileName: "assets/react-vendor.js", imports: [] },
+    "assets/supabaseClient.js": { type: "chunk", fileName: "assets/supabaseClient.js", facadeModuleId: "C:\\app\\src\\supabaseClient.ts", imports: ["assets/supabase-vendor.js"] },
+    "assets/supabase-vendor.js": { type: "chunk", fileName: "assets/supabase-vendor.js", imports: [] },
+    "assets/DecksScreen.js": { type: "chunk", fileName: "assets/DecksScreen.js", imports: ["assets/react-vendor.js"] },
+    "assets/index.css": { type: "asset", fileName: "assets/index.css" },
+  };
+  assert.deepEqual([...startChunkFiles(bundle)].sort(), ["assets/index.js", "assets/react-vendor.js", "assets/supabase-vendor.js", "assets/supabaseClient.js"]);
 });

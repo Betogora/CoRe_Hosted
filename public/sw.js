@@ -6,8 +6,26 @@ const ASSET_BUILDS = "/__core-asset-builds";
 const SHARED_FILE_CACHE = "core-shared-file";
 const SHARED_FILE_URL = "/__core-shared-file";
 
+const isAppRoute = (url) => !/\.[^/]+$/.test(url.pathname);
+const isCacheable = (response, isScript) => response.ok && (!isScript || /^(?:text|application)\/(?:javascript|ecmascript)(?:\s*;|$)/i.test(response.headers.get("Content-Type") || ""));
+
+// The cached HTML starts the app without the network, so its start chunks must be cached before it is.
+async function cacheStartAssets(cache, html) {
+  await Promise.all([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(async ([, file]) => {
+    const isScript = /\.m?js$/.test(file);
+    const cached = await cache.match(file, { ignoreVary: true });
+    if (cached && isCacheable(cached, isScript)) return;
+    const response = await fetch(file);
+    if (!isCacheable(response, isScript)) throw new Error(`${file}: ${response.status}`);
+    await cache.put(file, response);
+  }));
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then(async (cache) => {
+    await cache.addAll(APP_SHELL);
+    await cacheStartAssets(cache, await (await cache.match("/index.html")).text());
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -36,8 +54,10 @@ async function refreshShell(response) {
   const cache = await caches.open(CACHE_NAME);
   const previous = await cache.match("/index.html");
   const html = await response.clone().text();
+  const changed = !previous || await previous.text() !== html;
+  if (changed) await cacheStartAssets(cache, html);
   await cache.put("/index.html", response);
-  if (!previous || await previous.text() !== html || !(await cache.match(ASSET_BUILDS))) await pruneAssets(cache);
+  if (changed || !(await cache.match(ASSET_BUILDS))) await pruneAssets(cache);
 }
 
 async function receiveSharedFile(request) {
@@ -61,14 +81,17 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   const isScript = request.destination === "script" || /\.(?:m?js)$/.test(url.pathname);
-  const canCache = (response) => response.ok && (!isScript || /^(?:text|application)\/(?:javascript|ecmascript)(?:\s*;|$)/i.test(response.headers.get("Content-Type") || ""));
 
   if (request.mode === "navigate") {
+    const network = Promise.resolve(event.preloadResponse).then((preloaded) => preloaded || fetch(request));
+    // Subscribed before the page can read the body, so the clone still has it.
+    event.waitUntil(network.then((response) => response.ok && isAppRoute(url) ? refreshShell(response.clone()) : undefined).catch(() => undefined));
     event.respondWith((async () => {
+      // An app route starts from the cached shell without waiting for the network; the next start uses the refreshed one.
+      const cached = isAppRoute(url) && await caches.match("/index.html");
+      if (cached) return cached;
       try {
-        const response = (await event.preloadResponse) || await fetch(request);
-        if (response.ok) event.waitUntil(refreshShell(response.clone()).catch(() => undefined));
-        return response;
+        return await network;
       } catch {
         return (await caches.match("/index.html")) || Response.error();
       }
@@ -77,8 +100,8 @@ self.addEventListener("fetch", (event) => {
   }
 
   // A prefetch caches a chunk without the `Origin` header a module request sends; with `Vary: Origin` it would never match.
-  event.respondWith(caches.match(request, { ignoreVary: true }).then((cached) => cached && canCache(cached) ? cached : fetch(request).then((response) => {
-    if (canCache(response)) {
+  event.respondWith(caches.match(request, { ignoreVary: true }).then((cached) => cached && isCacheable(cached, isScript) ? cached : fetch(request).then((response) => {
+    if (isCacheable(response, isScript)) {
       const copy = response.clone();
       void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
     }

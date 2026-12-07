@@ -21,8 +21,9 @@ die `VITE_SUPABASE_*`-Werte) kommen aus der Umgebung oder der ignorierten
 `.env.local`.
 
 Bei „Ein Programmteil konnte nicht geladen werden“ zuerst Verbindung prüfen,
-offene Änderungen speichern und neu laden. Ein lange geöffneter Tab kann nach
-einem Deployment entfernte Chunknamen anfordern. Diagnose: Der betroffene
+offene Änderungen speichern und neu laden. Ein lange geöffneter Tab und der
+erste Start nach einem Deployment (er läuft noch mit dem gespeicherten HTML)
+können entfernte Chunknamen anfordern. Diagnose: Der betroffene
 `/assets/…js`-Pfad muss für vorhandene Module JavaScript liefern, für fehlende
 einen Fehlerstatus statt der HTML-Startseite. Der Service Worker speichert HTML
 nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht werden.
@@ -149,9 +150,11 @@ vercel logs --environment production --status-code 5xx --since 5m
 
 Das Rückfallziel ist das letzte erfolgreiche Release aus den
 [Betriebsnachweisen](history.md#betriebsnachweise). Ein Vercel-Rollback wechselt
-nur den App-Build; Supabase-Daten und Migrationen bleiben. Danach Login,
-Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes und
-wiederhergestelltes Deployment protokollieren.
+nur den App-Build; Supabase-Daten und Migrationen bleiben. Geräte, die den
+fehlerhaften Build geladen haben, starten ihn noch einmal aus dem
+Service-Worker-Cache und erst danach den wiederhergestellten. Nach zweimaligem
+Laden Login, Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes
+und wiederhergestelltes Deployment protokollieren.
 
 ## 5. Auth-Abnahme
 
