@@ -262,6 +262,7 @@ Dateireihenfolge noch frischen Prozess voraus.
 | `npm run benchmark:apkg` | `heavy-release` | Worker liefert 25.000 Karten, 1.000 Medien und höchstens fünf Vorschaukarten; Übergabe unter 100 ms, unter 1 GiB Heap plus ArrayBuffer. | Node.js, Python |
 | `npm run benchmark:apkg:large` | `heavy-release` | Paket knapp unter 2 GiB aus dateigestützter Blob-Quelle mit 1-GiB-Heap-Grenze. Nur manuell. | Node.js, Python, ~2 GB Platz |
 | `npm run performance:measure:local` | `performance` | siehe [Performance-Gates](#performance-gates). | Chromium, Docker, lokales Supabase |
+| `npm run benchmark:local-data` | `performance` | Lokaler Anteil großer Konten in echtem Chromium-IndexedDB: Katalog des Erstabgleichs (50.000 Karten), Massenaktionen mit 1.000 Karten, „Review lokal gespeichert“ p95; kein Grenzwert. Nur manuell. | Chromium |
 | `npm run measure:footprint` | `performance` | Speicherbedarf je 1.000 Basic-, Reverse- und Lückentext-Inhalte in Postgres, Sync und Replica; kein Grenzwert. Nur manuell. | Python `anki==26.5`, Docker |
 | `npm run fixtures:apkg-matrix` | Werkzeug | Erzeugt Matrix-Pakete und Erwartungsmanifest gemeinsam neu; nie einzeln bearbeiten. | Python `anki==26.5` |
 | `npm run report:apkg-corpus` | Werkzeug | Übersetzt echte Stapel aus dem gitignorierten `fixtures/apkg/corpus/` und berichtet je Notiztyp; ohne Dateien Exit-Code 2. Gefundene Muster gehen als Nachbau in die Matrix. | Node.js, lokaler Korpus |

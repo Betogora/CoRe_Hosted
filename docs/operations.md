@@ -154,7 +154,10 @@ nur den App-Build; Supabase-Daten und Migrationen bleiben. Geräte, die den
 fehlerhaften Build geladen haben, starten ihn noch einmal aus dem
 Service-Worker-Cache und erst danach den wiederhergestellten. Nach zweimaligem
 Laden Login, Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes
-und wiederhergestelltes Deployment protokollieren.
+und wiederhergestelltes Deployment protokollieren. Hat der fehlerhafte Build die
+Version der lokalen Datenbank angehoben (`DATABASE_VERSION` in
+`src/indexedDbStore.ts`), öffnet ein älterer Build sie nicht mehr; dann hilft
+nur ein Vorwärts-Fix.
 
 ## 5. Auth-Abnahme
 
