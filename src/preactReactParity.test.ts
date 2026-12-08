@@ -52,15 +52,13 @@ test("a user event also runs effects that join a flush already waiting for the f
   } finally { restore(); }
 });
 
-test("updates made by those effects wait for the next frame, so they cannot hold off the paint", async () => {
+test("effects caused by those effects also run before the next frame", async () => {
   const { dispatch, restore } = setup();
   try {
     let chained = 0;
     dispatch("click");
     options.requestAnimationFrame!(() => options.requestAnimationFrame!(() => { chained += 1; }));
     await microtasks();
-    assert.equal(chained, 0);
-    await frame();
     assert.equal(chained, 1);
   } finally { restore(); }
 });

@@ -35,14 +35,13 @@ export function installReactParity(target: Pick<EventTarget, "addEventListener">
     discrete = true;
     setTimeout(() => { discrete = false; });
   };
-  // Only the effects of the event's own render run early: like React, updates they make wait for a later frame, so an
-  // effect that keeps setting state cannot hold off the paint.
+  // Effects that the event's effects cause run in the same task too: React runs them in a task right after, Preact
+  // only after the next frame, which let a key pressed meanwhile meet the old focus.
   const flushAfterRender = (flush: () => void) => {
     if (flushQueued) return;
     flushQueued = true;
     queueMicrotask(() => {
       flushQueued = false;
-      discrete = false;
       flush();
     });
   };
