@@ -125,6 +125,15 @@ async function changedFiles() {
   return [...await git(["diff", "--name-only", base]), ...await git(["ls-files", "--others", "--exclude-standard"])];
 }
 
+function startLocalSupabase() {
+  console.log("Lokalen Supabase-Stack starten …");
+  return runSupabase([
+    "start",
+    "--exclude",
+    "edge-runtime,imgproxy,logflare,postgres-meta,realtime,studio,supavisor,vector",
+  ], { capture: true });
+}
+
 function runCatalogE2E() {
   console.log("Katalogflows ohne Supabase parallel ausführen …");
   return runCommand(process.execPath, [PLAYWRIGHT_CLI_PATH, "test", "--config=playwright.catalog.config.ts"]);
@@ -132,10 +141,11 @@ function runCatalogE2E() {
 
 export async function runLocalE2E(playwrightArguments: string[] = []) {
   const legacyRlsOnly = playwrightArguments.includes("--rls-only");
+  const supabaseOnly = playwrightArguments.includes("--supabase-only");
   const gateArgument = playwrightArguments.find((argument) => argument.startsWith("--gate="));
   const gate = (legacyRlsOnly ? "rls" : gateArgument?.slice("--gate=".length) ?? "release") as LocalGate;
   if (!GATES.includes(gate)) throw new Error(`Unbekanntes lokales Testgate: ${gate}.`);
-  const forwardedPlaywrightArguments = playwrightArguments.filter((argument) => argument !== "--rls-only" && !argument.startsWith("--gate="));
+  const forwardedPlaywrightArguments = playwrightArguments.filter((argument) => argument !== "--rls-only" && argument !== "--supabase-only" && !argument.startsWith("--gate="));
   const runCoreRls = gate === "pr" || gate === "beta" || gate === "core-rls";
   const runGoldenE2E = gate === "pr" || gate === "golden";
   const runBetaE2E = gate === "beta";
@@ -161,19 +171,19 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
       throw new Error("Docker Desktop läuft nicht. Starte Docker Desktop und führe den Befehl danach erneut aus.");
     }
   }
+  // CI starts the stack while Chromium installs; the later start finds it running and returns at once.
+  if (supabaseOnly) {
+    if (needsSupabase) await startLocalSupabase();
+    return;
+  }
   // In pull requests the required job `catalog-e2e` runs the catalog flows.
   if (gate === "release" && forwardedPlaywrightArguments.length === 0) await runCatalogE2E();
   if (!needsSupabase) return;
 
   let supabaseStartAttempted = false;
   try {
-    console.log("Lokalen Supabase-Stack starten …");
     supabaseStartAttempted = true;
-    await runSupabase([
-      "start",
-      "--exclude",
-      "edge-runtime,imgproxy,logflare,postgres-meta,realtime,studio,supavisor,vector",
-    ], { capture: true });
+    await startLocalSupabase();
     console.log("Ausstehende lokale Migrationen anwenden …");
     await runSupabase(["migration", "up", "--local"]);
 
@@ -250,7 +260,8 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
       }
     }
   } finally {
-    if (supabaseStartAttempted) {
+    // CI discards the runner anyway; stopping took about 11 s per job.
+    if (supabaseStartAttempted && !process.env.CI) {
       console.log("Lokalen Supabase-Stack stoppen …");
       await stopLocalSupabase();
     }
