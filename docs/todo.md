@@ -113,6 +113,8 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
 Verhalten und Optik bleiben gleich. Jedes Paket misst zuerst und übernimmt
 nur, was seine Messgröße verbessert, ohne ein Gate aus
 [`test-portfolio.md`](test-portfolio.md#performance-gates) zu verschlechtern.
+Jedes Paket schließt mit einer Tabelle seiner Messgrößen vorher und nachher
+(gepaarter Median und p75 gegen main) im Pull Request.
 Reihenfolge: H1 vor H3 und dem Compiler in H4 (Budget), H2 vor H3 (kein
 Umzug von Code, der neu entsteht); H5–H7 unabhängig, H6 vor dem ersten
 externen Release, solange der Cutover ohne Migrationskette geht.

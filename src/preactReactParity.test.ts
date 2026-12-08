@@ -3,6 +3,9 @@ import test from "node:test";
 import { options } from "preact";
 import { installReactParity } from "./preactReactParity.ts";
 
+const frame = () => new Promise((resolve) => setTimeout(resolve, 60));
+const microtasks = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
+
 function setup() {
   const { diffed, requestAnimationFrame } = options;
   const listeners: Array<{ type: string; listener: (event: Event) => void; capture: boolean }> = [];
@@ -24,28 +27,64 @@ test("after a user event effects run right after the render, otherwise after the
   try {
     let idle = 0;
     options.requestAnimationFrame!(() => { idle += 1; });
-    await Promise.resolve();
+    await microtasks();
     assert.equal(idle, 0);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await frame();
     assert.equal(idle, 1);
 
     dispatch("keydown");
     let afterInput = 0;
     queueMicrotask(() => options.requestAnimationFrame!(() => { afterInput += 1; }));
-    await Promise.resolve();
-    await Promise.resolve();
+    await microtasks();
     assert.equal(afterInput, 1);
+  } finally { restore(); }
+});
+
+test("a user event also runs effects that join a flush already waiting for the frame", async () => {
+  const { dispatch, render, restore } = setup();
+  try {
+    let flushes = 0;
+    options.requestAnimationFrame!(() => { flushes += 1; });
+    dispatch("keydown");
+    render("div", {}, {});
+    await microtasks();
+    assert.equal(flushes, 1);
+  } finally { restore(); }
+});
+
+test("updates made by those effects wait for the next frame, so they cannot hold off the paint", async () => {
+  const { dispatch, restore } = setup();
+  try {
+    let chained = 0;
+    dispatch("click");
+    options.requestAnimationFrame!(() => options.requestAnimationFrame!(() => { chained += 1; }));
+    await microtasks();
+    assert.equal(chained, 0);
+    await frame();
+    assert.equal(chained, 1);
   } finally { restore(); }
 });
 
 test("a rejected input returns to the rendered value, as React does", async () => {
   const { render, input, restore } = setup();
   try {
-    const field = { value: "25" };
-    render("input", { type: "number", value: 25 }, field);
-    field.value = "1.5";
-    await input(field);
-    assert.equal(field.value, "25");
+    const minutes = { value: "25" };
+    render("input", { type: "number", value: 25 }, minutes);
+    minutes.value = "1.5";
+    await input(minutes);
+    assert.equal(minutes.value, "25");
+
+    const cleared = { value: "0" };
+    render("input", { type: "number", value: 0 }, cleared);
+    cleared.value = "";
+    await input(cleared);
+    assert.equal(cleared.value, "0");
+
+    const text = { value: "10" };
+    render("input", { value: 10 }, text);
+    text.value = "010";
+    await input(text);
+    assert.equal(text.value, "10");
   } finally { restore(); }
 });
 
