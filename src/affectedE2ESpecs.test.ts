@@ -7,7 +7,7 @@ import { CATALOG_SPECS } from "../tests/e2e/support/catalogSpecs.ts";
 test("affected browser gate runs changed Supabase specs and the Supabase specs mapped to changed screens", () => {
   assert.deepEqual(affectedE2ESpecs(["tests/e2e/card-lifecycle.spec.ts", "tests/e2e/mindmaps.spec.ts", "src/screens/SummaryDocumentEditor.tsx"]), {
     full: false,
-    supabase: ["card-lifecycle", "navigation-context"],
+    supabase: ["card-lifecycle", "learning-content", "navigation-context"],
     rls: false,
   });
 });
@@ -19,8 +19,9 @@ test("affected browser gate leaves docs, unit tests and catalog sources to other
 });
 
 test("affected browser gate keeps frequent shared sources out of the full suite", () => {
-  assert.deepEqual(affectedE2ESpecs(["src/styles.css"]), { full: false, supabase: ["core-stabilization", "navigation-context", "product-surfaces", "world-capitals-hierarchy"], rls: false });
-  assert.deepEqual(affectedE2ESpecs(["src/screens/cardList/CardHitTable.tsx"]), { full: false, supabase: ["card-lifecycle", "navigation-context"], rls: false });
+  assert.deepEqual(affectedE2ESpecs(["src/styles.css"]), { full: false, supabase: ["app-navigation", "core-stabilization", "feedback", "learning-content", "navigation-context", "product-surfaces", "world-capitals-hierarchy"], rls: false });
+  assert.deepEqual(affectedE2ESpecs(["src/screens/cardList/CardHitTable.tsx"]), { full: false, supabase: ["app-navigation", "card-lifecycle", "feedback", "learning-content", "navigation-context"], rls: false });
+  assert.deepEqual(affectedE2ESpecs(["src/erratum/ErratumMode.tsx"]), { full: false, supabase: ["feedback"], rls: false });
   assert.deepEqual(affectedE2ESpecs(["src/appScreenProps.ts"]), { full: false, supabase: [], rls: false });
   const repository = affectedE2ESpecs(["src/indexedDbCoreRepository.ts"]);
   assert.ok(!repository.full && repository.supabase.includes("auth-lifecycle"));
@@ -64,11 +65,13 @@ test("every Supabase spec runs in exactly one CI shard", () => {
 
 test("a shard runs its part of the selection and only the first shard adds RLS and the checks", () => {
   const partial = affectedE2ESpecs(["src/screens/cardList/CardHitTable.tsx", "tests/rls/ownership-smoke.test.ts"]);
-  assert.deepEqual(shardSelection(partial, 1), { full: false, specs: [], rls: true, primary: true });
-  assert.deepEqual(shardSelection(partial, 2), { full: false, specs: ["navigation-context"], rls: false, primary: false });
+  assert.deepEqual(shardSelection(partial, 1), { full: false, specs: ["app-navigation"], rls: true, primary: true });
+  assert.deepEqual(shardSelection(partial, 2), { full: false, specs: [], rls: false, primary: false });
   assert.deepEqual(shardSelection(partial, 3), { full: false, specs: ["card-lifecycle"], rls: false, primary: false });
-  assert.deepEqual(shardSelection(partial, 4), { full: false, specs: [], rls: false, primary: false });
+  assert.deepEqual(shardSelection(partial, 4), { full: false, specs: ["feedback", "navigation-context"], rls: false, primary: false });
+  assert.deepEqual(shardSelection(partial, 5), { full: false, specs: ["learning-content"], rls: false, primary: false });
+  assert.deepEqual(shardSelection(partial, 6), { full: false, specs: [], rls: false, primary: false });
   assert.deepEqual(shardSelection({ full: true }, 4), { full: true, specs: SUPABASE_SHARDS[3], rls: false, primary: false });
   assert.deepEqual(shardSelection({ full: true }, null), { full: true, specs: null, rls: true, primary: true });
-  assert.throws(() => shardSelection({ full: true }, 5), /Shard 5/);
+  assert.throws(() => shardSelection({ full: true }, 7), /Shard 7/);
 });

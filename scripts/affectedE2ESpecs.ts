@@ -3,12 +3,14 @@ import { CATALOG_SPECS } from "../tests/e2e/support/catalogSpecs.ts";
 export type AffectedE2ESpecs = { full: true } | { full: false; supabase: string[]; rls: boolean };
 
 // Fixed lists instead of Playwright's `--shard`, which balances by test count rather than by measured seconds.
-// Balanced on the `affected-e2e-timings-*` artifacts; the first shard also runs RLS, schema, type and beta checks (about 25 s).
+// Balanced on the `affected-e2e-timings-*` artifacts; the first shard also runs RLS, schema, type and beta checks (about 20 s).
 export const SUPABASE_SHARDS = [
-  ["core-stabilization", "auth-gate", "zz-media-import", "auth-resilience"],
-  ["navigation-context", "apkg-quality-report", "auth-lifecycle"],
-  ["card-lifecycle", "batch-resilience", "exam-planning"],
-  ["product-surfaces", "world-capitals-hierarchy", "first-learning"],
+  ["first-learning", "app-navigation", "auth-gate", "zz-media-import", "auth-resilience"],
+  ["core-stabilization"],
+  ["card-lifecycle", "apkg-quality-report"],
+  ["navigation-context", "exam-planning", "feedback"],
+  ["product-surfaces", "learning-content", "auth-lifecycle"],
+  ["batch-resilience", "world-capitals-hierarchy"],
 ];
 
 const FULL_RUN = [
@@ -19,30 +21,31 @@ const FULL_RUN = [
 ];
 // `appScreenProps.ts` holds only types, which the typecheck covers.
 const IGNORED = [/\.test\.tsx?$/, /\.md$/, /^\.github\//, /^docs\//, /^fixtures\/apkg\/corpus\//, /^src\/appScreenProps\.ts$/];
+const NAVIGATION_DECKS = ["navigation-context", "learning-content", "app-navigation", "feedback"];
 const AREAS: [RegExp, string[]][] = [
   // The layout-heavy Supabase specs; `catalog-e2e` checks the catalog flows and `nightly-core` all others.
-  [/^src\/styles\.css$/, ["product-surfaces", "core-stabilization", "world-capitals-hierarchy", "navigation-context"]],
-  [/\/cardList\/|duplicateContents/, ["card-lifecycle", "navigation-context"]],
-  [/[Ss]ummar/, ["navigation-context"]],
-  [/mindMap|MindMap/, ["navigation-context"]],
+  [/^src\/styles\.css$/, ["product-surfaces", "core-stabilization", "world-capitals-hierarchy", ...NAVIGATION_DECKS]],
+  [/\/cardList\/|duplicateContents/, ["card-lifecycle", ...NAVIGATION_DECKS]],
+  [/[Ss]ummar/, ["navigation-context", "learning-content"]],
+  [/mindMap|MindMap/, ["navigation-context", "learning-content"]],
   [/[Ee]xam(?!ple)/, ["exam-planning"]],
   [/dashboard|Dashboard|Heatmap|heatmap|statistic|Statistic|[Dd]ailyMotivation|[Bb]rainMascot/, ["core-stabilization", "world-capitals-hierarchy"]],
   [/aiSource|AiSource|aiRoute|[Vv]ariant|pdf|documentModel|^api\/|^server\//, ["card-lifecycle", "core-stabilization"]],
   [/notePresentation|NoteCardContent|presentationFrame|CardPresentation|CardPreview|noteMath/, ["card-lifecycle"]],
-  [/deck|Deck|libraryModel|cardSearch|catalogSearch|LearningArea/, ["world-capitals-hierarchy", "navigation-context"]],
+  [/deck|Deck|libraryModel|cardSearch|catalogSearch|LearningArea/, ["world-capitals-hierarchy", ...NAVIGATION_DECKS]],
   [/StudyMode|StudySession|[Ss]tudy(?:Start|Preparation)|LearnScreen|[Ss]cheduler|studyQueue|(?<![Pp])[Rr]eview|learningDay|siblingBury|easyDays|simulationClock/, ["first-learning", "card-lifecycle", "core-stabilization"]],
   [/auth|Auth/, ["auth-gate", "auth-lifecycle", "auth-resilience"]],
   [/apkg|Apkg|[Tt]extImport|media|Media|zipReader|sqliteReader|importRetranslation|[Ii]mportSession|InterruptedImport|importCommands|ImportCommit/, ["apkg-quality-report", "first-learning", "zz-media-import", "batch-resilience", "world-capitals-hierarchy", "product-surfaces"]],
-  [/cloud|Cloud|sync|Sync|[Cc]oreRepository|indexedDb|[Hh]ydration|workspaceReplica|accountDatabase|accountStorage|offline/, ["batch-resilience", "card-lifecycle", "core-stabilization", "navigation-context", "exam-planning", "auth-resilience", "zz-media-import"]],
-  [/appNavigation|AppNavigation|menuModel|appRoute/, ["navigation-context", "product-surfaces"]],
-  [/NavigationGuard/, ["navigation-context", "product-surfaces", "exam-planning", "batch-resilience"]],
+  [/cloud|Cloud|sync|Sync|[Cc]oreRepository|indexedDb|[Hh]ydration|workspaceReplica|accountDatabase|accountStorage|offline/, ["batch-resilience", "card-lifecycle", "core-stabilization", ...NAVIGATION_DECKS, "exam-planning", "auth-resilience", "zz-media-import"]],
+  [/appNavigation|AppNavigation|menuModel|appRoute/, [...NAVIGATION_DECKS, "product-surfaces"]],
+  [/NavigationGuard/, [...NAVIGATION_DECKS, "product-surfaces", "exam-planning", "batch-resilience"]],
   // Only the sign-up flow starts an account without a stored profile row.
   [/profileIntegrity|[Cc]oreRepository/, ["auth-lifecycle"]],
   [/Settings|settings|learningProfiles|LearningDefaults|SaveBar|uiPreferences|profileIntegrity|fieldTimings/, ["product-surfaces", "core-stabilization"]],
   [/[Cc]reation|coreModel|cardCommands|cardBatchActions|clozeSyntax|cardEditor|NoteContentEditor|[Rr]ichText|[Tt]ag(?:Input|Directory)/, ["card-lifecycle", "batch-resilience", "first-learning"]],
   [/Simulator|DatePicker/, ["core-stabilization"]],
   [/Help|\/help\//, ["product-surfaces"]],
-  [/[Ee]rratum/, ["navigation-context"]],
+  [/[Ee]rratum/, ["feedback"]],
   [/pomodoro|Pomodoro/, ["product-surfaces", "core-stabilization"]],
 ];
 
