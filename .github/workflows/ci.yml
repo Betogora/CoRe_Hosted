@@ -50,8 +50,21 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
+      - name: Chromium aus dem Cache holen
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/chromium-debs
+          key: chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # Cached .deb files spare the Ubuntu mirror, whose downloads stalled for up to 12 minutes.
       - name: Chromium installieren
-        run: npx playwright install --with-deps --only-shell chromium
+        run: |
+          mkdir -p ~/.cache/chromium-debs
+          sudo find ~/.cache/chromium-debs -name '*.deb' -exec cp -t /var/cache/apt/archives {} +
+          npx playwright install --with-deps --only-shell chromium
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/chromium-debs {} +
 
       - name: Katalogflows ohne Supabase ausführen
         run: npm run test:e2e:catalog
@@ -77,13 +90,13 @@ jobs:
 
   affected-e2e-shard:
     if: github.event_name == 'pull_request'
-    name: affected-e2e-shard (${{ matrix.shard }}/3)
+    name: affected-e2e-shard (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
       CORE_E2E_SHARD: ${{ matrix.shard }}
@@ -91,7 +104,9 @@ jobs:
       - name: Repository auschecken
         uses: actions/checkout@v7
         with:
+          # The spec selection needs the merge base, but only commits and trees: 3 instead of 13 to 20 s.
           fetch-depth: 0
+          filter: blob:none
 
       - name: Node.js einrichten
         uses: actions/setup-node@v6
@@ -102,11 +117,31 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
+      # Image pulls overlap the Chromium installation; nohup keeps the start alive past this step.
+      - name: Supabase im Hintergrund starten
+        run: nohup sh -c 'npm run test:e2e:affected:local -- --supabase-only > "$RUNNER_TEMP/supabase-start.log" 2>&1; echo $? > "$RUNNER_TEMP/supabase-start.exit"' > /dev/null 2>&1 &
+
+      - name: Chromium aus dem Cache holen
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/chromium-debs
+          key: chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Chromium installieren
-        run: npx playwright install --with-deps --only-shell chromium
+        run: |
+          mkdir -p ~/.cache/chromium-debs
+          sudo find ~/.cache/chromium-debs -name '*.deb' -exec cp -t /var/cache/apt/archives {} +
+          npx playwright install --with-deps --only-shell chromium
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/chromium-debs {} +
 
       - name: Betroffene Browserflows und RLS ausführen
-        run: npm run test:e2e:affected:local
+        run: |
+          until [ -f "$RUNNER_TEMP/supabase-start.exit" ]; do sleep 1; done
+          cat "$RUNNER_TEMP/supabase-start.log"
+          test "$(cat "$RUNNER_TEMP/supabase-start.exit")" = 0
+          npm run test:e2e:affected:local
 
       - name: Testdauern hochladen
         if: always()
@@ -135,5 +170,5 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Ergebnis der drei Shards prüfen
+      - name: Ergebnis der Shards prüfen
         run: test "${{ needs.affected-e2e-shard.result }}" = "success"
