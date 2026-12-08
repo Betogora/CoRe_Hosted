@@ -3,24 +3,6 @@ import {
   BarChart3,
   Flame,
 } from "lucide-react";
-import {
-  Area,
-  Bar,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  Legend,
-  Line,
-  Pie,
-  PieChart,
-  Rectangle,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type BarShapeProps,
-} from "recharts";
 import { getLearningDayKey } from "../learningDay.ts";
 import {
   type StatisticsDataset,
@@ -38,6 +20,7 @@ import { MetricRow } from "../ui/MetricRow.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { DeckMultiSelect } from "../ui/selectUi.tsx";
 import { StudyHeatmap } from "../ui/StudyHeatmap.tsx";
+import { CartesianChart, DonutChart, type CartesianChartProps, type ChartTooltipEntry, type ChartTooltipProps } from "./statisticsCharts.tsx";
 
 export interface StatisticsScreenProps {
   decks: StatisticsDataset["decks"];
@@ -83,7 +66,6 @@ const STATUS_COLORS: Record<MaturityBand, string> = {
   young: CATEGORY_COLORS.young,
   mature: CATEGORY_COLORS.mature,
 };
-const axisProps = { tick: { fill: "var(--core-text-muted)", fontSize: 12 }, axisLine: false, tickLine: false, tickMargin: 8 } as const;
 const SERIES_PRIMARY = "var(--core-action-primary)";
 const SERIES_ACCENT = "var(--core-accent)";
 const SERIES_NEUTRAL = "var(--core-text-secondary)";
@@ -91,15 +73,6 @@ const NUMBER_FORMATTERS = [
   new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }),
   new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }),
 ];
-
-type TooltipPayload = Array<{
-  name?: string;
-  value?: number | string;
-  color?: string;
-  fill?: string;
-  dataKey?: string;
-  payload?: Record<string, unknown>;
-}>;
 
 function formatNumber(value: number, maximumFractionDigits = 0) {
   return NUMBER_FORMATTERS[maximumFractionDigits === 0 ? 0 : 1].format(value);
@@ -180,15 +153,12 @@ function StatisticsTooltip({
   active,
   payload,
   label,
-  valueFormatter = (value, entry) => String(entry.dataKey ?? "").toLocaleLowerCase("de-DE").includes("percent") ? formatPercent(value) : formatNumber(value, 1),
-}: {
-  active?: boolean;
-  payload?: TooltipPayload;
-  label?: string | number;
-  valueFormatter?: (value: number, entry: NonNullable<TooltipPayload>[number]) => string;
+  valueFormatter = (value, entry) => entry.dataKey.toLocaleLowerCase("de-DE").includes("percent") ? formatPercent(value) : formatNumber(value, 1),
+}: ChartTooltipProps & {
+  valueFormatter?: (value: number, entry: Pick<ChartTooltipEntry, "dataKey" | "payload">) => string;
 }) {
-  if (!active || !payload?.length) return null;
-  const datum = payload[0]?.payload ?? {};
+  if (!active || !payload.length) return null;
+  const datum = payload[0].payload;
   const heading = String(datum.rangeLabel ?? datum.label ?? label ?? "Details");
   return (
     <div role="tooltip" className="core-overlay min-w-52 rounded-control px-3 py-2.5">
@@ -197,13 +167,13 @@ function StatisticsTooltip({
         {typeof datum.total === "number" ? (
           <div className="flex items-center justify-between gap-4 border-b border-core-border pb-1.5 core-caption">
             <span className="font-semibold text-core-secondary">Gesamt</span>
-            <span className="font-semibold text-core-text">{valueFormatter(datum.total, { name: "Gesamt", dataKey: "total", payload: datum })}</span>
+            <span className="font-semibold text-core-text">{valueFormatter(datum.total, { dataKey: "total", payload: datum })}</span>
           </div>
         ) : null}
         {payload.filter((entry) => entry.value != null).map((entry) => (
           <div key={`${entry.dataKey}-${entry.name}`} className="flex items-center justify-between gap-4 core-caption">
             <span className="flex items-center gap-2 text-core-secondary">
-              <span className="size-2 rounded-round" style={{ backgroundColor: entry.color ?? entry.fill }} aria-hidden="true" />
+              <span className="size-2 rounded-round" style={{ backgroundColor: entry.color }} aria-hidden="true" />
               {entry.name}
             </span>
             <span className="font-semibold tabular-nums text-core-text">{valueFormatter(Number(entry.value), entry)}</span>
@@ -246,91 +216,25 @@ function NoChartData({ children }: { children: React.ReactNode }) {
 }
 
 
-function RechartsLegend({ host, order }: { host: HTMLElement | null; order?: readonly string[] }) {
-  if (!host) return null;
-  return <Legend portal={host} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} {...(order ? { itemSorter: (item: { dataKey?: unknown }) => order.indexOf(String(item.dataKey)) } : {})} formatter={(value) => <span className="text-core-secondary">{value}</span>} />;
+type CartesianStatisticsChartProps = Pick<CartesianChartProps, "data" | "ariaLabel" | "className" | "minTickGap" | "interval" | "bars" | "stacked" | "curve" | "tooltip"> & { unit?: string };
+
+function CartesianStatisticsChart({ unit, ...props }: CartesianStatisticsChartProps) {
+  return <CartesianChart {...props} formatValue={(value) => formatAxisValue(value, unit)} />;
 }
 
-function StatisticsChartFrame({ ariaLabel, className, chart }: { ariaLabel: string; className?: string; chart: (legendHost: HTMLElement | null) => React.ReactElement }) {
-  const [legendHost, setLegendHost] = React.useState<HTMLDivElement | null>(null);
-  return (
-    <div className={className} aria-label={ariaLabel}>
-      <div className="h-72 w-full">
-        <ResponsiveContainer width="100%" height="100%">{chart(legendHost)}</ResponsiveContainer>
-      </div>
-      <div ref={setLegendHost} className="pt-3" />
-    </div>
-  );
+function rightAxisCurve(key: string, name: string, color: string, strokeWidth: number, axis: { area?: boolean; percent?: boolean; unit?: string }): NonNullable<CartesianChartProps["curve"]> {
+  const percent = axis.percent ?? false;
+  return { key, name, color, strokeWidth, area: axis.area, percent, format: (value) => formatAxisValue(value, percent ? "%" : axis.unit) };
 }
 
-const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
-
-function yearStartKeys(data: object[]) {
-  const keys = data.map((point) => (point as { key?: unknown }).key);
-  if (keys.length < 2 || !keys.every((key): key is string => typeof key === "string" && DATE_KEY.test(key))) return null;
-  if (Date.parse(keys.at(-1)!) - Date.parse(keys[0]) <= 365 * 86_400_000) return null;
-  return keys.filter((key, index) => index > 0 && key.slice(0, 4) !== keys[index - 1].slice(0, 4));
-}
-
-function CartesianStatisticsChart({
-  data,
-  ariaLabel,
-  children,
-  className,
-  minTickGap,
-  interval,
-  rightAxis,
-  unit,
-  rightUnit = unit,
-  tooltip,
-}: {
-  data: object[];
-  ariaLabel: string;
-  children: React.ReactNode;
-  className?: string;
-  minTickGap?: number;
-  interval?: number;
-  rightAxis?: "cumulative" | "percent";
-  unit?: string;
-  rightUnit?: string;
-  tooltip: React.ReactElement;
-}) {
-  const yearStarts = yearStartKeys(data);
-  return (
-    <StatisticsChartFrame ariaLabel={ariaLabel} className={className} chart={(legendHost) => (
-        <ComposedChart data={data} accessibilityLayer margin={{ top: 8, right: 0, left: 0, bottom: 10 }}>
-          <CartesianGrid stroke="var(--core-border-interactive)" strokeDasharray="1 5" strokeLinecap="round" vertical={false} />
-          {yearStarts
-            ? <XAxis dataKey="key" {...axisProps} ticks={yearStarts} minTickGap={8} tickFormatter={(key: string) => key.slice(0, 4)} />
-            : <XAxis dataKey="label" {...axisProps} minTickGap={minTickGap} interval={interval} />}
-          {yearStarts?.map((key) => <ReferenceLine key={key} x={key} stroke="var(--core-text-muted)" strokeOpacity={0.35} strokeDasharray="3 3" />)}
-          <YAxis {...axisProps} width="auto" allowDecimals={false} tickFormatter={(value: number) => formatAxisValue(value, unit)} />
-          {rightAxis === "cumulative" ? <YAxis yAxisId="cumulative" orientation="right" {...axisProps} width="auto" allowDecimals={false} tickFormatter={(value: number) => formatAxisValue(value, rightUnit)} /> : null}
-          {rightAxis === "percent" ? <YAxis yAxisId="percent" orientation="right" {...axisProps} width="auto" domain={[0, 100]} tickFormatter={(value: number) => formatAxisValue(value, "%")} /> : null}
-          <Tooltip content={tooltip} cursor={{ fill: "var(--core-surface-muted)" }} />
-          <RechartsLegend host={legendHost} />
-          {children}
-        </ComposedChart>
-    )} />
-  );
-}
+const TOP_RADIUS = [3, 3, 0, 0] as const;
 
 type CategoryKey = keyof typeof CATEGORY_COLORS;
 const CATEGORY_KEYS = Object.keys(CATEGORY_COLORS) as CategoryKey[];
 
-function stackedCategoryBars(data: Array<Record<CategoryKey, number>>, stackId: string, names: Record<CategoryKey, string>) {
+function stackedCategoryBars(data: Array<Record<CategoryKey, number>>, names: Record<CategoryKey, string>): CartesianChartProps["bars"] {
   const topKeys = data.map((point) => [...CATEGORY_KEYS].reverse().find((key) => point[key] > 0));
-  return CATEGORY_KEYS.map((key) => (
-    <Bar
-      key={key}
-      dataKey={key}
-      name={names[key]}
-      stackId={stackId}
-      fill={CATEGORY_COLORS[key]}
-      isAnimationActive={false}
-      shape={(props: BarShapeProps) => <Rectangle {...props} radius={topKeys[props.index] === key ? [3, 3, 0, 0] : 0} />}
-    />
-  ));
+  return CATEGORY_KEYS.map((key) => ({ key, name: names[key], color: CATEGORY_COLORS[key], radius: (index) => (topKeys[index] === key ? TOP_RADIUS : 0) }));
 }
 
 function ActivityChart({ points, duration = false }: { points: StatisticsProjection["activity"]; duration?: boolean }) {
@@ -356,24 +260,26 @@ function ActivityChart({ points, duration = false }: { points: StatisticsProject
       data={data}
       ariaLabel={duration ? "Diagramm zur Lernzeit" : "Diagramm zu Wiederholungen"}
       minTickGap={28}
-      rightAxis="cumulative"
       unit={duration ? barUnit.label : undefined}
-      rightUnit={duration ? cumulativeUnit.label : undefined}
-      tooltip={<StatisticsTooltip valueFormatter={(value, entry) => duration ? `${formatNumber(value, 1)} ${entry.dataKey === "cumulative" ? cumulativeUnit.label : barUnit.label}` : formatNumber(value)} />}
-    >
-      {stackedCategoryBars(data, "reviews", { learning: "Lernen", relearning: "Wiederlernen", young: "Intervall unter 21 Tagen", mature: "Intervall ab 21 Tagen" })}
-      <Area yAxisId="cumulative" dataKey="cumulative" name="Kumuliert" stroke={SERIES_NEUTRAL} strokeWidth={1.5} fill="none" isAnimationActive={false} />
-    </CartesianStatisticsChart>
+      bars={stackedCategoryBars(data, { learning: "Lernen", relearning: "Wiederlernen", young: "Intervall unter 21 Tagen", mature: "Intervall ab 21 Tagen" })}
+      stacked
+      curve={rightAxisCurve("cumulative", "Kumuliert", SERIES_NEUTRAL, 1.5, { area: true, unit: duration ? cumulativeUnit.label : undefined })}
+      tooltip={(props) => <StatisticsTooltip {...props} valueFormatter={(value, entry) => duration ? `${formatNumber(value, 1)} ${entry.dataKey === "cumulative" ? cumulativeUnit.label : barUnit.label}` : formatNumber(value)} />}
+    />
   );
 }
 
 function AddedCardsChart({ points }: { points: StatisticsProjection["addedCards"] }) {
   if (!points.some((point) => point.count > 0)) return <NoChartData>Im gewählten Zeitraum wurden keine Karten hinzugefügt.</NoChartData>;
   return (
-    <CartesianStatisticsChart data={points} ariaLabel="Diagramm zu hinzugefügten Karten" minTickGap={28} rightAxis="cumulative" tooltip={<StatisticsTooltip />}>
-      <Bar dataKey="count" name="Neu hinzugefügt" fill={SERIES_PRIMARY} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-      <Line yAxisId="cumulative" dataKey="cumulative" name="Bestand" stroke={SERIES_ACCENT} strokeWidth={2} dot={false} isAnimationActive={false} />
-    </CartesianStatisticsChart>
+    <CartesianStatisticsChart
+      data={points}
+      ariaLabel="Diagramm zu hinzugefügten Karten"
+      minTickGap={28}
+      bars={[{ key: "count", name: "Neu hinzugefügt", color: SERIES_PRIMARY, radius: () => TOP_RADIUS }]}
+      curve={rightAxisCurve("cumulative", "Bestand", SERIES_ACCENT, 2, {})}
+      tooltip={(props) => <StatisticsTooltip {...props} />}
+    />
   );
 }
 
@@ -389,10 +295,16 @@ function PlanningChart({ planning }: { planning: StatisticsProjection["planning"
           { label: "Arbeitspensum/Tag", value: formatNumber(planning.dailyWorkload, 1) },
         ]}
       />
-      <CartesianStatisticsChart data={planning.points} ariaLabel="Diagramm zu geplanten Wiederholungen" className="mt-6" minTickGap={28} rightAxis="cumulative" tooltip={<StatisticsTooltip />}>
-        {stackedCategoryBars(planning.points, "due", { learning: "Lernen", relearning: "Wiederlernen/Rückstand", young: "Intervall unter 21 Tagen", mature: "Intervall ab 21 Tagen" })}
-        <Area yAxisId="cumulative" dataKey="cumulative" name="Kumuliert" stroke={SERIES_NEUTRAL} strokeWidth={1.5} fill="none" isAnimationActive={false} />
-      </CartesianStatisticsChart>
+      <CartesianStatisticsChart
+        data={planning.points}
+        ariaLabel="Diagramm zu geplanten Wiederholungen"
+        className="mt-6"
+        minTickGap={28}
+        bars={stackedCategoryBars(planning.points, { learning: "Lernen", relearning: "Wiederlernen/Rückstand", young: "Intervall unter 21 Tagen", mature: "Intervall ab 21 Tagen" })}
+        stacked
+        curve={rightAxisCurve("cumulative", "Kumuliert", SERIES_NEUTRAL, 1.5, { area: true })}
+        tooltip={(props) => <StatisticsTooltip {...props} />}
+      />
     </>
   );
 }
@@ -401,16 +313,12 @@ function StatusChart({ status }: { status: StatisticsProjection["status"] }) {
   if (status.activeVariants === 0) return <NoChartData>Die ausgewählten Stapel enthalten keine aktiven, planbaren Karten.</NoChartData>;
   return (
     <div className="grid items-center gap-4 lg:grid-cols-[minmax(220px,0.8fr)_1fr]">
-      <div className="h-64" aria-label="Diagramm zum aktuellen Kartenstatus">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart accessibilityLayer>
-            <Pie data={status.rows} dataKey="count" nameKey="label" innerRadius="58%" outerRadius="82%" paddingAngle={2} stroke="var(--core-surface)" strokeWidth={2} isAnimationActive={false}>
-              {status.rows.map((row) => <Cell key={row.key} fill={STATUS_COLORS[row.key]} />)}
-            </Pie>
-            <Tooltip content={<StatisticsTooltip valueFormatter={(value) => `${formatNumber(value)} Karten`} />} />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
+      <DonutChart
+        className="h-64"
+        ariaLabel="Diagramm zum aktuellen Kartenstatus"
+        rows={status.rows.map((row) => ({ key: row.key, name: row.label, value: row.count, color: STATUS_COLORS[row.key], datum: row }))}
+        tooltip={(props) => <StatisticsTooltip {...props} valueFormatter={(value) => `${formatNumber(value)} Karten`} />}
+      />
       <div className="grid">
         {status.rows.map((row) => (
           <div key={row.key} className="flex min-h-10 items-center justify-between gap-4 border-b border-core-border px-1 core-body">
@@ -435,20 +343,28 @@ function DistributionChart({
   }) {
   if (!points.some((point) => point.count > 0)) return <NoChartData>Für diese Verteilung liegen noch keine geeigneten Werte vor.</NoChartData>;
   return (
-    <CartesianStatisticsChart data={points} ariaLabel={`Diagramm zur Verteilung: ${countLabel}`} minTickGap={24} rightAxis="percent" tooltip={<StatisticsTooltip valueFormatter={(value, entry) => entry.dataKey === "cumulativePercent" ? formatPercent(value) : `${formatNumber(value)} ${countLabel}`} />}>
-      <Bar dataKey="count" name={countLabel} fill={SERIES_PRIMARY} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-      <Line yAxisId="percent" dataKey="cumulativePercent" name="Kumuliert" stroke={SERIES_ACCENT} strokeWidth={2} dot={false} isAnimationActive={false} />
-    </CartesianStatisticsChart>
+    <CartesianStatisticsChart
+      data={points}
+      ariaLabel={`Diagramm zur Verteilung: ${countLabel}`}
+      minTickGap={24}
+      bars={[{ key: "count", name: countLabel, color: SERIES_PRIMARY, radius: () => TOP_RADIUS }]}
+      curve={rightAxisCurve("cumulativePercent", "Kumuliert", SERIES_ACCENT, 2, { percent: true })}
+      tooltip={(props) => <StatisticsTooltip {...props} valueFormatter={(value, entry) => entry.dataKey === "cumulativePercent" ? formatPercent(value) : `${formatNumber(value)} ${countLabel}`} />}
+    />
   );
 }
 
 function HourlyChart({ points }: { points: StatisticsProjection["hourly"] }) {
   if (!points.some((point) => point.reviews > 0)) return <NoChartData>Im gewählten Zeitraum liegen keine Wiederholungen vor.</NoChartData>;
   return (
-    <CartesianStatisticsChart data={points} ariaLabel="Diagramm zu Wiederholungen nach Uhrzeit" interval={2} rightAxis="percent" tooltip={<StatisticsTooltip valueFormatter={(value, entry) => entry.dataKey === "successPercent" ? formatPercent(value) : `${formatNumber(value)} Reviews`} />}>
-      <Bar dataKey="reviews" name="Wiederholungen" fill={SERIES_PRIMARY} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-      <Line yAxisId="percent" dataKey="successPercent" name="Erfolgsquote" stroke={SERIES_ACCENT} strokeWidth={2} dot={false} isAnimationActive={false} />
-    </CartesianStatisticsChart>
+    <CartesianStatisticsChart
+      data={points}
+      ariaLabel="Diagramm zu Wiederholungen nach Uhrzeit"
+      interval={2}
+      bars={[{ key: "reviews", name: "Wiederholungen", color: SERIES_PRIMARY, radius: () => TOP_RADIUS }]}
+      curve={rightAxisCurve("successPercent", "Erfolgsquote", SERIES_ACCENT, 2, { percent: true })}
+      tooltip={(props) => <StatisticsTooltip {...props} valueFormatter={(value, entry) => entry.dataKey === "successPercent" ? formatPercent(value) : `${formatNumber(value)} Reviews`} />}
+    />
   );
 }
 
@@ -461,9 +377,8 @@ const RATING_COLORS = {
 const RATING_BAR_SIZE = 22;
 const RATING_CATEGORY_LABELS: Record<CategoryKey, string> = { learning: "Lernen", relearning: "Wiederlernen", young: "< 21 Tage", mature: "≥ 21 Tage" };
 
-function RatingBarOutline({ points, payload }: { points?: Array<{ x: number; y: number }>; payload?: TooltipPayload }) {
-  if (!points || !payload?.[0]?.payload?.total) return null;
-  const [start, end] = points;
+function RatingBarOutline({ points: [start, end], datum }: { points: [{ x: number; y: number }, { x: number; y: number }]; datum: Record<string, unknown> }) {
+  if (!datum.total) return null;
   return <rect x={start.x - 3} y={start.y - RATING_BAR_SIZE / 2 - 3} width={end.x - start.x + 6} height={RATING_BAR_SIZE + 6} rx={6} fill="none" stroke="var(--core-text-muted)" strokeWidth={1.5} pointerEvents="none" />;
 }
 
@@ -478,33 +393,30 @@ function RatingChart({ points }: { points: StatisticsProjection["ratings"] }) {
   }));
   const pressed = points.map((point) => RATING_BUTTONS.filter(([rating]) => point[rating] > 0).map(([rating]) => rating));
   return (
-    <StatisticsChartFrame ariaLabel="Diagramm zu verwendeten Antwortknöpfen" chart={(legendHost) => (
-        <ComposedChart data={rows} layout="vertical" accessibilityLayer margin={{ top: 8, right: 16, left: 0, bottom: 10 }}>
-          <CartesianGrid stroke="var(--core-border-interactive)" strokeDasharray="1 5" strokeLinecap="round" horizontal={false} />
-          <XAxis type="number" domain={[0, 100]} {...axisProps} tickFormatter={(value: number) => formatAxisValue(value, "%")} />
-          <YAxis type="category" dataKey="label" {...axisProps} width="auto" />
-          <Tooltip
-            content={<StatisticsTooltip valueFormatter={(value, entry) => entry.dataKey === "total" ? `${formatNumber(value)} Antworten` : `${formatPercent(value)} · ${formatNumber((entry.payload?.counts as Record<string, number>)[String(entry.dataKey)])}`} />}
-            cursor={<RatingBarOutline />}
-          />
-          <RechartsLegend host={legendHost} order={RATING_BUTTONS.map(([rating]) => rating)} />
-          {RATING_BUTTONS.map(([rating, label]) => (
-            <Bar
-              key={rating}
-              dataKey={rating}
-              name={label}
-              stackId="share"
-              fill={RATING_COLORS[rating]}
-              barSize={RATING_BAR_SIZE}
-              isAnimationActive={false}
-              shape={(props: BarShapeProps) => {
-                const visible = pressed[props.index] ?? [];
-                return <Rectangle {...props} radius={[visible[0] === rating ? 3 : 0, visible.at(-1) === rating ? 3 : 0, visible.at(-1) === rating ? 3 : 0, visible[0] === rating ? 3 : 0]} />;
-              }}
-            />
-          ))}
-        </ComposedChart>
-    )} />
+    <CartesianChart
+      ariaLabel="Diagramm zu verwendeten Antwortknöpfen"
+      data={rows}
+      vertical
+      margin={{ top: 8, right: 16, bottom: 10, left: 0 }}
+      percentValues
+      formatValue={(value) => formatAxisValue(value, "%")}
+      bars={RATING_BUTTONS.map(([rating, label]) => ({
+        key: rating,
+        name: label,
+        color: RATING_COLORS[rating],
+        radius: (index) => {
+          const visible = pressed[index] ?? [];
+          const first = visible[0] === rating ? 3 : 0;
+          const last = visible.at(-1) === rating ? 3 : 0;
+          return [first, last, last, first];
+        },
+      }))}
+      stacked
+      barSize={RATING_BAR_SIZE}
+      legendOrder={RATING_BUTTONS.map(([rating]) => rating)}
+      cursor={RatingBarOutline}
+      tooltip={(props) => <StatisticsTooltip {...props} valueFormatter={(value, entry) => entry.dataKey === "total" ? `${formatNumber(value)} Antworten` : `${formatPercent(value)} · ${formatNumber((entry.payload.counts as Record<string, number>)[entry.dataKey])}`} />}
+    />
   );
 }
 
