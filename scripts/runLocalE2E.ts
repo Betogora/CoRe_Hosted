@@ -10,6 +10,7 @@ import {
 } from "./localE2EEnvironment.ts";
 import { synchronizeDatabaseTypes } from "./databaseTypes.ts";
 import { affectedE2ESpecs, shardSelection } from "./affectedE2ESpecs.ts";
+import { runPairedPerformance } from "./pairedPerformance.ts";
 
 const SUPABASE_CLI_PATH = path.join(process.cwd(), "node_modules", "supabase", "dist", "supabase.js");
 const PLAYWRIGHT_CLI_PATH = path.join(process.cwd(), "node_modules", "@playwright", "test", "cli.js");
@@ -18,7 +19,7 @@ const NPM_CLI_PATH = String(process.env.npm_execpath ?? "").trim();
 const OWNERSHIP_RLS_TEST_NAME = "ownership-smoke.test.ts";
 const GOLDEN_E2E_TAG = "@golden-e2e";
 const BETA_CORE_TAG = "@beta-core";
-const GATES = ["pr", "golden", "beta", "core-rls", "rls", "release", "affected", "performance"] as const;
+const GATES = ["pr", "golden", "beta", "core-rls", "rls", "release", "affected", "performance", "paired-performance"] as const;
 type LocalGate = (typeof GATES)[number];
 const ALL_RLS_TEST_PATHS = readdirSync(path.join(process.cwd(), "tests", "rls"))
   .filter((fileName) => fileName.endsWith(".test.ts"))
@@ -140,6 +141,7 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
   const runGoldenE2E = gate === "pr" || gate === "golden";
   const runBetaE2E = gate === "beta";
   const runPerformance = gate === "performance";
+  const runPairedPerformanceGate = gate === "paired-performance";
   const shard = gate === "affected" && process.env.CORE_E2E_SHARD ? Number(process.env.CORE_E2E_SHARD) : null;
   const affected = gate === "affected" ? shardSelection(affectedE2ESpecs(await changedFiles()), shard) : null;
   const runFullE2E = gate === "release" || affected?.full === true;
@@ -228,6 +230,9 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
       await runCommand(process.execPath, [NPM_CLI_PATH, "run", "benchmark:statistics"], {
         env: testEnvironment,
       });
+    } else if (runPairedPerformanceGate) {
+      await stopOrphanedLocalViteServers();
+      runPairedPerformance(testEnvironment);
     } else if (runGoldenE2E || runBetaE2E || runFullE2E || affectedSupabaseSpecs.length) {
       console.log(runBetaE2E
         ? "Beta-Core-Verträge einschließlich Auth, Medien, Import und Konflikten ausführen …"
