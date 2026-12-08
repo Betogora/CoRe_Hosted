@@ -117,7 +117,7 @@ Jedes Paket schließt mit einer Tabelle seiner Messgrößen vorher und nachher
 im Pull Request, für den Start aus `paired-performance.yml`.
 Reihenfolge: H2 vor H3 (kein
 Umzug von Code, der neu entsteht); H3-Import vor dem ersten externen Release,
-H4, H5 und H7 unabhängig.
+H4 und H7 unabhängig.
 
 - [ ] **H2 – Lokale Datenhaltung:** Login bis vollständiger Katalog bei
       50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s,
@@ -145,13 +145,6 @@ H4, H5 und H7 unabhängig.
       nächste Karte in einem Frame. Verworfen: React Compiler (Kartenverwaltung
       +4 KiB gzip, Renders nur −3,5 bis −25 %, `DeckTree` und `CardHitTable`
       bleiben wegen Ref-Zugriffen im Render unübersetzt).
-- [ ] **H5 – KI-Wartezeit und -Kosten:** Karten aus einer Quelle p90 bei
-      gleichem Hauptwert (ADR-049) auf 30 s; mit Wellen zu drei Abschnitten
-      68 → 47 s. Hebel: Ausgabetokens je Route aus dem Ledger; Kaltstart der
-      Functions; Gleichzeitigkeit im Variantenlauf. Verworfen:
-      Prompt-Caching (unter ZDR erlaubt, aber das Tool-Schema mit
-      Abschnitts-IDs steht vor dem Systemprompt und variiert). Streaming für
-      Zusammenfassung und KI hilft nur nach eigener Entscheidung.
 - [ ] **H6 – Speicherbedarf in Postgres:** Bytes je 1.000 Inhalte −50 %,
       gemessen mit `measure:footprint`. Bewertungen sind mit typisierten
       Lernständen −51 %. Hebel: Text-IDs als UUID, `real` statt `numeric`.
