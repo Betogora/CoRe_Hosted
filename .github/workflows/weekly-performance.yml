@@ -16,7 +16,7 @@ jobs:
         shard: [1, 2]
     env:
       SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
-      CORE_PERF_VARIANTS: before,main
+      CORE_PERF_VARIANTS: main,token
       CORE_PERF_ROUNDS: "3"
     steps:
       - name: Repository auschecken
