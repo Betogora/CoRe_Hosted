@@ -105,7 +105,7 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     searchContext,
   }: { cursor?: CatalogCursor | null; limit?: number; query?: string; sort?: CardTableSort; includeTotal?: boolean; searchContext?: CardSearchContext } = {}) => {
     const pageLimit = Math.min(CATALOG_PAGE_LIMIT, Math.max(1, Math.floor(Number(limit))));
-    if (!isEmptyCardSearch(parseCardSearchQuery(query))) {
+    if (!isEmptyCardSearch(parseCardSearchQuery(query)) || sort.field === "variants") {
       await ensureSearchIndex();
       const matches = searchIndex.search(query, sort, searchContext).get(deckId) ?? [];
       const descending = sort.direction === "desc";
@@ -128,13 +128,14 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     return readKeysetPage(deckId, cursor, pageLimit, sort, includeTotal);
   };
 
+  /** Pages by due date or sort field straight from the catalog; the order by variants comes from the search index. */
   const readKeysetPage = async (deckId: string, cursor: CatalogCursor | null, pageLimit: number, sort: CardTableSort, includeTotal: boolean) => {
     await flushWrites();
-    const indexName = sort.field === "nextStudyDate" ? "deckDue" : sort.field === "variants" ? "deckVariants" : "deckSort";
-    const sortValueOf = (row: StoredCardCatalog) => indexName === "deckDue" ? row.dueSort : indexName === "deckVariants" ? String(row.hasActiveVariants) : row.sortText;
-    const keyFor = (value: string, id: string): IDBValidKey => indexName === "deckVariants" ? [deckId, Number(value), id] : [deckId, value, id];
-    const lower = indexName === "deckVariants" ? [deckId, 0, ""] : [deckId, "", ""];
-    const upper = indexName === "deckVariants" ? [deckId, 1, "￿"] : [deckId, "￿", "￿"];
+    const indexName = sort.field === "nextStudyDate" ? "deckDue" : "deckSort";
+    const sortValueOf = (row: StoredCardCatalog) => indexName === "deckDue" ? row.dueSort : row.sortText;
+    const keyFor = (value: string, id: string): IDBValidKey => [deckId, value, id];
+    const lower = [deckId, "", ""];
+    const upper = [deckId, "￿", "￿"];
     const descending = sort.direction === "desc";
     const rows: StoredCardCatalog[] = [];
     let totalCount: number | null = null;
@@ -187,7 +188,7 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
 
   /**
    * The search index answers any page at once; a single deck without a search walks its keyset pages only until the
-   * index is loaded.
+   * index is loaded, except in the order by variants.
    */
   const listCardPage = async (deckIds: readonly string[], {
     page = 0,
@@ -197,7 +198,7 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     searchContext,
   }: CardPageRequest = {}) => {
     await flushWrites();
-    if (deckIds.length !== 1 || searchIndexReady || !isEmptyCardSearch(parseCardSearchQuery(query))) {
+    if (deckIds.length !== 1 || searchIndexReady || sort.field === "variants" || !isEmptyCardSearch(parseCardSearchQuery(query))) {
       await ensureSearchIndex();
       const requestedPage = Math.max(0, Math.floor(page));
       const slice = searchIndex.slice(query, sort, searchContext, deckIds, requestedPage * pageSize, pageSize);

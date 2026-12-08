@@ -67,8 +67,8 @@ neuen Code.
       Browser landet.
 - [ ] **Erste Synchronisation großer Konten:** Der lokale Schreibpfad für
       50.000 Karten sank von 570 auf rund 80 bis 110 s (isoliert in Chromium,
-      ohne Netz); Validierung kostet etwa 1 s, der Rest ist IndexedDB mit
-      sechs Katalogindizes. Offen: Gesamtdauer gegen den echten Server messen
+      ohne Netz); Validierung kostet etwa 1 s, der Rest ist IndexedDB
+      (H2). Offen: Gesamtdauer gegen den echten Server messen
       und den Zielwert festlegen (Vorschlag: höchstens 2 Minuten). Nachweis:
       Messung mit 50.000 Karten vom Login bis zum vollständigen Katalog.
 
@@ -120,16 +120,14 @@ Umzug von Code, der neu entsteht); H5–H7 unabhängig, H6 vor dem ersten
 externen Release, solange der Cutover ohne Migrationskette geht.
 
 - [ ] **H2 – Lokale Datenhaltung:** Login bis vollständiger Katalog bei
-      50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s
-      (lokaler Anteil der ersten Synchronisation großer Konten). Messbank in
-      echtem Chromium-IndexedDB neu bauen; weniger Indizes allein reichen
-      für Massenaktionen nicht (auch ohne Index über 1 s).
-      Hebel: Katalogindizes 6 → 3 (`deckSort` und `deckVariants` liest nur die
-      lokale Suche, `deckReviewDue` nur die Stapelzählung), Katalog in Blöcken
-      je Stapel samt Gegenprobe Bewertung, ein Outbox-Eintrag je
-      Massenaktion, Katalogzeilen nur bei geänderten Feldern, größere und
-      parallele Seiten beim Erstabgleich; SQLite-WASM auf OPFS als
-      Vergleichsmessung. „Review lokal gespeichert“ p95 bleibt ≤ 77 ms.
+      50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s,
+      „Review lokal gespeichert“ p95 ≤ 77 ms; gemessen mit
+      `npm run benchmark:local-data`. Stand nach Katalogindizes 6 → 4 und
+      ohne `deckScan` der Karten: Katalog 45–100 s, Massenaktionen 2–4,3 s,
+      Review p95 13–17 ms. Verworfen: Katalog in Blöcken je Stapel
+      (Erstabgleich +147 %, Bewertung p95 31 ms). Nächste Hebel: ein
+      Outbox-Eintrag je Massenaktion, weniger Schreibvorgänge je Karte
+      (heute fünf), SQLite-WASM auf OPFS als Vergleich.
 - [ ] **H3 – Datenarbeit im Worker:** längster Hauptthread-Task bei Sync,
       Import und Suche höchstens 50 ms bei vierfacher CPU-Drossel. Stufen:
       APKG-Worker schreibt selbst in IndexedDB; Sync mit Validierung und

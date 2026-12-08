@@ -4,7 +4,7 @@ import { NO_DUE_DATE } from "./indexedDbStore.ts";
 import type { CardTableSort } from "./libraryModel.ts";
 import type { CardCatalogEntry } from "./workspaceReplica.ts";
 
-/** Same sort keys and code-unit order as the catalog's IndexedDB indexes (`deckSort`, `deckDue`, `deckVariants`). */
+/** Same sort keys and code-unit order as the catalog's IndexedDB indexes `deckSort` and `deckDue`. */
 export function catalogSortValue(entry: CardCatalogEntry, field: CardTableSort["field"]): string {
   if (field === "nextStudyDate") return entry.dueAt ?? NO_DUE_DATE;
   if (field === "variants") return entry.hasActiveVariants ? "1" : "0";
