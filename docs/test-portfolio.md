@@ -24,7 +24,9 @@ Pull Request bricht dessen überholten Lauf ab; Läufe auf `main` brechen nie ab
 Die zeitgesteuerten Workflows haben je genau einen blockierenden Job ohne
 Abhängigkeiten oder `continue-on-error`. Jobs mit Supabase ziehen die Images
 über `SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io`, weil `public.ecr.aws`
-GitHub-Runnern wiederholt „Data limit exceeded“ meldete.
+GitHub-Runnern wiederholt „Data limit exceeded“ meldete. Browser und
+`.deb`-Pakete für Chromium kommen in `ci.yml` aus dem Actions-Cache, weil der
+Ubuntu-Mirror ihre Downloads bis zu zwölf Minuten hängen ließ.
 
 ## Lokale Befehle
 

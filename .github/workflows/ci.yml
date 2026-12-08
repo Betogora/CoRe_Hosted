@@ -50,8 +50,21 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
+      - name: Chromium aus dem Cache holen
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/chromium-debs
+          key: chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # Cached .deb files spare the Ubuntu mirror, whose downloads stalled for up to 12 minutes.
       - name: Chromium installieren
-        run: npx playwright install --with-deps --only-shell chromium
+        run: |
+          mkdir -p ~/.cache/chromium-debs
+          sudo find ~/.cache/chromium-debs -name '*.deb' -exec cp -t /var/cache/apt/archives {} +
+          npx playwright install --with-deps --only-shell chromium
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/chromium-debs {} +
 
       - name: Katalogflows ohne Supabase ausführen
         run: npm run test:e2e:catalog
@@ -108,8 +121,20 @@ jobs:
       - name: Supabase im Hintergrund starten
         run: nohup sh -c 'npm run test:e2e:affected:local -- --supabase-only > "$RUNNER_TEMP/supabase-start.log" 2>&1; echo $? > "$RUNNER_TEMP/supabase-start.exit"' > /dev/null 2>&1 &
 
+      - name: Chromium aus dem Cache holen
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/chromium-debs
+          key: chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Chromium installieren
-        run: npx playwright install --with-deps --only-shell chromium
+        run: |
+          mkdir -p ~/.cache/chromium-debs
+          sudo find ~/.cache/chromium-debs -name '*.deb' -exec cp -t /var/cache/apt/archives {} +
+          npx playwright install --with-deps --only-shell chromium
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/chromium-debs {} +
 
       - name: Betroffene Browserflows und RLS ausführen
         run: |
