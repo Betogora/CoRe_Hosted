@@ -1,6 +1,6 @@
 import { noteTextIndex, normalizeCoreDeck, outdateVariantsOfChangedSource, planImportedNoteUpdate, type NoteTextIndex } from "./coreModel.ts";
 import type { Card, Deck, DeckSettings, ImportVerificationScope, Note, ReviewEvent } from "./coreTypes.ts";
-import { outboxMutation, type OutboxMutationInput } from "./indexedDbOutbox.ts";
+import { outboxMutation, stagedOutboxRows, writeOutboxRows, type OutboxMutationInput, type OutboxRowWrite } from "./indexedDbOutbox.ts";
 import type { ImportGraphChunk, ImportMediaFile, NoteTypeSource } from "./apkgImport.ts";
 import type { ImportSource, InterruptedImport } from "./creationWorkflow.ts";
 import { sanitizedHtmlText } from "./htmlText.ts";
@@ -36,7 +36,8 @@ export interface ReimportTargets {
 export type ReimportMatches = Pick<ReimportTargets, "notes" | "cards">;
 
 export interface StagedImportWrite {
-  removedIds: readonly string[];
+  replacedRows: readonly OutboxRowWrite[];
+  groupId: string | null;
   keptInsertIds: readonly string[];
   /** Null while the overview stays as it is. */
   studyOverview: AccountStudyOverview | null;
@@ -149,8 +150,8 @@ export async function runImportCommit(
       if (staged.studyOverview) transaction.objectStore(STORE.syncMetadata).put({ key: "accountStudyOverview", value: staged.studyOverview });
       const outbox = transaction.objectStore(STORE.outbox);
       const keptInserts = new Set(staged.keptInsertIds);
-      for (const id of staged.removedIds) outbox.delete(id);
-      for (const input of inputs) outbox.put(outboxMutation(userId, input, keptInserts.has(input.id)));
+      const mutations = inputs.map((input) => outboxMutation(userId, input, keptInserts.has(input.id)));
+      writeOutboxRows(outbox, [...staged.replacedRows, ...stagedOutboxRows(staged.groupId, mutations)]);
       await done;
       await lease.release({ ...planned.result(updatedAt), catalogIds });
     } catch (error) {

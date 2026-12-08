@@ -82,7 +82,7 @@ function recordingTarget(overrides: Partial<ImportCommitTarget> = {}) {
     shellDecks: [],
     async stage(inputs, overviewChanges, referenceAt) {
       log.push(`stage:${inputs.length}:${overviewChanges.length}:${referenceAt}`);
-      return { removedIds: ["alt"], keptInsertIds: [], studyOverview: null };
+      return { replacedRows: [["alt", null]], groupId: null, keptInsertIds: [], studyOverview: null };
     },
     async release(written) {
       releases.push(written);
@@ -372,7 +372,7 @@ test("der Worker-Commit hält je Schreibvorgang die Schreibwarteschlange und end
     assert.deepEqual(worker.requests.map((item) => item.type), ["parse", "commit", "reply", "reply", "reply", "reply", "reply", "reply"]);
     assert.ok(worker.requests.every((item) => item.version === APKG_WORKER_PROTOCOL_VERSION));
     assert.deepEqual(worker.requests[1], { type: "commit", requestId: worker.requests[0].requestId, settings: COMMIT_SETTINGS, version: APKG_WORKER_PROTOCOL_VERSION });
-    assert.deepEqual(worker.requests[4].result, { removedIds: ["alt"], keptInsertIds: [], studyOverview: null });
+    assert.deepEqual(worker.requests[4].result, { replacedRows: [["alt", null]], groupId: null, keptInsertIds: [], studyOverview: null });
     assert.equal(worker.terminated, true);
   });
 });

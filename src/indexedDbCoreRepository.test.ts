@@ -4,7 +4,7 @@ import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { createInProcessImportGraph, type ImportCommitGraph, type ImportGraphChunk } from "./apkgImport.ts";
 import { REVIEW_PERSIST_MEASURE } from "./appPerformance.ts";
-import { addCardVariant, createBasicNote, createCoreDeck, planNoteContentChange, planNoteDeletion, planNoteRestore } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planNoteContentChange, planNoteDeletion, planNoteRestore } from "./coreModel.ts";
 import type { Card, Deck, Note } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
@@ -76,6 +76,18 @@ function pendingEntityMutations(repository: Repository) {
     .filter((mutation) => mutation.type === "entity-mutation")
     .map((mutation) => ({ table: mutation.table, entityId: mutation.entityId, baseRevision: mutation.baseRevision, entity: (mutation.payload as any).entity }));
 }
+
+async function storedOutboxRows(userId: string) {
+  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+  const rows = await new Promise<any[]>((resolve) => {
+    const request = database.transaction(STORE.outbox, "readonly").objectStore(STORE.outbox).getAll();
+    request.onsuccess = () => resolve(request.result);
+  });
+  database.close();
+  return rows;
+}
+
+const pendingCardFlags = (repository: Repository) => Object.fromEntries(repository.outbox.listPending().map((mutation) => [mutation.entityId, (mutation.payload as any).entity.ankiFlag]));
 
 test("liest Karten deterministisch aus dem neuen leeren Namespace", async () => {
   const repository = await openRepository(workspaceState(55));
@@ -1141,4 +1153,88 @@ test("Profiländerungen warten als ein Patch mit genau den geänderten Schlüsse
     schedulerPreferences: { dayStartHour: 3 },
   });
   assert.equal(repository.getShellState().profile.schedulerPreferences.dayStartHour, 3);
+});
+
+test("eine Massenaktion legt einen Outbox-Eintrag an; Einzeländerung, Bestätigung und Fehlschlag wirken weiter je Karte", async () => {
+  const userId = randomUUID();
+  const repository = await openRepository(workspaceState(5), userId);
+  const graphs = (await repository.loadNoteGraphs(["note-0", "note-1", "note-2", "note-3", "note-4"])).filter((graph) => graph !== null);
+  const plan = planCardBatchEdit(graphs, new Set(graphs.map((graph) => graph.cards[0].id)), { kind: "flag", flag: 4 }, "2026-08-21T10:00:00.000Z");
+  await repository.saveNoteGraphs(plan.changes);
+  await repository.flush();
+  const [group] = await storedOutboxRows(userId);
+  assert.equal((await storedOutboxRows(userId)).length, 1);
+  assert.deepEqual(group.mutations.map((mutation: any) => mutation.entityId).sort(), ["card-0", "card-1", "card-2", "card-3", "card-4"]);
+  assert.deepEqual(pendingCardFlags(repository), { "card-0": 4, "card-1": 4, "card-2": 4, "card-3": 4, "card-4": 4 });
+
+  await repository.updateCard("card-0", (card) => ({ ...card, ankiFlag: 2, revision: card.revision + 1, updatedAt: "2026-08-21T10:05:00.000Z" }));
+  const byCard = new Map(repository.outbox.listPending().map((mutation) => [mutation.entityId, mutation.id]));
+  repository.outbox.markFlushed([byCard.get("card-1")!, byCard.get("card-2")!]);
+  repository.outbox.remove([byCard.get("card-1")!, byCard.get("card-2")!]);
+  repository.outbox.markFailed([byCard.get("card-3")!], new Error("offline"));
+  await repository.flush();
+  repository.close();
+
+  const reopened = await openRepository(workspaceState(0), userId);
+  assert.deepEqual(pendingCardFlags(reopened), { "card-0": 2, "card-3": 4, "card-4": 4 }, "die spätere Einzeländerung gewinnt, bestätigte Karten fehlen");
+  assert.equal(reopened.outbox.listPending().find((mutation) => mutation.entityId === "card-3")?.retryCount, 1);
+  assert.equal(reopened.outbox.listPending().at(-1)?.entityId, "card-0", "die Einzeländerung folgt der Massenaktion");
+  assert.deepEqual((await storedOutboxRows(userId)).map((row) => row.mutations?.length ?? 1).sort(), [1, 2]);
+  reopened.outbox.remove(reopened.outbox.listPending().map((mutation) => mutation.id));
+  await reopened.flush();
+  assert.deepEqual(await storedOutboxRows(userId), []);
+  reopened.close();
+});
+
+test("Outbox-Einträge je Karte aus einem älteren Build werden weiter gesendet und ersetzt", async () => {
+  const userId = randomUUID();
+  (await openRepository(workspaceState(2), userId)).close();
+  const legacy = (cardId: string, ankiFlag: number) => ({
+    id: `mutation_legacy_${cardId}`, userId, deviceId: null, type: "entity-mutation", table: "cards", entityId: cardId, baseRevision: 1,
+    payload: { table: "cards", entity: { id: cardId, ankiFlag }, baseRevision: 1 },
+    createdAt: "2026-08-20T10:00:00.000Z", flushedAt: null, retryCount: 0, lastError: null,
+  });
+  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+  const write = database.transaction(STORE.outbox, "readwrite");
+  for (const row of [legacy("card-0", 3), legacy("card-1", 3)]) write.objectStore(STORE.outbox).put(row);
+  await new Promise((resolve) => { write.oncomplete = resolve; });
+  database.close();
+
+  const repository = await openRepository(workspaceState(0), userId);
+  assert.deepEqual(pendingCardFlags(repository), { "card-0": 3, "card-1": 3 });
+  await repository.updateCard("card-0", (card) => ({ ...card, ankiFlag: 5, revision: card.revision + 1, updatedAt: "2026-08-21T10:00:00.000Z" }));
+  repository.outbox.remove(["mutation_legacy_card-1"]);
+  await repository.flush();
+  assert.deepEqual(pendingCardFlags(repository), { "card-0": 5 });
+  assert.deepEqual((await storedOutboxRows(userId)).map((row) => [row.entityId, row.payload.entity.ankiFlag]), [["card-0", 5]]);
+  repository.close();
+});
+
+test("ein Reimport ersetzt die Mutation eines Inhalts aus einer Massenaktion auch in der gespeicherten Gruppe", async () => {
+  const userId = randomUUID();
+  const plain = importedNote("note-plain", "guid-plain", "Alte Paketfrage");
+  plain.cards = plain.cards.map((card) => ({ ...card, id: "card-plain", ankiCardId: "anki-p1" }));
+  const other = importedNote("note-other", "guid-other", "Andere Frage");
+  other.cards = other.cards.map((card) => ({ ...card, id: "card-other", ankiCardId: "anki-o1" }));
+  const deck = createCoreDeck({ id: "deck-anki", name: "Anki", source: "anki-apkg", ankiDeckId: "anki-deck-1", cards: [...plain.cards, ...other.cards] });
+  const repository = await openRepository(state([deck], [plain.note, other.note]), userId);
+  const graphs = (await repository.loadNoteGraphs(["note-plain", "note-other"])).filter((graph) => graph !== null);
+  await repository.saveNoteGraphs(planCardBatchEdit(graphs, new Set(["card-plain", "card-other"]), { kind: "tags", add: ["markiert"], remove: [] }, "2026-08-21T10:00:00.000Z").changes);
+
+  const incoming = importedNote("incoming-plain", "guid-plain", "Neue Paketfrage");
+  await repository.commitImportGraph(importGraph([
+    { kind: "decks", decks: [{ id: "import-deck", ankiDeckId: "anki-deck-1", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] },
+    { kind: "notes", notes: [incoming.note], noteSources: [], cards: incoming.cards.map((card) => ({ ...card, id: "incoming-p1", deckId: "import-deck", ankiCardId: "anki-p1" })) },
+  ]), { deckSettings: {}, reimportTargets: { notes: [], cards: [], noteTypeSources: [] } });
+  await repository.flush();
+  const pendingNotes = (outbox: Repository["outbox"]) => outbox.listPending().filter((mutation) => mutation.table === "notes").map((mutation) => [mutation.entityId, (mutation.payload as any).entity.content.fields[0].html]).sort();
+  const expected = [["note-other", "Andere Frage"], ["note-plain", "Neue Paketfrage"]];
+  assert.deepEqual(pendingNotes(repository.outbox), expected);
+  repository.close();
+
+  const reopened = await openRepository(workspaceState(0), userId);
+  assert.deepEqual(pendingNotes(reopened.outbox), expected, "die ersetzte Mutation bleibt nach dem Neustart weg");
+  const [group] = (await storedOutboxRows(userId)).filter((row) => row.mutations?.some((mutation: any) => mutation.entityId === "note-other"));
+  assert.deepEqual(group.mutations.map((mutation: any) => mutation.entityId), ["note-other"]);
+  reopened.close();
 });

@@ -11,7 +11,6 @@ import type {
   ReviewEvent,
 } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
-import type { SyncOutboxMutation } from "./syncEngine.ts";
 import type { CloudCatalogPage, CloudEntityPage } from "./cloudRepository.ts";
 import type { ReviewAnswerResult } from "./reviewService.ts";
 import type { ImportCommitGraph, NoteTypeSource } from "./apkgImport.ts";
@@ -58,7 +57,7 @@ import {
   emptyDeckStudySummary,
 } from "./indexedDbStore.ts";
 import { loadAnsweredTodayFrom } from "./indexedDbStudyCounts.ts";
-import { createReplicaOutbox } from "./indexedDbOutbox.ts";
+import { createReplicaOutbox, type StoredOutboxRow } from "./indexedDbOutbox.ts";
 import { createCatalogSearch, type CardPageRequest } from "./indexedDbCatalogSearch.ts";
 import { createStudyOverview } from "./indexedDbStudyOverview.ts";
 import { createReviewWrites } from "./indexedDbReviews.ts";
@@ -103,7 +102,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
   const startupTransaction = database.transaction([STORE.outbox, STORE.syncMetadata], "readonly");
   const startupSyncMetadata = startupTransaction.objectStore(STORE.syncMetadata);
   const [outboxRows, reviewHourCountRow, reviewDayCountRow, syncConflictCardIdRow, replicaStatusRow, studyOverviewRow] = await Promise.all([
-    requestResult<SyncOutboxMutation[]>(startupTransaction.objectStore(STORE.outbox).getAll()),
+    requestResult<StoredOutboxRow[]>(startupTransaction.objectStore(STORE.outbox).getAll()),
     requestResult<{ value?: Record<string, number> } | undefined>(startupSyncMetadata.get("reviewHourCounts")),
     requestResult<{ value?: StoredReviewDayCounts } | undefined>(startupSyncMetadata.get("reviewDayCounts")),
     requestResult<{ value?: string[] } | undefined>(startupSyncMetadata.get("syncConflictCardIds")),
@@ -111,7 +110,6 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     requestResult<{ value?: AccountStudyOverview } | undefined>(startupSyncMetadata.get("accountStudyOverview")),
   ]);
   await transactionDone(startupTransaction);
-  markStartupPhaseReady("indexedDbStartupMetadata", { outboxCount: outboxRows.filter((mutation) => !mutation.flushedAt).length });
 
   const flushWrites = () => writeChain;
   const {
@@ -121,6 +119,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     pendingEntityMutationIds,
     stageMutations,
   } = createReplicaOutbox({ userId, database, outboxRows, enqueueWrite, flushWrites });
+  markStartupPhaseReady("indexedDbStartupMetadata", { outboxCount: outbox.count() });
   // The shell changes before the queued write, so a profile patch made meanwhile builds on this profile.
   const storeProfile = (profile: Profile, mutationBatch?: ReturnType<typeof stageMutations>) => {
     const updatedAt = new Date().toISOString();
@@ -441,8 +440,8 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
       const lockWrites = () => new Promise<ImportWriteLease>((granted) => void enqueueWrite(() => new Promise<void>((free) => granted({
         shellDecks: shell!.decks,
         async stage(inputs, overviewChanges, referenceAt) {
-          const { removedIds, keptInsertIds } = stageMutations(inputs);
-          return { removedIds, keptInsertIds, studyOverview: studyOverview.shiftStudyOverview(overviewChanges, referenceAt) };
+          const { replacedRows, groupId, keptInsertIds } = stageMutations(inputs);
+          return { replacedRows, groupId, keptInsertIds, studyOverview: studyOverview.shiftStudyOverview(overviewChanges, referenceAt) };
         },
         async release(written) {
           if (written?.decks) replaceShellDecks(written.decks, written.updatedAt);

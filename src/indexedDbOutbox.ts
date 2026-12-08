@@ -17,8 +17,10 @@ export interface OutboxMutationInput {
 /** Staged mutations are pending at once; `write` stores them in the transaction of the change they describe. */
 export interface StagedMutations {
   readonly count: number;
-  /** Pending mutations the staged ones replace. */
-  readonly removedIds: readonly string[];
+  /** Rows that held a replaced mutation, as they are now. */
+  readonly replacedRows: readonly OutboxRowWrite[];
+  /** Key of the row holding all staged mutations; null when the only one is stored under its own id. */
+  readonly groupId: string | null;
   /** Staged mutations that stay inserts because they replace a pending insert. */
   readonly keptInsertIds: readonly string[];
   write(transaction: IDBTransaction): void;
@@ -42,6 +44,29 @@ export function outboxMutation(userId: string, input: OutboxMutationInput, keeps
   };
 }
 
+/**
+ * One outbox row: a single mutation, or all mutations staged together (a mass action) under one key, so the row costs
+ * one write instead of one per card. Sync, replacement and acknowledgement still work per mutation.
+ */
+export type StoredOutboxRow = SyncOutboxMutation | { id: string; createdAt: string; mutations: SyncOutboxMutation[] };
+
+/** A row to store under its key; null deletes it. */
+export type OutboxRowWrite = [key: string, row: StoredOutboxRow | null];
+
+/** The rows of newly staged mutations: one group row under `groupId`, else each under its own id. */
+export function stagedOutboxRows(groupId: string | null, mutations: readonly SyncOutboxMutation[]): OutboxRowWrite[] {
+  return groupId
+    ? [[groupId, { id: groupId, createdAt: mutations[0].createdAt, mutations: [...mutations] }]]
+    : mutations.map((mutation) => [mutation.id, mutation]);
+}
+
+export function writeOutboxRows(store: IDBObjectStore, rows: readonly OutboxRowWrite[]) {
+  for (const [key, row] of rows) {
+    if (row) store.put(row);
+    else store.delete(key);
+  }
+}
+
 type ReviewPayload = { event: ReviewEvent; card: { id: string; study: CardStudyState; updatedAt: string }; variant: { id: string } | null };
 // An answer and its take-back both carry the event, the card and the variant they change.
 const reviewPayload = (mutation: SyncOutboxMutation) => (mutation.type === "review-atomic" || mutation.type === "review-undo" ? mutation.payload as ReviewPayload : null);
@@ -49,11 +74,22 @@ const reviewPayload = (mutation: SyncOutboxMutation) => (mutation.type === "revi
 export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite, flushWrites }: {
   userId: string;
   database: IDBDatabase;
-  outboxRows: SyncOutboxMutation[];
+  outboxRows: StoredOutboxRow[];
   enqueueWrite: <T>(write: () => Promise<T>) => Promise<T>;
   flushWrites: () => Promise<void>;
 }) {
-  const pendingOutbox = new Map<string, SyncOutboxMutation>(outboxRows.map((mutation) => [mutation.id, mutation]));
+  const pendingOutbox = new Map<string, SyncOutboxMutation>();
+  const groups = new Map<string, { createdAt: string; ids: Set<string> }>();
+  const groupOf = new Map<string, string>();
+  const addGroup = (id: string, createdAt: string, mutations: readonly SyncOutboxMutation[]) => {
+    groups.set(id, { createdAt, ids: new Set(mutations.map((mutation) => mutation.id)) });
+    for (const mutation of mutations) groupOf.set(mutation.id, id);
+  };
+  for (const row of outboxRows) {
+    const mutations = "mutations" in row ? row.mutations : [row];
+    for (const mutation of mutations) pendingOutbox.set(mutation.id, mutation);
+    if ("mutations" in row) addGroup(row.id, row.createdAt, mutations);
+  }
   const mutationTargetKey = (mutation: Pick<OutboxMutationInput, "type" | "table" | "entityId">) => (
     mutation.type === "profile-patch" ? "profile" : `${mutation.type}:${mutation.table ?? null}:${mutation.entityId ?? null}`
   );
@@ -69,7 +105,26 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
     pendingOutbox.delete(id);
     const key = mutationTargetKey(mutation);
     if (pendingByTarget.get(key)?.id === id) pendingByTarget.delete(key);
+    const group = groupOf.get(id);
+    if (group) {
+      groupOf.delete(id);
+      groups.get(group)?.ids.delete(id);
+    }
   };
+  const rowKey = (id: string) => groupOf.get(id) ?? id;
+  /**
+   * The rows holding these keys as they are now; null deletes. Taken when the change is made, not when its write runs,
+   * so a row never loses a replaced mutation before the write of its replacement.
+   */
+  const snapshotRows = (keys: Iterable<string>) => [...new Set(keys)].map((key): OutboxRowWrite => {
+    const group = groups.get(key);
+    if (!group) return [key, pendingOutbox.get(key) ?? null];
+    if (!group.ids.size) {
+      groups.delete(key);
+      return [key, null];
+    }
+    return [key, { id: key, createdAt: group.createdAt, mutations: [...group.ids].map((id) => pendingOutbox.get(id)!) }];
+  });
   const reviewTargetId = (mutation: SyncOutboxMutation, table: string) => {
     const payload = reviewPayload(mutation);
     return table === "cards" ? payload?.card.id
@@ -92,14 +147,14 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
 
   const stageMutations = (inputs: readonly OutboxMutationInput[]): StagedMutations => {
     const queued: SyncOutboxMutation[] = [];
-    const removedIds: string[] = [];
+    const changedRows: string[] = [];
     const keptInsertIds: string[] = [];
     for (const input of inputs) {
       const targetKey = mutationTargetKey(input);
       const replaced = pendingByTarget.get(targetKey);
       if (replaced) {
+        changedRows.push(rowKey(replaced.id));
         forgetPending(replaced.id);
-        removedIds.push(replaced.id);
       }
       const tombstone = (payload: unknown) => Boolean((payload as { tombstone?: unknown } | undefined)?.tombstone);
       const keepsPendingInsert = replaced?.type === "entity-mutation" && replaced.baseRevision == null && !tombstone(replaced.payload) && !tombstone(input.payload);
@@ -108,27 +163,31 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
       rememberPending(mutation);
       queued.push(mutation);
     }
+    const staged = queued.filter((mutation) => pendingOutbox.get(mutation.id) === mutation);
+    const groupId = staged.length > 1 ? mutationId() : null;
+    if (groupId) addGroup(groupId, staged[0].createdAt, staged);
+    const replacedRows = snapshotRows(changedRows);
     return {
       count: queued.length,
-      removedIds,
+      replacedRows,
+      groupId,
       keptInsertIds,
       write(transaction) {
-        const store = transaction.objectStore(STORE.outbox);
-        for (const id of removedIds) store.delete(id);
-        for (const mutation of queued) store.put(mutation);
+        writeOutboxRows(transaction.objectStore(STORE.outbox), [...replacedRows, ...stagedOutboxRows(groupId, staged)]);
       },
     };
   };
   const listPending = () => [...pendingOutbox.values()].filter((mutation) => !mutation.flushedAt).sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
 
-  const persistOutboxEntries = (ids: string[]) => void enqueueWrite(async () => {
-    const transaction = database.transaction(STORE.outbox, "readwrite");
-    for (const id of ids) {
-      const mutation = pendingOutbox.get(id);
-      if (mutation) transaction.objectStore(STORE.outbox).put(mutation);
-    }
-    await transactionDone(transaction);
-  });
+  const persistRows = (keys: Iterable<string>) => {
+    const rows = snapshotRows(keys);
+    if (!rows.length) return;
+    void enqueueWrite(async () => {
+      const transaction = database.transaction(STORE.outbox, "readwrite");
+      writeOutboxRows(transaction.objectStore(STORE.outbox), rows);
+      await transactionDone(transaction);
+    });
+  };
 
   const outbox = {
     listPending,
@@ -168,35 +227,34 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
       });
     },
     markFlushed(idsToFlush: string[] = [], flushedAt = new Date().toISOString()) {
-      for (const id of idsToFlush) {
-        const mutation = pendingOutbox.get(id);
-        if (mutation) {
-          forgetPending(id);
-          pendingOutbox.set(id, { ...mutation, flushedAt });
-        }
+      const known = idsToFlush.filter((id) => pendingOutbox.has(id));
+      for (const id of known) {
+        const mutation = pendingOutbox.get(id)!;
+        // Leaving the target index keeps the row membership: a flushed mutation stays stored until it is removed.
+        const key = mutationTargetKey(mutation);
+        if (pendingByTarget.get(key)?.id === id) pendingByTarget.delete(key);
+        pendingOutbox.set(id, { ...mutation, flushedAt });
       }
-      persistOutboxEntries(idsToFlush);
+      persistRows(known.map(rowKey));
       return [...pendingOutbox.values()];
     },
     markFailed(idsToFail: string[] = [], error: unknown = null) {
-      for (const id of idsToFail) {
-        const mutation = pendingOutbox.get(id);
-        if (mutation) pendingOutbox.set(id, {
+      const known = idsToFail.filter((id) => pendingOutbox.has(id));
+      for (const id of known) {
+        const mutation = pendingOutbox.get(id)!;
+        pendingOutbox.set(id, {
           ...mutation,
           retryCount: mutation.retryCount + 1,
           lastError: error ? String((error as Error).message ?? error).slice(0, 300) : null,
         });
       }
-      persistOutboxEntries(idsToFail);
+      persistRows(known.map(rowKey));
       return [...pendingOutbox.values()];
     },
     remove(idsToRemove: string[] = []) {
+      const keys = idsToRemove.map(rowKey);
       for (const id of idsToRemove) forgetPending(id);
-      void enqueueWrite(async () => {
-        const transaction = database.transaction(STORE.outbox, "readwrite");
-        for (const id of idsToRemove) transaction.objectStore(STORE.outbox).delete(id);
-        await transactionDone(transaction);
-      });
+      persistRows(keys);
       return [...pendingOutbox.values()];
     },
     count: () => [...pendingOutbox.values()].filter((mutation) => !mutation.flushedAt).length,
