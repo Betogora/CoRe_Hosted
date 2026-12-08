@@ -116,8 +116,8 @@ nur, was seine Messgröße verbessert, ohne ein Gate aus
 Jedes Paket schließt mit einer Tabelle seiner Messgrößen vorher und nachher
 im Pull Request, für den Start aus `paired-performance.yml`.
 Reihenfolge: H2 vor H3 (kein
-Umzug von Code, der neu entsteht); H5–H7 unabhängig, H6 vor dem ersten
-externen Release, solange der Cutover ohne Migrationskette geht.
+Umzug von Code, der neu entsteht); H3-Import vor dem ersten externen Release,
+H4, H5 und H7 unabhängig.
 
 - [ ] **H2 – Lokale Datenhaltung:** Login bis vollständiger Katalog bei
       50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s,
@@ -129,40 +129,36 @@ externen Release, solange der Cutover ohne Migrationskette geht.
       Outbox-Eintrag je Massenaktion, weniger Schreibvorgänge je Karte
       (heute fünf), SQLite-WASM auf OPFS als Vergleich.
 - [ ] **H3 – Datenarbeit im Worker:** längster Hauptthread-Task bei Sync,
-      Import und Suche höchstens 50 ms bei vierfacher CPU-Drossel. Stufen:
-      APKG-Worker schreibt selbst in IndexedDB; Sync mit Validierung und
-      Schreiben im Worker (Sitzungstoken übergeben, `localStorage` fehlt
-      dort); Suchindex und Prüfungsprognose im Worker; Sanitizer und KaTeX
-      ohne DOM prüfen. Mehrere Tabs über Web Locks.
-- [ ] **H4 – Statistik, Kartenwechsel, Compiler:** Statistik-Reiter 175 →
-      45 KiB gzip ohne recharts (nur `d3-scale` und `d3-shape`), pixelgleich
-      je Diagramm, Zeitraum, Theme und Breite über `?preview=statistics`.
-      Rahmen der nächsten Karte unsichtbar vorab einhängen (Audio, Höhe,
-      Fokus, `inert` prüfen); Ziel: Bewertung bis nächste Karte in einem
-      Frame. React Compiler je Verzeichnis, zuerst `screens/cardList` und
-      `ui/DeckTree`, gemessen an Bundle-Zuwachs und Commits je Revision;
-      deckt den Rest der Revisionskaskade unter „Später“.
-- [ ] **H5 – KI-Wartezeit und -Kosten:** Karten aus einer Quelle 74 → 30 s
-      p90 bei gleichem Hauptwert (ADR-049). Systemprompts mit festem Teil
-      vorn für Prompt-Caching (vorher klären, ob es unter ZDR greift);
-      Abschnitte in Wellen von zwei bis drei mit Duplikatfilter im Client
-      (hängt am Kontingent-Punkt im P5-Nachschlag); Ausgabetokens je Route
-      aus dem Ledger; Kaltstart der Functions; Gleichzeitigkeit im
-      Variantenlauf. Streaming für Zusammenfassung und KI hilft nur nach
-      eigener Entscheidung.
-- [ ] **H6 – Speicherbedarf in Postgres:** Bytes je Bewertung und je 1.000
-      Inhalte −50 %, gemessen mit `measure:footprint` und Tabellen- und
-      Indexgrößen der Benchmark-Fixture. Hebel: `scheduler_before` in
-      `review_events` (Leser: Zurücknehmen, Replay) entfallen lassen oder
-      typisieren, `review_events_retention_idx` gegen
-      `review_events_user_card_answered_idx` (Nutzung über
-      `pg_stat_user_indexes`), Text-IDs als UUID, `real` statt `numeric`,
-      `lz4` als TOAST-Kompression. Statistik-RPC p95 bleibt unter 1.000 ms.
-- [ ] **H7 – PR-Rückmeldung:** bis grün 5 → 3 min. Chromium in CI cachen,
-      Inbucket nur im Shard mit `auth-lifecycle`, migrierten Stand als Dump
-      statt `migration up`, Shards nach gemessenen Dauern, `.tsbuildinfo`
-      cachen und nativen TypeScript-Compiler vergleichen, knip-Aufrufe
-      zusammenlegen, Anteil voller Läufe neu messen.
+      Import und Suche höchstens 50 ms bei vierfacher CPU-Drossel. Ausgangswerte:
+      Import 5.000 Karten 1.056 ms (Summe 15,9 s, `writeNoteGraphs` mit
+      Suchtext und Outbox), Sync 10.000 Karten 399 ms (Layout der
+      Dashboard-Widgets, Katalogseiten), Suche kalt 118 ms. Stufen: APKG-Worker
+      schreibt selbst in IndexedDB (vor dem Release); Sync mit Validierung und
+      Schreiben im Worker (Sitzungstoken übergeben, `localStorage` fehlt dort),
+      nur mit gepaarter Startmessung; Widget-Layout beim Sync getrennt;
+      Suchindex und Prüfungsprognose im Worker; Sanitizer und KaTeX ohne DOM
+      mit identischen Ergebnissen. Mehrere Tabs über Web Locks. Verworfen:
+      Suchtext ohne DOM im Hauptthread (32 ms je 15.000 Aufrufe, Abweichung bei
+      geschützten Leerzeichen).
+- [ ] **H4 – Kartenwechsel:** Rahmen der nächsten Karte unsichtbar vorab
+      einhängen (Audio, Höhe, Fokus, `inert` prüfen); Ziel: Bewertung bis
+      nächste Karte in einem Frame. Verworfen: React Compiler (Kartenverwaltung
+      +4 KiB gzip, Renders nur −3,5 bis −25 %, `DeckTree` und `CardHitTable`
+      bleiben wegen Ref-Zugriffen im Render unübersetzt).
+- [ ] **H5 – KI-Wartezeit und -Kosten:** Karten aus einer Quelle p90 bei
+      gleichem Hauptwert (ADR-049) auf 30 s; mit Wellen zu drei Abschnitten
+      68 → 47 s. Hebel: Ausgabetokens je Route aus dem Ledger; Kaltstart der
+      Functions; Gleichzeitigkeit im Variantenlauf. Verworfen:
+      Prompt-Caching (unter ZDR erlaubt, aber das Tool-Schema mit
+      Abschnitts-IDs steht vor dem Systemprompt und variiert). Streaming für
+      Zusammenfassung und KI hilft nur nach eigener Entscheidung.
+- [ ] **H6 – Speicherbedarf in Postgres:** Bytes je 1.000 Inhalte −50 %,
+      gemessen mit `measure:footprint`. Bewertungen sind mit typisierten
+      Lernständen −51 %. Hebel: Text-IDs als UUID, `real` statt `numeric`.
+      `lz4` wirkt nicht, Zeilen bleiben unter der TOAST-Schwelle.
+- [ ] **H7 – PR-Rückmeldung:** bis grün 3 min; heute 231 s (Median voller
+      Läufe). Engpässe: Supabase-Start 65–78 s je Shard, `navigation-context`
+      allein etwa 94 s.
 
 ## Community-Modus
 

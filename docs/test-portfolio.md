@@ -287,7 +287,7 @@ getrennt mit realer SMTP-Zustellung abgenommen.
 - **Toast über dem Dialog-Kreuz:** Der Toast steht bewusst oben rechts über dem Schließen-Kreuz offener Dialoge und pausiert dort mit Rückgängig. Hängt ein Klick auf „Schließen“, im Call-Log nach einem abfangenden Toast suchen und den Dialog per `Escape` schließen.
 - **Supabase-Specs nur mit einem Worker:** `playwright.config.ts` setzt `workers: 1`, weil alle Flows ein Konto teilen; `--workers=2` erzeugt Dutzende Scheinfehler.
 - **Lokal unter Windows:** „Die Marke der Kommandoleiste folgt dem aktiven Ziel …“ in `navigation-context.spec.ts` scheitert mit `[0, -0]` statt `[0, 0]`, auch auf unverändertem `main`; in CI grün.
-- **Einzelner Flake:** „Freie Text- und Markerfarben …“ in `mindmaps.spec.ts` verliert gelegentlich die Auswahl. Erst den Screenshot im Artefakt prüfen, dann den Job neu starten; erst bei Wiederholung untersuchen.
+- **Einzelne Flakes:** „Freie Text- und Markerfarben …“ in `mindmaps.spec.ts` verliert gelegentlich die Auswahl; `navigation-context.spec.ts` 795 und der Multiple-Choice-Lebenszyklus in `card-lifecycle.spec.ts` scheitern selten, auch auf `main`. Erst den Screenshot im Artefakt prüfen, dann den Job neu starten; erst bei Wiederholung untersuchen.
 
 ## Pflegevertrag
 
