@@ -292,6 +292,29 @@ test("session lifecycle discards the start when the server rejects the persisted
   stop();
 });
 
+test("session lifecycle starts from the stored session without waiting for auth-js to refresh its token", async () => {
+  const user = { id: "account-a" } as User;
+  const storageKey = "sb-project-auth-token";
+  const stored = JSON.stringify({ access_token: "a.b.c", refresh_token: "r", expires_at: Math.floor(Date.now() / 1000) - 3600, user });
+  const calls: string[] = [];
+  const supabase = {
+    auth: {
+      storageKey,
+      storage: { getItem: (key: string) => (key === storageKey ? stored : null) },
+      getSession() { calls.push("getSession"); return new Promise(() => undefined); },
+      getUser() { calls.push("getUser"); return new Promise(() => undefined); },
+      onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
+    },
+    from() { return {}; },
+  } as unknown as SupabaseBrowserClient;
+  const events: string[] = [];
+  const cleanup = lifecycle(supabase, events);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(events, ["boot:account-a"]);
+  assert.deepEqual(calls, ["getUser"]);
+  cleanup();
+});
+
 test("only a first sync that sent, pulled and found nothing and left the conflict markers keeps the published state", () => {
   const idle = { mutations: 0, pulledChanges: false, conflicts: [] };
   assert.equal(firstSyncChanged(idle, new Set(["card-a"]), new Set(["card-a"])), false);

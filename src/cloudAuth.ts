@@ -323,7 +323,7 @@ export async function getCloudUser<User extends CloudAuthUser>(client: UserClien
  * The user of the session auth-js keeps in its storage, read without refreshing the token; null without a readable one.
  * An expired token cannot be refreshed without a network, and auth-js retries for up to 30 s before it gives up.
  */
-async function readStoredSessionUser<User extends CloudAuthUser>(client: UserClient<User>): Promise<User | null> {
+export async function readStoredSessionUser<User extends CloudAuthUser>(client: UserClient<User>): Promise<User | null> {
   const storageKey: unknown = Reflect.get(client.auth, "storageKey");
   const storage: unknown = Reflect.get(client.auth, "storage");
   if (typeof storageKey !== "string" || !storage || typeof Reflect.get(storage, "getItem") !== "function") return null;

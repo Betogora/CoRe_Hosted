@@ -1,5 +1,5 @@
 import type { User } from "@supabase/supabase-js";
-import { clearCloudAuthRedirectParams, getCloudWorkspaceUser, getPersistedCloudUser, loadCloudProfileChange, readCloudAuthRedirectOutcome } from "./cloudAuth.ts";
+import { clearCloudAuthRedirectParams, getCloudWorkspaceUser, getPersistedCloudUser, loadCloudProfileChange, readCloudAuthRedirectOutcome, readStoredSessionUser } from "./cloudAuth.ts";
 import { createCoreRepository } from "./coreRepository.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { markReplicaStartupGate, markSessionChecked, markStartupPhaseReady, markStartupPhaseStarted } from "./appPerformance.ts";
@@ -313,10 +313,13 @@ export function startAuthenticatedWorkspaceSessionLifecycle({
         if (active) onRedirectError(redirectOutcome.message);
         return;
       }
-      // Online, the persisted session starts the workspace and its bootstrap while the server confirms it;
-      // a rejection discards the start. Offline and recovery keep the sequential check.
+      // Online, the stored session starts the workspace and its bootstrap while the server confirms it; a rejection
+      // discards the start. Read from storage, because `getSession` first waits for auth-js to refresh a token that
+      // expires within 90 s, so almost every start after an hour away. Offline and recovery keep the sequential check.
       const online = typeof navigator === "undefined" || navigator.onLine !== false;
-      const persisted = online && redirectOutcome.kind !== "recovery" ? await getPersistedCloudUser(supabase) : null;
+      const persisted = online && redirectOutcome.kind !== "recovery"
+        ? (await readStoredSessionUser(supabase)) ?? await getPersistedCloudUser(supabase)
+        : null;
       if (!active) return;
       if (persisted) {
         markSessionChecked();
