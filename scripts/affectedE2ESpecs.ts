@@ -45,7 +45,7 @@ const AREAS: [RegExp, string[]][] = [
   [/[Cc]reation|coreModel|cardCommands|cardBatchActions|clozeSyntax|cardEditor|NoteContentEditor|[Rr]ichText|[Tt]ag(?:Input|Directory)/, ["card-lifecycle", "batch-resilience", "first-learning"]],
   [/Simulator|DatePicker/, ["core-stabilization"]],
   [/Help|\/help\//, ["product-surfaces"]],
-  [/[Ee]rratum/, ["feedback"]],
+  [/[Ee]rratum|FeedbackButton|feedbackEntry/, ["feedback"]],
   [/pomodoro|Pomodoro/, ["product-surfaces", "core-stabilization"]],
 ];
 
