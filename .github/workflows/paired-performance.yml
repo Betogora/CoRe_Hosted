@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       vergleich:
-        description: Branch oder Commit, der gegen die Basis gemessen wird
+        description: Branch oder voller Commit-SHA, der gegen die Basis gemessen wird
         required: true
       basis:
-        description: Branch oder Commit der Basis
+        description: Branch oder voller Commit-SHA der Basis
         default: main
       runden:
         description: Runden je Runner (eine Runde misst jedes Szenario zehnmal je Variante)

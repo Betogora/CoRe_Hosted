@@ -10,6 +10,8 @@ const SESSION_MISSING_CODES = new Set(["AuthSessionMissingError", "session_not_f
 type CloudAuthRedirectOutcome =
   | { kind: "none" }
   | { kind: "recovery" }
+  /** A sign-in link whose session auth-js still has to take from the URL. */
+  | { kind: "sign-in" }
   | { kind: "error"; code: string; message: string };
 
 interface CloudAuthLocation {
@@ -509,6 +511,7 @@ export function readCloudAuthRedirectOutcome(location: CloudAuthLocation | null 
 
   const type = parameters.get("type")?.toLowerCase();
   if (type === "recovery" || type === "password_recovery") return { kind: "recovery" };
+  if (parameters.get("access_token") || parameters.get("code")) return { kind: "sign-in" };
   return { kind: "none" };
 }
 

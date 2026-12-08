@@ -72,6 +72,10 @@ Noch nie nachgewiesen: DB-Restore-Probe, Storage-Restore-Probe, realer Alarmempf
 
 ## Meilensteine
 
+### Dezember 2026
+
+- **2026-12-07** — Start (P7, H1): Preact statt React mit angeglichenem Effekt-, Fokus- und Feldverhalten, Service Worker startet aus der gespeicherten Shell, Compile-Hints; gepaart gegen den Stand davor wiederkehrender Start 703 → 439 ms, Lernstart 618 → 363 ms, neues Gerät 2.701 → 2.339 ms (Median, Lauf 48044169946). Brotli 11 entfällt: Vercel liefert vorkomprimierte `.br`-Dateien nicht aus.
+
 ### November 2026
 
 - **2026-11-01–02** — ToolBox-Designsprache vervollständigt: einheitliche Radien, `ColorPicker`, ein `FileDropField`, schlanker UI-Katalog.

@@ -315,10 +315,11 @@ export function startAuthenticatedWorkspaceSessionLifecycle({
       }
       // Online, the stored session starts the workspace and its bootstrap while the server confirms it; a rejection
       // discards the start. Read from storage, because `getSession` first waits for auth-js to refresh a token that
-      // expires within 90 s, so almost every start after an hour away. Offline and recovery keep the sequential check.
+      // expires within 90 s, so almost every start after an hour away. A sign-in link may bring another account, which
+      // auth-js stores only once it has read the URL. Offline and recovery keep the sequential check.
       const online = typeof navigator === "undefined" || navigator.onLine !== false;
       const persisted = online && redirectOutcome.kind !== "recovery"
-        ? (await readStoredSessionUser(supabase)) ?? await getPersistedCloudUser(supabase)
+        ? (redirectOutcome.kind === "none" ? await readStoredSessionUser(supabase) : null) ?? await getPersistedCloudUser(supabase)
         : null;
       if (!active) return;
       if (persisted) {
