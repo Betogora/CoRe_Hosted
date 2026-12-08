@@ -46,9 +46,8 @@ GitHub-Runnern wiederholt „Data limit exceeded“ meldete.
   Katalogflows laufen dort nicht, sie prüft der Job `catalog-e2e` vollständig.
   In CI teilt `CORE_E2E_SHARD` die Auswahl auf vier Jobs mit festen
   Spec-Listen (`SUPABASE_SHARDS`, nach den Testdauer-Artefakten verteilt); RLS,
-  Schema-, Typprüfung und Beta-Artefakt laufen im ersten. In CI startet Supabase
-  mit `--supabase-only` schon während der Chromium-Installation und wird am Ende
-  nicht gestoppt. Ohne die Variable läuft lokal die ganze Auswahl.
+  Schema-, Typprüfung und Beta-Artefakt laufen im ersten. Ohne die Variable läuft
+  lokal die ganze Auswahl.
   Geänderte Supabase-Specs laufen immer; Produktquellen wählen über ihren Bereich, Doku und
   Modultests keine, geänderte RLS-Tests die vollständige RLS-Suite. Gemeinsame
   E2E-Infrastruktur, Playwright- und Build-Konfiguration, Abhängigkeiten,

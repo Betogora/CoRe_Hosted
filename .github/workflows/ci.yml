@@ -104,19 +104,11 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
-      # Image pulls overlap the Chromium installation; nohup keeps the start alive past this step.
-      - name: Supabase im Hintergrund starten
-        run: nohup sh -c 'npm run test:e2e:affected:local -- --supabase-only > "$RUNNER_TEMP/supabase-start.log" 2>&1; echo $? > "$RUNNER_TEMP/supabase-start.exit"' > /dev/null 2>&1 &
-
       - name: Chromium installieren
         run: npx playwright install --with-deps --only-shell chromium
 
       - name: Betroffene Browserflows und RLS ausführen
-        run: |
-          until [ -f "$RUNNER_TEMP/supabase-start.exit" ]; do sleep 1; done
-          cat "$RUNNER_TEMP/supabase-start.log"
-          test "$(cat "$RUNNER_TEMP/supabase-start.exit")" = 0
-          npm run test:e2e:affected:local
+        run: npm run test:e2e:affected:local
 
       - name: Testdauern hochladen
         if: always()
