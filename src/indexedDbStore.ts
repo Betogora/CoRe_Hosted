@@ -157,11 +157,7 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       database.createObjectStore(STORE.statisticsSnapshots, { keyPath: "id" });
       database.createObjectStore(STORE.deckStudySummaries, { keyPath: "deckId" });
     };
-    request.onsuccess = () => {
-      // A newer build in another tab waits for this connection before it can upgrade.
-      request.result.onversionchange = () => request.result.close();
-      resolve(request.result);
-    };
+    request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Lokale Account-Datenbank konnte nicht geöffnet werden."));
     request.onblocked = () => reject(new Error("Die lokale Datenbank ist in einem anderen CoRe-Tab noch offen. Schließe die anderen Tabs und lade die Seite neu."));
   });

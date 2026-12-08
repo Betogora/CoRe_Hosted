@@ -122,17 +122,12 @@ externen Release, solange der Cutover ohne Migrationskette geht.
 - [ ] **H2 – Lokale Datenhaltung:** Login bis vollständiger Katalog bei
       50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s,
       „Review lokal gespeichert“ p95 ≤ 77 ms; gemessen mit
-      `npm run benchmark:local-data`. Stand nach Katalogindizes 6 → 5
-      (`deckVariants`): Katalog 67–86 s, Massenaktionen 4,6–9 s, Review
-      p95 3–24 ms (vorher 66–154 s, 6,6–14 s, 64–252 ms).
-      Jede Katalogseite wird mit dem Bestand teurer (erstes Zehntel 1,2 s,
-      letztes 7 s); Lesezugriffe, `durability`, kleinere Seiten und der
-      doppelte Suchtext (−9 %) erklären das nicht. Überschreiben kostet
-      1–3 ms je Datensatz gegen 0,2 ms beim Einfügen, eine Massenaktion
-      überschreibt je Karte drei. `deckSort` (Liste vor dem Suchindex) und
-      `deckReviewDue` (Stapelzählung) bleiben. Nächste Hebel: Katalog in
-      Blöcken je Stapel samt Gegenprobe Bewertung, SQLite-WASM auf OPFS als
-      Vergleich, ein Outbox-Eintrag je Massenaktion.
+      `npm run benchmark:local-data`. Stand nach Katalogindizes 6 → 4 und
+      ohne `deckScan` der Karten: Katalog 45–100 s, Massenaktionen 2–4,3 s,
+      Review p95 13–17 ms. Verworfen: Katalog in Blöcken je Stapel
+      (Erstabgleich +147 %, Bewertung p95 31 ms). Nächste Hebel: ein
+      Outbox-Eintrag je Massenaktion, weniger Schreibvorgänge je Karte
+      (heute fünf), SQLite-WASM auf OPFS als Vergleich.
 - [ ] **H3 – Datenarbeit im Worker:** längster Hauptthread-Task bei Sync,
       Import und Suche höchstens 50 ms bei vierfacher CPU-Drossel. Stufen:
       APKG-Worker schreibt selbst in IndexedDB; Sync mit Validierung und

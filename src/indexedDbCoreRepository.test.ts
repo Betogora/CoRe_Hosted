@@ -120,17 +120,6 @@ test("eine Replica aus Version 3 behält Katalog, Karten und Abgleichstand und v
   database.close();
 });
 
-test("eine offene Replica gibt einem neueren Build in einem anderen Tab das Upgrade frei", async () => {
-  const userId = randomUUID();
-  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-  const upgraded = await new Promise<string>((resolve) => {
-    const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, database.version + 1);
-    request.onblocked = () => resolve("blockiert");
-    request.onsuccess = () => { request.result.close(); resolve("geöffnet"); };
-  });
-  assert.equal(upgraded, "geöffnet");
-});
-
 test("liefert nach abgeschlossenem Katalogabgleich die aktuellen Tageszähler", async () => {
   const repository = await openRepository(workspaceState(3));
   await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 0 }]);

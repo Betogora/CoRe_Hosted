@@ -48,8 +48,7 @@ import {
   variantRecord,
   hydrateCard,
   storedCatalogRecord,
-  catalogRecordFor,
-  deckCatalogRange,
+  catalogRecordFor, deckCatalogRange,
   residencyRecord,
   deckRecord,
   mutationId,
@@ -607,8 +606,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
           request.onsuccess = () => {
             const cursor = request.result;
             if (!cursor) { resolve(); return; }
-            alsoDelete?.(cursor.primaryKey);
-            cursor.delete();
+            alsoDelete?.(cursor.primaryKey); cursor.delete();
             cursor.continue();
           };
         });
