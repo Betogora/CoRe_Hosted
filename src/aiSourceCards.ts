@@ -20,6 +20,8 @@ const MIN_PARAGRAPH_CHARS = 300;
 /** Text without blank lines (pasted from word processors) still ends a place at a line break after this size. */
 const MAX_LINE_BLOCK_CHARS = 1_200;
 const TABLE_ROWS_PER_UNIT = 10;
+/** Portions requested at the same time; a wave sees the questions of earlier waves, not those of its own. */
+const PORTIONS_PER_WAVE = 3;
 
 /** Errors every further portion would hit the same way; the run stops instead of repeating them. */
 const STOPPING_ERROR_CODES = new Set([
@@ -179,30 +181,51 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
 }): Promise<AiSourceCardsRunResult> {
   const portions = sourcePortions(units);
   const result: AiSourceCardsRunResult = { proposals: [], warnings: [], discarded: 0, failed: [], stopped: null };
-  for (const [index, portion] of portions.entries()) {
-    onProgress({ done: index, total: portions.length });
-    const from = portion[0].label;
-    if (signal.aborted) { result.stopped = { reason: "cancelled", from }; break; }
+  const fronts = new Set<string>();
+  let done = 0;
+  onProgress({ done, total: portions.length });
+  waves: for (let start = 0; start < portions.length; start += PORTIONS_PER_WAVE) {
+    if (signal.aborted) { result.stopped = { reason: "cancelled", from: portions[start][0].label }; break; }
     const limit = MAX_AI_SOURCE_CARDS - result.proposals.length;
-    if (limit === 0) { result.stopped = { reason: "limit", from }; break; }
-    try {
+    if (limit === 0) { result.stopped = { reason: "limit", from: portions[start][0].label }; break; }
+    const avoid = result.proposals.map((proposal) => proposal.front);
+    const wave = portions.slice(start, start + PORTIONS_PER_WAVE).map((portion) => {
       // Unit ids only need to be unique within one request; short ones keep the material compact.
       const ids = portion.map((_, unitIndex) => `s${unitIndex + 1}`);
       const labels = new Map(portion.map((unit, unitIndex) => [ids[unitIndex], unit.label]));
-      const response = await request({ settings, units: portion.map((unit, unitIndex) => ({ id: ids[unitIndex], ...unit })), avoid: result.proposals.map((proposal) => proposal.front), limit }, signal);
-      for (const card of response.cards) {
+      const response = request({ settings, units: portion.map((unit, unitIndex) => ({ id: ids[unitIndex], ...unit })), avoid, limit }, signal)
+        .finally(() => onProgress({ done: ++done, total: portions.length }));
+      return { portion, labels, response };
+    });
+    const settled = await Promise.allSettled(wave.map(({ response }) => response));
+    for (const [index, { portion, labels }] of wave.entries()) {
+      const from = portion[0].label;
+      const outcome = settled[index];
+      if (outcome.status === "rejected") {
+        if (signal.aborted) { result.stopped = { reason: "cancelled", from }; break waves; }
+        const message = outcome.reason instanceof Error ? outcome.reason.message : "Dieser Abschnitt konnte nicht ausgewertet werden.";
+        if (outcome.reason instanceof AiSourceCardsError && STOPPING_ERROR_CODES.has(outcome.reason.code)) { result.stopped = { reason: "error", message, from }; break waves; }
+        result.failed.push({ range: portionRange(portion), message });
+        continue;
+      }
+      const response = outcome.value;
+      // Portions of one wave cannot avoid each other's questions, and together they may pass the limit.
+      const fresh = response.cards.filter((card) => {
+        const key = card.front.trim().toLocaleLowerCase("de").replace(/\s+/g, " ");
+        if (fronts.has(key)) return false;
+        fronts.add(key);
+        return true;
+      });
+      result.discarded += response.discarded + response.cards.length - fresh.length;
+      const room = MAX_AI_SOURCE_CARDS - result.proposals.length;
+      if (fresh.length > room) result.stopped = { reason: "limit", from };
+      for (const card of fresh.slice(0, room)) {
         result.proposals.push({ ...card, id: `p${result.proposals.length + 1}`, sourceLabels: card.sources.map((id) => labels.get(id) ?? id) });
       }
       for (const warning of response.warnings) if (!result.warnings.includes(warning)) result.warnings.push(warning);
-      result.discarded += response.discarded;
-    } catch (error) {
-      if (signal.aborted) { result.stopped = { reason: "cancelled", from }; break; }
-      const message = error instanceof Error ? error.message : "Dieser Abschnitt konnte nicht ausgewertet werden.";
-      if (error instanceof AiSourceCardsError && STOPPING_ERROR_CODES.has(error.code)) { result.stopped = { reason: "error", message, from }; break; }
-      result.failed.push({ range: portionRange(portion), message });
+      if (result.stopped) break waves;
     }
   }
-  if (!result.stopped) onProgress({ done: portions.length, total: portions.length });
   return result;
 }
 
