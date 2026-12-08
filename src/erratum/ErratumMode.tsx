@@ -116,7 +116,8 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
     if (boxes.length || comment.trim()) setDiscarding(true);
     else onClose();
   });
-  React.useEffect(() => modalHistory.open(handleBack), [handleBack]);
+  // Before the frame: a lazily loaded mode shows outside a user event, and a Back in between would leave the route.
+  React.useLayoutEffect(() => modalHistory.open(handleBack), [handleBack]);
   const resume = () => {
     setDiscarding(false);
     commentRef.current?.focus({ preventScroll: true });

@@ -51,7 +51,8 @@ export function useModalDialog({
     if (open) fallbackReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }, [open]);
 
-  React.useEffect(() => {
+  // Before the frame: a lazily loaded dialog shows outside a user event, and a Back in between would leave the route.
+  React.useLayoutEffect(() => {
     if (open && historyEntry) return modalHistory.open(() => onCloseRef.current());
     return undefined;
   }, [historyEntry, open]);
