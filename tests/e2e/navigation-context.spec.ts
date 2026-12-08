@@ -844,7 +844,8 @@ test("[Vertrag: Navigation] die Marke der Kommandoleiste folgt dem aktiven Ziel 
   const misfit = () => bar.evaluate((nav) => {
     const marker = nav.querySelector(".core-command-marker")?.getBoundingClientRect();
     const active = nav.querySelector('[aria-current="page"]')?.getBoundingClientRect();
-    return marker && active ? [Math.round(marker.x - active.x), Math.round(marker.width - active.width)] : null;
+    // `|| 0`: Math.round(-0.4) is -0, which toEqual tells apart from 0.
+    return marker && active ? [Math.round(marker.x - active.x) || 0, Math.round(marker.width - active.width) || 0] : null;
   });
   await expect.poll(misfit).toEqual([0, 0]);
   // Below 1024 px the tabs narrow without a change of the active view.

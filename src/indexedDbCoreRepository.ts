@@ -571,8 +571,8 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
         shell = await loadShell(database);
         return;
       }
-      if (page.table === "notes") return applyHydratedBodies({ cards: [], notes: page.entities as Note[] });
-      if (page.table === "cards") return applyHydratedBodies({ cards: page.entities as Card[], notes: [] });
+      if (page.table === "notes") return applyHydratedBodies({ cards: [], notes: page.entities as Note[] }, "cached", { resolved: true });
+      if (page.table === "cards") return applyHydratedBodies({ cards: page.entities as Card[], notes: [] }, "cached", { resolved: true });
       if (page.table === "card_variants") {
         const transaction = database.transaction([STORE.variants, STORE.cards], "readwrite");
         for (const variant of page.entities as CardVariant[]) {

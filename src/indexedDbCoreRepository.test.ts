@@ -286,6 +286,33 @@ test("eine zweimal bestätigte Karte behält den Lernstand der ersten Bestätigu
   repository.close();
 });
 
+test("ein vor einer bestätigten Änderung abgerufener Karteninhalt überschreibt sie nicht, ein neuerer schon", async () => {
+  const initialState = workspaceState(1);
+  const repository = await openRepository(initialState);
+  const [note] = initialState.notes, [card] = initialState.decks[0].cards;
+  const withBack = (html: string) => ({ ...note.content, fields: note.content.fields.map((field, index) => index === 1 ? { ...field, html } : field) });
+  await repository.persistMutationAcknowledgements([
+    { table: "notes", row: { id: note.id, revision: 3, updated_at: CREATED_AT, deleted_at: null } },
+    { table: "cards", row: { id: card.id, revision: 3, updated_at: CREATED_AT, deleted_at: null } },
+  ]);
+
+  await repository.applyHydratedBodies({ notes: [{ ...note, revision: 2, content: withBack("Alt") }], cards: [{ ...card, revision: 2, ankiFlag: 2 }] });
+  let graph = await repository.loadNoteGraph(note.id);
+  assert.equal(graph?.note.content.fields[1].html, note.content.fields[1].html);
+  assert.equal(graph?.cards[0].ankiFlag, card.ankiFlag);
+
+  await repository.applyHydratedBodies({ notes: [{ ...note, revision: 4, content: withBack("Neu") }], cards: [{ ...card, revision: 4, ankiFlag: 2 }] });
+  graph = await repository.loadNoteGraph(note.id);
+  assert.equal(graph?.note.content.fields[1].html, "Neu");
+  assert.equal(graph?.cards[0].ankiFlag, 2);
+
+  // A conflict resolution for the cloud wins even over local edits that raised the revision past it.
+  await repository.applyCloudPage({ table: "notes", reset: false, entities: [{ ...note, revision: 3, content: withBack("Cloud") }] });
+  graph = await repository.loadNoteGraph(note.id);
+  assert.equal(graph?.note.content.fields[1].html, "Cloud");
+  repository.close();
+});
+
 test("eine Rücknahme folgt ihrer Bewertung auch bei vorauslaufender Simulationsuhr", async () => {
   const initialState = workspaceState(1);
   const repository = await openRepository(initialState);
