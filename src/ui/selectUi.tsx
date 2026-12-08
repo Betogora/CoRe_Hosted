@@ -35,7 +35,6 @@ export interface CoreSelectProps {
   id?: string;
   className?: string;
   testId?: string;
-  autoFocus?: boolean;
   leadingIcon?: LucideIcon;
   /** Edge of the trigger the list keeps; `end` for right-aligned triggers, so a wider list grows to the left. */
   menuAlign?: "start" | "end";
@@ -300,7 +299,6 @@ export const CoreSelect = forwardRef<HTMLButtonElement, CoreSelectProps>(functio
   id,
   className = "",
   testId,
-  autoFocus,
   leadingIcon: LeadingIcon,
   menuAlign = "start",
 }, ref) {
@@ -318,7 +316,6 @@ export const CoreSelect = forwardRef<HTMLButtonElement, CoreSelectProps>(functio
         ref={triggerRef}
         id={id}
         aria-label={ariaLabel}
-        autoFocus={autoFocus}
         data-testid={testId}
         style={{ pointerEvents: open ? "auto" : undefined }}
         onPointerDown={(event) => {
@@ -364,7 +361,6 @@ export const DeckSelect = forwardRef<HTMLButtonElement, DeckSelectProps>(functio
   id,
   className = "",
   testId,
-  autoFocus,
   menuAlign,
   triggerIcon: TriggerIcon,
 }, ref) {
@@ -402,7 +398,6 @@ export const DeckSelect = forwardRef<HTMLButtonElement, DeckSelectProps>(functio
           aria-expanded={open}
           aria-controls={open ? listboxId : undefined}
           aria-haspopup="listbox"
-          autoFocus={autoFocus}
           data-testid={testId}
           data-state={open ? "open" : "closed"}
           data-deck-select-trigger="true"
