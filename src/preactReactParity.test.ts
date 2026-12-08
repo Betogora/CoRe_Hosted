@@ -40,14 +40,14 @@ test("after a user event effects run right after the render, otherwise after the
   } finally { restore(); }
 });
 
-test("a user event also runs effects that join a flush already waiting for the frame", async () => {
-  const { dispatch, render, restore } = setup();
+test("a user event runs effects still waiting for the frame before its listeners, and only once", async () => {
+  const { dispatch, restore } = setup();
   try {
     let flushes = 0;
     options.requestAnimationFrame!(() => { flushes += 1; });
     dispatch("keydown");
-    render("div", {}, {});
-    await microtasks();
+    assert.equal(flushes, 1);
+    await frame();
     assert.equal(flushes, 1);
   } finally { restore(); }
 });

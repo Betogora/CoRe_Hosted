@@ -31,6 +31,9 @@ export function installReactParity(target: Pick<EventTarget, "addEventListener">
   let frameFlush: (() => void) | null = null;
   let flushQueued = false;
   const markDiscrete = () => {
+    // As React does, effects still waiting for the frame run before the event reaches its listeners, so a listener an
+    // effect adds (a dialog's Escape) already hears a key pressed right after the render.
+    frameFlush?.();
     if (discrete) return;
     discrete = true;
     setTimeout(() => { discrete = false; });
@@ -51,17 +54,18 @@ export function installReactParity(target: Pick<EventTarget, "addEventListener">
       flushAfterRender(flush);
       return;
     }
-    frameFlush = flush;
-    afterNextFrame(() => {
+    const scheduled = () => {
+      if (frameFlush !== scheduled) return;
       frameFlush = null;
       flush();
-    });
+    };
+    frameFlush = scheduled;
+    afterNextFrame(scheduled);
   };
 
   const renderedValues = new WeakMap<object, { value: unknown; number: boolean }>();
   const previousDiffed = options.diffed;
   options.diffed = (vnode) => {
-    if (discrete && frameFlush) flushAfterRender(frameFlush);
     const { type, props, __e: element } = vnode as unknown as RenderedVNode;
     if ((type === "input" && !UNCONTROLLED_INPUT_TYPES.has(String(props.type))) || type === "textarea") {
       if (props.value == null) renderedValues.delete(element as object);
