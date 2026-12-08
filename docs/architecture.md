@@ -366,7 +366,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Karten aus einer Quelle
 
-- `aiSourceCardsContract.ts` prüft je Anfrage einen Abschnitt als Einheiten mit ID und die Antwort: Strukturfehler verwerfen sie ganz; ungültige, unbelegte, wiederholte oder überzählige Vorschläge fallen gezählt heraus. `aiSourceCards.ts` zerlegt die Quelle im Browser in belegte Einheiten (PDF-Seite, Zeilenblöcke, Tabellenzeilen mit Kopfzeile) und schickt Abschnitte einzeln über `requestAiSourceCards`, das die Antwort erneut prüft. Gespeichert wird erst bei der Übernahme über `saveManualNote`.
+- `aiSourceCardsContract.ts` prüft je Anfrage einen Abschnitt als Einheiten mit ID und die Antwort: Strukturfehler verwerfen sie ganz; ungültige, unbelegte, wiederholte oder überzählige Vorschläge fallen gezählt heraus. `aiSourceCards.ts` zerlegt die Quelle im Browser in belegte Einheiten (PDF-Seite, Zeilenblöcke, Tabellenzeilen mit Kopfzeile) und schickt Abschnitte in Wellen zu dreien über `requestAiSourceCards`, das die Antwort erneut prüft. Gespeichert wird erst bei der Übernahme über `saveManualNote`.
 
 ### Zusammenfassungen und Mindmaps
 

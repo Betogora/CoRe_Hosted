@@ -82,24 +82,28 @@ const card = (front: string, sources = ["s1"]): GeneratedSourceCard => ({ form: 
 /** Every request the run builds must pass the route's own validation. */
 const checked = (respond: AiSourceCardsRequester): AiSourceCardsRequester => (body, signal) => respond(parseAiSourceCardsRequest(body), signal);
 
-test("Der Lauf sendet Abschnitte nacheinander mit bisherigen Fragen und Restlimit und belegt Vorschläge mit ihren Stellen", async () => {
+test("Der Lauf sendet je drei Abschnitte gleichzeitig, spätere mit bisherigen Fragen und Restlimit, und belegt Vorschläge mit ihren Stellen", async () => {
   const requests: Array<{ ids: string[]; avoid: string[]; limit: number }> = [];
   const progress: string[] = [];
   const request = checked(async (body) => {
     requests.push({ ids: body.units.map((item) => item.id), avoid: body.avoid, limit: body.limit });
-    return { cards: [card(`Frage zu ${body.units[1]?.label ?? body.units[0].label}?`, [body.units.at(-1)!.id])], warnings: ["Seite 2 ist knapp.", ...(requests.length === 2 ? ["Neu"] : [])], discarded: 1 };
+    // The third portion repeats the second one's question; only the first copy stays.
+    const label = requests.length === 3 ? "Seite 5" : body.units[1]?.label ?? body.units[0].label;
+    return { cards: [card(`Frage zu ${label}?`, [body.units.at(-1)!.id])], warnings: ["Seite 2 ist knapp.", ...(requests.length === 2 ? ["Neu"] : [])], discarded: 1 };
   });
-  const result = await runAiSourceCards({ units: [1, 2, 3, 4, 5].map((index) => unit(index)), settings, request, signal: new AbortController().signal, onProgress: ({ done, total }) => progress.push(`${done}/${total}`) });
+  const result = await runAiSourceCards({ units: Array.from({ length: 11 }, (_, index) => unit(index + 1)), settings, request, signal: new AbortController().signal, onProgress: ({ done, total }) => progress.push(`${done}/${total}`) });
   assert.deepEqual(requests, [
     { ids: ["s1", "s2", "s3"], avoid: [], limit: 100 },
-    { ids: ["s1", "s2"], avoid: ["Frage zu Seite 2?"], limit: 99 },
+    { ids: ["s1", "s2", "s3"], avoid: [], limit: 100 },
+    { ids: ["s1", "s2", "s3"], avoid: [], limit: 100 },
+    { ids: ["s1", "s2"], avoid: ["Frage zu Seite 2?", "Frage zu Seite 5?"], limit: 98 },
   ]);
-  assert.deepEqual(progress, ["0/2", "1/2", "2/2"]);
-  assert.deepEqual(result.proposals.map(({ id, sourceLabels }) => ({ id, sourceLabels })), [{ id: "p1", sourceLabels: ["Seite 3"] }, { id: "p2", sourceLabels: ["Seite 5"] }]);
+  assert.deepEqual(progress, ["0/4", "1/4", "2/4", "3/4", "4/4"]);
+  assert.deepEqual(result.proposals.map(({ id, sourceLabels }) => ({ id, sourceLabels })), [{ id: "p1", sourceLabels: ["Seite 3"] }, { id: "p2", sourceLabels: ["Seite 6"] }, { id: "p3", sourceLabels: ["Seite 11"] }]);
   assert.deepEqual(result.warnings, ["Seite 2 ist knapp.", "Neu"]);
-  assert.equal(result.discarded, 2);
+  assert.equal(result.discarded, 5);
   assert.equal(result.stopped, null);
-  assert.deepEqual(describeAiSourceCardsRun(result), ["2 Vorschläge wurden verworfen: ungültig, doppelt oder über der Obergrenze."]);
+  assert.deepEqual(describeAiSourceCardsRun(result), ["5 Vorschläge wurden verworfen: ungültig, doppelt oder über der Obergrenze."]);
   const many: number[] = [];
   await runAiSourceCards({ units: Array.from({ length: 201 }, (_, index) => unit(index + 1, 10)), settings, signal: new AbortController().signal, request: checked(async (body) => { many.push(body.units.length); return { cards: [], warnings: [], discarded: 0 }; }) });
   assert.deepEqual(many, [200, 1]);
@@ -115,7 +119,8 @@ test("Bei 100 Vorschlägen endet der Lauf und nennt die erste nicht ausgewertete
 
 test("Abbruch behält Erhaltenes, Fehler einzelner Abschnitte werden genannt, Fehler für alle stoppen den Lauf", async () => {
   const controller = new AbortController();
-  const cancelled = await runAiSourceCards({ units: [1, 2, 3, 4].map((index) => unit(index)), settings, signal: controller.signal, request: async (body) => {
+  const cancelled = await runAiSourceCards({ units: [1, 2, 3, 4].map((index) => unit(index)), settings, signal: controller.signal, request: async (body, signal) => {
+    if (signal.aborted) throw new DOMException("Abgebrochen", "AbortError");
     controller.abort();
     return { cards: [card(`Frage ${body.units[0].label}?`)], warnings: [], discarded: 0 };
   } });
