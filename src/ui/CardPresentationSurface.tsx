@@ -35,16 +35,16 @@ function loadPresentationFontCss(): Promise<string> {
 
 // `vh` inside the content-sized review frame would refer to the frame, so media get their limit from the window.
 const REVIEW_MEDIA_HEIGHT = 0.5;
-// A new review card starts at the last card's height, so the page below does not collapse and jump while it loads.
+// A new review card starts at the last shown card's height, so the page below does not collapse and jump while it loads.
 let lastReviewFrameHeight = 1;
 
 /** Collapses and measures within one task, so the shrink is never painted. */
-export function fitReviewFrameToContent(frame: HTMLIFrameElement, frameDocument: Document, viewportHeight: number) {
+export function fitReviewFrameToContent(frame: HTMLIFrameElement, frameDocument: Document, viewportHeight: number, shown = true) {
   frameDocument.documentElement.style.setProperty("--core-media-max-height", `${Math.round(viewportHeight * REVIEW_MEDIA_HEIGHT)}px`);
   frame.style.height = "1px";
-  const height = Math.max(frameDocument.documentElement.scrollHeight, frameDocument.body.scrollHeight, 1);
-  lastReviewFrameHeight = Math.ceil(height);
-  frame.style.height = `${lastReviewFrameHeight}px`;
+  const height = Math.ceil(Math.max(frameDocument.documentElement.scrollHeight, frameDocument.body.scrollHeight, 1));
+  if (shown) lastReviewFrameHeight = height;
+  frame.style.height = `${height}px`;
 }
 
 type ZoomedImage = { src: string; alt: string };
@@ -92,6 +92,8 @@ export function CardPresentationSurface({
   const frameFitCleanupRef = React.useRef<(() => void) | null>(null);
   const selectionCleanupRef = React.useRef<(() => void) | null>(null);
   const loadedRef = React.useRef(false);
+  const concealedRef = React.useRef(concealed);
+  concealedRef.current = concealed;
   const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
 
   React.useEffect(() => {
@@ -137,7 +139,7 @@ export function CardPresentationSurface({
     const frame = frameRef.current;
     const frameDocument = frame?.contentDocument;
     if (!frame || !frameDocument) return;
-    const updateHeight = () => fitReviewFrameToContent(frame, frameDocument, window.innerHeight);
+    const updateHeight = () => fitReviewFrameToContent(frame, frameDocument, window.innerHeight, !concealedRef.current);
     frameFitCleanupRef.current?.();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateHeight);
     observer?.observe(frameDocument.body);

@@ -63,3 +63,9 @@ test("the host names its card for the Feedback mode while the card is still bein
   assert.match(markup, new RegExp(`^<div class="relative grid min-w-0 gap-4" data-note-card="${card.promptKey}" data-note-id="${note.id}" data-card-id="card-variant" data-content-revision="4" data-study-revision="9">`));
   assert.match(markup, /Kartendarstellung wird vorbereitet/);
 });
+
+test("a card mounted ahead stays nameless and absent for assistive technology until it is shown", () => {
+  const { note, cards: [card] } = createBasicNote("deck", "Hauptstadt von Portugal?", "Lissabon");
+  const markup = renderToStaticMarkup(<NoteCardContent note={note} card={card} revealed={false} onReveal={() => undefined} concealed />);
+  assert.equal(markup, '<div class="invisible relative grid min-w-0 gap-4" inert="" aria-hidden="true"></div>');
+});

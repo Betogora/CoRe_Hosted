@@ -92,6 +92,19 @@ test("remeasures review content from a collapsed frame instead of retaining a ta
   assert.equal(rootStyle.get("--core-media-max-height"), "500px");
 });
 
+test("a new review frame starts at the height of the last shown frame, not of one loaded ahead", () => {
+  const fit = (height: number, shown: boolean) => {
+    const measured = { scrollHeight: height };
+    fitReviewFrameToContent({ style: {} } as HTMLIFrameElement, { documentElement: { ...measured, style: { setProperty: () => undefined } }, body: measured } as unknown as Document, 1000, shown);
+  };
+  const startHeight = () => renderToStaticMarkup(<CardPresentationSurface {...fixture()} surface="review" title="Frage" />).match(/style="height:(\d+)px"/)?.[1];
+  fit(120, true);
+  fit(640, false);
+  assert.equal(startHeight(), "120");
+  fit(300, true);
+  assert.equal(startHeight(), "300");
+});
+
 test("the frame repeats the app's selection colours and offers zoom only for free-standing images", () => {
   assert.match(buildSrcdoc("", "", "light"), /::selection\{background:#003049;color:#ffffff\}/);
   assert.match(buildSrcdoc("", "", "dark"), /::selection\{background:#7ab8e3;color:#0b1823\}/);
