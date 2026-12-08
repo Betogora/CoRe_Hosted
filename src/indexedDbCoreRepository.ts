@@ -49,6 +49,7 @@ import {
   hydrateCard,
   storedCatalogRecord,
   catalogRecordFor,
+  deckCatalogRange,
   residencyRecord,
   deckRecord,
   mutationId,
@@ -531,7 +532,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
         const read = database.transaction(STORE.cardCatalog, "readonly");
         const catalog = read.objectStore(STORE.cardCatalog);
         const rows = await Promise.all([
-          ...conflictedDeckIds.map((deckId) => requestResult<IDBValidKey[]>(catalog.index("deckScan").getAllKeys(IDBKeyRange.bound([deckId, ""], [deckId, "￿"])))),
+          ...conflictedDeckIds.map((deckId) => requestResult<IDBValidKey[]>(catalog.index("deckSort").getAllKeys(deckCatalogRange(deckId)))),
           ...conflictedNoteIds.map((noteId) => requestResult<IDBValidKey[]>(catalog.index("noteId").getAllKeys(noteId))),
         ]);
         await transactionDone(read);
@@ -601,11 +602,12 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
       await enqueueWrite(async () => {
         const stores = [STORE.decks, STORE.cards, STORE.variants, STORE.reviewEvents, STORE.cardCatalog, STORE.bodyResidency, STORE.deckStudySummaries, STORE.offlineDecks, STORE.offlineManifests, STORE.statisticsSnapshots, STORE.outbox, STORE.meta];
         const transaction = database.transaction(stores, "readwrite");
-        const deleteCursor = (request: IDBRequest<IDBCursorWithValue | null>) => new Promise<void>((resolve, reject) => {
+        const deleteCursor = (request: IDBRequest<IDBCursorWithValue | null>, alsoDelete?: (primaryKey: IDBValidKey) => void) => new Promise<void>((resolve, reject) => {
           request.onerror = () => reject(request.error ?? new Error("Lokale Stapeldaten konnten nicht entfernt werden."));
           request.onsuccess = () => {
             const cursor = request.result;
             if (!cursor) { resolve(); return; }
+            alsoDelete?.(cursor.primaryKey);
             cursor.delete();
             cursor.continue();
           };
@@ -616,10 +618,10 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
           transaction.objectStore(STORE.deckStudySummaries).delete(id);
           transaction.objectStore(STORE.offlineDecks).delete(id);
           deletions.push(
-            deleteCursor(transaction.objectStore(STORE.cards).index("deckScan").openCursor(IDBKeyRange.bound([id, ""], [id, "￿"]))),
             deleteCursor(transaction.objectStore(STORE.variants).index("deckId").openCursor(IDBKeyRange.only(id))),
             deleteCursor(transaction.objectStore(STORE.reviewEvents).index("deckId").openCursor(IDBKeyRange.only(id))),
-            deleteCursor(transaction.objectStore(STORE.cardCatalog).index("deckScan").openCursor(IDBKeyRange.bound([id, ""], [id, "￿"]))),
+            // Every card body has a catalog row in its deck.
+            deleteCursor(transaction.objectStore(STORE.cardCatalog).index("deckSort").openCursor(deckCatalogRange(id)), (cardId) => transaction.objectStore(STORE.cards).delete(cardId)),
             deleteCursor(transaction.objectStore(STORE.bodyResidency).index("deckAccess").openCursor(IDBKeyRange.bound([id, "", ""], [id, "￿", "￿"]))),
             deleteCursor(transaction.objectStore(STORE.offlineManifests).index("deckId").openCursor(IDBKeyRange.only(id))),
           );
