@@ -10,8 +10,8 @@ function setup() {
   const { diffed, requestAnimationFrame } = options;
   const listeners: Array<{ type: string; listener: (event: Event) => void; capture: boolean }> = [];
   installReactParity({ addEventListener: (type: string, listener: unknown, capture?: unknown) => listeners.push({ type, listener: listener as (event: Event) => void, capture: capture === true }) });
-  const dispatch = (type: string, target: unknown = null) => {
-    for (const entry of listeners.filter((candidate) => candidate.type === type).sort((a, b) => Number(b.capture) - Number(a.capture))) entry.listener({ target } as unknown as Event);
+  const dispatch = (type: string, target: unknown = null, isTrusted = true) => {
+    for (const entry of listeners.filter((candidate) => candidate.type === type).sort((a, b) => Number(b.capture) - Number(a.capture))) entry.listener({ type, target, isTrusted } as unknown as Event);
   };
   const render = (type: string, props: Record<string, unknown>, element: object) => options.diffed?.({ type, props, __e: element } as never);
   const input = async (field: { value: string }, handler: () => void = () => undefined) => {
@@ -40,14 +40,27 @@ test("after a user event effects run right after the render, otherwise after the
   } finally { restore(); }
 });
 
-test("a user event also runs effects that join a flush already waiting for the frame", async () => {
-  const { dispatch, render, restore } = setup();
+test("a user event runs effects still waiting for the frame before its listeners, and only once", async () => {
+  const { dispatch, restore } = setup();
   try {
     let flushes = 0;
     options.requestAnimationFrame!(() => { flushes += 1; });
     dispatch("keydown");
-    render("div", {}, {});
-    await microtasks();
+    assert.equal(flushes, 1);
+    await frame();
+    assert.equal(flushes, 1);
+  } finally { restore(); }
+});
+
+test("focus events and events dispatched by code leave waiting effects to the frame", async () => {
+  const { dispatch, restore } = setup();
+  try {
+    let flushes = 0;
+    options.requestAnimationFrame!(() => { flushes += 1; });
+    dispatch("focusin");
+    dispatch("click", null, false);
+    assert.equal(flushes, 0);
+    await frame();
     assert.equal(flushes, 1);
   } finally { restore(); }
 });
