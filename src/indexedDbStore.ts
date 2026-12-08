@@ -13,8 +13,7 @@ import {
   type ReplicaStatus,
 } from "./workspaceReplica.ts";
 
-// No upgrade path: a new version starts a fresh database.
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 
 const DATABASE_PREFIX = "core.workspace.entities.v5.";
 
@@ -112,12 +111,20 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
         // replica pulls its whole catalog again from cursor 0: an older client may already have taken the rows the
         // migration changed and dropped their new columns. Until then searches stay in the cloud.
         if (event.oldVersion < 2) database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
-        const metadata = request.transaction!.objectStore(STORE.syncMetadata);
-        const read = metadata.get("replicaStatus");
-        read.onsuccess = () => {
-          const row = read.result as { key: string; value?: { catalogCompleteness?: string; catalogCursor?: number } } | undefined;
-          if (row?.value) metadata.put({ ...row, value: { ...row.value, catalogCompleteness: "partial", catalogCursor: 0 } });
-        };
+        if (event.oldVersion < 3) {
+          const metadata = request.transaction!.objectStore(STORE.syncMetadata);
+          const read = metadata.get("replicaStatus");
+          read.onsuccess = () => {
+            const row = read.result as { key: string; value?: { catalogCompleteness?: string; catalogCursor?: number } } | undefined;
+            if (row?.value) metadata.put({ ...row, value: { ...row.value, catalogCompleteness: "partial", catalogCursor: 0 } });
+          };
+        }
+        // Version 4: every catalog and card write paid for indexes that others already serve: the order by variants
+        // (the search index) and the scan of a deck (the prefix of `deckSort`).
+        const catalog = request.transaction!.objectStore(STORE.cardCatalog);
+        catalog.deleteIndex("deckVariants");
+        catalog.deleteIndex("deckScan");
+        request.transaction!.objectStore(STORE.cards).deleteIndex("deckScan");
         return;
       }
       database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
@@ -125,7 +132,6 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       database.createObjectStore(STORE.decks, { keyPath: "id" }).createIndex("parentDeckId", "parentDeckId", { unique: false });
       database.createObjectStore(STORE.notes, { keyPath: "id" }).createIndex("ankiGuid", "ankiGuid", { unique: false });
       const cards = database.createObjectStore(STORE.cards, { keyPath: "id" });
-      cards.createIndex("deckScan", ["deckId", "id"], { unique: true });
       cards.createIndex("noteId", "noteId", { unique: false });
       const variants = database.createObjectStore(STORE.variants, { keyPath: "id" });
       variants.createIndex("cardId", "cardId", { unique: false });
@@ -139,12 +145,10 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       database.createObjectStore(STORE.outbox, { keyPath: "id" }).createIndex("createdAt", ["createdAt", "id"], { unique: false });
       database.createObjectStore(STORE.syncMetadata, { keyPath: "key" });
       const catalog = database.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
-      catalog.createIndex("deckScan", ["deckId", "id"], { unique: true });
       catalog.createIndex("noteId", "noteId", { unique: false });
       catalog.createIndex("deckSort", ["deckId", "sortText", "id"], { unique: true });
       catalog.createIndex("deckDue", ["deckId", "dueSort", "id"], { unique: true });
       catalog.createIndex("deckReviewDue", ["deckId", "reviewable", "scheduleState", "dueSort", "id"], { unique: true });
-      catalog.createIndex("deckVariants", ["deckId", "hasActiveVariants", "id"], { unique: true });
       const residency = database.createObjectStore(STORE.bodyResidency, { keyPath: "id" });
       residency.createIndex("deckAccess", ["deckId", "lastAccessedAt", "id"], { unique: true });
       residency.createIndex("stateAccess", ["state", "lastAccessedAt", "id"], { unique: true });
@@ -155,7 +159,13 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Lokale Account-Datenbank konnte nicht geöffnet werden."));
+    request.onblocked = () => reject(new Error("Die lokale Datenbank ist in einem anderen CoRe-Tab noch offen. Schließe die anderen Tabs und lade die Seite neu."));
   });
+}
+
+/** Every row of a deck in the catalog index `deckSort`: `[deckId]` sorts before them and `[deckId, []]` after them. */
+export function deckCatalogRange(deckId: string) {
+  return IDBKeyRange.bound([deckId], [deckId, []]);
 }
 
 export function cardRecord(card: Card): StoredCard {

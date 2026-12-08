@@ -64,7 +64,8 @@ export function createReviewWrites({ database, enqueueWrite, stageMutations, stu
       }
       // Counted against the other answers of the day: before an answer is stored, after a take-back removed it.
       await studyOverview.countReviewInOverview(transaction, event, deck.id, takenBack ? -1 : 1);
-      cards.put(cardRecord(answered));
+      // Without a catalog row the card was deleted meanwhile, and a body alone would stay behind for good.
+      if (catalog) cards.put(cardRecord(answered));
       if (variant) transaction.objectStore(STORE.variants).put(variantRecord(variant, card.deckId));
       if (!takenBack) transaction.objectStore(STORE.reviewEvents).put(event);
       mutation.write(transaction);

@@ -1,0 +1,134 @@
+import { REVIEW_PERSIST_MEASURE } from "../src/appPerformance.ts";
+import { runCardBatch, type CardBatchAction } from "../src/cardBatchActions.ts";
+import { createBasicNote, createCoreDeck } from "../src/coreModel.ts";
+import type { Card, Deck, Note } from "../src/coreTypes.ts";
+import type { WorkspaceState } from "../src/coreWorkspace.ts";
+import type { CloudCatalogPage } from "../src/cloudRepository.ts";
+import { createIndexedDbCoreRepository } from "../src/indexedDbCoreRepository.ts";
+import { answerVariant } from "../src/reviewService.ts";
+import { catalogEntryFromCard } from "../src/workspaceReplica.ts";
+
+const CREATED_AT = "2026-08-19T00:00:00.000Z";
+const DECKS = 20;
+/** Rows per table in one delta page, as `pull_account_catalog_delta` sends them at its 500-change limit. */
+const PAGE_ROWS = 250;
+
+function workspace(cardCount: number) {
+  const notes: Note[] = [];
+  const cardsByDeck = new Map<string, Card[]>();
+  for (let index = 0; index < cardCount; index += 1) {
+    const deckId = `deck-${index % DECKS}`;
+    const created = createBasicNote(deckId, `Frage ${index} zur Hauptstadt von Land ${index % 197}`, `Antwort ${index}: Stadt ${index % 977}`, { createdAt: CREATED_AT });
+    const note: Note = { ...created.note, id: `note-${index}`, content: { ...created.note.content, tags: [`thema-${index % 40}`, `kapitel-${index % 7}`] } };
+    const reviewed = index % 3 !== 0;
+    const cards = created.cards.map((card): Card => ({
+      ...card,
+      id: `card-${index}`,
+      noteId: note.id,
+      study: reviewed
+        ? { ...card.study, state: "review", reps: 3, dueAt: new Date(Date.parse(CREATED_AT) + (index % 60) * 86_400_000).toISOString() }
+        : card.study,
+    }));
+    notes.push(note);
+    if (!cardsByDeck.has(deckId)) cardsByDeck.set(deckId, []);
+    cardsByDeck.get(deckId)!.push(...cards);
+  }
+  const decks: Deck[] = Array.from({ length: DECKS }, (_, index) => createCoreDeck({ id: `deck-${index}`, name: `Stapel ${index}`, source: "manual", cards: cardsByDeck.get(`deck-${index}`) ?? [] }));
+  const state: WorkspaceState = {
+    version: 6,
+    profile: { userId: "bench", uiPreferences: {} } as unknown as WorkspaceState["profile"],
+    decks,
+    notes,
+    updatedAt: CREATED_AT,
+  };
+  return state;
+}
+
+const elapsed = async (run: () => Promise<unknown>) => {
+  const started = performance.now();
+  await run();
+  return performance.now() - started;
+};
+
+/** The local share of a first sync: every catalog row and search text of the account, page by page. */
+async function measureCatalogPull(state: WorkspaceState) {
+  const notes = new Map(state.notes.map((note) => [note.id, note]));
+  const cards = state.decks.flatMap((deck) => deck.cards);
+  const empty: WorkspaceState = { ...state, notes: [], decks: state.decks.map((deck) => ({ ...deck, cards: [] })) };
+  const repository = await createIndexedDbCoreRepository({ userId: `pull-${crypto.randomUUID()}`, initialState: empty });
+  return elapsed(async () => {
+    for (let start = 0; start < cards.length; start += PAGE_ROWS) {
+      const slice = cards.slice(start, start + PAGE_ROWS);
+      const cursor = start + slice.length;
+      const pages: CloudCatalogPage[] = [
+        {
+          table: "card_catalog",
+          reset: start === 0,
+          cursor,
+          // Cloud rows carry every catalog field, but only the preview as search text (validateCardCatalogRows).
+          entities: slice.map((card) => {
+            const { searchFields: _searchFields, ...entry } = catalogEntryFromCard(card, notes.get(card.noteId)!);
+            return { ...entry, normalizedSearchText: entry.frontPreview.toLocaleLowerCase("de"), bodyRevision: 1, studyRevision: 1, dependencyRevision: 1, deletedAt: null };
+          }),
+        },
+        {
+          table: "note_search",
+          reset: false,
+          cursor,
+          entities: slice.map((card) => {
+            const entry = catalogEntryFromCard(card, notes.get(card.noteId)!);
+            return { noteId: card.noteId, searchText: entry.normalizedSearchText, searchFields: entry.searchFields ?? [], deletedAt: null };
+          }),
+        },
+      ];
+      await repository.applyCloudCatalogPages(pages);
+    }
+  });
+}
+
+async function measureBatches(state: WorkspaceState, selectionSize: number) {
+  const repository = await createIndexedDbCoreRepository({ userId: `batch-${crypto.randomUUID()}`, initialState: state });
+  const selection = state.decks[0].cards.slice(0, selectionSize).map((card) => card.id);
+  const dependencies = {
+    repository,
+    openCards: (ids: string[]) => repository.loadCardBodies(ids),
+    now: () => new Date().toISOString(),
+  };
+  const actions: Array<[string, CardBatchAction]> = [
+    ["Verschieben", { kind: "deck", deckId: "deck-1" }],
+    ["Schlagwort", { kind: "tags", add: ["markiert-bench"], remove: [] }],
+    ["Zurückstellen", { kind: "bury" }],
+  ];
+  const results: Record<string, number> = {};
+  for (const [label, action] of actions) {
+    results[label] = await elapsed(async () => {
+      await runCardBatch(dependencies, selection, action);
+      await repository.flush();
+    });
+  }
+  return { repository, results };
+}
+
+async function measureReviews(repository: Awaited<ReturnType<typeof createIndexedDbCoreRepository>>, state: WorkspaceState, count: number) {
+  const deck = state.decks[2];
+  const durations: number[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const result = answerVariant(deck, deck.cards[index].id, null, "good", { now: new Date().toISOString() });
+    repository.recordReview(result);
+    await repository.flush();
+    // The app keeps only the latest answer's measure.
+    durations.push(performance.getEntriesByName(REVIEW_PERSIST_MEASURE, "measure")[0].duration);
+  }
+  durations.sort((left, right) => left - right);
+  return durations[Math.max(0, Math.ceil(durations.length * 0.95) - 1)];
+}
+
+Object.assign(globalThis, {
+  async runLocalDataBenchmark({ cardCount, selectionSize, reviewCount }: { cardCount: number; selectionSize: number; reviewCount: number }) {
+    const state = workspace(cardCount);
+    const catalogPullMs = await measureCatalogPull(state);
+    const { repository, results } = await measureBatches(state, selectionSize);
+    const reviewPersistP95Ms = await measureReviews(repository, state, reviewCount);
+    return { catalogPullMs, batchMs: results, reviewPersistP95Ms };
+  },
+});

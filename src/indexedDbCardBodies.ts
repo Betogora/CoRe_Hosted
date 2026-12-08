@@ -22,6 +22,7 @@ import {
   variantRecord,
   hydrateCard,
   catalogRecordFor,
+  deckCatalogRange,
   residencyRecord,
   serializedBytes,
 } from "./indexedDbStore.ts";
@@ -300,7 +301,7 @@ export function createCardBodies(database: IDBDatabase, {
     },
     async getDeckBodyResidencySummary(deckId: string) {
       const transaction = database.transaction([STORE.cardCatalog, STORE.bodyResidency], "readonly");
-      const total = await requestResult(transaction.objectStore(STORE.cardCatalog).index("deckScan").count(IDBKeyRange.bound([deckId, ""], [deckId, "￿"])));
+      const total = await requestResult(transaction.objectStore(STORE.cardCatalog).index("deckSort").count(deckCatalogRange(deckId)));
       const residency = await requestResult<CardBodyResidencyRecord[]>(transaction.objectStore(STORE.bodyResidency).index("deckAccess").getAll(
         IDBKeyRange.bound([deckId, "", ""], [deckId, "￿", "￿"]),
       ));
