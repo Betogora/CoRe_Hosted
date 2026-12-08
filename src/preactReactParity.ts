@@ -6,6 +6,8 @@ type TextField = { value: string };
 
 const UNCONTROLLED_INPUT_TYPES = new Set(["checkbox", "radio", "file"]);
 const DISCRETE_EVENTS = ["beforeinput", "change", "click", "contextmenu", "copy", "cut", "dblclick", "drop", "focusin", "focusout", "input", "keydown", "keyup", "mousedown", "mouseup", "paste", "pointerdown", "pointerup", "popstate", "submit", "touchend", "touchstart"];
+/** Input the browser delivers as a task of its own, never in the middle of a render as focus events can be. */
+const DEVICE_EVENTS = new Set(["click", "contextmenu", "dblclick", "keydown", "keyup", "mousedown", "mouseup", "pointerdown", "pointerup", "touchend", "touchstart"]);
 /** Preact's own fallback when no frame comes, for example in a hidden tab. */
 const FRAME_TIMEOUT_MS = 35;
 
@@ -30,10 +32,11 @@ export function installReactParity(target: Pick<EventTarget, "addEventListener">
   /** Preact's flush while one waits for the next frame: Preact schedules again only once its queue has run empty. */
   let frameFlush: (() => void) | null = null;
   let flushQueued = false;
-  const markDiscrete = () => {
+  const markDiscrete = (event: Event) => {
     // As React does, effects still waiting for the frame run before the event reaches its listeners, so a listener an
-    // effect adds (a dialog's Escape) already hears a key pressed right after the render.
-    frameFlush?.();
+    // effect adds (a dialog's Escape) already hears a key pressed right after the render. A focus event that `focus()`
+    // raises during a render must not run them before Preact has set that render's refs.
+    if (event.isTrusted && DEVICE_EVENTS.has(event.type)) frameFlush?.();
     if (discrete) return;
     discrete = true;
     setTimeout(() => { discrete = false; });
