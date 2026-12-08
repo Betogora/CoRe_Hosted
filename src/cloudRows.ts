@@ -1,6 +1,7 @@
 import { noteTextIndex } from "./coreModel.ts";
 import type { Card, CardVariant, Deck, Note, ReviewEvent } from "./coreTypes.ts";
 import { nowIso, toArray, toJson, toObject, normalizeRevision, uniqueRowsById } from "./cloudQueries.ts";
+import { REVIEW_SNAPSHOT_FIELDS } from "./cloudRepositoryValidation.ts";
 
 function syncFields(entity: { revision?: unknown; deletedAt?: string | null; updatedByDeviceId?: string | null } = {}) {
   return {
@@ -121,12 +122,21 @@ export function reviewEventToCloudRow(event: ReviewEvent, userId: string, { devi
     rating: event.rating,
     answered_at: event.answeredAt ?? event.createdAt,
     response_time_ms: event.responseTimeMs ?? null,
-    scheduler_before: event.schedulerBefore ?? null,
-    scheduler_after: event.schedulerAfter ?? null,
+    ...reviewSnapshotColumns("before", event.schedulerBefore),
+    ...reviewSnapshotColumns("after", event.schedulerAfter),
     flags: toJson(event.flags, {}),
     created_at: event.createdAt ?? event.answeredAt,
     created_by_device_id: event.createdByDeviceId ?? deviceId,
   };
+}
+
+function reviewSnapshotColumns<Prefix extends "before" | "after">(prefix: Prefix, snapshot: unknown) {
+  const outer = toObject(snapshot);
+  const card = "card" in outer ? toObject(outer.card) : outer;
+  return Object.fromEntries(Object.entries(REVIEW_SNAPSHOT_FIELDS).map(([column, field]) => {
+    const value = card[field];
+    return [`${prefix}_${column}`, typeof value === "string" || (typeof value === "number" && Number.isFinite(value)) ? value : null];
+  })) as Record<`${Prefix}_${keyof typeof REVIEW_SNAPSHOT_FIELDS}`, string | number | null>;
 }
 
 export function noteTypeSourceToCloudRow(source: unknown, userId: string) {

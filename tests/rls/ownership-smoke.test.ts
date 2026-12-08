@@ -146,7 +146,7 @@ function createFixture(userId: any, prefix: string, marker: string) {
       deck_id: deckId,
       rating: "good",
       answered_at: new Date().toISOString(),
-      scheduler_before: { card: { state: "new" } },
+      before_state: "new",
     },
     media_files: {
       user_id: userId,
@@ -769,8 +769,9 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
           rating: "good",
           answered_at: answeredAt,
           response_time_ms: 750,
-          scheduler_before: { card: { state: "review", intervalDays: 12 } },
-          scheduler_after: { card: { state: "review" } },
+          before_state: "review",
+          before_interval_days: 12,
+          after_state: "review",
           flags: {},
           created_at: answeredAt,
         },
@@ -799,8 +800,10 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         assert.equal(replay.idempotent, true);
         assert.equal(replay.card.study_revision, first.card.study_revision);
         assert.equal(replay.event.id, first.event.id);
-        const persistedEvents = assertNoError(await clientA.from("review_events").select("id").eq("id", eventId), "atomare Reviewevents lesen");
-        assert.equal(persistedEvents.length, 1);
+        const persistedEvents = assertNoError(await clientA.from("review_events").select("id,before_state,before_interval_days,after_state,statistics_category").eq("id", eventId), "atomare Reviewevents lesen");
+        assert.deepEqual(persistedEvents, [{ id: eventId, before_state: "review", before_interval_days: 12, after_state: "review", statistics_category: "young" }]);
+        const legacy = await clientA.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: `${eventId}_legacy`, scheduler_before: { card: { state: "review" } } } });
+        assert.equal(legacy.error?.code, "22023", "ein Lernstand als jsonb eines alten Clients bleibt in dessen Outbox");
 
         const olderEventId = `${eventId}_older`;
         const olderAnsweredAt = "2099-07-11T07:00:00.000Z";
@@ -909,8 +912,8 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
           deck_id: fixtureA.decks.id,
           rating: "manual",
           answered_at: occurredAt,
-          scheduler_before: { card: { dueAt: before.due_at } },
-          scheduler_after: { card: { dueAt } },
+          before_due_at: before.due_at,
+          after_due_at: dueAt,
           flags: { kind: "manual_reschedule" },
           created_at: occurredAt,
         },
@@ -939,7 +942,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
           ...parameters,
           p_study: { ...beforeStudy, due_at: laterDueAt, reps: 2, last_reviewed_at: laterAt },
           p_card_updated_at: laterAt,
-          p_event: { ...parameters.p_event, id: laterEventId, rating: "good", answered_at: laterAt, created_at: laterAt, scheduler_after: { card: { dueAt: laterDueAt } } },
+          p_event: { ...parameters.p_event, id: laterEventId, rating: "good", answered_at: laterAt, created_at: laterAt, after_due_at: laterDueAt },
         }), "späteren Review schreiben");
         assert.equal(new Date(later.card.due_at).toISOString(), laterDueAt);
 

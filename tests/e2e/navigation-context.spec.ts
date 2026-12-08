@@ -675,7 +675,8 @@ test("[Vertrag: Lerninhalte] Tabs öffnen per URL; Entwürfe sind bei Tab-, Bere
   await page.goto(`${CONTENT_URL}summary`);
   await summaries.getByRole("button", { name: "Zusammenfassung „Geschützter Entwurf“ öffnen", exact: true }).click();
   await editor.fill("Ungespeichert");
-  expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
+  // An effect adds the guard, and a passive effect may run only with the next frame.
+  await expect.poll(() => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
   await tab("Mind Map").click(); await guard.getByRole("button", { name: "Verwerfen", exact: true }).click();
   await expect(page).toHaveURL(`${CONTENT_URL}mind-map`);
   await page.reload(); await expect(page.getByTestId("mindmap-canvas")).toBeVisible();

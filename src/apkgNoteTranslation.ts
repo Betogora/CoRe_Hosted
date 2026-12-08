@@ -809,7 +809,7 @@ function translateStudy(ankiCard: any, history: AnkiReviewHistoryEntry[], resetA
 }
 
 function reviewEvent(entry: AnkiReviewHistoryEntry, cardId: string): ImportReviewEvent {
-  const scheduler = (state: ReviewSchedulerState, days: number, minutes: number | null) => ({ card: { state, intervalDays: days, intervalMinutes: minutes, ease: entry.ease } });
+  const scheduler = (state: ReviewSchedulerState, days: number, minutes: number | null) => ({ card: { state, intervalDays: days, intervalMinutes: minutes } });
   return {
     id: stableContentHash({ source: "anki_revlog", reviewId: entry.reviewId, cardId: entry.cardId }, "review_anki"),
     cardId,
