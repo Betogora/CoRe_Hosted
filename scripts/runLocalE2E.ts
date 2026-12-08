@@ -1,3 +1,4 @@
+import { runPairedPerformance } from "./pairedPerformance.ts";
 import { spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
@@ -214,20 +215,8 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
     }
 
     if (runPerformance) {
-      console.log("Production-Build für die kontrollierte Startmessung erzeugen …");
-      if (!NPM_CLI_PATH) throw new Error("Der npm-CLI-Pfad fehlt für den Performance-Build.");
-      await runCommand(process.execPath, [NPM_CLI_PATH, "run", "build", "--", "--mode", "e2e"], {
-        env: testEnvironment,
-      });
       await stopOrphanedLocalViteServers();
-      console.log("Vier Startkontexte und den 4G-Preload mit je zehn gedrosselten Chromium-Läufen messen …");
-      await runCommand(process.execPath, [PLAYWRIGHT_CLI_PATH, "test", "--config=playwright.performance.config.ts"], {
-        env: testEnvironment,
-      });
-      console.log("100k-Karten-/1m-Review-Statistikbenchmark ausführen …");
-      await runCommand(process.execPath, [NPM_CLI_PATH, "run", "benchmark:statistics"], {
-        env: testEnvironment,
-      });
+      await runPairedPerformance(testEnvironment);
     } else if (runGoldenE2E || runBetaE2E || runFullE2E || affectedSupabaseSpecs.length) {
       console.log(runBetaE2E
         ? "Beta-Core-Verträge einschließlich Auth, Medien, Import und Konflikten ausführen …"

@@ -1,8 +1,6 @@
 name: Weekly Performance
 
 on:
-  schedule:
-    - cron: "17 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -11,9 +9,15 @@ permissions:
 jobs:
   performance:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+      CORE_PERF_VARIANTS: before,main
+      CORE_PERF_ROUNDS: "3"
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v7
@@ -27,19 +31,31 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
+      - name: Varianten auschecken
+        run: |
+          mkdir -p ../variants
+          for name in ${CORE_PERF_VARIANTS//,/ }; do
+            if [ "$name" = main ]; then ref=main; else ref=claude/exp-start-$name; fi
+            git fetch --no-tags --depth=1 origin "refs/heads/$ref:refs/remotes/origin/$ref"
+            git worktree add --detach "../variants/$name" "origin/$ref"
+            if cmp -s package-lock.json "../variants/$name/package-lock.json"; then
+              ln -s "$PWD/node_modules" "../variants/$name/node_modules"
+            else
+              (cd "../variants/$name" && npm ci --no-audit --no-fund)
+            fi
+          done
+
       - name: Chromium installieren
         run: npx playwright install --with-deps --only-shell chromium
 
-      - name: Wöchentliches Performance-Gate ausführen
-        run: npm run performance:measure:local
+      - name: Gepaarte Startmessung ausführen
+        run: npx tsx scripts/runLocalE2E.ts --gate=performance
 
       - name: Performanceartefakte hochladen
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: weekly-performance-${{ github.run_id }}
-          path: |
-            test-results/
-            playwright-report/
+          name: paired-performance-${{ github.run_id }}-${{ matrix.shard }}
+          path: test-results/paired/
           if-no-files-found: ignore
           retention-days: 14
