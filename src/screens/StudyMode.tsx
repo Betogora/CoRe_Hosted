@@ -29,7 +29,7 @@ import { useToast } from "../ui/feedbackUi.tsx";
 import { DAILY_REVIEW_PROGRESS_SEGMENTS, DailyReviewProgress } from "../ui/DailyReviewProgress.tsx";
 import { PomodoroPill } from "../ui/PomodoroPill.tsx";
 import { MOD_KEY, ShortcutsDialog } from "../ui/ShortcutsDialog.tsx";
-import { NoteCardContent, revealLabel, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
+import { NoteCardContent, noteCardKey, revealLabel, useNextNoteCard, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
 import { StudySettingsOverlay } from "../ui/StudySettingsOverlay.tsx";
 import { ActionButton, CloseButton, IconButton } from "../ui/actionUi.tsx";
 import { CoreTag } from "../ui/coreUi.tsx";
@@ -229,6 +229,11 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   }, [current?.sessionInfo.key, effectiveReviewSession.remainingInitialKeys, sessionDecks, sessionNotes]);
   useNoteCardPrefetch(upcomingCards);
   useNoteMediaPrefetch(upcomingCards.map(({ note }) => note.media), mediaStore);
+  // Usually the card after this one: when it comes next, rating only reveals its loaded frame.
+  const nextCard = useNextNoteCard(upcomingCards[0] ?? null);
+  const { urls: nextMediaUrls } = useNoteMediaUrls(nextCard?.note.media, mediaStore);
+  const presentedKey = presented ? noteCardKey(presented.note, presented.card) : null;
+  const nextKey = nextCard ? noteCardKey(nextCard.note, nextCard.card) : null;
 
   React.useEffect(() => {
     undoStackRef.current = [];
@@ -631,10 +636,11 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                   ) : null}
                   <div ref={cardContentRef} tabIndex={-1} role="group" aria-label={showAnswer ? "Antwort" : "Frage"} className="min-w-0 scroll-mb-28 scroll-mt-40 outline-none" data-testid="study-card-content">
                     {presented ? (
-                      <NoteCardContent note={presented.note} card={presented.card} mediaUrls={studyMediaUrls} revealed={showAnswer} onReveal={revealAnswer} />
+                      <NoteCardContent key={presentedKey} note={presented.note} card={presented.card} mediaUrls={studyMediaUrls} revealed={showAnswer} onReveal={revealAnswer} />
                     ) : (
                       <p className="core-body text-core-muted" role="status">Karteninhalt wird geladen …</p>
                     )}
+                    {nextCard && nextKey !== presentedKey ? <NoteCardContent key={nextKey} note={nextCard.note} card={nextCard.card} mediaUrls={nextMediaUrls} revealed={false} onReveal={revealAnswer} concealed /> : null}
                   </div>
                   {showAnswer ? (
                     isCurrentVariant && currentNote ? (

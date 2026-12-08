@@ -203,6 +203,38 @@ test("Bisheriger Kartenrahmen: Review, Inhaltsansicht und Vorschau bleiben bedie
   await expect(dialog).not.toBeVisible();
 });
 
+test("Lernsitzung: Die nächste Karte lädt verborgen vor und erscheint mit der Bewertung ohne neuen Rahmen", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=screens");
+  await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Produktansichten");
+  await page.getByRole("button", { name: "Lernsitzung öffnen", exact: true }).click();
+  const content = page.getByTestId("study-card-content");
+  const shown = content.locator('iframe[title="Frage"]');
+  const next = content.locator('iframe[title="Nächste Karte"]');
+  await expect(content).toBeFocused();
+  for (let step = 0; step < 3; step += 1) {
+    await expect(next).toHaveCount(1);
+    await expect(next).toBeHidden();
+    expect(await next.evaluate((frame) => Boolean(frame.closest("[inert][aria-hidden='true']")))).toBe(true);
+    await expect(content.locator("[data-note-card]")).toHaveCount(1);
+    await expect.poll(() => next.evaluate((frame: HTMLIFrameElement) => frame.contentDocument?.body?.textContent ?? "")).not.toBe("");
+    const nextText = await next.evaluate((frame: HTMLIFrameElement) => {
+      Object.assign(frame, { e2ePrepared: true });
+      frame.addEventListener("load", () => Object.assign(frame, { e2eReloaded: true }));
+      return frame.contentDocument!.body.textContent;
+    });
+    await page.keyboard.press("Space");
+    await page.keyboard.press("4");
+    await expect(content).toBeFocused();
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toBeVisible();
+    expect(await shown.evaluate((frame: HTMLIFrameElement & { e2ePrepared?: boolean; e2eReloaded?: boolean }) => [frame.e2ePrepared, frame.e2eReloaded, frame.contentDocument?.body.textContent])).toEqual([true, undefined, nextText]);
+  }
+  await expect(next).toHaveCount(0);
+  await page.keyboard.press("Space");
+  await page.keyboard.press("4");
+  await expect(page.getByRole("heading", { name: "Sitzung abgeschlossen", exact: true })).toBeFocused();
+});
+
 test("Kartenbausteine: Eintippen und Aufdecken bei 200 Prozent CSS-Zoom", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addStyleTag({ content: "body{zoom:2}" });
