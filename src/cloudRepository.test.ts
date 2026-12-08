@@ -20,6 +20,7 @@ import type { WorkspaceState } from "./coreWorkspace.ts";
 import {
   cardFromRow,
   noteFromRow,
+  reviewEventFromRow,
   validateAccountRows,
   validateOfflineManifestRows,
   validateRevisionAcknowledgements,
@@ -90,8 +91,34 @@ test("manuelle Neuplanung wird als normales Review-Ereignis serialisiert", () =>
   assert.equal(row.rating, "manual");
   assert.equal(row.card_id, card.id);
   assert.equal(row.deck_id, deck.id);
-  assert.deepEqual(row.scheduler_before, event.schedulerBefore);
-  assert.deepEqual(row.scheduler_after, event.schedulerAfter);
+  assert.equal(row.before_due_at, "2026-08-20T04:00:00.000Z");
+  assert.equal(row.after_due_at, "2026-08-24T04:00:00.000Z");
+  assert.equal(row.before_state, null);
+  const restored = reviewEventFromRow(validateAccountRows("review_events", [{ ...row, before_due_at: "2026-08-20T04:00:00+00:00" }])[0]);
+  assert.deepEqual(restored.schedulerBefore, { card: { dueAt: "2026-08-20T04:00:00.000Z" } });
+  assert.deepEqual(restored.schedulerAfter, { card: { dueAt: "2026-08-24T04:00:00.000Z" } });
+});
+
+test("Lernstände vor und nach einer Bewertung überstehen die typisierten Spalten", () => {
+  const { deck, card } = fixture();
+  const { event } = answerVariant(deck, card.id, null, "good", { now });
+  const roundTrip = (snapshots: Pick<ReviewEvent, "schedulerBefore" | "schedulerAfter">) => {
+    const restored = reviewEventFromRow(validateAccountRows("review_events", [reviewEventToCloudRow({ ...event, ...snapshots }, "user")])[0]);
+    return { schedulerBefore: restored.schedulerBefore, schedulerAfter: restored.schedulerAfter };
+  };
+  const setFields = (snapshot: unknown) => ({ card: Object.fromEntries(Object.entries((snapshot as { card: object }).card).filter(([, value]) => value != null)) });
+
+  assert.ok(Object.keys(setFields(event.schedulerBefore).card).length >= 8);
+  assert.deepEqual(roundTrip(event), { schedulerBefore: setFields(event.schedulerBefore), schedulerAfter: setFields(event.schedulerAfter) });
+  assert.deepEqual(roundTrip({
+    schedulerBefore: { card: { state: "review", intervalDays: 1, intervalMinutes: null } },
+    schedulerAfter: { card: { state: "learning", intervalDays: 0, intervalMinutes: 10 } },
+  }), {
+    schedulerBefore: { card: { state: "review", intervalDays: 1 } },
+    schedulerAfter: { card: { state: "learning", intervalDays: 0, intervalMinutes: 10 } },
+  });
+  assert.deepEqual(roundTrip({ schedulerBefore: null, schedulerAfter: null }), { schedulerBefore: null, schedulerAfter: null });
+  assert.throws(() => validateAccountRows("review_events", [{ ...reviewEventToCloudRow(event, "user"), before_state: "suspended" }]), /ungültiges Format/);
 });
 
 test("atomare Reviews senden nur den Lernstand und übernehmen studyRevision statt revision", async () => {

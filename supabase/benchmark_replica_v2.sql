@@ -138,7 +138,7 @@ insert into public.deck_study_summaries (
 
 insert into public.review_events (
   id, user_id, card_id, deck_id, rating,
-  answered_at, response_time_ms, scheduler_before, scheduler_after,
+  answered_at, response_time_ms, before_state, before_interval_days,
   statistics_day, statistics_hour, statistics_category, statistics_interval_days,
   created_at
 )
@@ -152,11 +152,8 @@ select
     - (((series_id - 1) % 365) || ' days')::interval
     - (((series_id - 1) % 86400) || ' seconds')::interval,
   1000 + (series_id % 4000),
-  pg_catalog.jsonb_build_object('card', pg_catalog.jsonb_build_object(
-    'state', case when series_id % 10 = 0 then 'learning' else 'review' end,
-    'intervalDays', greatest(1, series_id % 120)
-  )),
-  '{}'::jsonb,
+  case when series_id % 10 = 0 then 'learning' else 'review' end,
+  greatest(1, series_id % 120),
   (('2026-08-18T12:00:00Z'::timestamptz
     - (((series_id - 1) % 365) || ' days')::interval
     - (((series_id - 1) % 86400) || ' seconds')::interval
@@ -314,8 +311,8 @@ begin
         'rating', 'good',
         'answered_at', '2026-08-18T12:00:00Z',
         'response_time_ms', 1500,
-        'scheduler_before', '{"card":{"state":"new"}}'::jsonb,
-        'scheduler_after', '{"card":{"state":"learning"}}'::jsonb,
+        'before_state', 'new',
+        'after_state', 'learning',
         'flags', '{}'::jsonb,
         'created_at', '2026-08-18T12:00:00Z'
       ),

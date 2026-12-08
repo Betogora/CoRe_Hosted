@@ -894,7 +894,27 @@ export type Database = {
       }
       review_events: {
         Row: {
+          after_difficulty: number | null
+          after_due_at: string | null
+          after_interval_days: number | null
+          after_interval_minutes: number | null
+          after_lapses: number | null
+          after_last_reviewed_at: string | null
+          after_learning_step: number | null
+          after_reps: number | null
+          after_stability: number | null
+          after_state: string | null
           answered_at: string
+          before_difficulty: number | null
+          before_due_at: string | null
+          before_interval_days: number | null
+          before_interval_minutes: number | null
+          before_lapses: number | null
+          before_last_reviewed_at: string | null
+          before_learning_step: number | null
+          before_reps: number | null
+          before_stability: number | null
+          before_state: string | null
           card_id: string
           created_at: string
           created_by_device_id: string | null
@@ -904,8 +924,6 @@ export type Database = {
           rating: string
           response_time_ms: number | null
           retention_first: boolean
-          scheduler_after: Json | null
-          scheduler_before: Json | null
           statistics_category: string
           statistics_day: string
           statistics_hour: number
@@ -914,7 +932,27 @@ export type Database = {
           variant_id: string | null
         }
         Insert: {
+          after_difficulty?: number | null
+          after_due_at?: string | null
+          after_interval_days?: number | null
+          after_interval_minutes?: number | null
+          after_lapses?: number | null
+          after_last_reviewed_at?: string | null
+          after_learning_step?: number | null
+          after_reps?: number | null
+          after_stability?: number | null
+          after_state?: string | null
           answered_at: string
+          before_difficulty?: number | null
+          before_due_at?: string | null
+          before_interval_days?: number | null
+          before_interval_minutes?: number | null
+          before_lapses?: number | null
+          before_last_reviewed_at?: string | null
+          before_learning_step?: number | null
+          before_reps?: number | null
+          before_stability?: number | null
+          before_state?: string | null
           card_id: string
           created_at?: string
           created_by_device_id?: string | null
@@ -924,8 +962,6 @@ export type Database = {
           rating: string
           response_time_ms?: number | null
           retention_first?: boolean
-          scheduler_after?: Json | null
-          scheduler_before?: Json | null
           statistics_category?: string
           statistics_day?: string
           statistics_hour?: number
@@ -934,7 +970,27 @@ export type Database = {
           variant_id?: string | null
         }
         Update: {
+          after_difficulty?: number | null
+          after_due_at?: string | null
+          after_interval_days?: number | null
+          after_interval_minutes?: number | null
+          after_lapses?: number | null
+          after_last_reviewed_at?: string | null
+          after_learning_step?: number | null
+          after_reps?: number | null
+          after_stability?: number | null
+          after_state?: string | null
           answered_at?: string
+          before_difficulty?: number | null
+          before_due_at?: string | null
+          before_interval_days?: number | null
+          before_interval_minutes?: number | null
+          before_lapses?: number | null
+          before_last_reviewed_at?: string | null
+          before_learning_step?: number | null
+          before_reps?: number | null
+          before_stability?: number | null
+          before_state?: string | null
           card_id?: string
           created_at?: string
           created_by_device_id?: string | null
@@ -944,8 +1000,6 @@ export type Database = {
           rating?: string
           response_time_ms?: number | null
           retention_first?: boolean
-          scheduler_after?: Json | null
-          scheduler_before?: Json | null
           statistics_category?: string
           statistics_day?: string
           statistics_hour?: number
