@@ -28,14 +28,14 @@ test("runtime info normalizes only the version and ignores extra input fields", 
   }), { version: "0.2.0" });
 });
 
-test("the browser build resolves React, its DOM renderer, JSX runtimes and react-is to Preact", () => {
+test("the browser build resolves React, its DOM renderer and JSX runtimes to Preact", () => {
   const resolve = (specifier: string) => {
     const alias = PREACT_COMPAT_ALIASES.find(({ find }) => find.test(specifier));
     return alias ? specifier.replace(alias.find, alias.replacement) : specifier;
   };
   assert.deepEqual(
-    ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "react-is", "react-dom/server", "reactflow"].map(resolve),
-    ["preact/compat", "preact/compat", "preact/compat/client", "preact/compat/jsx-runtime", "preact/compat/jsx-dev-runtime", "preact/compat", "react-dom/server", "reactflow"],
+    ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "react-dom/server", "reactflow"].map(resolve),
+    ["preact/compat", "preact/compat", "preact/compat/client", "preact/compat/jsx-runtime", "preact/compat/jsx-dev-runtime", "react-dom/server", "reactflow"],
   );
 });
 

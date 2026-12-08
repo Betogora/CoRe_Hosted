@@ -7,15 +7,12 @@ import { FEATURE_CHUNKS_ELEMENT_ID } from "./src/appFeaturePreload.ts";
 
 const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
-/**
- * The browser runs React's API on `preact/compat` (about 50 KiB gzip less at start); Node scripts and tests keep React.
- * recharts recognizes fragments through `react-is`, which must therefore know Preact's elements.
- */
+/** The browser runs React's API on `preact/compat` (about 50 KiB gzip less at start); Node scripts and tests keep React. */
 export const PREACT_COMPAT_ALIASES = [
   { find: /^react-dom\/client$/, replacement: "preact/compat/client" },
   { find: /^react-dom$/, replacement: "preact/compat" },
   { find: /^react\/jsx(-dev)?-runtime$/, replacement: "preact/compat/jsx$1-runtime" },
-  { find: /^react(?:-is)?$/, replacement: "preact/compat" },
+  { find: /^react$/, replacement: "preact/compat" },
 ];
 
 export function manualChunkForModule(moduleId = "") {
