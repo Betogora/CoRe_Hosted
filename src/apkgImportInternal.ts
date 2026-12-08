@@ -35,7 +35,6 @@ export interface AnkiReviewHistoryEntry {
   beforeIntervalMinutes: number | null;
   afterIntervalDays: number;
   afterIntervalMinutes: number | null;
-  ease: number;
   /** A filtered-deck review without rescheduling (Anki's cram); it does not count for the memory state. */
   cram: boolean;
 }
@@ -106,7 +105,6 @@ export function normalizeAnkiReviewHistory(rows: unknown, { schedulerV1 = false 
       beforeIntervalMinutes: before.minutes,
       afterIntervalDays: after.days,
       afterIntervalMinutes: after.minutes,
-      ease: Number.isFinite(Number(row.factor)) && Number(row.factor) > 0 ? Number(row.factor) / 1000 : 2.5,
       cram: reviewType === 3 && Number(row.factor) === 0,
     });
   }

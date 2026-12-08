@@ -69,6 +69,35 @@ const syncRowSchema = {
   deleted_at: v.nullable(v.string()),
   updated_by_device_id: v.nullable(v.string()),
 };
+const reviewSnapshotColumnSchemas = {
+  state: v.picklist(["new", "learning", "review", "relearning"]),
+  due_at: v.string(),
+  interval_days: v.number(),
+  interval_minutes: v.number(),
+  stability: v.number(),
+  difficulty: v.number(),
+  reps: v.number(),
+  lapses: v.number(),
+  learning_step: v.number(),
+  last_reviewed_at: v.string(),
+};
+/** Field of `ReviewEvent.schedulerBefore/After.card` per column suffix of `review_events.before_*`/`after_*`. */
+export const REVIEW_SNAPSHOT_FIELDS: Record<keyof typeof reviewSnapshotColumnSchemas, string> = {
+  state: "state",
+  due_at: "dueAt",
+  interval_days: "intervalDays",
+  interval_minutes: "intervalMinutes",
+  stability: "stability",
+  difficulty: "difficulty",
+  reps: "reps",
+  lapses: "lapses",
+  learning_step: "learningStepIndex",
+  last_reviewed_at: "lastReviewedAt",
+};
+
+function reviewSnapshotColumnsSchema(prefix: "before" | "after") {
+  return Object.fromEntries(Object.entries(reviewSnapshotColumnSchemas).map(([column, schema]) => [`${prefix}_${column}`, v.nullable(schema)]));
+}
 
 const accountRowSchemas = {
   decks: v.looseObject({
@@ -137,8 +166,8 @@ const accountRowSchemas = {
     rating: v.picklist(["again", "hard", "good", "easy", "manual"]),
     answered_at: v.string(),
     response_time_ms: v.nullable(nonNegativeIntegerSchema),
-    scheduler_before: v.nullable(v.unknown()),
-    scheduler_after: v.nullable(v.unknown()),
+    ...reviewSnapshotColumnsSchema("before"),
+    ...reviewSnapshotColumnsSchema("after"),
     flags: jsonObjectSchema,
     created_at: v.string(),
     created_by_device_id: v.nullable(v.string()),
@@ -402,11 +431,20 @@ export function reviewEventFromRow(row: AccountRow): ReviewEvent {
     rating: row.rating as ReviewEvent["rating"],
     answeredAt: String(row.answered_at),
     responseTimeMs: (row.response_time_ms as number | null) ?? null,
-    schedulerBefore: row.scheduler_before ?? null,
-    schedulerAfter: row.scheduler_after ?? null,
+    schedulerBefore: reviewSnapshotFromRow(row, "before"),
+    schedulerAfter: reviewSnapshotFromRow(row, "after"),
     flags: row.flags as Record<string, unknown>,
     createdAt: String(row.created_at),
   };
+}
+
+function reviewSnapshotFromRow(row: AccountRow, prefix: "before" | "after") {
+  const card = Object.fromEntries(Object.entries(REVIEW_SNAPSHOT_FIELDS).flatMap(([column, field]) => {
+    const value = row[`${prefix}_${column}`];
+    if (value == null) return [];
+    return [[field, column.endsWith("_at") ? isoTimestamp(value) : value]];
+  }));
+  return Object.keys(card).length ? { card } : null;
 }
 
 const accountTagRowSchema = v.object({ tag: v.string(), note_count: nonNegativeIntegerSchema, imported_count: nonNegativeIntegerSchema });
