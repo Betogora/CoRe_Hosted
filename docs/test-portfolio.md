@@ -12,7 +12,7 @@ Laufzeiten bei jedem Lauf selbst.
 | --- | --- | --- | --- |
 | Pull Request, Push auf `main`, manuell | GitHub `ci.yml`, Job `quality` | `npm run gate:push` | ja, Pflicht-Check für `main` |
 | wie oben | GitHub `ci.yml`, Job `catalog-e2e` | `npm run test:e2e:catalog` | ja, Pflicht-Check für `main` |
-| Pull Request | GitHub `ci.yml`, vier Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
+| Pull Request | GitHub `ci.yml`, sechs Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
 | jedes Vercel-Deployment | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
 | täglich 02:17 UTC, veröffentlichtes Release, manuell | GitHub `nightly-core.yml` | `npm run gate:nightly` | ja |
 | montags 04:17 UTC, manuell | GitHub `weekly-performance.yml` | `npm run performance:measure:local` | ja |
@@ -47,7 +47,7 @@ Ubuntu-Mirror ihre Downloads bis zu zwölf Minuten hängen ließ.
   der Merge-Basis mit `origin/main`, auch uncommittet (`scripts/affectedE2ESpecs.ts`),
   und läuft als PR-Job `affected-e2e`; lokal dient er der Fehlersuche.
   Katalogflows laufen dort nicht, sie prüft der Job `catalog-e2e` vollständig.
-  In CI teilt `CORE_E2E_SHARD` die Auswahl auf vier Jobs mit festen
+  In CI teilt `CORE_E2E_SHARD` die Auswahl auf sechs Jobs mit festen
   Spec-Listen (`SUPABASE_SHARDS`, nach den Testdauer-Artefakten verteilt); RLS,
   Schema-, Typprüfung und Beta-Artefakt laufen im ersten. In CI startet Supabase
   mit `--supabase-only` schon während der Chromium-Installation und wird am Ende
@@ -286,8 +286,8 @@ getrennt mit realer SMTP-Zustellung abgenommen.
 - **Linux rendert Text breiter:** Chromium in CI rundet Glyphenbreiten auf ganze Pixel (ein Datum ist dort etwa 80 statt 76,5 px breit). Spaltenbreiten nicht auf ein unter Windows gemessenes Textmaß festlegen, sondern Reserve lassen oder die gerenderte Breite messen; enge Spalten vor dem Push mit `letter-spacing: 0.35px` auf `body *` simulieren.
 - **Toast über dem Dialog-Kreuz:** Der Toast steht bewusst oben rechts über dem Schließen-Kreuz offener Dialoge und pausiert dort mit Rückgängig. Hängt ein Klick auf „Schließen“, im Call-Log nach einem abfangenden Toast suchen und den Dialog per `Escape` schließen.
 - **Supabase-Specs nur mit einem Worker:** `playwright.config.ts` setzt `workers: 1`, weil alle Flows ein Konto teilen; `--workers=2` erzeugt Dutzende Scheinfehler.
-- **Lokal unter Windows:** „Die Marke der Kommandoleiste folgt dem aktiven Ziel …“ in `navigation-context.spec.ts` scheitert mit `[0, -0]` statt `[0, 0]`, auch auf unverändertem `main`; in CI grün.
-- **Einzelne Flakes:** „Freie Text- und Markerfarben …“ in `mindmaps.spec.ts` verliert gelegentlich die Auswahl; `navigation-context.spec.ts` 795 und der Multiple-Choice-Lebenszyklus in `card-lifecycle.spec.ts` scheitern selten, auch auf `main`. Erst den Screenshot im Artefakt prüfen, dann den Job neu starten; erst bei Wiederholung untersuchen.
+- **Lokal unter Windows:** „Die Marke der Kommandoleiste folgt dem aktiven Ziel …“ in `app-navigation.spec.ts` scheitert mit `[0, -0]` statt `[0, 0]`, auch auf unverändertem `main`; in CI grün.
+- **Einzelne Flakes:** „Freie Text- und Markerfarben …“ in `mindmaps.spec.ts` verliert gelegentlich die Auswahl; die Insel mit klebendem Tabellenkopf in `app-navigation.spec.ts`, und der Multiple-Choice-Lebenszyklus in `card-lifecycle.spec.ts` scheitern selten, auch auf `main`; „Heute“ in `exam-planning.spec.ts` (Element nicht stabil) bisher nur auf PR-Branches. Erst den Screenshot im Artefakt prüfen, dann den Job neu starten; erst bei Wiederholung untersuchen.
 
 ## Pflegevertrag
 
