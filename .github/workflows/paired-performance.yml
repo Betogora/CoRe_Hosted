@@ -1,0 +1,99 @@
+name: Paired Performance
+
+on:
+  workflow_dispatch:
+    inputs:
+      vergleich:
+        description: Branch oder voller Commit-SHA, der gegen die Basis gemessen wird
+        required: true
+      basis:
+        description: Branch oder voller Commit-SHA der Basis
+        default: main
+      runden:
+        description: Runden je Runner (eine Runde misst jedes Szenario zehnmal je Variante)
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: true
+      matrix:
+        runner: [1, 2]
+    env:
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+      CORE_PERF_ROUNDS: ${{ inputs.runden }}
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v7
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Basis und Vergleich auschecken
+        env:
+          BASIS: ${{ inputs.basis }}
+          VERGLEICH: ${{ inputs.vergleich }}
+        run: |
+          for pair in "basis=$BASIS" "vergleich=$VERGLEICH"; do
+            name=${pair%%=*}
+            git fetch --no-tags --depth=1 origin "${pair#*=}"
+            git worktree add --detach "../variants/$name" FETCH_HEAD
+            (cd "../variants/$name" && npm ci --no-audit --no-fund)
+          done
+
+      - name: Chromium installieren
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Abwechselnd messen
+        run: npx tsx scripts/runLocalE2E.ts --gate=paired-performance
+
+      - name: Messwerte hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: paired-performance-${{ github.run_id }}-${{ matrix.runner }}
+          path: test-results/paired/
+          retention-days: 30
+
+  summary:
+    needs: measure
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v7
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Messwerte laden
+        uses: actions/download-artifact@v8
+        with:
+          pattern: paired-performance-${{ github.run_id }}-*
+          path: paired
+
+      - name: Vorher/Nachher-Tabelle schreiben
+        env:
+          BASIS: ${{ inputs.basis }}
+          VERGLEICH: ${{ inputs.vergleich }}
+        run: |
+          {
+            echo "## Gepaarte Startmessung: $VERGLEICH gegen $BASIS"
+            echo
+            npx tsx scripts/pairedPerformance.ts paired
+          } >> "$GITHUB_STEP_SUMMARY"

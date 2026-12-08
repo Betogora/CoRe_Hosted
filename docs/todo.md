@@ -113,19 +113,12 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
 Verhalten und Optik bleiben gleich. Jedes Paket misst zuerst und übernimmt
 nur, was seine Messgröße verbessert, ohne ein Gate aus
 [`test-portfolio.md`](test-portfolio.md#performance-gates) zu verschlechtern.
-Reihenfolge: H1 vor H3 und dem Compiler in H4 (Budget), H2 vor H3 (kein
+Jedes Paket schließt mit einer Tabelle seiner Messgrößen vorher und nachher
+im Pull Request, für den Start aus `paired-performance.yml`.
+Reihenfolge: H2 vor H3 (kein
 Umzug von Code, der neu entsteht); H5–H7 unabhängig, H6 vor dem ersten
 externen Release, solange der Cutover ohne Migrationskette geht.
 
-- [ ] **H1 – Start, Rest:** Start aus der gespeicherten Sitzung, ohne
-      auf den Token-Refresh zu warten (auth-js wartet bei weniger als 90 s
-      Restlaufzeit auf `POST /token`, nach über einer Stunde Pause also fast
-      jeden Start); Brotli 11 vorkomprimiert, falls
-      Vercel es ausliefert (heute ist Vercels Brotli größer als gzip -9);
-      gepaarte Startmessung als Werkzeug (Varianten abwechselnd auf einem
-      Runner, mindestens 20 Läufe), weil getrennte Läufe zwischen Runnern
-      bis 45 % streuen. Nachweis: gepaarter Median und p75 je Szenario
-      besser als main.
 - [ ] **H2 – Lokale Datenhaltung:** Login bis vollständiger Katalog bei
       50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s
       (lokaler Anteil der ersten Synchronisation großer Konten). Messbank in

@@ -27,21 +27,45 @@ function afterNextFrame(callback: () => void) {
  */
 export function installReactParity(target: Pick<EventTarget, "addEventListener">) {
   let discrete = false;
+  /** Preact's flush while one waits for the next frame: Preact schedules again only once its queue has run empty. */
+  let frameFlush: (() => void) | null = null;
+  let flushQueued = false;
   const markDiscrete = () => {
     if (discrete) return;
     discrete = true;
     setTimeout(() => { discrete = false; });
   };
+  // Effects that the event's effects cause run in the same task too: React runs them in a task right after, Preact
+  // only after the next frame, which let a key pressed meanwhile meet the old focus.
+  const flushAfterRender = (flush: () => void) => {
+    if (flushQueued) return;
+    flushQueued = true;
+    queueMicrotask(() => {
+      flushQueued = false;
+      flush();
+    });
+  };
   for (const type of DISCRETE_EVENTS) target.addEventListener(type, markDiscrete, true);
-  options.requestAnimationFrame = (flush) => (discrete ? queueMicrotask(flush) : afterNextFrame(flush));
+  options.requestAnimationFrame = (flush) => {
+    if (discrete) {
+      flushAfterRender(flush);
+      return;
+    }
+    frameFlush = flush;
+    afterNextFrame(() => {
+      frameFlush = null;
+      flush();
+    });
+  };
 
-  const renderedValues = new WeakMap<object, unknown>();
+  const renderedValues = new WeakMap<object, { value: unknown; number: boolean }>();
   const previousDiffed = options.diffed;
   options.diffed = (vnode) => {
+    if (discrete && frameFlush) flushAfterRender(frameFlush);
     const { type, props, __e: element } = vnode as unknown as RenderedVNode;
     if ((type === "input" && !UNCONTROLLED_INPUT_TYPES.has(String(props.type))) || type === "textarea") {
       if (props.value == null) renderedValues.delete(element as object);
-      else renderedValues.set(element as object, props.value);
+      else renderedValues.set(element as object, { value: props.value, number: props.type === "number" });
     }
     previousDiffed?.(vnode);
   };
@@ -50,9 +74,12 @@ export function installReactParity(target: Pick<EventTarget, "addEventListener">
     if (!field || !renderedValues.has(field)) return;
     // Queued after the handler's state update, whose render Preact also runs in a microtask.
     queueMicrotask(() => {
-      const value = renderedValues.get(field);
-      // Loose like React, so a number field keeps "1." for the rendered 1.
-      if (value != null && field.value != value) field.value = String(value);
+      const rendered = renderedValues.get(field);
+      if (!rendered) return;
+      const { value, number } = rendered;
+      // As in React: a number field compares loosely, so it keeps "1." for the rendered 1, but an empty field shows 0.
+      const differs = number ? (value === 0 && field.value === "") || field.value != value : field.value !== String(value);
+      if (differs) field.value = String(value);
     });
   };
   target.addEventListener("input", restore);

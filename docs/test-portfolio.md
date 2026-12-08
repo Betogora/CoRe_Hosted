@@ -16,6 +16,7 @@ Laufzeiten bei jedem Lauf selbst.
 | jedes Vercel-Deployment | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
 | täglich 02:17 UTC, veröffentlichtes Release, manuell | GitHub `nightly-core.yml` | `npm run gate:nightly` | ja |
 | montags 04:17 UTC, manuell | GitHub `weekly-performance.yml` | `npm run performance:measure:local` | ja |
+| manuell | GitHub `paired-performance.yml` | `tsx scripts/runLocalE2E.ts --gate=paired-performance` | nein, Messung |
 
 Commits und Pushes führen lokal nichts automatisch aus, weil ein gemischter
 Worktree Änderungen außerhalb des Commits enthalten kann. Ein neuer Push in einen
@@ -160,7 +161,8 @@ Geprüft werden sie so:
   je Lazy-Feature) bei jedem `gate:push`.
 - `npm run performance:measure:local` startet lokales Supabase, baut die
   E2E-Production-App und misst je zehn gedrosselte Läufe (Chromium, etwa 1,6 Mbit/s,
-  150 ms RTT, vierfache CPU-Verlangsamung) für wiederkehrenden Browser, frischen
+  150 ms RTT, vierfache CPU-Verlangsamung) für wiederkehrenden Browser (auch mit
+  abgelaufenem Access-Token), frischen
   Kontext, persistenten Kontext ohne Service Worker, Offline-Kaltstart und einen
   kontrollierten 4G-Preload (nur Herunterladen; gemessen werden lange Tasks in
   seinem Zeitfenster). Im selben Lauf misst er den Statistikpfad mit
@@ -177,6 +179,12 @@ Geprüft werden sie so:
   streut die lokale Messung stark (2026-11-11: Preload-Task lokal 96 ms, im
   Workflow 52 ms; neues Gerät 3,6 statt 2,6 s) und taugt dort nur zur
   Aufschlüsselung der Zeitanteile.
+- Vorher/nachher misst `paired-performance.yml` (`gh workflow run
+  paired-performance.yml -f vergleich=<branch>`, Basis `main`, etwa 90 Minuten):
+  Auf zwei Runnern wechseln sich beide Builds je Runde ab, denn getrennte Läufe
+  streuen zwischen Runnern bis 45 %. Die Zusammenfassung des Laufs zeigt je
+  Szenario Median und p75 vorher und nachher und die Änderung gegen die Basis
+  desselben Runners; „uneinheitlich“ heißt, die Runner widersprechen sich.
 - Ein rotes Gate bleibt rot; ein fehlendes oder nur technisch erzeugtes Artefakt
   ist kein Freigabenachweis. Feld-p75/p95 und die vollständige 100k-Browserjourney
   misst der Lauf nicht.
