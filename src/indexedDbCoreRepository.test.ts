@@ -89,6 +89,41 @@ test("liest Karten deterministisch aus dem neuen leeren Namespace", async () => 
   repository.close();
 });
 
+test("eine Replica aus Version 3 behält Katalog und Abgleichstand und verliert nur den Variantenindex", async () => {
+  const userId = randomUUID();
+  const replicaStatus = { key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 42 } };
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, 3);
+    request.onupgradeneeded = () => {
+      const catalog = request.result.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
+      for (const name of ["deckSort", "deckDue", "deckVariants"]) catalog.createIndex(name, ["deckId", name, "id"], { unique: true });
+      catalog.put({ id: "card-0", deckId: "deck-idb", deckSort: "a", deckDue: "b", deckVariants: 0 });
+      request.result.createObjectStore(STORE.syncMetadata, { keyPath: "key" }).put(replicaStatus);
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
+
+  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+  const transaction = database.transaction([STORE.cardCatalog, STORE.syncMetadata], "readonly");
+  const catalog = transaction.objectStore(STORE.cardCatalog);
+  assert.deepEqual([...catalog.indexNames], ["deckDue", "deckSort"]);
+  assert.equal(await new Promise((resolve) => { const request = catalog.count(); request.onsuccess = () => resolve(request.result); }), 1);
+  assert.deepEqual(await new Promise((resolve) => { const request = transaction.objectStore(STORE.syncMetadata).get("replicaStatus"); request.onsuccess = () => resolve(request.result); }), replicaStatus);
+  database.close();
+});
+
+test("eine offene Replica gibt einem neueren Build in einem anderen Tab das Upgrade frei", async () => {
+  const userId = randomUUID();
+  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+  const upgraded = await new Promise<string>((resolve) => {
+    const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, database.version + 1);
+    request.onblocked = () => resolve("blockiert");
+    request.onsuccess = () => { request.result.close(); resolve("geöffnet"); };
+  });
+  assert.equal(upgraded, "geöffnet");
+});
+
 test("liefert nach abgeschlossenem Katalogabgleich die aktuellen Tageszähler", async () => {
   const repository = await openRepository(workspaceState(3));
   await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 0 }]);
@@ -925,6 +960,7 @@ test("ein Upgrade der lokalen Datenbank legt den Suchtext-Speicher an und lädt 
       const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, version);
       request.onupgradeneeded = () => {
         if (version === 2) request.result.createObjectStore("noteSearch", { keyPath: "noteId" });
+        request.result.createObjectStore("cardCatalog", { keyPath: "id" }).createIndex("deckVariants", ["deckId", "hasActiveVariants", "id"], { unique: true });
         request.result.createObjectStore("syncMetadata", { keyPath: "key" }).put({ key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 7 } });
       };
       request.onsuccess = () => { request.result.close(); resolve(); };

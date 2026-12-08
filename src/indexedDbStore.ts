@@ -13,8 +13,7 @@ import {
   type ReplicaStatus,
 } from "./workspaceReplica.ts";
 
-// No upgrade path: a new version starts a fresh database.
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 
 const DATABASE_PREFIX = "core.workspace.entities.v5.";
 
@@ -112,12 +111,17 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
         // replica pulls its whole catalog again from cursor 0: an older client may already have taken the rows the
         // migration changed and dropped their new columns. Until then searches stay in the cloud.
         if (event.oldVersion < 2) database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
-        const metadata = request.transaction!.objectStore(STORE.syncMetadata);
-        const read = metadata.get("replicaStatus");
-        read.onsuccess = () => {
-          const row = read.result as { key: string; value?: { catalogCompleteness?: string; catalogCursor?: number } } | undefined;
-          if (row?.value) metadata.put({ ...row, value: { ...row.value, catalogCompleteness: "partial", catalogCursor: 0 } });
-        };
+        if (event.oldVersion < 3) {
+          const metadata = request.transaction!.objectStore(STORE.syncMetadata);
+          const read = metadata.get("replicaStatus");
+          read.onsuccess = () => {
+            const row = read.result as { key: string; value?: { catalogCompleteness?: string; catalogCursor?: number } } | undefined;
+            if (row?.value) metadata.put({ ...row, value: { ...row.value, catalogCompleteness: "partial", catalogCursor: 0 } });
+          };
+        }
+        // Version 4: every catalog write paid for an index that only served the order by variants, which the search
+        // index has; without it a catalog write takes a third of the time in Chromium.
+        request.transaction!.objectStore(STORE.cardCatalog).deleteIndex("deckVariants");
         return;
       }
       database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
@@ -144,7 +148,6 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       catalog.createIndex("deckSort", ["deckId", "sortText", "id"], { unique: true });
       catalog.createIndex("deckDue", ["deckId", "dueSort", "id"], { unique: true });
       catalog.createIndex("deckReviewDue", ["deckId", "reviewable", "scheduleState", "dueSort", "id"], { unique: true });
-      catalog.createIndex("deckVariants", ["deckId", "hasActiveVariants", "id"], { unique: true });
       const residency = database.createObjectStore(STORE.bodyResidency, { keyPath: "id" });
       residency.createIndex("deckAccess", ["deckId", "lastAccessedAt", "id"], { unique: true });
       residency.createIndex("stateAccess", ["state", "lastAccessedAt", "id"], { unique: true });
@@ -153,8 +156,13 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       database.createObjectStore(STORE.statisticsSnapshots, { keyPath: "id" });
       database.createObjectStore(STORE.deckStudySummaries, { keyPath: "deckId" });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      // A newer build in another tab waits for this connection before it can upgrade.
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
     request.onerror = () => reject(request.error ?? new Error("Lokale Account-Datenbank konnte nicht geöffnet werden."));
+    request.onblocked = () => reject(new Error("Die lokale Datenbank ist in einem anderen CoRe-Tab noch offen. Schließe die anderen Tabs und lade die Seite neu."));
   });
 }
 

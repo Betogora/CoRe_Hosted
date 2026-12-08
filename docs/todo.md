@@ -67,8 +67,8 @@ neuen Code.
       Browser landet.
 - [ ] **Erste Synchronisation großer Konten:** Der lokale Schreibpfad für
       50.000 Karten sank von 570 auf rund 80 bis 110 s (isoliert in Chromium,
-      ohne Netz); Validierung kostet etwa 1 s, der Rest ist IndexedDB mit
-      sechs Katalogindizes. Offen: Gesamtdauer gegen den echten Server messen
+      ohne Netz); Validierung kostet etwa 1 s, der Rest ist IndexedDB
+      (H2). Offen: Gesamtdauer gegen den echten Server messen
       und den Zielwert festlegen (Vorschlag: höchstens 2 Minuten). Nachweis:
       Messung mit 50.000 Karten vom Login bis zum vollständigen Katalog.
 
@@ -120,16 +120,19 @@ Umzug von Code, der neu entsteht); H5–H7 unabhängig, H6 vor dem ersten
 externen Release, solange der Cutover ohne Migrationskette geht.
 
 - [ ] **H2 – Lokale Datenhaltung:** Login bis vollständiger Katalog bei
-      50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s
-      (lokaler Anteil der ersten Synchronisation großer Konten). Messbank in
-      echtem Chromium-IndexedDB neu bauen; weniger Indizes allein reichen
-      für Massenaktionen nicht (auch ohne Index über 1 s).
-      Hebel: Katalogindizes 6 → 3 (`deckSort` und `deckVariants` liest nur die
-      lokale Suche, `deckReviewDue` nur die Stapelzählung), Katalog in Blöcken
-      je Stapel samt Gegenprobe Bewertung, ein Outbox-Eintrag je
-      Massenaktion, Katalogzeilen nur bei geänderten Feldern, größere und
-      parallele Seiten beim Erstabgleich; SQLite-WASM auf OPFS als
-      Vergleichsmessung. „Review lokal gespeichert“ p95 bleibt ≤ 77 ms.
+      50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s,
+      „Review lokal gespeichert“ p95 ≤ 77 ms; gemessen mit
+      `npm run benchmark:local-data`. Stand nach Katalogindizes 6 → 5
+      (`deckVariants`): Katalog 67–86 s, Massenaktionen 4,6–9 s, Review
+      p95 3–24 ms (vorher 66–154 s, 6,6–14 s, 64–252 ms).
+      Jede Katalogseite wird mit dem Bestand teurer (erstes Zehntel 1,2 s,
+      letztes 7 s); Lesezugriffe, `durability`, kleinere Seiten und der
+      doppelte Suchtext (−9 %) erklären das nicht. Überschreiben kostet
+      1–3 ms je Datensatz gegen 0,2 ms beim Einfügen, eine Massenaktion
+      überschreibt je Karte drei. `deckSort` (Liste vor dem Suchindex) und
+      `deckReviewDue` (Stapelzählung) bleiben. Nächste Hebel: Katalog in
+      Blöcken je Stapel samt Gegenprobe Bewertung, SQLite-WASM auf OPFS als
+      Vergleich, ein Outbox-Eintrag je Massenaktion.
 - [ ] **H3 – Datenarbeit im Worker:** längster Hauptthread-Task bei Sync,
       Import und Suche höchstens 50 ms bei vierfacher CPU-Drossel. Stufen:
       APKG-Worker schreibt selbst in IndexedDB; Sync mit Validierung und
