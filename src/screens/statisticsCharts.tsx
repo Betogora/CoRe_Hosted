@@ -212,13 +212,13 @@ function useChartInteraction(count: number, locate: (pointer: ChartPoint) => Int
     onFocus: () => setKeyboard((current) => (current.active || current.index !== null ? current : { index: 0, active: true })),
     onBlur: () => setKeyboard((current) => (current.active ? { ...current, active: false } : current)),
     onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+      // The index can outlive a switch to a shorter period; then nothing is selected.
       if (event.key === "Enter") {
-        setKeyboard((current) => (current.index === null ? current : { ...current, active: !current.active }));
+        setKeyboard((current) => (current.index === null || current.index >= count ? current : { ...current, active: !current.active }));
       } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         const step = event.key === "ArrowRight" ? 1 : -1;
         setKeyboard((current) => {
-          // The index can outlive a switch to a shorter period.
-          const index = current.index === null ? (step > 0 ? 0 : count - 1) : Math.min(current.index, count) + step;
+          const index = current.index === null || current.index >= count ? (step > 0 ? 0 : count - 1) : current.index + step;
           return index < 0 || index >= count ? current : { index, active: true };
         });
       }
@@ -258,7 +258,7 @@ export function CartesianChart(props: CartesianChartProps) {
     ? props.legendOrder.flatMap((key) => series.filter((item) => item.key === key))
     : [...series].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return (
-    <div className={props.className} aria-label={props.ariaLabel}>
+    <div className={props.className}>
       <div ref={frameRef} className="h-72 w-full">
         <div style={{ width: 0, height: 0, overflow: "visible" }}>
           {size ? <CartesianSurface {...props} size={size} /> : null}
@@ -356,7 +356,7 @@ function CartesianSurface(props: CartesianChartProps & { size: { width: number; 
   const dot = interaction && curve && geometry.curve ? geometry.curve.points[interaction.index] : undefined;
 
   return (
-    <div role="application" tabIndex={0} style={{ position: "relative", cursor: "default", width: size.width, height: size.height }} {...handlers}>
+    <div role="application" aria-label={props.ariaLabel} tabIndex={0} style={{ position: "relative", cursor: "default", width: size.width, height: size.height }} {...handlers}>
       <ChartTooltip interaction={interaction} payload={payload} viewBox={plot}>
         {props.tooltip({ active: interaction !== null, payload, label: interaction ? String(data[interaction.index].label) : undefined })}
       </ChartTooltip>
@@ -387,15 +387,15 @@ export function DonutChart({ ariaLabel, className, rows, tooltip }: DonutChartPr
   const frameRef = React.useRef<HTMLDivElement>(null);
   const size = useElementSize(frameRef);
   return (
-    <div ref={frameRef} className={className} aria-label={ariaLabel}>
+    <div ref={frameRef} className={className}>
       <div style={{ width: 0, height: 0, overflow: "visible" }}>
-        {size ? <DonutSurface rows={rows} tooltip={tooltip} size={size} /> : null}
+        {size ? <DonutSurface ariaLabel={ariaLabel} rows={rows} tooltip={tooltip} size={size} /> : null}
       </div>
     </div>
   );
 }
 
-function DonutSurface({ rows, tooltip, size }: Pick<DonutChartProps, "rows" | "tooltip"> & { size: { width: number; height: number } }) {
+function DonutSurface({ ariaLabel, rows, tooltip, size }: Pick<DonutChartProps, "ariaLabel" | "rows" | "tooltip"> & { size: { width: number; height: number } }) {
   const box = React.useMemo(() => ({ left: DONUT_MARGIN, top: DONUT_MARGIN, width: size.width - 2 * DONUT_MARGIN, height: size.height - 2 * DONUT_MARGIN }), [size]);
   const sectors = React.useMemo(() => pieSectors(rows.map((row) => row.value), box), [rows, box]);
   const [hovered, setHovered] = React.useState<number | null>(null);
@@ -413,6 +413,7 @@ function DonutSurface({ rows, tooltip, size }: Pick<DonutChartProps, "rows" | "t
   return (
     <div
       role="application"
+      aria-label={ariaLabel}
       tabIndex={0}
       style={{ position: "relative", cursor: "default", width: size.width, height: size.height }}
       onFocus={handlers.onFocus}
