@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { prepareTextReplace, runCardBatch, type CardBatchDependencies } from "./cardBatchActions.ts";
-import { createBasicNote, createCoreDeck } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck } from "./coreModel.ts";
 import type { Card, Note } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
@@ -61,12 +61,14 @@ test("eine Massenaktion schreibt Karten, Katalog und Outbox gemeinsam und ist r�
 
 test("Löschen entfernt die Inhalte samt Geschwistern; Rückgängig stellt alle wieder her (KV4)", async () => {
   const { repository, dependencies, forward } = await setup(2);
+  await repository.updateCard(forward[0], (card) => addCardVariant(card, { front: "Anders gefragt", back: "Antwort 0" }, NOW));
   const result = await runCardBatch(dependencies, [forward[0]], { kind: "delete" });
   assert.equal(result.changedCount, 1);
   assert.equal(await repository.loadCardBody("card-0-reverse"), null);
   assert.deepEqual(await result.undo(), { restoredCount: 2, skippedCount: 0 });
   assert.ok(await repository.loadCardBody("card-0-reverse"));
   assert.ok((await repository.listCatalogPage("deck-b")).items.some((entry) => entry.id === "card-0-reverse"));
+  assert.equal((await repository.loadCardBody(forward[0]))?.card.variants.length, 1, "die Varianten kehren mit der Karte zurück");
 });
 
 test("Lernstandsaktionen laufen als manuelle Ereignisse; Rückgängig überspringt zwischenzeitlich geänderte Karten (KV4)", async () => {

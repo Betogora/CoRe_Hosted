@@ -213,7 +213,8 @@ export interface NoteGraphCardWrite {
   catalog: StoredCardCatalog | null;
 }
 
-const keepsVariants = (previous: Card | undefined, card: Card) => !card.deletedAt && previous?.variants === card.variants && previous.deckId === card.deckId;
+// A deleted card's variants left the store, so a restored one writes them again.
+const keepsVariants = (previous: Card | undefined, card: Card) => !card.deletedAt && !previous?.deletedAt && previous?.variants === card.variants && previous.deckId === card.deckId;
 
 /**
  * Reads what writing the changes needs. A card handed back unchanged (same object, same content) is not written again;
