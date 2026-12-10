@@ -231,7 +231,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   function runDeckCardBatch(cardIds: string[], action: CardBatchAction) {
     const workspaceHydrationService = hydration();
     if (!workspaceHydrationService) throw new Error("Die Kartenverwaltung ist noch nicht bereit.");
-    return runBatch({ repository, openCards: workspaceHydrationService.openCards }, cardIds, action, reloadLists);
+    return runBatch({ repository, openCards: workspaceHydrationService.openCardsForChange }, cardIds, action, reloadLists);
   }
 
   /**
@@ -261,7 +261,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   async function prepareDeckTextReplace(cardIds: string[]) {
     const workspaceHydrationService = hydration();
     if (!workspaceHydrationService) throw new Error("Die Kartenverwaltung ist noch nicht bereit.");
-    return prepareTextReplace({ repository, openCards: workspaceHydrationService.openCards, now }, cardIds);
+    return prepareTextReplace({ repository, openCards: workspaceHydrationService.openCardsForChange, now }, cardIds);
   }
 
   async function editDeckCardVariant(cardId: string, variantId: string, text: { front: string; back: string }) {

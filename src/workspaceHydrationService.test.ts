@@ -603,6 +603,34 @@ test("viele fehlende Kartenkörper laden in bis zu vier gleichzeitigen 50er-Anfr
   assert.deepEqual(bodies.map((body) => body?.card.id), ids, "die Reihenfolge der Anfrage bleibt erhalten");
 });
 
+test("eine Änderung öffnet gespeicherte Karten ohne Zugriffsstempel und hydriert nur fehlende", async () => {
+  const userId = randomUUID();
+  const graphs = Array.from({ length: 4 }, (_value, index) => graph("deck-change", `change-${index}`, `Frage ${index}`, "2026-08-17T09:00:00.000Z"));
+  const deck = createCoreDeck({ id: "deck-change", ownerId: userId, name: "Änderung", source: "manual", cards: graphs.map((entry) => entry.cards[0]) });
+  const state = workspace(userId, [deck], graphs.map((entry) => entry.note));
+  const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
+  await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
+  const cloudRows = createCloudStateRows(state, userId);
+  const requested: string[][] = [];
+  const client = { async rpc(_name: string, payload: any) {
+    requested.push(payload.p_card_ids);
+    return { data: hydrateFrom(cloudRows, payload), error: null };
+  } };
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const ids = graphs.map((entry) => entry.cards[0].id);
+  await withNavigator({ onLine: true }, () => service.openCards(ids.slice(0, 2)));
+  const touched: string[][] = [];
+  const touch = repository.touchCardBodies;
+  repository.touchCardBodies = (cardIds, protectedUntil) => (touched.push(cardIds), touch(cardIds, protectedUntil));
+  requested.length = 0;
+
+  const bodies = await withNavigator({ onLine: true }, () => service.openCardsForChange(ids));
+
+  assert.deepEqual(bodies.map((body) => body?.card.id), ids);
+  assert.deepEqual(requested, [ids.slice(2)]);
+  assert.deepEqual(touched, [ids.slice(2)]);
+});
+
 test("summary material loads beyond the first catalog page and deduplicates note owners", async () => {
   const userId = randomUUID();
   const graphs = Array.from({ length: 55 }, (_, index) => graph("deck-summary", String(index), String(index).padStart(3, "0"), CREATED_AT, { reverseDeckId: "deck-summary" }));
