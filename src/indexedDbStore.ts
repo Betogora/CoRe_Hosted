@@ -230,8 +230,8 @@ export async function readNoteGraphWrites(transaction: IDBTransaction, changes: 
   });
   const [befores, variantKeys] = await Promise.all([
     Promise.all(entries.map(({ card }) => requestResult<StoredCardCatalog | undefined>(catalogStore.get(card.id)))),
-    // Unchanged variants of a card moved within its deck need no key lookup.
-    Promise.all(entries.map(({ note, card, previous }) => !note.deletedAt && keepsVariants(previous, card) ? null : requestResult<IDBValidKey[]>(variantIndex.getAllKeys(card.id)))),
+    // Unchanged variants are the stored ones, also on a move to another deck, so they need no key lookup.
+    Promise.all(entries.map(({ note, card, previous }) => !note.deletedAt && !card.deletedAt && previous?.variants === card.variants ? null : requestResult<IDBValidKey[]>(variantIndex.getAllKeys(card.id)))),
   ]);
   return entries.map((entry, index) => {
     const before = befores[index] ?? null;

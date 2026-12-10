@@ -1238,3 +1238,25 @@ test("ein Reimport ersetzt die Mutation eines Inhalts aus einer Massenaktion auc
   assert.deepEqual(group.mutations.map((mutation: any) => mutation.entityId), ["note-other"]);
   reopened.close();
 });
+
+test("verschobene Karten nehmen ihre Varianten ohne Schlüsselabfrage in den neuen Stapel mit", async () => {
+  const userId = randomUUID();
+  const graph = basicGraph("deck-a", 0);
+  graph.cards = graph.cards.map((card) => addCardVariant(card, { id: "variant-0", front: "Umformuliert", back: "Antwort" }));
+  const repository = await openRepository(state([
+    createCoreDeck({ id: "deck-a", name: "A", source: "manual", cards: graph.cards }),
+    createCoreDeck({ id: "deck-b", name: "B", source: "manual", cards: [] }),
+  ], [graph.note]), userId);
+  const graphs = (await repository.loadNoteGraphs(["note-0"])).filter((loaded) => loaded !== null);
+  await repository.saveNoteGraphs(planCardBatchEdit(graphs, new Set(["card-0"]), { kind: "deck", deckId: "deck-b" }, "2026-08-21T10:00:00.000Z").changes);
+  await repository.flush();
+  assert.deepEqual((await repository.loadNoteGraph("note-0"))?.cards[0].variants.map((variant) => variant.id), ["variant-0"]);
+  repository.close();
+  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+  const stored = await new Promise<any[]>((resolve) => {
+    const request = database.transaction(STORE.variants, "readonly").objectStore(STORE.variants).getAll();
+    request.onsuccess = () => resolve(request.result);
+  });
+  database.close();
+  assert.deepEqual(stored.map((variant) => [variant.id, variant.deckId]), [["variant-0", "deck-b"]]);
+});
