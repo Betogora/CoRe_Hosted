@@ -119,7 +119,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `statisticsModel.ts`, `studyHeatmapModel.ts` | Statistikreihen, Tageszähler, Streak, Kalender |
 | `creationWorkflow.ts`, `creationBatch.ts`, `manualCreationDraft.ts` | manuelle Erstellung mit Bildverdeckung, Medienvorbereitung und Entwurf im Tab |
 | `notePresentation.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
-| `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts` | APKG-Vorschau und gestreamter Importgraph, Übersetzung, Neuübersetzung |
+| `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung |
 | `textImport.ts` | Text- und CSV-Import |
 | `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format, Operationen, lokale Ablage und Abgleich |
 | `quiz.ts`, `learningQuizzes.ts` | Quiz: Format, Bewertung, Erstellung über `source-cards`, Abgleich |
@@ -132,7 +132,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 | Eigentümer | Verantwortung |
 | --- | --- |
-| `indexedDbCoreRepository.ts` | accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten `indexedDb*.ts` |
+| `indexedDbCoreRepository.ts` | accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten `indexedDb*.ts` (außer Import-Commit) |
 | `workspaceHydrationService.ts` | Hydrierung, Kartenseiten und Suche, Offline-Download, Quota-Bereinigung |
 | `workspaceReplica.ts` | Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status) |
 | `syncEngine.ts`, `syncMutationPlanner.ts` | Sync-Zyklus und Outbox-Arten |
@@ -237,9 +237,9 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Sync
 
-- Lokale Mutation und Outbox werden in einer Transaktion geschrieben. Payloads liest nur die Outbox. Ein gescheiterter Sync setzt den lokalen Erfolg nicht zurück.
-- Ein Sync-Zyklus sendet die Outbox (`entity-mutation`, `deck-command`, `profile-patch`, `review-atomic`, `review-undo`), lädt Deltas seit den `sync_change_id`-Cursorn und ein neueres Profil, aktualisiert zuletzt Konflikte und Status. Gleichzeitige Anforderungen teilen einen Lauf.
-- Die Outbox hält je Entität höchstens eine Mutation. Ein ersetzter unbestätigter Insert bleibt Insert; eine Zeile, die zuletzt dasselbe Gerät schrieb, gilt als verlorene Antwort und wird Update. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.
+- Lokale Mutation und Outbox teilen eine Transaktion; Payloads liest nur die Outbox. Scheitert der Sync, bleibt die lokale Änderung.
+- Ein Sync-Zyklus sendet die Outbox (`entity-mutation`, `deck-command`, `profile-patch`, `review-atomic`, `review-undo`), lädt Deltas seit den `sync_change_id`-Cursorn und ein neueres Profil, aktualisiert zuletzt Konflikte und Status. Gleichzeitige Anfragen teilen einen Lauf.
+- Die Outbox hält je Entität höchstens eine Mutation, eine Massenaktion in einem Eintrag. Ein ersetzter unbestätigter Insert bleibt Insert; eine Zeile, die zuletzt dasselbe Gerät schrieb, gilt als verlorene Antwort und wird Update. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.
 - `review-undo` folgt seiner `review-atomic`-Mutation und wird nicht gesendet, solange diese scheitert. Ausstehende Bewertungen und Rücknahmen schützen Karte und Ereignis vor dem Überschreiben durch Abrufe.
 - Geräte-, Zeit-, Zähler-, Eigentümer- und Schedulerprojektionen erzeugen allein keinen Inhaltskonflikt. Kartenwrites erhalten den Cloud-Lernstand. Konfliktmetadaten bleiben lokal; betroffene Karten (bei Inhaltskonflikt alle Geschwister) fehlen im Review, nicht in der Verwaltung.
 - Profilpatches tragen nur geänderte Schlüssel; wartende liegen über jedem Cloud-Profil.
@@ -310,14 +310,14 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Ablauf
 
-- Der Worker erhält die Datei, liest sie mit `readAnkiPackage`, übersetzt einmal und hält den Importgraphen bis Commit oder Verwerfen. Der ZIP-Leser (auch ZIP64) liest Einträge einzeln aus dem `Blob`.
-- Beim Commit streamt der Worker begrenzte Chunks in Fremdschlüsselreihenfolge und Medien einzeln mit SHA-1-Prüfung; der Main Thread schreibt jeden Chunk in IndexedDB, bevor er den nächsten anfordert.
-- Die flüchtige Importsitzung überlebt interne Navigation; nach einem Neuladen laufen nur Outbox und Medienqueue weiter. `interruptedImport` im Meta-Store vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
+- Der Worker liest die Datei mit `readAnkiPackage` (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.
+- Beim Commit schreibt er Chunks in Fremdschlüsselreihenfolge selbst in IndexedDB, je Chunk mit Suchtext (ohne DOM) und Outbox in einer Transaktion; der Main Thread führt per versioniertem Protokoll Schreibwarteschlange, Outbox und SHA-1-geprüfte Medien.
+- Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen laufen nur Outbox und Medienqueue weiter. `interruptedImport` (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
 
 ### Reimport
 
 - Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über `load_reimport_targets`; persistierte IDs stehen vor dem Schreiben fest.
-- Paketbewertungen gehen nur an neue Karten, mit `resume` an alle; Ereignis-IDs sind stabil. Tags werden dreiseitig gegen `importedTags` zusammengeführt; eine Notiz, deren `mod` älter als `importedAnkiModifiedAt` ist, schreibt nichts.
+- Paketbewertungen gehen nur an neue Karten, mit `resume` an alle; Ereignis-IDs sind stabil. Tags werden dreiseitig gegen `importedTags` zusammengeführt; eine Notiz mit `mod` älter als `importedAnkiModifiedAt` schreibt nichts.
 - Vorhandene Stapel behalten Name, Oberstapel und Einstellungen; ohne Anki-ID erkennt sie der Reimport an Oberstapel und Name. Neue entstehen unter dem Pfad ihres persistierten Oberstapels.
 
 ### Note-Übersetzung

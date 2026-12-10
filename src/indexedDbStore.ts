@@ -1,5 +1,7 @@
+import type { NoteTextIndex } from "./coreModel.ts";
 import type { Card, CardVariant, Deck, Note, ReviewEvent } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
+import type { InterruptedImport } from "./creationWorkflow.ts";
 import { normalizeUiPreferences } from "./uiPreferences.ts";
 import {
   catalogEntryFromCard,
@@ -13,7 +15,7 @@ import {
   type ReplicaStatus,
 } from "./workspaceReplica.ts";
 
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 
 const DATABASE_PREFIX = "core.workspace.entities.v5.";
 
@@ -101,6 +103,8 @@ export function iterateCursor<T>(request: IDBRequest<IDBCursorWithValue | null>,
   });
 }
 
+const CATALOG_ORDER_INDEXES = ["deckSort", "deckDue", "deckReviewDue"] as const;
+
 export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDb.open(`${DATABASE_PREFIX}${userId}`, DATABASE_VERSION);
@@ -119,12 +123,20 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
             if (row?.value) metadata.put({ ...row, value: { ...row.value, catalogCompleteness: "partial", catalogCursor: 0 } });
           };
         }
-        // Version 4: every catalog and card write paid for indexes that others already serve: the order by variants
-        // (the search index) and the scan of a deck (the prefix of `deckSort`).
         const catalog = request.transaction!.objectStore(STORE.cardCatalog);
-        catalog.deleteIndex("deckVariants");
-        catalog.deleteIndex("deckScan");
-        request.transaction!.objectStore(STORE.cards).deleteIndex("deckScan");
+        if (event.oldVersion < 4) {
+          // Version 4: every catalog and card write paid for indexes that others already serve: the order by variants
+          // (the search index) and the scan of a deck (the prefix of `deckSort`).
+          catalog.deleteIndex("deckVariants");
+          catalog.deleteIndex("deckScan");
+          request.transaction!.objectStore(STORE.cards).deleteIndex("deckScan");
+        }
+        // Version 5: a unique index reads before every write; the id at the end of each key already keeps them apart.
+        for (const name of CATALOG_ORDER_INDEXES) {
+          const { keyPath } = catalog.index(name);
+          catalog.deleteIndex(name);
+          catalog.createIndex(name, keyPath);
+        }
         return;
       }
       database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
@@ -146,9 +158,9 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       database.createObjectStore(STORE.syncMetadata, { keyPath: "key" });
       const catalog = database.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
       catalog.createIndex("noteId", "noteId", { unique: false });
-      catalog.createIndex("deckSort", ["deckId", "sortText", "id"], { unique: true });
-      catalog.createIndex("deckDue", ["deckId", "dueSort", "id"], { unique: true });
-      catalog.createIndex("deckReviewDue", ["deckId", "reviewable", "scheduleState", "dueSort", "id"], { unique: true });
+      catalog.createIndex("deckSort", ["deckId", "sortText", "id"]);
+      catalog.createIndex("deckDue", ["deckId", "dueSort", "id"]);
+      catalog.createIndex("deckReviewDue", ["deckId", "reviewable", "scheduleState", "dueSort", "id"]);
       const residency = database.createObjectStore(STORE.bodyResidency, { keyPath: "id" });
       residency.createIndex("deckAccess", ["deckId", "lastAccessedAt", "id"], { unique: true });
       residency.createIndex("stateAccess", ["state", "lastAccessedAt", "id"], { unique: true });
@@ -197,8 +209,82 @@ export function catalogEntry(record: StoredCardCatalog): CardCatalogEntry {
   return { ...entry, reviewable: record.reviewable === 1, hasActiveVariants: record.hasActiveVariants === 1 };
 }
 
-export function catalogRecordFor(card: Card, note: Note | null, history?: CatalogReviewHistory | null): StoredCardCatalog {
-  return storedCatalogRecord(catalogEntryFromCard(card, note, history));
+export function catalogRecordFor(card: Card, note: Note | null, history?: CatalogReviewHistory | null, text?: NoteTextIndex): StoredCardCatalog {
+  return storedCatalogRecord(catalogEntryFromCard(card, note, history, text));
+}
+
+export interface NoteGraphCardWrite {
+  note: Note;
+  card: Card;
+  previous: Card | undefined;
+  before: StoredCardCatalog | null;
+  storedVariantKeys: IDBValidKey[];
+  /** Null when the card or its content is deleted. */
+  catalog: StoredCardCatalog | null;
+}
+
+// A deleted card's variants left the store, so a restored one writes them again.
+const keepsVariants = (previous: Card | undefined, card: Card) => !card.deletedAt && !previous?.deletedAt && previous?.variants === card.variants && previous.deckId === card.deckId;
+
+/**
+ * Reads what writing the changes needs. A card handed back unchanged (same object, same content) is not written again;
+ * a changed content rewrites the catalog rows of all its cards. All reads go out at once, so a mass action waits for one
+ * round trip. Without `noteText` the catalog takes the search text from the DOM.
+ */
+export async function readNoteGraphWrites(transaction: IDBTransaction, changes: NoteGraphChange[], noteText?: (note: Note) => NoteTextIndex): Promise<NoteGraphCardWrite[]> {
+  const catalogStore = transaction.objectStore(STORE.cardCatalog);
+  const variantIndex = transaction.objectStore(STORE.variants).index("cardId");
+  const entries = changes.flatMap(({ previous, next }) => {
+    const noteChanged = previous?.note !== next.note;
+    const unchanged = new Set(noteChanged ? [] : previous?.cards ?? []);
+    return next.cards.filter((card) => !unchanged.has(card)).map((card) => ({ note: next.note, card, previous: previous?.cards.find((candidate) => candidate.id === card.id) }));
+  });
+  const [befores, variantKeys] = await Promise.all([
+    Promise.all(entries.map(({ card }) => requestResult<StoredCardCatalog | undefined>(catalogStore.get(card.id)))),
+    // Unchanged variants are the stored ones, also on a move to another deck, so they need no key lookup.
+    Promise.all(entries.map(({ note, card, previous }) => !note.deletedAt && !card.deletedAt && previous?.variants === card.variants ? null : requestResult<IDBValidKey[]>(variantIndex.getAllKeys(card.id)))),
+  ]);
+  return entries.map((entry, index) => {
+    const before = befores[index] ?? null;
+    const deleted = Boolean(entry.card.deletedAt || entry.note.deletedAt);
+    return { ...entry, before, storedVariantKeys: variantKeys[index] ?? [], catalog: deleted ? null : catalogRecordFor(entry.card, entry.note, before, noteText?.(entry.note)) };
+  });
+}
+
+export function noteGraphCatalogChanges(writes: NoteGraphCardWrite[]) {
+  return writes.flatMap(({ card, before, catalog }): Array<{ deckId: string; before: StoredCardCatalog | null; after: StoredCardCatalog | null }> => {
+    if (!catalog) return before ? [{ deckId: before.deckId, before, after: null }] : [];
+    return before && before.deckId !== card.deckId
+      ? [{ deckId: before.deckId, before, after: null }, { deckId: card.deckId, before: null, after: catalog }]
+      : [{ deckId: card.deckId, before, after: catalog }];
+  });
+}
+
+/** Deleted contents and cards leave the replica; their soft-delete travels through the outbox. */
+export function putNoteGraphs(transaction: IDBTransaction, changes: NoteGraphChange[], writes: NoteGraphCardWrite[], markCatalogChanged: (cardId: string) => void) {
+  const catalogStore = transaction.objectStore(STORE.cardCatalog);
+  const variantStore = transaction.objectStore(STORE.variants);
+  for (const { previous, next } of changes) {
+    if (next.note.deletedAt) transaction.objectStore(STORE.notes).delete(next.note.id);
+    else if (previous?.note !== next.note) transaction.objectStore(STORE.notes).put(next.note);
+  }
+  for (const { card, previous, storedVariantKeys, catalog } of writes) {
+    if (!catalog) {
+      transaction.objectStore(STORE.cards).delete(card.id);
+      catalogStore.delete(card.id); markCatalogChanged(card.id);
+      transaction.objectStore(STORE.bodyResidency).delete(card.id);
+      for (const key of storedVariantKeys) variantStore.delete(key);
+      continue;
+    }
+    // A card handed back unchanged under a changed content keeps its stored record.
+    if (previous !== card) transaction.objectStore(STORE.cards).put(cardRecord(card));
+    catalogStore.put(catalog); markCatalogChanged(catalog.id);
+    rewriteResidency(transaction, catalog);
+    if (keepsVariants(previous, card)) continue;
+    const nextVariantIds = new Set(card.variants.map((variant) => variant.id));
+    for (const key of storedVariantKeys) if (!nextVariantIds.has(String(key))) variantStore.delete(key);
+    for (const variant of card.variants) variantStore.put(variantRecord(variant, card.deckId));
+  }
 }
 
 export function residencyRecord(
@@ -215,6 +301,21 @@ export function residencyRecord(
     dependencyRevision: catalog.dependencyRevision,
     lastAccessedAt: now,
     protectedUntil: null,
+  };
+}
+
+/**
+ * Marks a written card body as resident for its new catalog row. A download within its deck and a study protection stay,
+ * as the eviction relies on both; removing a deck download only finds the cards still in that deck. The read is not
+ * awaited, so the write costs no extra round trip.
+ */
+export function rewriteResidency(transaction: IDBTransaction, catalog: StoredCardCatalog, state: Exclude<BodyResidency, "catalog-only"> = "cached") {
+  const store = transaction.objectStore(STORE.bodyResidency);
+  const read = store.get(catalog.id);
+  read.onsuccess = () => {
+    const previous = read.result as CardBodyResidencyRecord | undefined;
+    const downloaded = previous?.state === "downloaded" && previous.deckId === catalog.deckId;
+    store.put({ ...residencyRecord(catalog, downloaded ? "downloaded" : state), protectedUntil: previous?.protectedUntil ?? null });
   };
 }
 
@@ -249,6 +350,25 @@ export async function loadShell(database: IDBDatabase): Promise<WorkspaceShell |
   const profile = meta.get("profile");
   // A profile stored before a UI preference existed lacks it until the next cloud profile replaces it.
   return { version: 6, profile: { ...profile, uiPreferences: normalizeUiPreferences(profile?.uiPreferences) }, updatedAt: meta.get("updatedAt"), decks: deckRows };
+}
+
+export const INTERRUPTED_IMPORT_KEY = "interruptedImport";
+
+export async function readInterruptedImport(database: IDBDatabase): Promise<InterruptedImport | null> {
+  const transaction = database.transaction([STORE.meta, STORE.decks], "readonly");
+  const entry = await requestResult<{ value: InterruptedImport } | undefined>(transaction.objectStore(STORE.meta).get(INTERRUPTED_IMPORT_KEY));
+  const decks = await Promise.all((entry?.value.deckIds ?? []).map((id) => requestResult<WorkspaceDeckSummary | undefined>(transaction.objectStore(STORE.decks).get(id))));
+  await transactionDone(transaction);
+  if (!entry) return null;
+  if (decks.some((deck) => deck && !deck.deletedAt)) return entry.value;
+  await clearInterruptedImport(database);
+  return null;
+}
+
+export async function clearInterruptedImport(database: IDBDatabase) {
+  const transaction = database.transaction(STORE.meta, "readwrite");
+  transaction.objectStore(STORE.meta).delete(INTERRUPTED_IMPORT_KEY);
+  await transactionDone(transaction);
 }
 
 export function writeState(database: IDBDatabase, state: WorkspaceState): Promise<void> {

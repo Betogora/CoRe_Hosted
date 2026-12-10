@@ -2,7 +2,7 @@ import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReview
 import { getDurabilityDays, getMaturityBand, simulateRatingOutcome } from "../scheduler.ts";
 import worldCapitalsSource from "../../library/world-capitals/world-capitals.source.json" with { type: "json" };
 import type { Card, Deck, DeckAppearance, Note, ReviewEvent, ReviewRating, ReviewState } from "../coreTypes.ts";
-import type { ImportCommitGraph } from "../apkgImport.ts";
+import { createInProcessImportGraph, type ImportCommitGraph, type ImportGraphChunk } from "../apkgImport.ts";
 
 type WorldCapitalItem = (typeof worldCapitalsSource.items)[number];
 
@@ -323,8 +323,7 @@ export function createWorldCapitalsSeed({ withStudyHistory: includeHistory = tru
   return { decks: [rootDeck, ...childDecks], notes };
 }
 
-/** The demo as an import graph without study history, so it takes the same chunked commit as an Anki package. */
-export function createWorldCapitalsImportGraph(): ImportCommitGraph {
+function worldCapitalsImport() {
   const { decks, notes } = createWorldCapitalsSeed({ withStudyHistory: false });
   const cards = decks.flatMap((deck) => deck.cards);
   const reviews = decks.flatMap((deck) => deck.reviewEvents.flatMap((event) => event.rating === "manual" ? [] : [{
@@ -337,18 +336,24 @@ export function createWorldCapitalsImportGraph(): ImportCommitGraph {
     schedulerAfter: event.schedulerAfter,
     flags: event.flags,
   }]));
-  return {
+  const chunks: ImportGraphChunk[] = [
+    { kind: "decks", decks: decks.map(({ id, ankiDeckId, name, hierarchyPath, parentDeckId, deckSettings }) => ({ id, ankiDeckId, name, hierarchyPath, parentDeckId, appearance: deckSettings.appearance })) },
+    { kind: "notes", notes, noteSources: [], cards },
+    { kind: "reviews", values: reviews },
+  ];
+  const counts = {
     deckCount: decks.length,
     noteCount: notes.length,
     cardCount: cards.length,
     reviewEventCount: reviews.length,
     mediaCount: 0,
     ankiGuids: notes.flatMap((note) => note.ankiGuid ? [note.ankiGuid] : []),
-    async streamChunks(visit) {
-      await visit({ kind: "decks", decks: decks.map(({ id, ankiDeckId, name, hierarchyPath, parentDeckId, deckSettings }) => ({ id, ankiDeckId, name, hierarchyPath, parentDeckId, appearance: deckSettings.appearance })) });
-      await visit({ kind: "notes", notes, noteSources: [], cards });
-      await visit({ kind: "reviews", values: reviews });
-    },
-    dispose() {},
   };
+  return { counts, chunks };
+}
+
+/** The demo as an import graph without study history, so it takes the same chunked commit as an Anki package. */
+export function createWorldCapitalsImportGraph(): ImportCommitGraph {
+  const { counts, chunks } = worldCapitalsImport();
+  return createInProcessImportGraph(counts, () => chunks);
 }

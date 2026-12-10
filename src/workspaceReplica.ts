@@ -1,6 +1,6 @@
 import type { CardSearchContext } from "./cardSearchQuery.ts";
 import type { Card, Note, ReviewEvent, ReviewRating } from "./coreTypes.ts";
-import { activeVariantRefusal, getActiveVariants, isCardReviewBlocked, noteTextIndex, tagSearchKeys } from "./coreModel.ts";
+import { activeVariantRefusal, getActiveVariants, isCardReviewBlocked, noteTextIndex, tagSearchKeys, type NoteTextIndex } from "./coreModel.ts";
 import { MANUAL_BURY_KIND, MANUAL_UNBURY_KIND } from "./siblingBurying.ts";
 import type { CardTableSort } from "./libraryModel.ts";
 
@@ -312,10 +312,14 @@ export function withStudyEvents(history: CatalogReviewHistory | null | undefined
   return next;
 }
 
-export function catalogEntryFromCard(card: Card, note: Note | null, history?: CatalogReviewHistory | null): CardCatalogEntry {
+export function catalogEntryFromCard(
+  card: Card,
+  note: Note | null,
+  history?: CatalogReviewHistory | null,
+  text: NoteTextIndex | null = note ? noteTextIndex(note.content) : null,
+): CardCatalogEntry {
   const activeVariants = getActiveVariants(card)
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id));
-  const text = note ? noteTextIndex(note.content) : null;
   const preview = text?.sortText ?? "";
   return {
     id: card.id,

@@ -24,6 +24,7 @@ import {
   catalogRecordFor,
   deckCatalogRange,
   residencyRecord,
+  rewriteResidency,
   serializedBytes,
 } from "./indexedDbStore.ts";
 
@@ -35,10 +36,16 @@ export async function readNotes(transaction: IDBTransaction, noteIds: string[]) 
 
 export async function readCardBodies(transaction: IDBTransaction, cardIds: string[]) {
   const cardStore = transaction.objectStore(STORE.cards);
-  const variantIndex = transaction.objectStore(STORE.variants).index("cardId");
-  const records = await Promise.all(cardIds.map((id) => requestResult<StoredCard | undefined>(cardStore.get(id))));
-  const variants = await Promise.all(cardIds.map((id) => requestResult<StoredVariant[]>(variantIndex.getAll(id))));
+  const [records, variants] = await Promise.all([
+    Promise.all(cardIds.map((id) => requestResult<StoredCard | undefined>(cardStore.get(id)))),
+    readVariants(transaction, cardIds),
+  ]);
   return records.map((record, index) => record ? hydrateCard(record, variants[index]) : null);
+}
+
+function readVariants(transaction: IDBTransaction, cardIds: string[]) {
+  const variantIndex = transaction.objectStore(STORE.variants).index("cardId");
+  return Promise.all(cardIds.map((id) => requestResult<StoredVariant[]>(variantIndex.getAll(id))));
 }
 
 export function createCardBodies(database: IDBDatabase, {
@@ -136,18 +143,20 @@ export function createCardBodies(database: IDBDatabase, {
   const loadNoteGraphs = async (noteIds: string[]): Promise<Array<NoteGraph | null>> => {
     await flushWrites();
     const transaction = database.transaction([STORE.notes, STORE.cards, STORE.variants, STORE.cardCatalog], "readonly");
-    const [notes, cardKeys, catalogRows] = await Promise.all([
+    const [notes, records, catalogRows] = await Promise.all([
       Promise.all(noteIds.map((id) => requestResult<Note | undefined>(transaction.objectStore(STORE.notes).get(id)))),
-      Promise.all(noteIds.map((id) => requestResult<IDBValidKey[]>(transaction.objectStore(STORE.cards).index("noteId").getAllKeys(id)))),
+      Promise.all(noteIds.map((id) => requestResult<StoredCard[]>(transaction.objectStore(STORE.cards).index("noteId").getAll(id)))),
       Promise.all(noteIds.map((id) => requestResult<StoredCardCatalog[]>(transaction.objectStore(STORE.cardCatalog).index("noteId").getAll(id)))),
     ]);
-    const cardIds = cardKeys.map((keys) => keys.map(String));
-    const cards = new Map((await readCardBodies(transaction, cardIds.flat())).flatMap((card) => card && !card.deletedAt ? [[card.id, card] as const] : []));
+    const variants = await readVariants(transaction, records.flat().map((record) => record.id));
     await transactionDone(transaction);
+    let variantIndex = 0;
+    const cards = records.map((noteRecords) => noteRecords.map((record) => hydrateCard(record, variants[variantIndex++])));
     return noteIds.map((_id, index) => {
       const note = notes[index];
-      if (!note || catalogRows[index].some((row) => !row.deletedAt && !cardIds[index].includes(row.id))) return null;
-      return { note, cards: cardIds[index].flatMap((id) => cards.get(id) ?? []) };
+      const cardIds = new Set(cards[index].map((card) => card.id));
+      if (!note || catalogRows[index].some((row) => !row.deletedAt && !cardIds.has(row.id))) return null;
+      return { note, cards: cards[index].filter((card) => !card.deletedAt) };
     });
   };
 
@@ -190,11 +199,7 @@ export function createCardBodies(database: IDBDatabase, {
       if (before && before.deckId !== card.deckId) await applyReplicaCatalogChange(transaction, before.deckId, before, null);
       cardStore.put(cardRecord(card));
       catalogStore.put(catalog); markCatalogChanged(catalog.id);
-      const residency = await requestResult<CardBodyResidencyRecord | undefined>(transaction.objectStore(STORE.bodyResidency).get(card.id));
-      transaction.objectStore(STORE.bodyResidency).put({
-        ...residencyRecord(catalog, residency?.state === "downloaded" ? "downloaded" : state),
-        protectedUntil: residency?.protectedUntil ?? null,
-      });
+      rewriteResidency(transaction, catalog, state);
       for (const variant of storedVariants) variantStore.delete(variant.id);
       for (const variant of card.variants) variantStore.put(variantRecord(variant, card.deckId));
     }

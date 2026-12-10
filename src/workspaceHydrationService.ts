@@ -369,6 +369,14 @@ export function createWorkspaceHydrationService({
   };
 
   const openCards = (cardIds: string[]) => hydrateCards(cardIds);
+  /** Bodies for a change: stored ones skip the access stamp, which the change's own write renews; missing ones hydrate. */
+  const openCardsForChange = async (cardIds: string[]) => {
+    const stored = await repository.loadCardBodies(cardIds);
+    const missing = cardIds.filter((_id, index) => !stored[index]);
+    if (!missing.length) return stored;
+    const hydrated = new Map((await hydrateCards(missing)).flatMap((body) => body ? [[body.card.id, body] as const] : []));
+    return cardIds.map((id, index) => stored[index] ?? hydrated.get(id) ?? null);
+  };
   const listCardIds = async (request: Pick<CardPageRequest, "deckIds" | "query" | "searchContext" | "sort" | "signal"> & { deckIds: readonly string[] }) => {
     const status = repository.getReplicaStatus();
     if (searchesDuplicatesLocally(request.query) || (status.catalogCompleteness === "complete" && (status.searchTextsReady === true || !request.query?.trim()))) {
@@ -704,6 +712,7 @@ export function createWorkspaceHydrationService({
     forgetPreparedGraphs,
     openCard,
     openCards,
+    openCardsForChange,
     listCardIds,
     listSurplusDuplicateIds,
     listLocalCardIds,

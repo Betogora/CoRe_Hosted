@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { prepareTextReplace, runCardBatch, type CardBatchDependencies } from "./cardBatchActions.ts";
-import { createBasicNote, createCoreDeck } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck } from "./coreModel.ts";
 import type { Card, Note } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
@@ -59,14 +59,30 @@ test("eine Massenaktion schreibt Karten, Katalog und Outbox gemeinsam und ist r�
   assert.equal((await repository.loadCardBody(forward[2]))?.card.deckId, "deck-a");
 });
 
+test("Massenaktionen auf heruntergeladenen und geschützten Karten lassen diese vor der Verdrängung sicher", async () => {
+  const { repository, dependencies, forward } = await setup(3);
+  await repository.markCardBodiesResident(forward.slice(0, 2), "downloaded");
+  await repository.touchCardBodies([forward[2]], "2099-01-01T00:00:00.000Z");
+  await runCardBatch(dependencies, forward, { kind: "flag", flag: 4 });
+  await runCardBatch(dependencies, forward, { kind: "bury" });
+  repository.outbox.remove(repository.outbox.listPending().map((mutation) => mutation.id));
+
+  await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
+
+  assert.deepEqual((await repository.loadCardBodies(forward)).map((body) => body?.card.ankiFlag), [4, 4, 4]);
+  assert.equal(await repository.loadCardBody("card-0-reverse"), null, "ungeschützte Karten verdrängt die Bereinigung weiter");
+});
+
 test("Löschen entfernt die Inhalte samt Geschwistern; Rückgängig stellt alle wieder her (KV4)", async () => {
   const { repository, dependencies, forward } = await setup(2);
+  await repository.updateCard(forward[0], (card) => addCardVariant(card, { front: "Anders gefragt", back: "Antwort 0" }, NOW));
   const result = await runCardBatch(dependencies, [forward[0]], { kind: "delete" });
   assert.equal(result.changedCount, 1);
   assert.equal(await repository.loadCardBody("card-0-reverse"), null);
   assert.deepEqual(await result.undo(), { restoredCount: 2, skippedCount: 0 });
   assert.ok(await repository.loadCardBody("card-0-reverse"));
   assert.ok((await repository.listCatalogPage("deck-b")).items.some((entry) => entry.id === "card-0-reverse"));
+  assert.equal((await repository.loadCardBody(forward[0]))?.card.variants.length, 1, "die Varianten kehren mit der Karte zurück");
 });
 
 test("Lernstandsaktionen laufen als manuelle Ereignisse; Rückgängig überspringt zwischenzeitlich geänderte Karten (KV4)", async () => {

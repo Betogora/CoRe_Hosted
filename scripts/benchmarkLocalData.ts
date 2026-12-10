@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { chromium } from "@playwright/test";
 import { build, type Rollup } from "vite";
@@ -18,10 +19,12 @@ const bundle = await build({
 const files = new Map(bundle.output.map((file) => [`/${file.fileName}`, file.type === "chunk" ? file.code : file.source]));
 const entry = bundle.output.find((file) => file.type === "chunk" && file.isEntry)!.fileName;
 
-// Fake IndexedDB in Node does not show what Chromium's LevelDB backend costs, so this runs in the real browser.
-const browser = await chromium.launch();
+// Fake IndexedDB in Node does not show what Chromium's LevelDB backend costs, so this runs in the real browser. An
+// incognito context keeps IndexedDB in memory; only a profile on disk writes it as the app does.
+const profile = mkdtempSync(path.join(os.tmpdir(), "core-local-data-"));
+const browser = await chromium.launchPersistentContext(profile);
 try {
-  const page = await browser.newPage();
+  const page = browser.pages()[0] ?? await browser.newPage();
   await page.route(`${ORIGIN}/**`, (route) => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === "/") return route.fulfill({ contentType: "text/html", body: `<!doctype html><script type="module" src="/${entry}"></script>` });
@@ -44,4 +47,5 @@ try {
   if (output) writeFileSync(output, JSON.stringify(result, null, 2));
 } finally {
   await browser.close();
+  rmSync(profile, { recursive: true, force: true });
 }

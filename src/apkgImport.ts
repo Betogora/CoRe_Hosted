@@ -1,7 +1,16 @@
 import { makeId } from "./coreModel.ts";
 import type { Card, Note } from "./coreTypes.ts";
 import type { ApkgTranslationReport, ImportDeck, ImportReviewEvent, ImportSample, NoteSource, NoteTypeSource } from "./apkgNoteTranslation.ts";
-import { parseApkgWorkerResponse } from "./apkgImportWorkerProtocol.ts";
+import {
+  APKG_WORKER_PROTOCOL_VERSION,
+  APKG_WORKER_VERSION_MESSAGE,
+  isCurrentApkgWorkerMessage,
+  parseApkgWorkerResponse,
+  type ApkgWorkerCallMethod,
+  type ApkgWorkerRequest,
+  type Unversioned,
+} from "./apkgImportWorkerProtocol.ts";
+import type { ImportCommitHost, ImportCommitResult, ImportCommitSettings, ImportWriteLease } from "./indexedDbImportCommit.ts";
 
 export { ANKI_PACKAGE_MAX_BYTES } from "./apkgImportInternal.ts";
 export type { ApkgTranslationReport, ImportSample, NoteTypeSource } from "./apkgNoteTranslation.ts";
@@ -22,15 +31,23 @@ export type ImportGraphChunk =
   | { kind: "reviews"; values: ImportReviewEvent[] }
   | { kind: "media"; file: ImportMediaFile };
 
-/** Translated package kept in the worker; the main thread streams it in bounded chunks. */
-export interface ImportCommitGraph {
+/** The replica the commit writes into, with the main thread's answers to the commit's calls. */
+export interface ImportCommitTarget extends ImportCommitHost {
+  database: IDBDatabase;
+}
+
+interface ImportGraphCounts {
   deckCount: number;
   noteCount: number;
   cardCount: number;
   reviewEventCount: number;
   mediaCount: number;
   ankiGuids: string[];
-  streamChunks(visit: (chunk: ImportGraphChunk) => Promise<void>): Promise<void>;
+}
+
+/** Translated package; a package read in the worker stays there and is written from there. */
+export interface ImportCommitGraph extends ImportGraphCounts {
+  commit(target: ImportCommitTarget, settings: ImportCommitSettings): Promise<ImportCommitResult>;
   dispose(): void;
 }
 
@@ -50,14 +67,25 @@ interface ApkgPreviewDescriptor {
   report: ApkgTranslationReport;
   samples: ImportSample[];
   sampleMedia: ImportMediaFile[];
-  counts: Pick<ImportCommitGraph, "deckCount" | "noteCount" | "cardCount" | "reviewEventCount" | "mediaCount" | "ankiGuids">;
+  counts: ImportGraphCounts;
 }
 
 function canUseWorker(): boolean {
   return typeof Worker === "function";
 }
 
-/** In-process translation for Node tests and scripts; browsers always use the worker. */
+/** Writes the chunks in this thread: Node tests and scripts, and graphs built in the app such as the demo. */
+export function createInProcessImportGraph(counts: ImportGraphCounts, chunks: () => AsyncIterable<ImportGraphChunk> | Iterable<ImportGraphChunk>): ImportCommitGraph {
+  return {
+    ...counts,
+    async commit(target, settings) {
+      const { runImportCommit } = await import("./indexedDbImportCommit.ts");
+      return runImportCommit(target.database, target, { cardCount: counts.cardCount, chunks: chunks() }, settings);
+    },
+    dispose() {},
+  };
+}
+
 async function translateInProcess(file: Blob & { name: string }, onStep: (step: string) => void) {
   const [{ readAnkiPackage }, { translateAnkiPackage, createImportGraphChunks, describeImportGraph, readSampleMedia }] = await Promise.all([
     import("./apkgImportInternal.ts"),
@@ -68,23 +96,33 @@ async function translateInProcess(file: Blob & { name: string }, onStep: (step: 
   const graph = await translateAnkiPackage(pkg);
   const description = describeImportGraph(graph);
   const descriptor: ApkgPreviewDescriptor = { ...description, sampleMedia: await readSampleMedia(graph, description.samples) };
-  return {
-    descriptor,
-    commitGraph: {
-      ...descriptor.counts,
-      async streamChunks(visit: (chunk: ImportGraphChunk) => Promise<void>) {
-        for await (const chunk of createImportGraphChunks(graph)) await visit(chunk);
-      },
-      dispose() {},
-    } satisfies ImportCommitGraph,
-  };
+  return { descriptor, commitGraph: createInProcessImportGraph(descriptor.counts, () => createImportGraphChunks(graph)) };
 }
 
 function translateInWorker(file: File, onStep: (step: string) => void, signal?: AbortSignal): Promise<{ descriptor: ApkgPreviewDescriptor; commitGraph: ImportCommitGraph }> {
   const requestId = makeId("apkg-worker");
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./apkgImportWorker.ts", import.meta.url), { type: "module" });
+    const send = (request: Unversioned<ApkgWorkerRequest>) => worker.postMessage({ ...request, version: APKG_WORKER_PROTOCOL_VERSION });
+    /** Reads a response of this request; null after a visible failure. */
+    const readResponse = (data: unknown, fail: (error: Error) => void, invalid: string) => {
+      if (!isCurrentApkgWorkerMessage(data)) {
+        fail(new Error(APKG_WORKER_VERSION_MESSAGE));
+        return null;
+      }
+      const response = parseApkgWorkerResponse(data);
+      if (!response.success || (response.output.requestId !== requestId && response.output.requestId !== "invalid")) {
+        fail(new Error(invalid));
+        return null;
+      }
+      if (response.output.type === "error") {
+        fail(new Error(response.output.message));
+        return null;
+      }
+      return response.output;
+    };
     let settled = false;
+    let stopCommit: ((error: Error) => void) | null = null;
     const cleanup = () => {
       signal?.removeEventListener("abort", abort);
       worker.terminate();
@@ -99,72 +137,90 @@ function translateInWorker(file: File, onStep: (step: string) => void, signal?: 
     signal?.addEventListener("abort", abort, { once: true });
     worker.onerror = () => fail(new Error("APKG-Import-Worker ist unerwartet abgebrochen."));
     worker.onmessage = (event: MessageEvent<unknown>) => {
-      const response = parseApkgWorkerResponse(event.data);
-      if (!response.success || (response.output.requestId !== requestId && response.output.requestId !== "invalid")) {
-        fail(new Error("APKG-Worker hat eine ungültige Nachricht geliefert."));
+      const response = readResponse(event.data, fail, "APKG-Worker hat eine ungültige Nachricht geliefert.");
+      if (!response) return;
+      if (response.type === "progress") {
+        onStep(response.step);
         return;
       }
-      if (response.output.type === "progress") {
-        onStep(response.output.step);
-        return;
-      }
-      if (response.output.type === "error") {
-        fail(new Error(response.output.message));
-        return;
-      }
-      if (response.output.type !== "result") {
+      if (response.type !== "result") {
         fail(new Error("APKG-Worker hat vorzeitig Commitdaten geliefert."));
         return;
       }
       if (settled) return;
       settled = true;
       signal?.removeEventListener("abort", abort);
-      const descriptor = response.output.result as unknown as ApkgPreviewDescriptor;
+      const descriptor = response.result as unknown as ApkgPreviewDescriptor;
       resolve({
         descriptor,
         commitGraph: {
           ...descriptor.counts,
-          dispose() { cleanup(); },
-          streamChunks(visit) {
-            return new Promise<void>((resolveCommit, rejectCommit) => {
-              let failed = false;
+          dispose() {
+            if (stopCommit) stopCommit(new DOMException("APKG-Import wurde abgebrochen.", "AbortError"));
+            else cleanup();
+          },
+          commit(target, settings) {
+            return new Promise<ImportCommitResult>((resolveCommit, rejectCommit) => {
+              let lease: ImportWriteLease | null = null;
+              let stopped = false;
               const stop = (error: Error) => {
-                if (failed) return;
-                failed = true;
+                if (stopped) return;
+                stopped = true;
+                stopCommit = null;
+                // The worker's open transaction ends with it; the replica's write queue must not wait for it.
+                void lease?.release(null);
+                lease = null;
                 cleanup();
                 rejectCommit(error);
               };
+              stopCommit = stop;
+              const answer = async (method: ApkgWorkerCallMethod, args: any): Promise<unknown> => {
+                if (method === "lock") {
+                  const granted = await target.lockWrites();
+                  if (stopped) {
+                    await granted.release(null);
+                    return null;
+                  }
+                  lease = granted;
+                  return { shellDecks: granted.shellDecks };
+                }
+                if (method === "stage") return lease!.stage(args.inputs, args.overviewChanges, args.referenceAt);
+                if (method === "release") {
+                  const held = lease!;
+                  lease = null;
+                  return held.release(args);
+                }
+                if (method === "matches") return target.reimportMatches(args.ankiGuids, args.noteIds);
+                if (method === "media") return target.saveMedia(args);
+                return target.committedCards(args);
+              };
               worker.onerror = () => stop(new Error("APKG-Import-Worker ist unerwartet abgebrochen."));
               worker.onmessage = (commitEvent: MessageEvent<unknown>) => {
-                const commitResponse = parseApkgWorkerResponse(commitEvent.data);
-                if (!commitResponse.success || commitResponse.output.requestId !== requestId) {
-                  stop(new Error("APKG-Worker hat eine ungültige Commit-Nachricht geliefert."));
-                  return;
-                }
-                if (commitResponse.output.type === "error") {
-                  stop(new Error(commitResponse.output.message));
-                  return;
-                }
-                if (commitResponse.output.type === "commit-done") {
+                const commitResponse = readResponse(commitEvent.data, stop, "APKG-Worker hat eine ungültige Commit-Nachricht geliefert.");
+                if (!commitResponse || stopped) return;
+                if (commitResponse.type === "commit-done") {
+                  stopped = true;
+                  stopCommit = null;
                   cleanup();
-                  resolveCommit();
+                  resolveCommit(commitResponse.result as unknown as ImportCommitResult);
                   return;
                 }
-                if (commitResponse.output.type !== "commit-chunk") {
+                if (commitResponse.type !== "call") {
                   stop(new Error("APKG-Worker hat eine unerwartete Commit-Nachricht geliefert."));
                   return;
                 }
-                visit(commitResponse.output.chunk as ImportGraphChunk)
-                  .then(() => worker.postMessage({ type: "commit-next", requestId }))
+                const { callId, method, args } = commitResponse;
+                answer(method, args)
+                  .then((result) => { if (!stopped) send({ type: "reply", requestId, callId, result }); })
                   .catch((error) => stop(error instanceof Error ? error : new Error("APKG-Commit ist fehlgeschlagen.")));
               };
-              worker.postMessage({ type: "commit", requestId });
+              send({ type: "commit", requestId, settings: settings as unknown as Extract<ApkgWorkerRequest, { type: "commit" }>["settings"] });
             });
           },
         },
       });
     };
-    worker.postMessage({ type: "parse", requestId, file });
+    send({ type: "parse", requestId, file });
   });
 }
 

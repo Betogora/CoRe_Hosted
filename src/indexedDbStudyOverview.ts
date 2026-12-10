@@ -18,7 +18,8 @@ import {
 } from "./indexedDbStore.ts";
 import {
   studyOverviewContext,
-  overviewScheduleBucket,
+  overviewScheduleBuckets,
+  type OverviewCard,
   applyCatalogSummaryChanges,
   type BuriedSiblingCounts,
   buriedSiblingsByDeck,
@@ -44,19 +45,14 @@ export function createStudyOverview({ database, flushWrites, decks, isCatalogCom
     else counts[key] = next;
   };
 
-  /** A mass change passes all its rows at once, so each deck summary and the overview are written once. */
-  const applyReplicaCatalogChanges = async (
-    transaction: IDBTransaction,
-    changes: ReadonlyArray<{ deckId: string; before: StoredCardCatalog | null; after: StoredCardCatalog | null }>,
-    referenceAt = new Date().toISOString(),
-    updateOverview = true,
-  ) => {
-    await applyCatalogSummaryChanges(transaction, changes);
-    if (!studyOverview || !updateOverview) return;
+  /** Moves the overview counts of changed cards in memory; returns the overview to store, or null when it stays. */
+  const shiftStudyOverview = (changes: ReadonlyArray<{ before: OverviewCard | null; after: OverviewCard | null }>, referenceAt: string) => {
+    const bucketOf = studyOverview ? overviewScheduleBuckets(studyOverview, referenceAt) : null;
+    if (!studyOverview || !bucketOf) return null;
     let next: Pick<AccountStudyOverview, "dueByDeck" | "availableNewByDeck" | "availableLearningByDeck" | "forecastByDay"> | null = null;
     for (const { before, after } of changes) {
-      const previousBucket = overviewScheduleBucket(before, studyOverview, referenceAt);
-      const nextBucket = overviewScheduleBucket(after, studyOverview, referenceAt);
+      const previousBucket = bucketOf(before);
+      const nextBucket = bucketOf(after);
       if (previousBucket?.kind === nextBucket?.kind && previousBucket?.key === nextBucket?.key) continue;
       next ??= {
         dueByDeck: { ...studyOverview.dueByDeck },
@@ -74,9 +70,21 @@ export function createStudyOverview({ database, flushWrites, decks, isCatalogCom
       if (previousBucket) adjustOverviewCount(countsFor(previousBucket.kind), previousBucket.key, -1);
       if (nextBucket) adjustOverviewCount(countsFor(nextBucket.kind), nextBucket.key, 1);
     }
-    if (!next) return;
+    if (!next) return null;
     studyOverview = { ...studyOverview, ...next, generatedAt: referenceAt };
-    transaction.objectStore(STORE.syncMetadata).put({ key: "accountStudyOverview", value: studyOverview });
+    return studyOverview;
+  };
+
+  /** A mass change passes all its rows at once, so each deck summary and the overview are written once. */
+  const applyReplicaCatalogChanges = async (
+    transaction: IDBTransaction,
+    changes: ReadonlyArray<{ deckId: string; before: StoredCardCatalog | null; after: StoredCardCatalog | null }>,
+    referenceAt = new Date().toISOString(),
+    updateOverview = true,
+  ) => {
+    await applyCatalogSummaryChanges(transaction, changes);
+    const overview = updateOverview ? shiftStudyOverview(changes, referenceAt) : null;
+    if (overview) transaction.objectStore(STORE.syncMetadata).put({ key: "accountStudyOverview", value: overview });
   };
   const applyReplicaCatalogChange = (
     transaction: IDBTransaction,
@@ -88,6 +96,7 @@ export function createStudyOverview({ database, flushWrites, decks, isCatalogCom
   ) => applyReplicaCatalogChanges(transaction, [{ deckId, before, after }], referenceAt, updateOverview);
 
   return {
+    shiftStudyOverview,
     applyReplicaCatalogChanges,
     applyReplicaCatalogChange,
     /** Called before the answer's write is queued; a take-back passes -1. */

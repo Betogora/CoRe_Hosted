@@ -42,8 +42,6 @@ import {
   type CloudRow,
   type CloudClient,
   cloudTable,
-  CLOUD_PAGE_SIZE,
-  CLOUD_WRITE_BYTE_LIMIT,
   requireNonEmptyString,
 } from "./cloudQueries.ts";
 export type { CloudClient } from "./cloudQueries.ts";
@@ -152,8 +150,9 @@ export async function streamAccountCatalogChanges(
   const pull = async (from: number) => {
     const { data, error } = await client.rpc("pull_account_catalog_delta", {
       p_cursor: from,
-      p_limit: CLOUD_PAGE_SIZE,
-      p_max_bytes: CLOUD_WRITE_BYTE_LIMIT,
+      // The server's largest page; each page costs a round trip and a local transaction.
+      p_limit: 1_000,
+      p_max_bytes: 2 * 1024 * 1024,
     });
     if (error) throw error;
     return validateCatalogDeltaResponse(data);

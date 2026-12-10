@@ -2,17 +2,21 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { createApkgImportPreview, type ApkgImportPreview, type ImportGraphChunk } from "./apkgImport.ts";
-import { createImportGraphChunks, type ApkgImportGraph } from "./apkgNoteTranslation.ts";
+import { createApkgImportPreview, type ImportCommitTarget, type ImportGraphChunk } from "./apkgImport.ts";
+import { readAnkiPackage } from "./apkgImportInternal.ts";
+import { APKG_WORKER_PROTOCOL_VERSION, APKG_WORKER_VERSION_MESSAGE } from "./apkgImportWorkerProtocol.ts";
+import { createImportGraphChunks, translateAnkiPackage, type ApkgImportGraph } from "./apkgNoteTranslation.ts";
+import type { ImportWriteLease, ImportWriteResult } from "./indexedDbImportCommit.ts";
 
 async function fixtureFile(path: string): Promise<File> {
   const bytes = await readFile(new URL(`../fixtures/apkg/${path}`, import.meta.url));
   return new File([bytes], path.split("/").at(-1)!);
 }
 
-async function collectChunks(preview: ApkgImportPreview): Promise<ImportGraphChunk[]> {
+/** The chunks a commit of this package writes, in their order. */
+async function collectChunks(file: File): Promise<ImportGraphChunk[]> {
   const chunks: ImportGraphChunk[] = [];
-  await preview.commitGraph.streamChunks(async (chunk) => { chunks.push(chunk); });
+  for await (const chunk of createImportGraphChunks(await translateAnkiPackage(await readAnkiPackage(file)))) chunks.push(chunk);
   return chunks;
 }
 
@@ -28,7 +32,7 @@ const VALID_DESCRIPTOR = {
   counts: { deckCount: 1, noteCount: 1, cardCount: 1, reviewEventCount: 0, mediaCount: 0, ankiGuids: ["guid-1"] },
 };
 
-type WorkerRequest = { type: string; requestId: string };
+type WorkerRequest = { type: string; requestId: string; version: number; callId?: number; result?: unknown };
 type WorkerScript = (worker: FakeWorker, request: WorkerRequest) => void;
 
 class FakeWorker {
@@ -43,7 +47,7 @@ class FakeWorker {
     this.requests.push(request);
     queueMicrotask(() => FakeWorker.script(this, request));
   }
-  reply(data: unknown) { this.onmessage?.({ data }); }
+  reply(data: object) { this.onmessage?.({ data: { version: APKG_WORKER_PROTOCOL_VERSION, ...data } }); }
   terminate() { this.terminated = true; }
 }
 
@@ -61,6 +65,58 @@ async function withFakeWorker(script: WorkerScript, run: () => Promise<void>) {
 }
 
 const workerFile = () => new File([new Uint8Array(1)], "worker.apkg");
+
+const COMMIT_SETTINGS = { userId: "user-1", deckSettings: {}, noteTypeSourceTargets: [], resume: false };
+const COMMIT_RESULT = {
+  scope: { deckIds: ["deck-1"], noteTypeSourceIds: [], noteIds: [], cardIds: [], reviewEventIds: [] },
+  keptLocalEdits: 0,
+  olderInPackage: 0,
+  missingInPackage: 0,
+};
+
+/** Records what the worker's commit asked of the replica. */
+function recordingTarget(overrides: Partial<ImportCommitTarget> = {}) {
+  const log: string[] = [];
+  const releases: Array<ImportWriteResult | null> = [];
+  const lease: ImportWriteLease = {
+    shellDecks: [],
+    async stage(inputs, overviewChanges, referenceAt) {
+      log.push(`stage:${inputs.length}:${overviewChanges.length}:${referenceAt}`);
+      return { replacedRows: [["alt", null]], groupId: null, keptInsertIds: [], studyOverview: null };
+    },
+    async release(written) {
+      releases.push(written);
+    },
+  };
+  const target: ImportCommitTarget = {
+    database: null as unknown as IDBDatabase,
+    async lockWrites() {
+      log.push("lock");
+      return lease;
+    },
+    async reimportMatches(ankiGuids, noteIds) {
+      log.push(`matches:${ankiGuids.join(",")}:${noteIds.join(",")}`);
+      return { notes: [], cards: [] };
+    },
+    async saveMedia(file) { log.push(`media:${file.name}`); },
+    async committedCards(count) { log.push(`cards:${count}`); },
+    ...overrides,
+  };
+  return { target, log, releases };
+}
+
+/** Parses, then answers the commit with the calls in `calls`, one per reply; after the last reply `finish` runs. */
+function commitScript(calls: Array<{ method: string; args: unknown }>, finish: (worker: FakeWorker, request: WorkerRequest) => void) {
+  return (worker: FakeWorker, request: WorkerRequest) => {
+    if (request.type === "parse") {
+      worker.reply({ type: "result", requestId: request.requestId, result: VALID_DESCRIPTOR });
+      return;
+    }
+    const step = request.type === "commit" ? 0 : request.callId!;
+    if (step < calls.length) worker.reply({ type: "call", requestId: request.requestId, callId: step + 1, ...calls[step] });
+    else finish(worker, request);
+  };
+}
 
 test("die World-Capitals-APKG ergibt eine Vorschau mit Bericht, Beispielen und Commitgraph", async () => {
   const file = await fixtureFile("world-capitals.apkg");
@@ -89,8 +145,7 @@ test("die World-Capitals-APKG ergibt eine Vorschau mit Bericht, Beispielen und C
 });
 
 test("der Commitgraph streamt Stapel, Notiztypen und Inhalte mit ihren Quellen und Karten", async () => {
-  const preview = await createApkgImportPreview(await fixtureFile("world-capitals.apkg"));
-  const chunks = await collectChunks(preview);
+  const chunks = await collectChunks(await fixtureFile("world-capitals.apkg"));
 
   assert.deepEqual(chunks.map((chunk) => chunk.kind), ["decks", "note-type-sources", "notes"]);
   const [{ decks }] = chunksOf(chunks, "decks");
@@ -115,7 +170,7 @@ test("der Commitgraph streamt Stapel, Notiztypen und Inhalte mit ihren Quellen u
 
 test("Stapelhierarchien bleiben mit direkten Eltern und vollständigen Pfaden erhalten", async () => {
   const preview = await createApkgImportPreview(await fixtureFile("matrix/standard-latest.apkg"));
-  const chunks = await collectChunks(preview);
+  const chunks = await collectChunks(await fixtureFile("matrix/standard-latest.apkg"));
   const [{ decks }] = chunksOf(chunks, "decks");
   const byId = new Map(decks.map((deck) => [deck.id, deck]));
 
@@ -132,8 +187,7 @@ test("Stapelhierarchien bleiben mit direkten Eltern und vollständigen Pfaden er
 });
 
 test("jede echte Anki-Karte bleibt eine eigene Karte desselben Inhalts", async () => {
-  const preview = await createApkgImportPreview(await fixtureFile("matrix/standard-latest.apkg"));
-  const chunks = await collectChunks(preview);
+  const chunks = await collectChunks(await fixtureFile("matrix/standard-latest.apkg"));
   const notes = chunksOf(chunks, "notes").flatMap((chunk) => chunk.notes);
   const cards = chunksOf(chunks, "notes").flatMap((chunk) => chunk.cards);
   const reversedSource = chunksOf(chunks, "note-type-sources")[0].values.find((source) => source.name === "Basic (and reversed card)")!;
@@ -148,8 +202,7 @@ test("jede echte Anki-Karte bleibt eine eigene Karte desselben Inhalts", async (
 });
 
 test("der KI-Varianten-Stapel trägt je Kartenart drei Karten in einem eigenen Unterstapel", async () => {
-  const preview = await createApkgImportPreview(await fixtureFile("ai-variant-card-kinds.apkg"));
-  const chunks = await collectChunks(preview);
+  const chunks = await collectChunks(await fixtureFile("ai-variant-card-kinds.apkg"));
   const [{ decks }] = chunksOf(chunks, "decks");
   const notes = new Map(chunksOf(chunks, "notes").flatMap((chunk) => chunk.notes).map((note) => [note.id, note]));
   const cardKinds: Record<string, string[]> = {};
@@ -173,7 +226,7 @@ test("der KI-Varianten-Stapel trägt je Kartenart drei Karten in einem eigenen U
 
 test("Lernstände und Wiederholungen werden übernommen und als eigener Abschnitt gestreamt", async () => {
   const preview = await createApkgImportPreview(await fixtureFile("matrix/learning-latest.apkg"));
-  const chunks = await collectChunks(preview);
+  const chunks = await collectChunks(await fixtureFile("matrix/learning-latest.apkg"));
   const cards = chunksOf(chunks, "notes").flatMap((chunk) => chunk.cards);
   const reviews = chunksOf(chunks, "reviews").flatMap((chunk) => chunk.values);
   const cardIds = new Set(cards.map((card) => card.id));
@@ -188,7 +241,7 @@ test("Lernstände und Wiederholungen werden übernommen und als eigener Abschnit
 
 test("Medien werden nach den Inhalten mit geprüfter SHA-1 gestreamt; fehlende Medien stehen im Bericht", async () => {
   const preview = await createApkgImportPreview(await fixtureFile("matrix/media-latest.apkg"));
-  const chunks = await collectChunks(preview);
+  const chunks = await collectChunks(await fixtureFile("matrix/media-latest.apkg"));
   const media = chunksOf(chunks, "media").map((chunk) => chunk.file);
   const notes = chunksOf(chunks, "notes").flatMap((chunk) => chunk.notes);
 
@@ -257,7 +310,7 @@ test("APKG-Workerfehler beenden Vorschau und Commit sichtbar statt den Import h�
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       await assert.rejects(Promise.race([
-        preview.commitGraph.streamChunks(async () => undefined),
+        preview.commitGraph.commit(recordingTarget().target, COMMIT_SETTINGS),
         new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("Worker-Commit hängt.")), 2_000); }),
       ]), { message: "APKG-Import-Worker ist unerwartet abgebrochen." });
       assert.equal(worker.terminated, true);
@@ -293,20 +346,16 @@ test("Parserfehler und Berichtsfehler des Workers bleiben sichtbar", async () =>
   });
 });
 
-test("der Worker-Commit liefert Abschnitte einzeln nach Bestätigung und endet mit commit-done", async () => {
-  const chunks: ImportGraphChunk[] = [
-    { kind: "decks", decks: [] },
-    { kind: "reviews", values: [] },
-  ];
-  await withFakeWorker((worker, request) => {
-    if (request.type === "parse") {
-      worker.reply({ type: "result", requestId: request.requestId, result: VALID_DESCRIPTOR });
-      return;
-    }
-    const sent = worker.requests.filter((item) => item.type !== "parse").length - 1;
-    if (sent < chunks.length) worker.reply({ type: "commit-chunk", requestId: request.requestId, chunk: chunks[sent] });
-    else worker.reply({ type: "commit-done", requestId: request.requestId });
-  }, async () => {
+test("der Worker-Commit hält je Schreibvorgang die Schreibwarteschlange und endet mit commit-done", async () => {
+  const written = { catalogIds: ["card-1"], updatedAt: "2026-12-08T10:00:00.000Z" };
+  await withFakeWorker(commitScript([
+    { method: "matches", args: { ankiGuids: ["guid-1"], noteIds: ["note-lokal"] } },
+    { method: "lock", args: null },
+    { method: "stage", args: { inputs: [{ type: "entity-mutation" }], overviewChanges: [], referenceAt: "jetzt" } },
+    { method: "release", args: written },
+    { method: "cards", args: 1 },
+    { method: "media", args: { name: "bild.png", sha1: "0".repeat(40), size: 1, mimeType: "image/png", bytes: new Uint8Array([1]) } },
+  ], (worker, request) => worker.reply({ type: "commit-done", requestId: request.requestId, result: COMMIT_RESULT })), async () => {
     const preview = await createApkgImportPreview(workerFile());
     const worker = FakeWorker.instances[0];
     assert.equal(preview.rootDeckName, "Worker");
@@ -314,27 +363,93 @@ test("der Worker-Commit liefert Abschnitte einzeln nach Bestätigung und endet m
     assert.deepEqual(preview.commitGraph.ankiGuids, ["guid-1"]);
     assert.equal(preview.commitGraph.cardCount, 1);
 
-    const visited: string[] = [];
-    await preview.commitGraph.streamChunks(async (chunk) => { visited.push(chunk.kind); });
+    const { target, log, releases } = recordingTarget();
+    const result = await preview.commitGraph.commit(target, COMMIT_SETTINGS);
 
-    assert.deepEqual(visited, ["decks", "reviews"]);
-    assert.deepEqual(worker.requests.map((item) => item.type), ["parse", "commit", "commit-next", "commit-next"]);
+    assert.deepEqual(result, COMMIT_RESULT);
+    assert.deepEqual(log, ["matches:guid-1:note-lokal", "lock", "stage:1:0:jetzt", "cards:1", "media:bild.png"]);
+    assert.deepEqual(releases, [written]);
+    assert.deepEqual(worker.requests.map((item) => item.type), ["parse", "commit", "reply", "reply", "reply", "reply", "reply", "reply"]);
+    assert.ok(worker.requests.every((item) => item.version === APKG_WORKER_PROTOCOL_VERSION));
+    assert.deepEqual(worker.requests[1], { type: "commit", requestId: worker.requests[0].requestId, settings: COMMIT_SETTINGS, version: APKG_WORKER_PROTOCOL_VERSION });
+    assert.deepEqual(worker.requests[4].result, { replacedRows: [["alt", null]], groupId: null, keptInsertIds: [], studyOverview: null });
     assert.equal(worker.terminated, true);
   });
 });
 
-test("ein fehlgeschlagener Commit-Abschnitt beendet den Worker mit der Fehlermeldung", async () => {
-  await withFakeWorker((worker, request) => {
-    if (request.type === "parse") worker.reply({ type: "result", requestId: request.requestId, result: VALID_DESCRIPTOR });
-    else worker.reply({ type: "commit-chunk", requestId: request.requestId, chunk: { kind: "decks", decks: [] } });
-  }, async () => {
+test("ein fehlgeschlagener Aufruf des Commits beendet den Worker mit der Fehlermeldung", async () => {
+  await withFakeWorker(commitScript([
+    { method: "media", args: { name: "bild.png", sha1: "0".repeat(40), size: 1, mimeType: "image/png", bytes: new Uint8Array([1]) } },
+  ], () => assert.fail("nach dem Fehler geht keine Antwort an den Worker")), async () => {
     const preview = await createApkgImportPreview(workerFile());
-    await assert.rejects(
-      preview.commitGraph.streamChunks(async () => { throw new Error("Speicher voll."); }),
-      { message: "Speicher voll." },
-    );
+    const { target } = recordingTarget({ saveMedia: async () => { throw new Error("Speicher voll."); } });
+    await assert.rejects(preview.commitGraph.commit(target, COMMIT_SETTINGS), { message: "Speicher voll." });
     assert.equal(FakeWorker.instances[0].terminated, true);
     assert.deepEqual(FakeWorker.instances[0].requests.map((item) => item.type), ["parse", "commit"]);
+  });
+});
+
+test("ein Fehler im Worker gibt die gehaltene Schreibwarteschlange frei und bleibt sichtbar", async () => {
+  await withFakeWorker(commitScript([{ method: "lock", args: null }], (worker, request) => {
+    worker.reply({ type: "error", requestId: request.requestId, message: "Der Import konnte nicht gespeichert werden." });
+  }), async () => {
+    const preview = await createApkgImportPreview(workerFile());
+    const { target, releases } = recordingTarget();
+    await assert.rejects(preview.commitGraph.commit(target, COMMIT_SETTINGS), { message: "Der Import konnte nicht gespeichert werden." });
+    assert.deepEqual(releases, [null]);
+    assert.equal(FakeWorker.instances[0].terminated, true);
+  });
+});
+
+test("ein Abbruch während des Commits gibt die Schreibwarteschlange frei und endet als AbortError", async () => {
+  let locked: () => void = () => undefined;
+  const lockedOnce = new Promise<void>((resolve) => { locked = resolve; });
+  await withFakeWorker(commitScript([{ method: "lock", args: null }], () => locked()), async () => {
+    const preview = await createApkgImportPreview(workerFile());
+    const { target, releases } = recordingTarget();
+    const pending = preview.commitGraph.commit(target, COMMIT_SETTINGS);
+    await lockedOnce;
+    preview.commitGraph.dispose();
+
+    await assert.rejects(pending, (error: unknown) => error instanceof DOMException && error.name === "AbortError");
+    assert.deepEqual(releases, [null]);
+    assert.equal(FakeWorker.instances[0].terminated, true);
+  });
+});
+
+test("eine erst nach dem Abbruch zugeteilte Schreibwarteschlange wird sofort wieder frei", async () => {
+  await withFakeWorker(commitScript([{ method: "lock", args: null }], () => assert.fail("nach dem Abbruch geht keine Antwort an den Worker")), async () => {
+    const preview = await createApkgImportPreview(workerFile());
+    let grant: (lease: ImportWriteLease) => void = () => undefined;
+    const { target, releases } = recordingTarget();
+    const lease = await target.lockWrites();
+    const requested = new Promise<void>((resolve) => {
+      target.lockWrites = () => { resolve(); return new Promise((granted) => { grant = granted; }); };
+    });
+    const pending = preview.commitGraph.commit(target, COMMIT_SETTINGS);
+    await requested;
+    preview.commitGraph.dispose();
+    await assert.rejects(pending, (error: unknown) => error instanceof DOMException && error.name === "AbortError");
+
+    grant(lease);
+    await new Promise((resolve) => setTimeout(resolve));
+    assert.deepEqual(releases, [null]);
+  });
+});
+
+test("ein Worker einer anderen App-Version wird sichtbar abgelehnt", async () => {
+  await withFakeWorker((worker, request) => {
+    worker.reply({ type: "result", requestId: request.requestId, result: VALID_DESCRIPTOR, version: APKG_WORKER_PROTOCOL_VERSION + 1 });
+  }, async () => {
+    await assert.rejects(createApkgImportPreview(workerFile()), { message: APKG_WORKER_VERSION_MESSAGE });
+    assert.equal(FakeWorker.instances[0].terminated, true);
+  });
+
+  await withFakeWorker(commitScript([], (worker, request) => {
+    worker.onmessage?.({ data: { type: "commit-done", requestId: request.requestId, result: COMMIT_RESULT } });
+  }), async () => {
+    const preview = await createApkgImportPreview(workerFile());
+    await assert.rejects(preview.commitGraph.commit(recordingTarget().target, COMMIT_SETTINGS), { message: APKG_WORKER_VERSION_MESSAGE });
   });
 });
 

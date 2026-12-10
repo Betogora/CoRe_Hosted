@@ -30,6 +30,8 @@ const CATALOG_PAGE_STORES: Record<CloudCatalogPage["table"], string[]> = {
   card_catalog: [STORE.cardCatalog, STORE.noteSearch, STORE.cards, STORE.variants, STORE.bodyResidency, STORE.deckStudySummaries, STORE.offlineDecks, STORE.syncMetadata],
 };
 
+const isEmpty = async (store: IDBObjectStore) => (await requestResult(store.getAllKeys(null, 1))).length === 0;
+
 /**
  * Applies the tables of one catalog delta page in one transaction, in the given order. Search texts that arrive in
  * the same call go into the catalog rows before they are written, so each row is written once.
@@ -98,7 +100,7 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
         if (entry.deletedAt) searchStore.delete(entry.noteId);
         else searchStore.put({ noteId: entry.noteId, ...incomingSearch.get(entry.noteId)! });
       }
-      const noteIds = [...new Set(entries.filter((entry) => !entry.deletedAt && !pendingNoteIds.has(entry.noteId)).map((entry) => entry.noteId))];
+      const noteIds = await isEmpty(catalogStore) ? [] : [...new Set(entries.filter((entry) => !entry.deletedAt && !pendingNoteIds.has(entry.noteId)).map((entry) => entry.noteId))];
       const rowsByNote = await Promise.all(noteIds.map((noteId) => requestResult<StoredCardCatalog[]>(catalogStore.index("noteId").getAll(noteId))));
       noteIds.forEach((noteId, index) => {
         const { searchText, searchFields } = incomingSearch.get(noteId)!;
@@ -122,9 +124,11 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
       // All reads of the page go out at once; the maps then follow the page's own writes.
       const ids = [...new Set(entities.map((entity) => entity.id))];
       const deletedIds = [...new Set(entities.filter((entity) => entity.deletedAt).map((entity) => entity.id))];
+      // A first pull writes into empty stores; one key read each then replaces a read per row that would find nothing.
+      const [catalogEmpty, residencyEmpty] = await Promise.all([isEmpty(catalogStore), isEmpty(residencyStore)]);
       const [storedCatalogs, storedResidencies, deletedVariantKeys] = await Promise.all([
-        Promise.all(ids.map((id) => requestResult<StoredCardCatalog | undefined>(catalogStore.get(id)))),
-        Promise.all(ids.map((id) => requestResult<CardBodyResidencyRecord | undefined>(residencyStore.get(id)))),
+        Promise.all(ids.map((id) => catalogEmpty ? undefined : requestResult<StoredCardCatalog | undefined>(catalogStore.get(id)))),
+        Promise.all(ids.map((id) => residencyEmpty ? undefined : requestResult<CardBodyResidencyRecord | undefined>(residencyStore.get(id)))),
         Promise.all(deletedIds.map((id) => requestResult<IDBValidKey[]>(variantStore.index("cardId").getAllKeys(id)))),
       ]);
       const catalogs = new Map(ids.map((id, index) => [id, storedCatalogs[index] ?? null]));

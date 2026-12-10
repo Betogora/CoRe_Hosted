@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
-import type { ImportCommitGraph, ImportGraphChunk } from "./apkgImport.ts";
+import { createInProcessImportGraph, type ImportCommitGraph, type ImportGraphChunk } from "./apkgImport.ts";
 import { REVIEW_PERSIST_MEASURE } from "./appPerformance.ts";
-import { addCardVariant, createBasicNote, createCoreDeck, planNoteContentChange, planNoteDeletion, planNoteRestore } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planNoteContentChange, planNoteDeletion, planNoteRestore } from "./coreModel.ts";
 import type { Card, Deck, Note } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
@@ -77,6 +77,18 @@ function pendingEntityMutations(repository: Repository) {
     .map((mutation) => ({ table: mutation.table, entityId: mutation.entityId, baseRevision: mutation.baseRevision, entity: (mutation.payload as any).entity }));
 }
 
+async function storedOutboxRows(userId: string) {
+  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+  const rows = await new Promise<any[]>((resolve) => {
+    const request = database.transaction(STORE.outbox, "readonly").objectStore(STORE.outbox).getAll();
+    request.onsuccess = () => resolve(request.result);
+  });
+  database.close();
+  return rows;
+}
+
+const pendingCardFlags = (repository: Repository) => Object.fromEntries(repository.outbox.listPending().map((mutation) => [mutation.entityId, (mutation.payload as any).entity.ankiFlag]));
+
 test("liest Karten deterministisch aus dem neuen leeren Namespace", async () => {
   const repository = await openRepository(workspaceState(55));
   const first = await repository.listCardPage("deck-idb", { page: 0, pageSize: 50 });
@@ -89,35 +101,43 @@ test("liest Karten deterministisch aus dem neuen leeren Namespace", async () => 
   repository.close();
 });
 
-test("eine Replica aus Version 3 behält Katalog, Karten und Abgleichstand und verliert nur doppelte Indizes", async () => {
-  const userId = randomUUID();
-  const replicaStatus = { key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 42 } };
-  await new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, 3);
-    request.onupgradeneeded = () => {
-      const catalog = request.result.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
-      for (const name of ["deckSort", "deckDue", "deckVariants"]) catalog.createIndex(name, ["deckId", name, "id"], { unique: true });
-      catalog.createIndex("deckScan", ["deckId", "id"], { unique: true });
-      catalog.put({ id: "card-0", deckId: "deck-idb", deckSort: "a", deckDue: "b", deckVariants: 0 });
-      const cards = request.result.createObjectStore(STORE.cards, { keyPath: "id" });
-      cards.createIndex("deckScan", ["deckId", "id"], { unique: true });
-      cards.createIndex("noteId", "noteId", { unique: false });
-      cards.put({ id: "card-0", deckId: "deck-idb", noteId: "note-0" });
-      request.result.createObjectStore(STORE.syncMetadata, { keyPath: "key" }).put(replicaStatus);
-    };
-    request.onsuccess = () => { request.result.close(); resolve(); };
-    request.onerror = () => reject(request.error);
-  });
+test("eine Replica aus Version 3 oder 4 behält Katalog, Karten und Abgleichstand, verliert doppelte Indizes und prüft keine Eindeutigkeit mehr", async () => {
+  for (const version of [3, 4]) {
+    const userId = randomUUID();
+    const replicaStatus = { key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 42 } };
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, version);
+      request.onupgradeneeded = () => {
+        const catalog = request.result.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
+        for (const name of ["deckSort", "deckDue", "deckReviewDue"]) catalog.createIndex(name, ["deckId", name, "id"], { unique: true });
+        if (version === 3) {
+          catalog.createIndex("deckVariants", ["deckId", "deckVariants", "id"], { unique: true });
+          catalog.createIndex("deckScan", ["deckId", "id"], { unique: true });
+        }
+        catalog.put({ id: "card-0", deckId: "deck-idb", deckSort: "a", deckDue: "b", deckReviewDue: "c", deckVariants: 0 });
+        const cards = request.result.createObjectStore(STORE.cards, { keyPath: "id" });
+        if (version === 3) cards.createIndex("deckScan", ["deckId", "id"], { unique: true });
+        cards.createIndex("noteId", "noteId", { unique: false });
+        cards.put({ id: "card-0", deckId: "deck-idb", noteId: "note-0" });
+        request.result.createObjectStore(STORE.syncMetadata, { keyPath: "key" }).put(replicaStatus);
+      };
+      request.onsuccess = () => { request.result.close(); resolve(); };
+      request.onerror = () => reject(request.error);
+    });
 
-  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-  const transaction = database.transaction([STORE.cardCatalog, STORE.cards, STORE.syncMetadata], "readonly");
-  const catalog = transaction.objectStore(STORE.cardCatalog);
-  assert.deepEqual([...catalog.indexNames], ["deckDue", "deckSort"]);
-  assert.deepEqual([...transaction.objectStore(STORE.cards).indexNames], ["noteId"]);
-  assert.equal(await new Promise((resolve) => { const request = transaction.objectStore(STORE.cards).count(); request.onsuccess = () => resolve(request.result); }), 1);
-  assert.equal(await new Promise((resolve) => { const request = catalog.count(); request.onsuccess = () => resolve(request.result); }), 1);
-  assert.deepEqual(await new Promise((resolve) => { const request = transaction.objectStore(STORE.syncMetadata).get("replicaStatus"); request.onsuccess = () => resolve(request.result); }), replicaStatus);
-  database.close();
+    const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+    const transaction = database.transaction([STORE.cardCatalog, STORE.cards, STORE.syncMetadata], "readonly");
+    const catalog = transaction.objectStore(STORE.cardCatalog);
+    assert.deepEqual([...catalog.indexNames], ["deckDue", "deckReviewDue", "deckSort"], `von Version ${version}`);
+    assert.deepEqual([...catalog.indexNames].map((name) => catalog.index(name).unique), [false, false, false]);
+    assert.deepEqual(catalog.index("deckSort").keyPath, ["deckId", "deckSort", "id"]);
+    assert.equal(await new Promise((resolve) => { const request = catalog.index("deckSort").count(); request.onsuccess = () => resolve(request.result); }), 1);
+    assert.deepEqual([...transaction.objectStore(STORE.cards).indexNames], ["noteId"]);
+    assert.equal(await new Promise((resolve) => { const request = transaction.objectStore(STORE.cards).count(); request.onsuccess = () => resolve(request.result); }), 1);
+    assert.equal(await new Promise((resolve) => { const request = catalog.count(); request.onsuccess = () => resolve(request.result); }), 1);
+    assert.deepEqual(await new Promise((resolve) => { const request = transaction.objectStore(STORE.syncMetadata).get("replicaStatus"); request.onsuccess = () => resolve(request.result); }), replicaStatus);
+    database.close();
+  }
 });
 
 test("liefert nach abgeschlossenem Katalogabgleich die aktuellen Tageszähler", async () => {
@@ -579,20 +599,31 @@ function importedNote(id: string, ankiGuid: string, front: string, { reverse = f
   return { note, cards: created.cards.map((card) => ({ ...card, noteId: id })) };
 }
 
-function importGraph(chunks: ImportGraphChunk[]): ImportCommitGraph {
-  return {
-    deckCount: 1,
-    noteCount: 0,
-    cardCount: 0,
-    reviewEventCount: 0,
-    mediaCount: 0,
-    ankiGuids: [],
-    async streamChunks(visit) {
-      for (const chunk of chunks) await visit(chunk);
-    },
-    dispose() {},
-  };
+function importGraph(chunks: Iterable<ImportGraphChunk> | (() => Iterable<ImportGraphChunk> | AsyncIterable<ImportGraphChunk>), cardCount = 0): ImportCommitGraph {
+  const counts = { deckCount: 1, noteCount: 0, cardCount, reviewEventCount: 0, mediaCount: 0, ankiGuids: [] };
+  return createInProcessImportGraph(counts, typeof chunks === "function" ? chunks : () => chunks);
 }
+
+test("ein Sync wartet auf den laufenden Import, Schreibvorgänge der Replica nicht", async () => {
+  const repository = await openRepository(workspaceState(0));
+  let open: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => { open = resolve; });
+  const committed = repository.commitImportGraph(importGraph(async function* () {
+    yield { kind: "decks", decks: [{ id: "import-deck", ankiDeckId: "anki-deck", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] } satisfies ImportGraphChunk;
+    await gate;
+  }), { deckSettings: {} });
+  let flushed = false;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const flush = repository.flush().then(() => { flushed = true; });
+  await repository.saveNoteGraphs([{ previous: null, next: basicGraph("deck-0", 99) }]);
+  assert.equal(flushed, false);
+
+  open();
+  await committed;
+  await flush;
+  assert.equal(flushed, true);
+  repository.close();
+});
 
 test("ein Bibliotheksstapel bringt seine Stapelfarben mit; Anki-Stapel ohne Darstellung erhalten den Standard", async () => {
   const repository = await openRepository(workspaceState(0));
@@ -740,16 +771,12 @@ test("ein unterbrochener Import bleibt vermerkt; dieselbe Datei setzt ihn fort u
   const secondChunk: ImportGraphChunk = { kind: "notes", notes: [second.note], noteSources: [], cards: [{ ...second.cards[0], id: "card-second", deckId: "import-deck", ankiCardId: "anki-2" }] };
   const reviews: ImportGraphChunk = { kind: "reviews", values: [{ id: "review-first", cardId: "card-first", rating: "good", answeredAt: "2026-08-18T10:00:00.000Z", responseTimeMs: 1_000, schedulerBefore: {}, schedulerAfter: {}, flags: {} }] };
   const source = { fileName: "Anki.apkg", fileSize: 1_234 };
-  const graph = (chunks: ImportGraphChunk[], interruptAfter = Infinity): ImportCommitGraph => ({
-    ...importGraph(chunks),
-    cardCount: 2,
-    async streamChunks(visit) {
-      for (const [index, chunk] of chunks.entries()) {
-        if (index === interruptAfter) throw new Error("Tab geschlossen");
-        await visit(chunk);
-      }
-    },
-  });
+  const graph = (chunks: ImportGraphChunk[], interruptAfter = Infinity) => importGraph(function* () {
+    for (const [index, chunk] of chunks.entries()) {
+      if (index === interruptAfter) throw new Error("Tab geschlossen");
+      yield chunk;
+    }
+  }, 2);
 
   await assert.rejects(repository.commitImportGraph(graph([deckChunk, firstChunk, secondChunk, reviews], 2), { deckSettings: {}, source }));
   assert.deepEqual(await repository.getInterruptedImport(), { ...source, deckIds: ["import-deck"], cardCount: 2, committedCards: 1 });
@@ -957,6 +984,7 @@ test("ein Upgrade der lokalen Datenbank legt den Suchtext-Speicher an und lädt 
       request.onupgradeneeded = () => {
         if (version === 2) request.result.createObjectStore("noteSearch", { keyPath: "noteId" });
         const catalog = request.result.createObjectStore("cardCatalog", { keyPath: "id" });
+        for (const name of ["deckSort", "deckDue", "deckReviewDue"]) catalog.createIndex(name, ["deckId", name, "id"], { unique: true });
         catalog.createIndex("deckVariants", ["deckId", "hasActiveVariants", "id"], { unique: true });
         catalog.createIndex("deckScan", ["deckId", "id"], { unique: true });
         request.result.createObjectStore("cards", { keyPath: "id" }).createIndex("deckScan", ["deckId", "id"], { unique: true });
@@ -1134,4 +1162,130 @@ test("Profiländerungen warten als ein Patch mit genau den geänderten Schlüsse
     schedulerPreferences: { dayStartHour: 3 },
   });
   assert.equal(repository.getShellState().profile.schedulerPreferences.dayStartHour, 3);
+});
+
+test("eine Massenaktion legt einen Outbox-Eintrag an; Einzeländerung, Bestätigung und Fehlschlag wirken weiter je Karte", async () => {
+  const userId = randomUUID();
+  const repository = await openRepository(workspaceState(5), userId);
+  const graphs = (await repository.loadNoteGraphs(["note-0", "note-1", "note-2", "note-3", "note-4"])).filter((graph) => graph !== null);
+  const plan = planCardBatchEdit(graphs, new Set(graphs.map((graph) => graph.cards[0].id)), { kind: "flag", flag: 4 }, "2026-08-21T10:00:00.000Z");
+  await repository.saveNoteGraphs(plan.changes);
+  await repository.flush();
+  const [group] = await storedOutboxRows(userId);
+  assert.equal((await storedOutboxRows(userId)).length, 1);
+  assert.deepEqual(group.mutations.map((mutation: any) => mutation.entityId).sort(), ["card-0", "card-1", "card-2", "card-3", "card-4"]);
+  assert.deepEqual(pendingCardFlags(repository), { "card-0": 4, "card-1": 4, "card-2": 4, "card-3": 4, "card-4": 4 });
+
+  await repository.updateCard("card-0", (card) => ({ ...card, ankiFlag: 2, revision: card.revision + 1, updatedAt: "2026-08-21T10:05:00.000Z" }));
+  const byCard = new Map(repository.outbox.listPending().map((mutation) => [mutation.entityId, mutation.id]));
+  repository.outbox.markFlushed([byCard.get("card-1")!, byCard.get("card-2")!]);
+  repository.outbox.remove([byCard.get("card-1")!, byCard.get("card-2")!]);
+  repository.outbox.markFailed([byCard.get("card-3")!], new Error("offline"));
+  await repository.flush();
+  repository.close();
+
+  const reopened = await openRepository(workspaceState(0), userId);
+  assert.deepEqual(pendingCardFlags(reopened), { "card-0": 2, "card-3": 4, "card-4": 4 }, "die spätere Einzeländerung gewinnt, bestätigte Karten fehlen");
+  assert.equal(reopened.outbox.listPending().find((mutation) => mutation.entityId === "card-3")?.retryCount, 1);
+  assert.equal(reopened.outbox.listPending().at(-1)?.entityId, "card-0", "die Einzeländerung folgt der Massenaktion");
+  assert.deepEqual((await storedOutboxRows(userId)).map((row) => row.mutations?.length ?? 1).sort(), [1, 2]);
+  reopened.outbox.remove(reopened.outbox.listPending().map((mutation) => mutation.id));
+  await reopened.flush();
+  assert.deepEqual(await storedOutboxRows(userId), []);
+  reopened.close();
+});
+
+test("ein Fehlschlag, der vor dem Vormerken einer wartenden Einzeländerung eintrifft, holt deren ersetzte Mutation nicht zurück", async () => {
+  const userId = randomUUID();
+  const repository = await openRepository(workspaceState(2), userId);
+  const graphs = (await repository.loadNoteGraphs(["note-0", "note-1"])).filter((graph) => graph !== null);
+  await repository.saveNoteGraphs(planCardBatchEdit(graphs, new Set(["card-0", "card-1"]), { kind: "flag", flag: 4 }, "2026-08-21T10:00:00.000Z").changes);
+  const sent = repository.outbox.listPending().map((mutation) => mutation.id);
+  const [edited] = (await repository.loadNoteGraphs(["note-0"])).filter((graph) => graph !== null);
+  const editing = repository.saveNoteGraphs(planCardBatchEdit([edited], new Set(["card-0"]), { kind: "flag", flag: 2 }, "2026-08-21T10:05:00.000Z").changes);
+  repository.outbox.markFailed(sent, new Error("offline"));
+  await editing;
+  await repository.flush();
+  repository.close();
+
+  const reopened = await openRepository(workspaceState(0), userId);
+  assert.equal(reopened.outbox.listPending().length, 2);
+  assert.deepEqual(pendingCardFlags(reopened), { "card-0": 2, "card-1": 4 });
+  assert.equal(reopened.outbox.listPending().find((mutation) => mutation.entityId === "card-1")?.retryCount, 1);
+  reopened.close();
+});
+
+test("Outbox-Einträge je Karte aus einem älteren Build werden weiter gesendet und ersetzt", async () => {
+  const userId = randomUUID();
+  (await openRepository(workspaceState(2), userId)).close();
+  const legacy = (cardId: string, ankiFlag: number) => ({
+    id: `mutation_legacy_${cardId}`, userId, deviceId: null, type: "entity-mutation", table: "cards", entityId: cardId, baseRevision: 1,
+    payload: { table: "cards", entity: { id: cardId, ankiFlag }, baseRevision: 1 },
+    createdAt: "2026-08-20T10:00:00.000Z", flushedAt: null, retryCount: 0, lastError: null,
+  });
+  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+  const write = database.transaction(STORE.outbox, "readwrite");
+  for (const row of [legacy("card-0", 3), legacy("card-1", 3)]) write.objectStore(STORE.outbox).put(row);
+  await new Promise((resolve) => { write.oncomplete = resolve; });
+  database.close();
+
+  const repository = await openRepository(workspaceState(0), userId);
+  assert.deepEqual(pendingCardFlags(repository), { "card-0": 3, "card-1": 3 });
+  await repository.updateCard("card-0", (card) => ({ ...card, ankiFlag: 5, revision: card.revision + 1, updatedAt: "2026-08-21T10:00:00.000Z" }));
+  repository.outbox.remove(["mutation_legacy_card-1"]);
+  await repository.flush();
+  assert.deepEqual(pendingCardFlags(repository), { "card-0": 5 });
+  assert.deepEqual((await storedOutboxRows(userId)).map((row) => [row.entityId, row.payload.entity.ankiFlag]), [["card-0", 5]]);
+  repository.close();
+});
+
+test("ein Reimport ersetzt die Mutation eines Inhalts aus einer Massenaktion auch in der gespeicherten Gruppe", async () => {
+  const userId = randomUUID();
+  const plain = importedNote("note-plain", "guid-plain", "Alte Paketfrage");
+  plain.cards = plain.cards.map((card) => ({ ...card, id: "card-plain", ankiCardId: "anki-p1" }));
+  const other = importedNote("note-other", "guid-other", "Andere Frage");
+  other.cards = other.cards.map((card) => ({ ...card, id: "card-other", ankiCardId: "anki-o1" }));
+  const deck = createCoreDeck({ id: "deck-anki", name: "Anki", source: "anki-apkg", ankiDeckId: "anki-deck-1", cards: [...plain.cards, ...other.cards] });
+  const repository = await openRepository(state([deck], [plain.note, other.note]), userId);
+  const graphs = (await repository.loadNoteGraphs(["note-plain", "note-other"])).filter((graph) => graph !== null);
+  await repository.saveNoteGraphs(planCardBatchEdit(graphs, new Set(["card-plain", "card-other"]), { kind: "tags", add: ["markiert"], remove: [] }, "2026-08-21T10:00:00.000Z").changes);
+
+  const incoming = importedNote("incoming-plain", "guid-plain", "Neue Paketfrage");
+  await repository.commitImportGraph(importGraph([
+    { kind: "decks", decks: [{ id: "import-deck", ankiDeckId: "anki-deck-1", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] },
+    { kind: "notes", notes: [incoming.note], noteSources: [], cards: incoming.cards.map((card) => ({ ...card, id: "incoming-p1", deckId: "import-deck", ankiCardId: "anki-p1" })) },
+  ]), { deckSettings: {}, reimportTargets: { notes: [], cards: [], noteTypeSources: [] } });
+  await repository.flush();
+  const pendingNotes = (outbox: Repository["outbox"]) => outbox.listPending().filter((mutation) => mutation.table === "notes").map((mutation) => [mutation.entityId, (mutation.payload as any).entity.content.fields[0].html]).sort();
+  const expected = [["note-other", "Andere Frage"], ["note-plain", "Neue Paketfrage"]];
+  assert.deepEqual(pendingNotes(repository.outbox), expected);
+  repository.close();
+
+  const reopened = await openRepository(workspaceState(0), userId);
+  assert.deepEqual(pendingNotes(reopened.outbox), expected, "die ersetzte Mutation bleibt nach dem Neustart weg");
+  const [group] = (await storedOutboxRows(userId)).filter((row) => row.mutations?.some((mutation: any) => mutation.entityId === "note-other"));
+  assert.deepEqual(group.mutations.map((mutation: any) => mutation.entityId), ["note-other"]);
+  reopened.close();
+});
+
+test("verschobene Karten nehmen ihre Varianten ohne Schlüsselabfrage in den neuen Stapel mit", async () => {
+  const userId = randomUUID();
+  const graph = basicGraph("deck-a", 0);
+  graph.cards = graph.cards.map((card) => addCardVariant(card, { id: "variant-0", front: "Umformuliert", back: "Antwort" }));
+  const repository = await openRepository(state([
+    createCoreDeck({ id: "deck-a", name: "A", source: "manual", cards: graph.cards }),
+    createCoreDeck({ id: "deck-b", name: "B", source: "manual", cards: [] }),
+  ], [graph.note]), userId);
+  const graphs = (await repository.loadNoteGraphs(["note-0"])).filter((loaded) => loaded !== null);
+  await repository.saveNoteGraphs(planCardBatchEdit(graphs, new Set(["card-0"]), { kind: "deck", deckId: "deck-b" }, "2026-08-21T10:00:00.000Z").changes);
+  await repository.flush();
+  assert.deepEqual((await repository.loadNoteGraph("note-0"))?.cards[0].variants.map((variant) => variant.id), ["variant-0"]);
+  repository.close();
+  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+  const stored = await new Promise<any[]>((resolve) => {
+    const request = database.transaction(STORE.variants, "readonly").objectStore(STORE.variants).getAll();
+    request.onsuccess = () => resolve(request.result);
+  });
+  database.close();
+  assert.deepEqual(stored.map((variant) => [variant.id, variant.deckId]), [["variant-0", "deck-b"]]);
 });
