@@ -141,10 +141,6 @@ function validateCatalogDeltaResponse(value: unknown) {
   return { changes, nextCursor, hasMore: candidate.hasMore };
 }
 
-/** The largest page `pull_account_catalog_delta` returns; each page costs a round trip and a local transaction. */
-const CATALOG_DELTA_PAGE_LIMIT = 1_000;
-const CATALOG_DELTA_PAGE_BYTES = 2 * 1024 * 1024;
-
 /** The next page loads while the previous one is applied. */
 export async function streamAccountCatalogChanges(
   client: CloudClient,
@@ -154,8 +150,9 @@ export async function streamAccountCatalogChanges(
   const pull = async (from: number) => {
     const { data, error } = await client.rpc("pull_account_catalog_delta", {
       p_cursor: from,
-      p_limit: CATALOG_DELTA_PAGE_LIMIT,
-      p_max_bytes: CATALOG_DELTA_PAGE_BYTES,
+      // The server's largest page; each page costs a round trip and a local transaction.
+      p_limit: 1_000,
+      p_max_bytes: 2 * 1024 * 1024,
     });
     if (error) throw error;
     return validateCatalogDeltaResponse(data);

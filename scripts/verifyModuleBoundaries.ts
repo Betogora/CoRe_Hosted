@@ -79,7 +79,7 @@ const MODULE_LIMITS: readonly ModuleLimit[] = [
   { file: "src/App.tsx", measure: "Zeilen", max: 502 },
   { file: "src/appScreenProps.ts", measure: "Zeilen", max: 171 },
   { file: "src/screens/DecksScreen.tsx", measure: "Zeilen", max: 717 },
-  { file: "src/cloudRepository.ts", measure: "Zeilen", max: 404 },
+  { file: "src/cloudRepository.ts", measure: "Zeilen", max: 403 },
   { file: "src/cloudRepository.ts", measure: "any-Typen", max: 0 },
   { file: "src/cloudRevisionedWrites.ts", measure: "any-Typen", max: 2 },
   { file: "src/syncEngine.ts", measure: "any-Typen", max: 3 },
