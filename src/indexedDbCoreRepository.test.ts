@@ -1186,6 +1186,26 @@ test("eine Massenaktion legt einen Outbox-Eintrag an; Einzeländerung, Bestätig
   reopened.close();
 });
 
+test("ein Fehlschlag, der vor dem Vormerken einer wartenden Einzeländerung eintrifft, holt deren ersetzte Mutation nicht zurück", async () => {
+  const userId = randomUUID();
+  const repository = await openRepository(workspaceState(2), userId);
+  const graphs = (await repository.loadNoteGraphs(["note-0", "note-1"])).filter((graph) => graph !== null);
+  await repository.saveNoteGraphs(planCardBatchEdit(graphs, new Set(["card-0", "card-1"]), { kind: "flag", flag: 4 }, "2026-08-21T10:00:00.000Z").changes);
+  const sent = repository.outbox.listPending().map((mutation) => mutation.id);
+  const [edited] = (await repository.loadNoteGraphs(["note-0"])).filter((graph) => graph !== null);
+  const editing = repository.saveNoteGraphs(planCardBatchEdit([edited], new Set(["card-0"]), { kind: "flag", flag: 2 }, "2026-08-21T10:05:00.000Z").changes);
+  repository.outbox.markFailed(sent, new Error("offline"));
+  await editing;
+  await repository.flush();
+  repository.close();
+
+  const reopened = await openRepository(workspaceState(0), userId);
+  assert.equal(reopened.outbox.listPending().length, 2);
+  assert.deepEqual(pendingCardFlags(reopened), { "card-0": 2, "card-1": 4 });
+  assert.equal(reopened.outbox.listPending().find((mutation) => mutation.entityId === "card-1")?.retryCount, 1);
+  reopened.close();
+});
+
 test("Outbox-Einträge je Karte aus einem älteren Build werden weiter gesendet und ersetzt", async () => {
   const userId = randomUUID();
   (await openRepository(workspaceState(2), userId)).close();

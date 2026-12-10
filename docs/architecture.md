@@ -237,9 +237,9 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Sync
 
-- Lokale Mutation und Outbox werden in einer Transaktion geschrieben. Payloads liest nur die Outbox. Ein gescheiterter Sync setzt den lokalen Erfolg nicht zurück.
-- Ein Sync-Zyklus sendet die Outbox (`entity-mutation`, `deck-command`, `profile-patch`, `review-atomic`, `review-undo`), lädt Deltas seit den `sync_change_id`-Cursorn und ein neueres Profil, aktualisiert zuletzt Konflikte und Status. Gleichzeitige Anforderungen teilen einen Lauf.
-- Die Outbox hält je Entität höchstens eine Mutation. Gemeinsam vorgemerkte Mutationen (Massenaktion, Importscheibe) liegen in einer gespeicherten Zeile; Senden, Ersetzen und Bestätigen wirken weiter je Mutation. Ein ersetzter unbestätigter Insert bleibt Insert; eine Zeile, die zuletzt dasselbe Gerät schrieb, gilt als verlorene Antwort und wird Update. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.
+- Lokale Mutation und Outbox teilen eine Transaktion; Payloads liest nur die Outbox. Scheitert der Sync, bleibt die lokale Änderung.
+- Ein Sync-Zyklus sendet die Outbox (`entity-mutation`, `deck-command`, `profile-patch`, `review-atomic`, `review-undo`), lädt Deltas seit den `sync_change_id`-Cursorn und ein neueres Profil, aktualisiert zuletzt Konflikte und Status. Gleichzeitige Anfragen teilen einen Lauf.
+- Die Outbox hält je Entität höchstens eine Mutation, eine Massenaktion in einem Eintrag. Ein ersetzter unbestätigter Insert bleibt Insert; eine Zeile, die zuletzt dasselbe Gerät schrieb, gilt als verlorene Antwort und wird Update. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.
 - `review-undo` folgt seiner `review-atomic`-Mutation und wird nicht gesendet, solange diese scheitert. Ausstehende Bewertungen und Rücknahmen schützen Karte und Ereignis vor dem Überschreiben durch Abrufe.
 - Geräte-, Zeit-, Zähler-, Eigentümer- und Schedulerprojektionen erzeugen allein keinen Inhaltskonflikt. Kartenwrites erhalten den Cloud-Lernstand. Konfliktmetadaten bleiben lokal; betroffene Karten (bei Inhaltskonflikt alle Geschwister) fehlen im Review, nicht in der Verwaltung.
 - Profilpatches tragen nur geänderte Schlüssel; wartende liegen über jedem Cloud-Profil.

@@ -112,13 +112,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
   await transactionDone(startupTransaction);
 
   const flushWrites = () => writeChain;
-  const {
-    outbox,
-    pendingEntityMutation,
-    pendingEntityIdsForTable,
-    pendingEntityMutationIds,
-    stageMutations,
-  } = createReplicaOutbox({ userId, database, outboxRows, enqueueWrite, flushWrites });
+  const { outbox, pendingEntityMutation, pendingEntityIdsForTable, pendingEntityMutationIds, stageMutations } = createReplicaOutbox({ userId, database, outboxRows, enqueueWrite, flushWrites });
   markStartupPhaseReady("indexedDbStartupMetadata", { outboxCount: outbox.count() });
   // The shell changes before the queued write, so a profile patch made meanwhile builds on this profile.
   const storeProfile = (profile: Profile, mutationBatch?: ReturnType<typeof stageMutations>) => {
@@ -437,13 +431,16 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     /** The graph writes the replica itself, in its worker; each of its writes holds this replica's write queue. */
     async commitImportGraph(graph: ImportCommitGraph, { deckSettings, reimportTargets, onMedia = async () => {}, source, resume = false }: ImportCommitOptions) {
       await writeChain;
+      let staged: ReturnType<typeof stageMutations> | null = null;
       const lockWrites = () => new Promise<ImportWriteLease>((granted) => void enqueueWrite(() => new Promise<void>((free) => granted({
         shellDecks: shell!.decks,
         async stage(inputs, overviewChanges, referenceAt) {
-          const { replacedRows, groupId, keptInsertIds } = stageMutations(inputs);
-          return { replacedRows, groupId, keptInsertIds, studyOverview: studyOverview.shiftStudyOverview(overviewChanges, referenceAt) };
+          staged = stageMutations(inputs);
+          return { replacedRows: staged.releaseReplaced(), groupId: staged.groupId, keptInsertIds: staged.keptInsertIds, studyOverview: studyOverview.shiftStudyOverview(overviewChanges, referenceAt) };
         },
         async release(written) {
+          if (!written) staged?.restoreReplaced();
+          staged = null;
           if (written?.decks) replaceShellDecks(written.decks, written.updatedAt);
           else if (written?.updatedAt) shell = { ...shell!, updatedAt: written.updatedAt };
           for (const id of written?.catalogIds ?? []) markCatalogChanged(id);
