@@ -65,12 +65,14 @@ neuen Code.
       Preview), eine deutsche Mailvorlage und zusätzlich einen 6-stelligen
       Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
       Browser landet.
-- [ ] **Erste Synchronisation großer Konten:** Der lokale Schreibpfad für
-      50.000 Karten sank von 570 auf rund 80 bis 110 s (isoliert in Chromium,
-      ohne Netz); Validierung kostet etwa 1 s, der Rest ist IndexedDB
-      (H2). Offen: Gesamtdauer gegen den echten Server messen
-      und den Zielwert festlegen (Vorschlag: höchstens 2 Minuten). Nachweis:
-      Messung mit 50.000 Karten vom Login bis zum vollständigen Katalog.
+- [ ] **Erste Synchronisation großer Konten:** Login bis vollständiger
+      Katalog bei 50.000 Karten gegen lokales Supabase 15,8 s, mit 50 Mbit/s
+      und 40 ms 23,3 s (H2). Offen: gegen den echten Server messen und
+      prüfen, ob das Produktions-Gateway komprimiert (85 MB JSON).
+- [ ] **Großer Medienimport in privaten Fenstern:** Liegt IndexedDB nur im
+      Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
+      bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
+      im privaten Fenster.
 
 ## P5-Nachschlag: KI-Hillclimb
 
@@ -115,43 +117,37 @@ nur, was seine Messgröße verbessert, ohne ein Gate aus
 [`test-portfolio.md`](test-portfolio.md#performance-gates) zu verschlechtern.
 Jedes Paket schließt mit einer Tabelle seiner Messgrößen vorher und nachher
 im Pull Request, für den Start aus `paired-performance.yml`.
-Reihenfolge: H2 vor H3 (kein
-Umzug von Code, der neu entsteht); H3-Import vor dem ersten externen Release,
-H4 und H7 unabhängig.
+Reihenfolge: N1 und N2 nutzen den Prerelease-Cutover für Schema, IDs und
+Sync-Protokoll und kommen vor das erste externe Release; H3 baut auf N2 auf.
 
-- [ ] **H2 – Lokale Datenhaltung:** Login bis vollständiger Katalog bei
-      50.000 Karten unter 30 s, Massenaktion mit 1.000 Karten unter 1 s,
-      „Review lokal gespeichert“ p95 ≤ 77 ms; gemessen mit
-      `npm run benchmark:local-data`. Stand nach Katalogindizes 6 → 4 und
-      ohne `deckScan` der Karten: Katalog 45–100 s, Massenaktionen 2–4,3 s,
-      Review p95 13–17 ms. Verworfen: Katalog in Blöcken je Stapel
-      (Erstabgleich +147 %, Bewertung p95 31 ms). Nächste Hebel: ein
-      Outbox-Eintrag je Massenaktion, weniger Schreibvorgänge je Karte
-      (heute fünf), SQLite-WASM auf OPFS als Vergleich.
-- [ ] **H3 – Datenarbeit im Worker:** längster Hauptthread-Task bei Sync,
-      Import und Suche höchstens 50 ms bei vierfacher CPU-Drossel. Ausgangswerte:
-      Import 5.000 Karten 1.056 ms (Summe 15,9 s, `writeNoteGraphs` mit
-      Suchtext und Outbox), Sync 10.000 Karten 399 ms (Layout der
-      Dashboard-Widgets, Katalogseiten), Suche kalt 118 ms. Stufen: APKG-Worker
-      schreibt selbst in IndexedDB (vor dem Release); Sync mit Validierung und
-      Schreiben im Worker (Sitzungstoken übergeben, `localStorage` fehlt dort),
-      nur mit gepaarter Startmessung; Widget-Layout beim Sync getrennt;
-      Suchindex und Prüfungsprognose im Worker; Sanitizer und KaTeX ohne DOM
-      mit identischen Ergebnissen. Mehrere Tabs über Web Locks. Verworfen:
-      Suchtext ohne DOM im Hauptthread (32 ms je 15.000 Aufrufe, Abweichung bei
-      geschützten Leerzeichen).
-- [ ] **H4 – Kartenwechsel:** Rahmen der nächsten Karte unsichtbar vorab
-      einhängen (Audio, Höhe, Fokus, `inert` prüfen); Ziel: Bewertung bis
-      nächste Karte in einem Frame. Verworfen: React Compiler (Kartenverwaltung
-      +4 KiB gzip, Renders nur −3,5 bis −25 %, `DeckTree` und `CardHitTable`
-      bleiben wegen Ref-Zugriffen im Render unübersetzt).
-- [ ] **H6 – Speicherbedarf in Postgres:** Bytes je 1.000 Inhalte −50 %,
-      gemessen mit `measure:footprint`. Bewertungen sind mit typisierten
-      Lernständen −51 %. Hebel: Text-IDs als UUID, `real` statt `numeric`.
-      `lz4` wirkt nicht, Zeilen bleiben unter der TOAST-Schwelle.
-- [ ] **H7 – PR-Rückmeldung:** bis grün 3 min; heute 231 s (Median voller
-      Läufe). Engpässe: Supabase-Start 65–78 s je Shard, `navigation-context`
-      allein etwa 94 s.
+- [ ] **N1 – Neuaufbau Katalog und IDs (ersetzt H6):** Postgres-Bytes je
+      1.000 Inhalte −50 % (`measure:footprint`, `note_search` mitgezählt;
+      Basis 5.096 KB). `card_catalog` und die doppelten Suchtexte entfallen,
+      Inhaltseigenschaften liegen einmal je Inhalt, Lernstände typisiert,
+      UUIDv7 statt Text-IDs, Delta als Positionsarrays (heute 85 MB JSON
+      für 50.000 Karten). Liste und Suche der Kartenverwaltung bleiben bei
+      p95 ≤ 1 s. Braucht eine ADR zum Katalogmodell. Bewertungen sind mit
+      typisierten Lernständen schon −51 %; `lz4` wirkt nicht.
+- [ ] **N2 – Sync neu:** Outbox-Zeilen ohne Entitätskopie, Upload über einen
+      Mengen-RPC mit Revisionsprüfung je Entität. Ziel: Sync einer
+      Massenaktion mit 1.000 Karten in einer Anfrage statt rund 1.000,
+      kein Hauptthread-Task über 50 ms beim Upload nach einem Import (heute
+      bis 857 ms, `orderMutationBatch` sortiert die ganze Outbox).
+- [ ] **H3 – Datenarbeit im Worker, Stufe 2:** längster Hauptthread-Task
+      bei Sync und Suche höchstens 50 ms bei vierfacher CPU-Drossel; Sync 10.000
+      Karten heute 399 ms, Suche kalt 118 ms. Sync mit Validierung und
+      Schreiben im Worker (Sitzungstoken übergeben), Widget-Layout beim Sync
+      getrennt, Suchindex und Prüfungsprognose im Worker, Sanitizer und
+      KaTeX ohne DOM mit identischen Ergebnissen, mehrere Tabs über Web
+      Locks. Gemessen mit persistentem Browserprofil; CPU-Drossel per
+      Emulation trifft Worker nicht.
+- [ ] **H8 – Spike lokale Replik:** SQLite-WASM auf OPFS gegen
+      Katalog-Snapshot-Segmente, gemessen mit `benchmark:local-data`. Übernahme
+      nur ab Faktor 5 bei Massenaktion oder Erstabgleich ohne Startverlust
+      in `paired-performance.yml`. Verworfen: Katalog in Blöcken je Stapel
+      (Erstabgleich +147 %).
+- [ ] **H7 – PR-Rückmeldung:** bis grün 3 min; heute 189 s (Median voller
+      Läufe, sechs Supabase-Shards).
 
 ## Community-Modus
 
