@@ -42,8 +42,6 @@ import {
   type CloudRow,
   type CloudClient,
   cloudTable,
-  CLOUD_PAGE_SIZE,
-  CLOUD_WRITE_BYTE_LIMIT,
   requireNonEmptyString,
 } from "./cloudQueries.ts";
 export type { CloudClient } from "./cloudQueries.ts";
@@ -143,6 +141,10 @@ function validateCatalogDeltaResponse(value: unknown) {
   return { changes, nextCursor, hasMore: candidate.hasMore };
 }
 
+/** The largest page `pull_account_catalog_delta` returns; each page costs a round trip and a local transaction. */
+const CATALOG_DELTA_PAGE_LIMIT = 1_000;
+const CATALOG_DELTA_PAGE_BYTES = 2 * 1024 * 1024;
+
 /** The next page loads while the previous one is applied. */
 export async function streamAccountCatalogChanges(
   client: CloudClient,
@@ -152,8 +154,8 @@ export async function streamAccountCatalogChanges(
   const pull = async (from: number) => {
     const { data, error } = await client.rpc("pull_account_catalog_delta", {
       p_cursor: from,
-      p_limit: CLOUD_PAGE_SIZE,
-      p_max_bytes: CLOUD_WRITE_BYTE_LIMIT,
+      p_limit: CATALOG_DELTA_PAGE_LIMIT,
+      p_max_bytes: CATALOG_DELTA_PAGE_BYTES,
     });
     if (error) throw error;
     return validateCatalogDeltaResponse(data);
