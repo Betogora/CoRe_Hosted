@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
-import type { ImportCommitGraph, ImportGraphChunk } from "./apkgImport.ts";
+import { createInProcessImportGraph, type ImportCommitGraph, type ImportGraphChunk } from "./apkgImport.ts";
 import { REVIEW_PERSIST_MEASURE } from "./appPerformance.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, planNoteContentChange, planNoteDeletion, planNoteRestore } from "./coreModel.ts";
 import type { Card, Deck, Note } from "./coreTypes.ts";
@@ -579,20 +579,31 @@ function importedNote(id: string, ankiGuid: string, front: string, { reverse = f
   return { note, cards: created.cards.map((card) => ({ ...card, noteId: id })) };
 }
 
-function importGraph(chunks: ImportGraphChunk[]): ImportCommitGraph {
-  return {
-    deckCount: 1,
-    noteCount: 0,
-    cardCount: 0,
-    reviewEventCount: 0,
-    mediaCount: 0,
-    ankiGuids: [],
-    async streamChunks(visit) {
-      for (const chunk of chunks) await visit(chunk);
-    },
-    dispose() {},
-  };
+function importGraph(chunks: Iterable<ImportGraphChunk> | (() => Iterable<ImportGraphChunk> | AsyncIterable<ImportGraphChunk>), cardCount = 0): ImportCommitGraph {
+  const counts = { deckCount: 1, noteCount: 0, cardCount, reviewEventCount: 0, mediaCount: 0, ankiGuids: [] };
+  return createInProcessImportGraph(counts, typeof chunks === "function" ? chunks : () => chunks);
 }
+
+test("ein Sync wartet auf den laufenden Import, Schreibvorgänge der Replica nicht", async () => {
+  const repository = await openRepository(workspaceState(0));
+  let open: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => { open = resolve; });
+  const committed = repository.commitImportGraph(importGraph(async function* () {
+    yield { kind: "decks", decks: [{ id: "import-deck", ankiDeckId: "anki-deck", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] } satisfies ImportGraphChunk;
+    await gate;
+  }), { deckSettings: {} });
+  let flushed = false;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const flush = repository.flush().then(() => { flushed = true; });
+  await repository.saveNoteGraphs([{ previous: null, next: basicGraph("deck-0", 99) }]);
+  assert.equal(flushed, false);
+
+  open();
+  await committed;
+  await flush;
+  assert.equal(flushed, true);
+  repository.close();
+});
 
 test("ein Bibliotheksstapel bringt seine Stapelfarben mit; Anki-Stapel ohne Darstellung erhalten den Standard", async () => {
   const repository = await openRepository(workspaceState(0));
@@ -740,16 +751,12 @@ test("ein unterbrochener Import bleibt vermerkt; dieselbe Datei setzt ihn fort u
   const secondChunk: ImportGraphChunk = { kind: "notes", notes: [second.note], noteSources: [], cards: [{ ...second.cards[0], id: "card-second", deckId: "import-deck", ankiCardId: "anki-2" }] };
   const reviews: ImportGraphChunk = { kind: "reviews", values: [{ id: "review-first", cardId: "card-first", rating: "good", answeredAt: "2026-08-18T10:00:00.000Z", responseTimeMs: 1_000, schedulerBefore: {}, schedulerAfter: {}, flags: {} }] };
   const source = { fileName: "Anki.apkg", fileSize: 1_234 };
-  const graph = (chunks: ImportGraphChunk[], interruptAfter = Infinity): ImportCommitGraph => ({
-    ...importGraph(chunks),
-    cardCount: 2,
-    async streamChunks(visit) {
-      for (const [index, chunk] of chunks.entries()) {
-        if (index === interruptAfter) throw new Error("Tab geschlossen");
-        await visit(chunk);
-      }
-    },
-  });
+  const graph = (chunks: ImportGraphChunk[], interruptAfter = Infinity) => importGraph(function* () {
+    for (const [index, chunk] of chunks.entries()) {
+      if (index === interruptAfter) throw new Error("Tab geschlossen");
+      yield chunk;
+    }
+  }, 2);
 
   await assert.rejects(repository.commitImportGraph(graph([deckChunk, firstChunk, secondChunk, reviews], 2), { deckSettings: {}, source }));
   assert.deepEqual(await repository.getInterruptedImport(), { ...source, deckIds: ["import-deck"], cardCount: 2, committedCards: 1 });

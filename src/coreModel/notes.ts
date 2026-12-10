@@ -306,25 +306,28 @@ function clozePlainText(html: string): string {
   return text;
 }
 
-function plainText(html: string): string {
-  return stripSanitizedHtml(clozePlainText(html)).replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
+function plainText(html: string, textOf: (html: string) => string): string {
+  return textOf(clozePlainText(html)).replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
 }
 
 export function fieldSearchKey(name: string): string {
   return name.trim().toLocaleLowerCase("de").replace(/\s+/g, "_");
 }
 
-export function noteTextIndex(content: NoteContent): { searchText: string; sortText: string; searchFields: Array<{ name: string; text: string }> } {
+export type NoteTextIndex = { searchText: string; sortText: string; searchFields: Array<{ name: string; text: string }> };
+
+/** `textOf` is the text of sanitized HTML; workers pass one without a DOM. */
+export function noteTextIndex(content: NoteContent, textOf: (html: string) => string = stripSanitizedHtml): NoteTextIndex {
   const sortField = content.fields.find((field) => field.role === "prompt") ?? content.fields[0];
-  const fieldTexts = content.fields.map((field) => ({ name: fieldSearchKey(field.name), text: plainText(field.html) }));
+  const fieldTexts = content.fields.map((field) => ({ name: fieldSearchKey(field.name), text: plainText(field.html, textOf) }));
   const parts = [
     ...fieldTexts.map((field) => field.text),
-    ...(content.interaction.kind === "choice" ? content.interaction.options.map((option) => plainText(option.html)) : []),
+    ...(content.interaction.kind === "choice" ? content.interaction.options.map((option) => plainText(option.html, textOf)) : []),
     ...content.tags,
   ].filter(Boolean);
   return {
     searchText: parts.join(" ").toLocaleLowerCase("de").slice(0, SEARCH_TEXT_LIMIT),
-    sortText: (sortField ? plainText(sortField.html) : "").slice(0, SORT_TEXT_LIMIT),
+    sortText: (sortField ? plainText(sortField.html, textOf) : "").slice(0, SORT_TEXT_LIMIT),
     searchFields: fieldTexts
       .filter((field) => field.name && field.text)
       .map((field) => ({ name: field.name, text: field.text.toLocaleLowerCase("de").slice(0, SEARCH_TEXT_LIMIT) })),

@@ -49,6 +49,7 @@ import {
   hydrateCard,
   storedCatalogRecord,
   catalogRecordFor, deckCatalogRange,
+  readNoteGraphWrites, noteGraphCatalogChanges, putNoteGraphs, readInterruptedImport,
   residencyRecord,
   deckRecord,
   mutationId,
@@ -63,7 +64,7 @@ import { createStudyOverview } from "./indexedDbStudyOverview.ts";
 import { createReviewWrites } from "./indexedDbReviews.ts";
 import { writeCloudCatalogPages } from "./indexedDbCatalogSync.ts";
 import { createCardBodies, readCardBodies, readNotes } from "./indexedDbCardBodies.ts";
-import { commitImportGraph, readInterruptedImport, type ImportCommitOptions } from "./indexedDbImportCommit.ts";
+import type { ImportCommitOptions, ImportWriteLease } from "./indexedDbImportCommit.ts";
 
 export type { NoteGraphChange, WorkspaceDeckSummary } from "./indexedDbStore.ts";
 export type { ReimportTargets } from "./indexedDbImportCommit.ts";
@@ -84,6 +85,8 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
   let shell = await loadShell(database);
   markStartupPhaseReady("indexedDbShell", { deckCount: shell?.decks.length ?? 0 });
   let writeChain: Promise<void> = Promise.resolve();
+  // A sync waits for a running import; otherwise it uploads and pulls back the import chunk by chunk while it grows.
+  let importCommit: Promise<unknown> = Promise.resolve();
   const enqueueWrite = <T,>(write: () => Promise<T>): Promise<T> => {
     const result = writeChain.catch(() => undefined).then(write);
     writeChain = result.then(() => undefined, () => undefined);
@@ -240,11 +243,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     });
   };
 
-  const keepsVariants = (previous: Card | undefined, card: Card) => !card.deletedAt && previous?.variants === card.variants && previous.deckId === card.deckId;
-  /**
-   * Stores, catalog, deck summaries and outbox change in one transaction. Deleted contents and cards leave the replica;
-   * their soft-delete travels through the outbox.
-   */
+  /** Stores, catalog, deck summaries and outbox change in one transaction. */
   const writeNoteGraphs = (changes: NoteGraphChange[]) => enqueueWrite(async () => {
     if (!changes.length) return;
     const updatedAt = new Date().toISOString();
@@ -257,52 +256,9 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
       STORE.outbox, STORE.meta, STORE.syncMetadata,
     ], "readwrite");
     const done = transactionDone(transaction);
-    const catalogStore = transaction.objectStore(STORE.cardCatalog);
-    const variantStore = transaction.objectStore(STORE.variants);
-    // A card handed back unchanged (same object, same content) is not written again; a changed content rewrites the
-    // catalog rows of all its cards. All reads go out at once, so a mass action waits for one round trip.
-    const entries = changes.flatMap(({ previous, next }) => {
-      const noteChanged = previous?.note !== next.note;
-      const unchanged = new Set(noteChanged ? [] : previous?.cards ?? []);
-      return next.cards.filter((card) => !unchanged.has(card)).map((card) => ({ note: next.note, card, previous: previous?.cards.find((candidate) => candidate.id === card.id) }));
-    });
-    const [befores, variantKeys] = await Promise.all([
-      Promise.all(entries.map(({ card }) => requestResult<StoredCardCatalog | undefined>(catalogStore.get(card.id)))),
-      // Unchanged variants of a card moved within its deck need no key lookup.
-      Promise.all(entries.map(({ note, card, previous }) => !note.deletedAt && keepsVariants(previous, card) ? null : requestResult<IDBValidKey[]>(variantStore.index("cardId").getAllKeys(card.id)))),
-    ]);
-    const catalogChanges: Array<{ deckId: string; before: StoredCardCatalog | null; after: StoredCardCatalog | null }> = [];
-    for (const { previous, next } of changes) {
-      if (next.note.deletedAt) transaction.objectStore(STORE.notes).delete(next.note.id);
-      else if (previous?.note !== next.note) transaction.objectStore(STORE.notes).put(next.note);
-    }
-    entries.forEach(({ note, card, previous }, index) => {
-      const before = befores[index] ?? null;
-      const storedVariantKeys = variantKeys[index] ?? [];
-      if (card.deletedAt || note.deletedAt) {
-        if (before) catalogChanges.push({ deckId: before.deckId, before, after: null });
-        transaction.objectStore(STORE.cards).delete(card.id);
-        catalogStore.delete(card.id); markCatalogChanged(card.id);
-        transaction.objectStore(STORE.bodyResidency).delete(card.id);
-        for (const key of storedVariantKeys) variantStore.delete(key);
-        return;
-      }
-      const catalog = catalogRecordFor(card, note, before);
-      if (before && before.deckId !== card.deckId) {
-        catalogChanges.push({ deckId: before.deckId, before, after: null }, { deckId: card.deckId, before: null, after: catalog });
-      } else {
-        catalogChanges.push({ deckId: card.deckId, before, after: catalog });
-      }
-      // A card handed back unchanged under a changed content keeps its stored record.
-      if (previous !== card) transaction.objectStore(STORE.cards).put(cardRecord(card));
-      catalogStore.put(catalog); markCatalogChanged(catalog.id);
-      transaction.objectStore(STORE.bodyResidency).put(residencyRecord(catalog, "cached"));
-      if (keepsVariants(previous, card)) return;
-      const nextVariantIds = new Set(card.variants.map((variant) => variant.id));
-      for (const key of storedVariantKeys) if (!nextVariantIds.has(String(key))) variantStore.delete(key);
-      for (const variant of card.variants) variantStore.put(variantRecord(variant, card.deckId));
-    });
-    await applyReplicaCatalogChanges(transaction, catalogChanges, updatedAt);
+    const writes = await readNoteGraphWrites(transaction, changes);
+    putNoteGraphs(transaction, changes, writes, markCatalogChanged);
+    await applyReplicaCatalogChanges(transaction, noteGraphCatalogChanges(writes), updatedAt);
     mutationBatch.write(transaction);
     transaction.objectStore(STORE.meta).put({ key: "updatedAt", value: updatedAt });
     await done;
@@ -479,9 +435,40 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
       return applyManualStudyChanges(cardIds, buried ? MANUAL_BURY_KIND : MANUAL_UNBURY_KIND, (card) => ({ ...card, studyRevision: card.studyRevision + 1, updatedAt: occurredAt }), occurredAt);
     },
     ...reviewWrites,
-    async commitImportGraph(graph: ImportCommitGraph, options: ImportCommitOptions) {
+    /** The graph writes the replica itself, in its worker; each of its writes holds this replica's write queue. */
+    async commitImportGraph(graph: ImportCommitGraph, { deckSettings, reimportTargets, onMedia = async () => {}, source, resume = false }: ImportCommitOptions) {
       await writeChain;
-      return commitImportGraph({ database, userId, shellDecks: () => shell!.decks, replaceShellDecks, stageMutations, writeNoteGraphs }, graph, options);
+      const lockWrites = () => new Promise<ImportWriteLease>((granted) => void enqueueWrite(() => new Promise<void>((free) => granted({
+        shellDecks: shell!.decks,
+        async stage(inputs, overviewChanges, referenceAt) {
+          const { removedIds, keptInsertIds } = stageMutations(inputs);
+          return { removedIds, keptInsertIds, studyOverview: studyOverview.shiftStudyOverview(overviewChanges, referenceAt) };
+        },
+        async release(written) {
+          if (written?.decks) replaceShellDecks(written.decks, written.updatedAt);
+          else if (written?.updatedAt) shell = { ...shell!, updatedAt: written.updatedAt };
+          for (const id of written?.catalogIds ?? []) markCatalogChanged(id);
+          free();
+        },
+      }))));
+      const targets = reimportTargets ?? { notes: [], cards: [], noteTypeSources: [] };
+      const notesByGuid = new Map<string, Note[]>();
+      for (const note of targets.notes) if (note.ankiGuid) notesByGuid.set(note.ankiGuid, [...notesByGuid.get(note.ankiGuid) ?? [], note]);
+      const cardsByNote = new Map<string, typeof targets.cards>();
+      for (const card of targets.cards) cardsByNote.set(card.noteId, [...cardsByNote.get(card.noteId) ?? [], card]);
+      const committing = graph.commit({
+        database,
+        lockWrites,
+        async reimportMatches(ankiGuids, noteIds) {
+          const notes = ankiGuids.flatMap((guid) => notesByGuid.get(guid) ?? []);
+          return { notes, cards: [...new Set([...notes.map((note) => note.id), ...noteIds])].flatMap((id) => cardsByNote.get(id) ?? []) };
+        },
+        saveMedia: onMedia,
+        committedCards: async () => {},
+      }, { userId, deckSettings, noteTypeSourceTargets: targets.noteTypeSources, source, resume });
+      importCommit = committing.catch(() => undefined);
+      const result = await committing;
+      return { ...result, decks: result.scope.deckIds.flatMap((id) => shell!.decks.filter((deck) => deck.id === id)) };
     },
     getInterruptedImport: () => writeChain.then(() => readInterruptedImport(database)),
     /** Safe to re-queue: the cloud matches existing rows idempotently. */
@@ -743,7 +730,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
       return createStatisticsAccumulator(shell!.decks.map((deck) => ({ ...deck, cards: [], reviewEvents: [] } as Deck)), input).finish();
     },
     outbox,
-    flush: () => writeChain,
+    flush: () => Promise.all([writeChain, importCommit]).then(() => undefined),
     /** Takes over revisions the cloud confirmed; a pending later change (deletion, taken-back answer) keeps the local state. */
     persistMutationAcknowledgements(persistedRows: Array<{ table: string; row: any; entity?: any }> = []) {
       return enqueueWrite(async () => {

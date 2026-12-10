@@ -17,7 +17,29 @@ export interface OutboxMutationInput {
 /** Staged mutations are pending at once; `write` stores them in the transaction of the change they describe. */
 export interface StagedMutations {
   readonly count: number;
+  /** Pending mutations the staged ones replace. */
+  readonly removedIds: readonly string[];
+  /** Staged mutations that stay inserts because they replace a pending insert. */
+  readonly keptInsertIds: readonly string[];
   write(transaction: IDBTransaction): void;
+}
+
+/** Replacing a pending insert keeps it an insert; the cloud then matches it to the device's own row. */
+export function outboxMutation(userId: string, input: OutboxMutationInput, keepsPendingInsert: boolean): SyncOutboxMutation {
+  return {
+    id: input.id ?? mutationId(),
+    userId,
+    deviceId: null,
+    type: input.type,
+    table: input.table ?? null,
+    entityId: input.entityId ?? null,
+    baseRevision: keepsPendingInsert ? null : input.baseRevision ?? null,
+    payload: keepsPendingInsert ? { ...input.payload, baseRevision: null } : input.payload ?? {},
+    createdAt: input.createdAt ?? new Date().toISOString(),
+    flushedAt: null,
+    retryCount: 0,
+    lastError: null,
+  };
 }
 
 type ReviewPayload = { event: ReviewEvent; card: { id: string; study: CardStudyState; updatedAt: string }; variant: { id: string } | null };
@@ -71,6 +93,7 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
   const stageMutations = (inputs: readonly OutboxMutationInput[]): StagedMutations => {
     const queued: SyncOutboxMutation[] = [];
     const removedIds: string[] = [];
+    const keptInsertIds: string[] = [];
     for (const input of inputs) {
       const targetKey = mutationTargetKey(input);
       const replaced = pendingByTarget.get(targetKey);
@@ -78,28 +101,17 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
         forgetPending(replaced.id);
         removedIds.push(replaced.id);
       }
-      // Replacing a pending insert keeps it an insert; the cloud then matches it to the device's own row.
       const tombstone = (payload: unknown) => Boolean((payload as { tombstone?: unknown } | undefined)?.tombstone);
       const keepsPendingInsert = replaced?.type === "entity-mutation" && replaced.baseRevision == null && !tombstone(replaced.payload) && !tombstone(input.payload);
-      const mutation: SyncOutboxMutation = {
-        id: input.id ?? mutationId(),
-        userId,
-        deviceId: null,
-        type: input.type,
-        table: input.table ?? null,
-        entityId: input.entityId ?? null,
-        baseRevision: keepsPendingInsert ? null : input.baseRevision ?? null,
-        payload: keepsPendingInsert ? { ...input.payload, baseRevision: null } : input.payload ?? {},
-        createdAt: input.createdAt ?? new Date().toISOString(),
-        flushedAt: null,
-        retryCount: 0,
-        lastError: null,
-      };
+      const mutation = outboxMutation(userId, input, keepsPendingInsert);
+      if (keepsPendingInsert) keptInsertIds.push(mutation.id);
       rememberPending(mutation);
       queued.push(mutation);
     }
     return {
       count: queued.length,
+      removedIds,
+      keptInsertIds,
       write(transaction) {
         const store = transaction.objectStore(STORE.outbox);
         for (const id of removedIds) store.delete(id);

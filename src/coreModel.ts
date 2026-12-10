@@ -41,6 +41,7 @@ export {
   duplicateNote,
   fieldSearchKey,
   noteTextIndex,
+  type NoteTextIndex,
   outdateVariantsOfChangedSource,
   planImportedNoteUpdate,
   planNoteContentChange,
