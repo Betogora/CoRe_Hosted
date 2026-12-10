@@ -9866,6 +9866,16 @@ kommt; ein Modellwechsel bleibt immer eine eigene Entscheidung.</p>
 </tbody></table>
 <p>Eine Kalibrierung ist nicht vorgesehen, aber möglich: <code>calibration-table &lt;typ&gt;</code>, dann die Richter, dann <code>calibration-score &lt;typ&gt; --judge &lt;modell&gt;</code>.
 Handurteile mit <code>control: true</code> laufen als Kontrolleinträge in jedem Lauf mit.</p>
+<p>Menschliche Urteile sammelt das Entscheidungsboard, für Anfragetypen mit einem
+Richtereintrag je Antwort (Varianten, KI hilft). <code>board &lt;name&gt; --runs &lt;typ&gt;/&lt;lauf&gt;,…</code> zieht aus Läufen auf dem Trainingsteil je Lauf bis zu
+<code>--count</code> Fälle (Vorgabe 24) reihum über die Kategorien, ohne
+Ablehnungsfälle, und schreibt eine Seite, auf der jede Ausgabe „Gut“,
+„Mangel“ oder „Taugt nicht“ bekommt, optional mit Mangel-Tags und einem
+Kommentar je Fall. <code>board-score &lt;name&gt; --file &lt;ergebnis.json&gt;</code> schreibt
+<code>auswertung.md</code>: Urteile, Tags und, wenn der Trainingslauf bewertet ist, das
+Richterergebnis je Ausgabe, dazu den Auftrag, daraus Fehlerbilder und
+höchstens zwei Kandidaten je Anfragetyp abzuleiten. Das Board entscheidet
+nichts; seine Kandidaten werden wie jede Runde am Entscheidungsteil gemessen.</p>
 <h2 id="ai-eval--ablage" class="core-heading-2" tabindex="-1">Ablage <a class="docs-anchor" href="#ai-eval--ablage" aria-label="Link zu Ablage">#</a></h2>
 <table>
 <thead>
@@ -9887,7 +9897,7 @@ Handurteile mit <code>control: true</code> laufen als Kontrolleinträge in jedem
 </tr>
 <tr>
 <td><code>scripts/aiEval/</code> sonst</td>
-<td><code>cases.ts</code>, <code>generate.ts</code>, <code>judge.ts</code>, <code>score.ts</code>, <code>cli.ts</code> für die Schritte, <code>page.ts</code> für diese Seite</td>
+<td><code>cases.ts</code>, <code>generate.ts</code>, <code>judge.ts</code>, <code>score.ts</code>, <code>cli.ts</code> für die Schritte, <code>board.ts</code> für das Entscheidungsboard, <code>page.ts</code> für diese Seite</td>
 <td>ja</td>
 </tr>
 <tr>
@@ -9918,6 +9928,11 @@ Handurteile mit <code>control: true</code> laufen als Kontrolleinträge in jedem
 <tr>
 <td><code>$CORE_AI_EVAL_DIR/&lt;typ&gt;/</code>, sonst <code>output/ai-eval/&lt;typ&gt;/</code></td>
 <td>Korpusfälle, Kandidaten, Urteilscache und je Lauf ein Ordner mit Antworten samt Transkript, Richterblöcken, Urteilen und Bericht</td>
+<td>nein</td>
+</tr>
+<tr>
+<td><code>$CORE_AI_EVAL_DIR/boards/&lt;name&gt;/</code>, sonst <code>output/ai-eval/boards/&lt;name&gt;/</code></td>
+<td>Entscheidungsboard: Seite, gezogene Fälle, Ergebnis und Auswertung</td>
 <td>nein</td>
 </tr>
 </tbody></table>
