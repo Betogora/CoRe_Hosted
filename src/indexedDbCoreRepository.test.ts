@@ -101,14 +101,14 @@ test("liest Karten deterministisch aus dem neuen leeren Namespace", async () => 
   repository.close();
 });
 
-test("eine Replica aus Version 3 behält Katalog, Karten und Abgleichstand und verliert nur doppelte Indizes", async () => {
+test("eine Replica aus Version 3 behält Katalog, Karten und Abgleichstand, verliert doppelte Indizes und prüft keine Eindeutigkeit mehr", async () => {
   const userId = randomUUID();
   const replicaStatus = { key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 42 } };
   await new Promise<void>((resolve, reject) => {
     const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, 3);
     request.onupgradeneeded = () => {
       const catalog = request.result.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
-      for (const name of ["deckSort", "deckDue", "deckVariants"]) catalog.createIndex(name, ["deckId", name, "id"], { unique: true });
+      for (const name of ["deckSort", "deckDue", "deckReviewDue", "deckVariants"]) catalog.createIndex(name, ["deckId", name, "id"], { unique: true });
       catalog.createIndex("deckScan", ["deckId", "id"], { unique: true });
       catalog.put({ id: "card-0", deckId: "deck-idb", deckSort: "a", deckDue: "b", deckVariants: 0 });
       const cards = request.result.createObjectStore(STORE.cards, { keyPath: "id" });
@@ -124,7 +124,9 @@ test("eine Replica aus Version 3 behält Katalog, Karten und Abgleichstand und v
   const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
   const transaction = database.transaction([STORE.cardCatalog, STORE.cards, STORE.syncMetadata], "readonly");
   const catalog = transaction.objectStore(STORE.cardCatalog);
-  assert.deepEqual([...catalog.indexNames], ["deckDue", "deckSort"]);
+  assert.deepEqual([...catalog.indexNames], ["deckDue", "deckReviewDue", "deckSort"]);
+  assert.deepEqual([...catalog.indexNames].map((name) => catalog.index(name).unique), [false, false, false]);
+  assert.deepEqual(catalog.index("deckSort").keyPath, ["deckId", "deckSort", "id"]);
   assert.deepEqual([...transaction.objectStore(STORE.cards).indexNames], ["noteId"]);
   assert.equal(await new Promise((resolve) => { const request = transaction.objectStore(STORE.cards).count(); request.onsuccess = () => resolve(request.result); }), 1);
   assert.equal(await new Promise((resolve) => { const request = catalog.count(); request.onsuccess = () => resolve(request.result); }), 1);
@@ -976,6 +978,7 @@ test("ein Upgrade der lokalen Datenbank legt den Suchtext-Speicher an und lädt 
       request.onupgradeneeded = () => {
         if (version === 2) request.result.createObjectStore("noteSearch", { keyPath: "noteId" });
         const catalog = request.result.createObjectStore("cardCatalog", { keyPath: "id" });
+        for (const name of ["deckSort", "deckDue", "deckReviewDue"]) catalog.createIndex(name, ["deckId", name, "id"], { unique: true });
         catalog.createIndex("deckVariants", ["deckId", "hasActiveVariants", "id"], { unique: true });
         catalog.createIndex("deckScan", ["deckId", "id"], { unique: true });
         request.result.createObjectStore("cards", { keyPath: "id" }).createIndex("deckScan", ["deckId", "id"], { unique: true });

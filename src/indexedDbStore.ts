@@ -15,7 +15,7 @@ import {
   type ReplicaStatus,
 } from "./workspaceReplica.ts";
 
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 
 const DATABASE_PREFIX = "core.workspace.entities.v5.";
 
@@ -103,6 +103,8 @@ export function iterateCursor<T>(request: IDBRequest<IDBCursorWithValue | null>,
   });
 }
 
+const CATALOG_ORDER_INDEXES = ["deckSort", "deckDue", "deckReviewDue"] as const;
+
 export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDb.open(`${DATABASE_PREFIX}${userId}`, DATABASE_VERSION);
@@ -121,12 +123,20 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
             if (row?.value) metadata.put({ ...row, value: { ...row.value, catalogCompleteness: "partial", catalogCursor: 0 } });
           };
         }
-        // Version 4: every catalog and card write paid for indexes that others already serve: the order by variants
-        // (the search index) and the scan of a deck (the prefix of `deckSort`).
         const catalog = request.transaction!.objectStore(STORE.cardCatalog);
-        catalog.deleteIndex("deckVariants");
-        catalog.deleteIndex("deckScan");
-        request.transaction!.objectStore(STORE.cards).deleteIndex("deckScan");
+        if (event.oldVersion < 4) {
+          // Version 4: every catalog and card write paid for indexes that others already serve: the order by variants
+          // (the search index) and the scan of a deck (the prefix of `deckSort`).
+          catalog.deleteIndex("deckVariants");
+          catalog.deleteIndex("deckScan");
+          request.transaction!.objectStore(STORE.cards).deleteIndex("deckScan");
+        }
+        // Version 5: a unique index reads before every write; the id at the end of each key already keeps them apart.
+        for (const name of CATALOG_ORDER_INDEXES) {
+          const { keyPath } = catalog.index(name);
+          catalog.deleteIndex(name);
+          catalog.createIndex(name, keyPath);
+        }
         return;
       }
       database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
@@ -148,9 +158,9 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       database.createObjectStore(STORE.syncMetadata, { keyPath: "key" });
       const catalog = database.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
       catalog.createIndex("noteId", "noteId", { unique: false });
-      catalog.createIndex("deckSort", ["deckId", "sortText", "id"], { unique: true });
-      catalog.createIndex("deckDue", ["deckId", "dueSort", "id"], { unique: true });
-      catalog.createIndex("deckReviewDue", ["deckId", "reviewable", "scheduleState", "dueSort", "id"], { unique: true });
+      catalog.createIndex("deckSort", ["deckId", "sortText", "id"]);
+      catalog.createIndex("deckDue", ["deckId", "dueSort", "id"]);
+      catalog.createIndex("deckReviewDue", ["deckId", "reviewable", "scheduleState", "dueSort", "id"]);
       const residency = database.createObjectStore(STORE.bodyResidency, { keyPath: "id" });
       residency.createIndex("deckAccess", ["deckId", "lastAccessedAt", "id"], { unique: true });
       residency.createIndex("stateAccess", ["state", "lastAccessedAt", "id"], { unique: true });
