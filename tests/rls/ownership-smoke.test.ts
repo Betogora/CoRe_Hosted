@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
+import { CARD_STUDY_FIELDS } from "../../src/cloudConflicts.ts";
 import { markConflict } from "../../src/cloudRepository.ts";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import { Upload } from "tus-js-client";
@@ -472,15 +473,15 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       assert.equal(await prop("d", "<=", 10), false, "und keine Schwierigkeit");
       assert.equal(await prop("lapses", "=", 0), true);
       assert.equal(await prop("reps", "!=", 0), false);
-      // Durability comes from study_extra.durabilityDays, written by the client with each answer.
+      // The client writes the durability with each answer.
       assert.equal(await prop("s", ">=", 0), false, "ohne Antwort keine Haltbarkeit");
-      const [studyBefore] = assertNoError(await clientA.from("cards").select("state, study_extra").eq("id", fixtureA.cards.id), "Lernstand lesen");
-      assertNoError(await clientA.from("cards").update({ state: "review", study_extra: { ...studyBefore.study_extra as object, durabilityDays: 120.5 } }).eq("id", fixtureA.cards.id), "Haltbarkeit setzen");
+      const [studyBefore] = assertNoError(await clientA.from("cards").select("state, durability_days").eq("id", fixtureA.cards.id), "Lernstand lesen");
+      assertNoError(await clientA.from("cards").update({ state: "review", durability_days: 120.5 }).eq("id", fixtureA.cards.id), "Haltbarkeit setzen");
       assert.equal(await prop("s", ">=", 90), true);
       assert.equal(await prop("s", "<", 90), false);
       const groupedDurability = assertNoError(await clientA.rpc("search_account_card_catalog", { p_deck_ids: [fixtureA.decks.id], p_query: "", p_terms: [{ kind: "prop", field: "s", operator: ">", value: 120, negated: false }] }), "stapelübergreifende Haltbarkeit");
       assert.ok(groupedDurability.groups[fixtureA.decks.id]?.items.some((entry: any) => entry.id === fixtureA.cards.id && entry.durability_days === 120.5));
-      assertNoError(await clientA.from("cards").update({ state: studyBefore.state, study_extra: studyBefore.study_extra }).eq("id", fixtureA.cards.id), "Lernstand zurücksetzen");
+      assertNoError(await clientA.from("cards").update({ state: studyBefore.state, durability_days: studyBefore.durability_days }).eq("id", fixtureA.cards.id), "Lernstand zurücksetzen");
       assert.equal(await hitsWith([{ kind: "form", value: "reveal", negated: false }]), true);
       assert.equal(await hitsWith([{ kind: "form", value: "cloze", negated: false }]), false);
       // The fixture's own content has no Anki note type.
@@ -752,7 +753,8 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       const currentVariant = assertNoError(variant, "Variante vor atomarem Review lesen");
       const study = (overrides: Record<string, unknown> = {}) => ({
         state: "review", due_at: "2099-07-12T09:00:00.000Z", stability: 3, difficulty: 5, reps: 1, lapses: 0, interval_days: 1,
-        learning_step_index: 0, last_reviewed_at: answeredAt, last_rating: "good", study_extra: {}, ...overrides,
+        learning_step_index: 0, last_reviewed_at: answeredAt, last_rating: "good", stability_fast: 2.5, desired_retention: 0.93, maturity_band: "young", durability_days: 4.25,
+        learning_success_count: 2, is_graduated: true, learning_day_key: "2099-07-11", variant_stage: 0, ...overrides,
       });
       const parameters = {
         p_card_id: fixtureA.cards.id,
@@ -804,6 +806,8 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         assert.deepEqual(persistedEvents, [{ id: eventId, before_state: "review", before_interval_days: 12, after_state: "review", statistics_category: "young" }]);
         const legacy = await clientA.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: `${eventId}_legacy`, scheduler_before: { card: { state: "review" } } } });
         assert.equal(legacy.error?.code, "22023", "ein Lernstand als jsonb eines alten Clients bleibt in dessen Outbox");
+        const legacyStudy = await clientA.rpc("record_review_atomic", { ...parameters, p_study: { ...parameters.p_study, study_extra: {} }, p_event: { ...parameters.p_event, id: `${eventId}_legacy_study` } });
+        assert.equal(legacyStudy.error?.code, "22023", "Lernstand-Zusatzwerte als jsonb eines alten Clients bleiben in dessen Outbox");
 
         const olderEventId = `${eventId}_older`;
         const olderAnsweredAt = "2099-07-11T07:00:00.000Z";
@@ -833,7 +837,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         const undoParameters = {
           p_event_id: eventId,
           p_card_id: fixtureA.cards.id,
-          p_study: study({ state: "learning", reps: 0, due_at: olderAnsweredAt, last_rating: "again", leeched_at: null, study_extra: { stabilityFast: 1.5, variantStage: 1, desiredRetention: 0.92 } }),
+          p_study: study({ state: "learning", reps: 0, due_at: olderAnsweredAt, last_rating: "again", leeched_at: null, stability_fast: 1.5, variant_stage: 1, desired_retention: 0.92 }),
           p_card_updated_at: answeredAt,
           p_variant_id: fixtureA.card_variants.id,
           p_variant_performance: { reviewCount: 0 },
@@ -894,11 +898,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       const eventId = `${prefix}_manual_schedule`;
       const occurredAt = "2099-07-20T09:00:00.000Z";
       const dueAt = "2099-08-01T09:00:00.000Z";
-      const beforeStudy = {
-        state: before.state, due_at: before.due_at, stability: before.stability, difficulty: before.difficulty, reps: before.reps, lapses: before.lapses,
-        interval_days: before.interval_days, learning_step_index: before.learning_step_index, last_reviewed_at: before.last_reviewed_at,
-        last_rating: before.last_rating, study_extra: before.study_extra,
-      };
+      const beforeStudy = Object.fromEntries(CARD_STUDY_FIELDS.map((column) => [column, before[column]]));
       const parameters = {
         p_card_id: fixtureA.cards.id,
         p_study: { ...beforeStudy, due_at: dueAt },

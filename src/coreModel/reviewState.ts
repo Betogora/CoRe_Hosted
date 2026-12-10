@@ -10,7 +10,6 @@ function objectRecord(value: unknown): StringMap { return value !== null && type
 /** Unknown keys of older snapshots are ignored. */
 export function createReviewState(input: unknown = {}): ReviewState {
   const {
-    schedulerVersion = "fsrs_7_v1",
     state = null,
     dueAt = new Date().toISOString(),
     intervalDays = 0,
@@ -38,7 +37,6 @@ export function createReviewState(input: unknown = {}): ReviewState {
   } = objectRecord(input) as ReviewStateInput;
   const normalizedReps = Math.max(0, Math.round(Number(reps ?? 0) || 0));
   return {
-    schedulerVersion,
     state: state ?? (normalizedReps > 0 ? "review" : "new"),
     dueAt,
     intervalDays: Math.max(0, Number(intervalDays) || 0),
@@ -80,7 +78,6 @@ export function cardStudyFromReviewState(state: ReviewState): CardStudyState {
     lastRating: state.lastRating,
     leechedAt: state.leechedAt,
     extra: {
-      schedulerVersion: state.schedulerVersion,
       stabilityFast: state.stabilityFast,
       desiredRetention: state.desiredRetention,
       maturityBand: state.maturityBand,

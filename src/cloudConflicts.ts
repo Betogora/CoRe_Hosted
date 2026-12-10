@@ -22,7 +22,9 @@ const ROW_IDENTITY_FIELDS = new Set(["id", "user_id", "created_at", "updated_at"
 const COMPARABLE_TIMESTAMP_FIELDS = new Set(["answered_at", "deleted_at", "due_at", "last_reviewed_at", "imported_anki_modified_at"]);
 export const CARD_STUDY_FIELDS = [
   "state", "due_at", "stability", "difficulty", "reps", "lapses", "interval_days", "learning_step_index",
-  "last_reviewed_at", "last_rating", "leeched_at", "study_extra", "source_scheduler", "study_revision",
+  "last_reviewed_at", "last_rating", "leeched_at", "stability_fast", "desired_retention", "maturity_band", "durability_days",
+  "interval_minutes", "learning_success_count", "first_learning_at", "last_learning_step_at", "graduated_at", "is_graduated",
+  "learning_day_key", "variant_stage", "source_scheduler", "study_revision",
 ];
 const TECHNICAL_CONTENT_FIELDS_BY_TABLE: Record<string, Set<string>> = {
   decks: new Set(["hierarchy_path"]),

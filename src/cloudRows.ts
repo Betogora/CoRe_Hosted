@@ -55,7 +55,7 @@ export function noteToCloudRow(note: Note, userId: string) {
 }
 
 export function studyToCloudColumns(study: Card["study"]) {
-  const { sourceSchedulerData: _source, ...extra } = study.extra;
+  const { extra } = study;
   return {
     state: study.state,
     due_at: study.dueAt,
@@ -68,7 +68,18 @@ export function studyToCloudColumns(study: Card["study"]) {
     last_reviewed_at: study.lastReviewedAt,
     last_rating: study.lastRating,
     leeched_at: study.leechedAt,
-    study_extra: extra,
+    stability_fast: extra.stabilityFast,
+    desired_retention: extra.desiredRetention,
+    maturity_band: extra.maturityBand,
+    durability_days: extra.durabilityDays,
+    interval_minutes: extra.intervalMinutes,
+    learning_success_count: extra.learningSuccessCount,
+    first_learning_at: extra.firstLearningAt,
+    last_learning_step_at: extra.lastLearningStepAt,
+    graduated_at: extra.graduatedAt,
+    is_graduated: extra.isGraduated,
+    learning_day_key: extra.learningDayKey,
+    variant_stage: extra.variantStage,
   };
 }
 

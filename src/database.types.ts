@@ -237,29 +237,40 @@ export type Database = {
           created_at: string
           deck_id: string
           deleted_at: string | null
+          desired_retention: number
           difficulty: number
           due_at: string
+          durability_days: number | null
+          first_learning_at: string | null
+          graduated_at: string | null
           id: string
           interval_days: number
+          interval_minutes: number | null
+          is_graduated: boolean
           lapses: number
+          last_learning_step_at: string | null
           last_rating: string | null
           last_reviewed_at: string | null
+          learning_day_key: string | null
           learning_step_index: number
+          learning_success_count: number
           leeched_at: string | null
+          maturity_band: string
           note_id: string
           prompt_key: string
           reps: number
           revision: number
           source_scheduler: Json | null
           stability: number
+          stability_fast: number
           state: string
           status: string
-          study_extra: Json
           study_revision: number
           updated_at: string
           updated_by_device_id: string | null
           user_id: string
           variant_refusal: Json | null
+          variant_stage: number
         }
         Insert: {
           anki_card_id?: string | null
@@ -267,29 +278,40 @@ export type Database = {
           created_at?: string
           deck_id: string
           deleted_at?: string | null
+          desired_retention?: number
           difficulty?: number
           due_at: string
+          durability_days?: number | null
+          first_learning_at?: string | null
+          graduated_at?: string | null
           id: string
           interval_days?: number
+          interval_minutes?: number | null
+          is_graduated?: boolean
           lapses?: number
+          last_learning_step_at?: string | null
           last_rating?: string | null
           last_reviewed_at?: string | null
+          learning_day_key?: string | null
           learning_step_index?: number
+          learning_success_count?: number
           leeched_at?: string | null
+          maturity_band?: string
           note_id: string
           prompt_key: string
           reps?: number
           revision?: number
           source_scheduler?: Json | null
           stability?: number
+          stability_fast?: number
           state?: string
           status?: string
-          study_extra?: Json
           study_revision?: number
           updated_at?: string
           updated_by_device_id?: string | null
           user_id: string
           variant_refusal?: Json | null
+          variant_stage?: number
         }
         Update: {
           anki_card_id?: string | null
@@ -297,29 +319,40 @@ export type Database = {
           created_at?: string
           deck_id?: string
           deleted_at?: string | null
+          desired_retention?: number
           difficulty?: number
           due_at?: string
+          durability_days?: number | null
+          first_learning_at?: string | null
+          graduated_at?: string | null
           id?: string
           interval_days?: number
+          interval_minutes?: number | null
+          is_graduated?: boolean
           lapses?: number
+          last_learning_step_at?: string | null
           last_rating?: string | null
           last_reviewed_at?: string | null
+          learning_day_key?: string | null
           learning_step_index?: number
+          learning_success_count?: number
           leeched_at?: string | null
+          maturity_band?: string
           note_id?: string
           prompt_key?: string
           reps?: number
           revision?: number
           source_scheduler?: Json | null
           stability?: number
+          stability_fast?: number
           state?: string
           status?: string
-          study_extra?: Json
           study_revision?: number
           updated_at?: string
           updated_by_device_id?: string | null
           user_id?: string
           variant_refusal?: Json | null
+          variant_stage?: number
         }
         Relationships: [
           {

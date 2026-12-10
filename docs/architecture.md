@@ -204,7 +204,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | Inhalt | `Note` | `notes`, Rohfelder in `note_sources` |
 | Karte | `Card` | `cards` |
 | Variante | `CardVariant` | `card_variants` |
-| Lernstand | `CardStudyState`, flach `ReviewState` | Spalten von `cards`, Zusatzwerte in `study_extra` |
+| Lernstand | `CardStudyState`, flach `ReviewState` | Spalten von `cards` |
 | Bewertungsereignis | `ReviewEvent` | `review_events` |
 | Lernbremse, Aussetzen, Zurückstellen | `leech`, `suspended`, `bury` | – |
 

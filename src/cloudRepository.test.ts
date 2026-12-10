@@ -174,7 +174,7 @@ test("Cloudzeilen weisen ungültige Revisionen und JSONB-Strukturen vor der Übe
   assert.throws(() => validateAccountRows("cards", { card }), /ungültiges Format/);
   for (const change of [
     { revision: 0 }, { revision: 1.5 }, { study_revision: -1 }, { study_revision: 1.5 },
-    { study_extra: null }, { status: "deleted" }, { anki_flag: 8 }, { note_id: null },
+    { maturity_band: "mastered" }, { variant_stage: -1 }, { status: "deleted" }, { anki_flag: 8 }, { note_id: null },
   ]) assert.throws(() => validateAccountRows("cards", [{ ...card, ...change }]), /ungültiges Format/, JSON.stringify(change));
   for (const change of [
     { content_revision: 0 }, { imported_content_revision: 1.5 }, { content: [] }, { media: { "bild.png": "kein-hash" } }, { marked: "ja" },
@@ -190,6 +190,18 @@ test("Lernstand-Zeitstempel aus Postgres erscheinen im lokalen ISO-Format", () =
   assert.equal(study.lastReviewedAt, "2026-12-04T08:30:00.500Z");
   assert.equal(study.leechedAt, "2026-12-04T09:30:00.000Z");
   assert.equal(cardFromRow(validateAccountRows("cards", [{ ...row, last_reviewed_at: null, leeched_at: null }])[0]).study.lastReviewedAt, null);
+});
+
+test("der Lernstand einer bewerteten Karte übersteht die typisierten Spalten", () => {
+  const { deck, card } = fixture();
+  const learning = answerVariant(deck, card.id, null, "good", { now }).deck;
+  const { updatedCard } = answerVariant(learning, card.id, null, "good", { now: "2026-08-21T10:15:00.000Z" });
+  const [row] = createCloudStateRows({ decks: [{ ...learning, cards: [updatedCard] }] }, "user").cards;
+  assert.ok(updatedCard.study.extra.isGraduated);
+  assert.equal("study_extra" in row, false);
+  assert.deepEqual(cardFromRow(validateAccountRows("cards", [row])[0]).study, updatedCard.study);
+  const restored = cardFromRow(validateAccountRows("cards", [{ ...row, graduated_at: "2026-08-21T12:15:00+02:00" }])[0]);
+  assert.equal(restored.study.extra.graduatedAt, "2026-08-21T10:15:00.000Z");
 });
 
 test("die Variantensperre einer Karte geht als JSONB-Spalte hin und zurück; fremde Formen werden abgewiesen", () => {

@@ -628,7 +628,7 @@ function createReviewItemViewModel(deck: Deck, selectedCard: Card | null, option
     study: selectedCard.study,
     ratingButtonOptions,
     schedulerInfo: {
-      schedulerVersion: selectedCard.study.extra.schedulerVersion ?? SCHEDULER_VERSION,
+      schedulerVersion: SCHEDULER_VERSION,
       selectedBy: options.selectedBy ?? "due_card",
       queueKind: options.queueKind ?? null,
     },

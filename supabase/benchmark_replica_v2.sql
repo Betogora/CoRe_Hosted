@@ -301,7 +301,7 @@ begin
     started_at := pg_catalog.clock_timestamp();
     select public.record_review_atomic(
       'replica-card-' || pg_catalog.lpad((run_number * 5)::text, 6, '0'),
-      '{"state":"learning","due_at":"2026-08-18T12:10:00Z","stability":1,"difficulty":5,"reps":1,"lapses":0,"interval_days":0,"learning_step_index":1,"last_reviewed_at":"2026-08-18T12:00:00Z","last_rating":"good","study_extra":{}}'::jsonb,
+      '{"state":"learning","due_at":"2026-08-18T12:10:00Z","stability":1,"difficulty":5,"reps":1,"lapses":0,"interval_days":0,"learning_step_index":1,"last_reviewed_at":"2026-08-18T12:00:00Z","last_rating":"good","stability_fast":1,"desired_retention":0.93,"maturity_band":"learning","learning_success_count":1,"is_graduated":false,"variant_stage":0}'::jsonb,
       '2026-08-18T12:00:00Z',
       null, null, null,
       pg_catalog.jsonb_build_object(
