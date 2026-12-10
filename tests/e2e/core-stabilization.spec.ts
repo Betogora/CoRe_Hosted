@@ -594,6 +594,12 @@ test("Lerneinstellungen speichern Markierung, Aussetzung und Kartenreihenfolge s
   const question = await cardContent.innerText();
   await dialog.getByRole("switch", { name: "Aussetzen", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  const confirmSuspend = page.getByRole("dialog", { name: "Karte aussetzen?" });
+  await confirmSuspend.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog.getByRole("switch", { name: "Aussetzen", exact: true })).not.toBeChecked();
+  await dialog.getByRole("switch", { name: "Aussetzen", exact: true }).click();
+  await confirmSuspend.getByRole("button", { name: "Aussetzen", exact: true }).click();
+  await expect(confirmSuspend).toHaveCount(0);
   const toast = page.locator('[data-toast-region="true"]');
   await expect(toast).toContainText("Karte ausgesetzt.");
   const suspendedCount = async () => (await readAppState(page)).decks
