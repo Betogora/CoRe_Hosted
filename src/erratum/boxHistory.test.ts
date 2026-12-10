@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addBox, boxBetween, EMPTY_BOX_HISTORY, redoBoxes, removeBox, undoBoxes, type ErratumBox } from "./boxHistory.ts";
+import { boxBetween, EMPTY_BOX_HISTORY, redoBox, setBox, undoBox, type ErratumBox } from "./boxHistory.ts";
 
 const viewport = { width: 1440, height: 900 };
 const first: ErratumBox = { x: 10, y: 20, width: 100, height: 50 };
@@ -19,39 +19,33 @@ test("ein Klick oder ein zu kurzer Zug ergibt keine Box", () => {
   assert.deepEqual(boxBetween({ x: 100, y: 100 }, { x: 108, y: 108 }, viewport), { x: 100, y: 100, width: 8, height: 8 });
 });
 
-test("Rückgängig und Wiederholen laufen schrittweise durch Anlegen und Entfernen", () => {
-  const one = addBox(EMPTY_BOX_HISTORY, first);
-  const two = addBox(one, second);
-  const removed = removeBox(two, first);
-  assert.deepEqual(removed.boxes, [second]);
+test("eine neue Box ersetzt die markierte; Rückgängig und Wiederholen laufen schrittweise durch Ersetzen und Entfernen", () => {
+  const replaced = setBox(setBox(EMPTY_BOX_HISTORY, first), second);
+  assert.equal(replaced.box, second);
+  const removed = setBox(replaced, null);
+  assert.equal(removed.box, null);
 
-  const restored = undoBoxes(removed);
-  assert.deepEqual(restored.boxes, [first, second]);
-  assert.equal(restored.boxes[0], first, "Rückgängig behält die Identität der Box");
-  assert.deepEqual(undoBoxes(restored).boxes, [first]);
-  assert.deepEqual(undoBoxes(undoBoxes(undoBoxes(restored))).boxes, []);
+  assert.equal(undoBox(removed).box, second);
+  assert.equal(undoBox(undoBox(removed)).box, first);
+  assert.equal(undoBox(undoBox(undoBox(removed))).box, null);
 
-  const redone = redoBoxes(redoBoxes(redoBoxes(undoBoxes(undoBoxes(undoBoxes(removed))))));
-  assert.deepEqual(redone.boxes, [second]);
+  const redone = redoBox(redoBox(redoBox(undoBox(undoBox(undoBox(removed))))));
+  assert.equal(redone.box, null);
   assert.equal(redone.future.length, 0);
 });
 
-test("ohne Verlauf ändern Rückgängig und Wiederholen nichts", () => {
-  assert.equal(undoBoxes(EMPTY_BOX_HISTORY), EMPTY_BOX_HISTORY);
-  assert.equal(redoBoxes(EMPTY_BOX_HISTORY), EMPTY_BOX_HISTORY);
-  const one = addBox(EMPTY_BOX_HISTORY, first);
-  assert.equal(redoBoxes(one), one);
+test("ohne Verlauf oder Änderung entsteht kein Verlaufsschritt", () => {
+  assert.equal(undoBox(EMPTY_BOX_HISTORY), EMPTY_BOX_HISTORY);
+  assert.equal(redoBox(EMPTY_BOX_HISTORY), EMPTY_BOX_HISTORY);
+  assert.equal(setBox(EMPTY_BOX_HISTORY, null), EMPTY_BOX_HISTORY);
+  const one = setBox(EMPTY_BOX_HISTORY, first);
+  assert.equal(redoBox(one), one);
 });
 
 test("eine neue Box nach Rückgängig verwirft den Wiederholen-Zweig", () => {
-  const undone = undoBoxes(addBox(addBox(EMPTY_BOX_HISTORY, first), second));
+  const undone = undoBox(setBox(setBox(EMPTY_BOX_HISTORY, first), second));
   assert.equal(undone.future.length, 1);
-  const branched = addBox(undone, { x: 1, y: 2, width: 30, height: 40 });
+  const branched = setBox(undone, { x: 1, y: 2, width: 30, height: 40 });
   assert.equal(branched.future.length, 0);
-  assert.equal(redoBoxes(branched), branched);
-});
-
-test("eine unbekannte Box zu entfernen legt keinen Verlaufsschritt an", () => {
-  const one = addBox(EMPTY_BOX_HISTORY, first);
-  assert.equal(removeBox(one, { ...first }), one);
+  assert.equal(redoBox(branched), branched);
 });

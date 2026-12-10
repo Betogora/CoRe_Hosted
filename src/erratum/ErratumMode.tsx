@@ -6,13 +6,12 @@ import { APP_RUNTIME_INFO } from "../appRuntime.ts";
 import { modalHistory } from "../modalHistory.ts";
 import type { Database } from "../database.types.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
-import { CoreSegmentedControl, CoreTag } from "../ui/coreUi.tsx";
 import { EditorToolbar, EditorToolbarContext } from "../ui/EditorToolbar.tsx";
 import { StatusMessage, useToast } from "../ui/feedbackUi.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { useStableCallback } from "../ui/useStableCallback.ts";
-import { addBox, boxBetween, EMPTY_BOX_HISTORY, redoBoxes, removeBox, undoBoxes, type ErratumBox } from "./boxHistory.ts";
-import { createErratumReport, ERRATUM_COMMENT_MAX, sendErratumReport, type ErratumEnvironment, type ErratumKind } from "./erratumReport.ts";
+import { boxBetween, EMPTY_BOX_HISTORY, redoBox, setBox, undoBox, type ErratumBox } from "./boxHistory.ts";
+import { createErratumReport, ERRATUM_COMMENT_MAX, sendErratumReport, type ErratumEnvironment } from "./erratumReport.ts";
 import { ERRATUM_ARIA_KEYSHORTCUTS, erratumShortcutKeys, isErratumShortcut } from "./erratumShortcut.ts";
 import { cleanView, readView } from "./viewSnapshot.ts";
 import { focusOnMount } from "../ui/focusOnMount.ts";
@@ -24,11 +23,6 @@ export interface ErratumModeProps {
 
 const SHORTCUT_KEYS = erratumShortcutKeys();
 const [MOD] = SHORTCUT_KEYS;
-const KIND_OPTIONS: { value: ErratumKind; label: string }[] = [
-  { value: "bug", label: "Fehler" },
-  { value: "improvement", label: "Verbesserung" },
-  { value: "wish", label: "Wunsch" },
-];
 const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
 function readEnvironment(): ErratumEnvironment {
@@ -97,23 +91,20 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
   // Read while rendering the mode's first frame: the layer is not in the document yet and the app is not frozen.
   const [view] = React.useState(() => cleanView(readView(document)));
   const [history, setHistory] = React.useState(EMPTY_BOX_HISTORY);
-  const [selected, setSelected] = React.useState<ErratumBox | null>(null);
   const [drawing, setDrawing] = React.useState(true);
   const [draft, setDraft] = React.useState<ErratumBox | null>(null);
-  const [kind, setKind] = React.useState<ErratumKind>("bug");
   const [comment, setComment] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [error, setError] = React.useState("");
   const [dock, setDock] = React.useState<"start" | "end">("start");
   const [discarding, setDiscarding] = React.useState(false);
-  const gestureRef = React.useRef<{ pointer: number; start: { x: number; y: number }; box: ErratumBox | null } | null>(null);
-  const { boxes } = history;
-  const selectedBox = selected && boxes.includes(selected) ? selected : null;
+  const gestureRef = React.useRef<{ pointer: number; start: { x: number; y: number } } | null>(null);
+  const { box } = history;
 
   useFrozenApp(layerRef);
   const handleBack = useStableCallback(() => {
     if (sending) return;
-    if (boxes.length || comment.trim()) setDiscarding(true);
+    if (box || comment.trim()) setDiscarding(true);
     else onClose();
   });
   // Before the frame: a lazily loaded mode shows outside a user event, and a Back in between would leave the route.
@@ -127,14 +118,8 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
     (window.matchMedia("(pointer: coarse)").matches ? layerRef.current : commentRef.current)?.focus({ preventScroll: true });
   }, []);
 
-  function travel(step: typeof undoBoxes) {
-    setHistory(step);
-    setSelected(null);
-  }
-  function removeSelected() {
-    if (!selectedBox) return;
-    setHistory((current) => removeBox(current, selectedBox));
-    setSelected(null);
+  function removeBox() {
+    setHistory((current) => setBox(current, null));
   }
   function cancelGesture() {
     gestureRef.current = null;
@@ -143,9 +128,9 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
 
   async function send() {
     if (sending) return;
-    const content = JSON.stringify([kind, comment, boxes]);
+    const content = JSON.stringify([comment, box]);
     if (attemptRef.current?.content !== content) attemptRef.current = { id: crypto.randomUUID(), content };
-    const result = createErratumReport({ id: attemptRef.current.id, kind, comment, boxes }, readEnvironment(), view);
+    const result = createErratumReport({ id: attemptRef.current.id, comment, box }, readEnvironment(), view);
     if ("error" in result) {
       setError(result.error);
       commentRef.current?.focus();
@@ -181,9 +166,9 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
       handled();
       void send();
     } else if (target?.closest("textarea")) return;
-    else if (mod && key === "z") { handled(); travel(event.shiftKey ? redoBoxes : undoBoxes); }
-    else if (mod && key === "y") { handled(); travel(redoBoxes); }
-    else if ((key === "Delete" || key === "Backspace") && selectedBox) { handled(); removeSelected(); }
+    else if (mod && key === "z") { handled(); setHistory(event.shiftKey ? redoBox : undoBox); }
+    else if (mod && key === "y") { handled(); setHistory(redoBox); }
+    else if ((key === "Delete" || key === "Backspace") && box) { handled(); removeBox(); }
     // Focus on the frozen view itself: its keys would scroll the page below.
     else if (SCROLL_KEYS.has(event.key) && !target?.closest("button")) handled();
   });
@@ -202,9 +187,8 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
   }
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || gestureRef.current || sending) return;
-    const index = Number((event.target as Element).closest<HTMLElement>("[data-erratum-box]")?.dataset.erratumBox ?? -1);
     event.currentTarget.setPointerCapture(event.pointerId);
-    gestureRef.current = { pointer: event.pointerId, start: viewportPoint(event).point, box: boxes[index] ?? null };
+    gestureRef.current = { pointer: event.pointerId, start: viewportPoint(event).point };
   }
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
     const gesture = gestureRef.current;
@@ -216,32 +200,28 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointer !== event.pointerId) return;
     const { point, viewport } = viewportPoint(event);
-    const box = drawing ? boxBetween(gesture.start, point, viewport) : null;
+    const drawn = drawing ? boxBetween(gesture.start, point, viewport) : null;
     cancelGesture();
-    if (box) setHistory((current) => addBox(current, box));
-    // Without a drag the click selects the box it hit, or clears the selection.
-    setSelected(box ?? gesture.box);
+    if (drawn) setHistory((current) => setBox(current, drawn));
   }
 
-  const boxCount = boxes.length === 0 ? "Ganze Ansicht" : boxes.length === 1 ? "1 Box" : `${boxes.length} Boxen`;
-  const scope = <CoreTag tone={boxes.length ? "info" : "neutral"} className="core-erratum-scope" role="status">{boxCount}</CoreTag>;
+  const shownBox = draft ?? box;
   const tools = (
     <EditorToolbarContext className="core-erratum-tools">
       <div className="core-editor-tool-group" role="group" aria-label="Werkzeug">
         <CoreTooltip label="Box aufziehen" side="bottom"><IconButton type="button" variant="ghost" icon={SquareDashed} label="Box aufziehen" aria-pressed={drawing} className="core-erratum-tool" onClick={() => setDrawing(!drawing)} /></CoreTooltip>
       </div>
       <div className="core-editor-tool-group" role="group" aria-label="Verlauf">
-        <CoreTooltip label={`Rückgängig · ${MOD}+Z`} side="bottom"><IconButton type="button" variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => travel(undoBoxes)} /></CoreTooltip>
-        <CoreTooltip label={`Wiederholen · ${MOD}+Y`} side="bottom"><IconButton type="button" variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => travel(redoBoxes)} /></CoreTooltip>
+        <CoreTooltip label={`Rückgängig · ${MOD}+Z`} side="bottom"><IconButton type="button" variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => setHistory(undoBox)} /></CoreTooltip>
+        <CoreTooltip label={`Wiederholen · ${MOD}+Y`} side="bottom"><IconButton type="button" variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => setHistory(redoBox)} /></CoreTooltip>
       </div>
-      <div className="core-editor-tool-group" role="group" aria-label="Auswahl">
-        <CoreTooltip label="Box entfernen · Entf" side="bottom"><IconButton type="button" variant="destructive-quiet" icon={Trash2} label="Box entfernen" aria-keyshortcuts="Delete" disabled={!selectedBox} onClick={removeSelected} /></CoreTooltip>
+      <div className="core-editor-tool-group" role="group" aria-label="Box">
+        <CoreTooltip label="Box entfernen · Entf" side="bottom"><IconButton type="button" variant="destructive-quiet" icon={Trash2} label="Box entfernen" aria-keyshortcuts="Delete" disabled={!box} onClick={removeBox} /></CoreTooltip>
       </div>
     </EditorToolbarContext>
   );
   const dockLabel = `Leiste nach ${dock === "start" ? "unten" : "oben"}`;
   const dockButton = <CoreTooltip label={dockLabel} side="bottom"><IconButton type="button" variant="ghost" icon={dock === "start" ? ArrowDownToLine : ArrowUpToLine} label={dockLabel} onClick={() => setDock(dock === "start" ? "end" : "start")} /></CoreTooltip>;
-  const kindControl = <CoreSegmentedControl ariaLabel="Art des Feedbacks" className="core-erratum-kind" options={KIND_OPTIONS} value={kind} onValueChange={setKind} disabled={sending} />;
   const shortcut = <span className="core-erratum-keys" aria-hidden="true">{SHORTCUT_KEYS.join("+")}</span>;
   const commentField = (
     <textarea
@@ -275,26 +255,10 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
         onPointerUp={handlePointerUp}
         onPointerCancel={cancelGesture}
       >
-        {boxes.map((box, index) => (
-          <button
-            key={index}
-            type="button"
-            className="core-erratum-box"
-            data-erratum-box={index}
-            data-number-inside={box.y < 24 || undefined}
-            aria-label={`Box ${index + 1}`}
-            aria-pressed={box === selectedBox}
-            style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
-            // Pointer clicks are resolved by the gesture on the canvas; this is the keyboard.
-            onClick={(event) => { if (event.detail === 0) setSelected(box === selectedBox ? null : box); }}
-          >
-            <span className="core-erratum-box-number" aria-hidden="true">{index + 1}</span>
-          </button>
-        ))}
-        {draft ? <div className="core-erratum-box" data-draft="true" style={{ left: draft.x, top: draft.y, width: draft.width, height: draft.height }} /> : null}
+        {shownBox ? <div className="core-erratum-box" data-draft={draft ? "true" : undefined} style={{ left: shownBox.x, top: shownBox.y, width: shownBox.width, height: shownBox.height }} /> : null}
       </div>
       <form className="core-erratum-panel" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <EditorToolbar className="core-erratum-bar" modes={<>{title}{shortcut}{tools}</>} actions={<>{scope}{dockButton}</>}>
+        <EditorToolbar className="core-erratum-bar" modes={<>{title}{shortcut}{tools}</>} actions={dockButton}>
           <div className="core-editor-toolbar-context core-erratum-form">
             {commentField}
             {failure}
@@ -305,10 +269,7 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
                   <ActionButton type="button" variant="secondary" ref={focusOnMount} onClick={resume}>Weiter bearbeiten</ActionButton>
                   <ActionButton type="button" variant="destructive" disabled={sending} onClick={onClose}>Verwerfen</ActionButton>
                 </div>
-              </> : <>
-                {kindControl}
-                <div className="core-erratum-actions">{actions}</div>
-              </>}
+              </> : <div className="core-erratum-actions">{actions}</div>}
             </div>
           </div>
         </EditorToolbar>
