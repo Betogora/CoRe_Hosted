@@ -32,7 +32,7 @@ import { MOD_KEY, ShortcutsDialog } from "../ui/ShortcutsDialog.tsx";
 import { NoteCardContent, noteCardKey, revealLabel, useNextNoteCard, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
 import { StudySettingsOverlay } from "../ui/StudySettingsOverlay.tsx";
 import { ActionButton, CloseButton, IconButton } from "../ui/actionUi.tsx";
-import { CoreTag } from "../ui/coreUi.tsx";
+import { ActionDialog, CoreTag } from "../ui/coreUi.tsx";
 import { FlagDot } from "../ui/flagUi.tsx";
 import { FeedbackButton } from "../ui/FeedbackButton.tsx";
 import { formatLearningCardCount } from "../ui/learningStatusUi.ts";
@@ -136,6 +136,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   const [showSettings, setShowSettings] = React.useState(false);
   const [showAiHelp, setShowAiHelp] = React.useState(false);
   const [showShortcuts, setShowShortcuts] = React.useState(false);
+  const [confirmSuspend, setConfirmSuspend] = React.useState(false);
   React.useEffect(() => { document.title = documentTitle("lernen", deck.name); }, [deck.name]);
   const [showSidePanel, setShowSidePanel] = React.useState(false);
   const [sideWidth, setSideWidth] = React.useState(0);
@@ -615,7 +616,11 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
             if (rootDeck) onEditDeck(rootDeck.id);
           }}
           onMarkedChange={(marked) => updateCurrentStudyState({ marked })}
-          onSuspendedChange={(suspended) => updateCurrentStudyState({ suspended })}
+          onSuspendedChange={(suspended) => {
+            if (!suspended) return updateCurrentStudyState({ suspended });
+            setShowSettings(false);
+            setConfirmSuspend(true);
+          }}
           onFlagChange={(flag) => updateCurrentStudyState({ flag })}
           onReviewOrderChange={updateReviewOrder}
           onStartPomodoro={onStartPomodoro}
@@ -752,6 +757,22 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
         {showAnswer && helpCard ? <StudyAiHelp card={helpCard} onAsk={onAskCardHelp} open={showAiHelp} onOpenChange={setShowAiHelp} returnFocusRef={cardContentRef} /> : null}
       </div>
     </main>
+    <ActionDialog
+      open={confirmSuspend}
+      title="Karte aussetzen?"
+      description="Die Karte kommt nicht mehr in Lernsitzungen, bis du sie reaktivierst. Ihr Lernstand bleibt erhalten."
+      cancelLabel="Abbrechen"
+      confirmLabel="Aussetzen"
+      onCancel={() => setConfirmSuspend(false)}
+      onConfirm={() => {
+        setConfirmSuspend(false);
+        updateCurrentStudyState({ suspended: true });
+      }}
+      restoreFocus={(reason) => {
+        if (reason === "cancel") setShowSettings(true);
+        else cardContentRef.current?.focus({ preventScroll: true });
+      }}
+    />
     <ShortcutsDialog open={showShortcuts} groups={STUDY_SHORTCUTS} onClose={() => setShowShortcuts(false)} restoreFocus={() => cardContentRef.current?.focus({ preventScroll: true })} />
     {renderSidePanel ? <StudySidePanel id={sidePanelId} open={showSidePanel} onClose={closeSidePanel} renderContent={() => renderSidePanel(revealSidePanel)} onWidthChange={setSideWidth} /> : null}</>
   );
