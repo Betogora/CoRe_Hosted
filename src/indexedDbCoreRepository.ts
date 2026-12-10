@@ -49,7 +49,7 @@ import {
   storedCatalogRecord,
   catalogRecordFor, deckCatalogRange,
   readNoteGraphWrites, noteGraphCatalogChanges, putNoteGraphs, readInterruptedImport,
-  residencyRecord,
+  rewriteResidency,
   deckRecord,
   mutationId,
   loadShell,
@@ -224,7 +224,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
         transaction.objectStore(STORE.cards).put(cardRecord(card));
         transaction.objectStore(STORE.reviewEvents).put(event);
         transaction.objectStore(STORE.cardCatalog).put(nextCatalog); markCatalogChanged(nextCatalog.id);
-        transaction.objectStore(STORE.bodyResidency).put(residencyRecord(nextCatalog, "cached"));
+        rewriteResidency(transaction, nextCatalog);
         return { deckId: card.deckId, before: previousCatalog, after: nextCatalog };
       });
       await applyReplicaCatalogChanges(transaction, catalogChanges, occurredAt);

@@ -24,6 +24,7 @@ import {
   catalogRecordFor,
   deckCatalogRange,
   residencyRecord,
+  rewriteResidency,
   serializedBytes,
 } from "./indexedDbStore.ts";
 
@@ -198,11 +199,7 @@ export function createCardBodies(database: IDBDatabase, {
       if (before && before.deckId !== card.deckId) await applyReplicaCatalogChange(transaction, before.deckId, before, null);
       cardStore.put(cardRecord(card));
       catalogStore.put(catalog); markCatalogChanged(catalog.id);
-      const residency = await requestResult<CardBodyResidencyRecord | undefined>(transaction.objectStore(STORE.bodyResidency).get(card.id));
-      transaction.objectStore(STORE.bodyResidency).put({
-        ...residencyRecord(catalog, residency?.state === "downloaded" ? "downloaded" : state),
-        protectedUntil: residency?.protectedUntil ?? null,
-      });
+      rewriteResidency(transaction, catalog, state);
       for (const variant of storedVariants) variantStore.delete(variant.id);
       for (const variant of card.variants) variantStore.put(variantRecord(variant, card.deckId));
     }

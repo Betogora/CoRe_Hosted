@@ -269,7 +269,7 @@ export function putNoteGraphs(transaction: IDBTransaction, changes: NoteGraphCha
     // A card handed back unchanged under a changed content keeps its stored record.
     if (previous !== card) transaction.objectStore(STORE.cards).put(cardRecord(card));
     catalogStore.put(catalog); markCatalogChanged(catalog.id);
-    transaction.objectStore(STORE.bodyResidency).put(residencyRecord(catalog, "cached"));
+    rewriteResidency(transaction, catalog);
     if (keepsVariants(previous, card)) continue;
     const nextVariantIds = new Set(card.variants.map((variant) => variant.id));
     for (const key of storedVariantKeys) if (!nextVariantIds.has(String(key))) variantStore.delete(key);
@@ -291,6 +291,21 @@ export function residencyRecord(
     dependencyRevision: catalog.dependencyRevision,
     lastAccessedAt: now,
     protectedUntil: null,
+  };
+}
+
+/**
+ * Marks a written card body as resident for its new catalog row. A download within its deck and a study protection stay,
+ * as the eviction relies on both; removing a deck download only finds the cards still in that deck. The read is not
+ * awaited, so the write costs no extra round trip.
+ */
+export function rewriteResidency(transaction: IDBTransaction, catalog: StoredCardCatalog, state: Exclude<BodyResidency, "catalog-only"> = "cached") {
+  const store = transaction.objectStore(STORE.bodyResidency);
+  const read = store.get(catalog.id);
+  read.onsuccess = () => {
+    const previous = read.result as CardBodyResidencyRecord | undefined;
+    const downloaded = previous?.state === "downloaded" && previous.deckId === catalog.deckId;
+    store.put({ ...residencyRecord(catalog, downloaded ? "downloaded" : state), protectedUntil: previous?.protectedUntil ?? null });
   };
 }
 

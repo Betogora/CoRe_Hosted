@@ -6,7 +6,7 @@ import {
   cardRecord,
   catalogRecordFor,
   requestResult,
-  residencyRecord,
+  rewriteResidency,
   storedCatalogRecord,
   transactionDone,
   variantRecord,
@@ -60,7 +60,7 @@ export function createReviewWrites({ database, enqueueWrite, stageMutations, stu
       if (catalog) {
         await studyOverview.applyReplicaCatalogChange(transaction, deck.id, storedCatalog, catalog, at);
         catalogStore.put(catalog); markCatalogChanged(catalog.id);
-        transaction.objectStore(STORE.bodyResidency).put(residencyRecord(catalog, "cached"));
+        rewriteResidency(transaction, catalog);
       }
       // Counted against the other answers of the day: before an answer is stored, after a take-back removed it.
       await studyOverview.countReviewInOverview(transaction, event, deck.id, takenBack ? -1 : 1);
