@@ -3,6 +3,10 @@ import type { SyncOutboxMutation } from "./syncEngine.ts";
 import type { NoteTypeSource } from "./apkgImport.ts";
 import {
   bodyResidencyForRevision,
+  catalogEntryFromCard,
+  catalogEntryWithNote,
+  catalogFieldsOfNote,
+  pickCatalogNoteFields,
   type BodyResidency,
   type CardBodyResidencyRecord,
   type NoteGraph,
@@ -21,7 +25,8 @@ import {
   cardRecord,
   variantRecord,
   hydrateCard,
-  catalogRecordFor,
+  catalogEntry,
+  storedCatalogRecord,
   deckCatalogRange,
   residencyRecord,
   rewriteResidency,
@@ -194,7 +199,8 @@ export function createCardBodies(database: IDBDatabase, {
       };
       const note = notesById.get(card.noteId) ?? await requestResult<Note | undefined>(noteStore.get(card.noteId)) ?? null;
       const before = await requestResult<StoredCardCatalog | undefined>(catalogStore.get(card.id)) ?? null;
-      const catalog = catalogRecordFor(card, note, before);
+      const entry = catalogEntryFromCard(card, note, before);
+      const catalog = storedCatalogRecord(!note && before ? catalogEntryWithNote(entry, pickCatalogNoteFields(catalogEntry(before))) : entry);
       await applyReplicaCatalogChange(transaction, card.deckId, before?.deckId === card.deckId ? before : null, catalog);
       if (before && before.deckId !== card.deckId) await applyReplicaCatalogChange(transaction, before.deckId, before, null);
       cardStore.put(cardRecord(card));
@@ -202,6 +208,21 @@ export function createCardBodies(database: IDBDatabase, {
       rewriteResidency(transaction, catalog, state);
       for (const variant of storedVariants) variantStore.delete(variant.id);
       for (const variant of card.variants) variantStore.put(variantRecord(variant, card.deckId));
+    }
+    // A conflict resolution does not stamp the content again, so no delta would bring its text to the other cards.
+    if (resolved) {
+      const residencyStore = transaction.objectStore(STORE.bodyResidency);
+      const written = new Set(cards.map((card) => card.id));
+      for (const note of freshNotes) {
+        for (const before of await requestResult<StoredCardCatalog[]>(catalogStore.index("noteId").getAll(note.id))) {
+          if (written.has(before.id)) continue;
+          const catalog = storedCatalogRecord(catalogEntryWithNote(catalogEntry(before), catalogFieldsOfNote(note)));
+          await applyReplicaCatalogChange(transaction, catalog.deckId, before, catalog);
+          catalogStore.put(catalog); markCatalogChanged(catalog.id);
+          const residency = await requestResult<CardBodyResidencyRecord | undefined>(residencyStore.get(catalog.id));
+          if (residency?.dependencyRevision === before.dependencyRevision) residencyStore.put({ ...residency, dependencyRevision: catalog.dependencyRevision });
+        }
+      }
     }
     await transactionDone(transaction);
   };

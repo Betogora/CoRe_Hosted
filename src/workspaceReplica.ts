@@ -358,42 +358,55 @@ export function withStudyEvents(history: CatalogReviewHistory | null | undefined
   return next;
 }
 
+/** The fields a card's catalog entry takes from its content. */
+export function catalogFieldsOfNote(note: Note, text: NoteTextIndex = noteTextIndex(note.content)): CatalogNoteFields {
+  const preview = text.sortText;
+  return {
+    frontPreview: preview.slice(0, 240),
+    normalizedSearchText: text.searchText,
+    searchFields: text.searchFields,
+    sortText: preview.toLocaleLowerCase("de").slice(0, 128),
+    marked: note.marked,
+    tagKeys: tagSearchKeys(note.content.tags),
+    editedAt: note.updatedAt,
+    contentKind: note.content.interaction.kind,
+    noteTypeId: note.noteTypeSourceId,
+    noteRevision: note.revision,
+    noteContentRevision: note.contentRevision,
+  };
+}
+
 export function catalogEntryFromCard(
   card: Card,
   note: Note | null,
   history?: CatalogReviewHistory | null,
-  text: NoteTextIndex | null = note ? noteTextIndex(note.content) : null,
+  text?: NoteTextIndex,
 ): CardCatalogEntry {
   const activeVariants = getActiveVariants(card)
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id));
-  const preview = text?.sortText ?? "";
+  const noteFields: CatalogNoteFields = note
+    ? catalogFieldsOfNote(note, text)
+    : { frontPreview: "", normalizedSearchText: "", sortText: "", marked: false, tagKeys: [], noteRevision: 1 };
+  const variantRevision = card.variants.reduce((total, variant) => total + variant.revision, 0);
   return {
     id: card.id,
     deckId: card.deckId,
     noteId: card.noteId,
-    frontPreview: preview.slice(0, 240),
-    normalizedSearchText: text?.searchText ?? preview.toLocaleLowerCase("de"),
-    ...(text ? { searchFields: text.searchFields } : {}),
-    sortText: preview.toLocaleLowerCase("de").slice(0, 128),
+    ...noteFields,
     dueAt: card.study.dueAt,
     scheduleState: card.study.state,
     maturityBand: card.study.extra.maturityBand,
     reviewable: !isCardReviewBlocked(card),
-    marked: note?.marked ?? false,
     ankiFlag: card.ankiFlag,
     leeched: card.study.leechedAt !== null,
-    tagKeys: note ? tagSearchKeys(note.content.tags) : [],
     hasActiveVariants: activeVariants.length > 0,
     activeVariantCount: activeVariants.length,
     activeVariantId: activeVariants[0]?.id ?? null,
     createdAt: card.createdAt,
-    ...(note ? { editedAt: note.updatedAt, contentKind: note.content.interaction.kind, noteTypeId: note.noteTypeSourceId } : {}),
     hasOutdatedVariants: card.variants.some((variant) => !variant.deletedAt && variant.meta.outdated === true),
     promptOrdinal: promptOrdinal(card.promptKey),
     variantRefused: Boolean(note && activeVariantRefusal(note, card)),
-    noteRevision: note?.revision ?? 1,
-    ...(note ? { noteContentRevision: note.contentRevision } : {}),
-    variantRevision: card.variants.reduce((total, variant) => total + variant.revision, 0),
+    variantRevision,
     variantRefusalRevision: card.variantRefusal?.state ? String(card.variantRefusal.contentRevision) : null,
     intervalDays: card.study.intervalDays,
     difficulty: card.study.difficulty,
@@ -403,7 +416,7 @@ export function catalogEntryFromCard(
     ...catalogReviewHistory(history),
     bodyRevision: card.revision,
     studyRevision: card.studyRevision,
-    dependencyRevision: (note?.revision ?? 1) + card.variants.reduce((total, variant) => total + variant.revision, 0),
+    dependencyRevision: (noteFields.noteRevision ?? 1) + variantRevision,
     deletedAt: card.deletedAt,
   };
 }

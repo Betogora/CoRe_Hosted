@@ -1073,6 +1073,31 @@ test("wartende lokale Änderungen bleiben bei Delta-Seiten und beim Zurücksetze
   }
 });
 
+test("„Cloud übernehmen“ schreibt den Cloud-Inhalt in den Katalog; eine Karte ohne lokalen Inhalt behält ihren Text", async () => {
+  const userId = randomUUID();
+  const repository = await openRepository(workspaceState(1), userId);
+  const graph = (await repository.loadNoteGraph("note-0"))!;
+  const withFront = (html: string) => ({ ...graph.note.content, fields: graph.note.content.fields.map((field) => field.id === "front" ? { ...field, html } : field) });
+  const plan = planNoteContentChange(graph, withFront("Lokale Frage"));
+  await repository.saveNoteGraphs([{ previous: graph, next: { note: plan.note, cards: plan.keptCards } }]);
+  const resolvedPage = { table: "notes" as const, reset: false, entities: [{ ...graph.note, revision: graph.note.revision + 1, content: withFront("Cloud-Frage") }] };
+  await repository.prepareConflictResolution({ resolutionTarget: { table: "notes", entityId: "note-0" }, resolvedPage }, { action: "keep-remote" });
+  await repository.applyCloudPage(resolvedPage);
+  let [item] = (await repository.listCatalogPage("deck-idb")).items;
+  assert.equal(item.frontPreview, "Cloud-Frage");
+
+  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
+  const remove = database.transaction(STORE.notes, "readwrite");
+  remove.objectStore(STORE.notes).delete("note-0");
+  await new Promise((resolve) => { remove.oncomplete = resolve; });
+  database.close();
+  const card = graph.cards[0];
+  await repository.applyCloudPage({ table: "cards", reset: false, entities: [{ ...card, revision: card.revision + 1, ankiFlag: 3 }] });
+  [item] = (await repository.listCatalogPage("deck-idb")).items;
+  assert.deepEqual([item.frontPreview, item.ankiFlag], ["Cloud-Frage", 3]);
+  repository.close();
+});
+
 test("eine Kartenzeile aus dem Delta gilt trotz wartender Inhaltsänderung; der lokale Text bleibt", async () => {
   const repository = await openRepository(workspaceState(1));
   const graph = (await repository.loadNoteGraph("note-0"))!;
