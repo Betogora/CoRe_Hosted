@@ -260,24 +260,32 @@ begin
     raise exception 'Delta-Sync-Stempel der Karten oder Inhalte fehlt.';
   end if;
 
-  if to_regprocedure('public.record_review_atomic(text,jsonb,timestamp with time zone,text,jsonb,timestamp with time zone,jsonb,text)') is null
+  if to_regprocedure('public.record_review_atomic(uuid,jsonb,timestamp with time zone,uuid,jsonb,timestamp with time zone,jsonb,uuid)') is null
      or to_regprocedure('public.get_account_bootstrap(text,integer,integer)') is null
      or to_regprocedure('public.get_account_due_forecast()') is null
      or to_regprocedure('public.pull_account_catalog_delta(bigint,integer,integer)') is null
-     or to_regprocedure('public.list_account_card_catalog(text,text,text,text,jsonb,integer,boolean,jsonb,integer)') is null
-     or to_regprocedure('public.search_account_card_catalog(text[],text,text,text,integer,jsonb)') is null
-     or to_regprocedure('public.list_account_card_study_states(text[],text,integer)') is null
-     or to_regprocedure('public.hydrate_account_cards(text[],text[])') is null
-     or to_regprocedure('public.get_deck_offline_manifest(text,text,integer,boolean)') is null
-     or to_regprocedure('public.get_account_statistics(text[],timestamp with time zone,timestamp with time zone,text,integer)') is null
-     or to_regprocedure('public.delete_account_deck_tree(text,timestamp with time zone,text)') is null
+     or to_regprocedure('public.list_account_card_catalog(uuid,text,text,text,jsonb,integer,boolean,jsonb,integer)') is null
+     or to_regprocedure('public.search_account_card_catalog(uuid[],text,text,text,integer,jsonb)') is null
+     or to_regprocedure('public.list_account_card_study_states(uuid[],uuid,integer)') is null
+     or to_regprocedure('public.hydrate_account_cards(uuid[],uuid[])') is null
+     or to_regprocedure('public.get_deck_offline_manifest(uuid,text,integer,boolean)') is null
+     or to_regprocedure('public.get_account_statistics(uuid[],timestamp with time zone,timestamp with time zone,text,integer)') is null
+     or to_regprocedure('public.delete_account_deck_tree(uuid,timestamp with time zone,uuid)') is null
      or to_regprocedure('public.list_retranslation_candidates(jsonb,text,integer)') is null
      or to_regprocedure('public.list_releasable_media(integer)') is null
      or to_regprocedure('public.load_reimport_targets(text[])') is null
      or to_regprocedure('public.list_account_tags()') is null
-     or to_regprocedure('public.list_similar_notes(text,integer)') is null
+     or to_regprocedure('public.list_similar_notes(uuid,integer)') is null
      or to_regprocedure('public.patch_account_profile(jsonb,jsonb)') is null then
     raise exception 'Mindestens ein RPC-Vertrag des Kartenmodells fehlt.';
+  end if;
+  if exists (
+    select 1 from information_schema.columns as column_row
+    where column_row.table_schema = 'public' and column_row.data_type = 'text' and (column_row.column_name = 'id' or column_row.column_name like '%\_id')
+      and (column_row.table_name, column_row.column_name) not in (('cards', 'anki_card_id'), ('decks', 'anki_deck_id'), ('note_type_sources', 'anki_notetype_id'),
+        ('notes', 'translator_id'), ('sync_conflicts', 'id'))
+  ) then
+    raise exception 'Eine Konto-ID ist noch Text statt uuid.';
   end if;
   if to_regprocedure('public.get_account_bootstrap_v2(text,integer,integer)') is not null
      or to_regprocedure('public.hydrate_account_cards(text[])') is not null then
@@ -286,22 +294,22 @@ begin
   if exists (
     select 1
     from unnest(array[
-      'public.record_review_atomic(text,jsonb,timestamp with time zone,text,jsonb,timestamp with time zone,jsonb,text)',
+      'public.record_review_atomic(uuid,jsonb,timestamp with time zone,uuid,jsonb,timestamp with time zone,jsonb,uuid)',
       'public.get_account_bootstrap(text,integer,integer)',
       'public.get_account_due_forecast()',
       'public.pull_account_catalog_delta(bigint,integer,integer)',
-      'public.list_account_card_catalog(text,text,text,text,jsonb,integer,boolean,jsonb,integer)',
-      'public.search_account_card_catalog(text[],text,text,text,integer,jsonb)',
-      'public.list_account_card_study_states(text[],text,integer)',
-      'public.hydrate_account_cards(text[],text[])',
-      'public.get_deck_offline_manifest(text,text,integer,boolean)',
-      'public.get_account_statistics(text[],timestamp with time zone,timestamp with time zone,text,integer)',
-      'public.delete_account_deck_tree(text,timestamp with time zone,text)',
+      'public.list_account_card_catalog(uuid,text,text,text,jsonb,integer,boolean,jsonb,integer)',
+      'public.search_account_card_catalog(uuid[],text,text,text,integer,jsonb)',
+      'public.list_account_card_study_states(uuid[],uuid,integer)',
+      'public.hydrate_account_cards(uuid[],uuid[])',
+      'public.get_deck_offline_manifest(uuid,text,integer,boolean)',
+      'public.get_account_statistics(uuid[],timestamp with time zone,timestamp with time zone,text,integer)',
+      'public.delete_account_deck_tree(uuid,timestamp with time zone,uuid)',
       'public.list_retranslation_candidates(jsonb,text,integer)',
       'public.list_releasable_media(integer)',
       'public.load_reimport_targets(text[])',
       'public.list_account_tags()',
-      'public.list_similar_notes(text,integer)',
+      'public.list_similar_notes(uuid,integer)',
       'public.patch_account_profile(jsonb,jsonb)'
     ]) as signatures(signature)
     where not has_function_privilege('authenticated', signatures.signature, 'EXECUTE')

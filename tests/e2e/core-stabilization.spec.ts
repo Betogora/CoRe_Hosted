@@ -1123,7 +1123,7 @@ test("@beta-core @hosted-core settings resolve and persist an account-bound sync
       remote_value: remoteValue,
       status: "open",
       resolution: {},
-      updated_by_device_id: "e2e-conflict-device",
+      updated_by_device_id: stableId("e2e-conflict-device"),
       created_at: "2026-07-12T12:00:00.000Z",
     });
     if (insertError) throw insertError;

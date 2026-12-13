@@ -38,7 +38,7 @@ function clozeFields(index: number) {
 }
 
 function manualScenario(kind: Kind): Scenario {
-  const deck = createCoreDeck({ id: `footprint-manual-${kind}`, name: `Manuell ${kind}`, source: "manual" });
+  const deck = createCoreDeck({ name: `Manuell ${kind}`, source: "manual" });
   const notes: Note[] = [];
   for (let index = 0; index < NOTES_PER_KIND; index += 1) {
     const { textWithClozes, extra } = clozeFields(index);
@@ -94,12 +94,12 @@ function insertSql(table: string, rows: Record<string, unknown>[]) {
 }
 
 const MEASURED_TABLES = ["notes", "cards", "note_sources", "note_type_sources"] as const;
-const NOTE_DECK = "(select min(c.deck_id) from public.cards c where c.user_id = t.user_id and c.note_id = t.id)";
+const NOTE_DECK = "(select min(c.deck_id::text) from public.cards c where c.user_id = t.user_id and c.note_id = t.id)";
 const DECK_EXPRESSION: Record<typeof MEASURED_TABLES[number], string> = {
   notes: NOTE_DECK,
   cards: "deck_id",
   note_sources: NOTE_DECK,
-  note_type_sources: "(select min(c.deck_id) from public.notes n join public.cards c on c.user_id = n.user_id and c.note_id = n.id where n.user_id = t.user_id and n.note_type_source_id = t.id)",
+  note_type_sources: "(select min(c.deck_id::text) from public.notes n join public.cards c on c.user_id = n.user_id and c.note_id = n.id where n.user_id = t.user_id and n.note_type_source_id = t.id)",
 };
 
 /** One rolled-back transaction, so the measurement leaves the database unchanged. */

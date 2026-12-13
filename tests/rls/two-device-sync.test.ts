@@ -3,7 +3,7 @@ import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { listAccountSyncConflicts } from "../../src/cloudRepository.ts";
 import { createCoreRepository } from "../../src/coreRepository.ts";
-import { createBasicNote, createCoreDeck, planNoteContentChange } from "../../src/coreModel.ts";
+import { createBasicNote, createCoreDeck, planNoteContentChange, stableId } from "../../src/coreModel.ts";
 import { answerVariant } from "../../src/reviewService.ts";
 import { createAccountSyncEngine } from "../../src/syncEngine.ts";
 import { SYNC_MUTATION_TYPES } from "../../src/syncMutationPlanner.ts";
@@ -92,12 +92,12 @@ test("zwei Geräte schützen Entity-Revisionen, Offline-Reviews und Soft-Deletes
   const { data: userData } = await clientA.auth.getUser();
   assert.ok(userData.user);
   const userId = userData.user.id;
-  const engineA = createDevice(clientA, userId, "device_two_a");
-  const engineB = createDevice(clientB, userId, "device_two_b");
+  const engineA = createDevice(clientA, userId, stableId("device_two_a"));
+  const engineB = createDevice(clientB, userId, stableId("device_two_b"));
   const { error: staleConflictError } = await clientA.from("sync_conflicts").delete().eq("user_id", userId);
   assert.ifError(staleConflictError);
 
-  const { deck: seededDeck, card } = await seedDeckWithNote(clientA, "device_two_a", "Zwei-Geräte-Ausgang", "Welche Änderung wird synchronisiert?", "Das Review.");
+  const { deck: seededDeck, card } = await seedDeckWithNote(clientA, stableId("device_two_a"), "Zwei-Geräte-Ausgang", "Welche Änderung wird synchronisiert?", "Das Review.");
   const deck = seededDeck;
 
   engineB.queue({
@@ -124,8 +124,8 @@ test("zwei Geräte schützen Entity-Revisionen, Offline-Reviews und Soft-Deletes
   assert.equal(resolved.conflict.status, "resolved");
 
   let online = false;
-  const offlineEngine = createDevice(clientA, userId, "device_two_offline", () => online);
-  const review = reviewMutation(userId, deck, card, "2026-07-14T12:00:00.000Z", `review_two_device_once_${card.id}`);
+  const offlineEngine = createDevice(clientA, userId, stableId("device_two_offline"), () => online);
+  const review = reviewMutation(userId, deck, card, "2026-07-14T12:00:00.000Z", stableId(`review_two_device_once_${card.id}`));
   offlineEngine.queue(review);
   await offlineEngine.flush();
   assert.equal(offlineEngine.pendingCount(), 1);
@@ -169,8 +169,8 @@ test("eine Folgeänderung nach verlorener Insert-Antwort wird nur auf dem eigene
   const { data: userData } = await clientA.auth.getUser();
   assert.ok(userData.user);
   const userId = userData.user.id;
-  const engineA = createDevice(clientA, userId, "device_lost_insert_a");
-  const engineB = createDevice(clientB, userId, "device_lost_insert_b");
+  const engineA = createDevice(clientA, userId, stableId("device_lost_insert_a"));
+  const engineB = createDevice(clientB, userId, stableId("device_lost_insert_b"));
   const { error: staleConflictError } = await clientA.from("sync_conflicts").delete().eq("user_id", userId);
   assert.ifError(staleConflictError);
 
@@ -213,19 +213,19 @@ test("Review auf Gerät A und Inhaltskorrektur auf Gerät B laufen ohne Konflikt
   const { data: userData } = await clientA.auth.getUser();
   assert.ok(userData.user);
   const userId = userData.user.id;
-  const engineA = createDevice(clientA, userId, "device_review_a");
-  const engineB = createDevice(clientB, userId, "device_content_b");
+  const engineA = createDevice(clientA, userId, stableId("device_review_a"));
+  const engineB = createDevice(clientB, userId, stableId("device_content_b"));
   const { error: staleConflictError } = await clientA.from("sync_conflicts").delete().eq("user_id", userId);
   assert.ifError(staleConflictError);
 
-  const { deck, note, card } = await seedDeckWithNote(clientA, "device_review_a", "Review und Korrektur", "Hauptstadt von Australien?", "Sydney");
+  const { deck, note, card } = await seedDeckWithNote(clientA, stableId("device_review_a"), "Review und Korrektur", "Hauptstadt von Australien?", "Sydney");
   const corrected = planNoteContentChange({ note, cards: [card] }, {
     ...note.content,
     fields: note.content.fields.map((field) => field.id === "back" ? { ...field, html: "Canberra" } : field),
   });
   assert.equal(corrected.changed, true);
 
-  engineA.queue(reviewMutation(userId, deck, card, "2026-07-15T08:00:00.000Z", `review_parallel_${card.id}`));
+  engineA.queue(reviewMutation(userId, deck, card, "2026-07-15T08:00:00.000Z", stableId(`review_parallel_${card.id}`)));
   engineB.queue({
     id: `content-b-${note.id}`,
     type: SYNC_MUTATION_TYPES.entityMutation,
@@ -273,8 +273,8 @@ test("Profilpatches zweier Geräte ändern nur ihre Schlüssel und vereinigen Le
   const userId = userData.user.id;
   const { error: resetError } = await clientA.from("profiles").update({ scheduler_preferences: { settingsVersion: 3, dayStartHour: 0 }, ui_preferences: {} }).eq("id", userId);
   assert.ifError(resetError);
-  const engineA = createDevice(clientA, userId, "device_profile_a");
-  const engineB = createDevice(clientB, userId, "device_profile_b");
+  const engineA = createDevice(clientA, userId, stableId("device_profile_a"));
+  const engineB = createDevice(clientB, userId, stableId("device_profile_b"));
   const profilePatch = (id: string, patch: unknown) => ({ id, type: SYNC_MUTATION_TYPES.profilePatch, table: "profiles", entityId: userId, payload: { patch } });
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 

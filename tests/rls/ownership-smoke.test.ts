@@ -4,6 +4,7 @@ import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
 import { CARD_STUDY_FIELDS } from "../../src/cloudConflicts.ts";
+import { stableId } from "../../src/coreModel.ts";
 import { markConflict } from "../../src/cloudRepository.ts";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import { Upload } from "tus-js-client";
@@ -69,10 +70,10 @@ function assertPostgresError(result: PostgrestSingleResponse<any[]> | PostgrestS
 }
 
 function createFixture(userId: any, prefix: string, marker: string) {
-  const deckId = `${prefix}_deck_${marker}`;
-  const noteTypeSourceId = `${prefix}_note_type_${marker}`;
-  const noteId = `${prefix}_note_${marker}`;
-  const cardId = `${prefix}_card_${marker}`;
+  const deckId = stableId(`${prefix}_deck_${marker}`);
+  const noteTypeSourceId = stableId(`${prefix}_note_type_${marker}`);
+  const noteId = stableId(`${prefix}_note_${marker}`);
+  const cardId = stableId(`${prefix}_card_${marker}`);
   const sha1 = (marker === "a" ? "a" : "b").repeat(40);
 
   return {
@@ -134,14 +135,14 @@ function createFixture(userId: any, prefix: string, marker: string) {
       due_at: "2026-07-11T08:00:00.000Z",
     },
     card_variants: {
-      id: `${prefix}_variant_${marker}`,
+      id: stableId(`${prefix}_variant_${marker}`),
       user_id: userId,
       card_id: cardId,
       front: `Variante ${marker}`,
       back: `Antwort ${marker}`,
     },
     review_events: {
-      id: `${prefix}_review_${marker}`,
+      id: stableId(`${prefix}_review_${marker}`),
       user_id: userId,
       card_id: cardId,
       deck_id: deckId,
@@ -158,13 +159,13 @@ function createFixture(userId: any, prefix: string, marker: string) {
       storage_path: `${userId}/${sha1}`,
     },
     sync_devices: {
-      id: `${prefix}_device_${marker}`,
+      id: stableId(`${prefix}_device_${marker}`),
       user_id: userId,
       label: `Browser ${marker}`,
       user_agent: "CoRe RLS Smoke",
     },
     sync_conflicts: {
-      id: `${prefix}_conflict_${marker}`,
+      id: stableId(`${prefix}_conflict_${marker}`),
       user_id: userId,
       entity_table: "notes",
       entity_id: noteId,
@@ -175,7 +176,7 @@ function createFixture(userId: any, prefix: string, marker: string) {
       remote_value: { marker },
     },
     learning_summaries: {
-      id: `${prefix}_summary_${marker}`,
+      id: stableId(`${prefix}_summary_${marker}`),
       user_id: userId,
       deck_id: deckId,
       document: { version: 1, marker },
@@ -187,7 +188,7 @@ function createFixture(userId: any, prefix: string, marker: string) {
       document: { version: 1, marker },
     },
     learning_quizzes: {
-      id: `${prefix}_quiz_${marker}`,
+      id: stableId(`${prefix}_quiz_${marker}`),
       user_id: userId,
       deck_id: deckId,
       document: { version: 1, marker },
@@ -235,10 +236,10 @@ async function cleanupFixture(client: SupabaseClient<any,"public","public",any,a
 function forgedRow(row: any, table: string, ownerId: any, prefix: string) {
   if (table === "profiles") return { ...row, id: ownerId, email: `forged-${prefix}@rls.local` };
   if (table === "media_files") return { ...row, user_id: ownerId, sha1: "f".repeat(40), storage_path: `${ownerId}/${"f".repeat(40)}` };
-  if (table === "learning_mind_maps") return { ...row, id: `${prefix}_forged_${table}`, deck_id: `${prefix}_forged_${table}`, user_id: ownerId };
+  if (table === "learning_mind_maps") return { ...row, id: stableId(`${prefix}_forged_${table}`), deck_id: stableId(`${prefix}_forged_${table}`), user_id: ownerId };
   return {
     ...row,
-    id: `${prefix}_forged_${table}`,
+    id: stableId(`${prefix}_forged_${table}`),
     user_id: ownerId,
   };
 }
@@ -353,11 +354,11 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       assert.ok(userB);
       assertNoError(await clientA.from("card_variants").insert([1, 2].map((number) => ({
         ...fixtureA.card_variants,
-        id: `${prefix}_active_variant_${number}`,
+        id: stableId(`${prefix}_active_variant_${number}`),
       }))), "zwei aktive Varianten für Nutzer A anlegen");
       assertNoError(await clientA.from("review_events").insert({
         ...fixtureA.review_events,
-        id: `${prefix}_same_card_second_review`,
+        id: stableId(`${prefix}_same_card_second_review`),
       }), "zweites Tagesereignis derselben Karte anlegen");
       const bootstrapA = assertNoError(await clientA.rpc("get_account_bootstrap", { p_cursor: "", p_limit: 50, p_max_bytes: 204800 }), "Bootstrap für Nutzer A");
       assert.equal(bootstrapA.confirmedEmpty, false);
@@ -366,7 +367,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       assert.equal(bootstrapA.decks.find((entry: any) => entry.deck.id === fixtureA.decks.id)?.summary.activeVariantCount, 3);
       assert.equal(bootstrapA.studyOverview.introducedTodayByDeck[fixtureA.decks.id], 1, "Tagesfortschritt zählt eindeutige Karten statt Ereignisse");
 
-      const siblingId = `${prefix}_sibling_reverse`;
+      const siblingId = stableId(`${prefix}_sibling_reverse`);
       assertNoError(await clientA.from("cards").insert({ ...fixtureA.cards, id: siblingId, prompt_key: "reverse" }), "neues Geschwister anlegen");
       const newCount = async () => assertNoError(await clientA.rpc("get_account_bootstrap", { p_cursor: "", p_limit: 50, p_max_bytes: 204800 }), "Bootstrap mit Geschwister").studyOverview.availableNewByDeck[fixtureA.decks.id] ?? 0;
       const withoutBurying = await newCount();
@@ -381,9 +382,9 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       assertNoError(await clientA.from("decks").update({ deck_settings: {} }).eq("id", fixtureA.decks.id), "Begraben wieder ausschalten");
       assertNoError(await clientA.from("cards").update({ deleted_at: new Date().toISOString() }).eq("id", siblingId), "Geschwister entfernen");
 
-      const hitCardId = `${prefix}_hit_card`;
+      const hitCardId = stableId(`${prefix}_hit_card`);
       assertNoError(await clientA.from("cards").insert({ ...fixtureA.cards, id: hitCardId, prompt_key: "hit" }), "Karte für Treffer lernen anlegen");
-      assertNoError(await clientA.from("review_events").insert({ ...fixtureA.review_events, id: `${prefix}_hit_review`, card_id: hitCardId, flags: { kind: "hit_review" } }), "Bewertung aus Treffer lernen anlegen");
+      assertNoError(await clientA.from("review_events").insert({ ...fixtureA.review_events, id: stableId(`${prefix}_hit_review`), card_id: hitCardId, flags: { kind: "hit_review" } }), "Bewertung aus Treffer lernen anlegen");
       const hitOverview = assertNoError(await clientA.rpc("get_account_bootstrap", { p_cursor: "", p_limit: 50, p_max_bytes: 204800 }), "Bootstrap nach Treffer lernen").studyOverview;
       assert.equal(hitOverview.introducedTodayByDeck[fixtureA.decks.id], 1, "Treffer lernen führt keine neue Karte im Tageslimit ein");
       assert.equal(hitOverview.reviewedTodayByDeck[fixtureA.decks.id] ?? 0, 0, "Treffer lernen zählt keine Wiederholung im Tageslimit");
@@ -563,7 +564,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       const foreignTreeDelete = assertNoError(await clientB.rpc("delete_account_deck_tree", {
         p_deck_id: fixtureA.decks.id,
         p_deleted_at: new Date().toISOString(),
-        p_device_id: `${prefix}_device_b`,
+        p_device_id: stableId(`${prefix}_device_b`),
       }), "fremden Deckbaum für Nutzer B löschen");
       assert.deepEqual(foreignTreeDelete.deletedDeckIds, []);
       const untouchedDeckA = assertNoError(await clientA.from("decks").select("id,deleted_at").eq("id", fixtureA.decks.id), "Deck von Nutzer A nach Fremdlöschung lesen");
@@ -579,15 +580,15 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
     await t.test("accountgebundene Foreign Keys verweigern fremde Decks, Inhalte, Vorlagen und Karten", async () => {
       assert.ok(userA);
       const cases = [
-        ["cards", { ...fixtureA.cards, id: `${prefix}_foreign_fk_card`, prompt_key: "reverse", deck_id: fixtureB.decks.id }],
-        ["cards", { ...fixtureA.cards, id: `${prefix}_foreign_fk_card_note`, prompt_key: "reverse", note_id: fixtureB.notes.id }],
-        ["notes", { ...fixtureA.notes, id: `${prefix}_foreign_fk_note`, anki_guid: null, note_type_source_id: fixtureB.note_type_sources.id }],
+        ["cards", { ...fixtureA.cards, id: stableId(`${prefix}_foreign_fk_card`), prompt_key: "reverse", deck_id: fixtureB.decks.id }],
+        ["cards", { ...fixtureA.cards, id: stableId(`${prefix}_foreign_fk_card_note`), prompt_key: "reverse", note_id: fixtureB.notes.id }],
+        ["notes", { ...fixtureA.notes, id: stableId(`${prefix}_foreign_fk_note`), anki_guid: null, note_type_source_id: fixtureB.note_type_sources.id }],
         ["note_sources", { ...fixtureA.note_sources, id: fixtureB.notes.id }],
-        ["card_variants", { ...fixtureA.card_variants, id: `${prefix}_foreign_fk_variant`, card_id: fixtureB.cards.id }],
-        ["review_events", { ...fixtureA.review_events, id: `${prefix}_foreign_fk_review`, card_id: fixtureB.cards.id }],
-        ["learning_summaries", { ...fixtureA.learning_summaries, id: `${prefix}_foreign_fk_summary`, deck_id: fixtureB.decks.id }],
+        ["card_variants", { ...fixtureA.card_variants, id: stableId(`${prefix}_foreign_fk_variant`), card_id: fixtureB.cards.id }],
+        ["review_events", { ...fixtureA.review_events, id: stableId(`${prefix}_foreign_fk_review`), card_id: fixtureB.cards.id }],
+        ["learning_summaries", { ...fixtureA.learning_summaries, id: stableId(`${prefix}_foreign_fk_summary`), deck_id: fixtureB.decks.id }],
         ["learning_mind_maps", { ...fixtureA.learning_mind_maps, id: fixtureB.decks.id, deck_id: fixtureB.decks.id }],
-        ["learning_quizzes", { ...fixtureA.learning_quizzes, id: `${prefix}_foreign_fk_quiz`, deck_id: fixtureB.decks.id }],
+        ["learning_quizzes", { ...fixtureA.learning_quizzes, id: stableId(`${prefix}_foreign_fk_quiz`), deck_id: fixtureB.decks.id }],
       ];
 
       for (const [table, row] of cases) {
@@ -601,10 +602,10 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       const before = await read();
       assertNoError(await clientA.from("learning_summaries").update({ document: { version: 1 }, revision: 99 }).eq("id", id), "Lerndokument ändern");
       assert.equal((await read()).revision, before.revision + 1);
-      assertPostgresError(await clientA.from("learning_summaries").update({ deck_id: `${prefix}_other_deck` }).eq("id", id), "23514", "learning_summaries: Stapel umhängen");
-      const inserted = assertNoError(await clientA.from("learning_summaries").insert({ ...fixtureA.learning_summaries, id: `${prefix}_stamped_summary`, revision: 50 }).select("revision").single(), "Lerndokument mit eigener Revision anlegen");
+      assertPostgresError(await clientA.from("learning_summaries").update({ deck_id: stableId(`${prefix}_other_deck`) }).eq("id", id), "23514", "learning_summaries: Stapel umhängen");
+      const inserted = assertNoError(await clientA.from("learning_summaries").insert({ ...fixtureA.learning_summaries, id: stableId(`${prefix}_stamped_summary`), revision: 50 }).select("revision").single(), "Lerndokument mit eigener Revision anlegen");
       assert.equal(inserted.revision, 1);
-      await clientA.from("learning_summaries").delete().eq("id", `${prefix}_stamped_summary`);
+      await clientA.from("learning_summaries").delete().eq("id", stableId(`${prefix}_stamped_summary`));
     });
 
     await t.test("Mindmap-Bilder liegen privat je Konto", async () => {
@@ -623,7 +624,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       assert.ok(userA);
       const hash = "c".repeat(40);
       const path = `${userA.id}/${hash}`;
-      const secondNoteId = `${prefix}_media_second_note`;
+      const secondNoteId = stableId(`${prefix}_media_second_note`);
       try {
         const smallUpload = await clientA.storage.from("core-media").upload(path, new Blob([new Uint8Array([1, 2, 3, 4])]), { contentType: "image/png", upsert: false });
         assert.equal(smallUpload.error, null, `Standard-Upload: ${smallUpload.error?.message ?? "Fehler"}`);
@@ -692,7 +693,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       const first = assertNoError(
         await clientA
           .from("decks")
-          .update({ description: "CAS Gewinner", revision: baseRevision + 1, updated_by_device_id: "rls-device-a" })
+          .update({ description: "CAS Gewinner", revision: baseRevision + 1, updated_by_device_id: stableId("rls-device-a") })
           .eq("id", fixtureA.decks.id)
           .eq("revision", baseRevision)
           .select("*"),
@@ -701,7 +702,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       const second = assertNoError(
         await clientA
           .from("decks")
-          .update({ description: "CAS Verlierer", revision: baseRevision + 1, updated_by_device_id: "rls-device-b" })
+          .update({ description: "CAS Verlierer", revision: baseRevision + 1, updated_by_device_id: stableId("rls-device-b") })
           .eq("id", fixtureA.decks.id)
           .eq("revision", baseRevision)
           .select("*"),
@@ -719,7 +720,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         localValue: { ...current, description: "CAS Verlierer" },
         remoteValue: first[0],
       }, {
-        deviceId: "rls-device-b",
+        deviceId: stableId("rls-device-b"),
         createdAt: "2026-07-11T10:00:00.000Z",
       });
 
@@ -739,7 +740,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
     });
 
     await t.test("atomarer Review-Write erhält Inhaltsrevisionen, erhöht nur die Lernstandsrevision und ist idempotent", async () => {
-      const eventId = `${prefix}_atomic_review`;
+      const eventId = stableId(`${prefix}_atomic_review`);
       const answeredAt = "2099-07-11T09:00:00.000Z";
       const [deck, note, card, variant] = await Promise.all([
         clientA.from("decks").select("*").eq("id", fixtureA.decks.id).single(),
@@ -805,12 +806,12 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         assert.equal(replay.event.id, first.event.id);
         const persistedEvents = assertNoError(await clientA.from("review_events").select("id,before_state,before_interval_days,after_state,statistics_category").eq("id", eventId), "atomare Reviewevents lesen");
         assert.deepEqual(persistedEvents, [{ id: eventId, before_state: "review", before_interval_days: 12, after_state: "review", statistics_category: "young" }]);
-        const legacy = await clientA.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: `${eventId}_legacy`, scheduler_before: { card: { state: "review" } } } });
+        const legacy = await clientA.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: stableId(`${eventId}_legacy`), scheduler_before: { card: { state: "review" } } } });
         assert.equal(legacy.error?.code, "22023", "ein Lernstand als jsonb eines alten Clients bleibt in dessen Outbox");
-        const legacyStudy = await clientA.rpc("record_review_atomic", { ...parameters, p_study: { ...parameters.p_study, study_extra: {} }, p_event: { ...parameters.p_event, id: `${eventId}_legacy_study` } });
+        const legacyStudy = await clientA.rpc("record_review_atomic", { ...parameters, p_study: { ...parameters.p_study, study_extra: {} }, p_event: { ...parameters.p_event, id: stableId(`${eventId}_legacy_study`) } });
         assert.equal(legacyStudy.error?.code, "22023", "Lernstand-Zusatzwerte als jsonb eines alten Clients bleiben in dessen Outbox");
 
-        const olderEventId = `${eventId}_older`;
+        const olderEventId = stableId(`${eventId}_older`);
         const olderAnsweredAt = "2099-07-11T07:00:00.000Z";
         const older = assertNoError(await clientA.rpc("record_review_atomic", {
           ...parameters,
@@ -885,18 +886,18 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         assert.ok(deleted.sync_change_id > currentDeck.sync_change_id, "Trigger muss den Client-Cursor beim Tombstone überschreiben");
         assert.ok(restored.sync_change_id > deleted.sync_change_id, "Restore muss eine neue serverseitige Cursorposition erhalten");
 
-        const foreign = await clientB.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: `${eventId}_foreign` } });
+        const foreign = await clientB.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: stableId(`${eventId}_foreign`) } });
         assert.ok(foreign.error, "Ein fremder atomarer Review-Write wurde unerwartet erlaubt.");
-        const anonymous = await anonClient.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: `${eventId}_anon` } });
+        const anonymous = await anonClient.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: stableId(`${eventId}_anon`) } });
         assert.ok(anonymous.error, "Ein anonymer atomarer Review-Write wurde unerwartet erlaubt.");
       } finally {
-        await clientA.from("review_events").delete().in("id", [eventId, `${eventId}_older`]);
+        await clientA.from("review_events").delete().in("id", [eventId, stableId(`${eventId}_older`)]);
       }
     });
 
     await t.test("manuelle Neuplanung nutzt den Review-Pfad, ist idempotent und zählt nicht als Lernen", async () => {
       const before = assertNoError(await clientA.from("cards").select("*").eq("id", fixtureA.cards.id).single(), "Karte vor Neuplanung lesen");
-      const eventId = `${prefix}_manual_schedule`;
+      const eventId = stableId(`${prefix}_manual_schedule`);
       const occurredAt = "2099-07-20T09:00:00.000Z";
       const dueAt = "2099-08-01T09:00:00.000Z";
       const beforeStudy = Object.fromEntries(CARD_STUDY_FIELDS.map((column) => [column, before[column]]));
@@ -936,7 +937,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         const statistics = assertNoError(await clientA.from("review_statistics_daily").select("review_count").eq("deck_id", fixtureA.decks.id).eq("day_key", "2099-07-20"), "Statistik nach Neuplanung lesen");
         assert.deepEqual(statistics, [], "Manuelle Neuplanung darf keinen Lernfortschritt erzeugen.");
 
-        const laterEventId = `${eventId}_later`;
+        const laterEventId = stableId(`${eventId}_later`);
         const laterAt = "2099-07-21T09:00:00.000Z";
         const laterDueAt = "2099-08-05T09:00:00.000Z";
         const later = assertNoError(await clientA.rpc("record_review_atomic", {
@@ -950,19 +951,19 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         const stale = assertNoError(await clientA.rpc("record_review_atomic", {
           ...parameters,
           p_study: { ...beforeStudy, due_at: "2099-08-03T09:00:00.000Z" },
-          p_event: { ...parameters.p_event, id: `${eventId}_stale`, answered_at: "2099-07-20T12:00:00.000Z", created_at: "2099-07-20T12:00:00.000Z" },
+          p_event: { ...parameters.p_event, id: stableId(`${eventId}_stale`), answered_at: "2099-07-20T12:00:00.000Z", created_at: "2099-07-20T12:00:00.000Z" },
         }), "ältere Neuplanung nach Review schreiben");
         assert.equal(new Date(stale.card.due_at).toISOString(), laterDueAt, "Die zeitlich spätere Bewertung muss gewinnen.");
 
-        const foreign = await clientB.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: `${eventId}_foreign` } });
+        const foreign = await clientB.rpc("record_review_atomic", { ...parameters, p_event: { ...parameters.p_event, id: stableId(`${eventId}_foreign`) } });
         assert.ok(foreign.error, "Eine fremde Neuplanung wurde unerwartet erlaubt.");
       } finally {
-        await clientA.from("review_events").delete().in("id", [eventId, `${eventId}_later`, `${eventId}_stale`]);
+        await clientA.from("review_events").delete().in("id", [eventId, stableId(`${eventId}_later`), stableId(`${eventId}_stale`)]);
       }
     });
 
     await t.test("Geräte-Upsert aktualisiert den Heartbeat und dieselbe Geräte-ID bleibt accountgebunden", async () => {
-      const sharedId = `${prefix}_shared_device`;
+      const sharedId = stableId(`${prefix}_shared_device`);
       const firstSeenAt = "2026-07-11T08:00:00.000Z";
       const heartbeatAt = "2026-07-11T09:00:00.000Z";
 
@@ -1029,7 +1030,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
     });
 
     await t.test("dieselbe lokale Deck-ID darf in zwei Accounts existieren", async () => {
-      const sharedId = `${prefix}_shared_deck`;
+      const sharedId = stableId(`${prefix}_shared_deck`);
       assertNoError(await clientA.from("decks").insert({ ...fixtureA.decks, id: sharedId, name: "Shared A" }), "Shared-ID für Nutzer A");
       assertNoError(await clientB.from("decks").insert({ ...fixtureB.decks, id: sharedId, name: "Shared B" }), "Shared-ID für Nutzer B");
 

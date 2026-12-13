@@ -22,7 +22,7 @@ async function resetAccountToEmpty() {
     await seedAccountState(client, {
       ...emptyState,
       profile: { ...emptyState.profile, email: environment.email, displayName: "CoRe E2E", onboardingComplete: true },
-    }, "e2e-first-learning-reset");
+    }, stableId("e2e-first-learning-reset"));
   } finally {
     await client.auth.signOut({ scope: "local" }).catch(() => undefined);
     client.auth.dispose?.();

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, setNoteMarked } from "../../../src/coreModel.ts";
+import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, setNoteMarked, stableId } from "../../../src/coreModel.ts";
 import { createCoreRepository } from "../../../src/coreRepository.ts";
 import type { Deck, Note } from "../../../src/coreTypes.ts";
 import { seedAccountState } from "../../support/seedAccountState.ts";
@@ -7,16 +7,16 @@ import { resetToFreshLocalState, signedInTestClient } from "./appState.ts";
 import { loadE2EEnvironment } from "./e2eEnvironment.ts";
 
 export const DECK_IDS = {
-  rootA: "navigation-root-a",
-  childA: "navigation-child-a",
-  rootB: "navigation-root-b",
-  childB: "navigation-child-b",
+  rootA: stableId("navigation-root-a"),
+  childA: stableId("navigation-child-a"),
+  rootB: stableId("navigation-root-b"),
+  childB: stableId("navigation-child-b"),
 };
 
 export const CARD_IDS = {
-  a: "navigation-card-a",
-  b1: "navigation-card-b-1",
-  b2: "navigation-card-b-2",
+  a: stableId("navigation-card-a"),
+  b1: stableId("navigation-card-b-1"),
+  b2: stableId("navigation-card-b-2"),
 };
 
 const SEEDED_NOTES = new Map<string, Note>();
@@ -30,7 +30,7 @@ export function card(id: string, deckId: string, front: string, back: string, op
     study: options.dueAt ? cardStudyFromReviewState(createReviewState({ state: "review", dueAt: options.dueAt, reps: 1 })) : created.study,
   };
   return options.hasActiveVariant
-    ? addCardVariant(seeded, { id: `${id}-variant`, front: `${front} Variante`, back, qualityStatus: "active" })
+    ? addCardVariant(seeded, { id: stableId(`${id}-variant`), front: `${front} Variante`, back, qualityStatus: "active" })
     : seeded;
 }
 
@@ -70,7 +70,7 @@ export async function seedAccount(decks: Deck[] = seedDecks(), account?: { email
     decks,
     notes: [...SEEDED_NOTES.values()].filter((note) => noteIds.has(note.id)),
     profile: { ...state.profile, email: environment.email, displayName: "CoRe E2E", onboardingComplete: true },
-  }, "e2e-navigation-context-reset");
+  }, stableId("e2e-navigation-context-reset"));
 }
 
 export async function resetToNavigationDecks(page: Page) {

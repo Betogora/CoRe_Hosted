@@ -13,17 +13,19 @@ const DECK_IDS = {
   southAmerica: stableId("deck_world_capitals_suedamerika"),
 };
 
+const deepLevel = (number: number) => stableId(`deck_deep_level_${number}`);
+
 const DEEP_DECK_IDS = {
-  leaf: "deck_deep_leaf",
-  subtree: "deck_deep_subtree",
-  subtreeChild: "deck_deep_subtree_child",
+  leaf: stableId("deck_deep_leaf"),
+  subtree: stableId("deck_deep_subtree"),
+  subtreeChild: stableId("deck_deep_subtree_child"),
 };
 
 function createDeepDeckFixture() {
   const chain = Array.from({ length: 13 }, (_, index) => createCoreDeck({
-    id: `deck_deep_level_${index + 1}`,
+    id: deepLevel(index + 1),
     name: `Ebene ${index + 1}`,
-    parentDeckId: index === 0 ? null : `deck_deep_level_${index}`,
+    parentDeckId: index === 0 ? null : deepLevel(index),
     hierarchyPath: Array.from({ length: index + 1 }, (__, pathIndex) => `Ebene ${pathIndex + 1}`),
     source: "manual",
     cards: [],
@@ -669,7 +671,7 @@ test("unlimited logical hierarchy keeps deep drag, subtree moves, dialogs and vi
   await resetToFreshLocalState(page, { additionalDecks: createDeepDeckFixture() });
   await mainMenu(page).getByRole("button", { name: "Lernen" }).click();
 
-  const level = (number: number) => page.getByTestId(`learn-deck-row-deck_deep_level_${number}`);
+  const level = (number: number) => page.getByTestId(`learn-deck-row-${deepLevel(number)}`);
   await expect(level(6)).toHaveAttribute("data-deck-depth", "5");
   await expect(level(13)).toHaveAttribute("data-deck-depth", "5");
   await expect.poll(async () => new Set(await Promise.all([8, 9, 13].map((number) => level(number).evaluate((row) => getComputedStyle(row).backgroundColor)))).size)
@@ -684,7 +686,7 @@ test("unlimited logical hierarchy keeps deep drag, subtree moves, dialogs and vi
   await expect(level(13)).toHaveCount(0);
   const leafRow = page.getByTestId(`learn-deck-row-${DEEP_DECK_IDS.leaf}`);
   await dispatchDeckDrop(page, leafRow, level(12));
-  await expect.poll(() => storedParentDeckId(page, DEEP_DECK_IDS.leaf)).toBe("deck_deep_level_12");
+  await expect.poll(() => storedParentDeckId(page, DEEP_DECK_IDS.leaf)).toBe(deepLevel(12));
   await expect.poll(() => storedHierarchyPath(page, DEEP_DECK_IDS.leaf)).toEqual([
     ...Array.from({ length: 12 }, (_, index) => `Ebene ${index + 1}`),
     "Tiefes Blatt",
@@ -693,7 +695,7 @@ test("unlimited logical hierarchy keeps deep drag, subtree moves, dialogs and vi
 
   const subtreeRow = page.getByTestId(`learn-deck-row-${DEEP_DECK_IDS.subtree}`);
   await dispatchDeckDrop(page, subtreeRow, level(13));
-  await expect.poll(() => storedParentDeckId(page, DEEP_DECK_IDS.subtree)).toBe("deck_deep_level_13");
+  await expect.poll(() => storedParentDeckId(page, DEEP_DECK_IDS.subtree)).toBe(deepLevel(13));
   await expect.poll(() => storedHierarchyPath(page, DEEP_DECK_IDS.subtreeChild)).toEqual([
     ...Array.from({ length: 13 }, (_, index) => `Ebene ${index + 1}`),
     "Tiefer Teilbaum",
@@ -702,7 +704,7 @@ test("unlimited logical hierarchy keeps deep drag, subtree moves, dialogs and vi
 
   await dispatchDeckDrop(page, level(12), level(13));
   await expect(page.getByRole("status")).toContainText("Ein Stapel kann nicht in sich selbst oder einen eigenen Unterstapel verschoben werden.");
-  await expect.poll(() => storedParentDeckId(page, "deck_deep_level_12")).toBe("deck_deep_level_11");
+  await expect.poll(() => storedParentDeckId(page, deepLevel(12))).toBe(deepLevel(11));
 
   await dispatchDeckDrop(page, leafRow, level(12));
   await expect(page.getByRole("status")).toContainText("Stapel bleibt an dieser Stelle.");
@@ -718,7 +720,7 @@ test("unlimited logical hierarchy keeps deep drag, subtree moves, dialogs and vi
   await page.getByRole("textbox", { name: "Stapel suchen" }).fill("Ebene 13");
   await page.getByRole("option", { name: /Ebene 13$/ }).click();
   await page.getByRole("dialog", { name: "Stapel verschieben" }).getByRole("button", { name: "Verschieben", exact: true }).click();
-  await expect.poll(() => storedParentDeckId(page, DEEP_DECK_IDS.leaf)).toBe("deck_deep_level_13");
+  await expect.poll(() => storedParentDeckId(page, DEEP_DECK_IDS.leaf)).toBe(deepLevel(13));
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByTestId(`deck-options-${DEEP_DECK_IDS.subtree}`).click();
@@ -727,7 +729,7 @@ test("unlimited logical hierarchy keeps deep drag, subtree moves, dialogs and vi
   await page.getByRole("textbox", { name: "Stapel suchen" }).fill("Ebene 13");
   await page.getByRole("option", { name: /Ebene 13$/ }).click();
   await page.getByRole("dialog", { name: "Stapel verschieben" }).getByRole("button", { name: "Verschieben", exact: true }).click();
-  await expect.poll(() => storedParentDeckId(page, DEEP_DECK_IDS.subtree)).toBe("deck_deep_level_13");
+  await expect.poll(() => storedParentDeckId(page, DEEP_DECK_IDS.subtree)).toBe(deepLevel(13));
 
   for (const viewport of [
     { width: 1280, height: 900 },

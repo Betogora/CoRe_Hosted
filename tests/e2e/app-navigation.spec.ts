@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { card, DECK_IDS, resetToNavigationDecks, seedAccount, seedDecks } from "./support/navigationDecks.ts";
+import { stableId } from "../../src/coreModel.ts";
 
 test.beforeEach(async ({ page }) => {
   await resetToNavigationDecks(page);
@@ -32,7 +33,7 @@ test("[Vertrag: Navigation] ein Direktaufruf zeigt seine Ansicht ab dem ersten B
 });
 
 test("[Vertrag: Navigation] auf dem Telefon trägt die Insel die Aktionen des Tabs und weicht dem klebenden Tabellenkopf", async ({ page }) => {
-  const extra = Array.from({ length: 30 }, (_, index) => card(`navigation-island-${index}`, DECK_IDS.childA, `Inselkarte ${index}`, "Antwort"));
+  const extra = Array.from({ length: 30 }, (_, index) => card(stableId(`navigation-island-${index}`), DECK_IDS.childA, `Inselkarte ${index}`, "Antwort"));
   await seedAccount(seedDecks().map((deck) => deck.id === DECK_IDS.childA ? { ...deck, cards: [...deck.cards, ...extra] } : deck));
   await page.setViewportSize({ width: 390, height: 844 });
   const float = page.locator(".core-mobile-float");

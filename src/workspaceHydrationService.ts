@@ -241,8 +241,10 @@ export function createWorkspaceHydrationService({
   const preparedGraphs = new Map<string, Promise<NoteGraph | null>>();
   const PREPARED_GRAPH_LIMIT = 4;
   const fetchCardGraph = async (cardId: string): Promise<NoteGraph | null> => {
-    // A linked card the cloud no longer has is "not found", not a load error.
-    const [body] = await hydrateCards([cardId], "cached", { allowMissing: true });
+    // A linked card the cloud no longer has is "not found", not a load error; so is an ID from a link of the time
+    // before UUIDs, which the database rejects as invalid (22P02).
+    const [body] = await hydrateCards([cardId], "cached", { allowMissing: true })
+      .catch((error: unknown) => { if ((error as { code?: string })?.code === "22P02") return []; throw error; });
     return body ? loadNoteGraph(body.note.id) : null;
   };
   const prefetchCardGraph = (cardId: string) => {
