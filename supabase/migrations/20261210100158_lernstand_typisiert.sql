@@ -1,7 +1,6 @@
--- Lernstand-Zusatzwerte als typisierte Spalten statt `cards.study_extra` (jsonb). `difficulty`, `interval_days` und
--- `durability_days` bleiben `double precision`: Der Katalog übernimmt sie, und die Suche vergleicht sie mit
--- eingegebenen Dezimalwerten wie 6.4, die `real` nicht exakt trifft. `stability` allein als `real` spart vor der
--- 8-Byte-Ausrichtung von `difficulty` nichts.
+-- Lernstand-Zusatzwerte als typisierte Spalten statt `cards.study_extra` (jsonb). Zahlen sind `double precision`:
+-- `real` gibt den Wert des Clients nicht unverändert zurück, und die Suche vergleicht mit eingegebenen Dezimalwerten
+-- wie 6.4.
 -- `schedulerVersion` entfällt, es gab nur einen Wert. Die Bänder `variant_ready` und `mastered` älterer Clients
 -- zählte die Statistik als ausgereift; sie werden zu `mature`.
 
@@ -28,8 +27,8 @@ alter table public.cards
   add column first_learning_at timestamptz,
   add column last_learning_step_at timestamptz,
   add column graduated_at timestamptz,
-  add column stability_fast real not null default 0,
-  add column desired_retention real not null default 0.93,
+  add column stability_fast double precision not null default 0,
+  add column desired_retention double precision not null default 0.93,
   add column interval_minutes integer,
   add column learning_day_key date,
   add column learning_success_count smallint not null default 0,
@@ -43,8 +42,8 @@ alter table public.cards
   alter column first_learning_at type timestamptz using pg_temp.extra_time(study_extra, 'firstLearningAt'),
   alter column last_learning_step_at type timestamptz using pg_temp.extra_time(study_extra, 'lastLearningStepAt'),
   alter column graduated_at type timestamptz using pg_temp.extra_time(study_extra, 'graduatedAt'),
-  alter column stability_fast type real using coalesce(pg_temp.extra_number(study_extra, 'stabilityFast'), 0),
-  alter column desired_retention type real using coalesce(pg_temp.extra_number(study_extra, 'desiredRetention'), 0.93),
+  alter column stability_fast type double precision using coalesce(pg_temp.extra_number(study_extra, 'stabilityFast'), 0),
+  alter column desired_retention type double precision using coalesce(pg_temp.extra_number(study_extra, 'desiredRetention'), 0.93),
   alter column interval_minutes type integer using round(pg_temp.extra_number(study_extra, 'intervalMinutes')),
   alter column learning_day_key type date using case
     when pg_catalog.pg_input_is_valid(study_extra->>'learningDayKey', 'date') then (study_extra->>'learningDayKey')::date
@@ -165,8 +164,8 @@ begin
     last_reviewed_at = nullif(p_study->>'last_reviewed_at', '')::timestamptz,
     last_rating = nullif(p_study->>'last_rating', ''),
     leeched_at = nullif(p_study->>'leeched_at', '')::timestamptz,
-    stability_fast = (p_study->>'stability_fast')::real,
-    desired_retention = (p_study->>'desired_retention')::real,
+    stability_fast = (p_study->>'stability_fast')::double precision,
+    desired_retention = (p_study->>'desired_retention')::double precision,
     maturity_band = p_study->>'maturity_band',
     durability_days = (p_study->>'durability_days')::double precision,
     interval_minutes = (p_study->>'interval_minutes')::integer,
@@ -281,8 +280,8 @@ begin
       last_reviewed_at = nullif(p_study->>'last_reviewed_at', '')::timestamptz,
       last_rating = nullif(p_study->>'last_rating', ''),
       leeched_at = nullif(p_study->>'leeched_at', '')::timestamptz,
-      stability_fast = (p_study->>'stability_fast')::real,
-      desired_retention = (p_study->>'desired_retention')::real,
+      stability_fast = (p_study->>'stability_fast')::double precision,
+      desired_retention = (p_study->>'desired_retention')::double precision,
       maturity_band = p_study->>'maturity_band',
       durability_days = (p_study->>'durability_days')::double precision,
       interval_minutes = (p_study->>'interval_minutes')::integer,
@@ -817,7 +816,7 @@ returns table (
   study_revision integer,
   active_variant_count integer,
   created_at timestamptz,
-  stability_fast real
+  stability_fast double precision
 )
 language plpgsql
 stable

@@ -545,7 +545,7 @@ create or replace function public.list_account_card_study_states(p_deck_ids text
 returns table(card_id text, deck_id text, note_id text, status text, state text, due_at timestamptz, stability double precision,
   difficulty double precision, reps integer, lapses integer, interval_days double precision, learning_step_index integer,
   last_reviewed_at timestamptz, last_rating text, study_revision integer, active_variant_count integer, created_at timestamptz,
-  stability_fast real)
+  stability_fast double precision)
 language plpgsql
 stable
 set search_path = ''

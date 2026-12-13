@@ -753,7 +753,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       const currentVariant = assertNoError(variant, "Variante vor atomarem Review lesen");
       const study = (overrides: Record<string, unknown> = {}) => ({
         state: "review", due_at: "2099-07-12T09:00:00.000Z", stability: 3, difficulty: 5, reps: 1, lapses: 0, interval_days: 1,
-        learning_step_index: 0, last_reviewed_at: answeredAt, last_rating: "good", stability_fast: 2.5, desired_retention: 0.93, maturity_band: "young", durability_days: 4.25,
+        learning_step_index: 0, last_reviewed_at: answeredAt, last_rating: "good", stability_fast: 9.63459, desired_retention: 0.93, maturity_band: "young", durability_days: 4.25,
         learning_success_count: 2, is_graduated: true, learning_day_key: "2099-07-11", variant_stage: 0, ...overrides,
       });
       const parameters = {
@@ -787,7 +787,8 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         assert.equal(first.card.study_revision, currentCard.study_revision + 1);
         assert.equal(first.variant.revision, currentVariant.revision);
         assert.equal(first.event.id, eventId);
-        const history = assertNoError(await clientA.from("cards").select("first_reviewed_at, last_good_at, last_again_at").eq("id", fixtureA.cards.id).single(), "Lernverlauf im Katalog lesen");
+        const history = assertNoError(await clientA.from("cards").select("first_reviewed_at, last_good_at, last_again_at, stability_fast, desired_retention").eq("id", fixtureA.cards.id).single(), "Lernverlauf im Katalog lesen");
+        assert.deepEqual([history.stability_fast, history.desired_retention], [9.63459, 0.93], "Lernwerte kommen ungerundet zurück");
         assert.equal(Date.parse(history.last_good_at), Date.parse(answeredAt), "die Auffrischung sieht die Antwort derselben Transaktion");
         assert.ok(Date.parse(history.first_reviewed_at) <= Date.parse(answeredAt));
         assert.equal(history.last_again_at, null);
