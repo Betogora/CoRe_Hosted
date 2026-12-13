@@ -332,14 +332,8 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     },
     async completeCatalogReconciliation(serverCatalogCursor = replicaStatus.catalogCursor) {
       await writeChain;
-      const transaction = database.transaction([STORE.cardCatalog, STORE.noteSearch], "readonly");
-      const [catalogRows, searchTexts] = await Promise.all([
-        requestResult(transaction.objectStore(STORE.cardCatalog).count()),
-        requestResult(transaction.objectStore(STORE.noteSearch).count()),
-      ]);
       return persistReplicaStatus({
         catalogCompleteness: "complete",
-        searchTextsReady: catalogRows === 0 || searchTexts > 0,
         catalogCursor: Math.max(replicaStatus.catalogCursor, serverCatalogCursor),
         catalogServerCursor: Math.max(replicaStatus.catalogServerCursor, serverCatalogCursor),
       });

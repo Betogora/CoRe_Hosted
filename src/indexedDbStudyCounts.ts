@@ -65,7 +65,6 @@ export async function applyCatalogSummaryChanges(transaction: IDBTransaction, ch
         matureCount: Math.max(0, current.matureCount - oldCounts.matureCount + newCounts.matureCount),
         suspendedCount: Math.max(0, current.suspendedCount - oldCounts.suspendedCount + newCounts.suspendedCount),
         activeVariantCount: Math.max(0, current.activeVariantCount - oldCounts.activeVariantCount + newCounts.activeVariantCount),
-        updatedAt: after?.updatedAt ?? before?.updatedAt ?? current.updatedAt,
       };
     }
     store.put(current);

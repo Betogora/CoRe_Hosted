@@ -36,7 +36,11 @@ export function noteToCloudRow(note: Note, userId: string) {
     content: note.content,
     media: note.media ?? {},
     search_text: text.searchText,
-    search_fields: text.searchFields.map((field) => ({ n: field.name, t: field.text })),
+    // A field found in the search text keeps only its place there, in characters as Postgres counts them.
+    search_fields: text.searchFields.map((field) => {
+      const index = text.searchText.indexOf(field.text);
+      return index < 0 ? { n: field.name, t: field.text } : { n: field.name, s: [...text.searchText.slice(0, index)].length, l: [...field.text].length };
+    }),
     sort_text: text.sortText,
     source: note.source,
     anki_guid: note.ankiGuid,

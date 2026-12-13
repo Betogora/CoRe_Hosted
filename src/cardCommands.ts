@@ -181,7 +181,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         : list.selected;
       const pages = Object.fromEntries(Object.entries(list.pages).map(([page, items]) => [page, items.map((item) => {
         const entry = entries.get(item.id);
-        return entry ? { ...item, ...entry, syncChangeId: item.syncChangeId } : item;
+        return entry ? { ...item, ...entry } : item;
       })]));
       return [listKey, { ...list, pages, selected }];
     })));

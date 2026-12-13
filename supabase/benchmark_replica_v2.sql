@@ -7,7 +7,6 @@ alter table public.decks disable trigger user;
 alter table public.notes disable trigger user;
 alter table public.cards disable trigger user;
 alter table public.review_events disable trigger user;
-alter table public.card_catalog disable trigger user;
 
 insert into public.profiles (
   id, email, display_name, timezone, onboarding_complete,
@@ -39,7 +38,7 @@ insert into public.decks (
 -- 100.000 Basic-Inhalte mit je einer Karte; Such- und Sortiertext wie `noteTextIndex`.
 insert into public.notes (
   id, user_id, content, media, search_text, sort_text, source,
-  content_revision, revision, created_at, updated_at
+  content_revision, revision, sync_change_id, created_at, updated_at
 )
 select
   'replica-note-' || pg_catalog.lpad(series_id::text, 6, '0'),
@@ -60,13 +59,14 @@ select
   'manual',
   1,
   1,
+  pg_catalog.nextval('public.account_sync_change_id_seq'::regclass),
   '2025-08-18T00:00:00Z'::timestamptz + ((series_id % 365) || ' days')::interval,
   '2026-08-18T00:00:00Z'
 from pg_catalog.generate_series(1, 100000) as series_id;
 
 insert into public.cards (
   id, user_id, note_id, deck_id, prompt_key, state, due_at, stability, difficulty,
-  reps, interval_days, last_reviewed_at, study_revision, revision, created_at, updated_at
+  reps, interval_days, last_reviewed_at, study_revision, revision, sync_change_id, created_at, updated_at
 )
 select
   'replica-card-' || pg_catalog.lpad(series_id::text, 6, '0'),
@@ -83,42 +83,10 @@ select
   case when series_id % 5 = 0 then null else '2026-08-17T12:00:00Z'::timestamptz end,
   1,
   1,
+  pg_catalog.nextval('public.account_sync_change_id_seq'::regclass),
   '2025-08-18T00:00:00Z'::timestamptz + ((series_id % 365) || ' days')::interval,
   '2026-08-18T00:00:00Z'
 from pg_catalog.generate_series(1, 100000) as series_id;
-
--- Without fresh statistics the planner expects one row per table and joins 100k × 100k rows.
-analyze public.notes;
-analyze public.cards;
-
-insert into public.card_catalog (
-  id, user_id, deck_id, note_id, front_preview, sort_text, due_at, schedule_state,
-  maturity_band, reviewable, marked, has_active_variants, active_variant_count,
-  body_revision, study_revision, dependency_revision, sync_change_id, created_at, updated_at
-)
-select
-  card_row.id,
-  card_row.user_id,
-  card_row.deck_id,
-  card_row.note_id,
-  note_row.sort_text,
-  lower(note_row.sort_text),
-  card_row.due_at,
-  card_row.state,
-  case when card_row.interval_days >= 21 then 'mature' else 'young' end,
-  true,
-  false,
-  false,
-  0,
-  1,
-  card_row.study_revision,
-  1,
-  pg_catalog.nextval('public.account_sync_change_id_seq'::regclass),
-  card_row.created_at,
-  card_row.updated_at
-from public.cards as card_row
-join public.notes as note_row on note_row.user_id = card_row.user_id and note_row.id = card_row.note_id
-where card_row.user_id = '00000000-0000-0000-0000-000000000042';
 
 insert into public.deck_study_summaries (
   user_id, deck_id, total_count, new_count, learning_count, mature_count,
@@ -257,11 +225,9 @@ alter table public.decks enable trigger user;
 alter table public.notes enable trigger user;
 alter table public.cards enable trigger user;
 alter table public.review_events enable trigger user;
-alter table public.card_catalog enable trigger user;
 
 analyze public.notes;
 analyze public.cards;
-analyze public.card_catalog;
 analyze public.review_events;
 analyze public.deck_study_summaries;
 analyze public.review_statistics_daily;
@@ -387,5 +353,5 @@ reset role;
 rollback;
 
 -- Der Rollback hinterlässt über eine Million tote Zeilen; ohne Aufräumen misst jeder Folgelauf langsamer.
-vacuum public.review_events, public.review_statistics_daily, public.card_catalog, public.cards, public.notes,
+vacuum public.review_events, public.review_statistics_daily, public.cards, public.notes,
   public.deck_study_summaries;

@@ -26,15 +26,21 @@ export const CARD_STUDY_FIELDS = [
   "interval_minutes", "learning_success_count", "first_learning_at", "last_learning_step_at", "graduated_at", "is_graduated",
   "learning_day_key", "variant_stage", "source_scheduler", "study_revision",
 ];
+// Server triggers keep them from the variants and review events of a card.
+const CARD_SUMMARY_FIELDS = [
+  "active_variant_count", "active_variant_id", "variant_revision", "has_outdated_variants", "first_reviewed_at", "last_again_at",
+  "last_hard_at", "last_good_at", "last_easy_at", "last_rescheduled_at", "last_buried_at", "last_unburied_at",
+];
 const TECHNICAL_CONTENT_FIELDS_BY_TABLE: Record<string, Set<string>> = {
   decks: new Set(["hierarchy_path"]),
   notes: new Set(["search_text", "search_fields", "sort_text"]),
-  cards: new Set(CARD_STUDY_FIELDS),
+  cards: new Set([...CARD_STUDY_FIELDS, ...CARD_SUMMARY_FIELDS]),
   card_variants: new Set(["performance", "content_hash"]),
 };
 const CONFLICT_PROTECTED_FIELDS = new Set([
   ...ROW_IDENTITY_FIELDS,
   ...CARD_STUDY_FIELDS,
+  ...CARD_SUMMARY_FIELDS,
   "deck_id",
   "card_id",
   "note_id",

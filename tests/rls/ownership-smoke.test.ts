@@ -341,19 +341,11 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       assert.deepEqual(assertNoError(await clientB.from("note_media").select("note_id").eq("note_id", fixtureA.notes.id), "fremde Medienverknüpfung lesen"), []);
       const projectionRows: Record<string, Record<string, unknown>> = {
         note_media: { user_id: userA.id, note_id: fixtureA.notes.id, sha1: "e".repeat(40) },
-        card_catalog: { user_id: userA.id, id: `${prefix}_forged_catalog`, deck_id: fixtureA.decks.id, note_id: fixtureA.notes.id },
         deck_study_summaries: { user_id: userA.id, deck_id: fixtureA.decks.id },
-        note_search: { user_id: userA.id, note_id: fixtureA.notes.id, search_text: "gefälscht" },
       };
       for (const [table, row] of Object.entries(projectionRows)) {
         assertPostgresError(await clientA.from(table).insert(row), "42501", `${table}: direkter Write auf Projektion`);
       }
-      const ownCatalog = assertNoError(await clientA.from("card_catalog").select("id,note_id").eq("id", fixtureA.cards.id), "eigenen Katalogeintrag lesen");
-      assert.deepEqual(ownCatalog, [{ id: fixtureA.cards.id, note_id: fixtureA.notes.id }]);
-      assert.deepEqual(assertNoError(await clientB.from("card_catalog").select("id").eq("id", fixtureA.cards.id), "fremden Katalogeintrag lesen"), []);
-      const ownSearch = assertNoError(await clientA.from("note_search").select("note_id,search_text").eq("note_id", fixtureA.notes.id), "eigenen Suchtext lesen");
-      assert.equal(ownSearch.length, 1, "notes pflegt note_search per Trigger");
-      assert.deepEqual(assertNoError(await clientB.from("note_search").select("note_id").eq("note_id", fixtureA.notes.id), "fremden Suchtext lesen"), []);
     });
 
     await t.test("Replica-RPCs liefern ausschließlich Daten des angemeldeten Accounts", async () => {
@@ -397,12 +389,14 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       assert.equal(hitOverview.reviewedTodayByDeck[fixtureA.decks.id] ?? 0, 0, "Treffer lernen zählt keine Wiederholung im Tageslimit");
       assertNoError(await clientA.from("cards").update({ deleted_at: new Date().toISOString() }).eq("id", hitCardId), "Karte für Treffer lernen entfernen");
 
-      // The delta is paged like the real sync; the fixture's catalog and search rows exceed one page.
+      // The delta is paged like the real sync; the fixture's catalog rows exceed one page.
       const pullDelta = async (cursor: number, label: string) => {
         const changes: any[] = [];
         for (let next = cursor, more = true; more;) {
           const page = assertNoError(await clientA.rpc("pull_account_catalog_delta", { p_cursor: next, p_limit: 500, p_max_bytes: 1048576 }), label);
-          changes.push(...page.changes);
+          for (const [table, { columns, rows }] of Object.entries<any>(page.tables)) {
+            changes.push(...rows.map((values: unknown[]) => ({ table, row: Object.fromEntries(columns.map((column: string, index: number) => [column, values[index]])) })));
+          }
           next = page.nextCursor;
           more = page.hasMore;
           if (!more) return { changes, nextCursor: next };
@@ -411,19 +405,21 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       };
       const deltaA = await pullDelta(0, "Katalog-Delta für Nutzer A");
       assert.ok(deltaA.changes.length > 0);
-      assert.ok(deltaA.changes.every((entry: any) => entry.row.user_id === userA.id));
+      assert.ok(deltaA.changes.every((entry: any) => entry.row.user_id === undefined || entry.row.user_id === userA.id));
+      assert.ok(deltaA.changes.some((entry: any) => entry.table === "cards" && entry.row.id === fixtureA.cards.id));
+      assert.equal(deltaA.changes.some((entry: any) => [fixtureB.cards.id, fixtureB.notes.id, fixtureB.decks.id].includes(entry.row.id)), false, "kein Datensatz von Nutzer B");
       assert.ok(deltaA.changes.some((entry: any) => entry.table === "note_type_sources" && entry.row.id === fixtureA.note_type_sources.id), "Anki-Vorlagen laufen durch den Katalog-Delta-Sync");
       assertNoError(await clientA.from("note_type_sources").update({ definition: { kind: 0, verified: true, css: ".neu{}" } }).eq("id", fixtureA.note_type_sources.id), "Vorlage per Reimport ersetzen");
       const sourceDelta = await pullDelta(deltaA.nextCursor, "Katalog-Delta nach geänderter Vorlage");
       assert.deepEqual(sourceDelta.changes.filter((entry: any) => entry.table === "note_type_sources").map((entry: any) => entry.row.definition.css), [".neu{}"]);
-      assert.ok(deltaA.changes.some((entry: any) => entry.table === "note_search" && entry.row.note_id === fixtureA.notes.id), "Suchtexte laufen durch den Katalog-Delta-Sync");
+      assert.ok(deltaA.changes.some((entry: any) => entry.table === "notes" && entry.row.id === fixtureA.notes.id), "Inhalte laufen durch den Katalog-Delta-Sync");
       assertNoError(await clientA.from("notes").update({ marked: true }).eq("id", fixtureA.notes.id), "Inhalt markieren");
       const markDelta = await pullDelta(sourceDelta.nextCursor, "Katalog-Delta nach Markierung");
-      assert.equal(markDelta.changes.filter((entry: any) => entry.table === "note_search").length, 0);
+      assert.deepEqual(markDelta.changes.map((entry: any) => [entry.table, entry.row.marked]), [["notes", true]], "eine Inhaltsänderung schreibt keine Kartenzeilen");
       const [{ search_text: originalText }] = assertNoError(await clientA.from("notes").select("search_text").eq("id", fixtureA.notes.id), "Suchtext lesen");
       assertNoError(await clientA.from("notes").update({ search_text: "neuer volltext a" }).eq("id", fixtureA.notes.id), "Suchtext ändern");
       const textDelta = await pullDelta(markDelta.nextCursor, "Katalog-Delta nach neuem Text");
-      assert.deepEqual(textDelta.changes.filter((entry: any) => entry.table === "note_search").map((entry: any) => entry.row.search_text), ["neuer volltext a"]);
+      assert.deepEqual(textDelta.changes.filter((entry: any) => entry.table === "notes").map((entry: any) => entry.row.search_text), ["neuer volltext a"]);
       assertNoError(await clientA.from("notes").update({ search_text: originalText }).eq("id", fixtureA.notes.id), "Suchtext zurücksetzen");
 
       const catalogRequest = { p_deck_id: fixtureA.decks.id, p_query: "", p_sort_field: "sortField", p_sort_direction: "asc", p_cursor: null, p_limit: 50 };
@@ -449,6 +445,10 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       assert.deepEqual(assertNoError(await clientA.rpc("list_account_card_catalog", fieldTerm("vorderseite")), "Feldsuche im anderen Feld").items, []);
       const groupedFieldHits = assertNoError(await clientA.rpc("search_account_card_catalog", { p_deck_ids: [fixtureA.decks.id], p_query: "", p_terms: [{ kind: "field", name: "rückseite", value: "antwort", negated: false }] }), "stapelübergreifende Feldsuche");
       assert.ok(groupedFieldHits.groups[fixtureA.decks.id]?.items.some((entry: any) => entry.id === fixtureA.cards.id));
+      const answerAt = [...originalText.slice(0, originalText.indexOf("antwort a"))].length;
+      assertNoError(await clientA.from("notes").update({ search_fields: [{ n: "rückseite", s: answerAt, l: 9 }] }).eq("id", fixtureA.notes.id), "Feldstelle setzen");
+      assert.ok(assertNoError(await clientA.rpc("list_account_card_catalog", fieldTerm("rückseite")), "Feldsuche über die Stelle im Suchtext").items
+        .some((entry: any) => entry.id === fixtureA.cards.id), "eine Feldstelle sucht im Suchtext wie ein Feldtext");
       // Learning state, variants, decks and due bounds arrive resolved from parseCardSearchQuery.
       const hitsWith = async (terms: unknown[]) => assertNoError(await clientA.rpc("list_account_card_catalog", { ...catalogRequest, p_terms: terms }), "Lernstandsbegriffe")
         .items.some((entry: any) => entry.id === fixtureA.cards.id);
@@ -460,7 +460,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       assert.equal(await hitsWith([{ kind: "deck", ids: [fixtureA.decks.id], negated: false }]), true);
       assert.equal(await hitsWith([{ kind: "deck", ids: ["fremder-stapel"], negated: false }]), false);
       assert.equal(await hitsWith([{ kind: "due", from: null, to: "2099-01-01T00:00:00.000Z", reviewableOnly: false, negated: false }]), false, "neue Karten sind nie fällig");
-      const catalogRow = assertNoError(await clientA.from("card_catalog").select("created_at, content_kind").eq("id", fixtureA.cards.id).single(), "Katalogzeile lesen");
+      const catalogRow = assertNoError(await clientA.rpc("list_account_card_catalog", catalogRequest), "Katalogzeile lesen").items.find((entry: any) => entry.id === fixtureA.cards.id);
       assert.equal(catalogRow.content_kind, "reveal");
       const since = (field: string, from: string, rating: string | null = null, negated = false) => hitsWith([{ kind: "since", field, rating, from, negated }]);
       assert.equal(await since("added", catalogRow.created_at), true);
@@ -787,7 +787,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
         assert.equal(first.card.study_revision, currentCard.study_revision + 1);
         assert.equal(first.variant.revision, currentVariant.revision);
         assert.equal(first.event.id, eventId);
-        const history = assertNoError(await clientA.from("card_catalog").select("first_reviewed_at, last_good_at, last_again_at").eq("id", fixtureA.cards.id).single(), "Lernverlauf im Katalog lesen");
+        const history = assertNoError(await clientA.from("cards").select("first_reviewed_at, last_good_at, last_again_at").eq("id", fixtureA.cards.id).single(), "Lernverlauf im Katalog lesen");
         assert.equal(Date.parse(history.last_good_at), Date.parse(answeredAt), "die Auffrischung sieht die Antwort derselben Transaktion");
         assert.ok(Date.parse(history.first_reviewed_at) <= Date.parse(answeredAt));
         assert.equal(history.last_again_at, null);
@@ -859,7 +859,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
           .single(), "Tagesprojektion nach Rücknahme lesen");
         assert.equal(statisticsAfterUndo.review_count, 1);
         assert.deepEqual(statisticsAfterUndo.rating_counts, { "young:again": 1 });
-        const historyAfterUndo = assertNoError(await clientA.from("card_catalog").select("last_good_at, last_again_at").eq("id", fixtureA.cards.id).single(), "Lernverlauf nach Rücknahme lesen");
+        const historyAfterUndo = assertNoError(await clientA.from("cards").select("last_good_at, last_again_at").eq("id", fixtureA.cards.id).single(), "Lernverlauf nach Rücknahme lesen");
         assert.notEqual(Date.parse(historyAfterUndo.last_good_at), Date.parse(answeredAt), "der Katalog nennt die zurückgenommene Bewertung nicht mehr");
         assert.equal(Date.parse(historyAfterUndo.last_again_at), Date.parse(olderAnsweredAt));
         const undoReplay = assertNoError(await clientA.rpc("undo_review_atomic", { ...undoParameters, p_study: study() }), "Rücknahme idempotent wiederholen");

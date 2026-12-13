@@ -18,7 +18,8 @@ import {
   validateDeckStudySummary,
   validateDeckStudySummaryRows,
   validateDueForecast,
-  validateNoteSearchRows,
+  validateCatalogCardRows,
+  validateNoteIndexRows,
   validateOfflineManifestRows,
   requireJsonRecord,
   validateProfileRows,
@@ -34,7 +35,7 @@ import type {
   CatalogPage,
   CatalogPageRequest,
   DeckStudySummary,
-  NoteSearchEntry,
+  NoteIndexEntry,
   OfflineCardManifestEntry,
   OfflineMediaManifestEntry,
 } from "./workspaceReplica.ts";
@@ -112,14 +113,14 @@ export async function loadAccountCloudBootstrap(
   };
 }
 
-// note_search comes last in each page; its search texts reach the catalog rows of the same page before they are
-// written.
-const CATALOG_TABLES = ["decks", "card_catalog", "deck_study_summaries", "note_type_sources", "note_search"] as const;
+// Contents come before cards, so the cards of a page find the contents of the same page.
+const CATALOG_TABLES = ["decks", "note_type_sources", "notes", "cards", "deck_study_summaries"] as const;
 type CatalogCloudTable = typeof CATALOG_TABLES[number];
 
 export interface CloudCatalogPage {
-  table: CatalogCloudTable;
-  entities: Deck[] | CardCatalogEntry[] | DeckStudySummary[] | ReplicatedNoteTypeSource[] | NoteSearchEntry[];
+  /** `card_catalog`: complete entries of a cloud list page, with the preview as their only text. */
+  table: CatalogCloudTable | "card_catalog";
+  entities: Deck[] | CardCatalogEntry[] | DeckStudySummary[] | ReplicatedNoteTypeSource[] | NoteIndexEntry[];
   reset: boolean;
   cursor: number;
 }
@@ -127,18 +128,16 @@ export interface CloudCatalogPage {
 function validateCatalogDeltaResponse(value: unknown) {
   const candidate = requireJsonRecord(value, "Katalog-Delta-Antwort ist ungültig.");
   const nextCursor = Number(candidate.nextCursor);
-  if (!Number.isSafeInteger(nextCursor) || nextCursor < 0 || !Array.isArray(candidate.changes) || typeof candidate.hasMore !== "boolean") {
-    throw new Error("Katalog-Delta-Antwort ist unvollständig.");
-  }
-  const changes = candidate.changes.map((value) => {
-    const entry = requireJsonRecord(value, "Katalog-Delta-Eintrag ist ungültig.");
-    const table = String(entry.table) as CatalogCloudTable;
-    if (!CATALOG_TABLES.includes(table) || !entry.row || typeof entry.row !== "object" || Array.isArray(entry.row)) {
-      throw new Error("Katalog-Delta-Eintrag ist unvollständig.");
+  if (!Number.isSafeInteger(nextCursor) || nextCursor < 0 || typeof candidate.hasMore !== "boolean") throw new Error("Katalog-Delta-Antwort ist unvollständig.");
+  const rows = new Map(Object.entries(requireJsonRecord(candidate.tables, "Katalog-Delta-Antwort ist unvollständig.")).map(([table, value]) => {
+    const { columns, rows: values } = requireJsonRecord(value, "Katalog-Delta-Tabelle ist ungültig.");
+    if (!CATALOG_TABLES.includes(table as CatalogCloudTable) || !Array.isArray(columns) || !columns.every((column) => typeof column === "string")
+      || !Array.isArray(values) || !values.every((row) => Array.isArray(row) && row.length === columns.length)) {
+      throw new Error("Katalog-Delta-Tabelle ist unvollständig.");
     }
-    return { table, row: entry.row };
-  });
-  return { changes, nextCursor, hasMore: candidate.hasMore };
+    return [table as CatalogCloudTable, (values as unknown[][]).map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])))];
+  }));
+  return { rows, nextCursor, hasMore: candidate.hasMore };
 }
 
 /** The next page loads while the previous one is applied. */
@@ -167,16 +166,16 @@ export async function streamAccountCatalogChanges(
       // A failed apply ends the stream; the page loaded ahead is then dropped without an unhandled rejection.
       pending.catch(() => undefined);
     }
-    if (delta.changes.length > 0 || delta.nextCursor !== next) await onPage(CATALOG_TABLES.map((table) => {
-      const rows = delta.changes.filter((change) => change.table === table).map((change) => change.row);
+    if (delta.rows.size > 0 || delta.nextCursor !== next) await onPage(CATALOG_TABLES.map((table) => {
+      const rows = delta.rows.get(table) ?? [];
       const entities = table === "decks"
         ? validateAccountRows("decks", rows).map(deckFromRow)
-        : table === "card_catalog"
-          ? validateCardCatalogRows(rows)
+        : table === "cards"
+          ? validateCatalogCardRows(rows)
           : table === "deck_study_summaries"
             ? validateDeckStudySummaryRows(rows)
-            : table === "note_search"
-              ? validateNoteSearchRows(rows)
+            : table === "notes"
+              ? validateNoteIndexRows(rows)
               : validateAccountRows("note_type_sources", rows).flatMap((row) => replicatedNoteTypeSourceFromRow(row) ?? []);
       return { table, entities, reset: false, cursor: delta.nextCursor };
     }));

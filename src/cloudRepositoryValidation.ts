@@ -1,16 +1,17 @@
 import * as v from "valibot";
-import { cardStudyFromReviewState, createCardVariant, createCoreDeck, createReviewState, normalizeTags, parseNoteContent } from "./coreModel.ts";
+import { cardStudyFromReviewState, createCardVariant, createCoreDeck, createReviewState, normalizeTags, parseNoteContent, tagSearchKeys } from "./coreModel.ts";
 import type { Card, CardStudyState, CardVariant, CardVariantRefusal, Deck, MediaFileReference, Note, ReviewEvent } from "./coreTypes.ts";
 import type { NoteSource, NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { TagDirectoryEntry } from "./tagDirectory.ts";
-import type {
-  AccountStatisticsSnapshot,
-  AccountStudyOverview,
-  CardCatalogEntry,
-  DeckStudySummary,
-  NoteSearchEntry,
-  OfflineCardManifestEntry,
-  OfflineMediaManifestEntry,
+import {
+  promptOrdinal,
+  type AccountStatisticsSnapshot,
+  type AccountStudyOverview,
+  type CardCatalogEntry,
+  type DeckStudySummary,
+  type NoteIndexEntry,
+  type OfflineCardManifestEntry,
+  type OfflineMediaManifestEntry,
 } from "./workspaceReplica.ts";
 
 export type AccountTable = "decks" | "note_type_sources" | "notes" | "note_sources" | "cards" | "card_variants" | "review_events";
@@ -211,37 +212,86 @@ const cardCatalogRowSchema = v.looseObject({
   marked: v.boolean(),
   anki_flag: v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(7)),
   leeched: v.boolean(),
-  tag_keys: v.array(v.string()),
+  tags: v.array(v.string()),
   has_active_variants: v.boolean(),
   active_variant_count: nonNegativeIntegerSchema,
   active_variant_id: v.nullable(v.string()),
   body_revision: positiveIntegerSchema,
   study_revision: nonNegativeIntegerSchema,
   dependency_revision: positiveIntegerSchema,
-  sync_change_id: positiveIntegerSchema,
   deleted_at: v.nullable(v.string()),
+  created_at: v.string(),
+  edited_at: v.nullable(v.string()),
+  content_kind: v.string(),
+  interval_days: v.number(),
+  difficulty: v.number(),
+  reps: nonNegativeIntegerSchema,
+  lapses: nonNegativeIntegerSchema,
+  durability_days: v.nullable(v.number()),
+  first_reviewed_at: v.nullable(v.string()),
+  last_again_at: v.nullable(v.string()),
+  last_hard_at: v.nullable(v.string()),
+  last_good_at: v.nullable(v.string()),
+  last_easy_at: v.nullable(v.string()),
+  last_rescheduled_at: v.nullable(v.string()),
+  note_type_id: v.nullable(v.string()),
+  has_outdated_variants: v.boolean(),
+  prompt_ordinal: v.nullable(v.number()),
+  last_buried_at: v.nullable(v.string()),
+  last_unburied_at: v.nullable(v.string()),
+  variant_refused: v.boolean(),
+  note_revision: positiveIntegerSchema,
+  note_content_revision: positiveIntegerSchema,
+  variant_revision: nonNegativeIntegerSchema,
+  variant_refusal_revision: v.nullable(v.string()),
+});
+const catalogCardRowSchema = v.object({
+  id: v.string(),
+  deck_id: v.string(),
+  note_id: v.string(),
+  prompt_key: v.string(),
+  status: v.string(),
+  state: v.string(),
+  maturity_band: v.string(),
+  due_at: v.nullable(v.string()),
+  anki_flag: v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(7)),
+  leeched: v.boolean(),
+  interval_days: v.number(),
+  difficulty: v.number(),
+  reps: nonNegativeIntegerSchema,
+  lapses: nonNegativeIntegerSchema,
+  durability_days: v.nullable(v.number()),
+  active_variant_count: nonNegativeIntegerSchema,
+  active_variant_id: v.nullable(v.string()),
+  variant_revision: nonNegativeIntegerSchema,
+  has_outdated_variants: v.boolean(),
+  variant_refusal_revision: v.nullable(v.string()),
+  revision: positiveIntegerSchema,
+  study_revision: nonNegativeIntegerSchema,
+  first_reviewed_at: v.nullable(v.string()),
+  last_again_at: v.nullable(v.string()),
+  last_hard_at: v.nullable(v.string()),
+  last_good_at: v.nullable(v.string()),
+  last_easy_at: v.nullable(v.string()),
+  last_rescheduled_at: v.nullable(v.string()),
+  last_buried_at: v.nullable(v.string()),
+  last_unburied_at: v.nullable(v.string()),
+  created_at: v.string(),
+  deleted_at: v.nullable(v.string()),
+});
+const noteIndexRowSchema = v.object({
+  id: v.string(),
+  revision: positiveIntegerSchema,
+  content_revision: positiveIntegerSchema,
+  preview: v.string(),
+  tags: v.array(v.string()),
+  content_kind: v.string(),
+  marked: v.boolean(),
+  note_type_source_id: v.nullable(v.string()),
+  search_text: v.string(),
+  search_fields: v.array(v.union([v.object({ n: v.string(), t: v.string() }), v.object({ n: v.string(), s: nonNegativeIntegerSchema, l: positiveIntegerSchema })])),
   updated_at: v.string(),
-  // Optional: a server before the learning-history migration has none of them.
-  created_at: v.optional(v.string()),
-  edited_at: v.optional(v.nullable(v.string())),
-  content_kind: v.optional(v.string()),
-  interval_days: v.optional(v.number()),
-  difficulty: v.optional(v.number()),
-  reps: v.optional(nonNegativeIntegerSchema),
-  lapses: v.optional(nonNegativeIntegerSchema),
-  durability_days: v.optional(v.nullable(v.number())),
-  first_reviewed_at: v.optional(v.nullable(v.string())),
-  last_again_at: v.optional(v.nullable(v.string())),
-  last_hard_at: v.optional(v.nullable(v.string())),
-  last_good_at: v.optional(v.nullable(v.string())),
-  last_easy_at: v.optional(v.nullable(v.string())),
-  last_rescheduled_at: v.optional(v.nullable(v.string())),
-  note_type_id: v.optional(v.nullable(v.string())),
-  has_outdated_variants: v.optional(v.boolean()),
-  prompt_ordinal: v.optional(v.nullable(v.number())),
-  last_buried_at: v.optional(v.nullable(v.string())),
-  last_unburied_at: v.optional(v.nullable(v.string())),
-  variant_refused: v.optional(v.boolean()),
+  deleted_at: v.nullable(v.string()),
 });
 const cardStudyStateRowSchema = v.object({
   card_id: v.string(),
@@ -275,12 +325,6 @@ const deckStudySummarySchema = v.looseObject({
   suspendedCount: nonNegativeIntegerSchema,
   activeVariantCount: nonNegativeIntegerSchema,
   updatedAt: v.nullable(v.string()),
-});
-const noteSearchRowSchema = v.looseObject({
-  note_id: v.string(),
-  search_text: v.string(),
-  search_fields: v.array(v.object({ n: v.string(), t: v.string() })),
-  deleted_at: v.nullable(v.string()),
 });
 const deckStudySummaryRowSchema = v.looseObject({
   deck_id: v.string(),
@@ -650,7 +694,7 @@ export function validateCardCatalogRows(input: unknown): CardCatalogEntry[] {
     marked: row.marked,
     ankiFlag: row.anki_flag,
     leeched: row.leeched,
-    tagKeys: row.tag_keys,
+    tagKeys: tagSearchKeys(row.tags),
     hasActiveVariants: row.has_active_variants,
     activeVariantCount: row.active_variant_count,
     activeVariantId: row.active_variant_id,
@@ -677,9 +721,57 @@ export function validateCardCatalogRows(input: unknown): CardCatalogEntry[] {
     bodyRevision: row.body_revision,
     studyRevision: row.study_revision,
     dependencyRevision: row.dependency_revision,
-    syncChangeId: row.sync_change_id,
+    noteRevision: row.note_revision,
+    noteContentRevision: row.note_content_revision,
+    variantRevision: row.variant_revision,
+    variantRefusalRevision: row.variant_refusal_revision,
     deletedAt: row.deleted_at,
-    updatedAt: row.updated_at,
+  }));
+}
+
+/** Delta rows of cards; the fields of their content stay empty until the content is joined in. */
+export function validateCatalogCardRows(input: unknown): CardCatalogEntry[] {
+  return parseRows(catalogCardRowSchema, input, "Cloud-Karten des Katalogs hatten ein ungültiges Format.").map((row) => ({
+    id: row.id,
+    deckId: row.deck_id,
+    noteId: row.note_id,
+    frontPreview: "",
+    normalizedSearchText: "",
+    sortText: "",
+    dueAt: row.due_at,
+    scheduleState: row.state,
+    maturityBand: row.maturity_band,
+    reviewable: row.deleted_at === null && row.status === "active",
+    marked: false,
+    ankiFlag: row.anki_flag,
+    leeched: row.leeched,
+    tagKeys: [],
+    hasActiveVariants: row.active_variant_count > 0,
+    activeVariantCount: row.active_variant_count,
+    activeVariantId: row.active_variant_id,
+    createdAt: row.created_at,
+    intervalDays: row.interval_days,
+    difficulty: row.difficulty,
+    reps: row.reps,
+    lapses: row.lapses,
+    durabilityDays: row.durability_days,
+    firstReviewedAt: row.first_reviewed_at,
+    lastAgainAt: row.last_again_at,
+    lastHardAt: row.last_hard_at,
+    lastGoodAt: row.last_good_at,
+    lastEasyAt: row.last_easy_at,
+    lastRescheduledAt: row.last_rescheduled_at,
+    hasOutdatedVariants: row.has_outdated_variants,
+    promptOrdinal: promptOrdinal(row.prompt_key),
+    lastBuriedAt: row.last_buried_at,
+    lastUnburiedAt: row.last_unburied_at,
+    variantRefused: false,
+    bodyRevision: row.revision,
+    studyRevision: row.study_revision,
+    dependencyRevision: 1 + row.variant_revision,
+    variantRevision: row.variant_revision,
+    variantRefusalRevision: row.variant_refusal_revision,
+    deletedAt: row.deleted_at,
   }));
 }
 
@@ -720,11 +812,24 @@ export function validateDueForecast(input: unknown) {
   return parseValue(dueForecastSchema, input, "Cloud-Fälligkeitsprognose hatte ein ungültiges Format.");
 }
 
-export function validateNoteSearchRows(input: unknown): NoteSearchEntry[] {
-  return parseRows(noteSearchRowSchema, input, "Cloud-Suchtexte hatten ein ungültiges Format.").map((row) => ({
-    noteId: row.note_id,
+/** Positions count characters like Postgres, not UTF-16 units. */
+function characterSlice(text: string, start: number, length: number) {
+  return /[\uD800-\uDFFF]/.test(text) ? Array.from(text).slice(start, start + length).join("") : text.slice(start, start + length);
+}
+
+export function validateNoteIndexRows(input: unknown): NoteIndexEntry[] {
+  return parseRows(noteIndexRowSchema, input, "Cloud-Inhalte des Katalogs hatten ein ungültiges Format.").map((row) => ({
+    noteId: row.id,
+    revision: row.revision,
+    contentRevision: row.content_revision,
+    preview: row.preview,
+    tagKeys: tagSearchKeys(row.tags),
+    contentKind: row.content_kind,
+    marked: row.marked,
+    noteTypeId: row.note_type_source_id,
+    editedAt: row.updated_at,
     searchText: row.search_text.toLocaleLowerCase("de"),
-    searchFields: row.search_fields.map((field) => ({ name: field.n, text: field.t.toLocaleLowerCase("de") })),
+    searchFields: row.search_fields.map((field) => ({ name: field.n, text: ("t" in field ? field.t : characterSlice(row.search_text, field.s, field.l)).toLocaleLowerCase("de") })),
     deletedAt: row.deleted_at,
   }));
 }

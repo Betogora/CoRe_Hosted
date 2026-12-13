@@ -291,7 +291,7 @@ export function createWorkspaceHydrationService({
     const shown = items.flatMap((entry) => {
       if (!cardIds.has(entry.id) && !noteIds.has(entry.noteId)) return [entry];
       const row = local.get(entry.id);
-      return row ? [{ ...row, syncChangeId: entry.syncChangeId }] : [];
+      return row ? [row] : [];
     });
     const totalCount = page.totalCount - (items.length - shown.length);
     const created = createdCardIds.size ? await pendingCreatedIds(request.deckIds ?? [request.deckId], request, createdCardIds, new Set(items.map((entry) => entry.id))) : [];
@@ -309,23 +309,18 @@ export function createWorkspaceHydrationService({
     return { ...page, items: merged, totalCount: totalCount + created.length };
   };
 
-  /**
-   * `is:duplicate` compares every card of the account, so only the complete local catalog answers it (the cloud has no
-   * such search); words and fields beside it also need the search texts.
-   */
+  /** `is:duplicate` compares every card of the account, so only the complete local catalog answers it (the cloud has no such search). */
   const searchesDuplicatesLocally = (query: string | undefined) => {
     const search = parseCardSearchQuery(query);
     if (!searchesDuplicates(search)) return false;
-    const status = repository.getReplicaStatus();
-    const usesTexts = Boolean(search.text) || search.terms.some((clause) => (clause.kind === "any" ? clause.terms : [clause]).some((term) => term.kind === "text" || term.kind === "field"));
-    if (status.catalogCompleteness !== "complete" || (usesTexts && status.searchTextsReady !== true)) throw new Error("Duplikate lassen sich finden, sobald alle Karten auf diesem Gerät durchsuchbar sind.");
+    if (repository.getReplicaStatus().catalogCompleteness !== "complete") throw new Error("Duplikate lassen sich finden, sobald alle Karten auf diesem Gerät durchsuchbar sind.");
     return true;
   };
 
   const queryCardPage = async (request: CardPageRequest) => {
     const status = repository.getReplicaStatus();
-    // A complete local catalog with search texts serves every page itself; otherwise searches ask the cloud.
-    const searchesLocally = (status.catalogCompleteness === "complete" && status.searchTextsReady === true) || searchesDuplicatesLocally(request.query);
+    // A complete local catalog serves every page itself; otherwise searches ask the cloud.
+    const searchesLocally = status.catalogCompleteness === "complete" || searchesDuplicatesLocally(request.query);
     const query = request.query?.trim() ?? "";
     if (status.catalogCompleteness === "complete" && (searchesLocally || !query)) {
       pageCursors.clear();
@@ -379,7 +374,7 @@ export function createWorkspaceHydrationService({
   };
   const listCardIds = async (request: Pick<CardPageRequest, "deckIds" | "query" | "searchContext" | "sort" | "signal"> & { deckIds: readonly string[] }) => {
     const status = repository.getReplicaStatus();
-    if (searchesDuplicatesLocally(request.query) || (status.catalogCompleteness === "complete" && (status.searchTextsReady === true || !request.query?.trim()))) {
+    if (searchesDuplicatesLocally(request.query) || status.catalogCompleteness === "complete") {
       return repository.listCardIds(request.deckIds, { query: request.query, searchContext: request.searchContext, sort: request.sort });
     }
     const ids: string[] = [];

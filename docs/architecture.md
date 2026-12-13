@@ -227,7 +227,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 | Name | Ort | Inhalt |
 | --- | --- | --- |
-| `core.workspace.entities.v5.<userId>` | IndexedDB | Stapel, Summaries, Katalog, Volltexte (`noteSearch`), Inhalte, Kartenkörper, Varianten, Reviewereignisse, `noteTypeSources`, `noteSources`, Outbox, Konflikte |
+| `core.workspace.entities.v5.<userId>` | IndexedDB v6 | Stapel, Summaries, Katalog, Inhaltswerte (`noteIndex`), Inhalte, Kartenkörper, Varianten, Reviewereignisse, `noteTypeSources`, `noteSources`, Outbox, Konflikte; ein Upgrade behält nur die Outbox |
 | `core-media-store.v3` | IndexedDB | Mediendateien und persistente SHA-1-Upload-Queue |
 | `core.learningSummaries.v2.<userId>`, `core.learningMindMaps.v2.<userId>` | IndexedDB | Zwischenspeicher und Warteschlange der Lerndokumente |
 | `core.accountState.v2`, `core.syncDevice.v2` | `accountStorage` | Accountzustand und Gerät; darin `core.fieldTimings.v1` |
@@ -253,14 +253,14 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Cloud-Schnittstellen
 
-- Tabellen mit Owner-RLS: `decks`, `notes`, `cards`, `card_variants`, `review_events`, `note_sources`, `note_type_sources`, `note_search`, `media_files`, `note_media`, `profiles`, `sync_devices`, `sync_conflicts`, `learning_summaries`, `learning_mind_maps`, `learning_quizzes`; Projektionen `card_catalog`, `deck_study_summaries`, `review_statistics_daily`; nur einfügbar, ohne Konto: `erratum_reports` (ADR-053).
-- Projektionen pflegen anweisungsbezogene Trigger ohne fachliche Revisionsänderung. Nur Stapel, Katalog, Summaries, `note_type_sources` und `note_search` tragen `sync_change_id`.
+- Tabellen mit Owner-RLS: `decks`, `notes`, `cards`, `card_variants`, `review_events`, `note_sources`, `note_type_sources`, `media_files`, `note_media`, `profiles`, `sync_devices`, `sync_conflicts`, `learning_summaries`, `learning_mind_maps`, `learning_quizzes`; Projektionen `deck_study_summaries`, `review_statistics_daily`; nur einfügbar, ohne Konto: `erratum_reports` (ADR-053).
+- Projektionen und abgeleitete Kartenspalten pflegen anweisungsbezogene Trigger ohne fachliche Revisionsänderung. Alle Tabellen des Katalog-Deltas tragen `sync_change_id`.
 
 | RPC | Liefert |
 | --- | --- |
 | `get_account_bootstrap` | Stapel, Summaries, Tagesübersicht |
 | `get_account_due_forecast` | Fälligkeitsprognose |
-| `pull_account_catalog_delta` | Katalog-Delta seit Cursor |
+| `pull_account_catalog_delta` | Katalog-Delta seit Cursor (Spalten, Wertzeilen) |
 | `list_account_card_catalog`, `search_account_card_catalog` | Keyset-Seiten und erste Suchseite vieler Stapel |
 | `hydrate_account_cards` | Kartenkörper und Inhalte |
 | `list_account_card_study_states` | Lernstände ganzer Stapel ohne Körper, nicht in die Replica |
@@ -281,9 +281,9 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Katalog und Suche
 
-- Der Katalog führt je Karte alle Werte, nach denen gesucht und sortiert wird (Lernstand, Flagge, Lernbremse, `tag_keys`, Inhaltsform, Bewertungsverlauf); `private.refresh_card_catalog` leitet sie in der Cloud ab, lokal schreibt jede Katalogschreibung sie fort.
+- Der Katalog führt je Karte alle Such- und Sortierwerte (Lernstand, Flagge, Lernbremse, Tags, Inhaltsform, Bewertungsverlauf); die Cloud verbindet dafür `cards` und `notes` (ADR-055), lokal `indexedDbCatalogSync.ts` die Deltazeilen über `noteIndex`; lokale Schreibungen führen sie fort.
 - `parseCardSearchQuery` liefert Klauseln, die alle zutreffen müssen. Relative Begriffe löst ein `CardSearchContext` vorher zu festen Grenzen und IDs auf. Dieselbe Liste wertet lokal `matchesCardSearch` und in der Cloud `p_terms` aus; ein fehlender Wert trifft nie, seine Verneinung immer.
-- Ist der Katalog vollständig und hat Suchtexte (`ReplicaStatus.searchTextsReady`), beantwortet `catalogSearchIndex.ts` jede Seite lokal; sonst fragt die Cloud (ADR-048). Den Volltext liefert `note_search` als letzte Tabelle des Katalog-Deltas.
+- Ist der Katalog vollständig, beantwortet `catalogSearchIndex.ts` jede Seite lokal; sonst fragt die Cloud (ADR-048). `notes.search_fields` nennt je Feld seine Stelle im Suchtext (`{n,s,l}`, Zeichen), sonst den Text (`{n,t}`).
 - Delta-Seiten werden je in einer Transaktion geschrieben, der Cursor rückt erst danach vor. Cloudseiten zeigen lokal ausstehende Karten mit ihrer lokalen Zeile; ein Inhalt mit ausstehender Änderung behält seinen eigenen Text.
 
 ### Kartenverwaltung
@@ -360,7 +360,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 - Varianten entstehen nur aus der bereinigten Quelle einer Karte (`cardVariantSource`; Art `basic`, `type-in`, `cloze`, `choice`). Vor der Mutation prüft der Vertrag Anzahl, Schema, Änderung, Duplikate, Größen und den aktuellen Inhalt.
 - Antwort, Eintippvergleich, Lückenlösung, Options-IDs und Richtigkeit kommen beim Darstellen von der Karte. Eine Auswahl-Variante speichert Stamm und Optionen in `front`/`back`, umformulierte Optionstexte in `meta.options`. `clozeSyntax.ts` zerlegt Anki-Lücken für Renderer und Vertrag.
-- `not_rephrasable` (422) oder drei Abweisungen in Folge (`AI_CARD_VARIANT_REJECTIONS`) vermerkt die Karte in `variantRefusal`, gültig bei gleicher `contentRevision`; `activeVariantRefusal`, `catalogEntryFromCard` und `refresh_card_catalog` werten gleich aus.
+- `not_rephrasable` (422) oder drei Abweisungen in Folge (`AI_CARD_VARIANT_REJECTIONS`) vermerkt die Karte in `variantRefusal`, gültig bei gleicher `contentRevision`; `activeVariantRefusal`, `catalogEntryWithNote` und die Katalog-RPCs werten gleich aus.
 - Geänderter Text einer behaltenen Karte, auch per Reimport, macht ihre aktiven Varianten veraltet (`meta.outdated`); eine Neuerzeugung ersetzt sie.
 - `aiCardHelp.ts` bildet den Kartentext der Lernhilfe: ohne Quellenfelder und Bildverdeckungen, eine Lücke verdeckt nur sich selbst.
 

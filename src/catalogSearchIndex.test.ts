@@ -23,8 +23,7 @@ test("einzelne Änderungen ergeben dieselben Reihenfolgen wie ein Neuaufbau", ()
       dueAt: random(4) === 0 ? null : `2026-11-${String(1 + random(3)).padStart(2, "0")}T00:00:00.000Z`,
       scheduleState: "review", maturityBand: "young", reviewable: true, marked: false, ankiFlag: 0, leeched: false, tagKeys: [],
       hasActiveVariants: random(2) === 0, activeVariantCount: 0, activeVariantId: null, bodyRevision: 1, studyRevision: 1,
-      dependencyRevision: 1, syncChangeId: id, deletedAt: random(15) === 0 ? "2026-11-04T00:00:00.000Z" : null,
-      updatedAt: "2026-11-04T00:00:00.000Z",
+      dependencyRevision: 1, deletedAt: random(15) === 0 ? "2026-11-04T00:00:00.000Z" : null,
     };
   };
   const all = (index: ReturnType<typeof createCatalogSearchIndex>, query: string, sort: CardTableSort) => (
@@ -61,7 +60,7 @@ test("is:duplicate zeigt Inhalte mit gleicher Vorderseite, jede Gruppe beisammen
     id, deckId: "deck-a", noteId, frontPreview: front, normalizedSearchText: front.toLowerCase(), sortText: front.toLowerCase(), dueAt,
     scheduleState: "review", maturityBand: "young", reviewable: true, marked: false, ankiFlag: 0, leeched: false, tagKeys: [],
     hasActiveVariants: false, activeVariantCount: 0, activeVariantId: null, bodyRevision: 1, studyRevision: 1, dependencyRevision: 1,
-    syncChangeId: 1, deletedAt: null, updatedAt: "2026-11-04T00:00:00.000Z",
+    deletedAt: null,
   });
   const index = createCatalogSearchIndex();
   index.replaceAll([

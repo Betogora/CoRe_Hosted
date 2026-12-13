@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
-import { addCardVariant, createBasicNote, createCoreDeck } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, noteTextIndex } from "./coreModel.ts";
 import { answerVariant } from "./reviewService.ts";
 import {
   createCloudStateRows,
@@ -26,8 +26,10 @@ import {
   validateRevisionAcknowledgements,
   validateSyncConflictRows,
 } from "./cloudRepositoryValidation.ts";
+import { noteToCloudRow } from "./cloudRows.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
 import { createAccountSyncEngine } from "./syncEngine.ts";
+import type { NoteIndexEntry } from "./workspaceReplica.ts";
 
 Object.assign(globalThis, { IDBKeyRange });
 
@@ -442,22 +444,57 @@ test("Reimport-Ziele liefern Inhalte, Karten mit Anki-Karten-ID und Vorlagen", a
   await assert.rejects(() => loadReimportTargets(invalid, ["guid-1"]), /ungültige Karte/);
 });
 
-test("jede Delta-Seite kommt mit allen Tabellen in einem Aufruf, Suchtexte zuletzt", async () => {
-  const delta = (rows: unknown[]) => fakeCloudClient({
+/** A delta table as `pull_account_catalog_delta` sends it: the columns once, then positional rows. */
+function deltaTable(rows: Array<Record<string, unknown>>) {
+  const columns = Object.keys(rows[0]);
+  return { columns, rows: rows.map((row) => columns.map((column) => row[column])) };
+}
+
+const NOTE_ROW = {
+  id: "note-1", revision: 3, content_revision: 2, preview: "Herz", tags: ["Anatomie::Herz"], content_kind: "reveal", marked: true,
+  note_type_source_id: null, search_text: "Herz MUSKEL", search_fields: [{ n: "vorderseite", t: "Herz" }],
+  updated_at: "2026-11-02T08:00:00+00:00", deleted_at: null,
+};
+
+test("jede Delta-Seite kommt mit allen Tabellen in einem Aufruf, Inhalte vor Karten", async () => {
+  const delta = (tables: Record<string, unknown>) => fakeCloudClient({
     async rpc() {
-      return { data: { changes: rows.map((row) => ({ table: "note_search", row })), nextCursor: 9, hasMore: false }, error: null };
+      return { data: { tables, nextCursor: 9, hasMore: false }, error: null };
     },
   });
   const calls: Array<Array<{ table: string; entities: unknown[] }>> = [];
-  const cursor = await streamAccountCatalogChanges(delta([{ note_id: "note-1", search_text: "Herz MUSKEL", search_fields: [{ n: "vorderseite", t: "Herz" }], deleted_at: null, sync_change_id: 9 }]), 0, async (pages) => {
+  const cursor = await streamAccountCatalogChanges(delta({ notes: deltaTable([NOTE_ROW]) }), 0, async (pages) => {
     calls.push(pages);
   });
 
   assert.equal(cursor, 9);
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].map((page) => page.table), ["decks", "card_catalog", "deck_study_summaries", "note_type_sources", "note_search"]);
-  assert.deepEqual(calls[0].at(-1), { table: "note_search", entities: [{ noteId: "note-1", searchText: "herz muskel", searchFields: [{ name: "vorderseite", text: "herz" }], deletedAt: null }], reset: false, cursor: 9 });
-  await assert.rejects(streamAccountCatalogChanges(delta([{ note_id: "note-1" }]), 0, async () => undefined), /Suchtexte/);
+  assert.deepEqual(calls[0].map((page) => page.table), ["decks", "note_type_sources", "notes", "cards", "deck_study_summaries"]);
+  assert.deepEqual(calls[0][2], { table: "notes", entities: [{
+    noteId: "note-1", revision: 3, contentRevision: 2, preview: "Herz", tagKeys: ["anatomie", "anatomie::herz"], contentKind: "reveal", marked: true,
+    noteTypeId: null, editedAt: "2026-11-02T08:00:00+00:00", searchText: "herz muskel", searchFields: [{ name: "vorderseite", text: "herz" }], deletedAt: null,
+  }], reset: false, cursor: 9 });
+  await assert.rejects(streamAccountCatalogChanges(delta({ notes: deltaTable([{ id: "note-1" }]) }), 0, async () => undefined), /Inhalte des Katalogs/);
+  await assert.rejects(streamAccountCatalogChanges(delta({ notes: { columns: ["id"], rows: [["note-1", 2]] } }), 0, async () => undefined), /Delta-Tabelle/);
+  await assert.rejects(streamAccountCatalogChanges(delta({ card_catalog: deltaTable([NOTE_ROW]) }), 0, async () => undefined), /Delta-Tabelle/);
+});
+
+test("Feldtexte gehen als Stelle im Suchtext in die Cloud und kommen als dieselben Texte zurück", async () => {
+  const { note } = createBasicNote("deck", "🫀 Herz", "Muskel 🫀 Pumpe", { tags: ["Kardio"] });
+  const row = noteToCloudRow(note, "user");
+  assert.deepEqual(row.search_fields, [{ n: "vorderseite", s: 0, l: 6 }, { n: "rückseite", s: 7, l: 14 }], "Stellen zählen Zeichen wie Postgres");
+  const fallback = { n: "extra", t: "Nicht im Suchtext" };
+  const delta = fakeCloudClient({
+    async rpc() {
+      const notes = deltaTable([{ ...NOTE_ROW, search_text: row.search_text, search_fields: [...row.search_fields, fallback] }]);
+      return { data: { tables: { notes }, nextCursor: 1, hasMore: false }, error: null };
+    },
+  });
+  let searchFields: unknown;
+  await streamAccountCatalogChanges(delta, 0, async (pages) => {
+    searchFields = (pages.find((page) => page.table === "notes")!.entities[0] as NoteIndexEntry).searchFields;
+  });
+  assert.deepEqual(searchFields, [...noteTextIndex(note.content).searchFields, { name: "extra", text: "nicht im suchtext" }]);
 });
 
 test("die nächste Delta-Seite lädt, während die vorige geschrieben wird; ein Schreibfehler beendet den Abgleich", async () => {
@@ -465,7 +502,7 @@ test("die nächste Delta-Seite lädt, während die vorige geschrieben wird; ein 
   const client = fakeCloudClient({
     async rpc(_name: string, { p_cursor }: { p_cursor: number }) {
       requested.push(p_cursor);
-      return { data: { changes: [], nextCursor: p_cursor + 1, hasMore: p_cursor < 2 }, error: null };
+      return { data: { tables: {}, nextCursor: p_cursor + 1, hasMore: p_cursor < 2 }, error: null };
     },
   });
   const applied: number[] = [];
@@ -485,29 +522,23 @@ test("die nächste Delta-Seite lädt, während die vorige geschrieben wird; ein 
   assert.deepEqual(applied, [1], "nach dem Fehler wird keine vorgeladene Seite mehr geschrieben");
 });
 
-test("Katalogzeilen bringen Lernverlauf und Werte mit, ein Server ohne sie bleibt lesbar", async () => {
+test("Kartenzeilen des Deltas bringen Lernverlauf und Revisionen, aber keine Felder ihres Inhalts", async () => {
   const row = {
-    id: "card-1", deck_id: "deck-1", note_id: "note-1", front_preview: "Herz", sort_text: "herz", due_at: null,
-    schedule_state: "review", maturity_band: "young", reviewable: true, marked: false, anki_flag: 0, leeched: false,
-    tag_keys: [], has_active_variants: false, active_variant_count: 0, active_variant_id: null, body_revision: 1,
-    study_revision: 2, dependency_revision: 1, sync_change_id: 4, deleted_at: null, updated_at: "2026-11-05T08:00:00+00:00",
+    id: "card-1", deck_id: "deck-1", note_id: "note-1", prompt_key: "reverse", status: "suspended", state: "review", maturity_band: "young",
+    due_at: null, anki_flag: 0, leeched: false, interval_days: 12, difficulty: 6.5, reps: 4, lapses: 1, durability_days: null,
+    active_variant_count: 1, active_variant_id: "variant-1", variant_revision: 3, has_outdated_variants: true, variant_refusal_revision: "2",
+    revision: 1, study_revision: 2, first_reviewed_at: "2026-11-01T09:00:00+00:00", last_again_at: "2026-11-03T09:00:00+00:00",
+    last_hard_at: null, last_good_at: "2026-11-04T09:00:00+00:00", last_easy_at: null, last_rescheduled_at: null,
+    last_buried_at: "2026-11-05T07:00:00+00:00", last_unburied_at: null, created_at: "2026-11-01T08:00:00+00:00", deleted_at: null,
   };
-  const history = {
-    created_at: "2026-11-01T08:00:00+00:00", edited_at: "2026-11-02T08:00:00+00:00", content_kind: "cloze",
-    interval_days: 12, difficulty: 6.5, reps: 4, lapses: 1, first_reviewed_at: "2026-11-01T09:00:00+00:00",
-    last_again_at: "2026-11-03T09:00:00+00:00", last_hard_at: null, last_good_at: "2026-11-04T09:00:00+00:00",
-    last_easy_at: null, last_rescheduled_at: null, note_type_id: "nt-1", has_outdated_variants: true,
-    prompt_ordinal: 2, last_buried_at: "2026-11-05T07:00:00+00:00", last_unburied_at: null, variant_refused: true,
-  };
-  const delta = fakeCloudClient({ async rpc() { return { data: { changes: [{ table: "card_catalog", row: { ...row, ...history } }, { table: "card_catalog", row: { ...row, id: "card-2" } }], nextCursor: 4, hasMore: false }, error: null }; } });
+  const delta = fakeCloudClient({ async rpc() { return { data: { tables: { cards: deltaTable([row]) }, nextCursor: 4, hasMore: false }, error: null }; } });
   const pages: Array<{ table: string; entities: any[] }> = [];
   await streamAccountCatalogChanges(delta, 0, async (delivered) => { pages.push(...delivered); });
 
-  const [withHistory, withoutHistory] = pages.find((page) => page.table === "card_catalog")!.entities;
+  const [card] = pages.find((page) => page.table === "cards")!.entities;
   assert.deepEqual(
-    [withHistory.contentKind, withHistory.intervalDays, withHistory.difficulty, withHistory.reps, withHistory.lapses, withHistory.lastAgainAt, withHistory.lastHardAt, withHistory.noteTypeId, withHistory.hasOutdatedVariants, withHistory.promptOrdinal, withHistory.lastBuriedAt],
-    ["cloze", 12, 6.5, 4, 1, "2026-11-03T09:00:00+00:00", null, "nt-1", true, 2, "2026-11-05T07:00:00+00:00"],
+    [card.scheduleState, card.reviewable, card.promptOrdinal, card.hasActiveVariants, card.dependencyRevision, card.variantRevision, card.variantRefusalRevision, card.lastAgainAt, card.lastBuriedAt],
+    ["review", false, 2, true, 4, 3, "2", "2026-11-03T09:00:00+00:00", "2026-11-05T07:00:00+00:00"],
   );
-  assert.equal(withoutHistory.firstReviewedAt, undefined, "ohne Migration fehlt der Verlauf, die Zeile bleibt gültig");
-  assert.deepEqual([withHistory.variantRefused, withoutHistory.variantRefused], [true, undefined]);
+  assert.deepEqual([card.frontPreview, card.normalizedSearchText, card.tagKeys, card.variantRefused], ["", "", [], false], "der Client verbindet die Karte mit ihrem Inhalt");
 });

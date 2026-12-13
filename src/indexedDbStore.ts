@@ -15,7 +15,7 @@ import {
   type ReplicaStatus,
 } from "./workspaceReplica.ts";
 
-const DATABASE_VERSION = 5;
+const DATABASE_VERSION = 6;
 
 const DATABASE_PREFIX = "core.workspace.entities.v5.";
 
@@ -32,7 +32,7 @@ export const STORE = Object.freeze({
   syncMetadata: "syncMetadata",
   deckStudySummaries: "deckStudySummaries",
   cardCatalog: "cardCatalog",
-  noteSearch: "noteSearch",
+  noteIndex: "noteIndex",
   bodyResidency: "bodyResidency",
   offlineDecks: "offlineDecks",
   offlineManifests: "offlineManifests",
@@ -103,43 +103,20 @@ export function iterateCursor<T>(request: IDBRequest<IDBCursorWithValue | null>,
   });
 }
 
-const CATALOG_ORDER_INDEXES = ["deckSort", "deckDue", "deckReviewDue"] as const;
-
 export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDb.open(`${DATABASE_PREFIX}${userId}`, DATABASE_VERSION);
-    request.onupgradeneeded = (event) => {
+    request.onupgradeneeded = () => {
       const database = request.result;
-      if (event.oldVersion >= 1) {
-        // Full search texts per content (version 2) and learning history in the catalog (version 3). An existing
-        // replica pulls its whole catalog again from cursor 0: an older client may already have taken the rows the
-        // migration changed and dropped their new columns. Until then searches stay in the cloud.
-        if (event.oldVersion < 2) database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
-        if (event.oldVersion < 3) {
-          const metadata = request.transaction!.objectStore(STORE.syncMetadata);
-          const read = metadata.get("replicaStatus");
-          read.onsuccess = () => {
-            const row = read.result as { key: string; value?: { catalogCompleteness?: string; catalogCursor?: number } } | undefined;
-            if (row?.value) metadata.put({ ...row, value: { ...row.value, catalogCompleteness: "partial", catalogCursor: 0 } });
-          };
-        }
-        const catalog = request.transaction!.objectStore(STORE.cardCatalog);
-        if (event.oldVersion < 4) {
-          // Version 4: every catalog and card write paid for indexes that others already serve: the order by variants
-          // (the search index) and the scan of a deck (the prefix of `deckSort`).
-          catalog.deleteIndex("deckVariants");
-          catalog.deleteIndex("deckScan");
-          request.transaction!.objectStore(STORE.cards).deleteIndex("deckScan");
-        }
-        // Version 5: a unique index reads before every write; the id at the end of each key already keeps them apart.
-        for (const name of CATALOG_ORDER_INDEXES) {
-          const { keyPath } = catalog.index(name);
-          catalog.deleteIndex(name);
-          catalog.createIndex(name, keyPath);
-        }
-        return;
+      // Version 6 joins cards and contents itself. Older replicas start over from cursor 0 like a new device; only
+      // the outbox with the unsent changes stays.
+      for (const name of [...database.objectStoreNames]) {
+        if (name !== STORE.outbox) database.deleteObjectStore(name);
       }
-      database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
+      if (!database.objectStoreNames.contains(STORE.outbox)) {
+        database.createObjectStore(STORE.outbox, { keyPath: "id" }).createIndex("createdAt", ["createdAt", "id"], { unique: false });
+      }
+      database.createObjectStore(STORE.noteIndex, { keyPath: "noteId" });
       database.createObjectStore(STORE.meta, { keyPath: "key" });
       database.createObjectStore(STORE.decks, { keyPath: "id" }).createIndex("parentDeckId", "parentDeckId", { unique: false });
       database.createObjectStore(STORE.notes, { keyPath: "id" }).createIndex("ankiGuid", "ankiGuid", { unique: false });
@@ -154,7 +131,6 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       events.createIndex("deckAnswered", ["deckId", "answeredAt", "id"], { unique: false });
       database.createObjectStore(STORE.noteTypeSources, { keyPath: "id" }).createIndex("ankiNotetypeId", "ankiNotetypeId", { unique: false });
       database.createObjectStore(STORE.noteSources, { keyPath: "noteId" });
-      database.createObjectStore(STORE.outbox, { keyPath: "id" }).createIndex("createdAt", ["createdAt", "id"], { unique: false });
       database.createObjectStore(STORE.syncMetadata, { keyPath: "key" });
       const catalog = database.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
       catalog.createIndex("noteId", "noteId", { unique: false });
@@ -422,8 +398,6 @@ export function writeState(database: IDBDatabase, state: WorkspaceState): Promis
       catalogCompleteness: state.decks.some((deck) => deck.cards.length > 0) ? "complete" : "empty",
       catalogCursor: 0,
       catalogServerCursor: 0,
-      // Catalog rows written from local contents carry their full text.
-      searchTextsReady: true,
     } satisfies ReplicaStatus,
   });
   return transactionDone(transaction);

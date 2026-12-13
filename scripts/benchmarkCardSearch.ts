@@ -30,7 +30,7 @@ const entries: CardCatalogEntry[] = Array.from({ length: cardCount }, (_, index)
     dueAt: new Date(Date.UTC(2026, 10, 1 + random(365))).toISOString(), scheduleState: "review", maturityBand: "young",
     reviewable: random(20) !== 0, marked: random(10) === 0, ankiFlag: random(8), leeched: random(50) === 0, tagKeys: random(3) ? ["anatomie"] : [],
     hasActiveVariants: random(4) === 0, activeVariantCount: 0, activeVariantId: null, bodyRevision: 1, studyRevision: 1, dependencyRevision: 1,
-    syncChangeId: index + 1, deletedAt: null, updatedAt: "2026-11-04T00:00:00.000Z",
+    deletedAt: null,
   };
 });
 

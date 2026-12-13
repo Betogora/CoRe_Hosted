@@ -10,10 +10,25 @@ import type { WorkspaceState } from "./coreWorkspace.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
 import { openDatabase, STORE } from "./indexedDbStore.ts";
 import { answerVariant } from "./reviewService.ts";
+import type { CardCatalogEntry, NoteIndexEntry, NoteSearchField } from "./workspaceReplica.ts";
 
 Object.assign(globalThis, { IDBKeyRange });
 
 const CREATED_AT = "2026-08-19T00:00:00.000Z";
+
+/** A content row of the catalog delta, newer than every local content of these tests. */
+function noteIndexEntry(noteId: string, searchText: string, searchFields: NoteSearchField[] = [], deletedAt: string | null = null): NoteIndexEntry {
+  return {
+    noteId, revision: 5, contentRevision: 1, preview: searchText, tagKeys: [], contentKind: "reveal", marked: false, noteTypeId: null,
+    editedAt: CREATED_AT, searchText, searchFields, deletedAt,
+  };
+}
+
+/** A card row of the catalog delta: no field of its content. */
+function deltaCard(entry: CardCatalogEntry): CardCatalogEntry {
+  const { searchFields: _fields, editedAt: _edited, contentKind: _kind, noteTypeId: _type, noteRevision: _revision, noteContentRevision: _content, ...card } = entry;
+  return { ...card, frontPreview: "", normalizedSearchText: "", sortText: "", marked: false, tagKeys: [] };
+}
 const DUE_AT = "2026-08-20T04:00:00.000Z";
 const SUMMARY_CONTEXT = { now: "2026-08-21T12:00:00.000Z", timeZone: "UTC", dayStartHour: 0 };
 
@@ -99,45 +114,6 @@ test("liest Karten deterministisch aus dem neuen leeren Namespace", async () => 
   assert.equal(first.selected, null);
   assert.equal(new Set([...first.items, ...second.items].map((entry) => entry.id)).size, 55);
   repository.close();
-});
-
-test("eine Replica aus Version 3 oder 4 behält Katalog, Karten und Abgleichstand, verliert doppelte Indizes und prüft keine Eindeutigkeit mehr", async () => {
-  for (const version of [3, 4]) {
-    const userId = randomUUID();
-    const replicaStatus = { key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 42 } };
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, version);
-      request.onupgradeneeded = () => {
-        const catalog = request.result.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
-        for (const name of ["deckSort", "deckDue", "deckReviewDue"]) catalog.createIndex(name, ["deckId", name, "id"], { unique: true });
-        if (version === 3) {
-          catalog.createIndex("deckVariants", ["deckId", "deckVariants", "id"], { unique: true });
-          catalog.createIndex("deckScan", ["deckId", "id"], { unique: true });
-        }
-        catalog.put({ id: "card-0", deckId: "deck-idb", deckSort: "a", deckDue: "b", deckReviewDue: "c", deckVariants: 0 });
-        const cards = request.result.createObjectStore(STORE.cards, { keyPath: "id" });
-        if (version === 3) cards.createIndex("deckScan", ["deckId", "id"], { unique: true });
-        cards.createIndex("noteId", "noteId", { unique: false });
-        cards.put({ id: "card-0", deckId: "deck-idb", noteId: "note-0" });
-        request.result.createObjectStore(STORE.syncMetadata, { keyPath: "key" }).put(replicaStatus);
-      };
-      request.onsuccess = () => { request.result.close(); resolve(); };
-      request.onerror = () => reject(request.error);
-    });
-
-    const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-    const transaction = database.transaction([STORE.cardCatalog, STORE.cards, STORE.syncMetadata], "readonly");
-    const catalog = transaction.objectStore(STORE.cardCatalog);
-    assert.deepEqual([...catalog.indexNames], ["deckDue", "deckReviewDue", "deckSort"], `von Version ${version}`);
-    assert.deepEqual([...catalog.indexNames].map((name) => catalog.index(name).unique), [false, false, false]);
-    assert.deepEqual(catalog.index("deckSort").keyPath, ["deckId", "deckSort", "id"]);
-    assert.equal(await new Promise((resolve) => { const request = catalog.index("deckSort").count(); request.onsuccess = () => resolve(request.result); }), 1);
-    assert.deepEqual([...transaction.objectStore(STORE.cards).indexNames], ["noteId"]);
-    assert.equal(await new Promise((resolve) => { const request = transaction.objectStore(STORE.cards).count(); request.onsuccess = () => resolve(request.result); }), 1);
-    assert.equal(await new Promise((resolve) => { const request = catalog.count(); request.onsuccess = () => resolve(request.result); }), 1);
-    assert.deepEqual(await new Promise((resolve) => { const request = transaction.objectStore(STORE.syncMetadata).get("replicaStatus"); request.onsuccess = () => resolve(request.result); }), replicaStatus);
-    database.close();
-  }
 });
 
 test("liefert nach abgeschlossenem Katalogabgleich die aktuellen Tageszähler", async () => {
@@ -966,41 +942,42 @@ test("die Suche folgt Katalogänderungen nach ihrem ersten Aufbau", async () => 
   const [entry] = (await repository.listCatalogPage("deck-idb", { query: "frage 1" })).items;
   await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [{ ...entry, deletedAt: CREATED_AT }], reset: false, cursor: 1 }]);
   assert.deepEqual(await search(), []);
-  await repository.applyCloudCatalogPages([{ table: "note_search", entities: [{ noteId: "note-2", searchText: "frage 2 über frage 1 hinaus", searchFields: [{ name: "vorderseite", text: "frage 2" }], deletedAt: null }], reset: false, cursor: 2 }]);
-  assert.deepEqual(await search(), ["card-2"], "der replizierte Volltext gilt für alle Karten des Inhalts");
+  await repository.applyCloudCatalogPages([{ table: "notes", entities: [noteIndexEntry("note-2", "frage 2 über frage 1 hinaus", [{ name: "vorderseite", text: "frage 2" }])], reset: false, cursor: 2 }]);
+  assert.deepEqual(await search(), ["card-2"], "der replizierte Inhalt gilt für alle seine Karten");
   const fieldSearch = (query: string) => repository.listCatalogPage("deck-idb", { query }).then((page) => page.items.map((entry) => entry.id));
-  assert.deepEqual(await fieldSearch("vorderseite:2"), ["card-2"], "Feldtexte kommen mit dem replizierten Suchtext");
+  assert.deepEqual(await fieldSearch("vorderseite:2"), ["card-2"], "Feldtexte kommen mit dem replizierten Inhalt");
   assert.deepEqual(await fieldSearch("vorderseite:hinaus"), [], "Feldsuche prüft nur das genannte Feld");
   assert.deepEqual(await fieldSearch("rückseite:antwort"), ["card-0"], "ein lokaler Inhalt bringt seine Feldtexte selbst mit");
   assert.deepEqual(await fieldSearch("-vorderseite:2 frage"), ["card-0"]);
   repository.close();
 });
 
-test("ein Upgrade der lokalen Datenbank legt den Suchtext-Speicher an und lädt den ganzen Katalog neu", async () => {
-  for (const version of [1, 2]) {
+test("ein Upgrade auf Version 6 baut die Replik neu auf und behält die Outbox", async () => {
+  for (const version of [3, 5]) {
     const userId = randomUUID();
+    const mutation = { id: "mutation-1", createdAt: CREATED_AT, table: "cards", entityId: "card-1" };
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, version);
       request.onupgradeneeded = () => {
-        if (version === 2) request.result.createObjectStore("noteSearch", { keyPath: "noteId" });
-        const catalog = request.result.createObjectStore("cardCatalog", { keyPath: "id" });
-        for (const name of ["deckSort", "deckDue", "deckReviewDue"]) catalog.createIndex(name, ["deckId", name, "id"], { unique: true });
-        catalog.createIndex("deckVariants", ["deckId", "hasActiveVariants", "id"], { unique: true });
-        catalog.createIndex("deckScan", ["deckId", "id"], { unique: true });
-        request.result.createObjectStore("cards", { keyPath: "id" }).createIndex("deckScan", ["deckId", "id"], { unique: true });
+        request.result.createObjectStore("outbox", { keyPath: "id" }).createIndex("createdAt", ["createdAt", "id"], { unique: false });
+        request.result.createObjectStore("noteSearch", { keyPath: "noteId" }).put({ noteId: "note-1", searchText: "alt", searchFields: [] });
+        request.result.createObjectStore("cardCatalog", { keyPath: "id" }).put({ id: "card-1", deckId: "deck-1", sortText: "alt" });
         request.result.createObjectStore("syncMetadata", { keyPath: "key" }).put({ key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 7 } });
+        request.transaction!.objectStore("outbox").put(mutation);
       };
       request.onsuccess = () => { request.result.close(); resolve(); };
       request.onerror = () => reject(request.error);
     });
     const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-    assert.ok(database.objectStoreNames.contains("noteSearch"));
-    const status = await new Promise<{ value: { catalogCompleteness: string; catalogCursor: number } }>((resolve) => {
-      const read = database.transaction("syncMetadata").objectStore("syncMetadata").get("replicaStatus");
-      read.onsuccess = () => resolve(read.result);
+    assert.ok(database.objectStoreNames.contains(STORE.noteIndex));
+    assert.ok(!database.objectStoreNames.contains("noteSearch"));
+    const read = <T,>(store: string, request: (objectStore: IDBObjectStore) => IDBRequest<T>) => new Promise<T>((resolve) => {
+      const result = request(database.transaction(store).objectStore(store));
+      result.onsuccess = () => resolve(result.result);
     });
-    // An older client may have taken the migration's catalog rows without their new columns: pull everything again.
-    assert.deepEqual(status.value, { catalogCompleteness: "partial", catalogCursor: 0 }, `von Version ${version}`);
+    assert.deepEqual(await read(STORE.outbox, (store) => store.getAll()), [mutation], "die ungesendeten Änderungen bleiben");
+    assert.equal(await read(STORE.cardCatalog, (store) => store.count()), 0);
+    assert.equal(await read(STORE.syncMetadata, (store) => store.get("replicaStatus")), undefined, "der Abgleich beginnt bei Cursor 0");
     database.close();
   }
 });
@@ -1020,33 +997,34 @@ test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinan
     assert.deepEqual(await search("deck-a", "frage"), ["card-0", "card-1"], "der Suchindex steht vor dem Abgleich");
     const entry = async (deckId: string, id: string) => (await repository.listCatalogPage(deckId)).items.find((item) => item.id === id)!;
     const [card0, card1, reverse] = [await entry("deck-a", "card-0"), await entry("deck-a", "card-1"), await entry("deck-b", "card-0-reverse")];
-    await repository.applyCloudCatalogPages([{ table: "note_search", entities: [{ noteId: "note-8", searchText: "früher text acht", searchFields: [], deletedAt: null }], reset: false, cursor: 1 }]);
-    const fresh = (id: string, noteId: string) => ({ ...card1, id, noteId, frontPreview: id, normalizedSearchText: id, searchFields: undefined, studyRevision: 0 });
+    await repository.applyCloudCatalogPages([{ table: "notes", entities: [noteIndexEntry("note-8", "früher text acht")], reset: false, cursor: 1 }]);
+    const fresh = (id: string, noteId: string) => ({ ...deltaCard(card1), id, noteId, studyRevision: 0 });
     const pages = [
       { table: "decks" as const, entities: [] },
-      { table: "card_catalog" as const, entities: [
-        { ...card0, studyRevision: card0.studyRevision + 1, dueAt: "2026-08-22T04:00:00.000Z", normalizedSearchText: "frage 0" },
-        { ...card1, deckId: "deck-b", bodyRevision: card1.bodyRevision + 1 },
-        { ...reverse, deletedAt: CREATED_AT },
+      { table: "note_type_sources" as const, entities: [] },
+      { table: "notes" as const, entities: [
+        noteIndexEntry("note-0", "frage 0 neuer volltext null", [{ name: "vorderseite", text: "neuer" }]),
+        noteIndexEntry("note-9", "volltext neun"),
+        noteIndexEntry("note-7", "zeta"),
+        noteIndexEntry("note-1", "", [], CREATED_AT),
+      ] },
+      { table: "cards" as const, entities: [
+        { ...deltaCard(card0), studyRevision: card0.studyRevision + 1, dueAt: "2026-08-22T04:00:00.000Z" },
+        { ...deltaCard(card1), deckId: "deck-b", bodyRevision: card1.bodyRevision + 1 },
+        { ...deltaCard(reverse), deletedAt: CREATED_AT },
         fresh("card-9", "note-9"),
         fresh("card-8", "note-8"),
         { ...fresh("card-7", "note-7"), studyRevision: 3 },
         { ...fresh("card-7", "note-7"), studyRevision: 4, deckId: "deck-b" },
       ] },
       { table: "deck_study_summaries" as const, entities: [] },
-      { table: "note_type_sources" as const, entities: [] },
-      { table: "note_search" as const, entities: [
-        { noteId: "note-0", searchText: "neuer volltext null", searchFields: [{ name: "vorderseite", text: "neuer" }], deletedAt: null },
-        { noteId: "note-9", searchText: "volltext neun", searchFields: [], deletedAt: null },
-        { noteId: "note-1", searchText: "", searchFields: [], deletedAt: CREATED_AT },
-      ] },
     ].map((page) => ({ ...page, reset: false, cursor: 5 }));
     if (combined) await repository.applyCloudCatalogPages(pages);
     else for (const page of pages) await repository.applyCloudCatalogPages([page]);
     const catalog = Object.fromEntries(await Promise.all(["deck-a", "deck-b"].map(async (deckId) => [deckId, (await repository.listCatalogPage(deckId)).items] as const)));
     const result = {
       catalog,
-      summaries: await repository.listDeckStudySummaries(),
+      summaries: (await repository.listDeckStudySummaries()).map(({ updatedAt: _stamp, ...summary }) => summary),
       offline: (await repository.listOfflineDecks()).map((deck) => [deck.deckId, deck.state]),
       cursor: repository.getReplicaStatus().catalogCursor,
       volltext: [...await search("deck-a", "volltext"), ...await search("deck-b", "volltext")],
@@ -1060,9 +1038,10 @@ test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinan
   assert.deepEqual(combined, await run(false));
   assert.deepEqual(combined.catalog["deck-a"].map((item) => item.id), ["card-0", "card-8", "card-9"]);
   assert.deepEqual(combined.catalog["deck-b"].map((item) => [item.id, item.studyRevision]), [["card-1", 0], ["card-7", 4]]);
-  assert.equal(combined.catalog["deck-a"][0].normalizedSearchText, "neuer volltext null", "der Suchtext derselben Seite gilt");
+  assert.equal(combined.catalog["deck-a"][0].normalizedSearchText, "frage 0 neuer volltext null", "der Inhalt derselben Seite gilt");
+  assert.deepEqual(combined.catalog["deck-b"].map((item) => item.frontPreview), ["Frage 1", "zeta"], "ein gelöschter Inhalt lässt die Felder seiner Karte stehen");
   assert.deepEqual(combined.volltext, ["card-0", "card-9"]);
-  assert.deepEqual(combined.acht, ["card-8"], "ein früher replizierter Suchtext kommt in die neue Zeile");
+  assert.deepEqual(combined.acht, ["card-8"], "ein früher replizierter Inhalt kommt in die neue Karte");
   assert.deepEqual(Object.fromEntries(combined.summaries.map((summary) => [summary.deckId, summary.totalCount])), { "deck-a": 3, "deck-b": 2 });
   assert.deepEqual(combined.offline, [["deck-a", "outdated"], ["deck-b", "outdated"]]);
   assert.equal(combined.cursor, 5);
@@ -1081,8 +1060,8 @@ test("wartende lokale Änderungen bleiben bei Delta-Seiten und beim Zurücksetze
     await repository.buryCards(["card-0"], true, "2026-08-21T10:00:00.000Z");
     const [local] = (await repository.listCatalogPage("deck-idb", { query: "lokale frage" })).items;
     await repository.applyCloudCatalogPages([
-      { table: "card_catalog", entities: [{ ...local, frontPreview: "Cloud", normalizedSearchText: "cloud", dependencyRevision: 1, studyRevision: 9 }], reset, cursor: 3 },
-      { table: "note_search", entities: [{ noteId: "note-0", searchText: "cloud volltext", searchFields: [], deletedAt: null }], reset: false, cursor: 3 },
+      { table: "notes", entities: [noteIndexEntry("note-0", "cloud volltext")], reset: false, cursor: 3 },
+      { table: "cards", entities: [{ ...deltaCard(local), studyRevision: 9 }], reset, cursor: 3 },
     ]);
     const items = (await repository.listCatalogPage("deck-idb")).items;
     assert.deepEqual(items.map((item) => item.id).sort(), reset ? ["card-0"] : ["card-0", "card-1"], `reset ${reset}`);

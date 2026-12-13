@@ -9,159 +9,6 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      card_catalog: {
-        Row: {
-          active_variant_count: number
-          active_variant_id: string | null
-          anki_flag: number
-          body_revision: number
-          content_kind: string
-          created_at: string
-          deck_id: string
-          deleted_at: string | null
-          dependency_revision: number
-          difficulty: number
-          due_at: string | null
-          durability_days: number | null
-          edited_at: string | null
-          first_reviewed_at: string | null
-          front_preview: string
-          has_active_variants: boolean
-          has_outdated_variants: boolean
-          id: string
-          interval_days: number
-          lapses: number
-          last_again_at: string | null
-          last_buried_at: string | null
-          last_easy_at: string | null
-          last_good_at: string | null
-          last_hard_at: string | null
-          last_rescheduled_at: string | null
-          last_unburied_at: string | null
-          leeched: boolean
-          marked: boolean
-          maturity_band: string
-          note_id: string
-          note_type_id: string | null
-          prompt_ordinal: number | null
-          reps: number
-          reviewable: boolean
-          schedule_state: string
-          sort_text: string
-          study_revision: number
-          sync_change_id: number
-          tag_keys: string[]
-          updated_at: string
-          user_id: string
-          variant_refused: boolean
-        }
-        Insert: {
-          active_variant_count?: number
-          active_variant_id?: string | null
-          anki_flag?: number
-          body_revision?: number
-          content_kind?: string
-          created_at: string
-          deck_id: string
-          deleted_at?: string | null
-          dependency_revision?: number
-          difficulty?: number
-          due_at?: string | null
-          durability_days?: number | null
-          edited_at?: string | null
-          first_reviewed_at?: string | null
-          front_preview?: string
-          has_active_variants?: boolean
-          has_outdated_variants?: boolean
-          id: string
-          interval_days?: number
-          lapses?: number
-          last_again_at?: string | null
-          last_buried_at?: string | null
-          last_easy_at?: string | null
-          last_good_at?: string | null
-          last_hard_at?: string | null
-          last_rescheduled_at?: string | null
-          last_unburied_at?: string | null
-          leeched?: boolean
-          marked?: boolean
-          maturity_band?: string
-          note_id: string
-          note_type_id?: string | null
-          prompt_ordinal?: number | null
-          reps?: number
-          reviewable?: boolean
-          schedule_state?: string
-          sort_text?: string
-          study_revision?: number
-          sync_change_id: number
-          tag_keys?: string[]
-          updated_at?: string
-          user_id: string
-          variant_refused?: boolean
-        }
-        Update: {
-          active_variant_count?: number
-          active_variant_id?: string | null
-          anki_flag?: number
-          body_revision?: number
-          content_kind?: string
-          created_at?: string
-          deck_id?: string
-          deleted_at?: string | null
-          dependency_revision?: number
-          difficulty?: number
-          due_at?: string | null
-          durability_days?: number | null
-          edited_at?: string | null
-          first_reviewed_at?: string | null
-          front_preview?: string
-          has_active_variants?: boolean
-          has_outdated_variants?: boolean
-          id?: string
-          interval_days?: number
-          lapses?: number
-          last_again_at?: string | null
-          last_buried_at?: string | null
-          last_easy_at?: string | null
-          last_good_at?: string | null
-          last_hard_at?: string | null
-          last_rescheduled_at?: string | null
-          last_unburied_at?: string | null
-          leeched?: boolean
-          marked?: boolean
-          maturity_band?: string
-          note_id?: string
-          note_type_id?: string | null
-          prompt_ordinal?: number | null
-          reps?: number
-          reviewable?: boolean
-          schedule_state?: string
-          sort_text?: string
-          study_revision?: number
-          sync_change_id?: number
-          tag_keys?: string[]
-          updated_at?: string
-          user_id?: string
-          variant_refused?: boolean
-        }
-        Relationships: [
-          {
-            foreignKeyName: "card_catalog_card_owner_fk"
-            columns: ["user_id", "id"]
-            isOneToOne: true
-            referencedRelation: "cards"
-            referencedColumns: ["user_id", "id"]
-          },
-          {
-            foreignKeyName: "card_catalog_deck_owner_fk"
-            columns: ["user_id", "deck_id"]
-            isOneToOne: false
-            referencedRelation: "decks"
-            referencedColumns: ["user_id", "id"]
-          },
-        ]
-      }
       card_variants: {
         Row: {
           back: string
@@ -232,6 +79,8 @@ export type Database = {
       }
       cards: {
         Row: {
+          active_variant_count: number
+          active_variant_id: string | null
           anki_card_id: string | null
           anki_flag: number
           created_at: string
@@ -242,15 +91,24 @@ export type Database = {
           due_at: string
           durability_days: number | null
           first_learning_at: string | null
+          first_reviewed_at: string | null
           graduated_at: string | null
+          has_outdated_variants: boolean
           id: string
           interval_days: number
           interval_minutes: number | null
           is_graduated: boolean
           lapses: number
+          last_again_at: string | null
+          last_buried_at: string | null
+          last_easy_at: string | null
+          last_good_at: string | null
+          last_hard_at: string | null
           last_learning_step_at: string | null
           last_rating: string | null
+          last_rescheduled_at: string | null
           last_reviewed_at: string | null
+          last_unburied_at: string | null
           learning_day_key: string | null
           learning_step_index: number
           learning_success_count: number
@@ -266,13 +124,17 @@ export type Database = {
           state: string
           status: string
           study_revision: number
+          sync_change_id: number
           updated_at: string
           updated_by_device_id: string | null
           user_id: string
           variant_refusal: Json | null
+          variant_revision: number
           variant_stage: number
         }
         Insert: {
+          active_variant_count?: number
+          active_variant_id?: string | null
           anki_card_id?: string | null
           anki_flag?: number
           created_at?: string
@@ -283,15 +145,24 @@ export type Database = {
           due_at: string
           durability_days?: number | null
           first_learning_at?: string | null
+          first_reviewed_at?: string | null
           graduated_at?: string | null
+          has_outdated_variants?: boolean
           id: string
           interval_days?: number
           interval_minutes?: number | null
           is_graduated?: boolean
           lapses?: number
+          last_again_at?: string | null
+          last_buried_at?: string | null
+          last_easy_at?: string | null
+          last_good_at?: string | null
+          last_hard_at?: string | null
           last_learning_step_at?: string | null
           last_rating?: string | null
+          last_rescheduled_at?: string | null
           last_reviewed_at?: string | null
+          last_unburied_at?: string | null
           learning_day_key?: string | null
           learning_step_index?: number
           learning_success_count?: number
@@ -307,13 +178,17 @@ export type Database = {
           state?: string
           status?: string
           study_revision?: number
+          sync_change_id?: number
           updated_at?: string
           updated_by_device_id?: string | null
           user_id: string
           variant_refusal?: Json | null
+          variant_revision?: number
           variant_stage?: number
         }
         Update: {
+          active_variant_count?: number
+          active_variant_id?: string | null
           anki_card_id?: string | null
           anki_flag?: number
           created_at?: string
@@ -324,15 +199,24 @@ export type Database = {
           due_at?: string
           durability_days?: number | null
           first_learning_at?: string | null
+          first_reviewed_at?: string | null
           graduated_at?: string | null
+          has_outdated_variants?: boolean
           id?: string
           interval_days?: number
           interval_minutes?: number | null
           is_graduated?: boolean
           lapses?: number
+          last_again_at?: string | null
+          last_buried_at?: string | null
+          last_easy_at?: string | null
+          last_good_at?: string | null
+          last_hard_at?: string | null
           last_learning_step_at?: string | null
           last_rating?: string | null
+          last_rescheduled_at?: string | null
           last_reviewed_at?: string | null
+          last_unburied_at?: string | null
           learning_day_key?: string | null
           learning_step_index?: number
           learning_success_count?: number
@@ -348,10 +232,12 @@ export type Database = {
           state?: string
           status?: string
           study_revision?: number
+          sync_change_id?: number
           updated_at?: string
           updated_by_device_id?: string | null
           user_id?: string
           variant_refusal?: Json | null
+          variant_revision?: number
           variant_stage?: number
         }
         Relationships: [
@@ -675,44 +561,6 @@ export type Database = {
           },
         ]
       }
-      note_search: {
-        Row: {
-          deleted_at: string | null
-          note_id: string
-          search_fields: Json
-          search_text: string
-          sync_change_id: number
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          deleted_at?: string | null
-          note_id: string
-          search_fields?: Json
-          search_text?: string
-          sync_change_id?: number
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          deleted_at?: string | null
-          note_id?: string
-          search_fields?: Json
-          search_text?: string
-          sync_change_id?: number
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "note_search_note_owner_fk"
-            columns: ["user_id", "note_id"]
-            isOneToOne: true
-            referencedRelation: "notes"
-            referencedColumns: ["user_id", "id"]
-          },
-        ]
-      }
       note_sources: {
         Row: {
           created_at: string
@@ -825,6 +673,7 @@ export type Database = {
           search_text: string
           sort_text: string
           source: string
+          sync_change_id: number
           translator_id: string | null
           translator_version: number | null
           updated_at: string
@@ -849,6 +698,7 @@ export type Database = {
           search_text?: string
           sort_text?: string
           source: string
+          sync_change_id?: number
           translator_id?: string | null
           translator_version?: number | null
           updated_at?: string
@@ -873,6 +723,7 @@ export type Database = {
           search_text?: string
           sort_text?: string
           source?: string
+          sync_change_id?: number
           translator_id?: string | null
           translator_version?: number | null
           updated_at?: string
