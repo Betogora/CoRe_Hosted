@@ -1,13 +1,14 @@
 /** A marked rectangle in CSS pixels relative to the viewport; a type alias so it fits the generated `Json` type. */
 export type ErratumBox = { x: number; y: number; width: number; height: number };
 
+/** `box` is null while no place is marked: the report then concerns the whole view. */
 export interface BoxHistory {
-  boxes: readonly ErratumBox[];
-  past: readonly (readonly ErratumBox[])[];
-  future: readonly (readonly ErratumBox[])[];
+  box: ErratumBox | null;
+  past: readonly (ErratumBox | null)[];
+  future: readonly (ErratumBox | null)[];
 }
 
-export const EMPTY_BOX_HISTORY: BoxHistory = { boxes: [], past: [], future: [] };
+export const EMPTY_BOX_HISTORY: BoxHistory = { box: null, past: [], future: [] };
 
 /** A drag shorter than this on either side is a click, not a box. */
 export const MIN_BOX_SIZE = 8;
@@ -24,25 +25,17 @@ export function boxBetween(start: { x: number; y: number }, end: { x: number; y:
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function commit(history: BoxHistory, boxes: readonly ErratumBox[]): BoxHistory {
-  return { boxes, past: [...history.past, history.boxes], future: [] };
+/** A new box replaces the marked one; null removes it. */
+export function setBox(history: BoxHistory, box: ErratumBox | null): BoxHistory {
+  return box === history.box ? history : { box, past: [...history.past, history.box], future: [] };
 }
 
-export function addBox(history: BoxHistory, box: ErratumBox): BoxHistory {
-  return commit(history, [...history.boxes, box]);
+export function undoBox(history: BoxHistory): BoxHistory {
+  if (!history.past.length) return history;
+  return { box: history.past.at(-1) ?? null, past: history.past.slice(0, -1), future: [...history.future, history.box] };
 }
 
-/** Boxes are told apart by identity, which undo and redo keep. */
-export function removeBox(history: BoxHistory, box: ErratumBox): BoxHistory {
-  return history.boxes.includes(box) ? commit(history, history.boxes.filter((candidate) => candidate !== box)) : history;
-}
-
-export function undoBoxes(history: BoxHistory): BoxHistory {
-  const previous = history.past.at(-1);
-  return previous ? { boxes: previous, past: history.past.slice(0, -1), future: [...history.future, history.boxes] } : history;
-}
-
-export function redoBoxes(history: BoxHistory): BoxHistory {
-  const next = history.future.at(-1);
-  return next ? { boxes: next, past: [...history.past, history.boxes], future: history.future.slice(0, -1) } : history;
+export function redoBox(history: BoxHistory): BoxHistory {
+  if (!history.future.length) return history;
+  return { box: history.future.at(-1) ?? null, past: [...history.past, history.box], future: history.future.slice(0, -1) };
 }

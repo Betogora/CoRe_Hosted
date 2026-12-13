@@ -27,6 +27,7 @@ Neueste zuerst. Projekt `hirbiuiydczmnjqtoyqx` ist `CoRe-Database`.
 
 | Datum | Art | Nachweis |
 | --- | --- | --- |
+| 2026-12-10 | Migration | `20261210120000_feedback_eine_art` (`erratum_reports.kind` nur noch `feedback`) per `supabase db push --linked` vor dem Merge von PR #232; 20 Meldungen übernommen, `verify_schema_v1.sql` grün, `migration list --linked` gleich. |
 | 2026-12-08 | Migration | `20261208185311_bewertungen_typisiert` (Lernstand je Bewertung als typisierte Spalten, `review_events_retention_idx` entfernt) per `supabase db push --linked` vor dem Merge von PR #224; 4.111 Bewertungen übernommen, alle mit Lernstand, `review_events` 5,0 → 3,1 MB. |
 | 2026-12-06 | Migration | `20261206120000_erratum_kontextgrenze` (`erratum_reports.context` höchstens 131072 Bytes) per `supabase db push --linked` vor dem Merge von PR #207; Grenze in Production geprüft. |
 | 2026-12-04 | Migration | `20261204120000_erratum_meldungen` (Tabelle `erratum_reports`, nur einfügbar, ohne Konto) per `supabase db push --linked` vor dem Merge von PR #197; `verify_schema_v1.sql` grün, `migration list --linked` gleich. |

@@ -4858,6 +4858,9 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 :is(.core-deck-folder-card, .core-deck-subfolder-card, .dashboard-widget)[data-drop-state] { border-radius: var(--core-radius-panel); }
 
+/* The row's full-size activation button would paint its square hover fill over the rounded drop marking. */
+.core-deck-summary-row[data-drop-state] > [data-deck-row-activation] { background-color: transparent; }
+
 :is(.core-deck-summary-row, .dashboard-widget, [data-deck-top-drop-zone])[data-drop-state="valid"] {
   border-color: transparent;
   background-color: var(--core-action-soft);

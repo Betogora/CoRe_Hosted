@@ -37,10 +37,11 @@ test("Erratum-Meldungen sind kontoneutral und für Clients nur anlegbar", async 
   const anon = createTestClient(url, key);
   const a = await signedInClient(url, key, requiredEnvironment("CORE_E2E_EMAIL"), requiredEnvironment("CORE_E2E_PASSWORD"));
   const b = await signedInClient(url, key, requiredEnvironment("CORE_RLS_USER_B_EMAIL"), requiredEnvironment("CORE_RLS_USER_B_PASSWORD"));
-  const report = { id: randomUUID(), kind: "bug", comment: "Der Kartenkopf bricht mitten im Wort um.", release: "0.0.0-rls", context: { url: "/kartenstapel" } };
+  const report = { id: randomUUID(), kind: "feedback", comment: "Der Kartenkopf bricht mitten im Wort um.", release: "0.0.0-rls", context: { url: "/kartenstapel" } };
 
   assert.equal((await a.from("erratum_reports").insert(report)).error, null);
   assert.equal((await a.from("erratum_reports").insert(report)).error?.code, "23505", "erneutes Senden legt kein Duplikat an");
+  assert.equal((await a.from("erratum_reports").insert({ ...report, id: randomUUID(), kind: "bug" })).error?.code, "23514", "Feedback hat nur eine Art");
   assertDenied(await a.from("erratum_reports").insert({ ...report, id: randomUUID(), status: "done" }), "Status vom Client");
   assertDenied(await a.from("erratum_reports").insert({ ...report, id: randomUUID(), created_at: "2020-01-01T00:00:00Z" }), "Zeitpunkt vom Client");
   // Random text, because the size check counts the compressed column.
