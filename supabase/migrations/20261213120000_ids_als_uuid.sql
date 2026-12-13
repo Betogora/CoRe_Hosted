@@ -75,6 +75,16 @@ begin
 end
 $$;
 
+-- `planningKey` hashes the old deck IDs; without it the day's open exam tasks stay valid and the client keys them anew.
+create function pg_temp.remap_scheduler_preferences(p_value jsonb) returns jsonb
+language sql stable as $$
+  select case when pg_catalog.jsonb_typeof(remapped #> '{examPlanning,dailyTasks}') = 'array' then pg_catalog.jsonb_set(remapped, '{examPlanning,dailyTasks}',
+      (select coalesce(pg_catalog.jsonb_agg(case when pg_catalog.jsonb_typeof(task) = 'object' then task - 'planningKey' else task end order by position), '[]'::jsonb)
+        from pg_catalog.jsonb_array_elements(remapped #> '{examPlanning,dailyTasks}') with ordinality as tasks(task, position)))
+    else remapped end
+  from (select pg_temp.remap_json(p_value) as remapped) as source
+$$;
+
 alter table public.notes drop constraint notes_note_type_source_owner_fk;
 alter table public.note_sources drop constraint note_sources_note_owner_fk, drop constraint note_sources_note_type_source_owner_fk;
 alter table public.cards drop constraint cards_note_owner_fk, drop constraint cards_deck_owner_fk;
@@ -140,7 +150,7 @@ alter table public.sync_devices alter column id type uuid using pg_temp.core_uui
 
 alter table public.profiles disable trigger user;
 update public.profiles set
-  scheduler_preferences = pg_temp.remap_json(scheduler_preferences),
+  scheduler_preferences = pg_temp.remap_scheduler_preferences(scheduler_preferences),
   ui_preferences = pg_temp.remap_json(ui_preferences);
 alter table public.profiles enable trigger user;
 alter table public.sync_conflicts disable trigger user;

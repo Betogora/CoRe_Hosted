@@ -104,10 +104,13 @@ export function iterateCursor<T>(request: IDBRequest<IDBCursorWithValue | null>,
 }
 
 const PREFIXED_ID = /(?:deck|note|card|variant|review|note_type_source|summary|quiz|device)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-const NAMED_ID = /^(?:review_anki_[0-9a-f]{8}|(?:deck|note|card)_world_capitals(?:_[a-z0-9_]+)?)$/;
+const NAMED_ID = /^(review_(?:undo_)?)?(review_anki_[0-9a-f]{8}|review_world_capitals_[a-z0-9]+_\d{2}|manual_mutation_[0-9a-z]+_[0-9a-z]+|(?:deck|note|card)_world_capitals(?:_[a-z0-9_]+)?)$/;
 
 function withUuids(value: unknown): unknown {
-  if (typeof value === "string") return NAMED_ID.test(value) ? stableId(value) : value.replace(PREFIXED_ID, (id) => stableId(id));
+  if (typeof value === "string") {
+    const named = NAMED_ID.exec(value);
+    return named ? `${named[1] ?? ""}${stableId(named[2])}` : value.replace(PREFIXED_ID, (id) => stableId(id));
+  }
   if (Array.isArray(value)) return value.map(withUuids);
   if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
     return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, withUuids(entry)]));

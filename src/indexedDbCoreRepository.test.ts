@@ -958,6 +958,8 @@ test("ein Upgrade baut die Replik neu auf und behält die Outbox mit den IDs als
   const deckId = "deck_0a1b2c3d-1111-4222-8333-444455556666";
   const answer = { id: `review_${eventId}`, createdAt: CREATED_AT, type: "review-atomic", entityId: cardId, payload: { event: { id: eventId, cardId, deckId }, card: { id: cardId } } };
   const group = { id: "mutation_1", createdAt: CREATED_AT, mutations: [{ id: "mutation_2", entityId: "review_anki_0a1b2c3d", payload: { query: `did:${deckId} frage`, front: "<b>card_1</b>" } }] };
+  const manual = "manual_mutation_mabc123_x7k2p9";
+  const undo = { id: `review_undo_${manual}`, createdAt: CREATED_AT, type: "review-undo", entityId: "card_world_capitals_dza", payload: { event: { id: manual, cardId: "card_world_capitals_dza", deckId: "deck_world_capitals_afrika" } } };
   for (const version of [3, 5, 6]) {
     const userId = randomUUID();
     await new Promise<void>((resolve, reject) => {
@@ -969,6 +971,7 @@ test("ein Upgrade baut die Replik neu auf und behält die Outbox mit den IDs als
         request.result.createObjectStore("syncMetadata", { keyPath: "key" }).put({ key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 7 } });
         request.transaction!.objectStore("outbox").put(answer);
         request.transaction!.objectStore("outbox").put(group);
+        request.transaction!.objectStore("outbox").put(undo);
       };
       request.onsuccess = () => { request.result.close(); resolve(); };
       request.onerror = () => reject(request.error);
@@ -984,6 +987,8 @@ test("ein Upgrade baut die Replik neu auf und behält die Outbox mit den IDs als
     assert.deepEqual(await read(STORE.outbox, (store) => store.getAll()), [
       { id: "mutation_1", createdAt: CREATED_AT, mutations: [{ id: "mutation_2", entityId: stableId("review_anki_0a1b2c3d"), payload: { query: `did:${deck} frage`, front: "<b>card_1</b>" } }] },
       { id: `review_${event}`, createdAt: CREATED_AT, type: "review-atomic", entityId: card, payload: { event: { id: event, cardId: card, deckId: deck }, card: { id: card } } },
+      // Values of `extensions.uuid_generate_v5('21dc9fa6-1b4d-4c95-98f3-9523556e3343', <old ID>)` in Postgres.
+      { id: "review_undo_413441c2-748d-507a-ad4a-c19770aa769d", createdAt: CREATED_AT, type: "review-undo", entityId: "337921dd-be76-576f-bb8b-18a4e59c1571", payload: { event: { id: "413441c2-748d-507a-ad4a-c19770aa769d", cardId: "337921dd-be76-576f-bb8b-18a4e59c1571", deckId: "21f8c5a0-d8a2-5c27-9aef-8022245a3415" } } },
     ], "die ungesendeten Änderungen bleiben und verweisen auf die IDs der Migration");
     assert.equal(await read(STORE.cardCatalog, (store) => store.count()), 0);
     assert.equal(await read(STORE.syncMetadata, (store) => store.get("replicaStatus")), undefined, "der Abgleich beginnt bei Cursor 0");
