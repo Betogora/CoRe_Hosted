@@ -1073,6 +1073,24 @@ test("wartende lokale Änderungen bleiben bei Delta-Seiten und beim Zurücksetze
   }
 });
 
+test("eine Kartenzeile aus dem Delta gilt trotz wartender Inhaltsänderung; der lokale Text bleibt", async () => {
+  const repository = await openRepository(workspaceState(1));
+  const graph = (await repository.loadNoteGraph("note-0"))!;
+  const plan = planNoteContentChange(graph, {
+    ...graph.note.content,
+    fields: graph.note.content.fields.map((field) => field.id === "front" ? { ...field, html: "Lokale Frage" } : field),
+  });
+  await repository.saveNoteGraphs([{ previous: graph, next: { note: plan.note, cards: plan.keptCards } }]);
+  const [local] = (await repository.listCatalogPage("deck-idb")).items;
+  await repository.applyCloudCatalogPages([
+    { table: "notes", entities: [noteIndexEntry("note-0", "cloud volltext")], reset: false, cursor: 3 },
+    { table: "cards", entities: [{ ...deltaCard(local), studyRevision: local.studyRevision + 1 }], reset: false, cursor: 3 },
+  ]);
+  const [item] = (await repository.listCatalogPage("deck-idb")).items;
+  assert.deepEqual([item.frontPreview, item.studyRevision], ["Lokale Frage", local.studyRevision + 1]);
+  repository.close();
+});
+
 test("eine fehlgeschlagene Delta-Seite lässt den Cursor stehen, ihre Wiederholung schreibt sie vollständig", async () => {
   const repository = await openRepository(workspaceState(2));
   const [entry] = (await repository.listCatalogPage("deck-idb")).items;

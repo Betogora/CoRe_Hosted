@@ -105,7 +105,6 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
       const noteStore = transaction.objectStore(STORE.noteIndex);
       const catalogStore = transaction.objectStore(STORE.cardCatalog);
       for (const entry of page.entities as NoteIndexEntry[]) {
-        if (pendingNoteIds.has(entry.noteId)) continue;
         if (entry.deletedAt) noteStore.delete(entry.noteId);
         else noteStore.put(entry);
       }
@@ -117,7 +116,8 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
         .map((row) => catalogEntryWithNote(catalogEntry(row), catalogNoteFields(notes[index]))));
       await applyCatalogEntries(rewritten, false);
     } else {
-      const entities = (page.entities as CardCatalogEntry[]).filter((entity) => !pendingCardIds.has(entity.id) && !pendingNoteIds.has(entity.noteId));
+      // A content upload does not stamp its cards again, so a card row skipped here would not return; a pending content keeps only its own fields.
+      const entities = (page.entities as CardCatalogEntry[]).filter((entity) => !pendingCardIds.has(entity.id) && (page.table === "cards" || !pendingNoteIds.has(entity.noteId)));
       const noteIds = [...new Set(entities.filter((entity) => !entity.deletedAt && !incomingNotes.has(entity.noteId)).map((entity) => entity.noteId))];
       const noteStore = transaction.objectStore(STORE.noteIndex);
       const storedNotes = await isEmpty(noteStore) ? [] : await Promise.all(noteIds.map((noteId) => requestResult<NoteIndexEntry | undefined>(noteStore.get(noteId))));
@@ -126,7 +126,7 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
         ? (entity, previous) => {
           const note = incomingNotes.get(entity.noteId) ?? notes.get(entity.noteId);
           const kept = previous?.noteId === entity.noteId ? pickCatalogNoteFields(catalogEntry(previous)) : null;
-          const fields: CatalogNoteFields | null = note && (!kept || (kept.noteRevision ?? 0) <= note.revision) ? catalogNoteFields(note) : kept;
+          const fields: CatalogNoteFields | null = note && (!kept || (!pendingNoteIds.has(entity.noteId) && (kept.noteRevision ?? 0) <= note.revision)) ? catalogNoteFields(note) : kept;
           return fields ? catalogEntryWithNote(entity, fields) : entity;
         }
         // A list page carries the preview only; the full text of the same content revision replaces it.
