@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteLearningDocument, listLearningDocuments, writeLearningDocument } from "./cloudLearningDocuments.ts";
 import { sanitizeCardHtml, stripHtml } from "./htmlSafety.ts";
 import type { Deck } from "./coreTypes.ts";
+import { makeId } from "./coreModel.ts";
 import { buildSortedDeckChildren } from "./deckOrdering.ts";
 
 const identifier = v.pipe(v.string(), v.minLength(1), v.maxLength(200));
@@ -70,11 +71,11 @@ export function readLearningSummary(value: unknown): LearningSummary {
 }
 
 export function createLearningSummary(deckId: string, title: string, settings: SummarySettings, now = new Date().toISOString()): LearningSummary {
-  return readLearningSummary({ version: 1, id: `summary_${crypto.randomUUID()}`, deckId, title: title.trim(), html: "", settings, font: "sans", fontSize: 16, createdAt: now, updatedAt: now });
+  return readLearningSummary({ version: 1, id: makeId(), deckId, title: title.trim(), html: "", settings, font: "sans", fontSize: 16, createdAt: now, updatedAt: now });
 }
 
 export function duplicateLearningSummary(summary: LearningSummary, now = new Date().toISOString(), prefix = "Kopie von"): LearningSummary {
-  return readLearningSummary({ ...summary, id: `summary_${crypto.randomUUID()}`, title: `${prefix} ${summary.title}`.slice(0, 120), createdAt: now, updatedAt: now });
+  return readLearningSummary({ ...summary, id: makeId(), title: `${prefix} ${summary.title}`.slice(0, 120), createdAt: now, updatedAt: now });
 }
 
 export function summaryPlainText(html: string): string {

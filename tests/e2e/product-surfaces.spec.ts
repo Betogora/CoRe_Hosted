@@ -4,6 +4,7 @@ import { readActiveAccountState, resetToFreshLocalState, shareFreshLocalState, s
 import { openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem, shellBackButton, switchColorScheme } from "./support/navigationMenu.ts";
 import { matrixThemes, matrixViewports } from "./support/visualMatrix.ts";
+import { stableId } from "../../src/coreModel.ts";
 
 function mainMenu(page: Page) {
   return page.getByRole("navigation", { name: /Hauptmenü|Mobile Hauptnavigation/ }).filter({ visible: true });
@@ -372,9 +373,9 @@ test("general and learning settings each save their sections together through on
 test("deck expansion responds immediately and preserves the complete profile across reload and an isolated browser context", async ({ page, browser }) => {
   await resetToFreshLocalState(page, { path: "/lernen" });
   const before = (await readActiveAccountState(page)).profile;
-  const rootRow = page.getByTestId("learn-deck-row-deck_world_capitals");
+  const rootRow = page.getByTestId(`learn-deck-row-${stableId("deck_world_capitals")}`);
   const toggle = rootRow.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte (?:anzeigen|ausblenden)/ });
-  const child = page.getByTestId("learn-deck-row-deck_world_capitals_afrika");
+  const child = page.getByTestId(`learn-deck-row-${stableId("deck_world_capitals_afrika")}`);
 
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(child).toBeVisible();
@@ -427,11 +428,11 @@ test("pinned decks on Heute stay in the profile and unpin only after confirmatio
   await expect(widget.getByRole("heading", { name: "Oft gelernte Stapel", exact: true })).toBeVisible();
   await widget.getByRole("combobox", { name: "Stapel anpinnen" }).click();
   await page.getByRole("option", { name: "Welt-Hauptstädte / Afrika", exact: true }).click();
-  const pinned = widget.getByTestId("pinned-deck-deck_world_capitals_afrika");
+  const pinned = widget.getByTestId(`pinned-deck-${stableId("deck_world_capitals_afrika")}`);
   await expect(pinned).toBeVisible();
-  await expect(widget.locator("li").first()).toHaveAttribute("data-testid", "pinned-deck-deck_world_capitals_afrika");
+  await expect(widget.locator("li").first()).toHaveAttribute("data-testid", `pinned-deck-${stableId("deck_world_capitals_afrika")}`);
   await expect(widget.getByRole("heading", { name: "Angepinnte Stapel", exact: true })).toBeVisible();
-  await expect.poll(async () => (await readActiveAccountState(page)).profile.uiPreferences.dashboardPinnedDeckIds).toEqual(["deck_world_capitals_afrika"]);
+  await expect.poll(async () => (await readActiveAccountState(page)).profile.uiPreferences.dashboardPinnedDeckIds).toEqual([stableId("deck_world_capitals_afrika")]);
 
   await page.reload();
   await expect(pinned).toBeVisible();
@@ -459,7 +460,7 @@ test("a pin on this device keeps a newer setting from another device and shows i
   await expect.poll(async () => {
     const { data } = await client.from("profiles").select("scheduler_preferences,ui_preferences").eq("id", userId).single();
     return [(data?.scheduler_preferences as { dayStartHour?: number } | undefined)?.dayStartHour, (data?.ui_preferences as { dashboardPinnedDeckIds?: string[] } | undefined)?.dashboardPinnedDeckIds];
-  }, { timeout: 20_000 }).toEqual([5, ["deck_world_capitals_afrika"]]);
+  }, { timeout: 20_000 }).toEqual([5, [stableId("deck_world_capitals_afrika")]]);
   await expect.poll(async () => (await readActiveAccountState(page)).profile.schedulerPreferences.dayStartHour, { timeout: 20_000 }).toBe(5);
 });
 

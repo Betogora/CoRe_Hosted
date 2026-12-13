@@ -8,13 +8,14 @@ import { loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 import { deckSettingsDialog, openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";
 import { matrixViewports, visualOutput } from "./support/visualMatrix.ts";
+import { stableId } from "../../src/coreModel.ts";
 
 const PDF_SELECTION_FIXTURE = fileURLToPath(new URL("../fixtures/pdf-selection.pdf", import.meta.url));
 
 const DECK_IDS = {
-  root: "deck_world_capitals",
-  africa: "deck_world_capitals_afrika",
-  europe: "deck_world_capitals_europa",
+  root: stableId("deck_world_capitals"),
+  africa: stableId("deck_world_capitals_afrika"),
+  europe: stableId("deck_world_capitals_europa"),
 };
 
 async function readAppState(page: any) {
@@ -887,7 +888,7 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
   await page.getByTestId("card-detail-dialog").getByRole("tab", { name: "Varianten", exact: true }).click();
   const variantTools = page.getByTestId("card-variant-tools");
   await expect(variantTools).toBeVisible();
-  const variantsBefore = (await storedCard(page, DECK_IDS.africa, "card_world_capitals_civ"))?.variants?.length ?? 0;
+  const variantsBefore = (await storedCard(page, DECK_IDS.africa, stableId("card_world_capitals_civ")))?.variants?.length ?? 0;
   await page.route("**/api/ai/card-variant", (route: any) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -899,8 +900,8 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
     }),
   }));
   await page.getByRole("button", { name: "Variante generieren" }).click();
-  await expect.poll(async () => (await storedCard(page, DECK_IDS.africa, "card_world_capitals_civ"))?.variants?.length ?? 0).toBe(variantsBefore + 1);
-  await expect.poll(async () => (await storedCard(page, DECK_IDS.africa, "card_world_capitals_civ"))?.variants
+  await expect.poll(async () => (await storedCard(page, DECK_IDS.africa, stableId("card_world_capitals_civ")))?.variants?.length ?? 0).toBe(variantsBefore + 1);
+  await expect.poll(async () => (await storedCard(page, DECK_IDS.africa, stableId("card_world_capitals_civ")))?.variants
     ?.find((variant: { front: string }) => variant.front === "Welche Stadt ist der Regierungssitz von Côte d'Ivoire?")?.back).toBe("Yamoussoukro");
 
   await page.getByRole("button", { name: "Detailansicht schließen" }).click();
@@ -955,8 +956,8 @@ test("card rescheduling preserves scheduler state and keeps version history out 
   await page.getByRole("switch", { name: "Aussetzen", exact: true }).click();
   await expect(page.getByRole("switch", { name: "Aussetzen", exact: true })).toBeChecked();
   await expect(page.locator('[data-toast-region="true"]')).toContainText("Karte ausgesetzt.");
-  await expect.poll(async () => (await storedCard(page, DECK_IDS.africa, "card_world_capitals_civ"))?.status).toBe("suspended");
-  const before = await storedCard(page, DECK_IDS.africa, "card_world_capitals_civ");
+  await expect.poll(async () => (await storedCard(page, DECK_IDS.africa, stableId("card_world_capitals_civ")))?.status).toBe("suspended");
+  const before = await storedCard(page, DECK_IDS.africa, stableId("card_world_capitals_civ"));
   const reviewEventsBefore = (await readAppState(page)).decks
     .find((deck: { id: string }) => deck.id === DECK_IDS.africa).reviewEvents.length;
 
@@ -979,7 +980,7 @@ test("card rescheduling preserves scheduler state and keeps version history out 
   await expect(toast).toContainText(`Nächste Fälligkeit auf ${selectedDay}.${selectedMonth}.${selectedYear} gelegt.`);
   await expect(toast.getByRole("button", { name: "Rückgängig" })).toBeVisible();
 
-  const scheduled = await storedCard(page, DECK_IDS.africa, "card_world_capitals_civ");
+  const scheduled = await storedCard(page, DECK_IDS.africa, stableId("card_world_capitals_civ"));
   expect(scheduled.study.dueAt).not.toBe(before.study.dueAt);
   expect({ ...scheduled.study, dueAt: before.study.dueAt }).toEqual(before.study);
   expect(scheduled.studyRevision).toBe(before.studyRevision + 1);
@@ -1000,7 +1001,7 @@ test("card rescheduling preserves scheduler state and keeps version history out 
 
 test("a card moved out of the opened deck, moved back and duplicated stays reachable with its copy", async ({ page }: any) => {
   await resetToFreshLocalState(page, { path: `/kartenstapel?deck=${DECK_IDS.europe}&content=1&tab=cards` });
-  const row = page.getByTestId("deck-card-card_world_capitals_alb");
+  const row = page.getByTestId(`deck-card-${stableId("card_world_capitals_alb")}`);
   await row.click();
   const editor = page.getByTestId("card-detail-dialog");
   await editor.getByRole("button", { name: "Verschieben", exact: true }).click();
@@ -1015,13 +1016,13 @@ test("a card moved out of the opened deck, moved back and duplicated stays reach
   await expect(toast).toContainText("Karte nach „Asien“ verschoben.");
   await toast.getByRole("button", { name: "Rückgängig" }).click();
   await expect(editor.getByTestId("card-deck").getByText("Europa", { exact: true })).toBeVisible();
-  await expect.poll(async () => Boolean(await storedCard(page, DECK_IDS.europe, "card_world_capitals_alb"))).toBe(true);
+  await expect.poll(async () => Boolean(await storedCard(page, DECK_IDS.europe, stableId("card_world_capitals_alb")))).toBe(true);
 
   await editor.getByRole("button", { name: "Duplizieren", exact: true }).click();
   await expect(toast).toContainText("Kopie unter der Karte angelegt.");
   await expect(editor.getByRole("heading", { level: 2 })).toHaveText("Was ist die Hauptstadt von Albanien?");
   const europe = (await readAppState(page)).decks.find((deck: { id: string }) => deck.id === DECK_IDS.europe);
-  const copy = europe.cards.find((card: any) => card.id !== "card_world_capitals_alb" && frontHtml(card)?.includes("Albanien") && frontHtml(card)?.includes("(Kopie)"));
+  const copy = europe.cards.find((card: any) => card.id !== stableId("card_world_capitals_alb") && frontHtml(card)?.includes("Albanien") && frontHtml(card)?.includes("(Kopie)"));
   expect(copy).toBeTruthy();
   await expect(page.getByTestId(`deck-card-${copy.id}`)).toBeAttached();
 });

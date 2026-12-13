@@ -5,6 +5,7 @@ import { createCoreRepository } from "../../src/coreRepository.ts";
 import { readActiveAccountState } from "./support/appState.ts";
 import { loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 import { seedAccountState } from "../support/seedAccountState.ts";
+import { stableId } from "../../src/coreModel.ts";
 
 const SMALL_APKG_FIXTURE = fileURLToPath(new URL("../../fixtures/apkg/matrix/standard-legacy2.apkg", import.meta.url));
 
@@ -296,6 +297,6 @@ test("Demo-Daten werden erst nach dem ausdrücklichen Klick angelegt", async ({ 
   await page.getByRole("button", { name: /Demo ausprobieren/ }).click();
 
   await expect(page).toHaveURL(/\/lernen$/, { timeout: 30_000 });
-  await expect(page.getByTestId("learn-deck-row-deck_world_capitals")).toContainText("Welt-Hauptstädte");
+  await expect(page.getByTestId(`learn-deck-row-${stableId("deck_world_capitals")}`)).toContainText("Welt-Hauptstädte");
   expect((await readActiveAccountState(page)).decks).toHaveLength(8);
 });

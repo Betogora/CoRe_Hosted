@@ -1,4 +1,4 @@
-import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState } from "../coreModel.ts";
+import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, stableId } from "../coreModel.ts";
 import { getDurabilityDays, getMaturityBand, simulateRatingOutcome } from "../scheduler.ts";
 import worldCapitalsSource from "../../library/world-capitals/world-capitals.source.json" with { type: "json" };
 import type { Card, Deck, DeckAppearance, Note, ReviewEvent, ReviewRating, ReviewState } from "../coreTypes.ts";
@@ -21,7 +21,7 @@ function createWorldCapitalsFixture(source: typeof worldCapitalsSource) {
       continentsById.set(item.continentId, {
         id: item.continentId,
         label: item.continent,
-        deckId: `deck_world_capitals_${item.continentId}`,
+        deckId: stableId(`deck_world_capitals_${item.continentId}`),
         cards: [],
       });
     }
@@ -32,7 +32,7 @@ function createWorldCapitalsFixture(source: typeof worldCapitalsSource) {
   return {
     metadata: source.metadata,
     rootDeck: {
-      id: "deck_world_capitals",
+      id: stableId("deck_world_capitals"),
       name: source.metadata.title,
     },
     continents: [...continentsById.values()],
@@ -188,7 +188,7 @@ function createHistoryEvent({ deckId, card, eventIndex, rating, reviewedAt, prev
 }): ReviewEvent {
   const snapshot = (state: ReviewState) => ({ card: { state: state.state, dueAt: state.dueAt, intervalDays: state.intervalDays, stability: state.stability, difficulty: state.difficulty, reps: state.reps, lapses: state.lapses } });
   return {
-    id: `review_world_capitals_${card.id.replace(/^card_world_capitals_/, "")}_${String(eventIndex + 1).padStart(2, "0")}`,
+    id: stableId(`review_world_capitals_${card.id}_${eventIndex + 1}`),
     userId: "local-user",
     deckId,
     cardId: card.id,
@@ -272,12 +272,12 @@ function createCapitalNote(deckId: string, item: WorldCapitalItem) {
   });
   const note: Note = {
     ...created.note,
-    id: item.id.replace(/^card_/, "note_"),
+    id: stableId(item.id.replace(/^card_/, "note_")),
     source: "anki-apkg",
     ankiGuid: String(item.ankiNoteId),
     importedContentRevision: 1,
   };
-  const card: Card = { ...created.cards[0], id: item.id, noteId: note.id, ankiCardId: String(item.ankiCardId) };
+  const card: Card = { ...created.cards[0], id: stableId(item.id), noteId: note.id, ankiCardId: String(item.ankiCardId) };
   return { note, card };
 }
 

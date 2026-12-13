@@ -1,16 +1,16 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { createCoreDeck } from "../../src/coreModel.ts";
+import { createCoreDeck, stableId } from "../../src/coreModel.ts";
 import { readActiveAccountState, resetToFreshLocalState, shareFreshLocalState } from "./support/appState.ts";
 import { deckSettingsDialog, openSettingsArea } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";
 import { visualOutput } from "./support/visualMatrix.ts";
 
 const DECK_IDS = {
-  root: "deck_world_capitals",
-  africa: "deck_world_capitals_afrika",
-  antarctica: "deck_world_capitals_antarktis",
-  europe: "deck_world_capitals_europa",
-  southAmerica: "deck_world_capitals_suedamerika",
+  root: stableId("deck_world_capitals"),
+  africa: stableId("deck_world_capitals_afrika"),
+  antarctica: stableId("deck_world_capitals_antarktis"),
+  europe: stableId("deck_world_capitals_europa"),
+  southAmerica: stableId("deck_world_capitals_suedamerika"),
 };
 
 const DEEP_DECK_IDS = {

@@ -72,7 +72,7 @@ test("Erstellung validiert und bereinigt den Inhalt einmal für alle Karten", ()
   assert.deepEqual(keys(cards), ["forward", "reverse"]);
   assert.equal(new Set(cards.map((card) => card.id)).size, 2);
   for (const card of cards) {
-    assert.match(card.id, /^card_/);
+    assert.match(card.id, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     assert.equal(card.noteId, note.id);
     assert.equal(card.deckId, "deck-a");
     assert.equal(card.ankiCardId, null);

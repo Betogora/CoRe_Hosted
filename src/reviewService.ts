@@ -516,7 +516,7 @@ function isLeechLapse(lapses: number, threshold: number): boolean {
 
 function createReviewEvent({ deck, card, variant, rating, responseTimeMs, now, previousState, nextState, flags }: CreateReviewEventInput): ReviewEvent {
   return {
-    id: makeId("review"),
+    id: makeId(),
     userId: "local-user",
     deckId: deck.id,
     cardId: card.id,
