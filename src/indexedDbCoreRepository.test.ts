@@ -4,7 +4,7 @@ import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { createInProcessImportGraph, type ImportCommitGraph, type ImportGraphChunk } from "./apkgImport.ts";
 import { REVIEW_PERSIST_MEASURE } from "./appPerformance.ts";
-import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planNoteContentChange, planNoteDeletion, planNoteRestore } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planNoteContentChange, planNoteDeletion, planNoteRestore, stableId } from "./coreModel.ts";
 import type { Card, Deck, Note } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
@@ -952,10 +952,14 @@ test("die Suche folgt Katalogänderungen nach ihrem ersten Aufbau", async () => 
   repository.close();
 });
 
-test("ein Upgrade auf Version 6 baut die Replik neu auf und behält die Outbox", async () => {
-  for (const version of [3, 5]) {
+test("ein Upgrade baut die Replik neu auf und behält die Outbox mit den IDs als UUID", async () => {
+  const eventId = "review_0a1b2c3d-1111-4222-8333-444455556666";
+  const cardId = "card_0a1b2c3d-1111-4222-8333-444455556666";
+  const deckId = "deck_0a1b2c3d-1111-4222-8333-444455556666";
+  const answer = { id: `review_${eventId}`, createdAt: CREATED_AT, type: "review-atomic", entityId: cardId, payload: { event: { id: eventId, cardId, deckId }, card: { id: cardId } } };
+  const group = { id: "mutation_1", createdAt: CREATED_AT, mutations: [{ id: "mutation_2", entityId: "review_anki_0a1b2c3d", payload: { query: `did:${deckId} frage`, front: "<b>card_1</b>" } }] };
+  for (const version of [3, 5, 6]) {
     const userId = randomUUID();
-    const mutation = { id: "mutation-1", createdAt: CREATED_AT, table: "cards", entityId: "card-1" };
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, version);
       request.onupgradeneeded = () => {
@@ -963,7 +967,8 @@ test("ein Upgrade auf Version 6 baut die Replik neu auf und behält die Outbox",
         request.result.createObjectStore("noteSearch", { keyPath: "noteId" }).put({ noteId: "note-1", searchText: "alt", searchFields: [] });
         request.result.createObjectStore("cardCatalog", { keyPath: "id" }).put({ id: "card-1", deckId: "deck-1", sortText: "alt" });
         request.result.createObjectStore("syncMetadata", { keyPath: "key" }).put({ key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 7 } });
-        request.transaction!.objectStore("outbox").put(mutation);
+        request.transaction!.objectStore("outbox").put(answer);
+        request.transaction!.objectStore("outbox").put(group);
       };
       request.onsuccess = () => { request.result.close(); resolve(); };
       request.onerror = () => reject(request.error);
@@ -975,7 +980,11 @@ test("ein Upgrade auf Version 6 baut die Replik neu auf und behält die Outbox",
       const result = request(database.transaction(store).objectStore(store));
       result.onsuccess = () => resolve(result.result);
     });
-    assert.deepEqual(await read(STORE.outbox, (store) => store.getAll()), [mutation], "die ungesendeten Änderungen bleiben");
+    const [event, card, deck] = [stableId(eventId), stableId(cardId), stableId(deckId)];
+    assert.deepEqual(await read(STORE.outbox, (store) => store.getAll()), [
+      { id: "mutation_1", createdAt: CREATED_AT, mutations: [{ id: "mutation_2", entityId: stableId("review_anki_0a1b2c3d"), payload: { query: `did:${deck} frage`, front: "<b>card_1</b>" } }] },
+      { id: `review_${event}`, createdAt: CREATED_AT, type: "review-atomic", entityId: card, payload: { event: { id: event, cardId: card, deckId: deck }, card: { id: card } } },
+    ], "die ungesendeten Änderungen bleiben und verweisen auf die IDs der Migration");
     assert.equal(await read(STORE.cardCatalog, (store) => store.count()), 0);
     assert.equal(await read(STORE.syncMetadata, (store) => store.get("replicaStatus")), undefined, "der Abgleich beginnt bei Cursor 0");
     database.close();

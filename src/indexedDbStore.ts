@@ -1,4 +1,4 @@
-import type { NoteTextIndex } from "./coreModel.ts";
+import { stableId, type NoteTextIndex } from "./coreModel.ts";
 import type { Card, CardVariant, Deck, Note, ReviewEvent } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import type { InterruptedImport } from "./creationWorkflow.ts";
@@ -15,7 +15,7 @@ import {
   type ReplicaStatus,
 } from "./workspaceReplica.ts";
 
-const DATABASE_VERSION = 6;
+const DATABASE_VERSION = 7;
 
 const DATABASE_PREFIX = "core.workspace.entities.v5.";
 
@@ -103,18 +103,45 @@ export function iterateCursor<T>(request: IDBRequest<IDBCursorWithValue | null>,
   });
 }
 
+const PREFIXED_ID = /(?:deck|note|card|variant|review|note_type_source|summary|quiz|device)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const NAMED_ID = /^(?:review_anki_[0-9a-f]{8}|(?:deck|note|card)_world_capitals(?:_[a-z0-9_]+)?)$/;
+
+function withUuids(value: unknown): unknown {
+  if (typeof value === "string") return NAMED_ID.test(value) ? stableId(value) : value.replace(PREFIXED_ID, (id) => stableId(id));
+  if (Array.isArray(value)) return value.map(withUuids);
+  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, withUuids(entry)]));
+  }
+  return value;
+}
+
+// The account's IDs became UUIDs derived from the old texts (migration `20261213120000_ids_als_uuid.sql`); unsent
+// changes, including their keys such as `review_<event>`, follow the same mapping. Rows are read before any write,
+// because a rewritten key like `review_<uuid>` matches the pattern again.
+function rewriteTextIds(outbox: IDBObjectStore) {
+  const request = outbox.getAll();
+  request.onsuccess = () => {
+    for (const before of request.result as { id: string }[]) {
+      const row = withUuids(before) as { id: string };
+      if (row.id !== before.id) outbox.delete(before.id);
+      outbox.put(row);
+    }
+  };
+}
+
 export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDb.open(`${DATABASE_PREFIX}${userId}`, DATABASE_VERSION);
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = (event) => {
       const database = request.result;
-      // Version 6 joins cards and contents itself. Older replicas start over from cursor 0 like a new device; only
-      // the outbox with the unsent changes stays.
+      // Older replicas start over from cursor 0 like a new device; only the outbox with the unsent changes stays.
       for (const name of [...database.objectStoreNames]) {
         if (name !== STORE.outbox) database.deleteObjectStore(name);
       }
       if (!database.objectStoreNames.contains(STORE.outbox)) {
         database.createObjectStore(STORE.outbox, { keyPath: "id" }).createIndex("createdAt", ["createdAt", "id"], { unique: false });
+      } else if (event.oldVersion < 7) {
+        rewriteTextIds(request.transaction!.objectStore(STORE.outbox));
       }
       database.createObjectStore(STORE.noteIndex, { keyPath: "noteId" });
       database.createObjectStore(STORE.meta, { keyPath: "key" });
