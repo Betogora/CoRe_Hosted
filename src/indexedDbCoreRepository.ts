@@ -1,4 +1,4 @@
-import { createDefaultDeckSettings, rescheduleCard, resetCardStudy, restoreCardStudy, setCardLeech } from "./coreModel.ts";
+import { createDefaultDeckSettings, makeId, rescheduleCard, resetCardStudy, restoreCardStudy, setCardLeech } from "./coreModel.ts";
 import { normalizeWorkspaceState } from "./coreRepository.ts";
 import type {
   Card,
@@ -15,7 +15,7 @@ import type { CloudCatalogPage, CloudEntityPage } from "./cloudRepository.ts";
 import type { ReviewAnswerResult } from "./reviewService.ts";
 import type { ImportCommitGraph, NoteTypeSource } from "./apkgImport.ts";
 import { getLearningDayKey, getLearningDayRange } from "./learningDay.ts";
-import { insertEntityMutation, planEntityMutations } from "./syncMutationPlanner.ts";
+import { insertEntityMutation, planEntityMutations, tombstoneMutation } from "./syncMutationPlanner.ts";
 import { MANUAL_BURY_KIND, MANUAL_UNBURY_KIND } from "./siblingBurying.ts";
 import { createTagDirectoryBuilder } from "./tagDirectory.ts";
 import type { StatisticsSelection } from "./statisticsModel.ts";
@@ -42,6 +42,7 @@ import {
   requestResult,
   transactionDone,
   iterateCursor,
+  deleteCursor,
   openDatabase,
   cardRecord,
   variantRecord,
@@ -102,7 +103,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
   const startupTransaction = database.transaction([STORE.outbox, STORE.syncMetadata], "readonly");
   const startupSyncMetadata = startupTransaction.objectStore(STORE.syncMetadata);
   const [outboxRows, reviewHourCountRow, reviewDayCountRow, syncConflictCardIdRow, replicaStatusRow, studyOverviewRow] = await Promise.all([
-    requestResult<StoredOutboxRow[]>(startupTransaction.objectStore(STORE.outbox).getAll()),
+    requestResult<StoredOutboxRow[]>(startupTransaction.objectStore(STORE.outbox).index("createdAt").getAll()),
     requestResult<{ value?: Record<string, number> } | undefined>(startupSyncMetadata.get("reviewHourCounts")),
     requestResult<{ value?: StoredReviewDayCounts } | undefined>(startupSyncMetadata.get("reviewDayCounts")),
     requestResult<{ value?: string[] } | undefined>(startupSyncMetadata.get("syncConflictCardIds")),
@@ -191,7 +192,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
         const card = change(previous);
         if (card === previous) return [];
         const event: ReviewEvent = {
-          id: `manual_${mutationId()}`,
+          id: makeId(),
           userId,
           deckId: card.deckId,
           cardId: card.id,
@@ -332,14 +333,8 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     },
     async completeCatalogReconciliation(serverCatalogCursor = replicaStatus.catalogCursor) {
       await writeChain;
-      const transaction = database.transaction([STORE.cardCatalog, STORE.noteSearch], "readonly");
-      const [catalogRows, searchTexts] = await Promise.all([
-        requestResult(transaction.objectStore(STORE.cardCatalog).count()),
-        requestResult(transaction.objectStore(STORE.noteSearch).count()),
-      ]);
       return persistReplicaStatus({
         catalogCompleteness: "complete",
-        searchTextsReady: catalogRows === 0 || searchTexts > 0,
         catalogCursor: Math.max(replicaStatus.catalogCursor, serverCatalogCursor),
         catalogServerCursor: Math.max(replicaStatus.catalogServerCursor, serverCatalogCursor),
       });
@@ -436,7 +431,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
         shellDecks: shell!.decks,
         async stage(inputs, overviewChanges, referenceAt) {
           staged = stageMutations(inputs);
-          return { replacedRows: staged.releaseReplaced(), groupId: staged.groupId, keptInsertIds: staged.keptInsertIds, studyOverview: studyOverview.shiftStudyOverview(overviewChanges, referenceAt) };
+          return { replacedRows: staged.releaseReplaced(), groupId: staged.groupId, inheritedBaseRevisions: staged.inheritedBaseRevisions, studyOverview: studyOverview.shiftStudyOverview(overviewChanges, referenceAt) };
         },
         async release(written) {
           if (!written) staged?.restoreReplaced();
@@ -485,13 +480,13 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
         throw new Error("Der unvollständige Import kann lokal nicht mehr vollständig rekonstruiert werden.");
       }
       const inputs = [
-        ...noteTypeSources.map((source) => insertEntityMutation("note_type_sources", source)),
-        ...(decks as WorkspaceDeckSummary[]).map((deck) => insertEntityMutation("decks", deck)),
-        ...(notes as Note[]).map((note) => insertEntityMutation("notes", note)),
-        ...noteSources.filter(Boolean).map((source) => insertEntityMutation("note_sources", source, source.noteId)),
-        ...(cards as Card[]).map((card) => insertEntityMutation("cards", cardRecord(card))),
-        ...(cards as Card[]).flatMap((card) => card.variants.map((variant) => insertEntityMutation("card_variants", variant))),
-        ...(reviews as ReviewEvent[]).map((review) => insertEntityMutation("review_events", review)),
+        ...noteTypeSources.map((source) => insertEntityMutation("note_type_sources", source.id)),
+        ...(decks as WorkspaceDeckSummary[]).map((deck) => insertEntityMutation("decks", deck.id)),
+        ...(notes as Note[]).map((note) => insertEntityMutation("notes", note.id)),
+        ...noteSources.filter(Boolean).map((source) => insertEntityMutation("note_sources", source.noteId)),
+        ...(cards as Card[]).map((card) => insertEntityMutation("cards", card.id)),
+        ...(cards as Card[]).flatMap((card) => card.variants.map((variant) => insertEntityMutation("card_variants", variant.id))),
+        ...(reviews as ReviewEvent[]).map((review) => insertEntityMutation("review_events", review.id)),
       ];
       const batch = stageMutations(inputs);
       const write = database.transaction(STORE.outbox, "readwrite");
@@ -535,7 +530,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
       const transaction = database.transaction(stores, "readwrite");
       transaction.objectStore(storeName).delete(target.entityId);
       if (target.table === "cards") {
-        for (const key of await requestResult<IDBValidKey[]>(transaction.objectStore(STORE.variants).index("cardId").getAllKeys(target.entityId))) transaction.objectStore(STORE.variants).delete(key);
+        for (const key of await requestResult<IDBValidKey[]>(transaction.objectStore(STORE.variants).index("cardId").getAllKeys(target.entityId))) if (!pendingEntityMutation("card_variants", String(key))) transaction.objectStore(STORE.variants).delete(key);
         const residency = await requestResult<CardBodyResidencyRecord | undefined>(transaction.objectStore(STORE.bodyResidency).get(target.entityId));
         if (residency) transaction.objectStore(STORE.bodyResidency).put({ ...residency, state: "catalog-only" });
       }
@@ -579,20 +574,17 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
       const deletedDecks = shell!.decks.filter((deck) => deletedIds.has(deck.id));
       if (!deletedDecks.length) return { deletedDeckIds: [] as string[], deletedDecks, nextSelectedDeckId: shell!.decks[0]?.id ?? null };
       const deletedAt = new Date().toISOString();
-      const mutationBatch = stageMutations([{ type: "deck-command", table: "decks", entityId: deckId, payload: { deckId, deletedAt } }]);
+      // An unsent move into the tree lives only in the replica rows deleted here, the cloud has the card elsewhere; one with an unsent answer stays there, as the answer would fail after the deletion.
+      const cardStore = database.transaction(STORE.cards).objectStore(STORE.cards), answered = new Set(outbox.listPending().flatMap((mutation) => mutation.type === "entity-mutation" ? [] : [(mutation.payload as { card?: { id?: string } } | null)?.card?.id]));
+      const movedCards = (await Promise.all(pendingEntityIdsForTable("cards").filter((id) => !answered.has(id)).map((id) => requestResult<StoredCard | undefined>(cardStore.get(id))))).filter((card) => card && deletedIds.has(card.deckId));
+      const mutationBatch = stageMutations([
+        ...movedCards.map((card) => tombstoneMutation("cards", card!, deletedAt)),
+        ...[deckId, ...pendingEntityIdsForTable("decks").filter((id) => id !== deckId && deletedIds.has(id))].map((id) => ({ type: "deck-command", table: "decks", entityId: id, payload: { deckId: id, deletedAt } })),
+      ]);
       shell = { ...shell!, decks: shell!.decks.filter((deck) => !deletedIds.has(deck.id)), updatedAt: deletedAt };
       await enqueueWrite(async () => {
         const stores = [STORE.decks, STORE.cards, STORE.variants, STORE.reviewEvents, STORE.cardCatalog, STORE.bodyResidency, STORE.deckStudySummaries, STORE.offlineDecks, STORE.offlineManifests, STORE.statisticsSnapshots, STORE.outbox, STORE.meta];
         const transaction = database.transaction(stores, "readwrite");
-        const deleteCursor = (request: IDBRequest<IDBCursorWithValue | null>, alsoDelete?: (primaryKey: IDBValidKey) => void) => new Promise<void>((resolve, reject) => {
-          request.onerror = () => reject(request.error ?? new Error("Lokale Stapeldaten konnten nicht entfernt werden."));
-          request.onsuccess = () => {
-            const cursor = request.result;
-            if (!cursor) { resolve(); return; }
-            alsoDelete?.(cursor.primaryKey); cursor.delete();
-            cursor.continue();
-          };
-        });
         const deletions: Promise<void>[] = [];
         for (const id of deletedIds) {
           transaction.objectStore(STORE.decks).delete(id);
@@ -740,10 +732,12 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
         const stored = new Map<string, any>(await Promise.all(relevant.map(async ({ table, row }) => [keyOf(table, row.id), await requestResult<any>(storeFor(table).get(row.id))] as const)));
         for (const { table, row, entity } of relevant) {
           const current = stored.get(keyOf(table, row.id));
-          if (!current) continue;
           const pending = pendingEntityMutation(table, row.id);
           if (pending && (Boolean((pending.payload as any)?.tombstone) !== Boolean(row.deleted_at) || pending.type === "review-undo" && Date.parse(row.updated_at) !== Date.parse((pending.payload as any)?.[table === "cards" ? "card" : "variant"]?.updatedAt))) continue;
-          const next = table === "cards" && entity ? cardRecord({ ...entity, variants: [] }) : {
+          // Rewriting a row and its catalog entry costs a structured clone and the note text; a confirmed insert changes neither.
+          if (!current || !entity && Number(row.revision) === current.revision && (row.deleted_at ?? null) === (current.deletedAt ?? null)) continue;
+          // A card change waiting to be sent is read from this row; a review confirmed meanwhile brings only its study state.
+          const next = table === "cards" && entity ? (pending?.type === "entity-mutation" ? { ...current, study: entity.study, studyRevision: entity.studyRevision } : cardRecord({ ...entity, variants: [] })) : {
             ...current,
             revision: Number(row.revision ?? current.revision ?? 1),
             ...(table === "decks" ? {} : { updatedAt: row.updated_at ?? current.updatedAt }),

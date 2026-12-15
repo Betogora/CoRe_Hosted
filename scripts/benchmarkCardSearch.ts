@@ -30,23 +30,23 @@ const entries: CardCatalogEntry[] = Array.from({ length: cardCount }, (_, index)
     dueAt: new Date(Date.UTC(2026, 10, 1 + random(365))).toISOString(), scheduleState: "review", maturityBand: "young",
     reviewable: random(20) !== 0, marked: random(10) === 0, ankiFlag: random(8), leeched: random(50) === 0, tagKeys: random(3) ? ["anatomie"] : [],
     hasActiveVariants: random(4) === 0, activeVariantCount: 0, activeVariantId: null, bodyRevision: 1, studyRevision: 1, dependencyRevision: 1,
-    syncChangeId: index + 1, deletedAt: null, updatedAt: "2026-11-04T00:00:00.000Z",
+    deletedAt: null,
   };
 });
 
 const queries = ["muskel", "trapezius scaleni", "xyz", "flag:1 nerv", "-tag:anatomie herz", "rückseite:plexus", "is:suspended", "a", "is:duplicate"];
 const sorts: CardTableSort[] = [{ field: "sortField", direction: "asc" }, { field: "nextStudyDate", direction: "desc" }];
 const index = createCatalogSearchIndex();
-index.replaceAll(entries);
+for (const entry of entries) index.put(entry);
 
-const time = (run: () => void) => {
+const time = async (run: () => Promise<unknown>) => {
   const started = performance.now();
-  run();
+  await run();
   return performance.now() - started;
 };
 const percentile = (values: number[], share: number) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * share))];
 
-const firstSearch = time(() => index.search("muskel", sorts[0]));
+const firstSearch = await time(() => index.search("muskel", sorts[0]));
 const durations: number[] = [];
 const afterPut: number[] = [];
 for (let run = 0; run < runs; run += 1) {
@@ -54,7 +54,7 @@ for (let run = 0; run < runs; run += 1) {
   index.put({ ...entries[run], sortText: `${entries[run].sortText} ${run}` });
   for (const sort of sorts) {
     for (const [position, query] of queries.entries()) {
-      const duration = time(() => index.search(query, sort));
+      const duration = await time(() => index.search(query, sort));
       durations.push(duration);
       if (position === 0) afterPut.push(duration);
     }

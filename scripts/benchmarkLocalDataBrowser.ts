@@ -50,7 +50,7 @@ const elapsed = async (run: () => Promise<unknown>) => {
   return performance.now() - started;
 };
 
-/** The local share of a first sync: every catalog row and search text of the account, page by page. */
+/** The local share of a first sync: every card and content of the account, page by page. */
 async function measureCatalogPull(state: WorkspaceState) {
   const notes = new Map(state.notes.map((note) => [note.id, note]));
   const cards = state.decks.flatMap((deck) => deck.cards);
@@ -62,23 +62,28 @@ async function measureCatalogPull(state: WorkspaceState) {
       const cursor = start + slice.length;
       const pages: CloudCatalogPage[] = [
         {
-          table: "card_catalog",
-          reset: start === 0,
-          cursor,
-          // Cloud rows carry every catalog field, but only the preview as search text (validateCardCatalogRows).
-          entities: slice.map((card) => {
-            const { searchFields: _searchFields, ...entry } = catalogEntryFromCard(card, notes.get(card.noteId)!);
-            return { ...entry, normalizedSearchText: entry.frontPreview.toLocaleLowerCase("de"), bodyRevision: 1, studyRevision: 1, dependencyRevision: 1, deletedAt: null };
-          }),
-        },
-        {
-          table: "note_search",
+          table: "notes",
           reset: false,
           cursor,
           entities: slice.map((card) => {
-            const entry = catalogEntryFromCard(card, notes.get(card.noteId)!);
-            return { noteId: card.noteId, searchText: entry.normalizedSearchText, searchFields: entry.searchFields ?? [], deletedAt: null };
+            const note = notes.get(card.noteId)!;
+            const entry = catalogEntryFromCard(card, note);
+            return {
+              noteId: note.id, revision: note.revision, contentRevision: note.contentRevision, preview: entry.frontPreview, tagKeys: entry.tagKeys,
+              contentKind: entry.contentKind!, marked: entry.marked, noteTypeId: null, editedAt: note.updatedAt,
+              searchText: entry.normalizedSearchText, searchFields: entry.searchFields ?? [], deletedAt: null,
+            };
           }),
+        },
+        {
+          table: "cards",
+          reset: start === 0,
+          cursor,
+          // Delta rows carry no field of their content (validateCatalogCardRows).
+          entities: slice.map((card) => ({
+            ...catalogEntryFromCard(card, null),
+            frontPreview: "", normalizedSearchText: "", sortText: "", tagKeys: [], bodyRevision: 1, studyRevision: 1, deletedAt: null,
+          })),
         },
       ];
       await repository.applyCloudCatalogPages(pages);

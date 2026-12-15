@@ -27,4 +27,6 @@ test("weichen alle Zeilen gleich von der Schätzung ab, rechnet nur die erste Me
   assert.equal(heights.record("card:2", 28.72, 52), true, "eine abweichende Zeile zählt einzeln");
   assert.equal(heights.assumed("card:2", 28.72), 52);
   assert.equal(heights.record("card:3", 28.72, 0), false, "eine nicht gezeichnete Zeile misst nichts");
+  const keys = ["card:0", "card:1", "card:2", "notice:0"];
+  assert.deepEqual([...rowOffsets(4, heights.heightAt((index) => keys[index], (index) => index === 3 ? 29 : 28.72))], [0, 34, 68, 120, 149], "die Versätze nutzen Kalibrierung, Einzelmessung und Schätzung");
 });

@@ -516,7 +516,7 @@ function isLeechLapse(lapses: number, threshold: number): boolean {
 
 function createReviewEvent({ deck, card, variant, rating, responseTimeMs, now, previousState, nextState, flags }: CreateReviewEventInput): ReviewEvent {
   return {
-    id: makeId("review"),
+    id: makeId(),
     userId: "local-user",
     deckId: deck.id,
     cardId: card.id,
@@ -628,7 +628,7 @@ function createReviewItemViewModel(deck: Deck, selectedCard: Card | null, option
     study: selectedCard.study,
     ratingButtonOptions,
     schedulerInfo: {
-      schedulerVersion: selectedCard.study.extra.schedulerVersion ?? SCHEDULER_VERSION,
+      schedulerVersion: SCHEDULER_VERSION,
       selectedBy: options.selectedBy ?? "due_card",
       queueKind: options.queueKind ?? null,
     },

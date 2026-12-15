@@ -132,7 +132,11 @@ function startLocalSupabase() {
     "start",
     "--exclude",
     "edge-runtime,imgproxy,logflare,postgres-meta,realtime,studio,supavisor,vector",
-  ], { capture: true });
+  ], {
+    capture: true,
+    // `--exclude realtime` still pulls Realtime and runs its schema job on a fresh volume (about 12 s in CI).
+    env: { ...process.env, SUPABASE_REALTIME_ENABLED: "false" },
+  });
 }
 
 function runCatalogE2E() {
@@ -183,6 +187,7 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
   if (!needsSupabase) return;
 
   let supabaseStartAttempted = false;
+  let typeCheck: Promise<void> | undefined;
   try {
     supabaseStartAttempted = true;
     await startLocalSupabase();
@@ -191,7 +196,10 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
 
     if (primaryShard) {
       console.log("Versionierte Supabase-Datenbanktypen prüfen …");
-      await synchronizeDatabaseTypes({ mode: "check" });
+      // `gen types` starts postgres-meta (about 11 s) and only reads the migrated schema, so the RLS suite runs meanwhile.
+      typeCheck = synchronizeDatabaseTypes({ mode: "check" });
+      // Awaited below; without a handler an early rejection would end the process as unhandled.
+      typeCheck.catch(() => {});
     }
 
     const { stdout } = await runSupabase(["status", "--output-format", "json"], {
@@ -224,6 +232,8 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
         env: { ...testEnvironment, CORE_RLS_GATE: runCoreRls ? "core" : "release" },
       });
     }
+
+    await typeCheck;
 
     if (runPerformance) {
       console.log("Production-Build für die kontrollierte Startmessung erzeugen …");
@@ -267,6 +277,8 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
   } finally {
     // CI discards the runner anyway; stopping took about 11 s per job.
     if (supabaseStartAttempted && !process.env.CI) {
+      // After an earlier failure `gen types` may still hold postgres-meta, which would make the stop fail instead.
+      await typeCheck?.catch(() => {});
       console.log("Lokalen Supabase-Stack stoppen …");
       await stopLocalSupabase();
     }

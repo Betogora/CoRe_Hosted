@@ -1,4 +1,4 @@
-import type { NoteTextIndex } from "./coreModel.ts";
+import { stableId, type NoteTextIndex } from "./coreModel.ts";
 import type { Card, CardVariant, Deck, Note, ReviewEvent } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import type { InterruptedImport } from "./creationWorkflow.ts";
@@ -15,7 +15,7 @@ import {
   type ReplicaStatus,
 } from "./workspaceReplica.ts";
 
-const DATABASE_VERSION = 5;
+const DATABASE_VERSION = 8;
 
 const DATABASE_PREFIX = "core.workspace.entities.v5.";
 
@@ -32,11 +32,22 @@ export const STORE = Object.freeze({
   syncMetadata: "syncMetadata",
   deckStudySummaries: "deckStudySummaries",
   cardCatalog: "cardCatalog",
-  noteSearch: "noteSearch",
+  noteIndex: "noteIndex",
   bodyResidency: "bodyResidency",
   offlineDecks: "offlineDecks",
   offlineManifests: "offlineManifests",
   statisticsSnapshots: "statisticsSnapshots",
+});
+
+/** The replica store holding the current values of a cloud table; `note_sources` are keyed by their note. */
+export const ENTITY_STORES: Readonly<Record<string, string>> = Object.freeze({
+  decks: STORE.decks,
+  notes: STORE.notes,
+  cards: STORE.cards,
+  card_variants: STORE.variants,
+  note_type_sources: STORE.noteTypeSources,
+  note_sources: STORE.noteSources,
+  review_events: STORE.reviewEvents,
 });
 
 export const LOCAL_WRITE_CHUNK_SIZE = 250;
@@ -103,43 +114,92 @@ export function iterateCursor<T>(request: IDBRequest<IDBCursorWithValue | null>,
   });
 }
 
-const CATALOG_ORDER_INDEXES = ["deckSort", "deckDue", "deckReviewDue"] as const;
+/** Deletes every row the cursor visits; `alsoDelete` receives each primary key before. */
+export function deleteCursor(request: IDBRequest<IDBCursorWithValue | null>, alsoDelete?: (primaryKey: IDBValidKey) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    request.onerror = () => reject(request.error ?? new Error("Lokale Stapeldaten konnten nicht entfernt werden."));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return resolve();
+      alsoDelete?.(cursor.primaryKey);
+      cursor.delete();
+      cursor.continue();
+    };
+  });
+}
+
+const PREFIXED_ID = /(?:deck|note|card|variant|review|note_type_source|summary|quiz|device)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const NAMED_ID = /^(review_(?:undo_)?)?(review_anki_[0-9a-f]{8}|review_world_capitals_[a-z0-9]+_\d{2}|manual_mutation_[0-9a-z]+_[0-9a-z]+|(?:deck|note|card)_world_capitals(?:_[a-z0-9_]+)?)$/;
+
+function withUuids(value: unknown): unknown {
+  if (typeof value === "string") {
+    const named = NAMED_ID.exec(value);
+    return named ? `${named[1] ?? ""}${stableId(named[2])}` : value.replace(PREFIXED_ID, (id) => stableId(id));
+  }
+  if (Array.isArray(value)) return value.map(withUuids);
+  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, withUuids(entry)]));
+  }
+  return value;
+}
+
+/** Local learning documents of version 1 may still wait for their upload; they follow the outbox's mapping to UUIDs. */
+export function rewriteIdsAsUuids(store: IDBObjectStore) {
+  const request = store.getAll();
+  request.onsuccess = () => {
+    store.clear();
+    for (const record of request.result) store.put(withUuids(record));
+  };
+}
+
+type LegacyEntityMutation = { type: string; table: string | null; payload?: { entity?: any; tombstone?: boolean; deletedAt?: string } };
+
+/**
+ * Up to version 7 an entity mutation carried a copy of its entity. The rebuilt replica takes these copies as its rows, so
+ * the mutation keeps only its reference and still sends the unsent change. Before version 7 the account's IDs were texts;
+ * they became UUIDs derived from these texts (migration `20261213120000_ids_als_uuid.sql`), and unsent changes, keys
+ * such as `review_<event>` included, follow the same mapping. All rows are read before any write, because a rewritten key
+ * like `review_<uuid>` matches the pattern again.
+ */
+function keepOutboxReferences(transaction: IDBTransaction, oldVersion: number) {
+  const outbox = transaction.objectStore(STORE.outbox);
+  const request = outbox.getAll();
+  request.onsuccess = () => {
+    const rows = (request.result as Array<{ id: string; mutations?: LegacyEntityMutation[] }>).map((before) => ({ before, row: (oldVersion < 7 ? withUuids(before) : before) as typeof before }));
+    const mutationsOf = (row: { mutations?: LegacyEntityMutation[] }) => row.mutations ?? [row as unknown as LegacyEntityMutation];
+    const cardDecks = new Map<string, string>();
+    for (const { row } of rows) for (const mutation of mutationsOf(row)) if (mutation.table === "cards" && mutation.payload?.entity) cardDecks.set(mutation.payload.entity.id, mutation.payload.entity.deckId);
+    const reference = (mutation: LegacyEntityMutation) => {
+      const entity = mutation.payload?.entity;
+      if (mutation.type !== "entity-mutation" || !mutation.payload) return mutation;
+      if (mutation.payload.tombstone || entity?.deletedAt) return { ...mutation, payload: { tombstone: true, deletedAt: mutation.payload.deletedAt ?? entity.deletedAt } };
+      const store = ENTITY_STORES[mutation.table ?? ""];
+      if (entity && store) transaction.objectStore(store).put(mutation.table === "card_variants" ? variantRecord(entity, cardDecks.get(entity.cardId) ?? "") : entity);
+      return { ...mutation, payload: {} };
+    };
+    for (const { before, row } of rows) {
+      const next = row.mutations ? { ...row, mutations: row.mutations.map(reference) } : reference(row as unknown as LegacyEntityMutation);
+      if (row.id !== before.id) outbox.delete(before.id);
+      outbox.put(next);
+    }
+  };
+}
 
 export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDb.open(`${DATABASE_PREFIX}${userId}`, DATABASE_VERSION);
     request.onupgradeneeded = (event) => {
       const database = request.result;
-      if (event.oldVersion >= 1) {
-        // Full search texts per content (version 2) and learning history in the catalog (version 3). An existing
-        // replica pulls its whole catalog again from cursor 0: an older client may already have taken the rows the
-        // migration changed and dropped their new columns. Until then searches stay in the cloud.
-        if (event.oldVersion < 2) database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
-        if (event.oldVersion < 3) {
-          const metadata = request.transaction!.objectStore(STORE.syncMetadata);
-          const read = metadata.get("replicaStatus");
-          read.onsuccess = () => {
-            const row = read.result as { key: string; value?: { catalogCompleteness?: string; catalogCursor?: number } } | undefined;
-            if (row?.value) metadata.put({ ...row, value: { ...row.value, catalogCompleteness: "partial", catalogCursor: 0 } });
-          };
-        }
-        const catalog = request.transaction!.objectStore(STORE.cardCatalog);
-        if (event.oldVersion < 4) {
-          // Version 4: every catalog and card write paid for indexes that others already serve: the order by variants
-          // (the search index) and the scan of a deck (the prefix of `deckSort`).
-          catalog.deleteIndex("deckVariants");
-          catalog.deleteIndex("deckScan");
-          request.transaction!.objectStore(STORE.cards).deleteIndex("deckScan");
-        }
-        // Version 5: a unique index reads before every write; the id at the end of each key already keeps them apart.
-        for (const name of CATALOG_ORDER_INDEXES) {
-          const { keyPath } = catalog.index(name);
-          catalog.deleteIndex(name);
-          catalog.createIndex(name, keyPath);
-        }
-        return;
+      // Older replicas start over from cursor 0 like a new device; only the outbox with the unsent changes stays.
+      for (const name of [...database.objectStoreNames]) {
+        if (name !== STORE.outbox) database.deleteObjectStore(name);
       }
-      database.createObjectStore(STORE.noteSearch, { keyPath: "noteId" });
+      if (!database.objectStoreNames.contains(STORE.outbox)) {
+        database.createObjectStore(STORE.outbox, { keyPath: "id" }).createIndex("createdAt", ["createdAt", "id"], { unique: false });
+      } else {
+        keepOutboxReferences(request.transaction!, event.oldVersion);
+      }
+      database.createObjectStore(STORE.noteIndex, { keyPath: "noteId" });
       database.createObjectStore(STORE.meta, { keyPath: "key" });
       database.createObjectStore(STORE.decks, { keyPath: "id" }).createIndex("parentDeckId", "parentDeckId", { unique: false });
       database.createObjectStore(STORE.notes, { keyPath: "id" }).createIndex("ankiGuid", "ankiGuid", { unique: false });
@@ -154,7 +214,6 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       events.createIndex("deckAnswered", ["deckId", "answeredAt", "id"], { unique: false });
       database.createObjectStore(STORE.noteTypeSources, { keyPath: "id" }).createIndex("ankiNotetypeId", "ankiNotetypeId", { unique: false });
       database.createObjectStore(STORE.noteSources, { keyPath: "noteId" });
-      database.createObjectStore(STORE.outbox, { keyPath: "id" }).createIndex("createdAt", ["createdAt", "id"], { unique: false });
       database.createObjectStore(STORE.syncMetadata, { keyPath: "key" });
       const catalog = database.createObjectStore(STORE.cardCatalog, { keyPath: "id" });
       catalog.createIndex("noteId", "noteId", { unique: false });
@@ -371,10 +430,10 @@ export async function clearInterruptedImport(database: IDBDatabase) {
   await transactionDone(transaction);
 }
 
+/** Only for a replica that was never initialized; rows an upgrade kept for unsent changes stay. */
 export function writeState(database: IDBDatabase, state: WorkspaceState): Promise<void> {
   const storeNames = Object.values(STORE).filter((name) => name !== STORE.outbox);
   const transaction = database.transaction(storeNames, "readwrite");
-  for (const storeName of storeNames) transaction.objectStore(storeName).clear();
   const meta = transaction.objectStore(STORE.meta);
   meta.put({ key: "initialized", value: true });
   meta.put({ key: "profile", value: state.profile });
@@ -422,8 +481,6 @@ export function writeState(database: IDBDatabase, state: WorkspaceState): Promis
       catalogCompleteness: state.decks.some((deck) => deck.cards.length > 0) ? "complete" : "empty",
       catalogCursor: 0,
       catalogServerCursor: 0,
-      // Catalog rows written from local contents carry their full text.
-      searchTextsReady: true,
     } satisfies ReplicaStatus,
   });
   return transactionDone(transaction);

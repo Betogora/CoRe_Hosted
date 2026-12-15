@@ -100,7 +100,7 @@ async function translateInProcess(file: Blob & { name: string }, onStep: (step: 
 }
 
 function translateInWorker(file: File, onStep: (step: string) => void, signal?: AbortSignal): Promise<{ descriptor: ApkgPreviewDescriptor; commitGraph: ImportCommitGraph }> {
-  const requestId = makeId("apkg-worker");
+  const requestId = makeId();
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./apkgImportWorker.ts", import.meta.url), { type: "module" });
     const send = (request: Unversioned<ApkgWorkerRequest>) => worker.postMessage({ ...request, version: APKG_WORKER_PROTOCOL_VERSION });

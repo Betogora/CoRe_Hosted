@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { deleteLearningDocument, listLearningDocuments, writeLearningDocument } from "./cloudLearningDocuments.ts";
+import { rewriteIdsAsUuids } from "./indexedDbStore.ts";
 import type { LearningContentAccount } from "./learningSummaries.ts";
 import { readQuiz, type Quiz, type QuizAttempt } from "./quiz.ts";
 
@@ -12,8 +13,11 @@ async function withQuizStore<T>(userId: string, mode: IDBTransactionMode, run: (
   if (!v.safeParse(v.pipe(v.string(), v.minLength(1), v.maxLength(200)), userId).success) throw new Error("Zum Speichern ist ein aktives Konto erforderlich.");
   if (typeof indexedDB === "undefined") throw new Error("Der lokale Speicher für Quizze ist nicht verfügbar.");
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(`core.learningQuizzes.v1.${encodeURIComponent(userId)}`, 1);
-    request.onupgradeneeded = () => { request.result.createObjectStore("quizzes", { keyPath: "id" }).createIndex("deckId", "deckId"); };
+    const request = indexedDB.open(`core.learningQuizzes.v1.${encodeURIComponent(userId)}`, 2);
+    request.onupgradeneeded = (event) => {
+      if (event.oldVersion) return rewriteIdsAsUuids(request.transaction!.objectStore("quizzes"));
+      request.result.createObjectStore("quizzes", { keyPath: "id" }).createIndex("deckId", "deckId");
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(new Error("Der lokale Speicher für Quizze konnte nicht geöffnet werden."));
     request.onblocked = () => reject(new Error("Der lokale Speicher ist blockiert. Schließe andere CoRe-Tabs und versuche es erneut."));

@@ -226,10 +226,15 @@ test("[Vertrag: Kartenverwaltung] Stapel, Sortierung und ungespeicherte Änderun
   await expect(page.getByTestId(`deck-card-${CARD_IDS.b2}`)).toBeVisible();
 
   const dueHeader = page.getByRole("columnheader", { name: /Fälligkeit/ });
+  // aria-sort changes at once, the rows only with the sorted page; rows keep their nodes by position, so a click in
+  // between lands on whichever card the page puts there.
+  const cardRows = page.locator('[data-testid^="deck-card-"]');
   await dueHeader.getByRole("button").click();
   await expect(dueHeader).toHaveAttribute("aria-sort", "ascending");
+  await expect(cardRows.first()).toHaveAttribute("data-testid", `deck-card-${CARD_IDS.b1}`);
   await dueHeader.getByRole("button").click();
   await expect(dueHeader).toHaveAttribute("aria-sort", "descending");
+  await expect(cardRows.last()).toHaveAttribute("data-testid", `deck-card-${CARD_IDS.b1}`);
 
   await expect(page.locator('[data-testid^="deck-header-"], [data-testid^="deck-options-"]')).toHaveCount(0);
   await page.getByTestId(`deck-card-${CARD_IDS.b1}`).click();

@@ -1,5 +1,8 @@
 begin;
 
+create function pg_temp.benchmark_id(p_name text) returns uuid language sql immutable
+as $$ select extensions.uuid_generate_v5('21dc9fa6-1b4d-4c95-98f3-9523556e3343'::uuid, p_name) $$;
+
 insert into auth.users (id, email)
 values ('00000000-0000-0000-0000-000000000042', 'replica-benchmark@core.local');
 
@@ -7,7 +10,6 @@ alter table public.decks disable trigger user;
 alter table public.notes disable trigger user;
 alter table public.cards disable trigger user;
 alter table public.review_events disable trigger user;
-alter table public.card_catalog disable trigger user;
 
 insert into public.profiles (
   id, email, display_name, timezone, onboarding_complete,
@@ -26,7 +28,7 @@ insert into public.decks (
   id, user_id, name, source, sync_change_id, revision,
   created_at, updated_at
 ) values (
-  'replica-benchmark-deck',
+  pg_temp.benchmark_id('replica-benchmark-deck'),
   '00000000-0000-0000-0000-000000000042',
   'Replica Benchmark',
   'manual',
@@ -39,10 +41,10 @@ insert into public.decks (
 -- 100.000 Basic-Inhalte mit je einer Karte; Such- und Sortiertext wie `noteTextIndex`.
 insert into public.notes (
   id, user_id, content, media, search_text, sort_text, source,
-  content_revision, revision, created_at, updated_at
+  content_revision, revision, sync_change_id, created_at, updated_at
 )
 select
-  'replica-note-' || pg_catalog.lpad(series_id::text, 6, '0'),
+  pg_temp.benchmark_id('replica-note-' || pg_catalog.lpad(series_id::text, 6, '0')),
   '00000000-0000-0000-0000-000000000042',
   pg_catalog.jsonb_build_object(
     'schemaVersion', 1,
@@ -60,19 +62,20 @@ select
   'manual',
   1,
   1,
+  pg_catalog.nextval('public.account_sync_change_id_seq'::regclass),
   '2025-08-18T00:00:00Z'::timestamptz + ((series_id % 365) || ' days')::interval,
   '2026-08-18T00:00:00Z'
 from pg_catalog.generate_series(1, 100000) as series_id;
 
 insert into public.cards (
   id, user_id, note_id, deck_id, prompt_key, state, due_at, stability, difficulty,
-  reps, interval_days, last_reviewed_at, study_revision, revision, created_at, updated_at
+  reps, interval_days, last_reviewed_at, study_revision, revision, sync_change_id, created_at, updated_at
 )
 select
-  'replica-card-' || pg_catalog.lpad(series_id::text, 6, '0'),
+  pg_temp.benchmark_id('replica-card-' || pg_catalog.lpad(series_id::text, 6, '0')),
   '00000000-0000-0000-0000-000000000042',
-  'replica-note-' || pg_catalog.lpad(series_id::text, 6, '0'),
-  'replica-benchmark-deck',
+  pg_temp.benchmark_id('replica-note-' || pg_catalog.lpad(series_id::text, 6, '0')),
+  pg_temp.benchmark_id('replica-benchmark-deck'),
   'forward',
   case when series_id % 5 = 0 then 'new' else 'review' end,
   '2026-08-18T12:00:00Z'::timestamptz + ((series_id % 365) || ' days')::interval,
@@ -83,49 +86,17 @@ select
   case when series_id % 5 = 0 then null else '2026-08-17T12:00:00Z'::timestamptz end,
   1,
   1,
+  pg_catalog.nextval('public.account_sync_change_id_seq'::regclass),
   '2025-08-18T00:00:00Z'::timestamptz + ((series_id % 365) || ' days')::interval,
   '2026-08-18T00:00:00Z'
 from pg_catalog.generate_series(1, 100000) as series_id;
-
--- Without fresh statistics the planner expects one row per table and joins 100k × 100k rows.
-analyze public.notes;
-analyze public.cards;
-
-insert into public.card_catalog (
-  id, user_id, deck_id, note_id, front_preview, sort_text, due_at, schedule_state,
-  maturity_band, reviewable, marked, has_active_variants, active_variant_count,
-  body_revision, study_revision, dependency_revision, sync_change_id, created_at, updated_at
-)
-select
-  card_row.id,
-  card_row.user_id,
-  card_row.deck_id,
-  card_row.note_id,
-  note_row.sort_text,
-  lower(note_row.sort_text),
-  card_row.due_at,
-  card_row.state,
-  case when card_row.interval_days >= 21 then 'mature' else 'young' end,
-  true,
-  false,
-  false,
-  0,
-  1,
-  card_row.study_revision,
-  1,
-  pg_catalog.nextval('public.account_sync_change_id_seq'::regclass),
-  card_row.created_at,
-  card_row.updated_at
-from public.cards as card_row
-join public.notes as note_row on note_row.user_id = card_row.user_id and note_row.id = card_row.note_id
-where card_row.user_id = '00000000-0000-0000-0000-000000000042';
 
 insert into public.deck_study_summaries (
   user_id, deck_id, total_count, new_count, learning_count, mature_count,
   suspended_count, active_variant_count, sync_change_id, updated_at
 ) values (
   '00000000-0000-0000-0000-000000000042',
-  'replica-benchmark-deck',
+  pg_temp.benchmark_id('replica-benchmark-deck'),
   100000,
   20000,
   0,
@@ -143,10 +114,10 @@ insert into public.review_events (
   created_at
 )
 select
-  'replica-review-' || pg_catalog.lpad(series_id::text, 7, '0'),
+  pg_temp.benchmark_id('replica-review-' || pg_catalog.lpad(series_id::text, 7, '0')),
   '00000000-0000-0000-0000-000000000042',
-  'replica-card-' || pg_catalog.lpad(((series_id - 1) % 100000 + 1)::text, 6, '0'),
-  'replica-benchmark-deck',
+  pg_temp.benchmark_id('replica-card-' || pg_catalog.lpad(((series_id - 1) % 100000 + 1)::text, 6, '0')),
+  pg_temp.benchmark_id('replica-benchmark-deck'),
   (array['again', 'hard', 'good', 'easy'])[(series_id - 1) % 4 + 1],
   '2026-08-18T12:00:00Z'::timestamptz
     - (((series_id - 1) % 365) || ' days')::interval
@@ -257,11 +228,9 @@ alter table public.decks enable trigger user;
 alter table public.notes enable trigger user;
 alter table public.cards enable trigger user;
 alter table public.review_events enable trigger user;
-alter table public.card_catalog enable trigger user;
 
 analyze public.notes;
 analyze public.cards;
-analyze public.card_catalog;
 analyze public.review_events;
 analyze public.deck_study_summaries;
 analyze public.review_statistics_daily;
@@ -286,11 +255,11 @@ declare
 begin
   for run_number in 1..5 loop
     started_at := pg_catalog.clock_timestamp();
-    select public.get_account_statistics(array['replica-benchmark-deck'], null, '2026-08-19T00:00:00Z', 'Europe/Berlin', 4) into result;
+    select public.get_account_statistics(array[pg_temp.benchmark_id('replica-benchmark-deck')], null, '2026-08-19T00:00:00Z', 'Europe/Berlin', 4) into result;
     statistics_runs := pg_catalog.array_append(statistics_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
 
     started_at := pg_catalog.clock_timestamp();
-    select public.list_account_card_catalog('replica-benchmark-deck', 'skalierungsfrage 99999', 'sortField', 'asc', null, 50, true) into result;
+    select public.list_account_card_catalog(pg_temp.benchmark_id('replica-benchmark-deck'), 'skalierungsfrage 99999', 'sortField', 'asc', null, 50, true) into result;
     catalog_runs := pg_catalog.array_append(catalog_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
 
     started_at := pg_catalog.clock_timestamp();
@@ -300,14 +269,14 @@ begin
     -- Atomarer Review auf einer bislang unbewerteten Karte.
     started_at := pg_catalog.clock_timestamp();
     select public.record_review_atomic(
-      'replica-card-' || pg_catalog.lpad((run_number * 5)::text, 6, '0'),
-      '{"state":"learning","due_at":"2026-08-18T12:10:00Z","stability":1,"difficulty":5,"reps":1,"lapses":0,"interval_days":0,"learning_step_index":1,"last_reviewed_at":"2026-08-18T12:00:00Z","last_rating":"good","study_extra":{}}'::jsonb,
+      pg_temp.benchmark_id('replica-card-' || pg_catalog.lpad((run_number * 5)::text, 6, '0')),
+      '{"state":"learning","due_at":"2026-08-18T12:10:00Z","stability":1,"difficulty":5,"reps":1,"lapses":0,"interval_days":0,"learning_step_index":1,"last_reviewed_at":"2026-08-18T12:00:00Z","last_rating":"good","stability_fast":1,"desired_retention":0.93,"maturity_band":"learning","learning_success_count":1,"is_graduated":false,"variant_stage":0}'::jsonb,
       '2026-08-18T12:00:00Z',
       null, null, null,
       pg_catalog.jsonb_build_object(
-        'id', 'replica-atomic-review-' || run_number,
-        'card_id', 'replica-card-' || pg_catalog.lpad((run_number * 5)::text, 6, '0'),
-        'deck_id', 'replica-benchmark-deck',
+        'id', pg_temp.benchmark_id('replica-atomic-review-' || run_number),
+        'card_id', pg_temp.benchmark_id('replica-card-' || pg_catalog.lpad((run_number * 5)::text, 6, '0')),
+        'deck_id', pg_temp.benchmark_id('replica-benchmark-deck'),
         'rating', 'good',
         'answered_at', '2026-08-18T12:00:00Z',
         'response_time_ms', 1500,
@@ -316,14 +285,14 @@ begin
         'flags', '{}'::jsonb,
         'created_at', '2026-08-18T12:00:00Z'
       ),
-      'replica-benchmark-device'
+      pg_temp.benchmark_id('replica-benchmark-device')
     ) into result;
     review_runs := pg_catalog.array_append(review_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
 
     -- Import-Schreibbatch: 250 Inhalte und 250 Karten wie ein Commit-Chunk, mengenbasiert über die Trigger.
     started_at := pg_catalog.clock_timestamp();
     insert into public.notes (id, user_id, content, search_text, sort_text, source)
-    select 'replica-import-note-' || run_number || '-' || series_id, '00000000-0000-0000-0000-000000000042',
+    select pg_temp.benchmark_id('replica-import-note-' || run_number || '-' || series_id), '00000000-0000-0000-0000-000000000042',
       pg_catalog.jsonb_build_object('schemaVersion', 1,
         'fields', pg_catalog.jsonb_build_array(
           pg_catalog.jsonb_build_object('id', 'front', 'name', 'Vorderseite', 'role', 'prompt', 'html', 'Importfrage ' || series_id),
@@ -333,14 +302,14 @@ begin
       'importfrage ' || series_id || ' importantwort ' || series_id, 'Importfrage ' || series_id, 'manual'
     from pg_catalog.generate_series(1, 250) as series_id;
     insert into public.cards (id, user_id, note_id, deck_id, prompt_key, due_at)
-    select 'replica-import-card-' || run_number || '-' || series_id, '00000000-0000-0000-0000-000000000042',
-      'replica-import-note-' || run_number || '-' || series_id, 'replica-benchmark-deck', 'forward', '2026-08-18T12:00:00Z'
+    select pg_temp.benchmark_id('replica-import-card-' || run_number || '-' || series_id), '00000000-0000-0000-0000-000000000042',
+      pg_temp.benchmark_id('replica-import-note-' || run_number || '-' || series_id), pg_temp.benchmark_id('replica-benchmark-deck'), 'forward', '2026-08-18T12:00:00Z'
     from pg_catalog.generate_series(1, 250) as series_id;
     import_runs := pg_catalog.array_append(import_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
 
     -- K4.2: erste Kartenseite über die Projektion gegenüber direkten Indizes auf `cards` und `notes`.
     started_at := pg_catalog.clock_timestamp();
-    select public.list_account_card_catalog('replica-benchmark-deck', '', 'sortField', 'asc', null, 50, false) into result;
+    select public.list_account_card_catalog(pg_temp.benchmark_id('replica-benchmark-deck'), '', 'sortField', 'asc', null, 50, false) into result;
     catalog_page_runs := pg_catalog.array_append(catalog_page_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
 
     started_at := pg_catalog.clock_timestamp();
@@ -349,7 +318,7 @@ begin
       from public.cards as card_row
       join public.notes as note_row on note_row.user_id = card_row.user_id and note_row.id = card_row.note_id
       where card_row.user_id = '00000000-0000-0000-0000-000000000042'
-        and card_row.deck_id = 'replica-benchmark-deck'
+        and card_row.deck_id = pg_temp.benchmark_id('replica-benchmark-deck')
         and card_row.deleted_at is null
       order by lower(note_row.sort_text), card_row.id
       limit 50
@@ -387,5 +356,5 @@ reset role;
 rollback;
 
 -- Der Rollback hinterlässt über eine Million tote Zeilen; ohne Aufräumen misst jeder Folgelauf langsamer.
-vacuum public.review_events, public.review_statistics_daily, public.card_catalog, public.cards, public.notes,
+vacuum public.review_events, public.review_statistics_daily, public.cards, public.notes,
   public.deck_study_summaries;

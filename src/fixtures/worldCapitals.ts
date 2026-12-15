@@ -1,4 +1,4 @@
-import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState } from "../coreModel.ts";
+import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, stableId } from "../coreModel.ts";
 import { getDurabilityDays, getMaturityBand, simulateRatingOutcome } from "../scheduler.ts";
 import worldCapitalsSource from "../../library/world-capitals/world-capitals.source.json" with { type: "json" };
 import type { Card, Deck, DeckAppearance, Note, ReviewEvent, ReviewRating, ReviewState } from "../coreTypes.ts";
@@ -21,7 +21,7 @@ function createWorldCapitalsFixture(source: typeof worldCapitalsSource) {
       continentsById.set(item.continentId, {
         id: item.continentId,
         label: item.continent,
-        deckId: `deck_world_capitals_${item.continentId}`,
+        deckId: stableId(`deck_world_capitals_${item.continentId}`),
         cards: [],
       });
     }
@@ -32,7 +32,7 @@ function createWorldCapitalsFixture(source: typeof worldCapitalsSource) {
   return {
     metadata: source.metadata,
     rootDeck: {
-      id: "deck_world_capitals",
+      id: stableId("deck_world_capitals"),
       name: source.metadata.title,
     },
     continents: [...continentsById.values()],
@@ -175,9 +175,10 @@ function responseTimeFor(profile: StudyProfile, cardIndex: number, eventIndex: n
   return Math.max(1600, profileBase + ratingPenalty + (cardIndex % 8) * 370 + eventIndex * 95);
 }
 
-function createHistoryEvent({ deckId, card, eventIndex, rating, reviewedAt, previousState, nextState, profile, cardIndex }: {
+function createHistoryEvent({ deckId, card, itemId, eventIndex, rating, reviewedAt, previousState, nextState, profile, cardIndex }: {
   deckId: string;
   card: Card;
+  itemId: string;
   eventIndex: number;
   rating: ReviewRating;
   reviewedAt: string;
@@ -188,7 +189,7 @@ function createHistoryEvent({ deckId, card, eventIndex, rating, reviewedAt, prev
 }): ReviewEvent {
   const snapshot = (state: ReviewState) => ({ card: { state: state.state, dueAt: state.dueAt, intervalDays: state.intervalDays, stability: state.stability, difficulty: state.difficulty, reps: state.reps, lapses: state.lapses } });
   return {
-    id: `review_world_capitals_${card.id.replace(/^card_world_capitals_/, "")}_${String(eventIndex + 1).padStart(2, "0")}`,
+    id: stableId(`review_world_capitals_${itemId.replace(/^card_world_capitals_/, "")}_${String(eventIndex + 1).padStart(2, "0")}`),
     userId: "local-user",
     deckId,
     cardId: card.id,
@@ -239,7 +240,7 @@ function createFinalReviewState({ profile, cardIndex, eventCount, firstReviewedA
   });
 }
 
-function withStudyHistory(deckId: string, card: Card, cardIndex: number, continentIndex: number) {
+function withStudyHistory(deckId: string, card: Card, itemId: string, cardIndex: number, continentIndex: number) {
   const profile = selectStudyProfile(cardIndex);
   const introDay = Math.min(30, Math.floor(cardIndex / 9) + (continentIndex % 3));
   let rollingState = createReviewState({ state: "new", dueAt: addDaysIso(HISTORY_START_TIME, introDay), reps: 0 });
@@ -251,7 +252,7 @@ function withStudyHistory(deckId: string, card: Card, cardIndex: number, contine
     const reviewedAt = studyTimestamp(adjustStudyDay(plannedDay), cardIndex, eventIndex);
     const previousState = rollingState;
     rollingState = simulateRatingOutcome({ previousState, variant: null, rating, now: reviewedAt }).nextReviewState;
-    events.push(createHistoryEvent({ deckId, card, eventIndex, rating, reviewedAt, previousState, nextState: rollingState, profile, cardIndex }));
+    events.push(createHistoryEvent({ deckId, card, itemId, eventIndex, rating, reviewedAt, previousState, nextState: rollingState, profile, cardIndex }));
   });
 
   const firstReviewedAt = events[0]?.answeredAt ?? addDaysIso(HISTORY_START_TIME, introDay);
@@ -272,12 +273,12 @@ function createCapitalNote(deckId: string, item: WorldCapitalItem) {
   });
   const note: Note = {
     ...created.note,
-    id: item.id.replace(/^card_/, "note_"),
+    id: stableId(item.id.replace(/^card_/, "note_")),
     source: "anki-apkg",
     ankiGuid: String(item.ankiNoteId),
     importedContentRevision: 1,
   };
-  const card: Card = { ...created.cards[0], id: item.id, noteId: note.id, ankiCardId: String(item.ankiCardId) };
+  const card: Card = { ...created.cards[0], id: stableId(item.id), noteId: note.id, ankiCardId: String(item.ankiCardId) };
   return { note, card };
 }
 
@@ -300,7 +301,7 @@ export function createWorldCapitalsSeed({ withStudyHistory: includeHistory = tru
     const reviewEvents: ReviewEvent[] = [];
     for (const item of continent.cards) {
       const { note, card } = createCapitalNote(continent.deckId, item);
-      const history = includeHistory ? withStudyHistory(continent.deckId, card, cardIndex, continentIndex) : { card, events: [] };
+      const history = includeHistory ? withStudyHistory(continent.deckId, card, item.id, cardIndex, continentIndex) : { card, events: [] };
       notes.push(note);
       cards.push(history.card);
       reviewEvents.push(...history.events);

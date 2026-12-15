@@ -5,6 +5,7 @@ export {
   makeId,
   normalizeDeckAppearance,
   stableContentHash,
+  stableId,
 } from "./coreModel/coreValues.ts";
 export {
   cardStudyFromReviewState,

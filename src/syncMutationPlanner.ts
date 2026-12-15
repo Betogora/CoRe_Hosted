@@ -30,35 +30,43 @@ function changed(previous: RevisionedEntity | undefined, next: RevisionedEntity)
   );
 }
 
+/**
+ * An entity mutation names its entity only; the sync reads the current values from the replica when it sends them. A
+ * removal carries its time, as the removed entity leaves the replica.
+ */
+export interface EntityMutationPayload {
+  tombstone?: true;
+  deletedAt?: string;
+}
+
 function entityMutation(table: string, entity: RevisionedEntity, previous?: RevisionedEntity) {
+  if (entity.deletedAt) return tombstoneMutation(table, entity, entity.deletedAt, previous?.revision ?? null);
   return {
     type: SYNC_MUTATION_TYPES.entityMutation,
     table,
     entityId: entity.id,
     baseRevision: previous?.revision ?? null,
-    payload: { table, entity, baseRevision: previous?.revision ?? null },
+    payload: {} as EntityMutationPayload,
   };
 }
 
-/** Import sources are keyed by their note. */
-export function insertEntityMutation(table: string, entity: object, entityId = (entity as RevisionedEntity).id) {
+export function insertEntityMutation(table: string, entityId: string) {
   return {
     type: SYNC_MUTATION_TYPES.entityMutation,
     table,
     entityId,
     baseRevision: null,
-    payload: { table, entity, baseRevision: null },
+    payload: {} as EntityMutationPayload,
   };
 }
 
-function tombstoneMutation(table: string, entity: RevisionedEntity) {
-  const deletedAt = new Date().toISOString();
+export function tombstoneMutation(table: string, entity: RevisionedEntity, deletedAt = new Date().toISOString(), baseRevision: number | null = entity.revision ?? 1) {
   return {
     type: SYNC_MUTATION_TYPES.entityMutation,
     table,
     entityId: entity.id,
-    baseRevision: entity.revision ?? 1,
-    payload: { table, entityId: entity.id, baseRevision: entity.revision ?? 1, deletedAt, tombstone: true },
+    baseRevision,
+    payload: { tombstone: true, deletedAt } as EntityMutationPayload,
   };
 }
 

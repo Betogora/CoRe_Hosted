@@ -1,6 +1,6 @@
 import type { CardStudyState, ReviewEvent } from "./coreTypes.ts";
 import type { SyncOutboxMutation } from "./syncEngine.ts";
-import { STORE, mutationId, transactionDone } from "./indexedDbStore.ts";
+import { ENTITY_STORES, STORE, mutationId, requestResult, transactionDone } from "./indexedDbStore.ts";
 
 /** A local change for the cloud; the outbox adds identity, account and retry bookkeeping. */
 export interface OutboxMutationInput {
@@ -19,8 +19,8 @@ export interface StagedMutations {
   readonly count: number;
   /** Key of the row holding all staged mutations; null when the only one is stored under its own id. */
   readonly groupId: string | null;
-  /** Staged mutations that stay inserts because they replace a pending insert. */
-  readonly keptInsertIds: readonly string[];
+  /** The base revision each staged mutation took over from the pending change of its entity it replaces. */
+  readonly inheritedBaseRevisions: Readonly<Record<string, number | null>>;
   /** The rows that held a replaced mutation, without it; called by the write that stores the replacement. */
   releaseReplaced(): OutboxRowWrite[];
   /** After that write failed, the replaced mutations stay stored again. */
@@ -28,17 +28,21 @@ export interface StagedMutations {
   write(transaction: IDBTransaction): void;
 }
 
-/** Replacing a pending insert keeps it an insert; the cloud then matches it to the device's own row. */
-export function outboxMutation(userId: string, input: OutboxMutationInput, keepsPendingInsert: boolean): SyncOutboxMutation {
+/**
+ * A change replacing a pending change of its entity builds on the same cloud revision, as the cloud has seen neither;
+ * a replaced insert so stays an insert.
+ */
+export function outboxMutation(userId: string, input: OutboxMutationInput, inheritedBaseRevisions: Readonly<Record<string, number | null>> = {}): SyncOutboxMutation {
+  const id = input.id ?? mutationId();
   return {
-    id: input.id ?? mutationId(),
+    id,
     userId,
     deviceId: null,
     type: input.type,
     table: input.table ?? null,
     entityId: input.entityId ?? null,
-    baseRevision: keepsPendingInsert ? null : input.baseRevision ?? null,
-    payload: keepsPendingInsert ? { ...input.payload, baseRevision: null } : input.payload ?? {},
+    baseRevision: Object.hasOwn(inheritedBaseRevisions, id) ? inheritedBaseRevisions[id] : input.baseRevision ?? null,
+    payload: input.payload ?? {},
     createdAt: input.createdAt ?? new Date().toISOString(),
     flushedAt: null,
     retryCount: 0,
@@ -142,7 +146,7 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
   const stageMutations = (inputs: readonly OutboxMutationInput[]): StagedMutations => {
     const queued: SyncOutboxMutation[] = [];
     const replacedIds: string[] = [];
-    const keptInsertIds: string[] = [];
+    const inheritedBaseRevisions: Record<string, number | null> = {};
     for (const input of inputs) {
       const targetKey = mutationTargetKey(input);
       const replaced = pendingByTarget.get(targetKey);
@@ -151,10 +155,9 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
         superseded.set(replaced.id, replaced);
         forgetPending(replaced.id);
       }
-      const tombstone = (payload: unknown) => Boolean((payload as { tombstone?: unknown } | undefined)?.tombstone);
-      const keepsPendingInsert = replaced?.type === "entity-mutation" && replaced.baseRevision == null && !tombstone(replaced.payload) && !tombstone(input.payload);
-      const mutation = outboxMutation(userId, input, keepsPendingInsert);
-      if (keepsPendingInsert) keptInsertIds.push(mutation.id);
+      const id = input.id ?? mutationId();
+      if (replaced?.type === "entity-mutation") inheritedBaseRevisions[id] = replaced.baseRevision;
+      const mutation = outboxMutation(userId, { ...input, id }, inheritedBaseRevisions);
       rememberPending(mutation);
       queued.push(mutation);
     }
@@ -165,7 +168,7 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
     const batch: StagedMutations = {
       count: queued.length,
       groupId,
-      keptInsertIds,
+      inheritedBaseRevisions,
       releaseReplaced() {
         for (const id of replacedIds) {
           const mutation = superseded.get(id);
@@ -188,7 +191,8 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
     };
     return batch;
   };
-  const listPending = () => [...pendingOutbox.values()].filter((mutation) => !mutation.flushedAt).sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
+  // Stored rows arrive in creation order and new ones are appended, so the map keeps the order without sorting.
+  const listPending = () => [...pendingOutbox.values()].filter((mutation) => !mutation.flushedAt);
 
   const persistRows = (keys: readonly string[]) => {
     if (!keys.length) return;
@@ -247,6 +251,32 @@ export function createReplicaOutbox({ userId, database, outboxRows, enqueueWrite
       }
       persistRows(known.map(rowKey));
       return [...pendingOutbox.values()];
+    },
+    /**
+     * A change made while its predecessor was being sent replaced it and kept its base revision; once the cloud confirms
+     * the predecessor's revision, the change builds on that one.
+     */
+    confirmRevisions(confirmations: ReadonlyArray<{ id: string; table: string | null; entityId: string | null; baseRevision: number | null; revision: number }>) {
+      const keys: string[] = [];
+      for (const confirmed of confirmations) {
+        const successor = pendingByTarget.get(mutationTargetKey({ type: "entity-mutation", table: confirmed.table, entityId: confirmed.entityId }));
+        if (!successor || successor.id === confirmed.id || successor.baseRevision !== confirmed.baseRevision) continue;
+        rememberPending({ ...successor, baseRevision: confirmed.revision });
+        keys.push(rowKey(successor.id));
+      }
+      persistRows(keys);
+    },
+    /** The current replica values of the entities these mutations name; a removal or a vanished entity has none. */
+    async readEntities(mutations: readonly SyncOutboxMutation[]) {
+      const entities = new Map<string, unknown>();
+      const wanted = mutations.filter((mutation) => mutation.type === "entity-mutation" && mutation.entityId && ENTITY_STORES[mutation.table ?? ""]
+        && !(mutation.payload as { tombstone?: unknown } | null)?.tombstone);
+      if (!wanted.length) return entities;
+      const stores = [...new Set(wanted.map((mutation) => ENTITY_STORES[mutation.table!]))];
+      const transaction = database.transaction(stores, "readonly");
+      const values = await Promise.all(wanted.map((mutation) => requestResult<unknown>(transaction.objectStore(ENTITY_STORES[mutation.table!]).get(mutation.entityId!))));
+      wanted.forEach((mutation, index) => { if (values[index] !== undefined) entities.set(mutation.id, values[index]); });
+      return entities;
     },
     markFailed(idsToFail: string[] = [], error: unknown = null) {
       const known = idsToFail.filter((id) => pendingOutbox.has(id));

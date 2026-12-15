@@ -249,7 +249,8 @@ function combineDailyProgress(progressValues: DailyReviewProgressSummary[]): Dai
   }), { completedTodayCount: 0, newCount: 0, inProgressCount: 0, dueCount: 0, total: 0 });
 }
 
-function flattenDeckTree(decks: Deck[], options: { now: DateInput; cardLimit: number; dayStartHour?: number; learnAheadMinutes?: number; timeZone?: string; deckSummaries?: ReadonlyMap<string, DeckLibrarySummary> }): DeckLibraryRow[] {
+/** Decks in the order and depth of the deck tree, without the study counts of `createDeckLibraryModel`. */
+export function orderDeckTree(decks: Deck[]) {
   const childrenByParent = buildSortedDeckChildren(decks);
   type FlatEntry = { deck: Deck; depth: number; projectedParentId: string | null; rootDeckId: string };
   const entries: FlatEntry[] = [];
@@ -278,6 +279,11 @@ function flattenDeckTree(decks: Deck[], options: { now: DateInput; cardLimit: nu
   for (const deck of decks) {
     if (!visited.has(deck.id)) appendBranch(deck, 0, null, deck.id);
   }
+  return entries;
+}
+
+function flattenDeckTree(decks: Deck[], options: { now: DateInput; cardLimit: number; dayStartHour?: number; learnAheadMinutes?: number; timeZone?: string; deckSummaries?: ReadonlyMap<string, DeckLibrarySummary> }): DeckLibraryRow[] {
+  const entries = orderDeckTree(decks);
 
   const projectedChildrenByParentId = new Map<string, string[]>();
   const rootDecksById = new Map<string, Deck[]>();

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { listAccountCardCatalog, listAccountTags, listCardReviewEvents, listSimilarNotes, recordAtomicReview, searchAccountCardCatalog } from "../../src/cloudRepository.ts";
-import { createBasicNote, createCoreDeck, setCardLeech } from "../../src/coreModel.ts";
+import { listAccountCardCatalog, listAccountTags, listCardReviewEvents, listSimilarNotes, recordAtomicReviews, searchAccountCardCatalog } from "../../src/cloudRepository.ts";
+import { createBasicNote, createCoreDeck, setCardLeech, stableId } from "../../src/coreModel.ts";
 import { createCoreRepository } from "../../src/coreRepository.ts";
 import type { Card, Deck, Note, ReviewEvent } from "../../src/coreTypes.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
@@ -47,12 +47,12 @@ test("Tag-Verzeichnis, ähnliche Inhalte, Suchbegriffe und Lernbremse bleiben je
   const a = await signedInClient(url, key, requiredEnvironment("CORE_E2E_EMAIL"), requiredEnvironment("CORE_E2E_PASSWORD"));
   const b = await signedInClient(url, key, requiredEnvironment("CORE_RLS_USER_B_EMAIL"), requiredEnvironment("CORE_RLS_USER_B_PASSWORD"));
 
-  const seededA = await seedNotes(a.client, "device_editor_a", [
+  const seededA = await seedNotes(a.client, stableId("device_editor_a"), [
     { front: "Welche Klappe schließt zu Beginn der Systole am Herzen?", tags: ["#AK::Herz::Klappen", "Eigen"], flag: 3, importedTags: ["#AK::Herz::Klappen"] },
     { front: "Welche Klappe schließt zu Beginn der Systole im Herzen?", tags: ["#ak::herz::klappen"] },
     { front: "Wie heißt das größte Organ des Menschen?", tags: [] },
   ]);
-  await seedNotes(b.client, "device_editor_b", [
+  await seedNotes(b.client, stableId("device_editor_b"), [
     { front: "Welche Klappe schließt zu Beginn der Systole am Herzen?", tags: ["Fremd"] },
   ]);
 
@@ -79,10 +79,10 @@ test("Tag-Verzeichnis, ähnliche Inhalte, Suchbegriffe und Lernbremse bleiben je
 
   const leeched = setCardLeech(seededA.cards[2], "2026-10-30T12:00:00.000Z", "2026-10-30T12:00:00.000Z");
   const event: ReviewEvent = {
-    id: `manual_leech_${Date.now()}`, userId: a.userId, deckId, cardId: leeched.id, variantId: null, rating: "manual",
+    id: stableId(`manual_leech_${Date.now()}`), userId: a.userId, deckId, cardId: leeched.id, variantId: null, rating: "manual",
     answeredAt: "2026-10-30T12:00:00.000Z", responseTimeMs: null, schedulerBefore: null, schedulerAfter: null, flags: { kind: "manual_leech" }, createdAt: "2026-10-30T12:00:00.000Z",
   };
-  const persisted = await recordAtomicReview(a.client, { event, card: { id: leeched.id, study: leeched.study, updatedAt: leeched.updatedAt }, variant: null }, { deviceId: "device_editor_a", mutationId: "editor-leech" });
+  const [persisted] = await recordAtomicReviews(a.client, [{ event, card: { id: leeched.id, study: leeched.study, updatedAt: leeched.updatedAt }, variant: null }], { deviceId: stableId("device_editor_a") });
   assert.equal(Date.parse(persisted.entities.card.study.leechedAt ?? ""), Date.parse("2026-10-30T12:00:00.000Z"));
   assert.deepEqual(await ids("tag:leech"), [leeched.id]);
   assert.deepEqual((await listCardReviewEvents(a.client, leeched.id)).map((entry) => entry.flags.kind), ["manual_leech"]);

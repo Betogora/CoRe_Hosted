@@ -23,14 +23,23 @@ test("plant einen Restore mit der Revision des gelöschten Stands", () => {
 
   assert.ok(noteMutation);
   assert.equal(noteMutation.baseRevision, 2);
-  assert.equal(noteMutation.payload.baseRevision, 2);
-  assert.equal(noteMutation.payload.entity.revision, 3);
-  assert.equal(noteMutation.payload.entity.deletedAt, null);
-  assert.equal(noteMutation.payload.tombstone, undefined);
-  assert.deepEqual(mutations.filter((candidate) => candidate.table === "cards").map((candidate) => candidate.payload.entity.deletedAt), [null, null]);
+  assert.deepEqual(noteMutation.payload, {}, "die Werte liest der Sync aus der Replik");
+  assert.deepEqual(mutations.filter((candidate) => candidate.table === "cards").map((candidate) => candidate.payload), [{}, {}]);
 });
 
-test("plant eine Kartenänderung ohne vollständigen Workspace im Outbox-Payload", () => {
+test("plant eine Löschung als Tombstone mit Zeitpunkt und der Revision vor der Löschung", () => {
+  const original = graph();
+  const deletion = planNoteDeletion(original.note, original.cards, CHANGED_AT);
+  const mutations = planEntityMutations({ notes: [original.note], cards: original.cards }, { notes: [deletion.note], cards: deletion.cards });
+
+  assert.deepEqual(mutations.map((mutation) => [mutation.table, mutation.baseRevision, mutation.payload]), [
+    ["notes", 1, { tombstone: true, deletedAt: CHANGED_AT }],
+    ["cards", 1, { tombstone: true, deletedAt: CHANGED_AT }],
+    ["cards", 1, { tombstone: true, deletedAt: CHANGED_AT }],
+  ]);
+});
+
+test("eine Kartenänderung nennt nur ihre Karte und deren Revision", () => {
   const { note, cards } = graph();
   const deck = createCoreDeck({ id: "deck-1", name: "Test", source: "manual", cards: [cards[0]] });
   const suspended = setCardSuspended(cards[0], true, CHANGED_AT);
@@ -39,11 +48,9 @@ test("plant eine Kartenänderung ohne vollständigen Workspace im Outbox-Payload
 
   assert.equal(mutations.length, 1);
   assert.ok(cardMutation);
-  assert.equal(cardMutation.payload.entity.id, cards[0].id);
-  assert.equal(cardMutation.payload.entity.status, "suspended");
+  assert.equal(cardMutation.entityId, cards[0].id);
   assert.equal(cardMutation.baseRevision, 1);
-  assert.equal("variants" in cardMutation.payload.entity, false);
-  assert.equal("state" in cardMutation.payload, false);
+  assert.deepEqual(cardMutation.payload, {});
 });
 
 test("eine Inhaltsänderung erzeugt nur eine Inhaltsmutation, auch wenn Geschwister in anderen Stapeln liegen", () => {
@@ -58,7 +65,6 @@ test("eine Inhaltsänderung erzeugt nur eine Inhaltsmutation, auch wenn Geschwis
   );
 
   assert.deepEqual(mutations.map((mutation) => mutation.table), ["notes"]);
-  assert.equal(mutations[0].payload.entity.contentRevision, 2);
   assert.equal(mutations[0].baseRevision, 1);
 });
 

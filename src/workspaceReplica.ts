@@ -14,23 +14,33 @@ export interface NoteGraph {
   cards: Card[];
 }
 
-/**
- * Per-card list and delta entry. The cloud projection carries no full text; locally written entries
- * search the content text, entries from the cloud catalog search their preview.
- */
 /** Text of one named field for `Feld:Text` searches; `name` is the `fieldSearchKey` of the field name. */
 export interface NoteSearchField {
   name: string;
   text: string;
 }
 
-export interface NoteSearchEntry {
+/** Catalog fields of one content from the cloud delta; its cards take them over. */
+export interface NoteIndexEntry {
   noteId: string;
+  revision: number;
+  contentRevision: number;
+  /** Start of the sort field, at most 240 characters. */
+  preview: string;
+  tagKeys: string[];
+  contentKind: string;
+  marked: boolean;
+  noteTypeId: string | null;
+  editedAt: string;
   searchText: string;
   searchFields: NoteSearchField[];
   deletedAt: string | null;
 }
 
+/**
+ * Per-card list and delta entry. Entries from a cloud list page search their preview only; all others search the
+ * text of their content.
+ */
 export interface CardCatalogEntry {
   id: string;
   deckId: string;
@@ -82,10 +92,51 @@ export interface CardCatalogEntry {
   variantRefused?: boolean;
   bodyRevision: number;
   studyRevision: number;
+  /** Revision of the content plus those of all variants; the body cache compares it. */
   dependencyRevision: number;
-  syncChangeId: number;
+  /** Revisions behind `dependencyRevision` and `variantRefused`; absent in entries of a cloud list page. */
+  noteRevision?: number;
+  noteContentRevision?: number;
+  variantRevision?: number;
+  /** Content revision of a refusal that has a state; null without one. */
+  variantRefusalRevision?: string | null;
   deletedAt: string | null;
-  updatedAt: string;
+}
+
+/** Fields of a catalog entry that its content decides. */
+export type CatalogNoteFields = Pick<CardCatalogEntry,
+  "frontPreview" | "normalizedSearchText" | "searchFields" | "sortText" | "marked" | "tagKeys" | "editedAt" | "contentKind"
+  | "noteTypeId" | "noteRevision" | "noteContentRevision">;
+
+export function catalogNoteFields(note: NoteIndexEntry): CatalogNoteFields {
+  return {
+    frontPreview: note.preview,
+    normalizedSearchText: note.searchText,
+    searchFields: note.searchFields,
+    sortText: note.preview.toLocaleLowerCase("de").slice(0, 128),
+    marked: note.marked,
+    tagKeys: note.tagKeys,
+    editedAt: note.editedAt,
+    contentKind: note.contentKind,
+    noteTypeId: note.noteTypeId,
+    noteRevision: note.revision,
+    noteContentRevision: note.contentRevision,
+  };
+}
+
+export function pickCatalogNoteFields(entry: CardCatalogEntry): CatalogNoteFields {
+  const { frontPreview, normalizedSearchText, searchFields, sortText, marked, tagKeys, editedAt, contentKind, noteTypeId, noteRevision, noteContentRevision } = entry;
+  return { frontPreview, normalizedSearchText, searchFields, sortText, marked, tagKeys, editedAt, contentKind, noteTypeId, noteRevision, noteContentRevision };
+}
+
+/** The entry with the fields of a content; its dependency revision and refusal follow them. */
+export function catalogEntryWithNote(entry: CardCatalogEntry, note: CatalogNoteFields): CardCatalogEntry {
+  return {
+    ...entry,
+    ...note,
+    dependencyRevision: (note.noteRevision ?? 1) + (entry.variantRevision ?? 0),
+    variantRefused: entry.variantRefusalRevision != null && entry.variantRefusalRevision === String(note.noteContentRevision),
+  };
 }
 
 export interface DeckStudySummary {
@@ -161,11 +212,6 @@ export interface ReplicaStatus {
   catalogCompleteness: "empty" | "partial" | "complete";
   catalogCursor: number;
   catalogServerCursor: number;
-  /**
-   * The local catalog carries full search texts, so a complete catalog may answer searches itself. False after a
-   * reconciliation without any replicated text, e.g. against a server without `note_search`.
-   */
-  searchTextsReady?: boolean;
 }
 
 export interface CatalogPageRequest {
@@ -260,7 +306,7 @@ export function bodyResidencyForRevision(
 /** The answer history a catalog entry keeps; the card body has no complete history, the cloud derives it from all answers. */
 export type CatalogReviewHistory = Pick<CardCatalogEntry, "firstReviewedAt" | "lastAgainAt" | "lastHardAt" | "lastGoodAt" | "lastEasyAt" | "lastRescheduledAt" | "lastBuriedAt" | "lastUnburiedAt">;
 
-/** `card:N` of a prompt key, the same mapping as `private.refresh_card_catalog`. */
+/** `card:N` of a prompt key, the same mapping as `list_account_card_catalog`. */
 export function promptOrdinal(promptKey: string): number | null {
   if (promptKey === "forward" || promptKey === "choice") return 1;
   if (promptKey === "reverse") return 2;
@@ -312,39 +358,56 @@ export function withStudyEvents(history: CatalogReviewHistory | null | undefined
   return next;
 }
 
+/** The fields a card's catalog entry takes from its content. */
+export function catalogFieldsOfNote(note: Note, text: NoteTextIndex = noteTextIndex(note.content)): CatalogNoteFields {
+  const preview = text.sortText;
+  return {
+    frontPreview: preview.slice(0, 240),
+    normalizedSearchText: text.searchText,
+    searchFields: text.searchFields,
+    sortText: preview.toLocaleLowerCase("de").slice(0, 128),
+    marked: note.marked,
+    tagKeys: tagSearchKeys(note.content.tags),
+    editedAt: note.updatedAt,
+    contentKind: note.content.interaction.kind,
+    noteTypeId: note.noteTypeSourceId,
+    noteRevision: note.revision,
+    noteContentRevision: note.contentRevision,
+  };
+}
+
 export function catalogEntryFromCard(
   card: Card,
   note: Note | null,
   history?: CatalogReviewHistory | null,
-  text: NoteTextIndex | null = note ? noteTextIndex(note.content) : null,
+  text?: NoteTextIndex,
 ): CardCatalogEntry {
   const activeVariants = getActiveVariants(card)
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id));
-  const preview = text?.sortText ?? "";
+  const noteFields: CatalogNoteFields = note
+    ? catalogFieldsOfNote(note, text)
+    : { frontPreview: "", normalizedSearchText: "", sortText: "", marked: false, tagKeys: [], noteRevision: 1 };
+  const variantRevision = card.variants.reduce((total, variant) => total + variant.revision, 0);
   return {
     id: card.id,
     deckId: card.deckId,
     noteId: card.noteId,
-    frontPreview: preview.slice(0, 240),
-    normalizedSearchText: text?.searchText ?? preview.toLocaleLowerCase("de"),
-    ...(text ? { searchFields: text.searchFields } : {}),
-    sortText: preview.toLocaleLowerCase("de").slice(0, 128),
+    ...noteFields,
     dueAt: card.study.dueAt,
     scheduleState: card.study.state,
     maturityBand: card.study.extra.maturityBand,
     reviewable: !isCardReviewBlocked(card),
-    marked: note?.marked ?? false,
     ankiFlag: card.ankiFlag,
     leeched: card.study.leechedAt !== null,
-    tagKeys: note ? tagSearchKeys(note.content.tags) : [],
     hasActiveVariants: activeVariants.length > 0,
     activeVariantCount: activeVariants.length,
     activeVariantId: activeVariants[0]?.id ?? null,
     createdAt: card.createdAt,
-    ...(note ? { editedAt: note.updatedAt, contentKind: note.content.interaction.kind, noteTypeId: note.noteTypeSourceId } : {}),
     hasOutdatedVariants: card.variants.some((variant) => !variant.deletedAt && variant.meta.outdated === true),
     promptOrdinal: promptOrdinal(card.promptKey),
     variantRefused: Boolean(note && activeVariantRefusal(note, card)),
+    variantRevision,
+    variantRefusalRevision: card.variantRefusal?.state ? String(card.variantRefusal.contentRevision) : null,
     intervalDays: card.study.intervalDays,
     difficulty: card.study.difficulty,
     reps: card.study.reps,
@@ -353,9 +416,7 @@ export function catalogEntryFromCard(
     ...catalogReviewHistory(history),
     bodyRevision: card.revision,
     studyRevision: card.studyRevision,
-    dependencyRevision: (note?.revision ?? 1) + card.variants.reduce((total, variant) => total + variant.revision, 0),
-    syncChangeId: 0,
+    dependencyRevision: (noteFields.noteRevision ?? 1) + variantRevision,
     deletedAt: card.deletedAt,
-    updatedAt: [card.updatedAt, note?.updatedAt ?? "", ...card.variants.map((variant) => variant.updatedAt)].sort().at(-1)!,
   };
 }

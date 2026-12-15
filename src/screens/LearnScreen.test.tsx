@@ -72,7 +72,7 @@ test("quick deck creation asks only for a name and optional parent deck", () => 
     <LearnScreen
       decks={createWorldCapitalsSeed().decks}
       now="2026-08-06T10:00:00.000Z"
-      initialParentDeckId="deck_world_capitals"
+      initialParentDeckId={createWorldCapitalsSeed().decks[0].id}
       onStartDeck={() => undefined}
       onCreateDeck={() => null}
       focusedDeckId={null}

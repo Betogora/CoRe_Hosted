@@ -2,19 +2,18 @@ import { SYNC_MUTATION_TYPES } from "./syncMutationPlanner.ts";
 import { readProfilePatch } from "./profileIntegrity.ts";
 import type { SyncStatus } from "./coreTypes.ts";
 import {
-  applyEntityMutation,
-  applyEntityMutationBatch,
+  applyEntityWrites,
   deleteAccountDeckTree,
   listAccountSyncConflicts,
   registerAccountSyncDevice,
-  recordAtomicReview,
+  recordAtomicReviews,
   resolveAccountSyncConflict,
   undoAtomicReview,
   patchAccountCloudProfile,
   type AtomicReviewPayload,
   type CloudClient,
-  type EntityMutationPayload,
 } from "./cloudRepository.ts";
+import { sendNarrowing } from "./cloudQueries.ts";
 import {
   createSyncConflictStatus,
   createSyncErrorStatus,
@@ -104,21 +103,21 @@ const ENTITY_UPSERT_ORDER: Record<string, number> = {
   review_events: 6,
 };
 
+/** Profile first, then entities parent before child, removals child before parent, then the rest in queue order. */
 function orderMutationBatch(mutations: QueuedMutation[]) {
-  return mutations
-    .map((mutation, index) => ({ mutation, index }))
-    .sort((left, right) => {
-      const priority = (entry: { mutation: QueuedMutation }) => {
-        const mutation = entry.mutation;
-        if (mutation.type === SYNC_MUTATION_TYPES.profilePatch) return -10;
-        if (mutation.type !== SYNC_MUTATION_TYPES.entityMutation) return 20;
-        const table = mutation.payload?.table ?? mutation.table;
-        const tableOrder = ENTITY_UPSERT_ORDER[String(table)] ?? 10;
-        return mutation.payload?.tombstone ? 10 - tableOrder : tableOrder;
-      };
-      return priority(left) - priority(right) || left.index - right.index;
-    })
-    .map(({ mutation }) => mutation);
+  const classes = new Map<number, QueuedMutation[]>();
+  for (const mutation of mutations) {
+    let rank = 20;
+    if (mutation.type === SYNC_MUTATION_TYPES.profilePatch) rank = -10;
+    else if (mutation.type === SYNC_MUTATION_TYPES.entityMutation) {
+      const tableOrder = ENTITY_UPSERT_ORDER[String(mutation.table)] ?? 10;
+      rank = mutation.payload?.tombstone ? 10 - tableOrder : tableOrder;
+    }
+    const members = classes.get(rank);
+    if (members) members.push(mutation);
+    else classes.set(rank, [mutation]);
+  }
+  return [...classes.keys()].sort((left, right) => left - right).flatMap((rank) => classes.get(rank)!);
 }
 
 
@@ -137,8 +136,8 @@ export interface SyncOutboxMutation {
   lastError?: string | null;
 }
 
-interface SyncMutationPayload extends EntityMutationPayload, AtomicReviewPayload {
-  table?: string;
+interface SyncMutationPayload extends AtomicReviewPayload {
+  tombstone?: boolean;
   profile?: unknown;
   deckId?: string;
   deletedAt?: string;
@@ -161,6 +160,7 @@ interface SyncFlushResult {
 }
 
 const SYNC_SLICE_SIZE = 1_000;
+const REVIEW_PAGE_SIZE = 500;
 
 function nowIso() {
   return new Date().toISOString();
@@ -194,51 +194,70 @@ function createDefaultAdapter(client: CloudClient, userId: string) {
     resolveConflict(conflictId: string, decision: Record<string, unknown>, context: { deviceId?: string; resolvedAt?: string } = {}) {
       return resolveAccountSyncConflict(client, conflictId, decision, { ...context, userId });
     },
-    async applyMutationBatch(mutations: QueuedMutation[], context: { deviceId?: string; flushedAt?: string } = {}) {
+    /** `entities` holds the replica values of the entity mutations; one without a value names an entity that is gone. */
+    async applyMutationBatch(mutations: QueuedMutation[], context: { deviceId?: string; flushedAt?: string; entities?: ReadonlyMap<string, unknown> } = {}) {
       const acknowledgedMutationIds: string[] = [];
       const failedMutationIds: string[] = [];
       const failures: Array<{ mutationId: string; error: unknown }> = [];
       const conflicts: unknown[] = [];
-      const persistedRows: Array<{ table: string | null | undefined; row: unknown; entity?: unknown }> = [];
+      const persistedRows: Array<{ table: string | null | undefined; row: unknown; entity?: unknown; mutationId?: string }> = [];
       const recordFailure = (mutationId: string, error: unknown) => {
         failedMutationIds.push(mutationId);
         failures.push({ mutationId, error });
         if ((error as ThrownValue)?.conflict) conflicts.push((error as ThrownValue)?.conflict);
       };
-      const entityOptions = (item: QueuedMutation) => ({ deviceId: item.deviceId ?? context.deviceId, flushedAt: context.flushedAt, userId });
-      for (let mutationIndex = 0; mutationIndex < mutations.length;) {
-        const mutation = mutations[mutationIndex];
-        if (mutation.type === SYNC_MUTATION_TYPES.entityMutation && !mutation.payload?.tombstone) {
-          let groupEnd = mutationIndex + 1;
-          while (
-            groupEnd < mutations.length
-            && mutations[groupEnd].type === SYNC_MUTATION_TYPES.entityMutation
-            && !mutations[groupEnd].payload?.tombstone
-            && mutations[groupEnd].payload?.table === mutation.payload?.table
-          ) groupEnd += 1;
-          const group = mutations.slice(mutationIndex, groupEnd);
+      const acknowledgeReview = (mutationId: string, acknowledged: { rows?: { card?: unknown; variant?: unknown }; entities?: { card?: unknown; variant?: unknown } }) => {
+        acknowledgedMutationIds.push(mutationId);
+        if (acknowledged.rows?.card) persistedRows.push({ table: "cards", row: acknowledged.rows.card, entity: acknowledged.entities?.card });
+        if (acknowledged.rows?.variant) persistedRows.push({ table: "card_variants", row: acknowledged.rows.variant, entity: acknowledged.entities?.variant });
+      };
+      const deviceId = context.deviceId;
+      const runKey = (mutation: QueuedMutation) => mutation.type === SYNC_MUTATION_TYPES.entityMutation ? `entity:${mutation.table}`
+        : mutation.type === SYNC_MUTATION_TYPES.reviewAtomic ? "reviews" : null;
+      for (let runStart = 0; runStart < mutations.length;) {
+        const mutation = mutations[runStart];
+        const key = runKey(mutation);
+        let runEnd = runStart + 1;
+        while (key && runEnd < mutations.length && runKey(mutations[runEnd]) === key) runEnd += 1;
+        const run = mutations.slice(runStart, runEnd);
+        runStart = runEnd;
+        if (mutation.type === SYNC_MUTATION_TYPES.entityMutation) {
+          const sent = run.filter((item) => {
+            if (item.payload?.tombstone || context.entities?.has(item.id)) return true;
+            acknowledgedMutationIds.push(item.id);
+            return false;
+          });
           try {
-            const acknowledgements = await applyEntityMutationBatch(client, group.map((item) => item.payload), entityOptions(mutation));
-            group.forEach((item, index) => {
+            const results = await applyEntityWrites(client, String(mutation.table), sent.map((item) => ({
+              entityId: String(item.entityId),
+              baseRevision: item.baseRevision,
+              entity: context.entities?.get(item.id),
+              deletedAt: item.payload?.tombstone ? item.payload.deletedAt ?? context.flushedAt : null,
+            })), { deviceId, flushedAt: context.flushedAt, userId });
+            sent.forEach((item, index) => {
+              const result = results[index];
+              if (result.error !== undefined) return recordFailure(item.id, result.error);
               acknowledgedMutationIds.push(item.id);
-              if (acknowledgements[index]?.persistedRow) persistedRows.push({ table: item.payload.table, row: acknowledgements[index].persistedRow });
+              if (result.persistedRow) persistedRows.push({ table: item.table, row: result.persistedRow, mutationId: item.id });
             });
           } catch (error) {
-            for (const item of group) {
-              try {
-                const acknowledgement = await applyEntityMutation(client, item.payload, entityOptions(item));
-                acknowledgedMutationIds.push(item.id);
-                if (acknowledgement?.persistedRow) persistedRows.push({ table: item.payload.table, row: acknowledgement.persistedRow });
-              } catch (itemError) {
-                recordFailure(item.id, itemError);
-              }
-            }
+            for (const item of sent) recordFailure(item.id, error);
           }
-          mutationIndex = groupEnd;
           continue;
         }
-        mutationIndex += 1;
-        if (!([SYNC_MUTATION_TYPES.profilePatch, SYNC_MUTATION_TYPES.entityMutation, SYNC_MUTATION_TYPES.reviewAtomic, SYNC_MUTATION_TYPES.reviewUndo, SYNC_MUTATION_TYPES.deckCommand] as string[]).includes(mutation.type)) {
+        if (mutation.type === SYNC_MUTATION_TYPES.reviewAtomic) {
+          // Pages go one after another: a later answer to the same card must not arrive first.
+          for (let start = 0; start < run.length; start += REVIEW_PAGE_SIZE) {
+            const page = run.slice(start, start + REVIEW_PAGE_SIZE);
+            const results = await sendNarrowing(page, (items) => recordAtomicReviews(client, items.map((item) => item.payload), { deviceId, userId }));
+            results.forEach((result, index) => {
+              if ("error" in result) recordFailure(page[index].id, result.error);
+              else acknowledgeReview(page[index].id, result);
+            });
+          }
+          continue;
+        }
+        if (!([SYNC_MUTATION_TYPES.profilePatch, SYNC_MUTATION_TYPES.reviewUndo, SYNC_MUTATION_TYPES.deckCommand] as string[]).includes(mutation.type)) {
           failedMutationIds.push(mutation.id);
           failures.push({ mutationId: mutation.id, error: createRetryableMutationError() });
           continue;
@@ -251,38 +270,14 @@ function createDefaultAdapter(client: CloudClient, userId: string) {
           continue;
         }
         try {
-          const acknowledgement = mutation.type === SYNC_MUTATION_TYPES.profilePatch
-            ? await patchAccountCloudProfile(client, readProfilePatch(mutation), mutation.payload?.profile, { mutationId: mutation.id, userId })
-            : mutation.type === SYNC_MUTATION_TYPES.deckCommand
-              ? {
-                  ...(await deleteAccountDeckTree(client, mutation.payload?.deckId, {
-                    deletedAt: mutation.payload?.deletedAt ?? context.flushedAt,
-                    deviceId: mutation.deviceId ?? context.deviceId,
-                  })),
-                  acknowledgedMutationId: mutation.id,
-                }
-            : mutation.type === SYNC_MUTATION_TYPES.entityMutation
-              ? { ...(await applyEntityMutation(client, mutation.payload, entityOptions(mutation))), acknowledgedMutationId: mutation.id }
-              : await (mutation.type === SYNC_MUTATION_TYPES.reviewUndo ? undoAtomicReview : recordAtomicReview)(client, mutation.payload, {
-                    mutationId: mutation.id,
-                    userId,
-                    deviceId: mutation.deviceId ?? context.deviceId,
-                  });
-          const acknowledged: {
-            acknowledgedMutationId?: string;
-            persistedRow?: unknown;
-            rows?: { card?: unknown; variant?: unknown };
-            entities?: { card?: unknown; variant?: unknown };
-          } = acknowledgement;
-          if (acknowledged?.acknowledgedMutationId === mutation.id) {
+          if (mutation.type === SYNC_MUTATION_TYPES.profilePatch) {
+            await patchAccountCloudProfile(client, readProfilePatch(mutation), mutation.payload?.profile, { mutationId: mutation.id, userId });
             acknowledgedMutationIds.push(mutation.id);
-            if (acknowledged.persistedRow) persistedRows.push({ table: mutation.payload?.table ?? mutation.table, row: acknowledged.persistedRow });
-            const atomicRows = acknowledged.rows && !Array.isArray(acknowledged.rows) ? acknowledged.rows : null;
-            const atomicEntities = acknowledged.entities && !Array.isArray(acknowledged.entities) ? acknowledged.entities : null;
-            if (atomicRows?.card) persistedRows.push({ table: "cards", row: atomicRows.card, entity: atomicEntities?.card });
-            if (atomicRows?.variant) persistedRows.push({ table: "card_variants", row: atomicRows.variant, entity: atomicEntities?.variant });
+          } else if (mutation.type === SYNC_MUTATION_TYPES.deckCommand) {
+            await deleteAccountDeckTree(client, mutation.payload?.deckId, { deletedAt: mutation.payload?.deletedAt ?? context.flushedAt, deviceId: mutation.deviceId ?? deviceId });
+            acknowledgedMutationIds.push(mutation.id);
           } else {
-            failedMutationIds.push(mutation.id);
+            acknowledgeReview(mutation.id, await undoAtomicReview(client, mutation.payload, { mutationId: mutation.id, deviceId: mutation.deviceId ?? deviceId }));
           }
         } catch (error) {
           recordFailure(mutation.id, error);
@@ -530,13 +525,18 @@ export function createSyncEngine({
             }
             const slice = remaining.slice(start, start + SYNC_SLICE_SIZE).filter((mutation) => !waiting.includes(mutation));
             try {
-              const batchResult = await adapter.applyMutationBatch(slice, { deviceId: syncDevice.id, flushedAt: result.flushedAt });
-              const sliceIds = new Set(slice.map((mutation) => mutation.id));
-              const acknowledgedMutationIds = (batchResult?.acknowledgedMutationIds ?? []).filter((id: string) => sliceIds.has(id));
+              const entities = await outbox.readEntities(slice);
+              const batchResult = await adapter.applyMutationBatch(slice, { deviceId: syncDevice.id, flushedAt: result.flushedAt, entities });
+              const sliceById = new Map(slice.map((mutation) => [mutation.id, mutation]));
+              const acknowledgedMutationIds = (batchResult?.acknowledgedMutationIds ?? []).filter((id: string) => sliceById.has(id));
               if (acknowledgedMutationIds.length > 0 && batchResult?.persistedRows?.length > 0) {
                 await persistMutationAcknowledgements?.(batchResult.persistedRows);
               }
-              const failedMutationIds = (batchResult?.failedMutationIds ?? []).filter((id: string) => sliceIds.has(id));
+              const failedMutationIds = (batchResult?.failedMutationIds ?? []).filter((id: string) => sliceById.has(id));
+              outbox.confirmRevisions((batchResult?.persistedRows ?? []).flatMap(({ mutationId, row }: { mutationId?: string; row?: { revision?: unknown } }) => {
+                const mutation = mutationId ? sliceById.get(mutationId) : undefined;
+                return mutation && Number.isSafeInteger(row?.revision) ? [{ ...mutation, revision: row!.revision as number }] : [];
+              }));
               outbox.markFlushed(acknowledgedMutationIds, result.flushedAt);
               outbox.remove(acknowledgedMutationIds);
               outbox.markFailed(failedMutationIds, new Error("Mutation konnte nicht synchronisiert werden."));
@@ -658,6 +658,8 @@ export function createSyncEngine({
         handleOffline();
       } else if (syncIntervalMinutes > 0) {
         scheduleInterval();
+        // A change made before the lifecycle started (the app is usable before the first sync ends) had no debounce.
+        if (outbox.count() > 0) flushForActiveLifecycle();
       }
 
       let cleanedUp = false;

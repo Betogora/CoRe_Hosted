@@ -2,6 +2,7 @@ import React from "react";
 import { CircleDot, FileText, ListChecks, Sparkles, Trash2, X } from "lucide-react";
 import type { CardDraftGuard, CreationScreenProps } from "../appScreenProps.ts";
 import type { Deck } from "../coreTypes.ts";
+import { makeId } from "../coreModel.ts";
 import { deleteDeckQuiz, loadDeckQuizzes, saveDeckQuiz } from "../learningQuizzes.ts";
 import type { LearningContentAccount } from "../learningSummaries.ts";
 import {
@@ -136,7 +137,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
       if (controller.signal.aborted) return;
       const now = new Date().toISOString();
       const title = (file ? file.name.replace(/\.pdf$/i, "") : deck.name).slice(0, QUIZ_TITLE_MAX);
-      const quiz: Quiz = { version: 1, id: `quiz_${crypto.randomUUID()}`, deckId: deck.id, title, source, settings, createdAt: now, updatedAt: now, questions, attempts: [] };
+      const quiz: Quiz = { version: 1, id: makeId(), deckId: deck.id, title, source, settings, createdAt: now, updatedAt: now, questions, attempts: [] };
       void persist(quiz);
       setDraft(null); setAdvanced(false);
       startRun(quiz.id);
@@ -165,7 +166,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
   }
 
   function retryWrong(quiz: Quiz) {
-    const retry = createRetryQuiz(quiz, quiz.attempts.at(-1)!, `quiz_${crypto.randomUUID()}`, new Date().toISOString());
+    const retry = createRetryQuiz(quiz, quiz.attempts.at(-1)!, makeId(), new Date().toISOString());
     void persist(retry);
     startRun(retry.id);
   }

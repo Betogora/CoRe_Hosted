@@ -4,6 +4,7 @@ import type { OutboxMutationInput, StagedMutations } from "./indexedDbOutbox.ts"
 import {
   STORE,
   cardRecord,
+  catalogEntry,
   catalogRecordFor,
   requestResult,
   rewriteResidency,
@@ -15,7 +16,7 @@ import {
 } from "./indexedDbStore.ts";
 import type { createStudyOverview } from "./indexedDbStudyOverview.ts";
 import type { ReviewAnswerResult } from "./reviewService.ts";
-import { catalogEntryFromCard, catalogReviewHistory, withStudyEvents, type CatalogReviewHistory } from "./workspaceReplica.ts";
+import { catalogEntryFromCard, catalogEntryWithNote, catalogReviewHistory, pickCatalogNoteFields, withStudyEvents, type CatalogReviewHistory } from "./workspaceReplica.ts";
 
 const REVIEW_STORES = [STORE.cards, STORE.variants, STORE.notes, STORE.cardCatalog, STORE.bodyResidency, STORE.deckStudySummaries, STORE.reviewEvents, STORE.outbox, STORE.meta, STORE.syncMetadata];
 
@@ -83,7 +84,9 @@ export function createReviewWrites({ database, enqueueWrite, stageMutations, stu
       write(result, updatedCard, variant, "review-atomic", event.answeredAt, (previous, note, answered) => {
         historyBeforeAnswer.set(event.id, catalogReviewHistory(previous));
         const history = withStudyEvents(previous, [event]);
-        return note ? catalogRecordFor(answered, note, history) : storedCatalogRecord({ ...catalogEntryFromCard(answered, null, history), ...(previous ? { frontPreview: previous.frontPreview, sortText: previous.sortText, normalizedSearchText: previous.normalizedSearchText, marked: previous.marked, tagKeys: previous.tagKeys, editedAt: previous.editedAt, contentKind: previous.contentKind, noteTypeId: previous.noteTypeId, variantRefused: previous.variantRefused } : {}) });
+        if (note) return catalogRecordFor(answered, note, history);
+        const entry = catalogEntryFromCard(answered, null, history);
+        return storedCatalogRecord(previous ? catalogEntryWithNote(entry, pickCatalogNoteFields(catalogEntry(previous))) : entry);
       });
       return result;
     },

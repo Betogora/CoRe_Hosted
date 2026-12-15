@@ -1,77 +1,159 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createBasicNote, createCoreDeck } from "./coreModel.ts";
-import { applyEntityMutationBatch } from "./cloudRevisionedWrites.ts";
-import { noteToCloudRow } from "./cloudRows.ts";
+import { applyEntityWrites } from "./cloudRevisionedWrites.ts";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 const options = { userId, deviceId: "device-a", flushedAt: "2026-11-28T09:00:00.000Z" };
 
-function recordingClient(stored: Map<string, Record<string, unknown>>) {
-  const calls: Array<{ table: string; op: string; columns: string; rows: number; single: boolean }> = [];
+type Entry = { base_revision: number | null; deleted_at?: string; row: Record<string, unknown> };
+type Answer = (entry: Entry) => { status: string; row?: Record<string, unknown> } | null;
+
+/** `answer` returns null to reject the whole request as the database would for an invalid row. */
+function rpcClient(answer: Answer = () => ({ status: "applied" })) {
+  const calls: Array<{ table: string; rows: Entry[] }> = [];
+  const conflicts: Array<Record<string, unknown>> = [];
   let inFlight = 0;
-  const maxInFlight: Record<string, number> = {};
+  let maxInFlight = 0;
+  let conflictsInFlight = 0;
+  let maxConflictsInFlight = 0;
   const client = {
     auth: {},
+    async rpc(name: string, input: { p_table: string; p_rows: Entry[] }) {
+      assert.equal(name, "apply_entity_mutations");
+      calls.push({ table: input.p_table, rows: input.p_rows });
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      inFlight -= 1;
+      const answers = input.p_rows.map(answer);
+      if (answers.includes(null)) return { data: null, error: { code: "23503", message: "Fremdschlüssel verletzt" } };
+      return {
+        data: input.p_rows.map((entry, index) => {
+          const { status, row } = answers[index]!;
+          const id = entry.row.id as string;
+          return { id, status, row: row ?? { id, revision: (entry.base_revision ?? 0) + 1, updated_at: options.flushedAt, deleted_at: entry.deleted_at ?? null, updated_by_device_id: options.deviceId } };
+        }),
+        error: null,
+      };
+    },
     from(table: string) {
-      let op = "select", columns = "*", ids: string[] = [], rows: Array<Record<string, unknown>> = [], single = false;
-      const run = async () => {
-        calls.push({ table, op, columns, rows: rows.length, single });
-        inFlight += 1;
-        maxInFlight[`${table}:${op}`] = Math.max(maxInFlight[`${table}:${op}`] ?? 0, inFlight);
-        await new Promise((resolve) => setTimeout(resolve, 2));
-        inFlight -= 1;
-        let data: Array<Record<string, unknown>> = op === "insert"
-          ? rows.map((row) => { stored.set(`${table}:${row.id}`, row); return row; })
-          : ids.map((id) => stored.get(`${table}:${id}`)).filter((row): row is Record<string, unknown> => Boolean(row));
-        if (columns !== "*") data = data.map((row) => Object.fromEntries(columns.split(",").map((column) => column.trim()).map((column) => [column, row[column] ?? null])));
-        return { data: single ? data[0] ?? null : data, error: null };
+      assert.equal(table, "sync_conflicts");
+      const query: any = {
+        select: () => query, eq: () => query,
+        upsert: (row: Record<string, unknown>) => { conflicts.push(row); return query; },
+        maybeSingle: async () => {
+          conflictsInFlight += 1;
+          maxConflictsInFlight = Math.max(maxConflictsInFlight, conflictsInFlight);
+          await new Promise((resolve) => setTimeout(resolve, 2));
+          conflictsInFlight -= 1;
+          return { data: { resolved_at: null, ...conflicts.at(-1) }, error: null };
+        },
+        then: (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve, reject),
       };
-      const builder: any = {
-        select(selected = "*") { columns = selected; return builder; },
-        eq(field: string, value: string) { if (field === "id") ids = [value]; return builder; },
-        in(_field: string, values: string[]) { ids = values; return builder; },
-        order() { return builder; },
-        limit() { return builder; },
-        gt() { return builder; },
-        insert(inserted: Array<Record<string, unknown>>) { op = "insert"; rows = inserted; return builder; },
-        maybeSingle() { single = true; return run(); },
-        then(resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) { return run().then(resolve, reject); },
-      };
-      return builder;
+      return query;
     },
   };
-  return { client, calls, maxInFlight };
+  return { client, calls, conflicts, maxInFlight: () => maxInFlight, maxConflictsInFlight: () => maxConflictsInFlight };
 }
 
-test("neue Zeilen prüfen nur ihre ID, gehen gleichzeitig hinaus und kommen nur mit Quittungsspalten zurück", async () => {
-  const graphs = Array.from({ length: 600 }, (_, index) => createBasicNote("deck-a", `Frage ${index}`, `Antwort ${index}`, { createdAt: options.flushedAt }));
-  const notes = graphs.map((graph, index) => ({ ...graph.note, id: `note-${index}` }));
-  const stored = new Map<string, Record<string, unknown>>();
-  // A retried import: this row reached the cloud before the connection dropped.
-  stored.set("notes:note-0", { ...noteToCloudRow(notes[0], userId), revision: 1, updated_at: options.flushedAt, deleted_at: null, updated_by_device_id: "device-a" });
-  const { client, calls, maxInFlight } = recordingClient(stored);
+function notes(count: number) {
+  return Array.from({ length: count }, (_, index) => ({ ...createBasicNote("deck-a", `Frage ${index}`, `Antwort ${index}`, { createdAt: options.flushedAt }).note, id: `note-${index}` }));
+}
 
-  const results = await applyEntityMutationBatch(client as any, notes.map((entity) => ({ table: "notes", entity, baseRevision: null })), options);
+const pageBytes = (rows: Entry[]) => new TextEncoder().encode(JSON.stringify(rows)).byteLength;
 
-  assert.equal(results.length, 600);
-  assert.equal(results[0].idempotent, true, "die schon vorhandene Zeile zählt als bestätigt, ohne neu geschrieben zu werden");
-  assert.equal(calls.some((call) => call.single), false, "vorhandene Zeilen kommen gebündelt statt einzeln");
-  assert.equal(results.slice(1).every((result: any) => result.applied && result.revision === 1), true);
-  const existence = calls.filter((call) => call.op === "select" && call.columns === "id");
-  const inserts = calls.filter((call) => call.op === "insert");
-  assert.equal(existence.length, 6);
-  assert.equal(inserts.length, 3);
-  assert.equal(inserts.every((call) => call.columns === "id, revision, updated_at, deleted_at, updated_by_device_id"), true);
-  assert.equal(inserts.reduce((sum, call) => sum + call.rows, 0), 599);
-  assert.equal(maxInFlight["notes:select"] > 1 && maxInFlight["notes:insert"] > 1, true, "Existenzprüfung und Inserts laufen gleichzeitig");
+test("eine Massenänderung an 1.000 Inhalten geht in Seiten bis 512 KiB mit der Basisrevision je Zeile hinaus", async () => {
+  const { client, calls } = rpcClient();
+  const writes = notes(1000).map((entity, index) => ({ entityId: entity.id, baseRevision: index % 2 ? 3 : null, entity }));
+
+  const results = await applyEntityWrites(client as any, "notes", writes, options);
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls.every((call) => pageBytes(call.rows) <= 512 * 1024), true);
+  assert.deepEqual(calls.flatMap((call) => call.rows.map((entry) => entry.row.id)), writes.map((write) => write.entityId));
+  assert.deepEqual(calls[0].rows.slice(0, 2).map((entry) => [entry.row.id, entry.base_revision]), [["note-0", null], ["note-1", 3]]);
+  assert.equal(calls[0].rows.some((entry) => "user_id" in entry.row), false, "das Konto setzt der Server aus der Sitzung");
+  assert.deepEqual(results.slice(0, 2).map((result) => result.persistedRow?.revision), [1, 4]);
 });
 
-test("Stapel gehen nacheinander hinaus, damit ein Elternstapel vor seinen Unterstapeln steht", async () => {
-  const decks = Array.from({ length: 300 }, (_, index) => createCoreDeck({ id: `deck-${index}`, ownerId: userId, name: `Stapel ${index}`, parentDeckId: index ? `deck-${index - 1}` : null, createdAt: options.flushedAt, updatedAt: options.flushedAt }));
-  const { client, maxInFlight } = recordingClient(new Map());
+test("eine Löschung sendet nur ID, Basisrevision und Zeitpunkt", async () => {
+  const { client, calls } = rpcClient();
 
-  await applyEntityMutationBatch(client as any, decks.map((entity) => ({ table: "decks", entity, baseRevision: null })), options);
+  const [result] = await applyEntityWrites(client as any, "cards", [{ entityId: "card-1", baseRevision: 2, deletedAt: "2026-11-28T08:00:00.000Z" }], options);
 
-  assert.equal(maxInFlight["decks:insert"], 1);
+  assert.deepEqual(calls[0].rows, [{ base_revision: 2, deleted_at: "2026-11-28T08:00:00.000Z", row: { id: "card-1" } }]);
+  assert.equal(result.persistedRow?.deleted_at, "2026-11-28T08:00:00.000Z");
+});
+
+test("ein Konflikt trifft nur seine Zeile; die anderen Zeilen derselben Anfrage gelten", async () => {
+  const remote = { id: "note-1", revision: 5, updated_by_device_id: "device-b", deleted_at: null };
+  const { client, calls, conflicts } = rpcClient((entry) => entry.row.id === "note-1" ? { status: "conflict", row: remote } : { status: "applied" });
+  const writes = notes(3).map((entity) => ({ entityId: entity.id, baseRevision: 1, entity }));
+
+  const results = await applyEntityWrites(client as any, "notes", writes, options);
+
+  assert.equal(calls.length, 1);
+  assert.deepEqual(results.map((result) => result.error === undefined), [true, false, true]);
+  assert.equal((results[1].error as { code?: string }).code, "cloud_revision_conflict");
+  assert.deepEqual(conflicts.map((row) => [row.entity_id, row.base_revision, row.remote_revision]), [["note-1", 1, 5]]);
+});
+
+test("die Konflikte einer Seite werden mit begrenzter Parallelität gemeldet", async () => {
+  const { client, conflicts, maxConflictsInFlight } = rpcClient((entry) => ({ status: "conflict", row: { id: entry.row.id, revision: 5, updated_by_device_id: "device-b", deleted_at: null } }));
+  const writes = notes(40).map((entity) => ({ entityId: entity.id, baseRevision: 1, entity }));
+
+  const results = await applyEntityWrites(client as any, "notes", writes, options);
+
+  assert.deepEqual([results.every((result) => result.error), conflicts.length], [true, 40]);
+  assert.equal(maxConflictsInFlight() <= 4, true);
+});
+
+test("eine vom Server abgewiesene Seite wird halbiert, bis die abgewiesene Zeile allein steht", async () => {
+  const { client, calls } = rpcClient((entry) => entry.row.id === "note-5" ? null : { status: "applied" });
+  const writes = notes(8).map((entity) => ({ entityId: entity.id, baseRevision: 1, entity }));
+
+  const results = await applyEntityWrites(client as any, "notes", writes, options);
+
+  assert.deepEqual(results.map((result) => result.error === undefined), [true, true, true, true, true, false, true, true]);
+  assert.equal((results[5].error as { code?: string }).code, "23503");
+  assert.equal(calls.length, 7, "8 → 4 + 4 → 2 + 2 → 1 + 1");
+});
+
+test("ein Fehler auf dem Weg lässt die ganze Seite stehen, ohne sie zu halbieren", async () => {
+  const { client, calls } = rpcClient();
+  client.rpc = async (name: string, input: { p_table: string; p_rows: Entry[] }) => {
+    calls.push({ table: input.p_table, rows: input.p_rows });
+    return { data: null, error: { message: "Failed to fetch" } } as any;
+  };
+  const writes = notes(4).map((entity) => ({ entityId: entity.id, baseRevision: 1, entity }));
+
+  const results = await applyEntityWrites(client as any, "notes", writes, options);
+
+  assert.equal(calls.length, 1);
+  assert.equal(results.every((result) => (result.error as Error | undefined)?.message === "Failed to fetch"), true);
+});
+
+test("eine Zeile, die ein paralleler Insert desselben Geräts belegt, wird beim nächsten Sync erneut gesendet", async () => {
+  const { client } = rpcClient(() => ({ status: "retry" }));
+  const [entity] = notes(1);
+
+  const [result] = await applyEntityWrites(client as any, "notes", [{ entityId: entity.id, baseRevision: null, entity }], options);
+
+  assert.equal((result.error as { code?: string }).code, "sync_mutation_retry");
+});
+
+test("Stapelseiten gehen nacheinander hinaus, damit ein Elternstapel vor seinen Unterstapeln steht; Karten parallel", async () => {
+  const decks = Array.from({ length: 2500 }, (_, index) => createCoreDeck({ id: `deck-${index}`, ownerId: userId, name: `Stapel ${index}`, parentDeckId: index ? `deck-${index - 1}` : null, createdAt: options.flushedAt, updatedAt: options.flushedAt }));
+  const deckClient = rpcClient();
+  await applyEntityWrites(deckClient.client as any, "decks", decks.map((entity) => ({ entityId: entity.id, baseRevision: null, entity })), options);
+  assert.deepEqual([deckClient.calls.length > 1, deckClient.maxInFlight()], [true, 1]);
+
+  const graph = createBasicNote("deck-a", "Frage", "Antwort", { createdAt: options.flushedAt });
+  const cards = Array.from({ length: 2500 }, (_, index) => ({ ...graph.cards[0], id: `card-${index}` }));
+  const cardClient = rpcClient();
+  await applyEntityWrites(cardClient.client as any, "cards", cards.map((entity) => ({ entityId: entity.id, baseRevision: null, entity })), options);
+  assert.equal(cardClient.calls.every((call) => call.rows.length <= 1000 && pageBytes(call.rows) <= 512 * 1024), true);
+  assert.equal(cardClient.calls.reduce((total, call) => total + call.rows.length, 0), 2500);
+  assert.ok(cardClient.maxInFlight() > 1);
 });

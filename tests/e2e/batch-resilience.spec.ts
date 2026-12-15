@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import path from "node:path";
-import { createBasicNote, createCoreDeck } from "../../src/coreModel.ts";
+import { createBasicNote, createCoreDeck, stableId } from "../../src/coreModel.ts";
 import { createCoreRepository } from "../../src/coreRepository.ts";
 import type { Deck, Note } from "../../src/coreTypes.ts";
 import { DECK_DEPTH_INDENT_PX } from "../../src/deckHierarchy.ts";
@@ -12,11 +12,11 @@ import { seedAccountState } from "../support/seedAccountState.ts";
 import { shellBackButton } from "./support/navigationMenu.ts";
 
 const DECK_IDS = {
-  rootA: "batch-root-a",
-  childA: "batch-child-a",
-  rootB: "batch-root-b",
-  childB: "batch-child-b",
-  target: "batch-target",
+  rootA: stableId("batch-root-a"),
+  childA: stableId("batch-child-a"),
+  rootB: stableId("batch-root-b"),
+  childB: stableId("batch-child-b"),
+  target: stableId("batch-target"),
 };
 const MEDIA_APKG_FIXTURE = path.join(process.cwd(), "fixtures", "apkg", "matrix", "media-latest.apkg");
 
@@ -54,7 +54,7 @@ function seedContent(): { decks: Deck[]; notes: Note[] } {
       cards: [card(DECK_IDS.target, "Bestehende Karte", "Bestehende Antwort")],
     }),
     ...Array.from({ length: 5 }, (_, index) => createCoreDeck({
-      id: `batch-scroll-${index + 1}`,
+      id: stableId(`batch-scroll-${index + 1}`),
       name: `Scroll-Stapel ${index + 1}`,
       hierarchyPath: [`Scroll-Stapel ${index + 1}`],
       source: "manual",
@@ -76,7 +76,7 @@ async function seedAccount() {
     decks: content.decks,
     notes: content.notes,
     profile: { ...state.profile, email: environment.email, displayName: "CoRe E2E", onboardingComplete: true },
-  }, "e2e-batch-resilience-reset");
+  }, stableId("e2e-batch-resilience-reset"));
 }
 
 function mainMenu(page: Page) {

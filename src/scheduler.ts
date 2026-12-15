@@ -384,7 +384,6 @@ function projectFsrsResult(
   return createReviewState({
     ...previousState,
     ...progress,
-    schedulerVersion: FSRS_SCHEDULER_VERSION,
     state: nextPhase,
     dueAt,
     intervalDays,

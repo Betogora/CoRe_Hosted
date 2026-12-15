@@ -50,7 +50,7 @@ export function removeUnusedNoteMedia(note: Note, names: readonly string[], upda
 
 function createCard(note: Note, deckId: string, promptKey: string, createdAt: string): Card {
   return {
-    id: makeId("card"),
+    id: makeId(),
     noteId: note.id,
     deckId,
     promptKey,
@@ -72,7 +72,7 @@ export function createNote(input: CreateNoteInput): { note: Note; cards: Card[] 
   const parsed = parseOrThrow(input.content);
   const createdAt = input.createdAt ?? new Date().toISOString();
   const note: Note = {
-    id: input.id ?? makeId("note"),
+    id: input.id ?? makeId(),
     ...(input.userId === undefined ? {} : { userId: input.userId }),
     content: parsed.value,
     media: { ...noteMediaFor(parsed.value, input.media), ...input.layoutMedia },

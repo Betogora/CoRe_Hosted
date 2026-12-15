@@ -14,7 +14,7 @@ begin
   from (values
     ('profiles'), ('decks'), ('note_type_sources'), ('notes'), ('note_sources'), ('cards'),
     ('card_variants'), ('review_events'), ('review_statistics_daily'), ('media_files'), ('note_media'),
-    ('sync_devices'), ('sync_conflicts'), ('card_catalog'), ('deck_study_summaries'), ('learning_summaries'),
+    ('sync_devices'), ('sync_conflicts'), ('deck_study_summaries'), ('learning_summaries'),
     ('learning_mind_maps'), ('learning_quizzes'), ('erratum_reports')
   ) as expected(name)
   where to_regclass(format('public.%I', expected.name)) is null;
@@ -38,6 +38,7 @@ begin
     ('notes', 'imported_content_revision'),
     ('notes', 'marked'),
     ('notes', 'imported_tags'),
+    ('notes', 'sync_change_id'),
     ('note_sources', 'fields'),
     ('note_type_sources', 'definition'),
     ('note_type_sources', 'sync_change_id'),
@@ -48,25 +49,21 @@ begin
     ('cards', 'due_at'),
     ('cards', 'stability'),
     ('cards', 'difficulty'),
-    ('cards', 'study_extra'),
+    ('cards', 'stability_fast'),
+    ('cards', 'maturity_band'),
+    ('cards', 'learning_day_key'),
     ('cards', 'study_revision'),
     ('cards', 'leeched_at'),
     ('cards', 'variant_refusal'),
+    ('cards', 'sync_change_id'),
+    ('cards', 'active_variant_count'),
+    ('cards', 'variant_revision'),
+    ('cards', 'last_buried_at'),
     ('card_variants', 'performance'),
     ('review_events', 'card_id'),
     ('review_events', 'statistics_day'),
     ('review_events', 'retention_first'),
     ('media_files', 'storage_path'),
-    ('card_catalog', 'note_id'),
-    ('card_catalog', 'marked'),
-    ('card_catalog', 'anki_flag'),
-    ('card_catalog', 'leeched'),
-    ('card_catalog', 'tag_keys'),
-    ('card_catalog', 'body_revision'),
-    ('card_catalog', 'study_revision'),
-    ('card_catalog', 'dependency_revision'),
-    ('card_catalog', 'sync_change_id'),
-    ('card_catalog', 'variant_refused'),
     ('deck_study_summaries', 'sync_change_id')
   ) as expected(table_name, column_name)
   left join information_schema.columns columns
@@ -82,7 +79,7 @@ begin
   into present_retired_tables
   from (values
     ('note_type_definitions'), ('media_assets'), ('ai_jobs'), ('apkg_import_jobs'), ('core_portable_exports'),
-    ('admin_audit_events'), ('learning_item_source_snapshots'), ('source_documents')
+    ('admin_audit_events'), ('learning_item_source_snapshots'), ('source_documents'), ('card_catalog'), ('note_search')
   ) as retired(name)
   where to_regclass(format('public.%I', retired.name)) is not null;
   if present_retired_tables is not null then
@@ -99,7 +96,6 @@ begin
     ('cards', 'original_html'),
     ('cards', 'kind'),
     ('cards', 'note_type_definition_id'),
-    ('card_catalog', 'normalized_search_text'),
     ('deck_study_summaries', 'due_count')
   ) as retired(table_name, column_name)
   join information_schema.columns columns
@@ -112,7 +108,7 @@ begin
 
   foreach table_name in array array[
     'profiles', 'decks', 'note_type_sources', 'notes', 'note_sources', 'cards', 'card_variants', 'review_events',
-    'review_statistics_daily', 'media_files', 'note_media', 'sync_devices', 'sync_conflicts', 'card_catalog', 'deck_study_summaries',
+    'review_statistics_daily', 'media_files', 'note_media', 'sync_devices', 'sync_conflicts', 'deck_study_summaries',
     'learning_summaries', 'learning_mind_maps', 'learning_quizzes', 'erratum_reports'
   ]
   loop
@@ -125,7 +121,7 @@ begin
     end if;
   end loop;
 
-  foreach table_name in array array['review_statistics_daily', 'note_media', 'card_catalog', 'deck_study_summaries']
+  foreach table_name in array array['review_statistics_daily', 'note_media', 'deck_study_summaries']
   loop
     if not exists (
       select 1 from pg_policies
@@ -221,8 +217,8 @@ begin
   if exists (
     select 1
     from unnest(array[
-      'decks_user_sync_change_id_idx', 'card_catalog_user_sync_change_id_idx', 'card_catalog_active_deck_sort_idx',
-      'card_catalog_active_deck_due_idx', 'deck_study_summaries_user_sync_change_id_idx', 'note_type_sources_user_sync_change_id_idx', 'note_media_user_sha1_idx',
+      'decks_user_sync_change_id_idx', 'cards_user_sync_change_id_idx', 'notes_user_sync_change_id_idx', 'notes_user_sort_idx',
+      'deck_study_summaries_user_sync_change_id_idx', 'note_type_sources_user_sync_change_id_idx', 'note_media_user_sha1_idx',
       'review_events_user_answered_idx', 'cards_user_note_idx'
     ]) as expected(index_name)
     where not exists (select 1 from pg_indexes where schemaname = 'public' and indexname = expected.index_name)
@@ -233,9 +229,9 @@ begin
   select array_agg(expected.name order by expected.name)
   into missing_statement_triggers
   from unnest(array[
-    'cards_catalog_after_insert', 'cards_catalog_after_update', 'card_variants_catalog_after_insert',
-    'card_variants_catalog_after_update', 'card_variants_catalog_after_delete', 'notes_catalog_after_update',
-    'card_catalog_summary_after_insert', 'card_catalog_summary_after_update', 'card_catalog_summary_after_delete',
+    'card_variants_cards_after_insert', 'card_variants_cards_after_update', 'card_variants_cards_after_delete',
+    'cards_summary_after_insert', 'cards_summary_after_update', 'cards_summary_after_delete',
+    'review_events_card_history_after_insert', 'review_events_card_history_after_update', 'review_events_card_history_after_delete',
     'notes_media_after_insert', 'notes_media_after_update', 'review_events_statistics_after_insert',
     'review_events_statistics_after_update', 'review_events_statistics_after_delete'
   ]) as expected(name)
@@ -259,25 +255,37 @@ begin
   ) then
     raise exception 'Delta-Sync-Stempel der Anki-Vorlagen fehlt.';
   end if;
+  if (select count(*) from pg_trigger
+      where tgname in ('cards_stamp_account_sync_change', 'notes_stamp_account_sync_change') and not tgisinternal) <> 2 then
+    raise exception 'Delta-Sync-Stempel der Karten oder Inhalte fehlt.';
+  end if;
 
-  if to_regprocedure('public.record_review_atomic(text,jsonb,timestamp with time zone,text,jsonb,timestamp with time zone,jsonb,text)') is null
+  if to_regprocedure('public.record_review_atomic(uuid,jsonb,timestamp with time zone,uuid,jsonb,timestamp with time zone,jsonb,uuid)') is null
      or to_regprocedure('public.get_account_bootstrap(text,integer,integer)') is null
      or to_regprocedure('public.get_account_due_forecast()') is null
      or to_regprocedure('public.pull_account_catalog_delta(bigint,integer,integer)') is null
-     or to_regprocedure('public.list_account_card_catalog(text,text,text,text,jsonb,integer,boolean,jsonb,integer)') is null
-     or to_regprocedure('public.search_account_card_catalog(text[],text,text,text,integer,jsonb)') is null
-     or to_regprocedure('public.list_account_card_study_states(text[],text,integer)') is null
-     or to_regprocedure('public.hydrate_account_cards(text[],text[])') is null
-     or to_regprocedure('public.get_deck_offline_manifest(text,text,integer,boolean)') is null
-     or to_regprocedure('public.get_account_statistics(text[],timestamp with time zone,timestamp with time zone,text,integer)') is null
-     or to_regprocedure('public.delete_account_deck_tree(text,timestamp with time zone,text)') is null
+     or to_regprocedure('public.list_account_card_catalog(uuid,text,text,text,jsonb,integer,boolean,jsonb,integer)') is null
+     or to_regprocedure('public.search_account_card_catalog(uuid[],text,text,text,integer,jsonb)') is null
+     or to_regprocedure('public.list_account_card_study_states(uuid[],uuid,integer)') is null
+     or to_regprocedure('public.hydrate_account_cards(uuid[],uuid[])') is null
+     or to_regprocedure('public.get_deck_offline_manifest(uuid,text,integer,boolean)') is null
+     or to_regprocedure('public.get_account_statistics(uuid[],timestamp with time zone,timestamp with time zone,text,integer)') is null
+     or to_regprocedure('public.delete_account_deck_tree(uuid,timestamp with time zone,uuid)') is null
      or to_regprocedure('public.list_retranslation_candidates(jsonb,text,integer)') is null
      or to_regprocedure('public.list_releasable_media(integer)') is null
      or to_regprocedure('public.load_reimport_targets(text[])') is null
      or to_regprocedure('public.list_account_tags()') is null
-     or to_regprocedure('public.list_similar_notes(text,integer)') is null
+     or to_regprocedure('public.list_similar_notes(uuid,integer)') is null
      or to_regprocedure('public.patch_account_profile(jsonb,jsonb)') is null then
     raise exception 'Mindestens ein RPC-Vertrag des Kartenmodells fehlt.';
+  end if;
+  if exists (
+    select 1 from information_schema.columns as column_row
+    where column_row.table_schema = 'public' and column_row.data_type = 'text' and (column_row.column_name = 'id' or column_row.column_name like '%\_id')
+      and (column_row.table_name, column_row.column_name) not in (('cards', 'anki_card_id'), ('decks', 'anki_deck_id'), ('note_type_sources', 'anki_notetype_id'),
+        ('notes', 'translator_id'), ('sync_conflicts', 'id'))
+  ) then
+    raise exception 'Eine Konto-ID ist noch Text statt uuid.';
   end if;
   if to_regprocedure('public.get_account_bootstrap_v2(text,integer,integer)') is not null
      or to_regprocedure('public.hydrate_account_cards(text[])') is not null then
@@ -286,22 +294,24 @@ begin
   if exists (
     select 1
     from unnest(array[
-      'public.record_review_atomic(text,jsonb,timestamp with time zone,text,jsonb,timestamp with time zone,jsonb,text)',
+      'public.record_review_atomic(uuid,jsonb,timestamp with time zone,uuid,jsonb,timestamp with time zone,jsonb,uuid)',
+      'public.record_reviews_atomic(jsonb,uuid)',
+      'public.apply_entity_mutations(text,jsonb,uuid,timestamp with time zone)',
       'public.get_account_bootstrap(text,integer,integer)',
       'public.get_account_due_forecast()',
       'public.pull_account_catalog_delta(bigint,integer,integer)',
-      'public.list_account_card_catalog(text,text,text,text,jsonb,integer,boolean,jsonb,integer)',
-      'public.search_account_card_catalog(text[],text,text,text,integer,jsonb)',
-      'public.list_account_card_study_states(text[],text,integer)',
-      'public.hydrate_account_cards(text[],text[])',
-      'public.get_deck_offline_manifest(text,text,integer,boolean)',
-      'public.get_account_statistics(text[],timestamp with time zone,timestamp with time zone,text,integer)',
-      'public.delete_account_deck_tree(text,timestamp with time zone,text)',
+      'public.list_account_card_catalog(uuid,text,text,text,jsonb,integer,boolean,jsonb,integer)',
+      'public.search_account_card_catalog(uuid[],text,text,text,integer,jsonb)',
+      'public.list_account_card_study_states(uuid[],uuid,integer)',
+      'public.hydrate_account_cards(uuid[],uuid[])',
+      'public.get_deck_offline_manifest(uuid,text,integer,boolean)',
+      'public.get_account_statistics(uuid[],timestamp with time zone,timestamp with time zone,text,integer)',
+      'public.delete_account_deck_tree(uuid,timestamp with time zone,uuid)',
       'public.list_retranslation_candidates(jsonb,text,integer)',
       'public.list_releasable_media(integer)',
       'public.load_reimport_targets(text[])',
       'public.list_account_tags()',
-      'public.list_similar_notes(text,integer)',
+      'public.list_similar_notes(uuid,integer)',
       'public.patch_account_profile(jsonb,jsonb)'
     ]) as signatures(signature)
     where not has_function_privilege('authenticated', signatures.signature, 'EXECUTE')
@@ -315,7 +325,7 @@ begin
     join pg_namespace namespace_row on namespace_row.oid = procedure_row.pronamespace
     where namespace_row.nspname = 'public'
       and procedure_row.proname in (
-        'record_review_atomic', 'get_account_bootstrap', 'get_account_due_forecast', 'pull_account_catalog_delta',
+        'record_review_atomic', 'record_reviews_atomic', 'apply_entity_mutations', 'get_account_bootstrap', 'get_account_due_forecast', 'pull_account_catalog_delta',
         'list_account_card_catalog', 'search_account_card_catalog', 'list_account_card_study_states', 'hydrate_account_cards', 'get_deck_offline_manifest', 'get_account_statistics',
         'delete_account_deck_tree', 'list_retranslation_candidates', 'list_releasable_media', 'load_reimport_targets',
         'list_account_tags', 'list_similar_notes', 'patch_account_profile'
@@ -329,7 +339,7 @@ begin
     from pg_proc procedure_row
     join pg_namespace namespace_row on namespace_row.oid = procedure_row.pronamespace
     where (namespace_row.nspname = 'private' or (namespace_row.nspname = 'public' and procedure_row.proname in (
-        'record_review_atomic', 'get_account_bootstrap', 'get_account_due_forecast', 'pull_account_catalog_delta',
+        'record_review_atomic', 'record_reviews_atomic', 'apply_entity_mutations', 'get_account_bootstrap', 'get_account_due_forecast', 'pull_account_catalog_delta',
         'list_account_card_catalog', 'search_account_card_catalog', 'list_account_card_study_states', 'hydrate_account_cards', 'get_deck_offline_manifest', 'get_account_statistics',
         'delete_account_deck_tree', 'list_retranslation_candidates', 'list_releasable_media', 'load_reimport_targets',
         'list_account_tags', 'list_similar_notes', 'patch_account_profile'

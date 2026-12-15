@@ -38,7 +38,7 @@ function clozeFields(index: number) {
 }
 
 function manualScenario(kind: Kind): Scenario {
-  const deck = createCoreDeck({ id: `footprint-manual-${kind}`, name: `Manuell ${kind}`, source: "manual" });
+  const deck = createCoreDeck({ name: `Manuell ${kind}`, source: "manual" });
   const notes: Note[] = [];
   for (let index = 0; index < NOTES_PER_KIND; index += 1) {
     const { textWithClozes, extra } = clozeFields(index);
@@ -93,14 +93,13 @@ function insertSql(table: string, rows: Record<string, unknown>[]) {
   return `insert into public.${table} (${columns}) select ${columns} from jsonb_populate_recordset(null::public.${table}, $core_json$${JSON.stringify(rows)}$core_json$::jsonb);\n`;
 }
 
-const MEASURED_TABLES = ["notes", "cards", "card_catalog", "note_sources", "note_type_sources"] as const;
-const NOTE_DECK = "(select min(c.deck_id) from public.cards c where c.user_id = t.user_id and c.note_id = t.id)";
+const MEASURED_TABLES = ["notes", "cards", "note_sources", "note_type_sources"] as const;
+const NOTE_DECK = "(select min(c.deck_id::text) from public.cards c where c.user_id = t.user_id and c.note_id = t.id)";
 const DECK_EXPRESSION: Record<typeof MEASURED_TABLES[number], string> = {
   notes: NOTE_DECK,
   cards: "deck_id",
-  card_catalog: "deck_id",
   note_sources: NOTE_DECK,
-  note_type_sources: "(select min(c.deck_id) from public.notes n join public.cards c on c.user_id = n.user_id and c.note_id = n.id where n.user_id = t.user_id and n.note_type_source_id = t.id)",
+  note_type_sources: "(select min(c.deck_id::text) from public.notes n join public.cards c on c.user_id = n.user_id and c.note_id = n.id where n.user_id = t.user_id and n.note_type_source_id = t.id)",
 };
 
 /** One rolled-back transaction, so the measurement leaves the database unchanged. */
@@ -147,7 +146,7 @@ const results = scenarios.map((scenario) => {
   const deckId = scenario.decks[0].id;
   const table = (name: typeof MEASURED_TABLES[number]) => database[name][deckId] ?? { rows: 0, storedBytes: 0, wireBytes: 0 };
   const stored = Object.fromEntries(MEASURED_TABLES.map((name) => [name, Number(table(name).storedBytes)])) as Record<typeof MEASURED_TABLES[number], number>;
-  const syncWireBytes = (["notes", "cards", "note_sources", "note_type_sources"] as const).reduce((sum, name) => sum + Number(table(name).wireBytes), 0);
+  const syncWireBytes = MEASURED_TABLES.reduce((sum, name) => sum + Number(table(name).wireBytes), 0);
   const replicaBytes = scenario.notes.reduce((sum, note) => sum + utf8Bytes(note), 0) + cards.reduce((sum, card) => sum + utf8Bytes(card), 0);
   return {
     scenario: scenario.key,
@@ -158,7 +157,6 @@ const results = scenarios.map((scenario) => {
     postgres: {
       noteRowBytes: stored.notes,
       cardRowBytes: stored.cards,
-      catalogRowBytes: stored.card_catalog,
       sourceRowBytes: stored.note_sources + stored.note_type_sources,
       totalBytes: Object.values(stored).reduce((sum, value) => sum + value, 0),
     },
@@ -172,7 +170,7 @@ const results = scenarios.map((scenario) => {
 
 const report = {
   measuredAt: new Date().toISOString(),
-  method: "Postgres: pg_column_size je Zeile in notes, cards, card_catalog, note_sources und note_type_sources; Sync: octet_length(to_jsonb(Zeile)) ohne Katalogprojektion; Browser: UTF-8-JSON der Inhalte und Kartenkörper.",
+  method: "Postgres: pg_column_size je Zeile in notes, cards, note_sources und note_type_sources; Sync: octet_length(to_jsonb(Zeile)); Browser: UTF-8-JSON der Inhalte und Kartenkörper.",
   fixture: basename(apkgPath),
   results,
 };

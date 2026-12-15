@@ -11,7 +11,7 @@ export interface TransientSourceDocument {
 }
 
 function createTransientSourceDocument(input: Omit<TransientSourceDocument, "id">): TransientSourceDocument {
-  return { id: makeId("transient-document"), ...input };
+  return { id: makeId(), ...input };
 }
 
 const TEXT_EXTENSIONS = [".txt", ".md", ".markdown", ".csv", ".tsv"];

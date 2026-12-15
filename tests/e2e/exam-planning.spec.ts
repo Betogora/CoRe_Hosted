@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { readActiveAccountState, resetToFreshLocalState } from "./support/appState.ts";
 import { e2eAuthStatePath } from "./support/e2eEnvironment.ts";
 import { revealNavigation } from "./support/navigationMenu.ts";
+import { stableId } from "../../src/coreModel.ts";
 
-const EUROPE_DECK_ID = "deck_world_capitals_europa";
+const EUROPE_DECK_ID = stableId("deck_world_capitals_europa");
 
 function mainMenu(page: Page) {
   return page.getByRole("navigation", { name: /Hauptmenü|Mobile Hauptnavigation/ }).filter({ visible: true });

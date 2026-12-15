@@ -97,6 +97,8 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
       }));
       return true;
     }
+    // The store update renders the page at once; a task of its own keeps that render apart from the search's last slice.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     if (!isCurrent()) return false;
     cardPageRequests.delete(requestKey);
     setCardPages((current) => {
@@ -181,7 +183,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         : list.selected;
       const pages = Object.fromEntries(Object.entries(list.pages).map(([page, items]) => [page, items.map((item) => {
         const entry = entries.get(item.id);
-        return entry ? { ...item, ...entry, syncChangeId: item.syncChangeId } : item;
+        return entry ? { ...item, ...entry } : item;
       })]));
       return [listKey, { ...list, pages, selected }];
     })));
