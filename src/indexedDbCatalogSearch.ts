@@ -107,7 +107,7 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     const pageLimit = Math.min(CATALOG_PAGE_LIMIT, Math.max(1, Math.floor(Number(limit))));
     if (!isEmptyCardSearch(parseCardSearchQuery(query)) || sort.field === "variants") {
       await ensureSearchIndex();
-      const matches = searchIndex.search(query, sort, searchContext).get(deckId) ?? [];
+      const matches = (await searchIndex.search(query, sort, searchContext)).get(deckId) ?? [];
       const descending = sort.direction === "desc";
       const start = cursor ? matches.findIndex((entry) => {
         const value = catalogSortValue(entry, sort.field);
@@ -201,7 +201,7 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     if (deckIds.length !== 1 || searchIndexReady || sort.field === "variants" || !isEmptyCardSearch(parseCardSearchQuery(query))) {
       await ensureSearchIndex();
       const requestedPage = Math.max(0, Math.floor(page));
-      const slice = searchIndex.slice(query, sort, searchContext, deckIds, requestedPage * pageSize, pageSize);
+      const slice = await searchIndex.slice(query, sort, searchContext, deckIds, requestedPage * pageSize, pageSize);
       return {
         items: slice.items,
         page: requestedPage,
@@ -249,12 +249,12 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     async listSurplusDuplicateIds(scope: readonly string[], { query, searchContext }: { query: string; searchContext?: CardSearchContext }) {
       await flushWrites();
       await ensureSearchIndex();
-      return surplusDuplicateCardIds(searchIndex.slice(query, { field: "sortField", direction: "asc" }, searchContext, scope, 0, Number.MAX_SAFE_INTEGER).items);
+      return surplusDuplicateCardIds((await searchIndex.slice(query, { field: "sortField", direction: "asc" }, searchContext, scope, 0, Number.MAX_SAFE_INTEGER)).items);
     },
     async listCardIds(scope: readonly string[], { query = "", searchContext, sort = { field: "sortField", direction: "asc" } }: { query?: string; searchContext?: CardSearchContext; sort?: CardTableSort } = {}) {
       await flushWrites();
       await ensureSearchIndex();
-      return searchIndex.slice(query, sort, searchContext, scope, 0, Number.MAX_SAFE_INTEGER).items.map((entry) => entry.id);
+      return (await searchIndex.slice(query, sort, searchContext, scope, 0, Number.MAX_SAFE_INTEGER)).items.map((entry) => entry.id);
     },
   };
 }

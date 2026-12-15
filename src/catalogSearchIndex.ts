@@ -2,6 +2,7 @@ import { matchesCardSearch, parseCardSearchQuery, searchesDuplicates, type CardS
 import { duplicateContents, groupDuplicates } from "./duplicateContents.ts";
 import { NO_DUE_DATE } from "./indexedDbStore.ts";
 import type { CardTableSort } from "./libraryModel.ts";
+import { createMainThreadBudget } from "./mainThreadBudget.ts";
 import type { CardCatalogEntry } from "./workspaceReplica.ts";
 
 /** Same sort keys and code-unit order as the catalog's IndexedDB indexes `deckSort` and `deckDue`. */
@@ -37,6 +38,36 @@ function position(sorted: readonly CardCatalogEntry[], entry: CardCatalogEntry, 
   return low;
 }
 
+const SORT_RUN = 1_024;
+const MATCH_RUN = 1_024;
+
+function merge<T>(left: T[], right: T[], compare: (left: T, right: T) => number) {
+  const result = new Array<T>(left.length + right.length);
+  let l = 0, r = 0, k = 0;
+  while (l < left.length && r < right.length) result[k++] = compare(right[r], left[l]) < 0 ? right[r++] : left[l++];
+  while (l < left.length) result[k++] = left[l++];
+  while (r < right.length) result[k++] = right[r++];
+  return result;
+}
+
+/** Native sort per run, then pairwise merges with pauses between; `compare` breaks every tie, so the order stays total. */
+async function sortInSlices<T>(items: T[], compare: (left: T, right: T) => number, pause: () => Promise<void>) {
+  let runs: T[][] = [];
+  for (let start = 0; start < items.length; start += SORT_RUN) {
+    await pause();
+    runs.push(items.slice(start, start + SORT_RUN).sort(compare));
+  }
+  while (runs.length > 1) {
+    const merged: T[][] = [];
+    for (let index = 0; index < runs.length; index += 2) {
+      await pause();
+      merged.push(index + 1 < runs.length ? merge(runs[index], runs[index + 1], compare) : runs[index]);
+    }
+    runs = merged;
+  }
+  return runs[0] ?? [];
+}
+
 /**
  * Each sort order is computed once and filtered in that order, so a search is one pass; a changed or removed entry
  * moves only itself within the computed orders. Results stay cached per query and sort until the catalog changes.
@@ -48,6 +79,8 @@ export function createCatalogSearchIndex() {
   const orders = new Map<CardTableSort["field"], CardCatalogEntry[]>();
   let cached: { key: string; all: CardCatalogEntry[]; byDeck: Map<string, CardCatalogEntry[]>; scoped: Map<string, CardCatalogEntry[]> } | null = null;
   let duplicates: Map<string, string> | null = null;
+  // A search pauses between slices; any change meanwhile starts it over.
+  let version = 0;
   const move = (previous: CardCatalogEntry | undefined, next: CardCatalogEntry | undefined) => {
     for (const [field, sorted] of orders) {
       const compare = compareEntries(field);
@@ -62,14 +95,7 @@ export function createCatalogSearchIndex() {
       if (next) sorted.splice(position(sorted, next, compare), 0, next);
     }
     cached = null;
-  };
-  const order = (field: CardTableSort["field"]) => {
-    let sorted = orders.get(field);
-    if (!sorted) {
-      sorted = [...entries.values()].sort(compareEntries(field));
-      orders.set(field, sorted);
-    }
-    return sorted;
+    version += 1;
   };
   return {
     replaceAll(rows: Iterable<CardCatalogEntry>) {
@@ -78,6 +104,7 @@ export function createCatalogSearchIndex() {
       orders.clear();
       cached = null;
       duplicates = null;
+      version += 1;
     },
     put(row: CardCatalogEntry) {
       const previous = entries.get(row.id);
@@ -93,12 +120,12 @@ export function createCatalogSearchIndex() {
         move(previous, undefined);
       }
     },
-    search(query: string, sort: CardTableSort, context?: CardSearchContext): ReadonlyMap<string, readonly CardCatalogEntry[]> {
-      return matching(query, sort, context).byDeck;
+    async search(query: string, sort: CardTableSort, context?: CardSearchContext): Promise<ReadonlyMap<string, readonly CardCatalogEntry[]>> {
+      return (await matching(query, sort, context)).byDeck;
     },
     /** `deckIds` null means all decks. Any window is a slice of the cached result, so scrolling far needs no walk. */
-    slice(query: string, sort: CardTableSort, context: CardSearchContext | undefined, deckIds: readonly string[] | null, offset: number, limit: number) {
-      const result = matching(query, sort, context);
+    async slice(query: string, sort: CardTableSort, context: CardSearchContext | undefined, deckIds: readonly string[] | null, offset: number, limit: number) {
+      const result = await matching(query, sort, context);
       let list: readonly CardCatalogEntry[];
       if (deckIds === null) list = result.all;
       else if (deckIds.length === 1) list = result.byDeck.get(deckIds[0]) ?? [];
@@ -115,31 +142,47 @@ export function createCatalogSearchIndex() {
       return { items: list.slice(offset, offset + limit), totalCount: list.length };
     },
   };
-  function matching(query: string, sort: CardTableSort, context?: CardSearchContext) {
+  async function matching(query: string, sort: CardTableSort, context?: CardSearchContext) {
     const key = JSON.stringify([query, sort.field, sort.direction, context ?? null]);
-    if (cached?.key === key) return cached;
     const search = parseCardSearchQuery(query, context);
-    const duplicateGroups = searchesDuplicates(search) ? duplicates ??= duplicateContents(entries.values()) : undefined;
-    let all: CardCatalogEntry[] = [];
-    const byDeck = new Map<string, CardCatalogEntry[]>();
-    const addToDeck = (entry: CardCatalogEntry) => {
-      const list = byDeck.get(entry.deckId);
-      if (list) list.push(entry);
-      else byDeck.set(entry.deckId, [entry]);
-    };
-    const sorted = order(sort.field);
-    const descending = sort.direction === "desc";
-    for (let index = 0; index < sorted.length; index += 1) {
-      const entry = sorted[descending ? sorted.length - 1 - index : index];
-      if (!matchesCardSearch(entry, search, duplicateGroups)) continue;
-      all.push(entry);
-      if (!duplicateGroups) addToDeck(entry);
+    attempt: while (true) {
+      if (cached?.key === key) return cached;
+      const started = version;
+      const pause = createMainThreadBudget();
+      let sorted = orders.get(sort.field);
+      if (!sorted) {
+        sorted = await sortInSlices([...entries.values()], compareEntries(sort.field), pause);
+        if (version !== started) continue;
+        orders.set(sort.field, sorted);
+      }
+      const duplicateGroups = searchesDuplicates(search) ? duplicates ??= duplicateContents(entries.values()) : undefined;
+      let all: CardCatalogEntry[] = [];
+      const byDeck = new Map<string, CardCatalogEntry[]>();
+      const addToDeck = (entry: CardCatalogEntry) => {
+        const list = byDeck.get(entry.deckId);
+        if (list) list.push(entry);
+        else byDeck.set(entry.deckId, [entry]);
+      };
+      const descending = sort.direction === "desc";
+      const matchRange = (from: number, to: number) => {
+        for (let index = from; index < to; index += 1) {
+          const entry = sorted[descending ? sorted.length - 1 - index : index];
+          if (!matchesCardSearch(entry, search, duplicateGroups)) continue;
+          all.push(entry);
+          if (!duplicateGroups) addToDeck(entry);
+        }
+      };
+      for (let from = 0; from < sorted.length; from += MATCH_RUN) {
+        await pause();
+        if (version !== started) continue attempt;
+        matchRange(from, Math.min(sorted.length, from + MATCH_RUN));
+      }
+      if (duplicateGroups) {
+        all = groupDuplicates(all, duplicateGroups);
+        all.forEach(addToDeck);
+      }
+      cached = { key, all, byDeck, scoped: new Map() };
+      return cached;
     }
-    if (duplicateGroups) {
-      all = groupDuplicates(all, duplicateGroups);
-      all.forEach(addToDeck);
-    }
-    cached = { key, all, byDeck, scoped: new Map() };
-    return cached;
   }
 }

@@ -39,14 +39,14 @@ const sorts: CardTableSort[] = [{ field: "sortField", direction: "asc" }, { fiel
 const index = createCatalogSearchIndex();
 index.replaceAll(entries);
 
-const time = (run: () => void) => {
+const time = async (run: () => Promise<unknown>) => {
   const started = performance.now();
-  run();
+  await run();
   return performance.now() - started;
 };
 const percentile = (values: number[], share: number) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * share))];
 
-const firstSearch = time(() => index.search("muskel", sorts[0]));
+const firstSearch = await time(() => index.search("muskel", sorts[0]));
 const durations: number[] = [];
 const afterPut: number[] = [];
 for (let run = 0; run < runs; run += 1) {
@@ -54,7 +54,7 @@ for (let run = 0; run < runs; run += 1) {
   index.put({ ...entries[run], sortText: `${entries[run].sortText} ${run}` });
   for (const sort of sorts) {
     for (const [position, query] of queries.entries()) {
-      const duration = time(() => index.search(query, sort));
+      const duration = await time(() => index.search(query, sort));
       durations.push(duration);
       if (position === 0) afterPut.push(duration);
     }
