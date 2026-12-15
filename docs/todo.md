@@ -1,6 +1,6 @@
 # CoRe TODO
 
-Stand: 2026-12-07
+Stand: 2026-12-15
 
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
@@ -8,8 +8,7 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code und
 laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
 externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs.
-P7 sucht große Performance-Gewinne bei gleichem Verhalten und gleicher
-Optik. Der Community-Modus ist entschieden und noch nicht begonnen. „Später“
+Der Community-Modus ist entschieden und noch nicht begonnen. „Später“
 ist geparkt.
 
 ## Offene Nachweise
@@ -109,45 +108,6 @@ Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
       Kartenmenge Mehr weiter genau die gewählte Fragenzahl liefert (gemessen
       nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
       Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten.
-
-## P7: Performance-Hillclimb
-
-Verhalten und Optik bleiben gleich. Jedes Paket misst zuerst und übernimmt
-nur, was seine Messgröße verbessert, ohne ein Gate aus
-[`test-portfolio.md`](test-portfolio.md#performance-gates) zu verschlechtern.
-Jedes Paket schließt mit einer Tabelle seiner Messgrößen vorher und nachher
-im Pull Request, für den Start aus `paired-performance.yml`.
-Reihenfolge: N1 und N2 nutzen den Prerelease-Cutover für Schema, IDs und
-Sync-Protokoll und kommen vor das erste externe Release; H3 baut auf N2 auf.
-
-- [ ] **N1 – Neuaufbau Katalog und IDs (ersetzt H6):** Postgres-Bytes je
-      1.000 Inhalte −50 % (`measure:footprint`, `note_search` mitgezählt;
-      Basis 5.096 KB). `card_catalog` und die doppelten Suchtexte entfallen,
-      Inhaltseigenschaften liegen einmal je Inhalt, Lernstände typisiert,
-      UUIDv7 statt Text-IDs, Delta als Positionsarrays (heute 85 MB JSON
-      für 50.000 Karten). Liste und Suche der Kartenverwaltung bleiben bei
-      p95 ≤ 1 s. Braucht eine ADR zum Katalogmodell. Bewertungen sind mit
-      typisierten Lernständen schon −51 %; `lz4` wirkt nicht.
-- [ ] **N2 – Sync neu:** Outbox-Zeilen ohne Entitätskopie, Upload über einen
-      Mengen-RPC mit Revisionsprüfung je Entität. Ziel: Sync einer
-      Massenaktion mit 1.000 Karten in einer Anfrage statt rund 1.000,
-      kein Hauptthread-Task über 50 ms beim Upload nach einem Import (heute
-      bis 857 ms, `orderMutationBatch` sortiert die ganze Outbox).
-- [ ] **H3 – Datenarbeit im Worker, Stufe 2:** längster Hauptthread-Task
-      bei Sync und Suche höchstens 50 ms bei vierfacher CPU-Drossel; Sync 10.000
-      Karten heute 399 ms, Suche kalt 118 ms. Sync mit Validierung und
-      Schreiben im Worker (Sitzungstoken übergeben), Widget-Layout beim Sync
-      getrennt, Suchindex und Prüfungsprognose im Worker, Sanitizer und
-      KaTeX ohne DOM mit identischen Ergebnissen, mehrere Tabs über Web
-      Locks. Gemessen mit persistentem Browserprofil; CPU-Drossel per
-      Emulation trifft Worker nicht.
-- [ ] **H8 – Spike lokale Replik:** SQLite-WASM auf OPFS gegen
-      Katalog-Snapshot-Segmente, gemessen mit `benchmark:local-data`. Übernahme
-      nur ab Faktor 5 bei Massenaktion oder Erstabgleich ohne Startverlust
-      in `paired-performance.yml`. Verworfen: Katalog in Blöcken je Stapel
-      (Erstabgleich +147 %).
-- [ ] **H7 – PR-Rückmeldung:** bis grün 3 min; heute 189 s (Median voller
-      Läufe, sechs Supabase-Shards).
 
 ## Community-Modus
 
@@ -265,6 +225,10 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 - Bildschirm wach halten, solange Lerntimer oder Pomodoro laufen (Wake Lock).
 - Eigener Eintrag „App installieren“ in den Einstellungen statt nur des
   Browserhinweises (`beforeinstallprompt`).
+- Replik-Kern auf Katalog-Snapshot-Segmente ohne Kartenzeilen umbauen: im
+  Spike Erstabgleich ×31, mit Kartenzeilen nur ×1,9–3,9 (ADR-034).
+- Mehrere Tabs desselben Kontos über Web Locks abstimmen; heute gewinnt beim
+  Sync der zuletzt schreibende Tab.
 
 ### Oberfläche
 
