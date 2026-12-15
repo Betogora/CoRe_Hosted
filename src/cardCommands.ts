@@ -97,6 +97,8 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
       }));
       return true;
     }
+    // The store update renders the page at once; a task of its own keeps that render apart from the search's last slice.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     if (!isCurrent()) return false;
     cardPageRequests.delete(requestKey);
     setCardPages((current) => {

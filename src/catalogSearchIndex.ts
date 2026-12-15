@@ -41,16 +41,19 @@ function position(sorted: readonly CardCatalogEntry[], entry: CardCatalogEntry, 
 const SORT_RUN = 1_024;
 const MATCH_RUN = 1_024;
 
-function merge<T>(left: T[], right: T[], compare: (left: T, right: T) => number) {
+async function merge<T>(left: T[], right: T[], compare: (left: T, right: T) => number, pause: () => Promise<void>) {
   const result = new Array<T>(left.length + right.length);
   let l = 0, r = 0, k = 0;
-  while (l < left.length && r < right.length) result[k++] = compare(right[r], left[l]) < 0 ? right[r++] : left[l++];
+  while (l < left.length && r < right.length) {
+    result[k++] = compare(right[r], left[l]) < 0 ? right[r++] : left[l++];
+    if (k % SORT_RUN === 0) await pause();
+  }
   while (l < left.length) result[k++] = left[l++];
   while (r < right.length) result[k++] = right[r++];
   return result;
 }
 
-/** Native sort per run, then pairwise merges with pauses between; `compare` breaks every tie, so the order stays total. */
+/** Native sort per run, then pairwise merges that pause as they go; `compare` breaks every tie, so the order stays total. */
 async function sortInSlices<T>(items: T[], compare: (left: T, right: T) => number, pause: () => Promise<void>) {
   let runs: T[][] = [];
   for (let start = 0; start < items.length; start += SORT_RUN) {
@@ -59,10 +62,7 @@ async function sortInSlices<T>(items: T[], compare: (left: T, right: T) => numbe
   }
   while (runs.length > 1) {
     const merged: T[][] = [];
-    for (let index = 0; index < runs.length; index += 2) {
-      await pause();
-      merged.push(index + 1 < runs.length ? merge(runs[index], runs[index + 1], compare) : runs[index]);
-    }
+    for (let index = 0; index < runs.length; index += 2) merged.push(index + 1 < runs.length ? await merge(runs[index], runs[index + 1], compare, pause) : runs[index]);
     runs = merged;
   }
   return runs[0] ?? [];
@@ -100,14 +100,6 @@ export function createCatalogSearchIndex() {
     version += 1;
   };
   return {
-    replaceAll(rows: Iterable<CardCatalogEntry>) {
-      entries.clear();
-      for (const row of rows) if (!row.deletedAt) entries.set(row.id, row);
-      orders.clear();
-      cached = null;
-      duplicates = null;
-      version += 1;
-    },
     put(row: CardCatalogEntry) {
       const previous = entries.get(row.id);
       if (row.deletedAt) entries.delete(row.id);
@@ -132,13 +124,12 @@ export function createCatalogSearchIndex() {
       if (deckIds === null) list = result.all;
       else if (deckIds.length === 1) list = result.byDeck.get(deckIds[0]) ?? [];
       else {
+        const allowed = new Set(deckIds);
         const scopeKey = [...deckIds].sort().join("\n");
         let scoped = result.scoped.get(scopeKey);
-        if (!scoped) {
-          const allowed = new Set(deckIds);
-          scoped = result.all.filter((entry) => allowed.has(entry.deckId));
-          result.scoped.set(scopeKey, scoped);
-        }
+        // A scope holding every deck with hits, such as all decks, keeps the whole list without walking it.
+        if (!scoped) scoped = [...result.byDeck.keys()].every((deckId) => allowed.has(deckId)) ? result.all : result.all.filter((entry) => allowed.has(entry.deckId));
+        result.scoped.set(scopeKey, scoped);
         list = scoped;
       }
       return { items: list.slice(offset, offset + limit), totalCount: list.length };

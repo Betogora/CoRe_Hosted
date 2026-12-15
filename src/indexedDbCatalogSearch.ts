@@ -2,7 +2,7 @@ import type { CardTableSort } from "./libraryModel.ts";
 import { surplusDuplicateCardIds } from "./duplicateContents.ts";
 import { isEmptyCardSearch, parseCardSearchQuery, type CardSearchContext } from "./cardSearchQuery.ts";
 import { catalogSortValue, createCatalogSearchIndex } from "./catalogSearchIndex.ts";
-import type { CardCatalogEntry } from "./workspaceReplica.ts";
+import { createMainThreadBudget } from "./mainThreadBudget.ts";
 import {
   STORE,
   LOCAL_WRITE_CHUNK_SIZE,
@@ -32,7 +32,7 @@ const SEARCH_INDEX_BATCH_SIZE = 1_000;
 export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Promise<void>) {
   // Searches run over an in-memory copy of the catalog. Writes only mark rows; the copy catches up before the next
   // search, and a cleared catalog reloads it in batches that do not block the page.
-  const searchIndex = createCatalogSearchIndex();
+  let searchIndex = createCatalogSearchIndex();
   let searchIndexGeneration = 0;
   let searchIndexReady = false;
   let searchIndexLoad: Promise<void> | null = null;
@@ -52,19 +52,24 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
   const loadSearchIndex = async () => {
     const generation = searchIndexGeneration;
     changedCatalogIds.clear();
-    const rows: CardCatalogEntry[] = [];
+    // A new index fills in slices and replaces the old one at once: taking 50.000 rows in within one task blocked input
+    // for 60 ms on slow devices, and a half-filled index must not be read.
+    const next = createCatalogSearchIndex();
+    const pause = createMainThreadBudget();
     let after: string | null = null;
     while (true) {
       const transaction = database.transaction(STORE.cardCatalog, "readonly");
       const range: IDBKeyRange | undefined = after === null ? undefined : IDBKeyRange.lowerBound(after, true);
       const batch: StoredCardCatalog[] = await requestResult<StoredCardCatalog[]>(transaction.objectStore(STORE.cardCatalog).getAll(range, SEARCH_INDEX_BATCH_SIZE));
-      for (const row of batch) rows.push(catalogEntry(row));
+      for (const row of batch) {
+        await pause();
+        next.put(catalogEntry(row));
+      }
       if (batch.length < SEARCH_INDEX_BATCH_SIZE) break;
       after = batch.at(-1)!.id;
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
     if (generation !== searchIndexGeneration) return;
-    searchIndex.replaceAll(rows);
+    searchIndex = next;
     searchIndexReady = true;
   };
   // Rows written since the index last read them; a caller that finds them being read waits, so no page is served from
