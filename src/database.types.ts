@@ -1074,6 +1074,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_entity_mutations: {
+        Args: {
+          p_device_id: string
+          p_flushed_at: string
+          p_rows: Json
+          p_table: string
+        }
+        Returns: Json
+      }
       delete_account_deck_tree: {
         Args: { p_deck_id: string; p_deleted_at?: string; p_device_id?: string }
         Returns: Json
@@ -1206,6 +1215,10 @@ export type Database = {
           p_variant_performance: Json
           p_variant_updated_at: string
         }
+        Returns: Json
+      }
+      record_reviews_atomic: {
+        Args: { p_device_id: string; p_reviews: Json }
         Returns: Json
       }
       search_account_card_catalog: {

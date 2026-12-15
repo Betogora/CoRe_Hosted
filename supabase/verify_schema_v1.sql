@@ -295,6 +295,8 @@ begin
     select 1
     from unnest(array[
       'public.record_review_atomic(uuid,jsonb,timestamp with time zone,uuid,jsonb,timestamp with time zone,jsonb,uuid)',
+      'public.record_reviews_atomic(jsonb,uuid)',
+      'public.apply_entity_mutations(text,jsonb,uuid,timestamp with time zone)',
       'public.get_account_bootstrap(text,integer,integer)',
       'public.get_account_due_forecast()',
       'public.pull_account_catalog_delta(bigint,integer,integer)',
@@ -323,7 +325,7 @@ begin
     join pg_namespace namespace_row on namespace_row.oid = procedure_row.pronamespace
     where namespace_row.nspname = 'public'
       and procedure_row.proname in (
-        'record_review_atomic', 'get_account_bootstrap', 'get_account_due_forecast', 'pull_account_catalog_delta',
+        'record_review_atomic', 'record_reviews_atomic', 'apply_entity_mutations', 'get_account_bootstrap', 'get_account_due_forecast', 'pull_account_catalog_delta',
         'list_account_card_catalog', 'search_account_card_catalog', 'list_account_card_study_states', 'hydrate_account_cards', 'get_deck_offline_manifest', 'get_account_statistics',
         'delete_account_deck_tree', 'list_retranslation_candidates', 'list_releasable_media', 'load_reimport_targets',
         'list_account_tags', 'list_similar_notes', 'patch_account_profile'
@@ -337,7 +339,7 @@ begin
     from pg_proc procedure_row
     join pg_namespace namespace_row on namespace_row.oid = procedure_row.pronamespace
     where (namespace_row.nspname = 'private' or (namespace_row.nspname = 'public' and procedure_row.proname in (
-        'record_review_atomic', 'get_account_bootstrap', 'get_account_due_forecast', 'pull_account_catalog_delta',
+        'record_review_atomic', 'record_reviews_atomic', 'apply_entity_mutations', 'get_account_bootstrap', 'get_account_due_forecast', 'pull_account_catalog_delta',
         'list_account_card_catalog', 'search_account_card_catalog', 'list_account_card_study_states', 'hydrate_account_cards', 'get_deck_offline_manifest', 'get_account_statistics',
         'delete_account_deck_tree', 'list_retranslation_candidates', 'list_releasable_media', 'load_reimport_targets',
         'list_account_tags', 'list_similar_notes', 'patch_account_profile'
