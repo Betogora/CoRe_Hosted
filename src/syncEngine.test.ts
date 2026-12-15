@@ -321,6 +321,21 @@ test("autosync interval controls both periodic and debounced local triggers", ()
   stopManual();
 });
 
+test("a change queued before the lifecycle started goes out when it starts, not with the interval", async () => {
+  const timers = createFakeTimers();
+  let batches = 0;
+  const engine = createTestEngine({
+    adapter: acknowledgingAdapter(() => { batches += 1; }), outbox: createTestOutbox(), device,
+    setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+  });
+  engine.queue({ id: "early", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
+  assert.equal(timers.count(), 0);
+  const stop = engine.startSyncLifecycle({ intervalMinutes: 5, onStatus() {} });
+  await waitForAsyncWork();
+  assert.deepEqual([batches, engine.pendingCount(), timers.delays], [1, 0, [300_000]]);
+  stop();
+});
+
 test("a lifecycle started offline schedules its interval once the network returns", () => {
   const timers = createFakeTimers();
   const networkTarget = createNetworkTarget(false);

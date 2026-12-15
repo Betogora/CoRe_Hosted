@@ -658,6 +658,8 @@ export function createSyncEngine({
         handleOffline();
       } else if (syncIntervalMinutes > 0) {
         scheduleInterval();
+        // A change made before the lifecycle started (the app is usable before the first sync ends) had no debounce.
+        if (outbox.count() > 0) flushForActiveLifecycle();
       }
 
       let cleanedUp = false;
