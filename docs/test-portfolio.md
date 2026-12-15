@@ -12,7 +12,7 @@ Laufzeiten bei jedem Lauf selbst.
 | --- | --- | --- | --- |
 | Pull Request, Push auf `main`, manuell | GitHub `ci.yml`, Job `quality` | `npm run gate:push` | ja, Pflicht-Check für `main` |
 | wie oben | GitHub `ci.yml`, Job `catalog-e2e` | `npm run test:e2e:catalog` | ja, Pflicht-Check für `main` |
-| Pull Request | GitHub `ci.yml`, sechs Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
+| Pull Request | GitHub `ci.yml`, sieben Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
 | jedes Vercel-Deployment | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
 | täglich 02:17 UTC, veröffentlichtes Release, manuell | GitHub `nightly-core.yml` | `npm run gate:nightly` | ja |
 | montags 04:17 UTC, manuell | GitHub `weekly-performance.yml` | `npm run performance:measure:local` | ja |
@@ -47,7 +47,7 @@ Ubuntu-Mirror ihre Downloads bis zu zwölf Minuten hängen ließ.
   der Merge-Basis mit `origin/main`, auch uncommittet (`scripts/affectedE2ESpecs.ts`),
   und läuft als PR-Job `affected-e2e`; lokal dient er der Fehlersuche.
   Katalogflows laufen dort nicht, sie prüft der Job `catalog-e2e` vollständig.
-  In CI teilt `CORE_E2E_SHARD` die Auswahl auf sechs Jobs mit festen
+  In CI teilt `CORE_E2E_SHARD` die Auswahl auf sieben Jobs mit festen
   Spec-Listen (`SUPABASE_SHARDS`, nach den Testdauer-Artefakten verteilt); RLS,
   Schema-, Typprüfung und Beta-Artefakt laufen im ersten. In CI startet Supabase
   mit `--supabase-only` schon während der Chromium-Installation und wird am Ende
