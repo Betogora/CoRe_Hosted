@@ -6,10 +6,10 @@ export type AffectedE2ESpecs = { full: true } | { full: false; supabase: string[
 // Balanced on the `affected-e2e-timings-*` artifacts; the first shard also runs RLS, schema, type and beta checks (about 20 s).
 export const SUPABASE_SHARDS = [
   ["first-learning", "auth-gate", "zz-media-import", "auth-resilience"],
-  ["core-stabilization", "app-navigation"],
+  ["core-stabilization"],
   ["card-lifecycle", "apkg-quality-report"],
   ["navigation-context", "exam-planning", "feedback"],
-  ["product-surfaces", "learning-content", "auth-lifecycle"],
+  ["product-surfaces", "learning-content", "auth-lifecycle", "app-navigation"],
   ["batch-resilience", "world-capitals-hierarchy"],
 ];
 

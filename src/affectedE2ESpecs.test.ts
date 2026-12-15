@@ -66,10 +66,10 @@ test("every Supabase spec runs in exactly one CI shard", () => {
 test("a shard runs its part of the selection and only the first shard adds RLS and the checks", () => {
   const partial = affectedE2ESpecs(["src/screens/cardList/CardHitTable.tsx", "tests/rls/ownership-smoke.test.ts"]);
   assert.deepEqual(shardSelection(partial, 1), { full: false, specs: [], rls: true, primary: true });
-  assert.deepEqual(shardSelection(partial, 2), { full: false, specs: ["app-navigation"], rls: false, primary: false });
+  assert.deepEqual(shardSelection(partial, 2), { full: false, specs: [], rls: false, primary: false });
   assert.deepEqual(shardSelection(partial, 3), { full: false, specs: ["card-lifecycle"], rls: false, primary: false });
   assert.deepEqual(shardSelection(partial, 4), { full: false, specs: ["feedback", "navigation-context"], rls: false, primary: false });
-  assert.deepEqual(shardSelection(partial, 5), { full: false, specs: ["learning-content"], rls: false, primary: false });
+  assert.deepEqual(shardSelection(partial, 5), { full: false, specs: ["app-navigation", "learning-content"], rls: false, primary: false });
   assert.deepEqual(shardSelection(partial, 6), { full: false, specs: [], rls: false, primary: false });
   assert.deepEqual(shardSelection({ full: true }, 4), { full: true, specs: SUPABASE_SHARDS[3], rls: false, primary: false });
   assert.deepEqual(shardSelection({ full: true }, null), { full: true, specs: null, rls: true, primary: true });
