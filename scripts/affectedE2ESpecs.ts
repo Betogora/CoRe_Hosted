@@ -44,7 +44,7 @@ const AREAS: [RegExp, string[]][] = [
   [/profileIntegrity|[Cc]oreRepository/, ["auth-lifecycle"]],
   [/Settings|settings|learningProfiles|LearningDefaults|SaveBar|uiPreferences|profileIntegrity|fieldTimings/, ["product-surfaces", "core-stabilization", "card-content"]],
   [/[Cc]reation|coreModel|cardCommands|cardBatchActions|clozeSyntax|cardEditor|NoteContentEditor|[Rr]ichText|[Tt]ag(?:Input|Directory)/, ["card-lifecycle", "card-content", "batch-resilience", "first-learning"]],
-  [/Simulator|DatePicker/, ["core-stabilization"]],
+  [/Simulator|DatePicker/, ["core-stabilization", "card-content"]],
   [/Help|\/help\//, ["product-surfaces"]],
   [/[Ee]rratum|FeedbackButton|feedbackEntry/, ["feedback"]],
   [/pomodoro|Pomodoro/, ["product-surfaces", "core-stabilization"]],

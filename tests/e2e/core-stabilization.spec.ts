@@ -1,13 +1,13 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { resetToFreshLocalState, shareFreshLocalState } from "./support/appState.ts";
+import { readActiveAccountState as readAppState, resetToFreshLocalState, shareFreshLocalState } from "./support/appState.ts";
 import { collectBrowserErrors } from "./support/browserErrors.ts";
 import { chooseCoreSelectOption } from "./support/coreSelect.ts";
 import { loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 import { deckSettingsDialog, openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";
 import { matrixViewports, visualOutput } from "./support/visualMatrix.ts";
-import { DECK_IDS, deckReviewEventCount, findOriginLeakBeforeReveal, mainMenu, readAppState } from "./support/worldCapitalsDecks.ts";
+import { DECK_IDS, deckReviewEventCount, findOriginLeakBeforeReveal, mainMenu } from "./support/worldCapitalsDecks.ts";
 import { stableId } from "../../src/coreModel.ts";
 
 async function animationsFinished(locator: Locator) {

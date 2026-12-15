@@ -8,12 +8,8 @@ export const DECK_IDS = {
   europe: stableId("deck_world_capitals_europa"),
 };
 
-export async function readAppState(page: any) {
-  return readActiveAccountState(page);
-}
-
 export async function deckReviewEventCount(page: Page, deckId: string) {
-  const state = await readAppState(page);
+  const state = await readActiveAccountState(page);
   return state.decks?.find((deck: { id: any; }) => deck.id === deckId)?.reviewEvents?.length ?? 0;
 }
 

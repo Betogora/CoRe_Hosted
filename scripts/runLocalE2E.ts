@@ -187,13 +187,13 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
   if (!needsSupabase) return;
 
   let supabaseStartAttempted = false;
+  let typeCheck: Promise<void> | undefined;
   try {
     supabaseStartAttempted = true;
     await startLocalSupabase();
     console.log("Ausstehende lokale Migrationen anwenden …");
     await runSupabase(["migration", "up", "--local"]);
 
-    let typeCheck: Promise<void> | undefined;
     if (primaryShard) {
       console.log("Versionierte Supabase-Datenbanktypen prüfen …");
       // `gen types` starts postgres-meta (about 11 s) and only reads the migrated schema, so the RLS suite runs meanwhile.
@@ -277,6 +277,8 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
   } finally {
     // CI discards the runner anyway; stopping took about 11 s per job.
     if (supabaseStartAttempted && !process.env.CI) {
+      // After an earlier failure `gen types` may still hold postgres-meta, which would make the stop fail instead.
+      await typeCheck?.catch(() => {});
       console.log("Lokalen Supabase-Stack stoppen …");
       await stopLocalSupabase();
     }

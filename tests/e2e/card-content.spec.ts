@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { resetToFreshLocalState } from "./support/appState.ts";
+import { readActiveAccountState as readAppState, resetToFreshLocalState } from "./support/appState.ts";
 import { collectBrowserErrors } from "./support/browserErrors.ts";
 import { deckSettingsDialog, openSettingsArea } from "./support/settingsDialog.ts";
-import { DECK_IDS, deckReviewEventCount, findOriginLeakBeforeReveal, mainMenu, readAppState } from "./support/worldCapitalsDecks.ts";
+import { DECK_IDS, deckReviewEventCount, findOriginLeakBeforeReveal, mainMenu } from "./support/worldCapitalsDecks.ts";
 import { stableId } from "../../src/coreModel.ts";
 
 const PDF_SELECTION_FIXTURE = fileURLToPath(new URL("../fixtures/pdf-selection.pdf", import.meta.url));
