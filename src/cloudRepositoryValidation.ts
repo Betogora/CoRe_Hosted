@@ -3,6 +3,7 @@ import { cardStudyFromReviewState, createCardVariant, createCoreDeck, createRevi
 import type { Card, CardStudyState, CardVariant, CardVariantRefusal, Deck, MediaFileReference, Note, ReviewEvent } from "./coreTypes.ts";
 import type { NoteSource, NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { TagDirectoryEntry } from "./tagDirectory.ts";
+import { createMainThreadBudget } from "./mainThreadBudget.ts";
 import {
   promptOrdinal,
   type AccountStatisticsSnapshot,
@@ -846,6 +847,32 @@ export function validateDeckStudySummaryRows(input: unknown): DeckStudySummary[]
     syncChangeId: row.sync_change_id,
     updatedAt: row.updated_at,
   }));
+}
+
+// Validating a page's 1.000 rows in one task blocked input for up to 70 ms on slow devices.
+const CATALOG_VALIDATION_CHUNK = 100;
+
+/** Rows of one table of a catalog delta page, as columns and value arrays. */
+export async function validateCatalogDeltaRows(
+  table: "decks" | "note_type_sources" | "notes" | "cards" | "deck_study_summaries",
+  { columns, values }: { columns: string[]; values: unknown[][] },
+): Promise<Deck[] | CardCatalogEntry[] | DeckStudySummary[] | ReplicatedNoteTypeSource[] | NoteIndexEntry[]> {
+  const pause = createMainThreadBudget();
+  const entities: unknown[] = [];
+  for (let start = 0; start < values.length; start += CATALOG_VALIDATION_CHUNK) {
+    await pause();
+    const rows = values.slice(start, start + CATALOG_VALIDATION_CHUNK).map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
+    entities.push(...table === "decks"
+      ? validateAccountRows("decks", rows).map(deckFromRow)
+      : table === "cards"
+        ? validateCatalogCardRows(rows)
+        : table === "deck_study_summaries"
+          ? validateDeckStudySummaryRows(rows)
+          : table === "notes"
+            ? validateNoteIndexRows(rows)
+            : validateAccountRows("note_type_sources", rows).flatMap((row) => replicatedNoteTypeSourceFromRow(row) ?? []));
+  }
+  return entities as Deck[] | CardCatalogEntry[] | DeckStudySummary[] | ReplicatedNoteTypeSource[] | NoteIndexEntry[];
 }
 
 export function validateOfflineManifestRows(input: unknown): {

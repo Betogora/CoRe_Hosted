@@ -81,6 +81,8 @@ export function createCatalogSearchIndex() {
   let duplicates: Map<string, string> | null = null;
   // A search pauses between slices; any change meanwhile starts it over.
   let version = 0;
+  // Searches that start while an order is being sorted wait for the same sort.
+  const sorting = new Map<CardTableSort["field"], { version: number; sorted: Promise<CardCatalogEntry[]> }>();
   const move = (previous: CardCatalogEntry | undefined, next: CardCatalogEntry | undefined) => {
     for (const [field, sorted] of orders) {
       const compare = compareEntries(field);
@@ -151,7 +153,12 @@ export function createCatalogSearchIndex() {
       const pause = createMainThreadBudget();
       let sorted = orders.get(sort.field);
       if (!sorted) {
-        sorted = await sortInSlices([...entries.values()], compareEntries(sort.field), pause);
+        let pending = sorting.get(sort.field);
+        if (pending?.version !== started) {
+          pending = { version: started, sorted: sortInSlices([...entries.values()], compareEntries(sort.field), pause) };
+          sorting.set(sort.field, pending);
+        }
+        sorted = await pending.sorted;
         if (version !== started) continue;
         orders.set(sort.field, sorted);
       }

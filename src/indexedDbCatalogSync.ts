@@ -67,13 +67,20 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
   const transaction = database.transaction([...new Set(pages.flatMap((page) => CATALOG_PAGE_STORES[page.table]))], "readwrite");
   const done = transactionDone(transaction);
   const budget = createMainThreadBudget();
-  const write = (request: IDBRequest) => budget(() => requestResult(request));
+  // A request of an aborted transaction only reports "AbortError"; the transaction's error names the cause, e.g. a full quota.
+  const settled = (pending: Promise<unknown>) => pending.catch(async (error: unknown) => {
+    await done;
+    throw error;
+  });
+  const write = (request: IDBRequest) => budget(() => settled(requestResult(request)));
   const readEach = async <T>(keys: readonly string[], read: (key: string) => IDBRequest<T>) => {
     const results: Array<Promise<T>> = [];
     for (const key of keys) {
       const result = requestResult(read(key));
+      // Past a failed read the loop stops before Promise.all would handle the remaining reads.
+      result.catch(() => undefined);
       results.push(result);
-      await budget(() => result);
+      await budget(() => settled(result));
     }
     return Promise.all(results);
   };

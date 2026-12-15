@@ -99,14 +99,19 @@ test("eine Suche in Scheiben sortiert wie am Stück und beginnt nach einer Ände
     const index = createCatalogSearchIndex();
     index.replaceAll(rows);
     for (const sort of sorts) assert.deepEqual((await index.slice("3", sort, undefined, null, 0, 5_000)).items.map((entry) => entry.id), expected(rows, sort), `${sort.field} ${sort.direction}`);
-    const changed = row(1_003, "aaa");
-    const fresh = createCatalogSearchIndex();
-    fresh.replaceAll(rows);
-    const searching = fresh.slice("3", sorts[0], undefined, null, 0, 5_000);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    fresh.put(changed);
+    const changed = row(1_004, "aaa");
     const updated = rows.map((entry) => entry.id === changed.id ? changed : entry);
-    assert.deepEqual((await searching).items.map((entry) => entry.id), expected(updated, sorts[0]), "die Änderung während der Pause zählt");
+    const changedDuring = async (before: (index: ReturnType<typeof createCatalogSearchIndex>) => Promise<unknown>) => {
+      const index = createCatalogSearchIndex();
+      index.replaceAll(rows);
+      await before(index);
+      const searching = index.slice("3", sorts[0], undefined, null, 0, 5_000);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      index.put(changed);
+      return (await searching).items.map((entry) => entry.id);
+    };
+    assert.deepEqual(await changedDuring(async () => undefined), expected(updated, sorts[0]), "eine Änderung während des Sortierens zählt");
+    assert.deepEqual(await changedDuring((index) => index.slice("", sorts[0], undefined, null, 0, 1)), expected(updated, sorts[0]), "eine Änderung während des Filterns zählt");
   } finally {
     delete (performance as { now?: unknown }).now;
   }
