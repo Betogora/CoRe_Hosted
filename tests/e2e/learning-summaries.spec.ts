@@ -192,7 +192,7 @@ test("Alte Seiten öffnen als ein Text; Zeichnungen überstehen Bearbeiten, Radi
   const panel = await openSummaries(page);
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open("core.learningSummaries.v2.catalog-summaries", 1);
+      const open = indexedDB.open("core.learningSummaries.v2.catalog-summaries");
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result, transaction = db.transaction("summaries", "readwrite"), store = transaction.objectStore("summaries"), request = store.getAll();
