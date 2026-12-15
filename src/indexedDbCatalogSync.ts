@@ -38,9 +38,6 @@ const CATALOG_PAGE_STORES: Record<CloudCatalogPage["table"], string[]> = {
   card_catalog: CATALOG_ENTRY_STORES,
 };
 
-// A page holds up to 1.000 rows of each table; cloning them into IndexedDB in one task blocked input for 150–250 ms on slow devices.
-const CATALOG_SLICE_MS = 20;
-
 const isEmpty = async (store: IDBObjectStore) => (await requestResult(store.getAllKeys(null, 1))).length === 0;
 
 /**
@@ -69,7 +66,7 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
   const tables = new Set(pages.map((page) => page.table));
   const transaction = database.transaction([...new Set(pages.flatMap((page) => CATALOG_PAGE_STORES[page.table]))], "readwrite");
   const done = transactionDone(transaction);
-  const budget = createMainThreadBudget(CATALOG_SLICE_MS);
+  const budget = createMainThreadBudget();
   const write = (request: IDBRequest) => budget(() => requestResult(request));
   const readEach = async <T>(keys: readonly string[], read: (key: string) => IDBRequest<T>) => {
     const results: Array<Promise<T>> = [];

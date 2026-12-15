@@ -171,7 +171,7 @@ export async function streamAccountCatalogChanges(
     if (error) throw error;
     return validateCatalogDeltaResponse(data);
   };
-  const budget = createMainThreadBudget(20);
+  const budget = createMainThreadBudget();
   const entitiesOf = async (table: CatalogCloudTable, { columns, values }: { columns: string[]; values: unknown[][] }) => {
     const entities: unknown[] = [];
     for (let start = 0; start < values.length; start += CATALOG_VALIDATION_CHUNK) {
