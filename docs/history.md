@@ -27,6 +27,7 @@ Neueste zuerst. Projekt `hirbiuiydczmnjqtoyqx` ist `CoRe-Database`.
 
 | Datum | Art | Nachweis |
 | --- | --- | --- |
+| 2026-12-15 | Migration, Release | `20261210100158_lernstand_typisiert`, `20261210190000_katalog_normalisiert`, `20261213120000_ids_als_uuid` und `20261213180000_sync_in_mengen` per `supabase db push --linked --include-all` (13:58–13:59), unmittelbar danach PR #233 gemergt (`0dd53664`), Production-Deployment `dpl_EzPgRsDFHKsyr8G5pJGNbnf2zB85` erfolgreich. Vorher Probe am Production-Dump in getrenntem lokalem Stack: Zeilen, Lernstand, Bewertungen und Statistik unverändert, Sperrdauer rund 10 s; Backup-Dump lokal. Danach `verify_schema_v1.sql` grün, 20 Funktionen ohne `security definer` und ohne `anon`, alle Zählungen gleich (11.670 Karten, 9.874 Notizen, 6.634 Bewertungen), IDs als UUID. Anmeldung, Abgleich ab Cursor 0 und Hochladen einer Bewertung mit eigenem Konto geprüft. Hosted-Smoke nicht ausgeführt. |
 | 2026-12-10 | Migration | `20261210120000_feedback_eine_art` (`erratum_reports.kind` nur noch `feedback`) per `supabase db push --linked` vor dem Merge von PR #232; 20 Meldungen übernommen, `verify_schema_v1.sql` grün, `migration list --linked` gleich. |
 | 2026-12-08 | Migration | `20261208185311_bewertungen_typisiert` (Lernstand je Bewertung als typisierte Spalten, `review_events_retention_idx` entfernt) per `supabase db push --linked` vor dem Merge von PR #224; 4.111 Bewertungen übernommen, alle mit Lernstand, `review_events` 5,0 → 3,1 MB. |
 | 2026-12-06 | Migration | `20261206120000_erratum_kontextgrenze` (`erratum_reports.context` höchstens 131072 Bytes) per `supabase db push --linked` vor dem Merge von PR #207; Grenze in Production geprüft. |
@@ -76,6 +77,7 @@ Noch nie nachgewiesen: DB-Restore-Probe, Storage-Restore-Probe, realer Alarmempf
 
 ### Dezember 2026
 
+- **2026-12-15** — P7 abgeschlossen: Lernstand typisiert, Katalog in `notes` und `cards` normalisiert, IDs als UUID, Sync in Mengen, Hauptthread-Scheiben bei Import und Suche, schnellere PR-Rückmeldung (PR #233); Cutover mit einmaligem Neuabgleich je Gerät, noch nicht gesendete Änderungen und Lerndokumente folgen den neuen IDs. Unter anderem Flagge für 1.000 Karten setzen 968 Anfragen / 6,8 s → 2 Anfragen / 3,6 s, Speicher je Bewertung 1.507 → 731 B, PR-Rückmeldung 320 → 172 s.
 - **2026-12-07** — Start (P7, H1): Preact statt React mit angeglichenem Effekt-, Fokus- und Feldverhalten, Service Worker startet aus der gespeicherten Shell, Compile-Hints; gepaart gegen den Stand davor wiederkehrender Start 703 → 439 ms, Lernstart 618 → 363 ms, neues Gerät 2.701 → 2.339 ms (Median, Lauf 48044169946); der Start liest die gespeicherte Sitzung, ohne auf den Token-Refresh zu warten, mit abgelaufenem Token 595 → 447 ms (Lauf 48047053832). Brotli 11 entfällt: Vercel liefert vorkomprimierte `.br`-Dateien nicht aus.
 
 ### November 2026
