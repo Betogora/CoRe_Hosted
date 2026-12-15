@@ -183,7 +183,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 - Inhaltsänderungen planen nur über `coreModel.ts`; unveränderter bereinigter Inhalt schreibt nichts. Tags und Markierung erhöhen nur `revision`, nicht `contentRevision`. Löschen betrifft immer den Inhalt mit allen Geschwistern.
 - Importierte Inhalte tragen beim Import `importedContentRevision` = `contentRevision`, manuelle `null`; lokal bearbeitet ist ein Inhalt mit `contentRevision` > `importedContentRevision`.
 - Varianten in `card.variants[]` haben keinen eigenen Lernstand oder Termin und zählen nicht für Queue oder Bestand. Ihre Wahl folgt aus Stapeleinstellungen, Lernstand und Uhrzeit; die erreichte Kettenstufe (`study.extra.variantStage`) wird mit der Bewertung geschrieben.
-- Der Lernstand hat mit `studyRevision` eine eigene Konfliktgrenze. Bewertungen und manuelle Lernstandsänderungen laufen als `ReviewEvent` über `record_review_atomic`, Inhalts- und Kartenänderungen über die Entitätsrevision; Review und Korrektur zweier Geräte kollidieren nie.
+- Der Lernstand hat mit `studyRevision` eine eigene Konfliktgrenze. Bewertungen und manuelle Lernstandsänderungen laufen als `ReviewEvent` über `record_reviews_atomic`, Inhalts- und Kartenänderungen über die Entitätsrevision; Review und Korrektur zweier Geräte kollidieren nie.
 - Review Events sind accountgebunden und unveränderlich; manuelle tragen `rating: "manual"` und ihre Art in `flags.kind`. Nur das Zurücknehmen einer Bewertung entfernt ein Ereignis (`undo_review_atomic`).
 - Das Reifeband (`study.extra.maturityBand`) wird bei jeder Bewertung aus dem FSRS-7-Zustand abgeleitet und mitgeschrieben. Katalog, Stapelzahlen und Statistik lesen das Band, Prüfungsplanung und Variantenwahl rechnen mit derselben Funktion.
 - Begraben und Zurückstellen sind nicht persistiert: `siblingBurying.ts` leitet sie aus den Ereignissen des Lerntags ab. `get_account_bootstrap` bildet die Regel in SQL nach; ein RLS-Test prüft beide gegen dieselben Fälle.
@@ -228,7 +228,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 | Name | Ort | Inhalt |
 | --- | --- | --- |
-| `core.workspace.entities.v5.<userId>` | IndexedDB v7 | Stapel, Summaries, Katalog, Inhaltswerte (`noteIndex`), Inhalte, Kartenkörper, Varianten, Reviewereignisse, `noteTypeSources`, `noteSources`, Outbox, Konflikte; ein Upgrade behält nur die Outbox |
+| `core.workspace.entities.v5.<userId>` | IndexedDB v8 | Stapel, Summaries, Katalog, Inhaltswerte (`noteIndex`), Inhalte, Kartenkörper, Varianten, Reviewereignisse, `noteTypeSources`, `noteSources`, Outbox, Konflikte; ein Upgrade behält nur die Outbox samt ihren Zeilen |
 | `core-media-store.v3` | IndexedDB | Mediendateien und persistente SHA-1-Upload-Queue |
 | `core.learningSummaries.v2.<userId>`, `core.learningMindMaps.v2.<userId>` | IndexedDB | Zwischenspeicher und Warteschlange der Lerndokumente |
 | `core.accountState.v2`, `core.syncDevice.v2` | `accountStorage` | Accountzustand und Gerät; darin `core.fieldTimings.v1` |
@@ -238,10 +238,10 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Sync
 
-- Lokale Mutation und Outbox teilen eine Transaktion; Payloads liest nur die Outbox. Scheitert der Sync, bleibt die lokale Änderung.
+- Lokale Mutation und Outbox teilen eine Transaktion; eine `entity-mutation` verweist nur auf ihre Zeile in der Replik (ADR-057). Scheitert der Sync, bleibt die lokale Änderung.
 - Ein Sync-Zyklus sendet die Outbox (`entity-mutation`, `deck-command`, `profile-patch`, `review-atomic`, `review-undo`), lädt Deltas seit den `sync_change_id`-Cursorn und ein neueres Profil, aktualisiert zuletzt Konflikte und Status. Gleichzeitige Anfragen teilen einen Lauf.
-- Die Outbox hält je Entität höchstens eine Mutation, eine Massenaktion in einem Eintrag. Ein ersetzter unbestätigter Insert bleibt Insert; eine Zeile, die zuletzt dasselbe Gerät schrieb, gilt als verlorene Antwort und wird Update. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.
-- `review-undo` folgt seiner `review-atomic`-Mutation und wird nicht gesendet, solange diese scheitert. Ausstehende Bewertungen und Rücknahmen schützen Karte und Ereignis vor dem Überschreiben durch Abrufe.
+- Die Outbox hält je Entität höchstens eine Mutation (Basisrevision der ersten), eine Massenaktion in einem Eintrag. Ein Insert, dessen Zeile dieses Gerät schon schrieb, wird Update. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.
+- `review-undo` wartet auf seine angekommene `review-atomic`-Mutation. Ausstehende Bewertungen und Rücknahmen schützen Karte und Ereignis vor dem Überschreiben durch Abrufe.
 - Geräte-, Zeit-, Zähler-, Eigentümer- und Schedulerprojektionen erzeugen allein keinen Inhaltskonflikt. Kartenwrites erhalten den Cloud-Lernstand. Konfliktmetadaten bleiben lokal; betroffene Karten (bei Inhaltskonflikt alle Geschwister) fehlen im Review, nicht in der Verwaltung.
 - Profilpatches tragen nur geänderte Schlüssel; wartende liegen über jedem Cloud-Profil.
 - Start (ADR-038): Die gespeicherte Sitzung startet sofort, `getUser()` bestätigt parallel; eine Ablehnung verwirft den Lauf.
@@ -265,7 +265,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `list_account_card_catalog`, `search_account_card_catalog` | Keyset-Seiten und erste Suchseite vieler Stapel |
 | `hydrate_account_cards` | Kartenkörper und Inhalte |
 | `list_account_card_study_states` | Lernstände ganzer Stapel ohne Körper, nicht in die Replica |
-| `record_review_atomic`, `undo_review_atomic` | Bewertung schreiben und zurücknehmen |
+| `apply_entity_mutations`, `record_reviews_atomic`, `undo_review_atomic` | Zeilen, Bewertungen; Rücknahme |
 | `delete_account_deck_tree` | Stapel samt Unterstapeln löschen |
 | `get_deck_offline_manifest` | Revisionen, Größen, Medienhashes |
 | `get_account_statistics` | begrenzte Aggregate |

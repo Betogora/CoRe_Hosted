@@ -51,13 +51,12 @@ export { markConflict, listAccountSyncConflicts } from "./cloudConflicts.ts";
 export {
   deleteAccountDeckTree,
   registerAccountSyncDevice,
-  applyEntityMutation,
-  applyEntityMutationBatch,
-  recordAtomicReview, undoAtomicReview,
+  applyEntityWrites,
+  recordAtomicReviews, undoAtomicReview,
   patchAccountCloudProfile,
   resolveAccountSyncConflict,
 } from "./cloudRevisionedWrites.ts";
-export type { CloudEntityPage, EntityMutationPayload, AtomicReviewPayload } from "./cloudRevisionedWrites.ts";
+export type { CloudEntityPage, EntityWrite, EntityWriteResult, AtomicReviewPayload } from "./cloudRevisionedWrites.ts";
 export { ImportGraphVerificationError, verifyAccountImportGraph } from "./cloudImportVerification.ts";
 
 interface AccountBootstrapPage {

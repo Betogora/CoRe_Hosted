@@ -38,7 +38,7 @@ export type ReimportMatches = Pick<ReimportTargets, "notes" | "cards">;
 export interface StagedImportWrite {
   replacedRows: readonly OutboxRowWrite[];
   groupId: string | null;
-  keptInsertIds: readonly string[];
+  inheritedBaseRevisions: Readonly<Record<string, number | null>>;
   /** Null while the overview stays as it is. */
   studyOverview: AccountStudyOverview | null;
 }
@@ -149,8 +149,7 @@ export async function runImportCommit(
       await planned.write(transaction, catalogIds, updatedAt);
       if (staged.studyOverview) transaction.objectStore(STORE.syncMetadata).put({ key: "accountStudyOverview", value: staged.studyOverview });
       const outbox = transaction.objectStore(STORE.outbox);
-      const keptInserts = new Set(staged.keptInsertIds);
-      const mutations = inputs.map((input) => outboxMutation(userId, input, keptInserts.has(input.id)));
+      const mutations = inputs.map((input) => outboxMutation(userId, input, staged.inheritedBaseRevisions));
       writeOutboxRows(outbox, [...staged.replacedRows, ...stagedOutboxRows(staged.groupId, mutations)]);
       await done;
       await lease.release({ ...planned.result(updatedAt), catalogIds });
@@ -226,7 +225,7 @@ export async function runImportCommit(
       }
       await transactionDone(read);
       await commitWrite([STORE.noteTypeSources], async () => ({
-        inputs: sources.map((source) => insertEntityMutation("note_type_sources", source)),
+        inputs: sources.map((source) => insertEntityMutation("note_type_sources", source.id)),
         write(transaction) { for (const source of sources) transaction.objectStore(STORE.noteTypeSources).put(source); },
         result: () => ({}),
       }));
@@ -332,7 +331,7 @@ export async function runImportCommit(
               { notes: changes.flatMap((change) => change.previous ? [change.previous.note] : []), cards: changes.flatMap((change) => change.previous?.cards ?? []) },
               { notes: changes.map((change) => change.next.note), cards: changes.flatMap((change) => change.next.cards) },
             ) : [],
-            ...noteSources.map((source) => insertEntityMutation("note_sources", source, source.noteId)),
+            ...noteSources.map((source) => insertEntityMutation("note_sources", source.noteId)),
           ],
           overviewChanges: overviewChanges.map(({ before, after }) => ({ before: overviewCard(before), after: overviewCard(after) })),
           async write(transaction, catalogIds, updatedAt) {
@@ -382,7 +381,7 @@ export async function runImportCommit(
       .map((event, index) => ({ ...event, deckId: cards[index]?.deckId ?? "" }))
       .filter((event, index) => event.deckId && existing[index] == null);
     await commitWrite([STORE.reviewEvents], async () => ({
-      inputs: newEvents.map((event) => insertEntityMutation("review_events", event)),
+      inputs: newEvents.map((event) => insertEntityMutation("review_events", event.id)),
       write(transaction) { for (const event of newEvents) transaction.objectStore(STORE.reviewEvents).put(event); },
       result: () => ({}),
     }));

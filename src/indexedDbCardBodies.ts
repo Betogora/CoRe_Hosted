@@ -1,5 +1,6 @@
 import type { Card, Note } from "./coreTypes.ts";
 import type { SyncOutboxMutation } from "./syncEngine.ts";
+import type { StoredOutboxRow } from "./indexedDbOutbox.ts";
 import type { NoteTypeSource } from "./apkgImport.ts";
 import {
   bodyResidencyForRevision,
@@ -293,27 +294,33 @@ export function createCardBodies(database: IDBDatabase, {
     },
     async evictCachedCardBodies(bytesToFree: number, protectedCardIds: string[] = []) {
       await flushWrites();
-      const protectedIds = new Set([...protectedCardIds, ...pendingEntityIdsForTable("cards")]);
-      const read = database.transaction(STORE.bodyResidency, "readonly");
-      const candidates = await requestResult<CardBodyResidencyRecord[]>(
-        read.objectStore(STORE.bodyResidency).index("stateAccess").getAll(IDBKeyRange.bound(["cached", "", ""], ["cached", "￿", "￿"])),
-      );
+      const protectedIds = new Set(protectedCardIds);
+      const read = database.transaction([STORE.bodyResidency, STORE.outbox], "readonly");
+      const [candidates, outboxRows] = await Promise.all([
+        requestResult<CardBodyResidencyRecord[]>(read.objectStore(STORE.bodyResidency).index("stateAccess").getAll(IDBKeyRange.bound(["cached", "", ""], ["cached", "￿", "￿"]))),
+        requestResult<StoredOutboxRow[]>(read.objectStore(STORE.outbox).getAll()),
+      ]);
       await transactionDone(read);
+      // An unsent change is sent from the replica's rows, so none of them may go. Other tabs share the replica but not their
+      // outbox in memory; their stored changes count as well.
+      const stored = outboxRows.flatMap((row) => "mutations" in row ? row.mutations : [row]).filter((mutation) => mutation.type === "entity-mutation");
+      const pendingIds = (table: string) => new Set([...pendingEntityIdsForTable(table), ...stored.flatMap((mutation) => mutation.table === table && mutation.entityId ? [mutation.entityId] : [])]);
+      const [pendingCards, pendingVariants, pendingNotes] = [pendingIds("cards"), pendingIds("card_variants"), pendingIds("notes")];
       let freedBytes = 0;
       let evictedCount = 0;
       for (const candidate of candidates) {
         if (freedBytes >= Math.max(0, bytesToFree)) break;
-        if (protectedIds.has(candidate.id) || (candidate.protectedUntil && Date.parse(candidate.protectedUntil) > Date.now())) continue;
+        if (protectedIds.has(candidate.id) || pendingCards.has(candidate.id) || (candidate.protectedUntil && Date.parse(candidate.protectedUntil) > Date.now())) continue;
         const transaction = database.transaction([STORE.cards, STORE.variants, STORE.notes, STORE.bodyResidency], "readwrite");
         const card = await requestResult<StoredCard | undefined>(transaction.objectStore(STORE.cards).get(candidate.id));
         const variants = await requestResult<StoredVariant[]>(transaction.objectStore(STORE.variants).index("cardId").getAll(candidate.id));
-        if (card) {
+        if (card && !variants.some((variant) => pendingVariants.has(variant.id))) {
           freedBytes += serializedBytes(card) + serializedBytes(variants);
           transaction.objectStore(STORE.cards).delete(candidate.id);
           for (const variant of variants) transaction.objectStore(STORE.variants).delete(variant.id);
           transaction.objectStore(STORE.bodyResidency).put({ ...candidate, state: "catalog-only" });
           const siblings = await requestResult<IDBValidKey[]>(transaction.objectStore(STORE.cards).index("noteId").getAllKeys(card.noteId));
-          if (!siblings.some((id) => id !== candidate.id) && !pendingEntityMutation("notes", card.noteId)) {
+          if (!siblings.some((id) => id !== candidate.id) && !pendingNotes.has(card.noteId)) {
             const note = await requestResult<Note | undefined>(transaction.objectStore(STORE.notes).get(card.noteId));
             if (note) freedBytes += serializedBytes(note);
             transaction.objectStore(STORE.notes).delete(card.noteId);

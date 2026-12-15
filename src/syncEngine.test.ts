@@ -27,6 +27,8 @@ function createTestOutbox(storage = createMemoryStorage()) {
     markFailed(ids: string[], error: unknown) { const selected = new Set(ids); return write(read().map((row) => selected.has(row.id) ? { ...row, retryCount: row.retryCount + 1, lastError: String((error as Error)?.message ?? error) } : row)); },
     remove(ids: string[]) { const selected = new Set(ids); return write(read().filter((row) => !selected.has(row.id))); },
     count: () => read().filter((row) => !row.flushedAt).length,
+    readEntities: async () => new Map(),
+    confirmRevisions() {},
   };
 }
 
@@ -150,7 +152,7 @@ function prefilledOutbox(mutations: any[]) {
   return createTestOutbox(storage);
 }
 
-const noteMutations = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `note-${String(index).padStart(4, "0")}`, type: SYNC_MUTATION_TYPES.entityMutation, entityId: `note-${index}`, payload: { table: "notes", entity: { id: `note-${index}` } } }));
+const noteMutations = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `note-${String(index).padStart(4, "0")}`, type: SYNC_MUTATION_TYPES.entityMutation, entityId: `note-${index}`, table: "notes", payload: {} }));
 
 test("a large outbox goes out in slices, each confirmed locally before the next is sent", async () => {
   const outbox = prefilledOutbox(noteMutations(2_500));
@@ -212,7 +214,7 @@ test("after sending, conflicts are listed alongside the pull and stored once it 
     pullChanges: () => { order.push("pull"); return new Promise<void>((resolve) => { finishPull = () => { order.push("pulled"); resolve(); }; }); },
     async persistConflictState(conflicts: unknown[]) { order.push(`store ${conflicts.length}`); },
   });
-  engine.queue({ id: "review-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", payload: { table: "cards", entity: { id: "card-a" } } });
+  engine.queue({ id: "review-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", table: "cards", payload: {} });
 
   const flushed = engine.syncNow();
   await waitForAsyncWork();
@@ -237,7 +239,7 @@ test("a failed pull reports its own error and leaves the parallel conflict listi
       async pullChanges() { throw new Error("pull down"); },
       async persistConflictState(conflicts: unknown[]) { stored.push(conflicts); },
     });
-    engine.queue({ id: "card-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", payload: { table: "cards", entity: { id: "card-a" } } });
+    engine.queue({ id: "card-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", table: "cards", payload: {} });
 
     await assert.rejects(engine.syncNow(), /pull down/);
     await new Promise((resolve) => setImmediate(resolve));
@@ -263,7 +265,7 @@ test("a sync the server reported conflict-free skips listing conflicts only whil
   assert.deepEqual(persisted, [[]]);
   assert.equal(idle.syncStatus.status, "saved");
 
-  engine.queue({ id: "card-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", payload: { table: "cards", entity: { id: "card-a" } } });
+  engine.queue({ id: "card-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", table: "cards", payload: {} });
   await engine.syncNow({ conflictsKnownEmpty: true });
   assert.equal(listed, 1);
 });
@@ -287,8 +289,8 @@ test("one conflicting mutation does not block acknowledged siblings or the cloud
     device,
     async pullChanges() { pulls += 1; },
   });
-  engine.queue({ id: "card-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", payload: { table: "cards", entity: { id: "card-a" } } });
-  engine.queue({ id: "card-b", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-b", payload: { table: "cards", entity: { id: "card-b" } } });
+  engine.queue({ id: "card-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", table: "cards", payload: {} });
+  engine.queue({ id: "card-b", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-b", table: "cards", payload: {} });
 
   const result = await engine.syncNow();
 
@@ -375,11 +377,11 @@ test("hiding or leaving the page sends pending changes at once", async () => {
   documentTarget.setVisibility("hidden");
   await waitForAsyncWork();
   assert.equal(batches, 0, "nothing pending, nothing sent");
-  engine.queue({ id: "hidden", type: SYNC_MUTATION_TYPES.entityMutation, payload: { table: "cards", entity: { id: "card-1" } } });
+  engine.queue({ id: "hidden", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
   documentTarget.setVisibility("hidden");
   await waitForAsyncWork();
   assert.deepEqual([batches, engine.pendingCount()], [1, 0], "hidden before the debounce ran");
-  engine.queue({ id: "pagehide", type: SYNC_MUTATION_TYPES.entityMutation, payload: { table: "cards", entity: { id: "card-2" } } });
+  engine.queue({ id: "pagehide", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
   networkTarget.dispatch("pagehide");
   await waitForAsyncWork();
   assert.deepEqual([batches, engine.pendingCount()], [2, 0]);
@@ -389,7 +391,7 @@ test("hiding or leaving the page sends pending changes at once", async () => {
 test("entity batches preserve foreign-key order", async () => {
   const order: string[] = [];
   const engine = createTestEngine({
-    adapter: acknowledgingAdapter((batch) => order.push(...batch.map((mutation) => mutation.payload.table))),
+    adapter: acknowledgingAdapter((batch) => order.push(...batch.map((mutation) => mutation.table))),
     outbox: createTestOutbox(),
     device,
   });
@@ -399,7 +401,7 @@ test("entity batches preserve foreign-key order", async () => {
       id: `mutation-${table}`,
       type: SYNC_MUTATION_TYPES.entityMutation,
       entityId: table,
-      payload: { table, entity: { id: table } },
+      table, payload: {},
     });
   }
   await engine.flush();
@@ -410,17 +412,17 @@ test("entity batches preserve foreign-key order", async () => {
 test("tombstones follow the upserts in reverse foreign-key order", async () => {
   const order: string[] = [];
   const engine = createTestEngine({
-    adapter: acknowledgingAdapter((batch) => order.push(...batch.map((mutation) => `${mutation.payload.tombstone ? "delete" : "upsert"}:${mutation.payload.table}`))),
+    adapter: acknowledgingAdapter((batch) => order.push(...batch.map((mutation) => `${mutation.payload.tombstone ? "delete" : "upsert"}:${mutation.table}`))),
     outbox: createTestOutbox(),
     device,
   });
-  const tombstone = (table: string) => ({ table, entityId: `${table}-old`, baseRevision: 1, deletedAt: "2026-07-09T09:00:00.000Z", tombstone: true });
+  const tombstone = { deletedAt: "2026-07-09T09:00:00.000Z", tombstone: true };
 
-  engine.queue({ id: "delete-deck", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "decks-old", payload: tombstone("decks") });
-  engine.queue({ id: "delete-note", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "notes-old", payload: tombstone("notes") });
-  engine.queue({ id: "delete-card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "cards-old", payload: tombstone("cards") });
-  engine.queue({ id: "upsert-card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-new", payload: { table: "cards", entity: { id: "card-new" } } });
-  engine.queue({ id: "upsert-note", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "note-new", payload: { table: "notes", entity: { id: "note-new" } } });
+  engine.queue({ id: "delete-deck", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "decks-old", table: "decks", baseRevision: 1, payload: tombstone });
+  engine.queue({ id: "delete-note", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "notes-old", table: "notes", baseRevision: 1, payload: tombstone });
+  engine.queue({ id: "delete-card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "cards-old", table: "cards", baseRevision: 1, payload: tombstone });
+  engine.queue({ id: "upsert-card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-new", table: "cards", payload: {} });
+  engine.queue({ id: "upsert-note", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "note-new", table: "notes", payload: {} });
   await engine.flush();
 
   assert.deepEqual(order, ["upsert:notes", "upsert:cards", "delete:cards", "delete:notes", "delete:decks"]);
@@ -445,7 +447,7 @@ test("confirmed rows update only affected local records before acknowledgement",
       persisted.push(...rows);
     },
   });
-  engine.queue({ id: "card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", payload: { table: "cards", entity: { id: "card-1" } } });
+  engine.queue({ id: "card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", table: "cards", payload: {} });
 
   await engine.flush();
 
@@ -469,8 +471,8 @@ test("partial acknowledgement retries only the remaining mutation", async () => 
     outbox: createTestOutbox(),
     device,
   });
-  engine.queue({ id: "first", type: SYNC_MUTATION_TYPES.entityMutation, payload: { table: "cards", entity: { id: "card-1" } } });
-  engine.queue({ id: "second", type: SYNC_MUTATION_TYPES.entityMutation, payload: { table: "cards", entity: { id: "card-2" } } });
+  engine.queue({ id: "first", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
+  engine.queue({ id: "second", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
 
   const first = await engine.flush();
   assert.equal(first.deferred, true);
@@ -496,10 +498,10 @@ test("a mutation enqueued during an active flush survives for the next flush", a
     outbox: createTestOutbox(),
     device,
   });
-  engine.queue({ id: "first", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", payload: { table: "cards", entity: { id: "card-1", status: "active" } } });
+  engine.queue({ id: "first", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", table: "cards", payload: {} });
   const active = engine.flush();
   await waitForAsyncWork();
-  engine.queue({ id: "second", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", payload: { table: "cards", entity: { id: "card-1", status: "suspended" } } });
+  engine.queue({ id: "second", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", table: "cards", payload: {} });
   release();
   await active;
 
@@ -523,10 +525,10 @@ test("a flush requested during an active flush sends mutations queued meanwhile"
     outbox: createTestOutbox(),
     device,
   });
-  engine.queue({ id: "card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", payload: { table: "cards", entity: { id: "card-1" } } });
+  engine.queue({ id: "card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", table: "cards", payload: {} });
   const active = engine.flush();
   await waitForAsyncWork();
-  engine.queue({ id: "variant", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "variant-1", payload: { table: "card_variants", entity: { id: "variant-1" } } });
+  engine.queue({ id: "variant", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "variant-1", table: "card_variants", payload: {} });
   void engine.flush({ force: true });
   release();
   await active;
@@ -543,7 +545,7 @@ test("concurrent flush calls share one request", async () => {
     outbox: createTestOutbox(),
     device,
   });
-  engine.queue({ id: "one", type: SYNC_MUTATION_TYPES.entityMutation, payload: { table: "cards", entity: { id: "card-1" } } });
+  engine.queue({ id: "one", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
 
   await Promise.all([engine.flush(), engine.flush()]);
   assert.equal(calls, 1);
@@ -559,7 +561,7 @@ test("offline lifecycle keeps the outbox and flushes once after reconnect", asyn
     device,
     networkTarget,
   });
-  engine.queue({ id: "offline", type: SYNC_MUTATION_TYPES.entityMutation, payload: { table: "cards", entity: { id: "card-1" } } });
+  engine.queue({ id: "offline", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
   const stop = engine.startSyncLifecycle({ intervalMinutes: 5, onStatus: (status: any) => statuses.push(status.status) });
 
   assert.equal((await engine.flush()).offline, true);
@@ -591,7 +593,7 @@ test("retryable failures use capped backoff and manual flush bypasses it", async
     retryMaxDelayMs: 1_500,
     random: () => 1,
   });
-  engine.queue({ id: "retry", type: SYNC_MUTATION_TYPES.entityMutation, payload: { table: "cards", entity: { id: "card-1" } } });
+  engine.queue({ id: "retry", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
   const stop = engine.startSyncLifecycle({ onStatus() {} });
 
   await engine.flush();
@@ -616,7 +618,7 @@ test("non-retryable failures surface without scheduling a timer", async () => {
     setTimer: timers.setTimer,
     clearTimer: timers.clearTimer,
   });
-  engine.queue({ id: "invalid", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", payload: { table: "cards", entity: { id: "card-1" } } });
+  engine.queue({ id: "invalid", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", table: "cards", payload: {} });
   const stop = engine.startSyncLifecycle({ onStatus() {} });
 
   await assert.rejects(() => engine.flush({ force: true }), /bad request/);
@@ -628,7 +630,7 @@ test("non-retryable failures surface without scheduling a timer", async () => {
 test("initialize loads the cloud without blocking on the durable outbox", async () => {
   const storage = createMemoryStorage();
   const first = createTestEngine({ adapter: {}, outbox: createTestOutbox(storage), device });
-  first.queue({ id: "persisted", type: SYNC_MUTATION_TYPES.entityMutation, payload: { table: "cards", entity: { id: "card-1" } } });
+  first.queue({ id: "persisted", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
   const calls: string[] = [];
   const restarted = createTestEngine({
     adapter: {
@@ -674,7 +676,7 @@ test("lifecycle cleanup prevents reconnect writes", async () => {
     device,
     networkTarget,
   });
-  engine.queue({ id: "pending", type: SYNC_MUTATION_TYPES.entityMutation, payload: { table: "cards", entity: { id: "card-1" } } });
+  engine.queue({ id: "pending", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
   const stop = engine.startSyncLifecycle({ onStatus() {} });
   stop();
   networkTarget.setOnline(true);

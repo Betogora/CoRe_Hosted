@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { listAccountCardCatalog, listAccountTags, listCardReviewEvents, listSimilarNotes, recordAtomicReview, searchAccountCardCatalog } from "../../src/cloudRepository.ts";
+import { listAccountCardCatalog, listAccountTags, listCardReviewEvents, listSimilarNotes, recordAtomicReviews, searchAccountCardCatalog } from "../../src/cloudRepository.ts";
 import { createBasicNote, createCoreDeck, setCardLeech, stableId } from "../../src/coreModel.ts";
 import { createCoreRepository } from "../../src/coreRepository.ts";
 import type { Card, Deck, Note, ReviewEvent } from "../../src/coreTypes.ts";
@@ -82,7 +82,7 @@ test("Tag-Verzeichnis, ähnliche Inhalte, Suchbegriffe und Lernbremse bleiben je
     id: stableId(`manual_leech_${Date.now()}`), userId: a.userId, deckId, cardId: leeched.id, variantId: null, rating: "manual",
     answeredAt: "2026-10-30T12:00:00.000Z", responseTimeMs: null, schedulerBefore: null, schedulerAfter: null, flags: { kind: "manual_leech" }, createdAt: "2026-10-30T12:00:00.000Z",
   };
-  const persisted = await recordAtomicReview(a.client, { event, card: { id: leeched.id, study: leeched.study, updatedAt: leeched.updatedAt }, variant: null }, { deviceId: stableId("device_editor_a"), mutationId: "editor-leech" });
+  const [persisted] = await recordAtomicReviews(a.client, [{ event, card: { id: leeched.id, study: leeched.study, updatedAt: leeched.updatedAt }, variant: null }], { deviceId: stableId("device_editor_a") });
   assert.equal(Date.parse(persisted.entities.card.study.leechedAt ?? ""), Date.parse("2026-10-30T12:00:00.000Z"));
   assert.deepEqual(await ids("tag:leech"), [leeched.id]);
   assert.deepEqual((await listCardReviewEvents(a.client, leeched.id)).map((entry) => entry.flags.kind), ["manual_leech"]);

@@ -10,7 +10,7 @@ import {
   hydrateAccountCards,
   listAccountCardStudyStates,
   loadReimportTargets,
-  recordAtomicReview,
+  recordAtomicReviews,
   reviewEventToCloudRow,
   streamAccountCatalogChanges,
 } from "./cloudRepository.ts";
@@ -131,28 +131,26 @@ test("atomare Reviews senden nur den Lernstand und übernehmen studyRevision sta
     auth: { getUser: async () => ({ data: { user: { id: "user" } }, error: null }) },
     from: () => ({}),
     rpc: async (name: string, input: Record<string, any>) => {
-      assert.equal(name, "record_review_atomic");
+      assert.equal(name, "record_reviews_atomic");
       parameters = input;
-      return { data: {
-        card: { ...rows.cards[0], ...input.p_study, study_revision: rows.cards[0].study_revision + 1 },
+      return { data: input.p_reviews.map((review: Record<string, any>) => ({
+        card: { ...rows.cards[0], ...review.study, study_revision: rows.cards[0].study_revision + 1 },
         variant: null,
-        event: { ...input.p_event },
-      }, error: null };
+        event: { ...review.event },
+      })), error: null };
     },
   });
 
-  const acknowledgement = await recordAtomicReview(client, { card: result.updatedCard, variant: null, event: result.event }, { deviceId: "device", mutationId: "mutation" });
+  const [acknowledgement] = await recordAtomicReviews(client, [{ card: result.updatedCard, variant: null, event: result.event }], { deviceId: "device" });
 
-  const sent = parameters as Record<string, any> | null;
+  const sent = (parameters as Record<string, any> | null)?.p_reviews[0];
   assert.ok(sent);
-  assert.equal(sent.p_card_id, card.id);
-  assert.equal(sent.p_study.state, result.updatedCard.study.state);
-  assert.equal(sent.p_study.due_at, result.updatedCard.study.dueAt);
-  assert.equal("revision" in sent.p_study, false);
-  assert.equal("study_revision" in sent.p_study, false);
-  assert.equal("p_variant_review_state" in sent, false);
-  assert.equal(sent.p_event.card_id, card.id);
-  assert.equal(acknowledgement.acknowledgedMutationId, "mutation");
+  assert.equal(sent.card_id, card.id);
+  assert.equal(sent.study.state, result.updatedCard.study.state);
+  assert.equal(sent.study.due_at, result.updatedCard.study.dueAt);
+  assert.equal("revision" in sent.study, false);
+  assert.equal("study_revision" in sent.study, false);
+  assert.equal(sent.event.card_id, card.id);
   assert.equal(acknowledgement.entities.card.studyRevision, card.studyRevision + 1);
   assert.equal(acknowledgement.entities.card.revision, card.revision);
   assert.equal(acknowledgement.entities.card.study.dueAt, result.updatedCard.study.dueAt);
@@ -278,11 +276,16 @@ test("eine ungültige Cloud-Bestätigung lässt lokale Revision und Outbox unver
   const repository = await open();
   repository.updateDeckSettings(deck.id, {});
   await repository.flush();
-  const remote = { ...deckToCloudRow(deck, userId), name: "Vorher", revision: 1, sync_change_id: 1 };
   let acknowledgedRevision: unknown = "zwei";
-  const client = fakeTableClient(userId, (table, operation) => table !== "decks" ? []
-    : operation === "update" ? [{ ...remote, revision: acknowledgedRevision, updated_at: now, updated_by_device_id: "device-quittung" }]
-      : [remote]);
+  const client = fakeCloudClient({
+    ...fakeTableClient(userId, () => []),
+    rpc: async (name: string, input: Record<string, any>) => {
+      assert.equal(name, "apply_entity_mutations");
+      return { data: input.p_rows.map((entry: { row: { id: string } }) => ({ id: entry.row.id, status: "applied", row: {
+        id: entry.row.id, revision: acknowledgedRevision, updated_at: now, deleted_at: null, updated_by_device_id: "device-quittung",
+      } })), error: null };
+    },
+  });
   const engine = createAccountSyncEngine(client, {
     userId, device: { id: "device-quittung", label: "Test", userAgent: "Test" }, outbox: repository.outbox,
     persistMutationAcknowledgements: repository.persistMutationAcknowledgements, documentTarget: null,
@@ -319,9 +322,9 @@ test("eine zurückgenommene Bewertung geht erst nach ihrer Bewertung an den Serv
     auth: { getUser: async () => { userLookups++; return { data: { user: { id: "user" } }, error: null }; } },
     rpc: async (name: string, input: Record<string, any>) => {
       calls.push(name);
-      if (name === "record_review_atomic" && !reviewReaches) return { data: null, error: { message: "Netzwerk unterbrochen" } };
-      const card = { ...rows.cards[0], ...input.p_study, study_revision: calls.length };
-      return { data: name === "record_review_atomic" ? { card, variant: null, event: { ...input.p_event } } : { card, variant: null, idempotent: false }, error: null };
+      if (name === "record_reviews_atomic" && !reviewReaches) return { data: null, error: { message: "Netzwerk unterbrochen" } };
+      if (name === "record_reviews_atomic") return { data: input.p_reviews.map((review: Record<string, any>) => ({ card: { ...rows.cards[0], ...review.study, study_revision: calls.length }, variant: null, event: { ...review.event } })), error: null };
+      return { data: { card: { ...rows.cards[0], ...input.p_study, study_revision: calls.length }, variant: null, idempotent: false }, error: null };
     },
   });
   const engine = createAccountSyncEngine(client, {
@@ -330,12 +333,12 @@ test("eine zurückgenommene Bewertung geht erst nach ihrer Bewertung an den Serv
   });
 
   await engine.flush({ force: true }).catch(() => undefined);
-  assert.deepEqual(calls, ["record_review_atomic"], "ohne angekommene Bewertung bleibt die Rücknahme vorgemerkt");
+  assert.deepEqual(calls, ["record_reviews_atomic"], "ohne angekommene Bewertung bleibt die Rücknahme vorgemerkt");
   assert.equal(repository.outbox.count(), 2);
 
   reviewReaches = true;
   await engine.flush({ force: true });
-  assert.deepEqual(calls, ["record_review_atomic", "record_review_atomic", "undo_review_atomic"]);
+  assert.deepEqual(calls, ["record_reviews_atomic", "record_reviews_atomic", "undo_review_atomic"]);
   assert.equal(userLookups, 0, "die Sync-Engine kennt das Konto und fragt den Auth-Server nicht je Bewertung");
   assert.equal(repository.outbox.count(), 0);
   repository.close();

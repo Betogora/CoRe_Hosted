@@ -15,7 +15,7 @@ import {
   type ReplicaStatus,
 } from "./workspaceReplica.ts";
 
-const DATABASE_VERSION = 7;
+const DATABASE_VERSION = 8;
 
 const DATABASE_PREFIX = "core.workspace.entities.v5.";
 
@@ -37,6 +37,17 @@ export const STORE = Object.freeze({
   offlineDecks: "offlineDecks",
   offlineManifests: "offlineManifests",
   statisticsSnapshots: "statisticsSnapshots",
+});
+
+/** The replica store holding the current values of a cloud table; `note_sources` are keyed by their note. */
+export const ENTITY_STORES: Readonly<Record<string, string>> = Object.freeze({
+  decks: STORE.decks,
+  notes: STORE.notes,
+  cards: STORE.cards,
+  card_variants: STORE.variants,
+  note_type_sources: STORE.noteTypeSources,
+  note_sources: STORE.noteSources,
+  review_events: STORE.reviewEvents,
 });
 
 export const LOCAL_WRITE_CHUNK_SIZE = 250;
@@ -103,6 +114,20 @@ export function iterateCursor<T>(request: IDBRequest<IDBCursorWithValue | null>,
   });
 }
 
+/** Deletes every row the cursor visits; `alsoDelete` receives each primary key before. */
+export function deleteCursor(request: IDBRequest<IDBCursorWithValue | null>, alsoDelete?: (primaryKey: IDBValidKey) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    request.onerror = () => reject(request.error ?? new Error("Lokale Stapeldaten konnten nicht entfernt werden."));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return resolve();
+      alsoDelete?.(cursor.primaryKey);
+      cursor.delete();
+      cursor.continue();
+    };
+  });
+}
+
 const PREFIXED_ID = /(?:deck|note|card|variant|review|note_type_source|summary|quiz|device)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const NAMED_ID = /^(review_(?:undo_)?)?(review_anki_[0-9a-f]{8}|review_world_capitals_[a-z0-9]+_\d{2}|manual_mutation_[0-9a-z]+_[0-9a-z]+|(?:deck|note|card)_world_capitals(?:_[a-z0-9_]+)?)$/;
 
@@ -118,16 +143,35 @@ function withUuids(value: unknown): unknown {
   return value;
 }
 
-// The account's IDs became UUIDs derived from the old texts (migration `20261213120000_ids_als_uuid.sql`); unsent
-// changes, including their keys such as `review_<event>`, follow the same mapping. Rows are read before any write,
-// because a rewritten key like `review_<uuid>` matches the pattern again.
-function rewriteTextIds(outbox: IDBObjectStore) {
+type LegacyEntityMutation = { type: string; table: string | null; payload?: { entity?: any; tombstone?: boolean; deletedAt?: string } };
+
+/**
+ * Up to version 7 an entity mutation carried a copy of its entity. The rebuilt replica takes these copies as its rows, so
+ * the mutation keeps only its reference and still sends the unsent change. Before version 7 the account's IDs were texts;
+ * they became UUIDs derived from these texts (migration `20261213120000_ids_als_uuid.sql`), and unsent changes, keys
+ * such as `review_<event>` included, follow the same mapping. All rows are read before any write, because a rewritten key
+ * like `review_<uuid>` matches the pattern again.
+ */
+function keepOutboxReferences(transaction: IDBTransaction, oldVersion: number) {
+  const outbox = transaction.objectStore(STORE.outbox);
   const request = outbox.getAll();
   request.onsuccess = () => {
-    for (const before of request.result as { id: string }[]) {
-      const row = withUuids(before) as { id: string };
+    const rows = (request.result as Array<{ id: string; mutations?: LegacyEntityMutation[] }>).map((before) => ({ before, row: (oldVersion < 7 ? withUuids(before) : before) as typeof before }));
+    const mutationsOf = (row: { mutations?: LegacyEntityMutation[] }) => row.mutations ?? [row as unknown as LegacyEntityMutation];
+    const cardDecks = new Map<string, string>();
+    for (const { row } of rows) for (const mutation of mutationsOf(row)) if (mutation.table === "cards" && mutation.payload?.entity) cardDecks.set(mutation.payload.entity.id, mutation.payload.entity.deckId);
+    const reference = (mutation: LegacyEntityMutation) => {
+      const entity = mutation.payload?.entity;
+      if (mutation.type !== "entity-mutation" || !mutation.payload) return mutation;
+      if (mutation.payload.tombstone || entity?.deletedAt) return { ...mutation, payload: { tombstone: true, deletedAt: mutation.payload.deletedAt ?? entity.deletedAt } };
+      const store = ENTITY_STORES[mutation.table ?? ""];
+      if (entity && store) transaction.objectStore(store).put(mutation.table === "card_variants" ? variantRecord(entity, cardDecks.get(entity.cardId) ?? "") : entity);
+      return { ...mutation, payload: {} };
+    };
+    for (const { before, row } of rows) {
+      const next = row.mutations ? { ...row, mutations: row.mutations.map(reference) } : reference(row as unknown as LegacyEntityMutation);
       if (row.id !== before.id) outbox.delete(before.id);
-      outbox.put(row);
+      outbox.put(next);
     }
   };
 }
@@ -143,8 +187,8 @@ export function openDatabase(indexedDb: IDBFactory, userId: string): Promise<IDB
       }
       if (!database.objectStoreNames.contains(STORE.outbox)) {
         database.createObjectStore(STORE.outbox, { keyPath: "id" }).createIndex("createdAt", ["createdAt", "id"], { unique: false });
-      } else if (event.oldVersion < 7) {
-        rewriteTextIds(request.transaction!.objectStore(STORE.outbox));
+      } else {
+        keepOutboxReferences(request.transaction!, event.oldVersion);
       }
       database.createObjectStore(STORE.noteIndex, { keyPath: "noteId" });
       database.createObjectStore(STORE.meta, { keyPath: "key" });
@@ -377,10 +421,10 @@ export async function clearInterruptedImport(database: IDBDatabase) {
   await transactionDone(transaction);
 }
 
+/** Only for a replica that was never initialized; rows an upgrade kept for unsent changes stay. */
 export function writeState(database: IDBDatabase, state: WorkspaceState): Promise<void> {
   const storeNames = Object.values(STORE).filter((name) => name !== STORE.outbox);
   const transaction = database.transaction(storeNames, "readwrite");
-  for (const storeName of storeNames) transaction.objectStore(storeName).clear();
   const meta = transaction.objectStore(STORE.meta);
   meta.put({ key: "initialized", value: true });
   meta.put({ key: "profile", value: state.profile });

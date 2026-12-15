@@ -11,6 +11,7 @@ import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
 import { openDatabase, STORE } from "./indexedDbStore.ts";
 import { answerVariant } from "./reviewService.ts";
 import type { CardCatalogEntry, NoteIndexEntry, NoteSearchField } from "./workspaceReplica.ts";
+import { createSyncEngine, type SyncOutboxMutation } from "./syncEngine.ts";
 
 Object.assign(globalThis, { IDBKeyRange });
 
@@ -86,10 +87,17 @@ async function catalogIds(repository: Repository, deckId: string) {
   return (await repository.listCatalogPage(deckId)).items.map((entry) => entry.id).sort();
 }
 
-function pendingEntityMutations(repository: Repository) {
-  return repository.outbox.listPending()
-    .filter((mutation) => mutation.type === "entity-mutation")
-    .map((mutation) => ({ table: mutation.table, entityId: mutation.entityId, baseRevision: mutation.baseRevision, entity: (mutation.payload as any).entity }));
+/** Pending entity mutations with the replica values the sync would send for them. */
+async function pendingEntityMutations(repository: Repository) {
+  const mutations = repository.outbox.listPending().filter((mutation) => mutation.type === "entity-mutation");
+  const entities = await repository.outbox.readEntities(mutations);
+  return mutations.map((mutation) => ({
+    table: mutation.table,
+    entityId: mutation.entityId,
+    baseRevision: mutation.baseRevision,
+    deletedAt: (mutation.payload as { deletedAt?: string }).deletedAt ?? null,
+    entity: entities.get(mutation.id) as any,
+  }));
 }
 
 async function storedOutboxRows(userId: string) {
@@ -102,7 +110,7 @@ async function storedOutboxRows(userId: string) {
   return rows;
 }
 
-const pendingCardFlags = (repository: Repository) => Object.fromEntries(repository.outbox.listPending().map((mutation) => [mutation.entityId, (mutation.payload as any).entity.ankiFlag]));
+const pendingCardFlags = async (repository: Repository) => Object.fromEntries((await pendingEntityMutations(repository)).map((mutation) => [mutation.entityId, mutation.entity.ankiFlag]));
 
 test("liest Karten deterministisch aus dem neuen leeren Namespace", async () => {
   const repository = await openRepository(workspaceState(55));
@@ -143,7 +151,7 @@ test("ein neuer Inhalt schreibt Speicher, Katalog, Stapelzähler und Outbox geme
     const [summary] = await current.listDeckStudySummaries();
     assert.deepEqual([summary.totalCount, summary.newCount], [2, 2]);
     assert.deepEqual(
-      pendingEntityMutations(current).map(({ table, entityId, baseRevision }) => `${table}:${entityId}:${baseRevision}`).sort(),
+      (await pendingEntityMutations(current)).map(({ table, entityId, baseRevision }) => `${table}:${entityId}:${baseRevision}`).sort(),
       ["cards:card-7-reverse:null", "cards:card-7:null", "notes:note-7:null"],
     );
     const loaded = await current.loadNoteGraph("note-7");
@@ -178,7 +186,7 @@ test("eine Inhaltsänderung aktualisiert auch das Geschwister in einem anderen S
   assert.equal((await repository.listCatalogPage("deck-a", { query: "neue frage" })).items[0]?.id, "card-0");
   assert.deepEqual(await summaryTotals(repository), { "deck-a": 2, "deck-b": 1 });
   assert.deepEqual(
-    pendingEntityMutations(repository).map(({ table, entityId, baseRevision }) => [table, entityId, baseRevision]),
+    (await pendingEntityMutations(repository)).map(({ table, entityId, baseRevision }) => [table, entityId, baseRevision]),
     [["notes", "note-0", 1]],
   );
   const page = await repository.listCardPage("deck-a", { selectedCardId: "card-0" });
@@ -212,9 +220,9 @@ test("das Löschen eines Inhalts entfernt alle Geschwister; Undo stellt sie mit 
   assert.deepEqual(await catalogIds(repository, "deck-a"), ["card-1"]);
   assert.deepEqual(await catalogIds(repository, "deck-b"), []);
   assert.deepEqual(await summaryTotals(repository), { "deck-a": 1, "deck-b": 0 });
-  const deletions = pendingEntityMutations(repository);
+  const deletions = await pendingEntityMutations(repository);
   assert.deepEqual(deletions.map(({ table, entityId }) => `${table}:${entityId}`).sort(), ["cards:card-0", "cards:card-0-reverse", "notes:note-0"]);
-  assert.equal(deletions.every((mutation) => mutation.baseRevision === 1 && mutation.entity.revision === 2 && mutation.entity.deletedAt === "2026-08-21T10:00:00.000Z"), true);
+  assert.equal(deletions.every((mutation) => mutation.baseRevision === 1 && mutation.entity === undefined && mutation.deletedAt === "2026-08-21T10:00:00.000Z"), true);
 
   const restored = planNoteRestore(deletion.undo, deleted, "2026-08-21T10:01:00.000Z");
   await repository.saveNoteGraphs([{ previous: deleted, next: restored }]);
@@ -226,9 +234,9 @@ test("das Löschen eines Inhalts entfernt alle Geschwister; Undo stellt sie mit 
   assert.deepEqual(await catalogIds(repository, "deck-a"), ["card-0", "card-1"]);
   assert.deepEqual(await catalogIds(repository, "deck-b"), ["card-0-reverse"]);
   assert.deepEqual(await summaryTotals(repository), { "deck-a": 2, "deck-b": 1 });
-  const restores = pendingEntityMutations(repository);
+  const restores = await pendingEntityMutations(repository);
   assert.equal(restores.length, 3, "Undo ersetzt die noch nicht gesendeten Löschungen");
-  assert.equal(restores.every((mutation) => mutation.baseRevision === 2 && mutation.entity.revision === 3 && mutation.entity.deletedAt === null), true);
+  assert.equal(restores.every((mutation) => mutation.baseRevision === 1 && mutation.entity.revision === 3 && mutation.entity.deletedAt === null), true, "die Cloud kennt die Löschung nicht und steht noch auf Revision 1");
   repository.close();
 });
 
@@ -541,8 +549,7 @@ test("eine Änderung an einem noch nicht gesendeten Stapel bleibt ein Cloud-Inse
   assert.equal(saved.name, "Umbenannt");
   assert.equal(pending.length, 1);
   assert.equal(pending[0].baseRevision, null);
-  assert.equal((pending[0].payload as any).baseRevision, null);
-  assert.equal((pending[0].payload as any).entity.name, "Umbenannt");
+  assert.equal(((await repository.outbox.readEntities(pending)).get(pending[0].id) as any).name, "Umbenannt");
   repository.close();
 
   const reopened = await openRepository(workspaceState(0), userId);
@@ -634,7 +641,7 @@ test("neue Unterstapel eines Reimports übernehmen den Pfad ihres lokal verschob
     IMPP: "child-first:Bewegungsapparat::Muskeltrainer::IMPP",
   });
   assert.deepEqual(
-    pendingEntityMutations(repository).filter((mutation) => mutation.table === "decks").map((mutation) => mutation.entity.hierarchyPath.join("::")).sort(),
+    (await pendingEntityMutations(repository)).filter((mutation) => mutation.table === "decks").map((mutation) => mutation.entity.hierarchyPath.join("::")).sort(),
     ["Bewegungsapparat::Muskeltrainer", "Bewegungsapparat::Muskeltrainer::IMPP"],
   );
 
@@ -734,7 +741,7 @@ test("Reimport wie in Anki: eine ältere Notiz im Paket ändert nichts, ein neue
   const replaced = await repository.loadNoteGraph("note-type");
   assert.deepEqual([replaced?.note.noteTypeSourceId, replaced?.note.importedAnkiModifiedAt, replaced?.note.contentRevision], ["type-new", "2026-11-02T10:00:00.000Z", 2]);
   assert.deepEqual(replaced?.cards.map((card) => card.id), ["card-type"], "die Karte behält ihre ID und damit ihren Lernstand");
-  assert.deepEqual(pendingEntityMutations(repository).filter((mutation) => mutation.table === "note_sources").map((mutation) => mutation.entityId), ["note-type"], "die ältere Notiz überschreibt ihre Rohfelder nicht");
+  assert.deepEqual((await pendingEntityMutations(repository)).filter((mutation) => mutation.table === "note_sources").map((mutation) => mutation.entityId), ["note-type"], "die ältere Notiz überschreibt ihre Rohfelder nicht");
   repository.close();
 });
 
@@ -1210,7 +1217,7 @@ test("eine Massenaktion legt einen Outbox-Eintrag an; Einzeländerung, Bestätig
   const [group] = await storedOutboxRows(userId);
   assert.equal((await storedOutboxRows(userId)).length, 1);
   assert.deepEqual(group.mutations.map((mutation: any) => mutation.entityId).sort(), ["card-0", "card-1", "card-2", "card-3", "card-4"]);
-  assert.deepEqual(pendingCardFlags(repository), { "card-0": 4, "card-1": 4, "card-2": 4, "card-3": 4, "card-4": 4 });
+  assert.deepEqual(await pendingCardFlags(repository), { "card-0": 4, "card-1": 4, "card-2": 4, "card-3": 4, "card-4": 4 });
 
   await repository.updateCard("card-0", (card) => ({ ...card, ankiFlag: 2, revision: card.revision + 1, updatedAt: "2026-08-21T10:05:00.000Z" }));
   const byCard = new Map(repository.outbox.listPending().map((mutation) => [mutation.entityId, mutation.id]));
@@ -1221,7 +1228,7 @@ test("eine Massenaktion legt einen Outbox-Eintrag an; Einzeländerung, Bestätig
   repository.close();
 
   const reopened = await openRepository(workspaceState(0), userId);
-  assert.deepEqual(pendingCardFlags(reopened), { "card-0": 2, "card-3": 4, "card-4": 4 }, "die spätere Einzeländerung gewinnt, bestätigte Karten fehlen");
+  assert.deepEqual(await pendingCardFlags(reopened), { "card-0": 2, "card-3": 4, "card-4": 4 }, "die spätere Einzeländerung gewinnt, bestätigte Karten fehlen");
   assert.equal(reopened.outbox.listPending().find((mutation) => mutation.entityId === "card-3")?.retryCount, 1);
   assert.equal(reopened.outbox.listPending().at(-1)?.entityId, "card-0", "die Einzeländerung folgt der Massenaktion");
   assert.deepEqual((await storedOutboxRows(userId)).map((row) => row.mutations?.length ?? 1).sort(), [1, 2]);
@@ -1246,32 +1253,151 @@ test("ein Fehlschlag, der vor dem Vormerken einer wartenden Einzeländerung eint
 
   const reopened = await openRepository(workspaceState(0), userId);
   assert.equal(reopened.outbox.listPending().length, 2);
-  assert.deepEqual(pendingCardFlags(reopened), { "card-0": 2, "card-1": 4 });
+  assert.deepEqual(await pendingCardFlags(reopened), { "card-0": 2, "card-1": 4 });
   assert.equal(reopened.outbox.listPending().find((mutation) => mutation.entityId === "card-1")?.retryCount, 1);
   reopened.close();
 });
 
-test("Outbox-Einträge je Karte aus einem älteren Build werden weiter gesendet und ersetzt", async () => {
+for (const version of [5, 7]) test(`ungesendete Änderungen mit Entitätskopie aus Version ${version} überstehen das Upgrade und gehen mit ihren Werten hinaus`, async () => {
   const userId = randomUUID();
-  (await openRepository(workspaceState(2), userId)).close();
-  const legacy = (cardId: string, ankiFlag: number) => ({
-    id: `mutation_legacy_${cardId}`, userId, deviceId: null, type: "entity-mutation", table: "cards", entityId: cardId, baseRevision: 1,
-    payload: { table: "cards", entity: { id: cardId, ankiFlag }, baseRevision: 1 },
-    createdAt: "2026-08-20T10:00:00.000Z", flushedAt: null, retryCount: 0, lastError: null,
+  const legacy = (id: string, table: string, entity: object, baseRevision: number | null, extra: object = {}) => ({
+    id, userId, deviceId: null, type: "entity-mutation", table, entityId: (entity as { id: string }).id, baseRevision,
+    payload: { table, entity, baseRevision, ...extra }, createdAt: "2026-08-20T10:00:00.000Z", flushedAt: null, retryCount: 0, lastError: null,
   });
-  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-  const write = database.transaction(STORE.outbox, "readwrite");
-  for (const row of [legacy("card-0", 3), legacy("card-1", 3)]) write.objectStore(STORE.outbox).put(row);
-  await new Promise((resolve) => { write.oncomplete = resolve; });
-  database.close();
+  const card = { ...basicGraph("deck-a", 0).cards[0], ankiFlag: 3 };
+  const note = { ...basicGraph("deck-a", 0).note, marked: true };
+  const variant = { id: "variant-0", cardId: card.id, front: "Umformuliert", back: "Antwort", revision: 1 };
+  const removal = { id: "mutation_remove", userId, deviceId: null, type: "entity-mutation", table: "cards", entityId: "card-gone", baseRevision: 2,
+    payload: { table: "cards", entityId: "card-gone", baseRevision: 2, deletedAt: "2026-08-20T10:00:00.000Z", tombstone: true }, createdAt: "2026-08-20T10:00:01.000Z", flushedAt: null, retryCount: 0, lastError: null };
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, version);
+    request.onupgradeneeded = () => {
+      const outbox = request.result.createObjectStore("outbox", { keyPath: "id" });
+      outbox.createIndex("createdAt", ["createdAt", "id"], { unique: false });
+      outbox.put(legacy("mutation_card", "cards", card, 1));
+      outbox.put({ id: "mutation_group", createdAt: "2026-08-20T10:00:00.500Z", mutations: [legacy("mutation_note", "notes", note, 1), legacy("mutation_variant", "card_variants", variant, null), removal] });
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
 
   const repository = await openRepository(workspaceState(0), userId);
-  assert.deepEqual(pendingCardFlags(repository), { "card-0": 3, "card-1": 3 });
-  await repository.updateCard("card-0", (card) => ({ ...card, ankiFlag: 5, revision: card.revision + 1, updatedAt: "2026-08-21T10:00:00.000Z" }));
-  repository.outbox.remove(["mutation_legacy_card-1"]);
+  const sent: Array<{ id: string; table: string | null; baseRevision: number | null; payload: unknown; entity: any }> = [];
+  const engine = createSyncEngine({
+    adapter: {
+      async registerDevice() {},
+      async applyMutationBatch(mutations: SyncOutboxMutation[], context: { entities: ReadonlyMap<string, unknown> }) {
+        sent.push(...mutations.map((mutation) => ({ id: mutation.id, table: mutation.table, baseRevision: mutation.baseRevision, payload: mutation.payload, entity: context.entities.get(mutation.id) })));
+        return { acknowledgedMutationIds: mutations.map((mutation) => mutation.id), failedMutationIds: [] };
+      },
+    },
+    outbox: repository.outbox,
+    device: { id: "device-a", label: "Test", userAgent: "Test" },
+  });
+  await engine.flush();
+
+  const byId = new Map(sent.map((mutation) => [mutation.id, mutation]));
+  assert.deepEqual([...byId.keys()].sort(), ["mutation_card", "mutation_note", "mutation_remove", "mutation_variant"]);
+  assert.equal(byId.get("mutation_card")?.entity.ankiFlag, 3);
+  assert.equal(byId.get("mutation_note")?.entity.marked, true);
+  assert.equal(byId.get("mutation_variant")?.entity.deckId, "deck-a", "die Variante bekommt den Stapel ihrer Karte");
+  assert.deepEqual(byId.get("mutation_remove"), { id: "mutation_remove", table: "cards", baseRevision: 2, payload: { tombstone: true, deletedAt: "2026-08-20T10:00:00.000Z" }, entity: undefined });
+  assert.equal(sent.every((mutation) => !Object.hasOwn(mutation.payload as object, "entity")), true, "die Outbox hält nur noch Verweise");
+  assert.equal(engine.pendingCount(), 0);
   await repository.flush();
-  assert.deepEqual(pendingCardFlags(repository), { "card-0": 5 });
-  assert.deepEqual((await storedOutboxRows(userId)).map((row) => [row.entityId, row.payload.entity.ankiFlag]), [["card-0", 5]]);
+  assert.deepEqual(await storedOutboxRows(userId), []);
+  repository.close();
+});
+
+test("ein Stapel, der mit einer noch ungesendeten Verschiebung hinein gelöscht wird, löscht die Karte auch dort, wo die Cloud sie kennt", async () => {
+  const sources = [basicGraph("deck-a", 0), basicGraph("deck-a", 1)];
+  const deckB = createCoreDeck({ id: "deck-b", name: "B", source: "manual", cards: [] });
+  const repository = await openRepository(state([
+    createCoreDeck({ id: "deck-a", name: "A", source: "manual", cards: sources.flatMap((graph) => graph.cards) }),
+    deckB,
+  ], sources.map((graph) => graph.note)));
+  const graphs = (await repository.loadNoteGraphs(["note-0", "note-1"])).filter((loaded) => loaded !== null);
+  await repository.saveNoteGraphs(planCardBatchEdit(graphs, new Set(["card-0", "card-1"]), { kind: "deck", deckId: "deck-b" }, "2026-08-21T10:00:00.000Z").changes);
+  const answered = (await repository.loadNoteGraph("note-1"))!;
+  repository.recordReview(answerVariant({ ...deckB, cards: answered.cards }, "card-1", null, "good", { now: "2026-08-21T10:00:30.000Z" }));
+  await repository.deleteDeckTree("deck-b");
+
+  const pending = repository.outbox.listPending().map((mutation) => [mutation.type, mutation.type === "review-atomic" ? null : mutation.entityId, (mutation.payload as { tombstone?: boolean }).tombstone ?? null, mutation.baseRevision]);
+  assert.deepEqual(pending, [
+    ["entity-mutation", "card-1", null, 1],
+    ["review-atomic", null, null, null],
+    ["entity-mutation", "card-0", true, 1],
+    ["deck-command", "deck-b", null, null],
+  ], "eine ungesendete Antwort ginge nach der Löschung hinaus und scheiterte; ihre Karte bleibt, wo die Cloud sie kennt");
+  repository.close();
+});
+
+test("ein zweiter Tab verdrängt keine Kartenzeile, deren Änderung ein anderer Tab noch senden muss", async () => {
+  const userId = randomUUID();
+  const editing = await openRepository(workspaceState(2), userId);
+  const evicting = await openRepository(workspaceState(2), userId);
+  await editing.updateCard("card-0", (card) => ({ ...card, ankiFlag: 2, revision: card.revision + 1, updatedAt: "2026-08-21T10:00:00.000Z" }));
+  await editing.flush();
+  assert.equal((await evicting.evictCachedCardBodies(Number.MAX_SAFE_INTEGER)).evictedCount, 1);
+
+  const [pending] = await pendingEntityMutations(editing);
+  assert.equal(pending.entity?.ankiFlag, 2);
+  editing.close();
+  evicting.close();
+});
+
+test("zusammengelegte Änderungen bauen auf der Revision auf, die die Cloud kennt", async () => {
+  const repository = await openRepository(workspaceState(3));
+  const flag = (cardId: string, ankiFlag: number) => repository.updateCard(cardId, (card) => ({ ...card, ankiFlag, revision: card.revision + 1, updatedAt: "2026-08-21T10:00:00.000Z" }));
+  await flag("card-0", 1);
+  await flag("card-0", 2);
+  const [graph] = (await repository.loadNoteGraphs(["note-1"])).filter((candidate) => candidate !== null);
+  await flag("card-1", 1);
+  const deletion = planNoteDeletion(graph.note, graph.cards, "2026-08-21T10:01:00.000Z");
+  await repository.saveNoteGraphs([{ previous: (await repository.loadNoteGraph("note-1"))!, next: { note: deletion.note, cards: deletion.cards } }]);
+
+  const pending = new Map((await pendingEntityMutations(repository)).map((mutation) => [mutation.entityId, mutation]));
+  assert.deepEqual([pending.get("card-0")?.baseRevision, pending.get("card-0")?.entity.ankiFlag], [1, 2], "zwei ungesendete Änderungen: eine Mutation auf Revision 1");
+  assert.deepEqual([pending.get("card-1")?.baseRevision, pending.get("card-1")?.deletedAt], [1, "2026-08-21T10:01:00.000Z"], "Löschen nach Änderung bleibt auf der Revision vor beiden");
+  repository.close();
+});
+
+test("eine bestätigte Bewertung bringt nur ihren Lernstand in eine Karte mit wartender Änderung", async () => {
+  const repository = await openRepository(workspaceState(1));
+  await repository.updateCard("card-0", (card) => ({ ...card, ankiFlag: 3, revision: card.revision + 1, updatedAt: "2026-08-21T10:00:00.000Z" }));
+  const [pending] = await pendingEntityMutations(repository);
+  const reviewed = { ...pending.entity, ankiFlag: 0, studyRevision: 7, variants: [] };
+  await repository.persistMutationAcknowledgements([{ table: "cards", row: { id: "card-0", revision: 1, updated_at: "2026-08-21T10:00:01.000Z", deleted_at: null, updated_by_device_id: "device-b" }, entity: reviewed }]);
+
+  const [after] = await pendingEntityMutations(repository);
+  assert.deepEqual([after.entity.ankiFlag, after.entity.studyRevision], [3, 7], "die wartende Flagge geht weiter hinaus");
+  repository.close();
+});
+
+test("eine Änderung während des Sendens ihrer Vorgängerin baut auf deren bestätigter Revision auf", async () => {
+  const repository = await openRepository(workspaceState(1));
+  const flag = (ankiFlag: number) => repository.updateCard("card-0", (card) => ({ ...card, ankiFlag, revision: card.revision + 1, updatedAt: "2026-08-21T10:00:00.000Z" }));
+  await flag(1);
+  const engine = createSyncEngine({
+    adapter: {
+      async registerDevice() {},
+      async applyMutationBatch(mutations: SyncOutboxMutation[]) {
+        if (mutations.some((mutation) => mutation.baseRevision === 1)) await flag(2);
+        return {
+          acknowledgedMutationIds: mutations.map((mutation) => mutation.id),
+          failedMutationIds: [],
+          persistedRows: mutations.map((mutation) => ({ table: "cards", mutationId: mutation.id, row: { id: "card-0", revision: (mutation.baseRevision ?? 0) + 1, updated_at: "2026-08-21T10:00:00.000Z", deleted_at: null, updated_by_device_id: "device-a" } })),
+        };
+      },
+    },
+    outbox: repository.outbox,
+    device: { id: "device-a", label: "Test", userAgent: "Test" },
+    persistMutationAcknowledgements: repository.persistMutationAcknowledgements,
+  });
+  await engine.flush();
+
+  const [successor] = await pendingEntityMutations(repository);
+  assert.deepEqual([successor.baseRevision, successor.entity.ankiFlag], [2, 2]);
   repository.close();
 });
 
@@ -1292,13 +1418,13 @@ test("ein Reimport ersetzt die Mutation eines Inhalts aus einer Massenaktion auc
     { kind: "notes", notes: [incoming.note], noteSources: [], cards: incoming.cards.map((card) => ({ ...card, id: "incoming-p1", deckId: "import-deck", ankiCardId: "anki-p1" })) },
   ]), { deckSettings: {}, reimportTargets: { notes: [], cards: [], noteTypeSources: [] } });
   await repository.flush();
-  const pendingNotes = (outbox: Repository["outbox"]) => outbox.listPending().filter((mutation) => mutation.table === "notes").map((mutation) => [mutation.entityId, (mutation.payload as any).entity.content.fields[0].html]).sort();
+  const pendingNotes = async (current: Repository) => (await pendingEntityMutations(current)).filter((mutation) => mutation.table === "notes").map((mutation) => [mutation.entityId, mutation.entity.content.fields[0].html]).sort();
   const expected = [["note-other", "Andere Frage"], ["note-plain", "Neue Paketfrage"]];
-  assert.deepEqual(pendingNotes(repository.outbox), expected);
+  assert.deepEqual(await pendingNotes(repository), expected);
   repository.close();
 
   const reopened = await openRepository(workspaceState(0), userId);
-  assert.deepEqual(pendingNotes(reopened.outbox), expected, "die ersetzte Mutation bleibt nach dem Neustart weg");
+  assert.deepEqual(await pendingNotes(reopened), expected, "die ersetzte Mutation bleibt nach dem Neustart weg");
   const [group] = (await storedOutboxRows(userId)).filter((row) => row.mutations?.some((mutation: any) => mutation.entityId === "note-other"));
   assert.deepEqual(group.mutations.map((mutation: any) => mutation.entityId), ["note-other"]);
   reopened.close();
