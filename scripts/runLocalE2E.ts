@@ -132,7 +132,11 @@ function startLocalSupabase() {
     "start",
     "--exclude",
     "edge-runtime,imgproxy,logflare,postgres-meta,realtime,studio,supavisor,vector",
-  ], { capture: true });
+  ], {
+    capture: true,
+    // `--exclude realtime` still pulls Realtime and runs its schema job on a fresh volume (about 12 s in CI).
+    env: { ...process.env, SUPABASE_REALTIME_ENABLED: "false" },
+  });
 }
 
 function runCatalogE2E() {
@@ -189,9 +193,13 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
     console.log("Ausstehende lokale Migrationen anwenden …");
     await runSupabase(["migration", "up", "--local"]);
 
+    let typeCheck: Promise<void> | undefined;
     if (primaryShard) {
       console.log("Versionierte Supabase-Datenbanktypen prüfen …");
-      await synchronizeDatabaseTypes({ mode: "check" });
+      // `gen types` starts postgres-meta (about 11 s) and only reads the migrated schema, so the RLS suite runs meanwhile.
+      typeCheck = synchronizeDatabaseTypes({ mode: "check" });
+      // Awaited below; without a handler an early rejection would end the process as unhandled.
+      typeCheck.catch(() => {});
     }
 
     const { stdout } = await runSupabase(["status", "--output-format", "json"], {
@@ -224,6 +232,8 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
         env: { ...testEnvironment, CORE_RLS_GATE: runCoreRls ? "core" : "release" },
       });
     }
+
+    await typeCheck;
 
     if (runPerformance) {
       console.log("Production-Build für die kontrollierte Startmessung erzeugen …");
