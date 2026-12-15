@@ -33,16 +33,21 @@ export function visibleRange(offsets: Float64Array, top: number, bottom: number)
  * that all differ from the estimate the same way recompute the offsets once instead of on every scroll.
  */
 export function createRowHeights(tolerance: number) {
+  // Only rows that differ from their calibrated estimate are kept, so a list of alike rows never looks up its keys.
   const sizes = new Map<string, number>();
   const calibrated = new Map<number, number>();
   const assumed = (key: string, estimate: number) => sizes.get(key) ?? calibrated.get(estimate) ?? estimate;
   return {
     assumed,
+    heightAt: (keyAt: (index: number) => string, estimate: (index: number) => number) => (index: number) => {
+      const estimated = estimate(index);
+      return (sizes.size ? sizes.get(keyAt(index)) : undefined) ?? calibrated.get(estimated) ?? estimated;
+    },
     /** `true` when the offsets must be recomputed. */
     record(key: string, estimate: number, height: number) {
       if (height <= 0 || Math.abs(assumed(key, estimate) - height) <= tolerance) return false;
-      sizes.set(key, height);
-      if (!calibrated.has(estimate)) calibrated.set(estimate, height);
+      if (calibrated.has(estimate)) sizes.set(key, height);
+      else calibrated.set(estimate, height);
       return true;
     },
   };
@@ -56,14 +61,14 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Initial window before the first layout (and in static rendering): enough rows for one screen. */
-const INITIAL_VIEWPORT = { top: 0, height: 900 };
+/** Window before the first layout: the screen's height covers the visible rows without laying the page out. */
+const initialViewport = () => ({ top: 0, height: typeof window === "undefined" ? 900 : Math.max(900, window.screen.height) });
 /** A measured height this close to the assumed one keeps the offsets: recomputing them costs a pass over every row. */
 const MEASURE_TOLERANCE_PX = 0.75;
 
 /**
- * Rendered rows carry `data-virtual-key` and are measured after each render; rows not measured yet count with
- * `estimate`.
+ * Rendered rows carry `data-virtual-key` and are measured whenever their size changes; rows not measured yet count
+ * with `estimate`.
  */
 export function useVirtualRows({ count, keyAt, estimate, overscan = 800 }: {
   count: number;
@@ -74,9 +79,9 @@ export function useVirtualRows({ count, keyAt, estimate, overscan = 800 }: {
   const listRef = React.useRef<HTMLElement | null>(null);
   const heights = React.useRef(createRowHeights(MEASURE_TOLERANCE_PX)).current;
   const [measureVersion, setMeasureVersion] = React.useState(0);
-  const [viewport, setViewport] = React.useState(INITIAL_VIEWPORT);
+  const [viewport, setViewport] = React.useState(initialViewport);
   const offsets = React.useMemo(
-    () => rowOffsets(count, (index) => heights.assumed(keyAt(index), estimate(index))),
+    () => rowOffsets(count, heights.heightAt(keyAt, estimate)),
     // measureVersion stands for the measured heights, which live in a ref.
     [count, estimate, heights, keyAt, measureVersion],
   );
@@ -95,7 +100,9 @@ export function useVirtualRows({ count, keyAt, estimate, overscan = 800 }: {
       setViewport((current) => Math.abs(current.top - top) < 1 && Math.abs(current.height - height) < 1 ? current : { top, height });
     };
     const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
-    update();
+    // Reading the geometry right after the render would lay the new screen out inside its task; the frame lays it
+    // out anyway.
+    schedule();
     // Capturing scroll events of every element covers the page as well as the scrolling screen region.
     window.addEventListener("scroll", schedule, { capture: true, passive: true });
     window.addEventListener("resize", schedule);
@@ -106,20 +113,43 @@ export function useVirtualRows({ count, keyAt, estimate, overscan = 800 }: {
     };
   }, []);
 
-  const { start, end } = visibleRange(offsets, viewport.top - overscan, viewport.top + viewport.height + overscan);
-  const renderedStart = React.useRef(start);
-  renderedStart.current = start;
+  // A new list first draws only the visible rows; laying out the rows around them in the same frame made it a long task.
+  const [settledKeys, setSettledKeys] = React.useState<typeof keyAt | null>(null);
+  React.useEffect(() => {
+    if (settledKeys === keyAt) return undefined;
+    const timer = window.setTimeout(() => setSettledKeys(() => keyAt), 0);
+    return () => window.clearTimeout(timer);
+  }, [keyAt, settledKeys]);
+  const margin = settledKeys === keyAt ? overscan : 0;
+  const { start, end } = visibleRange(offsets, viewport.top - margin, viewport.top + viewport.height + margin);
+  const renderedEstimates = React.useRef(new Map<string, number>());
+  renderedEstimates.current = new Map();
+  for (let index = start; index <= Math.min(end, count - 1); index += 1) renderedEstimates.current.set(keyAt(index), estimate(index));
 
+  // A ResizeObserver reports the sizes of the frame's own layout; measuring right after a render would force that
+  // layout into the render's task.
+  const observed = React.useRef<{ observer: ResizeObserver; rows: Set<Element> } | null>(null);
+  React.useLayoutEffect(() => {
+    const observer = new ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const key = (entry.target as HTMLElement).dataset.virtualKey!;
+        const estimated = renderedEstimates.current.get(key);
+        if (estimated !== undefined && heights.record(key, estimated, entry.borderBoxSize[0]?.blockSize ?? 0)) changed = true;
+      }
+      if (changed) setMeasureVersion((version) => version + 1);
+    });
+    observed.current = { observer, rows: new Set() };
+    return () => observer.disconnect();
+  }, [heights]);
   React.useLayoutEffect(() => {
     const list = listRef.current;
-    if (!list) return;
-    let changed = false;
-    list.querySelectorAll<HTMLElement>("[data-virtual-key]").forEach((row, position) => {
-      const index = renderedStart.current + position;
-      if (index >= count) return;
-      if (heights.record(row.dataset.virtualKey!, estimate(index), row.getBoundingClientRect().height)) changed = true;
-    });
-    if (changed) setMeasureVersion((version) => version + 1);
+    if (!list || !observed.current) return;
+    const { observer, rows } = observed.current;
+    const current = new Set<Element>(list.querySelectorAll("[data-virtual-key]"));
+    for (const row of rows) if (!current.has(row)) observer.unobserve(row);
+    for (const row of current) if (!rows.has(row)) observer.observe(row);
+    observed.current.rows = current;
   });
   const total = offsets[count];
   const scrollToIndex = React.useCallback((index: number) => {

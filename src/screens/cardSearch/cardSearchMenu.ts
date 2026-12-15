@@ -3,7 +3,7 @@ import { Activity, CalendarClock, CalendarRange, Flag, Gauge, Layers, Sparkles, 
 import { flagName } from "../../ui/flagUi.tsx";
 import type { Deck } from "../../coreTypes.ts";
 import type { TagDirectoryEntry } from "../../tagDirectory.ts";
-import { createDeckLibraryModel } from "../../libraryModel.ts";
+import { orderDeckTree } from "../../libraryModel.ts";
 
 export interface CardSearchMenuItem {
   label: string;
@@ -85,7 +85,6 @@ export function createCardSearchMenu({ decks, tags, flagNames, noteTypes = [] }:
   /** Anki note types; one row per name (`note:`, spaces as `_`), since several imports bring the same type. */
   noteTypes?: readonly { id: string; name: string }[];
 }): CardSearchMenuCategory[] {
-  const deckRows = createDeckLibraryModel(decks).rows;
   return [
     { id: "heute", label: "Heute", icon: CalendarClock, items: [
       { label: "Fällig", description: "heute fällige Karten", term: "is:due" },
@@ -112,7 +111,7 @@ export function createCardSearchMenu({ decks, tags, flagNames, noteTypes = [] }:
       ...[1, 2, 3, 4, 5, 6, 7].map((flag) => ({ label: flagName(flag, flagNames), description: `Karten mit der Flagge „${flagName(flag, flagNames)}“`, term: `flag:${flag}`, flag })),
       { label: "Ohne Flagge", description: "Karten ohne Flagge", term: "flag:0" },
     ] },
-    { id: "stapel", label: "Stapel", icon: Layers, items: deckRows.map((row) => ({ label: row.deck.name, description: `Karten im Stapel „${row.deck.name}“ samt Unterstapeln`, term: `did:${row.id}`, depth: row.depth, hideTerm: true })) },
+    { id: "stapel", label: "Stapel", icon: Layers, items: orderDeckTree(decks).map(({ deck, depth }) => ({ label: deck.name, description: `Karten im Stapel „${deck.name}“ samt Unterstapeln`, term: `did:${deck.id}`, depth, hideTerm: true })) },
     { id: "tags", label: "Tags", icon: Tag, items: [
       ...[...tags].sort((left, right) => left.tag.localeCompare(right.tag, "de")).map((entry) => {
         const parts = entry.tag.split("::");

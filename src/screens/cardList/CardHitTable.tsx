@@ -12,6 +12,11 @@ import type { useVirtualRows } from "./virtualRows.ts";
 export type CardListItem =
   | { kind: "notice"; key: string }
   | { kind: "card"; key: string; listKey: string; index: number };
+/** Items by position; `item` is undefined outside the list. */
+export interface CardListItems<Item extends CardListItem = CardListItem> {
+  readonly length: number;
+  item(index: number): Item | undefined;
+}
 type CardHitRow = ReturnType<typeof createHitListModel>["cardRows"][number];
 
 function SortHeader({ field, label, sort, onChange, leading, children }: {
@@ -163,7 +168,7 @@ export function MatchingDecks({ groups, onOpen }: { groups: ReadonlyArray<{ id: 
 
 
 export function CardHitTable({ items, rowOf, virtual, loading, searching, selectionBar, sort, onSort, onStartSelecting, selectedCardId, selectedGraph, flagNames, syncConflictCardIds, deckPathOf, onSelect, isChecked, selecting, onToggleCheck, onRowMenu }: {
-  items: CardListItem[];
+  items: CardListItems;
   rowOf: (item: Extract<CardListItem, { kind: "card" }>) => CardHitRow | undefined;
   virtual: ReturnType<typeof useVirtualRows>;
   loading: boolean;
@@ -201,7 +206,8 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
     const sample = dueSampleRef.current;
     if (!sample) return undefined;
     const fit = () => { if (dueColumnRef.current) dueColumnRef.current.style.width = `calc(${sample.getBoundingClientRect().width}px + 0.5rem)`; };
-    fit();
+    // The observer's first report comes after the frame's layout and before its paint, so measuring here would only
+    // force that layout into the render's task.
     const observer = new ResizeObserver(fit);
     observer.observe(sample);
     return () => observer.disconnect();
@@ -266,7 +272,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
       </thead>
       <tbody ref={virtual.listRef as React.Ref<HTMLTableSectionElement>} data-testid="card-library-rows" className={loading ? "[&>tr[data-card-row]]:opacity-60" : undefined}>
         {virtual.paddingTop > 0 ? <tr aria-hidden="true" style={{ height: virtual.paddingTop }} /> : null}
-        {items.slice(virtual.start, virtual.end + 1).map((item) => {
+        {Array.from({ length: Math.max(0, virtual.end + 1 - virtual.start) }, (_, offset) => items.item(virtual.start + offset)!).map((item) => {
           if (item.kind === "notice") {
             return (
               <tr key={item.key} data-virtual-key={item.key} className="border-b border-core-border bg-core-warning-soft">

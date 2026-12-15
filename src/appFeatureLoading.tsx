@@ -39,10 +39,12 @@ function loadAppFeature(feature: AppFeatureId): Promise<{ default: React.Compone
   const startMark = `core:feature:${feature}:start`;
   const readyMark = `core:feature:${feature}:ready`;
   markAppPerformance(startMark);
-  const pending = featureLoaders[feature].load().then((module) => {
+  const pending = featureLoaders[feature].load().then(async (module) => {
     markAppPerformance(readyMark);
     measureAppPerformance(`core:feature:${feature}:load`, startMark, readyMark);
     prefetchFeatureParts(feature);
+    // Running a screen's code and its first render in one task made a long task of the card management.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     return module;
   }).catch((error) => {
     featurePromises.delete(feature);

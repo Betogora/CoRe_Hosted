@@ -258,13 +258,13 @@ export function DecksScreen({
   const stableRequestCardSelection = useStableCallback(requestCardSelection);
 
   const selectedPosition = selectedLocation && !onCloseSelectedCard ? selectedLocation.card : -1;
-  const previousHit = selectedPosition >= 0 ? cardItems[selectedPosition - 1] : undefined;
-  const nextHit = selectedPosition >= 0 ? cardItems[selectedPosition + 1] : undefined;
+  const previousHit = selectedPosition >= 0 ? cardItems.item(selectedPosition - 1) : undefined;
+  const nextHit = selectedPosition >= 0 ? cardItems.item(selectedPosition + 1) : undefined;
   const previousRow = rowOf(previousHit);
   const nextRow = rowOf(nextHit);
   const hits = React.useMemo<CardEditorHitNavigation | null>(() => {
     if (selectedPosition < 0) return null;
-    const step = (item: (typeof cardItems)[number] | undefined, row: ReturnType<typeof rowOf>) => item
+    const step = (item: ReturnType<typeof cardItems.item>, row: ReturnType<typeof rowOf>) => item
       ? () => requestDetailAction(() => row ? onSelectDeck(row.entry.deckId, row.id, cardEditorTab) : setPendingHit({ listKey: item.listKey, index: item.index }))
       : null;
     return { position: selectedPosition + 1, total: cardItems.length, onPrevious: step(previousHit, previousRow), onNext: step(nextHit, nextRow) };

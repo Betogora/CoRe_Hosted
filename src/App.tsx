@@ -171,7 +171,7 @@ function AppContent() {
 
   React.useEffect(() => {
     let observer: MutationObserver | null = null;
-    const frame = window.requestAnimationFrame(() => {
+    let frame = window.requestAnimationFrame(() => {
       const region = screenRegionRef.current;
       if (!region) return;
       const heading = region.querySelector<HTMLElement>("[data-screen-heading]");
@@ -185,12 +185,12 @@ function AppContent() {
       observer = new MutationObserver(() => {
         const loadedHeading = region.querySelector<HTMLElement>("[data-screen-heading]");
         if (!loadedHeading || loadedHeading === heading) return;
-        // Focus the user moved elsewhere meanwhile (e.g. into the menu) stays; a removed element may still be reported as focused.
-        const active = document.activeElement;
-        if (active !== focusedBeforeLoad && active?.isConnected && active !== document.body && !region.contains(active)) return void observer?.disconnect();
-        loadedHeading.focus();
         observer?.disconnect();
-        observer = null;
+        // Focusing right after the render would lay the screen out inside its task. Focus the user or the loaded screen moved elsewhere meanwhile (e.g. into the menu) stays; a removed element may still be reported as focused.
+        frame = window.requestAnimationFrame(() => {
+          const active = document.activeElement;
+          if (!(active !== focusedBeforeLoad && active?.isConnected && active !== document.body)) loadedHeading.focus();
+        });
       });
       observer.observe(region, { childList: true, subtree: true });
     });
