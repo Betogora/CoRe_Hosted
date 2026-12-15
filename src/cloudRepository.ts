@@ -1,6 +1,7 @@
 import { createCloudProfile } from "./cloudAuth.ts";
 import { parseCardSearchQuery } from "./cardSearchQuery.ts";
 import type { CardVariant, Deck, Note, ReviewEvent } from "./coreTypes.ts";
+import { createMainThreadBudget } from "./mainThreadBudget.ts";
 import {
   cardFromRow,
   deckFromRow,
@@ -134,10 +135,25 @@ function validateCatalogDeltaResponse(value: unknown) {
       || !Array.isArray(values) || !values.every((row) => Array.isArray(row) && row.length === columns.length)) {
       throw new Error("Katalog-Delta-Tabelle ist unvollständig.");
     }
-    return [table as CatalogCloudTable, (values as unknown[][]).map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])))];
+    return [table as CatalogCloudTable, { columns: columns as string[], values: values as unknown[][] }];
   }));
   return { rows, nextCursor, hasMore: candidate.hasMore };
 }
+
+function validateCatalogRows(table: CatalogCloudTable, rows: Array<Record<string, unknown>>): CloudCatalogPage["entities"] {
+  return table === "decks"
+    ? validateAccountRows("decks", rows).map(deckFromRow)
+    : table === "cards"
+      ? validateCatalogCardRows(rows)
+      : table === "deck_study_summaries"
+        ? validateDeckStudySummaryRows(rows)
+        : table === "notes"
+          ? validateNoteIndexRows(rows)
+          : validateAccountRows("note_type_sources", rows).flatMap((row) => replicatedNoteTypeSourceFromRow(row) ?? []);
+}
+
+// Validating a page's 1.000 rows in one task blocked input for up to 70 ms on slow devices.
+const CATALOG_VALIDATION_CHUNK = 100;
 
 /** The next page loads while the previous one is applied. */
 export async function streamAccountCatalogChanges(
@@ -155,6 +171,16 @@ export async function streamAccountCatalogChanges(
     if (error) throw error;
     return validateCatalogDeltaResponse(data);
   };
+  const budget = createMainThreadBudget(20);
+  const entitiesOf = async (table: CatalogCloudTable, { columns, values }: { columns: string[]; values: unknown[][] }) => {
+    const entities: unknown[] = [];
+    for (let start = 0; start < values.length; start += CATALOG_VALIDATION_CHUNK) {
+      await budget();
+      const rows = values.slice(start, start + CATALOG_VALIDATION_CHUNK).map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
+      entities.push(...validateCatalogRows(table, rows));
+    }
+    return entities as CloudCatalogPage["entities"];
+  };
   let next = Number.isSafeInteger(cursor) && cursor >= 0 ? cursor : 0;
   let pending = pull(next);
   while (true) {
@@ -165,19 +191,13 @@ export async function streamAccountCatalogChanges(
       // A failed apply ends the stream; the page loaded ahead is then dropped without an unhandled rejection.
       pending.catch(() => undefined);
     }
-    if (delta.rows.size > 0 || delta.nextCursor !== next) await onPage(CATALOG_TABLES.map((table) => {
-      const rows = delta.rows.get(table) ?? [];
-      const entities = table === "decks"
-        ? validateAccountRows("decks", rows).map(deckFromRow)
-        : table === "cards"
-          ? validateCatalogCardRows(rows)
-          : table === "deck_study_summaries"
-            ? validateDeckStudySummaryRows(rows)
-            : table === "notes"
-              ? validateNoteIndexRows(rows)
-              : validateAccountRows("note_type_sources", rows).flatMap((row) => replicatedNoteTypeSourceFromRow(row) ?? []);
-      return { table, entities, reset: false, cursor: delta.nextCursor };
-    }));
+    if (delta.rows.size > 0 || delta.nextCursor !== next) {
+      const pages: CloudCatalogPage[] = [];
+      for (const table of CATALOG_TABLES) {
+        pages.push({ table, entities: await entitiesOf(table, delta.rows.get(table) ?? { columns: [], values: [] }), reset: false, cursor: delta.nextCursor });
+      }
+      await onPage(pages);
+    }
     next = delta.nextCursor;
     if (!delta.hasMore) return next;
   }

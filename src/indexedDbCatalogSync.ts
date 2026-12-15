@@ -1,6 +1,7 @@
 import type { Deck } from "./coreTypes.ts";
 import type { CloudCatalogPage } from "./cloudRepository.ts";
 import type { ReplicatedNoteTypeSource } from "./cloudRepositoryValidation.ts";
+import { createMainThreadBudget } from "./mainThreadBudget.ts";
 import type { SyncOutboxMutation } from "./syncEngine.ts";
 import {
   bodyResidencyForRevision,
@@ -37,6 +38,9 @@ const CATALOG_PAGE_STORES: Record<CloudCatalogPage["table"], string[]> = {
   card_catalog: CATALOG_ENTRY_STORES,
 };
 
+// A page holds up to 1.000 rows of each table; cloning them into IndexedDB in one task blocked input for 150–250 ms on slow devices.
+const CATALOG_SLICE_MS = 20;
+
 const isEmpty = async (store: IDBObjectStore) => (await requestResult(store.getAllKeys(null, 1))).length === 0;
 
 /**
@@ -65,6 +69,17 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
   const tables = new Set(pages.map((page) => page.table));
   const transaction = database.transaction([...new Set(pages.flatMap((page) => CATALOG_PAGE_STORES[page.table]))], "readwrite");
   const done = transactionDone(transaction);
+  const budget = createMainThreadBudget(CATALOG_SLICE_MS);
+  const write = (request: IDBRequest) => budget(() => requestResult(request));
+  const readEach = async <T>(keys: readonly string[], read: (key: string) => IDBRequest<T>) => {
+    const results: Array<Promise<T>> = [];
+    for (const key of keys) {
+      const result = requestResult(read(key));
+      results.push(result);
+      await budget(() => result);
+    }
+    return Promise.all(results);
+  };
   // A pending local edit keeps its own, newer rows and text until its upload comes back.
   const withCards = tables.has("cards") || tables.has("card_catalog");
   const pendingCardIds = new Set(withCards ? pendingEntityIdsForTable("cards") : []);
@@ -105,11 +120,10 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
       const noteStore = transaction.objectStore(STORE.noteIndex);
       const catalogStore = transaction.objectStore(STORE.cardCatalog);
       for (const entry of page.entities as NoteIndexEntry[]) {
-        if (entry.deletedAt) noteStore.delete(entry.noteId);
-        else noteStore.put(entry);
+        await write(entry.deletedAt ? noteStore.delete(entry.noteId) : noteStore.put(entry));
       }
       const notes = [...incomingNotes.values()];
-      const rowsByNote = await isEmpty(catalogStore) ? [] : await Promise.all(notes.map((note) => requestResult<StoredCardCatalog[]>(catalogStore.index("noteId").getAll(note.noteId))));
+      const rowsByNote = await isEmpty(catalogStore) ? [] : await readEach(notes.map((note) => note.noteId), (noteId) => catalogStore.index("noteId").getAll(noteId) as IDBRequest<StoredCardCatalog[]>);
       // Cards of the same call join the content themselves; a newer local edit keeps its own fields.
       const rewritten = rowsByNote.flatMap((rows, index) => rows
         .filter((row) => !incomingCardIds.has(row.id) && (row.noteRevision ?? 0) <= notes[index].revision)
@@ -120,7 +134,7 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
       const entities = (page.entities as CardCatalogEntry[]).filter((entity) => !pendingCardIds.has(entity.id) && (page.table === "cards" || !pendingNoteIds.has(entity.noteId)));
       const noteIds = [...new Set(entities.filter((entity) => !entity.deletedAt && !incomingNotes.has(entity.noteId)).map((entity) => entity.noteId))];
       const noteStore = transaction.objectStore(STORE.noteIndex);
-      const storedNotes = await isEmpty(noteStore) ? [] : await Promise.all(noteIds.map((noteId) => requestResult<NoteIndexEntry | undefined>(noteStore.get(noteId))));
+      const storedNotes = await isEmpty(noteStore) ? [] : await readEach(noteIds, (noteId) => noteStore.get(noteId) as IDBRequest<NoteIndexEntry | undefined>);
       const notes = new Map(noteIds.map((noteId, index) => [noteId, storedNotes[index]]));
       await applyCatalogEntries(entities, page.reset, page.table === "cards"
         ? (entity, previous) => {
@@ -160,18 +174,18 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
     const deletedIds = [...new Set(input.filter((entity) => entity.deletedAt).map((entity) => entity.id))];
     // A first pull writes into empty stores; one key read each then replaces a read per row that would find nothing.
     const [catalogEmpty, residencyEmpty] = await Promise.all([isEmpty(catalogStore), isEmpty(residencyStore)]);
-    const [storedCatalogs, storedResidencies, deletedVariantKeys] = await Promise.all([
-      Promise.all(ids.map((id) => catalogEmpty ? undefined : requestResult<StoredCardCatalog | undefined>(catalogStore.get(id)))),
-      Promise.all(ids.map((id) => residencyEmpty ? undefined : requestResult<CardBodyResidencyRecord | undefined>(residencyStore.get(id)))),
-      Promise.all(deletedIds.map((id) => requestResult<IDBValidKey[]>(variantStore.index("cardId").getAllKeys(id)))),
-    ]);
+    const storedCatalogs = catalogEmpty ? [] : await readEach(ids, (id) => catalogStore.get(id) as IDBRequest<StoredCardCatalog | undefined>);
+    const storedResidencies = residencyEmpty ? [] : await readEach(ids, (id) => residencyStore.get(id) as IDBRequest<CardBodyResidencyRecord | undefined>);
+    const deletedVariantKeys = await readEach(deletedIds, (id) => variantStore.index("cardId").getAllKeys(id));
     const catalogs = new Map(ids.map((id, index) => [id, storedCatalogs[index] ?? null]));
     const residencies = new Map(ids.map((id, index) => [id, storedResidencies[index]]));
     const variantKeys = new Map(deletedIds.map((id, index) => [id, deletedVariantKeys[index]]));
     const referenceAt = new Date().toISOString();
     const catalogChanges: Array<{ deckId: string; before: StoredCardCatalog | null; after: StoredCardCatalog | null }> = [];
     const changedDeckIds = new Set<string>();
+    let latest: IDBRequest | null = null;
     for (const incoming of input) {
+      if (latest) await write(latest);
       const previousCatalog = catalogs.get(incoming.id)!;
       const entity = incoming.deletedAt ? incoming : joinNote(incoming, previousCatalog);
       if (!previousCatalog || previousCatalog.bodyRevision !== entity.bodyRevision || previousCatalog.studyRevision !== entity.studyRevision
@@ -180,7 +194,7 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
       }
       if (entity.deletedAt) {
         catalogChanges.push({ deckId: entity.deckId, before: previousCatalog, after: null });
-        catalogStore.delete(entity.id); markCatalogChanged(entity.id);
+        latest = catalogStore.delete(entity.id); markCatalogChanged(entity.id);
         transaction.objectStore(STORE.cards).delete(entity.id);
         residencyStore.delete(entity.id);
         for (const key of variantKeys.get(entity.id)!) variantStore.delete(key);
@@ -191,7 +205,7 @@ export async function writeCloudCatalogPages(database: IDBDatabase, pages: Cloud
       const catalog = storedCatalogRecord(entity);
       if (previousCatalog && previousCatalog.deckId !== catalog.deckId) catalogChanges.push({ deckId: previousCatalog.deckId, before: previousCatalog, after: null });
       catalogChanges.push({ deckId: catalog.deckId, before: previousCatalog?.deckId === catalog.deckId ? previousCatalog : null, after: catalog });
-      catalogStore.put(catalog); markCatalogChanged(catalog.id);
+      latest = catalogStore.put(catalog); markCatalogChanged(catalog.id);
       catalogs.set(catalog.id, catalog);
       const residency = residencies.get(entity.id);
       if (residency && bodyResidencyForRevision(residency, entity) === "catalog-only") {

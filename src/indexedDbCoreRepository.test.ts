@@ -1010,8 +1010,8 @@ function offlineDeck(deckId: string) {
   };
 }
 
-test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinander", async () => {
-  const run = async (combined: boolean) => {
+test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinander, auch in Scheiben geschrieben", async () => {
+  const run = async (combined: boolean, sliced = false) => {
     const repository = await openRepository(twoDeckState());
     for (const deckId of ["deck-a", "deck-b"]) await repository.saveOfflineDeck(offlineDeck(deckId));
     const search = (deckId: string, query: string) => repository.listCatalogPage(deckId, { query }).then((page) => page.items.map((entry) => entry.id));
@@ -1040,7 +1040,16 @@ test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinan
       ] },
       { table: "deck_study_summaries" as const, entities: [] },
     ].map((page) => ({ ...page, reset: false, cursor: 5 }));
-    if (combined) await repository.applyCloudCatalogPages(pages);
+    if (sliced) {
+      // Every write then waits for its request inside the open transaction.
+      let clock = performance.now();
+      Object.defineProperty(performance, "now", { configurable: true, value: () => (clock += 25) });
+      try {
+        await repository.applyCloudCatalogPages(pages);
+      } finally {
+        delete (performance as { now?: unknown }).now;
+      }
+    } else if (combined) await repository.applyCloudCatalogPages(pages);
     else for (const page of pages) await repository.applyCloudCatalogPages([page]);
     const catalog = Object.fromEntries(await Promise.all(["deck-a", "deck-b"].map(async (deckId) => [deckId, (await repository.listCatalogPage(deckId)).items] as const)));
     const result = {
@@ -1057,6 +1066,7 @@ test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinan
   };
   const combined = await run(true);
   assert.deepEqual(combined, await run(false));
+  assert.deepEqual(combined, await run(true, true));
   assert.deepEqual(combined.catalog["deck-a"].map((item) => item.id), ["card-0", "card-8", "card-9"]);
   assert.deepEqual(combined.catalog["deck-b"].map((item) => [item.id, item.studyRevision]), [["card-1", 0], ["card-7", 4]]);
   assert.equal(combined.catalog["deck-a"][0].normalizedSearchText, "frage 0 neuer volltext null", "der Inhalt derselben Seite gilt");
