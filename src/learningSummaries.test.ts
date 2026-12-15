@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fakeLearningCloud, freshDevice as resetDevice } from "../tests/support/fakeLearningCloud.ts";
-import { createCoreDeck } from "./coreModel.ts";
+import { createCoreDeck, stableId } from "./coreModel.ts";
 import { createLearningSummary, createSummarySettings, deleteLearningSummary, duplicateLearningSummary, getSummaryReadingMinutes, groupSummariesByDeckTree, loadLearningSummaries, readLearningSummary, saveLearningSummary, summaryDescription, summaryPlainText } from "./learningSummaries.ts";
 
 const local = (userId = `summary-test-${crypto.randomUUID()}`) => ({ userId, cloud: null });
@@ -182,4 +182,19 @@ test("Seiten und Striche überstehen Cloud-Roundtrip, Kopie und Konfliktfassung"
   const conflict = await saveLearningSummary(account, { ...original, pageFormat: "infinity" });
   assert.notEqual(conflict.saved.id, original.id);
   assert.deepEqual([conflict.saved.pageFormat, conflict.saved.pages, conflict.replaced?.summary?.pageFormat], ["infinity", pages, "portrait"]);
+});
+
+test("Ein vor der UUID-Umstellung lokal gespeicherter Entwurf bleibt unter den neuen IDs erhalten", async () => {
+  const account = local(), legacyDeck = `deck_${crypto.randomUUID()}`, legacyId = `summary_${crypto.randomUUID()}`;
+  const draft = { ...createLearningSummary(legacyDeck, "Offline-Entwurf", createSummarySettings()), id: legacyId };
+  const db = await new Promise<IDBDatabase>((resolve) => {
+    const request = indexedDB.open(`core.learningSummaries.v2.${account.userId}`, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("summaries", { keyPath: "id" }).createIndex("deckId", "deckId");
+    request.onsuccess = () => resolve(request.result);
+  });
+  await new Promise((resolve) => { const transaction = db.transaction("summaries", "readwrite"); transaction.objectStore("summaries").put({ id: legacyId, deckId: legacyDeck, summary: draft, revision: 3, pending: true }); transaction.oncomplete = resolve; });
+  db.close();
+  const { summaries, unsynced } = await loadLearningSummaries(account, [stableId(legacyDeck)]);
+  assert.deepEqual(summaries, [{ ...draft, id: stableId(legacyId), deckId: stableId(legacyDeck) }]);
+  assert.deepEqual([...unsynced], [stableId(legacyId)]);
 });

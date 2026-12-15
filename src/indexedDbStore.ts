@@ -143,6 +143,15 @@ function withUuids(value: unknown): unknown {
   return value;
 }
 
+/** Local learning documents of version 1 may still wait for their upload; they follow the outbox's mapping to UUIDs. */
+export function rewriteIdsAsUuids(store: IDBObjectStore) {
+  const request = store.getAll();
+  request.onsuccess = () => {
+    store.clear();
+    for (const record of request.result) store.put(withUuids(record));
+  };
+}
+
 type LegacyEntityMutation = { type: string; table: string | null; payload?: { entity?: any; tombstone?: boolean; deletedAt?: string } };
 
 /**
