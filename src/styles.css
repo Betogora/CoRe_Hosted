@@ -3832,7 +3832,6 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-mode[data-study-side] .core-study-ai-entry { right: calc(var(--core-study-side-width, 0px) + 2rem); }
 
   .core-study-side-grip, .core-study-side-head-title { display: none; }
-  /* The close button sits on the session header's line; the content below starts right under it. */
   .core-study-side-head { justify-content: flex-end; padding: 2rem var(--core-space-lg) 0; border-bottom: 0; }
 
   .core-study-side-panel {

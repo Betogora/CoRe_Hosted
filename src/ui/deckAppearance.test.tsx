@@ -9,7 +9,6 @@ test("a deck on the default book shows a look derived from its id, while an own 
   const decks = Array.from({ length: 12 }, (_, index) => createCoreDeck({ id: `deck-${index}`, name: `Stapel ${index}` }));
   const shown = decks.map((deck) => getDeckAppearance(deck));
   assert.deepEqual(shown, decks.map((deck) => getDeckAppearance(deck.deckSettings.appearance, deck.id)));
-  assert.deepEqual(getDeckAppearance(decks[0]), shown[0]);
   assert.ok(new Set(shown.map((appearance) => `${appearance.iconKey}${appearance.iconColor}`)).size > 3);
   assert.ok(shown.every((appearance) => appearance.iconColor !== normalizeDeckAppearance().iconColor));
   assert.deepEqual(getDeckAppearance(decks[0].deckSettings.appearance), normalizeDeckAppearance());

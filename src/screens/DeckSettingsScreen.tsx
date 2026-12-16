@@ -16,7 +16,7 @@ import { ActionDialog, CoreModeControl, CoreTag, EmptyState } from "../ui/coreUi
 import { DeckDeleteDialog } from "../ui/DeckOptionsMenu.tsx";
 import { SettingsDialogFrame } from "./SettingsDialogFrame.tsx";
 import { DeckSelect } from "../ui/selectUi.tsx";
-import { createDeckLearningSettingsDraft, createDeckSettingsDraft, deckSettingsSaveBaseline, normalizeDeckSettingsDraft, settingsDraftsEqual, type DeckLearningSettingsDraft, type DeckSettingsDraft } from "../settingsDraft.ts";
+import { createDeckLearningSettingsDraft, createDeckSettingsDraft, normalizeDeckSettingsDraft, settingsDraftsEqual, type DeckLearningSettingsDraft, type DeckSettingsDraft } from "../settingsDraft.ts";
 import type { Deck, LearningProfileTemplate } from "../coreTypes.ts";
 import type { OfflineDeckRecord } from "../workspaceReplica.ts";
 import type { DeckMutationResult } from "../coreWorkspace.ts";
@@ -154,7 +154,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       setFeedback("Bitte gib einen Stapelnamen ein.");
       return "invalid";
     }
-    const result = onSaveSettings(deck.id, normalized, scope, deckSettingsSaveBaseline(baseline, normalized, getDeckAppearance(baseline.appearance, deck.id)));
+    const result = onSaveSettings(deck.id, normalized, scope, baseline);
     if (!result?.ok || !result.deck) {
       setFeedback(result?.error ?? "Die Stapeleinstellungen konnten nicht gespeichert werden.");
       return "failed";

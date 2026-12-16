@@ -101,24 +101,37 @@ function changedValue<T>(baseline: T, draft: T, target: T): T {
   return Object.is(baseline, draft) ? target : draft;
 }
 
+const DEFAULT_APPEARANCE = normalizeDeckAppearance();
+const DERIVED_ICON_KEYS = ["book-open", "folder", "graduation-cap", "pen-line"] as const;
+const DERIVED_ICON_COLORS = ["#2c7da0", "#4f93c4", "#78a1b6", "#f5893a", "#ef7d00"] as const;
+
+/** A deck still on the default book shows an icon and colour derived from its id; nothing of it is stored. */
+export function shownDeckAppearance(appearance: DeckAppearance, deckId: string): DeckAppearance {
+  if (!deckId || appearance.iconKey !== DEFAULT_APPEARANCE.iconKey || appearance.iconColor !== DEFAULT_APPEARANCE.iconColor) return appearance;
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < deckId.length; index += 1) hash = Math.imul(hash ^ deckId.charCodeAt(index), 0x01000193);
+  hash >>>= 0;
+  return { iconKey: DERIVED_ICON_KEYS[hash % DERIVED_ICON_KEYS.length], iconColor: DERIVED_ICON_COLORS[(hash >>> 8) % DERIVED_ICON_COLORS.length] };
+}
+
+/**
+ * Changes are compared with the look each deck shows, so a subdeck takes only the icon or colour that was changed and
+ * keeps its own derived rest; a look left untouched stays unstored.
+ */
 export function applyDeckSettingsDraftChanges(
   baseline: DeckSettingsDraft,
   draft: DeckSettingsDraft,
   target: DeckSettingsDraft,
+  deckIds: { source: string; target: string },
 ): DeckSettingsDraft {
+  const appearanceChanged = !settingsDraftsEqual(normalizeDeckAppearance(draft.appearance), normalizeDeckAppearance(baseline.appearance));
   return normalizeDeckSettingsDraft({
     ...target,
-    appearance: changedValue(baseline.appearance, draft.appearance, target.appearance),
+    appearance: appearanceChanged
+      ? changedValue(shownDeckAppearance(baseline.appearance, deckIds.source), draft.appearance, shownDeckAppearance(target.appearance, deckIds.target))
+      : target.appearance,
     learning: changedValue(baseline.learning, draft.learning, target.learning),
   });
-}
-
-/**
- * `shownAppearance` is what the deck displayed while its stored look was still the default, so a subdeck takes only
- * the icon or colour the learner actually changed; an untouched default is never compared against it.
- */
-export function deckSettingsSaveBaseline(baseline: DeckSettingsDraft, draft: DeckSettingsDraft, shownAppearance: DeckAppearance): DeckSettingsDraft {
-  return settingsDraftsEqual(normalizeDeckAppearance(draft.appearance), baseline.appearance) ? baseline : { ...baseline, appearance: shownAppearance };
 }
 
 export function settingsDraftsEqual<T>(left: T, right: T): boolean {

@@ -78,7 +78,7 @@ test("deck appearance controls live in the Stack section instead of the page hea
   assert.doesNotMatch(html, /deck-settings-appearance-toolbar/);
 });
 
-test("a deck on the default book shows its derived look in the form without storing it", () => {
+test("a deck on the default book shows its derived look in the form", () => {
   const html = renderScreen();
   const shown = getDeckAppearance(deck);
   assert.notDeepEqual(shown, deck.deckSettings.appearance);

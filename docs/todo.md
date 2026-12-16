@@ -356,9 +356,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 
 - Native App nach ADR-036.
 - Serverseitiger APKG-Import, falls Import auf Mobilgeräten nötig wird.
-- AMBOSS-Tooltips und das Nachschlagen markierten Texts (entfällt mit Paket 6
-  der Feedback-Runde) nur über eine offizielle Kooperation oder API; Links im
-  Karteninhalt bleiben.
+- AMBOSS-Tooltips und das Nachschlagen markierten Texts nur über eine offizielle
+  Kooperation oder API; Links im Karteninhalt bleiben.
 - Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit
   Suche und Moderation; Änderungsvorschläge an den Autor.
 - Systembenachrichtigungen: Ende des Lerntimers bei verdecktem Tab, später

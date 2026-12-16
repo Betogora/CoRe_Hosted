@@ -4,7 +4,7 @@ import { createBasicNote, createCoreDeck, createDefaultDeckSettings } from "./co
 import { createCoreRepository } from "./coreRepository.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import type { Deck } from "./coreTypes.ts";
-import { applyDeckSettingsDraftChanges, createDeckSettingsDraft, deckSettingsSaveBaseline, createGeneralSettingsDraft, createGlobalCardSettingsDraft, normalizeDeckSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual } from "./settingsDraft.ts";
+import { applyDeckSettingsDraftChanges, createDeckSettingsDraft, shownDeckAppearance, createGeneralSettingsDraft, createGlobalCardSettingsDraft, normalizeDeckSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual } from "./settingsDraft.ts";
 
 function biologyDeck(): Deck {
   const deck = createCoreDeck({ name: "Biologie" });
@@ -85,7 +85,7 @@ test("deck-tree save applies only changed settings and keeps descendant identity
     },
   });
 
-  const propagated = applyDeckSettingsDraftChanges(baseline, changed, createDeckSettingsDraft(child));
+  const propagated = applyDeckSettingsDraftChanges(baseline, changed, createDeckSettingsDraft(child), { source: parent.id, target: child.id });
 
   assert.equal(propagated.name, "Zellen");
   assert.equal(propagated.appearance.iconKey, "flask");
@@ -96,17 +96,21 @@ test("deck-tree save applies only changed settings and keeps descendant identity
 });
 
 test("a colour change on a derived look spreads only the colour, and an untouched default spreads nothing", () => {
-  const parent = createDeckSettingsDraft(biologyDeck());
-  const child = createDeckSettingsDraft(createCoreDeck({ name: "Zellen", deckSettings: createDefaultDeckSettings({ appearance: { iconKey: "flask", iconColor: "#123456" } }) }));
-  const shown = { iconKey: "graduation-cap", iconColor: "#2c7da0" };
+  const parentDeck = biologyDeck();
+  const parent = createDeckSettingsDraft(parentDeck);
+  const ownDeck = createCoreDeck({ name: "Zellen", deckSettings: createDefaultDeckSettings({ appearance: { iconKey: "flask", iconColor: "#123456" } }) });
+  const defaultDeck = createCoreDeck({ name: "Organe" });
+  const own = createDeckSettingsDraft(ownDeck);
+  const standard = createDeckSettingsDraft(defaultDeck);
+  const ids = (target: { id: string }) => ({ source: parentDeck.id, target: target.id });
 
-  const recoloured = normalizeDeckSettingsDraft({ ...parent, appearance: { ...shown, iconColor: "#ef7d00" } });
-  const propagated = applyDeckSettingsDraftChanges(deckSettingsSaveBaseline(parent, recoloured, shown), recoloured, child);
-  assert.deepEqual(propagated.appearance, { iconKey: "flask", iconColor: "#ef7d00" });
+  const recoloured = normalizeDeckSettingsDraft({ ...parent, appearance: { ...shownDeckAppearance(parent.appearance, parentDeck.id), iconColor: "#ef7d00" } });
+  assert.deepEqual(applyDeckSettingsDraftChanges(parent, recoloured, own, ids(ownDeck)).appearance, { iconKey: "flask", iconColor: "#ef7d00" });
+  assert.deepEqual(applyDeckSettingsDraftChanges(parent, recoloured, standard, ids(defaultDeck)).appearance, { iconKey: shownDeckAppearance(standard.appearance, defaultDeck.id).iconKey, iconColor: "#ef7d00" });
 
   const renamed = normalizeDeckSettingsDraft({ ...parent, name: "Neu" });
-  assert.equal(deckSettingsSaveBaseline(parent, renamed, shown), parent);
-  assert.deepEqual(applyDeckSettingsDraftChanges(parent, renamed, child).appearance, child.appearance);
+  assert.deepEqual(applyDeckSettingsDraftChanges(parent, renamed, own, ids(ownDeck)).appearance, own.appearance);
+  assert.deepEqual(applyDeckSettingsDraftChanges(parent, renamed, standard, ids(defaultDeck)).appearance, standard.appearance);
 });
 
 test("ein offener Entwurf übernimmt neu gespeicherte Werte nur für unberührte Felder", () => {

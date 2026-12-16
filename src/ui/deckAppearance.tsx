@@ -33,6 +33,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DECK_ICON_KEYS, normalizeDeckAppearance } from "../coreModel.ts";
+import { shownDeckAppearance } from "../settingsDraft.ts";
 import type { Deck, DeckAppearance } from "../coreTypes.ts";
 
 const iconByKey: Record<string, LucideIcon> = {
@@ -145,28 +146,12 @@ type DeckAppearanceSource = DeckAppearance | Deck | {
   [key: string]: unknown;
 };
 
-const DEFAULT_APPEARANCE = normalizeDeckAppearance();
-const DERIVED_ICON_KEYS = ["book-open", "folder", "graduation-cap", "pen-line"] as const;
-const DERIVED_ICON_COLORS = ["#2c7da0", "#4f93c4", "#78a1b6", "#f5893a", "#ef7d00"] as const;
-
-function hashDeckId(deckId: string) {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < deckId.length; index += 1) hash = Math.imul(hash ^ deckId.charCodeAt(index), 0x01000193);
-  return hash >>> 0;
-}
-
-/**
- * A deck still on the default book shows an icon and colour derived from its id, only for display: nothing is stored.
- * `deckId` is needed when `deckOrAppearance` is a bare appearance.
- */
+/** `deckId` is needed when `deckOrAppearance` is a bare appearance; without an id the stored look is shown as is. */
 export function getDeckAppearance(deckOrAppearance: DeckAppearanceSource = {}, deckId?: string): DeckAppearance {
   const appearance = normalizeDeckAppearance(("deckSettings" in deckOrAppearance
     ? deckOrAppearance.deckSettings?.appearance ?? ("appearance" in deckOrAppearance ? deckOrAppearance.appearance : undefined)
     : deckOrAppearance) as Partial<DeckAppearance> | undefined);
-  const id = deckId ?? ("id" in deckOrAppearance && typeof deckOrAppearance.id === "string" ? deckOrAppearance.id : "");
-  if (!id || appearance.iconKey !== DEFAULT_APPEARANCE.iconKey || appearance.iconColor !== DEFAULT_APPEARANCE.iconColor) return appearance;
-  const hash = hashDeckId(id);
-  return { iconKey: DERIVED_ICON_KEYS[hash % DERIVED_ICON_KEYS.length], iconColor: DERIVED_ICON_COLORS[(hash >>> 8) % DERIVED_ICON_COLORS.length] };
+  return shownDeckAppearance(appearance, deckId ?? ("id" in deckOrAppearance && typeof deckOrAppearance.id === "string" ? deckOrAppearance.id : ""));
 }
 
 interface DeckAppearanceIconProps extends HTMLAttributes<HTMLSpanElement> {

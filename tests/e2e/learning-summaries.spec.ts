@@ -369,10 +369,14 @@ test("Am Desktop schließt das Kreuz das Seitenfenster der Lernsitzung, der Entw
   await toggle.click();
   const panel = page.getByTestId("study-side-panel");
   const editor = panel.getByRole("textbox", { name: "Zusammenfassung bearbeiten", exact: true });
-  await editor.fill("Entwurf aus der Lernsitzung");
+  await editor.fill(["Entwurf aus der Lernsitzung", ...Array.from({ length: 60 }, (_, index) => `Zeile ${index + 1}`)].join("\n"));
   const close = panel.getByRole("button", { name: "Zusammenfassung schließen", exact: true });
   await expect(close).toBeInViewport();
-  await editor.evaluate((element) => element.closest(".core-study-side-content")!.scrollTo(0, 400));
+  expect(await editor.evaluate((element) => {
+    const content = element.closest(".core-study-side-content")!;
+    content.scrollTo(0, 400);
+    return content.scrollTop;
+  })).toBeGreaterThan(0);
   await expect(close).toBeInViewport();
   // The catalog's sticky bar lies over the top of the fixed panel, so the button is pressed by keyboard.
   await close.focus();
