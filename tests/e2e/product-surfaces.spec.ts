@@ -735,7 +735,7 @@ test("help opens with a short entry and links its stories and reference topics a
 
   await expect(page.getByTestId("memory-y-axis-break")).toBeVisible();
   await expect(page.getByText("Ausschnitt 90–100 %", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("x. Wiederholung · Variante", { exact: true })).toBeVisible();
+  await expect(page.getByText("x. Wiederholung mit Variante", { exact: true })).toBeVisible();
 
   const memoryCurve = page.getByTestId("memory-curve");
   const variantReview = page.getByTestId("memory-review-point-variant");

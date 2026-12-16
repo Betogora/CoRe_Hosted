@@ -51,7 +51,7 @@ export function FlagPicker({ value, onValueChange, names, onEditNames, withNone 
           const name = flagName(flag, names);
           const pressed = value === flag;
           return (
-            <CoreTooltip key={flag} label={`${name} · Strg+${flag}`}>
+            <CoreTooltip key={flag} label={`${name} (Strg+${flag})`}>
               <button
                 type="button"
                 aria-pressed={pressed}

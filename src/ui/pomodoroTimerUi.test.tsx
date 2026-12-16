@@ -25,7 +25,7 @@ test("the settings row marks a running timer with its remaining time and keeps t
   const timer = createPomodoroTimer(25, Date.now() - 5 * 60_000, "pomodoro_running");
   assert.ok(timer);
   const markup = renderToStaticMarkup(<PomodoroTimerControl timer={timer} variant="settings" onStart={noop} />);
-  assert.match(markup, /<span class="core-tag core-tag-info">Läuft · 20 Min\.<\/span>/);
+  assert.match(markup, /<span class="core-tag core-tag-info">Läuft noch 20 Min\.<\/span>/);
   assert.match(markup, />25 Min\.<svg/);
 });
 

@@ -578,7 +578,7 @@ test("[Vertrag: Treffer lernen zieht nicht fällige Karten vor, Nur üben schrei
   await practice.getByRole("button", { name: "Antwort anzeigen" }).click();
   await practice.getByRole("button", { name: "Bewertung Gut" }).click();
   await expect(practice.getByRole("heading", { name: "Übung abgeschlossen" })).toBeVisible();
-  await expect(practice).toContainText("1 Karte geübt · 1× Nochmal");
+  await expect(practice).toContainText("1 Karte geübt, 1× Nochmal");
   await practice.getByRole("button", { name: "Fertig" }).click();
   await expect(practice).toHaveCount(0);
 

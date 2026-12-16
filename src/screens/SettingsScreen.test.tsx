@@ -129,12 +129,12 @@ test("conflict previews count only the selected direction", () => {
 
 test("the sync state is one tag that keeps the last successful sync while changes are pending", () => {
   const state = (html: string) => html.match(/data-testid="settings-sync-state"[^>]*>([^<]*)</)?.[1] ?? "";
-  assert.match(state(renderSettings("daten", { syncStatus: { status: "pending", message: "", pendingCount: 3 }, lastSyncedAt: "2026-10-12T08:30:00.000Z" })), /^3 ausstehend · zuletzt 12\.10\., \d\d:30$/);
-  assert.match(state(renderSettings("daten", { syncStatus: { status: "saved", message: "", savedAt: "2026-10-12T08:30:00.000Z" } })), /^Synchronisiert · 12\.10\., \d\d:30$/);
+  assert.match(state(renderSettings("daten", { syncStatus: { status: "pending", message: "", pendingCount: 3 }, lastSyncedAt: "2026-10-12T08:30:00.000Z" })), /^3 ausstehend, zuletzt 12\.10\., \d\d:30$/);
+  assert.match(state(renderSettings("daten", { syncStatus: { status: "saved", message: "", savedAt: "2026-10-12T08:30:00.000Z" } })), /^Synchronisiert: 12\.10\., \d\d:30$/);
   assert.equal(state(renderSettings("daten")), "Noch nicht synchronisiert");
   const offline = renderSettings("daten", { syncStatus: { status: "offline", message: "Offline. Zwei Änderungen bleiben vorgemerkt.", pendingCount: 2, nextRetryAt: null } });
-  assert.equal(state(offline), "Offline · 2 ausstehend");
-  assert.match(offline, /aria-label="Hinweis: Offline · 2 ausstehend"[\s\S]*?>Offline\. Zwei Änderungen bleiben vorgemerkt\.</);
+  assert.equal(state(offline), "Offline, 2 ausstehend");
+  assert.match(offline, /aria-label="Hinweis: Offline, 2 ausstehend"[\s\S]*?>Offline\. Zwei Änderungen bleiben vorgemerkt\.</);
   assert.doesNotMatch(offline, /core-settings-row-hint/);
 });
 

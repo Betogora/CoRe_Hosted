@@ -61,9 +61,9 @@ test("stored values outside the presets stay visible as own values", () => {
   const html = renderPanel(createDeckLearningSettingsDraft({ variantThresholdDays: 14, maxActiveVariantsPerCard: 5, schedulerProfile: { learningStepsMinutes: [2, 20] } }));
 
   for (const label of ["Varianten ab Haltbarkeit", "Aktive Varianten pro Karte", "Lernschritte"]) assert.doesNotMatch(segmentGroup(html, label), /aria-pressed="true"/);
-  assert.match(html, />Eigene · 14 Tage</);
-  assert.match(html, />Eigene · 5</);
-  assert.match(html, />Eigene · 2 → 20 Min\.</);
+  assert.match(html, />Eigene: 14 Tage</);
+  assert.match(html, />Eigene: 5</);
+  assert.match(html, />Eigene: 2 → 20 Min\.</);
 });
 
 test("a high retention target warns in the row text instead of an alert", () => {

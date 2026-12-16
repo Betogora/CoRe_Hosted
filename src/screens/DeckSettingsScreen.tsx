@@ -255,7 +255,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
   }
 
   const offlineState: { tone: "neutral" | "info" | "warning" | "success"; label: string } = offlineDeck?.state === "downloading"
-    ? { tone: "info", label: offlineDeck.expectedCardCount > 0 ? `Lädt · ${offlineDeck.verifiedCardCount} von ${offlineDeck.expectedCardCount} Karten` : "Lädt" }
+    ? { tone: "info", label: offlineDeck.expectedCardCount > 0 ? `Lädt: ${offlineDeck.verifiedCardCount} von ${offlineDeck.expectedCardCount} Karten` : "Lädt" }
     : offlineDeck?.state === "available" ? { tone: "success", label: "Offline verfügbar" }
       : offlineDeck?.state === "outdated" ? { tone: "warning", label: "Aktualisierung ausstehend" }
         : offlineDeck?.state === "error" ? { tone: "warning", label: "Download unvollständig" }

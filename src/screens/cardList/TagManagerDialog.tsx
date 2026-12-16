@@ -58,7 +58,7 @@ export function TagManagerDialog({ tags, onRename, onClose }: TagManagerDialogPr
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="min-w-0 flex-1 truncate core-body font-semibold text-core-text">{entry.tag}</span>
                       <span className="shrink-0 core-caption text-core-muted tabular-nums">
-                        {entry.noteCount} {entry.noteCount === 1 ? "Inhalt" : "Inhalte"}{entry.importedCount ? ` · ${entry.importedCount === entry.noteCount ? "importiert" : `${entry.importedCount} importiert`}` : ""}
+                        {entry.noteCount} {entry.noteCount === 1 ? "Inhalt" : "Inhalte"}{entry.importedCount ? `, ${entry.importedCount === entry.noteCount ? "importiert" : `${entry.importedCount} importiert`}` : ""}
                       </span>
                       {confirmDelete === entry.tag ? (
                         <button type="button" className="shrink-0 core-body font-semibold text-core-danger-text hover:underline" disabled={busy} onClick={() => void run(entry.tag, null)}>Löschen bestätigen</button>

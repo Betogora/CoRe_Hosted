@@ -217,7 +217,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const amountLabel = AI_SOURCE_AMOUNTS.find(({ value }) => value === settings.amount)!.label;
   const settingsRows = [
     ["Kartenformen", AI_SOURCE_CARD_FORMS.filter(({ value }) => settings.cardForms.includes(value)).map(({ label }) => label).join(", ")],
-    ["Kartenmenge", readSource ? `${amountLabel} · ${estimateAiSourceCards(readSource.chars, settings.amount)}` : amountLabel],
+    ["Kartenmenge", readSource ? `${amountLabel}: ${estimateAiSourceCards(readSource.chars, settings.amount)}` : amountLabel],
     ...learningQuestions.map(({ key, label, options }) => [label, options.find(({ value }) => value === settings[key])!.label]),
     ["Weitere Hinweise", settings.wishes.trim() || "Keine besonderen Wünsche"],
   ];
@@ -251,7 +251,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
           <p className="core-body-large text-core-text">{describeAiSourceSettings(settings)}</p>
           <dl className="grid min-w-0 overflow-hidden rounded-panel border border-core-border">
             {[
-              ["Quelle", draft.sourceMode === "text" ? `Eingefügter Text · ${draft.sourceText.trim().length} Zeichen` : draft.file ? `${draft.file.name} · ${formatBytes(draft.file.size)}` : "Keine Quelle ausgewählt"],
+              ["Quelle", draft.sourceMode === "text" ? `Eingefügter Text, ${draft.sourceText.trim().length} Zeichen` : draft.file ? `${draft.file.name} (${formatBytes(draft.file.size)})` : "Keine Quelle ausgewählt"],
               ["Zielstapel", targetLabel],
               ...settingsRows,
             ].map(([label, value]) => (

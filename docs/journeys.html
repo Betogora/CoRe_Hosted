@@ -4272,7 +4272,7 @@ svg.lucide {
     grid-column: 1;
     grid-row: 2;
     justify-self: start;
-    gap: 0 0.25rem;
+    gap: 0 0.75rem;
     width: auto;
     font-size: var(--core-type-caption);
     line-height: var(--core-leading-caption);
@@ -4284,11 +4284,6 @@ svg.lucide {
     align-items: baseline;
     gap: 0.25rem;
     min-width: 0;
-  }
-
-  .core-deck-tree-group [data-deck-study-row="true"] .core-deck-summary-count + .core-deck-summary-count::before {
-    content: "·" / "";
-    color: var(--core-text-muted);
   }
 
   .core-deck-tree-group [data-deck-study-row="true"] .core-deck-summary-count > dt {
@@ -6374,7 +6369,6 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-mode[data-study-side] .core-study-ai-entry { right: calc(var(--core-study-side-width, 0px) + 2rem); }
 
   .core-study-side-grip, .core-study-side-head-title { display: none; }
-  /* The close button sits on the session header's line; the content below starts right under it. */
   .core-study-side-head { justify-content: flex-end; padding: 2rem var(--core-space-lg) 0; border-bottom: 0; }
 
   .core-study-side-panel {

@@ -278,7 +278,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
             <div className="core-settings-row" data-layout="inline">
               <div className="core-settings-row-heading">
                 <span className="core-settings-row-title">Simulator</span>
-                {simulationOffsetMinutes > 0 ? <CoreTag tone="info" data-testid="card-settings-simulation-state">{`Aktiv · +${formatSimulationDuration(simulationOffsetMinutes)}`}</CoreTag> : null}
+                {simulationOffsetMinutes > 0 ? <CoreTag tone="info" data-testid="card-settings-simulation-state">{`Aktiv: +${formatSimulationDuration(simulationOffsetMinutes)}`}</CoreTag> : null}
               </div>
               <div className="core-settings-row-control">
                 <CrossLinkButton onSelect={() => onNavigate("simulator")}>Simulator öffnen</CrossLinkButton>

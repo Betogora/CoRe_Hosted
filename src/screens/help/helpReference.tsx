@@ -27,9 +27,9 @@ const RATING_GUIDE: ReadonlyArray<{ label: string; text: string }> = [
 ];
 
 const MEMORY_TERMS: ReadonlyArray<{ term: string; description: string }> = [
-  { term: "R · Abrufwahrscheinlichkeit", description: "Wie wahrscheinlich du den Inhalt jetzt korrekt erinnern kannst." },
-  { term: "S · Stabilität", description: "Wie lange die Erinnerung hält. CoRe zeigt sie als Haltbarkeit: Tage, bis R auf 90 Prozent fällt." },
-  { term: "D · Schwierigkeit", description: "Wie schwer sich diese Erinnerung dauerhaft festigen lässt." },
+  { term: "Abrufwahrscheinlichkeit (R)", description: "Wie wahrscheinlich du den Inhalt jetzt korrekt erinnern kannst." },
+  { term: "Stabilität (S)", description: "Wie lange die Erinnerung hält. CoRe zeigt sie als Haltbarkeit: Tage, bis R auf 90 Prozent fällt." },
+  { term: "Schwierigkeit (D)", description: "Wie schwer sich diese Erinnerung dauerhaft festigen lässt." },
   { term: "Zielerinnerung", description: "Die gewünschte Abrufwahrscheinlichkeit am nächsten Termin." },
   { term: "Intervall", description: "Der zeitliche Abstand bis zur nächsten Wiederholung." },
   { term: "Original und Variante", description: "Verschiedene Fragen zur gleichen Wissenseinheit." },

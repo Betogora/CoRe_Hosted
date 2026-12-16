@@ -121,14 +121,14 @@ export function CardPreviewDialog({
         <footer className="flex shrink-0 flex-col items-stretch gap-3 border-t border-core-border bg-core-surface px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-center sm:gap-8 sm:px-6 sm:py-4">
           {note && card && cards.length > 1 ? (
             <div role="group" aria-label="Karte in der Vorschau" className="flex min-w-0 items-center gap-2" data-testid="card-preview-navigation">
-              <CoreTooltip label="Vorige Karte · ←">
+              <CoreTooltip label="Vorige Karte (←)">
                 <IconButton ref={previousButtonRef} icon={ChevronLeft} label="Vorige Karte" className={NAVIGATION_END} disabled={shownIndex === 0} onClick={() => showCard(-1)} />
               </CoreTooltip>
               <p className="grid min-w-0 flex-1 text-center sm:w-44 sm:flex-none" aria-live="polite" data-testid="card-preview-position">
                 <span className="core-body font-semibold tabular-nums text-core-text">Karte {shownIndex + 1} von {cards.length}</span>
                 <span className="truncate core-caption text-core-muted">{notePromptLabel(note.content, card.promptKey)}</span>
               </p>
-              <CoreTooltip label="Nächste Karte · →">
+              <CoreTooltip label="Nächste Karte (→)">
                 <IconButton ref={nextButtonRef} icon={ChevronRight} label="Nächste Karte" className={NAVIGATION_END} disabled={shownIndex === cards.length - 1} onClick={() => showCard(1)} />
               </CoreTooltip>
             </div>

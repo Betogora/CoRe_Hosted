@@ -627,16 +627,16 @@ test("offline changes stay pending and flush when the browser reconnects", async
     await displayName.fill(`${originalDisplayName} Offline`);
     await page.getByTestId("settings-save-bar").getByRole("button", { name: "Speichern" }).click();
     await openSettingsArea(dialog, "daten");
-    await expect(dialog.getByTestId("settings-sync-state")).toHaveText("Offline · 1 ausstehend");
+    await expect(dialog.getByTestId("settings-sync-state")).toHaveText("Offline, 1 ausstehend");
 
     await context.setOffline(false);
-    await expect(dialog.getByTestId("settings-sync-state")).toHaveText(/^Synchronisiert · /);
+    await expect(dialog.getByTestId("settings-sync-state")).toHaveText(/^Synchronisiert: /);
 
     await openSettingsArea(dialog, "konto");
     await displayName.fill(originalDisplayName);
     await page.getByTestId("settings-save-bar").getByRole("button", { name: "Speichern" }).click();
     await openSettingsArea(dialog, "daten");
-    await expect(dialog.getByTestId("settings-sync-state")).toHaveText(/^Synchronisiert · /);
+    await expect(dialog.getByTestId("settings-sync-state")).toHaveText(/^Synchronisiert: /);
   } finally {
     await context.setOffline(false);
   }

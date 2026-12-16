@@ -48,7 +48,7 @@ function VariantRow({ variant, next, kind, cardAnswer, index, busy, reactivation
             <>
               <p className="mt-2 break-words core-body font-semibold text-core-text">{aiVariantFieldText(variant.front)}</p>
               <p className="break-words core-body text-core-muted">{cardAnswer ?? aiVariantFieldText(variant.back)}</p>
-              {(variant.performance?.attempts ?? 0) > 0 ? <p className="mt-1 core-body text-core-muted">{variant.performance.attempts}× abgefragt · {variant.performance.correctCount} richtig</p> : null}
+              {(variant.performance?.attempts ?? 0) > 0 ? <p className="mt-1 core-body text-core-muted">{variant.performance.attempts}× abgefragt, {variant.performance.correctCount} richtig</p> : null}
             </>
           )}
         </div>
@@ -139,7 +139,7 @@ export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVa
         ) : <p className="core-body text-core-muted">{eligibility.reasons[0] ?? "Diese Karte hat keine Frage und Antwort."}</p>}
       </Section>
       <Section title="Varianten" testId="card-variants" aside={<p className="core-body font-semibold text-core-muted" data-testid="variant-active-count">{readiness.activeCount} von {readiness.maxActive} aktiv</p>}>
-        <p className="-mt-2 core-body text-core-muted" data-testid="variant-readiness">Haltbarkeit {readiness.durabilityDays} von {readiness.thresholdDays} Tagen · {readinessLabel(deck.deckSettings.coreMode, readiness.ready)}</p>
+        <p className="-mt-2 core-body text-core-muted" data-testid="variant-readiness">Haltbarkeit {readiness.durabilityDays} von {readiness.thresholdDays} Tagen, {readinessLabel(deck.deckSettings.coreMode, readiness.ready)}</p>
         {variants.length ? (
           <ul className="grid divide-y divide-core-border border-y border-core-border">
             {variants.map((variant, index) => (

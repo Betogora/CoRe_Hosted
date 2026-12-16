@@ -71,19 +71,19 @@ function formatSyncMoment(timestamp: string) {
 function describeSyncStatus(syncStatus: SyncStatus, lastSyncedAt: string | null): { tone: "neutral" | "info" | "warning" | "success"; label: string; detail?: string } {
   switch (syncStatus.status) {
     case "saved":
-      return { tone: "success", label: `Synchronisiert · ${formatSyncMoment(syncStatus.savedAt)}` };
+      return { tone: "success", label: `Synchronisiert: ${formatSyncMoment(syncStatus.savedAt)}` };
     case "saving":
       return { tone: "info", label: "Wird synchronisiert" };
     case "pending":
-      return { tone: "neutral", label: `${syncStatus.pendingCount ? `${syncStatus.pendingCount} ausstehend` : "Ausstehend"}${lastSyncedAt ? ` · zuletzt ${formatSyncMoment(lastSyncedAt)}` : ""}` };
+      return { tone: "neutral", label: `${syncStatus.pendingCount ? `${syncStatus.pendingCount} ausstehend` : "Ausstehend"}${lastSyncedAt ? `, zuletzt ${formatSyncMoment(lastSyncedAt)}` : ""}` };
     case "offline":
-      return { tone: "warning", label: `Offline${syncStatus.pendingCount ? ` · ${syncStatus.pendingCount} ausstehend` : ""}`, detail: formatSyncStatusText(syncStatus) };
+      return { tone: "warning", label: `Offline${syncStatus.pendingCount ? `, ${syncStatus.pendingCount} ausstehend` : ""}`, detail: formatSyncStatusText(syncStatus) };
     case "conflict":
       return { tone: "warning", label: syncStatus.conflictCount === 1 ? "1 Konflikt" : `${syncStatus.conflictCount} Konflikte`, detail: formatSyncStatusText(syncStatus) };
     case "error":
       return { tone: "warning", label: "Fehler", detail: formatSyncStatusText(syncStatus) };
     default:
-      return { tone: "neutral", label: lastSyncedAt ? `Synchronisiert · ${formatSyncMoment(lastSyncedAt)}` : "Noch nicht synchronisiert" };
+      return { tone: "neutral", label: lastSyncedAt ? `Synchronisiert: ${formatSyncMoment(lastSyncedAt)}` : "Noch nicht synchronisiert" };
   }
 }
 

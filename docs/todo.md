@@ -52,39 +52,6 @@ der Meldungs-ID. Ursachen sind im Code gelesen, nicht im Browser nachgestellt;
   und listet die erledigten Meldungskürzel. Nach dem letzten Paket entfällt der
   ganze Abschnitt samt dieser Arbeitsweise.
 
-### Paket 7 – Trennpunkte entfernen
-
-Zuletzt, damit die neue Oberfläche der Pakete davor enthalten ist.
-
-- [ ] **Kein „·“ in sichtbaren Texten** (b252be50): rund 90 Zeilen in 40
-      Dateien; finden mit
-      `grep -rn "·" src --include=*.ts --include=*.tsx --include=*.css`, auch
-      Fälle ohne Leerzeichen, in `title`, `aria-label` und Tooltips und der
-      per CSS erzeugte Punkt zwischen den Zählern im Stapelbaum.
-
-  | Muster | Beispiel | Ersatz |
-  | --- | --- | --- |
-  | Tastenkürzel im Tooltip | „Speichern · Strg+Enter“ | Klammern: „Speichern (Strg+Enter)“ |
-  | Einheit im Feldnamen | „Lernzeit · Min.“ | „Lernzeit (Min.)“ |
-  | Zustand und Wert | „Läuft · 12 Min.“, „Synchronisiert · 14:05“ | Satz oder Doppelpunkt: „Läuft noch 12 Min.“, „Synchronisiert: 14:05“ (an anderen Tagen steht dort ein Datum) |
-  | Zwei Angaben | „3 Stapel · 40 Karten“ | Komma: „3 Stapel, 40 Karten“ |
-  | Mehrere eigenständige Angaben | Kennzahlenzeilen | getrennte Elemente mit Abstand |
-  | Begriff und Erklärung | „R · Abrufwahrscheinlichkeit“ | Klammern: „Abrufwahrscheinlichkeit (R)“ |
-
-  - **Nicht anfassen:** gespeicherte, verglichene oder an die KI geschickte
-    Werte: `answerListText` in `aiCardVariantContract.ts`,
-    `aiLearningSummary.ts`, Quellenangaben in `aiSourceCards.ts`, Quiztitel „·
-    nur falsche“ in `quiz.ts`, das Einlesen von Trennzeichen
-    (`LEADING_SEPARATOR` in `apkgNoteTranslation.ts`), Karteninhalte und
-    Fixtures. Wird ein solcher Wert zusätzlich angezeigt, nur die Anzeige
-    trennen.
-  - Regel ergänzen in `AGENTS.md` unter „UI Copy“ (auf Englisch): keine
-    Mittelpunkte als Trenner in der Oberfläche. Kein neuer Prüfschritt in der
-    CI.
-  - Tests, E2E-Dateien und Katalogtexte mit denselben Wortlauten mitziehen.
-- **Fertig, wenn** die Suche in `src/` nur noch die genannten Ausnahmen und
-  Tests dazu findet.
-
 ### Paket 8 – Konflikte gebündelt lösen
 
 Beginnt erst nach „Löschkonflikte nach Importen“: Die lange Liste ist nur das

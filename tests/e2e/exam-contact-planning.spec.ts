@@ -40,7 +40,7 @@ for (const [width, height, scale] of viewports) test.describe(`${width}×${heigh
     if (visualOutput) await product.screenshot({ path: info.outputPath("01b-pruefungsziel.png") });
     await editor.getByRole("button", { name: "Weiter zum Lernstoff", exact: true }).click();
     await selectFirstDeck(page, editor);
-    await expect(editor.getByRole("spinbutton", { name: "Puffer vor der Prüfung · Tage", exact: true })).toHaveValue("4");
+    await expect(editor.getByRole("spinbutton", { name: "Puffer vor der Prüfung (Tage)", exact: true })).toHaveValue("4");
     if (visualOutput) await product.screenshot({ path: info.outputPath("03-lernstoff.png") });
     await editor.getByText("Themenreihenfolge ändern", { exact: true }).click();
     const topicList = editor.getByRole("list", { name: "Themenreihenfolge", exact: true });
@@ -56,7 +56,7 @@ for (const [width, height, scale] of viewports) test.describe(`${width}×${heigh
     await editor.getByRole("button", { name: "Weiter zur Lernzeit", exact: true }).click();
     await editor.getByRole("switch", { name: "Vor neuen Themen Zusammenfassung lesen", exact: true }).check();
     await expect(editor.getByRole("combobox", { name: "Abrufziel für Wiederholungen", exact: true })).toHaveCount(0);
-    await editor.getByRole("spinbutton", { name: "Lernzeit pro Lerntag · Min.", exact: true }).fill("15");
+    await editor.getByRole("spinbutton", { name: "Lernzeit pro Lerntag (Min.)", exact: true }).fill("15");
     await expect(editor.getByTestId("exam-calendar")).toHaveCount(0);
     await expect(editor.getByText("Konkrete Lernzeiten kannst du später im Kalender der Planerübersicht festlegen.", { exact: true })).toBeVisible();
     if (visualOutput) await product.screenshot({ path: info.outputPath("04-lernzeit.png") });
@@ -72,7 +72,7 @@ for (const [width, height, scale] of viewports) test.describe(`${width}×${heigh
     if (changedOrder) {
       await product.getByRole("button", { name: "Klausur mit sehr langem Namen: Herz und Lunge: Prüfung öffnen", exact: true }).click();
       await product.getByRole("button", { name: "Bearbeiten", exact: true }).click();
-      await editor.locator("summary").filter({ hasText: /^Lernstoff · \d+ Stapel$/ }).click();
+      await editor.locator("summary").filter({ hasText: /^Lernstoff: \d+ Stapel$/ }).click();
       await editor.getByText("Themenreihenfolge ändern", { exact: true }).click();
       await expect.poll(() => editor.getByRole("list", { name: "Themenreihenfolge", exact: true }).locator(":scope > li").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.topicId))).toEqual(changedOrder);
     }
@@ -141,16 +141,16 @@ test("Stapelzweige, Suche und individuelle Wochentagszeiten bleiben beim Speiche
   await editor.getByRole("button", { name: "Weiter zur Lernzeit", exact: true }).click();
   await editor.getByRole("switch", { name: "Vor neuen Themen Zusammenfassung lesen", exact: true }).check();
   await editor.getByRole("button", { name: "Lernzeit je Wochentag festlegen", exact: true }).click();
-  await editor.getByRole("spinbutton", { name: "Montag · Min.", exact: true }).fill("30");
-  await editor.getByRole("spinbutton", { name: "Dienstag · Min.", exact: true }).fill("180");
-  await expect(editor.getByRole("spinbutton", { name: "Samstag · Min.", exact: true })).toBeEnabled();
-  await expect(editor.getByRole("spinbutton", { name: "Samstag · Min.", exact: true })).toHaveValue("0");
-  await expect(editor.getByRole("spinbutton", { name: "Sonntag · Min.", exact: true })).toBeEnabled();
-  await expect(editor.getByRole("spinbutton", { name: "Sonntag · Min.", exact: true })).toHaveValue("0");
+  await editor.getByRole("spinbutton", { name: "Montag (Min.)", exact: true }).fill("30");
+  await editor.getByRole("spinbutton", { name: "Dienstag (Min.)", exact: true }).fill("180");
+  await expect(editor.getByRole("spinbutton", { name: "Samstag (Min.)", exact: true })).toBeEnabled();
+  await expect(editor.getByRole("spinbutton", { name: "Samstag (Min.)", exact: true })).toHaveValue("0");
+  await expect(editor.getByRole("spinbutton", { name: "Sonntag (Min.)", exact: true })).toBeEnabled();
+  await expect(editor.getByRole("spinbutton", { name: "Sonntag (Min.)", exact: true })).toHaveValue("0");
   await expect(editor.getByRole("group", { name: "Lerntage", exact: true })).toHaveCount(0);
-  await editor.getByRole("spinbutton", { name: "Samstag · Min.", exact: true }).fill("45");
+  await editor.getByRole("spinbutton", { name: "Samstag (Min.)", exact: true }).fill("45");
   await expect(editor.getByTestId("exam-setup-context")).toContainText("Lernzeit pro Woche10 Std. 15 Min.");
-  await editor.getByRole("spinbutton", { name: "Samstag · Min.", exact: true }).fill("0");
+  await editor.getByRole("spinbutton", { name: "Samstag (Min.)", exact: true }).fill("0");
   await expect(editor.getByTestId("exam-setup-context")).toContainText("Lernzeit pro Woche9 Std. 30 Min.");
   await editor.getByRole("button", { name: "Lernplan ansehen", exact: true }).click();
   await expect(editor.getByTestId("exam-plan-preview").getByText("Lerntage", { exact: true })).toBeVisible();
@@ -168,11 +168,11 @@ test("Stapelzweige, Suche und individuelle Wochentagszeiten bleiben beim Speiche
   await expect(editor.getByRole("radio", { name: "Bestmöglich abschneiden", exact: true })).toHaveValue("0.97");
   await editor.getByText("Lernzeit und weitere Einstellungen", { exact: true }).click();
   await expect(editor.getByRole("switch", { name: "Vor neuen Themen Zusammenfassung lesen", exact: true })).toBeChecked();
-  await expect(editor.getByRole("spinbutton", { name: "Montag · Min.", exact: true })).toHaveValue("30");
-  await expect(editor.getByRole("spinbutton", { name: "Dienstag · Min.", exact: true })).toHaveValue("180");
-  await expect(editor.getByRole("spinbutton", { name: "Samstag · Min.", exact: true })).toHaveValue("0");
-  await expect(editor.getByRole("spinbutton", { name: "Sonntag · Min.", exact: true })).toHaveValue("0");
-  await editor.getByText(/^Lernstoff ·/).click();
+  await expect(editor.getByRole("spinbutton", { name: "Montag (Min.)", exact: true })).toHaveValue("30");
+  await expect(editor.getByRole("spinbutton", { name: "Dienstag (Min.)", exact: true })).toHaveValue("180");
+  await expect(editor.getByRole("spinbutton", { name: "Samstag (Min.)", exact: true })).toHaveValue("0");
+  await expect(editor.getByRole("spinbutton", { name: "Sonntag (Min.)", exact: true })).toHaveValue("0");
+  await editor.getByText(/^Lernstoff:/).click();
   await picker.click();
   await expect(heart, "ein abgewählter Unterstapel bleibt nach dem Speichern abgewählt").toHaveAttribute("aria-selected", "false");
   await expect(root).toHaveAttribute("aria-selected", "true");
@@ -191,7 +191,7 @@ test("Lernzeit-Eingabewege übernehmen Defaults, aktivieren Tage direkt und erha
   await editor.getByRole("button", { name: "Weiter zur Lernzeit", exact: true }).click();
   const average = editor.getByRole("button", { name: "Lerntage und durchschnittliche Lernzeit", exact: true });
   const exact = editor.getByRole("button", { name: "Lernzeit je Wochentag festlegen", exact: true });
-  const minutes = (day: string) => editor.getByRole("spinbutton", { name: `${day} · Min.`, exact: true });
+  const minutes = (day: string) => editor.getByRole("spinbutton", { name: `${day} (Min.)`, exact: true });
   await expect(average).toHaveAttribute("aria-expanded", "true");
   await expect(exact).toHaveAttribute("aria-expanded", "false");
   await editor.getByRole("checkbox", { name: "Donnerstag", exact: true }).uncheck();
@@ -206,7 +206,7 @@ test("Lernzeit-Eingabewege übernehmen Defaults, aktivieren Tage direkt und erha
   await minutes("Montag").fill("0");
   await minutes("Samstag").fill("45");
   await average.click();
-  await expect(editor.getByRole("spinbutton", { name: "Lernzeit pro Lerntag · Min.", exact: true })).toHaveValue("95");
+  await expect(editor.getByRole("spinbutton", { name: "Lernzeit pro Lerntag (Min.)", exact: true })).toHaveValue("95");
   await expect(editor.getByRole("checkbox", { name: "Montag", exact: true })).not.toBeChecked();
   await expect(editor.getByRole("checkbox", { name: "Samstag", exact: true })).toBeChecked();
   await exact.click();

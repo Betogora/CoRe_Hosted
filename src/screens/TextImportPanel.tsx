@@ -165,7 +165,7 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
             {options.columns.map((role, index) => (
               <li key={index} className="grid items-center gap-2 border-b border-core-border py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_16rem]">
                 <p className="min-w-0 truncate core-body text-core-secondary">
-                  <span className="font-semibold text-core-text">Spalte {index + 1}</span> · {parsed.columnNames?.[index] || parsed.rows[0]?.values[index] || "leer"}
+                  <span className="font-semibold text-core-text">Spalte {index + 1}</span>: {parsed.columnNames?.[index] || parsed.rows[0]?.values[index] || "leer"}
                 </p>
                 <CoreSelect ariaLabel={`Spalte ${index + 1}`} className="w-full" value={role} options={roleOptions(options.kind)} onValueChange={(next) => setColumnRole(index, next as TextImportColumnRole)} />
               </li>

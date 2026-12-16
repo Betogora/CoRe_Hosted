@@ -92,7 +92,7 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
 
   await expect.poll(() => variantReviewEventCount(page, DECK_IDS.africa)).toBe(variantEventsBefore + 1);
   await expect(page.getByRole("heading", { name: "Sitzung abgeschlossen" })).toBeVisible();
-  await expect(page.getByText("1 Karte · 0 Wiederholungen")).toBeVisible();
+  await expect(page.getByText("1 Karte, 0 Wiederholungen")).toBeVisible();
   await page.getByRole("button", { name: "Zurück zum Ausgangspunkt" }).click();
   await expect(page.getByRole("heading", { name: "Kartenverwaltung", exact: true })).toBeVisible();
   await page.getByPlaceholder("Stapel, Vorderseite, Rückseite, Felder oder Tags durchsuchen").fill("Côte d'Ivoire");

@@ -259,7 +259,7 @@ export function PomodoroTimerControl({ timer, variant, onStart }: PomodoroTimerC
         {isSettings ? (
           <span className="core-settings-row-heading flex-1">
             <span className="core-settings-row-title">Lerntimer</span>
-            {snapshot.running ? <CoreTag tone="info">{`Läuft · ${snapshot.remainingMinutes} Min.`}</CoreTag> : null}
+            {snapshot.running ? <CoreTag tone="info">{`Läuft noch ${snapshot.remainingMinutes} Min.`}</CoreTag> : null}
           </span>
         ) : (
           <span className="core-control-label flex min-w-0 flex-1 items-center gap-2 text-core-text">

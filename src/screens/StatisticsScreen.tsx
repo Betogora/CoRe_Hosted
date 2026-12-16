@@ -323,11 +323,11 @@ function StatusChart({ status }: { status: StatisticsProjection["status"] }) {
         {status.rows.map((row) => (
           <div key={row.key} className="flex min-h-10 items-center justify-between gap-4 border-b border-core-border px-1 core-body">
             <span className="flex items-center gap-2 text-core-secondary"><span className="size-2.5 rounded-round" style={{ backgroundColor: STATUS_COLORS[row.key] }} />{row.label}</span>
-            <strong className="tabular-nums text-core-text">{formatNumber(row.count)} · {formatPercent(row.percent)}</strong>
+            <strong className="tabular-nums text-core-text">{formatNumber(row.count)} ({formatPercent(row.percent)})</strong>
           </div>
         ))}
         <p className="core-caption mt-3 text-core-muted">
-          {formatNumber(status.cards)} Karten · {formatNumber(status.suspendedCards)} ausgesetzt · {formatNumber(status.deletedCards)} gelöscht
+          {formatNumber(status.cards)} Karten, {formatNumber(status.suspendedCards)} ausgesetzt, {formatNumber(status.deletedCards)} gelöscht
         </p>
       </div>
     </div>
@@ -415,7 +415,7 @@ function RatingChart({ points }: { points: StatisticsProjection["ratings"] }) {
       barSize={RATING_BAR_SIZE}
       legendOrder={RATING_BUTTONS.map(([rating]) => rating)}
       cursor={RatingBarOutline}
-      tooltip={(props) => <StatisticsTooltip {...props} valueFormatter={(value, entry) => entry.dataKey === "total" ? `${formatNumber(value)} Antworten` : `${formatPercent(value)} · ${formatNumber((entry.payload.counts as Record<string, number>)[entry.dataKey])}`} />}
+      tooltip={(props) => <StatisticsTooltip {...props} valueFormatter={(value, entry) => entry.dataKey === "total" ? `${formatNumber(value)} Antworten` : `${formatPercent(value)} (${formatNumber((entry.payload.counts as Record<string, number>)[entry.dataKey])})`} />}
     />
   );
 }

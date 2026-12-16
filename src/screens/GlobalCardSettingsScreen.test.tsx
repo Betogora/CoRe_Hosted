@@ -61,7 +61,7 @@ test("global learning settings combine account-wide planning and reusable deck d
   const daily = renderSettings("tagesrunde");
   assert.match(daily, />Anwenden</);
   assert.match(daily, /<span class="core-tag core-tag-neutral">Standard für neue Stapel<\/span>/);
-  assert.match(focus, /data-testid="card-settings-simulation-state"[^>]*>Aktiv · \+/);
+  assert.match(focus, /data-testid="card-settings-simulation-state"[^>]*>Aktiv: \+/);
   assert.match(daily, /Neue Karten pro Tag/);
   assert.match(daily, /Wiederholungen pro Tag/);
   const scheduler = renderSettings("scheduler");

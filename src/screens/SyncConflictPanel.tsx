@@ -31,7 +31,7 @@ function previewText(preview: ReturnType<typeof createConflictImpactPreview>) {
     const label = PREVIEW_TABLE_LABELS[table] ?? "Inhalte";
     return [count.add ? `${count.add} ${label} hinzufügen` : "", count.update ? `${count.update} ${label} aktualisieren` : "", count.delete ? `${count.delete} ${label} entfernen` : ""].filter(Boolean);
   });
-  return parts.join(" · ") || "Keine Inhaltsänderungen";
+  return parts.join(", ") || "Keine Inhaltsänderungen";
 }
 
 function formatConflictDate(value: string|number|Date) {
@@ -163,7 +163,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflict }: an
           <div className="core-settings-row">
             <div className="core-settings-row-text">
               <span className="core-settings-row-title">Cloud im Account übernehmen</span>
-              <p className="core-settings-row-hint">{previewText(cloudPreview)} · Konfliktfreie Inhalte, Reviews und Medien bleiben erhalten.</p>
+              <p className="core-settings-row-hint">{previewText(cloudPreview)}. Konfliktfreie Inhalte, Reviews und Medien bleiben erhalten.</p>
             </div>
             <div className="core-settings-row-control">
               <ActionButton type="button" variant="secondary" disabled={Boolean(busyId)} onClick={() => void resolveAll("cloud")}>Cloud-Stand für diese Konflikte übernehmen</ActionButton>
@@ -172,7 +172,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflict }: an
           <div className="core-settings-row">
             <div className="core-settings-row-text">
               <span className="core-settings-row-title">Diesen Browser übernehmen</span>
-              <p className="core-settings-row-hint">{previewText(localPreview)} · Konfliktfreie Inhalte, Reviews und Medien bleiben erhalten.</p>
+              <p className="core-settings-row-hint">{previewText(localPreview)}. Konfliktfreie Inhalte, Reviews und Medien bleiben erhalten.</p>
             </div>
             <div className="core-settings-row-control">
               <ActionButton type="button" variant="primary" disabled={Boolean(busyId)} onClick={() => void resolveAll("local")}>Lokalen Stand für diese Konflikte übernehmen</ActionButton>

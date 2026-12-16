@@ -342,7 +342,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
                 title="Lernschritte"
                 value={draft.schedulerProfile.learningStepsMinutes.join(",")}
                 options={learningStepOptions}
-                valueText={(isPreset) => `${isPreset ? "" : "Eigene · "}${draft.schedulerProfile.learningStepsMinutes.join(" → ")} Min.`}
+                valueText={(isPreset) => `${isPreset ? "" : "Eigene: "}${draft.schedulerProfile.learningStepsMinutes.join(" → ")} Min.`}
                 testId="learning-settings-steps"
                 onChange={(value) => editLearning({ schedulerProfile: { learningStepsMinutes: value.split(",").map(Number) } })}
               />
@@ -378,7 +378,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
                 info="Behältst du eine Karte voraussichtlich mindestens so viele Tage, fragt CoRe statt der Originalkarte eine ihrer Varianten ab. So prüfst du, ob du den Inhalt beherrschst und nicht nur die Formulierung wiedererkennst."
                 value={String(draft.variantThresholdDays)}
                 options={variantThresholdOptions}
-                valueText={(isPreset) => `${isPreset ? "" : "Eigene · "}${draft.variantThresholdDays} Tage`}
+                valueText={(isPreset) => `${isPreset ? "" : "Eigene: "}${draft.variantThresholdDays} Tage`}
                 testId="learning-settings-variant-threshold"
                 onChange={(value) => editCore({ variantThresholdDays: Number(value) })}
               />
@@ -386,7 +386,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
                 title="Aktive Varianten pro Karte"
                 value={String(draft.maxActiveVariantsPerCard)}
                 options={activeVariantOptions}
-                valueText={(isPreset) => isPreset ? null : `Eigene · ${draft.maxActiveVariantsPerCard}`}
+                valueText={(isPreset) => isPreset ? null : `Eigene: ${draft.maxActiveVariantsPerCard}`}
                 testId="learning-settings-active-variants"
                 onChange={(value) => editCore({ maxActiveVariantsPerCard: Number(value) })}
               />

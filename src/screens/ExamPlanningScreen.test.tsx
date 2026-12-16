@@ -136,7 +136,7 @@ test("Heute zeigt Checklisten mit Prüfungsfarbpunkt ohne Zeitplanstatus und ohn
   assert.doesNotMatch(html, /Gut im Zeitplan|Im Zeitplan|exam-pace|Std\.|Min\./);
   assert.match(html, /background-color:var\(--core-exam-color-5\)/);
   assert.match(html, /type="checkbox"[^>]*checked=""/);
-  assert.match(html, /Automatisch erledigt/);
+  assert.match(html, /1 Karte, automatisch erledigt/);
   assert.doesNotMatch(html, /Quiz/);
 });
 
