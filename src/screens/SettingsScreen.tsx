@@ -8,13 +8,10 @@ import { readFieldTimings } from "../fieldTimings.ts";
 import { formatFieldTimingsReport, readFieldTimingContext } from "../fieldTimingsReport.ts";
 import { ActionButton, CrossLinkButton } from "../ui/actionUi.tsx";
 import { CoreSegmentedControl, CoreTag } from "../ui/coreUi.tsx";
-import { ColorPicker } from "../ui/ColorPicker.tsx";
 import { useStoredDeckTreeView, type DeckTreeView } from "../ui/deckTreeView.ts";
 import { CoreSwitch } from "../ui/formControls.tsx";
 import { InfoHint } from "../ui/InfoHint.tsx";
 import { readCoreTheme, toggleCoreTheme } from "../coreTheme.ts";
-import { useHeatmapHistoryColor } from "../ui/StudyHeatmap.tsx";
-import { useStudyTimerColor } from "../ui/PomodoroPill.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { createGeneralSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual, type GeneralSettingsDraft } from "../settingsDraft.ts";
 import { SyncConflictPanel } from "./SyncConflictPanel.tsx";
@@ -95,8 +92,6 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
   const [accountMessage, setAccountMessage] = React.useState("");
   const [accountBusy, setAccountBusy] = React.useState(false);
   const showToast = useToast();
-  const [heatmapColor, setHeatmapColor] = useHeatmapHistoryColor();
-  const [timerColor, setTimerColor] = useStudyTimerColor();
   const [theme, setTheme] = React.useState(readCoreTheme);
   const [deckView, setDeckView] = useStoredDeckTreeView();
   const syncState = describeSyncStatus(syncStatus, lastSyncedAt);
@@ -223,18 +218,6 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
               <span className="core-settings-row-title">Dark Mode</span>
               <div className="core-settings-row-control">
                 <CoreSwitch aria-label="Dark Mode" checked={theme === "dark"} onCheckedChange={() => setTheme(toggleCoreTheme)} />
-              </div>
-            </div>
-            <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Heatmap-Farbe</span>
-              <div className="core-settings-row-control">
-                <ColorPicker ariaLabel="Heatmap-Farbe ändern" value={heatmapColor} onValueCommit={setHeatmapColor} />
-              </div>
-            </div>
-            <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Lerntimer-Farbe</span>
-              <div className="core-settings-row-control">
-                <ColorPicker ariaLabel="Lerntimer-Farbe ändern" value={timerColor} onValueCommit={setTimerColor} />
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">

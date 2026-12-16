@@ -325,7 +325,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
   });
 });
 
-test("heatmap color is picked in the appearance settings and persists for the dashboard heatmap", async ({ page }: any) => {
+test("heatmap color is picked on the dashboard widget and persists for the dashboard heatmap", async ({ page }: any) => {
   await resetToFreshLocalState(page);
   await page.evaluate(() => window.localStorage.setItem("core.studyHeatmap.historyColor.v2", "lila"));
   await page.reload();
@@ -334,8 +334,8 @@ test("heatmap color is picked in the appearance settings and persists for the da
   await expect(heatmap).toHaveAttribute("data-heatmap-history-color", "#ef7d00");
   await expect(heatmap.getByRole("button", { name: "Heatmap-Farbe ändern" })).toHaveCount(0);
 
-  await page.goto("/?settings=darstellung");
-  const trigger = page.getByRole("button", { name: "Heatmap-Farbe ändern" });
+  await page.getByRole("button", { name: "Seite bearbeiten", exact: true }).click();
+  const trigger = page.locator('[data-dashboard-widget="heatmap"]').getByRole("button", { name: "Heatmap-Farbe ändern" });
   await trigger.click();
   const popover = page.getByTestId("color-wheel-popover");
   await expect(page.getByRole("slider", { name: /Farbkreis/ })).toBeVisible();

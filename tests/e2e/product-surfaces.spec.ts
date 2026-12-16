@@ -524,6 +524,17 @@ test("Lerntimer starts globally, persists, stays synchronized between tabs and e
   const minutes = control.getByRole("spinbutton", { name: "Minuten", exact: true });
   await minutes.fill("1.5");
   await expect(minutes).toHaveValue("25");
+  const seconds = control.getByRole("spinbutton", { name: "Sekunden", exact: true });
+  await minutes.fill("1");
+  await seconds.fill("30");
+  await expect(control.locator("button").first()).toContainText("1:30 Min.");
+  await seconds.fill("");
+  await seconds.press("Tab");
+  await expect(seconds).toHaveValue("00");
+  await minutes.fill("999");
+  await seconds.fill("59");
+  await seconds.press("Tab");
+  await expect(seconds).toHaveValue("00");
 
   const secondPage = await context.newPage();
   await secondPage.goto("/");

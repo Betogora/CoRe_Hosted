@@ -160,17 +160,16 @@ export function StatTile({ label, value, hint, className = "", ...props }: StatT
   );
 }
 
-type PageHeaderProps = { action?: ReactNode; greeting?: string; tag?: ReactNode } & (
+type PageHeaderProps = { action?: ReactNode; tag?: ReactNode } & (
   | { title: ReactNode; back?: undefined }
   | { title: string; back: { label: string; onSelect: () => void } }
 );
 
-/** `greeting` is read as the start of the heading; `tag` stays outside the heading's accessible name. */
-export function PageHeader({ title, action, greeting, tag, back }: PageHeaderProps) {
+/** `tag` stays outside the heading's accessible name. */
+export function PageHeader({ title, action, tag, back }: PageHeaderProps) {
   const inShell = useShellBack(back && typeof title === "string" ? { title, ...back } : undefined);
   const heading = (
-    <h2 className={`${inShell ? "sr-only" : "core-heading-1 text-core-text"} outline-none`} data-screen-heading tabIndex={-1}>
-      {greeting ? <span className="sr-only">{`${greeting} `}</span> : null}
+    <h2 className={`${inShell ? "sr-only" : "core-heading-1 core-page-title text-core-text"} outline-none`} data-screen-heading tabIndex={-1}>
       {title}
     </h2>
   );
@@ -178,7 +177,6 @@ export function PageHeader({ title, action, greeting, tag, back }: PageHeaderPro
     <header className={action ? "core-page-header-with-action flex min-w-0 items-end justify-between gap-3" : "min-w-0"}>
       <div className="min-w-0 space-y-1">
         {back && !inShell ? <div className="core-page-header-back"><CrossLinkButton direction="back" onSelect={back.onSelect}>{back.label}</CrossLinkButton></div> : null}
-        {greeting ? <p aria-hidden="true" className="core-status-label text-core-muted">{greeting}</p> : null}
         {tag ? <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{heading}{tag}</div> : heading}
       </div>
       {action ? <div className="core-page-header-action min-w-0 shrink-0">{action}</div> : null}

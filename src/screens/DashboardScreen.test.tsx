@@ -92,8 +92,7 @@ test("populated dashboard shows the aggregated open daily learning overview", ()
     />,
   );
 
-  assert.match(markup, /<p aria-hidden="true"[^>]*>Willkommen zurück,<\/p>/);
-  assert.match(markup, /<h2[^>]*data-screen-heading[^>]*><span class="sr-only">Willkommen zurück, <\/span><span class="core-dashboard-name">Noemi!<\/span><\/h2>/);
+  assert.match(markup, /<h2[^>]*data-screen-heading[^>]*><span class="core-dashboard-name">Willkommen zurück, Noemi!<\/span><\/h2>/);
   assert.match(markup, /data-tone="navy" data-testid="daily-learning-overview" data-status="open"><div class="core-section-header"><h2 class="core-section-header-title">Heute<\/h2>/);
   assert.match(markup, /<p class="dashboard-poster-goal"><span class="dashboard-poster-giant"[^>]*>1<\/span> <span class="dashboard-poster-subtitle">Karte noch heute<\/span><\/p>/);
   assert.match(markup, /data-testid="daily-learning-total">0 \/ 1<span class="sr-only"> Karten gelernt<\/span>/);
@@ -234,16 +233,30 @@ test("dashboard keeps later same-day learning steps in a disabled waiting state"
   assert.doesNotMatch(markup, /Tagesziel erreicht|data-daily-learning-metric|\d+ Min\./);
 });
 
-test("dashboard fills the deck widget with six suggestions, links to all decks and has no duplicate completed legend", () => {
+test("dashboard fills the deck widget with five suggestions, links to all decks and has no duplicate completed legend", () => {
   const baseState = createCoreRepository().getState();
   const decks = Array.from({ length: 10 }, (_, index) => createCoreDeck({ id: `preview-${index}`, name: `Stapel ${index}`, source: "manual", cards: [] }));
   const markup = renderToStaticMarkup(<DashboardScreen state={{ ...baseState, decks }} now="2026-08-06T10:00:00.000Z" {...dashboardCallbacks} />);
-  assert.equal((markup.match(/data-testid="suggested-deck-/g) ?? []).length, 6);
+  assert.equal((markup.match(/data-testid="suggested-deck-/g) ?? []).length, 5);
   assert.match(markup, />Alle Stapel ansehen</);
   assert.doesNotMatch(markup, /Hauptstapel ansehen|Alle Stapel öffnen/);
   assert.doesNotMatch(markup, /Geschafft|Grauer Balken: für heute abgeschlossen/);
   assert.equal((markup.match(/data-daily-learning-metric=/g) ?? []).length, 0);
   assert.match(markup, /aria-label="Lerntimer starten"/);
+});
+
+test("dashboard suggestions take main decks before subdecks", () => {
+  const baseState = createCoreRepository().getState();
+  const decks = [
+    createCoreDeck({ id: "a", name: "A", source: "manual", cards: [] }),
+    createCoreDeck({ id: "a-1", name: "A1", parentDeckId: "a", source: "manual", cards: [] }),
+    createCoreDeck({ id: "a-2", name: "A2", parentDeckId: "a", source: "manual", cards: [] }),
+    createCoreDeck({ id: "b", name: "B", source: "manual", cards: [] }),
+    createCoreDeck({ id: "b-1", name: "B1", parentDeckId: "b", source: "manual", cards: [] }),
+    createCoreDeck({ id: "c", name: "C", source: "manual", cards: [] }),
+  ];
+  const markup = renderToStaticMarkup(<DashboardScreen state={{ ...baseState, decks }} now="2026-08-06T10:00:00.000Z" {...dashboardCallbacks} />);
+  assert.deepEqual([...markup.matchAll(/data-testid="suggested-deck-([^"]+)"/g)].map((match) => match[1]), ["a", "b", "c", "a-1", "a-2"]);
 });
 
 test("achieved dashboard offers additional new cards only when stock remains beyond the daily limit", () => {

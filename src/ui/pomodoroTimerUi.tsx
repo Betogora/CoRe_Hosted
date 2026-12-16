@@ -10,23 +10,47 @@ const MAX_MINUTES = 999;
 // Wheel delta that moves the minutes by one; trackpads send many small deltas.
 const WHEEL_STEP = 40;
 
-function useTimerMinutes(initialMinutes: number) {
-  const [minutes, setMinutes] = React.useState(() => padMinutes(initialMinutes));
-  const [editing, setEditing] = React.useState(false);
-  const input = React.useRef<HTMLInputElement>(null);
-  const select = React.useCallback((next: number) => setMinutes(padMinutes(next)), []);
-  const step = React.useCallback((delta: number) => setMinutes((current) => padMinutes(Math.max(1, Math.min(MAX_MINUTES, (Number(current) || 0) + delta)))), []);
-  return { minutes, value: Number(minutes), editing, setEditing, input, select, step, setMinutes };
+type DurationField = "minutes" | "seconds";
+
+function useTimerDuration(initialSeconds: number) {
+  const [minutes, setMinutes] = React.useState(() => padMinutes(Math.floor(initialSeconds / 60)));
+  const [seconds, setSeconds] = React.useState(() => padMinutes(initialSeconds % 60));
+  const [editing, setEditing] = React.useState<DurationField | null>(null);
+  const inputs = { minutes: React.useRef<HTMLInputElement>(null), seconds: React.useRef<HTMLInputElement>(null) };
+  const selectSeconds = React.useCallback((total: number) => {
+    setMinutes(padMinutes(Math.floor(total / 60)));
+    setSeconds(padMinutes(total % 60));
+  }, []);
+  const change = React.useCallback((field: DurationField, update: (current: number) => number) => {
+    const set = field === "minutes" ? setMinutes : setSeconds;
+    set((current) => padMinutes(Math.max(0, Math.min(field === "minutes" ? MAX_MINUTES : 59, update(Number(current) || 0)))));
+  }, []);
+  return {
+    fields: { minutes, seconds },
+    value: Math.min(MAX_MINUTES * 60, (Number(minutes) || 0) * 60 + (Number(seconds) || 0)),
+    editing, setEditing, inputs, selectSeconds, change, setField: (field: DurationField, value: string) => (field === "minutes" ? setMinutes : setSeconds)(value),
+  };
 }
 
-type TimerMinutes = ReturnType<typeof useTimerMinutes>;
+type TimerDuration = ReturnType<typeof useTimerDuration>;
+
+const timerSeconds = (timer: PomodoroTimer | null) => timer ? Math.max(1, Math.round(timer.durationMinutes * 60)) : DEFAULT_POMODORO_MINUTES * 60;
+
+/** Whole minutes as "25 Min.", anything else as "1:30 Min.". */
+function formatDuration(totalSeconds: number) {
+  const rest = totalSeconds % 60;
+  return rest ? `${Math.floor(totalSeconds / 60)}:${padMinutes(rest)} Min.` : `${totalSeconds / 60} Min.`;
+}
 
 function FilledPlay({ size }: { size: number }) {
   return <Play size={size} fill="currentColor" aria-hidden="true" />;
 }
 
-function MinutesInput({ duration }: { duration: TimerMinutes }) {
-  const { input, step } = duration;
+function DurationInput({ duration, field }: { duration: TimerDuration; field: DurationField }) {
+  const input = duration.inputs[field];
+  const { change } = duration;
+  const max = field === "minutes" ? MAX_MINUTES : 59;
+  const text = duration.fields[field];
   React.useEffect(() => {
     const element = input.current;
     if (!element) return undefined;
@@ -42,61 +66,64 @@ function MinutesInput({ duration }: { duration: TimerMinutes }) {
       const steps = Math.trunc(delta / WHEEL_STEP);
       if (steps) {
         delta -= steps * WHEEL_STEP;
-        step(-steps);
+        change(field, (current) => current - steps);
       }
     }
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
-  }, [input, step]);
+  }, [input, change, field]);
 
   return (
     // The hidden copy of the digits gives the field exactly their width in any font.
-    <span className="core-study-timer-minutes">
-      <span aria-hidden="true">{duration.minutes || "0"}</span>
+    <span className="core-study-timer-field" data-focused={duration.editing === field || undefined}>
+      <span aria-hidden="true">{text || "0"}</span>
       <input
         ref={input}
-        aria-label="Minuten"
+        aria-label={field === "minutes" ? "Minuten" : "Sekunden"}
         type="text"
         inputMode="numeric"
         role="spinbutton"
-        aria-valuemin={1}
-        aria-valuemax={MAX_MINUTES}
-        aria-valuenow={duration.value}
-        value={duration.minutes}
+        aria-valuemin={0}
+        aria-valuemax={max}
+        aria-valuenow={Number(text) || 0}
+        value={text}
         onFocus={(event) => {
-          duration.setEditing(true);
+          duration.setEditing(field);
           event.target.select();
         }}
-        onBlur={() => {
-          duration.setEditing(false);
-          if (!duration.value) duration.select(DEFAULT_POMODORO_MINUTES);
+        onBlur={(event) => {
+          const other = duration.inputs[field === "minutes" ? "seconds" : "minutes"].current;
+          if (event.relatedTarget === other) return;
+          duration.setEditing(null);
+          // Empty fields and 0:00 are only passing states while typing; leaving both fields shows the value that would start.
+          duration.selectSeconds(duration.value || DEFAULT_POMODORO_MINUTES * 60);
         }}
         onChange={(event) => {
           const value = event.target.value;
-          if (/^\d{0,3}$/.test(value)) duration.setMinutes(value === "" ? "" : padMinutes(Math.min(MAX_MINUTES, Number(value))));
+          // Three digits also for seconds: the field keeps its leading zero, so a second keystroke makes three.
+          if (/^\d{0,3}$/.test(value)) duration.setField(field, value === "" ? "" : padMinutes(Math.min(max, Number(value))));
         }}
         onKeyDown={(event) => {
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
           event.preventDefault();
-          step(event.key === "ArrowUp" ? 1 : -1);
+          change(field, (current) => current + (event.key === "ArrowUp" ? 1 : -1));
         }}
       />
     </span>
   );
 }
 
-/** mm:ss in the timer's text color; with `duration` the minutes are the editable field, otherwise `label` names the running time. */
-function TimerClock({ duration, minutes, seconds = "00", label }: { duration?: TimerMinutes; minutes?: string; seconds?: string; label?: string }) {
-  const minuteDigits = duration ? duration.minutes.length : minutes!.length;
+/** mm:ss in the timer's text color; with `duration` minutes and seconds are the editable fields, otherwise `label` names the running time. */
+function TimerClock({ duration, minutes, seconds, label }: { duration?: TimerDuration; minutes?: string; seconds?: string; label?: string }) {
+  const minuteDigits = duration ? duration.fields.minutes.length : minutes!.length;
   return (
-    <div className="core-study-timer-clock" role={label ? "timer" : undefined} aria-label={label} data-editing={duration?.editing || undefined} style={{ "--core-study-timer-digits": Math.max(2, minuteDigits) + 3 } as React.CSSProperties}>
-      {duration ? <MinutesInput duration={duration} /> : <span>{minutes}</span>}
-      <span className="core-study-timer-seconds" aria-hidden={duration ? true : undefined}>:{seconds}</span>
+    <div className="core-study-timer-clock" role={label ? "timer" : undefined} aria-label={label} data-editing={duration?.editing ? "" : undefined} style={{ "--core-study-timer-digits": Math.max(2, minuteDigits) + 3 } as React.CSSProperties}>
+      {duration ? <><DurationInput duration={duration} field="minutes" /><span className="core-study-timer-colon" aria-hidden="true">:</span><DurationInput duration={duration} field="seconds" /></> : <><span>{minutes}</span><span>:{seconds}</span></>}
     </div>
   );
 }
 
-function TimerPresets({ duration }: { duration: TimerMinutes }) {
+function TimerPresets({ duration }: { duration: TimerDuration }) {
   return (
     <div className="core-study-timer-presets" role="group" aria-label="Dauer wählen">
       {POMODORO_PRESET_MINUTES.map((preset) => (
@@ -105,8 +132,8 @@ function TimerPresets({ duration }: { duration: TimerMinutes }) {
           type="button"
           className="core-study-timer-button"
           aria-label={`${preset} Minuten`}
-          aria-pressed={!duration.editing && duration.value === preset}
-          onClick={() => duration.select(preset)}
+          aria-pressed={!duration.editing && duration.value === preset * 60}
+          onClick={() => duration.selectSeconds(preset * 60)}
         >
           {preset}
         </button>
@@ -120,7 +147,7 @@ function TimerPresets({ duration }: { duration: TimerMinutes }) {
           aria-label="Dauer eintippen"
           // Keeps the focus in the minutes while they are being typed.
           onPointerDown={(event) => event.preventDefault()}
-          onClick={() => duration.input.current?.focus()}
+          onClick={() => duration.inputs.minutes.current?.focus()}
         >
           <Pencil size={22} aria-hidden="true" />
         </button>
@@ -140,11 +167,11 @@ export interface StudyTimerTileProps {
 export function StudyTimerTile({ timer, onStart, onPause, onResume, onReset }: StudyTimerTileProps) {
   const [color] = useStudyTimerColor();
   const snapshot = usePomodoroTimerSnapshot(timer);
-  const duration = useTimerMinutes(timer ? Math.max(1, Math.round(timer.durationMinutes)) : DEFAULT_POMODORO_MINUTES);
-  const { select } = duration;
+  const duration = useTimerDuration(timerSeconds(timer));
+  const { selectSeconds } = duration;
   React.useEffect(() => {
-    if (timer) select(Math.max(1, Math.round(timer.durationMinutes)));
-  }, [timer?.id, timer?.durationMinutes, select]);
+    if (timer) selectSeconds(timerSeconds(timer));
+  }, [timer?.id, timer?.durationMinutes, selectSeconds]);
 
   const active = timer !== null && snapshot.remainingMilliseconds > 0;
   const paused = active && timer.pausedAt !== undefined;
@@ -183,7 +210,7 @@ export function StudyTimerTile({ timer, onStart, onPause, onResume, onReset }: S
             event.preventDefault();
             if (duration.value <= 0) return;
             keepFocus();
-            onStart(duration.value);
+            onStart(duration.value / 60);
           }}
         >
           <TimerClock duration={duration} />
@@ -206,17 +233,17 @@ export interface PomodoroTimerControlProps {
 export function PomodoroTimerControl({ timer, variant, onStart }: PomodoroTimerControlProps) {
   const [open, setOpen] = React.useState(false);
   const [color] = useStudyTimerColor();
-  const duration = useTimerMinutes(timer ? Math.max(1, Math.round(timer.durationMinutes)) : DEFAULT_POMODORO_MINUTES);
+  const duration = useTimerDuration(timerSeconds(timer));
   const regionId = React.useId();
   const snapshot = usePomodoroTimerSnapshot(timer);
   const isSettings = variant === "settings";
-  const { select } = duration;
+  const { selectSeconds } = duration;
   // The settings row names the remaining time in its state tag, so its value stays the duration.
-  const value = snapshot.running && !isSettings ? `${snapshot.remainingMinutes} Min.` : `${duration.value || DEFAULT_POMODORO_MINUTES} Min.`;
+  const value = snapshot.running && !isSettings ? `${snapshot.remainingMinutes} Min.` : formatDuration(duration.value || DEFAULT_POMODORO_MINUTES * 60);
 
   React.useEffect(() => {
-    if (timer) select(Math.max(1, Math.round(timer.durationMinutes)));
-  }, [timer?.id, timer?.durationMinutes, select]);
+    if (timer) selectSeconds(timerSeconds(timer));
+  }, [timer?.id, timer?.durationMinutes, selectSeconds]);
 
   return (
     <div data-pomodoro-control={variant}>
@@ -255,7 +282,7 @@ export function PomodoroTimerControl({ timer, variant, onStart }: PomodoroTimerC
           style={studyTimerColorStyle(color)}
           onSubmit={(event) => {
             event.preventDefault();
-            if (duration.value > 0) onStart(duration.value);
+            if (duration.value > 0) onStart(duration.value / 60);
           }}
         >
           <TimerClock duration={duration} />
