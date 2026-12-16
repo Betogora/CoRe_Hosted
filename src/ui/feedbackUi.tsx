@@ -163,7 +163,7 @@ export function Toast({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
       // Below the navigation head (--shell-offset is 0 while it is hidden by scrolling) and flush with its edges, so its navigation stays reachable.
-      className={`core-toast pointer-events-auto fixed right-2 top-[calc(var(--shell-offset,4.5rem)+0.5rem)] z-[95] flex !w-fit max-w-[calc(100vw-1rem)] items-start gap-2.5 rounded-panel py-1.5 pl-3.5 pr-1.5 shadow-raised max-sm:left-2 max-sm:!w-auto sm:max-w-[min(40rem,calc(100vw-4rem))] sm:items-center xl:right-[max(1rem,calc((100%-80rem)/2))] ${className}`}
+      className={`core-toast pointer-events-auto fixed right-2 top-[calc(var(--shell-offset,4.5rem)+0.5rem)] z-[95] flex !w-fit max-w-[calc(100vw-1rem)] items-start gap-2.5 rounded-panel py-1.5 pl-3.5 pr-1.5 shadow-raised max-sm:left-2 max-sm:!w-auto sm:max-w-[min(40rem,calc(100vw-4rem))] sm:items-center ${className}`}
     >
       <Icon className="shrink-0 max-sm:mt-[calc((var(--core-button-height)-1.125rem)/2)]" size={18} aria-hidden="true" />
       {/* On a phone the action takes its own line below the message, so the message never breaks inside a word. */}

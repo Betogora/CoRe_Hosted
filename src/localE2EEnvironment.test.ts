@@ -46,6 +46,7 @@ test("localSupabaseDatabaseContainer folgt der project_id statt dem Checkout-Ord
 test("isLocalSupabaseUrl only accepts loopback Supabase targets", () => {
   assert.equal(isLocalSupabaseUrl("http://127.0.0.1:54321"), true);
   assert.equal(isLocalSupabaseUrl("http://localhost:54321"), true);
+  assert.equal(isLocalSupabaseUrl("http://[::1]:54321"), true);
   assert.equal(isLocalSupabaseUrl("https://project.supabase.co"), false);
 });
 
@@ -162,6 +163,7 @@ function withE2EProcessEnvironment(values: Record<string, string>, run: () => vo
     "CORE_E2E_PASSWORD",
     "CORE_E2E_ALLOW_ACCOUNT_RESET",
     "CORE_HOSTED_BASE_URL",
+    "CORE_E2E_HOSTED_RUN",
   ];
   const previous = new Map(names.map((name) => [name, process.env[name]]));
   Object.assign(process.env, {
@@ -171,7 +173,7 @@ function withE2EProcessEnvironment(values: Record<string, string>, run: () => vo
     CORE_E2E_ALLOW_ACCOUNT_RESET: "true",
     ...values,
   });
-  if (!("CORE_HOSTED_BASE_URL" in values)) delete process.env.CORE_HOSTED_BASE_URL;
+  for (const name of ["CORE_HOSTED_BASE_URL", "CORE_E2E_HOSTED_RUN"]) if (!(name in values)) delete process.env[name];
   try {
     run();
   } finally {
@@ -196,9 +198,18 @@ test("loadE2EEnvironment rejects a remote Supabase project before any request", 
 
 test("loadE2EEnvironment allows a remote project only for the hosted smoke", () => {
   withE2EProcessEnvironment(
-    { VITE_SUPABASE_URL: "https://project.supabase.co", CORE_HOSTED_BASE_URL: "https://core.example.com" },
+    { VITE_SUPABASE_URL: "https://project.supabase.co", CORE_E2E_HOSTED_RUN: "https://core.example.com/" },
     () => {
       assert.equal(loadE2EEnvironment().supabaseUrl, "https://project.supabase.co");
+    },
+  );
+});
+
+test("a hosted base URL left in the shell does not unlock a remote project for the local suite", () => {
+  withE2EProcessEnvironment(
+    { VITE_SUPABASE_URL: "https://project.supabase.co", CORE_HOSTED_BASE_URL: "https://core.example.com" },
+    () => {
+      assert.throws(() => loadE2EEnvironment(), /nur gegen lokales Supabase/);
     },
   );
 });
