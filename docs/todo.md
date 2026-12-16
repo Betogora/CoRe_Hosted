@@ -8,8 +8,8 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 Reihenfolge = Priorität. Zuerst kommt die Feedback-Runde, beschrieben als
 Roadmap für einen eigenständig arbeitenden Agenten. Offene Nachweise brauchen
 keinen Code und laufen unabhängig davon; die Release-Voraussetzungen sind vor
-dem ersten externen Release fällig. Der P5-Nachschlag ist der Rest des
-KI-Hillclimbs. Der Community-Modus ist entschieden und noch nicht begonnen.
+dem ersten externen Release fällig. Der P5-Nachschlag umfasst automatische
+Umformulierungen, Modellvergleich und KI-Hillclimb. Der Community-Modus ist entschieden und noch nicht begonnen.
 „Später“ ist geparkt.
 
 ## Feedback-Runde Dezember 2026
@@ -639,13 +639,7 @@ neuen Code.
       Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
       verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte;
       danach die gebündelte Konfliktansicht (Paket 8 der Feedback-Runde).
-- [ ] **Varianten für importierte reife Karten (Meldung f3b201d6):** Eine
-      Variante wird heute erst nach einer Antwort in CoRe angefordert
-      (`needsNextVariant` in `useStudySession.ts`), reife Importkarten
-      erscheinen deshalb zunächst im Original. Beim Lernstart für fällige Karten
-      über der Haltbarkeitsschwelle vorab erzeugen, begrenzt je Sitzung und
-      gekoppelt an das KI-Kontingent. Braucht eine Ergänzung zu ADR-039 und
-      ADR-011 (erlaubt die Anfrage im Hintergrund bisher nur nach einer Antwort).
+- [ ] **Varianten für importierte reife Karten:** [P5.1](#p51--automatische-umformulierungen) vor dem ersten externen Release abschließen.
 - [ ] **Großer Medienimport in privaten Fenstern:** Liegt IndexedDB nur im
       Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
       bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
@@ -653,48 +647,223 @@ neuen Code.
 
 ## P5-Nachschlag: KI-Hillclimb
 
-P5 ist am 2026-11-25 abgeschlossen; Stand je Route und Verlauf auf der Seite
-[KI-Eval](ai-eval.md), Regel in ADR-049. Unter Ziel liegt am Rückhalt
-Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
-95 %) wird bewusst nicht weiter verfolgt.
+Alle bestehenden KI-Funktionen fachlich zuverlässig, schnell und günstig
+betreiben. Frage/Antwort-Varianten wieder aufnehmen. Ausgangspunkt sind
+[KI-Eval](ai-eval.md), das Ledger in `fixtures/ai-eval/` und ADR-049.
+KI-Kontingente, Abrechnung, zusätzliche Dateiformate und Bildverarbeitung
+bleiben außerhalb dieser Pakete.
 
-- [ ] **Lange Quellen über die ganze Länge:** Ein Auftrag ergibt höchstens
-      100 Karten, die Abschnitte (bis 6.000 Zeichen) laufen der Reihe nach.
-      Bei Normal (3,5–5 Karten je 1.000 Zeichen) ist nach etwa 20.000 Zeichen
-      (≈ 7 Seiten) Schluss, der Rest wird nicht abgefragt. Am Eval belegt
-      (`source-cards-v3`): Alle Läufe auf den Quellen mit rund 72.000 Zeichen
-      enden an der Grenze, die letzte belegte Stelle liegt bei 26–49 % der
-      Quelle, zentrale Kernaussagen (Q7) 32 %. Ein Kontingent nach Länge
-      (Ledger-Lauf `2026-12-03-v4-dev`, nicht übernommen: `limit` je
-      Abschnitt = offene Karten × Abschnittslänge ÷ noch offene Länge,
-      mindestens 1; Abschnitte mindestens 6.000 Zeichen und Länge ÷ 12)
-      belegte bis zum Ende und hob Q7 um 36 Punkte, wurde aber abgelehnt: Q2
-      sank nur bei Quellen mit ein oder zwei Abschnitten, deren Anfrage dabei
-      byte-gleich bleibt, also durch Streuung. Offen: ob `--coverage` nur
-      Fälle mit geänderter Anfrage vergleicht (Ergänzung von ADR-049), dann
-      erneut messen; danach ein Gliederungsaufruf, der nach Lernwert
-      statt Länge verteilt (braucht eine Ergänzung von ADR-011 und lange
-      Quellen mit ungleich wichtigen Teilen). Nachweis: letzte belegte Stelle
-      nahe am Ende, Q7 in jeder langen Gruppe +15 Punkte, Hauptwert nicht
-      schlechter. In derselben Welle: mehr Single Choice (bei allen Formen
-      4 % statt jeder achten Karte) und keine Doppelfragen aus Tabellenzeilen.
-      Feldbeleg (Meldung e1214d49): 300 Seiten ergaben nur Karten zu den ersten
-      25. Ziel ist die Auswahl der lernwertesten Karten der ganzen Quelle, nicht
-      der ersten 100; der Gliederungsaufruf ist deshalb das Ziel, das Kontingent
-      nach Länge die Zwischenstufe. Ebenfalls in derselben Welle (Meldung
-      aac23bc2): keine Floskeln wie „laut Quelle“, außer die Herkunft ist selbst
-      Lerninhalt; als weiche Regel, kein hartes Verbot.
-- [ ] **Quiz auf `source-cards-v3` klären:** Ein Quiz schickt eine
-      Stichprobe in einer Anfrage, die v3 auf 6.000 Zeichen begrenzt. Ein
-      PDF-Quiz fragt so nur etwa ein bis zwei zufällige Seiten ab. Zu klären:
-      Fragen auf mehrere Abschnitte verteilen oder den Gliederungsaufruf oben
-      mitnutzen. Ungemessen ist auch, ob luna mit der Kartenspanne von v3 und
-      Kartenmenge Mehr weiter genau die gewählte Fragenzahl liefert (gemessen
-      nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
-      Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten. Dazu (Meldung
-      5e00d9c1): Fragen nach Schwellen und Bereichen sind eindeutig („ab welchem
-      Anteil“), bei Single Choice ist genau eine Option richtig. Nachweis: eigene
-      Evalfälle mit Schwellenwerten.
+### Arbeitsweise
+
+- Je Paket ein eigener Branch und Pull Request. P5.1 kann parallel zu P5.0
+  laufen. P5.2 folgt auf P5.0, P5.3 und P5.5 auf P5.2, P5.4 auf P5.3.
+  P5.6 schließt alle Pakete ab.
+- Bestand im Code und letzte bestätigte Läufe prüfen. Mit `ai-eval` messen,
+  Ergebnisse im bestehenden Ledger und den Ergebnisdateien dokumentieren.
+  Kandidaten nur aus Trainingsfehlern entwickeln. Entscheidungsteil und
+  Rückhalt gemäß ADR-049 getrennt halten. Keine Optimierung an deren Antworten.
+- Modell, Reasoning, Prompt und Verarbeitungslogik getrennt variieren.
+  Den Vergleich für künftige Modelle mit denselben Fällen, Verträgen und
+  Kriterien wiederholen können. Keine anbieterspezifischen Sonderwege,
+  automatischen Ersatzmodelle oder parallelen Produktimplementierungen.
+- ZDR, Trainingsverbot, Authentifizierung, serverseitige Modellwahl,
+  erzwungene Tool-Aufrufe und strikte Antwortvalidierung beibehalten.
+  Geänderte Verträge bei der Umsetzung in Specs und ADRs nachziehen.
+
+### P5.0 – Evaluation und Messverfahren
+
+- [ ] Bei mehrstufigen und parallelen Aufträgen die verstrichene Gesamtzeit
+      und die Summe der Providerlaufzeiten getrennt messen. Die gesamte
+      Verarbeitung einschließlich Auswahlverfahren und nachgelagerter
+      Aufrufe versionieren. Der erste Abschnitt allein reicht als Nachweis
+      für den übernommenen Kandidaten nicht aus.
+- [ ] Bei reiner Änderung der Abdeckung die betroffenen Fälle vor dem Lauf
+      anhand der Verarbeitung festlegen. `--coverage Q7` entscheidet auf
+      diesen Fällen. Unveränderte Fälle separat auf Regressionen prüfen.
+      ADR-049 und Auswertung gemeinsam anpassen.
+- [ ] Modellwechsel zusätzlich bei belegter Nichtunterlegenheit erlauben.
+      Im gepaarten Bootstrap über Gruppen mit mindestens 90 % Sicherheit
+      höchstens zwei Prozentpunkte Verlust im Hauptwert, kein kritisches
+      Kriterium nach ADR-049 schlechter, alle Mindestwerte eingehalten.
+      Mindestens 25 % geringere Kosten oder kürzere Laufzeit p90, ohne
+      erhebliche Verschlechterung des anderen Werts. Toleranz dafür vorab
+      festlegen. Bei unzureichender Evidenz den Stand behalten.
+- [ ] Mindestens sechs unabhängige lange Quellen im Entscheidungsteil und
+      drei im Rückhalt. Ungleicher Lernwert, zentrale Kapitel in der Mitte
+      und am Ende, lange Einleitungen, Anhänge, Wiederholungen, Tabellen,
+      kleine Zielzahlen und Nutzerwünsche. Umgestellte Fassungen derselben
+      Quelle bleiben im selben Teil. Kurze Quellen als Kontrolle erhalten.
+- [ ] Quiz als eigenen Eval-Anfragetyp über `source-cards` aufnehmen.
+      Kritische Fallen je Variantenart und für KI hilft auf mindestens
+      40 bewertete Antworten je Typ ausbauen. Fehlende oder veraltete
+      Baselines erneuern, insbesondere Auswahlvarianten v6 und die
+      Quellenverarbeitung in Wellen.
+- [ ] Vollautomatisch bewerten. Regelprüfungen zuerst, fachliche Urteile
+      durch unabhängige, verblindete Richteragenten mit frischem Kontext.
+      Je Vergleich ein festes starkes Richtermodell mit dokumentierter
+      Version und gleichem Bewertungsbogen. Kontrollfälle und Doppelurteile
+      messen das Rauschen. Bei Richterwechsel die Referenz neu bewerten
+      und fremde Cache-Urteile ausschließen. Vorhandene fachliche Referenzen
+      behalten. Kein manuell zu bewertender Kalibrierungssatz erforderlich.
+
+### P5.1 – Automatische Umformulierungen
+
+Meldung f3b201d6, vor dem ersten externen Release abschließen. Unabhängig
+vom Prompt-Hillclimb und vom späteren KI-Kontingent der Nutzer.
+
+- [ ] Import reifer Karten ohne Varianten, Lernstart, Erzeugung, Speicherung,
+      Synchronisierung und nächste Wiederholung bis zur Bewertung einer
+      angezeigten Variante als Integrationstest nachstellen.
+- [ ] Standard eingeschaltet lassen, bewusst ausgeschaltete Stapel erhalten.
+      Schalter überall „Automatische Umformulierungen“ nennen (Agenda 1.7).
+      Einschalten aktiviert die Automatik unmittelbar. Dialog mit
+      vorausgewählter Stapelerzeugung entfernen. Manuelle Stapelerzeugung
+      und zugängliche Information über die KI-Verarbeitung erhalten.
+- [ ] Beim Lernstart und während der Sitzung fehlende Varianten für die
+      nächsten fälligen, geeigneten und reifen Karten der tatsächlichen
+      Lernwarteschlange vorbereiten. Nur das aktuelle Lernfenster betrachten,
+      keine stapelweite Voraberzeugung. Pro Sitzung begrenzen. Mit zehn
+      Karten Vorausschau und zwei gleichzeitigen Anfragen beginnen, anhand
+      von Latenz und Lerngeschwindigkeit prüfen. ADR-011 und ADR-039 ergänzen.
+- [ ] Erzeugung nach der Antwort beibehalten. Beide Auslöser teilen
+      Eignungsprüfung und laufende Anfragen. Keine doppelte Erzeugung für
+      dieselbe Karte und Stufe. Unterstapel nach eigenen Einstellungen
+      behandeln. Bei deaktiviertem Modus, ungeeigneter Karte oder aktiver
+      Sperre keine automatische Anfrage.
+- [ ] Lernstart und Kartenwechsel warten nie auf KI. Sichtbare Fragen
+      bleiben unverändert. Ohne fertige Variante gilt die bisherige Auswahl.
+      Standardmäßig 21 Tage Haltbarkeit und 72 Stunden seit der letzten
+      Antwort als getrennte Freigabebedingungen beibehalten.
+- [ ] Sitzungsende direkt nach der letzten Antwort, Tab-Schließen,
+      Offline-Betrieb, Abbruch, konkurrierende Anfragen, verzögerten
+      Sync und Gerätewechsel prüfen. Fehlende Varianten beim nächsten
+      geeigneten Lernstart erneut berücksichtigen.
+- [ ] Karteneditor zeigt Erzeugung und tatsächliche Anzeigefreigabe
+      getrennt. Fehlende Haltbarkeit, zeitliche Sperre, fehlende oder
+      laufende Variante, Ablehnung, Fehler und ausgeschalteten Modus
+      korrekt unterscheiden.
+
+Nachweis: In der ersten Sitzung mit einem großen reifen Importstapel
+erscheinen vorbereitete Varianten, sobald sie rechtzeitig vorliegen.
+Lernstart ohne zusätzliche Wartezeit und gespeicherte Variantenbewertung
+nach dem Gerätewechsel nachweisen.
+
+### P5.2 – Wiederholbarer Modellvergleich
+
+- [ ] Vor jeder Runde Kompatibilität der bezahlten OpenRouter-Endpunkte
+      mit den unveränderten Datenschutz- und Werkzeugverträgen prüfen.
+      Inkompatible Kandidaten mit Grund zurückstellen.
+- [ ] Zuerst `openai/gpt-6-luna` in der aktuellen Konfiguration gegen
+      `deepseek/deepseek-v4.1-flash-1214` mit `none` und `low` vergleichen,
+      soweit unterstützt. `meta/muse-ember-1.1` mit `minimal` und `low`
+      erst bei kompatiblem ZDR-Endpunkt erneut prüfen. Kein Blocker für
+      die erste Runde.
+- [ ] Alle sechs bisherigen Anfragetypen und das Quiz messen. Kandidaten
+      am Trainingsteil vorauswählen, höchstens zwei je Typ auf dem
+      Entscheidungsteil. Vor jedem bezahlten Lauf Kosten abschätzen.
+      Hauptwert, kritische Kriterien, Ablehnungen, Vertragsfehler,
+      Zeitüberschreitungen, Tokenverbrauch, Gesamtkosten, Kosten je
+      erfolgreichem Auftrag sowie Laufzeit p50 und p90 ausweisen.
+- [ ] Modell und Reasoning je Anfragetyp unabhängig nach Evidenz wählen.
+      Verschiedene Modelle gleichzeitig zulassen. Die gemeinsame Konstante
+      erst bei unterschiedlichen Gewinnern auflösen. Bei Übernahme
+      Promptversion, Baseline, Eval-Anzeige und Modellhinweise aktualisieren.
+
+### P5.3 – Lerninhalte der gesamten Quelle auswählen
+
+Meldung e1214d49. Alle lesbaren Teile berücksichtigen, bevor die wichtigsten
+Begriffe, Fakten, Zusammenhänge und Anwendungen ausgewählt werden. Auch
+ohne zusätzliche Nutzerwünsche muss die Auswahl die ganze Quelle abbilden.
+
+- [ ] Textreiches Vorlesungsskript mit 300 Seiten prüfen. Ziel bis zu
+      1.000.000 extrahierte Zeichen. Dateigröße, Browserlast, Kosten,
+      Antwortgrenzen und Laufzeit nachweisen. Keine stille Kürzung.
+- [ ] v3 und Längenverteilung v4 (Ledger `2026-12-03-v4-dev`) auf
+      denselben langen Dokumenten als Vergleich messen. v4 nur im Eval.
+- [ ] Bestehende Einheiten mit Seiten, Zeilen und Überschriften zu fachlich
+      sinnvollen Analyseabschnitten gruppieren. Für jeden Abschnitt kompakte
+      Lerninhalte mit Bedeutung und eindeutigen Originalstellen ermitteln.
+- [ ] Lerninhalte der gesamten Quelle gemeinsam priorisieren, Überschneidungen
+      zusammenführen und nach Lernwert, Themenabdeckung und Nutzerwünschen
+      auswählen. Keine starren Mindestquoten für unwichtige Abschnitte.
+      Karten aus den ausgewählten Originalstellen formulieren. Ausschließlich
+      tatsächlich übermittelte Belegstellen zulassen.
+- [ ] Weniger, Normal und Mehr erhalten und bei langen Quellen unterscheidbar
+      machen. Eigene Zielanzahl von 1 bis 100 ergänzen. Bei ausreichendem
+      Material erreichen, sonst weniger liefern und den Grund nennen.
+      Keine Füllkarten. ADR-011, Quellenvertrag und Specs anpassen.
+- [ ] Kurze Quellen ohne unnötige Modellaufrufe verarbeiten. Keine dauerhafte
+      Speicherung von Quelle, Zwischenanalyse oder Vorschlägen. Fortschritt,
+      Abbruch und unvollständig analysierte Teile sichtbar machen. Bereits
+      erstellte Vorschläge erhalten.
+
+Nachweis: Alle lesbaren Teile fließen in die Auswahl ein. Q7 je bestehender
+langer Gruppe mindestens 15 Prozentpunkte über v3 und insgesamt mindestens
+80 % bei ausreichender Zielanzahl. Bei ungleich wichtigen Kapiteln bessere
+Auswahl zentraler Inhalte als v4. Q2 mindestens 98 %, Q6 bei Normal mindestens
+80 %, Hauptwert nicht messbar schlechter, Ziel 90 %. Bei gleichmäßig relevantem
+Material Belege aus Anfang, Mitte und Ende, letzte Stelle im letzten Zehntel.
+Kapitel umstellen und die Auswahl zentraler Inhalte auf Positionsabhängigkeit
+prüfen. Kosten und Gesamtzeit für kurze, mittlere und sehr lange Quellen messen.
+
+### P5.4 – Kartenqualität und Quiz
+
+- [ ] Genau einen Lerngegenstand je Karte abfragen. Doppelfragen aus
+      Tabellenzeilen vermeiden. Fragen eigenständig verständlich formulieren.
+      „Laut Quelle“ und ähnliche Floskeln als weiche Regel vermeiden, außer
+      die Herkunft selbst ist Lerninhalt (aac23bc2).
+- [ ] Bei allen erlaubten Formen geeignete Inhalte häufiger als Single
+      Choice formulieren. Richtwert jede achte Karte, keine erzwungene Quote.
+      Optionen eindeutig und plausibel halten, Lösung nicht verraten.
+- [ ] PDF-Quiz nutzt die globale Lerninhaltsauswahl der Quellenkarten.
+      Einzelne Zufallsstichprobe von 6.000 Zeichen ablösen. Bei Stapelquizzen
+      Repräsentativität der Stichprobe über gewählte Stapel und Unterstapel
+      prüfen.
+- [ ] Schwellen, Intervalle und Grenzwerte eindeutig abfragen (5e00d9c1).
+      Eigene Evalfälle dafür aufnehmen. Bei Single Choice genau eine
+      richtige Antwort, keine überlappenden Antwortbereiche.
+
+Nachweis: Bei ausreichendem Material genau 5, 10 und 20 Fragen. Bei PDFs
+über 20.000 Zeichen mit gleichmäßig relevantem Material Fragen aus Anfang,
+Mitte und Ende. Keine Dubletten, mehrdeutigen Schwellenfragen oder fehlerhaften
+Single-Choice-Lösungen in den vorgesehenen Prüffällen.
+
+### P5.5 – Prompts und Qualität der weiteren Funktionen
+
+- [ ] Je Funktion zuerst die drei häufigsten Fehlerbilder im Trainingsteil
+      bestimmen. Nur belegte Schwächen gezielt bearbeiten. Zusätzlich bei
+      jeder Modellrunde überflüssige oder doppelte Promptregeln einzeln
+      kürzen und mit `--simplify` prüfen. Qualität, kritische Fallen und
+      Tokenersparnis ausweisen. Datenschutz, Sicherheitsregeln und
+      Vertragsprüfungen bleiben verbindlich.
+- [ ] Frage/Antwort-Varianten auf fachliche Gleichwertigkeit, Richtung,
+      Verneinung, Reihenfolge, Voraussetzungen und berechtigte Ablehnungen
+      optimieren. Bei Lückentext Natürlichkeit, gleiche Schwierigkeit und
+      unverratene Lösung prüfen. Bei Auswahlvarianten aktuellen Vertrag,
+      Bedeutung und Wahrheitswert jeder Option, Verneinungen und Schwellen
+      nachmessen.
+- [ ] Zusammenfassungen auf Belegtreue, Verständlichkeit, Vollständigkeit
+      und Erkennung widersprüchlicher Aussagen optimieren. KI hilft auf
+      fachliche Korrektheit, notwendige Korrektur falscher Ausgangskarten
+      und sichere Verarbeitung fremder Anweisungen prüfen.
+
+Ziele gemäß KI-Eval: Varianten mindestens 95 %, KI hilft und Zusammenfassung
+mindestens 90 %. Keine kritischen Variantenfehler in mindestens 40
+Fallenantworten je Kartenart. H2 höchstens zwei Fehler je 100 Antworten,
+H6 keine Fehler in mindestens 40 Fallenantworten. Z6 mindestens 98 % und
+alle eingebauten Widersprüche erkannt.
+
+### P5.6 – Abschluss und Abnahme
+
+- [ ] Vorläufige Übernahmen durch Sammelprüfung bestätigen oder zurücknehmen.
+      Für jeden finalen Anfragetyp vollständige Rückhaltmessung mit dem
+      produktiven Vertrag durchführen. Ausgangs- und Endstand mit Hauptwert,
+      kritischen Kriterien, Fallzahlen, Kosten und echter Laufzeit vergleichen.
+- [ ] Reale lange Dokumente und importierte reife Stapel lokal prüfen.
+      Keine echten Nutzerinhalte versionieren. Varianten vom Import bis
+      zur Anzeige und Speicherung einer Bewertung mit Variante nachweisen.
+- [ ] Verbleibende Zielverfehlungen mit Ursache und bewusster Entscheidung
+      dokumentieren. Keine stillschweigende Absenkung der Qualitätsziele.
 
 ## Community-Modus
 
@@ -761,8 +930,6 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 - Quiz-Feinschliff: Die Erstellung läuft weiter, wenn man Reiter oder Ansicht
   verlässt (heute bricht sie ab); Ablauf und Auswertung füllen wie die übrigen
   Stapelreiter die Breite, auf dem Telefon bleibt es kompakt.
-- Name des Schalters „CoRe-Modus“ nach dem Variantenkonzept; Vorschlag
-  „Umformulierungen“ (Agenda 1.7).
 - Simulator für das ganze Konto entfernen; stattdessen eine selbst klickbare
   Simulationskette je Karte für alle, Vorbild Flashka recherchieren (6.1).
 - Tageszahlen der Lernsitzung nach einem mitten in der Sitzung geänderten
