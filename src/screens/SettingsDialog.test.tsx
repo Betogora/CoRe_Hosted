@@ -22,7 +22,7 @@ test("the settings dialog is one labelled modal with its three area groups in th
     assert.match(html, new RegExp(`>${label}<`));
   }
   assert.ok(html.indexOf(">Stapel</p>") < html.indexOf('data-settings-section="stapel"'), "die Stapelwahl steht in der Gruppe Stapel");
-  assert.doesNotMatch(html, /data-settings-section="(tagesrunde|scheduler)"|Standard für neue Stapel/, "die Standards für neue Stapel erreicht man über Stapel");
+  assert.match(html, /<div class="grid gap-0.5 pl-6 invisible -mt-1 h-0 overflow-hidden" inert="">/, "die Standards für neue Stapel erreicht man über Stapel; verborgen halten sie nur ihre Breite frei");
   assert.equal(html.match(/aria-current="page"/g)?.length, 1);
   assert.match(html, /aria-current="page" data-settings-section="lerntag"/);
   assert.match(html, />Bereichsinhalt</);

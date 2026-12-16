@@ -16,8 +16,8 @@ export interface SettingsDialogFrameProps<S extends string> {
   closeLabel: string;
   navigationLabel: string;
   testId: string;
-  /** `nested` follows the group's items indented under its own label. */
-  groups: ReadonlyArray<{ label?: string; items: ReadonlyArray<SettingsDialogArea<S>>; nested?: { label: string; items: ReadonlyArray<SettingsDialogArea<S>> } }>;
+  /** A hidden `nested` group (`shown: false`) still reserves its width, so showing it moves nothing. */
+  groups: ReadonlyArray<{ label?: string; items: ReadonlyArray<SettingsDialogArea<S>>; nested?: { label: string; items: ReadonlyArray<SettingsDialogArea<S>>; shown: boolean } }>;
   activeSection: S;
   showAreaList: boolean;
   onSelectSection: (section: S) => unknown;
@@ -110,7 +110,7 @@ export function SettingsDialogFrame<S extends string>({ title, closeLabel, navig
                 {group.label ? <p className="px-3 pt-1 core-caption font-medium text-core-muted">{group.label}</p> : null}
                 <ul className="grid gap-0.5">{group.items.map(areaButton)}</ul>
                 {group.nested ? (
-                  <div className="grid gap-0.5 pl-6" data-settings-nested="true">
+                  <div className={`grid gap-0.5 pl-6 ${group.nested.shown ? "" : "invisible -mt-1 h-0 overflow-hidden"}`} data-settings-nested={group.nested.shown || undefined} inert={!group.nested.shown}>
                     <p className="px-3 pt-1 core-caption font-medium text-core-muted">{group.nested.label}</p>
                     <ul className="grid gap-0.5">{group.nested.items.map(areaButton)}</ul>
                   </div>

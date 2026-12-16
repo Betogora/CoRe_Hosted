@@ -31,7 +31,6 @@ const settingsGroups = [
   },
 ] as const;
 
-/** The two defaults for new decks are reached from `stapel`; the navigation lists them only while one is open. */
 export const NEW_DECK_DEFAULT_AREAS = [
   { section: "tagesrunde", label: "Tagesrunde & Lernprofile", icon: CalendarRange },
   { section: "scheduler", label: "Scheduler & CoRe", icon: Sparkles },
@@ -40,7 +39,7 @@ const deckArea = { section: "stapel", label: "Stapel", icon: Layers } as const;
 
 export function SettingsDialog({ section, onSelectSection, onClose, footer, children }: SettingsDialogProps) {
   const defaultsOpen = section === "tagesrunde" || section === "scheduler";
-  const groups = [...settingsGroups, { label: "Stapel", items: [deckArea], nested: defaultsOpen ? { label: "Standard für neue Stapel", items: NEW_DECK_DEFAULT_AREAS } : undefined }];
+  const groups = [...settingsGroups, { label: "Stapel", items: [deckArea], nested: { label: "Standard für neue Stapel", items: NEW_DECK_DEFAULT_AREAS, shown: defaultsOpen } }];
   return (
     <SettingsDialogFrame<GeneralSettingsSection | LearningSettingsSection>
       title="Einstellungen"
