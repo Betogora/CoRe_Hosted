@@ -1146,7 +1146,7 @@ const noteDemoCases = [
       .map(([name, role, html], ordinal): NoteField => ({ id: `f${ordinal}`, name, role: role as NoteField["role"], html })),
     { kind: "reveal", prompts: [{ key: "anki-0", name: "Bilderkennung", instruction: "", questionFieldIds: ["f1", "f2", "f3"], answerFieldIds: ["f0", "f4"], requires: null, typeInFieldId: null }] },
   ) },
-  { id: "speech", title: "Vorlesen und AMBOSS-Textauswahl", value: noteDemoContent([noteDemoField("Frage", "prompt", "Herzinsuffizienz bezeichnet eine eingeschränkte Pumpfunktion des Herzens."), noteDemoField("Antwort", "answer", "Markiere einen Begriff für die AMBOSS-Suche.")], noteDemoReveal(), [{ fieldId: "Frage", language: "de-DE" }]) },
+  { id: "speech", title: "Vorlesen", value: noteDemoContent([noteDemoField("Frage", "prompt", "Herzinsuffizienz bezeichnet eine eingeschränkte Pumpfunktion des Herzens."), noteDemoField("Antwort", "answer", "Das Herz fördert zu wenig Blut für den Bedarf des Körpers.")], noteDemoReveal(), [{ fieldId: "Frage", language: "de-DE" }]) },
 ];
 const notePromptLabel = (key: string) => ({ forward: "Vorwärts", reverse: "Rückwärts", choice: "Auswahl" } as Record<string, string>)[key] ?? key.replace(/^cloze:/, "Lücke ").replace(/^io:/, "Maske ");
 const noteDemoGraphs = noteDemoCases.map((item) => {

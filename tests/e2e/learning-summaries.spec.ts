@@ -361,3 +361,24 @@ test("Zusammenfassungsliste und KI-Formular: visuelle Pflichtmatrix", async ({ p
   await panel.getByRole("button", { name: "Zusammenfassung mit KI erstellen", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("200-percent-form.png"), animations: "disabled" });
 });
+
+test("Am Desktop schließt das Kreuz das Seitenfenster der Lernsitzung, der Entwurf bleibt und der Fokus kehrt zurück", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./docs/ui-elements.html?preview=study");
+  const toggle = page.getByRole("button", { name: "Zusammenfassung", exact: true });
+  await toggle.click();
+  const panel = page.getByTestId("study-side-panel");
+  const editor = panel.getByRole("textbox", { name: "Zusammenfassung bearbeiten", exact: true });
+  await editor.fill("Entwurf aus der Lernsitzung");
+  const close = panel.getByRole("button", { name: "Zusammenfassung schließen", exact: true });
+  await expect(close).toBeInViewport();
+  await editor.evaluate((element) => element.closest(".core-study-side-content")!.scrollTo(0, 400));
+  await expect(close).toBeInViewport();
+  // The catalog's sticky bar lies over the top of the fixed panel, so the button is pressed by keyboard.
+  await close.focus();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await expect(editor).toContainText("Entwurf aus der Lernsitzung");
+});

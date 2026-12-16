@@ -1,5 +1,5 @@
 import React from "react";
-import { ExternalLink, Volume2 } from "lucide-react";
+import { Volume2 } from "lucide-react";
 import type { Card, Note } from "../coreTypes.ts";
 import { resolvePresentationMedia } from "../presentationFrame.ts";
 import { NOTE_THEME_COLORS, noteHasMath, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationResult, type NotePresentationTheme } from "../notePresentation.ts";
@@ -163,7 +163,6 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   const [error, setError] = React.useState("");
   const [typed, setTyped] = React.useState("");
   const [selected, setSelected] = React.useState<Record<string, boolean>>({});
-  const [selectedText, setSelectedText] = React.useState("");
   const [speechError, setSpeechError] = React.useState("");
   // At most one answer frame is prepared, per card: a new card starts a new body.
   const [answerAhead, setAnswerAhead] = React.useState<AnswerAhead>("none");
@@ -217,7 +216,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   const oneFrame = interaction.kind === "cloze" || interaction.kind === "image-occlusion" || surface !== "review" || original;
   const diagnostics = [...presentation.question.diagnostics, ...(answerResult?.diagnostics ?? [])].filter((item, index, all) => all.findIndex((candidate) => candidate.code === item.code && candidate.detail === item.detail) === index);
   const speech = presentation.speech[revealed ? "answer" : "question"];
-  const frameProps = { surface: "review" as const, mediaUrls, onTextSelectionChange: setSelectedText };
+  const frameProps = { surface: "review" as const, mediaUrls };
   const prepared = preparedAnswerFrame(answerAhead, revealed, oneFrame);
   const questionFrame = !(concealed && mayPlayMedia(presentation.question));
   const speak = (item: Speech[number]) => {
@@ -253,12 +252,8 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
     {prepared || (answerResult && !oneFrame && !isEmptyAnswer(answerResult)) ? <CardPresentationSurface {...frameProps} presentation={answerResult ?? presentation.answer} title={oneFrame ? "Aufgedeckte Karte" : "Antwort"} concealed={prepared === "hidden"} scrollTargetId={original ? "answer" : undefined} onLoad={revealed ? undefined : () => setAnswerAhead("ready")} /> : null}
     {diagnostics.length && !concealed ? <StatusMessage tone="warning">{diagnostics.map((item, index) => <p key={index}>{item.message}</p>)}</StatusMessage> : null}
 
-    {(speech.length || (surface === "review" && selectedText)) && !concealed ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    {speech.length && !concealed ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {speech.map((item) => <ActionButton key={item.fieldId} variant="secondary" icon={Volume2} disabled={typeof window === "undefined" || !("speechSynthesis" in window)} onClick={() => speak(item)}>{item.label} vorlesen</ActionButton>)}
-      {surface === "review" && selectedText ? <>
-        <ActionButton variant="secondary" icon={ExternalLink} aria-describedby={`amboss-${card.id}`} onClick={() => window.open(`https://next.amboss.com/de/search?q=${encodeURIComponent(selectedText)}`, "_blank", "noopener,noreferrer")}>In AMBOSS nachschlagen</ActionButton>
-        <span id={`amboss-${card.id}`} className="min-w-0 max-w-full truncate core-caption text-core-muted">„{selectedText}“</span>
-      </> : null}
     </div> : null}
     {speechError ? <StatusMessage tone="error" announce="assertive">{speechError}</StatusMessage> : null}
   </div>;

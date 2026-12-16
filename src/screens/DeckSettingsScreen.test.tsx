@@ -7,6 +7,7 @@ import type { DeckSettingsSection } from "../appNavigation.ts";
 import type { Deck } from "../coreTypes.ts";
 import type { OfflineDeckRecord } from "../workspaceReplica.ts";
 import { DeckSettingsScreen } from "./DeckSettingsScreen.tsx";
+import { getDeckAppearance } from "../ui/deckAppearance.tsx";
 
 const deckId = "deck-biologie";
 const deck = createCoreDeck({ id: deckId, name: "Biologie", cards: createBasicNote(deckId, "Was ist ATP?", "Ein Energieträger.").cards });
@@ -75,6 +76,13 @@ test("deck appearance controls live in the Stack section instead of the page hea
   assert.match(html, /aria-label="Farbe auswählen"/);
   assert.doesNotMatch(html, />Name und Darstellung speichern</);
   assert.doesNotMatch(html, /deck-settings-appearance-toolbar/);
+});
+
+test("a deck on the default book shows its derived look in the form without storing it", () => {
+  const html = renderScreen();
+  const shown = getDeckAppearance(deck);
+  assert.notDeepEqual(shown, deck.deckSettings.appearance);
+  assert.match(html, new RegExp(`data-testid="deck-settings-title-icon"[^>]*style="color:${shown.iconColor}`));
 });
 
 test("deck primary controls place CoRe mode beside management actions without study starts or separator", () => {

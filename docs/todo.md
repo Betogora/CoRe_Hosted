@@ -52,63 +52,6 @@ der Meldungs-ID. Ursachen sind im Code gelesen, nicht im Browser nachgestellt;
   und listet die erledigten Meldungskürzel. Nach dem letzten Paket entfällt der
   ganze Abschnitt samt dieser Arbeitsweise.
 
-### Paket 6 – Lernen
-
-- [ ] **Seitenfenster überall schließbar** (fb9cd202, c33817d3): Der Kopf mit dem
-      Kreuz in `StudySidePanel.tsx` ist ab 64rem ausgeblendet
-      (`.core-study-side-sheet-head`).
-  - Soll: Das Kreuz steht in jeder Breite oben rechts im Fenster, in der Liste
-    wie in einer geöffneten Zusammenfassung, und scrollt nicht mit. Am Desktop
-    kein doppelter Titel; es genügt eine flache Zeile mit dem Kreuz. Der
-    Griff oben bleibt nur im Bottom Sheet.
-  - Schließen lässt den Entwurf stehen (die Komponente bleibt eingehängt) und
-    gibt den Fokus an den Knopf in der Kopfzeile zurück. Am Desktop ist das neu
-    zu bauen: `useModalDialog` übernimmt es nur im Bottom Sheet.
-  - Tests: `StudyMode.test.tsx`, `tests/e2e/learning-summaries.spec.ts` bei
-    1440 px: öffnen, Zusammenfassung öffnen, per Kreuz schließen, Entwurf noch
-    da.
-- [ ] **Stapel-Icons unterscheidbar** (981af193): Neue Stapel tragen alle
-      dasselbe graue Buch (`DEFAULT_DECK_APPEARANCE`).
-  - Soll: Steht genau dieser Standard im Stapel, leitet die Anzeige Icon und
-    Farbe fest aus der Stapel-ID ab. Das gilt auch für bestehende Stapel. Wer
-    selbst etwas gewählt hat, behält es.
-  - Weg: nur Anzeige, keine Migration, kein Schreiben. In
-    `src/ui/deckAppearance.tsx` (`getDeckAppearance`) aus der ID einen kleinen
-    stabilen Hash bilden und damit aus einer kurzen, neutralen Auswahl von
-    `DECK_ICON_PICKER_KEYS` (etwa Buch, Ordner, Doktorhut, Stift) und aus den
-    Markenfarben `#2c7da0`, `#4f93c4`, `#78a1b6`, `#f5893a`, `#ef7d00` wählen.
-    Dunkelblau bleibt weg, es ist im dunklen Modus kaum sichtbar.
-    Ob der Standard vorliegt, per Vergleich mit `normalizeDeckAppearance()`
-    prüfen; die Konstante ist nicht exportiert.
-  - Falle 1: `DeckSettingsScreen` übergibt nur `appearance` ohne ID und würde
-    weiter Grau zeigen; die ID mitgeben. Das Formular zeigt die abgeleiteten
-    Werte, speichert sie aber erst, wenn Icon oder Farbe geändert wird; dann
-    beide zusammen. Speichern anderer Werte schreibt das Aussehen nicht fest.
-  - Falle 2: Beim Speichern samt Unterstapeln gehen nur geänderte Werte weiter
-    (`applyDeckSettingsDraftChanges`). Wird nur die Farbe geändert, muss die
-    Vergleichsbasis deshalb das abgeleitete Aussehen sein, nicht das graue Buch;
-    sonst überschreibt das Icon die eigene Wahl der Unterstapel.
-  - Tests: `src/ui/deckAppearance.test.tsx` (stabil je ID, eigene Wahl
-    gewinnt, verschiedene IDs unterscheiden sich), `DeckSettingsScreen`-Test
-    für unverändertes Speichern, `settingsDraft`-Test für Falle 2.
-    `coreModel.test.ts` bleibt unverändert; ändert er sich, wurde an der
-    falschen Stelle gebaut.
-- [ ] **AMBOSS bei Textauswahl entfernen** (5035321d): In `NoteCardContent.tsx`
-      den Knopf „In AMBOSS nachschlagen“, den Zustand `selectedText` und die
-      Übergabe `onTextSelectionChange` entfernen; danach die Prop samt
-      `selectionCleanupRef` in `CardPresentationSurface.tsx`, wenn sie niemand
-      mehr nutzt.
-  - Mitziehen: `tests/e2e/note-presentation.spec.ts`,
-    `docs/test-portfolio.md`, `src/ui/README.md`, `scripts/uiCatalog.tsx`,
-    Demo „Vorlesen und AMBOSS-Textauswahl“.
-  - Bleibt: Vorlesen sowie AMBOSS-Felder und -Links im Karteninhalt
-    (`apkgNoteTranslation.ts`, `htmlSafety`, Fixtures).
-- **Specs:** den Satz zum Nachschlagen in AMBOSS streichen und die AMBOSS-Suche
-  aus der Aufzählung unter Datenschutz nehmen.
-- **Fertig, wenn** sich das Seitenfenster in jeder Breite per Kreuz schließen
-  lässt, neue Stapel unterscheidbar sind und Textauswahl in Karten nichts mehr
-  einblendet.
-
 ### Paket 7 – Trennpunkte entfernen
 
 Zuletzt, damit die neue Oberfläche der Pakete davor enthalten ist.

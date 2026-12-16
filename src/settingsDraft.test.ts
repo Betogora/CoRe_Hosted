@@ -4,7 +4,7 @@ import { createBasicNote, createCoreDeck, createDefaultDeckSettings } from "./co
 import { createCoreRepository } from "./coreRepository.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import type { Deck } from "./coreTypes.ts";
-import { applyDeckSettingsDraftChanges, createDeckSettingsDraft, createGeneralSettingsDraft, createGlobalCardSettingsDraft, normalizeDeckSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual } from "./settingsDraft.ts";
+import { applyDeckSettingsDraftChanges, createDeckSettingsDraft, deckSettingsSaveBaseline, createGeneralSettingsDraft, createGlobalCardSettingsDraft, normalizeDeckSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual } from "./settingsDraft.ts";
 
 function biologyDeck(): Deck {
   const deck = createCoreDeck({ name: "Biologie" });
@@ -93,6 +93,20 @@ test("deck-tree save applies only changed settings and keeps descendant identity
   assert.equal(propagated.learning.newCardsPerDay, 42);
   assert.equal(propagated.learning.maximumReviewsPerDay, 80);
   assert.equal(propagated.learning.schedulerProfile.desiredRetention, 0.94);
+});
+
+test("a colour change on a derived look spreads only the colour, and an untouched default spreads nothing", () => {
+  const parent = createDeckSettingsDraft(biologyDeck());
+  const child = createDeckSettingsDraft(createCoreDeck({ name: "Zellen", deckSettings: createDefaultDeckSettings({ appearance: { iconKey: "flask", iconColor: "#123456" } }) }));
+  const shown = { iconKey: "graduation-cap", iconColor: "#2c7da0" };
+
+  const recoloured = normalizeDeckSettingsDraft({ ...parent, appearance: { ...shown, iconColor: "#ef7d00" } });
+  const propagated = applyDeckSettingsDraftChanges(deckSettingsSaveBaseline(parent, recoloured, shown), recoloured, child);
+  assert.deepEqual(propagated.appearance, { iconKey: "flask", iconColor: "#ef7d00" });
+
+  const renamed = normalizeDeckSettingsDraft({ ...parent, name: "Neu" });
+  assert.equal(deckSettingsSaveBaseline(parent, renamed, shown), parent);
+  assert.deepEqual(applyDeckSettingsDraftChanges(parent, renamed, child).appearance, child.appearance);
 });
 
 test("ein offener Entwurf übernimmt neu gespeicherte Werte nur für unberührte Felder", () => {

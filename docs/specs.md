@@ -501,7 +501,6 @@ Fällig | ausgewählte Wiederholungen
 - Löst eine Bewertung die Lernbremse aus, weist die Sitzung einmal darauf hin.
 - Bewertungen und Aussetzen der laufenden Sitzung lassen sich rückwärts zurücknehmen, mit dem Lernstand von davor; eine Bewertung verschwindet auf allen Geräten aus Verlauf, Statistik und Tageszahlen. Flagge, Markierung oder Aussetzung sperren das für frühere Bewertungen derselben Karte; Kartenreihenfolge, neuer Lerntag oder Verlassen beenden es.
 - Inhalte mit Vorlese-Angabe aus Anki lassen sich über die Sprachausgabe des Geräts vorlesen.
-- Markierter Text lässt sich in AMBOSS nachschlagen. Erst der ausdrückliche Klick öffnet die Suche; übertragen wird nur der markierte Text.
 - In der Sitzung lassen sich die [Zusammenfassungen](#zusammenfassungen) des Stapels lesen und von Hand schreiben, ohne dabei Karten zu bewerten; ein ungespeicherter Entwurf fragt beim Verlassen nach.
 
 ### Lerntimer
@@ -999,7 +998,7 @@ Gruppe:
 - Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.
 - Geheimnisse liegen nur auf dem Server und nie in Protokollen.
 - Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.
-- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen), die angeklickte AMBOSS-Suche und Feedback ohne Kontobezug (ADR-053).
+- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen) und Feedback ohne Kontobezug (ADR-053).
 - Datenschutztexte versprechen nur, was technisch wirksam ist.
 
 ### Bedienbarkeit

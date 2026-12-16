@@ -46,6 +46,12 @@ export function StudySidePanel({ id, open, onClose, renderContent, onWidthChange
     return () => window.removeEventListener("resize", fit);
   }, []);
 
+  function close() {
+    onClose();
+    // The sheet's modal dialog returns the focus itself; beside the session it goes back to the button that opened the panel.
+    if (!sheet) document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]`)?.focus();
+  }
+
   function startResize(event: React.PointerEvent<HTMLDivElement>) {
     event.preventDefault();
     const handle = event.currentTarget;
@@ -85,10 +91,10 @@ export function StudySidePanel({ id, open, onClose, renderContent, onWidthChange
         data-testid="study-side-panel"
       >
         <div className="core-study-side-grip" aria-hidden="true" />
-        <header className="core-study-side-sheet-head core-dialog-header justify-between pl-[var(--core-dialog-corner-inset)]">
-          <span className="size-button" aria-hidden="true" />
-          <h2 className="core-heading-2 text-center text-core-text">Zusammenfassung</h2>
-          <CloseButton ref={initialFocusRef} label="Zusammenfassung schließen" onClick={onClose} />
+        <header className="core-study-side-head core-dialog-header justify-between pl-[var(--core-dialog-corner-inset)]">
+          <span className="core-study-side-head-title size-button" aria-hidden="true" />
+          <h2 className="core-study-side-head-title core-heading-2 text-center text-core-text">Zusammenfassung</h2>
+          <CloseButton ref={initialFocusRef} label="Zusammenfassung schließen" onClick={close} />
         </header>
         <div
           className="core-study-side-resize"
