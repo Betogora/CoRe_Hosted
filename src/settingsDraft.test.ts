@@ -77,7 +77,7 @@ test("deck-tree save applies only changed settings and keeps descendant identity
   const changed = normalizeDeckSettingsDraft({
     ...baseline,
     name: "Neue Biologie",
-    appearance: { ...baseline.appearance, iconColor: "#abcdef" },
+    appearance: { ...shownDeckAppearance(baseline.appearance, parent.id), iconColor: "#abcdef" },
     learning: {
       ...baseline.learning,
       newCardsPerDay: 42,
@@ -104,9 +104,9 @@ test("a colour change on a derived look spreads only the colour, and an untouche
   const standard = createDeckSettingsDraft(defaultDeck);
   const ids = (target: { id: string }) => ({ source: parentDeck.id, target: target.id });
 
-  const recoloured = normalizeDeckSettingsDraft({ ...parent, appearance: { ...shownDeckAppearance(parent.appearance, parentDeck.id), iconColor: "#ef7d00" } });
-  assert.deepEqual(applyDeckSettingsDraftChanges(parent, recoloured, own, ids(ownDeck)).appearance, { iconKey: "flask", iconColor: "#ef7d00" });
-  assert.deepEqual(applyDeckSettingsDraftChanges(parent, recoloured, standard, ids(defaultDeck)).appearance, { iconKey: shownDeckAppearance(standard.appearance, defaultDeck.id).iconKey, iconColor: "#ef7d00" });
+  const recoloured = normalizeDeckSettingsDraft({ ...parent, appearance: { ...shownDeckAppearance(parent.appearance, parentDeck.id), iconColor: "#abcdef" } });
+  assert.deepEqual(applyDeckSettingsDraftChanges(parent, recoloured, own, ids(ownDeck)).appearance, { iconKey: "flask", iconColor: "#abcdef" });
+  assert.deepEqual(applyDeckSettingsDraftChanges(parent, recoloured, standard, ids(defaultDeck)).appearance, { iconKey: shownDeckAppearance(standard.appearance, defaultDeck.id).iconKey, iconColor: "#abcdef" });
 
   const renamed = normalizeDeckSettingsDraft({ ...parent, name: "Neu" });
   assert.deepEqual(applyDeckSettingsDraftChanges(parent, renamed, own, ids(ownDeck)).appearance, own.appearance);
