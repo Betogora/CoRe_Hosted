@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { SPLITS, outputRoot, assignSplits, type DraftCase, type EvalCase, type Split, corpusCasesFile, handCasesFile, loadCases, readCases, readJson, sampleCorpus, seededRandom, writeJson } from "./cases.ts";
+import { boardDecisions, boardDirectory, boardRunKey, parseBoardResult, renderBoardPage, renderBoardReport, type Board } from "./board.ts";
 import { definitionFor, judgeItemsFor, type EvalDefinition } from "./definitions.ts";
 import { generate, payloadBuilder, payloadFingerprint, readAnswers, readMeta, runDirectory, type Candidate } from "./generate.ts";
 import { JUDGE_INSTRUCTIONS_FILE, answerRef, referenceRef, borderlineCases, buildJudgeTable, labelRef, readLabels, readVerdicts, type JudgeBlock, type JudgeCache, type JudgeItem, type JudgeKey, type VerdictReading } from "./judge.ts";
@@ -18,6 +19,8 @@ const USAGE = `npm run ai-eval -- <befehl> <anfragetyp> [optionen]
   score <typ> --run <name> --judge <modell> [--baseline] [--simplify] [--target <kriterien,kategorien>] [--coverage <kriterium>] [--confirm] [--change "<satz>"] [--reason "<zwei sätze>"] [--record]
   calibration-table <typ>                       Richterblöcke aus den Handurteilen schreiben
   calibration-score <typ> --judge <modell> [--record]
+  board <name> --runs <typ>/<lauf>[,<typ>/<lauf>] [--count <n>]   Entscheidungsboard aus Trainingsläufen schreiben
+  board-score <name> --file <ergebnis.json>     Ergebnis des Boards für die Auswertung aufbereiten
 
 Anfragetypen: ${REQUEST_TYPES.map((type) => type.id).join(", ")}`;
 
@@ -104,11 +107,56 @@ async function main(argv: string[]) {
     corpus: { type: "string" }, seed: { type: "string", default: String(SEED) }, baseline: { type: "boolean", default: false }, simplify: { type: "boolean", default: false },
     change: { type: "string" }, record: { type: "boolean", default: false }, judge: { type: "string" },
     target: { type: "string" }, coverage: { type: "string" }, reason: { type: "string" }, confirm: { type: "boolean", default: false },
+    runs: { type: "string" }, count: { type: "string", default: "24" }, file: { type: "string" },
   } });
   if (!command || !id) throw new Error(USAGE);
+  const random = seededRandom(Number(values.seed));
+
+  if (command === "board" || command === "board-score") {
+    if (!/^[a-z0-9.-]+$/.test(id)) throw new Error("Der Boardname enthält andere Zeichen als a–z, 0–9, Punkt und Bindestrich.");
+    const directory = boardDirectory(id);
+    const boardFile = path.join(directory, "board.json");
+    if (command === "board") {
+      if (existsSync(boardFile)) throw new Error(`Board ${id} gibt es schon; die Urteile im Browser hängen an seinem Namen. Einen neuen Namen wählen.`);
+      const runs = (values.runs ?? "").split(",").map((entry) => entry.trim()).filter(Boolean);
+      if (!runs.length) throw new Error("--runs <typ>/<lauf>[,<typ>/<lauf>] fehlt.");
+      if (new Set(runs).size !== runs.length) throw new Error("--runs nennt einen Lauf mehrfach.");
+      const count = positive(values.count, "count", true);
+      const decisions = runs.flatMap((entry) => {
+        const [requestType, name, ...rest] = entry.split("/");
+        if (!name || rest.length) throw new Error(`„${entry}“ ist nicht <typ>/<lauf>.`);
+        const definition = definitionFor(requestType);
+        const runPath = runDirectory(requestType, name);
+        const meta = readMeta(runPath);
+        if (meta.split !== "train" || meta.dry) throw new Error(`${entry} ist kein echter Lauf auf dem Trainingsteil; das Board zeigt nur erzeugte Trainingsantworten.`);
+        return boardDecisions(definition, name, loadCases(definition).filter((evalCase) => evalCase.split === "train"), readAnswers(runPath), count, random);
+      });
+      if (!decisions.length) throw new Error("Die Läufe haben keine angenommene Antwort auf einen Fall ohne Ablehnungserwartung; es gibt nichts zu entscheiden.");
+      const board: Board = { name: id, date: new Date().toISOString().slice(0, 10), decisions };
+      writeJson(boardFile, board);
+      const page = path.join(directory, "board.html");
+      writeFileSync(page, renderBoardPage(board), "utf8");
+      console.log(`${decisions.length} Entscheidungen mit ${decisions.reduce((sum, decision) => sum + decision.outputs.length, 0)} Ausgaben: ${path.resolve(page)}`);
+      return;
+    }
+    if (!existsSync(boardFile)) throw new Error(`${boardFile} fehlt. Erst „board“ ausführen.`);
+    if (!values.file) throw new Error("--file <ergebnis.json> fehlt: die Datei, die das Board mit „Ergebnis speichern“ geschrieben hat.");
+    const board = readJson(boardFile) as Board;
+    const result = parseBoardResult(board, readJson(values.file));
+    writeJson(path.join(directory, "ergebnis.json"), result);
+    const judged = new Map([...new Set(board.decisions.map(boardRunKey))].flatMap((key) => {
+      const [requestType, name] = key.split("/");
+      const file = path.join(runDirectory(requestType, name), "results.json");
+      return existsSync(file) ? [[key, readJson(file) as AnswerResult[]] as const] : [];
+    }));
+    const report = path.join(directory, "auswertung.md");
+    writeFileSync(report, renderBoardReport(board, result, judged), "utf8");
+    console.log(`Auswertung: ${path.resolve(report)}`);
+    return;
+  }
+
   const definition = definitionFor(id);
   const type = REQUEST_TYPES.find((candidate) => candidate.id === definition.id)!;
-  const random = seededRandom(Number(values.seed));
   const instructions = () => readFileSync(JUDGE_INSTRUCTIONS_FILE, "utf8").replace(/\r\n/g, "\n");
   const run = () => {
     if (!values.run || !/^[a-z0-9.-]+$/.test(values.run)) throw new Error("--run <name> fehlt oder enthält andere Zeichen als a–z, 0–9, Punkt und Bindestrich.");

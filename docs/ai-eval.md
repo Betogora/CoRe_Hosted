@@ -153,19 +153,32 @@ Eine Kalibrierung ist nicht vorgesehen, aber möglich: `calibration-table
 <typ>`, dann die Richter, dann `calibration-score <typ> --judge <modell>`.
 Handurteile mit `control: true` laufen als Kontrolleinträge in jedem Lauf mit.
 
+Menschliche Urteile sammelt das Entscheidungsboard, für Anfragetypen mit einem
+Richtereintrag je Antwort (Varianten, KI hilft). `board <name> --runs
+<typ>/<lauf>,…` zieht aus Läufen auf dem Trainingsteil je Lauf bis zu
+`--count` Fälle (Vorgabe 24) reihum über die Kategorien, ohne
+Ablehnungsfälle, und schreibt eine Seite, auf der jede Ausgabe „Gut“,
+„Mangel“ oder „Taugt nicht“ bekommt, optional mit Mangel-Tags und einem
+Kommentar je Fall. `board-score <name> --file <ergebnis.json>` schreibt
+`auswertung.md`: Urteile, Tags und, wenn der Trainingslauf bewertet ist, das
+Richterergebnis je Ausgabe, dazu den Auftrag, daraus Fehlerbilder und
+höchstens zwei Kandidaten je Anfragetyp abzuleiten. Das Board entscheidet
+nichts; seine Kandidaten werden wie jede Runde am Entscheidungsteil gemessen.
+
 ## Ablage
 
 | Ort | Inhalt | In Git |
 | --- | --- | --- |
 | `scripts/aiEval/definitions.ts` | je Anfragetyp: Route, Kriterien, Bewertungsbogen, Hauptwert | ja |
 | `scripts/aiEval/ledger.ts` | Register der Anfragetypen mit Ziel und kritischen Kriterien, Ledger-Prüfung | ja |
-| `scripts/aiEval/` sonst | `cases.ts`, `generate.ts`, `judge.ts`, `score.ts`, `cli.ts` für die Schritte, `page.ts` für diese Seite | ja |
+| `scripts/aiEval/` sonst | `cases.ts`, `generate.ts`, `judge.ts`, `score.ts`, `cli.ts` für die Schritte, `board.ts` für das Entscheidungsboard, `page.ts` für diese Seite | ja |
 | `fixtures/ai-eval/<typ>.cases.json` | von Hand geschriebene Prüfkarten mit Kategorie, Fach (`subject`; Korpusfälle `fundus`), Aufteilung und optional `difficulty`, `reference` (gesicherte Fachaussagen, die der Richter als `referenz` sieht), `group`, `trap` (Falle für ein kritisches Kriterium) und `refuse` | ja |
 | `fixtures/ai-source/<dokument>.keypoints.json`, `fixtures/ai-eval/summary-material/<satz>.json` | Kernaussagen der Prüfdokumente; Materialsätze der Zusammenfassung mit Kernaussagen und eingebauten Widersprüchen | ja |
 | `fixtures/ai-eval/<typ>.labels.json` | Handurteile der Kalibrierung und Kontrolleinträge | ja |
 | `fixtures/ai-eval/ledger.json` | ein Eintrag je Lauf und je Kalibrierung, nur Kennzahlen | ja |
 | `fixtures/ai-eval/results/<typ>/<lauf>.json` | Ergebnis je Antwort eines eingetragenen Laufs ohne Inhalte; der gepaarte Vergleich liest den Bestand von hier | ja |
 | `$CORE_AI_EVAL_DIR/<typ>/`, sonst `output/ai-eval/<typ>/` | Korpusfälle, Kandidaten, Urteilscache und je Lauf ein Ordner mit Antworten samt Transkript, Richterblöcken, Urteilen und Bericht | nein |
+| `$CORE_AI_EVAL_DIR/boards/<name>/`, sonst `output/ai-eval/boards/<name>/` | Entscheidungsboard: Seite, gezogene Fälle, Ergebnis und Auswertung | nein |
 
 Ein neuer Anfragetyp ist ein Eintrag in `REQUEST_TYPES` und eine Definition in
 `definitions.ts`; seine Promptversion liest das Register aus dem Vertragsmodul
