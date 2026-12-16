@@ -17,7 +17,7 @@ async function planExam(page: Page, name: string) {
   const inspector = page.getByTestId("exam-plan-inspector");
   await inspector.getByRole("textbox", { name: "Name" }).fill(name);
   await inspector.getByRole("button", { name: "Weiter zum Lernstoff" }).click();
-  const picker = inspector.getByRole("combobox", { name: /^Stapel wählen\./ });
+  const picker = inspector.getByRole("combobox", { name: /^Stapel wählen/ });
   await picker.click();
   await page.locator('[data-deck-select-content="true"]').getByRole("option", { name: /(^|\/ )Europa$/ }).click();
   await picker.click();

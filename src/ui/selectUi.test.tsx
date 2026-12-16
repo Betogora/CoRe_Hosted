@@ -224,10 +224,11 @@ test("DeckMultiSelect labels the requested selection before statistics finish re
   assert.match(multiple, /Stapel filtern\. Aktuell: 2 Stapel ausgewählt/);
 });
 
-test("DeckMultiSelect for exam planning names its trigger by the caller and leaves out the whole collection", () => {
+test("DeckMultiSelect for exam planning names its trigger by the caller", () => {
   const decks = [createCoreDeck({ id: "biology", name: "Biologie", source: "manual" }), createCoreDeck({ id: "cells", name: "Zellen", parentDeckId: "biology", source: "manual" })];
   const markup = renderToStaticMarkup(<DeckMultiSelect decks={decks} selected={new Set(["biology"])} onToggle={() => undefined} triggerLabel="1 Stapel, 12 Karten" />);
   assert.match(markup, /aria-label="Stapel wählen\. Aktuell: 1 Stapel, 12 Karten"/);
   assert.match(markup, />1 Stapel, 12 Karten</);
-  assert.doesNotMatch(markup, /Gesamte Sammlung/);
+  const empty = renderToStaticMarkup(<DeckMultiSelect decks={decks} selected={new Set()} onToggle={() => undefined} triggerLabel="Stapel wählen" />);
+  assert.match(empty, /aria-label="Stapel wählen"/, "an empty choice does not read its placeholder twice");
 });

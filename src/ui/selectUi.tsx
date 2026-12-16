@@ -483,8 +483,7 @@ export function DeckMultiSelect(props: DeckMultiSelectProps) {
   const rows = useMemo(() => createDeckSelectRows(decks), [decks]);
   const parentByDeckId = useMemo(() => new Map(decks.map((deck) => [deck.id, deck.parentDeckId])), [decks]);
   const selected = value === null || value === "all" ? [] : value;
-  const toggledDeckIds = toggles ? props.selected : null;
-  const selectedDeckIds = useMemo<ReadonlySet<string>>(() => toggledDeckIds ?? new Set(value === null || value === "all" ? [] : value), [toggledDeckIds, value]);
+  const selectedDeckIds: ReadonlySet<string> = toggles ? props.selected : new Set(selected);
   const scopeLabel = toggles ? props.triggerLabel : value === "all" ? "Gesamte Sammlung" : selected.length === 1 ? decks.find((deck) => deck.id === selected[0])?.name ?? "Ausgewählter Stapel" : `${selected.length} Stapel ausgewählt`;
   const visibleRows = useMemo(() => filterDeckRows(rows, query), [query, rows]);
   const showSearch = rows.length >= DECK_SEARCH_THRESHOLD;
@@ -509,7 +508,7 @@ export function DeckMultiSelect(props: DeckMultiSelectProps) {
         <button
           type="button"
           role="combobox"
-          aria-label={`${toggles ? "Stapel wählen" : "Stapel filtern"}. Aktuell: ${scopeLabel}`}
+          aria-label={toggles && !selectedDeckIds.size ? "Stapel wählen" : `${toggles ? "Stapel wählen" : "Stapel filtern"}. Aktuell: ${scopeLabel}`}
           aria-expanded={open}
           aria-controls={open ? listboxId : undefined}
           aria-haspopup="listbox"

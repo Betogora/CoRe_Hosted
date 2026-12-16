@@ -4534,7 +4534,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .exam-today-head > h2 { grid-area: title; min-width: 0; }
 .exam-today-count { grid-area: count; display: flex; align-items: baseline; gap: 0.5rem; margin: 0; font: 650 1rem/1.2 var(--core-font-sans); white-space: nowrap; }
 .exam-today-count-number { font: 750 2rem/1 var(--core-font-sans); letter-spacing: -0.04em; }
-.exam-today-head .exam-today-start { grid-area: start; min-height: 2.75rem; margin-top: 0; }
+.exam-today-head .exam-today-start { grid-area: start; margin-top: 0; }
 @container (min-width: 36rem) {
   .dashboard-poster.exam-today-head { grid-template-columns: minmax(0, 1fr) auto minmax(14rem, 20rem); grid-template-areas: "title count start"; }
 }

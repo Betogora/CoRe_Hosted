@@ -120,6 +120,8 @@ test("Stapelzweige, Suche und individuelle Wochentagszeiten bleiben beim Speiche
   const menu = page.locator('[data-deck-select-content="true"]');
   const root = menu.getByRole("option").first(), heart = menu.getByRole("option", { name: /Herz und Kreislauf$/ });
   await picker.click();
+  await expect(menu.getByRole("option", { name: "Gesamte Sammlung" }), "der Planer kennt keine gesamte Sammlung").toHaveCount(0);
+  await expect(root.locator('.core-checkbox[aria-hidden="true"]')).toHaveCount(1);
   await menu.getByRole("textbox", { name: "Stapel suchen" }).fill("Herz");
   await heart.click();
   await expect(heart).toHaveAttribute("aria-selected", "true");

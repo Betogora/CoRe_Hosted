@@ -76,7 +76,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
   const minStudyStart = initialPlan?.studyStartDate && initialPlan.studyStartDate < today ? initialPlan.studyStartDate : today;
   const validBasics = Boolean(plan.name.trim() && plan.examDate > today && plan.examDate <= shiftExamDay(today, 365) && studyStartDate >= minStudyStart && studyStartDate < plan.examDate);
   const valid = validBasics && selected.size > 0;
-  const canAdvance = step === 0 ? validBasics : step === 1 ? plan.deckIds.length > 0 : true;
+  const canAdvance = step === 0 ? validBasics : step === 1 ? selected.size > 0 : true;
   const candidate = { ...plan, status: "active" as const, name: plan.name.trim() || "Neue Prüfung" };
   const plannedExams = (embedded || step >= 2) && valid ? exams.some((exam) => exam.id === plan.id) ? exams.map((exam) => exam.id === plan.id ? candidate : exam) : [...exams, candidate] : [];
   const { forecast, current, busy, error } = useExamForecast({ decks, exams: plannedExams, capacity, preferences, timeZone, now, onLoadPlanningData, delayMs: 250 });
@@ -114,7 +114,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
     <fieldset ref={inspector} disabled={saving} className={embedded ? "grid min-w-0 gap-5" : "core-surface-raised grid min-w-0 gap-6 rounded-panel p-5 sm:p-6"} data-testid="exam-plan-inspector">
       {!embedded ? <h2 ref={heading} tabIndex={-1} className="sr-only scroll-mt-24">{STEPS[step]}</h2> : null}
       {embedded || step === 0 ? <div className="grid min-w-0 gap-5">
-        <div className={"grid min-w-0 gap-5 lg:grid-cols-2"}>
+        <div className="grid min-w-0 gap-5 lg:grid-cols-2">
         <div className={FIELD_GROUP}><label htmlFor={`${plan.id}-name`} className="core-field-label">Name</label><div className="flex min-w-0 items-center gap-3"><ColorPicker value={plan.color ?? "#6f7e9e"} ariaLabel="Prüfungsfarbe auswählen" onValueCommit={(color) => patch({ color, colorIndex: undefined })} /><input id={`${plan.id}-name`} autoComplete="off" aria-invalid={showErrors && !plan.name.trim()} aria-describedby={showErrors && !plan.name.trim() ? `${plan.id}-name-error` : undefined} placeholder="Zum Beispiel Anatomie" className="core-field" maxLength={120} value={plan.name} onChange={(event) => patch({ name: event.target.value })} /></div>
           {showErrors && !plan.name.trim() ? <p id={`${plan.id}-name-error`} role="alert" className="core-field-error">Bitte gib der Prüfung einen Namen.</p> : null}</div>
         <div className="grid min-w-0 gap-5 sm:grid-cols-2">
@@ -125,7 +125,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
         {showErrors && (plan.examDate <= today || plan.examDate > shiftExamDay(today, 365)) ? <p role="alert" className="core-field-error">Wähle einen zukünftigen Termin innerhalb der nächsten 365 Tage.</p> : null}
         <fieldset className="grid min-w-0 gap-3" aria-describedby={`${plan.id}-goal-hint`}>
           <legend className="mb-3 core-field-label">Ziel</legend>
-          <div className={"grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-4"}>{EXAM_GOALS.map(({ retention, label }) => <label key={retention} className={`flex min-h-12 min-w-0 cursor-pointer items-center justify-between gap-3 rounded-control border px-4 py-2 core-body text-core-text ${plan.desiredRetention === retention ? "border-core-action bg-core-info-soft" : "border-core-border bg-core-surface"}`}>
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">{EXAM_GOALS.map(({ retention, label }) => <label key={retention} className={`flex min-h-12 min-w-0 cursor-pointer items-center justify-between gap-3 rounded-control border px-4 py-2 core-body text-core-text ${plan.desiredRetention === retention ? "border-core-action bg-core-info-soft" : "border-core-border bg-core-surface"}`}>
             <span className="min-w-0 break-words">{label}</span><CoreRadio name={`${plan.id}-goal`} value={retention} checked={plan.desiredRetention === retention} onCheckedChange={() => patch({ desiredRetention: retention })} />
           </label>)}</div>
           <p id={`${plan.id}-goal-hint`} className={HINT}>Ein höheres Ziel plant häufigere Wiederholungen ein.</p>
@@ -133,7 +133,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
       </div> : null}
       {embedded || step === 1 ? <details className="group min-w-0" open={embedded ? (showErrors && !selected.size) || undefined : true}>
         {embedded ? <Summary>Lernstoff · {formatExamCount(selected.size, "Stapel", "Stapel")}</Summary> : <summary className="hidden" />}<div className="grid min-w-0 gap-4">
-        <div className={"grid min-w-0 items-start gap-5 lg:grid-cols-2"}>
+        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2">
         <div className={FIELD_GROUP} data-testid="exam-deck-selection"><span className="core-field-label">Stapel</span><DeckMultiSelect decks={decks} selected={selected} onToggle={toggleDeck} triggerLabel={selected.size ? `${formatExamCount(selected.size, "Stapel", "Stapel")}, ${formatExamCount(selectedCards, "Karte", "Karten")}` : "Stapel wählen"} />
           {showErrors && !selected.size ? <p role="alert" className="core-field-error">Wähle mindestens einen Stapel.</p> : null}
           {selectionError ? <StatusMessage tone="error">{selectionError}</StatusMessage> : null}</div>
@@ -195,7 +195,6 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
     const weeklyMinutes = time.weekdays.reduce((sum, on, index) => sum + (on ? time.weeklyMinutes?.[index] ?? time.dailyMinutes : 0), 0);
     const facts = [["Lernstart", formatExamDate(studyStartDate)], ["Lernstoff", selected.size ? `${formatExamCount(selected.size, "Stapel", "Stapel")} · ${formatExamCount(selectedCards, "Karte", "Karten")}` : "Noch auswählen"], ...(step > 0 ? [["Letzte neue Karten", formatExamDate(getExamLastNewDate(plan))]] : []), ...(step >= 2 ? [["Lernzeit pro Woche", formatExamMinutes(weeklyMinutes)]] : [])];
     const index = exams.findIndex((exam) => exam.id === plan.id);
-    // A new exam takes its colour once its name and date are set; until then the box stays neutral.
     const colored = Boolean(initialPlan) || step > 0;
     return <aside className="dashboard-poster exam-setup-poster" aria-label="Deine Prüfung" data-testid="exam-setup-context" data-neutral={colored ? undefined : ""} style={colored ? { "--bg": examColor(index < 0 ? exams.length : index, plan), "--fg": examTextColor(plan) } as React.CSSProperties : undefined}>
       <div className="exam-setup-poster-title"><h3 className="exam-poster-eyebrow">{plan.name.trim() || "Neue Prüfung"}</h3><span className="exam-poster-date">{formatExamDate(plan.examDate)}</span></div>
