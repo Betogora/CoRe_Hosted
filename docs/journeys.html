@@ -2283,9 +2283,6 @@ video {
 .w-\[min\(17rem\2c calc\(100vw-1\.5rem\)\)\] {
   width: min(17rem, calc(100vw - 1.5rem));
 }
-.w-\[min\(24rem\2c calc\(100vw-2rem\)\)\] {
-  width: min(24rem, calc(100vw - 2rem));
-}
 .w-\[min\(42rem\2c calc\(100dvw-2rem\)\)\] {
   width: min(42rem, calc(100dvw - 2rem));
 }
@@ -6352,8 +6349,14 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-side-panel[data-open] { transform: none; visibility: visible; transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
   .core-study-side-grip { flex: none; width: 2.5rem; height: 0.25rem; margin: 0.5rem auto 0; border-radius: var(--core-radius-round); background: var(--core-border); }
   .core-study-side-resize { display: none; }
-  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
+  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
 }
+
+.core-study-side-heading { display: none; }
+.core-study-side-heading:not(:empty) { display: block; min-width: 0; flex: 1 1 0; }
+.core-study-side-head:has(.core-study-side-heading:not(:empty)) .core-study-side-head-title[aria-hidden] { display: none; }
+.core-study-side-head:has(.core-study-side-heading:not(:empty)) h2.core-study-side-head-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.core-study-side-content { container-type: size; }
 
 @media (min-width: 64rem) {
   .core-study-mode[data-study-side] {
@@ -6368,8 +6371,9 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
   .core-study-mode[data-study-side] .core-study-ai-entry { right: calc(var(--core-study-side-width, 0px) + 2rem); }
 
-  .core-study-side-grip, .core-study-side-head-title { display: none; }
-  .core-study-side-head { justify-content: flex-end; padding: 2rem var(--core-space-lg) 0; border-bottom: 0; }
+  .core-study-side-grip, .core-study-side-head-title[aria-hidden] { display: none; }
+  .core-study-side-head { padding: 2rem var(--core-space-xl) 0; border-bottom: 0; }
+  .core-study-side-head-title { flex: 1 1 0; text-align: left; }
 
   .core-study-side-panel {
     position: fixed;
@@ -6975,7 +6979,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 /* The side panel is the sheet: the page fills it without a frame of its own. */
 .core-summary-document-editor[data-compact] .core-summary-tools::before { background: var(--core-surface); }
 .core-summary-document-editor[data-compact] .core-summary-sheet { width: 100%; border: 0; border-radius: initial; background: transparent; }
-.core-summary-document-editor[data-compact] .core-summary-sheet .rich-text-field { min-height: calc(100dvh - 8.25rem); padding: 0; border-radius: initial; }
+.core-summary-document-editor[data-compact] .core-summary-sheet .rich-text-field { min-height: calc(100cqh - 5rem); padding: 0; border-radius: initial; }
 .core-summary-drawing-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .core-summary-drawing-layer:not([data-tool="text"]) { pointer-events: auto; touch-action: none; cursor: crosshair; }
 .core-summary-drawing-layer[data-tool="eraser"] { cursor: cell; }
@@ -7053,7 +7057,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .exam-page-deck { display: flex; align-items: center; gap: 0.5rem; min-width: 0; color: var(--core-text); font-weight: 600; overflow-wrap: anywhere; }
 .exam-setup-sheet > .exam-setup-poster { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title facts" "days facts"; align-items: end; gap: 0.5rem 2.5rem; padding: 1.5rem; border-radius: var(--core-radius-panel) var(--core-radius-panel) 0 0; }
 .exam-setup-sheet > div > fieldset { border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
-.exam-setup-poster[data-neutral] { --bg: var(--core-surface-muted); --fg: var(--core-text); }
+.exam-setup-poster[data-neutral] { --bg: color-mix(in srgb, var(--core-text) 18%, var(--core-surface)); --fg: var(--core-text); }
 .exam-setup-poster-title { grid-area: title; align-self: start; display: grid; gap: 0.125rem; min-width: 0; }
 .exam-setup-poster-title .exam-poster-date { margin-left: 0; opacity: 0.78; }
 .exam-setup-poster-days { grid-area: days; display: grid; gap: 0.25rem; margin: 0; padding-top: 1rem; }
@@ -7067,13 +7071,16 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .exam-calendar-head :focus-visible { outline-color: var(--core-text-on-accent) !important; }
 .exam-calendar-head .core-exam-filter[aria-pressed="false"] .core-tag { --core-tag-text: color-mix(in srgb, var(--core-text-on-accent) 78%, transparent); box-shadow: inset 0 0 0 var(--core-border-width) color-mix(in srgb, var(--core-text-on-accent) 45%, transparent); }
 @media (min-width: 640px) { .exam-calendar-head { margin: -1.25rem -1.25rem 0; padding: 0.875rem 1.25rem; } }
-.dashboard-poster.exam-today-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title count" "start start"; align-items: center; gap: 0.75rem 1.5rem; padding: 0.75rem 1.25rem; border-radius: initial; }
+.dashboard-poster.exam-today-head { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "count" "start"; align-items: center; gap: 0.5rem 1.5rem; padding: 1rem 1.25rem; border-radius: initial; }
 .exam-today-head > h2 { grid-area: title; min-width: 0; }
-.exam-today-count { grid-area: count; display: flex; align-items: baseline; gap: 0.5rem; margin: 0; font: 650 1rem/1.2 var(--core-font-sans); white-space: nowrap; }
-.exam-today-count-number { font: 750 2rem/1 var(--core-font-sans); letter-spacing: -0.04em; }
+.exam-today-count { grid-area: count; display: flex; align-items: baseline; gap: 0.5rem; margin: 0; font: 650 1.125rem/1.2 var(--core-font-sans); white-space: nowrap; }
+.exam-today-count-number { font: 750 2.75rem/0.9 var(--core-font-sans); letter-spacing: -0.05em; }
 .exam-today-head .exam-today-start { grid-area: start; margin-top: 0; }
-@container (min-width: 36rem) {
-  .dashboard-poster.exam-today-head { grid-template-columns: minmax(0, 1fr) auto minmax(14rem, 20rem); grid-template-areas: "title count start"; }
+@container (min-width: 30rem) {
+  .dashboard-poster.exam-today-head { grid-template-columns: auto minmax(14rem, 20rem); grid-template-areas: "title title" "count start"; justify-content: space-between; }
+}
+@container (min-width: 52rem) {
+  .dashboard-poster.exam-today-head { grid-template-columns: minmax(0, 1fr) auto minmax(14rem, 20rem); grid-template-areas: "title count start"; justify-content: normal; padding-block: 0.75rem; }
 }
 @media (max-width: 999px) {
   .exam-poster-grid { grid-template-columns: minmax(0, 1fr); }
@@ -7380,15 +7387,14 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 @media (min-width: 640px) and (max-width: 999px) {
   .dashboard-widget-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* Only tiles with a fixed height can size year cells from it; 4.5rem covers the month row, row gaps, padding and the horizontal scrollbar. */
+.dashboard-widget :has(> [data-heatmap-period="year"]) { padding-bottom: 0.25rem; }
+/* Only tiles with a fixed height can size year cells from it; 3.5rem covers the month row, seven 3px row gaps, the padding and the horizontal scrollbar. */
 @media (min-width: 640px) {
   .dashboard-widget .core-study-heatmap-view:has([data-heatmap-period="year"]) { container-type: size; overflow-y: hidden; }
-  .dashboard-widget [data-heatmap-period="year"] { --core-heatmap-year-cell: clamp(10px, calc((100cqh - 4.5rem) / 7), 2rem); }
-  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-weekday { height: var(--core-heatmap-year-cell); min-height: 0; line-height: 1; }
-}
-/* Below 156px the cells drop under 12px, smaller than the label text: only every second weekday keeps its label. */
-@container (max-height: 156px) {
-  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-weekday[data-alternate-weekday] { visibility: hidden; }
+  .dashboard-widget [data-heatmap-period="year"] { --core-heatmap-year-cell: clamp(12px, calc((100cqh - 3.5rem) / 7), 2rem); gap: 3px; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-month { height: 1rem; line-height: 1rem; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-weekday { height: var(--core-heatmap-year-cell); min-height: 0; font-size: 0.625rem; line-height: 1; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-year-cell { border-radius: 3px; }
 }
 @media (max-width: 639px) {
   .dashboard-modules .core-page-header-with-action { flex-wrap: nowrap; align-items: flex-end; }

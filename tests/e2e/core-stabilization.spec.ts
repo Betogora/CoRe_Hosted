@@ -122,9 +122,10 @@ async function expectYearCells(grid: Locator) {
       weekdayLabelsSticky: weekdayLabel ? window.getComputedStyle(weekdayLabel).position === "sticky" : false,
     };
   });
-  expect(layout).toMatchObject({ cellRadius: "6px", weekdayLabelsSticky: true, allRowsVisible: true });
+  expect(layout).toMatchObject({ weekdayLabelsSticky: true, allRowsVisible: true });
   expect(layout.cellHeight).toBeCloseTo(layout.cellWidth, 1);
-  expect(layout.cellWidth).toBeGreaterThanOrEqual(10);
+  expect(layout.cellWidth).toBeGreaterThanOrEqual(12);
+  expect(Number.parseFloat(layout.cellRadius)).toBeLessThanOrEqual(layout.cellWidth / 3);
   expect(layout.cellWidth).toBeLessThanOrEqual(32);
   expect(layout.todayShadow).not.toBe("none");
 }

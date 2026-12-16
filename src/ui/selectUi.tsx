@@ -532,7 +532,7 @@ export function DeckMultiSelect(props: DeckMultiSelectProps) {
         multiple
         query={query}
         showSearch={showSearch}
-        widthClassName="w-[min(24rem,calc(100vw-2rem))]"
+        widthClassName="w-[max(var(--radix-popover-trigger-width),24rem)] max-w-[calc(100vw-2rem)]"
         onQueryChange={setQuery}
       >
         {toggles ? null : <>

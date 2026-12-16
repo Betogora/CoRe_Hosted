@@ -26,7 +26,8 @@ interface StudySidePanelProps {
   id: string;
   open: boolean;
   onClose: () => void;
-  renderContent: () => React.ReactNode;
+  /** `headingSlot` is null on the first render; until it exists the content keeps its heading in place. */
+  renderContent: (headingSlot: HTMLElement | null) => React.ReactNode;
   /** Width in px the open panel takes from the session, 0 while it is closed. */
   onWidthChange: (width: number) => void;
 }
@@ -35,6 +36,7 @@ interface StudySidePanelProps {
 export function StudySidePanel({ id, open, onClose, renderContent, onWidthChange }: StudySidePanelProps) {
   const [mounted, setMounted] = React.useState(open);
   const [width, setWidth] = React.useState(() => clampWidth(viewportWidth() / 3));
+  const [headingSlot, setHeadingSlot] = React.useState<HTMLDivElement | null>(null);
   const sheet = React.useSyncExternalStore(subscribeSheetQuery, () => window.matchMedia(SHEET_QUERY).matches, () => false);
   const { dialogRef, initialFocusRef } = useModalDialog({ open: open && sheet, onClose, stopEscapePropagation: true });
 
@@ -94,6 +96,7 @@ export function StudySidePanel({ id, open, onClose, renderContent, onWidthChange
         <header className="core-study-side-head core-dialog-header justify-between pl-[var(--core-dialog-corner-inset)]">
           <span className="core-study-side-head-title size-button" aria-hidden="true" />
           <h2 className="core-study-side-head-title core-heading-2 text-center text-core-text">Zusammenfassung</h2>
+          <div ref={setHeadingSlot} className="core-study-side-heading" />
           <CloseButton ref={initialFocusRef} label="Zusammenfassung schließen" onClick={close} />
         </header>
         <div
@@ -110,7 +113,7 @@ export function StudySidePanel({ id, open, onClose, renderContent, onWidthChange
         {mounted ? (
           <div className="core-study-side-content">
             <React.Suspense fallback={<StatusMessage tone="info" announce="polite">Wird geladen …</StatusMessage>}>
-              {renderContent()}
+              {renderContent(headingSlot)}
             </React.Suspense>
           </div>
         ) : null}

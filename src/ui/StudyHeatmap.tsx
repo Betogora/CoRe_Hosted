@@ -262,7 +262,7 @@ function YearHeatmap({
         {window.monthLabels.map((label, index) => (
           <span
             key={`${label}-${index}`}
-            className="h-5 whitespace-nowrap text-left core-caption font-medium text-core-muted"
+            className="core-heatmap-month h-5 whitespace-nowrap text-left core-caption font-medium text-core-muted"
             data-month-label={label || undefined}
           >
             {label}
@@ -270,7 +270,7 @@ function YearHeatmap({
         ))}
         {window.weekdayLabels.map((label, dayIndex) => (
           <React.Fragment key={label}>
-            <span data-alternate-weekday={dayIndex % 2 === 1 || undefined} className="core-heatmap-weekday sticky left-0 z-[1] flex min-h-4 items-center bg-core-surface core-caption font-medium text-core-muted">{label}</span>
+            <span className="core-heatmap-weekday sticky left-0 z-[1] flex min-h-4 items-center bg-core-surface core-caption font-medium text-core-muted">{label}</span>
             {window.weeks.map((week) => {
               const day = week[dayIndex];
               return (

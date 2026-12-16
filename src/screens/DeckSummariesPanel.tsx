@@ -1,5 +1,5 @@
 import React from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Check, ChevronLeft, ChevronRight, Layers, Paperclip, PenLine, Save, Search, Sparkles, Trash2, X } from "lucide-react";
 import type { SummaryGenerationInput, SummaryGenerationResult } from "../aiLearningSummary.ts";
@@ -31,6 +31,8 @@ interface DeckSummariesPanelProps {
   onDraftStateChange: (guard: CardDraftGuard | null) => void;
   /** Narrow side panel: no AI creation, a blank page while the deck has no summary, and a slim editor. */
   compact?: boolean;
+  /** Where the compact editor puts its heading instead of above the editor. */
+  headingSlot?: HTMLElement | null;
 }
 
 function SummaryExcerpt({ text }: { text: string }) {
@@ -43,7 +45,7 @@ function SummaryExcerpt({ text }: { text: string }) {
   return <div ref={ref} data-clipped={clipped || undefined} className="core-summary-excerpt mt-4 core-body text-core-secondary" aria-hidden="true">{text}</div>;
 }
 
-export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGenerateSummary, onDraftStateChange, compact = false }: DeckSummariesPanelProps) {
+export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGenerateSummary, onDraftStateChange, compact = false, headingSlot = null }: DeckSummariesPanelProps) {
   const account = React.useMemo(() => ({ userId, cloud }), [userId, cloud]);
   const [unsynced, setUnsynced] = React.useState<ReadonlySet<string>>(new Set()), [notice, setNotice] = React.useState("");
   const [summaries, setSummaries] = React.useState<LearningSummary[]>([]);
@@ -76,6 +78,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
   const attachRef = React.useRef<HTMLButtonElement>(null);
   const triggerFocusRef = React.useRef(false);
   const panelRef = React.useRef<HTMLElement>(null);
+  const inHeadingSlot = (heading: React.ReactNode) => headingSlot ? createPortal(heading, headingSlot) : heading;
   const fieldId = React.useId();
   const toast = useToast();
   const defaultTitle = deck.name.trim().slice(0, 120) || "Zusammenfassung";
@@ -247,12 +250,12 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
           {!shown.length ? <StatusMessage tone="info">Keine passende Zusammenfassung gefunden.</StatusMessage> : null}
         </> : null}
     </> : draft && compact ? <>
-      <div className="core-summary-compact-heading">
+      {inHeadingSlot(<div className="core-summary-compact-heading">
         <CoreTooltip label="Alle Zusammenfassungen"><IconButton variant="ghost" icon={ChevronLeft} label="Alle Zusammenfassungen" disabled={busy} onClick={() => request(backToList)}/></CoreTooltip>
         <h3 className="core-summary-compact-title">{draft.title}</h3>
         {unsynced.has(draft.id) ? <CoreTag tone="warning">Nicht synchronisiert</CoreTag> : null}
         <CoreTooltip label={dirty ? "Speichern" : "Gespeichert"}><IconButton variant="ghost" icon={dirty ? Save : Check} label={dirty ? "Speichern" : "Gespeichert"} disabled={busy || !dirty} onClick={() => void persist()}/></CoreTooltip>
-      </div>
+      </div>)}
       {error ? <StatusMessage tone="error" announce="assertive">{error}</StatusMessage> : null}
       {notice ? <StatusMessage tone="info" announce="polite">{notice}</StatusMessage> : null}
       <SummaryDocumentEditor key={draft.id} value={draft} onChange={setDraft} busy={busy} compact/>

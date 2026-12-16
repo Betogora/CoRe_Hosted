@@ -77,7 +77,7 @@ export interface StudyModeProps extends Partial<Pick<GlobalSchedulerPreferences,
   onAskCardHelp: AskCardHelp;
   sessionPlan?: { progress: DailyReviewProgressSummary; initialCardCount: number };
   /** Absent where the session has no own deck, e.g. an exam unit; `reveal` opens the panel. */
-  renderSidePanel?: (reveal: () => void) => React.ReactNode;
+  renderSidePanel?: (reveal: () => void, headingSlot: HTMLElement | null) => React.ReactNode;
   bufferSize?: number;
   hasMoreCards?: boolean;
   onLoadMoreCards?: () => Promise<{
@@ -774,6 +774,6 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
       }}
     />
     <ShortcutsDialog open={showShortcuts} groups={STUDY_SHORTCUTS} onClose={() => setShowShortcuts(false)} restoreFocus={() => cardContentRef.current?.focus({ preventScroll: true })} />
-    {renderSidePanel ? <StudySidePanel id={sidePanelId} open={showSidePanel} onClose={closeSidePanel} renderContent={() => renderSidePanel(revealSidePanel)} onWidthChange={setSideWidth} /> : null}</>
+    {renderSidePanel ? <StudySidePanel id={sidePanelId} open={showSidePanel} onClose={closeSidePanel} renderContent={(headingSlot) => renderSidePanel(revealSidePanel, headingSlot)} onWidthChange={setSideWidth} /> : null}</>
   );
 }
