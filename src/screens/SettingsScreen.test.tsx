@@ -9,7 +9,7 @@ import { bindFieldTimingsAccount, finishFieldTiming, startFieldTiming } from "..
 import { WorkspaceStoreContext } from "../useWorkspaceStore.ts";
 import { createWorkspaceStore } from "../workspaceStore.ts";
 import { SettingsScreen } from "./SettingsScreen.tsx";
-import { createConflictImpactPreview } from "./SyncConflictPanel.tsx";
+import { createConflictImpactPreview, groupConflicts } from "./SyncConflictPanel.tsx";
 
 type GeneralSection = React.ComponentProps<typeof SettingsScreen>["section"];
 
@@ -27,7 +27,7 @@ function renderSettings(section: GeneralSection = "konto", sync: { syncStatus: S
       onDraftStateChange={() => undefined}
       onSyncNow={async () => undefined}
       onListConflicts={async () => []}
-      onResolveConflict={async () => undefined}
+      onResolveConflicts={async () => undefined}
       onSignOut={async () => undefined}
       onNavigate={() => createViewRoute("uebersicht")}
     /></WorkspaceStoreContext.Provider>,
@@ -127,6 +127,27 @@ test("conflict previews count only the selected direction", () => {
   assert.deepEqual(cloud.conflictIds, ["deck-add", "card-update", "variant-delete"]);
 });
 
+test("conflicts group by kind and deletion, and a group's preview leaves the other conflicts out", () => {
+  const conflicts = [
+    { id: "card-update", status: "open", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 2 },
+    { id: "card-deleted", status: "open", entityTable: "cards", localPresent: false, remotePresent: true, remoteRevision: 3 },
+    { id: "template", status: "open", entityTable: "note_type_sources", localPresent: true, remotePresent: true, remoteRevision: 1 },
+    { id: "deck-deleted", status: "open", entityTable: "decks", localPresent: true, remotePresent: false, remoteRevision: null },
+    { id: "ignored", status: "ignored", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 1 },
+  ];
+
+  const groups = groupConflicts(conflicts);
+  assert.deepEqual(groups.map((group) => [group.key, group.conflicts.map((item) => item.id)]), [
+    ["decks:deleted", ["deck-deleted"]],
+    ["content:changed", ["template"]],
+    ["cards:changed", ["card-update"]],
+    ["cards:deleted", ["card-deleted"]],
+  ]);
+  const deletedCards = createConflictImpactPreview(groups[3].conflicts, "cloud");
+  assert.deepEqual(deletedCards.conflictIds, ["card-deleted"]);
+  assert.deepEqual(Object.keys(deletedCards.counts), ["cards"]);
+});
+
 test("the sync state is one tag that keeps the last successful sync while changes are pending", () => {
   const state = (html: string) => html.match(/data-testid="settings-sync-state"[^>]*>([^<]*)</)?.[1] ?? "";
   assert.match(state(renderSettings("daten", { syncStatus: { status: "pending", message: "", pendingCount: 3 }, lastSyncedAt: "2026-10-12T08:30:00.000Z" })), /^3 ausstehend, zuletzt 12\.10\., \d\d:30$/);
@@ -143,7 +164,7 @@ test("the device storage shows its usage and marks only storage the browser may 
     const store = createWorkspaceStore();
     store.set({ storageStatus: supported ? { supported, persisted, usage: 1024 * 1024, quota: 1024 * 1024 * 1024 } : { supported, persisted, usage: null, quota: null } });
     return renderToStaticMarkup(
-      <WorkspaceStoreContext.Provider value={store}><SettingsScreen section="daten" profile={createCoreRepository().getState().profile} onSaveSettings={() => null} onDraftStateChange={() => undefined} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflict={async () => undefined} onSignOut={async () => undefined} onNavigate={() => createViewRoute("uebersicht")} /></WorkspaceStoreContext.Provider>,
+      <WorkspaceStoreContext.Provider value={store}><SettingsScreen section="daten" profile={createCoreRepository().getState().profile} onSaveSettings={() => null} onDraftStateChange={() => undefined} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflicts={async () => undefined} onSignOut={async () => undefined} onNavigate={() => createViewRoute("uebersicht")} /></WorkspaceStoreContext.Provider>,
     );
   };
   assert.match(render(true), /data-testid="workspace-storage-status"[\s\S]*?<span class="core-settings-row-value">[^<]+ von [^<]+<\/span>/);

@@ -125,8 +125,8 @@ test("zwei Geräte schützen Entity-Revisionen, Offline-Reviews und Soft-Deletes
   assert.equal((await readDeckRow(clientA, userId, deck.id)).name, "Neuer Inhalt von Gerät B");
   const deckConflict = (await listAccountSyncConflicts(clientA)).find((conflict: { entityId?: string }) => conflict.entityId === deck.id);
   assert.ok(deckConflict);
-  const resolved = await engineA.resolveConflict(deckConflict.id, { action: "keep-remote" });
-  assert.equal(resolved.conflict.status, "resolved");
+  const resolved = await engineA.resolveConflicts([deckConflict.id], { action: "keep-remote" });
+  assert.equal(resolved.resolved[0].status, "resolved");
 
   let online = false;
   const offlineEngine = createDevice(clientA, userId, stableId("device_two_offline"), () => online);

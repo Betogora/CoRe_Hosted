@@ -853,16 +853,20 @@ test("@beta-core @hosted-core settings resolve and persist an account-bound sync
     await openNavigationMenuItem(page, "Einstellungen");
     await openSettingsArea(settingsDialog(page), "daten");
     const panel = page.getByTestId("sync-conflict-panel");
-    const conflict = page.getByTestId(`sync-conflict-${conflictId}`);
+    await expect(panel.getByTestId("sync-conflict-count")).toContainText("1 offener Konflikt");
+    await panel.getByRole("button", { name: "Einzeln prüfen", exact: true }).click();
+    const review = page.getByTestId("sync-conflict-review");
+    const conflict = review.getByTestId(`sync-conflict-${conflictId}`);
     await expect(conflict.getByRole("heading", { name: "Lokaler E2E-Stapel" })).toBeVisible();
     await expect(conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Cloud übernehmen" })).toBeVisible();
 
     await conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Später entscheiden" }).click();
-    await expect(panel.getByText("Für später zurückgestellt (1)")).toBeVisible();
+    await expect(review.getByRole("heading", { name: "Für später zurückgestellt (1)" })).toBeVisible();
     await page.reload();
     await expect(settingsDialog(page)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Für später zurückgestellt (1)" })).toBeVisible();
-    await page.getByRole("button", { name: "Wieder aufnehmen" }).click();
+    await expect(panel.getByText("1 für später zurückgestellt")).toBeVisible();
+    await panel.getByRole("button", { name: "Einzeln prüfen", exact: true }).click();
+    await review.getByRole("button", { name: "Lokaler E2E-Stapel: Wieder aufnehmen" }).click();
     await expect(conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Cloud übernehmen" })).toBeVisible();
     await conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Cloud übernehmen" }).click();
     await expect(conflict).toHaveCount(0);

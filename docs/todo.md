@@ -5,85 +5,10 @@ Stand: 2026-12-16
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
 
-Reihenfolge = Priorität. Zuerst kommt die Feedback-Runde, beschrieben als
-Roadmap für einen eigenständig arbeitenden Agenten. Offene Nachweise brauchen
-keinen Code und laufen unabhängig davon; die Release-Voraussetzungen sind vor
-dem ersten externen Release fällig. Der P5-Nachschlag ist der Rest des
-KI-Hillclimbs. Der Community-Modus ist entschieden und noch nicht begonnen.
-„Später“ ist geparkt.
-
-## Feedback-Runde Dezember 2026
-
-Umsetzung der Meldungen aus dem Feedback-Modus vom 5. bis 15. Dezember 2026,
-Stand des Codes `7de5644c`. Die Kürzel in Klammern sind die ersten acht Zeichen
-der Meldungs-ID. Ursachen sind im Code gelesen, nicht im Browser nachgestellt;
-„vermutet“ heißt: zuerst prüfen.
-
-### Arbeitsweise
-
-- **Reihenfolge:** Paket 0 bis 7 nacheinander. Paket 8 beginnt erst, wenn
-  „Löschkonflikte nach Importen“ (unten) erledigt ist; bis dahin endet die
-  Runde mit Paket 7.
-- **Ablage:** Eigener Worktree von `origin/main` mit `npm ci`, nicht der
-  Hauptordner. Je Paket ein Branch und ein Pull Request. Auf `main` landet
-  nichts ohne Freigabe; ist das vorige Paket noch nicht gemergt, zweigt das
-  nächste von dessen Branch ab und nennt ihn als Basis des Pull Requests.
-- **Je Punkt:** Stelle über den genannten Symbolnamen suchen, Ist-Zustand
-  prüfen, kleinste Änderung bauen, Test anpassen oder ergänzen. Gilt eine
-  Angabe hier nicht mehr, zählt der Code; die Abweichung steht im Pull Request.
-- **Je Paket vor dem Pull Request:** betroffene Tests
-  (`npx tsx --test <datei>`), `npm run typecheck`, Demos in
-  `scripts/uiCatalogDemos.tsx`, genannte Specs, danach `npm run docs:build`
-  und `npm run check:docs`; Screenshots nach der [visuellen
-  Pflichtmatrix](test-portfolio.md#visuelle-pflichtmatrix) in Light und Dark;
-  zuletzt `audit-last-change` auf dem fertigen Diff. Browsertests laufen im
-  Pull Request; genannte E2E-Dateien trotzdem im selben Paket anpassen.
-- **Specs:** Nur Regeln ändern, keine Maße und Beschriftungen aufnehmen.
-  `specs.md` hat fast kein freies Budget: Sätze ersetzen statt anhängen.
-- **Grenzen:** Keine Migration, keine neue Abhängigkeit, kein geänderter
-  KI-Prompt, keine zusätzliche Einstellung über die genannten hinaus. Keine
-  Datenbankbefehle gegen Produktion; den Status der Meldungen setzt nur der
-  Auftraggeber.
-- **Bei Unklarheit:** Die einfachere Lösung wählen, die vorhandene Bausteine
-  nutzt, und sie im Pull Request nennen. Anhalten nur, wenn ein Punkt Daten
-  löschen, eine ADR verletzen oder eine Funktion entfernen würde, die hier nicht
-  genannt ist.
-- **Abschluss je Paket:** Der Pull Request entfernt das Paket aus dieser Datei
-  und listet die erledigten Meldungskürzel. Nach dem letzten Paket entfällt der
-  ganze Abschnitt samt dieser Arbeitsweise.
-
-### Paket 8 – Konflikte gebündelt lösen
-
-Beginnt erst nach „Löschkonflikte nach Importen“: Die lange Liste ist nur das
-Symptom.
-
-- [ ] **Zusammenfassung statt langer Liste** (ae13c370): `SyncConflictPanel.tsx`
-      zeigt alle offenen Konflikte untereinander, bei 537 Konflikten rund
-      100.000 px.
-  - Soll in den Einstellungen: Zahl der offenen Konflikte, die vorhandenen
-    beiden Sammelentscheidungen mit ihren Folgen und ein Knopf „Einzeln
-    prüfen“. Ohne Konflikte sieht der Bereich aus wie heute.
-  - Soll beim Einzelnprüfen: eigenes Fenster (`DialogFrame`), nach Art
-    gruppiert (Stapel, Inhalte samt Anki-Vorlagen und -Feldern, Karten,
-    Varianten; gelöscht gegen geändert), je Gruppe eine Sammelentscheidung mit
-    Folgen, höchstens 20 Einträge auf einmal. Zurückgestellte Konflikte stehen
-    dort als eigene Gruppe.
-  - Weg: `resolveAll` und `createConflictImpactPreview` für eine Teilmenge
-    nutzbar machen, nicht kopieren. Die Prüfung, ob sich der Cloud-Stand seit der
-    Vorschau geändert hat, gilt auch je Gruppe.
-  - Fokus: `decide` springt nach jeder Entscheidung auf „Neu laden“ im
-    Einstellungsbereich. Im Fenster stattdessen auf den nächsten Eintrag oder die
-    Gruppenüberschrift.
-  - Vermutet: Eine Sammelentscheidung lädt nach jedem einzelnen Konflikt alle neu
-    (`syncEngine.ts`). Mit 500 Konflikten messen und gegebenenfalls erst am Ende
-    neu laden.
-  - Tests: Vorschau und Entscheidung für eine Teilmenge lassen andere Konflikte
-    unberührt; 500 Konflikte erzeugen keine 500 Einträge; Konflikttests in
-    `core-stabilization.spec.ts`.
-- **Specs:** keine Änderung; die Folgen beider Richtungen bleiben vor jeder
-  Entscheidung sichtbar.
-- **Fertig, wenn** sich 500 gleichartige Konflikte mit einer geprüften
-  Entscheidung lösen lassen.
+Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code; die
+Release-Voraussetzungen sind vor dem ersten externen Release fällig. Der
+P5-Nachschlag ist der Rest des KI-Hillclimbs. Der Community-Modus ist
+entschieden und noch nicht begonnen. „Später“ ist geparkt.
 
 ## Offene Nachweise
 
@@ -157,8 +82,7 @@ neuen Code.
       als gelöscht stehen. Ein erneuter Import scheidet aus, er vergibt neue
       IDs; ob die Umstellung vom 2026-12-15 (P7) den Fall behebt, ist ungeprüft.
       Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
-      verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte;
-      danach die gebündelte Konfliktansicht (Paket 8 der Feedback-Runde).
+      verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.
 - [ ] **Varianten für importierte reife Karten (Meldung f3b201d6):** Eine
       Variante wird heute erst nach einer Antwort in CoRe angefordert
       (`needsNextVariant` in `useStudySession.ts`), reife Importkarten

@@ -9,4 +9,5 @@ export const CATALOG_SPECS = [
   "mindmaps",
   "note-presentation",
   "quiz",
+  "sync-conflicts",
 ];

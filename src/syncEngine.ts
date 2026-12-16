@@ -684,16 +684,21 @@ export function createSyncEngine({
 
     listConflicts: (options: { refreshRemote?: boolean } = {}) => refreshConflicts(options),
 
-    async resolveConflict(conflictId: string, decision: Record<string, unknown>) {
+    /** Applies one decision to each conflict in turn and reloads the open conflicts once, after the last one. */
+    async resolveConflicts(conflictIds: string[], decision: Record<string, unknown>) {
       if (!adapter.resolveConflict) throw new Error("Dieser Sync-Adapter kann Konflikte nicht auflösen.");
       emitStatus(createSyncSavingStatus());
       const resolvedAt = now();
-      const repositoryResult = await adapter.resolveConflict(conflictId, decision, {
-        deviceId: syncDevice.id,
-        resolvedAt,
-      });
-      if (persistConflictResolution) await persistConflictResolution(repositoryResult, decision);
-      else if (repositoryResult?.resolvedPage) await persistResolvedPage?.(repositoryResult.resolvedPage);
+      const resolved = [];
+      for (const conflictId of conflictIds) {
+        const repositoryResult = await adapter.resolveConflict(conflictId, decision, {
+          deviceId: syncDevice.id,
+          resolvedAt,
+        });
+        if (persistConflictResolution) await persistConflictResolution(repositoryResult, decision);
+        else if (repositoryResult?.resolvedPage) await persistResolvedPage?.(repositoryResult.resolvedPage);
+        resolved.push(repositoryResult?.conflict ?? null);
+      }
 
       const conflicts = await refreshConflicts();
       const syncStatus = conflicts.length > 0
@@ -701,7 +706,7 @@ export function createSyncEngine({
         : createSyncSavedStatus("Konfliktentscheidung synchronisiert.", () => resolvedAt);
       emitStatus(syncStatus);
       return {
-        conflict: repositoryResult?.conflict ?? null,
+        resolved,
         conflicts,
         syncStatus,
       };

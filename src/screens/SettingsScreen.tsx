@@ -26,7 +26,7 @@ export interface SettingsScreenProps {
   onDraftStateChange: (guard: SettingsDraftGuard | null) => void;
   onSyncNow: () => Promise<unknown>;
   onListConflicts: (options?: { refreshRemote?: boolean }) => Promise<unknown[]>;
-  onResolveConflict: (conflictId: string, decision: Record<string, unknown>) => Promise<unknown>;
+  onResolveConflicts: (conflictIds: string[], decision: Record<string, unknown>) => Promise<unknown>;
   onSignOut: () => Promise<void>;
   onNavigate: NavigateToView;
 }
@@ -87,7 +87,7 @@ function describeSyncStatus(syncStatus: SyncStatus, lastSyncedAt: string | null)
   }
 }
 
-export function SettingsScreen({ section, focusConflicts = false, profile, onSaveSettings, onDraftStateChange, onSyncNow, onListConflicts, onResolveConflict, onSignOut, onNavigate }: SettingsScreenProps) {
+export function SettingsScreen({ section, focusConflicts = false, profile, onSaveSettings, onDraftStateChange, onSyncNow, onListConflicts, onResolveConflicts, onSignOut, onNavigate }: SettingsScreenProps) {
   const { syncStatus, lastSyncedAt, storageStatus } = useWorkspaceValue(({ syncStatus, lastSyncedAt, storageStatus }) => ({ syncStatus, lastSyncedAt, storageStatus }));
   const persistedDraft = createGeneralSettingsDraft(profile);
   const persistedDraftKey = JSON.stringify(persistedDraft);
@@ -277,7 +277,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
               </div>
             ) : null}
           </div>
-          <SyncConflictPanel id={sectionIds.conflicts} onListConflicts={onListConflicts} onResolveConflict={onResolveConflict} />
+          <SyncConflictPanel id={sectionIds.conflicts} onListConflicts={onListConflicts} onResolveConflicts={onResolveConflicts} />
         </section>
       ) : null}
 

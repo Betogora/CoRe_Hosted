@@ -675,11 +675,33 @@ test("conflict resolution persists only the resolved entity page", async () => {
     async persistResolvedPage(value: any) { persisted.push(value); },
   });
 
-  const result = await engine.resolveConflict("conflict-1", { action: "keep-local" });
+  const result = await engine.resolveConflicts(["conflict-1"], { action: "keep-local" });
 
   assert.deepEqual(persisted, [page]);
-  assert.equal(result.conflict.id, "conflict-1");
+  assert.equal(result.resolved[0]?.id, "conflict-1");
   assert.equal(result.syncStatus.status, "saved");
+});
+
+test("a bundled decision resolves only the named conflicts and reloads the open ones once", async () => {
+  const open = new Set(Array.from({ length: 500 }, (_, index) => `deleted-${index}`).concat("other"));
+  const decided: string[] = [];
+  let listed = 0;
+  const engine = createTestEngine({
+    adapter: {
+      async resolveConflict(id: string) { decided.push(id); open.delete(id); return { conflict: { id, status: "resolved" } }; },
+      async listConflicts() { listed += 1; return [...open].map((id) => ({ id, status: "open" })); },
+    },
+    outbox: createTestOutbox(),
+    device,
+  });
+
+  const ids = Array.from({ length: 500 }, (_, index) => `deleted-${index}`);
+  const result = await engine.resolveConflicts(ids, { action: "keep-remote" });
+
+  assert.deepEqual(decided, ids);
+  assert.equal(listed, 1);
+  assert.deepEqual(result.conflicts, [{ id: "other", status: "open" }]);
+  assert.equal(result.syncStatus.status, "conflict");
 });
 
 test("lifecycle cleanup prevents reconnect writes", async () => {
