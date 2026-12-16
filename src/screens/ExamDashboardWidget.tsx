@@ -156,11 +156,9 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
   }
   return <SoftPanel className="exam-today-layout grid min-w-0 overflow-hidden p-0" data-testid="dashboard-exam-unit">
     <div className="dashboard-poster exam-today-head" data-tone="navy">
-      <h2 className="exam-poster-eyebrow">Prüfungen · Heute</h2>
-      <div className="exam-today-head-row">
-        <p className="exam-today-count"><span className="exam-today-count-number">{ready ? openCount : "–"}</span><span>{openCount === 1 ? "Aufgabe" : "Aufgaben"}<br />offen</span></p>
-        <button type="button" className="dashboard-poster-action exam-today-start" disabled={startDisabled} aria-busy={starting || undefined} onClick={() => void start(null)}>Heutige Einheit lernen<span className="dashboard-poster-play"><Play size={18} aria-hidden="true" /></span></button>
-      </div>
+      <h2 className="exam-poster-eyebrow">Prüfungen heute</h2>
+      <p className="exam-today-count"><span className="exam-today-count-number">{ready ? openCount : "–"}</span><span>{openCount === 1 ? "Aufgabe" : "Aufgaben"} offen</span></p>
+      <button type="button" className="dashboard-poster-action exam-today-start" disabled={startDisabled} aria-busy={starting || undefined} onClick={() => void start(null)}>Heutige Einheit lernen<span className="dashboard-poster-play"><Play size={18} aria-hidden="true" /></span></button>
     </div>
     <div className="grid min-w-0 gap-4 p-3 min-[360px]:p-4 sm:p-6">
     {onOpen ? <ActionButton variant="secondary" className="justify-self-start" onClick={onOpen}>Lernkalender öffnen</ActionButton> : null}

@@ -1,6 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { matrixThemes, visualOutput } from "./support/visualMatrix.ts";
 import { switchColorScheme } from "./support/navigationMenu.ts";
+
+async function selectFirstDeck(page: Page, editor: Locator) {
+  const picker = editor.getByTestId("exam-deck-selection").getByRole("combobox");
+  await picker.click();
+  await page.locator('[data-deck-select-content="true"]').getByRole("option").first().click();
+  await picker.click();
+}
 
 // Ordinary runs keep phone, desktop and the 200 % layout; visual runs add every matrix and breakpoint size.
 const viewports = visualOutput
@@ -32,7 +39,7 @@ for (const [width, height, scale] of viewports) test.describe(`${width}×${heigh
     await expect(goals.getByRole("radio", { name: "Sehr gute Note", exact: true })).toHaveValue("0.95");
     if (visualOutput) await product.screenshot({ path: info.outputPath("01b-pruefungsziel.png") });
     await editor.getByRole("button", { name: "Weiter zum Lernstoff", exact: true }).click();
-    await editor.getByRole("checkbox").first().check();
+    await selectFirstDeck(page, editor);
     await expect(editor.getByRole("spinbutton", { name: "Puffer vor der Prüfung · Tage", exact: true })).toHaveValue("4");
     if (visualOutput) await product.screenshot({ path: info.outputPath("03-lernstoff.png") });
     await editor.getByText("Themenreihenfolge ändern", { exact: true }).click();
@@ -109,22 +116,25 @@ test("Stapelzweige, Suche und individuelle Wochentagszeiten bleiben beim Speiche
   await editor.getByRole("textbox", { name: "Name", exact: true }).fill("Wochentagsplan");
   await editor.getByRole("radio", { name: "Bestmöglich abschneiden", exact: true }).check();
   await editor.getByRole("button", { name: "Weiter zum Lernstoff", exact: true }).click();
-  const selection = editor.getByTestId("exam-deck-selection");
-  await expect(selection.getByRole("checkbox")).toHaveCount(1);
-  await selection.getByRole("searchbox", { name: "Stapel durchsuchen" }).fill("Herz");
-  await selection.getByRole("checkbox", { name: "Herz und Kreislauf", exact: true }).check();
-  await expect(selection.getByRole("checkbox").first()).not.toBeChecked();
-  expect(await selection.getByRole("checkbox").first().evaluate((input: HTMLInputElement) => input.indeterminate)).toBe(false);
-  await selection.getByRole("button", { name: "Stapelsuche leeren" }).click();
-  await selection.getByRole("checkbox").first().check();
-  await selection.getByRole("searchbox", { name: "Stapel durchsuchen" }).fill("Herz");
-  await selection.getByRole("checkbox", { name: "Herz und Kreislauf", exact: true }).uncheck();
-  await selection.getByRole("button", { name: "Stapelsuche leeren" }).click();
-  await expect(selection.getByRole("checkbox")).toHaveCount(1);
-  await expect(selection.getByRole("checkbox").first()).toBeChecked();
-  expect(await selection.getByRole("checkbox").first().evaluate((input: HTMLInputElement) => input.indeterminate)).toBe(false);
-  await selection.getByRole("button", { name: /Unterstapel ausklappen$/ }).click();
-  await expect(selection.getByRole("checkbox", { name: "Herz und Kreislauf", exact: true })).not.toBeChecked();
+  const picker = editor.getByTestId("exam-deck-selection").getByRole("combobox");
+  const menu = page.locator('[data-deck-select-content="true"]');
+  const root = menu.getByRole("option").first(), heart = menu.getByRole("option", { name: /Herz und Kreislauf$/ });
+  await picker.click();
+  await menu.getByRole("textbox", { name: "Stapel suchen" }).fill("Herz");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-selected", "true");
+  await menu.getByRole("button", { name: "Suche leeren" }).click();
+  await expect(root).toHaveAttribute("aria-selected", "false");
+  await root.click();
+  await expect(heart).toHaveAttribute("aria-selected", "true");
+  await heart.click();
+  await expect(menu, "das Menü bleibt beim Wählen offen").toBeVisible();
+  await expect(heart).toHaveAttribute("aria-selected", "false");
+  await expect(root).toHaveAttribute("aria-selected", "true");
+  await expect(heart.locator('.core-checkbox[aria-hidden="true"]')).toHaveAttribute("data-state", "unchecked");
+  await picker.click();
+  await expect(menu).toBeHidden();
+  await expect(picker).toHaveAccessibleName(/^Stapel wählen\. Aktuell: \d+ Stapel, \d+ Karten$/);
   await expect(editor.getByRole("list", { name: "Themenreihenfolge", exact: true })).toBeHidden();
   await editor.getByRole("button", { name: "Weiter zur Lernzeit", exact: true }).click();
   await editor.getByRole("switch", { name: "Vor neuen Themen Zusammenfassung lesen", exact: true }).check();
@@ -161,8 +171,9 @@ test("Stapelzweige, Suche und individuelle Wochentagszeiten bleiben beim Speiche
   await expect(editor.getByRole("spinbutton", { name: "Samstag · Min.", exact: true })).toHaveValue("0");
   await expect(editor.getByRole("spinbutton", { name: "Sonntag · Min.", exact: true })).toHaveValue("0");
   await editor.getByText(/^Lernstoff ·/).click();
-  await selection.getByRole("button", { name: /Unterstapel ausklappen$/ }).click();
-  await expect(selection.getByRole("checkbox", { name: "Herz und Kreislauf", exact: true })).not.toBeChecked();
+  await picker.click();
+  await expect(heart, "ein abgewählter Unterstapel bleibt nach dem Speichern abgewählt").toHaveAttribute("aria-selected", "false");
+  await expect(root).toHaveAttribute("aria-selected", "true");
 });
 
 
@@ -174,7 +185,7 @@ test("Lernzeit-Eingabewege übernehmen Defaults, aktivieren Tage direkt und erha
   await product.getByRole("button", { name: "Prüfung hinzufügen", exact: true }).click();
   await editor.getByRole("textbox", { name: "Name", exact: true }).fill("Zeitplan");
   await editor.getByRole("button", { name: "Weiter zum Lernstoff", exact: true }).click();
-  await editor.getByRole("checkbox").first().check();
+  await selectFirstDeck(page, editor);
   await editor.getByRole("button", { name: "Weiter zur Lernzeit", exact: true }).click();
   const average = editor.getByRole("button", { name: "Lerntage und durchschnittliche Lernzeit", exact: true });
   const exact = editor.getByRole("button", { name: "Lernzeit je Wochentag festlegen", exact: true });
@@ -235,8 +246,8 @@ test("Weiter und die Schrittleiste markieren fehlende Angaben, führen genau ein
   await step("Lernzeit").click();
   await expect(current).toHaveText(/^\d+Lernstoff$/);
   await expect(editor.getByRole("alert").filter({ hasText: "Wähle mindestens einen Stapel." })).toBeVisible();
-  await expect(editor.getByTestId("exam-deck-selection").getByRole("checkbox").first()).toBeFocused();
-  await editor.getByRole("checkbox").first().check();
+  await expect(editor.getByTestId("exam-deck-selection").getByRole("combobox")).toBeFocused();
+  await selectFirstDeck(page, editor);
   await expect(step("Lernplan")).toBeDisabled();
   await step("Lernzeit").focus();
   await page.keyboard.press("Enter");
@@ -272,7 +283,7 @@ test("Lernstart ist heute vorbelegt und bleibt beim Speichern und Bearbeiten erh
   await expect(editor.getByTestId("exam-setup-context")).toContainText("19. Oktober 2026");
   const steps = editor.getByRole("list", { name: "Schritte der Prüfungsplanung", exact: true });
   await steps.getByRole("button", { name: "Lernstoff", exact: true }).click();
-  await editor.getByRole("checkbox").first().check();
+  await selectFirstDeck(page, editor);
   for (const name of ["Lernzeit", "Lernplan"]) await steps.getByRole("button", { name, exact: true }).click();
   await expect(editor.getByTestId("exam-topic-preview")).toBeVisible();
   await expect(editor.getByTestId("exam-setup-context")).toHaveCount(0);

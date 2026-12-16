@@ -16,6 +16,7 @@ import type { Deck } from "../coreTypes.ts";
 import { buildSortedDeckChildren } from "../deckOrdering.ts";
 import { DECK_DEPTH_INDENT_PX, getVisibleDeckDepth } from "../deckHierarchy.ts";
 import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
+import { CHECKBOX_MARK } from "./formControls.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 
 const SELECT_VALUE_PREFIX = "core-select:";
@@ -55,11 +56,11 @@ export interface DeckSelectProps extends Omit<CoreSelectProps, "options" | "lead
   triggerIcon?: LucideIcon;
 }
 
-export interface DeckMultiSelectProps {
-  decks: readonly Deck[];
-  value: "all" | string[];
-  onValueChange: (value: "all" | string[]) => void;
-}
+export type DeckMultiSelectProps = { decks: readonly Deck[] } & (
+  | { value: "all" | string[]; onValueChange: (value: "all" | string[]) => void }
+  /** Every deck toggles on its own behind a checkbox, subdecks of a chosen deck included; `selected` is the effective selection. */
+  | { selected: ReadonlySet<string>; onToggle: (deckId: string, on: boolean) => void; triggerLabel: string }
+);
 
 interface DeckSelectRow {
   deck: Deck;
@@ -472,26 +473,34 @@ export const DeckSelect = forwardRef<HTMLButtonElement, DeckSelectProps>(functio
   );
 });
 
-export function DeckMultiSelect({ decks, value, onValueChange }: DeckMultiSelectProps) {
+export function DeckMultiSelect(props: DeckMultiSelectProps) {
+  const { decks } = props;
+  const toggles = "onToggle" in props;
+  const value = toggles ? null : props.value;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const listboxId = useId();
   const rows = useMemo(() => createDeckSelectRows(decks), [decks]);
   const parentByDeckId = useMemo(() => new Map(decks.map((deck) => [deck.id, deck.parentDeckId])), [decks]);
-  const selected = value === "all" ? [] : value;
-  const scopeLabel = value === "all" ? "Gesamte Sammlung" : selected.length === 1 ? decks.find((deck) => deck.id === selected[0])?.name ?? "Ausgewählter Stapel" : `${selected.length} Stapel ausgewählt`;
-  const selectedDeckIds = useMemo(() => new Set(value === "all" ? [] : value), [value]);
+  const selected = value === null || value === "all" ? [] : value;
+  const toggledDeckIds = toggles ? props.selected : null;
+  const selectedDeckIds = useMemo<ReadonlySet<string>>(() => toggledDeckIds ?? new Set(value === null || value === "all" ? [] : value), [toggledDeckIds, value]);
+  const scopeLabel = toggles ? props.triggerLabel : value === "all" ? "Gesamte Sammlung" : selected.length === 1 ? decks.find((deck) => deck.id === selected[0])?.name ?? "Ausgewählter Stapel" : `${selected.length} Stapel ausgewählt`;
   const visibleRows = useMemo(() => filterDeckRows(rows, query), [query, rows]);
   const showSearch = rows.length >= DECK_SEARCH_THRESHOLD;
 
   function toggle(deckId: string) {
+    if (toggles) {
+      props.onToggle(deckId, !selectedDeckIds.has(deckId));
+      return;
+    }
     if (hasDeckAncestor(parentByDeckId, deckId, selectedDeckIds)) return;
     if (selectedDeckIds.has(deckId)) {
       const next = selected.filter((id) => id !== deckId);
-      onValueChange(next.length > 0 ? next : "all");
+      props.onValueChange(next.length > 0 ? next : "all");
       return;
     }
-    onValueChange([...selected.filter((id) => !hasDeckAncestor(parentByDeckId, id, deckId)), deckId]);
+    props.onValueChange([...selected.filter((id) => !hasDeckAncestor(parentByDeckId, id, deckId)), deckId]);
   }
 
   return (
@@ -500,7 +509,7 @@ export function DeckMultiSelect({ decks, value, onValueChange }: DeckMultiSelect
         <button
           type="button"
           role="combobox"
-          aria-label={`Stapel filtern. Aktuell: ${scopeLabel}`}
+          aria-label={`${toggles ? "Stapel wählen" : "Stapel filtern"}. Aktuell: ${scopeLabel}`}
           aria-expanded={open}
           aria-controls={open ? listboxId : undefined}
           aria-haspopup="listbox"
@@ -518,7 +527,7 @@ export function DeckMultiSelect({ decks, value, onValueChange }: DeckMultiSelect
       </Popover.Trigger>
 
       <DeckPickerContent
-        align="end"
+        align={toggles ? "start" : "end"}
         empty={visibleRows.length === 0}
         listboxId={listboxId}
         multiple
@@ -527,22 +536,24 @@ export function DeckMultiSelect({ decks, value, onValueChange }: DeckMultiSelect
         widthClassName="w-[min(24rem,calc(100vw-2rem))]"
         onQueryChange={setQuery}
       >
-        <button
-          type="button"
-          role="option"
-          aria-label="Gesamte Sammlung"
-          aria-selected={value === "all"}
-          data-deck-picker-option="true"
-          onClick={() => onValueChange("all")}
-          className={`${DECK_OPTION_CLASS} pl-3`}
-        >
-          <span className="grid size-7 shrink-0 place-items-center"><FolderTree size={18} aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1 truncate">Gesamte Sammlung</span>
-          {value === "all" ? OPTION_CHECK : null}
-        </button>
-        <div aria-hidden="true" className="core-menu-separator" />
+        {toggles ? null : <>
+          <button
+            type="button"
+            role="option"
+            aria-label="Gesamte Sammlung"
+            aria-selected={value === "all"}
+            data-deck-picker-option="true"
+            onClick={() => props.onValueChange("all")}
+            className={`${DECK_OPTION_CLASS} pl-3`}
+          >
+            <span className="grid size-7 shrink-0 place-items-center"><FolderTree size={18} aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1 truncate">Gesamte Sammlung</span>
+            {value === "all" ? OPTION_CHECK : null}
+          </button>
+          <div aria-hidden="true" className="core-menu-separator" />
+        </>}
         {open && visibleRows.map((row) => {
-          const inherited = hasDeckAncestor(parentByDeckId, row.deck.id, selectedDeckIds);
+          const inherited = !toggles && hasDeckAncestor(parentByDeckId, row.deck.id, selectedDeckIds);
           const checked = selectedDeckIds.has(row.deck.id) || inherited;
           const visibleDepth = getVisibleDeckDepth(row.depth);
           return (
@@ -557,12 +568,13 @@ export function DeckMultiSelect({ decks, value, onValueChange }: DeckMultiSelect
                 data-deck-select-option={row.deck.id}
                 data-deck-depth={visibleDepth}
                 onClick={() => toggle(row.deck.id)}
-                className={`${DECK_OPTION_CLASS} disabled:cursor-default`}
+                className={`${DECK_OPTION_CLASS} disabled:cursor-default ${toggles ? "!pr-3" : ""}`}
                 style={{ paddingInlineStart: `calc(0.75rem + ${visibleDepth * DECK_DEPTH_INDENT_PX}px)` }}
               >
+                {toggles ? <span className="core-checkbox" data-state={checked ? "checked" : "unchecked"} aria-hidden="true"><span className="core-checkbox-control">{CHECKBOX_MARK}</span></span> : null}
                 <DeckAppearanceIcon data-deck-icon="true" deck={row.deck} className="size-7 shrink-0" iconSize={14} />
                 <span className="min-w-0 flex-1 truncate">{row.deck.name}</span>
-                {checked ? OPTION_CHECK : null}
+                {checked && !toggles ? OPTION_CHECK : null}
               </button>
             </CoreTooltip>
           );

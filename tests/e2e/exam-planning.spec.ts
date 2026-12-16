@@ -17,8 +17,10 @@ async function planExam(page: Page, name: string) {
   const inspector = page.getByTestId("exam-plan-inspector");
   await inspector.getByRole("textbox", { name: "Name" }).fill(name);
   await inspector.getByRole("button", { name: "Weiter zum Lernstoff" }).click();
-  await inspector.getByRole("searchbox", { name: "Stapel durchsuchen" }).fill("Europa");
-  await inspector.getByRole("checkbox", { name: /^Europa/ }).check();
+  const picker = inspector.getByRole("combobox", { name: /^Stapel wählen\./ });
+  await picker.click();
+  await page.locator('[data-deck-select-content="true"]').getByRole("option", { name: /(^|\/ )Europa$/ }).click();
+  await picker.click();
   await inspector.getByRole("button", { name: "Weiter zur Lernzeit" }).click();
   await inspector.getByRole("button", { name: "Lernplan ansehen" }).click();
   const feasibility = page.getByTestId("exam-plan-preview");

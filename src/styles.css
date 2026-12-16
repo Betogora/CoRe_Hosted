@@ -4516,6 +4516,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .exam-page-deck { display: flex; align-items: center; gap: 0.5rem; min-width: 0; color: var(--core-text); font-weight: 600; overflow-wrap: anywhere; }
 .exam-setup-sheet > .exam-setup-poster { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title facts" "days facts"; align-items: end; gap: 0.5rem 2.5rem; padding: 1.5rem; border-radius: var(--core-radius-panel) var(--core-radius-panel) 0 0; }
 .exam-setup-sheet > div > fieldset { border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
+.exam-setup-poster[data-neutral] { --bg: var(--core-surface-muted); --fg: var(--core-text); }
 .exam-setup-poster-title { grid-area: title; align-self: start; display: grid; gap: 0.125rem; min-width: 0; }
 .exam-setup-poster-title .exam-poster-date { margin-left: 0; opacity: 0.78; }
 .exam-setup-poster-days { grid-area: days; display: grid; gap: 0.25rem; margin: 0; padding-top: 1rem; }
@@ -4529,11 +4530,14 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .exam-calendar-head :focus-visible { outline-color: var(--core-text-on-accent) !important; }
 .exam-calendar-head .core-exam-filter[aria-pressed="false"] .core-tag { --core-tag-text: color-mix(in srgb, var(--core-text-on-accent) 78%, transparent); box-shadow: inset 0 0 0 var(--core-border-width) color-mix(in srgb, var(--core-text-on-accent) 45%, transparent); }
 @media (min-width: 640px) { .exam-calendar-head { margin: -1.25rem -1.25rem 0; padding: 0.875rem 1.25rem; } }
-.dashboard-poster.exam-today-head { padding: 1.25rem 1.5rem; border-radius: initial; }
-.exam-today-head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-top: 1.5rem; }
-.exam-today-count { display: flex; align-items: flex-end; gap: 0.625rem; margin: 0; font: 650 1.25rem/1.1 var(--core-font-sans); }
-.exam-today-count-number { font: 750 4.5rem/0.78 var(--core-font-sans); letter-spacing: -0.05em; }
-.exam-today-head .exam-today-start { flex: 1 1 16rem; max-width: 24rem; margin-top: 0; }
+.dashboard-poster.exam-today-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title count" "start start"; align-items: center; gap: 0.75rem 1.5rem; padding: 0.75rem 1.25rem; border-radius: initial; }
+.exam-today-head > h2 { grid-area: title; min-width: 0; }
+.exam-today-count { grid-area: count; display: flex; align-items: baseline; gap: 0.5rem; margin: 0; font: 650 1rem/1.2 var(--core-font-sans); white-space: nowrap; }
+.exam-today-count-number { font: 750 2rem/1 var(--core-font-sans); letter-spacing: -0.04em; }
+.exam-today-head .exam-today-start { grid-area: start; min-height: 2.75rem; margin-top: 0; }
+@container (min-width: 36rem) {
+  .dashboard-poster.exam-today-head { grid-template-columns: minmax(0, 1fr) auto minmax(14rem, 20rem); grid-template-areas: "title count start"; }
+}
 @media (max-width: 999px) {
   .exam-poster-grid { grid-template-columns: minmax(0, 1fr); }
   .dashboard-poster.exam-poster { min-height: 11rem; }
@@ -4558,7 +4562,6 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .exam-setup-sheet > .exam-setup-poster { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title days" "facts facts"; gap: 0.75rem 1rem; padding: 1.25rem; }
   .exam-setup-poster-days { justify-items: end; padding-top: 0; text-align: right; }
   .exam-setup-poster-number { font-size: 3.5rem; }
-  .dashboard-poster.exam-today-head { padding: 1.25rem; }
 }
 .exam-plan-actions { bottom: calc(env(safe-area-inset-bottom) + 6rem); }
 @media (min-width: 768px) { .exam-plan-actions { bottom: 0; } }

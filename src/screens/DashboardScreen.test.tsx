@@ -47,7 +47,7 @@ test("exam checklist shows at most three tasks per exam, prioritizes open tasks 
   assert.match(preview, /<div class="dashboard-todos-exam"><h3>Patho<\/h3><span>in 33 Tagen<\/span><button[^>]*aria-label="Heutige Einheit lernen"[^>]*>(?:(?!<\/button>)[\s\S])*<span>Einheit lernen<\/span><\/button><\/div>/);
   assert.match(preview, /<li data-exam-todo="topic:exam:topic-4" data-exam-block="study" class="dashboard-todo" style="--dashboard-exam-color:/);
   assert.match(preview, /Erledigt im Planer \(4\)/);
-  assert.doesNotMatch(preview, /weitere anzeigen|Prüfungen · Heute|offene Aufgaben/);
+  assert.doesNotMatch(preview, /weitere anzeigen|Prüfungen heute|offene Aufgaben/);
 });
 
 test("empty dashboard offers only explicit first-learning paths without seeded statistics", () => {

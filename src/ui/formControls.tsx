@@ -71,6 +71,8 @@ function Checkable({ kind, checked, onCheckedChange, label, description, invalid
   );
 }
 
+export const CHECKBOX_MARK = <svg className="core-checkbox-mark" viewBox="0 0 17 18" aria-hidden="true"><polyline points="1 9 7 14 15 4" /></svg>;
+
 /** The native checkbox stays the focusable, labelled element. */
 export function CoreCheckbox({ indeterminate = false, accent, ...props }: CoreCheckboxProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -88,7 +90,7 @@ export function CoreCheckbox({ indeterminate = false, accent, ...props }: CoreCh
       }}
       indicator={indeterminate
         ? <svg className="core-checkbox-mark" data-mark="indeterminate" viewBox="0 0 24 24" aria-hidden="true"><line x1="21" x2="3" y1="12" y2="12" /></svg>
-        : <svg className="core-checkbox-mark" viewBox="0 0 17 18" aria-hidden="true"><polyline points="1 9 7 14 15 4" /></svg>}
+        : CHECKBOX_MARK}
     />
   );
 }

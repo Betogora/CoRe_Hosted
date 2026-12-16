@@ -144,7 +144,8 @@ test("die geführte Planung zeigt nummerierte Schritte, einheitliche Optionskart
   const state = createCoreRepository().getState();
   const deck = createCoreDeck({ id: "deck", name: "Anatomie" });
   const html = renderToStaticMarkup(<ExamPlanEditor decks={[deck]} exams={[]} capacity={createStudyTimeCapacity()} initialPlan={null} preferences={getGlobalSchedulerPreferences(state.profile)} timeZone="Europe/Berlin" now="2026-10-18T12:00:00Z" onLoadPlanningData={() => new Promise(() => undefined)} onSave={async () => undefined} onCancel={() => undefined} saving={false} saveError="" />);
-  assert.match(html, /<div class="core-steps max-w-5xl xl:max-w-\[45\.5rem\]"><ol aria-label="Schritte der Prüfungsplanung">/);
+  assert.match(html, /<div class="core-steps"><ol aria-label="Schritte der Prüfungsplanung">/, "die Schritte nehmen die volle Breite wie Karten und Statistik");
+  assert.doesNotMatch(html, /max-w-(2xl|5xl)/);
   assert.deepEqual([...html.matchAll(/class="core-steps-label">([^<]+)</g)].map((match) => match[1]), ["Prüfung", "Lernstoff", "Lernzeit", "Lernplan"]);
   assert.match(html, /<li data-state="current" aria-current="step">/);
   assert.match(html, /<div class="core-page-header-back"><button[^>]*>[\s\S]*?Prüfungen<\/button>/);
@@ -158,7 +159,8 @@ test("die geführte Planung zeigt nummerierte Schritte, einheitliche Optionskart
   assert.doesNotMatch(html, /Welche Prüfung steht an|Was ist dein Ziel/);
   assert.equal(html.match(/class="flex min-h-12 [^"]*rounded-control border px-4 py-2/g)?.length, 4);
   assert.match(html, /class="flex min-h-12 [^"]*border-core-action bg-core-info-soft"/);
-  assert.match(html, /<div class="max-w-2xl"><div class="core-step-actions">/);
+  assert.match(html, /aria-label="Prüfungsfarbe auswählen"[\s\S]*?<input id="[^"]+-name"/, "die Farbe steht vor dem Namen");
+  assert.match(html, /data-testid="exam-setup-context" data-neutral=""/, "eine neue Prüfung bleibt im ersten Schritt neutral");
 });
 
 test("Bearbeiten lässt gültige Angaben ohne fertige Planung speichern", () => {
