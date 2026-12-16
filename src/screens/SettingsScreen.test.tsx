@@ -148,6 +148,18 @@ test("conflicts group by kind and deletion, and a group's preview leaves the oth
   assert.deepEqual(Object.keys(deletedCards.counts), ["cards"]);
 });
 
+test("a cloud change in one group changes only that group's preview version", () => {
+  const before = [
+    { id: "card-update", status: "open", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 2 },
+    { id: "card-deleted", status: "open", entityTable: "cards", localPresent: false, remotePresent: true, remoteRevision: 3 },
+  ];
+  const after = [before[0], { ...before[1], remoteRevision: 4 }];
+  const version = (conflicts: typeof before, key: string) => createConflictImpactPreview(groupConflicts(conflicts).find((group) => group.key === key)!.conflicts, "cloud").version;
+
+  assert.equal(version(after, "cards:changed"), version(before, "cards:changed"));
+  assert.notEqual(version(after, "cards:deleted"), version(before, "cards:deleted"));
+});
+
 test("the sync state is one tag that keeps the last successful sync while changes are pending", () => {
   const state = (html: string) => html.match(/data-testid="settings-sync-state"[^>]*>([^<]*)</)?.[1] ?? "";
   assert.match(state(renderSettings("daten", { syncStatus: { status: "pending", message: "", pendingCount: 3 }, lastSyncedAt: "2026-10-12T08:30:00.000Z" })), /^3 ausstehend, zuletzt 12\.10\., \d\d:30$/);

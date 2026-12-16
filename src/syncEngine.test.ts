@@ -704,6 +704,27 @@ test("a bundled decision resolves only the named conflicts and reloads the open 
   assert.equal(result.syncStatus.status, "conflict");
 });
 
+test("a bundled decision that fails midway still reloads the open conflicts before it reports the error", async () => {
+  const open = new Set(["first", "second", "third"]);
+  const persistedStates: string[][] = [];
+  const engine = createTestEngine({
+    adapter: {
+      async resolveConflict(id: string) {
+        if (id === "second") throw new Error("Cloud-Stand geändert");
+        open.delete(id);
+        return { conflict: { id, status: "resolved" } };
+      },
+      async listConflicts() { return [...open].map((id) => ({ id, status: "open" })); },
+    },
+    outbox: createTestOutbox(),
+    device,
+    async persistConflictState(conflicts: Array<{ id: string }>) { persistedStates.push(conflicts.map((conflict) => conflict.id)); },
+  });
+
+  await assert.rejects(engine.resolveConflicts(["first", "second", "third"], { action: "keep-remote" }), /Cloud-Stand geändert/);
+  assert.deepEqual(persistedStates, [["second", "third"]]);
+});
+
 test("lifecycle cleanup prevents reconnect writes", async () => {
   const networkTarget = createNetworkTarget(false);
   let calls = 0;

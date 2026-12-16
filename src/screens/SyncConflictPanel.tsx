@@ -124,16 +124,16 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
 
   const openConflicts = conflicts.filter((conflict) => conflict.status === "open");
   const ignoredConflicts = conflicts.filter((conflict) => conflict.status === "ignored");
+  const busy = Boolean(busyId);
   const groups = groupConflicts(conflicts);
 
-  /** After a decision in the dialog the focus moves to the entry that took the decided one's place, else to its group. */
   function focusAfterDecision(groupKey: string, index: number) {
     window.requestAnimationFrame(() => {
       const body = dialogBodyRef.current;
       const group = body?.querySelector<HTMLElement>(`[data-conflict-group="${groupKey}"]`);
       const entries = group ? [...group.querySelectorAll<HTMLElement>("article")] : [];
       const entry = entries[Math.min(index, entries.length - 1)];
-      (entry?.querySelector<HTMLElement>("button") ?? group?.querySelector<HTMLElement>("h3") ?? body?.querySelector<HTMLElement>("h3"))?.focus();
+      (entry?.querySelector<HTMLElement>("button") ?? group?.querySelector<HTMLElement>("h3") ?? body?.querySelector<HTMLElement>("h3, [data-conflicts-empty]"))?.focus();
     });
   }
 
@@ -189,8 +189,11 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
       setConflicts(result?.conflicts ?? await onListConflicts?.() ?? []);
       showToast(direction === "local" ? "Stand dieses Browsers übernommen." : "Cloud-Stand übernommen.");
       if (groupKey) focusAfterDecision(groupKey, 0);
+      else window.requestAnimationFrame(() => refreshButtonRef.current?.focus());
     } catch (decisionError) {
       setError(decisionError instanceof Error ? decisionError.message : "Konfliktentscheidung konnte nicht gespeichert werden.");
+      const current = await onListConflicts?.().catch(() => null);
+      if (current && mountedRef.current) setConflicts(current);
     } finally {
       setBusyId(null);
     }
@@ -202,7 +205,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
     <section id={id} aria-labelledby={id ? `${id}-heading` : undefined} className="core-settings-group" data-testid="sync-conflict-panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id={id ? `${id}-heading` : undefined} tabIndex={id ? -1 : undefined} className="core-heading-3 text-core-text outline-none">Änderungskonflikte lösen</h3>
-        <ActionButton ref={refreshButtonRef} type="button" variant="secondary" icon={RefreshCw} onClick={loadConflicts} disabled={loading || Boolean(busyId)}>Neu laden</ActionButton>
+        <ActionButton ref={refreshButtonRef} type="button" variant="secondary" icon={RefreshCw} onClick={loadConflicts} disabled={loading || busy}>Neu laden</ActionButton>
       </div>
       {openConflicts.length > 0 ? <p className="core-settings-row-hint" data-testid="sync-conflict-count">{openConflicts.length === 1 ? "1 offener Konflikt" : `${openConflicts.length} offene Konflikte`}: Derselbe Inhalt wurde an zwei Stellen unterschiedlich geändert. Wähle, welche Fassung gilt.</p> : null}
 
@@ -215,7 +218,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
         </p>
       ) : null}
 
-      {openConflicts.length > 0 ? <BulkDecisions conflicts={openConflicts} busy={Boolean(busyId)} scope="alle Konflikte" onResolve={(direction) => void resolveSet(openConflicts, direction)} /> : null}
+      {openConflicts.length > 0 ? <BulkDecisions conflicts={openConflicts} busy={busy} scope="alle Konflikte" onResolve={(direction) => void resolveSet(openConflicts, direction)} /> : null}
 
       {openConflicts.length + ignoredConflicts.length > 0 ? (
         <div className="core-settings-row">
@@ -224,7 +227,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
             <p className="core-settings-row-hint">{[groups.length === 1 ? "1 Gruppe" : groups.length ? `${groups.length} Gruppen` : "", ignoredConflicts.length ? `${ignoredConflicts.length} für später zurückgestellt` : ""].filter(Boolean).join(", ")}</p>
           </div>
           <div className="core-settings-row-control">
-            <ActionButton ref={reviewButtonRef} type="button" variant="secondary" icon={ListChecks} disabled={Boolean(busyId)} onClick={() => setReviewing(true)}>Einzeln prüfen</ActionButton>
+            <ActionButton ref={reviewButtonRef} type="button" variant="secondary" icon={ListChecks} onClick={() => setReviewing(true)}>Einzeln prüfen</ActionButton>
           </div>
         </div>
       ) : null}
@@ -233,7 +236,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
         <div ref={dialogBodyRef} className="grid gap-8">
           {errorMessage}
           {conflicts.length === 0 ? (
-            <p className="flex min-h-control items-center gap-2 core-body text-core-secondary">
+            <p tabIndex={-1} data-conflicts-empty className="flex min-h-control items-center gap-2 core-body text-core-secondary outline-none">
               <CheckCircle2 className="shrink-0 text-core-success" size={16} aria-hidden="true" />
               Keine offenen Synchronisierungskonflikte.
             </p>
@@ -243,13 +246,12 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
             return (
               <section key={group.key} className="core-settings-group" aria-labelledby={headingId} data-conflict-group={group.key}>
                 <h3 id={headingId} tabIndex={-1} className="core-heading-3 text-core-text outline-none">{group.label} ({group.conflicts.length})</h3>
-                {group.conflicts.length > 1 ? <BulkDecisions conflicts={group.conflicts} busy={Boolean(busyId)} scope="diese Gruppe" onResolve={(direction) => void resolveSet(group.conflicts, direction, group.key)} /> : null}
+                {group.conflicts.length > 1 ? <BulkDecisions conflicts={group.conflicts} busy={busy} scope="diese Gruppe" onResolve={(direction) => void resolveSet(group.conflicts, direction, group.key)} /> : null}
                 <div className="core-settings-list">
                   {group.conflicts.slice(0, SHOWN_PER_GROUP).map((conflict, index) => {
                     const choices = fieldChoices[conflict.id] ?? {};
                     const allFieldsChosen = conflict.fields.length > 0 && conflict.fields.every((field: { key: string | number }) => choices[field.key] === "local" || choices[field.key] === "remote");
                     const merging = mergeConflictId === conflict.id;
-                    const busy = busyId === conflict.id;
                     const place = { groupKey: group.key, index };
                     return (
                       <article key={conflict.id} className="grid min-w-0 gap-3 py-4" data-testid={`sync-conflict-${conflict.id}`}>
@@ -327,7 +329,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
                   <article key={conflict.id} className="core-settings-row" data-layout="inline">
                     <span className="core-settings-row-title">{conflict.entityLabel}: {conflict.title}</span>
                     <div className="core-settings-row-control">
-                      <ActionButton type="button" variant="secondary" icon={RotateCcw} disabled={busyId === conflict.id} onClick={() => decide(conflict, { action: "reopen" }, { groupKey: "ignored", index })} aria-label={`${conflict.title}: Wieder aufnehmen`}>Wieder aufnehmen</ActionButton>
+                      <ActionButton type="button" variant="secondary" icon={RotateCcw} disabled={busy} onClick={() => decide(conflict, { action: "reopen" }, { groupKey: "ignored", index })} aria-label={`${conflict.title}: Wieder aufnehmen`}>Wieder aufnehmen</ActionButton>
                     </div>
                   </article>
                 ))}
