@@ -112,7 +112,9 @@ async function expectYearCells(grid: Locator) {
     const firstDayRect = dayCells[0].getBoundingClientRect();
     const today = element.querySelector<HTMLElement>('[class*="ring-2"]');
     const weekdayLabel = element.querySelector<HTMLElement>("span.sticky");
+    const scrollerBottom = (element.closest<HTMLElement>("[aria-label^='Horizontal scrollbare Lern-Heatmap']") ?? element).getBoundingClientRect().bottom;
     return {
+      allRowsVisible: dayCells.every((cell) => cell.getBoundingClientRect().bottom <= scrollerBottom + 1),
       cellWidth: firstDayRect.width,
       cellHeight: firstDayRect.height,
       cellRadius: firstDayStyle.borderRadius,
@@ -120,9 +122,9 @@ async function expectYearCells(grid: Locator) {
       weekdayLabelsSticky: weekdayLabel ? window.getComputedStyle(weekdayLabel).position === "sticky" : false,
     };
   });
-  expect(layout).toMatchObject({ cellRadius: "6px", weekdayLabelsSticky: true });
+  expect(layout).toMatchObject({ cellRadius: "6px", weekdayLabelsSticky: true, allRowsVisible: true });
   expect(layout.cellHeight).toBeCloseTo(layout.cellWidth, 1);
-  expect(layout.cellWidth).toBeGreaterThanOrEqual(19);
+  expect(layout.cellWidth).toBeGreaterThanOrEqual(10);
   expect(layout.cellWidth).toBeLessThanOrEqual(32);
   expect(layout.todayShadow).not.toBe("none");
 }

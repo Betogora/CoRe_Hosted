@@ -4851,6 +4851,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-grid { grid-template-columns: minmax(0, 1fr); }
   .dashboard-widget-content { height: auto; }
   .dashboard-widget-content > * { height: auto; max-height: var(--dashboard-widget-height); }
+  .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
   .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
