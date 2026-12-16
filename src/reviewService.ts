@@ -127,7 +127,7 @@ function learningDayKey(value: DateInput, options: ReviewServiceOptions = {}): s
   return getLearningDayKey(value, { dayStartHour: options.dayStartHour, timeZone: options.timeZone });
 }
 
-function isReviewDueByLearningDay(study: Pick<CardStudyState, "dueAt"> | null | undefined, now: DateInput, options: ReviewServiceOptions = {}): boolean {
+export function isReviewDueByLearningDay(study: Pick<CardStudyState, "dueAt"> | null | undefined, now: DateInput, options: ReviewServiceOptions = {}): boolean {
   const dueKey = learningDayKey(study?.dueAt ?? Number.NaN, options);
   const currentKey = learningDayKey(now, options);
   return Boolean(dueKey && currentKey && dueKey <= currentKey);

@@ -1,5 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
+import { InfoHint } from "../ui/InfoHint.tsx";
 import { CalendarRange, Download, FolderPlus, Layers, RefreshCw, Settings, Sparkles, Trash2 } from "lucide-react";
 import type { DeckSettingsSection } from "../appNavigation.ts";
 import type { DeckSettingsSaveScope, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
@@ -317,7 +318,10 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">CoRe-Modus</span>
+              <div className="core-settings-row-heading">
+                <span className="core-settings-row-title">Automatische Umformulierungen</span>
+                <InfoHint label="KI-Verarbeitung">Für gefestigte Karten erhält die KI den bereinigten Kartentext ohne Medien. Der Anbieter darf ihn weder speichern noch zum Training nutzen. Umformulierungen erscheinen frühestens 72 Stunden nach der letzten Antwort.</InfoHint>
+              </div>
               <div className="core-settings-row-control">
                 <CoreModeControl value={activeDraft.learning.coreMode} onChange={(coreMode) => changeLearningDraft({ ...activeDraft.learning, coreMode })} />
               </div>

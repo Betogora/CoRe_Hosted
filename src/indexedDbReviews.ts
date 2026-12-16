@@ -4,6 +4,8 @@ import type { OutboxMutationInput, StagedMutations } from "./indexedDbOutbox.ts"
 import {
   STORE,
   cardRecord,
+  hydrateCard,
+  type StoredVariant,
   catalogEntry,
   catalogRecordFor,
   requestResult,
@@ -53,7 +55,10 @@ export function createReviewWrites({ database, enqueueWrite, stageMutations, stu
       const catalogStore = transaction.objectStore(STORE.cardCatalog);
       // An answer owns only the study state: the session's copy can predate a write such as a variant refusal.
       const storedCard = await requestResult<StoredCard | undefined>(cards.get(card.id));
-      const answered: Card = storedCard ? { ...storedCard, study: card.study, studyRevision: card.studyRevision, updatedAt: card.updatedAt, variants: card.variants } : card;
+      // A variant prepared after the question became visible must survive both review and undo.
+      const saved = await requestResult<StoredVariant[]>(transaction.objectStore(STORE.variants).index("cardId").getAll(card.id));
+      const variants = saved.map((item) => item.id === variant?.id ? variantRecord(variant, card.deckId) : item);
+      const answered = storedCard ? hydrateCard({ ...storedCard, study: card.study, studyRevision: card.studyRevision, updatedAt: card.updatedAt }, variants) : card;
       const storedCatalog = await requestResult<StoredCardCatalog | undefined>(catalogStore.get(card.id)) ?? null;
       const note = await requestResult<Note | undefined>(transaction.objectStore(STORE.notes).get(card.noteId)) ?? null;
       const catalog = catalogFor(storedCatalog, note, answered);

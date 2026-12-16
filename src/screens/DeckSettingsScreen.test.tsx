@@ -87,10 +87,10 @@ test("deck primary controls place CoRe mode beside management actions without st
   assert.ok(container);
   assert.doesNotMatch(container[1], /border-t|pt-5/);
   assert.match(controls, />Unterstapel anlegen<\/span><\/button>/);
-  assert.match(controls, /aria-label="CoRe-Modus"/);
+  assert.match(controls, /aria-label="Automatische Umformulierungen"/);
   assert.match(controls, />Löschen<\/span><\/button>/);
   assert.doesNotMatch(html, /<span>(?:Lernen|Varianten lernen)<\/span>/);
-  assert.equal(html.match(/aria-label="CoRe-Modus"/g)?.length, 1);
+  assert.equal(html.match(/aria-label="Automatische Umformulierungen"/g)?.length, 1);
 });
 
 test("deck profiles are copy-on-apply and global learn-ahead is absent", () => {

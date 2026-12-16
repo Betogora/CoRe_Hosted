@@ -1,10 +1,11 @@
+import type { CardEditorVariantServices } from "./cardCommands.ts";
+import type { AiCardVariantSuccess } from "./aiCardVariantContract.ts";
 import type { CardSearchContext } from "./cardSearchQuery.ts";
 import type { CardBatchAction, CardBatchResult, TextReplaceSession } from "./cardBatchActions.ts";
 import type { HitStudyOrder } from "./hitStudySession.ts";
 import type { Dispatch, SetStateAction } from "react";
 import type { AppRoute, AppViewId, CardEditorTab, CreationCompletionKind, DeckContentTab, createViewRoute } from "./appNavigation.ts";
 import type { ApkgImportSession } from "./apkgImportSession.ts";
-import type { AiCardVariantSuccess } from "./aiCardVariantContract.ts";
 import type { DeckMutationResult } from "./coreWorkspace.ts";
 import type { SimilarNote } from "./cloudRepositoryValidation.ts";
 import type { Card, CardStudyStatePatch, CoreMode, Deck, Note, NoteContent, ReviewEvent, SavedCardSearch } from "./coreTypes.ts";
@@ -77,11 +78,10 @@ interface CardEditorCloudReads {
   listSimilarNotes: (noteId: string, signal: AbortSignal) => Promise<SimilarNote[]>;
 }
 
-export interface CardEditorServices {
+export interface CardEditorServices extends CardEditorVariantServices {
   flagNames: readonly string[];
   runCardAction: (shown: NoteGraph, cardId: string, action: CardBatchAction) => Promise<CardBatchResult>;
   buryCards: (cardIds: string[], buried: boolean) => Promise<Card[]>;
-  editVariant: (cardId: string, variantId: string, text: { front: string; back: string }) => Promise<void>;
   removeNoteMedia: (graph: NoteGraph, names: string[]) => Promise<NoteGraph | null>;
   listReviewEvents: (cardId: string) => Promise<ReviewEvent[]>;
   listTagDirectory: () => Promise<TagDirectoryEntry[]>;

@@ -1,6 +1,5 @@
 import React from "react";
-import type { CoreMode } from "./coreTypes.ts";
-import { ChevronRight, Database, Layers, Sparkles } from "lucide-react";
+import { ChevronRight, Database, Layers } from "lucide-react";
 import { authPhases, createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell, shouldShowAuthGate } from "./accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
@@ -8,7 +7,6 @@ import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, 
 import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
 import { createCardCommands } from "./cardCommands.ts";
 import { createDeckCommands } from "./deckCommands.ts";
-import { createDefaultDeckSettings } from "./coreModel.ts";
 import { createImportCommands } from "./importCommands.ts";
 import { formatLimitSummary } from "./screens/screenConstants.ts";
 import { createMenuModel } from "./menuModel.ts";
@@ -34,7 +32,6 @@ import { AuthGateScreen } from "./screens/AuthGateScreen.tsx";
 import { AppNavigation } from "./ui/AppNavigation.tsx";
 import { ActionDialog, EmptyState, SoftPanel } from "./ui/coreUi.tsx";
 import { ActionButton } from "./ui/actionUi.tsx";
-import { CoreCheckbox } from "./ui/formControls.tsx";
 import { CoreWordmark } from "./ui/CoreWordmark.tsx";
 import { useToast } from "./ui/feedbackUi.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "./ui/noteLayoutContext.ts";
@@ -42,7 +39,6 @@ import { ShellBackContext, type ShellBack } from "./ui/shellBack.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
 import { VariantGenerationBarWiring } from "./screens/VariantGenerationBarWiring.tsx";
 import { useCardVariantBatch } from "./useCardVariantBatch.ts";
-import { CARD_VARIANT_BATCH_LIMIT } from "./cardVariantBatch.ts";
 import { SettingsSaveBar } from "./ui/SettingsSaveBar.tsx";
 const menu = createMenuModel();
 const magicLinkEnabled = import.meta.env.VITE_ENABLE_MAGIC_LINK === "true";
@@ -153,8 +149,6 @@ function AppContent() {
     loadNoteTypeSource: async (id) => workspaceRepository?.loadNoteTypeSource(id) ?? null,
     deckName: (deckId) => workspaceStore.get().state?.decks.find((deck) => deck.id === deckId)?.hierarchyPath.join("::") ?? "",
   }), [workspaceRepository, workspaceStore]);
-  const [coreEnableDeckId, setCoreEnableDeckId] = React.useState<string | null>(null);
-  const [generateOnCoreEnable, setGenerateOnCoreEnable] = React.useState(true);
   React.useEffect(() => {
     let active = true;
     if (!workspaceRepository) {
@@ -268,22 +262,6 @@ function AppContent() {
     });
   }, [authPhase, mediaStore, syncEngine, workspaceRepository]);
 
-  function requestDeckCoreMode(deckId: string, coreMode: CoreMode) {
-    const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === deckId);
-    if (coreMode !== "on" || !deck || createDefaultDeckSettings(deck.deckSettings).coreMode === "on") return deckCommands?.setDeckCoreMode(deckId, coreMode);
-    setGenerateOnCoreEnable(!variantBatch.running);
-    setCoreEnableDeckId(deckId);
-    return undefined;
-  }
-
-  function confirmCoreEnable() {
-    const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === coreEnableDeckId);
-    setCoreEnableDeckId(null);
-    if (!deck) return;
-    void deckCommands?.setDeckCoreMode(deck.id, "on");
-    if (generateOnCoreEnable) variantBatch.start(deck, { deckSettings: { ...deck.deckSettings, coreMode: "on" } });
-  }
-
   if (authPhase === "checking-session") return <LoadingScreen message="Sitzung wird geprüft." />;
 
   if (authPhase === "loading-cloud") {
@@ -322,7 +300,7 @@ function AppContent() {
   // Built with every render: the wirings render with the shell anyway, and StudyMode only for changed session data.
   const services = {
     navigation, settings, clock, pomodoro, sync, study, studyStart, studyPreparation, cardCommands, cardEditorServices, deckCommands,
-    importCommands, importSession, variantBatch, requestDeckCoreMode, signOut: () => account.signOut(workspaceStore.get().state?.profile),
+    importCommands, importSession, variantBatch, requestDeckCoreMode: deckCommands.setDeckCoreMode, signOut: () => account.signOut(workspaceStore.get().state?.profile),
     hydration: workspaceHydrationService, mediaStore,
   };
   const studyDeck = studyRequest ? study.decks?.find((deck) => deck.id === studyRequest.deckId) ?? null : null;
@@ -339,7 +317,6 @@ function AppContent() {
 
   const ActiveScreen = viewScreens[activeView];
   const pendingCardNavigation = pendingNavigation === "card" && !navigation.pendingLeave;
-  const coreEnableDeck = coreEnableDeckId ? state.decks.find((deck) => deck.id === coreEnableDeckId) ?? null : null;
   const { emptyStudyStart, studyPreparationFailure } = studyStart;
 
   return (
@@ -409,33 +386,6 @@ function AppContent() {
         ) : null}
         {deckSettingsDialog}{erratum.layer}
         <VariantGenerationBarWiring /><React.Suspense fallback={null}><ImportDropWiring /></React.Suspense>
-        <ActionDialog
-          open={Boolean(coreEnableDeck)}
-          title={`CoRe für „${coreEnableDeck?.name ?? ""}“ einschalten`}
-          description={(
-            <div className="grid gap-3">
-              <p>CoRe fragt gut gefestigte Karten auch umformuliert ab, damit du das Wissen statt des Wortlauts lernst. Die Varianten werden automatisch generiert.</p>
-              <ul className="grid list-disc gap-1 pl-5 core-body text-core-muted">
-                <li>Varianten erscheinen beim Lernen erst, wenn eine Karte die Haltbarkeit des Stapels erreicht (Standard: 21 Tage).</li>
-                <li>Nur der bereinigte Text von Frage und Antwort geht an GPT-6 Luna; der Anbieter speichert ihn nicht.</li>
-              </ul>
-              <CoreCheckbox
-                className="flex rounded-control border border-core-border px-3 py-2"
-                checked={generateOnCoreEnable}
-                disabled={variantBatch.running}
-                data-testid="core-enable-generate-variants"
-                onCheckedChange={setGenerateOnCoreEnable}
-                label={`Jetzt Varianten für bis zu ${CARD_VARIANT_BATCH_LIMIT} Karten generieren`}
-                description={variantBatch.running ? "Es läuft bereits eine Generierung; starte sie danach in den Stapeleinstellungen." : "Läuft im Hintergrund, solange CoRe geöffnet ist."}
-              />
-            </div>
-          )}
-          confirmLabel="Einschalten"
-          cancelLabel="Abbrechen"
-          actionIcons={{ confirm: Sparkles }}
-          onCancel={() => setCoreEnableDeckId(null)}
-          onConfirm={confirmCoreEnable}
-        />
         <ActionDialog
           open={Boolean(pendingNavigation)}
           title={navigation.pendingLeave?.title ?? (pendingCardNavigation ? "Änderungen übernehmen?" : pendingNavigation === "exams" ? "Änderungen verwerfen?" : "Ungespeicherten Entwurf verlassen?")}

@@ -30,7 +30,7 @@ const services: CardEditorServices = {
 function renderVariants(card = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0]) {
   const graph = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.");
   const deck = createCoreDeck({ id: "deck", name: "Biologie", source: "manual", cards: [card] });
-  return renderToStaticMarkup(<CardEditorVariantsTab deck={deck} note={graph.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
+  return renderToStaticMarkup(<CardEditorVariantsTab now={NOW} deck={deck} note={graph.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
 }
 
 test("the variants tab shows the original, state marks and one row of actions per variant", () => {
@@ -49,7 +49,7 @@ test("a typed card's variant row shows the card's own answer, which the review a
   const typed = createNote({ deckId: "deck", content: createManualNoteContent({ kind: "basic", front: "Symbol für Gold?", back: "Au", typeIn: true }) });
   const card = addCardVariant(typed.cards[0], { front: "Welches Elementsymbol hat Gold?", back: "Gold hat das Symbol Au" });
   const deck = createCoreDeck({ id: "deck", name: "Chemie", source: "manual", cards: [card] });
-  const markup = renderToStaticMarkup(<CardEditorVariantsTab deck={deck} note={typed.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
+  const markup = renderToStaticMarkup(<CardEditorVariantsTab now={NOW} deck={deck} note={typed.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
   assert.match(markup, />Welches Elementsymbol hat Gold\?<\/p><p[^>]*>Au<\/p>/);
   assert.doesNotMatch(markup, /Gold hat das Symbol Au/);
 });

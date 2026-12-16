@@ -163,7 +163,7 @@ test("segmented controls expose one icon-free pressed brick and the CoRe mode is
   assert.equal((markup.match(/aria-pressed="true"/g) ?? []).length, 1);
   assert.equal((markup.match(/aria-pressed="(true|false)"/g) ?? []).length, 3);
   assert.doesNotMatch(markup, /<svg/);
-  assert.match(markup, /<input type="checkbox" role="switch" aria-label="CoRe-Modus" checked=""\/>/);
+  assert.match(markup, /<input type="checkbox" role="switch" aria-label="Automatische Umformulierungen" checked=""\/>/);
 });
 
 test("segmented controls disable every option together", () => {

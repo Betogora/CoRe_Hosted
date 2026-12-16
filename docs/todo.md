@@ -655,8 +655,11 @@ bleiben außerhalb dieser Pakete.
 
 ### Arbeitsweise
 
-- Je Paket ein eigener Branch und Pull Request. P5.1 kann parallel zu P5.0
-  laufen. P5.2 folgt auf P5.0, P5.3 und P5.5 auf P5.2, P5.4 auf P5.3.
+- Auf ausdrücklichen Nutzerwunsch je abgeschlossenem Paket
+  `audit-last-change` am gesamten Paketdiff, lokal committen und knapp
+  tabellarisch berichten. Auf diesem Branch bleiben. Kein Push, kein
+  Pull Request, kein Merge. P5.1 kann parallel zu P5.0 laufen.
+  P5.2 folgt auf P5.0, P5.3 und P5.5 auf P5.2, P5.4 auf P5.3.
   P5.6 schließt alle Pakete ab.
 - Bestand im Code und letzte bestätigte Läufe prüfen. Mit `ai-eval` messen,
   Ergebnisse im bestehenden Ledger und den Ergebnisdateien dokumentieren.
@@ -669,6 +672,116 @@ bleiben außerhalb dieser Pakete.
 - ZDR, Trainingsverbot, Authentifizierung, serverseitige Modellwahl,
   erzwungene Tool-Aufrufe und strikte Antwortvalidierung beibehalten.
   Geänderte Verträge bei der Umsetzung in Specs und ADRs nachziehen.
+
+### Übergabe am 16.12.2026
+
+**Hier fortsetzen.** Auf dem lokalen Branch `codex/p5-roadmap` bleiben.
+Ausgangspunkt für den gesamten Diff ist `06314f45`. Die lokalen
+Zwischenstände sind keine Paketabnahmen. Die nicht versionierten Urteile
+liegen nur in diesem Worktree. Erst `git status -sb`, `git log -3 --oneline`
+und `git diff --stat 06314f45..HEAD` prüfen. [Messstand](status.md)
+und Ledger zusammen lesen. Zuerst P5.0 abschließen, danach P5.1 prüfen.
+Die folgenden Hinweise ersetzen keine Abnahmekriterien.
+
+#### P5.0 fertig messen
+
+Alle 14 synthetischen Luna-Läufe haben Antworten und Richtertabelle.
+Elf stehen im Ledger. Diese drei brauchen noch Urteile und `score`:
+
+| Typ | Lauf | `CORE_AI_EVAL_DIR` relativ zum Worktree | Antworten | Offene Blöcke |
+| --- | --- | --- | ---: | ---: |
+| `learning-summary` | `2026-12-16-luna-dev` | `output/ai-eval` | 40 | 10 |
+| `card-variant-choice` | `2026-12-16-luna-holdout` | `output/p5` | 90 | 3 |
+| `source-cards` | `2026-12-16-luna-holdout` | `output/p5` | 34 | 10 |
+
+1. `.agents/skills/ai-eval/SKILL.md`, `.claude/agents/eval-judge.md`,
+   [ADR-049](decisions.md#adr-049--ki-änderungen-nur-mit-eval-nachweis)
+   und `scripts/aiEval/cli.ts` beachten. Vorhandene `judge/block-NNN.json`
+   je mit frischem verblindetem Richter bearbeiten, wenn
+   `block-NNN.verdicts.json` fehlt. `generate` und `table` hier nicht
+   wiederholen. Keine eigenen Bewertungen durch das implementierende Modell.
+2. Dieselbe Reihe erfordert denselben Richter. Bisher Codex CLI,
+   `gpt-6.3-astra`, Reasoning `high`, Ledger-ID `gpt-6.3-astra-high`.
+   Bei fehlendem Zugriff die betreffende Referenz mit dem neuen Richter
+   auf den gespeicherten Antworten neu bewerten, Vergleichsreihe und Cache
+   sauber trennen. Keine fremden Urteile umetikettieren. Ein Wechsel bei
+   schon verbuchtem Lauf braucht einen neuen Laufnamen. Nie Ledger oder
+   Rohdaten von Hand ändern.
+3. In PowerShell je Tabellenzeile das Ausgabeverzeichnis setzen, etwa
+   `$env:CORE_AI_EVAL_DIR='output/p5'`. Dann
+   `npm run ai-eval -- score <typ> --run <lauf> --judge gpt-6.3-astra-high --baseline`.
+   Der Split bestimmt die Rückhaltwertung. Bericht und Grenzfall-Link
+   melden, dann denselben Befehl um `--record` ergänzen. Nacheinander
+   schreiben. Ergebnisse und Ledger prüfen, Dokumentation neu bauen.
+4. Für neue Läufe `output/p5` verwenden. **Nie die drei gemischten
+   Dev-Läufe** für Basic, Cloze und Hilfe unter `output/ai-eval` an einen
+   externen Richter geben. Sie enthalten lokale Anki-Daten. Nur die
+   versionierten künstlichen Fälle zulassen. Rohdaten, Antworten,
+   Grenzfälle und Schlüssel bleiben außerhalb von Git. Bei Dev und
+   Rückhalt nur Kennzahlen lesen. Keine Optimierung aus Einzelantworten.
+
+Prüfpunkte vor Abschluss: `verifyPipeline` spielt dynamische Folgeaufrufe
+lokal nach. Bei P5.3 auch die neue Auswahl und die Aufrufe nach der Analyse
+versionieren. `coverageCases` gilt aktuell für mehr als zwei Portionen.
+Für geänderte Verarbeitung die Menge **vor** dem Lauf bestimmen und
+unveränderte Fälle separat auf Rückschritte prüfen. Kleine Ziele 1 und 3
+liegen im Training bislang als Wünsche vor. Später gegen das echte
+Zahlenfeld und zusätzlich an langen Quellen prüfen. H6-Fallen getrennt
+von H2 auswerten. Die aggregierte Zahl kritischer Fehler umfasst beides.
+
+#### P5.1 zuerst absichern
+
+Der bisherige Auslöser nach der Antwort erklärt, warum ein reifer Import
+in der ersten Sitzung ohne Variante bleiben konnte. Das ist eine plausible
+Ursache, kein Beleg für den Ablauf eines bestimmten Nutzerkontos.
+Im Zwischenstand führt `src/screens/StudyMode.tsx` beide Auslöser über
+`src/studyVariants.ts` zusammen. Der Startwert von 50 Anfragen pro
+Sitzung ist eine Arbeitshypothese. Vorausschau 10, Parallelität 2,
+reale Wartezeit und Trefferquote bei schnellem Lernen zusammen prüfen.
+
+- [ ] **Sichtbare Frage fixieren.** Eine vorbereitete Variante anzeigen,
+      dann eine weitere Seite nachladen oder Einstellungen ändern.
+      `sessionIndexRef` wird aus älteren Stapelkopien neu aufgebaut.
+      Die angezeigte Karte samt Varianten-ID bis zur Bewertung stabil
+      halten. Eine verspätete Antwort darf die Frage nie austauschen.
+- [ ] **Gleichzeitige Erzeugung.** `src/cardCommands.ts` teilt laufende
+      Anfragen derzeit nur nach Karten-ID. Ein manueller `refresh` während
+      einer automatischen Erzeugung darf keinen falschen Erfolg melden.
+      Unmittelbar vor dem Speichern Inhalt, Modus, Stufe, Sperre und
+      aktuelle Variantenzahl erneut prüfen. Eine inzwischen synchronisierte
+      Variante darf die Höchstzahl nicht überschreiten lassen.
+- [ ] **Nachweis mit zwei lokalen Replikaten.** In den bestehenden Tests
+      zu `cardCommands` und `indexedDbCoreRepository` einen reifen
+      Importgraphen mit `commitImportGraph` und `loadReviewSession` nutzen.
+      Die KI-Antwort gezielt verzögern. Original sofort, vorbereitete
+      Folgekarte als Variante, Bewertung und Undo, Outbox und Übernahme
+      auf dem zweiten Gerät prüfen. Auch den Katalog nach einer späten
+      Antwort prüfen. Offline, Tab-Ende und erneuten Start abdecken.
+- [ ] Anschließend ADR-011, ADR-039 und Specs nachziehen. Schalter,
+      Datenschutzinformation, manuelle Erzeugung und Editor an App
+      und Katalog gemäß visueller Pflichtmatrix prüfen. Kein Reset
+      des gemeinsamen Supabase-Stacks.
+
+#### Leitlinien für P5.2 bis P5.6
+
+- In der Vorprüfung antworteten Luna und DeepSeek `low` auf je einen
+  synthetischen Hilfefall. Das ist kein Qualitätsvergleich. Muse Ember
+  lieferte unter dem geforderten Werkzeugvertrag HTTP 404. Endpunkte
+  vor der Runde neu prüfen. Keine Lockerung von ZDR oder Tool-Pflicht.
+  Zuerst DeepSeek `none` und `low` im Training. Effizienz verlangt
+  mindestens 25 % Gewinn bei höchstens 10 % Verlust im anderen Wert.
+  Pro Route entscheiden. Bei fehlender Evidenz bleibt Luna.
+- Für lange Quellen zuerst die Originalstellen aller Abschnitte erfassen,
+  dann ähnliche Lernziele zusammenführen, global auswählen und erst
+  danach Karten mit begrenzten Originalauszügen formulieren. IDs durch
+  alle Schritte erhalten. Ein spätes Kapitel muss auch bei Ziel 1 gewinnen
+  können. Bei gleichwertigen Themen breit verteilen. Keine starre Quote
+  je Kapitel. Reihenfolge durch Umstellen derselben Quelle kontrollieren.
+  Das ist ein Entwurf, der Vergleich gegen v3 und v4 steht aus.
+- Quiz und Quellenkarten teilen die Auswahl. Anzahl, Eindeutigkeit und
+  Belege nach der Generierung separat prüfen. Promptkürzung, Modellwechsel
+  und Auswahl nie in einem Experiment vermischen. Die Schwellen unter
+  P5.3 bis P5.6 bleiben bestehen, auch wenn kein Kandidat sie erreicht.
 
 ### P5.0 – Evaluation und Messverfahren
 

@@ -346,7 +346,7 @@ function ChoiceControlsDemo() {
         <CoreSwitch label="Deaktiviert und an" disabled checked />
       </div>
     </Demo>
-    <Demo title="CoreModeControl"><CoreModeControl value={mode} onChange={setMode} /></Demo>
+    <Demo title="CoreModeControl">Automatische Umformulierungen <CoreModeControl value={mode} onChange={setMode} /></Demo>
     <Demo title="CoreSlider · Label, Wert und Zustände">
       <div className="grid gap-6">
         <CoreSlider label="Gewünschte Erinnerungsrate" min={70} max={99} value={retention} formatValue={(value) => `${value} %`} onValueChange={setRetention} />

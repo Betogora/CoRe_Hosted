@@ -33,10 +33,14 @@ export function nextChainVariant(card: Card, settings: Pick<VariantSettings, "ma
     || (variant.performance.lastReviewedAt ?? "") < (longestUnseen.performance.lastReviewedAt ?? "") ? variant : longestUnseen, null);
 }
 
+export function variantGapElapsed(card: Card, now: string | number | Date): boolean {
+  const last = card.study.lastReviewedAt;
+  return Boolean(last && new Date(now).getTime() - Date.parse(last) >= VARIANT_MIN_GAP_DAYS * DAY_MS);
+}
+
 /** null asks the card itself. */
 export function selectReviewVariant(card: Card, settings: VariantSettings, now: string | number | Date): CardVariant | null {
-  const lastAnswer = card.study.lastReviewedAt;
-  if (!isCardReadyForVariants(card, settings) || !lastAnswer || new Date(now).getTime() - Date.parse(lastAnswer) < VARIANT_MIN_GAP_DAYS * DAY_MS) return null;
+  if (!isCardReadyForVariants(card, settings) || !variantGapElapsed(card, now)) return null;
   return nextChainVariant(card, settings);
 }
 

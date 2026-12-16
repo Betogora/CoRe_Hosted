@@ -5,9 +5,9 @@ import type { CardEditorServices, CreationScreenProps, DecksCardPage, DecksCardP
 // Static: actions on the open card must also work offline, when a lazy chunk can no longer load.
 import { prepareTextReplace, runCardBatch, type CardBatchAction, type CardBatchDependencies, type CardBatchRepository, type CardBatchResult } from "./cardBatchActions.ts";
 import type { CardVariantBatchMode } from "./cardVariantBatch.ts";
-import { addCardVariant, applyCardStudyStatePatch, createNote, deactivateVariant, deleteVariant, duplicateNote, editVariantText, isEditedVariant, planNoteGraphContentChange, reactivateVariant, recordVariantOutcome, removeUnusedNoteMedia, replaceOutdatedVariants } from "./coreModel.ts";
+import { addCardVariant, applyCardStudyStatePatch, createNote, deactivateVariant, deleteVariant, duplicateNote, editVariantText, isCardReviewBlocked, isEditedVariant, planNoteGraphContentChange, reactivateVariant, recordVariantOutcome, removeUnusedNoteMedia, replaceOutdatedVariants } from "./coreModel.ts";
 import type { Card, CardStudyStatePatch, NoteContent } from "./coreTypes.ts";
-import { cardVariantSource } from "./coreVariantService.ts";
+import { cardVariantSource, needsNextVariant } from "./coreVariantService.ts";
 import { createWorkspaceDeck } from "./coreWorkspace.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { createGlobalDefaultDeckSettings } from "./globalLearningDefaults.ts";
@@ -21,6 +21,14 @@ import type { AccountSyncEngine } from "./syncEngine.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import { catalogEntryFromCard, type NoteGraph } from "./workspaceReplica.ts";
 import type { WorkspaceSnapshot, WorkspaceStore } from "./workspaceStore.ts";
+
+export interface CardEditorVariantServices {
+  editVariant: (cardId: string, variantId: string, text: { front: string; back: string }) => Promise<void>;
+  variantGeneration?: {
+    subscribe(listen: () => void): () => void;
+    status(cardId: string): "running" | "error" | null;
+  };
+}
 
 export interface CardCommandsContext {
   store: WorkspaceStore;
@@ -281,21 +289,53 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     return reloadNoteGraph(graph.note.id);
   }
 
-  async function generateDeckCardVariant(_deckId: string, cardId: string, mode: CardVariantBatchMode = "missing") {
+  const generating = new Map<string, ReturnType<typeof generateVariant>>();
+  const failed = new Set<string>();
+  const variantListeners = new Set<() => void>();
+
+  function generateDeckCardVariant(_deckId: string, cardId: string, mode: CardVariantBatchMode = "missing") {
+    const running = generating.get(cardId);
+    if (running) return running;
+    const job = generateVariant(cardId, mode).catch((error: unknown) => {
+      failed.add(cardId);
+      throw error;
+    }).finally(() => {
+      generating.delete(cardId);
+      variantListeners.forEach((listen) => listen());
+    });
+    generating.set(cardId, job);
+    failed.delete(cardId);
+    variantListeners.forEach((listen) => listen());
+    return job;
+  }
+
+  async function generateStudyVariant(card: Card, contentRevision: number) {
+    if (!cloud || (typeof navigator !== "undefined" && navigator.onLine === false)) return null;
+    const body = await repository.loadCardBody(card.id);
+    const deck = store.get().state?.decks.find((candidate) => candidate.id === card.deckId);
+    if (!body || !deck || body.card.deckId !== deck.id || body.note.contentRevision !== contentRevision
+      || body.card.studyRevision > card.studyRevision || isCardReviewBlocked(body.card)) return null;
+    const current = { ...body.card, study: card.study };
+    if (!needsNextVariant(body.note, current, deck.deckSettings)) return body.card;
+    return (await generateDeckCardVariant(deck.id, card.id)).card;
+  }
+
+  async function generateVariant(cardId: string, mode: CardVariantBatchMode) {
     const body = await repository.loadCardBody(cardId);
     const source = body ? cardVariantSource(body.note, body.card) : null;
     if (!source || !body) throw new AiCardVariantContractError("card_not_found", "Die Ausgangskarte ist nicht mehr verfügbar.");
     try {
       const generated = await requestAiCardVariant(source, cloud, { avoid: aiCardVariantAvoidTexts(body.card) });
-      const current = await repository.loadCardBody(cardId);
-      const draft = createAiGeneratedVariantDraft(source, current, generated);
-      const input = { ...draft, meta: { ...draft.meta, reason: "KI-Umformulierung" } };
-      const saved = await repository.updateCard(cardId, (card, note) => recordVariantOutcome(mode === "refresh"
-        ? addCardVariant(card.variants.filter((variant) => !variant.deletedAt && !isEditedVariant(variant)).reduce((next, variant) => deleteVariant(next, variant.id), card), input)
-        : replaceOutdatedVariants(card, input), "created", { promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, contentRevision: note.contentRevision }));
+      const saved = await repository.updateCard(cardId, (card, note) => {
+        const draft = createAiGeneratedVariantDraft(source, { card, note }, generated);
+        const input = { ...draft, meta: { ...draft.meta, reason: "KI-Umformulierung" } };
+        return recordVariantOutcome(mode === "refresh"
+          ? addCardVariant(card.variants.filter((variant) => !variant.deletedAt && !isEditedVariant(variant)).reduce((next, variant) => deleteVariant(next, variant.id), card), input)
+          : replaceOutdatedVariants(card, input), "created", { promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, contentRevision: note.contentRevision });
+      });
       if (!saved) throw new AiCardVariantContractError("save_failed", "Die Variante konnte nicht gespeichert werden.");
       await reloadNoteGraph(saved.note.id);
-      return generated;
+      return { ...generated, card: saved.card };
     } catch (error) {
       const outcome = error instanceof AiCardVariantContractError
         ? error.code === "not_rephrasable" ? "not_rephrasable" : AI_CARD_VARIANT_REJECTIONS.has(error.code) ? "rejected" : null
@@ -429,6 +469,13 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
       runCardAction,
       // Manual events carry the learning time, so burying follows a simulated learning day as well.
       buryCards: (cardIds, buried) => applyManualStudyChanges((current) => current.buryCards(cardIds, buried, now())),
+      variantGeneration: {
+        subscribe(listen) {
+          variantListeners.add(listen);
+          return () => variantListeners.delete(listen);
+        },
+        status: (id) => generating.has(id) ? "running" : failed.has(id) ? "error" : null,
+      },
       editVariant: editDeckCardVariant,
       removeNoteMedia: removeDeckNoteMedia,
       listReviewEvents: async (cardId) => repository.listCardReviewEvents(cardId),
@@ -474,6 +521,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     runDeckCardBatch,
     prepareDeckTextReplace,
     generateDeckCardVariant,
+    generateStudyVariant,
     updateDeckCardVariant,
     saveManualNote,
     askCardHelp,

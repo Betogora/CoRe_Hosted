@@ -68,7 +68,7 @@ test("global learning settings combine account-wide planning and reusable deck d
   assert.match(scheduler, /aria-label="Hinweis: Content Repetition"/);
   for (const html of [planning, focus, daily, scheduler]) {
     assert.doesNotMatch(html, /Login-E-Mail|Automatisch synchronisieren|Impressum/);
-    assert.doesNotMatch(html, /CoRe-Modus/);
+    assert.doesNotMatch(html, /Automatische Umformulierungen/);
   }
 });
 
