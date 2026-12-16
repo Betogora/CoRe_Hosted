@@ -35,6 +35,7 @@ test("Schritte erhalten Text, Lernwünsche und ein einziges Stapelziel bis zur P
   await expect(panel.getByRole("checkbox", { name: "Frage–Antwort", exact: true })).toBeChecked();
   await next(panel);
   await expect(panel.getByTestId("ai-source-estimate-normal")).toHaveText("Etwa 1 Karte");
+  await expect(panel.getByTestId("ai-source-limit"), "die Grenze erscheint nur, wenn eine Stufe sie überschreiten kann").toHaveCount(0);
   await panel.getByRole("combobox", { name: "Formulierung", exact: true }).click();
   await page.getByRole("option", { name: "Einfach verständlich", exact: true }).click();
   await panel.getByRole("textbox", { name: /Weitere Hinweise/ }).fill("Bitte Abkürzungen erklären.");

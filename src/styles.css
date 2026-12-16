@@ -4596,7 +4596,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 }
 .core-ai-source-formats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: var(--core-space-sm);
 }
 .core-ai-source-format {

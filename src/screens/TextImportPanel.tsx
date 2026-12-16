@@ -18,13 +18,12 @@ import {
 import { ActionButton } from "../ui/actionUi.tsx";
 import { SoftPanel, StatTile } from "../ui/coreUi.tsx";
 import { CoreSelect, DeckSelect } from "../ui/selectUi.tsx";
-import { ApkgCardSample } from "./ApkgImportPanel.tsx";
+import { ImportSamplePreview } from "./ApkgImportPanel.tsx";
 import { formatBytes } from "./screenConstants.ts";
 
 export interface TextImportCompletion {
   deck: Deck;
   cardCount: number;
-  samples: ImportSample[];
 }
 
 interface TextImportPreviewProps {
@@ -95,8 +94,8 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
     .slice(0, SAMPLE_LIMIT)
     .map((content) => {
       const { note, cards } = createNote({ content, deckId: "text-import-preview" });
-      return { note, card: cards[0], notetypeName: KIND_OPTIONS.find((option) => option.value === options.kind)!.label, noteTypeSource: null };
-    }), [options.kind, plan]);
+      return { note, card: cards[0], noteTypeSource: null };
+    }), [plan]);
   const canImport = Boolean(plan && plan.cardCount > 0 && (deckId || deckName.trim())) && !importing;
 
   function setColumnRole(index: number, role: TextImportColumnRole) {
@@ -114,7 +113,7 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
     try {
       const result = await onImport({ deckId: deckId || null, deckName: deckName.trim(), creates: plan.creates, updates: plan.updates });
       if (!result) throw new Error("Der Import ist fehlgeschlagen.");
-      onCompleted({ deck: result.deck, cardCount: result.cardCount, samples });
+      onCompleted({ deck: result.deck, cardCount: result.cardCount });
     } catch (error) {
       setImportError(error instanceof Error ? error.message : "Der Import ist fehlgeschlagen.");
       setImporting(false);
@@ -209,14 +208,7 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
         </div>
       </SoftPanel>
 
-      {samples.length > 0 ? (
-        <section className="core-surface-raised rounded-panel p-6" aria-labelledby="text-import-examples-heading">
-          <h3 id="text-import-examples-heading" className="core-heading-2 text-core-text">Kartenbeispiele</h3>
-          <div className="mt-4 grid gap-4">
-            {samples.map((sample) => <ApkgCardSample key={sample.card.id} {...sample} urlsBySha1={NO_SAMPLE_MEDIA} />)}
-          </div>
-        </section>
-      ) : null}
+      {samples.length > 0 ? <ImportSamplePreview samples={samples} urlsBySha1={NO_SAMPLE_MEDIA} /> : null}
     </>
   );
 }

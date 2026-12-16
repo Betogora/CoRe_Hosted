@@ -26,10 +26,10 @@ type ManualBatchAction =
   | { type: "saved"; targetDeckId: string }
   | { type: "discard" };
 
-const EMPTY_ANSWER_OPTIONS = ["", "", ""];
+const EMPTY_ANSWER_OPTIONS = ["", ""];
 
 function defaultCorrectOptions(kind: ManualContentKind) {
-  return kind === "single-choice" ? [1] : kind === "multiple-choice" ? [0, 1] : [0];
+  return kind === "single-choice" ? [1] : [0];
 }
 
 function createManualDraft(kind: ManualContentKind = "basic"): ManualCreationDraft {

@@ -60,7 +60,7 @@ export interface CreationScreenProps {
   onSessionCompleted: (completion: { deckId: string; createdCount: number; kind: CreationCompletionKind }) => void;
   onStartDeck: (deck: Deck) => void;
   onReviewDeck: (deckId?: string | null) => void;
-  onOpenDashboard: () => void;
+  onOpenDeck: (deckId: string) => void;
 }
 
 export interface DeckTreeScreenProps {

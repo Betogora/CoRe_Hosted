@@ -806,6 +806,11 @@ test("[Vertrag: typgerechter Multiple-Choice-Lebenszyklus] @beta-core Optionen, 
   await page.getByRole("textbox", { name: "Multiple-Choice-Frage" }).fill("Welche Option ist richtig?");
   await page.getByRole("textbox", { name: "Antwortoption 1", exact: true }).fill("Alpha");
   await page.getByRole("textbox", { name: "Antwortoption 2", exact: true }).fill("Beta");
+  await expect(page.getByRole("textbox", { name: /^Antwortoption \d$/ }), "Auswahlkarten beginnen mit zwei Optionen").toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Antwortoption 2 entfernen" })).toBeDisabled();
+  await page.getByRole("button", { name: "Option hinzufügen" }).click();
+  await page.getByRole("button", { name: "Option hinzufügen" }).click();
+  await page.getByRole("button", { name: "Antwortoption 4 entfernen" }).click();
   await page.getByRole("textbox", { name: "Antwortoption 3", exact: true }).fill("Gamma");
   await page.getByLabel("Option 2 als richtig markieren").check();
   await page.getByLabel("Option 1 als richtig markieren").uncheck();
@@ -878,7 +883,7 @@ test("[Vertrag: APKG-Reimport nach lokaler Bearbeitung] @beta-core Reimport übe
   const importedCard = importedDeck.cards.find((card: unknown) => fieldHtml(card, "Front")?.includes(importedQuestion));
   expect(importedCard.note).toMatchObject({ source: "anki-apkg", ankiGuid: "matrix-basic", contentRevision: 1, importedContentRevision: 1 });
   const studyBeforeReimport = importedCard.study;
-  await page.getByRole("button", { name: "Zur Übersicht" }).click();
+  await page.getByRole("button", { name: "Zum Stapel" }).click();
   await page.goto(`/kartenstapel?deck=${encodeURIComponent(importedDeck.id)}&content=1&tab=cards`);
   await page.getByTestId(`deck-card-${importedCard.id}`).click();
   await page.getByTestId("card-detail-dialog").getByRole("tab", { name: "Inhalt", exact: true }).click();

@@ -184,6 +184,8 @@ export interface DeckTreeProps {
   onDeleteDeck: DeckOptionsMenuProps["onDeleteDeck"];
   collapsedDeckIds: string[];
   onDeckExpansionChange: (deckId: string, expanded: boolean) => unknown;
+  /** Opens the way to this deck once per id and scrolls to it only when it is out of view. */
+  revealDeckId?: string | null;
   /** Orders the list view; tiles stay alphabetical. Without `onSortChange` the column header is plain text. */
   sort?: DeckTreeSort;
   onSortChange?: (sort: DeckTreeSort) => void;
@@ -352,7 +354,7 @@ function useStableRows(rows: DeckLibraryRow[]) {
   return React.useMemo(() => previous.current = reuseEqualRows(previous.current, rows), [rows]);
 }
 
-export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", contentAfterRows, onActivate, onStudy, onPractice, onOpenSettings, onSetDeckCoreMode, onMoveDeck, onDeleteDeck, collapsedDeckIds, onDeckExpansionChange, sort, onSortChange }: DeckTreeProps) {
+export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", contentAfterRows, onActivate, onStudy, onPractice, onOpenSettings, onSetDeckCoreMode, onMoveDeck, onDeleteDeck, collapsedDeckIds, onDeckExpansionChange, revealDeckId = null, sort, onSortChange }: DeckTreeProps) {
   const [draggedDeckId, setDraggedDeckId] = React.useState<string | null>(null);
   const [dropIntent, setDropIntent] = React.useState<DropIntent | null>(null);
   const [topLevelTarget, setTopLevelTarget] = React.useState<TopLevelTarget | null>(null);
@@ -429,6 +431,23 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
         : new Set(collapsedDeckIds)
     ));
   }, [collapsedDeckIds]);
+
+  const revealedDeckIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const row = revealDeckId && revealedDeckIdRef.current !== revealDeckId ? rowById.get(revealDeckId) : undefined;
+    if (!row) return;
+    revealedDeckIdRef.current = row.id;
+    if (view === "tiles" && row.parentDeckId) setFolderDeckId(row.parentDeckId);
+    if (view === "list") for (let ancestor = rowById.get(row.parentDeckId ?? ""); ancestor; ancestor = rowById.get(ancestor.parentDeckId ?? "")) {
+      if (collapsedDeckIdSet.has(ancestor.id)) setDeckExpanded(ancestor.id, true);
+    }
+    // Two frames: a restored history scroll writes its offset first and wins, so returning to the page moves nothing.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      const element = document.querySelector(`[data-testid="${mode}-deck-row-${CSS.escape(row.id)}"]`);
+      const box = element?.getBoundingClientRect();
+      if (element && box && (box.top < 0 || box.bottom > window.innerHeight)) element.scrollIntoView({ block: "center" });
+    }));
+  }, [revealDeckId, rowById]);
 
   React.useEffect(() => () => {
     const drag = pointerDragRef.current;

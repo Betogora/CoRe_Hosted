@@ -52,7 +52,7 @@ test("die Übernahme zeigt einen Balken ohne interne Schritte", async () => {
   assert.doesNotMatch(markup, /Importstatus|Cloud|Medien werden synchronisiert/);
 });
 
-test("die Vorschau zeigt Kennzahlen, den Notiztyp-Bericht und Kartenbeispiele", async () => {
+test("die Vorschau zeigt Kennzahlen und eine blätterbare Beispielkarte, aber keine Notiztypliste", async () => {
   const preview = await fixturePreview("matrix/standard-latest.apkg");
   const markup = renderPanel(previewSession(preview));
 
@@ -60,46 +60,33 @@ test("die Vorschau zeigt Kennzahlen, den Notiztyp-Bericht und Kartenbeispiele", 
   assert.match(markup, />Import übernehmen</);
   assert.match(markup, /Erkannte Stapel/);
   assert.match(markup, /Medien vorhanden/);
-  assert.match(markup, /<h4 id="apkg-notetypes-heading"[^>]*>Notiztypen<\/h4>/);
-  assert.equal((markup.match(/data-testid="apkg-notetype-report"/g) ?? []).length, preview.report.notetypes.length);
-  assert.match(markup, />Basic \(and reversed card\)</);
-  assert.match(markup, />Frage und Antwort</);
-  assert.match(markup, />Lückentext</);
-  assert.match(markup, />Generisch</);
-  assert.match(markup, /2 Inhalte · 5 Karten · kein Lernstand/);
-  assert.match(markup, /1 Inhalt · 2 Karten · kein Lernstand/);
-  assert.match(markup, /Nur im Editor sichtbar: Add Reverse/);
-  assert.match(markup, />Kartenbeispiele</);
-  assert.equal((markup.match(/>Originalkarte</g) ?? []).length, 3);
+  assert.doesNotMatch(markup, /Notiztypen|Basic \(and reversed card\)|Originalkarte|apkg-fallback-notes/);
+  assert.match(markup, /<h3 id="[^"]+" class="core-heading-2 text-core-text">Vorschau<\/h3>/);
+  assert.match(markup, /aria-label="Vorige Karte"[^>]*disabled=""|disabled=""[^>]*aria-label="Vorige Karte"/);
+  assert.match(markup, />1 von 3</);
   assert.doesNotMatch(markup, /Warnung/);
 });
 
-test("der Notiztyp-Bericht nennt Lernstände, fehlende Medien und Warnungen", async () => {
-  const learning = renderPanel(previewSession(await fixturePreview("matrix/learning-latest.apkg")));
-  assert.match(learning, /8 Inhalte · 8 Karten · 6 mit Lernstand/);
-
+test("fehlende Medien erscheinen als Kennzahl und zugeklappte Warnung", async () => {
   const media = renderPanel(previewSession(await fixturePreview("matrix/media-latest.apkg")));
-  assert.match(media, /1 Medium fehlt im Paket\./);
   assert.match(media, /1 referenziertes Medium fehlt im Paket\. Betroffene Karten können ohne Bild oder Ton erscheinen\./);
   assert.match(media, /<details><summary id="apkg-warnings-heading"[^>]*>[\s\S]*?1 Warnung/, "Warnungen sind zugeklappt zusammengefasst");
   assert.match(media, /<li>1 referenziertes Medium fehlt im Paket\.<\/li>/);
 });
 
-test("Feldlisten-Rückfälle und übersprungene Inhalte werden je Notiztyp gemeldet", async () => {
+test("Feldlisten-Rückfälle stehen als eine Summe über alle Notiztypen da", async () => {
   const preview = await fixturePreview("world-capitals.apkg");
   const [notetype] = preview.report.notetypes;
   const markup = renderPanel(previewSession({
     ...preview,
     report: {
       ...preview.report,
-      notetypes: [{ ...notetype, translator: { id: "field-list", version: 1 }, fallbackNotes: 2, untranslatableNotes: 1, missingMedia: ["a.png", "b.png"] }],
+      notetypes: [{ ...notetype, translator: { id: "field-list", version: 1 }, fallbackNotes: 2 }, { ...notetype, ankiNotetypeId: `${notetype.ankiNotetypeId}-b`, fallbackNotes: 1 }],
     },
   }));
 
-  assert.match(markup, />Feldliste</);
-  assert.match(markup, /2 Inhalte werden generisch als Feldliste übernommen\./);
-  assert.match(markup, /1 Inhalt ohne darstellbares Feld wird übersprungen\./);
-  assert.match(markup, /2 Medien fehlen im Paket\./);
+  assert.equal((markup.match(/generisch als Feldliste übernommen/g) ?? []).length, 1);
+  assert.match(markup, /3 Inhalte werden generisch als Feldliste übernommen\./);
 });
 
 test("ein Analysefehler wird als Alarm ohne Vorschau angezeigt", () => {

@@ -339,7 +339,7 @@ Titel: Vom Anki-Paket zur lernbaren Karte
 Folge: Auf dem Gerät
 Paket wählen | Anki-Paket bis 2 GiB
 Analyse | abbrechbar, ändert nichts
-Bericht und Vorschau | je Notiztyp: Karten, Lernstand, Warnungen
+Bericht und Vorschau | Umfang, Probleme, Beispielkarten
 Übernahme | lokal gespeichert, Medien eingereiht
 [erfolg] Lernbar | sofort, auch vor dem Sync
 Pfeil: danach im Hintergrund, je für sich
@@ -351,9 +351,9 @@ Gruppe: Synchronisierung ins Konto
 
 - Pakete über 2 GiB weist CoRe ab.
 - Die Analyse ist abbrechbar, nicht die Übernahme.
-- Der Bericht nennt je Notiztyp Übersetzung, Inhalte und Karten, übernommenen Lernstand, nur generisch oder nicht Übernommenes, fehlende Medien und Originallayout; Beispielkarten erscheinen wie im Review, ohne technische Kennungen.
+- Der Bericht nennt Umfang und Probleme (nur generisch oder nicht Übernommenes, fehlende Medien), nicht jeden Notiztyp; die Vorschau zeigt Beispielkarten wie im Review, ohne technische Kennungen.
 - Jede Anki-Notiz wird ein Inhalt, jede Anki-Karte eine CoRe-Karte; die Stapelhierarchie bleibt vollständig.
-- Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg nennt bis zu drei Beispielkarten. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.
+- Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.
 - Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.
 - Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.
 - Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.
