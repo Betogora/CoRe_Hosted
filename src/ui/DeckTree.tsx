@@ -184,7 +184,7 @@ export interface DeckTreeProps {
   onDeleteDeck: DeckOptionsMenuProps["onDeleteDeck"];
   collapsedDeckIds: string[];
   onDeckExpansionChange: (deckId: string, expanded: boolean) => unknown;
-  /** Opens the way to this deck once per id and scrolls to it only when it is out of view. */
+  /** Opens the way to this deck once per id and page load, and scrolls to it only when it is out of view. */
   revealDeckId?: string | null;
   /** Orders the list view; tiles stay alphabetical. Without `onSortChange` the column header is plain text. */
   sort?: DeckTreeSort;
@@ -221,6 +221,8 @@ interface TopLevelTarget {
 }
 
 const POINTER_DRAG_THRESHOLD = 6;
+// Once per page load: coming back through the history keeps a collapsed parent and the restored scroll.
+const revealedDeckIds = new Set<string>();
 
 function viewportRect(element: Element | null, inset = 0, insetY = inset): ViewportRect | null {
   if (!element) return null;
@@ -432,16 +434,14 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     ));
   }, [collapsedDeckIds]);
 
-  const revealedDeckIdRef = React.useRef<string | null>(null);
   React.useEffect(() => {
-    const row = revealDeckId && revealedDeckIdRef.current !== revealDeckId ? rowById.get(revealDeckId) : undefined;
+    const row = revealDeckId && !revealedDeckIds.has(revealDeckId) ? rowById.get(revealDeckId) : undefined;
     if (!row) return;
-    revealedDeckIdRef.current = row.id;
+    revealedDeckIds.add(row.id);
     if (view === "tiles" && row.parentDeckId) setFolderDeckId(row.parentDeckId);
     if (view === "list") for (let ancestor = rowById.get(row.parentDeckId ?? ""); ancestor; ancestor = rowById.get(ancestor.parentDeckId ?? "")) {
       if (collapsedDeckIdSet.has(ancestor.id)) setDeckExpanded(ancestor.id, true);
     }
-    // Two frames: a restored history scroll writes its offset first and wins, so returning to the page moves nothing.
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       const element = document.querySelector(`[data-testid="${mode}-deck-row-${CSS.escape(row.id)}"]`);
       const box = element?.getBoundingClientRect();

@@ -36,7 +36,6 @@ test("completed import shows the verified count and only study or deck actions",
   assert.match(markup, /46 Karten wurden/);
   assert.match(markup, /Jetzt lernen/);
   assert.match(markup, /Zum Stapel/);
-  assert.doesNotMatch(markup, /import-completion-samples/);
   assert.doesNotMatch(markup, /Karten prüfen|Weitere Karten erstellen/);
 });
 

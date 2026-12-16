@@ -80,15 +80,23 @@ export function ImportSamplePreview({ samples, urlsBySha1 }: { samples: ImportSa
   const headingId = React.useId();
   const [requested, setRequested] = React.useState(0);
   const shown = Math.min(requested, samples.length - 1);
+  const previousRef = React.useRef<HTMLButtonElement>(null);
+  const nextRef = React.useRef<HTMLButtonElement>(null);
+  // The button that just reached an end turns disabled and would drop the keyboard focus to the page.
+  const page = (index: number) => {
+    setRequested(index);
+    if (index === 0) nextRef.current?.focus();
+    if (index === samples.length - 1) previousRef.current?.focus();
+  };
   return (
     <section className="core-surface-raised grid gap-4 rounded-panel p-6" aria-labelledby={headingId} data-testid="import-sample-preview">
       <h3 id={headingId} className="core-heading-2 text-core-text">Vorschau</h3>
       <ImportCardSample key={samples[shown].card.id} {...samples[shown]} urlsBySha1={urlsBySha1} />
       {samples.length > 1 ? (
         <div role="group" aria-label="Beispielkarte" className="flex items-center justify-center gap-2">
-          <IconButton icon={ChevronLeft} label="Vorige Karte" disabled={shown === 0} onClick={() => setRequested(shown - 1)} />
+          <IconButton ref={previousRef} icon={ChevronLeft} label="Vorige Karte" disabled={shown === 0} onClick={() => page(shown - 1)} />
           <p className="w-20 text-center core-body font-semibold tabular-nums text-core-text" aria-live="polite">{shown + 1} von {samples.length}</p>
-          <IconButton icon={ChevronRight} label="Nächste Karte" disabled={shown === samples.length - 1} onClick={() => setRequested(shown + 1)} />
+          <IconButton ref={nextRef} icon={ChevronRight} label="Nächste Karte" disabled={shown === samples.length - 1} onClick={() => page(shown + 1)} />
         </div>
       ) : null}
     </section>
