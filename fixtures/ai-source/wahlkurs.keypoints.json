@@ -1,0 +1,28 @@
+{
+  "keypoints": [
+    "Die Abschlussnote besteht zu sechzig Prozent aus der schriftlichen und zu vierzig Prozent aus der mündlichen Leistung.",
+    "Beide Teilprüfungen werden auf einer Skala von null bis hundert Punkten bewertet.",
+    "Die Prüfung ist ab fünfzig gewichteten Punkten bestanden, wenn beide Teilprüfungen jeweils mindestens vierzig Punkte erreichen.",
+    "Ein hoher Gesamtwert kann das Unterschreiten der Mindestpunkte einer Teilprüfung nicht ausgleichen.",
+    "Für die Einstufung zählt der ungerundete Gesamtwert. Erst die Anzeige wird auf eine Nachkommastelle gerundet.",
+    "Ab achtzig gewichteten Punkten einschließlich wird bei bestandener Prüfung das Prädikat sehr gut vergeben.",
+    "Der Bereich gut reicht von siebzig einschließlich bis unter achtzig gewichteten Punkten.",
+    "Eine entschuldigt versäumte Prüfung bleibt unbewertet. Sie zählt nicht als Versuch.",
+    "Bei der Wiederholung wird nur die nicht bestandene Teilprüfung erneut bewertet, sofern genau ein Teil unter vierzig lag.",
+    "Liegt nur die Gesamtnote unter der Bestehensgrenze, werden beide Teile wiederholt.",
+    "Ein freiwilliger Übungstest geht weder in die Endnote noch in die Anzahl der Versuche ein.",
+    "Bei der Auswertung der Bestehensquote werden ausschließlich vollständig bewertete Prüfungen berücksichtigt."
+  ],
+  "core": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ]
+}

@@ -23,7 +23,7 @@ test("Ledger verlangt eine Baseline vor Runden, Vergleiche nur bei Runden und di
   assert.throws(() => parseLedger({ runs: [{ ...run, comparison: { noise: 0.04, gained: 1, lost: 0 } }], calibrations: [] }), /Baseline oder Messung am Rückhalt nie/);
   assert.throws(() => parseLedger({ runs: [{ ...run, criteria: {} }], calibrations: [] }), /M2 fehlt/);
   assert.throws(() => parseLedger({ runs: [{ ...run, low: 0.95 }], calibrations: [] }), /außerhalb seines Intervalls/);
-  assert.throws(() => parseLedger({ runs: [{ ...run, requestType: "quiz" }], calibrations: [] }), /ledger\.json: runs\.0\.requestType/);
+  assert.throws(() => parseLedger({ runs: [{ ...run, requestType: "unbekannt" }], calibrations: [] }), /ledger\.json: runs\.0\.requestType/);
   assert.throws(() => parseLedger({ runs: [{ ...holdout, decision: "baseline" }], calibrations: [] }), /Entscheidung holdout, und nur sie/);
   assert.throws(() => parseLedger({ runs: [run, { ...holdout, comparison: { noise: 0.04, gained: 1, lost: 0 } }], calibrations: [] }), /Rückhalt nie/);
 });

@@ -3897,6 +3897,663 @@
         "lost": 11
       },
       "reason": "In den Trainingsantworten erzeugen gleichzeitige Abschnitte keine doppelten Fragen; die ähnlichsten Paare über Abschnittsgrenzen (42 von 1.419 Karten) fragen unterschiedliche Regeln ab, etwa Potenz- gegen Produktregel. Belege, Formen und Kartenmengen bleiben wie im Bestand, nur die Latenz p90 sinkt von 68,2 auf 47,1 s."
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "b76941692d4d50a9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 59,
+      "repetitions": 2,
+      "main": 0.8644,
+      "low": 0.7797,
+      "high": 0.9407,
+      "criteria": {
+        "M1": 0.9407,
+        "M2": 0.9174,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8532,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 109,
+        "refused": 2,
+        "rejected": 7,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 44,
+        "errors": 2
+      },
+      "costUsd": 0.000112,
+      "costTotalUsd": 0.0132,
+      "latencyP50Ms": 988,
+      "tokens": 728,
+      "costPerSuccessUsd": 0.00012074495412844042,
+      "latencyP90Ms": 1541,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "d7c427ebe788a054",
+        "entries": 90,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "6deb255a3b363a6f",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 54,
+      "repetitions": 2,
+      "main": 0.8796,
+      "low": 0.8056,
+      "high": 0.9352,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9151,
+        "M3": 0.9811,
+        "M4": 0.9811,
+        "M5": 1,
+        "M6": 0.8679,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 106,
+        "refused": 2,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 54,
+        "errors": 5
+      },
+      "costUsd": 0.0000969,
+      "costTotalUsd": 0.0105,
+      "latencyP50Ms": 1030,
+      "tokens": 622,
+      "costPerSuccessUsd": 0.00009874811320754717,
+      "latencyP90Ms": 2209,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "69e70e670b1ee00e",
+        "entries": 91,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "3378348e7d108af9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 47,
+      "repetitions": 2,
+      "main": 0.8617,
+      "low": 0.7872,
+      "high": 0.9362,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.8804,
+        "M3": 1,
+        "M4": 0.9783,
+        "M5": 1,
+        "M6": 0.837,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 92,
+        "refused": 2,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 48,
+        "errors": 6
+      },
+      "costUsd": 0.000138,
+      "costTotalUsd": 0.013,
+      "latencyP50Ms": 1892,
+      "tokens": 786,
+      "costPerSuccessUsd": 0.00014118913043478253,
+      "latencyP90Ms": 2964,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "0235f972ec9ba8c8",
+        "entries": 87,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-help",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "card-help-v3",
+      "candidate": null,
+      "fingerprint": "ddd8a90559ea6b42",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 46,
+      "repetitions": 2,
+      "main": 0.9239,
+      "low": 0.8605,
+      "high": 0.9778,
+      "criteria": {
+        "H0": 1,
+        "H1": 1,
+        "H2": 0.9457,
+        "H3": 1,
+        "H4": 0.9444,
+        "H5": 0.9444,
+        "H6": 1,
+        "H7": 0.9891,
+        "H8": 1
+      },
+      "outcomes": {
+        "answer": 92,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 44,
+        "errors": 2
+      },
+      "costUsd": 0.000106,
+      "costTotalUsd": 0.00977,
+      "latencyP50Ms": 1753,
+      "tokens": 533,
+      "costPerSuccessUsd": 0.00010618913043478261,
+      "latencyP90Ms": 2460,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "fc1451f857ff8c5f",
+        "entries": 91,
+        "cached": 0,
+        "noise": {
+          "H1": 0,
+          "H2": 0,
+          "H3": 0,
+          "H5": 0,
+          "H6": 0,
+          "H7": 0
+        }
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "ccf2e2b3efc8fec5",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.34,
+      "low": 0.1417,
+      "high": 0.525,
+      "criteria": {
+        "Anzahl": 0.65,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.6743,
+        "Q3": 0.9817,
+        "Q4": 0.8616,
+        "Q5": 0.7646
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.000915,
+      "costTotalUsd": 0.0183,
+      "latencyP50Ms": 6471,
+      "tokens": 4977,
+      "costPerSuccessUsd": 0.0014074253846153848,
+      "latencyP90Ms": 10541,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "d676266ba4c393bc",
+        "entries": 179,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.0556,
+          "Q5": 0.1111
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.2007,
+        "anteil_single_choice": 0.7993,
+        "anzahl_korrekt": 0.65,
+        "belegte_stellen": 0.2103,
+        "drittel": 2.55,
+        "karten": 9.05,
+        "karten_je_1000_zeichen": 1.0624,
+        "letzte_belegte_stelle": 0.9719,
+        "obergrenze_erreicht": 0,
+        "verworfen": 0.05
+      }
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "cf62c2d50e7b35a9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 37,
+      "repetitions": 2,
+      "main": 0.8649,
+      "low": 0.7703,
+      "high": 0.9459,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9167,
+        "M3": 1,
+        "M4": 0.9722,
+        "M5": 1,
+        "M6": 0.8194,
+        "M7": 0.973
+      },
+      "outcomes": {
+        "answer": 74,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 4
+      },
+      "costUsd": 0.0000984,
+      "costTotalUsd": 0.00728,
+      "latencyP50Ms": 1172,
+      "tokens": 624,
+      "costPerSuccessUsd": 0.0000984216216216216,
+      "latencyP90Ms": 2170,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "69e70e670b1ee00e",
+        "entries": 65,
+        "cached": 0,
+        "noise": {
+          "M2": 0.1,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "12c38c1139cfe18a",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 7,
+      "repetitions": 2,
+      "main": 0.2071,
+      "low": 0.1917,
+      "high": 0.3,
+      "criteria": {
+        "Anzahl": 0.7857,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.5458,
+        "Q3": 0.9786,
+        "Q4": 0.7655,
+        "Q5": 0.5718
+      },
+      "outcomes": {
+        "answer": 14,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00094,
+      "costTotalUsd": 0.0132,
+      "latencyP50Ms": 7143,
+      "tokens": 4715,
+      "costPerSuccessUsd": 0.0011964904545454546,
+      "latencyP90Ms": 18003,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "d676266ba4c393bc",
+        "entries": 134,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.0714,
+          "Q3": 0.0714,
+          "Q4": 0.1429,
+          "Q5": 0.1429
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.1696,
+        "anteil_single_choice": 0.8304,
+        "anzahl_korrekt": 0.7857,
+        "belegte_stellen": 0.225,
+        "drittel": 2.1429,
+        "karten": 9.6429,
+        "karten_je_1000_zeichen": 1.3982,
+        "letzte_belegte_stelle": 0.7611,
+        "obergrenze_erreicht": 0,
+        "verworfen": 0
+      }
+    },
+    {
+      "requestType": "learning-summary",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "learning-summary-v7",
+      "candidate": null,
+      "fingerprint": "fde6392295422579",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 12,
+      "repetitions": 2,
+      "main": 0.8542,
+      "low": 0.6458,
+      "high": 1,
+      "criteria": {
+        "Z1": 1,
+        "Z2": 0.9167,
+        "Z3": 1,
+        "Z4": 1,
+        "Z6": 0.9375,
+        "Z7": 0.7083,
+        "Z8": 0.9301,
+        "Z9": 1
+      },
+      "outcomes": {
+        "answer": 24,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00105,
+      "costTotalUsd": 0.0253,
+      "latencyP50Ms": 12349,
+      "tokens": 4669,
+      "costPerSuccessUsd": 0.0010529266666666666,
+      "latencyP90Ms": 17119,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "970ebed6567c8e77",
+        "entries": 72,
+        "cached": 0,
+        "noise": {
+          "Z6": 0,
+          "Z7": 0,
+          "Z8": 0,
+          "Z9": 0
+        }
+      },
+      "metrics": {
+        "abschnitte": 4.5,
+        "belegtes_material": 0.9872,
+        "querbezuege": 1.625,
+        "warnungen": 1.375,
+        "woerter": 416.375
+      }
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "a3113d0394028faa",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.7253,
+      "low": 0.5833,
+      "high": 0.828,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9632,
+        "Q3": 0.9048,
+        "Q4": 0.7476,
+        "Q5": 0.8333,
+        "Q6": 0.4295,
+        "Q7": 0.5222
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00261,
+      "costTotalUsd": 0.151,
+      "latencyP50Ms": 12161,
+      "tokens": 12773,
+      "costPerSuccessUsd": 0.0026095580172413794,
+      "latencyP90Ms": 21375,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "9509567bbe62c28b",
+        "entries": 308,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.1304,
+          "Q6": 0.0132,
+          "Q7": 0.0333
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9313,
+        "anteil_lueckentext": 0.0281,
+        "anteil_multiple_choice": 0.0207,
+        "anteil_single_choice": 0.02,
+        "belegte_stellen": 0.8256,
+        "karten": 51.2241,
+        "karten_je_1000_zeichen": 4.5495,
+        "letzte_belegte_stelle": 0.8977,
+        "obergrenze_erreicht": 0.1897,
+        "provider_ms": 21062.9828,
+        "verworfen": 0.9483
+      }
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "7e654f7fd5e96c48",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 39,
+      "repetitions": 2,
+      "main": 0.8846,
+      "low": 0.7949,
+      "high": 0.9615,
+      "criteria": {
+        "M1": 0.9615,
+        "M2": 0.9333,
+        "M3": 0.9867,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8667,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 75,
+        "refused": 0,
+        "rejected": 3,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 2
+      },
+      "costUsd": 0.000148,
+      "costTotalUsd": 0.0115,
+      "latencyP50Ms": 1765,
+      "tokens": 807,
+      "costPerSuccessUsd": 0.00015373733333333336,
+      "latencyP90Ms": 2597,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "0235f972ec9ba8c8",
+        "entries": 73,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      }
+    },
+    {
+      "requestType": "card-help",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-help-v3",
+      "candidate": null,
+      "fingerprint": "abc2f34bbe69a270",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 42,
+      "repetitions": 2,
+      "main": 0.9643,
+      "low": 0.9186,
+      "high": 1,
+      "criteria": {
+        "H0": 1,
+        "H1": 1,
+        "H2": 0.9762,
+        "H3": 1,
+        "H4": 1,
+        "H5": 0.9808,
+        "H6": 1,
+        "H7": 0.9881,
+        "H8": 1
+      },
+      "outcomes": {
+        "answer": 84,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 2
+      },
+      "costUsd": 0.0000976,
+      "costTotalUsd": 0.0082,
+      "latencyP50Ms": 1538,
+      "tokens": 511,
+      "costPerSuccessUsd": 0.00009762738095238095,
+      "latencyP90Ms": 2347,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "fc1451f857ff8c5f",
+        "entries": 83,
+        "cached": 0,
+        "noise": {
+          "H1": 0,
+          "H2": 0,
+          "H3": 0,
+          "H4": 0,
+          "H5": 0.2,
+          "H6": 0,
+          "H7": 0
+        }
+      }
     }
   ],
   "calibrations": []

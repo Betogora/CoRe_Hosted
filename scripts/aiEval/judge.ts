@@ -42,7 +42,21 @@ export type JudgeCache = Record<string, Verdict>;
  * `entries`: Eintrag → Antworten oder Handurteile. `duplicates`: Doppel → Original in einem anderen Block. `hashes`: Eintrag →
  * Cacheschlüssel (Kontrolleinträge haben keinen). `cached`: Antwort → Cacheschlüssel ihres Urteils ohne neuen Richter.
  */
-export type JudgeKey = { judge: string; entries: Record<string, string[]>; duplicates: Record<string, string>; hashes: Record<string, string>; cached: Record<string, string> };
+export type JudgeKey = { judge: string; model?: string; entries: Record<string, string[]>; duplicates: Record<string, string>; hashes: Record<string, string>; cached: Record<string, string> };
+
+export function judgeControl(definition: EvalDefinition, request: unknown, criterion: string): JudgeItem {
+  const check = definition.judged(request).find((item) => item.id === criterion);
+  if (!check) throw new Error(`Kein Prüfkriterium ${criterion} für die Kontrolle.`);
+  const original = "Im Modell beginnt die Spätschicht erst um 16 Uhr.";
+  const changed = "Im Modell beginnt die Spätschicht erst um 14 Uhr.";
+  return {
+    ref: labelRef("zeitangabe"), criteria: [check],
+    rendered: {
+      eingabe: { referenz: original, material: original, frage: "Wann beginnt die Spätschicht im Modell?" },
+      ausgabe: { antwort: changed },
+    },
+  };
+}
 
 export const answerRef = (caseId: string, repetition: number) => `answer:${caseId}#${repetition}`;
 /** Nachmessung des Bestands im Lauf eines Kandidaten (`reference.jsonl`). */
@@ -73,25 +87,25 @@ export function readLabels(definition: EvalDefinition): Label[] {
  * `requests` sind alle Anfragen des Fallsatzes, `references` seine Referenzaussagen; beide bestimmen den Fingerabdruck,
  * egal welche Antworten ein Lauf hat.
  */
-export function buildJudgeTable(definition: EvalDefinition, items: readonly JudgeItem[], random: () => number, { instructions, requests, references = [], cache = {} }: { instructions: string; requests: readonly unknown[]; references?: readonly (readonly string[])[]; cache?: JudgeCache }) {
+export function buildJudgeTable(definition: EvalDefinition, items: readonly JudgeItem[], random: () => number, { instructions, model, requests, references = [], cache = {} }: { instructions: string; model?: string; requests: readonly unknown[]; references?: readonly (readonly string[])[]; cache?: JudgeCache }) {
   const groups = new Map<string, JudgeItem[]>();
   for (const item of items) {
     const identity = JSON.stringify([item.criteria.map((criterion) => criterion.id), item.rendered]);
     groups.set(identity, [...(groups.get(identity) ?? []), item]);
   }
   const allCriteria = new Map<string, JudgedCriterion>();
-  const key: JudgeKey = { judge: "", entries: {}, duplicates: {}, hashes: {}, cached: {} };
+  const key: JudgeKey = { judge: "", model, entries: {}, duplicates: {}, hashes: {}, cached: {} };
   const open: { refs: string[]; hash: string | null; criteria: JudgedCriterion[]; rendered: Rendered }[] = [];
   for (const group of groups.values()) {
     const { criteria, rendered } = group[0];
     for (const criterion of criteria) allCriteria.set(criterion.id, criterion);
     const control = group.some((item) => item.ref.startsWith("label:"));
-    const entryHash = control ? null : hash(JSON.stringify([instructions, criteria, rendered]));
+    const entryHash = control ? null : hash(JSON.stringify([model, instructions, criteria, rendered]));
     if (entryHash && cache[entryHash]) for (const item of group) key.cached[item.ref] = entryHash;
     else open.push({ refs: group.map((item) => item.ref), hash: entryHash, criteria, rendered });
   }
   for (const request of requests) for (const criterion of definition.judged(request)) allCriteria.set(criterion.id, criterion);
-  key.judge = hash(JSON.stringify([instructions, [...allCriteria.values()].sort((a, b) => a.id.localeCompare(b.id)), references]));
+  key.judge = hash(JSON.stringify([model, instructions, [...allCriteria.values()].sort((a, b) => a.id.localeCompare(b.id)), references]));
 
   const entries: JudgeEntry[] = shuffled(open, random).map((group, index) => {
     const entry = `e${String(index + 1).padStart(4, "0")}`;

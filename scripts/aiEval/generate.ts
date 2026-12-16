@@ -10,14 +10,18 @@ import { REQUEST_TYPES } from "./ledger.ts";
 export const runDirectory = (id: string, run: string) => `${outputRoot()}/${id}/${run}`;
 
 /** `candidate` nennt die Kandidatendatei, die den Payload der Route ersetzt hat; `null` misst den Code. */
-export type RunMeta = { requestType: string; promptVersion: string; candidate: string | null; model: string; reasoning: string; fingerprint: string; repetitions: number; split: Split | "all"; dry: boolean; date: string };
+export type RunMeta = { coverageCases?: string[]; requestType: string; promptVersion: string; candidate: string | null; model: string; reasoning: string; fingerprint: string; repetitions: number; split: Split | "all"; dry: boolean; date: string };
 
 /** Ersetzt den gebauten Payload der Route; die Antwortprüfung bleibt die der Route. */
 export type Candidate = { name: string; transform: (payload: unknown, request: unknown) => unknown };
 type Payload = { model: string; reasoning: { effort: string } };
 
 export const payloadBuilder = (definition: EvalDefinition, candidate: Candidate | null = null) =>
-  (request: unknown) => (candidate ? candidate.transform(definition.buildPayload(request), definition.routeRequest?.(request) ?? request) : definition.buildPayload(request)) as Payload;
+  (request: unknown) => {
+    const build = (payload: unknown, input: unknown) => candidate ? candidate.transform(payload, input) : payload;
+    const first = build(definition.buildPayload(request), definition.routeRequest?.(request) ?? request) as Payload;
+    return definition.pipeline ? { ...first, pipeline: definition.pipeline(request, build) } : first;
+  };
 
 /**
  * `answer`: die Route nimmt die Antwort an. `refused`: das Modell meldet den Fall mit dem Ablehnungscode der Definition
@@ -37,6 +41,7 @@ export type AnswerRow = {
   totalTokens: number | null;
   costUsd: number | null;
   latencyMs: number;
+  providerMs?: number;
   transcript: { request: unknown; response: unknown };
 };
 
@@ -73,6 +78,27 @@ export function payloadFingerprint(build: (request: unknown) => Payload, cases: 
   return createHash("sha256").update(cases.map((entry) => canonical(build(entry.request))).sort().join("\n")).digest("hex").slice(0, 16);
 }
 
+/** Spielt Folgeaufrufe mit den gemessenen Antworten nach, auch wenn sie parallel in anderer Reihenfolge ankamen. */
+export async function verifyPipeline(definition: EvalDefinition, cases: readonly EvalCase[], rows: AnswerRow[]) {
+  if (!definition.run) return;
+  for (const { caseId, transcript, output } of rows) {
+    if (!Array.isArray(transcript.request) || !Array.isArray(transcript.response)) throw new Error("Unvollständiges Protokoll.");
+    const responses = transcript.response;
+    const pending = transcript.request.map((payload, i) => ({ key: canonical(payload), response: responses[i] }));
+    const replay = await definition.run(cases.find((entry) => entry.id === caseId)!.request, async (payload) => {
+      const key = canonical(JSON.parse(JSON.stringify(payload)));
+      const index = pending.findIndex((call) => call.key === key);
+      if (index < 0) throw new Error("Abweichende Anfrage.");
+      const [{ response }] = pending.splice(index, 1);
+      if (response === null) throw new Error("Zeitüberschreitung.");
+      return response;
+    });
+    if (pending.length || canonical(JSON.parse(JSON.stringify(replay))) !== canonical(output)) {
+      throw new Error(`Verarbeitung von ${caseId} stimmt nicht mit dem gemessenen Lauf überein.`);
+    }
+  }
+}
+
 const errorCode = (error: unknown) => error !== null && typeof error === "object" && typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : null;
 
 /**
@@ -101,6 +127,7 @@ export async function generate({ definition, candidate = null, cases, repetition
   const build = payloadBuilder(definition, candidate);
   const sample = build(cases[0].request);
   const meta: RunMeta = {
+    ...(definition.coverageAffected ? { coverageCases: cases.filter((entry) => definition.coverageAffected!(entry.request)).map((entry) => entry.id) } : {}),
     requestType: definition.id, promptVersion: REQUEST_TYPES.find((type) => type.id === definition.id)!.promptVersion, candidate: candidate?.name ?? null,
     model: sample.model, reasoning: sample.reasoning.effort, fingerprint: payloadFingerprint(build, cases), repetitions, split, dry, date: new Date().toISOString().slice(0, 10),
   };
@@ -155,11 +182,13 @@ export async function generate({ definition, candidate = null, cases, repetition
             throw error;
           }
         };
+        const startedAt = Date.now();
         const output = await definition.run(entry.request, send);
+        const latencyMs = Date.now() - startedAt;
         const billings = calls.map((call) => readBilling(call.response));
-        const sum = (values: (number | null)[]) => values.some((value) => value !== null) ? values.reduce<number>((total, value) => total + (value ?? 0), 0) : null;
+        const sum = (values: (number | null)[]) => values.length && values.every((value) => value !== null) ? values.reduce<number>((total, value) => total + (value ?? 0), 0) : null;
         const costUsd = sum(billings.map((billing) => billing.costUsd));
-        spent += costUsd ?? 0;
+        spent += billings.reduce((total, billing) => total + (billing.costUsd ?? 0), 0);
         if (transport) {
           const code = errorCode(transport);
           if (code && FATAL.has(code)) stop.reason = `${code}. ${(transport as Error).message}`;
@@ -169,7 +198,7 @@ export async function generate({ definition, candidate = null, cases, repetition
         const answer: AnswerRow = {
           caseId: entry.id, repetition, outcome: "answer", error: null, output, model: billings.find((billing) => billing.model)?.model ?? null,
           totalTokens: sum(billings.map((billing) => billing.totalTokens)), costUsd,
-          latencyMs: calls.reduce((total, call) => total + call.latencyMs, 0), transcript: { request: calls.map((call) => call.request), response: calls.map((call) => call.response) },
+          latencyMs, providerMs: calls.reduce((total, call) => total + call.latencyMs, 0), transcript: { request: calls.map((call) => call.request), response: calls.map((call) => call.response) },
         };
         appendFileSync(path.join(directory, file), `${JSON.stringify(answer)}\n`, "utf8");
         written++;

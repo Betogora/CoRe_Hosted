@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { HttpError } from "../../server/aiRoute.ts";
+import { quizSourceCardsRequest, sampleQuizMaterial } from "../../src/quiz.ts";
+import { HttpError, readBilling } from "../../server/aiRoute.ts";
 import * as v from "valibot";
 import { buildOpenRouterPayload as buildCardHelpPayload, extractAnswer } from "../../api/ai/card-help.ts";
 import { buildOpenRouterPayload as buildCardVariantPayload, extractGeneratedVariant } from "../../api/ai/card-variant.ts";
@@ -13,7 +14,7 @@ import { AI_SOURCE_CARD_FORMS, MAX_AI_SOURCE_CARDS, createAiSourceCreationDraft,
 import { createSummarySettings, type SummarySettings } from "../../src/learningSummarySettings.ts";
 import { AI_CARD_HELP_DEADLINE_MS, parseAiCardHelpRequest, type AiCardHelpRequest } from "../../src/aiCardHelpContract.ts";
 import { AI_CARD_VARIANT_DEADLINE_MS, clozeVariantGaps, normalizeAiCardText, parseAiCardVariantRequest, type AiCardVariantRequest, type AiCardVariantSource, type AiCardVariantSuccess } from "../../src/aiCardVariantContract.ts";
-import { readJson } from "./cases.ts";
+import { readJson, seededRandom } from "./cases.ts";
 import type { RequestType } from "./ledger.ts";
 
 export interface JudgedCriterion { id: string; title: string; pass: string; fail: string }
@@ -33,7 +34,8 @@ export interface EvalDefinition<Request = unknown, Output = unknown> {
   /** Fehlercode der Route, mit dem das Modell einen ungeeigneten Fall meldet, und das Kriterium, das ihn mit `refuse` des Falls vergleicht. */
   refusal?: { code: string; criterion: string };
   parseRequest(value: unknown): Request | null;
-  /** Bei `run` der Payload der ersten Anfrage; er bestimmt Modell, Reasoning und Fingerabdruck des Laufs. */
+  pipeline?(request: Request, build: (payload: unknown, input: unknown) => unknown): unknown;
+  coverageAffected?(request: Request): boolean;
   buildPayload(request: Request): { model: string; reasoning: { effort: string } };
   /** Fehlt bei Definitionen mit `run`. */
   extract?(payload: unknown, request: Request): Generated<Output>;
@@ -267,13 +269,14 @@ const pointsSchema = v.strictObject({ keypoints: v.array(v.pipe(v.string(), v.mi
 const SOURCE_DIRECTORY = "fixtures/ai-source";
 const SOURCE_PROFILES = {
   standard: {},
+  umgestellt: {},
   "alle-formen": { cardForms: AI_SOURCE_CARD_FORMS.map(({ value }) => value) },
   weniger: { amount: "less" },
   mehr: { amount: "more" },
 } as const satisfies Record<string, Partial<AiSourceSettings>>;
 const COUNT_PROFILES: readonly string[] = ["weniger", "mehr"];
 
-type SourceCardsCase = { source: string; profile: keyof typeof SOURCE_PROFILES; settings: AiSourceSettings; units: SourceUnit[]; characters: number; keypoints: string[]; core: number[] };
+type SourceCardsCase = { target?: number; source: string; profile: keyof typeof SOURCE_PROFILES; settings: AiSourceSettings; units: SourceUnit[]; characters: number; keypoints: string[]; core: number[] };
 type SourceCard = GeneratedSourceCard & { sourceLabels: string[] };
 /** `stopped` ist `limit`, wenn die Obergrenze von 100 Vorschlägen den Auftrag beendet hat, `error` bei einem Abbruch. */
 type SourceCardsOutput = { cards: SourceCard[]; warnings: string[]; discarded: number; failed: number; portions: number; stopped: "limit" | "error" | null };
@@ -304,12 +307,31 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
   contract: "Q1",
   main: ["Q1", "Q2", "Q3", "Q4"],
   parseRequest(value) {
-    const parsed = v.safeParse(v.strictObject({ source: v.pipe(v.string(), v.regex(/^[a-z0-9-]+\.(?:md|txt|csv|tsv|pdf)$/)), profile: v.picklist(Object.keys(SOURCE_PROFILES) as (keyof typeof SOURCE_PROFILES)[]) }), value);
+    const parsed = v.safeParse(v.strictObject({ source: v.pipe(v.string(), v.regex(/^[a-z0-9-]+\.(?:md|txt|csv|tsv|pdf)$/)), profile: v.picklist(Object.keys(SOURCE_PROFILES) as (keyof typeof SOURCE_PROFILES)[]), wishes: v.optional(v.string()), target: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_AI_SOURCE_CARDS))) }), value);
     if (!parsed.success || !existsSync(`${SOURCE_DIRECTORY}/${parsed.output.source}`)) return null;
     const { source, profile } = parsed.output;
     const units = readSourceUnits(source);
+    if (profile === "umgestellt") {
+      const first = units.findIndex((unit) => unit.label.startsWith("Entscheidungsregeln"));
+      const last = units.findIndex((unit, index) => index > first && !unit.label.startsWith("Entscheidungsregeln"));
+      if (first < 0 || last <= first) return null;
+      units.unshift(...units.splice(first, last - first));
+    }
     const { keypoints, core } = v.parse(pointsSchema, readJson(`${SOURCE_DIRECTORY}/${source.replace(/\.[a-z]+$/, "")}.keypoints.json`));
-    return { source, profile, settings: { ...createAiSourceCreationDraft().settings, ...SOURCE_PROFILES[profile] } as AiSourceSettings, units, characters: units.reduce((sum, unit) => sum + unit.text.length, 0), keypoints, core };
+    return { source, profile, target: parsed.output.target, settings: { ...createAiSourceCreationDraft().settings, ...SOURCE_PROFILES[profile], wishes: parsed.output.wishes ?? "" } as AiSourceSettings, units, characters: units.reduce((sum, unit) => sum + unit.text.length, 0), keypoints, core };
+  },
+  coverageAffected: (request) => sourcePortions(request.units).length > 2,
+  pipeline(request, build) {
+    return {
+      version: "waves-3",
+      portions: sourcePortions(request.units).map((portion, index) => {
+        const input = {
+          settings: request.settings, units: portion.map((unit, i) => ({ id: `s${i + 1}`, ...unit })),
+          avoid: index < 3 ? [] : ["Vorherige Frage"], limit: index < 3 ? MAX_AI_SOURCE_CARDS : MAX_AI_SOURCE_CARDS - 1,
+        };
+        return build(buildSourceCardsToolPayload(input), input);
+      }),
+    };
   },
   buildPayload: (request) => buildSourceCardsToolPayload({ settings: request.settings, units: sourcePortions(request.units)[0].map((unit, index) => ({ id: `s${index + 1}`, ...unit })), avoid: [], limit: MAX_AI_SOURCE_CARDS }),
   async run(request, send) {
@@ -362,6 +384,7 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
     const cited = new Set(output.cards.flatMap((card) => card.sourceLabels));
     const citedIndexes = request.units.flatMap((unit, index) => cited.has(unit.label) ? [index + 1] : []);
     return {
+      ...(request.target ? { ziel_erreicht: Number(output.cards.length === request.target) } : {}),
       karten: output.cards.length,
       karten_je_1000_zeichen: output.cards.length / request.characters * 1000,
       anteil_frage_antwort: share("basic"), anteil_lueckentext: share("cloze"), anteil_single_choice: share("single-choice"), anteil_multiple_choice: share("multiple-choice"),
@@ -372,6 +395,65 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
       verworfen: output.discarded,
     };
   },
+};
+
+type QuizCase = SourceCardsCase & { count: number };
+function quizInput(request: QuizCase) {
+  return quizSourceCardsRequest(sampleQuizMaterial(request.units, seededRandom(20261216)), {
+    questionCount: request.count, cardForms: ["single-choice", "multiple-choice"], wishes: request.settings.wishes, trackTime: false,
+  });
+}
+
+const quiz: EvalDefinition<QuizCase, SourceCardsOutput> = {
+  id: "quiz",
+  deadlineMs: AI_SOURCE_CARDS_DEADLINE_MS,
+  contract: "Q1",
+  main: ["Q1", "Q2", "Q3", "Q4", "Q5", "Anzahl", "Optionen"],
+  parseRequest(value) {
+    const parsed = v.safeParse(v.strictObject({ source: v.string(), count: v.picklist([5, 10, 20]) }), value);
+    if (!parsed.success) return null;
+    const source = sourceCards.parseRequest({ source: parsed.output.source, profile: "standard" });
+    return source && { ...source, count: parsed.output.count };
+  },
+  routeRequest: quizInput,
+  buildPayload: (request) => buildSourceCardsToolPayload(quizInput(request)),
+  extract(payload, request) {
+    const input = quizInput(request);
+    const generated = extractGeneratedSourceCards(payload, input);
+    const labels = new Map(input.units.map((unit) => [unit.id, unit.label]));
+    const cards = generated.cards.map((card) => ({ ...card, sourceLabels: card.sources.map((id) => labels.get(id)!) }));
+    return {
+      output: { cards, warnings: generated.warnings, discarded: generated.discarded, failed: 0, portions: 1, stopped: null },
+      ...readBilling(payload), model: generated.model,
+    };
+  },
+  mock(request) {
+    const options = ["A", "B", "C", "D"].map((text, i) => ({ text, correct: i === 0 }));
+    const cards = Array.from({ length: request.count }, (_, i) => ({
+      front: `Welche Antwort gehört zu Aufgabe ${i + 1}?`, form: "single-choice", options, sources: ["s1"], back: "", explanation: "",
+    }));
+    return { tool: "create_source_cards", arguments: { cards, warnings: [] } };
+  },
+  automatic: {
+    Anzahl: (request, output) => output.cards.length === request.count,
+    Optionen: (_, output) => output.cards.every((card) => card.options.length === 4 && new Set(card.options.map((o) => o.text)).size === 4),
+  },
+  judged: () => Object.values(SOURCE_CRITERIA),
+  items(request, output) {
+    return output.cards.map((card, index) => ({
+      key: `frage-${index}`, criteria: Object.values(SOURCE_CRITERIA),
+      rendered: {
+        eingabe: { belegstellen: request.units.filter((unit) => card.sourceLabels.includes(unit.label)).map((unit) => unit.text).join("\n") },
+        ausgabe: { form: formLabel(card.form), frage: card.front, optionen: card.options.map((option) => `${option.correct ? "✓" : "✗"} ${option.text}`).join("\n"), erklaerung: card.explanation },
+      },
+    }));
+  },
+  metrics: (request, output) => ({
+    ...sourceCards.metrics!(request, output),
+    anzahl_korrekt: Number(output.cards.length === request.count),
+    drittel: new Set(request.units.flatMap((unit, index) => output.cards.some((card) => card.sourceLabels.includes(unit.label))
+      ? [Math.floor(index * 3 / request.units.length)] : [])).size,
+  }),
 };
 
 const SUMMARY_DIRECTORY = "fixtures/ai-eval/summary-material";
@@ -471,7 +553,7 @@ const learningSummary: EvalDefinition<SummaryCase, Summary> = {
   },
 };
 
-const DEFINITIONS = [cardVariantBasic, cardVariantCloze, cardVariantChoice, cardHelp, sourceCards, learningSummary] as unknown as readonly EvalDefinition[];
+const DEFINITIONS = [cardVariantBasic, cardVariantCloze, cardVariantChoice, cardHelp, sourceCards, quiz, learningSummary] as unknown as readonly EvalDefinition[];
 
 export function definitionFor(id: string): EvalDefinition {
   const definition = DEFINITIONS.find((candidate) => candidate.id === id);

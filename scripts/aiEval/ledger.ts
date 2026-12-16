@@ -16,6 +16,7 @@ export const REQUEST_TYPES = [
   { id: "card-variant-choice", label: "Variante Auswahl", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, target: 0.95, critical: ["M2"] },
   { id: "card-help", label: "Lernhilfe zur Karte", route: "/api/ai/card-help", promptVersion: AI_CARD_HELP_PROMPT_VERSION, target: 0.9, critical: ["H2", "H6"] },
   { id: "source-cards", label: "Karten aus einer Quelle", route: "/api/ai/source-cards", promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, target: 0.9, critical: ["Q2"] },
+  { id: "quiz", label: "Quiz", route: "/api/ai/source-cards", promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, target: 0.9, critical: ["Q2", "Q5"] },
   { id: "learning-summary", label: "Zusammenfassung", route: "/api/ai/summary", promptVersion: AI_LEARNING_SUMMARY_PROMPT_VERSION, target: 0.9, critical: ["Z6"] },
 ] as const;
 
@@ -49,6 +50,9 @@ const runSchema = v.strictObject({
   traps: v.strictObject({ answers: count, errors: count }),
   costUsd: v.pipe(v.number(), v.minValue(0)),
   costTotalUsd: v.pipe(v.number(), v.minValue(0)),
+  latencyP50Ms: v.optional(count),
+  tokens: v.optional(count),
+  costPerSuccessUsd: v.optional(v.nullable(v.pipe(v.number(), v.minValue(0)))),
   latencyP90Ms: v.pipe(v.number(), v.minValue(0)),
   judge: v.strictObject({ model: v.pipe(v.string(), v.minLength(1)), fingerprint, entries: count, cached: count, noise: v.record(v.string(), share) }),
   /** Messgrößen je Antwort, über den Lauf gemittelt (etwa Karten je 1.000 Zeichen). */
@@ -140,6 +144,7 @@ export function confirmationState(ledger: EvalLedger, id: RequestType["id"]) {
 /** Die letzte Messung am Rückhalt mit Promptversion, Modell und Reasoning des Laufs; der Fingerabdruck hängt an den Fällen des Teils. */
 export function holdoutFor(ledger: EvalLedger, run: EvalRun) {
   return ledger.runs.filter((other) => other.requestType === run.requestType && other.decision === "holdout"
+    && other.judge.model === run.judge.model && other.judge.fingerprint === run.judge.fingerprint
     && other.promptVersion === run.promptVersion && other.model === run.model && other.reasoning === run.reasoning).at(-1) ?? null;
 }
 

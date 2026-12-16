@@ -1,0 +1,28 @@
+{
+  "keypoints": [
+    "Der Katalogeintrag weist einen Bestand nach, garantiert aber keine sofortige Verfügbarkeit.",
+    "Eine Signatur identifiziert die Archivalieneinheit unabhängig vom aktuellen Magazinstandort.",
+    "Die Provenienz bezeichnet die Herkunft eines Bestandes und bildet die Grundlage der ursprünglichen Ordnung.",
+    "Nach einer Umbettung bleibt die Signatur erhalten. Nur die Standortangabe ändert sich.",
+    "Ein Lesesaalplatz wird erst nach Bestätigung reserviert. Eine Materialbestellung reserviert keinen Platz.",
+    "Bestellungen vor zwölf Uhr werden am selben Öffnungstag vorgelegt. Ab zwölf Uhr gilt der nächste Öffnungstag.",
+    "Für gesperrte Bestände ist vor der Bestellung eine Freigabe erforderlich. Eine Platzreservierung ersetzt sie nicht.",
+    "Ein Digitalisat vertritt das Original im Lesesaal, sofern die Forschungsfrage keine Prüfung des Materials verlangt.",
+    "Die Blattzählung unterscheidet Vorderseite und Rückseite desselben Blattes als recto und verso.",
+    "Ein vollständiger Nachweis nennt Archiv, Bestand, Signatur und Blattstelle.",
+    "Die alte Signatur bleibt über eine Konkordanz mit der neuen verbunden.",
+    "Die Zahl der Bestellungen misst die Nutzung und erlaubt keinen direkten Schluss auf den Umfang des Bestandes."
+  ],
+  "core": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ]
+}
