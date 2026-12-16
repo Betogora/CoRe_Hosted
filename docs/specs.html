@@ -9383,6 +9383,27 @@ thead[data-stuck] > tr > th {
   animation: spin 1s linear infinite;
 }
 
+@media(pointer:fine) {
+
+  .\[\@media\(pointer\:fine\)\]\:pr-\[calc\(0\.75rem-var\(--core-scrollbar-size\)\)\] {
+    padding-right: calc(0.75rem - var(--core-scrollbar-size));
+  }
+
+  .\[\@media\(pointer\:fine\)\]\:pr-\[calc\(1rem-var\(--core-scrollbar-size\)\)\] {
+    padding-right: calc(1rem - var(--core-scrollbar-size));
+  }
+}
+
+@media (min-width: 640px) {
+
+  @media(pointer:fine) {
+
+    .sm\:\[\@media\(pointer\:fine\)\]\:pr-\[calc\(2rem-var\(--core-scrollbar-size\)\)\] {
+      padding-right: calc(2rem - var(--core-scrollbar-size));
+    }
+  }
+}
+
 @media (min-width: 768px) {
 
   @media(pointer:fine) {
@@ -10342,12 +10363,12 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--heute" class="core-heading-3" tabindex="-1">Heute <a class="docs-anchor" href="#specs--heute" aria-label="Link zu Heute">#</a></h3>
 <p><code>Heute</code> ist die Startseite: Tagesstand, Lernstart und persönliche Werkzeuge an einem Ort.</p>
 <ul>
-<li>Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben. Anordnung und eigene To-dos gelten je Konto nur in diesem Browser.</li>
+<li>Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben.</li>
 <li><strong>Erststart:</strong> Ein neues Konto beginnt ohne erfundene Daten. Ohne Stapel führt die Seite zu Import, manueller Karte oder Demo; Demo-Stapel entstehen nur auf ausdrückliche Aktion, einmalig, ohne Lernhistorie.</li>
 <li><strong>Tagesstand:</strong> fasst alle Hauptstapel ohne Doppelzählung in <code>Gelernt</code>, <code>Neu</code>, <code>Offen</code> und <code>Fällig</code> zusammen (<a href="#specs--tagesrunde-und-limits">Tagesrunde und Limits</a>).</li>
 <li><strong>Lernstart:</strong> nennt und startet den alphabetisch ersten Hauptstapel mit verfügbaren Karten; warten nur Lernschritte, kündigt er späteres Weiterlernen an, sonst bietet er zusätzliche neue Karten an.</li>
 <li><strong>Impuls:</strong> einer von 60 eigenen Lernimpulsen, je Lerntag stabil, auch offline.</li>
-<li><strong>To-dos:</strong> eigene und Planeraufgaben, letztere direkt lernbar; ohne Baustein bleiben sie.</li>
+<li><strong>To-dos:</strong> eigene und Planeraufgaben, letztere direkt lernbar; sie bleiben ohne Baustein.</li>
 <li><strong>Angepinnte Stapel:</strong> bis zu fünf, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Haupt- und Unterstapel. Ein sechster Pin ersetzt einen, wie Lösen nach Rückfrage.</li>
 <li><strong>Bewusst nicht:</strong> Zeitprognosen.</li>
 </ul>
@@ -10420,7 +10441,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li><strong>Bewusst nicht:</strong> Ankis klassische Leichtigkeit.</li>
 </ul>
 <h3 id="specs--einstellungen-und-geltungsbereiche" class="core-heading-3" tabindex="-1">Einstellungen und Geltungsbereiche <a class="docs-anchor" href="#specs--einstellungen-und-geltungsbereiche" aria-label="Link zu Einstellungen und Geltungsbereiche">#</a></h3>
-<p>Jede Einstellung gilt für genau einen Bereich.</p>
+<p>Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr zuerst gewähltes Ziel: einen Stapel oder den Standard für neue.</p>
 <table>
 <thead>
 <tr>
@@ -10438,11 +10459,11 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </tr>
 <tr>
 <td>Diesen Browser</td>
-<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code>, Lerntimer, Simulationsuhr</td>
+<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code> (je Konto), Lerntimer, Simulationsuhr</td>
 </tr>
 </tbody></table>
 <ul>
-<li>Einstellungen werden als Entwurf geändert und ausdrücklich gespeichert oder verworfen; ein ungespeicherter Entwurf hält jedes Verlassen auf.</li>
+<li>Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.</li>
 <li>Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.</li>
 <li>Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.</li>
 <li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf <code>Heute</code>, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.</li>
@@ -10591,7 +10612,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <p>Probe: Ein Satz gehört hinein, wenn er nach einer Neugestaltung der Oberfläche unverändert gälte und eine Abweichung ein fachlicher Fehler wäre.</p>
 <p>Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte. Hängen Funktionen voneinander ab, steht ein <code>schaubild</code>-Block beim Text und wird mit ihm geändert (Schreibweise in <a href="index.html#readme--pflege"><code>README.md</code></a>). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.645</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">56.760</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">354</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.399</td><td>31,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.116</td><td>27,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>417</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>918</td><td>12 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,9 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.666</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">56.760</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">354</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.408</td><td>31,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.116</td><td>27,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>417</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>930</td><td>12,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,9 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

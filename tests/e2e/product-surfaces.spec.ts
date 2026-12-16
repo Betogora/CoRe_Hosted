@@ -313,10 +313,10 @@ test("dark mode is switched in the appearance settings and persists across reloa
   await openNavigationMenuItem(page, "Einstellungen");
   const dialog = settingsDialog(page);
   await openSettingsArea(dialog, "darstellung");
-  const darkSwitch = dialog.getByRole("switch", { name: "Dark Mode" });
-  await expect(darkSwitch).toBeChecked();
+  const scheme = dialog.getByRole("group", { name: "Farbschema" });
+  await expect(scheme.getByRole("button", { name: "Dunkel", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-  await darkSwitch.uncheck();
+  await scheme.getByRole("button", { name: "Hell", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-core-theme", "light");
   expect(await page.evaluate((key) => localStorage.getItem(key), CORE_THEME_STORAGE_KEY)).toBe("light");
   await page.keyboard.press("Escape");

@@ -21,6 +21,7 @@ export function GlobalCardSettingsScreenWiring() {
       onNavigate={navigation.navigateToView}
       decks={state.decks}
       onOpenDeckSettings={(deckId) => settings.openDeckSettings(deckId)}
+      onSelectSection={(section) => settings.selectSettingsOverlay({ settingsSection: section })}
       simulationOffsetMinutes={clock.simulationOffsetMinutes}
       pomodoroTimer={pomodoro.pomodoroTimer}
       onStartPomodoro={pomodoro.startPomodoro}

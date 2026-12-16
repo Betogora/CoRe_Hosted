@@ -1,5 +1,5 @@
 import React from "react";
-import { Copy, RefreshCw, X } from "lucide-react";
+import { Copy, Moon, RefreshCw, Sun, X, type LucideIcon } from "lucide-react";
 import { formatSyncStatusText } from "../accountSession.ts";
 import { APP_RUNTIME_INFO } from "../appRuntime.ts";
 import type { NavigateToView, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
@@ -9,9 +9,8 @@ import { formatFieldTimingsReport, readFieldTimingContext } from "../fieldTiming
 import { ActionButton, CrossLinkButton } from "../ui/actionUi.tsx";
 import { CoreSegmentedControl, CoreTag } from "../ui/coreUi.tsx";
 import { useStoredDeckTreeView, type DeckTreeView } from "../ui/deckTreeView.ts";
-import { CoreSwitch } from "../ui/formControls.tsx";
 import { InfoHint } from "../ui/InfoHint.tsx";
-import { readCoreTheme, toggleCoreTheme } from "../coreTheme.ts";
+import { readCoreTheme, setCoreTheme, type CoreTheme } from "../coreTheme.ts";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { createGeneralSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual, type GeneralSettingsDraft } from "../settingsDraft.ts";
 import { SyncConflictPanel } from "./SyncConflictPanel.tsx";
@@ -50,6 +49,11 @@ const headingIds = {
 const syncIntervalOptions = [
   { value: "0", label: "Aus" },
   ...[1, 5, 15, 30].map((minutes) => ({ value: String(minutes), label: `${minutes} Min.` })),
+];
+
+const themeOptions: ReadonlyArray<{ value: CoreTheme; label: string; icon: LucideIcon }> = [
+  { value: "light", label: "Hell", icon: Sun },
+  { value: "dark", label: "Dunkel", icon: Moon },
 ];
 
 const deckViewOptions: ReadonlyArray<{ value: DeckTreeView; label: string }> = [
@@ -215,9 +219,9 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
           <h2 id="settings-appearance-heading" tabIndex={-1} className="core-heading-2 text-core-text outline-none">Darstellung</h2>
           <div className="core-settings-list">
             <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Dark Mode</span>
+              <span className="core-settings-row-title">Farbschema</span>
               <div className="core-settings-row-control">
-                <CoreSwitch aria-label="Dark Mode" checked={theme === "dark"} onCheckedChange={() => setTheme(toggleCoreTheme)} />
+                <CoreSegmentedControl ariaLabel="Farbschema" value={theme} options={themeOptions} onValueChange={(next) => setTheme(setCoreTheme(next))} />
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">

@@ -48,6 +48,14 @@ test("appearance settings leave widget colours to the editor of Heute", () => {
   assert.doesNotMatch(renderSettings("darstellung"), /Heatmap-Farbe|Lerntimer-Farbe/);
 });
 
+test("appearance settings choose light or dark as two named options instead of a dark-mode switch", () => {
+  const html = renderSettings("darstellung");
+  const group = html.match(/<div role="group" aria-label="Farbschema".*?<\/div>/)?.[0] ?? "";
+  assert.match(group, /aria-pressed="true"[^>]*><svg[^>]*lucide-sun[\s\S]*?Hell</);
+  assert.match(group, /aria-pressed="false"[^>]*><svg[^>]*lucide-moon[\s\S]*?Dunkel</);
+  assert.doesNotMatch(html, /role="switch"[^>]*aria-label="Dark Mode"/);
+});
+
 test("appearance settings choose the deck view shared by Heute and Lernen", () => {
   const group = renderSettings("darstellung").match(/<div role="group" aria-label="Stapelansicht".*?<\/div>/)?.[0] ?? "";
   assert.match(group, /aria-pressed="true"[^>]*>Liste</);

@@ -804,12 +804,12 @@ Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik
 
 `Heute` ist die Startseite: Tagesstand, Lernstart und persönliche Werkzeuge an einem Ort.
 
-- Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben. Anordnung und eigene To-dos gelten je Konto nur in diesem Browser.
+- Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben.
 - **Erststart:** Ein neues Konto beginnt ohne erfundene Daten. Ohne Stapel führt die Seite zu Import, manueller Karte oder Demo; Demo-Stapel entstehen nur auf ausdrückliche Aktion, einmalig, ohne Lernhistorie.
 - **Tagesstand:** fasst alle Hauptstapel ohne Doppelzählung in `Gelernt`, `Neu`, `Offen` und `Fällig` zusammen ([Tagesrunde und Limits](#tagesrunde-und-limits)).
 - **Lernstart:** nennt und startet den alphabetisch ersten Hauptstapel mit verfügbaren Karten; warten nur Lernschritte, kündigt er späteres Weiterlernen an, sonst bietet er zusätzliche neue Karten an.
 - **Impuls:** einer von 60 eigenen Lernimpulsen, je Lerntag stabil, auch offline.
-- **To-dos:** eigene und Planeraufgaben, letztere direkt lernbar; ohne Baustein bleiben sie.
+- **To-dos:** eigene und Planeraufgaben, letztere direkt lernbar; sie bleiben ohne Baustein.
 - **Angepinnte Stapel:** bis zu fünf, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Haupt- und Unterstapel. Ein sechster Pin ersetzt einen, wie Lösen nach Rückfrage.
 - **Bewusst nicht:** Zeitprognosen.
 
@@ -885,15 +885,15 @@ Die Statistik zeigt Lernaktivität, Planung und Gedächtnismodell für gewählte
 
 ### Einstellungen und Geltungsbereiche
 
-Jede Einstellung gilt für genau einen Bereich.
+Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr zuerst gewähltes Ziel: einen Stapel oder den Standard für neue.
 
 | Gilt für | Einstellungen |
 | --- | --- |
 | Konto, auf allen Geräten | Tagesbeginn, Vorziehfenster, Lernbremse, Easy Days, Lernprofile, Standard für neue Stapel, Flaggennamen, gespeicherte Suchen, Prüfungspläne, Pins und Lerntage von `Heute` |
 | Einen Stapel | Tageslimits, Reihenfolge und Sortierung, Begraben, Lernschritte, Zielerinnerung, maximales Intervall, CoRe-Modus, Variantenschwelle, aktive Varianten, Name und Aussehen, Offline-Nutzung |
-| Diesen Browser | heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von `Heute`, Lerntimer, Simulationsuhr |
+| Diesen Browser | heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von `Heute` (je Konto), Lerntimer, Simulationsuhr |
 
-- Einstellungen werden als Entwurf geändert und ausdrücklich gespeichert oder verworfen; ein ungespeicherter Entwurf hält jedes Verlassen auf.
+- Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.
 - Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.
 - Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.
 - Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf `Heute`, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.

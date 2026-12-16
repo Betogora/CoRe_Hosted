@@ -29,28 +29,30 @@ const settingsGroups = [
       { section: "fokus", label: "Fokuswerkzeuge", icon: Timer },
     ],
   },
-  {
-    label: "Stapel",
-    items: [
-      { section: "stapel", label: "Einzelne Stapel", icon: Layers },
-      { section: "tagesrunde", label: "Tagesrunde & Lernprofile", icon: CalendarRange },
-      { section: "scheduler", label: "Scheduler & CoRe", icon: Sparkles },
-    ],
-  },
 ] as const;
 
+/** The two defaults for new decks are reached from `stapel`; the navigation lists them only while one is open. */
+export const NEW_DECK_DEFAULT_AREAS = [
+  { section: "tagesrunde", label: "Tagesrunde & Lernprofile", icon: CalendarRange },
+  { section: "scheduler", label: "Scheduler & CoRe", icon: Sparkles },
+] as const;
+const deckArea = { section: "stapel", label: "Stapel", icon: Layers } as const;
+
 export function SettingsDialog({ section, onSelectSection, onClose, footer, children }: SettingsDialogProps) {
+  const defaultsOpen = section === "tagesrunde" || section === "scheduler";
+  const groups = [...settingsGroups, { label: "Stapel", items: [deckArea], nested: defaultsOpen ? { label: "Standard für neue Stapel", items: NEW_DECK_DEFAULT_AREAS } : undefined }];
   return (
     <SettingsDialogFrame<GeneralSettingsSection | LearningSettingsSection>
       title="Einstellungen"
       closeLabel="Einstellungen schließen"
       navigationLabel="Bereiche der Einstellungen"
       testId="settings-dialog"
-      groups={settingsGroups}
+      groups={groups}
       activeSection={settingsContentSection(section)}
       showAreaList={section === "start"}
       onSelectSection={onSelectSection}
-      onShowAreaList={() => onSelectSection("start")}
+      onShowAreaList={() => onSelectSection(defaultsOpen ? "stapel" : "start")}
+      areaListLabel={defaultsOpen ? "Zurück zu Stapel" : undefined}
       onClose={onClose}
       footer={footer}
     >

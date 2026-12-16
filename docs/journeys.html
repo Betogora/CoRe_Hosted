@@ -9383,6 +9383,27 @@ thead[data-stuck] > tr > th {
   animation: spin 1s linear infinite;
 }
 
+@media(pointer:fine) {
+
+  .\[\@media\(pointer\:fine\)\]\:pr-\[calc\(0\.75rem-var\(--core-scrollbar-size\)\)\] {
+    padding-right: calc(0.75rem - var(--core-scrollbar-size));
+  }
+
+  .\[\@media\(pointer\:fine\)\]\:pr-\[calc\(1rem-var\(--core-scrollbar-size\)\)\] {
+    padding-right: calc(1rem - var(--core-scrollbar-size));
+  }
+}
+
+@media (min-width: 640px) {
+
+  @media(pointer:fine) {
+
+    .sm\:\[\@media\(pointer\:fine\)\]\:pr-\[calc\(2rem-var\(--core-scrollbar-size\)\)\] {
+      padding-right: calc(2rem - var(--core-scrollbar-size));
+    }
+  }
+}
+
 @media (min-width: 768px) {
 
   @media(pointer:fine) {
