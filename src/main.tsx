@@ -5,6 +5,7 @@ import { AppErrorBoundary } from "./AppErrorBoundary.tsx";
 import { markAppStarted, markServiceWorkerContext } from "./appPerformance.ts";
 import { installReactParity } from "./preactReactParity.ts";
 import { initializeCoreTheme } from "./coreTheme.ts";
+import { installFocusRing } from "./ui/focusRing.ts";
 import { registerAppModuleLoadErrors, registerCoreServiceWorker } from "./pwa.ts";
 import { ToastProvider } from "./ui/feedbackUi.tsx";
 import { CoreTooltipProvider } from "./ui/tooltipUi.tsx";
@@ -18,6 +19,7 @@ markServiceWorkerContext(typeof navigator === "undefined" || !("serviceWorker" i
     ? "controlled"
     : "uncontrolled");
 initializeCoreTheme();
+installFocusRing();
 installReactParity(window);
 if (import.meta.env.PROD) registerAppModuleLoadErrors();
 

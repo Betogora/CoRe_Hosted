@@ -450,6 +450,22 @@ test("Aufgaben: alle offenen Aufgaben in scrollender Liste, Inline-Plus und ausk
   await expect(planned).toHaveCount(plannedCount);
 });
 
+test("Fokusrahmen: nach Escape setzt die App den Fokus ohne Rahmen, Tab zeigt ihn sofort", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=dashboard");
+  const box = page.locator(".dashboard-todos");
+  const add = box.getByRole("button", { name: "Neue Aufgabe", exact: true });
+  const outline = () => page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(box.getByRole("textbox", { name: "Eigene Aufgabe", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  expect(await outline()).toBe("none");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(add).toBeFocused();
+  expect(await outline()).toBe("solid");
+});
 
 for (const { width, height } of sizes) for (const theme of matrixThemes) {
   test(`Kompakte Widgets, Kacheln und Menüband ${width}×${height} ${theme}`, async ({ page }, info) => {

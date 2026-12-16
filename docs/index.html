@@ -3851,6 +3851,10 @@ summary {
   outline-offset: 3px;
 }
 
+:where([data-focus-ring="off"]) :where(a, button, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -7521,9 +7525,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 0.75rem;
-  max-width: 80rem;
   height: 3.375rem;
-  margin-inline: auto;
 }
 
 .core-command-bar {

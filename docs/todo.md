@@ -52,43 +52,6 @@ der Meldungs-ID. Ursachen sind im Code gelesen, nicht im Browser nachgestellt;
   und listet die erledigten Meldungskürzel. Nach dem letzten Paket entfällt der
   ganze Abschnitt samt dieser Arbeitsweise.
 
-### Paket 2 – App-Rahmen
-
-- [ ] **Obere Leiste über die volle Breite** (55df0bab): `.core-top-bar-row` hat
-      `max-width: 80rem` und ist zentriert.
-  - Soll: Logo ganz links, Menü ganz rechts, Bereichsreiter in der Mitte, auch
-    wenn der Inhalt darunter Ränder hat. Seitenabstand aus `px-4 sm:px-6`
-    bleibt.
-  - Prüfen: 768, 1024, 1440 und 1920 px, mit laufendem Timer und auf
-    Unterseiten (`data-shell-mode="app"`). Die mobile Leiste bleibt.
-- [ ] **Fokusrahmen nur bei Tastaturnavigation** (223a74ad): Nach Enter oder
-      Escape setzt die App den Fokus selbst, der Browser wertet das als
-      `:focus-visible` und zeichnet den Rahmen, zum Beispiel beim Anlegen eines
-      To-dos.
-  - Soll: Der Rahmen erscheint nach Tab oder Pfeiltasten, nicht nach einem
-    Fokuswechsel durch die App infolge von Enter, Escape oder Klick. Der Fokus
-    selbst wandert weiter wie bisher; kein `.focus()` entfernen.
-  - Weg: An einer Stelle lösen, nicht je Komponente. Ein kleines Modul merkt
-    sich die letzte Taste. Wechselt der Fokus (`focusin`) direkt nach Enter,
-    Leertaste oder Escape, setzt es am Wurzelelement ein Attribut mit der
-    Bedeutung „Rahmen aus“; Tab, Pfeiltasten und die übrigen Navigationstasten
-    entfernen es. Ohne Attribut gilt das heutige Verhalten, auch für
-    Screenreader und wenn der Fokus nach Enter stehen bleibt.
-  - CSS: Die globale Regel `:where(a, button, summary, [tabindex]…):focus-visible`
-    bleibt wörtlich, weil `src/themeContract.test.ts` sie prüft. Direkt danach
-    eine Regel mit dem Attribut in `:where(…)`, die `outline` ausschaltet. Ohne
-    `:where` überstimmt sie die Ringfarben auf Widgets und Prüfungskalender.
-    Textfelder behalten ihre Kennzeichnung.
-  - Einbinden in `src/main.tsx` und in `scripts/uiCatalog.tsx`:
-    `dashboard-widgets.spec.ts` läuft gegen den Katalog.
-  - Falle: Wer nach Enter mit Tab weitergeht, muss den Rahmen sofort sehen.
-  - Tests: Modultest für den Wechsel des Attributs; E2E in
-    `dashboard-widgets.spec.ts`: To-do mit Escape verlassen zeigt keinen
-    Rahmen, danach Tab zeigt ihn.
-- **Specs:** keine Änderung. `src/ui/README.md` nennt die Fokusregel kurz.
-- **Fertig, wenn** die Leiste bei 1920 px bis an beide Ränder reicht und jede
-  Seite weiterhin nur mit der Tastatur und sichtbarem Fokus bedienbar ist.
-
 ### Paket 3 – Einstellungen
 
 - [ ] **Hell oder dunkel als Umschalter** (935acc39): In `SettingsScreen.tsx`

@@ -67,7 +67,7 @@ Die interaktive Design-Arbeitsfläche liegt in [`../../docs/ui-elements.html`](.
 - Überschriften: `core-heading-1`, `core-heading-2`, `core-heading-3`.
 - Fließtext: `core-body-large`, `core-body`, `core-caption`.
 - Labels: `core-control-label`, `core-status-label`, `core-emphasis`.
-- DOM-Fokus und Tastaturführung bleiben global erhalten. Eine globale Regel zeigt bei Tastaturfokus (`:focus-visible`) einen einheitlichen Rahmen; Maus- und programmatischer Fokus, Tailwind-Ringe und `focus-within`-Rahmen bleiben unsichtbar (WCAG 2.4.7: Fokus sichtbar). Komponenten setzen keine eigenen Fokusrahmen. Disabled, Placeholder und fachliche Auswahl werden weiterhin aus Theme-Tokens abgeleitet.
+- DOM-Fokus und Tastaturführung bleiben global erhalten. Eine globale Regel zeigt bei Tastaturfokus (`:focus-visible`) einen einheitlichen Rahmen; verschiebt die App den Fokus selbst nach Enter, Leertaste oder Escape, setzt `installFocusRing` (`focusRing.ts`) `data-focus-ring="off"` am Wurzelelement und blendet ihn bis zur nächsten Navigationstaste aus. Maus- und programmatischer Fokus, Tailwind-Ringe und `focus-within`-Rahmen bleiben unsichtbar (WCAG 2.4.7: Fokus sichtbar). Komponenten setzen keine eigenen Fokusrahmen. Disabled, Placeholder und fachliche Auswahl werden weiterhin aus Theme-Tokens abgeleitet.
 
 ## Actions
 
