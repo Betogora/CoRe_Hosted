@@ -557,7 +557,7 @@ test("the editor names the card's position and lists its siblings with deck and 
 
   assert.match(markup, />Frage und Antwort mit Rückrichtung: Rückwärts, 2 Karten aus diesem Inhalt</);
   const siblings = markup.slice(markup.indexOf('data-testid="card-siblings"'));
-  assert.match(siblings, /<button[^>]*>.*?Vorwärts.*?Biologie, neu, ohne Lernstand/);
+  assert.match(siblings, /<button[^>]*>.*?Vorwärts.*?Biologie \(neu, ohne Lernstand\)/);
   assert.match(siblings, /aria-current="true">.*?Rückwärts/);
 
   const cloze = manualGraph("deck-bio", { kind: "cloze", front: "{{c1::ATP}} ist ein {{c2::Energieträger}} der {{c3::Zelle}}.", back: "" });

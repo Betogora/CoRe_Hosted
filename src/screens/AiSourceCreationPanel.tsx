@@ -217,7 +217,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const amountLabel = AI_SOURCE_AMOUNTS.find(({ value }) => value === settings.amount)!.label;
   const settingsRows = [
     ["Kartenformen", AI_SOURCE_CARD_FORMS.filter(({ value }) => settings.cardForms.includes(value)).map(({ label }) => label).join(", ")],
-    ["Kartenmenge", readSource ? `${amountLabel}: ${estimateAiSourceCards(readSource.chars, settings.amount)}` : amountLabel],
+    ["Kartenmenge", readSource ? `${amountLabel} (${estimateAiSourceCards(readSource.chars, settings.amount).replace(/^./, (letter) => letter.toLowerCase())})` : amountLabel],
     ...learningQuestions.map(({ key, label, options }) => [label, options.find(({ value }) => value === settings[key])!.label]),
     ["Weitere Hinweise", settings.wishes.trim() || "Keine besonderen Wünsche"],
   ];

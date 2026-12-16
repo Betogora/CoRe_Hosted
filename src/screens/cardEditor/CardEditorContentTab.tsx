@@ -294,7 +294,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
             <p>{removedCardsDescription(pendingRemoval.plan.removedCards.length)}</p>
             <ul className="mt-3 grid gap-1.5" data-testid="removed-cards">
               {pendingRemoval.plan.removedCards.map((removed) => (
-                <li key={removed.id} className="core-body"><span className="font-semibold text-core-text">{notePromptLabel(note.content, removed.promptKey)}</span>, {deckName(removed.deckId)}, {cardStateLabel(removed, note, labelOptions)}</li>
+                <li key={removed.id} className="core-body"><span className="font-semibold text-core-text">{notePromptLabel(note.content, removed.promptKey)}</span>: {deckName(removed.deckId)} ({cardStateLabel(removed, note, labelOptions)})</li>
               ))}
             </ul>
           </>

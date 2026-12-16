@@ -119,7 +119,7 @@ export function ExamCalendar({ exams, capacity, forecast, decks, today, busy, di
     </div>
     {detailsOpen ? <div className="grid min-w-0 gap-4">
     <SoftPanel className="grid min-w-0 gap-5 p-5 sm:p-6" data-testid="exam-day-editor">
-      <div className="flex justify-between gap-3"><div><h4 className="core-heading-3 text-core-text">{formatExamDate(date)}</h4><p className="mt-0.5 core-body text-core-secondary">{hasSelectedForecast ? formatExamCount(selectedWork.newCards, "neue Karte", "neue Karten") : "Karten: –"}, {formatExamMinutes(dayMinutes)} Lernzeit</p></div><CloseButton label="Tagesdetails schließen" className="-mr-[calc(1.25rem+var(--core-border-width)-var(--core-dialog-corner-inset))] -mt-[calc(1.25rem+var(--core-border-width)-var(--core-dialog-corner-inset))] shrink-0 self-start sm:-mr-[calc(1.5rem+var(--core-border-width)-var(--core-dialog-corner-inset))] sm:-mt-[calc(1.5rem+var(--core-border-width)-var(--core-dialog-corner-inset))]" onClick={() => setDetailsOpen(false)} /></div>
+      <div className="flex justify-between gap-3"><div><h4 className="core-heading-3 text-core-text">{formatExamDate(date)}</h4><p className="mt-0.5 flex flex-wrap gap-x-3 core-body text-core-secondary"><span>{hasSelectedForecast ? formatExamCount(selectedWork.newCards, "neue Karte", "neue Karten") : "Karten: –"}</span><span>{formatExamMinutes(dayMinutes)} Lernzeit</span></p></div><CloseButton label="Tagesdetails schließen" className="-mr-[calc(1.25rem+var(--core-border-width)-var(--core-dialog-corner-inset))] -mt-[calc(1.25rem+var(--core-border-width)-var(--core-dialog-corner-inset))] shrink-0 self-start sm:-mr-[calc(1.5rem+var(--core-border-width)-var(--core-dialog-corner-inset))] sm:-mt-[calc(1.5rem+var(--core-border-width)-var(--core-dialog-corner-inset))]" onClick={() => setDetailsOpen(false)} /></div>
       {isExamDayOverloaded(selectedWork.newCards, dayMinutes) ? <StatusMessage tone="warning">Mehr als {EXAM_NEW_CARDS_PER_MINUTE_LIMIT} neue Karten pro Minute Lernzeit</StatusMessage> : null}
       {shown.filter((exam) => exam.examDate === date).map((exam) => <StatusMessage key={exam.id} tone="info">Prüfungstag: {exam.name}</StatusMessage>)}
       <fieldset disabled={disabled || locked} className="grid min-w-0 gap-5">
@@ -127,7 +127,7 @@ export function ExamCalendar({ exams, capacity, forecast, decks, today, busy, di
         const color = examColor(exams.indexOf(exam), exam), ownBlocks = selectedBlocks.some((block) => block.examId === exam.id);
         return <li key={exam.id} data-exam-day-subject={exam.id} className="grid min-w-0 gap-3 rounded-control border-strong p-3" style={{ borderColor: color, background: `color-mix(in srgb, ${color} 16%, var(--core-surface))` }}>
           <div className="grid min-w-0 gap-1">
-            <p className="break-words core-body text-core-text"><strong>{exam.name}</strong>: {hasSelectedForecast ? formatExamCount(newCards, "neue Karte", "neue Karten") : "Karten: –"}</p>
+            <p className="break-words core-body text-core-text"><strong>{exam.name}</strong> ({hasSelectedForecast ? formatExamCount(newCards, "neue Karte", "neue Karten") : "Karten: –"})</p>
             {subjectTopics.map(({ deckId, count }) => <p key={deckId} className="break-words core-caption text-core-muted">{deckName(deckId)}: {formatExamCount(count, "Karte", "Karten")}</p>)}
             {summaries.map((entry) => <p key={entry.deckId} className="break-words core-caption text-core-muted">Zusammenfassung lesen: {deckName(entry.deckId)}</p>)}
           </div>

@@ -54,7 +54,7 @@ test("Schritte erhalten Text, Lernwünsche und ein einziges Stapelziel bis zur P
   await expect(summary).toContainText("Geänderter Textstapel (neuer Stapel)");
   await expect(summary).toContainText("Eingefügter Text");
   await expect(summary).not.toContainText(sourceFile.name);
-  await expect(summary).toContainText("Normal: Etwa 1 Karte");
+  await expect(summary).toContainText("Normal (etwa 1 Karte)");
   await expect(summary).toContainText("Einfach verständlich");
   await expect(summary).toContainText("Bitte Abkürzungen erklären.");
   await summary.getByText("Quelltext ansehen", { exact: true }).click();

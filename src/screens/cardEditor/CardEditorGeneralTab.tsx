@@ -269,7 +269,7 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
                 const content = (
                   <>
                     <span className="font-semibold text-core-text">{notePromptLabel(note.content, sibling.promptKey)}</span>
-                    <span className="min-w-0 truncate text-core-muted">{deckName(sibling.deckId)}, {cardStateLabel(sibling, note, dayOptions)}</span>
+                    <span className="min-w-0 truncate text-core-muted">{deckName(sibling.deckId)} ({cardStateLabel(sibling, note, dayOptions)})</span>
                   </>
                 );
                 return (
