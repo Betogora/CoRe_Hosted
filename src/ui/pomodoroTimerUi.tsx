@@ -27,7 +27,7 @@ function useTimerDuration(initialSeconds: number) {
   }, []);
   return {
     fields: { minutes, seconds },
-    value: Math.min(MAX_MINUTES * 60, (Number(minutes) || 0) * 60 + (Number(seconds) || 0)),
+    value: (Number(minutes) || 0) * 60 + (Number(seconds) || 0),
     editing, setEditing, inputs, selectSeconds, change, setField: (field: DurationField, value: string) => (field === "minutes" ? setMinutes : setSeconds)(value),
   };
 }
