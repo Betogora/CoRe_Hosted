@@ -61,6 +61,13 @@ export function loadE2EEnvironment() {
     throw new Error("VITE_SUPABASE_URL in der E2E-Konfiguration muss http oder https verwenden.");
   }
 
+  // The hosted smoke opts in via process.env only, so a stale .env.e2e.local can never unlock a remote project.
+  if (!isLocalSupabaseUrl(supabaseUrl.toString()) && !String(process.env.CORE_HOSTED_BASE_URL ?? "").trim()) {
+    throw new Error(
+      "Playwright-E2E läuft nur gegen lokales Supabase. VITE_SUPABASE_URL zeigt auf ein fremdes Projekt; starte die Tests mit npm run test:e2e:affected:local.",
+    );
+  }
+
   return {
     supabaseUrl: supabaseUrl.toString().replace(/\/$/, ""),
     publishableKey: String(environment.VITE_SUPABASE_PUBLISHABLE_KEY).trim(),

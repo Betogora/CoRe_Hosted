@@ -52,27 +52,6 @@ der Meldungs-ID. Ursachen sind im Code gelesen, nicht im Browser nachgestellt;
   und listet die erledigten Meldungskürzel. Nach dem letzten Paket entfällt der
   ganze Abschnitt samt dieser Arbeitsweise.
 
-### Paket 0 – Browsertests nur gegen lokales Supabase
-
-Zuerst, weil ein direkter Playwright-Lauf sonst Daten in Produktion anlegt und
-zurücksetzt (`.env.e2e.local` kann auf das Produktionsprojekt zeigen).
-
-- [ ] **Sperre:** `loadE2EEnvironment` in `tests/e2e/support/e2eEnvironment.ts`
-      prüft bisher nur das Protokoll der Adresse.
-  - Soll: Ist `isLocalSupabaseUrl` (dort schon importiert) falsch, bricht die
-    Funktion mit deutscher Meldung ab. Einzige Ausnahme ist der gewollte
-    Hosted-Smoke: Er setzt `CORE_HOSTED_BASE_URL` in `process.env`
-    (`playwright.hosted.config.ts`). Die Ausnahme nur aus `process.env` lesen,
-    nie aus der Datei.
-  - Tests in `src/localE2EEnvironment.test.ts`: lokale Adresse erlaubt,
-    fremde Adresse abgelehnt, fremde Adresse mit `CORE_HOSTED_BASE_URL`
-    erlaubt. Umgebungsvariablen danach zurücksetzen.
-- **Fertig, wenn** jeder Lauf mit Anmeldung (`auth-setup` und alles, was davon
-  abhängt) bei fremder Adresse vor der ersten Anfrage abbricht. Die Projekte
-  ohne Anmeldung (`auth-gate`, `auth-resilience`) laden die Funktion nicht und
-  bleiben, wie sie sind. Bis dahin keinen Playwright-Lauf direkt starten, nur
-  `npm run test:e2e:affected:local`.
-
 ### Paket 1 – Startseite
 
 Dateien: `src/screens/DashboardScreen.tsx`, `DashboardWidgets.tsx`,
