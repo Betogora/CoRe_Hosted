@@ -5448,6 +5448,678 @@
         "lost": 1
       },
       "reason": "Im Training bündelten Lerninhalte zwei Aussagen und erzeugten Doppelfragen. Die Zielzahlen folgen der Obergrenze der bisherigen Spannen."
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-basis-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v6",
+      "candidate": null,
+      "fingerprint": "59d85d0032e72db0",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.4522,
+      "low": 0.3144,
+      "high": 0.7167,
+      "criteria": {
+        "Anzahl": 0.6,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.9814,
+        "Q3": 0.975,
+        "Q4": 0.9237,
+        "Q5": 0.8357
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.000876,
+      "costTotalUsd": 0.0175,
+      "latencyP50Ms": 9514,
+      "tokens": 4845,
+      "costPerSuccessUsd": 0.0014594795833333329,
+      "latencyP90Ms": 13957,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 169,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.0588,
+          "Q5": 0.1176
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.0993,
+        "anteil_single_choice": 0.9007,
+        "anzahl_korrekt": 0.6,
+        "belegte_stellen": 0.2212,
+        "drittel": 2.55,
+        "karten": 8.5,
+        "karten_je_1000_zeichen": 1.049,
+        "letzte_belegte_stelle": 0.9754,
+        "verworfen": 0.05,
+        "zielanteil": 0.8625
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-auswahl-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v6",
+      "candidate": null,
+      "fingerprint": "b4b7d78c2b264868",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Das Quiz wählt seine Fragen wie die Quellenkarten aus der ganzen Quelle statt aus einer Zufallsstichprobe von 6.000 Zeichen.",
+      "decision": "rejected",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.5383,
+      "low": 0.4782,
+      "high": 0.6417,
+      "criteria": {
+        "Anzahl": 0.75,
+        "Optionen": 0.85,
+        "Q1": 1,
+        "Q2": 0.9784,
+        "Q3": 0.9612,
+        "Q4": 0.9865,
+        "Q5": 0.8305
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00344,
+      "costTotalUsd": 0.0688,
+      "latencyP50Ms": 11083,
+      "tokens": 26758,
+      "costPerSuccessUsd": 0.004585699666666666,
+      "latencyP90Ms": 21227,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 187,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.0526,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.0526
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.2571,
+        "anteil_single_choice": 0.7429,
+        "anzahl_korrekt": 0.75,
+        "belegte_stellen": 0.2278,
+        "drittel": 2.6,
+        "karten": 9.35,
+        "karten_je_1000_zeichen": 1.0745,
+        "letzte_belegte_stelle": 0.8107,
+        "provider_ms": 25712.15,
+        "verworfen": 0.1,
+        "zielanteil": 0.9175
+      },
+      "comparison": {
+        "noise": 0.1735,
+        "better": 0.762,
+        "gained": 5,
+        "lost": 3
+      },
+      "reason": "Die Stichprobe verfehlte bei 10 und 20 Fragen die Anzahl, weil sie zu wenig Material trug. Die Anzahl steht jetzt in den Einstellungen, der Lernwunsch nennt sie nicht mehr."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p54-v6-basis-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v6",
+      "candidate": null,
+      "fingerprint": "62621eadfdad54ee",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.8741,
+      "low": 0.825,
+      "high": 0.9167,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9966,
+        "Q3": 0.8905,
+        "Q4": 0.9179,
+        "Q5": 0.9445,
+        "Q6": 0.6503,
+        "Q7": 0.8556
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00325,
+      "costTotalUsd": 0.189,
+      "latencyP50Ms": 9179,
+      "tokens": 22319,
+      "costPerSuccessUsd": 0.003254320517241379,
+      "latencyP90Ms": 38193,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 262,
+        "cached": 42,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0,
+          "Q6": 0.087,
+          "Q7": 0.05
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9487,
+        "anteil_lueckentext": 0.023,
+        "anteil_multiple_choice": 0.0173,
+        "anteil_single_choice": 0.011,
+        "belegte_stellen": 0.7085,
+        "karten": 27.4655,
+        "karten_je_1000_zeichen": 3.2661,
+        "letzte_belegte_stelle": 0.9352,
+        "provider_ms": 31909.2759,
+        "verworfen": 0.1379,
+        "zielanteil": 0.8588
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-v7-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "99dc16b76e91f083",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.5494,
+      "low": 0.4733,
+      "high": 0.65,
+      "criteria": {
+        "Anzahl": 0.7,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.965,
+        "Q3": 1,
+        "Q4": 0.9594,
+        "Q5": 0.8361
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00229,
+      "costTotalUsd": 0.0459,
+      "latencyP50Ms": 11019,
+      "tokens": 26421,
+      "costPerSuccessUsd": 0.0032777403571428573,
+      "latencyP90Ms": 21581,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 175,
+        "cached": 5,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.1111
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.3642,
+        "anteil_single_choice": 0.6358,
+        "anzahl_korrekt": 0.7,
+        "belegte_stellen": 0.2147,
+        "drittel": 2.8,
+        "karten": 9.1,
+        "karten_je_1000_zeichen": 1.0687,
+        "letzte_belegte_stelle": 0.8901,
+        "provider_ms": 23612.45,
+        "verworfen": 0.25,
+        "zielanteil": 0.905
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-deepseek-low-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": "deepseek-low",
+      "fingerprint": "81259a5f1e88c7a8",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "low",
+      "change": "Quiz auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning low statt Luna low, mit globaler Auswahl und source-cards-v7.",
+      "decision": "rejected",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.6349,
+      "low": 0.4204,
+      "high": 0.8428,
+      "criteria": {
+        "Anzahl": 0.8,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.9478,
+        "Q3": 0.9925,
+        "Q4": 0.9662,
+        "Q5": 0.8507
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.0112,
+      "costTotalUsd": 0.224,
+      "latencyP50Ms": 30966,
+      "tokens": 48572,
+      "costPerSuccessUsd": 0.014926222877333334,
+      "latencyP90Ms": 104466,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 194,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.1,
+          "Q5": 0.05
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0.05,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.2042,
+        "anteil_single_choice": 0.7958,
+        "anzahl_korrekt": 0.8,
+        "belegte_stellen": 0.2296,
+        "drittel": 2.9,
+        "karten": 9.7,
+        "karten_je_1000_zeichen": 1.0852,
+        "letzte_belegte_stelle": 0.9537,
+        "provider_ms": 94998.5,
+        "verworfen": 0,
+        "zielanteil": 0.935
+      },
+      "comparison": {
+        "noise": 0.1818,
+        "better": 0.739,
+        "gained": 4,
+        "lost": 3
+      },
+      "reason": "In P5.2 bestand DeepSeek low im Entscheidungsteil des alten Quiz (63,4 → 76,9 %) bei 2,8-fachen Kosten; die Leitlinie verlangt die Wiederholung mit der neuen Auswahl."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p54-v7c-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": "v7c-eine-frage",
+      "fingerprint": "b028f7c228dc0a40",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Jede Karte fragt mit genau einem Fragewort den Kern ihres Lerninhalts ab, weitere Aussagen gehen in die Erklärung; bei mehreren erlaubten Formen prüft das Modell, ob jede vorkommt (source-cards-v7).",
+      "decision": "accepted",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.9276,
+      "low": 0.8815,
+      "high": 0.9647,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 1,
+        "Q3": 0.9286,
+        "Q4": 0.9667,
+        "Q5": 0.8571,
+        "Q6": 0.6618,
+        "Q7": 0.7873
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00342,
+      "costTotalUsd": 0.198,
+      "latencyP50Ms": 7948,
+      "tokens": 22622,
+      "costPerSuccessUsd": 0.003417297844827585,
+      "latencyP90Ms": 37371,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 261,
+        "cached": 40,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0,
+          "Q6": 0.0189,
+          "Q7": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9366,
+        "anteil_lueckentext": 0.0288,
+        "anteil_multiple_choice": 0.0174,
+        "anteil_single_choice": 0.0172,
+        "belegte_stellen": 0.7004,
+        "karten": 27.5172,
+        "karten_je_1000_zeichen": 3.2649,
+        "letzte_belegte_stelle": 0.9201,
+        "provider_ms": 30692.8276,
+        "verworfen": 0.1379,
+        "zielanteil": 0.8596
+      },
+      "comparison": {
+        "noise": 0.0329,
+        "better": 1,
+        "gained": 11,
+        "lost": 4
+      },
+      "reason": "Im Training enthielten 7 % der Fragen zwei Fragen, fast nur im mehrstufigen Pfad, und Single Choice kam bei allen Formen nur bei 6 % der Karten vor. Mit der Änderung sanken Doppelfragen im Training auf 2 %, Single Choice stieg auf 10 %."
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-reserve-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "1e990c736b5a7132",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Quellenkarten und Quiz erbitten 10 % mehr Karten als die Zielzahl und kürzen nach dem Formulieren gleichmäßig über die Quelle, damit verworfene Vorschläge ersetzt werden.",
+      "decision": "accepted",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.5975,
+      "low": 0.535,
+      "high": 0.675,
+      "criteria": {
+        "Anzahl": 0.8,
+        "Optionen": 0.95,
+        "Q1": 1,
+        "Q2": 0.9658,
+        "Q3": 0.98,
+        "Q4": 0.9425,
+        "Q5": 0.8691
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00244,
+      "costTotalUsd": 0.0488,
+      "latencyP50Ms": 11002,
+      "tokens": 27168,
+      "costPerSuccessUsd": 0.0030530775,
+      "latencyP90Ms": 21473,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 183,
+        "cached": 6,
+        "noise": {
+          "Q2": 0.1053,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.1053
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.3539,
+        "anteil_single_choice": 0.6461,
+        "anzahl_korrekt": 0.8,
+        "belegte_stellen": 0.2276,
+        "drittel": 2.85,
+        "karten": 9.45,
+        "karten_je_1000_zeichen": 1.0759,
+        "letzte_belegte_stelle": 0.9183,
+        "provider_ms": 26179.5,
+        "verworfen": 0.1,
+        "zielanteil": 0.9225
+      },
+      "comparison": {
+        "noise": 0.0192,
+        "better": 0.9945,
+        "gained": 3,
+        "lost": 3
+      },
+      "reason": "Im Training lieferte ein Quiz mit Ziel 10 nur 9 Fragen, weil eine Multiple-Choice-Frage mit nur richtigen Optionen verworfen und nicht ersetzt wurde."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p54-reserve-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "a54081edcb2713a7",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Quellenkarten und Quiz erbitten 10 % mehr Karten als die Zielzahl und kürzen nach dem Formulieren gleichmäßig über die Quelle, damit verworfene Vorschläge ersetzt werden.",
+      "decision": "rejected",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.9224,
+      "low": 0.8769,
+      "high": 0.957,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9897,
+        "Q3": 0.9476,
+        "Q4": 0.9512,
+        "Q5": 1,
+        "Q6": 0.6666,
+        "Q7": 0.8142
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00344,
+      "costTotalUsd": 0.199,
+      "latencyP50Ms": 9086,
+      "tokens": 23043,
+      "costPerSuccessUsd": 0.0034366813793103453,
+      "latencyP90Ms": 38593,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 238,
+        "cached": 63,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q6": 0.0303
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.942,
+        "anteil_lueckentext": 0.0302,
+        "anteil_multiple_choice": 0.0126,
+        "anteil_single_choice": 0.0153,
+        "belegte_stellen": 0.6764,
+        "karten": 27.4828,
+        "karten_je_1000_zeichen": 3.2638,
+        "letzte_belegte_stelle": 0.9045,
+        "provider_ms": 34204.1897,
+        "verworfen": 0.2414,
+        "zielanteil": 0.8589
+      },
+      "comparison": {
+        "noise": 0.0488,
+        "better": 0.4075,
+        "gained": 7,
+        "lost": 7
+      },
+      "reason": "Im Training lieferte ein Quiz mit Ziel 10 nur 9 Fragen, weil eine verworfene Frage nicht ersetzt wurde; Quiz und Quellenkarten teilen den Ablauf."
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-ohne-reserve-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "99dc16b76e91f083",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Kartenreserve zurückgenommen: die Kürzung verwarf zentrale Lerninhalte (Audit), das Nachschreiben aus der Rangfolge (2026-12-18-p54-nachschub-dev) brachte Quiz 53,2 % und Quellenkarten 95,2 %, beides abgelehnt",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.5628,
+      "low": 0.457,
+      "high": 0.65,
+      "criteria": {
+        "Anzahl": 0.8,
+        "Optionen": 0.95,
+        "Q1": 1,
+        "Q2": 0.965,
+        "Q3": 0.9837,
+        "Q4": 0.9474,
+        "Q5": 0.8143
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00344,
+      "costTotalUsd": 0.0689,
+      "latencyP50Ms": 10231,
+      "tokens": 26597,
+      "costPerSuccessUsd": 0.0043039143750000005,
+      "latencyP90Ms": 21349,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 183,
+        "cached": 4,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.0526
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.3533,
+        "anteil_single_choice": 0.6467,
+        "anzahl_korrekt": 0.8,
+        "belegte_stellen": 0.2268,
+        "drittel": 2.8,
+        "karten": 9.4,
+        "karten_je_1000_zeichen": 1.0741,
+        "letzte_belegte_stelle": 0.8825,
+        "provider_ms": 24774.65,
+        "verworfen": 0,
+        "zielanteil": 0.92
+      },
+      "reason": "Neue Baseline im Produktzustand v7 ohne Reserve"
     }
   ],
   "calibrations": []

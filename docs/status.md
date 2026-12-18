@@ -69,7 +69,10 @@ und Auswahlvarianten laufen auf DeepSeek V4.1 Flash, alle übrigen Anfragetypen
 auf Luna ([Verlauf](history.md)). P5.3 ist umgesetzt: Karten aus einer
 Quelle wählen über die ganze Quelle aus, mit eigener Anzahl von 1 bis 100;
 der Hauptwert steigt im Entscheidungsteil von 82,9 auf 89,1 %, Q7 und Q6 bei
-Normal verfehlen ihre Schwellen. P5.4 bis P5.6 sind offen. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
+Normal verfehlen ihre Schwellen. P5.4 ist umgesetzt: Jede Karte fragt eine
+Sache ab (`source-cards-v7`, Entscheidungsteil 87,4 → 92,8 %), das PDF-Quiz
+wählt aus der ganzen Quelle; das Quiz verfehlt mit 56,3 % sein Ziel. P5.5 und P5.6 sind
+offen. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
 
 ## Bekannte Lücken
 

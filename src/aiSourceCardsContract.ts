@@ -5,7 +5,7 @@ import {
 } from "./aiSourceCreation.js";
 
 export const AI_SOURCE_CARDS_ENDPOINT = "/api/ai/source-cards";
-export const AI_SOURCE_CARDS_PROMPT_VERSION = "source-cards-v6";
+export const AI_SOURCE_CARDS_PROMPT_VERSION = "source-cards-v7";
 export const AI_SOURCE_CARDS_DEADLINE_MS = 120_000;
 /** At least the largest unit (4,000); small enough that one call answers within the deadline. */
 export const MAX_SOURCE_PORTION_CHARS = 6_000;
@@ -219,7 +219,7 @@ export function buildSourceCardsPrompt(input: AiSourceCardsRequest): string {
     "Rufe genau einmal select_learning_items auf und gib sonst nichts aus.",
   ].join("\n\n");
   const amount = input.items.length
-    ? "items enthält Lerninhalte, die aus der gesamten Quelle ausgewählt wurden. Erstelle zu jedem Lerninhalt genau eine Karte in derselben Reihenfolge, die genau diesen Inhalt abfragt, und belege sie mit den Einheiten, die ihn tragen. Jede Karte stellt genau eine Frage; trägt ein Lerninhalt mehrere Aussagen, frage nur die wichtigste ab. Erstelle keine weiteren Karten."
+    ? "items enthält Lerninhalte, die aus der gesamten Quelle ausgewählt wurden. Erstelle zu jedem Lerninhalt genau eine Karte in derselben Reihenfolge, die genau diesen Inhalt abfragt, und belege sie mit den Einheiten, die ihn tragen. Jede Karte stellt genau eine Frage mit genau einem Fragewort nach dem Kern des Lerninhalts; weitere Aussagen des Lerninhalts gehören in die Erklärung, nie mit „und“ in die Frage. Erstelle keine weiteren Karten."
     : `Erstelle ${input.count} ${input.count === 1 ? "Karte" : "Karten"}. Trägt das Material weniger eigenständige Lerninhalte, erstelle weniger und nenne den Grund in warnings; lege nie zwei Fragen zu einer Karte zusammen. Frage zuerst die übergeordneten Aussagen ab (Definition, Gesamtbilanz, Zweck), dann Einzelheiten.`;
   return [
     buildAiSourceCreationPrompt(input.settings),

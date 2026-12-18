@@ -789,7 +789,7 @@ Fassung | im Konto, mehrere je Stapel
 
 Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik.
 
-- Die KI stellt über [Karten aus einer Quelle](#automatisch-aus-einer-quelle) 5–20 Single- und Multiple-Choice-Fragen mit je vier Antworten in gemischter Reihenfolge, aus zufällig gewählten Karten (optional samt Unterstapeln) oder einer ungespeicherten PDF mit Textebene.
+- Die KI stellt über [Karten aus einer Quelle](#automatisch-aus-einer-quelle) 5–20 Single- und Multiple-Choice-Fragen mit je vier Antworten in gemischter Reihenfolge, ausgewählt aus dem ganzen Material: zufällig gewählten Karten (optional samt Unterstapeln) oder einer ungespeicherten PDF mit Textebene.
 - Antworten bleiben bis zur Abgabe änderbar; offene zählen falsch, Multiple Choice nur ganz richtig. Durchgänge werden nicht zwischengespeichert.
 - [KI hilft](#ki-hilft) sieht vor der Abgabe die Frage ohne Lösung und Erklärung und markiert sie. **Grenze:** Die KI kann die Lösung selbst wissen.
 - Die Auswertung zeigt den Anteil richtiger Antworten, auf Wunsch die Dauer, und jede Frage mit Lösung. Falsche Fragen lassen sich als eigenes Quiz wiederholen, Fragen als Auswahlkarten mit Erklärung und ohne Quelle übernehmen.

@@ -577,14 +577,18 @@ test("Lange Gruppen bleiben getrennt, spätere Abschnitte prägen den Fingerabdr
   assert.equal(sourceCards.coverageAffected!(all.find((item) => item.id === "zellatmung-standard")!.request), false);
 });
 
-test("Quiz: echte Anfrage und Antwortprüfung, jede Frage zählt einschließlich der letzten", () => {
+test("Quiz: Auswahl über die ganze Quelle mit echter Antwortprüfung, jede Frage zählt einschließlich der letzten", async () => {
   const quiz = definitionFor("quiz");
   const all = loadCases(quiz);
   for (const count of [5, 10, 20]) {
     const { request } = all.find((entry) => entry.category === `lang-${count}`)!;
-    const payload = quiz.buildPayload(request);
-    const mock = quiz.mock(request, payload);
-    const { output } = quiz.extract!(mockCompletion(mock.tool, mock.arguments), request);
+    const tools: string[] = [];
+    const output = await quiz.run!(request, async (payload) => {
+      const mock = quiz.mock(request, payload);
+      tools.push(mock.tool);
+      return mockCompletion(mock.tool, mock.arguments);
+    });
+    assert.deepEqual([...new Set(tools)], ["record_learning_items", "select_learning_items", "create_source_cards"]);
     assert.equal(quiz.automatic.Anzahl(request, output), true);
     assert.equal(quiz.automatic.Optionen(request, output), true);
     assert.equal(quiz.items!(request, output).filter((entry) => entry.criteria.some((c) => c.id === "Q5")).length, count);

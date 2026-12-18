@@ -169,7 +169,7 @@ test("Fehler einzelner Stellen werden genannt, Fehler für alle und Abbruch stop
   assert.deepEqual(describeAiSourceCardsRun(cancelled), [`Abgebrochen. Zu ${cancelled.unwritten} ausgewählten Lerninhalten wurden keine Karten formuliert.`]);
 });
 
-const okResponse = (cards: GeneratedSourceCard[]) => ({ cards, warnings: [], discarded: 0, model: "openai/gpt-6-luna", privacyMode: "zdr", promptVersion: "source-cards-v6", usage: null });
+const okResponse = (cards: GeneratedSourceCard[]) => ({ cards, warnings: [], discarded: 0, model: "openai/gpt-6-luna", privacyMode: "zdr", promptVersion: "source-cards-v7", usage: null });
 
 test("Der Abruf sendet die Sitzung mit und prüft die Antwort gegen Anfrage und Vertrag", async () => {
   const supabase = { auth: { getSession: async () => ({ data: { session: { access_token: "session-test" } }, error: null }) } } as unknown as NonNullable<Parameters<typeof requestAiSourceCards>[1]>;

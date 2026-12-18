@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { quizSourceCardsRequest, sampleQuizMaterial } from "../../src/quiz.ts";
+import { quizSourceSettings } from "../../src/quiz.ts";
 import { HttpError, readBilling } from "../../server/aiRoute.ts";
 import * as v from "valibot";
 import { buildOpenRouterPayload as buildCardHelpPayload, extractAnswer } from "../../api/ai/card-help.ts";
@@ -14,7 +14,7 @@ import { AI_SOURCE_CARD_FORMS, MAX_AI_SOURCE_CARDS, createAiSourceCreationDraft,
 import { createSummarySettings, type SummarySettings } from "../../src/learningSummarySettings.ts";
 import { AI_CARD_HELP_DEADLINE_MS, parseAiCardHelpRequest, type AiCardHelpRequest } from "../../src/aiCardHelpContract.ts";
 import { AI_CARD_VARIANT_DEADLINE_MS, clozeVariantGaps, normalizeAiCardText, parseAiCardVariantRequest, type AiCardVariantRequest, type AiCardVariantSource, type AiCardVariantSuccess } from "../../src/aiCardVariantContract.ts";
-import { readJson, seededRandom } from "./cases.ts";
+import { readJson } from "./cases.ts";
 import type { RequestType } from "./ledger.ts";
 
 export interface JudgedCriterion { id: string; title: string; pass: string; fail: string }
@@ -301,6 +301,40 @@ const sourceKeypoints = (request: SourceCardsCase) => keypointCriteria("Q6", req
 const formLabel = (form: string) => AI_SOURCE_CARD_FORMS.find(({ value }) => value === form)?.label ?? form;
 const cardAnswer = (card: GeneratedSourceCard) => card.back || card.options.filter((option) => option.correct).map((option) => option.text).join("; ");
 
+/** Auswahl und Formulierung hängen von früheren Antworten ab; Beispielanfragen versionieren ihre Prompts mit. */
+function sourcePipeline(units: SourceUnit[], settings: AiSourceSettings, build: (payload: unknown, input: unknown) => unknown) {
+  const { direct, analyses } = sourceCardsPlan(units, settings);
+  if (direct) return { version: "global-1", direct: build(buildSourceCardsToolPayload(direct), direct) };
+  const sample = analyses[0].units.slice(0, 1);
+  const select: AiSourceCardsRequest = { stage: "select", settings, count: 1, items: [{ id: "i1", text: "Beispiel", weight: 2, place: sample[0].label }] };
+  const write: AiSourceCardsRequest = { stage: "cards", settings, units: sample, count: 1, items: ["Beispiel"] };
+  return { version: "global-1", stages: [...analyses, select, write].map((input) => build(buildSourceCardsToolPayload(input), input)) };
+}
+
+function sourcePayload(units: SourceUnit[], settings: AiSourceSettings) {
+  const { direct, analyses } = sourceCardsPlan(units, settings);
+  return buildSourceCardsToolPayload(direct ?? analyses[0]);
+}
+
+async function runSourcePipeline(units: SourceUnit[], settings: AiSourceSettings, send: (payload: unknown, routeRequest: unknown) => Promise<unknown>): Promise<SourceCardsOutput> {
+  const result = await runAiSourceCards({
+    units, settings, signal: new AbortController().signal,
+    // The app turns route errors into AiSourceCardsError; only then do its stopping codes end the run.
+    request: async (input) => {
+      try {
+        return extractGeneratedSourceCards(await send(buildSourceCardsToolPayload(input), input), input);
+      } catch (error) {
+        throw error instanceof HttpError ? new AiSourceCardsError(error.code, error.message) : error;
+      }
+    },
+  });
+  return {
+    cards: result.proposals.map(({ form, front, back, options, explanation, sources, sourceLabels }) => ({ form, front, back, options, explanation, sources, sourceLabels })),
+    warnings: result.warnings, discarded: result.discarded, failed: result.failed.length, portions: sourcePortions(units).length,
+    target: result.target, stopped: result.stopped ? "error" : null,
+  };
+}
+
 const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
   id: "source-cards",
   deadlineMs: AI_SOURCE_CARDS_DEADLINE_MS,
@@ -323,37 +357,9 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
   },
   // Q7 belegen nur Quellen mit zentralen Kernaussagen; andere mehrteilige Quellen prüft die Gegenprobe.
   coverageAffected: (request) => sourcePortions(request.units).length > 1 && request.core.length > 0,
-  // Auswahl und Formulierung hängen von früheren Antworten ab; Beispielanfragen versionieren ihre Prompts mit.
-  pipeline(request, build) {
-    const { direct, analyses } = sourceCardsPlan(request.units, request.settings);
-    if (direct) return { version: "global-1", direct: build(buildSourceCardsToolPayload(direct), direct) };
-    const units = analyses[0].units.slice(0, 1);
-    const select: AiSourceCardsRequest = { stage: "select", settings: request.settings, count: 1, items: [{ id: "i1", text: "Beispiel", weight: 2, place: units[0].label }] };
-    const write: AiSourceCardsRequest = { stage: "cards", settings: request.settings, units, count: 1, items: ["Beispiel"] };
-    return { version: "global-1", stages: [...analyses, select, write].map((input) => build(buildSourceCardsToolPayload(input), input)) };
-  },
-  buildPayload(request) {
-    const { direct, analyses } = sourceCardsPlan(request.units, request.settings);
-    return buildSourceCardsToolPayload(direct ?? analyses[0]);
-  },
-  async run(request, send) {
-    const result = await runAiSourceCards({
-      units: request.units, settings: request.settings, signal: new AbortController().signal,
-      // The app turns route errors into AiSourceCardsError; only then do its stopping codes end the run.
-      request: async (input) => {
-        try {
-          return extractGeneratedSourceCards(await send(buildSourceCardsToolPayload(input), input), input);
-        } catch (error) {
-          throw error instanceof HttpError ? new AiSourceCardsError(error.code, error.message) : error;
-        }
-      },
-    });
-    return {
-      cards: result.proposals.map(({ form, front, back, options, explanation, sources, sourceLabels }) => ({ form, front, back, options, explanation, sources, sourceLabels })),
-      warnings: result.warnings, discarded: result.discarded, failed: result.failed.length, portions: sourcePortions(request.units).length,
-      target: result.target, stopped: result.stopped ? "error" : null,
-    };
-  },
+  pipeline: (request, build) => sourcePipeline(request.units, request.settings, build),
+  buildPayload: (request) => sourcePayload(request.units, request.settings),
+  run: (request, send) => runSourcePipeline(request.units, request.settings, send),
   mock(_request, payload) {
     const { messages, tool_choice: { function: { name } } } = payload as { messages: { content: string }[]; tool_choice: { function: { name: string } } };
     const { material = [], items = [] } = JSON.parse(messages[1].content) as { material?: { id: string; label: string }[]; items?: ({ id: string } | string)[] };
@@ -404,11 +410,7 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
 };
 
 type QuizCase = SourceCardsCase & { count: number };
-function quizInput(request: QuizCase) {
-  return quizSourceCardsRequest(sampleQuizMaterial(request.units, seededRandom(20261216)), {
-    questionCount: request.count, cardForms: ["single-choice", "multiple-choice"], wishes: request.settings.wishes, trackTime: false,
-  });
-}
+const quizSettings = (request: QuizCase) => quizSourceSettings({ questionCount: request.count, cardForms: ["single-choice", "multiple-choice"], wishes: request.settings.wishes, trackTime: false });
 
 const quiz: EvalDefinition<QuizCase, SourceCardsOutput> = {
   id: "quiz",
@@ -421,24 +423,14 @@ const quiz: EvalDefinition<QuizCase, SourceCardsOutput> = {
     const source = sourceCards.parseRequest({ source: parsed.output.source, profile: "standard" });
     return source && { ...source, count: parsed.output.count };
   },
-  routeRequest: quizInput,
-  buildPayload: (request) => buildSourceCardsToolPayload(quizInput(request)),
-  extract(payload, request) {
-    const input = quizInput(request);
-    const generated = extractGeneratedSourceCards(payload, input);
-    const labels = new Map(input.units.map((unit) => [unit.id, unit.label]));
-    const cards = generated.cards.map((card) => ({ ...card, sourceLabels: card.sources.map((id) => labels.get(id)!) }));
-    return {
-      output: { cards, warnings: generated.warnings, discarded: generated.discarded, failed: 0, portions: 1, target: request.count, stopped: null },
-      ...readBilling(payload), model: generated.model,
-    };
-  },
-  mock(request) {
+  pipeline: (request, build) => sourcePipeline(request.units, quizSettings(request), build),
+  buildPayload: (request) => sourcePayload(request.units, quizSettings(request)),
+  run: (request, send) => runSourcePipeline(request.units, quizSettings(request), send),
+  mock(request, payload) {
+    const { tool, arguments: generated } = sourceCards.mock(request, payload) as { tool: string; arguments: { cards?: GeneratedSourceCard[] } };
+    if (!generated.cards) return { tool, arguments: generated };
     const options = ["A", "B", "C", "D"].map((text, i) => ({ text, correct: i === 0 }));
-    const cards = Array.from({ length: request.count }, (_, i) => ({
-      front: `Welche Antwort gehört zu Aufgabe ${i + 1}?`, form: "single-choice", options, sources: ["s1"], back: "", explanation: "",
-    }));
-    return { tool: "create_source_cards", arguments: { cards, warnings: [] } };
+    return { tool, arguments: { ...generated, cards: generated.cards.map((card) => ({ ...card, form: "single-choice", back: "", options })) } };
   },
   automatic: {
     Anzahl: (request, output) => output.cards.length === request.count,

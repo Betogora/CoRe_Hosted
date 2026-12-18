@@ -54,7 +54,7 @@ test("Alle vier Kartenformen kommen mit Beleg, Modell und Kosten zurück", () =>
   assert.deepEqual(result.cards.map((card) => card.form), ["basic", "cloze", "single-choice", "multiple-choice"]);
   assert.equal(result.discarded, 0);
   assert.equal(result.privacyMode, "zdr");
-  assert.equal(result.promptVersion, "source-cards-v6");
+  assert.equal(result.promptVersion, "source-cards-v7");
   assert.equal(result.usage?.totalTokens, 2_800);
 });
 

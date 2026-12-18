@@ -691,9 +691,7 @@ keine Abnahmekriterien.
 #### Leitlinien für P5.2 bis P5.6
 
 - Muse Ember bleibt zurückgestellt, bis ein ZDR-Endpunkt den erzwungenen
-  Werkzeugaufruf annimmt. Quiz auf DeepSeek `low` bestand im Entscheidungsteil
-  (63,4 → 76,9 %) bei 2,8-fachen Kosten und p90 43 statt 14 s; das Quiz teilt
-  die Route mit den Quellenkarten. In P5.4 mit der neuen Auswahl erneut messen.
+  Werkzeugaufruf annimmt.
 - `verifyPipeline` spielt mehrstufige Aufträge lokal nach. Für geänderte
   Verarbeitung die betroffenen Fälle **vor** dem Lauf festlegen
   (`coverageCases`, derzeit mehrere Portionen mit zentralen Kernaussagen)
@@ -730,20 +728,20 @@ prüfen. Kosten und Gesamtzeit für kurze, mittlere und sehr lange Quellen messe
 
 ### P5.4 – Kartenqualität und Quiz
 
-- [ ] Genau einen Lerngegenstand je Karte abfragen. Doppelfragen aus
-      Tabellenzeilen vermeiden. Fragen eigenständig verständlich formulieren.
-      „Laut Quelle“ und ähnliche Floskeln als weiche Regel vermeiden, außer
-      die Herkunft selbst ist Lerninhalt (aac23bc2).
-- [ ] Bei allen erlaubten Formen geeignete Inhalte häufiger als Single
-      Choice formulieren. Richtwert jede achte Karte, keine erzwungene Quote.
-      Optionen eindeutig und plausibel halten, Lösung nicht verraten.
-- [ ] PDF-Quiz nutzt die globale Lerninhaltsauswahl der Quellenkarten.
-      Einzelne Zufallsstichprobe von 6.000 Zeichen ablösen. Bei Stapelquizzen
-      Repräsentativität der Stichprobe über gewählte Stapel und Unterstapel
-      prüfen.
-- [ ] Schwellen, Intervalle und Grenzwerte eindeutig abfragen (5e00d9c1).
-      Eigene Evalfälle dafür aufnehmen. Bei Single Choice genau eine
-      richtige Antwort, keine überlappenden Antwortbereiche.
+Umgesetzt mit `source-cards-v7` und globaler Auswahl im Quiz
+([Verlauf](history.md#betriebsnachweise)). Die globale Auswahl im Quiz führt
+das Ledger als abgelehnt, weil der Gewinn nicht gesichert ist; vorläufig
+übernommen, in P5.6 bestätigen oder zurücknehmen. Eine Kartenreserve für
+verworfene Vorschläge ist abgelehnt.
+
+- [ ] Zielverfehlungen im Entscheidungsteil: Quiz-Hauptwert 56,3 % statt
+      90 %. Bei 20 Fragen liefern zwei von drei Gruppen nur 11–12, weil die
+      Analyse nicht mehr eigenständige Lerninhalte findet, die dritte verliert
+      verworfene Vorschläge. Multiple Choice hat teils fünf statt vier
+      Optionen (Optionen 95 %). Schwellenfälle Q2 70 % bei zwei Antworten. Single Choice im Training bei allen Formen
+      10 % statt Richtwert 12,5 %.
+- [ ] Repräsentativität der Kartenstichprobe im Stapelquiz über gewählte
+      Stapel und Unterstapel an echten reifen Stapeln prüfen (mit P5.6).
 
 Nachweis: Bei ausreichendem Material genau 5, 10 und 20 Fragen. Bei PDFs
 über 20.000 Zeichen mit gleichmäßig relevantem Material Fragen aus Anfang,
