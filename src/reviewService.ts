@@ -49,6 +49,13 @@ interface ReviewServiceOptions {
   answeredToday?: readonly AnsweredTodayCard[];
 }
 
+export interface ShownReviewItem {
+  key: string;
+  /** The card's own id when the card itself is asked. */
+  variantId: string;
+  variants: readonly CardVariant[];
+}
+
 export interface AnsweredTodayCard {
   cardId: string;
   noteId: string;
@@ -604,11 +611,12 @@ export function answerVariant(
   };
 }
 
-function createReviewItemViewModel(deck: Deck, selectedCard: Card | null, options: ReviewServiceOptions = {}) {
+/** `variant` replaces the selection, for the question already on screen. */
+function createReviewItemViewModel(deck: Deck, selectedCard: Card | null, options: ReviewServiceOptions & { variant?: CardVariant | null } = {}) {
   if (!selectedCard) return null;
 
   const now = options.now ?? new Date().toISOString();
-  const variant = selectReviewVariant(selectedCard, deck.deckSettings, now);
+  const variant = options.variant !== undefined ? options.variant : selectReviewVariant(selectedCard, deck.deckSettings, now);
   const ratingButtonOptions = getReviewButtonOptions(selectedCard, variant, {
     now,
     deckSettings: deck.deckSettings,
@@ -709,11 +717,14 @@ export function advanceDailyReviewSession(
   };
 }
 
-/** `shownKey`: the card on screen stays until it is answered; loading more cards only reorders the cards behind it. */
+/**
+ * `shownKey`: the card on screen stays until it is answered; loading more cards only reorders the cards behind it.
+ * `shown` pins its question: a rebuilt index may hold an older copy without a variant prepared since.
+ */
 export function getNextDailyReviewSessionItem(
   decksOrDeck: Deck | Deck[],
   session: DailyReviewSessionState,
-  options: ReviewServiceOptions & { shownKey?: string | null } = {},
+  options: ReviewServiceOptions & { shownKey?: string | null; shown?: ShownReviewItem | null } = {},
 ) {
   const decks = asDeckArray(decksOrDeck);
   const sessionIndex = options.sessionIndex ?? createDailyReviewSessionIndex(decks);
@@ -737,8 +748,11 @@ export function getNextDailyReviewSessionItem(
   if (!entry) return null;
 
   const isRepeat = session.repeatKeys.includes(key) && !session.remainingInitialKeys.includes(key);
-  const item = createReviewItemViewModel(entry.deck, entry.card, {
+  const pinned = key === shownKey && options.shown?.key === key ? options.shown : null;
+  const card = pinned ? { ...entry.card, variants: [...pinned.variants] } : entry.card;
+  const item = createReviewItemViewModel(entry.deck, card, {
     ...options,
+    ...(pinned ? { variant: findVariant(card, pinned.variantId) } : {}),
     now,
     selectedBy: isRepeat ? "session_repeat" : "session_initial",
     queueKind: isRepeat ? "repeat" : isNewCard(entry.card) ? "new" : "due",

@@ -22,6 +22,7 @@ import {
   reconcileDailyReviewSessionState,
   removeDailyReviewSessionItem,
   type DailyReviewSessionState,
+  type ShownReviewItem,
   type ReviewAnswerResult,
   updateDailyReviewSessionIndex,
 } from "../reviewService.ts";
@@ -199,11 +200,13 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   const effectiveReviewSession = reviewSession ?? createDailyReviewSessionState(queue.items);
   // The card on screen until it is answered or leaves the session; loaded cards must not replace it mid-card.
   const shownKeyRef = React.useRef<string | null>(null);
+  const shownRef = React.useRef<ShownReviewItem | null>(null);
   const current = React.useMemo(
-    () => getNextDailyReviewSessionItem(sessionDecks, effectiveReviewSession, { deckId: rootDeck?.id, now: getNow(), dayStartHour, learnAheadMinutes, timeZone, easyDaysContext, sessionIndex: sessionIndexRef.current!, shownKey: shownKeyRef.current }),
+    () => getNextDailyReviewSessionItem(sessionDecks, effectiveReviewSession, { deckId: rootDeck?.id, now: getNow(), dayStartHour, learnAheadMinutes, timeZone, easyDaysContext, sessionIndex: sessionIndexRef.current!, shownKey: shownKeyRef.current, shown: shownRef.current }),
     [dayStartHour, easyDaysContext, effectiveLearningDayKey, getNow, learnAheadMinutes, sessionDecks, effectiveReviewSession, rootDeck?.id, timeZone],
   );
   shownKeyRef.current = current?.sessionInfo.key ?? null;
+  shownRef.current = current ? { key: current.sessionInfo.key, variantId: current.variantId, variants: current.card.variants } : null;
   const variants = React.useMemo(() => onGenerateStudyVariant ? createStudyVariantQueue(onGenerateStudyVariant) : null, [deckId, onGenerateStudyVariant]);
   React.useEffect(() => () => variants?.stop(), [variants]);
   const currentDeck = sessionDecks.find((candidate) => candidate.id === current?.deckId) ?? rootDeck;
@@ -441,6 +444,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     setReviewSession(last.session);
     setSessionDailyProgress(last.progress);
     shownKeyRef.current = last.key;
+    shownRef.current = null;
     setShowAnswer(false);
     setShowOriginal(false);
     if (announce) showToast("review" in last ? "Bewertung zurückgenommen." : "Aussetzen zurückgenommen.");

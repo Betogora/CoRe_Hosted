@@ -639,7 +639,6 @@ neuen Code.
       Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
       verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte;
       danach die gebündelte Konfliktansicht (Paket 8 der Feedback-Runde).
-- [ ] **Varianten für importierte reife Karten:** [P5.1](#p51--automatische-umformulierungen) vor dem ersten externen Release abschließen.
 - [ ] **Großer Medienimport in privaten Fenstern:** Liegt IndexedDB nur im
       Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
       bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
@@ -658,7 +657,7 @@ bleiben außerhalb dieser Pakete.
 - Auf ausdrücklichen Nutzerwunsch je abgeschlossenem Paket
   `audit-last-change` am gesamten Paketdiff, lokal committen und knapp
   tabellarisch berichten. Auf diesem Branch bleiben. Kein Push, kein
-  Pull Request, kein Merge. P5.1 kann parallel zu P5.0 laufen.
+  Pull Request, kein Merge.
   P5.2 folgt auf P5.0, P5.3 und P5.5 auf P5.2, P5.4 auf P5.3.
   P5.6 schließt alle Pakete ab.
 - Bestand im Code und letzte bestätigte Läufe prüfen. Mit `ai-eval` messen,
@@ -680,46 +679,13 @@ Ausgangspunkt für den gesamten Diff ist `06314f45`. Die lokalen
 Zwischenstände sind keine Paketabnahmen. Die nicht versionierten Urteile
 liegen nur in diesem Worktree. Erst `git status -sb`, `git log -3 --oneline`
 und `git diff --stat 06314f45..HEAD` prüfen. [Messstand](status.md)
-und Ledger zusammen lesen. P5.0 ist abgeschlossen; alle 14 Luna-Referenzläufe
+und Ledger zusammen lesen. P5.0 und P5.1 sind abgeschlossen; alle 14 Luna-Referenzläufe
 stehen mit dem Richter `gpt-6.3-astra-high` im Ledger. Dieselbe Reihe
 braucht denselben Richter: Codex CLI, `gpt-6.3-astra`, Reasoning `high`.
 Neue Läufe nutzen `output/p5`. **Nie die drei gemischten Dev-Läufe** für
 Basic, Cloze und Hilfe unter `output/ai-eval` an einen externen Richter
 geben; sie enthalten lokale Anki-Daten. Die folgenden Hinweise ersetzen
 keine Abnahmekriterien.
-
-#### P5.1 zuerst absichern
-
-Der bisherige Auslöser nach der Antwort erklärt, warum ein reifer Import
-in der ersten Sitzung ohne Variante bleiben konnte. Das ist eine plausible
-Ursache, kein Beleg für den Ablauf eines bestimmten Nutzerkontos.
-Im Zwischenstand führt `src/screens/StudyMode.tsx` beide Auslöser über
-`src/studyVariants.ts` zusammen. Der Startwert von 50 Anfragen pro
-Sitzung ist eine Arbeitshypothese. Vorausschau 10, Parallelität 2,
-reale Wartezeit und Trefferquote bei schnellem Lernen zusammen prüfen.
-
-- [ ] **Sichtbare Frage fixieren.** Eine vorbereitete Variante anzeigen,
-      dann eine weitere Seite nachladen oder Einstellungen ändern.
-      `sessionIndexRef` wird aus älteren Stapelkopien neu aufgebaut.
-      Die angezeigte Karte samt Varianten-ID bis zur Bewertung stabil
-      halten. Eine verspätete Antwort darf die Frage nie austauschen.
-- [ ] **Gleichzeitige Erzeugung.** `src/cardCommands.ts` teilt laufende
-      Anfragen derzeit nur nach Karten-ID. Ein manueller `refresh` während
-      einer automatischen Erzeugung darf keinen falschen Erfolg melden.
-      Unmittelbar vor dem Speichern Inhalt, Modus, Stufe, Sperre und
-      aktuelle Variantenzahl erneut prüfen. Eine inzwischen synchronisierte
-      Variante darf die Höchstzahl nicht überschreiten lassen.
-- [ ] **Nachweis mit zwei lokalen Replikaten.** In den bestehenden Tests
-      zu `cardCommands` und `indexedDbCoreRepository` einen reifen
-      Importgraphen mit `commitImportGraph` und `loadReviewSession` nutzen.
-      Die KI-Antwort gezielt verzögern. Original sofort, vorbereitete
-      Folgekarte als Variante, Bewertung und Undo, Outbox und Übernahme
-      auf dem zweiten Gerät prüfen. Auch den Katalog nach einer späten
-      Antwort prüfen. Offline, Tab-Ende und erneuten Start abdecken.
-- [ ] Anschließend ADR-011, ADR-039 und Specs nachziehen. Schalter,
-      Datenschutzinformation, manuelle Erzeugung und Editor an App
-      und Katalog gemäß visueller Pflichtmatrix prüfen. Kein Reset
-      des gemeinsamen Supabase-Stacks.
 
 #### Leitlinien für P5.2 bis P5.6
 
@@ -748,48 +714,6 @@ reale Wartezeit und Trefferquote bei schnellem Lernen zusammen prüfen.
   Belege nach der Generierung separat prüfen. Promptkürzung, Modellwechsel
   und Auswahl nie in einem Experiment vermischen. Die Schwellen unter
   P5.3 bis P5.6 bleiben bestehen, auch wenn kein Kandidat sie erreicht.
-
-### P5.1 – Automatische Umformulierungen
-
-Meldung f3b201d6, vor dem ersten externen Release abschließen. Unabhängig
-vom Prompt-Hillclimb und vom späteren KI-Kontingent der Nutzer.
-
-- [ ] Import reifer Karten ohne Varianten, Lernstart, Erzeugung, Speicherung,
-      Synchronisierung und nächste Wiederholung bis zur Bewertung einer
-      angezeigten Variante als Integrationstest nachstellen.
-- [ ] Standard eingeschaltet lassen, bewusst ausgeschaltete Stapel erhalten.
-      Schalter überall „Automatische Umformulierungen“ nennen (Agenda 1.7).
-      Einschalten aktiviert die Automatik unmittelbar. Dialog mit
-      vorausgewählter Stapelerzeugung entfernen. Manuelle Stapelerzeugung
-      und zugängliche Information über die KI-Verarbeitung erhalten.
-- [ ] Beim Lernstart und während der Sitzung fehlende Varianten für die
-      nächsten fälligen, geeigneten und reifen Karten der tatsächlichen
-      Lernwarteschlange vorbereiten. Nur das aktuelle Lernfenster betrachten,
-      keine stapelweite Voraberzeugung. Pro Sitzung begrenzen. Mit zehn
-      Karten Vorausschau und zwei gleichzeitigen Anfragen beginnen, anhand
-      von Latenz und Lerngeschwindigkeit prüfen. ADR-011 und ADR-039 ergänzen.
-- [ ] Erzeugung nach der Antwort beibehalten. Beide Auslöser teilen
-      Eignungsprüfung und laufende Anfragen. Keine doppelte Erzeugung für
-      dieselbe Karte und Stufe. Unterstapel nach eigenen Einstellungen
-      behandeln. Bei deaktiviertem Modus, ungeeigneter Karte oder aktiver
-      Sperre keine automatische Anfrage.
-- [ ] Lernstart und Kartenwechsel warten nie auf KI. Sichtbare Fragen
-      bleiben unverändert. Ohne fertige Variante gilt die bisherige Auswahl.
-      Standardmäßig 21 Tage Haltbarkeit und 72 Stunden seit der letzten
-      Antwort als getrennte Freigabebedingungen beibehalten.
-- [ ] Sitzungsende direkt nach der letzten Antwort, Tab-Schließen,
-      Offline-Betrieb, Abbruch, konkurrierende Anfragen, verzögerten
-      Sync und Gerätewechsel prüfen. Fehlende Varianten beim nächsten
-      geeigneten Lernstart erneut berücksichtigen.
-- [ ] Karteneditor zeigt Erzeugung und tatsächliche Anzeigefreigabe
-      getrennt. Fehlende Haltbarkeit, zeitliche Sperre, fehlende oder
-      laufende Variante, Ablehnung, Fehler und ausgeschalteten Modus
-      korrekt unterscheiden.
-
-Nachweis: In der ersten Sitzung mit einem großen reifen Importstapel
-erscheinen vorbereitete Varianten, sobald sie rechtzeitig vorliegen.
-Lernstart ohne zusätzliche Wartezeit und gespeicherte Variantenbewertung
-nach dem Gerätewechsel nachweisen.
 
 ### P5.2 – Wiederholbarer Modellvergleich
 

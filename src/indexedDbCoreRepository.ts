@@ -164,7 +164,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     markCatalogChanged,
     applyReplicaCatalogChange,
   });
-  const { loadCardBody, loadCardBodies, loadNoteGraph, applyHydratedBodies } = cardBodies;
+  const { loadCardBody, loadCardBodies, readResidentBodies, loadNoteGraph, applyHydratedBodies } = cardBodies;
 
   const replaceShellDecks = (decks: WorkspaceDeckSummary[], updatedAt = new Date().toISOString()) => {
     const replacements = new Map(decks.map((deck) => [deck.id, deck]));
@@ -238,17 +238,15 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
   };
 
   /** Stores, catalog, deck summaries and outbox change in one transaction. */
-  const writeNoteGraphs = (changes: NoteGraphChange[]) => enqueueWrite(async () => {
+  const writeNoteGraphsNow = async (changes: NoteGraphChange[]) => {
     if (!changes.length) return;
     const updatedAt = new Date().toISOString();
     const mutationBatch = stageMutations(planEntityMutations(
       { notes: changes.flatMap((change) => change.previous ? [change.previous.note] : []), cards: changes.flatMap((change) => change.previous?.cards ?? []) },
       { notes: changes.map((change) => change.next.note), cards: changes.flatMap((change) => change.next.cards) },
     ));
-    const transaction = database.transaction([
-      STORE.notes, STORE.cards, STORE.variants, STORE.cardCatalog, STORE.bodyResidency, STORE.deckStudySummaries,
-      STORE.outbox, STORE.meta, STORE.syncMetadata,
-    ], "readwrite");
+    const stores = [STORE.notes, STORE.cards, STORE.variants, STORE.cardCatalog, STORE.bodyResidency, STORE.deckStudySummaries, STORE.outbox, STORE.meta, STORE.syncMetadata];
+    const transaction = database.transaction(stores, "readwrite");
     const done = transactionDone(transaction);
     const writes = await readNoteGraphWrites(transaction, changes);
     putNoteGraphs(transaction, changes, writes, markCatalogChanged);
@@ -257,7 +255,8 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     transaction.objectStore(STORE.meta).put({ key: "updatedAt", value: updatedAt });
     await done;
     shell = { ...shell!, updatedAt };
-  });
+  };
+  const writeNoteGraphs = (changes: NoteGraphChange[]) => enqueueWrite(() => writeNoteGraphsNow(changes));
 
   const persistReplicaStatus = async (patch: Partial<ReplicaStatus>) => {
     replicaStatus = { ...replicaStatus, ...patch };
@@ -285,14 +284,15 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     });
   };
 
-  const updateCard = async (cardId: string, updater: (card: Card, note: Note) => Card) => {
-    const body = await loadCardBody(cardId);
+  /** Reads and writes in one turn of the write queue, so an answer recorded meanwhile is never overwritten. */
+  const updateCard = (cardId: string, updater: (card: Card, note: Note) => Card) => enqueueWrite(async () => {
+    const [body] = await readResidentBodies([cardId]);
     if (!body) return null;
     const next = updater(body.card, body.note);
     if (next === body.card) return body;
-    await writeNoteGraphs([{ previous: { note: body.note, cards: [body.card] }, next: { note: body.note, cards: [next] } }]);
+    await writeNoteGraphsNow([{ previous: { note: body.note, cards: [body.card] }, next: { note: body.note, cards: [next] } }]);
     return { card: next, note: body.note };
-  };
+  });
 
   const saveDeckMetadata = (decks: Array<Deck | WorkspaceDeckSummary>) => {
     const previous = new Map(shell!.decks.map((deck) => [deck.id, deck]));

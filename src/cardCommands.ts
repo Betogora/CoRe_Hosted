@@ -6,8 +6,8 @@ import type { CardEditorServices, CreationScreenProps, DecksCardPage, DecksCardP
 import { prepareTextReplace, runCardBatch, type CardBatchAction, type CardBatchDependencies, type CardBatchRepository, type CardBatchResult } from "./cardBatchActions.ts";
 import type { CardVariantBatchMode } from "./cardVariantBatch.ts";
 import { addCardVariant, applyCardStudyStatePatch, createNote, deactivateVariant, deleteVariant, duplicateNote, editVariantText, isCardReviewBlocked, isEditedVariant, planNoteGraphContentChange, reactivateVariant, recordVariantOutcome, removeUnusedNoteMedia, replaceOutdatedVariants } from "./coreModel.ts";
-import type { Card, CardStudyStatePatch, NoteContent } from "./coreTypes.ts";
-import { cardVariantSource, needsNextVariant } from "./coreVariantService.ts";
+import type { Card, CardStudyStatePatch, Note, NoteContent } from "./coreTypes.ts";
+import { cardVariantSource, classifyCardEligibility, needsNextVariant } from "./coreVariantService.ts";
 import { createWorkspaceDeck } from "./coreWorkspace.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { createGlobalDefaultDeckSettings } from "./globalLearningDefaults.ts";
@@ -289,52 +289,82 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     return reloadNoteGraph(graph.note.id);
   }
 
-  const generating = new Map<string, ReturnType<typeof generateVariant>>();
+  const generating = new Map<string, Promise<unknown>>();
   const failed = new Set<string>();
   const variantListeners = new Set<() => void>();
 
-  function generateDeckCardVariant(_deckId: string, cardId: string, mode: CardVariantBatchMode = "missing") {
-    const running = generating.get(cardId);
-    if (running) return running;
-    const job = generateVariant(cardId, mode).catch((error: unknown) => {
-      failed.add(cardId);
-      throw error;
-    }).finally(() => {
-      generating.delete(cardId);
+  /** One generation per card at a time; a request while another runs waits for it and then asks for itself. */
+  function trackVariant<Result>(cardId: string, run: () => Promise<Result>): Promise<Result> {
+    const previous = generating.get(cardId);
+    const job = (previous ? previous.then(() => undefined, () => undefined) : Promise.resolve()).then(run);
+    const tracked = job.then(() => failed.delete(cardId), () => failed.add(cardId)).finally(() => {
+      if (generating.get(cardId) === tracked) generating.delete(cardId);
       variantListeners.forEach((listen) => listen());
     });
-    generating.set(cardId, job);
+    generating.set(cardId, tracked);
     failed.delete(cardId);
     variantListeners.forEach((listen) => listen());
     return job;
   }
 
+  function generateDeckCardVariant(_deckId: string, cardId: string, mode: CardVariantBatchMode = "missing") {
+    return trackVariant(cardId, () => generateVariant(cardId, mode));
+  }
+
+  /**
+   * Prepares the next variant for a session without ever asking twice: a running generation for the card answers for
+   * it. Null when the card no longer needs one or the request failed.
+   */
   async function generateStudyVariant(card: Card, contentRevision: number) {
     if (!cloud || (typeof navigator !== "undefined" && navigator.onLine === false)) return null;
+    const running = generating.get(card.id);
+    if (running) {
+      await running;
+      return (await repository.loadCardBody(card.id))?.card ?? null;
+    }
     const body = await repository.loadCardBody(card.id);
     const deck = store.get().state?.decks.find((candidate) => candidate.id === card.deckId);
     if (!body || !deck || body.card.deckId !== deck.id || body.note.contentRevision !== contentRevision
       || body.card.studyRevision > card.studyRevision || isCardReviewBlocked(body.card)) return null;
-    const current = { ...body.card, study: card.study };
-    if (!needsNextVariant(body.note, current, deck.deckSettings)) return body.card;
-    return (await generateDeckCardVariant(deck.id, card.id)).card;
+    if (!needsNextVariant(body.note, { ...body.card, study: card.study }, deck.deckSettings)) return body.card;
+    return (await trackVariant(card.id, () => generateVariant(card.id, "missing", card))).card;
   }
 
-  async function generateVariant(cardId: string, mode: CardVariantBatchMode) {
+  /**
+   * Checks the card once more right before saving, since the answer may come late: the content, the deck's setting, the
+   * chain stage, a refusal or a variant synced meanwhile can have changed. An automatic request that is no longer needed
+   * saves nothing; a manual one fails.
+   */
+  function stillWanted(card: Card, note: Note, mode: CardVariantBatchMode, answered: Card | null) {
+    if (isCardReviewBlocked(card)) return false;
+    const settings = store.get().state?.decks.find((candidate) => candidate.id === card.deckId)?.deckSettings ?? {};
+    // The answer that asked for the variant may not be stored yet.
+    if (answered) return needsNextVariant(note, answered.studyRevision > card.studyRevision ? { ...card, study: answered.study } : card, settings);
+    return classifyCardEligibility(note, mode === "refresh" ? { ...card, variants: card.variants.filter(isEditedVariant) } : card, settings).eligible;
+  }
+
+  /** `answered`: the session's card for an automatic request; null for a manual one. */
+  async function generateVariant(cardId: string, mode: CardVariantBatchMode, answered: Card | null = null) {
     const body = await repository.loadCardBody(cardId);
     const source = body ? cardVariantSource(body.note, body.card) : null;
     if (!source || !body) throw new AiCardVariantContractError("card_not_found", "Die Ausgangskarte ist nicht mehr verfügbar.");
     try {
       const generated = await requestAiCardVariant(source, cloud, { avoid: aiCardVariantAvoidTexts(body.card) });
+      let unwanted = false;
       const saved = await repository.updateCard(cardId, (card, note) => {
         const draft = createAiGeneratedVariantDraft(source, { card, note }, generated);
+        if (!stillWanted(card, note, mode, answered)) {
+          unwanted = true;
+          return card;
+        }
         const input = { ...draft, meta: { ...draft.meta, reason: "KI-Umformulierung" } };
         return recordVariantOutcome(mode === "refresh"
           ? addCardVariant(card.variants.filter((variant) => !variant.deletedAt && !isEditedVariant(variant)).reduce((next, variant) => deleteVariant(next, variant.id), card), input)
           : replaceOutdatedVariants(card, input), "created", { promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, contentRevision: note.contentRevision });
       });
       if (!saved) throw new AiCardVariantContractError("save_failed", "Die Variante konnte nicht gespeichert werden.");
-      await reloadNoteGraph(saved.note.id);
+      if (unwanted && !answered) throw new AiCardVariantContractError("variant_not_needed", "Die Karte hat inzwischen genug Varianten oder ist nicht mehr dafür freigegeben.");
+      if (!unwanted) await reloadNoteGraph(saved.note.id);
       return { ...generated, card: saved.card };
     } catch (error) {
       const outcome = error instanceof AiCardVariantContractError

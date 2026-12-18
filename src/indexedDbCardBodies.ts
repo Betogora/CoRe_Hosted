@@ -103,8 +103,13 @@ export function createCardBodies(database: IDBDatabase, {
   };
 
   /** Resident cards with their contents in the given order; null where only the catalog entry is local. */
-  const loadCardBodies = async (cardIds: string[]): Promise<Array<{ card: Card; note: Note } | null>> => {
+  const loadCardBodies = async (cardIds: string[]) => {
     await flushWrites();
+    return readResidentBodies(cardIds);
+  };
+
+  /** Like `loadCardBodies`, without waiting for queued writes: for a write that reads first. */
+  const readResidentBodies = async (cardIds: string[]): Promise<Array<{ card: Card; note: Note } | null>> => {
     const transaction = database.transaction([STORE.cards, STORE.variants, STORE.notes, STORE.cardCatalog, STORE.bodyResidency], "readonly");
     const [cards, catalogs, residencies] = await Promise.all([
       readCardBodies(transaction, cardIds),
@@ -234,6 +239,7 @@ export function createCardBodies(database: IDBDatabase, {
     touchCardBodies,
     loadCardBody,
     loadCardBodies,
+    readResidentBodies,
     loadNotes,
     loadNoteGraph,
     loadNoteGraphs,

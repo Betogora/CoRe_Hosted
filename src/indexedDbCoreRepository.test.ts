@@ -1180,6 +1180,22 @@ test("eine Bewertung schreibt nur den Lernstand und behält eine inzwischen verm
   repository.close();
 });
 
+test("eine Bewertung, die während einer Kartenänderung eintrifft, bleibt erhalten", async () => {
+  const initialState = workspaceState(1);
+  const repository = await openRepository(initialState);
+  const result = answerVariant(initialState.decks[0], "card-0", null, "good", { now: "2026-08-20T08:00:00.000Z" });
+
+  await repository.updateCard("card-0", (card) => {
+    repository.recordReview(result);
+    return addCardVariant(card, { id: "variant-late", front: "Spät umformuliert", back: "Antwort 0" });
+  });
+  await repository.flush();
+
+  const body = await repository.loadCardBody("card-0");
+  assert.deepEqual([body?.card.study.reps, body?.card.variants.map((variant) => variant.id)], [1, ["variant-late"]]);
+  repository.close();
+});
+
 test("ein vor neuen UI-Präferenzen gespeichertes Profil lädt mit deren Standardwerten", async () => {
   const userId = randomUUID();
   const repository = await openRepository(workspaceState(1), userId);

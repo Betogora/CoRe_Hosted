@@ -61,9 +61,10 @@ Rückhalt der Auswahl bleiben 37 bewertete Fallenantworten, weil die Route
 9 Antworten verworfen hat.
 
 P5.0 ist abgeschlossen: Runner, Fälle und alle Referenzwerte stehen im
-Ledger. P5.1 enthält einen ersten Stand für Warteschlange, Editor, Schalter und lokale Speicherung.
-Die bisherigen Tests belegen noch keine vollständige Sitzung mit
-Gerätewechsel. P5.2 bis P5.6 sind offen. Kein Produktmodell oder Prompt
+Ledger. P5.1 ist abgeschlossen: Automatische Umformulierungen bereiten
+Varianten für die laufende Sitzung vor; ein Integrationstest belegt den Weg
+vom reifen Import bis zur Bewertung einer Variante auf zwei Geräten. Ein
+großer echter Stapel folgt in P5.6. P5.2 bis P5.6 sind offen. Kein Produktmodell oder Prompt
 wurde gewechselt. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
 
 ## Bekannte Lücken

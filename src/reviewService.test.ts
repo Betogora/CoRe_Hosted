@@ -295,6 +295,30 @@ test("die gezeigte Karte bleibt aktuell, wenn nachgeladene Karten die Reihenfolg
   assert.equal(getNextDailyReviewSessionItem(deck, answered, { ...options, shownKey: null })?.cardId, "a");
 });
 
+test("die gezeigte Frage bleibt bis zur Bewertung, auch wenn eine ältere Kopie oder geänderte Einstellungen sie anders wählen würden", () => {
+  const options = { now: "2026-10-13T08:00:00.000Z", timeZone: "UTC" };
+  const matured: Card = { ...cardInPhase("a", "review", "2026-10-13T07:00:00.000Z"), noteId: "note-a" };
+  const original = { ...matured, study: { ...matured.study, stability: 30, lastRating: "good" as const, lastReviewedAt: "2026-10-01T08:00:00.000Z", extra: { ...matured.study.extra, stabilityFast: 30, variantStage: 0 } } };
+  const prepared = addCardVariant(original, { id: "v1", front: "Umformuliert", back: "A" }, "2026-10-13T07:30:00.000Z");
+  const settings = { coreMode: "on", variantThresholdDays: 21 } as const;
+  const session = createDailyReviewSessionState([{ deckId: "deck", cardId: "a" }]);
+  const shown = getNextDailyReviewSessionItem(createCoreDeck({ id: "deck", cards: [prepared], deckSettings: settings }), session, options);
+  assert.equal(shown?.variantId, "v1");
+  const pin = { shownKey: "deck:a", shown: { key: "deck:a", variantId: shown!.variantId, variants: shown!.card.variants } };
+
+  const olderCopy = createCoreDeck({ id: "deck", cards: [original], deckSettings: settings });
+  assert.equal(getNextDailyReviewSessionItem(olderCopy, session, options)?.variantId, "a", "ohne Fixierung fiele die Frage auf die Karte zurück");
+  const kept = getNextDailyReviewSessionItem(olderCopy, session, { ...options, ...pin });
+  assert.equal(kept?.variantId, "v1");
+  assert.equal(answerVariant({ ...olderCopy, cards: [kept!.card] }, "a", kept!.variantId, "good", options).event.variantId, "v1");
+  const switchedOff = createCoreDeck({ id: "deck", cards: [prepared], deckSettings: { ...settings, coreMode: "off" } });
+  assert.equal(getNextDailyReviewSessionItem(switchedOff, session, { ...options, ...pin })?.variantId, "v1");
+
+  const originalShown = { shownKey: "deck:a", shown: { key: "deck:a", variantId: "a", variants: [] } };
+  const late = createCoreDeck({ id: "deck", cards: [prepared], deckSettings: settings });
+  assert.equal(getNextDailyReviewSessionItem(late, session, { ...options, ...originalShown })?.variantId, "a", "eine verspätete Variante tauscht die Frage nicht aus");
+});
+
 test("Rückgängig nach dem Aussetzen in der Sitzung zeigt die Karte wieder an ihrer Stelle (5.2)", () => {
   const options = { now: "2026-08-21T08:00:00.000Z", timeZone: "UTC" };
   const deck = createCoreDeck({ id: "deck", cards: ["a", "b", "c"].map((id, index) => cardInPhase(id, "review", `2026-08-21T07:0${index}:00.000Z`)) });
