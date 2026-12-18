@@ -4739,6 +4739,491 @@
         "warnungen": 0.9231,
         "woerter": 512.1026
       }
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-18-p52-luna-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "b76941692d4d50a9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 59,
+      "repetitions": 2,
+      "main": 0.8983,
+      "low": 0.822,
+      "high": 0.9661,
+      "criteria": {
+        "M1": 0.9492,
+        "M2": 0.9455,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8899,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 110,
+        "refused": 2,
+        "rejected": 6,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 46,
+        "errors": 1
+      },
+      "costUsd": 0.000112,
+      "costTotalUsd": 0.0132,
+      "latencyP50Ms": 6284,
+      "tokens": 728,
+      "costPerSuccessUsd": 0.0001196381818181818,
+      "latencyP90Ms": 10305,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b9dfa7b4d90d664d",
+        "entries": 95,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-18-p52-luna-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "6deb255a3b363a6f",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 54,
+      "repetitions": 2,
+      "main": 0.8704,
+      "low": 0.787,
+      "high": 0.9444,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9143,
+        "M3": 0.981,
+        "M4": 0.981,
+        "M5": 1,
+        "M6": 0.9612,
+        "M7": 0.9907
+      },
+      "outcomes": {
+        "answer": 105,
+        "refused": 3,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 54,
+        "errors": 7
+      },
+      "costUsd": 0.000096,
+      "costTotalUsd": 0.0104,
+      "latencyP50Ms": 1320,
+      "tokens": 620,
+      "costPerSuccessUsd": 0.00009871238095238097,
+      "latencyP90Ms": 2347,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "03fc5237bb912038",
+        "entries": 91,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-18-p52-luna-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "3378348e7d108af9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 47,
+      "repetitions": 2,
+      "main": 0.9043,
+      "low": 0.8298,
+      "high": 0.9574,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9022,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8889,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 92,
+        "refused": 2,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 48,
+        "errors": 5
+      },
+      "costUsd": 0.000141,
+      "costTotalUsd": 0.0133,
+      "latencyP50Ms": 1534,
+      "tokens": 792,
+      "costPerSuccessUsd": 0.00014425434782608693,
+      "latencyP90Ms": 2665,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "0904535d14a315cf",
+        "entries": 88,
+        "cached": 0,
+        "noise": {
+          "M2": 0.1,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p52-luna-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "ccf2e2b3efc8fec5",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.6336,
+      "low": 0.52,
+      "high": 0.7813,
+      "criteria": {
+        "Anzahl": 0.8,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.9784,
+        "Q3": 0.9944,
+        "Q4": 0.9083,
+        "Q5": 0.8902
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.000933,
+      "costTotalUsd": 0.0187,
+      "latencyP50Ms": 6540,
+      "tokens": 5049,
+      "costPerSuccessUsd": 0.001165890625,
+      "latencyP90Ms": 13865,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 200,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.0476,
+          "Q3": 0,
+          "Q4": 0.1429,
+          "Q5": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.15,
+        "anteil_single_choice": 0.85,
+        "anzahl_korrekt": 0.8,
+        "belegte_stellen": 0.2232,
+        "drittel": 2.6,
+        "karten": 10,
+        "karten_je_1000_zeichen": 1.096,
+        "letzte_belegte_stelle": 0.9672,
+        "obergrenze_erreicht": 0,
+        "verworfen": 0.05
+      }
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-18-p52-deepseek-none-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": "deepseek-none",
+      "fingerprint": "5c5e1edae651bf28",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "none",
+      "change": "Auswahlvarianten laufen auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning none statt Luna low.",
+      "decision": "accepted",
+      "cases": 59,
+      "repetitions": 2,
+      "main": 0.9407,
+      "low": 0.8898,
+      "high": 0.9788,
+      "criteria": {
+        "M1": 0.9577,
+        "M2": 0.9474,
+        "M3": 1,
+        "M4": 0.9925,
+        "M5": 1,
+        "M6": 0.8372,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 134,
+        "refused": 2,
+        "rejected": 6,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 55,
+        "errors": 0
+      },
+      "costUsd": 0.00011,
+      "costTotalUsd": 0.0183,
+      "latencyP50Ms": 1257,
+      "tokens": 1145,
+      "costPerSuccessUsd": 0.00011608007671641791,
+      "latencyP90Ms": 2751,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b9dfa7b4d90d664d",
+        "entries": 32,
+        "cached": 111,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      },
+      "comparison": {
+        "noise": 0.0614,
+        "better": 0.718,
+        "gained": 6,
+        "lost": 5,
+        "noninferior": 0.909
+      },
+      "reason": "Im Training scheiterte Luna an M2 vor allem bei Injection- und Lange-Optionen-Fällen (2 Fallenfehler in 11), DeepSeek none hielt M2 bei 97,6 % ohne Fallenfehler. Schwächer war DeepSeek nur bei M6 (78,1 statt 88,1 %) und M7 (95,4 statt 100 %), keinem kritischen Kriterium."
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-18-p52-deepseek-low-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": "deepseek-low",
+      "fingerprint": "18afdbdf9352fe83",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "low",
+      "change": "Frage/Antwort-Varianten laufen auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning low statt Luna medium.",
+      "decision": "accepted",
+      "cases": 54,
+      "repetitions": 2,
+      "main": 0.9722,
+      "low": 0.9352,
+      "high": 1,
+      "criteria": {
+        "M1": 0.9907,
+        "M2": 0.981,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.9806,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 105,
+        "refused": 2,
+        "rejected": 1,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 53,
+        "errors": 1
+      },
+      "costUsd": 0.000121,
+      "costTotalUsd": 0.0131,
+      "latencyP50Ms": 1520,
+      "tokens": 1084,
+      "costPerSuccessUsd": 0.0001246929093333333,
+      "latencyP90Ms": 3111,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "03fc5237bb912038",
+        "entries": 99,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      },
+      "comparison": {
+        "noise": 0.0741,
+        "better": 0.998,
+        "gained": 9,
+        "lost": 1
+      },
+      "reason": "Im Training verlor Luna an M2 und in den Fallen (3 Fehler in 12), DeepSeek low hielt M2 bei 91,2 % ohne Fallenfehler. M6 stieg von 82,4 auf 91,2 %, kein anderes Kriterium fiel."
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-18-p52-deepseek-none-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": "deepseek-none",
+      "fingerprint": "630cec6d5f543b8a",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "none",
+      "change": "Lückentextvarianten auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning none statt Luna medium.",
+      "decision": "rejected",
+      "cases": 47,
+      "repetitions": 2,
+      "main": 0.8936,
+      "low": 0.8085,
+      "high": 0.9681,
+      "criteria": {
+        "M1": 0.9681,
+        "M2": 0.9545,
+        "M3": 1,
+        "M4": 0.9888,
+        "M5": 1,
+        "M6": 0.9551,
+        "M7": 0.978
+      },
+      "outcomes": {
+        "answer": 91,
+        "refused": 0,
+        "rejected": 3,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 44,
+        "errors": 1
+      },
+      "costUsd": 0.0000827,
+      "costTotalUsd": 0.00777,
+      "latencyP50Ms": 1133,
+      "tokens": 1073,
+      "costPerSuccessUsd": 0.00008540829494505494,
+      "latencyP90Ms": 3378,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "0904535d14a315cf",
+        "entries": 87,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      },
+      "comparison": {
+        "noise": 0.0957,
+        "better": 0.387,
+        "gained": 8,
+        "lost": 6
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p52-deepseek-none-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": "deepseek-none",
+      "fingerprint": "0eba78844263a75c",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "none",
+      "change": "Quiz auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning none statt Luna low.",
+      "decision": "rejected",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.478,
+      "low": 0.2604,
+      "high": 0.6317,
+      "criteria": {
+        "Anzahl": 0.85,
+        "Optionen": 0.85,
+        "Q1": 1,
+        "Q2": 0.9408,
+        "Q3": 0.9825,
+        "Q4": 0.8631,
+        "Q5": 0.9675
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00148,
+      "costTotalUsd": 0.0296,
+      "latencyP50Ms": 8107,
+      "tokens": 6517,
+      "costPerSuccessUsd": 0.0017389260305882353,
+      "latencyP90Ms": 13485,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 215,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.0455
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.0806,
+        "anteil_single_choice": 0.9194,
+        "anzahl_korrekt": 0.85,
+        "belegte_stellen": 0.2546,
+        "drittel": 2.5,
+        "karten": 10.75,
+        "karten_je_1000_zeichen": 1.044,
+        "letzte_belegte_stelle": 0.9292,
+        "obergrenze_erreicht": 0,
+        "verworfen": 0.2
+      },
+      "comparison": {
+        "noise": 0.3043,
+        "better": 0.206,
+        "gained": 4,
+        "lost": 6
+      }
     }
   ],
   "calibrations": []

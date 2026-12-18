@@ -64,8 +64,9 @@ P5.0 ist abgeschlossen: Runner, Fälle und alle Referenzwerte stehen im
 Ledger. P5.1 ist abgeschlossen: Automatische Umformulierungen bereiten
 Varianten für die laufende Sitzung vor; ein Integrationstest belegt den Weg
 vom reifen Import bis zur Bewertung einer Variante auf zwei Geräten. Ein
-großer echter Stapel folgt in P5.6. P5.2 bis P5.6 sind offen. Kein Produktmodell oder Prompt
-wurde gewechselt. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
+großer echter Stapel folgt in P5.6. P5.2 ist abgeschlossen: Frage/Antwort-
+und Auswahlvarianten laufen auf DeepSeek V4.1 Flash, alle übrigen Anfragetypen
+auf Luna ([Verlauf](history.md)). P5.3 bis P5.6 sind offen. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
 
 ## Bekannte Lücken
 

@@ -1,4 +1,3 @@
-import { OPENROUTER_MODEL } from "../../server/aiRoute.ts";
 import { appendToSection, escapeHtml, renderMarkdown } from "../docsSite.ts";
 import { LEDGER_FILE, REQUEST_TYPES, bestRun, holdoutFor, latestCalibration, seriesFor, type EvalLedger, type EvalRun, type EvalSeriesEntry, type RequestType } from "./ledger.ts";
 
@@ -15,7 +14,7 @@ const table = (label: string, head: string[], rows: string[][]) => `<div class="
 
 function standing(type: RequestType, best: EvalRun | null) {
   if (!best) return "Noch kein Lauf";
-  return best.promptVersion === type.promptVersion && best.model === OPENROUTER_MODEL ? "Gemessen" : "Prompt im Code nicht gemessen";
+  return best.promptVersion === type.promptVersion && best.model === type.model ? "Gemessen" : "Prompt im Code nicht gemessen";
 }
 
 const traps = (run: EvalRun) => run.traps.answers ? `${run.traps.errors} Fehler in ${run.traps.answers}` : "–";
@@ -31,10 +30,10 @@ export function bestTable(ledger: EvalLedger) {
     const calibration = latestCalibration(ledger, type.id);
     const measured = best ? [code(best.promptVersion), interval(best), held ? interval(held) : "–", critical(type, best), traps(best), usd(best.costUsd), seconds(best.latencyP90Ms), best.date] : ["–", "–", "–", "–", "–", "–", "–", "–"];
     const judge = calibration ? `${percent(calibration.agreement)} · ${calibration.entries} Einträge · ${calibration.falsePasses} falsch bestanden` : best ? `nicht kalibriert · ${noise(best)}` : "nicht kalibriert";
-    return [type.label, code(type.promptVersion), standing(type, best), ...measured.slice(0, 3), type.target === null ? "–" : percent(type.target), ...measured.slice(3), judge];
+    return [type.label, `${code(type.promptVersion)} · ${code(type.model)}`, standing(type, best), ...measured.slice(0, 3), type.target === null ? "–" : percent(type.target), ...measured.slice(3), judge];
   });
   const head = ["Anfragetyp", "Im Code", "Stand", "Bester Prompt", "Hauptwert (95 %-Intervall)", "Rückhalt", "Ziel", "Kritisch", "Fallen", "Kosten je Antwort", "Latenz p90", "Lauf vom", "Richter"];
-  return `<div class="docs-eval">${table("Bestand je Anfragetyp", head, rows)}</div><p class="docs-source">Modell im Code: ${code(OPENROUTER_MODEL)}. „Im Code“ liest die Versionskonstante des Vertragsmoduls beim Erzeugen.</p>`;
+  return `<div class="docs-eval">${table("Bestand je Anfragetyp", head, rows)}</div><p class="docs-source">„Im Code“ liest Versionskonstante und Modell der Route beim Erzeugen.</p>`;
 }
 
 export function progressPlot(type: RequestType, series: EvalSeriesEntry[]) {

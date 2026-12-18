@@ -679,9 +679,10 @@ Ausgangspunkt für den gesamten Diff ist `06314f45`. Die lokalen
 Zwischenstände sind keine Paketabnahmen. Die nicht versionierten Urteile
 liegen nur in diesem Worktree. Erst `git status -sb`, `git log -3 --oneline`
 und `git diff --stat 06314f45..HEAD` prüfen. [Messstand](status.md)
-und Ledger zusammen lesen. P5.0 und P5.1 sind abgeschlossen; alle 14 Luna-Referenzläufe
-stehen mit dem Richter `gpt-6.3-astra-high` im Ledger. Dieselbe Reihe
-braucht denselben Richter: Codex CLI, `gpt-6.3-astra`, Reasoning `high`.
+und Ledger zusammen lesen. P5.0 bis P5.2 sind abgeschlossen. Dieselbe Reihe
+braucht denselben Richter: Auswahl, Basic, Cloze und Quiz seit dem
+2026-12-18 Opus 5.5 `high` über `eval-judge` (`claude-opus-5-5-high`),
+die übrigen Typen Codex CLI `gpt-6.3-astra`, Reasoning `high`.
 Neue Läufe nutzen `output/p5`. **Nie die drei gemischten Dev-Läufe** für
 Basic, Cloze und Hilfe unter `output/ai-eval` an einen externen Richter
 geben; sie enthalten lokale Anki-Daten. Die folgenden Hinweise ersetzen
@@ -689,13 +690,10 @@ keine Abnahmekriterien.
 
 #### Leitlinien für P5.2 bis P5.6
 
-- In der Vorprüfung antworteten Luna und DeepSeek `low` auf je einen
-  synthetischen Hilfefall. Das ist kein Qualitätsvergleich. Muse Ember
-  lieferte unter dem geforderten Werkzeugvertrag HTTP 404. Endpunkte
-  vor der Runde neu prüfen. Keine Lockerung von ZDR oder Tool-Pflicht.
-  Zuerst DeepSeek `none` und `low` im Training. Effizienz verlangt
-  mindestens 25 % Gewinn bei höchstens 10 % Verlust im anderen Wert.
-  Pro Route entscheiden. Bei fehlender Evidenz bleibt Luna.
+- Muse Ember bleibt zurückgestellt, bis ein ZDR-Endpunkt den erzwungenen
+  Werkzeugaufruf annimmt. Quiz auf DeepSeek `low` bestand im Entscheidungsteil
+  (63,4 → 76,9 %) bei 2,8-fachen Kosten und p90 43 statt 14 s; das Quiz teilt
+  die Route mit den Quellenkarten. In P5.4 mit der neuen Auswahl erneut messen.
 - Für lange Quellen zuerst die Originalstellen aller Abschnitte erfassen,
   dann ähnliche Lernziele zusammenführen, global auswählen und erst
   danach Karten mit begrenzten Originalauszügen formulieren. IDs durch
@@ -714,27 +712,6 @@ keine Abnahmekriterien.
   Belege nach der Generierung separat prüfen. Promptkürzung, Modellwechsel
   und Auswahl nie in einem Experiment vermischen. Die Schwellen unter
   P5.3 bis P5.6 bleiben bestehen, auch wenn kein Kandidat sie erreicht.
-
-### P5.2 – Wiederholbarer Modellvergleich
-
-- [ ] Vor jeder Runde Kompatibilität der bezahlten OpenRouter-Endpunkte
-      mit den unveränderten Datenschutz- und Werkzeugverträgen prüfen.
-      Inkompatible Kandidaten mit Grund zurückstellen.
-- [ ] Zuerst `openai/gpt-6-luna` in der aktuellen Konfiguration gegen
-      `deepseek/deepseek-v4.1-flash-1214` mit `none` und `low` vergleichen,
-      soweit unterstützt. `meta/muse-ember-1.1` mit `minimal` und `low`
-      erst bei kompatiblem ZDR-Endpunkt erneut prüfen. Kein Blocker für
-      die erste Runde.
-- [ ] Alle sechs bisherigen Anfragetypen und das Quiz messen. Kandidaten
-      am Trainingsteil vorauswählen, höchstens zwei je Typ auf dem
-      Entscheidungsteil. Vor jedem bezahlten Lauf Kosten abschätzen.
-      Hauptwert, kritische Kriterien, Ablehnungen, Vertragsfehler,
-      Zeitüberschreitungen, Tokenverbrauch, Gesamtkosten, Kosten je
-      erfolgreichem Auftrag sowie Laufzeit p50 und p90 ausweisen.
-- [ ] Modell und Reasoning je Anfragetyp unabhängig nach Evidenz wählen.
-      Verschiedene Modelle gleichzeitig zulassen. Die gemeinsame Konstante
-      erst bei unterschiedlichen Gewinnern auflösen. Bei Übernahme
-      Promptversion, Baseline, Eval-Anzeige und Modellhinweise aktualisieren.
 
 ### P5.3 – Lerninhalte der gesamten Quelle auswählen
 

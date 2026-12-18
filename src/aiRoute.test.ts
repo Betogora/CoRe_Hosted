@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Readable } from "node:stream";
 import { createCardHelpHandler } from "../api/ai/card-help.ts";
-import { createCardVariantHandler } from "../api/ai/card-variant.ts";
+import { CARD_VARIANT_MODELS, createCardVariantHandler } from "../api/ai/card-variant.ts";
 import { createSourceCardsHandler } from "../api/ai/source-cards.ts";
 import { createSummaryHandler } from "../api/ai/summary.ts";
 import {
@@ -76,21 +76,21 @@ const variantSource = { front: "Was ist ATP?", back: "Ein Energieträger." };
 
 const ROUTES = [
   {
-    create: createCardHelpHandler, event: "ai_card_help", promptVersion: AI_CARD_HELP_PROMPT_VERSION, maxBytes: MAX_AI_CARD_HELP_REQUEST_BYTES,
+    create: createCardHelpHandler, event: "ai_card_help", model: OPENROUTER_MODEL, promptVersion: AI_CARD_HELP_PROMPT_VERSION, maxBytes: MAX_AI_CARD_HELP_REQUEST_BYTES,
     body: { card: { prompt: "Was ist ATP?", answer: "Ein Energieträger." }, mode: "explain" },
     invalidBody: { card: { prompt: "Was ist ATP?", answer: "Ein Energieträger." }, mode: "question" },
     tool: "answer_learner", answer: { answer: "ATP speichert Energie." },
     invalidAnswer: { arguments: { answer: "   " }, status: 502, code: "invalid_provider_response" },
   },
   {
-    create: createCardVariantHandler, event: "ai_card_variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, maxBytes: MAX_AI_CARD_VARIANT_REQUEST_BYTES,
+    create: createCardVariantHandler, event: "ai_card_variant", model: CARD_VARIANT_MODELS.basic.model, promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, maxBytes: MAX_AI_CARD_VARIANT_REQUEST_BYTES,
     body: { kind: "basic", source: variantSource },
     invalidBody: { kind: "choice", source: variantSource },
     tool: "create_card_variant", answer: { rephrasable: true, front: "Wofür steht ATP?", back: "ATP ist ein Energieträger." },
     invalidAnswer: { arguments: { rephrasable: false, front: "", back: "" }, status: 422, code: "not_rephrasable" },
   },
   {
-    create: createSourceCardsHandler, event: "ai_source_cards", promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, maxBytes: MAX_SOURCE_CARDS_REQUEST_BYTES,
+    create: createSourceCardsHandler, event: "ai_source_cards", model: OPENROUTER_MODEL, promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, maxBytes: MAX_SOURCE_CARDS_REQUEST_BYTES,
     body: sourceRequest,
     invalidBody: { ...sourceRequest, settings: { ...sourceRequest.settings, cardForms: [] } },
     tooLarge: { body: { ...sourceRequest, units: [{ id: "s1", label: "Seite 1", text: "x".repeat(15_001) }] }, code: "portion_too_large" },
@@ -98,7 +98,7 @@ const ROUTES = [
     invalidAnswer: { arguments: { cards: [sourceCard] }, status: 502, code: "invalid_response" },
   },
   {
-    create: createSummaryHandler, event: "ai_learning_summary", promptVersion: AI_LEARNING_SUMMARY_PROMPT_VERSION, maxBytes: MAX_SUMMARY_REQUEST_BYTES,
+    create: createSummaryHandler, event: "ai_learning_summary", model: OPENROUTER_MODEL, promptVersion: AI_LEARNING_SUMMARY_PROMPT_VERSION, maxBytes: MAX_SUMMARY_REQUEST_BYTES,
     body: summaryRequest,
     invalidBody: { ...summaryRequest, settings: { ...summaryRequest.settings, material: "source" } },
     tooLarge: { body: { ...summaryRequest, units: [{ ...summaryRequest.units[0], text: "x".repeat(400_001) }] }, code: "material_too_large" },
@@ -183,7 +183,7 @@ for (const route of ROUTES) {
     assert.equal(JSON.parse(res.body).model, OPENROUTER_MODEL);
     assert.deepEqual(calls.map((call) => call.url), [OPENROUTER_CHAT_ENDPOINT]);
     assert.equal((calls[0].init?.headers as Record<string, string>).Authorization, "Bearer openrouter-secret");
-    assert.equal(JSON.parse(String(calls[0].init?.body)).model, OPENROUTER_MODEL);
+    assert.equal(JSON.parse(String(calls[0].init?.body)).model, route.model);
     assert.doesNotMatch(res.body, /openrouter-secret|session-token/);
     const { latencyMs, ...entry } = logs[0];
     assert.equal(typeof latencyMs, "number");

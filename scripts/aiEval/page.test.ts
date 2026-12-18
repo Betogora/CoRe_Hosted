@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OPENROUTER_MODEL } from "../../server/aiRoute.ts";
 import { REQUEST_TYPES, bestRun, confirmationState, holdoutFor, parseLedger, seriesFor, type EvalLedger } from "./ledger.ts";
 import { aiEvalDocument, balanceSection, bestTable, progressSections } from "./page.ts";
 
 const variant = REQUEST_TYPES[0];
 const run = {
   requestType: variant.id, run: "2026-11-12-baseline", date: "2026-11-12", split: "dev" as const, promptVersion: variant.promptVersion, candidate: null, fingerprint: "0123456789abcdef",
-  model: OPENROUTER_MODEL, reasoning: "low", change: "Baseline", decision: "baseline" as const, cases: 60, repetitions: 3, main: 0.9, low: 0.84, high: 0.95, criteria: { M2: 0.98 },
+  model: variant.model, reasoning: "low", change: "Baseline", decision: "baseline" as const, cases: 60, repetitions: 3, main: 0.9, low: 0.84, high: 0.95, criteria: { M2: 0.98 },
   outcomes: { answer: 170, refused: 6, rejected: 4, timeout: 0 }, traps: { answers: 24, errors: 0 }, costUsd: 0.0004, costTotalUsd: 0.072, latencyP90Ms: 2300,
   judge: { model: "claude-opus-5-5", fingerprint: "fedcba9876543210", entries: 150, cached: 0, noise: { M2: 0.1, M6: 0.2 } },
 };

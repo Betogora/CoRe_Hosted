@@ -93,9 +93,18 @@ const TEXTS: AiRouteTexts = {
   internal: "Die Variante konnte nicht generiert werden.",
 };
 
+const DEEPSEEK_FLASH = "deepseek/deepseek-v4.1-flash-1214";
+export const CARD_VARIANT_MODELS = {
+  basic: { model: DEEPSEEK_FLASH, effort: "low" },
+  "type-in": { model: DEEPSEEK_FLASH, effort: "low" },
+  cloze: { model: OPENROUTER_MODEL, effort: "medium" },
+  choice: { model: DEEPSEEK_FLASH, effort: "none" },
+} as const;
+
 export function buildOpenRouterPayload(input: AiCardVariantRequest) {
+  const { model, effort } = CARD_VARIANT_MODELS[input.kind];
   return {
-    model: OPENROUTER_MODEL,
+    model,
     messages: [
       { role: "system", content: systemPrompt(input.kind) },
       { role: "user", content: JSON.stringify({ source: input.source, ...(input.choice ? { choice: input.choice } : {}), ...(input.avoid?.length ? { avoid: input.avoid } : {}) }) },
@@ -109,8 +118,7 @@ export function buildOpenRouterPayload(input: AiCardVariantRequest) {
       },
     }],
     tool_choice: { type: "function", function: { name: "create_card_variant" } },
-    // Auswahl bleibt bei low: medium war dort im Eval nicht besser.
-    reasoning: { effort: input.kind === "choice" ? "low" : "medium" },
+    reasoning: { effort },
     max_tokens: MAX_AI_CARD_VARIANT_OUTPUT_TOKENS,
     stream: false,
     provider: { require_parameters: true, data_collection: "deny", zdr: true },
@@ -118,7 +126,7 @@ export function buildOpenRouterPayload(input: AiCardVariantRequest) {
 }
 
 export function extractGeneratedVariant(payload: unknown, input: AiCardVariantRequest): { result: AiCardVariantSuccess; costUsd: number | null } {
-  const { toolArguments, model, usage, costUsd } = readToolCall(payload, "create_card_variant", TEXTS);
+  const { toolArguments, model, usage, costUsd } = readToolCall(payload, "create_card_variant", TEXTS, CARD_VARIANT_MODELS[input.kind].model);
   const generated = parseGeneratedVariant(toolArguments, input);
   if (generated.kind === "invalid_fields") throw new HttpError(502, "invalid_tool_call", TEXTS.fields);
   if (generated.kind === "not_rephrasable") throw new HttpError(422, "not_rephrasable", "Diese Karte lässt sich nicht sinnvoll umformulieren.");
