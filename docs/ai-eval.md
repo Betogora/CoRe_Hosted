@@ -117,14 +117,18 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
   Kriterium, ebenso gepaart, in mindestens 90 % der Stichproben schlechter ist.
   Ein einzelner Fehler in einem kritischen Kriterium kippt die Entscheidung so
   nicht; ob die absolute Schwelle hält, zeigt der Rückhalt. Für Modellwechsel gilt zusätzlich die Regel zur Nichtunterlegenheit
-  aus ADR-049. Ohne vollständige Kostendaten gibt es keinen Nachweis des
+  aus ADR-049: Ein Mindestwert aus „Ziele und Grenzen“ hält den Wechsel nur
+  auf, wenn der Bestand ihn erfüllt; Zielwerte und Q7 sind keine Hürde. Das
+  Ledger vermerkt einen so übernommenen Wechsel. Die Laufzeit mehrstufiger
+  Aufträge zählt Wartezeit vor Wiederholungen nicht mit. Ohne vollständige Kostendaten gibt es keinen Nachweis des
   Effizienzgewinns. Bei Nachmessungen fließen die Zusatzantworten auf beiden
   Seiten in die Effizienz ein. Bei der Lernhilfe gilt die Nullfehlergrenze für
   H6 unabhängig von H2. `--record` spielt mehrstufige Aufträge lokal mit den
   aufgezeichneten Antworten nach und prüft Folgeanfragen und Auswahl.
 - Für `--coverage Q7` legt `generate` die betroffenen Fälle vor der ersten
   Antwort fest. Jeder dieser Fälle braucht beidseitige Q7-Urteile. Die übrigen
-  Fälle werden separat verglichen. Kleine Zielzahlen im Training werden bei
+  Fälle werden separat verglichen; sind sie in mindestens 90 % der Stichproben
+  schlechter, auch in einem kritischen Kriterium, wird nicht übernommen. Kleine Zielzahlen im Training werden bei
   v3 als Nutzerwünsche übergeben und als `ziel_erreicht` gemessen. Jeder reale
   Lauf enthält eine Kontrollfrage mit absichtlich verfälschter Zeitangabe.
 - Scheitert ein Kandidat mit `--target` (Kriterien oder Kategorien seines

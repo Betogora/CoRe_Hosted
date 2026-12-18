@@ -200,6 +200,7 @@ async function main(argv: string[]) {
     let remeasuredCost = 0;
     let decision: EvalRun["decision"] | null = holdout ? "holdout" : decides ? "baseline" : null;
     let failed: string[] = [];
+    let noninferior = false;
     if (reference) {
       const file = resultsFile(id, reference.run);
       if (!existsSync(file)) throw new Error(`${file} fehlt. Ohne die Ergebnisse des Bestands gibt es keinen gepaarten Vergleich.`);
@@ -211,21 +212,17 @@ async function main(argv: string[]) {
       const before = [...readJson(file) as AnswerResult[], ...evaluateAnswers(definition, cases.filter((entry) => remeasured.some((row) => row.caseId === entry.id)), 0, remeasured, verdicts, { refFor: referenceRef, unsure })];
       const affected = new Set(meta.coverageCases);
       const measured = (row: AnswerResult) => !values.coverage || affected.has(row.caseId);
-      if (values.coverage) {
-        if (values.coverage !== "Q7" || !affected.size) throw new Error("Keine vorab festgelegten Fälle für --coverage Q7.");
-        const unchanged = results.filter((row) => !measured(row));
-        if (unchanged.length) {
-          const control = compare(unchanged, before.filter((row) => !measured(row)), seededRandom(SEED), [], type.critical);
-          console.log("Unveränderte Fälle (Regressionskontrolle):", control);
-        }
-      }
+      if (values.coverage && (values.coverage !== "Q7" || !affected.size)) throw new Error("Keine vorab festgelegten Fälle für --coverage Q7.");
+      const unchanged = values.coverage && results.some((row) => !measured(row))
+        ? compare(results.filter((row) => !measured(row)), before.filter((row) => !measured(row)), seededRandom(SEED), [], type.critical)
+        : null;
+      if (unchanged) console.log(`Unveränderte Fälle: ${unchanged.cases} Fälle, schlechter in ${Math.round(unchanged.worse * 100)} % der Stichproben`);
       comparison = compare(results.filter(measured), before.filter(measured), random, target, type.critical);
       const coverage = values.coverage ? coverageGains(results.filter(measured), before.filter(measured), values.coverage, affected) : null;
       if (coverage) console.log(`${coverage.id} je Gruppe: ${coverage.gains.map(({ group, gain }) => `${group} ${gain >= 0 ? "+" : ""}${Math.round(gain * 100)} Pkt.`).join(", ") || "keine Gruppe"}`);
       if (meta.model !== reference.model && (target.length || coverage || values.simplify)) throw new Error("Modellwechsel getrennt von Prompt und Abdeckung messen.");
-      ({ decision, failed } = meta.model !== reference.model
-        ? decideModel(type, comparison, summary, remeasured.length ? summarize(before, seededRandom(SEED), type.critical) : reference)
-        : decide(comparison, values.simplify, coverage));
+      if (meta.model !== reference.model) ({ decision, failed, noninferior } = decideModel(type, comparison, summary, summarize(before, seededRandom(SEED), type.critical)));
+      else ({ decision, failed } = decide(comparison, values.simplify, coverage, unchanged));
       if (decision === "accepted" && !confirm && state.pending) decision = "provisional";
     }
     const report = renderReport({ type, run: name, meta, summary, comparison, decision, failed, controls, judge: judged ? judge : null });
@@ -249,7 +246,7 @@ async function main(argv: string[]) {
     }
     if (existsSync(resultsFile(id, name))) throw new Error(`${resultsFile(id, name)} gibt es schon. Ein Lauf kommt nur einmal ins Ledger.`);
     const change = values.change ?? (confirm ? `Sammelprüfung von ${state.pending} vorläufigen Schritten` : decision === "holdout" ? "Rückhalt" : "Baseline");
-    const next = parseLedger({ ...ledger, runs: [...ledger.runs, ledgerRun({ type, run: name, meta, summary: { ...summary, costTotalUsd: summary.costTotalUsd + remeasuredCost }, decision, change, comparison, judge, promptVersion: decision === "rejected" && !confirm ? meta.promptVersion : type.promptVersion, reason: values.reason, confirmation: confirm })] });
+    const next = parseLedger({ ...ledger, runs: [...ledger.runs, ledgerRun({ type, run: name, meta, summary: { ...summary, costTotalUsd: summary.costTotalUsd + remeasuredCost }, decision, change, comparison, judge, promptVersion: decision === "rejected" && !confirm ? meta.promptVersion : type.promptVersion, reason: values.reason, confirmation: confirm, noninferior })] });
     writeJson(resultsFile(id, name), results);
     saveLedger(next);
     console.log(`Im Ledger eingetragen: ${decision}. Danach „npm run docs:build“.`);

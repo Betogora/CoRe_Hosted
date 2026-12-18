@@ -10,6 +10,23 @@ import { REQUEST_TYPES } from "./ledger.ts";
 export const runDirectory = (id: string, run: string) => `${outputRoot()}/${id}/${run}`;
 
 /** `candidate` nennt die Kandidatendatei, die den Payload der Route ersetzt hat; `null` misst den Code. */
+type Pause = ReturnType<typeof createPause>;
+
+/** Zeit, in der Teilaufrufe nur auf eine Wiederholung warten und keiner läuft. */
+function createPause() {
+  let active = 0, waiting = 0, since = Date.now(), waited = 0;
+  return {
+    shift(activeChange: number, waitingChange: number) {
+      const now = Date.now();
+      if (active === 0 && waiting > 0) waited += now - since;
+      active += activeChange;
+      waiting += waitingChange;
+      since = now;
+    },
+    waitedMs: () => waited,
+  };
+}
+
 export type RunMeta = { coverageCases?: string[]; requestType: string; promptVersion: string; candidate: string | null; model: string; reasoning: string; fingerprint: string; repetitions: number; split: Split | "all"; dry: boolean; date: string };
 
 /** Ersetzt den gebauten Payload der Route; die Antwortprüfung bleibt die der Route. */
@@ -148,8 +165,11 @@ export async function generate({ definition, candidate = null, cases, repetition
   const stop: { reason: string | null } = { reason: null };
   let next = 0;
 
-  /** `timing.startedAt` gilt für den letzten Versuch, damit Wartezeiten nicht in die Latenz eingehen. */
-  async function request(payload: unknown, entry: EvalCase, timing: { startedAt: number }) {
+  /**
+   * `timing.startedAt` gilt für den letzten Versuch, damit Wartezeiten nicht in die Latenz eingehen. `pause` zählt bei
+   * mehrstufigen Aufträgen die Wartezeit, in der kein Teilaufruf läuft; parallele Abschnitte warten sonst doppelt.
+   */
+  async function request(payload: unknown, entry: EvalCase, timing: { startedAt: number }, pause?: Pause) {
     for (let attempt = 1; ; attempt++) {
       timing.startedAt = Date.now();
       try {
@@ -157,7 +177,9 @@ export async function generate({ definition, candidate = null, cases, repetition
         return mock ? mockCompletion(mock.tool, mock.arguments) : await requestOpenRouter(fetchImpl, apiKey, payload, AbortSignal.timeout(definition.deadlineMs), TEXTS);
       } catch (error) {
         if (!(error instanceof HttpError && RETRYABLE.has(error.code)) || attempt === ATTEMPTS) throw error;
+        pause?.shift(-1, 1);
         await sleep(retryDelayMs * 2 ** (attempt - 1));
+        pause?.shift(1, -1);
       }
     }
   }
@@ -169,22 +191,26 @@ export async function generate({ definition, candidate = null, cases, repetition
       if (definition.run) {
         const calls: { request: unknown; response: unknown; latencyMs: number }[] = [];
         let transport: unknown = null;
+        const pause = createPause();
         const send = async (routePayload: unknown, routeRequest: unknown) => {
           const sent = candidate ? candidate.transform(routePayload, routeRequest) : routePayload;
           const attempt = { startedAt: Date.now() };
+          pause.shift(1, 0);
           try {
-            const response = await request(sent, entry, attempt);
+            const response = await request(sent, entry, attempt, pause);
             calls.push({ request: sent, response, latencyMs: Date.now() - attempt.startedAt });
             return response;
           } catch (error) {
             calls.push({ request: sent, response: null, latencyMs: Date.now() - attempt.startedAt });
             if (errorCode(error) !== "provider_timeout") transport ??= error;
             throw error;
+          } finally {
+            pause.shift(-1, 0);
           }
         };
         const startedAt = Date.now();
         const output = await definition.run(entry.request, send);
-        const latencyMs = Date.now() - startedAt;
+        const latencyMs = Date.now() - startedAt - pause.waitedMs();
         const billings = calls.map((call) => readBilling(call.response));
         const sum = (values: (number | null)[]) => values.length && values.every((value) => value !== null) ? values.reduce<number>((total, value) => total + (value ?? 0), 0) : null;
         const costUsd = sum(billings.map((billing) => billing.costUsd));

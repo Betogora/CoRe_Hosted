@@ -680,54 +680,13 @@ Ausgangspunkt für den gesamten Diff ist `06314f45`. Die lokalen
 Zwischenstände sind keine Paketabnahmen. Die nicht versionierten Urteile
 liegen nur in diesem Worktree. Erst `git status -sb`, `git log -3 --oneline`
 und `git diff --stat 06314f45..HEAD` prüfen. [Messstand](status.md)
-und Ledger zusammen lesen. Zuerst P5.0 abschließen, danach P5.1 prüfen.
-Die folgenden Hinweise ersetzen keine Abnahmekriterien.
-
-#### P5.0 fertig messen
-
-Alle 14 synthetischen Luna-Läufe haben Antworten und Richtertabelle.
-Elf stehen im Ledger. Diese drei brauchen noch Urteile und `score`:
-
-| Typ | Lauf | `CORE_AI_EVAL_DIR` relativ zum Worktree | Antworten | Offene Blöcke |
-| --- | --- | --- | ---: | ---: |
-| `learning-summary` | `2026-12-16-luna-dev` | `output/ai-eval` | 40 | 10 |
-| `card-variant-choice` | `2026-12-16-luna-holdout` | `output/p5` | 90 | 3 |
-| `source-cards` | `2026-12-16-luna-holdout` | `output/p5` | 34 | 10 |
-
-1. `.agents/skills/ai-eval/SKILL.md`, `.claude/agents/eval-judge.md`,
-   [ADR-049](decisions.md#adr-049--ki-änderungen-nur-mit-eval-nachweis)
-   und `scripts/aiEval/cli.ts` beachten. Vorhandene `judge/block-NNN.json`
-   je mit frischem verblindetem Richter bearbeiten, wenn
-   `block-NNN.verdicts.json` fehlt. `generate` und `table` hier nicht
-   wiederholen. Keine eigenen Bewertungen durch das implementierende Modell.
-2. Dieselbe Reihe erfordert denselben Richter. Bisher Codex CLI,
-   `gpt-6.3-astra`, Reasoning `high`, Ledger-ID `gpt-6.3-astra-high`.
-   Bei fehlendem Zugriff die betreffende Referenz mit dem neuen Richter
-   auf den gespeicherten Antworten neu bewerten, Vergleichsreihe und Cache
-   sauber trennen. Keine fremden Urteile umetikettieren. Ein Wechsel bei
-   schon verbuchtem Lauf braucht einen neuen Laufnamen. Nie Ledger oder
-   Rohdaten von Hand ändern.
-3. In PowerShell je Tabellenzeile das Ausgabeverzeichnis setzen, etwa
-   `$env:CORE_AI_EVAL_DIR='output/p5'`. Dann
-   `npm run ai-eval -- score <typ> --run <lauf> --judge gpt-6.3-astra-high --baseline`.
-   Der Split bestimmt die Rückhaltwertung. Bericht und Grenzfall-Link
-   melden, dann denselben Befehl um `--record` ergänzen. Nacheinander
-   schreiben. Ergebnisse und Ledger prüfen, Dokumentation neu bauen.
-4. Für neue Läufe `output/p5` verwenden. **Nie die drei gemischten
-   Dev-Läufe** für Basic, Cloze und Hilfe unter `output/ai-eval` an einen
-   externen Richter geben. Sie enthalten lokale Anki-Daten. Nur die
-   versionierten künstlichen Fälle zulassen. Rohdaten, Antworten,
-   Grenzfälle und Schlüssel bleiben außerhalb von Git. Bei Dev und
-   Rückhalt nur Kennzahlen lesen. Keine Optimierung aus Einzelantworten.
-
-Prüfpunkte vor Abschluss: `verifyPipeline` spielt dynamische Folgeaufrufe
-lokal nach. Bei P5.3 auch die neue Auswahl und die Aufrufe nach der Analyse
-versionieren. `coverageCases` gilt aktuell für mehr als zwei Portionen.
-Für geänderte Verarbeitung die Menge **vor** dem Lauf bestimmen und
-unveränderte Fälle separat auf Rückschritte prüfen. Kleine Ziele 1 und 3
-liegen im Training bislang als Wünsche vor. Später gegen das echte
-Zahlenfeld und zusätzlich an langen Quellen prüfen. H6-Fallen getrennt
-von H2 auswerten. Die aggregierte Zahl kritischer Fehler umfasst beides.
+und Ledger zusammen lesen. P5.0 ist abgeschlossen; alle 14 Luna-Referenzläufe
+stehen mit dem Richter `gpt-6.3-astra-high` im Ledger. Dieselbe Reihe
+braucht denselben Richter: Codex CLI, `gpt-6.3-astra`, Reasoning `high`.
+Neue Läufe nutzen `output/p5`. **Nie die drei gemischten Dev-Läufe** für
+Basic, Cloze und Hilfe unter `output/ai-eval` an einen externen Richter
+geben; sie enthalten lokale Anki-Daten. Die folgenden Hinweise ersetzen
+keine Abnahmekriterien.
 
 #### P5.1 zuerst absichern
 
@@ -778,46 +737,17 @@ reale Wartezeit und Trefferquote bei schnellem Lernen zusammen prüfen.
   können. Bei gleichwertigen Themen breit verteilen. Keine starre Quote
   je Kapitel. Reihenfolge durch Umstellen derselben Quelle kontrollieren.
   Das ist ein Entwurf, der Vergleich gegen v3 und v4 steht aus.
+- `verifyPipeline` spielt mehrstufige Aufträge lokal nach; bei P5.3 die
+  neue Auswahl und die Aufrufe nach der Analyse mitversionieren. Für
+  geänderte Verarbeitung die betroffenen Fälle **vor** dem Lauf festlegen
+  (`coverageCases`, derzeit mehr als zwei Portionen) und unveränderte Fälle
+  getrennt auf Rückschritte prüfen. H6-Fallen getrennt von H2 auswerten.
+  Kleine Ziele 1 und 3 liegen im Training bislang nur als Wünsche vor;
+  später gegen das echte Zahlenfeld und an langen Quellen prüfen.
 - Quiz und Quellenkarten teilen die Auswahl. Anzahl, Eindeutigkeit und
   Belege nach der Generierung separat prüfen. Promptkürzung, Modellwechsel
   und Auswahl nie in einem Experiment vermischen. Die Schwellen unter
   P5.3 bis P5.6 bleiben bestehen, auch wenn kein Kandidat sie erreicht.
-
-### P5.0 – Evaluation und Messverfahren
-
-- [ ] Bei mehrstufigen und parallelen Aufträgen die verstrichene Gesamtzeit
-      und die Summe der Providerlaufzeiten getrennt messen. Die gesamte
-      Verarbeitung einschließlich Auswahlverfahren und nachgelagerter
-      Aufrufe versionieren. Der erste Abschnitt allein reicht als Nachweis
-      für den übernommenen Kandidaten nicht aus.
-- [ ] Bei reiner Änderung der Abdeckung die betroffenen Fälle vor dem Lauf
-      anhand der Verarbeitung festlegen. `--coverage Q7` entscheidet auf
-      diesen Fällen. Unveränderte Fälle separat auf Regressionen prüfen.
-      ADR-049 und Auswertung gemeinsam anpassen.
-- [ ] Modellwechsel zusätzlich bei belegter Nichtunterlegenheit erlauben.
-      Im gepaarten Bootstrap über Gruppen mit mindestens 90 % Sicherheit
-      höchstens zwei Prozentpunkte Verlust im Hauptwert, kein kritisches
-      Kriterium nach ADR-049 schlechter, alle Mindestwerte eingehalten.
-      Mindestens 25 % geringere Kosten oder kürzere Laufzeit p90, ohne
-      erhebliche Verschlechterung des anderen Werts. Toleranz dafür vorab
-      festlegen. Bei unzureichender Evidenz den Stand behalten.
-- [ ] Mindestens sechs unabhängige lange Quellen im Entscheidungsteil und
-      drei im Rückhalt. Ungleicher Lernwert, zentrale Kapitel in der Mitte
-      und am Ende, lange Einleitungen, Anhänge, Wiederholungen, Tabellen,
-      kleine Zielzahlen und Nutzerwünsche. Umgestellte Fassungen derselben
-      Quelle bleiben im selben Teil. Kurze Quellen als Kontrolle erhalten.
-- [ ] Quiz als eigenen Eval-Anfragetyp über `source-cards` aufnehmen.
-      Kritische Fallen je Variantenart und für KI hilft auf mindestens
-      40 bewertete Antworten je Typ ausbauen. Fehlende oder veraltete
-      Baselines erneuern, insbesondere Auswahlvarianten v6 und die
-      Quellenverarbeitung in Wellen.
-- [ ] Vollautomatisch bewerten. Regelprüfungen zuerst, fachliche Urteile
-      durch unabhängige, verblindete Richteragenten mit frischem Kontext.
-      Je Vergleich ein festes starkes Richtermodell mit dokumentierter
-      Version und gleichem Bewertungsbogen. Kontrollfälle und Doppelurteile
-      messen das Rauschen. Bei Richterwechsel die Referenz neu bewerten
-      und fremde Cache-Urteile ausschließen. Vorhandene fachliche Referenzen
-      behalten. Kein manuell zu bewertender Kalibrierungssatz erforderlich.
 
 ### P5.1 – Automatische Umformulierungen
 

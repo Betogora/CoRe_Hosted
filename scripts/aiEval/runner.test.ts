@@ -322,6 +322,10 @@ test("Abdeckung entscheidet nur mit nicht schlechterem Hauptwert und einem Zuwac
   assert.deepEqual(decide(compare(covered(0.5), reference, seededRandom(5)), false, partial).failed, ["Q7 steigt nicht in jeder Gruppe um mindestens 15 Punkte"]);
   const worse = reference.map((item, index) => index < 2 ? { ...covered(0.7)[index] } : entry(item.caseId, item.group!, index > 9));
   assert.match(decide(compare(worse, reference, seededRandom(5)), false, coverageGains(worse, reference, "Q7")).failed.join(), /schlechter in mindestens 90 % der Stichproben/);
+  const affected = (rows: readonly AnswerResult[]) => rows.slice(0, 2);
+  const others = (rows: readonly AnswerResult[]) => rows.slice(2);
+  const unchangedWorse = compare(others(worse), others(reference), seededRandom(5));
+  assert.deepEqual(decide(compare(affected(worse), affected(reference), seededRandom(5)), false, wide, unchangedWorse).failed, ["unveränderte Fälle schlechter in mindestens 90 % der Stichproben"], "Rückschritte außerhalb der betroffenen Fälle verhindern die Übernahme");
   assert.deepEqual(coverageGains(reference, reference, "Q9").gains, []);
   assert.equal(decide(compare(reference, reference, seededRandom(5)), false, coverageGains(reference, reference, "Q9")).decision, "rejected", "ohne Gruppe mit dem Kriterium gibt es keinen Zuwachs");
 });
@@ -485,6 +489,23 @@ test("Laufzeit paralleler Aufträge und summierte Anbieterzeit sind getrennt", a
   }
 });
 
+test("Die Wartezeit vor einer Wiederholung zählt nicht zur Laufzeit eines mehrstufigen Auftrags", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "ai-eval-"));
+  const staged: EvalDefinition = { ...variant, async run(request, send) { await send(variant.buildPayload(request), request); return {}; } };
+  let calls = 0;
+  try {
+    await generate({
+      definition: staged, cases: cases.slice(0, 1), repetitions: 1, split: "dev", directory, apiKey: "test", retryDelayMs: 300,
+      fetchImpl: (async () => ++calls === 1 ? new Response("{}", { status: 429 }) : completion({}, 0.001)) as typeof fetch,
+    });
+    const [answer] = readAnswers(directory);
+    assert.equal(calls, 2);
+    assert.ok(answer.latencyMs < 150, `${answer.latencyMs} ms enthalten die Wartezeit`);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("Eine fehlende Teilabrechnung belegt keinen Kostenvorteil und eine geänderte Folgeanfrage verhindert die Übernahme", async () => {
   const directory = mkdtempSync(path.join(tmpdir(), "ai-eval-"));
   const pipeline = (previous: number): EvalDefinition => ({
@@ -527,15 +548,16 @@ test("Anderes Richtermodell kann weder Urteile noch den Vergleich übernehmen", 
   assert.notEqual(first.key.judge, second.key.judge);
 });
 
-test("Günstigeres Modell braucht Nichtunterlegenheit, Mindestwerte und begrenzte Mehrlatenz", () => {
+test("Günstigeres Modell braucht Nichtunterlegenheit, gehaltene Mindestwerte und begrenzte Mehrlatenz", () => {
   const rows = Array.from({ length: 60 }, (_, i) => ({ ...result(String(i), 0, true), trap: true }));
   const current = summarize(rows, seededRandom(1), ["M2"]);
   const comparison = compare(rows, rows, seededRandom(1), [], ["M2"]);
-  const reference = { cases: 60, costPerSuccessUsd: 0.002, latencyP90Ms: 1000 };
-  assert.equal(decideModel(variantType, comparison, current, reference).decision, "accepted");
+  const reference = { ...current, costPerSuccessUsd: 0.002, latencyP90Ms: 1000 };
+  assert.deepEqual(decideModel(variantType, comparison, current, reference), { decision: "accepted", failed: [], noninferior: true });
   assert.equal(decideModel(variantType, comparison, { ...current, latencyP90Ms: 1101 }, reference).decision, "rejected");
   assert.equal(decideModel(variantType, comparison, { ...current, traps: { answers: 39, errors: 0 } }, reference).decision, "rejected");
-  assert.equal(decideModel(variantType, comparison, { ...current, main: 0.94 }, reference).decision, "rejected");
+  assert.equal(decideModel(variantType, comparison, { ...current, traps: { answers: 39, errors: 0 } }, { ...reference, traps: { answers: 39, errors: 0 } }).decision, "accepted", "ein schon verfehlter Mindestwert hält den Wechsel nicht auf");
+  assert.equal(decideModel(variantType, comparison, { ...current, main: 0.94 }, reference).decision, "accepted", "das Ziel ist Orientierung, kein Mindestwert");
   assert.equal(decideModel(variantType, { ...comparison, noninferior: 0.89 }, current, reference).decision, "rejected");
   assert.equal(decideModel(variantType, comparison, current, { ...reference, costPerSuccessUsd: null }).decision, "rejected");
 });

@@ -202,12 +202,14 @@ export function coverageGains(candidate: readonly AnswerResult[], reference: rea
  * `failed` nennt die verletzten Bedingungen; leer heißt übernommen oder vorläufig übernommen.
  * Mit `coverage` gilt die Kürzungsregel für den Hauptwert, und das Kriterium muss in jeder Gruppe, die es trägt, um 15 Punkte steigen.
  */
-export function decide(comparison: ReturnType<typeof compare>, simplify = false, coverage: Coverage | null = null) {
+export function decide(comparison: ReturnType<typeof compare>, simplify = false, coverage: Coverage | null = null, unchanged: ReturnType<typeof compare> | null = null) {
   const lenient = simplify || Boolean(coverage);
   const failed = [
     ...(lenient ? comparison.worse < DECISIVE_SHARE : comparison.better >= DECISIVE_SHARE) ? [] : [lenient ? "schlechter in mindestens 90 % der Stichproben" : NOT_BETTER],
     ...Object.entries(comparison.critical).filter(([, worse]) => worse >= DECISIVE_SHARE).map(([id]) => `kritisches Kriterium ${id} schlechter in mindestens 90 % der Stichproben`),
     ...coverage && (!coverage.gains.length || coverage.gains.some(({ gain }) => gain < COVERAGE_GAIN)) ? [`${coverage.id} steigt nicht in jeder Gruppe um mindestens 15 Punkte`] : [],
+    ...unchanged && unchanged.worse >= DECISIVE_SHARE ? ["unveränderte Fälle schlechter in mindestens 90 % der Stichproben"] : [],
+    ...Object.entries(unchanged?.critical ?? {}).filter(([, worse]) => worse >= DECISIVE_SHARE).map(([id]) => `kritisches Kriterium ${id} in unveränderten Fällen schlechter`),
   ];
   const targeted = comparison.targeted;
   if (targeted && failed.length === 1 && failed[0] === NOT_BETTER) {
@@ -219,11 +221,25 @@ export function decide(comparison: ReturnType<typeof compare>, simplify = false,
   return { decision: failed.length ? "rejected" as const : "accepted" as const, failed };
 }
 
-export function decideModel(type: RequestType, comparison: ReturnType<typeof compare>, current: Summary, reference: Pick<EvalRun, "cases" | "costPerSuccessUsd" | "latencyP90Ms">) {
+/** Die Mindestwerte aus „Ziele und Grenzen“ in docs/ai-eval.md, die ein Lauf verfehlt. */
+function missedMinimums(type: RequestType, summary: Summary) {
+  const { criteria } = summary;
+  const traps = type.id === "card-help" ? summary.instructionTraps : summary.traps;
+  return [
+    ...(type.id.startsWith("card-variant") || type.id === "card-help") && (traps.answers < 40 || traps.errors) ? ["Fallen nicht fehlerfrei belegt"] : [],
+    ...type.id === "card-help" && !(criteria.H2 >= 0.98) ? ["H2 unter 98 %"] : [],
+    ...type.id === "learning-summary" ? ([["Z6", 0.98], ["Z2", 0.9], ["Z8", 0.8], ["Z9", 1]] as const).filter(([id, minimum]) => !(criteria[id] >= minimum)).map(([id]) => `${id} unter Mindestwert`) : [],
+    ...(type.id === "source-cards" || type.id === "quiz") && !(criteria.Q2 >= 0.98) ? ["Q2 unter 98 %"] : [],
+    ...type.id === "source-cards" && !((summary.categories.find((row) => row.category === "standard")?.criteria.Q6 ?? 0) >= 0.8) ? ["Q6 bei Normal unter 80 %"] : [],
+    ...type.id === "quiz" && !(criteria.Q5 === 1 && summary.metrics.anzahl_korrekt === 1) ? ["Quiz unter Mindestwert"] : [],
+  ];
+}
+
+/** Ein Mindestwert, den schon der Bestand verfehlt, hält einen gleichwertigen, effizienteren Wechsel nicht auf. */
+export function decideModel(type: RequestType, comparison: ReturnType<typeof compare>, current: Summary, reference: Summary) {
   const better = decide(comparison);
-  if (better.decision === "accepted") return better;
-  const traps = type.id === "card-help" ? current.instructionTraps : current.traps;
-  const { criteria, costPerSuccessUsd: cost, latencyP90Ms: latency } = current;
+  if (better.decision === "accepted") return { ...better, noninferior: false };
+  const { costPerSuccessUsd: cost, latencyP90Ms: latency } = current;
   const prior = reference.costPerSuccessUsd;
   const efficient = cost != null && prior != null && prior > 0 && reference.latencyP90Ms > 0
     && ((cost <= prior * 0.75 && latency <= reference.latencyP90Ms * 1.1)
@@ -232,19 +248,12 @@ export function decideModel(type: RequestType, comparison: ReturnType<typeof com
     ...(comparison.noninferior < DECISIVE_SHARE || comparison.cases !== reference.cases || current.cases !== reference.cases
       ? ["Nichtunterlegenheit nicht belegt"] : []),
     ...(!efficient ? ["Effizienzgewinn nicht belegt"] : []),
-    ...(current.main < type.target ? ["Hauptwert unter Ziel"] : []),
     ...type.critical.filter((id) => !(id in comparison.critical) || comparison.critical[id] >= DECISIVE_SHARE)
       .map((id) => `Kritisches Kriterium ${id} schlechter oder unbelegt`),
   ];
-  if (type.id.startsWith("card-variant") || type.id === "card-help") {
-    if (traps.answers < 40 || traps.errors) fail.push("Fallen nicht fehlerfrei belegt");
-  }
-  if (type.id === "card-help" && !(criteria.H2 >= 0.98)) fail.push("H2 unter Ziel");
-  if (type.id === "learning-summary" && !(criteria.Z6 >= 0.98 && criteria.Z2 >= 0.9 && criteria.Z8 >= 0.8 && criteria.Z9 === 1)) fail.push("Zusammenfassung unter Ziel");
-  if ((type.id === "source-cards" || type.id === "quiz") && !(criteria.Q2 >= 0.98)) fail.push("Q2 unter Ziel");
-  if (type.id === "source-cards" && !((current.categories.find((row) => row.category === "standard")?.criteria.Q6 ?? 0) >= 0.8 && criteria.Q7 >= 0.8)) fail.push("Abdeckung unter Ziel");
-  if (type.id === "quiz" && !(criteria.Q5 === 1 && current.metrics.anzahl_korrekt === 1)) fail.push("Quiz unter Ziel");
-  return { decision: fail.length ? "rejected" as const : "accepted" as const, failed: fail };
+  const held = missedMinimums(type, reference);
+  fail.push(...missedMinimums(type, current).filter((missed) => !held.includes(missed)));
+  return { decision: fail.length ? "rejected" as const : "accepted" as const, failed: fail, noninferior: fail.length === 0 };
 }
 
 export function agreement(type: RequestType, labels: readonly Label[], verdicts: Verdicts) {
@@ -271,7 +280,8 @@ export function agreement(type: RequestType, labels: readonly Label[], verdicts:
 }
 
 /** `promptVersion` ist bei Baseline, Übernahme und Rückhalt die Version im Code, sonst die beim Erzeugen. */
-export function ledgerRun({ type, run, meta, summary, decision, change, comparison, judge, promptVersion, reason, confirmation = false }: { type: RequestType; run: string; meta: RunMeta; summary: Summary; decision: EvalRun["decision"]; change: string; comparison: ReturnType<typeof compare> | null; judge: EvalRun["judge"]; promptVersion: string; reason?: string; confirmation?: boolean }): EvalRun {
+/** `noninferior`: Der Lauf wurde als Modellwechsel über Nichtunterlegenheit übernommen, nicht weil er besser ist. */
+export function ledgerRun({ type, run, meta, summary, decision, change, comparison, judge, promptVersion, reason, confirmation = false, noninferior = false }: { type: RequestType; run: string; meta: RunMeta; summary: Summary; decision: EvalRun["decision"]; change: string; comparison: ReturnType<typeof compare> | null; judge: EvalRun["judge"]; promptVersion: string; reason?: string; confirmation?: boolean; noninferior?: boolean }): EvalRun {
   return {
     requestType: type.id, run, date: meta.date, split: meta.split === "holdout" ? "holdout" : "dev", promptVersion, candidate: meta.candidate, fingerprint: meta.fingerprint,
     model: meta.model, reasoning: meta.reasoning, change, decision,
@@ -280,7 +290,7 @@ export function ledgerRun({ type, run, meta, summary, decision, change, comparis
     latencyP50Ms: summary.latencyP50Ms, tokens: summary.tokens, costPerSuccessUsd: summary.costPerSuccessUsd,
     costUsd: Number(summary.costUsd.toPrecision(3)), costTotalUsd: Number(summary.costTotalUsd.toPrecision(3)), latencyP90Ms: summary.latencyP90Ms, judge,
     ...(Object.keys(summary.metrics).length ? { metrics: summary.metrics } : {}),
-    ...(comparison ? { comparison: { noise: comparison.noise, better: comparison.better, gained: comparison.gained, lost: comparison.lost, ...comparison.targeted ? { target: comparison.targeted.target } : {} } } : {}),
+    ...(comparison ? { comparison: { noise: comparison.noise, better: comparison.better, gained: comparison.gained, lost: comparison.lost, ...comparison.targeted ? { target: comparison.targeted.target } : {}, ...noninferior ? { noninferior: comparison.noninferior } : {} } } : {}),
     ...(reason ? { reason } : {}),
     ...(confirmation ? { confirmation: true as const } : {}),
   };

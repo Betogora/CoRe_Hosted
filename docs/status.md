@@ -35,7 +35,7 @@ Die verbindliche Reifeentscheidung steht in [ADR-001](decisions.md#adr-001--prod
 ## P5-Nachschlag im Arbeitsbranch
 
 Zwischenstand vom 16.12.2026 auf `codex/p5-roadmap`, noch ohne Freigabe.
-Die elf verbuchten Luna-Messungen nutzen den erweiterten synthetischen
+Die 14 verbuchten Luna-Messungen nutzen den erweiterten synthetischen
 Fallsatz mit je zwei Durchgängen und den Richter `gpt-6.3-astra-high`.
 Die älteren Reihen haben andere Fälle und Richter. Aus einem niedrigeren
 Wert allein folgt daher keine Verschlechterung des Produktmodells.
@@ -44,21 +44,24 @@ Wert allein folgt daher keine Verschlechterung des Produktmodells.
 | --- | ---: | ---: | ---: |
 | Frage/Antwort | 88,0 % (95/108) | 86,5 % (64/74) | 95 % |
 | Lückentext | 86,2 % (81/94) | 88,5 % (69/78) | 95 % |
-| Auswahl | 86,4 % (102/118) | offen | 95 % |
+| Auswahl | 86,4 % (102/118) | 80,0 % (72/90) | 95 % |
 | KI hilft | 92,4 % (85/92) | 96,4 % (81/84) | 90 % |
-| Quellenkarten | 72,5 % über 58 Aufträge | offen | 90 % |
+| Quellenkarten | 72,5 % über 58 Aufträge | 72,6 % über 34 Aufträge | 90 % |
 | Quiz | 34,0 % über 20 Aufträge | 20,7 % über 14 Aufträge | 90 % |
-| Zusammenfassung | offen | 85,4 % über 24 Aufträge | 90 % |
+| Zusammenfassung | 91,3 % über 40 Aufträge | 85,4 % über 24 Aufträge | 90 % |
 
 Bei Aufträgen mit mehreren Ergebnissen zählt der mittlere Anteil je Fall.
 Quellenkarten erreichen im Entscheidungsteil 52,2 % bei den zentralen
-Kernaussagen (Q7) und 96,3 % bei Belegtreue (Q2). Das Quiz liefert bei
+Kernaussagen (Q7) und 96,3 % bei Belegtreue (Q2), im Rückhalt 58,0 % und
+98,4 %. Das Quiz liefert bei
 13 von 20 Aufträgen die gewünschte Anzahl. KI hilft erreicht den Hauptwert,
 verfehlt aber H2 mit 94,6 % bzw. 97,6 % bei geforderten 98 %. H6 liegt
-jeweils bei 100 %. Alle drei Variantenarten zeigen kritische Fehler.
+jeweils bei 100 %. Alle drei Variantenarten zeigen kritische Fehler. Im
+Rückhalt der Auswahl bleiben 37 bewertete Fallenantworten, weil die Route
+9 Antworten verworfen hat.
 
-P5.0 enthält Runner, Fälle und diese Referenzwerte. P5.1 enthält einen
-ersten Stand für Warteschlange, Editor, Schalter und lokale Speicherung.
+P5.0 ist abgeschlossen: Runner, Fälle und alle Referenzwerte stehen im
+Ledger. P5.1 enthält einen ersten Stand für Warteschlange, Editor, Schalter und lokale Speicherung.
 Die bisherigen Tests belegen noch keine vollständige Sitzung mit
 Gerätewechsel. P5.2 bis P5.6 sind offen. Kein Produktmodell oder Prompt
 wurde gewechselt. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
