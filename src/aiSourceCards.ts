@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import * as v from "valibot";
 import { postAiRoute } from "./aiRouteRequest.ts";
 import {
-  AI_SOURCE_CARDS_DEADLINE_MS, AI_SOURCE_CARDS_ENDPOINT, AiSourceCardsError, MAX_SOURCE_PORTION_CHARS, MAX_SOURCE_PORTION_UNITS,
-  parseAiSourceCardsRequest, parseAiSourceCardsSuccess,
-  type AiSourceCardsRequest, type GeneratedSourceCard, type GeneratedSourceCards,
+  AI_SOURCE_CARDS_DEADLINE_MS, AI_SOURCE_CARDS_ENDPOINT, AiSourceCardsError, MAX_SOURCE_CARDS_PER_PORTION, MAX_SOURCE_PORTION_CHARS, MAX_SOURCE_PORTION_UNITS,
+  MAX_SOURCE_SELECT_CHARS, MAX_SOURCE_SELECT_ITEMS, parseAiSourceCardsRequest, parseAiSourceCardsSuccess, questionKey,
+  type AiSourceCardsRequest, type AiSourceStageRequest, type AiSourceStageResult, type GeneratedSourceCard,
 } from "./aiSourceCardsContract.ts";
-import { MAX_AI_SOURCE_CARDS, MAX_AI_SOURCE_CHARS, aiSourceFileError, type AiSourceCreationDraft } from "./aiSourceCreation.ts";
+import { MAX_AI_SOURCE_CHARS, aiSourceCardTarget, aiSourceFileError, type AiSourceCreationDraft, type AiSourceSettings } from "./aiSourceCreation.ts";
 import { createManualNoteContent, type ManualNoteInput } from "./coreModel.ts";
 import type { Deck, NoteContent } from "./coreTypes.ts";
 import type { Database } from "./database.types.ts";
@@ -20,8 +20,11 @@ const MIN_PARAGRAPH_CHARS = 300;
 /** Text without blank lines (pasted from word processors) still ends a place at a line break after this size. */
 const MAX_LINE_BLOCK_CHARS = 1_200;
 const TABLE_ROWS_PER_UNIT = 10;
-/** Portions requested at the same time; a wave sees the questions of earlier waves, not those of its own. */
-const PORTIONS_PER_WAVE = 3;
+const CONCURRENT_REQUESTS = 4;
+/** Cards one write call formulates, well inside its output budget. */
+const ITEMS_PER_WRITE = 12;
+const ANALYSIS_SURPLUS = 2.5;
+const MIN_ANALYSIS_ITEMS = 3;
 
 /** Errors every further portion would hit the same way; the run stops instead of repeating them. */
 const STOPPING_ERROR_CODES = new Set([
@@ -38,11 +41,18 @@ export interface AiSourceCardsRunResult {
   proposals: SourceCardProposal[];
   warnings: string[];
   discarded: number;
+  /** Places of the source whose analysis or cards failed; the run went on without them. */
   failed: Array<{ range: string; message: string }>;
-  /** The run ended early; `from` names the first place of the source that was not evaluated. */
-  stopped: { reason: "cancelled" | "limit"; from: string } | { reason: "error"; message: string; from: string } | null;
+  /** Cards the order aimed for. */
+  target: number;
+  /** Cards one order can give from a source of this length. */
+  limit: number;
+  /** Chosen learning items whose cards were not written. */
+  unwritten: number;
+  stopped: { reason: "cancelled" } | { reason: "error"; message: string } | null;
 }
-export type AiSourceCardsRequester = (request: AiSourceCardsRequest, signal: AbortSignal) => Promise<GeneratedSourceCards>;
+export interface AiSourceCardsProgress { stage: "analyze" | "select" | "write"; done: number; total: number }
+export type AiSourceCardsRequester = <R extends AiSourceCardsRequest>(request: R, signal: AbortSignal) => Promise<AiSourceStageResult<R>>;
 
 function chunk(text: string, max: number): string[] {
   const parts: string[] = [];
@@ -170,78 +180,202 @@ export function sourcePortions(units: SourceUnit[]): SourceUnit[][] {
   return portions;
 }
 
-const portionRange = (portion: SourceUnit[]) => portion.length === 1 ? portion[0].label : `${portion[0].label} bis ${portion[portion.length - 1].label}`;
+const portionRange = (labels: readonly string[]) => labels.length === 1 ? labels[0] : `${labels[0]} bis ${labels[labels.length - 1]}`;
+const withIds = (units: readonly SourceUnit[]) => units.map((unit, index) => ({ id: `s${index + 1}`, ...unit }));
+const unitIndex = (id: string) => Number(id.slice(1)) - 1;
+
+/** A learning item of the whole source; `units` index the units of the source. */
+interface SourceItem { id: string; text: string; weight: 1 | 2 | 3; units: number[] }
+
+/**
+ * Items an analysis may name: more than the portion's share of the target, so the selection can still prefer one portion
+ * over another, and a few even in a short portion, so a late central chapter can win a target of one.
+ */
+function analysisCount(target: number, portionChars: number, sourceChars: number) {
+  return Math.min(MAX_SOURCE_CARDS_PER_PORTION, Math.ceil(ANALYSIS_SURPLUS * target * portionChars / sourceChars) + MIN_ANALYSIS_ITEMS);
+}
+
+/** Splits in source order into requests the selection accepts at once. */
+function selectionBatches(items: readonly SourceItem[]) {
+  const batches: SourceItem[][] = [[]];
+  let chars = 0;
+  for (const item of items) {
+    const batch = batches[batches.length - 1];
+    if (batch.length && (batch.length === MAX_SOURCE_SELECT_ITEMS || chars + item.text.length > MAX_SOURCE_SELECT_CHARS)) { batches.push([]); chars = 0; }
+    batches[batches.length - 1].push(item);
+    chars += item.text.length;
+  }
+  return batches;
+}
+
+/** Packs the chosen items in source order with the units they cite; an item's units beyond the portion size are left out. */
+function writeBatches(items: readonly SourceItem[], units: readonly SourceUnit[]) {
+  const batches: Array<{ items: SourceItem[]; units: number[] }> = [];
+  let chars = 0;
+  for (const item of [...items].sort((a, b) => a.units[0] - b.units[0])) {
+    const own: number[] = [];
+    for (const index of item.units) if (own.reduce((sum, i) => sum + units[i].text.length, 0) + units[index].text.length <= MAX_SOURCE_PORTION_CHARS) own.push(index);
+    const batch = batches[batches.length - 1];
+    const added = batch ? own.filter((index) => !batch.units.includes(index)) : own;
+    const addedChars = added.reduce((sum, index) => sum + units[index].text.length, 0);
+    if (!batch || batch.items.length === ITEMS_PER_WRITE || chars + addedChars > MAX_SOURCE_PORTION_CHARS || batch.units.length + added.length > MAX_SOURCE_PORTION_UNITS) {
+      batches.push({ items: [{ ...item, units: own }], units: [...own] });
+      chars = own.reduce((sum, index) => sum + units[index].text.length, 0);
+      continue;
+    }
+    batch.items.push({ ...item, units: own });
+    batch.units.push(...added);
+    chars += addedChars;
+  }
+  return batches.map((batch) => ({ ...batch, units: batch.units.sort((a, b) => a - b) }));
+}
+
+/** Runs `work` for every entry, at most `limit` at a time, and starts none once `stopped` returns true. */
+async function inParallel<T>(entries: readonly T[], limit: number, stopped: () => boolean, work: (entry: T, index: number) => Promise<void>) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, entries.length) }, async () => {
+    while (next < entries.length && !stopped()) {
+      const index = next++;
+      await work(entries[index], index);
+    }
+  }));
+}
+
+/** What a run asks first: one card request for a short source, otherwise one analysis per portion. */
+export function sourceCardsPlan(units: SourceUnit[], settings: AiSourceSettings) {
+  const sourceChars = units.reduce((sum, unit) => sum + unit.text.length, 0);
+  const target = aiSourceCardTarget(sourceChars, settings);
+  const portions = sourcePortions(units);
+  const direct: AiSourceStageRequest<"cards"> | null = portions.length === 1 ? { stage: "cards", settings, units: withIds(portions[0]), count: Math.min(target, MAX_SOURCE_CARDS_PER_PORTION), items: [] } : null;
+  const analyses: AiSourceStageRequest<"analyze">[] = direct ? [] : portions.map((portion) => ({
+    stage: "analyze", settings, units: withIds(portion), count: analysisCount(target, portion.reduce((sum, unit) => sum + unit.text.length, 0), sourceChars),
+  }));
+  return { target, portions, direct, analyses };
+}
 
 export async function runAiSourceCards({ units, settings, request, signal, onProgress = () => undefined }: {
   units: SourceUnit[];
-  settings: AiSourceCardsRequest["settings"];
+  settings: AiSourceSettings;
   request: AiSourceCardsRequester;
   signal: AbortSignal;
-  onProgress?: (progress: { done: number; total: number }) => void;
+  onProgress?: (progress: AiSourceCardsProgress) => void;
 }): Promise<AiSourceCardsRunResult> {
-  const portions = sourcePortions(units);
-  const result: AiSourceCardsRunResult = { proposals: [], warnings: [], discarded: 0, failed: [], stopped: null };
+  const plan = sourceCardsPlan(units, settings);
+  const { portions } = plan;
+  const limit = plan.direct?.count ?? plan.analyses.reduce((sum, analysis) => sum + analysis.count, 0);
+  const result: AiSourceCardsRunResult = { proposals: [], warnings: [], discarded: 0, failed: [], target: plan.target, limit, unwritten: 0, stopped: null };
+  const addWarnings = (warnings: readonly string[]) => { for (const warning of warnings) if (!result.warnings.includes(warning)) result.warnings.push(warning); };
+  const stopped = () => result.stopped !== null || signal.aborted;
+  /**
+   * `null` when the call failed. A cancellation, a failure every further call would repeat, or any failure without
+   * `failure` (the place it leaves out) stops the run.
+   */
+  async function call<R extends AiSourceCardsRequest>(input: R, failure: string | null): Promise<AiSourceStageResult<R> | null> {
+    try {
+      return await request(input, signal);
+    } catch (error) {
+      if (signal.aborted) { result.stopped ??= { reason: "cancelled" }; return null; }
+      const message = error instanceof Error ? error.message : "Die KI hat nicht geantwortet.";
+      if (failure === null || (error instanceof AiSourceCardsError && STOPPING_ERROR_CODES.has(error.code))) result.stopped ??= { reason: "error", message };
+      else result.failed.push({ range: failure, message });
+      return null;
+    }
+  }
   const fronts = new Set<string>();
-  let done = 0;
-  onProgress({ done, total: portions.length });
-  waves: for (let start = 0; start < portions.length; start += PORTIONS_PER_WAVE) {
-    if (signal.aborted) { result.stopped = { reason: "cancelled", from: portions[start][0].label }; break; }
-    const limit = MAX_AI_SOURCE_CARDS - result.proposals.length;
-    if (limit === 0) { result.stopped = { reason: "limit", from: portions[start][0].label }; break; }
-    const avoid = result.proposals.map((proposal) => proposal.front);
-    const wave = portions.slice(start, start + PORTIONS_PER_WAVE).map((portion) => {
-      // Unit ids only need to be unique within one request; short ones keep the material compact.
-      const ids = portion.map((_, unitIndex) => `s${unitIndex + 1}`);
-      const labels = new Map(portion.map((unit, unitIndex) => [ids[unitIndex], unit.label]));
-      const response = request({ settings, units: portion.map((unit, unitIndex) => ({ id: ids[unitIndex], ...unit })), avoid, limit }, signal)
-        .finally(() => onProgress({ done: ++done, total: portions.length }));
-      return { portion, labels, response };
-    });
-    const settled = await Promise.allSettled(wave.map(({ response }) => response));
-    for (const [index, { portion, labels }] of wave.entries()) {
-      const from = portion[0].label;
-      const outcome = settled[index];
-      if (outcome.status === "rejected") {
-        if (signal.aborted) { result.stopped = { reason: "cancelled", from }; break waves; }
-        const message = outcome.reason instanceof Error ? outcome.reason.message : "Dieser Abschnitt konnte nicht ausgewertet werden.";
-        if (outcome.reason instanceof AiSourceCardsError && STOPPING_ERROR_CODES.has(outcome.reason.code)) { result.stopped = { reason: "error", message, from }; break waves; }
-        result.failed.push({ range: portionRange(portion), message });
-        continue;
-      }
-      const response = outcome.value;
-      // Portions of one wave cannot avoid each other's questions, and together they may pass the limit.
+  const written: SourceCardProposal[][] = [];
+  async function write(batches: ReadonlyArray<{ units: number[]; items: string[] }>) {
+    let done = 0;
+    onProgress({ stage: "write", done, total: batches.length });
+    await inParallel(batches, CONCURRENT_REQUESTS, stopped, async (batch, index) => {
+      const batchUnits = batch.units.map((i) => units[i]);
+      const input = plan.direct ?? { stage: "cards" as const, settings, units: withIds(batchUnits), count: batch.items.length, items: batch.items };
+      const response = await call(input, portionRange(batchUnits.map((unit) => unit.label)));
+      onProgress({ stage: "write", done: ++done, total: batches.length });
+      if (!response) return;
+      // Batches cannot see each other's questions.
       const fresh = response.cards.filter((card) => {
-        const key = card.front.trim().toLocaleLowerCase("de").replace(/\s+/g, " ");
+        const key = questionKey(card.front);
         if (fronts.has(key)) return false;
         fronts.add(key);
         return true;
       });
       result.discarded += response.discarded + response.cards.length - fresh.length;
-      const room = MAX_AI_SOURCE_CARDS - result.proposals.length;
-      if (fresh.length > room) result.stopped = { reason: "limit", from };
-      for (const card of fresh.slice(0, room)) {
-        result.proposals.push({ ...card, id: `p${result.proposals.length + 1}`, sourceLabels: card.sources.map((id) => labels.get(id) ?? id) });
-      }
-      for (const warning of response.warnings) if (!result.warnings.includes(warning)) result.warnings.push(warning);
-      if (result.stopped) break waves;
-    }
+      written[index] = fresh.map((card) => ({ ...card, id: "", sourceLabels: card.sources.map((id) => batchUnits[unitIndex(id)].label) }));
+      addWarnings(response.warnings);
+    });
+    result.unwritten = batches.reduce((sum, batch, index) => sum + (written[index] ? 0 : batch.items.length), 0);
   }
-  return result;
+  const finish = () => {
+    result.proposals = written.flat().map((proposal, index) => ({ ...proposal, id: `p${index + 1}` }));
+    if (signal.aborted) result.stopped ??= { reason: "cancelled" };
+    return result;
+  };
+
+  if (portions.length === 1) {
+    await write([{ units: units.map((_, index) => index), items: [] }]);
+    return finish();
+  }
+
+  const found: SourceItem[][] = [];
+  let analyzed = 0;
+  let offset = 0;
+  const starts = portions.map((portion) => { const start = offset; offset += portion.length; return start; });
+  onProgress({ stage: "analyze", done: 0, total: portions.length });
+  await inParallel(portions, CONCURRENT_REQUESTS, stopped, async (portion, index) => {
+    const response = await call(plan.analyses[index], portionRange(portion.map((unit) => unit.label)));
+    onProgress({ stage: "analyze", done: ++analyzed, total: portions.length });
+    if (!response) return;
+    addWarnings(response.warnings);
+    found[index] = response.items.map((item) => ({ id: "", text: item.text, weight: item.weight, units: item.sources.map((id) => starts[index] + unitIndex(id)).sort((a, b) => a - b) }));
+  });
+  const items = found.flat().map((item, index) => ({ ...item, id: `i${index + 1}` }));
+  if (stopped() || !items.length) return finish();
+
+  // The selection ranks central items first; equal weights keep their source order.
+  let candidates = items;
+  let selected: SourceItem[] | null = null;
+  while (!selected && !stopped()) {
+    const batches = selectionBatches(candidates);
+    const round: SourceItem[] = [];
+    let done = 0;
+    onProgress({ stage: "select", done, total: batches.length });
+    await inParallel(batches, CONCURRENT_REQUESTS, stopped, async (batch) => {
+      const byId = new Map(batch.map((item) => [item.id, item]));
+      const ranked = [...batch].sort((a, b) => b.weight - a.weight);
+      const response = await call({
+        stage: "select", settings, count: Math.min(result.target, batch.length),
+        items: ranked.map((item) => ({ id: item.id, text: item.text, weight: item.weight, place: units[item.units[0]].label })),
+      }, null);
+      onProgress({ stage: "select", done: ++done, total: batches.length });
+      if (!response) return;
+      round.push(...response.selected.map((id) => byId.get(id)!));
+    });
+    if (batches.length === 1 || round.length >= candidates.length) selected = round;
+    else candidates = items.filter((item) => round.includes(item));
+  }
+  if (!selected || stopped()) return finish();
+
+  await write(writeBatches(selected, units).map((batch) => ({ units: batch.units, items: batch.items.map((item) => item.text) })));
+  return finish();
 }
 
 export function describeAiSourceCardsRun(result: AiSourceCardsRunResult): string[] {
   const messages: string[] = [];
   const stopped = result.stopped;
-  if (stopped?.reason === "limit") messages.push(`Die Obergrenze von ${MAX_AI_SOURCE_CARDS} Vorschlägen ist erreicht. Ab ${stopped.from} wurde die Quelle nicht ausgewertet.`);
-  if (stopped?.reason === "cancelled") messages.push(`Abgebrochen. Ab ${stopped.from} wurde die Quelle nicht ausgewertet.`);
-  if (stopped?.reason === "error") messages.push(`Gestoppt: ${stopped.message} Ab ${stopped.from} wurde die Quelle nicht ausgewertet.`);
+  const unwritten = result.unwritten ? `Zu ${result.unwritten === 1 ? "1 ausgewähltem Lerninhalt wurde" : `${result.unwritten.toLocaleString("de-DE")} ausgewählten Lerninhalten wurden`} keine Karten formuliert.` : "";
+  if (stopped?.reason === "cancelled") messages.push(`Abgebrochen. ${unwritten}`.trim());
+  if (stopped?.reason === "error") messages.push(`Gestoppt: ${stopped.message} ${unwritten}`.trim());
   for (const failure of result.failed) messages.push(`${failure.range} konnte nicht ausgewertet werden: ${failure.message}`);
-  if (result.discarded) messages.push(`${result.discarded === 1 ? "1 Vorschlag wurde" : `${result.discarded.toLocaleString("de-DE")} Vorschläge wurden`} verworfen: ungültig, doppelt oder über der Obergrenze.`);
-  if (!result.proposals.length && !stopped && !result.failed.length) messages.push("Die Quelle ergab keine Kartenvorschläge.");
+  if (!stopped && unwritten) messages.push(unwritten);
+  if (result.discarded) messages.push(`${result.discarded === 1 ? "1 Vorschlag wurde" : `${result.discarded.toLocaleString("de-DE")} Vorschläge wurden`} verworfen: ungültig oder doppelt.`);
+  if (!stopped && !result.failed.length) {
+    if (!result.proposals.length) messages.push("Die Quelle ergab keine Kartenvorschläge.");
+    else if (result.proposals.length < result.target) messages.push(`${result.proposals.length.toLocaleString("de-DE")} statt ${result.target.toLocaleString("de-DE")} Karten: ${result.proposals.length >= result.limit ? `Eine Quelle dieser Länge ergibt höchstens ${result.limit.toLocaleString("de-DE")} Karten.` : result.discarded ? "Ungültige oder doppelte Vorschläge wurden verworfen." : "Die Quelle trägt nicht mehr eigenständige Lerninhalte."}`);
+  }
   return messages;
 }
 
-export async function requestAiSourceCards(request: AiSourceCardsRequest, supabase: SupabaseClient<Database> | null, signal: AbortSignal, fetchImpl: typeof fetch = globalThis.fetch): Promise<GeneratedSourceCards> {
+export async function requestAiSourceCards<R extends AiSourceCardsRequest>(request: R, supabase: SupabaseClient<Database> | null, signal: AbortSignal, fetchImpl: typeof fetch = globalThis.fetch): Promise<AiSourceStageResult<R>> {
   const body = await postAiRoute(AI_SOURCE_CARDS_ENDPOINT, parseAiSourceCardsRequest(request), supabase, {
     fetchImpl, signal, timeoutMs: AI_SOURCE_CARDS_DEADLINE_MS + 5_000,
     fail: (code, message) => new AiSourceCardsError(code, message),

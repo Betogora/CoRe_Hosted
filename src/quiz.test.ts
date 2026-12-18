@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_SOURCE_PORTION_CHARS, type AiSourceCardsRequest, type GeneratedSourceCard } from "./aiSourceCardsContract.ts";
+import { MAX_SOURCE_PORTION_CHARS, type AiSourceStageRequest, type GeneratedSourceCard } from "./aiSourceCardsContract.ts";
 import { MAX_AI_SOURCE_WISHES_CHARS } from "./aiSourceCreation.ts";
 import { createManualNoteContent, createNote } from "./coreModel.ts";
 import {
@@ -90,7 +90,7 @@ test("generated cards become questions with shuffled options; other forms fall o
 
 test("a card quiz asks the source-card route once about a sample of the deck's cards", async () => {
   const notes = Array.from({ length: 80 }, (_, index) => createNote({ deckId: "deck", content: createManualNoteContent({ kind: "basic", front: `Frage ${index}`, back: `Antwort ${index}`, additionalFields: [] }) }).note);
-  const requests: AiSourceCardsRequest[] = [];
+  const requests: AiSourceStageRequest<"cards">[] = [];
   let opened: string[] = [];
   const questions = await generateQuizQuestions({ deckIds: ["deck", "child"], file: null, settings: { ...quiz.settings, questionCount: 8, wishes: "Nur Jahreszahlen" } }, {
     listCardIds: async (deckIds) => { assert.deepEqual(deckIds, ["deck", "child"]); return notes.map((note) => `card-${note.id}`); },
@@ -104,7 +104,7 @@ test("a card quiz asks the source-card route once about a sample of the deck's c
   assert.equal(opened.length, 60);
   assert.equal(requests.length, 1);
   const [request] = requests;
-  assert.deepEqual([request.limit, request.avoid, request.settings.cardForms, request.settings.amount, request.units.length], [8, [], ["single-choice", "multiple-choice"], "more", 60]);
+  assert.deepEqual([request.stage, request.count, request.items, request.units.length, request.settings.cardForms, request.settings.amount, request.settings.count], ["cards", 8, [], 60, ["single-choice", "multiple-choice"], "custom", 8]);
   assert.match(request.settings.wishes, /^Die Karten sind Fragen eines Quiz zur Selbstprüfung\. Erstelle genau 8 Fragen .* genau vier Antwortmöglichkeiten\.\nNur Jahreszahlen$/);
   assert.match(request.units[0].text, /^F: Frage \d+\nA: Antwort \d+$/);
   assert.equal(questions.length, 1);
@@ -115,7 +115,7 @@ test("a PDF quiz reads its pages, and a quiz without questions is not created", 
   const sources = {
     listCardIds: async () => assert.fail("Keine Karten"), openNotes: async () => [],
     readFile: async (file: File) => [{ label: "Seite 1", text: `Inhalt von ${file.name}` }],
-    request: async (request: AiSourceCardsRequest) => {
+    request: async (request: AiSourceStageRequest<"cards">) => {
       assert.deepEqual(request.units, [{ id: "s1", label: "Seite 1", text: "Inhalt von skript.pdf" }]);
       return { cards: [], warnings: [], discarded: 2 };
     },

@@ -390,8 +390,9 @@ test("Karten aus einer Quelle: jedes Prüfdokument wird gelesen, das PDF über s
 });
 
 test("Karten aus einer Quelle: ein Auftrag läuft wie in der App, wird anteilig gewertet und liefert Messgrößen", async () => {
-  const request = sourceCards.parseRequest({ source: "gewaltenteilung.txt", profile: "standard" }) as { units: unknown[]; keypoints: string[] };
-  const fronts = Array.from({ length: 12 }, (_, index) => `Welche Aussage ${index + 1} trifft auf die Gewaltenteilung zu?`);
+  const request = sourceCards.parseRequest({ source: "gewaltenteilung.txt", profile: "standard", target: 12 }) as { units: unknown[]; keypoints: string[]; settings: { amount: string; count: number } };
+  assert.deepEqual([request.settings.amount, request.settings.count], ["custom", 12]);
+  const fronts = Array.from({ length: 13 }, (_, index) => `Welche Aussage ${index + 1} trifft auf die Gewaltenteilung zu?`);
   const output = await sourceCards.run!(request, async () => mockCompletion("create_source_cards", { cards: fronts.map((front) => sourceCard(front)), warnings: [] })) as { cards: unknown[]; failed: number };
   assert.deepEqual([output.cards.length, output.failed], [12, 0]);
   const items = judgeItemsFor(sourceCards, answerRef("g", 0), request, output);
@@ -407,7 +408,7 @@ test("Karten aus einer Quelle: ein Auftrag läuft wie in der App, wird anteilig 
   assert.equal(graded.main, 0.8, "vier von fünf Karten bestehen Q2 bis Q4");
   assert.equal(graded.criteria.Q6, Math.round((request.keypoints.length - 2) / request.keypoints.length * 10000) / 10000);
   assert.equal(graded.criteria.Q1, 1);
-  assert.equal(graded.metrics!.karten, 12);
+  assert.deepEqual([graded.metrics!.karten, graded.metrics!.ziel_erreicht, graded.metrics!.zielanteil], [12, 1, 1]);
   assert.equal(graded.metrics!.anteil_frage_antwort, 1);
 
   const counting = sourceCards.parseRequest({ source: "gewaltenteilung.txt", profile: "mehr" });

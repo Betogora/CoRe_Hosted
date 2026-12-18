@@ -8,8 +8,8 @@ import { buildOpenRouterPayload as buildCardVariantPayload, extractGeneratedVari
 import { buildSourceCardsToolPayload, extractGeneratedSourceCards } from "../../api/ai/source-cards.ts";
 import { buildSummaryToolPayload, extractGeneratedSummary } from "../../api/ai/summary.ts";
 import { AI_LEARNING_SUMMARY_DEADLINE_MS, parseAiLearningSummaryRequest, type AiLearningSummaryRequest, type AiLearningSummarySuccess } from "../../src/aiLearningSummaryContract.ts";
-import { runAiSourceCards, sourcePortions, splitAiSource, type SourceUnit } from "../../src/aiSourceCards.ts";
-import { AI_SOURCE_CARDS_DEADLINE_MS, AiSourceCardsError, type GeneratedSourceCard } from "../../src/aiSourceCardsContract.ts";
+import { runAiSourceCards, sourceCardsPlan, sourcePortions, splitAiSource, type SourceUnit } from "../../src/aiSourceCards.ts";
+import { AI_SOURCE_CARDS_DEADLINE_MS, AiSourceCardsError, type AiSourceCardsRequest, type GeneratedSourceCard } from "../../src/aiSourceCardsContract.ts";
 import { AI_SOURCE_CARD_FORMS, MAX_AI_SOURCE_CARDS, createAiSourceCreationDraft, type AiSourceSettings } from "../../src/aiSourceCreation.ts";
 import { createSummarySettings, type SummarySettings } from "../../src/learningSummarySettings.ts";
 import { AI_CARD_HELP_DEADLINE_MS, parseAiCardHelpRequest, type AiCardHelpRequest } from "../../src/aiCardHelpContract.ts";
@@ -278,8 +278,8 @@ const COUNT_PROFILES: readonly string[] = ["weniger", "mehr"];
 
 type SourceCardsCase = { target?: number; source: string; profile: keyof typeof SOURCE_PROFILES; settings: AiSourceSettings; units: SourceUnit[]; characters: number; keypoints: string[]; core: number[] };
 type SourceCard = GeneratedSourceCard & { sourceLabels: string[] };
-/** `stopped` ist `limit`, wenn die Obergrenze von 100 Vorschlägen den Auftrag beendet hat, `error` bei einem Abbruch. */
-type SourceCardsOutput = { cards: SourceCard[]; warnings: string[]; discarded: number; failed: number; portions: number; stopped: "limit" | "error" | null };
+/** `target` ist die Kartenzahl, die die App für die Quelle anstrebt. */
+type SourceCardsOutput = { cards: SourceCard[]; warnings: string[]; discarded: number; failed: number; portions: number; target: number; stopped: "error" | null };
 
 /** PDF-Seiten liegen gelesen neben der Datei, weil pdf.js mit dem Build der App nicht unter Node läuft. */
 function readSourceUnits(source: string) {
@@ -318,22 +318,24 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
       units.unshift(...units.splice(first, last - first));
     }
     const { keypoints, core } = v.parse(pointsSchema, readJson(`${SOURCE_DIRECTORY}/${source.replace(/\.[a-z]+$/, "")}.keypoints.json`));
-    return { source, profile, target: parsed.output.target, settings: { ...createAiSourceCreationDraft().settings, ...SOURCE_PROFILES[profile], wishes: parsed.output.wishes ?? "" } as AiSourceSettings, units, characters: units.reduce((sum, unit) => sum + unit.text.length, 0), keypoints, core };
+    const { target } = parsed.output;
+    return { source, profile, target, settings: { ...createAiSourceCreationDraft().settings, ...SOURCE_PROFILES[profile], ...target ? { amount: "custom", count: target } : {}, wishes: parsed.output.wishes ?? "" } as AiSourceSettings, units, characters: units.reduce((sum, unit) => sum + unit.text.length, 0), keypoints, core };
   },
-  coverageAffected: (request) => sourcePortions(request.units).length > 2,
+  // Q7 belegen nur Quellen mit zentralen Kernaussagen; andere mehrteilige Quellen prüft die Gegenprobe.
+  coverageAffected: (request) => sourcePortions(request.units).length > 1 && request.core.length > 0,
+  // Auswahl und Formulierung hängen von früheren Antworten ab; Beispielanfragen versionieren ihre Prompts mit.
   pipeline(request, build) {
-    return {
-      version: "waves-3",
-      portions: sourcePortions(request.units).map((portion, index) => {
-        const input = {
-          settings: request.settings, units: portion.map((unit, i) => ({ id: `s${i + 1}`, ...unit })),
-          avoid: index < 3 ? [] : ["Vorherige Frage"], limit: index < 3 ? MAX_AI_SOURCE_CARDS : MAX_AI_SOURCE_CARDS - 1,
-        };
-        return build(buildSourceCardsToolPayload(input), input);
-      }),
-    };
+    const { direct, analyses } = sourceCardsPlan(request.units, request.settings);
+    if (direct) return { version: "global-1", direct: build(buildSourceCardsToolPayload(direct), direct) };
+    const units = analyses[0].units.slice(0, 1);
+    const select: AiSourceCardsRequest = { stage: "select", settings: request.settings, count: 1, items: [{ id: "i1", text: "Beispiel", weight: 2, place: units[0].label }] };
+    const write: AiSourceCardsRequest = { stage: "cards", settings: request.settings, units, count: 1, items: ["Beispiel"] };
+    return { version: "global-1", stages: [...analyses, select, write].map((input) => build(buildSourceCardsToolPayload(input), input)) };
   },
-  buildPayload: (request) => buildSourceCardsToolPayload({ settings: request.settings, units: sourcePortions(request.units)[0].map((unit, index) => ({ id: `s${index + 1}`, ...unit })), avoid: [], limit: MAX_AI_SOURCE_CARDS }),
+  buildPayload(request) {
+    const { direct, analyses } = sourceCardsPlan(request.units, request.settings);
+    return buildSourceCardsToolPayload(direct ?? analyses[0]);
+  },
   async run(request, send) {
     const result = await runAiSourceCards({
       units: request.units, settings: request.settings, signal: new AbortController().signal,
@@ -349,12 +351,16 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
     return {
       cards: result.proposals.map(({ form, front, back, options, explanation, sources, sourceLabels }) => ({ form, front, back, options, explanation, sources, sourceLabels })),
       warnings: result.warnings, discarded: result.discarded, failed: result.failed.length, portions: sourcePortions(request.units).length,
-      stopped: result.stopped?.reason === "limit" ? "limit" : result.stopped ? "error" : null,
+      target: result.target, stopped: result.stopped ? "error" : null,
     };
   },
   mock(_request, payload) {
-    const unit = (JSON.parse((payload as { messages: { content: string }[] }).messages[1].content) as { material: { id: string; label: string }[] }).material[0];
-    return { tool: "create_source_cards", arguments: { cards: [{ form: "basic", front: `Was beschreibt der Abschnitt ${unit.label}?`, back: "Nachgebildete Antwort", options: [], explanation: "", sources: [unit.id] }], warnings: [] } };
+    const { messages, tool_choice: { function: { name } } } = payload as { messages: { content: string }[]; tool_choice: { function: { name: string } } };
+    const { material = [], items = [] } = JSON.parse(messages[1].content) as { material?: { id: string; label: string }[]; items?: ({ id: string } | string)[] };
+    if (name === "record_learning_items") return { tool: name, arguments: { items: material.map((unit) => ({ text: `Inhalt von ${unit.label}`, weight: 2, sources: [unit.id] })), warnings: [] } };
+    if (name === "select_learning_items") return { tool: name, arguments: { selected: items.map((item) => (item as { id: string }).id) } };
+    const cards = (items.length ? items : [material[0].label]).map((item, index) => ({ form: "basic", front: `Was gilt für ${String(item)} (${index + 1})?`, back: "Nachgebildete Antwort", options: [], explanation: "", sources: [material[0].id] }));
+    return { tool: name, arguments: { cards, warnings: [] } };
   },
   automatic: { Q1: (_request, output) => output.failed === 0 && output.stopped !== "error" },
   judged: (request) => [...Object.values(SOURCE_CRITERIA), ...sourceKeypoints(request)],
@@ -386,11 +392,11 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
     return {
       ...(request.target ? { ziel_erreicht: Number(output.cards.length === request.target) } : {}),
       karten: output.cards.length,
+      zielanteil: output.target ? output.cards.length / output.target : 0,
       karten_je_1000_zeichen: output.cards.length / request.characters * 1000,
       anteil_frage_antwort: share("basic"), anteil_lueckentext: share("cloze"), anteil_single_choice: share("single-choice"), anteil_multiple_choice: share("multiple-choice"),
       belegte_stellen: citedIndexes.length / request.units.length,
       letzte_belegte_stelle: citedIndexes.length ? Math.max(...citedIndexes) / request.units.length : 0,
-      obergrenze_erreicht: output.stopped === "limit" ? 1 : 0,
       abschnitte_gescheitert: output.failed,
       verworfen: output.discarded,
     };
@@ -423,7 +429,7 @@ const quiz: EvalDefinition<QuizCase, SourceCardsOutput> = {
     const labels = new Map(input.units.map((unit) => [unit.id, unit.label]));
     const cards = generated.cards.map((card) => ({ ...card, sourceLabels: card.sources.map((id) => labels.get(id)!) }));
     return {
-      output: { cards, warnings: generated.warnings, discarded: generated.discarded, failed: 0, portions: 1, stopped: null },
+      output: { cards, warnings: generated.warnings, discarded: generated.discarded, failed: 0, portions: 1, target: request.count, stopped: null },
       ...readBilling(payload), model: generated.model,
     };
   },

@@ -4,29 +4,34 @@ export const AI_SOURCE_ACCEPT = ".pdf,.txt,.md,.markdown,.csv,.tsv";
 export const AI_SOURCE_FORMAT_LABEL = "PDF, Text, Markdown, CSV oder TSV";
 export const MAX_AI_SOURCE_CARDS = 100;
 export const MAX_AI_SOURCE_WISHES_CHARS = 2_000;
-const MAX_AI_SOURCE_FILE_BYTES = 20 * 1_024 * 1_024;
-export const MAX_AI_SOURCE_CHARS = 400_000;
-/** About 2,700 characters per page of running text. */
-export const AI_SOURCE_LIMIT_HINT = "Bis 20 MB (etwa 150 Seiten).";
+const MAX_AI_SOURCE_FILE_BYTES = 50 * 1_024 * 1_024;
+export const MAX_AI_SOURCE_CHARS = 1_000_000;
+/** About 3,300 characters per page of running text. */
+export const AI_SOURCE_LIMIT_HINT = "Bis 50 MB (etwa 300 Seiten).";
 
-/** `density`: proposals per 1,000 read characters (low, high). */
+/**
+ * `density`: cards per 1,000 read characters while the source is short; `cap`: the count a long source approaches, so the
+ * amounts stay apart at any length. `null` for the chosen count.
+ */
 export const AI_SOURCE_AMOUNTS = [
-  { value: "less", label: "Weniger", density: [2, 3], instruction: "Erstelle Karten nur für die zentralen Kernaussagen." },
-  { value: "normal", label: "Normal", density: [3.5, 5], instruction: "Erstelle Karten für die Kernaussagen und wichtigen Zusammenhänge." },
-  { value: "more", label: "Mehr", density: [5.5, 7.5], instruction: "Erstelle Karten für Kernaussagen und Zusammenhänge sowie für relevante Details, Bedingungen und Ausnahmen." },
+  { value: "less", label: "Weniger", density: 3, cap: 50, instruction: "Erstelle Karten nur für die zentralen Kernaussagen." },
+  { value: "normal", label: "Normal", density: 5, cap: 80, instruction: "Erstelle Karten für die Kernaussagen und wichtigen Zusammenhänge." },
+  { value: "more", label: "Mehr", density: 7.5, cap: 100, instruction: "Erstelle Karten für Kernaussagen und Zusammenhänge sowie für relevante Details, Bedingungen und Ausnahmen." },
+  { value: "custom", label: "Eigene Anzahl", density: null, cap: null, instruction: "Erstelle Karten zu den wichtigsten Inhalten der Quelle, bis die gewünschte Anzahl erreicht ist." },
 ] as const;
 
-export function aiSourceCardRange(sourceChars: number, amount: AiSourceSettings["amount"]): [low: number, high: number] {
-  const [low, high] = AI_SOURCE_AMOUNTS.find(({ value }) => value === amount)!.density.map((density) => Math.max(1, Math.round(sourceChars / 1_000 * density)));
-  return [low, high];
+export function aiSourceCardTarget(sourceChars: number, settings: Pick<AiSourceSettings, "amount" | "count">): number {
+  const { density, cap } = AI_SOURCE_AMOUNTS.find(({ value }) => value === settings.amount)!;
+  if (cap === null) return settings.count;
+  return Math.max(1, Math.round(cap * (1 - Math.exp(-sourceChars / 1_000 * density / cap))));
 }
 
-export function estimateAiSourceCards(sourceChars: number, amount: AiSourceSettings["amount"]): string {
-  const [low, high] = aiSourceCardRange(sourceChars, amount);
-  if (low > MAX_AI_SOURCE_CARDS) return `Mehr als ${MAX_AI_SOURCE_CARDS} Karten möglich, erstellt werden höchstens ${MAX_AI_SOURCE_CARDS}`;
-  const upper = Math.min(high, MAX_AI_SOURCE_CARDS);
-  return low === upper ? `Etwa ${low} ${low === 1 ? "Karte" : "Karten"}` : `Etwa ${low}–${upper} Karten`;
+export function estimateAiSourceCards(sourceChars: number, settings: Pick<AiSourceSettings, "amount" | "count">): string {
+  const target = aiSourceCardTarget(sourceChars, settings);
+  return `${settings.amount === "custom" ? "" : "Etwa "}${target} ${target === 1 ? "Karte" : "Karten"}`;
 }
+
+export const isValidAiSourceCount = (count: number) => Number.isInteger(count) && count >= 1 && count <= MAX_AI_SOURCE_CARDS;
 export const AI_SOURCE_ANSWER_LENGTHS = [
   { value: "brief", label: "Knapp", instruction: "Gib die kurze erwartete Antwort ohne weiterführende Erklärung aus." },
   { value: "explained", label: "Mit kurzer Erklärung", instruction: "Ergänze die kurze erwartete Antwort um eine kurze, getrennte Erklärung, wenn sie das Verständnis verbessert." },
@@ -56,6 +61,8 @@ export const AI_SOURCE_CARD_FORMS = [
 
 export interface AiSourceSettings {
   amount: typeof AI_SOURCE_AMOUNTS[number]["value"];
+  /** Used only with the amount `custom`. */
+  count: number;
   answerLength: typeof AI_SOURCE_ANSWER_LENGTHS[number]["value"];
   priorKnowledge: typeof AI_SOURCE_PRIOR_KNOWLEDGE[number]["value"];
   language: typeof AI_SOURCE_LANGUAGES[number]["value"];
@@ -83,7 +90,7 @@ export function createAiSourceCreationDraft(targetDeckId = ""): AiSourceCreation
     deckId: targetDeckId,
     deckName: "",
     settings: {
-      amount: "normal", answerLength: "explained", priorKnowledge: "basic", language: "de", register: "explained",
+      amount: "normal", count: 20, answerLength: "explained", priorKnowledge: "basic", language: "de", register: "explained",
       cardForms: ["basic"], wishes: "",
     },
   };
@@ -93,7 +100,7 @@ export function aiSourceFileError(file: Pick<File, "name" | "size">): string | n
   const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0];
   if (!extension || !AI_SOURCE_ACCEPT.split(",").includes(extension)) return `Wähle eine Datei im Format ${AI_SOURCE_FORMAT_LABEL}.`;
   if (file.size === 0) return "Die Datei ist leer. Wähle eine Datei mit Inhalt.";
-  if (file.size > MAX_AI_SOURCE_FILE_BYTES) return "Die Datei ist zu groß. Wähle eine Datei bis 20 MB.";
+  if (file.size > MAX_AI_SOURCE_FILE_BYTES) return "Die Datei ist zu groß. Wähle eine Datei bis 50 MB.";
   return null;
 }
 
@@ -107,6 +114,7 @@ export function validateAiSourceCreation(draft: AiSourceCreationDraft, decks: re
       ? draft.sourceText.trim() ? null : "Füge einen Text als Quelle ein."
       : draft.file ? aiSourceFileError(draft.file) : "Wähle eine Quelldatei aus.",
     cardForms: draft.settings.cardForms.length ? null : "Wähle mindestens eine Kartenform aus.",
+    count: draft.settings.amount !== "custom" || isValidAiSourceCount(draft.settings.count) ? null : `Gib eine Anzahl von 1 bis ${MAX_AI_SOURCE_CARDS} ein.`,
     target: draft.targetMode === "new"
       ? draft.deckName.trim() ? null : "Gib einen Namen für den neuen Stapel ein."
       : decks.some(({ id }) => id === draft.deckId) ? null : "Wähle einen verfügbaren Zielstapel aus.",
@@ -114,7 +122,7 @@ export function validateAiSourceCreation(draft: AiSourceCreationDraft, decks: re
 }
 
 export function describeAiSourceSettings(settings: AiSourceSettings): string {
-  const amount = { less: "Weniger Karten", normal: "Normale Kartenmenge", more: "Mehr Karten" }[settings.amount];
+  const amount = { less: "Weniger Karten", normal: "Normale Kartenmenge", more: "Mehr Karten", custom: `${settings.count} ${settings.count === 1 ? "Karte" : "Karten"}` }[settings.amount];
   const length = { brief: "knappen Antworten", explained: "kurzen Erklärungen", detailed: "ausführlicheren Erklärungen" }[settings.answerLength];
   return `${amount} mit ${length}.`;
 }

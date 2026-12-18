@@ -64,10 +64,11 @@ test("provider requests report timeouts and error bodies once without leaking de
 
 const { wishes: _wishes, ...sourceDefaults } = createAiSourceCreationDraft().settings;
 const sourceRequest = {
+  stage: "cards",
   settings: { ...sourceDefaults, cardForms: ["basic"], wishes: "" },
   units: [{ id: "s1", label: "Seite 1", text: "ATP ist der wichtigste Energieträger der Zelle." }],
-  avoid: [],
-  limit: 10,
+  count: 10,
+  items: [],
 };
 const sourceCard = { form: "basic", front: "Was ist der wichtigste Energieträger der Zelle?", back: "ATP", options: [], explanation: "", sources: ["s1"] };
 const summaryRequest = { title: "ATP", settings: createSummarySettings(), decks: [{ id: "d1", name: "Biologie" }], units: [{ id: "m1", kind: "card", deck: "d1", text: "F: Was ist ATP?\nA: Ein Energieträger." }] };

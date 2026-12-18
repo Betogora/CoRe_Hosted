@@ -5224,6 +5224,230 @@
         "gained": 4,
         "lost": 6
       }
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p53-v3-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "a3113d0394028faa",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.8287,
+      "low": 0.7269,
+      "high": 0.9034,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9874,
+        "Q3": 0.9143,
+        "Q4": 0.8524,
+        "Q5": 1,
+        "Q6": 0.7235,
+        "Q7": 0.6833
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00249,
+      "costTotalUsd": 0.144,
+      "latencyP50Ms": 13634,
+      "tokens": 12159,
+      "costPerSuccessUsd": 0.002485066120689655,
+      "latencyP90Ms": 20410,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 309,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.037,
+          "Q3": 0,
+          "Q4": 0.1429,
+          "Q5": 0,
+          "Q6": 0.0286,
+          "Q7": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9353,
+        "anteil_lueckentext": 0.0275,
+        "anteil_multiple_choice": 0.0183,
+        "anteil_single_choice": 0.0189,
+        "belegte_stellen": 0.8386,
+        "karten": 51.8966,
+        "karten_je_1000_zeichen": 4.5666,
+        "letzte_belegte_stelle": 0.9025,
+        "obergrenze_erreicht": 0.2069,
+        "provider_ms": 21903,
+        "verworfen": 0.1379
+      }
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p53-v5-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v5",
+      "candidate": null,
+      "fingerprint": "a60eabb3836b81a7",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Lange Quellen erst ganz analysieren, Lerninhalte gemeinsam auswählen, je Inhalt eine Karte; exakte Zielzahl je Kartenmenge.",
+      "decision": "rejected",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.8132,
+      "low": 0.7302,
+      "high": 0.8867,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9874,
+        "Q3": 0.8333,
+        "Q4": 0.9024,
+        "Q5": 0.8571,
+        "Q6": 0.61,
+        "Q7": 0.7556
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00313,
+      "costTotalUsd": 0.181,
+      "latencyP50Ms": 8808,
+      "tokens": 21180,
+      "costPerSuccessUsd": 0.003126028620689656,
+      "latencyP90Ms": 42857,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 273,
+        "cached": 27,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0.0526,
+          "Q4": 0,
+          "Q6": 0.1491
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9424,
+        "anteil_lueckentext": 0.0225,
+        "anteil_multiple_choice": 0.0187,
+        "anteil_single_choice": 0.0164,
+        "belegte_stellen": 0.7008,
+        "karten": 23.8103,
+        "karten_je_1000_zeichen": 2.793,
+        "letzte_belegte_stelle": 0.9238,
+        "provider_ms": 32442.3966,
+        "verworfen": 0.1207,
+        "zielanteil": 0.8582
+      },
+      "comparison": {
+        "noise": 0.1929,
+        "better": 0.766,
+        "gained": 3,
+        "lost": 3
+      },
+      "reason": "Die Auswahl über die ganze Quelle soll zentrale Inhalte unabhängig von ihrer Position abdecken. Zusammengesetzte Lerninhalte erzeugten Doppelfragen, und die Zielzahlen lagen unter dem bisherigen Umfang."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p53-v6-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v6",
+      "candidate": null,
+      "fingerprint": "62621eadfdad54ee",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Wie v5, aber Lerninhalte mit genau einer Aussage, eine Frage je Karte und Zielzahlen bis 50, 80 und 100.",
+      "decision": "rejected",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.8905,
+      "low": 0.8448,
+      "high": 0.9273,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9897,
+        "Q3": 0.8952,
+        "Q4": 0.9548,
+        "Q5": 1,
+        "Q6": 0.6015,
+        "Q7": 0.8167
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00377,
+      "costTotalUsd": 0.219,
+      "latencyP50Ms": 7662,
+      "tokens": 22421,
+      "costPerSuccessUsd": 0.003769446120689656,
+      "latencyP90Ms": 33160,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 269,
+        "cached": 32,
+        "noise": {
+          "Q2": 0.0556,
+          "Q3": 0,
+          "Q4": 0.0714,
+          "Q6": 0.0606,
+          "Q7": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9526,
+        "anteil_lueckentext": 0.0227,
+        "anteil_multiple_choice": 0.0152,
+        "anteil_single_choice": 0.0094,
+        "belegte_stellen": 0.7092,
+        "karten": 27.4483,
+        "karten_je_1000_zeichen": 3.2559,
+        "letzte_belegte_stelle": 0.9326,
+        "provider_ms": 29777.9655,
+        "verworfen": 0.1207,
+        "zielanteil": 0.8571
+      },
+      "comparison": {
+        "noise": 0.2113,
+        "better": 0.947,
+        "gained": 6,
+        "lost": 1
+      },
+      "reason": "Im Training bündelten Lerninhalte zwei Aussagen und erzeugten Doppelfragen. Die Zielzahlen folgen der Obergrenze der bisherigen Spannen."
     }
   ],
   "calibrations": []

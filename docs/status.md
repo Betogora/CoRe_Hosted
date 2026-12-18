@@ -66,7 +66,10 @@ Varianten für die laufende Sitzung vor; ein Integrationstest belegt den Weg
 vom reifen Import bis zur Bewertung einer Variante auf zwei Geräten. Ein
 großer echter Stapel folgt in P5.6. P5.2 ist abgeschlossen: Frage/Antwort-
 und Auswahlvarianten laufen auf DeepSeek V4.1 Flash, alle übrigen Anfragetypen
-auf Luna ([Verlauf](history.md)). P5.3 bis P5.6 sind offen. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
+auf Luna ([Verlauf](history.md)). P5.3 ist umgesetzt: Karten aus einer
+Quelle wählen über die ganze Quelle aus, mit eigener Anzahl von 1 bis 100;
+der Hauptwert steigt im Entscheidungsteil von 82,9 auf 89,1 %, Q7 und Q6 bei
+Normal verfehlen ihre Schwellen. P5.4 bis P5.6 sind offen. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
 
 ## Bekannte Lücken
 

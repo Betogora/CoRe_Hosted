@@ -123,7 +123,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `textImport.ts` | Text- und CSV-Import |
 | `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format, Operationen, lokale Ablage und Abgleich |
 | `quiz.ts`, `learningQuizzes.ts` | Quiz: Format, Bewertung, Erstellung über `source-cards`, Abgleich |
-| `aiSourceCreation.ts`, `aiSourceCardsContract.ts`, `aiSourceCards.ts` | Karten aus einer Quelle: Auftrag und Prompt, Vertrag der Route, Auslesen, Abschnittslauf, Abruf und Vorschlagsinhalt |
+| `aiSourceCreation.ts`, `aiSourceCardsContract.ts`, `aiSourceCards.ts` | Karten aus einer Quelle: Auftrag, Prompts und Vertrag der Route, Auslesen, Ablauf, Vorschlagsinhalt |
 | `dashboardWidgets.ts`, `dailyMotivation.ts`, `brainMascots.ts` | Dashboard-Layout und To-dos, Tagesimpuls, Maskottchen; nur lokal |
 | `fieldTimings.ts` | Feldwerte nur auf dem Gerät (ADR-050) |
 | `mainThreadBudget.ts` | teilt lange Hauptthread-Schleifen in begrenzte Scheiben |
@@ -367,7 +367,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Karten aus einer Quelle
 
-- `aiSourceCardsContract.ts` prüft je Anfrage einen Abschnitt als Einheiten mit ID und die Antwort: Strukturfehler verwerfen sie ganz; ungültige, unbelegte, wiederholte oder überzählige Vorschläge fallen gezählt heraus. `aiSourceCards.ts` zerlegt die Quelle im Browser in belegte Einheiten (PDF-Seite, Zeilenblöcke, Tabellenzeilen mit Kopfzeile) und schickt Abschnitte in Wellen zu dreien über `requestAiSourceCards`, das die Antwort erneut prüft. Gespeichert wird erst bei der Übernahme über `saveManualNote`.
+- `aiSourceCardsContract.ts` prüft je Schritt Anfrage und Antwort: Strukturfehler verwerfen sie ganz, ungültige, unbelegte oder doppelte Einträge fallen einzeln heraus. `aiSourceCards.ts` zerlegt die Quelle im Browser in belegte Einheiten (PDF-Seite, Zeilenblöcke, Tabellenzeilen mit Kopfzeile); ein Abschnitt wird direkt zu Karten, mehrere werden parallel analysiert, gemeinsam ausgewählt und mit ihren Einheiten formuliert; `requestAiSourceCards` prüft jede Antwort erneut. Gespeichert wird erst bei der Übernahme über `saveManualNote`.
 
 ### Zusammenfassungen und Mindmaps
 

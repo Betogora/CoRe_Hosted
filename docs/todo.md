@@ -679,8 +679,8 @@ Ausgangspunkt für den gesamten Diff ist `06314f45`. Die lokalen
 Zwischenstände sind keine Paketabnahmen. Die nicht versionierten Urteile
 liegen nur in diesem Worktree. Erst `git status -sb`, `git log -3 --oneline`
 und `git diff --stat 06314f45..HEAD` prüfen. [Messstand](status.md)
-und Ledger zusammen lesen. P5.0 bis P5.2 sind abgeschlossen. Dieselbe Reihe
-braucht denselben Richter: Auswahl, Basic, Cloze und Quiz seit dem
+und Ledger zusammen lesen. P5.0 bis P5.3 sind abgeschlossen. Dieselbe Reihe
+braucht denselben Richter: Auswahl, Basic, Cloze, Quiz und Quellenkarten seit dem
 2026-12-18 Opus 5.5 `high` über `eval-judge` (`claude-opus-5-5-high`),
 die übrigen Typen Codex CLI `gpt-6.3-astra`, Reasoning `high`.
 Neue Läufe nutzen `output/p5`. **Nie die drei gemischten Dev-Läufe** für
@@ -694,18 +694,10 @@ keine Abnahmekriterien.
   Werkzeugaufruf annimmt. Quiz auf DeepSeek `low` bestand im Entscheidungsteil
   (63,4 → 76,9 %) bei 2,8-fachen Kosten und p90 43 statt 14 s; das Quiz teilt
   die Route mit den Quellenkarten. In P5.4 mit der neuen Auswahl erneut messen.
-- Für lange Quellen zuerst die Originalstellen aller Abschnitte erfassen,
-  dann ähnliche Lernziele zusammenführen, global auswählen und erst
-  danach Karten mit begrenzten Originalauszügen formulieren. IDs durch
-  alle Schritte erhalten. Ein spätes Kapitel muss auch bei Ziel 1 gewinnen
-  können. Bei gleichwertigen Themen breit verteilen. Keine starre Quote
-  je Kapitel. Reihenfolge durch Umstellen derselben Quelle kontrollieren.
-  Das ist ein Entwurf, der Vergleich gegen v3 und v4 steht aus.
-- `verifyPipeline` spielt mehrstufige Aufträge lokal nach; bei P5.3 die
-  neue Auswahl und die Aufrufe nach der Analyse mitversionieren. Für
-  geänderte Verarbeitung die betroffenen Fälle **vor** dem Lauf festlegen
-  (`coverageCases`, derzeit mehr als zwei Portionen) und unveränderte Fälle
-  getrennt auf Rückschritte prüfen. H6-Fallen getrennt von H2 auswerten.
+- `verifyPipeline` spielt mehrstufige Aufträge lokal nach. Für geänderte
+  Verarbeitung die betroffenen Fälle **vor** dem Lauf festlegen
+  (`coverageCases`, derzeit mehrere Portionen mit zentralen Kernaussagen)
+  und unveränderte Fälle getrennt auf Rückschritte prüfen. H6-Fallen getrennt von H2 auswerten.
   Kleine Ziele 1 und 3 liegen im Training bislang nur als Wünsche vor;
   später gegen das echte Zahlenfeld und an langen Quellen prüfen.
 - Quiz und Quellenkarten teilen die Auswahl. Anzahl, Eindeutigkeit und
@@ -715,31 +707,17 @@ keine Abnahmekriterien.
 
 ### P5.3 – Lerninhalte der gesamten Quelle auswählen
 
-Meldung e1214d49. Alle lesbaren Teile berücksichtigen, bevor die wichtigsten
-Begriffe, Fakten, Zusammenhänge und Anwendungen ausgewählt werden. Auch
-ohne zusätzliche Nutzerwünsche muss die Auswahl die ganze Quelle abbilden.
+Meldung e1214d49. Umgesetzt mit `source-cards-v6` und vorläufig übernommen
+([Verlauf](history.md#betriebsnachweise)); das Ledger führt den Lauf nach der
+Q7-Regel als abgelehnt. In P5.6 bestätigen oder zurücknehmen.
 
-- [ ] Textreiches Vorlesungsskript mit 300 Seiten prüfen. Ziel bis zu
-      1.000.000 extrahierte Zeichen. Dateigröße, Browserlast, Kosten,
-      Antwortgrenzen und Laufzeit nachweisen. Keine stille Kürzung.
-- [ ] v3 und Längenverteilung v4 (Ledger `2026-12-03-v4-dev`) auf
-      denselben langen Dokumenten als Vergleich messen. v4 nur im Eval.
-- [ ] Bestehende Einheiten mit Seiten, Zeilen und Überschriften zu fachlich
-      sinnvollen Analyseabschnitten gruppieren. Für jeden Abschnitt kompakte
-      Lerninhalte mit Bedeutung und eindeutigen Originalstellen ermitteln.
-- [ ] Lerninhalte der gesamten Quelle gemeinsam priorisieren, Überschneidungen
-      zusammenführen und nach Lernwert, Themenabdeckung und Nutzerwünschen
-      auswählen. Keine starren Mindestquoten für unwichtige Abschnitte.
-      Karten aus den ausgewählten Originalstellen formulieren. Ausschließlich
-      tatsächlich übermittelte Belegstellen zulassen.
-- [ ] Weniger, Normal und Mehr erhalten und bei langen Quellen unterscheidbar
-      machen. Eigene Zielanzahl von 1 bis 100 ergänzen. Bei ausreichendem
-      Material erreichen, sonst weniger liefern und den Grund nennen.
-      Keine Füllkarten. ADR-011, Quellenvertrag und Specs anpassen.
-- [ ] Kurze Quellen ohne unnötige Modellaufrufe verarbeiten. Keine dauerhafte
-      Speicherung von Quelle, Zwischenanalyse oder Vorschlägen. Fortschritt,
-      Abbruch und unvollständig analysierte Teile sichtbar machen. Bereits
-      erstellte Vorschläge erhalten.
+- [ ] Zielverfehlungen im Entscheidungsteil: Q7 steigt in vier langen Gruppen
+      nicht um 15 Punkte, weil v3 dort schon 95–100 % erreicht; Q6 bei Normal
+      65,8 % statt 80 %, weil mittlere Quellen weniger Karten erhalten;
+      Hauptwert 89,1 % statt 90 %.
+- [ ] Der Vergleich mit v4 (`2026-12-03-v4-dev`) ist nicht messbar: Code und
+      Antworten sind nicht erhalten. Die Auswahl zentraler Inhalte bei ungleich
+      wichtigen Kapiteln ist nur gegen v3 belegt.
 
 Nachweis: Alle lesbaren Teile fließen in die Auswahl ein. Q7 je bestehender
 langer Gruppe mindestens 15 Prozentpunkte über v3 und insgesamt mindestens

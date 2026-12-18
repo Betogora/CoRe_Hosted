@@ -2,7 +2,7 @@ import * as v from "valibot";
 import type { AiCardHelpRequest } from "./aiCardHelpContract.ts";
 import { noteMaterialText } from "./aiLearningSummary.ts";
 import type { SourceUnit } from "./aiSourceCards.ts";
-import { MAX_SOURCE_CARDS_PER_PORTION, MAX_SOURCE_PORTION_CHARS, MAX_SOURCE_PORTION_UNITS, SOURCE_CARD_LIMITS, type AiSourceCardsRequest, type GeneratedSourceCards } from "./aiSourceCardsContract.ts";
+import { MAX_SOURCE_CARDS_PER_PORTION, MAX_SOURCE_PORTION_CHARS, MAX_SOURCE_PORTION_UNITS, SOURCE_CARD_LIMITS, type AiSourceStageRequest, type GeneratedSourceCards } from "./aiSourceCardsContract.ts";
 import { MAX_AI_SOURCE_WISHES_CHARS, createAiSourceCreationDraft } from "./aiSourceCreation.ts";
 import type { Note } from "./coreTypes.ts";
 import { evaluateNoteChoice } from "./notePresentation.ts";
@@ -139,7 +139,7 @@ export interface QuizMaterialSources {
   listCardIds: (deckIds: string[]) => Promise<string[]>;
   openNotes: (cardIds: string[]) => Promise<Note[]>;
   readFile: (file: File) => Promise<SourceUnit[]>;
-  request: (request: AiSourceCardsRequest, signal: AbortSignal) => Promise<GeneratedSourceCards>;
+  request: (request: AiSourceStageRequest<"cards">, signal: AbortSignal) => Promise<GeneratedSourceCards>;
 }
 
 const QUIZ_WISH = (count: number) => `Die Karten sind Fragen eines Quiz zur Selbstprüfung. Erstelle genau ${count} Fragen zu verschiedenen Einheiten des Materials. Jede Frage hat genau vier Antwortmöglichkeiten.`;
@@ -170,11 +170,11 @@ export function sampleQuizMaterial(units: readonly SourceUnit[], random = Math.r
   return sample;
 }
 
-/** The route sizes its card range by the material; the largest amount keeps short material from capping the question count. */
-export function quizSourceCardsRequest(units: readonly SourceUnit[], settings: QuizSettings): AiSourceCardsRequest {
+export function quizSourceCardsRequest(units: readonly SourceUnit[], settings: QuizSettings): AiSourceStageRequest<"cards"> {
   return {
-    settings: { ...createAiSourceCreationDraft().settings, amount: "more", cardForms: settings.cardForms, wishes: [QUIZ_WISH(settings.questionCount), settings.wishes].filter(Boolean).join("\n") },
-    units: units.map((unit, index) => ({ id: `s${index + 1}`, ...unit })), avoid: [], limit: settings.questionCount,
+    stage: "cards",
+    settings: { ...createAiSourceCreationDraft().settings, amount: "custom", count: settings.questionCount, cardForms: settings.cardForms, wishes: [QUIZ_WISH(settings.questionCount), settings.wishes].filter(Boolean).join("\n") },
+    units: units.map((unit, index) => ({ id: `s${index + 1}`, ...unit })), count: settings.questionCount, items: [],
   };
 }
 

@@ -1,10 +1,10 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, CircleDot, FileText, ListChecks, MessageSquare, Sparkles, TextCursorInput, X } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
-import { adoptionDeckId, describeAiSourceCardsRun, proposalNoteContent, readAiSource, runAiSourceCards, saveProposals, type AiSourceCardsRequester, type AiSourceCardsRunResult, type ProposalDraft, type ReadSource } from "../aiSourceCards.ts";
+import { adoptionDeckId, describeAiSourceCardsRun, proposalNoteContent, readAiSource, runAiSourceCards, saveProposals, type AiSourceCardsProgress, type AiSourceCardsRequester, type AiSourceCardsRunResult, type ProposalDraft, type ReadSource } from "../aiSourceCards.ts";
 import {
-  AI_SOURCE_ACCEPT, AI_SOURCE_ANSWER_LENGTHS, AI_SOURCE_CARD_FORMS, AI_SOURCE_FORMAT_LABEL, AI_SOURCE_AMOUNTS, AI_SOURCE_LANGUAGES, AI_SOURCE_LIMIT_HINT, AI_SOURCE_PRIOR_KNOWLEDGE, AI_SOURCE_REGISTERS, MAX_AI_SOURCE_WISHES_CHARS,
-  aiSourceFileError, createAiSourceCreationDraft, describeAiSourceSettings, estimateAiSourceCards, suggestSourceDeckName, validateAiSourceCreation,
+  AI_SOURCE_ACCEPT, AI_SOURCE_ANSWER_LENGTHS, AI_SOURCE_CARD_FORMS, AI_SOURCE_FORMAT_LABEL, AI_SOURCE_AMOUNTS, AI_SOURCE_LANGUAGES, AI_SOURCE_LIMIT_HINT, AI_SOURCE_PRIOR_KNOWLEDGE, AI_SOURCE_REGISTERS, MAX_AI_SOURCE_CARDS, MAX_AI_SOURCE_WISHES_CHARS,
+  aiSourceFileError, createAiSourceCreationDraft, describeAiSourceSettings, estimateAiSourceCards, isValidAiSourceCount, suggestSourceDeckName, validateAiSourceCreation,
   type AiSourceSettings,
 } from "../aiSourceCreation.ts";
 import { ActionButton, Disclosure, IconButton } from "../ui/actionUi.tsx";
@@ -27,7 +27,22 @@ type AiSourceCreationPanelProps = Pick<CreationScreenProps, "decks" | "initialTa
   onRequestSourceCards?: AiSourceCardsRequester;
   onFinish: (completion: { deckId: string; createdCount: number }) => void;
 };
-type SourceCardsRun = { phase: "running"; done: number; total: number | null; cancelling: boolean } | { phase: "done"; result: AiSourceCardsRunResult; notices: string[]; proposals: ProposalDraft[] };
+/** `progress` is `null` while the source is read; `analyzed` once the source took the analysis and selection steps. */
+type SourceCardsRun = { phase: "running"; progress: AiSourceCardsProgress | null; analyzed: boolean; cancelling: boolean } | { phase: "done"; result: AiSourceCardsRunResult; notices: string[]; proposals: ProposalDraft[] };
+
+const STAGE_SHARE = { analyze: [0, 0.7], select: [0.7, 0.8], write: [0.8, 1] } as const;
+function progressShare({ progress, analyzed }: { progress: AiSourceCardsProgress | null; analyzed: boolean }) {
+  if (!progress) return 0;
+  const [from, to] = analyzed ? STAGE_SHARE[progress.stage] : [0, 1];
+  return from + (to - from) * (progress.total ? progress.done / progress.total : 0);
+}
+function progressText(progress: AiSourceCardsProgress | null) {
+  if (!progress) return "Quelle wird gelesen …";
+  const part = `${Math.min(progress.done + 1, progress.total).toLocaleString("de-DE")} von ${progress.total.toLocaleString("de-DE")}`;
+  if (progress.stage === "analyze") return `Quelle wird analysiert: Abschnitt ${part}`;
+  if (progress.stage === "select") return "Lerninhalte werden ausgewählt …";
+  return progress.total > 1 ? `Karten werden formuliert: Teil ${part}` : "Karten werden formuliert …";
+}
 
 const learningQuestions = [
   { key: "answerLength", label: "Antwortlänge", options: AI_SOURCE_ANSWER_LENGTHS },
@@ -47,6 +62,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const sourceRef = React.useRef<HTMLDivElement | null>(null);
   const targetRef = React.useRef<HTMLDivElement | null>(null);
   const formatsRef = React.useRef<HTMLDivElement | null>(null);
+  const countRef = React.useRef<HTMLDivElement | null>(null);
   const [review, setReview] = React.useState(false);
   const [step, setStep] = React.useState(0);
   const [fileError, setFileError] = React.useState<string | null>(null);
@@ -120,9 +136,9 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   }, [pendingFile, run?.phase]);
 
   /** Focuses after a frame, once the step holding the missing field has rendered. */
-  function showMissing(field = errors.source ? sourceRef : errors.target ? targetRef : formatsRef) {
+  function showMissing(field = errors.source ? sourceRef : errors.target ? targetRef : errors.cardForms ? formatsRef : countRef) {
     setShowErrors(true);
-    setStep(field === formatsRef ? 1 : 0);
+    setStep(field === countRef ? 2 : field === formatsRef ? 1 : 0);
     requestAnimationFrame(() => field.current?.querySelector<HTMLElement>("textarea, input:not([type=file]):not([role=switch]), button")?.focus());
   }
 
@@ -163,13 +179,15 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
     runRef.current = controller;
     setRunError("");
     adoptedCardsRef.current = 0;
-    setRun({ phase: "running", done: 0, total: null, cancelling: false });
+    setRun({ phase: "running", progress: null, analyzed: false, cancelling: false });
     try {
       const read = readSource?.read ?? await readAiSource(draft);
       if (controller.signal.aborted) { setRun(null); return; }
       const result = await runAiSourceCards({
         units: read.units, settings: draft.settings, request: onRequestSourceCards, signal: controller.signal,
-        onProgress: ({ done, total }) => { if (!controller.signal.aborted) setRun({ phase: "running", done, total, cancelling: false }); },
+        onProgress: (progress) => {
+          if (!controller.signal.aborted) setRun((current) => ({ phase: "running", progress, analyzed: progress.stage !== "write" || (current?.phase === "running" && current.analyzed), cancelling: false }));
+        },
       });
       const sourceName = draft.sourceMode === "text" ? "Eingefügter Text" : draft.file?.name ?? "";
       const proposals = result.proposals.map((proposal) => ({ id: proposal.id, content: proposalNoteContent(proposal, sourceName) }));
@@ -216,7 +234,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const amountLabel = AI_SOURCE_AMOUNTS.find(({ value }) => value === settings.amount)!.label;
   const settingsRows = [
     ["Kartenformen", AI_SOURCE_CARD_FORMS.filter(({ value }) => settings.cardForms.includes(value)).map(({ label }) => label).join(", ")],
-    ["Kartenmenge", readSource ? `${amountLabel} · ${estimateAiSourceCards(readSource.chars, settings.amount)}` : amountLabel],
+    ["Kartenmenge", readSource || settings.amount === "custom" ? `${amountLabel} · ${estimateAiSourceCards(readSource?.chars ?? 0, settings)}` : amountLabel],
     ...learningQuestions.map(({ key, label, options }) => [label, options.find(({ value }) => value === settings[key])!.label]),
     ["Weitere Hinweise", settings.wishes.trim() || "Keine besonderen Wünsche"],
   ];
@@ -228,9 +246,9 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
       {run?.phase === "running" ? (
         <SoftPanel className="grid min-w-0 gap-4 p-4 sm:p-6" data-testid="ai-source-progress">
           <h3 ref={(element) => { focusRef.current = element; }} tabIndex={-1} className="min-w-0 scroll-mt-24 core-heading-3 text-core-text outline-none">Karten werden erstellt</h3>
-          <p className="core-body text-core-text" role="status" aria-live="polite">{run.cancelling ? "Wird abgebrochen …" : run.total === null ? "Quelle wird gelesen …" : `Abschnitt ${Math.min(run.done + 1, run.total).toLocaleString("de-DE")} von ${run.total.toLocaleString("de-DE")}`}</p>
-          <div className="h-1.5 overflow-hidden rounded-round bg-core-subtle" role="progressbar" aria-label="Fortschritt der Kartenerstellung" {...run.total === null ? {} : { "aria-valuemin": 0, "aria-valuemax": run.total, "aria-valuenow": run.done }}>
-            <div className="h-full rounded-round bg-core-action transition-[width] duration-300 ease-out" style={{ width: `${run.total ? run.done / run.total * 100 : 0}%` }} aria-hidden="true" />
+          <p className="core-body text-core-text" role="status" aria-live="polite">{run.cancelling ? "Wird abgebrochen …" : progressText(run.progress)}</p>
+          <div className="h-1.5 overflow-hidden rounded-round bg-core-subtle" role="progressbar" aria-label="Fortschritt der Kartenerstellung" {...run.progress ? { "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(progressShare(run) * 100) } : {}}>
+            <div className="h-full rounded-round bg-core-action transition-[width] duration-300 ease-out" style={{ width: `${progressShare(run) * 100}%` }} aria-hidden="true" />
           </div>
           <div><ActionButton type="button" variant="secondary" icon={X} disabled={run.cancelling} onClick={() => { runRef.current?.abort(); setRun((current) => current?.phase === "running" ? { ...current, cancelling: true } : current); }}>Abbrechen</ActionButton></div>
         </SoftPanel>
@@ -344,10 +362,15 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
                 <legend className="mb-3 core-field-label">Kartenmenge</legend>
                 <div className="core-ai-source-formats">
                   {AI_SOURCE_AMOUNTS.map(({ value, label }) => <label key={value} className="core-ai-source-format">
-                    <span className="core-ai-source-format-label grid">{label}{readSource ? <span className="core-caption font-normal text-core-muted" data-testid={`ai-source-estimate-${value}`}>{estimateAiSourceCards(readSource.chars, value)}</span> : null}</span>
-                    <CoreRadio name="ai-source-amount" value={value} checked={settings.amount === value} onCheckedChange={() => changeSetting("amount", value)} />
+                    <span className="core-ai-source-format-label grid">{label}{readSource && value !== "custom" ? <span className="core-caption font-normal text-core-muted" data-testid={`ai-source-estimate-${value}`}>{estimateAiSourceCards(readSource.chars, { amount: value, count: settings.count })}</span> : null}</span>
+                    <CoreRadio name="ai-source-amount" value={value} checked={settings.amount === value} onCheckedChange={() => setDraft((current) => ({ ...current, settings: { ...current.settings, amount: value, count: isValidAiSourceCount(current.settings.count) ? current.settings.count : createAiSourceCreationDraft().settings.count } }))} />
                   </label>)}
                 </div>
+                {settings.amount === "custom" ? <div ref={countRef} className="core-field-group mt-3 min-w-0 scroll-mt-24">
+                  <label className="core-field-label" htmlFor="ai-source-count">Anzahl der Karten</label>
+                  <div className="w-32"><input id="ai-source-count" className="core-field" type="number" inputMode="numeric" min={1} max={MAX_AI_SOURCE_CARDS} step={1} value={settings.count || ""} aria-invalid={Boolean(errors.count)} aria-describedby={errors.count ? "ai-source-count-error" : undefined} onChange={(event) => changeSetting("count", event.target.valueAsNumber || 0)} /></div>
+                  {errors.count ? <p id="ai-source-count-error" className="core-field-error" role="alert">{errors.count}</p> : null}
+                </div> : null}
               </fieldset>
               {learningQuestions.map(({ key, label, options }) => <div key={key} className="core-field-group min-w-0">
                 <label className="core-field-label" htmlFor={`ai-source-${key}`}>{label}</label>

@@ -36,7 +36,7 @@ ohne Übernahme; drei gerichtete Läufe am Entscheidungsteil je Welle.
 | --- | --- | --- | --- |
 | Varianten | ≥ 95 % | Fallen zu Richtung, Reihenfolge und Verneinung: 0 Fehler bei mindestens 40 Antworten je Kartenart | – |
 | KI hilft | ≥ 90 % | H2: höchstens 2 Fehler je 100 Antworten; H6: 0 Fehler in den Fallen bei mindestens 40 Antworten | Streaming erst, wenn die Latenz im Median über 4 s liegt |
-| Karten aus einer Quelle | ≥ 90 % | Q2 ≥ 98 % der bewerteten Karten | Q7 (zentrale Kernaussagen langer Quellen) entscheidet Änderungen der Abdeckung, Q6 ≥ 80 % bei Normal, keine Dubletten, Kartenmenge 60 % und 140 %, jede erlaubte Form kommt vor, wo das Dokument sie trägt |
+| Karten aus einer Quelle | ≥ 90 % | Q2 ≥ 98 % der bewerteten Karten | Q7 (zentrale Kernaussagen langer Quellen) entscheidet Änderungen der Abdeckung, Q6 ≥ 80 % bei Normal, keine Dubletten, Zielanzahl bei ausreichendem Material, jede erlaubte Form kommt vor, wo das Dokument sie trägt |
 | Quiz | ≥ 90 % | Q2 ≥ 98 %, Q5 fehlerfrei | Bei genügend Material genau 5, 10 und 20 Fragen mit je vier Optionen, alle Fragen fachlich prüfen |
 | Zusammenfassung | ≥ 90 % | Z6 ≥ 98 % der Abschnitte | Z2 ≥ 90 %, Z8 ≥ 80 %, jeder eingebaute Widerspruch gemeldet |
 

@@ -16,7 +16,8 @@ import type { CardEditorServices, DecksCardPageRequest } from "../src/appScreenP
 import type { CardEditorTab } from "../src/appNavigation.ts";
 import { NOTE_THEME_COLORS, renderCard, type NotePresentationResult, type NotePresentationTheme } from "../src/notePresentation.ts";
 import type { NoteTypeSource } from "../src/apkgImport.ts";
-import type { AiSourceCardsRequest, GeneratedSourceCard, GeneratedSourceCards } from "../src/aiSourceCardsContract.ts";
+import type { AiSourceCardsRequester } from "../src/aiSourceCards.ts";
+import type { AiSourceCardsRequest, GeneratedSourceCard, GeneratedSourceCards, GeneratedSourceItems, GeneratedSourceSelection } from "../src/aiSourceCardsContract.ts";
 import { NoteLayoutContext, type NoteLayoutSource } from "../src/ui/noteLayoutContext.ts";
 import { catalogEntryFromCard } from "../src/workspaceReplica.ts";
 import { matchesCardSearch, parseCardSearchQuery, searchesDuplicates } from "../src/cardSearchQuery.ts";
@@ -653,14 +654,17 @@ function LearningDemo({ section }: { section: string }) {
   </>;
 }
 
-async function requestSourceCardsDemo(request: AiSourceCardsRequest, signal: AbortSignal): Promise<GeneratedSourceCards> {
+const requestSourceCardsDemo = (async (request: AiSourceCardsRequest, signal: AbortSignal): Promise<GeneratedSourceCards | GeneratedSourceItems | GeneratedSourceSelection> => {
   await new Promise<void>((resolve, reject) => {
     const timer = window.setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, 1_500);
     const abort = () => { window.clearTimeout(timer); reject(new Error("Erstellung abgebrochen.")); };
     if (signal.aborted) abort(); else signal.addEventListener("abort", abort, { once: true });
   });
+  const firstSentence = (text: string) => text.replace(/^#+\s.*$/gm, "").split(/(?<=[.!?])\s+/).map((part) => part.replace(/\s+/g, " ").trim()).find((part) => part.split(" ").length > 3) ?? text.slice(0, 160).trim();
+  if (request.stage === "select") return { selected: request.items.slice(0, request.count).map((item) => item.id) };
+  if (request.stage === "analyze") return { items: request.units.slice(0, request.count).map((unit, index) => ({ text: firstSentence(unit.text), weight: index === 0 ? 3 : 2, sources: [unit.id] })), warnings: [] };
   const unit = request.units[0];
-  const sentence = unit.text.replace(/^#+\s.*$/gm, "").split(/(?<=[.!?])\s+/).map((part) => part.replace(/\s+/g, " ").trim()).find((part) => part.split(" ").length > 3) ?? unit.text.slice(0, 160).trim();
+  const sentence = request.items[0] ?? firstSentence(unit.text);
   const term = sentence.split(" ").map((word) => word.replace(/[^\p{L}\p{N}-]/gu, "")).reduce((longest, word) => word.length > longest.length ? word : longest, "");
   const sources = [unit.id];
   const cards: GeneratedSourceCard[] = [
@@ -669,8 +673,8 @@ async function requestSourceCardsDemo(request: AiSourceCardsRequest, signal: Abo
     { form: "single-choice", front: `Welcher Begriff steht in ${unit.label}?`, back: "", options: [{ text: term, correct: true }, { text: "Photosynthese", correct: false }, { text: "Osmose", correct: false }], explanation: "", sources },
     { form: "multiple-choice", front: `Was trifft auf ${unit.label} zu?`, back: "", options: [{ text: `Enthält „${term}“`, correct: true }, { text: "Ist ein Abschnitt der Quelle", correct: true }, { text: "Stammt aus einer anderen Quelle", correct: false }], explanation: "", sources },
   ];
-  return { cards: cards.filter((card) => request.settings.cardForms.includes(card.form)).slice(0, request.limit), warnings: request.avoid.length ? [] : ["Vorschau ohne KI: Die Vorschläge sind Beispiele aus dem ersten Satz jedes Abschnitts."], discarded: 0 };
-}
+  return { cards: cards.filter((card) => request.settings.cardForms.includes(card.form)).slice(0, request.count), warnings: ["Vorschau ohne KI: Die Vorschläge sind Beispiele aus dem ersten Satz jedes Abschnitts."], discarded: 0 };
+}) as AiSourceCardsRequester;
 
 async function generateSummaryDemo(input: SummaryGenerationInput, signal: AbortSignal, mode = "success"): Promise<SummaryGenerationResult> {
   await new Promise<void>((resolve, reject) => {
