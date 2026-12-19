@@ -7391,7 +7391,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget [data-heatmap-period="year"] { --core-heatmap-year-cell: clamp(12px, calc((100cqh - 3.5rem) / 7), 2rem); gap: 3px; }
   .dashboard-widget [data-heatmap-period="year"] .core-heatmap-month { height: 1rem; line-height: 1rem; }
   .dashboard-widget [data-heatmap-period="year"] .core-heatmap-weekday { height: var(--core-heatmap-year-cell); min-height: 0; font-size: 0.625rem; line-height: 1; }
-  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-year-cell { border-radius: 3px; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-year-cell { border-radius: calc(var(--core-radius-marker) / 2); }
 }
 @media (max-width: 639px) {
   .dashboard-modules .core-page-header-with-action { flex-wrap: nowrap; align-items: flex-end; }

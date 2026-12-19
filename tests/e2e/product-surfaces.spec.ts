@@ -541,6 +541,7 @@ test("Lerntimer starts globally, persists, stays synchronized between tabs and e
   await secondPage.getByRole("navigation", { name: /Hauptmen/ }).waitFor({ state: "visible" });
 
   await minutes.fill("25");
+  await seconds.fill("00");
   await control.getByRole("button", { name: "Lerntimer starten", exact: true }).click();
   await expect(page.locator('[data-navigation-layout="top-bar"] [data-pomodoro-pill]')).toHaveAttribute("aria-label", "Lerntimer pausieren, noch 25 Min.");
   await expect(secondPage.locator('[data-navigation-layout="top-bar"] [data-pomodoro-pill]')).toHaveAttribute("aria-label", "Lerntimer pausieren, noch 25 Min.");
