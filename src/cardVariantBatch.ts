@@ -176,6 +176,6 @@ export function summarizeCardVariantBatch(result: CardVariantBatchResult, mode: 
     return { kind: "bar", message: parts.join(", ") };
   }
   if (result.stopped?.reason === "cancelled") return { kind: "toast", message: `Abgebrochen. ${variantCount(result.created)} generiert.` };
-  if (result.created === 0) return { kind: "toast", message: mode === "refresh" ? "Alle Varianten stammen bereits aus der aktuellen Version." : "Keine Karte ohne Variante gefunden." };
+  if (result.created === 0 && mode === "missing") return { kind: "toast", message: "Keine Karte ohne Variante gefunden." };
   return { kind: "toast", message: `${variantCount(result.created)} ${mode === "refresh" ? "neu generiert" : "generiert"}.${result.hasMore ? " Für weitere Karten erneut starten." : ""}` };
 }

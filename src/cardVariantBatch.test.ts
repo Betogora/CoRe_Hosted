@@ -178,7 +178,6 @@ test("refresh replaces only variants from an older prompt version and ignores th
 
   assert.deepEqual(generated, ["card-1"], "eine bearbeitete Variante gilt nie als veraltet");
   assert.deepEqual(summarizeCardVariantBatch(result, "refresh"), { kind: "toast", message: "1 Variante neu generiert." });
-  assert.deepEqual(summarizeCardVariantBatch({ ...result, created: 0 }, "refresh"), { kind: "toast", message: "Alle Varianten stammen bereits aus der aktuellen Version." });
 });
 
 test("die Stapelsuche trifft genau die erfassten Stapel, auch eingeschaltete unter ausgeschalteten", () => {
