@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{--canvas:#f6f7f8;--surface:#fff;--muted:#f3f4f6;--track:#e9eef1;--ink:#111827;--ink-2:#4b5563;--ink-3:#6b7280;--rule:#e5e7eb;--rule-2:#d1d5db;--primary:#003049;--primary-hover:#1a455b;--soft:#eaf3f8;--secondary:#c1dae7;--accent:#ef7d00;--warn:#b95e00;--ring:rgba(0,48,73,.2);--lift:0 2px 6px rgba(27,45,59,.07);--float:0 18px 50px -30px rgba(6,52,79,.55),0 0 0 1px rgba(16,24,40,.05);--font:"Manrope Variable",Manrope,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px var(--font);-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--primary);outline-offset:2px}dialog:focus-visible{outline:0}
+header{position:sticky;top:0;z-index:10;display:flex;gap:16px;align-items:center;padding:10px max(16px,calc((100vw - 1180px)/2));background:var(--surface);border-bottom:1px solid var(--rule)}
+header::after{content:"";position:absolute;left:0;bottom:-1px;height:2px;width:var(--p,0%);background:var(--primary);transition:width .3s}
+header h1{margin:0;font-size:16px;font-weight:650;white-space:nowrap}
+.track{display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--track)}
+.track button{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink-2);font-weight:500;white-space:nowrap}
+.track button:hover{color:var(--ink)}.track button[aria-current],.track button[aria-pressed=true]{background:var(--surface);color:var(--primary);font-weight:600;box-shadow:var(--lift)}
+.nav{flex:1;min-width:0;display:flex;gap:6px;align-items:center}.tabs{position:relative;min-width:0;overflow-x:auto;scrollbar-width:none}.res{flex:0 0 auto;height:36px;padding:0 12px;border:1px solid var(--rule-2);border-radius:10px;background:var(--surface);color:var(--ink-2);font-weight:600}.res small{margin-left:4px;color:var(--ink-3);font-size:12px;font-weight:600}.res[aria-current]{border-color:var(--primary);background:var(--primary);color:#fff}.res[aria-current] small{color:var(--secondary)}.tabs::-webkit-scrollbar{display:none}
+.tabs i{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:6px;background:var(--primary);color:#fff;font:700 11px/1 var(--font)}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 40px}
+.case{display:none}.case.on{display:block}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;background:var(--track);color:var(--ink-2);font-size:12px;font-weight:600}
+h2{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:0 0 4px;font-size:26px;line-height:32px;font-weight:650;letter-spacing:-.01em}.lead{margin:0 0 24px;max-width:72ch;color:var(--ink-2);font-size:16px;line-height:24px}
+.points{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:-8px 0 28px}
+.point{padding:14px 16px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}.point b{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-weight:650}.point ul{margin:0;padding-left:18px;color:var(--ink-2)}.point li+li{margin-top:2px}
+.key{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--secondary);color:var(--primary);font:700 12px/1 var(--font)}.key.alt{background:var(--primary);color:#fff}
+.scene{margin:0 0 32px}.scene h3{position:relative;display:flex;gap:8px;align-items:center;margin:0 0 4px;font-size:16px;line-height:24px;font-weight:650}.scene>p{margin:0 0 10px;color:var(--ink-2)}
+.scene.act>h3::before{content:"";position:absolute;left:-13px;top:9px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,390px));gap:40px 20px;margin-top:32px}.row.wide{grid-template-columns:repeat(var(--n),minmax(0,1fr))}figure{position:relative;margin:0}
+figcaption{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-weight:600}figcaption span{min-width:0;overflow-wrap:anywhere}.key{flex-shrink:0}
+figure img{display:block;width:100%;border:1px solid var(--rule);border-radius:14px;background:var(--surface);box-shadow:var(--lift);cursor:zoom-in}
+.seg{display:none;width:max-content;max-width:100%;flex-wrap:wrap;margin:8px 0 -6px}
+.chip{position:absolute;top:-25px;left:14px;display:inline-flex;gap:6px;align-items:center;max-width:calc(100% - 28px);height:26px;padding:0 10px 0 3px;border:1px solid var(--rule);border-bottom:0;border-radius:8px 8px 0 0;background:var(--surface);font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none}.chip>span:last-child{overflow:hidden;text-overflow:ellipsis}.chip .key{min-width:20px;height:20px}
+body.m-toggle .row:not(.journey-row){grid-template-columns:minmax(0,390px)}body.m-toggle .row.wide:not(.journey-row){grid-template-columns:minmax(0,800px)}
+body.m-toggle .row:not(.journey-row) figure:not(.shown){display:none}body.m-toggle .row:not(.journey-row) figure img{cursor:pointer}
+body.m-toggle .seg{display:flex}body.m-toggle .row:not(.journey-row){margin-top:12px}body.m-toggle .row:not(.journey-row) .chip{display:none}
+.journey{overflow-x:auto;margin:20px 0 32px;padding-bottom:6px}.journey .row{grid-template-columns:repeat(var(--n),280px);width:max-content}.journey .scene{margin-bottom:24px}.journey figcaption{min-height:40px;align-items:flex-end}.journey figure p{margin:8px 0 0;color:var(--ink-2);font-size:12px;line-height:16px}
+.bar{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:12px;border-radius:18px;background:var(--surface);box-shadow:var(--float)}
+.btn,.bar input{height:40px;padding:0 14px;border:1px solid var(--rule-2);border-radius:10px;background:var(--surface);font-weight:600}
+.btn{display:inline-flex;align-items:center;gap:8px}.btn:hover{background:var(--muted)}.btn:disabled{opacity:.45;cursor:default;background:var(--surface)}
+.btn[aria-pressed=true]{border-color:var(--primary);background:var(--soft);color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.btn.primary{border-color:var(--primary);background:var(--primary);color:#fff}.btn.primary:hover{background:var(--primary-hover)}
+.bar input{flex:1 1 220px;font-weight:400}.bar input::placeholder{color:var(--ink-3)}.bar input:focus{outline:0;border-color:var(--primary);box-shadow:0 0 0 3px var(--ring)}
+.bar .back{margin-left:auto}.lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.keys{margin:0 4px;color:var(--ink-3);font-size:12px;line-height:16px;white-space:nowrap}
+kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;margin:0 1px;padding:0 4px;border:1px solid var(--rule-2);border-bottom-width:2px;border-radius:5px;background:var(--surface);color:var(--ink-2);font:600 11px/1 var(--font)}.keys kbd:first-child{margin-left:0}.keys span{margin-right:12px}
+.panel{overflow:hidden;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 16px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}tr:last-child td{border-bottom:0}th{color:var(--ink-3);font-size:12px;font-weight:600;background:var(--muted)}
+td:first-child{font-weight:650;white-space:nowrap}.open{color:var(--warn);font-weight:600}
+textarea{display:block;width:100%;margin-top:16px;padding:14px 16px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);font:13px/20px ui-monospace,Consolas,monospace;resize:vertical}
+dialog{padding:0;border:0;outline:0;background:transparent;max-width:96vw}dialog::backdrop{background:rgba(17,24,39,.72);backdrop-filter:blur(2px)}
+dialog img{display:block;max-height:calc(96vh - 56px);max-width:100%;margin:0 auto;border-radius:14px}
+.zcap{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;align-items:center;margin:0 auto 10px;padding:6px 6px 6px 8px;border-radius:12px;background:var(--surface);width:max-content;max-width:100%}.zcap b{display:flex;gap:8px;align-items:center;font-weight:600}.zcap .keys{flex-basis:auto;margin:0}
+.bar.many .keys{display:none}@media(max-width:1100px){header h1{display:none}.bar .keys{display:none}}
+@media(max-width:760px){header{flex-wrap:wrap;gap:8px}.nav{order:2;flex-basis:100%}.modes{flex:1;overflow-x:auto}.row{gap:36px 8px}.row.many:not(.journey-row){grid-template-columns:repeat(2,minmax(0,1fr))}h2{font-size:24px;line-height:30px}.lead{font-size:15px;line-height:22px}.bar{bottom:8px;margin:12px -8px 0;padding:10px}.bar [data-pick]{flex:1 1 40%;min-width:0;padding:0 10px}.bar input{flex:1 1 55%;min-width:0}.bar .back{display:none}.keys{display:none}}
+</style></head><body>
+<header><h1 id="h1">__TITLE__</h1><div class="nav"><nav class="tabs track" id="tabs"></nav><button type="button" class="res" id="res"></button></div><div class="modes track" role="group" aria-label="Vergleich"><button type="button" data-mode="side">Nebeneinander</button><button type="button" data-mode="toggle">Umschalten</button></div></header>
+<main id="main"></main><dialog id="zoom"><p class="zcap"><b></b><span class="keys"><span><kbd>←</kbd><kbd>→</kbd> Variante</span><span><kbd>↑</kbd><kbd>↓</kbd> Szene</span><kbd>Esc</kbd> schließen</span></p><img alt=""></dialog>
+<script>
+const S = __DATA__, C = S.cases, IMG = S.images, KEY = "ab-review:" + S.title, M = Array.isArray(S.matrix) && S.matrix.length;
+let st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+const e = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const label = (c, k) => (c.variants.find((v) => v.key === k) || {}).label || k;
+const key = (k, i) => `<span class="key${i ? " alt" : ""}">${e(k)}</span>`;
+const G = [], GC = [], GJ = [], SH = [];
+function group(ci, variants, refs, title, journey) { GC.push(ci); GJ.push(!!journey); SH.push(0); return G.push(variants.map((v) => ({ key: v.key, src: IMG[refs[v.key]], label: v.label, title }))) - 1; }
+const row = (ci, variants, refs, alt) => {
+  const g = group(ci, variants, refs, alt);
+  return `<div class="seg track" role="group" aria-label="Variante">${variants.map((v, i) => `<button type="button" data-g="${g}" data-v="${i}">${key(v.key, i)}${e(v.label)}</button>`).join("")}</div>
+  <div class="row${variants.length > 2 ? " many" : ""}" style="--n:${variants.length}" data-row="${g}">${variants.map((v, i) => `<figure class="${i ? "" : "shown"}" data-g="${g}" data-v="${i}"><img src="${IMG[refs[v.key]]}" alt="${e(alt)}, ${e(v.label)}"><span class="chip">${key(v.key, i)}<span>${e(v.label)}</span></span></figure>`).join("")}</div>`;
+};
+function scenes(c, ci) {
+  if (c.layout !== "journey") {
+    return c.scenes.map((s) => `<div class="scene"><h3>${e(s.title || s.scene)}<span class="tag">${e(s.view)}</span></h3>${s.note ? `<p>${e(s.note)}</p>` : ""}${row(ci, c.variants, s.images, s.title || s.scene)}</div>`).join("");
+  }
+  const gs = c.scenes.map((s, i) => group(ci, c.variants, s.images, `${i + 1}. ${s.title || s.scene}`, true));
+  return `<div class="journey" role="region" aria-label="${e(c.title)}: Journey-Matrix" tabindex="0">
+      ${c.variants.map((v, vi) => `<div class="scene">
+        <h3>${key(v.key, vi)}${e(v.label)}</h3>
+        <div class="row journey-row" style="--n:${c.scenes.length}">
+          ${c.scenes.map((s, i) => `<figure data-g="${gs[i]}" data-v="${vi}">
+            <figcaption>${i + 1}. ${e(s.title || s.scene)}</figcaption>
+            <img src="${IMG[s.images[v.key]]}" alt="${e(v.label)}, Schritt ${i + 1}: ${e(s.title || s.scene)}">
+            ${s.note ? `<p>${e(s.note)}</p>` : ""}
+          </figure>`).join("")}
+        </div>
+      </div>`).join("")}
+    </div>`;
+}
+const RESULT = C.length + (M ? 1 : 0);
+let cur = 0, next;
+const keys = `<span class="keys"><span><kbd>←</kbd><kbd>→</kbd> Variante</span><span><kbd>↑</kbd><kbd>↓</kbd> Fall</span><kbd>N</kbd> Notiz</span>`;
+const nav = (i, next = "Weiter", id = "") => `<button type="button" class="btn back" data-go="${i - 1}" ${i ? "" : "disabled"}>Zurück</button><button type="button" class="btn primary" ${id ? `id="${id}"` : `data-go="${i + 1}"`}>${next}</button>`;
+if (S.intro) document.getElementById("h1").title = S.intro;
+document.getElementById("main").innerHTML = C.map((c, i) => `
+<section class="case" data-i="${i}">
+  <h2>${e(c.title)}${c.kind ? `<span class="tag">${e(c.kind)}</span>` : ""}</h2><p class="lead">${e(c.lead)}</p>
+  ${c.points ? `<div class="points">${c.variants.map((v, vi) => c.points[v.key] ? `<div class="point"><b>${key(v.key, vi)}${e(v.label)}</b><ul>${c.points[v.key].map((p) => `<li>${e(p)}</li>`).join("")}</ul></div>` : "").join("")}</div>` : ""}
+  ${c.layout === "journey" ? `<p class="lead">Jede Zeile zeigt einen Durchlauf. Weitere Schritte durch horizontales Scrollen ansehen, Bilder zum Vergrößern anklicken.</p>` : ""}
+  ${scenes(c, i)}
+  <div class="bar${c.variants.length > 2 ? " many" : ""}">${c.variants.map((v, vi) => `<button type="button" class="btn" data-pick="${e(v.key)}">${key(v.key, vi)}<span class="lbl">${e(v.label)}</span></button>`).join("")}
+    <input data-note placeholder="Notiz (optional)" value="${e(st[c.id]?.note)}">${keys}${nav(i)}</div>
+</section>`).join("") + (M ? `<section class="case" data-i="${C.length}"><h2>Alle Szenen und Ansichten</h2><p class="lead">Nur zum Ansehen, ohne Entscheidung.</p>
+  ${S.matrix.map(([scene, view, variants]) => `<div class="scene"><h3>${e(scene)}<span class="tag">${e(view)}</span></h3>${row(C.length, variants, Object.fromEntries(variants.map((v) => [v.key, `${v.key}/${view}/${scene}`])), `${scene}, ${view}`)}</div>`).join("")}
+  <div class="bar">${nav(C.length)}</div></section>` : "")
+  + `<section class="case" data-i="${RESULT}"><h2>Entscheidungen</h2>
+  <div class="panel" style="margin-top:20px"><table><thead><tr><th>ID</th><th>Entscheidung</th><th>Wahl</th><th>Notiz</th></tr></thead><tbody id="sum"></tbody></table></div>
+  <textarea id="out" readonly></textarea><div class="bar">${nav(RESULT, "Prompt kopieren", "copy")}</div></section>`;
+document.querySelectorAll(".row[data-row] figure:first-child img").forEach((img) => { const wide = () => img.closest(".row").classList.toggle("wide", img.naturalWidth > img.naturalHeight); img.complete ? wide() : img.addEventListener("load", wide); });
+function prompt() {
+  const notes = C.filter((c) => st[c.id]?.note).map((c) => `- ${c.id}: ${st[c.id].note}`);
+  return `„${S.title}“: ${C.map((c) => `${c.id} ${st[c.id]?.pick || "offen"}`).join(", ")}.` + (notes.length ? `\nNotizen:\n${notes.join("\n")}` : "") + "\nBitte so umsetzen, offene Fälle nachfragen.";
+}
+function render() {
+  const done = C.filter((c) => st[c.id]?.pick).length;
+  document.getElementById("tabs").innerHTML = C.map((c, i) => `<button type="button" data-go="${i}" ${i === cur ? 'aria-current="step"' : ""} title="${e(c.title)}">${e(c.id)}${st[c.id]?.pick ? `<i>${e(st[c.id].pick)}</i>` : ""}</button>`).join("")
+    + (M ? `<button type="button" data-go="${C.length}" ${cur === C.length ? 'aria-current="step"' : ""}>Matrix</button>` : "")
+;
+  const res = document.getElementById("res"); res.dataset.go = RESULT; res.innerHTML = `Ergebnis <small>${done}/${C.length}</small>`; res.toggleAttribute("aria-current", cur === RESULT);
+  const tabs = document.getElementById("tabs"), on = tabs.querySelector("[aria-current]"); if (on) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
+  document.querySelector("header").style.setProperty("--p", (100 * done / C.length) + "%");
+  document.querySelectorAll(".case").forEach((el) => el.classList.toggle("on", +el.dataset.i === cur));
+  document.querySelectorAll(".case").forEach((el) => { const c = C[+el.dataset.i]; if (c) el.querySelectorAll("[data-pick]").forEach((b) => b.setAttribute("aria-pressed", String(st[c.id]?.pick === b.dataset.pick))); });
+  document.body.classList.toggle("m-toggle", st._mode === "toggle");
+  document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String((st._mode || "side") === b.dataset.mode)));
+  document.getElementById("sum").innerHTML = C.map((c) => `<tr><td>${e(c.id)}</td><td>${e(c.title)}</td><td>${st[c.id]?.pick ? `${key(st[c.id].pick, c.variants.findIndex((v) => v.key === st[c.id].pick))} ${e(label(c, st[c.id].pick))}` : '<span class="open">offen</span>'}</td><td>${e(st[c.id]?.note)}</td></tr>`).join("");
+  const out = document.getElementById("out"); out.value = prompt(); out.rows = out.value.split("\n").length;
+  mark();
+}
+const Z = document.getElementById("zoom"), ZI = Z.querySelector("img"), ZC = Z.querySelector("b");
+let act = null, zg = 0, zv = 0;
+const mod = (i, n) => (i % n + n) % n;
+const caseGroups = () => G.map((_, g) => g).filter((g) => GC[g] === cur);
+const activeGroup = () => (act !== null && GC[act] === cur ? act : caseGroups()[0] ?? null);
+function mark() { const g = activeGroup(); document.querySelectorAll(".scene.act").forEach((s) => s.classList.remove("act")); if (g !== null && !GJ[g]) document.querySelector(`.row[data-row="${g}"]`)?.closest(".scene").classList.add("act"); }
+function zoom(g, v) { zg = g; zv = mod(v, G[g].length); const it = G[g][zv]; ZI.src = it.src; ZI.alt = `${it.title}, ${it.label}`; ZC.innerHTML = `${key(it.key, zv)}${e(it.label)}<span class="tag">${e(it.title)}</span>`; if (!Z.open) Z.showModal(); }
+function show(g, v) {
+  SH[g] = mod(v, G[g].length);
+  document.querySelectorAll(`figure[data-g="${g}"]`).forEach((f) => f.classList.toggle("shown", +f.dataset.v === SH[g]));
+  document.querySelectorAll(`.seg button[data-g="${g}"]`).forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.v === SH[g])));
+}
+const go = (i) => { clearTimeout(next); cur = Math.max(0, Math.min(RESULT, i)); act = null; if (Z.open) Z.close(); render(); scrollTo({ top: 0 }); };
+const pick = (k) => { const c = C[cur]; if (!c || !c.variants.some((v) => v.key === k)) return false; st[c.id] = { ...st[c.id], pick: k }; save(); render(); clearTimeout(next); next = setTimeout(() => go(cur + 1), 350); return true; };
+const setAct = (g) => { if (act !== g) { act = g; mark(); } };
+addEventListener("mouseover", (ev) => { const f = ev.target.closest?.("[data-g]"); if (f) setAct(+f.dataset.g); });
+addEventListener("click", (ev) => {
+  const t = ev.target.closest("button,img"); if (!t) return;
+  const f = t.closest("[data-g]"); if (f) setAct(+f.dataset.g);
+  if (t.tagName === "BUTTON" && f) show(act, +t.dataset.v);
+  else if (t.tagName === "IMG" && f && st._mode === "toggle" && !GJ[act]) show(act, SH[act] + 1);
+  else if (t.tagName === "IMG" && f) zoom(act, +f.dataset.v);
+  else if (t.dataset.mode) { st._mode = t.dataset.mode; save(); render(); }
+  else if (t.dataset.pick) pick(t.dataset.pick);
+  else if (t.dataset.go) go(+t.dataset.go);
+  else if (t.id === "copy") { const o = document.getElementById("out"); o.select(); navigator.clipboard?.writeText(o.value); t.textContent = "Kopiert"; }
+});
+Z.onclick = () => Z.close();
+addEventListener("input", (ev) => { if (!ev.target.matches?.("[data-note]")) return; const c = C[cur]; st[c.id] = { ...st[c.id], note: ev.target.value }; save(); render(); });
+addEventListener("keydown", (ev) => {
+  if (ev.target.matches?.("input,textarea")) { if (ev.key === "Escape" || ev.key === "Enter") ev.target.blur(); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[ev.key];
+  if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+    if (Z.open) zoom(zg, zv + d);
+    else if (ev.target.closest?.(".journey")) return;
+    else { const g = activeGroup(); if (g === null) return; if (st._mode === "toggle" && !GJ[g]) show(g, SH[g] + d); else zoom(g, d < 0 ? 0 : 1); }
+  } else if (d) {
+    if (!Z.open) go(cur + d);
+    else { const gs = caseGroups(), g = gs[mod(gs.indexOf(zg) + d, gs.length)]; setAct(g); zoom(g, zv); }
+  } else if (ev.key.length === 1) { if (ev.key.toUpperCase() !== "N") return void pick(ev.key.toUpperCase()); ev.preventDefault(); document.querySelector(".case.on [data-note]")?.focus(); }
+  else return;
+  ev.preventDefault();
+});
+G.forEach((_, g) => show(g, 0));
+render();
+</script></body></html>
