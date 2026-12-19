@@ -71,7 +71,7 @@ function Checkable({ kind, checked, onCheckedChange, label, description, invalid
   );
 }
 
-export const CHECKBOX_MARK = <svg className="core-checkbox-mark" viewBox="0 0 17 18" aria-hidden="true"><polyline points="1 9 7 14 15 4" /></svg>;
+const CHECKBOX_MARK = <svg className="core-checkbox-mark" viewBox="0 0 17 18" aria-hidden="true"><polyline points="1 9 7 14 15 4" /></svg>;
 
 /** The native checkbox stays the focusable, labelled element. */
 export function CoreCheckbox({ indeterminate = false, accent, ...props }: CoreCheckboxProps) {

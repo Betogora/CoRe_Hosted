@@ -16,7 +16,6 @@ import type { Deck } from "../coreTypes.ts";
 import { buildSortedDeckChildren } from "../deckOrdering.ts";
 import { DECK_DEPTH_INDENT_PX, getVisibleDeckDepth } from "../deckHierarchy.ts";
 import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
-import { CHECKBOX_MARK } from "./formControls.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 
 const SELECT_VALUE_PREFIX = "core-select:";
@@ -58,7 +57,7 @@ export interface DeckSelectProps extends Omit<CoreSelectProps, "options" | "lead
 
 export type DeckMultiSelectProps = { decks: readonly Deck[] } & (
   | { value: "all" | string[]; onValueChange: (value: "all" | string[]) => void }
-  /** Every deck toggles on its own behind a checkbox, subdecks of a chosen deck included; `selected` is the effective selection. */
+  /** Every deck toggles on its own, subdecks of a chosen deck included; `selected` is the effective selection. */
   | { selected: ReadonlySet<string>; onToggle: (deckId: string, on: boolean) => void; triggerLabel: string }
 );
 
@@ -567,13 +566,12 @@ export function DeckMultiSelect(props: DeckMultiSelectProps) {
                 data-deck-select-option={row.deck.id}
                 data-deck-depth={visibleDepth}
                 onClick={() => toggle(row.deck.id)}
-                className={`${DECK_OPTION_CLASS} disabled:cursor-default ${toggles ? "!pr-3" : ""}`}
+                className={`${DECK_OPTION_CLASS} disabled:cursor-default`}
                 style={{ paddingInlineStart: `calc(0.75rem + ${visibleDepth * DECK_DEPTH_INDENT_PX}px)` }}
               >
-                {toggles ? <span className="core-checkbox" data-state={checked ? "checked" : "unchecked"} aria-hidden="true"><span className="core-checkbox-control">{CHECKBOX_MARK}</span></span> : null}
                 <DeckAppearanceIcon data-deck-icon="true" deck={row.deck} className="size-7 shrink-0" iconSize={14} />
                 <span className="min-w-0 flex-1 truncate">{row.deck.name}</span>
-                {checked && !toggles ? OPTION_CHECK : null}
+                {checked ? OPTION_CHECK : null}
               </button>
             </CoreTooltip>
           );
