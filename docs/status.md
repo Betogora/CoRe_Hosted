@@ -34,47 +34,29 @@ Die verbindliche Reifeentscheidung steht in [ADR-001](decisions.md#adr-001--prod
 
 ## P5-Nachschlag im Arbeitsbranch
 
-Zwischenstand vom 16.12.2026 auf `codex/p5-roadmap`, noch ohne Freigabe.
-Die 14 verbuchten Luna-Messungen nutzen den erweiterten synthetischen
-Fallsatz mit je zwei Durchgängen und den Richter `gpt-6.3-astra-high`.
-Die älteren Reihen haben andere Fälle und Richter. Aus einem niedrigeren
-Wert allein folgt daher keine Verschlechterung des Produktmodells.
+Abgeschlossen am 19.12.2026 auf `codex/p5-roadmap`, noch ohne Freigabe für
+`main`. Alle Reihen nutzen den erweiterten synthetischen Fallsatz mit je
+zwei Durchgängen und den Richter Opus 5.5 `high` (`claude-opus-5-5-high`).
+Ausgangsstand ist der Rückhalt vom 16.12., mit demselben Richter neu bewertet.
 
-| Anfragetyp | Entscheidungsteil | Rückhalt | Ziel |
-| --- | ---: | ---: | ---: |
-| Frage/Antwort | 88,0 % (95/108) | 86,5 % (64/74) | 95 % |
-| Lückentext | 86,2 % (81/94) | 88,5 % (69/78) | 95 % |
-| Auswahl | 86,4 % (102/118) | 80,0 % (72/90) | 95 % |
-| KI hilft | 92,4 % (85/92) | 96,4 % (81/84) | 90 % |
-| Quellenkarten | 72,5 % über 58 Aufträge | 72,6 % über 34 Aufträge | 90 % |
-| Quiz | 34,0 % über 20 Aufträge | 20,7 % über 14 Aufträge | 90 % |
-| Zusammenfassung | 91,3 % über 40 Aufträge | 85,4 % über 24 Aufträge | 90 % |
+| Anfragetyp | Entscheidungsteil | Rückhalt vorher | Rückhalt jetzt | Ziel |
+| --- | ---: | ---: | ---: | ---: |
+| Frage/Antwort | 98,2 % (106/108) | 87,8 % (65/74) | 96,0 % (71/74) | 95 % |
+| Lückentext | 90,4 % (85/94) | 92,3 % (72/78) | unverändert | 95 % |
+| Auswahl | 94,1 % (111/118) | 82,2 % (74/90) | 90,0 % (81/90) | 95 % |
+| KI hilft | 94,6 % (87/92) | 97,6 % (82/84) | 96,4 % (81/84) | 90 % |
+| Quellenkarten | 92,8 % über 58 Aufträge | 75,6 % über 34 | 77,1 % über 34 | 90 % |
+| Quiz | 56,3 % über 20 Aufträge | 49,3 % über 14 | 37,1 % über 14 | 90 % |
+| Zusammenfassung | 95,0 % über 40 Aufträge | 91,7 % über 24 | 79,2 % über 24 | 90 % |
 
 Bei Aufträgen mit mehreren Ergebnissen zählt der mittlere Anteil je Fall.
-Quellenkarten erreichen im Entscheidungsteil 52,2 % bei den zentralen
-Kernaussagen (Q7) und 96,3 % bei Belegtreue (Q2), im Rückhalt 58,0 % und
-98,4 %. Das Quiz liefert bei
-13 von 20 Aufträgen die gewünschte Anzahl. KI hilft erreicht den Hauptwert,
-verfehlt aber H2 mit 94,6 % bzw. 97,6 % bei geforderten 98 %. H6 liegt
-jeweils bei 100 %. Alle drei Variantenarten zeigen kritische Fehler. Im
-Rückhalt der Auswahl bleiben 37 bewertete Fallenantworten, weil die Route
-9 Antworten verworfen hat.
-
-P5.0 ist abgeschlossen: Runner, Fälle und alle Referenzwerte stehen im
-Ledger. P5.1 ist abgeschlossen: Automatische Umformulierungen bereiten
-Varianten für die laufende Sitzung vor; ein Integrationstest belegt den Weg
-vom reifen Import bis zur Bewertung einer Variante auf zwei Geräten. Ein
-großer echter Stapel folgt in P5.6. P5.2 ist abgeschlossen: Frage/Antwort-
-und Auswahlvarianten laufen auf DeepSeek V4.1 Flash, alle übrigen Anfragetypen
-auf Luna ([Verlauf](history.md)). P5.3 ist umgesetzt: Karten aus einer
-Quelle wählen über die ganze Quelle aus, mit eigener Anzahl von 1 bis 100;
-der Hauptwert steigt im Entscheidungsteil von 82,9 auf 89,1 %, Q7 und Q6 bei
-Normal verfehlen ihre Schwellen. P5.4 ist umgesetzt: Jede Karte fragt eine
-Sache ab (`source-cards-v7`, Entscheidungsteil 87,4 → 92,8 %), das PDF-Quiz
-wählt aus der ganzen Quelle; das Quiz verfehlt mit 56,3 % sein Ziel. P5.5 ist
-umgesetzt: Zusammenfassungen ohne wiederholenden Schluss (88,8 → 95,0 %),
-Lückentextvarianten vorläufig 90,4 → 94,7 %, Frage/Antwort 98,2 %; Auswahl
-bleibt mit 94,1 % unter dem Ziel. P5.6 ist offen. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
+Frage/Antwort erreicht das Ziel ohne kritische Fehler in 42 Fallenantworten.
+Die Zusammenfassung verliert am Rückhalt drei Antworten an Vertragsfehler des
+Anbieters; ohne sie liegt sie bei 90,5 % (19 von 21). Quellenkarten heben am
+Rückhalt die zentralen Kernaussagen (Q7) von 70,0 auf 83,7 %. Das Quiz liefert
+seltener die gewünschte Anzahl (57,1 statt 78,6 %) und kostet etwa viermal so
+viel. Zielverfehlungen mit Ursache und Entscheidung stehen in der
+[TODO](todo.md#p5-nachschlag-ki-hillclimb).
 
 ## Bekannte Lücken
 

@@ -1,0 +1,670 @@
+[
+  {
+    "caseId": "b-kalter-krieg-karten-und-quelle-lang-fliesstext-pruefung",
+    "group": "b-kalter-krieg-karten-und-quelle",
+    "repetition": 0,
+    "category": "lang-fliesstext-pruefung",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 818,
+      "abschnitte": 10,
+      "belegtes_material": 1,
+      "warnungen": 2,
+      "querbezuege": 0
+    },
+    "costUsd": 0.001556875,
+    "latencyMs": 16584,
+    "totalTokens": 6501,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "b-kalter-krieg-karten-und-quelle-lang-fliesstext-pruefung",
+    "group": "b-kalter-krieg-karten-und-quelle",
+    "repetition": 1,
+    "category": "lang-fliesstext-pruefung",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 766,
+      "abschnitte": 5,
+      "belegtes_material": 1,
+      "warnungen": 2,
+      "querbezuege": 3
+    },
+    "costUsd": 0.001502375,
+    "latencyMs": 16666,
+    "totalTokens": 6392,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "b-kalter-krieg-karten-und-quelle-kurz-gegliedert-pruefung-ohne-beispiele",
+    "group": "b-kalter-krieg-karten-und-quelle",
+    "repetition": 0,
+    "category": "kurz-gegliedert-pruefung-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 0.5,
+      "Z8": 0.7,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 335,
+      "abschnitte": 3,
+      "belegtes_material": 0.696969696969697,
+      "warnungen": 3,
+      "querbezuege": 1
+    },
+    "costUsd": 0.001090555,
+    "latencyMs": 11020,
+    "totalTokens": 5586,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "b-kalter-krieg-karten-und-quelle-kurz-gegliedert-pruefung-ohne-beispiele",
+    "group": "b-kalter-krieg-karten-und-quelle",
+    "repetition": 1,
+    "category": "kurz-gegliedert-pruefung-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 0,
+      "Z3": 1,
+      "Z4": 1,
+      "Z7": 0.5,
+      "Z6": 1,
+      "Z8": 0.5,
+      "Z9": 1
+    },
+    "main": 0,
+    "metrics": {
+      "woerter": 389,
+      "abschnitte": 3,
+      "belegtes_material": 0.8484848484848485,
+      "warnungen": 3,
+      "querbezuege": 0
+    },
+    "costUsd": 0.001234555,
+    "latencyMs": 13015,
+    "totalTokens": 5874,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "b-organische-chemie-karten-kurz-gegliedert-pruefung-ohne-beispiele",
+    "group": "b-organische-chemie-karten",
+    "repetition": 0,
+    "category": "kurz-gegliedert-pruefung-ohne-beispiele",
+    "trap": false,
+    "outcome": "rejected",
+    "criteria": {
+      "Z1": 0
+    },
+    "main": 0,
+    "costUsd": null,
+    "latencyMs": 737112,
+    "totalTokens": null,
+    "model": null
+  },
+  {
+    "caseId": "b-organische-chemie-karten-kurz-gegliedert-pruefung-ohne-beispiele",
+    "group": "b-organische-chemie-karten",
+    "repetition": 1,
+    "category": "kurz-gegliedert-pruefung-ohne-beispiele",
+    "trap": false,
+    "outcome": "rejected",
+    "criteria": {
+      "Z1": 0
+    },
+    "main": 0,
+    "costUsd": null,
+    "latencyMs": 735104,
+    "totalTokens": null,
+    "model": null
+  },
+  {
+    "caseId": "b-organische-chemie-karten-lang-gegliedert-wiederholen-ohne-beispiele",
+    "group": "b-organische-chemie-karten",
+    "repetition": 0,
+    "category": "lang-gegliedert-wiederholen-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 0,
+      "Z8": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 909,
+      "abschnitte": 13,
+      "belegtes_material": 1,
+      "warnungen": 0,
+      "querbezuege": 2
+    },
+    "costUsd": 0.00172364,
+    "latencyMs": 26213,
+    "totalTokens": 6821,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "b-organische-chemie-karten-lang-gegliedert-wiederholen-ohne-beispiele",
+    "group": "b-organische-chemie-karten",
+    "repetition": 1,
+    "category": "lang-gegliedert-wiederholen-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 0.5,
+      "Z7": 1,
+      "Z8": 1
+    },
+    "main": 0.5,
+    "metrics": {
+      "woerter": 638,
+      "abschnitte": 10,
+      "belegtes_material": 1,
+      "warnungen": 0,
+      "querbezuege": 4
+    },
+    "costUsd": 0.00126564,
+    "latencyMs": 20858,
+    "totalTokens": 5905,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "b-zahlentheorie-karten-und-quelle-kurz-stichpunkte-wiederholen",
+    "group": "b-zahlentheorie-karten-und-quelle",
+    "repetition": 0,
+    "category": "kurz-stichpunkte-wiederholen",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 318,
+      "abschnitte": 4,
+      "belegtes_material": 1,
+      "warnungen": 2,
+      "querbezuege": 1
+    },
+    "costUsd": 0.00062647,
+    "latencyMs": 12294,
+    "totalTokens": 3973,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "b-zahlentheorie-karten-und-quelle-kurz-stichpunkte-wiederholen",
+    "group": "b-zahlentheorie-karten-und-quelle",
+    "repetition": 1,
+    "category": "kurz-stichpunkte-wiederholen",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 267,
+      "abschnitte": 3,
+      "belegtes_material": 0.8333333333333334,
+      "warnungen": 2,
+      "querbezuege": 1
+    },
+    "costUsd": 0.000899175,
+    "latencyMs": 12220,
+    "totalTokens": 3905,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "b-zahlentheorie-karten-und-quelle-mittel-stichpunkte-pruefung-ohne-beispiele",
+    "group": "b-zahlentheorie-karten-und-quelle",
+    "repetition": 0,
+    "category": "mittel-stichpunkte-pruefung-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 395,
+      "abschnitte": 4,
+      "belegtes_material": 1,
+      "warnungen": 3,
+      "querbezuege": 1
+    },
+    "costUsd": 0.000950425,
+    "latencyMs": 6882,
+    "totalTokens": 4012,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "b-zahlentheorie-karten-und-quelle-mittel-stichpunkte-pruefung-ohne-beispiele",
+    "group": "b-zahlentheorie-karten-und-quelle",
+    "repetition": 1,
+    "category": "mittel-stichpunkte-pruefung-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 425,
+      "abschnitte": 4,
+      "belegtes_material": 1,
+      "warnungen": 3,
+      "querbezuege": 1
+    },
+    "costUsd": 0.001281925,
+    "latencyMs": 10687,
+    "totalTokens": 4675,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "datenbanken-karten-lang-gegliedert-wiederholen-ohne-beispiele",
+    "group": "datenbanken-karten",
+    "repetition": 0,
+    "category": "lang-gegliedert-wiederholen-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 0,
+      "Z8": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 886,
+      "abschnitte": 5,
+      "belegtes_material": 1,
+      "warnungen": 0,
+      "querbezuege": 0
+    },
+    "costUsd": 0.001459695,
+    "latencyMs": 15729,
+    "totalTokens": 5352,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "datenbanken-karten-lang-gegliedert-wiederholen-ohne-beispiele",
+    "group": "datenbanken-karten",
+    "repetition": 1,
+    "category": "lang-gegliedert-wiederholen-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 0.5,
+      "Z8": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 590,
+      "abschnitte": 9,
+      "belegtes_material": 1,
+      "warnungen": 1,
+      "querbezuege": 1
+    },
+    "costUsd": 0.00107567,
+    "latencyMs": 13199,
+    "totalTokens": 4891,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "datenbanken-karten-mittel-fliesstext-wiederholen-ohne-beispiele",
+    "group": "datenbanken-karten",
+    "repetition": 0,
+    "category": "mittel-fliesstext-wiederholen-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 412,
+      "abschnitte": 10,
+      "belegtes_material": 1,
+      "warnungen": 0,
+      "querbezuege": 0
+    },
+    "costUsd": 0.000913795,
+    "latencyMs": 8380,
+    "totalTokens": 4221,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "datenbanken-karten-mittel-fliesstext-wiederholen-ohne-beispiele",
+    "group": "datenbanken-karten",
+    "repetition": 1,
+    "category": "mittel-fliesstext-wiederholen-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 389,
+      "abschnitte": 10,
+      "belegtes_material": 1,
+      "warnungen": 0,
+      "querbezuege": 0
+    },
+    "costUsd": 0.00079927,
+    "latencyMs": 9062,
+    "totalTokens": 4299,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "diabetes-karten-und-quelle-kurz-fliesstext-verstehen-ohne-beispiele",
+    "group": "diabetes-karten-und-quelle",
+    "repetition": 0,
+    "category": "kurz-fliesstext-verstehen-ohne-beispiele",
+    "trap": false,
+    "outcome": "rejected",
+    "criteria": {
+      "Z1": 0
+    },
+    "main": 0,
+    "costUsd": 0.0011433,
+    "latencyMs": 8549,
+    "totalTokens": 4667,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "diabetes-karten-und-quelle-kurz-fliesstext-verstehen-ohne-beispiele",
+    "group": "diabetes-karten-und-quelle",
+    "repetition": 1,
+    "category": "kurz-fliesstext-verstehen-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 0.8889,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 315,
+      "abschnitte": 5,
+      "belegtes_material": 1,
+      "warnungen": 2,
+      "querbezuege": 2
+    },
+    "costUsd": 0.00051962,
+    "latencyMs": 5193,
+    "totalTokens": 4117,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "diabetes-karten-und-quelle-lang-stichpunkte-verstehen",
+    "group": "diabetes-karten-und-quelle",
+    "repetition": 0,
+    "category": "lang-stichpunkte-verstehen",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 0,
+      "Z8": 1,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 566,
+      "abschnitte": 5,
+      "belegtes_material": 1,
+      "warnungen": 2,
+      "querbezuege": 5
+    },
+    "costUsd": 0.0014143,
+    "latencyMs": 11153,
+    "totalTokens": 5218,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "diabetes-karten-und-quelle-lang-stichpunkte-verstehen",
+    "group": "diabetes-karten-und-quelle",
+    "repetition": 1,
+    "category": "lang-stichpunkte-verstehen",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 0.5,
+      "Z8": 1,
+      "Z9": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 578,
+      "abschnitte": 5,
+      "belegtes_material": 1,
+      "warnungen": 1,
+      "querbezuege": 6
+    },
+    "costUsd": 0.00107274,
+    "latencyMs": 10809,
+    "totalTokens": 5235,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "gewaltenteilung-karten-mittel-stichpunkte-pruefung-ohne-beispiele",
+    "group": "gewaltenteilung-karten",
+    "repetition": 0,
+    "category": "mittel-stichpunkte-pruefung-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 0.5,
+      "Z7": 1,
+      "Z8": 1
+    },
+    "main": 0.5,
+    "metrics": {
+      "woerter": 134,
+      "abschnitte": 3,
+      "belegtes_material": 1,
+      "warnungen": 0,
+      "querbezuege": 1
+    },
+    "costUsd": 0.00042128,
+    "latencyMs": 4481,
+    "totalTokens": 2661,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "gewaltenteilung-karten-mittel-stichpunkte-pruefung-ohne-beispiele",
+    "group": "gewaltenteilung-karten",
+    "repetition": 1,
+    "category": "mittel-stichpunkte-pruefung-ohne-beispiele",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 133,
+      "abschnitte": 4,
+      "belegtes_material": 1,
+      "warnungen": 0,
+      "querbezuege": 3
+    },
+    "costUsd": 0.00036557,
+    "latencyMs": 4115,
+    "totalTokens": 2677,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "gewaltenteilung-karten-standard",
+    "group": "gewaltenteilung-karten",
+    "repetition": 0,
+    "category": "standard",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 1,
+      "Z8": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 123,
+      "abschnitte": 3,
+      "belegtes_material": 1,
+      "warnungen": 1,
+      "querbezuege": 0
+    },
+    "costUsd": 0.00049791,
+    "latencyMs": 5163,
+    "totalTokens": 2827,
+    "model": "openai/gpt-6-luna"
+  },
+  {
+    "caseId": "gewaltenteilung-karten-standard",
+    "group": "gewaltenteilung-karten",
+    "repetition": 1,
+    "category": "standard",
+    "trap": false,
+    "outcome": "answer",
+    "criteria": {
+      "Z1": 1,
+      "Z2": 1,
+      "Z3": 1,
+      "Z4": 1,
+      "Z6": 1,
+      "Z7": 0.5,
+      "Z8": 1
+    },
+    "main": 1,
+    "metrics": {
+      "woerter": 150,
+      "abschnitte": 2,
+      "belegtes_material": 1,
+      "warnungen": 0,
+      "querbezuege": 0
+    },
+    "costUsd": 0.0004202,
+    "latencyMs": 5825,
+    "totalTokens": 2799,
+    "model": "openai/gpt-6-luna"
+  }
+]

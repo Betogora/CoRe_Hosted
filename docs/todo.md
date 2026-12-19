@@ -646,136 +646,71 @@ neuen Code.
 
 ## P5-Nachschlag: KI-Hillclimb
 
-Alle bestehenden KI-Funktionen fachlich zuverlässig, schnell und günstig
-betreiben. Frage/Antwort-Varianten wieder aufnehmen. Ausgangspunkt sind
-[KI-Eval](ai-eval.md), das Ledger in `fixtures/ai-eval/` und ADR-049.
-KI-Kontingente, Abrechnung, zusätzliche Dateiformate und Bildverarbeitung
-bleiben außerhalb dieser Pakete.
+P5.0 bis P5.6 sind umgesetzt und am Rückhalt abgenommen
+([Verlauf](history.md#betriebsnachweise), [Messstand](status.md)). Offen
+sind die Zielverfehlungen unten. Die Ziele bleiben bestehen; jede Verfehlung
+braucht einen Kandidaten aus Trainingsfehlern oder eine bewusste Zieländerung.
 
-### Arbeitsweise
-
-- Auf ausdrücklichen Nutzerwunsch je abgeschlossenem Paket
-  `audit-last-change` am gesamten Paketdiff, lokal committen und knapp
-  tabellarisch berichten. Auf diesem Branch bleiben. Kein Push, kein
-  Pull Request, kein Merge.
-  P5.2 folgt auf P5.0, P5.3 und P5.5 auf P5.2, P5.4 auf P5.3.
-  P5.6 schließt alle Pakete ab.
-- Bestand im Code und letzte bestätigte Läufe prüfen. Mit `ai-eval` messen,
-  Ergebnisse im bestehenden Ledger und den Ergebnisdateien dokumentieren.
-  Kandidaten nur aus Trainingsfehlern entwickeln. Entscheidungsteil und
-  Rückhalt gemäß ADR-049 getrennt halten. Keine Optimierung an deren Antworten.
-- Modell, Reasoning, Prompt und Verarbeitungslogik getrennt variieren.
-  Den Vergleich für künftige Modelle mit denselben Fällen, Verträgen und
-  Kriterien wiederholen können. Keine anbieterspezifischen Sonderwege,
-  automatischen Ersatzmodelle oder parallelen Produktimplementierungen.
-- ZDR, Trainingsverbot, Authentifizierung, serverseitige Modellwahl,
-  erzwungene Tool-Aufrufe und strikte Antwortvalidierung beibehalten.
-  Geänderte Verträge bei der Umsetzung in Specs und ADRs nachziehen.
-
-### Übergabe am 16.12.2026
-
-**Hier fortsetzen.** Auf dem lokalen Branch `codex/p5-roadmap` bleiben.
-Ausgangspunkt für den gesamten Diff ist `06314f45`. Die lokalen
-Zwischenstände sind keine Paketabnahmen. Die nicht versionierten Urteile
-liegen nur in diesem Worktree. Erst `git status -sb`, `git log -3 --oneline`
-und `git diff --stat 06314f45..HEAD` prüfen. [Messstand](status.md)
-und Ledger zusammen lesen. P5.0 bis P5.3 sind abgeschlossen. Dieselbe Reihe
-braucht denselben Richter: Auswahl, Basic, Cloze, Quiz und Quellenkarten seit dem
-2026-12-18 Opus 5.5 `high` über `eval-judge` (`claude-opus-5-5-high`),
-die übrigen Typen Codex CLI `gpt-6.3-astra`, Reasoning `high`.
-Neue Läufe nutzen `output/p5`. **Nie die drei gemischten Dev-Läufe** für
-Basic, Cloze und Hilfe unter `output/ai-eval` an einen externen Richter
-geben; sie enthalten lokale Anki-Daten. Die folgenden Hinweise ersetzen
-keine Abnahmekriterien.
-
-#### Leitlinien für P5.2 bis P5.6
-
+- Kandidaten nur aus Trainingsfehlern entwickeln; Entscheidungsteil und
+  Rückhalt gemäß ADR-049 getrennt halten, keine Optimierung an deren Antworten.
+  Modell, Reasoning, Prompt und Verarbeitungslogik getrennt variieren; keine
+  anbieterspezifischen Sonderwege, Ersatzmodelle oder parallelen
+  Produktimplementierungen.
+- Alle Reihen nutzen seit dem 2026-12-19 den Richter Opus 5.5 `high` über
+  `eval-judge` (`claude-opus-5-5-high`) und `output/p5`. **Nie die drei
+  gemischten Dev-Läufe** für Basic, Cloze und Hilfe unter `output/ai-eval` an
+  einen externen Richter geben; sie enthalten lokale Anki-Daten.
 - Muse Ember bleibt zurückgestellt, bis ein ZDR-Endpunkt den erzwungenen
   Werkzeugaufruf annimmt.
 - `verifyPipeline` spielt mehrstufige Aufträge lokal nach. Für geänderte
   Verarbeitung die betroffenen Fälle **vor** dem Lauf festlegen
-  (`coverageCases`, derzeit mehrere Portionen mit zentralen Kernaussagen)
-  und unveränderte Fälle getrennt auf Rückschritte prüfen. H6-Fallen getrennt von H2 auswerten.
-  Kleine Ziele 1 und 3 liegen im Training bislang nur als Wünsche vor;
-  später gegen das echte Zahlenfeld und an langen Quellen prüfen.
-- Quiz und Quellenkarten teilen die Auswahl. Anzahl, Eindeutigkeit und
-  Belege nach der Generierung separat prüfen. Promptkürzung, Modellwechsel
-  und Auswahl nie in einem Experiment vermischen. Die Schwellen unter
-  P5.3 bis P5.6 bleiben bestehen, auch wenn kein Kandidat sie erreicht.
+  (`coverageCases`) und unveränderte Fälle getrennt auf Rückschritte prüfen.
+  Quiz und Quellenkarten teilen die Auswahl; Anzahl, Eindeutigkeit und Belege
+  nach der Generierung separat prüfen.
 
-### P5.3 – Lerninhalte der gesamten Quelle auswählen
+### Zielverfehlungen
 
-Meldung e1214d49. Umgesetzt mit `source-cards-v6` und vorläufig übernommen
-([Verlauf](history.md#betriebsnachweise)); das Ledger führt den Lauf nach der
-Q7-Regel als abgelehnt. In P5.6 bestätigen oder zurücknehmen.
-
-- [ ] Zielverfehlungen im Entscheidungsteil: Q7 steigt in vier langen Gruppen
-      nicht um 15 Punkte, weil v3 dort schon 95–100 % erreicht; Q6 bei Normal
-      65,8 % statt 80 %, weil mittlere Quellen weniger Karten erhalten;
-      Hauptwert 89,1 % statt 90 %.
-- [ ] Der Vergleich mit v4 (`2026-12-03-v4-dev`) ist nicht messbar: Code und
-      Antworten sind nicht erhalten. Die Auswahl zentraler Inhalte bei ungleich
-      wichtigen Kapiteln ist nur gegen v3 belegt.
-
-Nachweis: Alle lesbaren Teile fließen in die Auswahl ein. Q7 je bestehender
-langer Gruppe mindestens 15 Prozentpunkte über v3 und insgesamt mindestens
-80 % bei ausreichender Zielanzahl. Bei ungleich wichtigen Kapiteln bessere
-Auswahl zentraler Inhalte als v4. Q2 mindestens 98 %, Q6 bei Normal mindestens
-80 %, Hauptwert nicht messbar schlechter, Ziel 90 %. Bei gleichmäßig relevantem
-Material Belege aus Anfang, Mitte und Ende, letzte Stelle im letzten Zehntel.
-Kapitel umstellen und die Auswahl zentraler Inhalte auf Positionsabhängigkeit
-prüfen. Kosten und Gesamtzeit für kurze, mittlere und sehr lange Quellen messen.
-
-### P5.4 – Kartenqualität und Quiz
-
-Umgesetzt mit `source-cards-v7` und globaler Auswahl im Quiz
-([Verlauf](history.md#betriebsnachweise)). Die globale Auswahl im Quiz führt
-das Ledger als abgelehnt, weil der Gewinn nicht gesichert ist; vorläufig
-übernommen, in P5.6 bestätigen oder zurücknehmen. Eine Kartenreserve für
-verworfene Vorschläge ist abgelehnt.
-
-- [ ] Zielverfehlungen im Entscheidungsteil: Quiz-Hauptwert 56,3 % statt
-      90 %. Bei 20 Fragen liefern zwei von drei Gruppen nur 11–12, weil die
-      Analyse nicht mehr eigenständige Lerninhalte findet, die dritte verliert
-      verworfene Vorschläge. Multiple Choice hat teils fünf statt vier
-      Optionen (Optionen 95 %). Schwellenfälle Q2 70 % bei zwei Antworten. Single Choice im Training bei allen Formen
-      10 % statt Richtwert 12,5 %.
-- [ ] Repräsentativität der Kartenstichprobe im Stapelquiz über gewählte
-      Stapel und Unterstapel an echten reifen Stapeln prüfen (mit P5.6).
-
-Nachweis: Bei ausreichendem Material genau 5, 10 und 20 Fragen. Bei PDFs
-über 20.000 Zeichen mit gleichmäßig relevantem Material Fragen aus Anfang,
-Mitte und Ende. Keine Dubletten, mehrdeutigen Schwellenfragen oder fehlerhaften
-Single-Choice-Lösungen in den vorgesehenen Prüffällen.
-
-### P5.5 – Prompts und Qualität der weiteren Funktionen
-
-Umgesetzt mit `card-variant-v7` und `learning-summary-v8`
-([Verlauf](history.md#betriebsnachweise)). Der Lückentext ist vorläufig
-übernommen; die Sammelprüfung in P5.6 bestätigt ihn oder nimmt ihn zurück.
-
-- [ ] Zielverfehlungen im Entscheidungsteil: Auswahlvarianten 94,1 % statt
-      95 %. Frage/Antwort 2 Fallenfehler in 54 Antworten statt keinem.
-      KI hilft H2 2 Fehler in 92 Antworten statt höchstens 2 je 100.
-      Zusammenfassung Z7 87,5 %.
-
-Ziele gemäß KI-Eval: Varianten mindestens 95 %, KI hilft und Zusammenfassung
-mindestens 90 %. Keine kritischen Variantenfehler in mindestens 40
-Fallenantworten je Kartenart. H2 höchstens zwei Fehler je 100 Antworten,
-H6 keine Fehler in mindestens 40 Fallenantworten. Z6 mindestens 98 % und
-alle eingebauten Widersprüche erkannt.
-
-### P5.6 – Abschluss und Abnahme
-
-- [ ] Vorläufige Übernahmen durch Sammelprüfung bestätigen oder zurücknehmen.
-      Für jeden finalen Anfragetyp vollständige Rückhaltmessung mit dem
-      produktiven Vertrag durchführen. Ausgangs- und Endstand mit Hauptwert,
-      kritischen Kriterien, Fallzahlen, Kosten und echter Laufzeit vergleichen.
-- [ ] Reale lange Dokumente und importierte reife Stapel lokal prüfen.
-      Keine echten Nutzerinhalte versionieren. Varianten vom Import bis
-      zur Anzeige und Speicherung einer Bewertung mit Variante nachweisen.
-- [ ] Verbleibende Zielverfehlungen mit Ursache und bewusster Entscheidung
-      dokumentieren. Keine stillschweigende Absenkung der Qualitätsziele.
+- [ ] **Quiz:** Rückhalt 37,1 % (vorher 49,3 %), Entscheidungsteil 56,3 %,
+      Ziel 90 %. Häufigstes Fehlerbild ist die Anzahl (Rückhalt 57,1 % statt
+      78,6 %): Bei 20 Fragen findet die Analyse nicht genug eigenständige
+      Lerninhalte, verworfene Vorschläge fehlen. Multiple Choice hat teils fünf
+      Optionen, Schwellenfälle Q2 70 %, Single Choice im Training 10 % statt
+      12,5 %. Ein Quiz kostet rund 0,004 statt 0,001 USD. Entscheidung: Die
+      globale Auswahl bleibt, weil nur sie Fragen aus der ganzen Quelle stellt;
+      eine Kartenreserve ist abgelehnt.
+      Nachweis: Bei ausreichendem Material genau 5, 10 und 20 Fragen; bei PDFs
+      über 20.000 Zeichen mit gleichmäßig relevantem Material Fragen aus
+      Anfang, Mitte und Ende; keine Dubletten, mehrdeutigen Schwellenfragen
+      oder fehlerhaften Single-Choice-Lösungen in den Prüffällen.
+- [ ] **Quellenkarten:** Rückhalt 77,1 % (vorher 75,6 %), Entscheidungsteil
+      92,8 %, Ziel 90 %. Q6 66,6 % statt 80 %, weil mittlere Quellen weniger
+      Karten erhalten; Q2 97,7 % statt 98 %. Q7 steigt in vier langen
+      Gruppen nicht um 15 Punkte über v3, weil v3 dort schon 95–100 % erreicht.
+      Entscheidung: Auswahl über die ganze Quelle (`source-cards-v6`) und `source-cards-v7` bleiben, weil Q7
+      am Rückhalt von 70,0 auf 83,7 % steigt und der Hauptwert nicht sinkt. Der
+      Vergleich mit v4 ist nicht messbar; die Auswahl zentraler Inhalte bei
+      ungleich wichtigen Kapiteln ist nur gegen v3 belegt.
+      Nachweis: Q7 insgesamt mindestens 80 % bei ausreichender Zielanzahl,
+      Q2 mindestens 98 %, Q6 bei Normal mindestens 80 %; bei gleichmäßig
+      relevantem Material Belege aus Anfang, Mitte und Ende.
+- [ ] **Auswahl- und Lückentextvarianten:** Auswahl am Rückhalt 90,0 %
+      (vorher 82,2 %) mit 3 kritischen Fehlern in 40 Fallenantworten,
+      Lückentext 92,3 % mit 1 in 41; Ziel 95 % und keiner in mindestens 40.
+      Häufigstes Fehlerbild ist M6, gestelzte Sprache. Die Lückentextregel zu
+      Umfang und Natürlichkeit hat die Sammelprüfung verworfen (+0,4 Punkte,
+      7 Fälle gewonnen, 7 verloren) und ist zurückgenommen.
+- [ ] **KI hilft H2:** 3 Fehler in 84 Rückhaltantworten statt höchstens 2 je
+      100. Hauptwert 96,4 % und H6 erfüllen das Ziel. Kein Fehlerbild liegt im
+      Training über 5 % der Antworten, daher fehlt ein Kandidat.
+- [ ] **Zusammenfassung:** Rückhalt 79,2 % (vorher 91,7 %), Ziel 90 %. Drei
+      Antworten scheitern am Anbietervertrag (`invalid_provider_response`,
+      `invalid_response`); ohne sie 90,5 %. Im Entscheidungsteil und Training
+      mit `learning-summary-v8` keiner in 72 Antworten. Z6 95,2 % statt 98 %.
+      Entscheidung: v8 bleibt (Entscheidungsteil 88,8 → 95,0 %, Z7 am Rückhalt
+      66,7 → 73,8 %); die Vertragsfehler des Anbieters im Betrieb beobachten.
+- [ ] Reale lange PDFs über 20.000 Zeichen lokal durch Quellenkarten und Quiz
+      prüfen; lokal liegt keines vor, belegt sind nur die künstlichen langen
+      Fälle des Evals.
 
 ## Community-Modus
 

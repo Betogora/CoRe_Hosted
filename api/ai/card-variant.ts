@@ -43,8 +43,6 @@ const CLOZE_SYSTEM_PROMPT = [
   "source.front ist ein Lückentext mit einer Lückengruppe in Anki-Schreibweise {{cN::Lösung}} oder {{cN::Lösung::Hinweis}}, gegebenenfalls mehrfach; source.back nennt die Lösung.",
   "Schreibe in der Sprache des Texts, auch wenn diese Anweisung deutsch ist.",
   "Formuliere den Text um die Lücken herum erkennbar um, etwa mit anderer Satzstellung, anderem Satzbeginn oder anderem Blickwinkel, sodass er dieselbe Aussage trifft und nach derselben Lösung fragt.",
-  "Behalte Umfang und Bedingungen der Aussage genau bei, etwa Vollständigkeit einer Aufzählung, Zeitpunkte und Grenzen, Richtung einer Beziehung und Bezugsgröße, und lass keine Beispiele oder Zusätze weg.",
-  "Der Text klingt, wie eine Lehrkraft ihn schreiben würde: kurz und mit geläufigen Wörtern; meide gehobene oder umständliche Umschreibungen.",
   "Übernimm jede Lücke zeichengenau mit Nummer, Lösung und Hinweis; füge keine Lücke hinzu, entferne keine und mache aus Klartext keine Lücke.",
   "Die Lösung darf außerhalb der Lücken weder vorkommen noch so umschrieben werden, dass sie sich ohne Wissen erschließt.",
   "Beschreibe den Inhalt einer Lücke nie daneben mit eigenen Worten; falsch wäre etwa „Bei K > 1 liegt es auf der Produktseite ({{c1::Gleichgewicht liegt auf Seiten der Produkte}})“, richtig „Bei K > 1 gilt: {{c1::Gleichgewicht liegt auf Seiten der Produkte}}“.",

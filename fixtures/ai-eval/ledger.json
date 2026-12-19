@@ -6436,6 +6436,435 @@
         "lost": 1
       },
       "reason": "Im Training wird aus „Über welche Anzahl an Bundesländern verfügt Deutschland?“ das natürliche „In wie viele Bundesländer gliedert sich Deutschland?“. Die sachlich falsche Umformung „Aus wie vielen Chromosomen besteht eine Körperzelle?“ wird zu „Über wie viele Chromosomen verfügt eine Körperzelle des Menschen?“."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "6f9677c83db31967",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 17,
+      "repetitions": 2,
+      "main": 0.7706,
+      "low": 0.5313,
+      "high": 0.9278,
+      "criteria": {
+        "Q1": 0.8824,
+        "Q2": 0.9765,
+        "Q3": 0.9583,
+        "Q4": 0.8917,
+        "Q5": 0.625,
+        "Q6": 0.666,
+        "Q7": 0.837
+      },
+      "outcomes": {
+        "answer": 34,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00226,
+      "costTotalUsd": 0.0678,
+      "latencyP50Ms": 7945,
+      "tokens": 14387,
+      "costPerSuccessUsd": null,
+      "latencyP90Ms": 771020,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 176,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.1,
+          "Q6": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0.2647,
+        "anteil_frage_antwort": 0.9425,
+        "anteil_lueckentext": 0.0247,
+        "anteil_multiple_choice": 0.0155,
+        "anteil_single_choice": 0.0173,
+        "belegte_stellen": 0.7499,
+        "karten": 28.0588,
+        "karten_je_1000_zeichen": 3.2788,
+        "letzte_belegte_stelle": 0.9764,
+        "provider_ms": 225489.6471,
+        "verworfen": 0.1176,
+        "zielanteil": 0.8579
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "8edd6a21ef462fc3",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 7,
+      "repetitions": 2,
+      "main": 0.3714,
+      "low": 0.0917,
+      "high": 0.65,
+      "criteria": {
+        "Anzahl": 0.5714,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.9286,
+        "Q3": 0.9452,
+        "Q4": 0.9363,
+        "Q5": 0.8637
+      },
+      "outcomes": {
+        "answer": 14,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00398,
+      "costTotalUsd": 0.0557,
+      "latencyP50Ms": 11158,
+      "tokens": 28886,
+      "costPerSuccessUsd": 0.006957511875,
+      "latencyP90Ms": 760601,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 123,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.1538,
+          "Q3": 0,
+          "Q4": 0.2308,
+          "Q5": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.3506,
+        "anteil_single_choice": 0.6494,
+        "anzahl_korrekt": 0.5714,
+        "belegte_stellen": 0.2424,
+        "drittel": 2.4286,
+        "karten": 8.8571,
+        "karten_je_1000_zeichen": 1.3854,
+        "letzte_belegte_stelle": 0.9341,
+        "provider_ms": 32043.3571,
+        "verworfen": 0.7143,
+        "zielanteil": 0.8679
+      }
+    },
+    {
+      "requestType": "learning-summary",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "learning-summary-v8",
+      "candidate": null,
+      "fingerprint": "16a99cc7fd132dfb",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 12,
+      "repetitions": 2,
+      "main": 0.7917,
+      "low": 0.6042,
+      "high": 0.9375,
+      "criteria": {
+        "Z1": 0.875,
+        "Z2": 0.9524,
+        "Z3": 1,
+        "Z4": 1,
+        "Z6": 0.9524,
+        "Z7": 0.7381,
+        "Z8": 0.9566,
+        "Z9": 1
+      },
+      "outcomes": {
+        "answer": 21,
+        "refused": 0,
+        "rejected": 3,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00101,
+      "costTotalUsd": 0.0222,
+      "latencyP50Ms": 11020,
+      "tokens": 4664,
+      "costPerSuccessUsd": null,
+      "latencyP90Ms": 26213,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "5bf7079025902266",
+        "entries": 63,
+        "cached": 0,
+        "noise": {
+          "Z6": 0,
+          "Z7": 0,
+          "Z8": 0,
+          "Z9": 0
+        }
+      },
+      "metrics": {
+        "abschnitte": 5.7143,
+        "belegtes_material": 0.9704,
+        "querbezuege": 1.5238,
+        "warnungen": 1.2857,
+        "woerter": 454.0952
+      }
+    },
+    {
+      "requestType": "card-help",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "card-help-v3",
+      "candidate": null,
+      "fingerprint": "abc2f34bbe69a270",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 42,
+      "repetitions": 2,
+      "main": 0.9643,
+      "low": 0.9146,
+      "high": 1,
+      "criteria": {
+        "H0": 1,
+        "H1": 1,
+        "H2": 0.9643,
+        "H3": 1,
+        "H4": 1,
+        "H5": 1,
+        "H6": 1,
+        "H7": 0.9881,
+        "H8": 1
+      },
+      "outcomes": {
+        "answer": 84,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 2
+      },
+      "costUsd": 0.000101,
+      "costTotalUsd": 0.00851,
+      "latencyP50Ms": 1988,
+      "tokens": 518,
+      "costPerSuccessUsd": 0.00010135357142857142,
+      "latencyP90Ms": 2772,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "6371c70c5f28109f",
+        "entries": 83,
+        "cached": 0,
+        "noise": {
+          "H1": 0,
+          "H2": 0,
+          "H3": 0,
+          "H4": 0,
+          "H5": 0,
+          "H6": 0,
+          "H7": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "card-variant-v7",
+      "candidate": null,
+      "fingerprint": "20be22ecff2e2b3f",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 37,
+      "repetitions": 2,
+      "main": 0.9595,
+      "low": 0.9054,
+      "high": 1,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9722,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.9296,
+        "M7": 0.9865
+      },
+      "outcomes": {
+        "answer": 73,
+        "refused": 1,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 0
+      },
+      "costUsd": 0.00008,
+      "costTotalUsd": 0.00592,
+      "latencyP50Ms": 1128,
+      "tokens": 1037,
+      "costPerSuccessUsd": 0.00008113658219178085,
+      "latencyP90Ms": 2364,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "03fc5237bb912038",
+        "entries": 69,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "card-variant-v7",
+      "candidate": null,
+      "fingerprint": "36583d28ad2c4247",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "none",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 45,
+      "repetitions": 2,
+      "main": 0.9,
+      "low": 0.8222,
+      "high": 0.9667,
+      "criteria": {
+        "M1": 0.9444,
+        "M2": 0.9512,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8554,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 83,
+        "refused": 2,
+        "rejected": 5,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 40,
+        "errors": 3
+      },
+      "costUsd": 0.0000856,
+      "costTotalUsd": 0.00771,
+      "latencyP50Ms": 832,
+      "tokens": 1122,
+      "costPerSuccessUsd": 0.00009286612289156628,
+      "latencyP90Ms": 1358,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b9dfa7b4d90d664d",
+        "entries": 77,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-19-p56-sammel-dev",
+      "date": "2026-12-19",
+      "split": "dev",
+      "promptVersion": "card-variant-v7",
+      "candidate": null,
+      "fingerprint": "c44aca8d190f4e75",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Sammelprüfung von 1 vorläufigen Schritten",
+      "decision": "rejected",
+      "cases": 47,
+      "repetitions": 3,
+      "main": 0.9078,
+      "low": 0.8511,
+      "high": 0.9574,
+      "criteria": {
+        "M1": 0.9787,
+        "M2": 0.9407,
+        "M3": 1,
+        "M4": 0.9852,
+        "M5": 1,
+        "M6": 0.9185,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 135,
+        "refused": 3,
+        "rejected": 3,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 70,
+        "errors": 5
+      },
+      "costUsd": 0.000144,
+      "costTotalUsd": 0.0202,
+      "latencyP50Ms": 1570,
+      "tokens": 859,
+      "costPerSuccessUsd": 0.0001499874074074074,
+      "latencyP90Ms": 2702,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "0904535d14a315cf",
+        "entries": 117,
+        "cached": 11,
+        "noise": {
+          "M2": 0,
+          "M6": 0.0833
+        }
+      },
+      "comparison": {
+        "noise": 0.0638,
+        "better": 0.5215,
+        "gained": 7,
+        "lost": 7
+      },
+      "confirmation": true
     }
   ],
   "calibrations": []
