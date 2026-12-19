@@ -15,7 +15,8 @@ const LOCAL_AUTH_RATE_EMAIL = "core-auth-rate-local@example.com";
 const LOCAL_AUTH_RATE_PASSWORD = "CoRe-Auth-rate-local-2026!";
 const LOCAL_AUTH_SIGNUP_EMAIL = "core-auth-signup-local@example.com";
 const LOCAL_AUTH_SIGNUP_PASSWORD = "CoRe-Auth-signup-local-2026!";
-const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "::1"]);
+// `URL.hostname` keeps the brackets of an IPv6 address.
+const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const PRIVILEGED_ENVIRONMENT_KEYS = new Set([
   "SERVICE_ROLE_KEY",
   "SECRET_KEY",

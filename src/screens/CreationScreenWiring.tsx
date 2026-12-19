@@ -50,7 +50,7 @@ export function CreationScreenWiring() {
       }, { replace: true })}
       onStartDeck={studyStart.startDeck}
       onReviewDeck={(deckId) => navigateToViewNow("kartenstapel", { focusedDeckId: deckId, deckContent: true, deckContentTab: "cards" })}
-      onOpenDashboard={() => navigateToViewNow("uebersicht")}
+      onOpenDeck={(deckId) => navigateToViewNow("lernen", { focusedDeckId: deckId })}
     />
   );
 }

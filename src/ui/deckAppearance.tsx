@@ -33,6 +33,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DECK_ICON_KEYS, normalizeDeckAppearance } from "../coreModel.ts";
+import { shownDeckAppearance } from "../settingsDraft.ts";
 import type { Deck, DeckAppearance } from "../coreTypes.ts";
 
 const iconByKey: Record<string, LucideIcon> = {
@@ -145,11 +146,12 @@ type DeckAppearanceSource = DeckAppearance | Deck | {
   [key: string]: unknown;
 };
 
-export function getDeckAppearance(deckOrAppearance: DeckAppearanceSource = {}) {
-  const appearance = "deckSettings" in deckOrAppearance
+/** `deckId` is needed when `deckOrAppearance` is a bare appearance; without an id the stored look is shown as is. */
+export function getDeckAppearance(deckOrAppearance: DeckAppearanceSource = {}, deckId?: string): DeckAppearance {
+  const appearance = normalizeDeckAppearance(("deckSettings" in deckOrAppearance
     ? deckOrAppearance.deckSettings?.appearance ?? ("appearance" in deckOrAppearance ? deckOrAppearance.appearance : undefined)
-    : deckOrAppearance;
-  return normalizeDeckAppearance(appearance as Partial<DeckAppearance> | undefined);
+    : deckOrAppearance) as Partial<DeckAppearance> | undefined);
+  return shownDeckAppearance(appearance, deckId ?? ("id" in deckOrAppearance && typeof deckOrAppearance.id === "string" ? deckOrAppearance.id : ""));
 }
 
 interface DeckAppearanceIconProps extends HTMLAttributes<HTMLSpanElement> {
@@ -159,7 +161,7 @@ interface DeckAppearanceIconProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 export function DeckAppearanceIcon({ deck, appearance, className = "size-10", iconSize = 18, ...props }: DeckAppearanceIconProps) {
-  const normalizedAppearance = getDeckAppearance(appearance ?? deck);
+  const normalizedAppearance = getDeckAppearance(appearance ?? deck, deck && "id" in deck && typeof deck.id === "string" ? deck.id : undefined);
   const Icon = getDeckIcon(normalizedAppearance.iconKey);
 
   return (

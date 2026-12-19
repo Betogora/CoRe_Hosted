@@ -133,10 +133,10 @@ test("die World-Capitals-APKG ergibt eine Vorschau mit Bericht, Beispielen und C
   assert.deepEqual(preview.report.errors, []);
   assert.equal(preview.samples.length, 5);
   assert.equal(new Set(preview.samples.map((sample) => sample.note.id)).size, 5);
-  for (const { note, card, notetypeName } of preview.samples) {
+  for (const { note, card, noteTypeSource } of preview.samples) {
     assert.equal(card.noteId, note.id);
     assert.equal(note.source, "anki-apkg");
-    assert.equal(notetypeName, "Basic");
+    assert.equal(noteTypeSource?.name, "Basic");
   }
   assert.deepEqual(preview.sampleMedia, []);
   const { deckCount, noteCount, cardCount, reviewEventCount, mediaCount, ankiGuids } = preview.commitGraph;

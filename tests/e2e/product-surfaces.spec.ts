@@ -313,10 +313,10 @@ test("dark mode is switched in the appearance settings and persists across reloa
   await openNavigationMenuItem(page, "Einstellungen");
   const dialog = settingsDialog(page);
   await openSettingsArea(dialog, "darstellung");
-  const darkSwitch = dialog.getByRole("switch", { name: "Dark Mode" });
-  await expect(darkSwitch).toBeChecked();
+  const scheme = dialog.getByRole("group", { name: "Farbschema" });
+  await expect(scheme.getByRole("button", { name: "Dunkel", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-  await darkSwitch.uncheck();
+  await scheme.getByRole("button", { name: "Hell", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-core-theme", "light");
   expect(await page.evaluate((key) => localStorage.getItem(key), CORE_THEME_STORAGE_KEY)).toBe("light");
   await page.keyboard.press("Escape");
@@ -524,12 +524,24 @@ test("Lerntimer starts globally, persists, stays synchronized between tabs and e
   const minutes = control.getByRole("spinbutton", { name: "Minuten", exact: true });
   await minutes.fill("1.5");
   await expect(minutes).toHaveValue("25");
+  const seconds = control.getByRole("spinbutton", { name: "Sekunden", exact: true });
+  await minutes.fill("1");
+  await seconds.fill("30");
+  await expect(control.locator("button").first()).toContainText("1:30 Min.");
+  await seconds.fill("");
+  await seconds.press("Tab");
+  await expect(seconds).toHaveValue("00");
+  await minutes.fill("999");
+  await seconds.fill("59");
+  await seconds.press("Tab");
+  await expect(seconds, "die längste Dauer startet so, wie sie dasteht").toHaveValue("59");
 
   const secondPage = await context.newPage();
   await secondPage.goto("/");
   await secondPage.getByRole("navigation", { name: /Hauptmen/ }).waitFor({ state: "visible" });
 
   await minutes.fill("25");
+  await seconds.fill("00");
   await control.getByRole("button", { name: "Lerntimer starten", exact: true }).click();
   await expect(page.locator('[data-navigation-layout="top-bar"] [data-pomodoro-pill]')).toHaveAttribute("aria-label", "Lerntimer pausieren, noch 25 Min.");
   await expect(secondPage.locator('[data-navigation-layout="top-bar"] [data-pomodoro-pill]')).toHaveAttribute("aria-label", "Lerntimer pausieren, noch 25 Min.");
@@ -724,7 +736,7 @@ test("help opens with a short entry and links its stories and reference topics a
 
   await expect(page.getByTestId("memory-y-axis-break")).toBeVisible();
   await expect(page.getByText("Ausschnitt 90–100 %", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("x. Wiederholung · Variante", { exact: true })).toBeVisible();
+  await expect(page.getByText("x. Wiederholung mit Variante", { exact: true })).toBeVisible();
 
   const memoryCurve = page.getByTestId("memory-curve");
   const variantReview = page.getByTestId("memory-review-point-variant");

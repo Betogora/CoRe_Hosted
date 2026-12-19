@@ -13,11 +13,27 @@ import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
 import { useHeatmapHistoryColor } from "../ui/StudyHeatmap.tsx";
 import { useStudyTimerColor } from "../ui/PomodoroPill.tsx";
+import { readableTextOn } from "../colorMath.ts";
 import { StudyTimerTile } from "../ui/pomodoroTimerUi.tsx";
 import { useDashboardWidgetDrag } from "./useDashboardWidgetDrag.ts";
 import { useDashboardWidgetLayout } from "./useDashboardWidgetLayout.ts";
 import { DashboardTaskText } from "./DashboardTaskText.tsx";
 import { focusOnMount } from "../ui/focusOnMount.ts";
+
+/** The tile's painted colour as hex, or "" without a tile surface; theme and learning state decide it, not a token. */
+function renderedTileColor(section: HTMLElement) {
+  const surface = section.querySelector(".dashboard-poster, .dashboard-pins");
+  const context = document.createElement("canvas").getContext("2d");
+  if (!surface || !context) return "";
+  // Computed colours from color-mix() come back as color(srgb …), which only the canvas turns into plain RGB.
+  context.fillStyle = getComputedStyle(surface).backgroundColor;
+  context.fillRect(0, 0, 1, 1);
+  return `#${[...context.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function widgetColorStyle(color: string) {
+  return { "--dashboard-widget-bg": color, "--dashboard-widget-fg": readableTextOn(color) } as React.CSSProperties;
+}
 
 export function DashboardWidgets({ userId, header, children, planner, onOpenPlanner, timer, onStartTimer, onPauseTimer, onResumeTimer, onResetTimer }: {
   userId: string;
@@ -35,6 +51,7 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
   const [editing, setEditing] = React.useState(false);
   const [heatmapColor, setHeatmapColor] = useHeatmapHistoryColor();
   const [timerColor, setTimerColor] = useStudyTimerColor();
+  const [tileColors, setTileColors] = React.useState<Partial<Record<DashboardWidgetId, string>>>({});
   const [storageError, setStorageError] = React.useState(false);
   const [announcement, setAnnouncement] = React.useState("");
   const [libraryExpanded, setLibraryExpanded] = React.useState(false);
@@ -64,6 +81,9 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
     update({ ...preferences, widgets: addedWidgets(id, target) });
     setAnnouncement(`${DASHBOARD_WIDGETS.find((widget) => widget.id === id)?.title} hinzugefügt.`);
   }
+  function recolor(id: DashboardWidgetId, color: string) {
+    update({ ...preferences, widgets: preferences.widgets.map((entry) => entry.id === id ? { id, color } : entry) });
+  }
   function remove(id: DashboardWidgetId) {
     update({ ...preferences, widgets: preferences.widgets.filter((entry) => entry.id !== id) });
     setAnnouncement(`${DASHBOARD_WIDGETS.find((widget) => widget.id === id)?.title} entfernt.`);
@@ -92,6 +112,14 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
     observer.observe(element);
     return () => observer.disconnect();
   }, [editing]);
+  React.useLayoutEffect(() => {
+    if (!editing) return undefined;
+    const read = () => setTileColors(Object.fromEntries([...document.querySelectorAll<HTMLElement>(".dashboard-widget[data-dashboard-widget]:not(.dashboard-widget-placeholder)")].map((section) => [section.dataset.dashboardWidget, renderedTileColor(section)])));
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-core-theme"] });
+    return () => observer.disconnect();
+  }, [editing, preferences.widgets]);
   const libraryOverflows = DASHBOARD_WIDGETS.length > libraryColumns;
 
   const libraryToggle = (placement: "header" | "below") => libraryOverflows || libraryExpanded ? <button type="button" className="dashboard-widget-library-more" data-placement={placement} aria-expanded={libraryExpanded} aria-controls={libraryId} onClick={() => setLibraryExpanded(!libraryExpanded)}>{libraryExpanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}<span>{libraryExpanded ? "Weniger Widgets" : "Weitere Widgets"}</span></button> : null;
@@ -118,14 +146,15 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
       {preferences.widgets.map((widget) => {
         const index = preferences.widgets.findIndex((entry) => entry.id === widget.id);
         const definition = DASHBOARD_WIDGETS.find((entry) => entry.id === widget.id)!;
-        return <section key={widget.id} style={{ order: widgets.findIndex((entry) => entry.id === widget.id) }} aria-label={definition.title} data-dashboard-widget={widget.id} data-width={definition.width} data-editing={editing} data-drag-state={drag.preview?.id === widget.id ? "active" : undefined} data-drop-state={drag.preview?.target === widget.id && drag.preview.id !== widget.id ? "valid" : undefined} className="dashboard-widget">
+        const ownColor = widget.id === "heatmap" || widget.id === "timer" ? undefined : widget.color;
+        return <section key={widget.id} style={{ order: widgets.findIndex((entry) => entry.id === widget.id), ...(ownColor ? widgetColorStyle(ownColor) : null) }} data-custom-color={ownColor ? "" : undefined} aria-label={definition.title} data-dashboard-widget={widget.id} data-width={definition.width} data-editing={editing} data-drag-state={drag.preview?.id === widget.id ? "active" : undefined} data-drop-state={drag.preview?.target === widget.id && drag.preview.id !== widget.id ? "valid" : undefined} className="dashboard-widget">
           <div className="dashboard-widget-body">{editing ? <div className="dashboard-widget-tools">
             <IconButton variant="ghost" icon={GripVertical} label={`${definition.title} verschieben`} aria-describedby={dragHelpId} className="dashboard-widget-grip" onPointerDown={(event) => drag.start(event, widget.id)} onKeyDown={(event) => {
               if (drag.preview) return;
               const adjacent = preferences.widgets[index + (event.key === "ArrowUp" ? -1 : 1)];
               if ((event.key === "ArrowUp" || event.key === "ArrowDown") && adjacent) { event.preventDefault(); move(widget.id, adjacent.id); }
             }} />
-            <div className="dashboard-widget-tool-actions">{widget.id === "heatmap" ? <ColorPicker ariaLabel="Heatmap-Farbe ändern" value={heatmapColor} onValueCommit={setHeatmapColor} /> : widget.id === "timer" ? <ColorPicker ariaLabel="Lerntimer-Farbe ändern" value={timerColor} onValueCommit={setTimerColor} /> : null}<IconButton variant="ghost" icon={ArrowUp} label={`${definition.title} nach vorne`} disabled={index === 0} onClick={() => move(widget.id, preferences.widgets[index - 1].id)} />
+            <div className="dashboard-widget-tool-actions">{widget.id === "heatmap" ? <ColorPicker ariaLabel="Heatmap-Farbe ändern" value={heatmapColor} onValueCommit={setHeatmapColor} /> : widget.id === "timer" ? <ColorPicker ariaLabel="Lerntimer-Farbe ändern" value={timerColor} onValueCommit={setTimerColor} /> : <ColorPicker ariaLabel={`Farbe für ${definition.title} ändern`} value={ownColor ?? tileColors[widget.id] ?? ""} onValueCommit={(color) => recolor(widget.id, color)} />}<IconButton variant="ghost" icon={ArrowUp} label={`${definition.title} nach vorne`} disabled={index === 0} onClick={() => move(widget.id, preferences.widgets[index - 1].id)} />
             <IconButton variant="ghost" icon={ArrowDown} label={`${definition.title} nach hinten`} disabled={index === preferences.widgets.length - 1} onClick={() => move(widget.id, preferences.widgets[index + 1].id)} />
             <IconButton variant="ghost" icon={X} label={`${definition.title} entfernen`} onClick={() => remove(widget.id)} /></div>
           </div> : null}

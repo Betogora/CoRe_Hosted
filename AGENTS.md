@@ -128,6 +128,8 @@ invariants; `scripts/verifyModuleBoundaries.ts` enforces the import limits in
 - Keep ASCII where required for technical identifiers, routes, enum values,
   JSON fields, import formats, and external API or schema names.
 - No explanatory subtitles or decorative badges; mark states clearly instead.
+- No middle dots (`·`) as separators in the UI: use parentheses, a colon, a comma,
+  a sentence, or separate elements.
 
 ## Documentation
 

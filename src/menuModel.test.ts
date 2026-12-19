@@ -86,5 +86,5 @@ test("titles the browser tab with the area, in a study session with its deck", (
   assert.equal(documentTitle("kartenstapel"), "Karten – CoRe");
   assert.equal(documentTitle("pruefungen"), "Prüfung – CoRe");
   assert.equal(documentTitle("hilfe"), "Hilfe – CoRe");
-  assert.equal(documentTitle("lernen", "Anatomie"), "Lernen · Anatomie – CoRe");
+  assert.equal(documentTitle("lernen", "Anatomie"), "Lernen – Anatomie – CoRe");
 });

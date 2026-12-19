@@ -2,7 +2,6 @@ import React from "react";
 import { getDailyMotivation } from "../dailyMotivation.ts";
 import { getNextLearningDayBoundaryDelay } from "../learningDay.ts";
 import { BrainMascot } from "../ui/BrainMascot.tsx";
-import { SectionHeader } from "../ui/SectionHeader.tsx";
 
 export function DailyMotivationWidget({ now, timeZone, dayStartHour }: { now: string; timeZone: string; dayStartHour: number }) {
   // Advance the supplied (possibly simulated) clock without replacing it with wall time.
@@ -26,7 +25,7 @@ export function DailyMotivationWidget({ now, timeZone, dayStartHour }: { now: st
   }, [now, timeZone, dayStartHour]);
   const motivation = getDailyMotivation(clock, { timeZone, dayStartHour });
   return <section className="dashboard-poster motivation-widget" data-tone="fog" data-brain-zone="" data-motivation-day={motivation.day}>
-    <SectionHeader level={2} title="Dein Impuls" />
+    <h2 className="sr-only">Dein Impuls</h2>
     <p className="motivation-widget-quote">{motivation.text}</p>
     <BrainMascot id={motivation.mascotId} interactive />
   </section>;

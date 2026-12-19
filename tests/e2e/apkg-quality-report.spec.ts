@@ -53,25 +53,23 @@ test("latest APKG preview shows the complete quality report without mutating acc
   await expect(statTiles.filter({ hasText: "Karten" })).toContainText("6");
   await expect(statTiles.filter({ hasText: "Medien vorhanden" })).toContainText("3");
   await expect(statTiles.filter({ hasText: "Medien fehlen" })).toContainText("1");
-  const notetypes = page.getByRole("region", { name: "Notiztypen" });
-  await expect(notetypes.getByTestId("apkg-notetype-report")).toHaveCount(2);
-  await expect(notetypes.getByTestId("apkg-notetype-report").filter({ hasText: "Basic" })).toContainText("5 Inhalte · 5 Karten · kein Lernstand · CoRe-Design");
-  await expect(notetypes.getByTestId("apkg-notetype-report").filter({ hasText: "CoRe-Matrix Schrift" })).toContainText("1 Inhalt · 1 Karte · kein Lernstand · CoRe-Design");
-  await expect(notetypes.getByTestId("apkg-notetype-report").filter({ hasText: "Basic" })).toContainText("1 Medium fehlt im Paket.");
+  await expect(page.getByText("Notiztypen", { exact: true }), "ohne Befund nennt der Bericht keine Notiztypen").toHaveCount(0);
   await expect(page.getByText("1 referenziertes Medium fehlt im Paket. Betroffene Karten können ohne Bild oder Ton erscheinen.", { exact: true })).toBeVisible();
   const warnings = page.getByRole("region", { name: "1 Warnung", exact: true });
   await expect(warnings.getByRole("listitem")).toHaveCount(0);
   await warnings.getByText("1 Warnung", { exact: true }).click();
   await expect(warnings.getByRole("listitem")).toHaveText(["1 referenziertes Medium fehlt im Paket."]);
   await expect(page.getByText(/SHA-1|Importidentität/i)).toHaveCount(0);
-  const examples = page.getByRole("region", { name: "Kartenbeispiele" });
-  const sampleCards = examples.locator("article");
-  await expect(sampleCards).toHaveCount(3);
-  await expect(sampleCards.locator('iframe[title="Aufgedeckte Karte"]')).toHaveCount(3);
-  await expect(examples.getByText("Originalgetreu und sicher dargestellt.", { exact: true })).toHaveCount(0);
-  await expect(examples.getByText("Originalkarte", { exact: true })).toHaveCount(3);
-  await expect(sampleCards.first().frameLocator('iframe[title="Aufgedeckte Karte"]').locator("body")).toContainText("Umlaut");
-  await expect(sampleCards.first().frameLocator('iframe[title="Aufgedeckte Karte"]').locator("img").first()).toHaveAttribute("src", /^blob:/);
+  const examples = page.getByRole("region", { name: "Vorschau", exact: true });
+  await expect(examples.locator('iframe[title="Aufgedeckte Karte"]')).toHaveCount(1);
+  await expect(examples.getByText("Originalkarte", { exact: true })).toHaveCount(0);
+  await expect(examples.frameLocator('iframe[title="Aufgedeckte Karte"]').locator("body")).toContainText("Umlaut");
+  await expect(examples.frameLocator('iframe[title="Aufgedeckte Karte"]').locator("img").first()).toHaveAttribute("src", /^blob:/);
+  await expect(examples.getByText("1 von 3", { exact: true })).toBeVisible();
+  await expect(examples.getByRole("button", { name: "Vorige Karte" })).toBeDisabled();
+  await examples.getByRole("button", { name: "Nächste Karte" }).click();
+  await expect(examples.getByText("2 von 3", { exact: true })).toBeVisible();
+  await expect(examples.frameLocator('iframe[title="Aufgedeckte Karte"]').locator("body")).not.toContainText("Umlaut");
   await expect(page.getByTestId("apkg-file-progress")).not.toHaveAttribute("role", "progressbar");
 
   const after = await readActiveAccountState(page);
@@ -79,7 +77,7 @@ test("latest APKG preview shows the complete quality report without mutating acc
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("heading", { name: "Matrix Medien" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Notiztypen" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Vorschau", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   const unexpectedBrowserErrors = browserErrors.filter((message) => ![
     /TypeError: Failed to fetch/,

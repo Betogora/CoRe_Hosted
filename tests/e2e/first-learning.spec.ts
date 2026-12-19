@@ -276,10 +276,11 @@ test("[Vertrag: APKG-Vorschau bis Review] @golden-e2e @beta-core @hosted-core lo
   releaseCloudBootstrap();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Import erfolgreich" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zur Übersicht" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zum Stapel" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Karten prüfen|Weitere Karten erstellen/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Zur Übersicht" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("button", { name: "Zum Stapel" }).click();
+  await expect(page).toHaveURL(/\/lernen\?deck=/);
+  await expect(page.getByTestId(`learn-deck-row-${new URL(page.url()).searchParams.get("deck")}`), "der importierte Stapel ist im Blick").toBeInViewport();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Import erfolgreich" })).toBeVisible();
   await page.getByRole("button", { name: "Jetzt lernen" }).click();

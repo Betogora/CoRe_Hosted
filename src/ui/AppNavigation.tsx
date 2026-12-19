@@ -439,7 +439,7 @@ function SimulationStatus({ simulationDateLabel, simulationOffsetMinutes, onRese
   return (
     <div className="flex min-h-control items-center gap-3 rounded-control border border-core-warning bg-core-warning-soft px-3 text-core-text" role="status">
       <CalendarClock className="shrink-0" size={17} aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate core-caption font-semibold">Simulation · {simulationDateLabel} · +{formatSimulationDuration(simulationOffsetMinutes)}</span>
+      <span className="min-w-0 flex-1 truncate core-caption font-semibold">Simulation: {simulationDateLabel}, +{formatSimulationDuration(simulationOffsetMinutes)}</span>
       <button type="button" data-reset-simulation="true" className="min-h-control shrink-0 px-2 core-body font-semibold text-core-action" onClick={onResetSimulation}>Heute</button>
     </div>
   );

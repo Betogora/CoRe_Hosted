@@ -348,6 +348,7 @@ test("the summary side panel opens only from its header button and renders nothi
   try { markup = renderToStaticMarkup(<StudyMode {...props} renderSidePanel={() => <p>Fassung</p>} />); } finally { globalThis.document = previousDocument; }
   assert.match(markup, /<header[\s\S]*?<button[^>]*aria-pressed="false"[^>]*aria-label="Zusammenfassung"[\s\S]*?aria-label="Lerneinstellungen"[\s\S]*?<\/header>/);
   assert.match(markup, /<\/main><div[^>]*role="complementary"[^>]*data-testid="study-side-panel"/);
+  assert.match(markup, /data-testid="study-side-panel"[\s\S]*?<header class="core-study-side-head[^"]*"[\s\S]*?aria-label="Zusammenfassung schließen"/);
   assert.doesNotMatch(markup, /Fassung/);
   assert.doesNotMatch(renderToStaticMarkup(<StudyMode {...props} />), /aria-label="Zusammenfassung"|study-side-panel/);
 });

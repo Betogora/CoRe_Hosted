@@ -10,7 +10,7 @@ const callbacks = {
   onSaveManualNote: async () => null,
   onStartDeck: () => undefined,
   onReviewDeck: () => undefined,
-  onOpenDashboard: () => undefined,
+  onOpenDeck: () => undefined,
 };
 
 test("completed manual creation keeps its follow-up actions", () => {
@@ -25,7 +25,7 @@ test("completed manual creation keeps its follow-up actions", () => {
   assert.doesNotMatch(markup, />Gespeichert</);
 });
 
-test("completed import shows the verified count and only study or dashboard actions", () => {
+test("completed import shows the verified count and only study or deck actions", () => {
   const deck = createCoreDeck({ id: "deck-anatomy", name: "Anatomie", source: "manual", cards: [] });
   const markup = renderToStaticMarkup(
     <CreationScreen decks={[deck]} completedDeckId={deck.id} completedCount={46} completionKind="import" {...callbacks} />,
@@ -35,7 +35,7 @@ test("completed import shows the verified count and only study or dashboard acti
   assert.match(markup, /Import erfolgreich/);
   assert.match(markup, /46 Karten wurden/);
   assert.match(markup, /Jetzt lernen/);
-  assert.match(markup, /Zur Übersicht/);
+  assert.match(markup, /Zum Stapel/);
   assert.doesNotMatch(markup, /Karten prüfen|Weitere Karten erstellen/);
 });
 

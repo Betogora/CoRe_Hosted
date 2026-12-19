@@ -441,6 +441,6 @@ test("[Vertrag: Importabschluss vor dem Sync] @beta-core Karten sind nach der lo
   await page.route("**/storage/v1/object/core-media/**", (route) => route.abort("failed"));
   await page.getByRole("button", { name: "Import übernehmen" }).click();
   await expect(page.getByRole("heading", { name: "Import erfolgreich" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId("import-completion-samples")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zum Stapel" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Jetzt lernen" })).toBeVisible();
 });

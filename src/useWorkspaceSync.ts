@@ -62,10 +62,10 @@ export function useWorkspaceSync({ authPhase, repository, syncEngine, hydration,
     return syncEngine ? syncEngine.listConflicts(options) : [];
   }, [syncEngine]);
 
-  async function resolveSyncConflict(conflictId: string, decision: Record<string, unknown>) {
+  async function resolveSyncConflicts(conflictIds: string[], decision: Record<string, unknown>) {
     if (!syncEngine || !repository) throw new Error("Synchronisierung ist noch nicht bereit.");
     try {
-      const result = await syncEngine.resolveConflict(conflictId, decision);
+      const result = await syncEngine.resolveConflicts(conflictIds, decision);
       setAppState(repository.getShellState());
       return result;
     } catch (error) {
@@ -103,5 +103,5 @@ export function useWorkspaceSync({ authPhase, repository, syncEngine, hydration,
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [syncEngine]);
 
-  return { setSyncStatus, setAppState, refresh, syncNow, listSyncConflicts, resolveSyncConflict };
+  return { setSyncStatus, setAppState, refresh, syncNow, listSyncConflicts, resolveSyncConflicts };
 }

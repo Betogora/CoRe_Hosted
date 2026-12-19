@@ -9,7 +9,7 @@ import type { Deck } from "../coreTypes.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { PageHeader, SoftPanel } from "../ui/coreUi.tsx";
 import type { ImportCompletion } from "../apkgImportSession.ts";
-import { ApkgCardSample, ApkgImportPanel, useSampleMediaUrls } from "./ApkgImportPanel.tsx";
+import { ApkgImportPanel } from "./ApkgImportPanel.tsx";
 import { creationMethods } from "../creationMethods.ts";
 import { CreationHome } from "./CreationHome.tsx";
 import { ManualCreationPanel } from "./ManualCreationPanel.tsx";
@@ -24,8 +24,6 @@ export type CreationScreenViewProps = Partial<CreationScreenProps> & {
   pendingFile?: File | null;
   onPendingFileTaken?: () => void;
 };
-
-const NO_MEDIA: ImportCompletion["sampleMedia"] = [];
 
 export function CreationScreen({
   decks = [],
@@ -50,14 +48,14 @@ export function CreationScreen({
   onSessionCompleted = () => undefined,
   onStartDeck = () => undefined,
   onReviewDeck = () => undefined,
-  onOpenDashboard = () => undefined,
+  onOpenDeck = () => undefined,
   onRequestSourceCards,
   accountId,
   pendingFile = null,
   onPendingFileTaken,
 }: CreationScreenViewProps) {
   const completionHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
-  const [sessionCompletion, setSessionCompletion] = React.useState<{ deckId: string; createdCount: number; kind: CreationCompletionKind; importResult?: Pick<ImportCompletion, "reimport" | "samples" | "sampleMedia"> } | null>(null);
+  const [sessionCompletion, setSessionCompletion] = React.useState<{ deckId: string; createdCount: number; kind: CreationCompletionKind; importResult?: Pick<ImportCompletion, "reimport"> } | null>(null);
   const [textImportFile, setTextImportFile] = React.useState<File | null>(null);
   React.useEffect(() => {
     if (!pendingFile) return;
@@ -89,7 +87,6 @@ export function CreationScreen({
   const resolvedCompletionKind = sessionCompletion?.kind ?? completionKind;
   const resolvedCompletedCount = sessionCompletion?.createdCount ?? completedCount;
   const importResult = sessionCompletion?.importResult;
-  const completionSampleUrls = useSampleMediaUrls(importResult?.sampleMedia ?? NO_MEDIA);
   // Read again with every new import session, since a finished takeover clears it.
   const [interruptedImport, setInterruptedImport] = React.useState<InterruptedImport | null>(null);
   React.useEffect(() => {
@@ -105,7 +102,7 @@ export function CreationScreen({
     [importActions, mediaStore],
   );
 
-  function completeSession(deckId: string, createdCount: number, kind: CreationCompletionKind, importResult?: Pick<ImportCompletion, "reimport" | "samples" | "sampleMedia">) {
+  function completeSession(deckId: string, createdCount: number, kind: CreationCompletionKind, importResult?: Pick<ImportCompletion, "reimport">) {
     setSessionCompletion({ deckId, createdCount, kind, importResult });
     onSessionCompleted({ deckId, createdCount, kind });
   }
@@ -132,9 +129,9 @@ export function CreationScreen({
             onImport={onImportTextNotes}
             onChooseOtherFile={() => setTextImportFile(null)}
             onDraftStateChange={onDraftStateChange}
-            onCompleted={({ deck, cardCount, samples }) => {
+            onCompleted={({ deck, cardCount }) => {
               setTextImportFile(null);
-              completeSession(deck.id, cardCount, "import", { reimport: null, samples, sampleMedia: NO_MEDIA });
+              completeSession(deck.id, cardCount, "import");
             }}
           />
         ) : (
@@ -194,7 +191,7 @@ export function CreationScreen({
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <ActionButton type="button" variant="primary" onClick={() => onStartDeck(completedDeck)}>Jetzt lernen</ActionButton>
             {resolvedCompletionKind === "import" ? (
-              <ActionButton type="button" variant="secondary" onClick={onOpenDashboard}>Zur Übersicht</ActionButton>
+              <ActionButton type="button" variant="secondary" onClick={() => onOpenDeck(completedDeck.id)}>Zum Stapel</ActionButton>
             ) : (
               <>
                 <ActionButton type="button" variant="secondary" onClick={() => onReviewDeck(completedDeck.id)}>Karten prüfen</ActionButton>
@@ -205,11 +202,6 @@ export function CreationScreen({
               </>
             )}
           </div>
-          {importResult?.samples.length ? (
-            <div className="mt-6 grid gap-4 text-left" data-testid="import-completion-samples">
-              {importResult.samples.map((sample) => <ApkgCardSample key={sample.card.id} {...sample} urlsBySha1={completionSampleUrls} />)}
-            </div>
-          ) : null}
         </SoftPanel>
         </>
       ) : selectedMethod ? (

@@ -4,7 +4,7 @@ import type { CreationScreenProps } from "../appScreenProps.ts";
 import { adoptionDeckId, describeAiSourceCardsRun, proposalNoteContent, readAiSource, runAiSourceCards, saveProposals, type AiSourceCardsRequester, type AiSourceCardsRunResult, type ProposalDraft, type ReadSource } from "../aiSourceCards.ts";
 import {
   AI_SOURCE_ACCEPT, AI_SOURCE_ANSWER_LENGTHS, AI_SOURCE_CARD_FORMS, AI_SOURCE_FORMAT_LABEL, AI_SOURCE_AMOUNTS, AI_SOURCE_LANGUAGES, AI_SOURCE_LIMIT_HINT, AI_SOURCE_PRIOR_KNOWLEDGE, AI_SOURCE_REGISTERS, MAX_AI_SOURCE_WISHES_CHARS,
-  aiSourceFileError, createAiSourceCreationDraft, describeAiSourceSettings, estimateAiSourceCards, suggestSourceDeckName, validateAiSourceCreation,
+  aiSourceCardLimitHint, aiSourceFileError, createAiSourceCreationDraft, describeAiSourceSettings, estimateAiSourceCards, suggestSourceDeckName, validateAiSourceCreation,
   type AiSourceSettings,
 } from "../aiSourceCreation.ts";
 import { ActionButton, Disclosure, IconButton } from "../ui/actionUi.tsx";
@@ -73,6 +73,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const latest = React.useRef({ sourceKey, targetError: errors.target });
   latest.current = { sourceKey, targetError: errors.target };
   const readSource = source?.of === sourceKey ? source : null;
+  const limitHint = readSource ? aiSourceCardLimitHint(readSource.chars) : null;
   const readError = sourceError?.of === sourceKey ? sourceError.message : "";
   const targetDeck = decks.find(({ id }) => id === draft.deckId);
   const targetLabel = draft.targetMode === "new"
@@ -216,14 +217,14 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const amountLabel = AI_SOURCE_AMOUNTS.find(({ value }) => value === settings.amount)!.label;
   const settingsRows = [
     ["Kartenformen", AI_SOURCE_CARD_FORMS.filter(({ value }) => settings.cardForms.includes(value)).map(({ label }) => label).join(", ")],
-    ["Kartenmenge", readSource ? `${amountLabel} · ${estimateAiSourceCards(readSource.chars, settings.amount)}` : amountLabel],
+    ["Kartenmenge", readSource ? `${amountLabel} (${estimateAiSourceCards(readSource.chars, settings.amount).replace(/^./, (letter) => letter.toLowerCase())})` : amountLabel],
     ...learningQuestions.map(({ key, label, options }) => [label, options.find(({ value }) => value === settings[key])!.label]),
     ["Weitere Hinweise", settings.wishes.trim() || "Keine besonderen Wünsche"],
   ];
   const editStep = (index: number) => { setReview(false); setRunError(""); setStep(index); };
 
   return (
-    <section className="core-ai-source grid w-full min-w-0 max-w-3xl gap-6" data-testid="ai-source-creation">
+    <section className="core-ai-source grid w-full min-w-0 gap-6" data-testid="ai-source-creation">
       {onRequestSourceCards ? null : <StatusMessage tone="info">Die automatische Erstellung ist noch nicht verfügbar.</StatusMessage>}
       {run?.phase === "running" ? (
         <SoftPanel className="grid min-w-0 gap-4 p-4 sm:p-6" data-testid="ai-source-progress">
@@ -250,7 +251,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
           <p className="core-body-large text-core-text">{describeAiSourceSettings(settings)}</p>
           <dl className="grid min-w-0 overflow-hidden rounded-panel border border-core-border">
             {[
-              ["Quelle", draft.sourceMode === "text" ? `Eingefügter Text · ${draft.sourceText.trim().length} Zeichen` : draft.file ? `${draft.file.name} · ${formatBytes(draft.file.size)}` : "Keine Quelle ausgewählt"],
+              ["Quelle", draft.sourceMode === "text" ? `Eingefügter Text, ${draft.sourceText.trim().length} Zeichen` : draft.file ? `${draft.file.name} (${formatBytes(draft.file.size)})` : "Keine Quelle ausgewählt"],
               ["Zielstapel", targetLabel],
               ...settingsRows,
             ].map(([label, value]) => (
@@ -348,11 +349,12 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
                     <CoreRadio name="ai-source-amount" value={value} checked={settings.amount === value} onCheckedChange={() => changeSetting("amount", value)} />
                   </label>)}
                 </div>
+                {limitHint ? <p className={HINT} data-testid="ai-source-limit">{limitHint}</p> : null}
               </fieldset>
-              {learningQuestions.map(({ key, label, options }) => <div key={key} className="core-field-group min-w-0">
+              <div className="grid min-w-0 gap-5 sm:grid-cols-2">{learningQuestions.map(({ key, label, options }) => <div key={key} className="core-field-group min-w-0">
                 <label className="core-field-label" htmlFor={`ai-source-${key}`}>{label}</label>
                 <CoreSelect id={`ai-source-${key}`} ariaLabel={label} value={settings[key]} options={options} onValueChange={(value) => changeSetting(key, value as AiSourceSettings[typeof key])} />
-              </div>)}
+              </div>)}</div>
               <label className="core-field-group min-w-0">
                 <span className="core-field-label">Weitere Hinweise <span className="font-normal text-core-muted">(optional)</span></span>
                 <textarea className="core-field min-h-20 w-full resize-y" rows={2} maxLength={MAX_AI_SOURCE_WISHES_CHARS} value={settings.wishes} onChange={(event) => changeSetting("wishes", event.target.value)} placeholder="Zum Beispiel: Zellatmung vertiefen, Abkürzungen erklären …" />

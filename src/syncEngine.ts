@@ -684,16 +684,26 @@ export function createSyncEngine({
 
     listConflicts: (options: { refreshRemote?: boolean } = {}) => refreshConflicts(options),
 
-    async resolveConflict(conflictId: string, decision: Record<string, unknown>) {
+    async resolveConflicts(conflictIds: string[], decision: Record<string, unknown>) {
       if (!adapter.resolveConflict) throw new Error("Dieser Sync-Adapter kann Konflikte nicht auflösen.");
       emitStatus(createSyncSavingStatus());
       const resolvedAt = now();
-      const repositoryResult = await adapter.resolveConflict(conflictId, decision, {
-        deviceId: syncDevice.id,
-        resolvedAt,
-      });
-      if (persistConflictResolution) await persistConflictResolution(repositoryResult, decision);
-      else if (repositoryResult?.resolvedPage) await persistResolvedPage?.(repositoryResult.resolvedPage);
+      const resolved = [];
+      try {
+        for (const conflictId of conflictIds) {
+          const repositoryResult = await adapter.resolveConflict(conflictId, decision, {
+            deviceId: syncDevice.id,
+            resolvedAt,
+          });
+          if (persistConflictResolution) await persistConflictResolution(repositoryResult, decision);
+          else if (repositoryResult?.resolvedPage) await persistResolvedPage?.(repositoryResult.resolvedPage);
+          resolved.push(repositoryResult?.conflict ?? null);
+        }
+      } catch (error) {
+        // The decisions before the failing one are already in the cloud; their cards may join the study queue again.
+        await refreshConflicts().catch(() => undefined);
+        throw error;
+      }
 
       const conflicts = await refreshConflicts();
       const syncStatus = conflicts.length > 0
@@ -701,7 +711,7 @@ export function createSyncEngine({
         : createSyncSavedStatus("Konfliktentscheidung synchronisiert.", () => resolvedAt);
       emitStatus(syncStatus);
       return {
-        conflict: repositoryResult?.conflict ?? null,
+        resolved,
         conflicts,
         syncStatus,
       };

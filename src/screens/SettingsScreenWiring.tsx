@@ -17,7 +17,7 @@ export function SettingsScreenWiring() {
       onDraftStateChange={settings.handleSettingsDraftStateChange}
       onSyncNow={sync.syncNow}
       onListConflicts={sync.listSyncConflicts}
-      onResolveConflict={sync.resolveSyncConflict}
+      onResolveConflicts={sync.resolveSyncConflicts}
       onSignOut={() => settings.requestSettingsContextAction(signOut) ?? Promise.resolve()}
       onNavigate={navigation.navigateToView}
     />

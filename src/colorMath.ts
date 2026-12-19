@@ -83,6 +83,11 @@ export function colorContrast(first: string, second: string): number {
   return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
 }
 
+/** White or dark text, whichever contrasts more with `color`. */
+export function readableTextOn(color: string) {
+  return colorContrast(color, "#ffffff") >= colorContrast(color, "#111827") ? "#ffffff" : "#111827";
+}
+
 export function ensureTextContrast(color: string, background: string): string {
   if (colorContrast(color, background) >= 4.5) return color;
   const hsv = hexToHsv(color);

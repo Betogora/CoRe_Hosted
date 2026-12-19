@@ -1,6 +1,6 @@
 import React from "react";
 import { Pause, Play } from "lucide-react";
-import { colorContrast, normalizeColor } from "../colorMath.ts";
+import { normalizeColor, readableTextOn } from "../colorMath.ts";
 import { getPomodoroTimerSnapshot, type PomodoroTimer } from "../pomodoroTimer.ts";
 
 const STUDY_TIMER_COLOR_STORAGE_KEY = "core.studyTimer.color.v1";
@@ -45,7 +45,7 @@ export function useStudyTimerColor() {
 export function studyTimerColorStyle(color: string) {
   return {
     "--core-study-timer": color,
-    "--core-study-timer-on": colorContrast(color, "#ffffff") >= colorContrast(color, "#111827") ? "#ffffff" : "#111827",
+    "--core-study-timer-on": readableTextOn(color),
   } as React.CSSProperties;
 }
 

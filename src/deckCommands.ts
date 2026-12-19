@@ -168,7 +168,7 @@ export function createDeckCommands({ store, repository, hydration, refresh, requ
         if (candidate.id !== deckId && scope === "deck") return candidate;
         const candidateDraft = candidate.id === deckId
           ? draft
-          : applyDeckSettingsDraftChanges(baseline, draft, createDeckSettingsDraft(candidate));
+          : applyDeckSettingsDraftChanges(baseline, draft, createDeckSettingsDraft(candidate), { source: deckId, target: candidate.id });
         const learningDeck = withDeckLearningSettings(candidate, candidateDraft.learning);
         return { ...learningDeck, deckSettings: createDefaultDeckSettings({ ...learningDeck.deckSettings, appearance: candidateDraft.appearance }) };
       });

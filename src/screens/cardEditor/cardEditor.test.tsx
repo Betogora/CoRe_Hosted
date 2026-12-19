@@ -40,7 +40,7 @@ test("the variants tab shows the original, state marks and one row of actions pe
   assert.match(markup, />aktiv<\/span><span[^>]*>als Nächstes</);
   for (const label of ["bearbeiten", "neu generieren", "ausschließen", "löschen"]) assert.match(markup, new RegExp(`aria-label="Variante 1 ${label}"`));
   assert.doesNotMatch(markup, /reaktivieren/);
-  assert.match(markup, /data-testid="variant-readiness"[^>]*>Haltbarkeit 0 von \d+ Tagen · /);
+  assert.match(markup, /data-testid="variant-readiness"[^>]*>Haltbarkeit 0 von \d+ Tagen, /);
   assert.match(markup, /Stapeleinstellungen/);
   assert.match(markup, />Weitere Variante generieren</);
 });

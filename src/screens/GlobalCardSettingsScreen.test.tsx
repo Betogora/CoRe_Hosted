@@ -15,6 +15,7 @@ function renderSettings(section: LearningSection, flagNames: string[] = ["", "",
       section={section}
       decks={[]}
       onOpenDeckSettings={() => undefined}
+      onSelectSection={() => undefined}
       timeZone="Europe/Berlin"
       globalSchedulerPreferences={preferences}
       flagNames={flagNames}
@@ -31,20 +32,21 @@ function renderSettings(section: LearningSection, flagNames: string[] = ["", "",
 }
 
 test("learning settings render exactly the requested dialog area without a page shell", () => {
-  const headings = { lerntag: "Lerntag &amp; Planung", flaggen: "Flaggen", fokus: "Fokuswerkzeuge", stapel: "Einzelne Stapel", tagesrunde: "Tagesrunde &amp; Lernprofile", scheduler: "Scheduler &amp; CoRe" } as const;
+  const headings = { lerntag: "Lerntag &amp; Planung", flaggen: "Flaggen", fokus: "Fokuswerkzeuge", stapel: "Stapel", tagesrunde: "Tagesrunde &amp; Lernprofile", scheduler: "Scheduler &amp; CoRe" } as const;
   for (const [section, heading] of Object.entries(headings) as Array<[LearningSection, string]>) {
     const html = renderSettings(section);
     assert.equal(html.match(/<h2 /g)?.length, 1);
     assert.match(html, new RegExp(`<h2[^>]*tabindex="-1"[^>]*>${heading}</h2>`));
     assert.doesNotMatch(html, />Lerneinstellungen</);
   }
-  assert.doesNotMatch(renderSettings("tagesrunde"), /Einzelne Stapel|card-settings-open-deck/);
+  assert.doesNotMatch(renderSettings("tagesrunde"), /Einstellungen eines Stapels|card-settings-open-deck/);
 });
 
-test("the deck area is one row that opens the settings of a chosen deck", () => {
+test("the deck area first picks a deck, then offers both defaults for new decks as their own targets", () => {
   const html = renderSettings("stapel");
-  assert.match(html, />Stapeleinstellungen<[\s\S]*?aria-label="Stapeleinstellungen öffnen"[^>]*data-testid="card-settings-open-deck"/);
+  assert.match(html, />Einstellungen eines Stapels<[\s\S]*?aria-label="Stapeleinstellungen öffnen"[^>]*data-testid="card-settings-open-deck"/);
   assert.equal(html.match(/class="core-settings-row"/g)?.length, 1);
+  assert.match(html, /data-testid="card-settings-open-deck"[\s\S]*>Standard für neue Stapel<\/h3>[\s\S]*>Tagesrunde &amp; Lernprofile<[\s\S]*>Scheduler &amp; CoRe</);
 });
 
 test("global learning settings combine account-wide planning and reusable deck defaults", () => {
@@ -59,7 +61,7 @@ test("global learning settings combine account-wide planning and reusable deck d
   const daily = renderSettings("tagesrunde");
   assert.match(daily, />Anwenden</);
   assert.match(daily, /<span class="core-tag core-tag-neutral">Standard für neue Stapel<\/span>/);
-  assert.match(focus, /data-testid="card-settings-simulation-state"[^>]*>Aktiv · \+/);
+  assert.match(focus, /data-testid="card-settings-simulation-state"[^>]*>Aktiv: \+/);
   assert.match(daily, /Neue Karten pro Tag/);
   assert.match(daily, /Wiederholungen pro Tag/);
   const scheduler = renderSettings("scheduler");

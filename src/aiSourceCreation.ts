@@ -23,9 +23,13 @@ export function aiSourceCardRange(sourceChars: number, amount: AiSourceSettings[
 
 export function estimateAiSourceCards(sourceChars: number, amount: AiSourceSettings["amount"]): string {
   const [low, high] = aiSourceCardRange(sourceChars, amount);
-  if (low > MAX_AI_SOURCE_CARDS) return `Mehr als ${MAX_AI_SOURCE_CARDS} Karten möglich, erstellt werden höchstens ${MAX_AI_SOURCE_CARDS}`;
+  if (low >= MAX_AI_SOURCE_CARDS) return `Bis zu ${MAX_AI_SOURCE_CARDS} Karten`;
   const upper = Math.min(high, MAX_AI_SOURCE_CARDS);
   return low === upper ? `Etwa ${low} ${low === 1 ? "Karte" : "Karten"}` : `Etwa ${low}–${upper} Karten`;
+}
+/** `null` while no amount could exceed the limit for this source. */
+export function aiSourceCardLimitHint(sourceChars: number): string | null {
+  return AI_SOURCE_AMOUNTS.some(({ value }) => aiSourceCardRange(sourceChars, value)[1] > MAX_AI_SOURCE_CARDS) ? `Ein Auftrag erstellt höchstens ${MAX_AI_SOURCE_CARDS} Karten.` : null;
 }
 export const AI_SOURCE_ANSWER_LENGTHS = [
   { value: "brief", label: "Knapp", instruction: "Gib die kurze erwartete Antwort ohne weiterführende Erklärung aus." },

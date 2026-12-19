@@ -1,6 +1,5 @@
 import type { ApkgCreationPreview } from "./creationWorkflow.ts";
 import type { Deck } from "./coreTypes.ts";
-import type { ImportMediaFile, ImportSample } from "./apkgImport.ts";
 
 export interface ApkgImportJob {
   fileName?: string;
@@ -17,8 +16,6 @@ export interface ImportCompletion {
   deck: Deck;
   createdCount: number;
   reimport: { keptLocalEdits: number; olderInPackage: number; missingInPackage: number } | null;
-  samples: ImportSample[];
-  sampleMedia: ImportMediaFile[];
 }
 
 export interface ApkgImportSession {

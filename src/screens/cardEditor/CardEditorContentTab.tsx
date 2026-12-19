@@ -168,7 +168,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
   const siblings = graph.cards.filter((candidate) => candidate.deletedAt === null);
   const previewCards = React.useMemo<PreviewCard[]>(() => [
     ...siblings.map((sibling) => ({ card: sibling, label: notePromptLabel(note.content, sibling.promptKey) })),
-    ...(plan?.newCards ?? []).map((created) => ({ card: created, label: `${notePromptLabel(plan!.note.content, created.promptKey)} · Neu beim Speichern` })),
+    ...(plan?.newCards ?? []).map((created) => ({ card: created, label: `${notePromptLabel(plan!.note.content, created.promptKey)} (neu beim Speichern)` })),
   ], [note.content, pendingKey, graph.cards]);
 
   const focusDraft = React.useCallback(() => containerRef.current?.querySelector<HTMLElement>('[role="textbox"]')?.focus(), []);
@@ -280,7 +280,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
           </p>
           <div className="ml-auto flex shrink-0 gap-2">
             <ActionButton variant="secondary" icon={Undo2} disabled={!dirty || isSaving} onClick={discard}>Verwerfen</ActionButton>
-            <CoreTooltip label="Speichern · Strg+Enter">
+            <CoreTooltip label="Speichern (Strg+Enter)">
               <ActionButton variant="primary" icon={Save} loading={isSaving} disabled={!dirty} onClick={() => void save()}>Speichern</ActionButton>
             </CoreTooltip>
           </div>
@@ -294,7 +294,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
             <p>{removedCardsDescription(pendingRemoval.plan.removedCards.length)}</p>
             <ul className="mt-3 grid gap-1.5" data-testid="removed-cards">
               {pendingRemoval.plan.removedCards.map((removed) => (
-                <li key={removed.id} className="core-body"><span className="font-semibold text-core-text">{notePromptLabel(note.content, removed.promptKey)}</span> · {deckName(removed.deckId)} · {cardStateLabel(removed, note, labelOptions)}</li>
+                <li key={removed.id} className="core-body"><span className="font-semibold text-core-text">{notePromptLabel(note.content, removed.promptKey)}</span>: {deckName(removed.deckId)} ({cardStateLabel(removed, note, labelOptions)})</li>
               ))}
             </ul>
           </>

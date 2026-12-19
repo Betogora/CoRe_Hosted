@@ -29,7 +29,7 @@ test("learning settings render as rows without boxed panels", () => {
   assert.doesNotMatch(html, /core-surface-raised|rounded-panel|bg-core-subtle p-4/);
   assert.doesNotMatch(html, /core-settings-row-hint/, "Erklärungen stehen hinter dem Hinweis, nicht unter dem Titel");
   for (const testId of ["learning-settings-bury-new", "learning-settings-bury-review", "learning-settings-bury-interday"]) assert.match(html, new RegExp(`type="checkbox" role="switch" data-testid="${testId}"`));
-  assert.match(html, /<legend[^>]*>.*?>Geschwisterkarten<\/span><button type="button" aria-label="Hinweis: Geschwisterkarten"/, "die Gruppe erklärt sich über den Hinweis an ihrer Überschrift");
+  assert.match(html, /<legend[^>]*>.*?>Verwandte Karten am selben Tag<\/span><button type="button" aria-label="Hinweis: Verwandte Karten am selben Tag"/, "die Gruppe erklärt sich über den Hinweis an ihrer Überschrift");
 });
 
 test("the learning profile is one row with the selection, its apply action and a menu", () => {
@@ -61,9 +61,9 @@ test("stored values outside the presets stay visible as own values", () => {
   const html = renderPanel(createDeckLearningSettingsDraft({ variantThresholdDays: 14, maxActiveVariantsPerCard: 5, schedulerProfile: { learningStepsMinutes: [2, 20] } }));
 
   for (const label of ["Varianten ab Haltbarkeit", "Aktive Varianten pro Karte", "Lernschritte"]) assert.doesNotMatch(segmentGroup(html, label), /aria-pressed="true"/);
-  assert.match(html, />Eigene · 14 Tage</);
-  assert.match(html, />Eigene · 5</);
-  assert.match(html, />Eigene · 2 → 20 Min\.</);
+  assert.match(html, />Eigene: 14 Tage</);
+  assert.match(html, />Eigene: 5</);
+  assert.match(html, />Eigene: 2 → 20 Min\.</);
 });
 
 test("a high retention target warns in the row text instead of an alert", () => {

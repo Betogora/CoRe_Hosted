@@ -24,14 +24,13 @@ export function initializeCoreTheme() {
   applyThemeAttribute(readCoreTheme());
 }
 
-export function toggleCoreTheme(theme: CoreTheme): CoreTheme {
-  const nextTheme = theme === "dark" ? "light" : "dark";
-  applyThemeAttribute(nextTheme);
-  if (typeof window === "undefined") return nextTheme;
+export function setCoreTheme(theme: CoreTheme): CoreTheme {
+  applyThemeAttribute(theme);
+  if (typeof window === "undefined") return theme;
   try {
-    window.localStorage.setItem(CORE_THEME_STORAGE_KEY, nextTheme);
+    window.localStorage.setItem(CORE_THEME_STORAGE_KEY, theme);
   } catch {
     // The visual choice still applies when browser storage is unavailable.
   }
-  return nextTheme;
+  return theme;
 }

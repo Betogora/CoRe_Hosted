@@ -688,6 +688,8 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
         {imageTool}
         {clozeTool}
         {formulaTool}
+        <ToolbarButton label="Stichpunkte" icon={List} onRun={() => runCommand("insertUnorderedList")} />
+        <ToolbarButton label="Nummerierte Liste" icon={ListOrdered} onRun={() => runCommand("insertOrderedList")} />
         <CoreTooltip label="Weitere Textwerkzeuge">
           <button type="button" className="core-rich-text-tool" aria-label="Weitere Textwerkzeuge" aria-expanded={moreToolsOpen} aria-controls={moreToolsId} onMouseDown={(event) => { event.preventDefault(); saveSelection(); }} onClick={() => { setMoreToolsOpen((open) => !open); }}>
             <MoreHorizontal size={16} aria-hidden="true" />
@@ -695,9 +697,6 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
         </CoreTooltip>
         <div id={moreToolsId} hidden={!moreToolsOpen} className="core-rich-text-extra-tools w-full flex-wrap items-center gap-1 border-t border-core-border pt-2">
           <ToolbarButton label="Unterstrichen" icon={Underline} onRun={() => runCommand("underline")} />
-          <span className="mx-1 h-7 w-px bg-core-border" aria-hidden="true" />
-          <ToolbarButton label="Stichpunkte" icon={List} onRun={() => runCommand("insertUnorderedList")} />
-          <ToolbarButton label="Nummerierte Liste" icon={ListOrdered} onRun={() => runCommand("insertOrderedList")} />
           <span className="mx-1 h-7 w-px bg-core-border" aria-hidden="true" />
           <ColorPicker variant="tool" icon={PenLine} ariaLabel="Stiftfarbe" value={textColor} presets={textColorPresets} onOpenChange={openColorMenu} onValueCommit={(color) => applyColor("text", color)} />
           <ColorPicker variant="tool" icon={Highlighter} ariaLabel="Markerfarbe" value={highlightColor} presets={highlightColorPresets} onOpenChange={openColorMenu} onValueCommit={(color) => applyColor("highlight", color)} />

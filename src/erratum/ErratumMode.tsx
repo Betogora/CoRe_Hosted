@@ -212,11 +212,11 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
         <CoreTooltip label="Box aufziehen" side="bottom"><IconButton type="button" variant="ghost" icon={SquareDashed} label="Box aufziehen" aria-pressed={drawing} className="core-erratum-tool" onClick={() => setDrawing(!drawing)} /></CoreTooltip>
       </div>
       <div className="core-editor-tool-group" role="group" aria-label="Verlauf">
-        <CoreTooltip label={`Rückgängig · ${MOD}+Z`} side="bottom"><IconButton type="button" variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => setHistory(undoBox)} /></CoreTooltip>
-        <CoreTooltip label={`Wiederholen · ${MOD}+Y`} side="bottom"><IconButton type="button" variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => setHistory(redoBox)} /></CoreTooltip>
+        <CoreTooltip label={`Rückgängig (${MOD}+Z)`} side="bottom"><IconButton type="button" variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => setHistory(undoBox)} /></CoreTooltip>
+        <CoreTooltip label={`Wiederholen (${MOD}+Y)`} side="bottom"><IconButton type="button" variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => setHistory(redoBox)} /></CoreTooltip>
       </div>
       <div className="core-editor-tool-group" role="group" aria-label="Box">
-        <CoreTooltip label="Box entfernen · Entf" side="bottom"><IconButton type="button" variant="destructive-quiet" icon={Trash2} label="Box entfernen" aria-keyshortcuts="Delete" disabled={!box} onClick={removeBox} /></CoreTooltip>
+        <CoreTooltip label="Box entfernen (Entf)" side="bottom"><IconButton type="button" variant="destructive-quiet" icon={Trash2} label="Box entfernen" aria-keyshortcuts="Delete" disabled={!box} onClick={removeBox} /></CoreTooltip>
       </div>
     </EditorToolbarContext>
   );

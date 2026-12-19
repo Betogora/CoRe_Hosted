@@ -154,6 +154,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
         contentAfterRows={deckCreateForm}
         collapsedDeckIds={collapsedDeckIds}
         onDeckExpansionChange={onSetDeckExpanded}
+        revealDeckId={focusedDeckId}
         sort={deckSort}
         onSortChange={setDeckSort}
         onActivate={(row) => onOpenDeckContent(row.id)}

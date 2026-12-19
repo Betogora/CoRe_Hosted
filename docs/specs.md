@@ -339,7 +339,7 @@ Titel: Vom Anki-Paket zur lernbaren Karte
 Folge: Auf dem Gerät
 Paket wählen | Anki-Paket bis 2 GiB
 Analyse | abbrechbar, ändert nichts
-Bericht und Vorschau | je Notiztyp: Karten, Lernstand, Warnungen
+Bericht und Vorschau | Umfang, Probleme, Beispielkarten
 Übernahme | lokal gespeichert, Medien eingereiht
 [erfolg] Lernbar | sofort, auch vor dem Sync
 Pfeil: danach im Hintergrund, je für sich
@@ -351,9 +351,9 @@ Gruppe: Synchronisierung ins Konto
 
 - Pakete über 2 GiB weist CoRe ab.
 - Die Analyse ist abbrechbar, nicht die Übernahme.
-- Der Bericht nennt je Notiztyp Übersetzung, Inhalte und Karten, übernommenen Lernstand, nur generisch oder nicht Übernommenes, fehlende Medien und Originallayout; Beispielkarten erscheinen wie im Review, ohne technische Kennungen.
+- Der Bericht nennt Umfang und Probleme (nur generisch oder nicht Übernommenes, fehlende Medien), nicht jeden Notiztyp; die Vorschau zeigt Beispielkarten wie im Review, ohne technische Kennungen.
 - Jede Anki-Notiz wird ein Inhalt, jede Anki-Karte eine CoRe-Karte; die Stapelhierarchie bleibt vollständig.
-- Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg nennt bis zu drei Beispielkarten. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.
+- Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.
 - Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.
 - Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.
 - Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.
@@ -501,7 +501,6 @@ Fällig | ausgewählte Wiederholungen
 - Löst eine Bewertung die Lernbremse aus, weist die Sitzung einmal darauf hin.
 - Bewertungen und Aussetzen der laufenden Sitzung lassen sich rückwärts zurücknehmen, mit dem Lernstand von davor; eine Bewertung verschwindet auf allen Geräten aus Verlauf, Statistik und Tageszahlen. Flagge, Markierung oder Aussetzung sperren das für frühere Bewertungen derselben Karte; Kartenreihenfolge, neuer Lerntag oder Verlassen beenden es.
 - Inhalte mit Vorlese-Angabe aus Anki lassen sich über die Sprachausgabe des Geräts vorlesen.
-- Markierter Text lässt sich in AMBOSS nachschlagen. Erst der ausdrückliche Klick öffnet die Suche; übertragen wird nur der markierte Text.
 - In der Sitzung lassen sich die [Zusammenfassungen](#zusammenfassungen) des Stapels lesen und von Hand schreiben, ohne dabei Karten zu bewerten; ein ungespeicherter Entwurf fragt beim Verlassen nach.
 
 ### Lerntimer
@@ -804,13 +803,13 @@ Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik
 
 `Heute` ist die Startseite: Tagesstand, Lernstart und persönliche Werkzeuge an einem Ort.
 
-- Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben. Anordnung und eigene To-dos gelten je Konto nur in diesem Browser.
+- Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben.
 - **Erststart:** Ein neues Konto beginnt ohne erfundene Daten. Ohne Stapel führt die Seite zu Import, manueller Karte oder Demo; Demo-Stapel entstehen nur auf ausdrückliche Aktion, einmalig, ohne Lernhistorie.
 - **Tagesstand:** fasst alle Hauptstapel ohne Doppelzählung in `Gelernt`, `Neu`, `Offen` und `Fällig` zusammen ([Tagesrunde und Limits](#tagesrunde-und-limits)).
 - **Lernstart:** nennt und startet den alphabetisch ersten Hauptstapel mit verfügbaren Karten; warten nur Lernschritte, kündigt er späteres Weiterlernen an, sonst bietet er zusätzliche neue Karten an.
 - **Impuls:** einer von 60 eigenen Lernimpulsen, je Lerntag stabil, auch offline.
-- **To-dos:** eigene und Planeraufgaben, letztere direkt lernbar; ohne Baustein bleiben sie.
-- **Angepinnte Stapel:** bis zu sechs, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Hauptstapel. Ein siebter Pin ersetzt einen, wie Lösen nach Rückfrage.
+- **To-dos:** eigene und Planeraufgaben, letztere direkt lernbar; sie bleiben ohne Baustein.
+- **Angepinnte Stapel:** bis zu fünf, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Haupt- und Unterstapel. Ein sechster Pin ersetzt einen, wie Lösen nach Rückfrage.
 - **Bewusst nicht:** Zeitprognosen.
 
 ### Kartenverwaltung
@@ -885,18 +884,18 @@ Die Statistik zeigt Lernaktivität, Planung und Gedächtnismodell für gewählte
 
 ### Einstellungen und Geltungsbereiche
 
-Jede Einstellung gilt für genau einen Bereich.
+Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr zuerst gewähltes Ziel: einen Stapel oder den Standard für neue.
 
 | Gilt für | Einstellungen |
 | --- | --- |
 | Konto, auf allen Geräten | Tagesbeginn, Vorziehfenster, Lernbremse, Easy Days, Lernprofile, Standard für neue Stapel, Flaggennamen, gespeicherte Suchen, Prüfungspläne, Pins und Lerntage von `Heute` |
 | Einen Stapel | Tageslimits, Reihenfolge und Sortierung, Begraben, Lernschritte, Zielerinnerung, maximales Intervall, CoRe-Modus, Variantenschwelle, aktive Varianten, Name und Aussehen, Offline-Nutzung |
-| Diesen Browser | heller oder dunkler Modus, Heatmap-Farbe, Stapelansicht, Anordnung und eigene To-dos von `Heute`, Lerntimer samt Farbe, Simulationsuhr |
+| Diesen Browser | heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von `Heute` (je Konto), Lerntimer, Simulationsuhr |
 
-- Einstellungen werden als Entwurf geändert und ausdrücklich gespeichert oder verworfen; ein ungespeicherter Entwurf hält jedes Verlassen auf.
+- Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.
 - Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.
 - Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.
-- Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Heatmap- und Timerfarbe, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.
+- Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf `Heute`, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.
 
 ### Tagesrunde und Lernprofile
 
@@ -999,7 +998,7 @@ Gruppe:
 - Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.
 - Geheimnisse liegen nur auf dem Server und nie in Protokollen.
 - Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.
-- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen), die angeklickte AMBOSS-Suche und Feedback ohne Kontobezug (ADR-053).
+- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen) und Feedback ohne Kontobezug (ADR-053).
 - Datenschutztexte versprechen nur, was technisch wirksam ist.
 
 ### Bedienbarkeit

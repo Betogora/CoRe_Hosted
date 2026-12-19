@@ -122,7 +122,7 @@ const primaryNavigationOrder: MenuViewId[] = ["uebersicht", "lernen", "neue-kart
 /** The browser tab's title: the area as the navigation names it, in a study session with its deck. */
 export function documentTitle(viewId: string, deckName = "") {
   const area = views.find((view) => view.id === viewId)?.label;
-  return `${[area, deckName].filter(Boolean).join(" · ")} – CoRe`;
+  return `${[area, deckName].filter(Boolean).join(" – ")} – CoRe`;
 }
 
 function navigationItem(view: MenuView) {

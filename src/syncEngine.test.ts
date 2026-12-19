@@ -675,11 +675,54 @@ test("conflict resolution persists only the resolved entity page", async () => {
     async persistResolvedPage(value: any) { persisted.push(value); },
   });
 
-  const result = await engine.resolveConflict("conflict-1", { action: "keep-local" });
+  const result = await engine.resolveConflicts(["conflict-1"], { action: "keep-local" });
 
   assert.deepEqual(persisted, [page]);
-  assert.equal(result.conflict.id, "conflict-1");
+  assert.equal(result.resolved[0]?.id, "conflict-1");
   assert.equal(result.syncStatus.status, "saved");
+});
+
+test("a bundled decision resolves only the named conflicts and reloads the open ones once", async () => {
+  const open = new Set(Array.from({ length: 500 }, (_, index) => `deleted-${index}`).concat("other"));
+  const decided: string[] = [];
+  let listed = 0;
+  const engine = createTestEngine({
+    adapter: {
+      async resolveConflict(id: string) { decided.push(id); open.delete(id); return { conflict: { id, status: "resolved" } }; },
+      async listConflicts() { listed += 1; return [...open].map((id) => ({ id, status: "open" })); },
+    },
+    outbox: createTestOutbox(),
+    device,
+  });
+
+  const ids = Array.from({ length: 500 }, (_, index) => `deleted-${index}`);
+  const result = await engine.resolveConflicts(ids, { action: "keep-remote" });
+
+  assert.deepEqual(decided, ids);
+  assert.equal(listed, 1);
+  assert.deepEqual(result.conflicts, [{ id: "other", status: "open" }]);
+  assert.equal(result.syncStatus.status, "conflict");
+});
+
+test("a bundled decision that fails midway still reloads the open conflicts before it reports the error", async () => {
+  const open = new Set(["first", "second", "third"]);
+  const persistedStates: string[][] = [];
+  const engine = createTestEngine({
+    adapter: {
+      async resolveConflict(id: string) {
+        if (id === "second") throw new Error("Cloud-Stand geändert");
+        open.delete(id);
+        return { conflict: { id, status: "resolved" } };
+      },
+      async listConflicts() { return [...open].map((id) => ({ id, status: "open" })); },
+    },
+    outbox: createTestOutbox(),
+    device,
+    async persistConflictState(conflicts: Array<{ id: string }>) { persistedStates.push(conflicts.map((conflict) => conflict.id)); },
+  });
+
+  await assert.rejects(engine.resolveConflicts(["first", "second", "third"], { action: "keep-remote" }), /Cloud-Stand geändert/);
+  assert.deepEqual(persistedStates, [["second", "third"]]);
 });
 
 test("lifecycle cleanup prevents reconnect writes", async () => {

@@ -23,7 +23,7 @@ function Proposal({ proposal, plain, disabled, onEdit, onRemove }: { proposal: P
   return (
     <li className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-core-border px-4 py-3 last:border-0" data-testid="ai-source-proposal">
       <div className="grid min-w-0 gap-2">
-        {plain ? null : <p className="core-caption text-core-muted [overflow-wrap:anywhere]">{noteKindLabel(proposal)}{source ? ` · ${source}` : ""}</p>}
+        {plain ? null : <p className="core-caption text-core-muted [overflow-wrap:anywhere]">{noteKindLabel(proposal)}{source ? `, ${source}` : ""}</p>}
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere] core-body font-semibold text-core-text">{content.interaction.kind === "cloze" ? <ClozeText text={question} /> : question}</p>
         {plain ? null : text("answer").map((field) => <p key={field.name} className="whitespace-pre-wrap [overflow-wrap:anywhere] core-body text-core-text">{field.text}</p>)}
         {content.interaction.kind === "choice" ? (

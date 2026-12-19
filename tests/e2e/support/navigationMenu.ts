@@ -24,7 +24,7 @@ export async function switchColorScheme(page: Page, scheme: "dark" | "light") {
   await openNavigationMenuItem(page, "Einstellungen");
   const dialog = settingsDialog(page);
   await openSettingsArea(dialog, "darstellung");
-  await dialog.getByRole("switch", { name: "Dark Mode" }).setChecked(scheme === "dark");
+  await dialog.getByRole("group", { name: "Farbschema" }).getByRole("button", { name: scheme === "dark" ? "Dunkel" : "Hell", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-core-theme", scheme);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

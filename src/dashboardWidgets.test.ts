@@ -14,6 +14,12 @@ test("stored layout validates identifiers and own tasks and drops stored widths 
   });
 });
 
+test("a widget keeps its own colour only as a valid hex value, also when moved", () => {
+  const { widgets } = normalizeDashboardPreferences({ widgets: [{ id: "learning", color: "#2c7da0" }, { id: "decks", color: "red" }, { id: "todos", color: 7 }, { id: "motivation" }] });
+  assert.deepEqual(widgets, [{ id: "learning", color: "#2c7da0" }, { id: "decks" }, { id: "todos" }, { id: "motivation" }]);
+  assert.deepEqual(moveDashboardWidget(widgets, "learning", "motivation").at(-1), { id: "learning", color: "#2c7da0" });
+});
+
 test("moving widgets does not mutate the stored order", () => {
   const widgets = normalizeDashboardPreferences(null).widgets;
   const moved = moveDashboardWidget(widgets, "timer", "heatmap");

@@ -102,10 +102,10 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
   const openCount = groups.reduce((sum, group) => sum + group.tasks.filter((task) => !task.completed).length, 0);
 
   function renderTask(task: ExamDailyTask, color: string) {
-    const title = task.deckIds.map(deckName).join(" · ");
+    const title = task.deckIds.map(deckName).join(", ");
     const checked = task.completed !== null, local = localCount(task);
     const inputId = `${taskListId}-${task.id}`;
-    const text = <span className="min-w-0"><strong className={`block break-words hyphens-auto core-body text-core-text ${checked ? "line-through" : ""}`}>{task.kind === "summary" ? "Zusammenfassung lesen" : title}</strong><span className="block break-words core-caption text-core-muted">{task.kind === "summary" ? title : formatExamCount(task.cardIds.length, "Karte", "Karten")}{task.completed === "automatic" ? " · Automatisch erledigt" : checked ? " · Erledigt" : ""}</span></span>;
+    const text = <span className="min-w-0"><strong className={`block break-words hyphens-auto core-body text-core-text ${checked ? "line-through" : ""}`}>{task.kind === "summary" ? "Zusammenfassung lesen" : title}</strong><span className="block break-words core-caption text-core-muted">{task.kind === "summary" ? title : formatExamCount(task.cardIds.length, "Karte", "Karten")}{task.completed === "automatic" ? " (automatisch erledigt)" : checked ? " (erledigt)" : ""}</span></span>;
     const checkbox = <CoreCheckbox id={inputId} checked={checked} disabled={!ready || busy || saving || starting || task.completed === "automatic"} aria-label={`${task.kind === "summary" ? "Zusammenfassung lesen: " : ""}${title} als erledigt markieren`} onCheckedChange={(next) => void persist(setExamDailyTaskChecked(tasks, task.id, next))} accent={{ fill: color, on: examTextColor(exams.find((exam) => exam.id === task.examId) ?? {}) }}/>;
     return <li key={task.id} data-exam-todo={task.id} data-exam-block={task.kind} className={preview ? "dashboard-todo" : "flex min-w-0 items-center gap-2 py-1.5"} style={preview ? { "--dashboard-exam-color": color } as React.CSSProperties : undefined}>
       <div className="min-h-control min-w-0 flex-1 content-center">
@@ -156,11 +156,9 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
   }
   return <SoftPanel className="exam-today-layout grid min-w-0 overflow-hidden p-0" data-testid="dashboard-exam-unit">
     <div className="dashboard-poster exam-today-head" data-tone="navy">
-      <h2 className="exam-poster-eyebrow">Prüfungen · Heute</h2>
-      <div className="exam-today-head-row">
-        <p className="exam-today-count"><span className="exam-today-count-number">{ready ? openCount : "–"}</span><span>{openCount === 1 ? "Aufgabe" : "Aufgaben"}<br />offen</span></p>
-        <button type="button" className="dashboard-poster-action exam-today-start" disabled={startDisabled} aria-busy={starting || undefined} onClick={() => void start(null)}>Heutige Einheit lernen<span className="dashboard-poster-play"><Play size={18} aria-hidden="true" /></span></button>
-      </div>
+      <h2 className="exam-poster-eyebrow">Prüfungen heute</h2>
+      <p className="exam-today-count"><span className="exam-today-count-number">{ready ? openCount : "–"}</span><span>{openCount === 1 ? "Aufgabe" : "Aufgaben"} offen</span></p>
+      <button type="button" className="dashboard-poster-action exam-today-start" disabled={startDisabled} aria-busy={starting || undefined} onClick={() => void start(null)}>Heutige Einheit lernen<span className="dashboard-poster-play"><Play size={18} aria-hidden="true" /></span></button>
     </div>
     <div className="grid min-w-0 gap-4 p-3 min-[360px]:p-4 sm:p-6">
     {onOpen ? <ActionButton variant="secondary" className="justify-self-start" onClick={onOpen}>Lernkalender öffnen</ActionButton> : null}
@@ -169,7 +167,7 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
       const color = examColor(exams.indexOf(exam), exam);
       const ownOpen = own.filter((task) => !task.completed).length;
       return <section key={exam.id} className="grid min-w-0 content-start gap-3 rounded-inset bg-core-subtle p-3 min-[360px]:p-4" aria-label={exam.name}>
-        <div><h3 className="flex min-w-0 items-center gap-2 core-heading-3 text-core-text"><span aria-hidden="true" className="size-2.5 shrink-0 rounded-round" style={{ backgroundColor: color }} /><span className="min-w-0 break-words">{exam.name}</span></h3><p className="mt-0.5 core-caption text-core-muted">Prüfung {formatExamDistance(examDayDistance(civilToday, exam.examDate))} · {ready ? formatExamCount(ownOpen, "offene Aufgabe", "offene Aufgaben") : "Aufgaben werden berechnet …"}</p></div>
+        <div><h3 className="flex min-w-0 items-center gap-2 core-heading-3 text-core-text"><span aria-hidden="true" className="size-2.5 shrink-0 rounded-round" style={{ backgroundColor: color }} /><span className="min-w-0 break-words">{exam.name}</span></h3><p className="mt-0.5 core-caption text-core-muted">Prüfung {formatExamDistance(examDayDistance(civilToday, exam.examDate))}, {ready ? formatExamCount(ownOpen, "offene Aufgabe", "offene Aufgaben") : "Aufgaben werden berechnet …"}</p></div>
         {renderTaskList(exam, own, color)}
         {ready && !own.length ? <p className="core-body text-core-muted">Heute keine offenen Aufgaben für diese Prüfung.</p> : null}
       </section>;
