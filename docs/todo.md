@@ -750,22 +750,14 @@ Single-Choice-Lösungen in den vorgesehenen Prüffällen.
 
 ### P5.5 – Prompts und Qualität der weiteren Funktionen
 
-- [ ] Je Funktion zuerst die drei häufigsten Fehlerbilder im Trainingsteil
-      bestimmen. Nur belegte Schwächen gezielt bearbeiten. Zusätzlich bei
-      jeder Modellrunde überflüssige oder doppelte Promptregeln einzeln
-      kürzen und mit `--simplify` prüfen. Qualität, kritische Fallen und
-      Tokenersparnis ausweisen. Datenschutz, Sicherheitsregeln und
-      Vertragsprüfungen bleiben verbindlich.
-- [ ] Frage/Antwort-Varianten auf fachliche Gleichwertigkeit, Richtung,
-      Verneinung, Reihenfolge, Voraussetzungen und berechtigte Ablehnungen
-      optimieren. Bei Lückentext Natürlichkeit, gleiche Schwierigkeit und
-      unverratene Lösung prüfen. Bei Auswahlvarianten aktuellen Vertrag,
-      Bedeutung und Wahrheitswert jeder Option, Verneinungen und Schwellen
-      nachmessen.
-- [ ] Zusammenfassungen auf Belegtreue, Verständlichkeit, Vollständigkeit
-      und Erkennung widersprüchlicher Aussagen optimieren. KI hilft auf
-      fachliche Korrektheit, notwendige Korrektur falscher Ausgangskarten
-      und sichere Verarbeitung fremder Anweisungen prüfen.
+Umgesetzt mit `card-variant-v7` und `learning-summary-v8`
+([Verlauf](history.md#betriebsnachweise)). Der Lückentext ist vorläufig
+übernommen; die Sammelprüfung in P5.6 bestätigt ihn oder nimmt ihn zurück.
+
+- [ ] Zielverfehlungen im Entscheidungsteil: Auswahlvarianten 94,1 % statt
+      95 %. Frage/Antwort 2 Fallenfehler in 54 Antworten statt keinem.
+      KI hilft H2 2 Fehler in 92 Antworten statt höchstens 2 je 100.
+      Zusammenfassung Z7 87,5 %.
 
 Ziele gemäß KI-Eval: Varianten mindestens 95 %, KI hilft und Zusammenfassung
 mindestens 90 %. Keine kritischen Variantenfehler in mindestens 40

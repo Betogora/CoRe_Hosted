@@ -71,8 +71,10 @@ Quelle wählen über die ganze Quelle aus, mit eigener Anzahl von 1 bis 100;
 der Hauptwert steigt im Entscheidungsteil von 82,9 auf 89,1 %, Q7 und Q6 bei
 Normal verfehlen ihre Schwellen. P5.4 ist umgesetzt: Jede Karte fragt eine
 Sache ab (`source-cards-v7`, Entscheidungsteil 87,4 → 92,8 %), das PDF-Quiz
-wählt aus der ganzen Quelle; das Quiz verfehlt mit 56,3 % sein Ziel. P5.5 und P5.6 sind
-offen. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
+wählt aus der ganzen Quelle; das Quiz verfehlt mit 56,3 % sein Ziel. P5.5 ist
+umgesetzt: Zusammenfassungen ohne wiederholenden Schluss (88,8 → 95,0 %),
+Lückentextvarianten vorläufig 90,4 → 94,7 %, Frage/Antwort 98,2 %; Auswahl
+bleibt mit 94,1 % unter dem Ziel. P5.6 ist offen. [Fortsetzung und offene Abnahmen](todo.md#p5-nachschlag-ki-hillclimb).
 
 ## Bekannte Lücken
 
