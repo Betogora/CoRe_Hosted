@@ -534,7 +534,7 @@ test("Lerntimer starts globally, persists, stays synchronized between tabs and e
   await minutes.fill("999");
   await seconds.fill("59");
   await seconds.press("Tab");
-  await expect(seconds).toHaveValue("00");
+  await expect(seconds, "die längste Dauer startet so, wie sie dasteht").toHaveValue("59");
 
   const secondPage = await context.newPage();
   await secondPage.goto("/");
