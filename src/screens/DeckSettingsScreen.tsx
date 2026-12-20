@@ -379,7 +379,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       <ActionDialog
         open={refreshDialogOpen}
         title="Varianten neu generieren?"
-        description={null}
+        description="Vorhandene, nicht selbst bearbeitete Varianten werden gelöscht."
         confirmLabel="Neu generieren"
         cancelLabel="Abbrechen"
         actionIcons={{ confirm: RefreshCw }}
