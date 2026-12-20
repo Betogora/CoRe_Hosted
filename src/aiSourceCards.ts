@@ -49,6 +49,8 @@ export interface AiSourceCardsRunResult {
   limit: number;
   /** Chosen learning items whose cards were not written. */
   unwritten: number;
+  /** Places of the source no call evaluated because the run stopped. */
+  unevaluated: string[];
   stopped: { reason: "cancelled" } | { reason: "error"; message: string } | null;
 }
 export interface AiSourceCardsProgress { stage: "analyze" | "select" | "write"; done: number; total: number }
@@ -263,7 +265,7 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
   const plan = sourceCardsPlan(units, settings);
   const { portions } = plan;
   const limit = plan.direct?.count ?? plan.analyses.reduce((sum, analysis) => sum + analysis.count, 0);
-  const result: AiSourceCardsRunResult = { proposals: [], warnings: [], discarded: 0, failed: [], target: plan.target, limit, unwritten: 0, stopped: null };
+  const result: AiSourceCardsRunResult = { proposals: [], warnings: [], discarded: 0, failed: [], target: plan.target, limit, unwritten: 0, unevaluated: [], stopped: null };
   const addWarnings = (warnings: readonly string[]) => { for (const warning of warnings) if (!result.warnings.includes(warning)) result.warnings.push(warning); };
   const stopped = () => result.stopped !== null || signal.aborted;
   /**
@@ -281,6 +283,8 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
       return null;
     }
   }
+  const portionRanges = portions.map((portion) => portionRange(portion.map((unit) => unit.label)));
+  const evaluated = new Set<number>();
   const fronts = new Set<string>();
   const written: SourceCardProposal[][] = [];
   async function write(batches: ReadonlyArray<{ units: number[]; items: string[] }>) {
@@ -292,6 +296,7 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
       const response = await call(input, portionRange(batchUnits.map((unit) => unit.label)));
       onProgress({ stage: "write", done: ++done, total: batches.length });
       if (!response) return;
+      if (plan.direct) evaluated.add(0);
       // Batches cannot see each other's questions.
       const fresh = response.cards.filter((card) => {
         const key = questionKey(card.front);
@@ -308,6 +313,7 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
   const finish = () => {
     result.proposals = written.flat().map((proposal, index) => ({ ...proposal, id: `p${index + 1}` }));
     if (signal.aborted) result.stopped ??= { reason: "cancelled" };
+    if (result.stopped) result.unevaluated = portionRanges.filter((range, index) => !evaluated.has(index) && !result.failed.some((failure) => failure.range === range));
     return result;
   };
 
@@ -322,9 +328,10 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
   const starts = portions.map((portion) => { const start = offset; offset += portion.length; return start; });
   onProgress({ stage: "analyze", done: 0, total: portions.length });
   await inParallel(portions, CONCURRENT_REQUESTS, stopped, async (portion, index) => {
-    const response = await call(plan.analyses[index], portionRange(portion.map((unit) => unit.label)));
+    const response = await call(plan.analyses[index], portionRanges[index]);
     onProgress({ stage: "analyze", done: ++analyzed, total: portions.length });
     if (!response) return;
+    evaluated.add(index);
     addWarnings(response.warnings);
     found[index] = response.items.map((item) => ({ id: "", text: item.text, weight: item.weight, units: item.sources.map((id) => starts[index] + unitIndex(id)).sort((a, b) => a - b) }));
   });
@@ -363,8 +370,9 @@ export function describeAiSourceCardsRun(result: AiSourceCardsRunResult): string
   const messages: string[] = [];
   const stopped = result.stopped;
   const unwritten = result.unwritten ? `Zu ${result.unwritten === 1 ? "1 ausgewähltem Lerninhalt wurde" : `${result.unwritten.toLocaleString("de-DE")} ausgewählten Lerninhalten wurden`} keine Karten formuliert.` : "";
-  if (stopped?.reason === "cancelled") messages.push(`Abgebrochen. ${unwritten}`.trim());
-  if (stopped?.reason === "error") messages.push(`Gestoppt: ${stopped.message} ${unwritten}`.trim());
+  const unevaluated = result.unevaluated.length ? `${result.unevaluated.join("; ")} ${result.unevaluated.length === 1 ? "wurde" : "wurden"} nicht ausgewertet.` : "";
+  if (stopped?.reason === "cancelled") messages.push(`Abgebrochen. ${unevaluated} ${unwritten}`.replace(/ +/g, " ").trim());
+  if (stopped?.reason === "error") messages.push(`Gestoppt: ${stopped.message} ${unevaluated} ${unwritten}`.replace(/ +/g, " ").trim());
   for (const failure of result.failed) messages.push(`${failure.range} konnte nicht ausgewertet werden: ${failure.message}`);
   if (!stopped && unwritten) messages.push(unwritten);
   if (result.discarded) messages.push(`${result.discarded === 1 ? "1 Vorschlag wurde" : `${result.discarded.toLocaleString("de-DE")} Vorschläge wurden`} verworfen: ungültig oder doppelt.`);

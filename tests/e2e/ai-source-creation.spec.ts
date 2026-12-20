@@ -12,6 +12,10 @@ async function openCatalogFlow(page: Page) {
 const sourceText = "# Zellatmung\nDie Atmungskette liegt in der inneren Mitochondrienmembran.\n\n# Glykolyse\nDie Glykolyse findet im Cytosol der Zelle statt.";
 const sourceFile = { name: "Zellatmung_Teil-1.md", mimeType: "text/markdown", buffer: Buffer.from(sourceText) };
 const next = (panel: Locator) => panel.getByRole("button", { name: /^Weiter zu den / }).click();
+const chooseCount = async (panel: Locator, count: number) => {
+  await panel.getByRole("radio", { name: "Eigene Anzahl", exact: true }).check();
+  await panel.getByLabel("Anzahl der Karten", { exact: true }).fill(String(count));
+};
 const stepButton = (panel: Locator, name: string) => panel.getByRole("list", { name: "Schritte der automatischen Erstellung" }).getByRole("button", { name: new RegExp(`^${name}`) });
 
 test("Schritte erhalten Text, Lernwünsche und ein einziges Stapelziel bis zur Prüfung", async ({ page }) => {
@@ -118,6 +122,7 @@ test("Karten aus einer Quelle: Lauf mit Fortschritt, belegte Vorschläge, Abbrec
   await next(panel);
   for (const name of ["Lückentext", "Single Choice", "Multiple Choice"]) await panel.getByRole("checkbox", { name, exact: true }).check();
   await next(panel);
+  await chooseCount(panel, 4);
   await panel.getByRole("button", { name: "Auftrag prüfen", exact: true }).click();
   const summary = page.getByTestId("ai-source-summary");
   await summary.getByRole("button", { name: "Karten erstellen", exact: true }).click();
@@ -180,6 +185,7 @@ async function openAppOrder(page: Page) {
   await next(panel);
   await panel.getByRole("checkbox", { name: "Single Choice", exact: true }).check();
   await next(panel);
+  await chooseCount(panel, 2);
   await panel.getByRole("button", { name: "Auftrag prüfen", exact: true }).click();
   return page.getByTestId("ai-source-summary");
 }
@@ -222,7 +228,7 @@ test("echte App: Fehler für alle Abschnitte führen mit Grund zum Auftrag zurü
   await page.route("**/api/ai/source-cards", (route) => route.fulfill({ status: 429, json: { error: { code: "rate_limited", message: "Gerade wurden zu viele Karten angefordert." } } }));
   const summary = await openAppOrder(page);
   await summary.getByRole("button", { name: "Karten erstellen", exact: true }).click();
-  await expect(summary.getByRole("alert")).toContainText("Gestoppt: Gerade wurden zu viele Karten angefordert. Ab Zellatmung · Zeilen 1–2 wurde die Quelle nicht ausgewertet.");
+  await expect(summary.getByRole("alert")).toContainText("Gestoppt: Gerade wurden zu viele Karten angefordert. Zellatmung · Zeilen 1–2 bis Glykolyse · Zeilen 4–5 wurde nicht ausgewertet.");
   await expect(page.getByTestId("ai-source-proposals")).toHaveCount(0);
   await context.setOffline(true);
   await expect(summary).toContainText("Ohne Verbindung kann die KI keine Karten erstellen.");

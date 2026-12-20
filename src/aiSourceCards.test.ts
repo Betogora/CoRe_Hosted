@@ -149,6 +149,12 @@ test("Fehler einzelner Stellen werden genannt, Fehler für alle und Abbruch stop
   assert.deepEqual(failing.proposals.map((proposal) => proposal.front), ["Inhalt Seite 4?", "Inhalt Seite 5?", "Inhalt Seite 6?"]);
   assert.deepEqual(describeAiSourceCardsRun(failing), ["Seite 1 bis Seite 3 konnte nicht ausgewertet werden: Die KI hat keine gültige Antwort geliefert."]);
 
+  const limited = await runAiSourceCards({ units: Array.from({ length: 9 }, (_, index) => unit(index + 1)), settings: custom(3), signal: new AbortController().signal, request: checked(async (body) => {
+    if (body.stage === "analyze" && body.units[0].label === "Seite 1") return items(body);
+    throw new AiSourceCardsError("rate_limited", "Gerade wurden zu viele Karten angefordert.");
+  }) });
+  assert.deepEqual(describeAiSourceCardsRun(limited), ["Gestoppt: Gerade wurden zu viele Karten angefordert. Seite 4 bis Seite 6; Seite 7 bis Seite 9 wurden nicht ausgewertet."]);
+
   const stopped = await runAiSourceCards({ units: Array.from({ length: 9 }, (_, index) => unit(index + 1)), settings: custom(3), signal: new AbortController().signal, request: checked(async (body) => {
     if (body.stage === "analyze") return items(body);
     throw new AiSourceCardsError("invalid_response", "Die KI hat keine gültige Auswahl geliefert.");
