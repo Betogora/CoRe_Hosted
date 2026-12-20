@@ -38,7 +38,7 @@ export function PinnedDecksWidget({ rows, decks, pinnedDeckIds, frequentDeckIds,
   const unpinButton = React.useRef<HTMLElement | null>(null);
   const rowById = React.useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
   const shown = React.useMemo(
-    () => fillDashboardDecks(pinnedDeckIds, frequentDeckIds, rows.filter((row) => row.depth === 0).map((row) => row.id), new Set(rowById.keys())),
+    () => fillDashboardDecks(pinnedDeckIds, frequentDeckIds, [...rows.filter((row) => row.depth === 0), ...rows.filter((row) => row.depth > 0)].map((row) => row.id), new Set(rowById.keys())),
     [frequentDeckIds, pinnedDeckIds, rowById, rows],
   );
   const pinned = shown.filter((entry) => entry.pinned).map((entry) => entry.id);
@@ -74,7 +74,7 @@ export function PinnedDecksWidget({ rows, decks, pinnedDeckIds, frequentDeckIds,
         return <li key={id} className="dashboard-pin" data-pinned={isPinned} data-testid={`${isPinned ? "pinned" : "suggested"}-deck-${id}`}>
           <DeckAppearanceIcon deck={row.deck} className="size-8" iconSize={18} style={FREE_ICON} />
           <div className="min-w-0" title={row.path}>
-            <h3 className={`dashboard-pin-name core-body-large text-core-text ${row.depth === 0 ? "font-semibold" : "font-medium"}`}>{row.name}</h3>
+            <h3 className={`dashboard-pin-name core-body text-core-text ${row.depth === 0 ? "font-semibold" : "font-medium"}`}>{row.name}</h3>
             <div className="dashboard-pin-meta core-caption">
               {shownCounts.length ? <dl className="contents" aria-label={`Lernstand für ${row.path}`}>
                 {shownCounts.map((count) => <div key={count.metric} className="dashboard-pin-count" style={{ "--core-deck-count-color": count.color } as React.CSSProperties}>

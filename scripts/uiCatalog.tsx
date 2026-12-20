@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { installReactParity } from "../src/preactReactParity.ts";
+import { installFocusRing } from "../src/ui/focusRing.ts";
 import { Disclosure } from "../src/ui/actionUi.tsx";
 import { CoreTooltipProvider } from "../src/ui/tooltipUi.tsx";
 import { ToastProvider } from "../src/ui/feedbackUi.tsx";
@@ -27,7 +28,7 @@ const CARD_BLOCKS: { id: string; label: string; description: string; creation: s
   { id: "auswahl", label: "Auswahl", description: "Single Choice, Multiple Choice und Kprim sind Antwortformate eines Inhalts mit genau einer Karte.", creation: "Fragentyp Single Choice oder Multiple Choice; Kprim entsteht aus Anki-Importen.", demos: [{ manual: "single-choice", title: "Single Choice" }, { manual: "multiple-choice", title: "Multiple Choice" }, { case: "kprim" }, { case: "choice-rich" }] },
   { id: "bildverdeckung", label: "Bildverdeckung", description: "Masken verdecken Bereiche eines Bildes; jede Maskengruppe ist eine eigene Karte.", creation: "Erstellen: Fragentyp Bildverdeckung; Masken zeichnen und gruppieren.", demos: [{ case: "occlusion-all" }, { case: "occlusion-one" }] },
   { id: "originallayout", label: "Originallayout", description: "Importierte Karten aus eigenen Stapeldesigns zeigen Template und CSS ihres Autors ohne Script; die Bedienung um die Karte bleibt CoRe. Beim Aufdecken wechselt die Karte auf ihre Rückseite.", creation: "Nur über den Anki-Import, automatisch je Vorlage; kein Schalter.", demos: [{ case: "original-layout" }] },
-  { id: "formeln-medien", label: "Formeln, Medien und Vorlesen", description: "Formeln, Tabellen, Audio, Video, System-Vorlesen und die AMBOSS-Textauswahl funktionieren in jedem Baustein.", creation: "Formeln über Auswahl als Formel setzen; Medien über die Toolbar oder Einfügen.", demos: [{ case: "math" }, { case: "rich-media" }, { case: "speech" }] },
+  { id: "formeln-medien", label: "Formeln, Medien und Vorlesen", description: "Formeln, Tabellen, Audio, Video und System-Vorlesen funktionieren in jedem Baustein.", creation: "Formeln über Auswahl als Formel setzen; Medien über die Toolbar oder Einfügen.", demos: [{ case: "math" }, { case: "rich-media" }, { case: "speech" }] },
 ];
 
 export const CATALOG_SECTIONS: { id: CatalogSectionId; nav: string; title: string }[] = [
@@ -226,6 +227,7 @@ function CardBlocks() {
 
 const preview = new URLSearchParams(window.location.search).get("preview");
 installReactParity(window);
+installFocusRing();
 createRoot(document.getElementById("catalog-root")!).render(preview
   ? <CoreTooltipProvider><ToastProvider><CatalogFeedbackEntry><CatalogPreview kind={preview} /></CatalogFeedbackEntry></ToastProvider></CoreTooltipProvider>
   : document.body.dataset.catalog === "cards" ? <CardBlocks /> : <Catalog />);

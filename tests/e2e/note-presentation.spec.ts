@@ -45,8 +45,7 @@ test("Kartenbausteine: Single, Multiple und Kprim prüfen unterschiedliche Antwo
   await expect(kprim.getByText("Lösung: falsch", { exact: true })).toHaveCount(2);
 });
 
-test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und echte Auswahl im Frame", async ({ page, context }) => {
-  await context.route("https://next.amboss.com/de/search?**", (route) => route.fulfill({ contentType: "text/html", body: "<html><body>AMBOSS-Suche</body></html>" }));
+test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und Textauswahl ohne Einblendung", async ({ page }) => {
   const demo = page.locator('[data-note-demo="roles"]');
   const frame = demo.frameLocator('iframe[title="Frage"]');
   await expect(frame.locator("details")).not.toHaveAttribute("open");
@@ -67,7 +66,7 @@ test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und echte Ausw
   expect(Math.abs(separatorWidth.actual - separatorWidth.expected)).toBeLessThan(1);
   await expect(answer.locator("script")).toHaveCount(0);
   await expect(answer.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute("content", /script-src 'none'/);
-  await expect(demo.getByRole("button", { name: "In AMBOSS nachschlagen", exact: true })).toHaveCount(0);
+  const controls = await demo.locator("button").count();
   await answer.locator("body").evaluate((body) => {
     const text = body.querySelector(".core-note-field")!.firstChild!;
     const range = body.ownerDocument.createRange();
@@ -76,14 +75,8 @@ test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und echte Ausw
     selection.removeAllRanges();
     selection.addRange(range);
   });
-  await expect(demo.getByRole("button", { name: "In AMBOSS nachschlagen", exact: true })).toBeEnabled();
-  await expect(demo.getByText("„Insulin“", { exact: true })).toBeVisible();
-  const popupPromise = context.waitForEvent("page");
-  await demo.getByRole("button", { name: "In AMBOSS nachschlagen", exact: true }).click();
-  const popup = await popupPromise;
-  await expect.poll(() => popup.url()).toContain("q=Insulin");
-  expect(await popup.evaluate(() => window.opener)).toBeNull();
-  await popup.close();
+  await page.waitForTimeout(300);
+  await expect(demo.locator("button")).toHaveCount(controls);
 });
 
 test("Kartenbausteine: KaTeX lädt eingebettete Schriften, Diagnosen erst auf ihrer Seite", async ({ page }) => {

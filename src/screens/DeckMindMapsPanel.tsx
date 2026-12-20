@@ -379,8 +379,8 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
   function selectionActions() {
     const removeLabel = node?.kind === "freeText" ? "Text entfernen" : node ? "Karte entfernen" : boundary ? "Umrandung entfernen" : "Zusammenfassung entfernen";
     return <>
-      {node && node.kind !== "freeText" && <CoreTooltip label={`Duplizieren · ${MOD}+D`}><IconButton variant="ghost" icon={Copy} label="Duplizieren" aria-keyshortcuts="Control+D Meta+D" onClick={duplicateSelected}/></CoreTooltip>}
-      <CoreTooltip label={`${removeLabel} · Entf`}><IconButton variant="destructive-quiet" icon={Trash2} label={removeLabel} aria-keyshortcuts="Delete" onClick={() => removeSelected()}/></CoreTooltip>
+      {node && node.kind !== "freeText" && <CoreTooltip label={`Duplizieren (${MOD}+D)`}><IconButton variant="ghost" icon={Copy} label="Duplizieren" aria-keyshortcuts="Control+D Meta+D" onClick={duplicateSelected}/></CoreTooltip>}
+      <CoreTooltip label={`${removeLabel} (Entf)`}><IconButton variant="destructive-quiet" icon={Trash2} label={removeLabel} aria-keyshortcuts="Delete" onClick={() => removeSelected()}/></CoreTooltip>
       {node && <CoreTooltip label="Bearbeitung abschließen"><IconButton icon={Check} label="Bearbeitung abschließen" onClick={() => { setEditing(null); setExpanded(null); setMode("idle"); }}/></CoreTooltip>}
     </>;
   }
@@ -405,8 +405,8 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
         actions={<CoreTooltip label={fullscreen ? "Vollbild beenden" : "Vollbild"}><IconButton variant="ghost" icon={fullscreen ? Minimize2 : Maximize2} label={fullscreen ? "Vollbild beenden" : "Vollbild"} aria-pressed={fullscreen} onClick={() => setFullscreen(!fullscreen)}/></CoreTooltip>}>
         <EditorToolbarContext toolsRef={toolsRef} end={mode === "edit" && selected ? selectionActions() : null} endLabel="Auswahl">
             <div className="core-editor-tool-group" role="group" aria-label="Verlauf">
-              <CoreTooltip label={`Rückgängig · ${MOD}+Z`}><IconButton variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => travel("past")}/></CoreTooltip>
-              <CoreTooltip label={`Wiederholen · ${MOD}+Y`}><IconButton variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => travel("future")}/></CoreTooltip>
+              <CoreTooltip label={`Rückgängig (${MOD}+Z)`}><IconButton variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => travel("past")}/></CoreTooltip>
+              <CoreTooltip label={`Wiederholen (${MOD}+Y)`}><IconButton variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => travel("future")}/></CoreTooltip>
             </div>
             {mode === "connect" && <>
               <div className="core-editor-tool-group"><CoreSegmentedControl ariaLabel="Verbindungslinien" value={draft.connectionColor} onValueChange={(connectionColor) => update({ ...draft, connectionColor })} options={[{ value: "gray", label: "Graue Linien" }, { value: "node", label: "Kastenfarben" }]}/></div>
@@ -452,7 +452,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
           </div>; })}
         </div>
         {!draft.nodes.length && !draft.strokes.length && <div className="core-mindmap-empty" onPointerDown={(e) => e.stopPropagation()}><Network size={22} className="text-core-action" aria-hidden="true"/><p className="core-heading-3 text-core-text">Deine Mindmap</p><ActionButton variant="secondary" icon={Plus} onClick={() => addNode("root")}>Erstes Thema</ActionButton></div>}
-        <div className="core-mindmap-zoom rounded-control border border-core-border bg-core-surface" onPointerDown={(e) => e.stopPropagation()}><CoreTooltip label="Verkleinern · −"><IconButton variant="ghost" icon={Minus} label="Verkleinern" aria-keyshortcuts="-" onClick={() => zoomAt(1 / 1.2)}/></CoreTooltip><span className="core-caption font-semibold tabular-nums text-core-secondary">{Math.round(viewport.zoom * 100)} %</span><CoreTooltip label="Vergrößern · +"><IconButton variant="ghost" icon={Plus} label="Vergrößern" aria-keyshortcuts="+" onClick={() => zoomAt(1.2)}/></CoreTooltip><CoreTooltip label="Alles anzeigen · ⇧+1"><IconButton variant="ghost" icon={Focus} label="Alles anzeigen" aria-keyshortcuts="Shift+1" onClick={() => { setEditing(null); setExpanded(null); fit(); }}/></CoreTooltip></div>
+        <div className="core-mindmap-zoom rounded-control border border-core-border bg-core-surface" onPointerDown={(e) => e.stopPropagation()}><CoreTooltip label="Verkleinern (−)"><IconButton variant="ghost" icon={Minus} label="Verkleinern" aria-keyshortcuts="-" onClick={() => zoomAt(1 / 1.2)}/></CoreTooltip><span className="core-caption font-semibold tabular-nums text-core-secondary">{Math.round(viewport.zoom * 100)} %</span><CoreTooltip label="Vergrößern (+)"><IconButton variant="ghost" icon={Plus} label="Vergrößern" aria-keyshortcuts="+" onClick={() => zoomAt(1.2)}/></CoreTooltip><CoreTooltip label="Alles anzeigen (⇧+1)"><IconButton variant="ghost" icon={Focus} label="Alles anzeigen" aria-keyshortcuts="Shift+1" onClick={() => { setEditing(null); setExpanded(null); fit(); }}/></CoreTooltip></div>
       </div>
       {notice && <p className="sr-only" role="status">{notice}</p>}
     </div>

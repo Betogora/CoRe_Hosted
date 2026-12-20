@@ -46,6 +46,6 @@ export function ExamTopicPreview({ topics, examDate, color, calendarRef, actions
       })}</ol>
     </div>
     {fit.overflow ? <div ref={toggle} className="-mt-2"><ShowMoreButton expanded={expanded} hiddenCount={topics.length - fit.count} controls={topicsId} onToggle={() => { if (viewport.current) viewport.current.scrollTop = 0; setExpanded((value) => !value); }} /></div> : null}
-    <div ref={footer} className="flex w-fit min-w-0 items-center gap-1.5 rounded-inset px-2 py-1 core-caption font-bold" style={{ background: color, color: examTextColor({ color }) }} data-testid="exam-topic-exam-date"><Flag size={12} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">Prüfung · {formatExamDate(examDate, "short")}</span></div>
+    <div ref={footer} className="flex w-fit min-w-0 items-center gap-1.5 rounded-inset px-2 py-1 core-caption font-bold" style={{ background: color, color: examTextColor({ color }) }} data-testid="exam-topic-exam-date"><Flag size={12} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">Prüfung: {formatExamDate(examDate, "short")}</span></div>
   </aside>;
 }

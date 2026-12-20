@@ -233,7 +233,7 @@ export function SummaryDocumentEditor({ value, onChange, busy, compact = false }
       <span className="sr-only" id={`${fieldId}-hint`}>Eine durchgehende Seite. Der Text und die Zeichenfläche wachsen nach unten.</span>
     </EditorToolbar>
     <div className="core-summary-stage" inert={busy}>
-      <div ref={sheetRef} className="core-summary-sheet core-summary-editor" style={{ minHeight: Math.max(640, drawing.bottom * scale + 96) }}>
+      <div ref={sheetRef} className="core-summary-sheet core-summary-editor" style={{ minHeight: Math.max(compact ? 0 : 640, drawing.bottom * scale + 96) }}>
         <RichTextEditor value={value.html} ariaLabel="Zusammenfassung bearbeiten" ariaDescribedBy={`${fieldId}-hint`} toolbarHost={toolbarContainer} documentTools={compact ? "essential" : true} minHeightClass=""
           documentSettings={compact ? null : <div className="core-rich-text-group" role="group" aria-label="Schrift">
             <CoreSelect ariaLabel="Schrift" className="core-summary-font-select" value={value.font} options={fontOptions} onValueChange={(font) => onChange({ ...value, font: font as LearningSummary["font"] })}/>

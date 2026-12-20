@@ -92,7 +92,7 @@ export function summaryDescription(summary: LearningSummary): string {
   const length = summaryChoices.length.find((choice) => choice.value === summary.settings.length)!.label;
   const detail = summaryChoices.detail.find((choice) => choice.value === summary.settings.detail)!.label;
   const minutes = getSummaryReadingMinutes(summary.html);
-  return `Länge:\u00a0${length} ·\u00a0Detailgrad:\u00a0${detail} ·\u00a0${minutes ? `${minutes}\u00a0Min.\u00a0Lesezeit` : "Leerer Entwurf"}`;
+  return `Länge:\u00a0${length}, Detailgrad:\u00a0${detail}, ${minutes ? `${minutes}\u00a0Min.\u00a0Lesezeit` : "Leerer Entwurf"}`;
 }
 
 export interface LearningContentAccount { userId: string; cloud: SupabaseClient | null }

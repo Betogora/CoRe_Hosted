@@ -164,10 +164,10 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
       </>}
       leading={hits ? (
         <div className="core-card-editor-paging" data-testid="card-hit-navigation">
-          <CoreTooltip label="Vorige Karte · Alt+↑">
+          <CoreTooltip label="Vorige Karte (Alt+↑)">
             <IconButton icon={ChevronUp} label="Vorige Karte" variant="ghost" disabled={!hits.onPrevious} onClick={() => hits.onPrevious?.()} />
           </CoreTooltip>
-          <CoreTooltip label="Nächste Karte · Alt+↓">
+          <CoreTooltip label="Nächste Karte (Alt+↓)">
             <IconButton icon={ChevronDown} label="Nächste Karte" variant="ghost" disabled={!hits.onNext} onClick={() => hits.onNext?.()} />
           </CoreTooltip>
           <span className="core-card-editor-position" aria-label={`Karte ${hits.position} von ${hits.total}`}>{hits.position} / {hits.total}</span>

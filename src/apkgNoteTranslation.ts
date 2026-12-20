@@ -1086,7 +1086,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
 const NOTE_CHUNK_SIZE = 250;
 const REVIEW_CHUNK_SIZE = 500;
 
-export interface ImportSample { note: Note; card: Card; notetypeName: string; noteTypeSource: NoteTypeSource | null }
+export interface ImportSample { note: Note; card: Card; noteTypeSource: NoteTypeSource | null }
 
 export function describeImportGraph(graph: ApkgImportGraph) {
   const notesById = new Map(graph.notes.map((note) => [note.id, note]));
@@ -1095,7 +1095,7 @@ export function describeImportGraph(graph: ApkgImportGraph) {
   for (const card of graph.cards) {
     const note = notesById.get(card.noteId);
     const noteTypeSource = sourcesById.get(note?.noteTypeSourceId ?? "") ?? null;
-    if (note && !samples.some((sample) => sample.note.id === note.id)) samples.push({ note, card, notetypeName: noteTypeSource?.name ?? "Anki-Notiztyp", noteTypeSource });
+    if (note && !samples.some((sample) => sample.note.id === note.id)) samples.push({ note, card, noteTypeSource });
     if (samples.length >= 5) break;
   }
   return {

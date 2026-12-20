@@ -9,7 +9,7 @@ import { bindFieldTimingsAccount, finishFieldTiming, startFieldTiming } from "..
 import { WorkspaceStoreContext } from "../useWorkspaceStore.ts";
 import { createWorkspaceStore } from "../workspaceStore.ts";
 import { SettingsScreen } from "./SettingsScreen.tsx";
-import { createConflictImpactPreview } from "./SyncConflictPanel.tsx";
+import { createConflictImpactPreview, groupConflicts } from "./SyncConflictPanel.tsx";
 
 type GeneralSection = React.ComponentProps<typeof SettingsScreen>["section"];
 
@@ -27,7 +27,7 @@ function renderSettings(section: GeneralSection = "konto", sync: { syncStatus: S
       onDraftStateChange={() => undefined}
       onSyncNow={async () => undefined}
       onListConflicts={async () => []}
-      onResolveConflict={async () => undefined}
+      onResolveConflicts={async () => undefined}
       onSignOut={async () => undefined}
       onNavigate={() => createViewRoute("uebersicht")}
     /></WorkspaceStoreContext.Provider>,
@@ -44,11 +44,16 @@ test("general settings render exactly the requested dialog area without a page s
   }
 });
 
-test("appearance settings pick the heatmap color with the shared color picker", () => {
+test("appearance settings leave widget colours to the editor of Heute", () => {
+  assert.doesNotMatch(renderSettings("darstellung"), /Heatmap-Farbe|Lerntimer-Farbe/);
+});
+
+test("appearance settings choose light or dark as two named options instead of a dark-mode switch", () => {
   const html = renderSettings("darstellung");
-  assert.match(html, />Heatmap-Farbe</);
-  assert.match(html, /aria-label="Heatmap-Farbe ändern"[^>]*><span[^>]*background-color:#ef7d00/);
-  assert.match(html, />Heatmap-Farbe<[\s\S]*?>Lerntimer-Farbe<[\s\S]*?aria-label="Lerntimer-Farbe ändern"[^>]*><span[^>]*background-color:#ef7d00/, "eigene Zeile direkt unter der Heatmap-Farbe");
+  const group = html.match(/<div role="group" aria-label="Farbschema".*?<\/div>/)?.[0] ?? "";
+  assert.match(group, /aria-pressed="true"[^>]*><svg[^>]*lucide-sun[\s\S]*?Hell</);
+  assert.match(group, /aria-pressed="false"[^>]*><svg[^>]*lucide-moon[\s\S]*?Dunkel</);
+  assert.doesNotMatch(html, /role="switch"[^>]*aria-label="Dark Mode"/);
 });
 
 test("appearance settings choose the deck view shared by Heute and Lernen", () => {
@@ -122,14 +127,47 @@ test("conflict previews count only the selected direction", () => {
   assert.deepEqual(cloud.conflictIds, ["deck-add", "card-update", "variant-delete"]);
 });
 
+test("conflicts group by kind and deletion, and a group's preview leaves the other conflicts out", () => {
+  const conflicts = [
+    { id: "card-update", status: "open", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 2 },
+    { id: "card-deleted", status: "open", entityTable: "cards", localPresent: false, remotePresent: true, remoteRevision: 3 },
+    { id: "template", status: "open", entityTable: "note_type_sources", localPresent: true, remotePresent: true, remoteRevision: 1 },
+    { id: "deck-deleted", status: "open", entityTable: "decks", localPresent: true, remotePresent: false, remoteRevision: null },
+    { id: "ignored", status: "ignored", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 1 },
+  ];
+
+  const groups = groupConflicts(conflicts);
+  assert.deepEqual(groups.map((group) => [group.key, group.conflicts.map((item) => item.id)]), [
+    ["decks:deleted", ["deck-deleted"]],
+    ["content:changed", ["template"]],
+    ["cards:changed", ["card-update"]],
+    ["cards:deleted", ["card-deleted"]],
+  ]);
+  const deletedCards = createConflictImpactPreview(groups[3].conflicts, "cloud");
+  assert.deepEqual(deletedCards.conflictIds, ["card-deleted"]);
+  assert.deepEqual(Object.keys(deletedCards.counts), ["cards"]);
+});
+
+test("a cloud change in one group changes only that group's preview version", () => {
+  const before = [
+    { id: "card-update", status: "open", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 2 },
+    { id: "card-deleted", status: "open", entityTable: "cards", localPresent: false, remotePresent: true, remoteRevision: 3 },
+  ];
+  const after = [before[0], { ...before[1], remoteRevision: 4 }];
+  const version = (conflicts: typeof before, key: string) => createConflictImpactPreview(groupConflicts(conflicts).find((group) => group.key === key)!.conflicts, "cloud").version;
+
+  assert.equal(version(after, "cards:changed"), version(before, "cards:changed"));
+  assert.notEqual(version(after, "cards:deleted"), version(before, "cards:deleted"));
+});
+
 test("the sync state is one tag that keeps the last successful sync while changes are pending", () => {
   const state = (html: string) => html.match(/data-testid="settings-sync-state"[^>]*>([^<]*)</)?.[1] ?? "";
-  assert.match(state(renderSettings("daten", { syncStatus: { status: "pending", message: "", pendingCount: 3 }, lastSyncedAt: "2026-10-12T08:30:00.000Z" })), /^3 ausstehend · zuletzt 12\.10\., \d\d:30$/);
-  assert.match(state(renderSettings("daten", { syncStatus: { status: "saved", message: "", savedAt: "2026-10-12T08:30:00.000Z" } })), /^Synchronisiert · 12\.10\., \d\d:30$/);
+  assert.match(state(renderSettings("daten", { syncStatus: { status: "pending", message: "", pendingCount: 3 }, lastSyncedAt: "2026-10-12T08:30:00.000Z" })), /^3 ausstehend, zuletzt 12\.10\., \d\d:30$/);
+  assert.match(state(renderSettings("daten", { syncStatus: { status: "saved", message: "", savedAt: "2026-10-12T08:30:00.000Z" } })), /^Synchronisiert: 12\.10\., \d\d:30$/);
   assert.equal(state(renderSettings("daten")), "Noch nicht synchronisiert");
   const offline = renderSettings("daten", { syncStatus: { status: "offline", message: "Offline. Zwei Änderungen bleiben vorgemerkt.", pendingCount: 2, nextRetryAt: null } });
-  assert.equal(state(offline), "Offline · 2 ausstehend");
-  assert.match(offline, /aria-label="Hinweis: Offline · 2 ausstehend"[\s\S]*?>Offline\. Zwei Änderungen bleiben vorgemerkt\.</);
+  assert.equal(state(offline), "Offline, 2 ausstehend");
+  assert.match(offline, /aria-label="Hinweis: Offline, 2 ausstehend"[\s\S]*?>Offline\. Zwei Änderungen bleiben vorgemerkt\.</);
   assert.doesNotMatch(offline, /core-settings-row-hint/);
 });
 
@@ -138,7 +176,7 @@ test("the device storage shows its usage and marks only storage the browser may 
     const store = createWorkspaceStore();
     store.set({ storageStatus: supported ? { supported, persisted, usage: 1024 * 1024, quota: 1024 * 1024 * 1024 } : { supported, persisted, usage: null, quota: null } });
     return renderToStaticMarkup(
-      <WorkspaceStoreContext.Provider value={store}><SettingsScreen section="daten" profile={createCoreRepository().getState().profile} onSaveSettings={() => null} onDraftStateChange={() => undefined} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflict={async () => undefined} onSignOut={async () => undefined} onNavigate={() => createViewRoute("uebersicht")} /></WorkspaceStoreContext.Provider>,
+      <WorkspaceStoreContext.Provider value={store}><SettingsScreen section="daten" profile={createCoreRepository().getState().profile} onSaveSettings={() => null} onDraftStateChange={() => undefined} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflicts={async () => undefined} onSignOut={async () => undefined} onNavigate={() => createViewRoute("uebersicht")} /></WorkspaceStoreContext.Provider>,
     );
   };
   assert.match(render(true), /data-testid="workspace-storage-status"[\s\S]*?<span class="core-settings-row-value">[^<]+ von [^<]+<\/span>/);

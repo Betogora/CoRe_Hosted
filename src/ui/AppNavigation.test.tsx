@@ -184,7 +184,7 @@ test("responsive navigation keeps sync and one menu button as its only utilities
 test("active simulation remains visible in both navigation layouts", () => {
   const markup = renderNavigation("uebersicht", 3 * 24 * 60);
 
-  assert.equal((markup.match(/Simulation · Sonntag, 9\. August 2026 · \+3 Tage/g) ?? []).length, 2);
+  assert.equal((markup.match(/Simulation: Sonntag, 9\. August 2026, \+3 Tage/g) ?? []).length, 2);
   assert.equal((markup.match(/data-reset-simulation="true"/g) ?? []).length, 2);
 
   const minuteMarkup = renderNavigation("uebersicht", 10);

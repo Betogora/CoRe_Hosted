@@ -98,7 +98,7 @@ export function HitPractice({ bodies, mediaStore, onClose }: HitPracticeProps) {
               <div className="text-center">
                 <CheckCircle2 size={28} className="mx-auto text-core-success" aria-hidden="true" />
                 <h1 ref={headingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Übung abgeschlossen</h1>
-                <p className="mt-2 core-body text-core-secondary">{cardCount(practice.known.length)} geübt · {againTotal}× Nochmal</p>
+                <p className="mt-2 core-body text-core-secondary">{cardCount(practice.known.length)} geübt, {againTotal}× Nochmal</p>
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
                   {practice.difficult.length ? (
                     <button type="button" onClick={() => restart(practice.difficult)} className="core-action-secondary">

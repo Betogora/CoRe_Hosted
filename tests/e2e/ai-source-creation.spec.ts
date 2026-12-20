@@ -57,7 +57,7 @@ test("Schritte erhalten Text, Lernwünsche und ein einziges Stapelziel bis zur P
   await expect(summary).toContainText("Geänderter Textstapel (neuer Stapel)");
   await expect(summary).toContainText("Eingefügter Text");
   await expect(summary).not.toContainText(sourceFile.name);
-  await expect(summary).toContainText("Normal · Etwa 1 Karte");
+  await expect(summary).toContainText("Normal (etwa 1 Karte)");
   await expect(summary).toContainText("Einfach verständlich");
   await expect(summary).toContainText("Bitte Abkürzungen erklären.");
   await summary.getByText("Quelltext ansehen", { exact: true }).click();
@@ -136,7 +136,7 @@ test("Karten aus einer Quelle: Lauf mit Fortschritt, belegte Vorschläge, Abbrec
   const proposals = page.getByTestId("ai-source-proposals");
   await expect(proposals.getByRole("heading", { name: "4 Vorschläge", exact: true })).toBeFocused();
   await expect(proposals.getByTestId("ai-source-proposal")).toHaveCount(4);
-  await expect(proposals.getByTestId("ai-source-proposal").first()).toContainText("Frage und Antwort · Eingefügter Text · Zellatmung · Zeilen 1–2");
+  await expect(proposals.getByTestId("ai-source-proposal").first()).toContainText("Frage und Antwort, Eingefügter Text · Zellatmung · Zeilen 1–2");
   await expect(proposals.getByTestId("ai-source-proposal").nth(1)).not.toContainText("{{c1::");
   await expect(proposals.getByLabel("Richtig")).toHaveCount(3);
   await expect(proposals).toContainText("Hinweise der KI");
@@ -205,7 +205,7 @@ test("echte App: Vorschläge der Route belegen ihre Stelle und werden erst bei d
   await expect(proposals.getByRole("heading", { name: "2 Vorschläge", exact: true })).toBeVisible();
   await expect(proposals).toContainText("Die Quelle ist sehr kurz.");
   await expect(proposals).toContainText("1 Vorschlag wurde verworfen");
-  await expect(proposals.getByTestId("ai-source-proposal").nth(1)).toContainText("Single Choice · Eingefügter Text · Glykolyse · Zeilen 4–5");
+  await expect(proposals.getByTestId("ai-source-proposal").nth(1)).toContainText("Single Choice, Eingefügter Text · Glykolyse · Zeilen 4–5");
 
   await proposals.getByRole("button", { name: "Alle verwerfen", exact: true }).click();
   await page.getByRole("dialog", { name: "Vorschläge verwerfen?" }).getByRole("button", { name: "Verwerfen", exact: true }).click();

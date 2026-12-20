@@ -30,7 +30,7 @@ test("a topic page carries its title, a way back to the entry and the full depth
   const pages: ReadonlyArray<[HelpTopic, string, RegExp]> = [
     ["active-recall", "Active\u00a0Recall wird Smarter\u00a0Recall", /data-testid="active-recall-visual"[\s\S]*CoRe verändert die Frage, nicht das Wissen/],
     ["spaced-repetition", "Spaced\u00a0Repetition wird Content\u00a0Repetition", /CoRe nutzt dafür den FSRS-Algorithmus[\s\S]*data-testid="spaced-repetition-visual"/],
-    ["planung", "So plant CoRe deine Wiederholungen", /So arbeitet ein Spaced-Repetition-Scheduler[\s\S]*Transparenz zum aktuellen Scheduler[\s\S]*R · Abrufwahrscheinlichkeit[\s\S]*href="https:\/\/github\.com\/open-spaced-repetition\/awesome-fsrs\/wiki\/ABC-of-FSRS"/],
+    ["planung", "So plant CoRe deine Wiederholungen", /So arbeitet ein Spaced-Repetition-Scheduler[\s\S]*Transparenz zum aktuellen Scheduler[\s\S]*Abrufwahrscheinlichkeit \(R\)[\s\S]*href="https:\/\/github\.com\/open-spaced-repetition\/awesome-fsrs\/wiki\/ABC-of-FSRS"/],
     ["varianten", "Was bei Varianten geschützt bleibt", /Genau eine Originalkarte bleibt als Vertrauensanker erhalten\./],
     ["pruefungssitzung", "So läuft eine Prüfungssitzung", /Die Zielkarten eines Tages bleiben fest\./],
     ["kartenverwaltung", "So arbeitest du in der Kartenverwaltung", /<code>is:due<\/code>[\s\S]*<kbd>Strg<\/kbd>\+<kbd>Z<\/kbd>/],

@@ -8,7 +8,7 @@ import {
   parseSupabaseStatusEnvironment,
   provisionLocalE2EAccounts,
 } from "../scripts/localE2EEnvironment.ts";
-import { ensureLocalE2EAccount } from "../tests/e2e/support/e2eEnvironment.ts";
+import { ensureLocalE2EAccount, loadE2EEnvironment } from "../tests/e2e/support/e2eEnvironment.ts";
 import { clearAuthMailbox, extractAuthConfirmationUrl, waitForAuthEmail } from "../tests/e2e/support/authMailbox.ts";
 
 test("parseSupabaseStatusEnvironment reads quoted Supabase CLI env output", () => {
@@ -46,6 +46,7 @@ test("localSupabaseDatabaseContainer folgt der project_id statt dem Checkout-Ord
 test("isLocalSupabaseUrl only accepts loopback Supabase targets", () => {
   assert.equal(isLocalSupabaseUrl("http://127.0.0.1:54321"), true);
   assert.equal(isLocalSupabaseUrl("http://localhost:54321"), true);
+  assert.equal(isLocalSupabaseUrl("http://[::1]:54321"), true);
   assert.equal(isLocalSupabaseUrl("https://project.supabase.co"), false);
 });
 
@@ -152,6 +153,65 @@ test("createLocalPrivilegedTestEnvironment exposes the secret only for a loopbac
     PUBLISHABLE_KEY: "hosted-publishable",
     SECRET_KEY: "hosted-secret",
   }), /ausschließlich|ausschlieÃŸlich/);
+});
+
+function withE2EProcessEnvironment(values: Record<string, string>, run: () => void) {
+  const names = [
+    "VITE_SUPABASE_URL",
+    "VITE_SUPABASE_PUBLISHABLE_KEY",
+    "CORE_E2E_EMAIL",
+    "CORE_E2E_PASSWORD",
+    "CORE_E2E_ALLOW_ACCOUNT_RESET",
+    "CORE_HOSTED_BASE_URL",
+    "CORE_E2E_HOSTED_RUN",
+  ];
+  const previous = new Map(names.map((name) => [name, process.env[name]]));
+  Object.assign(process.env, {
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+    CORE_E2E_EMAIL: "e2e@example.com",
+    CORE_E2E_PASSWORD: "e2e-password",
+    CORE_E2E_ALLOW_ACCOUNT_RESET: "true",
+    ...values,
+  });
+  for (const name of ["CORE_HOSTED_BASE_URL", "CORE_E2E_HOSTED_RUN"]) if (!(name in values)) delete process.env[name];
+  try {
+    run();
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
+test("loadE2EEnvironment accepts a loopback Supabase project", () => {
+  withE2EProcessEnvironment({ VITE_SUPABASE_URL: "http://127.0.0.1:54321" }, () => {
+    assert.equal(loadE2EEnvironment().supabaseUrl, "http://127.0.0.1:54321");
+  });
+});
+
+test("loadE2EEnvironment rejects a remote Supabase project before any request", () => {
+  withE2EProcessEnvironment({ VITE_SUPABASE_URL: "https://project.supabase.co" }, () => {
+    assert.throws(() => loadE2EEnvironment(), /nur gegen lokales Supabase/);
+  });
+});
+
+test("loadE2EEnvironment allows a remote project only for the hosted smoke", () => {
+  withE2EProcessEnvironment(
+    { VITE_SUPABASE_URL: "https://project.supabase.co", CORE_E2E_HOSTED_RUN: "https://core.example.com/" },
+    () => {
+      assert.equal(loadE2EEnvironment().supabaseUrl, "https://project.supabase.co");
+    },
+  );
+});
+
+test("a hosted base URL left in the shell does not unlock a remote project for the local suite", () => {
+  withE2EProcessEnvironment(
+    { VITE_SUPABASE_URL: "https://project.supabase.co", CORE_HOSTED_BASE_URL: "https://core.example.com" },
+    () => {
+      assert.throws(() => loadE2EEnvironment(), /nur gegen lokales Supabase/);
+    },
+  );
 });
 
 test("ensureLocalE2EAccount never creates accounts on hosted projects", async () => {

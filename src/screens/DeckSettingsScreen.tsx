@@ -9,7 +9,7 @@ import { createDeckLibraryModel } from "../libraryModel.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
-import { DeckAppearanceIcon, deckIconOptions, getDeckIcon } from "../ui/deckAppearance.tsx";
+import { DeckAppearanceIcon, deckIconOptions, getDeckAppearance, getDeckIcon } from "../ui/deckAppearance.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { LearningSettingsPanel } from "../ui/LearningSettingsPanel.tsx";
 import { ActionDialog, CoreModeControl, CoreTag, EmptyState } from "../ui/coreUi.tsx";
@@ -80,7 +80,7 @@ function DeckIconPicker({ value, color, onChange }: { value: string; color: stri
               const selected = option.key === value;
               return (
                 <Popover.Close asChild key={option.key}>
-                  <button type="button" aria-label={option.label} aria-pressed={selected} className={`grid size-11 place-items-center rounded-inset border transition-colors ${selected ? "border-core-action bg-core-subtle" : "border-transparent hover:bg-core-subtle"}`} onClick={() => onChange(option.key)}>
+                  <button type="button" aria-label={option.label} aria-pressed={selected} className={`grid size-11 place-items-center rounded-inset border transition-colors ${selected ? "border-core-action bg-core-subtle" : "border-transparent hover:bg-core-subtle"}`} onClick={() => { if (!selected) onChange(option.key); }}>
                     <Icon size={20} aria-hidden="true" />
                   </button>
                 </Popover.Close>
@@ -223,6 +223,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
   }
   if (!activeDraft) return null;
   const activeDeck = deck;
+  const shownAppearance = getDeckAppearance(activeDraft.appearance, deck.id);
 
   function changeLearningDraft(learning: DeckLearningSettingsDraft) {
     setDraft((current) => current ? { ...current, learning } : current);
@@ -254,7 +255,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
   }
 
   const offlineState: { tone: "neutral" | "info" | "warning" | "success"; label: string } = offlineDeck?.state === "downloading"
-    ? { tone: "info", label: offlineDeck.expectedCardCount > 0 ? `Lädt · ${offlineDeck.verifiedCardCount} von ${offlineDeck.expectedCardCount} Karten` : "Lädt" }
+    ? { tone: "info", label: offlineDeck.expectedCardCount > 0 ? `Lädt: ${offlineDeck.verifiedCardCount} von ${offlineDeck.expectedCardCount} Karten` : "Lädt" }
     : offlineDeck?.state === "available" ? { tone: "success", label: "Offline verfügbar" }
       : offlineDeck?.state === "outdated" ? { tone: "warning", label: "Aktualisierung ausstehend" }
         : offlineDeck?.state === "error" ? { tone: "warning", label: "Download unvollständig" }
@@ -276,7 +277,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
 
   return (
     <SettingsDialogFrame<DeckSettingsArea>
-      title={<><DeckAppearanceIcon appearance={activeDraft.appearance} className="size-8 shrink-0" iconSize={18} data-testid="deck-settings-title-icon" /><span className="min-w-0 truncate" data-testid="deck-settings-title-name">{deck.name}</span></>}
+      title={<><DeckAppearanceIcon deck={deck} appearance={activeDraft.appearance} className="size-8 shrink-0" iconSize={18} data-testid="deck-settings-title-icon" /><span className="min-w-0 truncate" data-testid="deck-settings-title-name">{deck.name}</span></>}
       closeLabel="Stapeleinstellungen schließen"
       navigationLabel="Bereiche der Stapeleinstellungen"
       testId="deck-settings-dialog"
@@ -307,13 +308,13 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
             <div className="core-settings-row" data-layout="inline">
               <span className="core-settings-row-title">Icon</span>
               <div className="core-settings-row-control">
-                <DeckIconPicker value={activeDraft.appearance.iconKey} color={activeDraft.appearance.iconColor} onChange={(iconKey) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...current.appearance, iconKey }) } : current)} />
+                <DeckIconPicker value={shownAppearance.iconKey} color={shownAppearance.iconColor} onChange={(iconKey) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconKey }) } : current)} />
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
               <span className="core-settings-row-title">Farbe</span>
               <div className="core-settings-row-control">
-                <ColorPicker value={activeDraft.appearance.iconColor} ariaLabel="Farbe auswählen" onValueCommit={(iconColor) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...current.appearance, iconColor }) } : current)} />
+                <ColorPicker value={shownAppearance.iconColor} ariaLabel="Farbe auswählen" onValueCommit={(iconColor) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconColor }) } : current)} />
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">

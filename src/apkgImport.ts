@@ -13,7 +13,7 @@ import {
 import type { ImportCommitHost, ImportCommitResult, ImportCommitSettings, ImportWriteLease } from "./indexedDbImportCommit.ts";
 
 export { ANKI_PACKAGE_MAX_BYTES } from "./apkgImportInternal.ts";
-export type { ApkgTranslationReport, ImportSample, NoteTypeSource } from "./apkgNoteTranslation.ts";
+export type { ImportSample, NoteTypeSource } from "./apkgNoteTranslation.ts";
 
 /** Its bytes are already checked against the SHA-1. */
 export interface ImportMediaFile {

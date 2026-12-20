@@ -1418,7 +1418,7 @@ video {
       max-width: 100%;
     }
 
-    .core-page-header-with-action h2 {
+    .core-page-title {
       font-size: var(--core-type-metric);
       line-height: var(--core-leading-metric);
     }
@@ -1804,6 +1804,9 @@ video {
 }
 .-mr-\[calc\(1rem-var\(--core-dialog-corner-inset\)\)\] {
   margin-right: calc(calc(1rem - var(--core-dialog-corner-inset)) * -1);
+}
+.-mt-1 {
+  margin-top: -0.25rem;
 }
 .-mt-2 {
   margin-top: -0.5rem;
@@ -2280,17 +2283,11 @@ video {
 .w-\[min\(17rem\2c calc\(100vw-1\.5rem\)\)\] {
   width: min(17rem, calc(100vw - 1.5rem));
 }
-.w-\[min\(24rem\2c calc\(100vw-2rem\)\)\] {
-  width: min(24rem, calc(100vw - 2rem));
-}
 .w-\[min\(42rem\2c calc\(100dvw-2rem\)\)\] {
   width: min(42rem, calc(100dvw - 2rem));
 }
 .w-auto {
   width: auto;
-}
-.w-button {
-  width: var(--core-button-height);
 }
 .w-control {
   width: var(--core-control-height);
@@ -2350,9 +2347,6 @@ video {
 }
 .max-w-4xl {
   max-width: 56rem;
-}
-.max-w-5xl {
-  max-width: 64rem;
 }
 .max-w-7xl {
   max-width: 80rem;
@@ -3107,9 +3101,6 @@ video {
 .\!pl-10 {
   padding-left: 2.5rem !important;
 }
-.\!pr-12 {
-  padding-right: 3rem !important;
-}
 .pb-1 {
   padding-bottom: 0.25rem;
 }
@@ -3851,6 +3842,10 @@ summary {
   outline-offset: 3px;
 }
 
+:where([data-focus-ring="off"]) :where(a, button, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -4271,7 +4266,7 @@ svg.lucide {
     grid-column: 1;
     grid-row: 2;
     justify-self: start;
-    gap: 0 0.25rem;
+    gap: 0 0.75rem;
     width: auto;
     font-size: var(--core-type-caption);
     line-height: var(--core-leading-caption);
@@ -4283,11 +4278,6 @@ svg.lucide {
     align-items: baseline;
     gap: 0.25rem;
     min-width: 0;
-  }
-
-  .core-deck-tree-group [data-deck-study-row="true"] .core-deck-summary-count + .core-deck-summary-count::before {
-    content: "·" / "";
-    color: var(--core-text-muted);
   }
 
   .core-deck-tree-group [data-deck-study-row="true"] .core-deck-summary-count > dt {
@@ -6356,8 +6346,14 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-side-panel[data-open] { transform: none; visibility: visible; transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
   .core-study-side-grip { flex: none; width: 2.5rem; height: 0.25rem; margin: 0.5rem auto 0; border-radius: var(--core-radius-round); background: var(--core-border); }
   .core-study-side-resize { display: none; }
-  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
+  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
 }
+
+.core-study-side-heading { display: none; }
+.core-study-side-heading:not(:empty) { display: block; min-width: 0; flex: 1 1 0; }
+.core-study-side-head:has(.core-study-side-heading:not(:empty)) .core-study-side-head-title[aria-hidden] { display: none; }
+.core-study-side-head:has(.core-study-side-heading:not(:empty)) h2.core-study-side-head-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.core-study-side-content { container-type: size; }
 
 @media (min-width: 64rem) {
   .core-study-mode[data-study-side] {
@@ -6372,7 +6368,9 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
   .core-study-mode[data-study-side] .core-study-ai-entry { right: calc(var(--core-study-side-width, 0px) + 2rem); }
 
-  .core-study-side-grip, .core-study-side-sheet-head { display: none; }
+  .core-study-side-grip, .core-study-side-head-title[aria-hidden] { display: none; }
+  .core-study-side-head { padding: 2rem var(--core-space-xl) 0; border-bottom: 0; }
+  .core-study-side-head-title { flex: 1 1 0; text-align: left; }
 
   .core-study-side-panel {
     position: fixed;
@@ -6395,8 +6393,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
     transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* The top inset equals the session's, so the panel head and the study header share one line. */
-  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; padding: 2rem var(--core-space-xl) var(--core-space-xl); }
+  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; padding: 0.5rem var(--core-space-xl) var(--core-space-xl); }
 
   .core-study-side-resize {
     position: absolute;
@@ -6519,7 +6516,9 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 .core-dashboard-name {
   display: block;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .core-statistics-overview {
@@ -6977,7 +6976,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 /* The side panel is the sheet: the page fills it without a frame of its own. */
 .core-summary-document-editor[data-compact] .core-summary-tools::before { background: var(--core-surface); }
 .core-summary-document-editor[data-compact] .core-summary-sheet { width: 100%; border: 0; border-radius: initial; background: transparent; }
-.core-summary-document-editor[data-compact] .core-summary-sheet .rich-text-field { min-height: calc(100dvh - 8.25rem); padding: 0; border-radius: initial; }
+.core-summary-document-editor[data-compact] .core-summary-sheet .rich-text-field { min-height: calc(100cqh - 5rem); padding: 0; border-radius: initial; }
 .core-summary-drawing-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .core-summary-drawing-layer:not([data-tool="text"]) { pointer-events: auto; touch-action: none; cursor: crosshair; }
 .core-summary-drawing-layer[data-tool="eraser"] { cursor: cell; }
@@ -7055,6 +7054,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .exam-page-deck { display: flex; align-items: center; gap: 0.5rem; min-width: 0; color: var(--core-text); font-weight: 600; overflow-wrap: anywhere; }
 .exam-setup-sheet > .exam-setup-poster { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title facts" "days facts"; align-items: end; gap: 0.5rem 2.5rem; padding: 1.5rem; border-radius: var(--core-radius-panel) var(--core-radius-panel) 0 0; }
 .exam-setup-sheet > div > fieldset { border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
+.exam-setup-poster[data-neutral] { --bg: color-mix(in srgb, var(--core-text) 18%, var(--core-surface)); --fg: var(--core-text); }
 .exam-setup-poster-title { grid-area: title; align-self: start; display: grid; gap: 0.125rem; min-width: 0; }
 .exam-setup-poster-title .exam-poster-date { margin-left: 0; opacity: 0.78; }
 .exam-setup-poster-days { grid-area: days; display: grid; gap: 0.25rem; margin: 0; padding-top: 1rem; }
@@ -7068,11 +7068,17 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .exam-calendar-head :focus-visible { outline-color: var(--core-text-on-accent) !important; }
 .exam-calendar-head .core-exam-filter[aria-pressed="false"] .core-tag { --core-tag-text: color-mix(in srgb, var(--core-text-on-accent) 78%, transparent); box-shadow: inset 0 0 0 var(--core-border-width) color-mix(in srgb, var(--core-text-on-accent) 45%, transparent); }
 @media (min-width: 640px) { .exam-calendar-head { margin: -1.25rem -1.25rem 0; padding: 0.875rem 1.25rem; } }
-.dashboard-poster.exam-today-head { padding: 1.25rem 1.5rem; border-radius: initial; }
-.exam-today-head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-top: 1.5rem; }
-.exam-today-count { display: flex; align-items: flex-end; gap: 0.625rem; margin: 0; font: 650 1.25rem/1.1 var(--core-font-sans); }
-.exam-today-count-number { font: 750 4.5rem/0.78 var(--core-font-sans); letter-spacing: -0.05em; }
-.exam-today-head .exam-today-start { flex: 1 1 16rem; max-width: 24rem; margin-top: 0; }
+.dashboard-poster.exam-today-head { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "count" "start"; align-items: center; gap: 0.5rem 1.5rem; padding: 1rem 1.25rem; border-radius: initial; }
+.exam-today-head > h2 { grid-area: title; min-width: 0; }
+.exam-today-count { grid-area: count; display: flex; align-items: baseline; gap: 0.5rem; margin: 0; font: 650 1.125rem/1.2 var(--core-font-sans); white-space: nowrap; }
+.exam-today-count-number { font: 750 2.75rem/0.9 var(--core-font-sans); letter-spacing: -0.05em; }
+.exam-today-head .exam-today-start { grid-area: start; margin-top: 0; }
+@container (min-width: 30rem) {
+  .dashboard-poster.exam-today-head { grid-template-columns: auto minmax(14rem, 20rem); grid-template-areas: "title title" "count start"; justify-content: space-between; }
+}
+@container (min-width: 52rem) {
+  .dashboard-poster.exam-today-head { grid-template-columns: minmax(0, 1fr) auto minmax(14rem, 20rem); grid-template-areas: "title count start"; justify-content: normal; padding-block: 0.75rem; }
+}
 @media (max-width: 999px) {
   .exam-poster-grid { grid-template-columns: minmax(0, 1fr); }
   .dashboard-poster.exam-poster { min-height: 11rem; }
@@ -7097,7 +7103,6 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .exam-setup-sheet > .exam-setup-poster { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title days" "facts facts"; gap: 0.75rem 1rem; padding: 1.25rem; }
   .exam-setup-poster-days { justify-items: end; padding-top: 0; text-align: right; }
   .exam-setup-poster-number { font-size: 3.5rem; }
-  .dashboard-poster.exam-today-head { padding: 1.25rem; }
 }
 .exam-plan-actions { bottom: calc(env(safe-area-inset-bottom) + 6rem); }
 @media (min-width: 768px) { .exam-plan-actions { bottom: 0; } }
@@ -7132,7 +7137,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 }
 .core-ai-source-formats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: var(--core-space-sm);
 }
 .core-ai-source-format {
@@ -7172,7 +7177,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 /* The list scrolls in the panel padding; the end padding keeps the focus ring of the row actions visible. */
 .dashboard-pins-list { flex: 1 1 auto; min-height: 0; margin-top: var(--core-space-sm); margin-inline-end: calc(-0.375rem - var(--core-scrollbar-size)); padding-inline-end: 0.375rem; overflow-y: auto; scrollbar-gutter: stable; }
 .dashboard-pin { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--core-space-md); min-width: 0; border-bottom: var(--core-border-width) solid var(--core-border); padding-block: var(--core-space-md); }
-.dashboard-pin-name { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* One line per deck keeps five rows inside the tile; the row's tooltip names the full path. */
+.dashboard-pin-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-pin-meta { display: flex; flex-wrap: wrap; gap: 0.125rem var(--core-space-md); margin-top: 0.125rem; }
 .dashboard-pin-count { display: inline-flex; align-items: baseline; gap: 0.25rem; color: var(--core-deck-count-color); }
 .dashboard-pin-count > dt { order: 1; font-weight: 700; }
@@ -7222,10 +7228,11 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-learning[data-status="waiting"] .dashboard-poster-subtitle { max-width: 9em; }
 /* Status colours stay recognisable but are mixed toward the text colour until they read on the surface. */
 .dashboard-learning { container-type: inline-size; --count-new: color-mix(in srgb, var(--core-learning-status-new) 80%, var(--fg)); --count-in-progress: var(--core-learning-status-in-progress); --count-due: color-mix(in srgb, var(--core-learning-status-due) 25%, var(--fg)); }
-[data-core-theme="dark"] .dashboard-learning { --count-new: color-mix(in srgb, var(--core-learning-status-new) 30%, var(--fg)); --count-in-progress: color-mix(in srgb, var(--core-learning-status-in-progress) 25%, var(--fg)); --count-due: color-mix(in srgb, var(--core-learning-status-due) 20%, var(--fg)); }
+/* The light dark-mode poster leaves little room for contrast: three dark tones of different hue, each about 3:1 against it. */
+[data-core-theme="dark"] .dashboard-learning { --count-new: color-mix(in srgb, var(--core-learning-status-new) 40%, var(--fg)); --count-in-progress: color-mix(in srgb, var(--core-learning-status-in-progress) 30%, var(--fg)); --count-due: var(--fg); }
 .dashboard-learning-scale { display: grid; flex: none; -moz-column-gap: 0.25rem; column-gap: 0.25rem; margin: 1.25rem 0 0; }
 .dashboard-learning-scale > div { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.375rem; align-items: baseline; min-width: 0; white-space: nowrap; }
-.dashboard-learning-scale > div::before { content: ""; grid-column: 1 / -1; height: 0.75rem; background: color-mix(in srgb, var(--fg) var(--shade), transparent); }
+.dashboard-learning-scale > div::before { content: ""; grid-column: 1 / -1; height: 0.75rem; background: var(--count); }
 .dashboard-learning-scale > div:first-child::before { border-start-start-radius: var(--core-radius-round); border-end-start-radius: var(--core-radius-round); }
 .dashboard-learning-scale > div:last-child::before { border-start-end-radius: var(--core-radius-round); border-end-end-radius: var(--core-radius-round); }
 .dashboard-learning-scale [data-daily-learning-metric="new"] { --shade: 34%; --count: var(--count-new); }
@@ -7234,6 +7241,16 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-learning-scale dd { grid-row: 2; grid-column: 1; margin: 0; color: var(--count); font: 750 1.375rem/1.375rem var(--core-font-sans); letter-spacing: -0.02em; }
 .dashboard-learning-scale dt { grid-row: 2; grid-column: 2; padding-right: 0.625rem; color: color-mix(in srgb, var(--fg) 78%, transparent); font: 600 0.9375rem/1.375rem var(--core-font-sans); }
 .dashboard-learning-scale > div:last-child dt { padding-right: 0; }
+/* An own tile colour may clash with the status colours: numbers take the text colour, bars its 34/62/100 % shades. */
+.dashboard-widget[data-custom-color] .dashboard-poster { --bg: var(--dashboard-widget-bg); --fg: var(--dashboard-widget-fg); }
+.dashboard-widget[data-custom-color] .dashboard-learning { --count-new: var(--fg); --count-in-progress: var(--fg); --count-due: var(--fg); }
+.dashboard-widget[data-custom-color] .dashboard-learning-scale > div::before { background: color-mix(in srgb, var(--fg) var(--shade), transparent); }
+.dashboard-widget[data-custom-color] .dashboard-pins { border-color: transparent; background: var(--dashboard-widget-bg); color: var(--dashboard-widget-fg); }
+.dashboard-widget[data-custom-color] .dashboard-pins :is(.core-section-header-title, .text-core-text, .text-core-success, .dashboard-pin-count, .core-deck-summary-count-value, .core-action-ghost, .text-core-action) { color: inherit !important; }
+.dashboard-widget[data-custom-color] .dashboard-pins .text-core-muted { color: color-mix(in srgb, currentColor 72%, transparent); }
+.dashboard-widget[data-custom-color] .dashboard-pin { border-color: color-mix(in srgb, currentColor 22%, transparent); }
+.dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
+.dashboard-widget[data-custom-color] .dashboard-pin-play { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
 .dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
 @container (max-width: 17rem) {
@@ -7327,15 +7344,15 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
 .core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
-.core-study-timer-minutes { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
-.core-study-timer-minutes > span { visibility: hidden; }
-.core-study-timer-minutes > input { position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: text; }
-.core-study-timer-minutes > input:focus-visible { outline: none; }
-.core-study-timer-minutes > input::-moz-selection { background: color-mix(in srgb, var(--core-study-timer) 35%, transparent); }
-.core-study-timer-minutes > input::selection { background: color-mix(in srgb, var(--core-study-timer) 35%, transparent); }
-.core-study-timer-clock[data-editing] .core-study-timer-minutes { margin: 0 -0.019em -0.03em 0; padding: 0 0.077em 0.03em 0; background: var(--core-study-timer-on); }
-.core-study-timer-clock[data-editing] .core-study-timer-minutes > input { color: var(--core-study-timer); }
-.core-study-timer-clock[data-editing] .core-study-timer-seconds { opacity: 0.45; }
+.core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
+.core-study-timer-field > span { visibility: hidden; }
+.core-study-timer-field > input { position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: text; }
+.core-study-timer-field > input:focus-visible { outline: none; }
+.core-study-timer-field > input::-moz-selection { background: color-mix(in srgb, var(--core-study-timer) 35%, transparent); }
+.core-study-timer-field > input::selection { background: color-mix(in srgb, var(--core-study-timer) 35%, transparent); }
+.core-study-timer-field[data-focused] { margin: 0 -0.019em -0.03em 0; padding: 0 0.077em 0.03em 0; background: var(--core-study-timer-on); }
+.core-study-timer-field[data-focused] > input { color: var(--core-study-timer); }
+.core-study-timer-clock[data-editing] .core-study-timer-colon { opacity: 0.45; }
 .core-study-timer-foot { display: flex; flex: none; align-items: center; gap: 0.625rem; margin-top: 1.25rem; }
 .core-study-timer-presets { display: flex; gap: 0.5rem; margin-left: auto; }
 .core-study-timer-button { display: grid; flex: none; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: var(--core-radius-round); box-shadow: inset 0 0 0 2px var(--core-study-timer-on); color: var(--core-study-timer-on); font: 700 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; transition: background-color 120ms ease; }
@@ -7351,7 +7368,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; padding: 0.75rem 0.875rem 0.75rem 1.125rem; border-radius: var(--core-radius-panel); background: var(--core-study-timer); color: var(--core-study-timer-on); font-family: var(--core-font-sans); }
 .core-study-timer-strip .core-study-timer-clock { --core-study-timer-digits: 5; flex: none; margin: 0; font-size: 2.5rem; letter-spacing: -0.05em; }
 .core-study-timer-strip .core-study-timer-button { width: 2.75rem; height: 2.75rem; font-size: 0.9375rem; }
-.core-study-timer-strip .core-study-timer-minutes { border-radius: var(--core-radius-marker); }
+.core-study-timer-strip .core-study-timer-field { border-radius: var(--core-radius-marker); }
 .core-study-timer-strip .core-study-timer-presets { margin-left: 0; }
 .core-study-timer-strip .core-study-timer-start { margin-left: auto; }
 @container (max-width: 25rem) {
@@ -7367,16 +7384,21 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 @media (min-width: 640px) and (max-width: 999px) {
   .dashboard-widget-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* Only tiles with a fixed height can size year cells from it; 4.5rem covers the month row, row gaps, padding and the horizontal scrollbar. */
+.dashboard-widget :has(> [data-heatmap-period="year"]) { padding-bottom: 0.25rem; }
+/* Only tiles with a fixed height can size year cells from it; 3.5rem covers the month row, seven 3px row gaps, the padding and the horizontal scrollbar. */
 @media (min-width: 640px) {
-  .dashboard-widget .core-study-heatmap-view:has([data-heatmap-period="year"]) { container-type: size; }
-  .dashboard-widget [data-heatmap-period="year"] { --core-heatmap-year-cell: clamp(19px, calc((100cqh - 4.5rem) / 7), 2rem); }
+  .dashboard-widget .core-study-heatmap-view:has([data-heatmap-period="year"]) { container-type: size; overflow-y: hidden; }
+  .dashboard-widget [data-heatmap-period="year"] { --core-heatmap-year-cell: clamp(12px, calc((100cqh - 3.5rem) / 7), 2rem); gap: 3px; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-month { height: 1rem; line-height: 1rem; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-weekday { height: var(--core-heatmap-year-cell); min-height: 0; font-size: 0.625rem; line-height: 1; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-year-cell { border-radius: calc(var(--core-radius-marker) / 2); }
 }
 @media (max-width: 639px) {
   .dashboard-modules .core-page-header-with-action { flex-wrap: nowrap; align-items: flex-end; }
   .dashboard-widget-grid { grid-template-columns: minmax(0, 1fr); }
   .dashboard-widget-content { height: auto; }
   .dashboard-widget-content > * { height: auto; max-height: var(--dashboard-widget-height); }
+  .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
   .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
@@ -7502,9 +7524,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 0.75rem;
-  max-width: 80rem;
   height: 3.375rem;
-  margin-inline: auto;
 }
 
 .core-command-bar {
@@ -9206,10 +9226,6 @@ thead[data-stuck] > tr > th {
     position: sticky;
   }
 
-  .xl\:right-\[max\(1rem\2c calc\(\(100\%-80rem\)\/2\)\)\] {
-    right: max(1rem, calc((100% - 80rem) / 2));
-  }
-
   .xl\:top-24 {
     top: 6rem;
   }
@@ -9232,10 +9248,6 @@ thead[data-stuck] > tr > th {
 
   .xl\:min-h-\[68svh\] {
     min-height: 68svh;
-  }
-
-  .xl\:max-w-\[45\.5rem\] {
-    max-width: 45.5rem;
   }
 
   .xl\:grid-cols-2 {
@@ -9360,6 +9372,27 @@ thead[data-stuck] > tr > th {
 
 .\[\&_svg\]\:animate-spin svg {
   animation: spin 1s linear infinite;
+}
+
+@media(pointer:fine) {
+
+  .\[\@media\(pointer\:fine\)\]\:pr-\[calc\(0\.75rem-var\(--core-scrollbar-size\)\)\] {
+    padding-right: calc(0.75rem - var(--core-scrollbar-size));
+  }
+
+  .\[\@media\(pointer\:fine\)\]\:pr-\[calc\(1rem-var\(--core-scrollbar-size\)\)\] {
+    padding-right: calc(1rem - var(--core-scrollbar-size));
+  }
+}
+
+@media (min-width: 640px) {
+
+  @media(pointer:fine) {
+
+    .sm\:\[\@media\(pointer\:fine\)\]\:pr-\[calc\(2rem-var\(--core-scrollbar-size\)\)\] {
+      padding-right: calc(2rem - var(--core-scrollbar-size));
+    }
+  }
 }
 
 @media (min-width: 768px) {
@@ -9941,13 +9974,13 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h3 id="specs--anki-import" class="core-heading-3" tabindex="-1">Anki-Import <a class="docs-anchor" href="#specs--anki-import" aria-label="Link zu Anki-Import">#</a></h3>
 <p>Vorhandene Anki-Stapel werden vollständig auf dem Gerät gelesen und übernommen.</p>
-<figure class="docs-diagram"><figcaption>Vom Anki-Paket zur lernbaren Karte</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Auf dem Gerät</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Paket wählen</strong><span>Anki-Paket bis 2 GiB</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Analyse</strong><span>abbrechbar, ändert nichts</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Bericht und Vorschau</strong><span>je Notiztyp: Karten, Lernstand, Warnungen</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Übernahme</strong><span>lokal gespeichert, Medien eingereiht</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box" data-tone="success"><strong>Lernbar</strong><span>sofort, auch vor dem Sync</span></li></ol></div><p class="docs-diagram-down">danach im Hintergrund, je für sich</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Synchronisierung ins Konto</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="info"><strong>Inhalte und Karten</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Lernstand und Verlauf</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Medien</strong></li></ol></div></figure>
+<figure class="docs-diagram"><figcaption>Vom Anki-Paket zur lernbaren Karte</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Auf dem Gerät</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Paket wählen</strong><span>Anki-Paket bis 2 GiB</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Analyse</strong><span>abbrechbar, ändert nichts</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Bericht und Vorschau</strong><span>Umfang, Probleme, Beispielkarten</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Übernahme</strong><span>lokal gespeichert, Medien eingereiht</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box" data-tone="success"><strong>Lernbar</strong><span>sofort, auch vor dem Sync</span></li></ol></div><p class="docs-diagram-down">danach im Hintergrund, je für sich</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Synchronisierung ins Konto</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="info"><strong>Inhalte und Karten</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Lernstand und Verlauf</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Medien</strong></li></ol></div></figure>
 <ul>
 <li>Pakete über 2 GiB weist CoRe ab.</li>
 <li>Die Analyse ist abbrechbar, nicht die Übernahme.</li>
-<li>Der Bericht nennt je Notiztyp Übersetzung, Inhalte und Karten, übernommenen Lernstand, nur generisch oder nicht Übernommenes, fehlende Medien und Originallayout; Beispielkarten erscheinen wie im Review, ohne technische Kennungen.</li>
+<li>Der Bericht nennt Umfang und Probleme (nur generisch oder nicht Übernommenes, fehlende Medien), nicht jeden Notiztyp; die Vorschau zeigt Beispielkarten wie im Review, ohne technische Kennungen.</li>
 <li>Jede Anki-Notiz wird ein Inhalt, jede Anki-Karte eine CoRe-Karte; die Stapelhierarchie bleibt vollständig.</li>
-<li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg nennt bis zu drei Beispielkarten. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.</li>
+<li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.</li>
 <li>Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.</li>
 <li>Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.</li>
 <li>Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.</li>
@@ -10057,7 +10090,6 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Löst eine Bewertung die Lernbremse aus, weist die Sitzung einmal darauf hin.</li>
 <li>Bewertungen und Aussetzen der laufenden Sitzung lassen sich rückwärts zurücknehmen, mit dem Lernstand von davor; eine Bewertung verschwindet auf allen Geräten aus Verlauf, Statistik und Tageszahlen. Flagge, Markierung oder Aussetzung sperren das für frühere Bewertungen derselben Karte; Kartenreihenfolge, neuer Lerntag oder Verlassen beenden es.</li>
 <li>Inhalte mit Vorlese-Angabe aus Anki lassen sich über die Sprachausgabe des Geräts vorlesen.</li>
-<li>Markierter Text lässt sich in AMBOSS nachschlagen. Erst der ausdrückliche Klick öffnet die Suche; übertragen wird nur der markierte Text.</li>
 <li>In der Sitzung lassen sich die <a href="#specs--zusammenfassungen">Zusammenfassungen</a> des Stapels lesen und von Hand schreiben, ohne dabei Karten zu bewerten; ein ungespeicherter Entwurf fragt beim Verlassen nach.</li>
 </ul>
 <h3 id="specs--lerntimer" class="core-heading-3" tabindex="-1">Lerntimer <a class="docs-anchor" href="#specs--lerntimer" aria-label="Link zu Lerntimer">#</a></h3>
@@ -10320,13 +10352,13 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--heute" class="core-heading-3" tabindex="-1">Heute <a class="docs-anchor" href="#specs--heute" aria-label="Link zu Heute">#</a></h3>
 <p><code>Heute</code> ist die Startseite: Tagesstand, Lernstart und persönliche Werkzeuge an einem Ort.</p>
 <ul>
-<li>Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben. Anordnung und eigene To-dos gelten je Konto nur in diesem Browser.</li>
+<li>Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben.</li>
 <li><strong>Erststart:</strong> Ein neues Konto beginnt ohne erfundene Daten. Ohne Stapel führt die Seite zu Import, manueller Karte oder Demo; Demo-Stapel entstehen nur auf ausdrückliche Aktion, einmalig, ohne Lernhistorie.</li>
 <li><strong>Tagesstand:</strong> fasst alle Hauptstapel ohne Doppelzählung in <code>Gelernt</code>, <code>Neu</code>, <code>Offen</code> und <code>Fällig</code> zusammen (<a href="#specs--tagesrunde-und-limits">Tagesrunde und Limits</a>).</li>
 <li><strong>Lernstart:</strong> nennt und startet den alphabetisch ersten Hauptstapel mit verfügbaren Karten; warten nur Lernschritte, kündigt er späteres Weiterlernen an, sonst bietet er zusätzliche neue Karten an.</li>
 <li><strong>Impuls:</strong> einer von 60 eigenen Lernimpulsen, je Lerntag stabil, auch offline.</li>
-<li><strong>To-dos:</strong> eigene und Planeraufgaben, letztere direkt lernbar; ohne Baustein bleiben sie.</li>
-<li><strong>Angepinnte Stapel:</strong> bis zu sechs, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Hauptstapel. Ein siebter Pin ersetzt einen, wie Lösen nach Rückfrage.</li>
+<li><strong>To-dos:</strong> eigene und Planeraufgaben, letztere direkt lernbar; sie bleiben ohne Baustein.</li>
+<li><strong>Angepinnte Stapel:</strong> bis zu fünf, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Haupt- und Unterstapel. Ein sechster Pin ersetzt einen, wie Lösen nach Rückfrage.</li>
 <li><strong>Bewusst nicht:</strong> Zeitprognosen.</li>
 </ul>
 <h3 id="specs--kartenverwaltung" class="core-heading-3" tabindex="-1">Kartenverwaltung <a class="docs-anchor" href="#specs--kartenverwaltung" aria-label="Link zu Kartenverwaltung">#</a></h3>
@@ -10398,7 +10430,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li><strong>Bewusst nicht:</strong> Ankis klassische Leichtigkeit.</li>
 </ul>
 <h3 id="specs--einstellungen-und-geltungsbereiche" class="core-heading-3" tabindex="-1">Einstellungen und Geltungsbereiche <a class="docs-anchor" href="#specs--einstellungen-und-geltungsbereiche" aria-label="Link zu Einstellungen und Geltungsbereiche">#</a></h3>
-<p>Jede Einstellung gilt für genau einen Bereich.</p>
+<p>Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr zuerst gewähltes Ziel: einen Stapel oder den Standard für neue.</p>
 <table>
 <thead>
 <tr>
@@ -10416,14 +10448,14 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </tr>
 <tr>
 <td>Diesen Browser</td>
-<td>heller oder dunkler Modus, Heatmap-Farbe, Stapelansicht, Anordnung und eigene To-dos von <code>Heute</code>, Lerntimer samt Farbe, Simulationsuhr</td>
+<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code> (je Konto), Lerntimer, Simulationsuhr</td>
 </tr>
 </tbody></table>
 <ul>
-<li>Einstellungen werden als Entwurf geändert und ausdrücklich gespeichert oder verworfen; ein ungespeicherter Entwurf hält jedes Verlassen auf.</li>
+<li>Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.</li>
 <li>Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.</li>
 <li>Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.</li>
-<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Heatmap- und Timerfarbe, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.</li>
+<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf <code>Heute</code>, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.</li>
 </ul>
 <h3 id="specs--tagesrunde-und-lernprofile" class="core-heading-3" tabindex="-1">Tagesrunde und Lernprofile <a class="docs-anchor" href="#specs--tagesrunde-und-lernprofile" aria-label="Link zu Tagesrunde und Lernprofile">#</a></h3>
 <ul>
@@ -10508,7 +10540,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.</li>
 <li>Geheimnisse liegen nur auf dem Server und nie in Protokollen.</li>
 <li>Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.</li>
-<li>Inhalte verlassen ihr Konto nur über die <a href="#specs--6-ki-funktionen">KI-Funktionen</a>, die angeklickte AMBOSS-Suche und Feedback ohne Kontobezug (ADR-053).</li>
+<li>Inhalte verlassen ihr Konto nur über die <a href="#specs--6-ki-funktionen">KI-Funktionen</a> und Feedback ohne Kontobezug (ADR-053).</li>
 <li>Datenschutztexte versprechen nur, was technisch wirksam ist.</li>
 </ul>
 <h3 id="specs--bedienbarkeit" class="core-heading-3" tabindex="-1">Bedienbarkeit <a class="docs-anchor" href="#specs--bedienbarkeit" aria-label="Link zu Bedienbarkeit">#</a></h3>
@@ -10569,7 +10601,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <p>Probe: Ein Satz gehört hinein, wenn er nach einer Neugestaltung der Oberfläche unverändert gälte und eine Abweichung ein fachlicher Fehler wäre.</p>
 <p>Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte. Hängen Funktionen voneinander ab, steht ein <code>schaubild</code>-Block beim Text und wird mit ihm geändert (Schreibweise in <a href="index.html#readme--pflege"><code>README.md</code></a>). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.700</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">56.986</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">354</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>307</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.414</td><td>31,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.138</td><td>27,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>417</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>935</td><td>12,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,8 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.728</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">57.089</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">354</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.425</td><td>31,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.097</td><td>27,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>419</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>992</td><td>12,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,8 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

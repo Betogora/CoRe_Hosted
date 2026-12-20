@@ -2,7 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { normalizeDeckAppearance } from "../coreModel.ts";
-import { DECK_ICON_PICKER_KEYS, DeckAppearanceIcon, deckIconOptions } from "./deckAppearance.tsx";
+import { createCoreDeck, createDefaultDeckSettings } from "../coreModel.ts";
+import { DECK_ICON_PICKER_KEYS, DeckAppearanceIcon, deckIconOptions, getDeckAppearance } from "./deckAppearance.tsx";
+
+test("a deck on the default book shows a look derived from its id, while an own choice wins", () => {
+  const decks = Array.from({ length: 12 }, (_, index) => createCoreDeck({ id: `deck-${index}`, name: `Stapel ${index}` }));
+  const shown = decks.map((deck) => getDeckAppearance(deck));
+  assert.deepEqual(shown, decks.map((deck) => getDeckAppearance(deck.deckSettings.appearance, deck.id)));
+  assert.ok(new Set(shown.map((appearance) => `${appearance.iconKey}${appearance.iconColor}`)).size > 3);
+  assert.ok(shown.every((appearance) => appearance.iconColor !== normalizeDeckAppearance().iconColor));
+  assert.deepEqual(getDeckAppearance(decks[0].deckSettings.appearance), normalizeDeckAppearance());
+
+  const own = createCoreDeck({ id: "deck-0", name: "Eigen", deckSettings: createDefaultDeckSettings({ appearance: { iconKey: "flask", iconColor: "#123456" } }) });
+  assert.deepEqual(getDeckAppearance(own), { iconKey: "flask", iconColor: "#123456" });
+});
 
 test("deck appearance uses the selected color for icon and a borderless translucent tile surface", () => {
   const markup = renderToStaticMarkup(

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createPomodoroTimer, pausePomodoroTimer } from "../pomodoroTimer.ts";
+import { createPomodoroTimer, createPomodoroTimerFromSeconds, pausePomodoroTimer } from "../pomodoroTimer.ts";
 import { POMODORO_PRESET_MINUTES, PomodoroTimerControl, StudyTimerTile } from "./pomodoroTimerUi.tsx";
 import { PomodoroPill } from "./PomodoroPill.tsx";
 
@@ -25,21 +25,31 @@ test("the settings row marks a running timer with its remaining time and keeps t
   const timer = createPomodoroTimer(25, Date.now() - 5 * 60_000, "pomodoro_running");
   assert.ok(timer);
   const markup = renderToStaticMarkup(<PomodoroTimerControl timer={timer} variant="settings" onStart={noop} />);
-  assert.match(markup, /<span class="core-tag core-tag-info">Läuft · 20 Min\.<\/span>/);
+  assert.match(markup, /<span class="core-tag core-tag-info">Läuft noch 20 Min\.<\/span>/);
   assert.match(markup, />25 Min\.<svg/);
 });
 
-test("the ready tile offers start, the three durations and the pencil, with the minutes as the editable field", () => {
+test("the ready tile offers start, the three durations and the pencil, with minutes and seconds as editable fields", () => {
   const markup = renderToStaticMarkup(<StudyTimerTile timer={null} onStart={noop} onPause={noop} onResume={noop} onReset={noop} />);
   assert.match(markup, /class="core-study-timer-tile" style="--core-study-timer:#ef7d00;--core-study-timer-on:#111827" data-state="ready"/);
   assert.match(markup, /<h2 class="core-study-timer-label">Lerntimer<\/h2>/);
-  assert.match(markup, /aria-label="Minuten"[^>]*role="spinbutton"[^>]*value="25"/);
-  assert.match(markup, /:00<\/span>/);
+  assert.match(markup, /aria-label="Minuten"[^>]*role="spinbutton"[^>]*aria-valuemin="0"[^>]*value="25"/);
+  assert.match(markup, /aria-label="Sekunden"[^>]*role="spinbutton"[^>]*aria-valuemax="59"[^>]*value="00"/);
   assert.match(markup, /aria-label="Lerntimer starten"/);
   assert.equal((markup.match(/aria-pressed="true"/g) ?? []).length, 1);
   assert.match(markup, /aria-label="25 Minuten" aria-pressed="true"/);
   assert.match(markup, /aria-label="10 Minuten" aria-pressed="false"[\s\S]*aria-label="50 Minuten" aria-pressed="false"[\s\S]*aria-label="Dauer eintippen"/);
   assert.doesNotMatch(markup, /Bereit|Endet um|Lerntimer pausieren|zurücksetzen/);
+});
+
+test("a duration with seconds keeps them when the fields are prefilled and names them in the settings row", () => {
+  const timer = createPomodoroTimerFromSeconds(90, Date.now() - 1_000, "pomodoro_seconds");
+  assert.ok(timer);
+  const control = renderToStaticMarkup(<PomodoroTimerControl timer={pausePomodoroTimer(timer)} variant="settings" onStart={noop} />);
+  assert.match(control, />1:30 Min\.<svg/);
+  const expired = createPomodoroTimerFromSeconds(90, Date.now() - 120_000, "pomodoro_seconds_done");
+  const tile = renderToStaticMarkup(<StudyTimerTile timer={expired} onStart={noop} onPause={noop} onResume={noop} onReset={noop} />);
+  assert.match(tile, /aria-label="Minuten"[^>]*value="01"[\s\S]*aria-label="Sekunden"[^>]*value="30"/);
 });
 
 test("a running tile shows the remaining mm:ss, the elapsed level, pause and a disabled reset", () => {
@@ -48,7 +58,7 @@ test("a running tile shows the remaining mm:ss, the elapsed level, pause and a d
   const markup = renderToStaticMarkup(<StudyTimerTile timer={timer} onStart={noop} onPause={noop} onResume={noop} onReset={noop} />);
   assert.match(markup, /data-state="running"/);
   assert.match(markup, /class="core-study-timer-level" style="height:(19\.9|20)[\d.]*%"/);
-  assert.match(markup, /<span>(20|19)<\/span><span class="core-study-timer-seconds">:\d\d<\/span>/);
+  assert.match(markup, /<span>(20|19)<\/span><span>:\d\d<\/span>/);
   assert.match(markup, /aria-label="Lerntimer pausieren"/);
   assert.match(markup, /aria-label="Lerntimer zurücksetzen" disabled=""/);
   assert.doesNotMatch(markup, /spinbutton|Dauer wählen/);

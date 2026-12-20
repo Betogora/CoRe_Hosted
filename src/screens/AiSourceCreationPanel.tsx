@@ -234,14 +234,14 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const amountLabel = AI_SOURCE_AMOUNTS.find(({ value }) => value === settings.amount)!.label;
   const settingsRows = [
     ["Kartenformen", AI_SOURCE_CARD_FORMS.filter(({ value }) => settings.cardForms.includes(value)).map(({ label }) => label).join(", ")],
-    ["Kartenmenge", readSource || settings.amount === "custom" ? `${amountLabel} · ${estimateAiSourceCards(readSource?.chars ?? 0, settings)}` : amountLabel],
+    ["Kartenmenge", readSource || settings.amount === "custom" ? `${amountLabel} (${estimateAiSourceCards(readSource?.chars ?? 0, settings).replace(/^./, (letter) => letter.toLowerCase())})` : amountLabel],
     ...learningQuestions.map(({ key, label, options }) => [label, options.find(({ value }) => value === settings[key])!.label]),
     ["Weitere Hinweise", settings.wishes.trim() || "Keine besonderen Wünsche"],
   ];
   const editStep = (index: number) => { setReview(false); setRunError(""); setStep(index); };
 
   return (
-    <section className="core-ai-source grid w-full min-w-0 max-w-3xl gap-6" data-testid="ai-source-creation">
+    <section className="core-ai-source grid w-full min-w-0 gap-6" data-testid="ai-source-creation">
       {onRequestSourceCards ? null : <StatusMessage tone="info">Die automatische Erstellung ist noch nicht verfügbar.</StatusMessage>}
       {run?.phase === "running" ? (
         <SoftPanel className="grid min-w-0 gap-4 p-4 sm:p-6" data-testid="ai-source-progress">
@@ -268,7 +268,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
           <p className="core-body-large text-core-text">{describeAiSourceSettings(settings)}</p>
           <dl className="grid min-w-0 overflow-hidden rounded-panel border border-core-border">
             {[
-              ["Quelle", draft.sourceMode === "text" ? `Eingefügter Text · ${draft.sourceText.trim().length} Zeichen` : draft.file ? `${draft.file.name} · ${formatBytes(draft.file.size)}` : "Keine Quelle ausgewählt"],
+              ["Quelle", draft.sourceMode === "text" ? `Eingefügter Text, ${draft.sourceText.trim().length} Zeichen` : draft.file ? `${draft.file.name} (${formatBytes(draft.file.size)})` : "Keine Quelle ausgewählt"],
               ["Zielstapel", targetLabel],
               ...settingsRows,
             ].map(([label, value]) => (
@@ -372,10 +372,10 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
                   {errors.count ? <p id="ai-source-count-error" className="core-field-error" role="alert">{errors.count}</p> : null}
                 </div> : null}
               </fieldset>
-              {learningQuestions.map(({ key, label, options }) => <div key={key} className="core-field-group min-w-0">
+              <div className="grid min-w-0 gap-5 sm:grid-cols-2">{learningQuestions.map(({ key, label, options }) => <div key={key} className="core-field-group min-w-0">
                 <label className="core-field-label" htmlFor={`ai-source-${key}`}>{label}</label>
                 <CoreSelect id={`ai-source-${key}`} ariaLabel={label} value={settings[key]} options={options} onValueChange={(value) => changeSetting(key, value as AiSourceSettings[typeof key])} />
-              </div>)}
+              </div>)}</div>
               <label className="core-field-group min-w-0">
                 <span className="core-field-label">Weitere Hinweise <span className="font-normal text-core-muted">(optional)</span></span>
                 <textarea className="core-field min-h-20 w-full resize-y" rows={2} maxLength={MAX_AI_SOURCE_WISHES_CHARS} value={settings.wishes} onChange={(event) => changeSetting("wishes", event.target.value)} placeholder="Zum Beispiel: Zellatmung vertiefen, Abkürzungen erklären …" />

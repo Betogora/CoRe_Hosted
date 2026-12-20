@@ -48,9 +48,9 @@ export function StudyModeWiring() {
     const root = tree.find((candidate) => candidate.id === studyRequest.deckId);
     return root ? { root, tree } : null;
   }, [shellDecks, studyRequest]);
-  const renderSidePanel = useStableCallback((reveal: () => void) => {
+  const renderSidePanel = useStableCallback((reveal: () => void, headingSlot: HTMLElement | null) => {
     revealSummaryRef.current = reveal;
-    return summaryDecks && userId ? <DeckSummariesPanel key={`${userId}:${summaryDecks.root.id}`} deck={summaryDecks.root} treeDecks={summaryDecks.tree} userId={userId} cloud={cardCommands.learningContentAccount()?.cloud ?? null} onDraftStateChange={setSummaryGuard} compact /> : null;
+    return summaryDecks && userId ? <DeckSummariesPanel key={`${userId}:${summaryDecks.root.id}`} deck={summaryDecks.root} treeDecks={summaryDecks.tree} userId={userId} cloud={cardCommands.learningContentAccount()?.cloud ?? null} onDraftStateChange={setSummaryGuard} compact headingSlot={headingSlot} /> : null;
   });
   async function saveAndLeave() {
     const leave = pendingLeave, guard = summaryGuardRef.current;

@@ -269,7 +269,7 @@ for (const { width, height } of matrixViewports()) for (const theme of matrixThe
     const widget = page.locator('[data-dashboard-widget="motivation"]');
     await expect(widget).toHaveAttribute("data-width", "small");
     await widget.scrollIntoViewIfNeeded();
-    await expect(widget.getByRole("heading", { name: "Dein Impuls" })).toBeVisible();
+    await expect(widget.getByRole("heading", { name: "Dein Impuls" })).toHaveClass(/sr-only/);
     await expect(widget.getByRole("button", { name: "Gehirn begrüßen" })).toBeVisible();
     if (visualOutput) await page.screenshot({ path: info.outputPath("motivation.png") });
     expect(await widget.evaluate((element) => element.scrollWidth > element.clientWidth + 1)).toBe(false);
@@ -450,6 +450,22 @@ test("Aufgaben: alle offenen Aufgaben in scrollender Liste, Inline-Plus und ausk
   await expect(planned).toHaveCount(plannedCount);
 });
 
+test("Fokusrahmen: nach Escape setzt die App den Fokus ohne Rahmen, Tab zeigt ihn sofort", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=dashboard");
+  const box = page.locator(".dashboard-todos");
+  const add = box.getByRole("button", { name: "Neue Aufgabe", exact: true });
+  const outline = () => page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(box.getByRole("textbox", { name: "Eigene Aufgabe", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  expect(await outline()).toBe("none");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(add).toBeFocused();
+  expect(await outline()).toBe("solid");
+});
 
 for (const { width, height } of sizes) for (const theme of matrixThemes) {
   test(`Kompakte Widgets, Kacheln und Menüband ${width}×${height} ${theme}`, async ({ page }, info) => {
@@ -526,6 +542,23 @@ test("die Heatmap-Farbe lässt sich im Bearbeitungsmodus am Widget wählen", asy
   await picker.click();
   await page.getByRole("radio", { name: "Farbe #2C7DA0", exact: true }).click();
   await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#2c7da0");
+});
+
+test("jedes Widget wählt im Bearbeitungsmodus eine eigene Farbe, die einen Reload übersteht", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=dashboard");
+  const widget = page.locator('[data-dashboard-widget="todos"]');
+  await page.getByRole("button", { name: "Seite bearbeiten", exact: true }).click();
+  for (const id of ["learning", "motivation", "decks", "todos"]) {
+    await expect(page.locator(`[data-dashboard-widget="${id}"]`).getByRole("button", { name: /^Farbe für .+ ändern$/ })).toHaveCount(1);
+  }
+  await widget.getByRole("button", { name: "Farbe für To-dos ändern", exact: true }).click();
+  await page.getByRole("radio", { name: "Farbe #2C7DA0", exact: true }).click();
+  await expect(widget.locator(".dashboard-poster")).toHaveCSS("background-color", "rgb(44, 125, 160)");
+  await page.reload();
+  await expect(widget.locator(".dashboard-poster")).toHaveCSS("background-color", "rgb(44, 125, 160)");
+  await page.getByRole("button", { name: "Seite bearbeiten", exact: true }).click();
+  await page.getByRole("button", { name: "Standardlayout", exact: true }).click();
+  await expect(widget.locator(".dashboard-poster")).not.toHaveCSS("background-color", "rgb(44, 125, 160)");
 });
 
 test("die Lerntimer-Farbe lässt sich getrennt von der Heatmap am Widget wählen", async ({ page }) => {

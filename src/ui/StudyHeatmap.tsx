@@ -9,7 +9,7 @@ import {
 } from "../studyHeatmapModel.ts";
 import { SoftPanel } from "./coreUi.tsx";
 import { CoreSelect } from "./selectUi.tsx";
-import { colorContrast, normalizeColor } from "../colorMath.ts";
+import { normalizeColor, readableTextOn } from "../colorMath.ts";
 import { shiftDayKey } from "../learningDay.ts";
 import { CoreTooltip } from "./tooltipUi.tsx";
 
@@ -70,7 +70,7 @@ function createHeatmapColorStyle(color: string) {
     "--core-heatmap-history-level-2": `color-mix(in srgb, var(--core-surface) 65%, ${color})`,
     "--core-heatmap-history-level-3": `color-mix(in srgb, var(--core-surface) 38%, ${color})`,
     "--core-heatmap-history-level-4": color,
-    "--core-heatmap-on-strong": colorContrast(color, "#ffffff") >= colorContrast(color, "#111827") ? "#ffffff" : "#111827",
+    "--core-heatmap-on-strong": readableTextOn(color),
   } as React.CSSProperties;
 }
 
@@ -262,7 +262,7 @@ function YearHeatmap({
         {window.monthLabels.map((label, index) => (
           <span
             key={`${label}-${index}`}
-            className="h-5 whitespace-nowrap text-left core-caption font-medium text-core-muted"
+            className="core-heatmap-month h-5 whitespace-nowrap text-left core-caption font-medium text-core-muted"
             data-month-label={label || undefined}
           >
             {label}
@@ -270,7 +270,7 @@ function YearHeatmap({
         ))}
         {window.weekdayLabels.map((label, dayIndex) => (
           <React.Fragment key={label}>
-            <span className="sticky left-0 z-[1] flex min-h-4 items-center bg-core-surface core-caption font-medium text-core-muted">{label}</span>
+            <span className="core-heatmap-weekday sticky left-0 z-[1] flex min-h-4 items-center bg-core-surface core-caption font-medium text-core-muted">{label}</span>
             {window.weeks.map((week) => {
               const day = week[dayIndex];
               return (

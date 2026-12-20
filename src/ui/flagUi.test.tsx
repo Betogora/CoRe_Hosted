@@ -15,7 +15,7 @@ test("FlagPicker names every flag with its shortcut and never relies on color al
   assert.equal((markup.match(/aria-label="Flagge /g) ?? []).length, 7);
   assert.match(markup, /aria-pressed="true" aria-label="Flagge Grün"/);
   assert.match(markup, /aria-label="Flagge Wichtig"/);
-  assert.match(markup, /data-core-tooltip="Wichtig · Strg\+1"/);
+  assert.match(markup, /data-core-tooltip="Wichtig \(Strg\+1\)"/);
   assert.match(markup, /var\(--core-flag-7\)/);
   assert.equal(markup.match(/lucide-flag/g)?.length, 7, "jede Flagge ist ein Flaggen-Icon in ihrer Farbe");
   assert.match(markup, /grid-cols-4/);

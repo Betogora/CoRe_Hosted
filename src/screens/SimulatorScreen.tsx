@@ -71,7 +71,7 @@ export function SimulatorScreen({ systemNow, offsetMinutes, onOffsetChange }: Si
               <p className="core-heading-3 text-core-text">
                 {offsetMinutes === 0 ? "Heute" : formatSimulationHeading(offsetMinutes)}
               </p>
-              <p className="core-body text-core-secondary">{formatSimulationDate(simulatedNow)} · {formatSimulationTime(simulatedNow)} Uhr</p>
+              <p className="core-body text-core-secondary">{formatSimulationDate(simulatedNow)}, {formatSimulationTime(simulatedNow)} Uhr</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

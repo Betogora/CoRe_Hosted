@@ -80,7 +80,7 @@ export interface StudyModeProps extends Partial<Pick<GlobalSchedulerPreferences,
   onAskCardHelp: AskCardHelp;
   sessionPlan?: { progress: DailyReviewProgressSummary; initialCardCount: number };
   /** Absent where the session has no own deck, e.g. an exam unit; `reveal` opens the panel. */
-  renderSidePanel?: (reveal: () => void) => React.ReactNode;
+  renderSidePanel?: (reveal: () => void, headingSlot: HTMLElement | null) => React.ReactNode;
   bufferSize?: number;
   hasMoreCards?: boolean;
   onLoadMoreCards?: () => Promise<{
@@ -605,7 +605,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
           <DailyReviewProgress progress={sessionDailyProgress} tooltipSide="bottom" />
           {simulationOffsetMinutes > 0 ? (
             <p className="core-status-warning text-center font-semibold" role="status">
-              Simulation aktiv · {formatSimulationDate(getNow())} · +{formatSimulationDuration(simulationOffsetMinutes)}
+              Simulation aktiv: {formatSimulationDate(getNow())}, +{formatSimulationDuration(simulationOffsetMinutes)}
             </p>
           ) : null}
           {studyMissingMedia.length > 0 ? <p className="core-status-warning text-center core-body" role="status">{studyMissingMedia[0].status}{studyMissingMedia.length > 1 ? ` (${studyMissingMedia.length} Medien)` : ""}</p> : null}
@@ -726,7 +726,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                 <CheckCircle2 size={28} className="mx-auto text-core-success" aria-hidden="true" />
                 <h1 ref={completionHeadingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Sitzung abgeschlossen</h1>
                 <p className="mt-2 core-body text-core-secondary">
-                  {completedInitialCount} {completedInitialCount === 1 ? "Karte" : "Karten"} · {repeatCount} {repeatCount === 1 ? "Wiederholung" : "Wiederholungen"}
+                  {completedInitialCount} {completedInitialCount === 1 ? "Karte" : "Karten"}, {repeatCount} {repeatCount === 1 ? "Wiederholung" : "Wiederholungen"}
                 </p>
                 {queue.limitSummary.reached ? <p className="mt-4 core-status-warning" role="status">{limitSummaryText}</p> : null}
                 <button type="button" onClick={onReturnToLearn} className="mt-6 core-action-primary">
@@ -787,6 +787,6 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
       }}
     />
     <ShortcutsDialog open={showShortcuts} groups={STUDY_SHORTCUTS} onClose={() => setShowShortcuts(false)} restoreFocus={() => cardContentRef.current?.focus({ preventScroll: true })} />
-    {renderSidePanel ? <StudySidePanel id={sidePanelId} open={showSidePanel} onClose={closeSidePanel} renderContent={() => renderSidePanel(revealSidePanel)} onWidthChange={setSideWidth} /> : null}</>
+    {renderSidePanel ? <StudySidePanel id={sidePanelId} open={showSidePanel} onClose={closeSidePanel} renderContent={(headingSlot) => renderSidePanel(revealSidePanel, headingSlot)} onWidthChange={setSideWidth} /> : null}</>
   );
 }

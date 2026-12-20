@@ -62,7 +62,6 @@ function ImageZoom({ image, onClose }: { image: ZoomedImage; onClose: () => void
 
 export interface CardPresentationSurfaceProps {
   presentation: NotePresentationResult | null;
-  onTextSelectionChange?: (text: string) => void;
   surface?: "card-management" | "review";
   mediaUrls?: Record<string, string>;
   title: string;
@@ -76,7 +75,6 @@ export interface CardPresentationSurfaceProps {
 
 export function CardPresentationSurface({
   presentation,
-  onTextSelectionChange,
   surface = "card-management",
   mediaUrls = {},
   title,
@@ -90,7 +88,6 @@ export function CardPresentationSurface({
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const [initialReviewHeight] = React.useState(() => lastReviewFrameHeight);
   const frameFitCleanupRef = React.useRef<(() => void) | null>(null);
-  const selectionCleanupRef = React.useRef<(() => void) | null>(null);
   const loadedRef = React.useRef(false);
   const concealedRef = React.useRef(concealed);
   concealedRef.current = concealed;
@@ -104,7 +101,7 @@ export function CardPresentationSurface({
     return () => { active = false; };
   }, []);
 
-  React.useEffect(() => () => { frameFitCleanupRef.current?.(); selectionCleanupRef.current?.(); }, []);
+  React.useEffect(() => () => { frameFitCleanupRef.current?.(); }, []);
 
   const srcdoc = React.useMemo(
     () => presentation ? resolvePresentationMedia(presentation.srcdoc.replace("<style>", `<style>${fontFaceCss}`), mediaUrls) : "",
@@ -114,7 +111,6 @@ export function CardPresentationSurface({
   // A new document keeps the frame's height until it is measured on load; collapsing here showed as a blank jump.
   React.useLayoutEffect(() => {
     loadedRef.current = false;
-    selectionCleanupRef.current?.();
     if (surface === "review") frameFitCleanupRef.current?.();
   }, [srcdoc, surface]);
 
@@ -164,7 +160,6 @@ export function CardPresentationSurface({
           onLoad={() => {
             loadedRef.current = true;
             resizeReviewFrame();
-            selectionCleanupRef.current?.();
             const frameDocument = frameRef.current?.contentDocument;
             // Keys pressed after a click into the card stay in the frame's document; the host's shortcuts get them from
             // the frame element. A control of the card's own HTML keeps its keys.
@@ -181,11 +176,6 @@ export function CardPresentationSurface({
               setZoomedImage({ src: image.currentSrc || image.src, alt: image.alt });
             });
             if (scrollTargetId && !concealed) frameDocument?.getElementById(scrollTargetId)?.scrollIntoView({ block: "nearest" });
-            if (onTextSelectionChange && frameDocument) {
-              const update = () => onTextSelectionChange(frameDocument.getSelection()?.toString().trim() ?? "");
-              frameDocument.addEventListener("selectionchange", update);
-              selectionCleanupRef.current = () => frameDocument.removeEventListener("selectionchange", update);
-            }
             onLoad?.();
           }}
         />

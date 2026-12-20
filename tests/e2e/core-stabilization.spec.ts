@@ -112,7 +112,9 @@ async function expectYearCells(grid: Locator) {
     const firstDayRect = dayCells[0].getBoundingClientRect();
     const today = element.querySelector<HTMLElement>('[class*="ring-2"]');
     const weekdayLabel = element.querySelector<HTMLElement>("span.sticky");
+    const scrollerBottom = (element.closest<HTMLElement>("[aria-label^='Horizontal scrollbare Lern-Heatmap']") ?? element).getBoundingClientRect().bottom;
     return {
+      allRowsVisible: dayCells.every((cell) => cell.getBoundingClientRect().bottom <= scrollerBottom + 1),
       cellWidth: firstDayRect.width,
       cellHeight: firstDayRect.height,
       cellRadius: firstDayStyle.borderRadius,
@@ -120,9 +122,10 @@ async function expectYearCells(grid: Locator) {
       weekdayLabelsSticky: weekdayLabel ? window.getComputedStyle(weekdayLabel).position === "sticky" : false,
     };
   });
-  expect(layout).toMatchObject({ cellRadius: "6px", weekdayLabelsSticky: true });
+  expect(layout).toMatchObject({ weekdayLabelsSticky: true, allRowsVisible: true });
   expect(layout.cellHeight).toBeCloseTo(layout.cellWidth, 1);
-  expect(layout.cellWidth).toBeGreaterThanOrEqual(19);
+  expect(layout.cellWidth).toBeGreaterThanOrEqual(12);
+  expect(Number.parseFloat(layout.cellRadius)).toBeLessThanOrEqual(layout.cellWidth / 3);
   expect(layout.cellWidth).toBeLessThanOrEqual(32);
   expect(layout.todayShadow).not.toBe("none");
 }
@@ -325,7 +328,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
   });
 });
 
-test("heatmap color is picked in the appearance settings and persists for the dashboard heatmap", async ({ page }: any) => {
+test("heatmap color is picked on the dashboard widget and persists for the dashboard heatmap", async ({ page }: any) => {
   await resetToFreshLocalState(page);
   await page.evaluate(() => window.localStorage.setItem("core.studyHeatmap.historyColor.v2", "lila"));
   await page.reload();
@@ -334,8 +337,8 @@ test("heatmap color is picked in the appearance settings and persists for the da
   await expect(heatmap).toHaveAttribute("data-heatmap-history-color", "#ef7d00");
   await expect(heatmap.getByRole("button", { name: "Heatmap-Farbe ändern" })).toHaveCount(0);
 
-  await page.goto("/?settings=darstellung");
-  const trigger = page.getByRole("button", { name: "Heatmap-Farbe ändern" });
+  await page.getByRole("button", { name: "Seite bearbeiten", exact: true }).click();
+  const trigger = page.locator('[data-dashboard-widget="heatmap"]').getByRole("button", { name: "Heatmap-Farbe ändern" });
   await trigger.click();
   const popover = page.getByTestId("color-wheel-popover");
   await expect(page.getByRole("slider", { name: /Farbkreis/ })).toBeVisible();
@@ -633,16 +636,16 @@ test("offline changes stay pending and flush when the browser reconnects", async
     await displayName.fill(`${originalDisplayName} Offline`);
     await page.getByTestId("settings-save-bar").getByRole("button", { name: "Speichern" }).click();
     await openSettingsArea(dialog, "daten");
-    await expect(dialog.getByTestId("settings-sync-state")).toHaveText("Offline · 1 ausstehend");
+    await expect(dialog.getByTestId("settings-sync-state")).toHaveText("Offline, 1 ausstehend");
 
     await context.setOffline(false);
-    await expect(dialog.getByTestId("settings-sync-state")).toHaveText(/^Synchronisiert · /);
+    await expect(dialog.getByTestId("settings-sync-state")).toHaveText(/^Synchronisiert: /);
 
     await openSettingsArea(dialog, "konto");
     await displayName.fill(originalDisplayName);
     await page.getByTestId("settings-save-bar").getByRole("button", { name: "Speichern" }).click();
     await openSettingsArea(dialog, "daten");
-    await expect(dialog.getByTestId("settings-sync-state")).toHaveText(/^Synchronisiert · /);
+    await expect(dialog.getByTestId("settings-sync-state")).toHaveText(/^Synchronisiert: /);
   } finally {
     await context.setOffline(false);
   }
@@ -859,16 +862,20 @@ test("@beta-core @hosted-core settings resolve and persist an account-bound sync
     await openNavigationMenuItem(page, "Einstellungen");
     await openSettingsArea(settingsDialog(page), "daten");
     const panel = page.getByTestId("sync-conflict-panel");
-    const conflict = page.getByTestId(`sync-conflict-${conflictId}`);
+    await expect(panel.getByTestId("sync-conflict-count")).toContainText("1 offener Konflikt");
+    await panel.getByRole("button", { name: "Einzeln prüfen", exact: true }).click();
+    const review = page.getByTestId("sync-conflict-review");
+    const conflict = review.getByTestId(`sync-conflict-${conflictId}`);
     await expect(conflict.getByRole("heading", { name: "Lokaler E2E-Stapel" })).toBeVisible();
     await expect(conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Cloud übernehmen" })).toBeVisible();
 
     await conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Später entscheiden" }).click();
-    await expect(panel.getByText("Für später zurückgestellt (1)")).toBeVisible();
+    await expect(review.getByRole("heading", { name: "Für später zurückgestellt (1)" })).toBeVisible();
     await page.reload();
     await expect(settingsDialog(page)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Für später zurückgestellt (1)" })).toBeVisible();
-    await page.getByRole("button", { name: "Wieder aufnehmen" }).click();
+    await expect(panel.getByText("1 für später zurückgestellt")).toBeVisible();
+    await panel.getByRole("button", { name: "Einzeln prüfen", exact: true }).click();
+    await review.getByRole("button", { name: "Lokaler E2E-Stapel: Wieder aufnehmen" }).click();
     await expect(conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Cloud übernehmen" })).toBeVisible();
     await conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Cloud übernehmen" }).click();
     await expect(conflict).toHaveCount(0);

@@ -22,12 +22,13 @@ test("the text preview shows separator, rows, target deck, form, columns, duplic
   assert.match(markup, /value="Vokabeln"/);
   assert.match(markup, /Frage–Antwort/);
   assert.match(markup, /Aktualisieren/);
-  assert.match(markup, />Spalte 1<\/span> · Frage/);
+  assert.match(markup, />Spalte 1<\/span>: Frage/);
   assert.match(markup, /aria-label="Spalte 3"/);
   assert.match(markup, />3 Karten importieren</);
   assert.match(markup, /1 Zeile wird übersprungen/);
   assert.match(markup, /Zeile 4: Bitte eine Rückseite eingeben\./);
-  assert.match(markup, /Kartenbeispiele/);
+  assert.match(markup, />Vorschau</);
+  assert.match(markup, />1 von 3</);
   assert.doesNotMatch(markup, /Originallayout|<a /);
 });
 

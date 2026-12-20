@@ -144,7 +144,7 @@ export function NoteContentEditor({ note, value, structure, onValueChange, onStr
             {structureEditable && canRemoveNoteField(structure, field.id) && field.id !== "front" && field.id !== "back" ? (
               <div className="flex min-w-0 flex-wrap items-end gap-2">
                 <label className="grid min-w-0 flex-1 basis-48 gap-1">
-                  <span className="core-caption font-medium text-core-muted">{FIELD_ROLE_NAMES[field.role]} · Feldname</span>
+                  <span className="core-caption font-medium text-core-muted">Feldname ({FIELD_ROLE_NAMES[field.role]})</span>
                   <input className="min-h-control min-w-0 rounded-control border border-core-border bg-core-surface px-3" value={field.name} onChange={(event) => onStructureChange(renameNoteField(structure, field.id, event.target.value))} aria-label={`Name von ${field.name}`} />
                 </label>
                 {isMovableNoteField(field) ? (

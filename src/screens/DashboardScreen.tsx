@@ -245,8 +245,7 @@ export function DashboardScreen({ state, now, onNavigate, onStartDeck, onStartAd
   const [demoStatus, setDemoStatus] = React.useState<"idle" | "busy" | "error">("idle");
   const demoBusyRef = React.useRef(false);
   const displayName = state.profile?.displayName?.trim();
-  const welcomeTitle = displayName ? <span className="core-dashboard-name">{displayName}!</span> : "Willkommen bei CoRe";
-  const welcomeGreeting = displayName ? "Willkommen zurück," : undefined;
+  const welcomeTitle = <span className="core-dashboard-name">{displayName ? `Willkommen zurück, ${displayName}!` : "Willkommen bei CoRe"}</span>;
 
   async function createDemo() {
     // A ref, not state: a fast double click must not start a second commit before the re-render.
@@ -266,7 +265,7 @@ export function DashboardScreen({ state, now, onNavigate, onStartDeck, onStartAd
   if (state.decks.length === 0) {
     return (
       <div className="grid min-w-0 gap-6">
-        <PageHeader greeting={welcomeGreeting} title={welcomeTitle} />
+        <PageHeader title={welcomeTitle} />
 
         <section className="dashboard-poster dashboard-first-start" data-tone="navy">
           <div className="dashboard-first-start-text">
@@ -294,7 +293,7 @@ export function DashboardScreen({ state, now, onNavigate, onStartDeck, onStartAd
     <DashboardWidgets
       key={state.profile.userId}
       userId={state.profile.userId}
-      header={(action) => <PageHeader greeting={welcomeGreeting} title={welcomeTitle} action={action} />}
+      header={(action) => <PageHeader title={welcomeTitle} action={action} />}
       timer={pomodoroTimer}
       onStartTimer={onStartPomodoro}
       onPauseTimer={onPausePomodoro}
