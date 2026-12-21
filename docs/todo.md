@@ -5,10 +5,10 @@ Stand: 2026-12-21
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
 
-Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code; die
-Release-Voraussetzungen sind vor dem ersten externen Release fällig; ihre
-ersten beiden Punkte stehen als Nächstes an. Der Community-Modus ist
-entschieden und noch nicht begonnen. „Später“ ist geparkt.
+Zuerst KI-Kontingent und Löschkonflikte, danach der laufende KI-Hillclimb;
+innerhalb eines Abschnitts gilt Reihenfolge = Priorität. Die
+Release-Voraussetzungen sind vor dem ersten externen Release fällig. Der
+Community-Modus ist entschieden und noch nicht begonnen. „Später“ ist geparkt.
 
 ## Offene Nachweise
 
@@ -87,17 +87,7 @@ neuen Code.
       bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
       im privaten Fenster.
 
-## P5-Nachschlag: KI-Hillclimb
-
-Der Nachschlag ist abgeschlossen ([Verlauf](history.md#betriebsnachweise),
-[Messstand](status.md)). Verfehlte Qualitätsziele bleiben gültig und stehen
-unter [„Später“](#ki).
-
-**Nie die drei gemischten Dev-Läufe** für Basic, Cloze und Hilfe unter
-`output/ai-eval` an einen externen Richter geben; sie enthalten lokale
-Anki-Daten.
-
-Offen, in einem eigenen Branch:
+## Lernstand sichern
 
 - [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete
       Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
@@ -108,6 +98,50 @@ Offen, in einem eigenen Branch:
       Stapelaktionen und Rückgängig nutzen denselben Weg. Nachweis: Tests mit
       zwei Repository-Instanzen für Speichern und Rückgängig nach
       zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
+
+## Laufender KI-Hillclimb
+
+[Ziele und Stoppregeln](ai-eval.md#ziele-und-grenzen), [Messstand](status.md)
+und [P5-Verlauf](history.md#betriebsnachweise). **Nie die drei gemischten
+Dev-Läufe für Frage/Antwort, Lückentext und KI hilft unter `output/ai-eval`
+an externe Richter geben.** Sie enthalten lokale Anki-Daten.
+
+- [ ] **Abstand zum Original festlegen (ohne Kosten):** Je Kartenart an den
+      Urteilen des Entscheidungsboards ein gutes und ein zu ähnliches Beispiel
+      begründen. PR #198 vor dem Merge anpassen: Produktwünsche von Promptfehlern
+      trennen, Kandidaten erst bei über 5 % der bewerteten Ausgaben und mindestens
+      zwei Fällen. Mit dem Nutzer klären, ob einfache Fakten ohne Variante
+      bleiben, die Kartenform wechseln darf oder neue falsche Optionen erlaubt sind.
+- [ ] **Richter abgleichen:** Neben dem Wortabstand zu Original und Varianten
+      (M4/M5) prüfen, ob Satzbau, Lückenmuster oder Optionen die Lösung ohne
+      erneutes Lesen erkennen lassen. Sprache, Schwierigkeit und Natürlichkeit
+      (M6) getrennt ausweisen. Mit Zustimmung selbst geschriebene Beispiele
+      je Kriterium über `<typ>.labels.json` abgleichen. Erst bei verlässlichem
+      Urteil zählt die Struktur zum Hauptwert. Dann vorhandene Antworten nach
+      ADR-049 neu bewerten statt neu erzeugen; alte Werte sind nicht vergleichbar.
+- [ ] **Erste bezahlte Runde, Quiz (37,1 %, Ziel 90 %):** Bei 20 Fragen findet
+      die Analyse zu wenige eigenständige Lerninhalte. Aus Trainingsfehlern
+      einen Kandidaten ableiten. Bei genug Stoff genau 5, 10 und 20 Fragen
+      ohne Dubletten belegen, bei langen Quellen aus Anfang, Mitte und Ende.
+- [ ] **Varianten (Ziel 95 %):** Aktuelle Trainingsantworten nach Kategorien
+      im Board prüfen, getrennt von alten Luna-Ausgaben und Kandidaten. Je
+      Kandidat einen Hebel am Entscheidungsteil messen. Beim Lückentext (92,3 %)
+      den Satz um die Lücke neu bauen, bei Auswahl (90 %, drei Fallenfehler)
+      Aussagen sinngleich umformulieren, bei Frage/Antwort (96 %) nur bei
+      bestätigtem Muster den Blickwinkel wechseln.
+- [ ] **Weitere Runden nur bei Trainingsbefund:** Karten aus einer Quelle
+      (77,1 %) und Zusammenfassung (79,2 %) auf mindestens 90 % bringen.
+      Bei KI hilft fachliche Fehler (H2) von zwei in 92 im Entscheidungsteil
+      auf höchstens zwei je 100 senken. Auswahl und KI hilft breiter beurteilen.
+- [ ] **Bei der nächsten passenden Messung:** Rückhalt vom 19.12. für Karten
+      aus einer Quelle, Quiz und Zusammenfassung wiederholen. Zehn von 72
+      Aufträgen dauerten rund 750 s. Bei vier Kartenaufträgen und zwei
+      Zusammenfassungen brachen Anfragen ab. Die vier Quizze meldeten
+      keinen gescheiterten Abschnitt und verfehlten Anzahl und Single Choice.
+- [ ] **Sobald verfügbar:** Reale PDFs über 20.000 Zeichen mit Karten aus einer
+      Quelle und Quiz prüfen.
+- [ ] **Modellrunde:** Höchstens zwei Herausforderer je Funktion. Muse Ember
+      erst, wenn ein ZDR-Endpunkt den erzwungenen Werkzeugaufruf annimmt.
 
 ## Community-Modus
 
@@ -161,20 +195,6 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   `zipReader.ts` prüfen; Beleg je Folie oder Abschnitt).
 - Bilder als Quelle für Karten aus einer Quelle (teurer, eigener Hillclimb); braucht eine Ergänzung
   von ADR-011 (Agenda 3.3, 3.5).
-- KI-Qualität unter Ziel ([Ziele](ai-eval.md#ziele-und-grenzen), Messstand im [Status](status.md)): Quiz, Quellenkarten,
-  Auswahl- und Lückentextvarianten, H2 der Lernhilfe, Zusammenfassung. Eine neue Runde braucht einen Kandidaten aus Trainingsfehlern;
-  zuerst das Quiz: Bei 20 Fragen findet die Analyse zu wenige eigenständige Lerninhalte; Nachweis sind genau 5, 10 und 20
-  Fragen ohne Dubletten, bei langen Quellen aus Anfang, Mitte und Ende.
-- Kartenblindheit bei Varianten, nach KI-Kontingent und Löschkonflikten: An den Urteilen des Entscheidungsboards
-  (PR #198) je Kartenart festlegen, wann eine Umformulierung genügt. „Zu nah am Original“ ist dort der häufigste Mangel;
-  der Eval misst nur den Wortabstand, nicht die wiedererkennbare Struktur. Nachweis: je Kartenart ein angenommenes und
-  ein abgelehntes Beispiel mit Begründung, ohne bezahlten Lauf.
-- Rückhalt vom 19.12. für Quellenkarten, Quiz und Zusammenfassung wiederholen, sobald ohnehin gemessen wird: Zehn von 72
-  Aufträgen dauerten rund 750 Sekunden. Bei Quellenkarten (4) und Zusammenfassung (2) brachen dabei Anfragen ab; die vier
-  Quizze meldeten keinen gescheiterten Abschnitt und scheiterten an Anzahl und Single-Choice-Fragen.
-- Reale lange PDFs über 20.000 Zeichen durch Quellenkarten und Quiz prüfen, sobald eines vorliegt.
-- Modellrunde mit höchstens zwei Herausforderern je Funktion; Muse Ember erst, wenn ein ZDR-Endpunkt den erzwungenen
-  Werkzeugaufruf annimmt.
 - Kartentext bei der Variantenerzeugung nur einmal laden.
 - KI-Kontingente je Nutzer im Zusammenspiel mit Bezahlstufen bzw.
   Abonnements (Umfang je Stufe, Credits, Abrechnung nach Kosten).
