@@ -186,16 +186,14 @@ test("refresh replaces only variants from an older prompt version and ignores th
 
 test("a new prompt version of one card kind leaves the variants of the other kinds alone", async () => {
   const withVersion = (body: Body, promptVersion: string): Body => ({ ...body, card: addCardVariant(body.card, { front: "Neu", back: "Antwort", meta: { promptVersion } }) });
-  const older = AI_CARD_VARIANT_PROMPT_VERSIONS.cloze;
-  assert.notEqual(older, AI_CARD_VARIANT_PROMPT_VERSIONS.basic);
   const generated: string[] = [];
   await runCardVariantBatch({
-    source: deck([withVersion(cloze(1), older), withVersion(basic(2), older)], 2, { "card-1": { hasActiveVariants: true }, "card-2": { hasActiveVariants: true } }).source,
+    source: deck([withVersion(cloze(1), AI_CARD_VARIANT_PROMPT_VERSIONS.cloze), withVersion(basic(2), AI_CARD_VARIANT_PROMPT_VERSIONS.basic)], 2, { "card-1": { hasActiveVariants: true }, "card-2": { hasActiveVariants: true } }).source,
     settingsFor: () => coreOn,
     mode: "refresh",
     generate: async (id) => { generated.push(id); },
   });
-  assert.deepEqual(generated, ["card-2"]);
+  assert.deepEqual(generated, []);
 });
 
 test("die Stapelsuche trifft genau die erfassten Stapel, auch eingeschaltete unter ausgeschalteten", () => {

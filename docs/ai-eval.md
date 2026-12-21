@@ -166,8 +166,8 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
   nur ein, wenn der Code der Route denselben Payload baut wie der Lauf; ein
   übernommener Kandidat muss also zuerst in die Route. Eine Messung am
   Rückhalt, die schon im Ledger steht, trägt `--record --as <neuer name>`
-  erneut ein, etwa nach einem Richterwechsel: mit denselben Antworten, direkt
-  hinter dem ursprünglichen Eintrag und mit dessen Promptversion, falls der
+  erneut ein, etwa nach einem Richterwechsel: mit denselben Antworten, hinter
+  dem ursprünglichen Eintrag und mit dessen Promptversion, falls der
   Code inzwischen einen anderen Payload baut. Eine Übernahme, auch
   eine vorläufige, braucht `--reason` mit zwei Sätzen aus den geänderten
   Trainingsantworten. Ein Kontrolleintrag, den

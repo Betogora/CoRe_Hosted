@@ -32,7 +32,7 @@ const choiceSchema = v.strictObject({
  * correctness, which a variant never changes.
  */
 const kindSchema = v.picklist(["basic", "type-in", "cloze", "choice"]);
-/** Each kind has its own prompt. A version names one prompt text for good: cloze v7 was measured and withdrawn, so its next one is v8. */
+/** Each kind has its own prompt. A version names one prompt text for good: v7 is taken for cloze (withdrawn) and choice (stored with the v6 prompt), so their next one is v8. */
 export const AI_CARD_VARIANT_PROMPT_VERSIONS = {
   basic: "card-variant-v7",
   "type-in": "card-variant-v7",

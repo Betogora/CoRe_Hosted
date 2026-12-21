@@ -155,17 +155,18 @@ export function holdoutFor(ledger: EvalLedger, run: EvalRun) {
 
 /**
  * Trägt eine Messung am Rückhalt, die schon im Ledger steht, mit neuen Urteilen oder neuer Zuordnung unter eigenem Namen
- * ein: direkt hinter dem ursprünglichen Eintrag, damit sie keine jüngere Messung als letzte ablöst.
+ * ein: hinter dem ursprünglichen Eintrag und dessen früheren Wiederholungen, damit sie keine jüngere Messung ablöst.
  */
 export function withRepeatedHoldout(ledger: EvalLedger, original: string, repeated: EvalRun): EvalLedger {
-  const index = ledger.runs.findIndex((run) => run.requestType === repeated.requestType && run.run === original);
-  const entry = ledger.runs[index];
+  const recorded = ledger.runs.filter((run) => run.requestType === repeated.requestType && (run.run === original || run.repeats === original));
+  const entry = recorded.find((run) => run.run === original);
   if (entry?.decision !== "holdout" || repeated.decision !== "holdout") throw new Error(`--as gilt nur für eine Messung am Rückhalt, die schon im Ledger steht; ${original} ist keine.`);
   if ((["fingerprint", "model", "reasoning"] as const).some((field) => entry[field] !== repeated[field])) throw new Error(`${original} steht mit anderem Payload, Modell oder Reasoning im Ledger.`);
   const { judge } = repeated;
-  const judgedBefore = entry.judge.model === judge.model && entry.judge.fingerprint === judge.fingerprint;
+  const judgedBefore = recorded.some((run) => run.judge.model === judge.model && run.judge.fingerprint === judge.fingerprint);
   const run: EvalRun = { ...repeated, repeats: original, judge: judgedBefore ? { ...judge, entries: 0, cached: judge.entries + judge.cached } : judge };
-  return parseLedger({ ...ledger, runs: [...ledger.runs.slice(0, index + 1), run, ...ledger.runs.slice(index + 1)] });
+  const end = ledger.runs.indexOf(recorded.at(-1)!) + 1;
+  return parseLedger({ ...ledger, runs: [...ledger.runs.slice(0, end), run, ...ledger.runs.slice(end)] });
 }
 
 export function latestCalibration(ledger: EvalLedger, id: RequestType["id"]) {
