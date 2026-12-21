@@ -285,6 +285,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   Spike Erstabgleich ×31, mit Kartenzeilen nur ×1,9–3,9 (ADR-034).
 - Mehrere Tabs desselben Kontos über Web Locks abstimmen; heute gewinnt beim
   Sync der zuletzt schreibende Tab.
+- Lernstand lokal auch dann behalten, wenn eine Bewertung vom anderen Gerät beim
+  Speichern erst im Katalog steht oder nach einem Löschen vor dem Rückgängig kam.
 
 ### Oberfläche
 
