@@ -177,10 +177,11 @@ Die Korrektur für zwei Tabs bleibt vor dem beschlossenen Community-Modus eingep
       Auch Import, Stapelaktionen und Rückgängig absichern. Nachweis: Tests mit
       zwei Repository-Instanzen für Speichern und Rückgängig nach
       zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
-      Die Sperre über Tabs hinweg gibt es schon (`enqueueWrite`). Prototyp mit
-      50.000 Karten in Chromium: rund 0,3 ms mehr je gespeicherter Notiz, rund
-      26 ms je 1.000 Karten einer Stapelaktion von etwa 1 s; Bewertungen und
-      Erstimport unverändert. Varianten nur bei einem echten Konflikt lesen.
+      Die Sperre über Tabs hinweg gibt es schon (`enqueueWrite`). Prototyp in
+      Chromium: unter 1 ms mehr je gespeicherter Notiz, rund 26 ms Zusatzlesen
+      je 1.000 Karten (gemessen bei 5.000 Karten im Konto); bei 50.000 Karten
+      dauert eine solche Stapelaktion etwa 1 s, der Unterschied geht im Rauschen
+      unter. Bewertungen und Erstimport brauchen kein Zusatzlesen. Varianten nur bei einem echten Konflikt lesen.
 
 ### Community-Modus
 

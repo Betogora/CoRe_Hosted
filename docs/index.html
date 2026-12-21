@@ -10046,10 +10046,11 @@ gespeicherten Stand zu lesen, Lernstand und Variantenleistung mit höherer
 Auch Import, Stapelaktionen und Rückgängig absichern. Nachweis: Tests mit
 zwei Repository-Instanzen für Speichern und Rückgängig nach
 zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
-Die Sperre über Tabs hinweg gibt es schon (<code>enqueueWrite</code>). Prototyp mit
-50.000 Karten in Chromium: rund 0,3 ms mehr je gespeicherter Notiz, rund
-26 ms je 1.000 Karten einer Stapelaktion von etwa 1 s; Bewertungen und
-Erstimport unverändert. Varianten nur bei einem echten Konflikt lesen.</li>
+Die Sperre über Tabs hinweg gibt es schon (<code>enqueueWrite</code>). Prototyp in
+Chromium: unter 1 ms mehr je gespeicherter Notiz, rund 26 ms Zusatzlesen
+je 1.000 Karten (gemessen bei 5.000 Karten im Konto); bei 50.000 Karten
+dauert eine solche Stapelaktion etwa 1 s, der Unterschied geht im Rauschen
+unter. Bewertungen und Erstimport brauchen kein Zusatzlesen. Varianten nur bei einem echten Konflikt lesen.</li>
 </ul>
 <h3 id="todo--community-modus" class="core-heading-3" tabindex="-1">Community-Modus <a class="docs-anchor" href="#todo--community-modus" aria-label="Link zu Community-Modus">#</a></h3>
 <p>Geteilte Stapel per Link, entschieden am 2026-12-04. Stapel sind privat,
