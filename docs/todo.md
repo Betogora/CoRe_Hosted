@@ -7,7 +7,7 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code; die
 Release-Voraussetzungen sind vor dem ersten externen Release fällig. Der
-P5-Nachschlag ist der Rest des KI-Hillclimbs. Der Community-Modus ist
+P5-Nachschlag ist der verkürzte Abschluss des KI-Hillclimbs. Der Community-Modus ist
 entschieden und noch nicht begonnen. „Später“ ist geparkt.
 
 ## Offene Nachweise
@@ -90,95 +90,58 @@ neuen Code.
 
 ## P5-Nachschlag: KI-Hillclimb
 
-P5.0 bis P5.6 sind umgesetzt und am Rückhalt abgenommen
-([Verlauf](history.md#betriebsnachweise), [Messstand](status.md)). Offen
-sind die Zielverfehlungen unten. Die Ziele bleiben bestehen; jede Verfehlung
-braucht einen Kandidaten aus Trainingsfehlern oder eine bewusste Zieländerung.
+P5.0 bis P5.6 und die Korrekturen K1 und K2 sind umgesetzt
+([Verlauf](history.md#betriebsnachweise), [Messstand](status.md)). Der
+Nachschlag endet mit den Schritten unten, ohne weitere bezahlte KI-Aufrufe.
+Verfehlte Qualitätsziele bleiben gültig und stehen unter
+[„Später“](#ki); sie halten den Abschluss nicht auf. Schritte 1 bis 4 gehören
+in den Branch `codex/p5-roadmap`, Schritt 5 in einen eigenen.
 
-- Kandidaten nur aus Trainingsfehlern entwickeln; Entscheidungsteil und
-  Rückhalt gemäß ADR-049 getrennt halten, keine Optimierung an deren Antworten.
-  Modell, Reasoning, Prompt und Verarbeitungslogik getrennt variieren; keine
-  anbieterspezifischen Sonderwege, Ersatzmodelle oder parallelen
-  Produktimplementierungen.
-- Alle Reihen nutzen seit dem 2026-12-19 den Richter Opus 5.5 `high` über
-  `eval-judge` (`claude-opus-5-5-high`) und `output/p5`. **Nie die drei
-  gemischten Dev-Läufe** für Basic, Cloze und Hilfe unter `output/ai-eval` an
-  einen externen Richter geben; sie enthalten lokale Anki-Daten.
-- Muse Ember bleibt zurückgestellt, bis ein ZDR-Endpunkt den erzwungenen
-  Werkzeugaufruf annimmt.
-- `verifyPipeline` spielt mehrstufige Aufträge lokal nach. Für geänderte
-  Verarbeitung die betroffenen Fälle **vor** dem Lauf festlegen
-  (`coverageCases`) und unveränderte Fälle getrennt auf Rückschritte prüfen.
-  Quiz und Quellenkarten teilen die Auswahl; Anzahl, Eindeutigkeit und Belege
-  nach der Generierung separat prüfen.
+**Nie die drei gemischten Dev-Läufe** für Basic, Cloze und Hilfe unter
+`output/ai-eval` an einen externen Richter geben; sie enthalten lokale
+Anki-Daten.
 
-### Zielverfehlungen
-
-- [ ] **Quiz:** Rückhalt 37,1 % (vorher 49,3 %), Entscheidungsteil 56,3 %,
-      Ziel 90 %. Häufigstes Fehlerbild ist die Anzahl (Rückhalt 57,1 % statt
-      78,6 %): Bei 20 Fragen findet die Analyse nicht genug eigenständige
-      Lerninhalte, verworfene Vorschläge fehlen. Multiple Choice hat teils fünf
-      Optionen, Schwellenfälle Q2 70 %, Single Choice im Training 10 % statt
-      12,5 %. Ein Quiz kostet rund 0,004 statt 0,001 USD. Entscheidung: Die
-      globale Auswahl bleibt, weil nur sie Fragen aus der ganzen Quelle stellt;
-      eine Kartenreserve ist abgelehnt.
-      Nachweis: Bei ausreichendem Material genau 5, 10 und 20 Fragen; bei PDFs
-      über 20.000 Zeichen mit gleichmäßig relevantem Material Fragen aus
-      Anfang, Mitte und Ende; keine Dubletten, mehrdeutigen Schwellenfragen
-      oder fehlerhaften Single-Choice-Lösungen in den Prüffällen.
-- [ ] **Quellenkarten:** Rückhalt 77,1 % (vorher 75,6 %), Entscheidungsteil
-      92,8 %, Ziel 90 %. Q6 66,6 % statt 80 %, weil mittlere Quellen weniger
-      Karten erhalten; Q2 97,7 % statt 98 %. Q7 steigt in vier langen
-      Gruppen nicht um 15 Punkte über v3, weil v3 dort schon 95–100 % erreicht.
-      Entscheidung: Auswahl über die ganze Quelle (`source-cards-v6`) und `source-cards-v7` bleiben, weil Q7
-      am Rückhalt von 70,0 auf 83,7 % steigt und der Hauptwert nicht sinkt. Der
-      Vergleich mit v4 ist nicht messbar; die Auswahl zentraler Inhalte bei
-      ungleich wichtigen Kapiteln ist nur gegen v3 belegt.
-      Nachweis: Q7 insgesamt mindestens 80 % bei ausreichender Zielanzahl,
-      Q2 mindestens 98 %, Q6 bei Normal mindestens 80 %; bei gleichmäßig
-      relevantem Material Belege aus Anfang, Mitte und Ende.
-- [ ] **Auswahl- und Lückentextvarianten:** Auswahl am Rückhalt 90,0 %
-      (vorher 82,2 %) mit 3 kritischen Fehlern in 40 Fallenantworten,
-      Lückentext 92,3 % mit 1 in 41; Ziel 95 % und keiner in mindestens 40.
-      Häufigstes Fehlerbild ist M6, gestelzte Sprache. Die Lückentextregel zu
-      Umfang und Natürlichkeit hat die Sammelprüfung verworfen (+0,4 Punkte,
-      7 Fälle gewonnen, 7 verloren) und ist zurückgenommen.
-- [ ] **KI hilft H2:** 3 Fehler in 84 Rückhaltantworten statt höchstens 2 je
-      100. Hauptwert 96,4 % und H6 erfüllen das Ziel. Kein Fehlerbild liegt im
-      Training über 5 % der Antworten, daher fehlt ein Kandidat.
-- [ ] **Zusammenfassung:** Rückhalt 79,2 % (vorher 91,7 %), Ziel 90 %. Drei
-      Antworten scheitern am Anbietervertrag (`invalid_provider_response`,
-      `invalid_response`); ohne sie 90,5 %. Im Entscheidungsteil und Training
-      mit `learning-summary-v8` keiner in 72 Antworten. Z6 95,2 % statt 98 %.
-      Entscheidung: v8 bleibt (Entscheidungsteil 88,8 → 95,0 %, Z7 am Rückhalt
-      66,7 → 73,8 %); die Vertragsfehler des Anbieters im Betrieb beobachten.
-- [ ] Reale lange PDFs über 20.000 Zeichen lokal durch Quellenkarten und Quiz
-      prüfen; lokal liegt keines vor, belegt sind nur die künstlichen langen
-      Fälle des Evals.
-
-### Korrekturen aus dem Review
-
-Reihenfolge = Priorität. Eine Modellrunde mit höchstens zwei Herausforderern
-je Funktion beginnt erst nach Messnachweis und Quiz.
-
-- [ ] **Messnachweis:** Quellenkarten-Auswahl und globale Quizauswahl sind im
-      Ledger verworfen und trotzdem Bestand: als Produktentscheidung
-      festhalten oder per Sammelprüfung bestätigen. Der Quiz-Bericht zählt
-      gescheiterte Abschnitte in Q1 mit, trennt Q5 von der Anzahl und misst Q6
-      nur bei Normal. Den Rückhalt vom 19.12. für Quellenkarten, Quiz und
-      Zusammenfassung wiederholen: Zehn von 72 Aufträgen dauerten rund
-      750 Sekunden und verfehlten fast alle den Hauptwert, vermutlich durch
-      eine gemeinsame Störung. Die neu bewerteten Ausgangswerte versionieren und den
-      Rückhalt von Quiz und Zusammenfassung vergrößern.
-- [ ] **Quiz:** Teilweise ausgewertete Quellen sichtbar melden, bei neuen
-      Fragen genau vier Optionen verlangen und eine eigene Anzahl über 45
-      nicht still kürzen.
-- [ ] **Varianten:** „Fehlende generieren“ wiederholt nach einem Promptwechsel
-      keine früheren Ablehnungen.
-- [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete Notiz, nachdem ein
-      anderer ihre Karte bewertet hat, bleibt der neuere Lernstand erhalten.
-- [ ] **Abschluss:** Kartentext bei der Variantenerzeugung nur einmal laden,
-      Gerätewechsel über den echten Sync testen, visuelle Pflichtmatrix.
+- [ ] **1. Unvollständige Ergebnisse melden:** `quizQuestionsFromCards`
+      (`src/quiz.ts`) übernimmt nur neue Fragen mit genau vier verschiedenen
+      Optionen; gespeicherte Quizze bleiben lesbar. `generateQuizQuestions`
+      gibt neben den Fragen zurück, was fehlt (gescheiterte und nicht
+      ausgewertete Abschnitte, weniger Fragen als gewünscht); über
+      `generateQuiz` in `src/cardCommands.ts` zeigt `DeckQuizPanel` es statt
+      „Quiz erstellt.“ an. Bei Quellenkarten kürzt `sourceCardsPlan`
+      (`src/aiSourceCards.ts`) eine kurze Quelle still auf 45 Karten: Das
+      Ergebnis nennt diese Grenze. Nachweis: Modultests mit nachgebildeten
+      Antworten für fünf und doppelte Optionen, einen gescheiterten Abschnitt
+      und eine Anzahl von 60 bei kurzer Quelle.
+- [ ] **2. Sperren einhalten:** `needsVariant` (`src/cardVariantBatch.ts`)
+      versucht Ablehnungen einer älteren Promptfassung nur bei `refresh` oder
+      eigener Auswahl erneut, nicht bei „Fehlende generieren“; die Anzahl in
+      den Stapeleinstellungen stimmt mit dem Lauf überein. Nachweis: Der Test
+      „refused cards neither fill the limit …“ unterscheidet beide Wege.
+- [ ] **3. Messregeln festschreiben:** ADR-049 ergänzen: Fallsatz, Richter
+      und Kriterien stehen vor einer Runde fest; der letzte passende Bestand
+      wird wiederverwendet; bei neuem Richter oder Bogen werden vorhandene
+      Antworten neu bewertet statt neu erzeugt; neu erzeugt wird nur bei
+      geändertem Payload, geänderter Verarbeitung oder neuen Fällen. Dort auch die
+      Ausnahme festhalten: Die Auswahl über die ganze Quelle bleibt trotz
+      verworfener Läufe, bei Quellenkarten, weil Q7 am Rückhalt von 70,0 auf
+      83,7 % steigt, beim Quiz, weil nur sie Fragen aus der ganzen Quelle
+      stellt. Im Eval zählt Quiz-Q1 gescheiterte Abschnitte mit
+      (`scripts/aiEval/definitions.ts`), und `missedMinimums`
+      (`scripts/aiEval/score.ts`) nennt Q5 und Anzahl getrennt. Das Ledger
+      bleibt unverändert. Nachweis: Tests der Auswertung ohne Anfragen.
+- [ ] **4. Abschluss:** Betroffene Screens nach der visuellen Pflichtmatrix
+      prüfen, `audit-last-change`, Status und History nachführen,
+      Pflicht-Checks und Weekly Performance auf dem letzten Commit. Den Merge
+      gibt der Nutzer frei.
+- [ ] **5. Zwei Tabs (nach dem Merge):** Speichert ein Tab eine geöffnete
+      Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
+      neueren Lernstand; der Fehler bestand schon vor P5. `writeNoteGraphsNow`
+      (`src/indexedDbCoreRepository.ts`) liest den gespeicherten Stand in
+      derselben Transaktion, behält Lernstand und Variantenleistung mit höherer
+      `studyRevision` und bildet erst daraus Katalog und Outbox; Import,
+      Stapelaktionen und Rückgängig nutzen denselben Weg. Nachweis: Tests mit
+      zwei Repository-Instanzen für Speichern und Rückgängig nach
+      zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
 
 ## Community-Modus
 
@@ -232,6 +195,16 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   `zipReader.ts` prüfen; Beleg je Folie oder Abschnitt).
 - Bilder als Quelle für Karten aus einer Quelle (teurer, eigener Hillclimb); braucht eine Ergänzung
   von ADR-011 (Agenda 3.3, 3.5).
+- KI-Qualität unter Ziel ([Ziele](ai-eval.md#ziele-und-grenzen), Messstand im [Status](status.md)): Quiz, Quellenkarten,
+  Auswahl- und Lückentextvarianten, H2 der Lernhilfe, Zusammenfassung. Eine neue Runde braucht einen Kandidaten aus Trainingsfehlern;
+  zuerst das Quiz: Bei 20 Fragen findet die Analyse zu wenige eigenständige Lerninhalte; Nachweis sind genau 5, 10 und 20
+  Fragen ohne Dubletten, bei langen Quellen aus Anfang, Mitte und Ende.
+- Rückhalt vom 19.12. für Quellenkarten, Quiz und Zusammenfassung wiederholen, sobald ohnehin gemessen wird: Zehn von 72
+  Aufträgen dauerten rund 750 Sekunden und verfehlten fast alle den Hauptwert, vermutlich durch eine gemeinsame Störung.
+- Reale lange PDFs über 20.000 Zeichen durch Quellenkarten und Quiz prüfen, sobald eines vorliegt.
+- Modellrunde mit höchstens zwei Herausforderern je Funktion; Muse Ember erst, wenn ein ZDR-Endpunkt den erzwungenen
+  Werkzeugaufruf annimmt.
+- Kartentext bei der Variantenerzeugung nur einmal laden.
 - KI-Kontingente je Nutzer im Zusammenspiel mit Bezahlstufen bzw.
   Abonnements (Umfang je Stufe, Credits, Abrechnung nach Kosten).
 

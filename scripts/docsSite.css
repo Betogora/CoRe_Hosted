@@ -100,6 +100,8 @@ body { margin: 0; color: var(--core-text); background: var(--core-canvas); font:
 .docs-eval svg .target { stroke: var(--core-text-muted); stroke-dasharray: 4 4; }
 .docs-eval svg .interval { stroke: var(--core-text-muted); stroke-width: 1.5; }
 .docs-eval svg .best { fill: none; stroke: var(--core-action-primary); stroke-width: 2; }
+.docs-eval svg .restart { fill: none; stroke: var(--core-text-muted); stroke-dasharray: 2 4; }
+.docs-eval svg .held { fill: var(--core-text); stroke: var(--core-canvas); stroke-width: 2; }
 .docs-eval svg circle { fill: var(--core-action-primary); stroke: var(--core-canvas); stroke-width: 2; }
 .docs-eval svg [data-decision="rejected"] circle { fill: var(--core-canvas); stroke: var(--core-text-muted); }
 .docs-document .docs-eval-legend { display: flex; flex-wrap: wrap; gap: var(--core-space-sm) var(--core-space-lg); margin: var(--core-space-sm) 0 var(--core-space-lg); padding: 0; list-style: none; color: var(--core-text-secondary); font-size: var(--core-type-caption); line-height: var(--core-leading-caption); }

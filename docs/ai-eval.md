@@ -14,9 +14,11 @@ Weicht der Prompt im Code vom besten Stand ab, ist er nicht gemessen.
 
 ## Verlauf
 
-Hauptwert auf dem Entscheidungsteil je Lauf. Ein Lauf ist eine Baseline oder
-eine Runde mit genau einer Änderung; Messungen am Rückhalt gehören zu keiner
-Reihe.
+Hauptwert aller Läufe in zeitlicher Folge. Ein nummerierter Lauf auf dem
+Entscheidungsteil ist eine Baseline oder eine Runde mit genau einer Änderung;
+Messungen am Rückhalt stehen dazwischen und gehören zu keiner Reihe. Eine neue
+Baseline unterbricht den Bestand: Dort änderten sich Fälle, Richter, Bogen,
+Parser oder Prompt, der Sprung ist also kein Nachweis einer Wirkung.
 
 ## Bilanz
 

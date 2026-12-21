@@ -55,8 +55,8 @@ Die Zusammenfassung verliert am Rückhalt drei Antworten an Vertragsfehler des
 Anbieters; ohne sie liegt sie bei 90,5 % (19 von 21). Quellenkarten heben am
 Rückhalt die zentralen Kernaussagen (Q7) von 70,0 auf 83,7 %. Das Quiz liefert
 seltener die gewünschte Anzahl (57,1 statt 78,6 %) und kostet etwa viermal so
-viel. Zielverfehlungen mit Ursache und Entscheidung stehen in der
-[TODO](todo.md#p5-nachschlag-ki-hillclimb).
+viel. Einzelheiten stehen im [Verlauf](history.md#betriebsnachweise), der
+verkürzte Abschluss in der [TODO](todo.md#p5-nachschlag-ki-hillclimb).
 
 ## Bekannte Lücken
 

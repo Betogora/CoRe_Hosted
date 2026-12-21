@@ -74,6 +74,7 @@ test("Verlauf zeichnet je Lauf einen Punkt, hält den Bestand als Linie und list
   const plot = html.match(/<svg class="docs-eval-plot"[\s\S]*?<\/svg>/)![0];
   assert.equal([...plot.matchAll(/<circle/g)].length, 3);
   assert.equal([...plot.matchAll(/data-decision="rejected"/g)].length, 1);
+  assert.equal([...plot.matchAll(/class="held"/g)].length, 1);
   assert.match(plot, /<path class="best" d="M[\d. ]+H[\d.]+V[\d.]+H[\d.]+"\/>/);
   assert.match(plot, /Ziel 95,0 %/);
   assert.doesNotMatch(plot, /NaN|undefined/);
@@ -81,14 +82,16 @@ test("Verlauf zeichnet je Lauf einen Punkt, hält den Bestand als Linie und list
   assert.match(html, /<td>\+5,0 Pkt\.<\/td>/);
   assert.equal([...html.matchAll(/<h3 id="ai-eval--verlauf-/g)].length, 1);
   const restart = { ...run, run: "neue-baseline", main: 0.7, low: 0.6, high: 0.8 };
-  const rows = progressSections(parseLedger({ runs: [run, round("accepted", "card-variant-v6", 0.95), restart, round("accepted", "card-variant-v7", 0.76)], calibrations: [] })).match(/<tr><th scope="row">\d+<\/th>.*?<\/tr>/g)!;
+  const restarted = progressSections(parseLedger({ runs: [run, round("accepted", "card-variant-v6", 0.95), restart, round("accepted", "card-variant-v7", 0.76)], calibrations: [] }));
+  assert.match(restarted, /<path class="restart" d="M[\d.]+ [\d.]+L[\d.]+ [\d.]+"\/><path class="best" d="M[\d. ]+H[\d.]+V[\d.]+H[\d.]+M/, "eine neue Baseline unterbricht den Bestand");
+  const rows = restarted.match(/<tr><th scope="row">\d+<\/th>.*?<\/tr>/g)!;
   assert.deepEqual(rows.map((row) => row.match(/<td>([^<]*Pkt\.)<\/td>/)![1]), ["±0,0 Pkt.", "+5,0 Pkt.", "±0,0 Pkt.", "+6,0 Pkt."], "jede Baseline setzt neu an, auch bei gleicher Fallzahl");
 });
 
 test("Die Bilanz summiert Läufe, Antworten, Kosten und Richteraufwand je Anfragetyp", () => {
   assert.equal(balanceSection(parseLedger({ runs: [], calibrations: [] })), "<p>Noch kein Lauf im Ledger.</p>");
   const html = balanceSection(sample());
-  assert.match(html, /<th scope="row">Variante Frage\/Antwort<\/th><td>4<\/td><td>720<\/td><td>0,29 USD<\/td><td>500<\/td><td>16,7 %<\/td><td>90,0 %<\/td><td>95,0 %<\/td><td>95,0 %<\/td>/);
+  assert.match(html, /<th scope="row">Variante Frage\/Antwort<\/th><td>4<\/td><td>1<\/td><td>720<\/td><td>0,29 USD<\/td><td>500<\/td><td>16,7 %<\/td><td>90,0 %<\/td><td>95,0 %<\/td><td>95,0 %<\/td>/);
   assert.match(html, /<th scope="row">alle<\/th><td>4<\/td>/);
 });
 
