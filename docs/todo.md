@@ -101,17 +101,16 @@ in den Branch `codex/p5-roadmap`, Schritt 5 in einen eigenen.
 `output/ai-eval` an einen externen Richter geben; sie enthalten lokale
 Anki-Daten.
 
-- [ ] **1. Unvollständige Ergebnisse melden:** `quizQuestionsFromCards`
+- [ ] **1. Unvollständige Quizze melden:** `quizQuestionsFromCards`
       (`src/quiz.ts`) übernimmt nur neue Fragen mit genau vier verschiedenen
       Optionen; gespeicherte Quizze bleiben lesbar. `generateQuizQuestions`
       gibt neben den Fragen zurück, was fehlt (gescheiterte und nicht
       ausgewertete Abschnitte, weniger Fragen als gewünscht); über
       `generateQuiz` in `src/cardCommands.ts` zeigt `DeckQuizPanel` es statt
-      „Quiz erstellt.“ an. Bei Quellenkarten kürzt `sourceCardsPlan`
-      (`src/aiSourceCards.ts`) eine kurze Quelle still auf 45 Karten: Das
-      Ergebnis nennt diese Grenze. Nachweis: Modultests mit nachgebildeten
-      Antworten für fünf und doppelte Optionen, einen gescheiterten Abschnitt
-      und eine Anzahl von 60 bei kurzer Quelle.
+      „Quiz erstellt.“ an. Quellenkarten melden beides schon über
+      `describeAiSourceCardsRun`, auch die Grenze von 45 Karten je kurzer
+      Quelle. Nachweis: Modultests mit nachgebildeten Antworten für fünf und
+      doppelte Optionen, einen gescheiterten Abschnitt und zu wenige Fragen.
 - [ ] **2. Sperren einhalten:** `needsVariant` (`src/cardVariantBatch.ts`)
       versucht Ablehnungen einer älteren Promptfassung nur bei `refresh` oder
       eigener Auswahl erneut, nicht bei „Fehlende generieren“; die Anzahl in
@@ -200,7 +199,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   zuerst das Quiz: Bei 20 Fragen findet die Analyse zu wenige eigenständige Lerninhalte; Nachweis sind genau 5, 10 und 20
   Fragen ohne Dubletten, bei langen Quellen aus Anfang, Mitte und Ende.
 - Rückhalt vom 19.12. für Quellenkarten, Quiz und Zusammenfassung wiederholen, sobald ohnehin gemessen wird: Zehn von 72
-  Aufträgen dauerten rund 750 Sekunden und verfehlten fast alle den Hauptwert, vermutlich durch eine gemeinsame Störung.
+  Aufträgen dauerten rund 750 Sekunden. Bei Quellenkarten (4) und Zusammenfassung (2) brachen dabei Anfragen ab; die vier
+  Quizze meldeten keinen gescheiterten Abschnitt und scheiterten an Anzahl und Single-Choice-Fragen.
 - Reale lange PDFs über 20.000 Zeichen durch Quellenkarten und Quiz prüfen, sobald eines vorliegt.
 - Modellrunde mit höchstens zwei Herausforderern je Funktion; Muse Ember erst, wenn ein ZDR-Endpunkt den erzwungenen
   Werkzeugaufruf annimmt.
