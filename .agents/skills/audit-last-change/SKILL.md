@@ -18,3 +18,5 @@ Prüfe neue und geänderte Kommentare: Es bleiben nur Werkzeuganweisungen, Grün
 Begründe Performance-Änderungen durch Messwerte oder einen nachvollziehbaren Kostenpfad. Bei unklarem Nutzen bleibt der bestehende Code bestehen. Prüfe die betroffenen Verträge mit fokussierten Tests und den dafür geltenden Projektchecks.
 
 Berichte knapp gefundene Fehler, die Änderungen, ihren Nutzen, betroffene Dateien und Prüfungen; melde auch ausdrücklich, wenn weder Fehler noch sinnvolle Vereinfachung gefunden wurden.
+
+Führe nach dem Commit des geprüften Stands `git audit-ok` aus, falls das Repository diesen Alias hat; dort lässt der Push-Hook nur bestätigte Diffs durch. Diesen Hook richtest du nur auf Wunsch des Nutzers ein, Anleitung im Kopf von `pre-push` in diesem Ordner.

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Hält Pushes auf, deren Diff gegen den Standardbranch nicht mit "git audit-ok" bestätigt ist.
+# Einrichten im Zielrepository, nur wenn dort noch kein pre-push-Hook liegt (<skill> = dieser Ordner):
+#   hook="$(git rev-parse --git-path hooks/pre-push)"
+#   tr -d '\r' < "<skill>/pre-push" > "$hook" && chmod +x "$hook"
+#   git config alias.audit-ok '!sh "$(git rev-parse --git-path hooks/pre-push)" --ok'
+marks="$(git rev-parse --git-common-dir)/audit-ok"
+base="$(git symbolic-ref -q refs/remotes/origin/HEAD || echo refs/remotes/origin/main)"
+# Erster Push in ein leeres Remote: noch kein Vergleichsstand.
+git rev-parse -q --verify "$base" >/dev/null || exit 0
+
+# Ohne Kontext und Zeilennummern, damit ein Merge des Standardbranchs die Bestätigung nicht entwertet.
+fingerprint() {
+  git diff --no-ext-diff --no-textconv --no-color --binary -U0 "$base...$1" |
+    grep -av -e '^@@ ' -e '^index ' | git hash-object --stdin
+}
+
+if [ "$1" = --ok ]; then
+  fingerprint HEAD >> "$marks"
+  exit
+fi
+
+while read -r _ sha ref _; do
+  case "$ref" in refs/heads/*) ;; *) continue ;; esac
+  case "$sha" in *[!0]*) ;; *) continue ;; esac
+  git diff --quiet "$base...$sha" && continue
+  grep -qsxF "$(fingerprint "$sha")" "$marks" && continue
+  echo "Audit fehlt: audit-last-change ausführen, committen, dann git audit-ok und erneut pushen." >&2
+  exit 1
+done
+exit 0
