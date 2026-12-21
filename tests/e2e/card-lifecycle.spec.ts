@@ -163,6 +163,43 @@ test("[Vertrag: typgerechter Basic-Lebenszyklus] @beta-core Basic erstellen, bea
   await page.keyboard.press("3");
 });
 
+test("[Vertrag: Bearbeiten und Lernen in zwei Tabs] @beta-core Speichern behält die Bewertung des anderen Tabs, auch auf einem weiteren Gerät", async ({ page, browser }) => {
+  await openManualCreation(page, "Zwei Tabs", "basic");
+  await page.getByRole("textbox", { name: "Vorderseite" }).fill("Frage alt");
+  await page.getByRole("textbox", { name: "Rückseite" }).fill("Antwort");
+  const deck = await finishManualCreation(page, "Zwei Tabs");
+  const cardId = deck.cards[0].id;
+  await openCreatedCardEditor(page, deck);
+  await page.getByRole("textbox", { name: "Feld Vorderseite", exact: true }).fill("Frage neu");
+  const storedCard = async (tab: Page) => (await readActiveAccountState(tab)).decks.find((candidate: { id: string }) => candidate.id === deck.id)?.cards.find((card: { id: string }) => card.id === cardId);
+
+  const learning = await page.context().newPage();
+  await learning.goto(`/lernen?deck=${encodeURIComponent(deck.id)}`);
+  await learning.getByTestId(`learn-deck-row-${deck.id}`).getByRole("button", { name: /lernen$/ }).click();
+  await learning.getByRole("button", { name: "Antwort anzeigen" }).click();
+  await learning.getByRole("button", { name: /Bewertung Leicht/ }).click();
+  await expect.poll(async () => (await storedCard(learning))?.study.reps).toBe(1);
+  const answered = comparableStudy((await storedCard(learning)).study);
+  await learning.close();
+
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect.poll(async () => fieldHtml(await storedCard(page), "Vorderseite")).toBe("<p>Frage neu</p>");
+  expect(comparableStudy((await storedCard(page)).study)).toEqual(answered);
+  await waitForCloudCard(cardId, (card) => JSON.stringify(card.content).includes("Frage neu"));
+
+  const otherDevice = await browser.newContext({ storageState: await page.context().storageState() });
+  try {
+    const device = await otherDevice.newPage();
+    await device.goto(new URL(page.url()).toString());
+    await expect(device.getByTestId(`deck-card-${cardId}`)).toBeAttached({ timeout: 20_000 });
+    await expect.poll(async () => fieldHtml(await storedCard(device), "Vorderseite"), { timeout: 20_000 }).toBe("<p>Frage neu</p>");
+    const { reps, state, dueAt } = comparableStudy((await storedCard(device)).study);
+    expect({ reps, state, dueAt }).toEqual({ reps: answered.reps, state: answered.state, dueAt: answered.dueAt });
+  } finally {
+    await otherDevice.close();
+  }
+});
+
 test("[Vertrag: modale Kartenvorschau] @beta-core Erstellung und Editor zeigen den ungespeicherten Entwurf zugänglich und responsiv", async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on("console", (message) => {

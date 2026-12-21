@@ -11,7 +11,7 @@ CoRe ist als Web-App für das Lernen mit eigenen Stapeln nutzbar. Die Freigabe f
 ## Grenzen
 
 - APKG bis 2 GiB lokal. Magic Link erscheint nur mit expliziter Freischaltung. Vollständige Kontoauskunft und Löschung fehlen.
-- Bekannte Risiken beim Abgleich betreffen [Löschkonflikte](todo.md#sync-nach-importen) und [paralleles Bearbeiten in zwei Tabs](todo.md#synchronisation-in-zwei-tabs).
+- Ein bekanntes Risiko beim Abgleich betrifft [Löschkonflikte](todo.md#sync-nach-importen).
 - Die manuelle Produkt-, Geräte- und Betriebsabnahme ist offen. [Prioritäten](todo.md#jetzt), [Release](todo.md#vor-release) und [Entscheidungen](todo.md#entscheidung-erforderlich) stehen in der Aufgabenliste.
 - [KI-Qualität](ai-eval.html) und [Leistungsziele](test-portfolio.md#performance-gates) getrennt prüfen. Labormessungen ersetzen keine Gerätetests.
 

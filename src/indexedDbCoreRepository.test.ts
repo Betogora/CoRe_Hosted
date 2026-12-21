@@ -4,7 +4,7 @@ import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { createInProcessImportGraph, type ImportCommitGraph, type ImportGraphChunk } from "./apkgImport.ts";
 import { REVIEW_PERSIST_MEASURE } from "./appPerformance.ts";
-import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planNoteContentChange, planNoteDeletion, planNoteRestore, stableId } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planCardBatchUndo, planNoteContentChange, planNoteDeletion, planNoteRestore, stableId } from "./coreModel.ts";
 import type { Card, Deck, Note } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
@@ -1526,4 +1526,98 @@ test("verschobene Karten nehmen ihre Varianten ohne Schlüsselabfrage in den neu
   });
   database.close();
   assert.deepEqual(stored.map((variant) => [variant.id, variant.deckId]), [["variant-0", "deck-b"]]);
+});
+
+/** Two repositories on one account database, as two open tabs have them; the card carries a variant. */
+async function twoTabs() {
+  const userId = randomUUID();
+  const graph = basicGraph("deck-a", 0);
+  graph.cards = graph.cards.map((card) => addCardVariant(card, { id: "variant-0", front: "Umformuliert", back: "Antwort 0" }, CREATED_AT));
+  const decks = [
+    createCoreDeck({ id: "deck-a", name: "A", source: "manual", cards: graph.cards }),
+    createCoreDeck({ id: "deck-b", name: "B", source: "manual", cards: [] }),
+  ];
+  const editing = await openRepository(state(decks, [graph.note]), userId);
+  const learning = await openRepository(state([], []), userId);
+  return {
+    editing,
+    learning,
+    async answer() {
+      const card = (await learning.loadCardBody("card-0"))!.card;
+      const answered = answerVariant({ ...decks[0], id: card.deckId, cards: [card] }, "card-0", "variant-0", "good", { now: "2026-08-20T08:00:00.000Z" });
+      learning.recordReview(answered);
+      await learning.flush();
+      assert.equal(answered.updatedCard.studyRevision, 1);
+      return { study: answered.updatedCard.study, performance: answered.variant!.performance };
+    },
+    close() { editing.close(); learning.close(); },
+  };
+}
+
+test("zwei Tabs: Speichern einer vor der Bewertung geöffneten Notiz behält Lernstand und Variantenleistung", async () => {
+  const { editing, learning, answer, close } = await twoTabs();
+  const opened = (await editing.loadNoteGraph("note-0"))!;
+  const { study, performance } = await answer();
+
+  const plan = planNoteContentChange(opened, { ...opened.note.content, fields: opened.note.content.fields.map((field, index) => index === 0 ? { ...field, html: "Neue Frage" } : field) });
+  await editing.saveNoteGraphs([{ previous: opened, next: { note: plan.note, cards: plan.keptCards } }]);
+
+  const saved = (await learning.loadNoteGraph("note-0"))!;
+  assert.equal(saved.note.content.fields[0].html, "Neue Frage");
+  assert.deepEqual([saved.cards[0].study, saved.cards[0].studyRevision], [study, 1]);
+  assert.deepEqual([saved.cards[0].variants[0].performance, saved.cards[0].variants[0].meta.outdated], [performance, true]);
+  const [catalog] = (await learning.listCatalogPage("deck-a")).items;
+  assert.deepEqual([catalog.studyRevision, catalog.dueAt, catalog.frontPreview], [1, study.dueAt, "Neue Frage"]);
+  close();
+});
+
+test("zwei Tabs: eine Änderung nur am Inhalt merkt neben einer fremden Bewertung keine Kartenänderung vor", async () => {
+  const { editing, learning, answer, close } = await twoTabs();
+  const opened = (await editing.loadNoteGraph("note-0"))!;
+  const { study } = await answer();
+
+  await editing.saveNoteGraphs([{ previous: opened, next: { note: { ...opened.note, marked: true, revision: opened.note.revision + 1 }, cards: opened.cards } }]);
+
+  assert.deepEqual((await pendingEntityMutations(editing)).map((mutation) => mutation.table), ["notes"]);
+  assert.deepEqual((await learning.loadCardBody("card-0"))?.card.study, study);
+  assert.equal((await learning.listCatalogPage("deck-a")).items[0].studyRevision, 1, "auch die Katalogzeile der unveränderten Karte trägt den neuen Lernstand");
+  close();
+});
+
+test("zwei Tabs: Rückgängig einer Stapelaktion nimmt nur sie zurück, nicht die Bewertung danach", async () => {
+  const { editing, learning, answer, close } = await twoTabs();
+  const before = (await editing.loadNoteGraph("note-0"))!;
+  const move = { kind: "deck" as const, deckId: "deck-b" };
+  await editing.saveNoteGraphs(planCardBatchEdit([before], new Set(["card-0"]), move, "2026-08-20T07:00:00.000Z").changes);
+  const moved = (await editing.loadNoteGraph("note-0"))!;
+  const { study, performance } = await answer();
+
+  await editing.saveNoteGraphs(planCardBatchUndo([moved], [before], new Set(["card-0"]), move, "2026-08-20T09:00:00.000Z").changes);
+
+  const restored = (await learning.loadNoteGraph("note-0"))!.cards[0];
+  assert.deepEqual([restored.deckId, restored.study, restored.studyRevision], ["deck-a", study, 1]);
+  assert.deepEqual(restored.variants[0].performance, performance);
+  assert.deepEqual(await summaryTotals(learning), { "deck-a": 1, "deck-b": 0 });
+  close();
+});
+
+test("zwei Tabs: ein Reimport behält eine Bewertung, die zwischen seinem Lesen und Schreiben eintrifft", async () => {
+  const { editing, learning, answer, close } = await twoTabs();
+  const opened = (await editing.loadNoteGraph("note-0"))!;
+  await editing.saveNoteGraphs([{ previous: opened, next: { note: { ...opened.note, ankiGuid: "guid-0", source: "anki-apkg", importedContentRevision: opened.note.contentRevision, revision: opened.note.revision + 1 }, cards: opened.cards } }]);
+  const incoming = basicGraph("import-deck", 0);
+  const note = { ...incoming.note, id: "incoming-note", ankiGuid: "guid-0", source: "anki-apkg" as const, content: { ...incoming.note.content, fields: incoming.note.content.fields.map((field, index) => index === 0 ? { ...field, html: "Paketfrage" } : field) } };
+  const graph = importGraph([{ kind: "notes", notes: [note], noteSources: [], cards: incoming.cards.map((card) => ({ ...card, id: "incoming-card", noteId: note.id })) }]);
+  let answered: Awaited<ReturnType<typeof answer>> | null = null;
+
+  await editing.commitImportGraph({ ...graph, commit: (target, settings) => graph.commit({ ...target, lockWrites: async () => {
+    answered ??= await answer();
+    return target.lockWrites();
+  } }, settings) }, { deckSettings: {} });
+
+  const saved = (await learning.loadNoteGraph("note-0"))!;
+  assert.equal(saved.note.content.fields[0].html, "Paketfrage");
+  assert.deepEqual([saved.cards[0].study, saved.cards[0].studyRevision, saved.cards[0].variants[0].performance], [answered!.study, 1, answered!.performance]);
+  assert.equal(saved.cards[0].variants[0].meta.outdated, true);
+  close();
 });
