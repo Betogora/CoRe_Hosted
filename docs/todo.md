@@ -108,10 +108,8 @@ an externe Richter geben.** Sie enthalten lokale Anki-Daten.
 
 - [ ] **Abstand zum Original festlegen (ohne Kosten):** Je Kartenart an den
       Urteilen des Entscheidungsboards ein gutes und ein zu ähnliches Beispiel
-      begründen. PR #198 vor dem Merge anpassen: Produktwünsche von Promptfehlern
-      trennen, Kandidaten erst bei über 5 % der bewerteten Ausgaben und mindestens
-      zwei Fällen. Mit dem Nutzer klären, ob einfache Fakten ohne Variante
-      bleiben, die Kartenform wechseln darf oder neue falsche Optionen erlaubt sind.
+      begründen. Mit dem Nutzer klären, ob einfache Fakten ohne Variante bleiben,
+      die Kartenform wechseln darf oder neue falsche Optionen erlaubt sind.
 - [ ] **Richter abgleichen:** Neben dem Wortabstand zu Original und Varianten
       (M4/M5) prüfen, ob Satzbau, Lückenmuster oder Optionen die Lösung ohne
       erneutes Lesen erkennen lassen. Sprache, Schwierigkeit und Natürlichkeit

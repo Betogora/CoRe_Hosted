@@ -181,8 +181,8 @@ Ablehnungsfälle, und schreibt eine Seite, auf der jede Ausgabe „Gut“,
 „Mangel“ oder „Taugt nicht“ bekommt, optional mit Mangel-Tags und einem
 Kommentar je Fall. `board-score <name> --file <ergebnis.json>` schreibt
 `auswertung.md`: Urteile, Tags und, wenn der Trainingslauf bewertet ist, das
-Richterergebnis je Ausgabe, dazu den Auftrag, daraus Fehlerbilder und
-höchstens zwei Kandidaten je Anfragetyp abzuleiten. Das Board entscheidet
+Richterergebnis je Ausgabe, dazu den Auftrag, daraus Fehlerbilder,
+Produktwünsche und höchstens zwei Kandidaten je Anfragetyp abzuleiten. Das Board entscheidet
 nichts; seine Kandidaten werden wie jede Runde am Entscheidungsteil gemessen.
 
 ## Ablage

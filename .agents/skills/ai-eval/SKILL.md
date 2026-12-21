@@ -47,7 +47,7 @@ Nur auf Wunsch des Nutzers, für Varianten und KI hilft. Es zeigt nur Trainingsf
 1. Je Anfragetyp einen Lauf auf dem Trainingsteil ohne Kandidat: `generate <typ> --run <datum>-train --split train`. Für den Vergleich mit dem Richter danach `table`, Richter und `score` ohne `--record`.
 2. `npm run ai-eval -- board <name> --runs <typ>/<lauf>,<typ>/<lauf>` und dem Nutzer die genannte `board.html` geben. Er speichert sein Ergebnis auf der Seite.
 3. `npm run ai-eval -- board-score <name> --file <ergebnis.json>` schreibt `auswertung.md`.
-4. Einen Subagenten mit dem stärksten Modell `auswertung.md` und den Prompt der Route lesen lassen; er liefert nach dem Auftrag darin Fehlerbilder und Kandidatendateien. Die Kandidaten laufen als Runde ab Schritt 2 von „Eine Runde“.
+4. Einen Subagenten mit dem stärksten Modell `auswertung.md` und den Prompt der Route lesen lassen; er liefert nach dem Auftrag darin Fehlerbilder, Produktwünsche und Kandidatendateien. Produktwünsche entscheidet der Nutzer; die Kandidaten laufen als Runde ab Schritt 2 von „Eine Runde“.
 
 ## Kalibrierung des Richters
 

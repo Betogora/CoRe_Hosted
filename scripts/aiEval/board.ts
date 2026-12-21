@@ -129,9 +129,9 @@ ${overview.map(([, tags]) => tags).filter(Boolean).join("\n") || "- keine"}
 
 ## Auftrag für die Auswertung
 
-Lies die Urteile und Kommentare unten quer und gruppiere sie zu benannten Fehlerbildern: je Fehlerbild der Anfragetyp, die Zahl betroffener Ausgaben und Fälle, der Anteil an den bewerteten Ausgaben des Anfragetyps und zwei Belege mit Fall-Kennung. Ordne jedes ein als im Prompt behebbar, Lücke im Bewertungsbogen des Richters oder Grenze des Modells. Nenne auch, was als gut bewertet wurde, damit ein Kandidat es nicht verliert.
+Lies die Urteile und Kommentare unten quer und gruppiere sie zu benannten Fehlerbildern: je Fehlerbild der Anfragetyp, die Zahl betroffener Ausgaben und Fälle, der Anteil an den bewerteten Ausgaben des Anfragetyps und zwei Belege mit Fall-Kennung. Ordne jedes ein als im Prompt behebbar, Lücke im Bewertungsbogen des Richters, Grenze des Modells oder Produktwunsch. Ein Produktwunsch widerspricht einer Regel in \`docs/specs.md\` oder \`docs/decisions.md\` oder ändert sie; nenne die Stelle, lege ihn dem Nutzer vor und leite daraus keinen Kandidaten ab. Nenne auch, was als gut bewertet wurde, damit ein Kandidat es nicht verliert.
 
-Schlage nur für Fehlerbilder über 5 % der bewerteten Ausgaben eines Anfragetyps einen Kandidaten vor, höchstens zwei je Anfragetyp, jeder mit genau einer Änderung am Prompt der Route (${prompts.join(", ")}) und als Kandidatendatei nach dem Muster im Skill \`ai-eval\`. Kandidatentexte nennen keine Fallinhalte. Diese Auswertung sieht nur Trainingsfälle; gemessen wird regulär am Entscheidungsteil mit \`--target\`.
+Schlage nur für im Prompt behebbare Fehlerbilder über 5 % der bewerteten Ausgaben eines Anfragetyps und mit mindestens zwei betroffenen Fällen einen Kandidaten vor, höchstens zwei je Anfragetyp, jeder mit genau einer Änderung am Prompt der Route (${prompts.join(", ")}) und als Kandidatendatei nach dem Muster im Skill \`ai-eval\`. Kandidatentexte nennen keine Fallinhalte. Diese Auswertung sieht nur Trainingsfälle; gemessen wird regulär am Entscheidungsteil mit \`--target\`.
 
 ## Entscheidungen
 
@@ -281,7 +281,7 @@ function renderSummary() {
     + "<h1>" + (finished === total ? "Alle Entscheidungen getroffen" : (total - finished) + " noch offen") + '</h1><div class="stats">' + comments + " mit Kommentar</div>"
     + DATA.board.decisions.map(function (d, i) {
       var a = state.answers[d.id];
-      var picks = d.outputs.map(function (o, n) { var r = a && a.outputs[n].rating; return letter(n) + " " + (r ? DATA.ratings[r] : "offen"); }).join(" · ");
+      var picks = d.outputs.map(function (o, n) { var r = a && a.outputs[n].rating; return letter(n) + " " + (r ? DATA.ratings[r] : "offen"); }).join(", ");
       return '<div class="row"><span>' + (i + 1) + '</span><div><button class="link" data-go="' + i + '">' + esc(title(d)) + "</button>" + (a && a.comment.trim() ? '<div class="note">' + esc(a.comment.trim()) + "</div>" : "") + '</div><span class="picks">' + esc(picks) + "</span></div>";
     }).join("")
     + '<div class="actions"><button class="btn primary" id="download">Ergebnis speichern</button><button class="btn" id="copy">Ergebnis kopieren</button></div>';
