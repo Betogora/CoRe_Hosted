@@ -1,12 +1,16 @@
 # CoRe UI-Katalog
 
+## Gestaltungsregeln
+
+Für jede Ansicht gelten acht Regeln: (1) eine Ebene: im Panel kein zweiter gerahmter Kasten, Gliederung über Abstand, Haarlinie oder eine flache getönte Innenfläche; Eingabefelder, Lese- und Zeichenflächen bleiben gerahmt; (2) Typografie trägt die Hierarchie: vier Gewichte für Text, Beschriftung, Aktion und Überschrift, kein Eyebrow, kein erklärender Untertitel; (3) Farbe bedeutet etwas: keine getönte Icon-Kachel als Schmuck, eine Kachel gibt es nur als Stapelidentität; (4) eine Auswahlsprache: weiße Pille in Schienen, blauer Rahmen mit heller Tönung bei Optionskarten; (5) zwei Zeilendichten und eine gemeinsame Menüzeile, nur die Kartentabelle ist bewusst enger; (6) ein Kopf je Fläche: Titel links, Aktionen rechts, ohne Icon; (7) Schritte sind eine Linie aus nummerierter Marke und Wort im gemeinsamen Baustein, Zustandsanzeigen wie das Reifeband bleiben Punkt und Wort; (8) Kennzahlen stehen frei als Zahl und Wort, ohne Kasten. Schatten tragen nur schwebende Ebenen (Navigation, Overlay, Popover, Toast). Wiederkehrende Strukturen sind gemeinsame Bausteine in `src/ui/`; Auswahlfelder und Datumsauswahl folgen Form und Verhalten von HeroUI v3 als eigene Bausteine ohne neue Abhängigkeit. Die Bewertungsbuttons der Lernsitzung behalten ihre vier Farbflächen.
+
 Stand: 2026-12-06
 
 Dieser Katalog ist die code-nahe Übersicht der verfügbaren UI-Bausteine. Neue Features prüfen diese Elemente vor einer eigenen Implementierung. Wiederverwendung ist empfohlen, aber nicht verpflichtend, wenn die vorhandene Schnittstelle die Fachsemantik verschlechtern würde. Ein neues gemeinsames Modul wird erst aus mindestens drei gleichartigen aktuellen Stellen oder aus zentralisierungswürdigem Accessibility-Verhalten gewonnen.
 
 ## Theme und Typografie
 
-Die Designsprache ist die der BengtsToolBox (ADR-046). Die gemeinsame
+Die Designsprache ist die der BengtsToolBox (ADR-051). Die gemeinsame
 Geometrieskala verwendet `rounded-marker` (6 px), `rounded-inset` (8 px),
 `rounded-control` (10 px), `rounded-panel` (14 px), `rounded-overlay` (18 px)
 und `rounded-round`. Gerichtete Rundungen verwenden

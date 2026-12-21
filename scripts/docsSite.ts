@@ -12,9 +12,14 @@ export const DOC_PAGES = [
   { file: "ui-elements.html", label: "UI-Elements", search: "Katalog durchsuchen", placeholder: "Komponente, Zustand …" },
   { file: "card-types.html", label: "Kartenbausteine", search: "Kartenbausteine durchsuchen", placeholder: "Baustein, Beispiel …" },
   { file: "ai-eval.html", label: "KI-Eval", search: "KI-Eval durchsuchen", placeholder: "Anfragetyp, Kriterium …" },
+  { file: "reference.html", label: "Referenz", search: "Referenz durchsuchen", placeholder: "Modul, Entscheidung …" },
 ] as const;
 
+export const REFERENCE_FILES = ["architecture.md", "modules.md", "decisions.md", "test-portfolio.md", "operations.md", "anki-format-analysis.md", "file-naming-conventions.md", "history.md"];
+
 export const DOCUMENT_PAGES: Record<string, string> = {
+  ...Object.fromEntries(REFERENCE_FILES.map((file) => [file, "reference.html"])),
+  "status.md": "index.html", "todo.md": "index.html",
   "README.md": "index.html", "specs.md": "specs.html", "ai-eval.md": "ai-eval.html",
 };
 
@@ -84,6 +89,8 @@ export function renderMarkdown(source: string, file: string, prefix = documentId
     if (href.startsWith("#")) return `href="#${prefix}--${href.slice(1)}"`;
     const [target, fragment] = href.split("#");
     const relative = path.posix.normalize(path.posix.join(path.posix.dirname(file), target));
+    if (relative === "specs.md" && !fragment) return match;
+    if (relative.startsWith("specs/") && fragment) return `href="specs.html#specs--${fragment}"`;
     const page = DOCUMENT_PAGES[relative];
     return page ? `href="${page}#${documentId(relative)}--${fragment ?? "document"}"` : match;
   });

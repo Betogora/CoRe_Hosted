@@ -1,30 +1,11 @@
 # CoRe-Architektur
 
-**Rolle:** Aufbau der Codebase, Eigentümer, Invarianten und öffentliche Schnittstellen. **Stand:** 2026-12-07.
+**Rolle:** Aufbau der Codebase, Eigentümer, Invarianten und öffentliche Schnittstellen.
 Produktverhalten: [Specs](specs.md). Ist-Stand: [Status](status.md). Betrieb: [Operations](operations.md). Abwägungen: [Entscheidungen](decisions.md). Offene Umbauten: [TODO](todo.md). Anki-Format: [Anki-Referenz](anki-format-analysis.md).
-
-## Pflege dieser Datei
-
-Hinein gehört:
-
-- **Eigentümer:** welches Modul welchen Zustand, welche Regel oder welche Grenze besitzt.
-- **Invarianten,** die über Modulgrenzen hinweg gelten.
-- **Öffentliche Schnittstellen:** Routen, RPCs, Tabellen, Buckets, Speicher- und Datenbanknamen, Outbox-Arten und persistierte Schlüssel.
-- **Gründe,** die der Code nicht zeigt; Abwägungen zwischen Alternativen gehören in ein ADR.
-
-Nicht hinein gehört:
-
-- Funktions- und Exportlisten, Algorithmen Schritt für Schritt, Aufzählungen von URL-Parametern, Einstellungsbereichen oder Zuständen.
-- Maße, Breakpoints, Tastenkürzel, Messwerte und Etappenkürzel aus der Planung.
-- Was die [Specs](specs.md) fachlich regeln, offene Umbauten ([TODO](todo.md)) und Betriebsabläufe ([Operations](operations.md)).
-
-Probe: Ein Satz gehört nicht hinein, wenn er falsch wird, sobald man eine Funktion umbenennt oder umbaut, ohne dass sich ein Vertrag ändert.
-
-Form: Stichpunkte oder Tabellenzeilen, je ein Gedanke. `npm run check:docs` begrenzt ihre Größe (`DOC_LIMITS` in `scripts/generateDocs.ts`).
 
 ## Systembild
 
-CoRe ist eine Vite-SPA in TypeScript mit React-API auf `preact/compat`. Jede Änderung wird zuerst in einer accountgebundenen IndexedDB-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und drei authentifizierte KI-Routen.
+CoRe ist eine Vite-SPA in TypeScript mit React-API auf `preact/compat`. Eine Änderung an Karten oder Notizen wird zuerst in einer accountgebundenen IndexedDB-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und vier authentifizierte KI-Routen.
 
 ```schaubild
 Titel: Schichten; Abhängigkeiten zeigen nur nach unten
@@ -62,102 +43,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 ## Modulkarte
 
-Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule stehen nur, wo sie eine Importgrenze bilden.
-
-### Screens und Verdrahtung
-
-| Eigentümer | Verantwortung |
-| --- | --- |
-| `App.tsx` | App-Shell: Anmelde- und Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge; erzeugt die Befehle je Arbeitsbereich |
-| `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../src/screens/README.md)) |
-| `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../src/ui/README.md), [UI-Elements](ui-elements.html)) |
-| `appFeatureLoading.tsx`, `appFeaturePreload.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
-| `pwa.ts`, `public/sw.js`, `sharedFile.ts` | Service Worker, Share Target, Neuladehinweis bei Modulfehlern |
-
-### Dienste und Hooks
-
-| Eigentümer | Verantwortung |
-| --- | --- |
-| `useAppServices.ts` | einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs; ohne Repository und Cloud |
-| `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts` | Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038) |
-| `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync-Lebenszyklus, Status und Konflikte |
-| `workspaceStore.ts`, `useWorkspaceStore.ts` | Store des geöffneten Kontos ohne React; Bildschirme abonnieren nur ihren Teil |
-| `appNavigation.ts`, `useAppNavigation.ts`, `modalHistory.ts`, `historyScroll.ts` | typisierter AppRoute, einzige History-Anbindung samt Dialogen und Scrollposition |
-| `useNavigationGuard.ts`, `useSettingsOverlay.ts` | Entwurfsschutz vor jeder Navigation; Einstellungsdialoge mit Entwurf |
-| `studyPreparation.ts`, `useStudyStart.ts`, `useStudySession.ts` | Lernsitzung vorbereiten (ohne React), starten und führen |
-| `useLearningClock.ts`, `learningDay.ts`, `simulationClock.ts` | Lernzeit mit Simulationsversatz, Tagesbeginn, Zeitzone und Lerntagwechsel |
-| `usePomodoroTimer.ts`, `pomodoroTimer.ts` | einziger accountgebundener Fokustimer über Tabs |
-| `useImportSession.ts`, `apkgImportSession.ts` | flüchtige APKG-Importsitzung bis zum Kontowechsel, Warnung beim Schließen und Hinweis auf eine unterbrochene Übernahme |
-| `useCardVariantBatch.ts` | der eine app-weite Variantenlauf und seine Rückmeldung |
-
-### Befehle
-
-Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Sync. Jede Schreibung übernimmt den Repository-Stand in den Store und fordert einen Sync an.
-
-| Eigentümer | Verantwortung |
-| --- | --- |
-| `cardCommands.ts` | Kartenseiten, Inhalte speichern und duplizieren; Lernstand, Varianten, Medien, Erstellung, Textimport, KI-Hilfen |
-| `deckCommands.ts` | Stapel, Stapel- und globale Einstellungen, Lernprofile, Prüfungsaufgaben, gespeicherte Suchen, Offline-Download |
-| `importCommands.ts` | Importgraph übernehmen, Cloud-Bestätigung je Import, einmalige Neuübersetzung, Quellkarten |
-| `cardBatchActions.ts` | Aktionen an Karten als ein Schreibvorgang; Rückgängig überspringt seither geänderte Karten |
-| `cardVariantBatch.ts` | Stapelgenerierung von Varianten mit Abbruch |
-
-### Domäne
-
-| Eigentümer | Verantwortung |
-| --- | --- |
-| `coreTypes.ts`, `coreModel.ts` | kanonische Typen; einzige Grenze zum Anlegen, Ändern, Löschen und Wiederherstellen von Inhalten und Karten |
-| `coreWorkspace.ts`, `coreRepository.ts` | Arbeitsbereich, Stapelbaum, Platzierungs- und Zyklusprüfung |
-| `deckSettings.ts`, `learningProfiles.ts`, `settingsDraft.ts` | normalisierte Lernwerte, Lernprofile (ADR-018), Entwurfsvergleich |
-| `reviewService.ts`, `siblingBurying.ts`, `reviewEventKinds.ts` | Tagesqueue, Begrabregel, Bewertungsarten und ihr Tagesverbrauch |
-| `scheduler.ts`, `easyDays.ts` | FSRS-7 über `ts-fsrs`, Haltbarkeit, Reifeband, Easy-Days-Entlastung (ADR-044, ADR-019) |
-| `coreVariantService.ts` | Eignung, Bereitschaft und Wahl von Varianten im Review |
-| `cardSearchQuery.ts`, `tagDirectory.ts` | Anki-Suchsprache: Parser, lokale Auswertung, Filterbearbeitung, Widersprüche; Tag-Verzeichnis (ADR-045) |
-| `catalogSearchIndex.ts`, `duplicateContents.ts` | In-Memory-Suche über den vollständigen Katalog (ADR-048); Duplikate (`is:duplicate`) |
-| `hitStudySession.ts` | `Treffer lernen` und Üben ohne Schreibpfad |
-| `examPlanning.ts`, `examPlanSettings.ts`, `examDailyTasks.ts`, `examCalendarModel.ts` | Prüfungsplanung, Planablage im Profil, Tagesaufgaben, Kalenderprojektion (ADR-042) |
-| `statisticsModel.ts`, `studyHeatmapModel.ts` | Statistikreihen, Tageszähler, Streak, Kalender |
-| `creationWorkflow.ts`, `creationBatch.ts`, `manualCreationDraft.ts` | manuelle Erstellung mit Bildverdeckung, Medienvorbereitung und Entwurf im Tab |
-| `notePresentation.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
-| `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung |
-| `textImport.ts` | Text- und CSV-Import |
-| `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format, Operationen, lokale Ablage und Abgleich |
-| `quiz.ts`, `learningQuizzes.ts` | Quiz: Format, Bewertung, Erstellung über `source-cards`, Abgleich |
-| `aiSourceCreation.ts`, `aiSourceCardsContract.ts`, `aiSourceCards.ts` | Karten aus einer Quelle: Auftrag, Prompts und Vertrag der Route, Auslesen, Ablauf, Vorschlagsinhalt |
-| `dashboardWidgets.ts`, `dailyMotivation.ts`, `brainMascots.ts` | Dashboard-Layout und To-dos, Tagesimpuls, Maskottchen; nur lokal |
-| `fieldTimings.ts` | Feldwerte nur auf dem Gerät (ADR-050) |
-| `mainThreadBudget.ts` | teilt lange Hauptthread-Schleifen in begrenzte Scheiben |
-
-### Lokales Repository und Sync
-
-| Eigentümer | Verantwortung |
-| --- | --- |
-| `indexedDbCoreRepository.ts` | accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten `indexedDb*.ts` (außer Import-Commit) |
-| `workspaceHydrationService.ts` | Hydrierung, Kartenseiten und Suche, Offline-Download, Quota-Bereinigung |
-| `workspaceReplica.ts` | Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status) |
-| `syncEngine.ts`, `syncMutationPlanner.ts` | Sync-Zyklus und Outbox-Arten |
-| `mediaStore.ts` | Mediencache, persistente Upload-Queue, URL-Auflösung |
-| `accountStorage.ts`, `profileIntegrity.ts`, `uiPreferences.ts` | kleine Accountnamespaces, Profilpatches, UI-Präferenzen im Profil |
-
-### Cloud und KI-Routen
-
-| Eigentümer | Verantwortung |
-| --- | --- |
-| `cloudRepository.ts`, `cloudRepositoryValidation.ts` | einzige öffentliche Cloudgrenze: accountgefilterte Abfragen und Mutationen, Revisionen, Konflikte, Zeilenvalidierung |
-| `cloudMediaStore.ts` | Supabase Storage, Signed URLs, TUS |
-| `cloudLearningDocuments.ts` | revisionierte Tabellen der Zusammenfassungen und Mindmaps |
-| `supabaseClient.ts`, `supabaseRealtimeStub.ts` | Supabase-Client; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet |
-| `aiRouteRequest.ts`, `ai*Contract.ts`, `aiCardVariant.ts`, `aiCardHelp.ts`, `aiLearningSummary.ts`, `aiSourceCards.ts` | Browseraufrufe und validierte Verträge der KI-Routen |
-| `api/ai/*.ts`, `server/aiRoute.ts` | Vercel Functions; `createAiRoute` bildet die Hülle, jede Route liefert Parse, Payload und Extraktion |
-| `supabase/migrations/`, `supabase/verify_schema_v1.sql` | ausführbare SQL-Quellen; `database.types.ts` wird nur daraus erzeugt |
-
-### Außerhalb der App
-
-| Eigentümer | Verantwortung |
-| --- | --- |
-| `library/`, `fixtures/worldCapitals.ts` | Grundbibliothek mit stabilen Inhalts-IDs; die Demo committet Welt-Hauptstädte als Importgraph |
-| `schedulerExampleChains.ts` | Beispielketten, die Golden-Test und `docs:build` lesen; die App importiert sie nicht |
-| `scripts/` | Doku-Bau, Gates und Messungen ([Testportfolio](test-portfolio.md)) |
+[Eigentümer nach Schicht](modules.md). Die folgenden Abschnitte beschreiben die technischen Verträge.
 
 ## Importgrenzen
 
@@ -190,7 +76,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 - Bewertungsarten bestimmen den Tagesverbrauch an einer Stelle (`reviewEventKinds.ts`); Lernplan, Replica und `get_account_bootstrap` zählen gleich, `hit_review` verbraucht keine Limits.
 - `Deck.hierarchyPath` ist immer der Pfad des Oberstapels plus eigener Name; Verschieben und Umbenennen schreiben ihn für den ganzen Teilbaum neu.
 - Konto-IDs sind `uuid`: neue UUIDv7, feste UUIDv5 eines Namens (ADR-056).
-- Fremdpayloads bleiben `unknown`, bis das besitzende Modul sie validiert; ohne zentrale Sammelvalidierung und Anbieter-Adapterebene (ADR-006).
+- Fremdpayloads bleiben `unknown`, bis das besitzende Modul sie validiert; ohne zentrale Sammelvalidierung und Anbieter-Adapterebene.
 - React kennt keine Parser-, Storage-, RLS-, Scheduler-, Provider- oder Persistenzdetails. Fehler des APKG-Workers bleiben sichtbar, ohne stillen Direktparser-Retry.
 - Gerendertes HTML wird nie persistiert. Kartenrahmen führen kein Script aus und laden nichts von außen.
 - Ownership stammt aus Supabase Auth, nie aus veränderbaren User-Metadaten; RLS schützt jede Nutzertabelle.
@@ -296,6 +182,8 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### App-Shell und Vorladen
 
+- `preactReactParity.ts` gleicht den Effektzeitpunkt nach Nutzereingaben und die Rückkehr kontrollierter Felder zum gerenderten Wert bei abgelehnter Eingabe an React an. Später eingefügte Elemente nutzen `focusOnMount` statt `autoFocus`. Fokus, Escape und Schließen von Popover und Select im Browser prüfen. React-Modultests decken diese Unterschiede nicht ab (ADR-054).
+
 - Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich, ohne SPA-Rewrite. `public/sw.js` startet App-Routen aus dem gespeicherten HTML (Netzstand ab dem nächsten Start), cacht JavaScript nur mit passendem MIME-Typ und behält Assets der letzten zwei Builds (`sw-assets.json`). Kein automatischer Reload: offene Entwürfe bleiben.
 - Automatisches Vorladen lädt Bildschirm-Chunks nur herunter; ausgeführt erst bei Absicht oder Aufruf.
 
@@ -380,3 +268,22 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 - Mindmap-Operationen besitzt `learningMindMaps.ts`, der Screen nur Auswahl, Gesten und Ansicht. Autospeichern über `latestSaver.ts` überschreibt nie einen neueren Stand mit einem älteren.
 - `aiLearningSummary.ts` verarbeitet nur vollständig geladene Inhalte des gewählten Stapelbaums, je Inhalt eine Einheit. `aiLearningSummaryContract.ts` ist die einzige Quelle des Prompts und trennt Anweisung, Einstellungen und nicht vertrauenswürdiges Material.
 - Die App setzt die Antwort zu semantischem HTML zusammen; `mindMapFromSummary` liest genau dieses HTML. Eine Signatur des erzeugten Baums erlaubt, ihn später nur unbearbeitet zu ersetzen.
+
+## Pflege dieser Datei
+
+Hinein gehört:
+
+- **Eigentümer:** welches Modul welchen Zustand, welche Regel oder welche Grenze besitzt.
+- **Invarianten,** die über Modulgrenzen hinweg gelten.
+- **Öffentliche Schnittstellen:** Routen, RPCs, Tabellen, Buckets, Speicher- und Datenbanknamen, Outbox-Arten und persistierte Schlüssel.
+- **Gründe,** die der Code nicht zeigt; Abwägungen zwischen Alternativen gehören in ein ADR.
+
+Nicht hinein gehört:
+
+- Funktions- und Exportlisten, Algorithmen Schritt für Schritt, Aufzählungen von URL-Parametern, Einstellungsbereichen oder Zuständen.
+- Maße, Breakpoints, Tastenkürzel, Messwerte und Etappenkürzel aus der Planung.
+- Was die [Specs](specs.md) fachlich regeln, offene Umbauten ([TODO](todo.md)) und Betriebsabläufe ([Operations](operations.md)).
+
+Probe: Ein Satz gehört nicht hinein, wenn er falsch wird, sobald man eine Funktion umbenennt oder umbaut, ohne dass sich ein Vertrag ändert.
+
+Form: Stichpunkte oder Tabellenzeilen, je ein Gedanke.

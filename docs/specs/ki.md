@@ -1,0 +1,78 @@
+## 6. KI-Funktionen
+
+### Anbindung und Datenschutz
+
+```schaubild
+Titel: Weg jeder KI-Anfrage
+Folge:
+App im Browser | Auftrag oder Varianten-Vorausschau mit bereinigtem Text
+-> nur angemeldet
+Eigene Server-Route | prüft Anmeldung, Herkunft und Größe; hält den Schlüssel
+-> ohne Speicherung, ohne Training
+[primär] Modell über OpenRouter | ein festes Modell, eine strukturierte Antwort
+-> Antwort
+Prüfung | Struktur und Grenzen werden validiert
+-> nur wenn gültig
+[erfolg] Ergebnis in der App | Antwort, Variante oder Entwurf
+```
+
+- KI-Anfragen laufen ausschließlich über die freigegebenen Server-Routen ([ADR-011](../decisions.md#adr-011--schmale-ki-routen-über-openrouter)). Der Browser spricht nie direkt mit dem Anbieter; der Schlüssel liegt nur auf dem Server.
+- Jede Funktion nutzt ein serverseitig festgelegtes, bezahltes Modell über OpenRouter, das Texte weder speichern noch damit trainieren darf; welches, nennt [`architecture.md`](../architecture.md#api-vertrag).
+- An die KI geht nur der bereinigte Text, den die jeweilige Funktion braucht: nie Medien, Tags, Kennungen oder Lerndaten.
+- Die KI antwortet in einer vorgegebenen Struktur. Eine Antwort, die die Struktur oder ihre Grenzen verletzt, wird verworfen statt angezeigt.
+- KI läuft nur auf ausdrückliche Aktion, außer der vorausschauenden Variante. Jede Anfrage hat eine feste Frist; Fehler ändern nichts und werden nicht automatisch wiederholt.
+- Die Kosten begrenzt das Limit des Schlüssels; jede Anfrage wird mit ihren Kosten protokolliert, ohne Inhalte.
+- Prompt, Antwortstruktur oder Modell ändern sich nur mit gemessenem Nachweis ([ADR-049](../decisions.md#adr-049--ki-änderungen-nur-mit-eval-nachweis); Stand unter [KI-Eval](../ai-eval.md)).
+- **Bewusst nicht:** Modellwahl durch Nutzer, Ersatzmodelle ohne Speicherverbot, Serverwarteschlange, gespeicherte Chatverläufe. Ein Kontingent je Nutzer ist Voraussetzung, bevor KI-Funktionen externen Nutzern offenstehen.
+
+### Überblick der KI-Funktionen
+
+| Funktion | Auslöser | Geht an die KI | Kommt zurück | Was daraus wird |
+| --- | --- | --- | --- | --- |
+| [KI hilft](#ki-hilft) | Frage zur aufgedeckten Karte | Text der Karte wie abgefragt, Hinweis-, Zusatz- und Notizfelder, die Frage, bis zu sechs frühere Antworten | eine Antwort als reiner Text | flüchtiger Verlauf, der mit der Karte endet |
+| [Kartenvariante](#kartenvarianten-erzeugen) | Aktion an einer Karte oder für einen Stapel | Frage und Antwort, Lückentext oder Frage und Optionen der Karte, Fragen ihrer vorhandenen Varianten | eine Umformulierung oder die Meldung „nicht umformulierbar“ | Variante an der Karte, falls neu und Karte unverändert |
+| [Zusammenfassung](#ki-zusammenfassung) | Erstellen einer Fassung | lesbare Inhalte des Stapels, optional eine Quelle, die Wünsche als getrennter Auftrag | Abschnitte, Stichpunkte, Belege, Querbezüge | ungespeicherter Entwurf; den Text baut die App |
+| [Karten aus einer Quelle](erstellen-import.md#automatisch-aus-einer-quelle) | Erstellen mit einer Quelle oder eines [Quiz](lernmaterialien.md#quiz) | Auftrag als getrennte Daten, je Anfrage ein Abschnitt der Quelle mit Stellen oder Lerninhalte zur Auswahl | belegte Lerninhalte, Auswahl oder belegte Kartenvorschläge mit Hinweisen | ungespeicherte Vorschläge; Karten erst nach Übernahme |
+
+### KI hilft
+
+Eine Lernhilfe zu genau der aufgedeckten Karte oder einer [Quizfrage](lernmaterialien.md#quiz).
+
+- Angeboten werden Erklären, ein Beispiel und eine eigene Frage.
+- Die KI sieht die Karte so, wie sie abgefragt wurde: Bei Lückentext ist nur die eigene Lücke verdeckt, bei Auswahlfragen sind richtige und falsche Optionen benannt. Das Quellenfeld bleibt auf dem Gerät.
+- Der Verlauf bleibt nur, solange die Karte offen ist, und wird nie gespeichert; ein Kartenwechsel bricht eine laufende Anfrage ab.
+- Bildverdeckungen und Karten ohne lesbaren Text bekommen keine Lernhilfe.
+- **Bewusst nicht:** Chat ohne Kartenbezug, Bilder.
+
+### Kartenvarianten erzeugen
+
+Eine Variante fragt denselben Inhalt mit anderer Formulierung ab.
+
+- Varianten gibt es für Frage–Antwort-, Lückentext- und Auswahlkarten; Bildverdeckungen und Karten ohne Fragetext erhalten keine.
+- Die KI erhält den Text der Karte in begrenzter Länge und die Fragen vorhandener Varianten, damit die neue sich unterscheidet. Sie soll die Frage möglichst anders beginnen; das ist eine Anweisung, keine Prüfung.
+- Bei diesen Kartenformen prüft CoRe, dass gleich bleibt, was abgefragt wird; eine Variante, die das verletzt, wird abgewiesen, auch nach eigener Bearbeitung:
+- **Lückentext:** dieselbe Lückengruppe mit derselben Lösung; andere Lücken stehen als Text, die Lösung nie im übrigen Text.
+- **Eingetippte Antwort:** Die Antwort bleibt zeichengleich, und auch die Variante wird eingetippt.
+- **Auswahl:** dieselben Optionen, jede gleich richtig oder falsch, ohne gewonnene oder verlorene Verneinung; die Variante hat eine eigene feste Reihenfolge, bearbeitbar ist nur die Frage. Karten mit zu langem Text, weniger als zwei oder mehr als zehn Optionen erhalten keine Varianten.
+- Ergibt eine Karte keinen erkennbaren Sinn oder braucht sie privaten Kontext, meldet die KI sie als nicht umformulierbar, statt eine Deutung zu erfinden. Das oder drei abgewiesene Ergebnisse in Folge sperren die Karte für Stapelläufe und Vorausschau, bis ihr Inhalt sich ändert oder ein eigener Versuch gelingt.
+- Eine Karte erhält Varianten bis zur Höchstzahl aktiver Varianten ihres Stapels. Gespeichert wird nur, wenn sie während der Anfrage unverändert blieb und die Formulierung neu ist.
+- **Vorausschauend:** Fehlt einer reifen Karte die nächste Variante, entsteht sie im geöffneten Tab ohne eigene Aktion ([ADR-011](../decisions.md#adr-011--schmale-ki-routen-über-openrouter)): für die nächsten zehn Karten der Sitzung und nach jeder Antwort. Je Karte läuft im Tab höchstens eine Anfrage; vor dem Speichern prüft CoRe erneut, ob sie noch fehlt. Lernen wartet nie auf die KI; eine gezeigte Frage bleibt bis zur Antwort.
+- **Für einen Stapel:** Eine Erzeugung gibt nacheinander bis zu 50 Karten des Stapelbaums mit CoRe-Modus und ohne aktive Variante je eine und speichert jede sofort; ein weiterer Start nimmt die nächsten. Die Stapeleinstellungen nennen, wie viele noch auf eine warten.
+- Die Stapelerzeugung läuft im offenen Tab, höchstens eine zugleich, mit Fortschritt. Abbrechen behält Erzeugtes; ein Fehler, der jede Karte träfe, hält den Lauf mit Grund an. Nicht umformulierbare und gescheiterte Karten zählt das Ergebnis getrennt; gesperrte zeigt die Kartenverwaltung.
+- Varianten aus einer älteren Fassung der Erzeugung lassen sich nach Rückfrage ersetzen und ihre Sperren erneut versuchen; Karten und Lernstand bleiben.
+
+### KI-Zusammenfassung
+
+Aus den Karten eines Stapels entsteht eine gegliederte, belegte Fassung zum Lesen.
+
+- **Material:** die Karten des Stapels, auf Wunsch samt Unterstapeln, und optional eine angehängte Quelle (PDF, Text, Markdown, CSV, TSV). Die Quelle kann die Karten ergänzen oder ersetzen und wird nicht gespeichert.
+- Jeder Inhalt geht genau einmal ein, gleich wie viele Karten er hat; Varianten zählen nicht. Bei Auswahlkarten sind richtige und falsche Optionen unterschieden.
+- Das Material wird vor der Anfrage vollständig geladen. Ist es größer als die Obergrenze (3.000 Inhalte oder 400.000 Zeichen), wird die Erstellung sichtbar abgewiesen, nie still gekürzt.
+- **Wünsche:** Länge, Darstellung, Lernziel, Fokus, Beispiele, sichtbare Verweise (vorab aus). Die Länge (etwa 1–2, 3–5 oder 6–10 Min. Lesezeit) setzt auch den Detailgrad. Die Wünsche sind ein eigener Auftrag; Fokus und Material überschreiben die Anweisungen nicht.
+- **Materialtreue:** Die KI darf nur wiedergeben, was im Material steht. Definitionen, Zahlen, Einheiten, Formeln, Verneinungen, Bedingungen und Ausnahmen bleiben; Widersprüche nennt sie mit beiden Fundstellen, Lücken als Hinweis. Bei knapper Länge gehen Fokus und zentrale Konzepte vor; wenig Material wird nicht aufgefüllt.
+- **Antwort:** Hauptabschnitte mit höchstens einer Ebene Unterabschnitten, darin Absätze und Stichpunkte aus Stichwort und Aussage, je Abschnitt Verweise auf das Material und optional belegte Querbezüge.
+- Den Text baut die App aus dieser Struktur. Kartenverweise führen zu vorhandenen Karten, Quellverweise nennen Datei und Seite. Abgewiesen werden unbekannte Verweise, leere Hauptabschnitte und abgeschnittene Antworten; leere Unterabschnitte und unbelegte Querbezüge entfallen.
+- Das Ergebnis öffnet als ungespeicherter Entwurf unter dem Stapelnamen; Modell, Promptfassung und Erstellungszeit bleiben an der gespeicherten Fassung.
+- Abbrechen beendet die Anfrage, eine verspätete Antwort verfällt. Ein Fehler erhält den Auftrag.
+- Bilder, Ton und gescannte Seiten ohne Text werden nicht ausgewertet; was ausgelassen wurde, steht im Ergebnis.
+- **Grenze:** Der Prompt allein garantiert keine Faktentreue; deshalb die Belege. Ausgabesprache ist Deutsch.

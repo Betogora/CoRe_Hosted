@@ -1,0 +1,92 @@
+## 2. Begriffe und Kartenmodell
+
+### Begriffe
+
+Abweichende Code- und Tabellennamen erklärt [`architecture.md`](../architecture.md#inhalte-und-karten).
+
+| Begriff | Bedeutung |
+| --- | --- |
+| Stapel (Deck) | Hierarchisch geordnete Sammlung von Karten mit eigenen Lernoptionen |
+| Inhalt (Note) | Einmal gespeicherte Felder mit Rollen, Tags, Medien und Markierung; erzeugt eine oder mehrere Karten |
+| Karte (Card) | Eigenständig planbare Abfrage eines Inhalts mit Stapel, eigenem Lernstand, Flagge und Aussetzung |
+| Variante | KI-Umformulierung einer Karte ohne eigenen Lernstand oder Termin |
+| CoRe-Modus | Stapeleinstellung `An` oder `Aus` für Content Repetition |
+| Lernstand (Review State) | Persönlicher Planungszustand einer Karte: Phase, Termin, Gedächtniswerte |
+| Bewertungsereignis (Review Event) | Unveränderlicher Eintrag einer Bewertung oder einer manuellen Aktion am Lernstand |
+| Haltbarkeit | Tage, bis die Erinnerung an eine Karte auf 90 % fällt; folgt dem Gedächtnis, nicht der Zielerinnerung |
+| Reife | Aus dem Lernstand abgeleitete Stufe `Neu`, `Lernen`, `Jung` oder `Reif`; nie gesammelt oder gezählt |
+| Tag | Schlagwort eines Inhalts im Anki-Format; `::` bildet die Hierarchie |
+| Flagge | Farbige Kennzeichnung einer Karte (1–7 wie in Anki), auf Wunsch mit eigenem Namen |
+| Lernbremse | Zustand einer wiederholt vergessenen Karte (Anki „Leech“); getrennt von der Aussetzung |
+| Aussetzen | Karte pausieren, bis sie reaktiviert wird; der Lernstand bleibt unverändert |
+| Zurückstellen | Karte bis zum nächsten Lerntag aus der Runde nehmen |
+
+### Inhalt, Karte und Variante
+
+Ein Inhalt wird einmal gespeichert; planbar sind seine Karten ([ADR-032](../decisions.md#adr-032--inhaltsmodell-note-und-card)).
+
+```schaubild
+Titel: Ein Inhalt, mehrere Karten, ein Lernstand je Karte
+Folge:
+Inhalt | Felder mit Rollen, Tags, Medien, Markierung
+-> erzeugt eine oder mehrere
+Karte | eine Abfrage: Richtung, Lücke oder Maske; dazu Stapel, Flagge, Aussetzung
+-> besitzt genau einen
+[erfolg] Lernstand | Phase, Termin, Haltbarkeit; aus dem Bewertungsverlauf berechnet
+Pfeil: bei eingeschaltetem CoRe-Modus zusätzlich
+Folge:
+Karte
+-> hat keine bis mehrere
+[primär] Variante | andere Formulierung von Frage und Antwort
+-> teilt
+[erfolg] Lernstand der Karte | eine Antwort auf die Variante zählt wie eine Antwort auf die Karte
+```
+
+- Der Inhalt besitzt Felder, Tags, Medien und Markierung genau einmal; jede Karte besitzt Stapel, Abfrage, Status, Lernstand und Varianten.
+- Medien sind optionaler Teil eines Inhalts, kein eigener Kartentyp. Die Karte speichert nur Verweise; die Dateien liegen im Medienspeicher des Kontos.
+- Gespeichert werden Felder, nie die fertig dargestellte Karte.
+- **Bewusst nicht:** Quelldokumente, Inhaltsversionen, ein CoRe-eigenes Export- oder Importformat.
+
+### Inhaltsformen
+
+- **Frage–Antwort:** optional mit Rückrichtung; dann entstehen zwei unabhängige Karten mit eigenem Lernstand.
+- **Lückentext:** Jede Lückengruppe ist eine eigene Karte.
+- **Auswahl:** Single Choice (genau eine richtige von mindestens zwei Optionen), Multiple Choice (mindestens eine richtige; alle dürfen richtig sein) und Kprim (beliebig viele Aussagen, jede richtig oder falsch; nur aus Anki-Importen). Ein Inhalt ergibt genau eine Karte, nicht mit Lücken oder Rückrichtung kombinierbar.
+- **Bildverdeckung:** Jede Maskengruppe ist eine eigene Karte ([Bildverdeckung](erstellen-import.md#bildverdeckung)).
+- **Antwort eintippen:** Baustein für Frage–Antwort; die Eingabe wird zeichengenau wie in Anki verglichen und selbst bewertet.
+- **Zusätzliche Felder** tragen eine Rolle: `Zusatzfrage` (Teil der Frage, in Rückrichtung Teil der Antwort), `Hinweis` (vor der Antwort aufdeckbar), `Zusatz` und `Quelle` (erst nach der Antwort), `Notiz` (nur im Editor).
+- Felder sind formatierter Text, der vor Speicherung und Darstellung bereinigt wird.
+
+### Kartendarstellung
+
+- Review, Vorschau, Editor und Importvorschau zeigen dieselbe Karte gleich, im CoRe-Design.
+- Beim Aufdecken bleibt die Frage stehen; die Antwort folgt und wiederholt die Frage nicht.
+- Single Choice deckt mit der Auswahl auf, Multiple Choice und Kprim erst nach ausdrücklicher Prüfung.
+- **Ausnahme Originallayout** ([ADR-047](../decisions.md#adr-047--originallayout-importierter-karten)): Generisch übersetzte Importe, deren Notiztyp eigenes CSS ohne Script mitbringt, erscheinen ohne Schalter im Layout ihres Autors, mit CoRe-Bedienung. Bei leerer Vorderseite gilt das CoRe-Design mit Hinweis.
+- Formeln werden gesetzt; bei Fehlern bleibt der Quelltext sichtbar.
+- Skripte aus Karten werden nie ausgeführt.
+
+### Tags
+
+- Tags werden genau wie in Anki gespeichert und erst in der Oberfläche vereinfacht ([ADR-045](../decisions.md#adr-045--tags-flaggen-und-lernbremse-ankitreu-speichern)); ein späterer Export bleibt verlustfrei möglich.
+- Tags, die sich nur in Groß- und Kleinschreibung unterscheiden, sind ein Tag; die zuerst gespeicherte Schreibweise gilt.
+- Eine Tag-Änderung ist keine Inhaltsänderung: Sie wirkt sofort und hält spätere Import-Updates der Felder nicht auf.
+- Ein importierter Inhalt merkt sich die Tags seines letzten Imports getrennt von den eigenen.
+- Ein Reimport führt Tags zusammen: Lokale Ergänzungen und Entfernungen bleiben, im Paket neue kommen dazu, entfallene gehen.
+
+### Flaggen, Markierung und Lernbremse
+
+- Flaggen sind die sieben Anki-Farben je Karte; eigene Namen gelten kontoweit. Anki-Flaggen werden übernommen, Flaggennamen nicht, weil das Paket sie nicht enthält.
+- Die Markierung gehört zum Inhalt (Anki-Tag `marked`), die Lernbremse zur Karte (Anki-Tag `leech`); beide erscheinen danach nicht mehr als Tag.
+- Die Lernbremse kennzeichnet eine Karte, wenn ein `Nochmal` in der Wiederholung die kontoweite Fehlerschwelle (Standard 8) erreicht, danach je halbe Schwelle, nie rückwirkend. Sie setzt nie aus und lässt sich zurücksetzen.
+
+### Stapel
+
+- Stapel sind privat.
+- Stapel bilden eine Hierarchie ohne Tiefenlimit ([ADR-041](../decisions.md#adr-041--stapelhierarchie-und-stapelsammlung)); ein Elternstapel fasst alle Unterstapel zusammen. Standard ist je Ebene alphabetisch wie in Anki.
+- Jeder Stapel trägt eigene Lernoptionen. Ein neuer Stapel erhält den Standard als eigene Werte.
+- Verschieben macht einen Stapel samt Unterbaum zum direkten Unterstapel des Ziels oder zum Hauptstapel. Ausgeschlossen sind nur der Stapel selbst und seine Nachfahren. Importherkunft und Tags bleiben.
+- Das Löschen eines Stapelbaums ist endgültig, auch gegen späteren Sync, und nennt vorher Unterstapel und Kartenzahl.
+- Je Stapel zeigen `Heute` und `Lernen` die Tageszahlen `Neu`, `Offen` und `Fällig` nach [Tagesrunde und Limits](lernen.md#tagesrunde-und-limits); Elternstapel zählen ihren Teilbaum. `Lernen` sortiert auch danach oder Z–A, je Ebene, bei Gleichstand alphabetisch.
+- Ein geöffneter Stapel bündelt Unterstapel, die Karten des ganzen Teilbaums, Zusammenfassungen, Mindmap und Quizze; gelernt wird aus den Unterstapeln.
+- Jede Stapelwahl zeigt den vollständigen Pfad, damit gleichnamige Unterstapel unterscheidbar bleiben.

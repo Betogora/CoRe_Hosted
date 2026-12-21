@@ -9673,12 +9673,13 @@ html { scroll-behavior: smooth; }
 /* The preview harness has no jump links; smooth scrolling would only delay its pointer interactions. */
 html:has(.catalog-preview) { scroll-behavior: auto; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-</style></head><body><div class="docs-frame"><aside class="docs-sidebar"><nav class="docs-panel docs-pages" aria-label="Doku-Seiten"><div class="docs-panel-head"><a class="docs-brand" href="index.html">CoRe <span>Docs</span></a><button type="button" id="docs-theme" aria-label="Dark Mode einschalten" style="color:var(--core-text)" class="core-action-ghost min-w-button p-2 size-button shrink-0 rounded-control"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button></div><div class="docs-panel-links"><a href="index.html">Docs</a><a href="specs.html">Specs</a><a href="journeys.html">Journeys</a><a href="ui-elements.html">UI-Elements</a><a href="card-types.html">Kartenbausteine</a><a href="ai-eval.html" aria-current="page">KI-Eval</a></div></nav><div class="docs-panel docs-search-panel" role="search"><label class="catalog-search"><span class="catalog-search-label">KI-Eval durchsuchen</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input id="docs-search" type="search" placeholder="Anfragetyp, Kriterium …" autocomplete="off"></label><p id="docs-search-count" class="docs-count" role="status"></p></div><nav class="docs-panel docs-toc" aria-label="Inhalt"><strong>Inhalt</strong><div id="docs-toc" class="docs-panel-links"></div></nav></aside><main class="docs-main"><article id="ai-eval--document" class="docs-document"><p class="docs-source">Verbindliche Quellen: <a href="ai-eval.md">ai-eval.md</a> und <a href="../fixtures/ai-eval/ledger.json">fixtures/ai-eval/ledger.json</a></p><h1 id="ai-eval--ki-eval" class="core-heading-1" tabindex="-1">KI-Eval <a class="docs-anchor" href="#ai-eval--ki-eval" aria-label="Link zu KI-Eval">#</a></h1>
+</style></head><body><div class="docs-frame"><aside class="docs-sidebar"><nav class="docs-panel docs-pages" aria-label="Doku-Seiten"><div class="docs-panel-head"><a class="docs-brand" href="index.html">CoRe <span>Docs</span></a><button type="button" id="docs-theme" aria-label="Dark Mode einschalten" style="color:var(--core-text)" class="core-action-ghost min-w-button p-2 size-button shrink-0 rounded-control"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button></div><div class="docs-panel-links"><a href="index.html">Docs</a><a href="specs.html">Specs</a><a href="journeys.html">Journeys</a><a href="ui-elements.html">UI-Elements</a><a href="card-types.html">Kartenbausteine</a><a href="ai-eval.html" aria-current="page">KI-Eval</a><a href="reference.html">Referenz</a></div></nav><div class="docs-panel docs-search-panel" role="search"><label class="catalog-search"><span class="catalog-search-label">KI-Eval durchsuchen</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input id="docs-search" type="search" placeholder="Anfragetyp, Kriterium …" autocomplete="off"></label><p id="docs-search-count" class="docs-count" role="status"></p></div><nav class="docs-panel docs-toc" aria-label="Inhalt"><strong>Inhalt</strong><div id="docs-toc" class="docs-panel-links"></div></nav></aside><main class="docs-main"><article id="ai-eval--document" class="docs-document"><p class="docs-source">Verbindliche Quellen: <a href="ai-eval.md">ai-eval.md</a> und <a href="../fixtures/ai-eval/ledger.json">fixtures/ai-eval/ledger.json</a></p><h1 id="ai-eval--ki-eval" class="core-heading-1" tabindex="-1">KI-Eval <a class="docs-anchor" href="#ai-eval--ki-eval" aria-label="Link zu KI-Eval">#</a></h1>
 <p>Stand der per Hillclimb gemessenen KI-Prompts. Grundsätze stehen in
-<a href="decisions.md#adr-049--ki-%C3%A4nderungen-nur-mit-eval-nachweis">ADR-049</a>, offene
-Arbeit unter <a href="todo.md#laufender-ki-hillclimb">Laufender KI-Hillclimb</a>. Bestand, Verlauf und
+<a href="reference.html#decisions--adr-049--ki-%C3%A4nderungen-nur-mit-eval-nachweis">ADR-049</a>, offene
+Arbeit unter <a href="index.html#todo--laufender-ki-hillclimb">Laufender KI-Hillclimb</a>. Bestand, Verlauf und
 Bilanz entstehen beim Erzeugen aus dem Ledger; die Prompttexte stehen nur im
 Code.</p>
+<p><strong>Datenschutz:</strong> Die drei gemischten Dev-Läufe unter <code>output/ai-eval</code> für Basic, Cloze und Hilfe enthalten lokale Anki-Daten. Niemals an einen externen Richter geben.</p>
 <h2 id="ai-eval--bestand" class="core-heading-2" tabindex="-1">Bestand <a class="docs-anchor" href="#ai-eval--bestand" aria-label="Link zu Bestand">#</a></h2>
 <p>Eine Zeile je Anfragetyp: der Prompt im Code und der beste gemessene Stand am
 Entscheidungsteil, dazu die Messung am Rückhalt mit derselben Promptversion.
@@ -9796,6 +9797,7 @@ Agenten steht im Skill <a href="../.agents/skills/ai-eval/SKILL.md"><code>ai-eva
 <td>nach <code>score</code>, nur bei einem Richtereintrag je Antwort und nicht bei Sammelprüfungen: je zwei weitere Antworten für Kandidat und Bestand auf den Fällen, die kippen (Wiederholungen uneins oder anders als der Bestand); danach erneut <code>table</code>, Richter und <code>score</code></td>
 </tr>
 </tbody></table>
+<h3 id="ai-eval--erzeugung-und-kandidaten" class="core-heading-3" tabindex="-1">Erzeugung und Kandidaten <a class="docs-anchor" href="#ai-eval--erzeugung-und-kandidaten" aria-label="Link zu Erzeugung und Kandidaten">#</a></h3>
 <ul>
 <li>Jede Anfrage endet als angenommene Antwort, als Ablehnung des Falls durch das
 Modell (bei Varianten „nicht umformulierbar“), als von der Route verworfene
@@ -9827,6 +9829,9 @@ der Verarbeitung und repräsentative Folgeanfragen für alle Abschnitte.
 Ändert sich die Steuerung, muss die Verarbeitungsversion steigen.
 Die Gesamtzeit umfasst parallele Aufrufe nur einmal. <code>provider_ms</code>
 summiert dagegen die Einzelzeiten.</li>
+</ul>
+<h3 id="ai-eval--richter-und-vergleich" class="core-heading-3" tabindex="-1">Richter und Vergleich <a class="docs-anchor" href="#ai-eval--richter-und-vergleich" aria-label="Link zu Richter und Vergleich">#</a></h3>
+<ul>
 <li>Ein Block hat höchstens 25 Einträge und etwa 48.000 Zeichen, je Block urteilt
 ein frischer Richter. Ab zwei Blöcken steht ein Zehntel der Einträge
 (mindestens zehn) ein zweites Mal in einem anderen Block, zusätzlich zu
@@ -9840,13 +9845,20 @@ Urteilscache <code>&lt;typ&gt;/judge-cache.json</code>; dieselbe Ausgabe bekommt
 Läufen dasselbe Urteil ohne Richter. Ein anderer Richterauftrag oder Bogen
 ändert den Fingerabdruck des Richters, und die Reihe beginnt mit einer neuen
 Baseline aus den vorhandenen Antworten.</li>
+</ul>
+<h3 id="ai-eval--übernahmeentscheidung" class="core-heading-3" tabindex="-1">Übernahmeentscheidung <a class="docs-anchor" href="#ai-eval--übernahmeentscheidung" aria-label="Link zu Übernahmeentscheidung">#</a></h3>
+<ul>
 <li><code>score</code> entscheidet eine Runde selbst: übernommen, wenn der gepaarte Abstand
 zum Bestand in mindestens 90 % der Bootstrap-Stichproben positiv ist (mit
 <code>--simplify</code> für Kürzungen: in weniger als 90 % negativ) und kein kritisches
 Kriterium, ebenso gepaart, in mindestens 90 % der Stichproben schlechter ist.
 Ein einzelner Fehler in einem kritischen Kriterium kippt die Entscheidung so
-nicht; ob die absolute Schwelle hält, zeigt der Rückhalt. Für Modellwechsel gilt zusätzlich die Regel zur Nichtunterlegenheit
-aus ADR-049: Ein Mindestwert aus „Ziele und Grenzen“ hält den Wechsel nur
+nicht; ob die absolute Schwelle hält, zeigt der Rückhalt. Ein Modellwechsel kann auch über Nichtunterlegenheit bestehen.
+Alle Fälle müssen gepaart vorliegen. In mindestens 90 % der Stichproben
+beträgt der Verlust höchstens zwei Prozentpunkte. Alle kritischen Kriterien
+müssen belegt sein und die obige Prüfung bestehen. Kosten pro Erfolg oder
+Laufzeit p90 sinken um mindestens 25 %, der andere Wert steigt höchstens
+10 %. Ein Mindestwert aus „Ziele und Grenzen“ hält den Wechsel nur
 auf, wenn der Bestand ihn erfüllt; Zielwerte und Q7 sind keine Hürde. Das
 Ledger vermerkt einen so übernommenen Wechsel. Die Laufzeit mehrstufiger
 Aufträge zählt Wartezeit vor Wiederholungen nicht mit. Ohne vollständige Kostendaten gibt es keinen Nachweis des
@@ -9884,6 +9896,7 @@ verhindert den Eintrag, und seine Urteile kommen nicht in den Cache.</li>
 <li><code>generate --dry</code> erzeugt nachgebildete Antworten ohne Schlüssel und Kosten;
 ein Trockenlauf kommt nie ins Ledger.</li>
 </ul>
+<h3 id="ai-eval--kosten-und-latenz" class="core-heading-3" tabindex="-1">Kosten und Latenz <a class="docs-anchor" href="#ai-eval--kosten-und-latenz" aria-label="Link zu Kosten und Latenz">#</a></h3>
 <p>Richtwerte für Kosten und Latenz sind eine Größenordnung, keine Grenze. Ein
 Kandidat darüber braucht eine bewusste Entscheidung, bevor er in die Route
 kommt; ein Modellwechsel bleibt immer eine eigene Entscheidung.</p>
@@ -9935,6 +9948,7 @@ kommt; ein Modellwechsel bleibt immer eine eigene Entscheidung.</p>
 </tbody></table>
 <p>Eine Kalibrierung ist nicht vorgesehen, aber möglich: <code>calibration-table &lt;typ&gt;</code>, dann die Richter, dann <code>calibration-score &lt;typ&gt; --judge &lt;modell&gt;</code>.
 Handurteile mit <code>control: true</code> laufen als Kontrolleinträge in jedem Lauf mit.</p>
+<h3 id="ai-eval--entscheidungsboard" class="core-heading-3" tabindex="-1">Entscheidungsboard <a class="docs-anchor" href="#ai-eval--entscheidungsboard" aria-label="Link zu Entscheidungsboard">#</a></h3>
 <p>Menschliche Urteile sammelt das Entscheidungsboard, für Anfragetypen mit einem
 Richtereintrag je Antwort (Varianten, KI hilft). <code>board &lt;name&gt; --runs &lt;typ&gt;/&lt;lauf&gt;,…</code> zieht aus Läufen auf dem Trainingsteil je Lauf bis zu
 <code>--count</code> Fälle (Vorgabe 24) reihum über die Kategorien, ohne
@@ -9943,7 +9957,7 @@ Ablehnungsfälle, und schreibt eine Seite, auf der jede Ausgabe „Gut“,
 Kommentar je Fall. <code>board-score &lt;name&gt; --file &lt;ergebnis.json&gt;</code> schreibt
 <code>auswertung.md</code>: Urteile, Tags und, wenn der Trainingslauf bewertet ist, das
 Eval-Ergebnis je Ausgabe, dazu den Auftrag, daraus Fehlerbilder,
-Produktwünsche und höchstens zwei Kandidaten je Anfragetyp abzuleiten. Das Board entscheidet
+Produktwünsche und höchstens zwei Kandidaten je Anfragetyp abzuleiten. Produktwünsche gehen zur Entscheidung an den Nutzer. Promptkandidaten benötigen mehr als 5 % der bewerteten Ausgaben und mindestens zwei Fälle. Das Board entscheidet
 nichts; seine Kandidaten werden wie jede Runde am Entscheidungsteil gemessen.</p>
 <h2 id="ai-eval--ablage" class="core-heading-2" tabindex="-1">Ablage <a class="docs-anchor" href="#ai-eval--ablage" aria-label="Link zu Ablage">#</a></h2>
 <table>

@@ -181,6 +181,8 @@ zusätzliche SQL-Verifikation.
 
 ### Migrationen und Pre-Release-Reset
 
+Produktivdaten erst nach App-Deployment und Prüfung der Projekt-Ref löschen.
+
 `20261030103636_kartenmodell_baseline.sql` ist die einzige Baseline; spätere
 Migrationen in `supabase/migrations/` bauen darauf auf und bleiben nach dem
 Anwenden unverändert. Es gibt keine Upgrade- oder Backfillkette (ADR-034).

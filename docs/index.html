@@ -9673,51 +9673,70 @@ html { scroll-behavior: smooth; }
 /* The preview harness has no jump links; smooth scrolling would only delay its pointer interactions. */
 html:has(.catalog-preview) { scroll-behavior: auto; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-</style></head><body><div class="docs-frame"><aside class="docs-sidebar"><nav class="docs-panel docs-pages" aria-label="Doku-Seiten"><div class="docs-panel-head"><a class="docs-brand" href="index.html">CoRe <span>Docs</span></a><button type="button" id="docs-theme" aria-label="Dark Mode einschalten" style="color:var(--core-text)" class="core-action-ghost min-w-button p-2 size-button shrink-0 rounded-control"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button></div><div class="docs-panel-links"><a href="index.html" aria-current="page">Docs</a><a href="specs.html">Specs</a><a href="journeys.html">Journeys</a><a href="ui-elements.html">UI-Elements</a><a href="card-types.html">Kartenbausteine</a><a href="ai-eval.html">KI-Eval</a></div></nav><div class="docs-panel docs-search-panel" role="search"><label class="catalog-search"><span class="catalog-search-label">Docs durchsuchen</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input id="docs-search" type="search" placeholder="Abschnitt, Begriff …" autocomplete="off"></label><p id="docs-search-count" class="docs-count" role="status"></p></div><nav class="docs-panel docs-toc" aria-label="Inhalt"><strong>Inhalt</strong><div id="docs-toc" class="docs-panel-links"></div></nav></aside><main class="docs-main"><article id="readme--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="README.md">README.md</a></p><h1 id="readme--docs" class="core-heading-1" tabindex="-1">Docs <a class="docs-anchor" href="#readme--docs" aria-label="Link zu Docs">#</a></h1>
-<h2 id="readme--leseseiten" class="core-heading-2" tabindex="-1">Leseseiten <a class="docs-anchor" href="#readme--leseseiten" aria-label="Link zu Leseseiten">#</a></h2>
+</style></head><body><div class="docs-frame"><aside class="docs-sidebar"><nav class="docs-panel docs-pages" aria-label="Doku-Seiten"><div class="docs-panel-head"><a class="docs-brand" href="index.html">CoRe <span>Docs</span></a><button type="button" id="docs-theme" aria-label="Dark Mode einschalten" style="color:var(--core-text)" class="core-action-ghost min-w-button p-2 size-button shrink-0 rounded-control"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button></div><div class="docs-panel-links"><a href="index.html" aria-current="page">Docs</a><a href="specs.html">Specs</a><a href="journeys.html">Journeys</a><a href="ui-elements.html">UI-Elements</a><a href="card-types.html">Kartenbausteine</a><a href="ai-eval.html">KI-Eval</a><a href="reference.html">Referenz</a></div></nav><div class="docs-panel docs-search-panel" role="search"><label class="catalog-search"><span class="catalog-search-label">Docs durchsuchen</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input id="docs-search" type="search" placeholder="Abschnitt, Begriff …" autocomplete="off"></label><p id="docs-search-count" class="docs-count" role="status"></p></div><nav class="docs-panel docs-toc" aria-label="Inhalt"><strong>Inhalt</strong><div id="docs-toc" class="docs-panel-links"></div></nav></aside><main class="docs-main"><article id="status--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="status.md">status.md</a></p><h1 id="status--produktstand" class="core-heading-1" tabindex="-1">Produktstand <a class="docs-anchor" href="#status--produktstand" aria-label="Link zu Produktstand">#</a></h1>
+<p>CoRe ist als Web-App für das Lernen mit eigenen Stapeln nutzbar. Die Freigabe für externe Nutzer steht aus.</p>
+<h2 id="status--was-funktioniert" class="core-heading-2" tabindex="-1">Was funktioniert <a class="docs-anchor" href="#status--was-funktioniert" aria-label="Link zu Was funktioniert">#</a></h2>
+<ul>
+<li>Konto, Tagesübersicht, manuelle Erstellung, Bildverdeckung, Anki- und Textimport, Kartenverwaltung und Lernen mit FSRS-7.</li>
+<li>Prüfungsplanung, Statistik, Simulator, KI-Varianten und Lernhilfe, Quellenkarten, Zusammenfassungen, Mindmaps und Quiz.</li>
+<li>Lokale Replik mit Sync und Offline-Lernen. Die <a href="journeys.html">Kernjourneys</a> zeigen Abläufe und Abnahmebedingungen.</li>
+</ul>
+<h2 id="status--grenzen" class="core-heading-2" tabindex="-1">Grenzen <a class="docs-anchor" href="#status--grenzen" aria-label="Link zu Grenzen">#</a></h2>
+<ul>
+<li><p>APKG bis 2 GiB lokal. Magic Link erscheint nur mit expliziter Freischaltung. Vollständige Kontoauskunft und Löschung fehlen.</p>
+</li>
+<li><p>Bekannte Risiken beim Abgleich betreffen <a href="index.html#todo--sync-nach-importen">Löschkonflikte</a> und <a href="index.html#todo--synchronisation-in-zwei-tabs">paralleles Bearbeiten in zwei Tabs</a>.</p>
+</li>
+<li><p>Die manuelle Produkt-, Geräte- und Betriebsabnahme ist offen. <a href="index.html#todo--jetzt">Prioritäten</a>, <a href="index.html#todo--vor-release">Release</a> und <a href="index.html#todo--entscheidung-erforderlich">Entscheidungen</a> stehen in der Aufgabenliste.</p>
+</li>
+<li><p><a href="ai-eval.html">KI-Qualität</a> und <a href="reference.html#test-portfolio--performance-gates">Leistungsziele</a> getrennt prüfen. Labormessungen ersetzen keine Gerätetests.</p>
+</li>
+<li><p><strong>Bewusst nicht ausgeführt:</strong> Template-JavaScript, Add-on- und Custom-Filter, native LaTeX-Toolchains und nicht browserfähige Codecs bleiben erhalten, laufen aber nicht.</p>
+</li>
+<li><p><strong>Bewusst anders als Anki:</strong> Lücken, die nur in einem Feld außerhalb der Frage stehen, ergeben keine Karte (Anki erzeugt eine mit leerer Vorderseite). <code>{{C1::…}}</code> mit großem C gilt als Lücke, in Anki nicht; gespeicherte Inhalte hängen an dieser Lesart.</p>
+</li>
+<li><p><strong>Begraben:</strong> Stapelzähler zählen zwei noch unbeantwortete Geschwister bis zur ersten Antwort beide (Anki zeigt eines). Ein Gerät mit unvollständigem lokalen Katalog übernimmt Antworten erst mit dem nächsten Bootstrap in die Zähler.</p>
+</li>
+<li><p><strong>Speicher:</strong> Ein vollständiger 10-GB-Medienbestand ist im Browser nicht garantiert; Browser-Eviction bleibt Plattformgrenze. Die native App mit lokaler Vollreplik (ADR-036) ist nicht begonnen.</p>
+</li>
+<li><p><strong>Gerätelokal:</strong> Dashboard-Layout, eigene To-dos sowie Ansicht und Sortierung der Stapelliste liegen pro Konto nur im Browser und synchronisieren nicht.</p>
+</li>
+</ul>
+</article><article id="readme--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="README.md">README.md</a></p><h1 id="readme--core" class="core-heading-1" tabindex="-1">CoRe <a class="docs-anchor" href="#readme--core" aria-label="Link zu CoRe">#</a></h1>
+<h2 id="readme--einstieg" class="core-heading-2" tabindex="-1">Einstieg <a class="docs-anchor" href="#readme--einstieg" aria-label="Link zu Einstieg">#</a></h2>
 <table>
 <thead>
 <tr>
-<th>Seite</th>
-<th>Zeigt</th>
-<th>Erzeugt aus</th>
+<th>Frage</th>
+<th>Direkt zum Thema</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><a href="index.html">Docs</a></td>
-<td>diesen Wegweiser</td>
-<td><code>README.md</code></td>
+<td>Was funktioniert?</td>
+<td><a href="index.html#status--document">Produktstand und Grenzen</a></td>
 </tr>
 <tr>
-<td><a href="specs.html">Specs</a></td>
-<td>je Funktion Absicht, Regeln und Entscheidungen, mit Schaubildern</td>
-<td><code>specs.md</code></td>
+<td>Was steht an?</td>
+<td><a href="index.html#todo--jetzt">Jetzt</a>, <a href="index.html#todo--vor-release">vor Release</a>, <a href="index.html#todo--entscheidung-erforderlich">Entscheidung erforderlich</a>, <a href="index.html#todo--sp%C3%A4ter">später</a></td>
 </tr>
 <tr>
-<td><a href="journeys.html">Journeys</a></td>
-<td>die Kernjourneys mit Zweck, Schrittkette und verlinkter Akzeptanz</td>
-<td>Kapitel „Kernjourneys“ von <code>specs.md</code></td>
+<td>Wie prüfe ich Verhalten?</td>
+<td><a href="journeys.html">Kernjourneys</a>, <a href="specs.html">Specs als Leseseite</a>, <a href="specs.md">Themenindex mit Quelldateien</a></td>
 </tr>
 <tr>
-<td><a href="ui-elements.html">UI-Elements</a></td>
-<td>jede UI-Komponente und jedes Format genau einmal, als echte Komponente</td>
-<td><code>scripts/uiCatalogDemos.tsx</code></td>
+<td>Was sehe ich in der App?</td>
+<td><a href="ui-elements.html">Screens und UI-Bausteine</a>, <a href="card-types.html">Kartenbausteine</a></td>
 </tr>
 <tr>
-<td><a href="card-types.html">Kartenbausteine</a></td>
-<td>alle Renderer-Fälle mit Erstellungsweg</td>
-<td>dieselben Demos und CoRe-Modellhelfer</td>
+<td>Wie ist die Qualität?</td>
+<td><a href="ai-eval.html">KI-Eval</a>, <a href="reference.html#test-portfolio--performance-gates">Performance</a>, <a href="specs.html#specs--beta-abnahme">Abnahme</a></td>
 </tr>
 <tr>
-<td><a href="ai-eval.html">KI-Eval</a></td>
-<td>den besten gemessenen Prompt je Anfragetyp und den Verlauf aller Läufe</td>
-<td><code>ai-eval.md</code>, <code>fixtures/ai-eval/ledger.json</code></td>
+<td>Wo liegt die Verantwortung?</td>
+<td><a href="reference.html">Technische Leseseite</a>, <a href="reference.html#architecture--systembild">Systembild</a>, <a href="reference.html#modules--document">Modulkarte</a>, <a href="reference.html#decisions--document">Entscheidungen</a></td>
 </tr>
 </tbody></table>
-<p>Die Seiten lassen sich direkt öffnen oder über <code>npm run dev</code> unter
-<code>http://127.0.0.1:5190/docs/index.html</code> lesen; sie laden nichts von außen.
-<code>ui-elements.html?preview=&lt;name&gt;</code> öffnet echte Screens mit Beispieldaten als
-Gerüst der Katalog-Browsertests.</p>
+<p>Die <a href="index.html">Startseite</a> bündelt Produktstand, Wegweiser und Aufgaben. Die Seiten funktionieren lokal oder über <code>npm run dev</code> unter <code>http://127.0.0.1:5190/docs/index.html</code>. Die Katalogtests öffnen echte Screens mit Beispieldaten über <code>ui-elements.html?preview=&lt;name&gt;</code>.</p>
 <h2 id="readme--welche-datei-wofür" class="core-heading-2" tabindex="-1">Welche Datei wofür <a class="docs-anchor" href="#readme--welche-datei-wofür" aria-label="Link zu Welche Datei wofür">#</a></h2>
 <table>
 <thead>
@@ -9729,32 +9748,32 @@ Gerüst der Katalog-Browsertests.</p>
 </thead>
 <tbody><tr>
 <td>Was soll das Produkt tun und warum?</td>
-<td><a href="specs.html#specs--document"><code>specs.md</code></a></td>
-<td>Oberflächendetails, Architektur, APIs, Messwerte, Runbooks, Roadmap (<a href="specs.html#specs--pflege-dieser-datei">Pflegeregel</a>)</td>
+<td><a href="specs.md">Fachkapitel</a></td>
+<td>Oberflächendetails, Architektur, APIs, Messwerte, Runbooks, Roadmap (<a href="#readme--pflege-der-specs">Pflegeregel</a>)</td>
 </tr>
 <tr>
 <td>Wie ist es gebaut, wem gehört was?</td>
-<td><a href="architecture.md"><code>architecture.md</code></a></td>
-<td>Umsetzungsdetails (stehen in Code, Kommentaren und Tests), Produktregeln, Nachweise (<a href="architecture.md#pflege-dieser-datei">Pflegeregel</a>)</td>
+<td><a href="reference.html#architecture--document"><code>architecture.md</code></a></td>
+<td>Umsetzungsdetails (stehen in Code, Kommentaren und Tests), Produktregeln, Nachweise (<a href="reference.html#architecture--pflege-dieser-datei">Pflegeregel</a>)</td>
 </tr>
 <tr>
 <td>Was ist heute da, was fehlt?</td>
-<td><a href="status.md"><code>status.md</code></a></td>
+<td><a href="index.html#status--document"><code>status.md</code></a></td>
 <td>Verhalten (steht in den Specs), Planung</td>
 </tr>
 <tr>
 <td>Was ist warum entschieden?</td>
-<td><a href="decisions.md"><code>decisions.md</code></a></td>
+<td><a href="reference.html#decisions--document"><code>decisions.md</code></a></td>
 <td>offene Schritte, Layoutregeln</td>
 </tr>
 <tr>
 <td>Was ist als Nächstes zu tun?</td>
-<td><a href="todo.md"><code>todo.md</code></a></td>
+<td><a href="index.html#todo--document"><code>todo.md</code></a></td>
 <td>Erledigtes</td>
 </tr>
 <tr>
 <td>Wie wird getestet und geprüft?</td>
-<td><a href="test-portfolio.md"><code>test-portfolio.md</code></a></td>
+<td><a href="reference.html#test-portfolio--document"><code>test-portfolio.md</code></a></td>
 <td>Release-Abläufe</td>
 </tr>
 <tr>
@@ -9764,22 +9783,22 @@ Gerüst der Katalog-Browsertests.</p>
 </tr>
 <tr>
 <td>Wie wird freigegeben, zurückgerollt, wiederhergestellt?</td>
-<td><a href="operations.md"><code>operations.md</code></a></td>
+<td><a href="reference.html#operations--document"><code>operations.md</code></a></td>
 <td>Testinventur, ausgefüllte Nachweise</td>
 </tr>
 <tr>
-<td>Was lief auf Production, was waren die Meilensteine?</td>
-<td><a href="history.md"><code>history.md</code></a></td>
+<td>Was lief auf Production?</td>
+<td><a href="reference.html#history--document"><code>history.md</code></a></td>
 <td>heutiger Vertrag, Arbeitsdetails (stehen in Commits)</td>
 </tr>
 <tr>
 <td>Wie verhält sich Anki?</td>
-<td><a href="anki-format-analysis.md"><code>anki-format-analysis.md</code></a></td>
+<td><a href="reference.html#anki-format-analysis--document"><code>anki-format-analysis.md</code></a></td>
 <td>CoRes Übersetzung (steht in der Architektur)</td>
 </tr>
 <tr>
 <td>Wie heißen Dateien?</td>
-<td><a href="file-naming-conventions.md"><code>file-naming-conventions.md</code></a></td>
+<td><a href="reference.html#file-naming-conventions--document"><code>file-naming-conventions.md</code></a></td>
 <td>–</td>
 </tr>
 </tbody></table>
@@ -9799,7 +9818,7 @@ Gerüst der Katalog-Browsertests.</p>
 Quellenstand, Verweise, Journey-Regeln und die Zuordnung aller exportierten
 UI-Komponenten zu Demos. HTML-Dateien nie direkt bearbeiten.</li>
 <li>Sichtbare Änderungen nach der
-<a href="test-portfolio.md#visuelle-pflichtmatrix">visuellen Pflichtmatrix</a> ansehen;
+<a href="reference.html#test-portfolio--visuelle-pflichtmatrix">visuellen Pflichtmatrix</a> ansehen;
 ein technischer Check ersetzt das nicht.</li>
 </ol>
 <ul>
@@ -9809,10 +9828,9 @@ ein technischer Check ersetzt das nicht.</li>
 <code>-&gt; Text</code> beschriftet den nächsten Pfeil einer Folge.</li>
 <li><code>architecture.md</code> ändert sich nur mit einem Eigentümer, einer Invariante
 oder einer öffentlichen Schnittstelle.</li>
-<li><code>npm run check:docs</code> begrenzt die Größe von <code>architecture.md</code>, <code>specs.md</code>
-und dem Root-<code>README.md</code> je ganze Datei auf eine feste Obergrenze
-(<code>DOC_LIMITS</code> in <code>scripts/generateDocs.ts</code>). Platz entsteht durch
-Verdichten, nicht durch Anheben.</li>
+<li>Zuerst den Themenindex lesen und nur die betroffenen Kapitel und verlinkten Verträge laden. Bei größeren Änderungen den Bereich auf Widersprüche, Dopplungen und abgelöste Regeln prüfen. Lokale Memories sind keine Vertragsquelle.</li>
+<li><code>docs/specs.md</code> wird aus den Fachkapiteln erzeugt. Dateinamen und verlinkte Überschriften stabil halten. Jeder Abschnitt hat einen Eigentümer. Neue Regeln ersetzen ihre Vorgänger. Bei langen Abschnitten die Gliederung prüfen, ohne Beispiele oder Abnahmen für ein Größenlimit zu opfern.</li>
+<li><code>npm run check:docs</code> meldet Abschnitte über 600 Wörter und prüft Kapitel, Querverweise, ADR-Nummern und Modulpfade. Der CI-Bericht zählt geänderte Regelpunkte als Orientierung. Eine Umformulierung zählt als Entfernung und Ergänzung.</li>
 <li>Erledigtes verschwindet aus <code>todo.md</code>; Details stehen in Commit und Pull
 Request, Production- und Datenbankschritte als Betriebsnachweis in <code>history.md</code>.</li>
 <li>Offene Gestaltungsvarianten werden per <code>visual-ab-review</code> als temporäre
@@ -9830,6 +9848,323 @@ Vergleichsseite vorgelegt und danach gelöscht.</li>
 </ul>
 <p>Ändert sich eine Entscheidung, wird ihr Text aktualisiert; eine aufgehobene wird
 gelöscht. Nummern bleiben stabil.</p>
+<h2 id="readme--pflege-der-specs" class="core-heading-2" tabindex="-1">Pflege der Specs <a class="docs-anchor" href="#readme--pflege-der-specs" aria-label="Link zu Pflege der Specs">#</a></h2>
+<p>Je Funktion zuerst den Zweck, dann Regeln und Daten beschreiben. Bei strittigen Grenzfällen ein prüfbares Beispiel ergänzen. Gemeinsame Abnahmekriterien in den Kernjourneys verlinken.</p>
+<ul>
+<li><strong>Zweck:</strong> wozu es sie gibt, in einem Satz.</li>
+<li><strong>Regeln:</strong> was unter welcher Bedingung geschieht, in fachlichen Begriffen.</li>
+<li><strong>Daten:</strong> was gespeichert wird, was erhalten bleibt und was Gerät oder Konto verlässt. Bei KI: was hineingeht, was zurückkommt und was daraus wird.</li>
+<li><strong>Entscheidungen:</strong> der gewählte Weg und bewusste Grenzen („Bewusst nicht“), mit Verweis auf das ADR, wenn es eines gibt.</li>
+<li><strong>Zahlen</strong> nur, wenn sie das Verhalten fachlich bestimmen (Schwellen, Standards, Obergrenzen).</li>
+</ul>
+<p>Nicht hinein gehört:</p>
+<ul>
+<li><strong>Oberfläche:</strong> Bedienelemente, Beschriftungen, Anordnung, Maße, Farben, Breakpoints, Tastenkürzel, Gesten und Eingabegeräte. Das steht im Code und im <a href="ui-elements.html">UI-Katalog</a>.</li>
+<li><strong>Zustände einzelner Ansichten</strong> (Laden, leer, Fehler, Bestätigung) und Meldungstexte. Dafür gelten einmal die Regeln unter <a href="specs.html#specs--r%C3%BCckmeldungen-und-zuverl%C3%A4ssigkeit">Rückmeldungen und Zuverlässigkeit</a>.</li>
+<li><strong>Technik:</strong> Module, Tabellen, Routen und Protokolle stehen in <a href="reference.html#architecture--document"><code>architecture.md</code></a>, Messwerte und Budgets in <a href="reference.html#test-portfolio--document"><code>test-portfolio.md</code></a>, Offenes in <a href="index.html#todo--document"><code>todo.md</code></a>.</li>
+<li><strong>Vollständige Aufzählungen,</strong> die die App selbst zeigt (Suchsyntax, Tastenkürzel, Formatlisten).</li>
+</ul>
+<p>Probe: Ein Satz gehört hinein, wenn er nach einer Neugestaltung der Oberfläche unverändert gälte und eine Abweichung ein fachlicher Fehler wäre.</p>
+<p>Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte. Hängen Funktionen voneinander ab, steht ein <code>schaubild</code>-Block beim Text und wird mit ihm geändert (siehe <a href="#readme--pflege">Pflege</a>). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.</p>
+</article><article id="todo--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="todo.md">todo.md</a></p><h1 id="todo--offene-arbeit" class="core-heading-1" tabindex="-1">Offene Arbeit <a class="docs-anchor" href="#todo--offene-arbeit" aria-label="Link zu Offene Arbeit">#</a></h1>
+<p>Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Release-Voraussetzungen. Die Nachweise können parallel laufen.</p>
+<h2 id="todo--jetzt" class="core-heading-2" tabindex="-1">Jetzt <a class="docs-anchor" href="#todo--jetzt" aria-label="Link zu Jetzt">#</a></h2>
+<h3 id="todo--ki-und-kosten" class="core-heading-3" tabindex="-1">KI und Kosten <a class="docs-anchor" href="#todo--ki-und-kosten" aria-label="Link zu KI und Kosten">#</a></h3>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>KI-Kontingent pro Nutzer:</strong> Alle Nutzer teilen das Ausgabenlimit des
+OpenRouter-Schlüssels; ein Limit je Account (atomare Zählung in
+Supabase) verhindert, dass ein Nutzer es allein aufbraucht.</li>
+</ul>
+<h3 id="todo--sync-nach-importen" class="core-heading-3" tabindex="-1">Sync nach Importen <a class="docs-anchor" href="#todo--sync-nach-importen" aria-label="Link zu Sync nach Importen">#</a></h3>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>Löschkonflikte nach Importen (Meldung ae13c370):</strong> 537 offene Konflikte
+in einem Konto: Das Gerät will Inhalte neu anlegen, die in der Cloud schon
+als gelöscht stehen. Ein erneuter Import scheidet aus, er vergibt neue
+IDs; ob die Umstellung vom 2026-12-15 (P7) den Fall behebt, ist ungeprüft.
+Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
+verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.</li>
+</ul>
+<h3 id="todo--laufender-ki-hillclimb" class="core-heading-3" tabindex="-1">Laufender KI-Hillclimb <a class="docs-anchor" href="#todo--laufender-ki-hillclimb" aria-label="Link zu Laufender KI-Hillclimb">#</a></h3>
+<p><a href="ai-eval.html#ai-eval--ziele-und-grenzen">Ziele und Stoppregeln</a>, <a href="ai-eval.html">Messreihen</a> und <a href="ai-eval.html#ai-eval--ki-eval">Datenschutz</a>. <a href="ai-eval.html#ai-eval--entscheidungsboard">Entscheidungsboard</a> für menschliche Urteile nutzen.</p>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>Abstand zum Original festlegen (ohne Kosten):</strong> Je Kartenart an den
+Urteilen des Entscheidungsboards ein gutes und ein zu ähnliches Beispiel
+begründen. <a href="#todo--varianten">Produktfragen</a> vor Änderungen klären.</li>
+<li><input disabled="" type="checkbox"> <strong>Richter abgleichen:</strong> Neben dem Wortabstand zu Original und Varianten
+(M4/M5) prüfen, ob Satzbau, Lückenmuster oder Optionen die Lösung ohne
+erneutes Lesen erkennen lassen. Sprache, Schwierigkeit und Natürlichkeit
+(M6) getrennt ausweisen. Mit Zustimmung selbst geschriebene Beispiele
+je Kriterium über <code>&lt;typ&gt;.labels.json</code> abgleichen. Erst bei verlässlichem
+Urteil zählt die Struktur zum Hauptwert. Dann vorhandene Antworten nach
+ADR-049 neu bewerten statt neu erzeugen; alte Werte sind nicht vergleichbar.</li>
+<li><input disabled="" type="checkbox"> <strong>Erste bezahlte Runde, Quiz (37,1 %, Ziel 90 %):</strong> Bei 20 Fragen findet
+die Analyse zu wenige eigenständige Lerninhalte. Aus Trainingsfehlern
+einen Kandidaten ableiten. Bei genug Stoff genau 5, 10 und 20 Fragen
+ohne Dubletten belegen, bei langen Quellen aus Anfang, Mitte und Ende.</li>
+<li><input disabled="" type="checkbox"> <strong>Varianten (Ziel 95 %):</strong> Aktuelle Trainingsantworten nach Kategorien
+im Board prüfen, getrennt von alten Luna-Ausgaben und Kandidaten. Je
+Kandidat einen Hebel am Entscheidungsteil messen. Beim Lückentext (92,3 %)
+den Satz um die Lücke neu bauen, bei Auswahl (90 %, drei Fallenfehler)
+Aussagen sinngleich umformulieren, bei Frage/Antwort (96 %) nur bei
+bestätigtem Muster den Blickwinkel wechseln.</li>
+<li><input disabled="" type="checkbox"> <strong>Weitere Runden nur bei Trainingsbefund:</strong> Karten aus einer Quelle
+(77,1 %) und Zusammenfassung (79,2 %) auf mindestens 90 % bringen.
+Bei KI hilft fachliche Fehler (H2) von zwei in 92 im Entscheidungsteil
+auf höchstens zwei je 100 senken. Auswahl und KI hilft breiter beurteilen.</li>
+<li><input disabled="" type="checkbox"> <strong>Bei der nächsten passenden Messung:</strong> Rückhalt vom 19.12. für Karten
+aus einer Quelle, Quiz und Zusammenfassung wiederholen. Zehn von 72
+Aufträgen dauerten rund 750 s. Bei vier Kartenaufträgen und zwei
+Zusammenfassungen brachen Anfragen ab. Die vier Quizze meldeten
+keinen gescheiterten Abschnitt und verfehlten Anzahl und Single Choice.</li>
+<li><input disabled="" type="checkbox"> <strong>Sobald verfügbar:</strong> Reale PDFs über 20.000 Zeichen mit Karten aus einer
+Quelle und Quiz prüfen.</li>
+<li><input disabled="" type="checkbox"> <strong>Modellrunde:</strong> Höchstens zwei Herausforderer je Funktion. Muse Ember
+erst, wenn ein ZDR-Endpunkt den erzwungenen Werkzeugaufruf annimmt.</li>
+</ul>
+<h2 id="todo--vor-release" class="core-heading-2" tabindex="-1">Vor Release <a class="docs-anchor" href="#todo--vor-release" aria-label="Link zu Vor Release">#</a></h2>
+<h3 id="todo--anmeldung-und-kontoverwaltung" class="core-heading-3" tabindex="-1">Anmeldung und Kontoverwaltung <a class="docs-anchor" href="#todo--anmeldung-und-kontoverwaltung" aria-label="Link zu Anmeldung und Kontoverwaltung">#</a></h3>
+<ul>
+<li><p><input disabled="" type="checkbox"> <strong>Magic Link:</strong> Gebaut, standardmäßig per Flag aus. Braucht einen eigenen
+SMTP-Server in Supabase, freigegebene Redirect-Adressen (Produktion,
+Preview), eine deutsche Mailvorlage und zusätzlich einen 6-stelligen
+Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
+Browser landet.
+</p>
+</li>
+<li><p><input disabled="" type="checkbox"> Konto-Lebenszyklus einschließlich vollständiger Auskunft und Löschung abnehmen (<a href="reference.html#operations--5-auth-abnahme">Auth-Abnahme</a>).</p>
+</li>
+</ul>
+<h3 id="todo--start-und-große-bestände" class="core-heading-3" tabindex="-1">Start und große Bestände <a class="docs-anchor" href="#todo--start-und-große-bestände" aria-label="Link zu Start und große Bestände">#</a></h3>
+<ul>
+<li><p><input disabled="" type="checkbox"> <strong>Erste Synchronisation großer Konten:</strong> Login bis vollständiger Katalog
+bei 50.000 Karten gegen lokales Supabase 15,8 s, mit 50 Mbit/s und 40 ms
+23,3 s (H2). Offen: gegen den echten Server messen und prüfen, ob das
+Produktions-Gateway komprimiert (85 MB JSON). Dazu der Lernstart direkt
+nach einem Import (Meldung 25e18651): sofort sichtbarer Ladezustand,
+Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache:
+<code>prepareStudyWindow</code> (<code>workspaceHydrationService.ts</code>) wartet bei
+unvollständigem Katalog auf Katalogseiten aus der Cloud, und
+<code>prepareDeckStart</code> (<code>useStudyStart.ts</code>) zeigt dabei nichts an. Den
+Lernstart in <code>fieldTimings.ts</code> als Messwert aufnehmen (Ergänzung zu
+ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei
+unvollständigem Katalog.
+</p>
+</li>
+<li><p><input disabled="" type="checkbox"> <strong>Großer Medienimport in privaten Fenstern:</strong> Liegt IndexedDB nur im
+Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
+bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
+im privaten Fenster.</p>
+</li>
+</ul>
+<h3 id="todo--geräte-und-barrierefreiheit" class="core-heading-3" tabindex="-1">Geräte und Barrierefreiheit <a class="docs-anchor" href="#todo--geräte-und-barrierefreiheit" aria-label="Link zu Geräte und Barrierefreiheit">#</a></h3>
+<ul>
+<li><input disabled="" type="checkbox"> <a href="specs.html#specs--beta-abnahme">Beta-Abnahme</a> der Kernjourneys einschließlich moderierter Tests und Tastaturbedienung abschließen.</li>
+<li><input disabled="" type="checkbox"> <strong>Gerätenachweise:</strong> Bildschirmtastatur, Touch, Screenreader,
+Sprachausgabe und 200-%-Browserzoom auf echten Smartphones; dazu die
+Mindmap-Gesten (Doppeltippen, Langdrücken, Zwei-Finger-Zoom, Vollbild)
+auf iOS und Android. Karteneditor: Tag-Eingabe mit Bildschirmtastatur
+(Android schickt die Leertaste oft ohne Tastenereignis), Reiter und
+Flaggenraster bei 200 % Zoom. „KI hilft“: Die Tastatur verdeckt die
+Eingabe im Bottom Sheet nicht.</li>
+</ul>
+<h3 id="todo--leistung-und-lernplanung" class="core-heading-3" tabindex="-1">Leistung und Lernplanung <a class="docs-anchor" href="#todo--leistung-und-lernplanung" aria-label="Link zu Leistung und Lernplanung">#</a></h3>
+<ul>
+<li><p><input disabled="" type="checkbox"> <strong>Feldwerte von Testgeräten (ADR-050):</strong> Unter Einstellungen → Über uns
+„Leistungsdaten kopieren“ auf mehreren Geräten nach einigen
+Lernsitzungen ausführen und Median und p95 für Start, „Antwort
+anzeigen“, Bewertung und Kartensuche, sobald gemessen auch den
+Lernstart, gegen die Laborwerte in
+<a href="reference.html#test-portfolio--performance-gates"><code>test-portfolio.md</code></a> halten.
+</p>
+</li>
+<li><p><input disabled="" type="checkbox"> <strong>FSRS-7 an Feldwerten prüfen (Agenda 1.10):</strong> Erst ändern, wenn
+echte Antworten es zeigen. Gemessen wird außerhalb der App (6.3): die
+tatsächliche Erinnerung in der Wiederholung gegen die Zielerinnerung
+(Toleranz ±3 Punkte) sowie Log-Loss und RMSE von FSRS-7-Standard gegen
+FSRS-6-Standard und persönlich optimierte Parameter. Ab 1.000
+Wiederholungsantworten mit mindestens einem Tag Abstand in einem Konto;
+vorher dürfen die Anki-Historien des Korpus vormessen. Geändert wird nur
+bei mehr als 3 Punkten Abweichung oder klar besserer Vorhersage.</p>
+</li>
+</ul>
+<h3 id="todo--import-und-darstellung" class="core-heading-3" tabindex="-1">Import und Darstellung <a class="docs-anchor" href="#todo--import-und-darstellung" aria-label="Link zu Import und Darstellung">#</a></h3>
+<ul>
+<li><p><input disabled="" type="checkbox"> <strong>Originallayout in der App (ADR-047):</strong> Pokémon-Stapel
+(<code>fixtures/apkg/corpus/Pokemon_Gen_I_Auszug.apkg</code>) mit echtem Konto
+importieren, auf einem zweiten Gerät öffnen und offline lernen; Review,
+Editor-Vorschau und Importvorschau in Light und Dark bei 390 und 1440 px.
+Renderer, Sync und Katalog sind automatisiert und visuell belegt, die
+eingeloggte App nicht. Auch einen einfachen Stapel mit eigenem CSS
+prüfen, bei dem Vorder- und Rückseite getrennt wirken (Meldung f3b201d6).
+</p>
+</li>
+<li><p><input disabled="" type="checkbox"> <strong>APKG-Korpus:</strong> AnKing und ein echter Lernstand mit Lern-,
+Wiederlern-, ausgesetzten, begrabenen und geflaggten Karten. Ziel:
+mindestens 95 % voll übersetzt, 0 % nicht darstellbar. Prüfung:
+<code>npm run report:apkg-corpus</code>.</p>
+</li>
+</ul>
+<h3 id="todo--betrieb" class="core-heading-3" tabindex="-1">Betrieb <a class="docs-anchor" href="#todo--betrieb" aria-label="Link zu Betrieb">#</a></h3>
+<ul>
+<li><p><input disabled="" type="checkbox"> Vollständige Browserjourney mit 100.000 Karten und Hosted-Kapazität für eine Million Bewertungsereignisse belegen. Die Rohdaten überschritten beim letzten Versuch das Volume. Der tägliche Statistikrollup allein belegt die Kapazität nicht.</p>
+</li>
+<li><p><input disabled="" type="checkbox"> Alarmempfang und getrennte <a href="reference.html#operations--6-datenbank-rls-und-restore">Restore-Proben für Datenbank und Storage</a> belegen.</p>
+</li>
+</ul>
+<h2 id="todo--entscheidung-erforderlich" class="core-heading-2" tabindex="-1">Entscheidung erforderlich <a class="docs-anchor" href="#todo--entscheidung-erforderlich" aria-label="Link zu Entscheidung erforderlich">#</a></h2>
+<h3 id="todo--ki-kontingent" class="core-heading-3" tabindex="-1">KI-Kontingent <a class="docs-anchor" href="#todo--ki-kontingent" aria-label="Link zu KI-Kontingent">#</a></h3>
+<ul>
+<li><input disabled="" type="checkbox"> Welche Einheit, Höhe und Laufzeit gelten je Konto? Vorschlag:
+ein Budget in Kosten statt in Anfragen, etwa je Monat. Alle vier Routen erfassen gemeldete Kosten im gemeinsamen Serverlog
+(<code>costUsd</code>, bei fehlenden Angaben <code>null</code>). Eine kontobezogene
+Budgetprüfung fehlt. Richtwert
+(<code>card-variant-v7</code>): eine Variante für jede von 50.000 Karten kostet je
+nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
+bleiben unter „Später“.</li>
+</ul>
+<h3 id="todo--varianten" class="core-heading-3" tabindex="-1">Varianten <a class="docs-anchor" href="#todo--varianten" aria-label="Link zu Varianten">#</a></h3>
+<ul>
+<li><input disabled="" type="checkbox"> Sollen einfache Fakten ohne Variante bleiben? Darf sich die Kartenform ändern? Sind neue falsche Antwortoptionen erlaubt? <a href="#todo--laufender-ki-hillclimb">Beispiele je Kartenart</a> als Grundlage verwenden.</li>
+</ul>
+<h2 id="todo--später" class="core-heading-2" tabindex="-1">Später <a class="docs-anchor" href="#todo--später" aria-label="Link zu Später">#</a></h2>
+<p>Die Korrektur für zwei Tabs bleibt vor dem beschlossenen Community-Modus eingeplant. Ab „KI“ sind die Themen geparkt.</p>
+<h3 id="todo--synchronisation-in-zwei-tabs" class="core-heading-3" tabindex="-1">Synchronisation in zwei Tabs <a class="docs-anchor" href="#todo--synchronisation-in-zwei-tabs" aria-label="Link zu Synchronisation in zwei Tabs">#</a></h3>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>Zwei Tabs:</strong> Speichert ein Tab eine geöffnete
+Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
+neueren Lernstand; der Fehler bestand schon vor P5. Ziel für <code>writeNoteGraphsNow</code>
+(<code>src/indexedDbCoreRepository.ts</code>) ist, in derselben Transaktion den
+gespeicherten Stand zu lesen, Lernstand und Variantenleistung mit höherer
+<code>studyRevision</code> zu behalten und daraus Katalog und Outbox zu bilden.
+Auch Import, Stapelaktionen und Rückgängig absichern. Nachweis: Tests mit
+zwei Repository-Instanzen für Speichern und Rückgängig nach
+zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.</li>
+</ul>
+<h3 id="todo--community-modus" class="core-heading-3" tabindex="-1">Community-Modus <a class="docs-anchor" href="#todo--community-modus" aria-label="Link zu Community-Modus">#</a></h3>
+<p>Geteilte Stapel per Link, entschieden am 2026-12-04. Stapel sind privat,
+bis ihr Besitzer sie veröffentlicht; Lernstand, Lerneinstellungen und
+Lerndaten anderer bleiben unsichtbar. Übernommene Inhalte folgen dem
+Reimport-Vertrag. Bewusst nicht: Katalog und Suche, Bewertungen, Profile,
+Ranglisten, Admin-Oberfläche, Weiterveröffentlichen übernommener Stapel,
+Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
+(eventuell später als Premium-Funktion).</p>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>K1 – Veröffentlichen:</strong> Ein ADR begründet die Ausnahme für private Stapel. Jeder Stapel mit Teilbaum wird als unveränderlicher
+Schnappschuss veröffentlicht: Inhalte, Medien, Tags ohne <code>marked</code>,
+<code>leech</code> und Flaggen, KI-Varianten nur als Text. Der Autor bestätigt
+seine Rechte und gibt optional einen Anzeigenamen an (keine E-Mail,
+keine Profilseite). Neue Versionen entstehen nur bewusst; der Stapel
+zeigt unveröffentlichte Änderungen. Jeder mit dem Link kann übernehmen.
+Ein erneuerter Link macht nur den alten ungültig; Zurückziehen beendet
+zusätzlich die Updates. Bestehende Kopien bleiben in beiden Fällen.
+Der Autor sieht nur die Zahl der Übernahmen.
+Die Sichtbarkeit ist im Modell angelegt, damit ein Katalog später nur
+eine weitere Stufe ist. Nachweis: RLS-Tests, dass ohne Link nichts und
+mit Link nur der Schnappschuss lesbar ist und kein Lernstand darin
+liegt.</li>
+<li><input disabled="" type="checkbox"> <strong>K2 – Vorschau und Übernahme:</strong> Die Vorschau zeigt ohne Konto Titel,
+Anzeigename, Kartenzahl und einige Beispielkarten. Übernommen wird nach
+der Anmeldung als neuer Hauptstapel über <code>coreModel</code>; jede Notiz kennt
+ihre Herkunft (Veröffentlichung, Notiz-Kennung), Medien werden in den
+Kontospeicher kopiert. Derselbe Link führt erneut zum vorhandenen
+Stapel und bietet wieder Folgen an. Meldeformular auf der Vorschau
+(Art. 16 DSA): Meldung in eine Tabelle und per Mail an den Betreiber;
+Sperre per Skript mit Runbook in <a href="reference.html#operations--document"><code>operations.md</code></a>,
+Kopien bleiben. Nachweis: E2E Veröffentlichen und Übernehmen mit
+zweitem Konto, offline lernbar, Medien vorhanden.</li>
+<li><input disabled="" type="checkbox"> <strong>K3 – Updates:</strong> Neue Versionen kommen automatisch an, mit Hinweis
+auf korrigierte, neue und entfernte Inhalte; Folgen ist je Stapel
+abschaltbar, verpasste Versionen kommen beim erneuten Folgen.
+Unbearbeitete Inhalte übernehmen die Version; bearbeitete Inhalte,
+Lernstand, Aussetzung, Markierung und Stapelplatz bleiben. Vom Autor
+entfernte Inhalte bleiben lernbar, werden gekennzeichnet und lassen
+sich gesammelt löschen; vom Empfänger gelöschte kommen nie zurück.
+Varianten folgen dem Autor, außer selbst erzeugte oder bearbeitete.
+Nachweis: Modultests je Regel und ein E2E über zwei Versionen.</li>
+</ul>
+<h3 id="todo--ki" class="core-heading-3" tabindex="-1">KI <a class="docs-anchor" href="#todo--ki" aria-label="Link zu KI">#</a></h3>
+<ul>
+<li>DOCX und PPTX als Quellen für Karten aus einer Quelle (ZIP und XML, ohne neue Abhängigkeit über
+<code>zipReader.ts</code> prüfen; Beleg je Folie oder Abschnitt).</li>
+<li>Bilder als Quelle für Karten aus einer Quelle (teurer, eigener Hillclimb); braucht eine Ergänzung
+von ADR-011 (Agenda 3.3, 3.5).</li>
+<li>Kartentext bei der Variantenerzeugung nur einmal laden.</li>
+<li>KI-Kontingente je Nutzer im Zusammenspiel mit Bezahlstufen bzw.
+Abonnements (Umfang je Stufe, Credits, Abrechnung nach Kosten).</li>
+</ul>
+<h3 id="todo--lernen-und-planung" class="core-heading-3" tabindex="-1">Lernen und Planung <a class="docs-anchor" href="#todo--lernen-und-planung" aria-label="Link zu Lernen und Planung">#</a></h3>
+<ul>
+<li>Persönliche FSRS-Parameter je Stapelprofil, nur wenn sie den eigenen
+Verlauf messbar besser vorhersagen (ADR-044; Ausarbeitung in Commit
+<code>4dd2af7</code>).</li>
+<li>Quizplanung im Prüfungsplaner (ADR-042); Entwurf in Commit <code>71a7892</code>
+(<code>codex/klausurplaner-design</code>).</li>
+<li>Quiz-Feinschliff: Die Erstellung läuft weiter, wenn man Reiter oder Ansicht
+verlässt (heute bricht sie ab); Ablauf und Auswertung füllen wie die übrigen
+Stapelreiter die Breite, auf dem Telefon bleibt es kompakt.</li>
+<li>Simulator für das ganze Konto entfernen; stattdessen eine selbst klickbare
+Simulationskette je Karte für alle, Vorbild Flashka recherchieren (6.1).</li>
+<li>Tageszahlen der Lernsitzung nach einem mitten in der Sitzung geänderten
+Tageslimit neu aus den lokalen Stapelzählungen laden (heute Stand beim Start).</li>
+<li>Semantische Themenzuordnung in ungegliederten Stapeln, ohne Lernstände zu
+ändern; ein Lösungsweg über Tags ist <code>Treffer lernen</code> der Kartenverwaltung.</li>
+<li>Kopf der Lernsitzung fertigstellen: Anki-Kopf recherchieren, „Letzte
+Bewertung zurücknehmen“ (heute Strg+Z) als Knopf im Kopf, Telefon und Desktop.</li>
+</ul>
+<h3 id="todo--kartenverwaltung" class="core-heading-3" tabindex="-1">Kartenverwaltung <a class="docs-anchor" href="#todo--kartenverwaltung" aria-label="Link zu Kartenverwaltung">#</a></h3>
+<ul>
+<li>Rest der Revisionskaskade, ungemessen: Verdrahtungen wählen <code>snapshot.state</code> statt <code>state?.decks</code>, je Stapelzeile ein
+<code>ResizeObserver</code> ohne <code>content-visibility</code>, Import- und Variantenfortschritt als State in <code>AppContent</code>.</li>
+<li>Gliederung nach Tags als aufklappbarer Tag-Baum in einer Seitenleiste, wie
+in Anki (Agenda 5.7).</li>
+<li>Massenaktionen schneller: 1.000 Karten lokal in höchstens 1 s statt 2 bis 4 s.
+Weniger Katalogindizes reichen nicht (auch ohne Index über 1 s); Hebel sind
+weniger Stores je Aktion und Katalogzeilen nur bei geänderten Feldern schreiben.</li>
+</ul>
+<h3 id="todo--anki-austausch" class="core-heading-3" tabindex="-1">Anki-Austausch <a class="docs-anchor" href="#todo--anki-austausch" aria-label="Link zu Anki-Austausch">#</a></h3>
+<ul>
+<li>Stapel-Export als <code>.apkg</code>. Dabei <code>marked</code>, <code>leech</code> und Flaggen
+zurückschreiben, <code>importedTags</code> und Anki-Rohtexte nutzen.</li>
+<li>Aus <code>.colpkg</code> zusätzlich Flaggennamen und Einklappzustand der Tags
+übernehmen; der Import selbst steht.</li>
+<li>AnkiHub-Schutz-Tags (<code>AnkiHub_Protect::Feld</code>) als Feldschutz beim Reimport
+auswerten.</li>
+<li><code>furigana</code>/<code>kana</code>/<code>kanji</code> erst bei der Darstellung anwenden statt beim
+Import in den Inhalt zu schreiben; heute geht die Lesehilfe im Inhalt auf.</li>
+<li>Eine Vorderseite nur aus <code>{{type:Feld}}</code> ergibt heute keine Karte; Anki
+fragt dann nur nach der Eingabe.</li>
+<li>Inhaltsform importierter Inhalte wechseln, als Umwandlung in einen eigenen
+Inhalt.</li>
+<li>Feldeigenschaften aus Notiztypen: Schreibrichtung rechts nach links,
+Schriftart, Ausschluss von der Suche.</li>
+</ul>
+<h3 id="todo--plattform" class="core-heading-3" tabindex="-1">Plattform <a class="docs-anchor" href="#todo--plattform" aria-label="Link zu Plattform">#</a></h3>
+<ul>
+<li>Native App nach ADR-036.</li>
+<li>Serverseitiger APKG-Import, falls Import auf Mobilgeräten nötig wird.</li>
+<li>AMBOSS-Tooltips und das Nachschlagen markierten Texts nur über eine offizielle
+Kooperation oder API; Links im Karteninhalt bleiben.</li>
+<li>Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit
+Suche und Moderation; Änderungsvorschläge an den Autor.</li>
+<li>Systembenachrichtigungen: Ende des Lerntimers bei verdecktem Tab, später
+Lernerinnerungen per Push.</li>
+<li>Zahl fälliger Karten am Symbol der installierten App (<code>setAppBadge</code>).</li>
+<li>Bildschirm wach halten, solange Lerntimer oder Pomodoro laufen (Wake Lock).</li>
+<li>Eigener Eintrag „App installieren“ in den Einstellungen statt nur des
+Browserhinweises (<code>beforeinstallprompt</code>).</li>
+<li>Replik-Kern auf Katalog-Snapshot-Segmente ohne Kartenzeilen umbauen: im
+Spike Erstabgleich ×31, mit Kartenzeilen nur ×1,9–3,9 (ADR-034).</li>
+<li>Mehrere Tabs desselben Kontos über Web Locks abstimmen; heute gewinnt beim
+Sync der zuletzt schreibende Tab.</li>
+</ul>
+<h3 id="todo--oberfläche" class="core-heading-3" tabindex="-1">Oberfläche <a class="docs-anchor" href="#todo--oberfläche" aria-label="Link zu Oberfläche">#</a></h3>
+<ul>
+<li>Feedback: Bild der Boxen oder Hillclimb am Schnappschuss nur, wenn ein Agent
+an echten Meldungen die Ursache nicht erkennt.</li>
+<li>Bild einer eigenen Bildverdeckung im Karteneditor austauschen.</li>
+<li>Eigene Bedienung für Audio und Video in Karten; heute die nativen
+Bedienelemente im skriptlosen Kartenframe, ein Player müsste außerhalb liegen.</li>
+</ul>
 </article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {

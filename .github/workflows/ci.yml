@@ -21,6 +21,15 @@ jobs:
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Umfang der geänderten Produktregeln
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff --unified=0 HEAD^1 HEAD -- 'docs/specs/*.md' |
+            awk '/^\+(- |[0-9]+\. )/ { added++ } /^-(- |[0-9]+\. )/ { removed++ }
+              END { printf "Specs – Listenpunkte im Merge-Diff: +%d / -%d (auch Umformulierungen und Verschiebungen).\n", added, removed }' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Node.js einrichten
         uses: actions/setup-node@v6
