@@ -21,7 +21,7 @@ vollständig.
 - Schema: einzige Baseline `20261030103636_kartenmodell_baseline.sql` plus spätere Migrationen; keine Upgrade- oder Backfillkette (ADR-034).
 - Browser-Replica: IndexedDB `core.workspace.entities.v5.<userId>`, ohne Lesepfade für frühere lokale Datenbanken.
 - Server: nur die authentifizierten KI-Routen `/api/ai/card-variant`, `/api/ai/card-help`, `/api/ai/summary` und `/api/ai/source-cards` über OpenRouter (ADR-011).
-- KI-Eval: Sieben Anfragetypen einschließlich Quiz mit getrennten Trainings-, Entscheidungs- und Rückhaltfällen, verblindeten Richterblöcken und versionierten Ergebnissen (ADR-049). Messstand und Grenzen im [KI-Eval](ai-eval.md), offene Arbeit im [P5-Nachschlag](todo.md#p5-nachschlag-ki-hillclimb).
+- KI-Eval: Sieben Anfragetypen einschließlich Quiz mit getrennten Trainings-, Entscheidungs- und Rückhaltfällen, verblindeten Richterblöcken und versionierten Ergebnissen (ADR-049). Messstand und Grenzen im [KI-Eval](ai-eval.md), offene Arbeit im [laufenden KI-Hillclimb](todo.md#laufender-ki-hillclimb).
 - Kartenmodell `Note`/`Card` in App, Import, Persistenz und Sync (ADR-032); Scheduler FSRS-7 mit Reife aus der Haltbarkeit (ADR-044).
 
 ## Reifestatus
