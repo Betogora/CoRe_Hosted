@@ -60,6 +60,7 @@ Eine Variante fragt denselben Inhalt mit anderer Formulierung ab.
 - **Für einen Stapel:** Eine Erzeugung gibt nacheinander bis zu 50 Karten des Stapelbaums mit CoRe-Modus und ohne aktive Variante je eine und speichert jede sofort; ein weiterer Start nimmt die nächsten. Die Stapeleinstellungen nennen, wie viele noch auf eine warten.
 - Die Stapelerzeugung läuft im offenen Tab, höchstens eine zugleich, mit Fortschritt. Abbrechen behält Erzeugtes; ein Fehler, der jede Karte träfe, hält den Lauf mit Grund an. Nicht umformulierbare und gescheiterte Karten zählt das Ergebnis getrennt; gesperrte zeigt die Kartenverwaltung.
 - Varianten aus einer älteren Fassung der Erzeugung lassen sich nach Rückfrage ersetzen und ihre Sperren erneut versuchen; Karten und Lernstand bleiben.
+- **Bewusst nicht:** neu erfundene falsche Optionen, weil sie versehentlich stimmen könnten.
 
 ### KI-Zusammenfassung
 
