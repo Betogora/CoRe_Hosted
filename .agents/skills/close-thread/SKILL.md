@@ -27,7 +27,7 @@ Entferne nur, was dieser Thread selbst angelegt hat und was nachweislich erledig
 
 ## 4. Entscheiden
 
-- **Nein:** Antworte mit einer Zeile wie „Nichts offen, aufgeräumt: …“. Archiviere dann diesen Thread: in Claude Code mit `mcp__ccd_session_mgmt__archive_session`, in Codex mit `set_thread_archived`.
+- **Nein:** Antworte mit einer Zeile wie „Nichts offen, aufgeräumt: …“. Archiviere dann diesen Thread: in T3 Code mit `t3_thread_organize` (`action: "archive"`), sonst in Claude Code mit `mcp__ccd_session_mgmt__archive_session` und in Codex mit `set_thread_archived`.
 - **Ja:** Liste die offenen Punkte knapp auf, höchstens eine Zeile pro Punkt, und frage den Nutzer, ob du sie erledigen, sichern oder verwerfen sollst. Nicht archivieren.
 
 Committe und pushe nichts ungefragt. Uncommittete oder ungepushte Arbeit löschst du nie.
