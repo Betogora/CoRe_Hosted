@@ -128,7 +128,7 @@ async function main(argv: string[]) {
         const definition = definitionFor(requestType);
         const runPath = runDirectory(requestType, name);
         const meta = readMeta(runPath);
-        if (meta.split !== "train" || meta.dry) throw new Error(`${entry} ist kein echter Lauf auf dem Trainingsteil; das Board zeigt nur erzeugte Trainingsantworten.`);
+        if (meta.split !== "train" || meta.dry || meta.candidate) throw new Error(`${entry} ist kein echter Lauf des Bestands auf dem Trainingsteil; das Board zeigt nur dessen Antworten.`);
         return boardDecisions(definition, name, loadCases(definition).filter((evalCase) => evalCase.split === "train"), readAnswers(runPath), count, random);
       });
       if (!decisions.length) throw new Error("Die Läufe haben keine angenommene Antwort auf einen Fall ohne Ablehnungserwartung; es gibt nichts zu entscheiden.");

@@ -27,6 +27,8 @@ test("Board zieht reihum über die Kategorien, ohne Ablehnungsfälle und Fälle 
     input: { vorderseite: "Frage b1?", rueckseite: "Antwort" },
     outputs: [{ repetitions: [0], fields: { vorderseite: "Neu b1?", rueckseite: "Antwort" } }, { repetitions: [1], fields: { vorderseite: "Anders b1?", rueckseite: "Antwort" } }],
   });
+  const [referenced] = boardDecisions(variant, "train-lauf", [evalCase("a1", "a", { reference: ["Fakt 1", "Fakt 2"] })], [row("a1", 0, "Neu a1?")], 1, seededRandom(1));
+  assert.equal(referenced.input.referenz, "Fakt 1\nFakt 2");
   const merged = boardDecisions(variant, "train-lauf", [evalCase("a1", "a")], [row("a1", 0, "Neu a1?"), row("a1", 1, "Neu a1?")], 5, seededRandom(1));
   assert.deepEqual(merged[0].outputs, [{ repetitions: [0, 1], fields: { vorderseite: "Neu a1?", rueckseite: "Antwort" } }]);
   assert.throws(() => boardDecisions(definitionFor("source-cards"), "lauf", [], [], 1, seededRandom(1)), /nur für Anfragetypen mit einem Richtereintrag/);
@@ -50,7 +52,7 @@ test("Ergebnis des Boards: fremdes Board und abweichende Ausgaben werden abgeleh
   assert.throws(() => parseBoardResult(board, { board: "runde-1", decisions: [{ ...decisions[0], outputs: [{ rating: "super", tags: [] }, { rating: null, tags: [] }] }] }), /Exportformat/);
 });
 
-test("Bericht zählt Urteile und Tags je Anfragetyp und stellt sie dem Richter gegenüber", () => {
+test("Bericht zählt Urteile und Tags je Anfragetyp und stellt sie dem Eval gegenüber", () => {
   const result = parseBoardResult(board, { board: "runde-1", decisions: [
     { id: "card-variant-basic/a1", comment: "B klingt gestelzt.", outputs: [{ rating: "good", tags: [] }, { rating: "flawed", tags: ["klingt unnatürlich"] }] },
     { id: "card-variant-basic/b1", comment: "", outputs: [{ rating: "unusable", tags: ["verrät die Antwort", "klingt unnatürlich"] }] },
@@ -60,8 +62,8 @@ test("Bericht zählt Urteile und Tags je Anfragetyp und stellt sie dem Richter g
   const report = renderBoardReport(board, result, new Map([["card-variant-basic/lauf", [judged("a1", 0, 0, { M2: 1, M6: 0 }), judged("a1", 1, 1, { M2: 1, M6: 1 }), judged("b1", 0, 1, { M2: 1, M6: 1 })]]]));
   assert.match(report, /\| Variante Frage\/Antwort \| 3 \| \*\*33 %\*\* \(1 von 3\) \| \*\*33 %\*\* \(1 von 3\) \| \*\*33 %\*\* \(1 von 3\) \| 2 von 3 \/ 1 von 3 \|/);
   assert.match(report, /- Variante Frage\/Antwort: klingt unnatürlich 2, verrät die Antwort 1/);
-  assert.match(report, /\*\*Ausgabe A\*\* \(Wiederholung 0\): Gut; Richter durchgefallen \(M6\)/);
-  assert.match(report, /\*\*Ausgabe A\*\* \(Wiederholung 0, 1\): Taugt nicht – verrät die Antwort, klingt unnatürlich; Richter bestanden/);
+  assert.match(report, /\*\*Ausgabe A\*\* \(Wiederholung 0\): Gut; Eval durchgefallen \(M6\)/);
+  assert.match(report, /\*\*Ausgabe A\*\* \(Wiederholung 0, 1\): Taugt nicht – verrät die Antwort, klingt unnatürlich; Eval bestanden/);
   assert.match(report, /\*\*Kommentar:\*\* B klingt gestelzt\./);
   assert.match(report, /`api\/ai\/card-variant\.ts`/);
 });
