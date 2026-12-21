@@ -172,7 +172,7 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
               </div>
             </div>
             <div className="flex items-center justify-between gap-3 px-2.5 pb-2.5 pt-2">
-              <span className="core-caption font-medium text-core-muted">CoRe-Modus</span>
+              <span className="core-caption font-medium text-core-muted">Automatische Umformulierungen</span>
               <CoreModeControl value={row.coreMode} onChange={(mode) => onSetCoreMode(row.id, mode)} />
             </div>
             <div className="-mx-1.5 grid gap-0.5 border-t border-core-border px-1.5 py-1.5">

@@ -296,7 +296,7 @@ test("[Vertrag: KI-Varianten je Kartenart, Zähler, Stapellauf und Anzeigen] Der
   await page.getByRole("button", { name: "Stapeloptionen für CoRe KI-Varianten", exact: true }).click();
   await page.locator('[data-testid^="deck-options-menu-"]').getByRole("button", { name: "Einstellungen" }).click();
   const dialog = deckSettingsDialog(page);
-  await expect(dialog.getByRole("switch", { name: "CoRe-Modus" })).toBeChecked();
+  await expect(dialog.getByRole("switch", { name: "Automatische Umformulierungen" })).toBeChecked();
 
   await expect(dialog.getByTestId("deck-settings-variant-count")).toHaveText("18 ohne Variante");
   await dialog.getByRole("button", { name: "Fehlende generieren" }).click();

@@ -28,7 +28,6 @@ const SYSTEM_PROMPT = [
   "Die neue Vorderseite fragt nach genau derselben Antwort wie die originale; vertausche niemals Frage und Antwort.",
   "Formuliere die Vorderseite erkennbar um, etwa mit anderer Satzstellung, anderem Fragewort oder anderem Blickwinkel.",
   "Beginne die neue Frage möglichst nicht mit denselben ersten Wörtern wie das Original; wechsle Fragewort, Satzbau oder Blickwinkel, statt nur ein einzelnes Wort zu tauschen. Die Frage soll natürlich klingen.",
-  "Statt „Wie viele …“ eignet sich zum Beispiel „Aus wie vielen …“, „Welche Anzahl …“ oder eine Aussage wie „Nenne die Zahl der …“.",
   "Prüfe vor dem Antworten, dass die Rückseite die richtige Antwort auf deine neue Frage ist; achte besonders auf Richtungswörter wie vor und nach oder folgt auf und geht voraus.",
   "Enthält avoid bereits vorhandene Formulierungen, formuliere deutlich anders als das Original und als jede davon.",
   "Die Rückseite bleibt inhaltlich gleich und knapp; übernimm Fachbegriffe, Namen, Zahlen, Einheiten und Formeln zeichengenau.",
@@ -93,9 +92,18 @@ const TEXTS: AiRouteTexts = {
   internal: "Die Variante konnte nicht generiert werden.",
 };
 
+const DEEPSEEK_FLASH = "deepseek/deepseek-v4.1-flash-1214";
+export const CARD_VARIANT_MODELS = {
+  basic: { model: DEEPSEEK_FLASH, effort: "low" },
+  "type-in": { model: DEEPSEEK_FLASH, effort: "low" },
+  cloze: { model: OPENROUTER_MODEL, effort: "medium" },
+  choice: { model: DEEPSEEK_FLASH, effort: "none" },
+} as const;
+
 export function buildOpenRouterPayload(input: AiCardVariantRequest) {
+  const { model, effort } = CARD_VARIANT_MODELS[input.kind];
   return {
-    model: OPENROUTER_MODEL,
+    model,
     messages: [
       { role: "system", content: systemPrompt(input.kind) },
       { role: "user", content: JSON.stringify({ source: input.source, ...(input.choice ? { choice: input.choice } : {}), ...(input.avoid?.length ? { avoid: input.avoid } : {}) }) },
@@ -109,8 +117,7 @@ export function buildOpenRouterPayload(input: AiCardVariantRequest) {
       },
     }],
     tool_choice: { type: "function", function: { name: "create_card_variant" } },
-    // Auswahl bleibt bei low: medium war dort im Eval nicht besser.
-    reasoning: { effort: input.kind === "choice" ? "low" : "medium" },
+    reasoning: { effort },
     max_tokens: MAX_AI_CARD_VARIANT_OUTPUT_TOKENS,
     stream: false,
     provider: { require_parameters: true, data_collection: "deny", zdr: true },
@@ -118,7 +125,7 @@ export function buildOpenRouterPayload(input: AiCardVariantRequest) {
 }
 
 export function extractGeneratedVariant(payload: unknown, input: AiCardVariantRequest): { result: AiCardVariantSuccess; costUsd: number | null } {
-  const { toolArguments, model, usage, costUsd } = readToolCall(payload, "create_card_variant", TEXTS);
+  const { toolArguments, model, usage, costUsd } = readToolCall(payload, "create_card_variant", TEXTS, CARD_VARIANT_MODELS[input.kind].model);
   const generated = parseGeneratedVariant(toolArguments, input);
   if (generated.kind === "invalid_fields") throw new HttpError(502, "invalid_tool_call", TEXTS.fields);
   if (generated.kind === "not_rephrasable") throw new HttpError(422, "not_rephrasable", "Diese Karte lässt sich nicht sinnvoll umformulieren.");

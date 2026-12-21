@@ -194,7 +194,7 @@ export function readBilling(payload: unknown): Billing {
 }
 
 /** The caller validates the arguments. */
-export function readToolCall(payload: unknown, tool: string, texts: ProviderTexts) {
+export function readToolCall(payload: unknown, tool: string, texts: ProviderTexts, requestedModel = OPENROUTER_MODEL) {
   const completion = v.safeParse(completionSchema, payload);
   if (!completion.success || completion.output.choices.length !== 1 || completion.output.choices[0].finish_reason === "length") {
     throw new HttpError(502, "invalid_provider_response", texts.invalid);
@@ -207,7 +207,7 @@ export function readToolCall(payload: unknown, tool: string, texts: ProviderText
   const usage = completion.output.usage;
   return {
     toolArguments,
-    model: completion.output.model || OPENROUTER_MODEL,
+    model: completion.output.model || requestedModel,
     usage: usage ? {
       promptTokens: usageValue(usage.prompt_tokens),
       completionTokens: usageValue(usage.completion_tokens),

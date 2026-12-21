@@ -1,0 +1,235 @@
+{
+  "cases": [
+    {
+      "id": "tarifzonen-5",
+      "category": "schwellen",
+      "subject": "recht-wirtschaft",
+      "split": "train",
+      "group": "tarifzonen",
+      "request": {
+        "source": "tarifzonen.md",
+        "count": 5
+      }
+    },
+    {
+      "id": "einstufung-5",
+      "category": "schwellen",
+      "subject": "sprachen",
+      "split": "dev",
+      "group": "einstufung",
+      "request": {
+        "source": "einstufung.md",
+        "count": 5
+      }
+    },
+    {
+      "id": "wertungen-5",
+      "category": "schwellen",
+      "subject": "mathematik",
+      "split": "holdout",
+      "group": "wertungen",
+      "request": {
+        "source": "wertungen.md",
+        "count": 5
+      }
+    },
+    {
+      "id": "betriebssysteme-netze-5",
+      "category": "lang-5",
+      "split": "dev",
+      "subject": "technik-it",
+      "group": "betriebssysteme-netze",
+      "request": {
+        "source": "betriebssysteme-netze.md",
+        "count": 5
+      }
+    },
+    {
+      "id": "betriebssysteme-netze-10",
+      "category": "lang-10",
+      "split": "dev",
+      "subject": "technik-it",
+      "group": "betriebssysteme-netze",
+      "request": {
+        "source": "betriebssysteme-netze.md",
+        "count": 10
+      }
+    },
+    {
+      "id": "betriebssysteme-netze-20",
+      "category": "lang-20",
+      "split": "dev",
+      "subject": "technik-it",
+      "group": "betriebssysteme-netze",
+      "request": {
+        "source": "betriebssysteme-netze.md",
+        "count": 20
+      }
+    },
+    {
+      "id": "betriebswirtschaft-grundlagen-5",
+      "category": "lang-5",
+      "split": "train",
+      "subject": "recht-wirtschaft",
+      "group": "betriebswirtschaft-grundlagen",
+      "request": {
+        "source": "betriebswirtschaft-grundlagen.txt",
+        "count": 5
+      }
+    },
+    {
+      "id": "betriebswirtschaft-grundlagen-10",
+      "category": "lang-10",
+      "split": "train",
+      "subject": "recht-wirtschaft",
+      "group": "betriebswirtschaft-grundlagen",
+      "request": {
+        "source": "betriebswirtschaft-grundlagen.txt",
+        "count": 10
+      }
+    },
+    {
+      "id": "betriebswirtschaft-grundlagen-20",
+      "category": "lang-20",
+      "split": "train",
+      "subject": "recht-wirtschaft",
+      "group": "betriebswirtschaft-grundlagen",
+      "request": {
+        "source": "betriebswirtschaft-grundlagen.txt",
+        "count": 20
+      }
+    },
+    {
+      "id": "europa-19-jahrhundert-5",
+      "category": "lang-5",
+      "split": "holdout",
+      "subject": "geschichte-geografie",
+      "group": "europa-19-jahrhundert",
+      "request": {
+        "source": "europa-19-jahrhundert.txt",
+        "count": 5
+      }
+    },
+    {
+      "id": "europa-19-jahrhundert-10",
+      "category": "lang-10",
+      "split": "holdout",
+      "subject": "geschichte-geografie",
+      "group": "europa-19-jahrhundert",
+      "request": {
+        "source": "europa-19-jahrhundert.txt",
+        "count": 10
+      }
+    },
+    {
+      "id": "europa-19-jahrhundert-20",
+      "category": "lang-20",
+      "split": "holdout",
+      "subject": "geschichte-geografie",
+      "group": "europa-19-jahrhundert",
+      "request": {
+        "source": "europa-19-jahrhundert.txt",
+        "count": 20
+      }
+    },
+    {
+      "id": "messstation-5",
+      "category": "lang-5",
+      "split": "dev",
+      "subject": "naturwissenschaft",
+      "group": "messstation",
+      "request": {
+        "source": "messstation.md",
+        "count": 5
+      }
+    },
+    {
+      "id": "messstation-10",
+      "category": "lang-10",
+      "split": "dev",
+      "subject": "naturwissenschaft",
+      "group": "messstation",
+      "request": {
+        "source": "messstation.md",
+        "count": 10
+      }
+    },
+    {
+      "id": "messstation-20",
+      "category": "lang-20",
+      "split": "dev",
+      "subject": "naturwissenschaft",
+      "group": "messstation",
+      "request": {
+        "source": "messstation.md",
+        "count": 20
+      }
+    },
+    {
+      "id": "wahlkurs-5",
+      "category": "lang-5",
+      "split": "dev",
+      "subject": "sprachen",
+      "group": "wahlkurs",
+      "request": {
+        "source": "wahlkurs.md",
+        "count": 5
+      }
+    },
+    {
+      "id": "wahlkurs-10",
+      "category": "lang-10",
+      "split": "dev",
+      "subject": "sprachen",
+      "group": "wahlkurs",
+      "request": {
+        "source": "wahlkurs.md",
+        "count": 10
+      }
+    },
+    {
+      "id": "wahlkurs-20",
+      "category": "lang-20",
+      "split": "dev",
+      "subject": "sprachen",
+      "group": "wahlkurs",
+      "request": {
+        "source": "wahlkurs.md",
+        "count": 20
+      }
+    },
+    {
+      "id": "liniennetz-5",
+      "category": "lang-5",
+      "split": "holdout",
+      "subject": "mathematik",
+      "group": "liniennetz",
+      "request": {
+        "source": "liniennetz.md",
+        "count": 5
+      }
+    },
+    {
+      "id": "liniennetz-10",
+      "category": "lang-10",
+      "split": "holdout",
+      "subject": "mathematik",
+      "group": "liniennetz",
+      "request": {
+        "source": "liniennetz.md",
+        "count": 10
+      }
+    },
+    {
+      "id": "liniennetz-20",
+      "category": "lang-20",
+      "split": "holdout",
+      "subject": "mathematik",
+      "group": "liniennetz",
+      "request": {
+        "source": "liniennetz.md",
+        "count": 20
+      }
+    }
+  ]
+}

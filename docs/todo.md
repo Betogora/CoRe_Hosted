@@ -1,13 +1,13 @@
 # CoRe TODO
 
-Stand: 2026-12-16
+Stand: 2026-12-21
 
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
 
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code; die
 Release-Voraussetzungen sind vor dem ersten externen Release fällig. Der
-P5-Nachschlag ist der Rest des KI-Hillclimbs. Der Community-Modus ist
+P5-Nachschlag wartet auf die Freigabe des Merges. Der Community-Modus ist
 entschieden und noch nicht begonnen. „Später“ ist geparkt.
 
 ## Offene Nachweise
@@ -83,13 +83,6 @@ neuen Code.
       IDs; ob die Umstellung vom 2026-12-15 (P7) den Fall behebt, ist ungeprüft.
       Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
       verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.
-- [ ] **Varianten für importierte reife Karten (Meldung f3b201d6):** Eine
-      Variante wird heute erst nach einer Antwort in CoRe angefordert
-      (`needsNextVariant` in `useStudySession.ts`), reife Importkarten
-      erscheinen deshalb zunächst im Original. Beim Lernstart für fällige Karten
-      über der Haltbarkeitsschwelle vorab erzeugen, begrenzt je Sitzung und
-      gekoppelt an das KI-Kontingent. Braucht eine Ergänzung zu ADR-039 und
-      ADR-011 (erlaubt die Anfrage im Hintergrund bisher nur nach einer Antwort).
 - [ ] **Großer Medienimport in privaten Fenstern:** Liegt IndexedDB nur im
       Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
       bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
@@ -97,48 +90,26 @@ neuen Code.
 
 ## P5-Nachschlag: KI-Hillclimb
 
-P5 ist am 2026-11-25 abgeschlossen; Stand je Route und Verlauf auf der Seite
-[KI-Eval](ai-eval.md), Regel in ADR-049. Unter Ziel liegt am Rückhalt
-Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
-95 %) wird bewusst nicht weiter verfolgt.
+Der Nachschlag ist auf `codex/p5-roadmap` abgeschlossen
+([Verlauf](history.md#betriebsnachweise), [Messstand](status.md)); den Merge
+gibt der Nutzer frei. Verfehlte Qualitätsziele bleiben gültig und stehen unter
+[„Später“](#ki).
 
-- [ ] **Lange Quellen über die ganze Länge:** Ein Auftrag ergibt höchstens
-      100 Karten, die Abschnitte (bis 6.000 Zeichen) laufen der Reihe nach.
-      Bei Normal (3,5–5 Karten je 1.000 Zeichen) ist nach etwa 20.000 Zeichen
-      (≈ 7 Seiten) Schluss, der Rest wird nicht abgefragt. Am Eval belegt
-      (`source-cards-v3`): Alle Läufe auf den Quellen mit rund 72.000 Zeichen
-      enden an der Grenze, die letzte belegte Stelle liegt bei 26–49 % der
-      Quelle, zentrale Kernaussagen (Q7) 32 %. Ein Kontingent nach Länge
-      (Ledger-Lauf `2026-12-03-v4-dev`, nicht übernommen: `limit` je
-      Abschnitt = offene Karten × Abschnittslänge ÷ noch offene Länge,
-      mindestens 1; Abschnitte mindestens 6.000 Zeichen und Länge ÷ 12)
-      belegte bis zum Ende und hob Q7 um 36 Punkte, wurde aber abgelehnt: Q2
-      sank nur bei Quellen mit ein oder zwei Abschnitten, deren Anfrage dabei
-      byte-gleich bleibt, also durch Streuung. Offen: ob `--coverage` nur
-      Fälle mit geänderter Anfrage vergleicht (Ergänzung von ADR-049), dann
-      erneut messen; danach ein Gliederungsaufruf, der nach Lernwert
-      statt Länge verteilt (braucht eine Ergänzung von ADR-011 und lange
-      Quellen mit ungleich wichtigen Teilen). Nachweis: letzte belegte Stelle
-      nahe am Ende, Q7 in jeder langen Gruppe +15 Punkte, Hauptwert nicht
-      schlechter. In derselben Welle: mehr Single Choice (bei allen Formen
-      4 % statt jeder achten Karte) und keine Doppelfragen aus Tabellenzeilen.
-      Feldbeleg (Meldung e1214d49): 300 Seiten ergaben nur Karten zu den ersten
-      25. Ziel ist die Auswahl der lernwertesten Karten der ganzen Quelle, nicht
-      der ersten 100; der Gliederungsaufruf ist deshalb das Ziel, das Kontingent
-      nach Länge die Zwischenstufe. Ebenfalls in derselben Welle (Meldung
-      aac23bc2): keine Floskeln wie „laut Quelle“, außer die Herkunft ist selbst
-      Lerninhalt; als weiche Regel, kein hartes Verbot.
-- [ ] **Quiz auf `source-cards-v3` klären:** Ein Quiz schickt eine
-      Stichprobe in einer Anfrage, die v3 auf 6.000 Zeichen begrenzt. Ein
-      PDF-Quiz fragt so nur etwa ein bis zwei zufällige Seiten ab. Zu klären:
-      Fragen auf mehrere Abschnitte verteilen oder den Gliederungsaufruf oben
-      mitnutzen. Ungemessen ist auch, ob luna mit der Kartenspanne von v3 und
-      Kartenmenge Mehr weiter genau die gewählte Fragenzahl liefert (gemessen
-      nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
-      Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten. Dazu (Meldung
-      5e00d9c1): Fragen nach Schwellen und Bereichen sind eindeutig („ab welchem
-      Anteil“), bei Single Choice ist genau eine Option richtig. Nachweis: eigene
-      Evalfälle mit Schwellenwerten.
+**Nie die drei gemischten Dev-Läufe** für Basic, Cloze und Hilfe unter
+`output/ai-eval` an einen externen Richter geben; sie enthalten lokale
+Anki-Daten.
+
+Nach dem Merge folgt in einem eigenen Branch:
+
+- [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete
+      Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
+      neueren Lernstand; der Fehler bestand schon vor P5. `writeNoteGraphsNow`
+      (`src/indexedDbCoreRepository.ts`) liest den gespeicherten Stand in
+      derselben Transaktion, behält Lernstand und Variantenleistung mit höherer
+      `studyRevision` und bildet erst daraus Katalog und Outbox; Import,
+      Stapelaktionen und Rückgängig nutzen denselben Weg. Nachweis: Tests mit
+      zwei Repository-Instanzen für Speichern und Rückgängig nach
+      zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
 
 ## Community-Modus
 
@@ -192,6 +163,17 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   `zipReader.ts` prüfen; Beleg je Folie oder Abschnitt).
 - Bilder als Quelle für Karten aus einer Quelle (teurer, eigener Hillclimb); braucht eine Ergänzung
   von ADR-011 (Agenda 3.3, 3.5).
+- KI-Qualität unter Ziel ([Ziele](ai-eval.md#ziele-und-grenzen), Messstand im [Status](status.md)): Quiz, Quellenkarten,
+  Auswahl- und Lückentextvarianten, H2 der Lernhilfe, Zusammenfassung. Eine neue Runde braucht einen Kandidaten aus Trainingsfehlern;
+  zuerst das Quiz: Bei 20 Fragen findet die Analyse zu wenige eigenständige Lerninhalte; Nachweis sind genau 5, 10 und 20
+  Fragen ohne Dubletten, bei langen Quellen aus Anfang, Mitte und Ende.
+- Rückhalt vom 19.12. für Quellenkarten, Quiz und Zusammenfassung wiederholen, sobald ohnehin gemessen wird: Zehn von 72
+  Aufträgen dauerten rund 750 Sekunden. Bei Quellenkarten (4) und Zusammenfassung (2) brachen dabei Anfragen ab; die vier
+  Quizze meldeten keinen gescheiterten Abschnitt und scheiterten an Anzahl und Single-Choice-Fragen.
+- Reale lange PDFs über 20.000 Zeichen durch Quellenkarten und Quiz prüfen, sobald eines vorliegt.
+- Modellrunde mit höchstens zwei Herausforderern je Funktion; Muse Ember erst, wenn ein ZDR-Endpunkt den erzwungenen
+  Werkzeugaufruf annimmt.
+- Kartentext bei der Variantenerzeugung nur einmal laden.
 - KI-Kontingente je Nutzer im Zusammenspiel mit Bezahlstufen bzw.
   Abonnements (Umfang je Stufe, Credits, Abrechnung nach Kosten).
 
@@ -205,8 +187,6 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 - Quiz-Feinschliff: Die Erstellung läuft weiter, wenn man Reiter oder Ansicht
   verlässt (heute bricht sie ab); Ablauf und Auswertung füllen wie die übrigen
   Stapelreiter die Breite, auf dem Telefon bleibt es kompakt.
-- Name des Schalters „CoRe-Modus“ nach dem Variantenkonzept; Vorschlag
-  „Umformulierungen“ (Agenda 1.7).
 - Simulator für das ganze Konto entfernen; stattdessen eine selbst klickbare
   Simulationskette je Karte für alle, Vorbild Flashka recherchieren (6.1).
 - Tageszahlen der Lernsitzung nach einem mitten in der Sitzung geänderten

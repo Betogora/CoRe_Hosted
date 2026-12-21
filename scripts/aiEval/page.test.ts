@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OPENROUTER_MODEL } from "../../server/aiRoute.ts";
 import { REQUEST_TYPES, bestRun, confirmationState, holdoutFor, parseLedger, seriesFor, type EvalLedger } from "./ledger.ts";
 import { aiEvalDocument, balanceSection, bestTable, progressSections } from "./page.ts";
 
 const variant = REQUEST_TYPES[0];
 const run = {
   requestType: variant.id, run: "2026-11-12-baseline", date: "2026-11-12", split: "dev" as const, promptVersion: variant.promptVersion, candidate: null, fingerprint: "0123456789abcdef",
-  model: OPENROUTER_MODEL, reasoning: "low", change: "Baseline", decision: "baseline" as const, cases: 60, repetitions: 3, main: 0.9, low: 0.84, high: 0.95, criteria: { M2: 0.98 },
+  model: variant.model, reasoning: "low", change: "Baseline", decision: "baseline" as const, cases: 60, repetitions: 3, main: 0.9, low: 0.84, high: 0.95, criteria: { M2: 0.98 },
   outcomes: { answer: 170, refused: 6, rejected: 4, timeout: 0 }, traps: { answers: 24, errors: 0 }, costUsd: 0.0004, costTotalUsd: 0.072, latencyP90Ms: 2300,
   judge: { model: "claude-opus-5-5", fingerprint: "fedcba9876543210", entries: 150, cached: 0, noise: { M2: 0.1, M6: 0.2 } },
 };
@@ -23,7 +22,7 @@ test("Ledger verlangt eine Baseline vor Runden, Vergleiche nur bei Runden und di
   assert.throws(() => parseLedger({ runs: [{ ...run, comparison: { noise: 0.04, gained: 1, lost: 0 } }], calibrations: [] }), /Baseline oder Messung am Rückhalt nie/);
   assert.throws(() => parseLedger({ runs: [{ ...run, criteria: {} }], calibrations: [] }), /M2 fehlt/);
   assert.throws(() => parseLedger({ runs: [{ ...run, low: 0.95 }], calibrations: [] }), /außerhalb seines Intervalls/);
-  assert.throws(() => parseLedger({ runs: [{ ...run, requestType: "quiz" }], calibrations: [] }), /ledger\.json: runs\.0\.requestType/);
+  assert.throws(() => parseLedger({ runs: [{ ...run, requestType: "unbekannt" }], calibrations: [] }), /ledger\.json: runs\.0\.requestType/);
   assert.throws(() => parseLedger({ runs: [{ ...holdout, decision: "baseline" }], calibrations: [] }), /Entscheidung holdout, und nur sie/);
   assert.throws(() => parseLedger({ runs: [run, { ...holdout, comparison: { noise: 0.04, gained: 1, lost: 0 } }], calibrations: [] }), /Rückhalt nie/);
 });
@@ -75,6 +74,7 @@ test("Verlauf zeichnet je Lauf einen Punkt, hält den Bestand als Linie und list
   const plot = html.match(/<svg class="docs-eval-plot"[\s\S]*?<\/svg>/)![0];
   assert.equal([...plot.matchAll(/<circle/g)].length, 3);
   assert.equal([...plot.matchAll(/data-decision="rejected"/g)].length, 1);
+  assert.equal([...plot.matchAll(/class="held"/g)].length, 1);
   assert.match(plot, /<path class="best" d="M[\d. ]+H[\d.]+V[\d.]+H[\d.]+"\/>/);
   assert.match(plot, /Ziel 95,0 %/);
   assert.doesNotMatch(plot, /NaN|undefined/);
@@ -82,14 +82,16 @@ test("Verlauf zeichnet je Lauf einen Punkt, hält den Bestand als Linie und list
   assert.match(html, /<td>\+5,0 Pkt\.<\/td>/);
   assert.equal([...html.matchAll(/<h3 id="ai-eval--verlauf-/g)].length, 1);
   const restart = { ...run, run: "neue-baseline", main: 0.7, low: 0.6, high: 0.8 };
-  const rows = progressSections(parseLedger({ runs: [run, round("accepted", "card-variant-v6", 0.95), restart, round("accepted", "card-variant-v7", 0.76)], calibrations: [] })).match(/<tr><th scope="row">\d+<\/th>.*?<\/tr>/g)!;
+  const restarted = progressSections(parseLedger({ runs: [run, round("accepted", "card-variant-v6", 0.95), restart, round("accepted", "card-variant-v7", 0.76)], calibrations: [] }));
+  assert.match(restarted, /<path class="restart" d="M[\d.]+ [\d.]+L[\d.]+ [\d.]+"\/><path class="best" d="M[\d. ]+H[\d.]+V[\d.]+H[\d.]+M/, "eine neue Baseline unterbricht den Bestand");
+  const rows = restarted.match(/<tr><th scope="row">\d+<\/th>.*?<\/tr>/g)!;
   assert.deepEqual(rows.map((row) => row.match(/<td>([^<]*Pkt\.)<\/td>/)![1]), ["±0,0 Pkt.", "+5,0 Pkt.", "±0,0 Pkt.", "+6,0 Pkt."], "jede Baseline setzt neu an, auch bei gleicher Fallzahl");
 });
 
 test("Die Bilanz summiert Läufe, Antworten, Kosten und Richteraufwand je Anfragetyp", () => {
   assert.equal(balanceSection(parseLedger({ runs: [], calibrations: [] })), "<p>Noch kein Lauf im Ledger.</p>");
   const html = balanceSection(sample());
-  assert.match(html, /<th scope="row">Variante Frage\/Antwort<\/th><td>4<\/td><td>720<\/td><td>0,29 USD<\/td><td>500<\/td><td>16,7 %<\/td><td>90,0 %<\/td><td>95,0 %<\/td><td>95,0 %<\/td>/);
+  assert.match(html, /<th scope="row">Variante Frage\/Antwort<\/th><td>4<\/td><td>1<\/td><td>720<\/td><td>0,29 USD<\/td><td>500<\/td><td>16,7 %<\/td><td>90,0 %<\/td><td>95,0 %<\/td><td>95,0 %<\/td>/);
   assert.match(html, /<th scope="row">alle<\/th><td>4<\/td>/);
 });
 

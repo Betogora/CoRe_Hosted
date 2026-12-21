@@ -14,9 +14,11 @@ Weicht der Prompt im Code vom besten Stand ab, ist er nicht gemessen.
 
 ## Verlauf
 
-Hauptwert auf dem Entscheidungsteil je Lauf. Ein Lauf ist eine Baseline oder
-eine Runde mit genau einer Änderung; Messungen am Rückhalt gehören zu keiner
-Reihe.
+Hauptwert aller Läufe in zeitlicher Folge. Ein nummerierter Lauf auf dem
+Entscheidungsteil ist eine Baseline oder eine Runde mit genau einer Änderung;
+Messungen am Rückhalt stehen dazwischen und gehören zu keiner Reihe. Eine neue
+Baseline unterbricht den Bestand: Dort änderten sich Fälle, Richter, Bogen,
+Parser oder Prompt, der Sprung ist also kein Nachweis einer Wirkung.
 
 ## Bilanz
 
@@ -36,13 +38,15 @@ ohne Übernahme; drei gerichtete Läufe am Entscheidungsteil je Welle.
 | --- | --- | --- | --- |
 | Varianten | ≥ 95 % | Fallen zu Richtung, Reihenfolge und Verneinung: 0 Fehler bei mindestens 40 Antworten je Kartenart | – |
 | KI hilft | ≥ 90 % | H2: höchstens 2 Fehler je 100 Antworten; H6: 0 Fehler in den Fallen bei mindestens 40 Antworten | Streaming erst, wenn die Latenz im Median über 4 s liegt |
-| Karten aus einer Quelle | ≥ 90 % | Q2 ≥ 98 % der bewerteten Karten | Q7 (zentrale Kernaussagen langer Quellen) entscheidet Änderungen der Abdeckung, Q6 ≥ 80 % bei Normal, keine Dubletten, Kartenmenge 60 % und 140 %, jede erlaubte Form kommt vor, wo das Dokument sie trägt |
+| Karten aus einer Quelle | ≥ 90 % | Q2 ≥ 98 % der bewerteten Karten | Q7 (zentrale Kernaussagen langer Quellen) entscheidet Änderungen der Abdeckung, Q6 ≥ 80 % bei Normal, keine Dubletten, Zielanzahl bei ausreichendem Material, jede erlaubte Form kommt vor, wo das Dokument sie trägt |
+| Quiz | ≥ 90 % | Q2 ≥ 98 %, Q5 fehlerfrei | Bei genügend Material genau 5, 10 und 20 Fragen mit je vier Optionen, alle Fragen fachlich prüfen |
 | Zusammenfassung | ≥ 90 % | Z6 ≥ 98 % der Abschnitte | Z2 ≥ 90 %, Z8 ≥ 80 %, jeder eingebaute Widerspruch gemeldet |
 
 - **Generator** ist der echte Payload der Route über OpenRouter mit ZDR und
   erzwungenem Tool-Call; ein Modell aus einer Subscription entwertete die
   Messung (fremder Systemprompt, kein Tool-Call, keine Kosten, keine Latenz).
-- **Richter** ist Opus 5.5 als Subagent in Claude Code, ohne Kalibrierung.
+- **Richter** ist je Vergleich ein festes starkes Modell in unabhängigen,
+  verblindeten Sitzungen. Keine manuelle Kalibrierung erforderlich.
   Gegen einen systematischen Fehler stehen automatische Kriterien, wo eine
   Regel prüfbar ist, das Richterrauschen und die Grenzfälle je Bericht.
 - **Selbst geschriebene Fälle** sind leichter als echte Karten; deshalb
@@ -61,7 +65,7 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
 | --- | --- | --- |
 | Fälle | `cases <typ>` | schreibt die Aufteilung neuer Fälle fest: je Kategorie und je Fach 35 % Training (`train`), 40 % Entscheidung (`dev`), 25 % Rückhalt (`holdout`), Fälle derselben `group` im selben Teil; `--corpus <n>` zieht Korpuskarten mit festem Startwert, höchstens drei je Stapel, gruppiert nach Notiz; druckt die Fallzahlen je Teil nach Kategorie, Fach und Schwierigkeit |
 | Erzeugen | `generate <typ> --run <name>` | je Fall zwei Antworten (`--repetitions`) auf dem Entscheidungsteil (`--split`) über Payload-Builder und Antwortprüfung der Route, `--concurrency` parallel (Vorgabe 4), bis `--budget` USD (Vorgabe 1); `--candidate <name>` ersetzt den Payload; ein zweiter Aufruf setzt fort |
-| Blöcke | `table <typ> --run <name>` | Richterblöcke ohne Dubletten und ohne Herkunft, gemischt, mit Kontrolleinträgen und Doppeln |
+| Blöcke | `table <typ> --run <name> --judge <modell>` | Richterblöcke ohne Dubletten und ohne Herkunft, gemischt, mit Kontrolleinträgen und Doppeln |
 | Richten | je Block ein Subagent [`eval-judge`](../.claude/agents/eval-judge.md) | Urteil und Sicherheit je Eintrag und Kriterium |
 | Auswerten | `score <typ> --run <name> --judge <modell>` | Bericht mit richtigen Antworten „x von n“ und Grenzfälle; am Entscheidungsteil die Entscheidung; `--target` nennt das Fehlerbild, `--coverage Q7` entscheidet über die Abdeckung langer Quellen, `--confirm` macht den Lauf zur Sammelprüfung; mit `--record` der Ledger-Eintrag und die Ergebnisdatei |
 | Nachmessen | `more <typ> --run <name>` | nach `score`, nur bei einem Richtereintrag je Antwort und nicht bei Sammelprüfungen: je zwei weitere Antworten für Kandidat und Bestand auf den Fällen, die kippen (Wiederholungen uneins oder anders als der Bestand); danach erneut `table`, Richter und `score` |
@@ -91,8 +95,11 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
 - Ein Kandidat ist ein Modul `<typ>/candidates/<name>.ts` im Datenordner,
   dessen Standardexport den gebauten Payload ändert (Prompt, Werkzeugschema,
   Ausgabegrenze, Reasoning, Modell); die Antwortprüfung bleibt die der Route.
-  Jeder Lauf hält den Fingerabdruck seiner Payloads fest; ein geänderter
-  Payload setzt ihn nicht fort.
+  Der Fingerabdruck erfasst bei mehrstufigen Aufträgen auch die Version
+  der Verarbeitung und repräsentative Folgeanfragen für alle Abschnitte.
+  Ändert sich die Steuerung, muss die Verarbeitungsversion steigen.
+  Die Gesamtzeit umfasst parallele Aufrufe nur einmal. `provider_ms`
+  summiert dagegen die Einzelzeiten.
 - Ein Block hat höchstens 25 Einträge und etwa 48.000 Zeichen, je Block urteilt
   ein frischer Richter. Ab zwei Blöcken steht ein Zehntel der Einträge
   (mindestens zehn) ein zweites Mal in einem anderen Block, zusätzlich zu
@@ -101,19 +108,31 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
   gekippte Urteile, dann die mit der geringsten Sicherheit. Sie enthält Ein-
   und Ausgaben und ist für den Nutzer; der Bericht selbst nennt nur
   Kennzahlen.
-- Ein Urteil gilt für Richterauftrag, Bogen, Eingabe und Ausgabe und landet im
+- Ein Urteil gilt für Richtermodell, Richterauftrag, Bogen, Eingabe und Ausgabe und landet im
   Urteilscache `<typ>/judge-cache.json`; dieselbe Ausgabe bekommt in späteren
   Läufen dasselbe Urteil ohne Richter. Ein anderer Richterauftrag oder Bogen
   ändert den Fingerabdruck des Richters, und die Reihe beginnt mit einer neuen
-  Baseline.
+  Baseline aus den vorhandenen Antworten.
 - `score` entscheidet eine Runde selbst: übernommen, wenn der gepaarte Abstand
   zum Bestand in mindestens 90 % der Bootstrap-Stichproben positiv ist (mit
   `--simplify` für Kürzungen: in weniger als 90 % negativ) und kein kritisches
   Kriterium, ebenso gepaart, in mindestens 90 % der Stichproben schlechter ist.
   Ein einzelner Fehler in einem kritischen Kriterium kippt die Entscheidung so
-  nicht; ob die absolute Schwelle hält, zeigt der Rückhalt. Kosten je Antwort
-  und Latenz p90 entscheiden nicht mit; der Bericht zeigt sie neben den
-  Richtwerten unten. Fallen (`trap`) zählt der Bericht getrennt.
+  nicht; ob die absolute Schwelle hält, zeigt der Rückhalt. Für Modellwechsel gilt zusätzlich die Regel zur Nichtunterlegenheit
+  aus ADR-049: Ein Mindestwert aus „Ziele und Grenzen“ hält den Wechsel nur
+  auf, wenn der Bestand ihn erfüllt; Zielwerte und Q7 sind keine Hürde. Das
+  Ledger vermerkt einen so übernommenen Wechsel. Die Laufzeit mehrstufiger
+  Aufträge zählt Wartezeit vor Wiederholungen nicht mit. Ohne vollständige Kostendaten gibt es keinen Nachweis des
+  Effizienzgewinns. Bei Nachmessungen fließen die Zusatzantworten auf beiden
+  Seiten in die Effizienz ein. Bei der Lernhilfe gilt die Nullfehlergrenze für
+  H6 unabhängig von H2. `--record` spielt mehrstufige Aufträge lokal mit den
+  aufgezeichneten Antworten nach und prüft Folgeanfragen und Auswahl.
+- Für `--coverage Q7` legt `generate` die betroffenen Fälle vor der ersten
+  Antwort fest. Jeder dieser Fälle braucht beidseitige Q7-Urteile. Die übrigen
+  Fälle werden separat verglichen; sind sie in mindestens 90 % der Stichproben
+  schlechter, auch in einem kritischen Kriterium, wird nicht übernommen. Kleine Zielzahlen im Training werden bei
+  v3 als Nutzerwünsche übergeben und als `ziel_erreicht` gemessen. Jeder reale
+  Lauf enthält eine Kontrollfrage mit absichtlich verfälschter Zeitangabe.
 - Scheitert ein Kandidat mit `--target` (Kriterien oder Kategorien seines
   Fehlerbilds) nur an der Schwelle für den Hauptwert, ist er vorläufig übernommen, wenn er dort
   mindestens zwei Fälle mehr gewinnt als verliert und am Rest höchstens einen
@@ -142,12 +161,13 @@ Richtwerte für Kosten und Latenz sind eine Größenordnung, keine Grenze. Ein
 Kandidat darüber braucht eine bewusste Entscheidung, bevor er in die Route
 kommt; ein Modellwechsel bleibt immer eine eigene Entscheidung.
 
-| Anfragetyp | Einheit | Bestand (2026-11-25) | Richtwert Kosten | Richtwert Latenz p90 |
+| Anfragetyp | Einheit | Bestand (2026-12-19) | Richtwert Kosten | Richtwert Latenz p90 |
 | --- | --- | --- | --- | --- |
-| Varianten | eine Variante | 0,08–0,15 mUSD, 3–4 s | ≤ 0,5 mUSD | ≤ 6 s |
-| KI hilft | eine Antwort | 0,12 mUSD, 6 s | ≤ 0,5 mUSD | ≤ 8 s |
-| Karten aus einer Quelle | ein Dokument | 2,1 mUSD, 74 s | ≤ 10 mUSD | ≤ 3 min |
-| Zusammenfassung | eine Zusammenfassung | 0,9 mUSD, 31 s | ≤ 3 mUSD | ≤ 60 s |
+| Varianten | eine Variante | 0,10–0,14 mUSD, 2–3 s | ≤ 0,5 mUSD | ≤ 6 s |
+| KI hilft | eine Antwort | 0,11 mUSD, 3 s | ≤ 0,5 mUSD | ≤ 8 s |
+| Karten aus einer Quelle | ein Dokument | 3,4 mUSD, 37 s | ≤ 10 mUSD | ≤ 3 min |
+| Quiz | ein Quiz | 3,4 mUSD, 21 s | – | – |
+| Zusammenfassung | eine Zusammenfassung | 1,1 mUSD, 17 s | ≤ 3 mUSD | ≤ 60 s |
 
 Eine Kalibrierung ist nicht vorgesehen, aber möglich: `calibration-table
 <typ>`, dann die Richter, dann `calibration-score <typ> --judge <modell>`.
@@ -189,7 +209,7 @@ Reihenfolge der Läufe. `npm run check:docs` prüft Form und Reihenfolge.
 | `criteria` | je Kriterium der Anteil, über die Antworten gemittelt; die kritischen Kriterien des Anfragetyps sind Pflicht |
 | `outcomes` | Antworten je Klasse: angenommen, abgelehnt, verworfen, Zeitüberschreitung |
 | `traps` | Antworten auf Fallen und davon Fehler bei kritischen Kriterien |
-| `costUsd`, `costTotalUsd`, `latencyP90Ms` | Kosten je Antwort und im Lauf, Latenz im 90. Perzentil |
+| `costUsd`, `costTotalUsd`, `costPerSuccessUsd`, `tokens`, `latencyP50Ms`, `latencyP90Ms` | Kosten je Antwort, insgesamt und je erfolgreichem Auftrag, mittlere Tokenzahl, Median und 90. Perzentil der Laufzeit. Ältere Läufe enthalten nur Kosten je Antwort, Gesamtkosten und p90. |
 | `metrics` | optional: Messgrößen je Antwort, über den Lauf gemittelt |
 | `judge` | Richtermodell, Fingerabdruck von Auftrag und Bogen, neu bewertete Einträge und Einträge aus dem Cache (ohne Kontrolleinträge), Rauschen je Kriterium |
 | `comparison` | nur bei Runden, gepaart auf den gemeinsamen Fällen mit dem Bestand: `noise` als halbe Breite des 95 %-Intervalls des Abstands, optional `better` als Anteil der Bootstrap-Stichproben mit positivem Abstand, `gained` und `lost` als gewonnene und verlorene Fälle, optional `target` als Fehlerbild |

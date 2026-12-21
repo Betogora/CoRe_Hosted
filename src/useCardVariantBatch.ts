@@ -20,7 +20,7 @@ export interface CardVariantBatchView {
   /** Unknown while the cards are still being checked. */
   total: number | null;
   outcome: string | null;
-  /** The card search for the action's candidates in the deck tree; null when it ran over selected cards. */
+  /** The card search for the deck tree's candidates and the cards refused on the way; null when it ran over selected cards. */
   cardQuery: string | null;
 }
 
@@ -43,7 +43,7 @@ export function useCardVariantBatch({ cards, store, generate, onToast }: {
     return { decks, deckIds: decks.filter((candidate) => tree.has(candidate.id) && (candidate.id === deck.id || createDefaultDeckSettings(candidate.deckSettings).coreMode === "on")).map((candidate) => candidate.id) };
   }, [store]);
   const candidateList = React.useCallback((deck: Deck, mode: CardVariantBatchMode, listId = `variants:${mode}:${deck.id}`) => (
-    { deckId: listId, deckIds: candidateDecks(deck).deckIds, query: CARD_VARIANT_CANDIDATE_QUERY[mode] }
+    { deckId: listId, deckIds: candidateDecks(deck).deckIds, query: `${CARD_VARIANT_CANDIDATE_QUERY[mode]}${mode === "missing" ? " -is:unrephrasable" : ""}` }
   ), [candidateDecks]);
 
   const start = React.useCallback((deck: Deck, { mode = "missing", deckSettings = deck.deckSettings, cardIds }: { mode?: CardVariantBatchMode; deckSettings?: Partial<DeckSettings>; cardIds?: readonly string[] } = {}) => {
@@ -93,9 +93,8 @@ export function useCardVariantBatch({ cards, store, generate, onToast }: {
   const countWithoutVariant = React.useCallback(async (deck: Deck) => {
     if (!cards) return null;
     countRef.current += 1;
-    // The action itself also lists refused cards: those of an older prompt version are retried.
     const list = candidateList(deck, "missing", `variants:count:${deck.id}:${countRef.current}`);
-    const page = await cards.queryCardPage({ ...list, query: `${list.query} -is:unrephrasable`, page: 0, pageSize: 1, sort: DEFAULT_CARD_TABLE_SORT });
+    const page = await cards.queryCardPage({ ...list, page: 0, pageSize: 1, sort: DEFAULT_CARD_TABLE_SORT });
     return page.limitedToLocalCatalog ? null : page.totalCount ?? null;
   }, [cards, candidateList]);
 

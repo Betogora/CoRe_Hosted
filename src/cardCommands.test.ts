@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
+import { createInProcessImportGraph } from "./apkgImport.ts";
 import { createCardCommands } from "./cardCommands.ts";
-import { createBasicNote, createCoreDeck } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, setCardSuspended } from "./coreModel.ts";
 import type { Card, Note } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import { advanceDailyReviewSession, answerVariant, createDailyReviewSessionIndex, createDailyReviewSessionState, getNextDailyReviewSessionItem } from "./reviewService.ts";
+import { createStudyVariantQueue } from "./studyVariants.ts";
 import { DEFAULT_CARD_TABLE_SORT } from "./libraryModel.ts";
 import { createWorkspaceStore } from "./workspaceStore.ts";
 
@@ -15,7 +18,7 @@ Object.assign(globalThis, { IDBKeyRange });
 const CREATED_AT = "2026-11-01T00:00:00.000Z";
 const NOW = "2026-11-12T10:00:00.000Z";
 
-async function setup({ cloud = null }: { cloud?: unknown } = {}) {
+async function setup({ cloud = null, userId = randomUUID() }: { cloud?: unknown; userId?: string } = {}) {
   const graphs = [0, 1].map((index) => {
     const created = createBasicNote("deck-a", `Frage ${index}`, `Antwort ${index}`, { reverse: index === 0, createdAt: CREATED_AT });
     const note: Note = { ...created.note, id: `note-${index}` };
@@ -33,7 +36,7 @@ async function setup({ cloud = null }: { cloud?: unknown } = {}) {
     notes: graphs.map((graph) => graph.note),
     updatedAt: CREATED_AT,
   };
-  const repository = await createIndexedDbCoreRepository({ userId: randomUUID(), initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const repository = await createIndexedDbCoreRepository({ userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
   const store = createWorkspaceStore();
   const refresh = ({ preserveCardPages = false } = {}) => store.set({ state: repository.getShellState(), ...(preserveCardPages ? {} : { cardPages: {} }) });
   refresh();
@@ -44,7 +47,7 @@ async function setup({ cloud = null }: { cloud?: unknown } = {}) {
     deckId, page: 0, pageSize: 50, query: "", sort: DEFAULT_CARD_TABLE_SORT, selectedCardId, searchContext: { todayStart: Date.parse(NOW) },
   });
   const shownIds = (deckId: string) => store.get().cardPages[deckId]?.pages[0]?.map((entry) => entry.id).sort();
-  return { repository, store, commands, showList, shownIds, bootRun: { current: 1 } };
+  return { repository, store, commands, showList, shownIds, initialState, bootRun: { current: 1 } };
 }
 
 test("Inhalt speichern aktualisiert Store, offene Karte und die Zeilen aller Stapel, die den Inhalt zeigen", async () => {
@@ -238,5 +241,184 @@ test("die Variantenerzeugung merkt sich „nicht umformulierbar“ und abgewiese
     assert.equal(body?.card.variants.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("Erzeugungen derselben Karte laufen nacheinander; eine inzwischen überflüssige automatische Variante wird nicht gespeichert", async () => {
+  const cloud = { auth: { getSession: async () => ({ data: { session: { access_token: "token" } }, error: null }) } };
+  const { repository, commands } = await setup({ cloud });
+  const mature = (card: Card): Card => ({ ...card, study: { ...card.study, state: "review", reps: 3, stability: 30, difficulty: 5, lastRating: "good", lastReviewedAt: "2026-11-01T00:00:00.000Z", extra: { ...card.study.extra, stabilityFast: 30, variantStage: 0 } } });
+  await repository.updateCard("card-1-forward", mature);
+  const answers: Array<(front: string) => void> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise((resolve) => answers.push((front) => resolve(Response.json({ variant: { front, back: "Antwort 1" }, model: "provider/model", privacyMode: "zdr", usage: null }))));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const fronts = async () => (await repository.loadCardBody("card-1-forward"))!.card.variants.filter((variant) => !variant.deletedAt).map((variant) => variant.front);
+  try {
+    const body = (await repository.loadCardBody("card-1-forward"))!;
+    const automatic = commands.generateStudyVariant(body.card, body.note.contentRevision);
+    await settle();
+    const manual = commands.generateDeckCardVariant("deck-a", "card-1-forward", "refresh");
+    await settle();
+    assert.equal(answers.length, 1, "die manuelle Erzeugung wartet auf die laufende");
+    answers[0]("Automatisch gefragt");
+    assert.deepEqual((await automatic)?.variants.map((variant) => variant.front), ["Automatisch gefragt"]);
+    await settle();
+    assert.equal(answers.length, 2);
+    answers[1]("Von Hand gefragt");
+    await manual;
+    assert.deepEqual(await fronts(), ["Von Hand gefragt"]);
+
+    await repository.updateCard("card-1-forward", (card) => ({ ...card, variants: [] }));
+    const late = commands.generateStudyVariant((await repository.loadCardBody("card-1-forward"))!.card, body.note.contentRevision);
+    await settle();
+    await repository.updateCard("card-1-forward", (card) => addCardVariant(card, { id: "synced", front: "Vom anderen Gerät", back: "Antwort 1" }, NOW));
+    answers[2]("Zu spät gefragt");
+    await late;
+    assert.deepEqual(await fronts(), ["Vom anderen Gerät"], "die synchronisierte Variante genügt der Stufe");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt keine inzwischen versorgte Karte; ausgesetzte Karten erhalten Varianten von Hand", async () => {
+  const cloud = { auth: { getSession: async () => ({ data: { session: { access_token: "token" } }, error: null }) } };
+  const { repository, commands } = await setup({ cloud });
+  const mature = (card: Card): Card => ({ ...card, study: { ...card.study, state: "review", reps: 3, stability: 30, difficulty: 5, lastRating: "good", lastReviewedAt: "2026-11-01T00:00:00.000Z", extra: { ...card.study.extra, stabilityFast: 30, variantStage: 0 } } });
+  await repository.updateCard("card-1-forward", mature);
+  const answers: Array<(response: Response) => void> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise((resolve) => answers.push(resolve));
+  const variant = (front: string) => Response.json({ variant: { front, back: "Antwort 1" }, model: "provider/model", privacyMode: "zdr", usage: null });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  try {
+    const body = (await repository.loadCardBody("card-1-forward"))!;
+    const first = commands.generateStudyVariant(body.card, body.note.contentRevision);
+    const second = commands.generateStudyVariant(body.card, body.note.contentRevision);
+    await settle();
+    answers[0](variant("Einmal gefragt"));
+    await first;
+    await settle();
+    assert.equal(answers.length, 1, "der zweite Aufruf übernimmt das Ergebnis des ersten");
+    await second;
+
+    await repository.updateCard("card-1-forward", (card) => ({ ...card, variants: [] }));
+    const late = commands.generateStudyVariant((await repository.loadCardBody("card-1-forward"))!.card, body.note.contentRevision);
+    await settle();
+    await repository.updateCard("card-1-forward", (card) => addCardVariant(card, { id: "synced", front: "Vom anderen Gerät", back: "Antwort 1" }, NOW));
+    answers[1](Response.json({ error: { code: "not_rephrasable", message: "Diese Karte lässt sich nicht sinnvoll umformulieren." } }, { status: 422 }));
+    await late.catch(() => undefined);
+    assert.equal((await repository.loadCardBody("card-1-forward"))!.card.variantRefusal, undefined);
+
+    await repository.updateCard("card-0-forward", (card) => setCardSuspended(card, true, NOW));
+    const manual = commands.generateDeckCardVariant("deck-a", "card-0-forward");
+    await settle();
+    answers[2](variant("Ausgesetzt gefragt"));
+    await manual;
+    assert.deepEqual((await repository.loadCardBody("card-0-forward"))!.card.variants.map((entry) => entry.front), ["Ausgesetzt gefragt"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekarte als Variante; Outbox, Neustart und zweites Gerät behalten sie", async () => {
+  const cloud = { auth: { getSession: async () => ({ data: { session: { access_token: "token" } }, error: null }) } };
+  const userId = randomUUID();
+  const { repository, store, commands, initialState } = await setup({ cloud, userId });
+  const imported = ["a", "b", "c"].map((id, index) => {
+    const created = createBasicNote("import-deck", `Frage ${id}`, `Antwort ${id}`, { createdAt: CREATED_AT });
+    const note: Note = { ...created.note, id: `note-${id}` };
+    const card: Card = { ...created.cards[0], id: `card-${id}`, noteId: note.id, deckId: "import-deck", study: { ...created.cards[0].study, state: "review", reps: 3, stability: 30, difficulty: 5, lastRating: "good", lastReviewedAt: "2026-11-01T00:00:00.000Z", dueAt: `2026-11-12T0${index + 1}:00:00.000Z`, extra: { ...created.cards[0].study.extra, stabilityFast: 30, variantStage: 0 } } };
+    return { note, card };
+  });
+  await repository.commitImportGraph(createInProcessImportGraph({ deckCount: 1, noteCount: 3, cardCount: 3, reviewEventCount: 0, mediaCount: 0, ankiGuids: [] }, () => [
+    { kind: "decks", decks: [{ id: "import-deck", ankiDeckId: "anki-deck", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] },
+    { kind: "notes", notes: imported.map((entry) => entry.note), noteSources: [], cards: imported.map((entry) => entry.card) },
+  ]), { deckSettings: {} });
+  store.set({ state: repository.getShellState(), cardPages: {} });
+
+  const answers: Array<(variant: { front: string; back: string }) => void> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise((resolve) => answers.push((variant) => resolve(Response.json({ variant, model: "provider/model", privacyMode: "zdr", usage: null }))));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const options = { now: NOW, timeZone: "UTC" };
+  const pinned = (item: { sessionInfo: { key: string }; variantId: string; card: Card }) => ({ shownKey: item.sessionInfo.key, shown: { key: item.sessionInfo.key, variantId: item.variantId, variants: item.card.variants } });
+  try {
+    const session = await repository.loadReviewSession(["import-deck"], options);
+    const deck = { ...store.get().state!.decks.find((candidate) => candidate.id === "import-deck")!, cards: session.cards.map((entry) => entry.card) };
+    const index = createDailyReviewSessionIndex(deck);
+    let sessionState = createDailyReviewSessionState(session.cards.map((entry) => ({ deckId: entry.deckId, cardId: entry.card.id })));
+    const first = getNextDailyReviewSessionItem(deck, sessionState, { ...options, sessionIndex: index })!;
+    assert.deepEqual([first.cardId, first.variantId], ["card-a", "card-a"], "das Original kommt sofort, ohne auf die KI zu warten");
+
+    const queue = createStudyVariantQueue(commands.generateStudyVariant);
+    queue.prepare(index, sessionState.remainingInitialKeys, first.sessionInfo.key, new Map(session.notes.map((note) => [note.id, note])), NOW, 0, "UTC");
+    await settle();
+    assert.equal(answers.length, 2, "die nächsten Karten, nicht die gezeigte");
+    answers[1]({ front: "Umformuliert c", back: "Antwort c" });
+    await settle();
+
+    const answeredA = answerVariant({ ...deck, cards: [first.card], reviewEvents: [] }, "card-a", null, "good", options);
+    repository.recordReview(answeredA);
+    Object.defineProperty(globalThis.navigator, "onLine", { value: false, configurable: true });
+    queue.answered(answeredA.deck, answeredA.updatedCard);
+    await settle();
+    assert.equal(answers.length, 2, "offline wird nichts angefragt");
+    delete (globalThis.navigator as { onLine?: boolean }).onLine;
+    sessionState = advanceDailyReviewSession(sessionState, { key: first.sessionInfo.key, rating: "good", nextReviewState: answeredA.updatedCard.study });
+
+    const second = getNextDailyReviewSessionItem(deck, sessionState, { ...options, sessionIndex: index })!;
+    assert.deepEqual([second.cardId, second.variantId], ["card-b", "card-b"], "ohne fertige Variante kommt das Original");
+    answers[0]({ front: "Umformuliert b", back: "Antwort b" });
+    await settle();
+    const catalog = (await repository.listCatalogPage("import-deck")).items.find((entry) => entry.id === "card-b");
+    assert.equal(catalog?.activeVariantCount, 1, "der Katalog zeigt die spät gespeicherte Variante");
+    const reloaded = await repository.loadReviewSession(["import-deck"], options);
+    const reloadedDeck = { ...deck, cards: reloaded.cards.map((entry) => entry.card) };
+    const rebuilt = createDailyReviewSessionIndex(reloadedDeck);
+    assert.notEqual(getNextDailyReviewSessionItem(reloadedDeck, sessionState, { ...options, sessionIndex: rebuilt })?.variantId, "card-b", "der neu aufgebaute Index enthält die späte Variante");
+    assert.equal(getNextDailyReviewSessionItem(reloadedDeck, sessionState, { ...options, sessionIndex: rebuilt, ...pinned(second) })?.variantId, "card-b", "die gezeigte Frage bleibt bis zur Antwort");
+
+    const answeredB = answerVariant({ ...deck, cards: [second.card], reviewEvents: [] }, "card-b", null, "good", options);
+    repository.recordReview(answeredB);
+    sessionState = advanceDailyReviewSession(sessionState, { key: second.sessionInfo.key, rating: "good", nextReviewState: answeredB.updatedCard.study });
+    const third = getNextDailyReviewSessionItem(deck, sessionState, { ...options, sessionIndex: index })!;
+    assert.equal(third.cardId, "card-c");
+    assert.equal(third.variant?.front, "Umformuliert c", "die vorbereitete Folgekarte kommt als Variante");
+    const answeredC = answerVariant({ ...deck, cards: [third.card], reviewEvents: [] }, "card-c", third.variantId, "good", options);
+    repository.recordReview(answeredC);
+    repository.undoReview(answeredC, third.card);
+    const again = answerVariant({ ...deck, cards: [third.card], reviewEvents: [] }, "card-c", third.variantId, "good", options);
+    repository.recordReview(again);
+    await repository.flush();
+    queue.stop();
+
+    const pending = repository.outbox.listPending();
+    const reviews = pending.filter((mutation) => mutation.type !== "entity-mutation" && (mutation.payload as { card?: { id?: string } }).card?.id === "card-c");
+    assert.deepEqual(reviews.map((mutation) => [mutation.type, (mutation.payload as { event: { variantId: string | null } }).event.variantId]), [["review-atomic", third.variantId], ["review-undo", third.variantId], ["review-atomic", third.variantId]]);
+    const variantMutations = pending.filter((mutation) => mutation.type === "entity-mutation" && mutation.table === "card_variants");
+    assert.equal(variantMutations.length, 2, "beide Varianten warten auf den Versand");
+    repository.close();
+
+    const reopened = await createIndexedDbCoreRepository({ userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+    const stored = (await reopened.loadCardBody("card-c"))!;
+    assert.deepEqual(stored.card.variants.map((variant) => variant.front), ["Umformuliert c"], "nach Tab-Ende und Neustart ist die Variante noch da");
+    assert.equal(stored.card.study.extra.variantStage, again.updatedCard.study.extra.variantStage);
+    const sent = await reopened.outbox.readEntities(variantMutations);
+    const sentVariant = [...sent.values()].find((variant) => (variant as Card["variants"][number]).cardId === "card-c") as Card["variants"][number];
+    const { note: noteEntity, cards: [cardEntity] } = (await reopened.loadNoteGraph("note-c"))!;
+    reopened.close();
+
+    const other = await createIndexedDbCoreRepository({ userId: randomUUID(), initialState: { ...initialState, decks: [...initialState.decks, { ...deck, cards: [] }] }, indexedDb: indexedDB as unknown as IDBFactory });
+    await other.applyCloudPage({ table: "notes", reset: false, entities: [noteEntity] });
+    await other.applyCloudPage({ table: "cards", reset: false, entities: [{ ...cardEntity, variants: [] }] });
+    await other.applyCloudPage({ table: "card_variants", reset: false, entities: [sentVariant] });
+    const later = new Date(Date.parse(again.updatedCard.study.dueAt!) + 3_600_000).toISOString();
+    const otherSession = await other.loadReviewSession(["import-deck"], { now: later, timeZone: "UTC" });
+    assert.deepEqual(otherSession.cards.find((entry) => entry.card.id === "card-c")?.card.variants.map((variant) => variant.front), ["Umformuliert c"], "das zweite Gerät übernimmt die Variante");
+    other.close();
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete (globalThis.navigator as { onLine?: boolean }).onLine;
   }
 });

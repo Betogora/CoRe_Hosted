@@ -234,6 +234,7 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
         {panel("variants", tab === "variants" ? (
           <React.Suspense fallback={loading}>
             <CardEditorVariantsTab
+              now={props.now}
               deck={props.deck}
               note={note}
               card={card}

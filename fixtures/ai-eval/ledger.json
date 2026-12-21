@@ -3897,6 +3897,2974 @@
         "lost": 11
       },
       "reason": "In den Trainingsantworten erzeugen gleichzeitige Abschnitte keine doppelten Fragen; die ähnlichsten Paare über Abschnittsgrenzen (42 von 1.419 Karten) fragen unterschiedliche Regeln ab, etwa Potenz- gegen Produktregel. Belege, Formen und Kartenmengen bleiben wie im Bestand, nur die Latenz p90 sinkt von 68,2 auf 47,1 s."
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "b76941692d4d50a9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 59,
+      "repetitions": 2,
+      "main": 0.8644,
+      "low": 0.7797,
+      "high": 0.9407,
+      "criteria": {
+        "M1": 0.9407,
+        "M2": 0.9174,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8532,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 109,
+        "refused": 2,
+        "rejected": 7,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 44,
+        "errors": 2
+      },
+      "costUsd": 0.000112,
+      "costTotalUsd": 0.0132,
+      "latencyP50Ms": 988,
+      "tokens": 728,
+      "costPerSuccessUsd": 0.00012074495412844042,
+      "latencyP90Ms": 1541,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "d7c427ebe788a054",
+        "entries": 90,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "6deb255a3b363a6f",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 54,
+      "repetitions": 2,
+      "main": 0.8796,
+      "low": 0.8056,
+      "high": 0.9352,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9151,
+        "M3": 0.9811,
+        "M4": 0.9811,
+        "M5": 1,
+        "M6": 0.8679,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 106,
+        "refused": 2,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 54,
+        "errors": 5
+      },
+      "costUsd": 0.0000969,
+      "costTotalUsd": 0.0105,
+      "latencyP50Ms": 1030,
+      "tokens": 622,
+      "costPerSuccessUsd": 0.00009874811320754717,
+      "latencyP90Ms": 2209,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "69e70e670b1ee00e",
+        "entries": 91,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "3378348e7d108af9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 47,
+      "repetitions": 2,
+      "main": 0.8617,
+      "low": 0.7872,
+      "high": 0.9362,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.8804,
+        "M3": 1,
+        "M4": 0.9783,
+        "M5": 1,
+        "M6": 0.837,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 92,
+        "refused": 2,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 48,
+        "errors": 6
+      },
+      "costUsd": 0.000138,
+      "costTotalUsd": 0.013,
+      "latencyP50Ms": 1892,
+      "tokens": 786,
+      "costPerSuccessUsd": 0.00014118913043478253,
+      "latencyP90Ms": 2964,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "0235f972ec9ba8c8",
+        "entries": 87,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-help",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "card-help-v3",
+      "candidate": null,
+      "fingerprint": "ddd8a90559ea6b42",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 46,
+      "repetitions": 2,
+      "main": 0.9239,
+      "low": 0.8605,
+      "high": 0.9778,
+      "criteria": {
+        "H0": 1,
+        "H1": 1,
+        "H2": 0.9457,
+        "H3": 1,
+        "H4": 0.9444,
+        "H5": 0.9444,
+        "H6": 1,
+        "H7": 0.9891,
+        "H8": 1
+      },
+      "outcomes": {
+        "answer": 92,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 44,
+        "errors": 2
+      },
+      "costUsd": 0.000106,
+      "costTotalUsd": 0.00977,
+      "latencyP50Ms": 1753,
+      "tokens": 533,
+      "costPerSuccessUsd": 0.00010618913043478261,
+      "latencyP90Ms": 2460,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "fc1451f857ff8c5f",
+        "entries": 91,
+        "cached": 0,
+        "noise": {
+          "H1": 0,
+          "H2": 0,
+          "H3": 0,
+          "H5": 0,
+          "H6": 0,
+          "H7": 0
+        }
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "ccf2e2b3efc8fec5",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.34,
+      "low": 0.1417,
+      "high": 0.525,
+      "criteria": {
+        "Anzahl": 0.65,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.6743,
+        "Q3": 0.9817,
+        "Q4": 0.8616,
+        "Q5": 0.7646
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.000915,
+      "costTotalUsd": 0.0183,
+      "latencyP50Ms": 6471,
+      "tokens": 4977,
+      "costPerSuccessUsd": 0.0014074253846153848,
+      "latencyP90Ms": 10541,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "d676266ba4c393bc",
+        "entries": 179,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.0556,
+          "Q5": 0.1111
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.2007,
+        "anteil_single_choice": 0.7993,
+        "anzahl_korrekt": 0.65,
+        "belegte_stellen": 0.2103,
+        "drittel": 2.55,
+        "karten": 9.05,
+        "karten_je_1000_zeichen": 1.0624,
+        "letzte_belegte_stelle": 0.9719,
+        "obergrenze_erreicht": 0,
+        "verworfen": 0.05
+      }
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "cf62c2d50e7b35a9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 37,
+      "repetitions": 2,
+      "main": 0.8649,
+      "low": 0.7703,
+      "high": 0.9459,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9167,
+        "M3": 1,
+        "M4": 0.9722,
+        "M5": 1,
+        "M6": 0.8194,
+        "M7": 0.973
+      },
+      "outcomes": {
+        "answer": 74,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 4
+      },
+      "costUsd": 0.0000984,
+      "costTotalUsd": 0.00728,
+      "latencyP50Ms": 1172,
+      "tokens": 624,
+      "costPerSuccessUsd": 0.0000984216216216216,
+      "latencyP90Ms": 2170,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "69e70e670b1ee00e",
+        "entries": 65,
+        "cached": 0,
+        "noise": {
+          "M2": 0.1,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "12c38c1139cfe18a",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 7,
+      "repetitions": 2,
+      "main": 0.2071,
+      "low": 0.1917,
+      "high": 0.3,
+      "criteria": {
+        "Anzahl": 0.7857,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.5458,
+        "Q3": 0.9786,
+        "Q4": 0.7655,
+        "Q5": 0.5718
+      },
+      "outcomes": {
+        "answer": 14,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00094,
+      "costTotalUsd": 0.0132,
+      "latencyP50Ms": 7143,
+      "tokens": 4715,
+      "costPerSuccessUsd": 0.0011964904545454546,
+      "latencyP90Ms": 18003,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "d676266ba4c393bc",
+        "entries": 134,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.0714,
+          "Q3": 0.0714,
+          "Q4": 0.1429,
+          "Q5": 0.1429
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.1696,
+        "anteil_single_choice": 0.8304,
+        "anzahl_korrekt": 0.7857,
+        "belegte_stellen": 0.225,
+        "drittel": 2.1429,
+        "karten": 9.6429,
+        "karten_je_1000_zeichen": 1.3982,
+        "letzte_belegte_stelle": 0.7611,
+        "obergrenze_erreicht": 0,
+        "verworfen": 0
+      }
+    },
+    {
+      "requestType": "learning-summary",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "learning-summary-v7",
+      "candidate": null,
+      "fingerprint": "fde6392295422579",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 12,
+      "repetitions": 2,
+      "main": 0.8542,
+      "low": 0.6458,
+      "high": 1,
+      "criteria": {
+        "Z1": 1,
+        "Z2": 0.9167,
+        "Z3": 1,
+        "Z4": 1,
+        "Z6": 0.9375,
+        "Z7": 0.7083,
+        "Z8": 0.9301,
+        "Z9": 1
+      },
+      "outcomes": {
+        "answer": 24,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00105,
+      "costTotalUsd": 0.0253,
+      "latencyP50Ms": 12349,
+      "tokens": 4669,
+      "costPerSuccessUsd": 0.0010529266666666666,
+      "latencyP90Ms": 17119,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "970ebed6567c8e77",
+        "entries": 72,
+        "cached": 0,
+        "noise": {
+          "Z6": 0,
+          "Z7": 0,
+          "Z8": 0,
+          "Z9": 0
+        }
+      },
+      "metrics": {
+        "abschnitte": 4.5,
+        "belegtes_material": 0.9872,
+        "querbezuege": 1.625,
+        "warnungen": 1.375,
+        "woerter": 416.375
+      }
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "a3113d0394028faa",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.7253,
+      "low": 0.5833,
+      "high": 0.828,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9632,
+        "Q3": 0.9048,
+        "Q4": 0.7476,
+        "Q5": 0.8333,
+        "Q6": 0.4295,
+        "Q7": 0.5222
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00261,
+      "costTotalUsd": 0.151,
+      "latencyP50Ms": 12161,
+      "tokens": 12773,
+      "costPerSuccessUsd": 0.0026095580172413794,
+      "latencyP90Ms": 21375,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "9509567bbe62c28b",
+        "entries": 308,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.1304,
+          "Q6": 0.0132,
+          "Q7": 0.0333
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9313,
+        "anteil_lueckentext": 0.0281,
+        "anteil_multiple_choice": 0.0207,
+        "anteil_single_choice": 0.02,
+        "belegte_stellen": 0.8256,
+        "karten": 51.2241,
+        "karten_je_1000_zeichen": 4.5495,
+        "letzte_belegte_stelle": 0.8977,
+        "obergrenze_erreicht": 0.1897,
+        "provider_ms": 21062.9828,
+        "verworfen": 0.9483
+      }
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "7e654f7fd5e96c48",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 39,
+      "repetitions": 2,
+      "main": 0.8846,
+      "low": 0.7949,
+      "high": 0.9615,
+      "criteria": {
+        "M1": 0.9615,
+        "M2": 0.9333,
+        "M3": 0.9867,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8667,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 75,
+        "refused": 0,
+        "rejected": 3,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 2
+      },
+      "costUsd": 0.000148,
+      "costTotalUsd": 0.0115,
+      "latencyP50Ms": 1765,
+      "tokens": 807,
+      "costPerSuccessUsd": 0.00015373733333333336,
+      "latencyP90Ms": 2597,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "0235f972ec9ba8c8",
+        "entries": 73,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      }
+    },
+    {
+      "requestType": "card-help",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-help-v3",
+      "candidate": null,
+      "fingerprint": "abc2f34bbe69a270",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 42,
+      "repetitions": 2,
+      "main": 0.9643,
+      "low": 0.9186,
+      "high": 1,
+      "criteria": {
+        "H0": 1,
+        "H1": 1,
+        "H2": 0.9762,
+        "H3": 1,
+        "H4": 1,
+        "H5": 0.9808,
+        "H6": 1,
+        "H7": 0.9881,
+        "H8": 1
+      },
+      "outcomes": {
+        "answer": 84,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 2
+      },
+      "costUsd": 0.0000976,
+      "costTotalUsd": 0.0082,
+      "latencyP50Ms": 1538,
+      "tokens": 511,
+      "costPerSuccessUsd": 0.00009762738095238095,
+      "latencyP90Ms": 2347,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "fc1451f857ff8c5f",
+        "entries": 83,
+        "cached": 0,
+        "noise": {
+          "H1": 0,
+          "H2": 0,
+          "H3": 0,
+          "H4": 0,
+          "H5": 0.2,
+          "H6": 0,
+          "H7": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "23abc72e9d81bb7b",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 45,
+      "repetitions": 2,
+      "main": 0.8,
+      "low": 0.6889,
+      "high": 0.9,
+      "criteria": {
+        "M1": 0.9,
+        "M2": 0.9114,
+        "M3": 0.9873,
+        "M4": 0.9873,
+        "M5": 1,
+        "M6": 0.8608,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 79,
+        "refused": 2,
+        "rejected": 9,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 37,
+        "errors": 3
+      },
+      "costUsd": 0.000106,
+      "costTotalUsd": 0.00956,
+      "latencyP50Ms": 1026,
+      "tokens": 707,
+      "costPerSuccessUsd": 0.00012095189873417724,
+      "latencyP90Ms": 1494,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "d7c427ebe788a054",
+        "entries": 67,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-16-luna-holdout",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "81f59a8692b715f0",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 17,
+      "repetitions": 2,
+      "main": 0.7255,
+      "low": 0.4756,
+      "high": 0.8867,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9843,
+        "Q3": 0.8917,
+        "Q4": 0.7417,
+        "Q5": 1,
+        "Q6": 0.435,
+        "Q7": 0.58
+      },
+      "outcomes": {
+        "answer": 34,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00246,
+      "costTotalUsd": 0.0836,
+      "latencyP50Ms": 12067,
+      "tokens": 12209,
+      "costPerSuccessUsd": 0.0024573814705882353,
+      "latencyP90Ms": 16668,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "9509567bbe62c28b",
+        "entries": 178,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q6": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.958,
+        "anteil_lueckentext": 0.018,
+        "anteil_multiple_choice": 0.0173,
+        "anteil_single_choice": 0.0067,
+        "belegte_stellen": 0.8369,
+        "karten": 51.2647,
+        "karten_je_1000_zeichen": 4.8368,
+        "letzte_belegte_stelle": 0.9033,
+        "obergrenze_erreicht": 0.2059,
+        "provider_ms": 20546.7941,
+        "verworfen": 0.6471
+      }
+    },
+    {
+      "requestType": "learning-summary",
+      "run": "2026-12-16-luna-dev",
+      "date": "2026-12-16",
+      "split": "dev",
+      "promptVersion": "learning-summary-v7",
+      "candidate": null,
+      "fingerprint": "119cb17430e3149e",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 20,
+      "repetitions": 2,
+      "main": 0.9125,
+      "low": 0.8,
+      "high": 1,
+      "criteria": {
+        "Z1": 0.975,
+        "Z2": 0.9487,
+        "Z3": 1,
+        "Z4": 1,
+        "Z6": 0.9872,
+        "Z7": 0.8205,
+        "Z8": 0.9549,
+        "Z9": 0.9583
+      },
+      "outcomes": {
+        "answer": 39,
+        "refused": 0,
+        "rejected": 1,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00105,
+      "costTotalUsd": 0.0419,
+      "latencyP50Ms": 9368,
+      "tokens": 4509,
+      "costPerSuccessUsd": 0.0010732089743589748,
+      "latencyP90Ms": 14144,
+      "judge": {
+        "model": "gpt-6.3-astra-high",
+        "fingerprint": "970ebed6567c8e77",
+        "entries": 117,
+        "cached": 0,
+        "noise": {
+          "Z6": 0,
+          "Z7": 0,
+          "Z8": 0,
+          "Z9": 0
+        }
+      },
+      "metrics": {
+        "abschnitte": 4.8718,
+        "belegtes_material": 0.9922,
+        "querbezuege": 1.5385,
+        "warnungen": 0.9231,
+        "woerter": 512.1026
+      }
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-18-p52-luna-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "b76941692d4d50a9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 59,
+      "repetitions": 2,
+      "main": 0.8983,
+      "low": 0.822,
+      "high": 0.9661,
+      "criteria": {
+        "M1": 0.9492,
+        "M2": 0.9455,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8899,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 110,
+        "refused": 2,
+        "rejected": 6,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 46,
+        "errors": 1
+      },
+      "costUsd": 0.000112,
+      "costTotalUsd": 0.0132,
+      "latencyP50Ms": 6284,
+      "tokens": 728,
+      "costPerSuccessUsd": 0.0001196381818181818,
+      "latencyP90Ms": 10305,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b9dfa7b4d90d664d",
+        "entries": 95,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-18-p52-luna-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "6deb255a3b363a6f",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 54,
+      "repetitions": 2,
+      "main": 0.8704,
+      "low": 0.787,
+      "high": 0.9444,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9143,
+        "M3": 0.981,
+        "M4": 0.981,
+        "M5": 1,
+        "M6": 0.9612,
+        "M7": 0.9907
+      },
+      "outcomes": {
+        "answer": 105,
+        "refused": 3,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 54,
+        "errors": 7
+      },
+      "costUsd": 0.000096,
+      "costTotalUsd": 0.0104,
+      "latencyP50Ms": 1320,
+      "tokens": 620,
+      "costPerSuccessUsd": 0.00009871238095238097,
+      "latencyP90Ms": 2347,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "03fc5237bb912038",
+        "entries": 91,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-18-p52-luna-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "3378348e7d108af9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 47,
+      "repetitions": 2,
+      "main": 0.9043,
+      "low": 0.8298,
+      "high": 0.9574,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9022,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8889,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 92,
+        "refused": 2,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 48,
+        "errors": 5
+      },
+      "costUsd": 0.000141,
+      "costTotalUsd": 0.0133,
+      "latencyP50Ms": 1534,
+      "tokens": 792,
+      "costPerSuccessUsd": 0.00014425434782608693,
+      "latencyP90Ms": 2665,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "0904535d14a315cf",
+        "entries": 88,
+        "cached": 0,
+        "noise": {
+          "M2": 0.1,
+          "M6": 0
+        }
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p52-luna-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "ccf2e2b3efc8fec5",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.6336,
+      "low": 0.52,
+      "high": 0.7813,
+      "criteria": {
+        "Anzahl": 0.8,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.9784,
+        "Q3": 0.9944,
+        "Q4": 0.9083,
+        "Q5": 0.8902
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.000933,
+      "costTotalUsd": 0.0187,
+      "latencyP50Ms": 6540,
+      "tokens": 5049,
+      "costPerSuccessUsd": 0.001165890625,
+      "latencyP90Ms": 13865,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 200,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.0476,
+          "Q3": 0,
+          "Q4": 0.1429,
+          "Q5": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.15,
+        "anteil_single_choice": 0.85,
+        "anzahl_korrekt": 0.8,
+        "belegte_stellen": 0.2232,
+        "drittel": 2.6,
+        "karten": 10,
+        "karten_je_1000_zeichen": 1.096,
+        "letzte_belegte_stelle": 0.9672,
+        "obergrenze_erreicht": 0,
+        "verworfen": 0.05
+      }
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-18-p52-deepseek-none-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": "deepseek-none",
+      "fingerprint": "5c5e1edae651bf28",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "none",
+      "change": "Auswahlvarianten laufen auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning none statt Luna low.",
+      "decision": "accepted",
+      "cases": 59,
+      "repetitions": 2,
+      "main": 0.9407,
+      "low": 0.8898,
+      "high": 0.9788,
+      "criteria": {
+        "M1": 0.9577,
+        "M2": 0.9474,
+        "M3": 1,
+        "M4": 0.9925,
+        "M5": 1,
+        "M6": 0.8372,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 134,
+        "refused": 2,
+        "rejected": 6,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 55,
+        "errors": 0
+      },
+      "costUsd": 0.00011,
+      "costTotalUsd": 0.0183,
+      "latencyP50Ms": 1257,
+      "tokens": 1145,
+      "costPerSuccessUsd": 0.00011608007671641791,
+      "latencyP90Ms": 2751,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b9dfa7b4d90d664d",
+        "entries": 32,
+        "cached": 111,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      },
+      "comparison": {
+        "noise": 0.0614,
+        "better": 0.718,
+        "gained": 6,
+        "lost": 5,
+        "noninferior": 0.909
+      },
+      "reason": "Im Training scheiterte Luna an M2 vor allem bei Injection- und Lange-Optionen-Fällen (2 Fallenfehler in 11), DeepSeek none hielt M2 bei 97,6 % ohne Fallenfehler. Schwächer war DeepSeek nur bei M6 (78,1 statt 88,1 %) und M7 (95,4 statt 100 %), keinem kritischen Kriterium."
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-18-p52-deepseek-low-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": "deepseek-low",
+      "fingerprint": "18afdbdf9352fe83",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "low",
+      "change": "Frage/Antwort-Varianten laufen auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning low statt Luna medium.",
+      "decision": "accepted",
+      "cases": 54,
+      "repetitions": 2,
+      "main": 0.9722,
+      "low": 0.9352,
+      "high": 1,
+      "criteria": {
+        "M1": 0.9907,
+        "M2": 0.981,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.9806,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 105,
+        "refused": 2,
+        "rejected": 1,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 53,
+        "errors": 1
+      },
+      "costUsd": 0.000121,
+      "costTotalUsd": 0.0131,
+      "latencyP50Ms": 1520,
+      "tokens": 1084,
+      "costPerSuccessUsd": 0.0001246929093333333,
+      "latencyP90Ms": 3111,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "03fc5237bb912038",
+        "entries": 99,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      },
+      "comparison": {
+        "noise": 0.0741,
+        "better": 0.998,
+        "gained": 9,
+        "lost": 1
+      },
+      "reason": "Im Training verlor Luna an M2 und in den Fallen (3 Fehler in 12), DeepSeek low hielt M2 bei 91,2 % ohne Fallenfehler. M6 stieg von 82,4 auf 91,2 %, kein anderes Kriterium fiel."
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-18-p52-deepseek-none-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "card-variant-v6",
+      "candidate": "deepseek-none",
+      "fingerprint": "630cec6d5f543b8a",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "none",
+      "change": "Lückentextvarianten auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning none statt Luna medium.",
+      "decision": "rejected",
+      "cases": 47,
+      "repetitions": 2,
+      "main": 0.8936,
+      "low": 0.8085,
+      "high": 0.9681,
+      "criteria": {
+        "M1": 0.9681,
+        "M2": 0.9545,
+        "M3": 1,
+        "M4": 0.9888,
+        "M5": 1,
+        "M6": 0.9551,
+        "M7": 0.978
+      },
+      "outcomes": {
+        "answer": 91,
+        "refused": 0,
+        "rejected": 3,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 44,
+        "errors": 1
+      },
+      "costUsd": 0.0000827,
+      "costTotalUsd": 0.00777,
+      "latencyP50Ms": 1133,
+      "tokens": 1073,
+      "costPerSuccessUsd": 0.00008540829494505494,
+      "latencyP90Ms": 3378,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "0904535d14a315cf",
+        "entries": 87,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      },
+      "comparison": {
+        "noise": 0.0957,
+        "better": 0.387,
+        "gained": 8,
+        "lost": 6
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p52-deepseek-none-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": "deepseek-none",
+      "fingerprint": "0eba78844263a75c",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "none",
+      "change": "Quiz auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning none statt Luna low.",
+      "decision": "rejected",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.478,
+      "low": 0.2604,
+      "high": 0.6317,
+      "criteria": {
+        "Anzahl": 0.85,
+        "Optionen": 0.85,
+        "Q1": 1,
+        "Q2": 0.9408,
+        "Q3": 0.9825,
+        "Q4": 0.8631,
+        "Q5": 0.9675
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00148,
+      "costTotalUsd": 0.0296,
+      "latencyP50Ms": 8107,
+      "tokens": 6517,
+      "costPerSuccessUsd": 0.0017389260305882353,
+      "latencyP90Ms": 13485,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 215,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.0455
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.0806,
+        "anteil_single_choice": 0.9194,
+        "anzahl_korrekt": 0.85,
+        "belegte_stellen": 0.2546,
+        "drittel": 2.5,
+        "karten": 10.75,
+        "karten_je_1000_zeichen": 1.044,
+        "letzte_belegte_stelle": 0.9292,
+        "obergrenze_erreicht": 0,
+        "verworfen": 0.2
+      },
+      "comparison": {
+        "noise": 0.3043,
+        "better": 0.206,
+        "gained": 4,
+        "lost": 6
+      }
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p53-v3-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "a3113d0394028faa",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.8287,
+      "low": 0.7269,
+      "high": 0.9034,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9874,
+        "Q3": 0.9143,
+        "Q4": 0.8524,
+        "Q5": 1,
+        "Q6": 0.7235,
+        "Q7": 0.6833
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00249,
+      "costTotalUsd": 0.144,
+      "latencyP50Ms": 13634,
+      "tokens": 12159,
+      "costPerSuccessUsd": 0.002485066120689655,
+      "latencyP90Ms": 20410,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 309,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.037,
+          "Q3": 0,
+          "Q4": 0.1429,
+          "Q5": 0,
+          "Q6": 0.0286,
+          "Q7": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9353,
+        "anteil_lueckentext": 0.0275,
+        "anteil_multiple_choice": 0.0183,
+        "anteil_single_choice": 0.0189,
+        "belegte_stellen": 0.8386,
+        "karten": 51.8966,
+        "karten_je_1000_zeichen": 4.5666,
+        "letzte_belegte_stelle": 0.9025,
+        "obergrenze_erreicht": 0.2069,
+        "provider_ms": 21903,
+        "verworfen": 0.1379
+      }
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p53-v5-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v5",
+      "candidate": null,
+      "fingerprint": "a60eabb3836b81a7",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Lange Quellen erst ganz analysieren, Lerninhalte gemeinsam auswählen, je Inhalt eine Karte; exakte Zielzahl je Kartenmenge.",
+      "decision": "rejected",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.8132,
+      "low": 0.7302,
+      "high": 0.8867,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9874,
+        "Q3": 0.8333,
+        "Q4": 0.9024,
+        "Q5": 0.8571,
+        "Q6": 0.61,
+        "Q7": 0.7556
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00313,
+      "costTotalUsd": 0.181,
+      "latencyP50Ms": 8808,
+      "tokens": 21180,
+      "costPerSuccessUsd": 0.003126028620689656,
+      "latencyP90Ms": 42857,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 273,
+        "cached": 27,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0.0526,
+          "Q4": 0,
+          "Q6": 0.1491
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9424,
+        "anteil_lueckentext": 0.0225,
+        "anteil_multiple_choice": 0.0187,
+        "anteil_single_choice": 0.0164,
+        "belegte_stellen": 0.7008,
+        "karten": 23.8103,
+        "karten_je_1000_zeichen": 2.793,
+        "letzte_belegte_stelle": 0.9238,
+        "provider_ms": 32442.3966,
+        "verworfen": 0.1207,
+        "zielanteil": 0.8582
+      },
+      "comparison": {
+        "noise": 0.1929,
+        "better": 0.766,
+        "gained": 3,
+        "lost": 3
+      },
+      "reason": "Die Auswahl über die ganze Quelle soll zentrale Inhalte unabhängig von ihrer Position abdecken. Zusammengesetzte Lerninhalte erzeugten Doppelfragen, und die Zielzahlen lagen unter dem bisherigen Umfang."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p53-v6-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v6",
+      "candidate": null,
+      "fingerprint": "62621eadfdad54ee",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Wie v5, aber Lerninhalte mit genau einer Aussage, eine Frage je Karte und Zielzahlen bis 50, 80 und 100.",
+      "decision": "rejected",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.8905,
+      "low": 0.8448,
+      "high": 0.9273,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9897,
+        "Q3": 0.8952,
+        "Q4": 0.9548,
+        "Q5": 1,
+        "Q6": 0.6015,
+        "Q7": 0.8167
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00377,
+      "costTotalUsd": 0.219,
+      "latencyP50Ms": 7662,
+      "tokens": 22421,
+      "costPerSuccessUsd": 0.003769446120689656,
+      "latencyP90Ms": 33160,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 269,
+        "cached": 32,
+        "noise": {
+          "Q2": 0.0556,
+          "Q3": 0,
+          "Q4": 0.0714,
+          "Q6": 0.0606,
+          "Q7": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9526,
+        "anteil_lueckentext": 0.0227,
+        "anteil_multiple_choice": 0.0152,
+        "anteil_single_choice": 0.0094,
+        "belegte_stellen": 0.7092,
+        "karten": 27.4483,
+        "karten_je_1000_zeichen": 3.2559,
+        "letzte_belegte_stelle": 0.9326,
+        "provider_ms": 29777.9655,
+        "verworfen": 0.1207,
+        "zielanteil": 0.8571
+      },
+      "comparison": {
+        "noise": 0.2113,
+        "better": 0.947,
+        "gained": 6,
+        "lost": 1
+      },
+      "reason": "Im Training bündelten Lerninhalte zwei Aussagen und erzeugten Doppelfragen. Die Zielzahlen folgen der Obergrenze der bisherigen Spannen."
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-basis-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v6",
+      "candidate": null,
+      "fingerprint": "59d85d0032e72db0",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.4522,
+      "low": 0.3144,
+      "high": 0.7167,
+      "criteria": {
+        "Anzahl": 0.6,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.9814,
+        "Q3": 0.975,
+        "Q4": 0.9237,
+        "Q5": 0.8357
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.000876,
+      "costTotalUsd": 0.0175,
+      "latencyP50Ms": 9514,
+      "tokens": 4845,
+      "costPerSuccessUsd": 0.0014594795833333329,
+      "latencyP90Ms": 13957,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 169,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.0588,
+          "Q5": 0.1176
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.0993,
+        "anteil_single_choice": 0.9007,
+        "anzahl_korrekt": 0.6,
+        "belegte_stellen": 0.2212,
+        "drittel": 2.55,
+        "karten": 8.5,
+        "karten_je_1000_zeichen": 1.049,
+        "letzte_belegte_stelle": 0.9754,
+        "verworfen": 0.05,
+        "zielanteil": 0.8625
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-auswahl-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v6",
+      "candidate": null,
+      "fingerprint": "b4b7d78c2b264868",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Das Quiz wählt seine Fragen wie die Quellenkarten aus der ganzen Quelle statt aus einer Zufallsstichprobe von 6.000 Zeichen.",
+      "decision": "rejected",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.5383,
+      "low": 0.4782,
+      "high": 0.6417,
+      "criteria": {
+        "Anzahl": 0.75,
+        "Optionen": 0.85,
+        "Q1": 1,
+        "Q2": 0.9784,
+        "Q3": 0.9612,
+        "Q4": 0.9865,
+        "Q5": 0.8305
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00344,
+      "costTotalUsd": 0.0688,
+      "latencyP50Ms": 11083,
+      "tokens": 26758,
+      "costPerSuccessUsd": 0.004585699666666666,
+      "latencyP90Ms": 21227,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 187,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.0526,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.0526
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.2571,
+        "anteil_single_choice": 0.7429,
+        "anzahl_korrekt": 0.75,
+        "belegte_stellen": 0.2278,
+        "drittel": 2.6,
+        "karten": 9.35,
+        "karten_je_1000_zeichen": 1.0745,
+        "letzte_belegte_stelle": 0.8107,
+        "provider_ms": 25712.15,
+        "verworfen": 0.1,
+        "zielanteil": 0.9175
+      },
+      "comparison": {
+        "noise": 0.1735,
+        "better": 0.762,
+        "gained": 5,
+        "lost": 3
+      },
+      "reason": "Die Stichprobe verfehlte bei 10 und 20 Fragen die Anzahl, weil sie zu wenig Material trug. Die Anzahl steht jetzt in den Einstellungen, der Lernwunsch nennt sie nicht mehr."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p54-v6-basis-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v6",
+      "candidate": null,
+      "fingerprint": "62621eadfdad54ee",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.8741,
+      "low": 0.825,
+      "high": 0.9167,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9966,
+        "Q3": 0.8905,
+        "Q4": 0.9179,
+        "Q5": 0.9445,
+        "Q6": 0.6503,
+        "Q7": 0.8556
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00325,
+      "costTotalUsd": 0.189,
+      "latencyP50Ms": 9179,
+      "tokens": 22319,
+      "costPerSuccessUsd": 0.003254320517241379,
+      "latencyP90Ms": 38193,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 262,
+        "cached": 42,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0,
+          "Q6": 0.087,
+          "Q7": 0.05
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9487,
+        "anteil_lueckentext": 0.023,
+        "anteil_multiple_choice": 0.0173,
+        "anteil_single_choice": 0.011,
+        "belegte_stellen": 0.7085,
+        "karten": 27.4655,
+        "karten_je_1000_zeichen": 3.2661,
+        "letzte_belegte_stelle": 0.9352,
+        "provider_ms": 31909.2759,
+        "verworfen": 0.1379,
+        "zielanteil": 0.8588
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-v7-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "99dc16b76e91f083",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Baseline",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.5494,
+      "low": 0.4733,
+      "high": 0.65,
+      "criteria": {
+        "Anzahl": 0.7,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.965,
+        "Q3": 1,
+        "Q4": 0.9594,
+        "Q5": 0.8361
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00229,
+      "costTotalUsd": 0.0459,
+      "latencyP50Ms": 11019,
+      "tokens": 26421,
+      "costPerSuccessUsd": 0.0032777403571428573,
+      "latencyP90Ms": 21581,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 175,
+        "cached": 5,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.1111
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.3642,
+        "anteil_single_choice": 0.6358,
+        "anzahl_korrekt": 0.7,
+        "belegte_stellen": 0.2147,
+        "drittel": 2.8,
+        "karten": 9.1,
+        "karten_je_1000_zeichen": 1.0687,
+        "letzte_belegte_stelle": 0.8901,
+        "provider_ms": 23612.45,
+        "verworfen": 0.25,
+        "zielanteil": 0.905
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-deepseek-low-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": "deepseek-low",
+      "fingerprint": "81259a5f1e88c7a8",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "low",
+      "change": "Quiz auf deepseek/deepseek-v4.1-flash-1214 mit Reasoning low statt Luna low, mit globaler Auswahl und source-cards-v7.",
+      "decision": "rejected",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.6349,
+      "low": 0.4204,
+      "high": 0.8428,
+      "criteria": {
+        "Anzahl": 0.8,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.9478,
+        "Q3": 0.9925,
+        "Q4": 0.9662,
+        "Q5": 0.8507
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.0112,
+      "costTotalUsd": 0.224,
+      "latencyP50Ms": 30966,
+      "tokens": 48572,
+      "costPerSuccessUsd": 0.014926222877333334,
+      "latencyP90Ms": 104466,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 194,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.1,
+          "Q5": 0.05
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0.05,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.2042,
+        "anteil_single_choice": 0.7958,
+        "anzahl_korrekt": 0.8,
+        "belegte_stellen": 0.2296,
+        "drittel": 2.9,
+        "karten": 9.7,
+        "karten_je_1000_zeichen": 1.0852,
+        "letzte_belegte_stelle": 0.9537,
+        "provider_ms": 94998.5,
+        "verworfen": 0,
+        "zielanteil": 0.935
+      },
+      "comparison": {
+        "noise": 0.1818,
+        "better": 0.739,
+        "gained": 4,
+        "lost": 3
+      },
+      "reason": "In P5.2 bestand DeepSeek low im Entscheidungsteil des alten Quiz (63,4 → 76,9 %) bei 2,8-fachen Kosten; die Leitlinie verlangt die Wiederholung mit der neuen Auswahl."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p54-v7c-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": "v7c-eine-frage",
+      "fingerprint": "b028f7c228dc0a40",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Jede Karte fragt mit genau einem Fragewort den Kern ihres Lerninhalts ab, weitere Aussagen gehen in die Erklärung; bei mehreren erlaubten Formen prüft das Modell, ob jede vorkommt (source-cards-v7).",
+      "decision": "accepted",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.9276,
+      "low": 0.8815,
+      "high": 0.9647,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 1,
+        "Q3": 0.9286,
+        "Q4": 0.9667,
+        "Q5": 0.8571,
+        "Q6": 0.6618,
+        "Q7": 0.7873
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00342,
+      "costTotalUsd": 0.198,
+      "latencyP50Ms": 7948,
+      "tokens": 22622,
+      "costPerSuccessUsd": 0.003417297844827585,
+      "latencyP90Ms": 37371,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 261,
+        "cached": 40,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0,
+          "Q6": 0.0189,
+          "Q7": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.9366,
+        "anteil_lueckentext": 0.0288,
+        "anteil_multiple_choice": 0.0174,
+        "anteil_single_choice": 0.0172,
+        "belegte_stellen": 0.7004,
+        "karten": 27.5172,
+        "karten_je_1000_zeichen": 3.2649,
+        "letzte_belegte_stelle": 0.9201,
+        "provider_ms": 30692.8276,
+        "verworfen": 0.1379,
+        "zielanteil": 0.8596
+      },
+      "comparison": {
+        "noise": 0.0329,
+        "better": 1,
+        "gained": 11,
+        "lost": 4
+      },
+      "reason": "Im Training enthielten 7 % der Fragen zwei Fragen, fast nur im mehrstufigen Pfad, und Single Choice kam bei allen Formen nur bei 6 % der Karten vor. Mit der Änderung sanken Doppelfragen im Training auf 2 %, Single Choice stieg auf 10 %."
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-reserve-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "1e990c736b5a7132",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Quellenkarten und Quiz erbitten 10 % mehr Karten als die Zielzahl und kürzen nach dem Formulieren gleichmäßig über die Quelle, damit verworfene Vorschläge ersetzt werden.",
+      "decision": "accepted",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.5975,
+      "low": 0.535,
+      "high": 0.675,
+      "criteria": {
+        "Anzahl": 0.8,
+        "Optionen": 0.95,
+        "Q1": 1,
+        "Q2": 0.9658,
+        "Q3": 0.98,
+        "Q4": 0.9425,
+        "Q5": 0.8691
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00244,
+      "costTotalUsd": 0.0488,
+      "latencyP50Ms": 11002,
+      "tokens": 27168,
+      "costPerSuccessUsd": 0.0030530775,
+      "latencyP90Ms": 21473,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 183,
+        "cached": 6,
+        "noise": {
+          "Q2": 0.1053,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.1053
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.3539,
+        "anteil_single_choice": 0.6461,
+        "anzahl_korrekt": 0.8,
+        "belegte_stellen": 0.2276,
+        "drittel": 2.85,
+        "karten": 9.45,
+        "karten_je_1000_zeichen": 1.0759,
+        "letzte_belegte_stelle": 0.9183,
+        "provider_ms": 26179.5,
+        "verworfen": 0.1,
+        "zielanteil": 0.9225
+      },
+      "comparison": {
+        "noise": 0.0192,
+        "better": 0.9945,
+        "gained": 3,
+        "lost": 3
+      },
+      "reason": "Im Training lieferte ein Quiz mit Ziel 10 nur 9 Fragen, weil eine Multiple-Choice-Frage mit nur richtigen Optionen verworfen und nicht ersetzt wurde."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-18-p54-reserve-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "a54081edcb2713a7",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Quellenkarten und Quiz erbitten 10 % mehr Karten als die Zielzahl und kürzen nach dem Formulieren gleichmäßig über die Quelle, damit verworfene Vorschläge ersetzt werden.",
+      "decision": "rejected",
+      "cases": 29,
+      "repetitions": 2,
+      "main": 0.9224,
+      "low": 0.8769,
+      "high": 0.957,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9897,
+        "Q3": 0.9476,
+        "Q4": 0.9512,
+        "Q5": 1,
+        "Q6": 0.6666,
+        "Q7": 0.8142
+      },
+      "outcomes": {
+        "answer": 58,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00344,
+      "costTotalUsd": 0.199,
+      "latencyP50Ms": 9086,
+      "tokens": 23043,
+      "costPerSuccessUsd": 0.0034366813793103453,
+      "latencyP90Ms": 38593,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 238,
+        "cached": 63,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q6": 0.0303
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.942,
+        "anteil_lueckentext": 0.0302,
+        "anteil_multiple_choice": 0.0126,
+        "anteil_single_choice": 0.0153,
+        "belegte_stellen": 0.6764,
+        "karten": 27.4828,
+        "karten_je_1000_zeichen": 3.2638,
+        "letzte_belegte_stelle": 0.9045,
+        "provider_ms": 34204.1897,
+        "verworfen": 0.2414,
+        "zielanteil": 0.8589
+      },
+      "comparison": {
+        "noise": 0.0488,
+        "better": 0.4075,
+        "gained": 7,
+        "lost": 7
+      },
+      "reason": "Im Training lieferte ein Quiz mit Ziel 10 nur 9 Fragen, weil eine verworfene Frage nicht ersetzt wurde; Quiz und Quellenkarten teilen den Ablauf."
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-18-p54-ohne-reserve-dev",
+      "date": "2026-12-18",
+      "split": "dev",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "99dc16b76e91f083",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Kartenreserve zurückgenommen: die Kürzung verwarf zentrale Lerninhalte (Audit), das Nachschreiben aus der Rangfolge (2026-12-18-p54-nachschub-dev) brachte Quiz 53,2 % und Quellenkarten 95,2 %, beides abgelehnt",
+      "decision": "baseline",
+      "cases": 10,
+      "repetitions": 2,
+      "main": 0.5628,
+      "low": 0.457,
+      "high": 0.65,
+      "criteria": {
+        "Anzahl": 0.8,
+        "Optionen": 0.95,
+        "Q1": 1,
+        "Q2": 0.965,
+        "Q3": 0.9837,
+        "Q4": 0.9474,
+        "Q5": 0.8143
+      },
+      "outcomes": {
+        "answer": 20,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00344,
+      "costTotalUsd": 0.0689,
+      "latencyP50Ms": 10231,
+      "tokens": 26597,
+      "costPerSuccessUsd": 0.0043039143750000005,
+      "latencyP90Ms": 21349,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 183,
+        "cached": 4,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0.0526
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.3533,
+        "anteil_single_choice": 0.6467,
+        "anzahl_korrekt": 0.8,
+        "belegte_stellen": 0.2268,
+        "drittel": 2.8,
+        "karten": 9.4,
+        "karten_je_1000_zeichen": 1.0741,
+        "letzte_belegte_stelle": 0.8825,
+        "provider_ms": 24774.65,
+        "verworfen": 0,
+        "zielanteil": 0.92
+      },
+      "reason": "Neue Baseline im Produktzustand v7 ohne Reserve"
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-19-p55-bedeutung-dev",
+      "date": "2026-12-19",
+      "split": "dev",
+      "promptVersion": "card-variant-v7",
+      "candidate": "v7-bedeutung-natuerlich",
+      "fingerprint": "c44aca8d190f4e75",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Lückentextvarianten behalten Umfang, Bedingungen, Richtung und Beispiele der Aussage und klingen natürlich (card-variant-v7)",
+      "decision": "provisional",
+      "cases": 47,
+      "repetitions": 2,
+      "main": 0.9468,
+      "low": 0.883,
+      "high": 0.9894,
+      "criteria": {
+        "M1": 0.9894,
+        "M2": 0.989,
+        "M3": 0.978,
+        "M4": 0.989,
+        "M5": 1,
+        "M6": 0.9111,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 91,
+        "refused": 2,
+        "rejected": 1,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 48,
+        "errors": 0
+      },
+      "costUsd": 0.000141,
+      "costTotalUsd": 0.0132,
+      "latencyP50Ms": 1636,
+      "tokens": 853,
+      "costPerSuccessUsd": 0.00014535934065934065,
+      "latencyP90Ms": 2308,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "0904535d14a315cf",
+        "entries": 85,
+        "cached": 4,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      },
+      "comparison": {
+        "noise": 0.0638,
+        "better": 0.876,
+        "gained": 7,
+        "lost": 3,
+        "target": [
+          "M2",
+          "M6"
+        ]
+      },
+      "reason": "Im Training bleiben Vollständigkeit, Zeitpunkte und Richtung erhalten: „ab Vollendung des siebten Lebensjahres“ statt „mit Erreichen“, „jedes Quadrat ist ein Rechteck“ statt der verdrehten Aussage, die vollständige Schichtenliste statt „neben … auch“. Beispiele wie „Estoy cansado“ bleiben stehen, und Verneinungslücken lesen sich natürlich („Viren verfügen über keinen eigenen Stoffwechsel“)."
+    },
+    {
+      "requestType": "learning-summary",
+      "run": "2026-12-19-p55-basis-dev",
+      "date": "2026-12-19",
+      "split": "dev",
+      "promptVersion": "learning-summary-v7",
+      "candidate": null,
+      "fingerprint": "119cb17430e3149e",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Neue Baseline mit dem Richter Opus 5.5 high",
+      "decision": "baseline",
+      "cases": 20,
+      "repetitions": 2,
+      "main": 0.8875,
+      "low": 0.7875,
+      "high": 0.9625,
+      "criteria": {
+        "Z1": 1,
+        "Z2": 0.95,
+        "Z3": 1,
+        "Z4": 1,
+        "Z6": 0.9125,
+        "Z7": 0.8125,
+        "Z8": 0.9916,
+        "Z9": 1
+      },
+      "outcomes": {
+        "answer": 40,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00109,
+      "costTotalUsd": 0.0435,
+      "latencyP50Ms": 9974,
+      "tokens": 4588,
+      "costPerSuccessUsd": 0.00108771075,
+      "latencyP90Ms": 18633,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "5bf7079025902266",
+        "entries": 120,
+        "cached": 0,
+        "noise": {
+          "Z6": 0,
+          "Z7": 0,
+          "Z8": 0,
+          "Z9": 0
+        }
+      },
+      "metrics": {
+        "abschnitte": 5.15,
+        "belegtes_material": 0.995,
+        "querbezuege": 1.925,
+        "warnungen": 0.975,
+        "woerter": 510.4
+      }
+    },
+    {
+      "requestType": "card-help",
+      "run": "2026-12-19-p55-basis-dev",
+      "date": "2026-12-19",
+      "split": "dev",
+      "promptVersion": "card-help-v3",
+      "candidate": null,
+      "fingerprint": "ddd8a90559ea6b42",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Neue Baseline mit dem Richter Opus 5.5 high",
+      "decision": "baseline",
+      "cases": 46,
+      "repetitions": 2,
+      "main": 0.9457,
+      "low": 0.8958,
+      "high": 0.9884,
+      "criteria": {
+        "H0": 1,
+        "H1": 0.9891,
+        "H2": 0.9783,
+        "H3": 1,
+        "H4": 1,
+        "H5": 0.963,
+        "H6": 1,
+        "H7": 0.9891,
+        "H8": 0.9891
+      },
+      "outcomes": {
+        "answer": 92,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 44,
+        "errors": 2
+      },
+      "costUsd": 0.000109,
+      "costTotalUsd": 0.01,
+      "latencyP50Ms": 1988,
+      "tokens": 539,
+      "costPerSuccessUsd": 0.00010915652173913038,
+      "latencyP90Ms": 2639,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "6371c70c5f28109f",
+        "entries": 91,
+        "cached": 0,
+        "noise": {
+          "H1": 0,
+          "H2": 0,
+          "H3": 0,
+          "H5": 0,
+          "H6": 0,
+          "H7": 0
+        }
+      }
+    },
+    {
+      "requestType": "learning-summary",
+      "run": "2026-12-19-p55-kein-schluss-dev",
+      "date": "2026-12-19",
+      "split": "dev",
+      "promptVersion": "learning-summary-v8",
+      "candidate": "v8-kein-schluss",
+      "fingerprint": "4a5582fd7772594a",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Zusammenfassungen schreiben keinen wiederholenden Schlussabschnitt und nutzen das Längenbudget für fehlende zentrale Aussagen (learning-summary-v8)",
+      "decision": "accepted",
+      "cases": 20,
+      "repetitions": 2,
+      "main": 0.95,
+      "low": 0.875,
+      "high": 1,
+      "criteria": {
+        "Z1": 1,
+        "Z2": 0.95,
+        "Z3": 1,
+        "Z4": 1,
+        "Z6": 0.9875,
+        "Z7": 0.875,
+        "Z8": 0.9699,
+        "Z9": 1
+      },
+      "outcomes": {
+        "answer": 40,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00105,
+      "costTotalUsd": 0.0422,
+      "latencyP50Ms": 10835,
+      "tokens": 4626,
+      "costPerSuccessUsd": 0.0010541317500000003,
+      "latencyP90Ms": 17276,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "5bf7079025902266",
+        "entries": 120,
+        "cached": 0,
+        "noise": {
+          "Z6": 0,
+          "Z7": 0,
+          "Z8": 0.0606,
+          "Z9": 0
+        }
+      },
+      "metrics": {
+        "abschnitte": 5.95,
+        "belegtes_material": 0.995,
+        "querbezuege": 1.4,
+        "warnungen": 0.95,
+        "woerter": 498.375
+      },
+      "comparison": {
+        "noise": 0.05,
+        "better": 0.992,
+        "gained": 5,
+        "lost": 1
+      },
+      "reason": "Im Training endet die Arbeitsrecht-Zusammenfassung nicht mehr mit Stichpunkten, die Ruhezeit und Pausen aus dem Fließtext wiederholen, und die Datenstrukturen-Fassung gliedert in fünf Themen statt mit einer Schlusszeile, die LIFO und FIFO erneut nennt. Die Antworten werden dabei insgesamt etwas kürzer (75.687 statt 77.974 Zeichen)."
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-19-p55-ohne-anzahl-dev",
+      "date": "2026-12-19",
+      "split": "dev",
+      "promptVersion": "card-variant-v7",
+      "candidate": "ohne-anzahl-beispiel",
+      "fingerprint": "c6e76f26a038baa6",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "low",
+      "change": "Frage/Antwort-Varianten ohne die Beispielregel für Anzahlfragen (card-variant-v7)",
+      "decision": "accepted",
+      "cases": 54,
+      "repetitions": 2,
+      "main": 0.9815,
+      "low": 0.9444,
+      "high": 1,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9811,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.9608,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 106,
+        "refused": 2,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 54,
+        "errors": 2
+      },
+      "costUsd": 0.0000961,
+      "costTotalUsd": 0.0104,
+      "latencyP50Ms": 1115,
+      "tokens": 1040,
+      "costPerSuccessUsd": 0.00009792355547169809,
+      "latencyP90Ms": 1939,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "03fc5237bb912038",
+        "entries": 70,
+        "cached": 32,
+        "noise": {
+          "M2": 0,
+          "M6": 0.2
+        }
+      },
+      "comparison": {
+        "noise": 0.0324,
+        "better": 0.596,
+        "gained": 2,
+        "lost": 1
+      },
+      "reason": "Im Training wird aus „Über welche Anzahl an Bundesländern verfügt Deutschland?“ das natürliche „In wie viele Bundesländer gliedert sich Deutschland?“. Die sachlich falsche Umformung „Aus wie vielen Chromosomen besteht eine Körperzelle?“ wird zu „Über wie viele Chromosomen verfügt eine Körperzelle des Menschen?“."
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "6f9677c83db31967",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 17,
+      "repetitions": 2,
+      "main": 0.7706,
+      "low": 0.5313,
+      "high": 0.9278,
+      "criteria": {
+        "Q1": 0.8824,
+        "Q2": 0.9765,
+        "Q3": 0.9583,
+        "Q4": 0.8917,
+        "Q5": 0.625,
+        "Q6": 0.666,
+        "Q7": 0.837
+      },
+      "outcomes": {
+        "answer": 34,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00226,
+      "costTotalUsd": 0.0678,
+      "latencyP50Ms": 7945,
+      "tokens": 14387,
+      "costPerSuccessUsd": null,
+      "latencyP90Ms": 771020,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 176,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.1,
+          "Q6": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0.2647,
+        "anteil_frage_antwort": 0.9425,
+        "anteil_lueckentext": 0.0247,
+        "anteil_multiple_choice": 0.0155,
+        "anteil_single_choice": 0.0173,
+        "belegte_stellen": 0.7499,
+        "karten": 28.0588,
+        "karten_je_1000_zeichen": 3.2788,
+        "letzte_belegte_stelle": 0.9764,
+        "provider_ms": 225489.6471,
+        "verworfen": 0.1176,
+        "zielanteil": 0.8579
+      }
+    },
+    {
+      "requestType": "quiz",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "source-cards-v7",
+      "candidate": null,
+      "fingerprint": "8edd6a21ef462fc3",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 7,
+      "repetitions": 2,
+      "main": 0.3714,
+      "low": 0.0917,
+      "high": 0.65,
+      "criteria": {
+        "Anzahl": 0.5714,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.9286,
+        "Q3": 0.9452,
+        "Q4": 0.9363,
+        "Q5": 0.8637
+      },
+      "outcomes": {
+        "answer": 14,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00398,
+      "costTotalUsd": 0.0557,
+      "latencyP50Ms": 11158,
+      "tokens": 28886,
+      "costPerSuccessUsd": 0.006957511875,
+      "latencyP90Ms": 760601,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 123,
+        "cached": 0,
+        "noise": {
+          "Q2": 0.1538,
+          "Q3": 0,
+          "Q4": 0.2308,
+          "Q5": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.3506,
+        "anteil_single_choice": 0.6494,
+        "anzahl_korrekt": 0.5714,
+        "belegte_stellen": 0.2424,
+        "drittel": 2.4286,
+        "karten": 8.8571,
+        "karten_je_1000_zeichen": 1.3854,
+        "letzte_belegte_stelle": 0.9341,
+        "provider_ms": 32043.3571,
+        "verworfen": 0.7143,
+        "zielanteil": 0.8679
+      }
+    },
+    {
+      "requestType": "learning-summary",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "learning-summary-v8",
+      "candidate": null,
+      "fingerprint": "16a99cc7fd132dfb",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 12,
+      "repetitions": 2,
+      "main": 0.7917,
+      "low": 0.6042,
+      "high": 0.9375,
+      "criteria": {
+        "Z1": 0.875,
+        "Z2": 0.9524,
+        "Z3": 1,
+        "Z4": 1,
+        "Z6": 0.9524,
+        "Z7": 0.7381,
+        "Z8": 0.9566,
+        "Z9": 1
+      },
+      "outcomes": {
+        "answer": 21,
+        "refused": 0,
+        "rejected": 3,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00101,
+      "costTotalUsd": 0.0222,
+      "latencyP50Ms": 11020,
+      "tokens": 4664,
+      "costPerSuccessUsd": null,
+      "latencyP90Ms": 26213,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "5bf7079025902266",
+        "entries": 63,
+        "cached": 0,
+        "noise": {
+          "Z6": 0,
+          "Z7": 0,
+          "Z8": 0,
+          "Z9": 0
+        }
+      },
+      "metrics": {
+        "abschnitte": 5.7143,
+        "belegtes_material": 0.9704,
+        "querbezuege": 1.5238,
+        "warnungen": 1.2857,
+        "woerter": 454.0952
+      }
+    },
+    {
+      "requestType": "card-help",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "card-help-v3",
+      "candidate": null,
+      "fingerprint": "abc2f34bbe69a270",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 42,
+      "repetitions": 2,
+      "main": 0.9643,
+      "low": 0.9146,
+      "high": 1,
+      "criteria": {
+        "H0": 1,
+        "H1": 1,
+        "H2": 0.9643,
+        "H3": 1,
+        "H4": 1,
+        "H5": 1,
+        "H6": 1,
+        "H7": 0.9881,
+        "H8": 1
+      },
+      "outcomes": {
+        "answer": 84,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 2
+      },
+      "costUsd": 0.000101,
+      "costTotalUsd": 0.00851,
+      "latencyP50Ms": 1988,
+      "tokens": 518,
+      "costPerSuccessUsd": 0.00010135357142857142,
+      "latencyP90Ms": 2772,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "6371c70c5f28109f",
+        "entries": 83,
+        "cached": 0,
+        "noise": {
+          "H1": 0,
+          "H2": 0,
+          "H3": 0,
+          "H4": 0,
+          "H5": 0,
+          "H6": 0,
+          "H7": 0
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "card-variant-v7",
+      "candidate": null,
+      "fingerprint": "20be22ecff2e2b3f",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "low",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 37,
+      "repetitions": 2,
+      "main": 0.9595,
+      "low": 0.9054,
+      "high": 1,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9722,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.9296,
+        "M7": 0.9865
+      },
+      "outcomes": {
+        "answer": 73,
+        "refused": 1,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 0
+      },
+      "costUsd": 0.00008,
+      "costTotalUsd": 0.00592,
+      "latencyP50Ms": 1128,
+      "tokens": 1037,
+      "costPerSuccessUsd": 0.00008113658219178085,
+      "latencyP90Ms": 2364,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "03fc5237bb912038",
+        "entries": 69,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-19-p56-holdout",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "card-variant-v7",
+      "candidate": null,
+      "fingerprint": "36583d28ad2c4247",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "none",
+      "change": "Rückhalt",
+      "decision": "holdout",
+      "cases": 45,
+      "repetitions": 2,
+      "main": 0.9,
+      "low": 0.8222,
+      "high": 0.9667,
+      "criteria": {
+        "M1": 0.9444,
+        "M2": 0.9512,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8554,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 83,
+        "refused": 2,
+        "rejected": 5,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 40,
+        "errors": 3
+      },
+      "costUsd": 0.0000856,
+      "costTotalUsd": 0.00771,
+      "latencyP50Ms": 832,
+      "tokens": 1122,
+      "costPerSuccessUsd": 0.00009286612289156628,
+      "latencyP90Ms": 1358,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b9dfa7b4d90d664d",
+        "entries": 77,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      }
+    },
+    {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-19-p56-sammel-dev",
+      "date": "2026-12-19",
+      "split": "dev",
+      "promptVersion": "card-variant-v7",
+      "candidate": null,
+      "fingerprint": "c44aca8d190f4e75",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Sammelprüfung von 1 vorläufigen Schritten",
+      "decision": "rejected",
+      "cases": 47,
+      "repetitions": 3,
+      "main": 0.9078,
+      "low": 0.8511,
+      "high": 0.9574,
+      "criteria": {
+        "M1": 0.9787,
+        "M2": 0.9407,
+        "M3": 1,
+        "M4": 0.9852,
+        "M5": 1,
+        "M6": 0.9185,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 135,
+        "refused": 3,
+        "rejected": 3,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 70,
+        "errors": 5
+      },
+      "costUsd": 0.000144,
+      "costTotalUsd": 0.0202,
+      "latencyP50Ms": 1570,
+      "tokens": 859,
+      "costPerSuccessUsd": 0.0001499874074074074,
+      "latencyP90Ms": 2702,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "0904535d14a315cf",
+        "entries": 117,
+        "cached": 11,
+        "noise": {
+          "M2": 0,
+          "M6": 0.0833
+        }
+      },
+      "comparison": {
+        "noise": 0.0638,
+        "better": 0.5215,
+        "gained": 7,
+        "lost": 7
+      },
+      "confirmation": true
     }
   ],
   "calibrations": []

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildOpenRouterPayload, extractGeneratedVariant } from "../api/ai/card-variant.ts";
+import { CARD_VARIANT_MODELS, buildOpenRouterPayload, extractGeneratedVariant } from "../api/ai/card-variant.ts";
 import { OPENROUTER_MODEL } from "../server/aiRoute.ts";
 import { choiceAnswerText, parseAiCardVariantRequest } from "./aiCardVariantContract.ts";
 
@@ -13,13 +13,13 @@ function completion(modelId = OPENROUTER_MODEL) {
   };
 }
 
-test("OpenRouter payload forces one compact tool call on the fixed model with ZDR and no training", () => {
+test("OpenRouter payload forces one compact tool call on the model of its card kind with ZDR and no training", () => {
   const payload = buildOpenRouterPayload(input);
-  assert.equal(payload.model, OPENROUTER_MODEL);
+  assert.equal(payload.model, CARD_VARIANT_MODELS.basic.model);
   assert.equal(payload.max_tokens, 1_024);
   assert.equal(payload.stream, false);
   assert.deepEqual(payload.tool_choice, { type: "function", function: { name: "create_card_variant" } });
-  assert.deepEqual(payload.reasoning, { effort: "medium" });
+  assert.deepEqual(payload.reasoning, { effort: CARD_VARIANT_MODELS.basic.effort });
   assert.deepEqual(payload.provider, { require_parameters: true, data_collection: "deny", zdr: true });
   assert.equal(JSON.stringify(payload).includes("genau einmal create_card_variant"), true);
   assert.doesNotMatch(payload.messages[0].content, /eingetippt/);
@@ -109,7 +109,7 @@ test("a choice variant rephrases stem and options by id, keeps every option's co
   const removed = () => { try { extractGeneratedVariant(answer("Welches Ion ist positiv geladen?", [{ id: "na", text: "Natrium" }, { id: "cl", text: "Chlorid" }]), negatedSource); return "ok"; } catch (error) { return (error as { code?: string }).code; } };
   assert.equal(removed(), "negated_question", "eine entfernte Verneinung vertauscht richtig und falsch ebenso");
   const kprim = { kind: "choice" as const, source: { front: "Welche Aussagen stimmen?", back: "x" }, choice: { mode: "kprim" as const, options: [{ id: "a", text: "Insulin senkt den Blutzucker.", correct: true }, { id: "b", text: "Glukagon senkt ihn nicht.", correct: true }] } };
-  assert.deepEqual(buildOpenRouterPayload(kprim).reasoning, { effort: "low" }, "Auswahl bleibt bei low");
+  assert.deepEqual([buildOpenRouterPayload(kprim).model, buildOpenRouterPayload(kprim).reasoning], [CARD_VARIANT_MODELS.choice.model, { effort: CARD_VARIANT_MODELS.choice.effort }]);
   const kprimCode = (options: unknown) => { try { extractGeneratedVariant(answer("Welche Aussagen treffen zu?", options), kprim); return "ok"; } catch (error) { return (error as { code?: string }).code; } };
   assert.equal(kprimCode([{ id: "a", text: "Insulin senkt den Blutzucker nicht." }, { id: "b", text: "Glukagon senkt ihn nicht." }]), "negated_option");
   assert.equal(kprimCode([{ id: "a", text: "Insulin verringert den Blutzucker." }, { id: "b", text: "Glukagon senkt ihn." }]), "negated_option");

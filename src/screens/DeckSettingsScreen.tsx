@@ -1,9 +1,9 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
+import { InfoHint } from "../ui/InfoHint.tsx";
 import { CalendarRange, Download, FolderPlus, Layers, RefreshCw, Settings, Sparkles, Trash2 } from "lucide-react";
 import type { DeckSettingsSection } from "../appNavigation.ts";
 import type { DeckSettingsSaveScope, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
-import { CARD_VARIANT_BATCH_LIMIT } from "../cardVariantBatch.ts";
 import { createDefaultDeckSettings, normalizeDeckAppearance } from "../coreModel.ts";
 import { createDeckLibraryModel } from "../libraryModel.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
@@ -318,7 +318,10 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">CoRe-Modus</span>
+              <div className="core-settings-row-heading">
+                <span className="core-settings-row-title">Automatische Umformulierungen</span>
+                <InfoHint label="KI-Verarbeitung">Für gefestigte Karten erhält die KI den bereinigten Kartentext ohne Medien. Der Anbieter darf ihn weder speichern noch zum Training nutzen. Umformulierungen erscheinen frühestens 72 Stunden nach der letzten Antwort.</InfoHint>
+              </div>
               <div className="core-settings-row-control">
                 <CoreModeControl value={activeDraft.learning.coreMode} onChange={(coreMode) => changeLearningDraft({ ...activeDraft.learning, coreMode })} />
               </div>
@@ -376,7 +379,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       <ActionDialog
         open={refreshDialogOpen}
         title="Varianten neu generieren?"
-        description={`Karten, deren Varianten aus einer älteren Version der Generierung stammen, erhalten je eine neue Variante – bis zu ${CARD_VARIANT_BATCH_LIMIT} pro Durchgang. Ihre bisherigen Varianten werden dabei gelöscht, auch abgeschaltete und gemeldete. Karten, die eine ältere Version nicht umformulieren konnte, werden erneut versucht. Lernstand und Karten bleiben unverändert.`}
+        description="Vorhandene, nicht selbst bearbeitete Varianten werden gelöscht."
         confirmLabel="Neu generieren"
         cancelLabel="Abbrechen"
         actionIcons={{ confirm: RefreshCw }}

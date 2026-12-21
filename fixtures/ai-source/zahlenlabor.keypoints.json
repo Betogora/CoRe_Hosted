@@ -1,0 +1,28 @@
+{
+  "keypoints": [
+    "Die Grundgesamtheit enthält alle Einheiten, über die eine Aussage getroffen werden soll.",
+    "Eine Stichprobe ist eine Auswahl von Einheiten aus der Grundgesamtheit.",
+    "Bei einer einfachen Zufallsstichprobe ohne Zurücklegen haben alle Stichproben gleicher Größe dieselbe Auswahlwahrscheinlichkeit.",
+    "Eine größere Stichprobe behebt eine systematische Auswahlverzerrung nicht von selbst.",
+    "Der Stichprobenmittelwert ist die Summe der beobachteten Werte geteilt durch ihre Anzahl.",
+    "Bei gerader Beobachtungszahl ist der Median das arithmetische Mittel der beiden mittleren sortierten Werte.",
+    "Die Spannweite ist die Differenz zwischen größtem und kleinstem Beobachtungswert.",
+    "Der Lauf wird im Versuch ab einer Spannweite von fünf Einheiten einschließlich zur Kontrolle markiert.",
+    "Das Addieren derselben Konstante zu allen Werten verändert die Spannweite nicht.",
+    "Die empirische Varianz mit Bessel-Korrektur teilt die Summe der quadrierten Abweichungen vom Mittelwert durch die Stichprobengröße minus eins.",
+    "Die Standardabweichung ist die nichtnegative Quadratwurzel der Varianz.",
+    "Bei unabhängigen identisch verteilten Beobachtungen mit endlicher Varianz halbiert eine Vervierfachung des Stichprobenumfangs den Standardfehler des Mittelwerts."
+  ],
+  "core": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ]
+}

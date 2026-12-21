@@ -145,7 +145,7 @@ export function createImportCommands(context: ImportCommandsContext) {
     return count;
   }
 
-  async function requestSourceCards(request: AiSourceCardsRequest, signal: AbortSignal) {
+  async function requestSourceCards<R extends AiSourceCardsRequest>(request: R, signal: AbortSignal) {
     const { requestAiSourceCards } = await import("./aiSourceCards.ts");
     return requestAiSourceCards(request, cloud, signal);
   }

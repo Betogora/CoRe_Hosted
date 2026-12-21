@@ -108,6 +108,7 @@ export function StudyModeWiring() {
       flagNames={cardEditorServices.flagNames}
       onSetCardStudyState={study.setCardStudyState}
       onSetDeckReviewOrder={study.setDeckReviewOrder}
+      onGenerateStudyVariant={cardCommands.generateStudyVariant}
       onReview={study.recordReview}
       onUndoReview={study.undoReview}
       onAskCardHelp={askStudyCardHelp}

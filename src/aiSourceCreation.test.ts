@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   AI_SOURCE_AMOUNTS, AI_SOURCE_ANSWER_LENGTHS, AI_SOURCE_CARD_FORMS, AI_SOURCE_LANGUAGES, AI_SOURCE_PRIOR_KNOWLEDGE, AI_SOURCE_REGISTERS,
-  aiSourceCardLimitHint, aiSourceFileError, buildAiSourceCreationPrompt, createAiSourceCreationDraft, describeAiSourceSettings, estimateAiSourceCards,
+  aiSourceCardTarget, aiSourceFileError, buildAiSourceCreationPrompt, createAiSourceCreationDraft, describeAiSourceSettings, estimateAiSourceCards,
   suggestSourceDeckName, validateAiSourceCreation,
 } from "./aiSourceCreation.ts";
 
@@ -11,7 +11,7 @@ test("new source drafts default to a new deck and independent settings", () => {
   assert.equal(draft.targetMode, "new");
   assert.equal(draft.file, null);
   assert.deepEqual(draft.settings, {
-    amount: "normal", answerLength: "explained", priorKnowledge: "basic", language: "de", register: "explained",
+    amount: "normal", count: 20, answerLength: "explained", priorKnowledge: "basic", language: "de", register: "explained",
     cardForms: ["basic"], wishes: "",
   });
   draft.settings.cardForms.push("cloze");
@@ -29,7 +29,7 @@ test("source selection accepts only readable nonempty files, including uppercase
     assert.match(aiSourceFileError({ name, size: 10 })!, /Wähle eine Datei/);
   }
   assert.match(aiSourceFileError({ name: "leer.pdf", size: 0 })!, /Datei ist leer/);
-  assert.match(aiSourceFileError({ name: "gross.pdf", size: 20 * 1_024 * 1_024 + 1 })!, /bis 20 MB/);
+  assert.match(aiSourceFileError({ name: "gross.pdf", size: 50 * 1_024 * 1_024 + 1 })!, /bis 50 MB/);
   assert.equal(suggestSourceDeckName("Zellatmung_Teil-1.PPTX"), "Zellatmung Teil 1");
 });
 
@@ -41,7 +41,7 @@ test("review requires a file, allowed card forms and a live target without readi
   file.text = async () => { throw new Error("Must not read source"); };
   file.arrayBuffer = async () => { throw new Error("Must not read source"); };
   Object.assign(draft, { file, deckName: " Zelle " });
-  assert.deepEqual(validateAiSourceCreation(draft, []), { source: null, cardForms: null, target: null });
+  assert.deepEqual(validateAiSourceCreation(draft, []), { source: null, cardForms: null, count: null, target: null });
   draft.settings.cardForms = [];
   assert.ok(validateAiSourceCreation(draft, []).cardForms);
   draft.targetMode = "existing";
@@ -98,20 +98,17 @@ test("text sources are required only in text mode and cannot bypass file validat
   assert.match(validateAiSourceCreation(draft, []).source!, /Quelldatei/);
 });
 
-test("the card estimate grows with source length and names the proposal limit", () => {
-  for (const { value } of AI_SOURCE_AMOUNTS) assert.match(estimateAiSourceCards(5_000, value), /^Etwa \d+–\d+ Karten$/);
-  assert.notEqual(estimateAiSourceCards(2_000, "normal"), estimateAiSourceCards(5_000, "normal"));
-  assert.equal(estimateAiSourceCards(1, "less"), "Etwa 1 Karte");
-  const [low, high] = AI_SOURCE_AMOUNTS[2].density;
-  assert.match(estimateAiSourceCards(100_000 / ((low + high) / 2), "more"), /^Etwa \d+–100 Karten$/);
-  assert.equal(estimateAiSourceCards(100_000 / AI_SOURCE_AMOUNTS[0].density[0], "less"), "Bis zu 100 Karten");
-  assert.equal(estimateAiSourceCards(400_000, "less"), "Bis zu 100 Karten");
+test("Weniger, Normal und Mehr wachsen mit der Quelle, bleiben bei jeder Länge unterscheidbar und enden bei 50, 80 und 100", () => {
+  const target = (chars: number, amount: "less" | "normal" | "more") => aiSourceCardTarget(chars, { amount, count: 20 });
+  for (const chars of [1_000, 5_000, 30_000, 300_000, 1_000_000]) assert.ok(target(chars, "less") < target(chars, "normal") && target(chars, "normal") < target(chars, "more"), String(chars));
+  assert.ok(target(2_000, "normal") < target(5_000, "normal"));
+  assert.deepEqual([target(1, "less"), target(1_000_000, "less"), target(1_000_000, "normal"), target(1_000_000, "more")], [1, 50, 80, 100]);
+  assert.equal(estimateAiSourceCards(1, { amount: "less", count: 20 }), "Etwa 1 Karte");
+  assert.equal(estimateAiSourceCards(1_000_000, { amount: "custom", count: 7 }), "7 Karten");
+  const draft = { ...createAiSourceCreationDraft(), file: new File(["x"], "a.md"), deckName: "A" };
+  for (const [count, valid] of [[1, true], [100, true], [0, false], [101, false], [2.5, false]] as const) {
+    assert.equal(validateAiSourceCreation({ ...draft, settings: { ...draft.settings, amount: "custom", count } }, []).count === null, valid, String(count));
+  }
+  assert.equal(validateAiSourceCreation({ ...draft, settings: { ...draft.settings, count: 0 } }, []).count, null);
 });
 
-test("the proposal limit is named once, only when some amount could exceed it", () => {
-  assert.equal(aiSourceCardLimitHint(5_000), null);
-  const [, high] = AI_SOURCE_AMOUNTS[2].density;
-  assert.equal(aiSourceCardLimitHint(100_000 / high), null, "exactly 100 cards stay within the limit");
-  assert.equal(aiSourceCardLimitHint(101_000 / high), "Ein Auftrag erstellt höchstens 100 Karten.");
-  assert.equal(aiSourceCardLimitHint(400_000), "Ein Auftrag erstellt höchstens 100 Karten.");
-});

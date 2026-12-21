@@ -411,6 +411,12 @@ test("[Vertrag: Tastaturfokus bei Navigation und Overlays] Fokus folgt Seiten- u
 
 test("Lerneinstellungen wechseln bei 768 px zwischen Bottom Sheet und zentriertem Overlay", async ({ page }: any) => {
   const browserErrors = collectBrowserErrors(page);
+  // Reviewing makes cards ready for variants, so the app requests their next variants ahead.
+  await page.route("**/api/ai/card-variant", (route: any) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ variant: { front: "Welche Stadt ist Hauptstadt?", back: "Antwort" }, model: "provider/model:free", privacyMode: "zdr", usage: null }),
+  }));
   await page.setViewportSize({ width: 767, height: 640 });
   await resetToFreshLocalState(page);
   await mainMenu(page).getByRole("button", { name: "Lernen" }).click();

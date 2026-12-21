@@ -63,7 +63,7 @@ export function deckTreeQuery(decks: readonly Deck[], rootId: string, included: 
 }
 
 function needsVariant({ card, note }: { card: Card; note: Note }, mode: CardVariantBatchMode, retryRefused: boolean) {
-  const olderRefusal = hasOlderVariantRefusal(note, card);
+  const olderRefusal = mode === "refresh" && hasOlderVariantRefusal(note, card);
   if (activeVariantRefusal(note, card) && !olderRefusal && !retryRefused) return false;
   const active = getActiveVariants(card);
   return mode === "missing"
@@ -109,7 +109,7 @@ export async function runCardVariantBatch({
   signal?: AbortSignal;
   onProgress?: (progress: CardVariantBatchProgress) => void;
   limit?: number;
-  /** For cards chosen one by one: a refusal of the current prompt version does not keep them out. */
+  /** For cards chosen one by one: a refusal does not keep them out. */
   retryRefused?: boolean;
 }): Promise<CardVariantBatchResult> {
   onProgress({ phase: "selecting" });
@@ -176,6 +176,6 @@ export function summarizeCardVariantBatch(result: CardVariantBatchResult, mode: 
     return { kind: "bar", message: parts.join(", ") };
   }
   if (result.stopped?.reason === "cancelled") return { kind: "toast", message: `Abgebrochen. ${variantCount(result.created)} generiert.` };
-  if (result.created === 0) return { kind: "toast", message: mode === "refresh" ? "Alle Varianten stammen bereits aus der aktuellen Version." : "Keine Karte ohne Variante gefunden." };
+  if (result.created === 0 && mode === "missing") return { kind: "toast", message: "Keine Karte ohne Variante gefunden." };
   return { kind: "toast", message: `${variantCount(result.created)} ${mode === "refresh" ? "neu generiert" : "generiert"}.${result.hasMore ? " Für weitere Karten erneut starten." : ""}` };
 }

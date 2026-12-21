@@ -123,7 +123,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `textImport.ts` | Text- und CSV-Import |
 | `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format, Operationen, lokale Ablage und Abgleich |
 | `quiz.ts`, `learningQuizzes.ts` | Quiz: Format, Bewertung, Erstellung über `source-cards`, Abgleich |
-| `aiSourceCreation.ts`, `aiSourceCardsContract.ts`, `aiSourceCards.ts` | Karten aus einer Quelle: Auftrag und Prompt, Vertrag der Route, Auslesen, Abschnittslauf, Abruf und Vorschlagsinhalt |
+| `aiSourceCreation.ts`, `aiSourceCardsContract.ts`, `aiSourceCards.ts` | Karten aus einer Quelle: Auftrag, Prompts und Vertrag der Route, Auslesen, Ablauf, Vorschlagsinhalt |
 | `dashboardWidgets.ts`, `dailyMotivation.ts`, `brainMascots.ts` | Dashboard-Layout und To-dos, Tagesimpuls, Maskottchen; nur lokal |
 | `fieldTimings.ts` | Feldwerte nur auf dem Gerät (ADR-050) |
 | `mainThreadBudget.ts` | teilt lange Hauptthread-Schleifen in begrenzte Scheiben |
@@ -304,7 +304,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 - `POST /api/ai/card-variant`, `/card-help`, `/summary` und `/source-cards` sind die einzigen CoRe-Serverendpunkte. Sie teilen `server/aiRoute.ts`, der Browser ruft sie über `aiRouteRequest.ts`; `npm run dev` stellt sie per Vite-Middleware bereit.
 - Jede Route verlangt Same Origin, einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit `no-store`, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.
 - Eingaben, Grenzen, Fristen und Antwortprüfung stehen in den `ai*Contract.ts`.
-- Modell: `OPENROUTER_MODEL` in `server/aiRoute.ts` (`openai/gpt-6-luna`), Reasoning je Route (`medium` außer Auswahl und Quelle), ZDR, `data_collection: "deny"`; ohne Katalog und Fallback (ADR-011).
+- Modell: `OPENROUTER_MODEL` (`server/aiRoute.ts`), für Varianten je Kartenart `CARD_VARIANT_MODELS`; Reasoning je Route; ZDR, `data_collection: "deny"`; ohne Katalog und Fallback (ADR-011).
 - Der OpenRouter-Zugang steht nur in `process.env`; Secrets gehören weder in `VITE_*`, Browsercode, `localStorage`, Exporte noch Logs. Alle anderen Datenzugriffe laufen über die Supabase-Module. Betrieb: [Operations](operations.md).
 
 ## Import und Übersetzung
@@ -367,7 +367,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 ### Karten aus einer Quelle
 
-- `aiSourceCardsContract.ts` prüft je Anfrage einen Abschnitt als Einheiten mit ID und die Antwort: Strukturfehler verwerfen sie ganz; ungültige, unbelegte, wiederholte oder überzählige Vorschläge fallen gezählt heraus. `aiSourceCards.ts` zerlegt die Quelle im Browser in belegte Einheiten (PDF-Seite, Zeilenblöcke, Tabellenzeilen mit Kopfzeile) und schickt Abschnitte in Wellen zu dreien über `requestAiSourceCards`, das die Antwort erneut prüft. Gespeichert wird erst bei der Übernahme über `saveManualNote`.
+- `aiSourceCardsContract.ts` prüft je Schritt Anfrage und Antwort: Strukturfehler verwerfen sie ganz, ungültige, unbelegte oder doppelte Einträge fallen einzeln heraus. `aiSourceCards.ts` zerlegt die Quelle im Browser in belegte Einheiten (PDF-Seite, Zeilenblöcke, Tabellenzeilen mit Kopfzeile); ein Abschnitt wird direkt zu Karten, mehrere werden parallel analysiert, gemeinsam ausgewählt und mit ihren Einheiten formuliert; `requestAiSourceCards` prüft jede Antwort erneut. Gespeichert wird erst bei der Übernahme über `saveManualNote`.
 
 ### Zusammenfassungen und Mindmaps
 

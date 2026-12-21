@@ -1,0 +1,28 @@
+{
+  "keypoints": [
+    "Wetter beschreibt den momentanen Zustand der Atmosphäre, Klima die Verteilung von Wettergrößen über lange Zeiträume.",
+    "Eine Klimanormale bezieht sich üblicherweise auf einen Zeitraum von dreißig Jahren.",
+    "Die Tagesamplitude ist die Differenz zwischen Tagesmaximum und Tagesminimum.",
+    "Ein fehlender Niederschlagswert ist kein gemessener Nullwert und darf nicht als solcher in die Auswertung eingehen.",
+    "Ein Millimeter Niederschlag entspricht einem Liter Wasser pro Quadratmeter.",
+    "Ab einem Millimeter Tagesniederschlag einschließlich zählt der Tag im Kurs als Niederschlagstag.",
+    "Eine Temperaturabweichung berechnet sich als Messwert minus Referenzmittel desselben Zeitabschnitts.",
+    "Ein Standortwechsel kann einen Sprung in der Messreihe verursachen, der keinen Klimawandel abbildet.",
+    "Der Median ist gegenüber einzelnen extremen Messwerten robuster als das arithmetische Mittel.",
+    "Für einen Monatsvergleich werden gleiche Zeitabschnitte und dieselbe Bezugsperiode verwendet.",
+    "Ein Niederschlagsmesser erfasst je nach Windverhältnissen nur einen Teil des tatsächlichen Niederschlags.",
+    "Eine hohe Korrelation der Messreihen zweier Orte belegt keine kausale Wirkung eines Ortes auf den anderen."
+  ],
+  "core": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ]
+}

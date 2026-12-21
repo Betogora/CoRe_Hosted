@@ -1,0 +1,28 @@
+{
+  "keypoints": [
+    "Der physische Bestand umfasst alle tatsächlich vorhandenen Einheiten einschließlich reservierter Ware.",
+    "Verfügbarer Bestand ist im Modell der physische Bestand abzüglich der Reservierungen.",
+    "Eine Reservierung verringert die Verfügbarkeit, ohne den physischen Bestand zu verändern.",
+    "Eine Bestellung beim Lieferanten erhöht den physischen Bestand erst bei Wareneingang.",
+    "Der Sicherheitsbestand soll unerwartete Schwankungen der Nachfrage oder Lieferzeit ausgleichen.",
+    "Der Meldebestand ergibt sich aus dem erwarteten Verbrauch während der Lieferzeit zuzüglich Sicherheitsbestand.",
+    "Bei Erreichen oder Unterschreiten des Meldebestands wird eine Bestellung ausgelöst, sofern kein offener Auftrag vorliegt.",
+    "Die Bestellmenge legt fest, wie viel bestellt wird. Der Meldebestand legt den Zeitpunkt fest.",
+    "Bei FIFO verlässt die zuerst eingelagerte Einheit zuerst das Lager.",
+    "Bei FEFO hat das früheste Verfallsdatum Vorrang vor dem Eingangsdatum.",
+    "Die Inventurdifferenz entspricht dem gezählten Bestand abzüglich des Buchbestands.",
+    "Eine positive Inventurdifferenz bedeutet, dass mehr Einheiten vorhanden sind als verbucht."
+  ],
+  "core": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ]
+}

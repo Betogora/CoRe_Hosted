@@ -326,7 +326,9 @@
       "group": "englisch-zeiten",
       "request": {
         "source": "englisch-zeiten.md",
-        "profile": "weniger"
+        "profile": "weniger",
+        "wishes": "Genau drei Karten zum Unterschied zwischen Simple Present und Present Progressive.",
+        "target": 3
       },
       "split": "train"
     },
@@ -458,7 +460,9 @@
       "group": "kaufvertrag-bgb",
       "request": {
         "source": "kaufvertrag-bgb.txt",
-        "profile": "weniger"
+        "profile": "weniger",
+        "wishes": "Nur eine Karte zur verspäteten Annahme eines Angebots.",
+        "target": 1
       },
       "split": "train"
     },
@@ -637,6 +641,94 @@
         "profile": "alle-formen"
       },
       "split": "holdout"
+    },
+    {
+      "id": "lesesaal-standard",
+      "category": "standard",
+      "subject": "geschichte-geografie",
+      "split": "dev",
+      "group": "lesesaal",
+      "request": {
+        "source": "lesesaal.md",
+        "profile": "standard"
+      }
+    },
+    {
+      "id": "messstation-standard",
+      "category": "standard",
+      "subject": "naturwissenschaft",
+      "split": "dev",
+      "group": "messstation",
+      "request": {
+        "source": "messstation.md",
+        "profile": "standard"
+      }
+    },
+    {
+      "id": "messstation-umgestellt",
+      "category": "umgestellt",
+      "subject": "naturwissenschaft",
+      "split": "dev",
+      "group": "messstation",
+      "request": {
+        "source": "messstation.md",
+        "profile": "umgestellt"
+      }
+    },
+    {
+      "id": "lagerlogik-standard",
+      "category": "standard",
+      "subject": "recht-wirtschaft",
+      "split": "dev",
+      "group": "lagerlogik",
+      "request": {
+        "source": "lagerlogik.md",
+        "profile": "standard"
+      }
+    },
+    {
+      "id": "wahlkurs-standard",
+      "category": "standard",
+      "subject": "sprachen",
+      "split": "dev",
+      "group": "wahlkurs",
+      "request": {
+        "source": "wahlkurs.md",
+        "profile": "standard"
+      }
+    },
+    {
+      "id": "liniennetz-standard",
+      "category": "standard",
+      "subject": "mathematik",
+      "split": "holdout",
+      "group": "liniennetz",
+      "request": {
+        "source": "liniennetz.md",
+        "profile": "standard"
+      }
+    },
+    {
+      "id": "liniennetz-umgestellt",
+      "category": "umgestellt",
+      "subject": "mathematik",
+      "split": "holdout",
+      "group": "liniennetz",
+      "request": {
+        "source": "liniennetz.md",
+        "profile": "umgestellt"
+      }
+    },
+    {
+      "id": "zahlenlabor-standard",
+      "category": "standard",
+      "subject": "mathematik",
+      "split": "holdout",
+      "group": "zahlenlabor",
+      "request": {
+        "source": "zahlenlabor.md",
+        "profile": "standard"
+      }
     }
   ]
 }

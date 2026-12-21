@@ -1180,6 +1180,22 @@ test("eine Bewertung schreibt nur den Lernstand und behält eine inzwischen verm
   repository.close();
 });
 
+test("eine Bewertung, die während einer Kartenänderung eintrifft, bleibt erhalten", async () => {
+  const initialState = workspaceState(1);
+  const repository = await openRepository(initialState);
+  const result = answerVariant(initialState.decks[0], "card-0", null, "good", { now: "2026-08-20T08:00:00.000Z" });
+
+  await repository.updateCard("card-0", (card) => {
+    repository.recordReview(result);
+    return addCardVariant(card, { id: "variant-late", front: "Spät umformuliert", back: "Antwort 0" });
+  });
+  await repository.flush();
+
+  const body = await repository.loadCardBody("card-0");
+  assert.deepEqual([body?.card.study.reps, body?.card.variants.map((variant) => variant.id)], [1, ["variant-late"]]);
+  repository.close();
+});
+
 test("ein vor neuen UI-Präferenzen gespeichertes Profil lädt mit deren Standardwerten", async () => {
   const userId = randomUUID();
   const repository = await openRepository(workspaceState(1), userId);
@@ -1353,6 +1369,56 @@ test("ein zweiter Tab verdrängt keine Kartenzeile, deren Änderung ein anderer 
   const [pending] = await pendingEntityMutations(editing);
   assert.equal(pending.entity?.ankiFlag, 2);
   editing.close();
+  evicting.close();
+});
+
+test("eine Kartenänderung in einem Tab setzt den Lernstand nicht zurück, den ein anderer Tab gleichzeitig bewertet", async () => {
+  const userId = randomUUID();
+  const initialState = workspaceState(1);
+  const varying = await openRepository(initialState, userId);
+  const reviewing = await openRepository(initialState, userId);
+  const variantSaved = varying.updateCard("card-0", (card) => addCardVariant(card, { front: "Umformuliert", back: "Antwort" }, "2026-08-21T10:00:00.000Z"));
+  reviewing.recordReview(answerVariant(initialState.decks[0], "card-0", null, "good", { now: "2026-08-21T10:00:00.000Z" }));
+  await Promise.all([variantSaved, varying.flush(), reviewing.flush()]);
+
+  const reopened = await openRepository(initialState, userId);
+  const body = await reopened.loadCardBody("card-0");
+  assert.deepEqual([body?.card.studyRevision, body?.card.variants.map((variant) => variant.front)], [1, ["Umformuliert"]]);
+  [varying, reviewing, reopened].forEach((repository) => repository.close());
+});
+
+test("eine Bewertung übernimmt nur die Leistung der gezeigten Variante, nicht ihren alten Text", async () => {
+  const base = workspaceState(1);
+  const card = addCardVariant(base.decks[0].cards[0], { front: "Alt", back: "Antwort" }, "2026-08-20T10:00:00.000Z");
+  const initialState = { ...base, decks: [{ ...base.decks[0], cards: [card] }] };
+  const repository = await openRepository(initialState);
+  await repository.updateCard("card-0", (stored) => ({ ...stored, variants: stored.variants.map((variant) => ({ ...variant, front: "Geändert" })) }));
+  const result = answerVariant(initialState.decks[0], "card-0", card.variants[0].id, "good", { now: "2026-08-21T10:00:00.000Z" });
+  assert.ok(result.variant);
+  repository.recordReview(result);
+  await repository.flush();
+
+  const [stored] = (await repository.loadCardBody("card-0"))!.card.variants;
+  assert.deepEqual([stored.front, stored.performance], ["Geändert", result.variant.performance]);
+  repository.close();
+});
+
+test("eine Bewertung meldet eine von einem anderen Tab verdrängte Karte nicht als vollständig vorhanden", async () => {
+  const userId = randomUUID();
+  const { note, cards: [plain, sibling] } = basicGraph("deck-idb", 0, { reverseDeckId: "deck-idb" });
+  const card = addCardVariant(plain, { front: "Umformuliert", back: "Antwort" }, "2026-08-20T10:00:00.000Z");
+  const initialState = state([createCoreDeck({ id: "deck-idb", name: "IndexedDB", source: "manual", cards: [card, sibling] })], [note]);
+  const reviewing = await openRepository(initialState, userId);
+  const evicting = await openRepository(initialState, userId);
+  await reviewing.markCardBodiesResident([card.id, sibling.id], "cached");
+  assert.equal((await evicting.evictCachedCardBodies(Number.MAX_SAFE_INTEGER, [sibling.id])).evictedCount, 1);
+
+  reviewing.recordReview(answerVariant(initialState.decks[0], card.id, card.variants[0].id, "good", { now: "2026-08-21T10:00:00.000Z" }));
+  await reviewing.flush();
+
+  assert.deepEqual(await reviewing.missingCardBodyIds([card.id]), [card.id], "die Karte lädt samt Varianten nach");
+  assert.equal((await reviewing.loadCatalogEntries([card.id])).get(card.id)?.studyRevision, 1);
+  reviewing.close();
   evicting.close();
 });
 

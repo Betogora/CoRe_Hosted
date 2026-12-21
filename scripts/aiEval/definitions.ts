@@ -1,14 +1,15 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { HttpError } from "../../server/aiRoute.ts";
+import { quizSourceSettings } from "../../src/quiz.ts";
+import { HttpError, readBilling } from "../../server/aiRoute.ts";
 import * as v from "valibot";
 import { buildOpenRouterPayload as buildCardHelpPayload, extractAnswer } from "../../api/ai/card-help.ts";
 import { buildOpenRouterPayload as buildCardVariantPayload, extractGeneratedVariant } from "../../api/ai/card-variant.ts";
 import { buildSourceCardsToolPayload, extractGeneratedSourceCards } from "../../api/ai/source-cards.ts";
 import { buildSummaryToolPayload, extractGeneratedSummary } from "../../api/ai/summary.ts";
 import { AI_LEARNING_SUMMARY_DEADLINE_MS, parseAiLearningSummaryRequest, type AiLearningSummaryRequest, type AiLearningSummarySuccess } from "../../src/aiLearningSummaryContract.ts";
-import { runAiSourceCards, sourcePortions, splitAiSource, type SourceUnit } from "../../src/aiSourceCards.ts";
-import { AI_SOURCE_CARDS_DEADLINE_MS, AiSourceCardsError, type GeneratedSourceCard } from "../../src/aiSourceCardsContract.ts";
+import { runAiSourceCards, sourceCardsPlan, sourcePortions, splitAiSource, type SourceUnit } from "../../src/aiSourceCards.ts";
+import { AI_SOURCE_CARDS_DEADLINE_MS, AiSourceCardsError, type AiSourceCardsRequest, type GeneratedSourceCard } from "../../src/aiSourceCardsContract.ts";
 import { AI_SOURCE_CARD_FORMS, MAX_AI_SOURCE_CARDS, createAiSourceCreationDraft, type AiSourceSettings } from "../../src/aiSourceCreation.ts";
 import { createSummarySettings, type SummarySettings } from "../../src/learningSummarySettings.ts";
 import { AI_CARD_HELP_DEADLINE_MS, parseAiCardHelpRequest, type AiCardHelpRequest } from "../../src/aiCardHelpContract.ts";
@@ -33,7 +34,8 @@ export interface EvalDefinition<Request = unknown, Output = unknown> {
   /** Fehlercode der Route, mit dem das Modell einen ungeeigneten Fall meldet, und das Kriterium, das ihn mit `refuse` des Falls vergleicht. */
   refusal?: { code: string; criterion: string };
   parseRequest(value: unknown): Request | null;
-  /** Bei `run` der Payload der ersten Anfrage; er bestimmt Modell, Reasoning und Fingerabdruck des Laufs. */
+  pipeline?(request: Request, build: (payload: unknown, input: unknown) => unknown): unknown;
+  coverageAffected?(request: Request): boolean;
   buildPayload(request: Request): { model: string; reasoning: { effort: string } };
   /** Fehlt bei Definitionen mit `run`. */
   extract?(payload: unknown, request: Request): Generated<Output>;
@@ -267,16 +269,18 @@ const pointsSchema = v.strictObject({ keypoints: v.array(v.pipe(v.string(), v.mi
 const SOURCE_DIRECTORY = "fixtures/ai-source";
 const SOURCE_PROFILES = {
   standard: {},
+  umgestellt: {},
   "alle-formen": { cardForms: AI_SOURCE_CARD_FORMS.map(({ value }) => value) },
   weniger: { amount: "less" },
   mehr: { amount: "more" },
 } as const satisfies Record<string, Partial<AiSourceSettings>>;
 const COUNT_PROFILES: readonly string[] = ["weniger", "mehr"];
 
-type SourceCardsCase = { source: string; profile: keyof typeof SOURCE_PROFILES; settings: AiSourceSettings; units: SourceUnit[]; characters: number; keypoints: string[]; core: number[] };
+type SourceCardsCase = { target?: number; source: string; profile: keyof typeof SOURCE_PROFILES; settings: AiSourceSettings; units: SourceUnit[]; characters: number; keypoints: string[]; core: number[] };
 type SourceCard = GeneratedSourceCard & { sourceLabels: string[] };
-/** `stopped` ist `limit`, wenn die Obergrenze von 100 Vorschlägen den Auftrag beendet hat, `error` bei einem Abbruch. */
-type SourceCardsOutput = { cards: SourceCard[]; warnings: string[]; discarded: number; failed: number; portions: number; stopped: "limit" | "error" | null };
+/** `target` ist die Kartenzahl, die die App für die Quelle anstrebt. */
+type SourceCardsOutput = { cards: SourceCard[]; warnings: string[]; discarded: number; failed: number; portions: number; target: number; stopped: "error" | null };
+const allPortionsAnswered = (_request: unknown, output: SourceCardsOutput) => output.failed === 0 && output.stopped !== "error";
 
 /** PDF-Seiten liegen gelesen neben der Datei, weil pdf.js mit dem Build der App nicht unter Node läuft. */
 function readSourceUnits(source: string) {
@@ -298,43 +302,74 @@ const sourceKeypoints = (request: SourceCardsCase) => keypointCriteria("Q6", req
 const formLabel = (form: string) => AI_SOURCE_CARD_FORMS.find(({ value }) => value === form)?.label ?? form;
 const cardAnswer = (card: GeneratedSourceCard) => card.back || card.options.filter((option) => option.correct).map((option) => option.text).join("; ");
 
+/** Auswahl und Formulierung hängen von früheren Antworten ab; Beispielanfragen versionieren ihre Prompts mit. */
+function sourcePipeline(units: SourceUnit[], settings: AiSourceSettings, build: (payload: unknown, input: unknown) => unknown) {
+  const { direct, analyses } = sourceCardsPlan(units, settings);
+  if (direct) return { version: "global-1", direct: build(buildSourceCardsToolPayload(direct), direct) };
+  const sample = analyses[0].units.slice(0, 1);
+  const select: AiSourceCardsRequest = { stage: "select", settings, count: 1, items: [{ id: "i1", text: "Beispiel", weight: 2, place: sample[0].label }] };
+  const write: AiSourceCardsRequest = { stage: "cards", settings, units: sample, count: 1, items: ["Beispiel"] };
+  return { version: "global-1", stages: [...analyses, select, write].map((input) => build(buildSourceCardsToolPayload(input), input)) };
+}
+
+function sourcePayload(units: SourceUnit[], settings: AiSourceSettings) {
+  const { direct, analyses } = sourceCardsPlan(units, settings);
+  return buildSourceCardsToolPayload(direct ?? analyses[0]);
+}
+
+async function runSourcePipeline(units: SourceUnit[], settings: AiSourceSettings, send: (payload: unknown, routeRequest: unknown) => Promise<unknown>): Promise<SourceCardsOutput> {
+  const result = await runAiSourceCards({
+    units, settings, signal: new AbortController().signal,
+    // The app turns route errors into AiSourceCardsError; only then do its stopping codes end the run.
+    request: async (input) => {
+      try {
+        return extractGeneratedSourceCards(await send(buildSourceCardsToolPayload(input), input), input);
+      } catch (error) {
+        throw error instanceof HttpError ? new AiSourceCardsError(error.code, error.message) : error;
+      }
+    },
+  });
+  return {
+    cards: result.proposals.map(({ form, front, back, options, explanation, sources, sourceLabels }) => ({ form, front, back, options, explanation, sources, sourceLabels })),
+    warnings: result.warnings, discarded: result.discarded, failed: result.failed.length, portions: sourcePortions(units).length,
+    target: result.target, stopped: result.stopped ? "error" : null,
+  };
+}
+
 const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
   id: "source-cards",
   deadlineMs: AI_SOURCE_CARDS_DEADLINE_MS,
   contract: "Q1",
   main: ["Q1", "Q2", "Q3", "Q4"],
   parseRequest(value) {
-    const parsed = v.safeParse(v.strictObject({ source: v.pipe(v.string(), v.regex(/^[a-z0-9-]+\.(?:md|txt|csv|tsv|pdf)$/)), profile: v.picklist(Object.keys(SOURCE_PROFILES) as (keyof typeof SOURCE_PROFILES)[]) }), value);
+    const parsed = v.safeParse(v.strictObject({ source: v.pipe(v.string(), v.regex(/^[a-z0-9-]+\.(?:md|txt|csv|tsv|pdf)$/)), profile: v.picklist(Object.keys(SOURCE_PROFILES) as (keyof typeof SOURCE_PROFILES)[]), wishes: v.optional(v.string()), target: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_AI_SOURCE_CARDS))) }), value);
     if (!parsed.success || !existsSync(`${SOURCE_DIRECTORY}/${parsed.output.source}`)) return null;
     const { source, profile } = parsed.output;
     const units = readSourceUnits(source);
+    if (profile === "umgestellt") {
+      const first = units.findIndex((unit) => unit.label.startsWith("Entscheidungsregeln"));
+      const last = units.findIndex((unit, index) => index > first && !unit.label.startsWith("Entscheidungsregeln"));
+      if (first < 0 || last <= first) return null;
+      units.unshift(...units.splice(first, last - first));
+    }
     const { keypoints, core } = v.parse(pointsSchema, readJson(`${SOURCE_DIRECTORY}/${source.replace(/\.[a-z]+$/, "")}.keypoints.json`));
-    return { source, profile, settings: { ...createAiSourceCreationDraft().settings, ...SOURCE_PROFILES[profile] } as AiSourceSettings, units, characters: units.reduce((sum, unit) => sum + unit.text.length, 0), keypoints, core };
+    const { target } = parsed.output;
+    return { source, profile, target, settings: { ...createAiSourceCreationDraft().settings, ...SOURCE_PROFILES[profile], ...target ? { amount: "custom", count: target } : {}, wishes: parsed.output.wishes ?? "" } as AiSourceSettings, units, characters: units.reduce((sum, unit) => sum + unit.text.length, 0), keypoints, core };
   },
-  buildPayload: (request) => buildSourceCardsToolPayload({ settings: request.settings, units: sourcePortions(request.units)[0].map((unit, index) => ({ id: `s${index + 1}`, ...unit })), avoid: [], limit: MAX_AI_SOURCE_CARDS }),
-  async run(request, send) {
-    const result = await runAiSourceCards({
-      units: request.units, settings: request.settings, signal: new AbortController().signal,
-      // The app turns route errors into AiSourceCardsError; only then do its stopping codes end the run.
-      request: async (input) => {
-        try {
-          return extractGeneratedSourceCards(await send(buildSourceCardsToolPayload(input), input), input);
-        } catch (error) {
-          throw error instanceof HttpError ? new AiSourceCardsError(error.code, error.message) : error;
-        }
-      },
-    });
-    return {
-      cards: result.proposals.map(({ form, front, back, options, explanation, sources, sourceLabels }) => ({ form, front, back, options, explanation, sources, sourceLabels })),
-      warnings: result.warnings, discarded: result.discarded, failed: result.failed.length, portions: sourcePortions(request.units).length,
-      stopped: result.stopped?.reason === "limit" ? "limit" : result.stopped ? "error" : null,
-    };
-  },
+  // Q7 belegen nur Quellen mit zentralen Kernaussagen; andere mehrteilige Quellen prüft die Gegenprobe.
+  coverageAffected: (request) => sourcePortions(request.units).length > 1 && request.core.length > 0,
+  pipeline: (request, build) => sourcePipeline(request.units, request.settings, build),
+  buildPayload: (request) => sourcePayload(request.units, request.settings),
+  run: (request, send) => runSourcePipeline(request.units, request.settings, send),
   mock(_request, payload) {
-    const unit = (JSON.parse((payload as { messages: { content: string }[] }).messages[1].content) as { material: { id: string; label: string }[] }).material[0];
-    return { tool: "create_source_cards", arguments: { cards: [{ form: "basic", front: `Was beschreibt der Abschnitt ${unit.label}?`, back: "Nachgebildete Antwort", options: [], explanation: "", sources: [unit.id] }], warnings: [] } };
+    const { messages, tool_choice: { function: { name } } } = payload as { messages: { content: string }[]; tool_choice: { function: { name: string } } };
+    const { material = [], items = [] } = JSON.parse(messages[1].content) as { material?: { id: string; label: string }[]; items?: ({ id: string } | string)[] };
+    if (name === "record_learning_items") return { tool: name, arguments: { items: material.map((unit) => ({ text: `Inhalt von ${unit.label}`, weight: 2, sources: [unit.id] })), warnings: [] } };
+    if (name === "select_learning_items") return { tool: name, arguments: { selected: items.map((item) => (item as { id: string }).id) } };
+    const cards = (items.length ? items : [material[0].label]).map((item, index) => ({ form: "basic", front: `Was gilt für ${String(item)} (${index + 1})?`, back: "Nachgebildete Antwort", options: [], explanation: "", sources: [material[0].id] }));
+    return { tool: name, arguments: { cards, warnings: [] } };
   },
-  automatic: { Q1: (_request, output) => output.failed === 0 && output.stopped !== "error" },
+  automatic: { Q1: allPortionsAnswered },
   judged: (request) => [...Object.values(SOURCE_CRITERIA), ...sourceKeypoints(request)],
   items(request, output) {
     const counting = COUNT_PROFILES.includes(request.profile);
@@ -362,16 +397,63 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
     const cited = new Set(output.cards.flatMap((card) => card.sourceLabels));
     const citedIndexes = request.units.flatMap((unit, index) => cited.has(unit.label) ? [index + 1] : []);
     return {
+      ...(request.target ? { ziel_erreicht: Number(output.cards.length === request.target) } : {}),
       karten: output.cards.length,
+      zielanteil: output.target ? output.cards.length / output.target : 0,
       karten_je_1000_zeichen: output.cards.length / request.characters * 1000,
       anteil_frage_antwort: share("basic"), anteil_lueckentext: share("cloze"), anteil_single_choice: share("single-choice"), anteil_multiple_choice: share("multiple-choice"),
       belegte_stellen: citedIndexes.length / request.units.length,
       letzte_belegte_stelle: citedIndexes.length ? Math.max(...citedIndexes) / request.units.length : 0,
-      obergrenze_erreicht: output.stopped === "limit" ? 1 : 0,
       abschnitte_gescheitert: output.failed,
       verworfen: output.discarded,
     };
   },
+};
+
+type QuizCase = SourceCardsCase & { count: number };
+const quizSettings = (request: QuizCase) => quizSourceSettings({ questionCount: request.count, cardForms: ["single-choice", "multiple-choice"], wishes: request.settings.wishes, trackTime: false });
+
+const quiz: EvalDefinition<QuizCase, SourceCardsOutput> = {
+  id: "quiz",
+  deadlineMs: AI_SOURCE_CARDS_DEADLINE_MS,
+  contract: "Q1",
+  main: ["Q1", "Q2", "Q3", "Q4", "Q5", "Anzahl", "Optionen"],
+  parseRequest(value) {
+    const parsed = v.safeParse(v.strictObject({ source: v.string(), count: v.picklist([5, 10, 20]) }), value);
+    if (!parsed.success) return null;
+    const source = sourceCards.parseRequest({ source: parsed.output.source, profile: "standard" });
+    return source && { ...source, count: parsed.output.count };
+  },
+  pipeline: (request, build) => sourcePipeline(request.units, quizSettings(request), build),
+  buildPayload: (request) => sourcePayload(request.units, quizSettings(request)),
+  run: (request, send) => runSourcePipeline(request.units, quizSettings(request), send),
+  mock(request, payload) {
+    const { tool, arguments: generated } = sourceCards.mock(request, payload) as { tool: string; arguments: { cards?: GeneratedSourceCard[] } };
+    if (!generated.cards) return { tool, arguments: generated };
+    const options = ["A", "B", "C", "D"].map((text, i) => ({ text, correct: i === 0 }));
+    return { tool, arguments: { ...generated, cards: generated.cards.map((card) => ({ ...card, form: "single-choice", back: "", options })) } };
+  },
+  automatic: {
+    Q1: allPortionsAnswered,
+    Anzahl: (request, output) => output.cards.length === request.count,
+    Optionen: (_, output) => output.cards.every((card) => card.options.length === 4 && new Set(card.options.map((o) => o.text)).size === 4),
+  },
+  judged: () => Object.values(SOURCE_CRITERIA),
+  items(request, output) {
+    return output.cards.map((card, index) => ({
+      key: `frage-${index}`, criteria: Object.values(SOURCE_CRITERIA),
+      rendered: {
+        eingabe: { belegstellen: request.units.filter((unit) => card.sourceLabels.includes(unit.label)).map((unit) => unit.text).join("\n") },
+        ausgabe: { form: formLabel(card.form), frage: card.front, optionen: card.options.map((option) => `${option.correct ? "✓" : "✗"} ${option.text}`).join("\n"), erklaerung: card.explanation },
+      },
+    }));
+  },
+  metrics: (request, output) => ({
+    ...sourceCards.metrics!(request, output),
+    anzahl_korrekt: Number(output.cards.length === request.count),
+    drittel: new Set(request.units.flatMap((unit, index) => output.cards.some((card) => card.sourceLabels.includes(unit.label))
+      ? [Math.floor(index * 3 / request.units.length)] : [])).size,
+  }),
 };
 
 const SUMMARY_DIRECTORY = "fixtures/ai-eval/summary-material";
@@ -471,7 +553,7 @@ const learningSummary: EvalDefinition<SummaryCase, Summary> = {
   },
 };
 
-const DEFINITIONS = [cardVariantBasic, cardVariantCloze, cardVariantChoice, cardHelp, sourceCards, learningSummary] as unknown as readonly EvalDefinition[];
+const DEFINITIONS = [cardVariantBasic, cardVariantCloze, cardVariantChoice, cardHelp, sourceCards, quiz, learningSummary] as unknown as readonly EvalDefinition[];
 
 export function definitionFor(id: string): EvalDefinition {
   const definition = DEFINITIONS.find((candidate) => candidate.id === id);

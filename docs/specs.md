@@ -237,7 +237,7 @@ Gefestigte Karten kommen ab der Stapelschwelle nur noch als KI-Umformulierungen,
 
 Ablauf:
 
-1. CoRe-Modus des Stapels einschalten; Varianten entstehen vorausschauend.
+1. Im CoRe-Modus (Standard) entstehen Varianten vorausschauend.
 2. Fällige Karte als Original oder KI-Umformulierung sehen.
 3. Antwort aufdecken und bewerten.
 4. Ursprung prüfen und Varianten verwalten.
@@ -387,15 +387,15 @@ Aus einer eigenen Quelle schlägt die KI Karten vor; gespeichert wird erst, was 
 
 - Ein Auftrag besteht in dieser Reihenfolge aus Quelle (Datei als PDF, Text, Markdown, CSV oder TSV oder eingefügter Text) mit genau einem Zielstapel (neu oder vorhanden), erlaubten Kartenformen und Lernwünschen.
 - Lernwünsche sind Kartenmenge, Antwortumfang, Sprache, Formulierung, Vorwissen und freie Wünsche; Kartenmenge und Antwortumfang sind unabhängig.
-- Die Kartenmenge (weniger, normal, mehr) bestimmt, wie viel Stoff abgefragt wird; jede Stufe nennt eine aus der Quellenlänge geschätzte Spanne. Ein Auftrag ergibt höchstens 100 Vorschläge und nur so viele, wie die Quelle trägt; Füllkarten entstehen nicht.
+- Die Kartenmenge (weniger, normal, mehr oder eigene Anzahl von 1 bis 100) bestimmt, wie viel Stoff abgefragt wird. Die Zielzahl der Stufen wächst abflachend mit der Quellenlänge und bleibt unterscheidbar (höchstens 50, 80, 100). Trägt die Quelle weniger eigenständige Inhalte, entstehen weniger mit Grund, nie Füllkarten.
 - Kartenformen (Frage–Antwort, Lückentext, Single Choice, Multiple Choice) werden erlaubt, nicht erzwungen; Abruf-, Verständnis- und Anwendungsfragen mischen sich quotenfrei.
 - Karten stammen nur aus der Quelle und nennen ihre Stelle (PDF-Seite oder Dateizeilen); Belege werden nie erfunden.
-- Die Quelle wird nur im Browser und vor den Kartenformen gelesen. Leere, geschützte, gescannte oder zu große Quellen (20 MiB, 400.000 Zeichen) werden abgewiesen, nie still gekürzt; Seiten ohne Textlayer werden genannt.
-- Größere Quellen laufen abschnittweise, teils gleichzeitig, im offenen Tab mit Fortschritt; Dubletten fallen heraus. Abbrechen behält Erhaltenes, ein Fehler für jeden Abschnitt stoppt den Lauf, ein einzeln gescheiterter wird genannt. Vorzeitiges Ende oder Obergrenze nennen die erste nicht ausgewertete Stelle.
+- Die Quelle wird nur im Browser und vor den Kartenformen gelesen. Leere, geschützte, gescannte oder zu große Quellen (50 MiB, 1.000.000 Zeichen) werden abgewiesen, nie still gekürzt; Seiten ohne Textlayer werden genannt.
+- Längere Quellen werden im offenen Tab mit Fortschritt ganz gelesen, dann werden die Lerninhalte aller Abschnitte gemeinsam nach Lernwert, Abdeckung und Wünschen ausgewählt, positionsunabhängig, ohne Quote je Abschnitt, Überschneidungen einmal. Ein einzeln gescheiterter Abschnitt wird genannt, ein Fehler für alle oder in der Auswahl stoppt; Abbrechen behält Formuliertes und nennt die offenen Inhalte.
 - Das Ergebnis ist eine ungespeicherte Liste mit Stellen, KI-Hinweisen und Zahl verworfener Vorschläge. Jeder Vorschlag lässt sich wie im [Karteneditor](#karteneditor) bearbeiten oder verwerfen; alle zu verwerfen behält den Auftrag.
 - Erst die Übernahme speichert die Vorschläge als Karten mit Antwort, Erklärung und Stelle in getrennten Feldern; ein neuer Zielstapel entsteht erst dabei, ein gescheiterter Rest bleibt zum erneuten Übernehmen.
 - Ohne Verbindung ist die Erstellung gesperrt; der Entwurfsschutz gilt auch für Vorschläge.
-- **Bewusst nicht:** feste Kartenanzahl, Mischungsverhältnisse, Lernzielauswahl, Kprim, Eintippen, einzelne Vorschläge neu erzeugen, Abgleich mit dem Zielstapel.
+- **Bewusst nicht:** Mischungsverhältnisse, Lernzielauswahl, Kprim, Eintippen, einzelne Vorschläge neu erzeugen, Abgleich mit dem Zielstapel.
 
 ## 5. Lernen
 
@@ -551,7 +551,7 @@ Originalkarte | wird selbst abgefragt; die Kette wartet
 ### Varianten verwalten
 
 - Jede Variante ist `aktiv`, `ausgeschlossen`, `gemeldet` (inhaltlich falsch oder unklar formuliert) oder `veraltet`. Die Verwaltung markiert die Variante, die als Nächstes kommt.
-- Ändert sich Frage oder Antwort der Karte, werden ihre aktiven Varianten `veraltet` und nicht mehr abgefragt; das Speichern nennt ihre Zahl.
+- Ändert sich Frage oder Antwort der Karte, werden ihre aktiven Varianten `veraltet` und nicht mehr abgefragt.
 - Varianten lassen sich bearbeiten, ausschließen, wieder aufnehmen, neu erzeugen und löschen. Eine bearbeitete Variante gilt als eigene und wird von einer Neuerzeugung für den Stapel nicht ersetzt.
 - Ausgeschlossene und gemeldete Varianten lassen sich wieder aufnehmen, solange die Höchstzahl aktiver Varianten nicht erreicht ist; veraltete nicht.
 - Löschen entfernt die Variante auf allen Geräten; Karte und Lernstand bleiben.
@@ -559,13 +559,11 @@ Originalkarte | wird selbst abgefragt; die Kette wartet
 ### CoRe-Modus
 
 - Der CoRe-Modus ist je Stapel `An` oder `Aus`.
-- Das Einschalten erklärt Wirkung, Schwelle und Datenschutz und bietet an, sofort Varianten für die ersten Karten des Stapels zu erzeugen ([Kartenvarianten erzeugen](#kartenvarianten-erzeugen)).
+- Standard ist `An`; ein ausgeschalteter Stapel bleibt aus. Einschalten wirkt sofort; die Information zur KI-Verarbeitung bleibt am Schalter erreichbar.
 - CoRe-Modus, Schwelle und Zahl aktiver Varianten gehören nicht zu Lernprofilen und bleiben bei einem Profilwechsel unverändert.
 - **Bewusst nicht:** ein eigener Lernmodus nur mit oder nur ohne Varianten.
 
 ## 6. KI-Funktionen
-
-CoRe nutzt KI an vier Stellen: als Lernhilfe zur aufgedeckten Karte, zum Umformulieren von Karten, zum Zusammenfassen eines Stapels und für [Karten aus einer Quelle](#automatisch-aus-einer-quelle).
 
 ### Anbindung und Datenschutz
 
@@ -584,7 +582,7 @@ Prüfung | Struktur und Grenzen werden validiert
 ```
 
 - Jede KI-Funktion hat genau eine schmale, eigene Server-Route ([ADR-011](decisions.md#adr-011--schmale-ki-routen-über-openrouter)). Der Browser spricht nie direkt mit dem Anbieter; der Schlüssel liegt nur auf dem Server.
-- Alle Funktionen nutzen dasselbe, serverseitig festgelegte, bezahlte Modell über OpenRouter. Der Anbieter darf Texte weder speichern noch damit trainieren. Welches Modell gilt, nennt [`architecture.md`](architecture.md#api-vertrag).
+- Jede Funktion nutzt ein serverseitig festgelegtes, bezahltes Modell über OpenRouter, das Texte weder speichern noch damit trainieren darf; welches, nennt [`architecture.md`](architecture.md#api-vertrag).
 - An die KI geht nur der bereinigte Text, den die jeweilige Funktion braucht: nie Medien, Tags, Kennungen oder Lerndaten.
 - Die KI antwortet in einer vorgegebenen Struktur. Eine Antwort, die die Struktur oder ihre Grenzen verletzt, wird verworfen statt angezeigt.
 - KI läuft nur auf ausdrückliche Aktion, außer der vorausschauenden Variante. Jede Anfrage hat eine feste Frist; Fehler ändern nichts und werden nicht automatisch wiederholt.
@@ -599,7 +597,7 @@ Prüfung | Struktur und Grenzen werden validiert
 | [KI hilft](#ki-hilft) | Frage zur aufgedeckten Karte | Text der Karte wie abgefragt, Hinweis-, Zusatz- und Notizfelder, die Frage, bis zu sechs frühere Antworten | eine Antwort als reiner Text | flüchtiger Verlauf, der mit der Karte endet |
 | [Kartenvariante](#kartenvarianten-erzeugen) | Aktion an einer Karte oder für einen Stapel | Frage und Antwort, Lückentext oder Frage und Optionen der Karte, Fragen ihrer vorhandenen Varianten | eine Umformulierung oder die Meldung „nicht umformulierbar“ | Variante an der Karte, falls neu und Karte unverändert |
 | [Zusammenfassung](#ki-zusammenfassung) | Erstellen einer Fassung | lesbare Inhalte des Stapels, optional eine Quelle, die Wünsche als getrennter Auftrag | Abschnitte, Stichpunkte, Belege, Querbezüge | ungespeicherter Entwurf; den Text baut die App |
-| [Karten aus einer Quelle](#automatisch-aus-einer-quelle) | Erstellen mit einer Quelle oder eines [Quiz](#quiz) | Auftrag als getrennte Daten, je Anfrage ein Abschnitt der Quelle mit Stellen, die bisherigen Fragen | belegte Kartenvorschläge und Hinweise | ungespeicherte Vorschläge; Karten erst nach Übernahme |
+| [Karten aus einer Quelle](#automatisch-aus-einer-quelle) | Erstellen mit einer Quelle oder eines [Quiz](#quiz) | Auftrag als getrennte Daten, je Anfrage ein Abschnitt der Quelle mit Stellen oder Lerninhalte zur Auswahl | belegte Lerninhalte, Auswahl oder belegte Kartenvorschläge mit Hinweisen | ungespeicherte Vorschläge; Karten erst nach Übernahme |
 
 ### KI hilft
 
@@ -623,7 +621,7 @@ Eine Variante fragt denselben Inhalt mit anderer Formulierung ab.
 - **Auswahl:** dieselben Optionen, jede gleich richtig oder falsch, ohne gewonnene oder verlorene Verneinung; die Variante hat eine eigene feste Reihenfolge, bearbeitbar ist nur die Frage. Karten mit zu langem Text, weniger als zwei oder mehr als zehn Optionen erhalten keine Varianten.
 - Ergibt eine Karte keinen erkennbaren Sinn oder braucht sie privaten Kontext, meldet die KI sie als nicht umformulierbar, statt eine Deutung zu erfinden. Das oder drei abgewiesene Ergebnisse in Folge sperren die Karte für Stapelläufe und Vorausschau, bis ihr Inhalt sich ändert oder ein eigener Versuch gelingt.
 - Eine Karte erhält Varianten bis zur Höchstzahl aktiver Varianten ihres Stapels. Gespeichert wird nur, wenn sie während der Anfrage unverändert blieb und die Formulierung neu ist.
-- **Vorausschauend:** Erreicht eine Karte die Haltbarkeitsschwelle und fehlt der Kette die nächste Variante, entsteht sie im geöffneten Tab vor der nächsten Fälligkeit, als einzige KI-Anfrage ohne eigene Aktion ([ADR-011](decisions.md#adr-011--schmale-ki-routen-über-openrouter)). Scheitert sie, etwa offline, kommt die am längsten nicht gesehene Variante; die nächste Antwort versucht es erneut.
+- **Vorausschauend:** Fehlt einer reifen Karte die nächste Variante, entsteht sie im geöffneten Tab ohne eigene Aktion ([ADR-011](decisions.md#adr-011--schmale-ki-routen-über-openrouter)): für die nächsten zehn Karten der Sitzung und nach jeder Antwort. Je Karte läuft im Tab höchstens eine Anfrage; vor dem Speichern prüft CoRe erneut, ob sie noch fehlt. Lernen wartet nie auf die KI; eine gezeigte Frage bleibt bis zur Antwort.
 - **Für einen Stapel:** Eine Erzeugung gibt nacheinander bis zu 50 Karten des Stapelbaums mit CoRe-Modus und ohne aktive Variante je eine und speichert jede sofort; ein weiterer Start nimmt die nächsten. Die Stapeleinstellungen nennen, wie viele noch auf eine warten.
 - Die Stapelerzeugung läuft im offenen Tab, höchstens eine zugleich, mit Fortschritt. Abbrechen behält Erzeugtes; ein Fehler, der jede Karte träfe, hält den Lauf mit Grund an. Nicht umformulierbare und gescheiterte Karten zählt das Ergebnis getrennt; gesperrte zeigt die Kartenverwaltung.
 - Varianten aus einer älteren Fassung der Erzeugung lassen sich nach Rückfrage ersetzen und ihre Sperren erneut versuchen; Karten und Lernstand bleiben.
@@ -790,7 +788,7 @@ Fassung | im Konto, mehrere je Stapel
 
 Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik.
 
-- Die KI stellt über [Karten aus einer Quelle](#automatisch-aus-einer-quelle) 5–20 Single- und Multiple-Choice-Fragen mit je vier Antworten in gemischter Reihenfolge, aus zufällig gewählten Karten (optional samt Unterstapeln) oder einer ungespeicherten PDF mit Textebene.
+- Die KI stellt über [Karten aus einer Quelle](#automatisch-aus-einer-quelle) 5–20 Single- und Multiple-Choice-Fragen mit je vier Antworten in gemischter Reihenfolge, ausgewählt aus dem ganzen Material: zufällig gewählten Karten (optional samt Unterstapeln) oder einer ungespeicherten PDF mit Textebene. Fehlen Fragen oder blieben Stellen unausgewertet, sagt es das neue Quiz.
 - Antworten bleiben bis zur Abgabe änderbar; offene zählen falsch, Multiple Choice nur ganz richtig. Durchgänge werden nicht zwischengespeichert.
 - [KI hilft](#ki-hilft) sieht vor der Abgabe die Frage ohne Lösung und Erklärung und markiert sie. **Grenze:** Die KI kann die Lösung selbst wissen.
 - Die Auswertung zeigt den Anteil richtiger Antworten, auf Wunsch die Dauer, und jede Frage mit Lösung. Falsche Fragen lassen sich als eigenes Quiz wiederholen, Fragen als Auswahlkarten mit Erklärung und ohne Quelle übernehmen.

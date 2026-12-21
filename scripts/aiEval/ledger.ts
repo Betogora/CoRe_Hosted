@@ -4,6 +4,8 @@ import { AI_CARD_HELP_PROMPT_VERSION } from "../../src/aiCardHelpContract.ts";
 import { AI_CARD_VARIANT_PROMPT_VERSION } from "../../src/aiCardVariantContract.ts";
 import { AI_LEARNING_SUMMARY_PROMPT_VERSION } from "../../src/aiLearningSummaryContract.ts";
 import { AI_SOURCE_CARDS_PROMPT_VERSION } from "../../src/aiSourceCardsContract.ts";
+import { CARD_VARIANT_MODELS } from "../../api/ai/card-variant.ts";
+import { OPENROUTER_MODEL } from "../../server/aiRoute.ts";
 
 export const LEDGER_FILE = "fixtures/ai-eval/ledger.json";
 /** Ergebnisse eines eingetragenen Laufs ohne Inhalte; der gepaarte Vergleich liest den Bestand von hier. */
@@ -11,12 +13,13 @@ export const resultsFile = (id: string, run: string) => `fixtures/ai-eval/result
 
 /** `target` ist der Zielwert des Hauptwerts; `critical` nennt die Kriterien, die nie schlechter werden dürfen. */
 export const REQUEST_TYPES = [
-  { id: "card-variant-basic", label: "Variante Frage/Antwort", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, target: 0.95, critical: ["M2"] },
-  { id: "card-variant-cloze", label: "Variante Lückentext", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, target: 0.95, critical: ["M2"] },
-  { id: "card-variant-choice", label: "Variante Auswahl", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, target: 0.95, critical: ["M2"] },
-  { id: "card-help", label: "Lernhilfe zur Karte", route: "/api/ai/card-help", promptVersion: AI_CARD_HELP_PROMPT_VERSION, target: 0.9, critical: ["H2", "H6"] },
-  { id: "source-cards", label: "Karten aus einer Quelle", route: "/api/ai/source-cards", promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, target: 0.9, critical: ["Q2"] },
-  { id: "learning-summary", label: "Zusammenfassung", route: "/api/ai/summary", promptVersion: AI_LEARNING_SUMMARY_PROMPT_VERSION, target: 0.9, critical: ["Z6"] },
+  { id: "card-variant-basic", label: "Variante Frage/Antwort", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, model: CARD_VARIANT_MODELS.basic.model, target: 0.95, critical: ["M2"] },
+  { id: "card-variant-cloze", label: "Variante Lückentext", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, model: CARD_VARIANT_MODELS.cloze.model, target: 0.95, critical: ["M2"] },
+  { id: "card-variant-choice", label: "Variante Auswahl", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, model: CARD_VARIANT_MODELS.choice.model, target: 0.95, critical: ["M2"] },
+  { id: "card-help", label: "Lernhilfe zur Karte", route: "/api/ai/card-help", promptVersion: AI_CARD_HELP_PROMPT_VERSION, model: OPENROUTER_MODEL, target: 0.9, critical: ["H2", "H6"] },
+  { id: "source-cards", label: "Karten aus einer Quelle", route: "/api/ai/source-cards", promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, model: OPENROUTER_MODEL, target: 0.9, critical: ["Q2"] },
+  { id: "quiz", label: "Quiz", route: "/api/ai/source-cards", promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, model: OPENROUTER_MODEL, target: 0.9, critical: ["Q2", "Q5"] },
+  { id: "learning-summary", label: "Zusammenfassung", route: "/api/ai/summary", promptVersion: AI_LEARNING_SUMMARY_PROMPT_VERSION, model: OPENROUTER_MODEL, target: 0.9, critical: ["Z6"] },
 ] as const;
 
 export type RequestType = (typeof REQUEST_TYPES)[number];
@@ -49,12 +52,16 @@ const runSchema = v.strictObject({
   traps: v.strictObject({ answers: count, errors: count }),
   costUsd: v.pipe(v.number(), v.minValue(0)),
   costTotalUsd: v.pipe(v.number(), v.minValue(0)),
+  latencyP50Ms: v.optional(count),
+  tokens: v.optional(count),
+  costPerSuccessUsd: v.optional(v.nullable(v.pipe(v.number(), v.minValue(0)))),
   latencyP90Ms: v.pipe(v.number(), v.minValue(0)),
   judge: v.strictObject({ model: v.pipe(v.string(), v.minLength(1)), fingerprint, entries: count, cached: count, noise: v.record(v.string(), share) }),
   /** Messgrößen je Antwort, über den Lauf gemittelt (etwa Karten je 1.000 Zeichen). */
   metrics: v.optional(v.record(v.string(), v.number())),
   /** `target` nennt das Fehlerbild (Kriterien oder Kategorien), an dem eine vorläufige Übernahme gemessen wurde. */
-  comparison: v.optional(v.strictObject({ noise: share, better: v.optional(share), gained: count, lost: count, target: v.optional(v.array(v.string())) })),
+  /** `noninferior`: Anteil der Stichproben mit höchstens zwei Punkten Verlust, nur bei einem so übernommenen Modellwechsel. */
+  comparison: v.optional(v.strictObject({ noise: share, better: v.optional(share), gained: count, lost: count, target: v.optional(v.array(v.string())), noninferior: v.optional(share) })),
   /** Zwei Sätze aus den geänderten Trainingsantworten: Fehlerbild behoben, nichts Neues kaputt. */
   reason: v.optional(v.pipe(v.string(), v.minLength(1))),
   /** Sammelprüfung der vorläufigen Schritte gegen den letzten bestätigten Stand. */
@@ -140,6 +147,7 @@ export function confirmationState(ledger: EvalLedger, id: RequestType["id"]) {
 /** Die letzte Messung am Rückhalt mit Promptversion, Modell und Reasoning des Laufs; der Fingerabdruck hängt an den Fällen des Teils. */
 export function holdoutFor(ledger: EvalLedger, run: EvalRun) {
   return ledger.runs.filter((other) => other.requestType === run.requestType && other.decision === "holdout"
+    && other.judge.model === run.judge.model && other.judge.fingerprint === run.judge.fingerprint
     && other.promptVersion === run.promptVersion && other.model === run.model && other.reasoning === run.reasoning).at(-1) ?? null;
 }
 

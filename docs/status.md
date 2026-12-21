@@ -1,6 +1,6 @@
 # CoRe-Status
 
-Stand: 2026-12-06
+Stand: 2026-12-21
 
 Was heute vorhanden ist und was noch fehlt. Das Verhalten jeder Funktion steht
 in [`specs.md`](specs.md), offene Arbeit in [`todo.md`](todo.md), datierte
@@ -21,7 +21,7 @@ vollständig.
 - Schema: einzige Baseline `20261030103636_kartenmodell_baseline.sql` plus spätere Migrationen; keine Upgrade- oder Backfillkette (ADR-034).
 - Browser-Replica: IndexedDB `core.workspace.entities.v5.<userId>`, ohne Lesepfade für frühere lokale Datenbanken.
 - Server: nur die authentifizierten KI-Routen `/api/ai/card-variant`, `/api/ai/card-help`, `/api/ai/summary` und `/api/ai/source-cards` über OpenRouter (ADR-011).
-- KI-Eval: Runner für Varianten Frage/Antwort, Lückentext und Auswahl sowie `card-help` (`npm run ai-eval`, ADR-049) mit 96 bis 120 Prüfkarten je Anfragetyp über sieben Fächer mit Referenzaussagen und höchstens 20 % lokalen Korpusfällen in drei Teilen (35/40/25), Antwortklassen, Budget, Kandidaten als Datei, Richterblöcken mit Urteilscache und versionierten Ergebnissen; Karten aus einer Quelle mit 24 Prüfdokumenten und die Zusammenfassung mit 24 Materialsätzen. Baseline aller Anfragetypen im Ledger, Richter ohne Kalibrierung. Stand unter [KI-Eval](ai-eval.md), offene Arbeit im [P5-Nachschlag](todo.md#p5-nachschlag-ki-hillclimb).
+- KI-Eval: Sieben Anfragetypen einschließlich Quiz mit getrennten Trainings-, Entscheidungs- und Rückhaltfällen, verblindeten Richterblöcken und versionierten Ergebnissen (ADR-049). Messstand und Grenzen im [KI-Eval](ai-eval.md), offene Arbeit im [P5-Nachschlag](todo.md#p5-nachschlag-ki-hillclimb).
 - Kartenmodell `Note`/`Card` in App, Import, Persistenz und Sync (ADR-032); Scheduler FSRS-7 mit Reife aus der Haltbarkeit (ADR-044).
 
 ## Reifestatus
@@ -31,6 +31,32 @@ vollständig.
 - **Entfernt:** Labs-Oberflächen und -Routen, serverseitiger APKG-Import und ihre Persistenz.
 
 Die verbindliche Reifeentscheidung steht in [ADR-001](decisions.md#adr-001--produktumfang-nur-mit-auftrag).
+
+## P5-Nachschlag im Arbeitsbranch
+
+Abgeschlossen am 21.12.2026 auf `codex/p5-roadmap`, noch ohne Freigabe für
+`main`. Alle Reihen nutzen den erweiterten synthetischen Fallsatz mit je
+zwei Durchgängen und den Richter Opus 5.5 `high` (`claude-opus-5-5-high`).
+Ausgangsstand ist der Rückhalt vom 16.12., mit demselben Richter neu bewertet.
+
+| Anfragetyp | Entscheidungsteil | Rückhalt vorher | Rückhalt jetzt | Ziel |
+| --- | ---: | ---: | ---: | ---: |
+| Frage/Antwort | 98,2 % (106/108) | 87,8 % (65/74) | 96,0 % (71/74) | 95 % |
+| Lückentext | 90,4 % (85/94) | 92,3 % (72/78) | unverändert | 95 % |
+| Auswahl | 94,1 % (111/118) | 82,2 % (74/90) | 90,0 % (81/90) | 95 % |
+| KI hilft | 94,6 % (87/92) | 97,6 % (82/84) | 96,4 % (81/84) | 90 % |
+| Quellenkarten | 92,8 % über 58 Aufträge | 75,6 % über 34 | 77,1 % über 34 | 90 % |
+| Quiz | 56,3 % über 20 Aufträge | 49,3 % über 14 | 37,1 % über 14 | 90 % |
+| Zusammenfassung | 95,0 % über 40 Aufträge | 91,7 % über 24 | 79,2 % über 24 | 90 % |
+
+Bei Aufträgen mit mehreren Ergebnissen zählt der mittlere Anteil je Fall.
+Frage/Antwort erreicht das Ziel ohne kritische Fehler in 42 Fallenantworten.
+Die Zusammenfassung verliert am Rückhalt drei Antworten an Vertragsfehler des
+Anbieters; ohne sie liegt sie bei 90,5 % (19 von 21). Quellenkarten heben am
+Rückhalt die zentralen Kernaussagen (Q7) von 70,0 auf 83,7 %. Das Quiz liefert
+seltener die gewünschte Anzahl (57,1 statt 78,6 %) und kostet etwa viermal so
+viel; fehlende Fragen nennt das neue Quiz selbst. Einzelheiten stehen im
+[Verlauf](history.md#betriebsnachweise).
 
 ## Bekannte Lücken
 
@@ -42,5 +68,4 @@ Die verbindliche Reifeentscheidung steht in [ADR-001](decisions.md#adr-001--prod
 - **Bewusst anders als Anki:** Lücken, die nur in einem Feld außerhalb der Frage stehen, ergeben keine Karte (Anki erzeugt eine mit leerer Vorderseite). `{{C1::…}}` mit großem C gilt als Lücke, in Anki nicht; gespeicherte Inhalte hängen an dieser Lesart.
 - **Begraben:** Stapelzähler zählen zwei noch unbeantwortete Geschwister bis zur ersten Antwort beide (Anki zeigt eines). Ein Gerät mit unvollständigem lokalen Katalog übernimmt Antworten erst mit dem nächsten Bootstrap in die Zähler.
 - **Speicher:** Ein vollständiger 10-GB-Medienbestand ist im Browser nicht garantiert; Browser-Eviction bleibt Plattformgrenze. Die native App mit lokaler Vollreplik (ADR-036) ist nicht begonnen.
-- **KI-Prompts:** Stand 2026-11-25, Entscheidungsteil (Rückhalt in Klammern): Variante Frage/Antwort 91 % (85 %) und Lückentext 95 % (95 %) mit `card-variant-v6` und Reasoning `medium`, Auswahl 96 % (94 %) auf `low`, KI hilft mit `card-help-v3` und `medium` 91 % (100 %), Karten aus einer Quelle mit `source-cards-v3` nach neuer Baseline vom 2026-12-03 88 % (82 %), Zusammenfassung mit `learning-summary-v7` und `medium` 93 % (89,6 %). Am Rückhalt erreichen Lückentext und KI hilft ihr Ziel, die Zusammenfassung knapp nicht; Frage/Antwort und Karten aus einer Quelle liegen darunter.
 - **Gerätelokal:** Dashboard-Layout, eigene To-dos sowie Ansicht und Sortierung der Stapelliste liegen pro Konto nur im Browser und synchronisieren nicht.
