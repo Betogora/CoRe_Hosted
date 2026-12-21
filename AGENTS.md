@@ -8,10 +8,11 @@ tool-specific instruction files.
 
 ## Scope
 
-- Implement only what the task requires: no adjacent roadmap items, no
-  speculative options, flags, abstractions, or compatibility paths.
-- Prefer the smallest safe diff; change or delete existing code rather than
-  adding parallel implementations.
+- Implement the requested behavior and what it needs for correctness. Leave
+  unrelated cleanup and adjacent roadmap items out of scope.
+- Choose a straightforward implementation that fits the existing architecture,
+  considering maintainability and expected performance. Do not add parallel
+  implementations.
 
 ## Local Development
 
