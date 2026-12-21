@@ -87,8 +87,9 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
   let writeChain: Promise<void> = Promise.resolve();
   // A sync waits for a running import; otherwise it uploads and pulls back the import chunk by chunk while it grows.
   let importCommit: Promise<unknown> = Promise.resolve();
+  // Tabs of one account share the database, so a write that reads first must not interleave with another tab's write.
   const enqueueWrite = <T,>(write: () => Promise<T>): Promise<T> => {
-    const result = writeChain.catch(() => undefined).then(write);
+    const result = writeChain.catch(() => undefined).then(typeof navigator !== "undefined" && navigator.locks ? async () => await navigator.locks.request(`core-write-${userId}`, write) : write);
     writeChain = result.then(() => undefined, () => undefined);
     return result;
   };
@@ -131,8 +132,7 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
   let replicaStatus: ReplicaStatus = replicaStatusRow?.value ?? {
     accountBaselineState: shell!.decks.length > 0 ? "nonempty" : "uninitialized",
     catalogCompleteness: "empty",
-    catalogCursor: 0,
-    catalogServerCursor: 0,
+    catalogCursor: 0, catalogServerCursor: 0,
   };
   const catalogSearch = createCatalogSearch(database, flushWrites);
   const { markCatalogChanged, ensureSearchIndex } = catalogSearch;

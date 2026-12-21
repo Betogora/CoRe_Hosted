@@ -12,7 +12,6 @@ import {
   rewriteResidency,
   storedCatalogRecord,
   transactionDone,
-  variantRecord,
   type StoredCard,
   type StoredCardCatalog,
 } from "./indexedDbStore.ts";
@@ -57,7 +56,9 @@ export function createReviewWrites({ database, enqueueWrite, stageMutations, stu
       const storedCard = await requestResult<StoredCard | undefined>(cards.get(card.id));
       // A variant prepared after the question became visible must survive both review and undo.
       const saved = await requestResult<StoredVariant[]>(transaction.objectStore(STORE.variants).index("cardId").getAll(card.id));
-      const variants = saved.map((item) => item.id === variant?.id ? variantRecord(variant, card.deckId) : item);
+      // An answer owns only the shown variant's performance: it may have been edited or deleted meanwhile.
+      const variants = saved.map((item) => item.id === variant?.id ? { ...item, performance: variant.performance, updatedAt: variant.updatedAt } : item);
+      const answeredVariant = variants.find((item) => item.id === variant?.id);
       const answered = storedCard ? hydrateCard({ ...storedCard, study: card.study, studyRevision: card.studyRevision, updatedAt: card.updatedAt }, variants) : card;
       const storedCatalog = await requestResult<StoredCardCatalog | undefined>(catalogStore.get(card.id)) ?? null;
       const note = await requestResult<Note | undefined>(transaction.objectStore(STORE.notes).get(card.noteId)) ?? null;
@@ -66,13 +67,14 @@ export function createReviewWrites({ database, enqueueWrite, stageMutations, stu
       if (catalog) {
         await studyOverview.applyReplicaCatalogChange(transaction, deck.id, storedCatalog, catalog, at);
         catalogStore.put(catalog); markCatalogChanged(catalog.id);
-        rewriteResidency(transaction, catalog);
+        if (storedCard) rewriteResidency(transaction, catalog);
       }
       // Counted against the other answers of the day: before an answer is stored, after a take-back removed it.
       await studyOverview.countReviewInOverview(transaction, event, deck.id, takenBack ? -1 : 1);
-      // Without a catalog row the card was deleted meanwhile, and a body alone would stay behind for good.
-      if (catalog) cards.put(cardRecord(answered));
-      if (variant) transaction.objectStore(STORE.variants).put(variantRecord(variant, card.deckId));
+      // Without a catalog row the card was deleted meanwhile, and a body alone would stay behind for good. A body another
+      // tab evicted stays missing, so it loads again with all its variants.
+      if (catalog && storedCard) cards.put(cardRecord(answered));
+      if (answeredVariant) transaction.objectStore(STORE.variants).put(answeredVariant);
       if (!takenBack) transaction.objectStore(STORE.reviewEvents).put(event);
       mutation.write(transaction);
       transaction.objectStore(STORE.meta).put({ key: "updatedAt", value: at });

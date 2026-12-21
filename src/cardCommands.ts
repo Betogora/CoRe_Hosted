@@ -317,12 +317,13 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
    */
   async function generateStudyVariant(card: Card, contentRevision: number) {
     if (!cloud || (typeof navigator !== "undefined" && navigator.onLine === false)) return null;
+    const body = await repository.loadCardBody(card.id);
+    // Checked after the last await, so two callers for one card never both start a request.
     const running = generating.get(card.id);
     if (running) {
       await running;
       return (await repository.loadCardBody(card.id))?.card ?? null;
     }
-    const body = await repository.loadCardBody(card.id);
     const deck = store.get().state?.decks.find((candidate) => candidate.id === card.deckId);
     if (!body || !deck || body.card.deckId !== deck.id || body.note.contentRevision !== contentRevision
       || body.card.studyRevision > card.studyRevision || isCardReviewBlocked(body.card)) return null;
@@ -336,7 +337,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
    * saves nothing; a manual one fails.
    */
   function stillWanted(card: Card, note: Note, mode: CardVariantBatchMode, answered: Card | null) {
-    if (isCardReviewBlocked(card)) return false;
+    if (answered && isCardReviewBlocked(card)) return false;
     const settings = store.get().state?.decks.find((candidate) => candidate.id === card.deckId)?.deckSettings ?? {};
     // The answer that asked for the variant may not be stored yet.
     if (answered) return needsNextVariant(note, answered.studyRevision > card.studyRevision ? { ...card, study: answered.study } : card, settings);
@@ -352,11 +353,11 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
       const generated = await requestAiCardVariant(source, cloud, { avoid: aiCardVariantAvoidTexts(body.card) });
       let unwanted = false;
       const saved = await repository.updateCard(cardId, (card, note) => {
-        const draft = createAiGeneratedVariantDraft(source, { card, note }, generated);
         if (!stillWanted(card, note, mode, answered)) {
           unwanted = true;
           return card;
         }
+        const draft = createAiGeneratedVariantDraft(source, { card, note }, generated);
         const input = { ...draft, meta: { ...draft.meta, reason: "KI-Umformulierung" } };
         return recordVariantOutcome(mode === "refresh"
           ? addCardVariant(card.variants.filter((variant) => !variant.deletedAt && !isEditedVariant(variant)).reduce((next, variant) => deleteVariant(next, variant.id), card), input)
@@ -372,7 +373,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         : null;
       if (outcome) {
         // The model's answer is the error that counts; a refusal that cannot be stored is asked for again next time.
-        await repository.updateCard(cardId, (card, note) => asksVariantSource(source, { note, card })
+        await repository.updateCard(cardId, (card, note) => asksVariantSource(source, { note, card }) && (!answered || stillWanted(card, note, mode, answered))
           ? recordVariantOutcome(card, outcome, { promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, contentRevision: note.contentRevision })
           : card)
           .then((saved) => saved && reloadNoteGraph(saved.note.id))

@@ -4,7 +4,7 @@ import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { createInProcessImportGraph } from "./apkgImport.ts";
 import { createCardCommands } from "./cardCommands.ts";
-import { addCardVariant, createBasicNote, createCoreDeck } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, setCardSuspended } from "./coreModel.ts";
 import type { Card, Note } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
@@ -276,6 +276,46 @@ test("Erzeugungen derselben Karte laufen nacheinander; eine inzwischen überflü
     answers[2]("Zu spät gefragt");
     await late;
     assert.deepEqual(await fronts(), ["Vom anderen Gerät"], "die synchronisierte Variante genügt der Stufe");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt keine inzwischen versorgte Karte; ausgesetzte Karten erhalten Varianten von Hand", async () => {
+  const cloud = { auth: { getSession: async () => ({ data: { session: { access_token: "token" } }, error: null }) } };
+  const { repository, commands } = await setup({ cloud });
+  const mature = (card: Card): Card => ({ ...card, study: { ...card.study, state: "review", reps: 3, stability: 30, difficulty: 5, lastRating: "good", lastReviewedAt: "2026-11-01T00:00:00.000Z", extra: { ...card.study.extra, stabilityFast: 30, variantStage: 0 } } });
+  await repository.updateCard("card-1-forward", mature);
+  const answers: Array<(response: Response) => void> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise((resolve) => answers.push(resolve));
+  const variant = (front: string) => Response.json({ variant: { front, back: "Antwort 1" }, model: "provider/model", privacyMode: "zdr", usage: null });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  try {
+    const body = (await repository.loadCardBody("card-1-forward"))!;
+    const first = commands.generateStudyVariant(body.card, body.note.contentRevision);
+    const second = commands.generateStudyVariant(body.card, body.note.contentRevision);
+    await settle();
+    answers[0](variant("Einmal gefragt"));
+    await first;
+    await settle();
+    assert.equal(answers.length, 1, "der zweite Aufruf übernimmt das Ergebnis des ersten");
+    await second;
+
+    await repository.updateCard("card-1-forward", (card) => ({ ...card, variants: [] }));
+    const late = commands.generateStudyVariant((await repository.loadCardBody("card-1-forward"))!.card, body.note.contentRevision);
+    await settle();
+    await repository.updateCard("card-1-forward", (card) => addCardVariant(card, { id: "synced", front: "Vom anderen Gerät", back: "Antwort 1" }, NOW));
+    answers[1](Response.json({ error: { code: "not_rephrasable", message: "Diese Karte lässt sich nicht sinnvoll umformulieren." } }, { status: 422 }));
+    await late.catch(() => undefined);
+    assert.equal((await repository.loadCardBody("card-1-forward"))!.card.variantRefusal, undefined);
+
+    await repository.updateCard("card-0-forward", (card) => setCardSuspended(card, true, NOW));
+    const manual = commands.generateDeckCardVariant("deck-a", "card-0-forward");
+    await settle();
+    answers[2](variant("Ausgesetzt gefragt"));
+    await manual;
+    assert.deepEqual((await repository.loadCardBody("card-0-forward"))!.card.variants.map((entry) => entry.front), ["Ausgesetzt gefragt"]);
   } finally {
     globalThis.fetch = originalFetch;
   }
