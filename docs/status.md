@@ -32,11 +32,11 @@ vollständig.
 
 Die verbindliche Reifeentscheidung steht in [ADR-001](decisions.md#adr-001--produktumfang-nur-mit-auftrag).
 
-## P5-Nachschlag im Arbeitsbranch
+## Messstand des P5-Nachschlags
 
-Abgeschlossen am 21.12.2026 auf `codex/p5-roadmap`, noch ohne Freigabe für
-`main`. Alle Reihen nutzen den erweiterten synthetischen Fallsatz mit je
-zwei Durchgängen und den Richter Opus 5.5 `high` (`claude-opus-5-5-high`).
+Abgeschlossen am 21.12.2026 (PR #235). Alle Reihen nutzen den erweiterten
+synthetischen Fallsatz mit je zwei Durchgängen und den Richter Opus 5.5
+`high` (`claude-opus-5-5-high`).
 Ausgangsstand ist der Rückhalt vom 16.12., mit demselben Richter neu bewertet.
 
 | Anfragetyp | Entscheidungsteil | Rückhalt vorher | Rückhalt jetzt | Ziel |

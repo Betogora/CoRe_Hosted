@@ -3,7 +3,8 @@ import test from "node:test";
 import { options } from "preact";
 import { installReactParity } from "./preactReactParity.ts";
 
-const frame = () => new Promise((resolve) => setTimeout(resolve, 60));
+/** The second timer queues behind the flush's own one, even when a stalled event loop fires the 35 ms and 60 ms timers in one pass. */
+const frame = () => new Promise((resolve) => setTimeout(() => setTimeout(resolve), 60));
 const microtasks = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
 
 function setup() {
