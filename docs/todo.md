@@ -6,8 +6,8 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
 
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code; die
-Release-Voraussetzungen sind vor dem ersten externen Release fällig. Der
-P5-Nachschlag wartet auf die Freigabe des Merges. Der Community-Modus ist
+Release-Voraussetzungen sind vor dem ersten externen Release fällig; ihre
+ersten beiden Punkte stehen als Nächstes an. Der Community-Modus ist
 entschieden und noch nicht begonnen. „Später“ ist geparkt.
 
 ## Offene Nachweise
@@ -55,11 +55,16 @@ neuen Code.
       Supabase) verhindert, dass ein Nutzer es allein aufbraucht. Vorschlag:
       ein Budget in Kosten statt in Anfragen, etwa je Monat. KI hilft,
       Varianten und Zusammenfassung lesen die Kosten je Anfrage schon
-      (`costUsd`), Karten aus einer Quelle noch nicht. Dringender seit
-      Reasoning `medium` und der schrittweisen Neuerzeugung der Varianten
-      (`card-variant-v6`); Richtwert: eine Variante für jede von 50.000 Karten
-      kostet rund 7–8 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
+      (`costUsd`), Karten aus einer Quelle noch nicht. Richtwert
+      (`card-variant-v7`): eine Variante für jede von 50.000 Karten kostet je
+      nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
       bleiben unter „Später“.
+- [ ] **Löschkonflikte nach Importen (Meldung ae13c370):** 537 offene Konflikte
+      in einem Konto: Das Gerät will Inhalte neu anlegen, die in der Cloud schon
+      als gelöscht stehen. Ein erneuter Import scheidet aus, er vergibt neue
+      IDs; ob die Umstellung vom 2026-12-15 (P7) den Fall behebt, ist ungeprüft.
+      Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
+      verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.
 - [ ] **Magic Link:** Gebaut, aber per Flag aus. Braucht einen eigenen
       SMTP-Server in Supabase, freigegebene Redirect-Adressen (Produktion,
       Preview), eine deutsche Mailvorlage und zusätzlich einen 6-stelligen
@@ -77,12 +82,6 @@ neuen Code.
       Lernstart in `fieldTimings.ts` als Messwert aufnehmen (Ergänzung zu
       ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei
       unvollständigem Katalog.
-- [ ] **Löschkonflikte nach Importen (Meldung ae13c370):** 537 offene Konflikte
-      in einem Konto: Das Gerät will Inhalte neu anlegen, die in der Cloud schon
-      als gelöscht stehen. Ein erneuter Import scheidet aus, er vergibt neue
-      IDs; ob die Umstellung vom 2026-12-15 (P7) den Fall behebt, ist ungeprüft.
-      Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
-      verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.
 - [ ] **Großer Medienimport in privaten Fenstern:** Liegt IndexedDB nur im
       Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
       bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
@@ -90,16 +89,15 @@ neuen Code.
 
 ## P5-Nachschlag: KI-Hillclimb
 
-Der Nachschlag ist auf `codex/p5-roadmap` abgeschlossen
-([Verlauf](history.md#betriebsnachweise), [Messstand](status.md)); den Merge
-gibt der Nutzer frei. Verfehlte Qualitätsziele bleiben gültig und stehen unter
-[„Später“](#ki).
+Der Nachschlag ist abgeschlossen ([Verlauf](history.md#betriebsnachweise),
+[Messstand](status.md)). Verfehlte Qualitätsziele bleiben gültig und stehen
+unter [„Später“](#ki).
 
 **Nie die drei gemischten Dev-Läufe** für Basic, Cloze und Hilfe unter
 `output/ai-eval` an einen externen Richter geben; sie enthalten lokale
 Anki-Daten.
 
-Nach dem Merge folgt in einem eigenen Branch:
+Offen, in einem eigenen Branch:
 
 - [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete
       Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
@@ -167,6 +165,10 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   Auswahl- und Lückentextvarianten, H2 der Lernhilfe, Zusammenfassung. Eine neue Runde braucht einen Kandidaten aus Trainingsfehlern;
   zuerst das Quiz: Bei 20 Fragen findet die Analyse zu wenige eigenständige Lerninhalte; Nachweis sind genau 5, 10 und 20
   Fragen ohne Dubletten, bei langen Quellen aus Anfang, Mitte und Ende.
+- Kartenblindheit bei Varianten, nach KI-Kontingent und Löschkonflikten: An den Urteilen des Entscheidungsboards
+  (PR #198) je Kartenart festlegen, wann eine Umformulierung genügt. „Zu nah am Original“ ist dort der häufigste Mangel;
+  der Eval misst nur den Wortabstand, nicht die wiedererkennbare Struktur. Nachweis: je Kartenart ein angenommenes und
+  ein abgelehntes Beispiel mit Begründung, ohne bezahlten Lauf.
 - Rückhalt vom 19.12. für Quellenkarten, Quiz und Zusammenfassung wiederholen, sobald ohnehin gemessen wird: Zehn von 72
   Aufträgen dauerten rund 750 Sekunden. Bei Quellenkarten (4) und Zusammenfassung (2) brachen dabei Anfragen ab; die vier
   Quizze meldeten keinen gescheiterten Abschnitt und scheiterten an Anzahl und Single-Choice-Fragen.
