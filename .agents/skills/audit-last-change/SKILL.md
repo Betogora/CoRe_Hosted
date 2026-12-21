@@ -19,4 +19,4 @@ Begründe Performance-Änderungen durch Messwerte oder einen nachvollziehbaren K
 
 Berichte knapp gefundene Fehler, die Änderungen, ihren Nutzen, betroffene Dateien und Prüfungen; melde auch ausdrücklich, wenn weder Fehler noch sinnvolle Vereinfachung gefunden wurden.
 
-Führe nach dem Commit des geprüften Stands `git audit-ok` aus, falls das Repository diesen Alias hat; dort lässt der Push-Hook nur bestätigte Diffs durch.
+Führe nach dem Commit des geprüften Stands `git audit-ok` aus, falls das Repository diesen Alias hat; dort lässt der Push-Hook nur bestätigte Diffs durch. Diesen Hook richtest du nur auf Wunsch des Nutzers ein, Anleitung im Kopf von `pre-push` in diesem Ordner.
