@@ -1,6 +1,6 @@
 # CoRe TODO
 
-Stand: 2026-12-16
+Stand: 2026-12-21
 
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
@@ -155,6 +155,30 @@ braucht einen Kandidaten aus Trainingsfehlern oder eine bewusste Zieländerung.
 - [ ] Reale lange PDFs über 20.000 Zeichen lokal durch Quellenkarten und Quiz
       prüfen; lokal liegt keines vor, belegt sind nur die künstlichen langen
       Fälle des Evals.
+
+### Korrekturen aus dem Review
+
+Reihenfolge = Priorität. Eine Modellrunde mit höchstens zwei Herausforderern
+je Funktion beginnt erst nach Messnachweis und Quiz.
+
+- [ ] **Messnachweis:** Quellenkarten-Auswahl und globale Quizauswahl sind im
+      Ledger verworfen und trotzdem Bestand: als Produktentscheidung
+      festhalten oder per Sammelprüfung bestätigen. Der Quiz-Bericht zählt
+      gescheiterte Abschnitte in Q1 mit, trennt Q5 von der Anzahl und misst Q6
+      nur bei Normal. Den Rückhalt vom 19.12. für Quellenkarten, Quiz und
+      Zusammenfassung wiederholen: Zehn von 72 Aufträgen dauerten rund
+      750 Sekunden und verfehlten fast alle den Hauptwert, vermutlich durch
+      eine gemeinsame Störung. Die neu bewerteten Ausgangswerte versionieren und den
+      Rückhalt von Quiz und Zusammenfassung vergrößern.
+- [ ] **Quiz:** Teilweise ausgewertete Quellen sichtbar melden, bei neuen
+      Fragen genau vier Optionen verlangen und eine eigene Anzahl über 45
+      nicht still kürzen.
+- [ ] **Varianten:** „Fehlende generieren“ wiederholt nach einem Promptwechsel
+      keine früheren Ablehnungen.
+- [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete Notiz, nachdem ein
+      anderer ihre Karte bewertet hat, bleibt der neuere Lernstand erhalten.
+- [ ] **Abschluss:** Kartentext bei der Variantenerzeugung nur einmal laden,
+      Gerätewechsel über den echten Sync testen, visuelle Pflichtmatrix.
 
 ## Community-Modus
 

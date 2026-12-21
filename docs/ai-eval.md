@@ -159,12 +159,13 @@ Richtwerte für Kosten und Latenz sind eine Größenordnung, keine Grenze. Ein
 Kandidat darüber braucht eine bewusste Entscheidung, bevor er in die Route
 kommt; ein Modellwechsel bleibt immer eine eigene Entscheidung.
 
-| Anfragetyp | Einheit | Bestand (2026-11-25) | Richtwert Kosten | Richtwert Latenz p90 |
+| Anfragetyp | Einheit | Bestand (2026-12-19) | Richtwert Kosten | Richtwert Latenz p90 |
 | --- | --- | --- | --- | --- |
-| Varianten | eine Variante | 0,08–0,15 mUSD, 3–4 s | ≤ 0,5 mUSD | ≤ 6 s |
-| KI hilft | eine Antwort | 0,12 mUSD, 6 s | ≤ 0,5 mUSD | ≤ 8 s |
-| Karten aus einer Quelle | ein Dokument | 2,1 mUSD, 74 s | ≤ 10 mUSD | ≤ 3 min |
-| Zusammenfassung | eine Zusammenfassung | 0,9 mUSD, 31 s | ≤ 3 mUSD | ≤ 60 s |
+| Varianten | eine Variante | 0,10–0,14 mUSD, 2–3 s | ≤ 0,5 mUSD | ≤ 6 s |
+| KI hilft | eine Antwort | 0,11 mUSD, 3 s | ≤ 0,5 mUSD | ≤ 8 s |
+| Karten aus einer Quelle | ein Dokument | 3,4 mUSD, 37 s | ≤ 10 mUSD | ≤ 3 min |
+| Quiz | ein Quiz | 3,4 mUSD, 21 s | – | – |
+| Zusammenfassung | eine Zusammenfassung | 1,1 mUSD, 17 s | ≤ 3 mUSD | ≤ 60 s |
 
 Eine Kalibrierung ist nicht vorgesehen, aber möglich: `calibration-table
 <typ>`, dann die Richter, dann `calibration-score <typ> --judge <modell>`.
