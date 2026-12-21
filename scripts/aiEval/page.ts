@@ -119,16 +119,17 @@ export function balanceSection(ledger: EvalLedger) {
     const all = sum(runs, (run) => run.judge.entries + run.judge.cached);
     return all ? percent(sum(runs, (run) => run.judge.cached) / all) : "–";
   };
+  const generated = (runs: readonly EvalRun[], value: (run: EvalRun) => number) => sum(runs, (run) => run.repeats ? 0 : value(run));
   const rows = REQUEST_TYPES.flatMap((type) => {
     const runs = ledger.runs.filter((run) => run.requestType === type.id);
     if (!runs.length) return [];
     const series = seriesFor(ledger, type.id);
     const baseline = series.filter(({ run }) => run.decision === "baseline").at(-1)?.run;
     const best = bestRun(ledger, type.id);
-    return [[type.label, String(runs.length), String(runs.filter((run) => run.decision === "baseline").length), String(sum(runs, (run) => run.cases * run.repetitions)), usd(sum(runs, (run) => run.costTotalUsd)),
+    return [[type.label, String(runs.length), String(runs.filter((run) => run.decision === "baseline").length), String(generated(runs, (run) => run.cases * run.repetitions)), usd(generated(runs, (run) => run.costTotalUsd)),
       String(sum(runs, (run) => run.judge.entries)), cachedShare(runs), baseline ? percent(baseline.main) : "–", best ? percent(best.main) : "–", type.target === null ? "–" : percent(type.target)]];
   });
-  const total = ["alle", String(ledger.runs.length), String(ledger.runs.filter((run) => run.decision === "baseline").length), String(sum(ledger.runs, (run) => run.cases * run.repetitions)), usd(sum(ledger.runs, (run) => run.costTotalUsd)),
+  const total = ["alle", String(ledger.runs.length), String(ledger.runs.filter((run) => run.decision === "baseline").length), String(generated(ledger.runs, (run) => run.cases * run.repetitions)), usd(generated(ledger.runs, (run) => run.costTotalUsd)),
     String(sum(ledger.runs, (run) => run.judge.entries)), cachedShare(ledger.runs), "–", "–", "–"];
   const head = ["Anfragetyp", "Läufe", "davon Baselines", "Antworten", "Kosten gesamt", "Neu bewertet", "Aus dem Urteilscache", "Baseline", "Bester Stand", "Ziel"];
   return `<div class="docs-eval">${table("Bilanz je Anfragetyp", head, [...rows, total])}</div>`;

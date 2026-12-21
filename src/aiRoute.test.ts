@@ -9,7 +9,7 @@ import {
   HttpError, OPENROUTER_CHAT_ENDPOINT, OPENROUTER_MODEL, classifyProviderError, isAllowedOrigin, parseBearerToken, readJsonBody, requestOpenRouter,
 } from "../server/aiRoute.ts";
 import { AI_CARD_HELP_PROMPT_VERSION, MAX_AI_CARD_HELP_REQUEST_BYTES } from "./aiCardHelpContract.ts";
-import { AI_CARD_VARIANT_PROMPT_VERSION, MAX_AI_CARD_VARIANT_REQUEST_BYTES } from "./aiCardVariantContract.ts";
+import { AI_CARD_VARIANT_PROMPT_VERSIONS, MAX_AI_CARD_VARIANT_REQUEST_BYTES } from "./aiCardVariantContract.ts";
 import { AI_LEARNING_SUMMARY_PROMPT_VERSION, MAX_SUMMARY_REQUEST_BYTES } from "./aiLearningSummaryContract.ts";
 import { AI_SOURCE_CARDS_PROMPT_VERSION, MAX_SOURCE_CARDS_REQUEST_BYTES } from "./aiSourceCardsContract.ts";
 import { createAiSourceCreationDraft } from "./aiSourceCreation.ts";
@@ -84,7 +84,7 @@ const ROUTES = [
     invalidAnswer: { arguments: { answer: "   " }, status: 502, code: "invalid_provider_response" },
   },
   {
-    create: createCardVariantHandler, event: "ai_card_variant", model: CARD_VARIANT_MODELS.basic.model, promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, maxBytes: MAX_AI_CARD_VARIANT_REQUEST_BYTES,
+    create: createCardVariantHandler, event: "ai_card_variant", model: CARD_VARIANT_MODELS.basic.model, promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, maxBytes: MAX_AI_CARD_VARIANT_REQUEST_BYTES,
     body: { kind: "basic", source: variantSource },
     invalidBody: { kind: "choice", source: variantSource },
     tool: "create_card_variant", answer: { rephrasable: true, front: "Wofür steht ATP?", back: "ATP ist ein Energieträger." },

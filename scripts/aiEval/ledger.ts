@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import * as v from "valibot";
 import { AI_CARD_HELP_PROMPT_VERSION } from "../../src/aiCardHelpContract.ts";
-import { AI_CARD_VARIANT_PROMPT_VERSION } from "../../src/aiCardVariantContract.ts";
+import { AI_CARD_VARIANT_PROMPT_VERSIONS } from "../../src/aiCardVariantContract.ts";
 import { AI_LEARNING_SUMMARY_PROMPT_VERSION } from "../../src/aiLearningSummaryContract.ts";
 import { AI_SOURCE_CARDS_PROMPT_VERSION } from "../../src/aiSourceCardsContract.ts";
 import { CARD_VARIANT_MODELS } from "../../api/ai/card-variant.ts";
@@ -13,9 +13,9 @@ export const resultsFile = (id: string, run: string) => `fixtures/ai-eval/result
 
 /** `target` ist der Zielwert des Hauptwerts; `critical` nennt die Kriterien, die nie schlechter werden dürfen. */
 export const REQUEST_TYPES = [
-  { id: "card-variant-basic", label: "Variante Frage/Antwort", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, model: CARD_VARIANT_MODELS.basic.model, target: 0.95, critical: ["M2"] },
-  { id: "card-variant-cloze", label: "Variante Lückentext", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, model: CARD_VARIANT_MODELS.cloze.model, target: 0.95, critical: ["M2"] },
-  { id: "card-variant-choice", label: "Variante Auswahl", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, model: CARD_VARIANT_MODELS.choice.model, target: 0.95, critical: ["M2"] },
+  { id: "card-variant-basic", label: "Variante Frage/Antwort", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, model: CARD_VARIANT_MODELS.basic.model, target: 0.95, critical: ["M2"] },
+  { id: "card-variant-cloze", label: "Variante Lückentext", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.cloze, model: CARD_VARIANT_MODELS.cloze.model, target: 0.95, critical: ["M2"] },
+  { id: "card-variant-choice", label: "Variante Auswahl", route: "/api/ai/card-variant", promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.choice, model: CARD_VARIANT_MODELS.choice.model, target: 0.95, critical: ["M2"] },
   { id: "card-help", label: "Lernhilfe zur Karte", route: "/api/ai/card-help", promptVersion: AI_CARD_HELP_PROMPT_VERSION, model: OPENROUTER_MODEL, target: 0.9, critical: ["H2", "H6"] },
   { id: "source-cards", label: "Karten aus einer Quelle", route: "/api/ai/source-cards", promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, model: OPENROUTER_MODEL, target: 0.9, critical: ["Q2"] },
   { id: "quiz", label: "Quiz", route: "/api/ai/source-cards", promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, model: OPENROUTER_MODEL, target: 0.9, critical: ["Q2", "Q5"] },
@@ -66,6 +66,8 @@ const runSchema = v.strictObject({
   reason: v.optional(v.pipe(v.string(), v.minLength(1))),
   /** Sammelprüfung der vorläufigen Schritte gegen den letzten bestätigten Stand. */
   confirmation: v.optional(v.literal(true)),
+  /** Der Lauf mit denselben Antworten, den dieser Eintrag neu bewertet oder zuordnet; Antworten und Kosten zählen nur dort. */
+  repeats: v.optional(v.string()),
 });
 
 const calibrationSchema = v.strictObject({
@@ -149,6 +151,22 @@ export function holdoutFor(ledger: EvalLedger, run: EvalRun) {
   return ledger.runs.filter((other) => other.requestType === run.requestType && other.decision === "holdout"
     && other.judge.model === run.judge.model && other.judge.fingerprint === run.judge.fingerprint
     && other.promptVersion === run.promptVersion && other.model === run.model && other.reasoning === run.reasoning).at(-1) ?? null;
+}
+
+/**
+ * Trägt eine Messung am Rückhalt, die schon im Ledger steht, mit neuen Urteilen oder neuer Zuordnung unter eigenem Namen
+ * ein: hinter dem ursprünglichen Eintrag und dessen früheren Wiederholungen, damit sie keine jüngere Messung ablöst.
+ */
+export function withRepeatedHoldout(ledger: EvalLedger, original: string, repeated: EvalRun): EvalLedger {
+  const recorded = ledger.runs.filter((run) => run.requestType === repeated.requestType && (run.run === original || run.repeats === original));
+  const entry = recorded.find((run) => run.run === original);
+  if (entry?.decision !== "holdout" || repeated.decision !== "holdout") throw new Error(`--as gilt nur für eine Messung am Rückhalt, die schon im Ledger steht; ${original} ist keine.`);
+  if ((["fingerprint", "model", "reasoning"] as const).some((field) => entry[field] !== repeated[field])) throw new Error(`${original} steht mit anderem Payload, Modell oder Reasoning im Ledger.`);
+  const { judge } = repeated;
+  const judgedBefore = recorded.some((run) => run.judge.model === judge.model && run.judge.fingerprint === judge.fingerprint);
+  const run: EvalRun = { ...repeated, repeats: original, judge: judgedBefore ? { ...judge, entries: 0, cached: judge.entries + judge.cached } : judge };
+  const end = ledger.runs.indexOf(recorded.at(-1)!) + 1;
+  return parseLedger({ ...ledger, runs: [...ledger.runs.slice(0, end), run, ...ledger.runs.slice(end)] });
 }
 
 export function latestCalibration(ledger: EvalLedger, id: RequestType["id"]) {

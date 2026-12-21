@@ -4240,6 +4240,60 @@
       }
     },
     {
+      "requestType": "card-variant-basic",
+      "run": "2026-12-16-luna-holdout-opus",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "cf62c2d50e7b35a9",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt vom 16.12. mit Opus 5.5 High neu bewertet",
+      "decision": "holdout",
+      "cases": 37,
+      "repetitions": 2,
+      "main": 0.8784,
+      "low": 0.7838,
+      "high": 0.9595,
+      "criteria": {
+        "M1": 1,
+        "M2": 0.9306,
+        "M3": 1,
+        "M4": 0.9722,
+        "M5": 1,
+        "M6": 0.9167,
+        "M7": 0.973
+      },
+      "outcomes": {
+        "answer": 74,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 3
+      },
+      "costUsd": 0.0000984,
+      "costTotalUsd": 0.00728,
+      "latencyP50Ms": 1172,
+      "tokens": 624,
+      "costPerSuccessUsd": 0.0000984216216216216,
+      "latencyP90Ms": 2170,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "03fc5237bb912038",
+        "entries": 65,
+        "cached": 0,
+        "noise": {
+          "M2": 0.1,
+          "M6": 0
+        }
+      },
+      "repeats": "2026-12-16-luna-holdout"
+    },
+    {
       "requestType": "quiz",
       "run": "2026-12-16-luna-holdout",
       "date": "2026-12-16",
@@ -4310,6 +4364,77 @@
       }
     },
     {
+      "requestType": "quiz",
+      "run": "2026-12-16-luna-holdout-opus",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "12c38c1139cfe18a",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt vom 16.12. mit Opus 5.5 High neu bewertet",
+      "decision": "holdout",
+      "cases": 7,
+      "repetitions": 2,
+      "main": 0.4929,
+      "low": 0.45,
+      "high": 0.6,
+      "criteria": {
+        "Anzahl": 0.7857,
+        "Optionen": 1,
+        "Q1": 1,
+        "Q2": 0.9821,
+        "Q3": 0.9714,
+        "Q4": 0.9091,
+        "Q5": 0.7929
+      },
+      "outcomes": {
+        "answer": 14,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00094,
+      "costTotalUsd": 0.0132,
+      "latencyP50Ms": 7143,
+      "tokens": 4715,
+      "costPerSuccessUsd": 0.0011964904545454546,
+      "latencyP90Ms": 18003,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "589a00f967a9b42b",
+        "entries": 134,
+        "cached": 0,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0,
+          "Q5": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0,
+        "anteil_lueckentext": 0,
+        "anteil_multiple_choice": 0.1696,
+        "anteil_single_choice": 0.8304,
+        "anzahl_korrekt": 0.7857,
+        "belegte_stellen": 0.225,
+        "drittel": 2.1429,
+        "karten": 9.6429,
+        "karten_je_1000_zeichen": 1.3982,
+        "letzte_belegte_stelle": 0.7611,
+        "verworfen": 0,
+        "zielanteil": 0
+      },
+      "repeats": "2026-12-16-luna-holdout"
+    },
+    {
       "requestType": "learning-summary",
       "run": "2026-12-16-luna-holdout",
       "date": "2026-12-16",
@@ -4371,6 +4496,70 @@
         "warnungen": 1.375,
         "woerter": 416.375
       }
+    },
+    {
+      "requestType": "learning-summary",
+      "run": "2026-12-16-luna-holdout-opus",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "learning-summary-v7",
+      "candidate": null,
+      "fingerprint": "fde6392295422579",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt vom 16.12. mit Opus 5.5 High neu bewertet",
+      "decision": "holdout",
+      "cases": 12,
+      "repetitions": 2,
+      "main": 0.9167,
+      "low": 0.75,
+      "high": 1,
+      "criteria": {
+        "Z1": 1,
+        "Z2": 0.9167,
+        "Z3": 1,
+        "Z4": 1,
+        "Z6": 1,
+        "Z7": 0.6667,
+        "Z8": 0.9546,
+        "Z9": 1
+      },
+      "outcomes": {
+        "answer": 24,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00105,
+      "costTotalUsd": 0.0253,
+      "latencyP50Ms": 12349,
+      "tokens": 4669,
+      "costPerSuccessUsd": 0.0010529266666666666,
+      "latencyP90Ms": 17119,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "5bf7079025902266",
+        "entries": 72,
+        "cached": 0,
+        "noise": {
+          "Z6": 0,
+          "Z7": 0,
+          "Z8": 0,
+          "Z9": 0
+        }
+      },
+      "metrics": {
+        "abschnitte": 4.5,
+        "belegtes_material": 0.9872,
+        "querbezuege": 1.625,
+        "warnungen": 1.375,
+        "woerter": 416.375
+      },
+      "repeats": "2026-12-16-luna-holdout"
     },
     {
       "requestType": "source-cards",
@@ -4496,6 +4685,60 @@
       }
     },
     {
+      "requestType": "card-variant-cloze",
+      "run": "2026-12-16-luna-holdout-opus",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "7e654f7fd5e96c48",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt vom 16.12. mit Opus 5.5 High neu bewertet",
+      "decision": "holdout",
+      "cases": 39,
+      "repetitions": 2,
+      "main": 0.9231,
+      "low": 0.8462,
+      "high": 0.9872,
+      "criteria": {
+        "M1": 0.9615,
+        "M2": 0.973,
+        "M3": 0.9867,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.973,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 75,
+        "refused": 0,
+        "rejected": 3,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 41,
+        "errors": 1
+      },
+      "costUsd": 0.000148,
+      "costTotalUsd": 0.0115,
+      "latencyP50Ms": 1765,
+      "tokens": 807,
+      "costPerSuccessUsd": 0.00015373733333333336,
+      "latencyP90Ms": 2597,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "0904535d14a315cf",
+        "entries": 73,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      },
+      "repeats": "2026-12-16-luna-holdout"
+    },
+    {
       "requestType": "card-help",
       "run": "2026-12-16-luna-holdout",
       "date": "2026-12-16",
@@ -4556,6 +4799,67 @@
       }
     },
     {
+      "requestType": "card-help",
+      "run": "2026-12-16-luna-holdout-opus",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-help-v3",
+      "candidate": null,
+      "fingerprint": "abc2f34bbe69a270",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "change": "Rückhalt vom 16.12. mit Opus 5.5 High neu bewertet",
+      "decision": "holdout",
+      "cases": 42,
+      "repetitions": 2,
+      "main": 0.9762,
+      "low": 0.9405,
+      "high": 1,
+      "criteria": {
+        "H0": 1,
+        "H1": 0.9881,
+        "H2": 0.9881,
+        "H3": 1,
+        "H4": 1,
+        "H5": 1,
+        "H6": 1,
+        "H7": 0.9881,
+        "H8": 1
+      },
+      "outcomes": {
+        "answer": 84,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 42,
+        "errors": 1
+      },
+      "costUsd": 0.0000976,
+      "costTotalUsd": 0.0082,
+      "latencyP50Ms": 1538,
+      "tokens": 511,
+      "costPerSuccessUsd": 0.00009762738095238095,
+      "latencyP90Ms": 2347,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "6371c70c5f28109f",
+        "entries": 83,
+        "cached": 0,
+        "noise": {
+          "H1": 0,
+          "H2": 0,
+          "H3": 0,
+          "H4": 0,
+          "H5": 0,
+          "H6": 0,
+          "H7": 0
+        }
+      },
+      "repeats": "2026-12-16-luna-holdout"
+    },
+    {
       "requestType": "card-variant-choice",
       "run": "2026-12-16-luna-holdout",
       "date": "2026-12-16",
@@ -4607,6 +4911,60 @@
           "M6": 0
         }
       }
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-16-luna-holdout-opus",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "23abc72e9d81bb7b",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt vom 16.12. mit Opus 5.5 High neu bewertet",
+      "decision": "holdout",
+      "cases": 45,
+      "repetitions": 2,
+      "main": 0.8222,
+      "low": 0.7222,
+      "high": 0.9111,
+      "criteria": {
+        "M1": 0.9,
+        "M2": 0.9487,
+        "M3": 0.9873,
+        "M4": 0.9873,
+        "M5": 1,
+        "M6": 0.9103,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 79,
+        "refused": 2,
+        "rejected": 9,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 36,
+        "errors": 2
+      },
+      "costUsd": 0.000106,
+      "costTotalUsd": 0.00956,
+      "latencyP50Ms": 1026,
+      "tokens": 707,
+      "costPerSuccessUsd": 0.00012095189873417724,
+      "latencyP90Ms": 1494,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b9dfa7b4d90d664d",
+        "entries": 67,
+        "cached": 0,
+        "noise": {
+          "M2": 0,
+          "M6": 0
+        }
+      },
+      "repeats": "2026-12-16-luna-holdout"
     },
     {
       "requestType": "source-cards",
@@ -4676,6 +5034,77 @@
         "provider_ms": 20546.7941,
         "verworfen": 0.6471
       }
+    },
+    {
+      "requestType": "source-cards",
+      "run": "2026-12-16-luna-holdout-opus",
+      "date": "2026-12-16",
+      "split": "holdout",
+      "promptVersion": "source-cards-v3",
+      "candidate": null,
+      "fingerprint": "81f59a8692b715f0",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "low",
+      "change": "Rückhalt vom 16.12. mit Opus 5.5 High neu bewertet",
+      "decision": "holdout",
+      "cases": 17,
+      "repetitions": 2,
+      "main": 0.7559,
+      "low": 0.5867,
+      "high": 0.875,
+      "criteria": {
+        "Q1": 1,
+        "Q2": 0.9941,
+        "Q3": 0.8833,
+        "Q4": 0.7833,
+        "Q5": 1,
+        "Q6": 0.7479,
+        "Q7": 0.7
+      },
+      "outcomes": {
+        "answer": 34,
+        "refused": 0,
+        "rejected": 0,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 0,
+        "errors": 0
+      },
+      "costUsd": 0.00246,
+      "costTotalUsd": 0.0836,
+      "latencyP50Ms": 12067,
+      "tokens": 12209,
+      "costPerSuccessUsd": 0.0024573814705882353,
+      "latencyP90Ms": 16668,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b90473556c67fbd4",
+        "entries": 175,
+        "cached": 3,
+        "noise": {
+          "Q2": 0,
+          "Q3": 0,
+          "Q4": 0.0909,
+          "Q6": 0.0141,
+          "Q7": 0
+        }
+      },
+      "metrics": {
+        "abschnitte_gescheitert": 0,
+        "anteil_frage_antwort": 0.958,
+        "anteil_lueckentext": 0.018,
+        "anteil_multiple_choice": 0.0173,
+        "anteil_single_choice": 0.0067,
+        "belegte_stellen": 0.8369,
+        "karten": 51.2647,
+        "karten_je_1000_zeichen": 4.8368,
+        "letzte_belegte_stelle": 0.9033,
+        "provider_ms": 20546.7941,
+        "verworfen": 0.6471,
+        "zielanteil": 0
+      },
+      "repeats": "2026-12-16-luna-holdout"
     },
     {
       "requestType": "learning-summary",
@@ -6805,6 +7234,60 @@
           "M6": 0.1
         }
       }
+    },
+    {
+      "requestType": "card-variant-choice",
+      "run": "2026-12-19-p56-holdout-v6",
+      "date": "2026-12-19",
+      "split": "holdout",
+      "promptVersion": "card-variant-v6",
+      "candidate": null,
+      "fingerprint": "36583d28ad2c4247",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "reasoning": "none",
+      "change": "Rückhalt vom 19.12. unter der eigenen Promptversion der Auswahl, gleiche Antworten und Urteile",
+      "decision": "holdout",
+      "cases": 45,
+      "repetitions": 2,
+      "main": 0.9,
+      "low": 0.8222,
+      "high": 0.9667,
+      "criteria": {
+        "M1": 0.9444,
+        "M2": 0.9512,
+        "M3": 1,
+        "M4": 1,
+        "M5": 1,
+        "M6": 0.8554,
+        "M7": 1
+      },
+      "outcomes": {
+        "answer": 83,
+        "refused": 2,
+        "rejected": 5,
+        "timeout": 0
+      },
+      "traps": {
+        "answers": 40,
+        "errors": 3
+      },
+      "costUsd": 0.0000856,
+      "costTotalUsd": 0.00771,
+      "latencyP50Ms": 832,
+      "tokens": 1122,
+      "costPerSuccessUsd": 0.00009286612289156628,
+      "latencyP90Ms": 1358,
+      "judge": {
+        "model": "claude-opus-5-5-high",
+        "fingerprint": "b9dfa7b4d90d664d",
+        "entries": 0,
+        "cached": 77,
+        "noise": {
+          "M2": 0,
+          "M6": 0.1
+        }
+      },
+      "repeats": "2026-12-19-p56-holdout"
     },
     {
       "requestType": "card-variant-cloze",

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { aiCardVariantAvoidTexts, createAiGeneratedVariantDraft, requestAiCardVariant } from "./aiCardVariant.ts";
 import {
+  AI_CARD_VARIANT_PROMPT_VERSIONS,
   AiCardVariantContractError,
   aiVariantFieldText,
   createAiCardVariantRequest,
@@ -98,7 +99,7 @@ test("generated draft rejects changed sources and duplicate variants", () => {
   const draft = createAiGeneratedVariantDraft(source, original, generated);
   assert.equal(draft.meta.generationSource, "ai_generated");
   assert.equal(draft.front, "Anders gefragt");
-  assert.equal(draft.meta.promptVersion, "card-variant-v7");
+  assert.equal(draft.meta.promptVersion, AI_CARD_VARIANT_PROMPT_VERSIONS.basic);
   assert.equal(draft.meta.model, "provider/model:free");
 
   const changedContent = structuredClone(original.note.content);
@@ -137,6 +138,7 @@ test("a choice draft stores the rephrased option texts by id and rejects a card 
     usage: null,
   };
   const draft = createAiGeneratedVariantDraft(source, current, generated);
+  assert.equal(draft.meta.promptVersion, AI_CARD_VARIANT_PROMPT_VERSIONS.choice);
   assert.deepEqual(draft.meta.options, [{ id: gold.id, html: "Au &lt; Ag" }, { id: silver.id, html: "Ag" }]);
 
   const changedContent = structuredClone(current.note.content);

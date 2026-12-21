@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { REQUEST_TYPES, bestRun, confirmationState, holdoutFor, parseLedger, seriesFor, type EvalLedger } from "./ledger.ts";
+import { REQUEST_TYPES, bestRun, confirmationState, holdoutFor, parseLedger, seriesFor, withRepeatedHoldout, type EvalLedger } from "./ledger.ts";
 import { aiEvalDocument, balanceSection, bestTable, progressSections } from "./page.ts";
 
 const variant = REQUEST_TYPES[0];
@@ -48,6 +48,23 @@ test("Der Rückhalt gehört zu keiner Reihe und wird dem Bestand mit gleicher Pr
   assert.equal(holdoutFor(ledger, { ...run, promptVersion: "card-variant-v9" }), null);
   assert.match(bestTable(ledger), /<td>86,0 % \(80,0–92,0\)<\/td><td>95,0 %<\/td><td>M2 98,0 %<\/td><td>0 Fehler in 24<\/td>/);
   assert.match(bestTable(ledger), /nicht kalibriert · Rauschen bis 20,0 %/);
+});
+
+test("Ein erneut eingetragener Rückhalt steht hinter seinem Original und löst keine jüngere Messung ab", () => {
+  const older = { ...holdout, promptVersion: "card-variant-v0" }, newer = { ...holdout, run: "2026-11-20-rueckhalt", main: 0.9 };
+  const ledger = parseLedger({ runs: [run, older, newer], calibrations: [] });
+  const repeated = { ...older, run: "2026-11-21-neu-bewertet", promptVersion: run.promptVersion, main: 0.88 };
+  const next = withRepeatedHoldout(ledger, older.run, repeated);
+  assert.deepEqual(next.runs.map((entry) => entry.run), [run.run, older.run, repeated.run, newer.run]);
+  assert.equal(holdoutFor(next, run)?.run, newer.run);
+  assert.deepEqual([next.runs[2].repeats, next.runs[2].judge.entries, next.runs[2].judge.cached], [older.run, 0, 150], "derselbe Richter bewertet nichts neu");
+  const otherJudge = (name: string) => ({ ...repeated, run: name, judge: { ...repeated.judge, model: "anderer-richter" } });
+  const twice = withRepeatedHoldout(withRepeatedHoldout(ledger, older.run, otherJudge("erste")), older.run, otherJudge("zweite"));
+  assert.deepEqual(twice.runs.slice(1, 5).map((entry) => [entry.run, entry.judge.entries]), [[older.run, 50], ["erste", 50], ["zweite", 0], [newer.run, 50]]);
+  const total = (html: string) => html.match(/alle<\/th>.*$/)![0].match(/<td>[^<]*<\/td>/g)!.slice(2, 4);
+  assert.deepEqual(total(balanceSection(next)), total(balanceSection(ledger)), "Antworten und Kosten zählen einmal");
+  assert.throws(() => withRepeatedHoldout(ledger, older.run, { ...repeated, fingerprint: "0000000000000000" }), /anderem Payload/);
+  assert.throws(() => withRepeatedHoldout(ledger, run.run, repeated), /nur für eine Messung am Rückhalt/);
 });
 
 test("Verworfene Runden ändern den Bestand nicht; jede Runde misst gegen den Bestand davor", () => {

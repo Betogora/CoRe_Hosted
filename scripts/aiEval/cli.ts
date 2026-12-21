@@ -7,7 +7,7 @@ import { boardDecisions, boardDirectory, boardRunKey, parseBoardResult, renderBo
 import { definitionFor, judgeItemsFor, type EvalDefinition } from "./definitions.ts";
 import { generate, payloadBuilder, payloadFingerprint, readAnswers, readMeta, runDirectory, verifyPipeline, type Candidate } from "./generate.ts";
 import { JUDGE_INSTRUCTIONS_FILE, answerRef, referenceRef, borderlineCases, buildJudgeTable, judgeControl, labelRef, readLabels, readVerdicts, type JudgeBlock, type JudgeCache, type JudgeItem, type JudgeKey, type VerdictReading } from "./judge.ts";
-import { LEDGER_FILE, REQUEST_TYPES, bestRun, confirmationState, parseLedger, readLedger, resultsFile, type EvalLedger, type EvalRun } from "./ledger.ts";
+import { LEDGER_FILE, REQUEST_TYPES, bestRun, confirmationState, parseLedger, readLedger, resultsFile, withRepeatedHoldout, type EvalLedger, type EvalRun } from "./ledger.ts";
 import { agreement, compare, coverageGains, decide, decideModel, evaluateAnswers, ledgerRun, renderBorderline, renderReport, summarize, type AnswerResult } from "./score.ts";
 
 const USAGE = `npm run ai-eval -- <befehl> <anfragetyp> [optionen]
@@ -16,7 +16,7 @@ const USAGE = `npm run ai-eval -- <befehl> <anfragetyp> [optionen]
   generate <typ> --run <name> [--split dev|train|holdout|all] [--repetitions <n>] [--budget <usd>] [--concurrency <n>] [--candidate <name>] [--dry]
   table <typ> --run <name> --judge <modell>     Richterblöcke des Laufs schreiben
   more <typ> --run <name> [--budget <usd>]         kippende Fälle für Kandidat und Bestand zweimal nachmessen
-  score <typ> --run <name> --judge <modell> [--baseline] [--simplify] [--target <kriterien,kategorien>] [--coverage <kriterium>] [--confirm] [--change "<satz>"] [--reason "<zwei sätze>"] [--record]
+  score <typ> --run <name> --judge <modell> [--baseline] [--simplify] [--target <kriterien,kategorien>] [--coverage <kriterium>] [--confirm] [--change "<satz>"] [--reason "<zwei sätze>"] [--record [--as <neuer name>]]
   calibration-table <typ>                       Richterblöcke aus den Handurteilen schreiben
   calibration-score <typ> --judge <modell> [--record]
   board <name> --runs <typ>/<lauf>[,<typ>/<lauf>] [--count <n>]   Entscheidungsboard aus Trainingsläufen schreiben
@@ -93,16 +93,13 @@ function referenceFor(ledger: EvalLedger, id: EvalRun["requestType"], confirm: b
 }
 
 const REFERENCE_META = "reference.json";
-
-function checkCodeBuildsRun(definition: EvalDefinition, cases: readonly EvalCase[], fingerprint: string, candidate: string | null) {
-  if (payloadFingerprint(payloadBuilder(definition), cases) !== fingerprint) {
-    throw new Error(`Der Code baut einen anderen Payload als der gemessene Lauf${candidate ? ` mit Kandidat ${candidate}` : ""}. Erst den Kandidaten in die Route übernehmen und die Promptversion erhöhen, dann erneut eintragen.`);
-  }
-}
+const RUN_NAME = /^[a-z0-9.-]+$/;
+/** Was an einer Antwort nicht vom Richter abhängt. */
+const answersOf = (results: readonly AnswerResult[]) => JSON.stringify(results.map(({ caseId, repetition, outcome, costUsd, latencyMs }) => [caseId, repetition, outcome, costUsd, latencyMs]));
 
 async function main(argv: string[]) {
   const { values, positionals: [command, id] } = parseArgs({ args: argv, allowPositionals: true, options: {
-    run: { type: "string" }, split: { type: "string", default: "dev" }, repetitions: { type: "string", default: "2" }, dry: { type: "boolean", default: false },
+    run: { type: "string" }, as: { type: "string" }, split: { type: "string", default: "dev" }, repetitions: { type: "string", default: "2" }, dry: { type: "boolean", default: false },
     budget: { type: "string", default: "1" }, concurrency: { type: "string", default: "4" }, candidate: { type: "string" },
     corpus: { type: "string" }, seed: { type: "string", default: String(SEED) }, baseline: { type: "boolean", default: false }, simplify: { type: "boolean", default: false },
     change: { type: "string" }, record: { type: "boolean", default: false }, judge: { type: "string" },
@@ -159,7 +156,7 @@ async function main(argv: string[]) {
   const type = REQUEST_TYPES.find((candidate) => candidate.id === definition.id)!;
   const instructions = () => readFileSync(JUDGE_INSTRUCTIONS_FILE, "utf8").replace(/\r\n/g, "\n");
   const run = () => {
-    if (!values.run || !/^[a-z0-9.-]+$/.test(values.run)) throw new Error("--run <name> fehlt oder enthält andere Zeichen als a–z, 0–9, Punkt und Bindestrich.");
+    if (!values.run || !RUN_NAME.test(values.run)) throw new Error("--run <name> fehlt oder enthält andere Zeichen als a–z, 0–9, Punkt und Bindestrich.");
     return values.run;
   };
 
@@ -288,14 +285,21 @@ async function main(argv: string[]) {
     if (!values.change && !confirm && decision !== "baseline" && decision !== "holdout") throw new Error("--change \"<die eine Änderung in einem Satz>\" fehlt.");
     if (!values.reason && !confirm && (decision === "accepted" || decision === "provisional")) throw new Error("--reason \"<zwei Sätze aus den geänderten Trainingsantworten: Fehlerbild behoben, nichts Neues kaputt>\" fehlt.");
     if (decision === "provisional" && state.pending >= PROVISIONAL_LIMIT) throw new Error(`Schon ${state.pending} vorläufige Schritte offen. Erst die Sammelprüfung (--confirm) auswerten.`);
+    if (values.as && !RUN_NAME.test(values.as)) throw new Error("--as enthält andere Zeichen als a–z, 0–9, Punkt und Bindestrich.");
+    const recordedName = values.as ?? name;
+    const original = values.as ? ledger.runs.find((entry) => entry.requestType === type.id && entry.run === name) : undefined;
+    const codeBuildsRun = payloadFingerprint(payloadBuilder(definition), cases) === meta.fingerprint;
     if (decision !== "rejected") {
-      checkCodeBuildsRun(definition, cases, meta.fingerprint, meta.candidate);
-      if (definition.run) await verifyPipeline(definition, cases, readAnswers(directory));
+      if (!codeBuildsRun && !original) throw new Error(`Der Code baut einen anderen Payload als der gemessene Lauf${meta.candidate ? ` mit Kandidat ${meta.candidate}` : ""}. Erst den Kandidaten in die Route übernehmen und die Promptversion erhöhen, dann erneut eintragen.`);
+      if (codeBuildsRun && definition.run) await verifyPipeline(definition, cases, readAnswers(directory));
     }
-    if (existsSync(resultsFile(id, name))) throw new Error(`${resultsFile(id, name)} gibt es schon. Ein Lauf kommt nur einmal ins Ledger.`);
+    if (original && answersOf(results) !== answersOf(readJson(resultsFile(id, name)) as AnswerResult[])) throw new Error(`Die Antworten in ${directory} sind nicht die des Ledger-Eintrags ${name}.`);
+    if (existsSync(resultsFile(id, recordedName))) throw new Error(`${resultsFile(id, recordedName)} gibt es schon. Ein Lauf kommt nur einmal ins Ledger.`);
     const change = values.change ?? (confirm ? `Sammelprüfung von ${state.pending} vorläufigen Schritten` : decision === "holdout" ? "Rückhalt" : "Baseline");
-    const next = parseLedger({ ...ledger, runs: [...ledger.runs, ledgerRun({ type, run: name, meta, summary: { ...summary, costTotalUsd: summary.costTotalUsd + remeasuredCost }, decision, change, comparison, judge, promptVersion: decision === "rejected" && !confirm ? meta.promptVersion : type.promptVersion, reason: values.reason, confirmation: confirm, noninferior })] });
-    writeJson(resultsFile(id, name), results);
+    const promptVersion = decision === "rejected" && !confirm ? meta.promptVersion : original && !codeBuildsRun ? original.promptVersion : type.promptVersion;
+    const entry = ledgerRun({ type, run: recordedName, meta, summary: { ...summary, costTotalUsd: summary.costTotalUsd + remeasuredCost }, decision, change, comparison, judge, promptVersion, reason: values.reason, confirmation: confirm, noninferior });
+    const next = values.as ? withRepeatedHoldout(ledger, name, entry) : parseLedger({ ...ledger, runs: [...ledger.runs, entry] });
+    writeJson(resultsFile(id, recordedName), results);
     saveLedger(next);
     console.log(`Im Ledger eingetragen: ${decision}. Danach „npm run docs:build“.`);
     if (confirm && decision === "rejected") console.log(`Bestand ist wieder ${state.confirmed?.run}. Die vorläufigen Schritte im Code zurücknehmen; die mit dem stärksten Beleg als neue Kandidaten messen.`);

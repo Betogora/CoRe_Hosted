@@ -3,7 +3,6 @@ import { mapClozes } from "./clozeSyntax.js";
 import { stripHtml } from "./htmlSafety.js";
 
 export const AI_CARD_VARIANT_ENDPOINT = "/api/ai/card-variant";
-export const AI_CARD_VARIANT_PROMPT_VERSION = "card-variant-v7";
 export const MAX_AI_CARD_VARIANT_FIELD_CHARS = 1_200;
 const MAX_AI_CARD_VARIANT_SOURCE_CHARS = 2_400;
 const MAX_AI_CARD_VARIANT_AVOID_ITEMS = 5;
@@ -33,6 +32,13 @@ const choiceSchema = v.strictObject({
  * correctness, which a variant never changes.
  */
 const kindSchema = v.picklist(["basic", "type-in", "cloze", "choice"]);
+/** Each kind has its own prompt. A version names one prompt text for good: v7 is taken for cloze (withdrawn) and choice (stored with the v6 prompt), so their next one is v8. */
+export const AI_CARD_VARIANT_PROMPT_VERSIONS = {
+  basic: "card-variant-v7",
+  "type-in": "card-variant-v7",
+  cloze: "card-variant-v6",
+  choice: "card-variant-v6",
+} as const satisfies Record<v.InferOutput<typeof kindSchema>, string>;
 const requestSchema = v.pipe(
   v.strictObject({
     kind: kindSchema,

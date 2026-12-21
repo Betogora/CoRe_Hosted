@@ -164,7 +164,11 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
 - Ins Ledger kommen Läufe auf dem Entscheidungsteil und Messungen am Rückhalt.
   Eine Baseline, eine Übernahme und eine Messung am Rückhalt trägt `--record`
   nur ein, wenn der Code der Route denselben Payload baut wie der Lauf; ein
-  übernommener Kandidat muss also zuerst in die Route. Eine Übernahme, auch
+  übernommener Kandidat muss also zuerst in die Route. Eine Messung am
+  Rückhalt, die schon im Ledger steht, trägt `--record --as <neuer name>`
+  erneut ein, etwa nach einem Richterwechsel: mit denselben Antworten, hinter
+  dem ursprünglichen Eintrag und mit dessen Promptversion, falls der
+  Code inzwischen einen anderen Payload baut. Eine Übernahme, auch
   eine vorläufige, braucht `--reason` mit zwei Sätzen aus den geänderten
   Trainingsantworten. Ein Kontrolleintrag, den
   der Richter bei einem kritischen Kriterium fälschlich bestehen lässt,
@@ -232,7 +236,7 @@ Reihenfolge der Läufe. `npm run check:docs` prüft Form und Reihenfolge.
 | Feld eines Laufs | Bedeutung |
 | --- | --- |
 | `requestType`, `run`, `date`, `split` | Anfragetyp aus dem Register, Name des Laufordners im Datenordner unter `<typ>/`, Tag des Laufs, `dev` oder `holdout` |
-| `promptVersion`, `candidate`, `fingerprint` | Promptversion (bei Baseline, Übernahme und Rückhalt die des Codes), Kandidatendatei oder `null`, Fingerabdruck des Payloads |
+| `promptVersion`, `candidate`, `fingerprint` | Promptversion der Kartenart oder Route (bei Baseline, Übernahme und Rückhalt die des Codes), Kandidatendatei oder `null`, Fingerabdruck des Payloads |
 | `model`, `reasoning` | angefragtes Modell, Reasoning-Stufe |
 | `change` | die eine Änderung dieser Runde in einem Satz |
 | `decision` | `baseline` beginnt eine Reihe und setzt den Bestand neu, `accepted` wird bestätigter Bestand, `provisional` vorläufiger, `rejected` nicht, `holdout` ist eine Messung am Rückhalt |
@@ -246,6 +250,7 @@ Reihenfolge der Läufe. `npm run check:docs` prüft Form und Reihenfolge.
 | `judge` | Richtermodell, Fingerabdruck von Auftrag und Bogen, neu bewertete Einträge und Einträge aus dem Cache (ohne Kontrolleinträge), Rauschen je Kriterium |
 | `comparison` | nur bei Runden, gepaart auf den gemeinsamen Fällen mit dem Bestand: `noise` als halbe Breite des 95 %-Intervalls des Abstands, optional `better` als Anteil der Bootstrap-Stichproben mit positivem Abstand, `gained` und `lost` als gewonnene und verlorene Fälle, optional `target` als Fehlerbild |
 | `reason` | optional: Begründung einer Übernahme aus den Trainingsantworten |
+| `repeats` | optional: der Lauf mit denselben Antworten, den ein mit `--as` eingetragener Rückhalt neu bewertet oder zuordnet; die Bilanz zählt Antworten und Kosten nur dort |
 | `confirmation` | optional: `true` bei einer Sammelprüfung; verworfen setzt sie den Bestand auf den letzten bestätigten zurück |
 
 | Feld einer Kalibrierung | Bedeutung |

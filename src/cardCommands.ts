@@ -1,5 +1,5 @@
 import { aiCardVariantAvoidTexts, asksVariantSource, createAiGeneratedVariantDraft, requestAiCardVariant } from "./aiCardVariant.ts";
-import { AI_CARD_VARIANT_PROMPT_VERSION, AI_CARD_VARIANT_REJECTIONS, AiCardVariantContractError } from "./aiCardVariantContract.ts";
+import { AI_CARD_VARIANT_PROMPT_VERSIONS, AI_CARD_VARIANT_REJECTIONS, AiCardVariantContractError } from "./aiCardVariantContract.ts";
 import type { SettingsSection } from "./appNavigation.ts";
 import type { CardEditorServices, CreationScreenProps, DecksCardPage, DecksCardPageRequest } from "./appScreenProps.ts";
 // Static: actions on the open card must also work offline, when a lazy chunk can no longer load.
@@ -361,7 +361,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         const input = { ...draft, meta: { ...draft.meta, reason: "KI-Umformulierung" } };
         return recordVariantOutcome(mode === "refresh"
           ? addCardVariant(card.variants.filter((variant) => !variant.deletedAt && !isEditedVariant(variant)).reduce((next, variant) => deleteVariant(next, variant.id), card), input)
-          : replaceOutdatedVariants(card, input), "created", { promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, contentRevision: note.contentRevision });
+          : replaceOutdatedVariants(card, input), "created", { promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS[source.kind], contentRevision: note.contentRevision });
       });
       if (!saved) throw new AiCardVariantContractError("save_failed", "Die Variante konnte nicht gespeichert werden.");
       if (unwanted && !answered) throw new AiCardVariantContractError("variant_not_needed", "Die Karte hat inzwischen genug Varianten oder ist nicht mehr dafür freigegeben.");
@@ -374,7 +374,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
       if (outcome) {
         // The model's answer is the error that counts; a refusal that cannot be stored is asked for again next time.
         await repository.updateCard(cardId, (card, note) => asksVariantSource(source, { note, card }) && (!answered || stillWanted(card, note, mode, answered))
-          ? recordVariantOutcome(card, outcome, { promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, contentRevision: note.contentRevision })
+          ? recordVariantOutcome(card, outcome, { promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS[source.kind], contentRevision: note.contentRevision })
           : card)
           .then((saved) => saved && reloadNoteGraph(saved.note.id))
           .catch(() => undefined);

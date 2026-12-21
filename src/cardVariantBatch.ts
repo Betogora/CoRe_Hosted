@@ -1,6 +1,6 @@
-import { AI_CARD_VARIANT_PROMPT_VERSION, AiCardVariantContractError } from "./aiCardVariantContract.ts";
+import { AiCardVariantContractError } from "./aiCardVariantContract.ts";
 import { activeVariantRefusal, getActiveVariants, isEditedVariant } from "./coreModel.ts";
-import { classifyCardEligibility, hasOlderVariantRefusal } from "./coreVariantService.ts";
+import { classifyCardEligibility, currentVariantPromptVersion, hasOlderVariantRefusal } from "./coreVariantService.ts";
 import type { Card, Deck, DeckSettings, Note } from "./coreTypes.ts";
 import type { CardCatalogEntry } from "./workspaceReplica.ts";
 
@@ -66,9 +66,9 @@ function needsVariant({ card, note }: { card: Card; note: Note }, mode: CardVari
   const olderRefusal = mode === "refresh" && hasOlderVariantRefusal(note, card);
   if (activeVariantRefusal(note, card) && !olderRefusal && !retryRefused) return false;
   const active = getActiveVariants(card);
-  return mode === "missing"
-    ? active.length === 0
-    : olderRefusal || active.some((variant) => !isEditedVariant(variant) && variant.meta.promptVersion !== AI_CARD_VARIANT_PROMPT_VERSION);
+  if (mode === "missing") return active.length === 0;
+  const promptVersion = currentVariantPromptVersion(note, card);
+  return olderRefusal || active.some((variant) => !isEditedVariant(variant) && variant.meta.promptVersion !== promptVersion);
 }
 
 export interface CardVariantBatchSource {

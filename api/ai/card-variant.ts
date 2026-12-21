@@ -1,6 +1,6 @@
 import {
   AI_CARD_VARIANT_DEADLINE_MS,
-  AI_CARD_VARIANT_PROMPT_VERSION,
+  AI_CARD_VARIANT_PROMPT_VERSIONS,
   MAX_AI_CARD_VARIANT_FIELD_CHARS,
   MAX_AI_CARD_VARIANT_OUTPUT_TOKENS,
   MAX_AI_CARD_VARIANT_REQUEST_BYTES,
@@ -139,7 +139,7 @@ export const createCardVariantHandler = createAiRoute({
   event: "ai_card_variant",
   maxBytes: MAX_AI_CARD_VARIANT_REQUEST_BYTES,
   deadlineMs: AI_CARD_VARIANT_DEADLINE_MS,
-  promptVersion: AI_CARD_VARIANT_PROMPT_VERSION,
+  promptVersion: (input) => AI_CARD_VARIANT_PROMPT_VERSIONS[input.kind],
   texts: TEXTS,
   parse(body) {
     const input = parseAiCardVariantRequest(body);
