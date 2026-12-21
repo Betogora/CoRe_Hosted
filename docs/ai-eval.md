@@ -6,6 +6,8 @@ Arbeit unter [Laufender KI-Hillclimb](todo.md#laufender-ki-hillclimb). Bestand, 
 Bilanz entstehen beim Erzeugen aus dem Ledger; die Prompttexte stehen nur im
 Code.
 
+**Datenschutz:** Die drei gemischten Dev-Läufe unter `output/ai-eval` für Basic, Cloze und Hilfe enthalten lokale Anki-Daten. Niemals an einen externen Richter geben.
+
 ## Bestand
 
 Eine Zeile je Anfragetyp: der Prompt im Code und der beste gemessene Stand am
@@ -70,6 +72,9 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
 | Auswerten | `score <typ> --run <name> --judge <modell>` | Bericht mit richtigen Antworten „x von n“ und Grenzfälle; am Entscheidungsteil die Entscheidung; `--target` nennt das Fehlerbild, `--coverage Q7` entscheidet über die Abdeckung langer Quellen, `--confirm` macht den Lauf zur Sammelprüfung; mit `--record` der Ledger-Eintrag und die Ergebnisdatei |
 | Nachmessen | `more <typ> --run <name>` | nach `score`, nur bei einem Richtereintrag je Antwort und nicht bei Sammelprüfungen: je zwei weitere Antworten für Kandidat und Bestand auf den Fällen, die kippen (Wiederholungen uneins oder anders als der Bestand); danach erneut `table`, Richter und `score` |
 
+
+### Erzeugung und Kandidaten
+
 - Jede Anfrage endet als angenommene Antwort, als Ablehnung des Falls durch das
   Modell (bei Varianten „nicht umformulierbar“), als von der Route verworfene
   Antwort oder als Zeitüberschreitung. Verworfene Antworten und
@@ -100,6 +105,9 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
   Ändert sich die Steuerung, muss die Verarbeitungsversion steigen.
   Die Gesamtzeit umfasst parallele Aufrufe nur einmal. `provider_ms`
   summiert dagegen die Einzelzeiten.
+
+### Richter und Vergleich
+
 - Ein Block hat höchstens 25 Einträge und etwa 48.000 Zeichen, je Block urteilt
   ein frischer Richter. Ab zwei Blöcken steht ein Zehntel der Einträge
   (mindestens zehn) ein zweites Mal in einem anderen Block, zusätzlich zu
@@ -113,13 +121,20 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
   Läufen dasselbe Urteil ohne Richter. Ein anderer Richterauftrag oder Bogen
   ändert den Fingerabdruck des Richters, und die Reihe beginnt mit einer neuen
   Baseline aus den vorhandenen Antworten.
+
+### Übernahmeentscheidung
+
 - `score` entscheidet eine Runde selbst: übernommen, wenn der gepaarte Abstand
   zum Bestand in mindestens 90 % der Bootstrap-Stichproben positiv ist (mit
   `--simplify` für Kürzungen: in weniger als 90 % negativ) und kein kritisches
   Kriterium, ebenso gepaart, in mindestens 90 % der Stichproben schlechter ist.
   Ein einzelner Fehler in einem kritischen Kriterium kippt die Entscheidung so
-  nicht; ob die absolute Schwelle hält, zeigt der Rückhalt. Für Modellwechsel gilt zusätzlich die Regel zur Nichtunterlegenheit
-  aus ADR-049: Ein Mindestwert aus „Ziele und Grenzen“ hält den Wechsel nur
+  nicht; ob die absolute Schwelle hält, zeigt der Rückhalt. Ein Modellwechsel kann auch über Nichtunterlegenheit bestehen.
+  Alle Fälle müssen gepaart vorliegen. In mindestens 90 % der Stichproben
+  beträgt der Verlust höchstens zwei Prozentpunkte. Alle kritischen Kriterien
+  müssen belegt sein und die obige Prüfung bestehen. Kosten pro Erfolg oder
+  Laufzeit p90 sinken um mindestens 25 %, der andere Wert steigt höchstens
+  10 %. Ein Mindestwert aus „Ziele und Grenzen“ hält den Wechsel nur
   auf, wenn der Bestand ihn erfüllt; Zielwerte und Q7 sind keine Hürde. Das
   Ledger vermerkt einen so übernommenen Wechsel. Die Laufzeit mehrstufiger
   Aufträge zählt Wartezeit vor Wiederholungen nicht mit. Ohne vollständige Kostendaten gibt es keinen Nachweis des
@@ -157,6 +172,8 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
 - `generate --dry` erzeugt nachgebildete Antworten ohne Schlüssel und Kosten;
   ein Trockenlauf kommt nie ins Ledger.
 
+### Kosten und Latenz
+
 Richtwerte für Kosten und Latenz sind eine Größenordnung, keine Grenze. Ein
 Kandidat darüber braucht eine bewusste Entscheidung, bevor er in die Route
 kommt; ein Modellwechsel bleibt immer eine eigene Entscheidung.
@@ -173,6 +190,8 @@ Eine Kalibrierung ist nicht vorgesehen, aber möglich: `calibration-table
 <typ>`, dann die Richter, dann `calibration-score <typ> --judge <modell>`.
 Handurteile mit `control: true` laufen als Kontrolleinträge in jedem Lauf mit.
 
+### Entscheidungsboard
+
 Menschliche Urteile sammelt das Entscheidungsboard, für Anfragetypen mit einem
 Richtereintrag je Antwort (Varianten, KI hilft). `board <name> --runs
 <typ>/<lauf>,…` zieht aus Läufen auf dem Trainingsteil je Lauf bis zu
@@ -182,7 +201,7 @@ Ablehnungsfälle, und schreibt eine Seite, auf der jede Ausgabe „Gut“,
 Kommentar je Fall. `board-score <name> --file <ergebnis.json>` schreibt
 `auswertung.md`: Urteile, Tags und, wenn der Trainingslauf bewertet ist, das
 Eval-Ergebnis je Ausgabe, dazu den Auftrag, daraus Fehlerbilder,
-Produktwünsche und höchstens zwei Kandidaten je Anfragetyp abzuleiten. Das Board entscheidet
+Produktwünsche und höchstens zwei Kandidaten je Anfragetyp abzuleiten. Produktwünsche gehen zur Entscheidung an den Nutzer. Promptkandidaten benötigen mehr als 5 % der bewerteten Ausgaben und mindestens zwei Fälle. Das Board entscheidet
 nichts; seine Kandidaten werden wie jede Runde am Entscheidungsteil gemessen.
 
 ## Ablage

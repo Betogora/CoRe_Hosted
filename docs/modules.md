@@ -1,0 +1,98 @@
+# Modulkarte
+
+Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule stehen nur, wo sie eine Importgrenze bilden.
+
+### Screens und Verdrahtung
+
+| Eigentümer | Verantwortung |
+| --- | --- |
+| `App.tsx` | App-Shell: Anmelde- und Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge; erzeugt die Befehle je Arbeitsbereich |
+| `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../src/screens/README.md)) |
+| `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../src/ui/README.md), [UI-Elements](ui-elements.html)) |
+| `appFeatureLoading.tsx`, `appFeaturePreload.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
+| `pwa.ts`, `public/sw.js`, `sharedFile.ts` | Service Worker, Share Target, Neuladehinweis bei Modulfehlern |
+
+### Dienste und Hooks
+
+| Eigentümer | Verantwortung |
+| --- | --- |
+| `useAppServices.ts` | einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs; ohne Repository und Cloud |
+| `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts` | Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038) |
+| `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync-Lebenszyklus, Status und Konflikte |
+| `workspaceStore.ts`, `useWorkspaceStore.ts` | Store des geöffneten Kontos ohne React; Bildschirme abonnieren nur ihren Teil |
+| `appNavigation.ts`, `useAppNavigation.ts`, `modalHistory.ts`, `historyScroll.ts` | typisierter AppRoute, einzige History-Anbindung samt Dialogen und Scrollposition |
+| `useNavigationGuard.ts`, `useSettingsOverlay.ts` | Entwurfsschutz vor jeder Navigation; Einstellungsdialoge mit Entwurf |
+| `studyPreparation.ts`, `useStudyStart.ts`, `useStudySession.ts` | Lernsitzung vorbereiten (ohne React), starten und führen |
+| `useLearningClock.ts`, `learningDay.ts`, `simulationClock.ts` | Lernzeit mit Simulationsversatz, Tagesbeginn, Zeitzone und Lerntagwechsel |
+| `usePomodoroTimer.ts`, `pomodoroTimer.ts` | einziger accountgebundener Fokustimer über Tabs |
+| `useImportSession.ts`, `apkgImportSession.ts` | flüchtige APKG-Importsitzung bis zum Kontowechsel, Warnung beim Schließen und Hinweis auf eine unterbrochene Übernahme |
+| `useCardVariantBatch.ts` | der eine app-weite Variantenlauf und seine Rückmeldung |
+
+### Befehle
+
+Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Sync. Jede Schreibung übernimmt den Repository-Stand in den Store und fordert einen Sync an.
+
+| Eigentümer | Verantwortung |
+| --- | --- |
+| `cardCommands.ts` | Kartenseiten, Inhalte speichern und duplizieren; Lernstand, Varianten, Medien, Erstellung, Textimport, KI-Hilfen |
+| `deckCommands.ts` | Stapel, Stapel- und globale Einstellungen, Lernprofile, Prüfungsaufgaben, gespeicherte Suchen, Offline-Download |
+| `importCommands.ts` | Importgraph übernehmen, Cloud-Bestätigung je Import, einmalige Neuübersetzung, Quellkarten |
+| `cardBatchActions.ts` | Aktionen an Karten als ein Schreibvorgang; Rückgängig überspringt seither geänderte Karten |
+| `cardVariantBatch.ts` | Stapelgenerierung von Varianten mit Abbruch |
+
+### Domäne
+
+| Eigentümer | Verantwortung |
+| --- | --- |
+| `coreTypes.ts`, `coreModel.ts` | kanonische Typen; einzige Grenze zum Anlegen, Ändern, Löschen und Wiederherstellen von Inhalten und Karten |
+| `coreWorkspace.ts`, `coreRepository.ts` | Arbeitsbereich, Stapelbaum, Platzierungs- und Zyklusprüfung |
+| `deckSettings.ts`, `learningProfiles.ts`, `settingsDraft.ts` | normalisierte Lernwerte, Lernprofile (ADR-018), Entwurfsvergleich |
+| `reviewService.ts`, `siblingBurying.ts`, `reviewEventKinds.ts` | Tagesqueue, Begrabregel, Bewertungsarten und ihr Tagesverbrauch |
+| `scheduler.ts`, `easyDays.ts` | FSRS-7 über `ts-fsrs`, Haltbarkeit, Reifeband, Easy-Days-Entlastung (ADR-044, ADR-019) |
+| `coreVariantService.ts` | Eignung, Bereitschaft und Wahl von Varianten im Review |
+| `cardSearchQuery.ts`, `tagDirectory.ts` | Anki-Suchsprache: Parser, lokale Auswertung, Filterbearbeitung, Widersprüche; Tag-Verzeichnis (ADR-045) |
+| `catalogSearchIndex.ts`, `duplicateContents.ts` | In-Memory-Suche über den vollständigen Katalog (ADR-048); Duplikate (`is:duplicate`) |
+| `hitStudySession.ts` | `Treffer lernen` und Üben ohne Schreibpfad |
+| `examPlanning.ts`, `examPlanSettings.ts`, `examDailyTasks.ts`, `examCalendarModel.ts` | Prüfungsplanung, Planablage im Profil, Tagesaufgaben, Kalenderprojektion (ADR-042) |
+| `statisticsModel.ts`, `studyHeatmapModel.ts` | Statistikreihen, Tageszähler, Streak, Kalender |
+| `creationWorkflow.ts`, `creationBatch.ts`, `manualCreationDraft.ts` | manuelle Erstellung mit Bildverdeckung, Medienvorbereitung und Entwurf im Tab |
+| `notePresentation.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
+| `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung |
+| `textImport.ts` | Text- und CSV-Import |
+| `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format, Operationen, lokale Ablage und Abgleich |
+| `quiz.ts`, `learningQuizzes.ts` | Quiz: Format, Bewertung, Erstellung über `source-cards`, Abgleich |
+| `aiSourceCreation.ts`, `aiSourceCardsContract.ts`, `aiSourceCards.ts` | Karten aus einer Quelle: Auftrag, Prompts und Vertrag der Route, Auslesen, Ablauf, Vorschlagsinhalt |
+| `dashboardWidgets.ts`, `dailyMotivation.ts`, `brainMascots.ts` | Dashboard-Layout und To-dos, Tagesimpuls, Maskottchen; nur lokal |
+| `fieldTimings.ts` | Feldwerte nur auf dem Gerät (ADR-050) |
+| `mainThreadBudget.ts` | teilt lange Hauptthread-Schleifen in begrenzte Scheiben |
+
+### Lokales Repository und Sync
+
+| Eigentümer | Verantwortung |
+| --- | --- |
+| `indexedDbCoreRepository.ts` | accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten `indexedDb*.ts` (außer Import-Commit) |
+| `workspaceHydrationService.ts` | Hydrierung, Kartenseiten und Suche, Offline-Download, Quota-Bereinigung |
+| `workspaceReplica.ts` | Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status) |
+| `syncEngine.ts`, `syncMutationPlanner.ts` | Sync-Zyklus und Outbox-Arten |
+| `mediaStore.ts` | Mediencache, persistente Upload-Queue, URL-Auflösung |
+| `accountStorage.ts`, `profileIntegrity.ts`, `uiPreferences.ts` | kleine Accountnamespaces, Profilpatches, UI-Präferenzen im Profil |
+
+### Cloud und KI-Routen
+
+| Eigentümer | Verantwortung |
+| --- | --- |
+| `cloudRepository.ts`, `cloudRepositoryValidation.ts` | einzige öffentliche Cloudgrenze: accountgefilterte Abfragen und Mutationen, Revisionen, Konflikte, Zeilenvalidierung |
+| `cloudMediaStore.ts` | Supabase Storage, Signed URLs, TUS |
+| `cloudLearningDocuments.ts` | revisionierte Tabellen der Zusammenfassungen und Mindmaps |
+| `supabaseClient.ts`, `supabaseRealtimeStub.ts` | Supabase-Client; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet |
+| `aiRouteRequest.ts`, `ai*Contract.ts`, `aiCardVariant.ts`, `aiCardHelp.ts`, `aiLearningSummary.ts`, `aiSourceCards.ts` | Browseraufrufe und validierte Verträge der KI-Routen |
+| `api/ai/*.ts`, `server/aiRoute.ts` | Vercel Functions; `createAiRoute` bildet die Hülle, jede Route liefert Parse, Payload und Extraktion |
+| `supabase/migrations/`, `supabase/verify_schema_v1.sql` | ausführbare SQL-Quellen; `database.types.ts` wird nur daraus erzeugt |
+
+### Außerhalb der App
+
+| Eigentümer | Verantwortung |
+| --- | --- |
+| `library/`, `fixtures/worldCapitals.ts` | Grundbibliothek mit stabilen Inhalts-IDs; die Demo committet Welt-Hauptstädte als Importgraph |
+| `schedulerExampleChains.ts` | Beispielketten, die Golden-Test und `docs:build` lesen; die App importiert sie nicht |
+| `scripts/` | Doku-Bau, Gates und Messungen ([Testportfolio](test-portfolio.md)) |

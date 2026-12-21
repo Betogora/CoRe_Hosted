@@ -1,3 +1,4 @@
+import { checkTopicLinks, longSections, missingModules, readSpecs } from "./docsStructure.ts";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -19,7 +20,7 @@ import { synchronizeBrainLogo } from "./generateMascots.tsx";
 import type { CatalogData } from "./uiCatalog.tsx";
 import { StatTile } from "../src/ui/coreUi.tsx";
 import { EXAMPLE_CHAINS, EXAMPLE_RETENTIONS, EXAMPLE_SITUATIONS, EXAMPLE_VARIANT_COUNT, EXAMPLE_VARIANT_THRESHOLDS, exampleRatingEffects, runExampleChain, type ExampleContact, type ExampleOutcome } from "../src/schedulerExampleChains.ts";
-import { DOCUMENT_PAGES, DOC_PAGES, appendToSection, documentId, htmlPage, inlineScript, markdownAnchor, renderMarkdown } from "./docsSite.ts";
+import { REFERENCE_FILES, DOCUMENT_PAGES, DOC_PAGES, appendToSection, documentId, htmlPage, inlineScript, markdownAnchor, renderMarkdown } from "./docsSite.ts";
 import { readLedger } from "./aiEval/ledger.ts";
 import { aiEvalDocument } from "./aiEval/page.ts";
 
@@ -32,21 +33,6 @@ function sourceFiles(directory: string): string[] {
     const file = `${directory}/${entry.name}`;
     return entry.isDirectory() ? sourceFiles(file) : /\.tsx?$/.test(file) && !/\.test\./.test(file) ? [file] : [];
   }).sort();
-}
-
-type DocLimit = { file: string; maxBytes: number };
-
-export const DOC_LIMITS: readonly DocLimit[] = [
-  { file: "docs/architecture.md", maxBytes: 35_000 },
-  { file: "docs/specs.md", maxBytes: 81_000 },
-  { file: "README.md", maxBytes: 2_500 },
-];
-
-export function docLimitFailures(read: (file: string) => string, limits: readonly DocLimit[] = DOC_LIMITS) {
-  return limits.flatMap(({ file, maxBytes }) => {
-    const bytes = Buffer.byteLength(read(file));
-    return bytes > maxBytes ? [`${file}: ${bytes} Bytes, Obergrenze ${maxBytes}; Text verdichten oder an seinen Eigentümer verlagern statt die Grenze anzuheben.`] : [];
-  });
 }
 
 export function codeFootprint() {
@@ -298,16 +284,19 @@ export async function synchronizeDocs(mode: "write" | "check") {
     results.set(file, htmlPage(file, contents, css, viewer));
   }
   function document(file: string) { return `<article id="${documentId(file)}--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="${file}">${file}</a></p>${renderMarkdown(text(`docs/${file}`), file)}</article>`; }
-  reader("index.html", document("README.md"));
+  const specs = readSpecs();
+  results.set("specs.md", specs.index);
+  reader("index.html", document("status.md") + document("README.md") + document("todo.md"));
+  reader("reference.html", REFERENCE_FILES.map(document).join(""));
   const footprint = { title: "Codeumfang der Produktbereiche", html: `<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p>${codeFootprintMarkup()}` };
-  reader("specs.html", specsDocument(text("docs/specs.md"), footprint, { "specs--lernverlauf-einer-karte": cardHistoryCards() }));
+  reader("specs.html", specsDocument(specs.markdown, footprint, { "specs--lernverlauf-einer-karte": cardHistoryCards() }));
   reader("ai-eval.html", aiEvalDocument(text("docs/ai-eval.md"), readLedger()));
-  reader("journeys.html", `<article class="docs-document"><h1 id="journeys--document" class="core-heading-1" tabindex="-1">Journeys</h1></article>${journeyProjection(text("docs/specs.md"))}`);
+  reader("journeys.html", `<article class="docs-document"><h1 id="journeys--document" class="core-heading-1" tabindex="-1">Journeys</h1></article>${journeyProjection(specs.markdown)}`);
   for (const [file, catalog] of [["ui-elements.html", "ui"], ["card-types.html", "cards"]]) {
     const content = `<div id="catalog-root"></div><script id="catalog-data" type="application/json">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
     results.set(file, htmlPage(file, content, css, `${viewer}\n${runtimeHeader(inputs, runtime)}${runtime}${RUNTIME_END}`).replace("<body>", `<body data-catalog="${catalog}">`));
   }
-  const failures = docLimitFailures(text);
+  const failures = missingModules(text("docs/modules.md")).map((file) => `Modulkarte: ${file} fehlt`);
   for (const [file, generated] of results) {
     const current = await readFile(path.join(docs, file), "utf8").catch(() => "");
     if (current.replace(/\r\n?/g, "\n") !== generated) {
@@ -318,8 +307,15 @@ export async function synchronizeDocs(mode: "write" | "check") {
   const uiAnchors = new Set([...[...text("scripts/uiCatalog.tsx").matchAll(/\{ id: "([a-z-]+)", (?:nav|section): /g)].map((match) => match[1]), ...DEMO_GROUPS.filter((group) => group.section !== "karten").map((group) => group.id)]);
   const cardAnchors = new Set([...[...text("scripts/uiCatalog.tsx").matchAll(/\{ id: "([a-z-]+)", label: /g)].map((match) => match[1]), ...DEMO_GROUPS.filter((group) => group.section === "karten").map((group) => group.id)]);
   const linkSources = new Map([...results].filter(([file]) => file !== "ui-elements.html" && file !== "card-types.html"));
+  const decisions = new Set([...text("docs/decisions.md").matchAll(/^## (ADR-\d+) /gm)].map((match) => match[1]));
   for (const file of readdirSync(docs).filter((file) => file.endsWith(".md"))) {
-    linkSources.set(file, renderMarkdown(text(`docs/${file}`), file));
+    const source = file === "specs.md" ? specs.markdown : text(`docs/${file}`);
+    checkTopicLinks(source, specs.anchors);
+    for (const id of new Set(source.match(/ADR-\d+/g))) {
+      if (!decisions.has(id)) failures.push(`${file}: ${id} fehlt`);
+    }
+    for (const section of longSections(source)) console.warn(`${file}: Gliederung prüfen – ${section}`);
+    linkSources.set(file, renderMarkdown(source, file));
   }
   for (const [file, content] of linkSources) for (const [, href] of content.matchAll(/href="([^\"]+)"/g)) {
     if (/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(href)) continue;

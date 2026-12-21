@@ -24,9 +24,9 @@ tool-specific instruction files.
 `docs/README.md` maps every question to its source document; read only the
 documents and sections the task needs.
 
-- `docs/specs.md`: product intent per feature, core journeys, and acceptance
-  criteria; no UI detail.
-- `docs/architecture.md`: current architecture, module ownership, invariants,
+- `docs/specs.md`: generated topic index. Read only the relevant chapters in
+  `docs/specs/` and their linked contracts. Edit those sources, never the index.
+- `docs/architecture.md`: current architecture, ownership in `docs/modules.md`, invariants,
   persisted terminology, and implemented APIs.
 - `docs/decisions.md`: ADRs and durable product and architecture decisions.
 - `docs/todo.md`: the only source for open scope, priorities, acceptance gates,
@@ -149,9 +149,11 @@ own the upkeep rules. In short:
   then run `npm run docs:build` and `npm run check:docs`. UI work updates the
   component demos in `scripts/uiCatalogDemos.tsx` and inspects both catalog and
   app; new exported shared UI components need a catalog group and visible demo.
-- `npm run check:docs` caps `docs/architecture.md`, `docs/specs.md`, and
-  `README.md` (`DOC_LIMITS`); make room by condensing or moving text to its
-  owner, never by raising a cap.
+- Keep linked headings stable. Review long sections and changed rules for
+  duplicates, superseded claims and missing acceptance criteria. Length is
+  advisory. Preserve examples that clarify boundary cases.
+- Product scope requires an explicit request and acceptance criteria. Retired
+  routes or historical work do not authorize a feature.
 - `docs/todo.md` changes only with open scope, priority, gates, or required
   evidence. Completed work leaves it (details in commits and pull requests,
   operational evidence in `docs/history.md`); parked items under „Später“ stay

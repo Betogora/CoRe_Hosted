@@ -1,115 +1,31 @@
-# CoRe TODO
+# Offene Arbeit
 
-Stand: 2026-12-21
+Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Release-Voraussetzungen. Die Nachweise können parallel laufen.
 
-Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
-[`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
+## Jetzt
 
-Zuerst KI-Kontingent und Löschkonflikte, danach der laufende KI-Hillclimb;
-innerhalb eines Abschnitts gilt Reihenfolge = Priorität. Die
-Release-Voraussetzungen sind vor dem ersten externen Release fällig. Der
-Community-Modus ist entschieden und noch nicht begonnen. „Später“ ist geparkt.
-
-## Offene Nachweise
-
-Abnahmen gebauter Funktionen; sie brauchen echte Geräte oder Daten, keinen
-neuen Code.
-
-- [ ] **Gerätenachweise:** Bildschirmtastatur, Touch, Screenreader,
-      Sprachausgabe und 200-%-Browserzoom auf echten Smartphones; dazu die
-      Mindmap-Gesten (Doppeltippen, Langdrücken, Zwei-Finger-Zoom, Vollbild)
-      auf iOS und Android. Karteneditor: Tag-Eingabe mit Bildschirmtastatur
-      (Android schickt die Leertaste oft ohne Tastenereignis), Reiter und
-      Flaggenraster bei 200 % Zoom. „KI hilft“: Die Tastatur verdeckt die
-      Eingabe im Bottom Sheet nicht.
-- [ ] **Feldwerte von Testgeräten (ADR-050):** Unter Einstellungen → Über uns
-      „Leistungsdaten kopieren“ auf mehreren Geräten nach einigen
-      Lernsitzungen ausführen und Median und p95 für Start, „Antwort
-      anzeigen“, Bewertung und Kartensuche, sobald gemessen auch den
-      Lernstart, gegen die Laborwerte in
-      [`test-portfolio.md`](test-portfolio.md#performance-gates) halten.
-- [ ] **Originallayout in der App (ADR-047):** Pokémon-Stapel
-      (`fixtures/apkg/corpus/Pokemon_Gen_I_Auszug.apkg`) mit echtem Konto
-      importieren, auf einem zweiten Gerät öffnen und offline lernen; Review,
-      Editor-Vorschau und Importvorschau in Light und Dark bei 390 und 1440 px.
-      Renderer, Sync und Katalog sind automatisiert und visuell belegt, die
-      eingeloggte App nicht. Auch einen einfachen Stapel mit eigenem CSS
-      prüfen, bei dem Vorder- und Rückseite getrennt wirken (Meldung f3b201d6).
-- [ ] **FSRS-7 an Feldwerten prüfen (Agenda 1.10):** Erst ändern, wenn
-      echte Antworten es zeigen. Gemessen wird außerhalb der App (6.3): die
-      tatsächliche Erinnerung in der Wiederholung gegen die Zielerinnerung
-      (Toleranz ±3 Punkte) sowie Log-Loss und RMSE von FSRS-7-Standard gegen
-      FSRS-6-Standard und persönlich optimierte Parameter. Ab 1.000
-      Wiederholungsantworten mit mindestens einem Tag Abstand in einem Konto;
-      vorher dürfen die Anki-Historien des Korpus vormessen. Geändert wird nur
-      bei mehr als 3 Punkten Abweichung oder klar besserer Vorhersage.
-- [ ] **APKG-Korpus:** AnKing und ein echter Lernstand mit Lern-,
-      Wiederlern-, ausgesetzten, begrabenen und geflaggten Karten. Ziel:
-      mindestens 95 % voll übersetzt, 0 % nicht darstellbar. Prüfung:
-      `npm run report:apkg-corpus`.
-
-## Vor dem ersten externen Release
+### KI und Kosten
 
 - [ ] **KI-Kontingent pro Nutzer:** Alle Nutzer teilen das Ausgabenlimit des
       OpenRouter-Schlüssels; ein Limit je Account (atomare Zählung in
-      Supabase) verhindert, dass ein Nutzer es allein aufbraucht. Vorschlag:
-      ein Budget in Kosten statt in Anfragen, etwa je Monat. KI hilft,
-      Varianten und Zusammenfassung lesen die Kosten je Anfrage schon
-      (`costUsd`), Karten aus einer Quelle noch nicht. Richtwert
-      (`card-variant-v7`): eine Variante für jede von 50.000 Karten kostet je
-      nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
-      bleiben unter „Später“.
+      Supabase) verhindert, dass ein Nutzer es allein aufbraucht.
+
+### Sync nach Importen
+
 - [ ] **Löschkonflikte nach Importen (Meldung ae13c370):** 537 offene Konflikte
       in einem Konto: Das Gerät will Inhalte neu anlegen, die in der Cloud schon
       als gelöscht stehen. Ein erneuter Import scheidet aus, er vergibt neue
       IDs; ob die Umstellung vom 2026-12-15 (P7) den Fall behebt, ist ungeprüft.
       Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
       verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.
-- [ ] **Magic Link:** Gebaut, aber per Flag aus. Braucht einen eigenen
-      SMTP-Server in Supabase, freigegebene Redirect-Adressen (Produktion,
-      Preview), eine deutsche Mailvorlage und zusätzlich einen 6-stelligen
-      Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
-      Browser landet.
-- [ ] **Erste Synchronisation großer Konten:** Login bis vollständiger Katalog
-      bei 50.000 Karten gegen lokales Supabase 15,8 s, mit 50 Mbit/s und 40 ms
-      23,3 s (H2). Offen: gegen den echten Server messen und prüfen, ob das
-      Produktions-Gateway komprimiert (85 MB JSON). Dazu der Lernstart direkt
-      nach einem Import (Meldung 25e18651): sofort sichtbarer Ladezustand,
-      Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache:
-      `prepareStudyWindow` (`workspaceHydrationService.ts`) wartet bei
-      unvollständigem Katalog auf Katalogseiten aus der Cloud, und
-      `prepareDeckStart` (`useStudyStart.ts`) zeigt dabei nichts an. Den
-      Lernstart in `fieldTimings.ts` als Messwert aufnehmen (Ergänzung zu
-      ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei
-      unvollständigem Katalog.
-- [ ] **Großer Medienimport in privaten Fenstern:** Liegt IndexedDB nur im
-      Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
-      bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
-      im privaten Fenster.
 
-## Lernstand sichern
+### Laufender KI-Hillclimb
 
-- [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete
-      Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
-      neueren Lernstand; der Fehler bestand schon vor P5. `writeNoteGraphsNow`
-      (`src/indexedDbCoreRepository.ts`) liest den gespeicherten Stand in
-      derselben Transaktion, behält Lernstand und Variantenleistung mit höherer
-      `studyRevision` und bildet erst daraus Katalog und Outbox; Import,
-      Stapelaktionen und Rückgängig nutzen denselben Weg. Nachweis: Tests mit
-      zwei Repository-Instanzen für Speichern und Rückgängig nach
-      zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
-
-## Laufender KI-Hillclimb
-
-[Ziele und Stoppregeln](ai-eval.md#ziele-und-grenzen), [Messstand](status.md)
-und [P5-Verlauf](history.md#betriebsnachweise). **Nie die drei gemischten
-Dev-Läufe für Frage/Antwort, Lückentext und KI hilft unter `output/ai-eval`
-an externe Richter geben.** Sie enthalten lokale Anki-Daten.
+[Ziele und Stoppregeln](ai-eval.md#ziele-und-grenzen), [Messreihen](ai-eval.html) und [Datenschutz](ai-eval.md#ki-eval). [Entscheidungsboard](ai-eval.md#entscheidungsboard) für menschliche Urteile nutzen.
 
 - [ ] **Abstand zum Original festlegen (ohne Kosten):** Je Kartenart an den
       Urteilen des Entscheidungsboards ein gutes und ein zu ähnliches Beispiel
-      begründen. Mit dem Nutzer klären, ob einfache Fakten ohne Variante bleiben,
-      die Kartenform wechseln darf oder neue falsche Optionen erlaubt sind.
+      begründen. [Produktfragen](#varianten) vor Änderungen klären.
 - [ ] **Richter abgleichen:** Neben dem Wortabstand zu Original und Varianten
       (M4/M5) prüfen, ob Satzbau, Lückenmuster oder Optionen die Lösung ohne
       erneutes Lesen erkennen lassen. Sprache, Schwierigkeit und Natürlichkeit
@@ -141,7 +57,121 @@ an externe Richter geben.** Sie enthalten lokale Anki-Daten.
 - [ ] **Modellrunde:** Höchstens zwei Herausforderer je Funktion. Muse Ember
       erst, wenn ein ZDR-Endpunkt den erzwungenen Werkzeugaufruf annimmt.
 
-## Community-Modus
+## Vor Release
+
+### Anmeldung und Kontoverwaltung
+
+- [ ] **Magic Link:** Gebaut, standardmäßig per Flag aus. Braucht einen eigenen
+      SMTP-Server in Supabase, freigegebene Redirect-Adressen (Produktion,
+      Preview), eine deutsche Mailvorlage und zusätzlich einen 6-stelligen
+      Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
+      Browser landet.
+
+- [ ] Konto-Lebenszyklus einschließlich vollständiger Auskunft und Löschung abnehmen ([Auth-Abnahme](operations.md#5-auth-abnahme)).
+
+### Start und große Bestände
+
+- [ ] **Erste Synchronisation großer Konten:** Login bis vollständiger Katalog
+      bei 50.000 Karten gegen lokales Supabase 15,8 s, mit 50 Mbit/s und 40 ms
+      23,3 s (H2). Offen: gegen den echten Server messen und prüfen, ob das
+      Produktions-Gateway komprimiert (85 MB JSON). Dazu der Lernstart direkt
+      nach einem Import (Meldung 25e18651): sofort sichtbarer Ladezustand,
+      Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache:
+      `prepareStudyWindow` (`workspaceHydrationService.ts`) wartet bei
+      unvollständigem Katalog auf Katalogseiten aus der Cloud, und
+      `prepareDeckStart` (`useStudyStart.ts`) zeigt dabei nichts an. Den
+      Lernstart in `fieldTimings.ts` als Messwert aufnehmen (Ergänzung zu
+      ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei
+      unvollständigem Katalog.
+
+- [ ] **Großer Medienimport in privaten Fenstern:** Liegt IndexedDB nur im
+      Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
+      bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
+      im privaten Fenster.
+
+### Geräte und Barrierefreiheit
+
+- [ ] [Beta-Abnahme](specs/qualitaet.md#beta-abnahme) der Kernjourneys einschließlich moderierter Tests und Tastaturbedienung abschließen.
+- [ ] **Gerätenachweise:** Bildschirmtastatur, Touch, Screenreader,
+      Sprachausgabe und 200-%-Browserzoom auf echten Smartphones; dazu die
+      Mindmap-Gesten (Doppeltippen, Langdrücken, Zwei-Finger-Zoom, Vollbild)
+      auf iOS und Android. Karteneditor: Tag-Eingabe mit Bildschirmtastatur
+      (Android schickt die Leertaste oft ohne Tastenereignis), Reiter und
+      Flaggenraster bei 200 % Zoom. „KI hilft“: Die Tastatur verdeckt die
+      Eingabe im Bottom Sheet nicht.
+
+### Leistung und Lernplanung
+
+- [ ] **Feldwerte von Testgeräten (ADR-050):** Unter Einstellungen → Über uns
+      „Leistungsdaten kopieren“ auf mehreren Geräten nach einigen
+      Lernsitzungen ausführen und Median und p95 für Start, „Antwort
+      anzeigen“, Bewertung und Kartensuche, sobald gemessen auch den
+      Lernstart, gegen die Laborwerte in
+      [`test-portfolio.md`](test-portfolio.md#performance-gates) halten.
+
+- [ ] **FSRS-7 an Feldwerten prüfen (Agenda 1.10):** Erst ändern, wenn
+      echte Antworten es zeigen. Gemessen wird außerhalb der App (6.3): die
+      tatsächliche Erinnerung in der Wiederholung gegen die Zielerinnerung
+      (Toleranz ±3 Punkte) sowie Log-Loss und RMSE von FSRS-7-Standard gegen
+      FSRS-6-Standard und persönlich optimierte Parameter. Ab 1.000
+      Wiederholungsantworten mit mindestens einem Tag Abstand in einem Konto;
+      vorher dürfen die Anki-Historien des Korpus vormessen. Geändert wird nur
+      bei mehr als 3 Punkten Abweichung oder klar besserer Vorhersage.
+
+### Import und Darstellung
+
+- [ ] **Originallayout in der App (ADR-047):** Pokémon-Stapel
+      (`fixtures/apkg/corpus/Pokemon_Gen_I_Auszug.apkg`) mit echtem Konto
+      importieren, auf einem zweiten Gerät öffnen und offline lernen; Review,
+      Editor-Vorschau und Importvorschau in Light und Dark bei 390 und 1440 px.
+      Renderer, Sync und Katalog sind automatisiert und visuell belegt, die
+      eingeloggte App nicht. Auch einen einfachen Stapel mit eigenem CSS
+      prüfen, bei dem Vorder- und Rückseite getrennt wirken (Meldung f3b201d6).
+
+- [ ] **APKG-Korpus:** AnKing und ein echter Lernstand mit Lern-,
+      Wiederlern-, ausgesetzten, begrabenen und geflaggten Karten. Ziel:
+      mindestens 95 % voll übersetzt, 0 % nicht darstellbar. Prüfung:
+      `npm run report:apkg-corpus`.
+
+### Betrieb
+
+- [ ] Vollständige Browserjourney mit 100.000 Karten und Hosted-Kapazität für eine Million Bewertungsereignisse belegen. Die Rohdaten überschritten beim letzten Versuch das Volume. Der tägliche Statistikrollup allein belegt die Kapazität nicht.
+
+- [ ] Alarmempfang und getrennte [Restore-Proben für Datenbank und Storage](operations.md#6-datenbank-rls-und-restore) belegen.
+
+## Entscheidung erforderlich
+
+### KI-Kontingent
+
+- [ ] Welche Einheit, Höhe und Laufzeit gelten je Konto? Vorschlag:
+      ein Budget in Kosten statt in Anfragen, etwa je Monat. Alle vier Routen erfassen gemeldete Kosten im gemeinsamen Serverlog
+      (`costUsd`, bei fehlenden Angaben `null`). Eine kontobezogene
+      Budgetprüfung fehlt. Richtwert
+      (`card-variant-v7`): eine Variante für jede von 50.000 Karten kostet je
+      nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
+      bleiben unter „Später“.
+
+### Varianten
+
+- [ ] Sollen einfache Fakten ohne Variante bleiben? Darf sich die Kartenform ändern? Sind neue falsche Antwortoptionen erlaubt? [Beispiele je Kartenart](#laufender-ki-hillclimb) als Grundlage verwenden.
+
+## Später
+
+Die Korrektur für zwei Tabs bleibt vor dem beschlossenen Community-Modus eingeplant. Ab „KI“ sind die Themen geparkt.
+
+### Synchronisation in zwei Tabs
+
+- [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete
+      Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
+      neueren Lernstand; der Fehler bestand schon vor P5. Ziel für `writeNoteGraphsNow`
+      (`src/indexedDbCoreRepository.ts`) ist, in derselben Transaktion den
+      gespeicherten Stand zu lesen, Lernstand und Variantenleistung mit höherer
+      `studyRevision` zu behalten und daraus Katalog und Outbox zu bilden.
+      Auch Import, Stapelaktionen und Rückgängig absichern. Nachweis: Tests mit
+      zwei Repository-Instanzen für Speichern und Rückgängig nach
+      zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
+
+### Community-Modus
 
 Geteilte Stapel per Link, entschieden am 2026-12-04. Stapel sind privat,
 bis ihr Besitzer sie veröffentlicht; Lernstand, Lerneinstellungen und
@@ -151,8 +181,7 @@ Ranglisten, Admin-Oberfläche, Weiterveröffentlichen übernommener Stapel,
 Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 (eventuell später als Premium-Funktion).
 
-- [ ] **K1 – Veröffentlichen:** Eine ADR löst „Stapel sind privat“ aus
-      ADR-001 ab. Jeder Stapel mit Teilbaum wird als unveränderlicher
+- [ ] **K1 – Veröffentlichen:** Ein ADR begründet die Ausnahme für private Stapel. Jeder Stapel mit Teilbaum wird als unveränderlicher
       Schnappschuss veröffentlicht: Inhalte, Medien, Tags ohne `marked`,
       `leech` und Flaggen, KI-Varianten nur als Text. Der Autor bestätigt
       seine Rechte und gibt optional einen Anzeigenamen an (keine E-Mail,
@@ -184,8 +213,6 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
       sich gesammelt löschen; vom Empfänger gelöschte kommen nie zurück.
       Varianten folgen dem Autor, außer selbst erzeugte oder bearbeitete.
       Nachweis: Modultests je Regel und ein E2E über zwei Versionen.
-
-## Später
 
 ### KI
 

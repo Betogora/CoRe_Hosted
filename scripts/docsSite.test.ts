@@ -1,9 +1,10 @@
+import { assembleSpecs, checkTopicLinks, longSections, missingModules, readSpecs } from "./docsStructure.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { htmlPage, inlineScript, markdownAnchor, renderMarkdown } from "./docsSite.ts";
 import { runInNewContext } from "node:vm";
-import { cardHistoryCards, docLimitFailures, codeFootprint, codeFootprintMarkup, createCatalogData, journeyProjection, journeySpecsLinks, specsDocument } from "./generateDocs.ts";
+import { cardHistoryCards, codeFootprint, codeFootprintMarkup, createCatalogData, journeyProjection, journeySpecsLinks, specsDocument } from "./generateDocs.ts";
 import { EXAMPLE_CHAINS, EXAMPLE_RETENTIONS, EXAMPLE_SITUATIONS, runExampleChain } from "../src/schedulerExampleChains.ts";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -45,17 +46,31 @@ test("Markdown-Anker erhalten Unicode, doppelte Überschriften und direkte Absch
 
 test("Dokumentverweise führen auf die HTML-Ansicht und behalten den kanonischen Anker", () => {
   const html = renderMarkdown("[Runbook](operations.md#visuelle-pflichtmatrix)\n[Quelle](../src/ui/README.md)\n[Docs](README.md)", "specs.md");
-  assert.match(html, /href="operations.md#visuelle-pflichtmatrix"/);
+  assert.match(html, /href="reference.html#operations--visuelle-pflichtmatrix"/);
   assert.match(html, /href="..\/src\/ui\/README.md"/);
   assert.match(html, /index.html#readme--document/);
 });
 
-test("Begrenzte Dokumente überschreiten ihre feste Obergrenze in Bytes nicht", () => {
-  const limits = [{ file: "a.md", maxBytes: 120 }, { file: "b.md", maxBytes: 10 }];
-  const files: Record<string, string> = { "a.md": `${"ä".repeat(60)}`, "b.md": "y" };
-  assert.deepEqual(docLimitFailures((file) => files[file], limits), []);
-  files["a.md"] += "z";
-  assert.deepEqual(docLimitFailures((file) => files[file], limits), ["a.md: 121 Bytes, Obergrenze 120; Text verdichten oder an seinen Eigentümer verlagern statt die Grenze anzuheben."]);
+test("Fachverweise müssen im genannten Kapitel liegen, auch bei gültigem Gesamtanker", () => {
+  const first = "## 1. Start\n### Anmeldung\n[Weiter](ziel.md#größe)";
+  const files = { "ziel.md": "## 2. Ziel\n### Größe", "start.md": first };
+  const { anchors, index, markdown } = assembleSpecs(files);
+  checkTopicLinks(index, anchors);
+  assert.throws(() => checkTopicLinks("[Link](specs/start.md#größe)", anchors), /Ungültiger Fachverweis/);
+  const links = renderMarkdown("[Themen](specs.md) [Kapitel](specs/ziel.md#größe)", "README.md");
+  assert.match(links, /href="specs.md"/);
+  assert.match(links, /href="specs.html#specs--gr%C3%B6%C3%9Fe"/);
+  assert.match(index, /specs\/ziel.md#größe/);
+  assert.match(markdown, /Anmeldung\n\[Weiter\]\(#größe\)[\s\S]*## 2/);
+  assert.throws(() => assembleSpecs({ ...files, "start.md": first.replace("ziel.md", "") }), /ungültiger Fachverweis/);
+  assert.throws(() => assembleSpecs({ ...files, "ziel.md": "## 2. Ziel\n### Anmeldung" }), /doppelter Anker/);
+  assert.throws(() => assembleSpecs({ "ziel.md": files["ziel.md"] }), /Kapitel 1/);
+});
+
+test("Gliederungshinweise zählen einzelne Abschnitte und die Modulkarte erkennt verwaiste Eigentümer", () => {
+  const section = "Wort ".repeat(600);
+  assert.deepEqual(longSections(`## Kurz\n${section}\n### Lang\n${section}mehr`), ["### Lang (601 Wörter)"]);
+  assert.deepEqual(missingModules("| `App.tsx`, `api/ai/*.ts`, `fehlt.ts`, `fehlt/*.ts` | Test |"), ["fehlt.ts", "fehlt/*.ts"]);
 });
 
 test("Markdown rendert Tabellen, verschachtelte Listen und Code vollständig", () => {
@@ -75,7 +90,7 @@ test("Schaubild-Blöcke werden Kästen; nur Folgen tragen Pfeile, und Fehler in 
 });
 
 test("Journey-Projektion zeigt je Kernjourney ihren Ablauf und verlinkt die Akzeptanz in die Specs", () => {
-  const specs = readFileSync("docs/specs.md", "utf8").replace(/\r\n/g, "\n");
+  const specs = readSpecs().markdown;
   const html = journeyProjection(specs);
   const section = specs.match(/^## \d+\. Kernjourneys\n([\s\S]*?)(?=^## )/m)![1];
   const titles = [...section.matchAll(/^### (.+)$/gm)].map((match) => match[1]);
@@ -107,7 +122,7 @@ test("Specs-Leseansicht zeigt Kapitel und Abschnitte als Überschriften und Rast
 });
 
 test("Specs-Leseansicht enthält jede Überschrift und nur gültige Anker", () => {
-  const specs = readFileSync("docs/specs.md", "utf8").replace(/\r\n/g, "\n");
+  const specs = readSpecs().markdown;
   const html = specsDocument(specs);
   const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]));
   const outline = specs.replace(/^```[\s\S]*?^```/gm, "");
@@ -117,7 +132,7 @@ test("Specs-Leseansicht enthält jede Überschrift und nur gültige Anker", () =
 });
 
 test("Lernverlauf: erzeugte Blöcke folgen dem Abschnitt „Lernverlauf einer Karte“ und zeigen jede Beispielkette als Zeitleiste", () => {
-  const specs = readFileSync("docs/specs.md", "utf8").replace(/\r\n/g, "\n");
+  const specs = readSpecs().markdown;
   const html = specsDocument(specs, undefined, { "specs--lernverlauf-einer-karte": cardHistoryCards() });
   const order = [...html.matchAll(/<h[1-6] id="([^"]+)"/g)].map((match) => match[1]);
   const at = order.indexOf("specs--lernverlauf-einer-karte");
