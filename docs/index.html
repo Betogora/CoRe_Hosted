@@ -9931,7 +9931,11 @@ Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
 Browser landet.
 </p>
 </li>
-<li><p><input disabled="" type="checkbox"> Konto-Lebenszyklus einschließlich vollständiger Auskunft und Löschung abnehmen (<a href="reference.html#operations--5-auth-abnahme">Auth-Abnahme</a>).</p>
+<li><p><input disabled="" type="checkbox"> Konto-Lebenszyklus einschließlich vollständiger Auskunft und Löschung abnehmen (<a href="reference.html#operations--5-auth-abnahme">Auth-Abnahme</a>).
+Bekannter Fehler: Ein Konto mit Lernverlauf lässt sich nicht löschen, weil
+<code>private.review_statistics_after_delete</code> in der Löschkaskade noch Statistik
+für das gelöschte Konto anlegt (Fremdschlüsselfehler, lokal am 2026-12-21).
+Nachweis: Test, der ein Konto mit Bewertungen vollständig löscht.</p>
 </li>
 </ul>
 <h3 id="todo--start-und-große-bestände" class="core-heading-3" tabindex="-1">Start und große Bestände <a class="docs-anchor" href="#todo--start-und-große-bestände" aria-label="Link zu Start und große Bestände">#</a></h3>
