@@ -68,6 +68,10 @@ Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Rel
       Browser landet.
 
 - [ ] Konto-Lebenszyklus einschließlich vollständiger Auskunft und Löschung abnehmen ([Auth-Abnahme](operations.md#5-auth-abnahme)).
+      Bekannter Fehler: Ein Konto mit Lernverlauf lässt sich nicht löschen, weil
+      `private.review_statistics_after_delete` in der Löschkaskade noch Statistik
+      für das gelöschte Konto anlegt (Fremdschlüsselfehler, lokal am 2026-12-21).
+      Nachweis: Test, der ein Konto mit Bewertungen vollständig löscht.
 
 ### Start und große Bestände
 
