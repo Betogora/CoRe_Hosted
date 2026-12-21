@@ -7,7 +7,7 @@ import { deleteDeckQuiz, loadDeckQuizzes, saveDeckQuiz } from "../learningQuizze
 import type { LearningContentAccount } from "../learningSummaries.ts";
 import {
   MAX_QUIZ_WISHES_CHARS, QUIZ_QUESTION_COUNT, QUIZ_TITLE_MAX, QUIZ_QUESTION_FORMS, addQuizAttempt, createRetryQuiz, scoreQuizAttempt,
-  type Quiz, type QuizGenerationInput, type QuizQuestion, type QuizQuestionForm, type QuizSettings, type QuizSource,
+  type GeneratedQuiz, type Quiz, type QuizGenerationInput, type QuizQuestionForm, type QuizSettings, type QuizSource,
 } from "../quiz.ts";
 import { IconButton } from "../ui/actionUi.tsx";
 import { ActionDialog, CoreSegmentedControl } from "../ui/coreUi.tsx";
@@ -45,7 +45,7 @@ export type QuizPanelStart =
 
 export interface QuizPanelServices {
   account: LearningContentAccount;
-  onGenerateQuiz: (input: QuizGenerationInput, signal: AbortSignal) => Promise<QuizQuestion[]>;
+  onGenerateQuiz: (input: QuizGenerationInput, signal: AbortSignal) => Promise<GeneratedQuiz>;
   onAskHelp: AskCardHelp;
   onSaveCard: CreationScreenProps["onSaveManualNote"];
   start?: QuizPanelStart;
@@ -68,6 +68,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
   const [quizzes, setQuizzes] = React.useState<Quiz[] | null>(null);
   const [loadError, setLoadError] = React.useState("");
   const [saveError, setSaveError] = React.useState("");
+  const [shortfall, setShortfall] = React.useState("");
   const [view, setView] = React.useState<View>(start.view === "list" || start.view === "run" ? { name: start.view } : { name: start.view, quizId: start.quizId });
   const [draft, setDraft] = React.useState<QuizCreationDraft | null>(start.view === "list" && start.draft ? { ...emptyDraft(), ...start.draft } : null);
   const [advanced, setAdvanced] = React.useState(start.view === "list" && Boolean(start.advanced));
@@ -115,7 +116,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
     }
   }
 
-  function startRun(quizId: string) { setRun(newRun(quizId)); setView({ name: "run" }); }
+  function startRun(quizId: string, missing = "") { setRun(newRun(quizId)); setShortfall(missing); setView({ name: "run" }); }
   function showList() { setRun(null); setExpanded([]); setView({ name: "list" }); }
   function closeMenu() { setDraft(null); setAdvanced(false); setError(""); triggerRef.current?.focus(); }
   function changeDraft(patch: Partial<QuizCreationDraft>) { setDraft((current) => current ? { ...current, ...patch } : current); setError(""); }
@@ -133,15 +134,15 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
     const settings: QuizSettings = { questionCount: input.questionCount, cardForms: input.cardForms, wishes: input.wishes.trim(), trackTime: input.trackTime };
     try {
       const deckIds = (input.withSubdecks ? liveTree : [deck]).map((item) => item.id);
-      const questions = await onGenerateQuiz({ deckIds, file, settings }, controller.signal);
+      const { questions, shortfall: missing } = await onGenerateQuiz({ deckIds, file, settings }, controller.signal);
       if (controller.signal.aborted) return;
       const now = new Date().toISOString();
       const title = (file ? file.name.replace(/\.pdf$/i, "") : deck.name).slice(0, QUIZ_TITLE_MAX);
       const quiz: Quiz = { version: 1, id: makeId(), deckId: deck.id, title, source, settings, createdAt: now, updatedAt: now, questions, attempts: [] };
       void persist(quiz);
       setDraft(null); setAdvanced(false);
-      startRun(quiz.id);
-      toast("Quiz erstellt.");
+      startRun(quiz.id, missing);
+      if (!missing) toast("Quiz erstellt.");
     } catch (cause: unknown) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Das Quiz konnte nicht erstellt werden.");
     } finally {
@@ -210,6 +211,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
   return <section ref={panelRef} className="core-quiz-panel grid min-w-0 gap-6" aria-label="Quiz" data-testid="deck-quiz-panel" data-quiz-state={state}>
     {loadError ? <StatusMessage tone="error">{loadError}</StatusMessage> : null}
     {saveError ? <StatusMessage tone="error" announce="assertive">{saveError}</StatusMessage> : null}
+    {runQuiz && shortfall ? <StatusMessage tone="warning" announce="polite">{shortfall}</StatusMessage> : null}
     {!quizzes ? <p className="core-body text-core-muted" role="status">Quizze werden geladen …</p>
       : runQuiz && run ? <QuizRun quiz={runQuiz} run={run} onChange={(patch) => setRun((current) => current ? { ...current, ...patch } : current)} onSubmit={submitRun} onLeave={showList} onAskHelp={onAskHelp} />
         : shownQuiz && view.name === "save" ? <QuizSaveCards quiz={shownQuiz} attempt={shownQuiz.attempts.at(-1)!} decks={decks} deckId={deck.id} onSaveCard={onSaveCard}

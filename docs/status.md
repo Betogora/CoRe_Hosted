@@ -1,6 +1,6 @@
 # CoRe-Status
 
-Stand: 2026-12-16
+Stand: 2026-12-21
 
 Was heute vorhanden ist und was noch fehlt. Das Verhalten jeder Funktion steht
 in [`specs.md`](specs.md), offene Arbeit in [`todo.md`](todo.md), datierte
@@ -34,7 +34,7 @@ Die verbindliche Reifeentscheidung steht in [ADR-001](decisions.md#adr-001--prod
 
 ## P5-Nachschlag im Arbeitsbranch
 
-Abgeschlossen am 19.12.2026 auf `codex/p5-roadmap`, noch ohne Freigabe für
+Abgeschlossen am 21.12.2026 auf `codex/p5-roadmap`, noch ohne Freigabe für
 `main`. Alle Reihen nutzen den erweiterten synthetischen Fallsatz mit je
 zwei Durchgängen und den Richter Opus 5.5 `high` (`claude-opus-5-5-high`).
 Ausgangsstand ist der Rückhalt vom 16.12., mit demselben Richter neu bewertet.
@@ -55,8 +55,8 @@ Die Zusammenfassung verliert am Rückhalt drei Antworten an Vertragsfehler des
 Anbieters; ohne sie liegt sie bei 90,5 % (19 von 21). Quellenkarten heben am
 Rückhalt die zentralen Kernaussagen (Q7) von 70,0 auf 83,7 %. Das Quiz liefert
 seltener die gewünschte Anzahl (57,1 statt 78,6 %) und kostet etwa viermal so
-viel. Einzelheiten stehen im [Verlauf](history.md#betriebsnachweise), der
-verkürzte Abschluss in der [TODO](todo.md#p5-nachschlag-ki-hillclimb).
+viel; fehlende Fragen nennt das neue Quiz selbst. Einzelheiten stehen im
+[Verlauf](history.md#betriebsnachweise).
 
 ## Bekannte Lücken
 

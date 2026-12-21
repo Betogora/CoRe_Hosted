@@ -121,7 +121,7 @@ test("a card whose loaded body already has a variant is skipped even when the ca
   assert.equal(result.created, 1);
 });
 
-test("refused cards neither fill the limit nor block the next cards; a refusal of an older prompt version is retried", async () => {
+test("refused cards neither fill the limit nor block the next cards; only refreshing retries a refusal of an older prompt version", async () => {
   const refusal = (promptVersion: string) => ({ state: "not_rephrasable" as const, failures: 0, promptVersion, contentRevision: 1, updatedAt: "2026-11-21T10:00:00.000Z" });
   const bodies = [1, 2, 3, 4, 5].map(basic);
   bodies[0].card = { ...bodies[0].card, variantRefusal: refusal(AI_CARD_VARIANT_PROMPT_VERSION) };
@@ -135,8 +135,7 @@ test("refused cards neither fill the limit nor block the next cards; a refusal o
   };
 
   const missing = await run({ limit: 2 });
-  assert.deepEqual(missing.generated, ["card-3", "card-4"]);
-  assert.equal(missing.result.hasMore, true);
+  assert.deepEqual(missing.generated, ["card-4", "card-5"]);
   assert.deepEqual((await run({ mode: "refresh" })).generated, ["card-3"], "die Neuerzeugung versucht nur Sperren einer älteren Fassung erneut");
   assert.deepEqual((await run({ retryRefused: true })).generated, ["card-1", "card-2", "card-3", "card-4", "card-5"], "eine eigene Auswahl versucht auch gesperrte Karten");
 });

@@ -81,13 +81,13 @@ test("generated cards become questions with shuffled options; other forms fall o
   assert.ok(questions.some((item) => !item.options[0].correct));
 });
 
-const choice = (front: string, sources = ["s1"]): GeneratedSourceCard => ({ form: "single-choice", front, back: "", explanation: "", sources, options: [{ text: "A", correct: true }, { text: "B", correct: false }] });
+const choice = (front: string, sources = ["s1"]): GeneratedSourceCard => ({ form: "single-choice", front, back: "", explanation: "", sources, options: ["A", "B", "C", "D"].map((text, index) => ({ text, correct: index === 0 })) });
 
 test("a card quiz asks the source-card route once about a sample of the deck's cards", async () => {
   const notes = Array.from({ length: 80 }, (_, index) => createNote({ deckId: "deck", content: createManualNoteContent({ kind: "basic", front: `Frage ${index}`, back: `Antwort ${index}`, additionalFields: [] }) }).note);
   const requests: AiSourceCardsRequest[] = [];
   let opened: string[] = [];
-  const questions = await generateQuizQuestions({ deckIds: ["deck", "child"], file: null, settings: { ...quiz.settings, questionCount: 8, wishes: "Nur Jahreszahlen" } }, {
+  const { questions, shortfall } = await generateQuizQuestions({ deckIds: ["deck", "child"], file: null, settings: { ...quiz.settings, questionCount: 8, wishes: "Nur Jahreszahlen" } }, {
     listCardIds: async (deckIds) => { assert.deepEqual(deckIds, ["deck", "child"]); return notes.map((note) => `card-${note.id}`); },
     openNotes: async (cardIds) => { opened = cardIds; return notes.filter((note) => cardIds.includes(`card-${note.id}`)); },
     readFile: async () => assert.fail("Keine Datei"),
@@ -104,14 +104,15 @@ test("a card quiz asks the source-card route once about a sample of the deck's c
   assert.equal(request.settings.wishes, "Die Karten sind Fragen eines Quiz zur Selbstprüfung. Jede Frage hat genau vier Antwortmöglichkeiten.\nNur Jahreszahlen");
   assert.match(request.units[0].text, /^F: Frage \d+\nA: Antwort \d+$/);
   assert.equal(questions.length, 1);
+  assert.equal(shortfall, "1 statt 8 Fragen erstellt.");
   assert.ok(MAX_QUIZ_WISHES_CHARS > 1_000 && MAX_QUIZ_WISHES_CHARS < MAX_AI_SOURCE_WISHES_CHARS);
 });
 
 test("a long PDF quiz analyses every part before it selects, so a late chapter can win", async () => {
   const pages = Array.from({ length: 6 }, (_, index) => ({ label: `Seite ${index + 1}`, text: `Kapitel ${index + 1}. `.repeat(400) }));
   const stages: string[] = [];
-  const questions = await generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: { ...quiz.settings, questionCount: 1 } }, {
-    listCardIds: async () => assert.fail("Keine Karten"), openNotes: async () => [], readFile: async () => pages,
+  const { questions, shortfall } = await generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: { ...quiz.settings, questionCount: 1 } }, {
+    listCardIds: async () => assert.fail("Keine Karten"), openNotes: async () => [], readFile: async () => ({ units: pages, notices: [] }),
     request: (async (request: AiSourceCardsRequest) => {
       stages.push(request.stage);
       if (request.stage === "analyze") return { items: [{ text: request.units[0].label, weight: 2, sources: [request.units[0].id] }], warnings: [] };
@@ -122,11 +123,37 @@ test("a long PDF quiz analyses every part before it selects, so a late chapter c
   assert.ok(stages.filter((stage) => stage === "analyze").length > 1);
   assert.deepEqual(stages.slice(-2), ["select", "cards"]);
   assert.deepEqual(questions.map((item) => item.front), ["Was steht auf Seite 6?"]);
+  assert.equal(shortfall, "");
+});
+
+test("a quiz keeps only questions with four options and names what it lacks", async () => {
+  const pages = Array.from({ length: 4 }, (_, index) => ({ label: `Seite ${index + 1}`, text: `Kapitel ${index + 1}. `.repeat(400) }));
+  const generate = (failing: string | null) => generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: { ...quiz.settings, questionCount: 5 } }, {
+    listCardIds: async () => assert.fail("Keine Karten"), openNotes: async () => [], readFile: async () => ({ units: pages, notices: [] }),
+    request: (async (request: AiSourceCardsRequest) => {
+      if (request.stage === "analyze") {
+        if (request.units.some((unit) => unit.label === failing)) throw new AiSourceCardsError("invalid_response", "Unbrauchbare Antwort.");
+        return { items: request.units.map((unit) => ({ text: unit.label, weight: 2, sources: [unit.id] })), warnings: [] };
+      }
+      if (request.stage === "select") return { selected: request.items.map((item) => item.id) };
+      return {
+        cards: [
+          choice(`Gut ${request.units[0].label}?`),
+          { ...choice(`Fünf ${request.units[0].label}?`), options: ["A", "B", "C", "D", "E"].map((text, index) => ({ text, correct: index === 0 })) },
+        ], warnings: [], discarded: 0,
+      };
+    }) as AiSourceCardsRequester,
+  }, new AbortController().signal);
+
+  const complete = await generate(null);
+  assert.ok(complete.questions.length && complete.questions.every((item) => item.front.startsWith("Gut")));
+  assert.equal(complete.shortfall, `${complete.questions.length} statt 5 Fragen erstellt.`);
+  assert.match((await generate("Seite 1")).shortfall, /statt 5 Fragen erstellt\. Nicht ausgewertet: Seite 1/);
 });
 
 test("a card with a long question or answer stays within the route's limits", async () => {
   const note = createNote({ deckId: "deck", content: createManualNoteContent({ kind: "basic", front: "Lange Frage ".repeat(30), back: "Antwort ".repeat(1_000), additionalFields: [] }) }).note;
-  const questions = await generateQuizQuestions({ deckIds: ["deck"], file: null, settings: quiz.settings }, {
+  const { questions } = await generateQuizQuestions({ deckIds: ["deck"], file: null, settings: quiz.settings }, {
     listCardIds: async () => ["card"], openNotes: async () => [note], readFile: async () => assert.fail("Keine Datei"),
     request: (async (request: AiSourceCardsRequest) => { parseAiSourceCardsRequest(request); return { cards: [choice("Welche?")], warnings: [], discarded: 0 }; }) as AiSourceCardsRequester,
   }, new AbortController().signal);
@@ -136,7 +163,7 @@ test("a card with a long question or answer stays within the route's limits", as
 test("a PDF quiz reads its pages, and a quiz without questions is not created", async () => {
   const sources = {
     listCardIds: async () => assert.fail("Keine Karten"), openNotes: async () => [],
-    readFile: async (file: File) => [{ label: "Seite 1", text: `Inhalt von ${file.name}` }],
+    readFile: async (file: File) => ({ units: [{ label: "Seite 1", text: `Inhalt von ${file.name}` }], notices: ["Seite 2 ohne Textlayer wurde nicht ausgewertet."] }),
     request: (async (request: AiSourceCardsRequest) => {
       assert.ok(request.stage === "cards");
       assert.deepEqual(request.units, [{ id: "s1", label: "Seite 1", text: "Inhalt von skript.pdf" }]);
@@ -145,6 +172,8 @@ test("a PDF quiz reads its pages, and a quiz without questions is not created", 
   };
   await assert.rejects(generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: quiz.settings }, sources, new AbortController().signal), /keine verwendbaren Fragen/);
   await assert.rejects(generateQuizQuestions({ deckIds: ["deck"], file: null, settings: quiz.settings }, { ...sources, listCardIds: async () => [] }, new AbortController().signal), /keine Karten mit lesbarem Text/);
+  const answered = { ...sources, request: (async () => ({ cards: [choice("Eins?"), choice("Zwei?")], warnings: [], discarded: 0 })) as AiSourceCardsRequester };
+  assert.equal((await generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: quiz.settings }, answered, new AbortController().signal)).shortfall, "Seite 2 ohne Textlayer wurde nicht ausgewertet.");
   const timedOut = { ...sources, request: (async () => { throw new AiSourceCardsError("timeout", "Die KI hat nicht rechtzeitig geantwortet."); }) as AiSourceCardsRequester };
   await assert.rejects(generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: quiz.settings }, timedOut, new AbortController().signal), /nicht rechtzeitig/);
 });

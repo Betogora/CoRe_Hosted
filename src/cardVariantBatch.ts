@@ -63,7 +63,7 @@ export function deckTreeQuery(decks: readonly Deck[], rootId: string, included: 
 }
 
 function needsVariant({ card, note }: { card: Card; note: Note }, mode: CardVariantBatchMode, retryRefused: boolean) {
-  const olderRefusal = hasOlderVariantRefusal(note, card);
+  const olderRefusal = mode === "refresh" && hasOlderVariantRefusal(note, card);
   if (activeVariantRefusal(note, card) && !olderRefusal && !retryRefused) return false;
   const active = getActiveVariants(card);
   return mode === "missing"
@@ -109,7 +109,7 @@ export async function runCardVariantBatch({
   signal?: AbortSignal;
   onProgress?: (progress: CardVariantBatchProgress) => void;
   limit?: number;
-  /** For cards chosen one by one: a refusal of the current prompt version does not keep them out. */
+  /** For cards chosen one by one: a refusal does not keep them out. */
   retryRefused?: boolean;
 }): Promise<CardVariantBatchResult> {
   onProgress({ phase: "selecting" });

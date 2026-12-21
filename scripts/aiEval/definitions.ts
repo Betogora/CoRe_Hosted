@@ -280,6 +280,7 @@ type SourceCardsCase = { target?: number; source: string; profile: keyof typeof 
 type SourceCard = GeneratedSourceCard & { sourceLabels: string[] };
 /** `target` ist die Kartenzahl, die die App für die Quelle anstrebt. */
 type SourceCardsOutput = { cards: SourceCard[]; warnings: string[]; discarded: number; failed: number; portions: number; target: number; stopped: "error" | null };
+const allPortionsAnswered = (_request: unknown, output: SourceCardsOutput) => output.failed === 0 && output.stopped !== "error";
 
 /** PDF-Seiten liegen gelesen neben der Datei, weil pdf.js mit dem Build der App nicht unter Node läuft. */
 function readSourceUnits(source: string) {
@@ -368,7 +369,7 @@ const sourceCards: EvalDefinition<SourceCardsCase, SourceCardsOutput> = {
     const cards = (items.length ? items : [material[0].label]).map((item, index) => ({ form: "basic", front: `Was gilt für ${String(item)} (${index + 1})?`, back: "Nachgebildete Antwort", options: [], explanation: "", sources: [material[0].id] }));
     return { tool: name, arguments: { cards, warnings: [] } };
   },
-  automatic: { Q1: (_request, output) => output.failed === 0 && output.stopped !== "error" },
+  automatic: { Q1: allPortionsAnswered },
   judged: (request) => [...Object.values(SOURCE_CRITERIA), ...sourceKeypoints(request)],
   items(request, output) {
     const counting = COUNT_PROFILES.includes(request.profile);
@@ -433,6 +434,7 @@ const quiz: EvalDefinition<QuizCase, SourceCardsOutput> = {
     return { tool, arguments: { ...generated, cards: generated.cards.map((card) => ({ ...card, form: "single-choice", back: "", options })) } };
   },
   automatic: {
+    Q1: allPortionsAnswered,
     Anzahl: (request, output) => output.cards.length === request.count,
     Optionen: (_, output) => output.cards.every((card) => card.options.length === 4 && new Set(card.options.map((o) => o.text)).size === 4),
   },

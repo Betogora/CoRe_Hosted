@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import type { AiCardHelpRequest } from "./aiCardHelpContract.ts";
 import { noteMaterialText } from "./aiLearningSummary.ts";
-import { runAiSourceCards, type AiSourceCardsRequester, type SourceUnit } from "./aiSourceCards.ts";
+import { runAiSourceCards, type AiSourceCardsRequester, type ReadSource, type SourceUnit } from "./aiSourceCards.ts";
 import { MAX_SOURCE_CARDS_PER_PORTION, MAX_SOURCE_PORTION_CHARS, SOURCE_CARD_LIMITS, type GeneratedSourceCard } from "./aiSourceCardsContract.ts";
 import { MAX_AI_SOURCE_WISHES_CHARS, createAiSourceCreationDraft, type AiSourceSettings } from "./aiSourceCreation.ts";
 import type { Note } from "./coreTypes.ts";
@@ -138,7 +138,7 @@ export interface QuizGenerationInput {
 export interface QuizMaterialSources {
   listCardIds: (deckIds: string[]) => Promise<string[]>;
   openNotes: (cardIds: string[]) => Promise<Note[]>;
-  readFile: (file: File) => Promise<SourceUnit[]>;
+  readFile: (file: File) => Promise<ReadSource>;
   request: AiSourceCardsRequester;
 }
 
@@ -160,13 +160,20 @@ export function quizSourceSettings(settings: QuizSettings): AiSourceSettings {
 
 /** The model mostly lists the right option first; the quiz shows the options in random order. */
 export function quizQuestionsFromCards(cards: readonly GeneratedSourceCard[], random = Math.random): QuizQuestion[] {
-  return cards.flatMap((card, index) => card.form === "single-choice" || card.form === "multiple-choice"
+  return cards.flatMap((card, index) => (card.form === "single-choice" || card.form === "multiple-choice") && card.options.length === 4
     ? [{ id: `q${index + 1}`, form: card.form, front: card.front, options: shuffled(card.options, random), explanation: card.explanation }] : []);
 }
 
-export async function generateQuizQuestions(input: QuizGenerationInput, sources: QuizMaterialSources, signal: AbortSignal, random = Math.random): Promise<QuizQuestion[]> {
+export interface GeneratedQuiz {
+  questions: QuizQuestion[];
+  /** What the quiz lacks against its order; empty when nothing is missing. */
+  shortfall: string;
+}
+
+export async function generateQuizQuestions(input: QuizGenerationInput, sources: QuizMaterialSources, signal: AbortSignal, random = Math.random): Promise<GeneratedQuiz> {
   let units: SourceUnit[];
-  if (input.file) units = await sources.readFile(input.file);
+  let notices: string[] = [];
+  if (input.file) ({ units, notices } = await sources.readFile(input.file));
   else {
     const cardIds = shuffled(await sources.listCardIds(input.deckIds), random).slice(0, QUIZ_CARD_SAMPLE);
     signal.throwIfAborted();
@@ -183,5 +190,12 @@ export async function generateQuizQuestions(input: QuizGenerationInput, sources:
   signal.throwIfAborted();
   const questions = quizQuestionsFromCards(result.proposals, random);
   if (!questions.length) throw new Error(result.stopped?.reason === "error" ? result.stopped.message : result.failed[0]?.message ?? "Die KI hat keine verwendbaren Fragen geliefert. Versuche es erneut.");
-  return questions;
+  const skipped = [...new Set([...result.failed.map((failure) => failure.range), ...result.unevaluated])];
+  const shortfall = [
+    questions.length < input.settings.questionCount ? `${questions.length} statt ${input.settings.questionCount} Fragen erstellt.` : "",
+    result.stopped?.reason === "error" ? `Gestoppt: ${result.stopped.message}` : "",
+    !skipped.length ? "" : input.file ? `Nicht ausgewertet: ${skipped.join("; ")}.` : "Ein Teil der Karten wurde nicht ausgewertet.",
+    ...notices,
+  ].filter(Boolean).join(" ");
+  return { questions, shortfall };
 }

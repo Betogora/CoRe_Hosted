@@ -112,7 +112,7 @@ Agenten steht im Skill [`ai-eval`](../.agents/skills/ai-eval/SKILL.md).
   Urteilscache `<typ>/judge-cache.json`; dieselbe Ausgabe bekommt in späteren
   Läufen dasselbe Urteil ohne Richter. Ein anderer Richterauftrag oder Bogen
   ändert den Fingerabdruck des Richters, und die Reihe beginnt mit einer neuen
-  Baseline.
+  Baseline aus den vorhandenen Antworten.
 - `score` entscheidet eine Runde selbst: übernommen, wenn der gepaarte Abstand
   zum Bestand in mindestens 90 % der Bootstrap-Stichproben positiv ist (mit
   `--simplify` für Kürzungen: in weniger als 90 % negativ) und kein kritisches

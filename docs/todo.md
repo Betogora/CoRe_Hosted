@@ -7,7 +7,7 @@ Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 
 Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code; die
 Release-Voraussetzungen sind vor dem ersten externen Release fällig. Der
-P5-Nachschlag ist der verkürzte Abschluss des KI-Hillclimbs. Der Community-Modus ist
+P5-Nachschlag wartet auf die Freigabe des Merges. Der Community-Modus ist
 entschieden und noch nicht begonnen. „Später“ ist geparkt.
 
 ## Offene Nachweise
@@ -90,49 +90,18 @@ neuen Code.
 
 ## P5-Nachschlag: KI-Hillclimb
 
-P5.0 bis P5.6 und die Korrekturen K1 und K2 sind umgesetzt
-([Verlauf](history.md#betriebsnachweise), [Messstand](status.md)). Der
-Nachschlag endet mit den Schritten unten, ohne weitere bezahlte KI-Aufrufe.
-Verfehlte Qualitätsziele bleiben gültig und stehen unter
-[„Später“](#ki); sie halten den Abschluss nicht auf. Schritte 1 bis 4 gehören
-in den Branch `codex/p5-roadmap`, Schritt 5 in einen eigenen.
+Der Nachschlag ist auf `codex/p5-roadmap` abgeschlossen
+([Verlauf](history.md#betriebsnachweise), [Messstand](status.md)); den Merge
+gibt der Nutzer frei. Verfehlte Qualitätsziele bleiben gültig und stehen unter
+[„Später“](#ki).
 
 **Nie die drei gemischten Dev-Läufe** für Basic, Cloze und Hilfe unter
 `output/ai-eval` an einen externen Richter geben; sie enthalten lokale
 Anki-Daten.
 
-- [ ] **1. Unvollständige Quizze melden:** `quizQuestionsFromCards`
-      (`src/quiz.ts`) übernimmt nur neue Fragen mit genau vier verschiedenen
-      Optionen; gespeicherte Quizze bleiben lesbar. `generateQuizQuestions`
-      gibt neben den Fragen zurück, was fehlt (gescheiterte und nicht
-      ausgewertete Abschnitte, weniger Fragen als gewünscht); über
-      `generateQuiz` in `src/cardCommands.ts` zeigt `DeckQuizPanel` es statt
-      „Quiz erstellt.“ an. Quellenkarten melden beides schon über
-      `describeAiSourceCardsRun`, auch die Grenze von 45 Karten je kurzer
-      Quelle. Nachweis: Modultests mit nachgebildeten Antworten für fünf und
-      doppelte Optionen, einen gescheiterten Abschnitt und zu wenige Fragen.
-- [ ] **2. Sperren einhalten:** `needsVariant` (`src/cardVariantBatch.ts`)
-      versucht Ablehnungen einer älteren Promptfassung nur bei `refresh` oder
-      eigener Auswahl erneut, nicht bei „Fehlende generieren“; die Anzahl in
-      den Stapeleinstellungen stimmt mit dem Lauf überein. Nachweis: Der Test
-      „refused cards neither fill the limit …“ unterscheidet beide Wege.
-- [ ] **3. Messregeln festschreiben:** ADR-049 ergänzen: Fallsatz, Richter
-      und Kriterien stehen vor einer Runde fest; der letzte passende Bestand
-      wird wiederverwendet; bei neuem Richter oder Bogen werden vorhandene
-      Antworten neu bewertet statt neu erzeugt; neu erzeugt wird nur bei
-      geändertem Payload, geänderter Verarbeitung oder neuen Fällen. Dort auch die
-      Ausnahme festhalten: Die Auswahl über die ganze Quelle bleibt trotz
-      verworfener Läufe, bei Quellenkarten, weil Q7 am Rückhalt von 70,0 auf
-      83,7 % steigt, beim Quiz, weil nur sie Fragen aus der ganzen Quelle
-      stellt. Im Eval zählt Quiz-Q1 gescheiterte Abschnitte mit
-      (`scripts/aiEval/definitions.ts`), und `missedMinimums`
-      (`scripts/aiEval/score.ts`) nennt Q5 und Anzahl getrennt. Das Ledger
-      bleibt unverändert. Nachweis: Tests der Auswertung ohne Anfragen.
-- [ ] **4. Abschluss:** Betroffene Screens nach der visuellen Pflichtmatrix
-      prüfen, `audit-last-change`, Status und History nachführen,
-      Pflicht-Checks und Weekly Performance auf dem letzten Commit. Den Merge
-      gibt der Nutzer frei.
-- [ ] **5. Zwei Tabs (nach dem Merge):** Speichert ein Tab eine geöffnete
+Nach dem Merge folgt in einem eigenen Branch:
+
+- [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete
       Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
       neueren Lernstand; der Fehler bestand schon vor P5. `writeNoteGraphsNow`
       (`src/indexedDbCoreRepository.ts`) liest den gespeicherten Stand in

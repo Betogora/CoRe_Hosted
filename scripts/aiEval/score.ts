@@ -231,7 +231,8 @@ function missedMinimums(type: RequestType, summary: Summary) {
     ...type.id === "learning-summary" ? ([["Z6", 0.98], ["Z2", 0.9], ["Z8", 0.8], ["Z9", 1]] as const).filter(([id, minimum]) => !(criteria[id] >= minimum)).map(([id]) => `${id} unter Mindestwert`) : [],
     ...(type.id === "source-cards" || type.id === "quiz") && !(criteria.Q2 >= 0.98) ? ["Q2 unter 98 %"] : [],
     ...type.id === "source-cards" && !((summary.categories.find((row) => row.category === "standard")?.criteria.Q6 ?? 0) >= 0.8) ? ["Q6 bei Normal unter 80 %"] : [],
-    ...type.id === "quiz" && !(criteria.Q5 === 1 && summary.metrics.anzahl_korrekt === 1) ? ["Quiz unter Mindestwert"] : [],
+    ...type.id === "quiz" && criteria.Q5 !== 1 ? ["Q5 nicht fehlerfrei"] : [],
+    ...type.id === "quiz" && summary.metrics.anzahl_korrekt !== 1 ? ["Anzahl nicht immer erreicht"] : [],
   ];
 }
 

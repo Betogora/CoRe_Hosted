@@ -563,6 +563,16 @@ test("Günstigeres Modell braucht Nichtunterlegenheit, gehaltene Mindestwerte un
   assert.equal(decideModel(variantType, comparison, current, { ...reference, costPerSuccessUsd: null }).decision, "rejected");
 });
 
+test("Beim Quiz halten Q5 und Anzahl einen Modellwechsel getrennt auf", () => {
+  const quizType = REQUEST_TYPES.find((type) => type.id === "quiz")!;
+  const rows = Array.from({ length: 60 }, (_, i) => ({ ...result(String(i), 0, true), criteria: { Q2: 1, Q5: 1 } }));
+  const comparison = compare(rows, rows, seededRandom(1), [], ["Q2", "Q5"]);
+  const summary = (Q5: number, anzahl: number, costPerSuccessUsd: number) => ({ ...summarize(rows, seededRandom(1), ["Q2", "Q5"]), criteria: { Q2: 1, Q5 }, metrics: { anzahl_korrekt: anzahl }, costPerSuccessUsd, latencyP90Ms: 1000 });
+  assert.equal(decideModel(quizType, comparison, summary(1, 0.8, 0.001), summary(1, 0.8, 0.002)).decision, "accepted", "die Anzahl verfehlt schon der Bestand");
+  assert.deepEqual(decideModel(quizType, comparison, summary(0.9, 0.8, 0.001), summary(1, 0.8, 0.002)).failed, ["Q5 nicht fehlerfrei"]);
+  assert.deepEqual(decideModel(quizType, comparison, summary(0.9, 0.8, 0.001), summary(0.9, 1, 0.002)).failed, ["Anzahl nicht immer erreicht"]);
+});
+
 test("Lange Gruppen bleiben getrennt, spätere Abschnitte prägen den Fingerabdruck", () => {
   const all = loadCases(sourceCards);
   const groups = (split: string) => new Set(all.filter((entry) => entry.split === split && sourceCards.judged(entry.request).some((c) => c.id.startsWith("Q7:"))).map((entry) => entry.group));
@@ -591,6 +601,8 @@ test("Quiz: Auswahl über die ganze Quelle mit echter Antwortprüfung, jede Frag
     assert.deepEqual([...new Set(tools)], ["record_learning_items", "select_learning_items", "create_source_cards"]);
     assert.equal(quiz.automatic.Anzahl(request, output), true);
     assert.equal(quiz.automatic.Optionen(request, output), true);
+    assert.equal(quiz.automatic.Q1(request, output), true);
+    assert.equal(quiz.automatic.Q1(request, { ...output as object, failed: 1 }), false);
     assert.equal(quiz.items!(request, output).filter((entry) => entry.criteria.some((c) => c.id === "Q5")).length, count);
     (output as { cards: unknown[] }).cards.pop();
     assert.equal(quiz.automatic.Anzahl(request, output), false);
