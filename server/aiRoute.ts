@@ -225,7 +225,7 @@ interface AiRoute<Input, Result extends { model: string }> {
   event: AiRouteLogEntry["event"];
   maxBytes: number;
   deadlineMs: number;
-  promptVersion: string;
+  promptVersion: string | ((input: Input) => string);
   texts: AiRouteTexts;
   parse(body: unknown): Input;
   buildPayload(input: Input): unknown;
@@ -274,7 +274,7 @@ export function createAiRoute<Input, Result extends { model: string }>(route: Ai
         billing = readBilling(payload);
         const result = route.extract(payload, input);
         log({ event: route.event, outcome: "ok", status: 200, latencyMs: Date.now() - startedAt, ...billing, model: result.model });
-        json(res, 200, result, { "X-CoRe-Prompt-Version": route.promptVersion });
+        json(res, 200, result, { "X-CoRe-Prompt-Version": typeof route.promptVersion === "function" ? route.promptVersion(input) : route.promptVersion });
       } catch (caught) {
         const error = toHttpError(caught, billing !== null);
         if (billing) log({ event: route.event, outcome: error.code, status: error.statusCode, latencyMs: Date.now() - startedAt, ...billing });

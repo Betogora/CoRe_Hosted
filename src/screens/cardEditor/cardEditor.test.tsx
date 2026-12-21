@@ -3,7 +3,7 @@ import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { CardEditorServices } from "../../appScreenProps.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, createManualNoteContent, createNote, editVariantText, noteEditorValue, planNoteContentChange, validateNoteEditorValue } from "../../coreModel.ts";
-import { AI_CARD_VARIANT_PROMPT_VERSION } from "../../aiCardVariantContract.ts";
+import { AI_CARD_VARIANT_PROMPT_VERSIONS } from "../../aiCardVariantContract.ts";
 import { cardEditorTitle, draftChangeSummary, variantStateMarks } from "./cardEditorModel.ts";
 import { draftBaseGraph } from "./CardEditorContentTab.tsx";
 import { CardEditorStudyTab } from "./CardEditorStudyTab.tsx";
@@ -130,7 +130,7 @@ test("the footer names the effect of saving and the title is the plain question"
 
 test("a refused card names why and offers to try again; a refusal of older content does not show", () => {
   const card = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0];
-  const refusal = { state: "not_rephrasable" as const, failures: 0, promptVersion: AI_CARD_VARIANT_PROMPT_VERSION, contentRevision: 1, updatedAt: NOW };
+  const refusal = { state: "not_rephrasable" as const, failures: 0, promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, contentRevision: 1, updatedAt: NOW };
   const refused = renderVariants({ ...card, variantRefusal: refusal });
   assert.match(refused, /data-testid="variant-refusal"[^>]*>Die KI hält diese Karte für nicht umformulierbar.</);
   assert.match(refused, />Erneut versuchen</);

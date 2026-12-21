@@ -3,7 +3,7 @@ import { postAiRoute } from "./aiRouteRequest.ts";
 import {
   AI_CARD_VARIANT_DEADLINE_MS,
   AI_CARD_VARIANT_ENDPOINT,
-  AI_CARD_VARIANT_PROMPT_VERSION,
+  AI_CARD_VARIANT_PROMPT_VERSIONS,
   AI_CARD_VARIANT_REJECTION_MESSAGES,
   AiCardVariantContractError,
   aiCardVariantSourceKey,
@@ -93,7 +93,7 @@ export function createAiGeneratedVariantDraft(
       source: "openrouter",
       model: generated.model,
       privacyMode: generated.privacyMode,
-      promptVersion: AI_CARD_VARIANT_PROMPT_VERSION,
+      promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS[source.kind],
       ...(generated.variant.options ? { options: generated.variant.options.map((option) => ({ id: option.id, html: asHtml(normalizeAiCardText(option.text)) })) } : {}),
     },
   };

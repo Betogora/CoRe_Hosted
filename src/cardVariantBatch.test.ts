@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AI_CARD_VARIANT_PROMPT_VERSION, AiCardVariantContractError } from "./aiCardVariantContract.ts";
+import { AI_CARD_VARIANT_PROMPT_VERSIONS, AiCardVariantContractError } from "./aiCardVariantContract.ts";
 import { deckTreeQuery, runCardVariantBatch, summarizeCardVariantBatch, type CardVariantBatchProgress } from "./cardVariantBatch.ts";
-import { addCardVariant, createBasicNote, createCoreDeck } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, createManualNoteContent, createNote } from "./coreModel.ts";
 import type { Card, Note } from "./coreTypes.ts";
 import type { CardCatalogEntry } from "./workspaceReplica.ts";
 
@@ -10,6 +10,11 @@ type Body = { card: Card; note: Note };
 
 function basic(index: number): Body {
   const { note, cards } = createBasicNote("deck-1", `Frage ${index}`, `Antwort ${index}`);
+  return { note, card: { ...cards[0], id: `card-${index}` } };
+}
+
+function cloze(index: number): Body {
+  const { note, cards } = createNote({ deckId: "deck-1", content: createManualNoteContent({ kind: "cloze", front: `Land ${index} hat {{c1::Hauptstadt ${index}}}`, back: "" }) });
   return { note, card: { ...cards[0], id: `card-${index}` } };
 }
 
@@ -124,8 +129,8 @@ test("a card whose loaded body already has a variant is skipped even when the ca
 test("refused cards neither fill the limit nor block the next cards; only refreshing retries a refusal of an older prompt version", async () => {
   const refusal = (promptVersion: string) => ({ state: "not_rephrasable" as const, failures: 0, promptVersion, contentRevision: 1, updatedAt: "2026-11-21T10:00:00.000Z" });
   const bodies = [1, 2, 3, 4, 5].map(basic);
-  bodies[0].card = { ...bodies[0].card, variantRefusal: refusal(AI_CARD_VARIANT_PROMPT_VERSION) };
-  bodies[1].card = { ...bodies[1].card, variantRefusal: { ...refusal(AI_CARD_VARIANT_PROMPT_VERSION), state: "failing", failures: 3 } };
+  bodies[0].card = { ...bodies[0].card, variantRefusal: refusal(AI_CARD_VARIANT_PROMPT_VERSIONS.basic) };
+  bodies[1].card = { ...bodies[1].card, variantRefusal: { ...refusal(AI_CARD_VARIANT_PROMPT_VERSIONS.basic), state: "failing", failures: 3 } };
   bodies[2].card = { ...bodies[2].card, variantRefusal: refusal("card-variant-v0") };
   const run = (options: { mode?: "missing" | "refresh"; retryRefused?: boolean; limit?: number }) => {
     const generated: string[] = [];
@@ -162,7 +167,7 @@ test("refresh replaces only variants from an older prompt version and ignores th
   const outdated = basic(1);
   outdated.card = addCardVariant(addCardVariant(outdated.card, { front: "Alt A", back: "Antwort 1", meta: { promptVersion: "card-variant-v2" } }), { front: "Alt B", back: "Antwort 1", meta: { promptVersion: "card-variant-v2" } });
   const current = basic(2);
-  current.card = addCardVariant(current.card, { front: "Neu", back: "Antwort 2", meta: { promptVersion: AI_CARD_VARIANT_PROMPT_VERSION } });
+  current.card = addCardVariant(current.card, { front: "Neu", back: "Antwort 2", meta: { promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic } });
   const withoutVariant = basic(3);
   const edited = basic(4);
   edited.card = addCardVariant(edited.card, { front: "Eigene", back: "Antwort 4", meta: { promptVersion: "card-variant-v2", editedAt: "2026-10-30T12:00:00.000Z" } });
@@ -177,6 +182,20 @@ test("refresh replaces only variants from an older prompt version and ignores th
 
   assert.deepEqual(generated, ["card-1"], "eine bearbeitete Variante gilt nie als veraltet");
   assert.deepEqual(summarizeCardVariantBatch(result, "refresh"), { kind: "toast", message: "1 Variante neu generiert." });
+});
+
+test("a new prompt version of one card kind leaves the variants of the other kinds alone", async () => {
+  const withVersion = (body: Body, promptVersion: string): Body => ({ ...body, card: addCardVariant(body.card, { front: "Neu", back: "Antwort", meta: { promptVersion } }) });
+  const older = AI_CARD_VARIANT_PROMPT_VERSIONS.cloze;
+  assert.notEqual(older, AI_CARD_VARIANT_PROMPT_VERSIONS.basic);
+  const generated: string[] = [];
+  await runCardVariantBatch({
+    source: deck([withVersion(cloze(1), older), withVersion(basic(2), older)], 2, { "card-1": { hasActiveVariants: true }, "card-2": { hasActiveVariants: true } }).source,
+    settingsFor: () => coreOn,
+    mode: "refresh",
+    generate: async (id) => { generated.push(id); },
+  });
+  assert.deepEqual(generated, ["card-2"]);
 });
 
 test("die Stapelsuche trifft genau die erfassten Stapel, auch eingeschaltete unter ausgeschalteten", () => {

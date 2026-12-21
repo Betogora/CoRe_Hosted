@@ -2,7 +2,7 @@ import { activeVariantRefusal, createDefaultDeckSettings, getActiveVariants } fr
 import { stripSanitizedHtml } from "./htmlSafety.ts";
 import { chainVariants, isCardReadyForVariants, nextChainVariant, reachedVariantStage, variantGapElapsed } from "./coreVariantService/variantSelection.ts";
 import { getDurabilityDays } from "./scheduler.ts";
-import { AI_CARD_VARIANT_PROMPT_VERSION, answerListText, choiceAnswerText, clozeVariantGaps, createAiCardVariantRequest, type AiCardVariantSource } from "./aiCardVariantContract.ts";
+import { AI_CARD_VARIANT_PROMPT_VERSIONS, answerListText, choiceAnswerText, clozeVariantGaps, createAiCardVariantRequest, type AiCardVariantSource } from "./aiCardVariantContract.ts";
 import { mapClozes } from "./clozeSyntax.ts";
 import type { Card, CardVariant, Note, NoteContent, NoteField } from "./coreTypes.ts";
 
@@ -135,9 +135,15 @@ export function classifyCardEligibility(note: Pick<Note, "content">, card: Card,
   return { eligible: reasons.length === 0, reasons };
 }
 
+/** `null` for a card without a variant source. */
+export function currentVariantPromptVersion(note: Pick<Note, "content">, card: Pick<Card, "promptKey">): string | null {
+  const source = cardVariantSource(note, card);
+  return source && AI_CARD_VARIANT_PROMPT_VERSIONS[source.kind];
+}
+
 /** An active refusal of an older prompt version, which a regeneration with the current one tries again. */
-export function hasOlderVariantRefusal(note: Pick<Note, "contentRevision">, card: Pick<Card, "variantRefusal">): boolean {
-  return Boolean(activeVariantRefusal(note, card)) && card.variantRefusal!.promptVersion !== AI_CARD_VARIANT_PROMPT_VERSION;
+export function hasOlderVariantRefusal(note: Pick<Note, "content" | "contentRevision">, card: Pick<Card, "promptKey" | "variantRefusal">): boolean {
+  return Boolean(activeVariantRefusal(note, card)) && card.variantRefusal!.promptVersion !== currentVariantPromptVersion(note, card);
 }
 
 export function needsNextVariant(note: Pick<Note, "content" | "contentRevision">, card: Card, deckSettings: DeckSettingsInput = {}): boolean {
