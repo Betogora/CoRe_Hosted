@@ -4,8 +4,10 @@ import { HIT_REVIEW_KIND } from "../reviewEventKinds.ts";
 import { DEFAULT_EASY_DAYS, createEasyDaysDueCounts, shiftEasyDaysDueCounts } from "../easyDays.ts";
 import { cancelFieldTiming, startFieldTiming } from "../fieldTimings.ts";
 import { getLearningDayKey } from "../learningDay.ts";
+import { createStudyVariantQueue } from "../studyVariants.ts";
 import { variantPresentation } from "../coreVariantService.ts";
-import { resolveReviewShortcut } from "../reviewShortcuts.ts";
+import { documentTitle } from "../menuModel.ts";
+import { resolveReviewShortcut, reviewShortcutGroups } from "../reviewShortcuts.ts";
 import { createReviewResponseTimer } from "../reviewTiming.ts";
 import { formatSimulationDate, formatSimulationDuration } from "../simulationClock.ts";
 import {
@@ -20,6 +22,7 @@ import {
   reconcileDailyReviewSessionState,
   removeDailyReviewSessionItem,
   type DailyReviewSessionState,
+  type ShownReviewItem,
   type ReviewAnswerResult,
   updateDailyReviewSessionIndex,
 } from "../reviewService.ts";
@@ -27,11 +30,13 @@ import { useNoteMediaPrefetch, useNoteMediaUrls } from "../ui/cardMedia.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { DAILY_REVIEW_PROGRESS_SEGMENTS, DailyReviewProgress } from "../ui/DailyReviewProgress.tsx";
 import { PomodoroPill } from "../ui/PomodoroPill.tsx";
-import { NoteCardContent, revealLabel, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
+import { MOD_KEY, ShortcutsDialog } from "../ui/ShortcutsDialog.tsx";
+import { NoteCardContent, noteCardKey, revealLabel, useNextNoteCard, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
 import { StudySettingsOverlay } from "../ui/StudySettingsOverlay.tsx";
 import { ActionButton, CloseButton, IconButton } from "../ui/actionUi.tsx";
-import { CoreTag } from "../ui/coreUi.tsx";
+import { ActionDialog, CoreTag } from "../ui/coreUi.tsx";
 import { FlagDot } from "../ui/flagUi.tsx";
+import { FeedbackButton } from "../ui/FeedbackButton.tsx";
 import { formatLearningCardCount } from "../ui/learningStatusUi.ts";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { formatLimitSummary, formatReviewIntervalLabel, ratingButtons } from "./screenConstants.ts";
@@ -69,12 +74,13 @@ export interface StudyModeProps extends Partial<Pick<GlobalSchedulerPreferences,
   flagNames: readonly string[];
   onSetCardStudyState: (deckId: string, cardId: string, patch: CardStudyStatePatch) => { deck: Deck; note: Note } | null;
   onSetDeckReviewOrder: (deckId: string, order: import("../coreTypes.ts").NewReviewOrder) => Deck | null;
+  onGenerateStudyVariant?: Parameters<typeof createStudyVariantQueue>[0];
   onReview: (result: ReviewAnswerResult) => unknown;
   onUndoReview: (result: ReviewAnswerResult, previous: Card) => Card | null;
   onAskCardHelp: AskCardHelp;
   sessionPlan?: { progress: DailyReviewProgressSummary; initialCardCount: number };
   /** Absent where the session has no own deck, e.g. an exam unit; `reveal` opens the panel. */
-  renderSidePanel?: (reveal: () => void) => React.ReactNode;
+  renderSidePanel?: (reveal: () => void, headingSlot: HTMLElement | null) => React.ReactNode;
   bufferSize?: number;
   hasMoreCards?: boolean;
   onLoadMoreCards?: () => Promise<{
@@ -111,7 +117,9 @@ const STUDY_OPEN_COUNTS = DAILY_REVIEW_PROGRESS_SEGMENTS.filter((segment) => seg
 // Cards rendered and media loaded ahead: enough to answer quickly without holding many images.
 const PREFETCH_CARD_COUNT = 3;
 
-export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answeredToday, deckId, mediaStore, getNow, learningDayKey, dayStartHour = 0, learnAheadMinutes = 20, leechThreshold, easyDays = DEFAULT_EASY_DAYS, dueForecast = null, timeZone, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro, onPomodoroPauseChange, onExit, onReturnToLearn, onEditCard, onEditDeck, flagNames, onSetCardStudyState, onSetDeckReviewOrder, onReview, onUndoReview, onAskCardHelp, sessionPlan, renderSidePanel, bufferSize = 50, hasMoreCards = false, onLoadMoreCards }: StudyModeProps) {
+const STUDY_SHORTCUTS = reviewShortcutGroups(MOD_KEY, ratingButtons.map((button) => button.label));
+
+export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answeredToday, deckId, mediaStore, getNow, learningDayKey, dayStartHour = 0, learnAheadMinutes = 20, leechThreshold, easyDays = DEFAULT_EASY_DAYS, dueForecast = null, timeZone, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro, onPomodoroPauseChange, onExit, onReturnToLearn, onEditCard, onEditDeck, flagNames, onSetCardStudyState, onSetDeckReviewOrder, onGenerateStudyVariant, onReview, onUndoReview, onAskCardHelp, sessionPlan, renderSidePanel, bufferSize = 50, hasMoreCards = false, onLoadMoreCards }: StudyModeProps) {
   const [sessionDecks, setSessionDecks] = React.useState(decks);
   const [sessionNotes, setSessionNotes] = React.useState(() => new Map(notes.map((note) => [note.id, note])));
   /** Counts settings saved during the session, so the queue is planned again for any deck of the tree. */
@@ -130,6 +138,9 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   const [showOriginal, setShowOriginal] = React.useState(false);
   const [showSettings, setShowSettings] = React.useState(false);
   const [showAiHelp, setShowAiHelp] = React.useState(false);
+  const [showShortcuts, setShowShortcuts] = React.useState(false);
+  const [confirmSuspend, setConfirmSuspend] = React.useState(false);
+  React.useEffect(() => { document.title = documentTitle("lernen", deck.name); }, [deck.name]);
   const [showSidePanel, setShowSidePanel] = React.useState(false);
   const [sideWidth, setSideWidth] = React.useState(0);
   const sidePanelId = React.useId();
@@ -189,11 +200,15 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   const effectiveReviewSession = reviewSession ?? createDailyReviewSessionState(queue.items);
   // The card on screen until it is answered or leaves the session; loaded cards must not replace it mid-card.
   const shownKeyRef = React.useRef<string | null>(null);
+  const shownRef = React.useRef<ShownReviewItem | null>(null);
   const current = React.useMemo(
-    () => getNextDailyReviewSessionItem(sessionDecks, effectiveReviewSession, { deckId: rootDeck?.id, now: getNow(), dayStartHour, learnAheadMinutes, timeZone, easyDaysContext, sessionIndex: sessionIndexRef.current!, shownKey: shownKeyRef.current }),
+    () => getNextDailyReviewSessionItem(sessionDecks, effectiveReviewSession, { deckId: rootDeck?.id, now: getNow(), dayStartHour, learnAheadMinutes, timeZone, easyDaysContext, sessionIndex: sessionIndexRef.current!, shownKey: shownKeyRef.current, shown: shownRef.current }),
     [dayStartHour, easyDaysContext, effectiveLearningDayKey, getNow, learnAheadMinutes, sessionDecks, effectiveReviewSession, rootDeck?.id, timeZone],
   );
   shownKeyRef.current = current?.sessionInfo.key ?? null;
+  shownRef.current = current ? { key: current.sessionInfo.key, variantId: current.variantId, variants: current.card.variants } : null;
+  const variants = React.useMemo(() => onGenerateStudyVariant ? createStudyVariantQueue(onGenerateStudyVariant) : null, [deckId, onGenerateStudyVariant]);
+  React.useEffect(() => () => variants?.stop(), [variants]);
   const currentDeck = sessionDecks.find((candidate) => candidate.id === current?.deckId) ?? rootDeck;
   const completedInitialCount = effectiveReviewSession.completedInitialKeys.length;
   const repeatCount = effectiveReviewSession.repeatCount;
@@ -222,6 +237,11 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   }, [current?.sessionInfo.key, effectiveReviewSession.remainingInitialKeys, sessionDecks, sessionNotes]);
   useNoteCardPrefetch(upcomingCards);
   useNoteMediaPrefetch(upcomingCards.map(({ note }) => note.media), mediaStore);
+  // Usually the card after this one: when it comes next, rating only reveals its loaded frame.
+  const nextCard = useNextNoteCard(upcomingCards[0] ?? null);
+  const { urls: nextMediaUrls } = useNoteMediaUrls(nextCard?.note.media, mediaStore);
+  const presentedKey = presented ? noteCardKey(presented.note, presented.card) : null;
+  const nextKey = nextCard ? noteCardKey(nextCard.note, nextCard.card) : null;
 
   React.useEffect(() => {
     undoStackRef.current = [];
@@ -248,6 +268,10 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     setSessionDecks(next);
     setSettingsRevision((revision) => revision + 1);
   }, [decks]);
+
+  React.useEffect(() => {
+    variants?.prepare(sessionIndexRef.current!, effectiveReviewSession.remainingInitialKeys, shownKeyRef.current, sessionNotes, getNow(), dayStartHour, timeZone);
+  }, [variants, current?.sessionInfo.key, effectiveReviewSession.remainingInitialKeys, sessionDecks, sessionNotes, getNow, dayStartHour, timeZone]);
 
   React.useEffect(() => {
     setMoreCardsAvailable(hasMoreCards);
@@ -386,6 +410,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
       flags: rootDeck?.hitSession ? { kind: HIT_REVIEW_KIND } : undefined,
     });
     onReview(result);
+    variants?.answered(result.deck, result.updatedCard);
     const reviewedKey = current.sessionInfo?.key ?? `${current.deckId}:${current.cardId}`;
     undoStackRef.current.push({ review: { result, previous: current.card }, key: reviewedKey, session: effectiveReviewSession, progress: sessionDailyProgress });
     if (result.leechTriggered) {
@@ -419,6 +444,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     setReviewSession(last.session);
     setSessionDailyProgress(last.progress);
     shownKeyRef.current = last.key;
+    shownRef.current = null;
     setShowAnswer(false);
     setShowOriginal(false);
     if (announce) showToast("review" in last ? "Bewertung zurückgenommen." : "Aussetzen zurückgenommen.");
@@ -510,17 +536,15 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
       if (showSettings || showAiHelp || shortcutsSuspended) return;
       // Keys in the summary panel and its dialogs belong to the summary.
       if (event.target instanceof Element && event.target.closest("[data-study-side-panel], [role='dialog'], [role='alertdialog']")) return;
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && /^[1-7]$/.test(event.key) && current) {
-        event.preventDefault();
-        const flag = Number(event.key);
-        updateCurrentStudyState({ flag: current.card.ankiFlag === flag ? 0 : flag });
-        return;
-      }
       const action = resolveReviewShortcut(event, { hasCurrent: Boolean(current), showAnswer });
       if (!action) return;
 
       event.preventDefault();
-      if (action.type === "exit") {
+      if (action.type === "flag" && current) {
+        updateCurrentStudyState({ flag: current.card.ankiFlag === action.flag ? 0 : action.flag! });
+      } else if (action.type === "shortcuts") {
+        setShowShortcuts(true);
+      } else if (action.type === "exit") {
         onExit();
       } else if (action.type === "reveal") {
         revealAnswer();
@@ -574,13 +598,14 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
             <div className="core-study-header-actions">
               <PomodoroPill timer={pomodoroTimer} onPauseChange={onPomodoroPauseChange} />
               {renderSidePanel ? <CoreTooltip label="Zusammenfassung" side="bottom"><IconButton type="button" variant="ghost" className="core-study-side-toggle" onClick={() => setShowSidePanel((value) => !value)} label="Zusammenfassung" icon={FileText} aria-pressed={showSidePanel} aria-controls={sidePanelId} /></CoreTooltip> : null}
+              <FeedbackButton />
               <CoreTooltip label="Lerneinstellungen" side="bottom"><IconButton type="button" variant="ghost" onClick={() => setShowSettings((value) => !value)} label="Lerneinstellungen" icon={SlidersHorizontal} aria-haspopup="dialog" aria-expanded={showSettings} aria-controls="study-settings-overlay" /></CoreTooltip>
             </div>
           </div>
           <DailyReviewProgress progress={sessionDailyProgress} tooltipSide="bottom" />
           {simulationOffsetMinutes > 0 ? (
             <p className="core-status-warning text-center font-semibold" role="status">
-              Simulation aktiv · {formatSimulationDate(getNow())} · +{formatSimulationDuration(simulationOffsetMinutes)}
+              Simulation aktiv: {formatSimulationDate(getNow())}, +{formatSimulationDuration(simulationOffsetMinutes)}
             </p>
           ) : null}
           {studyMissingMedia.length > 0 ? <p className="core-status-warning text-center core-body" role="status">{studyMissingMedia[0].status}{studyMissingMedia.length > 1 ? ` (${studyMissingMedia.length} Medien)` : ""}</p> : null}
@@ -604,7 +629,11 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
             if (rootDeck) onEditDeck(rootDeck.id);
           }}
           onMarkedChange={(marked) => updateCurrentStudyState({ marked })}
-          onSuspendedChange={(suspended) => updateCurrentStudyState({ suspended })}
+          onSuspendedChange={(suspended) => {
+            if (!suspended) return updateCurrentStudyState({ suspended });
+            setShowSettings(false);
+            setConfirmSuspend(true);
+          }}
           onFlagChange={(flag) => updateCurrentStudyState({ flag })}
           onReviewOrderChange={updateReviewOrder}
           onStartPomodoro={onStartPomodoro}
@@ -625,10 +654,11 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                   ) : null}
                   <div ref={cardContentRef} tabIndex={-1} role="group" aria-label={showAnswer ? "Antwort" : "Frage"} className="min-w-0 scroll-mb-28 scroll-mt-40 outline-none" data-testid="study-card-content">
                     {presented ? (
-                      <NoteCardContent note={presented.note} card={presented.card} mediaUrls={studyMediaUrls} revealed={showAnswer} onReveal={revealAnswer} />
+                      <NoteCardContent key={presentedKey} note={presented.note} card={presented.card} mediaUrls={studyMediaUrls} revealed={showAnswer} onReveal={revealAnswer} />
                     ) : (
                       <p className="core-body text-core-muted" role="status">Karteninhalt wird geladen …</p>
                     )}
+                    {nextCard && nextKey !== presentedKey ? <NoteCardContent key={nextKey} note={nextCard.note} card={nextCard.card} mediaUrls={nextMediaUrls} revealed={false} onReveal={revealAnswer} concealed /> : null}
                   </div>
                   {showAnswer ? (
                     isCurrentVariant && currentNote ? (
@@ -696,7 +726,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                 <CheckCircle2 size={28} className="mx-auto text-core-success" aria-hidden="true" />
                 <h1 ref={completionHeadingRef} tabIndex={-1} className="mt-3 core-heading-2 text-core-text outline-none">Sitzung abgeschlossen</h1>
                 <p className="mt-2 core-body text-core-secondary">
-                  {completedInitialCount} {completedInitialCount === 1 ? "Karte" : "Karten"} · {repeatCount} {repeatCount === 1 ? "Wiederholung" : "Wiederholungen"}
+                  {completedInitialCount} {completedInitialCount === 1 ? "Karte" : "Karten"}, {repeatCount} {repeatCount === 1 ? "Wiederholung" : "Wiederholungen"}
                 </p>
                 {queue.limitSummary.reached ? <p className="mt-4 core-status-warning" role="status">{limitSummaryText}</p> : null}
                 <button type="button" onClick={onReturnToLearn} className="mt-6 core-action-primary">
@@ -740,6 +770,23 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
         {showAnswer && helpCard ? <StudyAiHelp card={helpCard} onAsk={onAskCardHelp} open={showAiHelp} onOpenChange={setShowAiHelp} returnFocusRef={cardContentRef} /> : null}
       </div>
     </main>
-    {renderSidePanel ? <StudySidePanel id={sidePanelId} open={showSidePanel} onClose={closeSidePanel} renderContent={() => renderSidePanel(revealSidePanel)} onWidthChange={setSideWidth} /> : null}</>
+    <ActionDialog
+      open={confirmSuspend}
+      title="Karte aussetzen?"
+      description="Die Karte kommt nicht mehr in Lernsitzungen, bis du sie reaktivierst. Ihr Lernstand bleibt erhalten."
+      cancelLabel="Abbrechen"
+      confirmLabel="Aussetzen"
+      onCancel={() => setConfirmSuspend(false)}
+      onConfirm={() => {
+        setConfirmSuspend(false);
+        updateCurrentStudyState({ suspended: true });
+      }}
+      restoreFocus={(reason) => {
+        if (reason === "cancel") setShowSettings(true);
+        else cardContentRef.current?.focus({ preventScroll: true });
+      }}
+    />
+    <ShortcutsDialog open={showShortcuts} groups={STUDY_SHORTCUTS} onClose={() => setShowShortcuts(false)} restoreFocus={() => cardContentRef.current?.focus({ preventScroll: true })} />
+    {renderSidePanel ? <StudySidePanel id={sidePanelId} open={showSidePanel} onClose={closeSidePanel} renderContent={(headingSlot) => renderSidePanel(revealSidePanel, headingSlot)} onWidthChange={setSideWidth} /> : null}</>
   );
 }

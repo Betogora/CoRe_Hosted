@@ -5,16 +5,16 @@ import { parseArgs } from "node:util";
 import { SPLITS, outputRoot, assignSplits, type DraftCase, type EvalCase, type Split, corpusCasesFile, handCasesFile, loadCases, readCases, readJson, sampleCorpus, seededRandom, writeJson } from "./cases.ts";
 import { boardDecisions, boardDirectory, boardRunKey, parseBoardResult, renderBoardPage, renderBoardReport, type Board } from "./board.ts";
 import { definitionFor, judgeItemsFor, type EvalDefinition } from "./definitions.ts";
-import { generate, payloadBuilder, payloadFingerprint, readAnswers, readMeta, runDirectory, type Candidate } from "./generate.ts";
-import { JUDGE_INSTRUCTIONS_FILE, answerRef, referenceRef, borderlineCases, buildJudgeTable, labelRef, readLabels, readVerdicts, type JudgeBlock, type JudgeCache, type JudgeItem, type JudgeKey, type VerdictReading } from "./judge.ts";
+import { generate, payloadBuilder, payloadFingerprint, readAnswers, readMeta, runDirectory, verifyPipeline, type Candidate } from "./generate.ts";
+import { JUDGE_INSTRUCTIONS_FILE, answerRef, referenceRef, borderlineCases, buildJudgeTable, judgeControl, labelRef, readLabels, readVerdicts, type JudgeBlock, type JudgeCache, type JudgeItem, type JudgeKey, type VerdictReading } from "./judge.ts";
 import { LEDGER_FILE, REQUEST_TYPES, bestRun, confirmationState, parseLedger, readLedger, resultsFile, type EvalLedger, type EvalRun } from "./ledger.ts";
-import { agreement, compare, coverageGains, decide, evaluateAnswers, ledgerRun, renderBorderline, renderReport, summarize, type AnswerResult } from "./score.ts";
+import { agreement, compare, coverageGains, decide, decideModel, evaluateAnswers, ledgerRun, renderBorderline, renderReport, summarize, type AnswerResult } from "./score.ts";
 
 const USAGE = `npm run ai-eval -- <befehl> <anfragetyp> [optionen]
 
   cases <typ> [--corpus <n>] [--seed <n>]       Aufteilung festschreiben, optional n Korpusfälle ziehen
   generate <typ> --run <name> [--split dev|train|holdout|all] [--repetitions <n>] [--budget <usd>] [--concurrency <n>] [--candidate <name>] [--dry]
-  table <typ> --run <name>                      Richterblöcke des Laufs schreiben
+  table <typ> --run <name> --judge <modell>     Richterblöcke des Laufs schreiben
   more <typ> --run <name> [--budget <usd>]         kippende Fälle für Kandidat und Bestand zweimal nachmessen
   score <typ> --run <name> --judge <modell> [--baseline] [--simplify] [--target <kriterien,kategorien>] [--coverage <kriterium>] [--confirm] [--change "<satz>"] [--reason "<zwei sätze>"] [--record]
   calibration-table <typ>                       Richterblöcke aus den Handurteilen schreiben
@@ -200,8 +200,9 @@ async function main(argv: string[]) {
     const cases = new Map(loadCases(definition).map((entry) => [entry.id, entry]));
     const items = (file: "answers.jsonl" | "reference.jsonl", refFor: typeof answerRef): JudgeItem[] => readAnswers(directory, file).filter((row) => row.outcome === "answer" && !cases.get(row.caseId)!.refuse).flatMap((row) => judgeItemsFor(definition, refFor(row.caseId, row.repetition), cases.get(row.caseId)!.request, row.output, cases.get(row.caseId)!.reference));
     const controls: JudgeItem[] = readLabels(definition).filter((label) => label.control).flatMap((label) => judgeItemsFor(definition, labelRef(label.id), label.request, label.output));
+    controls.push(judgeControl(definition, [...cases.values()][0].request, type.critical[0]));
     const cache = readCache(id);
-    const { blocks, key } = buildJudgeTable(definition, [...items("answers.jsonl", answerRef), ...items("reference.jsonl", referenceRef), ...controls], random, { instructions: instructions(), requests: [...cases.values()].map((entry) => entry.request), references: [...cases.values()].map((entry) => entry.reference ?? []), cache });
+    const { blocks, key } = buildJudgeTable(definition, [...items("answers.jsonl", answerRef), ...items("reference.jsonl", referenceRef), ...controls], random, { instructions: instructions(), model: requireJudge(values.judge), requests: [...cases.values()].map((entry) => entry.request), references: [...cases.values()].map((entry) => entry.reference ?? []), cache });
     writeTable(directory, blocks, key, cache);
     return;
   }
@@ -214,6 +215,10 @@ async function main(argv: string[]) {
     const cache = readCache(id);
     const judged = meta.dry ? null : verdictsIn(directory, cache);
     const judgeModel = meta.dry ? "nachgebildet" : requireJudge(values.judge);
+    if (judged && judged.key.model !== judgeModel) throw new Error("Richtermodell weicht von der Tabelle ab.");
+    if (judged && judged.reading.verdicts.get(labelRef("zeitangabe"))?.[type.critical[0]] !== false) {
+      throw new Error("Die verfälschte Zeitangabe wurde nicht erkannt. Richterauftrag oder Urteile prüfen.");
+    }
     const caseById = new Map(cases.map((entry) => [entry.id, entry]));
     const verdicts = judged?.reading.verdicts ?? new Map((["answers.jsonl", "reference.jsonl"] as const).flatMap((file) => readAnswers(directory, file).filter((row) => row.outcome === "answer" && caseById.has(row.caseId))
       .flatMap((row) => judgeItemsFor(definition, (file === "answers.jsonl" ? answerRef : referenceRef)(row.caseId, row.repetition), caseById.get(row.caseId)!.request, row.output))
@@ -243,6 +248,7 @@ async function main(argv: string[]) {
     let remeasuredCost = 0;
     let decision: EvalRun["decision"] | null = holdout ? "holdout" : decides ? "baseline" : null;
     let failed: string[] = [];
+    let noninferior = false;
     if (reference) {
       const file = resultsFile(id, reference.run);
       if (!existsSync(file)) throw new Error(`${file} fehlt. Ohne die Ergebnisse des Bestands gibt es keinen gepaarten Vergleich.`);
@@ -252,10 +258,19 @@ async function main(argv: string[]) {
       if (extra(readAnswers(directory), meta.repetitions) !== extra(remeasured, 0)) throw new Error("Die Nachmessung ist unvollständig: Kandidat und Bestand haben nicht dieselben Zusatzantworten. „more“ erneut ausführen.");
       remeasuredCost = remeasured.reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0);
       const before = [...readJson(file) as AnswerResult[], ...evaluateAnswers(definition, cases.filter((entry) => remeasured.some((row) => row.caseId === entry.id)), 0, remeasured, verdicts, { refFor: referenceRef, unsure })];
-      comparison = compare(results, before, random, target, type.critical);
-      const coverage = values.coverage ? coverageGains(results, before, values.coverage) : null;
+      const affected = new Set(meta.coverageCases);
+      const measured = (row: AnswerResult) => !values.coverage || affected.has(row.caseId);
+      if (values.coverage && (values.coverage !== "Q7" || !affected.size)) throw new Error("Keine vorab festgelegten Fälle für --coverage Q7.");
+      const unchanged = values.coverage && results.some((row) => !measured(row))
+        ? compare(results.filter((row) => !measured(row)), before.filter((row) => !measured(row)), seededRandom(SEED), [], type.critical)
+        : null;
+      if (unchanged) console.log(`Unveränderte Fälle: ${unchanged.cases} Fälle, schlechter in ${Math.round(unchanged.worse * 100)} % der Stichproben`);
+      comparison = compare(results.filter(measured), before.filter(measured), random, target, type.critical);
+      const coverage = values.coverage ? coverageGains(results.filter(measured), before.filter(measured), values.coverage, affected) : null;
       if (coverage) console.log(`${coverage.id} je Gruppe: ${coverage.gains.map(({ group, gain }) => `${group} ${gain >= 0 ? "+" : ""}${Math.round(gain * 100)} Pkt.`).join(", ") || "keine Gruppe"}`);
-      ({ decision, failed } = decide(comparison, values.simplify, coverage));
+      if (meta.model !== reference.model && (target.length || coverage || values.simplify)) throw new Error("Modellwechsel getrennt von Prompt und Abdeckung messen.");
+      if (meta.model !== reference.model) ({ decision, failed, noninferior } = decideModel(type, comparison, summary, summarize(before, seededRandom(SEED), type.critical)));
+      else ({ decision, failed } = decide(comparison, values.simplify, coverage, unchanged));
       if (decision === "accepted" && !confirm && state.pending) decision = "provisional";
     }
     const report = renderReport({ type, run: name, meta, summary, comparison, decision, failed, controls, judge: judged ? judge : null });
@@ -273,10 +288,13 @@ async function main(argv: string[]) {
     if (!values.change && !confirm && decision !== "baseline" && decision !== "holdout") throw new Error("--change \"<die eine Änderung in einem Satz>\" fehlt.");
     if (!values.reason && !confirm && (decision === "accepted" || decision === "provisional")) throw new Error("--reason \"<zwei Sätze aus den geänderten Trainingsantworten: Fehlerbild behoben, nichts Neues kaputt>\" fehlt.");
     if (decision === "provisional" && state.pending >= PROVISIONAL_LIMIT) throw new Error(`Schon ${state.pending} vorläufige Schritte offen. Erst die Sammelprüfung (--confirm) auswerten.`);
-    if (decision !== "rejected") checkCodeBuildsRun(definition, cases, meta.fingerprint, meta.candidate);
+    if (decision !== "rejected") {
+      checkCodeBuildsRun(definition, cases, meta.fingerprint, meta.candidate);
+      if (definition.run) await verifyPipeline(definition, cases, readAnswers(directory));
+    }
     if (existsSync(resultsFile(id, name))) throw new Error(`${resultsFile(id, name)} gibt es schon. Ein Lauf kommt nur einmal ins Ledger.`);
     const change = values.change ?? (confirm ? `Sammelprüfung von ${state.pending} vorläufigen Schritten` : decision === "holdout" ? "Rückhalt" : "Baseline");
-    const next = parseLedger({ ...ledger, runs: [...ledger.runs, ledgerRun({ type, run: name, meta, summary: { ...summary, costTotalUsd: summary.costTotalUsd + remeasuredCost }, decision, change, comparison, judge, promptVersion: decision === "rejected" && !confirm ? meta.promptVersion : type.promptVersion, reason: values.reason, confirmation: confirm })] });
+    const next = parseLedger({ ...ledger, runs: [...ledger.runs, ledgerRun({ type, run: name, meta, summary: { ...summary, costTotalUsd: summary.costTotalUsd + remeasuredCost }, decision, change, comparison, judge, promptVersion: decision === "rejected" && !confirm ? meta.promptVersion : type.promptVersion, reason: values.reason, confirmation: confirm, noninferior })] });
     writeJson(resultsFile(id, name), results);
     saveLedger(next);
     console.log(`Im Ledger eingetragen: ${decision}. Danach „npm run docs:build“.`);

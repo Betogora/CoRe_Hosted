@@ -447,7 +447,7 @@ export function ManualCreationPanel({
         ? progress.completed / progress.total
         : 0;
     const byteLabel = progress.totalBytes > 0
-      ? ` · ${formatBytes(progress.processedBytes)} von ${formatBytes(progress.totalBytes)}`
+      ? `, ${formatBytes(progress.processedBytes)} von ${formatBytes(progress.totalBytes)}`
       : "";
     setSaveProgress((current) => ({
       label: progress.currentName ? `${progress.currentName} wird hochgeladen${byteLabel}` : "Bilder werden hochgeladen",
@@ -824,7 +824,7 @@ export function ManualCreationPanel({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={saveProgress.percent}
-          aria-valuetext={`${saveProgress.label} · ${saveProgress.percent} Prozent`}
+          aria-valuetext={`${saveProgress.label}, ${saveProgress.percent} Prozent`}
           aria-live="polite"
           tabIndex={-1}
         >

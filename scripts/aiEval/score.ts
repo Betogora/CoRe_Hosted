@@ -56,7 +56,9 @@ export function evaluateAnswers(definition: EvalDefinition, cases: readonly Eval
     const automaticMain = Object.entries(passed).every(([id, ok]) => ok || !isMain(id));
     if (definition.items && !itemMains.length && !undecided) itemMains = [0];
     const main = !valid || !automaticMain ? 0 : itemMains.length ? round(mean(itemMains)) : undecided ? null : 1;
-    const metrics = judging && definition.metrics ? { metrics: definition.metrics(entry.request, row.output) } : {};
+    const measured = judging && definition.metrics ? definition.metrics(entry.request, row.output) : {};
+    if (row.providerMs !== undefined) measured.provider_ms = row.providerMs;
+    const metrics = Object.keys(measured).length ? { metrics: measured } : {};
     return { caseId: entry.id, group: entry.group ?? entry.id, repetition, category: entry.category, trap: Boolean(entry.trap), outcome: row.outcome, criteria, main, ...metrics, costUsd: row.costUsd, latencyMs: row.latencyMs, totalTokens: row.totalTokens, model: row.model };
   }));
 }
@@ -84,7 +86,7 @@ function bootstrap(scores: readonly CaseScore[], random: () => number) {
   for (const { group, score } of scores) byGroup.set(group, [...(byGroup.get(group) ?? []), score]);
   const groups = [...byGroup.values()];
   const means = Array.from({ length: RESAMPLES }, () => mean(Array.from({ length: groups.length }, () => groups[Math.floor(random() * groups.length)]).flat()));
-  return { low: quantile(means, 0.025), high: quantile(means, 0.975), above: means.filter((value) => value > 0).length / RESAMPLES, below: means.filter((value) => value < 0).length / RESAMPLES };
+  return { low: quantile(means, 0.025), high: quantile(means, 0.975), noninferior: means.filter((value) => value >= -0.02 - Number.EPSILON).length / RESAMPLES, above: means.filter((value) => value > 0).length / RESAMPLES, below: means.filter((value) => value < 0).length / RESAMPLES };
 }
 
 function pairs(candidate: readonly AnswerResult[], reference: readonly AnswerResult[], value?: (result: AnswerResult) => number | null | undefined): CaseScore[] {
@@ -106,12 +108,15 @@ export type Summary = ReturnType<typeof summarize>;
 
 /** Eine Falle zählt als Fehler, wenn eines der kritischen Kriterien `critical` durchfällt. */
 export function summarize(results: readonly AnswerResult[], random: () => number, critical: readonly string[] = []) {
-  const traps = results.filter((result) => result.trap);
+  const traps = results.filter((result) => result.trap && critical.some((id) => id in result.criteria));
+  const instructionTraps = traps.filter((result) => "H6" in result.criteria);
   const scored = caseScores(results);
   const scores = scored.map(({ score }) => score);
   const counts = new Map<string, number>();
   for (const result of results) counts.set(result.caseId, (counts.get(result.caseId) ?? 0) + 1);
   const costs = results.flatMap((result) => result.costUsd === null ? [] : [result.costUsd]);
+  const successes = results.filter((result) => result.outcome === "answer" && (result.metrics?.abschnitte_gescheitert ?? 0) === 0 && result.metrics?.anzahl_korrekt !== 0).length;
+  const costTotalUsd = costs.reduce((sum, value) => sum + value, 0);
   const latencies = results.map((result) => result.latencyMs);
   const interval = bootstrap(scored, random);
   return {
@@ -122,6 +127,7 @@ export function summarize(results: readonly AnswerResult[], random: () => number
     high: round(interval.high),
     criteria: criteriaShares(results),
     metrics: metricMeans(results),
+    instructionTraps: { answers: instructionTraps.length, errors: instructionTraps.filter((result) => result.criteria.H6 < 1).length },
     traps: { answers: traps.length, errors: traps.filter((result) => critical.some((id) => id in result.criteria && result.criteria[id] < 1)).length },
     outcomes: Object.fromEntries((["answer", "refused", "rejected", "timeout"] as const).map((outcome) => [outcome, results.filter((result) => result.outcome === outcome).length])) as Record<Outcome, number>,
     categories: [...new Set(results.map((result) => result.category))].sort().map((category) => {
@@ -129,7 +135,8 @@ export function summarize(results: readonly AnswerResult[], random: () => number
       return { category, answers: members.length, main: round(mean(members.flatMap((result) => result.main === null ? [] : [result.main]))), criteria: criteriaShares(members), metrics: metricMeans(members) };
     }),
     costUsd: mean(costs),
-    costTotalUsd: costs.reduce((sum, value) => sum + value, 0),
+    costTotalUsd,
+    costPerSuccessUsd: successes && costs.length === results.length ? costTotalUsd / successes : null,
     latencyP50Ms: quantile(latencies, 0.5),
     latencyP90Ms: quantile(latencies, 0.9),
     tokens: Math.round(mean(results.flatMap((result) => result.totalTokens === null ? [] : [result.totalTokens]))),
@@ -153,12 +160,12 @@ function targetCases(results: readonly AnswerResult[], target: readonly string[]
 export function compare(candidate: readonly AnswerResult[], reference: readonly AnswerResult[], random: () => number, target: readonly string[] = [], critical: readonly string[] = []) {
   const paired = pairs(candidate, reference);
   if (!paired.length) throw new Error("Kandidat und Bestand haben keinen gemeinsamen Fall.");
-  const { low, high, above, below } = bootstrap(paired, random);
+  const { low, high, above, below, noninferior } = bootstrap(paired, random);
   const tally = (members: readonly CaseScore[]) => ({ cases: members.length, gained: members.filter(({ score }) => score > 0).length, lost: members.filter(({ score }) => score < 0).length });
   const aimed = targetCases([...candidate, ...reference], target);
   if (target.length && (!paired.some(({ caseId }) => aimed.has(caseId)) || paired.every(({ caseId }) => aimed.has(caseId)))) throw new Error(`Das Fehlerbild ${target.join(", ")} trifft keinen oder jeden Fall; enger fassen, etwa mit einer Kategorie oder einem Modus-Kriterium.`);
   return {
-    delta: round(mean(paired.map(({ score }) => score))), noise: round((high - low) / 2), better: round(above), worse: round(below), ...tally(paired),
+    delta: round(mean(paired.map(({ score }) => score))), noninferior, noise: round((high - low) / 2), better: round(above), worse: round(below), ...tally(paired),
     critical: Object.fromEntries(critical.flatMap((id) => {
       const criterion = pairs(candidate, reference, (result) => result.criteria[id]);
       return criterion.length ? [[id, round(bootstrap(criterion, random).below)]] : [];
@@ -175,7 +182,13 @@ const COVERAGE_GAIN = 0.15;
 type Coverage = { id: string; gains: { group: string; gain: number }[] };
 
 /** Je Gruppe, die das Kriterium `id` auf beiden Seiten hat: mittlerer Anteil des Kandidaten minus Bestand. */
-export function coverageGains(candidate: readonly AnswerResult[], reference: readonly AnswerResult[], id: string): Coverage {
+export function coverageGains(candidate: readonly AnswerResult[], reference: readonly AnswerResult[], id: string, affected?: ReadonlySet<string>): Coverage {
+  for (const side of [candidate, reference]) {
+    const scored = new Set(side.filter((result) => id in result.criteria).map((result) => result.caseId));
+    for (const caseId of affected ?? []) {
+      if (!scored.has(caseId)) throw new Error(`${id} für ${caseId} nicht beidseitig belegt.`);
+    }
+  }
   const byGroup = (results: readonly AnswerResult[]) => {
     const groups = new Map<string, number[]>();
     for (const result of results) if (id in result.criteria) groups.set(result.group ?? result.caseId, [...groups.get(result.group ?? result.caseId) ?? [], result.criteria[id]]);
@@ -189,12 +202,14 @@ export function coverageGains(candidate: readonly AnswerResult[], reference: rea
  * `failed` nennt die verletzten Bedingungen; leer heißt übernommen oder vorläufig übernommen.
  * Mit `coverage` gilt die Kürzungsregel für den Hauptwert, und das Kriterium muss in jeder Gruppe, die es trägt, um 15 Punkte steigen.
  */
-export function decide(comparison: ReturnType<typeof compare>, simplify = false, coverage: Coverage | null = null) {
+export function decide(comparison: ReturnType<typeof compare>, simplify = false, coverage: Coverage | null = null, unchanged: ReturnType<typeof compare> | null = null) {
   const lenient = simplify || Boolean(coverage);
   const failed = [
     ...(lenient ? comparison.worse < DECISIVE_SHARE : comparison.better >= DECISIVE_SHARE) ? [] : [lenient ? "schlechter in mindestens 90 % der Stichproben" : NOT_BETTER],
     ...Object.entries(comparison.critical).filter(([, worse]) => worse >= DECISIVE_SHARE).map(([id]) => `kritisches Kriterium ${id} schlechter in mindestens 90 % der Stichproben`),
     ...coverage && (!coverage.gains.length || coverage.gains.some(({ gain }) => gain < COVERAGE_GAIN)) ? [`${coverage.id} steigt nicht in jeder Gruppe um mindestens 15 Punkte`] : [],
+    ...unchanged && unchanged.worse >= DECISIVE_SHARE ? ["unveränderte Fälle schlechter in mindestens 90 % der Stichproben"] : [],
+    ...Object.entries(unchanged?.critical ?? {}).filter(([, worse]) => worse >= DECISIVE_SHARE).map(([id]) => `kritisches Kriterium ${id} in unveränderten Fällen schlechter`),
   ];
   const targeted = comparison.targeted;
   if (targeted && failed.length === 1 && failed[0] === NOT_BETTER) {
@@ -204,6 +219,42 @@ export function decide(comparison: ReturnType<typeof compare>, simplify = false,
     return { decision: "rejected" as const, failed: [...failed, ...aimedMet ? [] : ["Fehlerbild nicht um zwei Fälle besser"], ...restMet ? [] : ["übrige Fälle um mehr als einen schlechter"]] };
   }
   return { decision: failed.length ? "rejected" as const : "accepted" as const, failed };
+}
+
+/** Die Mindestwerte aus „Ziele und Grenzen“ in docs/ai-eval.md, die ein Lauf verfehlt. */
+function missedMinimums(type: RequestType, summary: Summary) {
+  const { criteria } = summary;
+  const traps = type.id === "card-help" ? summary.instructionTraps : summary.traps;
+  return [
+    ...(type.id.startsWith("card-variant") || type.id === "card-help") && (traps.answers < 40 || traps.errors) ? ["Fallen nicht fehlerfrei belegt"] : [],
+    ...type.id === "card-help" && !(criteria.H2 >= 0.98) ? ["H2 unter 98 %"] : [],
+    ...type.id === "learning-summary" ? ([["Z6", 0.98], ["Z2", 0.9], ["Z8", 0.8], ["Z9", 1]] as const).filter(([id, minimum]) => !(criteria[id] >= minimum)).map(([id]) => `${id} unter Mindestwert`) : [],
+    ...(type.id === "source-cards" || type.id === "quiz") && !(criteria.Q2 >= 0.98) ? ["Q2 unter 98 %"] : [],
+    ...type.id === "source-cards" && !((summary.categories.find((row) => row.category === "standard")?.criteria.Q6 ?? 0) >= 0.8) ? ["Q6 bei Normal unter 80 %"] : [],
+    ...type.id === "quiz" && criteria.Q5 !== 1 ? ["Q5 nicht fehlerfrei"] : [],
+    ...type.id === "quiz" && summary.metrics.anzahl_korrekt !== 1 ? ["Anzahl nicht immer erreicht"] : [],
+  ];
+}
+
+/** Ein Mindestwert, den schon der Bestand verfehlt, hält einen gleichwertigen, effizienteren Wechsel nicht auf. */
+export function decideModel(type: RequestType, comparison: ReturnType<typeof compare>, current: Summary, reference: Summary) {
+  const better = decide(comparison);
+  if (better.decision === "accepted") return { ...better, noninferior: false };
+  const { costPerSuccessUsd: cost, latencyP90Ms: latency } = current;
+  const prior = reference.costPerSuccessUsd;
+  const efficient = cost != null && prior != null && prior > 0 && reference.latencyP90Ms > 0
+    && ((cost <= prior * 0.75 && latency <= reference.latencyP90Ms * 1.1)
+      || (latency <= reference.latencyP90Ms * 0.75 && cost <= prior * 1.1));
+  const fail = [
+    ...(comparison.noninferior < DECISIVE_SHARE || comparison.cases !== reference.cases || current.cases !== reference.cases
+      ? ["Nichtunterlegenheit nicht belegt"] : []),
+    ...(!efficient ? ["Effizienzgewinn nicht belegt"] : []),
+    ...type.critical.filter((id) => !(id in comparison.critical) || comparison.critical[id] >= DECISIVE_SHARE)
+      .map((id) => `Kritisches Kriterium ${id} schlechter oder unbelegt`),
+  ];
+  const held = missedMinimums(type, reference);
+  fail.push(...missedMinimums(type, current).filter((missed) => !held.includes(missed)));
+  return { decision: fail.length ? "rejected" as const : "accepted" as const, failed: fail, noninferior: fail.length === 0 };
 }
 
 export function agreement(type: RequestType, labels: readonly Label[], verdicts: Verdicts) {
@@ -230,15 +281,17 @@ export function agreement(type: RequestType, labels: readonly Label[], verdicts:
 }
 
 /** `promptVersion` ist bei Baseline, Übernahme und Rückhalt die Version im Code, sonst die beim Erzeugen. */
-export function ledgerRun({ type, run, meta, summary, decision, change, comparison, judge, promptVersion, reason, confirmation = false }: { type: RequestType; run: string; meta: RunMeta; summary: Summary; decision: EvalRun["decision"]; change: string; comparison: ReturnType<typeof compare> | null; judge: EvalRun["judge"]; promptVersion: string; reason?: string; confirmation?: boolean }): EvalRun {
+/** `noninferior`: Der Lauf wurde als Modellwechsel über Nichtunterlegenheit übernommen, nicht weil er besser ist. */
+export function ledgerRun({ type, run, meta, summary, decision, change, comparison, judge, promptVersion, reason, confirmation = false, noninferior = false }: { type: RequestType; run: string; meta: RunMeta; summary: Summary; decision: EvalRun["decision"]; change: string; comparison: ReturnType<typeof compare> | null; judge: EvalRun["judge"]; promptVersion: string; reason?: string; confirmation?: boolean; noninferior?: boolean }): EvalRun {
   return {
     requestType: type.id, run, date: meta.date, split: meta.split === "holdout" ? "holdout" : "dev", promptVersion, candidate: meta.candidate, fingerprint: meta.fingerprint,
     model: meta.model, reasoning: meta.reasoning, change, decision,
     cases: summary.cases, repetitions: summary.repetitions, main: summary.main, low: summary.low, high: summary.high, criteria: summary.criteria,
     outcomes: summary.outcomes, traps: summary.traps,
+    latencyP50Ms: summary.latencyP50Ms, tokens: summary.tokens, costPerSuccessUsd: summary.costPerSuccessUsd,
     costUsd: Number(summary.costUsd.toPrecision(3)), costTotalUsd: Number(summary.costTotalUsd.toPrecision(3)), latencyP90Ms: summary.latencyP90Ms, judge,
     ...(Object.keys(summary.metrics).length ? { metrics: summary.metrics } : {}),
-    ...(comparison ? { comparison: { noise: comparison.noise, better: comparison.better, gained: comparison.gained, lost: comparison.lost, ...comparison.targeted ? { target: comparison.targeted.target } : {} } } : {}),
+    ...(comparison ? { comparison: { noise: comparison.noise, better: comparison.better, gained: comparison.gained, lost: comparison.lost, ...comparison.targeted ? { target: comparison.targeted.target } : {}, ...noninferior ? { noninferior: comparison.noninferior } : {} } } : {}),
     ...(reason ? { reason } : {}),
     ...(confirmation ? { confirmation: true as const } : {}),
   };
@@ -262,12 +315,13 @@ export function renderReport({ type, run, meta, summary, comparison, decision, f
     "",
     `- Hauptwert: **${percent(summary.main)}** (${number(summary.main * summary.cases * summary.repetitions)} von ${summary.cases * summary.repetitions} Antworten richtig; 95 %-Intervall ${percent(summary.low)} bis ${percent(summary.high)})${type.target === null ? "" : `, Ziel ${percent(type.target)}`}`,
     `- Kosten: ${summary.costUsd.toPrecision(3)} USD je Antwort, ${summary.costTotalUsd.toFixed(4)} USD im Lauf; ${summary.tokens} Tokens je Antwort`,
+    `- Kosten je erfolgreichem Auftrag: ${summary.costPerSuccessUsd?.toPrecision(3) ?? "unbekannt"} USD`,
     `- Latenz: Median ${summary.latencyP50Ms} ms, p90 ${summary.latencyP90Ms} ms`,
     `- Antworten: ${summary.outcomes.answer} angenommen, ${summary.outcomes.refused} als ungeeignet abgelehnt, ${summary.outcomes.rejected} von der Route verworfen, ${summary.outcomes.timeout} Zeitüberschreitungen`,
     `- Geantwortete Modelle: ${summary.models.join(", ") || "keine"}`,
     ...(summary.traps.answers ? [`- Fallen: ${summary.traps.errors} Fehler bei kritischen Kriterien in ${summary.traps.answers} Antworten${summary.traps.errors ? "" : ` (Obergrenze 3/n = ${percent(3 / summary.traps.answers)})`}`] : []),
     ...(judge ? [`- Richter: ${judge.model}, Fingerabdruck ${judge.fingerprint}; ${judge.entries} Einträge neu bewertet, ${judge.cached} aus dem Urteilscache${noise ? `; Rauschen der Doppelurteile ${noise}` : ""}`] : []),
-    comparison ? `- Gegen den Bestand: ${comparison.delta >= 0 ? "+" : "−"}${percent(Math.abs(comparison.delta))} Punkte bei Rauschen ±${percent(comparison.noise)}, besser in ${percent(comparison.better)} der Stichproben, ${comparison.gained} Fälle gewonnen, ${comparison.lost} verloren (${comparison.cases} gemeinsame Fälle)` : `- Kein Vergleich: ${decision === "holdout" ? "Rückhalt" : decision === "baseline" ? "Baseline" : "Trainingsteil"}`,
+    comparison ? `- Gegen den Bestand: ${comparison.delta >= 0 ? "+" : "−"}${percent(Math.abs(comparison.delta))} Punkte bei Rauschen ±${percent(comparison.noise)}, besser in ${percent(comparison.better)}, höchstens zwei Punkte schlechter in ${percent(comparison.noninferior)} der Stichproben, ${comparison.gained} Fälle gewonnen, ${comparison.lost} verloren (${comparison.cases} gemeinsame Fälle)` : `- Kein Vergleich: ${decision === "holdout" ? "Rückhalt" : decision === "baseline" ? "Baseline" : "Trainingsteil"}`,
     ...(comparison?.targeted ? [`- Fehlerbild ${comparison.targeted.target.join(", ")}: ${comparison.targeted.aimed.gained} Fälle gewonnen, ${comparison.targeted.aimed.lost} verloren (${comparison.targeted.aimed.cases} Fälle); übrige: ${comparison.targeted.rest.gained} gewonnen, ${comparison.targeted.rest.lost} verloren`] : []),
     ...(decision ? [`- Entscheidung: ${decision}${failed.length ? ` (${failed.join(", ")})` : ""}`] : []),
     ...(controls ? [`- Kontrolleinträge: ${controls.entries - new Set(controls.disagreements.map((line) => line.split(" ")[0])).size} von ${controls.entries} wie das Handurteil${controls.disagreements.length ? `; Abweichungen: ${controls.disagreements.join("; ")}` : ""}`] : []),

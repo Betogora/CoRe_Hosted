@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState, type AnimationEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type AnimationEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CircleAlert, CircleCheck, Info, RotateCcw, TriangleAlert, type LucideIcon } from "lucide-react";
 import { CloseButton } from "./actionUi.tsx";
@@ -61,6 +61,19 @@ export interface ToastProps extends Omit<HTMLAttributes<HTMLDivElement>, "role">
 const toastIcons: Record<ToastTone, LucideIcon> = { success: CircleCheck, info: Info, error: CircleAlert };
 /** Pointer travel before a press becomes a swipe, so the buttons inside stay clickable. */
 const SWIPE_SLOP = 8;
+/** Characters of a name in „…“ that still fit one toast line beside `Rückgängig`. */
+const NAME_LIMIT = 36;
+
+function shortenNames(message: string) {
+  return message.replace(/„([^“]+)“/g, (quote, name: string) => {
+    if (name.length <= NAME_LIMIT) return quote;
+    const words = name.slice(0, NAME_LIMIT + 1).split(" ").slice(0, -1);
+    // Initials, bullets and dashes at the cut read as part of the ellipsis („A.…“).
+    while (words.length > 1 && words[words.length - 1].length < 3) words.pop();
+    const kept = words.join(" ").replace(/[\s,.:;•–-]+$/, "");
+    return `„${kept || name.slice(0, NAME_LIMIT)}…“`;
+  });
+}
 
 export function Toast({
   onDismiss,
@@ -150,12 +163,12 @@ export function Toast({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
       // Below the navigation head (--shell-offset is 0 while it is hidden by scrolling) and flush with its edges, so its navigation stays reachable.
-      className={`core-toast pointer-events-auto fixed right-2 top-[calc(var(--shell-offset,4.5rem)+0.5rem)] z-[95] flex !w-fit max-w-[calc(100vw-1rem)] items-start gap-2.5 rounded-panel py-1.5 pl-3.5 pr-1.5 shadow-raised max-sm:left-2 max-sm:!w-auto sm:max-w-[calc(100vw-4rem)] xl:right-[max(1rem,calc((100%-80rem)/2))] ${className}`}
+      className={`core-toast pointer-events-auto fixed right-2 top-[calc(var(--shell-offset,4.5rem)+0.5rem)] z-[95] flex !w-fit max-w-[calc(100vw-1rem)] items-start gap-2.5 rounded-panel py-1.5 pl-3.5 pr-1.5 shadow-raised max-sm:left-2 max-sm:!w-auto sm:max-w-[min(40rem,calc(100vw-4rem))] sm:items-center ${className}`}
     >
-      <Icon className="mt-[calc((var(--core-button-height)-1.125rem)/2)] shrink-0" size={18} aria-hidden="true" />
+      <Icon className="shrink-0 max-sm:mt-[calc((var(--core-button-height)-1.125rem)/2)]" size={18} aria-hidden="true" />
       {/* On a phone the action takes its own line below the message, so the message never breaks inside a word. */}
-      <div className="flex min-w-0 flex-1 items-start gap-3 max-sm:flex-wrap max-sm:gap-y-1">
-        <div className="min-w-0 flex-1 break-words py-[calc((var(--core-button-height)-var(--core-leading-body))/2)] core-body font-medium max-sm:basis-[calc(100%-3.5rem)]">{children}</div>
+      <div className="flex min-w-0 flex-1 items-start gap-3 max-sm:flex-wrap max-sm:gap-y-1 sm:items-center">
+        <div className="min-w-0 flex-1 break-words py-[calc((var(--core-button-height)-var(--core-leading-body))/2)] core-body font-medium max-sm:basis-[calc(100%-3.5rem)]">{typeof children === "string" ? shortenNames(children) : children}</div>
         {action ? (
           <button type="button" className="core-toast-action core-control-label max-sm:order-last max-sm:mb-1" onClick={() => {
             onDismiss();
@@ -188,6 +201,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((message: string, options?: ToastOptions) => {
     setToast(message ? { ...options, id: ++nextId.current, message } : null);
   }, []);
+  const undo = toast?.undo, toastId = toast?.id;
+  useEffect(() => {
+    if (!undo) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "z" || event.repeat) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && (target.isContentEditable || ["TEXTAREA", "SELECT"].includes(target.tagName) || (target instanceof HTMLInputElement && target.type !== "checkbox"))) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      // Runs after every other listener of this key, so an undo of the screen itself takes precedence.
+      window.setTimeout(() => {
+        if (event.defaultPrevented) return;
+        setToast((current) => current?.id === toastId ? null : current);
+        undo();
+      });
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [undo, toastId]);
 
   return (
     <ToastContext.Provider value={show}>

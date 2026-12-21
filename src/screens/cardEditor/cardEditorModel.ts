@@ -32,14 +32,14 @@ export function cardStateLabel(card: Card, note: Note, options: CardLabelOptions
   if (card.status === "suspended") return "ausgesetzt";
   if (card.study.reps === 0) return "neu, ohne Lernstand";
   const { nextStudyLabel } = createCardTableRow(catalogEntryFromCard(card, note), options);
-  return `${card.study.reps === 1 ? "1 Wiederholung" : `${card.study.reps} Wiederholungen`} · fällig ${nextStudyLabel}`;
+  return `${card.study.reps === 1 ? "1 Wiederholung" : `${card.study.reps} Wiederholungen`}, fällig ${nextStudyLabel}`;
 }
 
 export function cardHeaderLabel(note: Note, card: Card, count: number) {
   if (count < 2) return noteKindLabel(note);
   const label = notePromptLabel(note.content, card.promptKey);
-  const position = /^(cloze|io):\d+$/.test(card.promptKey) ? `${label} von ${count}` : `${label} · ${count} Karten aus diesem Inhalt`;
-  return `${noteKindLabel(note)} · ${position}`;
+  const position = /^(cloze|io):\d+$/.test(card.promptKey) ? `${label} von ${count}` : `${label}, ${count} Karten aus diesem Inhalt`;
+  return `${noteKindLabel(note)}: ${position}`;
 }
 
 export function cardEditorTitle(note: Note) {
@@ -66,7 +66,7 @@ export function draftChangeSummary(graph: NoteGraph, plan: NoteContentPlan) {
   if (plan.removedCards.length) parts.push(`${plan.removedCards.length === 1 ? "1 Karte entfällt" : `${plan.removedCards.length} Karten entfallen`} (${labels(plan.removedCards, graph.note.content)})`);
   const outdated = outdatedVariantCount(graph, plan);
   if (outdated) parts.push(outdated === 1 ? "1 Variante wird veraltet" : `${outdated} Varianten werden veraltet`);
-  return parts.length ? `Beim Speichern: ${parts.join(" · ")}.` : null;
+  return parts.length ? `Beim Speichern: ${parts.join(", ")}.` : null;
 }
 
 export const VARIANT_STATE_TONE = {

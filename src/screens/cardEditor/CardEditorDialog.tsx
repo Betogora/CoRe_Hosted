@@ -123,7 +123,8 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.defaultPrevented) return;
     const command = event.ctrlKey || event.metaKey;
-    if (command && event.key === "Enter") {
+    // Ctrl/Cmd+S saves like the save shortcut of other editors and never opens the browser's save dialog.
+    if (command && (event.key === "Enter" || !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s")) {
       event.preventDefault();
       const guard = draftGuardRef.current;
       if (guard && "save" in guard) void guard.save();
@@ -153,6 +154,7 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
     <DialogFrame
       open
       size="l"
+      historyEntry={false}
       testId="card-detail-dialog"
       className={cardEditorFrameClass(note.marked)}
       title={<span tabIndex={-1} className="outline-none" data-card-editor-heading>{cardEditorTitle(note)}</span>}
@@ -162,10 +164,10 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
       </>}
       leading={hits ? (
         <div className="core-card-editor-paging" data-testid="card-hit-navigation">
-          <CoreTooltip label="Vorige Karte · Alt+↑">
+          <CoreTooltip label="Vorige Karte (Alt+↑)">
             <IconButton icon={ChevronUp} label="Vorige Karte" variant="ghost" disabled={!hits.onPrevious} onClick={() => hits.onPrevious?.()} />
           </CoreTooltip>
-          <CoreTooltip label="Nächste Karte · Alt+↓">
+          <CoreTooltip label="Nächste Karte (Alt+↓)">
             <IconButton icon={ChevronDown} label="Nächste Karte" variant="ghost" disabled={!hits.onNext} onClick={() => hits.onNext?.()} />
           </CoreTooltip>
           <span className="core-card-editor-position" aria-label={`Karte ${hits.position} von ${hits.total}`}>{hits.position} / {hits.total}</span>
@@ -232,6 +234,7 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
         {panel("variants", tab === "variants" ? (
           <React.Suspense fallback={loading}>
             <CardEditorVariantsTab
+              now={props.now}
               deck={props.deck}
               note={note}
               card={card}

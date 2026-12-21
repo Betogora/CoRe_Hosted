@@ -8,7 +8,8 @@ import { DECK_TREE_VIEW_OPTIONS, DeckTree } from "../ui/DeckTree.tsx";
 import { useStoredDeckTreeSort, useStoredDeckTreeView } from "../ui/deckTreeView.ts";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { DeckSelect } from "../ui/selectUi.tsx";
-import { LearningAreaHeader } from "./LearningAreaHeader.tsx";
+import { useShellActions } from "../ui/useShellActions.ts";
+import { cardSettingsShellAction, LearningAreaHeader } from "./LearningAreaHeader.tsx";
 import type { Deck } from "../coreTypes.ts";
 import type { CreateDeckInput, DeckTreeScreenProps } from "../appScreenProps.ts";
 import type { DeckMutationResult } from "../coreWorkspace.ts";
@@ -29,6 +30,7 @@ export interface LearnScreenProps extends DeckTreeScreenProps {
   onOpenDeckContent: (deckId: string) => unknown;
   onOpenCardSettings: () => unknown;
   onMoveDeck: (deckId: string, parentDeckId: string | null) => DeckMutationResult | null;
+  onDeleteDeck: (deckId: string) => Promise<boolean>;
   collapsedDeckIds: string[];
   onSetDeckExpanded: (deckId: string, expanded: boolean) => unknown;
 }
@@ -40,7 +42,7 @@ function createDefaultDeckDraft(parentDeckId = "") {
   };
 }
 
-export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZone, onStartDeck, onPracticeDeck, onCreateDeck, focusedDeckId = null, initialParentDeckId = "", onDeckCreationHandled, onFocusDeck, onOpenCardCreation, onOpenDecks, onOpenDeckContent, onOpenCardSettings, onOpenDeckSettings, onSetDeckCoreMode, onMoveDeck, collapsedDeckIds, onSetDeckExpanded }: LearnScreenProps) {
+export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZone, onStartDeck, onPracticeDeck, onCreateDeck, focusedDeckId = null, initialParentDeckId = "", onDeckCreationHandled, onFocusDeck, onOpenCardCreation, onOpenDecks, onOpenDeckContent, onOpenCardSettings, onOpenDeckSettings, onSetDeckCoreMode, onMoveDeck, onDeleteDeck, collapsedDeckIds, onSetDeckExpanded }: LearnScreenProps) {
   const deckSummaries = useWorkspaceValue((snapshot) => snapshot.deckSummaries);
   const library = React.useMemo(() => createDeckLibraryModel(decks, { now, dayStartHour, learnAheadMinutes, timeZone, deckSummaries }), [dayStartHour, deckSummaries, decks, learnAheadMinutes, now, timeZone]);
   const [deckDraft, setDeckDraft] = React.useState(() => createDefaultDeckDraft(initialParentDeckId));
@@ -53,6 +55,11 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
   const focusedRow = library.rows.find((row) => row.id === focusedDeckId) ?? null;
   const eligibleParentDeckIds = React.useMemo(() => library.rows.map((row) => row.id), [library.rows]);
   const focusedDeckMissing = Boolean(focusedDeckId && !focusedRow);
+  const showsViewControl = !focusedDeckMissing && library.rows.length > 0;
+  const actionsInIsland = useShellActions([
+    ...(showsViewControl ? DECK_TREE_VIEW_OPTIONS.map((option) => ({ id: `deck-view-${option.value}`, label: option.label, icon: option.icon, group: "Stapelansicht", lead: true, pressed: deckView === option.value, onSelect: () => setDeckView(option.value) })) : []),
+    cardSettingsShellAction(onOpenCardSettings),
+  ]);
 
   React.useEffect(() => {
     if (!initialParentDeckId) return;
@@ -138,7 +145,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
 
   return (
     <div className="grid min-w-0 gap-6">
-      <LearningAreaHeader area="overview" onOpenCardSettings={onOpenCardSettings} viewControl={focusedDeckMissing || !library.rows.length ? undefined : <CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={deckView} onValueChange={setDeckView} />} />
+      <LearningAreaHeader area="overview" onOpenCardSettings={actionsInIsland ? undefined : onOpenCardSettings} viewControl={actionsInIsland || !showsViewControl ? undefined : <CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={deckView} onValueChange={setDeckView} />} />
 
       <DeckTree
         rows={focusedDeckMissing ? [] : library.rows}
@@ -147,6 +154,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
         contentAfterRows={deckCreateForm}
         collapsedDeckIds={collapsedDeckIds}
         onDeckExpansionChange={onSetDeckExpanded}
+        revealDeckId={focusedDeckId}
         sort={deckSort}
         onSortChange={setDeckSort}
         onActivate={(row) => onOpenDeckContent(row.id)}
@@ -155,6 +163,7 @@ export function LearnScreen({ decks, now, dayStartHour, learnAheadMinutes, timeZ
         onOpenSettings={onOpenDeckSettings}
         onSetDeckCoreMode={onSetDeckCoreMode}
         onMoveDeck={onMoveDeck}
+        onDeleteDeck={onDeleteDeck}
       />
 
       {focusedDeckMissing ? (

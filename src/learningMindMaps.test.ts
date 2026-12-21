@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { fakeLearningCloud, freshDevice as resetDevice } from "../tests/support/fakeLearningCloud.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { stableId } from "./coreModel.ts";
 import { createLearningSummary, createSummarySettings } from "./learningSummaries.ts";
 import { clearMindMap, stepMindMapSummary, copyMindMapNodes, mindMapLimitError, mindMapNeighbor, pasteMindMapNodes, addMindMapFromSummary, mindMapSummaryTree, replaceMindMapFromSummary, connectMindMapElements, addMindMapRelativeNode, createMindMapBoundary, createMindMapSummary, editMindMapNode, mindMapMembersRect, mindMapBoundaryRect, mindMapNodeColor, mindMapNodeRect, mindMapSummaryRect, moveMindMapElement, removeMindMapElement, reparentMindMapNode, resizeMindMapSummary, appendMindMap, createLearningMindMap, createMindMapNode, loadInfinityMindMap, mindMapFromSummary, mindMapNodeSource, readLearningMindMap, storeMindMapImages, loadMindMapImages, removeMindMapNode, saveLearningMindMap, toggleMindMapEdge } from "./learningMindMaps.ts";
 
@@ -484,4 +485,17 @@ test("Der zuletzt gespeicherte Stand gewinnt und meldet das Ersetzen; Bilder and
   await storeMindMapImages(account, [png(7), png(8)]);
   await loadInfinityMindMap(account, "deck", Date.now() + 25 * 60 * 60 * 1000);
   assert.deepEqual([cloud.objects.has(`${account.userId}/${shared.id}`), cloud.objects.has(`${account.userId}/${unused.id}`)], [true, false]);
+});
+
+test("Eine vor der UUID-Umstellung lokal gespeicherte Map bleibt unter der neuen Stapel-ID erhalten", async () => {
+  const account = local(), legacyDeck = `deck_${crypto.randomUUID()}`, map = createLearningMindMap(legacyDeck, "Offline-Map");
+  map.nodes.push({ ...createMindMapNode("text", { x: 0, y: 0 }), text: "Ungesendet" });
+  const db = await new Promise<IDBDatabase>((resolve) => {
+    const request = indexedDB.open(`core.learningMindMaps.v2.${account.userId}`, 1);
+    request.onupgradeneeded = () => { request.result.createObjectStore("maps", { keyPath: "deckId" }); request.result.createObjectStore("images", { keyPath: "id" }); };
+    request.onsuccess = () => resolve(request.result);
+  });
+  await new Promise((resolve) => { const transaction = db.transaction("maps", "readwrite"); transaction.objectStore("maps").put({ deckId: legacyDeck, map, revision: null, pending: true }); transaction.oncomplete = resolve; });
+  db.close();
+  assert.deepEqual(await loadInfinityMindMap(account, stableId(legacyDeck)), { map: { ...map, deckId: stableId(legacyDeck) }, unsynced: true, overwritten: false });
 });

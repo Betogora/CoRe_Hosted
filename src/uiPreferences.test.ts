@@ -53,17 +53,17 @@ test("gespeicherte Suchen behalten Reihenfolge und verwerfen Unbrauchbares", () 
   assert.deepEqual(normalizeUiPreferences({}).savedSearches, [], "ein Profil ohne gespeicherte Suchen bleibt gültig");
 });
 
-test("Heute-Pins bleiben in ihrer Reihenfolge, ohne Dubletten und höchstens sechs", () => {
-  assert.deepEqual(normalizeUiPreferences({ dashboardPinnedDeckIds: ["a", "b", "a", "", 3, "c", "d", "e", "f", "g"] }).dashboardPinnedDeckIds, ["a", "b", "c", "d", "e", "f"]);
+test("Heute-Pins bleiben in ihrer Reihenfolge, ohne Dubletten und höchstens fünf; die neuesten vorn bleiben", () => {
+  assert.deepEqual(normalizeUiPreferences({ dashboardPinnedDeckIds: ["a", "b", "a", "", 3, "c", "d", "e", "f", "g"] }).dashboardPinnedDeckIds, ["a", "b", "c", "d", "e"]);
 });
 
-test("das Heute-Widget füllt bis sechs Stapel auf: Pins, dann oft gelernte, dann Hauptstapel", () => {
-  const existing = new Set(["p1", "p2", "p3", "p4", "f1", "f2", "m1", "m2", "m3"]);
-  assert.deepEqual(fillDashboardDecks(["p1", "gone"], ["f1", "p1", "f2"], ["m1", "m2", "m3"], existing), [
-    { id: "p1", pinned: true }, { id: "f1", pinned: false }, { id: "f2", pinned: false }, { id: "m1", pinned: false }, { id: "m2", pinned: false }, { id: "m3", pinned: false },
+test("das Heute-Widget füllt bis fünf Stapel auf: Pins, oft gelernte, Hauptstapel, dann Unterstapel", () => {
+  const existing = new Set(["p1", "p2", "p3", "p4", "p5", "f1", "f2", "m1", "m2", "u1"]);
+  assert.deepEqual(fillDashboardDecks(["p1", "gone"], ["f1", "p1", "f2"], ["m1", "m2", "u1"], existing), [
+    { id: "p1", pinned: true }, { id: "f1", pinned: false }, { id: "f2", pinned: false }, { id: "m1", pinned: false }, { id: "m2", pinned: false },
   ]);
-  assert.deepEqual(fillDashboardDecks([], [], ["m1", "m2"], existing), [{ id: "m1", pinned: false }, { id: "m2", pinned: false }]);
-  assert.ok(fillDashboardDecks(["p1", "p2", "p3", "p4", "f1", "f2"], ["m1"], ["m2"], existing).every((entry) => entry.pinned));
+  assert.deepEqual(fillDashboardDecks([], [], ["m1", "m2", "u1"], existing), [{ id: "m1", pinned: false }, { id: "m2", pinned: false }, { id: "u1", pinned: false }]);
+  assert.ok(fillDashboardDecks(["p1", "p2", "p3", "p4", "p5"], ["m1"], ["m2"], existing).every((entry) => entry.pinned));
 });
 
 test("beim Ersetzen ist der am niedrigsten gerankte Pin vorgewählt, ungerankte zuerst", () => {

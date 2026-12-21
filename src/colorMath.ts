@@ -42,6 +42,12 @@ export function hsvToHex({ hue, saturation, value }: HsvColor) {
   });
 }
 
+/** Mixes a hex color with white; `share` is the color's part from 0 to 1. */
+export function tintColor(color: string, share: number) {
+  const [red, green, blue] = color.slice(1).match(/../g)!.map((part) => Number.parseInt(part, 16) * share + 255 * (1 - share));
+  return rgbToHex({ red, green, blue });
+}
+
 export function hexToHsv(color: string, fallback = { hue: 235, saturation: 0.55, value: 0.82 }) {
   const normalizedColor = normalizeColor(color, "");
   if (!normalizedColor) return fallback;
@@ -75,6 +81,11 @@ export function colorContrast(first: string, second: string): number {
   const a = luminance(first);
   const b = luminance(second);
   return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+}
+
+/** White or dark text, whichever contrasts more with `color`. */
+export function readableTextOn(color: string) {
+  return colorContrast(color, "#ffffff") >= colorContrast(color, "#111827") ? "#ffffff" : "#111827";
 }
 
 export function ensureTextContrast(color: string, background: string): string {

@@ -1,6 +1,6 @@
 import { activeVariantRefusal, createDefaultDeckSettings, getActiveVariants } from "./coreModel.ts";
 import { stripSanitizedHtml } from "./htmlSafety.ts";
-import { chainVariants, isCardReadyForVariants, nextChainVariant, reachedVariantStage } from "./coreVariantService/variantSelection.ts";
+import { chainVariants, isCardReadyForVariants, nextChainVariant, reachedVariantStage, variantGapElapsed } from "./coreVariantService/variantSelection.ts";
 import { getDurabilityDays } from "./scheduler.ts";
 import { AI_CARD_VARIANT_PROMPT_VERSION, answerListText, choiceAnswerText, clozeVariantGaps, createAiCardVariantRequest, type AiCardVariantSource } from "./aiCardVariantContract.ts";
 import { mapClozes } from "./clozeSyntax.ts";
@@ -8,7 +8,7 @@ import type { Card, CardVariant, Note, NoteContent, NoteField } from "./coreType
 
 type DeckSettingsInput = Parameters<typeof createDefaultDeckSettings>[0];
 
-export { nextVariantStage, selectReviewVariant } from "./coreVariantService/variantSelection.ts";
+export { nextVariantStage, selectReviewVariant, variantGapElapsed } from "./coreVariantService/variantSelection.ts";
 
 function plainText(html: string): string {
   return stripSanitizedHtml(html).replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
@@ -118,7 +118,7 @@ export function variantPresentation(note: Note, card: Card, variant: CardVariant
 export function classifyCardEligibility(note: Pick<Note, "content">, card: Card, deckSettings: DeckSettingsInput = {}) {
   const settings = createDefaultDeckSettings(deckSettings);
   const reasons: string[] = [];
-  if (settings.coreMode === "off") reasons.push("Content Repetition ist für diesen Stapel ausgeschaltet.");
+  if (settings.coreMode === "off") reasons.push("Automatische Umformulierungen sind für diesen Stapel ausgeschaltet.");
   const { kind } = note.content.interaction;
   if (kind === "image-occlusion") reasons.push("Bildverdeckungen erhalten keine Varianten.");
   else {
@@ -148,16 +148,17 @@ export function needsNextVariant(note: Pick<Note, "content" | "contentRevision">
     && classifyCardEligibility(note, card, settings).eligible;
 }
 
-export function describeVariantReadiness(card: Card, deckSettings: DeckSettingsInput = {}) {
+export function describeVariantReadiness(card: Card, deckSettings: DeckSettingsInput = {}, now = Date.now()) {
   const settings = createDefaultDeckSettings(deckSettings);
   const ready = isCardReadyForVariants(card, settings);
+  const next = nextChainVariant(card, settings);
   const reason = settings.coreMode === "off"
-    ? "Content Repetition ist für diesen Stapel ausgeschaltet."
-    : ready
-      ? "Ab drei Tagen nach der letzten Antwort kommen nur noch Varianten."
-      : card.study.state !== "review" || card.study.lastRating === "again"
-        ? "Bis zur nächsten richtigen Wiederholung wird die Karte selbst abgefragt."
-        : "Bis zur Haltbarkeit des Stapels wird die Karte selbst abgefragt.";
+    ? "Automatische Umformulierungen sind ausgeschaltet."
+    : card.study.state !== "review" || card.study.lastRating === "again"
+      ? "Die nächste richtige Wiederholung fehlt."
+      : !ready ? "Die Haltbarkeit reicht noch nicht aus."
+        : !variantGapElapsed(card, now) ? "Frühestens 72 Stunden nach der letzten Antwort."
+          : !next ? "Noch keine aktive Variante." : "Variante zur Anzeige freigegeben.";
   return {
     durabilityDays: Math.round(getDurabilityDays({ state: card.study.state, stability: card.study.stability, stabilityFast: card.study.extra.stabilityFast, difficulty: card.study.difficulty })),
     thresholdDays: settings.variantThresholdDays,
@@ -165,6 +166,6 @@ export function describeVariantReadiness(card: Card, deckSettings: DeckSettingsI
     reason,
     activeCount: getActiveVariants(card).length,
     maxActive: settings.maxActiveVariantsPerCard,
-    nextVariantId: nextChainVariant(card, settings)?.id ?? null,
+    nextVariantId: next?.id ?? null,
   };
 }

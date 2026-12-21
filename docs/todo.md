@@ -1,15 +1,14 @@
 # CoRe TODO
 
-Stand: 2026-12-04
+Stand: 2026-12-21
 
 Nur offene Arbeit. Ist-Stand in [`status.md`](status.md), Entscheidungen in
 [`decisions.md`](decisions.md), erledigte Arbeit in [`history.md`](history.md).
 
-Reihenfolge = Priorität. Offene Nachweise brauchen keinen Code und
-laufen unabhängig davon; die Release-Voraussetzungen sind vor dem ersten
-externen Release fällig. Der P5-Nachschlag ist der Rest des KI-Hillclimbs,
-der Community-Modus ist entschieden und noch nicht begonnen. „Später“ ist
-geparkt.
+Zuerst KI-Kontingent und Löschkonflikte, danach der laufende KI-Hillclimb;
+innerhalb eines Abschnitts gilt Reihenfolge = Priorität. Die
+Release-Voraussetzungen sind vor dem ersten externen Release fällig. Der
+Community-Modus ist entschieden und noch nicht begonnen. „Später“ ist geparkt.
 
 ## Offene Nachweise
 
@@ -23,17 +22,19 @@ neuen Code.
       (Android schickt die Leertaste oft ohne Tastenereignis), Reiter und
       Flaggenraster bei 200 % Zoom. „KI hilft“: Die Tastatur verdeckt die
       Eingabe im Bottom Sheet nicht.
-- [ ] **Feldwerte von Testgeräten (ADR-050):** Unter Einstellungen → Über
-      uns „Leistungsdaten kopieren“ auf mehreren Geräten nach einigen
+- [ ] **Feldwerte von Testgeräten (ADR-050):** Unter Einstellungen → Über uns
+      „Leistungsdaten kopieren“ auf mehreren Geräten nach einigen
       Lernsitzungen ausführen und Median und p95 für Start, „Antwort
-      anzeigen“, Bewertung und Kartensuche gegen die Laborwerte in
+      anzeigen“, Bewertung und Kartensuche, sobald gemessen auch den
+      Lernstart, gegen die Laborwerte in
       [`test-portfolio.md`](test-portfolio.md#performance-gates) halten.
 - [ ] **Originallayout in der App (ADR-047):** Pokémon-Stapel
       (`fixtures/apkg/corpus/Pokemon_Gen_I_Auszug.apkg`) mit echtem Konto
       importieren, auf einem zweiten Gerät öffnen und offline lernen; Review,
       Editor-Vorschau und Importvorschau in Light und Dark bei 390 und 1440 px.
       Renderer, Sync und Katalog sind automatisiert und visuell belegt, die
-      eingeloggte App nicht.
+      eingeloggte App nicht. Auch einen einfachen Stapel mit eigenem CSS
+      prüfen, bei dem Vorder- und Rückseite getrennt wirken (Meldung f3b201d6).
 - [ ] **FSRS-7 an Feldwerten prüfen (Agenda 1.10):** Erst ändern, wenn
       echte Antworten es zeigen. Gemessen wird außerhalb der App (6.3): die
       tatsächliche Erinnerung in der Wiederholung gegen die Zielerinnerung
@@ -54,58 +55,93 @@ neuen Code.
       Supabase) verhindert, dass ein Nutzer es allein aufbraucht. Vorschlag:
       ein Budget in Kosten statt in Anfragen, etwa je Monat. KI hilft,
       Varianten und Zusammenfassung lesen die Kosten je Anfrage schon
-      (`costUsd`), Karten aus einer Quelle noch nicht. Dringender seit
-      Reasoning `medium` und der schrittweisen Neuerzeugung der Varianten
-      (`card-variant-v6`); Richtwert: eine Variante für jede von 50.000 Karten
-      kostet rund 7–8 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
+      (`costUsd`), Karten aus einer Quelle noch nicht. Richtwert
+      (`card-variant-v7`): eine Variante für jede von 50.000 Karten kostet je
+      nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
       bleiben unter „Später“.
+- [ ] **Löschkonflikte nach Importen (Meldung ae13c370):** 537 offene Konflikte
+      in einem Konto: Das Gerät will Inhalte neu anlegen, die in der Cloud schon
+      als gelöscht stehen. Ein erneuter Import scheidet aus, er vergibt neue
+      IDs; ob die Umstellung vom 2026-12-15 (P7) den Fall behebt, ist ungeprüft.
+      Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
+      verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.
 - [ ] **Magic Link:** Gebaut, aber per Flag aus. Braucht einen eigenen
       SMTP-Server in Supabase, freigegebene Redirect-Adressen (Produktion,
       Preview), eine deutsche Mailvorlage und zusätzlich einen 6-stelligen
       Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
       Browser landet.
-- [ ] **Erste Synchronisation großer Konten:** Der lokale Schreibpfad für
-      50.000 Karten sank von 570 auf rund 80 bis 110 s (isoliert in Chromium,
-      ohne Netz); Validierung kostet etwa 1 s, der Rest ist IndexedDB mit
-      sechs Katalogindizes. Offen: Gesamtdauer gegen den echten Server messen
-      und den Zielwert festlegen (Vorschlag: höchstens 2 Minuten). Nachweis:
-      Messung mit 50.000 Karten vom Login bis zum vollständigen Katalog.
+- [ ] **Erste Synchronisation großer Konten:** Login bis vollständiger Katalog
+      bei 50.000 Karten gegen lokales Supabase 15,8 s, mit 50 Mbit/s und 40 ms
+      23,3 s (H2). Offen: gegen den echten Server messen und prüfen, ob das
+      Produktions-Gateway komprimiert (85 MB JSON). Dazu der Lernstart direkt
+      nach einem Import (Meldung 25e18651): sofort sichtbarer Ladezustand,
+      Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache:
+      `prepareStudyWindow` (`workspaceHydrationService.ts`) wartet bei
+      unvollständigem Katalog auf Katalogseiten aus der Cloud, und
+      `prepareDeckStart` (`useStudyStart.ts`) zeigt dabei nichts an. Den
+      Lernstart in `fieldTimings.ts` als Messwert aufnehmen (Ergänzung zu
+      ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei
+      unvollständigem Katalog.
+- [ ] **Großer Medienimport in privaten Fenstern:** Liegt IndexedDB nur im
+      Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
+      bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
+      im privaten Fenster.
 
-## P5-Nachschlag: KI-Hillclimb
+## Lernstand sichern
 
-P5 ist am 2026-11-25 abgeschlossen; Stand je Route und Verlauf auf der Seite
-[KI-Eval](ai-eval.md), Regel in ADR-049. Unter Ziel liegt am Rückhalt
-Karten aus einer Quelle (82,1 %, Ziel 90 %); Frage/Antwort (85,4 %, Ziel
-95 %) wird bewusst nicht weiter verfolgt.
+- [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete
+      Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
+      neueren Lernstand; der Fehler bestand schon vor P5. `writeNoteGraphsNow`
+      (`src/indexedDbCoreRepository.ts`) liest den gespeicherten Stand in
+      derselben Transaktion, behält Lernstand und Variantenleistung mit höherer
+      `studyRevision` und bildet erst daraus Katalog und Outbox; Import,
+      Stapelaktionen und Rückgängig nutzen denselben Weg. Nachweis: Tests mit
+      zwei Repository-Instanzen für Speichern und Rückgängig nach
+      zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
 
-- [ ] **Lange Quellen über die ganze Länge:** Ein Auftrag ergibt höchstens
-      100 Karten, die Abschnitte (bis 6.000 Zeichen) laufen der Reihe nach.
-      Bei Normal (3,5–5 Karten je 1.000 Zeichen) ist nach etwa 20.000 Zeichen
-      (≈ 7 Seiten) Schluss, der Rest wird nicht abgefragt. Am Eval belegt
-      (`source-cards-v3`): Alle Läufe auf den Quellen mit rund 72.000 Zeichen
-      enden an der Grenze, die letzte belegte Stelle liegt bei 26–49 % der
-      Quelle, zentrale Kernaussagen (Q7) 32 %. Ein Kontingent nach Länge
-      (Ledger-Lauf `2026-12-03-v4-dev`, nicht übernommen: `limit` je
-      Abschnitt = offene Karten × Abschnittslänge ÷ noch offene Länge,
-      mindestens 1; Abschnitte mindestens 6.000 Zeichen und Länge ÷ 12)
-      belegte bis zum Ende und hob Q7 um 36 Punkte, wurde aber abgelehnt: Q2
-      sank nur bei Quellen mit ein oder zwei Abschnitten, deren Anfrage dabei
-      byte-gleich bleibt, also durch Streuung. Offen: ob `--coverage` nur
-      Fälle mit geänderter Anfrage vergleicht (Ergänzung von ADR-049), dann
-      erneut messen; danach ein Gliederungsaufruf, der nach Lernwert
-      statt Länge verteilt (braucht eine Ergänzung von ADR-011 und lange
-      Quellen mit ungleich wichtigen Teilen). Nachweis: letzte belegte Stelle
-      nahe am Ende, Q7 in jeder langen Gruppe +15 Punkte, Hauptwert nicht
-      schlechter. In derselben Welle: mehr Single Choice (bei allen Formen
-      4 % statt jeder achten Karte) und keine Doppelfragen aus Tabellenzeilen.
-- [ ] **Quiz auf `source-cards-v3` klären:** Ein Quiz schickt eine
-      Stichprobe in einer Anfrage, die v3 auf 6.000 Zeichen begrenzt. Ein
-      PDF-Quiz fragt so nur etwa ein bis zwei zufällige Seiten ab. Zu klären:
-      Fragen auf mehrere Abschnitte verteilen oder den Gliederungsaufruf oben
-      mitnutzen. Ungemessen ist auch, ob luna mit der Kartenspanne von v3 und
-      Kartenmenge Mehr weiter genau die gewählte Fragenzahl liefert (gemessen
-      nur auf v2). Nachweis: PDF über 20.000 Zeichen mit Fragen aus Anfang,
-      Mitte und Ende; Fragenzahl bei 5, 10 und 20 eingehalten.
+## Laufender KI-Hillclimb
+
+[Ziele und Stoppregeln](ai-eval.md#ziele-und-grenzen), [Messstand](status.md)
+und [P5-Verlauf](history.md#betriebsnachweise). **Nie die drei gemischten
+Dev-Läufe für Frage/Antwort, Lückentext und KI hilft unter `output/ai-eval`
+an externe Richter geben.** Sie enthalten lokale Anki-Daten.
+
+- [ ] **Abstand zum Original festlegen (ohne Kosten):** Je Kartenart an den
+      Urteilen des Entscheidungsboards ein gutes und ein zu ähnliches Beispiel
+      begründen. PR #198 vor dem Merge anpassen: Produktwünsche von Promptfehlern
+      trennen, Kandidaten erst bei über 5 % der bewerteten Ausgaben und mindestens
+      zwei Fällen. Mit dem Nutzer klären, ob einfache Fakten ohne Variante
+      bleiben, die Kartenform wechseln darf oder neue falsche Optionen erlaubt sind.
+- [ ] **Richter abgleichen:** Neben dem Wortabstand zu Original und Varianten
+      (M4/M5) prüfen, ob Satzbau, Lückenmuster oder Optionen die Lösung ohne
+      erneutes Lesen erkennen lassen. Sprache, Schwierigkeit und Natürlichkeit
+      (M6) getrennt ausweisen. Mit Zustimmung selbst geschriebene Beispiele
+      je Kriterium über `<typ>.labels.json` abgleichen. Erst bei verlässlichem
+      Urteil zählt die Struktur zum Hauptwert. Dann vorhandene Antworten nach
+      ADR-049 neu bewerten statt neu erzeugen; alte Werte sind nicht vergleichbar.
+- [ ] **Erste bezahlte Runde, Quiz (37,1 %, Ziel 90 %):** Bei 20 Fragen findet
+      die Analyse zu wenige eigenständige Lerninhalte. Aus Trainingsfehlern
+      einen Kandidaten ableiten. Bei genug Stoff genau 5, 10 und 20 Fragen
+      ohne Dubletten belegen, bei langen Quellen aus Anfang, Mitte und Ende.
+- [ ] **Varianten (Ziel 95 %):** Aktuelle Trainingsantworten nach Kategorien
+      im Board prüfen, getrennt von alten Luna-Ausgaben und Kandidaten. Je
+      Kandidat einen Hebel am Entscheidungsteil messen. Beim Lückentext (92,3 %)
+      den Satz um die Lücke neu bauen, bei Auswahl (90 %, drei Fallenfehler)
+      Aussagen sinngleich umformulieren, bei Frage/Antwort (96 %) nur bei
+      bestätigtem Muster den Blickwinkel wechseln.
+- [ ] **Weitere Runden nur bei Trainingsbefund:** Karten aus einer Quelle
+      (77,1 %) und Zusammenfassung (79,2 %) auf mindestens 90 % bringen.
+      Bei KI hilft fachliche Fehler (H2) von zwei in 92 im Entscheidungsteil
+      auf höchstens zwei je 100 senken. Auswahl und KI hilft breiter beurteilen.
+- [ ] **Bei der nächsten passenden Messung:** Rückhalt vom 19.12. für Karten
+      aus einer Quelle, Quiz und Zusammenfassung wiederholen. Zehn von 72
+      Aufträgen dauerten rund 750 s. Bei vier Kartenaufträgen und zwei
+      Zusammenfassungen brachen Anfragen ab. Die vier Quizze meldeten
+      keinen gescheiterten Abschnitt und verfehlten Anzahl und Single Choice.
+- [ ] **Sobald verfügbar:** Reale PDFs über 20.000 Zeichen mit Karten aus einer
+      Quelle und Quiz prüfen.
+- [ ] **Modellrunde:** Höchstens zwei Herausforderer je Funktion. Muse Ember
+      erst, wenn ein ZDR-Endpunkt den erzwungenen Werkzeugaufruf annimmt.
 
 ## Community-Modus
 
@@ -159,6 +195,7 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   `zipReader.ts` prüfen; Beleg je Folie oder Abschnitt).
 - Bilder als Quelle für Karten aus einer Quelle (teurer, eigener Hillclimb); braucht eine Ergänzung
   von ADR-011 (Agenda 3.3, 3.5).
+- Kartentext bei der Variantenerzeugung nur einmal laden.
 - KI-Kontingente je Nutzer im Zusammenspiel mit Bezahlstufen bzw.
   Abonnements (Umfang je Stufe, Credits, Abrechnung nach Kosten).
 
@@ -172,8 +209,6 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 - Quiz-Feinschliff: Die Erstellung läuft weiter, wenn man Reiter oder Ansicht
   verlässt (heute bricht sie ab); Ablauf und Auswertung füllen wie die übrigen
   Stapelreiter die Breite, auf dem Telefon bleibt es kompakt.
-- Name des Schalters „CoRe-Modus“ nach dem Variantenkonzept; Vorschlag
-  „Umformulierungen“ (Agenda 1.7).
 - Simulator für das ganze Konto entfernen; stattdessen eine selbst klickbare
   Simulationskette je Karte für alle, Vorbild Flashka recherchieren (6.1).
 - Tageszahlen der Lernsitzung nach einem mitten in der Sitzung geänderten
@@ -214,10 +249,25 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 
 - Native App nach ADR-036.
 - Serverseitiger APKG-Import, falls Import auf Mobilgeräten nötig wird.
-- AMBOSS-Tooltips nur über eine offizielle Kooperation oder API.
+- AMBOSS-Tooltips und das Nachschlagen markierten Texts nur über eine offizielle
+  Kooperation oder API; Links im Karteninhalt bleiben.
 - Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit
   Suche und Moderation; Änderungsvorschläge an den Autor.
+- Systembenachrichtigungen: Ende des Lerntimers bei verdecktem Tab, später
+  Lernerinnerungen per Push.
+- Zahl fälliger Karten am Symbol der installierten App (`setAppBadge`).
+- Bildschirm wach halten, solange Lerntimer oder Pomodoro laufen (Wake Lock).
+- Eigener Eintrag „App installieren“ in den Einstellungen statt nur des
+  Browserhinweises (`beforeinstallprompt`).
+- Replik-Kern auf Katalog-Snapshot-Segmente ohne Kartenzeilen umbauen: im
+  Spike Erstabgleich ×31, mit Kartenzeilen nur ×1,9–3,9 (ADR-034).
+- Mehrere Tabs desselben Kontos über Web Locks abstimmen; heute gewinnt beim
+  Sync der zuletzt schreibende Tab.
 
 ### Oberfläche
 
+- Feedback: Bild der Boxen oder Hillclimb am Schnappschuss nur, wenn ein Agent
+  an echten Meldungen die Ursache nicht erkennt.
 - Bild einer eigenen Bildverdeckung im Karteneditor austauschen.
+- Eigene Bedienung für Audio und Video in Karten; heute die nativen
+  Bedienelemente im skriptlosen Kartenframe, ein Player müsste außerhalb liegen.

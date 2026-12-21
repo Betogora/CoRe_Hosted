@@ -1,14 +1,15 @@
 import React from "react";
-import { AlertCircle, ChevronDown, Database } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, Database } from "lucide-react";
 import type { ApkgCreationPreview, CreationWorkflow, InterruptedImport } from "../creationWorkflow.ts";
 import type { ApkgImportJob, ApkgImportSession, ApkgProgressPhase, ImportCompletion } from "../apkgImportSession.ts";
-import { ANKI_PACKAGE_MAX_BYTES, type ApkgTranslationReport, type ImportMediaFile, type ImportSample } from "../apkgImport.ts";
-import { ActionButton } from "../ui/actionUi.tsx";
+import { ANKI_PACKAGE_MAX_BYTES, type ImportMediaFile, type ImportSample } from "../apkgImport.ts";
+import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { NoteCardContent } from "../ui/NoteCardContent.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "../ui/noteLayoutContext.ts";
-import { CoreTag, SoftPanel, StatTile } from "../ui/coreUi.tsx";
+import { SoftPanel, StatTile } from "../ui/coreUi.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
+import { sharedFileTarget } from "../sharedFile.ts";
 import { isTextImportFile } from "../textImport.ts";
 import { formatBytes } from "./screenConstants.ts";
 
@@ -23,6 +24,9 @@ export interface ApkgImportPanelProps {
   onCompleted: (completion: ImportCompletion) => unknown;
   onTextFile: (file: File) => unknown;
   interruptedImport?: InterruptedImport | null;
+  /** A package dropped on the app; the panel takes it once and reads it like a chosen file. */
+  pendingFile?: File | null;
+  onPendingFileTaken?: () => void;
 }
 
 type ImportUiStatus = "idle" | "analyzing" | "preview" | "committing" | "failed" | "cancelled";
@@ -38,28 +42,13 @@ const ANALYSIS_PROGRESS_BY_STEP: Record<string, number> = {
 const APKG_SAMPLE_CARD_LIMIT = 3;
 const IMPORT_FILE_ACCEPT = ".apkg,.colpkg,.txt,.csv,.tsv";
 
-const TRANSLATOR_LABELS: Record<string, string> = {
-  "anki-basic": "Frage und Antwort",
-  "anki-cloze": "Lückentext",
-  "anki-image-occlusion": "Bildverdeckung",
-  "image-occlusion-enhanced": "Image Occlusion Enhanced",
-  "multiple-choice-for-anki": "Multiple Choice",
-  anking: "AnKing",
-  generic: "Generisch",
-  "field-list": "Feldliste",
-};
-
 const EMPTY_MEDIA: ImportMediaFile[] = [];
 
 function normalizeProgress(percent: number): number {
   return Math.max(0, Math.min(100, Math.round(percent)));
 }
 
-function ApkgPreviewBadge({ children }: { children: React.ReactNode }) {
-  return <CoreTag tone="info">{children}</CoreTag>;
-}
-
-export function useSampleMediaUrls(files: ImportMediaFile[]) {
+function useSampleMediaUrls(files: ImportMediaFile[]) {
   const [urlsBySha1, setUrlsBySha1] = React.useState<Record<string, string>>({});
   React.useEffect(() => {
     if (typeof URL.createObjectURL !== "function") return undefined;
@@ -70,7 +59,7 @@ export function useSampleMediaUrls(files: ImportMediaFile[]) {
   return urlsBySha1;
 }
 
-export function ApkgCardSample({ note, card, notetypeName, noteTypeSource, urlsBySha1 }: ImportSample & { urlsBySha1: Record<string, string> }) {
+function ImportCardSample({ note, card, noteTypeSource, urlsBySha1 }: ImportSample & { urlsBySha1: Record<string, string> }) {
   const mediaUrls = React.useMemo(
     () => Object.fromEntries(Object.entries(note.media).flatMap(([name, sha1]) => urlsBySha1[sha1] ? [[name, urlsBySha1[sha1]]] : [])),
     [note.media, urlsBySha1],
@@ -78,49 +67,43 @@ export function ApkgCardSample({ note, card, notetypeName, noteTypeSource, urlsB
   // The package is not saved yet, so the preview reads its template from the translation.
   const layout = React.useMemo<NoteLayoutSource>(() => ({ loadNoteTypeSource: async () => noteTypeSource, deckName: () => "" }), [noteTypeSource]);
   return (
-    <article className="core-surface-raised rounded-panel p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <ApkgPreviewBadge>Originalkarte</ApkgPreviewBadge>
-        <span className="core-caption text-core-muted">{notetypeName}</span>
-      </div>
+    <div className="rounded-panel border border-core-border py-2">
       <NoteLayoutContext.Provider value={layout}>
         <NoteCardContent note={note} card={card} surface="preview" revealed onReveal={() => undefined} mediaUrls={mediaUrls} />
       </NoteLayoutContext.Provider>
-    </article>
+    </div>
   );
 }
 
-function studyLabel(study: ApkgTranslationReport["notetypes"][number]["study"]) {
-  const migrated = study["fsrs-memory-state"] + study["revlog-replay"] + study["classic-state"];
-  return migrated === 0 ? "kein Lernstand" : `${migrated} mit Lernstand`;
-}
-
-function NotetypeReport({ report }: { report: ApkgTranslationReport }) {
+/** Pages through the samples of an import; `samples` is never empty. */
+export function ImportSamplePreview({ samples, urlsBySha1 }: { samples: ImportSample[]; urlsBySha1: Record<string, string> }) {
+  const headingId = React.useId();
+  const [requested, setRequested] = React.useState(0);
+  const shown = Math.min(requested, samples.length - 1);
+  const previousRef = React.useRef<HTMLButtonElement>(null);
+  const nextRef = React.useRef<HTMLButtonElement>(null);
+  // The button that just reached an end turns disabled and would drop the keyboard focus to the page.
+  const page = (index: number) => {
+    setRequested(index);
+    if (index === 0) nextRef.current?.focus();
+    if (index === samples.length - 1) previousRef.current?.focus();
+  };
   return (
-    <section aria-labelledby="apkg-notetypes-heading">
-      <h4 id="apkg-notetypes-heading" className="border-b border-core-border pb-2 core-caption font-semibold text-core-muted">Notiztypen</h4>
-      <ul className="grid core-body text-core-secondary">
-        {report.notetypes.map((notetype) => (
-          <li key={notetype.ankiNotetypeId} data-testid="apkg-notetype-report" className="grid gap-1 border-b border-core-border py-3 last:border-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-core-text">{notetype.name}</span>
-              <CoreTag tone="neutral">{TRANSLATOR_LABELS[notetype.translator.id] ?? notetype.translator.id}</CoreTag>
-            </div>
-            <p>
-              {notetype.notes} {notetype.notes === 1 ? "Inhalt" : "Inhalte"} · {notetype.cards} {notetype.cards === 1 ? "Karte" : "Karten"} · {studyLabel(notetype.study)} · {notetype.layout === "original" ? "Originallayout" : "CoRe-Design"}
-            </p>
-            {notetype.fallbackNotes > 0 ? <p className="text-core-text">{notetype.fallbackNotes} {notetype.fallbackNotes === 1 ? "Inhalt wird" : "Inhalte werden"} generisch als Feldliste übernommen.</p> : null}
-            {notetype.untranslatableNotes > 0 ? <p className="text-core-text">{notetype.untranslatableNotes} {notetype.untranslatableNotes === 1 ? "Inhalt ohne darstellbares Feld wird" : "Inhalte ohne darstellbares Feld werden"} übersprungen.</p> : null}
-            {notetype.unmappedFields.length > 0 ? <p>Nur im Editor sichtbar: {notetype.unmappedFields.join(", ")}</p> : null}
-            {notetype.missingMedia.length > 0 ? <p className="text-core-text">{notetype.missingMedia.length} {notetype.missingMedia.length === 1 ? "Medium fehlt" : "Medien fehlen"} im Paket.</p> : null}
-          </li>
-        ))}
-      </ul>
+    <section className="core-surface-raised grid gap-4 rounded-panel p-6" aria-labelledby={headingId} data-testid="import-sample-preview">
+      <h3 id={headingId} className="core-heading-2 text-core-text">Vorschau</h3>
+      <ImportCardSample key={samples[shown].card.id} {...samples[shown]} urlsBySha1={urlsBySha1} />
+      {samples.length > 1 ? (
+        <div role="group" aria-label="Beispielkarte" className="flex items-center justify-center gap-2">
+          <IconButton ref={previousRef} icon={ChevronLeft} label="Vorige Karte" disabled={shown === 0} onClick={() => page(shown - 1)} />
+          <p className="w-20 text-center core-body font-semibold tabular-nums text-core-text" aria-live="polite">{shown + 1} von {samples.length}</p>
+          <IconButton ref={nextRef} icon={ChevronRight} label="Nächste Karte" disabled={shown === samples.length - 1} onClick={() => page(shown + 1)} />
+        </div>
+      ) : null}
     </section>
   );
 }
 
-export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionCurrent, onResetSession, onCompleted, onTextFile, interruptedImport = null }: ApkgImportPanelProps) {
+export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionCurrent, onResetSession, onCompleted, onTextFile, interruptedImport = null, pendingFile = null, onPendingFileTaken }: ApkgImportPanelProps) {
   const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
   const showToast = useToast();
   const { selectedFile, job, preview, isParsing, completion, phaseProgress } = session;
@@ -154,6 +137,12 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
     onCompleted(completion);
     onResetSession();
   }, [completion, isSessionCurrent, onCompleted, onResetSession, sessionVersion]);
+
+  React.useEffect(() => {
+    if (!pendingFile || sharedFileTarget(pendingFile.name) !== "import") return;
+    onPendingFileTaken?.();
+    void parseFile(pendingFile);
+  }, [pendingFile]);
 
   function reportProgress(phase: ApkgProgressPhase, percent: number) {
     const next = normalizeProgress(percent);
@@ -239,8 +228,6 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
           deck: rootDeck,
           createdCount,
           reimport: keptLocalEdits > 0 || olderInPackage > 0 || missingInPackage > 0 ? { keptLocalEdits, olderInPackage, missingInPackage } : null,
-          samples: preview.samples.slice(0, APKG_SAMPLE_CARD_LIMIT),
-          sampleMedia: preview.sampleMedia,
         },
       }));
     } catch (error) {
@@ -258,6 +245,7 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
 
   const report = preview?.report ?? null;
   const previewWarnings = [...new Set(report?.warnings ?? [])];
+  const fallbackNotes = report?.notetypes.reduce((sum, notetype) => sum + notetype.fallbackNotes, 0) ?? 0;
   const previewErrors = [...new Set([...(job?.errors ?? []), ...(report?.errors ?? [])])];
   const uiStatus: ImportUiStatus = job?.status === "error" ? "failed"
     : job?.status === "cancelled" ? "cancelled"
@@ -370,7 +358,7 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
               </div>
               {report ? (
                 <div className="mt-6 grid gap-4">
-                  <NotetypeReport report={report} />
+                  {fallbackNotes > 0 ? <p className="core-body text-core-secondary" data-testid="apkg-fallback-notes">{fallbackNotes} {fallbackNotes === 1 ? "Inhalt wird" : "Inhalte werden"} generisch als Feldliste übernommen.</p> : null}
                   {report.missingMedia.length > 0 ? (
                     <div className="core-status-warning flex gap-3">
                       <AlertCircle className="mt-0.5 shrink-0" size={16} aria-hidden="true" />
@@ -395,14 +383,7 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
               ) : null}
             </SoftPanel>
 
-            {preview.samples.length > 0 ? (
-              <section className="core-surface-raised rounded-panel p-6" aria-labelledby="apkg-card-examples-heading">
-                <h3 id="apkg-card-examples-heading" className="core-heading-2 text-core-text">Kartenbeispiele</h3>
-                <div className="mt-4 grid gap-4">
-                  {preview.samples.slice(0, APKG_SAMPLE_CARD_LIMIT).map((sample) => <ApkgCardSample key={sample.card.id} {...sample} urlsBySha1={sampleUrlsBySha1} />)}
-                </div>
-              </section>
-            ) : null}
+            {preview.samples.length > 0 ? <ImportSamplePreview samples={preview.samples.slice(0, APKG_SAMPLE_CARD_LIMIT)} urlsBySha1={sampleUrlsBySha1} /> : null}
           </>
         ) : null}
       </section>

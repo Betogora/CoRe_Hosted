@@ -1,8 +1,11 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { finishFieldTiming } from "../fieldTimings.ts";
-import { resolvePresentationMedia } from "../presentationFrame.ts";
+import { resolvePresentationMedia, zoomableImage } from "../presentationFrame.ts";
 import type { NotePresentationResult } from "../notePresentation.ts";
+import { CloseButton } from "./actionUi.tsx";
 import { StatusMessage } from "./feedbackUi.tsx";
+import { useModalDialog } from "./useModalDialog.ts";
 
 const PRESENTATION_FONT_SOURCES = [
   { path: "/fonts/manrope/manrope-variable.woff2", weight: "200 800" },
@@ -32,21 +35,33 @@ function loadPresentationFontCss(): Promise<string> {
 
 // `vh` inside the content-sized review frame would refer to the frame, so media get their limit from the window.
 const REVIEW_MEDIA_HEIGHT = 0.5;
-// A new review card starts at the last card's height, so the page below does not collapse and jump while it loads.
+// A new review card starts at the last shown card's height, so the page below does not collapse and jump while it loads.
 let lastReviewFrameHeight = 1;
 
 /** Collapses and measures within one task, so the shrink is never painted. */
-export function fitReviewFrameToContent(frame: HTMLIFrameElement, frameDocument: Document, viewportHeight: number) {
+export function fitReviewFrameToContent(frame: HTMLIFrameElement, frameDocument: Document, viewportHeight: number, shown = true) {
   frameDocument.documentElement.style.setProperty("--core-media-max-height", `${Math.round(viewportHeight * REVIEW_MEDIA_HEIGHT)}px`);
   frame.style.height = "1px";
-  const height = Math.max(frameDocument.documentElement.scrollHeight, frameDocument.body.scrollHeight, 1);
-  lastReviewFrameHeight = Math.ceil(height);
-  frame.style.height = `${lastReviewFrameHeight}px`;
+  const height = Math.ceil(Math.max(frameDocument.documentElement.scrollHeight, frameDocument.body.scrollHeight, 1));
+  if (shown) lastReviewFrameHeight = height;
+  frame.style.height = `${height}px`;
+}
+
+type ZoomedImage = { src: string; alt: string };
+
+function ImageZoom({ image, onClose }: { image: ZoomedImage; onClose: () => void }) {
+  const { dialogRef, initialFocusRef } = useModalDialog({ open: true, onClose, stopEscapePropagation: true });
+  return createPortal(
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={image.alt || "Bild"} className="core-image-zoom" data-testid="card-image-zoom" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <CloseButton ref={initialFocusRef} label="Bild schließen" className="core-image-zoom-close" onClick={onClose} />
+      <img src={image.src} alt={image.alt} className="core-image-zoom-image" />
+    </div>,
+    document.body,
+  );
 }
 
 export interface CardPresentationSurfaceProps {
   presentation: NotePresentationResult | null;
-  onTextSelectionChange?: (text: string) => void;
   surface?: "card-management" | "review";
   mediaUrls?: Record<string, string>;
   title: string;
@@ -60,7 +75,6 @@ export interface CardPresentationSurfaceProps {
 
 export function CardPresentationSurface({
   presentation,
-  onTextSelectionChange,
   surface = "card-management",
   mediaUrls = {},
   title,
@@ -74,8 +88,10 @@ export function CardPresentationSurface({
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const [initialReviewHeight] = React.useState(() => lastReviewFrameHeight);
   const frameFitCleanupRef = React.useRef<(() => void) | null>(null);
-  const selectionCleanupRef = React.useRef<(() => void) | null>(null);
   const loadedRef = React.useRef(false);
+  const concealedRef = React.useRef(concealed);
+  concealedRef.current = concealed;
+  const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -85,7 +101,7 @@ export function CardPresentationSurface({
     return () => { active = false; };
   }, []);
 
-  React.useEffect(() => () => { frameFitCleanupRef.current?.(); selectionCleanupRef.current?.(); }, []);
+  React.useEffect(() => () => { frameFitCleanupRef.current?.(); }, []);
 
   const srcdoc = React.useMemo(
     () => presentation ? resolvePresentationMedia(presentation.srcdoc.replace("<style>", `<style>${fontFaceCss}`), mediaUrls) : "",
@@ -95,7 +111,6 @@ export function CardPresentationSurface({
   // A new document keeps the frame's height until it is measured on load; collapsing here showed as a blank jump.
   React.useLayoutEffect(() => {
     loadedRef.current = false;
-    selectionCleanupRef.current?.();
     if (surface === "review") frameFitCleanupRef.current?.();
   }, [srcdoc, surface]);
 
@@ -120,7 +135,7 @@ export function CardPresentationSurface({
     const frame = frameRef.current;
     const frameDocument = frame?.contentDocument;
     if (!frame || !frameDocument) return;
-    const updateHeight = () => fitReviewFrameToContent(frame, frameDocument, window.innerHeight);
+    const updateHeight = () => fitReviewFrameToContent(frame, frameDocument, window.innerHeight, !concealedRef.current);
     frameFitCleanupRef.current?.();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateHeight);
     observer?.observe(frameDocument.body);
@@ -145,7 +160,6 @@ export function CardPresentationSurface({
           onLoad={() => {
             loadedRef.current = true;
             resizeReviewFrame();
-            selectionCleanupRef.current?.();
             const frameDocument = frameRef.current?.contentDocument;
             // Keys pressed after a click into the card stay in the frame's document; the host's shortcuts get them from
             // the frame element. A control of the card's own HTML keeps its keys.
@@ -155,16 +169,18 @@ export function CardPresentationSurface({
               const forwarded = new KeyboardEvent("keydown", { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing, bubbles: true, cancelable: true });
               if (!frameRef.current?.dispatchEvent(forwarded)) event.preventDefault();
             });
+            frameDocument?.addEventListener("click", (event) => {
+              const image = zoomableImage(event.target);
+              if (!image) return;
+              event.preventDefault();
+              setZoomedImage({ src: image.currentSrc || image.src, alt: image.alt });
+            });
             if (scrollTargetId && !concealed) frameDocument?.getElementById(scrollTargetId)?.scrollIntoView({ block: "nearest" });
-            if (onTextSelectionChange && frameDocument) {
-              const update = () => onTextSelectionChange(frameDocument.getSelection()?.toString().trim() ?? "");
-              frameDocument.addEventListener("selectionchange", update);
-              selectionCleanupRef.current = () => frameDocument.removeEventListener("selectionchange", update);
-            }
             onLoad?.();
           }}
         />
       </div>
+      {zoomedImage ? <ImageZoom image={zoomedImage} onClose={() => setZoomedImage(null)} /> : null}
     </div>
   );
 }

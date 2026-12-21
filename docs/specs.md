@@ -2,7 +2,7 @@
 
 **Stand:** 2026-11-26
 
-**CoRe ist ein Lernwerkzeug für alle, die große Stoffmengen über Monate sicher im Kopf behalten müssen, zuerst für Studierende und Auszubildende auf dem Weg zur Prüfung.** Es wiederholt nicht Karten, sondern Inhalte: Gefestigtes Wissen kehrt in neuer Formulierung zurück, damit Verstehen geübt wird statt Wiedererkennen. Ziel ist Wissen, das in der Prüfung abrufbar ist, auch wenn die Frage anders gestellt wird.
+**CoRe ist ein Lernwerkzeug für alle, die große Stoffmengen über Monate sicher im Kopf behalten müssen, zuerst für Studierende und Auszubildende auf dem Weg zur Prüfung.** Es wiederholt nicht Karten, sondern Inhalte: Gefestigtes Wissen kehrt in neuer Formulierung zurück, damit Verstehen geübt wird statt Wiedererkennen. Ziel ist Wissen, das in der Prüfung auch bei anders gestellter Frage abrufbar ist.
 
 Die Specs beschreiben je Funktion Absicht, Regeln und Entscheidungen, sodass sich das Produkt ohne Blick in den Code prüfen lässt. Wie die Datei gepflegt wird, steht [am Ende](#pflege-dieser-datei).
 
@@ -30,7 +30,7 @@ Was gebaut, vorbereitet oder abgeschaltet ist und welche Lücken bekannt sind, n
 
 ### Bereiche und Gesamtbild
 
-- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Karten` und `Prüfung`; Statistik, Hilfe und Einstellungen ergänzen sie.
+- Hauptbereiche sind `Heute`, `Lernen`, `Erstellen`, `Prüfung` und `Karten`; Statistik, Hilfe und Einstellungen ergänzen sie. Feedback meldet aus jeder Ansicht Fehler und Wünsche an den Betreiber, ohne sie zu verändern; Zurück verlässt nur Feedback, eine begonnene Meldung erst nach Rückfrage.
 - `Lernen` führt vom Stapel in die Sitzung, `Karten` verwaltet alle Karten aller Stapel. Beide teilen den zuletzt gewählten Stapel.
 - Ansicht, Stapel, Karte und Sitzung sind Teil des Links: Reload, Direktlink und Browser-Zurück führen an dieselbe Stelle.
 
@@ -237,7 +237,7 @@ Gefestigte Karten kommen ab der Stapelschwelle nur noch als KI-Umformulierungen,
 
 Ablauf:
 
-1. CoRe-Modus des Stapels einschalten; Varianten entstehen vorausschauend.
+1. Im CoRe-Modus (Standard) entstehen Varianten vorausschauend.
 2. Fällige Karte als Original oder KI-Umformulierung sehen.
 3. Antwort aufdecken und bewerten.
 4. Ursprung prüfen und Varianten verwalten.
@@ -303,7 +303,7 @@ Akzeptanz:
 
 ### Erstellungswege
 
-Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach.
+Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach. Ein abgelegtes oder an die installierte App geteiltes Anki-Paket öffnet den Import, ein geteiltes PDF die Erstellung aus einer Quelle; anderes weist CoRe ab.
 
 ### Manuell erstellen
 
@@ -312,10 +312,10 @@ Karten entstehen ohne Dokumentquelle; mehrere Karten nacheinander sind der Norma
 - Die Erstellung beginnt mit Vorder- und Rückseite; Auswahlfragen, Bildverdeckung, Lücken, Formeln und Bausteine folgen den [Inhaltsformen](#inhaltsformen).
 - Nach dem Speichern bleibt der Entwurf offen: Der Zielstapel bleibt gewählt, bewusst festgehaltene Felder bleiben gefüllt.
 - Bilder stehen direkt in den Feldern. Große JPEG-, PNG- und WebP-Bilder werden vor dem Speichern auf Full HD verkleinert; alle anderen bleiben unverändert.
-- Die Vorschau zeigt jede Karte des Entwurfs so, wie sie später gelernt wird.
+- Die Vorschau zeigt jede Karte des Entwurfs wie beim Lernen.
 - Neben dem Entwurf lässt sich eine Quelle (PDF, Text, Markdown) öffnen, um Text zu übernehmen; sie wird nicht gespeichert.
-- Speichern ist ein einzelner, exklusiver Versuch: erst Bilder auf dem Gerät, dann die Karte auf dem Gerät, dann der Upload. Mehrfaches Auslösen erzeugt höchstens eine Karte.
-- Scheitert etwas vor der lokalen Kartenspeicherung, bleibt der Entwurf. Danach gilt die Karte als gespeichert, und Upload und Sync werden nachgeholt.
+- Speichern ist ein einzelner Versuch: erst Bilder, dann die Karte auf dem Gerät, dann der Upload; mehrfaches Auslösen erzeugt höchstens eine Karte.
+- Scheitert etwas vor der lokalen Kartenspeicherung, bleibt der Entwurf; danach gilt die Karte als gespeichert, Upload und Sync folgen.
 - Der Entwurf überdauert im Browser-Tab Bereichswechsel und Neuladen, nie im Konto; Bilder kein Neuladen (mit Hinweis). Aus einem Stapel geöffnet, gilt dieser. Verworfen wird er nur nach Rückfrage.
 - **Bewusst nicht:** automatisches Speichern von Entwürfen im Konto.
 
@@ -339,7 +339,7 @@ Titel: Vom Anki-Paket zur lernbaren Karte
 Folge: Auf dem Gerät
 Paket wählen | Anki-Paket bis 2 GiB
 Analyse | abbrechbar, ändert nichts
-Bericht und Vorschau | je Notiztyp: Karten, Lernstand, Warnungen
+Bericht und Vorschau | Umfang, Probleme, Beispielkarten
 Übernahme | lokal gespeichert, Medien eingereiht
 [erfolg] Lernbar | sofort, auch vor dem Sync
 Pfeil: danach im Hintergrund, je für sich
@@ -349,11 +349,11 @@ Gruppe: Synchronisierung ins Konto
 [info] Medien
 ```
 
-- Anki-Pakete bis 2 GiB verarbeitet der Browser selbst; größere werden abgewiesen.
-- Die Analyse lässt sich abbrechen und ändert nichts; die Übernahme läuft durch.
-- Der Bericht nennt je Notiztyp Übersetzung, Inhalte und Karten, übernommenen Lernstand, nur generisch oder nicht Übernommenes, fehlende Medien und Originallayout; Beispielkarten erscheinen wie im Review, ohne technische Kennungen.
+- Pakete über 2 GiB weist CoRe ab.
+- Die Analyse ist abbrechbar, nicht die Übernahme.
+- Der Bericht nennt Umfang und Probleme (nur generisch oder nicht Übernommenes, fehlende Medien), nicht jeden Notiztyp; die Vorschau zeigt Beispielkarten wie im Review, ohne technische Kennungen.
 - Jede Anki-Notiz wird ein Inhalt, jede Anki-Karte eine CoRe-Karte; die Stapelhierarchie bleibt vollständig.
-- Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg nennt bis zu drei Beispielkarten. Sync und Medien-Upload laufen im Hintergrund; scheitern sie, bleiben die Karten lokal lernbar.
+- Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.
 - Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.
 - Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.
 - Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.
@@ -387,15 +387,15 @@ Aus einer eigenen Quelle schlägt die KI Karten vor; gespeichert wird erst, was 
 
 - Ein Auftrag besteht in dieser Reihenfolge aus Quelle (Datei als PDF, Text, Markdown, CSV oder TSV oder eingefügter Text) mit genau einem Zielstapel (neu oder vorhanden), erlaubten Kartenformen und Lernwünschen.
 - Lernwünsche sind Kartenmenge, Antwortumfang, Sprache, Formulierung, Vorwissen und freie Wünsche; Kartenmenge und Antwortumfang sind unabhängig.
-- Die Kartenmenge (weniger, normal, mehr) bestimmt, wie viel Stoff abgefragt wird; jede Stufe nennt eine aus der Quellenlänge geschätzte Spanne. Ein Auftrag ergibt höchstens 100 Vorschläge und nur so viele, wie die Quelle trägt; Füllkarten entstehen nicht.
+- Die Kartenmenge (weniger, normal, mehr oder eigene Anzahl von 1 bis 100) bestimmt, wie viel Stoff abgefragt wird. Die Zielzahl der Stufen wächst abflachend mit der Quellenlänge und bleibt unterscheidbar (höchstens 50, 80, 100). Trägt die Quelle weniger eigenständige Inhalte, entstehen weniger mit Grund, nie Füllkarten.
 - Kartenformen (Frage–Antwort, Lückentext, Single Choice, Multiple Choice) werden erlaubt, nicht erzwungen; Abruf-, Verständnis- und Anwendungsfragen mischen sich quotenfrei.
 - Karten stammen nur aus der Quelle und nennen ihre Stelle (PDF-Seite oder Dateizeilen); Belege werden nie erfunden.
-- Die Quelle wird nur im Browser und vor den Kartenformen gelesen. Leere, geschützte, gescannte oder zu große Quellen (20 MiB, 400.000 Zeichen) werden abgewiesen, nie still gekürzt; Seiten ohne Textlayer werden genannt.
-- Größere Quellen laufen abschnittweise im offenen Tab mit Fortschritt; jeder Abschnitt kennt die bisherigen Fragen. Abbrechen behält Erhaltenes, ein Fehler für jeden Abschnitt stoppt den Lauf, ein einzeln gescheiterter wird genannt. Vorzeitiges Ende oder Obergrenze nennen die erste nicht ausgewertete Stelle.
+- Die Quelle wird nur im Browser und vor den Kartenformen gelesen. Leere, geschützte, gescannte oder zu große Quellen (50 MiB, 1.000.000 Zeichen) werden abgewiesen, nie still gekürzt; Seiten ohne Textlayer werden genannt.
+- Längere Quellen werden im offenen Tab mit Fortschritt ganz gelesen, dann werden die Lerninhalte aller Abschnitte gemeinsam nach Lernwert, Abdeckung und Wünschen ausgewählt, positionsunabhängig, ohne Quote je Abschnitt, Überschneidungen einmal. Ein einzeln gescheiterter Abschnitt wird genannt, ein Fehler für alle oder in der Auswahl stoppt; Abbrechen behält Formuliertes und nennt die offenen Inhalte.
 - Das Ergebnis ist eine ungespeicherte Liste mit Stellen, KI-Hinweisen und Zahl verworfener Vorschläge. Jeder Vorschlag lässt sich wie im [Karteneditor](#karteneditor) bearbeiten oder verwerfen; alle zu verwerfen behält den Auftrag.
 - Erst die Übernahme speichert die Vorschläge als Karten mit Antwort, Erklärung und Stelle in getrennten Feldern; ein neuer Zielstapel entsteht erst dabei, ein gescheiterter Rest bleibt zum erneuten Übernehmen.
 - Ohne Verbindung ist die Erstellung gesperrt; der Entwurfsschutz gilt auch für Vorschläge.
-- **Bewusst nicht:** feste Kartenanzahl, Mischungsverhältnisse, Lernzielauswahl, Kprim, Eintippen, einzelne Vorschläge neu erzeugen, Abgleich mit dem Zielstapel.
+- **Bewusst nicht:** Mischungsverhältnisse, Lernzielauswahl, Kprim, Eintippen, einzelne Vorschläge neu erzeugen, Abgleich mit dem Zielstapel.
 
 ## 5. Lernen
 
@@ -496,12 +496,11 @@ Fällig | ausgewählte Wiederholungen
 - Kein eigener Sitzungsstand: Nach Reload, Verlassen und Sync folgt der Fortschritt aus gespeicherten Bewertungen und Lernständen.
 - Das Ende nennt die Zahl beantworteter Karten und führt zum Ausgangspunkt zurück. Ein Reload erhält Sitzung und Rückweg; fremde Rücksprungziele werden nicht angenommen.
 - Fehlt ein Stapel oder eine Karte, folgt eine verständliche nächste Aktion; nie öffnet sich stillschweigend eine andere.
-- Aus der Sitzung heraus wirken sofort: Flagge, Markierung, Aussetzen, Kartenreihenfolge und Timer. Editor und Stapeleinstellungen öffnen sich über der Sitzung und führen an dieselbe Karte zurück; gespeicherte Einstellungen gelten sofort.
+- In der Sitzung wirken sofort Flagge, Markierung, Reihenfolge und Timer, Aussetzen nach Rückfrage. Editor und Stapeleinstellungen öffnen sich über der Sitzung und führen zur selben Karte zurück; gespeicherte Einstellungen gelten sofort.
 - Aussetzen pausiert die Karte samt Varianten, ohne ihren Lernstand zu ändern; sie fehlt dann in Runde, Tageszahlen und Fortschritt. Nach dem Reaktivieren ist ein vergangener Termin sofort wieder relevant.
 - Löst eine Bewertung die Lernbremse aus, weist die Sitzung einmal darauf hin.
 - Bewertungen und Aussetzen der laufenden Sitzung lassen sich rückwärts zurücknehmen, mit dem Lernstand von davor; eine Bewertung verschwindet auf allen Geräten aus Verlauf, Statistik und Tageszahlen. Flagge, Markierung oder Aussetzung sperren das für frühere Bewertungen derselben Karte; Kartenreihenfolge, neuer Lerntag oder Verlassen beenden es.
 - Inhalte mit Vorlese-Angabe aus Anki lassen sich über die Sprachausgabe des Geräts vorlesen.
-- Markierter Text lässt sich in AMBOSS nachschlagen. Erst der ausdrückliche Klick öffnet die Suche; übertragen wird nur der markierte Text.
 - In der Sitzung lassen sich die [Zusammenfassungen](#zusammenfassungen) des Stapels lesen und von Hand schreiben, ohne dabei Karten zu bewerten; ein ungespeicherter Entwurf fragt beim Verlassen nach.
 
 ### Lerntimer
@@ -552,7 +551,7 @@ Originalkarte | wird selbst abgefragt; die Kette wartet
 ### Varianten verwalten
 
 - Jede Variante ist `aktiv`, `ausgeschlossen`, `gemeldet` (inhaltlich falsch oder unklar formuliert) oder `veraltet`. Die Verwaltung markiert die Variante, die als Nächstes kommt.
-- Ändert sich Frage oder Antwort der Karte, werden ihre aktiven Varianten `veraltet` und nicht mehr abgefragt; das Speichern nennt ihre Zahl.
+- Ändert sich Frage oder Antwort der Karte, werden ihre aktiven Varianten `veraltet` und nicht mehr abgefragt.
 - Varianten lassen sich bearbeiten, ausschließen, wieder aufnehmen, neu erzeugen und löschen. Eine bearbeitete Variante gilt als eigene und wird von einer Neuerzeugung für den Stapel nicht ersetzt.
 - Ausgeschlossene und gemeldete Varianten lassen sich wieder aufnehmen, solange die Höchstzahl aktiver Varianten nicht erreicht ist; veraltete nicht.
 - Löschen entfernt die Variante auf allen Geräten; Karte und Lernstand bleiben.
@@ -560,13 +559,11 @@ Originalkarte | wird selbst abgefragt; die Kette wartet
 ### CoRe-Modus
 
 - Der CoRe-Modus ist je Stapel `An` oder `Aus`.
-- Das Einschalten erklärt Wirkung, Schwelle und Datenschutz und bietet an, sofort Varianten für die ersten Karten des Stapels zu erzeugen ([Kartenvarianten erzeugen](#kartenvarianten-erzeugen)).
+- Standard ist `An`; ein ausgeschalteter Stapel bleibt aus. Einschalten wirkt sofort; die Information zur KI-Verarbeitung bleibt am Schalter erreichbar.
 - CoRe-Modus, Schwelle und Zahl aktiver Varianten gehören nicht zu Lernprofilen und bleiben bei einem Profilwechsel unverändert.
 - **Bewusst nicht:** ein eigener Lernmodus nur mit oder nur ohne Varianten.
 
 ## 6. KI-Funktionen
-
-CoRe nutzt KI an vier Stellen: als Lernhilfe zur aufgedeckten Karte, zum Umformulieren von Karten, zum Zusammenfassen eines Stapels und für [Karten aus einer Quelle](#automatisch-aus-einer-quelle).
 
 ### Anbindung und Datenschutz
 
@@ -585,7 +582,7 @@ Prüfung | Struktur und Grenzen werden validiert
 ```
 
 - Jede KI-Funktion hat genau eine schmale, eigene Server-Route ([ADR-011](decisions.md#adr-011--schmale-ki-routen-über-openrouter)). Der Browser spricht nie direkt mit dem Anbieter; der Schlüssel liegt nur auf dem Server.
-- Alle Funktionen nutzen dasselbe, serverseitig festgelegte, bezahlte Modell über OpenRouter. Der Anbieter darf Texte weder speichern noch damit trainieren. Welches Modell gilt, nennt [`architecture.md`](architecture.md#api-vertrag).
+- Jede Funktion nutzt ein serverseitig festgelegtes, bezahltes Modell über OpenRouter, das Texte weder speichern noch damit trainieren darf; welches, nennt [`architecture.md`](architecture.md#api-vertrag).
 - An die KI geht nur der bereinigte Text, den die jeweilige Funktion braucht: nie Medien, Tags, Kennungen oder Lerndaten.
 - Die KI antwortet in einer vorgegebenen Struktur. Eine Antwort, die die Struktur oder ihre Grenzen verletzt, wird verworfen statt angezeigt.
 - KI läuft nur auf ausdrückliche Aktion, außer der vorausschauenden Variante. Jede Anfrage hat eine feste Frist; Fehler ändern nichts und werden nicht automatisch wiederholt.
@@ -600,7 +597,7 @@ Prüfung | Struktur und Grenzen werden validiert
 | [KI hilft](#ki-hilft) | Frage zur aufgedeckten Karte | Text der Karte wie abgefragt, Hinweis-, Zusatz- und Notizfelder, die Frage, bis zu sechs frühere Antworten | eine Antwort als reiner Text | flüchtiger Verlauf, der mit der Karte endet |
 | [Kartenvariante](#kartenvarianten-erzeugen) | Aktion an einer Karte oder für einen Stapel | Frage und Antwort, Lückentext oder Frage und Optionen der Karte, Fragen ihrer vorhandenen Varianten | eine Umformulierung oder die Meldung „nicht umformulierbar“ | Variante an der Karte, falls neu und Karte unverändert |
 | [Zusammenfassung](#ki-zusammenfassung) | Erstellen einer Fassung | lesbare Inhalte des Stapels, optional eine Quelle, die Wünsche als getrennter Auftrag | Abschnitte, Stichpunkte, Belege, Querbezüge | ungespeicherter Entwurf; den Text baut die App |
-| [Karten aus einer Quelle](#automatisch-aus-einer-quelle) | Erstellen mit einer Quelle oder eines [Quiz](#quiz) | Auftrag als getrennte Daten, je Anfrage ein Abschnitt der Quelle mit Stellen, die bisherigen Fragen | belegte Kartenvorschläge und Hinweise | ungespeicherte Vorschläge; Karten erst nach Übernahme |
+| [Karten aus einer Quelle](#automatisch-aus-einer-quelle) | Erstellen mit einer Quelle oder eines [Quiz](#quiz) | Auftrag als getrennte Daten, je Anfrage ein Abschnitt der Quelle mit Stellen oder Lerninhalte zur Auswahl | belegte Lerninhalte, Auswahl oder belegte Kartenvorschläge mit Hinweisen | ungespeicherte Vorschläge; Karten erst nach Übernahme |
 
 ### KI hilft
 
@@ -624,7 +621,7 @@ Eine Variante fragt denselben Inhalt mit anderer Formulierung ab.
 - **Auswahl:** dieselben Optionen, jede gleich richtig oder falsch, ohne gewonnene oder verlorene Verneinung; die Variante hat eine eigene feste Reihenfolge, bearbeitbar ist nur die Frage. Karten mit zu langem Text, weniger als zwei oder mehr als zehn Optionen erhalten keine Varianten.
 - Ergibt eine Karte keinen erkennbaren Sinn oder braucht sie privaten Kontext, meldet die KI sie als nicht umformulierbar, statt eine Deutung zu erfinden. Das oder drei abgewiesene Ergebnisse in Folge sperren die Karte für Stapelläufe und Vorausschau, bis ihr Inhalt sich ändert oder ein eigener Versuch gelingt.
 - Eine Karte erhält Varianten bis zur Höchstzahl aktiver Varianten ihres Stapels. Gespeichert wird nur, wenn sie während der Anfrage unverändert blieb und die Formulierung neu ist.
-- **Vorausschauend:** Erreicht eine Karte die Haltbarkeitsschwelle und fehlt der Kette die nächste Variante, entsteht sie im geöffneten Tab vor der nächsten Fälligkeit, als einzige KI-Anfrage ohne eigene Aktion ([ADR-011](decisions.md#adr-011--schmale-ki-routen-über-openrouter)). Scheitert sie, etwa offline, kommt die am längsten nicht gesehene Variante; die nächste Antwort versucht es erneut.
+- **Vorausschauend:** Fehlt einer reifen Karte die nächste Variante, entsteht sie im geöffneten Tab ohne eigene Aktion ([ADR-011](decisions.md#adr-011--schmale-ki-routen-über-openrouter)): für die nächsten zehn Karten der Sitzung und nach jeder Antwort. Je Karte läuft im Tab höchstens eine Anfrage; vor dem Speichern prüft CoRe erneut, ob sie noch fehlt. Lernen wartet nie auf die KI; eine gezeigte Frage bleibt bis zur Antwort.
 - **Für einen Stapel:** Eine Erzeugung gibt nacheinander bis zu 50 Karten des Stapelbaums mit CoRe-Modus und ohne aktive Variante je eine und speichert jede sofort; ein weiterer Start nimmt die nächsten. Die Stapeleinstellungen nennen, wie viele noch auf eine warten.
 - Die Stapelerzeugung läuft im offenen Tab, höchstens eine zugleich, mit Fortschritt. Abbrechen behält Erzeugtes; ein Fehler, der jede Karte träfe, hält den Lauf mit Grund an. Nicht umformulierbare und gescheiterte Karten zählt das Ergebnis getrennt; gesperrte zeigt die Kartenverwaltung.
 - Varianten aus einer älteren Fassung der Erzeugung lassen sich nach Rückfrage ersetzen und ihre Sperren erneut versuchen; Karten und Lernstand bleiben.
@@ -791,7 +788,7 @@ Fassung | im Konto, mehrere je Stapel
 
 Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik.
 
-- Die KI stellt über [Karten aus einer Quelle](#automatisch-aus-einer-quelle) 5–20 Single- und Multiple-Choice-Fragen mit je vier Antworten in gemischter Reihenfolge, aus zufällig gewählten Karten (optional samt Unterstapeln) oder einer ungespeicherten PDF mit Textebene.
+- Die KI stellt über [Karten aus einer Quelle](#automatisch-aus-einer-quelle) 5–20 Single- und Multiple-Choice-Fragen mit je vier Antworten in gemischter Reihenfolge, ausgewählt aus dem ganzen Material: zufällig gewählten Karten (optional samt Unterstapeln) oder einer ungespeicherten PDF mit Textebene. Fehlen Fragen oder blieben Stellen unausgewertet, sagt es das neue Quiz.
 - Antworten bleiben bis zur Abgabe änderbar; offene zählen falsch, Multiple Choice nur ganz richtig. Durchgänge werden nicht zwischengespeichert.
 - [KI hilft](#ki-hilft) sieht vor der Abgabe die Frage ohne Lösung und Erklärung und markiert sie. **Grenze:** Die KI kann die Lösung selbst wissen.
 - Die Auswertung zeigt den Anteil richtiger Antworten, auf Wunsch die Dauer, und jede Frage mit Lösung. Falsche Fragen lassen sich als eigenes Quiz wiederholen, Fragen als Auswahlkarten mit Erklärung und ohne Quelle übernehmen.
@@ -804,20 +801,20 @@ Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik
 
 `Heute` ist die Startseite: Tagesstand, Lernstart und persönliche Werkzeuge an einem Ort.
 
-- Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben. Anordnung und eigene To-dos gelten je Konto nur in diesem Browser.
+- Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben.
 - **Erststart:** Ein neues Konto beginnt ohne erfundene Daten. Ohne Stapel führt die Seite zu Import, manueller Karte oder Demo; Demo-Stapel entstehen nur auf ausdrückliche Aktion, einmalig, ohne Lernhistorie.
 - **Tagesstand:** fasst alle Hauptstapel ohne Doppelzählung in `Gelernt`, `Neu`, `Offen` und `Fällig` zusammen ([Tagesrunde und Limits](#tagesrunde-und-limits)).
 - **Lernstart:** nennt und startet den alphabetisch ersten Hauptstapel mit verfügbaren Karten; warten nur Lernschritte, kündigt er späteres Weiterlernen an, sonst bietet er zusätzliche neue Karten an.
 - **Impuls:** einer von 60 eigenen Lernimpulsen, je Lerntag stabil, auch offline.
-- **To-dos:** eigene und Planeraufgaben, letztere direkt lernbar; ohne Baustein bleiben sie.
-- **Angepinnte Stapel:** bis zu sechs, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Hauptstapel. Ein siebter Pin ersetzt einen, wie Lösen nach Rückfrage.
+- **To-dos:** eigene und Planeraufgaben, letztere direkt lernbar; sie bleiben ohne Baustein.
+- **Angepinnte Stapel:** bis zu fünf, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Haupt- und Unterstapel. Ein sechster Pin ersetzt einen, wie Lösen nach Rückfrage.
 - **Bewusst nicht:** Zeitprognosen.
 
 ### Kartenverwaltung
 
 `Karten` ist die Gesamtverwaltung aller Karten aller Stapel: suchen, auswählen, gemeinsam ändern, pflegen und gezielt lernen.
 
-- Die Kartenverwaltung ist eine flache, sortierbare Liste, im geöffneten Stapel begrenzt auf seinen Teilbaum; die Stapelstruktur ordnet `Lernen`.
+- Sie ist eine flache, sortierbare Liste, im geöffneten Stapel begrenzt auf seinen Teilbaum; die Stapelstruktur ordnet `Lernen`.
 - Ausgesetzte, markierte, geflaggte und zu klärende Karten bleiben sichtbar und gekennzeichnet.
 - Suche, Sortierung und Blättern arbeiten über den ganzen Bestand, ohne ihn vollständig zu laden ([Große Bestände](#große-bestände)).
 - **Bewusst nicht:** Kartenerstellung und Stapelaktionen an dieser Stelle.
@@ -874,7 +871,7 @@ Die Statistik zeigt Lernaktivität, Planung und Gedächtnismodell für gewählte
 
 - Ein gemeinsamer Filter aus Zeitraum und Umfang (ganze Sammlung oder Stapel, Unterstapel ohne Doppelzählung) steuert alle Bereiche außer der Heatmap.
 - Drei Arten von Werten bleiben unterscheidbar: Historie (Gelerntes), Momentaufnahme (heutige Reife, Schwierigkeit, Haltbarkeit, Abrufwahrscheinlichkeit) und Ausblick (Rückstand, künftige Fälligkeiten).
-- Bestandsverteilungen (Intervalle, Stabilität, Schwierigkeit, Abrufwahrscheinlichkeit) haben feste, stets vollständige Töpfe; Schwierigkeit, Stabilität und Abrufwahrscheinlichkeit zählen nur gelernte Karten.
+- Bestandsverteilungen (Intervalle, Stabilität, Schwierigkeit, Abrufwahrscheinlichkeit) haben feste, stets vollständige Töpfe; außer Intervallen zählen sie nur gelernte Karten.
 - Ausgewertet wird im Konto; noch nicht synchronisierte Bewertungen fließen sofort ein.
 - Die wahre Erinnerungsquote zählt je Karte und Lerntag nur die erste Wiederholung nach mindestens einem Tag Abstand.
 - Historische Kategorien folgen Anki und dem Zustand vor der Antwort; der Kartenstatus zählt die Reife.
@@ -885,18 +882,18 @@ Die Statistik zeigt Lernaktivität, Planung und Gedächtnismodell für gewählte
 
 ### Einstellungen und Geltungsbereiche
 
-Jede Einstellung gilt für genau einen Bereich.
+Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr zuerst gewähltes Ziel: einen Stapel oder den Standard für neue.
 
 | Gilt für | Einstellungen |
 | --- | --- |
 | Konto, auf allen Geräten | Tagesbeginn, Vorziehfenster, Lernbremse, Easy Days, Lernprofile, Standard für neue Stapel, Flaggennamen, gespeicherte Suchen, Prüfungspläne, Pins und Lerntage von `Heute` |
 | Einen Stapel | Tageslimits, Reihenfolge und Sortierung, Begraben, Lernschritte, Zielerinnerung, maximales Intervall, CoRe-Modus, Variantenschwelle, aktive Varianten, Name und Aussehen, Offline-Nutzung |
-| Diesen Browser | heller oder dunkler Modus, Heatmap-Farbe, Stapelansicht, Anordnung und eigene To-dos von `Heute`, Lerntimer samt Farbe, Simulationsuhr |
+| Diesen Browser | heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von `Heute` (je Konto), Lerntimer, Simulationsuhr |
 
-- Einstellungen werden als Entwurf geändert und ausdrücklich gespeichert oder verworfen; ein ungespeicherter Entwurf hält jedes Verlassen auf.
+- Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.
 - Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.
 - Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.
-- Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Heatmap- und Timerfarbe, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.
+- Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf `Heute`, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.
 
 ### Tagesrunde und Lernprofile
 
@@ -922,7 +919,7 @@ Jede Einstellung gilt für genau einen Bereich.
 
 Der Simulator verschiebt die Lernzeit der eigenen Karten in die Zukunft, um Planung und Verlauf zu prüfen ([ADR-013](decisions.md#adr-013--transiente-lernuhr-für-echte-accountkarten)).
 
-- Das Umstellen der Uhr verändert keine Karte. Alle Bereiche rechnen dann mit demselben simulierten Zeitpunkt.
+- Das Umstellen der Uhr verändert keine Karte; alle Bereiche rechnen mit demselben simulierten Zeitpunkt.
 - Bewertungen im Zukunftsmodus sind echte Bewertungen mit simuliertem Zeitpunkt und gehen den normalen Speicher- und Syncweg. Die Rückkehr zu heute setzt nur die Uhr zurück; solche Bewertungen bleiben.
 - Die Simulation gilt nur in diesem Browser und endet mit Reload oder Abmelden. Eine aktive Simulation ist überall sichtbar; während einer Sitzung lässt sich die Zeit nicht umstellen.
 - Sync, Anmeldung, Medien und Bearbeitungszeiten nutzen immer die echte Uhr.
@@ -999,7 +996,7 @@ Gruppe:
 - Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.
 - Geheimnisse liegen nur auf dem Server und nie in Protokollen.
 - Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.
-- Inhalte verlassen CoRe nur über die [KI-Funktionen](#6-ki-funktionen) und die ausdrücklich angeklickte AMBOSS-Suche.
+- Inhalte verlassen ihr Konto nur über die [KI-Funktionen](#6-ki-funktionen) und Feedback ohne Kontobezug (ADR-053).
 - Datenschutztexte versprechen nur, was technisch wirksam ist.
 
 ### Bedienbarkeit
@@ -1008,7 +1005,7 @@ Gruppe:
 - Kernabläufe funktionieren mit Tastatur, Touch und Screenreader, bei 200 % Zoom und mit reduzierter Bewegung. Bedeutung wird nie nur durch Farbe vermittelt.
 - Abbrechen eines Dialogs verändert keine Fachdaten.
 - Texte sind korrektes Deutsch; technische Bezeichnungen gelangen nicht ungefiltert in die Oberfläche.
-- Es gibt einen hellen und einen dunklen Modus, von Hand gewählt. Die Designsprache regeln [ADR-046](decisions.md#adr-046--vollständige-toolbox-designsprache) und [ADR-051](decisions.md#adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht), die Bausteine zeigt der [UI-Katalog](ui-elements.html).
+- Es gibt einen hellen und einen dunklen Modus, von Hand gewählt. Die Designsprache regeln [ADR-046](decisions.md#adr-046--vollständige-toolbox-designsprache) und [ADR-051](decisions.md#adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht).
 - Hinweistexte erklären nur Folgen, Abwägungen und nicht offensichtliches Verhalten.
 
 ### Rückmeldungen und Zuverlässigkeit
@@ -1060,6 +1057,6 @@ Nicht hinein gehört:
 - **Technik:** Module, Tabellen, Routen und Protokolle stehen in [`architecture.md`](architecture.md), Messwerte und Budgets in [`test-portfolio.md`](test-portfolio.md), Offenes in [`todo.md`](todo.md).
 - **Vollständige Aufzählungen,** die die App selbst zeigt (Suchsyntax, Tastenkürzel, Formatlisten).
 
-Probe: Ein Satz gehört hinein, wenn er nach einer vollständigen Neugestaltung der Oberfläche unverändert gälte und eine Abweichung davon ein fachlicher Fehler wäre.
+Probe: Ein Satz gehört hinein, wenn er nach einer Neugestaltung der Oberfläche unverändert gälte und eine Abweichung ein fachlicher Fehler wäre.
 
-Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte, statt sie zu ergänzen. Wo Funktionen logisch voneinander abhängen, steht ein Schaubild als `schaubild`-Block direkt beim Text und wird mit ihm geändert (Schreibweise in [`README.md`](README.md#pflege)). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.
+Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte. Hängen Funktionen voneinander ab, steht ein `schaubild`-Block beim Text und wird mit ihm geändert (Schreibweise in [`README.md`](README.md#pflege)). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.

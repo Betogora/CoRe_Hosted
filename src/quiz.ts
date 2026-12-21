@@ -1,9 +1,9 @@
 import * as v from "valibot";
 import type { AiCardHelpRequest } from "./aiCardHelpContract.ts";
 import { noteMaterialText } from "./aiLearningSummary.ts";
-import type { SourceUnit } from "./aiSourceCards.ts";
-import { MAX_SOURCE_CARDS_PER_PORTION, MAX_SOURCE_PORTION_CHARS, MAX_SOURCE_PORTION_UNITS, SOURCE_CARD_LIMITS, type AiSourceCardsRequest, type GeneratedSourceCards } from "./aiSourceCardsContract.ts";
-import { MAX_AI_SOURCE_WISHES_CHARS, createAiSourceCreationDraft } from "./aiSourceCreation.ts";
+import { runAiSourceCards, type AiSourceCardsRequester, type ReadSource, type SourceUnit } from "./aiSourceCards.ts";
+import { MAX_SOURCE_CARDS_PER_PORTION, MAX_SOURCE_PORTION_CHARS, SOURCE_CARD_LIMITS, type GeneratedSourceCard } from "./aiSourceCardsContract.ts";
+import { MAX_AI_SOURCE_WISHES_CHARS, createAiSourceCreationDraft, type AiSourceSettings } from "./aiSourceCreation.ts";
 import type { Note } from "./coreTypes.ts";
 import { evaluateNoteChoice } from "./notePresentation.ts";
 
@@ -138,12 +138,12 @@ export interface QuizGenerationInput {
 export interface QuizMaterialSources {
   listCardIds: (deckIds: string[]) => Promise<string[]>;
   openNotes: (cardIds: string[]) => Promise<Note[]>;
-  readFile: (file: File) => Promise<SourceUnit[]>;
-  request: (request: AiSourceCardsRequest, signal: AbortSignal) => Promise<GeneratedSourceCards>;
+  readFile: (file: File) => Promise<ReadSource>;
+  request: AiSourceCardsRequester;
 }
 
-const QUIZ_WISH = (count: number) => `Die Karten sind Fragen eines Quiz zur Selbstprüfung. Erstelle genau ${count} Fragen zu verschiedenen Einheiten des Materials. Jede Frage hat genau vier Antwortmöglichkeiten.`;
-export const MAX_QUIZ_WISHES_CHARS = MAX_AI_SOURCE_WISHES_CHARS - QUIZ_WISH(QUIZ_QUESTION_COUNT.max).length - 1;
+const QUIZ_WISH = "Die Karten sind Fragen eines Quiz zur Selbstprüfung. Jede Frage hat genau vier Antwortmöglichkeiten.";
+export const MAX_QUIZ_WISHES_CHARS = MAX_AI_SOURCE_WISHES_CHARS - QUIZ_WISH.length - 1;
 
 function shuffled<T>(items: readonly T[], random: () => number): T[] {
   const result = [...items];
@@ -154,51 +154,48 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
   return result;
 }
 
-/**
- * The material of one request, drawn at random: the model asks about the first units it reads, so the same order would
- * give the same quiz every time.
- */
-export function sampleQuizMaterial(units: readonly SourceUnit[], random = Math.random): SourceUnit[] {
-  const sample: SourceUnit[] = [];
-  let size = 0;
-  for (const unit of shuffled(units, random)) {
-    const clipped = { label: unit.label.slice(0, 120), text: unit.text.slice(0, MAX_SOURCE_PORTION_CHARS) };
-    if (sample.length === MAX_SOURCE_PORTION_UNITS || size + clipped.text.length > MAX_SOURCE_PORTION_CHARS) continue;
-    sample.push(clipped);
-    size += clipped.text.length;
-  }
-  return sample;
-}
-
-/** The route sizes its card range by the material; the largest amount keeps short material from capping the question count. */
-export function quizSourceCardsRequest(units: readonly SourceUnit[], settings: QuizSettings): AiSourceCardsRequest {
-  return {
-    settings: { ...createAiSourceCreationDraft().settings, amount: "more", cardForms: settings.cardForms, wishes: [QUIZ_WISH(settings.questionCount), settings.wishes].filter(Boolean).join("\n") },
-    units: units.map((unit, index) => ({ id: `s${index + 1}`, ...unit })), avoid: [], limit: settings.questionCount,
-  };
+export function quizSourceSettings(settings: QuizSettings): AiSourceSettings {
+  return { ...createAiSourceCreationDraft().settings, amount: "custom", count: settings.questionCount, cardForms: settings.cardForms, wishes: [QUIZ_WISH, settings.wishes].filter(Boolean).join("\n") };
 }
 
 /** The model mostly lists the right option first; the quiz shows the options in random order. */
-export function quizQuestionsFromCards(generated: GeneratedSourceCards, random = Math.random): QuizQuestion[] {
-  return generated.cards.flatMap((card, index) => card.form === "single-choice" || card.form === "multiple-choice"
+export function quizQuestionsFromCards(cards: readonly GeneratedSourceCard[], random = Math.random): QuizQuestion[] {
+  return cards.flatMap((card, index) => (card.form === "single-choice" || card.form === "multiple-choice") && card.options.length === 4
     ? [{ id: `q${index + 1}`, form: card.form, front: card.front, options: shuffled(card.options, random), explanation: card.explanation }] : []);
 }
 
-export async function generateQuizQuestions(input: QuizGenerationInput, sources: QuizMaterialSources, signal: AbortSignal, random = Math.random): Promise<QuizQuestion[]> {
+export interface GeneratedQuiz {
+  questions: QuizQuestion[];
+  /** What the quiz lacks against its order; empty when nothing is missing. */
+  shortfall: string;
+}
+
+export async function generateQuizQuestions(input: QuizGenerationInput, sources: QuizMaterialSources, signal: AbortSignal, random = Math.random): Promise<GeneratedQuiz> {
   let units: SourceUnit[];
-  if (input.file) units = await sources.readFile(input.file);
+  let notices: string[] = [];
+  if (input.file) ({ units, notices } = await sources.readFile(input.file));
   else {
     const cardIds = shuffled(await sources.listCardIds(input.deckIds), random).slice(0, QUIZ_CARD_SAMPLE);
     signal.throwIfAborted();
     const notes = [...new Map((await sources.openNotes(cardIds)).map((note) => [note.id, note])).values()];
     units = notes.flatMap((note) => {
       const material = noteMaterialText(note);
-      return material?.text ? [{ label: material.label, text: material.text }] : [];
+      // Cards skip the source reader, which keeps file units within the route limits.
+      return material?.text ? [{ label: material.label.slice(0, SOURCE_CARD_LIMITS.place), text: material.text.slice(0, MAX_SOURCE_PORTION_CHARS) }] : [];
     });
   }
   signal.throwIfAborted();
   if (!units.length) throw new Error(input.file ? "Die Datei enthält keinen lesbaren Text." : "Der Stapel enthält keine Karten mit lesbarem Text.");
-  const questions = quizQuestionsFromCards(await sources.request(quizSourceCardsRequest(sampleQuizMaterial(units, random), input.settings), signal), random);
-  if (!questions.length) throw new Error("Die KI hat keine verwendbaren Fragen geliefert. Versuche es erneut.");
-  return questions;
+  const result = await runAiSourceCards({ units, settings: quizSourceSettings(input.settings), request: sources.request, signal });
+  signal.throwIfAborted();
+  const questions = quizQuestionsFromCards(result.proposals, random);
+  if (!questions.length) throw new Error(result.stopped?.reason === "error" ? result.stopped.message : result.failed[0]?.message ?? "Die KI hat keine verwendbaren Fragen geliefert. Versuche es erneut.");
+  const skipped = [...new Set([...result.failed.map((failure) => failure.range), ...result.unevaluated])];
+  const shortfall = [
+    questions.length < input.settings.questionCount ? `${questions.length} statt ${input.settings.questionCount} Fragen erstellt.` : "",
+    result.stopped?.reason === "error" ? `Gestoppt: ${result.stopped.message}` : "",
+    !skipped.length ? "" : input.file ? `Nicht ausgewertet: ${skipped.join("; ")}.` : "Ein Teil der Karten wurde nicht ausgewertet.",
+    ...notices,
+  ].filter(Boolean).join(" ");
+  return { questions, shortfall };
 }

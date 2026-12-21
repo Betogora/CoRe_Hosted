@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { loadEnv } from "vite";
 import { AI_SOURCE_CARDS_PROMPT_VERSION } from "../../src/aiSourceCardsContract.ts";
-import { switchColorScheme } from "./support/navigationMenu.ts";
+import { revealNavigation, shellBackButton, switchColorScheme } from "./support/navigationMenu.ts";
 
 async function openCatalogFlow(page: Page) {
   await page.goto("/docs/ui-elements.html?preview=screens");
@@ -12,6 +12,10 @@ async function openCatalogFlow(page: Page) {
 const sourceText = "# Zellatmung\nDie Atmungskette liegt in der inneren Mitochondrienmembran.\n\n# Glykolyse\nDie Glykolyse findet im Cytosol der Zelle statt.";
 const sourceFile = { name: "Zellatmung_Teil-1.md", mimeType: "text/markdown", buffer: Buffer.from(sourceText) };
 const next = (panel: Locator) => panel.getByRole("button", { name: /^Weiter zu den / }).click();
+const chooseCount = async (panel: Locator, count: number) => {
+  await panel.getByRole("radio", { name: "Eigene Anzahl", exact: true }).check();
+  await panel.getByLabel("Anzahl der Karten", { exact: true }).fill(String(count));
+};
 const stepButton = (panel: Locator, name: string) => panel.getByRole("list", { name: "Schritte der automatischen Erstellung" }).getByRole("button", { name: new RegExp(`^${name}`) });
 
 test("Schritte erhalten Text, Lernwünsche und ein einziges Stapelziel bis zur Prüfung", async ({ page }) => {
@@ -53,7 +57,7 @@ test("Schritte erhalten Text, Lernwünsche und ein einziges Stapelziel bis zur P
   await expect(summary).toContainText("Geänderter Textstapel (neuer Stapel)");
   await expect(summary).toContainText("Eingefügter Text");
   await expect(summary).not.toContainText(sourceFile.name);
-  await expect(summary).toContainText("Normal · Etwa 1 Karte");
+  await expect(summary).toContainText("Normal (etwa 1 Karte)");
   await expect(summary).toContainText("Einfach verständlich");
   await expect(summary).toContainText("Bitte Abkürzungen erklären.");
   await summary.getByText("Quelltext ansehen", { exact: true }).click();
@@ -118,6 +122,7 @@ test("Karten aus einer Quelle: Lauf mit Fortschritt, belegte Vorschläge, Abbrec
   await next(panel);
   for (const name of ["Lückentext", "Single Choice", "Multiple Choice"]) await panel.getByRole("checkbox", { name, exact: true }).check();
   await next(panel);
+  await chooseCount(panel, 4);
   await panel.getByRole("button", { name: "Auftrag prüfen", exact: true }).click();
   const summary = page.getByTestId("ai-source-summary");
   await summary.getByRole("button", { name: "Karten erstellen", exact: true }).click();
@@ -131,7 +136,7 @@ test("Karten aus einer Quelle: Lauf mit Fortschritt, belegte Vorschläge, Abbrec
   const proposals = page.getByTestId("ai-source-proposals");
   await expect(proposals.getByRole("heading", { name: "4 Vorschläge", exact: true })).toBeFocused();
   await expect(proposals.getByTestId("ai-source-proposal")).toHaveCount(4);
-  await expect(proposals.getByTestId("ai-source-proposal").first()).toContainText("Frage und Antwort · Eingefügter Text · Zellatmung · Zeilen 1–2");
+  await expect(proposals.getByTestId("ai-source-proposal").first()).toContainText("Frage und Antwort, Eingefügter Text · Zellatmung · Zeilen 1–2");
   await expect(proposals.getByTestId("ai-source-proposal").nth(1)).not.toContainText("{{c1::");
   await expect(proposals.getByLabel("Richtig")).toHaveCount(3);
   await expect(proposals).toContainText("Hinweise der KI");
@@ -180,6 +185,7 @@ async function openAppOrder(page: Page) {
   await next(panel);
   await panel.getByRole("checkbox", { name: "Single Choice", exact: true }).check();
   await next(panel);
+  await chooseCount(panel, 2);
   await panel.getByRole("button", { name: "Auftrag prüfen", exact: true }).click();
   return page.getByTestId("ai-source-summary");
 }
@@ -199,7 +205,7 @@ test("echte App: Vorschläge der Route belegen ihre Stelle und werden erst bei d
   await expect(proposals.getByRole("heading", { name: "2 Vorschläge", exact: true })).toBeVisible();
   await expect(proposals).toContainText("Die Quelle ist sehr kurz.");
   await expect(proposals).toContainText("1 Vorschlag wurde verworfen");
-  await expect(proposals.getByTestId("ai-source-proposal").nth(1)).toContainText("Single Choice · Eingefügter Text · Glykolyse · Zeilen 4–5");
+  await expect(proposals.getByTestId("ai-source-proposal").nth(1)).toContainText("Single Choice, Eingefügter Text · Glykolyse · Zeilen 4–5");
 
   await proposals.getByRole("button", { name: "Alle verwerfen", exact: true }).click();
   await page.getByRole("dialog", { name: "Vorschläge verwerfen?" }).getByRole("button", { name: "Verwerfen", exact: true }).click();
@@ -222,7 +228,7 @@ test("echte App: Fehler für alle Abschnitte führen mit Grund zum Auftrag zurü
   await page.route("**/api/ai/source-cards", (route) => route.fulfill({ status: 429, json: { error: { code: "rate_limited", message: "Gerade wurden zu viele Karten angefordert." } } }));
   const summary = await openAppOrder(page);
   await summary.getByRole("button", { name: "Karten erstellen", exact: true }).click();
-  await expect(summary.getByRole("alert")).toContainText("Gestoppt: Gerade wurden zu viele Karten angefordert. Ab Zellatmung · Zeilen 1–2 wurde die Quelle nicht ausgewertet.");
+  await expect(summary.getByRole("alert")).toContainText("Gestoppt: Gerade wurden zu viele Karten angefordert. Zellatmung · Zeilen 1–2 bis Glykolyse · Zeilen 4–5 wurde nicht ausgewertet.");
   await expect(page.getByTestId("ai-source-proposals")).toHaveCount(0);
   await context.setOffline(true);
   await expect(summary).toContainText("Ohne Verbindung kann die KI keine Karten erstellen.");
@@ -290,7 +296,7 @@ test("echte App schützt den Quellenentwurf bei Navigation und Browser-Zurück",
   await page.getByRole("button", { name: "Karten automatisch erstellen lassen", exact: true }).click();
   await expect(page).toHaveURL(/method=ai-source/);
   await page.locator('input[type="file"]').setInputFiles(sourceFile);
-  await page.getByRole("button", { name: "Erstellen", exact: true }).last().click();
+  await shellBackButton(page).click();
   const guard = page.getByRole("dialog", { name: "Ungespeicherten Entwurf verlassen?" });
   await expect(guard).toBeVisible();
   await guard.getByRole("button", { name: "Weiter bearbeiten" }).click();
@@ -405,7 +411,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("option", { name: "Fachsprache verwenden", exact: true }).click();
       await panel.getByRole("button", { name: "Auftrag prüfen", exact: true }).click();
       await capture("summary");
-      await page.getByRole("button", { name: "Erstellen", exact: true }).last().click();
+      await revealNavigation(page);
+      await shellBackButton(page).click();
       await expect(page.getByRole("dialog", { name: "Ungespeicherten Entwurf verlassen?" })).toBeVisible();
       await capture("draft-dialog");
       await page.getByRole("dialog").getByRole("button", { name: "Verwerfen und verlassen", exact: true }).click();

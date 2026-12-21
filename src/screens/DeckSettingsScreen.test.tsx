@@ -7,6 +7,7 @@ import type { DeckSettingsSection } from "../appNavigation.ts";
 import type { Deck } from "../coreTypes.ts";
 import type { OfflineDeckRecord } from "../workspaceReplica.ts";
 import { DeckSettingsScreen } from "./DeckSettingsScreen.tsx";
+import { getDeckAppearance } from "../ui/deckAppearance.tsx";
 
 const deckId = "deck-biologie";
 const deck = createCoreDeck({ id: deckId, name: "Biologie", cards: createBasicNote(deckId, "Was ist ATP?", "Ein Energieträger.").cards });
@@ -77,6 +78,13 @@ test("deck appearance controls live in the Stack section instead of the page hea
   assert.doesNotMatch(html, /deck-settings-appearance-toolbar/);
 });
 
+test("a deck on the default book shows its derived look in the form", () => {
+  const html = renderScreen();
+  const shown = getDeckAppearance(deck);
+  assert.notDeepEqual(shown, deck.deckSettings.appearance);
+  assert.match(html, new RegExp(`data-testid="deck-settings-title-icon"[^>]*style="color:${shown.iconColor}`));
+});
+
 test("deck primary controls place CoRe mode beside management actions without study starts or separator", () => {
   const html = renderScreen();
   const container = html.match(/<div class="([^"]*)" data-testid="deck-settings-primary-controls">/);
@@ -87,10 +95,10 @@ test("deck primary controls place CoRe mode beside management actions without st
   assert.ok(container);
   assert.doesNotMatch(container[1], /border-t|pt-5/);
   assert.match(controls, />Unterstapel anlegen<\/span><\/button>/);
-  assert.match(controls, /aria-label="CoRe-Modus"/);
+  assert.match(controls, /aria-label="Automatische Umformulierungen"/);
   assert.match(controls, />Löschen<\/span><\/button>/);
   assert.doesNotMatch(html, /<span>(?:Lernen|Varianten lernen)<\/span>/);
-  assert.equal(html.match(/aria-label="CoRe-Modus"/g)?.length, 1);
+  assert.equal(html.match(/aria-label="Automatische Umformulierungen"/g)?.length, 1);
 });
 
 test("deck profiles are copy-on-apply and global learn-ahead is absent", () => {

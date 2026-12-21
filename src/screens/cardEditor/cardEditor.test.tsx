@@ -30,7 +30,7 @@ const services: CardEditorServices = {
 function renderVariants(card = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0]) {
   const graph = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.");
   const deck = createCoreDeck({ id: "deck", name: "Biologie", source: "manual", cards: [card] });
-  return renderToStaticMarkup(<CardEditorVariantsTab deck={deck} note={graph.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
+  return renderToStaticMarkup(<CardEditorVariantsTab now={NOW} deck={deck} note={graph.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
 }
 
 test("the variants tab shows the original, state marks and one row of actions per variant", () => {
@@ -40,7 +40,7 @@ test("the variants tab shows the original, state marks and one row of actions pe
   assert.match(markup, />aktiv<\/span><span[^>]*>als Nächstes</);
   for (const label of ["bearbeiten", "neu generieren", "ausschließen", "löschen"]) assert.match(markup, new RegExp(`aria-label="Variante 1 ${label}"`));
   assert.doesNotMatch(markup, /reaktivieren/);
-  assert.match(markup, /data-testid="variant-readiness"[^>]*>Haltbarkeit 0 von \d+ Tagen · /);
+  assert.match(markup, /data-testid="variant-readiness"[^>]*>Haltbarkeit 0 von \d+ Tagen\. Die nächste richtige Wiederholung fehlt\./);
   assert.match(markup, /Stapeleinstellungen/);
   assert.match(markup, />Weitere Variante generieren</);
 });
@@ -49,7 +49,7 @@ test("a typed card's variant row shows the card's own answer, which the review a
   const typed = createNote({ deckId: "deck", content: createManualNoteContent({ kind: "basic", front: "Symbol für Gold?", back: "Au", typeIn: true }) });
   const card = addCardVariant(typed.cards[0], { front: "Welches Elementsymbol hat Gold?", back: "Gold hat das Symbol Au" });
   const deck = createCoreDeck({ id: "deck", name: "Chemie", source: "manual", cards: [card] });
-  const markup = renderToStaticMarkup(<CardEditorVariantsTab deck={deck} note={typed.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
+  const markup = renderToStaticMarkup(<CardEditorVariantsTab now={NOW} deck={deck} note={typed.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
   assert.match(markup, />Welches Elementsymbol hat Gold\?<\/p><p[^>]*>Au<\/p>/);
   assert.doesNotMatch(markup, /Gold hat das Symbol Au/);
 });

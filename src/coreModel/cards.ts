@@ -14,7 +14,7 @@ interface CardVariantInput extends Partial<Omit<CardVariant, "cardId" | "perform
 }
 
 export function createCardVariant({
-  id = makeId("variant"),
+  id = makeId(),
   cardId,
   variantType = "basic",
   variantLevel = 2,

@@ -1,5 +1,6 @@
 import { test, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { stableId } from "../../../src/coreModel.ts";
 import { createCoreRepository } from "../../../src/coreRepository.ts";
 import { createWorldCapitalsSeed } from "../../../src/fixtures/worldCapitals.ts";
 import type { Deck, Note } from "../../../src/coreTypes.ts";
@@ -63,7 +64,7 @@ export async function resetTestAccount(environment = loadE2EEnvironment(), addit
     ...seedState,
     decks: [...seedState.decks, ...(additional.decks ?? [])],
     notes: [...seedState.notes, ...(additional.notes ?? [])],
-  }, "e2e-test-reset");
+  }, stableId("e2e-test-reset"));
 }
 
 export async function resetToFreshLocalState(page: Page, options: { path?: string; resetCloud?: boolean; waitForCloud?: boolean; additionalDecks?: Deck[]; additionalNotes?: Note[] } = {}) {

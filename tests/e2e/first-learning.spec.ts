@@ -5,6 +5,7 @@ import { createCoreRepository } from "../../src/coreRepository.ts";
 import { readActiveAccountState } from "./support/appState.ts";
 import { loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 import { seedAccountState } from "../support/seedAccountState.ts";
+import { stableId } from "../../src/coreModel.ts";
 
 const SMALL_APKG_FIXTURE = fileURLToPath(new URL("../../fixtures/apkg/matrix/standard-legacy2.apkg", import.meta.url));
 
@@ -21,7 +22,7 @@ async function resetAccountToEmpty() {
     await seedAccountState(client, {
       ...emptyState,
       profile: { ...emptyState.profile, email: environment.email, displayName: "CoRe E2E", onboardingComplete: true },
-    }, "e2e-first-learning-reset");
+    }, stableId("e2e-first-learning-reset"));
   } finally {
     await client.auth.signOut({ scope: "local" }).catch(() => undefined);
     client.auth.dispose?.();
@@ -275,10 +276,11 @@ test("[Vertrag: APKG-Vorschau bis Review] @golden-e2e @beta-core @hosted-core lo
   releaseCloudBootstrap();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Import erfolgreich" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zur Übersicht" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zum Stapel" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Karten prüfen|Weitere Karten erstellen/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Zur Übersicht" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("button", { name: "Zum Stapel" }).click();
+  await expect(page).toHaveURL(/\/lernen\?deck=/);
+  await expect(page.getByTestId(`learn-deck-row-${new URL(page.url()).searchParams.get("deck")}`), "der importierte Stapel ist im Blick").toBeInViewport();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Import erfolgreich" })).toBeVisible();
   await page.getByRole("button", { name: "Jetzt lernen" }).click();
@@ -296,6 +298,6 @@ test("Demo-Daten werden erst nach dem ausdrücklichen Klick angelegt", async ({ 
   await page.getByRole("button", { name: /Demo ausprobieren/ }).click();
 
   await expect(page).toHaveURL(/\/lernen$/, { timeout: 30_000 });
-  await expect(page.getByTestId("learn-deck-row-deck_world_capitals")).toContainText("Welt-Hauptstädte");
+  await expect(page.getByTestId(`learn-deck-row-${stableId("deck_world_capitals")}`)).toContainText("Welt-Hauptstädte");
   expect((await readActiveAccountState(page)).decks).toHaveLength(8);
 });

@@ -15,9 +15,9 @@ Der Lauf kostet Geld. Nenne vor jedem `generate` ohne `--dry` Anfragetyp, Fallza
 
 1. `npm run ai-eval -- cases <typ>` – schreibt die Aufteilung neuer Fälle fest und zeigt die Fallzahlen.
 2. `npm run ai-eval -- generate <typ> --run <name>` – erzeugt die Antworten auf dem Entscheidungsteil (`dev`), höchstens für `--budget` USD (Vorgabe 1). Meldet der Befehl offene Antworten, denselben Befehl wiederholen; vorhandene Antworten bleiben.
-3. `npm run ai-eval -- table <typ> --run <name>` – schreibt die Richterblöcke und nennt je Block den Auftrag. Antworten mit Urteil im Cache brauchen keinen Richter.
-4. Je Block einen Subagenten `eval-judge` mit genau dem genannten Auftrag „Bewerte `<Pfad>`.“ starten, höchstens sechs gleichzeitig. Gib ihnen keine weiteren Hinweise und bewerte nicht selbst.
-5. `npm run ai-eval -- score <typ> --run <name> --judge claude-opus-5-5` – prüft Vollständigkeit, füllt den Urteilscache und zeigt den Bericht. Für den ersten Lauf eines Anfragetyps und für jeden Neustart der Reihe `--baseline` anhängen.
+3. `npm run ai-eval -- table <typ> --run <name> --judge <richtermodell>` – schreibt die Richterblöcke und nennt je Block den Auftrag. Antworten mit Urteil im Cache brauchen keinen Richter.
+4. Je Vergleich ein festes starkes Richtermodell mit Versionsangabe verwenden. Bei einem Wechsel mit einer neu bewerteten Baseline beginnen. Je Block einen frischen, verblindeten Subagenten `eval-judge` mit genau dem genannten Auftrag „Bewerte `<Pfad>`.“ starten, höchstens sechs gleichzeitig. Gib ihnen keine weiteren Hinweise und bewerte nicht selbst.
+5. `npm run ai-eval -- score <typ> --run <name> --judge <richtermodell>` – prüft Vollständigkeit, füllt den Urteilscache und zeigt den Bericht. Für den ersten Lauf eines Anfragetyps und für jeden Neustart der Reihe `--baseline` anhängen.
 6. Dem Nutzer Hauptwert und Entscheidung nennen und die Datei `grenzfaelle.md`, die `score` nennt, als Link geben. Bei Läufen auf dem Entscheidungsteil oder dem Rückhalt liest du sie nicht selbst. Dann denselben Befehl mit `--record` (bei einer Runde mit `--change "<die eine Änderung in einem Satz>"`) und danach `npm run docs:build`.
 
 Nennt `score` fehlende Blöcke, nur für diese den Richter erneut starten; `table` nicht erneut ausführen. Verweigert `--record` den Eintrag, die Meldung dem Nutzer nennen und nichts umgehen.
@@ -55,7 +55,7 @@ Nur auf Wunsch des Nutzers. Handurteile stehen in `fixtures/ai-eval/<typ>.labels
 
 1. `npm run ai-eval -- calibration-table <typ>`
 2. Je Block `eval-judge` mit dem genannten Auftrag starten.
-3. `npm run ai-eval -- calibration-score <typ> --judge claude-opus-5-5` – zeigt Übereinstimmung, Kappa und jede Abweichung. Mit `--record` ins Ledger eintragen, sobald der Nutzer zustimmt.
+3. `npm run ai-eval -- calibration-score <typ> --judge <richtermodell>` – zeigt Übereinstimmung, Kappa und jede Abweichung. Mit `--record` ins Ledger eintragen, sobald der Nutzer zustimmt.
 
 ## Trockenlauf
 

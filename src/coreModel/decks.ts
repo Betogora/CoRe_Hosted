@@ -34,7 +34,7 @@ function splitDeckPath(name: unknown, hierarchyPath: unknown): string[] {
 }
 
 export function createCoreDeck({
-  id = makeId("deck"),
+  id = makeId(),
   name,
   description = "",
   source = "manual",

@@ -41,4 +41,4 @@ npm run gate:push  # Prüflauf vor dem Push
 
 Umgebungsvariablen und Betrieb: [`docs/operations.md`](docs/operations.md).
 
-Gebaut mit React, Vite, Tailwind CSS, Supabase und Vercel.
+Gebaut mit Preact (React-API), Vite, Tailwind CSS, Supabase und Vercel.

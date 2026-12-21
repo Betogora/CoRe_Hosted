@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { readActiveAccountState, resetToFreshLocalState } from "./support/appState.ts";
 import { e2eAuthStatePath } from "./support/e2eEnvironment.ts";
 import { revealNavigation } from "./support/navigationMenu.ts";
+import { stableId } from "../../src/coreModel.ts";
 
-const EUROPE_DECK_ID = "deck_world_capitals_europa";
+const EUROPE_DECK_ID = stableId("deck_world_capitals_europa");
 
 function mainMenu(page: Page) {
   return page.getByRole("navigation", { name: /Hauptmenü|Mobile Hauptnavigation/ }).filter({ visible: true });
@@ -16,8 +17,10 @@ async function planExam(page: Page, name: string) {
   const inspector = page.getByTestId("exam-plan-inspector");
   await inspector.getByRole("textbox", { name: "Name" }).fill(name);
   await inspector.getByRole("button", { name: "Weiter zum Lernstoff" }).click();
-  await inspector.getByRole("searchbox", { name: "Stapel durchsuchen" }).fill("Europa");
-  await inspector.getByRole("checkbox", { name: /^Europa/ }).check();
+  const picker = inspector.getByRole("combobox", { name: /^Stapel wählen/ });
+  await picker.click();
+  await page.locator('[data-deck-select-content="true"]').getByRole("option", { name: /(^|\/ )Europa$/ }).click();
+  await picker.click();
   await inspector.getByRole("button", { name: "Weiter zur Lernzeit" }).click();
   await inspector.getByRole("button", { name: "Lernplan ansehen" }).click();
   const feasibility = page.getByTestId("exam-plan-preview");
@@ -124,7 +127,7 @@ test("Prüfungen bleiben auf dem Handy über die untere Navigation erreichbar", 
   await page.setViewportSize({ width: 320, height: 720 });
   await resetToFreshLocalState(page);
   const bottomNavigation = page.getByRole("navigation", { name: "Mobile Hauptnavigation" });
-  await expect(bottomNavigation.getByRole("button")).toHaveText(["Heute", "Lernen", "Erstellen", "Karten", "Prüfung"]);
+  for (const [index, label] of ["Heute", "Lernen", "Erstellen", "Prüfung", "Karten"].entries()) await expect(bottomNavigation.getByRole("button").nth(index)).toHaveAttribute("aria-label", label);
   await bottomNavigation.getByRole("button", { name: "Prüfung", exact: true }).click();
   await expect(page).toHaveURL(/\/pruefungen$/);
   await expect(page.getByRole("heading", { name: "Noch keine Prüfung geplant" })).toBeVisible();

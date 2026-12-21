@@ -1,10 +1,11 @@
+import type { CardEditorVariantServices } from "./cardCommands.ts";
+import type { AiCardVariantSuccess } from "./aiCardVariantContract.ts";
 import type { CardSearchContext } from "./cardSearchQuery.ts";
 import type { CardBatchAction, CardBatchResult, TextReplaceSession } from "./cardBatchActions.ts";
 import type { HitStudyOrder } from "./hitStudySession.ts";
 import type { Dispatch, SetStateAction } from "react";
 import type { AppRoute, AppViewId, CardEditorTab, CreationCompletionKind, DeckContentTab, createViewRoute } from "./appNavigation.ts";
 import type { ApkgImportSession } from "./apkgImportSession.ts";
-import type { AiCardVariantSuccess } from "./aiCardVariantContract.ts";
 import type { DeckMutationResult } from "./coreWorkspace.ts";
 import type { SimilarNote } from "./cloudRepositoryValidation.ts";
 import type { Card, CardStudyStatePatch, CoreMode, Deck, Note, NoteContent, ReviewEvent, SavedCardSearch } from "./coreTypes.ts";
@@ -60,7 +61,7 @@ export interface CreationScreenProps {
   onSessionCompleted: (completion: { deckId: string; createdCount: number; kind: CreationCompletionKind }) => void;
   onStartDeck: (deck: Deck) => void;
   onReviewDeck: (deckId?: string | null) => void;
-  onOpenDashboard: () => void;
+  onOpenDeck: (deckId: string) => void;
 }
 
 export interface DeckTreeScreenProps {
@@ -77,11 +78,10 @@ interface CardEditorCloudReads {
   listSimilarNotes: (noteId: string, signal: AbortSignal) => Promise<SimilarNote[]>;
 }
 
-export interface CardEditorServices {
+export interface CardEditorServices extends CardEditorVariantServices {
   flagNames: readonly string[];
   runCardAction: (shown: NoteGraph, cardId: string, action: CardBatchAction) => Promise<CardBatchResult>;
   buryCards: (cardIds: string[], buried: boolean) => Promise<Card[]>;
-  editVariant: (cardId: string, variantId: string, text: { front: string; back: string }) => Promise<void>;
   removeNoteMedia: (graph: NoteGraph, names: string[]) => Promise<NoteGraph | null>;
   listReviewEvents: (cardId: string) => Promise<ReviewEvent[]>;
   listTagDirectory: () => Promise<TagDirectoryEntry[]>;
@@ -134,6 +134,7 @@ export interface DecksScreenProps extends DeckTreeScreenProps {
   onOpenLearn: (deckId?: string | null) => unknown;
   onOpenCardSettings: () => unknown;
   onMoveDeck: (deckId: string, parentDeckId?: string | null) => DeckMutationResult | null;
+  onDeleteDeck: (deckId: string) => Promise<boolean>;
   onDraftStateChange: (guard: CardDraftGuard | null) => void;
   savedSearches: readonly SavedCardSearch[];
   onSavedSearchesChange: (searches: SavedCardSearch[]) => unknown;
@@ -162,9 +163,7 @@ export interface DecksCardPage {
   sort: CardTableSort;
   deckIds?: string[];
   selected?: (NoteGraph & { cardId: string }) | null;
-  /**
-   * The card the last answered request asked for; while it differs from the selection, the selection is still loading.
-   */
+  /** The card the last answered request asked for; while it differs from the selection, the selection is still loading. */
   requestedCardId?: string | null;
   loadError?: string | null;
   limitedToLocalCatalog?: boolean;

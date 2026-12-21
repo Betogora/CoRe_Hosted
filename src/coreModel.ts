@@ -5,6 +5,7 @@ export {
   makeId,
   normalizeDeckAppearance,
   stableContentHash,
+  stableId,
 } from "./coreModel/coreValues.ts";
 export {
   cardStudyFromReviewState,
@@ -41,6 +42,7 @@ export {
   duplicateNote,
   fieldSearchKey,
   noteTextIndex,
+  type NoteTextIndex,
   outdateVariantsOfChangedSource,
   planImportedNoteUpdate,
   planNoteContentChange,

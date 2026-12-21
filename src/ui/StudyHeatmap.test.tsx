@@ -59,11 +59,11 @@ test("shared study heatmap defaults to seven days with the streak band and perio
   );
 
   assert.match(markup, /data-testid="study-heatmap-header"[^>]*><h3[^>]*><span[^>]*>1<\/span> <span class="core-study-heatmap-streak-label">Tag Streak<\/span><\/h3>/);
-  assert.match(markup, /style="background:#b95e00;color:var\(--core-heatmap-on-strong\);--heatmap-streak-width:1" data-testid="study-heatmap-header"/);
+  assert.match(markup, /style="background:#ef7d00;color:var\(--core-heatmap-on-strong\);--heatmap-streak-width:1" data-testid="study-heatmap-header"/);
   assert.doesNotMatch(markup, /Lerntage|Morgen fällig/);
   assert.match(markup, /<\/h3><svg[^>]*fill="currentColor"[^>]*lucide-flame core-study-heatmap-emblem/, "heute gelernt: gefüllte Flamme im Band");
-  assert.match(markup, /--core-heatmap-on-strong:#ffffff/);
-  assert.match(markup, /data-heatmap-history-color="#b95e00"/);
+  assert.match(markup, /--core-heatmap-on-strong:#111827/);
+  assert.match(markup, /data-heatmap-history-color="#ef7d00"/);
   assert.doesNotMatch(markup, /Heatmap-Farbe ändern/);
   assert.match(markup, /data-testid="study-heatmap-controls"[\s\S]*Frühere sieben Tage anzeigen[\s\S]*role="combobox"[^>]*aria-label="Heatmap-Zeitraum"[\s\S]*>Woche</);
   assert.match(markup, /Frühere sieben Tage anzeigen/);

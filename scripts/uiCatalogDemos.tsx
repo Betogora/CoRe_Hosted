@@ -9,14 +9,15 @@ import { CoreWordmark } from "../src/ui/CoreWordmark.tsx";
 import { BrainMascot } from "../src/ui/BrainMascot.tsx";
 import { DailyMotivationWidget } from "../src/screens/DailyMotivationWidget.tsx";
 import React, { useRef, useState } from "react";
-import { ArrowUpRight, Ban, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Copy, Eraser, Eye, FileSpreadsheet, FileText, Grid2x2, Info, Layers, List, Maximize2, MoreHorizontal, Palette, Pencil, PenLine, Play, Plus, RefreshCw, Save, Settings, Sparkles, Star, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Ban, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Copy, Eraser, Eye, FileSpreadsheet, FileText, Grid2x2, Info, Layers, List, Maximize2, Menu, MoreHorizontal, Palette, Pencil, PenLine, Play, Plus, RefreshCw, Save, Settings, Sparkles, Star, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { addCardVariant, addNoteField, applyCardStudyStatePatch, cardStudyFromReviewState, type OcclusionMode, createBasicNote, createCoreDeck, createManualNoteContent, createNote, createReviewState, noteBlocks, type ManualContentKind } from "../src/coreModel.ts";
 import type { CardStudyStatePatch, Deck, ExamPlanningSettings, CoreMode, NewReviewOrder, NoteContent, NoteField, OcclusionMask, SavedCardSearch, SyncStatus } from "../src/coreTypes.ts";
 import type { CardEditorServices, DecksCardPageRequest } from "../src/appScreenProps.ts";
 import type { CardEditorTab } from "../src/appNavigation.ts";
 import { NOTE_THEME_COLORS, renderCard, type NotePresentationResult, type NotePresentationTheme } from "../src/notePresentation.ts";
 import type { NoteTypeSource } from "../src/apkgImport.ts";
-import type { AiSourceCardsRequest, GeneratedSourceCard, GeneratedSourceCards } from "../src/aiSourceCardsContract.ts";
+import type { AiSourceCardsRequester } from "../src/aiSourceCards.ts";
+import type { AiSourceCardsRequest, GeneratedSourceCard, GeneratedSourceCards, GeneratedSourceItems, GeneratedSourceSelection } from "../src/aiSourceCardsContract.ts";
 import { NoteLayoutContext, type NoteLayoutSource } from "../src/ui/noteLayoutContext.ts";
 import { catalogEntryFromCard } from "../src/workspaceReplica.ts";
 import { matchesCardSearch, parseCardSearchQuery, searchesDuplicates } from "../src/cardSearchQuery.ts";
@@ -37,8 +38,13 @@ import { CoreDatePicker } from "../src/ui/CoreDatePicker.tsx";
 import { CoreCheckbox, CoreRadio, CoreSlider, CoreSwitch } from "../src/ui/formControls.tsx";
 import { FlagDot, FlagIcon, FlagPicker } from "../src/ui/flagUi.tsx";
 import { TagInput } from "../src/ui/TagInput.tsx";
-import { COLOR_PICKER_PRESETS, ColorPicker, ColorSwatchButton, ColorSwatchRow } from "../src/ui/ColorPicker.tsx";
+import { ColorPicker, ColorSwatchButton, ColorSwatchRow, EDITOR_COLOR_PRESETS } from "../src/ui/ColorPicker.tsx";
 import { FileDropField } from "../src/ui/FileDropField.tsx";
+import { AppFileDrop } from "../src/ui/AppFileDrop.tsx";
+import { MOD_KEY, ShortcutsDialog } from "../src/ui/ShortcutsDialog.tsx";
+import { FeedbackButton } from "../src/ui/FeedbackButton.tsx";
+import { FeedbackEntryContext } from "../src/ui/feedbackEntry.ts";
+import { DECK_CONTENT_TABS } from "../src/screens/screenConstants.ts";
 import { SettingsSaveBar } from "../src/ui/SettingsSaveBar.tsx";
 import { VariantGenerationBar } from "../src/ui/VariantGenerationBar.tsx";
 import { AppNavigation } from "../src/ui/AppNavigation.tsx";
@@ -46,7 +52,7 @@ import { WorkspaceStoreContext } from "../src/useWorkspaceStore.ts";
 import { createWorkspaceStore } from "../src/workspaceStore.ts";
 import { bindFieldTimingsAccount } from "../src/fieldTimings.ts";
 import { DeckAppearanceIcon } from "../src/ui/deckAppearance.tsx";
-import { DeckOptionsMenu } from "../src/ui/DeckOptionsMenu.tsx";
+import { DeckDeleteDialog, DeckOptionsMenu } from "../src/ui/DeckOptionsMenu.tsx";
 import { DECK_TREE_VIEW_OPTIONS, DeckTree } from "../src/ui/DeckTree.tsx";
 import type { DeckTreeView } from "../src/ui/deckTreeView.ts";
 import { DeckSubstacksPanel } from "../src/screens/DeckSubstacksPanel.tsx";
@@ -63,7 +69,10 @@ import { CardPresentationSurface } from "../src/ui/CardPresentationSurface.tsx";
 import { RichTextEditor } from "../src/ui/RichTextEditor.tsx";
 import { EditorToolbar, EditorToolbarContext } from "../src/ui/EditorToolbar.tsx";
 import { PdfDocumentViewer } from "../src/ui/PdfDocumentViewer.tsx";
-import { LearningAreaHeader } from "../src/screens/LearningAreaHeader.tsx";
+import { cardSettingsShellAction, LearningAreaHeader } from "../src/screens/LearningAreaHeader.tsx";
+import { cardFilterShellAction } from "../src/screens/cardSearch/CardSearchBar.tsx";
+import { useShellActions } from "../src/ui/useShellActions.ts";
+import { IslandLead, IslandOthers } from "../src/ui/IslandActions.tsx";
 import { ratingButtons } from "../src/screens/screenConstants.ts";
 import { AuthGateScreen } from "../src/screens/AuthGateScreen.tsx";
 import { SyncConflictPanel } from "../src/screens/SyncConflictPanel.tsx";
@@ -108,6 +117,7 @@ import { CreationMenu, CreationMenuAction, CreationMenuForm } from "../src/ui/Cr
 import { QUIZ_CATALOG_STATES, askQuizHelpDemo, catalogQuizzes, generateQuizDemo, quizCatalogStart, type QuizCatalogState } from "./uiCatalogQuiz.ts";
 import { DeckMindMapsPanel } from "../src/screens/DeckMindMapsPanel.tsx";
 import { createLearningSummary, createSummarySettings, loadLearningSummaries, saveLearningSummary } from "../src/learningSummaries.ts";
+import { focusOnMount } from "../src/ui/focusOnMount.ts";
 
 const today = "2026-10-02";
 const heatmapDemo = createStudyHeatmapModelFromCounts({
@@ -175,6 +185,13 @@ for (const [index, name] of ["Südeuropa", "Portugal", "Lissabon"].entries()) {
   substackDemoDecks.push(createCoreDeck({ id: `catalog-substack-${index}`, name, source: "manual", parentDeckId: parent.id, hierarchyPath: [...parent.hierarchyPath, name], cards: [] }));
 }
 
+/** Gives every dialog and session head of the catalog its feedback entry, as signed-in accounts see it. */
+export function CatalogFeedbackEntry({ children }: { children: React.ReactNode }) {
+  const toast = useToast();
+  const open = React.useCallback(() => toast("Hier öffnet sich Feedback.", { tone: "info" }), [toast]);
+  return <FeedbackEntryContext.Provider value={open}>{children}</FeedbackEntryContext.Provider>;
+}
+
 export function Demo({ title, children, wide = false }: { title: string; children: React.ReactNode; wide?: boolean }) {
   return <article className={`catalog-demo${wide ? " catalog-demo-wide" : ""}`}><h4>{title}</h4><div className="catalog-demo-content">{children}</div></article>;
 }
@@ -193,7 +210,7 @@ function ActionsDemo({ section }: { section: string }) {
     {section === "buttons" && <Demo title="IconButton · normal, destruktiv, destruktiv-dezent und ghost"><div className="catalog-row">{(["secondary", "destructive", "destructive-quiet", "ghost"] as const).map((variant) => <CoreTooltip key={variant} label={variant}><IconButton variant={variant} label={`${variant}: Beispielaktion`} icon={variant.startsWith("destructive") ? Trash2 : Settings} onClick={() => toast("Icon-Aktion ausgeführt.")} /></CoreTooltip>)}</div></Demo>}
     {section === "buttons" && <Demo title="CloseButton · Kreuz von Dialogen, Leisten und Toasts"><div className="catalog-row"><CloseButton label="Beispiel schließen" onClick={() => toast("Geschlossen.")} /><CloseButton label="Gesperrtes Schließen" disabled /></div></Demo>}
     {section === "buttons" && <ShowMoreDemo />}
-    {section === "buttons" && <Demo title="Disclosure · Abschnitt an Ort und Stelle aufklappen"><Disclosure summary="Erledigt (2)"><ul className="mt-2 grid gap-1 core-body text-core-muted line-through"><li>Zusammenfassung lesen · Atmung</li><li>Neue Karten · Niere</li></ul></Disclosure></Demo>}
+    {section === "buttons" && <Demo title="Disclosure · Abschnitt an Ort und Stelle aufklappen"><Disclosure summary="Erledigt (2)"><ul className="mt-2 grid gap-1 core-body text-core-muted line-through"><li>Zusammenfassung lesen: Atmung</li><li>Neue Karten: Niere</li></ul></Disclosure></Demo>}
     {section === "buttons" && <Demo title="CrossLinkButton · weiter und zurück"><div className="catalog-row"><CrossLinkButton onSelect={() => toast("Querlink gewählt.")}>Alle ansehen</CrossLinkButton><CrossLinkButton direction="back" onSelect={() => toast("Zurück gewählt.")}>Erstellen</CrossLinkButton></div></Demo>}
     {section === "tooltips" && <Demo title="CoreTooltip · Text, Wert und Stapel"><div className="catalog-row"><CoreTooltip label="Kurzer Hinweis"><IconButton label="Hinweis anzeigen" icon={Info} /></CoreTooltip><CoreTooltip label="Neu" value="12 Karten" swatchColor="var(--core-learning-status-new)"><span tabIndex={0}>Lernstatus</span></CoreTooltip><CoreTooltip label="Welt-Hauptstädte" deckAppearance={deck.deckSettings.appearance}><span tabIndex={0}>Stapelhinweis</span></CoreTooltip></div></Demo>}
     {section === "tooltips" && <Demo title="InfoHint · Erklärung hinter einem Zeilentitel, bei Hover und per Klick" wide><div className="core-settings-list w-full"><div className="core-settings-row"><div className="core-settings-row-heading"><label htmlFor="catalog-info-hint" className="core-settings-row-title">Lernkarten vorziehen</label><InfoHint label="Lernkarten vorziehen" id="catalog-info-hint-text">Ist sonst keine Karte mehr dran, zeigt dir CoRe Lernschritte, die innerhalb dieser Zeit fällig würden, schon jetzt. So musst du nicht warten oder für wenige Karten später zurückkommen. Wiederholungen werden nie vorgezogen; 0 schaltet das aus.</InfoHint></div><div className="core-settings-row-control"><CoreNumberField id="catalog-info-hint" value={20} min={0} max={720} unit="Min." ariaDescribedBy="catalog-info-hint-text" className="w-32" onChange={() => undefined} /></div></div><div className="core-settings-row" data-layout="inline"><div className="core-settings-row-heading"><span className="core-settings-row-title">Lokaler Gerätespeicher</span><CoreTag tone="warning">Nicht dauerhaft</CoreTag><InfoHint label="Nicht dauerhaft">Dein Browser darf die lokal gespeicherten Daten bei Platzmangel löschen. Synchronisierte Daten bleiben im Konto; noch nicht synchronisierte Änderungen können verloren gehen.</InfoHint></div><div className="core-settings-row-control"><span className="core-settings-row-value">1,2 MB von 4,8 GB</span></div></div></div></Demo>}
@@ -211,8 +228,8 @@ function FoundationsDemo({ section }: { section: string }) {
   return <>
     {section === "surfaces" && <Demo title="SoftPanel"><SoftPanel className="p-6"><p className="core-body text-core-text">Erhöhte Inhaltsfläche mit kanonischem Schatten.</p></SoftPanel></Demo>}
     {section === "headings" && <Demo title="PageHeader"><PageHeader title="Heute lernen" action={<IconButton label="Hinzufügen" icon={Plus} />} /></Demo>}
-    {section === "headings" && <Demo title="PageHeader · Begrüßung von Heute und Seitenzustand"><div className="grid gap-6"><PageHeader greeting="Willkommen zurück," title="Noemi!" /><PageHeader title="Simulator" tag={<CoreTag tone="neutral">Nur lokal</CoreTag>} /></div></Demo>}
-    {section === "headings" && <Demo title="PageHeader · Rücklink und Aktionen eines Erstellungswegs"><div className="core-creation-way"><PageHeader title="Karte selbst erstellen" back={{ label: "Erstellen", onSelect: () => undefined }} action={<div className="flex flex-wrap gap-2"><ActionButton variant="secondary" icon={FileText}>PDF/Text anfügen</ActionButton><ActionButton variant="secondary" icon={Eye}>Vorschau</ActionButton></div>} /></div></Demo>}
+    {section === "headings" && <Demo title="PageHeader · Begrüßung von Heute und Seitenzustand"><div className="grid gap-6"><PageHeader title={<span className="core-dashboard-name">Willkommen zurück, Noemi!</span>} /><PageHeader title="Simulator" tag={<CoreTag tone="neutral">Nur lokal</CoreTag>} /></div></Demo>}
+    {section === "headings" && <Demo title="PageHeader · Rücklink und Aktionen ohne App-Navigation"><div className="core-creation-way"><PageHeader title="Karte selbst erstellen" back={{ label: "Erstellen", onSelect: () => undefined }} action={<div className="flex flex-wrap gap-2"><ActionButton variant="secondary" icon={FileText}>PDF/Text anfügen</ActionButton><ActionButton variant="secondary" icon={Eye}>Vorschau</ActionButton></div>} /></div></Demo>}
     {section === "surfaces" && <Demo title="EmptyState"><EmptyState icon={BookOpen} title="Noch keine Karten" body="Erstelle deine erste Karte oder importiere einen Anki-Stapel." action={<ActionButton variant="primary" icon={Plus}>Erste Karte erstellen</ActionButton>} /></Demo>}
     {section === "symbols" && <Demo title="DeckAppearanceIcon"><div className="catalog-row"><DeckAppearanceIcon deck={deck} /></div></Demo>}
     {section === "charts" && <Demo title="StatTile · mit und ohne Hinweis"><div className="catalog-row items-start gap-8"><StatTile label="Karten" value="128" hint="In deiner Sammlung" /><StatTile label="Lernzeit" value="24 Min." /><StatTile label="Erfolgsrate" value="83,3 %" /></div></Demo>}
@@ -224,12 +241,11 @@ function FoundationsDemo({ section }: { section: string }) {
 }
 
 const STEP_DEMO_ITEMS = [{ label: "Quelle und Stapel" }, { label: "Vorgaben" }, { label: "Karten" }];
-const TAB_DEMO_ITEMS = [{ value: "substacks", label: "Unterstapel" }, { value: "summaries", label: "Zusammenfassungen" }, { value: "mindmap", label: "Mind Map" }, { value: "cards", label: "Karten" }] as const;
 
 function StructureDemo({ section }: { section: string }) {
   const [planStep, setPlanStep] = useState(1);
-  const [tab, setTab] = useState<(typeof TAB_DEMO_ITEMS)[number]["value"]>("cards");
-  const [headTab, setHeadTab] = useState<(typeof TAB_DEMO_ITEMS)[number]["value"]>("cards");
+  const [tab, setTab] = useState<(typeof DECK_CONTENT_TABS)[number]["value"]>("cards");
+  const [headTab, setHeadTab] = useState<(typeof DECK_CONTENT_TABS)[number]["value"]>("cards");
   const [view, setView] = useState("list");
   const [dialog, setDialog] = useState<"s" | "m" | "l" | null>(null);
   const [dialogTab, setDialogTab] = useState<"content" | "study">("content");
@@ -245,14 +261,14 @@ function StructureDemo({ section }: { section: string }) {
       <Steps ariaLabel="Schritte der automatischen Erstellung" items={STEP_DEMO_ITEMS} current={1} />
       <div className="max-w-[18rem]"><Steps ariaLabel="Schritte der automatischen Erstellung, schmal" items={STEP_DEMO_ITEMS} current={1} /></div>
     </div></Demo>}
-    {section === "struktur" && <Demo title="CoreTabs und CoreTabPanel" wide><CoreTabs ariaLabel="Stapelinhalte" tabs={TAB_DEMO_ITEMS} value={tab} onValueChange={setTab} panelId="catalog-deck-content" /><CoreTabPanel panelId="catalog-deck-content" value={tab} className="pt-4 core-body text-core-secondary">Inhalt des Reiters {TAB_DEMO_ITEMS.find((item) => item.value === tab)?.label}.</CoreTabPanel></Demo>}
-    {section === "struktur" && <Demo title="Kopf der Stapelinhalte · Brotkrumen, Titel und Unterstreichungs-Reiter" wide>
-      <div className="core-deck-content-head">
+    {section === "struktur" && <Demo title="CoreTabs und CoreTabPanel" wide><CoreTabs ariaLabel="Stapelinhalte" tabs={DECK_CONTENT_TABS} value={tab} onValueChange={setTab} panelId="catalog-deck-content" /><CoreTabPanel panelId="catalog-deck-content" value={tab} className="pt-4 core-body text-core-secondary">Inhalt des Reiters {DECK_CONTENT_TABS.find((item) => item.value === tab)?.label}.</CoreTabPanel></Demo>}
+    {section === "struktur" && <Demo title="Kopf der Stapelinhalte · Pfad und Unterstreichungs-Reiter; Titel und Symbol stehen in der Navigation" wide>
+      <div className="core-deck-content-head" data-title-in-shell="true">
         <nav className="core-deck-folder-breadcrumb" aria-label="Stapelpfad"><button type="button">Alle Stapel</button><ChevronRight size={16} aria-hidden="true" /><button type="button">Welt-Hauptstädte</button><ChevronRight size={16} aria-hidden="true" /><span aria-current="page">Europa</span></nav>
-        <div className="core-deck-content-heading"><DeckAppearanceIcon deck={child} className="size-7" iconSize={16} /><h3 className="core-deck-content-title">Europa</h3></div>
-        <div className="core-deck-content-tabs"><CoreTabs ariaLabel="Inhalte von Europa" tabs={TAB_DEMO_ITEMS} value={headTab} onValueChange={setHeadTab} panelId="catalog-deck-head" /></div>
+        <div className="sr-only"><h3 className="core-deck-content-title">Europa</h3></div>
+        <div className="core-deck-content-tabs"><CoreTabs ariaLabel="Inhalte von Europa" tabs={DECK_CONTENT_TABS} value={headTab} onValueChange={setHeadTab} panelId="catalog-deck-head" /></div>
       </div>
-      <CoreTabPanel panelId="catalog-deck-head" value={headTab} className="core-body text-core-secondary">Inhalt des Reiters {TAB_DEMO_ITEMS.find((item) => item.value === headTab)?.label}.</CoreTabPanel>
+      <CoreTabPanel panelId="catalog-deck-head" value={headTab} className="core-body text-core-secondary">Inhalt des Reiters {DECK_CONTENT_TABS.find((item) => item.value === headTab)?.label}.</CoreTabPanel>
     </Demo>}
     {section === "struktur" && <Demo title="Karteneditor · Abschnitte auf einer Fläche, Lernstand als Reifeband und Zeilenliste" wide>
       <div className="core-card-editor-frame overflow-hidden rounded-panel border border-core-border"><CardEditorStudyTab graph={{ note: variantStudyGraph.note, cards: [variantStudyCard] }} card={variantStudyCard} now={`${today}T09:00:00Z`} services={catalogCardEditorServices} /></div>
@@ -264,6 +280,9 @@ function StructureDemo({ section }: { section: string }) {
         {dialog === "m" ? <CoreTabPanel panelId="catalog-dialog-panel" value={dialogTab} className="core-body text-core-text">{dialogTab === "content" ? "Felder der Karte." : "Lernstand der Karte."}</CoreTabPanel> : <ul className="core-settings-list">{["geo", "hauptstaedte", "europa", "afrika"].map((tag, index) => <li key={tag} className="flex min-h-12 items-center justify-between gap-3 core-body"><span className="font-medium text-core-text">{tag}</span><span className="text-core-muted">{`${(index + 1) * 13} Karten`}</span></li>)}</ul>}
       </DialogFrame>
       <ActionDialog open={discardOpen} title="Änderungen verwerfen?" description="Deine Eingaben in diesem Dialog gehen verloren." confirmLabel="Verwerfen" cancelLabel="Weiter bearbeiten" destructive onConfirm={() => { setDiscardOpen(false); setDialog(null); }} onCancel={() => setDiscardOpen(false)} />
+    </Demo>}
+    {section === "dialogs" && <Demo title="FeedbackButton · im Kopf von Lernmodus und Dialogen, nur für angemeldete Konten">
+      <div className="catalog-row"><FeedbackButton /></div>
     </Demo>}
   </>;
 }
@@ -328,7 +347,7 @@ function ChoiceControlsDemo() {
         <CoreSwitch label="Deaktiviert und an" disabled checked />
       </div>
     </Demo>
-    <Demo title="CoreModeControl"><CoreModeControl value={mode} onChange={setMode} /></Demo>
+    <Demo title="CoreModeControl">Automatische Umformulierungen <CoreModeControl value={mode} onChange={setMode} /></Demo>
     <Demo title="CoreSlider · Label, Wert und Zustände">
       <div className="grid gap-6">
         <CoreSlider label="Gewünschte Erinnerungsrate" min={70} max={99} value={retention} formatValue={(value) => `${value} %`} onValueChange={setRetention} />
@@ -342,48 +361,83 @@ function ChoiceControlsDemo() {
 function FormsDemo({ section }: { section: string }) {
   const [value, setValue] = useState("reviews-first");
   const [deckId, setDeckId] = useState(deck.id);
+  const [scopeDeckId, setScopeDeckId] = useState("");
   const [scope, setScope] = useState<"all" | string[]>([deck.id]);
+  const [examDeckIds, setExamDeckIds] = useState<ReadonlySet<string>>(() => new Set([deck.id]));
   const [date, setDate] = useState(today);
   const [fileName, setFileName] = useState("");
+  const [pageDrop, setPageDrop] = useState(false);
   const [learnAhead, setLearnAhead] = useState(20);
   const [fontSize, setFontSize] = useState(16);
   return <>
     {section === "forms" && <Demo title="CoreSelect"><CoreSelect ariaLabel="Kartenreihenfolge" value={value} onValueChange={setValue} options={[{ value: "reviews-first", label: "Fällige Karten zuerst" }, { value: "mixed", label: "Neue und fällige mischen" }, { value: "new-first", label: "Neue Karten zuerst" }]} /></Demo>}
     {section === "forms" && <Demo title="DeckSelect · Hierarchie und Suche"><DeckSelect ariaLabel="Zielstapel" value={deckId} onValueChange={setDeckId} decks={sampleDecks} /></Demo>}
+    {section === "forms" && <Demo title="DeckSelect · Sonderoption vor den Stapeln"><DeckSelect ariaLabel="Suchbereich" value={scopeDeckId} specialOption={{ value: "", label: "Alle Stapel", icon: Layers }} onValueChange={setScopeDeckId} decks={sampleDecks} /></Demo>}
     {section === "forms" && <Demo title="DeckSelect · Icon-Auslöser"><DeckSelect triggerIcon={Plus} ariaLabel="Stapel anpinnen" value="" menuAlign="end" onValueChange={setDeckId} decks={sampleDecks} /></Demo>}
     {section === "forms" && <Demo title="DeckMultiSelect · eingeschlossene Unterstapel"><DeckMultiSelect value={scope} onValueChange={setScope} decks={sampleDecks} /></Demo>}
+    {section === "forms" && <Demo title="DeckMultiSelect · Kontrollkästchen je Stapel für den Prüfungsplaner"><DeckMultiSelect decks={sampleDecks} selected={examDeckIds} triggerLabel={`${examDeckIds.size} Stapel`} onToggle={(id, on) => setExamDeckIds((current) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; })} /></Demo>}
     {section === "forms" && <Demo title="CoreDatePicker"><CoreDatePicker today={today} value={date} min="2026-09-01" max="2027-12-31" ariaLabel="Lerndatum wählen" onValueChange={setDate} /></Demo>}
     {section === "forms" && <Demo title="Native Felder"><label className="catalog-field">Stapelname<input className="min-h-control rounded-control border border-core-border px-3 text-core-text" defaultValue="Biologie" /></label><label className="catalog-field">Neue Karten pro Tag<input type="number" defaultValue={20} min={0} className="min-h-control rounded-control border border-core-border px-3 text-core-text" /></label><label className="catalog-field">Ungültige Eingabe<input aria-invalid="true" aria-describedby="catalog-input-error" className="min-h-control rounded-control border border-core-danger px-3" defaultValue="" /><span id="catalog-input-error" className="text-core-danger">Bitte einen Namen eingeben.</span></label><label className="catalog-field">Mehrzeiliger Inhalt<textarea defaultValue="Zusätzlicher Kontext" className="rounded-control border border-core-border p-3" /></label><label className="catalog-field">Passwort<input type="password" defaultValue="beispiel" className="min-h-control rounded-control border border-core-border px-3" /></label><label className="catalog-field">Deaktiviertes Feld<input disabled defaultValue="Nicht verfügbar" className="min-h-control rounded-control border border-core-border px-3 disabled:opacity-50" /></label></Demo>}
     {section === "forms" && <Demo title="CoreNumberField · Einstellungszeile" wide><div className="core-settings-list w-full"><div className="core-settings-row"><label htmlFor="catalog-learn-ahead" className="core-settings-row-title">Lernkarten vorziehen</label><div className="core-settings-row-control"><CoreNumberField id="catalog-learn-ahead" value={learnAhead} min={0} max={720} unit="Min." className="w-32" onChange={setLearnAhead} /></div></div><div className="core-settings-row" data-layout="inline"><span className="core-settings-row-title">Profilzeitzone</span><div className="core-settings-row-control"><span className="core-settings-row-value">Europe/Berlin</span></div></div></div></Demo>}
     {section === "forms" && <Demo title="CoreNumberField · mit Minus und Plus"><CoreNumberField id="catalog-font-size" stepLabel="Schriftgröße" ariaLabel="Schriftgröße in Pixel" value={fontSize} min={10} max={32} onChange={setFontSize} /></Demo>}
     {section === "forms" && <Demo title="FileDropField"><FileDropField accept="image/*" pasteImages ariaLabel="Bild einfügen oder ablegen" prompt="Bild mit Strg+V einfügen oder hier ablegen" detail="PNG, JPEG, GIF oder WebP" actionLabel={fileName ? "Bild ersetzen" : "Bild auswählen"} onFile={(file) => setFileName(file.name)}>{fileName && <p className="core-body">{fileName}</p>}</FileDropField></Demo>}
+    {section === "forms" && <Demo title="AppFileDrop · Datei irgendwo auf die Seite ziehen"><ActionButton variant="secondary" aria-pressed={pageDrop} onClick={() => setPageDrop(!pageDrop)}>{pageDrop ? "Seitenablage ausschalten" : "Seitenablage einschalten"}</ActionButton>{pageDrop ? <AppFileDrop title="Zum Importieren ablegen" caption="Anki-Paket (.apkg, .colpkg)" onFile={(file) => setFileName(file.name)} /> : null}</Demo>}
   </>;
 }
 
 function FeedbackDemo({ section }: { section: string }) {
   const [dialog, setDialog] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   const [bar, setBar] = useState(false);
-  const [variantBar, setVariantBar] = useState<"running" | "outcome" | null>(null);
+  const [variantBar, setVariantBar] = useState<"running" | "refresh" | "outcome" | null>(null);
   const toast = useToast();
   const progress = { total: 40, completedTodayCount: 16, newCount: 12, inProgressCount: 4, dueCount: 8 };
   return <>
     {section === "feedback" && <Demo title="StatusMessage · alle Töne">{(["info", "success", "warning", "error"] as const).map((tone) => <StatusMessage key={tone} tone={tone}>{({ info: "Die Synchronisierung steht noch aus.", success: "Karte wurde erfolgreich gespeichert.", warning: "Einige Medien fehlen.", error: "Der Import konnte nicht abgeschlossen werden." })[tone]}</StatusMessage>)}</Demo>}
-    {section === "feedback" && <Demo title="Toast · Erfolg, Hinweis, Fehler, Rückgängig und Aktion"><div className="catalog-row"><ActionButton variant="primary" onClick={() => toast("Karte gespeichert.")}>Erfolg</ActionButton><ActionButton variant="secondary" onClick={() => toast("Lerntimer abgelaufen.", { tone: "info" })}>Hinweis</ActionButton><ActionButton variant="secondary" onClick={() => toast("Rückgängig fehlgeschlagen.", { tone: "error" })}>Fehler</ActionButton><ActionButton variant="secondary" onClick={() => toast("Karte nach „Europa“ verschoben.", { undo: () => toast("Rückgängig gemacht.") })}>Mit Rückgängig</ActionButton><ActionButton variant="secondary" onClick={() => toast("Lernbremse erreicht: 4-mal vergessen.", { tone: "info", action: { label: "Bearbeiten", onAction: () => toast("Editor geöffnet.") } })}>Mit Aktion</ActionButton></div></Demo>}
+    {section === "feedback" && <Demo title="Toast · Erfolg, Hinweis, Fehler, Rückgängig, Aktion und langer Name"><div className="catalog-row"><ActionButton variant="primary" onClick={() => toast("Karte gespeichert.")}>Erfolg</ActionButton><ActionButton variant="secondary" onClick={() => toast("Lerntimer abgelaufen.", { tone: "info" })}>Hinweis</ActionButton><ActionButton variant="secondary" onClick={() => toast("Rückgängig fehlgeschlagen.", { tone: "error" })}>Fehler</ActionButton><ActionButton variant="secondary" onClick={() => toast("Karte nach „Europa“ verschoben.", { undo: () => toast("Rückgängig gemacht.") })}>Mit Rückgängig</ActionButton><ActionButton variant="secondary" onClick={() => toast("Lernbremse erreicht: 4-mal vergessen.", { tone: "info", action: { label: "Bearbeiten", onAction: () => toast("Editor geöffnet.") } })}>Mit Aktion</ActionButton><ActionButton variant="secondary" onClick={() => toast("„A. pancreatica magna • Ursprung: A. splenica • Verlauf: Zieht dorsal des Pankreasschwanzes nach kaudal“ mit 2 Karten gelöscht.", { undo: () => toast("Rückgängig gemacht.") })}>Mit langem Namen</ActionButton></div></Demo>}
     {section === "dialogs" && <Demo title="ActionDialog"><ActionButton variant="destructive" onClick={() => setDialog(true)}>Löschdialog öffnen</ActionButton><ActionDialog open={dialog} title="Stapel löschen?" description="Diese Demo verändert ausschließlich ihren eigenen Zustand." confirmLabel="Löschen" cancelLabel="Abbrechen" discardLabel="Entwurf verwerfen" destructive onConfirm={() => { setDialog(false); toast("Beispiel bestätigt."); }} onCancel={() => setDialog(false)} onDiscard={() => setDialog(false)} /></Demo>}
+    {section === "dialogs" && <Demo title="ShortcutsDialog"><ActionButton variant="secondary" onClick={() => setShortcuts(true)}>Tastenkürzel öffnen</ActionButton><ShortcutsDialog open={shortcuts} onClose={() => setShortcuts(false)} groups={[{ title: "Liste", shortcuts: [["/", "Suche fokussieren"], [`${MOD_KEY}+A`, "Alle Treffer auswählen"]] }, { title: "Karte oder Auswahl", shortcuts: [["M", "Markieren oder Markierung entfernen"], ["Entf", "Löschen"]] }]} /></Demo>}
     {section === "dialogs" && <Demo title="SettingsSaveBar"><ActionButton variant="secondary" onClick={() => setBar(true)}>Speicherleiste öffnen</ActionButton><SettingsSaveBar open={bar} failed={false} mode="global" onSave={() => { setBar(false); toast("Beispiel gespeichert."); }} onDiscard={() => setBar(false)} /></Demo>}
     {section === "progress" && <Demo title="DailyReviewProgress"><DailyReviewProgress progress={progress} /></Demo>}
     {section === "progress" && <Demo title="DailyReviewProgress · Tooltip unter dem Balken"><DailyReviewProgress progress={progress} tooltipSide="bottom" testId="study-daily-progress-below" /></Demo>}
-    {section === "progress" && <Demo title="VariantGenerationBar"><div className="flex flex-wrap gap-2"><ActionButton variant="secondary" onClick={() => setVariantBar("running")}>Variantenleiste anzeigen</ActionButton><ActionButton variant="secondary" onClick={() => setVariantBar("outcome")}>Mit Abschlussmeldung</ActionButton></div>{variantBar ? <VariantGenerationBar deck={deck} done={variantBar === "running" ? 7 : 18} total={18} outcome={variantBar === "outcome" ? "Gestoppt nach 7 Varianten: Keine Verbindung" : null} onCancel={() => setVariantBar(null)} onClose={() => setVariantBar(null)} onShow={() => setVariantBar(null)} /> : null}</Demo>}
+    {section === "progress" && <Demo title="VariantGenerationBar"><div className="flex flex-wrap gap-2"><ActionButton variant="secondary" onClick={() => setVariantBar("running")}>Variantenleiste anzeigen</ActionButton><ActionButton variant="secondary" onClick={() => setVariantBar("refresh")}>Neu generieren</ActionButton><ActionButton variant="secondary" onClick={() => setVariantBar("outcome")}>Mit Abschlussmeldung</ActionButton></div>{variantBar ? <VariantGenerationBar deck={deck} title={variantBar === "refresh" ? "Varianten neu generieren" : undefined} done={variantBar === "outcome" ? 18 : 7} total={18} outcome={variantBar === "outcome" ? "Gestoppt nach 7 Varianten: Keine Verbindung" : null} onCancel={() => setVariantBar(null)} onClose={() => setVariantBar(null)} onShow={() => setVariantBar(null)} /> : null}</Demo>}
     {section === "progress" && <Demo title="Prozessindikator"><div className="core-statistics-load-track" role="progressbar" aria-label="Statistik wird aktualisiert"><span className="core-statistics-load-segment" /></div></Demo>}
   </>;
+}
+
+function IslandDemoActions({ kind }: { kind: string }) {
+  const toast = useToast();
+  const [deckView, setDeckView] = useState("list");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const settings = cardSettingsShellAction(() => toast("Lerneinstellungen geöffnet."));
+  useShellActions(kind === "exam" ? [{ id: "exam-add", label: "Prüfung hinzufügen", icon: Plus, lead: true, onSelect: () => toast("Prüfungseditor geöffnet.") }]
+    : kind === "learn" ? [...DECK_TREE_VIEW_OPTIONS.map((option) => ({ id: `deck-view-${option.value}`, label: option.label, icon: option.icon, group: "Stapelansicht", lead: true, pressed: deckView === option.value, onSelect: () => setDeckView(option.value) })), settings]
+      : kind === "cards" ? [cardFilterShellAction("tag:Europa is:due", filterOpen, setFilterOpen, "catalog-island-filter"), settings] : []);
+  return null;
+}
+
+function IslandPartsDemo() {
+  const toast = useToast();
+  const [filterOpen, setFilterOpen] = useState(false);
+  const actions = [cardFilterShellAction("tag:Europa is:due", filterOpen, setFilterOpen, "catalog-island-parts-filter"), cardSettingsShellAction(() => toast("Lerneinstellungen geöffnet."))];
+  return <div className="flex items-center"><IslandLead actions={actions} instant={false} /><div className="core-island core-floating-pill"><IslandOthers actions={actions} instant={false} /><IconButton variant="ghost" icon={Menu} label="Menü" className="core-island-button" onClick={() => toast("Menü geöffnet.")} /></div></div>;
 }
 
 function NavigationDemo({ section }: { section: string }) {
   const menu = createMenuModel();
   const [view, setView] = useState("uebersicht");
   const [showShell, setShowShell] = useState(false);
-  const [subpage, setSubpage] = useState(false);
+  const [subpage, setSubpage] = useState<"creation" | "deck" | null>(null);
+  const [navTimer, setNavTimer] = useState<PomodoroTimer | null>(null);
+  const [simulation, setSimulation] = useState(false);
   const [syncDemo, setSyncDemo] = useState("saved");
+  const [islandDemo, setIslandDemo] = useState("exam");
+  // A layout effect runs before the navigation's own title effect, so it keeps the catalog's title for the close.
+  React.useLayoutEffect(() => {
+    if (!showShell) return;
+    const title = document.title;
+    return () => { document.title = title; };
+  }, [showShell]);
   const syncDemoStatus: SyncStatus = syncDemo === "offline" ? { status: "offline", message: "Offline", pendingCount: 2, nextRetryAt: null }
     : syncDemo === "error" ? { status: "error", message: "Synchronisierung fehlgeschlagen." }
       : syncDemo === "conflict" ? { status: "conflict", message: "2 Änderungen brauchen deine Entscheidung.", conflictCount: 2 }
@@ -396,7 +450,8 @@ function NavigationDemo({ section }: { section: string }) {
   }, [syncDemo]);
   const toast = useToast();
   return <>
-    {section === "navigation" && <Demo title="AppNavigation" wide><div className="catalog-row"><CoreSelect ariaLabel="Sync-Zustand" value={syncDemo} onValueChange={setSyncDemo} options={[{ value: "saved", label: "Synchronisiert (kein Icon)" }, { value: "manual", label: "Manuell, ausstehend" }, { value: "offline", label: "Offline" }, { value: "error", label: "Fehler" }, { value: "conflict", label: "2 Konflikte" }]} /><ActionButton variant="secondary" onClick={() => setShowShell(true)}>App-Navigation öffnen</ActionButton></div>{showShell && <div className="catalog-shell-preview" onKeyDown={(event) => { if (event.key === "Escape") setShowShell(false); }}><WorkspaceStoreContext.Provider value={syncDemoStore}><AppNavigation activeView={view} navigationItems={menu.listNavigationItems()} simulationOffsetMinutes={0} simulationDateLabel="2. Oktober 2026" pomodoroTimer={null} onPomodoroPauseChange={() => undefined} onNavigate={setView} settingsOpen={false} onOpenSettings={() => toast("Einstellungsdialog geöffnet.")} onResetSimulation={() => undefined} manualSync={syncDemo === "manual"} onSyncNow={() => toast("Beispiel synchronisiert.")} onOpenSyncSettings={(target) => toast(target === "sync-conflicts" ? "Konflikte in den Einstellungen geöffnet." : "Synchronisierung in den Einstellungen geöffnet.")} back={subpage ? { title: "Karte selbst erstellen", label: "Erstellen", onSelect: () => setSubpage(false) } : null} /></WorkspaceStoreContext.Provider><div className="catalog-shell-content"><h2 className="core-heading-2">Navigation: {subpage ? "Karte selbst erstellen" : menu.getView(view)?.label ?? "Lernen"}</h2><div className="catalog-row">{subpage ? null : <ActionButton variant="secondary" onClick={() => setSubpage(true)}>Unterseite öffnen</ActionButton>}<ActionButton variant="primary" autoFocus onClick={() => setShowShell(false)}>Vorschau schließen</ActionButton></div></div></div>}</Demo>}
+    {section === "navigation" && <Demo title="Inselaktionen"><IslandPartsDemo /></Demo>}
+    {section === "navigation" && <Demo title="AppNavigation" wide><div className="catalog-row"><CoreSelect ariaLabel="Sync-Zustand" value={syncDemo} onValueChange={setSyncDemo} options={[{ value: "saved", label: "Synchronisiert (kein Icon)" }, { value: "manual", label: "Manuell, ausstehend" }, { value: "offline", label: "Offline" }, { value: "error", label: "Fehler" }, { value: "conflict", label: "2 Konflikte" }]} /><CoreSelect ariaLabel="Inselaktionen" value={islandDemo} onValueChange={setIslandDemo} options={[{ value: "none", label: "Ohne Seitenaktion" }, { value: "exam", label: "Prüfungen" }, { value: "learn", label: "Lernen" }, { value: "cards", label: "Karten" }]} /><CoreSwitch label="Lerntimer" checked={navTimer !== null} onCheckedChange={(on) => setNavTimer(on ? createPomodoroTimer(25, Date.now() - 7 * 60_000) : null)} /><CoreSwitch label="Simulation" checked={simulation} onCheckedChange={setSimulation} /><ActionButton variant="secondary" onClick={() => setShowShell(true)}>App-Navigation öffnen</ActionButton></div>{showShell && <div className="catalog-shell-preview" onKeyDown={(event) => { if (event.key === "Escape") setShowShell(false); }}><WorkspaceStoreContext.Provider value={syncDemoStore}><AppNavigation activeView={view} navigationItems={menu.listNavigationItems()} simulationOffsetMinutes={simulation ? 3 * 1440 : 0} simulationDateLabel="5. Oktober 2026" pomodoroTimer={navTimer} onPomodoroPauseChange={(paused) => setNavTimer((current) => current && (paused ? pausePomodoroTimer(current) : resumePomodoroTimer(current)))} onNavigate={setView} onCreate={(method) => toast(`Erstellungsweg ${method} geöffnet.`)} settingsOpen={false} onOpenSettings={() => toast("Einstellungsdialog geöffnet.")} onOpenErratum={() => toast("Feedback geöffnet.")} onResetSimulation={() => setSimulation(false)} manualSync={syncDemo === "manual"} onSyncNow={() => toast("Beispiel synchronisiert.")} onOpenSyncSettings={(target) => toast(target === "sync-conflicts" ? "Konflikte in den Einstellungen geöffnet." : "Synchronisierung in den Einstellungen geöffnet.")} back={subpage === "creation" ? { title: "Karte selbst erstellen", label: "Erstellen", onSelect: () => setSubpage(null) } : subpage === "deck" ? { title: child.name, label: "Lernen", icon: <DeckAppearanceIcon deck={child} className="size-6" iconSize={14} />, onSelect: () => setSubpage(null) } : null} /></WorkspaceStoreContext.Provider><div className="catalog-shell-content"><IslandDemoActions kind={subpage ? "none" : islandDemo} /><h2 className="core-heading-2">Navigation: {subpage === "creation" ? "Karte selbst erstellen" : subpage === "deck" ? child.name : menu.getView(view)?.label ?? "Lernen"}</h2><div className="catalog-row">{subpage ? null : <><ActionButton variant="secondary" onClick={() => setSubpage("creation")}>Unterseite öffnen</ActionButton><ActionButton variant="secondary" onClick={() => setSubpage("deck")}>Stapelinhalt öffnen</ActionButton></>}<ActionButton variant="primary" ref={focusOnMount} onClick={() => setShowShell(false)}>Vorschau schließen</ActionButton></div></div></div>}</Demo>}
     {section === "navigation" && <Demo title="CoreWordmark"><span className="core-heading-1"><CoreWordmark /></span></Demo>}
     {section === "headings" && <Demo title="LearningAreaHeader" wide><div className="grid gap-6">{(["overview", "cards"] as const).map((area) => <LearningAreaHeader key={area} area={area} onOpenCardSettings={() => toast("Lerneinstellungen gewählt.")} viewControl={area === "overview" ? <CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value="list" onValueChange={(next) => toast(next === "tiles" ? "Kacheln gewählt." : "Liste gewählt.")} /> : undefined} />)}</div></Demo>}
   </>;
@@ -407,19 +462,22 @@ function DecksDemo({ section }: { section: string }) {
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [treeView, setTreeView] = useState<DeckTreeView>("list");
   const [treeSort, setTreeSort] = useState<DeckTreeSort>(DEFAULT_DECK_TREE_SORT);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const toast = useToast();
   const rows = createDeckLibraryModel(decks, { now: `${today}T12:00:00Z`, timeZone: "Europe/Berlin" }).rows;
   const row = rows.find((entry) => entry.id === deck.id)!;
   function mode(id: string, coreMode: CoreMode) { setDecks((current) => current.map((entry) => entry.id === id ? { ...entry, deckSettings: { ...entry.deckSettings, coreMode } } : entry)); }
   function move(id: string, parentDeckId: string | null) { setDecks((current) => current.map((entry) => entry.id === id ? { ...entry, parentDeckId } : entry)); return null; }
+  async function remove() { return true; }
   return <>
-    {section === "stapel" && <Demo title="DeckSubstacksPanel" wide><DeckSubstacksPanel rows={rows} current={row} onOpenDeck={(id) => toast(`Stapel: ${rows.find((entry) => entry.id === id)?.path}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} /></Demo>}
-    {section === "stapel" && <Demo title="DeckOptionsMenu"><DeckOptionsMenu row={row} decks={decks} onStudy={() => toast("Lernen gestartet.")} onPractice={() => toast("Alle Karten frei üben geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} /></Demo>}
-    {section === "stapel" && <Demo title="DeckTree" wide><div className="catalog-row"><CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={treeView} onValueChange={setTreeView} /></div><DeckTree rows={rows} mode="learn" view={treeView} sort={treeSort} onSortChange={setTreeSort} onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
+    {section === "stapel" && <Demo title="DeckSubstacksPanel" wide><DeckSubstacksPanel rows={rows} current={row} onOpenDeck={(id) => toast(`Stapel: ${rows.find((entry) => entry.id === id)?.path}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} /></Demo>}
+    {section === "stapel" && <Demo title="DeckOptionsMenu"><DeckOptionsMenu row={row} decks={decks} onStudy={() => toast("Lernen gestartet.")} onPractice={() => toast("Alle Karten frei üben geöffnet.")} onSetCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} /></Demo>}
+    {section === "stapel" && <Demo title="DeckDeleteDialog"><ActionButton variant="destructive" onClick={() => setDeleteOpen(true)}>Löschdialog öffnen</ActionButton><DeckDeleteDialog open={deleteOpen} deckName={row.deck.name} descendantCount={row.descendantCount} totalCards={row.summary.totalCards} deleting={false} onCancel={() => setDeleteOpen(false)} onConfirm={() => { setDeleteOpen(false); toast("Beispiel bestätigt."); }} /></Demo>}
+    {section === "stapel" && <Demo title="DeckTree · Liste mit sortierbarem Spaltenkopf und Kacheln" wide><div className="catalog-row"><CoreIconSegmentedControl ariaLabel="Stapelansicht" options={DECK_TREE_VIEW_OPTIONS} value={treeView} onValueChange={setTreeView} /></div><DeckTree rows={rows} mode="learn" view={treeView} sort={treeSort} onSortChange={setTreeSort} onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onPractice={(entry) => toast(`Frei üben: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
       const ids: readonly string[] = typeof id === "string" ? [id] : id;
       return expanded ? current.filter((value) => !ids.includes(value)) : [...new Set([...current, ...ids])];
     })} /></Demo>}
-    {section === "stapel" && <Demo title="DeckTree · schmale Liste mit Kennzahlen als Unterzeile"><div className="max-w-sm"><DeckTree rows={rows} mode="learn" onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
+    {section === "stapel" && <Demo title="DeckTree · schmale Liste mit Kennzahlen als Unterzeile"><div className="max-w-sm"><DeckTree rows={rows} mode="learn" onActivate={(entry) => toast(`Inhalt: ${entry.name}`)} onStudy={(entry) => toast(`Lernstart: ${entry.name}`)} onOpenSettings={() => toast("Stapeleinstellungen geöffnet.")} onSetDeckCoreMode={mode} onMoveDeck={move} onDeleteDeck={remove} collapsedDeckIds={collapsed} onDeckExpansionChange={(id, expanded) => setCollapsed((current) => {
       const ids: readonly string[] = typeof id === "string" ? [id] : id;
       return expanded ? current.filter((value) => !ids.includes(value)) : [...new Set([...current, ...ids])];
     })} /></div></Demo>}
@@ -473,6 +531,7 @@ function ContentDemo({ section }: { section: string }) {
   const [text, setText] = useState("<p>Markiere <strong>einen wichtigen Begriff</strong> und öffne die Werkzeuge.</p>");
   const [preview, setPreview] = useState(false);
   const [color, setColor] = useState("#3b7dd8");
+  const [pickerColor, setPickerColor] = useState("#003049");
   const imageUrls = useRef<string[]>([]);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   React.useEffect(() => () => imageUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
@@ -490,9 +549,10 @@ function ContentDemo({ section }: { section: string }) {
     {section === "dialogs" && <Demo title="CardPreviewDialog"><ActionButton variant="secondary" onClick={() => setPreview(true)}>Kartenvorschau öffnen</ActionButton><CardPreviewDialog note={fixture.note} cards={fixture.cards} mediaUrls={fixture.mediaUrls} open={preview} onOpenChange={setPreview} /></Demo>}
     {section === "editor" && <Demo title="RichTextEditor" wide><RichTextEditor value={text} onChange={setText} ariaLabel="Beispiel-Karteninhalt" isActive clozeActions={{ groupId: 1 }} imageActions={{ mediaUrls, prepare: prepareImage }} /></Demo>}
     {section === "editor" && <Demo title="RichTextEditor · Dokumentwerkzeuge" wide><RichTextEditor value={text} onChange={setText} ariaLabel="Beispiel-Dokument mit Dokumentwerkzeugen" isActive documentTools /></Demo>}
+    {section === "editor" && <Demo title="RichTextEditor · schmale Dokumentwerkzeuge für Seitenpanels"><RichTextEditor value={text} onChange={setText} ariaLabel="Beispiel-Dokument mit schmalen Werkzeugen" isActive documentTools="essential" /></Demo>}
     {section === "editor" && <Demo title="RichTextEditor · Dokumentwerkzeuge mit Kartenwerkzeugen" wide><RichTextEditor value={text} onChange={setText} ariaLabel="Beispiel-Karte mit Dokumentwerkzeugen" isActive documentTools clozeActions={{ groupId: 1 }} imageActions={{ mediaUrls, prepare: prepareImage }} /></Demo>}
-    {section === "colors" && <Demo title="ColorPicker, ColorSwatchButton und ColorSwatchRow · Picker, Picker mit Symbol für Flächen in dieser Farbe, Farbfeld und Farbreihe mit freier Farbe"><div className="catalog-row"><ColorPicker ariaLabel="Farbe wählen" value={color} onValueCommit={setColor} /><ColorPicker icon={Palette} ariaLabel="Farbe über Symbol wählen" value={color} onValueCommit={setColor} /><ColorSwatchButton color={color} aria-label="Farbfeld" aria-pressed /><ColorSwatchRow className="flex flex-wrap items-center gap-1" label="Stiftfarbe" colors={COLOR_PICKER_PRESETS.slice(0, 5).map((preset) => ({ value: preset, label: preset.toUpperCase() }))} value={color} onChange={setColor} /></div></Demo>}
-    {section === "media" && <Demo title="PdfDocumentViewer" wide><PdfDemo /></Demo>}
+    {section === "colors" && <Demo title="ColorPicker, ColorSwatchButton und ColorSwatchRow · Picker, Picker mit Symbol für Flächen in dieser Farbe, Farbfeld und Farbreihe mit freier Farbe"><div className="catalog-row"><ColorPicker ariaLabel="Farbe wählen" value={pickerColor} onValueCommit={setPickerColor} /><ColorPicker icon={Palette} ariaLabel="Farbe über Symbol wählen" value={pickerColor} onValueCommit={setPickerColor} /><ColorSwatchButton color={pickerColor} aria-label="Farbfeld" aria-pressed /><ColorSwatchRow className="flex flex-wrap items-center gap-1" label="Stiftfarbe" colors={EDITOR_COLOR_PRESETS.slice(0, 5).map((preset) => ({ value: preset, label: preset.toUpperCase() }))} value={color} onChange={setColor} /></div></Demo>}
+    {section === "media" && <Demo title="PdfDocumentViewer · Strg+F sucht im ganzen PDF" wide><PdfDemo /></Demo>}
   </>;
 }
 
@@ -507,7 +567,7 @@ function TagsAndFlagsDemo() {
   ];
   return <>
     <Demo title="TagInput"><TagInput tags={tags} importedTags={["#AK_Step1::Herz", "AK::Kreislauf"]} loadDirectory={async () => directory} onChange={setTags} /></Demo>
-    <Demo title="FlagPicker und FlagDot"><FlagPicker value={flag} onValueChange={setFlag} names={["", "", "Wiederholen", "", "", "", ""]} onEditNames={() => undefined} /><div className="catalog-row">{[1, 2, 3, 4, 5, 6, 7].map((value) => <FlagDot key={value} flag={value} />)}</div><div className="catalog-row">{[1, 2, 3, 4, 5, 6, 7].map((value) => <FlagIcon key={value} flag={value} size={22} />)}</div></Demo>
+    <Demo title="FlagPicker mit und ohne Keine, FlagDot und FlagIcon"><FlagPicker value={flag} onValueChange={setFlag} names={["", "", "Wiederholen", "", "", "", ""]} onEditNames={() => undefined} /><FlagPicker withNone={false} value={flag} onValueChange={setFlag} names={["", "", "Wiederholen", "", "", "", ""]} /><div className="catalog-row">{[1, 2, 3, 4, 5, 6, 7].map((value) => <FlagDot key={value} flag={value} />)}</div><div className="catalog-row">{[1, 2, 3, 4, 5, 6, 7].map((value) => <FlagIcon key={value} flag={value} size={22} />)}</div></Demo>
   </>;
 }
 
@@ -555,9 +615,14 @@ function NoteBlocksDemo() {
 function PdfDemo() {
   const [src, setSrc] = useState<string | null>(null);
   React.useEffect(() => {
-    const bodies = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 240] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
-    const stream = "BT /F1 20 Tf 32 180 Td (CoRe - Lernen mit Kontext) Tj 0 -36 Td /F1 12 Tf (Diesen Text kannst du markieren.) Tj ET";
-    bodies.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    // Eight pages, so the search also reaches pages the viewer has not rendered yet.
+    const lines = [["CoRe - Lernen mit Kontext", "Diesen Text kannst du markieren."], ["Herz und Kreislauf", "Der linke Ventrikel pumpt Blut in die Aorta."], ["Atmung", "Die Lunge tauscht Gase aus."], ["Niere", "Die Niere filtert das Blut."], ["Leber", "Die Leber speichert Glykogen."], ["Nervensystem", "Neurone leiten Signale weiter."], ["Muskeln", "Muskeln ziehen sich zusammen."], ["Wiederholung", "Der Ventrikel und die Aorta kommen wieder vor."]];
+    const pageIds = lines.map((_line, index) => 4 + index * 2);
+    const bodies = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${lines.length} >>`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+    lines.forEach(([title, text], index) => {
+      const stream = `BT /F1 20 Tf 32 180 Td (${title}) Tj 0 -36 Td /F1 12 Tf (${text}) Tj ET`;
+      bodies.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 240] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageIds[index] + 1} 0 R >>`, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    });
     let pdf = "%PDF-1.4\n";
     const offsets = [0];
     bodies.forEach((body, index) => { offsets.push(pdf.length); pdf += `${index + 1} 0 obj\n${body}\nendobj\n`; });
@@ -579,7 +644,7 @@ function LearningDemo({ section }: { section: string }) {
   const [order, setOrder] = useState<NewReviewOrder>("reviews-first");
   const [draft, setDraft] = useState(() => createDeckLearningSettingsDraft(deck.deckSettings));
   const [profiles, setProfiles] = useState<React.ComponentProps<typeof LearningSettingsPanel>["profiles"]>([]);
-  const start = (minutes: number) => setTimer(createPomodoroTimer(minutes));
+  const start = (minutes: number) => setTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)));
   const [pillTimer, setPillTimer] = useState(() => createPomodoroTimer(25, Date.now() - 7 * 60_000));
   return <>
     {section === "forms" && <Demo title="PomodoroTimerControl"><PomodoroTimerControl timer={timer} variant="settings" onStart={start} /></Demo>}
@@ -591,14 +656,17 @@ function LearningDemo({ section }: { section: string }) {
   </>;
 }
 
-async function requestSourceCardsDemo(request: AiSourceCardsRequest, signal: AbortSignal): Promise<GeneratedSourceCards> {
+const requestSourceCardsDemo = (async (request: AiSourceCardsRequest, signal: AbortSignal): Promise<GeneratedSourceCards | GeneratedSourceItems | GeneratedSourceSelection> => {
   await new Promise<void>((resolve, reject) => {
     const timer = window.setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, 1_500);
     const abort = () => { window.clearTimeout(timer); reject(new Error("Erstellung abgebrochen.")); };
     if (signal.aborted) abort(); else signal.addEventListener("abort", abort, { once: true });
   });
+  const firstSentence = (text: string) => text.replace(/^#+\s.*$/gm, "").split(/(?<=[.!?])\s+/).map((part) => part.replace(/\s+/g, " ").trim()).find((part) => part.split(" ").length > 3) ?? text.slice(0, 160).trim();
+  if (request.stage === "select") return { selected: request.items.slice(0, request.count).map((item) => item.id) };
+  if (request.stage === "analyze") return { items: request.units.slice(0, request.count).map((unit, index) => ({ text: firstSentence(unit.text), weight: index === 0 ? 3 : 2, sources: [unit.id] })), warnings: [] };
   const unit = request.units[0];
-  const sentence = unit.text.replace(/^#+\s.*$/gm, "").split(/(?<=[.!?])\s+/).map((part) => part.replace(/\s+/g, " ").trim()).find((part) => part.split(" ").length > 3) ?? unit.text.slice(0, 160).trim();
+  const sentence = request.items[0] ?? firstSentence(unit.text);
   const term = sentence.split(" ").map((word) => word.replace(/[^\p{L}\p{N}-]/gu, "")).reduce((longest, word) => word.length > longest.length ? word : longest, "");
   const sources = [unit.id];
   const cards: GeneratedSourceCard[] = [
@@ -607,8 +675,8 @@ async function requestSourceCardsDemo(request: AiSourceCardsRequest, signal: Abo
     { form: "single-choice", front: `Welcher Begriff steht in ${unit.label}?`, back: "", options: [{ text: term, correct: true }, { text: "Photosynthese", correct: false }, { text: "Osmose", correct: false }], explanation: "", sources },
     { form: "multiple-choice", front: `Was trifft auf ${unit.label} zu?`, back: "", options: [{ text: `Enthält „${term}“`, correct: true }, { text: "Ist ein Abschnitt der Quelle", correct: true }, { text: "Stammt aus einer anderen Quelle", correct: false }], explanation: "", sources },
   ];
-  return { cards: cards.filter((card) => request.settings.cardForms.includes(card.form)).slice(0, request.limit), warnings: request.avoid.length ? [] : ["Vorschau ohne KI: Die Vorschläge sind Beispiele aus dem ersten Satz jedes Abschnitts."], discarded: 0 };
-}
+  return { cards: cards.filter((card) => request.settings.cardForms.includes(card.form)).slice(0, request.count), warnings: ["Vorschau ohne KI: Die Vorschläge sind Beispiele aus dem ersten Satz jedes Abschnitts."], discarded: 0 };
+}) as AiSourceCardsRequester;
 
 async function generateSummaryDemo(input: SummaryGenerationInput, signal: AbortSignal, mode = "success"): Promise<SummaryGenerationResult> {
   await new Promise<void>((resolve, reject) => {
@@ -759,7 +827,8 @@ function ProductViewsDemo({ kind }: { kind: string }) {
   const [message, setMessage] = useState("");
   const [selection, setSelection] = useState<StatisticsSelection>({ period: "30d", deckIds: "all", now: kind === "exams" ? "2026-10-14T12:00:00Z" : "2026-10-02T12:00:00Z", timeZone: "Europe/Berlin" });
   const conflict = { id: "catalog-conflict", status: "open", entityTable: "cards", entityLabel: "Karte", title: "Hauptstadt von Portugal", localPresent: true, remotePresent: true, remoteRevision: 2, createdAt: selection.now, allowedActions: ["merge-fields"], fields: [{ key: "front", label: "Frage", localText: "Hauptstadt von Portugal?", remoteText: "Wie heißt Portugals Hauptstadt?" }, { key: "back", label: "Antwort", localText: "Lissabon", remoteText: "Lissabon (Lisboa)" }] };
-  const conflicts = React.useRef([conflict]);
+  const deletedCards = Array.from({ length: 536 }, (_, index) => ({ ...conflict, id: `catalog-conflict-deleted-${index}`, title: `Gelöschte Karte ${index + 1}`, localPresent: false, remoteRevision: 3, allowedActions: [] as string[], fields: [] as typeof conflict.fields }));
+  const conflicts = React.useRef([conflict, ...deletedCards]);
   const [catalogStore] = useState(() => {
     const store = createWorkspaceStore();
     store.set({ syncStatus: { status: "saved", message: "Synchronisiert", savedAt: selection.now }, storageStatus: { supported: true, persisted: false, usage: 1_258_291, quota: 5_153_960_755 } });
@@ -768,8 +837,9 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     return store;
   });
   const listConflicts = React.useCallback(async () => conflicts.current, []);
-  const resolveConflict = React.useCallback(async (_id: string, decision: { action: string }) => {
-    conflicts.current = decision.action === "reopen" ? [conflict] : decision.action === "ignore" ? [{ ...conflict, status: "ignored" }] : [];
+  const resolveConflicts = React.useCallback(async (ids: string[], decision: { action: string }) => {
+    const status = decision.action === "ignore" ? "ignored" : decision.action === "reopen" ? "open" : "resolved";
+    conflicts.current = conflicts.current.map((item) => ids.includes(item.id) ? { ...item, status } : item).filter((item) => item.status !== "resolved");
     return { conflicts: conflicts.current };
   }, []);
   const statisticsDecks = React.useMemo(() => {
@@ -879,7 +949,7 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     ["manual", "ManualCreationPanel · Formular und Bausteine", "Manuelle Erstellung"],
     ["import", "ApkgImportPanel und TextImportPanel · ein Dateifeld für Anki-Pakete, Text und CSV", "Import"],
     ["decks", "DecksScreen · Tabelle als ein Blatt, Karteneditor als Dialog", "Kartenverwaltung"],
-    ["deck-content", "DecksScreen · Titel und Karten lernen auf einer Linie, Unterstreichungs-Reiter", "Stapelinhalte"],
+    ["deck-content", "DecksScreen · Stapelinhalte mit Pfad, Titel und Unterstreichungs-Reitern", "Stapelinhalte"],
     ["quiz", "DeckQuizPanel · Erstellmenü, Liste, Ablauf, Auswertung und Speichern als Karten", "Quiz"],
     ["settings", "SettingsDialog · alle Bereiche der Einstellungen", "Einstellungen"],
     ["deck-settings", "DeckSettingsScreen · Darstellung und Lernwerte", "Stapeleinstellungen"],
@@ -887,25 +957,25 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     ["study-variant", "StudyMode · Kartenvariante mit einklappbarer Originalkarte", "Lernsitzung mit Variante"],
     ["study-variant-image", "StudyMode · Kartenvariante mit Bild aus dem Zusatzfeld", "Lernsitzung mit Bildvariante"],
   );
-  return <>{views.filter(([id]) => id === kind).map(([id, title, label]) => <Demo key={id} title={title}><ActionButton variant="secondary" onClick={() => { conflicts.current = [conflict]; setMessage(""); setView(id); }}>{label} öffnen</ActionButton></Demo>)}{view && <div className={`catalog-product-preview core-screen-region${view === "quiz" ? " catalog-product-flow" : ""}`} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) setView(""); }}><div className="catalog-product-bar"><p className="core-caption">Echte Produktansicht · lokale Demodaten</p><ActionButton variant="secondary" autoFocus onClick={() => setView("")}>Produktansicht schließen</ActionButton></div>
+  return <>{views.filter(([id]) => id === kind).map(([id, title, label]) => <Demo key={id} title={title}><ActionButton variant="secondary" onClick={() => { conflicts.current = [conflict, ...deletedCards]; setMessage(""); setView(id); }}>{label} öffnen</ActionButton></Demo>)}{view && <div className={`catalog-product-preview core-screen-region${view === "quiz" ? " catalog-product-flow" : ""}`} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) setView(""); }}><div className="catalog-product-bar"><p className="core-caption">Echte Produktansicht · lokale Demodaten</p><ActionButton variant="secondary" ref={focusOnMount} onClick={() => setView("")}>Produktansicht schließen</ActionButton></div>
     <section className="min-w-0 overflow-x-clip px-2.5 pb-32 pt-8 sm:px-4 lg:px-6"><WorkspaceStoreContext.Provider value={catalogStore}>
     {view === "auth" && <AuthGateScreen message={message} onSignIn={() => setMessage("Demo-Anmeldung geprüft.")} onSignUp={() => setMessage("Demo-Registrierung geprüft.")} onResetPassword={() => setMessage("Demo-Reset angefordert.")} />}
-    {view === "conflict" && <SyncConflictPanel onListConflicts={listConflicts} onResolveConflict={resolveConflict} />}
+    {view === "conflict" && <SyncConflictPanel onListConflicts={listConflicts} onResolveConflicts={resolveConflicts} />}
     {view === "statistics" && <StatisticsScreenContent dataset={{ decks: statisticsDecks, projection: projectStatistics(statisticsDecks, selection) }} timeZone={selection.timeZone} onSelectionChange={(next) => setSelection((current) => ({ ...current, ...next }))} onNavigate={() => toast("Demostapel ausgewählt.")} />}
     {view === "simulator" && <SimulatorScreen systemNow={selection.now} offsetMinutes={offset} onOffsetChange={setOffset} />}
     {view === "help" && <HelpScreen topic={helpTopic} onSelectTopic={setHelpTopic} />}
     {view === "dashboard" && <DashboardScreen pomodoroTimer={dashboardTimer} onStartPomodoro={(minutes) => setDashboardTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)))} onPausePomodoro={() => setDashboardTimer(pausePomodoroTimer)} onResumePomodoro={() => setDashboardTimer(resumePomodoroTimer)} onResetPomodoro={() => setDashboardTimer(null)} onLoadExamPlanningData={loadExamPlanningData} onLoadExamSummaryAvailability={async () => false} onSaveExamTasks={async (dailyTasks) => setDemoPlanning(withExamDailyTasks(getGlobalSchedulerPreferences(examWorkspace.profile).examPlanning, dailyTasks))} onStartExamUnit={async () => { examDemoDecks.flatMap((candidate) => candidate.cards).forEach((card) => completedDemoExamCards.current.add(card.id)); toast("Lernaufgabe in dieser lokalen Demo abgeschlossen."); }} state={examWorkspace} now={selection.now} onNavigate={navigate} onStartDeck={noop} onStartAdditionalCards={() => ({ ok: true })} onCreateDemo={async () => sampleDecks} frequentDeckIds={["catalog-exam-topic-1", "catalog-exam-topic-0", child.id]} onSetPinnedDeckIds={setDemoPins} />}
     {view === "dashboard-empty" && <DashboardScreen state={{ ...examWorkspace, decks: [] }} now={selection.now} onNavigate={navigate} onStartDeck={noop} onStartAdditionalCards={() => ({ ok: true })} onCreateDemo={async () => sampleDecks} frequentDeckIds={[]} onSetPinnedDeckIds={noop} />}
     {view === "exams" && <ExamPlanningScreen state={examWorkspace} now={selection.now} onLoadSummaryAvailability={async () => false} onLoadPlanningData={loadExamPlanningData} onSavePlanning={async (next) => { setDemoPlanning(next); const previous = getGlobalSchedulerPreferences(examWorkspace.profile).examPlanning; if (JSON.stringify([previous.exams, previous.capacity]) !== JSON.stringify([next.exams, next.capacity])) toast("Plan für diese lokale Vorschau übernommen."); }} onSaveTasks={async (dailyTasks) => setDemoPlanning(withExamDailyTasks(getGlobalSchedulerPreferences(examWorkspace.profile).examPlanning, dailyTasks))} onStartUnit={async () => toast("In der Vorschau startet keine Sitzung.")} />}
-    {view === "learn" && <LearnScreen decks={sampleDecks} now={selection.now} onStartDeck={(selectedDeck) => { setDemoStudyDeck(selectedDeck); setView("study"); }} onPracticeDeck={setDemoPracticeDeck} onCreateDeck={() => deck} focusedDeckId={focusedDemoDeckId} initialParentDeckId="" onDeckCreationHandled={noop} onFocusDeck={setFocusedDemoDeckId} onOpenCardCreation={noop} onOpenDecks={(id) => { setFocusedDemoDeckId(id ?? null); setView("decks"); }} onOpenDeckContent={(id) => { setFocusedDemoDeckId(id); setContentTab("children"); setSelectedCardId(null); setView("deck-content"); }} onOpenCardSettings={noop} onOpenDeckSettings={noop} onSetDeckCoreMode={noop} onMoveDeck={() => null} collapsedDeckIds={collapsedDemoDeckIds} onSetDeckExpanded={(id, expanded) => setCollapsedDemoDeckIds((current) => expanded ? current.filter((value) => !(typeof id === "string" ? [id] : id).includes(value)) : [...new Set([...current, ...(typeof id === "string" ? [id] : id)])])} />}
+    {view === "learn" && <LearnScreen decks={sampleDecks} now={selection.now} onStartDeck={(selectedDeck) => { setDemoStudyDeck(selectedDeck); setView("study"); }} onPracticeDeck={setDemoPracticeDeck} onCreateDeck={() => deck} focusedDeckId={focusedDemoDeckId} initialParentDeckId="" onDeckCreationHandled={noop} onFocusDeck={setFocusedDemoDeckId} onOpenCardCreation={noop} onOpenDecks={(id) => { setFocusedDemoDeckId(id ?? null); setView("decks"); }} onOpenDeckContent={(id) => { setFocusedDemoDeckId(id); setContentTab("children"); setSelectedCardId(null); setView("deck-content"); }} onOpenCardSettings={noop} onOpenDeckSettings={noop} onSetDeckCoreMode={noop} onMoveDeck={() => null} onDeleteDeck={async () => false} collapsedDeckIds={collapsedDemoDeckIds} onSetDeckExpanded={(id, expanded) => setCollapsedDemoDeckIds((current) => expanded ? current.filter((value) => !(typeof id === "string" ? [id] : id).includes(value)) : [...new Set([...current, ...(typeof id === "string" ? [id] : id)])])} />}
     {demoPracticeDeck ? <HitStudyFlow title="Alle Karten frei üben" practiceDeckName={demoPracticeDeck.name} loadCardIds={loadDemoPracticeIds} loadPracticeCards={async (ids) => sampleDecks.flatMap((candidate) => candidate.cards).filter((card) => ids.includes(card.id)).map((card) => ({ card, note: sampleNotesById.get(card.noteId)! }))} mediaStore={null} onClose={() => setDemoPracticeDeck(null)} /> : null}
     {["creation", "manual", "import", "ai-source"].includes(view) && <CreationScreen decks={sampleDecks} importActions={DEMO_IMPORT_ACTIONS} {...DEMO_TEXT_IMPORT} initialMethod={view === "manual" ? "manual" : view === "import" ? "import" : view === "ai-source" ? "ai-source" : ""} onMethodChange={(method) => setView(method || "creation")} onRequestSourceCards={requestSourceCardsDemo} onSaveManualNote={view === "ai-source" ? async () => ({ deck: sampleDecks[0], cardIds: ["catalog-ai-source-card"] }) : undefined} />}
-    {["decks", "deck-content", "quiz"].includes(view) && (view !== "quiz" || quizzesSeeded) && <div data-quiz-state={view === "quiz" && summaryMenuOpen ? "menue-zusammenfassung" : undefined}><DecksScreen quiz={view === "quiz" ? quizServices : undefined} learningContentAccount={{ userId: "catalog-summaries", cloud: null }} onGenerateSummary={generateSummaryDemo} contentDeckId={view !== "decks" ? focusedDemoDeckId ?? deck.id : null} contentTab={contentTab} onOpenDeckContent={(id, tab) => { setFocusedDemoDeckId(id); setContentTab(tab ?? "children"); setSelectedCardId(null); }} decks={catalogCardDecks} now={selection.now} mediaStore={null} onStartDeck={(selectedDeck) => { setDemoStudyDeck(selectedDeck); setView("study"); }} onSetDeckCoreMode={noop} onRequestCardPage={requestCardPage} onSaveNote={async () => null} onSetCardStudyState={setCatalogCardStudyState} onDuplicateNote={async () => null} onRunCardBatch={async (cardIds) => ({ changedCount: cardIds.length, undo: async () => ({ restoredCount: cardIds.length, skippedCount: 0 }) })} onListHitCardIds={async () => substackDemoDecks.flatMap((item) => item.cards.map((card) => card.id))} onListSurplusDuplicateIds={async ({ deckIds }) => surplusDuplicateCardIds(catalogCardDecksRef.current.filter((candidate) => deckIds.includes(candidate.id)).flatMap((candidate) => candidate.cards).map((card) => catalogEntryFromCard(card, sampleNotesById.get(card.noteId) ?? null)))} onStudyHits={async () => undefined} onLoadPracticeCards={async () => []} onGenerateCardVariants={noop} onPrepareTextReplace={async () => ({ fieldNames: ["Vorderseite", "Rückseite"], preview: (edit) => ({ changedCount: edit.find ? 2 : 0, skippedCount: 0, examples: edit.find ? [{ noteId: "catalog-replace", place: "Vorderseite", before: `Was ist die Hauptstadt von ${edit.find}?`, after: `Was ist die Hauptstadt von ${edit.replace}?` }] : [] }) })} onGenerateVariant={async () => { throw new Error("Keine KI-Anfrage in der Vorschau."); }} onUpdateVariant={async () => undefined} selectedDeckId={view !== "decks" ? focusedDemoDeckId ?? deck.id : selectedCardId ? deck.id : null} selectedCardId={selectedCardId} cardEditorTab={cardEditorTab} onCardEditorTabChange={setCardEditorTab} cardEditor={catalogCardEditorServices} onSelectDeck={(_id, cardId, tab) => { setSelectedCardId(cardId ?? null); setCardEditorTab(tab ?? "general"); }} onOpenLearn={noop} onOpenCardSettings={noop} onMoveDeck={() => null} onOpenDeckSettings={noop} onDraftStateChange={noop} savedSearches={savedSearches} onSavedSearchesChange={setSavedSearches} /></div>}
+    {["decks", "deck-content", "quiz"].includes(view) && (view !== "quiz" || quizzesSeeded) && <div data-quiz-state={view === "quiz" && summaryMenuOpen ? "menue-zusammenfassung" : undefined}><DecksScreen quiz={view === "quiz" ? quizServices : undefined} learningContentAccount={{ userId: "catalog-summaries", cloud: null }} onGenerateSummary={generateSummaryDemo} contentDeckId={view !== "decks" ? focusedDemoDeckId ?? deck.id : null} contentTab={contentTab} onOpenDeckContent={(id, tab) => { setFocusedDemoDeckId(id); setContentTab(tab ?? "children"); setSelectedCardId(null); }} decks={catalogCardDecks} now={selection.now} mediaStore={null} onStartDeck={(selectedDeck) => { setDemoStudyDeck(selectedDeck); setView("study"); }} onSetDeckCoreMode={noop} onRequestCardPage={requestCardPage} onSaveNote={async () => null} onSetCardStudyState={setCatalogCardStudyState} onDuplicateNote={async () => null} onRunCardBatch={async (cardIds) => ({ changedCount: cardIds.length, undo: async () => ({ restoredCount: cardIds.length, skippedCount: 0 }) })} onListHitCardIds={async () => substackDemoDecks.flatMap((item) => item.cards.map((card) => card.id))} onListSurplusDuplicateIds={async ({ deckIds }) => surplusDuplicateCardIds(catalogCardDecksRef.current.filter((candidate) => deckIds.includes(candidate.id)).flatMap((candidate) => candidate.cards).map((card) => catalogEntryFromCard(card, sampleNotesById.get(card.noteId) ?? null)))} onStudyHits={async () => undefined} onLoadPracticeCards={async () => []} onGenerateCardVariants={noop} onPrepareTextReplace={async () => ({ fieldNames: ["Vorderseite", "Rückseite"], preview: (edit) => ({ changedCount: edit.find ? 2 : 0, skippedCount: 0, examples: edit.find ? [{ noteId: "catalog-replace", place: "Vorderseite", before: `Was ist die Hauptstadt von ${edit.find}?`, after: `Was ist die Hauptstadt von ${edit.replace}?` }] : [] }) })} onGenerateVariant={async () => { throw new Error("Keine KI-Anfrage in der Vorschau."); }} onUpdateVariant={async () => undefined} selectedDeckId={view !== "decks" ? focusedDemoDeckId ?? deck.id : selectedCardId ? deck.id : null} selectedCardId={selectedCardId} cardEditorTab={cardEditorTab} onCardEditorTabChange={setCardEditorTab} cardEditor={catalogCardEditorServices} onSelectDeck={(_id, cardId, tab) => { setSelectedCardId(cardId ?? null); setCardEditorTab(tab ?? "general"); }} onOpenLearn={noop} onOpenCardSettings={noop} onMoveDeck={() => null} onDeleteDeck={async () => false} onOpenDeckSettings={noop} onDraftStateChange={noop} savedSearches={savedSearches} onSavedSearchesChange={setSavedSearches} /></div>}
     {view === "settings" && <SettingsDialog section={settingsSection} onSelectSection={setSettingsSection} onClose={() => setView("")} footer={settingsFooter}>{settingsSectionGroup(settingsSection) === "general"
-      ? <SettingsScreen section={settingsContentSection(settingsSection) as GeneralSettingsSection} focusConflicts={settingsSection === "konflikte"} profile={workspace.profile} onSaveSettings={() => workspace.profile} onDraftStateChange={setSettingsGuard} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflict={async () => undefined} onSignOut={async () => undefined} onNavigate={navigate} />
-      : <GlobalCardSettingsScreen section={settingsContentSection(settingsSection) as LearningSettingsSection} decks={sampleDecks} onOpenDeckSettings={(deckId) => { setSettingsDeckId(deckId); setDeckSettingsSection("start"); setView("deck-settings"); }} timeZone="Europe/Berlin" globalSchedulerPreferences={getGlobalSchedulerPreferences(workspace.profile)} flagNames={workspace.profile.uiPreferences.flagNames} learningProfiles={settingsProfiles} onSaveLearningProfiles={setSettingsProfiles} onSaveSettings={() => workspace.profile} onDraftStateChange={setSettingsGuard} onNavigate={navigate} simulationOffsetMinutes={3 * 24 * 60} pomodoroTimer={dashboardTimer} onStartPomodoro={(minutes) => setDashboardTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)))} />}</SettingsDialog>}
+      ? <SettingsScreen section={settingsContentSection(settingsSection) as GeneralSettingsSection} focusConflicts={settingsSection === "konflikte"} profile={workspace.profile} onSaveSettings={() => workspace.profile} onDraftStateChange={setSettingsGuard} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflicts={async () => undefined} onSignOut={async () => undefined} onNavigate={navigate} />
+      : <GlobalCardSettingsScreen section={settingsContentSection(settingsSection) as LearningSettingsSection} decks={sampleDecks} onOpenDeckSettings={(deckId) => { setSettingsDeckId(deckId); setDeckSettingsSection("start"); setView("deck-settings"); }} onSelectSection={setSettingsSection} timeZone="Europe/Berlin" globalSchedulerPreferences={getGlobalSchedulerPreferences(workspace.profile)} flagNames={workspace.profile.uiPreferences.flagNames} learningProfiles={settingsProfiles} onSaveLearningProfiles={setSettingsProfiles} onSaveSettings={() => workspace.profile} onDraftStateChange={setSettingsGuard} onNavigate={navigate} simulationOffsetMinutes={3 * 24 * 60} pomodoroTimer={dashboardTimer} onStartPomodoro={(minutes) => setDashboardTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)))} />}</SettingsDialog>}
     {view === "deck-settings" && <DeckSettingsScreen section={deckSettingsSection} onSelectSection={setDeckSettingsSection} deck={settingsDeck} decks={sampleDecks} learningProfiles={settingsProfiles} onSaveSettings={() => null} onApplyLearningProfile={() => settingsDeck} onSaveLearningProfiles={setSettingsProfiles} onDraftStateChange={noop} onRequestContextAction={(action) => action()} onCreateSubdeck={noop} onDeleteDeck={async () => null} onSelectDeck={setSettingsDeckId} onOpenGlobalSettings={() => { setSettingsSection("stapel"); setView("settings"); }} variantGeneration={{ start: () => toast("In der Vorschau startet keine Generierung."), running: false, cardsWithoutVariant: 29 }} onDownloadDeck={async () => toast("In der Vorschau wird nichts heruntergeladen.")} onRemoveDeckDownload={async () => undefined} onClose={() => setView("")} />}
-    {view === "study" && <StudyMode deck={demoStudyDeck} decks={sampleDecks} notes={sampleNotes} deckId={demoStudyDeck.id} mediaStore={null} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={studyTimer} onStartPomodoro={(minutes) => setStudyTimer(createPomodoroTimer(minutes))} onPomodoroPauseChange={(paused) => setStudyTimer((current) => paused ? pausePomodoroTimer(current) : resumePomodoroTimer(current))} onExit={() => setView("")} onReturnToLearn={() => setView("learn")} onEditCard={noop} onEditDeck={noop} flagNames={[]} onSetCardStudyState={(_deckId, cardId, patch) => patchCatalogCard(sampleDecks, cardId, patch)} onSetDeckReviewOrder={() => deck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} renderSidePanel={() => <DeckSummariesPanel key={demoStudyDeck.id} deck={demoStudyDeck} treeDecks={[demoStudyDeck]} userId="catalog-summaries" onDraftStateChange={noop} compact />} />}
+    {view === "study" && <StudyMode deck={demoStudyDeck} decks={sampleDecks} notes={sampleNotes} deckId={demoStudyDeck.id} mediaStore={null} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={studyTimer} onStartPomodoro={(minutes) => setStudyTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)))} onPomodoroPauseChange={(paused) => setStudyTimer((current) => paused ? pausePomodoroTimer(current) : resumePomodoroTimer(current))} onExit={() => setView("")} onReturnToLearn={() => setView("learn")} onEditCard={noop} onEditDeck={noop} flagNames={[]} onSetCardStudyState={(_deckId, cardId, patch) => patchCatalogCard(sampleDecks, cardId, patch)} onSetDeckReviewOrder={() => deck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} renderSidePanel={(_reveal, headingSlot) => <DeckSummariesPanel key={demoStudyDeck.id} deck={demoStudyDeck} treeDecks={[demoStudyDeck]} userId="catalog-summaries" onDraftStateChange={noop} compact headingSlot={headingSlot} />} />}
     {view === "study-variant" && <StudyMode deck={variantStudyDeck} decks={[variantStudyDeck]} notes={[variantStudyGraph.note]} deckId={variantStudyDeck.id} mediaStore={null} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={null} onStartPomodoro={noop} onPomodoroPauseChange={noop} onExit={() => setView("")} onReturnToLearn={() => setView("")} onEditCard={(_deckId, _cardId, tab) => toast(`Karteneditor öffnet sich im Tab ${tab === "variants" ? "Varianten" : "Inhalt"}.`)} onEditDeck={noop} flagNames={[]} onSetCardStudyState={() => null} onSetDeckReviewOrder={() => variantStudyDeck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} />}
     {view === "study-variant-image" && catalogMediaStore && <StudyMode deck={imageVariantDeck} decks={[imageVariantDeck]} notes={[imageVariantGraph.note]} deckId={imageVariantDeck.id} mediaStore={catalogMediaStore} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={null} onStartPomodoro={noop} onPomodoroPauseChange={noop} onExit={() => setView("")} onReturnToLearn={() => setView("")} onEditCard={(_deckId, _cardId, tab) => toast(`Karteneditor öffnet sich im Tab ${tab === "variants" ? "Varianten" : "Inhalt"}.`)} onEditDeck={noop} flagNames={[]} onSetCardStudyState={() => null} onSetDeckReviewOrder={() => imageVariantDeck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} />}
     </WorkspaceStoreContext.Provider></section>
@@ -1000,33 +1070,33 @@ export type CatalogSectionId = "grundlagen" | "primitive" | "shared" | "fachmust
 export const DEMO_GROUPS = [
   { id: "aktionen", section: "primitive", title: "Buttons und Aufklapper", description: "Text-, Icon-, Querlink-, Aufklapp-, Aktionskarten-, Markierungs- und Bewertungsbuttons.", components: ["ActionButton", "IconButton", "CloseButton", "CrossLinkButton", "ShowMoreButton", "Disclosure", "CreationActionCard", "CardMarkButton", "CardStudyStateControls"], render: () => <><ActionsDemo section="buttons" /><ControlsDemo section="buttons" /><LearningDemo section="buttons" /></> },
   { id: "auswahl", section: "primitive", title: "Segmentauswahl", description: "Segmente, gleitende Tabs, reine Icon-Auswahl, Dreifach-Schalter und Richtig-falsch-Urteil.", components: ["CoreSegmentedControl", "CoreSlidingTabs", "CoreIconSegmentedControl", "CoreTriStateControl", "CoreVerdictControl"], render: () => <ControlsDemo section="segments" /> },
-  { id: "formulare", section: "primitive", title: "Eingabe- und Auswahlfelder", description: "Text, Zahl mit Einheit, Passwort, mehrzeilige Eingaben, Select, Datum, Datei, Einstellungszeilen und Lerneinstellungen.", components: ["CoreSelect", "CoreNumberField", "DeckSelect", "DeckMultiSelect", "CoreDatePicker", "FileDropField", "PomodoroTimerControl", "LearningSettingsPanel"], wide: true, render: () => <><FormsDemo section="forms" /><LearningDemo section="forms" /></> },
+  { id: "formulare", section: "primitive", title: "Eingabe- und Auswahlfelder", description: "Text, Zahl mit Einheit, Passwort, mehrzeilige Eingaben, Select, Datum, Datei, Seitenablage, Einstellungszeilen und Lerneinstellungen.", components: ["CoreSelect", "CoreNumberField", "DeckSelect", "DeckMultiSelect", "CoreDatePicker", "FileDropField", "AppFileDrop", "PomodoroTimerControl", "LearningSettingsPanel"], wide: true, render: () => <><FormsDemo section="forms" /><LearningDemo section="forms" /></> },
   { id: "auswahlfelder", section: "primitive", title: "Kontrollkästchen, Optionen und Regler", description: "Auswahl einzelner und mehrerer Werte, Ein/Aus-Zustände und Werte auf einer Skala.", components: ["CoreCheckbox", "CoreRadio", "CoreSwitch", "CoreModeControl", "CoreSlider"], render: ChoiceControlsDemo },
   { id: "badges", section: "primitive", title: "Etiketten", description: "Gemeinsames Tag in fünf Tönen und mit Farbpunkt.", components: ["CoreTag"], render: BadgesDemo },
   { id: "tooltips", section: "primitive", title: "Tooltips", description: "Hinweise mit Text, Wert oder Stapelidentität und der Info-Hinweis hinter einem Zeilentitel.", components: ["CoreTooltip", "CoreTooltipProvider", "InfoHint"], render: () => <ActionsDemo section="tooltips" /> },
   { id: "feedback", section: "primitive", title: "Statusmeldungen und Toasts", description: "Info, Erfolg, Warnung, Fehler und schließbare Toasts.", components: ["StatusMessage", "Toast", "ToastProvider"], render: () => <FeedbackDemo section="feedback" /> },
   { id: "progress", section: "primitive", title: "Fortschritt", description: "Tagesfortschritt, Lerntimer sowie bestimmte und unbestimmte Prozessanzeigen.", components: ["DailyReviewProgress", "PomodoroPill", "StudyTimerTile", "VariantGenerationBar"], render: () => <><FeedbackDemo section="progress" /><LearningDemo section="progress" /><ProductViewsDemo kind="import" /></> },
-  { id: "dialogs", section: "primitive", title: "Dialoge", description: "Bestätigung, Dialograhmen, Speicherleiste, Kartenvorschau und Lerneinstellungen.", components: ["ActionDialog", "DialogFrame", "SettingsSaveBar", "CardPreviewDialog", "StudySettingsOverlay"], render: () => <><FeedbackDemo section="dialogs" /><StructureDemo section="dialogs" /><ContentDemo section="dialogs" /><LearningDemo section="dialogs" /></> },
-  { id: "tags-flags", section: "primitive", title: "Tags und Flaggen", description: "Tag-Eingabe, Flaggenwähler, Flaggenmarke und Flaggen-Icon.", components: ["TagInput", "FlagPicker", "FlagDot", "FlagIcon"], render: TagsAndFlagsDemo },
+  { id: "dialogs", section: "primitive", title: "Dialoge", description: "Bestätigung, Dialograhmen mit Feedback-Einstieg, Tastenkürzel, Speicherleiste, Kartenvorschau und Lerneinstellungen.", components: ["ActionDialog", "DialogFrame", "FeedbackButton", "ShortcutsDialog", "SettingsSaveBar", "CardPreviewDialog", "StudySettingsOverlay"], render: () => <><FeedbackDemo section="dialogs" /><StructureDemo section="dialogs" /><ContentDemo section="dialogs" /><LearningDemo section="dialogs" /></> },
+  { id: "tags-flags", section: "primitive", title: "Tags und Flaggen", description: "Tag-Eingabe, Flaggenwähler mit und ohne Keine, Flaggenmarke und Flaggen-Icon.", components: ["TagInput", "FlagPicker", "FlagDot", "FlagIcon"], render: TagsAndFlagsDemo },
   { id: "colors", section: "primitive", title: "Farbwahl", description: "Farbfeld oder Werkzeug, Farbkreis und Schnellwahl.", components: ["ColorPicker", "ColorSwatchButton", "ColorSwatchRow"], render: () => <ContentDemo section="colors" /> },
   { id: "erstellmenue", section: "shared", title: "Erstellmenü", description: "Aktionsflächen mit aufklappendem Formular, erweiterten Einstellungen und Wartezustand; Zusammenfassung und Quiz teilen es.", components: ["CreationMenu", "CreationMenuAction", "CreationMenuForm"], wide: true, render: CreationMenuDemo },
   { id: "flaechen", section: "shared", title: "Flächen und leere Zustände", description: "Inhaltsflächen und leere Zustände.", components: ["SoftPanel", "EmptyState"], render: () => <FoundationsDemo section="surfaces" /> },
   { id: "struktur", section: "shared", title: "Abschnittskopf, Schritte und Reiter", description: "Kopf jeder Fläche, nummerierte Schritte und Unterstreichungs-Reiter, im Stapelkopf und im Karteneditor.", components: ["SectionHeader", "Steps", "CoreTabs", "CoreTabPanel"], wide: true, render: () => <StructureDemo section="struktur" /> },
   { id: "headings", section: "shared", title: "Seitenköpfe", description: "Seitentitel sowie Köpfe von Lernen und Kartenverwaltung.", components: ["PageHeader", "LearningAreaHeader"], render: () => <><FoundationsDemo section="headings" /><NavigationDemo section="headings" /></> },
-  { id: "navigation", section: "shared", title: "Navigation und Einstellungsdialog", description: "Responsive Hauptnavigation, CoRe-Wortmarke und der gemeinsame Rahmen der Einstellungsdialoge.", components: ["AppNavigation", "CoreWordmark", "SettingsDialog"], render: () => <><NavigationDemo section="navigation" /><ProductViewsDemo kind="settings" /></> },
-  { id: "stapel", section: "shared", title: "Stapelbaum, Menü, Identität und Kartentabelle", description: "Stapelbaum mit seinen Zeilen, Unterstapel, Optionsmenü, Icon und Farbe eines Stapels sowie die Kartentabelle der Kartenverwaltung.", components: ["DeckOptionsMenu", "DeckTree", "DeckAppearanceIcon"], wide: true, render: () => <><DecksDemo section="stapel" /><FoundationsDemo section="symbols" /><ProductViewsDemo kind="decks" /></> },
+  { id: "navigation", section: "shared", title: "Navigation und Einstellungsdialog", description: "Responsive Hauptnavigation, CoRe-Wortmarke und der gemeinsame Rahmen der Einstellungsdialoge.", components: ["AppNavigation", "IslandLead", "IslandOthers", "CoreWordmark", "SettingsDialog"], render: () => <><NavigationDemo section="navigation" /><ProductViewsDemo kind="settings" /></> },
+  { id: "stapel", section: "shared", title: "Stapelbaum, Menü, Identität und Kartentabelle", description: "Sortierbarer Stapelbaum mit seinen Zeilen, Unterstapel, Optionsmenü mit Löschdialog, Icon und Farbe eines Stapels sowie die Kartentabelle der Kartenverwaltung.", components: ["DeckOptionsMenu", "DeckDeleteDialog", "DeckTree", "DeckAppearanceIcon"], wide: true, render: () => <><DecksDemo section="stapel" /><FoundationsDemo section="symbols" /><ProductViewsDemo kind="decks" /></> },
   { id: "charts", section: "fachmuster", title: "Kennzahlen und Heatmap", description: "Einzelne Kennzahl, Kennzahlzeile und Lern-Heatmap.", components: ["StatTile", "MetricRow", "StudyHeatmap"], wide: true, render: () => <><FoundationsDemo section="charts" /><DecksDemo section="charts" /></> },
-  { id: "inhalt", section: "karten", title: "Kartendarstellung", description: "Kartenfläche der Verwaltungsvorschau mit Vorder- und Rückseite.", components: ["CardPresentationSurface", "NoteCardContent", "ChoiceOptionList"], wide: true, render: () => <><ContentDemo section="inhalt" /><ChoiceOptionListDemo /></> },
-  { id: "editor", section: "fachmuster", title: "Texteditor und Inhaltsbausteine", description: "Arbeitsleiste, Rich-Text-Toolbar und Inhaltsbausteine.", components: ["EditorToolbar", "EditorToolbarContext", "RichTextEditor", "NoteBlockControls"], wide: true, render: () => <><EditorToolbarDemo /><ContentDemo section="editor" /><NoteBlocksDemo /></> },
+  { id: "inhalt", section: "karten", title: "Kartendarstellung", description: "Kartenfläche der Verwaltungsvorschau mit Vorder- und Rückseite und die Auswahlliste von Karte und Quiz.", components: ["CardPresentationSurface", "NoteCardContent", "ChoiceOptionList"], wide: true, render: () => <><ContentDemo section="inhalt" /><ChoiceOptionListDemo /></> },
+  { id: "editor", section: "fachmuster", title: "Texteditor und Inhaltsbausteine", description: "Arbeitsleiste, Rich-Text-Toolbar in voller und schmaler Fassung und Inhaltsbausteine.", components: ["EditorToolbar", "EditorToolbarContext", "RichTextEditor", "NoteBlockControls"], wide: true, render: () => <><EditorToolbarDemo /><ContentDemo section="editor" /><NoteBlocksDemo /></> },
   { id: "bildverdeckung-editor", section: "fachmuster", title: "Bildverdeckungs-Editor", description: "Masken zeichnen, gruppieren und den Verdeckungsmodus wählen.", components: ["OcclusionEditor"], wide: true, render: OcclusionEditorDemo },
-  { id: "media", section: "fachmuster", title: "PDF-Vorschau", description: "PDF-Vorschau mit Textauswahl.", components: ["PdfDocumentViewer"], wide: true, render: () => <ContentDemo section="media" /> },
+  { id: "media", section: "fachmuster", title: "PDF-Vorschau", description: "PDF-Vorschau mit Textauswahl und Suche.", components: ["PdfDocumentViewer"], wide: true, render: () => <ContentDemo section="media" /> },
   { id: "icon-rollen", section: "icons", title: "Häufige Icon-Rollen", description: "Wiederkehrende Aktionen und ihre Lucide-Icons.", components: [], render: IconRolesDemo },
   { id: "brain-mascots", section: "icons", title: "Gehirn-Maskottchen und Motivation", description: "SVG-Maskottchen mit interaktiven Augen und täglicher Lernimpuls.", components: ["BrainMascot", "DailyMotivationWidget"], wide: true, render: () => <><Demo title="BrainMascot"><BrainMascot id="pastell-lernen" interactive /></Demo><Demo title="DailyMotivationWidget · „Dein Impuls“ als Plakat in Kachelhöhe"><div style={{ height: "29rem", maxWidth: "26rem" }}><DailyMotivationWidget now="2026-10-29T12:00:00Z" timeZone="Europe/Berlin" dayStartHour={3} /></div></Demo></> },
 ] satisfies Array<{ id: string; section: CatalogSectionId; title: string; description: string; components: string[]; wide?: boolean; render: () => React.ReactNode }>;
 
 function ShowMoreDemo() {
   const [expanded, setExpanded] = useState(false);
-  const items = ["Zusammenfassung lesen · Atmung", "Zusammenfassung lesen · Herz", "Neue Karten · Niere", "Neue Karten · Leber", "Neue Karten · Milz"];
+  const items = ["Zusammenfassung lesen: Atmung", "Zusammenfassung lesen: Herz", "Neue Karten: Niere", "Neue Karten: Leber", "Neue Karten: Milz"];
   return <Demo title="ShowMoreButton · gekürzte Liste an Ort und Stelle aufklappen"><div className="grid gap-2"><ul id="show-more-demo" className="grid gap-1 core-body text-core-text">{(expanded ? items : items.slice(0, 3)).map((item) => <li key={item}>{item}</li>)}</ul><ShowMoreButton expanded={expanded} hiddenCount={items.length - 3} controls="show-more-demo" onToggle={() => setExpanded(!expanded)} /></div></Demo>;
 }
 
@@ -1082,7 +1152,7 @@ const noteDemoCases = [
       .map(([name, role, html], ordinal): NoteField => ({ id: `f${ordinal}`, name, role: role as NoteField["role"], html })),
     { kind: "reveal", prompts: [{ key: "anki-0", name: "Bilderkennung", instruction: "", questionFieldIds: ["f1", "f2", "f3"], answerFieldIds: ["f0", "f4"], requires: null, typeInFieldId: null }] },
   ) },
-  { id: "speech", title: "Vorlesen und AMBOSS-Textauswahl", value: noteDemoContent([noteDemoField("Frage", "prompt", "Herzinsuffizienz bezeichnet eine eingeschränkte Pumpfunktion des Herzens."), noteDemoField("Antwort", "answer", "Markiere einen Begriff für die AMBOSS-Suche.")], noteDemoReveal(), [{ fieldId: "Frage", language: "de-DE" }]) },
+  { id: "speech", title: "Vorlesen", value: noteDemoContent([noteDemoField("Frage", "prompt", "Herzinsuffizienz bezeichnet eine eingeschränkte Pumpfunktion des Herzens."), noteDemoField("Antwort", "answer", "Das Herz fördert zu wenig Blut für den Bedarf des Körpers.")], noteDemoReveal(), [{ fieldId: "Frage", language: "de-DE" }]) },
 ];
 const notePromptLabel = (key: string) => ({ forward: "Vorwärts", reverse: "Rückwärts", choice: "Auswahl" } as Record<string, string>)[key] ?? key.replace(/^cloze:/, "Lücke ").replace(/^io:/, "Maske ");
 const noteDemoGraphs = noteDemoCases.map((item) => {

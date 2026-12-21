@@ -10,7 +10,8 @@ import { SoftPanel } from "../ui/coreUi.tsx";
 import { CoreSelect } from "../ui/selectUi.tsx";
 import { CoreDatePicker } from "../ui/CoreDatePicker.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
-import { examTextColor, formatExamClock, formatExamCount, formatExamDate } from "./examPlanningUi.ts";
+import { useDragChip } from "../ui/useDragChip.tsx";
+import { examTextColor, examTimeFieldError, formatExamClock, formatExamCount, formatExamDate } from "./examPlanningUi.ts";
 
 type TimeBlock = NonNullable<StudyTimeCapacity["timeBlocks"]>[number];
 type Task = { examId: string };
@@ -40,7 +41,8 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
   const edit = React.useRef<{ id: string; y: number; move: boolean; next: TimeRange } | null>(null);
   const press = React.useRef<{ id: string; x: number; y: number; timer: number; held: boolean } | null>(null);
   const [task, setTask] = React.useState<Task | null>(null);
-  const [dragging, setDragging] = React.useState<Task & { x: number; y: number } | null>(null);
+  const [dragging, setDragging] = React.useState<{ examId: string; day: string; blockId: string | null } | null>(null);
+  const chip = useDragChip();
   const drag = React.useRef<Task & { x: number; y: number; moved: boolean } | null>(null);
   const suppressClick = React.useRef(false);
   const pointerSelection = React.useRef<Selection | null>(null);
@@ -49,6 +51,9 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
   const [manualDate, setManualDate] = React.useState(date);
   const [start, setStart] = React.useState("13:00");
   const [end, setEnd] = React.useState("15:00");
+  const [showManualErrors, setShowManualErrors] = React.useState(false);
+  const manualErrorId = React.useId();
+  const manualErrors = showManualErrors ? { start: examTimeFieldError(start, 30, "07:00"), end: examTimeFieldError(end, 30) } : null;
   const days = createExamWeekDays(week);
   const forecastDays = new Map(forecast?.days.map((day) => [day.key, day]));
   const activeSubject = shown.find((exam) => exam.id === task?.examId && exam.status === "active");
@@ -171,13 +176,25 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
       event.preventDefault(); createBlock(key, selection?.date === key ? selection.first : current, selection?.date === key ? selection.last : current + EXAM_SLOT_MINUTES);
     } else if (event.key === "Escape") { setSelection(null); setTask(null); }
   }
+  function blockAt(x: number, y: number) {
+    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-week-block]");
+    return target && scroller.current?.contains(target) ? target : null;
+  }
+  function dragSubject(event: React.PointerEvent<HTMLButtonElement>, exam: ExamPlan, day: string) {
+    const moving = drag.current;
+    if (!moving) return;
+    if (Math.hypot(event.clientX - moving.x, event.clientY - moving.y) > 6) moving.moved = true;
+    if (!moving.moved) return;
+    chip.show({ key: exam.id, label: exam.name, leading: <span className="core-drag-chip-dot" style={{ background: color(exam) }} /> }, event.clientX, event.clientY);
+    const blockId = blockAt(event.clientX, event.clientY)?.dataset.weekBlock ?? null;
+    setDragging((current) => current?.examId === exam.id && current.day === day && current.blockId === blockId ? current : { examId: exam.id, day, blockId });
+  }
   function dropSubject(event: React.PointerEvent<HTMLButtonElement>) {
     const moving = drag.current;
-    if (moving?.moved) {
-      suppressClick.current = true;
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-week-block]");
-      if (target && scroller.current?.contains(target)) assign(target.dataset.weekBlock!, moving.examId);
-    }
+    const target = moving?.moved ? blockAt(event.clientX, event.clientY) : null;
+    if (moving?.moved) suppressClick.current = true;
+    chip.end(target);
+    if (moving && target) assign(target.dataset.weekBlock!, moving.examId);
     drag.current = null; setDragging(null);
   }
 
@@ -196,7 +213,7 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
       <ExamCalendarFilters exams={exams} shown={shown} color={color} onToggle={onToggleExam} />
       <div className="flex shrink-0 gap-2"><ActionButton variant="secondary" onClick={() => { setWeek(createExamWeekDays(today)[0]); setSelectedId(""); onSelect(today, false); }}>Heute</ActionButton><IconButton label="Vorherige Woche" icon={ChevronLeft} onClick={() => { setWeek(shiftExamDay(week, -7)); setSelection(null); setSelectedId(""); }} /><IconButton label="Nächste Woche" icon={ChevronRight} onClick={() => { setWeek(shiftExamDay(week, 7)); setSelection(null); setSelectedId(""); }} /></div>
     </div>
-    {activeSubject ? <p role="status" className="core-body text-core-text">{activeSubject.name} · Karten ausgewählt · Tippe einen Lernblock an, um die Aufgabe zuzuordnen.</p> : null}
+    {activeSubject ? <p role="status" className="core-body text-core-text">{activeSubject.name}: Karten ausgewählt. Tippe einen Lernblock an, um die Aufgabe zuzuordnen.</p> : null}
     <div ref={scroller} className="relative max-h-[40rem] overflow-auto" role="region" aria-label="Wochenkalender mit Stundenraster, horizontal und vertikal scrollbar" tabIndex={0}>
       <div className="min-w-[56rem]">
         <div data-week-todos className="sticky top-0 z-20 grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-b border-core-border bg-core-surface">
@@ -208,16 +225,16 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
               return count > 0 ? [{ exam, label: formatExamCount(count, "neue Karte", "neue Karten") }] : [];
             });
             return <div key={key} className="grid min-w-0 content-start gap-2 border-l border-core-border p-2">
-              <button type="button" data-week-header={key} className={`min-h-control rounded-inset px-2 text-left core-control-label font-semibold transition-colors ${key === today ? "bg-core-info-soft text-core-action" : "text-core-text hover:bg-core-subtle"}`} onClick={() => { onSelect(key, false); setManualDate(key); }}>{formatExamDate(key, "short")}{key === today ? " · Heute" : ""}</button>
-              {shown.filter((exam) => exam.examDate === key).map((exam) => <span key={exam.id} className="break-words rounded-inset p-2 core-caption font-semibold" style={{ background: color(exam), color: examTextColor(exam) }}>Klausur · {exam.name}</span>)}
+              <button type="button" data-week-header={key} className={`min-h-control rounded-inset px-2 text-left core-control-label font-semibold transition-colors ${key === today ? "bg-core-info-soft text-core-action" : "text-core-text hover:bg-core-subtle"}`} onClick={() => { onSelect(key, false); setManualDate(key); }}>{formatExamDate(key, "short")}{key === today ? " (heute)" : ""}</button>
+              {shown.filter((exam) => exam.examDate === key).map((exam) => <span key={exam.id} className="break-words rounded-inset p-2 core-caption font-semibold" style={{ background: color(exam), color: examTextColor(exam) }}>Klausur: {exam.name}</span>)}
               <div className="grid auto-rows-max content-start gap-2" aria-label={`To-dos am ${formatExamDate(key)}`}>
-                {visibleTodos(key, [...tasks.map(({ exam, label }) => <button key={exam.id} type="button" data-week-task={exam.id} aria-label={`${exam.name}: ${label}. Aufgabe auswählen oder in einen Zeitblock ziehen`} aria-pressed={task?.examId === exam.id} disabled={busy || exam.status !== "active"} className="flex min-h-control min-w-0 touch-none select-none items-start gap-1 rounded-control border-strong p-2 text-left" style={{ borderColor: color(exam), background: `color-mix(in srgb, ${color(exam)} ${task?.examId === exam.id ? 30 : 16}%, var(--core-surface))` }}
+                {visibleTodos(key, [...tasks.map(({ exam, label }) => <button key={exam.id} type="button" data-week-task={exam.id} data-drag-state={dragging?.examId === exam.id && dragging.day === key ? "active" : undefined} aria-label={`${exam.name}: ${label}. Aufgabe auswählen oder in einen Zeitblock ziehen`} aria-pressed={task?.examId === exam.id} disabled={busy || exam.status !== "active"} className="flex min-h-control min-w-0 touch-none select-none items-start gap-1 rounded-control border-strong p-2 text-left" style={{ borderColor: color(exam), background: `color-mix(in srgb, ${color(exam)} ${task?.examId === exam.id ? 30 : 16}%, var(--core-surface))` }}
                   onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setTask(task?.examId === exam.id ? null : { examId: exam.id }); }}
                   onPointerDown={(event) => { if (event.button !== 0) return; suppressClick.current = false; drag.current = { examId: exam.id, x: event.clientX, y: event.clientY, moved: false }; event.currentTarget.setPointerCapture(event.pointerId); }}
-                  onPointerMove={(event) => { const moving = drag.current; if (!moving) return; if (Math.hypot(event.clientX - moving.x, event.clientY - moving.y) > 6) moving.moved = true; if (moving.moved) setDragging({ examId: moving.examId, x: event.clientX, y: event.clientY }); }}
-                  onPointerUp={dropSubject} onPointerCancel={() => { drag.current = null; setDragging(null); }}>
+                  onPointerMove={(event) => dragSubject(event, exam, key)}
+                  onPointerUp={dropSubject} onPointerCancel={() => { drag.current = null; setDragging(null); chip.end(null); }}>
                   <GripVertical size={14} className="mt-0.5 shrink-0 text-core-muted" aria-hidden="true"/><span className="grid min-w-0 gap-1"><strong className="min-w-0 break-words core-caption text-core-text">{exam.name}</strong><span className="core-caption text-core-text">{label}</span></span>
-                </button>), ...(day?.summaries.flatMap((entry) => { const exam = shown.find((candidate) => candidate.id === entry.examId); return exam ? [<span key={`summary:${entry.examId}:${entry.deckId}`} data-exam-task="summary" className="grid min-w-0 gap-1 break-words rounded-control border-strong p-2 core-caption text-core-text" style={{ borderColor: color(exam), background: `color-mix(in srgb, ${color(exam)} 16%, var(--core-surface))` }}><strong className="min-w-0 break-words">{exam.name}</strong>Lesen · {decks.find((deck) => deck.id === entry.deckId)?.name ?? "Stapel"}</span>] : []; }) ?? [])])}
+                </button>), ...(day?.summaries.flatMap((entry) => { const exam = shown.find((candidate) => candidate.id === entry.examId); return exam ? [<span key={`summary:${entry.examId}:${entry.deckId}`} data-exam-task="summary" className="grid min-w-0 gap-1 break-words rounded-control border-strong p-2 core-caption text-core-text" style={{ borderColor: color(exam), background: `color-mix(in srgb, ${color(exam)} 16%, var(--core-surface))` }}><strong className="min-w-0 break-words">{exam.name}</strong>Lesen: {decks.find((deck) => deck.id === entry.deckId)?.name ?? "Stapel"}</span>] : []; }) ?? [])])}
                 {!tasks.length ? <span className="core-caption text-core-muted">{day || !exams.some((exam) => exam.status === "active" && key < exam.examDate) ? "Keine neuen Karten" : key >= today ? "Plan wird berechnet …" : ""}</span> : null}
               </div>
             </div>;
@@ -244,7 +261,7 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
               const edge = `absolute touch-none select-none ${editable ? "cursor-move" : ""}`;
               const gestures = (move: boolean) => ({ onPointerDown: (event: React.PointerEvent<HTMLElement>) => beginEdit(event, block, move), onPointerMove: (event: React.PointerEvent<HTMLElement>) => updateEdit(event, block), onPointerUp: () => finishEdit(block), onPointerCancel: cancelEdit, onLostPointerCapture: cancelEdit });
               return <div key={block.id} data-week-block-container={block.id} className={`absolute inset-x-1 min-w-0 ${isSelected ? "z-[15]" : "z-10"}`} style={{ top: gridPercent(start), height: (end - start) / EXAM_DAY_MINUTES * 100 + "%" }}>
-                <CoreTooltip label={`${formatExamClock(start)}–${formatExamClock(end)} · ${blockName(block)}`}><button type="button" data-week-block={block.id} aria-label={`${formatExamDate(key)}, ${formatExamClock(start)} bis ${formatExamClock(end)}. ${blockName(block)}. ${activeSubject ? "Ausgewählte Aufgabe zuordnen" : "Zeitblock auswählen"}`} aria-pressed={isSelected} className={`absolute inset-0 grid min-h-0 w-full min-w-0 select-none content-start gap-1 overflow-hidden rounded-control [-webkit-touch-callout:none] border-strong px-1 text-left ${end - start >= 60 ? "py-1" : ""} ${isSelected ? "shadow-selection" : ""} ${exam ? "" : "border-dashed border-core-border-strong bg-core-subtle text-core-text"}`} style={exam ? { background: color(exam), borderColor: color(exam), color: examTextColor(exam) } : undefined} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } if (activeSubject) assign(block.id, activeSubject.id); else setSelectedId(block.id); }}
+                <CoreTooltip label={`${formatExamClock(start)}–${formatExamClock(end)}, ${blockName(block)}`}><button type="button" data-week-block={block.id} data-drop-state={dragging?.blockId === block.id ? "valid" : undefined} aria-label={`${formatExamDate(key)}, ${formatExamClock(start)} bis ${formatExamClock(end)}. ${blockName(block)}. ${activeSubject ? "Ausgewählte Aufgabe zuordnen" : "Zeitblock auswählen"}`} aria-pressed={isSelected} className={`absolute inset-0 grid min-h-0 w-full min-w-0 select-none content-start gap-1 overflow-hidden rounded-control [-webkit-touch-callout:none] border-strong px-1 text-left ${end - start >= 60 ? "py-1" : ""} ${isSelected ? "shadow-selection" : ""} ${exam ? "" : "border-dashed border-core-border-strong bg-core-subtle text-core-text"}`} style={exam ? { background: color(exam), borderColor: color(exam), color: examTextColor(exam) } : undefined} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } if (activeSubject) assign(block.id, activeSubject.id); else setSelectedId(block.id); }}
                   onPointerDown={(event) => beginPress(event, block)} onPointerMove={(event) => movePress(event, block)}
                   onPointerUp={() => { if (endPress()) { suppressClick.current = true; finishEdit(block); } }} onPointerCancel={() => { if (endPress()) cancelEdit(); }} onContextMenu={(event) => { if (press.current) event.preventDefault(); }}>
                   {end - start >= 30 ? <strong className="min-w-0 whitespace-nowrap core-caption">{formatExamClock(start)}–{formatExamClock(end)}</strong> : null}{end - start >= 90 ? <span className="min-w-0 truncate core-caption">{blockName(block)}</span> : null}
@@ -264,13 +281,13 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
         </div>
       </div>
     </div>
-    {dragging ? <span className="pointer-events-none fixed z-50 max-w-48 rounded-control px-3 py-2 core-body font-semibold shadow-raised" style={{ left: dragging.x + 12, top: dragging.y + 12, background: color(exams.find((exam) => exam.id === dragging.examId)!), color: examTextColor(exams.find((exam) => exam.id === dragging.examId)!) }}>{exams.find((exam) => exam.id === dragging.examId)?.name}</span> : null}
-    {selected ? <p role="status" className="break-words core-body text-core-text">{formatExamDate(selected.date)} · {formatExamClock(editing?.id === selected.id ? editing.start : selected.start)}–{formatExamClock(editing?.id === selected.id ? editing.end : selected.end)} · {blockName(selected)}</p> : null}
+    {chip.node}
+    {selected ? <p role="status" className="break-words core-body text-core-text">{formatExamDate(selected.date)}, {formatExamClock(editing?.id === selected.id ? editing.start : selected.start)}–{formatExamClock(editing?.id === selected.id ? editing.end : selected.end)}, {blockName(selected)}</p> : null}
     {weekBlocks.length ? <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <label className="core-field-group"><span className="core-field-label">Zeitblock auswählen</span><CoreSelect className="w-full" ariaLabel="Zeitblock auswählen" value={selected?.id ?? ""} options={[{ value: "", label: "Zeitblock im Kalender wählen" }, ...weekBlocks.map((block) => ({ value: block.id, label: `${formatExamDate(block.date, "short")} · ${formatExamClock(block.start)}–${formatExamClock(block.end)} · ${blockName(block)}` }))]} onValueChange={setSelectedId} /></label>
+      <label className="core-field-group"><span className="core-field-label">Zeitblock auswählen</span><CoreSelect className="w-full" ariaLabel="Zeitblock auswählen" value={selected?.id ?? ""} options={[{ value: "", label: "Zeitblock im Kalender wählen" }, ...weekBlocks.map((block) => ({ value: block.id, label: `${formatExamDate(block.date, "short")}, ${formatExamClock(block.start)}–${formatExamClock(block.end)}, ${blockName(block)}` }))]} onValueChange={setSelectedId} /></label>
       {selected ? <div className="flex min-w-0 items-end gap-2"><fieldset disabled={busy || unavailable(selected.date)} className="core-field-group min-w-0 flex-1"><span className="core-field-label">Fach im Zeitblock</span><CoreSelect className="w-full" ariaLabel="Fach im Zeitblock" value={selected.examId ?? ""} options={[{ value: "", label: "Ohne Fach" }, ...shown.filter((exam) => exam.status === "active" && selected.date < exam.examDate && (!exam.studyStartDate || selected.date >= exam.studyStartDate)).map((exam) => ({ value: exam.id, label: exam.name }))]} onValueChange={(id) => assign(selected.id, id || null)} /></fieldset><IconButton label="Ausgewählten Zeitblock löschen" icon={Trash2} variant="destructive-quiet" disabled={busy || unavailable(selected.date)} onClick={() => removeBlock(selected)} /></div> : null}
     </div> : null}
     <div><ActionButton variant="secondary" icon={Plus} onClick={() => setManual(!manual)} aria-expanded={manual}>Zeitblock per Eingabe</ActionButton></div>
-    {manual ? <form className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => { event.preventDefault(); if (unavailable(manualDate)) return; const parse = (value: string) => { const [hours, minutes] = value.split(":").map(Number); return hours * 60 + minutes; }; if (parse(start) >= parse(end)) return; createBlock(manualDate, parse(start), parse(end)); }}><label className="core-field-group"><span className="core-field-label">Tag</span><CoreDatePicker ariaLabel="Tag für Zeitblock" value={manualDate} min={today} max={shiftExamDay(today, 365)} today={today} onValueChange={setManualDate}/></label><label className="core-field-group"><span className="core-field-label">Von</span><input className={FIELD} type="time" step={1800} min="07:00" required value={start} onChange={(event) => setStart(event.target.value)}/></label><label className="core-field-group"><span className="core-field-label">Bis</span><input className={FIELD} type="time" step={1800} required value={end} min={start} onChange={(event) => setEnd(event.target.value)}/></label><ActionButton type="submit" variant="secondary" disabled={busy || unavailable(manualDate) || start >= end}>Lernzeit blocken</ActionButton></form> : null}
+    {manual ? <form noValidate className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => { event.preventDefault(); const invalid = examTimeFieldError(start, 30, "07:00") ? "start" : examTimeFieldError(end, 30) ? "end" : null; setShowManualErrors(Boolean(invalid)); if (invalid) return void (event.currentTarget.elements.namedItem(invalid) as HTMLInputElement).focus(); if (unavailable(manualDate)) return; const parse = (value: string) => { const [hours, minutes] = value.split(":").map(Number); return hours * 60 + minutes; }; if (parse(start) >= parse(end)) return; createBlock(manualDate, parse(start), parse(end)); }}><label className="core-field-group"><span className="core-field-label">Tag</span><CoreDatePicker ariaLabel="Tag für Zeitblock" value={manualDate} min={today} max={shiftExamDay(today, 365)} today={today} onValueChange={setManualDate}/></label><div className="core-field-group"><label className="core-field-group"><span className="core-field-label">Von</span><input name="start" className={FIELD} type="time" step={1800} min="07:00" required aria-invalid={Boolean(manualErrors?.start)} aria-describedby={manualErrors?.start ? `${manualErrorId}-start` : undefined} value={start} onChange={(event) => setStart(event.target.value)}/></label>{manualErrors?.start ? <p id={`${manualErrorId}-start`} className="core-field-error" role="alert">{manualErrors.start}</p> : null}</div><div className="core-field-group"><label className="core-field-group"><span className="core-field-label">Bis</span><input name="end" className={FIELD} type="time" step={1800} required aria-invalid={Boolean(manualErrors?.end)} aria-describedby={manualErrors?.end ? `${manualErrorId}-end` : undefined} value={end} min={start} onChange={(event) => setEnd(event.target.value)}/></label>{manualErrors?.end ? <p id={`${manualErrorId}-end`} className="core-field-error" role="alert">{manualErrors.end}</p> : null}</div><ActionButton type="submit" variant="secondary" disabled={busy || unavailable(manualDate) || start >= end}>Lernzeit blocken</ActionButton></form> : null}
   </SoftPanel>;
 }

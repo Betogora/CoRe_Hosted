@@ -39,7 +39,9 @@ test("Ein neues Quiz startet sofort; seine Fragen werden ohne Quelle als Karten 
   await panel.getByRole("button", { name: "Quiz mit KI erstellen", exact: true }).click();
   await page.getByRole("group", { name: "Quiz mit KI erstellen", exact: true }).getByRole("button", { name: "Quiz erstellen", exact: true }).click();
   await expect(panel.getByText("0 von 8 beantwortet", { exact: true })).toBeVisible();
+  await expect(panel.getByText("8 statt 10 Fragen erstellt.", { exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Alle Quizze", exact: true }).click();
+  await expect(panel.getByText("8 statt 10 Fragen erstellt.", { exact: true })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Quiz „Welt-Hauptstädte“ starten", exact: true })).toBeVisible();
 
   await panel.getByRole("button", { name: "Auswertung von „Hauptstädte Europas“ öffnen", exact: true }).click();

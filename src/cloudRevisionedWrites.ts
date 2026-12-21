@@ -12,6 +12,7 @@ import {
   type AccountTable,
   type SyncConflictRow,
 } from "./cloudRepositoryValidation.ts";
+import { createMainThreadBudget } from "./mainThreadBudget.ts";
 import { readCompleteProfile, type ProfilePatch } from "./profileIntegrity.ts";
 import {
   type CloudRow,
@@ -32,6 +33,7 @@ import {
   requireTimestamp,
   chunkRows,
   mapWithConcurrency,
+  sendNarrowing,
   upsertRows,
   selectExistingIds,
   selectRowsByField,
@@ -142,107 +144,6 @@ interface RevisionedWriteOptions {
   /** The signed-in account; without it each write first asks the auth server. */
   userId?: string;
   flushedAt?: string;
-  baseRevision?: unknown;
-  /** Remote row already loaded by a batch; `null` means it does not exist. */
-  remoteRow?: CloudRow | null;
-  forceWrite?: boolean;
-}
-
-async function applyRevisionedRowMutation(client: CloudClient, user: CloudUser, entityTable: string, desiredRow: CloudRow, options: RevisionedWriteOptions = {}) {
-  if (!REVISIONED_TABLE_SET.has(entityTable)) throw new Error(`Nicht revisionierbare Cloud-Tabelle: ${entityTable}`);
-  const entityId = requireNonEmptyString(desiredRow?.id, "Entitäts-ID fehlt.");
-  const deviceId = requireNonEmptyString(options.deviceId, "Geräte-ID fehlt.");
-  if (!Object.hasOwn(options, "baseRevision")) throw new Error("Basisrevision fehlt.");
-  const baseRevision = requireBaseRevision(options.baseRevision);
-  const flushedAt = requireTimestamp(options.flushedAt, nowIso, "Flush-Zeitpunkt ist ungültig.");
-  const writeNow = () => flushedAt;
-  let row: CloudRow = { ...desiredRow, id: entityId, user_id: user.id };
-  let remoteRow = Object.hasOwn(options, "remoteRow") ? options.remoteRow : await selectRowById(client, entityTable, user.id, entityId, entityRows(entityTable));
-
-  if (remoteRow && rowsHaveSameContent(row, remoteRow, entityTable) && options.forceWrite !== true) {
-    return revisionMutationResult(entityTable, remoteRow, { idempotent: true });
-  }
-
-  if (!remoteRow) {
-    if (baseRevision !== null) {
-      return throwRevisionConflict(client, user, {
-        entityTable,
-        entityId,
-        baseRevision,
-        localValue: row,
-        remoteValue: {},
-        deviceId,
-        createdAt: flushedAt,
-      });
-    }
-    const candidate = {
-      ...row,
-      revision: 1,
-      updated_by_device_id: deviceId,
-      updated_at: flushedAt,
-    };
-    const { data, error } = await cloudTable(client, entityTable).insert(candidate).select("*");
-    const inserted = error ? null : validateRevisionAcknowledgements(data ?? [])[0];
-    if (inserted) return revisionMutationResult(entityTable, inserted, { applied: true });
-    if (error && String(error.code ?? "") !== "23505" && !/duplicate/i.test(error.message ?? "")) throw error;
-    remoteRow = await selectRowById(client, entityTable, user.id, entityId, entityRows(entityTable));
-    if (remoteRow && rowsHaveSameContent(candidate, remoteRow, entityTable)) {
-      return revisionMutationResult(entityTable, remoteRow, { idempotent: true });
-    }
-    if (!remoteRow) {
-      return throwRevisionConflict(client, user, {
-        entityTable,
-        entityId,
-        baseRevision,
-        localValue: candidate,
-        remoteValue: {},
-        deviceId,
-        createdAt: flushedAt,
-      });
-    }
-  }
-
-  row = preserveRemoteLearningProjection(entityTable, row, remoteRow);
-  const restoresTombstone = Boolean(remoteRow.deleted_at) && row.deleted_at == null;
-  // Schrieb zuletzt dieses Gerät, war die Antwort auf seinen Insert verloren; die ausstehende Änderung baut darauf auf.
-  const effectiveBaseRevision = baseRevision ?? (remoteRow.updated_by_device_id === deviceId && !remoteRow.deleted_at ? normalizeRevision(remoteRow.revision) : null);
-  if (effectiveBaseRevision === null || normalizeRevision(remoteRow.revision) !== effectiveBaseRevision || (remoteRow.deleted_at && !restoresTombstone)) {
-    return throwRevisionConflict(client, user, {
-      entityTable,
-      entityId,
-      baseRevision,
-      localValue: row,
-      remoteValue: remoteRow,
-      deviceId,
-      createdAt: flushedAt,
-    });
-  }
-
-  const nextRevision = effectiveBaseRevision + 1;
-  const payload = updatePayload(row, { revision: nextRevision, deviceId, now: writeNow });
-  const { data, error } = await cloudTable(client, entityTable)
-    .update(payload)
-    .eq("user_id", user.id)
-    .eq("id", entityId)
-    .eq("revision", effectiveBaseRevision)
-    .select("*");
-  if (error) throw error;
-  const [updated] = validateRevisionAcknowledgements(data ?? []);
-  if (updated) return revisionMutationResult(entityTable, updated, { applied: true });
-
-  remoteRow = await selectRowById(client, entityTable, user.id, entityId, entityRows(entityTable));
-  if (remoteRow && rowsHaveSameContent({ ...row, revision: nextRevision, updated_by_device_id: deviceId }, remoteRow, entityTable)) {
-    return revisionMutationResult(entityTable, remoteRow, { idempotent: true });
-  }
-  return throwRevisionConflict(client, user, {
-    entityTable,
-    entityId,
-    baseRevision,
-    localValue: row,
-    remoteValue: remoteRow ?? {},
-    deviceId,
-    createdAt: flushedAt,
-  });
 }
 
 async function softDeleteEntityForUser(client: CloudClient, user: CloudUser, input: { entityTable?: unknown; entityId?: unknown; baseRevision?: unknown; deletedAt?: unknown } = {}, options: RevisionedWriteOptions = {}) {
@@ -252,7 +153,7 @@ async function softDeleteEntityForUser(client: CloudClient, user: CloudUser, inp
   const baseRevision = requireBaseRevision(input.baseRevision);
   const deviceId = requireNonEmptyString(options.deviceId, "Geräte-ID fehlt.");
   const deletedAt = requireTimestamp(input.deletedAt ?? options.flushedAt, nowIso, "Löschzeitpunkt ist ungültig.");
-  const remoteRow = Object.hasOwn(options, "remoteRow") ? options.remoteRow : await selectRowById(client, entityTable, user.id, entityId, entityRows(entityTable));
+  const remoteRow = await selectRowById(client, entityTable, user.id, entityId, entityRows(entityTable));
 
   if (!remoteRow) return revisionMutationResult(entityTable, { id: entityId }, { idempotent: true });
   if (remoteRow.deleted_at) return revisionMutationResult(entityTable, remoteRow, { idempotent: true });
@@ -299,22 +200,6 @@ async function softDeleteEntityForUser(client: CloudClient, user: CloudUser, inp
 
 const ACKNOWLEDGEMENT_COLUMNS = "id, revision, updated_at, deleted_at, updated_by_device_id";
 
-/** `concurrency` 1 keeps a parent row ahead of its children. */
-async function insertRowsReturning(client: CloudClient, table: string, rows: object[], { columns = "*", concurrency = 1 }: { columns?: string; concurrency?: number } = {}) {
-  let failed = false;
-  const chunks = await mapWithConcurrency(chunkRows(rows), async (chunk) => {
-    // After a failed chunk the caller falls back to single rows; further chunks would only race it.
-    if (failed) return [];
-    const { data, error } = await cloudTable(client, table).insert(chunk).select(columns);
-    if (error) {
-      failed = true;
-      throw error;
-    }
-    return toArray(data);
-  }, concurrency);
-  return chunks.flat();
-}
-
 export interface CloudEntityPage {
   table: AccountTable;
   entities: any[];
@@ -328,45 +213,17 @@ function projectCloudEntities(table: AccountTable, rows: CloudRow[]) {
   return rows.map(variantFromRow);
 }
 
-export interface EntityMutationPayload {
-  table?: unknown;
-  tombstone?: boolean;
-  entityId?: unknown;
-  baseRevision?: unknown;
-  deletedAt?: unknown;
+/** A write of one entity's replica values; `deletedAt` removes it instead. */
+export interface EntityWrite {
+  entityId: string;
+  baseRevision: number | null;
   entity?: any;
+  deletedAt?: string | null;
 }
 
-export async function applyEntityMutation(client: CloudClient, mutation: EntityMutationPayload, options: RevisionedWriteOptions = {}) {
-  const user = await authenticatedUserForKnownSession(client, options.userId);
-  const entityTable = requireNonEmptyString(mutation?.table, "Tabelle der Entity-Mutation fehlt.");
-  if (mutation?.tombstone) {
-    return softDeleteEntityForUser(client, user, {
-      entityTable,
-      entityId: mutation.entityId,
-      baseRevision: mutation.baseRevision,
-      deletedAt: mutation.deletedAt,
-    }, options);
-  }
-  const entity = mutation?.entity;
-  if (UPSERT_TABLES.has(entityTable)) return (await upsertImportSourceRows(client, user, entityTable, [mutation], options))[0];
-  if (entityTable === "review_events") {
-    const desired = reviewEventToCloudRow(entity, user.id, options);
-    const remote = await selectRowsByField(client, "review_events", user.id, "id", [desired.id]);
-    if (remote.length) return { persistedRow: remote[0], idempotent: true };
-    const [persisted] = await insertRowsReturning(client, "review_events", [desired]);
-    return { persistedRow: validateAccountRows("review_events", [persisted])[0] };
-  }
-  const row = entityMutationRow(entityTable, mutation, user.id);
-  if (!row) throw new Error(`Entity-Mutation wird für ${entityTable} nicht unterstützt.`);
-  return applyRevisionedRowMutation(client, user, entityTable, row, {
-    ...options,
-    baseRevision: mutation.baseRevision,
-  });
-}
+export type EntityWriteResult = { persistedRow: CloudRow | null; error?: undefined } | { error: unknown; persistedRow?: undefined };
 
-function entityMutationRow(entityTable: string, mutation: EntityMutationPayload, userId: string) {
-  const entity = mutation?.entity;
+function entityRow(entityTable: string, entity: EntityWrite["entity"], userId: string) {
   if (entityTable === "decks") return deckToCloudRow(entity, userId);
   if (entityTable === "notes") return noteToCloudRow(entity, userId);
   if (entityTable === "cards") return cardToCloudRow(entity, userId);
@@ -376,94 +233,133 @@ function entityMutationRow(entityTable: string, mutation: EntityMutationPayload,
   return null;
 }
 
-async function upsertImportSourceRows(client: CloudClient, user: CloudUser, entityTable: string, mutations: EntityMutationPayload[], options: RevisionedWriteOptions = {}) {
-  const flushedAt = requireTimestamp(options.flushedAt, nowIso, "Flush-Zeitpunkt ist ungültig.");
-  const deviceId = requireNonEmptyString(options.deviceId, "Geräte-ID fehlt.");
-  const rows: CloudRow[] = mutations.map((mutation) => ({
-    ...entityMutationRow(entityTable, mutation, user.id),
-    updated_at: flushedAt,
-    updated_by_device_id: deviceId,
-  }));
+async function upsertImportSourceRows(client: CloudClient, user: CloudUser, entityTable: string, writes: EntityWrite[], { deviceId, flushedAt }: { deviceId: string; flushedAt: string }) {
+  const rows: CloudRow[] = writes.map((write) => ({ ...entityRow(entityTable, write.entity, user.id), updated_at: flushedAt, updated_by_device_id: deviceId }));
   const persisted: CloudRow[] = [];
-  for (const chunk of chunkRows(rows)) {
+  for (const chunk of await chunkRows(rows)) {
     const { data, error } = await cloudTable(client, entityTable).upsert(chunk, { onConflict: ACCOUNT_UPSERT_CONFLICT }).select(ACKNOWLEDGEMENT_COLUMNS);
     if (error) throw error;
     persisted.push(...validateRevisionAcknowledgements(data ?? []));
   }
   const persistedById = new Map(persisted.map((row) => [row.id, row]));
-  return rows.map((row) => revisionMutationResult(entityTable, persistedById.get(row.id) ?? row, { applied: true }));
+  return rows.map((row): EntityWriteResult => ({ persistedRow: persistedById.get(row.id) ?? row }));
 }
 
-export async function applyEntityMutationBatch(client: CloudClient, mutations: EntityMutationPayload[], options: RevisionedWriteOptions = {}) {
-  if (!mutations.length) return [];
-  const user = await authenticatedUserForKnownSession(client, options.userId);
-  const entityTable = requireNonEmptyString(mutations[0]?.table, "Tabelle der Entity-Mutation fehlt.");
-  if (mutations.some((mutation) => mutation.table !== entityTable || mutation.tombstone)) {
-    return mapWithConcurrency(mutations, (mutation) => applyEntityMutation(client, mutation, options));
-  }
-  if (UPSERT_TABLES.has(entityTable)) return upsertImportSourceRows(client, user, entityTable, mutations, options);
-  if (entityTable === "review_events") {
-    const desiredRows = mutations.map((mutation) => reviewEventToCloudRow(mutation.entity, user.id, options));
-    const remoteRows = await selectRowsByField(client, "review_events", user.id, "id", desiredRows.map((row) => row.id));
-    const remoteById = new Map(remoteRows.map((row) => [row.id, row]));
-    const missingRows = desiredRows.filter((row) => !remoteById.has(row.id));
-    const missingIds = new Set(missingRows.map((row) => row.id));
-    if (missingRows.length) {
-      await upsertRows(client, "review_events", missingRows, { ignoreDuplicates: true, concurrency: CLOUD_WRITE_CONCURRENCY });
-      const confirmedRows = await selectRowsByField(client, "review_events", user.id, "id", missingRows.map((row) => row.id));
-      for (const row of confirmedRows) remoteById.set(row.id, row);
-    }
-    return desiredRows.map((row) => {
-      const persistedRow = remoteById.get(row.id);
-      if (!persistedRow) throw new Error(`Review-Ereignis ${row.id} wurde nicht bestätigt.`);
-      return { persistedRow, idempotent: !missingIds.has(row.id) };
-    });
-  }
-  const rows = mutations.map((mutation) => entityMutationRow(entityTable, mutation, user.id));
-  if (rows.some((row) => !row)) throw new Error(`Entity-Mutation wird für ${entityTable} nicht unterstützt.`);
-  // Only revisioned tables reach this point; their rows carry a string id.
-  const validRows = rows as Array<CloudRow & { id: string }>;
-  // New rows only need to be absent; those already stored (a retried upload) load their full rows afterwards.
-  const insertIds = validRows.filter((_, index) => mutations[index].baseRevision == null).map((row) => row.id);
-  const [existingInsertIds, remoteRows] = await Promise.all([
-    selectExistingIds(client, entityTable, user.id, insertIds),
-    selectRowsByField(client, entityTable as AccountTable, user.id, "id", validRows.filter((_, index) => mutations[index].baseRevision != null).map((row) => row.id)),
-  ]);
-  if (existingInsertIds.size) remoteRows.push(...await selectRowsByField(client, entityTable as AccountTable, user.id, "id", [...existingInsertIds]));
+async function insertReviewEvents(client: CloudClient, user: CloudUser, writes: EntityWrite[], deviceId: string) {
+  const desiredRows = writes.map((write) => reviewEventToCloudRow(write.entity, user.id, { deviceId }));
+  const remoteRows = await selectRowsByField(client, "review_events", user.id, "id", desiredRows.map((row) => row.id));
   const remoteById = new Map(remoteRows.map((row) => [row.id, row]));
-  const results = new Array(mutations.length);
-  const inserts = mutations.flatMap((mutation, index) => mutation.baseRevision == null && !existingInsertIds.has(validRows[index].id) ? [{ mutation, index }] : []);
-  if (inserts.length) {
-    const flushedAt = requireTimestamp(options.flushedAt, nowIso, "Flush-Zeitpunkt ist ungültig.");
-    const deviceId = requireNonEmptyString(options.deviceId, "Geräte-ID fehlt.");
-    const candidates = inserts.map(({ index }) => ({
-      ...validRows[index],
-      revision: 1,
-      updated_by_device_id: deviceId,
-      updated_at: flushedAt,
-    }));
+  const missingRows = desiredRows.filter((row) => !remoteById.has(row.id));
+  if (missingRows.length) {
+    await upsertRows(client, "review_events", missingRows, { ignoreDuplicates: true, concurrency: CLOUD_WRITE_CONCURRENCY });
+    const confirmedRows = await selectRowsByField(client, "review_events", user.id, "id", missingRows.map((row) => row.id));
+    for (const row of confirmedRows) remoteById.set(row.id, row);
+  }
+  return desiredRows.map((row): EntityWriteResult => {
+    const persistedRow = remoteById.get(row.id);
+    return persistedRow ? { persistedRow } : { error: new Error(`Review-Ereignis ${row.id} wurde nicht bestätigt.`) };
+  });
+}
+
+/** A write the server could not place yet, such as an insert racing another tab of this device; the next sync retries it. */
+function retryableWriteError(entityTable: string, entityId: string) {
+  return Object.assign(new Error(`Die Änderung an ${entityTable} ${entityId} wird erneut gesendet.`), { code: "sync_mutation_retry" });
+}
+
+const entityWriteResponseSchema = (data: unknown) => {
+  if (!Array.isArray(data) || data.some((entry) => !entry || typeof entry !== "object" || typeof entry.id !== "string"
+    || !["applied", "idempotent", "conflict", "retry"].includes(entry.status))) {
+    throw new Error("Die Cloud-Antwort auf eine Mengenänderung hatte ein ungültiges Format.");
+  }
+  return data as Array<{ id: string; status: "applied" | "idempotent" | "conflict" | "retry"; row?: unknown }>;
+};
+
+/**
+ * Sends one page of writes to a revisioned table in a single request; the server checks each row against its own base
+ * revision. A conflicting row is recorded as a sync conflict and returned as its error, the other rows still apply.
+ */
+async function applyRevisionedWrites(client: CloudClient, user: CloudUser, entityTable: string, page: Array<{ write: EntityWrite; desired: CloudRow | null; payload: object }>, { deviceId, flushedAt }: { deviceId: string; flushedAt: string }) {
+  const writes = page.map((entry) => entry.write);
+  const desired = page.map((entry) => entry.desired);
+  const { data, error } = await client.rpc("apply_entity_mutations", {
+    p_table: entityTable,
+    p_rows: page.map((entry) => entry.payload),
+    p_device_id: deviceId,
+    p_flushed_at: flushedAt,
+  });
+  if (error) throw error;
+  const responses = entityWriteResponseSchema(data);
+  if (responses.length !== writes.length) throw new Error("Die Cloud-Antwort auf eine Mengenänderung ist unvollständig.");
+  const results = responses.map((response, index): EntityWriteResult | null => {
+    const write = writes[index];
+    if (response.id !== write.entityId) throw new Error("Die Cloud-Antwort auf eine Mengenänderung passt nicht zu ihren Zeilen.");
+    if (response.status === "retry") return { error: retryableWriteError(entityTable, write.entityId) };
+    if (response.status === "conflict") return null;
+    const row = response.row as CloudRow | undefined;
+    return { persistedRow: row && Object.hasOwn(row, "revision") ? validateRevisionAcknowledgements([row])[0] : { id: write.entityId } };
+  });
+  // Recording a conflict takes two requests; a page may hold a thousand of them.
+  await mapWithConcurrency([...results.keys()].filter((index) => results[index] === null), async (index) => {
+    const write = writes[index];
+    const response = responses[index];
+    const remoteValue = (response.row ?? {}) as CloudRow;
+    const localValue = write.deletedAt
+      ? { id: write.entityId, revision: write.baseRevision, deleted_at: write.deletedAt }
+      : preserveRemoteLearningProjection(entityTable, desired[index]!, response.row ? remoteValue : null);
     try {
-      const persisted = validateRevisionAcknowledgements(await insertRowsReturning(client, entityTable, candidates, {
-        // Only what an acknowledgement stores locally.
-        columns: ACKNOWLEDGEMENT_COLUMNS,
-        concurrency: entityTable === "decks" ? 1 : CLOUD_WRITE_CONCURRENCY,
-      }));
-      const persistedById = new Map(persisted.map((row) => [row.id, row]));
-      for (const { index } of inserts) results[index] = revisionMutationResult(entityTable, persistedById.get(validRows[index].id), { applied: true });
-    } catch {
-      await mapWithConcurrency(inserts, async ({ mutation, index }) => {
-        results[index] = await applyRevisionedRowMutation(client, user, entityTable, validRows[index], { ...options, baseRevision: mutation.baseRevision });
+      results[index] = await throwRevisionConflict(client, user, {
+        entityTable,
+        entityId: write.entityId,
+        baseRevision: write.baseRevision,
+        localValue,
+        remoteValue,
+        deviceId,
+        createdAt: write.deletedAt ?? flushedAt,
       });
+    } catch (conflictError) {
+      results[index] = { error: conflictError };
+    }
+  });
+  return results as EntityWriteResult[];
+}
+
+const ENTITY_PAGE_ROWS = 1_000;
+// Sending a page serializes it on the main thread within one task; half a MiB keeps that task below 50 ms.
+const ENTITY_PAGE_BYTES = 512 * 1024;
+
+/** Writes entities of one table; a revisioned table takes a page of up to 1,000 rows in one request. Errors stay per row. */
+export async function applyEntityWrites(client: CloudClient, entityTable: string, writes: EntityWrite[], options: RevisionedWriteOptions = {}): Promise<EntityWriteResult[]> {
+  if (!writes.length) return [];
+  const user = await authenticatedUserForKnownSession(client, options.userId);
+  const context = {
+    deviceId: requireNonEmptyString(options.deviceId, "Geräte-ID fehlt."),
+    flushedAt: requireTimestamp(options.flushedAt, nowIso, "Flush-Zeitpunkt ist ungültig."),
+  };
+  if (!REVISIONED_TABLE_SET.has(entityTable)) {
+    if (writes.some((write) => write.deletedAt)) throw new Error(`Soft-Delete ist für diese Tabelle nicht erlaubt: ${entityTable}`);
+    if (!UPSERT_TABLES.has(entityTable) && entityTable !== "review_events") throw new Error(`Entity-Mutation wird für ${entityTable} nicht unterstützt.`);
+    return sendNarrowing(writes, (page) => UPSERT_TABLES.has(entityTable) ? upsertImportSourceRows(client, user, entityTable, page, context) : insertReviewEvents(client, user, page, context.deviceId));
+  }
+  const budget = createMainThreadBudget(25);
+  const results = new Array<EntityWriteResult>(writes.length);
+  const entries: Array<{ index: number; write: EntityWrite; desired: CloudRow | null; payload: object }> = [];
+  for (const [index, write] of writes.entries()) {
+    await budget();
+    try {
+      const desired = write.deletedAt ? null : entityRow(entityTable, write.entity, user.id) as CloudRow;
+      const { user_id: _user, ...row } = desired ?? { id: write.entityId };
+      entries.push({ index, write, desired, payload: write.deletedAt ? { base_revision: write.baseRevision, deleted_at: write.deletedAt, row } : { base_revision: write.baseRevision, row } });
+    } catch (error) {
+      results[index] = { error };
     }
   }
-  const remaining = mutations.flatMap((mutation, index) => results[index] ? [] : [{ mutation, index }]);
-  await mapWithConcurrency(remaining, async ({ mutation, index }) => {
-    results[index] = await applyRevisionedRowMutation(client, user, entityTable, validRows[index], {
-      ...options,
-      baseRevision: mutation.baseRevision,
-      remoteRow: remoteById.get(validRows[index].id) ?? null,
-    });
-  });
+  const entryOf = new Map(entries.map((entry) => [entry.payload, entry]));
+  const pages = (await chunkRows(entries.map((entry) => entry.payload), ENTITY_PAGE_ROWS, ENTITY_PAGE_BYTES)).map((payloads) => payloads.map((payload) => entryOf.get(payload)!));
+  // A parent deck must exist before the page with its children.
+  await mapWithConcurrency(pages, async (page) => {
+    const pageResults = await sendNarrowing(page, (entries) => applyRevisionedWrites(client, user, entityTable, entries, context));
+    page.forEach((entry, position) => { results[entry.index] = pageResults[position] as EntityWriteResult; });
+  }, entityTable === "decks" ? 1 : CLOUD_WRITE_CONCURRENCY);
   return results;
 }
 
@@ -484,37 +380,33 @@ export interface AtomicReviewPayload {
   event?: ReviewEvent;
 }
 
-export async function recordAtomicReview(client: CloudClient, input: AtomicReviewPayload, { deviceId, mutationId, userId }: { deviceId?: string; mutationId?: string; userId?: string } = {}) {
+function atomicReviewRows(response: unknown, message: string) {
+  const record = requireJsonRecord(response, message);
+  const rows = {
+    card: validateAccountRows("cards", [record.card])[0],
+    variant: record.variant == null ? null : validateAccountRows("card_variants", [record.variant])[0],
+  };
+  return { rows, entities: { card: cardFromRow(rows.card), variant: rows.variant ? variantFromRow(rows.variant) : null } };
+}
+
+/** Records answers in one request; the server applies them in order and all or none. */
+export async function recordAtomicReviews(client: CloudClient, inputs: AtomicReviewPayload[], { deviceId, userId }: { deviceId?: string; userId?: string } = {}) {
   const user = await authenticatedUserForKnownSession(client, userId);
-  const card = input?.card;
-  const variant = input?.variant;
-  const event = input?.event as ReviewEvent;
-  const eventRow = reviewEventToCloudRow(event, user.id, { deviceId });
-  const { data, error } = await client.rpc("record_review_atomic", {
-    p_card_id: card?.id,
-    p_study: card ? studyToCloudColumns(card.study) : {},
-    p_card_updated_at: card?.updatedAt ?? event?.answeredAt,
-    p_variant_id: variant?.id ?? null,
-    p_variant_performance: variant ? toJson(variant.performance, {}) : null,
-    p_variant_updated_at: variant?.updatedAt ?? event?.answeredAt ?? null,
-    p_event: eventRow,
+  const { data, error } = await client.rpc("record_reviews_atomic", {
+    p_reviews: inputs.map(({ card, variant, event }) => ({
+      card_id: card?.id,
+      study: card ? studyToCloudColumns(card.study) : {},
+      card_updated_at: card?.updatedAt ?? event?.answeredAt,
+      variant_id: variant?.id ?? null,
+      variant_performance: variant ? toJson(variant.performance, {}) : null,
+      variant_updated_at: variant?.updatedAt ?? event?.answeredAt ?? null,
+      event: reviewEventToCloudRow(event as ReviewEvent, user.id, { deviceId }),
+    })),
     p_device_id: deviceId,
   });
-  throwReviewRpcError(error, "record_review_atomic", "Die atomare Review-Synchronisierung");
-  const response = requireJsonRecord(data, "Die atomare Review-Antwort hatte ein ungültiges Format.");
-  const rows = {
-    card: validateAccountRows("cards", [response.card])[0],
-    variant: response.variant == null ? null : validateAccountRows("card_variants", [response.variant])[0],
-    event: validateAccountRows("review_events", [response.event])[0],
-  };
-  return {
-    acknowledgedMutationId: mutationId,
-    rows,
-    entities: {
-      card: cardFromRow(rows.card),
-      variant: rows.variant ? variantFromRow(rows.variant) : null,
-    },
-  };
+  throwReviewRpcError(error, "record_reviews_atomic", "Die atomare Review-Synchronisierung");
+  if (!Array.isArray(data) || data.length !== inputs.length) throw new Error("Die atomare Review-Antwort hatte ein ungültiges Format.");
+  return data.map((response) => atomicReviewRows(response, "Die atomare Review-Antwort hatte ein ungültiges Format."));
 }
 
 /** `profile` is the full local profile; it only fills a row that does not exist yet. */
@@ -656,17 +548,5 @@ export async function undoAtomicReview(client: CloudClient, input: AtomicReviewP
     p_device_id: deviceId,
   });
   throwReviewRpcError(error, "undo_review_atomic", "Das Zurücknehmen von Bewertungen");
-  const response = requireJsonRecord(data, "Die Antwort auf das Zurücknehmen hatte ein ungültiges Format.");
-  const rows = {
-    card: validateAccountRows("cards", [response.card])[0],
-    variant: response.variant == null ? null : validateAccountRows("card_variants", [response.variant])[0],
-  };
-  return {
-    acknowledgedMutationId: mutationId,
-    rows,
-    entities: {
-      card: cardFromRow(rows.card),
-      variant: rows.variant ? variantFromRow(rows.variant) : null,
-    },
-  };
+  return { acknowledgedMutationId: mutationId, ...atomicReviewRows(data, "Die Antwort auf das Zurücknehmen hatte ein ungültiges Format.") };
 }

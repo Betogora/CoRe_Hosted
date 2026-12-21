@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AuthGateScreen } from "./AuthGateScreen.tsx";
+import { AuthGateScreen, authFieldErrors } from "./AuthGateScreen.tsx";
 
 test("auth gate exposes named fields, a busy state and a non-duplicated alert region", () => {
   const markup = renderToStaticMarkup(
@@ -35,5 +35,21 @@ test("auth gate names every further mode with a visible heading in the same pane
   const markup = renderToStaticMarkup(<AuthGateScreen recoveryMode onUpdatePassword={() => undefined} />);
   assert.match(markup, /<div class="core-auth-panel"><h2 class="mb-5 core-heading-2[^"]*">Neues Passwort setzen<\/h2>/);
   assert.match(markup, /<button type="submit"[^>]*class="core-action-primary">Passwort speichern<\/button>/);
-  assert.doesNotMatch(markup, /<svg/);
+  assert.doesNotMatch(markup, /lucide-mail/);
+  assert.match(markup, /<button[^>]*aria-label="Passwort anzeigen"/);
+});
+
+test("auth fields report in German what keeps the form from being sent, only for the fields shown", () => {
+  const shown = { needsEmail: true, needsPassword: true, needsRepeat: false };
+  assert.deepEqual(authFieldErrors({ email: "", password: "", passwordRepeat: "", ...shown }), {
+    email: "Bitte gib deine E-Mail-Adresse ein.",
+    password: "Bitte gib dein Passwort ein.",
+  });
+  assert.deepEqual(authFieldErrors({ email: "lea", password: "kurz", passwordRepeat: "", ...shown }), {
+    email: "Bitte gib eine gültige E-Mail-Adresse ein.",
+    password: "Das Passwort braucht mindestens 8 Zeichen.",
+  });
+  assert.deepEqual(authFieldErrors({ email: " lea@example.org ", password: "langes Passwort", passwordRepeat: "", ...shown }), {});
+  assert.deepEqual(authFieldErrors({ email: "", password: "", passwordRepeat: "", needsEmail: true, needsPassword: false, needsRepeat: false }), { email: "Bitte gib deine E-Mail-Adresse ein." });
+  assert.deepEqual(authFieldErrors({ email: "", password: "langes Passwort", passwordRepeat: "", needsEmail: false, needsPassword: true, needsRepeat: true }), { passwordRepeat: "Bitte wiederhole das Passwort." });
 });

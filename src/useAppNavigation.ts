@@ -10,6 +10,9 @@ import {
   normalizeAppRoute,
   parseAppRouteFromUrl,
 } from "./appNavigation.ts";
+import { browserScrollPage, restoreScroll, type ScrollOffsets } from "./historyScroll.ts";
+import { modalHistory, withoutModalDepth } from "./modalHistory.ts";
+import { revealShellHeader } from "./ui/shellBack.ts";
 
 export type CreationMethod = "manual" | "import" | "ai-source" | "";
 
@@ -102,9 +105,11 @@ interface UseAppNavigationOptions {
   authPhase: AuthPhase;
   defaultViewId: AppViewId;
   onBeforeNavigation?: (route: AppRoute, source: "app" | "browser") => boolean;
+  /** Scrolls the views from xl on; below, the window scrolls. */
+  scrollRegionRef?: React.RefObject<HTMLElement | null>;
 }
 
-export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation }: UseAppNavigationOptions) {
+export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation, scrollRegionRef }: UseAppNavigationOptions) {
   const historyInitializedRef = React.useRef(false);
   const historyPositionRef = React.useRef(0);
   // The first render of the app shell already shows the view from the URL, so nothing starts on the default and moves.
@@ -115,6 +120,14 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation 
   const onBeforeNavigationRef = React.useRef(onBeforeNavigation);
   const [projection, setProjection] = React.useState<AppNavigationProjection>(() => projectAppRoute(currentRouteRef.current));
   onBeforeNavigationRef.current = onBeforeNavigation;
+  const [scrollPage] = React.useState(() => {
+    const page = browserScrollPage(() => scrollRegionRef?.current ?? null);
+    // Scrolling back is no scroll down: the view behind a history entry arrives with the navigation head shown.
+    return { ...page, write: (offsets: ScrollOffsets) => { page.write(offsets); revealShellHeader(); } };
+  });
+  /** Where each history position was left; the app restores it on Back and Forward itself. */
+  const scrollByPositionRef = React.useRef(new Map<number, ScrollOffsets>());
+  const cancelScrollRestoreRef = React.useRef(() => {});
 
   const applyRoute = React.useCallback((route: unknown) => {
     const normalized = normalizeAppRoute(route);
@@ -127,17 +140,23 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation 
     const normalized = normalizeAppRoute(route);
     const url = `${appRouteToUrl(normalized)}${preserveHash ? window.location.hash : ""}`;
     const position = replace ? historyPositionRef.current : historyPositionRef.current + 1;
-    const historyState = {
-      ...createAppHistoryState(normalized, { currentState: window.history.state }),
-      [appHistoryPositionKey]: position,
-    };
-    if (replace) window.history.replaceState(historyState, "", url);
-    else window.history.pushState(historyState, "", url);
+    if (!replace) {
+      cancelScrollRestoreRef.current();
+      scrollByPositionRef.current.set(historyPositionRef.current, scrollPage.read());
+    }
+    modalHistory.write(() => {
+      const historyState = {
+        ...createAppHistoryState(normalized, { currentState: withoutModalDepth(window.history.state) }),
+        [appHistoryPositionKey]: position,
+      };
+      if (replace) window.history.replaceState(historyState, "", url);
+      else window.history.pushState(historyState, "", url);
+    });
     historyPositionRef.current = position;
     currentRouteRef.current = normalized;
     if (apply) setProjection(projectAppRoute(normalized));
     return normalized;
-  }, []);
+  }, [scrollPage]);
 
   const navigateToRoute = React.useCallback((route: unknown, { replace = false }: { replace?: boolean } = {}) => {
     const normalized = normalizeAppRoute(route);
@@ -192,7 +211,9 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation 
 
   React.useEffect(() => {
     if (!shouldShowAppShell(authPhase)) return undefined;
-    return subscribeToBrowserNavigation(window, (historyState, url) => {
+    const detachModalHistory = modalHistory.attach(window);
+    const unsubscribe = subscribeToBrowserNavigation(window, (historyState, url) => {
+      if (modalHistory.handlePopState(historyState)) return;
       const nextRoute = parseAppRouteFromUrl(url);
       const currentRoute = currentRouteRef.current;
       const nextPosition = readAppHistoryPosition(historyState);
@@ -203,16 +224,27 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation 
       }
       if (onBeforeNavigationRef.current?.(nextRoute, "browser")) {
         if (nextPosition !== null && nextPosition !== historyPositionRef.current) {
-          window.history.go(historyPositionRef.current - nextPosition);
+          modalHistory.go(historyPositionRef.current - nextPosition);
           return;
         }
         writeBrowserRoute(currentRoute, { replace: true, preserveHash: true });
         return;
       }
-      if (nextPosition !== null) historyPositionRef.current = nextPosition;
+      cancelScrollRestoreRef.current();
+      if (nextPosition !== null) {
+        scrollByPositionRef.current.set(historyPositionRef.current, scrollPage.read());
+        historyPositionRef.current = nextPosition;
+      }
       applyRoute(nextRoute);
+      const scroll = nextPosition === null ? undefined : scrollByPositionRef.current.get(nextPosition);
+      if (scroll) cancelScrollRestoreRef.current = restoreScroll(scroll, scrollPage);
     });
-  }, [applyRoute, authPhase, writeBrowserRoute]);
+    return () => {
+      unsubscribe();
+      detachModalHistory();
+      cancelScrollRestoreRef.current();
+    };
+  }, [applyRoute, authPhase, scrollPage, writeBrowserRoute]);
 
   return {
     ...projection,

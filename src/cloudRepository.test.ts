@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
-import { addCardVariant, createBasicNote, createCoreDeck } from "./coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck, noteTextIndex } from "./coreModel.ts";
 import { answerVariant } from "./reviewService.ts";
 import {
   createCloudStateRows,
@@ -10,7 +10,7 @@ import {
   hydrateAccountCards,
   listAccountCardStudyStates,
   loadReimportTargets,
-  recordAtomicReview,
+  recordAtomicReviews,
   reviewEventToCloudRow,
   streamAccountCatalogChanges,
 } from "./cloudRepository.ts";
@@ -20,13 +20,16 @@ import type { WorkspaceState } from "./coreWorkspace.ts";
 import {
   cardFromRow,
   noteFromRow,
+  reviewEventFromRow,
   validateAccountRows,
   validateOfflineManifestRows,
   validateRevisionAcknowledgements,
   validateSyncConflictRows,
 } from "./cloudRepositoryValidation.ts";
+import { noteToCloudRow } from "./cloudRows.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
 import { createAccountSyncEngine } from "./syncEngine.ts";
+import type { NoteIndexEntry } from "./workspaceReplica.ts";
 
 Object.assign(globalThis, { IDBKeyRange });
 
@@ -90,8 +93,34 @@ test("manuelle Neuplanung wird als normales Review-Ereignis serialisiert", () =>
   assert.equal(row.rating, "manual");
   assert.equal(row.card_id, card.id);
   assert.equal(row.deck_id, deck.id);
-  assert.deepEqual(row.scheduler_before, event.schedulerBefore);
-  assert.deepEqual(row.scheduler_after, event.schedulerAfter);
+  assert.equal(row.before_due_at, "2026-08-20T04:00:00.000Z");
+  assert.equal(row.after_due_at, "2026-08-24T04:00:00.000Z");
+  assert.equal(row.before_state, null);
+  const restored = reviewEventFromRow(validateAccountRows("review_events", [{ ...row, before_due_at: "2026-08-20T04:00:00+00:00" }])[0]);
+  assert.deepEqual(restored.schedulerBefore, { card: { dueAt: "2026-08-20T04:00:00.000Z" } });
+  assert.deepEqual(restored.schedulerAfter, { card: { dueAt: "2026-08-24T04:00:00.000Z" } });
+});
+
+test("Lernstände vor und nach einer Bewertung überstehen die typisierten Spalten", () => {
+  const { deck, card } = fixture();
+  const { event } = answerVariant(deck, card.id, null, "good", { now });
+  const roundTrip = (snapshots: Pick<ReviewEvent, "schedulerBefore" | "schedulerAfter">) => {
+    const restored = reviewEventFromRow(validateAccountRows("review_events", [reviewEventToCloudRow({ ...event, ...snapshots }, "user")])[0]);
+    return { schedulerBefore: restored.schedulerBefore, schedulerAfter: restored.schedulerAfter };
+  };
+  const setFields = (snapshot: unknown) => ({ card: Object.fromEntries(Object.entries((snapshot as { card: object }).card).filter(([, value]) => value != null)) });
+
+  assert.ok(Object.keys(setFields(event.schedulerBefore).card).length >= 8);
+  assert.deepEqual(roundTrip(event), { schedulerBefore: setFields(event.schedulerBefore), schedulerAfter: setFields(event.schedulerAfter) });
+  assert.deepEqual(roundTrip({
+    schedulerBefore: { card: { state: "review", intervalDays: 1, intervalMinutes: null } },
+    schedulerAfter: { card: { state: "learning", intervalDays: 0, intervalMinutes: 10 } },
+  }), {
+    schedulerBefore: { card: { state: "review", intervalDays: 1 } },
+    schedulerAfter: { card: { state: "learning", intervalDays: 0, intervalMinutes: 10 } },
+  });
+  assert.deepEqual(roundTrip({ schedulerBefore: null, schedulerAfter: null }), { schedulerBefore: null, schedulerAfter: null });
+  assert.throws(() => validateAccountRows("review_events", [{ ...reviewEventToCloudRow(event, "user"), before_state: "suspended" }]), /ungültiges Format/);
 });
 
 test("atomare Reviews senden nur den Lernstand und übernehmen studyRevision statt revision", async () => {
@@ -102,28 +131,26 @@ test("atomare Reviews senden nur den Lernstand und übernehmen studyRevision sta
     auth: { getUser: async () => ({ data: { user: { id: "user" } }, error: null }) },
     from: () => ({}),
     rpc: async (name: string, input: Record<string, any>) => {
-      assert.equal(name, "record_review_atomic");
+      assert.equal(name, "record_reviews_atomic");
       parameters = input;
-      return { data: {
-        card: { ...rows.cards[0], ...input.p_study, study_revision: rows.cards[0].study_revision + 1 },
+      return { data: input.p_reviews.map((review: Record<string, any>) => ({
+        card: { ...rows.cards[0], ...review.study, study_revision: rows.cards[0].study_revision + 1 },
         variant: null,
-        event: { ...input.p_event },
-      }, error: null };
+        event: { ...review.event },
+      })), error: null };
     },
   });
 
-  const acknowledgement = await recordAtomicReview(client, { card: result.updatedCard, variant: null, event: result.event }, { deviceId: "device", mutationId: "mutation" });
+  const [acknowledgement] = await recordAtomicReviews(client, [{ card: result.updatedCard, variant: null, event: result.event }], { deviceId: "device" });
 
-  const sent = parameters as Record<string, any> | null;
+  const sent = (parameters as Record<string, any> | null)?.p_reviews[0];
   assert.ok(sent);
-  assert.equal(sent.p_card_id, card.id);
-  assert.equal(sent.p_study.state, result.updatedCard.study.state);
-  assert.equal(sent.p_study.due_at, result.updatedCard.study.dueAt);
-  assert.equal("revision" in sent.p_study, false);
-  assert.equal("study_revision" in sent.p_study, false);
-  assert.equal("p_variant_review_state" in sent, false);
-  assert.equal(sent.p_event.card_id, card.id);
-  assert.equal(acknowledgement.acknowledgedMutationId, "mutation");
+  assert.equal(sent.card_id, card.id);
+  assert.equal(sent.study.state, result.updatedCard.study.state);
+  assert.equal(sent.study.due_at, result.updatedCard.study.dueAt);
+  assert.equal("revision" in sent.study, false);
+  assert.equal("study_revision" in sent.study, false);
+  assert.equal(sent.event.card_id, card.id);
   assert.equal(acknowledgement.entities.card.studyRevision, card.studyRevision + 1);
   assert.equal(acknowledgement.entities.card.revision, card.revision);
   assert.equal(acknowledgement.entities.card.study.dueAt, result.updatedCard.study.dueAt);
@@ -147,12 +174,34 @@ test("Cloudzeilen weisen ungültige Revisionen und JSONB-Strukturen vor der Übe
   assert.throws(() => validateAccountRows("cards", { card }), /ungültiges Format/);
   for (const change of [
     { revision: 0 }, { revision: 1.5 }, { study_revision: -1 }, { study_revision: 1.5 },
-    { study_extra: null }, { status: "deleted" }, { anki_flag: 8 }, { note_id: null },
+    { maturity_band: "mastered" }, { variant_stage: -1 }, { status: "deleted" }, { anki_flag: 8 }, { note_id: null },
   ]) assert.throws(() => validateAccountRows("cards", [{ ...card, ...change }]), /ungültiges Format/, JSON.stringify(change));
   for (const change of [
     { content_revision: 0 }, { imported_content_revision: 1.5 }, { content: [] }, { media: { "bild.png": "kein-hash" } }, { marked: "ja" },
   ]) assert.throws(() => validateAccountRows("notes", [{ ...note, ...change }]), /ungültiges Format/, JSON.stringify(change));
   assert.throws(() => noteFromRow({ ...note, content: { schemaVersion: 1, fields: [] } }), /ungültig/);
+});
+
+test("Lernstand-Zeitstempel aus Postgres erscheinen im lokalen ISO-Format", () => {
+  const { rows } = fixture();
+  const row = { ...rows.cards[0], due_at: "2026-12-06T00:00:00+00:00", last_reviewed_at: "2026-12-04T09:30:00.5+01:00", leeched_at: "2026-12-04T09:30:00+00:00" };
+  const { study } = cardFromRow(validateAccountRows("cards", [row])[0]);
+  assert.equal(study.dueAt, "2026-12-06T00:00:00.000Z");
+  assert.equal(study.lastReviewedAt, "2026-12-04T08:30:00.500Z");
+  assert.equal(study.leechedAt, "2026-12-04T09:30:00.000Z");
+  assert.equal(cardFromRow(validateAccountRows("cards", [{ ...row, last_reviewed_at: null, leeched_at: null }])[0]).study.lastReviewedAt, null);
+});
+
+test("der Lernstand einer bewerteten Karte übersteht die typisierten Spalten", () => {
+  const { deck, card } = fixture();
+  const learning = answerVariant(deck, card.id, null, "good", { now }).deck;
+  const { updatedCard } = answerVariant(learning, card.id, null, "good", { now: "2026-08-21T10:15:00.000Z" });
+  const [row] = createCloudStateRows({ decks: [{ ...learning, cards: [updatedCard] }] }, "user").cards;
+  assert.ok(updatedCard.study.extra.isGraduated);
+  assert.equal("study_extra" in row, false);
+  assert.deepEqual(cardFromRow(validateAccountRows("cards", [row])[0]).study, updatedCard.study);
+  const restored = cardFromRow(validateAccountRows("cards", [{ ...row, graduated_at: "2026-08-21T12:15:00+02:00" }])[0]);
+  assert.equal(restored.study.extra.graduatedAt, "2026-08-21T10:15:00.000Z");
 });
 
 test("die Variantensperre einer Karte geht als JSONB-Spalte hin und zurück; fremde Formen werden abgewiesen", () => {
@@ -227,11 +276,16 @@ test("eine ungültige Cloud-Bestätigung lässt lokale Revision und Outbox unver
   const repository = await open();
   repository.updateDeckSettings(deck.id, {});
   await repository.flush();
-  const remote = { ...deckToCloudRow(deck, userId), name: "Vorher", revision: 1, sync_change_id: 1 };
   let acknowledgedRevision: unknown = "zwei";
-  const client = fakeTableClient(userId, (table, operation) => table !== "decks" ? []
-    : operation === "update" ? [{ ...remote, revision: acknowledgedRevision, updated_at: now, updated_by_device_id: "device-quittung" }]
-      : [remote]);
+  const client = fakeCloudClient({
+    ...fakeTableClient(userId, () => []),
+    rpc: async (name: string, input: Record<string, any>) => {
+      assert.equal(name, "apply_entity_mutations");
+      return { data: input.p_rows.map((entry: { row: { id: string } }) => ({ id: entry.row.id, status: "applied", row: {
+        id: entry.row.id, revision: acknowledgedRevision, updated_at: now, deleted_at: null, updated_by_device_id: "device-quittung",
+      } })), error: null };
+    },
+  });
   const engine = createAccountSyncEngine(client, {
     userId, device: { id: "device-quittung", label: "Test", userAgent: "Test" }, outbox: repository.outbox,
     persistMutationAcknowledgements: repository.persistMutationAcknowledgements, documentTarget: null,
@@ -268,9 +322,9 @@ test("eine zurückgenommene Bewertung geht erst nach ihrer Bewertung an den Serv
     auth: { getUser: async () => { userLookups++; return { data: { user: { id: "user" } }, error: null }; } },
     rpc: async (name: string, input: Record<string, any>) => {
       calls.push(name);
-      if (name === "record_review_atomic" && !reviewReaches) return { data: null, error: { message: "Netzwerk unterbrochen" } };
-      const card = { ...rows.cards[0], ...input.p_study, study_revision: calls.length };
-      return { data: name === "record_review_atomic" ? { card, variant: null, event: { ...input.p_event } } : { card, variant: null, idempotent: false }, error: null };
+      if (name === "record_reviews_atomic" && !reviewReaches) return { data: null, error: { message: "Netzwerk unterbrochen" } };
+      if (name === "record_reviews_atomic") return { data: input.p_reviews.map((review: Record<string, any>) => ({ card: { ...rows.cards[0], ...review.study, study_revision: calls.length }, variant: null, event: { ...review.event } })), error: null };
+      return { data: { card: { ...rows.cards[0], ...input.p_study, study_revision: calls.length }, variant: null, idempotent: false }, error: null };
     },
   });
   const engine = createAccountSyncEngine(client, {
@@ -279,12 +333,12 @@ test("eine zurückgenommene Bewertung geht erst nach ihrer Bewertung an den Serv
   });
 
   await engine.flush({ force: true }).catch(() => undefined);
-  assert.deepEqual(calls, ["record_review_atomic"], "ohne angekommene Bewertung bleibt die Rücknahme vorgemerkt");
+  assert.deepEqual(calls, ["record_reviews_atomic"], "ohne angekommene Bewertung bleibt die Rücknahme vorgemerkt");
   assert.equal(repository.outbox.count(), 2);
 
   reviewReaches = true;
   await engine.flush({ force: true });
-  assert.deepEqual(calls, ["record_review_atomic", "record_review_atomic", "undo_review_atomic"]);
+  assert.deepEqual(calls, ["record_reviews_atomic", "record_reviews_atomic", "undo_review_atomic"]);
   assert.equal(userLookups, 0, "die Sync-Engine kennt das Konto und fragt den Auth-Server nicht je Bewertung");
   assert.equal(repository.outbox.count(), 0);
   repository.close();
@@ -351,7 +405,7 @@ test("Lernstände ganzer Stapel kommen ohne Kartenkörper und seitenweise nach K
   ]);
   assert.deepEqual(snapshots[0], {
     cardId: "card-00000", deckId: "deck-a", noteId: "note-0", status: "active",
-    study: { state: "review", dueAt: "2026-10-20T08:00:00+00:00", stability: 12.5, difficulty: 4.2, reps: 3, lapses: 1, intervalDays: 9, learningStepIndex: 0, lastReviewedAt: "2026-10-11T08:00:00+00:00", lastRating: "good" },
+    study: { state: "review", dueAt: "2026-10-20T08:00:00.000Z", stability: 12.5, difficulty: 4.2, reps: 3, lapses: 1, intervalDays: 9, learningStepIndex: 0, lastReviewedAt: "2026-10-11T08:00:00.000Z", lastRating: "good" },
     studyRevision: 4,
     activeVariantCount: 2,
     createdAt: "2026-10-01T08:00:00+00:00",
@@ -393,22 +447,57 @@ test("Reimport-Ziele liefern Inhalte, Karten mit Anki-Karten-ID und Vorlagen", a
   await assert.rejects(() => loadReimportTargets(invalid, ["guid-1"]), /ungültige Karte/);
 });
 
-test("jede Delta-Seite kommt mit allen Tabellen in einem Aufruf, Suchtexte zuletzt", async () => {
-  const delta = (rows: unknown[]) => fakeCloudClient({
+/** A delta table as `pull_account_catalog_delta` sends it: the columns once, then positional rows. */
+function deltaTable(rows: Array<Record<string, unknown>>) {
+  const columns = Object.keys(rows[0]);
+  return { columns, rows: rows.map((row) => columns.map((column) => row[column])) };
+}
+
+const NOTE_ROW = {
+  id: "note-1", revision: 3, content_revision: 2, preview: "Herz", tags: ["Anatomie::Herz"], content_kind: "reveal", marked: true,
+  note_type_source_id: null, search_text: "Herz MUSKEL", search_fields: [{ n: "vorderseite", t: "Herz" }],
+  updated_at: "2026-11-02T08:00:00+00:00", deleted_at: null,
+};
+
+test("jede Delta-Seite kommt mit allen Tabellen in einem Aufruf, Inhalte vor Karten", async () => {
+  const delta = (tables: Record<string, unknown>) => fakeCloudClient({
     async rpc() {
-      return { data: { changes: rows.map((row) => ({ table: "note_search", row })), nextCursor: 9, hasMore: false }, error: null };
+      return { data: { tables, nextCursor: 9, hasMore: false }, error: null };
     },
   });
   const calls: Array<Array<{ table: string; entities: unknown[] }>> = [];
-  const cursor = await streamAccountCatalogChanges(delta([{ note_id: "note-1", search_text: "Herz MUSKEL", search_fields: [{ n: "vorderseite", t: "Herz" }], deleted_at: null, sync_change_id: 9 }]), 0, async (pages) => {
+  const cursor = await streamAccountCatalogChanges(delta({ notes: deltaTable([NOTE_ROW]) }), 0, async (pages) => {
     calls.push(pages);
   });
 
   assert.equal(cursor, 9);
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].map((page) => page.table), ["decks", "card_catalog", "deck_study_summaries", "note_type_sources", "note_search"]);
-  assert.deepEqual(calls[0].at(-1), { table: "note_search", entities: [{ noteId: "note-1", searchText: "herz muskel", searchFields: [{ name: "vorderseite", text: "herz" }], deletedAt: null }], reset: false, cursor: 9 });
-  await assert.rejects(streamAccountCatalogChanges(delta([{ note_id: "note-1" }]), 0, async () => undefined), /Suchtexte/);
+  assert.deepEqual(calls[0].map((page) => page.table), ["decks", "note_type_sources", "notes", "cards", "deck_study_summaries"]);
+  assert.deepEqual(calls[0][2], { table: "notes", entities: [{
+    noteId: "note-1", revision: 3, contentRevision: 2, preview: "Herz", tagKeys: ["anatomie", "anatomie::herz"], contentKind: "reveal", marked: true,
+    noteTypeId: null, editedAt: "2026-11-02T08:00:00+00:00", searchText: "herz muskel", searchFields: [{ name: "vorderseite", text: "herz" }], deletedAt: null,
+  }], reset: false, cursor: 9 });
+  await assert.rejects(streamAccountCatalogChanges(delta({ notes: deltaTable([{ id: "note-1" }]) }), 0, async () => undefined), /Inhalte des Katalogs/);
+  await assert.rejects(streamAccountCatalogChanges(delta({ notes: { columns: ["id"], rows: [["note-1", 2]] } }), 0, async () => undefined), /Delta-Tabelle/);
+  await assert.rejects(streamAccountCatalogChanges(delta({ card_catalog: deltaTable([NOTE_ROW]) }), 0, async () => undefined), /Delta-Tabelle/);
+});
+
+test("Feldtexte gehen als Stelle im Suchtext in die Cloud und kommen als dieselben Texte zurück", async () => {
+  const { note } = createBasicNote("deck", "🫀 Herz", "Muskel 🫀 Pumpe", { tags: ["Kardio"] });
+  const row = noteToCloudRow(note, "user");
+  assert.deepEqual(row.search_fields, [{ n: "vorderseite", s: 0, l: 6 }, { n: "rückseite", s: 7, l: 14 }], "Stellen zählen Zeichen wie Postgres");
+  const fallback = { n: "extra", t: "Nicht im Suchtext" };
+  const delta = fakeCloudClient({
+    async rpc() {
+      const notes = deltaTable([{ ...NOTE_ROW, search_text: row.search_text, search_fields: [...row.search_fields, fallback] }]);
+      return { data: { tables: { notes }, nextCursor: 1, hasMore: false }, error: null };
+    },
+  });
+  let searchFields: unknown;
+  await streamAccountCatalogChanges(delta, 0, async (pages) => {
+    searchFields = (pages.find((page) => page.table === "notes")!.entities[0] as NoteIndexEntry).searchFields;
+  });
+  assert.deepEqual(searchFields, [...noteTextIndex(note.content).searchFields, { name: "extra", text: "nicht im suchtext" }]);
 });
 
 test("die nächste Delta-Seite lädt, während die vorige geschrieben wird; ein Schreibfehler beendet den Abgleich", async () => {
@@ -416,7 +505,7 @@ test("die nächste Delta-Seite lädt, während die vorige geschrieben wird; ein 
   const client = fakeCloudClient({
     async rpc(_name: string, { p_cursor }: { p_cursor: number }) {
       requested.push(p_cursor);
-      return { data: { changes: [], nextCursor: p_cursor + 1, hasMore: p_cursor < 2 }, error: null };
+      return { data: { tables: {}, nextCursor: p_cursor + 1, hasMore: p_cursor < 2 }, error: null };
     },
   });
   const applied: number[] = [];
@@ -436,29 +525,23 @@ test("die nächste Delta-Seite lädt, während die vorige geschrieben wird; ein 
   assert.deepEqual(applied, [1], "nach dem Fehler wird keine vorgeladene Seite mehr geschrieben");
 });
 
-test("Katalogzeilen bringen Lernverlauf und Werte mit, ein Server ohne sie bleibt lesbar", async () => {
+test("Kartenzeilen des Deltas bringen Lernverlauf und Revisionen, aber keine Felder ihres Inhalts", async () => {
   const row = {
-    id: "card-1", deck_id: "deck-1", note_id: "note-1", front_preview: "Herz", sort_text: "herz", due_at: null,
-    schedule_state: "review", maturity_band: "young", reviewable: true, marked: false, anki_flag: 0, leeched: false,
-    tag_keys: [], has_active_variants: false, active_variant_count: 0, active_variant_id: null, body_revision: 1,
-    study_revision: 2, dependency_revision: 1, sync_change_id: 4, deleted_at: null, updated_at: "2026-11-05T08:00:00+00:00",
+    id: "card-1", deck_id: "deck-1", note_id: "note-1", prompt_key: "reverse", status: "suspended", state: "review", maturity_band: "young",
+    due_at: null, anki_flag: 0, leeched: false, interval_days: 12, difficulty: 6.5, reps: 4, lapses: 1, durability_days: null,
+    active_variant_count: 1, active_variant_id: "variant-1", variant_revision: 3, has_outdated_variants: true, variant_refusal_revision: "2",
+    revision: 1, study_revision: 2, first_reviewed_at: "2026-11-01T09:00:00+00:00", last_again_at: "2026-11-03T09:00:00+00:00",
+    last_hard_at: null, last_good_at: "2026-11-04T09:00:00+00:00", last_easy_at: null, last_rescheduled_at: null,
+    last_buried_at: "2026-11-05T07:00:00+00:00", last_unburied_at: null, created_at: "2026-11-01T08:00:00+00:00", deleted_at: null,
   };
-  const history = {
-    created_at: "2026-11-01T08:00:00+00:00", edited_at: "2026-11-02T08:00:00+00:00", content_kind: "cloze",
-    interval_days: 12, difficulty: 6.5, reps: 4, lapses: 1, first_reviewed_at: "2026-11-01T09:00:00+00:00",
-    last_again_at: "2026-11-03T09:00:00+00:00", last_hard_at: null, last_good_at: "2026-11-04T09:00:00+00:00",
-    last_easy_at: null, last_rescheduled_at: null, note_type_id: "nt-1", has_outdated_variants: true,
-    prompt_ordinal: 2, last_buried_at: "2026-11-05T07:00:00+00:00", last_unburied_at: null, variant_refused: true,
-  };
-  const delta = fakeCloudClient({ async rpc() { return { data: { changes: [{ table: "card_catalog", row: { ...row, ...history } }, { table: "card_catalog", row: { ...row, id: "card-2" } }], nextCursor: 4, hasMore: false }, error: null }; } });
+  const delta = fakeCloudClient({ async rpc() { return { data: { tables: { cards: deltaTable([row]) }, nextCursor: 4, hasMore: false }, error: null }; } });
   const pages: Array<{ table: string; entities: any[] }> = [];
   await streamAccountCatalogChanges(delta, 0, async (delivered) => { pages.push(...delivered); });
 
-  const [withHistory, withoutHistory] = pages.find((page) => page.table === "card_catalog")!.entities;
+  const [card] = pages.find((page) => page.table === "cards")!.entities;
   assert.deepEqual(
-    [withHistory.contentKind, withHistory.intervalDays, withHistory.difficulty, withHistory.reps, withHistory.lapses, withHistory.lastAgainAt, withHistory.lastHardAt, withHistory.noteTypeId, withHistory.hasOutdatedVariants, withHistory.promptOrdinal, withHistory.lastBuriedAt],
-    ["cloze", 12, 6.5, 4, 1, "2026-11-03T09:00:00+00:00", null, "nt-1", true, 2, "2026-11-05T07:00:00+00:00"],
+    [card.scheduleState, card.reviewable, card.promptOrdinal, card.hasActiveVariants, card.dependencyRevision, card.variantRevision, card.variantRefusalRevision, card.lastAgainAt, card.lastBuriedAt],
+    ["review", false, 2, true, 4, 3, "2", "2026-11-03T09:00:00+00:00", "2026-11-05T07:00:00+00:00"],
   );
-  assert.equal(withoutHistory.firstReviewedAt, undefined, "ohne Migration fehlt der Verlauf, die Zeile bleibt gültig");
-  assert.deepEqual([withHistory.variantRefused, withoutHistory.variantRefused], [true, undefined]);
+  assert.deepEqual([card.frontPreview, card.normalizedSearchText, card.tagKeys, card.variantRefused], ["", "", [], false], "der Client verbindet die Karte mit ihrem Inhalt");
 });

@@ -11,7 +11,7 @@ import { ActionDialog } from "../../ui/coreUi.tsx";
 import { useToast } from "../../ui/feedbackUi.tsx";
 import type { RichTextImageActions } from "../../ui/RichTextEditor.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
-import { cardStateLabel, draftChangeSummary, outdatedVariantCount, removedCardsDescription, valueForStructure, type NoteContentPlan } from "./cardEditorModel.ts";
+import { cardStateLabel, draftChangeSummary, removedCardsDescription, valueForStructure, type NoteContentPlan } from "./cardEditorModel.ts";
 import { CardEditorSection as Section } from "./CardEditorSection.tsx";
 import { NoteContentEditor, type PreviewCard } from "./NoteContentEditor.tsx";
 
@@ -107,7 +107,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
   const [saveStatus, setSaveStatus] = React.useState("");
   const [saveError, setSaveError] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
-  const [pendingRemoval, setPendingRemoval] = React.useState<{ content: NoteContent; plan: NoteContentPlan; outdated: number } | null>(null);
+  const [pendingRemoval, setPendingRemoval] = React.useState<{ content: NoteContent; plan: NoteContentPlan } | null>(null);
   const showToast = useToast();
   const saveRef = React.useRef<() => Promise<boolean>>(async () => false);
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -168,7 +168,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
   const siblings = graph.cards.filter((candidate) => candidate.deletedAt === null);
   const previewCards = React.useMemo<PreviewCard[]>(() => [
     ...siblings.map((sibling) => ({ card: sibling, label: notePromptLabel(note.content, sibling.promptKey) })),
-    ...(plan?.newCards ?? []).map((created) => ({ card: created, label: `${notePromptLabel(plan!.note.content, created.promptKey)} · Neu beim Speichern` })),
+    ...(plan?.newCards ?? []).map((created) => ({ card: created, label: `${notePromptLabel(plan!.note.content, created.promptKey)} (neu beim Speichern)` })),
   ], [note.content, pendingKey, graph.cards]);
 
   const focusDraft = React.useCallback(() => containerRef.current?.querySelector<HTMLElement>('[role="textbox"]')?.focus(), []);
@@ -197,7 +197,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
     setStructure(saved.note.content);
   }
 
-  async function persist(content: NoteContent, saved: NoteContentPlan, outdated: number): Promise<boolean> {
+  async function persist(content: NoteContent, saved: NoteContentPlan): Promise<boolean> {
     setIsSaving(true);
     setSaveError(false);
     setSaveStatus("Karte wird gespeichert …");
@@ -209,9 +209,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
       adoptSaved(saved);
       setFieldErrors({});
       setSaveStatus("");
-      showToast(outdated === 0
-        ? "Karte gespeichert."
-        : `Karte gespeichert. ${outdated === 1 ? "1 Variante ist veraltet und wird nicht mehr abgefragt." : `${outdated} Varianten sind veraltet und werden nicht mehr abgefragt.`}`);
+      showToast("Karte gespeichert.");
       return true;
     } catch {
       setSaveError(true);
@@ -236,12 +234,11 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
       discard();
       return true;
     }
-    const outdated = outdatedVariantCount(baseGraph, next);
     if (next.removedCards.length > 0) {
-      setPendingRemoval({ content: validation.content, plan: next, outdated });
+      setPendingRemoval({ content: validation.content, plan: next });
       return false;
     }
-    return persist(validation.content, next, outdated);
+    return persist(validation.content, next);
   }
   saveRef.current = save;
 
@@ -280,7 +277,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
           </p>
           <div className="ml-auto flex shrink-0 gap-2">
             <ActionButton variant="secondary" icon={Undo2} disabled={!dirty || isSaving} onClick={discard}>Verwerfen</ActionButton>
-            <CoreTooltip label="Speichern · Strg+Enter">
+            <CoreTooltip label="Speichern (Strg+Enter)">
               <ActionButton variant="primary" icon={Save} loading={isSaving} disabled={!dirty} onClick={() => void save()}>Speichern</ActionButton>
             </CoreTooltip>
           </div>
@@ -294,7 +291,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
             <p>{removedCardsDescription(pendingRemoval.plan.removedCards.length)}</p>
             <ul className="mt-3 grid gap-1.5" data-testid="removed-cards">
               {pendingRemoval.plan.removedCards.map((removed) => (
-                <li key={removed.id} className="core-body"><span className="font-semibold text-core-text">{notePromptLabel(note.content, removed.promptKey)}</span> · {deckName(removed.deckId)} · {cardStateLabel(removed, note, labelOptions)}</li>
+                <li key={removed.id} className="core-body"><span className="font-semibold text-core-text">{notePromptLabel(note.content, removed.promptKey)}</span>: {deckName(removed.deckId)} ({cardStateLabel(removed, note, labelOptions)})</li>
               ))}
             </ul>
           </>
@@ -306,7 +303,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
         onConfirm={() => {
           const removal = pendingRemoval;
           if (!removal) return;
-          void persist(removal.content, removal.plan, removal.outdated).then(() => setPendingRemoval(null));
+          void persist(removal.content, removal.plan).then(() => setPendingRemoval(null));
         }}
       />
     </div>

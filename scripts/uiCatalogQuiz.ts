@@ -1,4 +1,4 @@
-import type { Quiz, QuizGenerationInput, QuizQuestion } from "../src/quiz.ts";
+import type { GeneratedQuiz, Quiz, QuizGenerationInput, QuizQuestion } from "../src/quiz.ts";
 import type { QuizPanelStart } from "../src/screens/DeckQuizPanel.tsx";
 
 const single = (id: string, front: string, options: string[], correct: number, explanation: string): QuizQuestion =>
@@ -91,11 +91,12 @@ const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, r
 });
 
 /** `stall` holds the creation, so the catalog can show the waiting state. */
-export async function generateQuizDemo(input: QuizGenerationInput, signal: AbortSignal, stall = false): Promise<QuizQuestion[]> {
+export async function generateQuizDemo(input: QuizGenerationInput, signal: AbortSignal, stall = false): Promise<GeneratedQuiz> {
   const questions = (input.file ? scriptQuestions : europeQuestions).filter((question) => input.settings.cardForms.includes(question.form)).slice(0, input.settings.questionCount);
   await pause(stall ? 3_600_000 : 1_200, signal);
   if (!questions.length) throw new Error("Die Quelle ergab keine Fragen.");
-  return questions;
+  const { questionCount } = input.settings;
+  return { questions, shortfall: questions.length < questionCount ? `${questions.length} statt ${questionCount} Fragen erstellt.` : "" };
 }
 
 export const askQuizHelpDemo = (_request: unknown, signal: AbortSignal) => pause(300, signal).then(() =>

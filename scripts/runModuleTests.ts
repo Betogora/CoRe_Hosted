@@ -25,6 +25,7 @@ const CONTRACT_TESTS = new Set([
 ]);
 
 const INTEGRATION_TESTS = new Set([
+  "src/apkgImportWorker.test.ts",
   "src/cloudRepository.test.ts",
   "src/coreWorkspace.test.ts",
   "src/indexedDbCoreRepository.test.ts",

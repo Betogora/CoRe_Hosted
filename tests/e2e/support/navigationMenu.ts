@@ -6,7 +6,12 @@ export const shellBackButton = (page: Page) => page.locator("header[data-navigat
 
 /** Clicking further down the page may have scrolled the navigation head away. */
 export async function revealNavigation(page: Page) {
-  await page.evaluate((event) => window.dispatchEvent(new Event(event)), SHELL_REVEAL_EVENT);
+  // Revealed in a frame callback: the browser dispatches the scroll that hid the head only with the next frame, and
+  // that scroll would hide it again.
+  await page.evaluate((event) => new Promise<void>((resolve) => requestAnimationFrame(() => {
+    window.dispatchEvent(new Event(event));
+    resolve();
+  })), SHELL_REVEAL_EVENT);
 }
 
 export async function openNavigationMenuItem(page: Page, item: "Einstellungen" | "Statistik" | "Hilfe") {
@@ -19,7 +24,7 @@ export async function switchColorScheme(page: Page, scheme: "dark" | "light") {
   await openNavigationMenuItem(page, "Einstellungen");
   const dialog = settingsDialog(page);
   await openSettingsArea(dialog, "darstellung");
-  await dialog.getByRole("switch", { name: "Dark Mode" }).setChecked(scheme === "dark");
+  await dialog.getByRole("group", { name: "Farbschema" }).getByRole("button", { name: scheme === "dark" ? "Dunkel" : "Hell", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-core-theme", scheme);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

@@ -1,93 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { AI_LEARNING_SUMMARY_PROMPT_VERSION } from "../../src/aiLearningSummaryContract.ts";
-import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, setNoteMarked } from "../../src/coreModel.ts";
-import { createCoreRepository } from "../../src/coreRepository.ts";
-import type { Deck, Note } from "../../src/coreTypes.ts";
-import { readActiveAccountState, resetToFreshLocalState, signedInTestClient } from "./support/appState.ts";
-import { e2eAuthStatePath, loadE2EEnvironment } from "./support/e2eEnvironment.ts";
-import { seedAccountState } from "../support/seedAccountState.ts";
+import type { Deck } from "../../src/coreTypes.ts";
+import { readActiveAccountState, resetToFreshLocalState } from "./support/appState.ts";
+import { CARD_IDS, DECK_IDS, mainMenu, resetToNavigationDecks, seedAccount, startDeckFromCards, waitForApp } from "./support/navigationDecks.ts";
 import { deckSettingsDialog, openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";
-
-const DECK_IDS = {
-  rootA: "navigation-root-a",
-  childA: "navigation-child-a",
-  rootB: "navigation-root-b",
-  childB: "navigation-child-b",
-};
-
-const CARD_IDS = {
-  a: "navigation-card-a",
-  b1: "navigation-card-b-1",
-  b2: "navigation-card-b-2",
-};
 
 type CardDetailObserverWindow = typeof window & {
   __coreCardDetailRemoved?: boolean;
   __coreCardDetailObserver?: MutationObserver;
 };
-
-const SEEDED_NOTES = new Map<string, Note>();
-
-function card(id: string, deckId: string, front: string, back: string, options: { dueAt?: string; hasActiveVariant?: boolean; marked?: boolean } = {}) {
-  const { note, cards: [created] } = createBasicNote(deckId, `<p>${front}</p>`, `<p>${back}</p>`);
-  SEEDED_NOTES.set(note.id, options.marked ? setNoteMarked(note, true) : note);
-  const seeded = {
-    ...created,
-    id,
-    study: options.dueAt ? cardStudyFromReviewState(createReviewState({ state: "review", dueAt: options.dueAt, reps: 1 })) : created.study,
-  };
-  return options.hasActiveVariant
-    ? addCardVariant(seeded, { id: `${id}-variant`, front: `${front} Variante`, back, qualityStatus: "active" })
-    : seeded;
-}
-
-function seedDecks(): Deck[] {
-  return [
-    createCoreDeck({ id: DECK_IDS.rootA, name: "Bereich A", hierarchyPath: ["Bereich A"], source: "manual", cards: [] }),
-    createCoreDeck({
-      id: DECK_IDS.childA,
-      parentDeckId: DECK_IDS.rootA,
-      name: "Gemeinsam",
-      hierarchyPath: ["Bereich A", "Gemeinsam"],
-      source: "manual",
-      cards: [card(CARD_IDS.a, DECK_IDS.childA, "Karte A", "Antwort A")],
-    }),
-    createCoreDeck({ id: DECK_IDS.rootB, name: "Bereich B", hierarchyPath: ["Bereich B"], source: "manual", cards: [] }),
-    createCoreDeck({
-      id: DECK_IDS.childB,
-      parentDeckId: DECK_IDS.rootB,
-      name: "Gemeinsam",
-      hierarchyPath: ["Bereich B", "Gemeinsam"],
-      source: "manual",
-      cards: [
-        card(CARD_IDS.b1, DECK_IDS.childB, "Karte B1", "Antwort B1", { dueAt: "2026-08-23T12:00:00.000Z", marked: true }),
-        card(CARD_IDS.b2, DECK_IDS.childB, "Karte B2", "Antwort B2", { hasActiveVariant: true }),
-      ],
-    }),
-  ];
-}
-
-async function seedAccount(decks: Deck[] = seedDecks(), account?: { email: string; password: string }) {
-  const environment = { ...loadE2EEnvironment(), ...account };
-  const { client } = await signedInTestClient(environment);
-  const state = createCoreRepository().getState();
-  const noteIds = new Set(decks.flatMap((deck) => deck.cards.map((seededCard) => seededCard.noteId)));
-  await seedAccountState(client, {
-    ...state,
-    decks,
-    notes: [...SEEDED_NOTES.values()].filter((note) => noteIds.has(note.id)),
-    profile: { ...state.profile, email: environment.email, displayName: "CoRe E2E", onboardingComplete: true },
-  }, "e2e-navigation-context-reset");
-}
-
-function mainMenu(page: Page) {
-  return page.getByRole("navigation", { name: /Hauptmenü/ });
-}
-
-async function waitForApp(page: Page) {
-  await page.getByRole("navigation", { name: /Hauptmenü/ }).waitFor({ state: "visible" });
-}
 
 async function completeReview(page: Page) {
   for (let index = 0; index < 4; index += 1) {
@@ -98,18 +19,8 @@ async function completeReview(page: Page) {
   await expect(page.getByRole("heading", { name: "Sitzung abgeschlossen" })).toBeVisible();
 }
 
-async function startDeckFromCards(page: Page, deckId: string) {
-  const returnCard = new URL(page.url()).searchParams.get("card");
-  const query = new URLSearchParams({ returnView: "decks", returnDeck: deckId });
-  if (returnCard) query.set("returnCard", returnCard);
-  await page.goto(`/decks/${encodeURIComponent(deckId)}/review?${query}`);
-  await expect(page).toHaveURL(new RegExp(`/decks/${deckId}/review\\?`));
-  await expect(page.getByRole("button", { name: "Antwort anzeigen" })).toBeVisible();
-}
-
 test.beforeEach(async ({ page }) => {
-  await seedAccount();
-  await resetToFreshLocalState(page, { resetCloud: false });
+  await resetToNavigationDecks(page);
 });
 
 test("[Vertrag: Stapelinhalte] Flächeneinstieg, Vorschautabs und gemeinsamer Editor behalten den Stapel", async ({ page }) => {
@@ -315,10 +226,15 @@ test("[Vertrag: Kartenverwaltung] Stapel, Sortierung und ungespeicherte Änderun
   await expect(page.getByTestId(`deck-card-${CARD_IDS.b2}`)).toBeVisible();
 
   const dueHeader = page.getByRole("columnheader", { name: /Fälligkeit/ });
+  // aria-sort changes at once, the rows only with the sorted page; rows keep their nodes by position, so a click in
+  // between lands on whichever card the page puts there.
+  const cardRows = page.locator('[data-testid^="deck-card-"]');
   await dueHeader.getByRole("button").click();
   await expect(dueHeader).toHaveAttribute("aria-sort", "ascending");
+  await expect(cardRows.first()).toHaveAttribute("data-testid", `deck-card-${CARD_IDS.b1}`);
   await dueHeader.getByRole("button").click();
   await expect(dueHeader).toHaveAttribute("aria-sort", "descending");
+  await expect(cardRows.last()).toHaveAttribute("data-testid", `deck-card-${CARD_IDS.b1}`);
 
   await expect(page.locator('[data-testid^="deck-header-"], [data-testid^="deck-options-"]')).toHaveCount(0);
   await page.getByTestId(`deck-card-${CARD_IDS.b1}`).click();
@@ -654,140 +570,4 @@ test("[Vertrag: Browser-History und sichere Fallbacks] @beta-core Zurück, Vorw�
   await page.goto("/decks/missing-deck/review?returnView=decks&returnDeck=missing-deck&returnCard=missing-card");
   await waitForApp(page);
   await expect(page.getByText("Stapel nicht gefunden oder nicht verfügbar.", { exact: true })).toBeVisible();
-});
-
-const CONTENT_URL = `/kartenstapel?deck=${DECK_IDS.childB}&content=1&tab=`;
-const SUMMARY_RESULT = { summary: { sections: [{ heading: "Bereich B", paragraphs: ["Karte B1 führt zu Antwort B1."], points: [], references: ["m1"], subsections: [] }], warnings: [], relations: [] }, model: "openai/gpt-6-luna", privacyMode: "zdr", promptVersion: AI_LEARNING_SUMMARY_PROMPT_VERSION, usage: null };
-
-test("[Vertrag: Lerninhalte] Tabs öffnen per URL; Entwürfe sind bei Tab-, Bereichswechsel und Reload geschützt, Verwerfen lässt Fassungen unverändert", async ({ page }) => {
-  const summaries = page.getByTestId("deck-summaries-panel"), guard = page.getByRole("dialog", { name: "Änderungen übernehmen?", exact: true });
-  const tab = (name: string) => page.getByRole("tablist", { name: "Stapelinhalte", exact: true }).getByRole("tab", { name, exact: true });
-  const editor = summaries.getByRole("textbox", { name: "Zusammenfassung bearbeiten", exact: true });
-  await page.goto(`${CONTENT_URL}summary`);
-  await summaries.getByRole("button", { name: "Zusammenfassung schreiben", exact: true }).click();
-  await summaries.getByRole("textbox", { name: "Titel der Zusammenfassung", exact: true }).fill("Geschützter Entwurf");
-  await tab("Mind Map").click();
-  await guard.getByRole("button", { name: "Weiter bearbeiten", exact: true }).click();
-  await expect(summaries.getByRole("textbox", { name: "Titel der Zusammenfassung", exact: true })).toHaveValue("Geschützter Entwurf");
-  await mainMenu(page).getByRole("button", { name: "Lernen" }).click();
-  await guard.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page).toHaveURL(/\/lernen/);
-  await page.goto(`${CONTENT_URL}summary`);
-  await summaries.getByRole("button", { name: "Zusammenfassung „Geschützter Entwurf“ öffnen", exact: true }).click();
-  await editor.fill("Ungespeichert");
-  expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
-  await tab("Mind Map").click(); await guard.getByRole("button", { name: "Verwerfen", exact: true }).click();
-  await expect(page).toHaveURL(`${CONTENT_URL}mind-map`);
-  await page.reload(); await expect(page.getByTestId("mindmap-canvas")).toBeVisible();
-  await tab("Zusammenfassungen").click(); await summaries.getByRole("button", { name: "Zusammenfassung „Geschützter Entwurf“ öffnen", exact: true }).click();
-  await expect(editor).not.toContainText("Ungespeichert");
-});
-
-test("[Vertrag: Lerninhalte] KI-Ergebnis bleibt Entwurf und wird beim Verlassen gespeichert; neue Erstellung ist abbrechbar", async ({ page }) => {
-  const requests: Array<{ units: unknown[] }> = [];
-  let hold = false;
-  await page.route("**/api/ai/summary", async (route) => {
-    requests.push(route.request().postDataJSON());
-    if (!hold) await route.fulfill({ json: SUMMARY_RESULT });
-  });
-  const summaries = page.getByTestId("deck-summaries-panel"), editor = summaries.getByRole("textbox", { name: "Zusammenfassung bearbeiten", exact: true });
-  await page.goto(`${CONTENT_URL}summary`);
-  await summaries.getByRole("button", { name: "Zusammenfassung mit KI erstellen", exact: true }).click();
-  const form = summaries.getByRole("group", { name: "Zusammenfassung mit KI erstellen", exact: true });
-  await form.getByRole("button", { name: "Mit KI erstellen", exact: true }).click();
-  await expect(editor).toContainText("Karte B1 führt zu Antwort B1.");
-  await expect(summaries.getByRole("button", { name: "Speichern", exact: true })).toBeEnabled();
-  expect(requests[0].units).toHaveLength(2);
-  await editor.fill("Eigene Fassung.");
-  await summaries.getByRole("button", { name: "Alle Zusammenfassungen", exact: true }).click();
-  await page.getByRole("dialog", { name: "Änderungen übernehmen?", exact: true }).getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(summaries.getByTestId("summary-list")).toContainText("Eigene Fassung.");
-  hold = true;
-  await summaries.getByRole("button", { name: "Zusammenfassung mit KI erstellen", exact: true }).click();
-  await form.getByRole("button", { name: "Mit KI erstellen", exact: true }).click();
-  await expect.poll(() => requests.length).toBe(2);
-  await expect(form).toContainText("KI-Zusammenfassung wird erstellt …");
-  await form.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await expect(form.getByRole("button", { name: "Mit KI erstellen", exact: true })).toBeEnabled();
-});
-
-test("[Vertrag: Lerninhalte] Zusammenfassungen und Mind Map gehören zum angemeldeten Konto", async ({ browser }) => {
-  const other = { email: process.env.CORE_RLS_USER_B_EMAIL ?? "", password: process.env.CORE_RLS_USER_B_PASSWORD ?? "" };
-  test.skip(!other.email || !other.password, "Nur gegen lokales Supabase mit zweitem Testkonto.");
-  await seedAccount(seedDecks(), other);
-  // Eigener Browser: Abmelden beendet hier nur die Sitzung von Konto B, die gemeinsame Sitzung von Konto A bleibt gültig.
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } }), page = await context.newPage();
-  try {
-    const summaries = page.getByTestId("deck-summaries-panel"), mindMaps = page.getByTestId("deck-mindmaps-panel");
-    const signIn = async (account: { email: string; password: string }) => {
-      await page.getByLabel("E-Mail").fill(account.email); await page.getByLabel("Passwort", { exact: true }).fill(account.password);
-      await page.locator("form").getByRole("button", { name: "Anmelden", exact: true }).click(); await waitForApp(page);
-    };
-    await page.goto("/"); await signIn(other);
-    await page.goto(`${CONTENT_URL}summary`);
-    await summaries.getByRole("button", { name: "Zusammenfassung schreiben", exact: true }).click();
-    await summaries.getByRole("textbox", { name: "Titel der Zusammenfassung", exact: true }).fill("Nur für Konto B");
-    await summaries.getByRole("button", { name: "Alle Zusammenfassungen", exact: true }).click(); await page.getByRole("dialog", { name: "Änderungen übernehmen?", exact: true }).getByRole("button", { name: "Speichern", exact: true }).click();
-    await expect(summaries.getByRole("button", { name: "Zusammenfassung „Nur für Konto B“ öffnen", exact: true })).toBeVisible();
-    await page.goto(`${CONTENT_URL}mind-map`);
-    await mindMaps.getByRole("button", { name: "Erstes Thema", exact: true }).click();
-    await mindMaps.getByRole("textbox", { name: "Kartentitel bearbeiten", exact: true }).fill("Thema B");
-    await mindMaps.getByRole("button", { name: "Bearbeitung abschließen", exact: true }).click();
-    await expect(mindMaps.getByRole("status").filter({ hasText: /^Gespeichert$/ })).toBeAttached();
-    await page.goto("/"); await openNavigationMenuItem(page, "Einstellungen");
-    await page.getByRole("button", { name: "Abmelden" }).click(); await signIn(loadE2EEnvironment());
-    await page.goto(`${CONTENT_URL}summary`);
-    await expect(summaries.getByTestId("summary-list")).toHaveCount(0);
-    await page.goto(`${CONTENT_URL}mind-map`);
-    await expect(mindMaps.getByRole("button", { name: "Erstes Thema", exact: true })).toBeVisible();
-  } finally { await context.close(); }
-});
-
-test("[Vertrag: Lerninhalte] Zusammenfassungen und Mindmaps liegen online: ein zweites Gerät sieht neue Fassungen und die Map samt Bild", async ({ page, browser }) => {
-  test.setTimeout(90_000);
-  const second = await browser.newContext({ storageState: e2eAuthStatePath }), other = await second.newPage();
-  try {
-    const open = async (target: Page) => { await target.goto(`${CONTENT_URL}summary`); return target.getByTestId("deck-summaries-panel"); };
-    const first = await open(page);
-    await first.getByRole("button", { name: "Zusammenfassung schreiben", exact: true }).click();
-    await first.getByRole("textbox", { name: "Titel der Zusammenfassung", exact: true }).fill("Auf allen Geräten");
-    await first.getByRole("button", { name: "Alle Zusammenfassungen", exact: true }).click(); await page.getByRole("dialog", { name: "Änderungen übernehmen?", exact: true }).getByRole("button", { name: "Speichern", exact: true }).click();
-    await expect(first.getByRole("button", { name: "Zusammenfassung „Auf allen Geräten“ öffnen", exact: true })).toBeVisible();
-    const remote = await open(other), entry = { name: "Zusammenfassung „Auf allen Geräten“ öffnen", exact: true };
-    await remote.getByRole("button", entry).click();
-    await expect(remote.getByRole("textbox", { name: "Titel der Zusammenfassung", exact: true })).toHaveValue("Auf allen Geräten");
-    await page.goto(`${CONTENT_URL}mind-map`); const map = page.getByTestId("deck-mindmaps-panel");
-    await map.getByRole("button", { name: "Erstes Thema", exact: true }).click(); await map.getByRole("textbox", { name: "Kartentitel bearbeiten", exact: true }).fill("Geteilt");
-    await map.getByRole("group", { name: "Kastenart", exact: true }).getByRole("button", { name: "Textkarte", exact: true }).click();
-    await map.getByLabel("Bild hinzufügen", { exact: true }).setInputFiles({ name: "teilen.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWKybvr2H4SZGKAAAAAA//8uQ0nRAAAABklEQVQDAEZOBWk7AOH8AAAAAElFTkSuQmCC", "base64") });
-    await map.getByRole("button", { name: "Bearbeitung abschließen", exact: true }).click(); await expect(map.getByRole("status").filter({ hasText: /^Gespeichert$/ })).toBeAttached();
-    await other.goto(`${CONTENT_URL}mind-map`);
-    await expect(other.getByTestId("deck-mindmaps-panel").getByRole("group", { name: "Textkarte „Geteilt“", exact: true }).locator("img")).toHaveAttribute("src", /^blob:/);
-  } finally { await second.close(); }
-});
-
-test("[Vertrag: Navigation] ein Direktaufruf zeigt seine Ansicht ab dem ersten Bild, ohne hereingleitende Markierung", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 844 });
-  await page.addInitScript(() => {
-    const target = globalThis as typeof globalThis & { __firstNavigationFrame?: { active: string; offset: number } };
-    const sample = () => {
-      const navigation = document.querySelector('[data-navigation-layout="bottom-bar"]');
-      const indicator = navigation?.querySelector<HTMLElement>(".core-segmented-control-indicator");
-      const active = navigation?.querySelector<HTMLElement>('[aria-current="page"]');
-      if (!indicator || !active) {
-        requestAnimationFrame(sample);
-        return;
-      }
-      target.__firstNavigationFrame = {
-        active: active.textContent?.trim() ?? "",
-        offset: Math.round(Math.abs(indicator.getBoundingClientRect().x - active.getBoundingClientRect().x)),
-      };
-    };
-    requestAnimationFrame(sample);
-  });
-  for (const [path, label] of [["/lernen", "Lernen"], ["/kartenstapel", "Karten"], ["/pruefungen", "Prüfung"]] as const) {
-    await page.goto(path);
-    await expect.poll(() => page.evaluate(() => (globalThis as typeof globalThis & { __firstNavigationFrame?: unknown }).__firstNavigationFrame ?? null))
-      .toEqual({ active: label, offset: 0 });
-  }
 });

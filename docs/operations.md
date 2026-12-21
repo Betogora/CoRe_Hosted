@@ -21,8 +21,9 @@ die `VITE_SUPABASE_*`-Werte) kommen aus der Umgebung oder der ignorierten
 `.env.local`.
 
 Bei „Ein Programmteil konnte nicht geladen werden“ zuerst Verbindung prüfen,
-offene Änderungen speichern und neu laden. Ein lange geöffneter Tab kann nach
-einem Deployment entfernte Chunknamen anfordern. Diagnose: Der betroffene
+offene Änderungen speichern und neu laden. Ein lange geöffneter Tab und der
+erste Start nach einem Deployment (er läuft noch mit dem gespeicherten HTML)
+können entfernte Chunknamen anfordern. Diagnose: Der betroffene
 `/assets/…js`-Pfad muss für vorhandene Module JavaScript liefern, für fehlende
 einen Fehlerstatus statt der HTML-Startseite. Der Service Worker speichert HTML
 nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht werden.
@@ -47,7 +48,7 @@ außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 - Im OpenRouter-Account gibt es einen modellagnostischen Schlüssel `CoRe` mit Ausgabenlimit. Die Routen verlangen ZDR und verbieten Training je Anfrage selbst.
 - In Vercel steht `OPENROUTER_API_KEY` für Production und Preview als sensitive Variable; Sensitive-Werte lassen sich nicht mehr auslesen.
 - Lokal gilt ein eigener Schlüssel `CoRe lokal` mit kleinem Limit als Benutzer-Umgebungsvariable `OPENROUTER_API_KEY` des Betriebssystems, nicht in `.env.local`: Neue Worktrees erhalten keine ignorierten Dateien, und `vercel env pull` überschreibt `.env.local`. Umgebungswerte haben Vorrang vor `.env.local`; nach dem Setzen Terminal und Agent-App neu starten. Den Wert trägt nur die berechtigte Person direkt ein, nie über Chat, Logs oder Nachweise.
-- Das Key-Limit ist die Kostenbremse, bis das KI-Kontingent pro Nutzer steht: Alle Routen nutzen derzeit `openai/gpt-6-luna` (`OPENROUTER_MODEL`), Reasoning `medium` außer bei Auswahlvarianten und Karten aus einer Quelle (`low`) (gemessen etwa 0,0001 USD je Variante und 0,001 USD je Zusammenfassung). Kostenziele je Anfragetyp sind die Richtwerte in [KI-Eval](ai-eval.md). Ist das Limit erreicht, meldet die Route `provider_budget_exhausted`; es wird dann bewusst im Account angehoben.
+- Das Key-Limit ist die Kostenbremse, bis das KI-Kontingent pro Nutzer steht: Die Routen nutzen `openai/gpt-6-luna` (`OPENROUTER_MODEL`), Reasoning `medium` außer bei Karten aus einer Quelle (`low`); Frage/Antwort- und Auswahlvarianten laufen auf `deepseek/deepseek-v4.1-flash-1214` (`low` bzw. ohne Reasoning, `CARD_VARIANT_MODELS`) (gemessen etwa 0,0001 USD je Variante und 0,001 USD je Zusammenfassung). Kostenziele je Anfragetyp sind die Richtwerte in [KI-Eval](ai-eval.md). Ist das Limit erreicht, meldet die Route `provider_budget_exhausted`; es wird dann bewusst im Account angehoben.
 - Der KI-Eval (`npm run ai-eval`) läuft nur lokal mit diesem lokalen Schlüssel; dessen Limit ist seine Kostenbremse, dazu hält jeder Lauf ein eigenes Budget (`--budget`, Vorgabe 1 USD). Rohdaten legt er unter `CORE_AI_EVAL_DIR` ab, einer Benutzer-Umgebungsvariable wie der Schlüssel, ohne sie unter `output/ai-eval/` des jeweiligen Worktrees.
 - Nach Anlage oder Rotation ist ein neues Deployment nötig. Geprüft werden nur Variablenname, Umgebungszuordnung und ein authentifizierter Aufruf mit einer freigegebenen Testkarte.
 - Verbrauch und Restbudget zeigt `GET https://openrouter.ai/api/v1/key` (`usage`, `limit_remaining`). Andere Projekte desselben Accounts teilen das Guthaben, nicht das Key-Limit.
@@ -149,9 +150,14 @@ vercel logs --environment production --status-code 5xx --since 5m
 
 Das Rückfallziel ist das letzte erfolgreiche Release aus den
 [Betriebsnachweisen](history.md#betriebsnachweise). Ein Vercel-Rollback wechselt
-nur den App-Build; Supabase-Daten und Migrationen bleiben. Danach Login,
-Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes und
-wiederhergestelltes Deployment protokollieren.
+nur den App-Build; Supabase-Daten und Migrationen bleiben. Geräte, die den
+fehlerhaften Build geladen haben, starten ihn noch einmal aus dem
+Service-Worker-Cache und erst danach den wiederhergestellten. Nach zweimaligem
+Laden Login, Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes
+und wiederhergestelltes Deployment protokollieren. Hat der fehlerhafte Build die
+Version der lokalen Datenbank angehoben (`DATABASE_VERSION` in
+`src/indexedDbStore.ts`), öffnet ein älterer Build sie nicht mehr; dann hilft
+nur ein Vorwärts-Fix.
 
 ## 5. Auth-Abnahme
 

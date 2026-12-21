@@ -440,9 +440,9 @@ test("[Vertrag: Geschwister begraben] @beta-core eine Antwort stellt die Geschwi
   const deck = await finishManualCreation(page, deckName, 2);
 
   await page.goto(`/lernen?settingsDeck=${encodeURIComponent(deck.id)}&settings=tagesrunde`);
-  const buryNew = page.getByRole("switch", { name: "Neue Geschwisterkarten begraben" });
+  const buryNew = page.getByRole("switch", { name: "Neue Karten auf morgen verschieben" });
   await expect(buryNew).not.toBeChecked();
-  await expect(page.getByRole("switch", { name: "Fällige Geschwisterkarten begraben" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Wiederholungen auf morgen verschieben" })).not.toBeChecked();
   await buryNew.check();
   await page.getByTestId("settings-save-bar").getByRole("button", { name: "Speichern" }).click();
   await expect.poll(async () => (await readActiveAccountState(page)).decks.find((candidate: { id: string }) => candidate.id === deck.id)?.deckSettings.buryNewSiblings).toBe(true);
@@ -578,7 +578,7 @@ test("[Vertrag: Treffer lernen zieht nicht fällige Karten vor, Nur üben schrei
   await practice.getByRole("button", { name: "Antwort anzeigen" }).click();
   await practice.getByRole("button", { name: "Bewertung Gut" }).click();
   await expect(practice.getByRole("heading", { name: "Übung abgeschlossen" })).toBeVisible();
-  await expect(practice).toContainText("1 Karte geübt · 1× Nochmal");
+  await expect(practice).toContainText("1 Karte geübt, 1× Nochmal");
   await practice.getByRole("button", { name: "Fertig" }).click();
   await expect(practice).toHaveCount(0);
 
@@ -657,24 +657,20 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
     await page.getByRole("button", { name: "Tags verwalten" }).click();
     return page.getByRole("dialog", { name: "Tags verwalten" });
   };
-  // Online the directory comes from the cloud, so a fresh tag shows once it is synchronized.
-  let manager = page.getByRole("dialog", { name: "Tags verwalten" });
-  await expect(async () => {
-    manager = await openTagManager();
-    const row = manager.locator('li[data-tag="Duplikat"]');
-    if (!await row.isVisible()) {
-      await manager.getByRole("button", { name: "Schließen" }).click();
-      throw new Error("Tag noch nicht synchronisiert");
-    }
-    await expect(row).toContainText("1 Inhalt");
-  }).toPass({ timeout: 20_000 });
+  // Online the directory comes from the cloud, so a fresh tag shows once it is synchronized. Reopening the
+  // manager would cancel the directory load in flight, so it opens once and waits for that load.
+  await expect(page.locator('[data-navigation-utilities="true"][data-sync-status="saved"]').first()).toBeAttached({ timeout: 20_000 });
+  let manager = await openTagManager();
+  await expect(manager.locator('li[data-tag="Duplikat"]')).toContainText("1 Inhalt", { timeout: 20_000 });
   await manager.getByRole("button", { name: "Duplikat umbenennen" }).click();
   await manager.getByRole("textbox", { name: "Neuer Name für Duplikat" }).fill("Geo::Doppelt");
   await manager.getByRole("button", { name: "Umbenennen", exact: true }).click();
   await expect(page.getByText("Tag bei 1 Karte umbenannt")).toBeVisible();
   await expect(manager.locator('li[data-tag="Geo::Doppelt"]')).toBeVisible();
   await expect.poll(tagsOf).toEqual(["Geo::Doppelt"]);
-  await manager.getByRole("button", { name: "Schließen" }).click();
+  // The undo toast covers the dialog's close button and pauses while the dialog is open, so the dialog closes by key.
+  await page.keyboard.press("Escape");
+  await expect(manager).toHaveCount(0);
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect.poll(tagsOf).toEqual(["Duplikat"]);
 
@@ -683,7 +679,8 @@ test("[Vertrag: Duplikate als Suchfilter, Überzählige auswählen; Tags verwalt
   await manager.getByRole("button", { name: "Löschen bestätigen" }).click();
   await expect(page.getByText("Tag bei 1 Karte gelöscht")).toBeVisible();
   await expect.poll(tagsOf).toEqual([""]);
-  await manager.getByRole("button", { name: "Schließen" }).click();
+  await page.keyboard.press("Escape");
+  await expect(manager).toHaveCount(0);
 
   await selectSurplus();
   await page.getByTestId("card-selection-actions").click();
@@ -809,6 +806,11 @@ test("[Vertrag: typgerechter Multiple-Choice-Lebenszyklus] @beta-core Optionen, 
   await page.getByRole("textbox", { name: "Multiple-Choice-Frage" }).fill("Welche Option ist richtig?");
   await page.getByRole("textbox", { name: "Antwortoption 1", exact: true }).fill("Alpha");
   await page.getByRole("textbox", { name: "Antwortoption 2", exact: true }).fill("Beta");
+  await expect(page.getByRole("textbox", { name: /^Antwortoption \d$/ }), "Auswahlkarten beginnen mit zwei Optionen").toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Antwortoption 2 entfernen" })).toBeDisabled();
+  await page.getByRole("button", { name: "Option hinzufügen" }).click();
+  await page.getByRole("button", { name: "Option hinzufügen" }).click();
+  await page.getByRole("button", { name: "Antwortoption 4 entfernen" }).click();
   await page.getByRole("textbox", { name: "Antwortoption 3", exact: true }).fill("Gamma");
   await page.getByLabel("Option 2 als richtig markieren").check();
   await page.getByLabel("Option 1 als richtig markieren").uncheck();
@@ -881,7 +883,7 @@ test("[Vertrag: APKG-Reimport nach lokaler Bearbeitung] @beta-core Reimport übe
   const importedCard = importedDeck.cards.find((card: unknown) => fieldHtml(card, "Front")?.includes(importedQuestion));
   expect(importedCard.note).toMatchObject({ source: "anki-apkg", ankiGuid: "matrix-basic", contentRevision: 1, importedContentRevision: 1 });
   const studyBeforeReimport = importedCard.study;
-  await page.getByRole("button", { name: "Zur Übersicht" }).click();
+  await page.getByRole("button", { name: "Zum Stapel" }).click();
   await page.goto(`/kartenstapel?deck=${encodeURIComponent(importedDeck.id)}&content=1&tab=cards`);
   await page.getByTestId(`deck-card-${importedCard.id}`).click();
   await page.getByTestId("card-detail-dialog").getByRole("tab", { name: "Inhalt", exact: true }).click();

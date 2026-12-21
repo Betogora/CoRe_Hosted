@@ -248,6 +248,19 @@ async function measureStudyRun(context: BrowserContext) {
   return { studyStartMs: round(studyStartMs), reviewPersistMs: round(reviewPersistMs) };
 }
 
+/** After more than an hour away the stored access token has expired, and auth-js refreshes it on load. */
+async function expireStoredAccessToken(context: BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      const key = Object.keys(localStorage).find((name) => name.startsWith("sb-") && name.endsWith("-auth-token"));
+      const session = key ? JSON.parse(localStorage.getItem(key) ?? "null") : null;
+      if (key && session) localStorage.setItem(key, JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) - 60 }));
+    } catch {
+      // Sandboxed card frames have no storage.
+    }
+  });
+}
+
 async function measurePersistentScenario(context: BrowserContext, targetMark: string, offline: boolean) {
   const runs: StartupRun[] = [];
   for (let index = 0; index < RUNS_PER_SCENARIO; index += 1) runs.push(await measureRun(context, targetMark, offline));
@@ -261,6 +274,12 @@ test("misst normale, isolierte, Service-Worker-freie und offline Starts", async 
   expect(recurringPersisted.runs.every((run) => run.serviceWorkerStatus === "controlled")).toBe(true);
   const studyRuns: Array<Awaited<ReturnType<typeof measureStudyRun>>> = [];
   for (let index = 0; index < RUNS_PER_SCENARIO; index += 1) studyRuns.push(await measureStudyRun(persistedContext));
+
+  const expiredTokenContext = await createMeasuredContext(browser);
+  await preparePersistedContext(expiredTokenContext, true);
+  await expireStoredAccessToken(expiredTokenContext);
+  const recurringExpiredToken = await measurePersistentScenario(expiredTokenContext, appPerformanceMarks.workspaceLocalReady, false);
+  await expiredTokenContext.close();
 
   const freshRuns: StartupRun[] = [];
   for (let index = 0; index < RUNS_PER_SCENARIO; index += 1) {
@@ -297,6 +316,7 @@ test("misst normale, isolierte, Service-Worker-freie und offline Starts", async 
 
   const allRuns = [
     ...recurringPersisted.runs,
+    ...recurringExpiredToken.runs,
     ...freshIsolated.runs,
     ...persistedWithoutServiceWorker.runs,
     ...persistedOffline.runs,
@@ -320,6 +340,7 @@ test("misst normale, isolierte, Service-Worker-freie und offline Starts", async 
     },
     scenarios: {
       recurringPersisted: withoutDiagnostics(recurringPersisted),
+      recurringExpiredToken: withoutDiagnostics(recurringExpiredToken),
       freshIsolated: withoutDiagnostics(freshIsolated),
       persistedWithoutServiceWorker: withoutDiagnostics(persistedWithoutServiceWorker),
       persistedOffline: withoutDiagnostics(persistedOffline),

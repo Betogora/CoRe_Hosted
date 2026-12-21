@@ -1,6 +1,27 @@
 import React from "react";
-import { Mail } from "lucide-react";
+import { Eye, EyeOff, Mail } from "lucide-react";
+import { IconButton } from "../ui/actionUi.tsx";
 import { CoreWordmark } from "../ui/CoreWordmark.tsx";
+
+type AuthField = "email" | "password" | "passwordRepeat";
+
+/** What keeps each shown field from being sent, in field order; empty when the form can go. */
+export function authFieldErrors({ email, password, passwordRepeat, needsEmail, needsPassword, needsRepeat }: {
+  email: string;
+  password: string;
+  passwordRepeat: string;
+  needsEmail: boolean;
+  needsPassword: boolean;
+  needsRepeat: boolean;
+}): Partial<Record<AuthField, string>> {
+  const passwordError = (value: string, empty: string) => !value ? empty : value.length < 8 ? "Das Passwort braucht mindestens 8 Zeichen." : undefined;
+  const errors: Partial<Record<AuthField, string | undefined>> = {
+    email: !needsEmail ? undefined : !email.trim() ? "Bitte gib deine E-Mail-Adresse ein." : /^[^\s@]+@[^\s@]+$/.test(email.trim()) ? undefined : "Bitte gib eine gültige E-Mail-Adresse ein.",
+    password: needsPassword ? passwordError(password, "Bitte gib dein Passwort ein.") : undefined,
+    passwordRepeat: needsRepeat ? passwordError(passwordRepeat, "Bitte wiederhole das Passwort.") : undefined,
+  };
+  return Object.fromEntries(Object.entries(errors).filter(([, error]) => error));
+}
 
 export function AuthGateScreen({
   configured = true,
@@ -20,13 +41,17 @@ export function AuthGateScreen({
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [passwordRepeat, setPasswordRepeat] = React.useState("");
+  const [passwordShown, setPasswordShown] = React.useState(false);
+  const [showErrors, setShowErrors] = React.useState(false);
   const formRef = React.useRef<HTMLFormElement | null>(null);
+  const errorId = React.useId();
 
   React.useEffect(() => {
     if (recoveryMode) setMode("recovery");
   }, [recoveryMode]);
 
   React.useEffect(() => {
+    setShowErrors(false);
     formRef.current?.querySelector<HTMLElement>("input")?.focus();
   }, [mode]);
 
@@ -38,9 +63,20 @@ export function AuthGateScreen({
   const primaryLabel = isRecovery ? "Passwort speichern" : isMagicLink ? "Magic Link senden" : isReset ? "Reset-Link senden" : isSignUp ? "Account erstellen" : "Anmelden";
   const needsEmail = !isRecovery;
   const needsPassword = !isReset && !isMagicLink;
+  const errors = authFieldErrors({ email, password, passwordRepeat, needsEmail, needsPassword, needsRepeat: isRecovery });
+  const fieldError = (field: AuthField) => showErrors && errors[field] ? {
+    invalid: { "aria-invalid": true, "aria-describedby": `${errorId}-${field}` },
+    message: <p id={`${errorId}-${field}`} className="core-field-error" role="alert">{errors[field]}</p>,
+  } : { invalid: {}, message: null };
 
-  async function submit(event: { preventDefault: () => void; }) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const invalid = Object.keys(errors)[0];
+    setShowErrors(Boolean(invalid));
+    if (invalid) {
+      (event.currentTarget.elements.namedItem(invalid) as HTMLInputElement).focus();
+      return;
+    }
     if (isRecovery) {
       await onUpdatePassword?.({ password, passwordRepeat });
       return;
@@ -78,7 +114,7 @@ export function AuthGateScreen({
               </p>
             ) : null}
 
-            <form ref={formRef} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4" onSubmit={submit} aria-busy={busy}>
+            <form ref={formRef} noValidate className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4" onSubmit={submit} aria-busy={busy}>
               {isSignUp ? (
                 <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 core-field-label">
                   Anzeigename
@@ -87,43 +123,59 @@ export function AuthGateScreen({
               ) : null}
 
               {needsEmail ? (
-                <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 core-field-label">
-                  E-Mail
-                  <span className="relative flex min-w-0 items-center">
-                    <Mail size={16} className="pointer-events-none absolute left-3 text-core-muted" aria-hidden="true" />
-                    <input className="core-field min-w-0 pl-9" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required />
-                  </span>
-                </label>
+                <div className="grid min-w-0 gap-2">
+                  <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 core-field-label">
+                    E-Mail
+                    <span className="relative flex min-w-0 items-center">
+                      <Mail size={16} className="pointer-events-none absolute left-3 text-core-muted" aria-hidden="true" />
+                      <input name="email" className="core-field min-w-0 pl-9" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required {...fieldError("email").invalid} />
+                    </span>
+                  </label>
+                  {fieldError("email").message}
+                </div>
               ) : null}
 
               {needsPassword ? (
-                <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 core-field-label">
-                  {isRecovery ? "Neues Passwort" : "Passwort"}
-                  <input
-                    className="core-field min-w-0 max-w-full"
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete={isSignUp || isRecovery ? "new-password" : "current-password"}
-                    minLength={8}
-                    required
-                  />
-                </label>
+                <div className="grid min-w-0 gap-2">
+                  {/* The reveal button sits beside the label, so the field's name stays the label alone. */}
+                  <label htmlFor={`${errorId}-password-field`} className="core-field-label">{isRecovery ? "Neues Passwort" : "Passwort"}</label>
+                  <span className="relative flex min-w-0 items-center">
+                    <input
+                      id={`${errorId}-password-field`}
+                      name="password"
+                      className="core-field min-w-0 pr-12"
+                      type={passwordShown ? "text" : "password"}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      autoComplete={isSignUp || isRecovery ? "new-password" : "current-password"}
+                      minLength={8}
+                      required
+                      {...fieldError("password").invalid}
+                    />
+                    <IconButton type="button" variant="ghost" className="absolute right-1" label={passwordShown ? "Passwort verbergen" : "Passwort anzeigen"} icon={passwordShown ? EyeOff : Eye} onClick={() => setPasswordShown(!passwordShown)} />
+                  </span>
+                  {fieldError("password").message}
+                </div>
               ) : null}
 
               {isRecovery ? (
-                <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 core-field-label">
-                  Passwort wiederholen
-                  <input
-                    className="core-field min-w-0 max-w-full"
-                    type="password"
-                    value={passwordRepeat}
-                    onChange={(event) => setPasswordRepeat(event.target.value)}
-                    autoComplete="new-password"
-                    minLength={8}
-                    required
-                  />
-                </label>
+                <div className="grid min-w-0 gap-2">
+                  <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 core-field-label">
+                    Passwort wiederholen
+                    <input
+                      name="passwordRepeat"
+                      className="core-field min-w-0 max-w-full"
+                      type={passwordShown ? "text" : "password"}
+                      value={passwordRepeat}
+                      onChange={(event) => setPasswordRepeat(event.target.value)}
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                      {...fieldError("passwordRepeat").invalid}
+                    />
+                  </label>
+                  {fieldError("passwordRepeat").message}
+                </div>
               ) : null}
 
               <button type="submit" disabled={!configured || busy} className="core-action-primary">

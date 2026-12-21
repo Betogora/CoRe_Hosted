@@ -233,7 +233,7 @@ test("Image Occlusion Enhanced zeigt Footer wie Remarks und Extra nach der Antwo
 });
 
 test("Lernstand: klassischer Zustand ohne FSRS und Revlog, Fälligkeit aus dem Sammlungsdatum, zurückgesetzte Karten neu", async () => {
-  const entry = { reviewId: "1767225600000", cardId: "201", rating: "good" as const, answeredAt: "2026-01-01T00:00:00.000Z", responseTimeMs: 4000, reviewType: 1, beforeState: "review" as const, afterState: "review" as const, beforeIntervalDays: 1, beforeIntervalMinutes: null, afterIntervalDays: 3, afterIntervalMinutes: null, ease: 2.5, cram: false };
+  const entry = { reviewId: "1767225600000", cardId: "201", rating: "good" as const, answeredAt: "2026-01-01T00:00:00.000Z", responseTimeMs: 4000, reviewType: 1, beforeState: "review" as const, afterState: "review" as const, beforeIntervalDays: 1, beforeIntervalMinutes: null, afterIntervalDays: 3, afterIntervalMinutes: null, cram: false };
   const graph = await translateAnkiPackage(ankiPackage({
     models: { 1: basic },
     notes: [note("100", "1", ["Klassisch", "A"], " marked Leech "), note("101", "1", ["Zurückgesetzt", "A"])],
@@ -261,7 +261,7 @@ test("Lernstand: eine vollständige Historie wird nachgerechnet, ohne Cram und v
   const day = (offset: number) => new Date(Date.parse("2026-03-01T08:00:00.000Z") + offset * 86_400_000).toISOString();
   const entry = (offset: number, reviewType: number, rating: "again" | "good", extra: Record<string, unknown> = {}) => ({
     reviewId: String(Date.parse(day(offset))), cardId: "200", rating, answeredAt: day(offset), responseTimeMs: 1000, reviewType,
-    beforeState: "review" as const, afterState: "review" as const, beforeIntervalDays: 1, beforeIntervalMinutes: null, afterIntervalDays: 3, afterIntervalMinutes: null, ease: 2.5, cram: false, ...extra,
+    beforeState: "review" as const, afterState: "review" as const, beforeIntervalDays: 1, beforeIntervalMinutes: null, afterIntervalDays: 3, afterIntervalMinutes: null, cram: false, ...extra,
   });
   const fsrs = JSON.stringify({ s: 25.5, d: 5.2, dr: 0.9 });
   const study = async (entries: ReturnType<typeof entry>[], resetsByCard: Record<string, string> = {}) => (await translateAnkiPackage(ankiPackage({

@@ -12,10 +12,11 @@ Laufzeiten bei jedem Lauf selbst.
 | --- | --- | --- | --- |
 | Pull Request, Push auf `main`, manuell | GitHub `ci.yml`, Job `quality` | `npm run gate:push` | ja, Pflicht-Check für `main` |
 | wie oben | GitHub `ci.yml`, Job `catalog-e2e` | `npm run test:e2e:catalog` | ja, Pflicht-Check für `main` |
-| Pull Request | GitHub `ci.yml`, drei Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
+| Pull Request | GitHub `ci.yml`, sieben Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
 | jedes Vercel-Deployment | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
 | täglich 02:17 UTC, veröffentlichtes Release, manuell | GitHub `nightly-core.yml` | `npm run gate:nightly` | ja |
 | montags 04:17 UTC, manuell | GitHub `weekly-performance.yml` | `npm run performance:measure:local` | ja |
+| manuell | GitHub `paired-performance.yml` | `tsx scripts/runLocalE2E.ts --gate=paired-performance` | nein, Messung |
 
 Commits und Pushes führen lokal nichts automatisch aus, weil ein gemischter
 Worktree Änderungen außerhalb des Commits enthalten kann. Ein neuer Push in einen
@@ -23,7 +24,9 @@ Pull Request bricht dessen überholten Lauf ab; Läufe auf `main` brechen nie ab
 Die zeitgesteuerten Workflows haben je genau einen blockierenden Job ohne
 Abhängigkeiten oder `continue-on-error`. Jobs mit Supabase ziehen die Images
 über `SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io`, weil `public.ecr.aws`
-GitHub-Runnern wiederholt „Data limit exceeded“ meldete.
+GitHub-Runnern wiederholt „Data limit exceeded“ meldete. Browser und
+`.deb`-Pakete für Chromium kommen in `ci.yml` aus dem Actions-Cache, weil der
+Ubuntu-Mirror ihre Downloads bis zu zwölf Minuten hängen ließ.
 
 ## Lokale Befehle
 
@@ -44,9 +47,11 @@ GitHub-Runnern wiederholt „Data limit exceeded“ meldete.
   der Merge-Basis mit `origin/main`, auch uncommittet (`scripts/affectedE2ESpecs.ts`),
   und läuft als PR-Job `affected-e2e`; lokal dient er der Fehlersuche.
   Katalogflows laufen dort nicht, sie prüft der Job `catalog-e2e` vollständig.
-  In CI teilt `CORE_E2E_SHARD` die Auswahl auf drei Jobs mit festen
-  Spec-Listen (`SUPABASE_SHARDS`); RLS, Schema-, Typprüfung und Beta-Artefakt
-  laufen im ersten. Ohne die Variable läuft lokal die ganze Auswahl.
+  In CI teilt `CORE_E2E_SHARD` die Auswahl auf sieben Jobs mit festen
+  Spec-Listen (`SUPABASE_SHARDS`, nach den Testdauer-Artefakten verteilt); RLS,
+  Schema-, Typprüfung und Beta-Artefakt laufen im ersten. In CI startet Supabase
+  mit `--supabase-only` schon während der Chromium-Installation und wird am Ende
+  nicht gestoppt. Ohne die Variable läuft lokal die ganze Auswahl.
   Geänderte Supabase-Specs laufen immer; Produktquellen wählen über ihren Bereich, Doku und
   Modultests keine, geänderte RLS-Tests die vollständige RLS-Suite. Gemeinsame
   E2E-Infrastruktur, Playwright- und Build-Konfiguration, Abhängigkeiten,
@@ -99,8 +104,8 @@ Menüs und Kernjourneys geprüft.
 Die volle Stufe gilt für Navigation, App-Shell, Breakpoints, gemeinsame
 Komponenten aus `src/ui/` und Produktfreigaben.
 
-- Bei Änderungen an Navigation, Shell oder Breakpoints zusätzlich 1279 × 900 und
-  1280 × 900; weitere betroffene Breakpoints jeweils unmittelbar darunter und darauf.
+- Bei Änderungen an Navigation, Shell oder Breakpoints zusätzlich 767 × 900 und
+  768 × 900; weitere betroffene Breakpoints jeweils unmittelbar darunter und darauf.
 - Light und Dark gehören immer dazu, auch wenn nur in einem Modus entwickelt wurde.
 - Prüfkriterien: lesbare lange Inhalte, vollständige Beschriftungen, keine
   Überlagerungen, saubere Umbrüche, Touchziele (mit Touch-Emulation in jeder
@@ -148,19 +153,20 @@ Zielwerte:
 | Erste Seite eines 100k-Stapels und Lernstart | p75 ≤ 1 s, p95 ≤ 2 s |
 | Review lokal dauerhaft gespeichert | p95 ≤ 250 ms |
 | Normaler Delta-Sync | p75 ≤ 2 s, p95 ≤ 5 s, nie startblockierend |
-| Initiales JavaScript (gzip) | Ziel ≤ 250 KiB, Grenze 265 KiB |
+| Initiales JavaScript (gzip) | Ziel ≤ 220 KiB, Grenze 225 KiB |
 | Normaler Feature-Tab (gzip) | Ziel ≤ 150 KiB, Grenze 200 KiB |
-| Statistik-Tab (gzip) | Ziel ≤ 175 KiB, Grenze 200 KiB; die Diagrammbibliothek macht rund 80 % aus. Radix und Floating UI (rund 23 KiB) zählen rechnerisch mit, lädt aber schon die App-Shell, sobald ihre Navigation einhängt |
+| Statistik-Tab (gzip) | Ziel ≤ 75 KiB, Grenze 200 KiB; Radix und Floating UI (rund 23 KiB) zählen rechnerisch mit, lädt aber schon die App-Shell, sobald ihre Navigation einhängt |
 | Bootstrapdaten | < 200 KiB komprimiert, ohne Kartenkörper oder Medien |
 | Hintergrundarbeit | Portionen von höchstens 50 ms |
 
 Geprüft werden sie so:
 
-- Der Production-Build erzwingt die Bundle-Grenzen (265 KiB gzip initial, 200 KiB
+- Der Production-Build erzwingt die Bundle-Grenzen (225 KiB gzip initial, 200 KiB
   je Lazy-Feature) bei jedem `gate:push`.
 - `npm run performance:measure:local` startet lokales Supabase, baut die
   E2E-Production-App und misst je zehn gedrosselte Läufe (Chromium, etwa 1,6 Mbit/s,
-  150 ms RTT, vierfache CPU-Verlangsamung) für wiederkehrenden Browser, frischen
+  150 ms RTT, vierfache CPU-Verlangsamung) für wiederkehrenden Browser (auch mit
+  abgelaufenem Access-Token), frischen
   Kontext, persistenten Kontext ohne Service Worker, Offline-Kaltstart und einen
   kontrollierten 4G-Preload (nur Herunterladen; gemessen werden lange Tasks in
   seinem Zeitfenster). Im selben Lauf misst er den Statistikpfad mit
@@ -177,9 +183,43 @@ Geprüft werden sie so:
   streut die lokale Messung stark (2026-11-11: Preload-Task lokal 96 ms, im
   Workflow 52 ms; neues Gerät 3,6 statt 2,6 s) und taugt dort nur zur
   Aufschlüsselung der Zeitanteile.
+- Vorher/nachher misst `paired-performance.yml` (`gh workflow run
+  paired-performance.yml -f vergleich=<branch>`, Basis `main`, etwa 90 Minuten):
+  Auf zwei Runnern wechseln sich beide Builds je Runde ab, denn getrennte Läufe
+  streuen zwischen Runnern bis 45 %. Die Zusammenfassung des Laufs zeigt je
+  Szenario Median und p75 vorher und nachher und die Änderung gegen die Basis
+  desselben Runners; „uneinheitlich“ heißt, die Runner widersprechen sich.
 - Ein rotes Gate bleibt rot; ein fehlendes oder nur technisch erzeugtes Artefakt
   ist kein Freigabenachweis. Feld-p75/p95 und die vollständige 100k-Browserjourney
   misst der Lauf nicht.
+
+### Feedback-Schnappschuss
+
+Gemessen am 2026-12-06 gegen lokales Supabase mit Weltstädte-Seed plus 90 Stapeln
+in drei Ebenen, 2.400 Karten und einer langen Karte (Liste, Tabelle), je bei
+390 × 844 und 1440 × 900. Kalender, Zusammenfassung und Mindmap stammen aus der
+Katalogvorschau. Gemessen wurden Ort, gezeigte Karten und Gliederung als JSON.
+Weil nur Sichtbares gelesen wird, wächst der Schnappschuss mit der Fläche, nicht
+mit der Datenmenge. Die Erfassung dauerte höchstens 27 ms.
+
+| Ansicht | gzip Mittel / Max (KB) | roh Max (KB) | Zeilen Max |
+| --- | --- | --- | --- |
+| Heute | 1,8 / 2,4 | 8,6 | 108 |
+| Stapelübersicht (alle Zeilen gerendert) | 2,6 / 2,9 | 28,4 | 287 |
+| Kartenverwaltung, alle Karten / Suche | 2,1 / 2,3 | 12,5 | 159 |
+| Karteneditor | 3,5 / 3,8 | 18,0 | 216 |
+| Lernmodus, lange Karte mit Antwort | 1,4 / 1,5 | 6,8 | 50 |
+| Statistik | 1,5 / 1,6 | 5,2 | 75 |
+| Einstellungen | 2,5 / 3,2 | 12,3 | 165 |
+| Prüfungen, Monatskalender | 2,6 / 3,1 | 11,6 | 122 |
+| Zusammenfassung im Editor | 1,5 / 1,7 | 5,6 | 65 |
+| Mindmap aus einer Zusammenfassung | 1,8 / 2,0 | 7,1 | 76 |
+| Dichtetest, 3.000 Textzellen über der App | 4,3 | 33,5 | 558 |
+
+Die Grenzen liegen etwa beim Doppelten des größten Werts: Text je Element
+2.000 Zeichen, 60 Geschwister, 1.000 Zeilen und 64 KiB UTF-8 je Gliederung.
+Gekürztes nennt seine Gesamtzahl. `erratum_reports.context` lässt 128 KiB zu.
+Die Modultests in `src/erratum/viewSnapshot.test.ts` sichern die Kürzung ab.
 
 ## Kategorien
 
@@ -213,7 +253,7 @@ Dateireihenfolge noch frischen Prozess voraus.
 | `npm run test:integration` | `integration` | Workspace, Cloud-Repository, Sync-Outbox/-Engine, IndexedDB, Hydration und persistenter Mediencache arbeiten zusammen. | Node.js, Fake IndexedDB |
 | `npm run test:rls:core:local` | `contract` | Eigene Rows nutzbar, fremde Rows und `anon` gesperrt; Ownership-Fälschungen, fremde FKs und Neuplanungen abgewiesen; entfernte Tabellen und `core-imports` fehlen. | Docker, lokales Supabase |
 | Golden 1–6 (`@golden-e2e`) | `golden-e2e` | Erster Account → erste Karte → Review · APKG → Vorschau → Import → Review · manuell mit PDF → Bearbeiten → Review · Review offline → Reconnect → Reload · Variante → Reveal → Originalkarte → Verwaltung · KI-Umformulierung → Persistenz → Reload. | Chromium, Docker, lokales Supabase, Mailpit, Fixtures |
-| `tests/e2e/note-presentation.spec.ts` | `integration` | Katalog-Kartenbausteine: Eintippen, Auswahlmodi, Hinweise, Script-CSP, Formelschriften, Medien, Sprachausgabe, AMBOSS-Textauswahl. | Chromium, generierte Doku |
+| `tests/e2e/note-presentation.spec.ts` | `integration` | Katalog-Kartenbausteine: Eintippen, Auswahlmodi, Hinweise, Script-CSP, Formelschriften, Medien, Sprachausgabe, Textauswahl ohne Einblendung. | Chromium, generierte Doku |
 | Kartenlebenszyklus, Batch-Erstellung, Stapel-IA und URL-Kontext | `integration` | Jede Kartenform als eigenständige Karte durch Erstellung, Bearbeitung, Persistenz und Review; Begraben reloadfest; Reimport erhält Lernstand; Batch, Löschen, Undo, Importzustände; URL-, Reload- und History-Kontext. | Chromium, Docker, lokales Supabase |
 | Lerninhalte (`learning-summaries`, `mindmaps`, `[Vertrag: Lerninhalte]`) | `integration` | Bedienung, Speicherfehler und Reload der Panels; Tabs per URL, Entwurfsschutz, KI-Fassung mit nachgebildeter Route, Kontobindung; `src/latestSaver.test.ts` sichert Autospeichern. | Chromium; App-Verträge mit Supabase |
 | Übrige Playwright-Flows | `integration` | Auth-Resilienz, Navigation, Neuplanung, Accessibility-Smokes, Einstellungen, Hierarchie, Konflikte, Fehlerzustände; frühere Labs-Routen fallen zurück. | Chromium, Docker, lokales Supabase |
@@ -222,6 +262,7 @@ Dateireihenfolge noch frischen Prozess voraus.
 | `npm run benchmark:apkg` | `heavy-release` | Worker liefert 25.000 Karten, 1.000 Medien und höchstens fünf Vorschaukarten; Übergabe unter 100 ms, unter 1 GiB Heap plus ArrayBuffer. | Node.js, Python |
 | `npm run benchmark:apkg:large` | `heavy-release` | Paket knapp unter 2 GiB aus dateigestützter Blob-Quelle mit 1-GiB-Heap-Grenze. Nur manuell. | Node.js, Python, ~2 GB Platz |
 | `npm run performance:measure:local` | `performance` | siehe [Performance-Gates](#performance-gates). | Chromium, Docker, lokales Supabase |
+| `npm run benchmark:local-data` | `performance` | Lokaler Anteil großer Konten in echtem Chromium-IndexedDB: Katalog des Erstabgleichs (50.000 Karten), Massenaktionen mit 1.000 Karten, „Review lokal gespeichert“ p95; kein Grenzwert. Nur manuell. | Chromium |
 | `npm run measure:footprint` | `performance` | Speicherbedarf je 1.000 Basic-, Reverse- und Lückentext-Inhalte in Postgres, Sync und Replica; kein Grenzwert. Nur manuell. | Python `anki==26.5`, Docker |
 | `npm run fixtures:apkg-matrix` | Werkzeug | Erzeugt Matrix-Pakete und Erwartungsmanifest gemeinsam neu; nie einzeln bearbeiten. | Python `anki==26.5` |
 | `npm run report:apkg-corpus` | Werkzeug | Übersetzt echte Stapel aus dem gitignorierten `fixtures/apkg/corpus/` und berichtet je Notiztyp; ohne Dateien Exit-Code 2. Gefundene Muster gehen als Nachbau in die Matrix. | Node.js, lokaler Korpus |
@@ -239,6 +280,14 @@ getrennt mit realer SMTP-Zustellung abgenommen.
 3. APKG-Benchmark: Parserzeit und Speicherspitze sind noch nicht blockierend; erst belastbare Korridore erheben.
 4. Keine vollständige automatisierte Accessibility- und Screenshot-Abnahme; ARIA-, Tastatur- und Geometrieprüfungen ersetzen die Pflichtmatrix nicht.
 5. Globale Storage-Orphan-Reconciliation und Postgres-Disaster-Restore sind keine Produktverträge; das Heavy-Gate ist kein Nachweis dafür.
+
+## Bekannte Fallen
+
+- **Linux rendert Text breiter:** Chromium in CI rundet Glyphenbreiten auf ganze Pixel (ein Datum ist dort etwa 80 statt 76,5 px breit). Spaltenbreiten nicht auf ein unter Windows gemessenes Textmaß festlegen, sondern Reserve lassen oder die gerenderte Breite messen; enge Spalten vor dem Push mit `letter-spacing: 0.35px` auf `body *` simulieren.
+- **Toast über dem Dialog-Kreuz:** Der Toast steht bewusst oben rechts über dem Schließen-Kreuz offener Dialoge und pausiert dort mit Rückgängig. Hängt ein Klick auf „Schließen“, im Call-Log nach einem abfangenden Toast suchen und den Dialog per `Escape` schließen.
+- **Supabase-Specs nur mit einem Worker:** `playwright.config.ts` setzt `workers: 1`, weil alle Flows ein Konto teilen; `--workers=2` erzeugt Dutzende Scheinfehler.
+- **Lokal unter Windows:** „Die Marke der Kommandoleiste folgt dem aktiven Ziel …“ in `app-navigation.spec.ts` scheitert mit `[0, -0]` statt `[0, 0]`, auch auf unverändertem `main`; in CI grün.
+- **Einzelne Flakes:** „Freie Text- und Markerfarben …“ in `mindmaps.spec.ts` verliert gelegentlich die Auswahl; die Insel mit klebendem Tabellenkopf in `app-navigation.spec.ts`, und der Multiple-Choice-Lebenszyklus in `card-lifecycle.spec.ts` scheitern selten, auch auf `main`; „Heute“ in `exam-planning.spec.ts` (Element nicht stabil) bisher nur auf PR-Branches. Erst den Screenshot im Artefakt prüfen, dann den Job neu starten; erst bei Wiederholung untersuchen.
 
 ## Pflegevertrag
 

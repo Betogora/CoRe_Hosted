@@ -75,6 +75,8 @@ test("keeps optional actions absent and extra formatting collapsed by default", 
   assert.match(markup, /aria-label="Weitere Textwerkzeuge" aria-expanded="false" aria-controls=/);
   assert.match(markup, /hidden="" class="core-rich-text-extra-tools/);
   assert.match(markup, /aria-label="Unterstrichen"/);
+  const [firstRow] = markup.split("core-rich-text-extra-tools");
+  assert.match(firstRow, /aria-label="Stichpunkte"[\s\S]*aria-label="Nummerierte Liste"[\s\S]*aria-label="Weitere Textwerkzeuge"/, "lists stay in the first row of the short toolbar");
 });
 
 test("renders the optional inline-image action and hidden multi-file picker", () => {

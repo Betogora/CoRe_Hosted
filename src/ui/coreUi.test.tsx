@@ -50,10 +50,7 @@ test("page header leads with a back link above the title instead of an eyebrow",
   assert.match(markup, /class="core-page-header-back"><button type="button"[^>]*><svg[^>]*lucide-chevron-left[\s\S]*?Erstellen<\/button><\/div><h2[^>]*>Karte selbst erstellen<\/h2>/);
 });
 
-test("page header reads the greeting as the start of the heading and keeps a page tag outside its name", () => {
-  const greeting = renderToStaticMarkup(<PageHeader greeting="Willkommen zurück," title="Noemi!" />);
-  assert.match(greeting, /<p aria-hidden="true"[^>]*>Willkommen zurück,<\/p><h2[^>]*><span class="sr-only">Willkommen zurück, <\/span>Noemi!<\/h2>/);
-
+test("page header keeps a page tag outside the heading's name", () => {
   const tagged = renderToStaticMarkup(<PageHeader title="Simulator" tag={<CoreTag tone="neutral">Nur lokal</CoreTag>} />);
   assert.match(tagged, /<h2[^>]*>Simulator<\/h2><span class="core-tag core-tag-neutral">Nur lokal<\/span>/);
 });
@@ -163,7 +160,7 @@ test("segmented controls expose one icon-free pressed brick and the CoRe mode is
   assert.equal((markup.match(/aria-pressed="true"/g) ?? []).length, 1);
   assert.equal((markup.match(/aria-pressed="(true|false)"/g) ?? []).length, 3);
   assert.doesNotMatch(markup, /<svg/);
-  assert.match(markup, /<input type="checkbox" role="switch" aria-label="CoRe-Modus" checked=""\/>/);
+  assert.match(markup, /<input type="checkbox" role="switch" aria-label="Automatische Umformulierungen" checked=""\/>/);
 });
 
 test("segmented controls disable every option together", () => {

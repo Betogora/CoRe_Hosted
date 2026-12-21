@@ -113,6 +113,34 @@ test("navigations use the preloaded response instead of a second request", async
   assert.equal(runtime.fetches, 0);
 });
 
+test("app routes start from the cached shell while the network copy refreshes it for the next start", async () => {
+  const entries = new Map([["/index.html", html("a")], ["/__core-asset-builds", Response.json([[], []])]]);
+  const cached = html("a");
+  const runtime = worker({ cached, entries, files: { "/sw-assets.json": () => Response.json([]), "/assets/index-b.js": script } });
+  const network = html("b");
+  assert.equal(await runtime.fetch("/lernen", "navigate", Promise.resolve(network)), cached);
+  await runtime.settled();
+  assert.match(await entries.get("/index.html")!.text(), /index-b/);
+  assert.ok(entries.has("/assets/index-b.js"), "the next start finds its start chunk offline");
+});
+
+test("a new shell whose start chunk cannot be cached does not replace the working one", async () => {
+  const entries = new Map([["/index.html", html("a")], ["/__core-asset-builds", Response.json([[], []])]]);
+  const runtime = worker({ cached: html("a"), entries, files: { "/assets/index-b.js": () => new Response("Not found", { status: 404 }) } });
+  await runtime.fetch("/lernen", "navigate", Promise.resolve(html("b")));
+  await runtime.settled();
+  assert.match(await entries.get("/index.html")!.text(), /index-a/);
+});
+
+test("navigations to files ask the network first and never replace the cached shell", async () => {
+  const entries = new Map([["/index.html", html("a")], ["/__core-asset-builds", Response.json([[], []])]]);
+  const response = new Response("<svg></svg>", { headers: { "Content-Type": "image/svg+xml" } });
+  const runtime = worker({ cached: html("a"), entries, response });
+  assert.equal(await runtime.fetch("/core-brain.svg", "navigate"), response);
+  await runtime.settled();
+  assert.match(await entries.get("/index.html")!.text(), /index-a/);
+});
+
 test("a new build keeps cached assets of the current and the previous build only", async () => {
   const entries = new Map([
     ["/index.html", html("b")],
@@ -122,10 +150,10 @@ test("a new build keeps cached assets of the current and the previous build only
     ["/assets/shared.js", script()],
     ["/fonts/manrope/manrope-variable.woff2", new Response("font")],
   ]);
-  const runtime = worker({ entries, response: html("c"), files: { "/sw-assets.json": () => Response.json(["/assets/index-c.js", "/assets/shared.js"]) } });
+  const runtime = worker({ entries, response: html("c"), files: { "/sw-assets.json": () => Response.json(["/assets/index-c.js", "/assets/shared.js"]), "/assets/index-c.js": script } });
   await runtime.fetch("/", "navigate");
   await runtime.settled();
-  assert.deepEqual([...entries.keys()].filter((path) => path.startsWith("/assets/")).sort(), ["/assets/index-b.js", "/assets/shared.js"]);
+  assert.deepEqual([...entries.keys()].filter((path) => path.startsWith("/assets/")).sort(), ["/assets/index-b.js", "/assets/index-c.js", "/assets/shared.js"]);
   assert.equal(entries.has("/fonts/manrope/manrope-variable.woff2"), true);
   assert.deepEqual(await entries.get("/__core-asset-builds")!.json(), [["/assets/index-c.js", "/assets/shared.js"], ["/assets/index-b.js", "/assets/shared.js"]]);
 });
@@ -183,4 +211,37 @@ test("module load errors remain visible in German without suppressing failures o
 test("service worker registration tolerates unsupported browsers and registration failures", async () => {
   assert.equal(await registerCoreServiceWorker(null), null);
   assert.equal(await registerCoreServiceWorker({ register: async () => { throw new Error("Unavailable"); } }), null);
+});
+
+test("a file shared to the installed app is kept for the app and the share lands on the start page", async () => {
+  const entries = new Map<string, Map<string, Response>>();
+  const listeners = new Map<string, (event: unknown) => void>();
+  runInNewContext(workerSource, {
+    self: { location: { origin }, addEventListener: (name: string, listener: (event: unknown) => void) => listeners.set(name, listener) },
+    caches: { open: async (name: string) => {
+      const cache = entries.get(name) ?? new Map<string, Response>();
+      entries.set(name, cache);
+      return { put: async (key: string, response: Response) => { cache.set(key, response); } };
+    } },
+    URL, Response,
+  });
+  const form = new FormData();
+  form.append("file", new File(["APKG"], "Herz & Kreislauf.apkg", { type: "application/zip" }));
+  let result: Promise<Response> | undefined;
+  listeners.get("fetch")!({ request: new Request(`${origin}/share-target`, { method: "POST", body: form }), respondWith: (response: Promise<Response>) => { result = response; } });
+  const response = await result!;
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("Location"), `${origin}/`);
+  const stored = entries.get("core-shared-file")?.get("/__core-shared-file");
+  assert.equal(decodeURIComponent(stored?.headers.get("X-Core-File-Name") ?? ""), "Herz & Kreislauf.apkg");
+  assert.equal(await stored?.text(), "APKG");
+});
+
+test("the manifest offers CoRe as a share target for Anki packages and PDFs", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
+  assert.equal(manifest.share_target.action, "/share-target");
+  assert.equal(manifest.share_target.method, "POST");
+  assert.equal(manifest.share_target.enctype, "multipart/form-data");
+  assert.deepEqual(manifest.share_target.params.files.map((entry: { name: string }) => entry.name), ["file"]);
+  for (const accept of [".apkg", ".colpkg", ".pdf"]) assert.ok(manifest.share_target.params.files[0].accept.includes(accept), accept);
 });

@@ -34,13 +34,13 @@ interface StoryStep<TSelection extends string> {
 const MEMORY_REVIEWS: readonly MemoryReview[] = [
   {
     id: "first",
-    title: "1 · Erste Wiederholung",
+    title: "1. Erste Wiederholung",
     color: "var(--core-text)",
     reviewX: 220,
   },
   {
     id: "variant",
-    title: "x. Wiederholung · Variante",
+    title: "x. Wiederholung mit Variante",
     color: "var(--core-info)",
     reviewX: 855,
   },
@@ -167,9 +167,9 @@ const SPACED_REPETITION_STEPS: readonly StoryStep<ExplorerSelectionId>[] = [
 ];
 
 const PARAMETER_LABELS: Record<ParameterId, string> = {
-  r: "R · Abrufwahrscheinlichkeit",
-  s: "S · Stabilität",
-  d: "D · Schwierigkeit",
+  r: "Abrufwahrscheinlichkeit (R)",
+  s: "Stabilität (S)",
+  d: "Schwierigkeit (D)",
 };
 
 /** Design space of the curves: the x axis runs from 72 to 928, R falls from 100 % at y 92 to 90 % at y 248. */
@@ -227,7 +227,7 @@ function useScrollStory(stepCount: number) {
     if (!container) return undefined;
 
     let animationFrame = 0;
-    const desktop = window.matchMedia("(min-width: 1280px)").matches;
+    const desktop = window.matchMedia("(min-width: 768px)").matches;
     const scrollRegion = desktop ? container.closest<HTMLElement>(".core-screen-region") : null;
     const scrollTarget: Window | HTMLElement = scrollRegion ?? window;
     const steps = Array.from(container.querySelectorAll<HTMLElement>("[data-story-step]"));
@@ -604,7 +604,7 @@ function MemoryCurveGraphic({ selection, onSelectionChange }: { selection: Explo
               <text x={plotRight} y={labelY + 20}>Variante</text>
             </g>
           ) : (
-            <text x={Math.min(variantX, width - 96)} y={labelY} textAnchor="middle" fill="var(--core-text-secondary)" fontSize={labelSize} fontWeight="700">x. Wiederholung · Variante</text>
+            <text x={Math.min(variantX, width - 96)} y={labelY} textAnchor="middle" fill="var(--core-text-secondary)" fontSize={labelSize} fontWeight="700">x. Wiederholung mit Variante</text>
           )}
         </svg>
 

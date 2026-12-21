@@ -10,6 +10,7 @@ import {
 } from "./localE2EEnvironment.ts";
 import { synchronizeDatabaseTypes } from "./databaseTypes.ts";
 import { affectedE2ESpecs, shardSelection } from "./affectedE2ESpecs.ts";
+import { runPairedPerformance } from "./pairedPerformance.ts";
 
 const SUPABASE_CLI_PATH = path.join(process.cwd(), "node_modules", "supabase", "dist", "supabase.js");
 const PLAYWRIGHT_CLI_PATH = path.join(process.cwd(), "node_modules", "@playwright", "test", "cli.js");
@@ -18,7 +19,7 @@ const NPM_CLI_PATH = String(process.env.npm_execpath ?? "").trim();
 const OWNERSHIP_RLS_TEST_NAME = "ownership-smoke.test.ts";
 const GOLDEN_E2E_TAG = "@golden-e2e";
 const BETA_CORE_TAG = "@beta-core";
-const GATES = ["pr", "golden", "beta", "core-rls", "rls", "release", "affected", "performance"] as const;
+const GATES = ["pr", "golden", "beta", "core-rls", "rls", "release", "affected", "performance", "paired-performance"] as const;
 type LocalGate = (typeof GATES)[number];
 const ALL_RLS_TEST_PATHS = readdirSync(path.join(process.cwd(), "tests", "rls"))
   .filter((fileName) => fileName.endsWith(".test.ts"))
@@ -125,6 +126,19 @@ async function changedFiles() {
   return [...await git(["diff", "--name-only", base]), ...await git(["ls-files", "--others", "--exclude-standard"])];
 }
 
+function startLocalSupabase() {
+  console.log("Lokalen Supabase-Stack starten …");
+  return runSupabase([
+    "start",
+    "--exclude",
+    "edge-runtime,imgproxy,logflare,postgres-meta,realtime,studio,supavisor,vector",
+  ], {
+    capture: true,
+    // `--exclude realtime` still pulls Realtime and runs its schema job on a fresh volume (about 12 s in CI).
+    env: { ...process.env, SUPABASE_REALTIME_ENABLED: "false" },
+  });
+}
+
 function runCatalogE2E() {
   console.log("Katalogflows ohne Supabase parallel ausführen …");
   return runCommand(process.execPath, [PLAYWRIGHT_CLI_PATH, "test", "--config=playwright.catalog.config.ts"]);
@@ -132,14 +146,16 @@ function runCatalogE2E() {
 
 export async function runLocalE2E(playwrightArguments: string[] = []) {
   const legacyRlsOnly = playwrightArguments.includes("--rls-only");
+  const supabaseOnly = playwrightArguments.includes("--supabase-only");
   const gateArgument = playwrightArguments.find((argument) => argument.startsWith("--gate="));
   const gate = (legacyRlsOnly ? "rls" : gateArgument?.slice("--gate=".length) ?? "release") as LocalGate;
   if (!GATES.includes(gate)) throw new Error(`Unbekanntes lokales Testgate: ${gate}.`);
-  const forwardedPlaywrightArguments = playwrightArguments.filter((argument) => argument !== "--rls-only" && !argument.startsWith("--gate="));
+  const forwardedPlaywrightArguments = playwrightArguments.filter((argument) => argument !== "--rls-only" && argument !== "--supabase-only" && !argument.startsWith("--gate="));
   const runCoreRls = gate === "pr" || gate === "beta" || gate === "core-rls";
   const runGoldenE2E = gate === "pr" || gate === "golden";
   const runBetaE2E = gate === "beta";
   const runPerformance = gate === "performance";
+  const runPairedPerformanceGate = gate === "paired-performance";
   const shard = gate === "affected" && process.env.CORE_E2E_SHARD ? Number(process.env.CORE_E2E_SHARD) : null;
   const affected = gate === "affected" ? shardSelection(affectedE2ESpecs(await changedFiles()), shard) : null;
   const runFullE2E = gate === "release" || affected?.full === true;
@@ -161,25 +177,29 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
       throw new Error("Docker Desktop läuft nicht. Starte Docker Desktop und führe den Befehl danach erneut aus.");
     }
   }
+  // CI starts the stack while Chromium installs; the later start finds it running and returns at once.
+  if (supabaseOnly) {
+    if (needsSupabase) await startLocalSupabase();
+    return;
+  }
   // In pull requests the required job `catalog-e2e` runs the catalog flows.
   if (gate === "release" && forwardedPlaywrightArguments.length === 0) await runCatalogE2E();
   if (!needsSupabase) return;
 
   let supabaseStartAttempted = false;
+  let typeCheck: Promise<void> | undefined;
   try {
-    console.log("Lokalen Supabase-Stack starten …");
     supabaseStartAttempted = true;
-    await runSupabase([
-      "start",
-      "--exclude",
-      "edge-runtime,imgproxy,logflare,postgres-meta,realtime,studio,supavisor,vector",
-    ], { capture: true });
+    await startLocalSupabase();
     console.log("Ausstehende lokale Migrationen anwenden …");
     await runSupabase(["migration", "up", "--local"]);
 
     if (primaryShard) {
       console.log("Versionierte Supabase-Datenbanktypen prüfen …");
-      await synchronizeDatabaseTypes({ mode: "check" });
+      // `gen types` starts postgres-meta (about 11 s) and only reads the migrated schema, so the RLS suite runs meanwhile.
+      typeCheck = synchronizeDatabaseTypes({ mode: "check" });
+      // Awaited below; without a handler an early rejection would end the process as unhandled.
+      typeCheck.catch(() => {});
     }
 
     const { stdout } = await runSupabase(["status", "--output-format", "json"], {
@@ -213,6 +233,8 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
       });
     }
 
+    await typeCheck;
+
     if (runPerformance) {
       console.log("Production-Build für die kontrollierte Startmessung erzeugen …");
       if (!NPM_CLI_PATH) throw new Error("Der npm-CLI-Pfad fehlt für den Performance-Build.");
@@ -228,6 +250,9 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
       await runCommand(process.execPath, [NPM_CLI_PATH, "run", "benchmark:statistics"], {
         env: testEnvironment,
       });
+    } else if (runPairedPerformanceGate) {
+      await stopOrphanedLocalViteServers();
+      runPairedPerformance(testEnvironment);
     } else if (runGoldenE2E || runBetaE2E || runFullE2E || affectedSupabaseSpecs.length) {
       console.log(runBetaE2E
         ? "Beta-Core-Verträge einschließlich Auth, Medien, Import und Konflikten ausführen …"
@@ -250,7 +275,10 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
       }
     }
   } finally {
-    if (supabaseStartAttempted) {
+    // CI discards the runner anyway; stopping took about 11 s per job.
+    if (supabaseStartAttempted && !process.env.CI) {
+      // After an earlier failure `gen types` may still hold postgres-meta, which would make the stop fail instead.
+      await typeCheck?.catch(() => {});
       console.log("Lokalen Supabase-Stack stoppen …");
       await stopLocalSupabase();
     }

@@ -1,5 +1,5 @@
 import React from "react";
-import { Copy, RefreshCw, X } from "lucide-react";
+import { Copy, Moon, RefreshCw, Sun, X, type LucideIcon } from "lucide-react";
 import { formatSyncStatusText } from "../accountSession.ts";
 import { APP_RUNTIME_INFO } from "../appRuntime.ts";
 import type { NavigateToView, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
@@ -8,13 +8,9 @@ import { readFieldTimings } from "../fieldTimings.ts";
 import { formatFieldTimingsReport, readFieldTimingContext } from "../fieldTimingsReport.ts";
 import { ActionButton, CrossLinkButton } from "../ui/actionUi.tsx";
 import { CoreSegmentedControl, CoreTag } from "../ui/coreUi.tsx";
-import { ColorPicker } from "../ui/ColorPicker.tsx";
 import { useStoredDeckTreeView, type DeckTreeView } from "../ui/deckTreeView.ts";
-import { CoreSwitch } from "../ui/formControls.tsx";
 import { InfoHint } from "../ui/InfoHint.tsx";
-import { readCoreTheme, toggleCoreTheme } from "../coreTheme.ts";
-import { useHeatmapHistoryColor } from "../ui/StudyHeatmap.tsx";
-import { useStudyTimerColor } from "../ui/PomodoroPill.tsx";
+import { readCoreTheme, setCoreTheme, type CoreTheme } from "../coreTheme.ts";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { createGeneralSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual, type GeneralSettingsDraft } from "../settingsDraft.ts";
 import { SyncConflictPanel } from "./SyncConflictPanel.tsx";
@@ -30,7 +26,7 @@ export interface SettingsScreenProps {
   onDraftStateChange: (guard: SettingsDraftGuard | null) => void;
   onSyncNow: () => Promise<unknown>;
   onListConflicts: (options?: { refreshRemote?: boolean }) => Promise<unknown[]>;
-  onResolveConflict: (conflictId: string, decision: Record<string, unknown>) => Promise<unknown>;
+  onResolveConflicts: (conflictIds: string[], decision: Record<string, unknown>) => Promise<unknown>;
   onSignOut: () => Promise<void>;
   onNavigate: NavigateToView;
 }
@@ -55,6 +51,11 @@ const syncIntervalOptions = [
   ...[1, 5, 15, 30].map((minutes) => ({ value: String(minutes), label: `${minutes} Min.` })),
 ];
 
+const themeOptions: ReadonlyArray<{ value: CoreTheme; label: string; icon: LucideIcon }> = [
+  { value: "light", label: "Hell", icon: Sun },
+  { value: "dark", label: "Dunkel", icon: Moon },
+];
+
 const deckViewOptions: ReadonlyArray<{ value: DeckTreeView; label: string }> = [
   { value: "list", label: "Liste" },
   { value: "tiles", label: "Kacheln" },
@@ -70,23 +71,23 @@ function formatSyncMoment(timestamp: string) {
 function describeSyncStatus(syncStatus: SyncStatus, lastSyncedAt: string | null): { tone: "neutral" | "info" | "warning" | "success"; label: string; detail?: string } {
   switch (syncStatus.status) {
     case "saved":
-      return { tone: "success", label: `Synchronisiert · ${formatSyncMoment(syncStatus.savedAt)}` };
+      return { tone: "success", label: `Synchronisiert: ${formatSyncMoment(syncStatus.savedAt)}` };
     case "saving":
       return { tone: "info", label: "Wird synchronisiert" };
     case "pending":
-      return { tone: "neutral", label: `${syncStatus.pendingCount ? `${syncStatus.pendingCount} ausstehend` : "Ausstehend"}${lastSyncedAt ? ` · zuletzt ${formatSyncMoment(lastSyncedAt)}` : ""}` };
+      return { tone: "neutral", label: `${syncStatus.pendingCount ? `${syncStatus.pendingCount} ausstehend` : "Ausstehend"}${lastSyncedAt ? `, zuletzt ${formatSyncMoment(lastSyncedAt)}` : ""}` };
     case "offline":
-      return { tone: "warning", label: `Offline${syncStatus.pendingCount ? ` · ${syncStatus.pendingCount} ausstehend` : ""}`, detail: formatSyncStatusText(syncStatus) };
+      return { tone: "warning", label: `Offline${syncStatus.pendingCount ? `, ${syncStatus.pendingCount} ausstehend` : ""}`, detail: formatSyncStatusText(syncStatus) };
     case "conflict":
       return { tone: "warning", label: syncStatus.conflictCount === 1 ? "1 Konflikt" : `${syncStatus.conflictCount} Konflikte`, detail: formatSyncStatusText(syncStatus) };
     case "error":
       return { tone: "warning", label: "Fehler", detail: formatSyncStatusText(syncStatus) };
     default:
-      return { tone: "neutral", label: lastSyncedAt ? `Synchronisiert · ${formatSyncMoment(lastSyncedAt)}` : "Noch nicht synchronisiert" };
+      return { tone: "neutral", label: lastSyncedAt ? `Synchronisiert: ${formatSyncMoment(lastSyncedAt)}` : "Noch nicht synchronisiert" };
   }
 }
 
-export function SettingsScreen({ section, focusConflicts = false, profile, onSaveSettings, onDraftStateChange, onSyncNow, onListConflicts, onResolveConflict, onSignOut, onNavigate }: SettingsScreenProps) {
+export function SettingsScreen({ section, focusConflicts = false, profile, onSaveSettings, onDraftStateChange, onSyncNow, onListConflicts, onResolveConflicts, onSignOut, onNavigate }: SettingsScreenProps) {
   const { syncStatus, lastSyncedAt, storageStatus } = useWorkspaceValue(({ syncStatus, lastSyncedAt, storageStatus }) => ({ syncStatus, lastSyncedAt, storageStatus }));
   const persistedDraft = createGeneralSettingsDraft(profile);
   const persistedDraftKey = JSON.stringify(persistedDraft);
@@ -95,8 +96,6 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
   const [accountMessage, setAccountMessage] = React.useState("");
   const [accountBusy, setAccountBusy] = React.useState(false);
   const showToast = useToast();
-  const [heatmapColor, setHeatmapColor] = useHeatmapHistoryColor();
-  const [timerColor, setTimerColor] = useStudyTimerColor();
   const [theme, setTheme] = React.useState(readCoreTheme);
   const [deckView, setDeckView] = useStoredDeckTreeView();
   const syncState = describeSyncStatus(syncStatus, lastSyncedAt);
@@ -220,21 +219,9 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
           <h2 id="settings-appearance-heading" tabIndex={-1} className="core-heading-2 text-core-text outline-none">Darstellung</h2>
           <div className="core-settings-list">
             <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Dark Mode</span>
+              <span className="core-settings-row-title">Farbschema</span>
               <div className="core-settings-row-control">
-                <CoreSwitch aria-label="Dark Mode" checked={theme === "dark"} onCheckedChange={() => setTheme(toggleCoreTheme)} />
-              </div>
-            </div>
-            <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Heatmap-Farbe</span>
-              <div className="core-settings-row-control">
-                <ColorPicker ariaLabel="Heatmap-Farbe ändern" value={heatmapColor} onValueCommit={setHeatmapColor} />
-              </div>
-            </div>
-            <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Lerntimer-Farbe</span>
-              <div className="core-settings-row-control">
-                <ColorPicker ariaLabel="Lerntimer-Farbe ändern" value={timerColor} onValueCommit={setTimerColor} />
+                <CoreSegmentedControl ariaLabel="Farbschema" value={theme} options={themeOptions} onValueChange={(next) => setTheme(setCoreTheme(next))} />
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
@@ -290,7 +277,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
               </div>
             ) : null}
           </div>
-          <SyncConflictPanel id={sectionIds.conflicts} onListConflicts={onListConflicts} onResolveConflict={onResolveConflict} />
+          <SyncConflictPanel id={sectionIds.conflicts} onListConflicts={onListConflicts} onResolveConflicts={onResolveConflicts} />
         </section>
       ) : null}
 

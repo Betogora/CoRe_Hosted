@@ -11,6 +11,7 @@ try {
 } catch (error) {
   throw new Error(`CORE_HOSTED_BASE_URL muss eine gültige HTTPS-URL sein. ${error instanceof Error ? error.message : ""}`.trim());
 }
+process.env.CORE_E2E_HOSTED_RUN = baseURL;
 
 export default defineConfig({
   ...baseConfig,

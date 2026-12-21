@@ -1,4 +1,5 @@
 import { createAccountStorage } from "./accountStorage.ts";
+import { colorHexPattern } from "./colorMath.ts";
 import type { Profile } from "./coreTypes.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { getLearningDayKey, getLearningTimeZone } from "./learningDay.ts";
@@ -12,7 +13,8 @@ export const DASHBOARD_WIDGETS = [
   { id: "heatmap", title: "Lernaktivität", description: "Deine Heatmap mit Rückblick und Ausblick.", width: "small" },
 ] as const;
 export type DashboardWidgetId = typeof DASHBOARD_WIDGETS[number]["id"];
-export interface DashboardWidget { id: DashboardWidgetId }
+/** `color` is the tile colour chosen in the editor; heatmap and timer keep their own browser-local colour instead. */
+export interface DashboardWidget { id: DashboardWidgetId; color?: string }
 interface DashboardTodo { id: string; text: string; done: boolean }
 export interface DashboardPreferences { widgets: DashboardWidget[]; todos: DashboardTodo[] }
 
@@ -28,7 +30,7 @@ export function normalizeDashboardPreferences(value: unknown): DashboardPreferen
     const definition = DASHBOARD_WIDGETS.find((entry) => entry.id === candidate.id);
     if (!definition || seen.has(definition.id)) continue;
     seen.add(definition.id);
-    widgets.push({ id: definition.id });
+    widgets.push(typeof candidate.color === "string" && colorHexPattern.test(candidate.color) ? { id: definition.id, color: candidate.color } : { id: definition.id });
   }
   const todos: DashboardTodo[] = [];
   const todoIds = new Set<string>();

@@ -14,9 +14,11 @@ import { ColorSwatchRow } from "../ui/ColorPicker.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { CoreCheckbox, CoreSlider } from "../ui/formControls.tsx";
 import { RichTextEditor } from "../ui/RichTextEditor.tsx";
+import { MOD_KEY, ShortcutsDialog, type ShortcutGroup } from "../ui/ShortcutsDialog.tsx";
 import { EditorToolbar, EditorToolbarContext } from "../ui/EditorToolbar.tsx";
 import { CoreSelect } from "../ui/selectUi.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
+import { useSaveShortcut } from "../ui/useSaveShortcut.ts";
 
 interface DeckMindMapsPanelProps { deck: Deck; userId: string; cloud?: SupabaseClient | null; onGenerateSummary?: (input: SummaryGenerationInput, signal: AbortSignal) => Promise<SummaryGenerationResult>; onDraftStateChange: (guard: CardDraftGuard | null) => void; }
 type Mode = "idle" | "connect" | "edit" | "design" | "add";
@@ -24,11 +26,11 @@ type DesignTool = "text" | "pen" | "erase";
 type Selection = { kind: MindMapElementKind; ids: string[] };
 type Viewport = MindMapPoint & { zoom: number };
 type Gesture = { pointer: number; start: MindMapPoint; viewport: Viewport; before: LearningMindMap; moved: boolean; target?: { kind: MindMapElementKind; id: string }; points?: MindMapPoint[]; resize?: { kind: "summary"; end: "start" | "end"; id: string }; };
-const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Strg";
-const SHORTCUTS: Array<[string, Array<[string, string]>]> = [
-  ["Auswählen und Bewegen", [["Pfeiltasten", "Zwischen Karten wechseln; ohne Auswahl die Fläche verschieben"], ["Alt + Pfeiltaste", "Auswahl verschieben, mit ⇧ in großen Schritten"], [`${MOD} + A`, "Alle Karten auswählen"], ["Escape", "Bearbeitung beenden, Auswahl aufheben, Modus verlassen"]]],
-  ["Bearbeiten", [["Enter oder F2", "Karte bearbeiten"], [`${MOD} + Enter`, "Unterknoten anlegen"], ["⇧ + Enter", "Geschwister anlegen"], ["Entf", "Auswahl entfernen"], [`${MOD} + C / ${MOD} + V`, "Kopieren und einfügen"], [`${MOD} + D`, "Duplizieren"], [`${MOD} + Z / ${MOD} + Y`, "Rückgängig und wiederholen"], ["Enter oder Leertaste", "Im Modus Verknüpfen Quelle und Ziel wählen"]]],
-  ["Ansicht", [["+ / −", "Vergrößern und verkleinern"], ["0", "100 %"], ["⇧ + 1", "Alles anzeigen"], ["?", "Diese Übersicht"]]],
+const MOD = MOD_KEY;
+const SHORTCUTS: ShortcutGroup[] = [
+  { title: "Auswählen und Bewegen", shortcuts: [["Pfeiltasten", "Zwischen Karten wechseln; ohne Auswahl die Fläche verschieben"], ["Alt + Pfeiltaste", "Auswahl verschieben, mit ⇧ in großen Schritten"], [`${MOD} + A`, "Alle Karten auswählen"], ["Escape", "Bearbeitung beenden, Auswahl aufheben, Modus verlassen"]] },
+  { title: "Bearbeiten", shortcuts: [["Enter oder F2", "Karte bearbeiten"], [`${MOD} + Enter`, "Unterknoten anlegen"], ["⇧ + Enter", "Geschwister anlegen"], ["Entf", "Auswahl entfernen"], [`${MOD} + C / ${MOD} + V`, "Kopieren und einfügen"], [`${MOD} + D`, "Duplizieren"], [`${MOD} + Z / ${MOD} + Y`, "Rückgängig und wiederholen"], ["Enter oder Leertaste", "Im Modus Verknüpfen Quelle und Ziel wählen"]] },
+  { title: "Ansicht", shortcuts: [["+ / −", "Vergrößern und verkleinern"], ["0", "100 %"], ["⇧ + 1", "Alles anzeigen"], ["?", "Diese Übersicht"]] },
 ];
 const UNSYNCED = "Noch nicht synchronisiert", OVERWRITTEN = "Gespeichert. Dein Stand hat eine Änderung von einem anderen Gerät ersetzt.";
 function hasDefaultTitle(node: MindMapNode) { return node.label === "Neue Notiz" || node.label === "Neues Stichwort"; }
@@ -118,6 +120,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
     catch (cause: unknown) { setSaveFailed(true); setError(cause instanceof Error ? cause.message : "Die Mindmap konnte nicht gespeichert werden. Dein Entwurf bleibt geöffnet."); return false; }
     finally { setBusy(false); }
   }, [saveLatest]);
+  useSaveShortcut(true, dirty && !busy ? () => void persist() : null);
   React.useEffect(() => { if (!dirty || readingImages || saveFailed) return; const timer = window.setTimeout(() => { if (!gestureRef.current) void persist(); }, 600); return () => window.clearTimeout(timer); }, [draft, dirty, readingImages, saveFailed, persist]);
   React.useEffect(() => {
     const missing = draft ? [...mindMapImageIds(draft)].filter((key) => !imageUrlsRef.current.has(key) && !loadingImageIds.current.has(key)) : [];
@@ -376,8 +379,8 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
   function selectionActions() {
     const removeLabel = node?.kind === "freeText" ? "Text entfernen" : node ? "Karte entfernen" : boundary ? "Umrandung entfernen" : "Zusammenfassung entfernen";
     return <>
-      {node && node.kind !== "freeText" && <CoreTooltip label={`Duplizieren · ${MOD}+D`}><IconButton variant="ghost" icon={Copy} label="Duplizieren" aria-keyshortcuts="Control+D Meta+D" onClick={duplicateSelected}/></CoreTooltip>}
-      <CoreTooltip label={`${removeLabel} · Entf`}><IconButton variant="destructive-quiet" icon={Trash2} label={removeLabel} aria-keyshortcuts="Delete" onClick={() => removeSelected()}/></CoreTooltip>
+      {node && node.kind !== "freeText" && <CoreTooltip label={`Duplizieren (${MOD}+D)`}><IconButton variant="ghost" icon={Copy} label="Duplizieren" aria-keyshortcuts="Control+D Meta+D" onClick={duplicateSelected}/></CoreTooltip>}
+      <CoreTooltip label={`${removeLabel} (Entf)`}><IconButton variant="destructive-quiet" icon={Trash2} label={removeLabel} aria-keyshortcuts="Delete" onClick={() => removeSelected()}/></CoreTooltip>
       {node && <CoreTooltip label="Bearbeitung abschließen"><IconButton icon={Check} label="Bearbeitung abschließen" onClick={() => { setEditing(null); setExpanded(null); setMode("idle"); }}/></CoreTooltip>}
     </>;
   }
@@ -402,8 +405,8 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
         actions={<CoreTooltip label={fullscreen ? "Vollbild beenden" : "Vollbild"}><IconButton variant="ghost" icon={fullscreen ? Minimize2 : Maximize2} label={fullscreen ? "Vollbild beenden" : "Vollbild"} aria-pressed={fullscreen} onClick={() => setFullscreen(!fullscreen)}/></CoreTooltip>}>
         <EditorToolbarContext toolsRef={toolsRef} end={mode === "edit" && selected ? selectionActions() : null} endLabel="Auswahl">
             <div className="core-editor-tool-group" role="group" aria-label="Verlauf">
-              <CoreTooltip label={`Rückgängig · ${MOD}+Z`}><IconButton variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => travel("past")}/></CoreTooltip>
-              <CoreTooltip label={`Wiederholen · ${MOD}+Y`}><IconButton variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => travel("future")}/></CoreTooltip>
+              <CoreTooltip label={`Rückgängig (${MOD}+Z)`}><IconButton variant="ghost" icon={Undo2} label="Rückgängig" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history.past.length} onClick={() => travel("past")}/></CoreTooltip>
+              <CoreTooltip label={`Wiederholen (${MOD}+Y)`}><IconButton variant="ghost" icon={Redo2} label="Wiederholen" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={!history.future.length} onClick={() => travel("future")}/></CoreTooltip>
             </div>
             {mode === "connect" && <>
               <div className="core-editor-tool-group"><CoreSegmentedControl ariaLabel="Verbindungslinien" value={draft.connectionColor} onValueChange={(connectionColor) => update({ ...draft, connectionColor })} options={[{ value: "gray", label: "Graue Linien" }, { value: "node", label: "Kastenfarben" }]}/></div>
@@ -449,12 +452,12 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
           </div>; })}
         </div>
         {!draft.nodes.length && !draft.strokes.length && <div className="core-mindmap-empty" onPointerDown={(e) => e.stopPropagation()}><Network size={22} className="text-core-action" aria-hidden="true"/><p className="core-heading-3 text-core-text">Deine Mindmap</p><ActionButton variant="secondary" icon={Plus} onClick={() => addNode("root")}>Erstes Thema</ActionButton></div>}
-        <div className="core-mindmap-zoom rounded-control border border-core-border bg-core-surface" onPointerDown={(e) => e.stopPropagation()}><CoreTooltip label="Verkleinern · −"><IconButton variant="ghost" icon={Minus} label="Verkleinern" aria-keyshortcuts="-" onClick={() => zoomAt(1 / 1.2)}/></CoreTooltip><span className="core-caption font-semibold tabular-nums text-core-secondary">{Math.round(viewport.zoom * 100)} %</span><CoreTooltip label="Vergrößern · +"><IconButton variant="ghost" icon={Plus} label="Vergrößern" aria-keyshortcuts="+" onClick={() => zoomAt(1.2)}/></CoreTooltip><CoreTooltip label="Alles anzeigen · ⇧+1"><IconButton variant="ghost" icon={Focus} label="Alles anzeigen" aria-keyshortcuts="Shift+1" onClick={() => { setEditing(null); setExpanded(null); fit(); }}/></CoreTooltip></div>
+        <div className="core-mindmap-zoom rounded-control border border-core-border bg-core-surface" onPointerDown={(e) => e.stopPropagation()}><CoreTooltip label="Verkleinern (−)"><IconButton variant="ghost" icon={Minus} label="Verkleinern" aria-keyshortcuts="-" onClick={() => zoomAt(1 / 1.2)}/></CoreTooltip><span className="core-caption font-semibold tabular-nums text-core-secondary">{Math.round(viewport.zoom * 100)} %</span><CoreTooltip label="Vergrößern (+)"><IconButton variant="ghost" icon={Plus} label="Vergrößern" aria-keyshortcuts="+" onClick={() => zoomAt(1.2)}/></CoreTooltip><CoreTooltip label="Alles anzeigen (⇧+1)"><IconButton variant="ghost" icon={Focus} label="Alles anzeigen" aria-keyshortcuts="Shift+1" onClick={() => { setEditing(null); setExpanded(null); fit(); }}/></CoreTooltip></div>
       </div>
       {notice && <p className="sr-only" role="status">{notice}</p>}
     </div>
     <ActionDialog open={confirmClear} destructive title="Fläche leeren?" description="Alle Karten, Verbindungen, Klammern, Umrandungen, Zeichnungen und Bilder werden entfernt. Rückgängig stellt sie wieder her." confirmLabel="Fläche leeren" cancelLabel="Abbrechen" onCancel={() => setConfirmClear(false)} restoreFocus={() => canvasRef.current?.focus()} onConfirm={() => { setConfirmClear(false); setSelection({ kind: "node", ids: [] }); setEditing(null); setExpanded(null); update(clearMindMap(draftRef.current!)); }}/>
-    <ActionDialog open={shortcutsOpen} title="Tastenkürzel" cancelLabel="Schließen" onCancel={() => setShortcutsOpen(false)} restoreFocus={() => canvasRef.current?.focus()} description={<div className="grid gap-4">{SHORTCUTS.map(([group, rows]) => <section key={group} className="grid gap-2"><h3 className="core-heading-3">{group}</h3><dl className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-4 gap-y-1">{rows.map(([keys, action]) => <React.Fragment key={keys}><dt className="core-body font-semibold">{keys}</dt><dd className="core-body text-core-muted">{action}</dd></React.Fragment>)}</dl></section>)}</div>}/>
+    <ShortcutsDialog open={shortcutsOpen} groups={SHORTCUTS} onClose={() => setShortcutsOpen(false)} restoreFocus={() => canvasRef.current?.focus()}/>
     <ActionDialog open={Boolean(replaceRequest)} title="Mindmap neu erstellen?" description={`Die aus „${replaceRequest?.summary.title ?? ""}“ erstellten Karten wurden bearbeitet. Überschreiben ersetzt ${replaceRequest?.cards ?? 0} Karten samt deinen Änderungen daran.`} confirmLabel="Überschreiben" discardLabel="Daneben neu anlegen" cancelLabel="Abbrechen" onCancel={() => setReplaceRequest(null)} onDiscard={() => { const request = replaceRequest; setReplaceRequest(null); if (request) buildFromSummary(request.summary, "beside"); }} onConfirm={() => { const request = replaceRequest; setReplaceRequest(null); if (request) buildFromSummary(request.summary, "replace"); }}/>
   </section>;
 }

@@ -684,11 +684,6 @@ video {
     transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), width 120ms cubic-bezier(0.22, 1, 0.36, 1), height 120ms ease;
   }
 
-  .core-mobile-bottom-navigation[data-sliding="true"] button[aria-current="page"] {
-    background: transparent;
-    box-shadow: none;
-  }
-
   .core-segmented-control[data-sliding="true"] .core-segmented-control-option[aria-pressed="true"] {
     background: transparent;
     box-shadow: none;
@@ -832,24 +827,6 @@ video {
   .core-deck-summary-row[data-deck-depth="3"] { background-color: var(--core-group-depth-3); }
   .core-deck-summary-row[data-deck-depth="4"] { background-color: var(--core-group-depth-4); }
   .core-deck-summary-row[data-deck-depth="5"] { background-color: var(--core-group-depth-5); }
-
-  .core-deck-summary-row[data-drop-state="valid"] {
-    border-color: var(--core-action-primary);
-    background-color: var(--core-action-soft);
-    box-shadow: inset 0 0 0 var(--core-border-width-strong) var(--core-action-primary);
-  }
-
-  .core-deck-summary-row[data-drag-state="active"] {
-    z-index: 20;
-    opacity: 0.96;
-    transform: translateY(-2px) scaleY(1.03);
-    box-shadow: var(--core-shadow-raised);
-  }
-
-  .core-deck-summary-row[data-drop-state="invalid"] {
-    border-color: var(--core-danger);
-    box-shadow: 0 0 0 var(--core-border-width-strong) var(--core-danger);
-  }
 
   .core-tooltip {
     position: fixed;
@@ -1441,7 +1418,7 @@ video {
       max-width: 100%;
     }
 
-    .core-page-header-with-action h2 {
+    .core-page-title {
       font-size: var(--core-type-metric);
       line-height: var(--core-leading-metric);
     }
@@ -1710,9 +1687,6 @@ video {
 .top-\[calc\(var\(--shell-offset\2c 4\.5rem\)\+0\.5rem\)\] {
   top: calc(var(--shell-offset,4.5rem) + 0.5rem);
 }
-.top-\[var\(--shell-sticky-top\)\] {
-  top: var(--shell-sticky-top);
-}
 .top-full {
   top: 100%;
 }
@@ -1748,9 +1722,6 @@ video {
 }
 .z-\[70\] {
   z-index: 70;
-}
-.z-\[75\] {
-  z-index: 75;
 }
 .z-\[80\] {
   z-index: 80;
@@ -1833,6 +1804,9 @@ video {
 }
 .-mr-\[calc\(1rem-var\(--core-dialog-corner-inset\)\)\] {
   margin-right: calc(calc(1rem - var(--core-dialog-corner-inset)) * -1);
+}
+.-mt-1 {
+  margin-top: -0.25rem;
 }
 .-mt-2 {
   margin-top: -0.5rem;
@@ -1926,9 +1900,6 @@ video {
 }
 .mt-\[0\.2em\] {
   margin-top: 0.2em;
-}
-.mt-\[calc\(\(var\(--core-button-height\)-1\.125rem\)\/2\)\] {
-  margin-top: calc((var(--core-button-height) - 1.125rem) / 2);
 }
 .mt-px {
   margin-top: 1px;
@@ -2049,9 +2020,6 @@ video {
 }
 .h-1\.5 {
   height: 0.375rem;
-}
-.h-11 {
-  height: 2.75rem;
 }
 .h-2 {
   height: 0.5rem;
@@ -2221,9 +2189,6 @@ video {
 .min-h-\[27rem\] {
   min-height: 27rem;
 }
-.min-h-\[3\.25rem\] {
-  min-height: 3.25rem;
-}
 .min-h-\[37rem\] {
   min-height: 37rem;
 }
@@ -2303,9 +2268,6 @@ video {
 .w-5 {
   width: 1.25rem;
 }
-.w-72 {
-  width: 18rem;
-}
 .w-8 {
   width: 2rem;
 }
@@ -2315,26 +2277,17 @@ video {
 .w-\[calc\(100\%\+1rem\)\] {
   width: calc(100% + 1rem);
 }
-.w-\[calc\(100dvw-2rem\)\] {
-  width: calc(100dvw - 2rem);
-}
 .w-\[max\(var\(--radix-popover-trigger-width\)\2c 24rem\)\] {
   width: max(var(--radix-popover-trigger-width), 24rem);
 }
 .w-\[min\(17rem\2c calc\(100vw-1\.5rem\)\)\] {
   width: min(17rem, calc(100vw - 1.5rem));
 }
-.w-\[min\(24rem\2c calc\(100vw-2rem\)\)\] {
-  width: min(24rem, calc(100vw - 2rem));
-}
 .w-\[min\(42rem\2c calc\(100dvw-2rem\)\)\] {
   width: min(42rem, calc(100dvw - 2rem));
 }
 .w-auto {
   width: auto;
-}
-.w-button {
-  width: var(--core-button-height);
 }
 .w-control {
   width: var(--core-control-height);
@@ -2392,14 +2345,8 @@ video {
 .max-w-3xl {
   max-width: 48rem;
 }
-.max-w-48 {
-  max-width: 12rem;
-}
 .max-w-4xl {
   max-width: 56rem;
-}
-.max-w-5xl {
-  max-width: 64rem;
 }
 .max-w-7xl {
   max-width: 80rem;
@@ -2415,9 +2362,6 @@ video {
 }
 .max-w-\[28rem\] {
   max-width: 28rem;
-}
-.max-w-\[34rem\] {
-  max-width: 34rem;
 }
 .max-w-\[40\%\] {
   max-width: 40%;
@@ -2436,6 +2380,9 @@ video {
 }
 .max-w-\[calc\(100vw-2rem\)\] {
   max-width: calc(100vw - 2rem);
+}
+.max-w-\[min\(18rem\2c calc\(100vw-1\.5rem\)\)\] {
+  max-width: min(18rem, calc(100vw - 1.5rem));
 }
 .max-w-\[min\(20rem\2c calc\(100vw-1\.5rem\)\)\] {
   max-width: min(20rem, calc(100vw - 1.5rem));
@@ -2470,11 +2417,17 @@ video {
 .flex-\[2\] {
   flex: 2;
 }
+.flex-none {
+  flex: none;
+}
 .shrink {
   flex-shrink: 1;
 }
 .shrink-0 {
   flex-shrink: 0;
+}
+.grow {
+  flex-grow: 1;
 }
 .basis-20 {
   flex-basis: 5rem;
@@ -2664,9 +2617,6 @@ video {
 .grid-cols-\[minmax\(0\2c 1fr\)_auto_auto\] {
   grid-template-columns: minmax(0,1fr) auto auto;
 }
-.grid-cols-\[minmax\(0\2c 1fr\)_auto_minmax\(0\2c 1fr\)\] {
-  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
-}
 .grid-rows-\[auto_minmax\(0\2c 1fr\)\] {
   grid-template-rows: auto minmax(0,1fr);
 }
@@ -2726,9 +2676,6 @@ video {
 }
 .justify-items-center {
   justify-items: center;
-}
-.gap-0 {
-  gap: 0px;
 }
 .gap-0\.5 {
   gap: 0.125rem;
@@ -2981,9 +2928,6 @@ video {
 .bg-\[var\(--core-backdrop\)\] {
   background-color: var(--core-backdrop);
 }
-.bg-\[var\(--core-selection-track\)\] {
-  background-color: var(--core-selection-track);
-}
 .bg-core-accent-soft {
   background-color: var(--core-accent-surface);
 }
@@ -3050,9 +2994,6 @@ video {
 .p-3 {
   padding: 0.75rem;
 }
-.p-3\.5 {
-  padding: 0.875rem;
-}
 .p-4 {
   padding: 1rem;
 }
@@ -3064,9 +3005,6 @@ video {
 }
 .p-7 {
   padding: 1.75rem;
-}
-.p-\[3px\] {
-  padding: 3px;
 }
 .\!py-1 {
   padding-top: 0.25rem !important;
@@ -3163,9 +3101,6 @@ video {
 .\!pl-10 {
   padding-left: 2.5rem !important;
 }
-.\!pr-12 {
-  padding-right: 3rem !important;
-}
 .pb-1 {
   padding-bottom: 0.25rem;
 }
@@ -3180,6 +3115,9 @@ video {
 }
 .pb-2\.5 {
   padding-bottom: 0.625rem;
+}
+.pb-24 {
+  padding-bottom: 6rem;
 }
 .pb-28 {
   padding-bottom: 7rem;
@@ -3207,9 +3145,6 @@ video {
 }
 .pl-1 {
   padding-left: 0.25rem;
-}
-.pl-1\.5 {
-  padding-left: 0.375rem;
 }
 .pl-2 {
   padding-left: 0.5rem;
@@ -3255,9 +3190,6 @@ video {
 }
 .pr-14 {
   padding-right: 3.5rem;
-}
-.pr-3 {
-  padding-right: 0.75rem;
 }
 .pr-4 {
   padding-right: 1rem;
@@ -3340,9 +3272,6 @@ video {
   --tw-numeric-spacing: tabular-nums;
   font-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction);
 }
-.leading-4 {
-  line-height: 1rem;
-}
 .leading-5 {
   line-height: 1.25rem;
 }
@@ -3412,9 +3341,6 @@ video {
 .opacity-35 {
   opacity: 0.35;
 }
-.opacity-40 {
-  opacity: 0.4;
-}
 .opacity-60 {
   opacity: 0.6;
 }
@@ -3429,11 +3355,6 @@ video {
 .shadow-floating {
   --tw-shadow: var(--core-shadow-floating);
   --tw-shadow-colored: var(--core-shadow-floating);
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-}
-.shadow-indicator {
-  --tw-shadow: var(--core-selection-indicator-shadow);
-  --tw-shadow-colored: var(--core-selection-indicator-shadow);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 .shadow-raised {
@@ -3626,7 +3547,7 @@ video {
   --core-exam-on-color: #ffffff;
   --core-brand-primary: #003049;
   --core-brand-secondary: #c1dae7;
-  --core-brand-accent: #b95e00;
+  --core-brand-accent: #ef7d00;
   --core-brand-surface: #fcf1d7;
   --core-brand-fog: #dce3e7;
   --core-brand-ink: #1b2d3b;
@@ -3660,6 +3581,8 @@ video {
   --core-settings-save-border: var(--core-brand-secondary);
   --core-accent: var(--core-brand-accent);
   --core-accent-surface: #f7f0eb;
+  /* The accent and --core-warning look alike; categories next to each other use this darker orange instead. */
+  --core-accent-deep: #b95e00;
   --core-info: #2c7da0;
   --core-success: #079455;
   --core-warning: #dc8a06;
@@ -3720,7 +3643,7 @@ video {
   color-scheme: dark;
   --core-brand-primary: #4f93c4;
   --core-brand-secondary: #2b4a5e;
-  --core-brand-accent: #d07d41;
+  --core-brand-accent: #f5893a;
   --core-brand-surface: #4a3e25;
   --core-brand-fog: #2a333d;
   --core-brand-ink: #dbe4ea;
@@ -3750,6 +3673,7 @@ video {
   --core-settings-save-border: var(--core-brand-secondary);
   --core-accent: var(--core-brand-accent);
   --core-accent-surface: #382518;
+  --core-accent-deep: #d07d41;
   --core-info: #7ab8e3;
   --core-success: #3cc27a;
   --core-warning: #eaa23a;
@@ -3837,16 +3761,55 @@ body {
   color: var(--core-text-on-accent);
 }
 
-input[type="email"]:-webkit-autofill {
+/* The browser paints autofilled fields with its own background and text colour; the inset shadow covers that. */
+:is(input, textarea, select):-webkit-autofill {
+  -webkit-text-fill-color: var(--core-text);
+  caret-color: var(--core-text);
+  box-shadow: inset 0 0 0 1000px var(--core-surface);
+}
+:is(input, textarea, select):autofill {
   -webkit-text-fill-color: var(--core-text);
   caret-color: var(--core-text);
   box-shadow: inset 0 0 0 1000px var(--core-surface);
 }
 
-input[type="email"]:autofill {
-  -webkit-text-fill-color: var(--core-text);
-  caret-color: var(--core-text);
-  box-shadow: inset 0 0 0 1000px var(--core-surface);
+:is(input, textarea, select):-webkit-autofill:focus-visible {
+  box-shadow: inset 0 0 0 1000px var(--core-surface), var(--core-shadow-selection);
+}
+
+:is(input, textarea, select):autofill:focus-visible {
+  box-shadow: inset 0 0 0 1000px var(--core-surface), var(--core-shadow-selection);
+}
+
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+input[type="number"] {
+  -webkit-appearance: textfield;
+     -moz-appearance: textfield;
+          appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+:where(a, button, summary, label, input, select, textarea, [role="button"], [tabindex]) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A long press on a drag handle starts the drag, not the iOS link and image menu. */
+:where([data-deck-row], .dashboard-widget-grip, [data-week-task], [data-drag-handle]) {
+  -webkit-touch-callout: none;
+}
+
+/* Pull-to-refresh and the rubber band would reload or shift the page while a drag or a study session holds it. */
+:root:has(.core-study-mode, .core-mindmap-panel, .core-drag-chip) {
+  overscroll-behavior-y: none;
 }
 
 ::-moz-placeholder {
@@ -3879,6 +3842,10 @@ summary {
   outline-offset: 3px;
 }
 
+:where([data-focus-ring="off"]) :where(a, button, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -3887,21 +3854,6 @@ summary {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-}
-
-@media (max-width: 26.8125rem) {
-  .core-mobile-header .core-shell-bar:has([data-navigation-utility="sync"], [data-pomodoro-pill]) [data-navigation-brand] > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .core-mobile-header .core-shell-bar:has([data-navigation-utility="sync"], [data-pomodoro-pill]) [data-navigation-utilities="true"] {
-    gap: 0;
   }
 }
 
@@ -4314,7 +4266,7 @@ svg.lucide {
     grid-column: 1;
     grid-row: 2;
     justify-self: start;
-    gap: 0 0.25rem;
+    gap: 0 0.75rem;
     width: auto;
     font-size: var(--core-type-caption);
     line-height: var(--core-leading-caption);
@@ -4326,11 +4278,6 @@ svg.lucide {
     align-items: baseline;
     gap: 0.25rem;
     min-width: 0;
-  }
-
-  .core-deck-tree-group [data-deck-study-row="true"] .core-deck-summary-count + .core-deck-summary-count::before {
-    content: "·" / "";
-    color: var(--core-text-muted);
   }
 
   .core-deck-tree-group [data-deck-study-row="true"] .core-deck-summary-count > dt {
@@ -4801,14 +4748,6 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   animation-play-state: paused;
 }
 
-@media (min-width: 640px) {
-  body:has([aria-modal="true"]) .core-toast {
-    right: auto;
-    left: 50%;
-    translate: -50% 0;
-  }
-}
-
 .core-toast[data-swiping] {
   cursor: grabbing;
   transition: none;
@@ -4853,8 +4792,11 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   border-color: color-mix(in srgb, var(--core-action-primary) 45%, var(--core-border));
 }
 
-.core-file-drop[data-drop-state="dragging"] {
-  border-color: var(--core-action-primary);
+.core-file-drop[data-drop-state="dragging"],
+.rich-text-field[data-drop-state="dragging"] {
+  outline: var(--core-border-width-strong) dashed var(--core-action-primary);
+  outline-offset: calc(-1 * var(--core-border-width-strong));
+  border-color: transparent;
   background: var(--core-action-soft);
 }
 
@@ -4862,6 +4804,117 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   cursor: not-allowed;
   border-color: var(--core-border);
   opacity: 0.7;
+}
+
+.core-drag-chip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  max-width: min(20rem, calc(100vw - 1rem));
+  padding: 0.5rem 0.875rem 0.5rem 0.625rem;
+  border: var(--core-border-width) solid var(--core-border-interactive);
+  border-radius: var(--core-radius-control);
+  background: var(--core-surface-raised);
+  color: var(--core-text);
+  box-shadow: var(--core-shadow-raised);
+  pointer-events: none;
+  transform: translate(-1.375rem, -1.25rem) rotate(-1.5deg);
+}
+
+.core-drag-chip[data-settling] {
+  opacity: 0;
+  transform: translate(-1.375rem, -1.25rem) scale(0.96);
+  transition: translate 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-in;
+}
+
+.core-drag-chip[data-invalid] { border-color: var(--core-danger); }
+.core-drag-chip > svg { flex: none; color: var(--core-text-muted); }
+.core-drag-chip-text { display: grid; min-width: 0; }
+.core-drag-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.core-drag-chip-status { color: var(--core-text-muted); }
+.core-drag-chip[data-invalid] .core-drag-chip-status { color: var(--core-danger-text); }
+.core-drag-chip-dot { flex: none; width: 0.625rem; height: 0.625rem; border-radius: var(--core-radius-round); }
+
+:is(.core-deck-summary-row, .dashboard-widget, [data-topic-id], [data-week-task])[data-drag-state="active"] { opacity: 0.4; }
+
+:is(.core-deck-summary-row, .dashboard-widget, [data-deck-top-drop-zone])[data-drop-state] {
+  border-radius: var(--core-radius-control);
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+:is(.core-deck-folder-card, .core-deck-subfolder-card, .dashboard-widget)[data-drop-state] { border-radius: var(--core-radius-panel); }
+
+/* The row's full-size activation button would paint its square hover fill over the rounded drop marking. */
+.core-deck-summary-row[data-drop-state] > [data-deck-row-activation] { background-color: transparent; }
+
+:is(.core-deck-summary-row, .dashboard-widget, [data-deck-top-drop-zone])[data-drop-state="valid"] {
+  border-color: transparent;
+  background-color: var(--core-action-soft);
+  box-shadow: 0 0 0 var(--core-border-width-strong) var(--core-action-primary);
+}
+
+:is(.core-deck-summary-row, [data-deck-top-drop-zone])[data-drop-state="invalid"] {
+  border-color: transparent;
+  background-color: var(--core-danger-surface);
+  box-shadow: 0 0 0 var(--core-border-width-strong) var(--core-danger);
+}
+
+/* The block keeps its exam colour, so the ring stands off it by a surface gap. */
+[data-week-block][data-drop-state="valid"] { box-shadow: 0 0 0 var(--core-border-width-strong) var(--core-surface), 0 0 0 calc(2 * var(--core-border-width-strong)) var(--core-action-primary); }
+
+.core-image-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: grid;
+  place-items: center;
+  padding: var(--core-space-xl);
+  background: rgba(0, 0, 0, 0.86);
+  touch-action: pinch-zoom;
+}
+
+.core-image-zoom-image {
+  max-width: 100%;
+  max-height: calc(100dvh - 2 * var(--core-space-xl));
+  -o-object-fit: contain;
+     object-fit: contain;
+}
+
+.core-image-zoom .core-image-zoom-close {
+  position: absolute;
+  top: var(--core-space-sm);
+  right: var(--core-space-sm);
+  color: #ffffff;
+}
+
+/* The drop lands on the page below, so the overlay lets the pointer through. */
+.core-app-file-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: var(--core-space-lg);
+  pointer-events: none;
+  background: var(--core-backdrop);
+}
+
+.core-app-file-drop-panel {
+  display: grid;
+  justify-items: center;
+  gap: var(--core-space-sm);
+  width: min(100%, 28rem);
+  padding: var(--core-space-xl) var(--core-space-lg);
+  border: 2px dashed var(--core-action-primary);
+  border-radius: var(--core-radius-panel);
+  background: var(--core-surface-raised);
+  color: var(--core-text);
+  text-align: center;
+  box-shadow: var(--core-shadow-raised);
 }
 
 /* The layout takes only the text line; an invisible margin keeps the touch height around it. */
@@ -5056,9 +5109,11 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   opacity: 0.42;
 }
 
+/* Pages scale to the width; a scrollbar that came and went with their height would rescale them without end. */
 .core-pdf-scroll {
   height: 37rem;
   overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--core-surface-muted);
   scroll-behavior: smooth;
 }
@@ -5134,6 +5189,17 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   display: contents;
 }
 
+.core-pdf-text-layer .core-pdf-match {
+  border-radius: calc(var(--core-radius-marker) / 3);
+  background: color-mix(in srgb, var(--core-warning) 38%, transparent);
+  color: transparent;
+}
+
+.core-pdf-text-layer .core-pdf-match[data-current="true"] {
+  background: color-mix(in srgb, var(--core-warning) 72%, transparent);
+  outline: 2px solid var(--core-warning);
+}
+
 .core-pdf-text-layer ::-moz-selection {
   background: var(--core-selection);
   color: transparent;
@@ -5200,16 +5266,34 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--core-text) 30%, transparent), 0 0 0 2px var(--core-surface), 0 0 0 3px var(--core-border);
 }
 
-.core-color-swatch-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  justify-items: center;
+/* Wheel, line and dots keep one 14 px gap to each other and to the popover edge; the dot rows span exactly the wheel's width. */
+.core-color-picker-popover {
+  --core-color-swatch-step: 2.125rem;
+  padding: 0.875rem 0.875rem 0.4375rem;
 }
 
-/* Seven columns fit the picker only below the shared minimum button width. */
+.core-color-picker-wheel {
+  width: calc(var(--core-color-swatch-columns) * var(--core-color-swatch-step) - 0.875rem);
+}
+
+.core-color-swatch-section {
+  margin-top: 0.875rem;
+  border-top: var(--core-border-width) solid var(--core-border);
+  padding-top: 0.4375rem;
+}
+
+.core-color-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--core-color-swatch-columns), var(--core-color-swatch-step));
+  grid-auto-rows: var(--core-color-swatch-step);
+  margin-inline: calc((1.25rem - var(--core-color-swatch-step)) / 2);
+}
+
+/* Cells are smaller than the shared button; neighbouring buttons only share their hover margin. */
 .core-color-swatch-grid > .core-color-swatch {
   width: 100%;
   min-width: 0;
+  margin-block: calc((var(--core-color-swatch-step) - var(--core-button-height)) / 2);
 }
 
 .core-rich-text-tool {
@@ -5495,33 +5579,6 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
     padding: 0.25rem;
   }
 
-  .core-mobile-header .core-shell-frame {
-    --shell-gutter: 0.25rem;
-  }
-
-  .core-mobile-header .core-shell-bar {
-    gap: 0.125rem;
-  }
-
-  .core-mobile-brand {
-    font-size: 0;
-  }
-
-  .core-mobile-brand::first-letter {
-    font-size: var(--core-type-body-large);
-  }
-
-  .core-mobile-header [data-navigation-utilities="true"] {
-    gap: 0;
-  }
-
-  .core-mobile-bottom-navigation {
-    width: calc(100dvw - 0.5rem);
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-    padding-inline: 0.125rem;
-  }
-
   .core-auth-panel {
     padding: 0.5rem;
   }
@@ -5704,7 +5761,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .core-card-editor-frame .core-dialog-frame-body {
@@ -6289,8 +6346,14 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-side-panel[data-open] { transform: none; visibility: visible; transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
   .core-study-side-grip { flex: none; width: 2.5rem; height: 0.25rem; margin: 0.5rem auto 0; border-radius: var(--core-radius-round); background: var(--core-border); }
   .core-study-side-resize { display: none; }
-  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
+  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
 }
+
+.core-study-side-heading { display: none; }
+.core-study-side-heading:not(:empty) { display: block; min-width: 0; flex: 1 1 0; }
+.core-study-side-head:has(.core-study-side-heading:not(:empty)) .core-study-side-head-title[aria-hidden] { display: none; }
+.core-study-side-head:has(.core-study-side-heading:not(:empty)) h2.core-study-side-head-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.core-study-side-content { container-type: size; }
 
 @media (min-width: 64rem) {
   .core-study-mode[data-study-side] {
@@ -6305,7 +6368,9 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
   .core-study-mode[data-study-side] .core-study-ai-entry { right: calc(var(--core-study-side-width, 0px) + 2rem); }
 
-  .core-study-side-grip, .core-study-side-sheet-head { display: none; }
+  .core-study-side-grip, .core-study-side-head-title[aria-hidden] { display: none; }
+  .core-study-side-head { padding: 2rem var(--core-space-xl) 0; border-bottom: 0; }
+  .core-study-side-head-title { flex: 1 1 0; text-align: left; }
 
   .core-study-side-panel {
     position: fixed;
@@ -6328,8 +6393,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
     transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* The top inset equals the session's, so the panel head and the study header share one line. */
-  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; padding: 2rem var(--core-space-xl) var(--core-space-xl); }
+  .core-study-side-content { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; overflow-y: auto; padding: 0.5rem var(--core-space-xl) var(--core-space-xl); }
 
   .core-study-side-resize {
     position: absolute;
@@ -6452,7 +6516,9 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 .core-dashboard-name {
   display: block;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .core-statistics-overview {
@@ -6485,7 +6551,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 .core-statistics-poster[data-tone="lead"] { --poster-bg: var(--core-brand-primary); --poster-fg: var(--core-text-on-accent); --poster-max: 5rem; }
 .core-statistics-poster[data-tone="soft"] { --poster-bg: var(--core-brand-secondary); --poster-fg: var(--core-brand-ink); }
-.core-statistics-poster[data-tone="streak"] { --poster-bg: var(--core-accent); --poster-fg: #fff; }
+.core-statistics-poster[data-tone="streak"] { --poster-bg: var(--core-accent); --poster-fg: #111827; }
 [data-core-theme="dark"] .core-statistics-poster[data-tone="streak"] { --poster-bg: color-mix(in srgb, var(--core-accent) 82%, #000); }
 
 .core-statistics-poster-label {
@@ -6719,8 +6785,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-quiz-question > [role="group"] { grid-column: 1 / -1; }
 .core-quiz-question .core-mcq-option .core-body { font: var(--core-weight-control) var(--core-type-body-large)/var(--core-leading-body-large) var(--core-font-sans); }
 .core-quiz-bar { position: sticky; bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: var(--core-space-md); min-width: 0; padding: var(--core-space-sm) var(--core-space-sm) var(--core-space-sm) var(--core-space-md); border-radius: var(--core-radius-panel); }
-/* Below 80rem the bottom navigation of the app floats over the content. */
-@media (max-width: 79.9375rem) {
+/* Below 48rem the bottom navigation of the app lies over the content. */
+@media (max-width: 47.9375rem) {
   body:has(.core-mobile-bottom-navigation) .core-quiz-bar { bottom: calc(env(safe-area-inset-bottom) + 5.5rem); }
 }
 .core-quiz-score { display: flex; align-items: center; gap: var(--core-space-xl); min-width: 0; }
@@ -6910,7 +6976,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 /* The side panel is the sheet: the page fills it without a frame of its own. */
 .core-summary-document-editor[data-compact] .core-summary-tools::before { background: var(--core-surface); }
 .core-summary-document-editor[data-compact] .core-summary-sheet { width: 100%; border: 0; border-radius: initial; background: transparent; }
-.core-summary-document-editor[data-compact] .core-summary-sheet .rich-text-field { min-height: calc(100dvh - 8.25rem); padding: 0; border-radius: initial; }
+.core-summary-document-editor[data-compact] .core-summary-sheet .rich-text-field { min-height: calc(100cqh - 5rem); padding: 0; border-radius: initial; }
 .core-summary-drawing-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .core-summary-drawing-layer:not([data-tool="text"]) { pointer-events: auto; touch-action: none; cursor: crosshair; }
 .core-summary-drawing-layer[data-tool="eraser"] { cursor: cell; }
@@ -6988,6 +7054,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .exam-page-deck { display: flex; align-items: center; gap: 0.5rem; min-width: 0; color: var(--core-text); font-weight: 600; overflow-wrap: anywhere; }
 .exam-setup-sheet > .exam-setup-poster { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title facts" "days facts"; align-items: end; gap: 0.5rem 2.5rem; padding: 1.5rem; border-radius: var(--core-radius-panel) var(--core-radius-panel) 0 0; }
 .exam-setup-sheet > div > fieldset { border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
+.exam-setup-poster[data-neutral] { --bg: color-mix(in srgb, var(--core-text) 18%, var(--core-surface)); --fg: var(--core-text); }
 .exam-setup-poster-title { grid-area: title; align-self: start; display: grid; gap: 0.125rem; min-width: 0; }
 .exam-setup-poster-title .exam-poster-date { margin-left: 0; opacity: 0.78; }
 .exam-setup-poster-days { grid-area: days; display: grid; gap: 0.25rem; margin: 0; padding-top: 1rem; }
@@ -7001,11 +7068,17 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .exam-calendar-head :focus-visible { outline-color: var(--core-text-on-accent) !important; }
 .exam-calendar-head .core-exam-filter[aria-pressed="false"] .core-tag { --core-tag-text: color-mix(in srgb, var(--core-text-on-accent) 78%, transparent); box-shadow: inset 0 0 0 var(--core-border-width) color-mix(in srgb, var(--core-text-on-accent) 45%, transparent); }
 @media (min-width: 640px) { .exam-calendar-head { margin: -1.25rem -1.25rem 0; padding: 0.875rem 1.25rem; } }
-.dashboard-poster.exam-today-head { padding: 1.25rem 1.5rem; border-radius: initial; }
-.exam-today-head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-top: 1.5rem; }
-.exam-today-count { display: flex; align-items: flex-end; gap: 0.625rem; margin: 0; font: 650 1.25rem/1.1 var(--core-font-sans); }
-.exam-today-count-number { font: 750 4.5rem/0.78 var(--core-font-sans); letter-spacing: -0.05em; }
-.exam-today-head .exam-today-start { flex: 1 1 16rem; max-width: 24rem; margin-top: 0; }
+.dashboard-poster.exam-today-head { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "count" "start"; align-items: center; gap: 0.5rem 1.5rem; padding: 1rem 1.25rem; border-radius: initial; }
+.exam-today-head > h2 { grid-area: title; min-width: 0; }
+.exam-today-count { grid-area: count; display: flex; align-items: baseline; gap: 0.5rem; margin: 0; font: 650 1.125rem/1.2 var(--core-font-sans); white-space: nowrap; }
+.exam-today-count-number { font: 750 2.75rem/0.9 var(--core-font-sans); letter-spacing: -0.05em; }
+.exam-today-head .exam-today-start { grid-area: start; margin-top: 0; }
+@container (min-width: 30rem) {
+  .dashboard-poster.exam-today-head { grid-template-columns: auto minmax(14rem, 20rem); grid-template-areas: "title title" "count start"; justify-content: space-between; }
+}
+@container (min-width: 52rem) {
+  .dashboard-poster.exam-today-head { grid-template-columns: minmax(0, 1fr) auto minmax(14rem, 20rem); grid-template-areas: "title count start"; justify-content: normal; padding-block: 0.75rem; }
+}
 @media (max-width: 999px) {
   .exam-poster-grid { grid-template-columns: minmax(0, 1fr); }
   .dashboard-poster.exam-poster { min-height: 11rem; }
@@ -7030,10 +7103,9 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .exam-setup-sheet > .exam-setup-poster { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title days" "facts facts"; gap: 0.75rem 1rem; padding: 1.25rem; }
   .exam-setup-poster-days { justify-items: end; padding-top: 0; text-align: right; }
   .exam-setup-poster-number { font-size: 3.5rem; }
-  .dashboard-poster.exam-today-head { padding: 1.25rem; }
 }
 .exam-plan-actions { bottom: calc(env(safe-area-inset-bottom) + 6rem); }
-@media (min-width: 1280px) { .exam-plan-actions { bottom: 0; } }
+@media (min-width: 768px) { .exam-plan-actions { bottom: 0; } }
 .exam-calendar-layout { container-type: inline-size; }
 .exam-topic-panel { container-type: inline-size; container-name: exam-topics; }
 @container exam-topics (min-width: 40rem) {
@@ -7065,7 +7137,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 }
 .core-ai-source-formats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: var(--core-space-sm);
 }
 .core-ai-source-format {
@@ -7105,7 +7177,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 /* The list scrolls in the panel padding; the end padding keeps the focus ring of the row actions visible. */
 .dashboard-pins-list { flex: 1 1 auto; min-height: 0; margin-top: var(--core-space-sm); margin-inline-end: calc(-0.375rem - var(--core-scrollbar-size)); padding-inline-end: 0.375rem; overflow-y: auto; scrollbar-gutter: stable; }
 .dashboard-pin { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--core-space-md); min-width: 0; border-bottom: var(--core-border-width) solid var(--core-border); padding-block: var(--core-space-md); }
-.dashboard-pin-name { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* One line per deck keeps five rows inside the tile; the row's tooltip names the full path. */
+.dashboard-pin-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-pin-meta { display: flex; flex-wrap: wrap; gap: 0.125rem var(--core-space-md); margin-top: 0.125rem; }
 .dashboard-pin-count { display: inline-flex; align-items: baseline; gap: 0.25rem; color: var(--core-deck-count-color); }
 .dashboard-pin-count > dt { order: 1; font-weight: 700; }
@@ -7155,10 +7228,11 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-learning[data-status="waiting"] .dashboard-poster-subtitle { max-width: 9em; }
 /* Status colours stay recognisable but are mixed toward the text colour until they read on the surface. */
 .dashboard-learning { container-type: inline-size; --count-new: color-mix(in srgb, var(--core-learning-status-new) 80%, var(--fg)); --count-in-progress: var(--core-learning-status-in-progress); --count-due: color-mix(in srgb, var(--core-learning-status-due) 25%, var(--fg)); }
-[data-core-theme="dark"] .dashboard-learning { --count-new: color-mix(in srgb, var(--core-learning-status-new) 30%, var(--fg)); --count-in-progress: color-mix(in srgb, var(--core-learning-status-in-progress) 25%, var(--fg)); --count-due: color-mix(in srgb, var(--core-learning-status-due) 20%, var(--fg)); }
+/* The light dark-mode poster leaves little room for contrast: three dark tones of different hue, each about 3:1 against it. */
+[data-core-theme="dark"] .dashboard-learning { --count-new: color-mix(in srgb, var(--core-learning-status-new) 40%, var(--fg)); --count-in-progress: color-mix(in srgb, var(--core-learning-status-in-progress) 30%, var(--fg)); --count-due: var(--fg); }
 .dashboard-learning-scale { display: grid; flex: none; -moz-column-gap: 0.25rem; column-gap: 0.25rem; margin: 1.25rem 0 0; }
 .dashboard-learning-scale > div { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.375rem; align-items: baseline; min-width: 0; white-space: nowrap; }
-.dashboard-learning-scale > div::before { content: ""; grid-column: 1 / -1; height: 0.75rem; background: color-mix(in srgb, var(--fg) var(--shade), transparent); }
+.dashboard-learning-scale > div::before { content: ""; grid-column: 1 / -1; height: 0.75rem; background: var(--count); }
 .dashboard-learning-scale > div:first-child::before { border-start-start-radius: var(--core-radius-round); border-end-start-radius: var(--core-radius-round); }
 .dashboard-learning-scale > div:last-child::before { border-start-end-radius: var(--core-radius-round); border-end-end-radius: var(--core-radius-round); }
 .dashboard-learning-scale [data-daily-learning-metric="new"] { --shade: 34%; --count: var(--count-new); }
@@ -7167,6 +7241,16 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-learning-scale dd { grid-row: 2; grid-column: 1; margin: 0; color: var(--count); font: 750 1.375rem/1.375rem var(--core-font-sans); letter-spacing: -0.02em; }
 .dashboard-learning-scale dt { grid-row: 2; grid-column: 2; padding-right: 0.625rem; color: color-mix(in srgb, var(--fg) 78%, transparent); font: 600 0.9375rem/1.375rem var(--core-font-sans); }
 .dashboard-learning-scale > div:last-child dt { padding-right: 0; }
+/* An own tile colour may clash with the status colours: numbers take the text colour, bars its 34/62/100 % shades. */
+.dashboard-widget[data-custom-color] .dashboard-poster { --bg: var(--dashboard-widget-bg); --fg: var(--dashboard-widget-fg); }
+.dashboard-widget[data-custom-color] .dashboard-learning { --count-new: var(--fg); --count-in-progress: var(--fg); --count-due: var(--fg); }
+.dashboard-widget[data-custom-color] .dashboard-learning-scale > div::before { background: color-mix(in srgb, var(--fg) var(--shade), transparent); }
+.dashboard-widget[data-custom-color] .dashboard-pins { border-color: transparent; background: var(--dashboard-widget-bg); color: var(--dashboard-widget-fg); }
+.dashboard-widget[data-custom-color] .dashboard-pins :is(.core-section-header-title, .text-core-text, .text-core-success, .dashboard-pin-count, .core-deck-summary-count-value, .core-action-ghost, .text-core-action) { color: inherit !important; }
+.dashboard-widget[data-custom-color] .dashboard-pins .text-core-muted { color: color-mix(in srgb, currentColor 72%, transparent); }
+.dashboard-widget[data-custom-color] .dashboard-pin { border-color: color-mix(in srgb, currentColor 22%, transparent); }
+.dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
+.dashboard-widget[data-custom-color] .dashboard-pin-play { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
 .dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
 @container (max-width: 17rem) {
@@ -7209,9 +7293,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .dashboard-widget .core-heatmap-month-grid { row-gap: 0.25rem; }
 .dashboard-widget [data-testid="study-heatmap-legend"] { margin-block-start: 0.5rem; }
 .dashboard-widget[data-editing="true"] { outline: 1px dashed var(--core-border-interactive); outline-offset: 6px; }
-.dashboard-widget[data-dragging="true"] { outline: 2px dashed var(--core-action-primary); outline-offset: 4px; background: var(--core-action-soft); }
-.dashboard-widget[data-dragging="true"] .dashboard-widget-body { opacity: .3; }
-.dashboard-widget[data-drop-target="true"] { outline: 2px solid var(--core-action-primary); outline-offset: 6px; background: var(--core-action-soft); }
 .dashboard-widget-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem; margin-bottom: .5rem; }
 .dashboard-widget-tool-actions { display: flex; align-items: center; gap: .25rem; }
 .dashboard-widget-grip { touch-action: none; -webkit-user-select: none; -moz-user-select: none; user-select: none; cursor: grab; }
@@ -7263,15 +7344,15 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
 .core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
-.core-study-timer-minutes { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
-.core-study-timer-minutes > span { visibility: hidden; }
-.core-study-timer-minutes > input { position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: text; }
-.core-study-timer-minutes > input:focus-visible { outline: none; }
-.core-study-timer-minutes > input::-moz-selection { background: color-mix(in srgb, var(--core-study-timer) 35%, transparent); }
-.core-study-timer-minutes > input::selection { background: color-mix(in srgb, var(--core-study-timer) 35%, transparent); }
-.core-study-timer-clock[data-editing] .core-study-timer-minutes { margin: 0 -0.019em -0.03em 0; padding: 0 0.077em 0.03em 0; background: var(--core-study-timer-on); }
-.core-study-timer-clock[data-editing] .core-study-timer-minutes > input { color: var(--core-study-timer); }
-.core-study-timer-clock[data-editing] .core-study-timer-seconds { opacity: 0.45; }
+.core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
+.core-study-timer-field > span { visibility: hidden; }
+.core-study-timer-field > input { position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: text; }
+.core-study-timer-field > input:focus-visible { outline: none; }
+.core-study-timer-field > input::-moz-selection { background: color-mix(in srgb, var(--core-study-timer) 35%, transparent); }
+.core-study-timer-field > input::selection { background: color-mix(in srgb, var(--core-study-timer) 35%, transparent); }
+.core-study-timer-field[data-focused] { margin: 0 -0.019em -0.03em 0; padding: 0 0.077em 0.03em 0; background: var(--core-study-timer-on); }
+.core-study-timer-field[data-focused] > input { color: var(--core-study-timer); }
+.core-study-timer-clock[data-editing] .core-study-timer-colon { opacity: 0.45; }
 .core-study-timer-foot { display: flex; flex: none; align-items: center; gap: 0.625rem; margin-top: 1.25rem; }
 .core-study-timer-presets { display: flex; gap: 0.5rem; margin-left: auto; }
 .core-study-timer-button { display: grid; flex: none; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: var(--core-radius-round); box-shadow: inset 0 0 0 2px var(--core-study-timer-on); color: var(--core-study-timer-on); font: 700 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; transition: background-color 120ms ease; }
@@ -7287,7 +7368,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; padding: 0.75rem 0.875rem 0.75rem 1.125rem; border-radius: var(--core-radius-panel); background: var(--core-study-timer); color: var(--core-study-timer-on); font-family: var(--core-font-sans); }
 .core-study-timer-strip .core-study-timer-clock { --core-study-timer-digits: 5; flex: none; margin: 0; font-size: 2.5rem; letter-spacing: -0.05em; }
 .core-study-timer-strip .core-study-timer-button { width: 2.75rem; height: 2.75rem; font-size: 0.9375rem; }
-.core-study-timer-strip .core-study-timer-minutes { border-radius: var(--core-radius-marker); }
+.core-study-timer-strip .core-study-timer-field { border-radius: var(--core-radius-marker); }
 .core-study-timer-strip .core-study-timer-presets { margin-left: 0; }
 .core-study-timer-strip .core-study-timer-start { margin-left: auto; }
 @container (max-width: 25rem) {
@@ -7296,107 +7377,35 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-pill { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem 0 0.3125rem; border-radius: var(--core-radius-round); background: linear-gradient(90deg, color-mix(in srgb, var(--core-study-timer) 76%, #000) 0 var(--core-study-timer-elapsed), var(--core-study-timer) var(--core-study-timer-elapsed)); color: var(--core-study-timer-on); font: 750 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-pill-icon { display: grid; flex: none; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: var(--core-radius-round); background: var(--core-study-timer-on); color: var(--core-study-timer); }
 .core-study-timer-pill[data-paused] .core-study-timer-pill-time { opacity: 0.7; }
-.core-mobile-header .core-study-timer-pill { margin-inline-start: auto; }
 @media (prefers-reduced-motion: reduce) { .core-study-timer-level { transition: none; } }
 @media (max-width: 639px) {
   .core-study-timer-clock { margin-top: 2.25rem; }
 }
-.dashboard-widget-drag-preview { position: fixed; z-index: 90; display: flex; align-items: center; gap: var(--core-space-md); padding: var(--core-space-lg); pointer-events: none; border: 1px solid var(--core-action-primary); border-radius: var(--core-radius-panel); background: var(--core-surface); color: var(--core-text); box-shadow: var(--core-shadow-floating); }
 @media (min-width: 640px) and (max-width: 999px) {
   .dashboard-widget-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* Only tiles with a fixed height can size year cells from it; 4.5rem covers the month row, row gaps, padding and the horizontal scrollbar. */
+.dashboard-widget :has(> [data-heatmap-period="year"]) { padding-bottom: 0.25rem; }
+/* Only tiles with a fixed height can size year cells from it; 3.5rem covers the month row, seven 3px row gaps, the padding and the horizontal scrollbar. */
 @media (min-width: 640px) {
-  .dashboard-widget .core-study-heatmap-view:has([data-heatmap-period="year"]) { container-type: size; }
-  .dashboard-widget [data-heatmap-period="year"] { --core-heatmap-year-cell: clamp(19px, calc((100cqh - 4.5rem) / 7), 2rem); }
+  .dashboard-widget .core-study-heatmap-view:has([data-heatmap-period="year"]) { container-type: size; overflow-y: hidden; }
+  .dashboard-widget [data-heatmap-period="year"] { --core-heatmap-year-cell: clamp(12px, calc((100cqh - 3.5rem) / 7), 2rem); gap: 3px; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-month { height: 1rem; line-height: 1rem; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-weekday { height: var(--core-heatmap-year-cell); min-height: 0; font-size: 0.625rem; line-height: 1; }
+  .dashboard-widget [data-heatmap-period="year"] .core-heatmap-year-cell { border-radius: calc(var(--core-radius-marker) / 2); }
 }
 @media (max-width: 639px) {
   .dashboard-modules .core-page-header-with-action { flex-wrap: nowrap; align-items: flex-end; }
   .dashboard-widget-grid { grid-template-columns: minmax(0, 1fr); }
   .dashboard-widget-content { height: auto; }
   .dashboard-widget-content > * { height: auto; max-height: var(--dashboard-widget-height); }
+  .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
   .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
 }
 
-/* The layout jumps to the target height at once; only a clipped surface, translate and opacity move, so the
-   page below is neither laid out nor rasterised again in every frame. */
-.core-shell-frame {
-  --shell-gutter: 0.5rem;
-  --shell-ease: cubic-bezier(0.2, 0, 0, 1);
-  --shell-card-inset: max(var(--shell-gutter), calc((100% - 80rem) / 2));
-  position: relative;
-  isolation: isolate;
-  padding-inline: var(--shell-gutter);
-  border-bottom: var(--core-border-width) solid transparent;
-  /* The border switches once at the end instead of being recomputed in every frame. */
-  transition: border-color 0s;
-}
-
-[data-navigation-layout="top-bar"] .core-shell-frame {
-  --shell-gutter: 1rem;
-}
-
-[data-shell-mode="hub"] .core-shell-frame {
-  padding-bottom: calc(2rem - var(--core-border-width));
-}
-
-[data-shell-mode="app"] .core-shell-frame {
-  border-bottom-color: var(--core-border);
-  transition-delay: 280ms;
-}
-
-.core-shell-frame::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: 5rem;
-  pointer-events: none;
-  background-color: var(--core-surface);
-  clip-path: inset(0 0 2rem 0 round 0);
-  transition: clip-path 280ms var(--shell-ease);
-}
-
-[data-shell-mode="hub"] .core-shell-frame::before {
-  clip-path: inset(0.5rem var(--shell-card-inset) 0.5rem round var(--core-radius-panel));
-}
-
-/* Border and shadow of the card do not morph, they only fade. */
-.core-shell-frame::after {
-  content: "";
-  position: absolute;
-  top: 0.5rem;
-  right: var(--shell-card-inset);
-  left: var(--shell-card-inset);
-  z-index: -1;
-  height: 4rem;
-  pointer-events: none;
-  border: var(--core-border-width) solid var(--core-border);
-  border-radius: var(--core-radius-panel);
-  box-shadow: var(--core-shadow-floating);
-  opacity: 0;
-  transition: opacity 140ms var(--shell-ease);
-}
-
-[data-shell-mode="hub"] .core-shell-frame::after {
-  opacity: 1;
-  transition-delay: 140ms;
-}
-
-/* Own layers from the start: the transition begins without laying out new layers. */
-.core-shell-bar {
-  height: 3rem;
-  transition: translate 280ms var(--shell-ease);
-  will-change: translate;
-}
-
-[data-shell-mode="hub"] .core-shell-bar {
-  translate: 0 1rem;
-}
-
 .core-shell-lead {
+  --shell-ease: cubic-bezier(0.2, 0, 0, 1);
   display: grid;
   align-items: center;
 }
@@ -7409,7 +7418,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   transition:
     opacity 140ms var(--shell-ease) 120ms,
     translate 280ms var(--shell-ease) 80ms;
-  will-change: translate, opacity;
 }
 
 [data-shell-mode="app"] .core-shell-brand {
@@ -7424,7 +7432,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   transition:
     opacity 120ms var(--shell-ease),
     translate 280ms var(--shell-ease);
-  will-change: translate, opacity;
 }
 
 [data-shell-mode="app"] .core-shell-back {
@@ -7433,17 +7440,9 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   transition-delay: 70ms;
 }
 
-[data-shell-instant] .core-shell-frame,
-[data-shell-instant] .core-shell-frame::before,
-[data-shell-instant] .core-shell-frame::after,
-[data-shell-instant] .core-shell-bar,
 [data-shell-instant] .core-shell-brand,
 [data-shell-instant] .core-shell-back {
   transition: none;
-}
-
-[data-shell-mode="app"] .core-shell-status {
-  padding-top: 0.5rem;
 }
 
 /* Over scrolled content only the bar and the status take pointer input, never the transparent margins. */
@@ -7454,7 +7453,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     visibility 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.core-shell-bar,
+.core-top-bar,
 .core-shell-status {
   pointer-events: auto;
 }
@@ -7472,272 +7471,857 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 
 /* AppNavigation sets --shell-height and --shell-offset (0 while hidden). Sticky insets count from the scroll
-   area's padding edge; on wide screens the content region scrolls with the bar height plus 2.5rem above. */
+   area's padding edge; from 768 px the content region scrolls with the bar height plus 1.25rem above. */
 :root {
   --shell-sticky-top: var(--shell-offset, 0px);
   scroll-padding-top: var(--shell-height, 0px);
 }
 
-@media (min-width: 80rem) {
+@media (min-width: 48rem) {
   :root {
-    --shell-sticky-top: calc(var(--shell-offset, 0px) - var(--shell-height, 0px) - 2.5rem);
+    --shell-sticky-top: calc(var(--shell-offset, 0px) - var(--shell-height, 0px) - 1.25rem);
+  }
+
+  /* A scrollbar that came with a page's height would shift bar and content sideways, so with a fine pointer the
+     region (App) reserves its gutter and gives it back through the end padding; touch screens overlay their
+     scrollbar. The bar spans the gutter, so the track starts below it. */
+  .core-screen-region::-webkit-scrollbar-track {
+    margin-top: calc(var(--shell-offset, 0px) + var(--core-space-xs));
   }
 }
 
-/* The global rule only shortens durations; without delays card, border and brand switch together. */
+/* Below 768 px the document scrolls, and a scrollbar that came with a page's height would shift everything sideways.
+   A reserved root gutter would also move the containing block of every fixed sheet, overlay and positioned target. */
+@media (max-width: 47.9375rem) {
+  :root {
+    scrollbar-width: none;
+  }
+}
+
+/* The global rule only shortens durations; without delays brand and back switch together. */
 @media (prefers-reduced-motion: reduce) {
-  .core-shell-frame,
-  .core-shell-frame::after,
   .core-shell-brand,
   .core-shell-back {
     transition-delay: 0s !important;
   }
 }
+
+.core-floating-pill {
+  border: var(--core-border-width) solid var(--core-border);
+  border-radius: var(--core-radius-round);
+  background: var(--core-surface);
+  box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+}
+
+.core-top-bar {
+  border-bottom: var(--core-border-width) solid var(--core-border);
+  background: var(--core-canvas);
+}
+
+.core-top-bar-row {
+  display: grid;
+  /* Timer and utilities never shrink under the command bar; it leaves the centre instead. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  height: 3.375rem;
+}
+
+.core-command-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border: var(--core-border-width) solid var(--core-border);
+  border-radius: var(--core-radius-round);
+  background: var(--core-surface);
+  box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+  /* Keeps the open shape until the create menu has slid back behind the bar. */
+  transition: border-radius 0s 180ms, border-width 0s 180ms, padding 0s 180ms, box-shadow 0s 180ms;
+}
+
+.core-command-tab {
+  position: relative;
+  display: flex;
+  height: var(--core-button-height);
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 1rem;
+  border-radius: var(--core-radius-round);
+  color: var(--core-text-secondary);
+  white-space: nowrap;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.core-command-tab:is(:hover, [data-state="open"]) {
+  background: var(--core-surface-muted);
+  color: var(--core-text);
+}
+
+.core-command-tab[aria-current="page"] {
+  background: var(--core-selection-track);
+  color: var(--core-action-primary);
+}
+
+.core-command-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--core-radius-round);
+  background: var(--core-selection-track);
+  pointer-events: none;
+  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1), width 800ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.core-command-bar[data-sliding="true"] > .core-command-tab[aria-current="page"] {
+  background: transparent;
+}
+
+/* While the create menu is open the bar squares its bottom and drops its bottom edge and shadow; the menu's sides
+   continue the bar's. */
+.core-command-bar:has(> [data-state="open"]) {
+  /* Padding replaces the bottom edge, so the side edges run straight into the menu's without a mitred corner. */
+  padding-bottom: calc(3px + var(--core-border-width));
+  border-bottom: 0;
+  border-radius: calc(var(--core-button-height) / 2 + 3px + var(--core-border-width));
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: none;
+  transition: none;
+}
+
+/* Radix's positioned wrapper stays put and clips at the bar; only the menu moves, so the compositor runs it alone. */
+[data-radix-popper-content-wrapper]:has(> .core-create-menu) {
+  clip-path: inset(0 -3rem -3rem -3rem);
+}
+
+.core-create-menu {
+  width: var(--radix-popper-anchor-width);
+  padding: 0.125rem 0.375rem 0.375rem;
+  border: var(--core-border-width) solid var(--core-border);
+  border-top: 0;
+  border-radius: calc(var(--core-button-height) / 2 + 3px + var(--core-border-width));
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  background: var(--core-surface);
+  box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+}
+
+/* The shadow lies below the hidden menu; it fades with the first and last part of the way. */
+.core-create-menu[data-state="open"] {
+  animation: core-create-menu-open 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Radix keeps the content mounted until this animation ends. */
+.core-create-menu[data-state="closed"] {
+  animation: core-create-menu-close 180ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes core-create-menu-open {
+  from { translate: 0 -100%; opacity: 0; }
+  38% { opacity: 1; }
+}
+
+@keyframes core-create-menu-close {
+  60% { opacity: 1; }
+  to { translate: 0 -100%; opacity: 0; }
+}
+
+.core-create-way {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: calc(var(--core-button-height) / 2 + 5px);
+  text-align: left;
+  transition: background-color 150ms ease;
+}
+
+.core-create-way:is(:hover, :focus-visible) {
+  background: var(--core-surface-muted);
+}
+
+.core-create-way-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--core-radius-round);
+  background: var(--core-selection-track);
+  color: var(--core-action-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .core-command-bar {
+    transition-delay: 0s;
+  }
+}
+
+.core-command-back {
+  display: flex;
+  min-width: 0;
+  height: calc(var(--core-button-height) + 6px + 2 * var(--core-border-width));
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.5rem 1rem;
+  color: var(--core-text);
+  transition: background-color 150ms ease;
+}
+
+.core-command-back:hover {
+  background: var(--core-surface-muted);
+}
+
+:is(.core-command-back, .core-mobile-back) > svg {
+  color: var(--core-text-muted);
+}
+
+@media (max-width: 63.9375rem) {
+  .core-command-tab {
+    padding-inline: 0.625rem;
+    gap: 0.375rem;
+  }
+
+  [data-shell-mode="app"] .core-top-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+}
+
+.core-mobile-header {
+  padding: max(0.5rem, env(safe-area-inset-top)) 1rem 0;
+  transition: visibility 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.core-mobile-header-row {
+  display: flex;
+  height: 2.5rem;
+  align-items: center;
+}
+
+/* Collapsed table borders stay with the rows; a stuck head draws its bottom line itself. */
+thead[data-stuck] > tr > th {
+  box-shadow: inset 0 calc(-1 * var(--core-border-width)) 0 var(--core-border);
+}
+
+/* On phones a stuck head sits at the screen edge; the floating row (back, timer, island) stays away until it unsticks. */
+@media (max-width: 47.9375rem) {
+  :root:has(thead[data-stuck]) .core-mobile-float {
+    visibility: hidden;
+    translate: 0 calc(-100% - 0.5rem);
+  }
+}
+
+.core-mobile-brand {
+  font: 700 1.1875rem/1 var(--core-font-sans);
+  transition: opacity 150ms ease;
+}
+
+.core-mobile-brand[data-crowded] {
+  opacity: 0;
+}
+
+.core-mobile-float {
+  position: fixed;
+  inset: 0 1rem auto;
+  z-index: 40;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  pointer-events: none;
+  transition:
+    translate 200ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.core-mobile-float > * {
+  pointer-events: auto;
+}
+
+.core-mobile-header[data-shell-hidden],
+.core-mobile-header[data-shell-hidden] .core-mobile-float {
+  visibility: hidden;
+}
+
+.core-mobile-header[data-shell-hidden] .core-mobile-float {
+  translate: 0 calc(-100% - 0.5rem);
+}
+
+.core-island {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 3px;
+}
+
+.core-island-button {
+  position: relative;
+  flex: none;
+  width: var(--core-button-height);
+  min-width: 0;
+  height: var(--core-button-height);
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--core-radius-round);
+  color: var(--core-text);
+}
+
+.core-island-button[aria-pressed="true"] {
+  background: var(--core-surface-muted);
+  color: var(--core-action-primary);
+}
+
+/* The ring stays inside the pill, where the sliding actions are clipped. */
+.core-island-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.core-island-button:has(> .core-island-count) {
+  width: auto;
+  gap: 0.375rem;
+  padding-inline: 0.625rem 0.5rem;
+}
+
+.core-island-count {
+  display: grid;
+  min-width: 1rem;
+  height: 1rem;
+  place-items: center;
+  padding-inline: 0.25rem;
+  border-radius: var(--core-radius-round);
+  background: var(--core-action-primary);
+  color: var(--core-text-on-accent);
+  font-weight: var(--core-weight-heading);
+}
+
+.core-island-slide {
+  display: flex;
+  justify-content: flex-end;
+  transition: width 320ms cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+.core-island-slide-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  transition: opacity 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.core-island-slide:not([data-open]) > .core-island-slide-row {
+  opacity: 0;
+}
+
+/* A page that brings its own actions right away takes the island over without closing it in between. */
+.core-island-slide:not([data-open]),
+.core-island-slide:not([data-open]) > .core-island-slide-row {
+  transition-delay: 120ms;
+}
+
+/* Only the left edge clips the actions inside the pill. */
+.core-island-actions {
+  clip-path: inset(-0.75rem -0.75rem -0.75rem 0);
+}
+
+.core-island-lead-slot > .core-island-slide-row {
+  padding-inline-end: 0.5rem;
+  transform-origin: right center;
+  transition:
+    opacity 160ms cubic-bezier(0.2, 0, 0, 1),
+    scale 320ms cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+.core-island-lead-slot:not([data-open]) > .core-island-slide-row {
+  scale: 0.7;
+}
+
+.core-island-slide[data-instant],
+.core-island-slide[data-instant] > .core-island-slide-row {
+  transition: none;
+}
+
+.core-island-lead {
+  display: flex;
+  flex: none;
+  height: calc(var(--core-button-height) + 6px + 2 * var(--core-border-width));
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.875rem 1.125rem;
+  color: var(--core-text);
+  font-weight: var(--core-weight-emphasis);
+  white-space: nowrap;
+  transition: background-color 150ms ease;
+}
+
+.core-island-lead:not(:disabled):hover {
+  background: var(--core-surface-muted);
+}
+
+.core-island-lead[data-filled] {
+  border-color: transparent;
+  background: var(--core-action-primary);
+  color: var(--core-text-on-accent);
+}
+
+.core-island-lead[data-filled]:not(:disabled):hover {
+  background: var(--core-action-primary-hover);
+}
+
+.core-island-lead[aria-pressed="true"] {
+  border-color: var(--core-action-primary);
+  background: var(--core-action-soft);
+  color: var(--core-action-primary);
+}
+
+.core-island-lead:disabled {
+  cursor: not-allowed;
+  background: var(--core-surface-muted);
+  color: var(--core-text-muted);
+}
+
+.core-island-lead > .core-island-count {
+  margin-inline-end: -0.375rem;
+}
+
+.core-island-choice {
+  height: 2.5rem;
+  border-color: var(--core-border);
+  border-radius: var(--core-radius-round);
+  box-shadow: var(--core-shadow-floating), var(--core-selection-indicator-shadow);
+}
+
+.core-island-choice .core-segmented-control-option,
+.core-island-choice .core-segmented-control-indicator {
+  border-radius: var(--core-radius-round);
+}
+
+.core-island-choice .core-segmented-control-option {
+  padding-inline: 0.625rem;
+}
+
+.core-island-divider {
+  width: var(--core-border-width);
+  height: 1rem;
+  margin-inline: 0.1875rem;
+  background: var(--core-border);
+}
+
+.core-mobile-float .core-island {
+  padding: var(--core-border-width);
+}
+
+.core-mobile-float .core-island-button {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.core-mobile-float .core-island-lead {
+  height: 2.5rem;
+}
+
+.core-mobile-header:is([data-shell-mode="app"], [data-shell-scrolled]) .core-island-lead,
+.core-mobile-float:has([data-pomodoro-pill]) .core-island-lead {
+  min-width: 2.5rem;
+  justify-content: center;
+  padding-inline: 0.6875rem;
+}
+
+.core-mobile-header:is([data-shell-mode="app"], [data-shell-scrolled]) .core-island-lead-label,
+.core-mobile-float:has([data-pomodoro-pill]) .core-island-lead-label {
+  display: none;
+}
+
+@media (max-width: 23.6875rem) {
+  .core-mobile-float .core-island-lead:has(> .core-island-count) {
+    padding-inline: 0.6875rem;
+  }
+
+  .core-mobile-float .core-island-lead:has(> .core-island-count) > .core-island-lead-label {
+    display: none;
+  }
+}
+
+@media (max-width: 22.4375rem) {
+  .core-mobile-float .core-island-lead {
+    min-width: 2.5rem;
+    justify-content: center;
+    padding-inline: 0.6875rem;
+  }
+
+  .core-mobile-float .core-island-lead-label {
+    display: none;
+  }
+}
+
+.core-mobile-back {
+  display: flex;
+  min-width: 0;
+  height: 2.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline: 0.5rem 1rem;
+  color: var(--core-text);
+}
+
+.core-mobile-bottom-navigation {
+  padding: 0 0.5rem max(0.25rem, env(safe-area-inset-bottom));
+  background: var(--core-canvas);
+}
+
+.core-mobile-bottom-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 30rem;
+  height: 3.125rem;
+  margin-inline: auto;
+}
+
+.core-mobile-bottom-row > button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: var(--core-text-secondary);
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms ease;
+}
+
+.core-mobile-bottom-row > button[aria-current="page"] {
+  color: var(--core-action-primary);
+}
+
+.core-mobile-bottom-marker {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 4rem;
+  height: 2.25rem;
+  margin: -1.125rem 0 0 -2rem;
+  border-radius: var(--core-radius-round);
+  background: color-mix(in srgb, var(--core-text) 8%, transparent);
+  pointer-events: none;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .marker\:text-core-muted *::marker {
   color: var(--core-text-muted);
 }
+
 .marker\:text-core-muted::marker {
   color: var(--core-text-muted);
 }
+
 .placeholder\:text-core-muted::-moz-placeholder {
   color: var(--core-text-muted);
 }
+
 .placeholder\:text-core-muted::placeholder {
   color: var(--core-text-muted);
 }
+
 .before\:pointer-events-none::before {
   content: var(--tw-content);
   pointer-events: none;
 }
+
 .before\:absolute::before {
   content: var(--tw-content);
   position: absolute;
 }
+
 .before\:inset-x-1\.5::before {
   content: var(--tw-content);
   left: 0.375rem;
   right: 0.375rem;
 }
+
 .before\:inset-y-1::before {
   content: var(--tw-content);
   top: 0.25rem;
   bottom: 0.25rem;
 }
+
 .before\:rounded-inset::before {
   content: var(--tw-content);
   border-radius: var(--core-radius-inset);
 }
+
 .before\:transition-colors::before {
   content: var(--tw-content);
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
 }
+
 .before\:content-\[\'\'\]::before {
   --tw-content: '';
   content: var(--tw-content);
 }
+
 .after\:invisible::after {
   content: var(--tw-content);
   visibility: hidden;
 }
+
 .after\:h-0::after {
   content: var(--tw-content);
   height: 0px;
 }
+
 .after\:overflow-hidden::after {
   content: var(--tw-content);
   overflow: hidden;
 }
+
 .after\:font-semibold::after {
   content: var(--tw-content);
   font-weight: var(--core-weight-emphasis);
 }
+
 .after\:content-\[attr\(data-label\)\]::after {
   --tw-content: attr(data-label);
   content: var(--tw-content);
 }
+
 .first\:items-start:first-child {
   align-items: flex-start;
 }
+
 .first\:pt-0:first-child {
   padding-top: 0px;
 }
+
 .last\:border-0:last-child {
   border-width: 0px;
 }
+
 .last\:border-b-0:last-child {
   border-bottom-width: 0px;
 }
+
 .empty\:hidden:empty {
   display: none;
 }
+
 .hover\:scale-105:hover {
   --tw-scale-x: 1.05;
   --tw-scale-y: 1.05;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
+
 .hover\:border-core-action:hover {
   border-color: var(--core-action-primary);
 }
+
 .hover\:border-core-border-strong:hover {
   border-color: var(--core-border-interactive);
 }
+
 .hover\:bg-core-border:hover {
   background-color: var(--core-border);
 }
+
 .hover\:bg-core-hover:hover {
   background-color: var(--core-surface-hover);
 }
+
 .hover\:bg-core-subtle:hover {
   background-color: var(--core-surface-muted);
 }
+
 .hover\:bg-core-warning-soft:hover {
   background-color: var(--core-warning-surface);
 }
+
 .hover\:text-core-action:hover {
   color: var(--core-action-primary);
 }
+
 .hover\:text-core-text:hover {
   color: var(--core-text);
 }
+
 .hover\:underline:hover {
   text-decoration-line: underline;
 }
+
 .hover\:before\:bg-core-hover:hover::before {
   content: var(--tw-content);
   background-color: var(--core-surface-hover);
 }
+
 .focus\:outline-none:focus {
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
+
 .focus-visible\:rounded-inset:focus-visible {
   border-radius: var(--core-radius-inset);
 }
+
 .focus-visible\:outline-none:focus-visible {
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
+
 .focus-visible\:outline:focus-visible {
   outline-style: solid;
 }
+
 .focus-visible\:outline-2:focus-visible {
   outline-width: 2px;
 }
+
 .focus-visible\:outline-offset-2:focus-visible {
   outline-offset: 2px;
 }
+
 .focus-visible\:outline-\[var\(--core-border-interactive\)\]:focus-visible {
   outline-color: var(--core-border-interactive);
 }
+
 .focus-visible\:ring-2:focus-visible {
   --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
   --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);
   box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
 }
+
 .focus-visible\:ring-core-focus:focus-visible {
   --tw-ring-color: var(--core-focus);
 }
+
 .focus-visible\:ring-offset-2:focus-visible {
   --tw-ring-offset-width: 2px;
 }
+
 .focus-visible\:ring-offset-4:focus-visible {
   --tw-ring-offset-width: 4px;
 }
+
 .active\:translate-y-px:active {
   --tw-translate-y: 1px;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
+
 .active\:cursor-grabbing:active {
   cursor: grabbing;
 }
+
 .enabled\:cursor-ns-resize:enabled {
   cursor: ns-resize;
 }
+
 .disabled\:cursor-default:disabled {
   cursor: default;
 }
+
 .disabled\:cursor-not-allowed:disabled {
   cursor: not-allowed;
 }
+
 .disabled\:bg-transparent:disabled {
   background-color: transparent;
 }
+
 .disabled\:opacity-40:disabled {
   opacity: 0.4;
 }
+
 .disabled\:opacity-50:disabled {
   opacity: 0.5;
 }
+
 .disabled\:opacity-60:disabled {
   opacity: 0.6;
 }
+
 .group[open] .group-open\:rotate-180 {
   --tw-rotate: 180deg;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
+
 .group:hover .group-hover\:translate-x-0\.5 {
   --tw-translate-x: 0.125rem;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
+
 .group:hover .group-hover\:text-core-action {
   color: var(--core-action-primary);
 }
+
 .group:focus-visible .group-focus-visible\:text-core-action {
   color: var(--core-action-primary);
 }
+
 .group:disabled .group-disabled\:text-core-muted {
   color: var(--core-text-muted);
 }
+
 .aria-expanded\:border-core-action[aria-expanded="true"] {
   border-color: var(--core-action-primary);
 }
+
 .aria-expanded\:bg-\[var\(--core-action-soft\)\][aria-expanded="true"] {
   background-color: var(--core-action-soft);
 }
+
 .aria-expanded\:text-core-action[aria-expanded="true"] {
   color: var(--core-action-primary);
 }
+
 .aria-pressed\:border-core-action[aria-pressed="true"] {
   border-color: var(--core-action-primary);
 }
+
 .aria-pressed\:bg-\[var\(--core-action-soft\)\][aria-pressed="true"] {
   background-color: var(--core-action-soft);
 }
+
 .aria-pressed\:text-core-action[aria-pressed="true"] {
   color: var(--core-action-primary);
 }
+
 .aria-selected\:bg-core-subtle[aria-selected="true"] {
   background-color: var(--core-surface-muted);
 }
+
 .aria-selected\:font-semibold[aria-selected="true"] {
   font-weight: var(--core-weight-emphasis);
 }
+
 .aria-\[current\=true\]\:text-core-action[aria-current="true"] {
   color: var(--core-action-primary);
 }
+
 .data-\[state\=open\]\:border-core-action[data-state="open"] {
   border-color: var(--core-action-primary);
 }
+
 .data-\[highlighted\]\:bg-core-subtle[data-highlighted] {
   background-color: var(--core-surface-muted);
 }
+
 .data-\[state\=checked\]\:bg-core-subtle[data-state="checked"] {
   background-color: var(--core-surface-muted);
 }
+
 .data-\[state\=checked\]\:font-semibold[data-state="checked"] {
   font-weight: var(--core-weight-emphasis);
 }
+
 .data-\[state\=open\]\:shadow-selection[data-state="open"] {
   --tw-shadow: var(--core-shadow-selection);
   --tw-shadow-colored: var(--core-shadow-selection);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
+
 .group[data-state="open"] .group-data-\[state\=open\]\:rotate-180 {
   --tw-rotate: 180deg;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
+
 @media (prefers-reduced-motion: reduce) {
 
   .motion-reduce\:animate-none {
@@ -7748,6 +8332,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     transition-property: none;
   }
 }
+
 @media not all and (min-width: 1024px) {
 
   .max-lg\:sr-only {
@@ -7762,6 +8347,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     border-width: 0;
   }
 }
+
 @media not all and (min-width: 768px) {
 
   .max-md\:sr-only {
@@ -7857,6 +8443,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     padding-bottom: 7rem;
   }
 }
+
 @media not all and (min-width: 640px) {
 
   .max-sm\:sr-only {
@@ -7881,6 +8468,10 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 
   .max-sm\:mb-1 {
     margin-bottom: 0.25rem;
+  }
+
+  .max-sm\:mt-\[calc\(\(var\(--core-button-height\)-1\.125rem\)\/2\)\] {
+    margin-top: calc((var(--core-button-height) - 1.125rem) / 2);
   }
 
   .max-sm\:hidden {
@@ -7925,12 +8516,14 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     --core-dialog-corner-inset: var(--core-space-sm);
   }
 }
+
 @media (max-width: 399px) {
 
   .max-\[399px\]\:hidden {
     display: none;
   }
 }
+
 @media (max-width: 359px) {
 
   .max-\[359px\]\:px-3 {
@@ -7938,20 +8531,14 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     padding-right: 0.75rem;
   }
 }
+
 @media (min-width: 360px) {
-
-  .min-\[360px\]\:gap-1\.5 {
-    gap: 0.375rem;
-  }
-
-  .min-\[360px\]\:gap-3 {
-    gap: 0.75rem;
-  }
 
   .min-\[360px\]\:p-4 {
     padding: 1rem;
   }
 }
+
 @media (min-width: 640px) {
 
   .sm\:static {
@@ -8054,10 +8641,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     width: 5.5rem;
   }
 
-  .sm\:w-\[calc\(100dvw-6rem\)\] {
-    width: calc(100dvw - 6rem);
-  }
-
   .sm\:w-auto {
     width: auto;
   }
@@ -8074,8 +8657,8 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     max-width: 18rem;
   }
 
-  .sm\:max-w-\[calc\(100vw-4rem\)\] {
-    max-width: calc(100vw - 4rem);
+  .sm\:max-w-\[min\(40rem\2c calc\(100vw-4rem\)\)\] {
+    max-width: min(40rem, calc(100vw - 4rem));
   }
 
   .sm\:max-w-xs {
@@ -8281,14 +8864,43 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     padding-right: 1rem;
   }
 }
+
 @media (min-width: 768px) {
+
+  .md\:relative {
+    position: relative;
+  }
 
   .md\:sticky {
     position: sticky;
   }
 
+  .md\:bottom-4 {
+    bottom: 1rem;
+  }
+
   .md\:top-5 {
     top: 1.25rem;
+  }
+
+  .md\:top-\[var\(--shell-sticky-top\)\] {
+    top: var(--shell-sticky-top);
+  }
+
+  .md\:z-30 {
+    z-index: 30;
+  }
+
+  .md\:col-start-1 {
+    grid-column-start: 1;
+  }
+
+  .md\:row-span-2 {
+    grid-row: span 2 / span 2;
+  }
+
+  .md\:row-start-1 {
+    grid-row-start: 1;
   }
 
   .md\:-ml-1 {
@@ -8330,6 +8942,14 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 
   .md\:h-auto {
     height: auto;
+  }
+
+  .md\:h-dvh {
+    height: 100dvh;
+  }
+
+  .md\:min-h-0 {
+    min-height: 0px;
   }
 
   .md\:min-h-8 {
@@ -8392,6 +9012,10 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     flex-shrink: 0;
   }
 
+  .md\:scroll-pt-\[var\(--shell-height\2c 3\.5rem\)\] {
+    scroll-padding-top: var(--shell-height,3.5rem);
+  }
+
   .md\:grid-cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -8445,6 +9069,22 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
          column-gap: 1.5rem;
   }
 
+  .md\:overflow-hidden {
+    overflow: hidden;
+  }
+
+  .md\:overflow-y-auto {
+    overflow-y: auto;
+  }
+
+  .md\:overflow-x-hidden {
+    overflow-x: hidden;
+  }
+
+  .md\:overflow-y-hidden {
+    overflow-y: hidden;
+  }
+
   .md\:rounded-control {
     border-radius: var(--core-radius-control);
   }
@@ -8482,6 +9122,10 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     padding-right: 0.75rem;
   }
 
+  .md\:pb-10 {
+    padding-bottom: 2.5rem;
+  }
+
   .md\:pl-1\.5 {
     padding-left: 0.375rem;
   }
@@ -8500,6 +9144,10 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 
   .md\:pr-8 {
     padding-right: 2rem;
+  }
+
+  .md\:pt-\[calc\(var\(--shell-height\2c 3\.5rem\)\+1\.25rem\)\] {
+    padding-top: calc(var(--shell-height,3.5rem) + 1.25rem);
   }
 
   .md\:text-right {
@@ -8522,6 +9170,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     color: var(--core-text);
   }
 }
+
 @media (min-width: 1024px) {
 
   .lg\:block {
@@ -8570,22 +9219,11 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     padding-right: 1.5rem;
   }
 }
-@media (min-width: 1280px) {
 
-  .xl\:relative {
-    position: relative;
-  }
+@media (min-width: 1280px) {
 
   .xl\:sticky {
     position: sticky;
-  }
-
-  .xl\:bottom-4 {
-    bottom: 1rem;
-  }
-
-  .xl\:right-\[max\(1rem\2c calc\(\(100\%-80rem\)\/2\)\)\] {
-    right: max(1rem, calc((100% - 80rem) / 2));
   }
 
   .xl\:top-24 {
@@ -8594,10 +9232,6 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 
   .xl\:top-6 {
     top: 1.5rem;
-  }
-
-  .xl\:z-30 {
-    z-index: 30;
   }
 
   .xl\:order-1 {
@@ -8612,53 +9246,8 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     grid-column: span 2 / span 2;
   }
 
-  .xl\:col-start-1 {
-    grid-column-start: 1;
-  }
-
-  .xl\:row-span-2 {
-    grid-row: span 2 / span 2;
-  }
-
-  .xl\:row-start-1 {
-    grid-row-start: 1;
-  }
-
-  .xl\:mr-\[var\(--shell-scrollbar\2c 0px\)\] {
-    margin-right: var(--shell-scrollbar,0px);
-  }
-
-  .xl\:block {
-    display: block;
-  }
-
-  .xl\:hidden {
-    display: none;
-  }
-
-  .xl\:size-10 {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
-
-  .xl\:h-dvh {
-    height: 100dvh;
-  }
-
-  .xl\:min-h-0 {
-    min-height: 0px;
-  }
-
   .xl\:min-h-\[68svh\] {
     min-height: 68svh;
-  }
-
-  .xl\:max-w-\[45\.5rem\] {
-    max-width: 45.5rem;
-  }
-
-  .xl\:scroll-pt-\[var\(--shell-height\2c 5rem\)\] {
-    scroll-padding-top: var(--shell-height,5rem);
   }
 
   .xl\:grid-cols-2 {
@@ -8689,33 +9278,9 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     gap: 3rem;
   }
 
-  .xl\:overflow-hidden {
-    overflow: hidden;
-  }
-
-  .xl\:overflow-y-auto {
-    overflow-y: auto;
-  }
-
-  .xl\:overflow-x-hidden {
-    overflow-x: hidden;
-  }
-
-  .xl\:overflow-y-hidden {
-    overflow-y: hidden;
-  }
-
   .xl\:py-10 {
     padding-top: 2.5rem;
     padding-bottom: 2.5rem;
-  }
-
-  .xl\:pb-10 {
-    padding-bottom: 2.5rem;
-  }
-
-  .xl\:pt-\[calc\(var\(--shell-height\2c 5rem\)\+2\.5rem\)\] {
-    padding-top: calc(var(--shell-height,5rem) + 2.5rem);
   }
 
   .xl\:first\:min-h-\[28\.5rem\]:first-child {
@@ -8726,21 +9291,27 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     align-items: center;
   }
 }
+
 .\[\&\:\:-webkit-details-marker\]\:hidden::-webkit-details-marker {
   display: none;
 }
+
 .\[\&\>\.core-switch-content\]\:w-full>.core-switch-content {
   width: 100%;
 }
+
 .\[\&\>\.core-switch-content\]\:\!justify-between>.core-switch-content {
   justify-content: space-between !important;
 }
+
 .\[\&\>header\]\:flex-wrap>header {
   flex-wrap: wrap;
 }
+
 .\[\&\>span\]\:text-left>span {
   text-align: left;
 }
+
 @media not all and (min-width: 640px) {
 
   .max-sm\:\[\&\>span\]\:sr-only>span {
@@ -8755,22 +9326,20 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     border-width: 0;
   }
 }
+
 .\[\&\>svg\]\:relative>svg {
   position: relative;
 }
+
 .\[\&\>svg\]\:z-\[1\]>svg {
   z-index: 1;
 }
+
 .\[\&\>svg\]\:size-\[15px\]>svg {
   width: 15px;
   height: 15px;
 }
-.\[\&\>svg\]\:text-core-muted>svg {
-  color: var(--core-text-muted);
-}
-.hover\:\[\&\>svg\]\:text-core-action>svg:hover {
-  color: var(--core-action-primary);
-}
+
 @media (min-width: 768px) {
 
   .md\:\[\&\>svg\]\:text-core-muted>svg {
@@ -8781,23 +9350,63 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
     color: var(--core-action-primary);
   }
 }
+
 .\[\&\>tr\[data-card-row\]\]\:opacity-60>tr[data-card-row] {
   opacity: 0.6;
 }
+
 .\[\&_span\]\:min-w-0 span {
   min-width: 0px;
 }
+
 .\[\&_span\]\:break-words span {
   overflow-wrap: break-word;
 }
+
 @keyframes spin {
 
   to {
     transform: rotate(360deg);
   }
 }
+
 .\[\&_svg\]\:animate-spin svg {
   animation: spin 1s linear infinite;
+}
+
+@media(pointer:fine) {
+
+  .\[\@media\(pointer\:fine\)\]\:pr-\[calc\(0\.75rem-var\(--core-scrollbar-size\)\)\] {
+    padding-right: calc(0.75rem - var(--core-scrollbar-size));
+  }
+
+  .\[\@media\(pointer\:fine\)\]\:pr-\[calc\(1rem-var\(--core-scrollbar-size\)\)\] {
+    padding-right: calc(1rem - var(--core-scrollbar-size));
+  }
+}
+
+@media (min-width: 640px) {
+
+  @media(pointer:fine) {
+
+    .sm\:\[\@media\(pointer\:fine\)\]\:pr-\[calc\(2rem-var\(--core-scrollbar-size\)\)\] {
+      padding-right: calc(2rem - var(--core-scrollbar-size));
+    }
+  }
+}
+
+@media (min-width: 768px) {
+
+  @media(pointer:fine) {
+
+    .md\:\[\@media\(pointer\:fine\)\]\:pr-\[calc\(1\.5rem-var\(--core-scrollbar-size\)\)\] {
+      padding-right: calc(1.5rem - var(--core-scrollbar-size));
+    }
+
+    .md\:\[\@media\(pointer\:fine\)\]\:\[scrollbar-gutter\:stable\] {
+      scrollbar-gutter: stable;
+    }
+  }
 }
 
 .brain-mascot { position: relative; min-width: 0; width: 100%; max-width: 400px; margin-inline: auto; text-align: center; }
@@ -8916,6 +9525,8 @@ body { margin: 0; color: var(--core-text); background: var(--core-canvas); font:
 .docs-eval svg .target { stroke: var(--core-text-muted); stroke-dasharray: 4 4; }
 .docs-eval svg .interval { stroke: var(--core-text-muted); stroke-width: 1.5; }
 .docs-eval svg .best { fill: none; stroke: var(--core-action-primary); stroke-width: 2; }
+.docs-eval svg .restart { fill: none; stroke: var(--core-text-muted); stroke-dasharray: 2 4; }
+.docs-eval svg .held { fill: var(--core-text); stroke: var(--core-canvas); stroke-width: 2; }
 .docs-eval svg circle { fill: var(--core-action-primary); stroke: var(--core-canvas); stroke-width: 2; }
 .docs-eval svg [data-decision="rejected"] circle { fill: var(--core-canvas); stroke: var(--core-text-muted); }
 .docs-document .docs-eval-legend { display: flex; flex-wrap: wrap; gap: var(--core-space-sm) var(--core-space-lg); margin: var(--core-space-sm) 0 var(--core-space-lg); padding: 0; list-style: none; color: var(--core-text-secondary); font-size: var(--core-type-caption); line-height: var(--core-leading-caption); }
@@ -9064,7 +9675,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style></head><body><div class="docs-frame"><aside class="docs-sidebar"><nav class="docs-panel docs-pages" aria-label="Doku-Seiten"><div class="docs-panel-head"><a class="docs-brand" href="index.html">CoRe <span>Docs</span></a><button type="button" id="docs-theme" aria-label="Dark Mode einschalten" style="color:var(--core-text)" class="core-action-ghost min-w-button p-2 size-button shrink-0 rounded-control"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button></div><div class="docs-panel-links"><a href="index.html">Docs</a><a href="specs.html" aria-current="page">Specs</a><a href="journeys.html">Journeys</a><a href="ui-elements.html">UI-Elements</a><a href="card-types.html">Kartenbausteine</a><a href="ai-eval.html">KI-Eval</a></div></nav><div class="docs-panel docs-search-panel" role="search"><label class="catalog-search"><span class="catalog-search-label">Specs durchsuchen</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input id="docs-search" type="search" placeholder="Anforderung, Begriff …" autocomplete="off"></label><p id="docs-search-count" class="docs-count" role="status"></p></div><nav class="docs-panel docs-toc" aria-label="Inhalt"><strong>Inhalt</strong><div id="docs-toc" class="docs-panel-links"></div></nav></aside><main class="docs-main"><article id="specs--document" class="docs-document"><h1 id="specs--specs" class="core-heading-1" tabindex="-1">Specs <a class="docs-anchor" href="#specs--specs" aria-label="Link zu Specs">#</a></h1>
 <p><strong>Stand:</strong> 2026-11-26</p>
-<p><strong>CoRe ist ein Lernwerkzeug für alle, die große Stoffmengen über Monate sicher im Kopf behalten müssen, zuerst für Studierende und Auszubildende auf dem Weg zur Prüfung.</strong> Es wiederholt nicht Karten, sondern Inhalte: Gefestigtes Wissen kehrt in neuer Formulierung zurück, damit Verstehen geübt wird statt Wiedererkennen. Ziel ist Wissen, das in der Prüfung abrufbar ist, auch wenn die Frage anders gestellt wird.</p>
+<p><strong>CoRe ist ein Lernwerkzeug für alle, die große Stoffmengen über Monate sicher im Kopf behalten müssen, zuerst für Studierende und Auszubildende auf dem Weg zur Prüfung.</strong> Es wiederholt nicht Karten, sondern Inhalte: Gefestigtes Wissen kehrt in neuer Formulierung zurück, damit Verstehen geübt wird statt Wiedererkennen. Ziel ist Wissen, das in der Prüfung auch bei anders gestellter Frage abrufbar ist.</p>
 <p>Die Specs beschreiben je Funktion Absicht, Regeln und Entscheidungen, sodass sich das Produkt ohne Blick in den Code prüfen lässt. Wie die Datei gepflegt wird, steht <a href="#specs--pflege-dieser-datei">am Ende</a>.</p>
 <h2 id="specs--1-produkt" class="core-heading-2" tabindex="-1">1. Produkt <a class="docs-anchor" href="#specs--1-produkt" aria-label="Link zu 1. Produkt">#</a></h2>
 <h3 id="specs--zielgruppen" class="core-heading-3" tabindex="-1">Zielgruppen <a class="docs-anchor" href="#specs--zielgruppen" aria-label="Link zu Zielgruppen">#</a></h3>
@@ -9087,7 +9698,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h3 id="specs--bereiche-und-gesamtbild" class="core-heading-3" tabindex="-1">Bereiche und Gesamtbild <a class="docs-anchor" href="#specs--bereiche-und-gesamtbild" aria-label="Link zu Bereiche und Gesamtbild">#</a></h3>
 <ul>
-<li>Hauptbereiche sind <code>Heute</code>, <code>Lernen</code>, <code>Erstellen</code>, <code>Karten</code> und <code>Prüfung</code>; Statistik, Hilfe und Einstellungen ergänzen sie.</li>
+<li>Hauptbereiche sind <code>Heute</code>, <code>Lernen</code>, <code>Erstellen</code>, <code>Prüfung</code> und <code>Karten</code>; Statistik, Hilfe und Einstellungen ergänzen sie. Feedback meldet aus jeder Ansicht Fehler und Wünsche an den Betreiber, ohne sie zu verändern; Zurück verlässt nur Feedback, eine begonnene Meldung erst nach Rückfrage.</li>
 <li><code>Lernen</code> führt vom Stapel in die Sitzung, <code>Karten</code> verwaltet alle Karten aller Stapel. Beide teilen den zuletzt gewählten Stapel.</li>
 <li>Ansicht, Stapel, Karte und Sitzung sind Teil des Links: Reload, Direktlink und Browser-Zurück führen an dieselbe Stelle.</li>
 </ul>
@@ -9281,7 +9892,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <p>Gefestigte Karten kommen ab der Stapelschwelle nur noch als KI-Umformulierungen, eine nach der anderen; die Herkunft bleibt bis zur Antwort verborgen.</p>
 <p class="docs-label">Ablauf</p>
 <ol>
-<li>CoRe-Modus des Stapels einschalten; Varianten entstehen vorausschauend.</li>
+<li>Im CoRe-Modus (Standard) entstehen Varianten vorausschauend.</li>
 <li>Fällige Karte als Original oder KI-Umformulierung sehen.</li>
 <li>Antwort aufdecken und bewerten.</li>
 <li>Ursprung prüfen und Varianten verwalten.</li>
@@ -9339,17 +9950,17 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h2 id="specs--4-karten-erstellen-und-importieren" class="core-heading-2" tabindex="-1">4. Karten erstellen und importieren <a class="docs-anchor" href="#specs--4-karten-erstellen-und-importieren" aria-label="Link zu 4. Karten erstellen und importieren">#</a></h2>
 <h3 id="specs--erstellungswege" class="core-heading-3" tabindex="-1">Erstellungswege <a class="docs-anchor" href="#specs--erstellungswege" aria-label="Link zu Erstellungswege">#</a></h3>
-<p>Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach.</p>
+<p>Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach. Ein abgelegtes oder an die installierte App geteiltes Anki-Paket öffnet den Import, ein geteiltes PDF die Erstellung aus einer Quelle; anderes weist CoRe ab.</p>
 <h3 id="specs--manuell-erstellen" class="core-heading-3" tabindex="-1">Manuell erstellen <a class="docs-anchor" href="#specs--manuell-erstellen" aria-label="Link zu Manuell erstellen">#</a></h3>
 <p>Karten entstehen ohne Dokumentquelle; mehrere Karten nacheinander sind der Normalfall.</p>
 <ul>
 <li>Die Erstellung beginnt mit Vorder- und Rückseite; Auswahlfragen, Bildverdeckung, Lücken, Formeln und Bausteine folgen den <a href="#specs--inhaltsformen">Inhaltsformen</a>.</li>
 <li>Nach dem Speichern bleibt der Entwurf offen: Der Zielstapel bleibt gewählt, bewusst festgehaltene Felder bleiben gefüllt.</li>
 <li>Bilder stehen direkt in den Feldern. Große JPEG-, PNG- und WebP-Bilder werden vor dem Speichern auf Full HD verkleinert; alle anderen bleiben unverändert.</li>
-<li>Die Vorschau zeigt jede Karte des Entwurfs so, wie sie später gelernt wird.</li>
+<li>Die Vorschau zeigt jede Karte des Entwurfs wie beim Lernen.</li>
 <li>Neben dem Entwurf lässt sich eine Quelle (PDF, Text, Markdown) öffnen, um Text zu übernehmen; sie wird nicht gespeichert.</li>
-<li>Speichern ist ein einzelner, exklusiver Versuch: erst Bilder auf dem Gerät, dann die Karte auf dem Gerät, dann der Upload. Mehrfaches Auslösen erzeugt höchstens eine Karte.</li>
-<li>Scheitert etwas vor der lokalen Kartenspeicherung, bleibt der Entwurf. Danach gilt die Karte als gespeichert, und Upload und Sync werden nachgeholt.</li>
+<li>Speichern ist ein einzelner Versuch: erst Bilder, dann die Karte auf dem Gerät, dann der Upload; mehrfaches Auslösen erzeugt höchstens eine Karte.</li>
+<li>Scheitert etwas vor der lokalen Kartenspeicherung, bleibt der Entwurf; danach gilt die Karte als gespeichert, Upload und Sync folgen.</li>
 <li>Der Entwurf überdauert im Browser-Tab Bereichswechsel und Neuladen, nie im Konto; Bilder kein Neuladen (mit Hinweis). Aus einem Stapel geöffnet, gilt dieser. Verworfen wird er nur nach Rückfrage.</li>
 <li><strong>Bewusst nicht:</strong> automatisches Speichern von Entwürfen im Konto.</li>
 </ul>
@@ -9365,13 +9976,13 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h3 id="specs--anki-import" class="core-heading-3" tabindex="-1">Anki-Import <a class="docs-anchor" href="#specs--anki-import" aria-label="Link zu Anki-Import">#</a></h3>
 <p>Vorhandene Anki-Stapel werden vollständig auf dem Gerät gelesen und übernommen.</p>
-<figure class="docs-diagram"><figcaption>Vom Anki-Paket zur lernbaren Karte</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Auf dem Gerät</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Paket wählen</strong><span>Anki-Paket bis 2 GiB</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Analyse</strong><span>abbrechbar, ändert nichts</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Bericht und Vorschau</strong><span>je Notiztyp: Karten, Lernstand, Warnungen</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Übernahme</strong><span>lokal gespeichert, Medien eingereiht</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box" data-tone="success"><strong>Lernbar</strong><span>sofort, auch vor dem Sync</span></li></ol></div><p class="docs-diagram-down">danach im Hintergrund, je für sich</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Synchronisierung ins Konto</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="info"><strong>Inhalte und Karten</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Lernstand und Verlauf</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Medien</strong></li></ol></div></figure>
+<figure class="docs-diagram"><figcaption>Vom Anki-Paket zur lernbaren Karte</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Auf dem Gerät</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Paket wählen</strong><span>Anki-Paket bis 2 GiB</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Analyse</strong><span>abbrechbar, ändert nichts</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Bericht und Vorschau</strong><span>Umfang, Probleme, Beispielkarten</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box"><strong>Übernahme</strong><span>lokal gespeichert, Medien eingereiht</span></li><li class="docs-diagram-link" aria-hidden="true"></li><li class="docs-diagram-box" data-tone="success"><strong>Lernbar</strong><span>sofort, auch vor dem Sync</span></li></ol></div><p class="docs-diagram-down">danach im Hintergrund, je für sich</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Synchronisierung ins Konto</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="info"><strong>Inhalte und Karten</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Lernstand und Verlauf</strong></li><li class="docs-diagram-box" data-tone="info"><strong>Medien</strong></li></ol></div></figure>
 <ul>
-<li>Anki-Pakete bis 2 GiB verarbeitet der Browser selbst; größere werden abgewiesen.</li>
-<li>Die Analyse lässt sich abbrechen und ändert nichts; die Übernahme läuft durch.</li>
-<li>Der Bericht nennt je Notiztyp Übersetzung, Inhalte und Karten, übernommenen Lernstand, nur generisch oder nicht Übernommenes, fehlende Medien und Originallayout; Beispielkarten erscheinen wie im Review, ohne technische Kennungen.</li>
+<li>Pakete über 2 GiB weist CoRe ab.</li>
+<li>Die Analyse ist abbrechbar, nicht die Übernahme.</li>
+<li>Der Bericht nennt Umfang und Probleme (nur generisch oder nicht Übernommenes, fehlende Medien), nicht jeden Notiztyp; die Vorschau zeigt Beispielkarten wie im Review, ohne technische Kennungen.</li>
 <li>Jede Anki-Notiz wird ein Inhalt, jede Anki-Karte eine CoRe-Karte; die Stapelhierarchie bleibt vollständig.</li>
-<li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg nennt bis zu drei Beispielkarten. Sync und Medien-Upload laufen im Hintergrund; scheitern sie, bleiben die Karten lokal lernbar.</li>
+<li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.</li>
 <li>Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.</li>
 <li>Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.</li>
 <li>Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.</li>
@@ -9404,15 +10015,15 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <ul>
 <li>Ein Auftrag besteht in dieser Reihenfolge aus Quelle (Datei als PDF, Text, Markdown, CSV oder TSV oder eingefügter Text) mit genau einem Zielstapel (neu oder vorhanden), erlaubten Kartenformen und Lernwünschen.</li>
 <li>Lernwünsche sind Kartenmenge, Antwortumfang, Sprache, Formulierung, Vorwissen und freie Wünsche; Kartenmenge und Antwortumfang sind unabhängig.</li>
-<li>Die Kartenmenge (weniger, normal, mehr) bestimmt, wie viel Stoff abgefragt wird; jede Stufe nennt eine aus der Quellenlänge geschätzte Spanne. Ein Auftrag ergibt höchstens 100 Vorschläge und nur so viele, wie die Quelle trägt; Füllkarten entstehen nicht.</li>
+<li>Die Kartenmenge (weniger, normal, mehr oder eigene Anzahl von 1 bis 100) bestimmt, wie viel Stoff abgefragt wird. Die Zielzahl der Stufen wächst abflachend mit der Quellenlänge und bleibt unterscheidbar (höchstens 50, 80, 100). Trägt die Quelle weniger eigenständige Inhalte, entstehen weniger mit Grund, nie Füllkarten.</li>
 <li>Kartenformen (Frage–Antwort, Lückentext, Single Choice, Multiple Choice) werden erlaubt, nicht erzwungen; Abruf-, Verständnis- und Anwendungsfragen mischen sich quotenfrei.</li>
 <li>Karten stammen nur aus der Quelle und nennen ihre Stelle (PDF-Seite oder Dateizeilen); Belege werden nie erfunden.</li>
-<li>Die Quelle wird nur im Browser und vor den Kartenformen gelesen. Leere, geschützte, gescannte oder zu große Quellen (20 MiB, 400.000 Zeichen) werden abgewiesen, nie still gekürzt; Seiten ohne Textlayer werden genannt.</li>
-<li>Größere Quellen laufen abschnittweise im offenen Tab mit Fortschritt; jeder Abschnitt kennt die bisherigen Fragen. Abbrechen behält Erhaltenes, ein Fehler für jeden Abschnitt stoppt den Lauf, ein einzeln gescheiterter wird genannt. Vorzeitiges Ende oder Obergrenze nennen die erste nicht ausgewertete Stelle.</li>
+<li>Die Quelle wird nur im Browser und vor den Kartenformen gelesen. Leere, geschützte, gescannte oder zu große Quellen (50 MiB, 1.000.000 Zeichen) werden abgewiesen, nie still gekürzt; Seiten ohne Textlayer werden genannt.</li>
+<li>Längere Quellen werden im offenen Tab mit Fortschritt ganz gelesen, dann werden die Lerninhalte aller Abschnitte gemeinsam nach Lernwert, Abdeckung und Wünschen ausgewählt, positionsunabhängig, ohne Quote je Abschnitt, Überschneidungen einmal. Ein einzeln gescheiterter Abschnitt wird genannt, ein Fehler für alle oder in der Auswahl stoppt; Abbrechen behält Formuliertes und nennt die offenen Inhalte.</li>
 <li>Das Ergebnis ist eine ungespeicherte Liste mit Stellen, KI-Hinweisen und Zahl verworfener Vorschläge. Jeder Vorschlag lässt sich wie im <a href="#specs--karteneditor">Karteneditor</a> bearbeiten oder verwerfen; alle zu verwerfen behält den Auftrag.</li>
 <li>Erst die Übernahme speichert die Vorschläge als Karten mit Antwort, Erklärung und Stelle in getrennten Feldern; ein neuer Zielstapel entsteht erst dabei, ein gescheiterter Rest bleibt zum erneuten Übernehmen.</li>
 <li>Ohne Verbindung ist die Erstellung gesperrt; der Entwurfsschutz gilt auch für Vorschläge.</li>
-<li><strong>Bewusst nicht:</strong> feste Kartenanzahl, Mischungsverhältnisse, Lernzielauswahl, Kprim, Eintippen, einzelne Vorschläge neu erzeugen, Abgleich mit dem Zielstapel.</li>
+<li><strong>Bewusst nicht:</strong> Mischungsverhältnisse, Lernzielauswahl, Kprim, Eintippen, einzelne Vorschläge neu erzeugen, Abgleich mit dem Zielstapel.</li>
 </ul>
 <h2 id="specs--5-lernen" class="core-heading-2" tabindex="-1">5. Lernen <a class="docs-anchor" href="#specs--5-lernen" aria-label="Link zu 5. Lernen">#</a></h2>
 <p>Die Lernlogik bestimmt Termine, Tagesmenge und den Wechsel zwischen Karte und Varianten. Sie ist eine reine Funktion aus Stapeleinstellungen, Lernstand und Bewertungsverlauf.</p>
@@ -9476,12 +10087,11 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Kein eigener Sitzungsstand: Nach Reload, Verlassen und Sync folgt der Fortschritt aus gespeicherten Bewertungen und Lernständen.</li>
 <li>Das Ende nennt die Zahl beantworteter Karten und führt zum Ausgangspunkt zurück. Ein Reload erhält Sitzung und Rückweg; fremde Rücksprungziele werden nicht angenommen.</li>
 <li>Fehlt ein Stapel oder eine Karte, folgt eine verständliche nächste Aktion; nie öffnet sich stillschweigend eine andere.</li>
-<li>Aus der Sitzung heraus wirken sofort: Flagge, Markierung, Aussetzen, Kartenreihenfolge und Timer. Editor und Stapeleinstellungen öffnen sich über der Sitzung und führen an dieselbe Karte zurück; gespeicherte Einstellungen gelten sofort.</li>
+<li>In der Sitzung wirken sofort Flagge, Markierung, Reihenfolge und Timer, Aussetzen nach Rückfrage. Editor und Stapeleinstellungen öffnen sich über der Sitzung und führen zur selben Karte zurück; gespeicherte Einstellungen gelten sofort.</li>
 <li>Aussetzen pausiert die Karte samt Varianten, ohne ihren Lernstand zu ändern; sie fehlt dann in Runde, Tageszahlen und Fortschritt. Nach dem Reaktivieren ist ein vergangener Termin sofort wieder relevant.</li>
 <li>Löst eine Bewertung die Lernbremse aus, weist die Sitzung einmal darauf hin.</li>
 <li>Bewertungen und Aussetzen der laufenden Sitzung lassen sich rückwärts zurücknehmen, mit dem Lernstand von davor; eine Bewertung verschwindet auf allen Geräten aus Verlauf, Statistik und Tageszahlen. Flagge, Markierung oder Aussetzung sperren das für frühere Bewertungen derselben Karte; Kartenreihenfolge, neuer Lerntag oder Verlassen beenden es.</li>
 <li>Inhalte mit Vorlese-Angabe aus Anki lassen sich über die Sprachausgabe des Geräts vorlesen.</li>
-<li>Markierter Text lässt sich in AMBOSS nachschlagen. Erst der ausdrückliche Klick öffnet die Suche; übertragen wird nur der markierte Text.</li>
 <li>In der Sitzung lassen sich die <a href="#specs--zusammenfassungen">Zusammenfassungen</a> des Stapels lesen und von Hand schreiben, ohne dabei Karten zu bewerten; ein ungespeicherter Entwurf fragt beim Verlassen nach.</li>
 </ul>
 <h3 id="specs--lerntimer" class="core-heading-3" tabindex="-1">Lerntimer <a class="docs-anchor" href="#specs--lerntimer" aria-label="Link zu Lerntimer">#</a></h3>
@@ -9513,7 +10123,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--varianten-verwalten" class="core-heading-3" tabindex="-1">Varianten verwalten <a class="docs-anchor" href="#specs--varianten-verwalten" aria-label="Link zu Varianten verwalten">#</a></h3>
 <ul>
 <li>Jede Variante ist <code>aktiv</code>, <code>ausgeschlossen</code>, <code>gemeldet</code> (inhaltlich falsch oder unklar formuliert) oder <code>veraltet</code>. Die Verwaltung markiert die Variante, die als Nächstes kommt.</li>
-<li>Ändert sich Frage oder Antwort der Karte, werden ihre aktiven Varianten <code>veraltet</code> und nicht mehr abgefragt; das Speichern nennt ihre Zahl.</li>
+<li>Ändert sich Frage oder Antwort der Karte, werden ihre aktiven Varianten <code>veraltet</code> und nicht mehr abgefragt.</li>
 <li>Varianten lassen sich bearbeiten, ausschließen, wieder aufnehmen, neu erzeugen und löschen. Eine bearbeitete Variante gilt als eigene und wird von einer Neuerzeugung für den Stapel nicht ersetzt.</li>
 <li>Ausgeschlossene und gemeldete Varianten lassen sich wieder aufnehmen, solange die Höchstzahl aktiver Varianten nicht erreicht ist; veraltete nicht.</li>
 <li>Löschen entfernt die Variante auf allen Geräten; Karte und Lernstand bleiben.</li>
@@ -9521,17 +10131,16 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--core-modus" class="core-heading-3" tabindex="-1">CoRe-Modus <a class="docs-anchor" href="#specs--core-modus" aria-label="Link zu CoRe-Modus">#</a></h3>
 <ul>
 <li>Der CoRe-Modus ist je Stapel <code>An</code> oder <code>Aus</code>.</li>
-<li>Das Einschalten erklärt Wirkung, Schwelle und Datenschutz und bietet an, sofort Varianten für die ersten Karten des Stapels zu erzeugen (<a href="#specs--kartenvarianten-erzeugen">Kartenvarianten erzeugen</a>).</li>
+<li>Standard ist <code>An</code>; ein ausgeschalteter Stapel bleibt aus. Einschalten wirkt sofort; die Information zur KI-Verarbeitung bleibt am Schalter erreichbar.</li>
 <li>CoRe-Modus, Schwelle und Zahl aktiver Varianten gehören nicht zu Lernprofilen und bleiben bei einem Profilwechsel unverändert.</li>
 <li><strong>Bewusst nicht:</strong> ein eigener Lernmodus nur mit oder nur ohne Varianten.</li>
 </ul>
 <h2 id="specs--6-ki-funktionen" class="core-heading-2" tabindex="-1">6. KI-Funktionen <a class="docs-anchor" href="#specs--6-ki-funktionen" aria-label="Link zu 6. KI-Funktionen">#</a></h2>
-<p>CoRe nutzt KI an vier Stellen: als Lernhilfe zur aufgedeckten Karte, zum Umformulieren von Karten, zum Zusammenfassen eines Stapels und für <a href="#specs--automatisch-aus-einer-quelle">Karten aus einer Quelle</a>.</p>
 <h3 id="specs--anbindung-und-datenschutz" class="core-heading-3" tabindex="-1">Anbindung und Datenschutz <a class="docs-anchor" href="#specs--anbindung-und-datenschutz" aria-label="Link zu Anbindung und Datenschutz">#</a></h3>
 <figure class="docs-diagram"><figcaption>Weg jeder KI-Anfrage</figcaption><div class="docs-diagram-row"><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>App im Browser</strong><span>ausdrückliche Aktion; baut den Auftrag aus bereinigtem Text</span></li><li class="docs-diagram-link">nur angemeldet</li><li class="docs-diagram-box"><strong>Eigene Server-Route</strong><span>prüft Anmeldung, Herkunft und Größe; hält den Schlüssel</span></li><li class="docs-diagram-link">ohne Speicherung, ohne Training</li><li class="docs-diagram-box" data-tone="primary"><strong>Modell über OpenRouter</strong><span>ein festes Modell, eine strukturierte Antwort</span></li><li class="docs-diagram-link">Antwort</li><li class="docs-diagram-box"><strong>Prüfung</strong><span>Struktur und Grenzen werden validiert</span></li><li class="docs-diagram-link">nur wenn gültig</li><li class="docs-diagram-box" data-tone="success"><strong>Ergebnis in der App</strong><span>Antwort, Variante oder Entwurf</span></li></ol></div></figure>
 <ul>
 <li>Jede KI-Funktion hat genau eine schmale, eigene Server-Route (<a href="decisions.md#adr-011--schmale-ki-routen-%C3%BCber-openrouter">ADR-011</a>). Der Browser spricht nie direkt mit dem Anbieter; der Schlüssel liegt nur auf dem Server.</li>
-<li>Alle Funktionen nutzen dasselbe, serverseitig festgelegte, bezahlte Modell über OpenRouter. Der Anbieter darf Texte weder speichern noch damit trainieren. Welches Modell gilt, nennt <a href="architecture.md#api-vertrag"><code>architecture.md</code></a>.</li>
+<li>Jede Funktion nutzt ein serverseitig festgelegtes, bezahltes Modell über OpenRouter, das Texte weder speichern noch damit trainieren darf; welches, nennt <a href="architecture.md#api-vertrag"><code>architecture.md</code></a>.</li>
 <li>An die KI geht nur der bereinigte Text, den die jeweilige Funktion braucht: nie Medien, Tags, Kennungen oder Lerndaten.</li>
 <li>Die KI antwortet in einer vorgegebenen Struktur. Eine Antwort, die die Struktur oder ihre Grenzen verletzt, wird verworfen statt angezeigt.</li>
 <li>KI läuft nur auf ausdrückliche Aktion, außer der vorausschauenden Variante. Jede Anfrage hat eine feste Frist; Fehler ändern nichts und werden nicht automatisch wiederholt.</li>
@@ -9574,8 +10183,8 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <tr>
 <td><a href="#specs--automatisch-aus-einer-quelle">Karten aus einer Quelle</a></td>
 <td>Erstellen mit einer Quelle oder eines <a href="#specs--quiz">Quiz</a></td>
-<td>Auftrag als getrennte Daten, je Anfrage ein Abschnitt der Quelle mit Stellen, die bisherigen Fragen</td>
-<td>belegte Kartenvorschläge und Hinweise</td>
+<td>Auftrag als getrennte Daten, je Anfrage ein Abschnitt der Quelle mit Stellen oder Lerninhalte zur Auswahl</td>
+<td>belegte Lerninhalte, Auswahl oder belegte Kartenvorschläge mit Hinweisen</td>
 <td>ungespeicherte Vorschläge; Karten erst nach Übernahme</td>
 </tr>
 </tbody></table>
@@ -9599,7 +10208,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li><strong>Auswahl:</strong> dieselben Optionen, jede gleich richtig oder falsch, ohne gewonnene oder verlorene Verneinung; die Variante hat eine eigene feste Reihenfolge, bearbeitbar ist nur die Frage. Karten mit zu langem Text, weniger als zwei oder mehr als zehn Optionen erhalten keine Varianten.</li>
 <li>Ergibt eine Karte keinen erkennbaren Sinn oder braucht sie privaten Kontext, meldet die KI sie als nicht umformulierbar, statt eine Deutung zu erfinden. Das oder drei abgewiesene Ergebnisse in Folge sperren die Karte für Stapelläufe und Vorausschau, bis ihr Inhalt sich ändert oder ein eigener Versuch gelingt.</li>
 <li>Eine Karte erhält Varianten bis zur Höchstzahl aktiver Varianten ihres Stapels. Gespeichert wird nur, wenn sie während der Anfrage unverändert blieb und die Formulierung neu ist.</li>
-<li><strong>Vorausschauend:</strong> Erreicht eine Karte die Haltbarkeitsschwelle und fehlt der Kette die nächste Variante, entsteht sie im geöffneten Tab vor der nächsten Fälligkeit, als einzige KI-Anfrage ohne eigene Aktion (<a href="decisions.md#adr-011--schmale-ki-routen-%C3%BCber-openrouter">ADR-011</a>). Scheitert sie, etwa offline, kommt die am längsten nicht gesehene Variante; die nächste Antwort versucht es erneut.</li>
+<li><strong>Vorausschauend:</strong> Fehlt einer reifen Karte die nächste Variante, entsteht sie im geöffneten Tab ohne eigene Aktion (<a href="decisions.md#adr-011--schmale-ki-routen-%C3%BCber-openrouter">ADR-011</a>): für die nächsten zehn Karten der Sitzung und nach jeder Antwort. Je Karte läuft im Tab höchstens eine Anfrage; vor dem Speichern prüft CoRe erneut, ob sie noch fehlt. Lernen wartet nie auf die KI; eine gezeigte Frage bleibt bis zur Antwort.</li>
 <li><strong>Für einen Stapel:</strong> Eine Erzeugung gibt nacheinander bis zu 50 Karten des Stapelbaums mit CoRe-Modus und ohne aktive Variante je eine und speichert jede sofort; ein weiterer Start nimmt die nächsten. Die Stapeleinstellungen nennen, wie viele noch auf eine warten.</li>
 <li>Die Stapelerzeugung läuft im offenen Tab, höchstens eine zugleich, mit Fortschritt. Abbrechen behält Erzeugtes; ein Fehler, der jede Karte träfe, hält den Lauf mit Grund an. Nicht umformulierbare und gescheiterte Karten zählt das Ergebnis getrennt; gesperrte zeigt die Kartenverwaltung.</li>
 <li>Varianten aus einer älteren Fassung der Erzeugung lassen sich nach Rückfrage ersetzen und ihre Sperren erneut versuchen; Karten und Lernstand bleiben.</li>
@@ -9734,7 +10343,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--quiz" class="core-heading-3" tabindex="-1">Quiz <a class="docs-anchor" href="#specs--quiz" aria-label="Link zu Quiz">#</a></h3>
 <p>Ein Selbsttest zum Stoff eines Stapels, ohne Wirkung auf Lernstand und Statistik.</p>
 <ul>
-<li>Die KI stellt über <a href="#specs--automatisch-aus-einer-quelle">Karten aus einer Quelle</a> 5–20 Single- und Multiple-Choice-Fragen mit je vier Antworten in gemischter Reihenfolge, aus zufällig gewählten Karten (optional samt Unterstapeln) oder einer ungespeicherten PDF mit Textebene.</li>
+<li>Die KI stellt über <a href="#specs--automatisch-aus-einer-quelle">Karten aus einer Quelle</a> 5–20 Single- und Multiple-Choice-Fragen mit je vier Antworten in gemischter Reihenfolge, ausgewählt aus dem ganzen Material: zufällig gewählten Karten (optional samt Unterstapeln) oder einer ungespeicherten PDF mit Textebene. Fehlen Fragen oder blieben Stellen unausgewertet, sagt es das neue Quiz.</li>
 <li>Antworten bleiben bis zur Abgabe änderbar; offene zählen falsch, Multiple Choice nur ganz richtig. Durchgänge werden nicht zwischengespeichert.</li>
 <li><a href="#specs--ki-hilft">KI hilft</a> sieht vor der Abgabe die Frage ohne Lösung und Erklärung und markiert sie. <strong>Grenze:</strong> Die KI kann die Lösung selbst wissen.</li>
 <li>Die Auswertung zeigt den Anteil richtiger Antworten, auf Wunsch die Dauer, und jede Frage mit Lösung. Falsche Fragen lassen sich als eigenes Quiz wiederholen, Fragen als Auswahlkarten mit Erklärung und ohne Quelle übernehmen.</li>
@@ -9745,19 +10354,19 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--heute" class="core-heading-3" tabindex="-1">Heute <a class="docs-anchor" href="#specs--heute" aria-label="Link zu Heute">#</a></h3>
 <p><code>Heute</code> ist die Startseite: Tagesstand, Lernstart und persönliche Werkzeuge an einem Ort.</p>
 <ul>
-<li>Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben. Anordnung und eigene To-dos gelten je Konto nur in diesem Browser.</li>
+<li>Die Seite besteht aus wähl- und anordenbaren Bausteinen: Tagesstand, Impuls, Lerntimer, angepinnte Stapel, To-dos, Lern-Heatmap und Prüfungsaufgaben.</li>
 <li><strong>Erststart:</strong> Ein neues Konto beginnt ohne erfundene Daten. Ohne Stapel führt die Seite zu Import, manueller Karte oder Demo; Demo-Stapel entstehen nur auf ausdrückliche Aktion, einmalig, ohne Lernhistorie.</li>
 <li><strong>Tagesstand:</strong> fasst alle Hauptstapel ohne Doppelzählung in <code>Gelernt</code>, <code>Neu</code>, <code>Offen</code> und <code>Fällig</code> zusammen (<a href="#specs--tagesrunde-und-limits">Tagesrunde und Limits</a>).</li>
 <li><strong>Lernstart:</strong> nennt und startet den alphabetisch ersten Hauptstapel mit verfügbaren Karten; warten nur Lernschritte, kündigt er späteres Weiterlernen an, sonst bietet er zusätzliche neue Karten an.</li>
 <li><strong>Impuls:</strong> einer von 60 eigenen Lernimpulsen, je Lerntag stabil, auch offline.</li>
-<li><strong>To-dos:</strong> eigene und Planeraufgaben, letztere direkt lernbar; ohne Baustein bleiben sie.</li>
-<li><strong>Angepinnte Stapel:</strong> bis zu sechs, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Hauptstapel. Ein siebter Pin ersetzt einen, wie Lösen nach Rückfrage.</li>
+<li><strong>To-dos:</strong> eigene und Planeraufgaben, letztere direkt lernbar; sie bleiben ohne Baustein.</li>
+<li><strong>Angepinnte Stapel:</strong> bis zu fünf, neueste oben, mit Lernstart und Weg zu allen; Lücken füllen die an den meisten von 14 Lerntagen gestarteten, dann Haupt- und Unterstapel. Ein sechster Pin ersetzt einen, wie Lösen nach Rückfrage.</li>
 <li><strong>Bewusst nicht:</strong> Zeitprognosen.</li>
 </ul>
 <h3 id="specs--kartenverwaltung" class="core-heading-3" tabindex="-1">Kartenverwaltung <a class="docs-anchor" href="#specs--kartenverwaltung" aria-label="Link zu Kartenverwaltung">#</a></h3>
 <p><code>Karten</code> ist die Gesamtverwaltung aller Karten aller Stapel: suchen, auswählen, gemeinsam ändern, pflegen und gezielt lernen.</p>
 <ul>
-<li>Die Kartenverwaltung ist eine flache, sortierbare Liste, im geöffneten Stapel begrenzt auf seinen Teilbaum; die Stapelstruktur ordnet <code>Lernen</code>.</li>
+<li>Sie ist eine flache, sortierbare Liste, im geöffneten Stapel begrenzt auf seinen Teilbaum; die Stapelstruktur ordnet <code>Lernen</code>.</li>
 <li>Ausgesetzte, markierte, geflaggte und zu klärende Karten bleiben sichtbar und gekennzeichnet.</li>
 <li>Suche, Sortierung und Blättern arbeiten über den ganzen Bestand, ohne ihn vollständig zu laden (<a href="#specs--gro%C3%9Fe-best%C3%A4nde">Große Bestände</a>).</li>
 <li><strong>Bewusst nicht:</strong> Kartenerstellung und Stapelaktionen an dieser Stelle.</li>
@@ -9813,7 +10422,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <ul>
 <li>Ein gemeinsamer Filter aus Zeitraum und Umfang (ganze Sammlung oder Stapel, Unterstapel ohne Doppelzählung) steuert alle Bereiche außer der Heatmap.</li>
 <li>Drei Arten von Werten bleiben unterscheidbar: Historie (Gelerntes), Momentaufnahme (heutige Reife, Schwierigkeit, Haltbarkeit, Abrufwahrscheinlichkeit) und Ausblick (Rückstand, künftige Fälligkeiten).</li>
-<li>Bestandsverteilungen (Intervalle, Stabilität, Schwierigkeit, Abrufwahrscheinlichkeit) haben feste, stets vollständige Töpfe; Schwierigkeit, Stabilität und Abrufwahrscheinlichkeit zählen nur gelernte Karten.</li>
+<li>Bestandsverteilungen (Intervalle, Stabilität, Schwierigkeit, Abrufwahrscheinlichkeit) haben feste, stets vollständige Töpfe; außer Intervallen zählen sie nur gelernte Karten.</li>
 <li>Ausgewertet wird im Konto; noch nicht synchronisierte Bewertungen fließen sofort ein.</li>
 <li>Die wahre Erinnerungsquote zählt je Karte und Lerntag nur die erste Wiederholung nach mindestens einem Tag Abstand.</li>
 <li>Historische Kategorien folgen Anki und dem Zustand vor der Antwort; der Kartenstatus zählt die Reife.</li>
@@ -9823,7 +10432,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li><strong>Bewusst nicht:</strong> Ankis klassische Leichtigkeit.</li>
 </ul>
 <h3 id="specs--einstellungen-und-geltungsbereiche" class="core-heading-3" tabindex="-1">Einstellungen und Geltungsbereiche <a class="docs-anchor" href="#specs--einstellungen-und-geltungsbereiche" aria-label="Link zu Einstellungen und Geltungsbereiche">#</a></h3>
-<p>Jede Einstellung gilt für genau einen Bereich.</p>
+<p>Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr zuerst gewähltes Ziel: einen Stapel oder den Standard für neue.</p>
 <table>
 <thead>
 <tr>
@@ -9841,14 +10450,14 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </tr>
 <tr>
 <td>Diesen Browser</td>
-<td>heller oder dunkler Modus, Heatmap-Farbe, Stapelansicht, Anordnung und eigene To-dos von <code>Heute</code>, Lerntimer samt Farbe, Simulationsuhr</td>
+<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code> (je Konto), Lerntimer, Simulationsuhr</td>
 </tr>
 </tbody></table>
 <ul>
-<li>Einstellungen werden als Entwurf geändert und ausdrücklich gespeichert oder verworfen; ein ungespeicherter Entwurf hält jedes Verlassen auf.</li>
+<li>Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.</li>
 <li>Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.</li>
 <li>Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.</li>
-<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Heatmap- und Timerfarbe, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.</li>
+<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf <code>Heute</code>, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.</li>
 </ul>
 <h3 id="specs--tagesrunde-und-lernprofile" class="core-heading-3" tabindex="-1">Tagesrunde und Lernprofile <a class="docs-anchor" href="#specs--tagesrunde-und-lernprofile" aria-label="Link zu Tagesrunde und Lernprofile">#</a></h3>
 <ul>
@@ -9873,7 +10482,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--simulator" class="core-heading-3" tabindex="-1">Simulator <a class="docs-anchor" href="#specs--simulator" aria-label="Link zu Simulator">#</a></h3>
 <p>Der Simulator verschiebt die Lernzeit der eigenen Karten in die Zukunft, um Planung und Verlauf zu prüfen (<a href="decisions.md#adr-013--transiente-lernuhr-f%C3%BCr-echte-accountkarten">ADR-013</a>).</p>
 <ul>
-<li>Das Umstellen der Uhr verändert keine Karte. Alle Bereiche rechnen dann mit demselben simulierten Zeitpunkt.</li>
+<li>Das Umstellen der Uhr verändert keine Karte; alle Bereiche rechnen mit demselben simulierten Zeitpunkt.</li>
 <li>Bewertungen im Zukunftsmodus sind echte Bewertungen mit simuliertem Zeitpunkt und gehen den normalen Speicher- und Syncweg. Die Rückkehr zu heute setzt nur die Uhr zurück; solche Bewertungen bleiben.</li>
 <li>Die Simulation gilt nur in diesem Browser und endet mit Reload oder Abmelden. Eine aktive Simulation ist überall sichtbar; während einer Sitzung lässt sich die Zeit nicht umstellen.</li>
 <li>Sync, Anmeldung, Medien und Bearbeitungszeiten nutzen immer die echte Uhr.</li>
@@ -9933,7 +10542,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Kontodaten und Inhalte sind nur für ihr Konto lesbar und schreibbar.</li>
 <li>Geheimnisse liegen nur auf dem Server und nie in Protokollen.</li>
 <li>Daten von außen (Pakete, Dateien, KI-Antworten, Kontodaten) werden vor dem Speichern geprüft.</li>
-<li>Inhalte verlassen CoRe nur über die <a href="#specs--6-ki-funktionen">KI-Funktionen</a> und die ausdrücklich angeklickte AMBOSS-Suche.</li>
+<li>Inhalte verlassen ihr Konto nur über die <a href="#specs--6-ki-funktionen">KI-Funktionen</a> und Feedback ohne Kontobezug (ADR-053).</li>
 <li>Datenschutztexte versprechen nur, was technisch wirksam ist.</li>
 </ul>
 <h3 id="specs--bedienbarkeit" class="core-heading-3" tabindex="-1">Bedienbarkeit <a class="docs-anchor" href="#specs--bedienbarkeit" aria-label="Link zu Bedienbarkeit">#</a></h3>
@@ -9942,7 +10551,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Kernabläufe funktionieren mit Tastatur, Touch und Screenreader, bei 200 % Zoom und mit reduzierter Bewegung. Bedeutung wird nie nur durch Farbe vermittelt.</li>
 <li>Abbrechen eines Dialogs verändert keine Fachdaten.</li>
 <li>Texte sind korrektes Deutsch; technische Bezeichnungen gelangen nicht ungefiltert in die Oberfläche.</li>
-<li>Es gibt einen hellen und einen dunklen Modus, von Hand gewählt. Die Designsprache regeln <a href="decisions.md#adr-046--vollst%C3%A4ndige-toolbox-designsprache">ADR-046</a> und <a href="decisions.md#adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht">ADR-051</a>, die Bausteine zeigt der <a href="ui-elements.html">UI-Katalog</a>.</li>
+<li>Es gibt einen hellen und einen dunklen Modus, von Hand gewählt. Die Designsprache regeln <a href="decisions.md#adr-046--vollst%C3%A4ndige-toolbox-designsprache">ADR-046</a> und <a href="decisions.md#adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht">ADR-051</a>.</li>
 <li>Hinweistexte erklären nur Folgen, Abwägungen und nicht offensichtliches Verhalten.</li>
 </ul>
 <h3 id="specs--rückmeldungen-und-zuverlässigkeit" class="core-heading-3" tabindex="-1">Rückmeldungen und Zuverlässigkeit <a class="docs-anchor" href="#specs--rückmeldungen-und-zuverlässigkeit" aria-label="Link zu Rückmeldungen und Zuverlässigkeit">#</a></h3>
@@ -9991,10 +10600,10 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li><strong>Technik:</strong> Module, Tabellen, Routen und Protokolle stehen in <a href="architecture.md"><code>architecture.md</code></a>, Messwerte und Budgets in <a href="test-portfolio.md"><code>test-portfolio.md</code></a>, Offenes in <a href="todo.md"><code>todo.md</code></a>.</li>
 <li><strong>Vollständige Aufzählungen,</strong> die die App selbst zeigt (Suchsyntax, Tastenkürzel, Formatlisten).</li>
 </ul>
-<p>Probe: Ein Satz gehört hinein, wenn er nach einer vollständigen Neugestaltung der Oberfläche unverändert gälte und eine Abweichung davon ein fachlicher Fehler wäre.</p>
-<p>Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte, statt sie zu ergänzen. Wo Funktionen logisch voneinander abhängen, steht ein Schaubild als <code>schaubild</code>-Block direkt beim Text und wird mit ihm geändert (Schreibweise in <a href="index.html#readme--pflege"><code>README.md</code></a>). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.</p>
+<p>Probe: Ein Satz gehört hinein, wenn er nach einer Neugestaltung der Oberfläche unverändert gälte und eine Abweichung ein fachlicher Fehler wäre.</p>
+<p>Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte. Hängen Funktionen voneinander ab, steht ein <code>schaubild</code>-Block beim Text und wird mit ihm geändert (Schreibweise in <a href="index.html#readme--pflege"><code>README.md</code></a>). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.629</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">52.065</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">325</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>307</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.350</td><td>30,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.105</td><td>27,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>409</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>663</td><td>8,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>883</td><td>11,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>12 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.728</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">57.106</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">354</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.425</td><td>31,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.097</td><td>27,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>419</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>992</td><td>12,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,8 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

@@ -1,8 +1,13 @@
 import type { Card, Note } from "./coreTypes.ts";
 import type { SyncOutboxMutation } from "./syncEngine.ts";
+import type { StoredOutboxRow } from "./indexedDbOutbox.ts";
 import type { NoteTypeSource } from "./apkgImport.ts";
 import {
   bodyResidencyForRevision,
+  catalogEntryFromCard,
+  catalogEntryWithNote,
+  catalogFieldsOfNote,
+  pickCatalogNoteFields,
   type BodyResidency,
   type CardBodyResidencyRecord,
   type NoteGraph,
@@ -21,8 +26,11 @@ import {
   cardRecord,
   variantRecord,
   hydrateCard,
-  catalogRecordFor,
+  catalogEntry,
+  storedCatalogRecord,
+  deckCatalogRange,
   residencyRecord,
+  rewriteResidency,
   serializedBytes,
 } from "./indexedDbStore.ts";
 
@@ -34,10 +42,16 @@ export async function readNotes(transaction: IDBTransaction, noteIds: string[]) 
 
 export async function readCardBodies(transaction: IDBTransaction, cardIds: string[]) {
   const cardStore = transaction.objectStore(STORE.cards);
-  const variantIndex = transaction.objectStore(STORE.variants).index("cardId");
-  const records = await Promise.all(cardIds.map((id) => requestResult<StoredCard | undefined>(cardStore.get(id))));
-  const variants = await Promise.all(cardIds.map((id) => requestResult<StoredVariant[]>(variantIndex.getAll(id))));
+  const [records, variants] = await Promise.all([
+    Promise.all(cardIds.map((id) => requestResult<StoredCard | undefined>(cardStore.get(id)))),
+    readVariants(transaction, cardIds),
+  ]);
   return records.map((record, index) => record ? hydrateCard(record, variants[index]) : null);
+}
+
+function readVariants(transaction: IDBTransaction, cardIds: string[]) {
+  const variantIndex = transaction.objectStore(STORE.variants).index("cardId");
+  return Promise.all(cardIds.map((id) => requestResult<StoredVariant[]>(variantIndex.getAll(id))));
 }
 
 export function createCardBodies(database: IDBDatabase, {
@@ -89,8 +103,13 @@ export function createCardBodies(database: IDBDatabase, {
   };
 
   /** Resident cards with their contents in the given order; null where only the catalog entry is local. */
-  const loadCardBodies = async (cardIds: string[]): Promise<Array<{ card: Card; note: Note } | null>> => {
+  const loadCardBodies = async (cardIds: string[]) => {
     await flushWrites();
+    return readResidentBodies(cardIds);
+  };
+
+  /** Like `loadCardBodies`, without waiting for queued writes: for a write that reads first. */
+  const readResidentBodies = async (cardIds: string[]): Promise<Array<{ card: Card; note: Note } | null>> => {
     const transaction = database.transaction([STORE.cards, STORE.variants, STORE.notes, STORE.cardCatalog, STORE.bodyResidency], "readonly");
     const [cards, catalogs, residencies] = await Promise.all([
       readCardBodies(transaction, cardIds),
@@ -135,34 +154,45 @@ export function createCardBodies(database: IDBDatabase, {
   const loadNoteGraphs = async (noteIds: string[]): Promise<Array<NoteGraph | null>> => {
     await flushWrites();
     const transaction = database.transaction([STORE.notes, STORE.cards, STORE.variants, STORE.cardCatalog], "readonly");
-    const [notes, cardKeys, catalogRows] = await Promise.all([
+    const [notes, records, catalogRows] = await Promise.all([
       Promise.all(noteIds.map((id) => requestResult<Note | undefined>(transaction.objectStore(STORE.notes).get(id)))),
-      Promise.all(noteIds.map((id) => requestResult<IDBValidKey[]>(transaction.objectStore(STORE.cards).index("noteId").getAllKeys(id)))),
+      Promise.all(noteIds.map((id) => requestResult<StoredCard[]>(transaction.objectStore(STORE.cards).index("noteId").getAll(id)))),
       Promise.all(noteIds.map((id) => requestResult<StoredCardCatalog[]>(transaction.objectStore(STORE.cardCatalog).index("noteId").getAll(id)))),
     ]);
-    const cardIds = cardKeys.map((keys) => keys.map(String));
-    const cards = new Map((await readCardBodies(transaction, cardIds.flat())).flatMap((card) => card && !card.deletedAt ? [[card.id, card] as const] : []));
+    const variants = await readVariants(transaction, records.flat().map((record) => record.id));
     await transactionDone(transaction);
+    let variantIndex = 0;
+    const cards = records.map((noteRecords) => noteRecords.map((record) => hydrateCard(record, variants[variantIndex++])));
     return noteIds.map((_id, index) => {
       const note = notes[index];
-      if (!note || catalogRows[index].some((row) => !row.deletedAt && !cardIds[index].includes(row.id))) return null;
-      return { note, cards: cardIds[index].flatMap((id) => cards.get(id) ?? []) };
+      const cardIds = new Set(cards[index].map((card) => card.id));
+      if (!note || catalogRows[index].some((row) => !row.deletedAt && !cardIds.has(row.id))) return null;
+      return { note, cards: cards[index].filter((card) => !card.deletedAt) };
     });
   };
 
   const loadNoteGraph = async (noteId: string) => (await loadNoteGraphs([noteId]))[0];
 
-  /** Local changes still waiting for sync win. */
-  const applyHydratedBodies = async ({ cards, notes }: { cards: Card[]; notes: Note[] }, state: Exclude<BodyResidency, "catalog-only"> = "cached") => {
+  /**
+   * Local changes still waiting for sync win, and so do acknowledged ones that a body fetched before them predates.
+   * `resolved`: a conflict resolution, which wins even over local edits that raised the revision past it.
+   */
+  const applyHydratedBodies = async ({ cards, notes }: { cards: Card[]; notes: Note[] }, state: Exclude<BodyResidency, "catalog-only"> = "cached", { resolved = false } = {}) => {
     await flushWrites();
-    const notesById = new Map(notes.map((note) => [note.id, note]));
     const transaction = database.transaction([STORE.notes, STORE.cards, STORE.variants, STORE.cardCatalog, STORE.bodyResidency, STORE.deckStudySummaries, STORE.syncMetadata], "readwrite");
-    for (const note of notes) {
-      if (!pendingEntityMutation("notes", note.id)) transaction.objectStore(STORE.notes).put(note);
-    }
+    const noteStore = transaction.objectStore(STORE.notes), cardStore = transaction.objectStore(STORE.cards);
+    const [storedNotes, storedCards] = await Promise.all([
+      Promise.all(notes.map((note) => requestResult<Note | undefined>(noteStore.get(note.id)))),
+      Promise.all(cards.map((card) => requestResult<StoredCard | undefined>(cardStore.get(card.id)))),
+    ]);
+    const freshNotes = notes.filter((note, index) => !pendingEntityMutation("notes", note.id) && (resolved || !((storedNotes[index]?.revision ?? 0) > note.revision)));
+    for (const note of freshNotes) noteStore.put(note);
+    const notesById = new Map(freshNotes.map((note) => [note.id, note]));
     const catalogStore = transaction.objectStore(STORE.cardCatalog);
-    for (const hydrated of cards) {
+    for (const [index, hydrated] of cards.entries()) {
+      const stored = storedCards[index];
       if (pendingEntityMutation("cards", hydrated.id) || hydrated.deletedAt) continue;
+      if (!resolved && stored && (stored.revision > hydrated.revision || stored.studyRevision > hydrated.studyRevision)) continue;
       // Variants still waiting for sync (e.g. a freshly generated AI variant) win over the cloud body.
       const variantStore = transaction.objectStore(STORE.variants);
       const storedVariants = await requestResult<StoredVariant[]>(variantStore.index("cardId").getAll(hydrated.id));
@@ -173,20 +203,32 @@ export function createCardBodies(database: IDBDatabase, {
         ...hydrated,
         variants: [...hydrated.variants.filter((variant) => !pendingEntityMutation("card_variants", variant.id)), ...pendingVariants],
       };
-      const note = notesById.get(card.noteId) ?? await requestResult<Note | undefined>(transaction.objectStore(STORE.notes).get(card.noteId)) ?? null;
+      const note = notesById.get(card.noteId) ?? await requestResult<Note | undefined>(noteStore.get(card.noteId)) ?? null;
       const before = await requestResult<StoredCardCatalog | undefined>(catalogStore.get(card.id)) ?? null;
-      const catalog = catalogRecordFor(card, note, before);
+      const entry = catalogEntryFromCard(card, note, before);
+      const catalog = storedCatalogRecord(!note && before ? catalogEntryWithNote(entry, pickCatalogNoteFields(catalogEntry(before))) : entry);
       await applyReplicaCatalogChange(transaction, card.deckId, before?.deckId === card.deckId ? before : null, catalog);
       if (before && before.deckId !== card.deckId) await applyReplicaCatalogChange(transaction, before.deckId, before, null);
-      transaction.objectStore(STORE.cards).put(cardRecord(card));
+      cardStore.put(cardRecord(card));
       catalogStore.put(catalog); markCatalogChanged(catalog.id);
-      const residency = await requestResult<CardBodyResidencyRecord | undefined>(transaction.objectStore(STORE.bodyResidency).get(card.id));
-      transaction.objectStore(STORE.bodyResidency).put({
-        ...residencyRecord(catalog, residency?.state === "downloaded" ? "downloaded" : state),
-        protectedUntil: residency?.protectedUntil ?? null,
-      });
+      rewriteResidency(transaction, catalog, state);
       for (const variant of storedVariants) variantStore.delete(variant.id);
       for (const variant of card.variants) variantStore.put(variantRecord(variant, card.deckId));
+    }
+    // A conflict resolution does not stamp the content again, so no delta would bring its text to the other cards.
+    if (resolved) {
+      const residencyStore = transaction.objectStore(STORE.bodyResidency);
+      const written = new Set(cards.map((card) => card.id));
+      for (const note of freshNotes) {
+        for (const before of await requestResult<StoredCardCatalog[]>(catalogStore.index("noteId").getAll(note.id))) {
+          if (written.has(before.id)) continue;
+          const catalog = storedCatalogRecord(catalogEntryWithNote(catalogEntry(before), catalogFieldsOfNote(note)));
+          await applyReplicaCatalogChange(transaction, catalog.deckId, before, catalog);
+          catalogStore.put(catalog); markCatalogChanged(catalog.id);
+          const residency = await requestResult<CardBodyResidencyRecord | undefined>(residencyStore.get(catalog.id));
+          if (residency?.dependencyRevision === before.dependencyRevision) residencyStore.put({ ...residency, dependencyRevision: catalog.dependencyRevision });
+        }
+      }
     }
     await transactionDone(transaction);
   };
@@ -197,6 +239,7 @@ export function createCardBodies(database: IDBDatabase, {
     touchCardBodies,
     loadCardBody,
     loadCardBodies,
+    readResidentBodies,
     loadNotes,
     loadNoteGraph,
     loadNoteGraphs,
@@ -257,27 +300,33 @@ export function createCardBodies(database: IDBDatabase, {
     },
     async evictCachedCardBodies(bytesToFree: number, protectedCardIds: string[] = []) {
       await flushWrites();
-      const protectedIds = new Set([...protectedCardIds, ...pendingEntityIdsForTable("cards")]);
-      const read = database.transaction(STORE.bodyResidency, "readonly");
-      const candidates = await requestResult<CardBodyResidencyRecord[]>(
-        read.objectStore(STORE.bodyResidency).index("stateAccess").getAll(IDBKeyRange.bound(["cached", "", ""], ["cached", "￿", "￿"])),
-      );
+      const protectedIds = new Set(protectedCardIds);
+      const read = database.transaction([STORE.bodyResidency, STORE.outbox], "readonly");
+      const [candidates, outboxRows] = await Promise.all([
+        requestResult<CardBodyResidencyRecord[]>(read.objectStore(STORE.bodyResidency).index("stateAccess").getAll(IDBKeyRange.bound(["cached", "", ""], ["cached", "￿", "￿"]))),
+        requestResult<StoredOutboxRow[]>(read.objectStore(STORE.outbox).getAll()),
+      ]);
       await transactionDone(read);
+      // An unsent change is sent from the replica's rows, so none of them may go. Other tabs share the replica but not their
+      // outbox in memory; their stored changes count as well.
+      const stored = outboxRows.flatMap((row) => "mutations" in row ? row.mutations : [row]).filter((mutation) => mutation.type === "entity-mutation");
+      const pendingIds = (table: string) => new Set([...pendingEntityIdsForTable(table), ...stored.flatMap((mutation) => mutation.table === table && mutation.entityId ? [mutation.entityId] : [])]);
+      const [pendingCards, pendingVariants, pendingNotes] = [pendingIds("cards"), pendingIds("card_variants"), pendingIds("notes")];
       let freedBytes = 0;
       let evictedCount = 0;
       for (const candidate of candidates) {
         if (freedBytes >= Math.max(0, bytesToFree)) break;
-        if (protectedIds.has(candidate.id) || (candidate.protectedUntil && Date.parse(candidate.protectedUntil) > Date.now())) continue;
+        if (protectedIds.has(candidate.id) || pendingCards.has(candidate.id) || (candidate.protectedUntil && Date.parse(candidate.protectedUntil) > Date.now())) continue;
         const transaction = database.transaction([STORE.cards, STORE.variants, STORE.notes, STORE.bodyResidency], "readwrite");
         const card = await requestResult<StoredCard | undefined>(transaction.objectStore(STORE.cards).get(candidate.id));
         const variants = await requestResult<StoredVariant[]>(transaction.objectStore(STORE.variants).index("cardId").getAll(candidate.id));
-        if (card) {
+        if (card && !variants.some((variant) => pendingVariants.has(variant.id))) {
           freedBytes += serializedBytes(card) + serializedBytes(variants);
           transaction.objectStore(STORE.cards).delete(candidate.id);
           for (const variant of variants) transaction.objectStore(STORE.variants).delete(variant.id);
           transaction.objectStore(STORE.bodyResidency).put({ ...candidate, state: "catalog-only" });
           const siblings = await requestResult<IDBValidKey[]>(transaction.objectStore(STORE.cards).index("noteId").getAllKeys(card.noteId));
-          if (!siblings.some((id) => id !== candidate.id) && !pendingEntityMutation("notes", card.noteId)) {
+          if (!siblings.some((id) => id !== candidate.id) && !pendingNotes.has(card.noteId)) {
             const note = await requestResult<Note | undefined>(transaction.objectStore(STORE.notes).get(card.noteId));
             if (note) freedBytes += serializedBytes(note);
             transaction.objectStore(STORE.notes).delete(card.noteId);
@@ -291,7 +340,7 @@ export function createCardBodies(database: IDBDatabase, {
     },
     async getDeckBodyResidencySummary(deckId: string) {
       const transaction = database.transaction([STORE.cardCatalog, STORE.bodyResidency], "readonly");
-      const total = await requestResult(transaction.objectStore(STORE.cardCatalog).index("deckScan").count(IDBKeyRange.bound([deckId, ""], [deckId, "￿"])));
+      const total = await requestResult(transaction.objectStore(STORE.cardCatalog).index("deckSort").count(deckCatalogRange(deckId)));
       const residency = await requestResult<CardBodyResidencyRecord[]>(transaction.objectStore(STORE.bodyResidency).index("deckAccess").getAll(
         IDBKeyRange.bound([deckId, "", ""], [deckId, "￿", "￿"]),
       ));

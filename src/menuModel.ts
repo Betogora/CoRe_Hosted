@@ -117,7 +117,13 @@ const views: MenuView[] = [
     stats: [],
   },
 ];
-const primaryNavigationOrder: MenuViewId[] = ["uebersicht", "lernen", "neue-karten", "kartenstapel", "pruefungen"];
+const primaryNavigationOrder: MenuViewId[] = ["uebersicht", "lernen", "neue-karten", "pruefungen", "kartenstapel"];
+
+/** The browser tab's title: the area as the navigation names it, in a study session with its deck. */
+export function documentTitle(viewId: string, deckName = "") {
+  const area = views.find((view) => view.id === viewId)?.label;
+  return `${[area, deckName].filter(Boolean).join(" – ")} – CoRe`;
+}
 
 function navigationItem(view: MenuView) {
   return { id: view.id, label: view.label, iconKey: view.iconKey };

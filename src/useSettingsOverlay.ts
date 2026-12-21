@@ -1,6 +1,7 @@
 import React from "react";
 import { createStudyRoute, createViewRoute, settingsSectionGroup, type AppRoute, type DeckSettingsOverlay, type DeckSettingsSection, type SettingsSection } from "./appNavigation.ts";
 import type { SettingsDraftGuard, SettingsSaveScope } from "./appScreenProps.ts";
+import { modalHistory } from "./modalHistory.ts";
 import type { useNavigationGuard } from "./useNavigationGuard.ts";
 
 type SettingsOverlay = { settingsSection?: SettingsSection; deckSettings?: DeckSettingsOverlay };
@@ -86,7 +87,7 @@ export function useSettingsOverlay({ settingsSection, deckSettings, navigateToRo
     // settings both entries go, or going back would reopen the settings.
     if (settingsHistoryPushedRef.current && (!current.deckSettings || deckEntryAboveSettingsRef.current)) {
       settingsHistoryPushedRef.current = false;
-      window.history.go(current.deckSettings ? -2 : -1);
+      modalHistory.go(current.deckSettings ? -2 : -1);
       return;
     }
     navigateToRoute(withSettingsOverlay(current, {}), { replace: true });
@@ -94,7 +95,7 @@ export function useSettingsOverlay({ settingsSection, deckSettings, navigateToRo
 
   /** From a deck dialog to the single-deck area of the settings: back to the entry below, or in place of the deck dialog. */
   const returnToSettings = React.useCallback(() => {
-    if (deckEntryAboveSettingsRef.current) window.history.back();
+    if (deckEntryAboveSettingsRef.current) modalHistory.go(-1);
     else navigateToRoute(withSettingsOverlay(getCurrentRoute(), { settingsSection: "stapel" }), { replace: true });
   }, [getCurrentRoute, navigateToRoute]);
 
@@ -106,7 +107,7 @@ export function useSettingsOverlay({ settingsSection, deckSettings, navigateToRo
       return;
     }
     window.addEventListener("popstate", then, { once: true });
-    window.history.go(-2);
+    modalHistory.go(-2);
   }, []);
 
   const handleSettingsDraftStateChange = React.useCallback((guard: SettingsDraftGuard | null) => {

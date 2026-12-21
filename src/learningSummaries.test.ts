@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fakeLearningCloud, freshDevice as resetDevice } from "../tests/support/fakeLearningCloud.ts";
-import { createCoreDeck } from "./coreModel.ts";
+import { createCoreDeck, stableId } from "./coreModel.ts";
 import { createLearningSummary, createSummarySettings, deleteLearningSummary, duplicateLearningSummary, getSummaryReadingMinutes, groupSummariesByDeckTree, loadLearningSummaries, readLearningSummary, saveLearningSummary, summaryDescription, summaryPlainText } from "./learningSummaries.ts";
 
 const local = (userId = `summary-test-${crypto.randomUUID()}`) => ({ userId, cloud: null });
@@ -128,7 +128,7 @@ test("Lesezeit stammt aus dem tatsächlichen Inhalt statt der gewählten Ziellä
   assert.equal(getSummaryReadingMinutes("<p>Ein kurzer Text.</p>"), 1);
   assert.equal(getSummaryReadingMinutes(`<p>${"Wort ".repeat(201)}</p>`), 2);
 
-  assert.equal(summaryDescription({ ...createLearningSummary("deck", "T", createSummarySettings()), html: "<p>Ein kurzer Text.</p>" }), "Länge:\u00a0Mittel ·\u00a0Detailgrad:\u00a0Ausgewogen ·\u00a01\u00a0Min.\u00a0Lesezeit");
+  assert.equal(summaryDescription({ ...createLearningSummary("deck", "T", createSummarySettings()), html: "<p>Ein kurzer Text.</p>" }), "Länge:\u00a0Mittel, Detailgrad:\u00a0Ausgewogen, 1\u00a0Min.\u00a0Lesezeit");
 });
 
 test("Seiten und Zeichnungen bleiben gespeichert; Textprojektion und alte Fassungen bleiben lesbar", async () => {
@@ -182,4 +182,19 @@ test("Seiten und Striche überstehen Cloud-Roundtrip, Kopie und Konfliktfassung"
   const conflict = await saveLearningSummary(account, { ...original, pageFormat: "infinity" });
   assert.notEqual(conflict.saved.id, original.id);
   assert.deepEqual([conflict.saved.pageFormat, conflict.saved.pages, conflict.replaced?.summary?.pageFormat], ["infinity", pages, "portrait"]);
+});
+
+test("Ein vor der UUID-Umstellung lokal gespeicherter Entwurf bleibt unter den neuen IDs erhalten", async () => {
+  const account = local(), legacyDeck = `deck_${crypto.randomUUID()}`, legacyId = `summary_${crypto.randomUUID()}`;
+  const draft = { ...createLearningSummary(legacyDeck, "Offline-Entwurf", createSummarySettings()), id: legacyId };
+  const db = await new Promise<IDBDatabase>((resolve) => {
+    const request = indexedDB.open(`core.learningSummaries.v2.${account.userId}`, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("summaries", { keyPath: "id" }).createIndex("deckId", "deckId");
+    request.onsuccess = () => resolve(request.result);
+  });
+  await new Promise((resolve) => { const transaction = db.transaction("summaries", "readwrite"); transaction.objectStore("summaries").put({ id: legacyId, deckId: legacyDeck, summary: draft, revision: 3, pending: true }); transaction.oncomplete = resolve; });
+  db.close();
+  const { summaries, unsynced } = await loadLearningSummaries(account, [stableId(legacyDeck)]);
+  assert.deepEqual(summaries, [{ ...draft, id: stableId(legacyId), deckId: stableId(legacyDeck) }]);
+  assert.deepEqual([...unsynced], [stableId(legacyId)]);
 });

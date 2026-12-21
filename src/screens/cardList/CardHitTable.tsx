@@ -5,12 +5,18 @@ import type { CardCatalogEntry, NoteGraph } from "../../workspaceReplica.ts";
 import { FlagDot } from "../../ui/flagUi.tsx";
 import { CoreTag, EmptyState } from "../../ui/coreUi.tsx";
 import { CoreCheckbox } from "../../ui/formControls.tsx";
+import { useContextMenu, type MenuPoint } from "../../ui/useContextMenu.ts";
 import type { createHitListModel } from "./cardListModel.ts";
 import type { useVirtualRows } from "./virtualRows.ts";
 
 export type CardListItem =
   | { kind: "notice"; key: string }
   | { kind: "card"; key: string; listKey: string; index: number };
+/** Items by position; `item` is undefined outside the list. */
+export interface CardListItems<Item extends CardListItem = CardListItem> {
+  readonly length: number;
+  item(index: number): Item | undefined;
+}
 type CardHitRow = ReturnType<typeof createHitListModel>["cardRows"][number];
 
 function SortHeader({ field, label, sort, onChange, leading, children }: {
@@ -63,25 +69,16 @@ interface CardTableRowViewProps {
   checked: boolean;
   selecting: boolean;
   onToggleCheck: (cardId: string, range: boolean) => void;
+  /** Opens the card's menu at the pointer; absent where cards cannot be selected. */
+  onRowMenu?: (cardId: string, point: MenuPoint) => void;
 }
 
-const LONG_PRESS_MS = 500;
-
 /** Memoized so a page of up to 50 rows does not repaint on unrelated state changes. */
-const CardTableRowView = React.memo(function CardTableRowView({ virtualKey, deckId, card, frontPreview, nextStudyLabel, selected, marked, flag, flagNames, syncConflict, deckPath, onSelect, checked, selecting, onToggleCheck }: CardTableRowViewProps) {
+const CardTableRowView = React.memo(function CardTableRowView({ virtualKey, deckId, card, frontPreview, nextStudyLabel, selected, marked, flag, flagNames, syncConflict, deckPath, onSelect, checked, selecting, onToggleCheck, onRowMenu }: CardTableRowViewProps) {
   const suspended = !card.reviewable;
-  const pressTimer = React.useRef<number | null>(null);
-  const pressed = React.useRef(false);
-  const cancelPress = () => {
-    if (pressTimer.current !== null) window.clearTimeout(pressTimer.current);
-    pressTimer.current = null;
-  };
+  const menuTrigger = useContextMenu(onRowMenu ? (point) => onRowMenu(card.id, point) : null);
   const activate = (event: React.MouseEvent) => {
     event.stopPropagation();
-    if (pressed.current) {
-      pressed.current = false;
-      return;
-    }
     if (selecting || event.ctrlKey || event.metaKey || event.shiftKey) onToggleCheck(card.id, event.shiftKey);
     else onSelect(deckId, card.id);
   };
@@ -89,19 +86,7 @@ const CardTableRowView = React.memo(function CardTableRowView({ virtualKey, deck
     <tr
       data-virtual-key={virtualKey}
       onClick={activate}
-      onPointerDown={(event) => {
-        if (event.pointerType !== "touch") return;
-        cancelPress();
-        pressTimer.current = window.setTimeout(() => {
-          pressTimer.current = null;
-          pressed.current = true;
-          onToggleCheck(card.id, false);
-        }, LONG_PRESS_MS);
-      }}
-      onPointerUp={cancelPress}
-      onPointerCancel={cancelPress}
-      onPointerMove={(event) => { if (event.pointerType === "touch" && (Math.abs(event.movementX) > 4 || Math.abs(event.movementY) > 4)) cancelPress(); }}
-      onContextMenu={(event) => { if (pressed.current) event.preventDefault(); }}
+      {...menuTrigger}
       className={`cursor-pointer border-b border-core-border transition-colors ${checked ? "bg-core-info-soft" : suspended ? "bg-core-warning-soft hover:bg-core-warning-soft" : selected ? "bg-core-info-soft" : "bg-core-surface hover:bg-core-subtle"}`}
       data-selected={selected ? "true" : undefined}
       data-suspended={suspended ? "true" : undefined}
@@ -182,8 +167,8 @@ export function MatchingDecks({ groups, onOpen }: { groups: ReadonlyArray<{ id: 
 
 
 
-export function CardHitTable({ items, rowOf, virtual, loading, searching, selectionBar, sort, onSort, onStartSelecting, selectedCardId, selectedGraph, flagNames, syncConflictCardIds, deckPathOf, onSelect, isChecked, selecting, onToggleCheck }: {
-  items: CardListItem[];
+export function CardHitTable({ items, rowOf, virtual, loading, searching, selectionBar, sort, onSort, onStartSelecting, selectedCardId, selectedGraph, flagNames, syncConflictCardIds, deckPathOf, onSelect, isChecked, selecting, onToggleCheck, onRowMenu }: {
+  items: CardListItems;
   rowOf: (item: Extract<CardListItem, { kind: "card" }>) => CardHitRow | undefined;
   virtual: ReturnType<typeof useVirtualRows>;
   loading: boolean;
@@ -202,6 +187,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
   isChecked: (cardId: string) => boolean;
   selecting: boolean;
   onToggleCheck: (cardId: string, range: boolean) => void;
+  onRowMenu?: (cardId: string, point: MenuPoint) => void;
 }) {
   const theadRef = React.useRef<HTMLTableSectionElement>(null);
   const dueColumnRef = React.useRef<HTMLTableColElement>(null);
@@ -220,11 +206,25 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
     const sample = dueSampleRef.current;
     if (!sample) return undefined;
     const fit = () => { if (dueColumnRef.current) dueColumnRef.current.style.width = `calc(${sample.getBoundingClientRect().width}px + 0.5rem)`; };
-    fit();
+    // The observer's first report comes after the frame's layout and before its paint, so measuring here would only
+    // force that layout into the render's task.
     const observer = new ResizeObserver(fit);
     observer.observe(sample);
     return () => observer.disconnect();
   }, [barShown, tableShown]);
+  // A stuck head marks itself for its own bottom line and, on phones, to keep the navigation island away (styles.css).
+  React.useEffect(() => {
+    const head = theadRef.current;
+    if (!head) return undefined;
+    const update = () => head.toggleAttribute("data-stuck", head.getBoundingClientRect().top - (head.closest("table")?.getBoundingClientRect().top ?? 0) > 0.5);
+    update();
+    document.addEventListener("scroll", update, { capture: true, passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      document.removeEventListener("scroll", update, { capture: true });
+      window.removeEventListener("resize", update);
+    };
+  }, [tableShown]);
   return tableShown ? (
     <div className="min-w-0 max-w-full overflow-clip rounded-panel border border-core-border bg-core-surface" data-testid="card-library-sheet">
   <table className="w-full table-fixed border-collapse" data-testid="card-library-table" aria-busy={loading || undefined} aria-rowcount={items.length}>
@@ -234,7 +234,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
         <col className="w-20 sm:w-[5.5rem]" />
       </colgroup>
       {/* From xl the screen region scrolls; its top padding (xl:py-10 in App) would otherwise hold the header 40 px low. */}
-      <thead ref={theadRef} onChangeCapture={(event) => { toggledInHeader.current = event.target instanceof HTMLInputElement && event.target.type === "checkbox" && event.currentTarget.contains(event.target); }} onClickCapture={(event) => { if (event.target instanceof Element && event.target.closest(".core-card-selection-close")) toggledInHeader.current = true; }} className="sticky top-[var(--shell-sticky-top)] z-10 bg-core-surface">
+      <thead ref={theadRef} onChangeCapture={(event) => { toggledInHeader.current = event.target instanceof HTMLInputElement && event.target.type === "checkbox" && event.currentTarget.contains(event.target); }} onClickCapture={(event) => { if (event.target instanceof Element && event.target.closest(".core-card-selection-close")) toggledInHeader.current = true; }} className="sticky top-0 z-10 bg-core-surface md:top-[var(--shell-sticky-top)]">
         {selectionBar ? (
           <tr className="core-card-table-header border-b border-core-border">
             <th scope="col" colSpan={3} className="p-0 text-left font-normal">
@@ -272,7 +272,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
       </thead>
       <tbody ref={virtual.listRef as React.Ref<HTMLTableSectionElement>} data-testid="card-library-rows" className={loading ? "[&>tr[data-card-row]]:opacity-60" : undefined}>
         {virtual.paddingTop > 0 ? <tr aria-hidden="true" style={{ height: virtual.paddingTop }} /> : null}
-        {items.slice(virtual.start, virtual.end + 1).map((item) => {
+        {Array.from({ length: Math.max(0, virtual.end + 1 - virtual.start) }, (_, offset) => items.item(virtual.start + offset)!).map((item) => {
           if (item.kind === "notice") {
             return (
               <tr key={item.key} data-virtual-key={item.key} className="border-b border-core-border bg-core-warning-soft">
@@ -311,6 +311,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
               checked={isChecked(card.id)}
               selecting={selecting}
               onToggleCheck={onToggleCheck}
+              onRowMenu={onRowMenu}
             />
           );
         })}

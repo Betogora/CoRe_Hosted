@@ -210,7 +210,7 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
           <FlagPicker value={card.ankiFlag} names={services.flagNames} onValueChange={onSetFlag} onEditNames={services.openFlagNames} />
           <div className="flex min-h-control items-center justify-between gap-3 border-t border-core-border pt-3">
             <span className="core-body font-medium text-core-text">Markiert</span>
-            <CoreTooltip label="Markieren · Strg+K">
+            <CoreTooltip label="Markieren (Strg+K)">
               <CardMarkButton marked={note.marked} onMarkedChange={onSetMarked} />
             </CoreTooltip>
           </div>
@@ -269,7 +269,7 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
                 const content = (
                   <>
                     <span className="font-semibold text-core-text">{notePromptLabel(note.content, sibling.promptKey)}</span>
-                    <span className="min-w-0 truncate text-core-muted">{deckName(sibling.deckId)} · {cardStateLabel(sibling, note, dayOptions)}</span>
+                    <span className="min-w-0 truncate text-core-muted">{deckName(sibling.deckId)} ({cardStateLabel(sibling, note, dayOptions)})</span>
                   </>
                 );
                 return (

@@ -23,6 +23,7 @@ test("learning rows expose shared counts, direct activation, settings and drag-a
       onOpenDeckSettings={() => undefined}
       onSetDeckCoreMode={() => undefined}
       onMoveDeck={() => null}
+      onDeleteDeck={async () => false}
       collapsedDeckIds={[]}
       onSetDeckExpanded={() => undefined}
     />,
@@ -71,7 +72,7 @@ test("quick deck creation asks only for a name and optional parent deck", () => 
     <LearnScreen
       decks={createWorldCapitalsSeed().decks}
       now="2026-08-06T10:00:00.000Z"
-      initialParentDeckId="deck_world_capitals"
+      initialParentDeckId={createWorldCapitalsSeed().decks[0].id}
       onStartDeck={() => undefined}
       onCreateDeck={() => null}
       focusedDeckId={null}
@@ -84,6 +85,7 @@ test("quick deck creation asks only for a name and optional parent deck", () => 
       onOpenDeckSettings={() => undefined}
       onSetDeckCoreMode={() => undefined}
       onMoveDeck={() => null}
+      onDeleteDeck={async () => false}
       collapsedDeckIds={[]}
       onSetDeckExpanded={() => undefined}
     />,
@@ -115,6 +117,7 @@ test("quick deck creation remains visible without existing decks", () => {
       onOpenDeckSettings={() => undefined}
       onSetDeckCoreMode={() => undefined}
       onMoveDeck={() => null}
+      onDeleteDeck={async () => false}
       collapsedDeckIds={[]}
       onSetDeckExpanded={() => undefined}
     />,
@@ -150,6 +153,7 @@ test("learning keeps duplicate subdeck names distinguishable and handles unavail
       onOpenDeckSettings={() => undefined}
       onSetDeckCoreMode={() => undefined}
       onMoveDeck={() => null}
+      onDeleteDeck={async () => false}
       collapsedDeckIds={[]}
       onSetDeckExpanded={() => undefined}
     />,
@@ -171,6 +175,7 @@ test("learning keeps duplicate subdeck names distinguishable and handles unavail
       onOpenDeckSettings={() => undefined}
       onSetDeckCoreMode={() => undefined}
       onMoveDeck={() => null}
+      onDeleteDeck={async () => false}
       collapsedDeckIds={[]}
       onSetDeckExpanded={() => undefined}
     />,

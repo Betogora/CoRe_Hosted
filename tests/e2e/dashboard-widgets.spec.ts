@@ -56,14 +56,14 @@ async function beginDrag(page: Page) {
   await expect.poll(async () => {
     const rect = (await page.locator('[data-dashboard-widget="learning"]').boundingBox())!;
     await page.mouse.move(rect.x + rect.width / 2, rect.y + 70, { steps: 2 });
-    return page.locator('[data-dashboard-widget="learning"]').getAttribute("data-drop-target");
-  }).toBe("true");
-  await expect(page.getByTestId("dashboard-widget-drag-preview")).toBeVisible();
-  const preview = await page.getByTestId("dashboard-widget-drag-preview").boundingBox();
+    return page.locator('[data-dashboard-widget="learning"]').getAttribute("data-drop-state");
+  }).toBe("valid");
+  await expect(page.getByTestId("drag-chip")).toBeVisible();
+  const preview = await page.getByTestId("drag-chip").boundingBox();
   expect(preview).not.toBeNull();
   expect(preview!.x).toBeGreaterThanOrEqual(0);
   expect(preview!.x + preview!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  await expect(page.locator('[data-dashboard-widget="learning"]')).toHaveAttribute("data-drop-target", "true");
+  await expect(page.locator('[data-dashboard-widget="learning"]')).toHaveAttribute("data-drop-state", "valid");
 }
 
 test("Kacheln stehen ab 640 px nebeneinander: zwei Spalten bis 999, drei ab 1000", async ({ page }) => {
@@ -93,7 +93,7 @@ for (const { width, height } of sizes) for (const theme of matrixThemes) {
     if (visualOutput) await page.screenshot({ path: info.outputPath("02-ziehen.png") });
     await page.keyboard.press("Escape");
     await page.mouse.up();
-    await expect(page.getByTestId("dashboard-widget-drag-preview")).toHaveCount(0);
+    await expect(page.getByTestId("drag-chip")).toHaveCount(0);
     await expect.poll(() => order(page)).toEqual(defaults);
     await expect(page.getByRole("button", { name: "Fertig", exact: true })).toBeVisible();
     await beginDrag(page);
@@ -121,7 +121,7 @@ test("Widget-Drag scrollt den tatsächlichen Inhaltsbereich und Escape verwirft 
   await expect.poll(() => product.evaluate((element) => element.scrollTop)).toBeGreaterThan(before + 100);
   await page.keyboard.press("Escape"); await page.mouse.up();
   await expect.poll(() => order(page)).toEqual(defaults);
-  await expect(page.getByTestId("dashboard-widget-drag-preview")).toHaveCount(0);
+  await expect(page.getByTestId("drag-chip")).toHaveCount(0);
 });
 
 test("Touch-Drag übernimmt erst beim Loslassen; touchCancel verwirft die Vorschau", async ({ page }) => {
@@ -139,12 +139,12 @@ test("Touch-Drag übernimmt erst beim Loslassen; touchCancel verwirft die Vorsch
       target = { x: rect!.x + rect!.width / 2, y: rect!.y + 70 };
     }
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [target] });
-    await expect(page.getByTestId("dashboard-widget-drag-preview")).toBeVisible();
+    await expect(page.getByTestId("drag-chip")).toBeVisible();
     await expect.poll(() => order(page)).toEqual(defaults);
     await expect.poll(async () => (await previewOrder(page))[0]).toBe("timer");
     await session.send("Input.dispatchTouchEvent", { type: cancel ? "touchCancel" : "touchEnd", touchPoints: [] });
     await expect.poll(() => order(page)).toEqual(cancel ? defaults : ["timer", "learning", "motivation", "decks", "todos", "heatmap"]);
-    await expect(page.getByTestId("dashboard-widget-drag-preview")).toHaveCount(0);
+    await expect(page.getByTestId("drag-chip")).toHaveCount(0);
   }
   await session.detach();
 });
@@ -269,7 +269,7 @@ for (const { width, height } of matrixViewports()) for (const theme of matrixThe
     const widget = page.locator('[data-dashboard-widget="motivation"]');
     await expect(widget).toHaveAttribute("data-width", "small");
     await widget.scrollIntoViewIfNeeded();
-    await expect(widget.getByRole("heading", { name: "Dein Impuls" })).toBeVisible();
+    await expect(widget.getByRole("heading", { name: "Dein Impuls" })).toHaveClass(/sr-only/);
     await expect(widget.getByRole("button", { name: "Gehirn begrüßen" })).toBeVisible();
     if (visualOutput) await page.screenshot({ path: info.outputPath("motivation.png") });
     expect(await widget.evaluate((element) => element.scrollWidth > element.clientWidth + 1)).toBe(false);
@@ -450,6 +450,22 @@ test("Aufgaben: alle offenen Aufgaben in scrollender Liste, Inline-Plus und ausk
   await expect(planned).toHaveCount(plannedCount);
 });
 
+test("Fokusrahmen: nach Escape setzt die App den Fokus ohne Rahmen, Tab zeigt ihn sofort", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=dashboard");
+  const box = page.locator(".dashboard-todos");
+  const add = box.getByRole("button", { name: "Neue Aufgabe", exact: true });
+  const outline = () => page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(box.getByRole("textbox", { name: "Eigene Aufgabe", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  expect(await outline()).toBe("none");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(add).toBeFocused();
+  expect(await outline()).toBe("solid");
+});
 
 for (const { width, height } of sizes) for (const theme of matrixThemes) {
   test(`Kompakte Widgets, Kacheln und Menüband ${width}×${height} ${theme}`, async ({ page }, info) => {
@@ -524,18 +540,35 @@ test("die Heatmap-Farbe lässt sich im Bearbeitungsmodus am Widget wählen", asy
   await expect(picker).toHaveCount(1);
   await expect(page.locator('[data-dashboard-widget="heatmap"]').getByRole("button", { name: "Heatmap-Farbe ändern", exact: true })).toBeVisible();
   await picker.click();
-  await page.getByRole("radio", { name: "Farbe #3FA66B", exact: true }).click();
-  await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#3fa66b");
+  await page.getByRole("radio", { name: "Farbe #2C7DA0", exact: true }).click();
+  await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#2c7da0");
+});
+
+test("jedes Widget wählt im Bearbeitungsmodus eine eigene Farbe, die einen Reload übersteht", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=dashboard");
+  const widget = page.locator('[data-dashboard-widget="todos"]');
+  await page.getByRole("button", { name: "Seite bearbeiten", exact: true }).click();
+  for (const id of ["learning", "motivation", "decks", "todos"]) {
+    await expect(page.locator(`[data-dashboard-widget="${id}"]`).getByRole("button", { name: /^Farbe für .+ ändern$/ })).toHaveCount(1);
+  }
+  await widget.getByRole("button", { name: "Farbe für To-dos ändern", exact: true }).click();
+  await page.getByRole("radio", { name: "Farbe #2C7DA0", exact: true }).click();
+  await expect(widget.locator(".dashboard-poster")).toHaveCSS("background-color", "rgb(44, 125, 160)");
+  await page.reload();
+  await expect(widget.locator(".dashboard-poster")).toHaveCSS("background-color", "rgb(44, 125, 160)");
+  await page.getByRole("button", { name: "Seite bearbeiten", exact: true }).click();
+  await page.getByRole("button", { name: "Standardlayout", exact: true }).click();
+  await expect(widget.locator(".dashboard-poster")).not.toHaveCSS("background-color", "rgb(44, 125, 160)");
 });
 
 test("die Lerntimer-Farbe lässt sich getrennt von der Heatmap am Widget wählen", async ({ page }) => {
   await page.goto("/docs/ui-elements.html?preview=dashboard");
   const tile = page.locator('[data-dashboard-widget="timer"] .core-study-timer-tile');
-  await expect(tile).toHaveCSS("background-color", "rgb(185, 94, 0)");
+  await expect(tile).toHaveCSS("background-color", "rgb(239, 125, 0)");
   await page.getByRole("button", { name: "Seite bearbeiten", exact: true }).click();
   await page.locator('[data-dashboard-widget="timer"]').getByRole("button", { name: "Lerntimer-Farbe ändern", exact: true }).click();
-  await page.getByRole("radio", { name: "Farbe #3FA66B", exact: true }).click();
-  await expect(tile).toHaveCSS("background-color", "rgb(63, 166, 107)");
-  await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#b95e00");
-  expect(await page.evaluate(() => localStorage.getItem("core.studyTimer.color.v1"))).toBe("#3fa66b");
+  await page.getByRole("radio", { name: "Farbe #2C7DA0", exact: true }).click();
+  await expect(tile).toHaveCSS("background-color", "rgb(44, 125, 160)");
+  await expect(page.locator('[data-dashboard-widget="heatmap"] [data-heatmap-history-color]')).toHaveAttribute("data-heatmap-history-color", "#ef7d00");
+  expect(await page.evaluate(() => localStorage.getItem("core.studyTimer.color.v1"))).toBe("#2c7da0");
 });

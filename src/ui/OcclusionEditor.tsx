@@ -41,7 +41,7 @@ const MODE_OPTIONS = [
   { value: "hide-one-guess-one", label: "Nur eine" },
 ] as const;
 
-const GROUP_COLORS = ["var(--core-brand-accent)", "var(--core-brand-primary)", "var(--core-warning)", "var(--core-success)", "var(--core-brand-secondary)"];
+const GROUP_COLORS = ["var(--core-accent-deep)", "var(--core-brand-primary)", "var(--core-warning)", "var(--core-success)", "var(--core-brand-secondary)"];
 const SHAPE_NAMES: Record<OcclusionMask["shape"]["kind"], string> = { rect: "Rechteck", ellipse: "Ellipse", polygon: "Polygon", text: "Text", overlay: "Maskenbild" };
 
 function groupColor(mask: OcclusionMask) {
@@ -271,7 +271,7 @@ export function OcclusionEditor({ imageUrl, imageAlt, masks, mode, onMasksChange
           <li key={group.ordinal}>
             <button type="button" disabled={disabled} onClick={() => setSelected(group.masks.map((mask) => mask.id))} className="inline-flex min-h-button items-center gap-2 rounded-control border border-core-border bg-core-surface px-3 core-body font-medium text-core-text transition-colors hover:bg-core-subtle">
               <span className="size-3 rounded-round" style={{ background: groupColor(group.masks[0]) }} aria-hidden="true" />
-              Karte {group.ordinal}{group.masks.length > 1 ? ` · ${group.masks.length} Masken` : ""}
+              Karte {group.ordinal}{group.masks.length > 1 ? `, ${group.masks.length} Masken` : ""}
             </button>
           </li>
         ))}

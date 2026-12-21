@@ -4,6 +4,7 @@ import { readActiveAccountState, resetToFreshLocalState, shareFreshLocalState, s
 import { openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem, shellBackButton, switchColorScheme } from "./support/navigationMenu.ts";
 import { matrixThemes, matrixViewports } from "./support/visualMatrix.ts";
+import { stableId } from "../../src/coreModel.ts";
 
 function mainMenu(page: Page) {
   return page.getByRole("navigation", { name: /Hauptmenü|Mobile Hauptnavigation/ }).filter({ visible: true });
@@ -16,24 +17,39 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     const page = await freshPage();
 
     const menu = mainMenu(page);
-    await expect(menu.getByRole("button")).toHaveText(["Heute", "Lernen", "Erstellen", "Karten", "Prüfung"]);
+    await expect(menu.getByRole("button")).toHaveText(["Heute", "Lernen", "Erstellen", "Prüfung", "Karten"]);
 
-    await menu.getByRole("button", { name: "Erstellen" }).click();
-    await expect(page.getByRole("button", { name: /Karten selbst erstellen/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Import\b/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Karten automatisch erstellen lassen/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Erstellungsart" }).getByRole("button")).toHaveCount(3);
+    const createTab = menu.getByRole("button", { name: "Erstellen" });
+    // Until the popover has loaded, the tab leads to the creation hub instead.
+    await expect(createTab).toHaveAttribute("aria-haspopup", "dialog");
+    await createTab.click();
+    const createMenu = page.locator('[data-navigation-menu="create"]');
+    const ways = createMenu.getByRole("button");
+    await expect(ways).toHaveCount(3);
+    for (const [index, name] of ["Karten selbst erstellen", "Import", "Karten automatisch erstellen lassen"].entries()) await expect(ways.nth(index)).toHaveAccessibleName(name);
+    await expect(ways.nth(1)).toHaveAccessibleDescription("APKG, COLPKG, TXT, CSV, TSV");
+    await createMenu.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+    // The menu continues the command bar: same width, hanging from its bottom edge.
+    const [bar, panel] = await Promise.all([menu.boundingBox(), createMenu.boundingBox()]);
+    expect(Math.abs(panel!.x - bar!.x)).toBeLessThan(1);
+    expect(Math.abs(panel!.width - bar!.width)).toBeLessThan(1);
+    expect(Math.abs(panel!.y - (bar!.y + bar!.height))).toBeLessThan(1);
+    await createMenu.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(page).toHaveURL(/\/neue-karten\?method=import$/);
+    await expect(createMenu).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Karten importieren" })).toBeVisible();
     await expect(page.locator("header[data-navigation-layout]:visible").getByRole("button", { name: "Menü", exact: true })).toBeVisible();
   });
 
-  test("app chrome switches exactly at the 1280 pixel top bar breakpoint", async () => {
+  test("app chrome switches exactly at the 768 pixel top bar breakpoint", async () => {
     const page = await freshPage();
 
     const topBar = page.locator('[data-navigation-layout="top-bar"]');
     const mobileHeader = page.locator('[data-navigation-layout="mobile-header"]');
     const bottomNavigation = page.locator('[data-navigation-layout="bottom-bar"]');
 
-    await page.setViewportSize({ width: 1279, height: 900 });
+    await page.goto("/");
+    await page.setViewportSize({ width: 767, height: 900 });
     await expect(topBar).toBeHidden();
     await expect(mobileHeader).toBeVisible();
     await expect(bottomNavigation).toBeVisible();
@@ -46,7 +62,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     await expect(settingsDialog(page)).toBeVisible();
     await expect(mobileMenuButton).toHaveClass(/!text-core-action/);
 
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 768, height: 900 });
     await expect(topBar).toBeVisible();
     await expect(mobileHeader).toBeHidden();
     await expect(bottomNavigation).toBeHidden();
@@ -57,7 +73,6 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     await expect(desktopMenuButton).toHaveClass(/core-action-ghost/);
     await expect(desktopMenuButton).toHaveClass(/!text-core-action/);
     await expect(page.locator('[aria-label="Seiteninhalt"]')).toHaveCSS("padding-left", "24px");
-    await expect(page.locator('[aria-label="Seiteninhalt"]')).toHaveCSS("padding-right", "24px");
     const desktopLayout = await topBar.evaluate((element) => {
       const panel = element.querySelector<HTMLElement>("[data-shell-bar]")!;
       const region = document.querySelector<HTMLElement>('[aria-label="Seiteninhalt"]')!;
@@ -67,7 +82,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
       const targets = Array.from(element.querySelectorAll<HTMLElement>("nav button, [data-navigation-utility]"));
       const utilities = Array.from(element.querySelectorAll<HTMLElement>("[data-navigation-utility]")).map((target) => target.getBoundingClientRect());
       return {
-        scrollbar: region.offsetWidth - region.clientWidth,
+        endInset: Number.parseFloat(getComputedStyle(region).paddingRight) + region.offsetWidth - region.clientWidth,
         panel: { x: panelRect.x, y: panelRect.y, width: panelRect.width, height: panelRect.height },
         navigationCenterOffset: Math.abs(navigationRect.x + navigationRect.width / 2 - (panelRect.x + panelRect.width / 2)),
         utilitiesRightOfNavigation: utilities.every((rect) => rect.x >= navigationRect.right),
@@ -79,7 +94,9 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
         }),
       };
     });
-    expect(desktopLayout.panel).toEqual({ x: 16, y: 16, width: 1248 - desktopLayout.scrollbar, height: 48 });
+    // The reserved scrollbar gutter plus the end padding mirror the 24 px start padding.
+    expect(desktopLayout.endInset).toBe(24);
+    expect(desktopLayout.panel).toEqual({ x: 0, y: 0, width: 768, height: 55 });
     expect(desktopLayout.navigationCenterOffset).toBeLessThan(1);
     expect(desktopLayout.utilitiesRightOfNavigation).toBe(true);
     expect(desktopLayout.utilitiesInOneRow).toBe(true);
@@ -266,7 +283,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
 
   test("creation choices stay compact in both desktop target viewports", async () => {
     const page = await freshPage();
-    await mainMenu(page).getByRole("button", { name: "Erstellen" }).click();
+    await page.goto("/neue-karten");
 
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
       await page.setViewportSize(viewport);
@@ -296,10 +313,10 @@ test("dark mode is switched in the appearance settings and persists across reloa
   await openNavigationMenuItem(page, "Einstellungen");
   const dialog = settingsDialog(page);
   await openSettingsArea(dialog, "darstellung");
-  const darkSwitch = dialog.getByRole("switch", { name: "Dark Mode" });
-  await expect(darkSwitch).toBeChecked();
+  const scheme = dialog.getByRole("group", { name: "Farbschema" });
+  await expect(scheme.getByRole("button", { name: "Dunkel", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-  await darkSwitch.uncheck();
+  await scheme.getByRole("button", { name: "Hell", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-core-theme", "light");
   expect(await page.evaluate((key) => localStorage.getItem(key), CORE_THEME_STORAGE_KEY)).toBe("light");
   await page.keyboard.press("Escape");
@@ -356,9 +373,9 @@ test("general and learning settings each save their sections together through on
 test("deck expansion responds immediately and preserves the complete profile across reload and an isolated browser context", async ({ page, browser }) => {
   await resetToFreshLocalState(page, { path: "/lernen" });
   const before = (await readActiveAccountState(page)).profile;
-  const rootRow = page.getByTestId("learn-deck-row-deck_world_capitals");
+  const rootRow = page.getByTestId(`learn-deck-row-${stableId("deck_world_capitals")}`);
   const toggle = rootRow.getByRole("button", { name: /Unterstapel von Welt-Hauptstädte (?:anzeigen|ausblenden)/ });
-  const child = page.getByTestId("learn-deck-row-deck_world_capitals_afrika");
+  const child = page.getByTestId(`learn-deck-row-${stableId("deck_world_capitals_afrika")}`);
 
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(child).toBeVisible();
@@ -411,11 +428,11 @@ test("pinned decks on Heute stay in the profile and unpin only after confirmatio
   await expect(widget.getByRole("heading", { name: "Oft gelernte Stapel", exact: true })).toBeVisible();
   await widget.getByRole("combobox", { name: "Stapel anpinnen" }).click();
   await page.getByRole("option", { name: "Welt-Hauptstädte / Afrika", exact: true }).click();
-  const pinned = widget.getByTestId("pinned-deck-deck_world_capitals_afrika");
+  const pinned = widget.getByTestId(`pinned-deck-${stableId("deck_world_capitals_afrika")}`);
   await expect(pinned).toBeVisible();
-  await expect(widget.locator("li").first()).toHaveAttribute("data-testid", "pinned-deck-deck_world_capitals_afrika");
+  await expect(widget.locator("li").first()).toHaveAttribute("data-testid", `pinned-deck-${stableId("deck_world_capitals_afrika")}`);
   await expect(widget.getByRole("heading", { name: "Angepinnte Stapel", exact: true })).toBeVisible();
-  await expect.poll(async () => (await readActiveAccountState(page)).profile.uiPreferences.dashboardPinnedDeckIds).toEqual(["deck_world_capitals_afrika"]);
+  await expect.poll(async () => (await readActiveAccountState(page)).profile.uiPreferences.dashboardPinnedDeckIds).toEqual([stableId("deck_world_capitals_afrika")]);
 
   await page.reload();
   await expect(pinned).toBeVisible();
@@ -443,7 +460,7 @@ test("a pin on this device keeps a newer setting from another device and shows i
   await expect.poll(async () => {
     const { data } = await client.from("profiles").select("scheduler_preferences,ui_preferences").eq("id", userId).single();
     return [(data?.scheduler_preferences as { dayStartHour?: number } | undefined)?.dayStartHour, (data?.ui_preferences as { dashboardPinnedDeckIds?: string[] } | undefined)?.dashboardPinnedDeckIds];
-  }, { timeout: 20_000 }).toEqual([5, ["deck_world_capitals_afrika"]]);
+  }, { timeout: 20_000 }).toEqual([5, [stableId("deck_world_capitals_afrika")]]);
   await expect.poll(async () => (await readActiveAccountState(page)).profile.schedulerPreferences.dayStartHour, { timeout: 20_000 }).toBe(5);
 });
 
@@ -507,12 +524,24 @@ test("Lerntimer starts globally, persists, stays synchronized between tabs and e
   const minutes = control.getByRole("spinbutton", { name: "Minuten", exact: true });
   await minutes.fill("1.5");
   await expect(minutes).toHaveValue("25");
+  const seconds = control.getByRole("spinbutton", { name: "Sekunden", exact: true });
+  await minutes.fill("1");
+  await seconds.fill("30");
+  await expect(control.locator("button").first()).toContainText("1:30 Min.");
+  await seconds.fill("");
+  await seconds.press("Tab");
+  await expect(seconds).toHaveValue("00");
+  await minutes.fill("999");
+  await seconds.fill("59");
+  await seconds.press("Tab");
+  await expect(seconds, "die längste Dauer startet so, wie sie dasteht").toHaveValue("59");
 
   const secondPage = await context.newPage();
   await secondPage.goto("/");
   await secondPage.getByRole("navigation", { name: /Hauptmen/ }).waitFor({ state: "visible" });
 
   await minutes.fill("25");
+  await seconds.fill("00");
   await control.getByRole("button", { name: "Lerntimer starten", exact: true }).click();
   await expect(page.locator('[data-navigation-layout="top-bar"] [data-pomodoro-pill]')).toHaveAttribute("aria-label", "Lerntimer pausieren, noch 25 Min.");
   await expect(secondPage.locator('[data-navigation-layout="top-bar"] [data-pomodoro-pill]')).toHaveAttribute("aria-label", "Lerntimer pausieren, noch 25 Min.");
@@ -707,7 +736,7 @@ test("help opens with a short entry and links its stories and reference topics a
 
   await expect(page.getByTestId("memory-y-axis-break")).toBeVisible();
   await expect(page.getByText("Ausschnitt 90–100 %", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("x. Wiederholung · Variante", { exact: true })).toBeVisible();
+  await expect(page.getByText("x. Wiederholung mit Variante", { exact: true })).toBeVisible();
 
   const memoryCurve = page.getByTestId("memory-curve");
   const variantReview = page.getByTestId("memory-review-point-variant");

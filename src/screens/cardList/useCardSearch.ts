@@ -3,7 +3,7 @@ import type { DecksCardPage, DecksScreenProps } from "../../appScreenProps.ts";
 import type { Deck } from "../../coreTypes.ts";
 import { cancelFieldTiming, finishFieldTiming, startFieldTiming } from "../../fieldTimings.ts";
 import { CARD_TABLE_PAGE_SIZE, createCardSearchContext, createCardTableModel, DEFAULT_CARD_TABLE_SORT, sameCardTableSort, type CardTableSort, type CardTableSortField, type LibraryOptions } from "../../libraryModel.ts";
-import type { CardListItem } from "./CardHitTable.tsx";
+import type { CardListItem, CardListItems } from "./CardHitTable.tsx";
 import { createHitListModel, createPagedCardTableModel } from "./cardListModel.ts";
 import { useVirtualRows } from "./virtualRows.ts";
 
@@ -72,40 +72,36 @@ export function useCardSearch({ decks, libraryDecks, cardPages, deckSummaries, n
     if (query === deferredQuery && !cardsLoading) finishFieldTiming("card-list");
   }, [cardsLoading, deferredQuery, query]);
   React.useEffect(() => () => cancelFieldTiming("card-list"), []);
-  // Items hold only the structure; rows are looked up at render, so an arriving page does not rebuild 50,000 items.
+  // Items hold only the structure and are made when read, so neither an arriving page nor a list of 50,000 cards builds
+  // them all; rows are looked up at render.
   const limitedHits = Boolean(cardPages?.[HIT_LIST_KEY]?.limitedToLocalCatalog);
-  const items = React.useMemo<CardListItem[]>(() => {
-    const list: CardListItem[] = limitedHits ? [{ kind: "notice", key: "notice:hits" }] : [];
-    for (let index = 0; index < hitList.totalCardCount; index += 1) list.push({ kind: "card", key: `hit:${index}`, listKey: HIT_LIST_KEY, index });
-    return list;
+  const { items, cardItems } = React.useMemo(() => {
+    const count = hitList.totalCardCount;
+    const made = new Map<number, Extract<CardListItem, { kind: "card" }>>();
+    const card = (index: number) => {
+      if (index < 0 || index >= count) return undefined;
+      let item = made.get(index);
+      if (!item) made.set(index, item = { kind: "card", key: `hit:${index}`, listKey: HIT_LIST_KEY, index });
+      return item;
+    };
+    const notice: CardListItem = { kind: "notice", key: "notice:hits" };
+    const cards: CardListItems<Extract<CardListItem, { kind: "card" }>> = { length: count, item: card };
+    const all: CardListItems = limitedHits ? { length: count + 1, item: (index) => index === 0 ? notice : card(index - 1) } : cards;
+    return { items: all, cardItems: cards };
     // The length and the notice stand for the structure; the rows are read at render.
   }, [hitList.totalCardCount, limitedHits]);
   const rowOf = (item: Extract<CardListItem, { kind: "card" }> | undefined) => item ? hitList.rowsByIndex.get(item.index) : undefined;
-  const cardItems = React.useMemo(() => items.filter((item): item is Extract<CardListItem, { kind: "card" }> => item.kind === "card"), [items]);
-  const listStarts = React.useMemo(() => {
-    const starts = new Map<string, { card: number; item: number }>();
-    let card = 0;
-    items.forEach((item, index) => {
-      if (item.kind !== "card") return;
-      if (!starts.has(item.listKey)) starts.set(item.listKey, { card, item: index });
-      card += 1;
-    });
-    return starts;
-  }, [items]);
+  // The hit list is the only list; its cards follow the notice, if any.
+  const noticeRows = limitedHits ? 1 : 0;
   /** Position of a loaded card among all card rows (`card`) and all items (`item`). */
   const locateCard = (cardId: string | null) => {
-    if (!cardId) return null;
-    for (const [index, row] of hitList.rowsByIndex) {
-      const start = row.id === cardId ? listStarts.get(HIT_LIST_KEY) : undefined;
-      if (start) return { card: start.card + index, item: start.item + index };
-    }
+    if (!cardId || !cardItems.length) return null;
+    for (const [index, row] of hitList.rowsByIndex) if (row.id === cardId) return { card: index, item: noticeRows + index };
     return null;
   };
-  const itemKey = React.useCallback((index: number) => items[index].key, [items]);
-  const itemEstimate = React.useCallback((index: number) => {
-    const item = items[index];
-    return item.kind === "card" ? ROW_ESTIMATE.card : ROW_ESTIMATE.notice;
-  }, [items]);
+  // Keys are made without their items: once one row differs in height, every row's key is read for the offsets.
+  const itemKey = React.useCallback((index: number) => index < noticeRows ? "notice:hits" : `hit:${index - noticeRows}`, [noticeRows]);
+  const itemEstimate = React.useCallback((index: number) => index < noticeRows ? ROW_ESTIMATE.notice : ROW_ESTIMATE.card, [noticeRows]);
   const virtual = useVirtualRows({ count: items.length, keyAt: itemKey, estimate: itemEstimate });
   // Pages of the rows near the visible area load as the list scrolls; a list not shown for the current search, sort
   // and scope loads its first page, which also brings its length. Each page is asked once per list version.
@@ -130,7 +126,7 @@ export function useCardSearch({ decks, libraryDecks, cardPages, deckSummaries, n
     const need = (listKey: string, page: number) => needed.set(`${listKey}#${page}`, { listKey, page });
     if (!isShown(HIT_LIST_KEY)) need(HIT_LIST_KEY, 0);
     for (let index = Math.max(0, virtual.start); index <= virtual.end; index += 1) {
-      const item = items[index];
+      const item = items.item(index);
       if (item?.kind === "card" && (!rowOf(item) || !isShown(item.listKey))) need(item.listKey, Math.floor(item.index / CARD_TABLE_PAGE_SIZE));
     }
     if (pendingHit) need(pendingHit.listKey, Math.floor(pendingHit.index / CARD_TABLE_PAGE_SIZE));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyCardSelection, isCardChecked, reduceCardSelection, selectedCardIds, selectedStudyIds, selectionCount, type CardSelection, type CardSelectionEvent, type HitRows } from "./cardSelectionModel.ts";
+import { cardActionForKey, emptyCardSelection, isCardChecked, reduceCardSelection, selectedCardIds, selectedStudyIds, selectionCount, type CardSelection, type CardSelectionEvent, type HitRows } from "./cardSelectionModel.ts";
 
 // Position 3 is not loaded yet.
 const ROWS: HitRows = new Map([[0, { id: "a" }], [1, { id: "b" }], [2, { id: "c" }], [4, { id: "e" }], [5, { id: "f" }]]);
@@ -87,4 +87,35 @@ test("studying the selection keeps the hit order and narrows it to the checked c
   const hits = ["f", "a", "c", "b"];
   assert.deepEqual(selectedStudyIds(run(toggle("b"), toggle("f"), toggle("x")), hits), ["f", "b"], "nicht lernbare Karten fallen weg");
   assert.deepEqual(selectedStudyIds(run({ type: "all-hits" }), hits), hits);
+});
+
+test("selecting every hit starts the selection", () => {
+  const all = run({ type: "all-hits" });
+  assert.equal(all.selecting, true);
+  assert.equal(selectionCount(all, 40), 40);
+});
+
+test("the context menu of an unchecked card selects that card alone, of a checked one keeps the selection", () => {
+  const alone = run(toggle("a"), toggle("b"), { type: "menu", cardId: "c", x: 10, y: 20 });
+  assert.deepEqual([...alone.checkedIds], ["c"]);
+  assert.deepEqual(alone.menu, { cardId: "c", x: 10, y: 20 });
+  const kept = run(toggle("a"), toggle("b"), { type: "menu", cardId: "b", x: 1, y: 2 });
+  assert.deepEqual([...kept.checkedIds].sort(), ["a", "b"]);
+  const closed = reduceCardSelection(kept, { type: "menu-close" });
+  assert.equal(closed.menu, null);
+  assert.deepEqual([...closed.checkedIds].sort(), ["a", "b"], "das Schließen des Menüs behält die Auswahl");
+  assert.equal(reduceCardSelection(run(), { type: "menu-close" }).menu, null);
+});
+
+test("a key names its card action, and mark and suspend switch to their opposite", () => {
+  assert.deepEqual(cardActionForKey("s", undefined), { id: "deck" });
+  assert.deepEqual(cardActionForKey("4", undefined), { id: "flag", flag: 4 });
+  assert.deepEqual(cardActionForKey("0", undefined), { id: "flag-remove" });
+  assert.deepEqual(cardActionForKey("Delete", undefined), { id: "delete" });
+  assert.deepEqual(cardActionForKey("m", { marked: true, reviewable: true }), { id: "unmark" });
+  assert.deepEqual(cardActionForKey("m", { marked: false, reviewable: true }), { id: "mark" });
+  assert.deepEqual(cardActionForKey("a", { marked: false, reviewable: false }), { id: "unsuspend" });
+  assert.deepEqual(cardActionForKey("a", { marked: false, reviewable: true }), { id: "suspend" });
+  assert.equal(cardActionForKey("x", undefined), null);
+  assert.equal(cardActionForKey("8", undefined), null);
 });

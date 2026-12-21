@@ -1,8 +1,6 @@
 import React from "react";
-import { AI_CARD_VARIANT_REJECTIONS, AiCardVariantContractError } from "./aiCardVariantContract.ts";
 import type { CardCommands } from "./cardCommands.ts";
 import { applyCardStudyStatePatch } from "./coreModel.ts";
-import { needsNextVariant } from "./coreVariantService.ts";
 import type { Card, CardStudyStatePatch, Deck, NewReviewOrder, Note } from "./coreTypes.ts";
 import { markLearningSettingsCustom } from "./deckSettings.ts";
 import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
@@ -35,11 +33,6 @@ export function useStudySession({ preparation, repository, cardCommands, refresh
   const preparedKeyRef = React.useRef("");
   /** Key of a start in progress, so a double click starts once. */
   const preparingKeyRef = React.useRef("");
-  /**
-   * Card and chain stage of each requested next variant. The session's card copies never learn of the new variant, so
-   * an undone and repeated answer must not request a second one; a failed request may be repeated.
-   */
-  const requestedVariantsRef = React.useRef(new Set<string>());
 
   const adopt = React.useCallback((prepared: StudyPreparation, preparedKey: string | null) => {
     if (preparedKey !== null) preparedKeyRef.current = preparedKey;
@@ -86,19 +79,6 @@ export function useStudySession({ preparation, repository, cardCommands, refresh
     preparation?.forgetExamPlanningData();
     repository.recordReview(result);
     requestSync();
-    // The next variant is requested in the background; a failure leaves the chain as it is and the next answer tries
-    // again.
-    const { deck, updatedCard } = result;
-    const note = notes.find((candidate) => candidate.id === updatedCard.noteId);
-    const requested = requestedVariantsRef.current;
-    const key = `${updatedCard.id}:${updatedCard.study.extra.variantStage}`;
-    if (!cardCommands || !note || requested.has(key) || !needsNextVariant(note, updatedCard, deck.deckSettings)) return;
-    requested.add(key);
-    // A refusal is stored on the card, which this session's copy never sees; only other failures are tried again.
-    void cardCommands.generateDeckCardVariant(deck.id, updatedCard.id).catch((error: unknown) => {
-      const refused = error instanceof AiCardVariantContractError && (error.code === "not_rephrasable" || AI_CARD_VARIANT_REJECTIONS.has(error.code));
-      if (!refused) requested.delete(key);
-    });
   });
 
   const undoReview = useStableCallback((result: ReviewAnswerResult, previous: Card) => {

@@ -1,4 +1,5 @@
 import { validateAccountRows, type AccountTable } from "./cloudRepositoryValidation.ts";
+import { createMainThreadBudget } from "./mainThreadBudget.ts";
 
 export type CloudRow = Record<string, unknown>;
 export interface CloudUser { id: string }
@@ -112,16 +113,16 @@ function serializedBytes(value: unknown) {
   return typeof TextEncoder === "undefined" ? serialized.length : new TextEncoder().encode(serialized).byteLength;
 }
 
-export function chunkRows<Row>(rows: Row[] = []) {
+/** A row above `pageBytes` goes alone; the server decides whether it accepts it. */
+export async function chunkRows<Row>(rows: Row[] = [], rowLimit = CLOUD_WRITE_ROW_LIMIT, pageBytes = CLOUD_WRITE_BYTE_LIMIT) {
   const chunks: Row[][] = [];
   let chunk: Row[] = [];
   let chunkBytes = 2;
+  const budget = createMainThreadBudget(25);
   for (const row of rows) {
+    await budget();
     const rowBytes = serializedBytes(row) + (chunk.length > 0 ? 1 : 0);
-    if (rowBytes + 2 > CLOUD_WRITE_BYTE_LIMIT) {
-      throw new Error("Eine einzelne Cloud-Zeile überschreitet das maximale Schreib-Payload von 1 MiB.");
-    }
-    if (chunk.length > 0 && (chunk.length >= CLOUD_WRITE_ROW_LIMIT || chunkBytes + rowBytes > CLOUD_WRITE_BYTE_LIMIT)) {
+    if (chunk.length > 0 && (chunk.length >= rowLimit || chunkBytes + rowBytes > pageBytes)) {
       chunks.push(chunk);
       chunk = [];
       chunkBytes = 2;
@@ -133,6 +134,20 @@ export function chunkRows<Row>(rows: Row[] = []) {
   return chunks;
 }
 
+/**
+ * Sends items in one request; when the database rejects it for its data (SQLSTATE class 22, 23 or P0), it sends both
+ * halves again until the rejected items stand alone. Any other error fails all items, as retrying would not narrow it.
+ */
+export async function sendNarrowing<T, R>(items: T[], send: (items: T[]) => Promise<R[]>): Promise<Array<R | { error: unknown }>> {
+  try {
+    return await send(items);
+  } catch (error) {
+    if (items.length < 2 || !/^(22|23|P0)/.test(String((error as { code?: unknown } | null)?.code ?? ""))) return items.map(() => ({ error }));
+    const middle = Math.ceil(items.length / 2);
+    return [...await sendNarrowing(items.slice(0, middle), send), ...await sendNarrowing(items.slice(middle), send)];
+  }
+}
+
 export async function mapWithConcurrency<T, R>(items: T[], worker: (item: T) => Promise<R>, concurrency = CLOUD_WRITE_CONCURRENCY) {
   const results = new Array<R>(items.length);
   let nextIndex = 0;
@@ -140,6 +155,9 @@ export async function mapWithConcurrency<T, R>(items: T[], worker: (item: T) => 
     while (nextIndex < items.length) {
       const index = nextIndex;
       nextIndex += 1;
+      // A request serializes its body in the microtasks after its start, so each start gets its own task, apart from the
+      // caller's work before it as well.
+      await new Promise((resolve) => setTimeout(resolve, 0));
       results[index] = await worker(items[index]);
     }
   }));
@@ -148,7 +166,7 @@ export async function mapWithConcurrency<T, R>(items: T[], worker: (item: T) => 
 
 export async function upsertRows(client: CloudClient, table: string, rows: object[], options: { concurrency?: number; ignoreDuplicates?: boolean } = {}) {
   const { concurrency = 1, ...upsertOptions } = options;
-  await mapWithConcurrency(chunkRows(rows), async (chunk) => {
+  await mapWithConcurrency(await chunkRows(rows), async (chunk) => {
     const { error } = await cloudTable(client, table).upsert(chunk, { onConflict: ACCOUNT_UPSERT_CONFLICT, ...upsertOptions });
     if (error) throw error;
   }, concurrency);

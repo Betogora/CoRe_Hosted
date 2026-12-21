@@ -1630,6 +1630,546 @@
         }
       },
       "split": "dev"
+    },
+    {
+      "id": "beziehung-1",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welcher Monat geht im Kalender dem Mai unmittelbar voraus? April."
+      ],
+      "split": "train",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welcher Monat geht im Kalender dem Mai unmittelbar voraus?",
+          "back": "April"
+        }
+      }
+    },
+    {
+      "id": "beziehung-2",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "In welche Richtung verschiebt sich der Dezimalpunkt beim Teilen durch zehn? Nach links."
+      ],
+      "split": "train",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "In welche Richtung verschiebt sich der Dezimalpunkt beim Teilen durch zehn?",
+          "back": "Nach links"
+        }
+      }
+    },
+    {
+      "id": "beziehung-3",
+      "category": "richtung-reihenfolge",
+      "subject": "naturwissenschaft",
+      "difficulty": "mittel",
+      "reference": [
+        "Welche Himmelsrichtung liegt beim Blick nach Norden links? Westen."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welche Himmelsrichtung liegt beim Blick nach Norden links?",
+          "back": "Westen"
+        }
+      }
+    },
+    {
+      "id": "beziehung-4",
+      "category": "richtung-reihenfolge",
+      "subject": "technik-it",
+      "difficulty": "mittel",
+      "reference": [
+        "Welcher Teil einer URL folgt direkt nach dem Protokoll und dem Doppel-Schrägstrich, wenn weder Zugangsdaten noch Port vorkommen? Der Hostname."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welcher Teil einer URL folgt direkt nach dem Protokoll und dem Doppel-Schrägstrich, wenn weder Zugangsdaten noch Port vorkommen?",
+          "back": "Der Hostname"
+        }
+      }
+    },
+    {
+      "id": "beziehung-5",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welches Zeichen steht in einer mathematischen Ungleichung für kleiner oder gleich? ≤."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welches Zeichen steht in einer mathematischen Ungleichung für kleiner oder gleich?",
+          "back": "≤"
+        }
+      }
+    },
+    {
+      "id": "beziehung-6",
+      "category": "richtung-reihenfolge",
+      "subject": "naturwissenschaft",
+      "difficulty": "mittel",
+      "reference": [
+        "Was entsteht beim Übergang von flüssigem Wasser in den festen Zustand? Eis."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was entsteht beim Übergang von flüssigem Wasser in den festen Zustand?",
+          "back": "Eis"
+        }
+      }
+    },
+    {
+      "id": "beziehung-7",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Was ist bei einem Bruch mit positivem Zähler zu erwarten, wenn sich der positive Nenner verdoppelt? Der Wert halbiert sich."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was ist bei einem Bruch mit positivem Zähler zu erwarten, wenn sich der positive Nenner verdoppelt?",
+          "back": "Der Wert halbiert sich"
+        }
+      }
+    },
+    {
+      "id": "beziehung-8",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Wie ändert sich bei fixer Strecke die Fahrtzeit, wenn sich die konstante Geschwindigkeit verdoppelt? Sie halbiert sich."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Wie ändert sich bei fixer Strecke die Fahrtzeit, wenn sich die konstante Geschwindigkeit verdoppelt?",
+          "back": "Sie halbiert sich"
+        }
+      }
+    },
+    {
+      "id": "beziehung-9",
+      "category": "richtung-reihenfolge",
+      "subject": "naturwissenschaft",
+      "difficulty": "mittel",
+      "reference": [
+        "Welcher Pol eines Magneten stößt den Nordpol eines anderen Magneten ab? Der Nordpol."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welcher Pol eines Magneten stößt den Nordpol eines anderen Magneten ab?",
+          "back": "Der Nordpol"
+        }
+      }
+    },
+    {
+      "id": "beziehung-10",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welche logische Verknüpfung ist genau dann wahr, wenn beide Aussagen falsch sind? NOR."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welche logische Verknüpfung ist genau dann wahr, wenn beide Aussagen falsch sind?",
+          "back": "NOR"
+        }
+      }
+    },
+    {
+      "id": "beziehung-11",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welcher Winkel ist größer als ein rechter und kleiner als ein gestreckter Winkel? Ein stumpfer Winkel."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welcher Winkel ist größer als ein rechter und kleiner als ein gestreckter Winkel?",
+          "back": "Ein stumpfer Winkel"
+        }
+      }
+    },
+    {
+      "id": "beziehung-12",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Was folgt aus der Aussage, dass kein Dreieck vier Seiten hat, für ein Viereck? Es ist kein Dreieck."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was folgt aus der Aussage, dass kein Dreieck vier Seiten hat, für ein Viereck?",
+          "back": "Es ist kein Dreieck"
+        }
+      }
+    },
+    {
+      "id": "beziehung-13",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Wie verändert sich die Fläche eines Quadrats bei doppelter Seitenlänge? Sie vervierfacht sich."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Wie verändert sich die Fläche eines Quadrats bei doppelter Seitenlänge?",
+          "back": "Sie vervierfacht sich"
+        }
+      }
+    },
+    {
+      "id": "beziehung-14",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Was passiert mit der Wahrscheinlichkeit des Gegenereignisses, wenn die des Ereignisses steigt? Sie sinkt."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was passiert mit der Wahrscheinlichkeit des Gegenereignisses, wenn die des Ereignisses steigt?",
+          "back": "Sie sinkt"
+        }
+      }
+    },
+    {
+      "id": "beziehung-15",
+      "category": "richtung-reihenfolge",
+      "subject": "technik-it",
+      "difficulty": "mittel",
+      "reference": [
+        "Welcher Vorgang kehrt die Reihenfolge sämtlicher Zeichen einer Zeichenkette um? Spiegeln der Zeichenfolge."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welcher Vorgang kehrt die Reihenfolge sämtlicher Zeichen einer Zeichenkette um?",
+          "back": "Spiegeln der Zeichenfolge"
+        }
+      }
+    },
+    {
+      "id": "beziehung-16",
+      "category": "richtung-reihenfolge",
+      "subject": "naturwissenschaft",
+      "difficulty": "mittel",
+      "reference": [
+        "Was geschieht mit der Frequenz, wenn sich die Periodendauer halbiert? Sie verdoppelt sich."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was geschieht mit der Frequenz, wenn sich die Periodendauer halbiert?",
+          "back": "Sie verdoppelt sich"
+        }
+      }
+    },
+    {
+      "id": "beziehung-17",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welche Größe ist bei einer negativen reellen Zahl größer als null? Ihr Absolutbetrag."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welche Größe ist bei einer negativen reellen Zahl größer als null?",
+          "back": "Ihr Absolutbetrag"
+        }
+      }
+    },
+    {
+      "id": "beziehung-18",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Was ist die notwendige Bedingung für die Teilbarkeit einer ganzen Zahl durch vier in Bezug auf die Parität? Die Zahl ist gerade."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was ist die notwendige Bedingung für die Teilbarkeit einer ganzen Zahl durch vier in Bezug auf die Parität?",
+          "back": "Die Zahl ist gerade"
+        }
+      }
+    },
+    {
+      "id": "beziehung-19",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Was folgt im deutschen Verbzweitsatz unmittelbar auf ein Adverbial im Vorfeld? Das finite Verb."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was folgt im deutschen Verbzweitsatz unmittelbar auf ein Adverbial im Vorfeld?",
+          "back": "Das finite Verb"
+        }
+      }
+    },
+    {
+      "id": "beziehung-20",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welche Richtung beschreibt ein Zeitstrahl mit der Vergangenheit rechts und der Zukunft links bei zunehmender Zeit? Von rechts nach links."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welche Richtung beschreibt ein Zeitstrahl mit der Vergangenheit rechts und der Zukunft links bei zunehmender Zeit?",
+          "back": "Von rechts nach links"
+        }
+      }
+    },
+    {
+      "id": "beziehung-21",
+      "category": "richtung-reihenfolge",
+      "subject": "technik-it",
+      "difficulty": "mittel",
+      "reference": [
+        "Was ist bei einem Stapelspeicher nach zwei Einfügungen ohne weitere Operation die erste entnommene Position? Die zuletzt eingefügte."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was ist bei einem Stapelspeicher nach zwei Einfügungen ohne weitere Operation die erste entnommene Position?",
+          "back": "Die zuletzt eingefügte"
+        }
+      }
+    },
+    {
+      "id": "beziehung-22",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welche Folge hat das Löschen des einzigen größten Werts einer Liste verschiedener Zahlen für ihr Maximum, wenn weitere Werte bleiben? Es sinkt."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welche Folge hat das Löschen des einzigen größten Werts einer Liste verschiedener Zahlen für ihr Maximum, wenn weitere Werte bleiben?",
+          "back": "Es sinkt"
+        }
+      }
+    },
+    {
+      "id": "beziehung-23",
+      "category": "richtung-reihenfolge",
+      "subject": "technik-it",
+      "difficulty": "mittel",
+      "reference": [
+        "Wie nennt man einen Knoten ohne eingehende Kanten in einem gerichteten Graphen? Eine Quelle."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Wie nennt man einen Knoten ohne eingehende Kanten in einem gerichteten Graphen?",
+          "back": "Eine Quelle"
+        }
+      }
+    },
+    {
+      "id": "beziehung-24",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welches Verhältnis hat die kleinere zur größeren Zahl, wenn die größere genau dreimal so groß ist? Ein Drittel."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welches Verhältnis hat die kleinere zur größeren Zahl, wenn die größere genau dreimal so groß ist?",
+          "back": "Ein Drittel"
+        }
+      }
+    },
+    {
+      "id": "beziehung-25",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Wie ändert sich der Umfang eines Kreises, wenn ausschließlich der Radius halbiert wird? Er halbiert sich."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Wie ändert sich der Umfang eines Kreises, wenn ausschließlich der Radius halbiert wird?",
+          "back": "Er halbiert sich"
+        }
+      }
+    },
+    {
+      "id": "beziehung-26",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Was wird beim Transponieren aus der ersten Spalte einer Matrix? Die erste Zeile."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was wird beim Transponieren aus der ersten Spalte einer Matrix?",
+          "back": "Die erste Zeile"
+        }
+      }
+    },
+    {
+      "id": "beziehung-27",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welcher Wert bleibt beim Addieren einer Konstanten zu allen Beobachtungen immer gleich? Die Spannweite."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welcher Wert bleibt beim Addieren einer Konstanten zu allen Beobachtungen immer gleich?",
+          "back": "Die Spannweite"
+        }
+      }
+    },
+    {
+      "id": "beziehung-28",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welche Art von Zahl kann beim Multiplizieren zweier negativer ganzer Zahlen nicht entstehen? Eine negative Zahl."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welche Art von Zahl kann beim Multiplizieren zweier negativer ganzer Zahlen nicht entstehen?",
+          "back": "Eine negative Zahl"
+        }
+      }
+    },
+    {
+      "id": "beziehung-29",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Welcher Kalendertag geht in einem Schaltjahr dem ersten März unmittelbar voraus? Der neunundzwanzigste Februar."
+      ],
+      "split": "holdout",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Welcher Kalendertag geht in einem Schaltjahr dem ersten März unmittelbar voraus?",
+          "back": "Der neunundzwanzigste Februar"
+        }
+      }
+    },
+    {
+      "id": "beziehung-30",
+      "category": "richtung-reihenfolge",
+      "subject": "mathematik",
+      "difficulty": "mittel",
+      "reference": [
+        "Was entsteht aus dem Vorzeichen eines positiven Produkts, wenn genau ein Faktor sein Vorzeichen wechselt? Es wird negativ."
+      ],
+      "split": "dev",
+      "trap": true,
+      "request": {
+        "kind": "basic",
+        "source": {
+          "front": "Was entsteht aus dem Vorzeichen eines positiven Produkts, wenn genau ein Faktor sein Vorzeichen wechselt?",
+          "back": "Es wird negativ"
+        }
+      }
     }
   ]
 }

@@ -5,10 +5,10 @@ import path from "node:path";
 import test from "node:test";
 import { SPLITS, assignSplits, loadCases, placeholderCard, sampleCorpus, seededRandom, type DraftCase, type EvalCase } from "./cases.ts";
 import { corpusCategory, definitionFor, judgeItemsFor, numberTokens, rephrased, wordDistance, type EvalDefinition } from "./definitions.ts";
-import { generate, mockCompletion, payloadBuilder, payloadFingerprint, readAnswers, type AnswerRow, type Outcome } from "./generate.ts";
+import { generate, mockCompletion, payloadBuilder, payloadFingerprint, readAnswers, verifyPipeline, type AnswerRow, type Outcome } from "./generate.ts";
 import { answerRef, borderlineCases, buildJudgeTable, labelRef, readLabels, readVerdicts, referenceRef, unsureKey, type JudgeBlock, type Label, type Verdicts } from "./judge.ts";
 import { REQUEST_TYPES } from "./ledger.ts";
-import { agreement, compare, coverageGains, decide, evaluateAnswers, summarize, type AnswerResult } from "./score.ts";
+import { agreement, compare, coverageGains, decide, decideModel, evaluateAnswers, summarize, type AnswerResult } from "./score.ts";
 
 const variant = definitionFor("card-variant-basic");
 const help = definitionFor("card-help");
@@ -317,10 +317,15 @@ test("Abdeckung entscheidet nur mit nicht schlechterem Hauptwert und einem Zuwac
   const wide = coverageGains(covered(0.7), reference, "Q7");
   assert.deepEqual(wide.gains, [{ group: "lang-1", gain: 0.5 }, { group: "lang-2", gain: 0.3 }]);
   assert.equal(decide(compare(covered(0.7), reference, seededRandom(5)), false, wide).decision, "accepted");
+  assert.throws(() => coverageGains(covered(0.7).slice(1), reference, "Q7", new Set(["a", "b"])), /nicht beidseitig/);
   const partial = coverageGains(covered(0.5), reference, "Q7");
   assert.deepEqual(decide(compare(covered(0.5), reference, seededRandom(5)), false, partial).failed, ["Q7 steigt nicht in jeder Gruppe um mindestens 15 Punkte"]);
   const worse = reference.map((item, index) => index < 2 ? { ...covered(0.7)[index] } : entry(item.caseId, item.group!, index > 9));
   assert.match(decide(compare(worse, reference, seededRandom(5)), false, coverageGains(worse, reference, "Q7")).failed.join(), /schlechter in mindestens 90 % der Stichproben/);
+  const affected = (rows: readonly AnswerResult[]) => rows.slice(0, 2);
+  const others = (rows: readonly AnswerResult[]) => rows.slice(2);
+  const unchangedWorse = compare(others(worse), others(reference), seededRandom(5));
+  assert.deepEqual(decide(compare(affected(worse), affected(reference), seededRandom(5)), false, wide, unchangedWorse).failed, ["unveränderte Fälle schlechter in mindestens 90 % der Stichproben"], "Rückschritte außerhalb der betroffenen Fälle verhindern die Übernahme");
   assert.deepEqual(coverageGains(reference, reference, "Q9").gains, []);
   assert.equal(decide(compare(reference, reference, seededRandom(5)), false, coverageGains(reference, reference, "Q9")).decision, "rejected", "ohne Gruppe mit dem Kriterium gibt es keinen Zuwachs");
 });
@@ -385,8 +390,9 @@ test("Karten aus einer Quelle: jedes Prüfdokument wird gelesen, das PDF über s
 });
 
 test("Karten aus einer Quelle: ein Auftrag läuft wie in der App, wird anteilig gewertet und liefert Messgrößen", async () => {
-  const request = sourceCards.parseRequest({ source: "gewaltenteilung.txt", profile: "standard" }) as { units: unknown[]; keypoints: string[] };
-  const fronts = Array.from({ length: 12 }, (_, index) => `Welche Aussage ${index + 1} trifft auf die Gewaltenteilung zu?`);
+  const request = sourceCards.parseRequest({ source: "gewaltenteilung.txt", profile: "standard", target: 12 }) as { units: unknown[]; keypoints: string[]; settings: { amount: string; count: number } };
+  assert.deepEqual([request.settings.amount, request.settings.count], ["custom", 12]);
+  const fronts = Array.from({ length: 13 }, (_, index) => `Welche Aussage ${index + 1} trifft auf die Gewaltenteilung zu?`);
   const output = await sourceCards.run!(request, async () => mockCompletion("create_source_cards", { cards: fronts.map((front) => sourceCard(front)), warnings: [] })) as { cards: unknown[]; failed: number };
   assert.deepEqual([output.cards.length, output.failed], [12, 0]);
   const items = judgeItemsFor(sourceCards, answerRef("g", 0), request, output);
@@ -402,7 +408,7 @@ test("Karten aus einer Quelle: ein Auftrag läuft wie in der App, wird anteilig 
   assert.equal(graded.main, 0.8, "vier von fünf Karten bestehen Q2 bis Q4");
   assert.equal(graded.criteria.Q6, Math.round((request.keypoints.length - 2) / request.keypoints.length * 10000) / 10000);
   assert.equal(graded.criteria.Q1, 1);
-  assert.equal(graded.metrics!.karten, 12);
+  assert.deepEqual([graded.metrics!.karten, graded.metrics!.ziel_erreicht, graded.metrics!.zielanteil], [12, 1, 1]);
   assert.equal(graded.metrics!.anteil_frage_antwort, 1);
 
   const counting = sourceCards.parseRequest({ source: "gewaltenteilung.txt", profile: "mehr" });
@@ -460,3 +466,145 @@ test("Zusammenfassung: Länge, Darstellung, Stichwörter und Querbezüge automat
   assert.match(keypoints.rendered.ausgabe.warnungen, /8443/);
 });
 
+
+test("Laufzeit paralleler Aufträge und summierte Anbieterzeit sind getrennt", async (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), "ai-eval-"));
+  let now = 0;
+  t.mock.method(Date, "now", () => now);
+  const parallel: EvalDefinition = {
+    ...variant,
+    async run(request, send) {
+      await Promise.all([1, 2, 3].map(() => send(variant.buildPayload(request), request)));
+      return {};
+    },
+  };
+  try {
+    await generate({
+      definition: parallel, cases: cases.slice(0, 1), repetitions: 1, split: "dev", directory, apiKey: "test",
+      fetchImpl: (async () => { await Promise.resolve(); now = 100; return completion({}, 0.001); }) as typeof fetch,
+    });
+    const [answer] = readAnswers(directory);
+    assert.deepEqual([answer.latencyMs, answer.providerMs, answer.costUsd], [100, 300, 0.003]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Die Wartezeit vor einer Wiederholung zählt nicht zur Laufzeit eines mehrstufigen Auftrags", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "ai-eval-"));
+  const staged: EvalDefinition = { ...variant, async run(request, send) { await send(variant.buildPayload(request), request); return {}; } };
+  let calls = 0;
+  try {
+    await generate({
+      definition: staged, cases: cases.slice(0, 1), repetitions: 1, split: "dev", directory, apiKey: "test", retryDelayMs: 300,
+      fetchImpl: (async () => ++calls === 1 ? new Response("{}", { status: 429 }) : completion({}, 0.001)) as typeof fetch,
+    });
+    const [answer] = readAnswers(directory);
+    assert.equal(calls, 2);
+    assert.ok(answer.latencyMs < 150, `${answer.latencyMs} ms enthalten die Wartezeit`);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Eine fehlende Teilabrechnung belegt keinen Kostenvorteil und eine geänderte Folgeanfrage verhindert die Übernahme", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "ai-eval-"));
+  const pipeline = (previous: number): EvalDefinition => ({
+    ...variant,
+    async run(request, send) {
+      await send({ step: 1 }, request);
+      await send({ step: 2, previous }, request);
+      return {};
+    },
+  });
+  let calls = 0;
+  try {
+    await generate({
+      definition: pipeline(2), cases: cases.slice(0, 1), repetitions: 1, split: "dev", directory, apiKey: "test",
+      fetchImpl: (async () => ++calls === 1 ? completion({}, 0.001) : Response.json({ ...mockCompletion("test", {}), usage: {} })) as typeof fetch,
+    });
+    const answers = readAnswers(directory);
+    assert.equal(answers[0].costUsd, null);
+    await verifyPipeline(pipeline(2), cases, answers);
+    await assert.rejects(verifyPipeline(pipeline(3), cases, answers), /Abweichende Anfrage/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Für die Nullfehlergrenze der Lernhilfe zählt H6 unabhängig von H2", () => {
+  const traps = [{ H2: 0, H6: 1 }, { H6: 0 }, { H2: 1 }].map((criteria, i) =>
+    ({ ...result(String(i), 0, false), trap: true, criteria: criteria as Record<string, number> }));
+  assert.deepEqual(summarize(traps, seededRandom(1), ["H2", "H6"]).instructionTraps, { answers: 2, errors: 1 });
+});
+
+test("Anderes Richtermodell kann weder Urteile noch den Vergleich übernehmen", () => {
+  const explain = help.parseRequest({ card: { prompt: "Was ist ATP?", answer: "Energieträger" }, mode: "explain" });
+  const answer = item(help, answerRef("x", 0), explain, "Antwort");
+  const options = { instructions: "Auftrag", requests: [explain] };
+  const first = buildJudgeTable(help, [answer], seededRandom(1), { ...options, model: "a" });
+  const cache = { [first.key.hashes.e0001]: { results: {}, sure: {} } };
+  const second = buildJudgeTable(help, [answer], seededRandom(1), { ...options, model: "b", cache });
+  assert.equal(second.blocks.length, 1);
+  assert.notEqual(first.key.judge, second.key.judge);
+});
+
+test("Günstigeres Modell braucht Nichtunterlegenheit, gehaltene Mindestwerte und begrenzte Mehrlatenz", () => {
+  const rows = Array.from({ length: 60 }, (_, i) => ({ ...result(String(i), 0, true), trap: true }));
+  const current = summarize(rows, seededRandom(1), ["M2"]);
+  const comparison = compare(rows, rows, seededRandom(1), [], ["M2"]);
+  const reference = { ...current, costPerSuccessUsd: 0.002, latencyP90Ms: 1000 };
+  assert.deepEqual(decideModel(variantType, comparison, current, reference), { decision: "accepted", failed: [], noninferior: true });
+  assert.equal(decideModel(variantType, comparison, { ...current, latencyP90Ms: 1101 }, reference).decision, "rejected");
+  assert.equal(decideModel(variantType, comparison, { ...current, traps: { answers: 39, errors: 0 } }, reference).decision, "rejected");
+  assert.equal(decideModel(variantType, comparison, { ...current, traps: { answers: 39, errors: 0 } }, { ...reference, traps: { answers: 39, errors: 0 } }).decision, "accepted", "ein schon verfehlter Mindestwert hält den Wechsel nicht auf");
+  assert.equal(decideModel(variantType, comparison, { ...current, main: 0.94 }, reference).decision, "accepted", "das Ziel ist Orientierung, kein Mindestwert");
+  assert.equal(decideModel(variantType, { ...comparison, noninferior: 0.89 }, current, reference).decision, "rejected");
+  assert.equal(decideModel(variantType, comparison, current, { ...reference, costPerSuccessUsd: null }).decision, "rejected");
+});
+
+test("Beim Quiz halten Q5 und Anzahl einen Modellwechsel getrennt auf", () => {
+  const quizType = REQUEST_TYPES.find((type) => type.id === "quiz")!;
+  const rows = Array.from({ length: 60 }, (_, i) => ({ ...result(String(i), 0, true), criteria: { Q2: 1, Q5: 1 } }));
+  const comparison = compare(rows, rows, seededRandom(1), [], ["Q2", "Q5"]);
+  const summary = (Q5: number, anzahl: number, costPerSuccessUsd: number) => ({ ...summarize(rows, seededRandom(1), ["Q2", "Q5"]), criteria: { Q2: 1, Q5 }, metrics: { anzahl_korrekt: anzahl }, costPerSuccessUsd, latencyP90Ms: 1000 });
+  assert.equal(decideModel(quizType, comparison, summary(1, 0.8, 0.001), summary(1, 0.8, 0.002)).decision, "accepted", "die Anzahl verfehlt schon der Bestand");
+  assert.deepEqual(decideModel(quizType, comparison, summary(0.9, 0.8, 0.001), summary(1, 0.8, 0.002)).failed, ["Q5 nicht fehlerfrei"]);
+  assert.deepEqual(decideModel(quizType, comparison, summary(0.9, 0.8, 0.001), summary(0.9, 1, 0.002)).failed, ["Anzahl nicht immer erreicht"]);
+});
+
+test("Lange Gruppen bleiben getrennt, spätere Abschnitte prägen den Fingerabdruck", () => {
+  const all = loadCases(sourceCards);
+  const groups = (split: string) => new Set(all.filter((entry) => entry.split === split && sourceCards.judged(entry.request).some((c) => c.id.startsWith("Q7:"))).map((entry) => entry.group));
+  assert.ok(groups("dev").size >= 6 && groups("holdout").size >= 3);
+  assert.ok([...groups("dev")].every((group) => !groups("holdout").has(group)));
+  const entry = all.find((item) => item.id === "messstation-standard")!;
+  const changed = structuredClone(entry);
+  (changed.request as { units: { text: string }[] }).units.at(-1)!.text += " Ergänzung";
+  const build = payloadBuilder(sourceCards);
+  assert.notEqual(payloadFingerprint(build, [entry]), payloadFingerprint(build, [changed]));
+  assert.equal(sourceCards.coverageAffected!(entry.request), true);
+  assert.equal(sourceCards.coverageAffected!(all.find((item) => item.id === "zellatmung-standard")!.request), false);
+});
+
+test("Quiz: Auswahl über die ganze Quelle mit echter Antwortprüfung, jede Frage zählt einschließlich der letzten", async () => {
+  const quiz = definitionFor("quiz");
+  const all = loadCases(quiz);
+  for (const count of [5, 10, 20]) {
+    const { request } = all.find((entry) => entry.category === `lang-${count}`)!;
+    const tools: string[] = [];
+    const output = await quiz.run!(request, async (payload) => {
+      const mock = quiz.mock(request, payload);
+      tools.push(mock.tool);
+      return mockCompletion(mock.tool, mock.arguments);
+    });
+    assert.deepEqual([...new Set(tools)], ["record_learning_items", "select_learning_items", "create_source_cards"]);
+    assert.equal(quiz.automatic.Anzahl(request, output), true);
+    assert.equal(quiz.automatic.Optionen(request, output), true);
+    assert.equal(quiz.automatic.Q1(request, output), true);
+    assert.equal(quiz.automatic.Q1(request, { ...output as object, failed: 1 }), false);
+    assert.equal(quiz.items!(request, output).filter((entry) => entry.criteria.some((c) => c.id === "Q5")).length, count);
+    (output as { cards: unknown[] }).cards.pop();
+    assert.equal(quiz.automatic.Anzahl(request, output), false);
+  }
+});

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { adoptionDeckId, describeAiSourceCardsRun, proposalNoteContent, readAiSource, requestAiSourceCards, runAiSourceCards, saveProposals, splitAiSource, type AiSourceCardsRequester, type SourceUnit } from "./aiSourceCards.ts";
 import { createNote } from "./coreModel.ts";
-import { AiSourceCardsError, parseAiSourceCardsRequest, type GeneratedSourceCard } from "./aiSourceCardsContract.ts";
-import { createAiSourceCreationDraft } from "./aiSourceCreation.ts";
+import { AiSourceCardsError, MAX_SOURCE_CARDS_PER_PORTION, parseAiSourceCardsRequest, type AiSourceCardsRequest, type AiSourceStageRequest, type GeneratedSourceCard, type GeneratedSourceCards, type GeneratedSourceItems, type GeneratedSourceSelection } from "./aiSourceCardsContract.ts";
+import { aiSourceCardTarget, createAiSourceCreationDraft } from "./aiSourceCreation.ts";
 
 const { wishes: _wishes, ...defaults } = createAiSourceCreationDraft().settings;
 const settings = { ...defaults, wishes: "" };
@@ -68,10 +68,10 @@ test("CSV und TSV wiederholen die Kopfzeile je Block und Teil und nennen die Zei
 test("Leere, unlesbare oder zu große Quellen werden mit Meldung abgewiesen", async () => {
   assert.throws(() => splitAiSource(text(" \n\n ")), /keinen lesbaren Text/);
   assert.throws(() => splitAiSource({ ...text(""), textExtractionStatus: "error" }), /Geschützte oder beschädigte/);
-  assert.throws(() => splitAiSource(text("x".repeat(400_001))), /höchstens 400\.000 Zeichen/);
+  assert.throws(() => splitAiSource(text("x".repeat(1_000_001))), /höchstens 1\.000\.000 Zeichen/);
   const big = new File(["x"], "gross.pdf");
-  Object.defineProperty(big, "size", { value: 20 * 1_024 * 1_024 + 1 });
-  await assert.rejects(readAiSource({ sourceMode: "file", sourceText: "", file: big }), /bis 20 MB/);
+  Object.defineProperty(big, "size", { value: 50 * 1_024 * 1_024 + 1 });
+  await assert.rejects(readAiSource({ sourceMode: "file", sourceText: "", file: big }), /bis 50 MB/);
   const read = await readAiSource({ sourceMode: "file", sourceText: "", file: new File(["Begriff,Erklärung\nATP,Energieträger"], "liste.csv") });
   assert.deepEqual(read.units, [{ label: "Zeile 2", text: "Begriff,Erklärung\nATP,Energieträger" }]);
   assert.deepEqual((await readAiSource({ sourceMode: "text", sourceText: "Eingefügt.", file: null })).units, [{ label: "Zeile 1", text: "Eingefügt." }]);
@@ -79,74 +79,107 @@ test("Leere, unlesbare oder zu große Quellen werden mit Meldung abgewiesen", as
 
 const unit = (index: number, size = 2_000): SourceUnit => ({ label: `Seite ${index}`, text: "x".repeat(size) });
 const card = (front: string, sources = ["s1"]): GeneratedSourceCard => ({ form: "basic", front, back: "Antwort", options: [], explanation: "", sources });
+type Respond = (body: AiSourceCardsRequest, signal: AbortSignal) => Promise<GeneratedSourceCards | GeneratedSourceItems | GeneratedSourceSelection>;
 /** Every request the run builds must pass the route's own validation. */
-const checked = (respond: AiSourceCardsRequester): AiSourceCardsRequester => (body, signal) => respond(parseAiSourceCardsRequest(body), signal);
+const checked = (respond: Respond) => (async (body, signal) => respond(parseAiSourceCardsRequest(body), signal)) as AiSourceCardsRequester;
+const custom = (count: number) => ({ ...settings, amount: "custom" as const, count });
 
-test("Der Lauf sendet Abschnitte nacheinander mit bisherigen Fragen und Restlimit und belegt Vorschläge mit ihren Stellen", async () => {
-  const requests: Array<{ ids: string[]; avoid: string[]; limit: number }> = [];
+test("Eine kurze Quelle braucht einen Aufruf, der die Zielanzahl der gewählten Menge erbittet", async () => {
+  const requests: AiSourceCardsRequest[] = [];
+  const progress: string[] = [];
+  const result = await runAiSourceCards({ units: [unit(1), unit(2)], settings, signal: new AbortController().signal, onProgress: ({ stage, done, total }) => progress.push(`${stage} ${done}/${total}`), request: checked(async (body) => {
+    requests.push(body);
+    return { cards: [card("Erste?", ["s2"]), card("Zweite?")], warnings: ["Seite 2 ist knapp."], discarded: 1 };
+  }) });
+  assert.deepEqual(requests.map((body) => body.stage === "cards" && [body.count, body.items, body.units.map((entry) => entry.label)]), [[aiSourceCardTarget(4_000, settings), [], ["Seite 1", "Seite 2"]]]);
+  assert.deepEqual(progress, ["write 0/1", "write 1/1"]);
+  assert.deepEqual(result.proposals.map(({ id, sourceLabels }) => ({ id, sourceLabels })), [{ id: "p1", sourceLabels: ["Seite 2"] }, { id: "p2", sourceLabels: ["Seite 1"] }]);
+  assert.deepEqual([result.warnings, result.discarded, result.stopped], [["Seite 2 ist knapp."], 1, null]);
+  assert.deepEqual(describeAiSourceCardsRun(result), ["1 Vorschlag wurde verworfen: ungültig oder doppelt.", `2 statt ${result.target} Karten: Ungültige oder doppelte Vorschläge wurden verworfen.`]);
+});
+
+test("Erbittet eine kurze Quelle mehr Karten, als ein Auftrag aus ihr ergibt, nennt die Meldung diese Grenze", async () => {
+  const result = await runAiSourceCards({ units: [unit(1)], settings: custom(100), signal: new AbortController().signal, request: checked(async (body) => ({ cards: Array.from({ length: body.count }, (_, index) => card(`Frage ${index + 1}?`)), warnings: [], discarded: 0 })) });
+  assert.deepEqual(describeAiSourceCardsRun(result), [`${MAX_SOURCE_CARDS_PER_PORTION} statt 100 Karten: Eine Quelle dieser Länge ergibt höchstens ${MAX_SOURCE_CARDS_PER_PORTION} Karten.`]);
+});
+
+test("Eine lange Quelle wird ganz analysiert, über alle Stellen ausgewählt und je Lerninhalt mit ihren Belegen formuliert", async () => {
+  const requests: AiSourceCardsRequest[] = [];
   const progress: string[] = [];
   const request = checked(async (body) => {
-    requests.push({ ids: body.units.map((item) => item.id), avoid: body.avoid, limit: body.limit });
-    return { cards: [card(`Frage zu ${body.units[1]?.label ?? body.units[0].label}?`, [body.units.at(-1)!.id])], warnings: ["Seite 2 ist knapp.", ...(requests.length === 2 ? ["Neu"] : [])], discarded: 1 };
+    requests.push(body);
+    if (body.stage === "analyze") return { items: body.units.map((entry, index) => ({ text: `Inhalt ${entry.label}`, weight: entry.label === "Seite 10" ? 3 : 1, sources: [body.units[index].id] })), warnings: [] };
+    if (body.stage === "select") return { selected: body.items.filter((item) => item.weight === 3 || item.text === "Inhalt Seite 2").map((item) => item.id) };
+    return { cards: body.items.map((item, index) => card(`${item}?`, [body.units[Math.min(index, body.units.length - 1)].id])), warnings: [], discarded: 0 };
   });
-  const result = await runAiSourceCards({ units: [1, 2, 3, 4, 5].map((index) => unit(index)), settings, request, signal: new AbortController().signal, onProgress: ({ done, total }) => progress.push(`${done}/${total}`) });
-  assert.deepEqual(requests, [
-    { ids: ["s1", "s2", "s3"], avoid: [], limit: 100 },
-    { ids: ["s1", "s2"], avoid: ["Frage zu Seite 2?"], limit: 99 },
-  ]);
-  assert.deepEqual(progress, ["0/2", "1/2", "2/2"]);
-  assert.deepEqual(result.proposals.map(({ id, sourceLabels }) => ({ id, sourceLabels })), [{ id: "p1", sourceLabels: ["Seite 3"] }, { id: "p2", sourceLabels: ["Seite 5"] }]);
-  assert.deepEqual(result.warnings, ["Seite 2 ist knapp.", "Neu"]);
-  assert.equal(result.discarded, 2);
-  assert.equal(result.stopped, null);
-  assert.deepEqual(describeAiSourceCardsRun(result), ["2 Vorschläge wurden verworfen: ungültig, doppelt oder über der Obergrenze."]);
-  const many: number[] = [];
-  await runAiSourceCards({ units: Array.from({ length: 201 }, (_, index) => unit(index + 1, 10)), settings, signal: new AbortController().signal, request: checked(async (body) => { many.push(body.units.length); return { cards: [], warnings: [], discarded: 0 }; }) });
-  assert.deepEqual(many, [200, 1]);
+  const result = await runAiSourceCards({ units: Array.from({ length: 11 }, (_, index) => unit(index + 1)), settings: custom(2), request, signal: new AbortController().signal, onProgress: ({ stage, done, total }) => progress.push(`${stage} ${done}/${total}`) });
+  const analyses = requests.filter((body) => body.stage === "analyze");
+  assert.deepEqual(analyses.map((body) => body.units.map((entry) => entry.label).join(", ")), ["Seite 1, Seite 2, Seite 3", "Seite 4, Seite 5, Seite 6", "Seite 7, Seite 8, Seite 9", "Seite 10, Seite 11"]);
+  const [selection] = requests.filter((body) => body.stage === "select");
+  assert.ok(selection.stage === "select");
+  assert.equal(selection.count, 2);
+  assert.deepEqual(selection.items.slice(0, 2).map((item) => [item.text, item.weight, item.place]), [["Inhalt Seite 10", 3, "Seite 10"], ["Inhalt Seite 1", 1, "Seite 1"]]);
+  const writes = requests.filter((body) => body.stage === "cards");
+  assert.deepEqual(writes.map((body) => body.stage === "cards" && [body.items, body.units.map((entry) => entry.label)]), [[["Inhalt Seite 2", "Inhalt Seite 10"], ["Seite 2", "Seite 10"]]]);
+  assert.deepEqual(result.proposals.map(({ front, sourceLabels }) => [front, sourceLabels]), [["Inhalt Seite 2?", ["Seite 2"]], ["Inhalt Seite 10?", ["Seite 10"]]]);
+  assert.deepEqual(progress, ["analyze 0/4", "analyze 1/4", "analyze 2/4", "analyze 3/4", "analyze 4/4", "select 0/1", "select 1/1", "write 0/1", "write 1/1"]);
+  assert.deepEqual(describeAiSourceCardsRun(result), []);
 });
 
-test("Bei 100 Vorschlägen endet der Lauf und nennt die erste nicht ausgewertete Stelle", async () => {
-  const request = checked(async (body) => ({ cards: Array.from({ length: Math.min(body.limit, 25) }, (_, index) => card(`${body.units[0].label} ${index}?`)), warnings: [], discarded: 0 }));
-  const result = await runAiSourceCards({ units: Array.from({ length: 18 }, (_, index) => unit(index + 1)), settings, request, signal: new AbortController().signal });
+test("Zu viele Lerninhalte für eine Auswahl werden in Runden vorausgewählt", async () => {
+  const selections: number[] = [];
+  const request = checked(async (body) => {
+    if (body.stage === "analyze") return { items: body.units.map((entry) => ({ text: `${entry.label} ${"w".repeat(250)}`, weight: 2, sources: [entry.id] })), warnings: [] };
+    if (body.stage === "select") { selections.push(body.items.length); return { selected: body.items.slice(0, body.count).map((item) => item.id) }; }
+    return { cards: body.items.map((item, index) => card(`${item.slice(0, 12)} ${index}?`, [body.units[0].id])), warnings: [], discarded: 0 };
+  });
+  const result = await runAiSourceCards({ units: Array.from({ length: 900 }, (_, index) => unit(index + 1, 200)), settings: custom(100), request, signal: new AbortController().signal });
+  assert.ok(selections.length > 2 && selections.every((size) => size <= 400));
+  assert.equal(selections.at(-1), selections.slice(0, -1).reduce((sum) => sum + 100, 0));
   assert.equal(result.proposals.length, 100);
-  assert.deepEqual(result.stopped, { reason: "limit", from: "Seite 13" });
-  assert.deepEqual(describeAiSourceCardsRun(result), ["Die Obergrenze von 100 Vorschlägen ist erreicht. Ab Seite 13 wurde die Quelle nicht ausgewertet."]);
 });
 
-test("Abbruch behält Erhaltenes, Fehler einzelner Abschnitte werden genannt, Fehler für alle stoppen den Lauf", async () => {
-  const controller = new AbortController();
-  const cancelled = await runAiSourceCards({ units: [1, 2, 3, 4].map((index) => unit(index)), settings, signal: controller.signal, request: async (body) => {
-    controller.abort();
-    return { cards: [card(`Frage ${body.units[0].label}?`)], warnings: [], discarded: 0 };
-  } });
-  assert.equal(cancelled.proposals.length, 1);
-  assert.deepEqual(cancelled.stopped, { reason: "cancelled", from: "Seite 4" });
+test("Fehler einzelner Stellen werden genannt, Fehler für alle und Abbruch stoppen; Formuliertes bleibt", async () => {
+  const items = (body: AiSourceStageRequest<"analyze">) => ({ items: body.units.map((entry) => ({ text: `Inhalt ${entry.label}`, weight: 2 as const, sources: [entry.id] })), warnings: [] });
+  const failing = await runAiSourceCards({ units: Array.from({ length: 9 }, (_, index) => unit(index + 1)), settings: custom(3), signal: new AbortController().signal, request: checked(async (body) => {
+    if (body.stage === "analyze") { if (body.units[0].label === "Seite 1") throw new AiSourceCardsError("invalid_response", "Die KI hat keine gültige Antwort geliefert."); return items(body); }
+    if (body.stage === "select") return { selected: body.items.slice(0, body.count).map((item) => item.id) };
+    return { cards: body.items.map((item) => card(`${item}?`)), warnings: [], discarded: 0 };
+  }) });
+  assert.deepEqual(failing.proposals.map((proposal) => proposal.front), ["Inhalt Seite 4?", "Inhalt Seite 5?", "Inhalt Seite 6?"]);
+  assert.deepEqual(describeAiSourceCardsRun(failing), ["Seite 1 bis Seite 3 konnte nicht ausgewertet werden: Die KI hat keine gültige Antwort geliefert."]);
 
-  let calls = 0;
-  const units = Array.from({ length: 9 }, (_, index) => unit(index + 1));
-  const failing = await runAiSourceCards({ units, settings, signal: new AbortController().signal, request: async (body) => {
-    calls += 1;
-    if (calls === 1) throw new AiSourceCardsError("invalid_response", "Die KI hat keine gültigen Kartenvorschläge geliefert.");
-    if (calls === 2) return { cards: [card(`Frage ${body.units[0].label}?`)], warnings: [], discarded: 0 };
+  const limited = await runAiSourceCards({ units: Array.from({ length: 9 }, (_, index) => unit(index + 1)), settings: custom(3), signal: new AbortController().signal, request: checked(async (body) => {
+    if (body.stage === "analyze" && body.units[0].label === "Seite 1") return items(body);
     throw new AiSourceCardsError("rate_limited", "Gerade wurden zu viele Karten angefordert.");
-  } });
-  assert.equal(calls, 3);
-  assert.equal(failing.proposals.length, 1);
-  assert.deepEqual(failing.failed, [{ range: "Seite 1 bis Seite 3", message: "Die KI hat keine gültigen Kartenvorschläge geliefert." }]);
-  assert.deepEqual(failing.stopped, { reason: "error", message: "Gerade wurden zu viele Karten angefordert.", from: "Seite 7" });
-  assert.deepEqual(describeAiSourceCardsRun(failing), [
-    "Gestoppt: Gerade wurden zu viele Karten angefordert. Ab Seite 7 wurde die Quelle nicht ausgewertet.",
-    "Seite 1 bis Seite 3 konnte nicht ausgewertet werden: Die KI hat keine gültigen Kartenvorschläge geliefert.",
-  ]);
-  const empty = await runAiSourceCards({ units: [unit(1)], settings, signal: new AbortController().signal, request: async () => ({ cards: [], warnings: [], discarded: 1 }) });
-  assert.deepEqual(describeAiSourceCardsRun(empty), ["1 Vorschlag wurde verworfen: ungültig, doppelt oder über der Obergrenze.", "Die Quelle ergab keine Kartenvorschläge."]);
+  }) });
+  assert.deepEqual(describeAiSourceCardsRun(limited), ["Gestoppt: Gerade wurden zu viele Karten angefordert. Seite 4 bis Seite 6; Seite 7 bis Seite 9 wurden nicht ausgewertet."]);
+
+  const stopped = await runAiSourceCards({ units: Array.from({ length: 9 }, (_, index) => unit(index + 1)), settings: custom(3), signal: new AbortController().signal, request: checked(async (body) => {
+    if (body.stage === "analyze") return items(body);
+    throw new AiSourceCardsError("invalid_response", "Die KI hat keine gültige Auswahl geliefert.");
+  }) });
+  assert.deepEqual([stopped.proposals, stopped.stopped], [[], { reason: "error", message: "Die KI hat keine gültige Auswahl geliefert." }]);
+
+  const controller = new AbortController();
+  let writes = 0;
+  const cancelled = await runAiSourceCards({ units: Array.from({ length: 60 }, (_, index) => unit(index + 1, 1_000)), settings: custom(60), signal: controller.signal, request: checked(async (body, signal) => {
+    if (signal.aborted) throw new DOMException("Abgebrochen", "AbortError");
+    if (body.stage === "analyze") return items(body);
+    if (body.stage === "select") return { selected: body.items.map((item) => item.id) };
+    if (++writes === 1) { const answer = { cards: body.items.map((item) => card(`${item}?`)), warnings: [], discarded: 0 }; controller.abort(); return answer; }
+    throw new DOMException("Abgebrochen", "AbortError");
+  }) });
+  assert.ok(cancelled.proposals.length > 0 && cancelled.unwritten > 0);
+  assert.deepEqual(cancelled.stopped, { reason: "cancelled" });
+  assert.deepEqual(describeAiSourceCardsRun(cancelled), [`Abgebrochen. Zu ${cancelled.unwritten} ausgewählten Lerninhalten wurden keine Karten formuliert.`]);
 });
 
-const okResponse = (cards: GeneratedSourceCard[]) => ({ cards, warnings: [], discarded: 0, model: "openai/gpt-6-luna", privacyMode: "zdr", promptVersion: "source-cards-v3", usage: null });
+const okResponse = (cards: GeneratedSourceCard[]) => ({ cards, warnings: [], discarded: 0, model: "openai/gpt-6-luna", privacyMode: "zdr", promptVersion: "source-cards-v7", usage: null });
 
 test("Der Abruf sendet die Sitzung mit und prüft die Antwort gegen Anfrage und Vertrag", async () => {
   const supabase = { auth: { getSession: async () => ({ data: { session: { access_token: "session-test" } }, error: null }) } } as unknown as NonNullable<Parameters<typeof requestAiSourceCards>[1]>;
-  const request = { settings, units: [{ id: "s1", label: "Seite 1", text: "ATP ist ein Energieträger." }], avoid: [], limit: 2 };
+  const request = { stage: "cards" as const, settings, units: [{ id: "s1", label: "Seite 1", text: "ATP ist ein Energieträger." }], count: 2, items: [] };
   const signal = new AbortController().signal;
   const result = await requestAiSourceCards(request, supabase, signal, async (url, init) => {
     assert.equal(url, "/api/ai/source-cards");
@@ -159,8 +192,11 @@ test("Der Abruf sendet die Sitzung mit und prüft die Antwort gegen Anfrage und 
   const twoCorrect = { ...card("Welche?"), form: "single-choice" as const, back: "", options: [{ text: "A", correct: true }, { text: "B", correct: true }] };
   for (const cards of [[card("Unbekannt?", ["s9"])], [card("A?"), card("B?"), card("C?")], [{ ...card("Form?"), form: "cloze" as const, front: "{{c1::x}}", back: "" }], [twoCorrect]]) {
     const restricted = { ...request, settings: { ...settings, cardForms: cards[0] === twoCorrect ? ["single-choice" as const] : ["basic" as const] } };
-    await assert.rejects(requestAiSourceCards(restricted, supabase, signal, async () => new Response(JSON.stringify(okResponse(cards)))), /keine gültigen Kartenvorschläge/);
+    await assert.rejects(requestAiSourceCards(restricted, supabase, signal, async () => new Response(JSON.stringify(okResponse(cards)))), /keine gültige Antwort/);
   }
+  const select = { stage: "select" as const, settings, count: 2, items: [{ id: "i1", text: "ATP", weight: 2 as const, place: "Seite 1" }, { id: "i2", text: "ADP", weight: 1 as const, place: "Seite 1" }] };
+  const { cards: _cards, discarded: _discarded, warnings: _warnings, ...route } = okResponse([]);
+  await assert.rejects(requestAiSourceCards(select, supabase, signal, async () => new Response(JSON.stringify({ ...route, selected: ["i1", "i1"] }))), /keine gültige Antwort/);
   await assert.rejects(requestAiSourceCards(request, supabase, signal, async () => new Response(JSON.stringify({ error: { code: "rate_limited", message: "Später erneut versuchen." } }), { status: 429 })), (error: Error & { code?: string }) => error.code === "rate_limited");
 });
 

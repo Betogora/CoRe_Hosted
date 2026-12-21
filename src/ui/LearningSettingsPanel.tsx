@@ -44,9 +44,9 @@ const reviewCardSortOptions = [
   { value: "lowest-retrievability", label: "Wahrscheinlich vergessen zuerst" },
 ];
 const buryOptions = [
-  { key: "buryNewSiblings", label: "Neue Geschwisterkarten begraben", testId: "learning-settings-bury-new" },
-  { key: "buryReviewSiblings", label: "Fällige Geschwisterkarten begraben", testId: "learning-settings-bury-review" },
-  { key: "buryInterdayLearningSiblings", label: "Tagesübergreifende Lern-Geschwisterkarten begraben", testId: "learning-settings-bury-interday" },
+  { key: "buryNewSiblings", label: "Neue Karten auf morgen verschieben", testId: "learning-settings-bury-new" },
+  { key: "buryReviewSiblings", label: "Wiederholungen auf morgen verschieben", testId: "learning-settings-bury-review" },
+  { key: "buryInterdayLearningSiblings", label: "Mehrtägige Lernschritte auf morgen verschieben", testId: "learning-settings-bury-interday" },
 ] as const;
 const relearningStepOptions =[1, 3, 5, 10, 20, 30].map((minutes) => ({ value: String(minutes), label: `${minutes} Min.` }));
 const variantThresholdOptions = [
@@ -314,8 +314,8 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
           <fieldset className="core-settings-group">
             <legend className="float-left w-full">
               <span className="core-settings-row-heading">
-                <span className="core-heading-3 text-core-text">Geschwisterkarten</span>
-                <InfoHint label="Geschwisterkarten">Geschwisterkarten stammen aus derselben Notiz, etwa Vorder- und Rückrichtung. War eine davon heute dran, warten die anderen bis zum nächsten Lerntag, damit sie sich nicht gegenseitig verraten. Lernstand und Fälligkeit ändern sich dadurch nicht.</InfoHint>
+                <span className="core-heading-3 text-core-text">Verwandte Karten am selben Tag</span>
+                <InfoHint label="Verwandte Karten am selben Tag">Verwandte Karten stammen aus demselben Inhalt, etwa beide Richtungen einer Vokabel. War eine davon heute dran, lässt jeder eingeschaltete Schalter die verwandten Karten seiner Art bis morgen warten, damit sie sich nicht gegenseitig verraten. Lernschritte desselben Tages warten nie; Lernstand und Fälligkeit ändern sich nicht.</InfoHint>
               </span>
             </legend>
             <div className="core-settings-list">
@@ -342,7 +342,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
                 title="Lernschritte"
                 value={draft.schedulerProfile.learningStepsMinutes.join(",")}
                 options={learningStepOptions}
-                valueText={(isPreset) => `${isPreset ? "" : "Eigene · "}${draft.schedulerProfile.learningStepsMinutes.join(" → ")} Min.`}
+                valueText={(isPreset) => `${isPreset ? "" : "Eigene: "}${draft.schedulerProfile.learningStepsMinutes.join(" → ")} Min.`}
                 testId="learning-settings-steps"
                 onChange={(value) => editLearning({ schedulerProfile: { learningStepsMinutes: value.split(",").map(Number) } })}
               />
@@ -378,7 +378,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
                 info="Behältst du eine Karte voraussichtlich mindestens so viele Tage, fragt CoRe statt der Originalkarte eine ihrer Varianten ab. So prüfst du, ob du den Inhalt beherrschst und nicht nur die Formulierung wiedererkennst."
                 value={String(draft.variantThresholdDays)}
                 options={variantThresholdOptions}
-                valueText={(isPreset) => `${isPreset ? "" : "Eigene · "}${draft.variantThresholdDays} Tage`}
+                valueText={(isPreset) => `${isPreset ? "" : "Eigene: "}${draft.variantThresholdDays} Tage`}
                 testId="learning-settings-variant-threshold"
                 onChange={(value) => editCore({ variantThresholdDays: Number(value) })}
               />
@@ -386,7 +386,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
                 title="Aktive Varianten pro Karte"
                 value={String(draft.maxActiveVariantsPerCard)}
                 options={activeVariantOptions}
-                valueText={(isPreset) => isPreset ? null : `Eigene · ${draft.maxActiveVariantsPerCard}`}
+                valueText={(isPreset) => isPreset ? null : `Eigene: ${draft.maxActiveVariantsPerCard}`}
                 testId="learning-settings-active-variants"
                 onChange={(value) => editCore({ maxActiveVariantsPerCard: Number(value) })}
               />

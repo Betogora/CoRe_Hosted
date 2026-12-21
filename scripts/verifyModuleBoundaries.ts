@@ -61,6 +61,14 @@ const IMPORT_RULES: readonly ImportRule[] = [
     typeImportsAllowed: false,
     remedy: "React- und UI-Code in .tsx, einen use*-Hook oder ein Domänenmodul verschieben",
   },
+  {
+    id: "6 erratum/ nur über appFeatureLoading.tsx",
+    appliesTo: (file) => !file.startsWith("src/erratum/") && file !== "src/appFeatureLoading.tsx",
+    // The shortcut module is the mode's only part of the start graph; the app shell and the menu read the shortcut from it.
+    forbids: (target) => target.startsWith("src/erratum/") && target !== "src/erratum/erratumShortcut.ts",
+    typeImportsAllowed: false,
+    remedy: "den Modus nur über src/appFeatureLoading.tsx nachladen; im Startpaket ist allein src/erratum/erratumShortcut.ts erlaubt",
+  },
 ];
 
 /** Bekannte Verstöße; die Liste darf nur schrumpfen. */
@@ -68,14 +76,14 @@ const IMPORT_EXCEPTIONS: readonly ImportException[] = [];
 
 /** Obergrenzen, die nur sinken dürfen: Istwert darüber oder darunter bricht ab. */
 const MODULE_LIMITS: readonly ModuleLimit[] = [
-  { file: "src/App.tsx", measure: "Zeilen", max: 503 },
-  { file: "src/appScreenProps.ts", measure: "Zeilen", max: 172 },
+  { file: "src/App.tsx", measure: "Zeilen", max: 452 },
+  { file: "src/appScreenProps.ts", measure: "Zeilen", max: 171 },
   { file: "src/screens/DecksScreen.tsx", measure: "Zeilen", max: 717 },
-  { file: "src/cloudRepository.ts", measure: "Zeilen", max: 404 },
+  { file: "src/cloudRepository.ts", measure: "Zeilen", max: 392 },
   { file: "src/cloudRepository.ts", measure: "any-Typen", max: 0 },
   { file: "src/cloudRevisionedWrites.ts", measure: "any-Typen", max: 2 },
   { file: "src/syncEngine.ts", measure: "any-Typen", max: 3 },
-  { file: "src/indexedDbCoreRepository.ts", measure: "Zeilen", max: 797 },
+  { file: "src/indexedDbCoreRepository.ts", measure: "Zeilen", max: 774 },
   { file: "src/apkgImportInternal.ts", measure: "any-Typen", max: 3 },
   { file: "src/cloudAuth.ts", measure: "any-Typen", max: 3 },
   { file: "src/documentModel.ts", measure: "any-Typen", max: 0 },

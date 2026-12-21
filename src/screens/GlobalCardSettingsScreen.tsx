@@ -20,11 +20,14 @@ import { PomodoroTimerControl } from "../ui/pomodoroTimerUi.tsx";
 import { DeckSelect } from "../ui/selectUi.tsx";
 import type { LearningSettingsSection } from "../appNavigation.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
+import { NEW_DECK_DEFAULT_AREAS } from "./SettingsDialog.tsx";
 
 export interface GlobalCardSettingsScreenProps {
   section: LearningSettingsSection;
   decks: Deck[];
   onOpenDeckSettings: (deckId: string) => unknown;
+  /** Goes the way of the dialog navigation, so an open draft is guarded. */
+  onSelectSection: (section: LearningSettingsSection) => unknown;
   timeZone: string;
   globalSchedulerPreferences: GlobalSchedulerPreferences;
   flagNames: readonly string[];
@@ -69,7 +72,7 @@ const weekdayLabels: Record<keyof EasyDays, string> = {
   sunday: "Sonntag",
 };
 
-export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, timeZone, globalSchedulerPreferences, flagNames, learningProfiles, onSaveLearningProfiles, onSaveSettings, onDraftStateChange, onNavigate, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro }: GlobalCardSettingsScreenProps) {
+export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, onSelectSection, timeZone, globalSchedulerPreferences, flagNames, learningProfiles, onSaveLearningProfiles, onSaveSettings, onDraftStateChange, onNavigate, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro }: GlobalCardSettingsScreenProps) {
   const persistedDraft = createGlobalCardSettingsDraft(globalSchedulerPreferences, flagNames);
   const persistedDraftKey = JSON.stringify(persistedDraft);
   const [baseline, setBaseline] = React.useState<GlobalCardSettingsDraft>(persistedDraft);
@@ -225,13 +228,19 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, t
 
       {section === "stapel" ? (
         <section className="core-settings-section" aria-labelledby="card-settings-decks-heading">
-          <h2 id="card-settings-decks-heading" tabIndex={-1} className="core-heading-2 text-core-text outline-none">Einzelne Stapel</h2>
+          <h2 id="card-settings-decks-heading" tabIndex={-1} className="core-heading-2 text-core-text outline-none">Stapel</h2>
           <div className="core-settings-list">
             <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Stapeleinstellungen</span>
+              <span className="core-settings-row-title">Einstellungen eines Stapels</span>
               <div className="core-settings-row-control">
                 <DeckSelect ariaLabel="Stapeleinstellungen öffnen" value="" decks={decks} specialOption={{ value: "", label: "Stapel wählen", icon: Layers }} onValueChange={(deckId) => { if (deckId) onOpenDeckSettings(deckId); }} testId="card-settings-open-deck" menuAlign="end" />
               </div>
+            </div>
+          </div>
+          <div className="core-settings-group">
+            <h3 className="core-heading-3 text-core-text">Standard für neue Stapel</h3>
+            <div className="mt-2 grid justify-items-start gap-1">
+              {NEW_DECK_DEFAULT_AREAS.map((area) => <CrossLinkButton key={area.section} onSelect={() => onSelectSection(area.section)}>{area.label}</CrossLinkButton>)}
             </div>
           </div>
         </section>
@@ -269,7 +278,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, t
             <div className="core-settings-row" data-layout="inline">
               <div className="core-settings-row-heading">
                 <span className="core-settings-row-title">Simulator</span>
-                {simulationOffsetMinutes > 0 ? <CoreTag tone="info" data-testid="card-settings-simulation-state">{`Aktiv · +${formatSimulationDuration(simulationOffsetMinutes)}`}</CoreTag> : null}
+                {simulationOffsetMinutes > 0 ? <CoreTag tone="info" data-testid="card-settings-simulation-state">{`Aktiv: +${formatSimulationDuration(simulationOffsetMinutes)}`}</CoreTag> : null}
               </div>
               <div className="core-settings-row-control">
                 <CrossLinkButton onSelect={() => onNavigate("simulator")}>Simulator öffnen</CrossLinkButton>

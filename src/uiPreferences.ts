@@ -9,7 +9,7 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   dashboardStudyDays: [],
 };
 
-export const DASHBOARD_PIN_LIMIT = 6;
+export const DASHBOARD_PIN_LIMIT = 5;
 const STUDY_DAY_WINDOW = 14;
 const STUDY_DAY_LIMIT = 500;
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
@@ -79,10 +79,10 @@ export function leastFrequentPin(pinnedDeckIds: readonly string[], frequentDeckI
   return pinnedDeckIds.reduce((least, id) => rank(id) >= rank(least) ? id : least, pinnedDeckIds[0]);
 }
 
-/** Pins first, then frequent decks, then main decks in tree order, until the widget holds four existing decks. */
-export function fillDashboardDecks(pinnedDeckIds: readonly string[], frequentDeckIds: readonly string[], mainDeckIds: readonly string[], existingDeckIds: ReadonlySet<string>) {
+/** Pins first, then frequent decks, then `treeDeckIds` (main decks before subdecks), until the widget holds `DASHBOARD_PIN_LIMIT` existing decks. */
+export function fillDashboardDecks(pinnedDeckIds: readonly string[], frequentDeckIds: readonly string[], treeDeckIds: readonly string[], existingDeckIds: ReadonlySet<string>) {
   const pinned = pinnedDeckIds.filter((id) => existingDeckIds.has(id));
-  const suggested = [...new Set([...frequentDeckIds, ...mainDeckIds])].filter((id) => existingDeckIds.has(id) && !pinned.includes(id));
+  const suggested = [...new Set([...frequentDeckIds, ...treeDeckIds])].filter((id) => existingDeckIds.has(id) && !pinned.includes(id));
   return [...pinned.map((id) => ({ id, pinned: true })), ...suggested.map((id) => ({ id, pinned: false }))].slice(0, DASHBOARD_PIN_LIMIT);
 }
 

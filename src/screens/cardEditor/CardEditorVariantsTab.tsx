@@ -13,11 +13,6 @@ import { CoreTooltip } from "../../ui/tooltipUi.tsx";
 import { VARIANT_STATE_TONE, variantStateMarks } from "./cardEditorModel.ts";
 import { CardEditorSection as Section } from "./CardEditorSection.tsx";
 
-function readinessLabel(coreMode: Deck["deckSettings"]["coreMode"], ready: boolean): string {
-  if (coreMode === "off") return "CoRe-Modus aus";
-  return ready ? "Varianten werden abgefragt" : "Varianten noch nicht im Review";
-}
-
 function VariantRow({ variant, next, kind, cardAnswer, index, busy, reactivationBlocked, canGenerate, onEdit, onRegenerate, onUpdate, onDelete }: {
   variant: CardVariant;
   next: boolean;
@@ -48,7 +43,7 @@ function VariantRow({ variant, next, kind, cardAnswer, index, busy, reactivation
             <>
               <p className="mt-2 break-words core-body font-semibold text-core-text">{aiVariantFieldText(variant.front)}</p>
               <p className="break-words core-body text-core-muted">{cardAnswer ?? aiVariantFieldText(variant.back)}</p>
-              {(variant.performance?.attempts ?? 0) > 0 ? <p className="mt-1 core-body text-core-muted">{variant.performance.attempts}× abgefragt · {variant.performance.correctCount} richtig</p> : null}
+              {(variant.performance?.attempts ?? 0) > 0 ? <p className="mt-1 core-body text-core-muted">{variant.performance.attempts}× abgefragt, {variant.performance.correctCount} richtig</p> : null}
             </>
           )}
         </div>
@@ -90,6 +85,7 @@ function VariantRow({ variant, next, kind, cardAnswer, index, busy, reactivation
 }
 
 export interface CardEditorVariantsTabProps {
+  now: string;
   deck: Deck;
   note: Note;
   card: Card;
@@ -99,19 +95,24 @@ export interface CardEditorVariantsTabProps {
   onOpenDeckSettings: () => void;
 }
 
-export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVariant, onUpdateVariant, onOpenDeckSettings }: CardEditorVariantsTabProps) {
+export function CardEditorVariantsTab({ now, deck, note, card, services, onGenerateVariant, onUpdateVariant, onOpenDeckSettings }: CardEditorVariantsTabProps) {
   const showToast = useToast();
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState("");
   const [pendingDeletion, setPendingDeletion] = React.useState<CardVariant | null>(null);
-  const readiness = describeVariantReadiness(card, deck.deckSettings);
+  const readiness = describeVariantReadiness(card, deck.deckSettings, Date.parse(now));
   const eligibility = classifyCardEligibility(note, card, deck.deckSettings);
   const refusal = eligibility.eligible ? activeVariantRefusal(note, card) : null;
   const original = cardVariantSource(note, card);
   const variants = card.variants.filter((variant) => !variant.deletedAt);
   const hasOutdated = variants.some((variant) => variant.meta.outdated === true);
   const reactivationBlocked = readiness.activeCount >= readiness.maxActive;
-  const generating = busyId === "generate";
+  const progress = React.useSyncExternalStore(
+    services.variantGeneration?.subscribe ?? (() => () => undefined),
+    () => services.variantGeneration?.status(card.id) ?? null,
+    () => null,
+  );
+  const generating = busyId === "generate" || progress === "running";
 
   async function act(id: string, action: () => Promise<unknown>, success: string, failure: string): Promise<boolean> {
     setBusyId(id);
@@ -139,7 +140,7 @@ export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVa
         ) : <p className="core-body text-core-muted">{eligibility.reasons[0] ?? "Diese Karte hat keine Frage und Antwort."}</p>}
       </Section>
       <Section title="Varianten" testId="card-variants" aside={<p className="core-body font-semibold text-core-muted" data-testid="variant-active-count">{readiness.activeCount} von {readiness.maxActive} aktiv</p>}>
-        <p className="-mt-2 core-body text-core-muted" data-testid="variant-readiness">Haltbarkeit {readiness.durabilityDays} von {readiness.thresholdDays} Tagen · {readinessLabel(deck.deckSettings.coreMode, readiness.ready)}</p>
+        <p className="-mt-2 core-body text-core-muted" data-testid="variant-readiness">Haltbarkeit {readiness.durabilityDays} von {readiness.thresholdDays} Tagen. {readiness.reason}</p>
         {variants.length ? (
           <ul className="grid divide-y divide-core-border border-y border-core-border">
             {variants.map((variant, index) => (
@@ -150,7 +151,7 @@ export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVa
                 kind={original?.kind ?? null}
                 cardAnswer={original?.kind === "type-in" || original?.kind === "cloze" ? original.back : null}
                 index={index}
-                busy={busyId !== null}
+                busy={busyId !== null || generating}
                 reactivationBlocked={reactivationBlocked}
                 canGenerate={eligibility.eligible}
                 onEdit={(text) => act(variant.id, () => services.editVariant(card.id, variant.id, text), "Variante gespeichert.", "Die Variante konnte nicht gespeichert werden.")}
@@ -165,6 +166,9 @@ export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVa
           </ul>
         ) : null}
         {eligibility.eligible ? null : <p className="core-body text-core-muted">{eligibility.reasons[0] ?? "Varianten sind für diese Karte nicht verfügbar."}</p>}
+        {generating ? <p role="status">Umformulierung wird erstellt …</p>
+          : !status && !refusal && eligibility.eligible && (progress === "error" || (card.variantRefusal?.contentRevision === note.contentRevision && card.variantRefusal.failures > 0))
+            ? <p role="status">Die letzte Erstellung ist fehlgeschlagen.</p> : null}
         {refusal ? (
           <p className="core-body text-core-muted" data-testid="variant-refusal">
             {refusal === "not_rephrasable" ? "Die KI hält diese Karte für nicht umformulierbar." : `Die Generierung ist ${VARIANT_FAILURE_LIMIT}-mal nacheinander gescheitert.`}
@@ -172,7 +176,7 @@ export function CardEditorVariantsTab({ deck, note, card, services, onGenerateVa
         ) : null}
         {status ? <p className="core-body text-core-warning" role="status" aria-live="polite">{status}</p> : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <ActionButton variant="secondary" icon={Sparkles} loading={generating} disabled={!eligibility.eligible || busyId !== null}
+          <ActionButton variant="secondary" icon={Sparkles} loading={generating} disabled={!eligibility.eligible || busyId !== null || generating}
             onClick={() => void act("generate", () => onGenerateVariant(card.id), hasOutdated ? "Veraltete Variante ersetzt." : "Variante generiert.", "Die Variante konnte nicht generiert werden.")}>
             {refusal ? "Erneut versuchen" : hasOutdated ? "Variante neu generieren" : variants.length ? "Weitere Variante generieren" : "Variante generieren"}
           </ActionButton>

@@ -2,7 +2,7 @@ import * as v from "valibot";
 import { summarySettingsSchema } from "./learningSummarySettings.js";
 
 export const AI_LEARNING_SUMMARY_ENDPOINT = "/api/ai/summary";
-export const AI_LEARNING_SUMMARY_PROMPT_VERSION = "learning-summary-v7";
+export const AI_LEARNING_SUMMARY_PROMPT_VERSION = "learning-summary-v8";
 export const AI_LEARNING_SUMMARY_DEADLINE_MS = 120_000;
 const MAX_SUMMARY_MATERIAL_CHARS = 400_000;
 export const MAX_SUMMARY_REQUEST_BYTES = 1_536 * 1_024;
@@ -121,7 +121,7 @@ export function buildLearningSummaryPrompt(input: AiLearningSummaryRequest): str
     `Sprachstil: ${settings.register === "simple" ? "einfache Sprache; Fachbegriffe nur erklären, wenn das Material dies trägt" : "fachnahe, präzise Sprache"}.`,
     settings.includeExamples ? "Nimm geeignete Beispiele auf, aber ausschließlich Beispiele aus dem Material." : "Lasse Beispiele weg; fasse die fachlichen Aussagen zusammen.",
     "Gliederung: sections sind die Hauptthemen, subsections deren Teilthemen. heading ist ein kurzer Thementitel mit höchstens acht Wörtern. Jeder Punkt in points hat ein keyword mit höchstens sechs Wörtern, das den Begriff benennt, und einen text mit der zugehörigen Aussage. Aus Überschriften und keywords entsteht später eine Mindmap.",
-    "Jedes keyword kommt in der ganzen Zusammenfassung höchstens einmal vor. Lege subsections nur an, wenn sie neue Punkte enthalten; wiederhole keine Aussagen eines anderen Abschnitts. paragraphs und points eines Abschnitts ergänzen sich: Was der Fließtext erklärt, wiederholen die points nicht, auch nicht umformuliert oder als Stichwortliste derselben Begriffe. Ist ein Begriff im Fließtext vollständig erklärt, entfällt sein Punkt.",
+    "Jedes keyword kommt in der ganzen Zusammenfassung höchstens einmal vor. Lege subsections nur an, wenn sie neue Punkte enthalten; wiederhole keine Aussagen eines anderen Abschnitts. paragraphs und points eines Abschnitts ergänzen sich: Was der Fließtext erklärt, wiederholen die points nicht, auch nicht umformuliert oder als Stichwortliste derselben Begriffe. Ist ein Begriff im Fließtext vollständig erklärt, entfällt sein Punkt. Schreibe keinen Schlussabschnitt und keine Schlusspunkte, die bereits erklärte Aussagen zusammenfassen; nutze das Längenbudget für zentrale Aussagen, die noch fehlen, samt ihren Zuordnungen, Stufen und Einschränkungen wie „nur“ oder „ausschließlich“.",
     "relations nennt bis zu zwölf fachliche Querbezüge zwischen zwei keywords oder headings aus verschiedenen Abschnitten, die das Material belegt, etwa gleicher Prozess, Ursache und Wirkung oder Gegensatz. Schreibe from und to exakt wie das keyword beziehungsweise heading. Ohne belegte Querbezüge bleibt relations leer.",
     "Jeder Abschnitt und Unterabschnitt benötigt references mit mindestens einer passenden Material-ID. Verwende nur IDs aus dem Material.",
     settings.showReferences ? "Die App zeigt die Materialbelege an. Schreibe selbst keine Belegmarker oder URLs in den Text." : "Die App blendet Materialbelege aus; die interne Zuordnung in references bleibt trotzdem erhalten. Keine Belegmarker im Text.",

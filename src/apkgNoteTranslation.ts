@@ -23,6 +23,7 @@ import {
   normalizeTags,
   splitAnkiSystemTags,
   stableContentHash,
+  stableId,
 } from "./coreModel.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { compileSafeTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
@@ -809,9 +810,10 @@ function translateStudy(ankiCard: any, history: AnkiReviewHistoryEntry[], resetA
 }
 
 function reviewEvent(entry: AnkiReviewHistoryEntry, cardId: string): ImportReviewEvent {
-  const scheduler = (state: ReviewSchedulerState, days: number, minutes: number | null) => ({ card: { state, intervalDays: days, intervalMinutes: minutes, ease: entry.ease } });
+  const scheduler = (state: ReviewSchedulerState, days: number, minutes: number | null) => ({ card: { state, intervalDays: days, intervalMinutes: minutes } });
   return {
-    id: stableContentHash({ source: "anki_revlog", reviewId: entry.reviewId, cardId: entry.cardId }, "review_anki"),
+    // Named after the text IDs before UUIDs, so a reimport finds the events imported then.
+    id: stableId(stableContentHash({ source: "anki_revlog", reviewId: entry.reviewId, cardId: entry.cardId }, "review_anki")),
     cardId,
     rating: entry.rating,
     answeredAt: entry.answeredAt,
@@ -861,7 +863,7 @@ function deckGraph(pkg: AnkiPackage, homeDeckIds: Set<string>) {
       const path = parts.slice(0, index + 1).join("::");
       if (byPath.has(path)) return;
       byPath.set(path, {
-        id: makeId("deck"),
+        id: makeId(),
         ankiDeckId: ankiIdByPath.get(path) ?? null,
         name,
         hierarchyPath: parts.slice(0, index + 1),
@@ -919,7 +921,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
         return file ? [[file.name, file.sha1]] : [];
       })),
       source: {
-        id: makeId("note_type_source"),
+        id: makeId(),
         ankiNotetypeId: notetypeId,
         name: model.name,
         translator: plan.translator,
@@ -1084,7 +1086,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
 const NOTE_CHUNK_SIZE = 250;
 const REVIEW_CHUNK_SIZE = 500;
 
-export interface ImportSample { note: Note; card: Card; notetypeName: string; noteTypeSource: NoteTypeSource | null }
+export interface ImportSample { note: Note; card: Card; noteTypeSource: NoteTypeSource | null }
 
 export function describeImportGraph(graph: ApkgImportGraph) {
   const notesById = new Map(graph.notes.map((note) => [note.id, note]));
@@ -1093,7 +1095,7 @@ export function describeImportGraph(graph: ApkgImportGraph) {
   for (const card of graph.cards) {
     const note = notesById.get(card.noteId);
     const noteTypeSource = sourcesById.get(note?.noteTypeSourceId ?? "") ?? null;
-    if (note && !samples.some((sample) => sample.note.id === note.id)) samples.push({ note, card, notetypeName: noteTypeSource?.name ?? "Anki-Notiztyp", noteTypeSource });
+    if (note && !samples.some((sample) => sample.note.id === note.id)) samples.push({ note, card, noteTypeSource });
     if (samples.length >= 5) break;
   }
   return {

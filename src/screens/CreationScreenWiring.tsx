@@ -19,6 +19,8 @@ export function CreationScreenWiring() {
       onApkgImportSessionChange={importSession.setSession}
       isApkgImportSessionCurrent={importSession.isCurrent}
       onResetApkgImportSession={importSession.reset}
+      pendingFile={importSession.pendingFile}
+      onPendingFileTaken={() => importSession.setPendingFile(null)}
       initialMethod={resolveApkgCreationMethod(creationMethod, importSession.session)}
       initialTargetDeckId={creationDeckId}
       completedDeckId={completedDeckId}
@@ -48,7 +50,7 @@ export function CreationScreenWiring() {
       }, { replace: true })}
       onStartDeck={studyStart.startDeck}
       onReviewDeck={(deckId) => navigateToViewNow("kartenstapel", { focusedDeckId: deckId, deckContent: true, deckContentTab: "cards" })}
-      onOpenDashboard={() => navigateToViewNow("uebersicht")}
+      onOpenDeck={(deckId) => navigateToViewNow("lernen", { focusedDeckId: deckId })}
     />
   );
 }

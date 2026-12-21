@@ -3,6 +3,7 @@ import { Check, Pencil, Trash2, X } from "lucide-react";
 import type { TagDirectoryEntry } from "../../tagDirectory.ts";
 import { IconButton } from "../../ui/actionUi.tsx";
 import { DialogFrame } from "../../ui/DialogFrame.tsx";
+import { focusOnMount } from "../../ui/focusOnMount.ts";
 
 export interface TagManagerDialogProps {
   tags: readonly TagDirectoryEntry[];
@@ -38,7 +39,7 @@ export function TagManagerDialog({ tags, onRename, onClose }: TagManagerDialogPr
   return (
     <DialogFrame open title="Tags verwalten" onClose={onClose}>
         <div className="grid gap-3" data-testid="tag-manager">
-          <input className="core-field w-full" value={filter} placeholder="Tags durchsuchen" aria-label="Tags durchsuchen" onChange={(event) => setFilter(event.target.value)} />
+          <input className="core-field w-full" value={filter} placeholder="Tags durchsuchen" aria-label="Tags durchsuchen" autoComplete="off" enterKeyHint="search" spellCheck={false} onChange={(event) => setFilter(event.target.value)} />
           {shown.length ? (
             <ul className="grid gap-1" aria-label="Tags">
               {shown.map((entry) => (
@@ -49,7 +50,7 @@ export function TagManagerDialog({ tags, onRename, onClose }: TagManagerDialogPr
                       const name = editing.name.trim();
                       if (name && key(name) !== key(entry.tag)) void run(entry.tag, mergesInto ?? name);
                     }}>
-                      <input className="core-field min-w-0 flex-1" value={editing.name} autoFocus aria-label={`Neuer Name für ${entry.tag}`} onChange={(event) => setEditing({ tag: entry.tag, name: event.target.value })} />
+                      <input className="core-field min-w-0 flex-1" value={editing.name} ref={focusOnMount} aria-label={`Neuer Name für ${entry.tag}`} onChange={(event) => setEditing({ tag: entry.tag, name: event.target.value })} />
                       <IconButton type="submit" label={mergesInto ? `Mit ${mergesInto} zusammenführen` : "Umbenennen"} icon={Check} variant="secondary" disabled={busy} />
                       <IconButton label="Abbrechen" icon={X} variant="ghost" onClick={() => setEditing(null)} />
                     </form>
@@ -57,7 +58,7 @@ export function TagManagerDialog({ tags, onRename, onClose }: TagManagerDialogPr
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="min-w-0 flex-1 truncate core-body font-semibold text-core-text">{entry.tag}</span>
                       <span className="shrink-0 core-caption text-core-muted tabular-nums">
-                        {entry.noteCount} {entry.noteCount === 1 ? "Inhalt" : "Inhalte"}{entry.importedCount ? ` · ${entry.importedCount === entry.noteCount ? "importiert" : `${entry.importedCount} importiert`}` : ""}
+                        {entry.noteCount} {entry.noteCount === 1 ? "Inhalt" : "Inhalte"}{entry.importedCount ? `, ${entry.importedCount === entry.noteCount ? "importiert" : `${entry.importedCount} importiert`}` : ""}
                       </span>
                       {confirmDelete === entry.tag ? (
                         <button type="button" className="shrink-0 core-body font-semibold text-core-danger-text hover:underline" disabled={busy} onClick={() => void run(entry.tag, null)}>Löschen bestätigen</button>

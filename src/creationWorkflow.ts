@@ -94,15 +94,18 @@ function withCommitProgress(graph: ImportCommitGraph, reportProgress: (percent: 
   let processedCards = 0;
   return {
     ...graph,
-    async streamChunks(visit) {
+    async commit(target, settings) {
       reportProgress(10);
-      await graph.streamChunks(async (chunk) => {
-        await visit(chunk);
-        if (chunk.kind !== "notes") return;
-        processedCards += chunk.cards.length;
-        reportProgress(10 + Math.min(1, graph.cardCount > 0 ? processedCards / graph.cardCount : 1) * 70);
-      });
+      const result = await graph.commit({
+        ...target,
+        async committedCards(count) {
+          await target.committedCards(count);
+          processedCards += count;
+          reportProgress(10 + Math.min(1, graph.cardCount > 0 ? processedCards / graph.cardCount : 1) * 70);
+        },
+      }, settings);
       reportProgress(80);
+      return result;
     },
   };
 }

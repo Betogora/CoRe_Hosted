@@ -1,10 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { installReactParity } from "../src/preactReactParity.ts";
+import { installFocusRing } from "../src/ui/focusRing.ts";
 import { Disclosure } from "../src/ui/actionUi.tsx";
 import { CoreTooltipProvider } from "../src/ui/tooltipUi.tsx";
 import { ToastProvider } from "../src/ui/feedbackUi.tsx";
-import { CatalogPreview, DEMO_GROUPS, NOTE_CASE_TITLES, NoteCaseDemo, StudyDemo, type CatalogCardKind, type CatalogSectionId } from "./uiCatalogDemos.tsx";
+import { CatalogFeedbackEntry, CatalogPreview, DEMO_GROUPS, NOTE_CASE_TITLES, NoteCaseDemo, StudyDemo, type CatalogCardKind, type CatalogSectionId } from "./uiCatalogDemos.tsx";
 
 export interface CatalogData {
   components: { name: string; file: string; group: string; usage: number; usedIn: string[] }[];
@@ -26,7 +28,7 @@ const CARD_BLOCKS: { id: string; label: string; description: string; creation: s
   { id: "auswahl", label: "Auswahl", description: "Single Choice, Multiple Choice und Kprim sind Antwortformate eines Inhalts mit genau einer Karte.", creation: "Fragentyp Single Choice oder Multiple Choice; Kprim entsteht aus Anki-Importen.", demos: [{ manual: "single-choice", title: "Single Choice" }, { manual: "multiple-choice", title: "Multiple Choice" }, { case: "kprim" }, { case: "choice-rich" }] },
   { id: "bildverdeckung", label: "Bildverdeckung", description: "Masken verdecken Bereiche eines Bildes; jede Maskengruppe ist eine eigene Karte.", creation: "Erstellen: Fragentyp Bildverdeckung; Masken zeichnen und gruppieren.", demos: [{ case: "occlusion-all" }, { case: "occlusion-one" }] },
   { id: "originallayout", label: "Originallayout", description: "Importierte Karten aus eigenen Stapeldesigns zeigen Template und CSS ihres Autors ohne Script; die Bedienung um die Karte bleibt CoRe. Beim Aufdecken wechselt die Karte auf ihre Rückseite.", creation: "Nur über den Anki-Import, automatisch je Vorlage; kein Schalter.", demos: [{ case: "original-layout" }] },
-  { id: "formeln-medien", label: "Formeln, Medien und Vorlesen", description: "Formeln, Tabellen, Audio, Video, System-Vorlesen und die AMBOSS-Textauswahl funktionieren in jedem Baustein.", creation: "Formeln über Auswahl als Formel setzen; Medien über die Toolbar oder Einfügen.", demos: [{ case: "math" }, { case: "rich-media" }, { case: "speech" }] },
+  { id: "formeln-medien", label: "Formeln, Medien und Vorlesen", description: "Formeln, Tabellen, Audio, Video und System-Vorlesen funktionieren in jedem Baustein.", creation: "Formeln über Auswahl als Formel setzen; Medien über die Toolbar oder Einfügen.", demos: [{ case: "math" }, { case: "rich-media" }, { case: "speech" }] },
 ];
 
 export const CATALOG_SECTIONS: { id: CatalogSectionId; nav: string; title: string }[] = [
@@ -41,7 +43,7 @@ export const CATALOG_SECTIONS: { id: CatalogSectionId; nav: string; title: strin
 interface CatalogCard { id: string; section: CatalogSectionId; title: string; search: string; source?: string; wide?: boolean; render: () => React.ReactNode }
 
 const NEUTRAL_ROLES = [["canvas", "--core-canvas"], ["surface", "--core-surface"], ["muted", "--core-surface-muted"], ["hover", "--core-surface-hover"], ["border", "--core-border"], ["border-strong", "--core-border-interactive"], ["muted-fg", "--core-text-muted"], ["secondary-fg", "--core-text-secondary"], ["foreground", "--core-text"]];
-const ACCENT_ROLES = [["primary", "--core-action-primary", "--core-action-soft"], ["info", "--core-info", "--core-info-surface"], ["success", "--core-success", "--core-success-surface"], ["warning", "--core-warning", "--core-warning-surface"], ["danger", "--core-danger", "--core-danger-surface"], ["selection", "--core-selection", "--core-selection-track"]];
+const ACCENT_ROLES = [["primary", "--core-action-primary", "--core-action-soft"], ["info", "--core-info", "--core-info-surface"], ["success", "--core-success", "--core-success-surface"], ["warning", "--core-warning", "--core-warning-surface"], ["danger", "--core-danger", "--core-danger-surface"], ["accent", "--core-accent", "--core-accent-deep"], ["selection", "--core-selection", "--core-selection-track"]];
 const PALETTE = data.tokens.filter((token) => token.name.startsWith("--core-brand-"));
 const CARD_GROUPS = DEMO_GROUPS.filter((group) => group.section === "karten");
 
@@ -65,7 +67,7 @@ function ColorRoles() {
     <div className="catalog-scale">{NEUTRAL_ROLES.map(([, token]) => <span key={token} style={{ background: `var(${token})` }} title={token} />)}</div>
     <div className="catalog-scale-labels">{NEUTRAL_ROLES.map(([label]) => <span key={label}>{label}</span>)}</div>
     <div className="catalog-accents">{ACCENT_ROLES.map(([label, token, soft]) => <div key={token}><i style={{ background: `var(${token})` }} /><strong>{label}</strong><span className="catalog-meta"><code>{token}</code> · <code>{soft}</code></span></div>)}</div>
-    <p className="catalog-label">ToolBox-Markenpalette</p>
+    <p className="catalog-label">CoRe-Markenpalette</p>
     <div className="catalog-accents">{PALETTE.map((token) => <div key={token.name}><i style={{ background: `var(${token.name})` }} /><strong>{token.name.replace("--core-brand-", "")}</strong><span className="catalog-meta">{token.light}</span></div>)}</div>
   </>;
 }
@@ -179,7 +181,7 @@ function Catalog() {
     const cards = visible.filter((card) => card.section === section.id);
     return cards.length ? [{ id: section.id, label: section.nav }, ...cards.map((card) => ({ id: card.id, label: card.title, depth: 3 }))] : [];
   }), [visible]);
-  return <CoreTooltipProvider><ToastProvider><CatalogFrame
+  return <CoreTooltipProvider><ToastProvider><CatalogFeedbackEntry><CatalogFrame
     title="UI-Elements"
     navigation={navigation}
     footer={<>UI-Elements · {data.components.length} Komponenten · {data.tokens.length} Tokens · {data.icons.length} Icons · Quellenstand <code>{data.sourceHash}</code></>}
@@ -196,7 +198,7 @@ function Catalog() {
         </article>)}</div>
       </section>;
     })}
-  </CatalogFrame></ToastProvider></CoreTooltipProvider>;
+  </CatalogFrame></CatalogFeedbackEntry></ToastProvider></CoreTooltipProvider>;
 }
 
 function CardBlocks() {
@@ -204,7 +206,7 @@ function CardBlocks() {
   const visible = React.useMemo(() => CARD_BLOCKS.filter((block) => !query || [block.label, block.description, block.creation, ...block.demos.map((demo) => "case" in demo ? NOTE_CASE_TITLES[demo.case] : demo.title)].join(" ").toLocaleLowerCase("de").includes(query)), [query]);
   const visibleGroups = React.useMemo(() => CARD_GROUPS.filter((group) => !query || `${group.title} ${group.description}`.toLocaleLowerCase("de").includes(query)), [query]);
   const navigation = React.useMemo(() => [...visible.map((block) => ({ id: block.id, label: block.label })), ...visibleGroups.map((group) => ({ id: group.id, label: group.title }))], [visible, visibleGroups]);
-  return <CoreTooltipProvider><ToastProvider><CatalogFrame
+  return <CoreTooltipProvider><ToastProvider><CatalogFeedbackEntry><CatalogFrame
     title="Kartenbausteine"
     navigation={navigation}
     footer={<>Alle Komponenten der Oberfläche zeigt <a href="ui-elements.html">UI-Elements</a>.</>}
@@ -220,10 +222,12 @@ function CardBlocks() {
       <div className="catalog-section-heading"><h2>{group.title}</h2><p>{group.description}</p></div>
       <div className="catalog-demo-grid"><group.render /></div>
     </section>)}
-  </CatalogFrame></ToastProvider></CoreTooltipProvider>;
+  </CatalogFrame></CatalogFeedbackEntry></ToastProvider></CoreTooltipProvider>;
 }
 
 const preview = new URLSearchParams(window.location.search).get("preview");
+installReactParity(window);
+installFocusRing();
 createRoot(document.getElementById("catalog-root")!).render(preview
-  ? <CoreTooltipProvider><ToastProvider><CatalogPreview kind={preview} /></ToastProvider></CoreTooltipProvider>
+  ? <CoreTooltipProvider><ToastProvider><CatalogFeedbackEntry><CatalogPreview kind={preview} /></CatalogFeedbackEntry></ToastProvider></CoreTooltipProvider>
   : document.body.dataset.catalog === "cards" ? <CardBlocks /> : <Catalog />);

@@ -2,7 +2,7 @@ import type { CardTableSort } from "./libraryModel.ts";
 import { surplusDuplicateCardIds } from "./duplicateContents.ts";
 import { isEmptyCardSearch, parseCardSearchQuery, type CardSearchContext } from "./cardSearchQuery.ts";
 import { catalogSortValue, createCatalogSearchIndex } from "./catalogSearchIndex.ts";
-import type { CardCatalogEntry } from "./workspaceReplica.ts";
+import { createMainThreadBudget } from "./mainThreadBudget.ts";
 import {
   STORE,
   LOCAL_WRITE_CHUNK_SIZE,
@@ -32,7 +32,7 @@ const SEARCH_INDEX_BATCH_SIZE = 1_000;
 export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Promise<void>) {
   // Searches run over an in-memory copy of the catalog. Writes only mark rows; the copy catches up before the next
   // search, and a cleared catalog reloads it in batches that do not block the page.
-  const searchIndex = createCatalogSearchIndex();
+  let searchIndex = createCatalogSearchIndex();
   let searchIndexGeneration = 0;
   let searchIndexReady = false;
   let searchIndexLoad: Promise<void> | null = null;
@@ -52,19 +52,24 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
   const loadSearchIndex = async () => {
     const generation = searchIndexGeneration;
     changedCatalogIds.clear();
-    const rows: CardCatalogEntry[] = [];
+    // A new index fills in slices and replaces the old one at once: taking 50.000 rows in within one task blocked input
+    // for 60 ms on slow devices, and a half-filled index must not be read.
+    const next = createCatalogSearchIndex();
+    const pause = createMainThreadBudget();
     let after: string | null = null;
     while (true) {
       const transaction = database.transaction(STORE.cardCatalog, "readonly");
       const range: IDBKeyRange | undefined = after === null ? undefined : IDBKeyRange.lowerBound(after, true);
       const batch: StoredCardCatalog[] = await requestResult<StoredCardCatalog[]>(transaction.objectStore(STORE.cardCatalog).getAll(range, SEARCH_INDEX_BATCH_SIZE));
-      for (const row of batch) rows.push(catalogEntry(row));
+      for (const row of batch) {
+        await pause();
+        next.put(catalogEntry(row));
+      }
       if (batch.length < SEARCH_INDEX_BATCH_SIZE) break;
       after = batch.at(-1)!.id;
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
     if (generation !== searchIndexGeneration) return;
-    searchIndex.replaceAll(rows);
+    searchIndex = next;
     searchIndexReady = true;
   };
   // Rows written since the index last read them; a caller that finds them being read waits, so no page is served from
@@ -105,9 +110,9 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     searchContext,
   }: { cursor?: CatalogCursor | null; limit?: number; query?: string; sort?: CardTableSort; includeTotal?: boolean; searchContext?: CardSearchContext } = {}) => {
     const pageLimit = Math.min(CATALOG_PAGE_LIMIT, Math.max(1, Math.floor(Number(limit))));
-    if (!isEmptyCardSearch(parseCardSearchQuery(query))) {
+    if (!isEmptyCardSearch(parseCardSearchQuery(query)) || sort.field === "variants") {
       await ensureSearchIndex();
-      const matches = searchIndex.search(query, sort, searchContext).get(deckId) ?? [];
+      const matches = (await searchIndex.search(query, sort, searchContext)).get(deckId) ?? [];
       const descending = sort.direction === "desc";
       const start = cursor ? matches.findIndex((entry) => {
         const value = catalogSortValue(entry, sort.field);
@@ -128,13 +133,14 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     return readKeysetPage(deckId, cursor, pageLimit, sort, includeTotal);
   };
 
+  /** Pages by due date or sort field straight from the catalog; the order by variants comes from the search index. */
   const readKeysetPage = async (deckId: string, cursor: CatalogCursor | null, pageLimit: number, sort: CardTableSort, includeTotal: boolean) => {
     await flushWrites();
-    const indexName = sort.field === "nextStudyDate" ? "deckDue" : sort.field === "variants" ? "deckVariants" : "deckSort";
-    const sortValueOf = (row: StoredCardCatalog) => indexName === "deckDue" ? row.dueSort : indexName === "deckVariants" ? String(row.hasActiveVariants) : row.sortText;
-    const keyFor = (value: string, id: string): IDBValidKey => indexName === "deckVariants" ? [deckId, Number(value), id] : [deckId, value, id];
-    const lower = indexName === "deckVariants" ? [deckId, 0, ""] : [deckId, "", ""];
-    const upper = indexName === "deckVariants" ? [deckId, 1, "￿"] : [deckId, "￿", "￿"];
+    const indexName = sort.field === "nextStudyDate" ? "deckDue" : "deckSort";
+    const sortValueOf = (row: StoredCardCatalog) => indexName === "deckDue" ? row.dueSort : row.sortText;
+    const keyFor = (value: string, id: string): IDBValidKey => [deckId, value, id];
+    const lower = [deckId, "", ""];
+    const upper = [deckId, "￿", "￿"];
     const descending = sort.direction === "desc";
     const rows: StoredCardCatalog[] = [];
     let totalCount: number | null = null;
@@ -187,7 +193,7 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
 
   /**
    * The search index answers any page at once; a single deck without a search walks its keyset pages only until the
-   * index is loaded.
+   * index is loaded, except in the order by variants.
    */
   const listCardPage = async (deckIds: readonly string[], {
     page = 0,
@@ -197,10 +203,10 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     searchContext,
   }: CardPageRequest = {}) => {
     await flushWrites();
-    if (deckIds.length !== 1 || searchIndexReady || !isEmptyCardSearch(parseCardSearchQuery(query))) {
+    if (deckIds.length !== 1 || searchIndexReady || sort.field === "variants" || !isEmptyCardSearch(parseCardSearchQuery(query))) {
       await ensureSearchIndex();
       const requestedPage = Math.max(0, Math.floor(page));
-      const slice = searchIndex.slice(query, sort, searchContext, deckIds, requestedPage * pageSize, pageSize);
+      const slice = await searchIndex.slice(query, sort, searchContext, deckIds, requestedPage * pageSize, pageSize);
       return {
         items: slice.items,
         page: requestedPage,
@@ -248,12 +254,12 @@ export function createCatalogSearch(database: IDBDatabase, flushWrites: () => Pr
     async listSurplusDuplicateIds(scope: readonly string[], { query, searchContext }: { query: string; searchContext?: CardSearchContext }) {
       await flushWrites();
       await ensureSearchIndex();
-      return surplusDuplicateCardIds(searchIndex.slice(query, { field: "sortField", direction: "asc" }, searchContext, scope, 0, Number.MAX_SAFE_INTEGER).items);
+      return surplusDuplicateCardIds((await searchIndex.slice(query, { field: "sortField", direction: "asc" }, searchContext, scope, 0, Number.MAX_SAFE_INTEGER)).items);
     },
     async listCardIds(scope: readonly string[], { query = "", searchContext, sort = { field: "sortField", direction: "asc" } }: { query?: string; searchContext?: CardSearchContext; sort?: CardTableSort } = {}) {
       await flushWrites();
       await ensureSearchIndex();
-      return searchIndex.slice(query, sort, searchContext, scope, 0, Number.MAX_SAFE_INTEGER).items.map((entry) => entry.id);
+      return (await searchIndex.slice(query, sort, searchContext, scope, 0, Number.MAX_SAFE_INTEGER)).items.map((entry) => entry.id);
     },
   };
 }

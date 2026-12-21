@@ -45,8 +45,7 @@ test("Kartenbausteine: Single, Multiple und Kprim prüfen unterschiedliche Antwo
   await expect(kprim.getByText("Lösung: falsch", { exact: true })).toHaveCount(2);
 });
 
-test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und echte Auswahl im Frame", async ({ page, context }) => {
-  await context.route("https://next.amboss.com/de/search?**", (route) => route.fulfill({ contentType: "text/html", body: "<html><body>AMBOSS-Suche</body></html>" }));
+test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und Textauswahl ohne Einblendung", async ({ page }) => {
   const demo = page.locator('[data-note-demo="roles"]');
   const frame = demo.frameLocator('iframe[title="Frage"]');
   await expect(frame.locator("details")).not.toHaveAttribute("open");
@@ -67,7 +66,7 @@ test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und echte Ausw
   expect(Math.abs(separatorWidth.actual - separatorWidth.expected)).toBeLessThan(1);
   await expect(answer.locator("script")).toHaveCount(0);
   await expect(answer.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute("content", /script-src 'none'/);
-  await expect(demo.getByRole("button", { name: "In AMBOSS nachschlagen", exact: true })).toHaveCount(0);
+  const controls = await demo.locator("button").count();
   await answer.locator("body").evaluate((body) => {
     const text = body.querySelector(".core-note-field")!.firstChild!;
     const range = body.ownerDocument.createRange();
@@ -76,14 +75,8 @@ test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und echte Ausw
     selection.removeAllRanges();
     selection.addRange(range);
   });
-  await expect(demo.getByRole("button", { name: "In AMBOSS nachschlagen", exact: true })).toBeEnabled();
-  await expect(demo.getByText("„Insulin“", { exact: true })).toBeVisible();
-  const popupPromise = context.waitForEvent("page");
-  await demo.getByRole("button", { name: "In AMBOSS nachschlagen", exact: true }).click();
-  const popup = await popupPromise;
-  await expect.poll(() => popup.url()).toContain("q=Insulin");
-  expect(await popup.evaluate(() => window.opener)).toBeNull();
-  await popup.close();
+  await page.waitForTimeout(300);
+  await expect(demo.locator("button")).toHaveCount(controls);
 });
 
 test("Kartenbausteine: KaTeX lädt eingebettete Schriften, Diagnosen erst auf ihrer Seite", async ({ page }) => {
@@ -201,6 +194,38 @@ test("Bisheriger Kartenrahmen: Review, Inhaltsansicht und Vorschau bleiben bedie
   if (visualOutput) await dialog.screenshot({ path: path.join(output, "390-dark-preview-answer.png"), animations: "disabled" });
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
+});
+
+test("Lernsitzung: Die nächste Karte lädt verborgen vor und erscheint mit der Bewertung ohne neuen Rahmen", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html?preview=screens");
+  await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Produktansichten");
+  await page.getByRole("button", { name: "Lernsitzung öffnen", exact: true }).click();
+  const content = page.getByTestId("study-card-content");
+  const shown = content.locator('iframe[title="Frage"]');
+  const next = content.locator('iframe[title="Nächste Karte"]');
+  await expect(content).toBeFocused();
+  for (let step = 0; step < 3; step += 1) {
+    await expect(next).toHaveCount(1);
+    await expect(next).toBeHidden();
+    expect(await next.evaluate((frame) => Boolean(frame.closest("[inert][aria-hidden='true']")))).toBe(true);
+    await expect(content.locator("[data-note-card]")).toHaveCount(1);
+    await expect.poll(() => next.evaluate((frame: HTMLIFrameElement) => frame.contentDocument?.body?.textContent ?? "")).not.toBe("");
+    const nextText = await next.evaluate((frame: HTMLIFrameElement) => {
+      Object.assign(frame, { e2ePrepared: true });
+      frame.addEventListener("load", () => Object.assign(frame, { e2eReloaded: true }));
+      return frame.contentDocument!.body.textContent;
+    });
+    await page.keyboard.press("Space");
+    await page.keyboard.press("4");
+    await expect(content).toBeFocused();
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toBeVisible();
+    expect(await shown.evaluate((frame: HTMLIFrameElement & { e2ePrepared?: boolean; e2eReloaded?: boolean }) => [frame.e2ePrepared, frame.e2eReloaded, frame.contentDocument?.body.textContent])).toEqual([true, undefined, nextText]);
+  }
+  await expect(next).toHaveCount(0);
+  await page.keyboard.press("Space");
+  await page.keyboard.press("4");
+  await expect(page.getByRole("heading", { name: "Sitzung abgeschlossen", exact: true })).toBeFocused();
 });
 
 test("Kartenbausteine: Eintippen und Aufdecken bei 200 Prozent CSS-Zoom", async ({ page }) => {

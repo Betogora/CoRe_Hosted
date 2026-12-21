@@ -10,7 +10,7 @@ const callbacks = {
   onSaveManualNote: async () => null,
   onStartDeck: () => undefined,
   onReviewDeck: () => undefined,
-  onOpenDashboard: () => undefined,
+  onOpenDeck: () => undefined,
 };
 
 test("completed manual creation keeps its follow-up actions", () => {
@@ -25,7 +25,7 @@ test("completed manual creation keeps its follow-up actions", () => {
   assert.doesNotMatch(markup, />Gespeichert</);
 });
 
-test("completed import shows the verified count and only study or dashboard actions", () => {
+test("completed import shows the verified count and only study or deck actions", () => {
   const deck = createCoreDeck({ id: "deck-anatomy", name: "Anatomie", source: "manual", cards: [] });
   const markup = renderToStaticMarkup(
     <CreationScreen decks={[deck]} completedDeckId={deck.id} completedCount={46} completionKind="import" {...callbacks} />,
@@ -35,7 +35,7 @@ test("completed import shows the verified count and only study or dashboard acti
   assert.match(markup, /Import erfolgreich/);
   assert.match(markup, /46 Karten wurden/);
   assert.match(markup, /Jetzt lernen/);
-  assert.match(markup, /Zur Übersicht/);
+  assert.match(markup, /Zum Stapel/);
   assert.doesNotMatch(markup, /Karten prüfen|Weitere Karten erstellen/);
 });
 
@@ -64,7 +64,7 @@ test("source creation offers readable files and settings without a generation ac
   assert.match(markup, /<ol aria-label="Schritte der automatischen Erstellung"/);
   assert.doesNotMatch(markup, /class="core-steps-step" disabled/, "Weiter und Schritte bleiben aktiv und markieren fehlende Angaben");
   assert.match(markup, /Weiter zu den Kartenformen/);
-  assert.match(markup, /Bis 20 MB \(etwa 150 Seiten\)\. Die Quelle wird nur zum Erstellen genutzt und nicht gespeichert\./);
+  assert.match(markup, /Bis 50 MB \(etwa 300 Seiten\)\. Die Quelle wird nur zum Erstellen genutzt und nicht gespeichert\./);
   assert.match(markup, />Quelldatei hier ablegen<\/p><p class="core-body text-core-secondary">PDF, Text, Markdown, CSV oder TSV<\/p>/);
   assert.match(markup, /type="checkbox" role="switch"[^>]*checked=""/);
   assert.doesNotMatch(markup, /type="range"|type="number"|>Karten erstellen<\/span>/);

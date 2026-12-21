@@ -86,6 +86,8 @@ test("login modes keep a predictable keyboard focus", async ({ page }: any) => {
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Passwort", { exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Passwort anzeigen" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(authForm(page).getByRole("button", { name: "Anmelden", exact: true })).toBeFocused();
 
   await page.getByRole("button", { name: "Magic Link", exact: true }).focus();

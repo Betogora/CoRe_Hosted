@@ -21,22 +21,28 @@ export function studyOverviewContext(overview: AccountStudyOverview) {
   return { timeZone: overview.contextKey.slice(0, separator), dayStartHour };
 }
 
-export function overviewScheduleBucket(card: StoredCardCatalog | null, overview: AccountStudyOverview, referenceAt: string) {
-  if (!card || card.deletedAt || card.reviewable !== 1 || !card.dueAt) return null;
+/** The catalog values that place a card in the study overview. */
+export type OverviewCard = Pick<StoredCardCatalog, "deckId" | "deletedAt" | "reviewable" | "dueAt" | "scheduleState">;
+
+/** Places cards in the overview at `referenceAt`; `null` when the overview belongs to another learning day. */
+export function overviewScheduleBuckets(overview: AccountStudyOverview, referenceAt: string) {
   const context = studyOverviewContext(overview);
   if (!context || getStudyHeatmapDayKey(referenceAt, context.timeZone, context.dayStartHour) !== overview.dayKey) return null;
   const range = getLearningDayRange(referenceAt, context);
   if (!range) return null;
-  const dueAt = Date.parse(card.dueAt);
-  if (!Number.isFinite(dueAt)) return null;
-  if (dueAt < range.end) {
-    if (card.scheduleState === "new") return { kind: "available-new" as const, key: card.deckId };
-    if (["learning", "relearning"].includes(card.scheduleState)) return { kind: "available-learning" as const, key: card.deckId };
-    return { kind: "due" as const, key: card.deckId };
-  }
-  if (dueAt >= range.end + 365 * 24 * 60 * 60 * 1000) return null;
-  const dayKey = getStudyHeatmapDayKey(card.dueAt, context.timeZone, context.dayStartHour);
-  return dayKey ? { kind: "forecast" as const, key: dayKey } : null;
+  return (card: OverviewCard | null) => {
+    if (!card || card.deletedAt || card.reviewable !== 1 || !card.dueAt) return null;
+    const dueAt = Date.parse(card.dueAt);
+    if (!Number.isFinite(dueAt)) return null;
+    if (dueAt < range.end) {
+      if (card.scheduleState === "new") return { kind: "available-new" as const, key: card.deckId };
+      if (["learning", "relearning"].includes(card.scheduleState)) return { kind: "available-learning" as const, key: card.deckId };
+      return { kind: "due" as const, key: card.deckId };
+    }
+    if (dueAt >= range.end + 365 * 24 * 60 * 60 * 1000) return null;
+    const dayKey = getStudyHeatmapDayKey(card.dueAt, context.timeZone, context.dayStartHour);
+    return dayKey ? { kind: "forecast" as const, key: dayKey } : null;
+  };
 }
 
 /** Each deck summary is read and written once, however many cards changed. */
@@ -59,7 +65,6 @@ export async function applyCatalogSummaryChanges(transaction: IDBTransaction, ch
         matureCount: Math.max(0, current.matureCount - oldCounts.matureCount + newCounts.matureCount),
         suspendedCount: Math.max(0, current.suspendedCount - oldCounts.suspendedCount + newCounts.suspendedCount),
         activeVariantCount: Math.max(0, current.activeVariantCount - oldCounts.activeVariantCount + newCounts.activeVariantCount),
-        updatedAt: after?.updatedAt ?? before?.updatedAt ?? current.updatedAt,
       };
     }
     store.put(current);

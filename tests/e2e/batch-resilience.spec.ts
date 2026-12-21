@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import path from "node:path";
-import { createBasicNote, createCoreDeck } from "../../src/coreModel.ts";
+import { createBasicNote, createCoreDeck, stableId } from "../../src/coreModel.ts";
 import { createCoreRepository } from "../../src/coreRepository.ts";
 import type { Deck, Note } from "../../src/coreTypes.ts";
 import { DECK_DEPTH_INDENT_PX } from "../../src/deckHierarchy.ts";
@@ -12,11 +12,11 @@ import { seedAccountState } from "../support/seedAccountState.ts";
 import { shellBackButton } from "./support/navigationMenu.ts";
 
 const DECK_IDS = {
-  rootA: "batch-root-a",
-  childA: "batch-child-a",
-  rootB: "batch-root-b",
-  childB: "batch-child-b",
-  target: "batch-target",
+  rootA: stableId("batch-root-a"),
+  childA: stableId("batch-child-a"),
+  rootB: stableId("batch-root-b"),
+  childB: stableId("batch-child-b"),
+  target: stableId("batch-target"),
 };
 const MEDIA_APKG_FIXTURE = path.join(process.cwd(), "fixtures", "apkg", "matrix", "media-latest.apkg");
 
@@ -54,7 +54,7 @@ function seedContent(): { decks: Deck[]; notes: Note[] } {
       cards: [card(DECK_IDS.target, "Bestehende Karte", "Bestehende Antwort")],
     }),
     ...Array.from({ length: 5 }, (_, index) => createCoreDeck({
-      id: `batch-scroll-${index + 1}`,
+      id: stableId(`batch-scroll-${index + 1}`),
       name: `Scroll-Stapel ${index + 1}`,
       hierarchyPath: [`Scroll-Stapel ${index + 1}`],
       source: "manual",
@@ -76,7 +76,7 @@ async function seedAccount() {
     decks: content.decks,
     notes: content.notes,
     profile: { ...state.profile, email: environment.email, displayName: "CoRe E2E", onboardingComplete: true },
-  }, "e2e-batch-resilience-reset");
+  }, stableId("e2e-batch-resilience-reset"));
 }
 
 function mainMenu(page: Page) {
@@ -345,8 +345,20 @@ test("[Vertrag: Karten- und Stapellöschung] @beta-core Bestätigung, Undo und A
   await deckSettings.getByRole("button", { name: "Löschen", exact: true }).click();
   await deckDialog.getByRole("button", { name: "Stapelbaum löschen" }).click();
   await expect(page.getByTestId(`card-group-${DECK_IDS.rootA}`)).toHaveCount(0);
+  // The route leaves the deck dialog once the confirmation's history entry is gone; a reload before would be cancelled by that step back.
+  await expect(page).not.toHaveURL(/settingsDeck=/);
   await page.reload();
   await expect(page.getByTestId(`card-group-${DECK_IDS.rootA}`)).toHaveCount(0);
+
+  await mainMenu(page).getByRole("button", { name: "Lernen", exact: true }).click();
+  await page.getByTestId(`deck-options-${DECK_IDS.rootB}`).click();
+  await page.getByTestId(`deck-delete-button-${DECK_IDS.rootB}`).click();
+  await expect(deckDialog).toContainText("Bereich B");
+  await expect(deckDialog).toContainText("1 Unterstapel");
+  await deckDialog.getByRole("button", { name: "Stapelbaum löschen" }).click();
+  await expect(page.locator('[data-toast-region="true"]')).toContainText("Stapel „Bereich B“ gelöscht.");
+  await expect(page.getByTestId(`deck-options-${DECK_IDS.rootB}`)).toHaveCount(0);
+  await expect.poll(async () => (await readActiveAccountState(page)).decks.some((deck: Deck) => deck.id === DECK_IDS.rootB || deck.id === DECK_IDS.childB)).toBe(false);
 });
 
 test("[Vertrag: Offline-Kartenlöschung] lokal gelöschte Karten werden nach Reconnect nicht reaktiviert", async ({ page, context }) => {
@@ -429,6 +441,6 @@ test("[Vertrag: Importabschluss vor dem Sync] @beta-core Karten sind nach der lo
   await page.route("**/storage/v1/object/core-media/**", (route) => route.abort("failed"));
   await page.getByRole("button", { name: "Import übernehmen" }).click();
   await expect(page.getByRole("heading", { name: "Import erfolgreich" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId("import-completion-samples")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zum Stapel" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Jetzt lernen" })).toBeVisible();
 });

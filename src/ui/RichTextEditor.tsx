@@ -5,10 +5,10 @@ import type { LucideIcon } from "lucide-react";
 import { sanitizeCardHtml } from "../htmlSafety.ts";
 import { normalizeRichTextEditorHtml, normalizeRichTextForEditor, textToCardHtml } from "../richText.ts";
 import { CoreTooltip } from "./tooltipUi.tsx";
-import { COLOR_PICKER_PRESETS, ColorPicker } from "./ColorPicker.tsx";
+import { EDITOR_COLOR_PRESETS, ColorPicker } from "./ColorPicker.tsx";
 
-const textColorPresets = ["#181d25", "#667492", ...COLOR_PICKER_PRESETS.slice(0, 5)];
-const highlightColorPresets = COLOR_PICKER_PRESETS.slice(7);
+const textColorPresets = ["#181d25", "#667492", ...EDITOR_COLOR_PRESETS.slice(0, 5)];
+const highlightColorPresets = EDITOR_COLOR_PRESETS.slice(7);
 
 interface TextSelectionOffsets {
   start: number;
@@ -182,6 +182,7 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
   const [highlightColor, setHighlightColor] = React.useState<string>(highlightColorPresets[2]);
   const [colorMenuOpen, setColorMenuOpen] = React.useState(false);
   const [clozeStatus, setClozeStatus] = React.useState("");
+  const [fileDragging, setFileDragging] = React.useState(false);
   const [imageStatus, setImageStatus] = React.useState("");
   const [imageError, setImageError] = React.useState("");
   const [isPreparingImages, setIsPreparingImages] = React.useState(false);
@@ -595,6 +596,7 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+    setFileDragging(false);
     if (!imageActions || event.dataTransfer.files.length === 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -686,6 +688,8 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
         {imageTool}
         {clozeTool}
         {formulaTool}
+        <ToolbarButton label="Stichpunkte" icon={List} onRun={() => runCommand("insertUnorderedList")} />
+        <ToolbarButton label="Nummerierte Liste" icon={ListOrdered} onRun={() => runCommand("insertOrderedList")} />
         <CoreTooltip label="Weitere Textwerkzeuge">
           <button type="button" className="core-rich-text-tool" aria-label="Weitere Textwerkzeuge" aria-expanded={moreToolsOpen} aria-controls={moreToolsId} onMouseDown={(event) => { event.preventDefault(); saveSelection(); }} onClick={() => { setMoreToolsOpen((open) => !open); }}>
             <MoreHorizontal size={16} aria-hidden="true" />
@@ -693,9 +697,6 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
         </CoreTooltip>
         <div id={moreToolsId} hidden={!moreToolsOpen} className="core-rich-text-extra-tools w-full flex-wrap items-center gap-1 border-t border-core-border pt-2">
           <ToolbarButton label="Unterstrichen" icon={Underline} onRun={() => runCommand("underline")} />
-          <span className="mx-1 h-7 w-px bg-core-border" aria-hidden="true" />
-          <ToolbarButton label="Stichpunkte" icon={List} onRun={() => runCommand("insertUnorderedList")} />
-          <ToolbarButton label="Nummerierte Liste" icon={ListOrdered} onRun={() => runCommand("insertOrderedList")} />
           <span className="mx-1 h-7 w-px bg-core-border" aria-hidden="true" />
           <ColorPicker variant="tool" icon={PenLine} ariaLabel="Stiftfarbe" value={textColor} presets={textColorPresets} onOpenChange={openColorMenu} onValueCommit={(color) => applyColor("text", color)} />
           <ColorPicker variant="tool" icon={Highlighter} ariaLabel="Markerfarbe" value={highlightColor} presets={highlightColorPresets} onOpenChange={openColorMenu} onValueCommit={(color) => applyColor("highlight", color)} />
@@ -719,6 +720,7 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
       <div
         ref={editorRef}
         className={fieldClass}
+        data-drop-state={fileDragging ? "dragging" : undefined}
         contentEditable
         role="textbox"
         aria-label={ariaLabel}
@@ -760,8 +762,10 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
           if (imageActions && Array.from(event.dataTransfer.items).some((item) => item.kind === "file" && item.type.startsWith("image/"))) {
             event.preventDefault();
             event.dataTransfer.dropEffect = "copy";
+            setFileDragging(true);
           }
         }}
+        onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFileDragging(false); }}
         onDrop={handleDrop}
       />
       </div>

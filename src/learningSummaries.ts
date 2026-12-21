@@ -5,13 +5,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteLearningDocument, listLearningDocuments, writeLearningDocument } from "./cloudLearningDocuments.ts";
 import { sanitizeCardHtml, stripHtml } from "./htmlSafety.ts";
 import type { Deck } from "./coreTypes.ts";
+import { makeId } from "./coreModel.ts";
+import { rewriteIdsAsUuids } from "./indexedDbStore.ts";
 import { buildSortedDeckChildren } from "./deckOrdering.ts";
 
 const identifier = v.pipe(v.string(), v.minLength(1), v.maxLength(200));
 const generationSchema = v.strictObject({
   model: v.pipe(v.string(), v.minLength(1), v.maxLength(200)),
   privacyMode: v.picklist(["zdr", "non_zdr"]),
-  promptVersion: v.picklist(["learning-summary-v1", "learning-summary-v2", "learning-summary-v3", "learning-summary-v4", "learning-summary-v5", "learning-summary-v6", "learning-summary-v7"]),
+  promptVersion: v.picklist(["learning-summary-v1", "learning-summary-v2", "learning-summary-v3", "learning-summary-v4", "learning-summary-v5", "learning-summary-v6", "learning-summary-v7", "learning-summary-v8"]),
   generatedAt: v.pipe(v.string(), v.isoTimestamp()),
   materialUnits: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(500)),
   relations: v.optional(v.pipe(v.array(v.strictObject({ from: v.pipe(v.string(), v.minLength(1), v.maxLength(160)), to: v.pipe(v.string(), v.minLength(1), v.maxLength(160)) })), v.maxLength(12))),
@@ -70,11 +72,11 @@ export function readLearningSummary(value: unknown): LearningSummary {
 }
 
 export function createLearningSummary(deckId: string, title: string, settings: SummarySettings, now = new Date().toISOString()): LearningSummary {
-  return readLearningSummary({ version: 1, id: `summary_${crypto.randomUUID()}`, deckId, title: title.trim(), html: "", settings, font: "sans", fontSize: 16, createdAt: now, updatedAt: now });
+  return readLearningSummary({ version: 1, id: makeId(), deckId, title: title.trim(), html: "", settings, font: "sans", fontSize: 16, createdAt: now, updatedAt: now });
 }
 
 export function duplicateLearningSummary(summary: LearningSummary, now = new Date().toISOString(), prefix = "Kopie von"): LearningSummary {
-  return readLearningSummary({ ...summary, id: `summary_${crypto.randomUUID()}`, title: `${prefix} ${summary.title}`.slice(0, 120), createdAt: now, updatedAt: now });
+  return readLearningSummary({ ...summary, id: makeId(), title: `${prefix} ${summary.title}`.slice(0, 120), createdAt: now, updatedAt: now });
 }
 
 export function summaryPlainText(html: string): string {
@@ -90,7 +92,7 @@ export function summaryDescription(summary: LearningSummary): string {
   const length = summaryChoices.length.find((choice) => choice.value === summary.settings.length)!.label;
   const detail = summaryChoices.detail.find((choice) => choice.value === summary.settings.detail)!.label;
   const minutes = getSummaryReadingMinutes(summary.html);
-  return `Länge:\u00a0${length} ·\u00a0Detailgrad:\u00a0${detail} ·\u00a0${minutes ? `${minutes}\u00a0Min.\u00a0Lesezeit` : "Leerer Entwurf"}`;
+  return `Länge:\u00a0${length}, Detailgrad:\u00a0${detail}, ${minutes ? `${minutes}\u00a0Min.\u00a0Lesezeit` : "Leerer Entwurf"}`;
 }
 
 export interface LearningContentAccount { userId: string; cloud: SupabaseClient | null }
@@ -105,8 +107,9 @@ async function withSummaryStore<T>(userId: string, mode: IDBTransactionMode, run
   if (!v.safeParse(identifier, userId).success) throw new Error("Zum Speichern ist ein aktives Konto erforderlich.");
   if (typeof indexedDB === "undefined") throw new Error("Der lokale Speicher für Zusammenfassungen ist nicht verfügbar.");
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(`core.learningSummaries.v2.${encodeURIComponent(userId)}`, 1);
-    request.onupgradeneeded = () => {
+    const request = indexedDB.open(`core.learningSummaries.v2.${encodeURIComponent(userId)}`, 2);
+    request.onupgradeneeded = (event) => {
+      if (event.oldVersion) return rewriteIdsAsUuids(request.transaction!.objectStore("summaries"));
       request.result.createObjectStore("summaries", { keyPath: "id" }).createIndex("deckId", "deckId");
       indexedDB.deleteDatabase(`core.learningSummaries.v1.${encodeURIComponent(userId)}`); // Nur lokal gespeicherte Altfassungen entfallen.
     };

@@ -38,7 +38,8 @@ function workspace(userId: string, decks: WorkspaceState["decks"], notes: Note[]
   };
 }
 
-function catalogRow(entry: CardCatalogEntry, syncChangeId = 1) {
+/** A row of `list_account_card_catalog`; tag keys stand in for the tags. */
+function catalogRow(entry: CardCatalogEntry) {
   return {
     id: entry.id,
     deck_id: entry.deckId,
@@ -52,16 +53,38 @@ function catalogRow(entry: CardCatalogEntry, syncChangeId = 1) {
     marked: entry.marked,
     anki_flag: entry.ankiFlag,
     leeched: entry.leeched,
-    tag_keys: entry.tagKeys,
+    tags: entry.tagKeys,
     has_active_variants: entry.hasActiveVariants,
     active_variant_count: entry.activeVariantCount,
     active_variant_id: entry.activeVariantId,
     body_revision: entry.bodyRevision,
     study_revision: entry.studyRevision,
     dependency_revision: entry.dependencyRevision,
-    sync_change_id: syncChangeId,
     deleted_at: entry.deletedAt,
-    updated_at: entry.updatedAt,
+    created_at: entry.createdAt ?? CREATED_AT,
+    edited_at: entry.editedAt ?? null,
+    content_kind: entry.contentKind ?? "reveal",
+    interval_days: entry.intervalDays ?? 0,
+    difficulty: entry.difficulty ?? 5,
+    reps: entry.reps ?? 0,
+    lapses: entry.lapses ?? 0,
+    durability_days: entry.durabilityDays ?? null,
+    first_reviewed_at: entry.firstReviewedAt ?? null,
+    last_again_at: entry.lastAgainAt ?? null,
+    last_hard_at: entry.lastHardAt ?? null,
+    last_good_at: entry.lastGoodAt ?? null,
+    last_easy_at: entry.lastEasyAt ?? null,
+    last_rescheduled_at: entry.lastRescheduledAt ?? null,
+    note_type_id: entry.noteTypeId ?? null,
+    has_outdated_variants: entry.hasOutdatedVariants ?? false,
+    prompt_ordinal: entry.promptOrdinal ?? null,
+    last_buried_at: entry.lastBuriedAt ?? null,
+    last_unburied_at: entry.lastUnburiedAt ?? null,
+    variant_refused: entry.variantRefused ?? false,
+    note_revision: entry.noteRevision ?? 1,
+    note_content_revision: entry.noteContentRevision ?? 1,
+    variant_revision: entry.variantRevision ?? 0,
+    variant_refusal_revision: entry.variantRefusalRevision ?? null,
   };
 }
 
@@ -104,7 +127,7 @@ test("Katalogseiten zeigen Previews und hydrieren nur den geöffneten Inhalt sam
   const otherDeck = createCoreDeck({ id: "deck-other", ownerId: userId, name: "Andere", source: "manual", cards: [beta.cards[1]] });
   const state = workspace(userId, [deck, otherDeck], graphs.map((entry) => entry.note));
   const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
-  const catalogRows = (await repository.listCatalogPage(deck.id)).items.map((entry, index) => catalogRow(entry, index + 1));
+  const catalogRows = (await repository.listCatalogPage(deck.id)).items.map((entry) => catalogRow(entry));
   await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
   const cloudRows = createCloudStateRows(state, userId);
   const hydratedRequests: Array<{ cards: string[]; notes: string[] }> = [];
@@ -603,6 +626,34 @@ test("viele fehlende Kartenkörper laden in bis zu vier gleichzeitigen 50er-Anfr
   assert.deepEqual(bodies.map((body) => body?.card.id), ids, "die Reihenfolge der Anfrage bleibt erhalten");
 });
 
+test("eine Änderung öffnet gespeicherte Karten ohne Zugriffsstempel und hydriert nur fehlende", async () => {
+  const userId = randomUUID();
+  const graphs = Array.from({ length: 4 }, (_value, index) => graph("deck-change", `change-${index}`, `Frage ${index}`, "2026-08-17T09:00:00.000Z"));
+  const deck = createCoreDeck({ id: "deck-change", ownerId: userId, name: "Änderung", source: "manual", cards: graphs.map((entry) => entry.cards[0]) });
+  const state = workspace(userId, [deck], graphs.map((entry) => entry.note));
+  const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
+  await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
+  const cloudRows = createCloudStateRows(state, userId);
+  const requested: string[][] = [];
+  const client = { async rpc(_name: string, payload: any) {
+    requested.push(payload.p_card_ids);
+    return { data: hydrateFrom(cloudRows, payload), error: null };
+  } };
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const ids = graphs.map((entry) => entry.cards[0].id);
+  await withNavigator({ onLine: true }, () => service.openCards(ids.slice(0, 2)));
+  const touched: string[][] = [];
+  const touch = repository.touchCardBodies;
+  repository.touchCardBodies = (cardIds, protectedUntil) => (touched.push(cardIds), touch(cardIds, protectedUntil));
+  requested.length = 0;
+
+  const bodies = await withNavigator({ onLine: true }, () => service.openCardsForChange(ids));
+
+  assert.deepEqual(bodies.map((body) => body?.card.id), ids);
+  assert.deepEqual(requested, [ids.slice(2)]);
+  assert.deepEqual(touched, [ids.slice(2)]);
+});
+
 test("summary material loads beyond the first catalog page and deduplicates note owners", async () => {
   const userId = randomUUID();
   const graphs = Array.from({ length: 55 }, (_, index) => graph("deck-summary", String(index), String(index).padStart(3, "0"), CREATED_AT, { reverseDeckId: "deck-summary" }));
@@ -650,12 +701,16 @@ test("Prüfungsplanung übernimmt noch nicht synchronisierte Antworten statt des
   repository.close();
 });
 
-test("ein vollständiger Katalog sucht lokal im Volltext aus note_search, ohne Cloudanfrage", async () => {
+test("ein vollständiger Katalog sucht lokal im replizierten Volltext, ohne Cloudanfrage", async () => {
   const userId = randomUUID();
   const local = graph("deck-full", "full", "Kurz", CREATED_AT);
   const deck = createCoreDeck({ id: "deck-full", ownerId: userId, name: "Voll", source: "manual", cards: local.cards });
   const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deck], [local.note]), indexedDb: new IDBFactory() });
-  await repository.applyCloudCatalogPages([{ table: "note_search", entities: [{ noteId: local.note.id, searchText: "kurz mit innervation durch den nervus accessorius", searchFields: [], deletedAt: null }], reset: false, cursor: 2 }]);
+  const searchText = "kurz mit innervation durch den nervus accessorius";
+  await repository.applyCloudCatalogPages([{ table: "notes", entities: [{
+    noteId: local.note.id, revision: local.note.revision + 1, contentRevision: local.note.contentRevision, preview: "Kurz", tagKeys: [], contentKind: "reveal",
+    marked: false, noteTypeId: null, editedAt: CREATED_AT, searchText, searchFields: [], deletedAt: null,
+  }], reset: false, cursor: 2 }]);
   await repository.completeCatalogReconciliation(2);
   const service = createWorkspaceHydrationService({
     repository,
@@ -668,33 +723,6 @@ test("ein vollständiger Katalog sucht lokal im Volltext aus note_search, ohne C
   assert.deepEqual(page.items.map((entry) => entry.id), local.cards.map((card) => card.id));
   assert.equal(page.totalCount, local.cards.length);
   assert.equal(page.limitedToLocalCatalog, false);
-  repository.close();
-});
-
-test("ohne replizierte Suchtexte sucht auch ein vollständiger Katalog in der Cloud", async () => {
-  const userId = randomUUID();
-  const local = graph("deck-old-server", "old", "Kurz", CREATED_AT);
-  const deck = createCoreDeck({ id: "deck-old-server", ownerId: userId, name: "Alt", source: "manual", cards: local.cards });
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deck], [local.note]), indexedDb: new IDBFactory() });
-  // A server without note_search: the delta brings catalog rows but no texts.
-  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 1 }]);
-  await repository.completeCatalogReconciliation(1);
-  assert.equal(repository.getReplicaStatus().searchTextsReady, false);
-  const calls: string[] = [];
-  const service = createWorkspaceHydrationService({
-    repository,
-    mediaStore: null,
-    client: {
-      async rpc(name: string) {
-        calls.push(name);
-        return { data: { groups: {} }, error: null };
-      },
-    },
-  });
-
-  await withNavigator({ onLine: true }, () => service.queryCardPage({ deckId: deck.id, query: "accessorius", page: 0, pageSize: 50 }));
-
-  assert.deepEqual(calls, ["search_account_card_catalog"]);
   repository.close();
 });
 

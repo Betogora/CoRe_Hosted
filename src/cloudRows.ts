@@ -1,6 +1,7 @@
 import { noteTextIndex } from "./coreModel.ts";
 import type { Card, CardVariant, Deck, Note, ReviewEvent } from "./coreTypes.ts";
 import { nowIso, toArray, toJson, toObject, normalizeRevision, uniqueRowsById } from "./cloudQueries.ts";
+import { REVIEW_SNAPSHOT_FIELDS } from "./cloudRepositoryValidation.ts";
 
 function syncFields(entity: { revision?: unknown; deletedAt?: string | null; updatedByDeviceId?: string | null } = {}) {
   return {
@@ -35,7 +36,11 @@ export function noteToCloudRow(note: Note, userId: string) {
     content: note.content,
     media: note.media ?? {},
     search_text: text.searchText,
-    search_fields: text.searchFields.map((field) => ({ n: field.name, t: field.text })),
+    // A field found in the search text keeps only its place there, in characters as Postgres counts them.
+    search_fields: text.searchFields.map((field) => {
+      const index = text.searchText.indexOf(field.text);
+      return index < 0 ? { n: field.name, t: field.text } : { n: field.name, s: [...text.searchText.slice(0, index)].length, l: [...field.text].length };
+    }),
     sort_text: text.sortText,
     source: note.source,
     anki_guid: note.ankiGuid,
@@ -54,7 +59,7 @@ export function noteToCloudRow(note: Note, userId: string) {
 }
 
 export function studyToCloudColumns(study: Card["study"]) {
-  const { sourceSchedulerData: _source, ...extra } = study.extra;
+  const { extra } = study;
   return {
     state: study.state,
     due_at: study.dueAt,
@@ -67,7 +72,18 @@ export function studyToCloudColumns(study: Card["study"]) {
     last_reviewed_at: study.lastReviewedAt,
     last_rating: study.lastRating,
     leeched_at: study.leechedAt,
-    study_extra: extra,
+    stability_fast: extra.stabilityFast,
+    desired_retention: extra.desiredRetention,
+    maturity_band: extra.maturityBand,
+    durability_days: extra.durabilityDays,
+    interval_minutes: extra.intervalMinutes,
+    learning_success_count: extra.learningSuccessCount,
+    first_learning_at: extra.firstLearningAt,
+    last_learning_step_at: extra.lastLearningStepAt,
+    graduated_at: extra.graduatedAt,
+    is_graduated: extra.isGraduated,
+    learning_day_key: extra.learningDayKey,
+    variant_stage: extra.variantStage,
   };
 }
 
@@ -121,12 +137,21 @@ export function reviewEventToCloudRow(event: ReviewEvent, userId: string, { devi
     rating: event.rating,
     answered_at: event.answeredAt ?? event.createdAt,
     response_time_ms: event.responseTimeMs ?? null,
-    scheduler_before: event.schedulerBefore ?? null,
-    scheduler_after: event.schedulerAfter ?? null,
+    ...reviewSnapshotColumns("before", event.schedulerBefore),
+    ...reviewSnapshotColumns("after", event.schedulerAfter),
     flags: toJson(event.flags, {}),
     created_at: event.createdAt ?? event.answeredAt,
     created_by_device_id: event.createdByDeviceId ?? deviceId,
   };
+}
+
+function reviewSnapshotColumns<Prefix extends "before" | "after">(prefix: Prefix, snapshot: unknown) {
+  const outer = toObject(snapshot);
+  const card = "card" in outer ? toObject(outer.card) : outer;
+  return Object.fromEntries(Object.entries(REVIEW_SNAPSHOT_FIELDS).map(([column, field]) => {
+    const value = card[field];
+    return [`${prefix}_${column}`, typeof value === "string" || (typeof value === "number" && Number.isFinite(value)) ? value : null];
+  })) as Record<`${Prefix}_${keyof typeof REVIEW_SNAPSHOT_FIELDS}`, string | number | null>;
 }
 
 export function noteTypeSourceToCloudRow(source: unknown, userId: string) {

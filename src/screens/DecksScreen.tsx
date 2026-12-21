@@ -18,7 +18,7 @@ import { DialogFrame } from "../ui/DialogFrame.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { cardSearchTerms, findsOnlyDuplicates, parseCardSearchQuery, unsupportedCardSearchTerms, withCardSearchDeck } from "../cardSearchQuery.ts";
 import { AdvancedCardSearch } from "./cardSearch/AdvancedCardSearch.tsx";
-import { CardSearchBar } from "./cardSearch/CardSearchBar.tsx";
+import { cardFilterShellAction, CardSearchBar } from "./cardSearch/CardSearchBar.tsx";
 import { createCardSearchMenu } from "./cardSearch/cardSearchMenu.ts";
 import { HIT_LIST_KEY, useCardSearch } from "./cardList/useCardSearch.ts";
 import { CardHitTable, MatchingDecks } from "./cardList/CardHitTable.tsx";
@@ -31,7 +31,8 @@ import { HitStudyFlow } from "./cardList/HitStudyFlow.tsx";
 import type { CardBatchAction, CardBatchResult } from "../cardBatchActions.ts";
 import { CardEditorDialog, cardEditorFrameClass, type CardEditorHitNavigation } from "./cardEditor/CardEditorDialog.tsx";
 import { DeckSubstacksPanel } from "./DeckSubstacksPanel.tsx";
-import { LearningAreaHeader } from "./LearningAreaHeader.tsx";
+import { cardSettingsShellAction, LearningAreaHeader } from "./LearningAreaHeader.tsx";
+import { useShellActions } from "../ui/useShellActions.ts";
 import { useShellBack } from "../ui/shellBack.ts";
 
 interface PendingDetailAction {
@@ -94,7 +95,7 @@ export function DecksScreen({
   onListHitCardIds,
   variantGenerationRunning = false,
   onUpdateVariant,
-  onMoveDeck,
+  onMoveDeck, onDeleteDeck,
   onOpenLearn,
   onOpenCardSettings,
   onOpenDeckSettings,
@@ -170,6 +171,7 @@ export function DecksScreen({
     decks, libraryDecks, cardPages, deckSummaries, noteTypes, now, dayStartHour, learnAheadMinutes, timeZone,
     onRequestCardPage, paused: Boolean(contentDeckId && contentTab !== "cards"), selectedCardId, pendingHit, linkedQuery: cardQuery,
   });
+  const actionsInIsland = useShellActions([...(contentDeckId && contentTab !== "cards" ? [] : [cardFilterShellAction(query, advancedSearchOpen, setAdvancedSearchOpen, "advanced-card-search")]), ...(contentDeckId ? [] : [cardSettingsShellAction(onOpenCardSettings)])]);
   const unsupportedTerms = React.useMemo(() => unsupportedCardSearchTerms(deferredQuery), [deferredQuery]);
   const searchResultCount = deferredQuery.trim() && !cardsLoading ? hitList.totalCardCount : null;
   const groupById = React.useMemo(() => new Map(tableModel.allGroups.map((group) => [group.id, group])), [tableModel.allGroups]);
@@ -256,13 +258,13 @@ export function DecksScreen({
   const stableRequestCardSelection = useStableCallback(requestCardSelection);
 
   const selectedPosition = selectedLocation && !onCloseSelectedCard ? selectedLocation.card : -1;
-  const previousHit = selectedPosition >= 0 ? cardItems[selectedPosition - 1] : undefined;
-  const nextHit = selectedPosition >= 0 ? cardItems[selectedPosition + 1] : undefined;
+  const previousHit = selectedPosition >= 0 ? cardItems.item(selectedPosition - 1) : undefined;
+  const nextHit = selectedPosition >= 0 ? cardItems.item(selectedPosition + 1) : undefined;
   const previousRow = rowOf(previousHit);
   const nextRow = rowOf(nextHit);
   const hits = React.useMemo<CardEditorHitNavigation | null>(() => {
     if (selectedPosition < 0) return null;
-    const step = (item: (typeof cardItems)[number] | undefined, row: ReturnType<typeof rowOf>) => item
+    const step = (item: ReturnType<typeof cardItems.item>, row: ReturnType<typeof rowOf>) => item
       ? () => requestDetailAction(() => row ? onSelectDeck(row.entry.deckId, row.id, cardEditorTab) : setPendingHit({ listKey: item.listKey, index: item.index }))
       : null;
     return { position: selectedPosition + 1, total: cardItems.length, onPrevious: step(previousHit, previousRow), onNext: step(nextHit, nextRow) };
@@ -292,7 +294,7 @@ export function DecksScreen({
     listHitIds: onListHitCardIds && ((query, sort) => onListHitCardIds({ deckIds: hitScope, query, searchContext, sort })),
   });
   const [lastUndo, setLastUndo] = React.useState<(() => void) | null>(null);
-  const refocusKeyRow = useCardListKeys({ selection, canSelect, rows: hitList.rowsByIndex, undo: lastUndo });
+  const { refocusKeyRow, shortcutsDialog } = useCardListKeys({ selection, canSelect, rows: hitList.rowsByIndex, undo: lastUndo });
   const [runningBatch, setRunningBatch] = React.useState(false);
 
   const runSelectionAction = async (action: CardBatchAction, done: (cards: string) => string) => {
@@ -486,7 +488,7 @@ export function DecksScreen({
     }
     if (selectedCardLoading) {
       return (
-        <DialogFrame open size="l" title="Karte" testId="card-detail-dialog" className={cardEditorFrameClass()} closeLabel="Detailansicht schließen" onClose={closeDetail}>
+        <DialogFrame open size="l" title="Karte" testId="card-detail-dialog" className={cardEditorFrameClass()} closeLabel="Detailansicht schließen" historyEntry={false} onClose={closeDetail}>
           <div className="px-5 pt-5" data-testid="card-detail-loading">
             <div className="core-statistics-load-track" role="progressbar" aria-label="Karte wird geladen"><span aria-hidden="true" /></div>
           </div>
@@ -494,7 +496,7 @@ export function DecksScreen({
       );
     }
     return (
-      <DialogFrame open size="l" title="Karte" testId="card-detail-dialog" className={cardEditorFrameClass()} closeLabel="Detailansicht schließen" onClose={closeDetail}>
+      <DialogFrame open size="l" title="Karte" testId="card-detail-dialog" className={cardEditorFrameClass()} closeLabel="Detailansicht schließen" historyEntry={false} onClose={closeDetail}>
         <div className="grid flex-1 place-items-center p-6">
           {selectedDeckMissing ? (
             <EmptyState
@@ -533,7 +535,7 @@ export function DecksScreen({
   const content = contentDeckId && contentTab === "children" ? (
     contentRow && contentLibrary ? contentRow.hasChildren ? <DeckSubstacksPanel key={contentRow.id} rows={contentLibrary.rows} current={contentRow}
       onOpenDeck={(id) => onOpenDeckContent(id, "children")}
-      onStudy={onStartDeck} onPractice={onPracticeDeck} onOpenSettings={onOpenDeckSettings} onSetCoreMode={onSetDeckCoreMode} onMoveDeck={onMoveDeck} />
+      onStudy={onStartDeck} onPractice={onPracticeDeck} onOpenSettings={onOpenDeckSettings} onSetCoreMode={onSetDeckCoreMode} onMoveDeck={onMoveDeck} onDeleteDeck={onDeleteDeck} />
       : <DeckContentPlaceholder label="Unterstapel" icon={Layers} title="Keine Unterstapel" testId="deck-content-substacks"
         action={<ActionButton variant="primary" icon={Play} disabled={!hasStudyCards} onClick={() => onStartDeck(contentRow.deck)}>Karten lernen</ActionButton>} />
       : <EmptyState icon={Layers} title="Stapel nicht gefunden oder nicht verfügbar." />
@@ -555,9 +557,7 @@ export function DecksScreen({
           onQueryChange={changeQuery}
           decks={libraryDecks}
           categories={searchMenu}
-          advancedOpen={advancedSearchOpen}
-          onAdvancedOpenChange={setAdvancedSearchOpen}
-          advancedId="advanced-card-search"
+          advancedOpen={advancedSearchOpen} onAdvancedOpenChange={actionsInIsland ? undefined : setAdvancedSearchOpen} advancedId="advanced-card-search"
           resultCount={searchResultCount}
           resultAction={searchResultCount && (canStudyHits || (canSelect && searchingDuplicates && onListSurplusDuplicateIds)) ? (
             <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
@@ -616,7 +616,7 @@ export function DecksScreen({
         {deckStatus ? <p className={"core-body font-semibold " + (deckStatusType === "alert" ? "core-status-error" : "core-status-info")} role={deckStatusType}>{deckStatus}</p> : null}
       </div>
 
-      {deferredQuery.trim() ? <MatchingDecks groups={tableModel.groups.filter((group) => group.deckMatches)} onOpen={(deckId) => changeQuery(withCardSearchDeck(cardSearchTerms(query).join(" "), deckId))} /> : null}
+      {shortcutsDialog}{deferredQuery.trim() ? <MatchingDecks groups={tableModel.groups.filter((group) => group.deckMatches)} onOpen={(deckId) => changeQuery(withCardSearchDeck(cardSearchTerms(query).join(" "), deckId))} /> : null}
       <CardHitTable
         items={items}
         rowOf={rowOf}
@@ -642,7 +642,7 @@ export function DecksScreen({
             onStudy={canStudyHits ? () => setHitStudy("selection") : undefined}
             onPrepareReplace={onPrepareTextReplace ? prepareSelectionReplace : undefined}
             onRun={runSelectionAction}
-            request={selection.request}
+            request={selection.request} menu={selection.menu} onMenuClose={selection.closeMenu}
           />
         ) : null}
         sort={cardSort}
@@ -656,7 +656,7 @@ export function DecksScreen({
         onSelect={stableRequestCardSelection}
         isChecked={selection.isChecked}
         selecting={selection.selecting}
-        onToggleCheck={selection.toggle}
+        onToggleCheck={selection.toggle} onRowMenu={canSelect && !runningBatch ? selection.openMenu : undefined}
       />
   </section>;
 
@@ -680,7 +680,7 @@ export function DecksScreen({
               onValueChange={(tab) => requestDetailAction(() => onOpenDeckContent(contentDeckId, tab))} />
           </div>
         </div>
-      ) : <LearningAreaHeader area="cards" onOpenCardSettings={onOpenCardSettings} />}
+      ) : <LearningAreaHeader area="cards" onOpenCardSettings={actionsInIsland ? undefined : onOpenCardSettings} />}
 
       {contentDeckId ? <CoreTabPanel panelId={contentPanelId} value={contentTab} className="grid min-w-0 gap-6 outline-none">{content}</CoreTabPanel> : content}
       {detailOpen ? renderDetailLayer() : null}

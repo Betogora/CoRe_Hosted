@@ -1,0 +1,28 @@
+{
+  "keypoints": [
+    "Die Taktzeit ist der planmäßige Abstand zweier aufeinanderfolgender Abfahrten in gleicher Richtung.",
+    "Die Zahl der Abfahrten pro Stunde ist bei gleichmäßigem Takt sechzig geteilt durch die Taktzeit in Minuten.",
+    "Die Umlaufzeit umfasst Hin- und Rückfahrt sowie beide Wendezeiten.",
+    "Der Mindestfahrzeugbedarf ergibt sich aus der Umlaufzeit geteilt durch die Taktzeit, aufgerundet auf ganze Fahrzeuge.",
+    "Eine längere Wendezeit kann Verspätungen ausgleichen und zugleich den Fahrzeugbedarf erhöhen.",
+    "Eine Fahrt gilt im Beispiel ab sechs Minuten Abweichung vom Fahrplan als verspätet.",
+    "Ausgefallene Fahrten gehen in die Ausfallquote ein und werden aus der Pünktlichkeitsquote ausgeschlossen.",
+    "Ein Anschluss ist erreichbar, wenn der Abstand zwischen Ankunft und Abfahrt mindestens der Umsteigezeit entspricht.",
+    "Eine Direktverbindung erfordert keinen Fahrzeugwechsel, kann aber Zwischenhalte enthalten.",
+    "Die Reisezeit umfasst neben der Fahrzeit auch Wartezeiten und Fußwege.",
+    "Die Kapazität pro Stunde ist bei gleichen Fahrzeugen das Produkt aus Plätzen je Fahrzeug und Fahrtenzahl pro Stunde.",
+    "Ein dichterer Takt halbiert bei halbierter Taktzeit die mittlere Wartezeit zufällig eintreffender Fahrgäste, sofern der Betrieb regelmäßig ist."
+  ],
+  "core": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ]
+}

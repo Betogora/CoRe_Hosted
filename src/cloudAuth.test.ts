@@ -165,6 +165,8 @@ test("cloud auth classifies and clears recovery and error redirects", () => {
   assert.deepEqual(readCloudAuthRedirectOutcome({ search: "?type=recovery", hash: "" }), { kind: "recovery" });
   assert.deepEqual(readCloudAuthRedirectOutcome({ search: "", hash: "#type=password_recovery&access_token=secret" }), { kind: "recovery" });
   assert.deepEqual(readCloudAuthRedirectOutcome({ search: "", hash: "" }), { kind: "none" });
+  assert.deepEqual(readCloudAuthRedirectOutcome({ search: "", hash: "#access_token=secret&type=magiclink" }), { kind: "sign-in" });
+  assert.deepEqual(readCloudAuthRedirectOutcome({ search: "?code=pkce", hash: "" }), { kind: "sign-in" });
 
   const expired = readCloudAuthRedirectOutcome({
     search: "?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",

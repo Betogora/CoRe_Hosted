@@ -42,6 +42,7 @@ export function CoreNumberField({ id, value, min, max, onChange, unit, testId = 
     const normalized = commitNumberInput(inputValue, value, min, max);
     setInputValue(String(normalized));
     if (normalized !== value) onChange(normalized);
+    return normalized;
   }
 
   const input = (
@@ -60,7 +61,8 @@ export function CoreNumberField({ id, value, min, max, onChange, unit, testId = 
       onChange={(event) => updateInput(event.target.value)}
       onBlur={commitInput}
       onKeyDown={(event) => {
-        if (event.key === "Enter") commitInput();
+        // A corrected value shows first; a form submitted now would still read the value from before the correction.
+        if (event.key === "Enter" && String(commitInput()) !== inputValue.trim()) event.preventDefault();
       }}
     />
   );

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAccountStorage, getOrCreateSyncDeviceId } from "./accountStorage.ts";
+import { stableId } from "./coreModel.ts";
 
 function createMemoryStorage() {
   const values = new Map();
@@ -37,4 +38,10 @@ test("sync device IDs stay stable per browser storage", () => {
   const firstId = getOrCreateSyncDeviceId(storageA);
   assert.equal(getOrCreateSyncDeviceId(storageA), firstId);
   assert.notEqual(getOrCreateSyncDeviceId(storageB), firstId);
+});
+
+test("a sync device from before UUIDs keeps the ID its rows took in the account", () => {
+  const storage = createMemoryStorage();
+  storage.setItem("core.syncDevice.v2", "device_alt");
+  assert.equal(getOrCreateSyncDeviceId(storage), stableId("device_alt"));
 });

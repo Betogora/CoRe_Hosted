@@ -1,14 +1,12 @@
 import React from "react";
-import type { CoreMode } from "./coreTypes.ts";
-import { ChevronRight, Database, Layers, Sparkles } from "lucide-react";
+import { ChevronRight, Database, Layers } from "lucide-react";
 import { authPhases, createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell, shouldShowAuthGate } from "./accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
-import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, GlobalCardSettingsScreenWiring, HelpScreenWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring } from "./appFeatureLoading.tsx";
+import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
 import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
 import { createCardCommands } from "./cardCommands.ts";
 import { createDeckCommands } from "./deckCommands.ts";
-import { createDefaultDeckSettings } from "./coreModel.ts";
 import { createImportCommands } from "./importCommands.ts";
 import { formatLimitSummary } from "./screens/screenConstants.ts";
 import { createMenuModel } from "./menuModel.ts";
@@ -34,7 +32,6 @@ import { AuthGateScreen } from "./screens/AuthGateScreen.tsx";
 import { AppNavigation } from "./ui/AppNavigation.tsx";
 import { ActionDialog, EmptyState, SoftPanel } from "./ui/coreUi.tsx";
 import { ActionButton } from "./ui/actionUi.tsx";
-import { CoreCheckbox } from "./ui/formControls.tsx";
 import { CoreWordmark } from "./ui/CoreWordmark.tsx";
 import { useToast } from "./ui/feedbackUi.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "./ui/noteLayoutContext.ts";
@@ -42,7 +39,6 @@ import { ShellBackContext, type ShellBack } from "./ui/shellBack.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
 import { VariantGenerationBarWiring } from "./screens/VariantGenerationBarWiring.tsx";
 import { useCardVariantBatch } from "./useCardVariantBatch.ts";
-import { CARD_VARIANT_BATCH_LIMIT } from "./cardVariantBatch.ts";
 import { SettingsSaveBar } from "./ui/SettingsSaveBar.tsx";
 const menu = createMenuModel();
 const magicLinkEnabled = import.meta.env.VITE_ENABLE_MAGIC_LINK === "true";
@@ -125,12 +121,11 @@ function AppContent() {
   const featurePreloadingAllowed = () => !["saving", "pending"].includes(workspaceStore.get().syncStatus.status);
   const screenRegionRef = React.useRef<HTMLElement | null>(null);
   const [shellBack, setShellBack] = React.useState<ShellBack | null>(null);
-  const navigation = useNavigationGuard({ authPhase, defaultViewId: menu.defaultViewId, settingsBlocksNavigation: (route) => settings.blocksNavigation(route) });
+  const navigation = useNavigationGuard({ authPhase, defaultViewId: menu.defaultViewId, scrollRegionRef: screenRegionRef, settingsBlocksNavigation: (route) => settings.blocksNavigation(route) });
   const { activeView, studyRequest, focusedDeckId, deckContent, creationMethod, settingsSection, deckSettings, navigateToView, navigateToViewNow, resetBrowserRouteToDefault, pendingNavigation } = navigation;
   const settings = useSettingsOverlay(navigation);
-  const { openSettings, openDeckSettings } = settings;
+  const { openSettings, openDeckSettings } = settings, erratum = useErratumEntry(shouldShowAppShell(authPhase) ? supabase : null);
   const clock = useLearningClock(activeView);
-  const { learningNow } = clock;
   const pomodoro = usePomodoroTimer(cloudUser?.id);
   React.useEffect(() => {
     let active = true;
@@ -154,8 +149,6 @@ function AppContent() {
     loadNoteTypeSource: async (id) => workspaceRepository?.loadNoteTypeSource(id) ?? null,
     deckName: (deckId) => workspaceStore.get().state?.decks.find((deck) => deck.id === deckId)?.hierarchyPath.join("::") ?? "",
   }), [workspaceRepository, workspaceStore]);
-  const [coreEnableDeckId, setCoreEnableDeckId] = React.useState<string | null>(null);
-  const [generateOnCoreEnable, setGenerateOnCoreEnable] = React.useState(true);
   React.useEffect(() => {
     let active = true;
     if (!workspaceRepository) {
@@ -172,7 +165,7 @@ function AppContent() {
 
   React.useEffect(() => {
     let observer: MutationObserver | null = null;
-    const frame = window.requestAnimationFrame(() => {
+    let frame = window.requestAnimationFrame(() => {
       const region = screenRegionRef.current;
       if (!region) return;
       const heading = region.querySelector<HTMLElement>("[data-screen-heading]");
@@ -186,12 +179,12 @@ function AppContent() {
       observer = new MutationObserver(() => {
         const loadedHeading = region.querySelector<HTMLElement>("[data-screen-heading]");
         if (!loadedHeading || loadedHeading === heading) return;
-        // Focus the user moved elsewhere meanwhile (e.g. into the menu) stays; a removed element may still be reported as focused.
-        const active = document.activeElement;
-        if (active !== focusedBeforeLoad && active?.isConnected && active !== document.body && !region.contains(active)) return void observer?.disconnect();
-        loadedHeading.focus();
         observer?.disconnect();
-        observer = null;
+        // Focusing right after the render would lay the screen out inside its task. Focus the user or the loaded screen moved elsewhere meanwhile (e.g. into the menu) stays; a removed element may still be reported as focused.
+        frame = window.requestAnimationFrame(() => {
+          const active = document.activeElement;
+          if (!(active !== focusedBeforeLoad && active?.isConnected && active !== document.body)) loadedHeading.focus();
+        });
       });
       observer.observe(region, { childList: true, subtree: true });
     });
@@ -217,7 +210,7 @@ function AppContent() {
   const studyPreparation = React.useMemo(() => workspaceRepository ? createStudyPreparation({
     store: workspaceStore, repository: workspaceRepository, hydration: workspaceHydrationService, cloud: supabase ?? null, now: latestLearningNow,
   }) : null, [latestLearningNow, supabase, workspaceHydrationService, workspaceRepository, workspaceStore]);
-  const study = useStudySession({ preparation: studyPreparation, repository: workspaceRepository, cardCommands, refresh: latestRefresh, requestSync, now: learningNow });
+  const study = useStudySession({ preparation: studyPreparation, repository: workspaceRepository, cardCommands, refresh: latestRefresh, requestSync, now: clock.learningNow });
   const deckCommands = React.useMemo(() => workspaceRepository ? createDeckCommands({
     store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, refresh: latestRefresh,
     requestSync: () => syncEngineRef.current?.requestSync(), syncNow: latestSyncNow, updateStudyDecks: study.setDecks,
@@ -269,22 +262,6 @@ function AppContent() {
     });
   }, [authPhase, mediaStore, syncEngine, workspaceRepository]);
 
-  function requestDeckCoreMode(deckId: string, coreMode: CoreMode) {
-    const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === deckId);
-    if (coreMode !== "on" || !deck || createDefaultDeckSettings(deck.deckSettings).coreMode === "on") return deckCommands?.setDeckCoreMode(deckId, coreMode);
-    setGenerateOnCoreEnable(!variantBatch.running);
-    setCoreEnableDeckId(deckId);
-    return undefined;
-  }
-
-  function confirmCoreEnable() {
-    const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === coreEnableDeckId);
-    setCoreEnableDeckId(null);
-    if (!deck) return;
-    void deckCommands?.setDeckCoreMode(deck.id, "on");
-    if (generateOnCoreEnable) variantBatch.start(deck, { deckSettings: { ...deck.deckSettings, coreMode: "on" } });
-  }
-
   if (authPhase === "checking-session") return <LoadingScreen message="Sitzung wird geprüft." />;
 
   if (authPhase === "loading-cloud") {
@@ -323,7 +300,7 @@ function AppContent() {
   // Built with every render: the wirings render with the shell anyway, and StudyMode only for changed session data.
   const services = {
     navigation, settings, clock, pomodoro, sync, study, studyStart, studyPreparation, cardCommands, cardEditorServices, deckCommands,
-    importCommands, importSession, variantBatch, requestDeckCoreMode, signOut: () => account.signOut(workspaceStore.get().state?.profile),
+    importCommands, importSession, variantBatch, requestDeckCoreMode: deckCommands.setDeckCoreMode, signOut: () => account.signOut(workspaceStore.get().state?.profile),
     hydration: workspaceHydrationService, mediaStore,
   };
   const studyDeck = studyRequest ? study.decks?.find((deck) => deck.id === studyRequest.deckId) ?? null : null;
@@ -332,39 +309,38 @@ function AppContent() {
   if (studyRequest && !study.decks) return <LoadingScreen message="Lernsitzung wird vorbereitet." />;
   if (studyRequest && studyDeck) {
     return (
-      <AppServicesContext.Provider value={services}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<LoadingScreen message="Lernmodus wird geladen." />}>
+      <AppServicesContext.Provider value={services}><FeedbackEntryContext.Provider value={erratum.entry}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<LoadingScreen message="Lernmodus wird geladen." />}>
         <StudyModeWiring />
-      </React.Suspense>{deckSettingsDialog}</NoteLayoutContext.Provider></AppServicesContext.Provider>
+      </React.Suspense>{deckSettingsDialog}{erratum.layer}<React.Suspense fallback={null}><ImportDropWiring /></React.Suspense></NoteLayoutContext.Provider></FeedbackEntryContext.Provider></AppServicesContext.Provider>
     );
   }
 
   const ActiveScreen = viewScreens[activeView];
   const pendingCardNavigation = pendingNavigation === "card" && !navigation.pendingLeave;
-  const coreEnableDeck = coreEnableDeckId ? state.decks.find((deck) => deck.id === coreEnableDeckId) ?? null : null;
   const { emptyStudyStart, studyPreparationFailure } = studyStart;
 
   return (
-    <AppServicesContext.Provider value={services}>
-      <main className="min-h-dvh min-w-0 overflow-x-clip bg-core-surface text-core-text xl:h-dvh xl:overflow-y-hidden">
-        <div className="grid min-h-dvh min-w-0 w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-x-clip bg-core-canvas xl:h-dvh xl:min-h-0 xl:overflow-hidden">
+    <AppServicesContext.Provider value={services}><FeedbackEntryContext.Provider value={erratum.entry}>
+      <main className="min-h-dvh min-w-0 overflow-x-clip bg-core-surface text-core-text md:h-dvh md:overflow-y-hidden">
+        <div className="grid min-h-dvh min-w-0 w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-x-clip bg-core-canvas md:h-dvh md:min-h-0 md:overflow-hidden">
           <AppNavigation
             navigationItems={navigationItems}
             activeView={activeView === "kartenstapel" && deckContent ? "lernen" : activeView}
             simulationOffsetMinutes={clock.simulationOffsetMinutes}
-            simulationDateLabel={formatSimulationDate(learningNow)}
+            simulationDateLabel={formatSimulationDate(clock.learningNow)}
             pomodoroTimer={pomodoro.pomodoroTimer} onPomodoroPauseChange={pomodoro.changePomodoroPause}
             manualSync={state.profile.uiPreferences.syncIntervalMinutes === 0}
             onSyncNow={() => void sync.syncNow()}
             onOpenSyncSettings={(target) => openSettings(target === "sync" ? "daten" : "konflikte")}
             settingsOpen={Boolean(settingsSection)}
-            onOpenSettings={() => openSettings("start")}
+            onOpenSettings={() => openSettings("start")} onOpenErratum={erratum.show}
             onPreloadSettings={() => { if (featurePreloadingAllowed() && allowsBrowserSpeculativePreloading()) void preloadSettingsDialog(); }}
             onPreloadView={(viewId) => { if (featurePreloadingAllowed() && allowsBrowserSpeculativePreloading()) void preloadAppView(viewId); }}
-            onNavigate={(viewId) => navigateToView(viewId, { focusedDeckId })}
+            onNavigate={(viewId) => navigateToView(viewId, { focusedDeckId })} onCreate={(creationMethod) => navigateToView("neue-karten", { creationMethod })}
             onResetSimulation={() => clock.changeSimulationOffset(0)} back={shellBack} scrollRegionRef={screenRegionRef}
           />
 
-          <section ref={screenRegionRef} className="core-screen-region min-w-0 overflow-x-clip px-4 pb-32 pt-8 outline-none sm:px-6 xl:relative xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:overflow-x-hidden xl:overflow-y-auto xl:pb-10 xl:pt-[calc(var(--shell-height,5rem)+2.5rem)] xl:scroll-pt-[var(--shell-height,5rem)]" tabIndex={-1} aria-label="Seiteninhalt">
+          <section ref={screenRegionRef} className="core-screen-region min-w-0 overflow-x-clip px-4 pb-24 pt-2 outline-none sm:px-6 md:[@media(pointer:fine)]:pr-[calc(1.5rem-var(--core-scrollbar-size))] md:[@media(pointer:fine)]:[scrollbar-gutter:stable] md:relative md:col-start-1 md:row-span-2 md:row-start-1 md:overflow-x-hidden md:overflow-y-auto md:pb-10 md:pt-[calc(var(--shell-height,3.5rem)+1.25rem)] md:scroll-pt-[var(--shell-height,3.5rem)]" tabIndex={-1} aria-label="Seiteninhalt">
             <div className="mx-auto w-full min-w-0 max-w-7xl">
               <ShellBackContext.Provider value={setShellBack}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<ScreenLoadingFallback />}>
                 {studyRequest && !state.decks.some((deck) => deck.id === studyRequest.deckId) ? (
@@ -408,35 +384,8 @@ function AppContent() {
             </SettingsDialog>
           </React.Suspense>
         ) : null}
-        {deckSettingsDialog}
-        <VariantGenerationBarWiring />
-        <ActionDialog
-          open={Boolean(coreEnableDeck)}
-          title={`CoRe für „${coreEnableDeck?.name ?? ""}“ einschalten`}
-          description={(
-            <div className="grid gap-3">
-              <p>CoRe fragt gut gefestigte Karten auch umformuliert ab, damit du das Wissen statt des Wortlauts lernst. Die Varianten werden automatisch generiert.</p>
-              <ul className="grid list-disc gap-1 pl-5 core-body text-core-muted">
-                <li>Varianten erscheinen beim Lernen erst, wenn eine Karte die Haltbarkeit des Stapels erreicht (Standard: 21 Tage).</li>
-                <li>Nur der bereinigte Text von Frage und Antwort geht an GPT-6 Luna; der Anbieter speichert ihn nicht.</li>
-              </ul>
-              <CoreCheckbox
-                className="flex rounded-control border border-core-border px-3 py-2"
-                checked={generateOnCoreEnable}
-                disabled={variantBatch.running}
-                data-testid="core-enable-generate-variants"
-                onCheckedChange={setGenerateOnCoreEnable}
-                label={`Jetzt Varianten für bis zu ${CARD_VARIANT_BATCH_LIMIT} Karten generieren`}
-                description={variantBatch.running ? "Es läuft bereits eine Generierung; starte sie danach in den Stapeleinstellungen." : "Läuft im Hintergrund, solange CoRe geöffnet ist."}
-              />
-            </div>
-          )}
-          confirmLabel="Einschalten"
-          cancelLabel="Abbrechen"
-          actionIcons={{ confirm: Sparkles }}
-          onCancel={() => setCoreEnableDeckId(null)}
-          onConfirm={confirmCoreEnable}
-        />
+        {deckSettingsDialog}{erratum.layer}
+        <VariantGenerationBarWiring /><React.Suspense fallback={null}><ImportDropWiring /></React.Suspense>
         <ActionDialog
           open={Boolean(pendingNavigation)}
           title={navigation.pendingLeave?.title ?? (pendingCardNavigation ? "Änderungen übernehmen?" : pendingNavigation === "exams" ? "Änderungen verwerfen?" : "Ungespeicherten Entwurf verlassen?")}
@@ -498,6 +447,6 @@ function AppContent() {
           }}
         />
       </main>
-    </AppServicesContext.Provider>
+    </FeedbackEntryContext.Provider></AppServicesContext.Provider>
   );
 }

@@ -1,18 +1,19 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
+import { InfoHint } from "../ui/InfoHint.tsx";
 import { CalendarRange, Download, FolderPlus, Layers, RefreshCw, Settings, Sparkles, Trash2 } from "lucide-react";
 import type { DeckSettingsSection } from "../appNavigation.ts";
 import type { DeckSettingsSaveScope, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
-import { CARD_VARIANT_BATCH_LIMIT } from "../cardVariantBatch.ts";
 import { createDefaultDeckSettings, normalizeDeckAppearance } from "../coreModel.ts";
 import { createDeckLibraryModel } from "../libraryModel.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
-import { DeckAppearanceIcon, deckIconOptions, getDeckIcon } from "../ui/deckAppearance.tsx";
+import { DeckAppearanceIcon, deckIconOptions, getDeckAppearance, getDeckIcon } from "../ui/deckAppearance.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { LearningSettingsPanel } from "../ui/LearningSettingsPanel.tsx";
 import { ActionDialog, CoreModeControl, CoreTag, EmptyState } from "../ui/coreUi.tsx";
+import { DeckDeleteDialog } from "../ui/DeckOptionsMenu.tsx";
 import { SettingsDialogFrame } from "./SettingsDialogFrame.tsx";
 import { DeckSelect } from "../ui/selectUi.tsx";
 import { createDeckLearningSettingsDraft, createDeckSettingsDraft, normalizeDeckSettingsDraft, settingsDraftsEqual, type DeckLearningSettingsDraft, type DeckSettingsDraft } from "../settingsDraft.ts";
@@ -79,7 +80,7 @@ function DeckIconPicker({ value, color, onChange }: { value: string; color: stri
               const selected = option.key === value;
               return (
                 <Popover.Close asChild key={option.key}>
-                  <button type="button" aria-label={option.label} aria-pressed={selected} className={`grid size-11 place-items-center rounded-inset border transition-colors ${selected ? "border-core-action bg-core-subtle" : "border-transparent hover:bg-core-subtle"}`} onClick={() => onChange(option.key)}>
+                  <button type="button" aria-label={option.label} aria-pressed={selected} className={`grid size-11 place-items-center rounded-inset border transition-colors ${selected ? "border-core-action bg-core-subtle" : "border-transparent hover:bg-core-subtle"}`} onClick={() => { if (!selected) onChange(option.key); }}>
                     <Icon size={20} aria-hidden="true" />
                   </button>
                 </Popover.Close>
@@ -222,6 +223,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
   }
   if (!activeDraft) return null;
   const activeDeck = deck;
+  const shownAppearance = getDeckAppearance(activeDraft.appearance, deck.id);
 
   function changeLearningDraft(learning: DeckLearningSettingsDraft) {
     setDraft((current) => current ? { ...current, learning } : current);
@@ -253,7 +255,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
   }
 
   const offlineState: { tone: "neutral" | "info" | "warning" | "success"; label: string } = offlineDeck?.state === "downloading"
-    ? { tone: "info", label: offlineDeck.expectedCardCount > 0 ? `Lädt · ${offlineDeck.verifiedCardCount} von ${offlineDeck.expectedCardCount} Karten` : "Lädt" }
+    ? { tone: "info", label: offlineDeck.expectedCardCount > 0 ? `Lädt: ${offlineDeck.verifiedCardCount} von ${offlineDeck.expectedCardCount} Karten` : "Lädt" }
     : offlineDeck?.state === "available" ? { tone: "success", label: "Offline verfügbar" }
       : offlineDeck?.state === "outdated" ? { tone: "warning", label: "Aktualisierung ausstehend" }
         : offlineDeck?.state === "error" ? { tone: "warning", label: "Download unvollständig" }
@@ -275,7 +277,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
 
   return (
     <SettingsDialogFrame<DeckSettingsArea>
-      title={<><DeckAppearanceIcon appearance={activeDraft.appearance} className="size-8 shrink-0" iconSize={18} data-testid="deck-settings-title-icon" /><span className="min-w-0 truncate" data-testid="deck-settings-title-name">{deck.name}</span></>}
+      title={<><DeckAppearanceIcon deck={deck} appearance={activeDraft.appearance} className="size-8 shrink-0" iconSize={18} data-testid="deck-settings-title-icon" /><span className="min-w-0 truncate" data-testid="deck-settings-title-name">{deck.name}</span></>}
       closeLabel="Stapeleinstellungen schließen"
       navigationLabel="Bereiche der Stapeleinstellungen"
       testId="deck-settings-dialog"
@@ -306,17 +308,20 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
             <div className="core-settings-row" data-layout="inline">
               <span className="core-settings-row-title">Icon</span>
               <div className="core-settings-row-control">
-                <DeckIconPicker value={activeDraft.appearance.iconKey} color={activeDraft.appearance.iconColor} onChange={(iconKey) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...current.appearance, iconKey }) } : current)} />
+                <DeckIconPicker value={shownAppearance.iconKey} color={shownAppearance.iconColor} onChange={(iconKey) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconKey }) } : current)} />
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
               <span className="core-settings-row-title">Farbe</span>
               <div className="core-settings-row-control">
-                <ColorPicker value={activeDraft.appearance.iconColor} ariaLabel="Farbe auswählen" onValueCommit={(iconColor) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...current.appearance, iconColor }) } : current)} />
+                <ColorPicker value={shownAppearance.iconColor} ariaLabel="Farbe auswählen" onValueCommit={(iconColor) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconColor }) } : current)} />
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">CoRe-Modus</span>
+              <div className="core-settings-row-heading">
+                <span className="core-settings-row-title">Automatische Umformulierungen</span>
+                <InfoHint label="KI-Verarbeitung">Für gefestigte Karten erhält die KI den bereinigten Kartentext ohne Medien. Der Anbieter darf ihn weder speichern noch zum Training nutzen. Umformulierungen erscheinen frühestens 72 Stunden nach der letzten Antwort.</InfoHint>
+              </div>
               <div className="core-settings-row-control">
                 <CoreModeControl value={activeDraft.learning.coreMode} onChange={(coreMode) => changeLearningDraft({ ...activeDraft.learning, coreMode })} />
               </div>
@@ -370,11 +375,11 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       )}
     </div>
 
-      <ActionDialog open={deleteDialogOpen} title="Stapelbaum löschen?" description={<div className="grid gap-2"><p>„{deck.name}“ und alle Inhalte dieses Stapelbaums werden als gelöscht markiert.</p><ul className="list-disc pl-6"><li>{deckRow?.descendantCount ?? 0} Unterstapel</li><li>{deckRow?.summary.totalCards ?? 0} {(deckRow?.summary.totalCards ?? 0) === 1 ? "aktive Karte" : "aktive Karten"}</li></ul></div>} confirmLabel="Stapelbaum löschen" cancelLabel="Abbrechen" confirmLoading={deleting} destructive onCancel={() => setDeleteDialogOpen(false)} onConfirm={() => void confirmDelete()} />
+      <DeckDeleteDialog open={deleteDialogOpen} deckName={deck.name} descendantCount={deckRow?.descendantCount ?? 0} totalCards={deckRow?.summary.totalCards ?? 0} deleting={deleting} onCancel={() => setDeleteDialogOpen(false)} onConfirm={() => void confirmDelete()} />
       <ActionDialog
         open={refreshDialogOpen}
         title="Varianten neu generieren?"
-        description={`Karten, deren Varianten aus einer älteren Version der Generierung stammen, erhalten je eine neue Variante – bis zu ${CARD_VARIANT_BATCH_LIMIT} pro Durchgang. Ihre bisherigen Varianten werden dabei gelöscht, auch abgeschaltete und gemeldete. Karten, die eine ältere Version nicht umformulieren konnte, werden erneut versucht. Lernstand und Karten bleiben unverändert.`}
+        description="Vorhandene, nicht selbst bearbeitete Varianten werden gelöscht."
         confirmLabel="Neu generieren"
         cancelLabel="Abbrechen"
         actionIcons={{ confirm: RefreshCw }}
