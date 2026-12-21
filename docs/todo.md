@@ -25,7 +25,7 @@ Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Rel
 
 - [ ] **Abstand zum Original festlegen (ohne Kosten):** Je Kartenart an den
       Urteilen des Entscheidungsboards ein gutes und ein zu ähnliches Beispiel
-      begründen. [Produktfragen](#varianten) vor Änderungen klären.
+      begründen.
 - [ ] **Richter abgleichen:** Neben dem Wortabstand zu Original und Varianten
       (M4/M5) prüfen, ob Satzbau, Lückenmuster oder Optionen die Lösung ohne
       erneutes Lesen erkennen lassen. Sprache, Schwierigkeit und Natürlichkeit
@@ -43,6 +43,13 @@ Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Rel
       den Satz um die Lücke neu bauen, bei Auswahl (90 %, drei Fallenfehler)
       Aussagen sinngleich umformulieren, bei Frage/Antwort (96 %) nur bei
       bestätigtem Muster den Blickwinkel wechseln.
+- [ ] **Karten ohne sinnvolle Variante (entschieden am 2026-12-21):** Fragen,
+      die auf ein Bild verweisen („Was zeigt der Pfeil?“), und Fragen, die ihre
+      möglichen Antworten selbst aufzählen („Wal, Fledermaus oder Pinguin?“),
+      meldet die KI als nicht umformulierbar. Einfache Fakten und Auswahlkarten
+      behalten Varianten. Als eigenen Prompt-Kandidaten messen, mit Fällen für
+      beide Ausnahmen und mit kurzen Fakten als Gegenprobe; bei Übernahme die
+      [Spec](specs/ki.md#kartenvarianten-erzeugen) ergänzen.
 - [ ] **Weitere Runden nur bei Trainingsbefund:** Karten aus einer Quelle
       (77,1 %) und Zusammenfassung (79,2 %) auf mindestens 90 % bringen.
       Bei KI hilft fachliche Fehler (H2) von zwei in 92 im Entscheidungsteil
@@ -151,10 +158,6 @@ Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Rel
       nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
       bleiben unter „Später“.
 
-### Varianten
-
-- [ ] Sollen einfache Fakten ohne Variante bleiben? Darf sich die Kartenform ändern? Sind neue falsche Antwortoptionen erlaubt? [Beispiele je Kartenart](#laufender-ki-hillclimb) als Grundlage verwenden.
-
 ## Später
 
 Die Korrektur für zwei Tabs bleibt vor dem beschlossenen Community-Modus eingeplant. Ab „KI“ sind die Themen geparkt.
@@ -221,6 +224,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 - Bilder als Quelle für Karten aus einer Quelle (teurer, eigener Hillclimb); braucht eine Ergänzung
   von ADR-011 (Agenda 3.3, 3.5).
 - Kartentext bei der Variantenerzeugung nur einmal laden.
+- Varianten mit anderer Kartenform, falls neu gebaute oder gekürzte Sätze nicht reichen: zuerst nur
+  Lückentext zu Frage bei unveränderter Antwort; braucht neue Regeln und einen eigenen Eval.
 - KI-Kontingente je Nutzer im Zusammenspiel mit Bezahlstufen bzw.
   Abonnements (Umfang je Stufe, Credits, Abrechnung nach Kosten).
 

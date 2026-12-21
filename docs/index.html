@@ -9889,7 +9889,7 @@ verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.</li>
 <ul>
 <li><input disabled="" type="checkbox"> <strong>Abstand zum Original festlegen (ohne Kosten):</strong> Je Kartenart an den
 Urteilen des Entscheidungsboards ein gutes und ein zu ähnliches Beispiel
-begründen. <a href="#todo--varianten">Produktfragen</a> vor Änderungen klären.</li>
+begründen.</li>
 <li><input disabled="" type="checkbox"> <strong>Richter abgleichen:</strong> Neben dem Wortabstand zu Original und Varianten
 (M4/M5) prüfen, ob Satzbau, Lückenmuster oder Optionen die Lösung ohne
 erneutes Lesen erkennen lassen. Sprache, Schwierigkeit und Natürlichkeit
@@ -9907,6 +9907,13 @@ Kandidat einen Hebel am Entscheidungsteil messen. Beim Lückentext (92,3 %)
 den Satz um die Lücke neu bauen, bei Auswahl (90 %, drei Fallenfehler)
 Aussagen sinngleich umformulieren, bei Frage/Antwort (96 %) nur bei
 bestätigtem Muster den Blickwinkel wechseln.</li>
+<li><input disabled="" type="checkbox"> <strong>Karten ohne sinnvolle Variante (entschieden am 2026-12-21):</strong> Fragen,
+die auf ein Bild verweisen („Was zeigt der Pfeil?“), und Fragen, die ihre
+möglichen Antworten selbst aufzählen („Wal, Fledermaus oder Pinguin?“),
+meldet die KI als nicht umformulierbar. Einfache Fakten und Auswahlkarten
+behalten Varianten. Als eigenen Prompt-Kandidaten messen, mit Fällen für
+beide Ausnahmen und mit kurzen Fakten als Gegenprobe; bei Übernahme die
+<a href="specs.html#specs--kartenvarianten-erzeugen">Spec</a> ergänzen.</li>
 <li><input disabled="" type="checkbox"> <strong>Weitere Runden nur bei Trainingsbefund:</strong> Karten aus einer Quelle
 (77,1 %) und Zusammenfassung (79,2 %) auf mindestens 90 % bringen.
 Bei KI hilft fachliche Fehler (H2) von zwei in 92 im Entscheidungsteil
@@ -10022,10 +10029,6 @@ Budgetprüfung fehlt. Richtwert
 nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
 bleiben unter „Später“.</li>
 </ul>
-<h3 id="todo--varianten" class="core-heading-3" tabindex="-1">Varianten <a class="docs-anchor" href="#todo--varianten" aria-label="Link zu Varianten">#</a></h3>
-<ul>
-<li><input disabled="" type="checkbox"> Sollen einfache Fakten ohne Variante bleiben? Darf sich die Kartenform ändern? Sind neue falsche Antwortoptionen erlaubt? <a href="#todo--laufender-ki-hillclimb">Beispiele je Kartenart</a> als Grundlage verwenden.</li>
-</ul>
 <h2 id="todo--später" class="core-heading-2" tabindex="-1">Später <a class="docs-anchor" href="#todo--später" aria-label="Link zu Später">#</a></h2>
 <p>Die Korrektur für zwei Tabs bleibt vor dem beschlossenen Community-Modus eingeplant. Ab „KI“ sind die Themen geparkt.</p>
 <h3 id="todo--synchronisation-in-zwei-tabs" class="core-heading-3" tabindex="-1">Synchronisation in zwei Tabs <a class="docs-anchor" href="#todo--synchronisation-in-zwei-tabs" aria-label="Link zu Synchronisation in zwei Tabs">#</a></h3>
@@ -10089,6 +10092,8 @@ Nachweis: Modultests je Regel und ein E2E über zwei Versionen.</li>
 <li>Bilder als Quelle für Karten aus einer Quelle (teurer, eigener Hillclimb); braucht eine Ergänzung
 von ADR-011 (Agenda 3.3, 3.5).</li>
 <li>Kartentext bei der Variantenerzeugung nur einmal laden.</li>
+<li>Varianten mit anderer Kartenform, falls neu gebaute oder gekürzte Sätze nicht reichen: zuerst nur
+Lückentext zu Frage bei unveränderter Antwort; braucht neue Regeln und einen eigenen Eval.</li>
 <li>KI-Kontingente je Nutzer im Zusammenspiel mit Bezahlstufen bzw.
 Abonnements (Umfang je Stufe, Credits, Abrechnung nach Kosten).</li>
 </ul>
