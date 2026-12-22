@@ -69,7 +69,6 @@ export interface CardEditorDialogProps {
   onDuplicateNote: () => Promise<NoteGraph | null>;
   onDeleteNote: () => void;
   onGenerateVariant: (cardId: string) => Promise<unknown>;
-  onUpdateVariant: DecksScreenProps["onUpdateVariant"];
   onSelectCard: (deckId: string, cardId: string) => void;
   onCardMoved: (deckId: string, cardId: string) => void;
   onOpenDeckSettings: (deckId: string) => void;
@@ -240,7 +239,6 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
               card={card}
               services={services}
               onGenerateVariant={props.onGenerateVariant}
-              onUpdateVariant={props.onUpdateVariant}
               onOpenDeckSettings={() => props.onOpenDeckSettings(card.deckId)}
             />
           </React.Suspense>

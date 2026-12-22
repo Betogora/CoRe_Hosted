@@ -24,6 +24,8 @@ import type { WorkspaceSnapshot, WorkspaceStore } from "./workspaceStore.ts";
 
 export interface CardEditorVariantServices {
   editVariant: (cardId: string, variantId: string, text: { front: string; back: string }) => Promise<void>;
+  replaceVariant: (cardId: string, variantId: string) => Promise<unknown>;
+  updateVariant: (cardId: string, variantId: string, action: "reactivate" | "deactivate" | "delete") => Promise<void>;
   variantGeneration?: {
     subscribe(listen: () => void): () => void;
     status(cardId: string): "running" | "error" | null;
@@ -311,6 +313,11 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     return trackVariant(cardId, () => generateVariant(cardId, mode));
   }
 
+  /** The replaced variant is deleted with the save of its successor, so a failed request leaves it as it was. */
+  function replaceDeckCardVariant(cardId: string, variantId: string) {
+    return trackVariant(cardId, () => generateVariant(cardId, "missing", null, variantId));
+  }
+
   /**
    * Prepares the next variant for a session without ever asking twice: a running generation for the card answers for
    * it. Null when the card no longer needs one or the request failed.
@@ -336,16 +343,17 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
    * chain stage, a refusal or a variant synced meanwhile can have changed. An automatic request that is no longer needed
    * saves nothing; a manual one fails.
    */
-  function stillWanted(card: Card, note: Note, mode: CardVariantBatchMode, answered: Card | null) {
+  function stillWanted(card: Card, note: Note, mode: CardVariantBatchMode, answered: Card | null, replacedId: string | null = null) {
     if (answered && isCardReviewBlocked(card)) return false;
     const settings = store.get().state?.decks.find((candidate) => candidate.id === card.deckId)?.deckSettings ?? {};
     // The answer that asked for the variant may not be stored yet.
     if (answered) return needsNextVariant(note, answered.studyRevision > card.studyRevision ? { ...card, study: answered.study } : card, settings);
-    return classifyCardEligibility(note, mode === "refresh" ? { ...card, variants: card.variants.filter(isEditedVariant) } : card, settings).eligible;
+    const kept = mode === "refresh" ? card.variants.filter(isEditedVariant) : card.variants.filter((variant) => variant.id !== replacedId);
+    return classifyCardEligibility(note, { ...card, variants: kept }, settings).eligible;
   }
 
   /** `answered`: the session's card for an automatic request; null for a manual one. */
-  async function generateVariant(cardId: string, mode: CardVariantBatchMode, answered: Card | null = null) {
+  async function generateVariant(cardId: string, mode: CardVariantBatchMode, answered: Card | null = null, replacedId: string | null = null) {
     const body = await repository.loadCardBody(cardId);
     const source = body ? cardVariantSource(body.note, body.card) : null;
     if (!source || !body) throw new AiCardVariantContractError("card_not_found", "Die Ausgangskarte ist nicht mehr verfügbar.");
@@ -353,7 +361,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
       const generated = await requestAiCardVariant(source, cloud, { avoid: aiCardVariantAvoidTexts(body.card) });
       let unwanted = false;
       const saved = await repository.updateCard(cardId, (card, note) => {
-        if (!stillWanted(card, note, mode, answered)) {
+        if (!stillWanted(card, note, mode, answered, replacedId)) {
           unwanted = true;
           return card;
         }
@@ -361,7 +369,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         const input = { ...draft, meta: { ...draft.meta, reason: "KI-Umformulierung" } };
         return recordVariantOutcome(mode === "refresh"
           ? addCardVariant(card.variants.filter((variant) => !variant.deletedAt && !isEditedVariant(variant)).reduce((next, variant) => deleteVariant(next, variant.id), card), input)
-          : replaceOutdatedVariants(card, input), "created", { promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS[source.kind], contentRevision: note.contentRevision });
+          : replaceOutdatedVariants(replacedId ? deleteVariant(card, replacedId) : card, input), "created", { promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS[source.kind], contentRevision: note.contentRevision });
       });
       if (!saved) throw new AiCardVariantContractError("save_failed", "Die Variante konnte nicht gespeichert werden.");
       if (unwanted && !answered) throw new AiCardVariantContractError("variant_not_needed", "Die Karte hat inzwischen genug Varianten oder ist nicht mehr dafür freigegeben.");
@@ -508,6 +516,8 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         status: (id) => generating.has(id) ? "running" : failed.has(id) ? "error" : null,
       },
       editVariant: editDeckCardVariant,
+      replaceVariant: replaceDeckCardVariant,
+      updateVariant: updateDeckCardVariant,
       removeNoteMedia: removeDeckNoteMedia,
       listReviewEvents: async (cardId) => repository.listCardReviewEvents(cardId),
       listTagDirectory: async () => {
@@ -552,6 +562,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     runDeckCardBatch,
     prepareDeckTextReplace,
     generateDeckCardVariant,
+    replaceDeckCardVariant,
     generateStudyVariant,
     updateDeckCardVariant,
     saveManualNote,

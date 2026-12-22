@@ -125,7 +125,7 @@ export function deleteVariant(card: Card, variantId: string, updatedAt = new Dat
   };
 }
 
-export const VARIANT_FAILURE_LIMIT = 3;
+const VARIANT_FAILURE_LIMIT = 3;
 
 /** Failures of another prompt version or note content do not count towards the limit. */
 export function recordVariantOutcome(

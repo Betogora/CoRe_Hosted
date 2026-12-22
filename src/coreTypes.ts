@@ -457,9 +457,10 @@ export interface Deck {
   plannedOrder?: true;
   /**
    * With `plannedOrder`: learns every card of the session, due or not, without sibling burying, in the order of
-   * `cardIds` across its decks.
+   * `cardIds` across its decks. With `onlyVariants` they are due reviews that count as such, and a forgotten card leaves
+   * the session, since it would come back as itself.
    */
-  hitSession?: { cardIds: readonly string[] };
+  hitSession?: { cardIds: readonly string[]; onlyVariants?: true };
 }
 
 export interface ImportVerificationScope {

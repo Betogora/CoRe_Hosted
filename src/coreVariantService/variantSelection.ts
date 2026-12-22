@@ -29,13 +29,20 @@ export function isCardReadyForVariants(card: Card, settings: VariantSettings): b
 
 export function nextChainVariant(card: Card, settings: Pick<VariantSettings, "maxActiveVariantsPerCard">): CardVariant | null {
   const variants = chainVariants(card, settings);
-  return variants[reachedVariantStage(card)] ?? variants.reduce<CardVariant | null>((longestUnseen, variant) => !longestUnseen
+  const { lastRating, lastReviewedAt } = card.study;
+  // The stage alone does not tell which variant was hard: past the end of the chain it names none, and a variant created
+  // since would come first.
+  const repeated = lastRating === "hard" && lastReviewedAt ? variants.find((variant) => variant.performance.lastReviewedAt === lastReviewedAt) : undefined;
+  return repeated ?? variants[reachedVariantStage(card)] ?? variants.reduce<CardVariant | null>((longestUnseen, variant) => !longestUnseen
     || (variant.performance.lastReviewedAt ?? "") < (longestUnseen.performance.lastReviewedAt ?? "") ? variant : longestUnseen, null);
 }
 
 export function variantGapElapsed(card: Card, now: string | number | Date): boolean {
-  const last = card.study.lastReviewedAt;
-  return Boolean(last && new Date(now).getTime() - Date.parse(last) >= VARIANT_MIN_GAP_DAYS * DAY_MS);
+  const { lastReviewedAt, dueAt, intervalDays } = card.study;
+  // Every answer in CoRe is dated; without a date the card comes from an import, whose due date minus the interval is
+  // the last answer. Without an interval, nothing speaks for a recent one.
+  const last = lastReviewedAt ? Date.parse(lastReviewedAt) : intervalDays > 0 ? Date.parse(dueAt) - intervalDays * DAY_MS : null;
+  return last === null || new Date(now).getTime() - last >= VARIANT_MIN_GAP_DAYS * DAY_MS;
 }
 
 /** null asks the card itself. */

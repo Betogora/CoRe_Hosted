@@ -5,23 +5,24 @@ import { createCoreDeck } from "../coreModel.ts";
 import { VariantGenerationBar } from "./VariantGenerationBar.tsx";
 
 const deck = createCoreDeck({ id: "deck-bio", name: "Biochemie" });
+const actions = { onStop: () => undefined, onClose: () => undefined, onRetry: () => undefined, onReviewRefused: () => undefined };
 
-test("running bar shows the count with cancel and a determinate progress bar", () => {
-  const html = renderToStaticMarkup(<VariantGenerationBar deck={deck} done={7} total={18} onCancel={() => undefined} onClose={() => undefined} />);
-  assert.match(html, />Varianten generieren 7 von 18</);
-  assert.match(html, /aria-label="Abbrechen"/);
-  assert.match(html, /role="progressbar"[^>]*aria-valuemax="18"[^>]*aria-valuenow="7"/);
+test("running bar shows processed and ready counts, stopping and a determinate progress bar", () => {
+  const html = renderToStaticMarkup(<VariantGenerationBar deck={deck} done={8} created={6} total={12} {...actions} />);
+  assert.match(html, />8 von 12 bearbeitet</);
+  assert.match(html, />6 Varianten bereit</);
+  assert.match(html, />Stoppen</);
+  assert.match(html, /role="progressbar"[^>]*aria-valuemax="12"[^>]*aria-valuenow="8"/);
   assert.match(html, /aria-label="Varianten für Biochemie"/);
 });
 
-test("an outcome replaces the count and offers closing instead of cancelling", () => {
-  const html = renderToStaticMarkup(<VariantGenerationBar deck={deck} done={18} total={18} outcome="16 Varianten generiert, 2 fehlgeschlagen" onCancel={() => undefined} onClose={() => undefined} />);
-  assert.match(html, />16 Varianten generiert, 2 fehlgeschlagen</);
+test("an outcome replaces the progress and offers only the steps that are left", () => {
+  const html = renderToStaticMarkup(<VariantGenerationBar deck={deck} done={12} created={8} total={12} outcome={{ title: "8 Varianten erstellt", detail: "3 bleiben beim Original, 1 fehlgeschlagen", retryCount: 1, refusedCount: 3 }} {...actions} />);
+  assert.match(html, />8 Varianten erstellt</);
+  assert.match(html, />1 erneut versuchen</);
+  assert.match(html, />3 prüfen</);
   assert.match(html, /aria-label="Schließen"/);
-  assert.doesNotMatch(html, /aria-label="Abbrechen"/);
-  assert.doesNotMatch(html, /aria-label="Anzeigen"/);
-  const showable = renderToStaticMarkup(<VariantGenerationBar deck={deck} done={18} total={18} outcome="Gestoppt nach 3 Varianten: Keine Verbindung" onCancel={() => undefined} onClose={() => undefined} onShow={() => undefined} />);
-  assert.match(showable, /aria-label="Anzeigen"/);
-  const running = renderToStaticMarkup(<VariantGenerationBar deck={deck} done={3} total={18} onCancel={() => undefined} onClose={() => undefined} onShow={() => undefined} />);
-  assert.doesNotMatch(running, /aria-label="Anzeigen"/, "while running there is nothing to show yet");
+  assert.doesNotMatch(html, /Stoppen|role="progressbar"/);
+  const failed = renderToStaticMarkup(<VariantGenerationBar deck={deck} done={0} created={0} total={null} outcome={{ title: "Keine Verbindung", detail: "", retryCount: 0, refusedCount: 0 }} {...actions} />);
+  assert.doesNotMatch(failed, /erneut versuchen|prüfen/);
 });

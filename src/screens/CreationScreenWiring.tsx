@@ -2,9 +2,11 @@ import { resolveApkgCreationMethod } from "../apkgImportSession.ts";
 import { useAppServices } from "../useAppServices.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { CreationScreen } from "./CreationScreen.tsx";
+import { useDeckVariants } from "./useDeckVariants.ts";
 
 export function CreationScreenWiring() {
   const { navigation, studyStart, cardCommands, cardEditorServices, importCommands, importSession, mediaStore } = useAppServices();
+  const deckVariants = useDeckVariants();
   const decks = useWorkspaceValue((snapshot) => snapshot.state?.decks);
   const accountId = useWorkspaceValue((snapshot) => snapshot.state?.profile.userId);
   const { creationMethod, creationDeckId, completedDeckId, completedCount, completionKind, navigateToView, navigateToViewNow } = navigation;
@@ -12,6 +14,7 @@ export function CreationScreenWiring() {
   return (
     <CreationScreen
       accountId={accountId}
+      deckVariants={deckVariants}
       decks={decks}
       mediaStore={mediaStore}
       importActions={importCommands}

@@ -26,16 +26,16 @@ const SYSTEM_PROMPT = [
 ].join(" ");
 
 const TEXTS: AiRouteTexts = {
-  rateLimited: "Die KI-Hilfe ist gerade ausgelastet. Bitte versuche es in einer Minute erneut.",
-  unavailable: "Die KI-Hilfe ist gerade nicht verfügbar.",
+  rateLimited: "„Erklär mal“ ist gerade ausgelastet. Bitte versuche es in einer Minute erneut.",
+  unavailable: "„Erklär mal“ ist gerade nicht verfügbar.",
   rejected: "OpenRouter hat die Frage abgelehnt.",
   failed: "Das Modell konnte keine Antwort erstellen.",
   invalid: "Das Modell hat keine gültige Antwort geliefert.",
   filtered: "Der Inhaltsfilter des KI-Anbieters hat die Antwort blockiert. Formuliere die Frage anders.",
   tool: "Das Modell hat das Antwortwerkzeug nicht korrekt verwendet.",
   fields: "Das Modell hat eine ungültige Antwort geliefert.",
-  unconfigured: "Die KI-Hilfe ist noch nicht eingerichtet.",
-  internal: "Die KI-Hilfe konnte nicht antworten.",
+  unconfigured: "„Erklär mal“ ist noch nicht eingerichtet.",
+  internal: "„Erklär mal“ konnte nicht antworten.",
 };
 
 export function buildOpenRouterPayload(input: AiCardHelpRequest) {

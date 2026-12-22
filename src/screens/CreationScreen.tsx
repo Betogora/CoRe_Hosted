@@ -1,13 +1,15 @@
 import type { CreationCompletionKind } from "../appNavigation.ts";
 import type { AiSourceCardsRequester } from "../aiSourceCards.ts";
 import React from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Sparkles } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
 import { createEmptyApkgImportSession } from "../apkgImportSession.ts";
 import { createCreationWorkflow, type InterruptedImport } from "../creationWorkflow.ts";
 import type { Deck } from "../coreTypes.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { PageHeader, SoftPanel } from "../ui/coreUi.tsx";
+import type { DeckVariantActions } from "../ui/DeckOptionsMenu.tsx";
+import type { VariantSupply } from "../variantSupply.ts";
 import type { ImportCompletion } from "../apkgImportSession.ts";
 import { ApkgImportPanel } from "./ApkgImportPanel.tsx";
 import { creationMethods } from "../creationMethods.ts";
@@ -23,7 +25,30 @@ export type CreationScreenViewProps = Partial<CreationScreenProps> & {
   /** A file dropped on or shared to the app, for the import or the source creation to take. */
   pendingFile?: File | null;
   onPendingFileTaken?: () => void;
+  /** Absent while the card catalog is unavailable. */
+  deckVariants?: DeckVariantActions;
 };
+
+function DueVariantsOffer({ deck, variants, onDone }: { deck: Deck; variants: DeckVariantActions; onDone: () => void }) {
+  const { loadSupply, onPrepare, preparing } = variants;
+  const [supply, setSupply] = React.useState<VariantSupply | null>(null);
+  React.useEffect(() => {
+    let active = true;
+    loadSupply(deck.id).then((loaded) => { if (active) setSupply(loaded); }, () => undefined);
+    return () => { active = false; };
+  }, [deck.id, loadSupply]);
+  if (!supply?.missing.length) return null;
+  const count = supply.missing.length;
+  return (
+    <div className="mx-auto mt-6 flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-panel bg-core-subtle p-4 text-left" data-testid="import-variants-offer">
+      <div className="grid gap-0.5">
+        <p className="core-body font-semibold text-core-text">{`${supply.partial ? "Mind. " : ""}${count.toLocaleString("de-DE")} fällige ${count === 1 ? "Karte ist" : "Karten sind"} reif für eine Variante`}</p>
+        <p className="core-body text-core-secondary">{`Vorbereitet ${count === 1 ? "kommt sie" : "kommen sie"} schon heute in neuer Formulierung.`}</p>
+      </div>
+      <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={preparing} onClick={() => { onPrepare(deck, supply.missing); setSupply(null); onDone(); }}>Varianten vorbereiten</ActionButton>
+    </div>
+  );
+}
 
 export function CreationScreen({
   decks = [],
@@ -53,6 +78,7 @@ export function CreationScreen({
   accountId,
   pendingFile = null,
   onPendingFileTaken,
+  deckVariants,
 }: CreationScreenViewProps) {
   const completionHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
   const [sessionCompletion, setSessionCompletion] = React.useState<{ deckId: string; createdCount: number; kind: CreationCompletionKind; importResult?: Pick<ImportCompletion, "reimport"> } | null>(null);
@@ -188,6 +214,7 @@ export function CreationScreen({
           {importResult?.reimport?.keptLocalEdits ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.keptLocalEdits} lokal {importResult.reimport.keptLocalEdits === 1 ? "bearbeiteter Inhalt blieb" : "bearbeitete Inhalte blieben"} unverändert.</p> : null}
           {importResult?.reimport?.olderInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.olderInPackage} {importResult.reimport.olderInPackage === 1 ? "Inhalt ist" : "Inhalte sind"} im Paket älter als in CoRe und {importResult.reimport.olderInPackage === 1 ? "blieb" : "blieben"} unverändert.</p> : null}
           {importResult?.reimport?.missingInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.missingInPackage} {importResult.reimport.missingInPackage === 1 ? "Karte fehlt" : "Karten fehlen"} im Paket und {importResult.reimport.missingInPackage === 1 ? "bleibt" : "bleiben"} erhalten.</p> : null}
+          {resolvedCompletionKind === "import" && deckVariants ? <DueVariantsOffer key={completedDeck.id} deck={completedDeck} variants={deckVariants} onDone={() => completionHeadingRef.current?.focus()} /> : null}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <ActionButton type="button" variant="primary" onClick={() => onStartDeck(completedDeck)}>Jetzt lernen</ActionButton>
             {resolvedCompletionKind === "import" ? (

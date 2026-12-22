@@ -63,10 +63,10 @@ export async function requestAiCardHelp(request: AiCardHelpRequest, supabase: Su
     messages: {
       timeout: "Die Antwort hat zu lange gedauert. Bitte frag erneut.",
       network: "Die Frage konnte nicht gesendet werden. Prüfe deine Verbindung.",
-      failed: "Die KI-Hilfe konnte nicht antworten.",
+      failed: "„Erklär mal“ konnte nicht antworten.",
     },
   });
   const parsed = parseAiCardHelpSuccess(body);
-  if (!parsed.success) throw new Error("Die KI-Hilfe hat keine gültige Antwort geliefert.");
+  if (!parsed.success) throw new Error("„Erklär mal“ hat keine gültige Antwort geliefert.");
   return parsed.output.answer;
 }

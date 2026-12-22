@@ -28,10 +28,11 @@ export function hitStudyQuery(query: string): string {
  * A transient root over the hits' own decks, which keep their settings, so every review follows the scheduler options
  * of its deck.
  */
-export function createHitSessionDecks(decks: readonly Deck[], cards: readonly Card[], order: HitStudyOrder, createdAt: string, random: () => number = Math.random): Deck[] {
-  const cardIds = orderHits(cards.map((card) => card.id), order, random);
-  const root = createCoreDeck({ id: HIT_SESSION_DECK_ID, name: "Treffer lernen", createdAt, updatedAt: createdAt });
-  const session: Deck[] = [{ ...root, plannedOrder: true, hitSession: { cardIds } }];
+export function createHitSessionDecks(decks: readonly Deck[], cards: readonly Card[], order: HitStudyOrder | "variants", createdAt: string, random: () => number = Math.random): Deck[] {
+  const onlyVariants = order === "variants";
+  const cardIds = orderHits(cards.map((card) => card.id), onlyVariants ? "list" : order, random);
+  const root = createCoreDeck({ id: HIT_SESSION_DECK_ID, name: onlyVariants ? "Nur Varianten" : "Treffer lernen", createdAt, updatedAt: createdAt });
+  const session: Deck[] = [{ ...root, plannedOrder: true, hitSession: { cardIds, ...(onlyVariants ? { onlyVariants } : {}) } }];
   for (const deckId of new Set(cards.map((card) => card.deckId))) {
     const deck = decks.find((candidate) => candidate.id === deckId);
     if (deck) session.push({ ...deck, parentDeckId: HIT_SESSION_DECK_ID, cards: cards.filter((card) => card.deckId === deckId), reviewEvents: [] });

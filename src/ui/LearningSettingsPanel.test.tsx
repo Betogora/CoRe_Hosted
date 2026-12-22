@@ -49,8 +49,7 @@ test("the learning profile is one row with the selection, its apply action and a
 test("preset choices mark the stored preset and show its value", () => {
   const html = renderPanel(createDeckLearningSettingsDraft({ variantThresholdDays: 21, maxActiveVariantsPerCard: 2 }));
 
-  assert.match(segmentGroup(html, "Varianten ab Haltbarkeit"), /aria-pressed="true"[^>]*>Standard</);
-  assert.match(html, /data-testid="learning-settings-variant-threshold"[\s\S]*?>21 Tage</);
+  assert.match(segmentGroup(html, "Haltbarkeit für Varianten"), /aria-pressed="true"[^>]*>21 Tage</);
   assert.match(segmentGroup(html, "Aktive Varianten pro Karte"), /aria-pressed="true"[^>]*>2</);
   assert.match(segmentGroup(html, "Lernschritte"), /aria-pressed="true"[^>]*>Standard</);
   assert.match(html, />1 → 10 Min\.</);
@@ -60,10 +59,15 @@ test("preset choices mark the stored preset and show its value", () => {
 test("stored values outside the presets stay visible as own values", () => {
   const html = renderPanel(createDeckLearningSettingsDraft({ variantThresholdDays: 14, maxActiveVariantsPerCard: 5, schedulerProfile: { learningStepsMinutes: [2, 20] } }));
 
-  for (const label of ["Varianten ab Haltbarkeit", "Aktive Varianten pro Karte", "Lernschritte"]) assert.doesNotMatch(segmentGroup(html, label), /aria-pressed="true"/);
+  for (const label of ["Haltbarkeit für Varianten", "Aktive Varianten pro Karte", "Lernschritte"]) assert.doesNotMatch(segmentGroup(html, label), /aria-pressed="true"/);
   assert.match(html, />Eigene: 14 Tage</);
   assert.match(html, />Eigene: 5</);
   assert.match(html, />Eigene: 2 → 20 Min\.</);
+});
+
+test("the example day of the first variant follows the retention target and the threshold", () => {
+  const day = (desiredRetention: number, variantThresholdDays: number) => renderPanel(createDeckLearningSettingsDraft({ variantThresholdDays, schedulerProfile: { desiredRetention } })).match(/data-testid="learning-settings-first-variant"[^>]*>([^<]*)</)?.[1];
+  assert.deepEqual([day(0.9, 21), day(0.93, 21), day(0.93, 60)], ["nach etwa 53 Tagen", "nach etwa 20 Tagen", "nach etwa 64 Tagen"]);
 });
 
 test("a high retention target warns in the row text instead of an alert", () => {

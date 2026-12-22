@@ -1,13 +1,13 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
-import { InfoHint } from "../ui/InfoHint.tsx";
+import { CoreVariantHint } from "../ui/InfoHint.tsx";
 import { CalendarRange, Download, FolderPlus, Layers, RefreshCw, Settings, Sparkles, Trash2 } from "lucide-react";
 import type { DeckSettingsSection } from "../appNavigation.ts";
 import type { DeckSettingsSaveScope, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
 import { createDefaultDeckSettings, normalizeDeckAppearance } from "../coreModel.ts";
 import { createDeckLibraryModel } from "../libraryModel.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
-import { ActionButton } from "../ui/actionUi.tsx";
+import { ActionButton, CrossLinkButton } from "../ui/actionUi.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
 import { DeckAppearanceIcon, deckIconOptions, getDeckAppearance, getDeckIcon } from "../ui/deckAppearance.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
@@ -20,6 +20,7 @@ import { createDeckLearningSettingsDraft, createDeckSettingsDraft, normalizeDeck
 import type { Deck, LearningProfileTemplate } from "../coreTypes.ts";
 import type { OfflineDeckRecord } from "../workspaceReplica.ts";
 import type { DeckMutationResult } from "../coreWorkspace.ts";
+import type { VariantSupply } from "../variantSupply.ts";
 
 export interface DeckSettingsScreenProps {
   section: DeckSettingsSection;
@@ -41,8 +42,16 @@ export interface DeckSettingsScreenProps {
   bodyCache?: { total: number; cached: number; downloaded: number } | null;
   onDownloadDeck?: (deckId: string) => Promise<unknown>;
   onRemoveDeckDownload?: (deckId: string) => Promise<unknown>;
-  /** `cardsWithoutVariant` is null while unknown; absent while generation is unavailable. */
-  variantGeneration?: { start: (deck: Deck, mode: "missing" | "refresh") => unknown; running: boolean; cardsWithoutVariant: number | null };
+  /** Absent while generation is unavailable. */
+  variantGeneration?: {
+    start: (deck: Deck, run?: { mode?: "missing" | "refresh"; cardIds?: string[] }) => unknown;
+    running: boolean;
+    /** Null while unknown. */
+    cardsWithoutVariant: number | null;
+    /** Null while unknown. */
+    dueSupply: VariantSupply | null;
+    countOlder: (deck: Deck, signal: AbortSignal) => Promise<number>;
+  };
   onClose: () => unknown;
   footer?: React.ReactNode;
 }
@@ -95,13 +104,17 @@ function DeckIconPicker({ value, color, onChange }: { value: string; color: stri
 
 
 export function DeckSettingsScreen({ section, onSelectSection, deck, decks, learningProfiles, onSaveSettings, onApplyLearningProfile, onSaveLearningProfiles, onDraftStateChange, onRequestContextAction, onCreateSubdeck, onDeleteDeck, onSelectDeck, onOpenGlobalSettings, offlineDeck = null, bodyCache = null, onDownloadDeck, onRemoveDeckDownload, variantGeneration, onClose, footer }: DeckSettingsScreenProps) {
-  const { running: variantGenerationRunning = false, cardsWithoutVariant = null } = variantGeneration ?? {};
+  const { running: variantGenerationRunning = false, cardsWithoutVariant = null, dueSupply = null, countOlder } = variantGeneration ?? {};
+  const dueWithoutVariantCount = dueSupply?.missing.length ?? 0;
+  const dueWithoutVariantText = `${dueSupply?.partial ? "mind. " : ""}${dueWithoutVariantCount.toLocaleString("de-DE")}`;
   const initialDraft = deck ? createDeckSettingsDraft(deck) : null;
   const [baseline, setBaseline] = React.useState<DeckSettingsDraft | null>(initialDraft);
   const [draft, setDraft] = React.useState<DeckSettingsDraft | null>(initialDraft);
   const draftDeckIdRef = React.useRef(deck?.id ?? null);
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
   const [refreshDialogOpen, setRefreshDialogOpen] = React.useState(false);
+  /** Null while counting. */
+  const [olderVariants, setOlderVariants] = React.useState<number | "failed" | null>(null);
   const [deleting, setDeleting] = React.useState(false);
   const [feedback, setFeedback] = React.useState("");
   const [offlineBusy, setOfflineBusy] = React.useState(false);
@@ -128,6 +141,17 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
     draftDeckIdRef.current = deck.id;
     setFeedback("");
   }, [deck?.id, persistedDraftKey]);
+
+  React.useEffect(() => {
+    if (!refreshDialogOpen || !deck || !countOlder) return undefined;
+    const controller = new AbortController();
+    setOlderVariants(null);
+    countOlder(deck, controller.signal).then(
+      (count) => { if (!controller.signal.aborted) setOlderVariants(count); },
+      () => { if (!controller.signal.aborted) setOlderVariants("failed"); },
+    );
+    return () => controller.abort();
+  }, [countOlder, deck?.id, refreshDialogOpen]);
 
   React.useEffect(() => {
     if (deck) document.getElementById(areaHeadingIds[area])?.focus();
@@ -295,7 +319,8 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       {area === "stapel" ? (
         <section id="deck-identity" className="core-settings-section" aria-labelledby="deck-identity-heading">
           <h2 id="deck-identity-heading" tabIndex={-1} className="core-heading-2 text-core-text outline-none">Stapel</h2>
-          <div className="core-settings-list" data-testid="deck-settings-primary-controls">
+          <div data-testid="deck-settings-primary-controls">
+          <div className="core-settings-list">
             <div className="core-settings-row">
               <div className="core-settings-row-text">
                 <label htmlFor="deck-settings-name" className="core-settings-row-title">Name</label>
@@ -306,40 +331,60 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Icon</span>
+              <span className="core-settings-row-title">Icon und Farbe</span>
               <div className="core-settings-row-control">
                 <DeckIconPicker value={shownAppearance.iconKey} color={shownAppearance.iconColor} onChange={(iconKey) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconKey }) } : current)} />
-              </div>
-            </div>
-            <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Farbe</span>
-              <div className="core-settings-row-control">
                 <ColorPicker value={shownAppearance.iconColor} ariaLabel="Farbe auswählen" onValueCommit={(iconColor) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconColor }) } : current)} />
               </div>
             </div>
+          </div>
+          <div className="core-settings-group">
+          <h3 className="core-heading-3 text-core-text">Varianten</h3>
+          <div className="core-settings-list">
             <div className="core-settings-row" data-layout="inline">
               <div className="core-settings-row-heading">
-                <span className="core-settings-row-title">Automatische Umformulierungen</span>
-                <InfoHint label="KI-Verarbeitung">Für gefestigte Karten erhält die KI den bereinigten Kartentext ohne Medien. Der Anbieter darf ihn weder speichern noch zum Training nutzen. Umformulierungen erscheinen frühestens 72 Stunden nach der letzten Antwort.</InfoHint>
+                <span className="core-settings-row-title">CoRe</span>
+                <CoreVariantHint />
               </div>
               <div className="core-settings-row-control">
                 <CoreModeControl value={activeDraft.learning.coreMode} onChange={(coreMode) => changeLearningDraft({ ...activeDraft.learning, coreMode })} />
               </div>
             </div>
-            {variantGeneration && createDefaultDeckSettings(deck.deckSettings).coreMode === "on" ? (
-              <div className="core-settings-row" data-testid="deck-settings-variant-generation">
-                <div className="core-settings-row-heading">
-                  <span className="core-settings-row-title">Kartenvarianten</span>
-                  {variantGenerationRunning ? <CoreTag tone="info" data-testid="deck-settings-variant-count">Läuft</CoreTag>
-                    : cardsWithoutVariant === null ? null
-                      : <CoreTag tone="neutral" data-testid="deck-settings-variant-count">{`${cardsWithoutVariant.toLocaleString("de-DE")} ohne Variante`}</CoreTag>}
-                </div>
+            {activeDraft.learning.coreMode === "on" ? (
+              <div className="core-settings-row" data-layout="inline">
+                <span className="core-settings-row-title">Haltbarkeit für Varianten</span>
                 <div className="core-settings-row-control">
-                  {cardsWithoutVariant === 0 ? null : <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck, "missing")}>Fehlende generieren</ActionButton>}
-                  <ActionButton type="button" variant="secondary" icon={RefreshCw} disabled={variantGenerationRunning} onClick={() => setRefreshDialogOpen(true)}>Neu generieren</ActionButton>
+                  <CrossLinkButton onSelect={() => onSelectSection("scheduler")}>{`Ab ${activeDraft.learning.variantThresholdDays} Tagen`}</CrossLinkButton>
                 </div>
               </div>
             ) : null}
+            {variantGeneration && activeDraft.learning.coreMode === "on" && createDefaultDeckSettings(deck.deckSettings).coreMode === "on" ? (
+              <>
+                <div className="core-settings-row" data-testid="deck-settings-variant-generation">
+                  <div className="core-settings-row-text">
+                    <span className="core-settings-row-title">Fehlende Varianten</span>
+                    {variantGenerationRunning || cardsWithoutVariant !== null || dueWithoutVariantCount ? <span className="core-settings-row-hint" data-testid="deck-settings-variant-count">{variantGenerationRunning ? "Werden gerade vorbereitet"
+                      : cardsWithoutVariant === null ? `${dueWithoutVariantText} heute fällig`
+                      : !cardsWithoutVariant ? "Keine" : `${cardsWithoutVariant.toLocaleString("de-DE")} ${cardsWithoutVariant === 1 ? "Karte" : "Karten"}${dueWithoutVariantCount ? `, ${dueWithoutVariantText} davon heute fällig` : ""}`}</span> : null}
+                  </div>
+                  <div className="core-settings-row-control">
+                    {dueWithoutVariantCount ? <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck, { cardIds: dueSupply!.missing })}>Heutige vorbereiten</ActionButton> : null}
+                    {cardsWithoutVariant === 0 ? null : <ActionButton type="button" variant="secondary" icon={dueWithoutVariantCount ? undefined : Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck)}>Alle vorbereiten</ActionButton>}
+                  </div>
+                </div>
+                <div className="core-settings-row" data-layout="inline">
+                  <span className="core-settings-row-title">Ältere Varianten</span>
+                  <div className="core-settings-row-control">
+                    <ActionButton type="button" variant="secondary" icon={RefreshCw} disabled={variantGenerationRunning} onClick={() => setRefreshDialogOpen(true)}>Ersetzen</ActionButton>
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </div>
+          </div>
+          <div className="core-settings-group">
+          <h3 className="core-heading-3 text-core-text">Verwaltung</h3>
+          <div className="core-settings-list">
             {onDownloadDeck && onRemoveDeckDownload ? (
               <div className="core-settings-row">
                 <div className="core-settings-row-heading">
@@ -352,7 +397,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
                       {offlineDeck.state === "outdated" || offlineDeck.state === "error" ? <ActionButton type="button" variant="primary" icon={Download} disabled={offlineBusy} onClick={() => void updateOfflineDownload(false)}>{offlineDeck.state === "error" ? "Download fortsetzen" : "Aktualisieren"}</ActionButton> : null}
                       <ActionButton type="button" variant="secondary" icon={Trash2} disabled={offlineBusy || offlineDeck.state === "downloading"} onClick={() => void updateOfflineDownload(true)}>Offline-Daten entfernen</ActionButton>
                     </>
-                  ) : <ActionButton type="button" variant="primary" icon={Download} disabled={offlineBusy} onClick={() => void updateOfflineDownload(false)}>Offline verfügbar machen</ActionButton>}
+                  ) : <ActionButton type="button" variant="secondary" icon={Download} disabled={offlineBusy} onClick={() => void updateOfflineDownload(false)}>Offline verfügbar machen</ActionButton>}
                 </div>
               </div>
             ) : null}
@@ -369,6 +414,8 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
               </div>
             </div>
           </div>
+          </div>
+          </div>
         </section>
       ) : (
         <LearningSettingsPanel key={deck.id} section={area === "tagesrunde" ? "daily" : "scheduler"} draft={activeDraft.learning} profiles={learningProfiles} defaultProfileName={deck.name} onProfilesChange={onSaveLearningProfiles} onDraftChange={changeLearningDraft} onApplyProfile={applyLearningProfile} />
@@ -378,16 +425,19 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       <DeckDeleteDialog open={deleteDialogOpen} deckName={deck.name} descendantCount={deckRow?.descendantCount ?? 0} totalCards={deckRow?.summary.totalCards ?? 0} deleting={deleting} onCancel={() => setDeleteDialogOpen(false)} onConfirm={() => void confirmDelete()} />
       <ActionDialog
         open={refreshDialogOpen}
-        title="Varianten neu generieren?"
-        description="Vorhandene, nicht selbst bearbeitete Varianten werden gelöscht."
-        confirmLabel="Neu generieren"
-        cancelLabel="Abbrechen"
+        title="Ältere Varianten ersetzen?"
+        description={olderVariants === null ? "Ältere Varianten werden gezählt …"
+          : olderVariants === "failed" ? "Die Varianten konnten nicht gezählt werden. Bitte versuche es erneut."
+            : olderVariants === 0 ? "Alle Varianten sind aktuell. Es gibt nichts zu ersetzen."
+              : `${olderVariants === 1 ? "1 neue Variante wird" : `${olderVariants.toLocaleString("de-DE")} neue Varianten werden`} generiert. Die bisherige bleibt bei jeder Karte aktiv, bis ihre neue gespeichert ist. Selbst bearbeitete Varianten bleiben erhalten.`}
+        confirmLabel="Ersetzen"
+        cancelLabel={olderVariants === 0 || olderVariants === "failed" ? "Schließen" : "Abbrechen"}
         actionIcons={{ confirm: RefreshCw }}
         onCancel={() => setRefreshDialogOpen(false)}
-        onConfirm={() => {
+        onConfirm={typeof olderVariants === "number" && olderVariants > 0 ? () => {
           setRefreshDialogOpen(false);
-          variantGeneration?.start(deck, "refresh");
-        }}
+          variantGeneration?.start(deck, { mode: "refresh" });
+        } : undefined}
       />
     </SettingsDialogFrame>
   );

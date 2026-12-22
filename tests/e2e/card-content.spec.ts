@@ -37,9 +37,9 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
   await openSettingsArea(deckSettingsDialog(page), "tagesrunde");
   await page.getByTestId("learning-settings-new-cards").fill("0");
   await page.getByTestId("learning-settings-max-reviews").fill("1");
-  // The fixture card lasts about 18 days, below the default threshold of 21.
+  // The fixture card lasts about 18 days.
   await openSettingsArea(deckSettingsDialog(page), "scheduler");
-  await page.getByRole("group", { name: "Varianten ab Haltbarkeit" }).getByRole("button", { name: "Früher", exact: true }).click();
+  await page.getByRole("group", { name: "Haltbarkeit für Varianten" }).getByRole("button", { name: "7 Tage", exact: true }).click();
   await page.getByTestId("settings-save-bar").getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Für „Afrika“ gespeichert." })).toBeVisible();
   await deckSettingsDialog(page).getByRole("button", { name: "Stapeleinstellungen schließen" }).click();
@@ -67,6 +67,13 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
     ?.find((variant: { front: string }) => variant.front === "Welche Stadt ist der Regierungssitz von Côte d'Ivoire?")?.back).toBe("Yamoussoukro");
 
   await page.getByRole("button", { name: "Detailansicht schließen" }).click();
+  await mainMenu(page).getByRole("button", { name: "Lernen" }).click();
+  await page.getByRole("button", { name: "Stapeloptionen für Welt-Hauptstädte / Afrika" }).click();
+  const variantsOnly = page.getByTestId(`deck-variants-button-${DECK_IDS.africa}`);
+  await expect(variantsOnly).toContainText("1 bereit");
+  await variantsOnly.click();
+  await expect(page.getByText("Nur Varianten", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Antwort anzeigen" })).toBeVisible();
   await page.goto(`/decks/${DECK_IDS.africa}/review?returnView=decks&returnDeck=${DECK_IDS.africa}`);
   await expect(page.getByRole("button", { name: "Antwort anzeigen" })).toBeVisible();
   expect(await findOriginLeakBeforeReveal(page)).toBeNull();
@@ -74,14 +81,14 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
   await expect(page.getByTestId("review-variant-badge")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Antwort anzeigen" }).click();
-  await expect(page.getByTestId("review-variant-badge")).toHaveText("Variante");
+  await expect(page.getByTestId("review-variant-badge")).toHaveText("Variante 1");
   await expect(page.frameLocator('iframe[title="Frage"]').getByText("Welche Stadt ist der Regierungssitz von Côte d'Ivoire?", { exact: true })).toBeVisible();
   await expect(page.frameLocator('iframe[title="Antwort"]').locator("body")).toContainText("Yamoussoukro");
-  const originalToggle = page.getByTestId("base-card-reference").getByRole("button", { name: "Originalkarte" });
-  await expect(originalToggle).toHaveAttribute("aria-expanded", "false");
-  await originalToggle.click();
-  await expect(originalToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByTestId("base-card-reference").frameLocator('iframe[title="Aufgedeckte Karte"]').locator("body")).toContainText("Was ist die Hauptstadt von Côte d'Ivoire?");
+  await expect(page.getByTestId("base-card-reference")).toHaveCount(0);
+  await page.getByTestId("review-answer-tools").locator("summary").click();
+  const original = page.getByTestId("base-card-reference");
+  await expect(original.frameLocator('iframe[title="Frage"]').locator("body")).toContainText("Was ist die Hauptstadt von Côte d'Ivoire?");
+  await expect(original.frameLocator('iframe[title="Antwort"]').locator("body")).toContainText("Yamoussoukro");
   await page.getByRole("button", { name: "Varianten verwalten" }).click();
   await expect(page.getByTestId("card-detail-dialog").getByRole("tab", { name: "Varianten", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("card-variant-tools")).toBeVisible();
@@ -296,20 +303,21 @@ test("[Vertrag: KI-Varianten je Kartenart, Zähler, Stapellauf und Anzeigen] Der
   await page.getByRole("button", { name: "Stapeloptionen für CoRe KI-Varianten", exact: true }).click();
   await page.locator('[data-testid^="deck-options-menu-"]').getByRole("button", { name: "Einstellungen" }).click();
   const dialog = deckSettingsDialog(page);
-  await expect(dialog.getByRole("switch", { name: "Automatische Umformulierungen" })).toBeChecked();
+  await expect(dialog.getByRole("switch", { name: "CoRe" })).toBeChecked();
 
-  await expect(dialog.getByTestId("deck-settings-variant-count")).toHaveText("18 ohne Variante");
-  await dialog.getByRole("button", { name: "Fehlende generieren" }).click();
+  await expect(dialog.getByTestId("deck-settings-variant-count")).toContainText("18 Karten");
+  await dialog.getByRole("button", { name: "Alle vorbereiten" }).click();
   const bar = page.getByTestId("variant-generation-bar");
-  await expect(bar.getByRole("status")).toHaveText("17 Varianten generiert, 1 nicht umformulierbar", { timeout: 60_000 });
+  await expect(bar.getByRole("status")).toHaveText("17 Varianten erstellt", { timeout: 60_000 });
+  await expect(bar).toContainText("1 bleibt beim Original");
   expect(new Set(requests.map((request) => request.kind))).toEqual(new Set(["basic", "type-in", "cloze", "choice"]));
   // The card reported as not rephrasable is refused and no longer waits for a variant.
-  await expect(dialog.getByTestId("deck-settings-variant-count")).toHaveText("0 ohne Variante");
-  await expect(dialog.getByRole("button", { name: "Fehlende generieren" })).toHaveCount(0);
+  await expect(dialog.getByTestId("deck-settings-variant-count")).toHaveText("Keine");
+  await expect(dialog.getByRole("button", { name: /vorbereiten/ })).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Stapeleinstellungen schließen" }).click();
-  await bar.getByRole("button", { name: "Anzeigen" }).click();
-  await expect(page).toHaveURL(/[?&]q=did%3A[^&]+-has%3Avariant/);
+  await bar.getByRole("button", { name: "1 prüfen" }).click();
+  await expect(page).toHaveURL(/[?&]q=did%3A[^&]+is%3Aunrephrasable/);
   await expect(page.locator("[data-card-row]")).toHaveCount(1);
   await expect(page.locator("[data-card-row]").first()).toContainText("Mona Lisa");
   // The mocked 422 of the card reported as not rephrasable is the browser's only resource error.

@@ -67,7 +67,7 @@ test("global learning settings combine account-wide planning and reusable deck d
   const scheduler = renderSettings("scheduler");
   assert.match(scheduler, /Gewünschte Erinnerungsrate/);
   assert.match(scheduler, /<span class="core-tag core-tag-neutral">Standard für neue Stapel<\/span>/);
-  assert.match(scheduler, /aria-label="Hinweis: Content Repetition"/);
+  assert.match(scheduler, /aria-label="Hinweis: CoRe"/);
   for (const html of [planning, focus, daily, scheduler]) {
     assert.doesNotMatch(html, /Login-E-Mail|Automatisch synchronisieren|Impressum/);
     assert.doesNotMatch(html, /Automatische Umformulierungen/);

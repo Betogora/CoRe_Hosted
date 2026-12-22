@@ -18,6 +18,7 @@ import { DEMO_GROUPS } from "./uiCatalogDemos.tsx";
 import { PREACT_COMPAT_ALIASES } from "../vite.config.ts";
 import { synchronizeBrainLogo } from "./generateMascots.tsx";
 import type { CatalogData } from "./uiCatalog.tsx";
+import { DEFAULT_VARIANT_THRESHOLD_DAYS } from "../src/deckSettings.ts";
 import { StatTile } from "../src/ui/coreUi.tsx";
 import { EXAMPLE_CHAINS, EXAMPLE_RETENTIONS, EXAMPLE_SITUATIONS, EXAMPLE_VARIANT_COUNT, EXAMPLE_VARIANT_THRESHOLDS, exampleRatingEffects, runExampleChain, type ExampleContact, type ExampleOutcome } from "../src/schedulerExampleChains.ts";
 import { REFERENCE_FILES, DOCUMENT_PAGES, DOC_PAGES, appendToSection, documentId, htmlPage, inlineScript, markdownAnchor, renderMarkdown } from "./docsSite.ts";
@@ -69,7 +70,6 @@ export function codeFootprintMarkup() {
 }
 
 const DEFAULT_RETENTION = 0.93;
-const DEFAULT_VARIANT_THRESHOLD = 21;
 const RATING_LABELS = { again: "Nochmal", hard: "Schwer", good: "Gut", easy: "Leicht" } as const;
 const PHASE_LABELS = { new: "Neu", learning: "Lernschritt", review: "Wiederholung", relearning: "Wiederlernen" } as const;
 const BAND_LABELS = { new: "Neu", learning: "Lernen", young: "Jung", mature: "Reif" } as const;
@@ -91,7 +91,7 @@ export function cardHistoryCards(): SpecsBlock[] {
     const contacts = runExampleChain(chain.ratings, DEFAULT_RETENTION);
     const mature = firstMature(contacts);
     const steps = contacts.map((contact, index) => {
-      const variant = variantAt(contact, DEFAULT_VARIANT_THRESHOLD);
+      const variant = variantAt(contact, DEFAULT_VARIANT_THRESHOLD_DAYS);
       const marks = [variant ? `<span class="docs-chain-mark" data-mark="variant">Variante ${variant}</span>` : "", index === mature ? '<span class="docs-chain-mark" data-mark="mature">wird reif</span>' : ""].join("");
       return `<li class="docs-chain-step" data-phase="${contact.phaseBefore}"><span class="core-caption">Tag ${decimal(contact.day)}</span><strong>${RATING_LABELS[contact.rating]}</strong><span class="core-caption">${PHASE_LABELS[contact.phaseBefore]}</span><span class="docs-chain-gap">→ ${gap(contact)}</span>${marks}</li>`;
     }).join("");
@@ -112,7 +112,7 @@ export function cardHistoryCards(): SpecsBlock[] {
   }).join("")}</tbody></table>`;
   return [
     { id: "specs--lernverlauf-bewertungen", title: "Was jede Bewertung bewirkt", html: `<p>Bei Zielerinnerung ${percent(DEFAULT_RETENTION)} und den Standardlernschritten 1 und 10 Minuten; „In der Wiederholung“ ist die Karte nach dreimal „Gut“.</p>${effects}${source}` },
-    { id: "specs--lernverlauf-zeitleisten", title: `Beispielketten als Zeitleiste (${percent(DEFAULT_RETENTION)})`, html: `<p>Jeder Punkt ist ein Kontakt: Tag, Bewertung und Phase davor, dann der Abstand bis zum nächsten Kontakt. Markiert sind der Kontakt, nach dem die Karte reif ist, und jeder Kontakt, der bei der Standardschwelle von ${DEFAULT_VARIANT_THRESHOLD} Tagen und ${EXAMPLE_VARIANT_COUNT} aktiven Varianten eine Variante abfragt.</p>${legend}${timelines}${source}` },
+    { id: "specs--lernverlauf-zeitleisten", title: `Beispielketten als Zeitleiste (${percent(DEFAULT_RETENTION)})`, html: `<p>Jeder Punkt ist ein Kontakt: Tag, Bewertung und Phase davor, dann der Abstand bis zum nächsten Kontakt. Markiert sind der Kontakt, nach dem die Karte reif ist, und jeder Kontakt, der bei der Standardschwelle von ${DEFAULT_VARIANT_THRESHOLD_DAYS} Tagen und ${EXAMPLE_VARIANT_COUNT} aktiven Varianten eine Variante abfragt.</p>${legend}${timelines}${source}` },
     { id: "specs--lernverlauf-zielerinnerung", title: "Einfluss der Zielerinnerung", html: `<p>Kette „${steady.name}“: Die Haltbarkeit folgt dem Gedächtnis, nicht der Zielerinnerung; eine höhere Zielerinnerung verkürzt nur die Abstände und verschiebt damit die Tage.</p>${retentions}${source}` },
     { id: "specs--lernverlauf-varianten", title: `Wann Varianten erscheinen (${percent(DEFAULT_RETENTION)})`, html: `<p>Welche Variante welcher Kontakt abfragt, je Stapelschwelle und mit ${EXAMPLE_VARIANT_COUNT} aktiven Varianten. Nach der Freigabe kommen nur noch Varianten: „Gut“ und „Leicht“ führen zur nächsten, „Schwer“ wiederholt sie, „Nochmal“ geht eine zurück. Bis die Freigabe wieder offen ist, kommt die Karte selbst; nach der letzten Variante die am längsten nicht gesehene.</p>${variants}${source}` },
   ];

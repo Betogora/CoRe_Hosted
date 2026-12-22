@@ -66,6 +66,7 @@ export function DecksScreen({
   quiz,
   onStartDeck,
   onPracticeDeck,
+  deckVariants,
   contentDeckId = null,
   contentTab: requestedContentTab = "children", cardQuery = "",
   onOpenDeckContent,
@@ -86,15 +87,13 @@ export function DecksScreen({
   onSetCardStudyState,
   onDuplicateNote,
   onGenerateVariant,
-  onGenerateCardVariants,
+  selectionVariants,
   onRunCardBatch,
   onPrepareTextReplace,
   onStudyHits,
   onLoadPracticeCards,
   onListSurplusDuplicateIds,
   onListHitCardIds,
-  variantGenerationRunning = false,
-  onUpdateVariant,
   onMoveDeck, onDeleteDeck,
   onOpenLearn,
   onOpenCardSettings,
@@ -348,16 +347,7 @@ export function DecksScreen({
   const canStudyHits = Boolean(onStudyHits && onLoadPracticeCards && onListHitCardIds);
   const loadHitStudyIds = useStableCallback(() => selection.idsForStudy(hitStudy === "selection"));
 
-  async function generateSelectionVariants() {
-    if (!onGenerateCardVariants) return;
-    const ids = await selection.resolveSelectedIds();
-    const selected = new Set(ids);
-    const firstRow = [...hitList.rowsByIndex.values()].find((row) => selected.has(row.id));
-    const deckId = firstRow?.entry.deckId ?? contentDeckId ?? selectedDeckId;
-    if (!deckId || !ids.length) return;
-    onGenerateCardVariants(deckId, ids);
-    selection.clear();
-  }
+  const countSelectionVariants = useStableCallback(async (signal: AbortSignal) => selectionVariants!.count(await selection.resolveSelectedIds(), signal));
 
   async function savePendingDetailDraft() {
     const guard = cardDraftGuardRef.current;
@@ -476,7 +466,6 @@ export function DecksScreen({
           onDuplicateNote={() => onDuplicateNote(selectedGraph)}
           onDeleteNote={requestCardDelete}
           onGenerateVariant={(cardId) => onGenerateVariant(selectedDeck.id, cardId)}
-          onUpdateVariant={onUpdateVariant}
           onSelectCard={selectFromEditor}
           onCardMoved={handleCardMoved}
           onOpenDeckSettings={onOpenDeckSettings}
@@ -535,7 +524,7 @@ export function DecksScreen({
   const content = contentDeckId && contentTab === "children" ? (
     contentRow && contentLibrary ? contentRow.hasChildren ? <DeckSubstacksPanel key={contentRow.id} rows={contentLibrary.rows} current={contentRow}
       onOpenDeck={(id) => onOpenDeckContent(id, "children")}
-      onStudy={onStartDeck} onPractice={onPracticeDeck} onOpenSettings={onOpenDeckSettings} onSetCoreMode={onSetDeckCoreMode} onMoveDeck={onMoveDeck} onDeleteDeck={onDeleteDeck} />
+      onStudy={onStartDeck} onPractice={onPracticeDeck} variants={deckVariants} onOpenSettings={onOpenDeckSettings} onSetCoreMode={onSetDeckCoreMode} onMoveDeck={onMoveDeck} onDeleteDeck={onDeleteDeck} />
       : <DeckContentPlaceholder label="Unterstapel" icon={Layers} title="Keine Unterstapel" testId="deck-content-substacks"
         action={<ActionButton variant="primary" icon={Play} disabled={!hasStudyCards} onClick={() => onStartDeck(contentRow.deck)}>Karten lernen</ActionButton>} />
       : <EmptyState icon={Layers} title="Stapel nicht gefunden oder nicht verfügbar." />
@@ -638,7 +627,7 @@ export function DecksScreen({
             dayStartHour={dayStartHour}
             timeZone={timeZone}
             disabled={runningBatch || selection.count === 0}
-            onGenerateVariants={onGenerateCardVariants && !variantGenerationRunning ? () => void generateSelectionVariants() : undefined}
+            variants={selectionVariants ? { count: countSelectionVariants, onGenerate: (candidates) => { selectionVariants.start(candidates); selection.clear(); } } : undefined}
             onStudy={canStudyHits ? () => setHitStudy("selection") : undefined}
             onPrepareReplace={onPrepareTextReplace ? prepareSelectionReplace : undefined}
             onRun={runSelectionAction}

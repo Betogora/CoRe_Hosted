@@ -11,9 +11,9 @@ Neu | noch nie beantwortet
 -> erste Antwort
 Lernen | Lernschritte nach 1 und 10 Minuten
 -> letzter Schritt „Gut“ oder jederzeit „Leicht“
-Wiederholung, jung | Abstände in Tagen nach dem Gedächtnismodell
+Wiederholung, jung | Abstände in Tagen nach dem Gedächtnismodell; ab der Stapelschwelle können Varianten erscheinen
 -> Haltbarkeit ab 21 Tagen
-[erfolg] Wiederholung, reif | ab der Stapelschwelle können Varianten erscheinen
+[erfolg] Wiederholung, reif | die Erinnerung hält mindestens drei Wochen
 Pfeil: „Nochmal“ in der Wiederholung zählt als Fehler
 Folge: Nach einem Fehler
 [gefahr] Wiederlernen | Schritt nach 10 Minuten, die Haltbarkeit bricht ein
@@ -126,7 +126,7 @@ Letzte Bewertung | war nicht „Nochmal“
 -> und
 Haltbarkeit | erreicht die Schwelle des Stapels
 -> und
-Abstand | seit der letzten Antwort mindestens drei Tage
+Abstand | seit der letzten Antwort mindestens drei Tage, ohne bekannten Zeitpunkt seit Fälligkeit minus Intervall
 -> dann
 [primär] Kette | die nächste Variante nach der erreichten Stufe
 Pfeil: sonst
@@ -134,10 +134,10 @@ Gruppe:
 Originalkarte | wird selbst abgefragt; die Kette wartet
 ```
 
-- Die Schwelle `Varianten ab Haltbarkeit` beträgt je Stapel 7, 21 (Standard) oder 60 Tage. Der Mindestabstand schützt vor kurzen Abständen nach `Schwer`, beim Vorziehen und in Prüfungssitzungen.
+- Die Schwelle `Haltbarkeit für Varianten` beträgt je Stapel 7 (Standard), 21 oder 60 Tage. Die Zielerinnerung ändert sie nicht, sondern nur, wann eine Karte sie erreicht; die Einstellung nennt dafür einen berechneten Beispieltag. Der Mindestabstand schützt vor kurzen Abständen nach `Schwer`, beim Vorziehen und in Prüfungssitzungen.
 - Die Kette besteht aus den aktiven Varianten, die ältesten zuerst, höchstens so viele, wie der Stapel je Karte erlaubt (1 bis 3). Der Lernstand merkt sich die erreichte Stufe; Stufe 0 ist die Karte selbst.
 - Nach einer Variante führen `Gut` und `Leicht` zur nächsten Stufe, `Schwer` wiederholt die Variante, `Nochmal` geht eine Stufe zurück. Antworten auf die Karte selbst ändern die Stufe nicht.
-- Nach der letzten Variante kommt die, deren Formulierung am längsten nicht gesehen wurde.
+- Nach der letzten Variante kommt die, deren Formulierung am längsten nicht gesehen wurde; `Schwer` wiederholt auch dann die eben gefragte.
 - Eine Antwort auf eine Variante wirkt auf den Lernstand der Karte wie eine Antwort auf die Karte selbst. Nach `Nochmal` bricht die Haltbarkeit ein; Varianten kommen erst wieder, wenn die Freigabe erneut offen ist.
 - Die Stufe wird mit jeder Antwort gespeichert und synchronisiert; das Zurücknehmen einer Antwort stellt sie wieder her.
 
@@ -151,9 +151,9 @@ Originalkarte | wird selbst abgefragt; die Kette wartet
 
 ### Varianten verwalten
 
-- Jede Variante ist `aktiv`, `ausgeschlossen`, `gemeldet` (inhaltlich falsch oder unklar formuliert) oder `veraltet`. Die Verwaltung markiert die Variante, die als Nächstes kommt.
+- Jede Variante ist `aktiv`, `ausgeschlossen`, `gemeldet` (inhaltlich falsch oder unklar formuliert) oder `veraltet`. Die Verwaltung nennt, was bei der nächsten Abfrage kommt: die Variante oder das Original samt Grund.
 - Ändert sich Frage oder Antwort der Karte, werden ihre aktiven Varianten `veraltet` und nicht mehr abgefragt.
-- Varianten lassen sich bearbeiten, ausschließen, wieder aufnehmen, neu erzeugen und löschen. Eine bearbeitete Variante gilt als eigene und wird von einer Neuerzeugung für den Stapel nicht ersetzt.
+- Varianten lassen sich bearbeiten, ausschließen, wieder aufnehmen, ersetzen und löschen. Eine aktive Variante lässt sich auch bei erreichter Höchstzahl ersetzen, eine inaktive nur mit freiem Platz; die bisherige Variante bleibt, bis die neue gespeichert ist. Eine bearbeitete Variante gilt als eigene und wird von einer Neuerzeugung für den Stapel nicht ersetzt.
 - Ausgeschlossene und gemeldete Varianten lassen sich wieder aufnehmen, solange die Höchstzahl aktiver Varianten nicht erreicht ist; veraltete nicht.
 - Löschen entfernt die Variante auf allen Geräten; Karte und Lernstand bleiben.
 
@@ -162,4 +162,6 @@ Originalkarte | wird selbst abgefragt; die Kette wartet
 - Der CoRe-Modus ist je Stapel `An` oder `Aus`.
 - Standard ist `An`; ein ausgeschalteter Stapel bleibt aus. Einschalten wirkt sofort; die Information zur KI-Verarbeitung bleibt am Schalter erreichbar.
 - CoRe-Modus, Schwelle und Zahl aktiver Varianten gehören nicht zu Lernprofilen und bleiben bei einem Profilwechsel unverändert.
-- **Bewusst nicht:** ein eigener Lernmodus nur mit oder nur ohne Varianten.
+- **Nur Varianten:** Für einen Stapelbaum mit eingeschaltetem CoRe-Modus lassen sich die fälligen Karten lernen, die jetzt eine Variante abfragen, die am längsten fälligen zuerst. Die Freigabe gilt unverändert, die Antworten zählen wie in der Tagesrunde. Eine vergessene Karte verlässt die Sitzung, weil ihr Original folgt.
+- Fehlen dafür Varianten, nennt CoRe die Zahl der fälligen Karten, die sie bräuchten, und bereitet sie auf Wunsch vor.
+- **Bewusst nicht:** eine eigene Betriebsart je Stapel nur mit Varianten; `Nur Varianten` ist eine einzelne Sitzung.

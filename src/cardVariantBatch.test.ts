@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AI_CARD_VARIANT_PROMPT_VERSIONS, AiCardVariantContractError } from "./aiCardVariantContract.ts";
-import { deckTreeQuery, runCardVariantBatch, summarizeCardVariantBatch, type CardVariantBatchProgress } from "./cardVariantBatch.ts";
+import { deckTreeQuery, runCardVariantBatch, selectVariantCandidates, summarizeCardVariantBatch, type CardVariantBatchProgress } from "./cardVariantBatch.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, createManualNoteContent, createNote } from "./coreModel.ts";
 import type { Card, Note } from "./coreTypes.ts";
 import type { CardCatalogEntry } from "./workspaceReplica.ts";
@@ -56,23 +56,26 @@ test("batch generates the first cards without an active variant in deck order an
   const result = await runCardVariantBatch({ source, settingsFor: () => coreOn, generate: async (id) => { generated.push(id); }, onProgress: (p) => progress.push(p) });
 
   assert.deepEqual(generated, ["card-1", "card-4", "card-5"]);
-  assert.deepEqual(opened, [["card-1", "card-2"], ["card-4", "card-5"]], "only cards without an active variant are loaded");
+  assert.deepEqual(opened.slice(0, 2), [["card-1", "card-2"], ["card-4", "card-5"]], "only cards without an active variant are loaded");
   assert.equal(result.created, 3);
-  assert.equal(result.hasMore, false);
   assert.equal(result.stopped, null);
   assert.deepEqual(progress.at(0), { phase: "selecting" });
-  assert.deepEqual(progress.at(-1), { phase: "generating", done: 3, total: 3 });
+  assert.deepEqual(progress.at(-1), { phase: "generating", done: 3, created: 3, total: 3 });
 });
 
-test("batch stops selecting at the request limit and reports remaining cards", async () => {
-  const { source, opened } = deck([1, 2, 3, 4, 5, 6, 7].map(basic), 3);
-  const generated: string[] = [];
+test("batch covers every selected card, however many", async () => {
+  const { source } = deck(Array.from({ length: 64 }, (_, index) => basic(index)), 50);
+  let calls = 0;
+  const result = await runCardVariantBatch({ source, settingsFor: () => coreOn, generate: async () => { calls += 1; } });
+  assert.equal(calls, 64);
+  assert.equal(result.created, 64);
+});
 
-  const result = await runCardVariantBatch({ source, settingsFor: () => coreOn, generate: async (id) => { generated.push(id); }, limit: 2 });
-
-  assert.deepEqual(generated, ["card-1", "card-2"]);
-  assert.equal(opened.length, 1, "no further page is loaded once the limit is reached");
-  assert.equal(result.hasMore, true);
+test("counting names the cards a run would generate for and those already covered, also when the catalog lags behind", async () => {
+  const lagging = basic(3);
+  lagging.card = addCardVariant(lagging.card, { front: "Neu gefragt", back: "Antwort 3" });
+  const { source } = deck([basic(1), basic(2), lagging, imageOnly(4)], 3, { "card-2": { hasActiveVariants: true } });
+  assert.deepEqual(await selectVariantCandidates({ source, settingsFor: () => coreOn }), { cardIds: ["card-1"], deckId: "deck-1", covered: 2 });
 });
 
 test("batch keeps going after a single failed card but stops at errors every card would hit", async () => {
@@ -86,8 +89,9 @@ test("batch keeps going after a single failed card but stops at errors every car
     },
   });
   assert.equal(single.created, 1);
-  assert.equal(single.failed, 1);
-  assert.equal(single.notRephrasable, 1);
+  assert.deepEqual(single.failed, ["card-2"]);
+  assert.deepEqual(single.notRephrasable, ["card-3"]);
+  assert.deepEqual(single.refusedDeckIds, ["deck-1"]);
   assert.equal(single.stopped, null);
 
   let calls = 0;
@@ -98,7 +102,7 @@ test("batch keeps going after a single failed card but stops at errors every car
   });
   assert.equal(calls, 1);
   assert.deepEqual(budget.stopped, { reason: "error", message: "KI-Kontingent aufgebraucht" });
-  assert.equal(budget.hasMore, true);
+  assert.deepEqual(budget.open, ["card-1", "card-2", "card-3"]);
 });
 
 test("cancelling keeps the variants created so far and leaves the rest for the next action", async () => {
@@ -114,7 +118,25 @@ test("cancelling keeps the variants created so far and leaves the rest for the n
   assert.deepEqual(generated, ["card-1"]);
   assert.equal(result.created, 1);
   assert.deepEqual(result.stopped, { reason: "cancelled" });
-  assert.equal(result.hasMore, true);
+  assert.deepEqual(result.open, ["card-2", "card-3"]);
+});
+
+test("a run leaves out cards that were settled or whose deck was switched off while it ran", async () => {
+  const bodies = [1, 2, 3].map(basic);
+  let coreMode: "on" | "off" = "on";
+  const generated: string[] = [];
+  const result = await runCardVariantBatch({
+    source: deck(bodies).source,
+    settingsFor: () => ({ ...coreOn, coreMode }),
+    generate: async (id) => {
+      generated.push(id);
+      if (id === "card-1") bodies[1].card = Object.assign(bodies[1].card, addCardVariant(bodies[1].card, { front: "Neu gefragt", back: "Antwort 2" }));
+      if (id === "card-3") coreMode = "off";
+    },
+  });
+  assert.deepEqual(generated, ["card-1", "card-3"]);
+  assert.equal(result.created, 2);
+  assert.deepEqual(result.failed, []);
 });
 
 test("a card whose loaded body already has a variant is skipped even when the catalog lags behind", async () => {
@@ -126,20 +148,20 @@ test("a card whose loaded body already has a variant is skipped even when the ca
   assert.equal(result.created, 1);
 });
 
-test("refused cards neither fill the limit nor block the next cards; only refreshing retries a refusal of an older prompt version", async () => {
+test("refused cards do not block the next cards; only refreshing retries a refusal of an older prompt version", async () => {
   const refusal = (promptVersion: string) => ({ state: "not_rephrasable" as const, failures: 0, promptVersion, contentRevision: 1, updatedAt: "2026-11-21T10:00:00.000Z" });
   const bodies = [1, 2, 3, 4, 5].map(basic);
   bodies[0].card = { ...bodies[0].card, variantRefusal: refusal(AI_CARD_VARIANT_PROMPT_VERSIONS.basic) };
   bodies[1].card = { ...bodies[1].card, variantRefusal: { ...refusal(AI_CARD_VARIANT_PROMPT_VERSIONS.basic), state: "failing", failures: 3 } };
   bodies[2].card = { ...bodies[2].card, variantRefusal: refusal("card-variant-v0") };
-  const run = (options: { mode?: "missing" | "refresh"; retryRefused?: boolean; limit?: number }) => {
+  const run = (options: { mode?: "missing" | "refresh"; retryRefused?: boolean }) => {
     const generated: string[] = [];
     const refused = { variantRefused: true };
     const source = deck(bodies, 2, { "card-1": refused, "card-2": refused, "card-3": refused }).source;
     return runCardVariantBatch({ source, settingsFor: () => coreOn, generate: async (id) => { generated.push(id); }, ...options }).then((result) => ({ generated, result }));
   };
 
-  const missing = await run({ limit: 2 });
+  const missing = await run({});
   assert.deepEqual(missing.generated, ["card-4", "card-5"]);
   assert.deepEqual((await run({ mode: "refresh" })).generated, ["card-3"], "die Neuerzeugung versucht nur Sperren einer älteren Fassung erneut");
   assert.deepEqual((await run({ retryRefused: true })).generated, ["card-1", "card-2", "card-3", "card-4", "card-5"], "eine eigene Auswahl versucht auch gesperrte Karten");
@@ -153,14 +175,13 @@ test("a deck with CoRe switched off creates nothing", async () => {
 });
 
 test("summary sends clean results to a toast and keeps failures and stops in the bar", () => {
-  const base = { created: 3, failed: 0, notRephrasable: 0, stopped: null, hasMore: false };
-  assert.deepEqual(summarizeCardVariantBatch(base), { kind: "toast", message: "3 Varianten generiert." });
-  assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 50, hasMore: true }), { kind: "toast", message: "50 Varianten generiert. Für weitere Karten erneut starten." });
-  assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 0 }), { kind: "toast", message: "Keine Karte ohne Variante gefunden." });
-  assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 1, stopped: { reason: "cancelled" } }), { kind: "toast", message: "Abgebrochen. 1 Variante generiert." });
-  assert.deepEqual(summarizeCardVariantBatch({ ...base, failed: 1 }), { kind: "bar", message: "3 Varianten generiert, 1 fehlgeschlagen" });
-  assert.deepEqual(summarizeCardVariantBatch({ ...base, notRephrasable: 2, failed: 1 }), { kind: "bar", message: "3 Varianten generiert, 2 nicht umformulierbar, 1 fehlgeschlagen" });
-  assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 2, stopped: { reason: "error", message: "Varianten können gerade nicht generiert werden." } }), { kind: "bar", message: "Gestoppt nach 2 Varianten: Varianten können gerade nicht generiert werden." });
+  const base = { created: 3, failed: [], notRephrasable: [], refusedDeckIds: [], open: [], stopped: null };
+  assert.deepEqual(summarizeCardVariantBatch(base), { kind: "toast", title: "3 Varianten erstellt.", detail: "" });
+  assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 0 }), { kind: "toast", title: "Keine Karte ohne Variante gefunden.", detail: "" });
+  assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 1, open: ["a"], stopped: { reason: "cancelled" } }), { kind: "toast", title: "Gestoppt. 1 Variante bleibt gespeichert.", detail: "1 offen" });
+  assert.deepEqual(summarizeCardVariantBatch({ ...base, notRephrasable: ["a", "b"], failed: ["c"] }), { kind: "bar", title: "3 Varianten erstellt", detail: "2 bleiben beim Original, 1 fehlgeschlagen" });
+  assert.equal(summarizeCardVariantBatch({ ...base, notRephrasable: ["a"] }, "refresh").detail, "1 bleibt unverändert");
+  assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 2, open: ["a", "b"], stopped: { reason: "error", message: "Keine Verbindung" } }), { kind: "bar", title: "Keine Verbindung: 2 Varianten erstellt", detail: "2 offen" });
 });
 
 test("refresh replaces only variants from an older prompt version and ignores the deck maximum", async () => {
@@ -181,7 +202,7 @@ test("refresh replaces only variants from an older prompt version and ignores th
   });
 
   assert.deepEqual(generated, ["card-1"], "eine bearbeitete Variante gilt nie als veraltet");
-  assert.deepEqual(summarizeCardVariantBatch(result, "refresh"), { kind: "toast", message: "1 Variante neu generiert." });
+  assert.deepEqual(summarizeCardVariantBatch(result, "refresh"), { kind: "toast", title: "1 Variante ersetzt.", detail: "" });
 });
 
 test("a new prompt version of one card kind leaves the variants of the other kinds alone", async () => {

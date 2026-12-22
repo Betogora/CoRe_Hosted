@@ -4,12 +4,14 @@ import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { LearnScreen } from "./LearnScreen.tsx";
 import { useDeckDeletion } from "./useDeckDeletion.ts";
 import { useDeckPractice } from "./useDeckPractice.tsx";
+import { useDeckVariants } from "./useDeckVariants.ts";
 
 export function LearnScreenWiring() {
   const { navigation, settings, clock, studyStart, deckCommands, requestDeckCoreMode } = useAppServices();
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const { focusedDeckId, deckCreationParentId, navigateToView, navigateToViewNow } = navigation;
   const deckPractice = useDeckPractice();
+  const deckVariants = useDeckVariants();
   const deleteDeck = useDeckDeletion();
   if (!state) return null;
 
@@ -33,6 +35,7 @@ export function LearnScreenWiring() {
         timeZone={clock.learningTimeZone}
         onStartDeck={studyStart.startDeck}
         onPracticeDeck={deckPractice.practiceDeck}
+        deckVariants={deckVariants}
         onCreateDeck={createDeck}
         focusedDeckId={focusedDeckId}
         initialParentDeckId={deckCreationParentId}
