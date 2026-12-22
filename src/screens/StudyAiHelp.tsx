@@ -5,7 +5,6 @@ import { MAX_AI_CARD_HELP_HISTORY, MAX_AI_CARD_HELP_QUESTION_CHARS, type AiCardH
 import { ActionButton, CloseButton } from "../ui/actionUi.tsx";
 import { BrainMascot } from "../ui/BrainMascot.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
-import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { useModalDialog } from "../ui/useModalDialog.ts";
 
 const SUBJECTS = {
@@ -128,14 +127,13 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
   return (
     <>
       {entry === "floating" ? (
-        <CoreTooltip label="KI-Hilfe">
-          <button type="button" className="core-action-primary core-study-ai-entry" aria-label="KI-Hilfe" aria-haspopup="dialog" aria-expanded={open} onClick={() => onOpenChange(true)}>
-            <MessageCircleQuestion aria-hidden="true" />
-          </button>
-        </CoreTooltip>
+        <button type="button" className="core-action-primary core-study-ai-entry" aria-haspopup="dialog" aria-expanded={open} onClick={() => onOpenChange(true)}>
+          <Lightbulb aria-hidden="true" />
+          <span>KI-Hilfe</span>
+        </button>
       ) : (
         <button type="button" className="core-action-secondary core-study-ai-inline shrink-0 rounded-round" aria-haspopup="dialog" aria-expanded={open} onClick={() => onOpenChange(true)}>
-          <MessageCircleQuestion size={16} aria-hidden="true" />
+          <Lightbulb size={16} aria-hidden="true" />
           <span>KI-Hilfe</span>
         </button>
       )}

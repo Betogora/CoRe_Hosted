@@ -9,7 +9,7 @@ const props = { card: { prompt: "Was ist ATP?", answer: "Ein Energieträger" }, 
 test("StudyAiHelp stays a single floating entry while closed", () => {
   const markup = renderToStaticMarkup(<StudyAiHelp {...props} open={false} />);
 
-  assert.match(markup, /^<button[^>]*core-study-ai-entry[^>]*aria-label="KI-Hilfe" aria-haspopup="dialog" aria-expanded="false"[^>]*>.*<\/button>$/);
+  assert.match(markup, /^<button[^>]*core-study-ai-entry[^>]*aria-haspopup="dialog" aria-expanded="false"[^>]*>.*<span>KI-Hilfe<\/span><\/button>$/);
   assert.doesNotMatch(markup, /role="dialog"/);
 });
 
