@@ -319,8 +319,16 @@ test("nach dem Import mit CoRe öffnet „Jetzt lernen“ erst mit den ersten Va
   await expect(page.getByTestId("import-variant-status")).toContainText("Varianten werden vorbereitet: 0 von 1");
   await expect(learn).toBeDisabled();
   await expect(page.getByRole("button", { name: "Zum Stapel" })).toBeEnabled();
+  await mainMenu(page).getByRole("button", { name: "Erstellen" }).click();
+  const createMenuEntry = page.getByRole("button", { name: /^Import\b/ });
+  await expect(createMenuEntry).toBeVisible();
   answer();
   await expect(page.getByTestId("import-variant-status")).toHaveText("1 Variante bereit");
+  // The synchronization replaces the deck shortly after; the heading used to take the focus again, which closed the menu.
+  await expect(page.locator('[data-navigation-utilities="true"][data-sync-status="saved"]:visible')).toBeVisible();
+  await page.waitForTimeout(250);
+  await expect(createMenuEntry).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(learn).toBeEnabled();
   expect(asked).toHaveLength(1);
 
