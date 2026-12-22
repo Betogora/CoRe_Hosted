@@ -1,8 +1,8 @@
 import { noteTextIndex, normalizeCoreDeck, outdateVariantsOfChangedSource, planImportedNoteUpdate, type NoteTextIndex } from "./coreModel.ts";
 import type { Card, Deck, DeckSettings, ImportVerificationScope, Note, ReviewEvent } from "./coreTypes.ts";
 import { outboxMutation, stagedOutboxRows, writeOutboxRows, type OutboxMutationInput, type OutboxRowWrite } from "./indexedDbOutbox.ts";
-import type { ImportGraphChunk, ImportMediaFile, NoteTypeSource } from "./apkgImport.ts";
-import type { ImportSource, InterruptedImport } from "./creationWorkflow.ts";
+import type { ImportGraphChunk, NoteTypeSource } from "./apkgImport.ts";
+import type { ImportMediaFile, ImportSource, InterruptedImport, NoteGraphChange, ReimportTargets, WorkspaceDeckSummary } from "./workspaceRepository.ts";
 import { sanitizedHtmlText } from "./htmlText.ts";
 import { applyCatalogSummaryChanges, type OverviewCard } from "./indexedDbStudyCounts.ts";
 import { insertEntityMutation, planEntityMutations, planNoteGraphMutations } from "./syncMutationPlanner.ts";
@@ -10,11 +10,9 @@ import type { AccountStudyOverview } from "./workspaceReplica.ts";
 import {
   STORE,
   INTERRUPTED_IMPORT_KEY,
-  type NoteGraphChange,
   type StoredCard,
   type StoredCardCatalog,
   type StoredVariant,
-  type WorkspaceDeckSummary,
   clearInterruptedImport,
   hydrateCard,
   requestResult,
@@ -27,12 +25,6 @@ import {
   readNoteGraphWrites,
   withStoredStudies,
 } from "./indexedDbStore.ts";
-
-export interface ReimportTargets {
-  notes: Note[];
-  cards: Array<{ id: string; noteId: string; deckId: string; promptKey: string; ankiCardId: string | null }>;
-  noteTypeSources: Array<{ id: string; ankiNotetypeId: string }>;
-}
 
 export type ReimportMatches = Pick<ReimportTargets, "notes" | "cards">;
 
@@ -69,14 +61,6 @@ export interface ImportCommitHost {
   reimportMatches(ankiGuids: string[], noteIds: string[]): Promise<ReimportMatches>;
   saveMedia(file: ImportMediaFile): Promise<void>;
   committedCards(count: number): Promise<void>;
-}
-
-export interface ImportCommitOptions {
-  deckSettings: Partial<DeckSettings>;
-  reimportTargets?: ReimportTargets;
-  onMedia?: (file: ImportMediaFile) => Promise<void>;
-  source?: ImportSource;
-  resume?: boolean;
 }
 
 export interface ImportCommitSettings {

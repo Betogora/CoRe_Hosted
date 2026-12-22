@@ -18,13 +18,13 @@ import {
 import {
   STORE,
   type StoredCardCatalog,
-  type WorkspaceDeckSummary,
   catalogEntry,
   requestResult,
   transactionDone,
   storedCatalogRecord,
   deckRecord,
 } from "./indexedDbStore.ts";
+import type { WorkspaceDeckSummary } from "./workspaceRepository.ts";
 
 const CATALOG_ENTRY_STORES = [STORE.cardCatalog, STORE.noteIndex, STORE.cards, STORE.variants, STORE.bodyResidency, STORE.deckStudySummaries, STORE.offlineDecks, STORE.syncMetadata];
 

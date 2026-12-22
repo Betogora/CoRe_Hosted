@@ -3,7 +3,7 @@ import React from "react";
 import { CoreVariantHint } from "../ui/InfoHint.tsx";
 import { CalendarRange, Download, FolderPlus, Layers, RefreshCw, Settings, Sparkles, Trash2 } from "lucide-react";
 import type { DeckSettingsSection } from "../appNavigation.ts";
-import type { DeckSettingsSaveScope, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
+import type { SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
 import { createDefaultDeckSettings, normalizeDeckAppearance } from "../coreModel.ts";
 import { createDeckLibraryModel } from "../libraryModel.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
@@ -21,6 +21,7 @@ import type { Deck, LearningProfileTemplate } from "../coreTypes.ts";
 import type { OfflineDeckRecord } from "../workspaceReplica.ts";
 import type { DeckMutationResult } from "../coreWorkspace.ts";
 import type { VariantSupply } from "../variantSupply.ts";
+import type { DeckSettingsSaveScope } from "../deckCommands.ts";
 
 export interface DeckSettingsScreenProps {
   section: DeckSettingsSection;

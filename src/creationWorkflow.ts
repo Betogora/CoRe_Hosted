@@ -4,10 +4,12 @@ import { appendPlainTextToCardHtml } from "./richText.ts";
 import { downscaleImageToFullHd } from "./imageDownscale.ts";
 import { createAccountMediaStore, type MediaSyncProgress, type MediaSyncStatus, type MediaSyncTask } from "./mediaStore.ts";
 import type { CoreMode, Deck, NoteContent, OcclusionMask } from "./coreTypes.ts";
-import { ANKI_PACKAGE_MAX_BYTES, type ApkgImportPreview, type ImportCommitGraph, type ImportMediaFile } from "./apkgImport.ts";
+import { ANKI_PACKAGE_MAX_BYTES, type ApkgImportPreview, type ImportCommitGraph } from "./apkgImport.ts";
 import { createImportCloudSyncTask, type ImportCloudSyncTask } from "./importCloudSyncTask.ts";
 import type { ApkgImportJob } from "./apkgImportSession.ts";
+import type { ImportCommands } from "./importCommands.ts";
 import { sha1DigestHex } from "./sha1.ts";
+import type { ImportMediaFile, ImportCoreMode } from "./workspaceRepository.ts";
 export { createImportCloudSyncTask } from "./importCloudSyncTask.ts";
 export type { ImportCloudSyncResult, ImportCloudSyncStatus, ImportCloudSyncTask } from "./importCloudSyncTask.ts";
 
@@ -49,38 +51,7 @@ interface SelectionInput {
 export type ApkgCreationPreview = ApkgImportPreview;
 export type CreationWorkflow = ReturnType<typeof createCreationWorkflow>;
 type AccountMediaStore = ReturnType<typeof createAccountMediaStore>;
-
-export interface ImportedDeckPersistence {
-  decks: Deck[];
-  rootDeck: Deck | null;
-  rootDeckIds: string[];
-  createdCount: number;
-  keptLocalEdits: number;
-  olderInPackage: number;
-  missingInPackage: number;
-  cloudTask: ImportCloudSyncTask;
-}
-
-export interface ImportSource { fileName: string; fileSize: number }
-
-export interface InterruptedImport extends ImportSource {
-  /** Decks the takeover created or matched; once none of them is left, there is nothing to complete. */
-  deckIds: string[];
-  cardCount: number;
-  /** Cards of the package already present after the last finished chunk. */
-  committedCards: number;
-}
-
-export interface ImportCoreMode {
-  value: CoreMode;
-  /** Chosen by hand, so decks that already exist take it over as well. */
-  chosen: boolean;
-}
-
-export type CommitImport = (
-  graph: ImportCommitGraph,
-  options: { onMedia: (file: ImportMediaFile) => Promise<void>; source?: ImportSource; coreMode?: ImportCoreMode },
-) => Promise<ImportedDeckPersistence>;
+export type CommitImport = (graph: ImportCommitGraph, options: Parameters<ImportCommands["commitImport"]>[1]) => ReturnType<ImportCommands["commitImport"]>;
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;

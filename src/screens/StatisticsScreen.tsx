@@ -12,7 +12,7 @@ import {
 } from "../statisticsModel.ts";
 import type { StudyHeatmapDay } from "../studyHeatmapModel.ts";
 import type { MaturityBand } from "../coreTypes.ts";
-import { isSameContent } from "../workspaceStore.ts";
+import { isSameContent } from "../sameContent.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { CoreSegmentedControl, EmptyState, PageHeader, SoftPanel, StatTile } from "../ui/coreUi.tsx";
 import { CoreTabPanel, CoreTabs, type CoreTab } from "../ui/CoreTabs.tsx";

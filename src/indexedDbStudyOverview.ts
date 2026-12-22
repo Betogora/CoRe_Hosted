@@ -10,7 +10,6 @@ import {
   STORE,
   type StoredCardCatalog,
   type StoredReviewDayCounts,
-  type WorkspaceDeckSummary,
   requestResult,
   transactionDone,
   reviewHourKey,
@@ -25,6 +24,7 @@ import {
   buriedSiblingsByDeck,
 } from "./indexedDbStudyCounts.ts";
 import { createMainThreadBudget } from "./mainThreadBudget.ts";
+import type { WorkspaceDeckSummary } from "./workspaceRepository.ts";
 
 export function createStudyOverview({ database, flushWrites, decks, isCatalogComplete, putSyncMetadata, initial }: {
   database: IDBDatabase;

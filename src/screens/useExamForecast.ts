@@ -4,7 +4,7 @@ import { createExamPortfolioForecast, getActiveExamDeckIds, getExamDeckIds, type
 import { getLearningDayKey } from "../learningDay.ts";
 import type { ExamPlanningData } from "../studyPreparation.ts";
 import type { ExamPlanningScreenProps } from "./ExamPlanningScreen.tsx";
-import { isOnline } from "../network.ts";
+import { isOnline } from "../host.ts";
 
 interface ExamForecastInput {
   decks: Deck[];

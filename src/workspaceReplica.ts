@@ -214,6 +214,9 @@ export interface ReplicaStatus {
   catalogServerCursor: number;
 }
 
+/** Sort key of a card without a due date; it comes last. */
+export const NO_DUE_DATE = "9999-12-31T23:59:59.999Z";
+
 export interface CatalogPageRequest {
   /** One deck, or null for the decks of `deckIds` as one list. */
   deckId: string | null;

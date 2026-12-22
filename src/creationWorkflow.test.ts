@@ -3,12 +3,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
-import { ANKI_PACKAGE_MAX_BYTES, type ImportCommitGraph, type ImportCommitTarget, type ImportGraphChunk, type ImportMediaFile } from "./apkgImport.ts";
+import { ANKI_PACKAGE_MAX_BYTES, type ImportCommitGraph, type ImportCommitTarget, type ImportGraphChunk } from "./apkgImport.ts";
 import { createCoreDeck, createNote } from "./coreModel.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
-import { createCreationWorkflow, createImportCloudSyncTask, type CommitImport, type ImportedDeckPersistence } from "./creationWorkflow.ts";
+import { createCreationWorkflow, createImportCloudSyncTask, type CommitImport } from "./creationWorkflow.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
 import type { MediaSyncProgress, MediaSyncTask } from "./mediaStore.ts";
+import type { ImportMediaFile } from "./workspaceRepository.ts";
+import type { ImportedDeckPersistence } from "./importCommands.ts";
 
 type WorkflowMediaStore = NonNullable<Parameters<typeof createCreationWorkflow>[0]>["mediaStore"];
 

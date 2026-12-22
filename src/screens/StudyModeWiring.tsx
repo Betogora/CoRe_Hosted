@@ -17,7 +17,7 @@ const DeckSummariesPanel = React.lazy(() => import("./DeckSummariesPanel.tsx").t
 
 /** Its callbacks keep their identity across shell renders. */
 export function StudyModeWiring() {
-  const { navigation, settings, clock, pomodoro, sync, study, cardCommands, cardEditorServices, mediaStore } = useAppServices();
+  const { navigation, settings, clock, pomodoro, sync, study, cardCommands, cardEditorServices, mediaStore, cloud } = useAppServices();
   const { studyRequest, deckSettings, navigateToRoute, navigateToViewNow } = navigation;
   const { learningNow, learningDayKey, learningTimeZone, globalSchedulerPreferences } = clock;
   const shellDecks = useWorkspaceValue((snapshot) => snapshot.state?.decks);
@@ -50,7 +50,7 @@ export function StudyModeWiring() {
   }, [shellDecks, studyRequest]);
   const renderSidePanel = useStableCallback((reveal: () => void, headingSlot: HTMLElement | null) => {
     revealSummaryRef.current = reveal;
-    return summaryDecks && userId ? <DeckSummariesPanel key={`${userId}:${summaryDecks.root.id}`} deck={summaryDecks.root} treeDecks={summaryDecks.tree} userId={userId} cloud={cardCommands.learningContentAccount()?.cloud ?? null} onDraftStateChange={setSummaryGuard} compact headingSlot={headingSlot} /> : null;
+    return summaryDecks && userId ? <DeckSummariesPanel key={`${userId}:${summaryDecks.root.id}`} deck={summaryDecks.root} treeDecks={summaryDecks.tree} userId={userId} cloud={cloud} onDraftStateChange={setSummaryGuard} compact headingSlot={headingSlot} /> : null;
   });
   async function saveAndLeave() {
     const leave = pendingLeave, guard = summaryGuardRef.current;

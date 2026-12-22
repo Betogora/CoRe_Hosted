@@ -3,7 +3,7 @@ import type { Card, Deck, Note } from "./coreTypes.ts";
 import { collectDeckTreeIds } from "./coreWorkspace.ts";
 import { needsNextVariant, selectReviewVariant, variantGapElapsed } from "./coreVariantService.ts";
 import { createCardSearchContext, type CardTableSort } from "./libraryModel.ts";
-import { isOnline } from "./network.ts";
+import { isOnline } from "./host.ts";
 
 /** Variants for the cards of a deck tree that are due today and allowed to ask one. */
 export interface VariantSupply {

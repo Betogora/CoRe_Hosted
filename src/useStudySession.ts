@@ -3,7 +3,7 @@ import type { CardCommands } from "./cardCommands.ts";
 import { applyCardStudyStatePatch } from "./coreModel.ts";
 import type { Card, CardStudyStatePatch, Deck, NewReviewOrder, Note } from "./coreTypes.ts";
 import { markLearningSettingsCustom } from "./deckSettings.ts";
-import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import type { WorkspaceRepository } from "./workspaceRepository.ts";
 import type { AnsweredTodayCard, ReviewAnswerResult } from "./reviewService.ts";
 import type { StudyPreparation, StudyPreparationCommands } from "./studyPreparation.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
@@ -12,7 +12,7 @@ import type { StudyWindowCursor } from "./workspaceHydrationService.ts";
 interface StudySessionContext {
   /** Null while no workspace is open. */
   preparation: StudyPreparationCommands | null;
-  repository: IndexedDbCoreRepository | null;
+  repository: WorkspaceRepository | null;
   cardCommands: CardCommands | null;
   refresh: (options?: { preserveCardPages?: boolean }) => unknown;
   requestSync: () => void;

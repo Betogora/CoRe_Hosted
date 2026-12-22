@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import xss, { type IFilterXSSOptions } from "xss";
 
 const { FilterXSS, escapeAttrValue, friendlyAttrValue, getDefaultWhiteList, safeAttrValue } = xss as unknown as typeof import("xss");
@@ -221,8 +222,8 @@ export function stripHtml(html: unknown) {
 export const WORD_BREAK_TAG_PATTERN = /<(?:br|hr|\/?(?:blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|li|ol|p|pre|table|tbody|td|tfoot|th|thead|tr|ul))\b[^>]*>/gi;
 
 export function stripSanitizedHtml(html: string) {
-  if (typeof document !== "undefined") {
-    const element = document.createElement("div");
+  const element = host.document?.createElement?.("div");
+  if (element) {
     element.innerHTML = html.replace(WORD_BREAK_TAG_PATTERN, " ");
     return element.textContent ?? "";
   }

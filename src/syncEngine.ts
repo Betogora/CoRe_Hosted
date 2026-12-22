@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { SYNC_MUTATION_TYPES } from "./syncMutationPlanner.ts";
 import { readProfilePatch } from "./profileIntegrity.ts";
 import type { SyncStatus } from "./coreTypes.ts";
@@ -26,10 +27,6 @@ import {
 const DEFAULT_RETRY_BASE_DELAY_MS = 1_000;
 const DEFAULT_RETRY_MAX_DELAY_MS = 30_000;
 const RETRYABLE_HTTP_STATUSES = new Set([408, 429]);
-
-function getDefaultNetworkTarget() {
-  return typeof window !== "undefined" ? window : null;
-}
 
 type ThrownValue = { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown; message?: unknown; cause?: unknown; conflict?: unknown } | null | undefined;
 
@@ -300,8 +297,8 @@ export function createSyncEngine({
   persistConflictState,
   pullChanges,
   initialize,
-  networkTarget = getDefaultNetworkTarget(),
-  documentTarget = typeof document !== "undefined" ? document : null,
+  networkTarget = host,
+  documentTarget = host.document ?? null,
   isOnline = () => networkTarget?.navigator?.onLine !== false,
   setTimer = (callback: () => void, delay: number) => setTimeout(callback, delay),
   clearTimer = (timerId: ReturnType<typeof setTimeout>) => clearTimeout(timerId),

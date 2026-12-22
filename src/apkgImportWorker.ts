@@ -10,7 +10,8 @@ import {
   type Unversioned,
 } from "./apkgImportWorkerProtocol.ts";
 import { runImportCommit, type ImportCommitHost, type ImportCommitSettings } from "./indexedDbImportCommit.ts";
-import { openDatabase, type WorkspaceDeckSummary } from "./indexedDbStore.ts";
+import { openDatabase } from "./indexedDbStore.ts";
+import type { WorkspaceDeckSummary } from "./workspaceRepository.ts";
 
 interface WorkerScope {
   onmessage: ((event: MessageEvent<unknown>) => void) | null;

@@ -1,6 +1,5 @@
 import React from "react";
 import { RotateCcw, Snail } from "lucide-react";
-import type { CardEditorServices } from "../../appScreenProps.ts";
 import { reviewStateFromCardStudy } from "../../coreModel.ts";
 import type { Card, MaturityBand, ReviewEvent } from "../../coreTypes.ts";
 import { getLearningDayKey } from "../../learningDay.ts";
@@ -13,6 +12,7 @@ import { RetrievabilityChart } from "./RetrievabilityChart.tsx";
 import { createRetrievabilityCurve } from "./retrievabilityCurve.ts";
 import { useOnline } from "./useOnline.ts";
 import type { NoteGraph } from "../../workspaceReplica.ts";
+import type { CardEditorServices } from "../../cardCommands.ts";
 
 const BANDS: Array<{ value: MaturityBand; label: string }> = [
   { value: "new", label: "Neu" },

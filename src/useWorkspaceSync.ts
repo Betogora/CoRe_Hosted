@@ -4,7 +4,7 @@ import { startAppSyncLifecycle } from "./appSyncLifecycle.ts";
 import { formatCloudAuthError } from "./cloudAuth.ts";
 import type { SyncStatus } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
-import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import type { WorkspaceRepository } from "./workspaceRepository.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "./useWorkspaceStore.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
@@ -13,7 +13,7 @@ interface StateRefreshOptions { preserveCardPages?: boolean }
 
 interface WorkspaceSyncContext {
   authPhase: AuthPhase;
-  repository: IndexedDbCoreRepository | null;
+  repository: WorkspaceRepository | null;
   syncEngine: AccountSyncEngine | null;
   hydration: WorkspaceHydrationService | null;
   /** Card page requests started before a write would show the older state. */

@@ -1,11 +1,10 @@
-import type { DeckSettingsSaveScope, GlobalLearningSettingsSaveScope } from "./appScreenProps.ts";
 import { createDefaultDeckSettings } from "./coreModel.ts";
 import type { CoreMode, Deck, ExamDailyTask, ExamPlanningSettings, LearningProfileTemplate, SavedCardSearch } from "./coreTypes.ts";
 import { collectDeckTreeIds, createWorkspaceDeck, updateDeckTreePlacement } from "./coreWorkspace.ts";
 import { getGlobalSchedulerPreferences, normalizeLearningProfileSource, normalizeLearningSettings, withGlobalSchedulerPreferences, type LearningSettingsInput } from "./deckSettings.ts";
 import { validateExamPlanningSettings } from "./examPlanSettings.ts";
 import { applyGlobalLearningDefaultsToDeck, createGlobalDefaultDeckSettings } from "./globalLearningDefaults.ts";
-import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import type { WorkspaceRepository } from "./workspaceRepository.ts";
 import { getLearningTimeZone } from "./learningDay.ts";
 import { createDeckLibraryModel } from "./libraryModel.ts";
 import { updateDeckNewCardLimitForDate } from "./reviewService.ts";
@@ -14,12 +13,14 @@ import { setDeckExpanded } from "./uiPreferences.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
 
+export type DeckSettingsSaveScope = "deck" | "deck-tree";
+export type GlobalLearningSettingsSaveScope = "all-decks" | "new-decks";
 type RefreshOptions = { preserveCardPages?: boolean };
 type CreateDeckInput = Parameters<typeof createWorkspaceDeck>[1];
 
 export interface DeckCommandsContext {
   store: WorkspaceStore;
-  repository: IndexedDbCoreRepository;
+  repository: WorkspaceRepository;
   /** The service follows the media store, which arrives after the workspace opened. */
   hydration: () => WorkspaceHydrationService | null;
   /** Without `preserveCardPages` it empties the card pages. */
@@ -55,7 +56,7 @@ function withDeckLearningSettings(deck: Deck, settings: LearningSettingsInput): 
 }
 
 export function createDeckCommands({ store, repository, hydration, refresh, requestSync, syncNow, updateStudyDecks }: DeckCommandsContext) {
-  function runRepositoryMutation<T>(mutation: (current: IndexedDbCoreRepository) => T, refreshOptions?: RefreshOptions): T {
+  function runRepositoryMutation<T>(mutation: (current: WorkspaceRepository) => T, refreshOptions?: RefreshOptions): T {
     const result = mutation(repository);
     refresh(refreshOptions);
     requestSync();

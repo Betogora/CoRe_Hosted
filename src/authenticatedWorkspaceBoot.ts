@@ -1,18 +1,17 @@
-import type { User } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { clearCloudAuthRedirectParams, getCloudWorkspaceUser, getPersistedCloudUser, loadCloudProfileChange, readCloudAuthRedirectOutcome, readStoredSessionUser } from "./cloudAuth.ts";
 import { createCoreRepository } from "./coreRepository.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { markReplicaStartupGate, markSessionChecked, markStartupPhaseReady, markStartupPhaseStarted } from "./appPerformance.ts";
-import { createIndexedDbCoreRepository, type IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import type { WorkspaceRepository } from "./workspaceRepository.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
 import { createBrowserSyncDevice } from "./syncDevice.ts";
-import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
+import type { Database } from "./database.types.ts";
 import { profileForBootstrap } from "./profileIntegrity.ts";
-import { isOnline } from "./network.ts";
+import { host, isOnline } from "./host.ts";
 
-type SupabaseBrowserClient = ReturnType<typeof getSupabaseBrowserClient>;
 interface AuthenticatedWorkspaceSessionLifecycleOptions {
-  supabase: SupabaseBrowserClient;
+  supabase: SupabaseClient<Database>;
   /** The server has just issued the stored session. */
   confirmed?: boolean;
   onSignedOut: () => void;
@@ -25,11 +24,11 @@ interface AuthenticatedWorkspaceSessionLifecycleOptions {
 }
 
 export interface AuthenticatedWorkspaceBootResult {
-  repository: IndexedDbCoreRepository;
+  repository: WorkspaceRepository;
   state: WorkspaceState;
-  initialDeckSummaries: Awaited<ReturnType<IndexedDbCoreRepository["listDeckSummaries"]>>;
+  initialDeckSummaries: Awaited<ReturnType<WorkspaceRepository["listDeckSummaries"]>>;
   pendingCount: number;
-  baselineState: ReturnType<IndexedDbCoreRepository["getReplicaStatus"]>["accountBaselineState"];
+  baselineState: ReturnType<WorkspaceRepository["getReplicaStatus"]>["accountBaselineState"];
   bootstrapFirstAttempt: Promise<AuthenticatedWorkspaceBootstrapResult>;
   cloudBootstrap: Promise<AuthenticatedWorkspaceBootstrapResult>;
   cloudSync: Promise<AuthenticatedWorkspaceCloudResult>;
@@ -52,11 +51,12 @@ interface AuthenticatedWorkspaceCloudResult {
 }
 
 export async function bootAuthenticatedWorkspace(
-  supabase: SupabaseBrowserClient,
+  supabase: SupabaseClient<Database>,
   user: User,
+  openRepository: (options: { userId: string; initialState: WorkspaceState }) => Promise<WorkspaceRepository>,
 ): Promise<AuthenticatedWorkspaceBootResult> {
   const seedRepository = createCoreRepository();
-  const repository = await createIndexedDbCoreRepository({
+  const repository = await openRepository({
     userId: user.id,
     initialState: seedRepository.getState(),
   });
@@ -82,9 +82,9 @@ export async function bootAuthenticatedWorkspace(
 }
 
 function createBootstrapRetryCoordinator(
-  supabase: SupabaseBrowserClient,
+  supabase: SupabaseClient<Database>,
   user: User,
-  repository: IndexedDbCoreRepository,
+  repository: WorkspaceRepository,
 ) {
   const retryDelays = [2_000, 10_000, 30_000, 120_000];
   let retryIndex = 0;
@@ -154,15 +154,15 @@ function createBootstrapRetryCoordinator(
   };
   const online = () => retry();
   const focus = () => retry();
-  const visibility = () => { if (globalThis.document?.visibilityState === "visible") retry(); };
+  const visibility = () => { if (host.document?.visibilityState === "visible") retry(); };
   const detachListeners = () => {
-    globalThis.removeEventListener?.("online", online);
-    globalThis.removeEventListener?.("focus", focus);
-    globalThis.document?.removeEventListener?.("visibilitychange", visibility);
+    host.removeEventListener?.("online", online);
+    host.removeEventListener?.("focus", focus);
+    host.document?.removeEventListener?.("visibilitychange", visibility);
   };
-  globalThis.addEventListener?.("online", online);
-  globalThis.addEventListener?.("focus", focus);
-  globalThis.document?.addEventListener?.("visibilitychange", visibility);
+  host.addEventListener?.("online", online);
+  host.addEventListener?.("focus", focus);
+  host.document?.addEventListener?.("visibilitychange", visibility);
   void run();
   return {
     firstAttempt,
@@ -177,9 +177,9 @@ function createBootstrapRetryCoordinator(
 }
 
 async function finishAuthenticatedWorkspaceBootstrap(
-  supabase: SupabaseBrowserClient,
+  supabase: SupabaseClient<Database>,
   user: User,
-  repository: IndexedDbCoreRepository,
+  repository: WorkspaceRepository,
 ): Promise<AuthenticatedWorkspaceBootstrapResult> {
   const pendingMutationsAtRequest = repository.outbox.listPending();
   markStartupPhaseStarted("bootstrapRpc");
@@ -203,10 +203,10 @@ async function finishAuthenticatedWorkspaceBootstrap(
 }
 
 export async function applyBootstrapProfile(
-  repository: IndexedDbCoreRepository,
+  repository: WorkspaceRepository,
   cloudProfile: unknown,
   userId: string,
-  pendingMutationsAtRequest: ReturnType<IndexedDbCoreRepository["outbox"]["listPending"]> = [],
+  pendingMutationsAtRequest: ReturnType<WorkspaceRepository["outbox"]["listPending"]> = [],
 ): Promise<void> {
   const pendingById = new Map(pendingMutationsAtRequest.map((mutation) => [mutation.id, mutation]));
   for (const mutation of repository.outbox.listPending()) pendingById.set(mutation.id, mutation);
@@ -215,9 +215,9 @@ export async function applyBootstrapProfile(
 }
 
 async function finishAuthenticatedWorkspaceCloudSync(
-  supabase: SupabaseBrowserClient,
+  supabase: SupabaseClient<Database>,
   userId: string,
-  repository: IndexedDbCoreRepository,
+  repository: WorkspaceRepository,
   bootstrap: AuthenticatedWorkspaceBootstrapResult,
 ): Promise<AuthenticatedWorkspaceCloudResult> {
   const [{ streamAccountCatalogChanges }, { createAccountSyncEngine }] = await Promise.all([

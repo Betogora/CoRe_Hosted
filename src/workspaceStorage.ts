@@ -1,3 +1,5 @@
+import { host } from "./host.ts";
+
 export interface WorkspaceStorageStatus {
   supported: boolean;
   persisted: boolean;
@@ -5,13 +7,7 @@ export interface WorkspaceStorageStatus {
   quota: number | null;
 }
 
-interface StorageManagerLike {
-  persisted?: () => Promise<boolean>;
-  persist?: () => Promise<boolean>;
-  estimate?: () => Promise<{ usage?: number; quota?: number }>;
-}
-
-export async function requestPersistentWorkspaceStorage(storage: StorageManagerLike | null = typeof navigator === "undefined" ? null : navigator.storage): Promise<WorkspaceStorageStatus> {
+export async function requestPersistentWorkspaceStorage(storage = host.navigator?.storage ?? null): Promise<WorkspaceStorageStatus> {
   if (!storage) return { supported: false, persisted: false, usage: null, quota: null };
   let persisted = await storage.persisted?.().catch(() => false) ?? false;
   if (!persisted) persisted = await storage.persist?.().catch(() => false) ?? false;

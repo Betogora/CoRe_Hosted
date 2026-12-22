@@ -2,7 +2,7 @@ import { type NoteTextIndex } from "./coreModel.ts";
 import { stableId } from "./ids.ts";
 import type { Card, CardVariant, Deck, Note, ReviewEvent } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
-import type { InterruptedImport } from "./creationWorkflow.ts";
+import type { InterruptedImport, NoteGraphChange, WorkspaceDeckSummary, WorkspaceShell } from "./workspaceRepository.ts";
 import { normalizeUiPreferences } from "./uiPreferences.ts";
 import {
   catalogEntryFromCard,
@@ -15,6 +15,7 @@ import {
   type NoteGraph,
   type ReplicaStatus,
 } from "./workspaceReplica.ts";
+import { NO_DUE_DATE } from "./workspaceReplica.ts";
 
 const DATABASE_VERSION = 8;
 
@@ -55,8 +56,6 @@ export const LOCAL_WRITE_CHUNK_SIZE = 250;
 
 export const CATALOG_PAGE_LIMIT = 50;
 
-export const NO_DUE_DATE = "9999-12-31T23:59:59.999Z";
-
 export type StoredCard = Omit<Card, "variants">;
 
 export type StoredVariant = CardVariant & { deckId: string; activeForSummary: 0 | 1 };
@@ -72,20 +71,6 @@ export interface StoredReviewDayCounts {
   timeZone?: string;
   dayStartHour: number;
   counts: Record<string, number>;
-}
-
-export type WorkspaceDeckSummary = Omit<Deck, "cards" | "reviewEvents">;
-
-export interface WorkspaceShell {
-  version?: number;
-  profile: WorkspaceState["profile"];
-  decks: WorkspaceDeckSummary[];
-  updatedAt: string;
-}
-
-export interface NoteGraphChange {
-  previous: NoteGraph | null;
-  next: NoteGraph;
 }
 
 export function requestResult<T>(request: IDBRequest<T>): Promise<T> {

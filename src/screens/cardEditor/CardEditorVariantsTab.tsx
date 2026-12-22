@@ -1,7 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
 import { MoreHorizontal, Pencil, PowerOff, RefreshCw, RotateCcw, Sparkles, Trash2, type LucideIcon } from "lucide-react";
-import type { CardEditorServices, DecksScreenProps } from "../../appScreenProps.ts";
+import type { DecksScreenProps } from "../../appScreenProps.ts";
 import { activeVariantRefusal, isEditedVariant } from "../../coreModel.ts";
 import { cardVariantSource, classifyCardEligibility, describeVariantReadiness, variantNumber } from "../../coreVariantService.ts";
 import type { Card, CardVariant, Deck, Note } from "../../coreTypes.ts";
@@ -13,6 +13,7 @@ import { RichTextEditor } from "../../ui/RichTextEditor.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
 import { VARIANT_STATE_TONE, variantStateMarks } from "./cardEditorModel.ts";
 import { CardEditorSection as Section } from "./CardEditorSection.tsx";
+import type { CardEditorServices } from "../../cardCommands.ts";
 
 function MenuRow({ icon: Icon, destructive = false, children, ...props }: { icon: LucideIcon; destructive?: boolean; disabled?: boolean; onClick: () => void; children: string }) {
   return (

@@ -1,11 +1,12 @@
 import React from "react";
-import type { DecksCardPage, DecksScreenProps } from "../../appScreenProps.ts";
+import type { DecksScreenProps } from "../../appScreenProps.ts";
 import type { Deck } from "../../coreTypes.ts";
 import { cancelFieldTiming, finishFieldTiming, startFieldTiming } from "../../fieldTimings.ts";
 import { CARD_TABLE_PAGE_SIZE, createCardSearchContext, createCardTableModel, DEFAULT_CARD_TABLE_SORT, sameCardTableSort, type CardTableSort, type CardTableSortField, type LibraryOptions } from "../../libraryModel.ts";
 import type { CardListItem, CardListItems } from "./CardHitTable.tsx";
 import { createHitListModel, createPagedCardTableModel } from "./cardListModel.ts";
 import { useVirtualRows } from "./virtualRows.ts";
+import type { DecksCardPage } from "../../workspaceStore.ts";
 
 const CARD_SEARCH_DEBOUNCE_MS = 250;
 /** List key of the flat hit list of a search; its pages span every deck in scope. */

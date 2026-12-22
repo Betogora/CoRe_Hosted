@@ -1,12 +1,40 @@
 import { createSyncIdleStatus } from "./accountSession.ts";
-import type { DecksCardPage } from "./appScreenProps.ts";
+import type { CardSearchContext } from "./cardSearchQuery.ts";
 import type { SyncStatus } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
-import type { DeckLibrarySummary } from "./libraryModel.ts";
+import type { CardTableSort, DeckLibrarySummary } from "./libraryModel.ts";
+import { isSameContent } from "./sameContent.ts";
 import type { StudyHeatmapModel } from "./studyHeatmapModel.ts";
 import type { ImportVariantProgress } from "./variantSupply.ts";
-import type { OfflineDeckRecord } from "./workspaceReplica.ts";
+import type { CardCatalogEntry, NoteGraph, OfflineDeckRecord } from "./workspaceReplica.ts";
 import type { WorkspaceStorageStatus } from "./workspaceStorage.ts";
+
+export interface DecksCardPageRequest {
+  /** A deck id, or `HIT_LIST_KEY` for the flat hit list over `deckIds`. */
+  deckId: string;
+  deckIds?: string[];
+  page: number;
+  pageSize: 50;
+  query: string;
+  sort: CardTableSort;
+  selectedCardId: string | null;
+  searchContext: CardSearchContext;
+}
+
+export interface DecksCardPage {
+  deckId: string;
+  pages: Readonly<Record<number, CardCatalogEntry[]>>;
+  pageSize: number;
+  totalCount: number;
+  query: string;
+  sort: CardTableSort;
+  deckIds?: string[];
+  selected?: (NoteGraph & { cardId: string }) | null;
+  /** The card the last answered request asked for; while it differs from the selection, the selection is still loading. */
+  requestedCardId?: string | null;
+  loadError?: string | null;
+  limitedToLocalCatalog?: boolean;
+}
 
 export interface WorkspaceSnapshot {
   state: WorkspaceState | null;
@@ -81,26 +109,6 @@ export function createWorkspaceStore(): WorkspaceStore {
     // The revision keeps counting, so a summary loaded for the previous account never counts as current.
     clear: () => publish(emptySnapshot(snapshot.revision + 1)),
   };
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
-export function isSameContent(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, index) => isSameContent(item, b[index]));
-  if (a instanceof Map && b instanceof Map) {
-    if (a.size !== b.size) return false;
-    for (const [key, value] of a) if (!b.has(key) || !isSameContent(value, b.get(key))) return false;
-    return true;
-  }
-  if (a instanceof Set && b instanceof Set) return a.size === b.size && [...a].every((item) => b.has(item));
-  if (!isPlainObject(a) || !isPlainObject(b)) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && isSameContent(a[key], b[key]));
 }
 
 /**

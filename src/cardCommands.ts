@@ -1,27 +1,26 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiCardVariantAvoidTexts, asksVariantSource, createAiGeneratedVariantDraft, requestAiCardVariant } from "./aiCardVariant.ts";
 import { AI_CARD_VARIANT_PROMPT_VERSIONS, AI_CARD_VARIANT_REJECTIONS, AiCardVariantContractError } from "./aiCardVariantContract.ts";
-import type { SettingsSection } from "./appNavigation.ts";
-import type { CardEditorServices, CreationScreenProps, DecksCardPage, DecksCardPageRequest } from "./appScreenProps.ts";
 // Static: actions on the open card must also work offline, when a lazy chunk can no longer load.
 import { prepareTextReplace, runCardBatch, type CardBatchAction, type CardBatchDependencies, type CardBatchRepository, type CardBatchResult } from "./cardBatchActions.ts";
 import type { CardVariantBatchMode } from "./cardVariantBatch.ts";
 import { addCardVariant, applyCardStudyStatePatch, createNote, deactivateVariant, deleteVariant, duplicateNote, editVariantText, isCardReviewBlocked, isEditedVariant, planNoteGraphContentChange, reactivateVariant, recordVariantOutcome, removeUnusedNoteMedia, replaceOutdatedVariants } from "./coreModel.ts";
-import type { Card, CardStudyStatePatch, Note, NoteContent } from "./coreTypes.ts";
+import type { Card, CardStudyStatePatch, Note, NoteContent, ReviewEvent } from "./coreTypes.ts";
 import { cardVariantSource, classifyCardEligibility, needsNextVariant } from "./coreVariantService.ts";
 import { createWorkspaceDeck } from "./coreWorkspace.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { createGlobalDefaultDeckSettings } from "./globalLearningDefaults.ts";
-import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
-import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
+import type { WorkspaceRepository } from "./workspaceRepository.ts";
 import type { AiCardHelpRequest } from "./aiCardHelpContract.ts";
-import type { SummaryGenerationInput } from "./aiLearningSummary.ts";
-import type { LearningContentAccount } from "./learningSummaries.ts";
-import type { QuizGenerationInput } from "./quiz.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import { catalogEntryFromCard, type NoteGraph } from "./workspaceReplica.ts";
-import type { WorkspaceSnapshot, WorkspaceStore } from "./workspaceStore.ts";
-import { isOnline } from "./network.ts";
+import type { DecksCardPage, DecksCardPageRequest, WorkspaceSnapshot, WorkspaceStore } from "./workspaceStore.ts";
+import { isOnline } from "./host.ts";
+import type { Database } from "./database.types.ts";
+import type { SimilarNote } from "./cloudRepositoryValidation.ts";
+import type { TagDirectoryEntry } from "./tagDirectory.ts";
+import type { TextImportSaveInput } from "./textImport.ts";
 
 export interface CardEditorVariantServices {
   editVariant: (cardId: string, variantId: string, text: { front: string; back: string }) => Promise<void>;
@@ -33,12 +32,40 @@ export interface CardEditorVariantServices {
   };
 }
 
+/** Null without a signed-in client; callers check online state themselves. */
+interface CardEditorCloudReads {
+  listCardReviewEvents: (cardId: string, signal: AbortSignal) => Promise<ReviewEvent[]>;
+  listSimilarNotes: (noteId: string, signal: AbortSignal) => Promise<SimilarNote[]>;
+}
+
+export interface CardEditorServices extends CardEditorVariantServices {
+  flagNames: readonly string[];
+  runCardAction: (shown: NoteGraph, cardId: string, action: CardBatchAction) => Promise<CardBatchResult>;
+  buryCards: (cardIds: string[], buried: boolean) => Promise<Card[]>;
+  removeNoteMedia: (graph: NoteGraph, names: string[]) => Promise<NoteGraph | null>;
+  listReviewEvents: (cardId: string) => Promise<ReviewEvent[]>;
+  listTagDirectory: () => Promise<TagDirectoryEntry[]>;
+  listNoteTypes: () => Promise<{ id: string; name: string }[]>;
+  listExamsForDeck: (deckId: string) => Promise<string[]>;
+  prefetchCard: (cardId: string) => void;
+  cloud: CardEditorCloudReads | null;
+  openFlagNames: () => unknown;
+  openSyncConflicts: () => unknown;
+}
+
+export interface ManualNoteSaveInput {
+  deckId: string | null;
+  deckName: string;
+  content: NoteContent;
+  media: Record<string, string>;
+}
+
 export interface CardCommandsContext {
   store: WorkspaceStore;
-  repository: IndexedDbCoreRepository;
+  repository: WorkspaceRepository;
   /** The service follows the media store, which arrives after the workspace opened. */
   hydration: () => WorkspaceHydrationService | null;
-  cloud: ReturnType<typeof getSupabaseBrowserClient> | null;
+  cloud: SupabaseClient<Database> | null;
   syncEngine: () => AccountSyncEngine | null;
   /** Applies the repository's shell state to the store; without `preserveCardPages` it empties the card pages. */
   refresh: (options?: { preserveCardPages?: boolean }) => unknown;
@@ -218,7 +245,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     return copy;
   }
 
-  async function applyManualStudyChanges(change: (repository: IndexedDbCoreRepository) => Promise<Card[]>) {
+  async function applyManualStudyChanges(change: (repository: WorkspaceRepository) => Promise<Card[]>) {
     const cards = await change(repository);
     refresh({ preserveCardPages: true });
     abortCardPageRequests();
@@ -423,7 +450,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     return created ? repository.saveDeckMetadata([created])[0] ?? null : null;
   }
 
-  async function saveManualNote({ deckId, deckName, content, media }: Parameters<CreationScreenProps["onSaveManualNote"]>[0]) {
+  async function saveManualNote({ deckId, deckName, content, media }: ManualNoteSaveInput) {
     const deck = creationDeck(deckId, deckName);
     if (!deck) return null;
     const graph = createNote({ content, deckId: deck.id, media });
@@ -441,43 +468,6 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     return requestAiCardHelp(request, cloud, { signal });
   }
 
-  /** Online storage of the signed-in account's summaries and mind maps; without the cloud they stay in this browser. */
-  function learningContentAccount(): LearningContentAccount | null {
-    const userId = store.get().state?.profile.userId;
-    return userId ? { userId, cloud } : null;
-  }
-
-  /** The decks load as the account they were asked for; a switched account ends the generation. */
-  async function generateLearningSummary(input: SummaryGenerationInput, signal: AbortSignal) {
-    const accountId = store.get().state?.profile.userId;
-    const service = hydration();
-    if (!accountId || !service || !cloud) throw new Error("Die Anmeldung und Kartenablage sind noch nicht bereit.");
-    const switched = () => store.get().state?.profile.userId !== accountId;
-    const { generateLearningSummary: generate } = await import("./aiLearningSummary.ts");
-    const result = await generate(input, async (ids, options) => {
-      const loaded = await service.prepareContentDecks(ids, options);
-      if (switched()) throw new Error("Das Konto wurde gewechselt. Öffne die Zusammenfassungen erneut.");
-      return loaded;
-    }, store.get().state!.decks, cloud, signal);
-    if (switched()) throw new Error("Das Konto wurde gewechselt. Öffne die Zusammenfassungen erneut.");
-    return result;
-  }
-
-  /** Like the summary, a switched account ends the generation. */
-  async function generateQuiz(input: QuizGenerationInput, signal: AbortSignal) {
-    const accountId = store.get().state?.profile.userId;
-    const service = hydration();
-    const [{ generateQuizQuestions }, { readAiSource, requestAiSourceCards }] = await Promise.all([import("./quiz.ts"), import("./aiSourceCards.ts")]);
-    const generated = await generateQuizQuestions(input, {
-      listCardIds: (deckIds) => service ? service.listCardIds({ deckIds }) : repository.listCardIds(deckIds),
-      openNotes: async (cardIds) => (service ? await service.openCards(cardIds) : await repository.loadCardBodies(cardIds)).flatMap((body) => body ? [body.note] : []),
-      readFile: (file) => readAiSource({ sourceMode: "file", sourceText: "", file }),
-      request: (request, requestSignal) => requestAiSourceCards(request, cloud, requestSignal),
-    }, signal);
-    if (store.get().state?.profile.userId !== accountId) throw new Error("Das Konto wurde gewechselt. Öffne das Quiz erneut.");
-    return generated;
-  }
-
   async function listDeckContents(deckId: string) {
     const service = hydration();
     const cardIds = service ? await service.listCardIds({ deckIds: [deckId] }) : await repository.listCardIds([deckId]);
@@ -489,7 +479,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
    * New contents and updated duplicates go into one write, so a failure leaves nothing behind (a deck created for it is
    * removed again).
    */
-  async function importTextNotes({ deckId, deckName, creates, updates }: Parameters<CreationScreenProps["onImportTextNotes"]>[0]) {
+  async function importTextNotes({ deckId, deckName, creates, updates }: TextImportSaveInput) {
     const service = hydration();
     const graphs = await Promise.all(updates.map((update) => service ? service.loadNoteGraph(update.noteId).catch(() => null) : repository.loadNoteGraph(update.noteId)));
     if (graphs.some((graph) => !graph)) throw new Error("Vorhandene Inhalte des Stapels konnten nicht geladen werden. Bitte mit Verbindung erneut versuchen.");
@@ -515,7 +505,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   }
 
   /** The services stay stable as long as the account's flag names stay the same. */
-  function createCardEditorServices(flagNames: string[], openSettings: (section: SettingsSection) => unknown): CardEditorServices {
+  function createCardEditorServices(flagNames: string[], openSettings: (section: "flaggen" | "konflikte") => unknown): CardEditorServices {
     return {
       flagNames,
       runCardAction,
@@ -581,9 +571,6 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     updateDeckCardVariant,
     saveManualNote,
     askCardHelp,
-    learningContentAccount,
-    generateLearningSummary,
-    generateQuiz,
     listDeckContents,
     importTextNotes,
     createCardEditorServices,

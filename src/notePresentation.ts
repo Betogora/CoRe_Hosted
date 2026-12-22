@@ -1,11 +1,10 @@
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
-import type { CoreTheme } from "./coreTheme.ts";
 import { compileSafeTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
-import { buildSrcdoc } from "./presentationFrame.ts";
+import { buildSrcdoc, type CoreTheme } from "./presentationFrame.ts";
 import { colorContrast, ensureTextContrast, hexToHsv, resolveCssColor } from "./colorMath.ts";
 import { clozeAt, isClozeOpening, mapClozes } from "./clozeSyntax.ts";
 

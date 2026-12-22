@@ -1,15 +1,14 @@
 import { parseCardSearchQuery, searchesDuplicates, type CardSearchContext } from "./cardSearchQuery.ts";
 import { compareCatalogEntries } from "./catalogSearchIndex.ts";
 import type { Card, CardStudyState, Deck, Note } from "./coreTypes.ts";
-import type { IndexedDbCoreRepository, ReimportTargets } from "./indexedDbCoreRepository.ts";
 import type { CardTableSort } from "./libraryModel.ts";
-import type { AccountMediaStore } from "./mediaStore.ts";
 import { requestPersistentWorkspaceStorage } from "./workspaceStorage.ts";
-import type { CardCatalogEntry, CatalogPage, NoteGraph, OfflineDeckRecord } from "./workspaceReplica.ts";
+import { NO_DUE_DATE, type CardCatalogEntry, type CatalogPage, type NoteGraph, type OfflineDeckRecord, type OfflineMediaManifestEntry } from "./workspaceReplica.ts";
+import type { ReimportTargets, WorkspaceRepository } from "./workspaceRepository.ts";
 import { markReplicaStartupGate } from "./appPerformance.ts";
 import { getLearningDayKey, getLearningDayRange } from "./learningDay.ts";
 import type { StatisticsSelection } from "./statisticsModel.ts";
-import { isOnline } from "./network.ts";
+import { host, isOnline } from "./host.ts";
 
 interface CardPageRequest {
   /** The list: a deck id, or a key of its own for `deckIds` read as one list (the flat hit list). */
@@ -57,7 +56,7 @@ function isAfterStudyCursor(entry: CardCatalogEntry, cursor: StudyWindowCursor, 
 
 function studyCursorFor(entry: CardCatalogEntry, currentTime: number): StudyWindowCursor {
   return {
-    dueAt: entry.dueAt ?? "9999-12-31T23:59:59.999Z",
+    dueAt: entry.dueAt ?? NO_DUE_DATE,
     id: entry.id,
     queueRank: studyCatalogOrder(entry, currentTime)[0],
   };
@@ -79,9 +78,7 @@ interface DownloadProgress {
 }
 
 function constrainedConnection() {
-  const connection = typeof navigator === "undefined"
-    ? null
-    : (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  const connection = host.navigator?.connection;
   return connection?.saveData === true || ["slow-2g", "2g"].includes(connection?.effectiveType ?? "");
 }
 
@@ -91,14 +88,20 @@ function chunk<T>(values: T[], size = 50): T[][] {
   return result;
 }
 
+interface OfflineMediaStore {
+  cacheCloudManifestMedia(deckId: string, manifest: OfflineMediaManifestEntry[], onProgress: (progress: { completed: number; downloadedBytes: number }) => void): Promise<{ completed: number; downloadedBytes: number }>;
+  removeCachedDeckMedia(deckId: string): Promise<unknown>;
+  evictUnpinnedMedia(bytesToFree: number): Promise<{ freedBytes: number; evictedCount: number }>;
+}
+
 export function createWorkspaceHydrationService({
   client,
   repository,
   mediaStore,
 }: {
   client: any;
-  repository: IndexedDbCoreRepository;
-  mediaStore: AccountMediaStore | null;
+  repository: WorkspaceRepository;
+  mediaStore: OfflineMediaStore | null;
 }) {
   // Paging state per deck, query and sort, so parallel deck pages never overwrite each other's cursors.
   const pageCursors = new Map<string, Map<number, { sortValue: string; id: string } | null>>();
@@ -592,11 +595,11 @@ export function createWorkspaceHydrationService({
   /** From 80 % browser quota, unpinned card bodies and then unpinned media are evicted until 70 % is reached. */
   const enforceQuota = (protectedCardIds: string[] = []) => {
     runningQuotaCheck ??= (async () => {
-      const storage = typeof navigator === "undefined" ? null : navigator.storage;
+      const storage = host.navigator?.storage;
       const estimate = await storage?.estimate?.();
       if (!storage || !estimate?.usage || !estimate.quota || estimate.usage / estimate.quota < 0.8) return { evictedCount: 0, freedBytes: 0 };
       const bodies = await repository.evictCachedCardBodies(Math.max(0, estimate.usage - estimate.quota * 0.7), protectedCardIds);
-      const current = await storage.estimate();
+      const current = await storage.estimate!();
       if (!mediaStore || !current.usage || !current.quota || current.usage / current.quota < 0.8) return bodies;
       const media = await mediaStore.evictUnpinnedMedia(Math.max(0, current.usage - current.quota * 0.7));
       return { evictedCount: bodies.evictedCount + media.evictedCount, freedBytes: bodies.freedBytes + media.freedBytes };

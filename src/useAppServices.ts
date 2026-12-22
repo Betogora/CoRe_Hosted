@@ -1,7 +1,8 @@
 import React from "react";
-import type { CardEditorServices } from "./appScreenProps.ts";
-import type { CardCommands } from "./cardCommands.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CardCommands, CardEditorServices } from "./cardCommands.ts";
 import type { CoreMode } from "./coreTypes.ts";
+import type { Database } from "./database.types.ts";
 import type { DeckCommands } from "./deckCommands.ts";
 import type { ImportCommands } from "./importCommands.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
@@ -16,6 +17,7 @@ import type { useStudySession } from "./useStudySession.ts";
 import type { useStudyStart } from "./useStudyStart.ts";
 import type { useWorkspaceSync } from "./useWorkspaceSync.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
+import type { WorkspaceRepository } from "./workspaceRepository.ts";
 
 export interface AppServices {
   navigation: ReturnType<typeof useNavigationGuard>;
@@ -36,6 +38,8 @@ export interface AppServices {
   signOut: () => Promise<void>;
   hydration: WorkspaceHydrationService | null;
   mediaStore: AccountMediaStore | null;
+  cloud: SupabaseClient<Database>;
+  repository: WorkspaceRepository;
 }
 
 export const AppServicesContext = React.createContext<AppServices | null>(null);

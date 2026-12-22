@@ -26,11 +26,9 @@ import {
 } from "./workspaceReplica.ts";
 import {
   STORE,
-  type NoteGraphChange,
   type StoredCard,
   type StoredCardCatalog,
   type StoredReviewDayCounts,
-  type WorkspaceDeckSummary,
   requestResult,
   transactionDone,
   iterateCursor,
@@ -51,15 +49,13 @@ import {
 } from "./indexedDbStore.ts";
 import { loadAnsweredTodayFrom } from "./indexedDbStudyCounts.ts";
 import { createReplicaOutbox, type StoredOutboxRow } from "./indexedDbOutbox.ts";
-import { createCatalogSearch, type CardPageRequest } from "./indexedDbCatalogSearch.ts";
+import { createCatalogSearch } from "./indexedDbCatalogSearch.ts";
 import { createStudyOverview } from "./indexedDbStudyOverview.ts";
 import { createReviewWrites } from "./indexedDbReviews.ts";
 import { writeCloudCatalogPages } from "./indexedDbCatalogSync.ts";
 import { createCardBodies, readCardBodies, readNotes } from "./indexedDbCardBodies.ts";
-import type { ImportCommitOptions, ImportWriteLease } from "./indexedDbImportCommit.ts";
-
-export type { NoteGraphChange, WorkspaceDeckSummary } from "./indexedDbStore.ts";
-export type { ReimportTargets } from "./indexedDbImportCommit.ts";
+import type { ImportWriteLease } from "./indexedDbImportCommit.ts";
+import type { NoteGraphChange, WorkspaceDeckSummary, CardPageRequest, ImportCommitOptions, WorkspaceRepository } from "./workspaceRepository.ts";
 
 interface IndexedDbRepositoryOptions {
   userId: string;
@@ -67,7 +63,7 @@ interface IndexedDbRepositoryOptions {
   indexedDb?: IDBFactory | null;
 }
 
-export async function createIndexedDbCoreRepository({ userId, initialState, indexedDb = globalThis.indexedDB }: IndexedDbRepositoryOptions) {
+export async function createIndexedDbCoreRepository({ userId, initialState, indexedDb = globalThis.indexedDB }: IndexedDbRepositoryOptions): Promise<WorkspaceRepository> {
   if (!userId) throw new Error("IndexedDB-Repository braucht eine Account-ID.");
   if (!indexedDb) throw new Error("IndexedDB ist in diesem Browser nicht verfügbar.");
   markStartupPhaseStarted("indexedDbOpen");
@@ -760,5 +756,3 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
     close: () => database.close(),
   };
 }
-
-export type IndexedDbCoreRepository = Awaited<ReturnType<typeof createIndexedDbCoreRepository>>;

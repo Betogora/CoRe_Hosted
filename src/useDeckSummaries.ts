@@ -1,5 +1,5 @@
 import React from "react";
-import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import type { WorkspaceRepository } from "./workspaceRepository.ts";
 import type { useLearningClock } from "./useLearningClock.ts";
 import { useWorkspaceValue } from "./useWorkspaceStore.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
@@ -17,7 +17,7 @@ export function deckSummariesLoadKey({ countsShown, workspaceRevision, learningN
 }
 
 export function useDeckSummaries({ repository, store, countsShown, clock }: {
-  repository: IndexedDbCoreRepository | null;
+  repository: WorkspaceRepository | null;
   store: WorkspaceStore;
   countsShown: boolean;
   clock: ReturnType<typeof useLearningClock>;

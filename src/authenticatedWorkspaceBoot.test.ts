@@ -79,7 +79,7 @@ test("liefert den lokalen Workspace, bevor der Cloud-Bootstrap beendet ist", asy
     },
   } as unknown as SupabaseBrowserClient;
 
-  const boot = await bootAuthenticatedWorkspace(supabase, { id: userId } as User);
+  const boot = await bootAuthenticatedWorkspace(supabase, { id: userId } as User, createIndexedDbCoreRepository);
   assert.equal(boot.state.version, 6);
   assert.deepEqual(boot.state.notes, []);
   assert.equal(boot.baselineState, "nonempty");
@@ -320,8 +320,8 @@ test("a sign-in link starts the account auth-js takes from the URL, not the one 
     },
     from() { return {}; },
   } as unknown as SupabaseBrowserClient;
-  const previousWindow = Reflect.get(globalThis, "window");
-  Reflect.set(globalThis, "window", { location: { href: "http://core.test/#access_token=b&type=magiclink", search: "", hash: "#access_token=b&type=magiclink" } });
+  const previousLocation = Reflect.get(globalThis, "location");
+  Reflect.set(globalThis, "location", { href: "http://core.test/#access_token=b&type=magiclink", search: "", hash: "#access_token=b&type=magiclink" });
   try {
     const events: string[] = [];
     const cleanup = lifecycle(supabase, events);
@@ -329,8 +329,8 @@ test("a sign-in link starts the account auth-js takes from the URL, not the one 
     assert.deepEqual(events, ["boot:account-b"]);
     cleanup();
   } finally {
-    if (previousWindow === undefined) Reflect.deleteProperty(globalThis, "window");
-    else Reflect.set(globalThis, "window", previousWindow);
+    if (previousLocation === undefined) Reflect.deleteProperty(globalThis, "location");
+    else Reflect.set(globalThis, "location", previousLocation);
   }
 });
 

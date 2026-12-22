@@ -1,18 +1,13 @@
-/** Images that a click shows enlarged: not a link's, whose click follows it, and not one under occlusion masks. */
-const ZOOMABLE_IMAGE = "img:not(:is(a, .core-occlusion, #image-occlusion-container) img)";
+export type CoreTheme = "light" | "dark";
 
-/** The card image a click on `target` enlarges, or null. */
-export function zoomableImage(target: EventTarget | null) {
-  // The target belongs to the frame's own window, so `instanceof Element` of this one would never match it.
-  const element = target as Partial<Element> | null;
-  return element?.matches?.(ZOOMABLE_IMAGE) ? element as HTMLImageElement : null;
-}
+/** Images that a click shows enlarged: not a link's, whose click follows it, and not one under occlusion masks. */
+export const ZOOMABLE_IMAGE = "img:not(:is(a, .core-occlusion, #image-occlusion-container) img)";
 
 /**
  * `cardClass` marks the original layout of an imported card: body and root carry Anki's `card`/`nightMode` classes and
  * the template's CSS brings its own typography.
  */
-export function buildSrcdoc(html: string, css: string, theme: "light" | "dark", reviewSurface = false, cardClass = ""): string {
+export function buildSrcdoc(html: string, css: string, theme: CoreTheme, reviewSurface = false, cardClass = ""): string {
   const background = reviewSurface ? "transparent" : theme === "dark" ? "#17151f" : "#ffffff";
   const foreground = theme === "dark" ? "#f4f0ff" : "#211b2b";
   const separator = theme === "dark" ? "#536078" : "#d5dbe5";

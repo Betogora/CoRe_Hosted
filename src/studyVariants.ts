@@ -2,7 +2,7 @@ import { AI_CARD_VARIANT_REJECTIONS, AiCardVariantContractError } from "./aiCard
 import type { Card, Deck, Note } from "./coreTypes.ts";
 import { needsNextVariant, variantGapElapsed } from "./coreVariantService.ts";
 import { isReviewDueByLearningDay, type createDailyReviewSessionIndex } from "./reviewService.ts";
-import { isOnline } from "./network.ts";
+import { isOnline } from "./host.ts";
 
 type SessionIndex = ReturnType<typeof createDailyReviewSessionIndex>;
 type Entry = { card: Card; deck: Deck; note?: Note };

@@ -1,9 +1,8 @@
 import { matchesCardSearch, parseCardSearchQuery, searchesDuplicates, type CardSearchContext } from "./cardSearchQuery.ts";
 import { duplicateContents, groupDuplicates } from "./duplicateContents.ts";
-import { NO_DUE_DATE } from "./indexedDbStore.ts";
 import type { CardTableSort } from "./libraryModel.ts";
 import { createMainThreadBudget } from "./mainThreadBudget.ts";
-import type { CardCatalogEntry } from "./workspaceReplica.ts";
+import { NO_DUE_DATE, type CardCatalogEntry } from "./workspaceReplica.ts";
 
 /** Same sort keys and code-unit order as the catalog's IndexedDB indexes `deckSort` and `deckDue`. */
 export function catalogSortValue(entry: CardCatalogEntry, field: CardTableSort["field"]): string {

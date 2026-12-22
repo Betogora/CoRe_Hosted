@@ -1122,7 +1122,7 @@ export async function readSampleMedia(graph: ApkgImportGraph, samples: ReadonlyA
     const file = filesBySha1.get(sha1);
     if (!file || total + file.size > SAMPLE_MEDIA_MAX_BYTES) continue;
     const bytes = await file.readBytes();
-    if (await sha1DigestHex(bytes as BufferSource) !== sha1) continue;
+    if (await sha1DigestHex(bytes as Uint8Array<ArrayBuffer>) !== sha1) continue;
     total += bytes.length;
     result.push({ name: file.name, sha1, size: bytes.length, mimeType: file.mimeType, bytes });
   }
@@ -1153,7 +1153,7 @@ export async function* createImportGraphChunks(graph: ApkgImportGraph) {
   }
   for (const file of graph.mediaFiles) {
     const bytes = await file.readBytes();
-    if (bytes.length !== file.size && file.size > 0 || await sha1DigestHex(bytes as BufferSource) !== file.sha1) {
+    if (bytes.length !== file.size && file.size > 0 || await sha1DigestHex(bytes as Uint8Array<ArrayBuffer>) !== file.sha1) {
       throw new Error(`Die Mediendatei „${file.name}“ ist beschädigt.`);
     }
     yield { kind: "media" as const, file: { name: file.name, sha1: file.sha1, size: bytes.length, mimeType: file.mimeType, bytes } };

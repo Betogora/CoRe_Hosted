@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { buildSrcdoc, zoomableImage } from "../presentationFrame.ts";
+import { buildSrcdoc } from "../presentationFrame.ts";
 import type { NotePresentationResult } from "../notePresentation.ts";
-import { CardPresentationSurface, fitReviewFrameToContent } from "./CardPresentationSurface.tsx";
+import { CardPresentationSurface, fitReviewFrameToContent, zoomableImage } from "./CardPresentationSurface.tsx";
 
 function fixture(): { presentation: NotePresentationResult } {
   return {

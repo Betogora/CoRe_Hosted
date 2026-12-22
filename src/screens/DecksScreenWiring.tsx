@@ -1,6 +1,7 @@
 import { createStudyRoute } from "../appNavigation.ts";
 import type { Card, Note } from "../coreTypes.ts";
 import { useAppServices } from "../useAppServices.ts";
+import { useLearningContent } from "../useLearningContent.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { DecksScreen } from "./DecksScreen.tsx";
 import { useDeckDeletion } from "./useDeckDeletion.ts";
@@ -9,6 +10,7 @@ import { useDeckVariants } from "./useDeckVariants.ts";
 
 export function DecksScreenWiring() {
   const { navigation, settings, clock, studyStart, cardCommands, cardEditorServices, deckCommands, variantBatch, requestDeckCoreMode, hydration, mediaStore } = useAppServices();
+  const learningContent = useLearningContent();
   const workspaceStore = useWorkspaceStore();
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const { focusedDeckId, selectedCardId, deckContent, deckContentTab, cardEditorTab, cardEditorReturnContext, cardQuery, navigateToRoute, navigateToView, navigateToViewNow } = navigation;
@@ -16,7 +18,7 @@ export function DecksScreenWiring() {
   const deckVariants = useDeckVariants();
   const deleteDeck = useDeckDeletion();
   if (!state) return null;
-  const learningContentAccount = cardCommands.learningContentAccount();
+  const learningContentAccount = learningContent.account();
   return (
     <>
       <DecksScreen
@@ -29,8 +31,8 @@ export function DecksScreenWiring() {
         cardQuery={cardQuery}
         onOpenDeckContent={(deckId, tab = "children") => navigateToViewNow("kartenstapel", { focusedDeckId: deckId, deckContent: true, deckContentTab: tab })}
         learningContentAccount={learningContentAccount}
-        onGenerateSummary={cardCommands.generateLearningSummary}
-        quiz={learningContentAccount ? { account: learningContentAccount, onGenerateQuiz: cardCommands.generateQuiz, onAskHelp: cardCommands.askCardHelp, onSaveCard: cardCommands.saveManualNote } : undefined}
+        onGenerateSummary={learningContent.generateSummary}
+        quiz={learningContentAccount ? { account: learningContentAccount, onGenerateQuiz: learningContent.generateQuiz, onAskHelp: cardCommands.askCardHelp, onSaveCard: cardCommands.saveManualNote } : undefined}
         onRequestCardPage={cardCommands.requestCardPage}
         now={clock.learningNow}
         dayStartHour={clock.globalSchedulerPreferences.dayStartHour}

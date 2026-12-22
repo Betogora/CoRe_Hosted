@@ -11,7 +11,7 @@ import { catalogEntryFromCard, type CardCatalogEntry } from "./workspaceReplica.
 import { getLearningDayRange } from "./learningDay.ts";
 import { cardSearchContextTerms, deckPatternMatches, isEmptyCardSearch, namePatternMatches, matchesCardSearch, parseCardSearchQuery, pathMatchesCardSearch, withoutCardSearchWords, type CardSearchContext } from "./cardSearchQuery.ts";
 import { collectDeckTreeIds } from "./coreWorkspace.ts";
-import { isSameContent } from "./workspaceStore.ts";
+import { isSameContent } from "./sameContent.ts";
 
 type DateInput = string | number | Date;
 

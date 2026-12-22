@@ -10148,7 +10148,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </thead>
 <tbody><tr>
 <td><code>useAppServices.ts</code></td>
-<td>einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs; ohne Repository und Cloud</td>
+<td>einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs; Repository und Cloud braucht nur <code>useLearningContent.ts</code> direkt</td>
 </tr>
 <tr>
 <td><code>loginActions.ts</code>, <code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code></td>
@@ -10191,6 +10191,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>der eine app-weite Variantenlauf und seine Rückmeldung</td>
 </tr>
 <tr>
+<td><code>useLearningContent.ts</code></td>
+<td>Zusammenfassungen, Quiz und Quellkarten des angemeldeten Kontos erzeugen und laden</td>
+</tr>
+<tr>
 <td><code>useVariantStock.ts</code></td>
 <td>Variantenvorrat der nächsten Karten jedes Stapels außerhalb der Sitzung</td>
 </tr>
@@ -10206,7 +10210,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </thead>
 <tbody><tr>
 <td><code>cardCommands.ts</code></td>
-<td>Kartenseiten, Inhalte speichern und duplizieren; Lernstand, Varianten, Medien, Erstellung, Textimport, KI-Hilfen</td>
+<td>Kartenseiten, Inhalte speichern und duplizieren; Lernstand, Varianten, Medien, Erstellung, Textimport, Kartenhilfe</td>
 </tr>
 <tr>
 <td><code>deckCommands.ts</code></td>
@@ -10214,7 +10218,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>importCommands.ts</code></td>
-<td>Importgraph übernehmen, Cloud-Bestätigung je Import, einmalige Neuübersetzung, Quellkarten</td>
+<td>Importgraph übernehmen, Cloud-Bestätigung je Import, einmalige Neuübersetzung</td>
 </tr>
 <tr>
 <td><code>cardBatchActions.ts</code></td>
@@ -10336,7 +10340,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </thead>
 <tbody><tr>
 <td><code>indexedDbCoreRepository.ts</code></td>
-<td>accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten <code>indexedDb*.ts</code> (außer Import-Commit)</td>
+<td>Umsetzung dieses Vertrags im Browser: accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten <code>indexedDb*.ts</code> (außer Import-Commit)</td>
 </tr>
 <tr>
 <td><code>workspaceHydrationService.ts</code></td>
@@ -10347,8 +10351,12 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status)</td>
 </tr>
 <tr>
-<td><code>network.ts</code></td>
-<td>einzige Abfrage der Verbindung außerhalb von React</td>
+<td><code>workspaceRepository.ts</code></td>
+<td>Vertrag der lokalen Ablage und ihrer Datenformen; jede Plattform bringt ihre Umsetzung mit</td>
+</tr>
+<tr>
+<td><code>host.ts</code></td>
+<td>einziger Zugriff auf Browserfunktionen aus Lernregeln und Datenzugriff; ohne Browser fehlen sie. Einzige Abfrage der Verbindung außerhalb von React</td>
 </tr>
 <tr>
 <td><code>syncEngine.ts</code>, <code>syncMutationPlanner.ts</code></td>

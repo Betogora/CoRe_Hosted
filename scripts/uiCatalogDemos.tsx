@@ -12,7 +12,6 @@ import React, { useRef, useState } from "react";
 import { ArrowUpRight, Ban, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Copy, Eraser, Eye, FileSpreadsheet, FileText, Grid2x2, Info, Layers, List, Maximize2, Menu, MoreHorizontal, Palette, Pencil, PenLine, Play, Plus, RefreshCw, Save, Settings, Sparkles, Star, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { addCardVariant, addNoteField, applyCardStudyStatePatch, cardStudyFromReviewState, type OcclusionMode, createBasicNote, createCoreDeck, createManualNoteContent, createNote, createReviewState, noteBlocks, type ManualContentKind } from "../src/coreModel.ts";
 import type { CardStudyStatePatch, Deck, ExamPlanningSettings, CoreMode, NewReviewOrder, NoteContent, NoteField, OcclusionMask, SavedCardSearch, SyncStatus } from "../src/coreTypes.ts";
-import type { CardEditorServices, DecksCardPageRequest } from "../src/appScreenProps.ts";
 import type { CardEditorTab } from "../src/appNavigation.ts";
 import { NOTE_THEME_COLORS, renderCard, type NotePresentationResult, type NotePresentationTheme } from "../src/notePresentation.ts";
 import type { NoteTypeSource } from "../src/apkgImport.ts";
@@ -49,7 +48,7 @@ import { SettingsSaveBar } from "../src/ui/SettingsSaveBar.tsx";
 import { VariantGenerationBar } from "../src/ui/VariantGenerationBar.tsx";
 import { AppNavigation } from "../src/ui/AppNavigation.tsx";
 import { WorkspaceStoreContext } from "../src/useWorkspaceStore.ts";
-import { createWorkspaceStore } from "../src/workspaceStore.ts";
+import { createWorkspaceStore, type DecksCardPageRequest } from "../src/workspaceStore.ts";
 import { bindFieldTimingsAccount } from "../src/fieldTimings.ts";
 import { DeckAppearanceIcon } from "../src/ui/deckAppearance.tsx";
 import { DeckDeleteDialog, DeckOptionsMenu } from "../src/ui/DeckOptionsMenu.tsx";
@@ -120,6 +119,7 @@ import { QUIZ_CATALOG_STATES, askQuizHelpDemo, catalogQuizzes, generateQuizDemo,
 import { DeckMindMapsPanel } from "../src/screens/DeckMindMapsPanel.tsx";
 import { createLearningSummary, createSummarySettings, loadLearningSummaries, saveLearningSummary } from "../src/learningSummaries.ts";
 import { focusOnMount } from "../src/ui/focusOnMount.ts";
+import type { CardEditorServices } from "../src/cardCommands.ts";
 
 const today = "2026-10-02";
 const heatmapDemo = createStudyHeatmapModelFromCounts({

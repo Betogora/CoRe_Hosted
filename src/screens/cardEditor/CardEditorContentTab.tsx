@@ -1,6 +1,6 @@
 import React from "react";
 import { Save, Trash2, Undo2 } from "lucide-react";
-import type { CardDraftGuard, CardEditorServices } from "../../appScreenProps.ts";
+import type { CardDraftGuard } from "../../appScreenProps.ts";
 import { noteContentMediaRefs, noteEditorValue, notePromptLabel, planNoteContentChange, validateNoteEditorValue, type NoteEditorErrors, type NoteEditorValue } from "../../coreModel.ts";
 import type { Card, NoteContent } from "../../coreTypes.ts";
 import type { ManualImageAttachment } from "../../creationWorkflow.ts";
@@ -14,6 +14,7 @@ import { CoreTooltip } from "../../ui/tooltipUi.tsx";
 import { cardStateLabel, draftChangeSummary, removedCardsDescription, valueForStructure, type NoteContentPlan } from "./cardEditorModel.ts";
 import { CardEditorSection as Section } from "./CardEditorSection.tsx";
 import { NoteContentEditor, type PreviewCard } from "./NoteContentEditor.tsx";
+import type { CardEditorServices } from "../../cardCommands.ts";
 
 const loadImageWorkflow = async (mediaStore: AccountMediaStore) => (await import("../../creationWorkflow.ts")).createCreationWorkflow({ mediaStore });
 

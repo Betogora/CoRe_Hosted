@@ -1,6 +1,5 @@
 import React from "react";
 import { CalendarClock, CalendarDays, Check, Copy, Layers, MoveRight, Snail } from "lucide-react";
-import type { CardEditorServices } from "../../appScreenProps.ts";
 import type { SimilarNote } from "../../cloudRepositoryValidation.ts";
 import { notePromptLabel } from "../../coreModel.ts";
 import type { Card, Deck } from "../../coreTypes.ts";
@@ -21,6 +20,7 @@ import { useOnline } from "./useOnline.ts";
 import { cardStateLabel } from "./cardEditorModel.ts";
 import { CardEditorSection as Section } from "./CardEditorSection.tsx";
 import type { PendingCard } from "./CardEditorContentTab.tsx";
+import type { CardEditorServices } from "../../cardCommands.ts";
 
 const QUICK_DATES = [
   { days: 1, label: "Morgen" },

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { CardEditorServices } from "../../appScreenProps.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, createManualNoteContent, createNote, editVariantText, noteEditorValue, planNoteContentChange, validateNoteEditorValue } from "../../coreModel.ts";
 import { AI_CARD_VARIANT_PROMPT_VERSIONS } from "../../aiCardVariantContract.ts";
 import { cardEditorTitle, draftChangeSummary, variantStateMarks } from "./cardEditorModel.ts";
@@ -9,6 +8,7 @@ import { draftBaseGraph } from "./CardEditorContentTab.tsx";
 import { CardEditorStudyTab } from "./CardEditorStudyTab.tsx";
 import { CardEditorVariantsTab } from "./CardEditorVariantsTab.tsx";
 import { RetrievabilityChart } from "./RetrievabilityChart.tsx";
+import type { CardEditorServices } from "../../cardCommands.ts";
 
 const NOW = "2026-08-06T10:00:00.000Z";
 const services: CardEditorServices = {

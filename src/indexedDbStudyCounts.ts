@@ -3,7 +3,6 @@ import {
   emptyDeckStudySummary,
   STORE,
   type StoredCardCatalog,
-  type WorkspaceDeckSummary,
   requestResult,
 } from "./indexedDbStore.ts";
 import { createDefaultDeckSettings } from "./coreModel.ts";
@@ -13,6 +12,7 @@ import { createSiblingBurying, manuallyBuriedCardIds, type SiblingKind } from ".
 import { getStudyHeatmapDayKey } from "./studyHeatmapModel.ts";
 import { getLearningDayRange } from "./learningDay.ts";
 import type { AccountStudyOverview, DeckStudySummary } from "./workspaceReplica.ts";
+import type { WorkspaceDeckSummary } from "./workspaceRepository.ts";
 
 export function studyOverviewContext(overview: AccountStudyOverview) {
   const separator = overview.contextKey.lastIndexOf(":");

@@ -2,7 +2,7 @@ import { TRANSLATOR_VERSIONS, retranslateNoteContent, type NoteSource, type Note
 import { cardHasStudy, planNoteContentChange, planNoteDeletion } from "./coreModel.ts";
 import type { CloudClient } from "./cloudRepository.ts";
 import type { Card, Note } from "./coreTypes.ts";
-import type { IndexedDbCoreRepository, NoteGraphChange } from "./indexedDbCoreRepository.ts";
+import type { NoteGraphChange, WorkspaceRepository } from "./workspaceRepository.ts";
 import { createMainThreadBudget } from "./mainThreadBudget.ts";
 
 type RetranslationPlan =
@@ -47,7 +47,7 @@ export function planRetranslation(note: Note, cards: Card[], source: NoteTypeSou
 
 const MARKER_KEY = "retranslatedTranslatorVersions";
 
-export async function runAccountRetranslation(client: CloudClient, repository: Pick<IndexedDbCoreRepository, "readSyncMetadata" | "writeSyncMetadata" | "saveNoteGraphs" | "loadNotes">): Promise<number> {
+export async function runAccountRetranslation(client: CloudClient, repository: Pick<WorkspaceRepository, "readSyncMetadata" | "writeSyncMetadata" | "saveNoteGraphs" | "loadNotes">): Promise<number> {
   const marker = JSON.stringify(TRANSLATOR_VERSIONS);
   if (await repository.readSyncMetadata(MARKER_KEY) === marker) return 0;
   const [{ listRetranslationCandidates }, { noteSourceForTranslation, noteTypeSourceForTranslation }] = await Promise.all([

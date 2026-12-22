@@ -8,7 +8,8 @@ import { formatCloudAuthError, signOutCloudAccount } from "./cloudAuth.ts";
 import type { Profile, SyncStatus } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { bindFieldTimingsAccount } from "./fieldTimings.ts";
-import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import type { WorkspaceRepository } from "./workspaceRepository.ts";
 import type { AuthNotice } from "./startSession.ts";
 import { getSupabaseBrowserClient } from "./supabaseClient.ts";
 import { getSupabaseBrowserConfig } from "./supabaseConfig.ts";
@@ -35,7 +36,7 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
   const syncEngineRef = React.useRef<AccountSyncEngine | null>(null);
   const [authPhase, setAuthPhase] = React.useState<AuthPhase>("checking-session");
   const [cloudUser, setCloudUser] = React.useState<User | null>(null);
-  const [workspaceRepository, setWorkspaceRepository] = React.useState<IndexedDbCoreRepository | null>(null);
+  const [workspaceRepository, setWorkspaceRepository] = React.useState<WorkspaceRepository | null>(null);
   const [syncEngine, setSyncEngine] = React.useState<AccountSyncEngine | null>(null);
   const [accountBaselineState, setAccountBaselineState] = React.useState<AccountBaselineState>("uninitialized");
   const [baselineLoadFailed, setBaselineLoadFailed] = React.useState(false);
@@ -53,7 +54,7 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
     setBaselineLoadFailed(false);
     stopCloudBootstrapRetry();
 
-    const started = await bootAuthenticatedWorkspace(supabase, user);
+    const started = await bootAuthenticatedWorkspace(supabase, user, createIndexedDbCoreRepository);
     if (bootRunRef.current !== runId) {
       started.stopCloudBootstrapRetry();
       return;

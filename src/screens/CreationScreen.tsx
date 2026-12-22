@@ -4,7 +4,7 @@ import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
 import { createEmptyApkgImportSession } from "../apkgImportSession.ts";
-import { createCreationWorkflow, type InterruptedImport } from "../creationWorkflow.ts";
+import { createCreationWorkflow } from "../creationWorkflow.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { PageHeader, SoftPanel } from "../ui/coreUi.tsx";
 import { awaitsFirstVariants, type ImportVariantProgress } from "../variantSupply.ts";
@@ -15,6 +15,7 @@ import { CreationHome } from "./CreationHome.tsx";
 import { ManualCreationPanel } from "./ManualCreationPanel.tsx";
 import { AiSourceCreationPanel } from "./AiSourceCreationPanel.tsx";
 import { TextImportPanel } from "./TextImportPanel.tsx";
+import type { InterruptedImport } from "../workspaceRepository.ts";
 
 export type CreationScreenViewProps = Partial<CreationScreenProps> & {
   /** Sends one portion of a source to the AI; absent, automatic creation stays unavailable. */

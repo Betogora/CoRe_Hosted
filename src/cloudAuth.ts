@@ -4,7 +4,7 @@ import type { Tables } from "./database.types.ts";
 import { withGlobalSchedulerPreferences } from "./deckSettings.ts";
 import type { ProfilePatch } from "./profileIntegrity.ts";
 import { normalizeUiPreferences } from "./uiPreferences.ts";
-import { isOnline } from "./network.ts";
+import { isOnline, host } from "./host.ts";
 
 const SESSION_MISSING_CODES = new Set(["AuthSessionMissingError", "session_not_found"]);
 
@@ -213,8 +213,7 @@ export function createCloudAuthRedirectUrl(origin: string) {
 }
 
 function getDefaultAuthRedirectTo() {
-  if (typeof window === "undefined" || !window.location?.origin) return undefined;
-  return createCloudAuthRedirectUrl(window.location.origin);
+  return host.location?.origin ? createCloudAuthRedirectUrl(host.location.origin) : undefined;
 }
 
 export function createProfileRow<Fields extends ProfileFields>(profile: Fields | null | undefined, user: CloudAuthUser, timestamp = nowIso()) {
@@ -493,7 +492,7 @@ function authRedirectParameters(location: CloudAuthLocation) {
   };
 }
 
-export function readCloudAuthRedirectOutcome(location: CloudAuthLocation | null = typeof window === "undefined" ? null : window.location): CloudAuthRedirectOutcome {
+export function readCloudAuthRedirectOutcome(location: CloudAuthLocation | null = host.location ?? null): CloudAuthRedirectOutcome {
   if (!location) return { kind: "none" };
   const parameters = authRedirectParameters(location);
   const code = parameters.get("error_code") ?? parameters.get("error") ?? "";
@@ -513,8 +512,8 @@ export function readCloudAuthRedirectOutcome(location: CloudAuthLocation | null 
 }
 
 export function clearCloudAuthRedirectParams(
-  location: CloudAuthLocation | null = typeof window === "undefined" ? null : window.location,
-  history: CloudAuthHistory | null = typeof window === "undefined" ? null : window.history,
+  location: CloudAuthLocation | null = host.location ?? null,
+  history: CloudAuthHistory | null = host.history ?? null,
 ) {
   if (!location?.href || !history?.replaceState) return undefined;
   const url = new URL(location.href);

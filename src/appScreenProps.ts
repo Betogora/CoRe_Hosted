@@ -1,4 +1,6 @@
-import type { CardEditorVariantServices } from "./cardCommands.ts";
+import type { CardEditorServices, ManualNoteSaveInput } from "./cardCommands.ts";
+import type { DeckSettingsSaveScope, GlobalLearningSettingsSaveScope } from "./deckCommands.ts";
+import type { DecksCardPageRequest } from "./workspaceStore.ts";
 import type { SelectionVariantActions } from "./screens/cardList/VariantSelectionDialog.tsx";
 import type { DeckVariantActions } from "./ui/DeckOptionsMenu.tsx";
 import type { CardSearchContext } from "./cardSearchQuery.ts";
@@ -14,7 +16,6 @@ import type { TagDirectoryEntry } from "./tagDirectory.ts";
 import type { CardTableSort } from "./libraryModel.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
 import type { ImportCommands } from "./importCommands.ts";
-import type { ManualNoteSaveInput } from "./screens/ManualCreationPanel.tsx";
 import type { ExistingTextImportNote, TextImportSaveInput } from "./textImport.ts";
 import type { CreationMethod } from "./useAppNavigation.ts";
 import type { CardCatalogEntry, NoteGraph } from "./workspaceReplica.ts";
@@ -35,8 +36,6 @@ export interface SettingsDraftGuard {
   discard: () => void;
 }
 
-export type DeckSettingsSaveScope = "deck" | "deck-tree";
-export type GlobalLearningSettingsSaveScope = "all-decks" | "new-decks";
 export type SettingsSaveScope = DeckSettingsSaveScope | GlobalLearningSettingsSaveScope;
 
 export interface CreationScreenProps {
@@ -72,27 +71,6 @@ export interface DeckTreeScreenProps {
   deckVariants?: DeckVariantActions;
   onSetDeckCoreMode: (deckId: string, coreMode: CoreMode) => unknown;
   onOpenDeckSettings: (deckId: string) => unknown;
-}
-
-/** Null without a signed-in client; callers check online state themselves. */
-interface CardEditorCloudReads {
-  listCardReviewEvents: (cardId: string, signal: AbortSignal) => Promise<ReviewEvent[]>;
-  listSimilarNotes: (noteId: string, signal: AbortSignal) => Promise<SimilarNote[]>;
-}
-
-export interface CardEditorServices extends CardEditorVariantServices {
-  flagNames: readonly string[];
-  runCardAction: (shown: NoteGraph, cardId: string, action: CardBatchAction) => Promise<CardBatchResult>;
-  buryCards: (cardIds: string[], buried: boolean) => Promise<Card[]>;
-  removeNoteMedia: (graph: NoteGraph, names: string[]) => Promise<NoteGraph | null>;
-  listReviewEvents: (cardId: string) => Promise<ReviewEvent[]>;
-  listTagDirectory: () => Promise<TagDirectoryEntry[]>;
-  listNoteTypes: () => Promise<{ id: string; name: string }[]>;
-  listExamsForDeck: (deckId: string) => Promise<string[]>;
-  prefetchCard: (cardId: string) => void;
-  cloud: CardEditorCloudReads | null;
-  openFlagNames: () => unknown;
-  openSyncConflicts: () => unknown;
 }
 
 export interface DecksScreenProps extends DeckTreeScreenProps {
@@ -141,31 +119,3 @@ export interface DecksScreenProps extends DeckTreeScreenProps {
   /** Resolves false when the answer was dropped (replaced or aborted), so the list asks again. */
   onRequestCardPage?: (request: DecksCardPageRequest) => Promise<boolean | undefined> | void;
 }
-
-export interface DecksCardPageRequest {
-  /** A deck id, or `HIT_LIST_KEY` for the flat hit list over `deckIds`. */
-  deckId: string;
-  deckIds?: string[];
-  page: number;
-  pageSize: 50;
-  query: string;
-  sort: CardTableSort;
-  selectedCardId: string | null;
-  searchContext: CardSearchContext;
-}
-
-export interface DecksCardPage {
-  deckId: string;
-  pages: Readonly<Record<number, CardCatalogEntry[]>>;
-  pageSize: number;
-  totalCount: number;
-  query: string;
-  sort: CardTableSort;
-  deckIds?: string[];
-  selected?: (NoteGraph & { cardId: string }) | null;
-  /** The card the last answered request asked for; while it differs from the selection, the selection is still loading. */
-  requestedCardId?: string | null;
-  loadError?: string | null;
-  limitedToLocalCatalog?: boolean;
-}
-

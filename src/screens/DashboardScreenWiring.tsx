@@ -2,11 +2,13 @@ import React from "react";
 import { currentLearningDay } from "../dashboardWidgets.ts";
 import { rankFrequentDeckIds } from "../uiPreferences.ts";
 import { useAppServices } from "../useAppServices.ts";
+import { useLearningContent } from "../useLearningContent.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { DashboardScreen } from "./DashboardScreen.tsx";
 
 export function DashboardScreenWiring() {
   const { navigation, clock, pomodoro, studyStart, studyPreparation, deckCommands, importCommands, hydration } = useAppServices();
+  const learningContent = useLearningContent();
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const profile = state?.profile;
   // learningNow ticks, so a new learning day re-reads the study days.
@@ -25,7 +27,8 @@ export function DashboardScreenWiring() {
       onStartDeck={studyStart.startDeck}
       onStartAdditionalCards={studyStart.startAdditionalCards}
       onCreateDemo={async () => {
-        const decks = await importCommands.importDemo();
+        const { createWorldCapitalsImportGraph } = await import("../fixtures/worldCapitals.ts");
+        const { decks } = await importCommands.commitImport(createWorldCapitalsImportGraph(), { onMedia: async () => {} });
         navigation.navigateToView("lernen");
         return decks;
       }}
@@ -33,7 +36,7 @@ export function DashboardScreenWiring() {
       onSetPinnedDeckIds={deckCommands.saveDashboardPins}
       onStartExamUnit={studyStart.startExamUnit}
       onLoadExamPlanningData={studyPreparation.loadExamPlanningData}
-      onLoadExamSummaryAvailability={studyPreparation.loadExamSummaryAvailability}
+      onLoadExamSummaryAvailability={learningContent.hasSummaries}
       onLoadExamLocalCardIds={hydration?.listLocalCardIds}
       onSaveExamTasks={deckCommands.saveExamTasks}
     />

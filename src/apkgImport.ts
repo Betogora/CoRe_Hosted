@@ -11,18 +11,10 @@ import {
   type Unversioned,
 } from "./apkgImportWorkerProtocol.ts";
 import type { ImportCommitHost, ImportCommitResult, ImportCommitSettings, ImportWriteLease } from "./indexedDbImportCommit.ts";
+import type { ImportGraph, ImportMediaFile } from "./workspaceRepository.ts";
 
 export { ANKI_PACKAGE_MAX_BYTES } from "./apkgImportInternal.ts";
 export type { ImportSample, NoteTypeSource } from "./apkgNoteTranslation.ts";
-
-/** Its bytes are already checked against the SHA-1. */
-export interface ImportMediaFile {
-  name: string;
-  sha1: string;
-  size: number;
-  mimeType: string;
-  bytes: Uint8Array;
-}
 
 export type ImportGraphChunk =
   | { kind: "decks"; decks: ImportDeck[] }
@@ -36,20 +28,12 @@ export interface ImportCommitTarget extends ImportCommitHost {
   database: IDBDatabase;
 }
 
-interface ImportGraphCounts {
-  deckCount: number;
-  noteCount: number;
-  cardCount: number;
-  reviewEventCount: number;
-  mediaCount: number;
-  ankiGuids: string[];
+/** Translated package; a package read in the worker stays there and is written from there. */
+export interface ImportCommitGraph extends ImportGraph {
+  commit(target: ImportCommitTarget, settings: ImportCommitSettings): Promise<ImportCommitResult>;
 }
 
-/** Translated package; a package read in the worker stays there and is written from there. */
-export interface ImportCommitGraph extends ImportGraphCounts {
-  commit(target: ImportCommitTarget, settings: ImportCommitSettings): Promise<ImportCommitResult>;
-  dispose(): void;
-}
+type ImportGraphCounts = Omit<ImportGraph, "dispose">;
 
 export interface ApkgImportPreview {
   fileName: string;

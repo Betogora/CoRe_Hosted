@@ -30,6 +30,7 @@ import { OcclusionEditor } from "../ui/OcclusionEditor.tsx";
 import { CoreSelect, DeckSelect } from "../ui/selectUi.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { formatBytes } from "./screenConstants.ts";
+import type { ManualNoteSaveInput } from "../cardCommands.ts";
 
 type ManualCreationWorkflow = Pick<
   CreationWorkflow,
@@ -60,13 +61,6 @@ const LEARNING_DIRECTION_OPTIONS = [
 ] as const;
 
 /** A validated manual content; without a deck id the content goes into a new deck of that name. */
-export interface ManualNoteSaveInput {
-  deckId: string | null;
-  deckName: string;
-  content: NoteContent;
-  media: Record<string, string>;
-}
-
 export interface ManualCreationPanelProps {
   /** Without an account the draft lives only while the panel is open. */
   accountId?: string;

@@ -4,15 +4,15 @@ import type { WorkspaceState } from "./coreWorkspace.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { EXAM_SESSION_DECK_ID } from "./examPlanSettings.ts";
 import { createHitSessionDecks, HIT_SESSION_DECK_ID, type HitStudyOrder } from "./hitStudySession.ts";
-import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import type { WorkspaceRepository } from "./workspaceRepository.ts";
 import { getLearningDayKey, getLearningTimeZone } from "./learningDay.ts";
 import { createDailyReviewQueue, type AnsweredTodayCard } from "./reviewService.ts";
 import { buriesSiblings } from "./siblingBurying.ts";
-import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
+import type { CloudClient } from "./cloudQueries.ts";
 import type { StudyWindowCursor, WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
 import type { CardStudySnapshot } from "./cloudRepositoryValidation.ts";
-import { isOnline } from "./network.ts";
+import { isOnline } from "./host.ts";
 
 export interface ExamPlanningData {
   cards: CardStudySnapshot[];
@@ -52,10 +52,10 @@ type StudyStartOutcome =
 
 interface StudyPreparationContext {
   store: WorkspaceStore;
-  repository: IndexedDbCoreRepository;
+  repository: WorkspaceRepository;
   /** Without it the study windows come from the local repository alone. */
   hydration: WorkspaceHydrationService | null;
-  cloud: ReturnType<typeof getSupabaseBrowserClient> | null;
+  cloud: CloudClient | null;
   now: () => string;
 }
 
@@ -169,14 +169,6 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
     return data;
   }
 
-  async function loadExamSummaryAvailability(deckId: string) {
-    const current = store.get().state;
-    if (!current) return false;
-    const { loadLearningSummaries } = await import("./learningSummaries.ts");
-    const result = await loadLearningSummaries({ userId: current.profile.userId, cloud }, [deckId]);
-    return result.summaries.length > 0;
-  }
-
   async function prepareExamUnit(blockId: string | null, examId?: string): Promise<StudyPreparation> {
     const currentState = store.get().state;
     if (!hydration || !currentState) throw new Error("Die Kartenablage ist noch nicht bereit.");
@@ -261,7 +253,6 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
     prepareExamUnit,
     prepareHitSession,
     loadExamPlanningData,
-    loadExamSummaryAvailability,
     forgetExamPlanningData: () => { examPlanningDataCache = null; },
   };
 }

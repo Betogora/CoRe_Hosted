@@ -1,23 +1,31 @@
-import type { AiSourceCardsRequest } from "./aiSourceCardsContract.ts";
-import type { ImportCommitGraph } from "./apkgImport.ts";
-import type { ImportVerificationScope } from "./coreTypes.ts";
+import type { CloudClient } from "./cloudQueries.ts";
+import type { Deck, ImportVerificationScope } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
-import type { CommitImport, ImportedDeckPersistence } from "./creationWorkflow.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { createGlobalDefaultDeckSettings } from "./globalLearningDefaults.ts";
 import { createImportCloudSyncTask, type ImportCloudSyncTask } from "./importCloudSyncTask.ts";
-import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
-import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
+import type { ImportCoreMode, ImportGraph, ImportMediaFile, ImportSource, WorkspaceRepository } from "./workspaceRepository.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
+
+export interface ImportedDeckPersistence {
+  decks: Deck[];
+  rootDeck: Deck | null;
+  rootDeckIds: string[];
+  createdCount: number;
+  keptLocalEdits: number;
+  olderInPackage: number;
+  missingInPackage: number;
+  cloudTask: ImportCloudSyncTask;
+}
 
 interface ImportCommandsContext {
   store: WorkspaceStore;
-  repository: IndexedDbCoreRepository;
+  repository: WorkspaceRepository;
   /** The service follows the media store, which arrives after the workspace opened. */
   hydration: () => WorkspaceHydrationService | null;
-  cloud: ReturnType<typeof getSupabaseBrowserClient> | null;
+  cloud: CloudClient | null;
   syncEngine: () => AccountSyncEngine | null;
   refresh: (options?: { preserveCardPages?: boolean }) => WorkspaceState | null;
 }
@@ -64,7 +72,7 @@ export function createImportCommands(context: ImportCommandsContext) {
   }
 
   /** The same package file after an interrupted takeover continues it. */
-  async function commitImport(graph: ImportCommitGraph, { onMedia, source, coreMode }: Parameters<CommitImport>[1]): Promise<ImportedDeckPersistence> {
+  async function commitImport(graph: ImportGraph, { onMedia, source, coreMode }: { onMedia: (file: ImportMediaFile) => Promise<void>; source?: ImportSource; coreMode?: ImportCoreMode }): Promise<ImportedDeckPersistence> {
     const workspaceHydrationService = hydration();
     const profile = store.get().state?.profile;
     const reimportTargets = workspaceHydrationService ? await workspaceHydrationService.prepareReimport(graph.ankiGuids) : undefined;
@@ -95,11 +103,6 @@ export function createImportCommands(context: ImportCommandsContext) {
     };
   }
 
-  async function importDemo() {
-    const { createWorldCapitalsImportGraph } = await import("./fixtures/worldCapitals.ts");
-    return (await commitImport(createWorldCapitalsImportGraph(), { onMedia: async () => {} })).decks;
-  }
-
   function followSyncStatus() {
     let syncStatus = store.get().syncStatus;
     return store.subscribe(() => {
@@ -125,13 +128,8 @@ export function createImportCommands(context: ImportCommandsContext) {
     return count;
   }
 
-  async function requestSourceCards<R extends AiSourceCardsRequest>(request: R, signal: AbortSignal) {
-    const { requestAiSourceCards } = await import("./aiSourceCards.ts");
-    return requestAiSourceCards(request, cloud, signal);
-  }
-
   return {
-    commitImport, importDemo, followSyncStatus, retranslate, requestSourceCards,
+    commitImport, followSyncStatus, retranslate,
     getInterruptedImport: () => repository.getInterruptedImport(),
   };
 }

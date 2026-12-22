@@ -1611,10 +1611,11 @@ test("zwei Tabs: ein Reimport behält eine Bewertung, die zwischen seinem Lesen 
   const graph = importGraph([{ kind: "notes", notes: [note], noteSources: [], cards: incoming.cards.map((card) => ({ ...card, id: "incoming-card", noteId: note.id })) }]);
   let answered: Awaited<ReturnType<typeof answer>> | null = null;
 
-  await editing.commitImportGraph({ ...graph, commit: (target, settings) => graph.commit({ ...target, lockWrites: async () => {
+  const answeredMeanwhile: ImportCommitGraph = { ...graph, commit: (target, settings) => graph.commit({ ...target, lockWrites: async () => {
     answered ??= await answer();
     return target.lockWrites();
-  } }, settings) }, { deckSettings: {} });
+  } }, settings) };
+  await editing.commitImportGraph(answeredMeanwhile, { deckSettings: {} });
 
   const saved = (await learning.loadNoteGraph("note-0"))!;
   assert.equal(saved.note.content.fields[0].html, "Paketfrage");

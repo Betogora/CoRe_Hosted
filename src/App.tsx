@@ -264,7 +264,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const services = {
     navigation, settings, clock, pomodoro, sync, study, studyStart, studyPreparation, cardCommands, cardEditorServices, deckCommands,
     importCommands, importSession, variantBatch, requestDeckCoreMode: deckCommands.setDeckCoreMode, signOut: () => account.signOut(workspaceStore.get().state?.profile),
-    hydration: workspaceHydrationService, mediaStore,
+    hydration: workspaceHydrationService, mediaStore, cloud: supabase, repository: workspaceRepository,
   };
   const studyDeck = studyRequest ? study.decks?.find((deck) => deck.id === studyRequest.deckId) ?? null : null;
   const deckSettingsDialog = deckSettings ? <React.Suspense fallback={null}><DeckSettingsScreenWiring /></React.Suspense> : null;

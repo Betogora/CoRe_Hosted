@@ -1,4 +1,4 @@
-export type CoreTheme = "light" | "dark";
+import type { CoreTheme } from "./presentationFrame.ts";
 
 export const CORE_THEME_STORAGE_KEY = "core.theme.v1";
 

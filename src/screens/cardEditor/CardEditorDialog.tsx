@@ -1,7 +1,7 @@
 import React from "react";
 import { ChevronDown, ChevronUp, Copy, Pause, Snail, Star, Trash2 } from "lucide-react";
 import type { CardEditorTab } from "../../appNavigation.ts";
-import type { CardDraftGuard, CardEditorServices, DecksScreenProps } from "../../appScreenProps.ts";
+import type { CardDraftGuard, DecksScreenProps } from "../../appScreenProps.ts";
 import type { Card, CardStudyStatePatch, Deck, NoteContent } from "../../coreTypes.ts";
 import type { AccountMediaStore } from "../../mediaStore.ts";
 import type { NoteGraph } from "../../workspaceReplica.ts";
@@ -14,6 +14,7 @@ import { CoreTooltip } from "../../ui/tooltipUi.tsx";
 import { CARD_EDITOR_TAB_LABELS, cardEditorTitle, cardHeaderLabel } from "./cardEditorModel.ts";
 import { CardEditorContentTab, type PendingCard } from "./CardEditorContentTab.tsx";
 import { CardEditorGeneralTab } from "./CardEditorGeneralTab.tsx";
+import type { CardEditorServices } from "../../cardCommands.ts";
 
 const CardEditorVariantsTab = React.lazy(() => import("./CardEditorVariantsTab.tsx").then((module) => ({ default: module.CardEditorVariantsTab })));
 const CardEditorStudyTab = React.lazy(() => import("./CardEditorStudyTab.tsx").then((module) => ({ default: module.CardEditorStudyTab })));

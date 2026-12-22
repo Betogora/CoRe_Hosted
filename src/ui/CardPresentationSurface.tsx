@@ -1,7 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { finishFieldTiming } from "../fieldTimings.ts";
-import { resolvePresentationMedia, zoomableImage } from "../presentationFrame.ts";
+import { resolvePresentationMedia, ZOOMABLE_IMAGE } from "../presentationFrame.ts";
 import type { NotePresentationResult } from "../notePresentation.ts";
 import { CloseButton } from "./actionUi.tsx";
 import { StatusMessage } from "./feedbackUi.tsx";
@@ -10,6 +10,13 @@ import { useModalDialog } from "./useModalDialog.ts";
 const PRESENTATION_FONT_SOURCES = [
   { path: "/fonts/manrope/manrope-variable.woff2", weight: "200 800" },
 ] as const;
+
+/** The card image a click on `target` enlarges, or null. */
+export function zoomableImage(target: EventTarget | null) {
+  // The target belongs to the frame's own window, so `instanceof Element` of this one would never match it.
+  const element = target as Partial<Element> | null;
+  return element?.matches?.(ZOOMABLE_IMAGE) ? element as HTMLImageElement : null;
+}
 
 let cachedPresentationFontCss = "";
 let presentationFontCssPromise: Promise<string> | null = null;

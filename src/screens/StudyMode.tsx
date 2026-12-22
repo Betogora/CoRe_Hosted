@@ -49,7 +49,7 @@ import type { AnsweredTodayCard, DailyReviewProgressSummary } from "../reviewSer
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import type { AccountMediaStore } from "../mediaStore.ts";
 import type { CardEditorTab } from "../appNavigation.ts";
-import { isOnline } from "../network.ts";
+import { isOnline } from "../host.ts";
 
 export interface StudyModeProps extends Partial<Pick<GlobalSchedulerPreferences, "dayStartHour" | "learnAheadMinutes" | "leechThreshold" | "easyDays">> {
   shortcutsSuspended?: boolean;

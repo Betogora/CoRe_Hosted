@@ -12,19 +12,7 @@ import {
   transactionDone,
   catalogEntry,
 } from "./indexedDbStore.ts";
-
-export interface CatalogCursor {
-  sortValue: string;
-  id: string;
-}
-
-export interface CardPageRequest {
-  page?: number;
-  pageSize?: number;
-  query?: string;
-  sort?: CardTableSort;
-  searchContext?: CardSearchContext;
-}
+import type { CatalogCursor, CardPageRequest } from "./workspaceRepository.ts";
 
 /** Catalog rows read per transaction while the search index loads; small enough to keep each task short. */
 const SEARCH_INDEX_BATCH_SIZE = 1_000;

@@ -1,6 +1,6 @@
 import React from "react";
 import { Layers } from "lucide-react";
-import type { GlobalLearningSettingsSaveScope, NavigateToView, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
+import type { NavigateToView, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
 import { normalizeLearnAheadMinutes, normalizeLeechThreshold } from "../deckSettings.ts";
 import { EASY_DAY_KEYS, normalizeEasyDays } from "../easyDays.ts";
 import type { Deck, EasyDayLevel, EasyDays, GlobalSchedulerPreferences, LearningProfileTemplate, Profile } from "../coreTypes.ts";
@@ -21,6 +21,7 @@ import { DeckSelect } from "../ui/selectUi.tsx";
 import type { LearningSettingsSection } from "../appNavigation.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import { NEW_DECK_DEFAULT_AREAS } from "./SettingsDialog.tsx";
+import type { GlobalLearningSettingsSaveScope } from "../deckCommands.ts";
 
 export interface GlobalCardSettingsScreenProps {
   section: LearningSettingsSection;
