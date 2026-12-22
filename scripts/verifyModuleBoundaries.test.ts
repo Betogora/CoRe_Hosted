@@ -129,17 +129,18 @@ test("Regeln 7 bis 9: Pakete kennen die App nicht, der Server nur packages/core;
 
 test("Serverfunktionen importieren in der ganzen Kette relativ mit .js; Typen und Module außerhalb bleiben frei", () => {
   const files = {
-    "api/frage.ts": 'import { route } from "../server/route.js";\nimport type { A } from "../packages/core/src/a.ts";\nimport { b } from "#core/b.ts";',
+    "api/frage.ts": 'import { route } from "../server/route.js";\nimport type { A } from "../packages/core/src/a.ts";\nimport { b } from "#core/b.js";',
     "server/route.ts": 'import { vertrag } from "../packages/core/src/vertrag.js";\nimport { get } from "node:http";',
-    "packages/core/src/vertrag.ts": 'import { host } from "./host.ts";',
+    "packages/core/src/vertrag.ts": 'import { host } from "./host.ts";\nimport { b } from "./b";',
     "packages/core/src/host.ts": "",
     "packages/core/src/a.ts": 'import { host } from "./host.ts";',
     "packages/core/src/b.ts": "",
   };
   const importsByFile = new Map(Object.entries(files).map(([file, text]) => [file, collectImports(file, text)] as const));
   assert.deepEqual(checkServerChain(importsByFile).map((message) => message.split(" läuft")[0] + message.match(/importiert [^;]+/)![0]), [
-    "api/frage.ts:importiert #core/b.ts",
+    "api/frage.ts:importiert #core/b.js",
     "packages/core/src/vertrag.ts:importiert ./host.ts",
+    "packages/core/src/vertrag.ts:importiert ./b",
   ]);
 });
 

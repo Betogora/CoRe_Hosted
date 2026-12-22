@@ -63,7 +63,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - `ui/` importiert nichts aus `screens/`.
 - `erratum/` (Feedback) nur über `appFeatureLoading.tsx`; im Startpaket allein `erratumShortcut.ts`, Köpfe über `ui/feedbackEntry.ts`. Kerntypen, Repository, Sync und IndexedDB kennen es nicht.
 - `.ts`-Module direkt unter `apps/web/src/` außer `use*.ts` und `appScreenProps.ts` sowie alle Pakete kennen weder React noch `screens/` oder `ui/`.
-- `packages/core` importiert weder `packages/data` noch die App, `packages/data` nicht die App, der Server aus beiden höchstens Typen; nur Tests greifen weiter. `packages/tsconfig.json` prüft die Pakete ohne Browsertypen.
+- `packages/core` importiert weder `packages/data` noch die App, `packages/data` nicht die App. Der Server lädt Werte nur aus `packages/core`. Nur Tests greifen weiter. `packages/tsconfig.json` prüft die Pakete ohne DOM-Typen; `localStorage` und `navigator` kennt es über die Node-Typen trotzdem.
 - Jede Datei, die eine Vercel Function ausführt, importiert relativ mit der Endung `.js`, auch in `packages/core` ([ADR-059](decisions.md#adr-059--monorepo-mit-node-importpfaden-statt-workspaces)).
 
 ## Navigation und URL-Kontext

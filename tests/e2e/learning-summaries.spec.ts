@@ -144,6 +144,8 @@ test("Ein Dokument wächst ohne Seitenumbruch; Text, Schrift und Zeichnungen ble
   expect((await editor.boundingBox())!.height).toBeGreaterThan(2000);
   await panel.getByRole("combobox", { name: "Schrift", exact: true }).click();
   await page.getByRole("option", { name: "Serif", exact: true }).click();
+  // The closing list hands the focus back to its field; typing before that would end up there.
+  await expect(panel.getByRole("combobox", { name: "Schrift", exact: true })).toBeFocused();
   await panel.getByRole("spinbutton", { name: "Schriftgröße in Pixel", exact: true }).fill("22");
   await panel.getByRole("spinbutton", { name: "Schriftgröße in Pixel", exact: true }).press("Enter");
   await panel.getByRole("button", { name: "Schriftgröße erhöhen", exact: true }).click();

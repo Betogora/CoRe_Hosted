@@ -212,9 +212,9 @@ export function checkServerChain(importsByFile: ReadonlyMap<string, readonly Imp
   const seen = new Set(queue);
   for (const file of queue) {
     for (const { specifier, target, typeOnly } of importsByFile.get(file) ?? []) {
-      if (typeOnly || !importsByFile.has(target)) continue;
+      if (typeOnly || !/^[.#]/.test(specifier)) continue;
       if (!/^\..+\.js$/.test(specifier)) messages.push(`${file}: läuft in einer Serverfunktion und importiert ${specifier}; dort relativ und mit der Endung .js importieren.`);
-      if (!seen.has(target)) { seen.add(target); queue.push(target); }
+      if (importsByFile.has(target) && !seen.has(target)) { seen.add(target); queue.push(target); }
     }
   }
   return messages;

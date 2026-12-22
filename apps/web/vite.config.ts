@@ -230,7 +230,6 @@ function localAiRoutes(): Plugin {
 }
 
 export default defineConfig({
-  root: fileURLToPath(new URL(".", import.meta.url)),
   envDir: fileURLToPath(REPOSITORY),
   cacheDir: process.env.CORE_VITE_CACHE_DIR ? resolve(process.env.CORE_VITE_CACHE_DIR) : undefined,
   build: {

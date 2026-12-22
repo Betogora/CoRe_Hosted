@@ -12,7 +12,7 @@ so packages and ``apkg-matrix.expected.json`` are always regenerated together:
 Each note carries the target expectation of the universal CoRe content model:
 field roles, card keys, visible text before and after reveal, deck placement
 and learning state. Known gaps of the current implementation are tracked in
-``src/apkgFormatMatrix.test.ts``, never here.
+``apps/web/src/apkgFormatMatrix.test.ts``, never here.
 """
 
 from __future__ import annotations
