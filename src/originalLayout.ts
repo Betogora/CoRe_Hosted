@@ -1,9 +1,11 @@
-// Rules on these selectors only restyle Anki's default card; anything else is the author's own design.
-const CARD_LEVEL_SELECTOR = /^(?:\.card|\.card\.night_?mode|\.night_?mode\.card|\.night_?mode \.card)$/;
+// Classes and IDs Anki itself puts on a card and its platform. Rules on them or on plain elements only restyle Anki's
+// default card; a name of the author's own means markup built for that design.
+const ANKI_NAMES = /^(?:card\d*|night_?mode|cloze(?:-inactive|-hidden)?|mobile|win|mac|lin|linux|android|ankidroid|iphone|ipad|chrome|safari|gecko|js|hint|replay-?button|soundlink|answer|typeans|type(?:good|bad|missed)|qa)$/i;
 
 export function hasOwnDesign(css: string): boolean {
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)]
-    .some((rule) => rule[1].split(",").some((selector) => !CARD_LEVEL_SELECTOR.test(selector.trim().replace(/\s+/g, " ").toLowerCase())));
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{};]+)\{/g)]
+    .filter(([, selector]) => !selector.trim().startsWith("@"))
+    .some(([, selector]) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
 }
 
 export function needsScript(template: { front: string; back: string }): boolean {

@@ -5,6 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createApkgImportPreview, type ApkgImportPreview } from "../apkgImport.ts";
 import { createEmptyApkgImportSession, type ApkgImportSession } from "../apkgImportSession.ts";
+import { createCoreDeck } from "../coreModel.ts";
 import { ApkgImportPanel } from "./ApkgImportPanel.tsx";
 
 async function fixturePreview(path: string): Promise<ApkgImportPreview> {
@@ -15,6 +16,7 @@ async function fixturePreview(path: string): Promise<ApkgImportPreview> {
 function renderPanel(session: ApkgImportSession, props: Partial<React.ComponentProps<typeof ApkgImportPanel>> = {}) {
   return renderToStaticMarkup(
     <ApkgImportPanel
+      decks={[]}
       workflow={{} as React.ComponentProps<typeof ApkgImportPanel>["workflow"]}
       session={session}
       onSessionChange={() => undefined}
@@ -65,6 +67,23 @@ test("die Vorschau zeigt Kennzahlen und eine blätterbare Beispielkarte, aber ke
   assert.match(markup, /aria-label="Vorige Karte"[^>]*disabled=""|disabled=""[^>]*aria-label="Vorige Karte"/);
   assert.match(markup, />1 von 3</);
   assert.doesNotMatch(markup, /Warnung/);
+});
+
+test("die Vorschau zeigt CoRe-Schalter und Umfang immer; ein Reimport beginnt mit der Einstellung des vorhandenen Stapels", async () => {
+  const preview = await fixturePreview("matrix/standard-latest.apkg");
+  const switchOf = (markup: string) => /<input[^>]*aria-label="CoRe"[^>]*>|<button[^>]*aria-label="CoRe"[^>]*>/.exec(markup)?.[0] ?? "";
+  const scopeOf = (markup: string) => [...markup.matchAll(/<button[^>]*>(?=Die nächsten 15|Alle fälligen)/g)].map(([tag]) => tag);
+  const fresh = renderPanel(previewSession(preview));
+  assert.match(switchOf(fresh), /checked/);
+  assert.equal(scopeOf(fresh).length, 2);
+  assert.match(scopeOf(fresh)[0], /aria-pressed="true"/);
+  assert.doesNotMatch(scopeOf(fresh).join(""), /disabled/);
+
+  const existing = createCoreDeck({ id: "deck", name: "Matrix Standard", source: "anki-apkg", ankiDeckId: preview.ankiDeckIds[0], deckSettings: { coreMode: "off" } });
+  const off = renderPanel(previewSession(preview), { decks: [existing] });
+  assert.doesNotMatch(switchOf(off), /checked=""/);
+  assert.equal(scopeOf(off).filter((tag) => tag.includes('disabled=""')).length, 2, "ausgeschaltet bleibt der Umfang sichtbar, aber gesperrt");
+  assert.match(switchOf(renderPanel(previewSession(preview, { coreMode: "on" }), { decks: [existing] })), /checked=""/, "die eigene Wahl geht vor");
 });
 
 test("fehlende Medien erscheinen als Kennzahl und zugeklappte Warnung", async () => {

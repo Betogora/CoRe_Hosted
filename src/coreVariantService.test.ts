@@ -7,6 +7,7 @@ import {
   classifyCardEligibility,
   describeVariantReadiness,
   hasOlderVariantRefusal,
+  missingVariantReason,
   needsNextVariant,
   nextVariantStage,
   selectReviewVariant,
@@ -299,3 +300,17 @@ test("Bereitschaft nennt Lernstufe, Schwelle und Variantenzahl des Stapels", () 
   assert.equal(describeVariantReadiness(dueAt(10), {}, lastAnswer).nextVariantId, "v1", "es zählt der Zeitpunkt der nächsten Abfrage");
 });
 
+
+test("die Diagnose nennt, warum eine gezeigte Karte keine Variante hat", () => {
+  const { note, cards } = createBasicNote("deck", "Frage", "Antwort");
+  const ready = { ...matureCard(), noteId: cards[0].noteId, promptKey: cards[0].promptKey };
+  const bare = { ...ready, variants: [] };
+  const refusal = { state: "not_rephrasable" as const, failures: 0, promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, contentRevision: note.contentRevision, updatedAt: RELEASED };
+  assert.equal(missingVariantReason(note, bare, { coreMode: "off" }, RELEASED), "core-off");
+  assert.equal(missingVariantReason(note, { ...bare, study: { ...bare.study, lastRating: "again" } }, ON, RELEASED), "not-ripe");
+  assert.equal(missingVariantReason(note, bare, ON, LAST_ANSWER), "too-soon");
+  assert.equal(missingVariantReason(note, { ...bare, variantRefusal: refusal }, ON, RELEASED), "refused");
+  assert.equal(missingVariantReason(note, ready, ON, RELEASED), "arrived-late");
+  assert.equal(missingVariantReason(note, { ...bare, promptKey: "unbekannt" }, ON, RELEASED), "unsuitable");
+  assert.equal(missingVariantReason(note, bare, ON, RELEASED), null, "sie kann noch entstehen");
+});

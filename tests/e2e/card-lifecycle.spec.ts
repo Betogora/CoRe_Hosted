@@ -382,6 +382,8 @@ test("[Vertrag: KI-Basic-Variante] @golden-e2e @beta-core @hosted-core abgefange
   let releaseProvider!: () => void;
   const providerGate = new Promise<void>((resolve) => { releaseProvider = resolve; });
   await page.route("**/api/ai/card-variant", async (route) => {
+    // The app prepares variants for the next cards of the other decks as well.
+    if (route.request().postDataJSON().source.front !== "Welche Aufgabe hat ATP?") return route.fallback();
     expect(route.request().postDataJSON()).toEqual({
       kind: "basic",
       source: { front: "Welche Aufgabe hat ATP?", back: "ATP überträgt chemische Energie." },

@@ -10143,6 +10143,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td><code>useCardVariantBatch.ts</code></td>
 <td>der eine app-weite Variantenlauf und seine Rückmeldung</td>
 </tr>
+<tr>
+<td><code>useVariantStock.ts</code></td>
+<td>Variantenvorrat der nächsten Karten jedes Stapels außerhalb der Sitzung</td>
+</tr>
 </tbody></table>
 <h3 id="modules--befehle" class="core-heading-3" tabindex="-1">Befehle <a class="docs-anchor" href="#modules--befehle" aria-label="Link zu Befehle">#</a></h3>
 <p>Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Sync. Jede Schreibung übernimmt den Repository-Stand in den Store und fordert einen Sync an.</p>
@@ -10208,7 +10212,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>variantSupply.ts</code></td>
-<td>fällige Karten mit bereiter und mit fehlender Variante</td>
+<td>fällige Karten mit bereiter und mit fehlender Variante; Lücken im Variantenvorrat</td>
 </tr>
 <tr>
 <td><code>cardSearchQuery.ts</code>, <code>tagDirectory.ts</code></td>
@@ -10365,7 +10369,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </article><article id="decisions--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="decisions.md">decisions.md</a></p><h1 id="decisions--gültige-entscheidungen" class="core-heading-1" tabindex="-1">Gültige Entscheidungen <a class="docs-anchor" href="#decisions--gültige-entscheidungen" aria-label="Link zu Gültige Entscheidungen">#</a></h1>
 <p><a href="index.html#readme--wann-ein-adr-entsteht">Aufnahmekriterien</a>. Nummern bleiben stabil. Die Begründung steht hier, der aktuelle Vertrag beim jeweiligen Fachthema.</p>
 <h2 id="decisions--adr-011--schmale-ki-routen-über-openrouter" class="core-heading-2" tabindex="-1">ADR-011 — Schmale KI-Routen über OpenRouter <a class="docs-anchor" href="#decisions--adr-011--schmale-ki-routen-über-openrouter" aria-label="Link zu ADR-011 — Schmale KI-Routen über OpenRouter">#</a></h2>
-<p>Vier authentifizierte Serverrouten begrenzen Zugriff, Kosten und Datenabfluss ohne allgemeine Chat- oder Jobplattform. Quiz und Quellenkarten teilen <code>source-cards</code>. Nur bereinigter, erforderlicher Text geht an festgelegte bezahlte OpenRouter-Modelle mit ZDR und Trainingsverbot. Keine Bilder, keine gespeicherten Chats. Nur die begrenzte Varianten-Vorausschau im geöffneten Tab darf ohne Einzelauftrag laufen. Das Schlüssellimit schützt das Gesamtbudget. Vor externer Lernhilfe sind Kontingent je Konto und Ergänzung dieses ADR erforderlich.</p>
+<p>Vier authentifizierte Serverrouten begrenzen Zugriff, Kosten und Datenabfluss ohne allgemeine Chat- oder Jobplattform. Quiz und Quellenkarten teilen <code>source-cards</code>. Nur bereinigter, erforderlicher Text geht an festgelegte bezahlte OpenRouter-Modelle mit ZDR und Trainingsverbot. Keine Bilder, keine gespeicherten Chats. Ohne Einzelauftrag laufen im geöffneten Tab nur die begrenzte Varianten-Vorausschau und ein kleiner Variantenvorrat je Stapel: Lernen wartet nie auf die KI, deshalb müssen die nächsten Varianten vor dem Lernstart bereitliegen. Das Schlüssellimit schützt das Gesamtbudget. Vor externer Lernhilfe sind Kontingent je Konto und Ergänzung dieses ADR erforderlich.</p>
 <h2 id="decisions--adr-013--transiente-lernuhr-für-echte-accountkarten" class="core-heading-2" tabindex="-1">ADR-013 — Transiente Lernuhr für echte Accountkarten <a class="docs-anchor" href="#decisions--adr-013--transiente-lernuhr-für-echte-accountkarten" aria-label="Link zu ADR-013 — Transiente Lernuhr für echte Accountkarten">#</a></h2>
 <p>Nur echte Kontokarten bilden den tatsächlichen Lernverlauf ab. Daher ist der Zeitversatz flüchtig und berührt keine Betriebszeit. Das Umstellen schreibt nichts, eine Bewertung in der simulierten Zukunft ist dagegen ein echtes synchronisiertes Review.</p>
 <h2 id="decisions--adr-015--globale-fsrs-statistik-und-anki-historie" class="core-heading-2" tabindex="-1">ADR-015 — Globale FSRS-Statistik und Anki-Historie <a class="docs-anchor" href="#decisions--adr-015--globale-fsrs-statistik-und-anki-historie" aria-label="Link zu ADR-015 — Globale FSRS-Statistik und Anki-Historie">#</a></h2>

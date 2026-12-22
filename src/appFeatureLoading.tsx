@@ -8,7 +8,7 @@ export { FeedbackEntryContext } from "./ui/feedbackEntry.ts";
 import type { SettingsDialogProps } from "./screens/SettingsDialog.tsx";
 import { useToast } from "./ui/feedbackUi.tsx";
 
-type AppFeatureId = "card-settings" | "creation" | "dashboard" | "deck-settings" | "decks" | "erratum" | "exams" | "help" | "import-drop" | "learn" | "settings" | "settings-dialog" | "simulator" | "statistics" | "study";
+type AppFeatureId = "card-settings" | "creation" | "dashboard" | "deck-settings" | "decks" | "erratum" | "exams" | "help" | "import-drop" | "learn" | "settings" | "settings-dialog" | "simulator" | "statistics" | "study" | "variants";
 
 // `chunk` is the build's chunk name of the screen module or of its wiring, which loads the screen with it; the build
 // lists its files under that name.
@@ -29,6 +29,7 @@ const featureLoaders = {
   simulator: { chunk: "SimulatorScreenWiring", load: () => import("./screens/SimulatorScreenWiring.tsx").then(({ SimulatorScreenWiring }) => ({ default: SimulatorScreenWiring })) },
   statistics: { chunk: "StatisticsScreenWiring", load: () => import("./screens/StatisticsScreenWiring.tsx").then(({ StatisticsScreenWiring }) => ({ default: StatisticsScreenWiring })) },
   study: { chunk: "StudyModeWiring", load: () => import("./screens/StudyModeWiring.tsx").then(({ StudyModeWiring }) => ({ default: StudyModeWiring })) },
+  variants: { chunk: "VariantGenerationBarWiring", load: () => import("./screens/VariantGenerationBarWiring.tsx").then(({ VariantGenerationBarWiring }) => ({ default: VariantGenerationBarWiring })) },
 } satisfies Record<AppFeatureId, { chunk: string; load: () => Promise<{ default: React.ComponentType<any> }> }>;
 
 const featurePromises = new Map<AppFeatureId, Promise<{ default: React.ComponentType<any> }>>();
@@ -126,6 +127,7 @@ export const SettingsDialog = React.lazy<React.ComponentType<SettingsDialogProps
 export const SettingsScreenWiring = React.lazy(() => loadAppFeature("settings"));
 export const StatisticsScreenWiring = React.lazy(() => loadAppFeature("statistics"));
 export const StudyModeWiring = React.lazy(() => loadAppFeature("study"));
+export const VariantGenerationBarWiring = React.lazy(() => loadAppFeature("variants"));
 
 const ErratumMode = React.lazy<React.ComponentType<ErratumModeProps>>(() => loadAppFeature("erratum") as Promise<{ default: React.ComponentType<ErratumModeProps> }>);
 

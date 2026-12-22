@@ -15,7 +15,8 @@ export interface TemplateDiagnostic { code: string; level: "info" | "warning" | 
 interface CompiledSafeTemplate { ast: SafeTemplateAst; compatibility: TemplateCompatibility; diagnostics: TemplateDiagnostic[] }
 
 const SAFE_FILTERS = new Set(["cloze", "furigana", "hint", "kana", "kanji", "text", "tts", "type"]);
-const SPECIAL_FIELDS = new Set(["Tags", "Deck", "Subdeck", "Card", "Type"]);
+/** `FrontSide` counts as a field only behind a filter, such as the `{{edit::FrontSide}}` of an add-on. */
+const SPECIAL_FIELDS = new Set(["FrontSide", "Tags", "Deck", "Subdeck", "Card", "Type"]);
 
 function addDiagnostic(diagnostics: TemplateDiagnostic[], code: string, message: string, detail: string | null = null, level: TemplateDiagnostic["level"] = "warning") {
   if (!diagnostics.some((candidate) => candidate.code === code && candidate.detail === detail)) diagnostics.push({ code, level, message, detail });

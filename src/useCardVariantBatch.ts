@@ -1,7 +1,7 @@
 import React from "react";
 import { createDefaultDeckSettings } from "./coreModel.ts";
 import { CARD_VARIANT_CANDIDATE_QUERY, deckTreeQuery, runCardVariantBatch, selectVariantCandidates, summarizeCardVariantBatch, type CardVariantBatchMode, type CardVariantBatchSummary, type VariantCandidates } from "./cardVariantBatch.ts";
-import type { Card, Deck } from "./coreTypes.ts";
+import type { Card, Deck, Note } from "./coreTypes.ts";
 import { collectDeckTreeIds } from "./coreWorkspace.ts";
 import { DEFAULT_CARD_TABLE_SORT } from "./libraryModel.ts";
 import { loadVariantSupply, type VariantSupplySource } from "./variantSupply.ts";
@@ -39,7 +39,7 @@ export function useCardVariantBatch({ cards, store, generate, clock, onToast }: 
   cards: BatchCardSource | null;
   store: Pick<WorkspaceStore, "get">;
   /** Need not be stable. */
-  generate: (deckId: string, cardId: string, mode: CardVariantBatchMode) => Promise<unknown>;
+  generate: (cardId: string, mode: CardVariantBatchMode, isWanted: (body: { card: Card; note: Note }) => boolean) => Promise<unknown>;
   clock: { getLearningNow: () => string; globalSchedulerPreferences: { dayStartHour: number }; learningTimeZone: string };
   onToast: (message: string, options?: { tone?: ToastTone }) => void;
 }) {
@@ -90,7 +90,7 @@ export function useCardVariantBatch({ cards, store, generate, clock, onToast }: 
     setView({ deck, mode, done: 0, created: 0, total: null, outcome: null });
     void runCardVariantBatch({
       ...selected,
-      generate: (cardId) => generateVariant(deck.id, cardId, mode),
+      generate: (cardId, isWanted) => generateVariant(cardId, mode, isWanted),
       signal: controller.signal,
       onProgress: (progress) => {
         if (progress.phase === "generating") setView((current) => current && { ...current, done: progress.done, created: progress.created, total: progress.total });

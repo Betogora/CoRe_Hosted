@@ -154,6 +154,20 @@ export function needsNextVariant(note: Pick<Note, "content" | "contentRevision">
     && classifyCardEligibility(note, card, settings).eligible;
 }
 
+/**
+ * Why a card asked at `now` cannot have a variant for its stage; null when one is ready or still to be created. Codes
+ * for feedback reports.
+ */
+export function missingVariantReason(note: Pick<Note, "content" | "contentRevision">, card: Card, deckSettings: DeckSettingsInput = {}, now: string | number | Date) {
+  const settings = createDefaultDeckSettings(deckSettings);
+  if (settings.coreMode === "off") return "core-off";
+  if (!isCardReadyForVariants(card, settings)) return "not-ripe";
+  if (!variantGapElapsed(card, now)) return "too-soon";
+  if (activeVariantRefusal(note, card)) return "refused";
+  if (chainVariants(card, settings).length > reachedVariantStage(card)) return "arrived-late";
+  return classifyCardEligibility(note, card, settings).eligible ? null : "unsuitable";
+}
+
 /** The number a variant carries in the card editor and in the review. */
 export function variantNumber(card: Pick<Card, "variants">, variantId: string): number {
   return card.variants.filter((variant) => !variant.deletedAt).findIndex((variant) => variant.id === variantId) + 1;

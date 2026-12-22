@@ -1,5 +1,5 @@
 import type { ApkgCreationPreview } from "./creationWorkflow.ts";
-import type { Deck } from "./coreTypes.ts";
+import type { CoreMode, Deck } from "./coreTypes.ts";
 
 export interface ApkgImportJob {
   fileName?: string;
@@ -16,6 +16,8 @@ export interface ImportCompletion {
   deck: Deck;
   createdCount: number;
   reimport: { keptLocalEdits: number; olderInPackage: number; missingInPackage: number } | null;
+  rootDeckIds: string[];
+  allDueVariants: boolean;
 }
 
 export interface ApkgImportSession {
@@ -23,6 +25,9 @@ export interface ApkgImportSession {
   selectedFile: File | null;
   job: ApkgImportJob | null;
   preview: ApkgCreationPreview | null;
+  /** Null until chosen; the panel then shows the setting of a deck that already exists. */
+  coreMode: CoreMode | null;
+  allDueVariants: boolean;
   isParsing: boolean;
   /** Null outside the package analysis. */
   analysisAbort: AbortController | null;
@@ -37,6 +42,8 @@ export function createEmptyApkgImportSession(version = 0): ApkgImportSession {
     selectedFile: null,
     job: null,
     preview: null,
+    coreMode: null,
+    allDueVariants: false,
     isParsing: false,
     analysisAbort: null,
     completion: null,

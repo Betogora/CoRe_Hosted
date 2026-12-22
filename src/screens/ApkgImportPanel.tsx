@@ -6,16 +6,20 @@ import { ANKI_PACKAGE_MAX_BYTES, type ImportMediaFile, type ImportSample } from 
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
 import { NoteCardContent } from "../ui/NoteCardContent.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "../ui/noteLayoutContext.ts";
-import { SoftPanel, StatTile } from "../ui/coreUi.tsx";
+import { CoreModeControl, CoreSegmentedControl, SoftPanel, StatTile } from "../ui/coreUi.tsx";
+import { CoreVariantHint } from "../ui/InfoHint.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { sharedFileTarget } from "../sharedFile.ts";
 import { isTextImportFile } from "../textImport.ts";
+import type { Deck } from "../coreTypes.ts";
+import { VARIANT_STOCK_SIZE } from "../variantSupply.ts";
 import { formatBytes } from "./screenConstants.ts";
 
 type ApkgWorkflow = Pick<CreationWorkflow, "commitApkgPreview" | "parseApkgFile">;
 
 export interface ApkgImportPanelProps {
+  decks: Deck[];
   workflow: ApkgWorkflow;
   session: ApkgImportSession;
   onSessionChange: React.Dispatch<React.SetStateAction<ApkgImportSession>>;
@@ -40,6 +44,7 @@ const ANALYSIS_PROGRESS_BY_STEP: Record<string, number> = {
 };
 
 const APKG_SAMPLE_CARD_LIMIT = 3;
+const VARIANT_SCOPES = [{ value: "next", label: `Die nächsten ${VARIANT_STOCK_SIZE}` }, { value: "due", label: "Alle fälligen" }] as const;
 const IMPORT_FILE_ACCEPT = ".apkg,.colpkg,.txt,.csv,.tsv";
 
 const EMPTY_MEDIA: ImportMediaFile[] = [];
@@ -103,11 +108,13 @@ export function ImportSamplePreview({ samples, urlsBySha1 }: { samples: ImportSa
   );
 }
 
-export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionCurrent, onResetSession, onCompleted, onTextFile, interruptedImport = null, pendingFile = null, onPendingFileTaken }: ApkgImportPanelProps) {
+export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isSessionCurrent, onResetSession, onCompleted, onTextFile, interruptedImport = null, pendingFile = null, onPendingFileTaken }: ApkgImportPanelProps) {
   const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
   const showToast = useToast();
   const { selectedFile, job, preview, isParsing, completion, phaseProgress } = session;
   const sessionVersion = session.version;
+  const existingDecks = preview ? decks.filter((deck) => deck.source === "anki-apkg" && deck.ankiDeckId && preview.ankiDeckIds.includes(deck.ankiDeckId)) : [];
+  const coreMode = session.coreMode ?? (existingDecks.length && existingDecks.every((deck) => deck.deckSettings.coreMode === "off") ? "off" : "on");
   const sampleUrlsBySha1 = useSampleMediaUrls(preview?.sampleMedia ?? EMPTY_MEDIA);
 
   function updateSession(update: (current: ApkgImportSession) => ApkgImportSession) {
@@ -154,7 +161,7 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
 
   async function parseFile(file: File) {
     preview?.commitGraph.dispose();
-    updateSession((current) => ({ ...current, selectedFile: file, preview: null, completion: null, phaseProgress: { phase: "analyzing", percent: 0 } }));
+    updateSession((current) => ({ ...current, selectedFile: file, preview: null, coreMode: null, allDueVariants: false, completion: null, phaseProgress: { phase: "analyzing", percent: 0 } }));
     if (file.size > ANKI_PACKAGE_MAX_BYTES) {
       setPhaseProgress(null);
       setJob({
@@ -210,9 +217,10 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
     try {
       const result = await workflow.commitApkgPreview(preview, {
         onProgress: (percent) => reportProgress("committing", percent),
+        coreMode: { value: coreMode, chosen: session.coreMode !== null },
       });
       if (!result.rootDeck) throw new Error("Der Import hat keinen Stapel angelegt.");
-      const { rootDeck, createdCount, keptLocalEdits, olderInPackage, missingInPackage, cloudTask, mediaTask } = result;
+      const { rootDeck, rootDeckIds, createdCount, keptLocalEdits, olderInPackage, missingInPackage, cloudTask, mediaTask } = result;
       // The cards are learnable now; cloud confirmation and media upload continue in the background, and a failure
       // there still reaches the learner after the screen moved on.
       cloudTask.subscribe((cloudResult) => { if (cloudResult.status === "blocked") showToast(cloudResult.message, { tone: "error" }); });
@@ -228,6 +236,8 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
           deck: rootDeck,
           createdCount,
           reimport: keptLocalEdits > 0 || olderInPackage > 0 || missingInPackage > 0 ? { keptLocalEdits, olderInPackage, missingInPackage } : null,
+          rootDeckIds,
+          allDueVariants: coreMode === "on" && session.allDueVariants,
         },
       }));
     } catch (error) {
@@ -356,7 +366,24 @@ export function ApkgImportPanel({ workflow, session, onSessionChange, isSessionC
                   <StatTile key={label} data-testid="apkg-stat-tile" label={label} value={value} />
                 ))}
               </div>
-              {report ? (
+              <fieldset className="core-settings-list mt-6 min-w-0 border-t border-core-border" disabled={uiStatus === "committing"} aria-label="Varianten" data-testid="apkg-variant-settings">
+                <div className="core-settings-row" data-layout="inline">
+                  <div className="core-settings-row-heading">
+                    <span className="core-settings-row-title">CoRe</span>
+                    <CoreVariantHint />
+                  </div>
+                  <div className="core-settings-row-control">
+                    <CoreModeControl value={coreMode} onChange={(value) => updateSession((current) => ({ ...current, coreMode: value }))} />
+                  </div>
+                </div>
+                <div className="core-settings-row">
+                  <span className="core-settings-row-title">Varianten vorbereiten</span>
+                  <div className="core-settings-row-control">
+                    <CoreSegmentedControl ariaLabel="Varianten vorbereiten" options={VARIANT_SCOPES} value={session.allDueVariants ? "due" : "next"} disabled={coreMode === "off"} onValueChange={(scope) => updateSession((current) => ({ ...current, allDueVariants: scope === "due" }))} />
+                  </div>
+                </div>
+              </fieldset>
+              {report && (fallbackNotes > 0 || report.missingMedia.length > 0 || previewWarnings.length > 0) ? (
                 <div className="mt-6 grid gap-4">
                   {fallbackNotes > 0 ? <p className="core-body text-core-secondary" data-testid="apkg-fallback-notes">{fallbackNotes} {fallbackNotes === 1 ? "Inhalt wird" : "Inhalte werden"} generisch als Feldliste übernommen.</p> : null}
                   {report.missingMedia.length > 0 ? (

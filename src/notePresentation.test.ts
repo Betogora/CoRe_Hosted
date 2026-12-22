@@ -318,12 +318,13 @@ test("Originallayout setzt Felder in Attributen als Text ein und entfernt Nachla
 test("Ohne eigenes Design, mit Script oder Button und außerhalb des generischen Übersetzers bleibt das CoRe-Design", async () => {
   const layouts = await Promise.all([
     renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css: ".card { font-family: arial; color: black }\n.nightMode .card { color: white }" }), pokemon, "question"),
+    renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css: ".card{font-family:arial}\n.mobile .card img{max-width:100%}\n.cloze,.nightMode .cloze{color:blue}\n@media (max-width:420px){hr#answer{margin:.5em}}" }), pokemon, "question"),
     renderLayout(layoutSource(POKEMON_NAMES, `${POKEMON_FRONT}<script>fill()</script>`, POKEMON_FRONT), pokemon, "question"),
     renderLayout(layoutSource(POKEMON_NAMES, `${POKEMON_FRONT}<button onclick="show()">Mehr</button>`, POKEMON_FRONT), pokemon, "question"),
     renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT), pokemon, "question", { translator: "anki-basic" }),
     renderLayout(null, pokemon, "question"),
   ]);
-  assert.deepEqual(layouts.map((result) => result.layout), ["core", "core", "core", "core", "core"]);
+  assert.deepEqual(layouts.map((result) => result.layout), ["core", "core", "core", "core", "core", "core"]);
 });
 
 test("Eine leere Vorderseite fällt mit Hinweis auf das CoRe-Design zurück", async () => {
@@ -331,6 +332,24 @@ test("Eine leere Vorderseite fällt mit Hinweis auf das CoRe-Design zurück", as
   assert.equal(result.layout, "core");
   assert.deepEqual(result.diagnostics.map((item) => item.message), ["Originallayout nicht darstellbar."]);
   assert.match(result.accessibleText, /\?\?\? X/);
+});
+
+test("Die Antwort im Originallayout zeigt die Frage: auch über einen Add-on-Filter vor FrontSide und wenn die Rückseite sie weglässt", async () => {
+  const answer = async (back: string, front = '<p class="f">{{Nummer}}</p>') => {
+    const { srcdoc } = await renderLayout(layoutSource(POKEMON_NAMES, front, back), pokemon, "answer");
+    return srcdoc.slice(srcdoc.indexOf("<body"));
+  };
+  const question = /<p class="f">\?\?\?<\/p>/g;
+  const filtered = await answer("{{edit::FrontSide}}<hr id=answer>{{edit::Name}}");
+  assert.equal(filtered.match(question)?.length, 1);
+  assert.match(filtered, /<hr id="answer" ?\/?>Karpador/);
+  const bare = await answer('<div class="name">{{Name}}</div>');
+  assert.match(bare, /<p class="f">\?\?\?<\/p><hr id="answer" ?\/?><div class="name">Karpador<\/div>/);
+  const ownMarker = await answer("<hr id=answer>{{Name}}");
+  assert.equal(ownMarker.match(/id="?answer/g)?.length, 1);
+  assert.equal(ownMarker.match(question)?.length, 1);
+  assert.doesNotMatch(await answer("<b>{{Nummer}}</b>: {{Name}}"), question, "eine Rückseite, die die Frage selbst zeigt, bleibt unverändert");
+  assert.doesNotMatch(await answer("{{Name}}", "{{FrontSide}}{{Nummer}}"), /undefined/);
 });
 
 test("Originallayout folgt Ankis Bedingungen, Filtern und Sonderfeldern", async () => {

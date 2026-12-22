@@ -55,7 +55,8 @@ Gruppe: Synchronisierung ins Konto
 - Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.
 - Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.
 - Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.
-- Sind importierte Karten schon fällig und reif für eine [Variante](lernen.md#varianten-im-review), nennt der Abschluss ihre Zahl und bietet an, die Varianten vorzubereiten. Das ist freiwillig; ohne solche Karten entfällt der Hinweis.
+- Vor der Übernahme steht fest, ob CoRe für die Stapel an ist und wie viele [Varianten](lernen.md#varianten-im-review) danach entstehen: der [Vorrat](ki.md#kartenvarianten-erzeugen) der nächsten 15 Karten (Vorgabe) oder zusätzlich alle fälligen. Beides ist immer sichtbar. Neue Stapel übernehmen die CoRe-Wahl, vorhandene nur, wenn sie von Hand getroffen wurde.
+- Der Abschluss zeigt den Fortschritt. Der Lernstart dort wartet auf die ersten zehn Varianten oder auf alle, wenn weniger fehlen. Er öffnet sofort ohne reife Karten, ohne CoRe und offline, außerdem wenn keine weitere Variante kommt, spätestens nach 30 Sekunden. Der Weg zum Stapel bleibt immer frei.
 - Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.
 - **Bewusst nicht:** Serverimport, Upload-Fallback.
 
