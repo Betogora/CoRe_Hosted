@@ -47,13 +47,11 @@ function ImportVariantStatus({ total, ready, finished }: ImportVariantProgress) 
   if (!total || (finished && !ready)) return null;
   const number = (value: number) => value.toLocaleString("de-DE");
   return (
-    <div className="mx-auto mt-6 grid max-w-xl gap-2 rounded-panel bg-core-subtle p-4 text-left" data-testid="import-variant-status">
+    <div className="mx-auto mt-6 grid max-w-sm gap-3" data-testid="import-variant-status">
       <p className="core-body font-semibold tabular-nums text-core-text" role="status">{finished ? `${number(ready)} ${ready === 1 ? "Variante" : "Varianten"} bereit` : `Varianten werden vorbereitet: ${number(ready)} von ${number(total)}`}</p>
-      {finished ? null : (
-        <div className="h-1.5 overflow-hidden rounded-round bg-core-surface" role="progressbar" aria-label="Vorbereitung der Varianten" aria-valuemin={0} aria-valuemax={total} aria-valuenow={ready}>
-          <div className="h-full rounded-round bg-core-action transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${ready / total * 100}%` }} aria-hidden="true" />
-        </div>
-      )}
+      <div className="h-1.5 overflow-hidden rounded-round bg-core-subtle" {...finished ? { "aria-hidden": true } : { role: "progressbar", "aria-label": "Vorbereitung der Varianten", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": ready }}>
+        <div className={`h-full rounded-round transition-[width] duration-300 ease-out motion-reduce:transition-none ${finished ? "bg-core-success" : "bg-core-action"}`} style={{ width: `${finished ? 100 : ready / total * 100}%` }} />
+      </div>
     </div>
   );
 }
@@ -213,13 +211,13 @@ export function CreationScreen({
       {completedDeck ? (
         <>
         <PageHeader title={creationMethods.find((method) => method.id === (resolvedCompletionKind || "manual"))!.pageTitle} back={backToCreation} />
-        <SoftPanel className="mx-auto w-full max-w-3xl p-6 text-center sm:p-10">
+        <SoftPanel className="mx-auto w-full max-w-2xl p-6 text-center sm:p-10">
           <CheckCircle2 size={32} className="mx-auto text-core-success" aria-hidden="true" />
           <h2 ref={completionHeadingRef} tabIndex={-1} className="mt-4 core-heading-2 text-core-text outline-none">
             {resolvedCompletionKind !== "import" ? "Deine Karten sind bereit" : "Import erfolgreich"}
           </h2>
           <p className="mx-auto mt-3 max-w-xl core-body text-core-secondary">
-            {resolvedCompletedCount} {resolvedCompletedCount === 1 ? "Karte wurde" : "Karten wurden"} {resolvedCompletionKind === "import" ? "aus" : "in"} „{(completedDeck.hierarchyPath.length ? completedDeck.hierarchyPath : [completedDeck.name]).join(" / ")}“ gespeichert.
+            {resolvedCompletedCount.toLocaleString("de-DE")} {resolvedCompletedCount === 1 ? "Karte wurde" : "Karten wurden"} {resolvedCompletionKind === "import" ? "aus" : "in"} „{(completedDeck.hierarchyPath.length ? completedDeck.hierarchyPath : [completedDeck.name]).join(" / ")}“ gespeichert.
           </p>
           {importResult?.reimport?.keptLocalEdits ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.keptLocalEdits} lokal {importResult.reimport.keptLocalEdits === 1 ? "bearbeiteter Inhalt blieb" : "bearbeitete Inhalte blieben"} unverändert.</p> : null}
           {importResult?.reimport?.olderInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.olderInPackage} {importResult.reimport.olderInPackage === 1 ? "Inhalt ist" : "Inhalte sind"} im Paket älter als in CoRe und {importResult.reimport.olderInPackage === 1 ? "blieb" : "blieben"} unverändert.</p> : null}

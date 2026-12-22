@@ -256,7 +256,8 @@ test("Medien werden nach den Inhalten mit geprüfter SHA-1 gestreamt; fehlende M
   const referenced = new Set(notes.flatMap((note) => Object.values(note.media)));
   assert.ok(media.every((file) => referenced.has(file.sha1)));
   assert.deepEqual(preview.report.missingMedia, ["fehlt.png"]);
-  assert.deepEqual(preview.report.warnings, ["1 referenziertes Medium fehlt im Paket."]);
+  assert.equal(preview.report.missingMedia.length, 1);
+  assert.deepEqual(preview.report.warnings, []);
   assert.equal(preview.commitGraph.mediaCount, 3);
   assert.ok(preview.sampleMedia.length > 0);
   for (const file of preview.sampleMedia) assert.equal(createHash("sha1").update(file.bytes).digest("hex"), file.sha1);

@@ -98,7 +98,7 @@ test("import creation takes Anki packages and text or table files in one field w
   assert.match(markup, /data-screen-heading[^>]*>Karten importieren<\/h2>/);
   assert.equal((markup.match(/<h2/g) ?? []).length, 1);
   assert.match(markup, /accept="\.apkg,\.colpkg,\.txt,\.csv,\.tsv"/);
-  assert.match(markup, /APKG-, COLPKG-, TXT-, CSV- oder TSV-Datei hier ablegen/);
+  assert.match(markup, /Anki-Paket oder Tabelle hier ablegen<\/p><p[^>]*>APKG, COLPKG, TXT, CSV oder TSV</);
   assert.match(markup, /Tabellen aus Excel, Numbers oder Quizlet vorher als CSV oder Text speichern\./);
   assert.doesNotMatch(markup, /<a /);
   assert.equal((markup.match(/data-file-drop-field="true"/g) ?? []).length, 1);

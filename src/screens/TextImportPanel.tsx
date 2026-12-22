@@ -16,10 +16,11 @@ import {
   type TextImportOptions,
 } from "../textImport.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
-import { SoftPanel, StatTile } from "../ui/coreUi.tsx";
+import { SoftPanel } from "../ui/coreUi.tsx";
+import { MetricRow } from "../ui/MetricRow.tsx";
 import { CoreSelect, DeckSelect } from "../ui/selectUi.tsx";
-import { ImportSamplePreview } from "./ApkgImportPanel.tsx";
-import { formatBytes } from "./screenConstants.ts";
+import { IMPORT_COLUMNS, ImportSamplePreview } from "./ApkgImportPanel.tsx";
+import { ImportFileCard } from "./ImportFileCard.tsx";
 
 export interface TextImportCompletion {
   deck: Deck;
@@ -122,33 +123,26 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
   }
 
   return (
-    <>
-      <SoftPanel className="p-6" aria-busy={importing || undefined}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="grid grid-cols-2 gap-6">
-            <StatTile label="Trennzeichen" value={SEPARATOR_LABELS[parsed.separator] ?? `„${parsed.separator}“`} />
-            <StatTile label="Zeilen" value={parsed.rows.length.toLocaleString("de-DE")} />
-          </div>
-          <ActionButton type="button" variant="primary" icon={Database} loading={importing} disabled={!canImport} onClick={() => void runImport()}>
-            {plan ? `${plan.cardCount.toLocaleString("de-DE")} ${plan.cardCount === 1 ? "Karte" : "Karten"} importieren` : "Karten importieren"}
-          </ActionButton>
-        </div>
+    <div className={`grid items-start gap-4 ${samples.length ? IMPORT_COLUMNS : ""}`}>
+      <SoftPanel className="grid gap-6 p-4 sm:p-6" aria-busy={importing || undefined}>
+        <MetricRow aria-label="Inhalt der Datei" items={[
+          { label: "Zeilen", value: parsed.rows.length.toLocaleString("de-DE") },
+          { label: "Trennzeichen", value: SEPARATOR_LABELS[parsed.separator] ?? `„${parsed.separator}“` },
+        ]} />
 
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          <div className="grid min-w-0 content-start gap-2">
-            {decks.length > 0 ? (
-              <label className="grid min-w-0 gap-2 core-field-label">
-                Kartenstapel
-                <DeckSelect ariaLabel="Kartenstapel" className="w-full" value={deckId} decks={decks} specialOption={{ value: "", label: "Neuer Stapel", icon: Plus }} onValueChange={setDeckId} />
-              </label>
-            ) : null}
-            {!deckId ? (
-              <label className="grid min-w-0 gap-2 core-field-label">
-                Neuer Kartenstapel
-                <input className="core-field min-w-0" value={deckName} onChange={(event) => setDeckName(event.target.value)} />
-              </label>
-            ) : null}
-          </div>
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          {decks.length > 0 ? (
+            <label className="grid min-w-0 content-start gap-2 core-field-label sm:col-span-2">
+              Kartenstapel
+              <DeckSelect ariaLabel="Kartenstapel" className="w-full" value={deckId} decks={decks} specialOption={{ value: "", label: "Neuer Stapel", icon: Plus }} onValueChange={setDeckId} />
+            </label>
+          ) : null}
+          {!deckId ? (
+            <label className="grid min-w-0 content-start gap-2 core-field-label sm:col-span-2">
+              Neuer Kartenstapel
+              <input className="core-field min-w-0" value={deckName} onChange={(event) => setDeckName(event.target.value)} />
+            </label>
+          ) : null}
           <label className="grid min-w-0 content-start gap-2 core-field-label">
             Inhaltsform
             <CoreSelect ariaLabel="Inhaltsform" className="w-full" value={options.kind} options={KIND_OPTIONS} onValueChange={(kind) => setOptions((currentOptions) => ({ ...currentOptions, kind: kind as TextImportKind }))} />
@@ -159,13 +153,14 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
           </label>
         </div>
 
-        <section className="mt-6" aria-labelledby="text-import-columns-heading">
+        <section aria-labelledby="text-import-columns-heading">
           <h4 id="text-import-columns-heading" className="border-b border-core-border pb-2 core-caption font-semibold text-core-muted">Spalten</h4>
           <ul className="grid">
             {options.columns.map((role, index) => (
-              <li key={index} className="grid items-center gap-2 border-b border-core-border py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_16rem]">
-                <p className="min-w-0 truncate core-body text-core-secondary">
-                  <span className="font-semibold text-core-text">Spalte {index + 1}</span>: {parsed.columnNames?.[index] || parsed.rows[0]?.values[index] || "leer"}
+              <li key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)] items-center gap-4 border-b border-core-border py-3 last:border-0 last:pb-0">
+                <p className="min-w-0 core-body text-core-muted">
+                  <span className="block font-semibold text-core-text">Spalte {index + 1}</span>
+                  <span className="block truncate">{parsed.columnNames?.[index] || parsed.rows[0]?.values[index] || "leer"}</span>
                 </p>
                 <CoreSelect ariaLabel={`Spalte ${index + 1}`} className="w-full" value={role} options={roleOptions(options.kind)} onValueChange={(next) => setColumnRole(index, next as TextImportColumnRole)} />
               </li>
@@ -173,43 +168,44 @@ export function TextImportPreview({ parsed, fileName, decks, listDeckContents, o
           </ul>
         </section>
 
-        <div className="mt-6 grid gap-4">
-          {current && "error" in current ? <p className="core-status-error core-body" role="alert">{current.error}</p> : null}
-          {importError ? <p className="core-status-error core-body" role="alert">{importError}</p> : null}
-          {plan?.errors.length ? (
-            <section className="core-status-error !py-1" aria-labelledby="text-import-errors-heading">
-              <details>
-                <summary id="text-import-errors-heading" className="flex min-h-control cursor-pointer items-center gap-2 font-semibold">
-                  <AlertCircle className="shrink-0" size={16} aria-hidden="true" />
-                  {plan.errors.length.toLocaleString("de-DE")} {plan.errors.length === 1 ? "Zeile wird" : "Zeilen werden"} übersprungen
-                  <ChevronDown className="ml-auto shrink-0" size={16} aria-hidden="true" />
-                </summary>
-                <ul className="mt-2 list-disc space-y-1 pl-6">
-                  {plan.errors.slice(0, ERROR_LIMIT).map((error) => <li key={error.line}>Zeile {error.line}: {error.message}</li>)}
-                  {plan.errors.length > ERROR_LIMIT ? <li>… {(plan.errors.length - ERROR_LIMIT).toLocaleString("de-DE")} weitere</li> : null}
-                </ul>
-              </details>
-            </section>
-          ) : null}
-          {parsed.warnings.length ? (
-            <section className="core-status-warning !py-1" aria-labelledby="text-import-warnings-heading">
-              <details>
-                <summary id="text-import-warnings-heading" className="flex min-h-control cursor-pointer items-center gap-2 font-semibold">
-                  <AlertCircle className="shrink-0" size={16} aria-hidden="true" />
-                  {parsed.warnings.length} {parsed.warnings.length === 1 ? "Warnung" : "Warnungen"}
-                  <ChevronDown className="ml-auto shrink-0" size={16} aria-hidden="true" />
-                </summary>
-                <ul className="mt-2 list-disc space-y-1 pl-6">
-                  {parsed.warnings.map((warning) => <li key={warning}>{warning}</li>)}
-                </ul>
-              </details>
-            </section>
-          ) : null}
-        </div>
+        {current && "error" in current ? <p className="core-status-error core-body" role="alert">{current.error}</p> : null}
+        {importError ? <p className="core-status-error core-body" role="alert">{importError}</p> : null}
+        {plan?.errors.length ? (
+          <section className="core-status-error !py-1" aria-labelledby="text-import-errors-heading">
+            <details>
+              <summary id="text-import-errors-heading" className="flex min-h-control cursor-pointer items-center gap-2 font-semibold">
+                <AlertCircle className="shrink-0 text-[color:var(--core-status-tone)]" size={16} aria-hidden="true" />
+                {plan.errors.length.toLocaleString("de-DE")} {plan.errors.length === 1 ? "Zeile wird" : "Zeilen werden"} übersprungen
+                <ChevronDown className="ml-auto shrink-0" size={16} aria-hidden="true" />
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-6">
+                {plan.errors.slice(0, ERROR_LIMIT).map((error) => <li key={error.line}>Zeile {error.line}: {error.message}</li>)}
+                {plan.errors.length > ERROR_LIMIT ? <li>… {(plan.errors.length - ERROR_LIMIT).toLocaleString("de-DE")} weitere</li> : null}
+              </ul>
+            </details>
+          </section>
+        ) : null}
+        {parsed.warnings.length ? (
+          <section className="core-status-warning !py-1" aria-labelledby="text-import-warnings-heading">
+            <details>
+              <summary id="text-import-warnings-heading" className="flex min-h-control cursor-pointer items-center gap-2 font-semibold">
+                <AlertCircle className="shrink-0 text-[color:var(--core-status-tone)]" size={16} aria-hidden="true" />
+                {parsed.warnings.length} {parsed.warnings.length === 1 ? "Warnung" : "Warnungen"}
+                <ChevronDown className="ml-auto shrink-0" size={16} aria-hidden="true" />
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-6">
+                {parsed.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+              </ul>
+            </details>
+          </section>
+        ) : null}
+        <ActionButton type="button" variant="primary" icon={Database} className="w-full sm:max-lg:w-auto sm:max-lg:justify-self-end" loading={importing} disabled={!canImport} onClick={() => void runImport()}>
+          {plan ? `${plan.cardCount.toLocaleString("de-DE")} ${plan.cardCount === 1 ? "Karte" : "Karten"} importieren` : "Karten importieren"}
+        </ActionButton>
       </SoftPanel>
 
-      {samples.length > 0 ? <ImportSamplePreview samples={samples} urlsBySha1={NO_SAMPLE_MEDIA} /> : null}
-    </>
+      {samples.length > 0 ? <ImportSamplePreview className="lg:sticky lg:top-[var(--shell-sticky-top)]" samples={samples} urlsBySha1={NO_SAMPLE_MEDIA} /> : null}
+    </div>
   );
 }
 
@@ -241,14 +237,9 @@ export function TextImportPanel({ file, onChooseOtherFile, onDraftStateChange, .
 
   return (
     <div className="grid gap-4">
-      <SoftPanel className="p-6" aria-busy={!read || undefined}>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-inset bg-core-subtle px-4 py-3" data-testid="text-import-file">
-          <p className="min-w-0 basis-full truncate core-body font-semibold text-core-text sm:flex-1 sm:basis-0">{file.name}</p>
-          <p className="mr-auto whitespace-nowrap core-body text-core-muted sm:mr-0">{formatBytes(file.size)}</p>
-          <ActionButton type="button" variant="secondary" disabled={importing} onClick={onChooseOtherFile}>Andere Datei auswählen</ActionButton>
-        </div>
+      <ImportFileCard file={file} data-testid="text-import-file" action={<ActionButton type="button" variant="secondary" aria-label="Andere Datei auswählen" disabled={importing} onClick={onChooseOtherFile}>Andere Datei</ActionButton>}>
         {read && "error" in read ? <p className="core-status-error mt-4 core-body" role="alert">{read.error}</p> : null}
-      </SoftPanel>
+      </ImportFileCard>
       {read && "parsed" in read ? <TextImportPreview parsed={read.parsed} fileName={file.name} onImportingChange={setImporting} {...previewProps} /> : null}
     </div>
   );
