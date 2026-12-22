@@ -5,7 +5,7 @@ import { DEFAULT_EASY_DAYS, createEasyDaysDueCounts, shiftEasyDaysDueCounts } fr
 import { cancelFieldTiming, startFieldTiming } from "../fieldTimings.ts";
 import { getLearningDayKey } from "../learningDay.ts";
 import { createStudyVariantQueue } from "../studyVariants.ts";
-import { variantNumber, variantPresentation } from "../coreVariantService.ts";
+import { missingVariantReason, variantNumber, variantPresentation } from "../coreVariantService.ts";
 import { documentTitle } from "../menuModel.ts";
 import { resolveReviewShortcut, reviewShortcutGroups } from "../reviewShortcuts.ts";
 import { createReviewResponseTimer } from "../reviewTiming.ts";
@@ -226,6 +226,9 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   );
   const helpCard = React.useMemo(() => presented ? aiCardHelpCard(presented.note, presented.card) : null, [presented]);
   const isCurrentVariant = Boolean(current?.variant);
+  // For feedback reports only: a learner is not told why a card came without a variant.
+  const variantState = !current || !currentNote ? undefined
+    : current.variant ? "variant" : missingVariantReason(currentNote, current.card, currentDeck?.deckSettings, getNow()) ?? variants?.stateOf(current.card.id);
   const { urls: studyMediaUrls, missing: studyMissingMedia } = useNoteMediaUrls(currentNote?.media, mediaStore);
   const upcomingCards = React.useMemo(() => {
     const items: Array<{ note: Note; card: Card }> = [];
@@ -654,7 +657,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                       {current.sessionInfo?.isRepeat ? <CoreTag tone="info" role="status">{current.sessionInfo.isEarlyRepeat ? "Vorgezogene Wiederholung" : "Wiederholung"}</CoreTag> : null}
                     </div>
                   ) : null}
-                  <div ref={cardContentRef} tabIndex={-1} role="group" aria-label={showAnswer ? "Antwort" : "Frage"} className="min-w-0 scroll-mb-28 scroll-mt-40 outline-none" data-testid="study-card-content">
+                  <div ref={cardContentRef} tabIndex={-1} role="group" aria-label={showAnswer ? "Antwort" : "Frage"} className="min-w-0 scroll-mb-28 scroll-mt-40 outline-none" data-testid="study-card-content" data-variant-state={variantState}>
                     {presented ? (
                       <NoteCardContent key={presentedKey} note={presented.note} card={presented.card} mediaUrls={studyMediaUrls} revealed={showAnswer} onReveal={revealAnswer} />
                     ) : (

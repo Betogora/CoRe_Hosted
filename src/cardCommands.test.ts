@@ -262,7 +262,7 @@ test("Erzeugungen derselben Karte laufen nacheinander; eine inzwischen überflü
     await settle();
     assert.equal(answers.length, 1, "die manuelle Erzeugung wartet auf die laufende");
     answers[0]("Automatisch gefragt");
-    assert.deepEqual((await automatic)?.variants.map((variant) => variant.front), ["Automatisch gefragt"]);
+    assert.deepEqual((await automatic)?.card.variants.map((variant) => variant.front), ["Automatisch gefragt"]);
     await settle();
     assert.equal(answers.length, 2);
     answers[1]("Von Hand gefragt");
@@ -316,10 +316,10 @@ test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt k
     const second = commands.generateStudyVariant(body.card, body.note.contentRevision);
     await settle();
     answers[0](variant("Einmal gefragt"));
-    await first;
+    assert.equal((await first)?.created, true);
     await settle();
     assert.equal(answers.length, 1, "der zweite Aufruf übernimmt das Ergebnis des ersten");
-    await second;
+    assert.equal((await second)?.created, false);
 
     await repository.updateCard("card-1-forward", (card) => ({ ...card, variants: [] }));
     const late = commands.generateStudyVariant((await repository.loadCardBody("card-1-forward"))!.card, body.note.contentRevision);
@@ -327,12 +327,24 @@ test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt k
     await repository.updateCard("card-1-forward", (card) => addCardVariant(card, { id: "synced", front: "Vom anderen Gerät", back: "Antwort 1" }, NOW));
     answers[1](Response.json({ error: { code: "not_rephrasable", message: "Diese Karte lässt sich nicht sinnvoll umformulieren." } }, { status: 422 }));
     await late.catch(() => undefined);
+    await settle();
+    assert.equal(commands.createCardEditorServices([], () => undefined).variantGeneration?.status("card-1-forward"), null, "eine still gescheiterte Vorbereitung zeigt am Editor keinen Fehler");
     assert.equal((await repository.loadCardBody("card-1-forward"))!.card.variantRefusal, undefined);
+
+    await repository.updateCard("card-1-forward", (card) => ({ ...card, variants: [] }));
+    const automatic = commands.generateStudyVariant((await repository.loadCardBody("card-1-forward"))!.card, body.note.contentRevision);
+    await settle();
+    const batch = commands.generateBatchCardVariant("card-1-forward", "missing", ({ card }) => !card.variants.length);
+    await settle();
+    answers[2](variant("Automatisch gefragt"));
+    await automatic;
+    assert.equal(await batch, null, "der Stapellauf fragt nicht noch einmal");
+    assert.equal(answers.length, 3);
 
     await repository.updateCard("card-0-forward", (card) => setCardSuspended(card, true, NOW));
     const manual = commands.generateDeckCardVariant("deck-a", "card-0-forward");
     await settle();
-    answers[2](variant("Ausgesetzt gefragt"));
+    answers[3](variant("Ausgesetzt gefragt"));
     await manual;
     assert.deepEqual((await repository.loadCardBody("card-0-forward"))!.card.variants.map((entry) => entry.front), ["Ausgesetzt gefragt"]);
   } finally {
@@ -373,7 +385,7 @@ test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekar
     const queue = createStudyVariantQueue(commands.generateStudyVariant);
     queue.prepare(index, sessionState.remainingInitialKeys, first.sessionInfo.key, new Map(session.notes.map((note) => [note.id, note])), NOW, 0, "UTC");
     await settle();
-    assert.equal(answers.length, 2, "die nächsten Karten, nicht die gezeigte");
+    assert.equal(answers.length, 3, "die nächsten Karten und zuletzt die gezeigte");
     answers[1]({ front: "Umformuliert c", back: "Antwort c" });
     await settle();
 
@@ -382,7 +394,7 @@ test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekar
     Object.defineProperty(globalThis.navigator, "onLine", { value: false, configurable: true });
     queue.answered(answeredA.deck, answeredA.updatedCard);
     await settle();
-    assert.equal(answers.length, 2, "offline wird nichts angefragt");
+    assert.equal(answers.length, 3, "offline wird nichts angefragt");
     delete (globalThis.navigator as { onLine?: boolean }).onLine;
     sessionState = advanceDailyReviewSession(sessionState, { key: first.sessionInfo.key, rating: "good", nextReviewState: answeredA.updatedCard.study });
 

@@ -295,11 +295,14 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   const failed = new Set<string>();
   const variantListeners = new Set<() => void>();
 
-  /** One generation per card at a time; a request while another runs waits for it and then asks for itself. */
-  function trackVariant<Result>(cardId: string, run: () => Promise<Result>): Promise<Result> {
+  /**
+   * One generation per card at a time; a request while another runs waits for it and then asks for itself. Only a
+   * failure somebody asked for is shown at the card.
+   */
+  function trackVariant<Result>(cardId: string, run: () => Promise<Result>, showFailure = true): Promise<Result> {
     const previous = generating.get(cardId);
     const job = (previous ? previous.then(() => undefined, () => undefined) : Promise.resolve()).then(run);
-    const tracked = job.then(() => failed.delete(cardId), () => failed.add(cardId)).finally(() => {
+    const tracked = job.then(() => failed.delete(cardId), () => { if (showFailure) failed.add(cardId); }).finally(() => {
       if (generating.get(cardId) === tracked) generating.delete(cardId);
       variantListeners.forEach((listen) => listen());
     });
@@ -313,6 +316,14 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     return trackVariant(cardId, () => generateVariant(cardId, mode));
   }
 
+  /** Null when the card no longer needs one, e.g. because the generation it waited for has covered it. */
+  function generateBatchCardVariant(cardId: string, mode: CardVariantBatchMode, isWanted: (body: { card: Card; note: Note }) => boolean) {
+    return trackVariant(cardId, async () => {
+      const body = await repository.loadCardBody(cardId);
+      return body && !isWanted(body) ? null : generateVariant(cardId, mode);
+    });
+  }
+
   /** The replaced variant is deleted with the save of its successor, so a failed request leaves it as it was. */
   function replaceDeckCardVariant(cardId: string, variantId: string) {
     return trackVariant(cardId, () => generateVariant(cardId, "missing", null, variantId));
@@ -320,7 +331,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
 
   /**
    * Prepares the next variant for a session without ever asking twice: a running generation for the card answers for
-   * it. Null when the card no longer needs one or the request failed.
+   * it. Null when the card may not get one.
    */
   async function generateStudyVariant(card: Card, contentRevision: number) {
     if (!cloud || (typeof navigator !== "undefined" && navigator.onLine === false)) return null;
@@ -329,13 +340,14 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     const running = generating.get(card.id);
     if (running) {
       await running;
-      return (await repository.loadCardBody(card.id))?.card ?? null;
+      const covered = await repository.loadCardBody(card.id);
+      return covered && { card: covered.card, created: false };
     }
     const deck = store.get().state?.decks.find((candidate) => candidate.id === card.deckId);
     if (!body || !deck || body.card.deckId !== deck.id || body.note.contentRevision !== contentRevision
       || body.card.studyRevision > card.studyRevision || isCardReviewBlocked(body.card)) return null;
-    if (!needsNextVariant(body.note, { ...body.card, study: card.study }, deck.deckSettings)) return body.card;
-    return (await trackVariant(card.id, () => generateVariant(card.id, "missing", card))).card;
+    if (!needsNextVariant(body.note, { ...body.card, study: card.study }, deck.deckSettings)) return { card: body.card, created: false };
+    return { card: (await trackVariant(card.id, () => generateVariant(card.id, "missing", card), false)).card, created: true };
   }
 
   /**
@@ -564,6 +576,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     generateDeckCardVariant,
     replaceDeckCardVariant,
     generateStudyVariant,
+    generateBatchCardVariant,
     updateDeckCardVariant,
     saveManualNote,
     askCardHelp,

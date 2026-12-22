@@ -39,6 +39,27 @@ test("completed import shows the verified count and only study or deck actions",
   assert.doesNotMatch(markup, /Karten prüfen|Weitere Karten erstellen/);
 });
 
+test("„Jetzt lernen“ wartet nach dem Import auf die ersten zehn Varianten, „Zum Stapel“ nie", () => {
+  const deck = createCoreDeck({ id: "deck-anatomy", name: "Anatomie", source: "anki-apkg", cards: [] });
+  const render = (progress: { total: number | null; ready: number; finished: boolean } | null) => {
+    const markup = renderToStaticMarkup(<CreationScreen decks={[deck]} completedDeckId={deck.id} completedCount={46} completionKind="import" importVariants={progress && { deckId: deck.id, ...progress }} {...callbacks} />);
+    assert.match(markup, /<button(?![^>]*disabled="")[^>]*>(?:(?!<button)[\s\S])*Zum Stapel/);
+    return { waits: /<button[^>]*disabled=""[^>]*>(?:(?!<button)[\s\S])*Jetzt lernen/.test(markup), markup };
+  };
+  assert.equal(render(null).waits, false);
+  assert.equal(render({ total: null, ready: 0, finished: false }).waits, true, "solange die Karten geprüft werden");
+  const running = render({ total: 48, ready: 9, finished: false });
+  assert.equal(running.waits, true);
+  assert.match(running.markup, /Varianten werden vorbereitet: 9 von 48/);
+  assert.equal(render({ total: 48, ready: 10, finished: false }).waits, false);
+  assert.equal(render({ total: 3, ready: 2, finished: false }).waits, true);
+  assert.equal(render({ total: 3, ready: 3, finished: false }).waits, false);
+  const failed = render({ total: 15, ready: 0, finished: true });
+  assert.equal(failed.waits, false, "ein Ausfall der KI sperrt das Lernen nicht");
+  assert.doesNotMatch(failed.markup, /Varianten? (?:bereit|werden)/);
+  assert.equal(render({ total: 0, ready: 0, finished: true }).waits, false);
+});
+
 test("creation entry presents all three creation methods", () => {
   const markup = renderToStaticMarkup(<CreationScreen decks={[]} {...callbacks} />);
 

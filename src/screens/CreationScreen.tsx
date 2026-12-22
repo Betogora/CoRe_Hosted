@@ -1,15 +1,13 @@
 import type { CreationCompletionKind } from "../appNavigation.ts";
 import type { AiSourceCardsRequester } from "../aiSourceCards.ts";
 import React from "react";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
 import { createEmptyApkgImportSession } from "../apkgImportSession.ts";
 import { createCreationWorkflow, type InterruptedImport } from "../creationWorkflow.ts";
-import type { Deck } from "../coreTypes.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { PageHeader, SoftPanel } from "../ui/coreUi.tsx";
-import type { DeckVariantActions } from "../ui/DeckOptionsMenu.tsx";
-import type { VariantSupply } from "../variantSupply.ts";
+import { awaitsFirstVariants, type ImportVariantProgress } from "../variantSupply.ts";
 import type { ImportCompletion } from "../apkgImportSession.ts";
 import { ApkgImportPanel } from "./ApkgImportPanel.tsx";
 import { creationMethods } from "../creationMethods.ts";
@@ -25,27 +23,37 @@ export type CreationScreenViewProps = Partial<CreationScreenProps> & {
   /** A file dropped on or shared to the app, for the import or the source creation to take. */
   pendingFile?: File | null;
   onPendingFileTaken?: () => void;
-  /** Absent while the card catalog is unavailable. */
-  deckVariants?: DeckVariantActions;
+  /** Null when the completed import gets no variants now: CoRe off, offline or no card catalog. */
+  importVariants?: ImportVariantProgress | null;
 };
 
-function DueVariantsOffer({ deck, variants, onDone }: { deck: Deck; variants: DeckVariantActions; onDone: () => void }) {
-  const { loadSupply, onPrepare, preparing } = variants;
-  const [supply, setSupply] = React.useState<VariantSupply | null>(null);
+/** Releases learning after a slow provider's longest request, so it never waits for good. */
+const FIRST_VARIANTS_WAIT_MS = 30_000;
+
+function useAwaitsFirstVariants(progress: ImportVariantProgress | null) {
+  const awaits = Boolean(progress && awaitsFirstVariants(progress));
+  const [expired, setExpired] = React.useState(false);
   React.useEffect(() => {
-    let active = true;
-    loadSupply(deck.id).then((loaded) => { if (active) setSupply(loaded); }, () => undefined);
-    return () => { active = false; };
-  }, [deck.id, loadSupply]);
-  if (!supply?.missing.length) return null;
-  const count = supply.missing.length;
+    setExpired(false);
+    if (!awaits) return undefined;
+    const timer = window.setTimeout(() => setExpired(true), FIRST_VARIANTS_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [awaits]);
+  return awaits && !expired;
+}
+
+function ImportVariantStatus({ total, ready, finished }: ImportVariantProgress) {
+  // Without a single variant the originals are asked, which needs no notice.
+  if (!total || (finished && !ready)) return null;
+  const number = (value: number) => value.toLocaleString("de-DE");
   return (
-    <div className="mx-auto mt-6 flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-panel bg-core-subtle p-4 text-left" data-testid="import-variants-offer">
-      <div className="grid gap-0.5">
-        <p className="core-body font-semibold text-core-text">{`${supply.partial ? "Mind. " : ""}${count.toLocaleString("de-DE")} fällige ${count === 1 ? "Karte ist" : "Karten sind"} reif für eine Variante`}</p>
-        <p className="core-body text-core-secondary">{`Vorbereitet ${count === 1 ? "kommt sie" : "kommen sie"} schon heute in neuer Formulierung.`}</p>
-      </div>
-      <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={preparing} onClick={() => { onPrepare(deck, supply.missing); setSupply(null); onDone(); }}>Varianten vorbereiten</ActionButton>
+    <div className="mx-auto mt-6 grid max-w-xl gap-2 rounded-panel bg-core-subtle p-4 text-left" data-testid="import-variant-status">
+      <p className="core-body font-semibold tabular-nums text-core-text" role="status">{finished ? `${number(ready)} ${ready === 1 ? "Variante" : "Varianten"} bereit` : `Varianten werden vorbereitet: ${number(ready)} von ${number(total)}`}</p>
+      {finished ? null : (
+        <div className="h-1.5 overflow-hidden rounded-round bg-core-surface" role="progressbar" aria-label="Vorbereitung der Varianten" aria-valuemin={0} aria-valuemax={total} aria-valuenow={ready}>
+          <div className="h-full rounded-round bg-core-action transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${ready / total * 100}%` }} aria-hidden="true" />
+        </div>
+      )}
     </div>
   );
 }
@@ -78,8 +86,9 @@ export function CreationScreen({
   accountId,
   pendingFile = null,
   onPendingFileTaken,
-  deckVariants,
+  importVariants = null,
 }: CreationScreenViewProps) {
+  const awaitsVariants = useAwaitsFirstVariants(importVariants);
   const completionHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
   const [sessionCompletion, setSessionCompletion] = React.useState<{ deckId: string; createdCount: number; kind: CreationCompletionKind; importResult?: Pick<ImportCompletion, "reimport"> } | null>(null);
   const [textImportFile, setTextImportFile] = React.useState<File | null>(null);
@@ -128,9 +137,9 @@ export function CreationScreen({
     [importActions, mediaStore],
   );
 
-  function completeSession(deckId: string, createdCount: number, kind: CreationCompletionKind, importResult?: Pick<ImportCompletion, "reimport">) {
+  function completeSession(deckId: string, createdCount: number, kind: CreationCompletionKind, importResult?: Pick<ImportCompletion, "reimport" | "rootDeckIds" | "allDueVariants">) {
     setSessionCompletion({ deckId, createdCount, kind, importResult });
-    onSessionCompleted({ deckId, createdCount, kind });
+    onSessionCompleted({ deckId, createdCount, kind, imported: importResult });
   }
 
   React.useEffect(() => {
@@ -162,6 +171,7 @@ export function CreationScreen({
           />
         ) : (
           <ApkgImportPanel
+            decks={decks}
             workflow={accountWorkflow}
             session={apkgImportSession}
             onSessionChange={onApkgImportSessionChange}
@@ -214,9 +224,9 @@ export function CreationScreen({
           {importResult?.reimport?.keptLocalEdits ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.keptLocalEdits} lokal {importResult.reimport.keptLocalEdits === 1 ? "bearbeiteter Inhalt blieb" : "bearbeitete Inhalte blieben"} unverändert.</p> : null}
           {importResult?.reimport?.olderInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.olderInPackage} {importResult.reimport.olderInPackage === 1 ? "Inhalt ist" : "Inhalte sind"} im Paket älter als in CoRe und {importResult.reimport.olderInPackage === 1 ? "blieb" : "blieben"} unverändert.</p> : null}
           {importResult?.reimport?.missingInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.missingInPackage} {importResult.reimport.missingInPackage === 1 ? "Karte fehlt" : "Karten fehlen"} im Paket und {importResult.reimport.missingInPackage === 1 ? "bleibt" : "bleiben"} erhalten.</p> : null}
-          {resolvedCompletionKind === "import" && deckVariants ? <DueVariantsOffer key={completedDeck.id} deck={completedDeck} variants={deckVariants} onDone={() => completionHeadingRef.current?.focus()} /> : null}
+          {importVariants ? <ImportVariantStatus {...importVariants} /> : null}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <ActionButton type="button" variant="primary" onClick={() => onStartDeck(completedDeck)}>Jetzt lernen</ActionButton>
+            <ActionButton type="button" variant="primary" disabled={awaitsVariants} onClick={() => onStartDeck(completedDeck)}>Jetzt lernen</ActionButton>
             {resolvedCompletionKind === "import" ? (
               <ActionButton type="button" variant="secondary" onClick={() => onOpenDeck(completedDeck.id)}>Zum Stapel</ActionButton>
             ) : (

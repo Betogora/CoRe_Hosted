@@ -139,7 +139,8 @@ export async function selectVariantCandidates(selection: CandidateSelection): Pr
 
 /** Each variant is saved by `generate` right away, so a cancelled or interrupted action keeps its results. */
 export async function runCardVariantBatch({ generate, onProgress = () => {}, ...selection }: CandidateSelection & {
-  generate: (cardId: string) => Promise<unknown>;
+  /** Null when `isWanted` no longer held once the card's turn came. */
+  generate: (cardId: string, isWanted: (body: { card: Card; note: Note }) => boolean) => Promise<unknown>;
   onProgress?: (progress: CardVariantBatchProgress) => void;
 }): Promise<CardVariantBatchResult> {
   onProgress({ phase: "selecting" });
@@ -157,8 +158,7 @@ export async function runCardVariantBatch({ generate, onProgress = () => {}, ...
       // A long run outlives its list: the session, another device or a changed setting may have settled the card.
       [body] = await selection.source.openCards([cardId]);
       if (!body || !isCandidate(body, selection)) continue;
-      await generate(cardId);
-      result.created += 1;
+      if (await generate(cardId, (current) => isCandidate(current, selection)) !== null) result.created += 1;
     } catch (error) {
       if (error instanceof AiCardVariantContractError && STOP_REASONS[error.code]) {
         result.stopped = { reason: "error", message: STOP_REASONS[error.code] };

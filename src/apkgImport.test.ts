@@ -26,6 +26,7 @@ function chunksOf<K extends ImportGraphChunk["kind"]>(chunks: ImportGraphChunk[]
 
 const VALID_DESCRIPTOR = {
   rootDeckName: "Worker",
+  ankiDeckIds: ["1"],
   report: { errors: [], warnings: [] },
   samples: [],
   sampleMedia: [],

@@ -1,20 +1,25 @@
 import { resolveApkgCreationMethod } from "../apkgImportSession.ts";
 import { useAppServices } from "../useAppServices.ts";
-import { useWorkspaceValue } from "../useWorkspaceStore.ts";
+import { collectDeckTreeIds } from "../coreWorkspace.ts";
+import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
+import { useOnline } from "./cardEditor/useOnline.ts";
 import { CreationScreen } from "./CreationScreen.tsx";
-import { useDeckVariants } from "./useDeckVariants.ts";
 
 export function CreationScreenWiring() {
-  const { navigation, studyStart, cardCommands, cardEditorServices, importCommands, importSession, mediaStore } = useAppServices();
-  const deckVariants = useDeckVariants();
+  const { navigation, studyStart, cardCommands, cardEditorServices, importCommands, importSession, mediaStore, hydration } = useAppServices();
+  const store = useWorkspaceStore();
+  const online = useOnline();
+  const importVariants = useWorkspaceValue((snapshot) => snapshot.importVariants);
   const decks = useWorkspaceValue((snapshot) => snapshot.state?.decks);
   const accountId = useWorkspaceValue((snapshot) => snapshot.state?.profile.userId);
   const { creationMethod, creationDeckId, completedDeckId, completedCount, completionKind, navigateToView, navigateToViewNow } = navigation;
   if (!decks) return null;
+  const completedTree = completionKind === "import" && completedDeckId ? collectDeckTreeIds(decks, completedDeckId) : null;
+  const preparesVariants = Boolean(hydration) && online && decks.some((deck) => completedTree?.has(deck.id) && deck.deckSettings.coreMode === "on");
   return (
     <CreationScreen
       accountId={accountId}
-      deckVariants={deckVariants}
+      importVariants={!preparesVariants ? null : importVariants?.deckId === completedDeckId ? importVariants : { deckId: completedDeckId, total: null, ready: 0, finished: false }}
       decks={decks}
       mediaStore={mediaStore}
       importActions={importCommands}
@@ -46,11 +51,18 @@ export function CreationScreenWiring() {
       onRequestSourceCards={importCommands.requestSourceCards}
       listTagDirectory={cardEditorServices.listTagDirectory}
       onDraftStateChange={navigation.handleCreationDraftStateChange}
-      onSessionCompleted={(completion) => navigateToViewNow("neue-karten", {
-        completedDeckId: completion.deckId,
-        completedCount: completion.createdCount,
-        completionKind: completion.kind,
-      }, { replace: true })}
+      onSessionCompleted={(completion) => {
+        const { rootDeckIds = [], allDueVariants = false } = completion.imported ?? {};
+        store.set(({ allDueVariantDeckIds }) => ({
+          importVariants: null,
+          allDueVariantDeckIds: [...allDueVariantDeckIds.filter((id) => !rootDeckIds.includes(id)), ...(allDueVariants ? rootDeckIds : [])],
+        }));
+        navigateToViewNow("neue-karten", {
+          completedDeckId: completion.deckId,
+          completedCount: completion.createdCount,
+          completionKind: completion.kind,
+        }, { replace: true });
+      }}
       onStartDeck={studyStart.startDeck}
       onReviewDeck={(deckId) => navigateToViewNow("kartenstapel", { focusedDeckId: deckId, deckContent: true, deckContentTab: "cards" })}
       onOpenDeck={(deckId) => navigateToViewNow("lernen", { focusedDeckId: deckId })}

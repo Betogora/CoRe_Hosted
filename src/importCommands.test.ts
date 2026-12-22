@@ -69,3 +69,15 @@ async function waitFor(condition: () => boolean) {
   for (let attempt = 0; attempt < 200 && !condition(); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 5));
   assert.ok(condition());
 }
+
+test("die CoRe-Wahl des Imports gilt für neue Stapel, für vorhandene nur nach eigener Auswahl", async () => {
+  const { store, commands } = await setup();
+  const { createWorldCapitalsImportGraph } = await import("./fixtures/worldCapitals.ts");
+  const modes = async (value: "on" | "off", chosen: boolean) => {
+    await commands.commitImport(createWorldCapitalsImportGraph(), { onMedia: async () => {}, coreMode: { value, chosen } });
+    return [...new Set(store.get().state?.decks.map((deck) => deck.deckSettings.coreMode))];
+  };
+  assert.deepEqual(await modes("off", true), ["off"]);
+  assert.deepEqual(await modes("on", false), ["off"], "ein Reimport ohne eigene Wahl behält die Einstellung");
+  assert.deepEqual(await modes("on", true), ["on"]);
+});
