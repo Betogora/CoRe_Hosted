@@ -503,6 +503,7 @@ test("settings drafts block closing, group switches and browser history until sa
   await expect(page).toHaveURL(/\/lernen\?settings=fokus$/);
   await openSettingsArea(dialog, "konto");
   await page.getByLabel("Anzeigename").fill("Browser-Vorwärts Entwurf");
+  await expect(saveBar.getByRole("status")).toHaveText("Änderungen speichern?");
   await page.goForward();
   await expect(page).toHaveURL(/\/lernen\?settings=konto$/);
   await expect(saveBar.getByRole("status")).toHaveText("Zum Verlassen zuerst speichern.");
