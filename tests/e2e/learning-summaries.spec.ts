@@ -282,6 +282,8 @@ test("Zusammenfassungsliste: Reihenfolge, Aktionsflächen und KI-Formular", asyn
   await expect(form.getByRole("checkbox", { name: "Karten verlinken und Quellenstellen anzeigen", exact: true })).not.toBeChecked();
   await form.getByRole("combobox", { name: "Darstellung", exact: true }).click();
   await page.getByRole("option", { name: "Stichpunkte", exact: true }).click();
+  // Until the list has closed, it takes the Escape key itself.
+  await expect(form.getByRole("combobox", { name: "Darstellung", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   const guard = page.getByRole("dialog", { name: "Änderungen übernehmen?", exact: true });
   await guard.getByRole("button", { name: "Weiter bearbeiten", exact: true }).click();
