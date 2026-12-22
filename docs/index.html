@@ -9685,7 +9685,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <ul>
 <li><p>APKG bis 2 GiB lokal. Magic Link erscheint nur mit expliziter Freischaltung. Vollständige Kontoauskunft und Löschung fehlen.</p>
 </li>
-<li><p>Ein bekanntes Risiko beim Abgleich betrifft <a href="index.html#todo--sync-nach-importen">Löschkonflikte</a>.</p>
+<li><p>Ein bekanntes Risiko beim Abgleich betrifft <a href="index.html#todo--etappe-2-datenumbau">Löschkonflikte</a>.</p>
 </li>
 <li><p>Die manuelle Produkt-, Geräte- und Betriebsabnahme ist offen. <a href="index.html#todo--jetzt">Prioritäten</a>, <a href="index.html#todo--vor-release">Release</a> und <a href="index.html#todo--entscheidung-erforderlich">Entscheidungen</a> stehen in der Aufgabenliste.</p>
 </li>
@@ -9867,23 +9867,139 @@ gelöscht. Nummern bleiben stabil.</p>
 <p>Probe: Ein Satz gehört hinein, wenn er nach einer Neugestaltung der Oberfläche unverändert gälte und eine Abweichung ein fachlicher Fehler wäre.</p>
 <p>Form: Stichpunkte, ein Gedanke je Punkt. Eine neue Regel ersetzt die alte. Hängen Funktionen voneinander ab, steht ein <code>schaubild</code>-Block beim Text und wird mit ihm geändert (siehe <a href="#readme--pflege">Pflege</a>). In Schaubildern sind KI-Schritte blau, Ergebnisse grün markiert.</p>
 </article><article id="todo--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="todo.md">todo.md</a></p><h1 id="todo--offene-arbeit" class="core-heading-1" tabindex="-1">Offene Arbeit <a class="docs-anchor" href="#todo--offene-arbeit" aria-label="Link zu Offene Arbeit">#</a></h1>
-<p>Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Release-Voraussetzungen. Die Nachweise können parallel laufen.</p>
+<p>Unter „Jetzt“ geht der Umbau vor; der KI-Hillclimb kann parallel laufen.</p>
 <h2 id="todo--jetzt" class="core-heading-2" tabindex="-1">Jetzt <a class="docs-anchor" href="#todo--jetzt" aria-label="Link zu Jetzt">#</a></h2>
-<h3 id="todo--ki-und-kosten" class="core-heading-3" tabindex="-1">KI und Kosten <a class="docs-anchor" href="#todo--ki-und-kosten" aria-label="Link zu KI und Kosten">#</a></h3>
+<h3 id="todo--umbau-web-app-und-apps" class="core-heading-3" tabindex="-1">Umbau: Web-App und Apps <a class="docs-anchor" href="#todo--umbau-web-app-und-apps" aria-label="Link zu Umbau: Web-App und Apps">#</a></h3>
+<p>Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Bis zum Release gibt es nur Testkonten; Umstellungen dürfen lokale und Cloud-Daten neu aufsetzen.</p>
+<p><strong>Ablauf je Paket (R0, R1a und so weiter):</strong> umsetzen, War/Ist-Werte der Messlatte ausgeben, <code>audit-last-change</code>, committen, <code>git audit-ok</code>, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt, Etappe 1 in zwei Teilen (vor und nach M1). R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.</p>
+<table>
+<thead>
+<tr>
+<th>Messwert</th>
+<th>War (Labor, Dezember 2026)</th>
+<th>Ziel</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JavaScript bis zur Anmeldung (gzip)</td>
+<td>218 KiB</td>
+<td>≤ 100 KiB</td>
+</tr>
+<tr>
+<td>Start, wiederkehrend</td>
+<td>0,45–0,51 s</td>
+<td>nicht langsamer</td>
+</tr>
+<tr>
+<td>Start, neues Gerät</td>
+<td>2,3–2,4 s</td>
+<td>≤ 2,0 s</td>
+</tr>
+<tr>
+<td>Erste Synchronisation, 50.000 Karten</td>
+<td>15,8 s</td>
+<td>≤ 8 s</td>
+</tr>
+<tr>
+<td>Aktion auf 1.000 Karten</td>
+<td>2–4 s</td>
+<td>≤ 1 s</td>
+</tr>
+<tr>
+<td>Offene Konflikte im Konto aus Meldung ae13c370</td>
+<td>537</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Ansichten mit Touchzielen unter 44 px (390 px, 20 geprüft)</td>
+<td>9</td>
+<td>0</td>
+</tr>
+</tbody></table>
+<h4 id="todo--etappe-1-fundament-und-start" class="core-control-label" tabindex="-1">Etappe 1: Fundament und Start <a class="docs-anchor" href="#todo--etappe-1-fundament-und-start" aria-label="Link zu Etappe 1: Fundament und Start">#</a></h4>
 <ul>
-<li><input disabled="" type="checkbox"> <strong>KI-Kontingent pro Nutzer:</strong> Alle Nutzer teilen das Ausgabenlimit des
-OpenRouter-Schlüssels; ein Limit je Account (atomare Zählung in
-Supabase) verhindert, dass ein Nutzer es allein aufbraucht.</li>
+<li><input disabled="" type="checkbox"> <strong>R0 – Messen und absichern:</strong> Ein Befehl erzeugt die War/Ist-Tabelle. Netzprofile festlegen: WLAN 50 Mbit/s und 30 ms, 4G 9 Mbit/s und 170 ms, schwaches Netz wie im bestehenden Gate (1,6 Mbit/s, 150 ms), jeweils mit gedrosselter CPU, dazu offline. Je Profil Zeit, geladene Bytes, Zahl der nacheinander nötigen Anfragen und ungenutzt geladene Bytes erfassen. WebKit in die Browsertests aufnehmen. Datenbank und Medien der Production per Skript auf den Rechner sichern, weil der kostenlose Supabase-Tarif keine automatischen Sicherungen enthält, und in das lokale Supabase zurückspielen (<a href="reference.html#operations--6-datenbank-rls-und-restore">Restore-Proben</a>). Sicherungen enthalten echte Lerndaten und liegen nie im Repository.</li>
+<li><input disabled="" type="checkbox"> <strong>R1a – Gestaffelter Start:</strong> Die Anmeldung lädt ohne Lern-App, Datenbank und deren Stile. Die App lädt parallel im Hintergrund, während jemand das Passwort eintippt; Angemeldete überspringen die Anmeldung. Kein Schritt darf erst nach einem anderen entdeckt werden: PR #213 halbierte das Startpaket und machte Starts ohne Service Worker 32 % langsamer. Nachweis: Zielgröße erreicht, kein Startfall langsamer.</li>
+<li><input disabled="" type="checkbox"> <strong>R1b – Start-Hillclimb:</strong> Je Runde ein Hebel, gemessen auf allen Netzprofilen für neues Gerät, wiederkehrend, nach einem Release und offline. Hauptwert ist die gewichtete Zeit bis zur bedienbaren App (4G 40 %, WLAN 30 %, schwaches Netz 30 %). Übernommen wird ab 3 % Gewinn, wenn kein Startfall über die Messstreuung hinaus langsamer wird und die Gesamtmenge nicht steigt. Ende nach drei Runden ohne Gewinn, spätestens nach zehn. Schnelle Läufe sortieren vor, <code>paired-performance.yml</code> bestätigt nur den Endstand.
+Hebel: Zuschnitt der Pakete (wenige parallele statt vieler kleiner), Vorladehinweise und früher Verbindungsaufbau zu Supabase, erste Datenanfrage parallel zum Code, Anmeldestile getrennt vom Rest, kleinerer Supabase-Client bis zur Anmeldung, „Heute“ sofort aus einem kleinen gespeicherten Stand, stabile Pakete, damit ein Release nur Geändertes neu lädt, Vorladen nach Verbindung und Datensparmodus.</li>
+<li><input disabled="" type="checkbox"> <strong>M1 – Freigabe für R2:</strong> R0 bis R1b sind gemergt, PR #247 (Varianten) ist gemergt oder bewusst verworfen, und kein weiterer Branch mit offener Arbeit ist betroffen, denn R2 verschiebt fast alle Dateien. Fehlt #247 noch, geht R3 vor.</li>
+<li><input disabled="" type="checkbox"> <strong>R2 – Monorepo:</strong> Web-App, Server und gemeinsame Pakete trennen; Lernregeln und Datenzugriff laufen ohne Browser, der Importkreis um <code>coreModel</code> entfällt. Der App-Ordner entsteht erst in R9. Nachweis: unverändertes Verhalten, alle Prüfungen grün, Messlatte unverändert.</li>
 </ul>
-<h3 id="todo--sync-nach-importen" class="core-heading-3" tabindex="-1">Sync nach Importen <a class="docs-anchor" href="#todo--sync-nach-importen" aria-label="Link zu Sync nach Importen">#</a></h3>
+<h4 id="todo--etappe-2-datenumbau" class="core-control-label" tabindex="-1">Etappe 2: Datenumbau <a class="docs-anchor" href="#todo--etappe-2-datenumbau" aria-label="Link zu Etappe 2: Datenumbau">#</a></h4>
 <ul>
-<li><input disabled="" type="checkbox"> <strong>Löschkonflikte nach Importen (Meldung ae13c370):</strong> 537 offene Konflikte
-in einem Konto: Das Gerät will Inhalte neu anlegen, die in der Cloud schon
-als gelöscht stehen. Ein erneuter Import scheidet aus, er vergibt neue
-IDs; ob die Umstellung vom 2026-12-15 (P7) den Fall behebt, ist ungeprüft.
-Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
-verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.</li>
+<li><input disabled="" type="checkbox"> <strong>R3 – SQLite-Beweis:</strong> Wegwerf-Prototyp mit 50.000 Karten in Chrome, WebKit, zwei Tabs und auf Android, gemessen gegen IndexedDB: Download und Start je Netzprofil, erster Abgleich, Suche, Massenaktion. Wiederkehrende laden SQLite nicht erneut, neue Geräte erst nach der Anmeldung oder im Hintergrund. <em>Entscheidungspunkt:</em> Fällt das Web durch, erhält nur die App SQLite, und das Web prüft Katalog-Segmente ohne Kartenzeilen (im Spike Erstabgleich ×31, ADR-034).</li>
+<li><input disabled="" type="checkbox"> <strong>R4 – Neue Datenschicht:</strong> Karten, Suche, Zähler und Warteschlange laufen auf SQLite; alte Ablage und Umstiegspfade entfallen. Mehrere Tabs teilen sich eine Datenbank, statt dass der zuletzt schreibende gewinnt. Weniger Katalogindizes allein bringen Massenaktionen nicht unter 1 s. Nachweis: Keine ungesendete Änderung geht bei Absturz, vollem Speicher oder Tabwechsel verloren.</li>
+<li><input disabled="" type="checkbox"> <strong>R5a – Server und Sync:</strong> Komprimierte erste Synchronisation in großen Portionen, eine statt doppelter Suchlogik, ein sauberes Anfangsschema statt 21 Migrationen, versionierte Schnittstelle, die zu alte Apps verständlich abweist.
+<strong>Konflikte:</strong> Verschiedene Felder und Tags werden zusammengeführt. Bei Flaggen, Stapelplatz und Einstellungen gilt die letzte Änderung. Eine bearbeitete Karte bleibt, auch wenn ein anderes Gerät sie löscht. Gefragt wird nur, wenn derselbe Text zweimal geändert wurde. Der Lernstand bleibt auch erhalten, wenn eine Bewertung vom anderen Gerät beim Speichern erst im Katalog steht oder nach einem Löschen vor dem Rückgängig kam.
+<strong>Löschkonflikte nach Importen (Meldung ae13c370):</strong> Das Gerät will Inhalte neu anlegen, die in der Cloud schon als gelöscht stehen. Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach verlorener Serverantwort. Ob die neuen IDs seit dem 2026-12-15 den Fall schon beheben, ist ungeprüft; ein erneuter Import hilft nicht.
+Nachweis: Zwei-Geräte-Test je Regel ohne verbleibende Konflikte; Konten, Bewertungen und Medien vor und nach der Umstellung gezählt gleich.</li>
+<li><input disabled="" type="checkbox"> <strong>R5b – Daten-Hillclimb:</strong> Nach den Regeln aus R1b, Hauptwert ist die Zeit bis zur ersten lernbaren Karte und bis zum vollständigen Bestand; der Start wird mit SQLite erneut gemessen. Hebel: heute Fälliges zuerst, dann der Rest; Portionsgröße, Kompression und Zahl paralleler Anfragen; Indizes erst nach dem Befüllen; SQLite ohne ungenutzte Teile; Suchindex im Hintergrund.
+Ausgangslage: Login bis vollständiger Katalog 15,8 s lokal, 23,3 s mit 50 Mbit/s und 40 ms. Gegen den echten Server messen und prüfen, ob das Produktions-Gateway komprimiert (85 MB JSON).
+<strong>Lernstart direkt nach einem Import (Meldung 25e18651):</strong> sofort sichtbarer Ladezustand, Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache: <code>prepareStudyWindow</code> wartet bei unvollständigem Katalog auf Katalogseiten aus der Cloud, und <code>prepareDeckStart</code> zeigt dabei nichts an. Den Lernstart in <code>fieldTimings.ts</code> als Messwert aufnehmen (Ergänzung zu ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei unvollständigem Katalog.</li>
 </ul>
+<h4 id="todo--etappe-3-konto-und-tarife" class="core-control-label" tabindex="-1">Etappe 3: Konto und Tarife <a class="docs-anchor" href="#todo--etappe-3-konto-und-tarife" aria-label="Link zu Etappe 3: Konto und Tarife">#</a></h4>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>R6 – Kontolöschung und Datenabruf:</strong> Warnung mit Umfang der Löschung, dann Passwort und eine letzte Bestätigung; danach sofort und endgültig, ohne Bedenkzeit. Gelöscht werden Anmeldung, Datenbankzeilen, Medien, lokale Daten und Warteschlangen, auch auf anderen Geräten beim nächsten Kontakt; anonymes Feedback bleibt (<a href="reference.html#decisions--adr-053--erratum-meldungen-kontoneutral-und-nur-anlegbar">ADR-053</a>). Ein abgebrochener Lauf lässt sich fortsetzen. Vorher bietet die App den Datenabruf an.
+Bekannter Fehler: <code>private.review_statistics_after_delete</code> legt in der Löschkaskade noch Statistik für das gelöschte Konto an (Fremdschlüsselfehler).
+Nachweis: Test, der ein Konto mit Bewertungen und Medien vollständig löscht und danach in keiner Tabelle und keinem Bucket etwas findet; <a href="reference.html#operations--5-auth-abnahme">Auth-Abnahme</a>.</li>
+<li><input disabled="" type="checkbox"> <strong>R7 – Free, Plus und Pro:</strong> Neuer Einstellungsbereich „Tarif“ mit Umschalter statt Bezahlung, deutlich als Testbetrieb gekennzeichnet; er zeigt Verbrauch und Rest. Der Server zählt je Konto, Funktion und Monat über alle vier KI-Routen; Quiz und Karten aus einer Quelle zählen getrennt. Gezählt werden nur erfolgreiche Ergebnisse. Ist ein Kontingent leer oder eine Funktion nicht enthalten, sagt die App das vor dem Start; Lernen, vorhandene Inhalte und andere KI-Funktionen bleiben nutzbar, auch nach einem Wechsel nach unten. Ergänzt ADR-011 und ändert die Nichtziele im <a href="specs.html#specs--umfang">Produktumfang</a>.
+Nachweis: Parallele Anfragen überziehen kein Kontingent, und kein Client kann Zähler oder Tarif am Server vorbei ändern.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Je Monat</th>
+<th>Free</th>
+<th>Plus</th>
+<th>Pro</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Varianten</td>
+<td>300</td>
+<td>10.000</td>
+<td>100.000</td>
+</tr>
+<tr>
+<td>KI hilft</td>
+<td>50</td>
+<td>1.000</td>
+<td>5.000</td>
+</tr>
+<tr>
+<td>Zusammenfassungen, jeweils samt Mindmap</td>
+<td>3</td>
+<td>50</td>
+<td>200</td>
+</tr>
+<tr>
+<td>Quizze</td>
+<td>nicht enthalten</td>
+<td>30</td>
+<td>150</td>
+</tr>
+<tr>
+<td>Karten aus einer Quelle (Dokumente)</td>
+<td>nicht enthalten</td>
+<td>30</td>
+<td>150</td>
+</tr>
+<tr>
+<td>KI-Kosten bei voller Nutzung (geschätzt)</td>
+<td>0,05 $</td>
+<td>1,80 $</td>
+<td>16 $</td>
+</tr>
+</tbody></table>
+<p>Startwerte für den Testbetrieb; nach vier Wochen an der echten Nutzung prüfen.</p>
+<h4 id="todo--etappe-4-mobil-und-apps" class="core-control-label" tabindex="-1">Etappe 4: Mobil und Apps <a class="docs-anchor" href="#todo--etappe-4-mobil-und-apps" aria-label="Link zu Etappe 4: Mobil und Apps">#</a></h4>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>R8 – Schmale Ansichten:</strong> Kartenverwaltung (Fragen abgeschnitten, Sortierköpfe 16 px), Prüfungskalender (Einträge unlesbar gekürzt), Karte selbst erstellen (erstes Feld am unteren Bildrand), Heute (Schnellknöpfe 32 px), Lernsitzung (Timer verdrängt den Stapelnamen), Stapelinhalte und Statistik (Reiter abgeschnitten), Import („Datei hier ablegen“ auf Touch), Umschalter (36 statt 44 px). Noch prüfen: Einstellungen, Mindmaps, Zusammenfassungen, aufgedeckte Karten, offene Tastatur. Nachweis: 320 bis 430 px in Light und Dark.</li>
+<li><input disabled="" type="checkbox"> <strong>R9 – Android- und iOS-Hülle:</strong> Dieselbe Oberfläche in Capacitor mit SQLite, sicher gespeicherter Anmeldung, Zurück-Geste und Dateiübergabe. ADR-036 anpassen: Großimporte laufen auch auf dem Telefon. Nachweis: Kernabläufe auf zwei Android-Geräten und im iPhone-Simulator.</li>
+<li><input disabled="" type="checkbox"> <strong>R10 – Mobil vollständig:</strong> Import bis 800 MB auf dem Gerät. Ein neues Gerät lädt alle Texte, im WLAN die Medien der nächsten Lerntage und ganze Stapel samt Medien auf Knopfdruck. Vom Gerät geplante Lernerinnerungen, kein Server-Push; die Nichtziele im <a href="specs.html#specs--umfang">Produktumfang</a> entsprechend fassen. Nachweis: Ankizin-Import auf einem Android-Mittelklassegerät ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst.</li>
+<li><input disabled="" type="checkbox"> <strong>R11 – Stores:</strong> Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.</li>
+</ul>
+<p>Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.</p>
 <h3 id="todo--laufender-ki-hillclimb" class="core-heading-3" tabindex="-1">Laufender KI-Hillclimb <a class="docs-anchor" href="#todo--laufender-ki-hillclimb" aria-label="Link zu Laufender KI-Hillclimb">#</a></h3>
 <p><a href="ai-eval.html#ai-eval--ziele-und-grenzen">Ziele und Stoppregeln</a>, <a href="ai-eval.html">Messreihen</a> und <a href="ai-eval.html#ai-eval--ki-eval">Datenschutz</a>. <a href="ai-eval.html#ai-eval--entscheidungsboard">Entscheidungsboard</a> für menschliche Urteile nutzen.</p>
 <ul>
@@ -9931,41 +10047,18 @@ erst, wenn ein ZDR-Endpunkt den erzwungenen Werkzeugaufruf annimmt.</li>
 <h2 id="todo--vor-release" class="core-heading-2" tabindex="-1">Vor Release <a class="docs-anchor" href="#todo--vor-release" aria-label="Link zu Vor Release">#</a></h2>
 <h3 id="todo--anmeldung-und-kontoverwaltung" class="core-heading-3" tabindex="-1">Anmeldung und Kontoverwaltung <a class="docs-anchor" href="#todo--anmeldung-und-kontoverwaltung" aria-label="Link zu Anmeldung und Kontoverwaltung">#</a></h3>
 <ul>
-<li><p><input disabled="" type="checkbox"> <strong>Magic Link:</strong> Gebaut, standardmäßig per Flag aus. Braucht einen eigenen
+<li><input disabled="" type="checkbox"> <strong>Magic Link:</strong> Gebaut, standardmäßig per Flag aus. Braucht einen eigenen
 SMTP-Server in Supabase, freigegebene Redirect-Adressen (Produktion,
 Preview), eine deutsche Mailvorlage und zusätzlich einen 6-stelligen
 Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
-Browser landet.
-</p>
-</li>
-<li><p><input disabled="" type="checkbox"> Konto-Lebenszyklus einschließlich vollständiger Auskunft und Löschung abnehmen (<a href="reference.html#operations--5-auth-abnahme">Auth-Abnahme</a>).
-Bekannter Fehler: Ein Konto mit Lernverlauf lässt sich nicht löschen, weil
-<code>private.review_statistics_after_delete</code> in der Löschkaskade noch Statistik
-für das gelöschte Konto anlegt (Fremdschlüsselfehler, lokal am 2026-12-21).
-Nachweis: Test, der ein Konto mit Bewertungen vollständig löscht.</p>
-</li>
+Browser landet.</li>
 </ul>
 <h3 id="todo--start-und-große-bestände" class="core-heading-3" tabindex="-1">Start und große Bestände <a class="docs-anchor" href="#todo--start-und-große-bestände" aria-label="Link zu Start und große Bestände">#</a></h3>
 <ul>
-<li><p><input disabled="" type="checkbox"> <strong>Erste Synchronisation großer Konten:</strong> Login bis vollständiger Katalog
-bei 50.000 Karten gegen lokales Supabase 15,8 s, mit 50 Mbit/s und 40 ms
-23,3 s (H2). Offen: gegen den echten Server messen und prüfen, ob das
-Produktions-Gateway komprimiert (85 MB JSON). Dazu der Lernstart direkt
-nach einem Import (Meldung 25e18651): sofort sichtbarer Ladezustand,
-Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache:
-<code>prepareStudyWindow</code> (<code>workspaceHydrationService.ts</code>) wartet bei
-unvollständigem Katalog auf Katalogseiten aus der Cloud, und
-<code>prepareDeckStart</code> (<code>useStudyStart.ts</code>) zeigt dabei nichts an. Den
-Lernstart in <code>fieldTimings.ts</code> als Messwert aufnehmen (Ergänzung zu
-ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei
-unvollständigem Katalog.
-</p>
-</li>
-<li><p><input disabled="" type="checkbox"> <strong>Großer Medienimport in privaten Fenstern:</strong> Liegt IndexedDB nur im
+<li><input disabled="" type="checkbox"> <strong>Großer Medienimport in privaten Fenstern:</strong> Liegt IndexedDB nur im
 Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
 bleibt leer. Nachweis: verständliche Meldung oder erfolgreicher Import
-im privaten Fenster.</p>
-</li>
+im privaten Fenster.</li>
 </ul>
 <h3 id="todo--geräte-und-barrierefreiheit" class="core-heading-3" tabindex="-1">Geräte und Barrierefreiheit <a class="docs-anchor" href="#todo--geräte-und-barrierefreiheit" aria-label="Link zu Geräte und Barrierefreiheit">#</a></h3>
 <ul>
@@ -10019,19 +10112,16 @@ mindestens 95 % voll übersetzt, 0 % nicht darstellbar. Prüfung:
 <ul>
 <li><p><input disabled="" type="checkbox"> Vollständige Browserjourney mit 100.000 Karten und Hosted-Kapazität für eine Million Bewertungsereignisse belegen. Die Rohdaten überschritten beim letzten Versuch das Volume. Der tägliche Statistikrollup allein belegt die Kapazität nicht.</p>
 </li>
-<li><p><input disabled="" type="checkbox"> Alarmempfang und getrennte <a href="reference.html#operations--6-datenbank-rls-und-restore">Restore-Proben für Datenbank und Storage</a> belegen.</p>
+<li><p><input disabled="" type="checkbox"> Alarmempfang belegen.</p>
 </li>
 </ul>
 <h2 id="todo--entscheidung-erforderlich" class="core-heading-2" tabindex="-1">Entscheidung erforderlich <a class="docs-anchor" href="#todo--entscheidung-erforderlich" aria-label="Link zu Entscheidung erforderlich">#</a></h2>
-<h3 id="todo--ki-kontingent" class="core-heading-3" tabindex="-1">KI-Kontingent <a class="docs-anchor" href="#todo--ki-kontingent" aria-label="Link zu KI-Kontingent">#</a></h3>
+<h3 id="todo--konten-und-tarife-der-dienste" class="core-heading-3" tabindex="-1">Konten und Tarife der Dienste <a class="docs-anchor" href="#todo--konten-und-tarife-der-dienste" aria-label="Link zu Konten und Tarife der Dienste">#</a></h3>
+<p>Bis zum Release bleiben GitHub, Supabase und Vercel im kostenlosen Tarif und das Repository öffentlich. Zum kommerziellen Start stehen an:</p>
 <ul>
-<li><input disabled="" type="checkbox"> Welche Einheit, Höhe und Laufzeit gelten je Konto? Vorschlag:
-ein Budget in Kosten statt in Anfragen, etwa je Monat. Alle vier Routen erfassen gemeldete Kosten im gemeinsamen Serverlog
-(<code>costUsd</code>, bei fehlenden Angaben <code>null</code>). Eine kontobezogene
-Budgetprüfung fehlt. Richtwert
-(<code>card-variant-v7</code>): eine Variante für jede von 50.000 Karten kostet je
-nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
-bleiben unter „Später“.</li>
+<li><input disabled="" type="checkbox"> <strong>GitHub:</strong> Repository privat stellen. Dafür vorher GitHub Pro buchen und ein CI-Budget setzen (rund 6.000 Minuten im Monat, geschätzt im Dezember 2026); im kostenlosen Tarif entfallen für private Repositories die Pflicht-Checks für <code>main</code> und Auto-Merge.</li>
+<li><input disabled="" type="checkbox"> <strong>Supabase:</strong> Medien belegen 899 MB von 1 GB (2026-12-22), davon 857 MB ein aktiv gelernter Stapel; Testkonten zu löschen schafft kaum Platz. Bis zum Wechsel laufen Tests mit großen Medien nur lokal. Vorziehen, falls Uploads an der Grenze scheitern.</li>
+<li><input disabled="" type="checkbox"> <strong>Vercel:</strong> Hobby erlaubt nur nicht kommerzielle Nutzung und deployt bei privaten Repositories nur Commits des Kontoinhabers.</li>
 </ul>
 <h2 id="todo--später" class="core-heading-2" tabindex="-1">Später <a class="docs-anchor" href="#todo--später" aria-label="Link zu Später">#</a></h2>
 <p>Ab „KI“ sind die Themen geparkt.</p>
@@ -10086,8 +10176,7 @@ von ADR-011 (Agenda 3.3, 3.5).</li>
 <li>Kartentext bei der Variantenerzeugung nur einmal laden.</li>
 <li>Varianten mit anderer Kartenform, falls neu gebaute oder gekürzte Sätze nicht reichen: zuerst nur
 Lückentext zu Frage bei unveränderter Antwort; braucht neue Regeln und einen eigenen Eval.</li>
-<li>KI-Kontingente je Nutzer im Zusammenspiel mit Bezahlstufen bzw.
-Abonnements (Umfang je Stufe, Credits, Abrechnung nach Kosten).</li>
+<li>Echtes Bezahlen für Plus und Pro, im Web und über die Stores.</li>
 </ul>
 <h3 id="todo--lernen-und-planung" class="core-heading-3" tabindex="-1">Lernen und Planung <a class="docs-anchor" href="#todo--lernen-und-planung" aria-label="Link zu Lernen und Planung">#</a></h3>
 <ul>
@@ -10114,9 +10203,6 @@ Bewertung zurücknehmen“ (heute Strg+Z) als Knopf im Kopf, Telefon und Desktop
 <code>ResizeObserver</code> ohne <code>content-visibility</code>, Import- und Variantenfortschritt als State in <code>AppContent</code>.</li>
 <li>Gliederung nach Tags als aufklappbarer Tag-Baum in einer Seitenleiste, wie
 in Anki (Agenda 5.7).</li>
-<li>Massenaktionen schneller: 1.000 Karten lokal in höchstens 1 s statt 2 bis 4 s.
-Weniger Katalogindizes reichen nicht (auch ohne Index über 1 s); Hebel sind
-weniger Stores je Aktion und Katalogzeilen nur bei geänderten Feldern schreiben.</li>
 </ul>
 <h3 id="todo--anki-austausch" class="core-heading-3" tabindex="-1">Anki-Austausch <a class="docs-anchor" href="#todo--anki-austausch" aria-label="Link zu Anki-Austausch">#</a></h3>
 <ul>
@@ -10137,24 +10223,17 @@ Schriftart, Ausschluss von der Suche.</li>
 </ul>
 <h3 id="todo--plattform" class="core-heading-3" tabindex="-1">Plattform <a class="docs-anchor" href="#todo--plattform" aria-label="Link zu Plattform">#</a></h3>
 <ul>
-<li>Native App nach ADR-036.</li>
-<li>Serverseitiger APKG-Import, falls Import auf Mobilgeräten nötig wird.</li>
+<li>Serverseitiger APKG-Import, falls der Import auf dem Gerät (R10) scheitert.</li>
+<li>Eigene Domain. Beim Wechsel melden sich alle neu an und laden neu; der Verlust lokaler Browserdaten ist akzeptiert, vorher synchronisieren.</li>
 <li>AMBOSS-Tooltips und das Nachschlagen markierten Texts nur über eine offizielle
 Kooperation oder API; Links im Karteninhalt bleiben.</li>
 <li>Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit
 Suche und Moderation; Änderungsvorschläge an den Autor.</li>
-<li>Systembenachrichtigungen: Ende des Lerntimers bei verdecktem Tab, später
-Lernerinnerungen per Push.</li>
+<li>Systembenachrichtigung am Ende des Lerntimers bei verdecktem Tab.</li>
 <li>Zahl fälliger Karten am Symbol der installierten App (<code>setAppBadge</code>).</li>
 <li>Bildschirm wach halten, solange Lerntimer oder Pomodoro laufen (Wake Lock).</li>
 <li>Eigener Eintrag „App installieren“ in den Einstellungen statt nur des
 Browserhinweises (<code>beforeinstallprompt</code>).</li>
-<li>Replik-Kern auf Katalog-Snapshot-Segmente ohne Kartenzeilen umbauen: im
-Spike Erstabgleich ×31, mit Kartenzeilen nur ×1,9–3,9 (ADR-034).</li>
-<li>Mehrere Tabs desselben Kontos über Web Locks abstimmen; heute gewinnt beim
-Sync der zuletzt schreibende Tab.</li>
-<li>Lernstand lokal auch dann behalten, wenn eine Bewertung vom anderen Gerät beim
-Speichern erst im Katalog steht oder nach einem Löschen vor dem Rückgängig kam.</li>
 </ul>
 <h3 id="todo--oberfläche" class="core-heading-3" tabindex="-1">Oberfläche <a class="docs-anchor" href="#todo--oberfläche" aria-label="Link zu Oberfläche">#</a></h3>
 <ul>
