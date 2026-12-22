@@ -10339,8 +10339,12 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 </thead>
 <tbody><tr>
+<td><code>workspaceRepository.ts</code></td>
+<td>Vertrag der lokalen Ablage und ihrer Datenformen; jede Plattform bringt ihre Umsetzung mit</td>
+</tr>
+<tr>
 <td><code>indexedDbCoreRepository.ts</code></td>
-<td>Umsetzung dieses Vertrags im Browser: accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten <code>indexedDb*.ts</code> (außer Import-Commit)</td>
+<td>Umsetzung von <code>workspaceRepository.ts</code> im Browser: accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten <code>indexedDb*.ts</code> (außer Import-Commit)</td>
 </tr>
 <tr>
 <td><code>workspaceHydrationService.ts</code></td>
@@ -10351,12 +10355,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status)</td>
 </tr>
 <tr>
-<td><code>workspaceRepository.ts</code></td>
-<td>Vertrag der lokalen Ablage und ihrer Datenformen; jede Plattform bringt ihre Umsetzung mit</td>
-</tr>
-<tr>
 <td><code>host.ts</code></td>
-<td>einziger Zugriff auf Browserfunktionen aus Lernregeln und Datenzugriff; ohne Browser fehlen sie. Einzige Abfrage der Verbindung außerhalb von React</td>
+<td>Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher); einzige Abfrage der Verbindung außerhalb von React</td>
 </tr>
 <tr>
 <td><code>syncEngine.ts</code>, <code>syncMutationPlanner.ts</code></td>

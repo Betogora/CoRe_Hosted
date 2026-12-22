@@ -1,4 +1,4 @@
-import type { CardStudySnapshot } from "./cloudRepositoryValidation.ts";
+import type { CardStudySnapshot } from "./workspaceReplica.ts";
 import type { Deck, ExamDailyTask, ExamPlanningSettings } from "./coreTypes.ts";
 import { getExamDeckIds, getExamLastNewDate, getExamSessionCardIds, getExamTopicTasks, type ExamPlanDay, type ExamPortfolioForecast } from "./examPlanning.ts";
 import { EXAM_PLANNING_LIMITS, getExamPlanningKey } from "./examPlanSettings.ts";

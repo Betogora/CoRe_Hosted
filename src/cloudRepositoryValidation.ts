@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { cardStudyFromReviewState, createCardVariant, createCoreDeck, createReviewState, normalizeTags, parseNoteContent, tagSearchKeys } from "./coreModel.ts";
-import type { Card, CardStudyState, CardVariant, CardVariantRefusal, Deck, MediaFileReference, Note, ReviewEvent } from "./coreTypes.ts";
+import type { Card, CardVariant, CardVariantRefusal, Deck, MediaFileReference, Note, ReviewEvent } from "./coreTypes.ts";
 import type { NoteSource, NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { TagDirectoryEntry } from "./tagDirectory.ts";
 import { createMainThreadBudget } from "./mainThreadBudget.ts";
@@ -9,6 +9,7 @@ import {
   type AccountStatisticsSnapshot,
   type AccountStudyOverview,
   type CardCatalogEntry,
+  type CardStudySnapshot,
   type DeckStudySummary,
   type NoteIndexEntry,
   type OfflineCardManifestEntry,
@@ -303,19 +304,6 @@ const cardStudyStateRowSchema = v.object({
   created_at: v.string(),
   stability_fast: v.pipe(v.number(), v.minValue(0)),
 });
-
-export interface CardStudySnapshot {
-  cardId: string;
-  deckId: string;
-  noteId: string;
-  status: Card["status"];
-  study: Omit<CardStudyState, "extra" | "leechedAt">;
-  studyRevision: number;
-  activeVariantCount: number;
-  createdAt: string;
-  /** FSRS-7 fast memory trace from the study extras; the planning RPC carries it without the card body. */
-  stabilityFast: number;
-}
 
 const deckStudySummarySchema = v.looseObject({
   deckId: v.string(),

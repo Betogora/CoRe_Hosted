@@ -11,7 +11,7 @@ import { buriesSiblings } from "./siblingBurying.ts";
 import type { CloudClient } from "./cloudQueries.ts";
 import type { StudyWindowCursor, WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
-import type { CardStudySnapshot } from "./cloudRepositoryValidation.ts";
+import type { CardStudySnapshot } from "./workspaceReplica.ts";
 import { isOnline } from "./host.ts";
 
 export interface ExamPlanningData {

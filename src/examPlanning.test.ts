@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createBasicNote, createCoreDeck } from "./coreModel.ts";
-import type { CardStudySnapshot } from "./cloudRepositoryValidation.ts";
+import type { CardStudySnapshot } from "./workspaceReplica.ts";
 import type { ExamPlan } from "./coreTypes.ts";
 import { createExamPlan, createStudyTimeCapacity, getExamPlanningKey } from "./examPlanSettings.ts";
 import { createExamPortfolioForecast, createExamSessionDecks, getExamCurrentProgress, getExamDeckIds, getExamLastNewDate, getExamSessionCardIds, getExamStatus, toggleExamDeckSelection, getExamSessionDeckSettings, getExamStudyMinutes, getExamTopicOrder, getExamTopicTasks, shiftExamDay } from "./examPlanning.ts";

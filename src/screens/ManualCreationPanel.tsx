@@ -60,7 +60,6 @@ const LEARNING_DIRECTION_OPTIONS = [
   { value: "both", label: "Beide Richtungen" },
 ] as const;
 
-/** A validated manual content; without a deck id the content goes into a new deck of that name. */
 export interface ManualCreationPanelProps {
   /** Without an account the draft lives only while the panel is open. */
   accountId?: string;

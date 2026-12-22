@@ -1,5 +1,5 @@
 import type { CardSearchContext } from "./cardSearchQuery.ts";
-import type { Card, Note, ReviewEvent, ReviewRating } from "./coreTypes.ts";
+import type { Card, CardStudyState, Note, ReviewEvent, ReviewRating } from "./coreTypes.ts";
 import { activeVariantRefusal, getActiveVariants, isCardReviewBlocked, noteTextIndex, tagSearchKeys, type NoteTextIndex } from "./coreModel.ts";
 import { MANUAL_BURY_KIND, MANUAL_UNBURY_KIND } from "./siblingBurying.ts";
 import type { CardTableSort } from "./libraryModel.ts";
@@ -137,6 +137,19 @@ export function catalogEntryWithNote(entry: CardCatalogEntry, note: CatalogNoteF
     dependencyRevision: (note.noteRevision ?? 1) + (entry.variantRevision ?? 0),
     variantRefused: entry.variantRefusalRevision != null && entry.variantRefusalRevision === String(note.noteContentRevision),
   };
+}
+
+export interface CardStudySnapshot {
+  cardId: string;
+  deckId: string;
+  noteId: string;
+  status: Card["status"];
+  study: Omit<CardStudyState, "extra" | "leechedAt">;
+  studyRevision: number;
+  activeVariantCount: number;
+  createdAt: string;
+  /** FSRS-7 fast memory trace from the study extras; the planning RPC carries it without the card body. */
+  stabilityFast: number;
 }
 
 export interface DeckStudySummary {

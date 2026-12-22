@@ -1,4 +1,4 @@
-import { host } from "./host.ts";
+import { host } from "./host.js";
 import xss, { type IFilterXSSOptions } from "xss";
 
 const { FilterXSS, escapeAttrValue, friendlyAttrValue, getDefaultWhiteList, safeAttrValue } = xss as unknown as typeof import("xss");

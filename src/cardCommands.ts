@@ -53,6 +53,7 @@ export interface CardEditorServices extends CardEditorVariantServices {
   openSyncConflicts: () => unknown;
 }
 
+/** A validated manual content; without a deck id the content goes into a new deck of that name. */
 export interface ManualNoteSaveInput {
   deckId: string | null;
   deckName: string;

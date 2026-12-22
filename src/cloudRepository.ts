@@ -22,13 +22,13 @@ import {
   validateProfileRows,
   validateSimilarNoteRows,
   variantFromRow,
-  type CardStudySnapshot,
   type ReplicatedNoteTypeSource,
 } from "./cloudRepositoryValidation.ts";
 import type {
   AccountStatisticsSnapshot,
   AccountStudyOverview,
   CardCatalogEntry,
+  CardStudySnapshot,
   CatalogPage,
   CatalogPageRequest,
   DeckStudySummary,

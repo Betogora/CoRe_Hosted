@@ -1,5 +1,5 @@
 import { performance } from "node:perf_hooks";
-import type { CardStudySnapshot } from "../src/cloudRepositoryValidation.ts";
+import type { CardStudySnapshot } from "../src/workspaceReplica.ts";
 import { createCoreDeck } from "../src/coreModel.ts";
 import type { ExamPlan, ReviewRating } from "../src/coreTypes.ts";
 import { createExamPortfolioForecast, shiftExamDay } from "../src/examPlanning.ts";

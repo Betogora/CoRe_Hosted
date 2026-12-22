@@ -1,4 +1,4 @@
-import type { CardStudySnapshot } from "./cloudRepositoryValidation.ts";
+import type { CardStudySnapshot } from "./workspaceReplica.ts";
 import { createCoreDeck, createReviewState } from "./coreModel.ts";
 import type { Card, Deck, DeckSettings, ExamDailyTask, ExamPlan, GlobalSchedulerPreferences, ReviewRating, ReviewState, StudyTimeCapacity } from "./coreTypes.ts";
 import { buildSortedDeckChildren } from "./deckOrdering.ts";

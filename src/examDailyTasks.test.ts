@@ -5,7 +5,7 @@ import { EXAM_PLANNING_LIMITS, createExamPlan, createStudyTimeCapacity, validate
 import { getExamSessionTargetIds, getExamSummaryTaskDeckId, reconcileExamDailyTasks, setExamDailyTaskChecked, withExamDailyTasks } from "./examDailyTasks.ts";
 import { getGlobalSchedulerPreferences, withGlobalSchedulerPreferences } from "./learningProfiles.ts";
 import { type ExamPortfolioForecast } from "./examPlanning.ts";
-import type { CardStudySnapshot } from "./cloudRepositoryValidation.ts";
+import type { CardStudySnapshot } from "./workspaceReplica.ts";
 import type { ExamPlanningSettings } from "./coreTypes.ts";
 
 const now = "2026-10-20T12:00:00.000Z", date = "2026-10-20";
