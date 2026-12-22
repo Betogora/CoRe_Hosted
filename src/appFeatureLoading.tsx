@@ -101,10 +101,11 @@ export function prefetchAppView(viewId: AppViewId): Promise<unknown> {
   });
 }
 
-/** Loads the view the URL opens on beside the session check and the local data, which the first render needs as well. */
-export function preloadOpeningView() {
+/** Loads the view the URL opens on and the code of the first account request beside the session check and the local data. */
+export function preloadOpening() {
   const route = parseAppRouteFromUrl(window.location.href);
   void (route.mode === "study" ? loadAppFeature("study") : preloadAppView(route.viewId)).catch(() => undefined);
+  void import("./cloudRepository.ts").catch(() => undefined);
 }
 
 export function preloadSettingsDialog(): Promise<unknown> {
