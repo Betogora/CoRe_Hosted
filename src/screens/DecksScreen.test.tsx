@@ -439,7 +439,7 @@ test("card selection opens the full-surface editor dialog with header, tabs and 
   });
 
   assert.match(markup, /role="dialog" aria-modal="true" aria-labelledby="[^"]+" data-size="l" data-testid="card-detail-dialog" class="core-dialog-frame core-card-editor-frame"/);
-  assert.match(markup, /class="core-dialog-frame-backdrop"/);
+  assert.match(markup, /class="core-dialog-frame-backdrop core-backdrop"/);
   assert.doesNotMatch(markup, /<aside|lg:w-1\/2/);
   assert.match(markup, /<h2[^>]*><span tabindex="-1" class="outline-none" data-card-editor-heading="true">Welche Funktion hat ATP\?<\/span><\/h2>/);
   assert.match(markup, /data-testid="card-sibling-position">Frage und Antwort</);
