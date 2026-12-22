@@ -87,7 +87,7 @@ export function ActionDialog({
   const compact = description == null;
   const dialog = (
     <div
-      className={`fixed inset-0 z-[80] grid place-items-center bg-[var(--core-backdrop)] ${compact ? "p-2 sm:p-4" : "p-4"}`}
+      className={`fixed inset-0 z-[80] grid place-items-center core-backdrop ${compact ? "p-2 sm:p-4" : "p-4"}`}
       role="presentation"
       data-testid="action-dialog-backdrop"
       onPointerDown={(event) => {

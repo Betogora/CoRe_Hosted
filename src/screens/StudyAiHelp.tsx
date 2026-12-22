@@ -65,7 +65,8 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
 
   const dialog = open ? (
     <div
-      className="core-study-settings-backdrop fixed inset-0 z-[80] flex items-end justify-center bg-[var(--core-backdrop)] md:items-stretch md:justify-end md:p-4"
+      className="core-study-settings-backdrop fixed inset-0 z-[80] flex items-end justify-center core-backdrop md:items-stretch md:justify-end md:p-4"
+      data-page-readable
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) close();
       }}

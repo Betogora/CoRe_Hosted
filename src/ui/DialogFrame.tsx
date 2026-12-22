@@ -35,7 +35,7 @@ export function DialogFrame({ open, title, subtitle, leading, actions, onClose, 
 
   const dialog = (
     <div
-      className="core-dialog-frame-backdrop"
+      className="core-dialog-frame-backdrop core-backdrop"
       role="presentation"
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose();

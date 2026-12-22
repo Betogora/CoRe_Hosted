@@ -17,7 +17,7 @@ test("StudyAiHelp opens a modal chat with greeting, both quick questions and a f
   const markup = renderToStaticMarkup(<StudyAiHelp {...props} open />);
 
   assert.match(markup, /role="dialog" aria-modal="true" aria-label="KI-Hilfe"/);
-  assert.match(markup, /bg-\[var\(--core-backdrop\)\]/);
+  assert.match(markup, /class="[^"]*core-backdrop[^"]*" data-page-readable/);
   assert.match(markup, /Hi! Stell mir eine Frage zu dieser Karte\./);
   assert.match(markup, /aria-label="KI-Hilfe schließen"/);
   assert.match(markup, />Erklären</);

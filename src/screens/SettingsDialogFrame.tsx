@@ -64,7 +64,7 @@ export function SettingsDialogFrame<S extends string>({ title, closeLabel, navig
 
   const dialog = (
     <div
-      className="fixed inset-0 z-[70] flex items-stretch justify-center bg-[var(--core-backdrop)] md:items-center md:p-4"
+      className="fixed inset-0 z-[70] flex items-stretch justify-center core-backdrop md:items-center md:p-4"
       data-testid={`${testId}-backdrop`}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose();

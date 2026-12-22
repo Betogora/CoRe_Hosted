@@ -784,6 +784,18 @@ video {
     padding-inline: 0;
   }
 
+  .core-backdrop {
+    background: var(--core-backdrop);
+    backdrop-filter: blur(2px);
+  }
+
+  @media (min-width: 48rem) {
+    .core-backdrop[data-page-readable] {
+      background: var(--core-backdrop-clear);
+      backdrop-filter: none;
+    }
+  }
+
   .core-overlay {
     /* The border is part of the 8 px between the dialog edge and its close button. */
     --core-dialog-corner-inset: calc(var(--core-space-sm) - var(--core-border-width));
@@ -2940,9 +2952,6 @@ video {
 .bg-\[var\(--core-action-soft\)\] {
   background-color: var(--core-action-soft);
 }
-.bg-\[var\(--core-backdrop\)\] {
-  background-color: var(--core-backdrop);
-}
 .bg-core-accent-soft {
   background-color: var(--core-accent-surface);
 }
@@ -3608,7 +3617,8 @@ video {
   --core-success-surface: #ecfdf3;
   --core-warning-surface: #fffaeb;
   --core-danger-surface: #fef3f2;
-  --core-backdrop: rgba(17, 24, 39, 0.32);
+  --core-backdrop: rgba(17, 24, 39, 0.72);
+  --core-backdrop-clear: rgba(17, 24, 39, 0.32);
   --core-shadow-raised: 0 16px 40px -12px rgba(16, 24, 40, 0.18), 0 0 0 1px rgba(16, 24, 40, 0.05);
   --core-action-soft: #eaf3f8;
   --core-selection-track: #e9eef1;
@@ -3699,7 +3709,8 @@ video {
   --core-success-surface: #122a1e;
   --core-warning-surface: #2f2511;
   --core-danger-surface: #3a1c1c;
-  --core-backdrop: rgba(0, 0, 0, 0.6);
+  --core-backdrop: rgba(0, 0, 0, 0.72);
+  --core-backdrop-clear: rgba(0, 0, 0, 0.6);
   --core-shadow-raised: 0 16px 40px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --core-action-soft: #182b3b;
   --core-selection-track: #0b1016;
@@ -4595,7 +4606,6 @@ button.core-steps-step:disabled {
   display: flex;
   align-items: stretch;
   justify-content: center;
-  background: var(--core-backdrop);
 }
 
 .core-dialog-frame {
@@ -4916,7 +4926,6 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   place-items: center;
   padding: var(--core-space-lg);
   pointer-events: none;
-  background: var(--core-backdrop);
 }
 
 .core-app-file-drop-panel {
@@ -6346,7 +6355,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; background: var(--core-backdrop); }
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
