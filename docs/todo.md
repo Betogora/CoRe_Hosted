@@ -8,7 +8,7 @@ Unter „Jetzt“ geht der Umbau vor; der KI-Hillclimb kann parallel laufen.
 
 Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Bis zum Release gibt es nur Testkonten; Umstellungen dürfen lokale und Cloud-Daten neu aufsetzen.
 
-**Ablauf je Paket (R0, R1a und so weiter):** umsetzen, War/Ist-Werte der Messlatte ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt. R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
+**Ablauf je Paket (R0, R1a und so weiter):** umsetzen, War/Ist-Werte der Messlatte ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt, Etappe 1 in zwei Teilen (vor und nach M1). R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
 
 | Messwert | War (Labor, Dezember 2026) | Ziel |
 | --- | --- | --- |
@@ -22,12 +22,11 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 
 #### Etappe 1: Fundament und Start
 
-Vorher die offenen Pull Requests mergen: R2 verschiebt fast alle Dateien.
-
-- [ ] **R0 – Messen und absichern:** Ein Befehl erzeugt die War/Ist-Tabelle. Netzprofile festlegen: WLAN 50 Mbit/s und 30 ms, 4G 9 Mbit/s und 170 ms, schwaches Netz wie im bestehenden Gate (1,6 Mbit/s, 150 ms), jeweils mit gedrosselter CPU, dazu offline. Je Profil Zeit, geladene Bytes, Zahl der nacheinander nötigen Anfragen und ungenutzt geladene Bytes erfassen. WebKit in die Browsertests aufnehmen. Eine Sicherung von Datenbank und Storage nach den [Restore-Proben](operations.md#6-datenbank-rls-und-restore) zurückspielen.
+- [ ] **R0 – Messen und absichern:** Ein Befehl erzeugt die War/Ist-Tabelle. Netzprofile festlegen: WLAN 50 Mbit/s und 30 ms, 4G 9 Mbit/s und 170 ms, schwaches Netz wie im bestehenden Gate (1,6 Mbit/s, 150 ms), jeweils mit gedrosselter CPU, dazu offline. Je Profil Zeit, geladene Bytes, Zahl der nacheinander nötigen Anfragen und ungenutzt geladene Bytes erfassen. WebKit in die Browsertests aufnehmen. Datenbank und Medien der Production per Skript auf den Rechner sichern, weil der kostenlose Supabase-Tarif keine automatischen Sicherungen enthält, und in das lokale Supabase zurückspielen ([Restore-Proben](operations.md#6-datenbank-rls-und-restore)). Sicherungen enthalten echte Lerndaten und liegen nie im Repository.
 - [ ] **R1a – Gestaffelter Start:** Die Anmeldung lädt ohne Lern-App, Datenbank und deren Stile. Die App lädt parallel im Hintergrund, während jemand das Passwort eintippt; Angemeldete überspringen die Anmeldung. Kein Schritt darf erst nach einem anderen entdeckt werden: PR #213 halbierte das Startpaket und machte Starts ohne Service Worker 32 % langsamer. Nachweis: Zielgröße erreicht, kein Startfall langsamer.
 - [ ] **R1b – Start-Hillclimb:** Je Runde ein Hebel, gemessen auf allen Netzprofilen für neues Gerät, wiederkehrend, nach einem Release und offline. Hauptwert ist die gewichtete Zeit bis zur bedienbaren App (4G 40 %, WLAN 30 %, schwaches Netz 30 %). Übernommen wird ab 3 % Gewinn, wenn kein Startfall über die Messstreuung hinaus langsamer wird und die Gesamtmenge nicht steigt. Ende nach drei Runden ohne Gewinn, spätestens nach zehn. Schnelle Läufe sortieren vor, `paired-performance.yml` bestätigt nur den Endstand.
       Hebel: Zuschnitt der Pakete (wenige parallele statt vieler kleiner), Vorladehinweise und früher Verbindungsaufbau zu Supabase, erste Datenanfrage parallel zum Code, Anmeldestile getrennt vom Rest, kleinerer Supabase-Client bis zur Anmeldung, „Heute“ sofort aus einem kleinen gespeicherten Stand, stabile Pakete, damit ein Release nur Geändertes neu lädt, Vorladen nach Verbindung und Datensparmodus.
+- [ ] **M1 – Freigabe für R2:** R0 bis R1b sind gemergt, PR #247 (Varianten) ist gemergt oder bewusst verworfen, und kein weiterer Branch mit offener Arbeit ist betroffen, denn R2 verschiebt fast alle Dateien. Fehlt #247 noch, geht R3 vor.
 - [ ] **R2 – Monorepo:** Web-App, Server und gemeinsame Pakete trennen; Lernregeln und Datenzugriff laufen ohne Browser, der Importkreis um `coreModel` entfällt. Der App-Ordner entsteht erst in R9. Nachweis: unverändertes Verhalten, alle Prüfungen grün, Messlatte unverändert.
 
 #### Etappe 2: Datenumbau
@@ -65,7 +64,7 @@ Startwerte für den Testbetrieb; nach vier Wochen an der echten Nutzung prüfen.
 
 - [ ] **R8 – Schmale Ansichten:** Kartenverwaltung (Fragen abgeschnitten, Sortierköpfe 16 px), Prüfungskalender (Einträge unlesbar gekürzt), Karte selbst erstellen (erstes Feld am unteren Bildrand), Heute (Schnellknöpfe 32 px), Lernsitzung (Timer verdrängt den Stapelnamen), Stapelinhalte und Statistik (Reiter abgeschnitten), Import („Datei hier ablegen“ auf Touch), Umschalter (36 statt 44 px). Noch prüfen: Einstellungen, Mindmaps, Zusammenfassungen, aufgedeckte Karten, offene Tastatur. Nachweis: 320 bis 430 px in Light und Dark.
 - [ ] **R9 – Android- und iOS-Hülle:** Dieselbe Oberfläche in Capacitor mit SQLite, sicher gespeicherter Anmeldung, Zurück-Geste und Dateiübergabe. ADR-036 anpassen: Großimporte laufen auch auf dem Telefon. Nachweis: Kernabläufe auf zwei Android-Geräten und im iPhone-Simulator.
-- [ ] **R10 – Mobil vollständig:** Import bis 800 MB auf dem Gerät. Ein neues Gerät lädt alle Texte, im WLAN die Medien der nächsten Lerntage und ganze Stapel samt Medien auf Knopfdruck. Vom Gerät geplante Lernerinnerungen, kein Server-Push; die Nichtziele im [Produktumfang](specs/produkt.md#umfang) entsprechend fassen. Nachweis: Ankizin-Import auf einem Android-Mittelklassegerät ohne Absturz.
+- [ ] **R10 – Mobil vollständig:** Import bis 800 MB auf dem Gerät. Ein neues Gerät lädt alle Texte, im WLAN die Medien der nächsten Lerntage und ganze Stapel samt Medien auf Knopfdruck. Vom Gerät geplante Lernerinnerungen, kein Server-Push; die Nichtziele im [Produktumfang](specs/produkt.md#umfang) entsprechend fassen. Nachweis: Ankizin-Import auf einem Android-Mittelklassegerät ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst.
 - [ ] **R11 – Stores:** Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.
 
 Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.
@@ -186,9 +185,11 @@ Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code,
 
 ### Konten und Tarife der Dienste
 
-- [ ] **Repository privat stellen:** Entschieden, braucht vorher GitHub Pro. Im kostenlosen Tarif entfallen für private Repositories die Pflicht-Checks für `main` und Auto-Merge. Die CI verbraucht rund 6.000 Minuten im Monat (geschätzt aus dem letzten Monat) und braucht ein Budget über das enthaltene Kontingent hinaus. Vercel Hobby deployt bei privaten Repositories nur Commits des Kontoinhabers.
-- [ ] **Supabase-Tarif:** Aktuellen Tarif nachsehen. Der kostenlose enthält 1 GB Medien und keine automatischen Sicherungen; belegt sind 857 MB Medien und 87 MB Datenbank (2026-12-22), ein großer Import würde die Grenze überschreiten. Vor R0 klären, weil die Restore-Probe davon abhängt.
-- [ ] **Vercel-Tarif:** Hobby erlaubt nur nicht kommerzielle Nutzung; spätestens zum kommerziellen Start wechseln.
+Bis zum Release bleiben GitHub, Supabase und Vercel im kostenlosen Tarif und das Repository öffentlich. Zum kommerziellen Start stehen an:
+
+- [ ] **GitHub:** Repository privat stellen. Dafür vorher GitHub Pro buchen und ein CI-Budget setzen (rund 6.000 Minuten im Monat, geschätzt im Dezember 2026); im kostenlosen Tarif entfallen für private Repositories die Pflicht-Checks für `main` und Auto-Merge.
+- [ ] **Supabase:** Medien belegen 899 MB von 1 GB (2026-12-22), davon 857 MB ein aktiv gelernter Stapel; Testkonten zu löschen schafft kaum Platz. Bis zum Wechsel laufen Tests mit großen Medien nur lokal. Vorziehen, falls Uploads an der Grenze scheitern.
+- [ ] **Vercel:** Hobby erlaubt nur nicht kommerzielle Nutzung und deployt bei privaten Repositories nur Commits des Kontoinhabers.
 
 ## Später
 
@@ -294,6 +295,7 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 ### Plattform
 
 - Serverseitiger APKG-Import, falls der Import auf dem Gerät (R10) scheitert.
+- Eigene Domain. Beim Wechsel melden sich alle neu an und laden neu; der Verlust lokaler Browserdaten ist akzeptiert, vorher synchronisieren.
 - AMBOSS-Tooltips und das Nachschlagen markierten Texts nur über eine offizielle
   Kooperation oder API; Links im Karteninhalt bleiben.
 - Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit
