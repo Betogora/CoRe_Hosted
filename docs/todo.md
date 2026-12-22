@@ -6,7 +6,7 @@ Unter „Jetzt“ geht der Umbau vor; der KI-Hillclimb kann parallel laufen.
 
 ### Umbau: Web-App und Apps
 
-Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Bis zum Release gibt es nur Testkonten; Umstellungen dürfen lokale und Cloud-Daten neu aufsetzen.
+Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Umstellungen sind harte Schnitte ohne Altpfade in der App; die Daten der bestehenden Konten ziehen einmalig mit um (R5a).
 
 **Ablauf je Paket (R0, R1a und so weiter):** umsetzen, War/Ist-Werte der Messlatte ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt, Etappe 1 in zwei Teilen (vor und nach M1). R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
 
@@ -32,11 +32,12 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 #### Etappe 2: Datenumbau
 
 - [ ] **R3 – SQLite-Beweis:** Wegwerf-Prototyp mit 50.000 Karten in Chrome, WebKit, zwei Tabs und auf Android, gemessen gegen IndexedDB: Download und Start je Netzprofil, erster Abgleich, Suche, Massenaktion. Wiederkehrende laden SQLite nicht erneut, neue Geräte erst nach der Anmeldung oder im Hintergrund. *Entscheidungspunkt:* Fällt das Web durch, erhält nur die App SQLite, und das Web prüft Katalog-Segmente ohne Kartenzeilen (im Spike Erstabgleich ×31, ADR-034).
-- [ ] **R4 – Neue Datenschicht:** Karten, Suche, Zähler und Warteschlange laufen auf SQLite; alte Ablage und Umstiegspfade entfallen. Mehrere Tabs teilen sich eine Datenbank, statt dass der zuletzt schreibende gewinnt. Weniger Katalogindizes allein bringen Massenaktionen nicht unter 1 s. Nachweis: Keine ungesendete Änderung geht bei Absturz, vollem Speicher oder Tabwechsel verloren.
+- [ ] **R4 – Neue Datenschicht:** Karten, Suche, Zähler und Warteschlange laufen auf SQLite; alte Ablage und Umstiegspfade entfallen. Geräte synchronisieren vor dem Wechsel und laden danach neu. Mehrere Tabs teilen sich eine Datenbank, statt dass der zuletzt schreibende gewinnt. Weniger Katalogindizes allein bringen Massenaktionen nicht unter 1 s. Nachweis: Keine ungesendete Änderung geht bei Absturz, vollem Speicher oder Tabwechsel verloren.
 - [ ] **R5a – Server und Sync:** Komprimierte erste Synchronisation in großen Portionen, eine statt doppelter Suchlogik, ein sauberes Anfangsschema statt 21 Migrationen, versionierte Schnittstelle, die zu alte Apps verständlich abweist.
       **Konflikte:** Verschiedene Felder und Tags werden zusammengeführt. Bei Flaggen, Stapelplatz und Einstellungen gilt die letzte Änderung. Eine bearbeitete Karte bleibt, auch wenn ein anderes Gerät sie löscht. Gefragt wird nur, wenn derselbe Text zweimal geändert wurde. Der Lernstand bleibt auch erhalten, wenn eine Bewertung vom anderen Gerät beim Speichern erst im Katalog steht oder nach einem Löschen vor dem Rückgängig kam.
       **Löschkonflikte nach Importen (Meldung ae13c370):** Das Gerät will Inhalte neu anlegen, die in der Cloud schon als gelöscht stehen. Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach verlorener Serverantwort. Ob die neuen IDs seit dem 2026-12-15 den Fall schon beheben, ist ungeprüft; ein erneuter Import hilft nicht.
-      Nachweis: Zwei-Geräte-Test je Regel ohne verbleibende Konflikte; Konten, Bewertungen und Medien vor und nach der Umstellung gezählt gleich.
+      **Umzug der bestehenden Konten:** Alle Geräte synchronisieren, Production sichern, Daten mit einem einmaligen Skript außerhalb des Repositorys ins neue Schema übertragen, Geräte laden neu. Anmeldungen und Mediendateien bleiben, wo sie sind. Zuerst an einer lokalen Kopie proben. Offene Konflikte werden dabei nach den neuen Regeln aufgelöst.
+      Nachweis: Zwei-Geräte-Test je Regel ohne verbleibende Konflikte; je Konto Karten, Bewertungen, Lernstände und Medien vor und nach dem Umzug gezählt gleich.
 - [ ] **R5b – Daten-Hillclimb:** Nach den Regeln aus R1b, Hauptwert ist die Zeit bis zur ersten lernbaren Karte und bis zum vollständigen Bestand; der Start wird mit SQLite erneut gemessen. Hebel: heute Fälliges zuerst, dann der Rest; Portionsgröße, Kompression und Zahl paralleler Anfragen; Indizes erst nach dem Befüllen; SQLite ohne ungenutzte Teile; Suchindex im Hintergrund.
       Ausgangslage: Login bis vollständiger Katalog 15,8 s lokal, 23,3 s mit 50 Mbit/s und 40 ms. Gegen den echten Server messen und prüfen, ob das Produktions-Gateway komprimiert (85 MB JSON).
       **Lernstart direkt nach einem Import (Meldung 25e18651):** sofort sichtbarer Ladezustand, Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache: `prepareStudyWindow` wartet bei unvollständigem Katalog auf Katalogseiten aus der Cloud, und `prepareDeckStart` zeigt dabei nichts an. Den Lernstart in `fieldTimings.ts` als Messwert aufnehmen (Ergänzung zu ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei unvollständigem Katalog.
@@ -118,9 +119,10 @@ Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code,
 
 ### Anmeldung und Kontoverwaltung
 
-- [ ] **Magic Link:** Gebaut, standardmäßig per Flag aus. Braucht einen eigenen
-      SMTP-Server in Supabase, freigegebene Redirect-Adressen (Produktion,
-      Preview), eine deutsche Mailvorlage und zusätzlich einen 6-stelligen
+- [ ] **Eigener Mailversand:** Bestätigungs- und Passwortmails kommen heute vom eingebauten Supabase-Versand (`noreply@mail.app.supabase.io`, englisch, 2 Mails je Stunde, nicht für den Betrieb gedacht). Vor den ersten fremden Nutzern, spätestens vor R11: eigene Domain, Mailanbieter mit kostenlosem Kontingent als SMTP in Supabase eintragen, deutsche Vorlagen, dann die [Auth-Abnahme](operations.md#5-auth-abnahme) einschließlich „Passwort vergessen“. Am Code ändert sich nichts.
+- [ ] **Magic Link:** Gebaut, standardmäßig per Flag aus. Braucht den
+      eigenen Mailversand, freigegebene Redirect-Adressen (Produktion,
+      Preview) und zusätzlich einen 6-stelligen
       Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
       Browser landet.
 
@@ -295,7 +297,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 ### Plattform
 
 - Serverseitiger APKG-Import, falls der Import auf dem Gerät (R10) scheitert.
-- Eigene Domain. Beim Wechsel melden sich alle neu an und laden neu; der Verlust lokaler Browserdaten ist akzeptiert, vorher synchronisieren.
+- Eigene Domain, spätestens mit dem eigenen Mailversand. Beim Wechsel melden sich alle neu an und laden neu; der Verlust lokaler Browserdaten ist akzeptiert, vorher synchronisieren.
+- Abstürze der Apps still protokollieren, ohne Knopf oder Meldung für Nutzer: Fehlertext, Version und Gerätetyp, nie Karteninhalte. Braucht eine Ergänzung zu ADR-050 und einen Satz in der Datenschutzerklärung.
 - AMBOSS-Tooltips und das Nachschlagen markierten Texts nur über eine offizielle
   Kooperation oder API; Links im Karteninhalt bleiben.
 - Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit
