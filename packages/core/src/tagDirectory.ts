@@ -7,7 +7,7 @@ export interface TagDirectoryEntry {
   importedCount: number;
 }
 
-const key = (tag: string) => tag.toLocaleLowerCase("und");
+const key = (tag: string) => tag.toLowerCase();
 
 export function createTagDirectoryBuilder() {
   const entries = new Map<string, TagDirectoryEntry>();

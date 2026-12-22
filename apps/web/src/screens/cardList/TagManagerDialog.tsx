@@ -12,7 +12,7 @@ export interface TagManagerDialogProps {
   onClose: () => void;
 }
 
-const key = (tag: string) => tag.trim().toLocaleLowerCase("und");
+const key = (tag: string) => tag.trim().toLowerCase();
 
 export function TagManagerDialog({ tags, onRename, onClose }: TagManagerDialogProps) {
   const [filter, setFilter] = React.useState("");
