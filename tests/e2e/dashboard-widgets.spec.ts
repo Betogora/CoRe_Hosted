@@ -45,18 +45,19 @@ async function beginDrag(page: Page) {
   await page.mouse.down();
   if (target.y < 90) {
     // With six modules the timer can start below the viewport containing the target.
-    const board = await page.locator(".catalog-product-preview").boundingBox();
-    await page.mouse.move(target.x, board!.y + 20, { steps: 8 });
+    await page.mouse.move(target.x, 20, { steps: 8 });
     // At the top of the board the target cannot move further down; its drop point then lies below the 64 px edge zone anyway.
-    await expect.poll(async () => (await page.locator('[data-dashboard-widget="learning"]').boundingBox())!.y >= 90 || await page.locator(".catalog-product-preview").evaluate((element) => element.scrollTop === 0)).toBe(true);
+    // The board scrolls a fixed step per frame, and a busy runner draws only a few frames a second.
+    await expect.poll(async () => (await page.locator('[data-dashboard-widget="learning"]').boundingBox())!.y >= 90 || await page.locator(".catalog-product-preview").evaluate((element) => element.scrollTop === 0), { timeout: 30_000 }).toBe(true);
     const rect = await page.locator('[data-dashboard-widget="learning"]').boundingBox();
     target = { x: rect!.x + rect!.width / 2, y: rect!.y + 70 };
   }
   await page.mouse.move(target.x, target.y, { steps: 10 });
-  // Edge autoscroll can still shift the board while the pointer travels; re-aim at the settled target.
+  // Edge autoscroll can still shift the board while the pointer travels; re-aim at the first slot, because the live
+  // preview moves the target widget itself out of it.
   await expect.poll(async () => {
-    const rect = (await page.locator('[data-dashboard-widget="learning"]').boundingBox())!;
-    await page.mouse.move(rect.x + rect.width / 2, rect.y + 70, { steps: 2 });
+    const grid = (await page.locator(".dashboard-widget-grid").boundingBox())!;
+    await page.mouse.move(target.x, grid.y + 70, { steps: 2 });
     return page.locator('[data-dashboard-widget="learning"]').getAttribute("data-drop-state");
   }).toBe("valid");
   await expect(page.getByTestId("drag-chip")).toBeVisible();
