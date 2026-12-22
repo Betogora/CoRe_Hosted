@@ -117,6 +117,8 @@ export function CreationScreen({
   } };
   const methodHeader = (action?: React.ReactNode) => <PageHeader title={selectedMethodMeta?.pageTitle ?? "Neue Karte"} back={backToCreation} action={action} />;
   const completedDeck = decks.find((deck) => deck.id === (sessionCompletion?.deckId || completedDeckId)) ?? null;
+  // The deck changes while its variants arrive; the heading must not take the focus from an open menu again.
+  const shownDeckId = completedDeck?.id;
   const resolvedCompletionKind = sessionCompletion?.kind ?? completionKind;
   const resolvedCompletedCount = sessionCompletion?.createdCount ?? completedCount;
   const importResult = sessionCompletion?.importResult;
@@ -141,10 +143,10 @@ export function CreationScreen({
   }
 
   React.useEffect(() => {
-    if (!completedDeck) return;
+    if (!shownDeckId) return;
     const frame = window.requestAnimationFrame(() => completionHeadingRef.current?.focus());
     return () => window.cancelAnimationFrame(frame);
-  }, [completedDeck]);
+  }, [shownDeckId]);
 
   function renderSelectedMethod() {
     if (selectedMethod === "ai-source") {
