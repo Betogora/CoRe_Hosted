@@ -67,7 +67,7 @@ test("stored values outside the presets stay visible as own values", () => {
 
 test("the example day of the first variant follows the retention target and the threshold", () => {
   const day = (desiredRetention: number, variantThresholdDays: number) => renderPanel(createDeckLearningSettingsDraft({ variantThresholdDays, schedulerProfile: { desiredRetention } })).match(/data-testid="learning-settings-first-variant"[^>]*>([^<]*)</)?.[1];
-  assert.deepEqual([day(0.9, 21), day(0.93, 21), day(0.93, 60)], ["um Tag 53", "um Tag 20", "um Tag 64"]);
+  assert.deepEqual([day(0.9, 21), day(0.93, 21), day(0.93, 60)], ["nach etwa 53 Tagen", "nach etwa 20 Tagen", "nach etwa 64 Tagen"]);
 });
 
 test("a high retention target warns in the row text instead of an alert", () => {

@@ -317,7 +317,8 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       {area === "stapel" ? (
         <section id="deck-identity" className="core-settings-section" aria-labelledby="deck-identity-heading">
           <h2 id="deck-identity-heading" tabIndex={-1} className="core-heading-2 text-core-text outline-none">Stapel</h2>
-          <div className="core-settings-list" data-testid="deck-settings-primary-controls">
+          <div data-testid="deck-settings-primary-controls">
+          <div className="core-settings-list">
             <div className="core-settings-row">
               <div className="core-settings-row-text">
                 <label htmlFor="deck-settings-name" className="core-settings-row-title">Name</label>
@@ -328,17 +329,16 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Icon</span>
+              <span className="core-settings-row-title">Icon und Farbe</span>
               <div className="core-settings-row-control">
                 <DeckIconPicker value={shownAppearance.iconKey} color={shownAppearance.iconColor} onChange={(iconKey) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconKey }) } : current)} />
-              </div>
-            </div>
-            <div className="core-settings-row" data-layout="inline">
-              <span className="core-settings-row-title">Farbe</span>
-              <div className="core-settings-row-control">
                 <ColorPicker value={shownAppearance.iconColor} ariaLabel="Farbe auswählen" onValueCommit={(iconColor) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconColor }) } : current)} />
               </div>
             </div>
+          </div>
+          <div className="core-settings-group">
+          <h3 className="core-heading-3 text-core-text">Varianten</h3>
+          <div className="core-settings-list">
             <div className="core-settings-row" data-layout="inline">
               <div className="core-settings-row-heading">
                 <span className="core-settings-row-title">CoRe</span>
@@ -350,24 +350,24 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
             </div>
             {activeDraft.learning.coreMode === "on" ? (
               <div className="core-settings-row" data-layout="inline">
-                <span className="core-settings-row-title">Automatische Varianten</span>
+                <span className="core-settings-row-title">Haltbarkeit für Varianten</span>
                 <div className="core-settings-row-control">
-                  <CrossLinkButton onSelect={() => onSelectSection("scheduler")}>{`Ab ${activeDraft.learning.variantThresholdDays} Tagen Haltbarkeit`}</CrossLinkButton>
+                  <CrossLinkButton onSelect={() => onSelectSection("scheduler")}>{`Ab ${activeDraft.learning.variantThresholdDays} Tagen`}</CrossLinkButton>
                 </div>
               </div>
             ) : null}
             {variantGeneration && activeDraft.learning.coreMode === "on" && createDefaultDeckSettings(deck.deckSettings).coreMode === "on" ? (
               <>
                 <div className="core-settings-row" data-testid="deck-settings-variant-generation">
-                  <div className="core-settings-row-heading">
+                  <div className="core-settings-row-text">
                     <span className="core-settings-row-title">Fehlende Varianten</span>
-                    {variantGenerationRunning ? <CoreTag tone="info" data-testid="deck-settings-variant-count">Läuft</CoreTag>
-                      : cardsWithoutVariant === null ? null
-                        : <CoreTag tone="neutral" data-testid="deck-settings-variant-count">{`${cardsWithoutVariant.toLocaleString("de-DE")} ohne Variante`}</CoreTag>}
+                    {variantGenerationRunning || cardsWithoutVariant !== null || dueWithoutVariantCount ? <span className="core-settings-row-hint" data-testid="deck-settings-variant-count">{variantGenerationRunning ? "Werden gerade vorbereitet"
+                      : cardsWithoutVariant === null ? `${dueWithoutVariantCount.toLocaleString("de-DE")} heute fällig`
+                      : !cardsWithoutVariant ? "Keine" : `${cardsWithoutVariant.toLocaleString("de-DE")} ${cardsWithoutVariant === 1 ? "Karte" : "Karten"}${dueWithoutVariantCount ? `, ${dueWithoutVariantCount.toLocaleString("de-DE")} davon heute fällig` : ""}`}</span> : null}
                   </div>
                   <div className="core-settings-row-control">
-                    {dueWithoutVariantCount ? <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck, { cardIds: dueWithoutVariant! })}>{`${dueWithoutVariantCount.toLocaleString("de-DE")} für heute vorbereiten`}</ActionButton> : null}
-                    {cardsWithoutVariant === 0 ? null : <ActionButton type="button" variant="secondary" icon={dueWithoutVariantCount ? undefined : Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck)}>{cardsWithoutVariant === null ? "Fehlende vorbereiten" : `Alle ${cardsWithoutVariant.toLocaleString("de-DE")} vorbereiten`}</ActionButton>}
+                    {dueWithoutVariantCount ? <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck, { cardIds: dueWithoutVariant! })}>Heutige vorbereiten</ActionButton> : null}
+                    {cardsWithoutVariant === 0 ? null : <ActionButton type="button" variant="secondary" icon={dueWithoutVariantCount ? undefined : Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck)}>Alle vorbereiten</ActionButton>}
                   </div>
                 </div>
                 <div className="core-settings-row" data-layout="inline">
@@ -378,6 +378,11 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
                 </div>
               </>
             ) : null}
+          </div>
+          </div>
+          <div className="core-settings-group">
+          <h3 className="core-heading-3 text-core-text">Verwaltung</h3>
+          <div className="core-settings-list">
             {onDownloadDeck && onRemoveDeckDownload ? (
               <div className="core-settings-row">
                 <div className="core-settings-row-heading">
@@ -390,7 +395,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
                       {offlineDeck.state === "outdated" || offlineDeck.state === "error" ? <ActionButton type="button" variant="primary" icon={Download} disabled={offlineBusy} onClick={() => void updateOfflineDownload(false)}>{offlineDeck.state === "error" ? "Download fortsetzen" : "Aktualisieren"}</ActionButton> : null}
                       <ActionButton type="button" variant="secondary" icon={Trash2} disabled={offlineBusy || offlineDeck.state === "downloading"} onClick={() => void updateOfflineDownload(true)}>Offline-Daten entfernen</ActionButton>
                     </>
-                  ) : <ActionButton type="button" variant="primary" icon={Download} disabled={offlineBusy} onClick={() => void updateOfflineDownload(false)}>Offline verfügbar machen</ActionButton>}
+                  ) : <ActionButton type="button" variant="secondary" icon={Download} disabled={offlineBusy} onClick={() => void updateOfflineDownload(false)}>Offline verfügbar machen</ActionButton>}
                 </div>
               </div>
             ) : null}
@@ -406,6 +411,8 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
                 <ActionButton type="button" variant="destructive" icon={Trash2} onClick={() => onRequestContextAction(() => setDeleteDialogOpen(true))}>Löschen</ActionButton>
               </div>
             </div>
+          </div>
+          </div>
           </div>
         </section>
       ) : (

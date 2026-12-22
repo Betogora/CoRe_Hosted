@@ -1,6 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
-import { Dumbbell, Layers, MoreHorizontal, MoveRight, Play, Settings, Shuffle, Sparkles, Trash2 } from "lucide-react";
+import { Brain, Dumbbell, Layers, MoreHorizontal, MoveRight, Play, Settings, Shuffle, Sparkles, Trash2 } from "lucide-react";
 import { createDeckPlacementValidator, type DeckMutationResult } from "../coreWorkspace.ts";
 import type { CoreMode, Deck } from "../coreTypes.ts";
 import type { DeckLibraryRow } from "../libraryModel.ts";
@@ -72,8 +72,11 @@ export function DeckDeleteDialog({ open, deckName, descendantCount, totalCards, 
   );
 }
 
+const ROW_VALUE = "ml-auto pl-4 core-caption tabular-nums text-core-muted";
+const MENU_GROUP = "-mx-1.5 grid gap-0.5 border-t border-core-border px-1.5";
+
 /** Mounted with the open menu only, so nothing is counted for closed ones. */
-function VariantStudyRow({ deck, variants }: { deck: Deck; variants: DeckVariantActions }) {
+function VariantRows({ deck, variants }: { deck: Deck; variants: DeckVariantActions }) {
   const { loadSupply, onStudy, onPrepare, preparing } = variants;
   const [supply, setSupply] = React.useState<VariantSupply | null | "loading">("loading");
   React.useEffect(() => {
@@ -82,23 +85,22 @@ function VariantStudyRow({ deck, variants }: { deck: Deck; variants: DeckVariant
     return () => { active = false; };
   }, [deck.id, loadSupply, preparing]);
   const loaded = supply === "loading" ? null : supply;
-  const atLeast = loaded?.partial ? "mind. " : "";
-  const missing = loaded?.missing.length ?? 0;
+  const amount = (cardIds: string[]) => `${loaded?.partial ? "mind. " : ""}${cardIds.length.toLocaleString("de-DE")}`;
   return (
     <>
       <Popover.Close asChild>
         <button type="button" className="core-menu-row" disabled={!loaded?.ready.length} data-testid={`deck-variants-button-${deck.id}`} onClick={() => loaded && onStudy(loaded.ready)}>
           <Shuffle size={16} aria-hidden="true" />Nur Varianten lernen
-          <span className="ml-auto pl-4 core-caption tabular-nums text-core-muted" aria-live="polite">{supply === "loading" ? "…" : loaded ? `${atLeast}${loaded.ready.length.toLocaleString("de-DE")} bereit` : "unbekannt"}</span>
+          <span className={ROW_VALUE} aria-live="polite">{supply === "loading" ? "…" : loaded ? `${amount(loaded.ready)} bereit` : "unbekannt"}</span>
         </button>
       </Popover.Close>
-      {loaded && !loaded.ready.length && missing ? (
-        <div className="mx-1 mb-1 grid gap-2 rounded-control bg-core-subtle p-3" data-testid={`deck-variants-missing-${deck.id}`}>
-          <p className="core-body text-core-secondary">{`${atLeast}${missing.toLocaleString("de-DE")} ${missing === 1 ? "fällige Karte hat" : "fällige Karten haben"} noch keine Variante.`}</p>
-          <Popover.Close asChild>
-            <ActionButton variant="secondary" icon={Sparkles} disabled={preparing} onClick={() => onPrepare(deck, loaded.missing)}>{preparing ? "Wird vorbereitet" : "Jetzt vorbereiten"}</ActionButton>
-          </Popover.Close>
-        </div>
+      {loaded?.missing.length ? (
+        <Popover.Close asChild>
+          <button type="button" className="core-menu-row" disabled={preparing} data-testid={`deck-variants-missing-${deck.id}`} onClick={() => onPrepare(deck, loaded.missing)}>
+            <Sparkles size={16} aria-hidden="true" />Varianten vorbereiten
+            <span className={ROW_VALUE}>{preparing ? "läuft" : `${amount(loaded.missing)} ${loaded.missing.length === 1 ? "fehlt" : "fehlen"}`}</span>
+          </button>
+        </Popover.Close>
       ) : null}
     </>
   );
@@ -209,28 +211,18 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
             align={anchor ? "start" : "end"}
             sideOffset={6}
             collisionPadding={16}
-            className="core-overlay z-[60] grid w-[min(18rem,calc(100vw-1.5rem))] gap-1 rounded-panel p-1.5"
+            className="core-overlay z-[60] grid w-[min(18rem,calc(100vw-1.5rem))] gap-1.5 rounded-panel p-1.5"
           >
-            <div className="flex min-w-0 items-center gap-2.5 px-2.5 pt-2">
+            <div className="flex min-w-0 items-center gap-2.5 px-2.5 pt-1">
               <DeckAppearanceIcon appearance={deckAppearance} className="size-4" iconSize={16} data-deck-icon="true" style={{ backgroundColor: "transparent" }} />
-              <div className="min-w-0">
-                <p className="break-words core-body font-semibold text-core-text">{row.deck.name}</p>
-              </div>
+              <p className="min-w-0 break-words core-body font-semibold text-core-text">{row.deck.name}</p>
             </div>
-            <div className="flex items-center justify-between gap-3 px-2.5 pb-2.5 pt-2">
-              <div className="min-w-0">
-                <span className="flex items-center gap-1 core-body font-semibold text-core-text">CoRe<CoreVariantHint /></span>
-                <span className="block core-caption text-core-muted">{row.coreMode === "on" ? "Automatische Varianten" : "Nur Originale"}</span>
-              </div>
-              <CoreModeControl value={row.coreMode} onChange={(mode) => onSetCoreMode(row.id, mode)} />
-            </div>
-            <div className="-mx-1.5 grid gap-0.5 border-t border-core-border px-1.5 py-1.5">
+            <div className={`${MENU_GROUP} pt-1.5`}>
               <Popover.Close asChild>
                 <button type="button" className="core-menu-row" onClick={onStudy}>
                   <Play size={16} fill="currentColor" aria-hidden="true" />Lernen
                 </button>
               </Popover.Close>
-              {variants && row.coreMode === "on" ? <VariantStudyRow deck={row.deck} variants={variants} /> : null}
               {onPractice ? (
                 <Popover.Close asChild>
                   <button type="button" className="core-menu-row" data-testid={`deck-practice-button-${row.id}`} onClick={() => {
@@ -242,7 +234,15 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
                 </Popover.Close>
               ) : null}
             </div>
-            <div className="-mx-1.5 grid gap-0.5 border-t border-core-border px-1.5 pt-1.5">
+            <div className={`${MENU_GROUP} pt-1.5`}>
+              <div className="flex min-h-[var(--core-menu-row-height)] items-center gap-2.5 px-2.5 core-control-label text-core-text">
+                <Brain size={16} className="shrink-0 text-core-muted" aria-hidden="true" />
+                <span className="flex items-center gap-1">CoRe<CoreVariantHint /></span>
+                <span className="ml-auto"><CoreModeControl value={row.coreMode} onChange={(mode) => onSetCoreMode(row.id, mode)} /></span>
+              </div>
+              {variants && row.coreMode === "on" ? <VariantRows deck={row.deck} variants={variants} /> : null}
+            </div>
+            <div className={`${MENU_GROUP} pt-1.5`}>
               <Popover.Close asChild>
                 <button type="button" className="core-menu-row" onClick={() => onOpenSettings(row.id)}>
                   <Settings size={16} aria-hidden="true" />Einstellungen

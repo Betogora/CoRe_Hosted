@@ -17,7 +17,7 @@ test("running bar shows processed and ready counts, stopping and a determinate p
 });
 
 test("an outcome replaces the progress and offers only the steps that are left", () => {
-  const html = renderToStaticMarkup(<VariantGenerationBar deck={deck} done={12} created={8} total={12} outcome={{ title: "8 Varianten erstellt", detail: "3 nicht umformulierbar, 1 fehlgeschlagen", retryCount: 1, refusedCount: 3 }} {...actions} />);
+  const html = renderToStaticMarkup(<VariantGenerationBar deck={deck} done={12} created={8} total={12} outcome={{ title: "8 Varianten erstellt", detail: "3 bleiben beim Original, 1 fehlgeschlagen", retryCount: 1, refusedCount: 3 }} {...actions} />);
   assert.match(html, />8 Varianten erstellt</);
   assert.match(html, />1 erneut versuchen</);
   assert.match(html, />3 prüfen</);

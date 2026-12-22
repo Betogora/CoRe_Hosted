@@ -189,13 +189,15 @@ export interface CardVariantBatchSummary {
 
 export function summarizeCardVariantBatch(result: CardVariantBatchResult, mode: CardVariantBatchMode = "missing"): CardVariantBatchSummary {
   const left = [
-    ...(result.notRephrasable.length ? [`${result.notRephrasable.length.toLocaleString("de-DE")} nicht umformulierbar`] : []),
+    ...(result.notRephrasable.length ? [`${result.notRephrasable.length.toLocaleString("de-DE")} ${mode === "refresh"
+      ? result.notRephrasable.length === 1 ? "behält die ältere Variante" : "behalten die ältere Variante"
+      : result.notRephrasable.length === 1 ? "bleibt beim Original" : "bleiben beim Original"}`] : []),
     ...(result.failed.length ? [`${result.failed.length.toLocaleString("de-DE")} fehlgeschlagen`] : []),
     ...(result.stopped && result.open.length ? [`${result.open.length.toLocaleString("de-DE")} offen`] : []),
   ].join(", ");
   if (result.stopped?.reason === "error") return { kind: "bar", title: `${result.stopped.message}: ${variantCount(result.created)} erstellt`, detail: left };
   if (result.failed.length || result.notRephrasable.length) return { kind: "bar", title: `${variantCount(result.created)} erstellt`, detail: left };
-  if (result.stopped) return { kind: "toast", title: `Gestoppt. ${variantCount(result.created)} erstellt.`, detail: left };
+  if (result.stopped) return { kind: "toast", title: result.created ? `Gestoppt. ${variantCount(result.created)} ${result.created === 1 ? "bleibt" : "bleiben"} gespeichert.` : "Gestoppt.", detail: left };
   if (result.created === 0) return { kind: "toast", title: mode === "refresh" ? "Keine ältere Variante gefunden." : "Keine Karte ohne Variante gefunden.", detail: "" };
   return { kind: "toast", title: `${variantCount(result.created)} ${mode === "refresh" ? "ersetzt" : "erstellt"}.`, detail: "" };
 }

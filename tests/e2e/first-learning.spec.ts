@@ -78,7 +78,7 @@ test("Strg+Z nimmt die letzte Bewertung zurück, die Leertaste bewertet danach m
   await expect.poll(reviews).toEqual(["good"]);
 });
 
-test("Lerntasten wirken nach einem Klick in die Karte und nach geschlossenen Lerneinstellungen und KI hilft", async ({ page }) => {
+test("Lerntasten wirken nach einem Klick in die Karte und nach geschlossenen Lerneinstellungen und KI-Hilfe", async ({ page }) => {
   const reviews = async () => (await readActiveAccountState(page)).decks.flatMap((deck: any) => deck.reviewEvents ?? []).map((event: any) => event.rating);
   await page.getByRole("button", { name: /Erste Karte erstellen/ }).click();
   for (const [front, back] of [["Hauptstadt von Spanien?", "Madrid"], ["Hauptstadt von Italien?", "Rom"]]) {
@@ -100,10 +100,10 @@ test("Lerntasten wirken nach einem Klick in die Karte und nach geschlossenen Ler
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Lerneinstellungen" })).toHaveCount(0);
   await page.keyboard.press("Space");
-  await expect(page.getByRole("button", { name: "KI hilft" })).toBeVisible();
-  await page.getByRole("button", { name: "KI hilft" }).click();
+  await expect(page.getByRole("button", { name: "KI-Hilfe" })).toBeVisible();
+  await page.getByRole("button", { name: "KI-Hilfe" }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "KI hilft" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "KI-Hilfe" })).toHaveCount(0);
   await page.keyboard.press("Space");
   await expect.poll(async () => (await reviews()).sort()).toEqual(["easy", "good"]);
 });
@@ -175,7 +175,7 @@ test("leerer Account erstellt die erste manuelle Karte und erreicht den Review",
   await expect(emptyDialog.locator("button")).toHaveCount(1);
 });
 
-test("KI hilft beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und bricht beim Kartenwechsel ab", async ({ page }) => {
+test("KI-Hilfe beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und bricht beim Kartenwechsel ab", async ({ page }) => {
   await page.getByRole("button", { name: /Erste Karte erstellen/ }).click();
   for (const [front, back] of [["Was ist ATP?", "Ein Energieträger"], ["Was bildet ATP?", "Mitochondrien"]]) {
     await page.getByRole("textbox", { name: "Vorderseite" }).fill(front);
@@ -195,10 +195,10 @@ test("KI hilft beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und brich
     await route.abort().catch(() => undefined);
   });
 
-  await expect(page.getByRole("button", { name: "KI hilft" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "KI-Hilfe" })).toHaveCount(0);
   await page.getByRole("button", { name: "Antwort anzeigen" }).click();
-  await page.getByRole("button", { name: "KI hilft" }).click();
-  const help = page.getByRole("dialog", { name: "KI hilft" });
+  await page.getByRole("button", { name: "KI-Hilfe" }).click();
+  const help = page.getByRole("dialog", { name: "KI-Hilfe" });
   await help.getByRole("button", { name: "Erklären" }).click();
   await expect(help.getByText("ATP speichert Energie.")).toBeVisible();
   const firstCard = bodies[0].card.prompt;
@@ -223,7 +223,7 @@ test("KI hilft beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und brich
   (hold as (() => void) | null)?.();
 
   await page.getByRole("button", { name: "Antwort anzeigen" }).click();
-  await page.getByRole("button", { name: "KI hilft" }).click();
+  await page.getByRole("button", { name: "KI-Hilfe" }).click();
   await expect(help.getByText("Erkläre mir diese Karte.")).toHaveCount(0);
   await expect(help.getByText("Ich denke nach …")).toHaveCount(0);
 });

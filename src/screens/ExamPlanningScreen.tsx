@@ -1,7 +1,7 @@
 import React from "react";
 import { examColor } from "./examPlanningUi.ts";
 import { CalendarCheck, Plus, RefreshCcw } from "lucide-react";
-import type { ExamDailyTask, ExamPlan, ExamPlanningSettings, StudyTimeCapacity } from "../coreTypes.ts";
+import type { CoreMode, ExamDailyTask, ExamPlan, ExamPlanningSettings, StudyTimeCapacity } from "../coreTypes.ts";
 import { removeExamPlan, upsertExamPlan } from "../examPlanSettings.ts";
 import { getExamCurrentProgress } from "../examPlanning.ts";
 import { getLearningDayKey, getLearningTimeZone } from "../learningDay.ts";
@@ -25,6 +25,7 @@ export interface ExamPlanningScreenProps {
   now: string;
   /** May answer from a short-lived cache; `fresh` asks for study states straight from the cloud. */
   onLoadPlanningData: (deckIds: string[], signal: AbortSignal, options?: { fresh?: boolean }) => Promise<ExamPlanningData>;
+  onSetDeckCoreMode: (deckId: string, mode: CoreMode) => unknown;
   onSavePlanning: (settings: ExamPlanningSettings) => Promise<void>;
   /** Merges today's checklist into the latest stored plan, never into a rendered snapshot. */
   onSaveTasks: (tasks: ExamDailyTask[]) => Promise<void>;
@@ -34,7 +35,7 @@ export interface ExamPlanningScreenProps {
   onDraftStateChange?: (dirty: boolean) => void;
 }
 
-export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlanning, onSaveTasks, onStartUnit, onLoadSummaryAvailability, onLoadLocalCardIds, onDraftStateChange }: ExamPlanningScreenProps) {
+export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCoreMode, onSavePlanning, onSaveTasks, onStartUnit, onLoadSummaryAvailability, onLoadLocalCardIds, onDraftStateChange }: ExamPlanningScreenProps) {
   const preferences = React.useMemo(() => getGlobalSchedulerPreferences(state.profile), [state.profile]);
   const deckSummaries = useWorkspaceValue((snapshot) => snapshot.deckSummaries);
   const [calendarDraft, setCalendarDraft] = React.useState<ExamPlanningSettings | null>(null);
@@ -113,7 +114,7 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSavePlann
       onDirtyChange={setEditorDirty}
       decks={state.decks} deckSummaries={deckSummaries} exams={exams} capacity={capacity}
       initialPlan={plan} preferences={preferences} timeZone={timeZone} now={now}
-      onLoadPlanningData={onLoadPlanningData}
+      onLoadPlanningData={onLoadPlanningData} onSetDeckCoreMode={onSetDeckCoreMode}
       onCancel={() => { setEditing(null); setEditorDirty(false); }}
       onSave={async (nextPlan, nextCapacity) => {
         if (await save(upsertExamPlan({ ...preferences.examPlanning, capacity: nextCapacity }, nextPlan))) { setEditing(null); setEditorDirty(false); }

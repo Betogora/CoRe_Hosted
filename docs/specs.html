@@ -1085,11 +1085,13 @@ video {
     min-width: 0;
     align-items: center;
     gap: var(--core-space-sm) var(--core-space-xl);
-    padding-block: var(--core-space-lg);
+    min-height: 3.5rem;
+    padding-block: var(--core-space-md);
   }
 
   .core-settings-row[data-layout="inline"] {
     grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--core-space-sm);
   }
 
   .core-settings-row[data-layout="inline"] > .core-settings-row-control {
@@ -1137,6 +1139,7 @@ video {
   @media (min-width: 768px) {
     .core-settings-row {
       grid-template-columns: minmax(14rem, 1fr) auto;
+      padding-block: var(--core-space-sm);
     }
 
     .core-settings-row > .core-settings-row-control {
@@ -1224,6 +1227,11 @@ video {
   .core-menu-row:is(:hover, :focus-visible):not(:disabled) {
     background: var(--core-surface-muted);
     outline: none;
+  }
+
+  .core-menu-row:disabled {
+    color: var(--core-text-muted);
+    cursor: not-allowed;
   }
 
   .core-menu-row[data-tone="danger"],
@@ -1774,6 +1782,10 @@ video {
   margin-left: 1rem;
   margin-right: 1rem;
 }
+.mx-\[calc\(-1\*clamp\(1rem\2c 3vw\2c 2rem\)\)\] {
+  margin-left: calc(-1 * clamp(1rem, 3vw, 2rem));
+  margin-right: calc(-1 * clamp(1rem, 3vw, 2rem));
+}
 .mx-auto {
   margin-left: auto;
   margin-right: auto;
@@ -1895,11 +1907,11 @@ video {
 .mt-6 {
   margin-top: 1.5rem;
 }
-.mt-8 {
-  margin-top: 2rem;
-}
 .mt-\[0\.2em\] {
   margin-top: 0.2em;
+}
+.mt-\[calc\(\(1\.75rem-var\(--core-button-height\)\)\/2\)\] {
+  margin-top: calc((1.75rem - var(--core-button-height)) / 2);
 }
 .mt-px {
   margin-top: 1px;
@@ -2206,6 +2218,9 @@ video {
 }
 .min-h-\[min\(36vh\2c 16rem\)\] {
   min-height: min(36vh, 16rem);
+}
+.min-h-\[var\(--core-menu-row-height\)\] {
+  min-height: var(--core-menu-row-height);
 }
 .min-h-button {
   min-height: var(--core-button-height);
@@ -3046,6 +3061,10 @@ video {
   padding-left: 1.5rem;
   padding-right: 1.5rem;
 }
+.px-\[clamp\(1rem\2c 3vw\2c 2rem\)\] {
+  padding-left: clamp(1rem, 3vw, 2rem);
+  padding-right: clamp(1rem, 3vw, 2rem);
+}
 .py-0 {
   padding-top: 0px;
   padding-bottom: 0px;
@@ -3112,9 +3131,6 @@ video {
 }
 .pb-2 {
   padding-bottom: 0.5rem;
-}
-.pb-2\.5 {
-  padding-bottom: 0.625rem;
 }
 .pb-24 {
   padding-bottom: 6rem;
@@ -3190,9 +3206,6 @@ video {
 }
 .pr-14 {
   padding-right: 3.5rem;
-}
-.pr-4 {
-  padding-right: 1rem;
 }
 .pt-1 {
   padding-top: 0.25rem;
@@ -3454,6 +3467,9 @@ video {
 }
 .\[-webkit-touch-callout\:none\] {
   -webkit-touch-callout: none;
+}
+.\[grid-area\:1\/1\] {
+  grid-area: 1/1;
 }
 .\[overflow-wrap\:anywhere\] {
   overflow-wrap: anywhere;
@@ -6806,8 +6822,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-quiz-result-detail { display: grid; gap: var(--core-space-md); min-width: 0; padding: var(--core-space-xs) 0 var(--core-space-xl) calc(1.5rem + 1.25rem + 2 * var(--core-space-md)); }
 .core-quiz-result-detail .core-mcq-option { animation: none; }
 @container core-quiz (max-width: 32rem) {
-  /* The help entry keeps its name for assistive technology and shows the mascot alone. */
-  .core-study-ai-inline { position: relative; gap: 0; padding-inline-end: var(--core-space-xs); }
+  /* The help entry keeps its name for assistive technology and shows the icon alone. */
+  .core-study-ai-inline { position: relative; gap: 0; }
   .core-study-ai-inline > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .core-quiz-actions > button { flex: 1 1 100%; }
   .core-quiz-result-tags { grid-row: 2; grid-column: 3; justify-content: flex-start; }
@@ -9968,6 +9984,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.</li>
 <li>Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.</li>
 <li>Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.</li>
+<li>Sind importierte Karten schon fällig und reif für eine <a href="#specs--varianten-im-review">Variante</a>, nennt der Abschluss ihre Zahl und bietet an, die Varianten vorzubereiten. Das ist freiwillig; ohne solche Karten entfällt der Hinweis.</li>
 <li>Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.</li>
 <li><strong>Bewusst nicht:</strong> Serverimport, Upload-Fallback.</li>
 </ul>
@@ -10086,12 +10103,12 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h3 id="specs--freigabe-der-varianten" class="core-heading-3" tabindex="-1">Freigabe der Varianten <a class="docs-anchor" href="#specs--freigabe-der-varianten" aria-label="Link zu Freigabe der Varianten">#</a></h3>
 <p>Bei eingeschaltetem CoRe-Modus kommen gefestigte Karten im Review nur noch als Varianten, eine nach der anderen (<a href="reference.html#decisions--adr-039--core-modus-anaus-und-variantenkette">ADR-039</a>). Die Freigabe entscheidet, ob eine Variante kommt, die Kette, welche.</p>
-<figure class="docs-diagram"><figcaption>Wann statt der Karte eine Variante abgefragt wird</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Alle fünf Bedingungen müssen gelten</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>CoRe-Modus</strong><span>im Stapel der Karte eingeschaltet</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Phase</strong><span>die Karte ist in der Wiederholung</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Letzte Bewertung</strong><span>war nicht „Nochmal“</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Haltbarkeit</strong><span>erreicht die Schwelle des Stapels</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Abstand</strong><span>seit der letzten Antwort mindestens drei Tage</span></li><li class="docs-diagram-link">dann</li><li class="docs-diagram-box" data-tone="primary"><strong>Kette</strong><span>die nächste Variante nach der erreichten Stufe</span></li></ol></div><p class="docs-diagram-down">sonst</p><div class="docs-diagram-row"><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Originalkarte</strong><span>wird selbst abgefragt; die Kette wartet</span></li></ol></div></figure>
+<figure class="docs-diagram"><figcaption>Wann statt der Karte eine Variante abgefragt wird</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Alle fünf Bedingungen müssen gelten</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>CoRe-Modus</strong><span>im Stapel der Karte eingeschaltet</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Phase</strong><span>die Karte ist in der Wiederholung</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Letzte Bewertung</strong><span>war nicht „Nochmal“</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Haltbarkeit</strong><span>erreicht die Schwelle des Stapels</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Abstand</strong><span>seit der letzten Antwort mindestens drei Tage, ohne bekannten Zeitpunkt seit Fälligkeit minus Intervall</span></li><li class="docs-diagram-link">dann</li><li class="docs-diagram-box" data-tone="primary"><strong>Kette</strong><span>die nächste Variante nach der erreichten Stufe</span></li></ol></div><p class="docs-diagram-down">sonst</p><div class="docs-diagram-row"><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Originalkarte</strong><span>wird selbst abgefragt; die Kette wartet</span></li></ol></div></figure>
 <ul>
 <li>Die Schwelle <code>Haltbarkeit für Varianten</code> beträgt je Stapel 7, 21 (Standard) oder 60 Tage. Die Zielerinnerung ändert sie nicht, sondern nur, wann eine Karte sie erreicht; die Einstellung nennt dafür einen berechneten Beispieltag. Der Mindestabstand schützt vor kurzen Abständen nach <code>Schwer</code>, beim Vorziehen und in Prüfungssitzungen.</li>
 <li>Die Kette besteht aus den aktiven Varianten, die ältesten zuerst, höchstens so viele, wie der Stapel je Karte erlaubt (1 bis 3). Der Lernstand merkt sich die erreichte Stufe; Stufe 0 ist die Karte selbst.</li>
 <li>Nach einer Variante führen <code>Gut</code> und <code>Leicht</code> zur nächsten Stufe, <code>Schwer</code> wiederholt die Variante, <code>Nochmal</code> geht eine Stufe zurück. Antworten auf die Karte selbst ändern die Stufe nicht.</li>
-<li>Nach der letzten Variante kommt die, deren Formulierung am längsten nicht gesehen wurde.</li>
+<li>Nach der letzten Variante kommt die, deren Formulierung am längsten nicht gesehen wurde; <code>Schwer</code> wiederholt auch dann die eben gefragte.</li>
 <li>Eine Antwort auf eine Variante wirkt auf den Lernstand der Karte wie eine Antwort auf die Karte selbst. Nach <code>Nochmal</code> bricht die Haltbarkeit ein; Varianten kommen erst wieder, wenn die Freigabe erneut offen ist.</li>
 <li>Die Stufe wird mit jeder Antwort gespeichert und synchronisiert; das Zurücknehmen einer Antwort stellt sie wieder her.</li>
 </ul>
@@ -10193,7 +10210,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li><strong>Auswahl:</strong> dieselben Optionen, jede gleich richtig oder falsch, ohne gewonnene oder verlorene Verneinung; die Variante hat eine eigene feste Reihenfolge, bearbeitbar ist nur die Frage. Karten mit zu langem Text, weniger als zwei oder mehr als zehn Optionen erhalten keine Varianten.</li>
 <li>Ergibt eine Karte keinen erkennbaren Sinn oder braucht sie privaten Kontext, meldet die KI sie als nicht umformulierbar, statt eine Deutung zu erfinden. Das oder drei abgewiesene Ergebnisse in Folge sperren die Karte für Stapelläufe und Vorausschau, bis ihr Inhalt sich ändert oder ein eigener Versuch gelingt.</li>
 <li>Eine Karte erhält Varianten bis zur Höchstzahl aktiver Varianten ihres Stapels. Gespeichert wird nur, wenn sie während der Anfrage unverändert blieb und die Formulierung neu ist.</li>
-<li><strong>Vorausschauend:</strong> Fehlt einer reifen Karte die nächste Variante, entsteht sie im geöffneten Tab ohne eigene Aktion (<a href="reference.html#decisions--adr-011--schmale-ki-routen-%C3%BCber-openrouter">ADR-011</a>): für die nächsten zehn Karten der Sitzung und nach jeder Antwort. Je Karte läuft im Tab höchstens eine Anfrage; vor dem Speichern prüft CoRe erneut, ob sie noch fehlt. Lernen wartet nie auf die KI; eine gezeigte Frage bleibt bis zur Antwort.</li>
+<li><strong>Vorausschauend:</strong> Fehlt einer reifen Karte die nächste Variante, entsteht sie im geöffneten Tab ohne eigene Aktion (<a href="reference.html#decisions--adr-011--schmale-ki-routen-%C3%BCber-openrouter">ADR-011</a>): für die nächsten zehn Karten der Sitzung und nach jeder Antwort. Je Karte läuft im Tab höchstens eine Anfrage; vor dem Speichern prüft CoRe erneut, ob sie noch fehlt. Eine Sitzung erzeugt so höchstens 200 Varianten; gescheiterte Anfragen zählen nicht. Dieselbe Karte wird je Stufe und Sitzung nur einmal angefragt, und nach fünf Fehlern in Folge pausiert die Vorausschau fünf Minuten. Lernen wartet nie auf die KI; eine gezeigte Frage bleibt bis zur Antwort.</li>
 <li><strong>Für einen Stapel:</strong> Eine Erzeugung gibt nacheinander allen Karten des Stapelbaums mit CoRe-Modus und ohne aktive Variante je eine und speichert jede sofort; wahlweise nur den heute fälligen, die eine bräuchten. Die Stapeleinstellungen nennen beide Zahlen. Für eine Auswahl von Karten steht vor dem Start fest, wie viele Varianten entstehen.</li>
 <li>Die Stapelerzeugung läuft im offenen Tab, höchstens eine zugleich, mit Fortschritt. Abbrechen behält Erzeugtes; ein Fehler, der jede Karte träfe, hält den Lauf mit Grund an. Nicht umformulierbare und gescheiterte Karten zählt das Ergebnis getrennt; gescheiterte und offene lassen sich direkt erneut versuchen, gesperrte zeigt die Kartenverwaltung.</li>
 <li>Varianten aus einer älteren Fassung der Erzeugung ihrer Kartenart lassen sich nach Rückfrage mit Anzahl ersetzen und ihre Sperren erneut versuchen. Jede bisherige bleibt aktiv, bis die neue ihrer Karte gespeichert ist; Karten und Lernstand bleiben.</li>
@@ -10233,6 +10250,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Ein gewählter Oberstapel schließt seine Unterstapel ein, auch später neue; einzelne lassen sich abwählen.</li>
 <li>Der Einführungsstichtag legt fest, wie viele Tage vor der Prüfung die letzte neue Karte eingeführt sein soll; danach wird nur noch wiederholt.</li>
 <li>Unterstapel sind die Themen; ihre Reihenfolge ist je Prüfung änderbar. Innerhalb eines Themas gilt die Erstellreihenfolge.</li>
+<li>Einbezogene Varianten gelten nur für die Prüfungssitzung und die Prognose des Plans; ausgeschlossen kommen dort nur Originale. Der CoRe-Modus jedes Stapels gilt weiter: Der Plan nennt gewählte Stapel, in denen er ausgeschaltet ist, und bietet das Einschalten an.</li>
 <li>Mit Name, künftigem Termin und mindestens einem Stapel lässt sich immer speichern, auch ohne fertige Vorschau. Unrealistische Mengen erzeugen nur einen Hinweis.</li>
 </ul>
 <h3 id="specs--lernzeit" class="core-heading-3" tabindex="-1">Lernzeit <a class="docs-anchor" href="#specs--lernzeit" aria-label="Link zu Lernzeit">#</a></h3>
@@ -10571,7 +10589,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.754</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">57.490</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">357</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.451</td><td>31,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.097</td><td>27 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>419</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>992</td><td>12,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,8 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.804</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">57.524</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">357</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.458</td><td>31,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.123</td><td>27,2 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>436</td><td>5,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>992</td><td>12,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,7 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

@@ -63,7 +63,7 @@ test("a failed or refused generation keeps the learning state in view and offers
   const refused = (state: "not_rephrasable" | null, failures: number) => renderVariants({ ...card, variantRefusal: { state, failures, promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, contentRevision: 1, updatedAt: NOW } });
   assert.match(refused(null, 1), />Erstellung fehlgeschlagen<[\s\S]*Dein Lernstand bleibt erhalten\.[\s\S]*>Erneut versuchen</);
   const notRephrasable = refused("not_rephrasable", 0);
-  assert.match(notRephrasable, />Diese Karte lässt sich nicht umformulieren</);
+  assert.match(notRephrasable, />Bleibt beim Original</);
   assert.doesNotMatch(notRephrasable, /Die KI/);
 });
 
@@ -154,9 +154,10 @@ test("a refused card names why and offers to try again; a refusal of older conte
   const card = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0];
   const refusal = { state: "not_rephrasable" as const, failures: 0, promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, contentRevision: 1, updatedAt: NOW };
   const refused = renderVariants({ ...card, variantRefusal: refusal });
-  assert.match(refused, /data-testid="variant-refusal"[\s\S]*>Diese Karte lässt sich nicht umformulieren</);
+  assert.match(refused, /data-testid="variant-refusal"[\s\S]*>Bleibt beim Original</);
   assert.match(refused, />Erneut versuchen</);
-  assert.match(renderVariants({ ...card, variantRefusal: { ...refusal, state: "failing", failures: 3 } }), />3-mal nacheinander fehlgeschlagen</);
+  assert.match(renderVariants({ ...card, variantRefusal: { ...refusal, state: "failing", failures: 3 } }), />Bleibt beim Original</);
+  assert.match(renderVariants({ ...addCardVariant(card, { front: "Wofür steht ATP?", back: "Energie", qualityStatus: "active", isActive: true }), variantRefusal: refusal }), />Bleibt bei den bisherigen Fragen</);
   const older = renderVariants({ ...card, variantRefusal: { ...refusal, contentRevision: 0 } });
   assert.doesNotMatch(older, /variant-refusal/);
   assert.match(older, />Variante generieren</);

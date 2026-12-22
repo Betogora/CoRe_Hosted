@@ -1085,11 +1085,13 @@ video {
     min-width: 0;
     align-items: center;
     gap: var(--core-space-sm) var(--core-space-xl);
-    padding-block: var(--core-space-lg);
+    min-height: 3.5rem;
+    padding-block: var(--core-space-md);
   }
 
   .core-settings-row[data-layout="inline"] {
     grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--core-space-sm);
   }
 
   .core-settings-row[data-layout="inline"] > .core-settings-row-control {
@@ -1137,6 +1139,7 @@ video {
   @media (min-width: 768px) {
     .core-settings-row {
       grid-template-columns: minmax(14rem, 1fr) auto;
+      padding-block: var(--core-space-sm);
     }
 
     .core-settings-row > .core-settings-row-control {
@@ -1224,6 +1227,11 @@ video {
   .core-menu-row:is(:hover, :focus-visible):not(:disabled) {
     background: var(--core-surface-muted);
     outline: none;
+  }
+
+  .core-menu-row:disabled {
+    color: var(--core-text-muted);
+    cursor: not-allowed;
   }
 
   .core-menu-row[data-tone="danger"],
@@ -1774,6 +1782,10 @@ video {
   margin-left: 1rem;
   margin-right: 1rem;
 }
+.mx-\[calc\(-1\*clamp\(1rem\2c 3vw\2c 2rem\)\)\] {
+  margin-left: calc(-1 * clamp(1rem, 3vw, 2rem));
+  margin-right: calc(-1 * clamp(1rem, 3vw, 2rem));
+}
 .mx-auto {
   margin-left: auto;
   margin-right: auto;
@@ -1895,11 +1907,11 @@ video {
 .mt-6 {
   margin-top: 1.5rem;
 }
-.mt-8 {
-  margin-top: 2rem;
-}
 .mt-\[0\.2em\] {
   margin-top: 0.2em;
+}
+.mt-\[calc\(\(1\.75rem-var\(--core-button-height\)\)\/2\)\] {
+  margin-top: calc((1.75rem - var(--core-button-height)) / 2);
 }
 .mt-px {
   margin-top: 1px;
@@ -2206,6 +2218,9 @@ video {
 }
 .min-h-\[min\(36vh\2c 16rem\)\] {
   min-height: min(36vh, 16rem);
+}
+.min-h-\[var\(--core-menu-row-height\)\] {
+  min-height: var(--core-menu-row-height);
 }
 .min-h-button {
   min-height: var(--core-button-height);
@@ -3046,6 +3061,10 @@ video {
   padding-left: 1.5rem;
   padding-right: 1.5rem;
 }
+.px-\[clamp\(1rem\2c 3vw\2c 2rem\)\] {
+  padding-left: clamp(1rem, 3vw, 2rem);
+  padding-right: clamp(1rem, 3vw, 2rem);
+}
 .py-0 {
   padding-top: 0px;
   padding-bottom: 0px;
@@ -3112,9 +3131,6 @@ video {
 }
 .pb-2 {
   padding-bottom: 0.5rem;
-}
-.pb-2\.5 {
-  padding-bottom: 0.625rem;
 }
 .pb-24 {
   padding-bottom: 6rem;
@@ -3190,9 +3206,6 @@ video {
 }
 .pr-14 {
   padding-right: 3.5rem;
-}
-.pr-4 {
-  padding-right: 1rem;
 }
 .pt-1 {
   padding-top: 0.25rem;
@@ -3454,6 +3467,9 @@ video {
 }
 .\[-webkit-touch-callout\:none\] {
   -webkit-touch-callout: none;
+}
+.\[grid-area\:1\/1\] {
+  grid-area: 1/1;
 }
 .\[overflow-wrap\:anywhere\] {
   overflow-wrap: anywhere;
@@ -6806,8 +6822,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-quiz-result-detail { display: grid; gap: var(--core-space-md); min-width: 0; padding: var(--core-space-xs) 0 var(--core-space-xl) calc(1.5rem + 1.25rem + 2 * var(--core-space-md)); }
 .core-quiz-result-detail .core-mcq-option { animation: none; }
 @container core-quiz (max-width: 32rem) {
-  /* The help entry keeps its name for assistive technology and shows the mascot alone. */
-  .core-study-ai-inline { position: relative; gap: 0; padding-inline-end: var(--core-space-xs); }
+  /* The help entry keeps its name for assistive technology and shows the icon alone. */
+  .core-study-ai-inline { position: relative; gap: 0; }
   .core-study-ai-inline > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .core-quiz-actions > button { flex: 1 1 100%; }
   .core-quiz-result-tags { grid-row: 2; grid-column: 3; justify-content: flex-start; }

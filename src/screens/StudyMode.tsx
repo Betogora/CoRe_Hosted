@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, CircleAlert, Eye, FileText, Layers, Shuffle, SlidersHorizontal } from "lucide-react";
+import { CheckCircle2, CircleAlert, Eye, FileText, SlidersHorizontal } from "lucide-react";
 import { HIT_REVIEW_KIND } from "../reviewEventKinds.ts";
 import { DEFAULT_EASY_DAYS, createEasyDaysDueCounts, shiftEasyDaysDueCounts } from "../easyDays.ts";
 import { cancelFieldTiming, startFieldTiming } from "../fieldTimings.ts";
@@ -33,7 +33,7 @@ import { PomodoroPill } from "../ui/PomodoroPill.tsx";
 import { MOD_KEY, ShortcutsDialog } from "../ui/ShortcutsDialog.tsx";
 import { NoteCardContent, noteCardKey, revealLabel, useNextNoteCard, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
 import { StudySettingsOverlay } from "../ui/StudySettingsOverlay.tsx";
-import { ActionButton, CloseButton, IconButton } from "../ui/actionUi.tsx";
+import { ActionButton, CloseButton, CrossLinkButton, Disclosure, IconButton } from "../ui/actionUi.tsx";
 import { ActionDialog, CoreTag } from "../ui/coreUi.tsx";
 import { FlagDot } from "../ui/flagUi.tsx";
 import { FeedbackButton } from "../ui/FeedbackButton.tsx";
@@ -112,6 +112,8 @@ function createEasyDaysContext(
   };
 }
 
+/** The horizontal padding `presentationFrame` gives the card text. */
+const NOTE_INSET = "px-[clamp(1rem,3vw,2rem)]";
 const STUDY_OPEN_COUNTS = DAILY_REVIEW_PROGRESS_SEGMENTS.filter((segment) => segment.key !== "learned");
 
 // Cards rendered and media loaded ahead: enough to answer quickly without holding many images.
@@ -567,7 +569,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     // A clicked control that keeps the focus would keep Space and Enter for itself; a keyboard-activated one (`detail` 0)
     // keeps it. Portalled dialogs are outside `main` in the DOM and keep theirs.
     <><main
-      onClick={(event) => { if (event.detail > 0 && document.activeElement instanceof HTMLButtonElement && event.currentTarget.contains(document.activeElement)) cardContentRef.current?.focus({ preventScroll: true }); }}
+      onClick={(event) => { if (event.detail > 0 && document.activeElement?.matches("button, summary") && event.currentTarget.contains(document.activeElement)) cardContentRef.current?.focus({ preventScroll: true }); }}
       className={`core-study-mode flex min-h-screen flex-col bg-core-canvas p-4 text-core-text sm:p-8 ${current ? (showAnswer ? "pb-40 sm:pb-40" : "pb-28 sm:pb-28") : ""}`}
       data-study-side={renderSidePanel ? (sideWidth ? "open" : "closed") : undefined}
       style={{ "--core-study-side-width": `${sideWidth}px` } as React.CSSProperties}
@@ -647,7 +649,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
               <>
                 <div className="w-full">
                   {current.sessionInfo?.isRepeat || (showAnswer && current.variant) ? (
-                    <div className="mb-4 flex flex-wrap gap-2">
+                    <div className={`flex flex-wrap gap-2 ${NOTE_INSET}`}>
                       {showAnswer && current.variant ? <CoreTag tone="info" data-testid="review-variant-badge">{`Variante ${variantNumber(current.card, current.variant.id)}`}</CoreTag> : null}
                       {current.sessionInfo?.isRepeat ? <CoreTag tone="info" role="status">{current.sessionInfo.isEarlyRepeat ? "Vorgezogene Wiederholung" : "Wiederholung"}</CoreTag> : null}
                     </div>
@@ -662,17 +664,15 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                   </div>
                   {showAnswer ? (
                     isCurrentVariant && currentNote ? (
-                      <div className="mt-8 grid gap-4" data-testid="review-answer-tools">
-                        <div className="flex flex-wrap gap-2">
-                          <ActionButton variant="secondary" icon={Layers} aria-expanded={showOriginal} aria-controls="study-original-card" onClick={() => setShowOriginal((value) => !value)}>{showOriginal ? "Original ausblenden" : "Original vergleichen"}</ActionButton>
-                          <ActionButton variant="secondary" icon={Shuffle} aria-label="Varianten verwalten" onClick={() => onEditCard(current.deckId, current.cardId, "variants")}>Verwalten</ActionButton>
-                        </div>
-                        {showOriginal ? (
-                          <section id="study-original-card" aria-label="Originalkarte" className="w-full rounded-panel bg-core-subtle p-4 sm:p-5" data-testid="base-card-reference">
-                            <CoreTag tone="outline" className="mb-3">Original</CoreTag>
-                            <NoteCardContent note={currentNote} card={current.card} mediaUrls={studyMediaUrls} revealed onReveal={() => undefined} />
-                          </section>
-                        ) : null}
+                      <div className={`mt-4 grid items-start ${NOTE_INSET}`} data-testid="review-answer-tools">
+                        <Disclosure summary="Original" className="[grid-area:1/1]" open={showOriginal} onToggle={(event) => setShowOriginal(event.currentTarget.open)}>
+                          {showOriginal ? (
+                            <section aria-label="Originalkarte" className="mx-[calc(-1*clamp(1rem,3vw,2rem))] mt-3 rounded-panel bg-core-subtle" data-testid="base-card-reference">
+                              <NoteCardContent note={currentNote} card={current.card} mediaUrls={studyMediaUrls} revealed onReveal={() => undefined} />
+                            </section>
+                          ) : null}
+                        </Disclosure>
+                        <CrossLinkButton className="mt-[calc((1.75rem-var(--core-button-height))/2)] justify-self-end [grid-area:1/1]" onSelect={() => onEditCard(current.deckId, current.cardId, "variants")}>Varianten verwalten</CrossLinkButton>
                       </div>
                     ) : null
                   ) : null}

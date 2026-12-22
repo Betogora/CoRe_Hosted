@@ -35,7 +35,7 @@ test("der Vorrat trennt bereite von fehlenden Varianten und zählt nur Karten, d
     body("zeitpunkt-unbekannt", { study: { lastReviewedAt: null } }),
     body("vergessen", { study: { lastRating: "again" } }),
   ]);
-  assert.deepEqual(result, { ready: ["bereit"], missing: ["fehlt"], partial: false });
+  assert.deepEqual(result, { ready: ["bereit"], missing: ["fehlt", "zeitpunkt-unbekannt"], partial: false });
   assert.match(requests[0].query, /is:due/);
 });
 

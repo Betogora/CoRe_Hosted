@@ -386,8 +386,8 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
                 testId="learning-settings-variant-threshold"
                 onChange={(value) => editCore({ variantThresholdDays: Number(value) })}
               />
-              <SettingsRow inline title="Erste Variante" info={`Beispiel für eine Karte, die du immer mit „Gut“ beantwortest, bei ${retentionPercent} % gewünschter Erinnerungsrate. Zwischen der letzten Antwort und einer Variante liegen immer mindestens 72 Stunden.`}>
-                <span className="core-settings-row-value" data-testid="learning-settings-first-variant" aria-live="polite">{firstVariantDay === null ? "nicht absehbar" : `um Tag ${firstVariantDay.toLocaleString("de-DE")}`}</span>
+              <SettingsRow inline title="Erste Variante kommt" info={`Gerechnet ab dem ersten Lernen einer neuen Karte, wenn du sie jedes Mal mit „Gut“ beantwortest. Eine kürzere Haltbarkeit oder eine höhere Erinnerungsrate (jetzt ${retentionPercent} %) bringt Varianten früher. Zwischen zwei Antworten liegen dafür mindestens 72 Stunden.`}>
+                <span className="core-settings-row-value" data-testid="learning-settings-first-variant" aria-live="polite">{firstVariantDay === null ? "nicht absehbar" : firstVariantDay === 1 ? "nach etwa 1 Tag" : `nach etwa ${firstVariantDay.toLocaleString("de-DE")} Tagen`}</span>
               </SettingsRow>
               <PresetRow
                 title="Aktive Varianten pro Karte"

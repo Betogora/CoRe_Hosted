@@ -2,10 +2,10 @@ import * as Popover from "@radix-ui/react-popover";
 import React from "react";
 import { MoreHorizontal, Pencil, PowerOff, RefreshCw, RotateCcw, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 import type { CardEditorServices, DecksScreenProps } from "../../appScreenProps.ts";
-import { activeVariantRefusal, isEditedVariant, VARIANT_FAILURE_LIMIT } from "../../coreModel.ts";
+import { activeVariantRefusal, isEditedVariant } from "../../coreModel.ts";
 import { cardVariantSource, classifyCardEligibility, describeVariantReadiness, variantNumber } from "../../coreVariantService.ts";
 import type { Card, CardVariant, Deck, Note } from "../../coreTypes.ts";
-import { aiVariantFieldText, type AiCardVariantSource } from "../../aiCardVariantContract.ts";
+import { AiCardVariantContractError, aiVariantFieldText, type AiCardVariantSource } from "../../aiCardVariantContract.ts";
 import { ActionButton, CrossLinkButton, IconButton } from "../../ui/actionUi.tsx";
 import { ActionDialog } from "../../ui/coreUi.tsx";
 import { useToast } from "../../ui/feedbackUi.tsx";
@@ -106,7 +106,7 @@ export interface CardEditorVariantsTabProps {
 export function CardEditorVariantsTab({ now, deck, note, card, services, onGenerateVariant, onOpenDeckSettings }: CardEditorVariantsTabProps) {
   const showToast = useToast();
   const [busyId, setBusyId] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<{ id: string; message: string } | null>(null);
+  const [actionError, setActionError] = React.useState<{ id: string; message: string; notRephrasable: boolean } | null>(null);
   const [pendingDeletion, setPendingDeletion] = React.useState<CardVariant | null>(null);
   const readiness = describeVariantReadiness(card, deck.deckSettings, Date.parse(now));
   const eligibility = classifyCardEligibility(note, card, deck.deckSettings);
@@ -132,7 +132,7 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
       showToast(success);
       return true;
     } catch (error) {
-      setActionError({ id, message: error instanceof Error ? error.message : failure });
+      setActionError({ id, message: error instanceof Error ? error.message : failure, notRephrasable: error instanceof AiCardVariantContractError && error.code === "not_rephrasable" });
       return false;
     } finally {
       setBusyId(null);
@@ -140,11 +140,11 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
   }
 
   const lastRunFailed = eligibility.eligible && (progress === "error" || (card.variantRefusal?.contentRevision === note.contentRevision && card.variantRefusal.failures > 0));
-  const failure = refusal === "not_rephrasable" ? "Diese Karte lässt sich nicht umformulieren"
-    : refusal ? `${VARIANT_FAILURE_LIMIT}-mal nacheinander fehlgeschlagen`
-      : actionError && actionError.id !== "generate" ? "Änderung fehlgeschlagen"
-        : lastRunFailed || actionError ? "Erstellung fehlgeschlagen" : null;
-  const canRetry = eligibility.eligible && failure !== null && (refusal !== null || !actionError || actionError.id === "generate");
+  const refused = refusal !== null && (!actionError || actionError.notRephrasable);
+  const failure = refused ? readiness.activeCount ? "Bleibt bei den bisherigen Fragen" : "Bleibt beim Original"
+    : actionError && actionError.id !== "generate" ? "Änderung fehlgeschlagen"
+      : lastRunFailed || actionError ? "Erstellung fehlgeschlagen" : null;
+  const canRetry = eligibility.eligible && failure !== null && (refused || !actionError || actionError.id === "generate");
   const generateButton = (label: string, icon: LucideIcon) => (
     <ActionButton variant="secondary" icon={icon} loading={generating} disabled={!eligibility.eligible || busyId !== null}
       onClick={() => void act("generate", () => onGenerateVariant(card.id), hasOutdated ? "Veraltete Variante ersetzt." : "Variante generiert.", "Die Variante konnte nicht generiert werden.")}>
@@ -196,10 +196,10 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
         ) : null}
         {variantsPossible ? null : <p className="core-body text-core-muted">{eligibility.reasons[0] ?? "Varianten sind für diese Karte nicht verfügbar."}</p>}
         {failure && !generating ? (
-          <div className="grid justify-items-start gap-3 rounded-panel bg-core-warning-soft p-4" role="status" data-testid={refusal ? "variant-refusal" : "variant-failure"}>
+          <div className={`grid justify-items-start gap-3 rounded-panel ${refused ? "bg-core-subtle" : "bg-core-warning-soft"} p-4`} role="status" data-testid={refused ? "variant-refusal" : "variant-failure"}>
             <div className="grid gap-0.5">
               <p className="core-body font-semibold text-core-text">{failure}</p>
-              <p className="core-body text-core-secondary">{actionError?.message ?? "Dein Lernstand bleibt erhalten."}</p>
+              <p className="core-body text-core-secondary">{refused ? `${readiness.activeCount ? "Mehr Formulierungen braucht diese Karte nicht." : "Diese Frage sitzt am besten so, wie sie ist."} Du lernst sie ganz normal weiter.` : actionError?.message ?? "Dein Lernstand bleibt erhalten."}</p>
             </div>
             {canRetry ? generateButton("Erneut versuchen", RefreshCw) : null}
           </div>

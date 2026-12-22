@@ -126,7 +126,7 @@ Letzte Bewertung | war nicht „Nochmal“
 -> und
 Haltbarkeit | erreicht die Schwelle des Stapels
 -> und
-Abstand | seit der letzten Antwort mindestens drei Tage
+Abstand | seit der letzten Antwort mindestens drei Tage, ohne bekannten Zeitpunkt seit Fälligkeit minus Intervall
 -> dann
 [primär] Kette | die nächste Variante nach der erreichten Stufe
 Pfeil: sonst
@@ -137,7 +137,7 @@ Originalkarte | wird selbst abgefragt; die Kette wartet
 - Die Schwelle `Haltbarkeit für Varianten` beträgt je Stapel 7, 21 (Standard) oder 60 Tage. Die Zielerinnerung ändert sie nicht, sondern nur, wann eine Karte sie erreicht; die Einstellung nennt dafür einen berechneten Beispieltag. Der Mindestabstand schützt vor kurzen Abständen nach `Schwer`, beim Vorziehen und in Prüfungssitzungen.
 - Die Kette besteht aus den aktiven Varianten, die ältesten zuerst, höchstens so viele, wie der Stapel je Karte erlaubt (1 bis 3). Der Lernstand merkt sich die erreichte Stufe; Stufe 0 ist die Karte selbst.
 - Nach einer Variante führen `Gut` und `Leicht` zur nächsten Stufe, `Schwer` wiederholt die Variante, `Nochmal` geht eine Stufe zurück. Antworten auf die Karte selbst ändern die Stufe nicht.
-- Nach der letzten Variante kommt die, deren Formulierung am längsten nicht gesehen wurde.
+- Nach der letzten Variante kommt die, deren Formulierung am längsten nicht gesehen wurde; `Schwer` wiederholt auch dann die eben gefragte.
 - Eine Antwort auf eine Variante wirkt auf den Lernstand der Karte wie eine Antwort auf die Karte selbst. Nach `Nochmal` bricht die Haltbarkeit ein; Varianten kommen erst wieder, wenn die Freigabe erneut offen ist.
 - Die Stufe wird mit jeder Antwort gespeichert und synchronisiert; das Zurücknehmen einer Antwort stellt sie wieder her.
 

@@ -893,11 +893,13 @@ summary {
     min-width: 0;
     align-items: center;
     gap: var(--core-space-sm) var(--core-space-xl);
-    padding-block: var(--core-space-lg);
+    min-height: 3.5rem;
+    padding-block: var(--core-space-md);
   }
 
   .core-settings-row[data-layout="inline"] {
     grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--core-space-sm);
   }
 
   .core-settings-row[data-layout="inline"] > .core-settings-row-control {
@@ -945,6 +947,7 @@ summary {
   @media (min-width: 768px) {
     .core-settings-row {
       grid-template-columns: minmax(14rem, 1fr) auto;
+      padding-block: var(--core-space-sm);
     }
 
     .core-settings-row > .core-settings-row-control {
@@ -1032,6 +1035,11 @@ summary {
   .core-menu-row:is(:hover, :focus-visible):not(:disabled) {
     background: var(--core-surface-muted);
     outline: none;
+  }
+
+  .core-menu-row:disabled {
+    color: var(--core-text-muted);
+    cursor: not-allowed;
   }
 
   .core-menu-row[data-tone="danger"],
@@ -4270,8 +4278,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-quiz-result-detail { display: grid; gap: var(--core-space-md); min-width: 0; padding: var(--core-space-xs) 0 var(--core-space-xl) calc(1.5rem + 1.25rem + 2 * var(--core-space-md)); }
 .core-quiz-result-detail .core-mcq-option { animation: none; }
 @container core-quiz (max-width: 32rem) {
-  /* The help entry keeps its name for assistive technology and shows the mascot alone. */
-  .core-study-ai-inline { position: relative; gap: 0; padding-inline-end: var(--core-space-xs); }
+  /* The help entry keeps its name for assistive technology and shows the icon alone. */
+  .core-study-ai-inline { position: relative; gap: 0; }
   .core-study-ai-inline > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .core-quiz-actions > button { flex: 1 1 100%; }
   .core-quiz-result-tags { grid-row: 2; grid-column: 3; justify-content: flex-start; }

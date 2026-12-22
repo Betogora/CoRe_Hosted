@@ -169,9 +169,8 @@ export function describeVariantReadiness(card: Card, deckSettings: DeckSettingsI
     : settings.coreMode === "off" ? "CoRe ist für diesen Stapel ausgeschaltet."
       : study.state !== "review" || study.lastRating === "again" ? "Varianten kommen erst nach der nächsten richtigen Wiederholung."
         : !isCardReadyForVariants(card, settings) ? "Die Haltbarkeit reicht noch nicht aus."
-          : !study.lastReviewedAt ? "Der Zeitpunkt der letzten Antwort ist unbekannt. Nach der nächsten Antwort sind Varianten möglich."
-            : !variantGapElapsed(card, nextReviewAt) ? "Varianten kommen frühestens 72 Stunden nach der letzten Antwort."
-              : "Noch keine aktive Variante.";
+          : !variantGapElapsed(card, nextReviewAt) ? "Varianten kommen frühestens 72 Stunden nach der letzten Antwort."
+            : "Noch keine aktive Variante.";
   return {
     durabilityDays: Math.round(getDurabilityDays({ state: study.state, stability: study.stability, stabilityFast: study.extra.stabilityFast, difficulty: study.difficulty })),
     thresholdDays: settings.variantThresholdDays,

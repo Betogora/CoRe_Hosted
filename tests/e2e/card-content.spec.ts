@@ -84,10 +84,8 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
   await expect(page.getByTestId("review-variant-badge")).toHaveText("Variante 1");
   await expect(page.frameLocator('iframe[title="Frage"]').getByText("Welche Stadt ist der Regierungssitz von Côte d'Ivoire?", { exact: true })).toBeVisible();
   await expect(page.frameLocator('iframe[title="Antwort"]').locator("body")).toContainText("Yamoussoukro");
-  const originalToggle = page.getByTestId("review-answer-tools").locator("[aria-expanded]");
-  await expect(originalToggle).toHaveAttribute("aria-expanded", "false");
-  await originalToggle.click();
-  await expect(originalToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByTestId("base-card-reference")).toHaveCount(0);
+  await page.getByTestId("review-answer-tools").locator("summary").click();
   const original = page.getByTestId("base-card-reference");
   await expect(original.frameLocator('iframe[title="Frage"]').locator("body")).toContainText("Was ist die Hauptstadt von Côte d'Ivoire?");
   await expect(original.frameLocator('iframe[title="Antwort"]').locator("body")).toContainText("Yamoussoukro");
@@ -307,14 +305,14 @@ test("[Vertrag: KI-Varianten je Kartenart, Zähler, Stapellauf und Anzeigen] Der
   const dialog = deckSettingsDialog(page);
   await expect(dialog.getByRole("switch", { name: "CoRe" })).toBeChecked();
 
-  await expect(dialog.getByTestId("deck-settings-variant-count")).toHaveText("18 ohne Variante");
-  await dialog.getByRole("button", { name: "Alle 18 vorbereiten" }).click();
+  await expect(dialog.getByTestId("deck-settings-variant-count")).toContainText("18 Karten");
+  await dialog.getByRole("button", { name: "Alle vorbereiten" }).click();
   const bar = page.getByTestId("variant-generation-bar");
   await expect(bar.getByRole("status")).toHaveText("17 Varianten erstellt", { timeout: 60_000 });
-  await expect(bar).toContainText("1 nicht umformulierbar");
+  await expect(bar).toContainText("1 bleibt beim Original");
   expect(new Set(requests.map((request) => request.kind))).toEqual(new Set(["basic", "type-in", "cloze", "choice"]));
   // The card reported as not rephrasable is refused and no longer waits for a variant.
-  await expect(dialog.getByTestId("deck-settings-variant-count")).toHaveText("0 ohne Variante");
+  await expect(dialog.getByTestId("deck-settings-variant-count")).toHaveText("Keine");
   await expect(dialog.getByRole("button", { name: /vorbereiten/ })).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Stapeleinstellungen schließen" }).click();

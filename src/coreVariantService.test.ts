@@ -242,6 +242,27 @@ test("Karten aus der Zeit vor der Kette haben keine Stufe und beginnen bei Stufe
   assert.equal(nextVariantStage(stored, stored.variants[0], "again", ON), 0);
 });
 
+test("nach dem Ende der Kette wiederholt Schwer die gerade gefragte Variante, Gut geht zur am längsten nicht gesehenen", () => {
+  const card = matureCard(20, 2);
+  const seen = (lastRating: "hard" | "good") => ({
+    ...card,
+    study: { ...card.study, lastRating },
+    variants: card.variants.map((variant) => ({ ...variant, performance: { ...variant.performance, lastReviewedAt: variant.id === "v2" ? LAST_ANSWER : "2026-10-04T08:00:00.000Z" } })),
+  });
+  assert.equal(selectReviewVariant(seen("hard"), ON, RELEASED)?.id, "v2");
+  assert.equal(selectReviewVariant(seen("good"), ON, RELEASED)?.id, "v1");
+  const createdSince = { ...seen("hard"), study: { ...seen("hard").study, extra: { ...card.study.extra, variantStage: 1 } }, variants: seen("hard").variants.map((variant) => ({ ...variant, performance: { ...variant.performance, lastReviewedAt: variant.id === "v1" ? LAST_ANSWER : null } })) };
+  assert.equal(selectReviewVariant(createdSince, ON, RELEASED)?.id, "v1", "eine inzwischen entstandene Variante wartet");
+});
+
+test("ohne Zeitpunkt der letzten Antwort zählt Fälligkeit minus Intervall, ohne Intervall gibt es keinen Abstand abzuwarten", () => {
+  const card = matureCard();
+  const undated = (dueAt: string, intervalDays: number) => ({ ...card, study: { ...card.study, lastReviewedAt: null, dueAt, intervalDays } });
+  assert.equal(selectReviewVariant(undated("2026-10-20T08:00:00.000Z", 10), ON, "2026-10-11T08:00:00.000Z"), null);
+  assert.equal(selectReviewVariant(undated("2026-10-20T08:00:00.000Z", 10), ON, RELEASED)?.id, "v1");
+  assert.equal(selectReviewVariant(undated(RELEASED, 0), ON, RELEASED)?.id, "v1");
+});
+
 test("Vorausschau: die nächste Variante entsteht, sobald die Haltbarkeit die Freigabe öffnet und die Kette keine weitere hat", () => {
   const { note, cards } = createBasicNote("deck", "Frage", "Antwort");
   const ready = { ...matureCard(20, 0), noteId: cards[0].noteId, variants: [] };
@@ -273,7 +294,6 @@ test("Bereitschaft nennt Lernstufe, Schwelle und Variantenzahl des Stapels", () 
   const lastAnswer = Date.parse(ready.study.lastReviewedAt!);
   assert.deepEqual([describeVariantReadiness(ready).nextVariantId, describeVariantReadiness(ready).reason], ["v1", null]);
   assert.match(describeVariantReadiness(ready, { coreMode: "off" }).reason!, /ausgeschaltet/);
-  assert.match(describeVariantReadiness({ ...ready, study: { ...ready.study, lastReviewedAt: null } }).reason!, /unbekannt/);
   const dueAt = (days: number) => ({ ...ready, study: { ...ready.study, dueAt: new Date(lastAnswer + days * 86_400_000).toISOString() } });
   assert.match(describeVariantReadiness(dueAt(1), {}, lastAnswer).reason!, /72 Stunden/, "bei der nächsten Abfrage fehlt der Abstand noch");
   assert.equal(describeVariantReadiness(dueAt(10), {}, lastAnswer).nextVariantId, "v1", "es zählt der Zeitpunkt der nächsten Abfrage");
