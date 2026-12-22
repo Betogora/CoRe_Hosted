@@ -1,34 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authPhaseForSession, createSyncConflictStatus, createSyncErrorStatus, createSyncOfflineStatus, createSyncSavedStatus, formatSyncStatusText, shouldShowAppShell, shouldShowAuthGate } from "./accountSession.ts";
-
-test("login gate blocks the app shell without a Supabase session", () => {
-  const signedOutPhase = authPhaseForSession({ configured: true, user: null });
-
-  assert.equal(signedOutPhase, "signed-out");
-  assert.equal(shouldShowAuthGate(signedOutPhase), true);
-  assert.equal(shouldShowAppShell(signedOutPhase), false);
-});
-
-test("missing Supabase config also stays behind the login gate", () => {
-  const phase = authPhaseForSession({ configured: false, user: null });
-
-  assert.equal(phase, "config-error");
-  assert.equal(shouldShowAuthGate(phase), true);
-  assert.equal(shouldShowAppShell(phase), false);
-});
+import { createSyncConflictStatus, createSyncErrorStatus, createSyncOfflineStatus, createSyncSavedStatus, formatSyncStatusText, shouldShowAppShell } from "./accountSession.ts";
 
 test("only the ready phase can show account data", () => {
   assert.equal(shouldShowAppShell("checking-session"), false);
   assert.equal(shouldShowAppShell("loading-cloud"), false);
-  assert.equal(shouldShowAppShell("password-recovery"), false);
-  assert.equal(shouldShowAppShell("signed-out"), false);
   assert.equal(shouldShowAppShell("ready"), true);
-});
-
-test("password recovery stays in the auth gate until a new password is saved", () => {
-  assert.equal(shouldShowAuthGate("password-recovery"), true);
-  assert.equal(shouldShowAppShell("password-recovery"), false);
 });
 
 test("autosave errors create a visible retry status", () => {

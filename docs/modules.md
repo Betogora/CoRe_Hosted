@@ -6,7 +6,8 @@ Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule ste
 
 | Eigentümer | Verantwortung |
 | --- | --- |
-| `App.tsx` | App-Shell: Anmelde- und Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge; erzeugt die Befehle je Arbeitsbereich |
+| `main.tsx`, `StartGate.tsx`, `startSession.ts`, `LoadingScreen.tsx`, `login.css` | Startpaket: Theme, Fehlerseite und Anmeldung; entscheidet anhand einer gespeicherten Sitzung, ob Anmeldung oder App zuerst lädt. `App.tsx` und `loginActions.ts` lädt es nur dynamisch nach; `postcss.config.ts` lässt aus `styles.css` weg, was es nicht verwendet |
+| `App.tsx` | App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge; erzeugt die Befehle je Arbeitsbereich |
 | `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../src/screens/README.md)) |
 | `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../src/ui/README.md), [UI-Elements](ui-elements.html)) |
 | `appFeatureLoading.tsx`, `appFeaturePreload.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
@@ -17,7 +18,7 @@ Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule ste
 | Eigentümer | Verantwortung |
 | --- | --- |
 | `useAppServices.ts` | einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs; ohne Repository und Cloud |
-| `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts` | Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038) |
+| `loginActions.ts`, `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts` | Aktionen der Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038) |
 | `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync-Lebenszyklus, Status und Konflikte |
 | `workspaceStore.ts`, `useWorkspaceStore.ts` | Store des geöffneten Kontos ohne React; Bildschirme abonnieren nur ihren Teil |
 | `appNavigation.ts`, `useAppNavigation.ts`, `modalHistory.ts`, `historyScroll.ts` | typisierter AppRoute, einzige History-Anbindung samt Dialogen und Scrollposition |
@@ -85,7 +86,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `cloudRepository.ts`, `cloudRepositoryValidation.ts` | einzige öffentliche Cloudgrenze: accountgefilterte Abfragen und Mutationen, Revisionen, Konflikte, Zeilenvalidierung |
 | `cloudMediaStore.ts` | Supabase Storage, Signed URLs, TUS |
 | `cloudLearningDocuments.ts` | revisionierte Tabellen der Zusammenfassungen und Mindmaps |
-| `supabaseClient.ts`, `supabaseRealtimeStub.ts` | Supabase-Client; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet |
+| `supabaseClient.ts`, `supabaseConfig.ts`, `supabaseRealtimeStub.ts` | der eine Supabase-Client von Anmeldung und App, seine Umgebungswerte; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet |
 | `aiRouteRequest.ts`, `ai*Contract.ts`, `aiCardVariant.ts`, `aiCardHelp.ts`, `aiLearningSummary.ts`, `aiSourceCards.ts` | Browseraufrufe und validierte Verträge der KI-Routen |
 | `api/ai/*.ts`, `server/aiRoute.ts` | Vercel Functions; `createAiRoute` bildet die Hülle, jede Route liefert Parse, Payload und Extraktion |
 | `supabase/migrations/`, `supabase/verify_schema_v1.sql` | ausführbare SQL-Quellen; `database.types.ts` wird nur daraus erzeugt |

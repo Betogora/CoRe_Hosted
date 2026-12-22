@@ -5,6 +5,20 @@ import { CoreWordmark } from "../ui/CoreWordmark.tsx";
 
 type AuthField = "email" | "password" | "passwordRepeat";
 
+interface AuthGateScreenProps {
+  configured?: boolean;
+  recoveryMode?: boolean;
+  busy?: boolean;
+  message?: string;
+  messageType?: "status" | "alert";
+  showMagicLink?: boolean;
+  onSignIn?: (input: { email: string; password: string }) => unknown;
+  onSignUp?: (input: { displayName: string; email: string; password: string }) => unknown;
+  onResetPassword?: (input: { email: string }) => unknown;
+  onMagicLink?: (input: { email: string }) => unknown;
+  onUpdatePassword?: (input: { password: string; passwordRepeat: string }) => unknown;
+}
+
 /** What keeps each shown field from being sent, in field order; empty when the form can go. */
 export function authFieldErrors({ email, password, passwordRepeat, needsEmail, needsPassword, needsRepeat }: {
   email: string;
@@ -35,7 +49,7 @@ export function AuthGateScreen({
   onResetPassword,
   onMagicLink,
   onUpdatePassword,
-}: any) {
+}: AuthGateScreenProps) {
   const [mode, setMode] = React.useState(recoveryMode ? "recovery" : "sign-in");
   const [displayName, setDisplayName] = React.useState("");
   const [email, setEmail] = React.useState("");

@@ -1,9 +1,10 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { defineConfig, loadEnv, searchForWorkspaceRoot, type HtmlTagDescriptor, type Plugin } from "vite";
+import { defineConfig, loadEnv, searchForWorkspaceRoot, type Plugin } from "vite";
 import preact from "@preact/preset-vite";
 import { FEATURE_CHUNKS_ELEMENT_ID } from "./src/appFeaturePreload.ts";
+import { AUTH_REDIRECT_PARAMETER, STORED_SESSION_KEY } from "./src/startSession.ts";
 
 const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
@@ -26,35 +27,63 @@ export function manualChunkForModule(moduleId = "") {
   return undefined;
 }
 
-interface PreloadableChunk {
+interface StartChunk {
   type: string;
   fileName: string;
-  facadeModuleId?: string | null;
+  moduleIds?: string[];
+  isEntry?: boolean;
   imports?: string[];
+  viteMetadata?: { importedCss: Set<string> };
+}
+
+function chunkClosure<Chunk extends StartChunk>(chunks: Map<string, Chunk>, files: Iterable<string>, collected = new Set<string>()) {
+  for (const file of files) {
+    const chunk = chunks.get(file);
+    if (!chunk || collected.has(file)) continue;
+    collected.add(file);
+    chunkClosure(chunks, chunk.imports ?? [], collected);
+  }
+  return collected;
+}
+
+const chunksByFile = <Chunk extends StartChunk>(bundle: Record<string, Chunk>) => new Map(Object.values(bundle).filter((chunk) => chunk.type === "chunk").map((chunk) => [chunk.fileName, chunk]));
+
+/** `login` is the entry with its static imports, `app` what the app shell and the sign-in load on top of it. */
+export function startFiles(bundle: Record<string, StartChunk>) {
+  const chunks = chunksByFile(bundle);
+  const isStart = (chunk: StartChunk) => (chunk.moduleIds ?? []).some((id) => /[\\/]src[\\/](?:App\.tsx|loginActions\.ts)$/.test(id));
+  const login = chunkClosure(chunks, [...chunks.values()].filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName));
+  const all = chunkClosure(chunks, [...chunks.values()].filter(isStart).map((chunk) => chunk.fileName), new Set(login));
+  const app = [...all].filter((file) => !login.has(file));
+  const cssOf = (files: Iterable<string>) => new Set([...files].flatMap((file) => [...chunks.get(file)?.viteMetadata?.importedCss ?? []]));
+  const loginCss = cssOf(login);
+  return { login: [...login], app, appCss: [...cssOf(app)].filter((file) => !loginCss.has(file)) };
 }
 
 /**
- * The session check needs the Supabase client before anything else; as a dynamic chunk it would only start
- * loading after the first render. Preloading it with the entry overlaps its download with the app bundle.
+ * Lists the app's files in an inert template, so the login does not wait for them. A browser that probably holds a
+ * session requests them at once: otherwise the entry would have to run before the first of them started loading. The
+ * service worker finds them in the HTML too.
  */
-export function sessionClientPreloadTags(bundle: Record<string, PreloadableChunk>, html: string, base = "/", supabaseUrl = ""): HtmlTagDescriptor[] {
-  const client = Object.values(bundle).find((chunk) => chunk.type === "chunk" && String(chunk.facadeModuleId ?? "").replaceAll("\\", "/").endsWith("/src/supabaseClient.ts"));
-  if (!client) return [];
+export function startFileTags(bundle: Record<string, StartChunk>, base = "/", supabaseUrl = "") {
+  const { app, appCss } = startFiles(bundle);
   const supabaseOrigin = URL.parse(supabaseUrl.trim())?.origin;
   return [
     // supabase-js sends no credentials, so the warmed connection must be the anonymous CORS one.
-    ...(supabaseOrigin ? [{ tag: "link", attrs: { rel: "preconnect", crossorigin: true, href: supabaseOrigin }, injectTo: "head" } as const] : []),
-    ...[...(client.imports ?? []), client.fileName]
-      .filter((fileName) => !html.includes(fileName))
-      .map((fileName) => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: `${base}${fileName}` }, injectTo: "head" } as const)),
-  ];
+    ...(supabaseOrigin ? [`<link rel="preconnect" crossorigin href="${supabaseOrigin}">`] : []),
+    `<template id="core-app-files">${[
+      ...appCss.map((file) => `<link rel="preload" as="style" crossorigin href="${base}${file}">`),
+      ...app.map((file) => `<link rel="modulepreload" crossorigin href="${base}${file}">`),
+    ].join("")}</template>`,
+    `<script>try{if(${AUTH_REDIRECT_PARAMETER}.test(location.search+location.hash)||Object.keys(localStorage).some(function(key){return ${STORED_SESSION_KEY}.test(key)}))document.head.append(document.getElementById("core-app-files").content)}catch(error){}</script>`,
+  ].join("\n    ");
 }
 
-function preloadSessionClient(): Plugin {
+function listStartFiles(): Plugin {
   let base = "/";
   let supabaseUrl = "";
   return {
-    name: "core-preload-session-client",
+    name: "core-start-files",
     apply: "build",
     configResolved(config) {
       base = config.base;
@@ -62,17 +91,14 @@ function preloadSessionClient(): Plugin {
     },
     transformIndexHtml: {
       order: "post",
-      handler: (html, context) => context.bundle ? sessionClientPreloadTags(context.bundle as unknown as Record<string, PreloadableChunk>, html, base, supabaseUrl) : [],
+      // Before the stylesheet: an inline script behind it would wait for its download.
+      handler: (html, context) => context.bundle ? html.replace("</title>", () => `</title>\n    ${startFileTags(context.bundle as unknown as Record<string, StartChunk>, base, supabaseUrl)}`) : html,
     },
   };
 }
 
-interface FeatureChunk {
-  type: string;
-  fileName: string;
+interface FeatureChunk extends StartChunk {
   name?: string;
-  isEntry?: boolean;
-  imports?: string[];
   dynamicImports?: string[];
   code?: string;
 }
@@ -82,18 +108,11 @@ export const FEATURE_PART_MAX_BYTES = 80_000;
 
 /** The client downloads these files ahead without running them. */
 export function featureChunkMap(bundle: Record<string, FeatureChunk>) {
-  const chunks = new Map(Object.values(bundle).filter((chunk) => chunk.type === "chunk").map((chunk) => [chunk.fileName, chunk]));
-  const closure = (files: Iterable<string>, collected = new Set<string>()) => {
-    for (const file of files) {
-      const chunk = chunks.get(file);
-      if (!chunk || collected.has(file)) continue;
-      collected.add(file);
-      closure(chunk.imports ?? [], collected);
-    }
-    return collected;
-  };
+  const chunks = chunksByFile(bundle);
+  const closure = (files: Iterable<string>, collected?: Set<string>) => chunkClosure(chunks, files, collected);
   const dynamicImportsOf = (files: Iterable<string>) => [...files].flatMap((file) => chunks.get(file)?.dynamicImports ?? []);
-  const start = closure([...chunks.values()].filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName));
+  const { login, app } = startFiles(bundle);
+  const start = new Set([...login, ...app]);
   return Object.fromEntries([...new Set(dynamicImportsOf(start))].filter((file) => !start.has(file)).map((file) => {
     // The start graph is loaded already; walking into it would add every screen it imports dynamically.
     const own = [...closure([file], new Set(start))].filter((ownFile) => !start.has(ownFile));
@@ -121,21 +140,6 @@ function listFeatureChunks(): Plugin {
   };
 }
 
-/** The entry, its static imports and the preloaded session client: everything every start runs. */
-export function startChunkFiles(bundle: Record<string, PreloadableChunk & { isEntry?: boolean }>) {
-  const chunks = new Map(Object.values(bundle).filter((chunk) => chunk.type === "chunk").map((chunk) => [chunk.fileName, chunk]));
-  const files = new Set<string>();
-  const visit = (file: string) => {
-    if (files.has(file) || !chunks.has(file)) return;
-    files.add(file);
-    for (const imported of chunks.get(file)!.imports ?? []) visit(imported);
-  };
-  for (const chunk of chunks.values()) {
-    if (chunk.isEntry || String(chunk.facadeModuleId ?? "").replaceAll("\\", "/").endsWith("/src/supabaseClient.ts")) visit(chunk.fileName);
-  }
-  return files;
-}
-
 /**
  * V8 otherwise compiles each function lazily on its first call, on the main thread; this compile hint (Chrome 136+)
  * compiles the start chunks eagerly while they stream in.
@@ -147,7 +151,8 @@ function compileStartChunksEagerly(): Plugin {
     generateBundle: {
       order: "post",
       handler(_options, bundle) {
-        for (const file of startChunkFiles(bundle)) {
+        const { login, app } = startFiles(bundle);
+        for (const file of [...login, ...app]) {
           const chunk = bundle[file];
           if (chunk.type === "chunk") chunk.code = `//# allFunctionsCalledOnLoad\n${chunk.code}`;
         }
@@ -230,13 +235,15 @@ export default defineConfig({
       output: {
         manualChunks: manualChunkForModule,
         onlyExplicitManualChunks: true,
+        // Icons and small helpers shared by a few screens would otherwise become files of a few hundred bytes each.
+        experimentalMinChunkSize: 2_500,
       },
     },
   },
   define: {
     __CORE_RELEASE_INFO__: JSON.stringify(resolveReleaseInfo()),
   },
-  plugins: [preact({ reactAliasesEnabled: false }), preloadSessionClient(), listFeatureChunks(), listBuildAssets(), compileStartChunksEagerly(), serveBuiltDocs(), localAiRoutes()],
+  plugins: [preact({ reactAliasesEnabled: false }), listStartFiles(), listFeatureChunks(), listBuildAssets(), compileStartChunksEagerly(), serveBuiltDocs(), localAiRoutes()],
   resolve: {
     alias: [
       // CoRe uses no Realtime channels; the stub keeps the WebSocket client (about 15 KiB gzip) out of the start graph.

@@ -16,7 +16,7 @@ Laufzeiten bei jedem Lauf selbst.
 | jedes Vercel-Deployment | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
 | täglich 02:17 UTC, veröffentlichtes Release, manuell | GitHub `nightly-core.yml` | `npm run gate:nightly` | ja |
 | montags 04:17 UTC, manuell | GitHub `weekly-performance.yml` | `npm run performance:measure:local` | ja |
-| manuell | GitHub `paired-performance.yml` | `tsx scripts/runLocalE2E.ts --gate=paired-performance` | nein, Messung |
+| manuell | GitHub `paired-performance.yml` | `npm run performance:messlatte` und `tsx scripts/runLocalE2E.ts --gate=paired-performance` | nein, Messung |
 
 Commits und Pushes führen lokal nichts automatisch aus, weil ein gemischter
 Worktree Änderungen außerhalb des Commits enthalten kann. Ein neuer Push in einen
@@ -42,7 +42,11 @@ Ubuntu-Mirror ihre Downloads bis zu zwölf Minuten hängen ließ.
 - `npm run test:e2e:catalog`: Specs aus `tests/e2e/support/catalogSpecs.ts` über
   `playwright.catalog.config.ts`, parallel gegen den generierten Katalog oder
   vollständig abgefangene App-Flows, ohne Docker und Supabase, eigener Vite-Server
-  auf Port 5195.
+  auf Port 5195, in Chromium und WebKit (Safari; einmalig `npx playwright install
+  chromium webkit`). `-- --project=chromium` nimmt nur einen; `@chromium` markiert
+  Flows, die Playwrights WebKit technisch nicht ausführen kann. Nur WebKit
+  wiederholt in der CI einen roten Test einmal, weil es dort dreimal so langsam
+  läuft; das Log nennt ihn dann „flaky“.
 - `npm run test:e2e:affected:local`: wählt die Specs aus den Änderungen gegenüber
   der Merge-Basis mit `origin/main`, auch uncommittet (`scripts/affectedE2ESpecs.ts`),
   und läuft als PR-Job `affected-e2e`; lokal dient er der Fehlersuche.
@@ -153,7 +157,8 @@ Zielwerte:
 | Erste Seite eines 100k-Stapels und Lernstart | p75 ≤ 1 s, p95 ≤ 2 s |
 | Review lokal dauerhaft gespeichert | p95 ≤ 250 ms |
 | Normaler Delta-Sync | p75 ≤ 2 s, p95 ≤ 5 s, nie startblockierend |
-| Initiales JavaScript (gzip) | Ziel ≤ 220 KiB, Grenze 225 KiB |
+| JavaScript bis zur Anmeldung (gzip) | Grenze 40 KiB |
+| Initiales JavaScript mit App-Shell (gzip) | Ziel ≤ 220 KiB, Grenze 225 KiB |
 | Normaler Feature-Tab (gzip) | Ziel ≤ 150 KiB, Grenze 200 KiB |
 | Statistik-Tab (gzip) | Ziel ≤ 75 KiB, Grenze 200 KiB; Radix und Floating UI (rund 23 KiB) zählen rechnerisch mit, lädt aber schon die App-Shell, sobald ihre Navigation einhängt |
 | Bootstrapdaten | < 200 KiB komprimiert, ohne Kartenkörper oder Medien |
@@ -161,8 +166,8 @@ Zielwerte:
 
 Geprüft werden sie so:
 
-- Der Production-Build erzwingt die Bundle-Grenzen (225 KiB gzip initial, 200 KiB
-  je Lazy-Feature) bei jedem `gate:push`.
+- Der Production-Build erzwingt die Bundle-Grenzen (40 KiB gzip bis zur
+  Anmeldung, 225 KiB initial, 200 KiB je Lazy-Feature) bei jedem `gate:push`.
 - `npm run performance:measure:local` startet lokales Supabase, baut die
   E2E-Production-App und misst je zehn gedrosselte Läufe (Chromium, etwa 1,6 Mbit/s,
   150 ms RTT, vierfache CPU-Verlangsamung) für wiederkehrenden Browser (auch mit
@@ -189,6 +194,19 @@ Geprüft werden sie so:
   streuen zwischen Runnern bis 45 %. Die Zusammenfassung des Laufs zeigt je
   Szenario Median und p75 vorher und nachher und die Änderung gegen die Basis
   desselben Runners; „uneinheitlich“ heißt, die Runner widersprechen sich.
+  `-f umfang=startmatrix` misst nur die Startmatrix der Messlatte (unten).
+- `npm run performance:messlatte` gibt die War/Ist-Tabelle des Umbaus aus: „War“
+  ist der Stand vor dem Umbau oder `--war=<Commit>`, „Ist“ der Arbeitsstand samt
+  offener Änderungen. `--teile=start,daten,touch` wählt die Teile, `--netze`,
+  `--arten` und `--runs` grenzen die Starts ein; `touch` liest den Katalog aus dem letzten
+  `docs:build`. Die Startmatrix braucht kein
+  Supabase: Beide Builds laufen im Wechsel über HTTP/2 und Brotli gegen
+  aufgezeichnete Cloud-Antworten (`tests/performance/start-cloud.json.gz`), mit
+  vierfach verlangsamter CPU auf WLAN (50 Mbit/s, 30 ms), 4G (9 Mbit/s, 170 ms)
+  und schwachem Netz (1,6 Mbit/s, 150 ms). Der Verbindungsaufbau (DNS, TLS) ist
+  nicht enthalten. Ändert sich der Vertrag der Startabfragen, zeichnet
+  `--aufzeichnen` sie gegen das laufende lokale Supabase neu auf. Lokal streut
+  derselbe Build um 10 bis 25 %; Entscheidungen darunter trifft der Workflow.
 - Ein rotes Gate bleibt rot; ein fehlendes oder nur technisch erzeugtes Artefakt
   ist kein Freigabenachweis. Feld-p75/p95 und die vollständige 100k-Browserjourney
   misst der Lauf nicht.
@@ -260,7 +278,7 @@ Dateireihenfolge noch frischen Prozess voraus.
 | Suite | Kategorie | Geschützter Vertrag | Infrastruktur |
 | --- | --- | --- | --- |
 | Golden 1–6 (`@golden-e2e`) | `golden-e2e` | Erster Account → erste Karte → Review · APKG → Vorschau → Import → Review · manuell mit PDF → Bearbeiten → Review · Review offline → Reconnect → Reload · Variante → Reveal → Originalkarte → Verwaltung · KI-Umformulierung → Persistenz → Reload. | Chromium, Docker, lokales Supabase, Mailpit, Fixtures |
-| `tests/e2e/note-presentation.spec.ts` | `integration` | Katalog-Kartenbausteine: Eintippen, Auswahlmodi, Hinweise, Script-CSP, Formelschriften, Medien, Sprachausgabe, Textauswahl ohne Einblendung. | Chromium, generierte Doku |
+| `tests/e2e/note-presentation.spec.ts` | `integration` | Katalog-Kartenbausteine: Eintippen, Auswahlmodi, Hinweise, Script-CSP, Formelschriften, Medien, Sprachausgabe, Textauswahl ohne Einblendung. | Chromium, WebKit, generierte Doku |
 | Kartenlebenszyklus, Batch-Erstellung, Stapel-IA und URL-Kontext | `integration` | Jede Kartenform als eigenständige Karte durch Erstellung, Bearbeitung, Persistenz und Review; Begraben reloadfest; Reimport erhält Lernstand; Batch, Löschen, Undo, Importzustände; URL-, Reload- und History-Kontext. | Chromium, Docker, lokales Supabase |
 | Lerninhalte (`learning-summaries`, `mindmaps`, `[Vertrag: Lerninhalte]`) | `integration` | Bedienung, Speicherfehler und Reload der Panels; Tabs per URL, Entwurfsschutz, KI-Fassung mit nachgebildeter Route, Kontobindung; `src/latestSaver.test.ts` sichert Autospeichern. | Chromium; App-Verträge mit Supabase |
 | Übrige Playwright-Flows | `integration` | Auth-Resilienz, Navigation, Neuplanung, Accessibility-Smokes, Einstellungen, Hierarchie, Konflikte, Fehlerzustände; frühere Labs-Routen fallen zurück. | Chromium, Docker, lokales Supabase |

@@ -30,8 +30,8 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
-      - name: Chromium installieren
-        run: npx playwright install --with-deps --only-shell chromium
+      - name: Browser installieren
+        run: npx playwright install --with-deps --only-shell chromium webkit
 
       - name: Nächtliches Core-Gate ausführen
         run: npm run gate:nightly

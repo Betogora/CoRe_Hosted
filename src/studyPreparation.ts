@@ -8,7 +8,7 @@ import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
 import { getLearningDayKey, getLearningTimeZone } from "./learningDay.ts";
 import { createDailyReviewQueue, type AnsweredTodayCard } from "./reviewService.ts";
 import { buriesSiblings } from "./siblingBurying.ts";
-import type { createSupabaseBrowserClient } from "./supabaseClient.ts";
+import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
 import type { StudyWindowCursor, WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
 import type { CardStudySnapshot } from "./cloudRepositoryValidation.ts";
@@ -54,7 +54,7 @@ interface StudyPreparationContext {
   repository: IndexedDbCoreRepository;
   /** Without it the study windows come from the local repository alone. */
   hydration: WorkspaceHydrationService | null;
-  cloud: ReturnType<typeof createSupabaseBrowserClient> | null;
+  cloud: ReturnType<typeof getSupabaseBrowserClient> | null;
   now: () => string;
 }
 

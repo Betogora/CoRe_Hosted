@@ -101,10 +101,11 @@ export function prefetchAppView(viewId: AppViewId): Promise<unknown> {
   });
 }
 
-/** Downloads the view the URL opens on while an account boots; otherwise its download would start only once the workspace is ready. */
-export function prefetchOpeningView() {
+/** Loads the view the URL opens on and the code of the first account request beside the session check and the local data. */
+export function preloadOpening() {
   const route = parseAppRouteFromUrl(window.location.href);
-  if (route.mode !== "study") void prefetchAppView(route.viewId).catch(() => undefined);
+  void (route.mode === "study" ? loadAppFeature("study") : preloadAppView(route.viewId)).catch(() => undefined);
+  void import("./cloudRepository.ts").catch(() => undefined);
 }
 
 export function preloadSettingsDialog(): Promise<unknown> {

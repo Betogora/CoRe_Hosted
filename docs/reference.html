@@ -7210,6 +7210,10 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .dashboard-widget[data-width="full"] { --dashboard-widget-height: var(--dashboard-list-height); grid-column: 1 / -1; }
 .dashboard-widget-body, .dashboard-widget-content { min-width: 0; }
 .dashboard-widget-content { height: var(--dashboard-widget-height); }
+/* Tiles below the fold skip their layout until they come near. That needs scroll anchoring, because tiles on phones only then get their real height, and a clip margin for their shadows; Safari lacks the latter. */
+@supports (overflow-anchor: auto) and (overflow-clip-margin: 2rem) {
+  .dashboard-widget-content { content-visibility: auto; contain-intrinsic-height: auto var(--dashboard-widget-height); overflow-clip-margin: 2rem; }
+}
 .dashboard-widget-content > * { height: 100%; overflow: hidden; }
 .dashboard-pins { display: flex; flex-direction: column; }
 /* The list scrolls in the panel padding; the end padding keeps the focus ring of the row actions visible. */
@@ -9699,7 +9703,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#status--document">Status</a>. Betrieb: <a href="reference.html#operations--document">Operations</a>. Abwägungen: <a href="reference.html#decisions--document">Entscheidungen</a>. Offene Umbauten: <a href="index.html#todo--document">TODO</a>. Anki-Format: <a href="reference.html#anki-format-analysis--document">Anki-Referenz</a>.</p>
 <h2 id="architecture--systembild" class="core-heading-2" tabindex="-1">Systembild <a class="docs-anchor" href="#architecture--systembild" aria-label="Link zu Systembild">#</a></h2>
 <p>CoRe ist eine Vite-SPA in TypeScript mit React-API auf <code>preact/compat</code>. Eine Änderung an Karten oder Notizen wird zuerst in einer accountgebundenen IndexedDB-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und vier authentifizierte KI-Routen.</p>
-<figure class="docs-diagram"><figcaption>Schichten; Abhängigkeiten zeigen nur nach unten</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Screens und Verdrahtung</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>App-Shell</strong><span>App.tsx: Anmeldung, Navigation, aktiver Bildschirm</span></li><li class="docs-diagram-box"><strong>Screens</strong><span>screens/: Produkt-UI, je Bildschirm eine Verdrahtung</span></li><li class="docs-diagram-box"><strong>UI-Bausteine</strong><span>ui/: gemeinsame Komponenten und Tokens</span></li></ol></div><p class="docs-diagram-down">über useAppServices</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Dienste und Hooks</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Arbeitsbereich</strong><span>Anmeldung, Store, Sync-Status</span></li><li class="docs-diagram-box"><strong>Navigation</strong><span>AppRoute, Entwurfsschutz, Einstellungsdialoge</span></li><li class="docs-diagram-box"><strong>Lernsitzung</strong><span>Vorbereitung, Start, laufende Sitzung</span></li></ol></div><p class="docs-diagram-down">schreiben über</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Befehle</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>cardCommands</strong><span>Inhalte, Karten, Massenaktionen</span></li><li class="docs-diagram-box"><strong>deckCommands</strong><span>Stapel, Einstellungen, Profil</span></li><li class="docs-diagram-box"><strong>importCommands</strong><span>Importgraph, Bestätigung, Neuübersetzung</span></li></ol></div><p class="docs-diagram-down">planen mit</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Domäne</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="primary"><strong>coreModel</strong><span>Inhalte und Karten</span></li><li class="docs-diagram-box"><strong>Lernen</strong><span>Queue, FSRS-7, Prüfungsplanung</span></li><li class="docs-diagram-box"><strong>Darstellung</strong><span>Renderer, Sanitizer, Rahmen</span></li><li class="docs-diagram-box"><strong>Import</strong><span>APKG lesen und übersetzen</span></li></ol></div><p class="docs-diagram-down">speichern in</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Lokales Repository und Sync</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="success"><strong>Web-Replica</strong><span>IndexedDB mit Outbox</span></li><li class="docs-diagram-box"><strong>Hydrierung</strong><span>Kartenseiten, Suche, Offline</span></li><li class="docs-diagram-box"><strong>Sync</strong><span>Outbox senden, Deltas holen</span></li><li class="docs-diagram-box"><strong>Medien</strong><span>Cache und Upload-Queue</span></li></ol></div><p class="docs-diagram-down">gegen</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Cloud und KI-Routen</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Supabase</strong><span>Postgres mit RLS und RPCs, Storage</span></li><li class="docs-diagram-box" data-tone="info"><strong>/api/ai/*</strong><span>card-variant, card-help, summary, source-cards über OpenRouter</span></li></ol></div></figure>
+<figure class="docs-diagram"><figcaption>Schichten; Abhängigkeiten zeigen nur nach unten</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Screens und Verdrahtung</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>App-Shell</strong><span>StartGate.tsx: Anmeldung; App.tsx: Navigation, aktiver Bildschirm</span></li><li class="docs-diagram-box"><strong>Screens</strong><span>screens/: Produkt-UI, je Bildschirm eine Verdrahtung</span></li><li class="docs-diagram-box"><strong>UI-Bausteine</strong><span>ui/: gemeinsame Komponenten und Tokens</span></li></ol></div><p class="docs-diagram-down">über useAppServices</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Dienste und Hooks</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Arbeitsbereich</strong><span>Anmeldung, Store, Sync-Status</span></li><li class="docs-diagram-box"><strong>Navigation</strong><span>AppRoute, Entwurfsschutz, Einstellungsdialoge</span></li><li class="docs-diagram-box"><strong>Lernsitzung</strong><span>Vorbereitung, Start, laufende Sitzung</span></li></ol></div><p class="docs-diagram-down">schreiben über</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Befehle</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>cardCommands</strong><span>Inhalte, Karten, Massenaktionen</span></li><li class="docs-diagram-box"><strong>deckCommands</strong><span>Stapel, Einstellungen, Profil</span></li><li class="docs-diagram-box"><strong>importCommands</strong><span>Importgraph, Bestätigung, Neuübersetzung</span></li></ol></div><p class="docs-diagram-down">planen mit</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Domäne</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="primary"><strong>coreModel</strong><span>Inhalte und Karten</span></li><li class="docs-diagram-box"><strong>Lernen</strong><span>Queue, FSRS-7, Prüfungsplanung</span></li><li class="docs-diagram-box"><strong>Darstellung</strong><span>Renderer, Sanitizer, Rahmen</span></li><li class="docs-diagram-box"><strong>Import</strong><span>APKG lesen und übersetzen</span></li></ol></div><p class="docs-diagram-down">speichern in</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Lokales Repository und Sync</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="success"><strong>Web-Replica</strong><span>IndexedDB mit Outbox</span></li><li class="docs-diagram-box"><strong>Hydrierung</strong><span>Kartenseiten, Suche, Offline</span></li><li class="docs-diagram-box"><strong>Sync</strong><span>Outbox senden, Deltas holen</span></li><li class="docs-diagram-box"><strong>Medien</strong><span>Cache und Upload-Queue</span></li></ol></div><p class="docs-diagram-down">gegen</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Cloud und KI-Routen</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Supabase</strong><span>Postgres mit RLS und RPCs, Storage</span></li><li class="docs-diagram-box" data-tone="info"><strong>/api/ai/*</strong><span>card-variant, card-help, summary, source-cards über OpenRouter</span></li></ol></div></figure>
 <h2 id="architecture--modulkarte" class="core-heading-2" tabindex="-1">Modulkarte <a class="docs-anchor" href="#architecture--modulkarte" aria-label="Link zu Modulkarte">#</a></h2>
 <p><a href="reference.html#modules--document">Eigentümer nach Schicht</a>. Die folgenden Abschnitte beschreiben die technischen Verträge.</p>
 <h2 id="architecture--importgrenzen" class="core-heading-2" tabindex="-1">Importgrenzen <a class="docs-anchor" href="#architecture--importgrenzen" aria-label="Link zu Importgrenzen">#</a></h2>
@@ -9954,7 +9958,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </li>
 <li><p>Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich, ohne SPA-Rewrite. <code>public/sw.js</code> startet App-Routen aus dem gespeicherten HTML (Netzstand ab dem nächsten Start), cacht JavaScript nur mit passendem MIME-Typ und behält Assets der letzten zwei Builds (<code>sw-assets.json</code>). Kein automatischer Reload: offene Entwürfe bleiben.</p>
 </li>
-<li><p>Automatisches Vorladen lädt Bildschirm-Chunks nur herunter; ausgeführt erst bei Absicht oder Aufruf.</p>
+<li><p>Der Bildschirm der geöffneten URL und der Code der ersten Kontoabfrage laden und starten neben der Sitzungsprüfung. Alle anderen Bildschirm-Chunks lädt das automatische Vorladen nur herunter; ausgeführt werden sie erst bei Absicht oder Aufruf.</p>
 </li>
 </ul>
 <h2 id="architecture--api-vertrag" class="core-heading-2" tabindex="-1">API-Vertrag <a class="docs-anchor" href="#architecture--api-vertrag" aria-label="Link zu API-Vertrag">#</a></h2>
@@ -9970,7 +9974,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <ul>
 <li>Der Worker liest die Datei mit <code>readAnkiPackage</code> (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.</li>
 <li>Beim Commit schreibt er Chunks in Fremdschlüsselreihenfolge selbst in IndexedDB, je Chunk mit Suchtext (ohne DOM) und Outbox in einer Transaktion; der Main Thread führt per versioniertem Protokoll Schreibwarteschlange, Outbox und SHA-1-geprüfte Medien.</li>
-<li>Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen laufen nur Outbox und Medienqueue weiter. <code>interruptedImport</code> (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.</li>
+<li>Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. <code>interruptedImport</code> (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.</li>
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
 <ul>
@@ -10063,8 +10067,12 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 </thead>
 <tbody><tr>
+<td><code>main.tsx</code>, <code>StartGate.tsx</code>, <code>startSession.ts</code>, <code>LoadingScreen.tsx</code>, <code>login.css</code></td>
+<td>Startpaket: Theme, Fehlerseite und Anmeldung; entscheidet anhand einer gespeicherten Sitzung, ob Anmeldung oder App zuerst lädt. <code>App.tsx</code> und <code>loginActions.ts</code> lädt es nur dynamisch nach; <code>postcss.config.ts</code> lässt aus <code>styles.css</code> weg, was es nicht verwendet</td>
+</tr>
+<tr>
 <td><code>App.tsx</code></td>
-<td>App-Shell: Anmelde- und Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge; erzeugt die Befehle je Arbeitsbereich</td>
+<td>App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge; erzeugt die Befehle je Arbeitsbereich</td>
 </tr>
 <tr>
 <td><code>screens/</code>, <code>screens/*Wiring.tsx</code></td>
@@ -10096,8 +10104,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs; ohne Repository und Cloud</td>
 </tr>
 <tr>
-<td><code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code></td>
-<td>Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038)</td>
+<td><code>loginActions.ts</code>, <code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code></td>
+<td>Aktionen der Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038)</td>
 </tr>
 <tr>
 <td><code>useWorkspaceSync.ts</code>, <code>appSyncLifecycle.ts</code></td>
@@ -10317,8 +10325,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>revisionierte Tabellen der Zusammenfassungen und Mindmaps</td>
 </tr>
 <tr>
-<td><code>supabaseClient.ts</code>, <code>supabaseRealtimeStub.ts</code></td>
-<td>Supabase-Client; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet</td>
+<td><code>supabaseClient.ts</code>, <code>supabaseConfig.ts</code>, <code>supabaseRealtimeStub.ts</code></td>
+<td>der eine Supabase-Client von Anmeldung und App, seine Umgebungswerte; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet</td>
 </tr>
 <tr>
 <td><code>aiRouteRequest.ts</code>, <code>ai*Contract.ts</code>, <code>aiCardVariant.ts</code>, <code>aiCardHelp.ts</code>, <code>aiLearningSummary.ts</code>, <code>aiSourceCards.ts</code></td>
@@ -10472,7 +10480,7 @@ Laufzeiten bei jedem Lauf selbst.</p>
 <tr>
 <td>manuell</td>
 <td>GitHub <code>paired-performance.yml</code></td>
-<td><code>tsx scripts/runLocalE2E.ts --gate=paired-performance</code></td>
+<td><code>npm run performance:messlatte</code> und <code>tsx scripts/runLocalE2E.ts --gate=paired-performance</code></td>
 <td>nein, Messung</td>
 </tr>
 </tbody></table>
@@ -10499,7 +10507,10 @@ Modultests laufen wegen datumsabhängiger Fälle täglich erneut.</li>
 <li><code>npm run test:e2e:catalog</code>: Specs aus <code>tests/e2e/support/catalogSpecs.ts</code> über
 <code>playwright.catalog.config.ts</code>, parallel gegen den generierten Katalog oder
 vollständig abgefangene App-Flows, ohne Docker und Supabase, eigener Vite-Server
-auf Port 5195.</li>
+auf Port 5195, in Chromium und WebKit (Safari; einmalig <code>npx playwright install chromium webkit</code>). <code>-- --project=chromium</code> nimmt nur einen; <code>@chromium</code> markiert
+Flows, die Playwrights WebKit technisch nicht ausführen kann. Nur WebKit
+wiederholt in der CI einen roten Test einmal, weil es dort dreimal so langsam
+läuft; das Log nennt ihn dann „flaky“.</li>
 <li><code>npm run test:e2e:affected:local</code>: wählt die Specs aus den Änderungen gegenüber
 der Merge-Basis mit <code>origin/main</code>, auch uncommittet (<code>scripts/affectedE2ESpecs.ts</code>),
 und läuft als PR-Job <code>affected-e2e</code>; lokal dient er der Fehlersuche.
@@ -10703,7 +10714,11 @@ Builds, Entwürfe oder Mockups ersetzen die Sichtprüfung nicht.</p>
 <td>p75 ≤ 2 s, p95 ≤ 5 s, nie startblockierend</td>
 </tr>
 <tr>
-<td>Initiales JavaScript (gzip)</td>
+<td>JavaScript bis zur Anmeldung (gzip)</td>
+<td>Grenze 40 KiB</td>
+</tr>
+<tr>
+<td>Initiales JavaScript mit App-Shell (gzip)</td>
 <td>Ziel ≤ 220 KiB, Grenze 225 KiB</td>
 </tr>
 <tr>
@@ -10725,8 +10740,8 @@ Builds, Entwürfe oder Mockups ersetzen die Sichtprüfung nicht.</p>
 </tbody></table>
 <p>Geprüft werden sie so:</p>
 <ul>
-<li>Der Production-Build erzwingt die Bundle-Grenzen (225 KiB gzip initial, 200 KiB
-je Lazy-Feature) bei jedem <code>gate:push</code>.</li>
+<li>Der Production-Build erzwingt die Bundle-Grenzen (40 KiB gzip bis zur
+Anmeldung, 225 KiB initial, 200 KiB je Lazy-Feature) bei jedem <code>gate:push</code>.</li>
 <li><code>npm run performance:measure:local</code> startet lokales Supabase, baut die
 E2E-Production-App und misst je zehn gedrosselte Läufe (Chromium, etwa 1,6 Mbit/s,
 150 ms RTT, vierfache CPU-Verlangsamung) für wiederkehrenden Browser (auch mit
@@ -10750,7 +10765,20 @@ Aufschlüsselung der Zeitanteile.</li>
 Auf zwei Runnern wechseln sich beide Builds je Runde ab, denn getrennte Läufe
 streuen zwischen Runnern bis 45 %. Die Zusammenfassung des Laufs zeigt je
 Szenario Median und p75 vorher und nachher und die Änderung gegen die Basis
-desselben Runners; „uneinheitlich“ heißt, die Runner widersprechen sich.</li>
+desselben Runners; „uneinheitlich“ heißt, die Runner widersprechen sich.
+<code>-f umfang=startmatrix</code> misst nur die Startmatrix der Messlatte (unten).</li>
+<li><code>npm run performance:messlatte</code> gibt die War/Ist-Tabelle des Umbaus aus: „War“
+ist der Stand vor dem Umbau oder <code>--war=&lt;Commit&gt;</code>, „Ist“ der Arbeitsstand samt
+offener Änderungen. <code>--teile=start,daten,touch</code> wählt die Teile, <code>--netze</code>,
+<code>--arten</code> und <code>--runs</code> grenzen die Starts ein; <code>touch</code> liest den Katalog aus dem letzten
+<code>docs:build</code>. Die Startmatrix braucht kein
+Supabase: Beide Builds laufen im Wechsel über HTTP/2 und Brotli gegen
+aufgezeichnete Cloud-Antworten (<code>tests/performance/start-cloud.json.gz</code>), mit
+vierfach verlangsamter CPU auf WLAN (50 Mbit/s, 30 ms), 4G (9 Mbit/s, 170 ms)
+und schwachem Netz (1,6 Mbit/s, 150 ms). Der Verbindungsaufbau (DNS, TLS) ist
+nicht enthalten. Ändert sich der Vertrag der Startabfragen, zeichnet
+<code>--aufzeichnen</code> sie gegen das laufende lokale Supabase neu auf. Lokal streut
+derselbe Build um 10 bis 25 %; Entscheidungen darunter trifft der Workflow.</li>
 <li>Ein rotes Gate bleibt rot; ein fehlendes oder nur technisch erzeugtes Artefakt
 ist kein Freigabenachweis. Feld-p75/p95 und die vollständige 100k-Browserjourney
 misst der Lauf nicht.</li>
@@ -10974,7 +11002,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td><code>tests/e2e/note-presentation.spec.ts</code></td>
 <td><code>integration</code></td>
 <td>Katalog-Kartenbausteine: Eintippen, Auswahlmodi, Hinweise, Script-CSP, Formelschriften, Medien, Sprachausgabe, Textauswahl ohne Einblendung.</td>
-<td>Chromium, generierte Doku</td>
+<td>Chromium, WebKit, generierte Doku</td>
 </tr>
 <tr>
 <td>Kartenlebenszyklus, Batch-Erstellung, Stapel-IA und URL-Kontext</td>
@@ -11249,6 +11277,20 @@ zulässig:</p>
 <li><code>auth.users</code>, <code>storage.objects</code> und alle fachlichen Tabellen müssen leer sein; Schema-Verify, Typdrift, RLS und Hosted-Smoke erneut. Bestehende Personen registrieren sich neu.</li>
 <li>Ein App-Rollback stellt gelöschte Daten nicht wieder her. Nach dem ersten extern genutzten Release entfällt dieser Ablauf zugunsten eines vorwärtskompatiblen Migrations- und Restorevertrags.</li>
 </ol>
+<h3 id="operations--sicherung-und-rückspielprobe" class="core-heading-3" tabindex="-1">Sicherung und Rückspielprobe <a class="docs-anchor" href="#operations--sicherung-und-rückspielprobe" aria-label="Link zu Sicherung und Rückspielprobe">#</a></h3>
+<p>Der kostenlose Supabase-Tarif sichert nichts automatisch. Vor jeder Migration
+mit Datenumbau und sonst mindestens monatlich:</p>
+<ol>
+<li><code>npm run backup:production -- --projekt=&lt;Projekt-Ref&gt;</code> (angemeldete Supabase
+CLI, laufendes Docker) liest nur: Datenbank samt Auth-Konten und alle Medien
+landen unter <code>CoRe-Sicherungen</code> im Benutzerordner, bereits geladene Medien
+werden nicht erneut übertragen. Der Ordner enthält echte Lerndaten und
+Passwort-Hashes; er gehört nie ins Repository oder in einen Cloud-Ordner.</li>
+<li><code>npm run backup:production -- --probe=&lt;Ordner der Sicherung&gt;</code> spielt sie in
+einen eigenen lokalen Stack ein, vergleicht Zeilenzahl je Tabelle, Inhalt
+jedes Mediums und Medienverweise und entfernt den Stack wieder.</li>
+</ol>
+<p>Das Schema kommt aus <code>supabase/migrations/</code> desselben Commits.</p>
 <h3 id="operations--db-restore-probe-im-testprojekt" class="core-heading-3" tabindex="-1">DB-Restore-Probe im Testprojekt <a class="docs-anchor" href="#operations--db-restore-probe-im-testprojekt" aria-label="Link zu DB-Restore-Probe im Testprojekt">#</a></h3>
 <ol>
 <li>Ein ausschließlich dafür bestimmtes Testprojekt und einen Zeitpunkt vor einer markierten Testmutation verwenden.</li>
@@ -11595,6 +11637,11 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <td><code>20261222083451_variantenschwelle_sieben_tage</code> (Variantenschwelle 21 → 7 Tage) per <code>supabase db push --linked</code> nach dem Merge von PR #247 (<code>fbc235ae</code>) und erfolgreichem Production-Deployment; 342 aktive Stapel und 3 Kontovorgaben umgestellt, kein aktiver Stapel und kein Konto mehr auf 21, alle 342 Stapel mit neuer Sync-Marke. 39 gelöschte Stapel unverändert.</td>
 </tr>
 <tr>
+<td>2026-12-22</td>
+<td>Sicherung, Rückspielprobe</td>
+<td><code>npm run backup:production</code> las Datenbank (53.444 Zeilen, 53 Tabellen) und 3.649 Medien aus beiden Speichern (899 MB) in 6 Minuten auf den Rechner. Rückspielung in einen eigenen lokalen Stack in 2,5 Minuten: Konten und 18 Fachtabellen mit gleicher Zeilenzahl, alle Medien mit gleichem Inhalt, kein Medienverweis ohne Datei; Stack danach entfernt. Production nur gelesen.</td>
+</tr>
+<tr>
 <td>2026-12-15</td>
 <td>Migration, Release</td>
 <td><code>20261210100158_lernstand_typisiert</code>, <code>20261210190000_katalog_normalisiert</code>, <code>20261213120000_ids_als_uuid</code> und <code>20261213180000_sync_in_mengen</code> per <code>supabase db push --linked --include-all</code> (13:58–13:59), unmittelbar danach PR #233 gemergt (<code>0dd53664</code>), Production-Deployment <code>dpl_EzPgRsDFHKsyr8G5pJGNbnf2zB85</code> erfolgreich. Vorher Probe am Production-Dump in getrenntem lokalem Stack: Zeilen, Lernstand, Bewertungen und Statistik unverändert, Sperrdauer rund 10 s; Backup-Dump lokal. Danach <code>verify_schema_v1.sql</code> grün, 20 Funktionen ohne <code>security definer</code> und ohne <code>anon</code>, alle Zählungen gleich (11.670 Karten, 9.874 Notizen, 6.634 Bewertungen), IDs als UUID. Anmeldung, Abgleich ab Cursor 0 und Hochladen einer Bewertung mit eigenem Konto geprüft. Hosted-Smoke nicht ausgeführt.</td>
@@ -11800,7 +11847,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <td>Erstes Production-Release <code>e600ac4</code>: kanonisch <code>dpl_CCF8hGMt236krS8CdPW5W9G1yWM9</code>, Preview <code>dpl_ADcYAJBLJWcZ9mu2cMJPeMAyCMGG</code>, vorher <code>dpl_3HhXHhqRiL6dSqpRALwDc6dXuBYP</code>. Preview-, staged- und Production-Smoke bestanden, kein 5xx; Redirect-Allowlist bestätigt.</td>
 </tr>
 </tbody></table>
-<p>Noch nie nachgewiesen: DB-Restore-Probe, Storage-Restore-Probe, realer Alarmempfang.</p>
+<p>Noch nie nachgewiesen: Restore-Proben in einem gehosteten Testprojekt samt Login und Kern-RLS, realer Alarmempfang.</p>
 </article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {

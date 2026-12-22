@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { FEATURE_PART_MAX_BYTES, PREACT_COMPAT_ALIASES, featureChunkMap, manualChunkForModule, resolveReleaseInfo, sessionClientPreloadTags, startChunkFiles } from "../vite.config.ts";
+import { FEATURE_PART_MAX_BYTES, PREACT_COMPAT_ALIASES, featureChunkMap, manualChunkForModule, resolveReleaseInfo, startFileTags, startFiles } from "../vite.config.ts";
 import { normalizeAppRuntimeInfo } from "./appRuntime.ts";
 
 test("release info exposes only the package version", () => {
@@ -55,27 +55,48 @@ test("build chunking isolates Preact and Supabase without inventing broad vendor
   assert.equal(manualChunkForModule("C:\\repo\\src\\App.tsx"), undefined);
 });
 
-test("the entry preloads the Supabase client chunk for the session check", () => {
-  const bundle = {
-    "assets/index.js": { type: "chunk", fileName: "assets/index.js", facadeModuleId: "/app/src/main.tsx", imports: [] },
-    "assets/supabaseClient.js": { type: "chunk", fileName: "assets/supabaseClient.js", facadeModuleId: "/app/src/supabaseClient.ts", imports: ["assets/supabase-vendor.js", "assets/index.js"] },
+const startBundle = {
+  "assets/index.js": { type: "chunk", fileName: "assets/index.js", isEntry: true, moduleIds: ["/app/src/main.tsx"], imports: ["assets/react-vendor.js"], viteMetadata: { importedCss: new Set(["assets/index.css"]) } },
+  "assets/react-vendor.js": { type: "chunk", fileName: "assets/react-vendor.js" },
+  "assets/App.js": { type: "chunk", fileName: "assets/App.js", moduleIds: ["/app/src/deckCommands.ts", "C:\\app\\src\\App.tsx"], imports: ["assets/index.js", "assets/supabaseClient.js"], viteMetadata: { importedCss: new Set(["assets/App.css"]) } },
+  "assets/loginActions.js": { type: "chunk", fileName: "assets/loginActions.js", moduleIds: ["/app/src/loginActions.ts"], imports: ["assets/supabaseClient.js"] },
+  "assets/supabaseClient.js": { type: "chunk", fileName: "assets/supabaseClient.js", imports: ["assets/supabase-vendor.js"] },
+  "assets/supabase-vendor.js": { type: "chunk", fileName: "assets/supabase-vendor.js" },
+  "assets/DecksScreen.js": { type: "chunk", fileName: "assets/DecksScreen.js", imports: ["assets/App.js"] },
+  "assets/index.css": { type: "asset", fileName: "assets/index.css" },
+};
+
+test("the start splits into the login package and the app on top of it, without lazy screens", () => {
+  const { login, app, appCss } = startFiles(startBundle);
+  assert.deepEqual(login, ["assets/index.js", "assets/react-vendor.js"]);
+  assert.deepEqual(app.sort(), ["assets/App.js", "assets/loginActions.js", "assets/supabase-vendor.js", "assets/supabaseClient.js"]);
+  assert.deepEqual(appCss, ["assets/App.css"]);
+});
+
+test("the HTML lists the app's files where the service worker finds them, and requests them only with a session", () => {
+  const html = startFileTags(startBundle, "/", " https://project.supabase.co/ \n");
+  const requested = (storage: object, location: object) => {
+    const appended: unknown[] = [];
+    const document = { head: { append: (content: unknown) => appended.push(content) }, getElementById: () => ({ content: "files" }) };
+    new Function("localStorage", "location", "document", /<script>(.*)<\/script>/.exec(html)![1])(storage, location, document);
+    return appended;
   };
-  assert.deepEqual(
-    sessionClientPreloadTags(bundle, '<script type="module" src="/assets/index.js"></script>').map((tag) => tag.attrs?.href),
-    ["/assets/supabase-vendor.js", "/assets/supabaseClient.js"],
-  );
-  assert.deepEqual(sessionClientPreloadTags({}, ""), []);
-  assert.deepEqual(sessionClientPreloadTags(bundle, "", "/", " https://project.supabase.co/ \n")[0]?.attrs, { rel: "preconnect", crossorigin: true, href: "https://project.supabase.co" });
-  assert.equal(sessionClientPreloadTags(bundle, "", "/", "kein-url").some((tag) => tag.attrs?.rel === "preconnect"), false);
+  assert.match(html, /<link rel="preconnect" crossorigin href="https:\/\/project\.supabase\.co">/);
+  assert.deepEqual([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1]).sort(), ["/assets/App.css", "/assets/App.js", "/assets/loginActions.js", "/assets/supabase-vendor.js", "/assets/supabaseClient.js"]);
+  assert.deepEqual(requested({ "core.theme.v1": "dark" }, { search: "", hash: "" }), []);
+  assert.deepEqual(requested({ "sb-project-auth-token": "{}" }, { search: "", hash: "" }), ["files"]);
+  assert.deepEqual(requested({}, { search: "", hash: "#access_token=abc" }), ["files"]);
+  assert.doesNotMatch(startFileTags(startBundle, "/", "kein-url"), /preconnect/);
 });
 
 test("die Chunkliste nennt je Bildschirm seine Dateien außerhalb des Startgraphen und seine kleinen Unterbereiche", () => {
   const chunk = (fileName: string, extra: Record<string, unknown> = {}) => ({ type: "chunk", fileName, code: "x", ...extra });
   const bundle = {
-    "index.js": chunk("index.js", { isEntry: true, imports: ["vendor.js"], dynamicImports: ["Decks.js", "Learn.js"] }),
+    "index.js": chunk("index.js", { isEntry: true, imports: ["vendor.js"], dynamicImports: ["App.js"] }),
+    "App.js": chunk("App.js", { moduleIds: ["/app/src/App.tsx"], imports: ["index.js"], dynamicImports: ["Decks.js", "Learn.js"] }),
     "vendor.js": chunk("vendor.js"),
-    // Importing the entry must not make the entry's other screens parts of this one.
-    "Decks.js": chunk("Decks.js", { name: "DecksScreen", imports: ["index.js", "shared.js"], dynamicImports: ["Summary.js", "Pdf.js"] }),
+    // Importing the app must not make the app's other screens parts of this one.
+    "Decks.js": chunk("Decks.js", { name: "DecksScreen", imports: ["App.js", "shared.js"], dynamicImports: ["Summary.js", "Pdf.js"] }),
     "Learn.js": chunk("Learn.js", { name: "LearnScreen", imports: ["shared.js"] }),
     "shared.js": chunk("shared.js"),
     "Summary.js": chunk("Summary.js", { imports: ["shared.js", "editor.js"] }),
@@ -87,16 +108,4 @@ test("die Chunkliste nennt je Bildschirm seine Dateien außerhalb des Startgraph
     DecksScreen: { files: ["Decks.js", "shared.js"], parts: ["Summary.js", "editor.js"] },
     LearnScreen: { files: ["Learn.js", "shared.js"], parts: [] },
   });
-});
-
-test("eager compilation covers the entry graph and the session client, not lazy screens", () => {
-  const bundle = {
-    "assets/index.js": { type: "chunk", fileName: "assets/index.js", isEntry: true, imports: ["assets/react-vendor.js"] },
-    "assets/react-vendor.js": { type: "chunk", fileName: "assets/react-vendor.js", imports: [] },
-    "assets/supabaseClient.js": { type: "chunk", fileName: "assets/supabaseClient.js", facadeModuleId: "C:\\app\\src\\supabaseClient.ts", imports: ["assets/supabase-vendor.js"] },
-    "assets/supabase-vendor.js": { type: "chunk", fileName: "assets/supabase-vendor.js", imports: [] },
-    "assets/DecksScreen.js": { type: "chunk", fileName: "assets/DecksScreen.js", imports: ["assets/react-vendor.js"] },
-    "assets/index.css": { type: "asset", fileName: "assets/index.css" },
-  };
-  assert.deepEqual([...startChunkFiles(bundle)].sort(), ["assets/index.js", "assets/react-vendor.js", "assets/supabase-vendor.js", "assets/supabaseClient.js"]);
 });

@@ -37,14 +37,9 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
     reset(false);
   }, [accountId, reset]);
 
-  // A new workspace of the same account carries on the cloud confirmations its predecessor still waited for.
-  const previousCommands = React.useRef<ImportCommands | null>(null);
-  React.useEffect(() => {
-    if (!commands) return undefined;
-    if (previousCommands.current && previousCommands.current !== commands) commands.continuePendingFrom(previousCommands.current);
-    previousCommands.current = commands;
-    return commands.followSyncStatus();
-  }, [commands]);
+  React.useEffect(() => () => disposeApkgImportPreview(sessionRef.current), []);
+
+  React.useEffect(() => commands?.followSyncStatus(), [commands]);
 
   React.useEffect(() => {
     if (!commands) return undefined;
@@ -83,9 +78,5 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
     reset,
     isCurrent,
     hasVisibleSession: () => hasVisibleApkgImportSession(sessionRef.current),
-    discard() {
-      disposeApkgImportPreview(sessionRef.current);
-      reset(false);
-    },
   };
 }

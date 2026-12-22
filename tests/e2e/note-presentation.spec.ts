@@ -103,7 +103,7 @@ test("Kartenbausteine: KaTeX lädt eingebettete Schriften, Diagnosen erst auf ih
   await expect(occlusion.frameLocator('iframe[title="Aufgedeckte Karte"]').locator("polygon.mask-outline")).toHaveCount(1);
 });
 
-test("Kartenbausteine: Audio und MP4 spielen im scriptfreien Frame, Vorlesen bleibt im Host", async ({ page }) => {
+test("Kartenbausteine: Audio und MP4 spielen im scriptfreien Frame, Vorlesen bleibt im Host", { tag: "@chromium" }, async ({ page }) => {
   const frame = page.locator('[data-note-demo="rich-media"]').frameLocator('iframe[title="Frage"]');
   for (const kind of ["audio", "video"]) {
     const media = frame.locator(kind);

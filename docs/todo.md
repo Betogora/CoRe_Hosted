@@ -6,9 +6,9 @@ Unter „Jetzt“ geht der Umbau vor; der KI-Hillclimb kann parallel laufen.
 
 ### Umbau: Web-App und Apps
 
-Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Bis zum Release gibt es nur Testkonten; Umstellungen dürfen lokale und Cloud-Daten neu aufsetzen.
+Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Umstellungen sind harte Schnitte ohne Altpfade in der App; die Daten der bestehenden Konten ziehen einmalig mit um (R5a).
 
-**Ablauf je Paket (R0, R1a und so weiter):** umsetzen, War/Ist-Werte der Messlatte ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt, Etappe 1 in zwei Teilen (vor und nach M1). R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
+**Ablauf je Paket:** umsetzen, War/Ist-Werte der [Messlatte](test-portfolio.md#performance-gates) ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt, Etappe 1 in zwei Teilen (vor und nach M1). R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
 
 | Messwert | War (Labor, Dezember 2026) | Ziel |
 | --- | --- | --- |
@@ -18,26 +18,23 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 | Erste Synchronisation, 50.000 Karten | 15,8 s | ≤ 8 s |
 | Aktion auf 1.000 Karten | 2–4 s | ≤ 1 s |
 | Offene Konflikte im Konto aus Meldung ae13c370 | 537 | 0 |
-| Ansichten mit Touchzielen unter 44 px (390 px, 20 geprüft) | 9 | 0 |
+| Ansichten mit Touchzielen unter 44 px (390 px, 23 geprüft) | 10 | 0 |
 
 #### Etappe 1: Fundament und Start
 
-- [ ] **R0 – Messen und absichern:** Ein Befehl erzeugt die War/Ist-Tabelle. Netzprofile festlegen: WLAN 50 Mbit/s und 30 ms, 4G 9 Mbit/s und 170 ms, schwaches Netz wie im bestehenden Gate (1,6 Mbit/s, 150 ms), jeweils mit gedrosselter CPU, dazu offline. Je Profil Zeit, geladene Bytes, Zahl der nacheinander nötigen Anfragen und ungenutzt geladene Bytes erfassen. WebKit in die Browsertests aufnehmen. Datenbank und Medien der Production per Skript auf den Rechner sichern, weil der kostenlose Supabase-Tarif keine automatischen Sicherungen enthält, und in das lokale Supabase zurückspielen ([Restore-Proben](operations.md#6-datenbank-rls-und-restore)). Sicherungen enthalten echte Lerndaten und liegen nie im Repository.
-- [ ] **R1a – Gestaffelter Start:** Die Anmeldung lädt ohne Lern-App, Datenbank und deren Stile. Die App lädt parallel im Hintergrund, während jemand das Passwort eintippt; Angemeldete überspringen die Anmeldung. Kein Schritt darf erst nach einem anderen entdeckt werden: PR #213 halbierte das Startpaket und machte Starts ohne Service Worker 32 % langsamer. Nachweis: Zielgröße erreicht, kein Startfall langsamer.
-- [ ] **R1b – Start-Hillclimb:** Je Runde ein Hebel, gemessen auf allen Netzprofilen für neues Gerät, wiederkehrend, nach einem Release und offline. Hauptwert ist die gewichtete Zeit bis zur bedienbaren App (4G 40 %, WLAN 30 %, schwaches Netz 30 %). Übernommen wird ab 3 % Gewinn, wenn kein Startfall über die Messstreuung hinaus langsamer wird und die Gesamtmenge nicht steigt. Ende nach drei Runden ohne Gewinn, spätestens nach zehn. Schnelle Läufe sortieren vor, `paired-performance.yml` bestätigt nur den Endstand.
-      Hebel: Zuschnitt der Pakete (wenige parallele statt vieler kleiner), Vorladehinweise und früher Verbindungsaufbau zu Supabase, erste Datenanfrage parallel zum Code, Anmeldestile getrennt vom Rest, kleinerer Supabase-Client bis zur Anmeldung, „Heute“ sofort aus einem kleinen gespeicherten Stand, stabile Pakete, damit ein Release nur Geändertes neu lädt, Vorladen nach Verbindung und Datensparmodus.
-- [ ] **M1 – Freigabe für R2:** R0 bis R1b sind gemergt, PR #247 (Varianten) ist gemergt oder bewusst verworfen, und kein weiterer Branch mit offener Arbeit ist betroffen, denn R2 verschiebt fast alle Dateien. Fehlt #247 noch, geht R3 vor.
+- [ ] **M1 – Freigabe für R2:** Der erste Teil von Etappe 1 (Messlatte und gestaffelter Start) ist gemergt, und kein weiterer Branch mit offener Arbeit ist betroffen, denn R2 verschiebt fast alle Dateien.
 - [ ] **R2 – Monorepo:** Web-App, Server und gemeinsame Pakete trennen; Lernregeln und Datenzugriff laufen ohne Browser, der Importkreis um `coreModel` entfällt. Der App-Ordner entsteht erst in R9. Nachweis: unverändertes Verhalten, alle Prüfungen grün, Messlatte unverändert.
 
 #### Etappe 2: Datenumbau
 
 - [ ] **R3 – SQLite-Beweis:** Wegwerf-Prototyp mit 50.000 Karten in Chrome, WebKit, zwei Tabs und auf Android, gemessen gegen IndexedDB: Download und Start je Netzprofil, erster Abgleich, Suche, Massenaktion. Wiederkehrende laden SQLite nicht erneut, neue Geräte erst nach der Anmeldung oder im Hintergrund. *Entscheidungspunkt:* Fällt das Web durch, erhält nur die App SQLite, und das Web prüft Katalog-Segmente ohne Kartenzeilen (im Spike Erstabgleich ×31, ADR-034).
-- [ ] **R4 – Neue Datenschicht:** Karten, Suche, Zähler und Warteschlange laufen auf SQLite; alte Ablage und Umstiegspfade entfallen. Mehrere Tabs teilen sich eine Datenbank, statt dass der zuletzt schreibende gewinnt. Weniger Katalogindizes allein bringen Massenaktionen nicht unter 1 s. Nachweis: Keine ungesendete Änderung geht bei Absturz, vollem Speicher oder Tabwechsel verloren.
+- [ ] **R4 – Neue Datenschicht:** Karten, Suche, Zähler und Warteschlange laufen auf SQLite; alte Ablage und Umstiegspfade entfallen. Geräte synchronisieren vor dem Wechsel und laden danach neu. Mehrere Tabs teilen sich eine Datenbank, statt dass der zuletzt schreibende gewinnt. Weniger Katalogindizes allein bringen Massenaktionen nicht unter 1 s. Nachweis: Keine ungesendete Änderung geht bei Absturz, vollem Speicher oder Tabwechsel verloren.
 - [ ] **R5a – Server und Sync:** Komprimierte erste Synchronisation in großen Portionen, eine statt doppelter Suchlogik, ein sauberes Anfangsschema statt 21 Migrationen, versionierte Schnittstelle, die zu alte Apps verständlich abweist.
       **Konflikte:** Verschiedene Felder und Tags werden zusammengeführt. Bei Flaggen, Stapelplatz und Einstellungen gilt die letzte Änderung. Eine bearbeitete Karte bleibt, auch wenn ein anderes Gerät sie löscht. Gefragt wird nur, wenn derselbe Text zweimal geändert wurde. Der Lernstand bleibt auch erhalten, wenn eine Bewertung vom anderen Gerät beim Speichern erst im Katalog steht oder nach einem Löschen vor dem Rückgängig kam.
       **Löschkonflikte nach Importen (Meldung ae13c370):** Das Gerät will Inhalte neu anlegen, die in der Cloud schon als gelöscht stehen. Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach verlorener Serverantwort. Ob die neuen IDs seit dem 2026-12-15 den Fall schon beheben, ist ungeprüft; ein erneuter Import hilft nicht.
-      Nachweis: Zwei-Geräte-Test je Regel ohne verbleibende Konflikte; Konten, Bewertungen und Medien vor und nach der Umstellung gezählt gleich.
-- [ ] **R5b – Daten-Hillclimb:** Nach den Regeln aus R1b, Hauptwert ist die Zeit bis zur ersten lernbaren Karte und bis zum vollständigen Bestand; der Start wird mit SQLite erneut gemessen. Hebel: heute Fälliges zuerst, dann der Rest; Portionsgröße, Kompression und Zahl paralleler Anfragen; Indizes erst nach dem Befüllen; SQLite ohne ungenutzte Teile; Suchindex im Hintergrund.
+      **Umzug der bestehenden Konten:** Alle Geräte synchronisieren, Production sichern, Daten mit einem einmaligen Skript außerhalb des Repositorys ins neue Schema übertragen, Geräte laden neu. Anmeldungen und Mediendateien bleiben, wo sie sind. Zuerst an einer lokalen Kopie proben. Offene Konflikte werden dabei nach den neuen Regeln aufgelöst.
+      Nachweis: Zwei-Geräte-Test je Regel ohne verbleibende Konflikte; je Konto Karten, Bewertungen, Lernstände und Medien vor und nach dem Umzug gezählt gleich.
+- [ ] **R5b – Daten-Hillclimb:** Je Runde ein Hebel, gemessen auf allen Netzprofilen (4G 40 %, WLAN 30 %, schwaches Netz 30 %). Hauptwert ist die Zeit bis zur ersten lernbaren Karte und bis zum vollständigen Bestand. Übernommen wird ab 3 % Gewinn, wenn kein Startfall über die Messstreuung hinaus langsamer wird und die Gesamtmenge nicht steigt; Ende nach drei Runden ohne Gewinn, spätestens nach zehn. Der Start wird mit SQLite erneut gemessen. Hebel: heute Fälliges zuerst, dann der Rest; Portionsgröße, Kompression und Zahl paralleler Anfragen; Indizes erst nach dem Befüllen; SQLite ohne ungenutzte Teile; Suchindex im Hintergrund.
       Ausgangslage: Login bis vollständiger Katalog 15,8 s lokal, 23,3 s mit 50 Mbit/s und 40 ms. Gegen den echten Server messen und prüfen, ob das Produktions-Gateway komprimiert (85 MB JSON).
       **Lernstart direkt nach einem Import (Meldung 25e18651):** sofort sichtbarer Ladezustand, Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache: `prepareStudyWindow` wartet bei unvollständigem Katalog auf Katalogseiten aus der Cloud, und `prepareDeckStart` zeigt dabei nichts an. Den Lernstart in `fieldTimings.ts` als Messwert aufnehmen (Ergänzung zu ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei unvollständigem Katalog.
 
@@ -118,9 +115,10 @@ Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code,
 
 ### Anmeldung und Kontoverwaltung
 
-- [ ] **Magic Link:** Gebaut, standardmäßig per Flag aus. Braucht einen eigenen
-      SMTP-Server in Supabase, freigegebene Redirect-Adressen (Produktion,
-      Preview), eine deutsche Mailvorlage und zusätzlich einen 6-stelligen
+- [ ] **Eigener Mailversand:** Bestätigungs- und Passwortmails kommen heute vom eingebauten Supabase-Versand (`noreply@mail.app.supabase.io`, englisch, 2 Mails je Stunde, nicht für den Betrieb gedacht). Vor den ersten fremden Nutzern, spätestens vor R11: eigene Domain, Mailanbieter mit kostenlosem Kontingent als SMTP in Supabase eintragen, deutsche Vorlagen, dann die [Auth-Abnahme](operations.md#5-auth-abnahme) einschließlich „Passwort vergessen“. Am Code ändert sich nichts.
+- [ ] **Magic Link:** Gebaut, standardmäßig per Flag aus. Braucht den
+      eigenen Mailversand, freigegebene Redirect-Adressen (Produktion,
+      Preview) und zusätzlich einen 6-stelligen
       Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
       Browser landet.
 
@@ -295,7 +293,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 ### Plattform
 
 - Serverseitiger APKG-Import, falls der Import auf dem Gerät (R10) scheitert.
-- Eigene Domain. Beim Wechsel melden sich alle neu an und laden neu; der Verlust lokaler Browserdaten ist akzeptiert, vorher synchronisieren.
+- Eigene Domain, spätestens mit dem eigenen Mailversand. Beim Wechsel melden sich alle neu an und laden neu; der Verlust lokaler Browserdaten ist akzeptiert, vorher synchronisieren.
+- Abstürze der Apps still protokollieren, ohne Knopf oder Meldung für Nutzer: Fehlertext, Version und Gerätetyp, nie Karteninhalte. Braucht eine Ergänzung zu ADR-050 und einen Satz in der Datenschutzerklärung.
 - AMBOSS-Tooltips und das Nachschlagen markierten Texts nur über eine offizielle
   Kooperation oder API; Links im Karteninhalt bleiben.
 - Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit

@@ -46,6 +46,7 @@ export function useCardVariantBatch({ cards, store, generate, clock, onToast }: 
   const [view, setView] = React.useState<CardVariantBatchView | null>(null);
   const controllerRef = React.useRef<AbortController | null>(null);
   const countRef = React.useRef(0);
+  React.useEffect(() => () => controllerRef.current?.abort(), []);
   const generateVariant = useStableCallback(generate);
   const notify = useStableCallback(onToast);
   /** The deck itself always counts; subdecks only with CoRe on. */

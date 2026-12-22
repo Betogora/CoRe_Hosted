@@ -59,20 +59,20 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
-      - name: Chromium aus dem Cache holen
+      - name: Browser aus dem Cache holen
         uses: actions/cache@v5
         with:
           path: |
             ~/.cache/ms-playwright
             ~/.cache/chromium-debs
-          key: chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: chromium-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       # Cached .deb files spare the Ubuntu mirror, whose downloads stalled for up to 12 minutes.
-      - name: Chromium installieren
+      - name: Browser installieren
         run: |
           mkdir -p ~/.cache/chromium-debs
           sudo find ~/.cache/chromium-debs -name '*.deb' -exec cp -t /var/cache/apt/archives {} +
-          npx playwright install --with-deps --only-shell chromium
+          npx playwright install --with-deps --only-shell chromium webkit
           find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/chromium-debs {} +
 
       - name: Katalogflows ohne Supabase ausführen

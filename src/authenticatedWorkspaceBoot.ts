@@ -6,16 +6,17 @@ import { markReplicaStartupGate, markSessionChecked, markStartupPhaseReady, mark
 import { createIndexedDbCoreRepository, type IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
 import { createBrowserSyncDevice } from "./syncDevice.ts";
-import type { createSupabaseBrowserClient } from "./supabaseClient.ts";
+import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
 import { profileForBootstrap } from "./profileIntegrity.ts";
 
-type SupabaseBrowserClient = NonNullable<ReturnType<typeof createSupabaseBrowserClient>>;
+type SupabaseBrowserClient = ReturnType<typeof getSupabaseBrowserClient>;
 interface AuthenticatedWorkspaceSessionLifecycleOptions {
-  supabase: SupabaseBrowserClient | null;
-  onUnavailable: () => void;
+  supabase: SupabaseBrowserClient;
+  /** The server has just issued the stored session. */
+  confirmed?: boolean;
   onSignedOut: () => void;
   onRedirectError: (message: string) => void;
-  onPasswordRecovery: (user: User) => void;
+  onPasswordRecovery: () => void;
   onBoot: (user: User) => Promise<void>;
   /** The server rejected the persisted session the workspace already started with; the start must be discarded. */
   onSessionRejected: (error: unknown) => void;
@@ -289,7 +290,7 @@ export function firstSyncChanged(
 
 export function startAuthenticatedWorkspaceSessionLifecycle({
   supabase,
-  onUnavailable,
+  confirmed: confirmedSession = false,
   onSignedOut,
   onRedirectError,
   onPasswordRecovery,
@@ -297,12 +298,6 @@ export function startAuthenticatedWorkspaceSessionLifecycle({
   onSessionRejected,
   onFailure,
 }: AuthenticatedWorkspaceSessionLifecycleOptions): () => void {
-  if (!supabase) {
-    markSessionChecked();
-    onUnavailable();
-    return () => {};
-  }
-
   let active = true;
   let booted = false;
   const loadSession = async () => {
@@ -326,6 +321,10 @@ export function startAuthenticatedWorkspaceSessionLifecycle({
         markSessionChecked();
         booted = true;
         const boot = onBoot(persisted);
+        if (confirmedSession) {
+          await boot;
+          return;
+        }
         boot.catch(() => undefined);
         let confirmed: User | null;
         try {
@@ -351,7 +350,7 @@ export function startAuthenticatedWorkspaceSessionLifecycle({
         return;
       }
       if (redirectOutcome.kind === "recovery") {
-        onPasswordRecovery(user);
+        onPasswordRecovery();
         return;
       }
       booted = true;
@@ -366,7 +365,7 @@ export function startAuthenticatedWorkspaceSessionLifecycle({
     if (!active) return;
     // A start from storage is confirmed only once the network returns; auth-js removes a rejected session then.
     if (event === "SIGNED_OUT" && booted) onSessionRejected(null);
-    if (event === "PASSWORD_RECOVERY" && session?.user) onPasswordRecovery(session.user);
+    if (event === "PASSWORD_RECOVERY" && session?.user) onPasswordRecovery();
   });
 
   return () => {
