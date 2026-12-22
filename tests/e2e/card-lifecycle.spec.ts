@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { fileURLToPath } from "node:url";
 import type { Deck } from "../../src/coreTypes.ts";
 import { readActiveAccountState, resetToFreshLocalState } from "./support/appState.ts";
-import { loadE2EEnvironment } from "./support/e2eEnvironment.ts";
+import { e2eAuthStatePath, loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 import { openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";
 
@@ -21,7 +21,7 @@ function fieldHtml(card: any, fieldName: string): string | undefined {
   return card?.note?.content.fields.find((field: { name: string }) => field.name === fieldName)?.html;
 }
 
-async function waitForCloudCard(cardId: string, predicate: (card: { content: any; variants: any[] }) => boolean) {
+async function waitForCloudCard(cardId: string, predicate: (card: { content: any; variants: any[]; reps: number }) => boolean) {
   const environment = loadE2EEnvironment();
   const client = createClient(environment.supabaseUrl, environment.publishableKey, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
@@ -31,7 +31,7 @@ async function waitForCloudCard(cardId: string, predicate: (card: { content: any
 
   try {
     await expect.poll(async () => {
-      const { data: card, error: cardError } = await client.from("cards").select("note_id").eq("user_id", data.user.id).eq("id", cardId).is("deleted_at", null).maybeSingle();
+      const { data: card, error: cardError } = await client.from("cards").select("note_id, reps").eq("user_id", data.user.id).eq("id", cardId).is("deleted_at", null).maybeSingle();
       if (cardError) throw cardError;
       if (!card) return false;
       const [{ data: note, error: noteError }, { data: variants, error: variantError }] = await Promise.all([
@@ -39,7 +39,7 @@ async function waitForCloudCard(cardId: string, predicate: (card: { content: any
         client.from("card_variants").select("front, back, meta").eq("user_id", data.user.id).eq("card_id", cardId).is("deleted_at", null),
       ]);
       if (noteError || variantError) throw noteError ?? variantError;
-      return Boolean(note && predicate({ content: note.content, variants: variants ?? [] }));
+      return Boolean(note && predicate({ content: note.content, variants: variants ?? [], reps: card.reps }));
     }, { timeout: 30_000 }).toBe(true);
   } finally {
     await client.auth.signOut({ scope: "local" }).catch(() => undefined);
@@ -161,6 +161,44 @@ test("[Vertrag: typgerechter Basic-Lebenszyklus] @beta-core Basic erstellen, bea
   await ratingButtons.nth(0).hover();
   await expect(page.getByRole("tooltip")).toHaveText("Taste 1");
   await page.keyboard.press("3");
+});
+
+test("[Vertrag: Bearbeiten und Lernen in zwei Tabs] @beta-core Speichern behält die Bewertung des anderen Tabs, auch auf einem weiteren Gerät", async ({ page, browser }) => {
+  await openManualCreation(page, "Zwei Tabs", "basic");
+  await page.getByRole("textbox", { name: "Vorderseite" }).fill("Frage alt");
+  await page.getByRole("textbox", { name: "Rückseite" }).fill("Antwort");
+  const deck = await finishManualCreation(page, "Zwei Tabs");
+  const cardId = deck.cards[0].id;
+  await openCreatedCardEditor(page, deck);
+  await page.getByRole("textbox", { name: "Feld Vorderseite", exact: true }).fill("Frage neu");
+  const storedCard = async (tab: Page) => (await readActiveAccountState(tab)).decks.find((candidate: { id: string }) => candidate.id === deck.id)?.cards.find((card: { id: string }) => card.id === cardId);
+
+  const learning = await page.context().newPage();
+  await learning.goto(`/lernen?deck=${encodeURIComponent(deck.id)}`);
+  await learning.getByTestId(`learn-deck-row-${deck.id}`).getByRole("button", { name: /lernen$/ }).click();
+  await learning.getByRole("button", { name: "Antwort anzeigen" }).click();
+  await learning.getByRole("button", { name: /Bewertung Leicht/ }).click();
+  await expect.poll(async () => (await storedCard(learning))?.study.reps).toBe(1);
+  const answered = comparableStudy((await storedCard(learning)).study);
+  await waitForCloudCard(cardId, (card) => card.reps === 1);
+  await learning.close();
+
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect.poll(async () => fieldHtml(await storedCard(page), "Vorderseite")).toBe("<p>Frage neu</p>");
+  expect(comparableStudy((await storedCard(page)).study)).toEqual(answered);
+  await waitForCloudCard(cardId, (card) => JSON.stringify(card.content).includes("Frage neu"));
+
+  const otherDevice = await browser.newContext({ storageState: e2eAuthStatePath });
+  try {
+    const device = await otherDevice.newPage();
+    await device.goto(new URL(page.url()).toString());
+    await expect(device.getByTestId(`deck-card-${cardId}`)).toBeAttached({ timeout: 20_000 });
+    await expect.poll(async () => fieldHtml(await storedCard(device), "Vorderseite"), { timeout: 20_000 }).toBe("<p>Frage neu</p>");
+    const { reps, state, dueAt } = comparableStudy((await storedCard(device)).study);
+    expect({ reps, state, dueAt }).toEqual({ reps: answered.reps, state: answered.state, dueAt: answered.dueAt });
+  } finally {
+    await otherDevice.close();
+  }
 });
 
 test("[Vertrag: modale Kartenvorschau] @beta-core Erstellung und Editor zeigen den ungespeicherten Entwurf zugänglich und responsiv", async ({ page }) => {

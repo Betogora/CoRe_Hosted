@@ -15,7 +15,7 @@ import type { CloudCatalogPage, CloudEntityPage } from "./cloudRepository.ts";
 import type { ReviewAnswerResult } from "./reviewService.ts";
 import type { ImportCommitGraph, NoteTypeSource } from "./apkgImport.ts";
 import { getLearningDayKey, getLearningDayRange } from "./learningDay.ts";
-import { insertEntityMutation, planEntityMutations, tombstoneMutation } from "./syncMutationPlanner.ts";
+import { insertEntityMutation, planEntityMutations, planNoteGraphMutations, tombstoneMutation } from "./syncMutationPlanner.ts";
 import { MANUAL_BURY_KIND, MANUAL_UNBURY_KIND } from "./siblingBurying.ts";
 import { createTagDirectoryBuilder } from "./tagDirectory.ts";
 import type { StatisticsSelection } from "./statisticsModel.ts";
@@ -49,7 +49,7 @@ import {
   hydrateCard,
   storedCatalogRecord,
   catalogRecordFor, deckCatalogRange,
-  readNoteGraphWrites, noteGraphCatalogChanges, putNoteGraphs, readInterruptedImport,
+  readNoteGraphWrites, noteGraphCatalogChanges, putNoteGraphs, readInterruptedImport, withStoredStudies,
   rewriteResidency,
   deckRecord,
   mutationId,
@@ -238,17 +238,15 @@ export async function createIndexedDbCoreRepository({ userId, initialState, inde
   };
 
   /** Stores, catalog, deck summaries and outbox change in one transaction. */
-  const writeNoteGraphsNow = async (changes: NoteGraphChange[]) => {
-    if (!changes.length) return;
+  const writeNoteGraphsNow = async (planned: NoteGraphChange[]) => {
+    if (!planned.length) return;
     const updatedAt = new Date().toISOString();
-    const mutationBatch = stageMutations(planEntityMutations(
-      { notes: changes.flatMap((change) => change.previous ? [change.previous.note] : []), cards: changes.flatMap((change) => change.previous?.cards ?? []) },
-      { notes: changes.map((change) => change.next.note), cards: changes.flatMap((change) => change.next.cards) },
-    ));
     const stores = [STORE.notes, STORE.cards, STORE.variants, STORE.cardCatalog, STORE.bodyResidency, STORE.deckStudySummaries, STORE.outbox, STORE.meta, STORE.syncMetadata];
     const transaction = database.transaction(stores, "readwrite");
     const done = transactionDone(transaction);
+    const changes = await withStoredStudies(transaction, planned);
     const writes = await readNoteGraphWrites(transaction, changes);
+    const mutationBatch = stageMutations(planNoteGraphMutations(changes));
     putNoteGraphs(transaction, changes, writes, markCatalogChanged);
     await applyReplicaCatalogChanges(transaction, noteGraphCatalogChanges(writes), updatedAt);
     mutationBatch.write(transaction);

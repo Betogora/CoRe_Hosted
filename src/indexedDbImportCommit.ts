@@ -5,7 +5,7 @@ import type { ImportGraphChunk, ImportMediaFile, NoteTypeSource } from "./apkgIm
 import type { ImportSource, InterruptedImport } from "./creationWorkflow.ts";
 import { sanitizedHtmlText } from "./htmlText.ts";
 import { applyCatalogSummaryChanges, type OverviewCard } from "./indexedDbStudyCounts.ts";
-import { insertEntityMutation, planEntityMutations } from "./syncMutationPlanner.ts";
+import { insertEntityMutation, planEntityMutations, planNoteGraphMutations } from "./syncMutationPlanner.ts";
 import type { AccountStudyOverview } from "./workspaceReplica.ts";
 import {
   STORE,
@@ -25,6 +25,7 @@ import {
   noteGraphCatalogChanges,
   putNoteGraphs,
   readNoteGraphWrites,
+  withStoredStudies,
 } from "./indexedDbStore.ts";
 
 export interface ReimportTargets {
@@ -243,7 +244,7 @@ export async function runImportCommit(
       for (const card of targets.cards) targetCardsByNote.set(card.noteId, [...(targetCardsByNote.get(card.noteId) ?? []), card]);
 
       const read = database.transaction([STORE.cards, STORE.variants], "readonly");
-      const changes: NoteGraphChange[] = [];
+      const planned: NoteGraphChange[] = [];
       const persistedNoteIds = new Map<string, string>();
       const olderNoteIds = new Set<string>();
       const incomingCardsByNote = new Map<string, Card[]>();
@@ -256,7 +257,7 @@ export async function runImportCommit(
         if (!existing) {
           const note: Note = { ...incoming, userId, noteTypeSourceId };
           persistedNoteIds.set(incoming.id, note.id);
-          changes.push({ previous: null, next: { note, cards: incomingCards } });
+          planned.push({ previous: null, next: { note, cards: incomingCards } });
           for (const card of incomingCards) persistedCardIds.set(card.id, card.id);
           continue;
         }
@@ -301,7 +302,7 @@ export async function runImportCommit(
           if (next !== previous) outdated.push({ previous, next });
         }
         if (note !== existing || newCards.length || outdated.length) {
-          changes.push({ previous: { note: existing, cards: outdated.map((card) => card.previous) }, next: { note, cards: [...newCards, ...outdated.map((card) => card.next)] } });
+          planned.push({ previous: { note: existing, cards: outdated.map((card) => card.previous) }, next: { note, cards: [...newCards, ...outdated.map((card) => card.next)] } });
         }
       }
       await transactionDone(read);
@@ -316,21 +317,19 @@ export async function runImportCommit(
       }));
       // The search texts are taken before the write queue: they are the bulk of the work.
       const texts = new Map<Note, NoteTextIndex>();
-      for (const { next } of changes) if (!next.note.deletedAt && !texts.has(next.note)) texts.set(next.note, noteTextIndex(next.note.content, sanitizedHtmlText));
+      for (const { next } of planned) if (!next.note.deletedAt && !texts.has(next.note)) texts.set(next.note, noteTextIndex(next.note.content, sanitizedHtmlText));
       if (record) record.committedCards += chunk.cards.length;
       await commitWrite([
         STORE.notes, STORE.cards, STORE.variants, STORE.cardCatalog, STORE.bodyResidency, STORE.deckStudySummaries, STORE.meta, STORE.noteSources,
       ], async () => {
-        const rows = database.transaction([STORE.cardCatalog, STORE.variants], "readonly");
+        const rows = database.transaction([STORE.cards, STORE.cardCatalog, STORE.variants], "readonly");
+        const changes = await withStoredStudies(rows, planned);
         const noteText = (note: Note) => texts.get(note) ?? noteTextIndex(note.content, sanitizedHtmlText);
         const overviewChanges = noteGraphCatalogChanges(await readNoteGraphWrites(rows, changes, noteText));
         await transactionDone(rows);
         return {
           inputs: [
-            ...changes.length ? planEntityMutations(
-              { notes: changes.flatMap((change) => change.previous ? [change.previous.note] : []), cards: changes.flatMap((change) => change.previous?.cards ?? []) },
-              { notes: changes.map((change) => change.next.note), cards: changes.flatMap((change) => change.next.cards) },
-            ) : [],
+            ...planNoteGraphMutations(changes),
             ...noteSources.map((source) => insertEntityMutation("note_sources", source.noteId)),
           ],
           overviewChanges: overviewChanges.map(({ before, after }) => ({ before: overviewCard(before), after: overviewCard(after) })),
@@ -346,7 +345,7 @@ export async function runImportCommit(
           result: (updatedAt) => changes.length ? { updatedAt } : {},
         };
       });
-      for (const change of changes) {
+      for (const change of planned) {
         scope.noteIds.push(change.next.note.id);
         // Kept cards with outdated variants may sit in a deck outside the import; only new cards are verified.
         const kept = new Set(change.previous?.cards.map((card) => card.id));

@@ -164,24 +164,7 @@ Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Rel
 
 ## Später
 
-Die Korrektur für zwei Tabs bleibt vor dem beschlossenen Community-Modus eingeplant. Ab „KI“ sind die Themen geparkt.
-
-### Synchronisation in zwei Tabs
-
-- [ ] **Zwei Tabs:** Speichert ein Tab eine geöffnete
-      Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
-      neueren Lernstand; der Fehler bestand schon vor P5. Ziel für `writeNoteGraphsNow`
-      (`src/indexedDbCoreRepository.ts`) ist, in derselben Transaktion den
-      gespeicherten Stand zu lesen, Lernstand und Variantenleistung mit höherer
-      `studyRevision` zu behalten und daraus Katalog und Outbox zu bilden.
-      Auch Import, Stapelaktionen und Rückgängig absichern. Nachweis: Tests mit
-      zwei Repository-Instanzen für Speichern und Rückgängig nach
-      zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
-      Die Sperre über Tabs hinweg gibt es schon (`enqueueWrite`). Prototyp in
-      Chromium: unter 1 ms mehr je gespeicherter Notiz, rund 26 ms Zusatzlesen
-      je 1.000 Karten (gemessen bei 5.000 Karten im Konto); bei 50.000 Karten
-      dauert eine solche Stapelaktion etwa 1 s, der Unterschied geht im Rauschen
-      unter. Bewertungen und Erstimport brauchen kein Zusatzlesen. Varianten nur bei einem echten Konflikt lesen.
+Ab „KI“ sind die Themen geparkt.
 
 ### Community-Modus
 
@@ -302,6 +285,8 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   Spike Erstabgleich ×31, mit Kartenzeilen nur ×1,9–3,9 (ADR-034).
 - Mehrere Tabs desselben Kontos über Web Locks abstimmen; heute gewinnt beim
   Sync der zuletzt schreibende Tab.
+- Lernstand lokal auch dann behalten, wenn eine Bewertung vom anderen Gerät beim
+  Speichern erst im Katalog steht oder nach einem Löschen vor dem Rückgängig kam.
 
 ### Oberfläche
 
