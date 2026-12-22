@@ -100,10 +100,10 @@ test("Lerntasten wirken nach einem Klick in die Karte und nach geschlossenen Ler
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Lerneinstellungen" })).toHaveCount(0);
   await page.keyboard.press("Space");
-  await expect(page.getByRole("button", { name: "KI-Hilfe" })).toBeVisible();
-  await page.getByRole("button", { name: "KI-Hilfe" }).click();
+  await expect(page.getByRole("button", { name: "Erklär mal" })).toBeVisible();
+  await page.getByRole("button", { name: "Erklär mal" }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "KI-Hilfe" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Erklär mal" })).toHaveCount(0);
   await page.keyboard.press("Space");
   await expect.poll(async () => (await reviews()).sort()).toEqual(["easy", "good"]);
 });
@@ -190,15 +190,15 @@ test("KI-Hilfe beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und brich
   await page.route("**/api/ai/card-help", async (route) => {
     bodies.push(route.request().postDataJSON());
     if (bodies.length === 1) return route.fulfill({ json: { answer: "ATP speichert Energie.\n\n- Es entsteht in der Zellatmung.", model: "test", privacyMode: "zdr", usage: null } });
-    if (bodies.length === 2) return route.fulfill({ status: 429, json: { error: { code: "rate_limited", message: "Die KI-Hilfe ist gerade ausgelastet. Bitte versuche es in einer Minute erneut." } } });
+    if (bodies.length === 2) return route.fulfill({ status: 429, json: { error: { code: "rate_limited", message: "„Erklär mal“ ist gerade ausgelastet. Bitte versuche es in einer Minute erneut." } } });
     await new Promise<void>((resolve) => { hold = resolve; });
     await route.abort().catch(() => undefined);
   });
 
-  await expect(page.getByRole("button", { name: "KI-Hilfe" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Erklär mal" })).toHaveCount(0);
   await page.getByRole("button", { name: "Antwort anzeigen" }).click();
-  await page.getByRole("button", { name: "KI-Hilfe" }).click();
-  const help = page.getByRole("dialog", { name: "KI-Hilfe" });
+  await page.getByRole("button", { name: "Erklär mal" }).click();
+  const help = page.getByRole("dialog", { name: "Erklär mal" });
   await help.getByRole("button", { name: "Erklären" }).click();
   await expect(help.getByText("ATP speichert Energie.")).toBeVisible();
   const firstCard = bodies[0].card.prompt;
@@ -206,7 +206,7 @@ test("KI-Hilfe beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und brich
 
   await help.getByRole("textbox", { name: "Frage zu dieser Karte" }).fill("Warum Phosphat?");
   await help.getByRole("button", { name: "Frage senden" }).click();
-  await expect(help.getByText("Die KI-Hilfe ist gerade ausgelastet.", { exact: false })).toBeVisible();
+  await expect(help.getByText("„Erklär mal“ ist gerade ausgelastet.", { exact: false })).toBeVisible();
   expect(bodies[1]).toMatchObject({ mode: "question", question: "Warum Phosphat?", history: [{ question: "Erkläre mir diese Karte.", answer: "ATP speichert Energie.\n\n- Es entsteht in der Zellatmung." }] });
 
   await help.getByRole("button", { name: "Beispiel" }).click();
@@ -223,7 +223,7 @@ test("KI-Hilfe beantwortet Fragen zur aufgedeckten Karte, zeigt Fehler und brich
   (hold as (() => void) | null)?.();
 
   await page.getByRole("button", { name: "Antwort anzeigen" }).click();
-  await page.getByRole("button", { name: "KI-Hilfe" }).click();
+  await page.getByRole("button", { name: "Erklär mal" }).click();
   await expect(help.getByText("Erkläre mir diese Karte.")).toHaveCount(0);
   await expect(help.getByText("Ich denke nach …")).toHaveCount(0);
 });

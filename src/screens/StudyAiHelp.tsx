@@ -59,7 +59,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
     };
     onAsk({ card, mode, ...(mode === "question" ? { question } : {}), ...(history.length ? { history } : {}) }, controller.signal).then(
       (answer) => settle({ answer }),
-      (error: unknown) => settle({ error: error instanceof Error ? error.message : "Die KI-Hilfe konnte nicht antworten." }),
+      (error: unknown) => settle({ error: error instanceof Error ? error.message : "„Erklär mal“ konnte nicht antworten." }),
     );
   };
 
@@ -75,7 +75,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="KI-Hilfe"
+        aria-label="Erklär mal"
         data-testid="study-ai-help"
         className="core-study-settings-overlay core-overlay flex h-[min(80dvh,40rem)] w-full flex-col overflow-hidden rounded-t-overlay border-b-0 md:h-auto md:max-w-md md:rounded-overlay md:border-b"
       >
@@ -83,7 +83,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
         <div className="flex items-start gap-3 p-4">
           <span className="w-11 shrink-0" aria-hidden="true"><BrainMascot id="pastell-nicht-sicher" /></span>
           <p className="mt-1 flex-1 rounded-panel bg-core-subtle px-3 py-2 core-body text-core-text">{texts.greeting}</p>
-          <CloseButton ref={initialFocusRef} label="KI-Hilfe schließen" className="-mr-[calc(1rem-var(--core-dialog-corner-inset))] -mt-[calc(1rem-var(--core-dialog-corner-inset))]" onClick={close} />
+          <CloseButton ref={initialFocusRef} label="Erklär mal schließen" className="-mr-[calc(1rem-var(--core-dialog-corner-inset))] -mt-[calc(1rem-var(--core-dialog-corner-inset))]" onClick={close} />
         </div>
         <div ref={listRef} className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto overscroll-contain px-4" aria-live="polite" aria-busy={pending}>
           {exchanges.map((exchange, index) => (
@@ -130,12 +130,12 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
       {entry === "floating" ? (
         <button type="button" className="core-action-primary core-study-ai-entry" aria-haspopup="dialog" aria-expanded={open} onClick={() => onOpenChange(true)}>
           <Lightbulb aria-hidden="true" />
-          <span>KI-Hilfe</span>
+          <span>Erklär mal</span>
         </button>
       ) : (
         <button type="button" className="core-action-secondary core-study-ai-inline shrink-0 rounded-round" aria-haspopup="dialog" aria-expanded={open} onClick={() => onOpenChange(true)}>
           <Lightbulb size={16} aria-hidden="true" />
-          <span>KI-Hilfe</span>
+          <span>Erklär mal</span>
         </button>
       )}
       {dialog && typeof document !== "undefined" ? createPortal(dialog, document.body) : dialog}

@@ -94,7 +94,7 @@ test("StudyMode exposes no origin or scheduler hints before reveal", () => {
   assert.match(markup, /Kartendarstellung wird vorbereitet …/);
   assert.match(markup, /data-testid="study-card-content"/);
   assert.match(markup, /Antwort anzeigen/);
-  assert.doesNotMatch(markup, /KI-Hilfe/);
+  assert.doesNotMatch(markup, /Erklär mal/);
   assert.match(markup, /core-study-card/);
   assert.doesNotMatch(markup, /core-study-card[^"]*min-h/);
   assert.doesNotMatch(markup, />Frage<\/p>|>Antwort<\/p>/);

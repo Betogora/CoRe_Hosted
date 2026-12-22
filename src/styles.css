@@ -3807,6 +3807,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   line-height: 1;
 }
 
+.core-study-ai-entry[aria-expanded="true"] { visibility: hidden; }
 .core-study-ai-entry > svg { width: 1.125rem; height: 1.125rem; }
 .core-study-ai-entry > span { writing-mode: vertical-rl; transform: rotate(180deg); }
 
