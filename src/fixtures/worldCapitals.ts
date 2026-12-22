@@ -1,4 +1,5 @@
-import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, stableId } from "../coreModel.ts";
+import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState } from "../coreModel.ts";
+import { stableId } from "../ids.ts";
 import { getDurabilityDays, getMaturityBand, simulateRatingOutcome } from "../scheduler.ts";
 import worldCapitalsSource from "../../library/world-capitals/world-capitals.source.json" with { type: "json" };
 import type { Card, Deck, DeckAppearance, Note, ReviewEvent, ReviewRating, ReviewState } from "../coreTypes.ts";

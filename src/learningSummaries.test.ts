@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fakeLearningCloud, freshDevice as resetDevice } from "../tests/support/fakeLearningCloud.ts";
-import { createCoreDeck, stableId } from "./coreModel.ts";
+import { createCoreDeck } from "./coreModel.ts";
+import { stableId } from "./ids.ts";
 import { createLearningSummary, createSummarySettings, deleteLearningSummary, duplicateLearningSummary, getSummaryReadingMinutes, groupSummariesByDeckTree, loadLearningSummaries, readLearningSummary, saveLearningSummary, summaryDescription, summaryPlainText } from "./learningSummaries.ts";
 
 const local = (userId = `summary-test-${crypto.randomUUID()}`) => ({ userId, cloud: null });

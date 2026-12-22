@@ -2,10 +2,7 @@ export {
   DECK_ICON_KEYS,
   REVIEW_RATINGS,
   createDefaultDeckSettings,
-  makeId,
   normalizeDeckAppearance,
-  stableContentHash,
-  stableId,
 } from "./coreModel/coreValues.ts";
 export {
   cardStudyFromReviewState,

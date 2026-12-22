@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, setNoteMarked, stableId } from "../../../src/coreModel.ts";
+import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, setNoteMarked } from "../../../src/coreModel.ts";
+import { stableId } from "../../../src/ids.ts";
 import { createCoreRepository } from "../../../src/coreRepository.ts";
 import type { Deck, Note } from "../../../src/coreTypes.ts";
 import { seedAccountState } from "../../support/seedAccountState.ts";

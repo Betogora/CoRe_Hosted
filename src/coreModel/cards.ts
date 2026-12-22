@@ -1,7 +1,8 @@
 import { checkClozeVariant, type AiCardVariantSource } from "../aiCardVariantContract.ts";
 import { sanitizeNoteHtml, stripSanitizedHtml } from "../htmlSafety.ts";
 import type { Card, CardVariant, CardVariantRefusal, Note, VariantPerformance } from "../coreTypes.ts";
-import { VARIANT_STATUSES, makeId, stableContentHash } from "./coreValues.ts";
+import { VARIANT_STATUSES } from "./coreValues.ts";
+import { makeId, stableContentHash } from "../ids.ts";
 import { createCardStudy, createVariantPerformance } from "./reviewState.ts";
 
 interface VariantPerformanceInput extends Partial<Omit<VariantPerformance, "id" | "attempts">> {

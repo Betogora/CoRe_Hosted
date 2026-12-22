@@ -47,6 +47,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | Eigentümer | Verantwortung |
 | --- | --- |
 | `coreTypes.ts`, `coreModel.ts` | kanonische Typen; einzige Grenze zum Anlegen, Ändern, Löschen und Wiederherstellen von Inhalten und Karten |
+| `ids.ts` | neue und aus Namen abgeleitete IDs, Inhalts-Hash; importiert nichts aus der Domäne |
 | `coreWorkspace.ts`, `coreRepository.ts` | Arbeitsbereich, Stapelbaum, Platzierungs- und Zyklusprüfung |
 | `deckSettings.ts`, `learningProfiles.ts`, `settingsDraft.ts` | normalisierte Lernwerte, Lernprofile (ADR-018), Entwurfsvergleich |
 | `reviewService.ts`, `siblingBurying.ts`, `reviewEventKinds.ts` | Tagesqueue, Begrabregel, Bewertungsarten und ihr Tagesverbrauch |
@@ -76,6 +77,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `indexedDbCoreRepository.ts` | accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten `indexedDb*.ts` (außer Import-Commit) |
 | `workspaceHydrationService.ts` | Hydrierung, Kartenseiten und Suche, Offline-Download, Quota-Bereinigung |
 | `workspaceReplica.ts` | Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status) |
+| `network.ts` | einzige Abfrage der Verbindung außerhalb von React |
 | `syncEngine.ts`, `syncMutationPlanner.ts` | Sync-Zyklus und Outbox-Arten |
 | `mediaStore.ts` | Mediencache, persistente Upload-Queue, URL-Auflösung |
 | `accountStorage.ts`, `profileIntegrity.ts`, `uiPreferences.ts` | kleine Accountnamespaces, Profilpatches, UI-Präferenzen im Profil |

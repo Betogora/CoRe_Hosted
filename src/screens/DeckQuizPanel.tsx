@@ -2,7 +2,7 @@ import React from "react";
 import { CircleDot, FileText, ListChecks, Sparkles, Trash2, X } from "lucide-react";
 import type { CardDraftGuard, CreationScreenProps } from "../appScreenProps.ts";
 import type { Deck } from "../coreTypes.ts";
-import { makeId } from "../coreModel.ts";
+import { makeId } from "../ids.ts";
 import { deleteDeckQuiz, loadDeckQuizzes, saveDeckQuiz } from "../learningQuizzes.ts";
 import type { LearningContentAccount } from "../learningSummaries.ts";
 import {

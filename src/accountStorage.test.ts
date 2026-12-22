@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAccountStorage, getOrCreateSyncDeviceId } from "./accountStorage.ts";
-import { stableId } from "./coreModel.ts";
+import { stableId } from "./ids.ts";
 
 function createMemoryStorage() {
   const values = new Map();

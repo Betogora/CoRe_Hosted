@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { stableContentHash } from "./coreModel.ts";
+import { stableContentHash } from "./ids.ts";
 import type { ExamDailyTask, ExamPlan, ExamPlanningSettings, StudyTimeCapacity } from "./coreTypes.ts";
 
 /** Upper bounds keep the profile small enough to load with every start. */

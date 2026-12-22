@@ -9,6 +9,7 @@ import type { CardCatalogEntry, CatalogPage, NoteGraph, OfflineDeckRecord } from
 import { markReplicaStartupGate } from "./appPerformance.ts";
 import { getLearningDayKey, getLearningDayRange } from "./learningDay.ts";
 import type { StatisticsSelection } from "./statisticsModel.ts";
+import { isOnline } from "./network.ts";
 
 interface CardPageRequest {
   /** The list: a deck id, or a key of its own for `deckIds` read as one list (the flat hit list). */
@@ -75,10 +76,6 @@ interface DownloadProgress {
   totalMedia: number;
   downloadedBytes: number;
   expectedBytes: number;
-}
-
-function isOnline() {
-  return typeof navigator === "undefined" || navigator.onLine !== false;
 }
 
 function constrainedConnection() {

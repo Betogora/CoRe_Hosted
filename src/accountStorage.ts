@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { makeId, stableId } from "./coreModel.ts";
+import { makeId, stableId } from "./ids.ts";
 
 const ACCOUNT_STORAGE_PREFIX = "core.accountState.v2";
 const SYNC_DEVICE_KEY = "core.syncDevice.v2";

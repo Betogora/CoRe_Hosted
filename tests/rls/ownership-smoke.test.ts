@@ -4,7 +4,7 @@ import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
 import { CARD_STUDY_FIELDS } from "../../src/cloudConflicts.ts";
-import { stableId } from "../../src/coreModel.ts";
+import { stableId } from "../../src/ids.ts";
 import { markConflict } from "../../src/cloudRepository.ts";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import { Upload } from "tus-js-client";

@@ -4,7 +4,7 @@ import { readActiveAccountState as readAppState, resetToFreshLocalState } from "
 import { collectBrowserErrors } from "./support/browserErrors.ts";
 import { deckSettingsDialog, openSettingsArea } from "./support/settingsDialog.ts";
 import { DECK_IDS, deckReviewEventCount, findOriginLeakBeforeReveal, mainMenu } from "./support/worldCapitalsDecks.ts";
-import { stableId } from "../../src/coreModel.ts";
+import { stableId } from "../../src/ids.ts";
 
 const PDF_SELECTION_FIXTURE = fileURLToPath(new URL("../fixtures/pdf-selection.pdf", import.meta.url));
 

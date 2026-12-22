@@ -4,7 +4,7 @@ import { readActiveAccountState, resetToFreshLocalState, shareFreshLocalState, s
 import { openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem, shellBackButton, switchColorScheme } from "./support/navigationMenu.ts";
 import { matrixThemes, matrixViewports } from "./support/visualMatrix.ts";
-import { stableId } from "../../src/coreModel.ts";
+import { stableId } from "../../src/ids.ts";
 
 function mainMenu(page: Page) {
   return page.getByRole("navigation", { name: /Hauptmenü|Mobile Hauptnavigation/ }).filter({ visible: true });

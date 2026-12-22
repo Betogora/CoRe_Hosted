@@ -2,6 +2,7 @@ import { AI_CARD_VARIANT_REJECTIONS, AiCardVariantContractError } from "./aiCard
 import type { Card, Deck, Note } from "./coreTypes.ts";
 import { needsNextVariant, variantGapElapsed } from "./coreVariantService.ts";
 import { isReviewDueByLearningDay, type createDailyReviewSessionIndex } from "./reviewService.ts";
+import { isOnline } from "./network.ts";
 
 type SessionIndex = ReturnType<typeof createDailyReviewSessionIndex>;
 type Entry = { card: Card; deck: Deck; note?: Note };
@@ -45,7 +46,7 @@ export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VA
   }
 
   function run() {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    if (!isOnline()) return;
     while (active < PARALLEL && created + active < maxVariants && Date.now() >= pausedUntil) {
       // Answered cards return days later; served first, they would keep a fast learner ahead of the variants for good.
       const entry = upcoming.shift() ?? waiting.shift();
@@ -101,7 +102,7 @@ export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VA
       run();
     },
     answered(deck: Deck, card: Card) {
-      if (created >= maxVariants || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+      if (created >= maxVariants || !isOnline()) return;
       waiting.push({ deck, card });
       run();
     },
@@ -121,7 +122,7 @@ export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VA
     },
     /** Why a card has no variant yet, for feedback reports: `running`, `arrived-late`, an error code, `offline`, `paused` or `waiting`. */
     stateOf(cardId: string) {
-      return states.get(cardId) ?? (typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : Date.now() < pausedUntil ? "paused" : "waiting");
+      return states.get(cardId) ?? (!isOnline() ? "offline" : Date.now() < pausedUntil ? "paused" : "waiting");
     },
     /** Answered cards still waiting get their variant after the session as well. */
     stop() {

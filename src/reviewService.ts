@@ -4,11 +4,10 @@ import {
   cardStudyFromReviewState,
   createDefaultDeckSettings,
   isCardReviewBlocked,
-  makeId,
   reviewStateFromCardStudy,
-  stableContentHash,
   updateVariantPerformance,
 } from "./coreModel.ts";
+import { makeId, stableContentHash } from "./ids.ts";
 import type {
   Card,
   CardStudyState,

@@ -1,15 +1,7 @@
-import { createDefaultDeckSettings, makeId, rescheduleCard, resetCardStudy, restoreCardStudy, setCardLeech } from "./coreModel.ts";
+import { createDefaultDeckSettings, rescheduleCard, resetCardStudy, restoreCardStudy, setCardLeech } from "./coreModel.ts";
+import { makeId } from "./ids.ts";
 import { normalizeWorkspaceState } from "./coreRepository.ts";
-import type {
-  Card,
-  CardVariant,
-  Deck,
-  ImportVerificationRepairScope,
-  ImportVerificationScope,
-  Note,
-  Profile,
-  ReviewEvent,
-} from "./coreTypes.ts";
+import type { Card, CardVariant, Deck, ImportVerificationRepairScope, ImportVerificationScope, Note, Profile, ReviewEvent } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import type { CloudCatalogPage, CloudEntityPage } from "./cloudRepository.ts";
 import type { ReviewAnswerResult } from "./reviewService.ts";

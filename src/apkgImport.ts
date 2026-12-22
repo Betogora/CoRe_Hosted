@@ -1,4 +1,4 @@
-import { makeId } from "./coreModel.ts";
+import { makeId } from "./ids.ts";
 import type { Card, Note } from "./coreTypes.ts";
 import type { ApkgTranslationReport, ImportDeck, ImportReviewEvent, ImportSample, NoteSource, NoteTypeSource } from "./apkgNoteTranslation.ts";
 import {

@@ -1,6 +1,6 @@
 import { test, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { stableId } from "../../../src/coreModel.ts";
+import { stableId } from "../../../src/ids.ts";
 import { createCoreRepository } from "../../../src/coreRepository.ts";
 import { createWorldCapitalsSeed } from "../../../src/fixtures/worldCapitals.ts";
 import type { Deck, Note } from "../../../src/coreTypes.ts";

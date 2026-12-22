@@ -1,4 +1,5 @@
-import { stableId, type NoteTextIndex } from "./coreModel.ts";
+import { type NoteTextIndex } from "./coreModel.ts";
+import { stableId } from "./ids.ts";
 import type { Card, CardVariant, Deck, Note, ReviewEvent } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import type { InterruptedImport } from "./creationWorkflow.ts";

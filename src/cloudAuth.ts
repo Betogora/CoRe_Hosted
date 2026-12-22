@@ -4,6 +4,7 @@ import type { Tables } from "./database.types.ts";
 import { withGlobalSchedulerPreferences } from "./deckSettings.ts";
 import type { ProfilePatch } from "./profileIntegrity.ts";
 import { normalizeUiPreferences } from "./uiPreferences.ts";
+import { isOnline } from "./network.ts";
 
 const SESSION_MISSING_CODES = new Set(["AuthSessionMissingError", "session_not_found"]);
 
@@ -346,7 +347,7 @@ export async function getPersistedCloudUser<User extends CloudAuthUser>(client: 
 
 export async function getCloudWorkspaceUser<User extends CloudAuthUser>(
   client: UserClient<User>,
-  online = typeof navigator === "undefined" || navigator.onLine !== false,
+  online = isOnline(),
 ) {
   if (!online) return (await readStoredSessionUser(client)) ?? getPersistedCloudUser(client);
   try {

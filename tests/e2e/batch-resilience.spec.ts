@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import path from "node:path";
-import { createBasicNote, createCoreDeck, stableId } from "../../src/coreModel.ts";
+import { createBasicNote, createCoreDeck } from "../../src/coreModel.ts";
+import { stableId } from "../../src/ids.ts";
 import { createCoreRepository } from "../../src/coreRepository.ts";
 import type { Deck, Note } from "../../src/coreTypes.ts";
 import { DECK_DEPTH_INDENT_PX } from "../../src/deckHierarchy.ts";

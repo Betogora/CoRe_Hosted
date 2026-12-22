@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteLearningDocument, listLearningDocuments, writeLearningDocument } from "./cloudLearningDocuments.ts";
 import { sanitizeCardHtml, stripHtml } from "./htmlSafety.ts";
 import type { Deck } from "./coreTypes.ts";
-import { makeId } from "./coreModel.ts";
+import { makeId } from "./ids.ts";
 import { rewriteIdsAsUuids } from "./indexedDbStore.ts";
 import { buildSortedDeckChildren } from "./deckOrdering.ts";
 

@@ -18,13 +18,11 @@ import {
   cardStudyFromReviewState,
   createNote,
   createReviewState,
-  makeId,
   noteContentMediaRefs,
   normalizeTags,
   splitAnkiSystemTags,
-  stableContentHash,
-  stableId,
 } from "./coreModel.ts";
+import { makeId, stableContentHash, stableId } from "./ids.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { compileSafeTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";

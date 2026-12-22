@@ -4,6 +4,7 @@ import { createExamPortfolioForecast, getActiveExamDeckIds, getExamDeckIds, type
 import { getLearningDayKey } from "../learningDay.ts";
 import type { ExamPlanningData } from "../studyPreparation.ts";
 import type { ExamPlanningScreenProps } from "./ExamPlanningScreen.tsx";
+import { isOnline } from "../network.ts";
 
 interface ExamForecastInput {
   decks: Deck[];
@@ -58,7 +59,7 @@ export function useExamForecast({ decks, exams, capacity, preferences, timeZone,
     } catch (failure) {
       if (signal.aborted) return;
       // Without a connection nothing is planned anew; the stored targets of today remain.
-      if (typeof navigator !== "undefined" && navigator.onLine === false) setOffline(true);
+      if (!isOnline()) setOffline(true);
       else setError(failure instanceof Error ? failure.message : "Die Prüfungsplanung konnte nicht berechnet werden.");
     } finally {
       if (!signal.aborted) setBusy(false);

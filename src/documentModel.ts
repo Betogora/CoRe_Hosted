@@ -1,4 +1,4 @@
-import { makeId } from "./coreModel.ts";
+import { makeId } from "./ids.ts";
 import { loadPdfJs } from "./pdfRuntime.ts";
 
 export interface TransientSourceDocument {

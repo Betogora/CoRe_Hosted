@@ -21,6 +21,7 @@ import type { AccountSyncEngine } from "./syncEngine.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import { catalogEntryFromCard, type NoteGraph } from "./workspaceReplica.ts";
 import type { WorkspaceSnapshot, WorkspaceStore } from "./workspaceStore.ts";
+import { isOnline } from "./network.ts";
 
 export interface CardEditorVariantServices {
   editVariant: (cardId: string, variantId: string, text: { front: string; back: string }) => Promise<void>;
@@ -334,7 +335,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
    * it. Null when the card may not get one.
    */
   async function generateStudyVariant(card: Card, contentRevision: number) {
-    if (!cloud || (typeof navigator !== "undefined" && navigator.onLine === false)) return null;
+    if (!cloud || !isOnline()) return null;
     const body = await repository.loadCardBody(card.id);
     // Checked after the last await, so two callers for one card never both start a request.
     const running = generating.get(card.id);
@@ -534,7 +535,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
       listReviewEvents: async (cardId) => repository.listCardReviewEvents(cardId),
       listTagDirectory: async () => {
         const local = () => repository.listTagDirectory();
-        if (!cloud || (typeof navigator !== "undefined" && navigator.onLine === false)) return local();
+        if (!cloud || !isOnline()) return local();
         // Tag changes still waiting here reach the cloud first, so its directory already shows them.
         const pendingSync = syncEngine();
         if (pendingSync?.pendingCount()) await pendingSync.flush().catch(() => undefined);

@@ -8,6 +8,7 @@ import type { AccountSyncEngine } from "./syncEngine.ts";
 import { createBrowserSyncDevice } from "./syncDevice.ts";
 import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
 import { profileForBootstrap } from "./profileIntegrity.ts";
+import { isOnline } from "./network.ts";
 
 type SupabaseBrowserClient = ReturnType<typeof getSupabaseBrowserClient>;
 interface AuthenticatedWorkspaceSessionLifecycleOptions {
@@ -312,7 +313,7 @@ export function startAuthenticatedWorkspaceSessionLifecycle({
       // discards the start. Read from storage, because `getSession` first waits for auth-js to refresh a token that
       // expires within 90 s, so almost every start after an hour away. A sign-in link may bring another account, which
       // auth-js stores only once it has read the URL. Offline and recovery keep the sequential check.
-      const online = typeof navigator === "undefined" || navigator.onLine !== false;
+      const online = isOnline();
       const persisted = online && redirectOutcome.kind !== "recovery"
         ? (redirectOutcome.kind === "none" ? await readStoredSessionUser(supabase) : null) ?? await getPersistedCloudUser(supabase)
         : null;

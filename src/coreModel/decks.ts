@@ -1,5 +1,6 @@
 import type { Card, Deck, DeckSource, ReviewEvent } from "../coreTypes.ts";
-import { CORE_DECK_SOURCES, createDefaultDeckSettings, makeId } from "./coreValues.ts";
+import { CORE_DECK_SOURCES, createDefaultDeckSettings } from "./coreValues.ts";
+import { makeId } from "../ids.ts";
 
 type DeckSettingsInput = Parameters<typeof createDefaultDeckSettings>[0];
 interface CoreDeckInput {

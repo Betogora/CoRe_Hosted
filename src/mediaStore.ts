@@ -2,6 +2,7 @@ import * as v from "valibot";
 import { sha1DigestHex } from "./sha1.ts";
 import { classifyMediaError, mapWithConcurrency, MEDIA_RELEASE_PAGE_SIZE, releaseUnreferencedMedia, signMediaUrls, uploadMediaFiles, type CloudMediaControl, type MediaFailureKind } from "./cloudMediaStore.ts";
 import type { OfflineMediaManifestEntry } from "./workspaceReplica.ts";
+import { isOnline } from "./network.ts";
 
 // One cached file per account and SHA-1.
 const DB_NAME = "core-media-store.v3";
@@ -423,7 +424,7 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
   function startRetryLifecycle({ ensureCloudParents, onStatus }: { ensureCloudParents(): Promise<unknown>; onStatus?(result: MediaSyncResult): void }) {
     let stopped = false;
     const retry = async () => {
-      if (stopped || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+      if (stopped || !isOnline()) return;
       try {
         if (!(await queuedRecords()).length) return;
         await ensureCloudParents();

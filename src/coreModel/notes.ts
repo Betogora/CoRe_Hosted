@@ -1,7 +1,7 @@
 import type { Card, CardStudyStatePatch, Note, NoteContent } from "../coreTypes.ts";
 import { stripSanitizedHtml } from "../htmlSafety.ts";
 import { setCardFlag, setCardSuspended } from "./cards.ts";
-import { makeId } from "./coreValues.ts";
+import { makeId } from "../ids.ts";
 import { noteContentMediaRefs, parseNoteContent } from "./noteContent.ts";
 import { createCardStudy } from "./reviewState.ts";
 import { mergeImportedTags, normalizeTags } from "./tags.ts";

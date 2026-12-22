@@ -5,7 +5,7 @@ import { createCoreRepository } from "../../src/coreRepository.ts";
 import { readActiveAccountState } from "./support/appState.ts";
 import { loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 import { seedAccountState } from "../support/seedAccountState.ts";
-import { stableId } from "../../src/coreModel.ts";
+import { stableId } from "../../src/ids.ts";
 
 const SMALL_APKG_FIXTURE = fileURLToPath(new URL("../../fixtures/apkg/matrix/standard-legacy2.apkg", import.meta.url));
 

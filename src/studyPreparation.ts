@@ -12,6 +12,7 @@ import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
 import type { StudyWindowCursor, WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
 import type { CardStudySnapshot } from "./cloudRepositoryValidation.ts";
+import { isOnline } from "./network.ts";
 
 export interface ExamPlanningData {
   cards: CardStudySnapshot[];
@@ -61,7 +62,7 @@ interface StudyPreparationContext {
 export type StudyPreparationCommands = ReturnType<typeof createStudyPreparation>;
 
 function studyPreparationFailureMessage(error: unknown) {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+  if (!isOnline()) {
     return "Du bist offline, und die fälligen Karten dieses Stapels liegen nicht auf diesem Gerät. Versuche es mit Verbindung erneut oder mache den Stapel vorher mit „Offline verfügbar machen“ verfügbar.";
   }
   return error instanceof Error && error.message.trim()
@@ -198,7 +199,7 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
     }
     if (!ids.length) throw new Error("Für heute ist in der Prüfungsplanung nichts mehr offen.");
     // Offline the unit runs on the target cards already on this device.
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    if (!isOnline()) {
       ids = await hydration.listLocalCardIds(ids);
       if (!ids.length) throw new Error("Die Karten der heutigen Einheit sind erst online verfügbar.");
     }
@@ -222,7 +223,7 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
       const deck = currentState.decks.find((candidate) => candidate.id === card.deckId);
       return Boolean(deck && selectReviewVariant(card, deck.deckSettings, now));
     };
-    const ids = typeof navigator !== "undefined" && navigator.onLine === false ? await hydration.listLocalCardIds(cardIds) : cardIds;
+    const ids = !isOnline() ? await hydration.listLocalCardIds(cardIds) : cardIds;
     const bodies = (await hydration.openCards(ids)).filter((body): body is { card: Card; note: Note } => Boolean(body && (order !== "variants" || asksVariant(body.card))));
     const position = new Map(ids.map((id, index) => [id, index]));
     bodies.sort((a, b) => (position.get(a.card.id) ?? 0) - (position.get(b.card.id) ?? 0));

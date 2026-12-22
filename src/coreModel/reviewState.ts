@@ -1,5 +1,6 @@
 import type { CardStudyState, MaturityBand, ReviewRating, ReviewSchedulerState, ReviewState, VariantPerformance } from "../coreTypes.ts";
-import { REVIEW_RATINGS, stableContentHash } from "./coreValues.ts";
+import { REVIEW_RATINGS } from "./coreValues.ts";
+import { stableContentHash } from "../ids.ts";
 
 type StringMap = Record<string, unknown>;
 const MATURITY_BANDS: readonly MaturityBand[] = ["new", "learning", "young", "mature"];

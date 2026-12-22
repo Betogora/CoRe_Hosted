@@ -3,6 +3,7 @@ import type { Card, Deck, Note } from "./coreTypes.ts";
 import { collectDeckTreeIds } from "./coreWorkspace.ts";
 import { needsNextVariant, selectReviewVariant, variantGapElapsed } from "./coreVariantService.ts";
 import { createCardSearchContext, type CardTableSort } from "./libraryModel.ts";
+import { isOnline } from "./network.ts";
 
 /** Variants for the cards of a deck tree that are due today and allowed to ask one. */
 export interface VariantSupply {
@@ -52,7 +53,7 @@ export async function loadVariantSupply({ source, ...scope }: SupplyScope & { so
   if (!inScope) return supply;
   const list = async (query: string) => {
     const listed = await source.listCardIds({ deckIds: inScope.deckIds, query, searchContext: createCardSearchContext(query, decks, { now, dayStartHour, timeZone }), sort: MOST_OVERDUE });
-    const cardIds = typeof navigator !== "undefined" && navigator.onLine === false ? await source.listLocalCardIds(listed) : listed;
+    const cardIds = !isOnline() ? await source.listLocalCardIds(listed) : listed;
     if (cardIds.length < listed.length) supply.partial = true;
     return cardIds;
   };

@@ -49,6 +49,7 @@ import type { AnsweredTodayCard, DailyReviewProgressSummary } from "../reviewSer
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import type { AccountMediaStore } from "../mediaStore.ts";
 import type { CardEditorTab } from "../appNavigation.ts";
+import { isOnline } from "../network.ts";
 
 export interface StudyModeProps extends Partial<Pick<GlobalSchedulerPreferences, "dayStartHour" | "learnAheadMinutes" | "leechThreshold" | "easyDays">> {
   shortcutsSuspended?: boolean;
@@ -322,7 +323,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
         return merged;
       });
     }).catch(() => {
-      setPausedOffline(typeof navigator !== "undefined" && navigator.onLine === false);
+      setPausedOffline(!isOnline());
       setLoadMoreError("Weitere Karten konnten nicht geladen werden. Deine bisherige Sitzung bleibt erhalten.");
     }).finally(() => {
       setLoadingMoreCards(false);
