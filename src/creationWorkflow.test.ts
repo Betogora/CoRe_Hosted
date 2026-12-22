@@ -464,7 +464,7 @@ test("Paketmedien werden lokal gespeichert und erst nach den Cloud-Daten hochgel
   });
   const parsed = await workflow.parseApkgFile(await fixtureFile("matrix/media-latest.apkg"));
 
-  assert.deepEqual(parsed.job.warnings, ["1 referenziertes Medium fehlt im Paket."]);
+  assert.equal(parsed.preview!.report.missingMedia.length, 1);
   const committed = await workflow.commitApkgPreview(parsed.preview);
 
   assert.deepEqual(cachedNames.sort(), ["a&b.png", "mit leerzeichen.png", "Ä-Bild.png"].sort());
