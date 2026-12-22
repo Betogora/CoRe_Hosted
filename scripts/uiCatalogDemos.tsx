@@ -156,7 +156,7 @@ const variantStudyCard = addCardVariant(addCardVariant({ ...variantStudyGraph.ca
 const DEMO_CARD_IDS = (count: number) => Array.from({ length: count }, (_, index) => `demo-${index}`);
 /** A deck with ready variants; every other deck still needs them. */
 const DEMO_DECK_VARIANTS: DeckVariantActions = {
-  loadSupply: async (deckId) => deckId === deck.id ? { ready: DEMO_CARD_IDS(8), missing: DEMO_CARD_IDS(4), partial: false } : { ready: [], missing: DEMO_CARD_IDS(12), partial: false },
+  loadSupply: async (deckId) => deckId === deck.id ? { ready: DEMO_CARD_IDS(8), missing: DEMO_CARD_IDS(4), partial: false } : { ready: [], missing: DEMO_CARD_IDS(48), partial: false },
   onStudy: () => undefined,
   onPrepare: () => undefined,
   preparing: false,

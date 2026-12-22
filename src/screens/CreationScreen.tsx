@@ -9,7 +9,7 @@ import type { Deck } from "../coreTypes.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
 import { PageHeader, SoftPanel } from "../ui/coreUi.tsx";
 import type { DeckVariantActions } from "../ui/DeckOptionsMenu.tsx";
-import type { VariantSupply } from "../variantSupply.ts";
+import { VARIANT_STOCK_SIZE, type VariantSupply } from "../variantSupply.ts";
 import type { ImportCompletion } from "../apkgImportSession.ts";
 import { ApkgImportPanel } from "./ApkgImportPanel.tsx";
 import { creationMethods } from "../creationMethods.ts";
@@ -37,15 +37,16 @@ function DueVariantsOffer({ deck, variants, onDone }: { deck: Deck; variants: De
     loadSupply(deck.id).then((loaded) => { if (active) setSupply(loaded); }, () => undefined);
     return () => { active = false; };
   }, [deck.id, loadSupply]);
-  if (!supply?.missing.length) return null;
+  // The next cards get theirs without asking; the offer is for what lies beyond.
+  if (!supply || supply.missing.length <= VARIANT_STOCK_SIZE) return null;
   const count = supply.missing.length;
   return (
     <div className="mx-auto mt-6 flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-panel bg-core-subtle p-4 text-left" data-testid="import-variants-offer">
       <div className="grid gap-0.5">
-        <p className="core-body font-semibold text-core-text">{`${supply.partial ? "Mind. " : ""}${count.toLocaleString("de-DE")} fällige ${count === 1 ? "Karte ist" : "Karten sind"} reif für eine Variante`}</p>
-        <p className="core-body text-core-secondary">{`Vorbereitet ${count === 1 ? "kommt sie" : "kommen sie"} schon heute in neuer Formulierung.`}</p>
+        <p className="core-body font-semibold text-core-text">{`${supply.partial ? "Mind. " : ""}${count.toLocaleString("de-DE")} fällige Karten sind reif für eine Variante`}</p>
+        <p className="core-body text-core-secondary">Vorbereitet kommen sie alle schon heute in neuer Formulierung.</p>
       </div>
-      <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={preparing} onClick={() => { onPrepare(deck, supply.missing); setSupply(null); onDone(); }}>Varianten vorbereiten</ActionButton>
+      <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={preparing} onClick={() => { onPrepare(deck, supply.missing); setSupply(null); onDone(); }}>Alle vorbereiten</ActionButton>
     </div>
   );
 }

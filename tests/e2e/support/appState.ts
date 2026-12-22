@@ -131,6 +131,9 @@ export async function resetToFreshLocalState(page: Page, options: { path?: strin
 }
 
 async function openSynchronizedApp(page: Page, path: string, waitForCloud = true) {
+  // The app prepares variants for the next cards by itself. This unusable answer changes no card and logs no browser
+  // error; a test about variants answers with `page.route`, which goes first.
+  await page.context().route("**/api/ai/card-variant", (route) => route.fulfill({ json: {} }));
   await page.goto(path);
   await page.locator('[data-app-navigation="true"]:visible').first().waitFor({ state: "visible" });
   if (waitForCloud) {

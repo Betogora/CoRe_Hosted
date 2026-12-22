@@ -223,7 +223,7 @@ function AppContent() {
   const importSession = useImportSession(importCommands, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine) && Boolean(supabase), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
   const flagNamesKey = state?.profile.uiPreferences.flagNames.join("\n") ?? "";
   const cardEditorServices = React.useMemo(() => cardCommands?.createCardEditorServices(flagNamesKey.split("\n"), openSettings) ?? null, [cardCommands, flagNamesKey, openSettings]);
-  const variantBatch = useCardVariantBatch({ cards: workspaceHydrationService, store: workspaceStore, generate: (...args) => cardCommands!.generateDeckCardVariant(...args), clock, onToast: showToast });
+  const variantBatch = useCardVariantBatch({ cards: workspaceHydrationService, store: workspaceStore, generate: (...args) => cardCommands!.generateBatchCardVariant(...args), clock, onToast: showToast });
 
   // Preloading pauses while a sync runs; following the store directly spares the app a render per status.
   React.useEffect(() => {

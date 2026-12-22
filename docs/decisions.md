@@ -4,7 +4,7 @@
 
 ## ADR-011 — Schmale KI-Routen über OpenRouter
 
-Vier authentifizierte Serverrouten begrenzen Zugriff, Kosten und Datenabfluss ohne allgemeine Chat- oder Jobplattform. Quiz und Quellenkarten teilen `source-cards`. Nur bereinigter, erforderlicher Text geht an festgelegte bezahlte OpenRouter-Modelle mit ZDR und Trainingsverbot. Keine Bilder, keine gespeicherten Chats. Nur die begrenzte Varianten-Vorausschau im geöffneten Tab darf ohne Einzelauftrag laufen. Das Schlüssellimit schützt das Gesamtbudget. Vor externer Lernhilfe sind Kontingent je Konto und Ergänzung dieses ADR erforderlich.
+Vier authentifizierte Serverrouten begrenzen Zugriff, Kosten und Datenabfluss ohne allgemeine Chat- oder Jobplattform. Quiz und Quellenkarten teilen `source-cards`. Nur bereinigter, erforderlicher Text geht an festgelegte bezahlte OpenRouter-Modelle mit ZDR und Trainingsverbot. Keine Bilder, keine gespeicherten Chats. Ohne Einzelauftrag laufen im geöffneten Tab nur die begrenzte Varianten-Vorausschau und ein kleiner Variantenvorrat je Stapel: Lernen wartet nie auf die KI, deshalb müssen die nächsten Varianten vor dem Lernstart bereitliegen. Das Schlüssellimit schützt das Gesamtbudget. Vor externer Lernhilfe sind Kontingent je Konto und Ergänzung dieses ADR erforderlich.
 
 ## ADR-013 — Transiente Lernuhr für echte Accountkarten
 

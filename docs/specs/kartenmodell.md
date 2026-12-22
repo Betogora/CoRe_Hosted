@@ -62,7 +62,7 @@ Karte
 - Review, Vorschau, Editor und Importvorschau zeigen dieselbe Karte gleich, im CoRe-Design.
 - Beim Aufdecken bleibt die Frage stehen; die Antwort folgt und wiederholt die Frage nicht.
 - Single Choice deckt mit der Auswahl auf, Multiple Choice und Kprim erst nach ausdrücklicher Prüfung.
-- **Ausnahme Originallayout** ([ADR-047](../decisions.md#adr-047--originallayout-importierter-karten)): Generisch übersetzte Importe, deren Notiztyp eigenes CSS ohne Script mitbringt, erscheinen ohne Schalter im Layout ihres Autors, mit CoRe-Bedienung. Bei leerer Vorderseite gilt das CoRe-Design mit Hinweis.
+- **Ausnahme Originallayout** ([ADR-047](../decisions.md#adr-047--originallayout-importierter-karten)): Generisch übersetzte Importe, deren Notiztyp eigenes CSS ohne Script mitbringt, erscheinen ohne Schalter im Layout ihres Autors, mit CoRe-Bedienung. Auch hier bleibt die Frage beim Aufdecken stehen: Zeigt die Rückseite einer Frage–Antwort-Karte nichts von der Frage, setzt CoRe sie davor; wiederholt sie einen Teil, gilt das Layout des Autors. Bei leerer Vorderseite gilt das CoRe-Design mit Hinweis.
 - Formeln werden gesetzt; bei Fehlern bleibt der Quelltext sichtbar.
 - Skripte aus Karten werden nie ausgeführt.
 

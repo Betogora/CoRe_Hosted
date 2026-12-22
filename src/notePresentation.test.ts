@@ -333,6 +333,24 @@ test("Eine leere Vorderseite fällt mit Hinweis auf das CoRe-Design zurück", as
   assert.match(result.accessibleText, /\?\?\? X/);
 });
 
+test("Die Antwort im Originallayout zeigt die Frage: auch über einen Add-on-Filter vor FrontSide und wenn die Rückseite sie weglässt", async () => {
+  const answer = async (back: string, front = '<p class="f">{{Nummer}}</p>') => {
+    const { srcdoc } = await renderLayout(layoutSource(POKEMON_NAMES, front, back), pokemon, "answer");
+    return srcdoc.slice(srcdoc.indexOf("<body"));
+  };
+  const question = /<p class="f">\?\?\?<\/p>/g;
+  const filtered = await answer("{{edit::FrontSide}}<hr id=answer>{{edit::Name}}");
+  assert.equal(filtered.match(question)?.length, 1);
+  assert.match(filtered, /<hr id="answer" ?\/?>Karpador/);
+  const bare = await answer('<div class="name">{{Name}}</div>');
+  assert.match(bare, /<p class="f">\?\?\?<\/p><hr id="answer" ?\/?><div class="name">Karpador<\/div>/);
+  const ownMarker = await answer("<hr id=answer>{{Name}}");
+  assert.equal(ownMarker.match(/id="?answer/g)?.length, 1);
+  assert.equal(ownMarker.match(question)?.length, 1);
+  assert.doesNotMatch(await answer("<b>{{Nummer}}</b>: {{Name}}"), question, "eine Rückseite, die die Frage selbst zeigt, bleibt unverändert");
+  assert.doesNotMatch(await answer("{{Name}}", "{{FrontSide}}{{Nummer}}"), /undefined/);
+});
+
 test("Originallayout folgt Ankis Bedingungen, Filtern und Sonderfeldern", async () => {
   const front = '{{#Generation}}<p class="g">{{text:Generation}}</p>{{/Generation}}{{^Nummer}}<p>ohne Nummer</p>{{/Nummer}}{{#Nummer}}<p>mit Nummer</p>{{/Nummer}}'
     + '{{hint:Hinweis}}<div class="s">{{Tags}}|{{Card}}|{{Type}}|{{Deck}}|{{Subdeck}}</div>{{type:Name}}{{tts de_DE:Name}}';

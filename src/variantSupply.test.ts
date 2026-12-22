@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addCardVariant, createBasicNote, createCoreDeck } from "./coreModel.ts";
 import type { Card, CardStudyState } from "./coreTypes.ts";
-import { loadVariantSupply } from "./variantSupply.ts";
+import { loadVariantStockGaps, loadVariantSupply, VARIANT_STOCK_SIZE } from "./variantSupply.ts";
 
 const NOW = "2026-11-10T10:00:00.000Z";
 
@@ -37,6 +37,7 @@ test("der Vorrat trennt bereite von fehlenden Varianten und zählt nur Karten, d
   ]);
   assert.deepEqual(result, { ready: ["bereit"], missing: ["fehlt", "zeitpunkt-unbekannt"], partial: false });
   assert.match(requests[0].query, /is:due/);
+  assert.match(requests[0].query, /-prop:s</, "verneint, damit Importkarten mit unbekannter Haltbarkeit bleiben");
 });
 
 test("offline zählen nur die Karten auf diesem Gerät", async () => {
@@ -56,4 +57,48 @@ test("nur Stapel mit eingeschaltetem CoRe zählen; ohne einen wird nichts gelade
   const mixed = await supply([], [deck("a", "off"), deck("b", "on", "a"), deck("c", "off", "a")]);
   assert.deepEqual(mixed.requests.map((request) => request.deckIds), [["b"]]);
   assert.deepEqual((await supply([body("x")], [deck("a", "off")])).requests, []);
+});
+
+test("sind die 500 ältesten Karten versorgt, fällt eine fehlende dahinter trotzdem auf", async () => {
+  const covered = Array.from({ length: 500 }, (_, index) => body(`bereit-${index}`, { variant: true }));
+  const { result, requests } = await supply([...covered, body("fehlt")]);
+  assert.deepEqual([result.ready.length, result.missing, result.partial], [500, ["fehlt"], true]);
+  assert.match(requests[1].query, /-has:variant/);
+});
+
+const later = (days: number) => new Date(Date.parse(NOW) + days * 86_400_000).toISOString();
+
+async function stockGaps(bodies: ReturnType<typeof body>[], signal = new AbortController().signal) {
+  const byId = new Map(bodies.map((entry) => [entry.card.id, entry]));
+  const pages: number[] = [];
+  const gaps = await loadVariantStockGaps({
+    source: {
+      queryCardPage: async ({ page, pageSize, query }) => {
+        assert.doesNotMatch(query, /is:due/);
+        pages.push(page);
+        return { items: [...byId.keys()].slice(page * pageSize, (page + 1) * pageSize).map((id) => ({ id })), hasMore: (page + 1) * pageSize < byId.size };
+      },
+      openCards: async (ids) => ids.map((id) => byId.get(id) ?? null),
+    },
+    signal, decks: [createCoreDeck({ id: "a", name: "A", deckSettings: { coreMode: "on" } })], deckId: "a", now: NOW, timeZone: "UTC",
+  });
+  return { ids: gaps.map((gap) => gap.card.id), pages };
+}
+
+test("der Stapelvorrat umfasst die nächsten Karten, auch die erst später fälligen, und zählt vorhandene Varianten mit", async () => {
+  const { ids } = await stockGaps([
+    body("bereit", { variant: true }),
+    body("heute"),
+    body("später", { study: { lastReviewedAt: "2026-11-09T10:00:00.000Z", dueAt: later(20) } }),
+    body("zu-früh", { study: { lastReviewedAt: "2026-11-09T10:00:00.000Z" } }),
+  ]);
+  assert.deepEqual(ids, ["heute", "später"]);
+  const many = Array.from({ length: 40 }, (_, index) => body(`karte-${index}`, { variant: index < 5 }));
+  assert.deepEqual((await stockGaps(many)).ids, many.slice(5, VARIANT_STOCK_SIZE).map((entry) => entry.card.id));
+});
+
+test("die Vorratssuche endet nach 100 geprüften Karten und nach einem Abbruch", async () => {
+  const unripe = Array.from({ length: 400 }, (_, index) => body(`karte-${index}`, { study: { lastRating: "again" } }));
+  assert.deepEqual(await stockGaps(unripe), { ids: [], pages: [0, 1, 2, 3] });
+  assert.deepEqual(await stockGaps(unripe, AbortSignal.abort()), { ids: [], pages: [] });
 });

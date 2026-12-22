@@ -211,7 +211,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   if (!presentation) return <div {...host}>{concealed ? null : <StatusMessage tone="info" announce="polite">Kartendarstellung wird vorbereitet …</StatusMessage>}</div>;
   // Until the answer side matches the final input, the question stays visible instead of a loading state.
   const answerResult = !revealed ? null : typedAnswer === undefined ? presentation.answer : typedResult?.typed === typedAnswer ? typedResult.result : null;
-  // An original layout turns to its back like in Anki; the back repeats the front through `{{FrontSide}}`.
+  // An original layout turns to its back like in Anki; its back includes the front.
   const original = presentation.question.layout === "original";
   const oneFrame = interaction.kind === "cloze" || interaction.kind === "image-occlusion" || surface !== "review" || original;
   const diagnostics = [...presentation.question.diagnostics, ...(answerResult?.diagnostics ?? [])].filter((item, index, all) => all.findIndex((candidate) => candidate.code === item.code && candidate.detail === item.detail) === index);

@@ -27,7 +27,7 @@ test("fehlgeschlagene Anfragen zählen nicht zur Grenze von 200 Varianten je Sit
   const queue = createStudyVariantQueue(async (card) => {
     asked.push(card.id);
     if (Number(card.id.slice(5)) % 5 === 0) throw new Error("abgelehnt");
-    return card;
+    return { card, created: true };
   });
   queue.prepare(index, [], null, notes, NOW, 0, "UTC");
   for (const card of cards) queue.answered(deck, card);
@@ -45,7 +45,7 @@ test("nach fünf Fehlern in Folge pausiert die Anfrage fünf Minuten", async (co
   for (const card of cards.slice(0, 10)) queue.answered(deck, card);
   await settle();
   const beforePause = asked;
-  assert.ok(beforePause <= 6, "höchstens die fünf Fehler und die parallele Anfrage");
+  assert.ok(beforePause <= 8, "höchstens die fünf Fehler und die drei parallelen Anfragen");
   queue.answered(deck, cards[10]);
   assert.equal(asked, beforePause);
   context.mock.timers.setTime(Date.parse(NOW) + 5 * 60_000);
@@ -62,4 +62,85 @@ test("Karten, die sich nicht umformulieren lassen, halten die übrigen nicht auf
   for (const card of cards) queue.answered(deck, card);
   await settle();
   assert.equal(asked, 12);
+});
+
+test("anderswo erstellte Varianten zählen nicht zur Grenze der Sitzung", async () => {
+  const { deck, cards, notes, index } = session(210);
+  let asked = 0;
+  const queue = createStudyVariantQueue(async (card) => { asked++; return { card, created: false }; });
+  queue.prepare(index, [], null, notes, NOW, 0, "UTC");
+  for (const card of cards) queue.answered(deck, card);
+  await settle();
+  assert.equal(asked, 210);
+});
+
+test("wer schneller klickt, als die KI antwortet, holt den Vorlauf nicht ein: kommende Karten gehen vor beantworteten, die gezeigte kommt zuletzt", async () => {
+  const { deck, cards, notes, index } = session(12);
+  const asked: string[] = [];
+  const answers: Array<() => void> = [];
+  const queue = createStudyVariantQueue((card) => {
+    asked.push(card.id);
+    return new Promise((resolve) => answers.push(() => resolve({ card, created: true })));
+  });
+  const keys = cards.map((card) => `deck:${card.id}`);
+  queue.prepare(index, keys, keys[0], notes, NOW, 0, "UTC");
+  assert.deepEqual(asked, ["card-1", "card-2", "card-3", "card-4"]);
+  queue.answered(deck, cards[0]);
+  queue.prepare(index, keys.slice(1), keys[1], notes, NOW, 0, "UTC");
+  for (let round = 0; round < 12; round++) {
+    for (const answer of answers.splice(0)) answer();
+    await settle();
+  }
+  assert.deepEqual(asked.slice(4), ["card-5", "card-6", "card-7", "card-8", "card-9", "card-10", "card-11", "card-0"]);
+});
+
+test("der Vorrat stellt neue Karten vor die wartenden, bringt ihre Notizen mit und meldet, warum eine Variante fehlt", async () => {
+  const { deck, cards, notes } = session(8);
+  const asked: string[] = [];
+  const answers: Array<(error?: Error) => void> = [];
+  const queue = createStudyVariantQueue((card) => {
+    asked.push(card.id);
+    return new Promise((resolve, reject) => answers.push((error) => error ? reject(error) : resolve({ card, created: true })));
+  });
+  const entry = (card: Card) => ({ card, deck, note: notes.get(card.noteId)! });
+  queue.refill(cards.slice(0, 6).map(entry));
+  queue.refill(cards.slice(6).map(entry));
+  assert.equal(queue.stateOf("card-0"), "running");
+  assert.equal(queue.stateOf("card-6"), "waiting");
+  answers[0](new AiCardVariantContractError("unchanged_front", "Nicht umformuliert."));
+  for (const answer of answers.slice(1, 3)) answer();
+  await settle();
+  queue.clear();
+  answers[3]();
+  await settle();
+  assert.deepEqual(asked, ["card-0", "card-1", "card-2", "card-3", "card-6", "card-7", "card-4"]);
+  assert.equal(queue.stateOf("card-0"), "unchanged_front");
+});
+
+test("der Vorrat fragt nach einem Netzausfall dieselben Karten erneut, abgelehnte nicht, und kennt keine Sitzungsgrenze", async () => {
+  const { deck, cards, notes } = session(230);
+  const asked: string[] = [];
+  let online = false;
+  const queue = createStudyVariantQueue(async (card) => {
+    asked.push(card.id);
+    if (card.id === "card-1") throw new AiCardVariantContractError("not_rephrasable", "Nicht umformulierbar.");
+    if (!online) throw new Error("nicht erreichbar");
+    return { card, created: true };
+  }, Infinity);
+  const entries = cards.map((card) => ({ card, deck, note: notes.get(card.noteId)! }));
+  queue.refill(entries.slice(0, 3));
+  await settle();
+  online = true;
+  queue.refill(entries);
+  await settle();
+  assert.deepEqual(asked.slice(0, 5), ["card-0", "card-1", "card-2", "card-0", "card-2"]);
+  assert.equal(asked.length, 232);
+});
+
+test("eine Variante, die erst zur schon gezeigten Karte eintrifft, meldet die Diagnose als verspätet", async () => {
+  const { cards, notes, index } = session(1);
+  const queue = createStudyVariantQueue(async (card) => ({ card, created: true }));
+  queue.prepare(index, ["deck:card-0"], "deck:card-0", notes, NOW, 0, "UTC");
+  await settle();
+  assert.equal(queue.stateOf(cards[0].id), "arrived-late");
 });

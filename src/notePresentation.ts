@@ -253,7 +253,11 @@ const themeVariables = (theme: NotePresentationTheme) => `:root{${Object.entries
 
 type LayoutTemplate = NoteTypeSource["templates"][number];
 type LayoutSide = "question" | "answer";
-interface LayoutContext { fields: Map<string, NoteField>; special: Record<string, string>; side: LayoutSide; ordinal: number; frontSide: string; typedAnswer: string | undefined }
+interface LayoutContext {
+  fields: Map<string, NoteField>; special: Record<string, string>; side: LayoutSide; ordinal: number; typedAnswer: string | undefined;
+  /** Fields the expansion has shown so far, `special:FrontSide` included. */
+  shown: Set<string>;
+}
 
 interface PreparedLayoutCss { ownDesign: boolean; css: string; nightRules: boolean; media: string[] }
 // Each note type's CSS and each template's parsed sides are prepared once, not per card or page turn.
@@ -325,10 +329,14 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext) {
   const walk = (items: SafeTemplateAstNode[]) => {
     for (const node of items) {
       if (node.kind === "text") html += node.value;
-      else if (node.kind === "front-side") html += context.frontSide;
+      else if (node.kind === "front-side") {
+        html += context.special.FrontSide;
+        context.shown.add("special:FrontSide");
+      }
       else if (node.kind === "conditional") {
         if (emptyField(value(node.fieldId, node.sourceName)) === node.inverted) walk(node.children);
       } else {
+        if (!node.filters.includes("type") && !emptyField(value(node.fieldId, node.sourceName))) context.shown.add(node.fieldId);
         // Anki applies the filter next to the field name first.
         const filtered = node.filters.reduceRight((current, filter) => layoutFilter(current, filter, node.sourceName, context), value(node.fieldId, node.sourceName));
         html += html.lastIndexOf("<") > html.lastIndexOf(">") ? escapeHtml(notePlainText(filtered)) : filtered;
@@ -353,16 +361,25 @@ async function renderOriginalLayout({ note, card, side, surface, theme, mathCss,
     special: {
       Tags: note.content.tags.join(" "), Type: source.name, Card: template.name, CardFlag: card.ankiFlag ? `flag${card.ankiFlag}` : "",
       Deck: deckName, Subdeck: deckName.split("::").at(-1)!,
-      [`c${ordinal}`]: "1",
+      FrontSide: "", [`c${ordinal}`]: "1",
     },
     side: "question",
     ordinal,
-    frontSide: "",
     typedAnswer,
+    shown: new Set(),
   };
   const question = expandLayout(ast.front, context);
   if (!showsContent(question)) return null;
-  const raw = side === "question" ? question : expandLayout(ast.back, { ...context, side: "answer", frontSide: question });
+  let raw = question;
+  if (side === "answer") {
+    const back: LayoutContext = { ...context, side: "answer", special: { ...context.special, FrontSide: question }, shown: new Set() };
+    raw = expandLayout(ast.back, back);
+    // A back that shows none of the question would leave the answer without it; one that shows a part does so on purpose.
+    const asked = [...context.shown].filter((id) => context.fields.has(id));
+    if (source.kind === 0 && asked.length && !["special:FrontSide", ...asked].some((id) => back.shown.has(id))) {
+      raw = `${question}${/\bid\s*=\s*["']?answer\b/i.test(raw) ? "" : '<hr id="answer">'}${raw}`;
+    }
+  }
   const diagnostics: TemplateDiagnostic[] = [];
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
   const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, true))(raw);

@@ -262,6 +262,25 @@ test("[Vertrag: manuell mit PDF bis Bearbeiten und Review] @golden-e2e @beta-cor
   await expect.poll(() => deckReviewEventCount(page, createdDeck.id)).toBe(reviewsBefore + 1);
 });
 
+test("nach dem Öffnen liegt ohne Klick für die nächsten 15 Karten eine Variante bereit; die erste Karte kommt schon umformuliert", async ({ page }) => {
+  const runtimeErrors = collectBrowserErrors(page);
+  const asked: string[] = [];
+  await page.route("**/api/ai/card-variant", async (route) => {
+    const { source } = route.request().postDataJSON() as { source: { front: string; back: string } };
+    asked.push(source.front);
+    await route.fulfill({ json: { variant: { front: `Anders gefragt: ${source.front}`, back: source.back }, model: "provider/model:free", privacyMode: "zdr", usage: null } });
+  });
+  await resetToFreshLocalState(page);
+  await expect.poll(() => asked.length, { timeout: 20_000 }).toBe(15);
+  expect(new Set(asked).size).toBe(15);
+
+  await mainMenu(page).getByRole("button", { name: "Lernen" }).click();
+  await page.getByTestId(`learn-deck-row-${DECK_IDS.root}`).getByRole("button", { name: /lernen/ }).click();
+  await expect(page.getByTestId("study-card-content")).toHaveAttribute("data-variant-state", "variant");
+  await expect(page.frameLocator('iframe[title="Frage"]').first().locator("body")).toContainText("Anders gefragt:");
+  expect(runtimeErrors).toEqual([]);
+});
+
 const AI_VARIANT_DEMO_APKG = fileURLToPath(new URL("../../fixtures/apkg/ai-variant-card-kinds.apkg", import.meta.url));
 
 test("[Vertrag: KI-Varianten je Kartenart, Zähler, Stapellauf und Anzeigen] Der Demo-Stapel erhält Varianten für alle Kartenarten und zeigt Karten ohne Variante", async ({ page }: any) => {
