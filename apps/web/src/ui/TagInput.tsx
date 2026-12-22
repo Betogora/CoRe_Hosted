@@ -4,7 +4,7 @@ import { normalizeTags } from "#core/coreModel.ts";
 import { canonicalTagSpelling, suggestTags, type TagDirectoryEntry } from "#core/tagDirectory.ts";
 import { CoreTooltip } from "./tooltipUi.tsx";
 
-const tagKey = (tag: string) => tag.toLocaleLowerCase("und");
+const tagKey = (tag: string) => tag.toLowerCase();
 
 export function tagLeaf(tag: string): string {
   return tag.split("::").at(-1) || tag;

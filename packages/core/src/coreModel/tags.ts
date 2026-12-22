@@ -10,9 +10,9 @@ function normalizeTag(tag: string): string {
     .join("::");
 }
 
-/** Case-insensitive identity of a tag, as Anki's `unicase`. */
+/** Case-insensitive identity of a tag, as Anki's `unicase`. `toLocaleLowerCase("und")` returns the same about 70 times slower. */
 export function tagKey(tag: string): string {
-  return tag.toLocaleLowerCase("und");
+  return tag.toLowerCase();
 }
 
 /**

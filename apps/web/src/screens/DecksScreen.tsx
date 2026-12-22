@@ -591,7 +591,7 @@ export function DecksScreen({
               const deckIds = decks.filter((deck) => !deck.deletedAt).map((deck) => deck.id);
               // The cloud directory follows only once the change is synchronized, so the list shows it locally;
               // reopening the manager loads it again. Undoing a plain rename renames back, anything else reloads.
-              const merged = to !== null && tagDirectory.some((entry) => entry.tag.toLocaleLowerCase("und") === to.toLocaleLowerCase("und"));
+              const merged = to !== null && tagDirectory.some((entry) => entry.tag.toLowerCase() === to.toLowerCase());
               const ran = await runCardBatchAction(() => onListHitCardIds!({ deckIds, query: `tag:${from}`, searchContext }), { kind: "tag-rename", from, to }, (cards) => to === null ? `Tag bei ${cards} gelöscht` : `Tag bei ${cards} umbenannt`, () => {
                 if (to !== null && !merged) setTagDirectory((entries) => renameDirectoryTag(entries, to, from));
                 else setTagDirectoryVersion((version) => version + 1);
