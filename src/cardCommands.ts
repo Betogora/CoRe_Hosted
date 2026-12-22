@@ -12,7 +12,7 @@ import { createWorkspaceDeck } from "./coreWorkspace.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { createGlobalDefaultDeckSettings } from "./globalLearningDefaults.ts";
 import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
-import type { createSupabaseBrowserClient } from "./supabaseClient.ts";
+import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
 import type { AiCardHelpRequest } from "./aiCardHelpContract.ts";
 import type { SummaryGenerationInput } from "./aiLearningSummary.ts";
 import type { LearningContentAccount } from "./learningSummaries.ts";
@@ -35,7 +35,7 @@ export interface CardCommandsContext {
   repository: IndexedDbCoreRepository;
   /** The service follows the media store, which arrives after the workspace opened. */
   hydration: () => WorkspaceHydrationService | null;
-  cloud: ReturnType<typeof createSupabaseBrowserClient> | null;
+  cloud: ReturnType<typeof getSupabaseBrowserClient> | null;
   syncEngine: () => AccountSyncEngine | null;
   /** Applies the repository's shell state to the store; without `preserveCardPages` it empties the card pages. */
   refresh: (options?: { preserveCardPages?: boolean }) => unknown;

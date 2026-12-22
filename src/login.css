@@ -1,0 +1,2 @@
+/* The styles of the login package; `postcss.config.ts` leaves out what it never uses. */
+@import "./styles.css";

@@ -33,6 +33,7 @@ export function useCardVariantBatch({ cards, store, generate, onToast }: {
   const [view, setView] = React.useState<CardVariantBatchView | null>(null);
   const controllerRef = React.useRef<AbortController | null>(null);
   const countRef = React.useRef(0);
+  React.useEffect(() => () => controllerRef.current?.abort(), []);
   /**
    * The deck itself always counts: switching CoRe on starts an action before the store has the new setting. A catalog
    * list of its own, so the card lists keep their pages.

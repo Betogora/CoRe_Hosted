@@ -317,10 +317,6 @@ async function getCurrentUser<User extends CloudAuthUser>(client: UserClient<Use
   return data?.user ?? null;
 }
 
-export async function getCloudUser<User extends CloudAuthUser>(client: UserClient<User>) {
-  return getCurrentUser(client);
-}
-
 /**
  * The user of the session auth-js keeps in its storage, read without refreshing the token; null without a readable one.
  * An expired token cannot be refreshed without a network, and auth-js retries for up to 30 s before it gives up.
@@ -403,8 +399,8 @@ export async function signUpCloudAccount<User extends CloudAuthUser>(
 }
 
 /**
- * The signed-in user, so the caller boots without asking the auth server again, and the first profile write, which
- * may run alongside the boot because a later profile patch inserts a missing row itself.
+ * Resolves with the stored session; the first profile write may run alongside the app's start, because a later profile
+ * patch inserts a missing row itself.
  */
 export async function signInCloudAccount<User extends CloudAuthUser>(
   client: AuthClient<{ signInWithPassword(credentials: { email: string; password: string }): PromiseLike<{ data: { user: User | null }; error: unknown }> }>,
@@ -427,7 +423,7 @@ export async function signInCloudAccount<User extends CloudAuthUser>(
   )).then(({ error }) => {
     if (error) throw error;
   });
-  return { user: data.user, profileStored };
+  return { profileStored };
 }
 
 export async function signInWithMagicLink(

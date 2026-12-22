@@ -10,7 +10,6 @@ import {
   createPendingCloudProfile,
   createProfileRow,
   formatCloudAuthError,
-  getCloudUser,
   getCloudWorkspaceUser,
   getPersistedCloudUser,
   markCloudSignedOut,
@@ -97,12 +96,11 @@ test("cloud sign-in creates a missing profile without overwriting an existing on
   const signedIn = await signInCloudAccount(client, { email: user.email }, "supersecret");
   await signedIn.profileStored;
 
-  assert.equal(signedIn.user.id, user.id);
   assert.deepEqual(upserts[0]?.options, { onConflict: "id", ignoreDuplicates: true });
   assert.equal(upserts[0]?.row.id, user.id);
 });
 
-test("cloud sign-in returns the user before the profile write and reports its failure separately", async () => {
+test("cloud sign-in finishes before the profile write and reports its failure separately", async () => {
   const failure = { message: "Profil nicht gespeichert" };
   const client = {
     auth: { async signInWithPassword() { return { data: { user }, error: null }; } },
@@ -111,7 +109,6 @@ test("cloud sign-in returns the user before the profile write and reports its fa
 
   const signedIn = await signInCloudAccount(client, { email: user.email }, "supersecret");
 
-  assert.equal(signedIn.user.id, user.id);
   await assert.rejects(signedIn.profileStored, (error) => error === failure);
 });
 
@@ -205,9 +202,9 @@ test("cloud auth distinguishes a missing session from an expired session", async
     },
   };
 
-  assert.equal(await getCloudUser(missingClient), null);
+  assert.equal(await getCloudWorkspaceUser(missingClient, true), null);
 // @ts-expect-error
-  await assert.rejects(() => getCloudUser(expiredClient), (error) => error?.code === "session_expired");
+  await assert.rejects(() => getCloudWorkspaceUser(expiredClient, true), (error) => error?.code === "session_expired");
 });
 
 test("offline workspace start reads the persisted session without a network auth request", async () => {

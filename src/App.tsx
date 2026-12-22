@@ -1,6 +1,6 @@
 import React from "react";
-import { ChevronRight, Database, Layers } from "lucide-react";
-import { authPhases, createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell, shouldShowAuthGate } from "./accountSession.ts";
+import { ChevronRight, Layers } from "lucide-react";
+import { createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell } from "./accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
 import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
@@ -11,6 +11,7 @@ import { createImportCommands } from "./importCommands.ts";
 import { formatLimitSummary } from "./screens/screenConstants.ts";
 import { createMenuModel } from "./menuModel.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
+import type { AuthNotice } from "./startSession.ts";
 import { createWorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import { createStudyPreparation } from "./studyPreparation.ts";
 import { useStudySession } from "./useStudySession.ts";
@@ -28,20 +29,20 @@ import { formatSimulationDate } from "./simulationClock.ts";
 import { useNavigationGuard } from "./useNavigationGuard.ts";
 import { useSettingsOverlay } from "./useSettingsOverlay.ts";
 import { requestPersistentWorkspaceStorage } from "./workspaceStorage.ts";
-import { AuthGateScreen } from "./screens/AuthGateScreen.tsx";
 import { AppNavigation } from "./ui/AppNavigation.tsx";
 import { ActionDialog, EmptyState, SoftPanel } from "./ui/coreUi.tsx";
-import { ActionButton } from "./ui/actionUi.tsx";
-import { CoreWordmark } from "./ui/CoreWordmark.tsx";
-import { useToast } from "./ui/feedbackUi.tsx";
+import { ToastProvider, useToast } from "./ui/feedbackUi.tsx";
+import { LoadingScreen } from "./LoadingScreen.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "./ui/noteLayoutContext.ts";
 import { ShellBackContext, type ShellBack } from "./ui/shellBack.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
 import { VariantGenerationBarWiring } from "./screens/VariantGenerationBarWiring.tsx";
 import { useCardVariantBatch } from "./useCardVariantBatch.ts";
 import { SettingsSaveBar } from "./ui/SettingsSaveBar.tsx";
+import { CoreTooltipProvider } from "./ui/tooltipUi.tsx";
+import "./styles.css";
+import "./ui/brainMascot.css";
 const menu = createMenuModel();
-const magicLinkEnabled = import.meta.env.VITE_ENABLE_MAGIC_LINK === "true";
 
 const viewScreens: Record<AppViewId, React.ComponentType> = {
   uebersicht: DashboardScreenWiring,
@@ -54,25 +55,6 @@ const viewScreens: Record<AppViewId, React.ComponentType> = {
   hilfe: HelpScreenWiring,
 };
 
-function LoadingScreen({ message = "CoRe wird geladen.", onRetry }: { message?: string; onRetry?: () => void }) {
-  return (
-    <main className="core-centered-viewport grid min-h-dvh min-w-0 place-items-center bg-core-surface px-6 py-10 text-core-text">
-      <SoftPanel className="w-full max-w-md p-6">
-        <div className="flex items-center gap-3">
-          <Database size={22} className="shrink-0 text-core-action" aria-hidden="true" />
-          <div>
-            <h1 className="core-heading-2"><CoreWordmark /></h1>
-            <p className="mt-1 core-body text-core-muted" role="status" aria-live="polite">
-              {message}
-            </p>
-            {onRetry ? <ActionButton variant="primary" className="mt-4" onClick={onRetry}>Erneut versuchen</ActionButton> : null}
-          </div>
-        </div>
-      </SoftPanel>
-    </main>
-  );
-}
-
 function ScreenLoadingFallback() {
   return (
     <div className="grid min-h-[20rem] place-items-center" role="status" aria-live="polite">
@@ -84,12 +66,18 @@ function ScreenLoadingFallback() {
   );
 }
 
-export function App() {
-  const [workspaceStore] = React.useState(createWorkspaceStore);
-  return <WorkspaceStoreContext.Provider value={workspaceStore}><AppContent /></WorkspaceStoreContext.Provider>;
+interface AppProps {
+  /** The server has just issued the session, so the start does not ask it again. */
+  signedInHere: boolean;
+  onAuthRequired: (notice: AuthNotice) => void;
 }
 
-function AppContent() {
+export function App(props: AppProps) {
+  const [workspaceStore] = React.useState(createWorkspaceStore);
+  return <CoreTooltipProvider><ToastProvider><WorkspaceStoreContext.Provider value={workspaceStore}><AppContent {...props} /></WorkspaceStoreContext.Provider></ToastProvider></CoreTooltipProvider>;
+}
+
+function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const workspaceStore = useWorkspaceStore();
   const navigationItems = React.useMemo(() => menu.listNavigationItems(), []);
   const showToast = useToast();
@@ -105,16 +93,9 @@ function AppContent() {
       sync.setSyncStatus(status);
     },
     syncStatus(status) { sync.setSyncStatus(status); },
-    discarded() {
-      sync.setAppState(null);
-      workspaceStore.clear();
-    },
-    signedOut() {
-      resetBrowserRouteToDefault();
-      clock.changeSimulationOffset(0);
-      importSession.discard();
-    },
-  });
+    signedOut() { resetBrowserRouteToDefault(); },
+    authRequired: onAuthRequired,
+  }, signedInHere);
   const { supabase, supabaseUrl, authPhase, cloudUser, workspaceRepository, syncEngine, syncEngineRef, bootRunRef } = account;
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const [mediaStore, setMediaStore] = React.useState<AccountMediaStore | null>(null);
@@ -129,7 +110,7 @@ function AppContent() {
   const pomodoro = usePomodoroTimer(cloudUser?.id);
   React.useEffect(() => {
     let active = true;
-    if (!cloudUser || !supabase) {
+    if (!cloudUser) {
       setMediaStore(null);
       return () => { active = false; };
     }
@@ -140,7 +121,7 @@ function AppContent() {
     return () => { active = false; };
   }, [cloudUser, supabase, supabaseUrl]);
   const workspaceHydrationService = React.useMemo(() => (
-    supabase && workspaceRepository
+    workspaceRepository
       ? createWorkspaceHydrationService({ client: supabase, repository: workspaceRepository, mediaStore })
       : null
   ), [mediaStore, supabase, workspaceRepository]);
@@ -204,11 +185,11 @@ function AppContent() {
   const latestSyncNow = useStableCallback(sync.syncNow);
   const requestSync = () => syncEngineRef.current?.requestSync();
   const cardCommands = React.useMemo(() => workspaceRepository ? createCardCommands({
-    store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, cloud: supabase ?? null,
+    store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, cloud: supabase,
     syncEngine: () => syncEngineRef.current, refresh: latestRefresh, now: latestLearningNow, bootRun: bootRunRef,
   }) : null, [bootRunRef, latestHydration, latestLearningNow, latestRefresh, supabase, syncEngineRef, workspaceRepository, workspaceStore]);
   const studyPreparation = React.useMemo(() => workspaceRepository ? createStudyPreparation({
-    store: workspaceStore, repository: workspaceRepository, hydration: workspaceHydrationService, cloud: supabase ?? null, now: latestLearningNow,
+    store: workspaceStore, repository: workspaceRepository, hydration: workspaceHydrationService, cloud: supabase, now: latestLearningNow,
   }) : null, [latestLearningNow, supabase, workspaceHydrationService, workspaceRepository, workspaceStore]);
   const study = useStudySession({ preparation: studyPreparation, repository: workspaceRepository, cardCommands, refresh: latestRefresh, requestSync, now: clock.learningNow });
   const deckCommands = React.useMemo(() => workspaceRepository ? createDeckCommands({
@@ -217,10 +198,10 @@ function AppContent() {
   }) : null, [latestHydration, latestRefresh, latestSyncNow, study.setDecks, syncEngineRef, workspaceRepository, workspaceStore]);
   const studyStart = useStudyStart({ preparation: studyPreparation, session: study, navigation, deckCommands, clock });
   const importCommands = React.useMemo(() => workspaceRepository ? createImportCommands({
-    store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, cloud: supabase ?? null,
+    store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, cloud: supabase,
     syncEngine: () => syncEngineRef.current, refresh: latestRefresh,
   }) : null, [latestHydration, latestRefresh, supabase, syncEngineRef, workspaceRepository, workspaceStore]);
-  const importSession = useImportSession(importCommands, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine) && Boolean(supabase), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
+  const importSession = useImportSession(importCommands, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
   const flagNamesKey = state?.profile.uiPreferences.flagNames.join("\n") ?? "";
   const cardEditorServices = React.useMemo(() => cardCommands?.createCardEditorServices(flagNamesKey.split("\n"), openSettings) ?? null, [cardCommands, flagNamesKey, openSettings]);
   const variantBatch = useCardVariantBatch({ cards: workspaceHydrationService, store: workspaceStore, generate: (...args) => cardCommands!.generateDeckCardVariant(...args), onToast: showToast });
@@ -271,24 +252,6 @@ function AppContent() {
           ? "Daten konnten auf diesem Gerät noch nicht geladen werden."
           : "Deine Cloud-Daten werden geladen."}
         onRetry={account.baselineLoadFailed ? account.retryCloudBootstrap : undefined}
-      />
-    );
-  }
-
-  if (shouldShowAuthGate(authPhase)) {
-    return (
-      <AuthGateScreen
-        configured={Boolean(supabase)}
-        recoveryMode={authPhase === authPhases.passwordRecovery}
-        busy={account.authBusy}
-        message={account.authMessage}
-        messageType={account.authMessageType}
-        onSignIn={account.signIn}
-        onSignUp={account.signUp}
-        onResetPassword={account.resetPassword}
-        onMagicLink={account.sendMagicLink}
-        showMagicLink={magicLinkEnabled}
-        onUpdatePassword={account.updatePassword}
       />
     );
   }

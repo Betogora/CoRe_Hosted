@@ -1,27 +1,9 @@
 import type { SyncStatus } from "./coreTypes.ts";
 
-export const authPhases = Object.freeze({
-  checkingSession: "checking-session",
-  configError: "config-error",
-  signedOut: "signed-out",
-  passwordRecovery: "password-recovery",
-  loadingCloud: "loading-cloud",
-  ready: "ready",
-});
-
-export type AuthPhase = (typeof authPhases)[keyof typeof authPhases];
-
-export function authPhaseForSession({ configured, user }: { configured: boolean; user: unknown }): AuthPhase {
-  if (!configured) return authPhases.configError;
-  return user ? authPhases.loadingCloud : authPhases.signedOut;
-}
-
-export function shouldShowAuthGate(authPhase: AuthPhase) {
-  return authPhase === authPhases.configError || authPhase === authPhases.signedOut || authPhase === authPhases.passwordRecovery;
-}
+export type AuthPhase = "checking-session" | "loading-cloud" | "ready";
 
 export function shouldShowAppShell(authPhase: AuthPhase) {
-  return authPhase === authPhases.ready;
+  return authPhase === "ready";
 }
 
 export function createSyncIdleStatus(): SyncStatus {

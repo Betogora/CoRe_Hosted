@@ -31,6 +31,7 @@ test("build chunk budget reports every JavaScript chunk above the fixed limit", 
 
 test("compressed budgets cover the initial graph, lazy additions and workers", () => {
   assert.deepEqual(collectCompressedBudgetGroups(manifest), {
+    login: ["assets/index.js"],
     initial: ["assets/index.js"],
     lazyRoutes: { CreationScreen: ["assets/creation.js", "assets/vendor.js"] },
     workers: ["assets/pdf.worker.mjs"],
@@ -42,6 +43,7 @@ test("compressed budgets cover the initial graph, lazy additions and workers", (
     "assets/pdf.worker.mjs": 525 * 1024 + 1,
   }), [
     { kind: "worker", name: "assets/pdf.worker.mjs", bytes: 525 * 1024 + 1, maxBytes: 525 * 1024 },
+    { kind: "login", name: "Anmeldepaket", bytes: 225 * 1024 + 1, maxBytes: 40 * 1024 },
     { kind: "initial", name: "initialer Importgraph", bytes: 225 * 1024 + 1, maxBytes: 225 * 1024 },
     { kind: "lazy-route", name: "CreationScreen", bytes: 200 * 1024 + 1, maxBytes: 200 * 1024 },
   ]);
@@ -51,6 +53,7 @@ test("modulepreloaded chunks count toward the initial graph instead of the lazy 
   const preloaded = readModulePreloads('<link rel="modulepreload" crossorigin href="/assets/vendor.js"><script type="module" src="/assets/index.js"></script>');
   assert.deepEqual(preloaded, ["assets/vendor.js"]);
   assert.deepEqual(collectCompressedBudgetGroups(manifest, preloaded), {
+    login: ["assets/index.js"],
     initial: ["assets/index.js", "assets/vendor.js"],
     lazyRoutes: { CreationScreen: ["assets/creation.js"] },
     workers: ["assets/pdf.worker.mjs"],

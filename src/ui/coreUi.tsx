@@ -9,10 +9,8 @@ import { CoreTooltip } from "./tooltipUi.tsx";
 import { useShellBack } from "./shellBack.ts";
 import { useModalDialog } from "./useModalDialog.ts";
 
-interface SoftPanelProps extends HTMLAttributes<HTMLElement> {
-  children?: ReactNode;
-  ref?: React.Ref<HTMLElement>;
-}
+export { SoftPanel } from "./SoftPanel.tsx";
+
 interface ActionDialogProps {
   open: boolean;
   title: string;
@@ -29,13 +27,6 @@ interface ActionDialogProps {
   destructive?: boolean;
 }
 
-export function SoftPanel({ children, className = "", ...props }: SoftPanelProps) {
-  return (
-    <section {...props} className={`core-surface-raised min-w-0 rounded-panel ${className}`}>
-      {children}
-    </section>
-  );
-}
 export function ActionDialog({
   open,
   title,

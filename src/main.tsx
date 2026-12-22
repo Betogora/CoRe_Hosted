@@ -1,16 +1,13 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App.tsx";
 import { AppErrorBoundary } from "./AppErrorBoundary.tsx";
 import { markAppStarted, markServiceWorkerContext } from "./appPerformance.ts";
 import { installReactParity } from "./preactReactParity.ts";
 import { initializeCoreTheme } from "./coreTheme.ts";
 import { installFocusRing } from "./ui/focusRing.ts";
 import { registerAppModuleLoadErrors, registerCoreServiceWorker } from "./pwa.ts";
-import { ToastProvider } from "./ui/feedbackUi.tsx";
-import { CoreTooltipProvider } from "./ui/tooltipUi.tsx";
-import "./styles.css";
-import "./ui/brainMascot.css";
+import { StartGate } from "./StartGate.tsx";
+import "./login.css";
 
 markAppStarted();
 markServiceWorkerContext(typeof navigator === "undefined" || !("serviceWorker" in navigator)
@@ -28,7 +25,7 @@ function ApplicationRoot() {
     throw new Error("core_e2e_render_error");
   }
 
-  return <App />;
+  return <StartGate />;
 }
 
 const rootElement = document.getElementById("root");
@@ -36,11 +33,7 @@ if (!rootElement) throw new Error("CoRe-Rootelement fehlt.");
 
 createRoot(rootElement).render(
   <AppErrorBoundary>
-    <CoreTooltipProvider>
-      <ToastProvider>
-        <ApplicationRoot />
-      </ToastProvider>
-    </CoreTooltipProvider>
+    <ApplicationRoot />
   </AppErrorBoundary>,
 );
 

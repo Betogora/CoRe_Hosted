@@ -1,7 +1,7 @@
 import React from "react";
 import { AlertTriangle, Home, RefreshCw } from "lucide-react";
 import { ActionButton } from "./ui/actionUi.tsx";
-import { SoftPanel } from "./ui/coreUi.tsx";
+import { SoftPanel } from "./ui/SoftPanel.tsx";
 
 interface AppErrorBoundaryProps { children?: React.ReactNode }
 interface AppErrorBoundaryState { hasError: boolean }

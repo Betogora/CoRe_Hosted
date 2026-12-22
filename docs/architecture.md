@@ -10,7 +10,7 @@ CoRe ist eine Vite-SPA in TypeScript mit React-API auf `preact/compat`. Eine Än
 ```schaubild
 Titel: Schichten; Abhängigkeiten zeigen nur nach unten
 Gruppe: Screens und Verdrahtung
-App-Shell | App.tsx: Anmeldung, Navigation, aktiver Bildschirm
+App-Shell | StartGate.tsx: Anmeldung; App.tsx: Navigation, aktiver Bildschirm
 Screens | screens/: Produkt-UI, je Bildschirm eine Verdrahtung
 UI-Bausteine | ui/: gemeinsame Komponenten und Tokens
 Pfeil: über useAppServices
@@ -201,7 +201,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 - Der Worker liest die Datei mit `readAnkiPackage` (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.
 - Beim Commit schreibt er Chunks in Fremdschlüsselreihenfolge selbst in IndexedDB, je Chunk mit Suchtext (ohne DOM) und Outbox in einer Transaktion; der Main Thread führt per versioniertem Protokoll Schreibwarteschlange, Outbox und SHA-1-geprüfte Medien.
-- Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen laufen nur Outbox und Medienqueue weiter. `interruptedImport` (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
+- Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. `interruptedImport` (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
 
 ### Reimport
 

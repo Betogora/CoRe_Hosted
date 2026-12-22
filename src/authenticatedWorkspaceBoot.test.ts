@@ -4,9 +4,9 @@ import "fake-indexeddb/auto";
 import type { User } from "@supabase/supabase-js";
 import { applyBootstrapProfile, bootAuthenticatedWorkspace, firstSyncChanged, startAuthenticatedWorkspaceSessionLifecycle } from "./authenticatedWorkspaceBoot.ts";
 import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
-import type { createSupabaseBrowserClient } from "./supabaseClient.ts";
+import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
 
-type SupabaseBrowserClient = NonNullable<ReturnType<typeof createSupabaseBrowserClient>>;
+type SupabaseBrowserClient = ReturnType<typeof getSupabaseBrowserClient>;
 
 function completeProfile(userId: string) {
   return {
@@ -111,22 +111,6 @@ test("liefert den lokalen Workspace, bevor der Cloud-Bootstrap beendet ist", asy
   boot.repository.close();
 });
 
-test("session lifecycle reports missing browser configuration without starting work", () => {
-  let unavailable = false;
-  const cleanup = startAuthenticatedWorkspaceSessionLifecycle({
-    supabase: null,
-    onUnavailable() { unavailable = true; },
-    onSignedOut() {},
-    onRedirectError() {},
-    onPasswordRecovery() {},
-    async onBoot() {},
-    onSessionRejected() {},
-    onFailure() {},
-  });
-  assert.equal(unavailable, true);
-  cleanup();
-});
-
 test("session lifecycle ignores boot and recovery results after unmount", async () => {
   const user = { id: "account-a" } as User;
   let resolveUser: ((value: { data: { user: User }; error: null }) => void) | null = null;
@@ -148,7 +132,6 @@ test("session lifecycle ignores boot and recovery results after unmount", async 
 
   const cleanup = startAuthenticatedWorkspaceSessionLifecycle({
     supabase,
-    onUnavailable() {},
     onSignedOut() {},
     onRedirectError() {},
     onPasswordRecovery() { recoveries += 1; },
@@ -187,7 +170,6 @@ test("a session that auth-js later signs out discards the started workspace, bef
   } as unknown as SupabaseBrowserClient;
   const cleanup = startAuthenticatedWorkspaceSessionLifecycle({
     supabase,
-    onUnavailable() {},
     onSignedOut() {},
     onRedirectError() {},
     onPasswordRecovery() {},
@@ -219,7 +201,6 @@ test("session lifecycle cold-starts offline from the persisted Supabase session"
 
   const cleanup = startAuthenticatedWorkspaceSessionLifecycle({
     supabase,
-    onUnavailable() {},
     onSignedOut() {},
     onRedirectError() {},
     onPasswordRecovery() {},
@@ -246,10 +227,10 @@ function sessionClient(user: User, confirm: () => Promise<{ data: { user: User |
   return { supabase, calls };
 }
 
-function lifecycle(supabase: SupabaseBrowserClient, events: string[]) {
+function lifecycle(supabase: SupabaseBrowserClient, events: string[], confirmed = false) {
   return startAuthenticatedWorkspaceSessionLifecycle({
     supabase,
-    onUnavailable() { events.push("unavailable"); },
+    confirmed,
     onSignedOut() { events.push("signed-out"); },
     onRedirectError() { events.push("redirect-error"); },
     onPasswordRecovery() { events.push("recovery"); },
@@ -271,6 +252,17 @@ test("session lifecycle starts the workspace from the persisted session while th
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(events, ["boot:account-a"]);
   assert.deepEqual(calls, ["getSession", "getUser"]);
+  cleanup();
+});
+
+test("session lifecycle does not confirm a session the server has just issued", async () => {
+  const user = { id: "account-a" } as User;
+  const { supabase, calls } = sessionClient(user, async () => ({ data: { user: null }, error: new Error("429") }));
+  const events: string[] = [];
+  const cleanup = lifecycle(supabase, events, true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(events, ["boot:account-a"]);
+  assert.deepEqual(calls, ["getSession"]);
   cleanup();
 });
 

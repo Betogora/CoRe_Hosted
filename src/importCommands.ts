@@ -7,7 +7,7 @@ import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { createGlobalDefaultDeckSettings } from "./globalLearningDefaults.ts";
 import { createImportCloudSyncTask, type ImportCloudSyncTask } from "./importCloudSyncTask.ts";
 import type { IndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
-import type { createSupabaseBrowserClient } from "./supabaseClient.ts";
+import type { getSupabaseBrowserClient } from "./supabaseClient.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
@@ -17,29 +17,19 @@ interface ImportCommandsContext {
   repository: IndexedDbCoreRepository;
   /** The service follows the media store, which arrives after the workspace opened. */
   hydration: () => WorkspaceHydrationService | null;
-  cloud: ReturnType<typeof createSupabaseBrowserClient> | null;
+  cloud: ReturnType<typeof getSupabaseBrowserClient> | null;
   syncEngine: () => AccountSyncEngine | null;
   refresh: (options?: { preserveCardPages?: boolean }) => WorkspaceState | null;
 }
 
 export type ImportCommands = ReturnType<typeof createImportCommands>;
 
-interface PendingConfirmation {
-  task: ImportCloudSyncTask;
-  workspace: Pick<ImportCommandsContext, "repository" | "cloud" | "syncEngine">;
-}
-
-const pendingByCommands = new WeakMap<ImportCommands, Set<PendingConfirmation>>();
-const isWaiting = ({ task }: PendingConfirmation) => task.status !== "cloud-ready" && task.status !== "blocked";
-const accountOf = (workspace: PendingConfirmation["workspace"]) => workspace.repository.getShellState()?.profile.userId;
-
 export function createImportCommands(context: ImportCommandsContext) {
   const { store, repository, hydration, cloud, syncEngine, refresh } = context;
-  const pending = new Set<PendingConfirmation>();
+  const pending = new Set<ImportCloudSyncTask>();
 
   function createTrackedImportCloudTask(verificationScope: ImportVerificationScope) {
-    const confirmation: PendingConfirmation = { workspace: context, task: createImportCloudSyncTask(async () => {
-      const { repository, cloud, syncEngine } = confirmation.workspace;
+    const task = createImportCloudSyncTask(async () => {
       await repository.flush();
       const activeSyncEngine = syncEngine();
       if (!activeSyncEngine) {
@@ -67,10 +57,10 @@ export function createImportCommands(context: ImportCommandsContext) {
         return { status: "local-pending", message: "Die Karten sind lokal gespeichert; die vollständige Cloud-Bestätigung steht noch aus." };
       }
       return { status: "cloud-ready", message: "Karten und Wiederholungen sind in der Cloud bestätigt." };
-    }) };
-    pending.add(confirmation);
-    void confirmation.task.retry();
-    return confirmation.task;
+    });
+    pending.add(task);
+    void task.retry();
+    return task;
   }
 
   /** The same package file after an interrupted takeover continues it. */
@@ -112,26 +102,11 @@ export function createImportCommands(context: ImportCommandsContext) {
       if (next === syncStatus) return;
       syncStatus = next;
       if (next.status !== "saved") return;
-      for (const confirmation of pending) {
-        if (!isWaiting(confirmation)) pending.delete(confirmation);
-        else if (confirmation.task.status === "local-pending") void confirmation.task.retry();
+      for (const task of pending) {
+        if (task.status === "cloud-ready" || task.status === "blocked") pending.delete(task);
+        else if (task.status === "local-pending") void task.retry();
       }
     });
-  }
-
-  /**
-   * Takes over the confirmations still waiting in the previous workspace of the same account, which continue with
-   * this workspace's repository and sync engine; those of another account lapse.
-   */
-  function continuePendingFrom(previous: ImportCommands) {
-    const account = accountOf(context);
-    const previousPending = pendingByCommands.get(previous) ?? new Set<PendingConfirmation>();
-    for (const confirmation of previousPending) {
-      if (!isWaiting(confirmation) || accountOf(confirmation.workspace) !== account) continue;
-      confirmation.workspace = context;
-      pending.add(confirmation);
-    }
-    previousPending.clear();
   }
 
   async function retranslate() {
@@ -150,10 +125,8 @@ export function createImportCommands(context: ImportCommandsContext) {
     return requestAiSourceCards(request, cloud, signal);
   }
 
-  const commands = {
-    commitImport, importDemo, followSyncStatus, continuePendingFrom, retranslate, requestSourceCards,
+  return {
+    commitImport, importDemo, followSyncStatus, retranslate, requestSourceCards,
     getInterruptedImport: () => repository.getInterruptedImport(),
   };
-  pendingByCommands.set(commands, pending);
-  return commands;
 }
