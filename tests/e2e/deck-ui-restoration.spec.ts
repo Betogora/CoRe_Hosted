@@ -116,7 +116,7 @@ test("Escape schließt einen Dialog auch nach einem Klick auf seinen Titel", asy
   await expect(dialog).toHaveCount(0);
 });
 
-test("Gestapelte Dialoge: Escape schließt nur den obersten, Fokus kehrt zurück, die Seite bleibt bis zuletzt gesperrt", { tag: "@chromium" }, async ({ page }) => {
+test("Gestapelte Dialoge: Escape schließt nur den obersten, Fokus kehrt zurück, die Seite bleibt bis zuletzt gesperrt", async ({ page }) => {
   await page.goto("/docs/ui-elements.html#dialogs");
   await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Dialoge");
   const pageOverflow = () => page.evaluate(() => document.body.style.overflow);

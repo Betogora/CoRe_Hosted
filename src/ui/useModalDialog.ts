@@ -9,6 +9,11 @@ const openDialogs: HTMLElement[] = [];
 /** Open dialogs share one scroll lock; the page scrolls again once the last one closes, in any closing order. */
 let scrollLocks = 0;
 let unlockedOverflow = "";
+/** Safari does not focus a clicked button, so the opener of a dialog can only be told from the click. */
+let lastClickedButton: HTMLElement | null = null;
+if (typeof document !== "undefined") document.addEventListener("click", ({ target }) => {
+  lastClickedButton = target instanceof Element ? target.closest<HTMLElement>("button, [href]") : null;
+}, true);
 
 function isInsideOtherDialog(target: Element, dialog: HTMLElement | null) {
   const owner = target.closest('[role="dialog"], [role="alertdialog"]');
@@ -48,7 +53,9 @@ export function useModalDialog({
 
   // Before any passive effect: content that focuses its own heading on mount would otherwise become the return target.
   React.useLayoutEffect(() => {
-    if (open) fallbackReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!open) return;
+    const active = document.activeElement;
+    fallbackReturnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : lastClickedButton;
   }, [open]);
 
   // Before the frame: a lazily loaded dialog shows outside a user event, and a Back in between would leave the route.
