@@ -45,26 +45,37 @@ documents and sections the task needs.
 invariants; `scripts/verifyModuleBoundaries.ts` enforces the import limits in
 `npm run typecheck`. The seams changes most often touch:
 
-- `src/App.tsx` orchestrates the screens; product UI lives in `src/screens/`,
-  domain logic in focused modules. Before adding product UI, check
-  `src/ui/README.md` and reuse its modules where they preserve the feature
-  semantics; otherwise keep the feature local with the semantic theme tokens.
-- `src/coreTypes.ts` is the canonical type source for the normalized core
-  forms. `src/coreModel.ts` is the only public seam for creating, changing,
-  deleting, restoring, and duplicating notes and their cards; manual, import,
-  and AI paths all use it, and `src/coreModel/` stays private behind it.
-- `src/notePresentation.ts` and `src/ui/NoteCardContent.tsx` are the only card
-  renderer and host; `src/presentationFrame.ts` owns the CSP and media URL
+- `apps/web/` is the web app, `packages/core/` the learning rules, card model,
+  renderer, and contracts, `packages/data/` the account data, sync, and commands,
+  `api/` and `server/` the Vercel functions. The packages run without a browser
+  and never import the app; import across them with `#core/…` and `#data/…`
+  (`#web/…` only in tests and scripts). Code that a Vercel function runs uses relative
+  paths ending in `.js`.
+- `apps/web/src/App.tsx` orchestrates the screens; product UI lives in
+  `apps/web/src/screens/`, domain logic in focused modules. Before adding
+  product UI, check `apps/web/src/ui/README.md` and reuse its modules where they
+  preserve the feature semantics; otherwise keep the feature local with the
+  semantic theme tokens.
+- `packages/core/src/coreTypes.ts` is the canonical type source for the
+  normalized core forms. `coreModel.ts` beside it is the only public seam for
+  creating, changing, deleting, restoring, and duplicating notes and their
+  cards; manual, import, and AI paths all use it, and `coreModel/` stays private
+  behind it.
+- `packages/core/src/notePresentation.ts` and
+  `apps/web/src/ui/NoteCardContent.tsx` are the only card renderer and host;
+  `packages/core/src/presentationFrame.ts` owns the CSP and media URL
   resolution. Never put scripts or interaction state into card HTML, and never
   persist rendered HTML.
-- `src/apkgImport.ts` is the public APKG seam; worker, protocol, ZIP, and
-  SQLite stay private. `src/mediaStore.ts` is the public media seam and
-  `src/cloudMediaStore.ts` owns Storage details; React consumes only resolved
-  URLs and media status.
+- `apps/web/src/apkgImport.ts` is the public APKG seam; worker, protocol, ZIP,
+  and SQLite stay private. `apps/web/src/mediaStore.ts` is the public media seam
+  and `packages/data/src/cloudMediaStore.ts` owns Storage details; React consumes
+  only resolved URLs and media status.
 - External payloads stay `unknown` until their owning module validates them.
-  Schemas live with their trust boundary (`src/cloudRepositoryValidation.ts`,
-  `src/aiCardVariantContract.ts`), never in a central mega-schema.
-- `src/database.types.ts` is generated output; never edit it manually.
+  Schemas live with their trust boundary
+  (`packages/data/src/cloudRepositoryValidation.ts`,
+  `packages/core/src/aiCardVariantContract.ts`), never in a central mega-schema.
+- `packages/data/src/database.types.ts` is generated output; never edit it
+  manually.
 
 ## Product And Data Invariants
 
@@ -178,7 +189,7 @@ categories, commands, CI jobs, the visual matrix, and known pitfalls.
 - Add or update focused tests for requested behavior and credible regression
   risks (scheduler and review, variants and normalization, APKG, templates and
   media, AI jobs and chat contracts, cloud repository, note and card creation).
-  Tests live beside the module in `src/**/*.test.{ts,tsx}` unless the structure
+  Tests live beside the module (`*.test.{ts,tsx}`) unless the structure
   already sets another location such as `api/` or `tests/rls/`. Restore any
   global state a test sets; never rely on file order.
 - Debug a red `affected-e2e` from its artifacts first; reproduce it with

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { listAccountCardCatalog, listAccountTags, listCardReviewEvents, listSimilarNotes, recordAtomicReviews, searchAccountCardCatalog } from "../../src/cloudRepository.ts";
-import { createBasicNote, createCoreDeck, setCardLeech, stableId } from "../../src/coreModel.ts";
-import { createCoreRepository } from "../../src/coreRepository.ts";
-import type { Card, Deck, Note, ReviewEvent } from "../../src/coreTypes.ts";
+import { listAccountCardCatalog, listAccountTags, listCardReviewEvents, listSimilarNotes, recordAtomicReviews, searchAccountCardCatalog } from "#data/cloudRepository.ts";
+import { createBasicNote, createCoreDeck, setCardLeech } from "#core/coreModel.ts";
+import { stableId } from "#core/ids.ts";
+import { createCoreRepository } from "#core/coreRepository.ts";
+import type { Card, Deck, Note, ReviewEvent } from "#core/coreTypes.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
 import { seedAccountState } from "../support/seedAccountState.ts";
 

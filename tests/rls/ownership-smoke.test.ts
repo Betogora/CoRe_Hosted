@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
-import { CARD_STUDY_FIELDS } from "../../src/cloudConflicts.ts";
-import { stableId } from "../../src/coreModel.ts";
-import { markConflict } from "../../src/cloudRepository.ts";
+import { CARD_STUDY_FIELDS } from "#data/cloudConflicts.ts";
+import { stableId } from "#core/ids.ts";
+import { markConflict } from "#data/cloudRepository.ts";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import { Upload } from "tus-js-client";
 
@@ -373,7 +373,7 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       const withoutBurying = await newCount();
       assertNoError(await clientA.from("decks").update({ deck_settings: { buryNewSiblings: true } }).eq("id", fixtureA.decks.id), "Begraben neuer Geschwister einschalten");
       assert.equal(await newCount(), withoutBurying - 1, "Das neue Geschwister wartet bis zum nächsten Lerntag");
-      // Same rule as src/siblingBurying.ts: each option buries only its own kind.
+      // Same rule as packages/core/src/siblingBurying.ts: each option buries only its own kind.
       assertNoError(await clientA.from("cards").update({ state: "review" }).eq("id", siblingId), "Geschwister fällig machen");
       const dueCount = async () => assertNoError(await clientA.rpc("get_account_bootstrap", { p_cursor: "", p_limit: 50, p_max_bytes: 204800 }), "Bootstrap mit fälligem Geschwister").studyOverview.dueByDeck[fixtureA.decks.id] ?? 0;
       const dueWithNewOnly = await dueCount();

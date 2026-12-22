@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
-import { evaluatePerformanceSnapshot, findMissingPerformanceGates, type PerformanceSnapshot } from "../src/performanceGates.ts";
+import { evaluatePerformanceSnapshot, findMissingPerformanceGates, type PerformanceSnapshot } from "#web/performanceGates.ts";
 
 export async function verifyPerformanceGates(filePath = "test-results/performance.json") {
   const parsed: unknown = JSON.parse(await readFile(filePath, "utf8"));

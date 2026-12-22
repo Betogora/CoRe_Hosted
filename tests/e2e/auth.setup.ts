@@ -4,7 +4,7 @@ import { expect, test as setup } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { hasSupabaseAuthStorage, readSyncDeviceId, resetTestAccount, sanitizeStorageState } from "./support/appState.ts";
 import { e2eAuthStatePath, ensureLocalE2EAccount, hostedE2EEntryPath, loadE2EEnvironment } from "./support/e2eEnvironment.ts";
-import { stableId } from "../../src/coreModel.ts";
+import { stableId } from "#core/ids.ts";
 
 async function readRegisteredDevices(environment: { supabaseUrl: any; publishableKey: any; email: any; password: any; }) {
   const client = createClient(environment.supabaseUrl, environment.publishableKey, {

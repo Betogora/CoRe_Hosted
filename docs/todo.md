@@ -8,7 +8,7 @@ Unter „Jetzt“ geht der Umbau vor; der KI-Hillclimb kann parallel laufen.
 
 Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Umstellungen sind harte Schnitte ohne Altpfade in der App; die Daten der bestehenden Konten ziehen einmalig mit um (R5a).
 
-**Ablauf je Paket:** umsetzen, War/Ist-Werte der [Messlatte](test-portfolio.md#performance-gates) ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt, Etappe 1 in zwei Teilen (vor und nach M1). R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
+**Ablauf je Paket:** umsetzen, War/Ist-Werte der [Messlatte](test-portfolio.md#performance-gates) ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt. R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
 
 | Messwert | War (Labor, Dezember 2026) | Ziel |
 | --- | --- | --- |
@@ -19,11 +19,6 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 | Aktion auf 1.000 Karten | 2–4 s | ≤ 1 s |
 | Offene Konflikte im Konto aus Meldung ae13c370 | 537 | 0 |
 | Ansichten mit Touchzielen unter 44 px (390 px, 23 geprüft) | 10 | 0 |
-
-#### Etappe 1: Fundament und Start
-
-- [ ] **M1 – Freigabe für R2:** Der erste Teil von Etappe 1 (Messlatte und gestaffelter Start) ist gemergt, und kein weiterer Branch mit offener Arbeit ist betroffen, denn R2 verschiebt fast alle Dateien.
-- [ ] **R2 – Monorepo:** Web-App, Server und gemeinsame Pakete trennen; Lernregeln und Datenzugriff laufen ohne Browser, der Importkreis um `coreModel` entfällt. Der App-Ordner entsteht erst in R9. Nachweis: unverändertes Verhalten, alle Prüfungen grün, Messlatte unverändert.
 
 #### Etappe 2: Datenumbau
 

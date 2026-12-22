@@ -2,11 +2,11 @@ import { spawnSync } from "node:child_process";
 import { openAsBlob, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-import { readAnkiPackage } from "../src/apkgImportInternal.ts";
-import { translateAnkiPackage, type NoteSource, type NoteTypeSource } from "../src/apkgNoteTranslation.ts";
-import { createCloudStateRows } from "../src/cloudRepository.ts";
-import { createCoreDeck, createManualNoteContent, createNote } from "../src/coreModel.ts";
-import type { Deck, Note } from "../src/coreTypes.ts";
+import { readAnkiPackage } from "#core/apkgImportInternal.ts";
+import { translateAnkiPackage, type NoteSource, type NoteTypeSource } from "#core/apkgNoteTranslation.ts";
+import { createCloudStateRows } from "#data/cloudRepository.ts";
+import { createCoreDeck, createManualNoteContent, createNote } from "#core/coreModel.ts";
+import type { Deck, Note } from "#core/coreTypes.ts";
 import { localSupabaseDatabaseContainer } from "./localE2EEnvironment.ts";
 
 const NOTES_PER_KIND = 1_000;

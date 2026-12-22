@@ -9751,6 +9751,36 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--systembild" class="core-heading-2" tabindex="-1">Systembild <a class="docs-anchor" href="#architecture--systembild" aria-label="Link zu Systembild">#</a></h2>
 <p>CoRe ist eine Vite-SPA in TypeScript mit React-API auf <code>preact/compat</code>. Eine Änderung an Karten oder Notizen wird zuerst in einer accountgebundenen IndexedDB-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und vier authentifizierte KI-Routen.</p>
 <figure class="docs-diagram"><figcaption>Schichten; Abhängigkeiten zeigen nur nach unten</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Screens und Verdrahtung</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>App-Shell</strong><span>StartGate.tsx: Anmeldung; App.tsx: Navigation, aktiver Bildschirm</span></li><li class="docs-diagram-box"><strong>Screens</strong><span>screens/: Produkt-UI, je Bildschirm eine Verdrahtung</span></li><li class="docs-diagram-box"><strong>UI-Bausteine</strong><span>ui/: gemeinsame Komponenten und Tokens</span></li></ol></div><p class="docs-diagram-down">über useAppServices</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Dienste und Hooks</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Arbeitsbereich</strong><span>Anmeldung, Store, Sync-Status</span></li><li class="docs-diagram-box"><strong>Navigation</strong><span>AppRoute, Entwurfsschutz, Einstellungsdialoge</span></li><li class="docs-diagram-box"><strong>Lernsitzung</strong><span>Vorbereitung, Start, laufende Sitzung</span></li></ol></div><p class="docs-diagram-down">schreiben über</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Befehle</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>cardCommands</strong><span>Inhalte, Karten, Massenaktionen</span></li><li class="docs-diagram-box"><strong>deckCommands</strong><span>Stapel, Einstellungen, Profil</span></li><li class="docs-diagram-box"><strong>importCommands</strong><span>Importgraph, Bestätigung, Neuübersetzung</span></li></ol></div><p class="docs-diagram-down">planen mit</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Domäne</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="primary"><strong>coreModel</strong><span>Inhalte und Karten</span></li><li class="docs-diagram-box"><strong>Lernen</strong><span>Queue, FSRS-7, Prüfungsplanung</span></li><li class="docs-diagram-box"><strong>Darstellung</strong><span>Renderer, Sanitizer, Rahmen</span></li><li class="docs-diagram-box"><strong>Import</strong><span>APKG lesen und übersetzen</span></li></ol></div><p class="docs-diagram-down">speichern in</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Lokales Repository und Sync</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="success"><strong>Web-Replica</strong><span>IndexedDB mit Outbox</span></li><li class="docs-diagram-box"><strong>Hydrierung</strong><span>Kartenseiten, Suche, Offline</span></li><li class="docs-diagram-box"><strong>Sync</strong><span>Outbox senden, Deltas holen</span></li><li class="docs-diagram-box"><strong>Medien</strong><span>Cache und Upload-Queue</span></li></ol></div><p class="docs-diagram-down">gegen</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Cloud und KI-Routen</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Supabase</strong><span>Postgres mit RLS und RPCs, Storage</span></li><li class="docs-diagram-box" data-tone="info"><strong>/api/ai/*</strong><span>card-variant, card-help, summary, source-cards über OpenRouter</span></li></ol></div></figure>
+<h2 id="architecture--pakete" class="core-heading-2" tabindex="-1">Pakete <a class="docs-anchor" href="#architecture--pakete" aria-label="Link zu Pakete">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Ordner</th>
+<th>Inhalt</th>
+<th>Importpfad</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>apps/web/</code></td>
+<td>Web-App: Bildschirme, Browserdienste, IndexedDB, Vite-Konfiguration</td>
+<td><code>#web/…</code>, nur in Tests und Skripten</td>
+</tr>
+<tr>
+<td><code>packages/core/</code></td>
+<td>Lernregeln, Kartenmodell, Renderer, Importformate, KI-Verträge</td>
+<td><code>#core/…</code></td>
+</tr>
+<tr>
+<td><code>packages/data/</code></td>
+<td>Kontodaten: Store, Befehle, Sync, Cloud; Vertrag der lokalen Ablage</td>
+<td><code>#data/…</code></td>
+</tr>
+<tr>
+<td><code>api/</code>, <code>server/</code></td>
+<td>Vercel Functions und ihre gemeinsame Hülle</td>
+<td>relativ</td>
+</tr>
+</tbody></table>
 <h2 id="architecture--modulkarte" class="core-heading-2" tabindex="-1">Modulkarte <a class="docs-anchor" href="#architecture--modulkarte" aria-label="Link zu Modulkarte">#</a></h2>
 <p><a href="reference.html#modules--document">Eigentümer nach Schicht</a>. Die folgenden Abschnitte beschreiben die technischen Verträge.</p>
 <h2 id="architecture--importgrenzen" class="core-heading-2" tabindex="-1">Importgrenzen <a class="docs-anchor" href="#architecture--importgrenzen" aria-label="Link zu Importgrenzen">#</a></h2>
@@ -9760,7 +9790,9 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über <code>apkgImport.ts</code>; <code>coreModel/</code> nur über <code>coreModel.ts</code>.</li>
 <li><code>ui/</code> importiert nichts aus <code>screens/</code>.</li>
 <li><code>erratum/</code> (Feedback) nur über <code>appFeatureLoading.tsx</code>; im Startpaket allein <code>erratumShortcut.ts</code>, Köpfe über <code>ui/feedbackEntry.ts</code>. Kerntypen, Repository, Sync und IndexedDB kennen es nicht.</li>
-<li><code>.ts</code>-Module direkt unter <code>src/</code> außer <code>use*.ts</code> und <code>appScreenProps.ts</code> kennen weder React noch <code>screens/</code> oder <code>ui/</code>.</li>
+<li><code>.ts</code>-Module direkt unter <code>apps/web/src/</code> außer <code>use*.ts</code> und <code>appScreenProps.ts</code> sowie alle Pakete kennen weder React noch <code>screens/</code> oder <code>ui/</code>.</li>
+<li><code>packages/core</code> importiert weder <code>packages/data</code> noch die App, <code>packages/data</code> nicht die App. Der Server lädt Werte nur aus <code>packages/core</code>. Nur Tests greifen weiter. <code>packages/tsconfig.json</code> prüft die Pakete ohne DOM-Typen; <code>localStorage</code> und <code>navigator</code> kennt es über die Node-Typen trotzdem.</li>
+<li>Jede Datei, die eine Vercel Function ausführt, importiert relativ mit der Endung <code>.js</code>, auch in <code>packages/core</code> (<a href="reference.html#decisions--adr-059--monorepo-mit-node-importpfaden-statt-workspaces">ADR-059</a>).</li>
 </ul>
 <h2 id="architecture--navigation-und-url-kontext" class="core-heading-2" tabindex="-1">Navigation und URL-Kontext <a class="docs-anchor" href="#architecture--navigation-und-url-kontext" aria-label="Link zu Navigation und URL-Kontext">#</a></h2>
 <ul>
@@ -10003,7 +10035,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <ul>
 <li><p><code>preactReactParity.ts</code> gleicht den Effektzeitpunkt nach Nutzereingaben und die Rückkehr kontrollierter Felder zum gerenderten Wert bei abgelehnter Eingabe an React an. Später eingefügte Elemente nutzen <code>focusOnMount</code> statt <code>autoFocus</code>. Fokus, Escape und Schließen von Popover und Select im Browser prüfen. React-Modultests decken diese Unterschiede nicht ab (ADR-054).</p>
 </li>
-<li><p>Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich, ohne SPA-Rewrite. <code>public/sw.js</code> startet App-Routen aus dem gespeicherten HTML (Netzstand ab dem nächsten Start), cacht JavaScript nur mit passendem MIME-Typ und behält Assets der letzten zwei Builds (<code>sw-assets.json</code>). Kein automatischer Reload: offene Entwürfe bleiben.</p>
+<li><p>Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich, ohne SPA-Rewrite. <code>apps/web/public/sw.js</code> startet App-Routen aus dem gespeicherten HTML (Netzstand ab dem nächsten Start), cacht JavaScript nur mit passendem MIME-Typ und behält Assets der letzten zwei Builds (<code>sw-assets.json</code>). Kein automatischer Reload: offene Entwürfe bleiben.</p>
 </li>
 <li><p>Der Bildschirm der geöffneten URL und der Code der ersten Kontoabfrage laden und starten neben der Sitzungsprüfung. Alle anderen Bildschirm-Chunks lädt das automatische Vorladen nur herunter; ausgeführt werden sie erst bei Absicht oder Aufruf.</p>
 </li>
@@ -10104,7 +10136,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <p>Probe: Ein Satz gehört nicht hinein, wenn er falsch wird, sobald man eine Funktion umbenennt oder umbaut, ohne dass sich ein Vertrag ändert.</p>
 <p>Form: Stichpunkte oder Tabellenzeilen, je ein Gedanke.</p>
 </article><article id="modules--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="modules.md">modules.md</a></p><h1 id="modules--modulkarte" class="core-heading-1" tabindex="-1">Modulkarte <a class="docs-anchor" href="#modules--modulkarte" aria-label="Link zu Modulkarte">#</a></h1>
-<p>Pfade liegen unter <code>src/</code>, sofern nicht anders angegeben. Private Teilmodule stehen nur, wo sie eine Importgrenze bilden.</p>
+<p>Dateinamen sind über <code>apps/web/src/</code>, <code>packages/core/src/</code> und <code>packages/data/src/</code> hinweg eindeutig; andere Pfade stehen ausgeschrieben (<a href="reference.html#architecture--pakete">Pakete</a>). Private Teilmodule stehen nur, wo sie eine Importgrenze bilden.</p>
 <h3 id="modules--screens-und-verdrahtung" class="core-heading-3" tabindex="-1">Screens und Verdrahtung <a class="docs-anchor" href="#modules--screens-und-verdrahtung" aria-label="Link zu Screens und Verdrahtung">#</a></h3>
 <table>
 <thead>
@@ -10123,18 +10155,18 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>screens/</code>, <code>screens/*Wiring.tsx</code></td>
-<td>Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen (<a href="../src/screens/README.md">Screen-Landkarte</a>)</td>
+<td>Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen (<a href="../apps/web/src/screens/README.md">Screen-Landkarte</a>)</td>
 </tr>
 <tr>
 <td><code>ui/</code>, <code>styles.css</code>, <code>coreTheme.ts</code></td>
-<td>gemeinsame UI, semantische Tokens und Theme-Präferenz (<a href="../src/ui/README.md">UI-Module</a>, <a href="ui-elements.html">UI-Elements</a>)</td>
+<td>gemeinsame UI, semantische Tokens und Theme-Präferenz (<a href="../apps/web/src/ui/README.md">UI-Module</a>, <a href="ui-elements.html">UI-Elements</a>)</td>
 </tr>
 <tr>
 <td><code>appFeatureLoading.tsx</code>, <code>appFeaturePreload.ts</code></td>
 <td>gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht</td>
 </tr>
 <tr>
-<td><code>pwa.ts</code>, <code>public/sw.js</code>, <code>sharedFile.ts</code></td>
+<td><code>pwa.ts</code>, <code>apps/web/public/sw.js</code>, <code>sharedFile.ts</code></td>
 <td>Service Worker, Share Target, Neuladehinweis bei Modulfehlern</td>
 </tr>
 </tbody></table>
@@ -10148,7 +10180,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </thead>
 <tbody><tr>
 <td><code>useAppServices.ts</code></td>
-<td>einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs; ohne Repository und Cloud</td>
+<td>einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs</td>
 </tr>
 <tr>
 <td><code>loginActions.ts</code>, <code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code></td>
@@ -10191,6 +10223,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>der eine app-weite Variantenlauf und seine Rückmeldung</td>
 </tr>
 <tr>
+<td><code>useLearningContent.ts</code></td>
+<td>Zusammenfassungen, Quiz und Quellkarten des angemeldeten Kontos erzeugen und laden, Beispielstapel; entsteht in <code>App.tsx</code>, damit kein Bildschirm diese Dateien vorlädt</td>
+</tr>
+<tr>
 <td><code>useVariantStock.ts</code></td>
 <td>Variantenvorrat der nächsten Karten jedes Stapels außerhalb der Sitzung</td>
 </tr>
@@ -10206,7 +10242,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </thead>
 <tbody><tr>
 <td><code>cardCommands.ts</code></td>
-<td>Kartenseiten, Inhalte speichern und duplizieren; Lernstand, Varianten, Medien, Erstellung, Textimport, KI-Hilfen</td>
+<td>Kartenseiten, Inhalte speichern und duplizieren; Lernstand, Varianten, Medien, Erstellung, Textimport, Kartenhilfe</td>
 </tr>
 <tr>
 <td><code>deckCommands.ts</code></td>
@@ -10214,7 +10250,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>importCommands.ts</code></td>
-<td>Importgraph übernehmen, Cloud-Bestätigung je Import, einmalige Neuübersetzung, Quellkarten</td>
+<td>Importgraph übernehmen, Cloud-Bestätigung je Import, einmalige Neuübersetzung</td>
 </tr>
 <tr>
 <td><code>cardBatchActions.ts</code></td>
@@ -10236,6 +10272,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <tbody><tr>
 <td><code>coreTypes.ts</code>, <code>coreModel.ts</code></td>
 <td>kanonische Typen; einzige Grenze zum Anlegen, Ändern, Löschen und Wiederherstellen von Inhalten und Karten</td>
+</tr>
+<tr>
+<td><code>ids.ts</code></td>
+<td>neue und aus Namen abgeleitete IDs, Inhalts-Hash; importiert nichts aus der Domäne</td>
 </tr>
 <tr>
 <td><code>coreWorkspace.ts</code>, <code>coreRepository.ts</code></td>
@@ -10331,8 +10371,12 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 </thead>
 <tbody><tr>
+<td><code>workspaceRepository.ts</code></td>
+<td>Vertrag der lokalen Ablage und ihrer Datenformen; jede Plattform bringt ihre Umsetzung mit</td>
+</tr>
+<tr>
 <td><code>indexedDbCoreRepository.ts</code></td>
-<td>accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten <code>indexedDb*.ts</code> (außer Import-Commit)</td>
+<td>Umsetzung von <code>workspaceRepository.ts</code> im Browser: accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten <code>indexedDb*.ts</code> (außer Import-Commit)</td>
 </tr>
 <tr>
 <td><code>workspaceHydrationService.ts</code></td>
@@ -10341,6 +10385,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <tr>
 <td><code>workspaceReplica.ts</code></td>
 <td>Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status)</td>
+</tr>
+<tr>
+<td><code>host.ts</code></td>
+<td>Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher); einzige Abfrage der Verbindung außerhalb von React</td>
 </tr>
 <tr>
 <td><code>syncEngine.ts</code>, <code>syncMutationPlanner.ts</code></td>
@@ -10458,7 +10506,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-050--leistungsdaten-nur-lokal" class="core-heading-2" tabindex="-1">ADR-050 — Leistungsdaten nur lokal <a class="docs-anchor" href="#decisions--adr-050--leistungsdaten-nur-lokal" aria-label="Link zu ADR-050 — Leistungsdaten nur lokal">#</a></h2>
 <p>Gerätewerte sollen Laborbefunde ergänzen, ohne Telemetrie oder eine weitere personenbezogene Datenbank. Nur Tag und Dauer je Messgröße bleiben lokal pro Konto. Lernende geben eine Zusammenfassung selbst weiter.</p>
 <h2 id="decisions--adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht" class="core-heading-2" tabindex="-1">ADR-051 — Acht Regeln der Designsprache und eine gemeinsame Mittelschicht <a class="docs-anchor" href="#decisions--adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht" aria-label="Link zu ADR-051 — Acht Regeln der Designsprache und eine gemeinsame Mittelschicht">#</a></h2>
-<p>Gemeinsame ToolBox-Tokens allein verhinderten keine divergierenden Ansichten. Deshalb verwenden alle Screens die gemeinsame Mittelschicht und lokale Manrope-Schriften. Die <a href="../src/ui/README.md">UI-Referenz</a> und der <a href="ui-elements.html">Katalog</a> führen die Gestaltungsregeln und Bausteine.</p>
+<p>Gemeinsame ToolBox-Tokens allein verhinderten keine divergierenden Ansichten. Deshalb verwenden alle Screens die gemeinsame Mittelschicht und lokale Manrope-Schriften. Die <a href="../apps/web/src/ui/README.md">UI-Referenz</a> und der <a href="ui-elements.html">Katalog</a> führen die Gestaltungsregeln und Bausteine.</p>
 <h2 id="decisions--adr-052--navigationskopf-top-bar-und-pillen-menü-ausblenden-ohne-neulayout" class="core-heading-2" tabindex="-1">ADR-052 — Navigationskopf: Top-Bar und Pillen, Menü, Ausblenden ohne Neulayout <a class="docs-anchor" href="#decisions--adr-052--navigationskopf-top-bar-und-pillen-menü-ausblenden-ohne-neulayout" aria-label="Link zu ADR-052 — Navigationskopf: Top-Bar und Pillen, Menü, Ausblenden ohne Neulayout">#</a></h2>
 <p>Animierte Höhe, Abstände und Rahmen erzwingen Layoutarbeit auf der ganzen Seite. Die Navigation wechselt sofort auf die Zielhöhe und animiert nur Ausschnitt, Verschiebung und Deckkraft. Bei Änderungen dürfen nicht mehr Layoutdurchläufe als ohne Animation anfallen. Angeheftete Elemente folgen dem Kopfversatz.</p>
 <h2 id="decisions--adr-053--erratum-meldungen-kontoneutral-und-nur-anlegbar" class="core-heading-2" tabindex="-1">ADR-053 — Erratum-Meldungen kontoneutral und nur anlegbar <a class="docs-anchor" href="#decisions--adr-053--erratum-meldungen-kontoneutral-und-nur-anlegbar" aria-label="Link zu ADR-053 — Erratum-Meldungen kontoneutral und nur anlegbar">#</a></h2>
@@ -10476,6 +10524,9 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <p>Eine Massenaktion auf 1.000 Einträge braucht zwei bis drei Anfragen. Ein Konflikt hält seine Nachbarn nicht auf. Ein Upgrade auf IndexedDB Version 8 übernimmt die Kopien alter Outbox-Einträge als Replikzeilen, damit ungesendete Änderungen ankommen; jeder spätere Neuaufbau der Replik muss die Zeilen ausstehender Mutationen behalten. Ist die Zeile einer ausstehenden Mutation verschwunden, gibt es nichts mehr zu senden. Die Migration muss vor dem Client ausgerollt sein; ältere Clients schreiben weiter einzeln.</p>
 <h2 id="decisions--adr-058--datenarbeit-im-hauptthread-in-scheiben-statt-im-worker" class="core-heading-2" tabindex="-1">ADR-058 — Datenarbeit im Hauptthread in Scheiben statt im Worker <a class="docs-anchor" href="#decisions--adr-058--datenarbeit-im-hauptthread-in-scheiben-statt-im-worker" aria-label="Link zu ADR-058 — Datenarbeit im Hauptthread in Scheiben statt im Worker">#</a></h2>
 <p>Ein Worker würde Datenübergaben und einen zweiten Zustand erfordern. Sync, Suche und Prüfungsprognose teilen die Arbeit mit einem Richtwert von 20 ms auf. In IndexedDB-Transaktionen wartet die Pause auf eine eigene Anfrage, weil ein Timer die Transaktion beenden kann. Einen Worker erst erwägen, wenn die Aufteilung das Ziel verfehlt.</p>
+<h2 id="decisions--adr-059--monorepo-mit-node-importpfaden-statt-workspaces" class="core-heading-2" tabindex="-1">ADR-059 — Monorepo mit Node-Importpfaden statt Workspaces <a class="docs-anchor" href="#decisions--adr-059--monorepo-mit-node-importpfaden-statt-workspaces" aria-label="Link zu ADR-059 — Monorepo mit Node-Importpfaden statt Workspaces">#</a></h2>
+<p>Web-App, Lernregeln und Datenzugriff liegen in getrennten Ordnern mit einem gemeinsamen <code>package.json</code>; <code>imports</code> darin löst <code>#core/…</code> und <code>#data/…</code> in Node, TypeScript, Vite und Playwright ohne Zusatzwerkzeug auf. npm-Workspaces legen Verknüpfungen in <code>node_modules</code> an. Worktrees dürfen diesen Ordner mit dem Haupt-Checkout teilen und würden dann dessen Pakete statt der eigenen laden.</p>
+<p>Alle Pakete teilen Abhängigkeiten und Versionen. Die Grenzen sichert deshalb <code>verifyModuleBoundaries.ts</code>, nicht der Paketmanager. Vercel übersetzt Funktionsdateien einzeln und passt Importpfade nicht an; ihre Kette bleibt relativ mit <code>.js</code>. Workspaces erst erwägen, wenn ein Paket eigene Versionen einer Abhängigkeit braucht.</p>
 </article><article id="test-portfolio--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="test-portfolio.md">test-portfolio.md</a></p><h1 id="test-portfolio--tests-und-prüfläufe" class="core-heading-1" tabindex="-1">Tests und Prüfläufe <a class="docs-anchor" href="#test-portfolio--tests-und-prüfläufe" aria-label="Link zu Tests und Prüfläufe">#</a></h1>
 <p>Einzige Quelle für Testkategorien, automatische und lokale Prüfläufe, die visuelle
 Pflichtmatrix und die Performance-Gates. Release, Rollback und Restore stehen in
@@ -10646,7 +10697,7 @@ Menüs und Kernjourneys geprüft.</p>
 </tr>
 </tbody></table>
 <p>Die volle Stufe gilt für Navigation, App-Shell, Breakpoints, gemeinsame
-Komponenten aus <code>src/ui/</code> und Produktfreigaben.</p>
+Komponenten aus <code>apps/web/src/ui/</code> und Produktfreigaben.</p>
 <ul>
 <li>Bei Änderungen an Navigation, Shell oder Breakpoints zusätzlich 767 × 900 und
 768 × 900; weitere betroffene Breakpoints jeweils unmittelbar darunter und darauf.</li>
@@ -10919,7 +10970,7 @@ mit der Datenmenge. Die Erfassung dauerte höchstens 27 ms.</p>
 <p>Die Grenzen liegen etwa beim Doppelten des größten Werts: Text je Element
 2.000 Zeichen, 60 Geschwister, 1.000 Zeilen und 64 KiB UTF-8 je Gliederung.
 Gekürztes nennt seine Gesamtzahl. <code>erratum_reports.context</code> lässt 128 KiB zu.
-Die Modultests in <code>src/erratum/viewSnapshot.test.ts</code> sichern die Kürzung ab.</p>
+Die Modultests in <code>apps/web/src/erratum/viewSnapshot.test.ts</code> sichern die Kürzung ab.</p>
 <h2 id="test-portfolio--kategorien" class="core-heading-2" tabindex="-1">Kategorien <a class="docs-anchor" href="#test-portfolio--kategorien" aria-label="Link zu Kategorien">#</a></h2>
 <table>
 <thead>
@@ -10961,7 +11012,7 @@ Die Modultests in <code>src/erratum/viewSnapshot.test.ts</code> sichern die Kür
 </tr>
 </tbody></table>
 <p>Die Zuordnung der Modultests liegt in <code>scripts/runModuleTests.ts</code>. Neue
-<code>src/**/*.test.ts(x)</code> und <code>scripts/aiEval/*.test.ts</code> sind zunächst <code>unit</code>, API- und Screen-Tests <code>contract</code>. Der
+<code>*.test.ts(x)</code> unter <code>apps/</code>, <code>packages/</code>, <code>server/</code> und <code>scripts/aiEval/</code> sind zunächst <code>unit</code>, API- und Screen-Tests <code>contract</code>. Der
 Runner verteilt die Dateien auf einen Prozess je CPU-Kern ohne Prozessisolation
 (<code>--test-isolation=none</code>): Ein Test räumt jeden globalen Zustand, den er setzt
 (Mocks, Timer, <code>globalThis</code>, Fake-IndexedDB), selbst ab und setzt weder
@@ -10984,19 +11035,19 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td>Node.js</td>
 </tr>
 <tr>
-<td><code>src/coreModel/notes.test.ts</code>, <code>src/coreModel/noteContent.test.ts</code></td>
+<td><code>packages/core/src/coreModel/notes.test.ts</code>, <code>packages/core/src/coreModel/noteContent.test.ts</code></td>
 <td><code>unit</code></td>
 <td>Note-/Card-Domäne: validierte Inhalte, Abfrageableitung, stabile Kartenidentität und Lernstände bei Änderungen, bestätigungspflichtige Entfernungen, Löschplanung samt Undo, Wiederherstellung, Markierung und Kopie.</td>
 <td>Node.js</td>
 </tr>
 <tr>
-<td><code>src/notePresentation.test.ts</code>, <code>src/colorMath.test.ts</code></td>
+<td><code>packages/core/src/notePresentation.test.ts</code>, <code>packages/core/src/colorMath.test.ts</code></td>
 <td><code>unit</code></td>
 <td>Renderer: Seitenkomposition, Feldrollen, verschachtelte Lücken und Formeln ohne Antwortleck, relative Bildmasken, sichere Medien/Links, zugänglicher Formeltext, Unicode-Vergleich, Auswahlregeln, Theme-Kontrast.</td>
 <td>Node.js</td>
 </tr>
 <tr>
-<td><code>src/importRetranslation.test.ts</code>, <code>src/coreVariantService.test.ts</code></td>
+<td><code>packages/data/src/importRetranslation.test.ts</code>, <code>packages/core/src/coreVariantService.test.ts</code></td>
 <td><code>unit</code></td>
 <td>Neuübersetzung: unveränderte Inhalte bleiben ungeschrieben, Karten behalten Lernstand, neue Abfragen werden Karten, eine entfallende Karte mit Lernstand hält den Inhalt fest. Variantenquelle, Erzeugungseignung, Variantenwahl im Review und Darstellung.</td>
 <td>Node.js</td>
@@ -11008,13 +11059,13 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td>Node.js, In-Memory-Adapter</td>
 </tr>
 <tr>
-<td><code>src/apkgFormatMatrix.test.ts</code></td>
+<td><code>apps/web/src/apkgFormatMatrix.test.ts</code></td>
 <td><code>contract</code></td>
 <td>Zwölf mit <code>anki==26.5</code> erzeugte Pakete aus <code>fixtures/apkg/matrix/</code> laufen über <code>readAnkiPackage</code>, Note-Übersetzung und <code>renderCard</code> gegen <code>apkg-matrix.expected.json</code>; bekannte Lücken stehen streng in <code>KNOWN_GAPS</code>.</td>
 <td>Node.js, versionierte Fixtures</td>
 </tr>
 <tr>
-<td><code>src/apkgNoteTranslation.test.ts</code></td>
+<td><code>packages/core/src/apkgNoteTranslation.test.ts</code></td>
 <td><code>contract</code></td>
 <td>Mediendubletten und -normalisierung, Feldlisten-Rückfall, geänderte Standardvorlagen, AnKing-Feldrollen, Image-Occlusion-Eigenschaften, Lernstand, abgeleitete und überzählige Karten, Medienzuordnung, Dateigrenzen.</td>
 <td>Node.js, Matrix-Fixture</td>
@@ -11063,7 +11114,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td>Lerninhalte (<code>learning-summaries</code>, <code>mindmaps</code>, <code>[Vertrag: Lerninhalte]</code>)</td>
 <td><code>integration</code></td>
-<td>Bedienung, Speicherfehler und Reload der Panels; Tabs per URL, Entwurfsschutz, KI-Fassung mit nachgebildeter Route, Kontobindung; <code>src/latestSaver.test.ts</code> sichert Autospeichern.</td>
+<td>Bedienung, Speicherfehler und Reload der Panels; Tabs per URL, Entwurfsschutz, KI-Fassung mit nachgebildeter Route, Kontobindung; <code>apps/web/src/latestSaver.test.ts</code> sichert Autospeichern.</td>
 <td>Chromium; App-Verträge mit Supabase</td>
 </tr>
 <tr>
@@ -11154,7 +11205,7 @@ getrennt mit realer SMTP-Zustellung abgenommen.</p>
 <li>Ein Export, den außer Tests niemand nutzt, ist toter Code; Funktion und Test entfallen gemeinsam. Ausnahmen tragen <code>/** @internal */</code> (bewusst nur für Tests angebotene Seam-Hilfe) oder <code>/** @public */</code> (fertige Schnittstelle mit ausstehendem Aufrufer).</li>
 <li>Abwesenheitsprüfungen gehören zur Entfernung selbst. Ausgenommen sind die Browserprüfungen für <a href="specs.html#specs--beta-abnahme">Beta-Abnahme Punkt 4</a>, auch hosted.</li>
 <li>Jeder Supabase-Browserflow beginnt mit einem Konto-Reset (<code>resetToFreshLocalState</code> oder der Seeder seiner Spec), weil alle Flows ein Konto teilen; kein Flow räumt nach sich auf. Tests, die weder Konto noch gespeicherten App-Zustand ändern, teilen sich in einem Block über <code>shareFreshLocalState</code> einen Reset. Feste Wartezeiten stehen nur dort, wo die Dauer selbst geprüft wird.</li>
-<li>Eine neue Spec steht in <code>tests/e2e/support/catalogSpecs.ts</code> (ohne Supabase, läuft immer vollständig in <code>catalog-e2e</code>) oder in einem Projekt von <code>playwright.config.ts</code> und ist dann in <code>AREAS</code> von <code>scripts/affectedE2ESpecs.ts</code> zugeordnet; <code>src/affectedE2ESpecs.test.ts</code> meldet Lücken.</li>
+<li>Eine neue Spec steht in <code>tests/e2e/support/catalogSpecs.ts</code> (ohne Supabase, läuft immer vollständig in <code>catalog-e2e</code>) oder in einem Projekt von <code>playwright.config.ts</code> und ist dann in <code>AREAS</code> von <code>scripts/affectedE2ESpecs.ts</code> zugeordnet; <code>apps/web/src/affectedE2ESpecs.test.ts</code> meldet Lücken.</li>
 <li>Golden- und RLS-Testnamen beginnen mit <code>[Vertrag: …]</code>.</li>
 <li>Neue schwere Browser-, Storage-, Großdatei- oder Restore-Pfade werden <code>heavy-release</code>; ins PR-Gate darf nur ein enges Golden- oder Security-Smoke.</li>
 <li>APKG-Matrix: Erwartungen ändern sich nur im Generator <code>scripts/create_apkg_matrix_fixtures.py</code> und nur bei belegter Abweichung von Anki oder einer ADR. Neue <code>KNOWN_GAPS</code> nur für bisher unentdeckte Lücken, nie um ein Gate grün zu machen.</li>
@@ -11172,7 +11223,7 @@ npm run dev
 <p>Die lokale URL ist <code>http://127.0.0.1:5190/</code>. <code>npm run dev</code> bedient auch die
 KI-Routen <code>/api/ai/summary</code>, <code>/api/ai/card-variant</code>, <code>/api/ai/card-help</code> und
 <code>/api/ai/source-cards</code> (Vite-Plugin
-<code>localAiRoutes</code> in <code>vite.config.ts</code>); ihre serverseitigen Variablen
+<code>localAiRoutes</code> in <code>apps/web/vite.config.ts</code>); ihre serverseitigen Variablen
 (<code>OPENROUTER_API_KEY</code>, <code>SUPABASE_URL</code>, <code>SUPABASE_PUBLISHABLE_KEY</code>, ersatzweise
 die <code>VITE_SUPABASE_*</code>-Werte) kommen aus der Umgebung oder der ignorierten
 <code>.env.local</code>.</p>
@@ -11288,7 +11339,7 @@ Service-Worker-Cache und erst danach den wiederhergestellten. Nach zweimaligem
 Laden Login, Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes
 und wiederhergestelltes Deployment protokollieren. Hat der fehlerhafte Build die
 Version der lokalen Datenbank angehoben (<code>DATABASE_VERSION</code> in
-<code>src/indexedDbStore.ts</code>), öffnet ein älterer Build sie nicht mehr; dann hilft
+<code>apps/web/src/indexedDbStore.ts</code>), öffnet ein älterer Build sie nicht mehr; dann hilft
 nur ein Vorwärts-Fix.</p>
 <h2 id="operations--5-auth-abnahme" class="core-heading-2" tabindex="-1">5. Auth-Abnahme <a class="docs-anchor" href="#operations--5-auth-abnahme" aria-label="Link zu 5. Auth-Abnahme">#</a></h2>
 <ol>
@@ -11651,7 +11702,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <li>Der Dateiname einer einzelnen React-Komponente entspricht ihrem exportierten Hauptsymbol. Dateien mit mehreren gleichrangigen UI-Exports dürfen als <code>camelCase.tsx</code> benannt sein.</li>
 <li>Fachliche TypeScript-Module verwenden <code>camelCase</code>, passend zu den importierten Symbolen und zur bestehenden ESM-Codebasis.</li>
 <li><code>*.test.ts</code> und <code>*.test.tsx</code> bezeichnen Node-Modul-, Integrations- und Smoke-Tests. Browserbasierte Playwright-Szenarien verwenden <code>*.spec.ts</code>.</li>
-<li><code>src/database.types.ts</code> ist eine bewusst werkzeugübliche Ausnahme vom allgemeinen <code>camelCase.ts</code>-Muster und darf ausschließlich durch den dokumentierten Supabase-CLI-Pfad geändert werden.</li>
+<li><code>packages/data/src/database.types.ts</code> ist eine bewusst werkzeugübliche Ausnahme vom allgemeinen <code>camelCase.ts</code>-Muster und darf ausschließlich durch den dokumentierten Supabase-CLI-Pfad geändert werden.</li>
 <li>Zusätze wie <code>.source</code>, <code>.expected</code> oder <code>.snapshot</code> stehen bei Datenartefakten direkt vor der eigentlichen Endung.</li>
 <li>Supabase-Migrationen werden mit <code>supabase migration new &lt;name&gt;</code> erzeugt. Bereits angewendete Migrationen werden nicht nachträglich umbenannt.</li>
 <li>Supabase-Template-Dateien dürfen nur zusammen mit allen <code>content_path</code>-Referenzen umbenannt werden. Ohne fachlichen Grund bleiben die derzeitigen Pfade stabil.</li>

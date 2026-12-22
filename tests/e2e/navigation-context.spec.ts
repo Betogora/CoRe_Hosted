@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { Deck } from "../../src/coreTypes.ts";
+import type { Deck } from "#core/coreTypes.ts";
 import { readActiveAccountState, resetToFreshLocalState } from "./support/appState.ts";
 import { CARD_IDS, DECK_IDS, mainMenu, resetToNavigationDecks, seedAccount, startDeckFromCards, waitForApp } from "./support/navigationDecks.ts";
 import { deckSettingsDialog, openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";

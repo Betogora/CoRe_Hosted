@@ -5,33 +5,33 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const TSX_CLI_PATH = path.join(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
-const MODULE_TEST_ROOTS = ["src", "scripts/aiEval"] as const;
+const MODULE_TEST_ROOTS = ["apps", "packages", "server", "scripts/aiEval"] as const;
 const CATEGORIES = ["unit", "contract", "integration"] as const;
 type TestCategory = (typeof CATEGORIES)[number];
 
 const CONTRACT_TESTS = new Set([
-  "src/aiCardVariantRoute.test.ts",
-  "src/aiRoute.test.ts",
-  "src/apkgFormatMatrix.test.ts",
-  "src/apkgImport.test.ts",
-  "src/apkgNoteTranslation.test.ts",
-  "src/appNavigation.test.ts",
-  "src/appRuntime.test.ts",
-  "src/buildChunkBudget.test.ts",
-  "src/cloudAuth.test.ts",
-  "src/cloudMediaStore.test.ts",
-  "src/creationWorkflow.test.ts",
-  "src/localE2EEnvironment.test.ts",
+  "server/aiCardVariantRoute.test.ts",
+  "server/aiRoute.test.ts",
+  "apps/web/src/apkgFormatMatrix.test.ts",
+  "apps/web/src/apkgImport.test.ts",
+  "packages/core/src/apkgNoteTranslation.test.ts",
+  "apps/web/src/appNavigation.test.ts",
+  "apps/web/src/appRuntime.test.ts",
+  "apps/web/src/buildChunkBudget.test.ts",
+  "packages/data/src/cloudAuth.test.ts",
+  "packages/data/src/cloudMediaStore.test.ts",
+  "apps/web/src/creationWorkflow.test.ts",
+  "apps/web/src/localE2EEnvironment.test.ts",
 ]);
 
 const INTEGRATION_TESTS = new Set([
-  "src/apkgImportWorker.test.ts",
-  "src/cloudRepository.test.ts",
-  "src/coreWorkspace.test.ts",
-  "src/indexedDbCoreRepository.test.ts",
-  "src/mediaStore.test.ts",
-  "src/syncEngine.test.ts",
-  "src/workspaceHydrationService.test.ts",
+  "apps/web/src/apkgImportWorker.test.ts",
+  "packages/data/src/cloudRepository.test.ts",
+  "packages/core/src/coreWorkspace.test.ts",
+  "apps/web/src/indexedDbCoreRepository.test.ts",
+  "apps/web/src/mediaStore.test.ts",
+  "packages/data/src/syncEngine.test.ts",
+  "packages/data/src/workspaceHydrationService.test.ts",
 ]);
 
 function collectTests(directory: string): string[] {
@@ -44,7 +44,7 @@ function collectTests(directory: string): string[] {
 
 function categoryFor(filePath: string): TestCategory {
   if (INTEGRATION_TESTS.has(filePath)) return "integration";
-  if (filePath.startsWith("src/screens/") || CONTRACT_TESTS.has(filePath)) return "contract";
+  if (filePath.startsWith("apps/web/src/screens/") || CONTRACT_TESTS.has(filePath)) return "contract";
   return "unit";
 }
 

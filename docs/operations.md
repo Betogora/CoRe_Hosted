@@ -15,7 +15,7 @@ npm run dev
 Die lokale URL ist `http://127.0.0.1:5190/`. `npm run dev` bedient auch die
 KI-Routen `/api/ai/summary`, `/api/ai/card-variant`, `/api/ai/card-help` und
 `/api/ai/source-cards` (Vite-Plugin
-`localAiRoutes` in `vite.config.ts`); ihre serverseitigen Variablen
+`localAiRoutes` in `apps/web/vite.config.ts`); ihre serverseitigen Variablen
 (`OPENROUTER_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, ersatzweise
 die `VITE_SUPABASE_*`-Werte) kommen aus der Umgebung oder der ignorierten
 `.env.local`.
@@ -156,7 +156,7 @@ Service-Worker-Cache und erst danach den wiederhergestellten. Nach zweimaligem
 Laden Login, Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes
 und wiederhergestelltes Deployment protokollieren. Hat der fehlerhafte Build die
 Version der lokalen Datenbank angehoben (`DATABASE_VERSION` in
-`src/indexedDbStore.ts`), öffnet ein älterer Build sie nicht mehr; dann hilft
+`apps/web/src/indexedDbStore.ts`), öffnet ein älterer Build sie nicht mehr; dann hilft
 nur ein Vorwärts-Fix.
 
 ## 5. Auth-Abnahme

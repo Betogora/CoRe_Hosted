@@ -3,12 +3,17 @@
   "private": true,
   "version": "0.2.0",
   "type": "module",
+  "imports": {
+    "#core/*": "./packages/core/src/*",
+    "#data/*": "./packages/data/src/*",
+    "#web/*": "./apps/web/src/*"
+  },
   "engines": {
     "node": "24.x"
   },
   "scripts": {
-    "dev": "vite",
-    "typecheck": "tsc -p tsconfig.json && tsx scripts/verifyTypePolicy.ts && tsx scripts/verifyModuleBoundaries.ts && npm run check:unused",
+    "dev": "vite apps/web",
+    "typecheck": "tsc -p tsconfig.json && tsc -p packages/tsconfig.json && tsx scripts/verifyTypePolicy.ts && tsx scripts/verifyModuleBoundaries.ts && npm run check:unused",
     "test": "tsx scripts/runModuleTests.ts unit contract integration",
     "test:unit": "tsx scripts/runModuleTests.ts unit",
     "test:contract": "tsx scripts/runModuleTests.ts contract",
@@ -35,7 +40,7 @@
     "mascots:build": "tsx scripts/generateMascots.tsx",
     "check:unused": "knip --no-config-hints && knip --production --include exports,types,nsExports,nsTypes --no-config-hints",
     "check:docs": "tsx --test scripts/docsSite.test.ts scripts/verifyModuleBoundaries.test.ts && tsx scripts/generateDocs.ts --check",
-    "build": "vite build",
+    "build": "vite build apps/web",
     "benchmark:apkg": "python scripts/create_world_capitals_apkg.py --benchmark-output test-results/apkg/core-local-benchmark.apkg --benchmark-repeat 5000 --benchmark-item-count 5 --benchmark-media-count 1000 && tsx scripts/benchmarkApkgImport.ts test-results/apkg/core-local-benchmark.apkg",
     "benchmark:apkg:large": "python scripts/create_world_capitals_apkg.py --benchmark-output test-results/apkg/core-large-benchmark.apkg --benchmark-repeat 5000 --benchmark-item-count 5 --benchmark-media-count 1000 --benchmark-media-bytes 2100000 && tsx scripts/benchmarkApkgImport.ts test-results/apkg/core-large-benchmark.apkg --large",
     "benchmark:statistics": "tsx scripts/benchmarkStatistics.ts",
@@ -51,7 +56,7 @@
     "backup:production": "tsx scripts/backupProduction.ts",
     "performance:gates": "tsx scripts/verifyPerformanceGates.ts",
     "postbuild": "tsx scripts/verifyBuildChunks.ts",
-    "preview": "vite preview"
+    "preview": "vite preview apps/web"
   },
   "dependencies": {
     "@bufbuild/protobuf": "2.13.0",

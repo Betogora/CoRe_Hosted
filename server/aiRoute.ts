@@ -1,6 +1,6 @@
 import { createClient, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import * as v from "valibot";
-import type { Database } from "../src/database.types.js";
+import type { Database } from "../packages/data/src/database.types.js";
 
 export const OPENROUTER_CHAT_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 export const OPENROUTER_MODEL = "openai/gpt-6-luna";

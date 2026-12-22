@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { appPerformanceMarks, appPerformanceMeasures, REVIEW_PERSIST_MEASURE } from "../../src/appPerformance.ts";
+import { appPerformanceMarks, appPerformanceMeasures, REVIEW_PERSIST_MEASURE } from "#data/appPerformance.ts";
 import { e2eAuthStatePath } from "../e2e/support/e2eEnvironment.ts";
 
 const RUNS_PER_SCENARIO = 10;

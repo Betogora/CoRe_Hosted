@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import path from "node:path";
-import { createBasicNote, createCoreDeck, stableId } from "../../src/coreModel.ts";
-import { createCoreRepository } from "../../src/coreRepository.ts";
-import type { Deck, Note } from "../../src/coreTypes.ts";
-import { DECK_DEPTH_INDENT_PX } from "../../src/deckHierarchy.ts";
+import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
+import { stableId } from "#core/ids.ts";
+import { createCoreRepository } from "#core/coreRepository.ts";
+import type { Deck, Note } from "#core/coreTypes.ts";
+import { DECK_DEPTH_INDENT_PX } from "#core/deckHierarchy.ts";
 import { readActiveAccountState, resetToFreshLocalState, signedInTestClient } from "./support/appState.ts";
 import { chooseCoreSelectOption } from "./support/coreSelect.ts";
 import { loadE2EEnvironment } from "./support/e2eEnvironment.ts";

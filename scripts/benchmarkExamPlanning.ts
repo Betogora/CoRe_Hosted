@@ -1,10 +1,10 @@
 import { performance } from "node:perf_hooks";
-import type { CardStudySnapshot } from "../src/cloudRepositoryValidation.ts";
-import { createCoreDeck } from "../src/coreModel.ts";
-import type { ExamPlan, ReviewRating } from "../src/coreTypes.ts";
-import { createExamPortfolioForecast, shiftExamDay } from "../src/examPlanning.ts";
-import { createExamPlan, createStudyTimeCapacity } from "../src/examPlanSettings.ts";
-import { getGlobalSchedulerPreferences } from "../src/learningProfiles.ts";
+import type { CardStudySnapshot } from "#core/workspaceReplica.ts";
+import { createCoreDeck } from "#core/coreModel.ts";
+import type { ExamPlan, ReviewRating } from "#core/coreTypes.ts";
+import { createExamPortfolioForecast, shiftExamDay } from "#core/examPlanning.ts";
+import { createExamPlan, createStudyTimeCapacity } from "#core/examPlanSettings.ts";
+import { getGlobalSchedulerPreferences } from "#core/learningProfiles.ts";
 
 const RUNS = 5;
 const now = "2026-10-20T08:00:00.000Z", today = "2026-10-20";

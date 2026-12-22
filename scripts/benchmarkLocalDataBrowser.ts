@@ -1,12 +1,12 @@
-import { REVIEW_PERSIST_MEASURE } from "../src/appPerformance.ts";
-import { runCardBatch, type CardBatchAction } from "../src/cardBatchActions.ts";
-import { createBasicNote, createCoreDeck } from "../src/coreModel.ts";
-import type { Card, Deck, Note } from "../src/coreTypes.ts";
-import type { WorkspaceState } from "../src/coreWorkspace.ts";
-import type { CloudCatalogPage } from "../src/cloudRepository.ts";
-import { createIndexedDbCoreRepository } from "../src/indexedDbCoreRepository.ts";
-import { answerVariant } from "../src/reviewService.ts";
-import { catalogEntryFromCard } from "../src/workspaceReplica.ts";
+import { REVIEW_PERSIST_MEASURE } from "#data/appPerformance.ts";
+import { runCardBatch, type CardBatchAction } from "#data/cardBatchActions.ts";
+import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
+import type { Card, Deck, Note } from "#core/coreTypes.ts";
+import type { WorkspaceState } from "#core/coreWorkspace.ts";
+import type { CloudCatalogPage } from "#data/cloudRepository.ts";
+import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
+import { answerVariant } from "#core/reviewService.ts";
+import { catalogEntryFromCard } from "#core/workspaceReplica.ts";
 
 const CREATED_AT = "2026-08-19T00:00:00.000Z";
 const DECKS = 20;

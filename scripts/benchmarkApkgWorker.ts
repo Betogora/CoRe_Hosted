@@ -1,8 +1,8 @@
 import { openAsBlob } from "node:fs";
 import { parentPort } from "node:worker_threads";
 import { performance } from "node:perf_hooks";
-import { readAnkiPackage } from "../src/apkgImportInternal.ts";
-import { describeImportGraph, readSampleMedia, translateAnkiPackage } from "../src/apkgNoteTranslation.ts";
+import { readAnkiPackage } from "#core/apkgImportInternal.ts";
+import { describeImportGraph, readSampleMedia, translateAnkiPackage } from "#core/apkgNoteTranslation.ts";
 
 if (!parentPort) throw new Error("APKG-Benchmark-Worker benötigt einen Parent-Port.");
 

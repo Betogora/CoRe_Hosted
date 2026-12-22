@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { performance } from "node:perf_hooks";
-import { createCoreDeck } from "../src/coreModel.ts";
-import { mergeAccountStatisticsSnapshot, projectStatistics, type StatisticsPeriod } from "../src/statisticsModel.ts";
-import type { AccountStatisticsSnapshot } from "../src/workspaceReplica.ts";
+import { createCoreDeck } from "#core/coreModel.ts";
+import { mergeAccountStatisticsSnapshot, projectStatistics, type StatisticsPeriod } from "#core/statisticsModel.ts";
+import type { AccountStatisticsSnapshot } from "#core/workspaceReplica.ts";
 import { localSupabaseDatabaseContainer } from "./localE2EEnvironment.ts";
 
 const cardCount = 100_000;

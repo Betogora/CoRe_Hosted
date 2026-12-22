@@ -3,7 +3,7 @@ import { Marked } from "marked";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Moon, Search, Sun } from "lucide-react";
-import { IconButton } from "../src/ui/actionUi.tsx";
+import { IconButton } from "#web/ui/actionUi.tsx";
 
 export const DOC_PAGES = [
   { file: "index.html", label: "Docs", search: "Docs durchsuchen", placeholder: "Abschnitt, Begriff …" },

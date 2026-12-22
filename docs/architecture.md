@@ -41,6 +41,15 @@ Supabase | Postgres mit RLS und RPCs, Storage
 [info] /api/ai/* | card-variant, card-help, summary, source-cards über OpenRouter
 ```
 
+## Pakete
+
+| Ordner | Inhalt | Importpfad |
+| --- | --- | --- |
+| `apps/web/` | Web-App: Bildschirme, Browserdienste, IndexedDB, Vite-Konfiguration | `#web/…`, nur in Tests und Skripten |
+| `packages/core/` | Lernregeln, Kartenmodell, Renderer, Importformate, KI-Verträge | `#core/…` |
+| `packages/data/` | Kontodaten: Store, Befehle, Sync, Cloud; Vertrag der lokalen Ablage | `#data/…` |
+| `api/`, `server/` | Vercel Functions und ihre gemeinsame Hülle | relativ |
+
 ## Modulkarte
 
 [Eigentümer nach Schicht](modules.md). Die folgenden Abschnitte beschreiben die technischen Verträge.
@@ -53,7 +62,9 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über `apkgImport.ts`; `coreModel/` nur über `coreModel.ts`.
 - `ui/` importiert nichts aus `screens/`.
 - `erratum/` (Feedback) nur über `appFeatureLoading.tsx`; im Startpaket allein `erratumShortcut.ts`, Köpfe über `ui/feedbackEntry.ts`. Kerntypen, Repository, Sync und IndexedDB kennen es nicht.
-- `.ts`-Module direkt unter `src/` außer `use*.ts` und `appScreenProps.ts` kennen weder React noch `screens/` oder `ui/`.
+- `.ts`-Module direkt unter `apps/web/src/` außer `use*.ts` und `appScreenProps.ts` sowie alle Pakete kennen weder React noch `screens/` oder `ui/`.
+- `packages/core` importiert weder `packages/data` noch die App, `packages/data` nicht die App. Der Server lädt Werte nur aus `packages/core`. Nur Tests greifen weiter. `packages/tsconfig.json` prüft die Pakete ohne DOM-Typen; `localStorage` und `navigator` kennt es über die Node-Typen trotzdem.
+- Jede Datei, die eine Vercel Function ausführt, importiert relativ mit der Endung `.js`, auch in `packages/core` ([ADR-059](decisions.md#adr-059--monorepo-mit-node-importpfaden-statt-workspaces)).
 
 ## Navigation und URL-Kontext
 
@@ -184,7 +195,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 - `preactReactParity.ts` gleicht den Effektzeitpunkt nach Nutzereingaben und die Rückkehr kontrollierter Felder zum gerenderten Wert bei abgelehnter Eingabe an React an. Später eingefügte Elemente nutzen `focusOnMount` statt `autoFocus`. Fokus, Escape und Schließen von Popover und Select im Browser prüfen. React-Modultests decken diese Unterschiede nicht ab (ADR-054).
 
-- Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich, ohne SPA-Rewrite. `public/sw.js` startet App-Routen aus dem gespeicherten HTML (Netzstand ab dem nächsten Start), cacht JavaScript nur mit passendem MIME-Typ und behält Assets der letzten zwei Builds (`sw-assets.json`). Kein automatischer Reload: offene Entwürfe bleiben.
+- Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich, ohne SPA-Rewrite. `apps/web/public/sw.js` startet App-Routen aus dem gespeicherten HTML (Netzstand ab dem nächsten Start), cacht JavaScript nur mit passendem MIME-Typ und behält Assets der letzten zwei Builds (`sw-assets.json`). Kein automatischer Reload: offene Entwürfe bleiben.
 - Der Bildschirm der geöffneten URL und der Code der ersten Kontoabfrage laden und starten neben der Sitzungsprüfung. Alle anderen Bildschirm-Chunks lädt das automatische Vorladen nur herunter; ausgeführt werden sie erst bei Absicht oder Aufruf.
 
 ## API-Vertrag

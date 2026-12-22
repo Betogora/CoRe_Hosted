@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, openAsBlob, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import * as v from "valibot";
-import { readAnkiPackage } from "../../src/apkgImportInternal.ts";
-import { translateAnkiPackage } from "../../src/apkgNoteTranslation.ts";
-import type { AiCardVariantSource } from "../../src/aiCardVariantContract.ts";
-import { cardVariantSource } from "../../src/coreVariantService.ts";
+import { readAnkiPackage } from "#core/apkgImportInternal.ts";
+import { translateAnkiPackage } from "#core/apkgNoteTranslation.ts";
+import type { AiCardVariantSource } from "#core/aiCardVariantContract.ts";
+import { cardVariantSource } from "#core/coreVariantService.ts";
 import type { EvalDefinition } from "./definitions.ts";
 import { parseStrict } from "./ledger.ts";
 

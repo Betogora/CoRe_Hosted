@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { SHELL_REVEAL_EVENT } from "../../../src/ui/shellBack.ts";
+import { SHELL_REVEAL_EVENT } from "#web/ui/shellBack.ts";
 import { openSettingsArea, settingsDialog } from "./settingsDialog.ts";
 
 export const shellBackButton = (page: Page) => page.locator("header[data-navigation-layout]:visible [data-navigation-back]");

@@ -43,7 +43,7 @@ Diese Konvention gilt für neue und umbenannte Dateien im CoRe-Repository. Maßg
 - Der Dateiname einer einzelnen React-Komponente entspricht ihrem exportierten Hauptsymbol. Dateien mit mehreren gleichrangigen UI-Exports dürfen als `camelCase.tsx` benannt sein.
 - Fachliche TypeScript-Module verwenden `camelCase`, passend zu den importierten Symbolen und zur bestehenden ESM-Codebasis.
 - `*.test.ts` und `*.test.tsx` bezeichnen Node-Modul-, Integrations- und Smoke-Tests. Browserbasierte Playwright-Szenarien verwenden `*.spec.ts`.
-- `src/database.types.ts` ist eine bewusst werkzeugübliche Ausnahme vom allgemeinen `camelCase.ts`-Muster und darf ausschließlich durch den dokumentierten Supabase-CLI-Pfad geändert werden.
+- `packages/data/src/database.types.ts` ist eine bewusst werkzeugübliche Ausnahme vom allgemeinen `camelCase.ts`-Muster und darf ausschließlich durch den dokumentierten Supabase-CLI-Pfad geändert werden.
 - Zusätze wie `.source`, `.expected` oder `.snapshot` stehen bei Datenartefakten direkt vor der eigentlichen Endung.
 - Supabase-Migrationen werden mit `supabase migration new <name>` erzeugt. Bereits angewendete Migrationen werden nicht nachträglich umbenannt.
 - Supabase-Template-Dateien dürfen nur zusammen mit allen `content_path`-Referenzen umbenannt werden. Ohne fachlichen Grund bleiben die derzeitigen Pfade stabil.

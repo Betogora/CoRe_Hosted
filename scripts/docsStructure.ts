@@ -54,5 +54,5 @@ export function longSections(source: string) {
 export function missingModules(source: string) {
   return [...source.matchAll(/^\| (`[^|]+) \|/gm)].flatMap(([, owners]) =>
     [...owners.matchAll(/`([^`]+)`/g)].map(([, file]) => file)
-      .filter((file) => !globSync([file, `src/${file}`]).length));
+      .filter((file) => !globSync([file, `{apps/web,packages/core,packages/data}/src/${file}`]).length));
 }

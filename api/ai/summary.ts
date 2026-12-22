@@ -2,7 +2,7 @@ import {
   AI_LEARNING_SUMMARY_DEADLINE_MS, AI_LEARNING_SUMMARY_PROMPT_VERSION, AiLearningSummaryError, MAX_SUMMARY_REQUEST_BYTES,
   SUMMARY_OUTPUT_TOKENS, buildLearningSummaryPrompt, parseAiLearningSummaryRequest, parseAiLearningSummarySuccess,
   type AiLearningSummaryRequest, type AiLearningSummarySuccess,
-} from "../../src/aiLearningSummaryContract.js";
+} from "../../packages/core/src/aiLearningSummaryContract.js";
 import { OPENROUTER_MODEL, createAiRoute, readToolCall, type AiRouteTexts } from "../../server/aiRoute.js";
 
 export const config = { maxDuration: 240 };

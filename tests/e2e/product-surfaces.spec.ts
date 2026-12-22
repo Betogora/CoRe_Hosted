@@ -1,10 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { CORE_THEME_STORAGE_KEY } from "../../src/coreTheme.ts";
+import { CORE_THEME_STORAGE_KEY } from "#web/coreTheme.ts";
 import { readActiveAccountState, resetToFreshLocalState, shareFreshLocalState, signedInTestClient } from "./support/appState.ts";
 import { openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem, shellBackButton, switchColorScheme } from "./support/navigationMenu.ts";
 import { matrixThemes, matrixViewports } from "./support/visualMatrix.ts";
-import { stableId } from "../../src/coreModel.ts";
+import { stableId } from "#core/ids.ts";
 
 function mainMenu(page: Page) {
   return page.getByRole("navigation", { name: /Hauptmenü|Mobile Hauptnavigation/ }).filter({ visible: true });

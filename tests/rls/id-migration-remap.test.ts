@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { stableId } from "../../src/coreModel.ts";
+import { stableId } from "#core/ids.ts";
 
 const MIGRATION = "supabase/migrations/20261213120000_ids_als_uuid.sql";
 

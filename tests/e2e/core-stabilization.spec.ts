@@ -8,7 +8,7 @@ import { deckSettingsDialog, openSettingsArea, settingsDialog } from "./support/
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";
 import { matrixViewports, visualOutput } from "./support/visualMatrix.ts";
 import { DECK_IDS, deckReviewEventCount, findOriginLeakBeforeReveal, mainMenu } from "./support/worldCapitalsDecks.ts";
-import { stableId } from "../../src/coreModel.ts";
+import { stableId } from "#core/ids.ts";
 
 async function animationsFinished(locator: Locator) {
   // Chromium can leave a finished CSS transition's `finished` promise unresolved, so poll the play state instead.

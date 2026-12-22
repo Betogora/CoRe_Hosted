@@ -8,7 +8,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gunzipSync, gzipSync } from "node:zlib";
 import { chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { LOCAL_STARTS, sequentialSteps, unusedShare, START_NETWORKS, START_SCENARIOS, type StartNetworkId, type StartRun, type StartScenarioId } from "../src/startMatrix.ts";
+import { LOCAL_STARTS, sequentialSteps, unusedShare, START_NETWORKS, START_SCENARIOS, type StartNetworkId, type StartRun, type StartScenarioId } from "#web/startMatrix.ts";
 
 /** The app is built with this address; the replaying cloud answers on it. */
 export const CLOUD_PORT = 5198;

@@ -9876,8 +9876,8 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </tbody></table>
 <p>Technische Einstiege außerhalb von <code>docs/</code>:
 <a href="../AGENTS.md"><code>AGENTS.md</code></a> (Regeln für Coding-Agenten),
-<a href="../src/ui/README.md"><code>src/ui/README.md</code></a> (UI-Bausteine),
-<a href="../src/screens/README.md"><code>src/screens/README.md</code></a> (Screen-Landkarte),
+<a href="../apps/web/src/ui/README.md"><code>apps/web/src/ui/README.md</code></a> (UI-Bausteine),
+<a href="../apps/web/src/screens/README.md"><code>apps/web/src/screens/README.md</code></a> (Screen-Landkarte),
 <a href="../supabase/migrations/20261030103636_kartenmodell_baseline.sql"><code>supabase/migrations/</code></a>
 (Schemabaseline) und <a href="../supabase/verify_schema_v1.sql"><code>supabase/verify_schema_v1.sql</code></a>
 (Struktur-, RLS- und Policy-Gate).</p>
@@ -9943,7 +9943,7 @@ gelöscht. Nummern bleiben stabil.</p>
 <h2 id="todo--jetzt" class="core-heading-2" tabindex="-1">Jetzt <a class="docs-anchor" href="#todo--jetzt" aria-label="Link zu Jetzt">#</a></h2>
 <h3 id="todo--umbau-web-app-und-apps" class="core-heading-3" tabindex="-1">Umbau: Web-App und Apps <a class="docs-anchor" href="#todo--umbau-web-app-und-apps" aria-label="Link zu Umbau: Web-App und Apps">#</a></h3>
 <p>Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Umstellungen sind harte Schnitte ohne Altpfade in der App; die Daten der bestehenden Konten ziehen einmalig mit um (R5a).</p>
-<p><strong>Ablauf je Paket:</strong> umsetzen, War/Ist-Werte der <a href="reference.html#test-portfolio--performance-gates">Messlatte</a> ausgeben, <code>audit-last-change</code>, committen, <code>git audit-ok</code>, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt, Etappe 1 in zwei Teilen (vor und nach M1). R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.</p>
+<p><strong>Ablauf je Paket:</strong> umsetzen, War/Ist-Werte der <a href="reference.html#test-portfolio--performance-gates">Messlatte</a> ausgeben, <code>audit-last-change</code>, committen, <code>git audit-ok</code>, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt. R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.</p>
 <table>
 <thead>
 <tr>
@@ -9988,11 +9988,6 @@ gelöscht. Nummern bleiben stabil.</p>
 <td>0</td>
 </tr>
 </tbody></table>
-<h4 id="todo--etappe-1-fundament-und-start" class="core-control-label" tabindex="-1">Etappe 1: Fundament und Start <a class="docs-anchor" href="#todo--etappe-1-fundament-und-start" aria-label="Link zu Etappe 1: Fundament und Start">#</a></h4>
-<ul>
-<li><input disabled="" type="checkbox"> <strong>M1 – Freigabe für R2:</strong> Der erste Teil von Etappe 1 (Messlatte und gestaffelter Start) ist gemergt, und kein weiterer Branch mit offener Arbeit ist betroffen, denn R2 verschiebt fast alle Dateien.</li>
-<li><input disabled="" type="checkbox"> <strong>R2 – Monorepo:</strong> Web-App, Server und gemeinsame Pakete trennen; Lernregeln und Datenzugriff laufen ohne Browser, der Importkreis um <code>coreModel</code> entfällt. Der App-Ordner entsteht erst in R9. Nachweis: unverändertes Verhalten, alle Prüfungen grün, Messlatte unverändert.</li>
-</ul>
 <h4 id="todo--etappe-2-datenumbau" class="core-control-label" tabindex="-1">Etappe 2: Datenumbau <a class="docs-anchor" href="#todo--etappe-2-datenumbau" aria-label="Link zu Etappe 2: Datenumbau">#</a></h4>
 <ul>
 <li><input disabled="" type="checkbox"> <strong>R3 – SQLite-Beweis:</strong> Wegwerf-Prototyp mit 50.000 Karten in Chrome, WebKit, zwei Tabs und auf Android, gemessen gegen IndexedDB: Download und Start je Netzprofil, erster Abgleich, Suche, Massenaktion. Wiederkehrende laden SQLite nicht erneut, neue Geräte erst nach der Anmeldung oder im Hintergrund. <em>Entscheidungspunkt:</em> Fällt das Web durch, erhält nur die App SQLite, und das Web prüft Katalog-Segmente ohne Kartenzeilen (im Spike Erstabgleich ×31, ADR-034).</li>

@@ -105,7 +105,7 @@ Menüs und Kernjourneys geprüft.
 | Primärer Desktop | 1440 × 900 | immer |
 
 Die volle Stufe gilt für Navigation, App-Shell, Breakpoints, gemeinsame
-Komponenten aus `src/ui/` und Produktfreigaben.
+Komponenten aus `apps/web/src/ui/` und Produktfreigaben.
 
 - Bei Änderungen an Navigation, Shell oder Breakpoints zusätzlich 767 × 900 und
   768 × 900; weitere betroffene Breakpoints jeweils unmittelbar darunter und darauf.
@@ -236,7 +236,7 @@ mit der Datenmenge. Die Erfassung dauerte höchstens 27 ms.
 Die Grenzen liegen etwa beim Doppelten des größten Werts: Text je Element
 2.000 Zeichen, 60 Geschwister, 1.000 Zeilen und 64 KiB UTF-8 je Gliederung.
 Gekürztes nennt seine Gesamtzahl. `erratum_reports.context` lässt 128 KiB zu.
-Die Modultests in `src/erratum/viewSnapshot.test.ts` sichern die Kürzung ab.
+Die Modultests in `apps/web/src/erratum/viewSnapshot.test.ts` sichern die Kürzung ab.
 
 ## Kategorien
 
@@ -250,7 +250,7 @@ Die Modultests in `src/erratum/viewSnapshot.test.ts` sichern die Kürzung ab.
 | `performance` | Bundle-, Start-, Preload-, Statistik- und Skalierungsgrenzen | Build, weekly, manuell |
 
 Die Zuordnung der Modultests liegt in `scripts/runModuleTests.ts`. Neue
-`src/**/*.test.ts(x)` und `scripts/aiEval/*.test.ts` sind zunächst `unit`, API- und Screen-Tests `contract`. Der
+`*.test.ts(x)` unter `apps/`, `packages/`, `server/` und `scripts/aiEval/` sind zunächst `unit`, API- und Screen-Tests `contract`. Der
 Runner verteilt die Dateien auf einen Prozess je CPU-Kern ohne Prozessisolation
 (`--test-isolation=none`): Ein Test räumt jeden globalen Zustand, den er setzt
 (Mocks, Timer, `globalThis`, Fake-IndexedDB), selbst ab und setzt weder
@@ -263,12 +263,12 @@ Dateireihenfolge noch frischen Prozess voraus.
 | Suite | Kategorie | Geschützter Vertrag | Infrastruktur |
 | --- | --- | --- | --- |
 | `npm run test:unit` | `unit` | Kernmodell, Scheduler, Navigation, lokale Transformationen und reine UI-Helfer bleiben deterministisch. | Node.js |
-| `src/coreModel/notes.test.ts`, `src/coreModel/noteContent.test.ts` | `unit` | Note-/Card-Domäne: validierte Inhalte, Abfrageableitung, stabile Kartenidentität und Lernstände bei Änderungen, bestätigungspflichtige Entfernungen, Löschplanung samt Undo, Wiederherstellung, Markierung und Kopie. | Node.js |
-| `src/notePresentation.test.ts`, `src/colorMath.test.ts` | `unit` | Renderer: Seitenkomposition, Feldrollen, verschachtelte Lücken und Formeln ohne Antwortleck, relative Bildmasken, sichere Medien/Links, zugänglicher Formeltext, Unicode-Vergleich, Auswahlregeln, Theme-Kontrast. | Node.js |
-| `src/importRetranslation.test.ts`, `src/coreVariantService.test.ts` | `unit` | Neuübersetzung: unveränderte Inhalte bleiben ungeschrieben, Karten behalten Lernstand, neue Abfragen werden Karten, eine entfallende Karte mit Lernstand hält den Inhalt fest. Variantenquelle, Erzeugungseignung, Variantenwahl im Review und Darstellung. | Node.js |
+| `packages/core/src/coreModel/notes.test.ts`, `packages/core/src/coreModel/noteContent.test.ts` | `unit` | Note-/Card-Domäne: validierte Inhalte, Abfrageableitung, stabile Kartenidentität und Lernstände bei Änderungen, bestätigungspflichtige Entfernungen, Löschplanung samt Undo, Wiederherstellung, Markierung und Kopie. | Node.js |
+| `packages/core/src/notePresentation.test.ts`, `packages/core/src/colorMath.test.ts` | `unit` | Renderer: Seitenkomposition, Feldrollen, verschachtelte Lücken und Formeln ohne Antwortleck, relative Bildmasken, sichere Medien/Links, zugänglicher Formeltext, Unicode-Vergleich, Auswahlregeln, Theme-Kontrast. | Node.js |
+| `packages/data/src/importRetranslation.test.ts`, `packages/core/src/coreVariantService.test.ts` | `unit` | Neuübersetzung: unveränderte Inhalte bleiben ungeschrieben, Karten behalten Lernstand, neue Abfragen werden Karten, eine entfallende Karte mit Lernstand hält den Inhalt fest. Variantenquelle, Erzeugungseignung, Variantenwahl im Review und Darstellung. | Node.js |
 | `npm run test:contract` | `contract` | APKG-Grenzen, Auth- und Medienadapter, Import, Migrationen, sichere Fehler, sichtbare deutsche UX, Buildbudgets. | Node.js, In-Memory-Adapter |
-| `src/apkgFormatMatrix.test.ts` | `contract` | Zwölf mit `anki==26.5` erzeugte Pakete aus `fixtures/apkg/matrix/` laufen über `readAnkiPackage`, Note-Übersetzung und `renderCard` gegen `apkg-matrix.expected.json`; bekannte Lücken stehen streng in `KNOWN_GAPS`. | Node.js, versionierte Fixtures |
-| `src/apkgNoteTranslation.test.ts` | `contract` | Mediendubletten und -normalisierung, Feldlisten-Rückfall, geänderte Standardvorlagen, AnKing-Feldrollen, Image-Occlusion-Eigenschaften, Lernstand, abgeleitete und überzählige Karten, Medienzuordnung, Dateigrenzen. | Node.js, Matrix-Fixture |
+| `apps/web/src/apkgFormatMatrix.test.ts` | `contract` | Zwölf mit `anki==26.5` erzeugte Pakete aus `fixtures/apkg/matrix/` laufen über `readAnkiPackage`, Note-Übersetzung und `renderCard` gegen `apkg-matrix.expected.json`; bekannte Lücken stehen streng in `KNOWN_GAPS`. | Node.js, versionierte Fixtures |
+| `packages/core/src/apkgNoteTranslation.test.ts` | `contract` | Mediendubletten und -normalisierung, Feldlisten-Rückfall, geänderte Standardvorlagen, AnKing-Feldrollen, Image-Occlusion-Eigenschaften, Lernstand, abgeleitete und überzählige Karten, Medienzuordnung, Dateigrenzen. | Node.js, Matrix-Fixture |
 | `npm run test:integration` | `integration` | Workspace, Cloud-Repository, Sync-Outbox/-Engine, IndexedDB, Hydration und persistenter Mediencache arbeiten zusammen. | Node.js, Fake IndexedDB |
 | `npm run test:rls:core:local` | `contract` | Eigene Rows nutzbar, fremde Rows und `anon` gesperrt; Ownership-Fälschungen, fremde FKs und Neuplanungen abgewiesen; entfernte Tabellen und `core-imports` fehlen. | Docker, lokales Supabase |
 
@@ -279,7 +279,7 @@ Dateireihenfolge noch frischen Prozess voraus.
 | Golden 1–6 (`@golden-e2e`) | `golden-e2e` | Erster Account → erste Karte → Review · APKG → Vorschau → Import → Review · manuell mit PDF → Bearbeiten → Review · Review offline → Reconnect → Reload · Variante → Reveal → Originalkarte → Verwaltung · KI-Umformulierung → Persistenz → Reload. | Chromium, Docker, lokales Supabase, Mailpit, Fixtures |
 | `tests/e2e/note-presentation.spec.ts` | `integration` | Katalog-Kartenbausteine: Eintippen, Auswahlmodi, Hinweise, Script-CSP, Formelschriften, Medien, Sprachausgabe, Textauswahl ohne Einblendung. | Chromium, WebKit, generierte Doku |
 | Kartenlebenszyklus, Batch-Erstellung, Stapel-IA und URL-Kontext | `integration` | Jede Kartenform als eigenständige Karte durch Erstellung, Bearbeitung, Persistenz und Review; Begraben reloadfest; Reimport erhält Lernstand; Batch, Löschen, Undo, Importzustände; URL-, Reload- und History-Kontext. | Chromium, Docker, lokales Supabase |
-| Lerninhalte (`learning-summaries`, `mindmaps`, `[Vertrag: Lerninhalte]`) | `integration` | Bedienung, Speicherfehler und Reload der Panels; Tabs per URL, Entwurfsschutz, KI-Fassung mit nachgebildeter Route, Kontobindung; `src/latestSaver.test.ts` sichert Autospeichern. | Chromium; App-Verträge mit Supabase |
+| Lerninhalte (`learning-summaries`, `mindmaps`, `[Vertrag: Lerninhalte]`) | `integration` | Bedienung, Speicherfehler und Reload der Panels; Tabs per URL, Entwurfsschutz, KI-Fassung mit nachgebildeter Route, Kontobindung; `apps/web/src/latestSaver.test.ts` sichert Autospeichern. | Chromium; App-Verträge mit Supabase |
 | Übrige Playwright-Flows | `integration` | Auth-Resilienz, Navigation, Neuplanung, Accessibility-Smokes, Einstellungen, Hierarchie, Konflikte, Fehlerzustände; frühere Labs-Routen fallen zurück. | Chromium, Docker, lokales Supabase |
 | TUS über 6 MB, RLS-/Zwei-Geräte-Lauf | `heavy-release` | Große Uploads bleiben privat; konkurrierende Geräte schützen neueren Inhalt, Offline-Reviews und Soft-Deletes. | Docker, lokales Supabase Storage |
 | Medien-Reconciliation, APKG-Medien-E2E | `heavy-release` | SHA-1-Deduplizierung, Referenzreihenfolge, Shared-Object-Schutz, Pending-Queue, Signed URLs. | Chromium, Docker, Supabase Storage |
@@ -319,7 +319,7 @@ getrennt mit realer SMTP-Zustellung abgenommen.
 - Ein Export, den außer Tests niemand nutzt, ist toter Code; Funktion und Test entfallen gemeinsam. Ausnahmen tragen `/** @internal */` (bewusst nur für Tests angebotene Seam-Hilfe) oder `/** @public */` (fertige Schnittstelle mit ausstehendem Aufrufer).
 - Abwesenheitsprüfungen gehören zur Entfernung selbst. Ausgenommen sind die Browserprüfungen für [Beta-Abnahme Punkt 4](specs/qualitaet.md#beta-abnahme), auch hosted.
 - Jeder Supabase-Browserflow beginnt mit einem Konto-Reset (`resetToFreshLocalState` oder der Seeder seiner Spec), weil alle Flows ein Konto teilen; kein Flow räumt nach sich auf. Tests, die weder Konto noch gespeicherten App-Zustand ändern, teilen sich in einem Block über `shareFreshLocalState` einen Reset. Feste Wartezeiten stehen nur dort, wo die Dauer selbst geprüft wird.
-- Eine neue Spec steht in `tests/e2e/support/catalogSpecs.ts` (ohne Supabase, läuft immer vollständig in `catalog-e2e`) oder in einem Projekt von `playwright.config.ts` und ist dann in `AREAS` von `scripts/affectedE2ESpecs.ts` zugeordnet; `src/affectedE2ESpecs.test.ts` meldet Lücken.
+- Eine neue Spec steht in `tests/e2e/support/catalogSpecs.ts` (ohne Supabase, läuft immer vollständig in `catalog-e2e`) oder in einem Projekt von `playwright.config.ts` und ist dann in `AREAS` von `scripts/affectedE2ESpecs.ts` zugeordnet; `apps/web/src/affectedE2ESpecs.test.ts` meldet Lücken.
 - Golden- und RLS-Testnamen beginnen mit `[Vertrag: …]`.
 - Neue schwere Browser-, Storage-, Großdatei- oder Restore-Pfade werden `heavy-release`; ins PR-Gate darf nur ein enges Golden- oder Security-Smoke.
 - APKG-Matrix: Erwartungen ändern sich nur im Generator `scripts/create_apkg_matrix_fixtures.py` und nur bei belegter Abweichung von Anki oder einer ADR. Neue `KNOWN_GAPS` nur für bisher unentdeckte Lücken, nie um ein Gate grün zu machen.

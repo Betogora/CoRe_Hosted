@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { AI_LEARNING_SUMMARY_PROMPT_VERSION } from "../../src/aiLearningSummaryContract.ts";
+import { AI_LEARNING_SUMMARY_PROMPT_VERSION } from "#core/aiLearningSummaryContract.ts";
 import { e2eAuthStatePath, loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 import { DECK_IDS, mainMenu, resetToNavigationDecks, seedAccount, seedDecks, waitForApp } from "./support/navigationDecks.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";
