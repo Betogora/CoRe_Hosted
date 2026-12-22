@@ -88,7 +88,9 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
   await expect(originalToggle).toHaveAttribute("aria-expanded", "false");
   await originalToggle.click();
   await expect(originalToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByTestId("base-card-reference").frameLocator('iframe[title="Aufgedeckte Karte"]').locator("body")).toContainText("Was ist die Hauptstadt von Côte d'Ivoire?");
+  const original = page.getByTestId("base-card-reference");
+  await expect(original.frameLocator('iframe[title="Frage"]').locator("body")).toContainText("Was ist die Hauptstadt von Côte d'Ivoire?");
+  await expect(original.frameLocator('iframe[title="Antwort"]').locator("body")).toContainText("Yamoussoukro");
   await page.getByRole("button", { name: "Varianten verwalten" }).click();
   await expect(page.getByTestId("card-detail-dialog").getByRole("tab", { name: "Varianten", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("card-variant-tools")).toBeVisible();
