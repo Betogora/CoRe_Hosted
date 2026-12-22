@@ -1,19 +1,19 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { quizSourceSettings } from "../../src/quiz.ts";
+import { quizSourceSettings } from "#web/quiz.ts";
 import { HttpError, readBilling } from "../../server/aiRoute.ts";
 import * as v from "valibot";
 import { buildOpenRouterPayload as buildCardHelpPayload, extractAnswer } from "../../api/ai/card-help.ts";
 import { buildOpenRouterPayload as buildCardVariantPayload, extractGeneratedVariant } from "../../api/ai/card-variant.ts";
 import { buildSourceCardsToolPayload, extractGeneratedSourceCards } from "../../api/ai/source-cards.ts";
 import { buildSummaryToolPayload, extractGeneratedSummary } from "../../api/ai/summary.ts";
-import { AI_LEARNING_SUMMARY_DEADLINE_MS, parseAiLearningSummaryRequest, type AiLearningSummaryRequest, type AiLearningSummarySuccess } from "../../src/aiLearningSummaryContract.ts";
-import { runAiSourceCards, sourceCardsPlan, sourcePortions, splitAiSource, type SourceUnit } from "../../src/aiSourceCards.ts";
-import { AI_SOURCE_CARDS_DEADLINE_MS, AiSourceCardsError, type AiSourceCardsRequest, type GeneratedSourceCard } from "../../src/aiSourceCardsContract.ts";
-import { AI_SOURCE_CARD_FORMS, MAX_AI_SOURCE_CARDS, createAiSourceCreationDraft, type AiSourceSettings } from "../../src/aiSourceCreation.ts";
-import { createSummarySettings, type SummarySettings } from "../../src/learningSummarySettings.ts";
-import { AI_CARD_HELP_DEADLINE_MS, parseAiCardHelpRequest, type AiCardHelpRequest } from "../../src/aiCardHelpContract.ts";
-import { AI_CARD_VARIANT_DEADLINE_MS, clozeVariantGaps, normalizeAiCardText, parseAiCardVariantRequest, type AiCardVariantRequest, type AiCardVariantSource, type AiCardVariantSuccess } from "../../src/aiCardVariantContract.ts";
+import { AI_LEARNING_SUMMARY_DEADLINE_MS, parseAiLearningSummaryRequest, type AiLearningSummaryRequest, type AiLearningSummarySuccess } from "#core/aiLearningSummaryContract.ts";
+import { runAiSourceCards, sourceCardsPlan, sourcePortions, splitAiSource, type SourceUnit } from "#web/aiSourceCards.ts";
+import { AI_SOURCE_CARDS_DEADLINE_MS, AiSourceCardsError, type AiSourceCardsRequest, type GeneratedSourceCard } from "#core/aiSourceCardsContract.ts";
+import { AI_SOURCE_CARD_FORMS, MAX_AI_SOURCE_CARDS, createAiSourceCreationDraft, type AiSourceSettings } from "#core/aiSourceCreation.ts";
+import { createSummarySettings, type SummarySettings } from "#core/learningSummarySettings.ts";
+import { AI_CARD_HELP_DEADLINE_MS, parseAiCardHelpRequest, type AiCardHelpRequest } from "#core/aiCardHelpContract.ts";
+import { AI_CARD_VARIANT_DEADLINE_MS, clozeVariantGaps, normalizeAiCardText, parseAiCardVariantRequest, type AiCardVariantRequest, type AiCardVariantSource, type AiCardVariantSuccess } from "#core/aiCardVariantContract.ts";
 import { readJson } from "./cases.ts";
 import type { RequestType } from "./ledger.ts";
 

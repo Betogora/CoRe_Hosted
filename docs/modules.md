@@ -1,6 +1,6 @@
 # Modulkarte
 
-Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule stehen nur, wo sie eine Importgrenze bilden.
+Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/src/` hinweg eindeutig; andere Pfade stehen ausgeschrieben ([Pakete](architecture.md#pakete)). Private Teilmodule stehen nur, wo sie eine Importgrenze bilden.
 
 ### Screens und Verdrahtung
 
@@ -8,10 +8,10 @@ Pfade liegen unter `src/`, sofern nicht anders angegeben. Private Teilmodule ste
 | --- | --- |
 | `main.tsx`, `StartGate.tsx`, `startSession.ts`, `LoadingScreen.tsx`, `login.css` | Startpaket: Theme, Fehlerseite und Anmeldung; entscheidet anhand einer gespeicherten Sitzung, ob Anmeldung oder App zuerst lädt. `App.tsx` und `loginActions.ts` lädt es nur dynamisch nach; `postcss.config.ts` lässt aus `styles.css` weg, was es nicht verwendet |
 | `App.tsx` | App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge; erzeugt die Befehle je Arbeitsbereich |
-| `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../src/screens/README.md)) |
-| `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../src/ui/README.md), [UI-Elements](ui-elements.html)) |
+| `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../apps/web/src/screens/README.md)) |
+| `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../apps/web/src/ui/README.md), [UI-Elements](ui-elements.html)) |
 | `appFeatureLoading.tsx`, `appFeaturePreload.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
-| `pwa.ts`, `public/sw.js`, `sharedFile.ts` | Service Worker, Share Target, Neuladehinweis bei Modulfehlern |
+| `pwa.ts`, `apps/web/public/sw.js`, `sharedFile.ts` | Service Worker, Share Target, Neuladehinweis bei Modulfehlern |
 
 ### Dienste und Hooks
 

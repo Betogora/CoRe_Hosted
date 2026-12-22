@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { createCoreDeck } from "../../src/coreModel.ts";
-import { stableId } from "../../src/ids.ts";
+import { createCoreDeck } from "#core/coreModel.ts";
+import { stableId } from "#core/ids.ts";
 import { readActiveAccountState, resetToFreshLocalState, shareFreshLocalState } from "./support/appState.ts";
 import { deckSettingsDialog, openSettingsArea } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";

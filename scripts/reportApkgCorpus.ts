@@ -2,8 +2,8 @@ import { existsSync, openAsBlob, readdirSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
-import { readAnkiPackage } from "../src/apkgImportInternal.ts";
-import { translateAnkiPackage, type ApkgNotetypeReport } from "../src/apkgNoteTranslation.ts";
+import { readAnkiPackage } from "#core/apkgImportInternal.ts";
+import { translateAnkiPackage, type ApkgNotetypeReport } from "#core/apkgNoteTranslation.ts";
 
 const corpusDir = resolve(process.argv[2] ?? "fixtures/apkg/corpus");
 const reportPath = resolve("test-results/apkg-corpus/report.json");

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { card, DECK_IDS, resetToNavigationDecks, seedAccount, seedDecks } from "./support/navigationDecks.ts";
-import { stableId } from "../../src/ids.ts";
+import { stableId } from "#core/ids.ts";
 
 test.beforeEach(async ({ page }) => {
   await resetToNavigationDecks(page);

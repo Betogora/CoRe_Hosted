@@ -1,5 +1,5 @@
-import type { GeneratedQuiz, Quiz, QuizGenerationInput, QuizQuestion } from "../src/quiz.ts";
-import type { QuizPanelStart } from "../src/screens/DeckQuizPanel.tsx";
+import type { GeneratedQuiz, Quiz, QuizGenerationInput, QuizQuestion } from "#web/quiz.ts";
+import type { QuizPanelStart } from "#web/screens/DeckQuizPanel.tsx";
 
 const single = (id: string, front: string, options: string[], correct: number, explanation: string): QuizQuestion =>
   ({ id, form: "single-choice", front, options: options.map((text, index) => ({ text, correct: index === correct })), explanation });

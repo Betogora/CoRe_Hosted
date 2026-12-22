@@ -4,9 +4,9 @@ import { pathToFileURL } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { transformWithEsbuild } from "vite";
-import { brainPalette as c } from "../src/brainMascotPalette.ts";
-import { BRAIN_MASCOTS } from "../src/brainMascots.ts";
-import { BrainMascot } from "../src/ui/BrainMascot.tsx";
+import { brainPalette as c } from "#web/brainMascotPalette.ts";
+import { BRAIN_MASCOTS } from "#web/brainMascots.ts";
+import { BrainMascot } from "#web/ui/BrainMascot.tsx";
 import { escapeHtml } from "./docsSite.ts";
 
 function BrainLogo() {
@@ -27,18 +27,18 @@ function BrainLogo() {
 
 export async function synchronizeBrainLogo(mode: "write" | "check") {
   const expected = `${renderToStaticMarkup(<BrainLogo />)}\n`;
-  if (mode === "write") await writeFile("public/core-brain.svg", expected);
-  else if ((await readFile("public/core-brain.svg", "utf8").catch(() => "")).replace(/\r\n?/g, "\n") !== expected) throw new Error("public/core-brain.svg ist veraltet. npm run docs:build ausführen.");
+  if (mode === "write") await writeFile("apps/web/public/core-brain.svg", expected);
+  else if ((await readFile("apps/web/public/core-brain.svg", "utf8").catch(() => "")).replace(/\r\n?/g, "\n") !== expected) throw new Error("apps/web/public/core-brain.svg ist veraltet. npm run docs:build ausführen.");
 }
 
 /** The standalone stock pages are a local design aid, not part of the app or its deployment. */
 export async function writeMascotStock() {
   const output = path.resolve("output/mascots");
-  const css = await readFile("src/ui/brainMascot.css", "utf8");
-  const interaction = await readFile("src/brainMascotInteraction.ts", "utf8");
+  const css = await readFile("apps/web/src/ui/brainMascot.css", "utf8");
+  const interaction = await readFile("apps/web/src/brainMascotInteraction.ts", "utf8");
   const script = (await transformWithEsbuild(interaction.replace("export function", "function"), "brainMascotInteraction.ts", { target: "es2022" })).code
     + '\ndocument.querySelectorAll("[data-brain-mascot]").forEach((host) => attachBrainMascotInteraction(host));';
-  const font = (await readFile("public/fonts/manrope/manrope-variable.woff2")).toString("base64");
+  const font = (await readFile("apps/web/public/fonts/manrope/manrope-variable.woff2")).toString("base64");
   const styles = `@font-face{font-family:Manrope;src:url(data:font/woff2;base64,${font}) format("woff2")}\n${css}\n
     *{box-sizing:border-box} :root{--core-text:#111827;--core-text-muted:#6b7280;--core-text-secondary:#4b5563;--surface:#fff;--page:#f6f7f8;--border:#e5e7eb;color-scheme:light}
     [data-core-theme=dark]{--core-text:#e6eaee;--core-text-muted:#8b96a2;--core-text-secondary:#a7b1bc;--surface:#161d25;--page:#0e141b;--border:#2a333d;color-scheme:dark}

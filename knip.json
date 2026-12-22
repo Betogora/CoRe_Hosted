@@ -1,25 +1,30 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/main.tsx!",
-    "src/coreTypes.typecheck.ts",
-    "src/**/*.test.{ts,tsx}",
+    "apps/web/src/main.tsx!",
+    "packages/core/src/coreTypes.typecheck.ts",
+    "apps/*/src/**/*.test.{ts,tsx}",
+    "packages/*/src/**/*.test.ts",
+    "server/**/*.test.ts",
     "api/**/*.ts!",
     "scripts/**/*.{ts,tsx,mjs}!",
     "!scripts/**/*.test.ts!",
     "tests/**/*.{ts,tsx}",
-    "vite.config.ts!",
-    "*.config.{ts,mjs}"
+    "apps/web/vite.config.ts!",
+    "*.config.{ts,mjs}",
+    "apps/web/*.config.ts"
   ],
   "project": [
-    "src/**/*.{ts,tsx}!",
+    "apps/*/src/**/*.{ts,tsx}!",
+    "packages/*/src/**/*.ts!",
+    "server/**/*.ts!",
     "api/**/*.ts!",
     "scripts/**/*.{ts,tsx,mjs}!",
     "tests/**/*.{ts,tsx}"
   ],
   "ignore": [
-    "src/database.types.ts",
-    "src/coreTypes.ts"
+    "packages/data/src/database.types.ts",
+    "packages/core/src/coreTypes.ts"
   ],
   "ignoreDependencies": [
     "supabase"

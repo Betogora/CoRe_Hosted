@@ -87,7 +87,7 @@ Gerätewerte sollen Laborbefunde ergänzen, ohne Telemetrie oder eine weitere pe
 
 ## ADR-051 — Acht Regeln der Designsprache und eine gemeinsame Mittelschicht
 
-Gemeinsame ToolBox-Tokens allein verhinderten keine divergierenden Ansichten. Deshalb verwenden alle Screens die gemeinsame Mittelschicht und lokale Manrope-Schriften. Die [UI-Referenz](../src/ui/README.md) und der [Katalog](ui-elements.html) führen die Gestaltungsregeln und Bausteine.
+Gemeinsame ToolBox-Tokens allein verhinderten keine divergierenden Ansichten. Deshalb verwenden alle Screens die gemeinsame Mittelschicht und lokale Manrope-Schriften. Die [UI-Referenz](../apps/web/src/ui/README.md) und der [Katalog](ui-elements.html) führen die Gestaltungsregeln und Bausteine.
 
 ## ADR-052 — Navigationskopf: Top-Bar und Pillen, Menü, Ausblenden ohne Neulayout
 
@@ -122,3 +122,9 @@ Eine Massenaktion auf 1.000 Einträge braucht zwei bis drei Anfragen. Ein Konfli
 ## ADR-058 — Datenarbeit im Hauptthread in Scheiben statt im Worker
 
 Ein Worker würde Datenübergaben und einen zweiten Zustand erfordern. Sync, Suche und Prüfungsprognose teilen die Arbeit mit einem Richtwert von 20 ms auf. In IndexedDB-Transaktionen wartet die Pause auf eine eigene Anfrage, weil ein Timer die Transaktion beenden kann. Einen Worker erst erwägen, wenn die Aufteilung das Ziel verfehlt.
+
+## ADR-059 — Monorepo mit Node-Importpfaden statt Workspaces
+
+Web-App, Lernregeln und Datenzugriff liegen in getrennten Ordnern mit einem gemeinsamen `package.json`; `imports` darin löst `#core/…` und `#data/…` in Node, TypeScript, Vite und Playwright ohne Zusatzwerkzeug auf. npm-Workspaces legen Verknüpfungen in `node_modules` an. Worktrees dürfen diesen Ordner mit dem Haupt-Checkout teilen und würden dann dessen Pakete statt der eigenen laden.
+
+Alle Pakete teilen Abhängigkeiten und Versionen. Die Grenzen sichert deshalb `verifyModuleBoundaries.ts`, nicht der Paketmanager. Vercel übersetzt Funktionsdateien einzeln und passt Importpfade nicht an; ihre Kette bleibt relativ mit `.js`. Workspaces erst erwägen, wenn ein Paket eigene Versionen einer Abhängigkeit braucht.

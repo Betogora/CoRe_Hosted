@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readActiveAccountState, resetToFreshLocalState } from "./support/appState.ts";
 import { e2eAuthStatePath } from "./support/e2eEnvironment.ts";
 import { revealNavigation } from "./support/navigationMenu.ts";
-import { stableId } from "../../src/ids.ts";
+import { stableId } from "#core/ids.ts";
 
 const EUROPE_DECK_ID = stableId("deck_world_capitals_europa");
 

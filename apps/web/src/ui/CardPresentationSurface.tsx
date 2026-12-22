@@ -1,0 +1,193 @@
+import React from "react";
+import { createPortal } from "react-dom";
+import { finishFieldTiming } from "../fieldTimings.ts";
+import { resolvePresentationMedia, ZOOMABLE_IMAGE } from "#core/presentationFrame.ts";
+import type { NotePresentationResult } from "#core/notePresentation.ts";
+import { CloseButton } from "./actionUi.tsx";
+import { StatusMessage } from "./feedbackUi.tsx";
+import { useModalDialog } from "./useModalDialog.ts";
+
+const PRESENTATION_FONT_SOURCES = [
+  { path: "/fonts/manrope/manrope-variable.woff2", weight: "200 800" },
+] as const;
+
+/** The card image a click on `target` enlarges, or null. */
+export function zoomableImage(target: EventTarget | null) {
+  // The target belongs to the frame's own window, so `instanceof Element` of this one would never match it.
+  const element = target as Partial<Element> | null;
+  return element?.matches?.(ZOOMABLE_IMAGE) ? element as HTMLImageElement : null;
+}
+
+let cachedPresentationFontCss = "";
+let presentationFontCssPromise: Promise<string> | null = null;
+
+function loadPresentationFontCss(): Promise<string> {
+  if (cachedPresentationFontCss) return Promise.resolve(cachedPresentationFontCss);
+  presentationFontCssPromise ??= Promise.all(PRESENTATION_FONT_SOURCES.map(async ({ path, weight }) => {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`Kartenschrift konnte nicht geladen werden: ${response.status}`);
+    // The same-origin frame reads the font through a `blob:` URL that stays valid for the page's lifetime.
+    const fontUrl = URL.createObjectURL(await response.blob());
+    return `@font-face{font-family:"Manrope Variable";src:url(${fontUrl}) format('woff2');font-style:normal;font-weight:${weight};font-display:swap}`;
+  })).then((rules) => {
+    cachedPresentationFontCss = rules.join("");
+    return cachedPresentationFontCss;
+  }).catch(() => {
+    // A failed load (offline, an asset hash replaced by a deploy) is retried by the next card.
+    presentationFontCssPromise = null;
+    return "";
+  });
+  return presentationFontCssPromise;
+}
+
+// `vh` inside the content-sized review frame would refer to the frame, so media get their limit from the window.
+const REVIEW_MEDIA_HEIGHT = 0.5;
+// A new review card starts at the last shown card's height, so the page below does not collapse and jump while it loads.
+let lastReviewFrameHeight = 1;
+
+/** Collapses and measures within one task, so the shrink is never painted. */
+export function fitReviewFrameToContent(frame: HTMLIFrameElement, frameDocument: Document, viewportHeight: number, shown = true) {
+  frameDocument.documentElement.style.setProperty("--core-media-max-height", `${Math.round(viewportHeight * REVIEW_MEDIA_HEIGHT)}px`);
+  frame.style.height = "1px";
+  const height = Math.ceil(Math.max(frameDocument.documentElement.scrollHeight, frameDocument.body.scrollHeight, 1));
+  if (shown) lastReviewFrameHeight = height;
+  frame.style.height = `${height}px`;
+}
+
+type ZoomedImage = { src: string; alt: string };
+
+function ImageZoom({ image, onClose }: { image: ZoomedImage; onClose: () => void }) {
+  const { dialogRef, initialFocusRef } = useModalDialog({ open: true, onClose, stopEscapePropagation: true });
+  return createPortal(
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={image.alt || "Bild"} className="core-image-zoom" data-testid="card-image-zoom" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <CloseButton ref={initialFocusRef} label="Bild schließen" className="core-image-zoom-close" onClick={onClose} />
+      <img src={image.src} alt={image.alt} className="core-image-zoom-image" />
+    </div>,
+    document.body,
+  );
+}
+
+export interface CardPresentationSurfaceProps {
+  presentation: NotePresentationResult | null;
+  surface?: "card-management" | "review";
+  mediaUrls?: Record<string, string>;
+  title: string;
+  loadingLabel?: string;
+  className?: string;
+  scrollTargetId?: string;
+  /** Loaded ahead and absent for people and assistive technology until shown; showing it ends the field timing. */
+  concealed?: boolean;
+  onLoad?: () => void;
+}
+
+export function CardPresentationSurface({
+  presentation,
+  surface = "card-management",
+  mediaUrls = {},
+  title,
+  loadingLabel = "Kartendarstellung wird vorbereitet …",
+  className = "",
+  scrollTargetId,
+  concealed = false,
+  onLoad,
+}: CardPresentationSurfaceProps) {
+  const [fontFaceCss, setFontFaceCss] = React.useState(cachedPresentationFontCss);
+  const frameRef = React.useRef<HTMLIFrameElement>(null);
+  const [initialReviewHeight] = React.useState(() => lastReviewFrameHeight);
+  const frameFitCleanupRef = React.useRef<(() => void) | null>(null);
+  const loadedRef = React.useRef(false);
+  const concealedRef = React.useRef(concealed);
+  concealedRef.current = concealed;
+  const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    void loadPresentationFontCss().then((css) => {
+      if (active) setFontFaceCss(css);
+    });
+    return () => { active = false; };
+  }, []);
+
+  React.useEffect(() => () => { frameFitCleanupRef.current?.(); }, []);
+
+  const srcdoc = React.useMemo(
+    () => presentation ? resolvePresentationMedia(presentation.srcdoc.replace("<style>", `<style>${fontFaceCss}`), mediaUrls) : "",
+    [fontFaceCss, mediaUrls, presentation],
+  );
+
+  // A new document keeps the frame's height until it is measured on load; collapsing here showed as a blank jump.
+  React.useLayoutEffect(() => {
+    loadedRef.current = false;
+    if (surface === "review") frameFitCleanupRef.current?.();
+  }, [srcdoc, surface]);
+
+  // A frame loaded ahead is on screen with the commit that shows it; `#answer` is scrolled to after the host's focus.
+  React.useLayoutEffect(() => {
+    if (concealed || !loadedRef.current) return;
+    finishFieldTiming("card-frame");
+    if (!scrollTargetId) return;
+    const frame = requestAnimationFrame(() => frameRef.current?.contentDocument?.getElementById(scrollTargetId)?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [concealed]);
+
+  if (!presentation) {
+    return <StatusMessage tone="info" announce="polite" className={className}>{loadingLabel}</StatusMessage>;
+  }
+
+  const frameClassName = surface === "review"
+    ? `w-full border-0 bg-transparent${presentation.layout === "original" ? " rounded-panel" : ""}`
+    : "min-h-72 w-full rounded-control border border-core-border bg-core-surface";
+  const resizeReviewFrame = () => {
+    if (surface !== "review") return;
+    const frame = frameRef.current;
+    const frameDocument = frame?.contentDocument;
+    if (!frame || !frameDocument) return;
+    const updateHeight = () => fitReviewFrameToContent(frame, frameDocument, window.innerHeight, !concealedRef.current);
+    frameFitCleanupRef.current?.();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateHeight);
+    observer?.observe(frameDocument.body);
+    window.addEventListener("resize", updateHeight);
+    frameFitCleanupRef.current = () => { observer?.disconnect(); window.removeEventListener("resize", updateHeight); };
+    updateHeight();
+    // A revealed answer or the next card is on screen once its frame has loaded and is fitted.
+    if (!concealed) finishFieldTiming("card-frame");
+  };
+  return (
+    <div className={`grid min-w-0 gap-3 ${concealed ? "pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden " : ""}${className}`.trim()} inert={concealed || undefined} aria-hidden={concealed || undefined}>
+      <div className="relative min-w-0">
+        <iframe
+          ref={frameRef}
+          title={title}
+          sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          scrolling={surface === "review" ? "no" : undefined}
+          referrerPolicy="no-referrer"
+          srcDoc={srcdoc}
+          className={frameClassName}
+          style={surface === "review" ? { height: initialReviewHeight } : undefined}
+          onLoad={() => {
+            loadedRef.current = true;
+            resizeReviewFrame();
+            const frameDocument = frameRef.current?.contentDocument;
+            // Keys pressed after a click into the card stay in the frame's document; the host's shortcuts get them from
+            // the frame element. A control of the card's own HTML keeps its keys.
+            frameDocument?.addEventListener("keydown", (event) => {
+              if (event.target !== frameDocument.body) return;
+              const { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing } = event;
+              const forwarded = new KeyboardEvent("keydown", { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing, bubbles: true, cancelable: true });
+              if (!frameRef.current?.dispatchEvent(forwarded)) event.preventDefault();
+            });
+            frameDocument?.addEventListener("click", (event) => {
+              const image = zoomableImage(event.target);
+              if (!image) return;
+              event.preventDefault();
+              setZoomedImage({ src: image.currentSrc || image.src, alt: image.alt });
+            });
+            if (scrollTargetId && !concealed) frameDocument?.getElementById(scrollTargetId)?.scrollIntoView({ block: "nearest" });
+            onLoad?.();
+          }}
+        />
+      </div>
+      {zoomedImage ? <ImageZoom image={zoomedImage} onClose={() => setZoomedImage(null)} /> : null}
+    </div>
+  );
+}

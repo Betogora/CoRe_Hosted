@@ -2,8 +2,8 @@ import {
   AI_SOURCE_CARDS_DEADLINE_MS, AI_SOURCE_CARDS_PROMPT_VERSION, AiSourceCardsError, MAX_SOURCE_CARDS_OUTPUT_TOKENS,
   MAX_SOURCE_CARDS_REQUEST_BYTES, SOURCE_CARD_LIMITS, buildSourceCardsPrompt, parseAiSourceCardsRequest, parseGeneratedSourceStage,
   type AiSourceCardsRequest, type AiSourceRouteFields, type AiSourceStageResult,
-} from "../../src/aiSourceCardsContract.js";
-import { AI_SOURCE_CARD_FORMS } from "../../src/aiSourceCreation.js";
+} from "../../packages/core/src/aiSourceCardsContract.js";
+import { AI_SOURCE_CARD_FORMS } from "../../packages/core/src/aiSourceCreation.js";
 import { OPENROUTER_MODEL, createAiRoute, readToolCall, type AiRouteTexts } from "../../server/aiRoute.js";
 
 export const config = { maxDuration: 240 };

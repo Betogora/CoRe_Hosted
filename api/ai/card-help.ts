@@ -9,7 +9,7 @@ import {
   parseAiCardHelpSuccess,
   type AiCardHelpRequest,
   type AiCardHelpSuccess,
-} from "../../src/aiCardHelpContract.js";
+} from "../../packages/core/src/aiCardHelpContract.js";
 import { HttpError, OPENROUTER_MODEL, createAiRoute, readToolCall, type AiRouteTexts } from "../../server/aiRoute.js";
 
 const SYSTEM_PROMPT = [

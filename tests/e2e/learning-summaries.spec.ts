@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
-import type { LearningSummary } from "../../src/learningSummaries.ts";
+import type { LearningSummary } from "#web/learningSummaries.ts";
 import { VISUAL_MATRIX_VIEWPORTS, visualOutput } from "./support/visualMatrix.ts";
 
 test.setTimeout(90_000);

@@ -4,10 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
-import { compareStarts, joinRunners, formatChange, formatSeconds, startScore, startTable, START_SCENARIOS, type StartNetworkId, type StartScenarioId } from "../src/startMatrix.ts";
+import { compareStarts, joinRunners, formatChange, formatSeconds, startScore, startTable, START_SCENARIOS, type StartNetworkId, type StartScenarioId } from "#web/startMatrix.ts";
 import { loadE2EEnvironment } from "../tests/e2e/support/e2eEnvironment.ts";
 import { resetTestAccount } from "../tests/e2e/support/appState.ts";
 import { createLocalE2ERuntimeEnvironment, createLocalPrivilegedTestEnvironment, parseSupabaseStatusEnvironment, provisionLocalE2EAccounts } from "./localE2EEnvironment.ts";
+import { webRoot } from "./pairedPerformance.ts";
 import { CLOUD_ENVIRONMENT, measureStarts, recordCloud, type StartMeasurement } from "./startMatrix.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -49,7 +50,7 @@ async function withCheckout(ref: string, task: (directory: string) => void | Pro
 
 function build(directory: string, output: string) {
   const unfinished = `${output}.teil`;
-  node(directory, "vite/bin/vite.js", ["build", "--outDir", unfinished, "--emptyOutDir", "--logLevel", "error"], CLOUD_ENVIRONMENT);
+  node(directory, "vite/bin/vite.js", ["build", webRoot(directory), "--outDir", unfinished, "--emptyOutDir", "--logLevel", "error"], CLOUD_ENVIRONMENT);
   rmSync(output, { recursive: true, force: true });
   renameSync(unfinished, output);
 }
@@ -135,7 +136,7 @@ if (merged) {
   reportStarts(merged.map((file) => JSON.parse(readFileSync(file, "utf8")) as StartMeasurement));
 } else {
   const war = git("rev-parse", "--short=8", argument("war") ?? REBUILD_START);
-  title = `War: ${war}, Ist: ${git("rev-parse", "--short=8", "HEAD")}${git("status", "--porcelain", "--", "src", "public", "index.html", "vite.config.ts") ? " mit offenen Änderungen" : ""}`;
+  title = `War: ${war}, Ist: ${git("rev-parse", "--short=8", "HEAD")}${git("status", "--porcelain", "--", "apps", "packages") ? " mit offenen Änderungen" : ""}`;
   const variants = { war: path.join(WORK, `dist-${war}`), ist: path.join(WORK, "dist-ist") };
   const buildWar = parts.has("start") && !existsSync(path.join(variants.war, "index.html"));
   if (buildWar || parts.has("daten") || parts.has("touch")) await withCheckout(war, async (before) => {

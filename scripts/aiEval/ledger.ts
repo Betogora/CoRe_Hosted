@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import * as v from "valibot";
-import { AI_CARD_HELP_PROMPT_VERSION } from "../../src/aiCardHelpContract.ts";
-import { AI_CARD_VARIANT_PROMPT_VERSIONS } from "../../src/aiCardVariantContract.ts";
-import { AI_LEARNING_SUMMARY_PROMPT_VERSION } from "../../src/aiLearningSummaryContract.ts";
-import { AI_SOURCE_CARDS_PROMPT_VERSION } from "../../src/aiSourceCardsContract.ts";
+import { AI_CARD_HELP_PROMPT_VERSION } from "#core/aiCardHelpContract.ts";
+import { AI_CARD_VARIANT_PROMPT_VERSIONS } from "#core/aiCardVariantContract.ts";
+import { AI_LEARNING_SUMMARY_PROMPT_VERSION } from "#core/aiLearningSummaryContract.ts";
+import { AI_SOURCE_CARDS_PROMPT_VERSION } from "#core/aiSourceCardsContract.ts";
 import { CARD_VARIANT_MODELS } from "../../api/ai/card-variant.ts";
 import { OPENROUTER_MODEL } from "../../server/aiRoute.ts";
 

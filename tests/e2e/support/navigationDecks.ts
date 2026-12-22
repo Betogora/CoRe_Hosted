@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, setNoteMarked } from "../../../src/coreModel.ts";
-import { stableId } from "../../../src/ids.ts";
-import { createCoreRepository } from "../../../src/coreRepository.ts";
-import type { Deck, Note } from "../../../src/coreTypes.ts";
+import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, setNoteMarked } from "#core/coreModel.ts";
+import { stableId } from "#core/ids.ts";
+import { createCoreRepository } from "#core/coreRepository.ts";
+import type { Deck, Note } from "#core/coreTypes.ts";
 import { seedAccountState } from "../../support/seedAccountState.ts";
 import { resetToFreshLocalState, signedInTestClient } from "./appState.ts";
 import { loadE2EEnvironment } from "./e2eEnvironment.ts";

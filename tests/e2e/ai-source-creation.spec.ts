@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { loadEnv } from "vite";
-import { AI_SOURCE_CARDS_PROMPT_VERSION } from "../../src/aiSourceCardsContract.ts";
+import { AI_SOURCE_CARDS_PROMPT_VERSION } from "#core/aiSourceCardsContract.ts";
 import { revealNavigation, shellBackButton, switchColorScheme } from "./support/navigationMenu.ts";
 
 async function openCatalogFlow(page: Page) {

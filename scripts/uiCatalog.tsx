@@ -1,11 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { installReactParity } from "../src/preactReactParity.ts";
-import { installFocusRing } from "../src/ui/focusRing.ts";
-import { Disclosure } from "../src/ui/actionUi.tsx";
-import { CoreTooltipProvider } from "../src/ui/tooltipUi.tsx";
-import { ToastProvider } from "../src/ui/feedbackUi.tsx";
+import { installReactParity } from "#web/preactReactParity.ts";
+import { installFocusRing } from "#web/ui/focusRing.ts";
+import { Disclosure } from "#web/ui/actionUi.tsx";
+import { CoreTooltipProvider } from "#web/ui/tooltipUi.tsx";
+import { ToastProvider } from "#web/ui/feedbackUi.tsx";
 import { CatalogFeedbackEntry, CatalogPreview, DEMO_GROUPS, NOTE_CASE_TITLES, NoteCaseDemo, StudyDemo, type CatalogCardKind, type CatalogSectionId } from "./uiCatalogDemos.tsx";
 
 export interface CatalogData {
@@ -108,15 +108,15 @@ function LucideInventory() {
 }
 
 const CARDS: CatalogCard[] = [
-  { id: "farbrollen", section: "grundlagen", title: "Farbrollen", search: "Farbe Palette Token", source: "src/styles.css", wide: true, render: ColorRoles },
-  { id: "typografie", section: "grundlagen", title: "Typografierollen", wide: true, search: `Typografie Schrift Manrope ${data.typography.map((rule) => rule.name).join(" ")}`, source: "src/styles.css", render: () => <>{data.typography.map((rule) => <TypeSpecimen key={rule.name} name={rule.name} />)}</> },
-  { id: "radien", section: "grundlagen", title: "Radien", search: "Radius Ecken", source: "src/styles.css", render: Radii },
-  { id: "schatten", section: "grundlagen", title: "Schatten", search: "Schatten Ebene", source: "src/styles.css", render: Shadows },
-  { id: "abstaende", section: "grundlagen", title: "Abstände", search: "Abstand Spacing", source: "src/styles.css", render: Spacing },
-  { id: "bedienhoehe", section: "grundlagen", title: "Bedienhöhe", search: "Bedienhöhe Maus Touch pointer coarse Höhe", source: "src/styles.css", render: ControlHeights },
-  { id: "tokens", section: "inventar", title: "Design-Tokens", search: `Token ${data.tokens.map((token) => token.name).join(" ")}`, source: "src/styles.css", wide: true, render: AllTokens },
+  { id: "farbrollen", section: "grundlagen", title: "Farbrollen", search: "Farbe Palette Token", source: "apps/web/src/styles.css", wide: true, render: ColorRoles },
+  { id: "typografie", section: "grundlagen", title: "Typografierollen", wide: true, search: `Typografie Schrift Manrope ${data.typography.map((rule) => rule.name).join(" ")}`, source: "apps/web/src/styles.css", render: () => <>{data.typography.map((rule) => <TypeSpecimen key={rule.name} name={rule.name} />)}</> },
+  { id: "radien", section: "grundlagen", title: "Radien", search: "Radius Ecken", source: "apps/web/src/styles.css", render: Radii },
+  { id: "schatten", section: "grundlagen", title: "Schatten", search: "Schatten Ebene", source: "apps/web/src/styles.css", render: Shadows },
+  { id: "abstaende", section: "grundlagen", title: "Abstände", search: "Abstand Spacing", source: "apps/web/src/styles.css", render: Spacing },
+  { id: "bedienhoehe", section: "grundlagen", title: "Bedienhöhe", search: "Bedienhöhe Maus Touch pointer coarse Höhe", source: "apps/web/src/styles.css", render: ControlHeights },
+  { id: "tokens", section: "inventar", title: "Design-Tokens", search: `Token ${data.tokens.map((token) => token.name).join(" ")}`, source: "apps/web/src/styles.css", wide: true, render: AllTokens },
   { id: "komponenten", section: "inventar", title: "Komponenteninventar", search: `Komponenten Inventar ${data.components.map((component) => component.name).join(" ")}`, wide: true, render: ComponentInventory },
-  { id: "klassen", section: "inventar", title: "Eigene CSS-Klassen", search: `CSS Klassen ${data.cssClasses.map((entry) => entry.name).join(" ")}`, source: "src/styles.css", wide: true, render: ClassInventory },
+  { id: "klassen", section: "inventar", title: "Eigene CSS-Klassen", search: `CSS Klassen ${data.cssClasses.map((entry) => entry.name).join(" ")}`, source: "apps/web/src/styles.css", wide: true, render: ClassInventory },
   ...DEMO_GROUPS.filter((group) => group.section !== "karten").map((group): CatalogCard => {
     const components = data.components.filter((component) => component.group === group.id);
     const GroupDemo = group.render;

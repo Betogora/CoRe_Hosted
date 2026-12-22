@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const projectRoot = process.cwd();
-const generatedTypesPath = path.join(projectRoot, "src", "database.types.ts");
+const generatedTypesPath = path.join(projectRoot, "packages", "data", "src", "database.types.ts");
 const supabaseCliPath = path.join(projectRoot, "node_modules", "supabase", "dist", "supabase.js");
 
 function normalizeGeneratedTypes(value: string) {
@@ -66,7 +66,7 @@ export async function synchronizeDatabaseTypes({ mode = "check" }: { mode?: "che
     committedTypes = normalizeGeneratedTypes(await readFile(generatedTypesPath, "utf8"));
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
-      throw new Error("Die versionierte Datei src/database.types.ts fehlt. Führe npm run db:types:generate aus.");
+      throw new Error("Die versionierte Datei packages/data/src/database.types.ts fehlt. Führe npm run db:types:generate aus.");
     }
     throw error;
   }

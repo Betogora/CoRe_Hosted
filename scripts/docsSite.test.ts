@@ -5,12 +5,12 @@ import { readFileSync } from "node:fs";
 import { htmlPage, inlineScript, markdownAnchor, renderMarkdown } from "./docsSite.ts";
 import { runInNewContext } from "node:vm";
 import { cardHistoryCards, codeFootprint, codeFootprintMarkup, createCatalogData, journeyProjection, journeySpecsLinks, specsDocument } from "./generateDocs.ts";
-import { EXAMPLE_CHAINS, EXAMPLE_RETENTIONS, EXAMPLE_SITUATIONS, runExampleChain } from "../src/schedulerExampleChains.ts";
+import { EXAMPLE_CHAINS, EXAMPLE_RETENTIONS, EXAMPLE_SITUATIONS, runExampleChain } from "#core/schedulerExampleChains.ts";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEMO_GROUPS } from "./uiCatalogDemos.tsx";
-import { CoreTooltipProvider } from "../src/ui/tooltipUi.tsx";
-import { ToastProvider } from "../src/ui/feedbackUi.tsx";
+import { CoreTooltipProvider } from "#web/ui/tooltipUi.tsx";
+import { ToastProvider } from "#web/ui/feedbackUi.tsx";
 import postcss from "postcss";
 
 test("Eingebettete Bibliothekszeichen bleiben gültiges HTML und behalten ihre JavaScript-Werte", () => {
@@ -45,9 +45,9 @@ test("Markdown-Anker erhalten Unicode, doppelte Überschriften und direkte Absch
 });
 
 test("Dokumentverweise führen auf die HTML-Ansicht und behalten den kanonischen Anker", () => {
-  const html = renderMarkdown("[Runbook](operations.md#visuelle-pflichtmatrix)\n[Quelle](../src/ui/README.md)\n[Docs](README.md)", "specs.md");
+  const html = renderMarkdown("[Runbook](operations.md#visuelle-pflichtmatrix)\n[Quelle](../apps/web/src/ui/README.md)\n[Docs](README.md)", "specs.md");
   assert.match(html, /href="reference.html#operations--visuelle-pflichtmatrix"/);
-  assert.match(html, /href="..\/src\/ui\/README.md"/);
+  assert.match(html, /href="..\/apps\/web\/src\/ui\/README.md"/);
   assert.match(html, /index.html#readme--document/);
 });
 
@@ -149,10 +149,10 @@ test("Codeumfang ordnet Bildschirmdateien einmal zu und überträgt die Werte in
   assert.equal(new Set(files).size, files.length);
   assert.ok(footprint.shared > 0 && footprint.areas.every((area) => area.lines > 0));
   for (const area of footprint.areas) {
-    assert.ok(area.files.every((file) => file.startsWith("src/screens/") && !file.includes(".test.")));
+    assert.ok(area.files.every((file) => file.startsWith("apps/web/src/screens/") && !file.includes(".test.")));
   }
   for (const [label, file] of [["Heute", "DashboardScreen"], ["Lernen & Karten", "StudyMode"], ["Erstellen & Import", "ApkgImportPanel"]]) {
-    assert.ok(footprint.areas.find((area) => area.label === label)?.files.includes(`src/screens/${file}.tsx`));
+    assert.ok(footprint.areas.find((area) => area.label === label)?.files.includes(`apps/web/src/screens/${file}.tsx`));
   }
   const html = codeFootprintMarkup();
   const values = [...html.matchAll(/<\/th><td>([\d.]+)<\/td>/g)].map((match) => Number(match[1].replaceAll(".", "")));

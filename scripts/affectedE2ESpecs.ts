@@ -17,15 +17,15 @@ export const SUPABASE_SHARDS = [
 const FULL_RUN = [
   /^tests\/e2e\/support\//, /^tests\/e2e\/auth\.setup\.ts$/, /^playwright(?:\.[a-z]+)?\.config\.ts$/,
   /^scripts\/(?:runLocalE2E|localE2EEnvironment|affectedE2ESpecs)\.ts$/, /^package(?:-lock)?\.json$/,
-  /^(?:vite|tailwind|postcss)\.config\.ts$/, /^index\.html$/, /^supabase\//, /^src\/(?:App|main)\.tsx$/,
-  /^src\/(?:coreTypes\.ts|database\.types\.ts)$/, /^tests\/support\/seedAccountState\.ts$/, /^library\/world-capitals\//,
+  /^apps\/web\/(?:(?:vite|tailwind|postcss)\.config\.ts|index\.html|src\/(?:App|main)\.tsx)$/, /^supabase\//,
+  /\/(?:coreTypes|database\.types)\.ts$/, /^tests\/support\/seedAccountState\.ts$/, /^library\/world-capitals\//,
 ];
 // `appScreenProps.ts` holds only types, which the typecheck covers.
-const IGNORED = [/\.test\.tsx?$/, /\.md$/, /^\.github\//, /^docs\//, /^fixtures\/apkg\/corpus\//, /^src\/appScreenProps\.ts$/];
+const IGNORED = [/\.test\.tsx?$/, /\.md$/, /^\.github\//, /^docs\//, /^fixtures\/apkg\/corpus\//, /\/appScreenProps\.ts$/];
 const NAVIGATION_DECKS = ["navigation-context", "learning-content", "app-navigation", "feedback"];
 const AREAS: [RegExp, string[]][] = [
   // The layout-heavy Supabase specs; `catalog-e2e` checks the catalog flows and `nightly-core` all others.
-  [/^src\/styles\.css$/, ["product-surfaces", "core-stabilization", "card-content", "world-capitals-hierarchy", ...NAVIGATION_DECKS]],
+  [/\/src\/styles\.css$/, ["product-surfaces", "core-stabilization", "card-content", "world-capitals-hierarchy", ...NAVIGATION_DECKS]],
   [/\/cardList\/|duplicateContents/, ["card-lifecycle", "card-content", ...NAVIGATION_DECKS]],
   [/[Ss]ummar/, ["navigation-context", "learning-content"]],
   [/mindMap|MindMap/, ["navigation-context", "learning-content"]],
@@ -70,8 +70,8 @@ export function affectedE2ESpecs(changedFiles: readonly string[]): AffectedE2ESp
     if (IGNORED.some((pattern) => pattern.test(file))) continue;
     const areas = AREAS.filter(([pattern]) => pattern.test(file)).flatMap(([, names]) => names);
     if (areas.length) areas.forEach((name) => specs.add(name));
-    else if (file.startsWith("src/ui/")) specs.add("product-surfaces");
-    else if (/^(?:src|api|server|public)\//.test(file)) return { full: true };
+    else if (file.startsWith("apps/web/src/ui/")) specs.add("product-surfaces");
+    else if (/^(?:apps|packages|api|server)\//.test(file)) return { full: true };
   }
   return { full: false, supabase: [...specs].filter((name) => !CATALOG_SPECS.includes(name)).sort(), rls };
 }

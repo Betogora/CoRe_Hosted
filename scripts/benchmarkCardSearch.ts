@@ -1,7 +1,7 @@
 import { performance } from "node:perf_hooks";
-import { createCatalogSearchIndex } from "../src/catalogSearchIndex.ts";
-import type { CardTableSort } from "../src/libraryModel.ts";
-import type { CardCatalogEntry } from "../src/workspaceReplica.ts";
+import { createCatalogSearchIndex } from "#core/catalogSearchIndex.ts";
+import type { CardTableSort } from "#core/libraryModel.ts";
+import type { CardCatalogEntry } from "#core/workspaceReplica.ts";
 
 const cardCount = 50_000;
 const noteCount = 25_000;

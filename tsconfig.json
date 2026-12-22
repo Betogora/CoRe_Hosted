@@ -20,18 +20,16 @@
     "verbatimModuleSyntax": true
   },
   "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
+    "apps/**/*.ts",
+    "apps/**/*.tsx",
+    "packages/**/*.ts",
     "api/**/*.ts",
-    "api/**/*.tsx",
+    "server/**/*.ts",
     "tests/**/*.ts",
     "tests/**/*.tsx",
     "scripts/**/*.ts",
     "scripts/**/*.tsx",
-    "vite.config.ts",
-    "playwright.config.ts",
-    "postcss.config.ts",
-    "tailwind.config.ts"
+    "playwright.config.ts"
   ],
   "exclude": [
     "dist",

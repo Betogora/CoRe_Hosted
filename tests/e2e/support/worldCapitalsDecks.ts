@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { stableId } from "../../../src/ids.ts";
+import { stableId } from "#core/ids.ts";
 import { readActiveAccountState } from "./appState.ts";
 
 export const DECK_IDS = {

@@ -13,14 +13,14 @@ import { build, transformWithEsbuild, type Rollup } from "vite";
 import postcss from "postcss";
 import tailwindcss from "tailwindcss";
 import autoprefixer from "autoprefixer";
-import tailwindConfig from "../tailwind.config.ts";
+import tailwindConfig from "../apps/web/tailwind.config.ts";
 import { DEMO_GROUPS } from "./uiCatalogDemos.tsx";
-import { PREACT_COMPAT_ALIASES } from "../vite.config.ts";
+import { PREACT_COMPAT_ALIASES } from "../apps/web/vite.config.ts";
 import { synchronizeBrainLogo } from "./generateMascots.tsx";
 import type { CatalogData } from "./uiCatalog.tsx";
-import { DEFAULT_VARIANT_THRESHOLD_DAYS } from "../src/deckSettings.ts";
-import { StatTile } from "../src/ui/coreUi.tsx";
-import { EXAMPLE_CHAINS, EXAMPLE_RETENTIONS, EXAMPLE_SITUATIONS, EXAMPLE_VARIANT_COUNT, EXAMPLE_VARIANT_THRESHOLDS, exampleRatingEffects, runExampleChain, type ExampleContact, type ExampleOutcome } from "../src/schedulerExampleChains.ts";
+import { DEFAULT_VARIANT_THRESHOLD_DAYS } from "#core/deckSettings.ts";
+import { StatTile } from "#web/ui/coreUi.tsx";
+import { EXAMPLE_CHAINS, EXAMPLE_RETENTIONS, EXAMPLE_SITUATIONS, EXAMPLE_VARIANT_COUNT, EXAMPLE_VARIANT_THRESHOLDS, exampleRatingEffects, runExampleChain, type ExampleContact, type ExampleOutcome } from "#core/schedulerExampleChains.ts";
 import { REFERENCE_FILES, DOCUMENT_PAGES, DOC_PAGES, appendToSection, documentId, htmlPage, inlineScript, markdownAnchor, renderMarkdown } from "./docsSite.ts";
 import { readLedger } from "./aiEval/ledger.ts";
 import { aiEvalDocument } from "./aiEval/page.ts";
@@ -28,6 +28,8 @@ import { aiEvalDocument } from "./aiEval/page.ts";
 const root = process.cwd();
 const docs = path.join(root, "docs");
 const text = (file: string) => readFileSync(path.join(root, file), "utf8").replace(/\r\n?/g, "\n");
+
+const SOURCE_ROOTS = ["apps/web/src", "packages/core/src", "packages/data/src"];
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(path.join(root, directory), { withFileTypes: true }).flatMap((entry) => {
@@ -46,10 +48,10 @@ export function codeFootprint() {
     { label: "Konto & Sync", files: ["AuthGateScreen", "SettingsDialog", "SettingsDialogFrame", "SettingsScreen", "SyncConflictPanel"], color: "var(--core-learning-progress-completed)" },
     { label: "Hilfe", files: ["HelpScreen", "help/helpStories", "help/helpReference"], color: "var(--core-text-secondary)" },
   ];
-  const files = [...sourceFiles("src"), ...sourceFiles("api"), "src/styles.css"].filter((file) => !file.endsWith(".d.ts") && file !== "src/database.types.ts");
+  const files = [...SOURCE_ROOTS.flatMap(sourceFiles), ...sourceFiles("api"), "apps/web/src/styles.css"].filter((file) => !file.endsWith(".d.ts") && file !== "packages/data/src/database.types.ts");
   const counts = files.map((file) => ({ file, lines: text(file).split("\n").filter((line) => line.trim()).length }));
   const areas = groups.map((group) => {
-    const owned = counts.filter(({ file }) => group.files.some((name) => file === `src/screens/${name}.tsx`));
+    const owned = counts.filter(({ file }) => group.files.some((name) => file === `apps/web/src/screens/${name}.tsx`));
     return { label: group.label, color: group.color, lines: owned.reduce((sum, entry) => sum + entry.lines, 0), files: owned.map(({ file }) => file) };
   });
   const screens = areas.reduce((sum, area) => sum + area.lines, 0);
@@ -66,7 +68,7 @@ export function codeFootprintMarkup() {
     React.createElement(StatTile, { label: "Quelldateien", value: number(footprint.files) }),
   ));
   const rows = footprint.areas.map((area) => `<tr><th scope="row"><span class="docs-code-dot" style="background:${area.color}" aria-hidden="true"></span>${area.label}</th><td>${number(area.lines)}</td><td>${(area.lines / footprint.screens * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</td></tr>`).join("");
-  return `${tiles}<div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody>${rows}</tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p>`;
+  return `${tiles}<div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody>${rows}</tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p>`;
 }
 
 const DEFAULT_RETENTION = 0.93;
@@ -82,7 +84,7 @@ const firstMature = (contacts: ExampleContact[]) => contacts.findIndex((contact)
 const variantAt = (contact: ExampleContact, threshold: number) => contact.variants[EXAMPLE_VARIANT_THRESHOLDS.indexOf(threshold)];
 
 export function cardHistoryCards(): SpecsBlock[] {
-  const source = '<p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p>';
+  const source = '<p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>packages/core/src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p>';
   const effects = `<table><thead><tr><th>Lage der Karte</th>${Object.values(RATING_LABELS).map((label) => `<th>${label}</th>`).join("")}</tr></thead><tbody>${EXAMPLE_SITUATIONS.map((situation) => {
     const outcomes = exampleRatingEffects(situation.ratings, DEFAULT_RETENTION);
     return `<tr><th scope="row">${situation.name}</th>${Object.values(outcomes).map((outcome) => `<td>${PHASE_LABELS[outcome.phase]} in ${gap(outcome)}<br><span class="core-caption">Haltbarkeit ${days(outcome.durabilityDays)} · ${BAND_LABELS[outcome.band]}</span></td>`).join("")}</tr>`;
@@ -130,7 +132,7 @@ export function specsDocument(markdown: string, appendix?: { title: string; html
 }
 
 export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
-  const sources = sourceFiles("src").map((file) => ({ file, source: text(file) }));
+  const sources = SOURCE_ROOTS.flatMap(sourceFiles).map((file) => ({ file, source: text(file) }));
   const assignments = DEMO_GROUPS.flatMap((group) => group.components.map((name) => [name, group.id] as const));
   const groups = new Map<string, string>(assignments);
   if (groups.size !== assignments.length) throw new Error("Eine UI-Komponente ist mehreren Elementfamilien zugeordnet.");
@@ -147,13 +149,13 @@ export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
           const used = iconFiles.get(name) ?? new Set<string>(); used.add(file); iconFiles.set(name, used);
         }
       }
-      if (!(file.startsWith("src/ui/") || file.startsWith("src/screens/"))) continue;
+      if (!(file.startsWith("apps/web/src/ui/") || file.startsWith("apps/web/src/screens/"))) continue;
       if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
       const names = ts.isFunctionDeclaration(statement) && statement.name ? [statement.name.text]
         : ts.isVariableStatement(statement) ? statement.declarationList.declarations.filter((declaration) => ts.isIdentifier(declaration.name)).map((declaration) => declaration.name.getText(ast)) : [];
       for (const name of names.filter((name) => /^[A-Z][A-Za-z]+$/.test(name) && /[a-z]/.test(name))) {
         const group = groups.get(name);
-        if (!group && file.startsWith("src/screens/")) continue;
+        if (!group && file.startsWith("apps/web/src/screens/")) continue;
         if (!group) throw new Error(`UI-Komponente ${file}#${name} fehlt. Gruppe und sichtbare Demo in scripts/uiCatalogDemos.tsx ergänzen.`);
         const occurrences = sources.map((entry) => ({ file: entry.file, count: [...entry.source.matchAll(new RegExp(`<${name}(?:[\\s/>]|\\b)`, "g"))].length })).filter((entry) => entry.count > 0);
         components.push({ name, file, group, usage: occurrences.reduce((sum, entry) => sum + entry.count, 0), usedIn: occurrences.map((entry) => entry.file) });
@@ -169,7 +171,7 @@ export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
   const tokens = new Map<string, CatalogData["tokens"][number]>();
   const classes = new Set<string>();
   const typography = new Map<string, string>();
-  postcss.parse(text("src/styles.css")).walkRules((rule) => {
+  postcss.parse(text("apps/web/src/styles.css")).walkRules((rule) => {
     const declarations = rule.nodes.filter((node) => node.type === "decl").map((node) => node.toString()).join("; ");
     if (rule.selector.includes(":root") || rule.selector.includes('[data-core-theme="dark"]')) rule.walkDecls(/^--core-/, (declaration) => {
       const name = declaration.prop;
@@ -224,12 +226,12 @@ function inputFiles(directory: string): string[] {
 }
 
 function catalogInputHash() {
-  const sources = inputFiles("src");
+  const sources = SOURCE_ROOTS.flatMap(inputFiles);
   const imported = sources.filter((file) => /\.tsx?$/.test(file)).flatMap((file) => [...text(file).matchAll(/(?:from|import\()\s*"(\.{1,2}\/[^"?]+)/g)]
     .map(([, specifier]) => path.relative(root, path.resolve(root, path.dirname(file), specifier)).replaceAll("\\", "/"))
-    .filter((target) => !target.startsWith("src/") && existsSync(path.join(root, target))));
+    .filter((target) => !SOURCE_ROOTS.some((directory) => target.startsWith(`${directory}/`)) && existsSync(path.join(root, target))));
   const hash = createHash("sha256");
-  for (const file of [...new Set([...sources, ...imported, ...inputFiles("public"), "scripts/uiCatalog.tsx", "scripts/uiCatalogDemos.tsx", "scripts/generateDocs.ts", "scripts/docsSite.ts", "package-lock.json", "tsconfig.json", "tailwind.config.ts", "vite.config.ts"])].sort()) {
+  for (const file of [...new Set([...sources, ...imported, ...inputFiles("apps/web/public"), "scripts/uiCatalog.tsx", "scripts/uiCatalogDemos.tsx", "scripts/generateDocs.ts", "scripts/docsSite.ts", "package-lock.json", "tsconfig.json", "apps/web/tailwind.config.ts", "apps/web/vite.config.ts"])].sort()) {
     hash.update(`${file}\n`).update(BINARY_INPUT.test(file) ? readFileSync(path.join(root, file)) : text(file)).update("\n");
   }
   return hash.digest("hex");
@@ -256,8 +258,8 @@ async function buildCatalogRuntime(fonts: Map<string, string>, images: Map<strin
       if (!normalized.includes("/src/")) return;
       let result = code;
       for (const [file, url] of [...fonts, ...images]) result = result.replaceAll(file, url);
-      if (normalized.endsWith("/src/pdfRuntime.ts")) result = result.replace('new URL("pdfjs-dist/build/pdf.worker.mjs", import.meta.url).toString()', () => `URL.createObjectURL(new Blob([${JSON.stringify(pdfWorker)}], { type: "application/javascript" }))`);
-      if (normalized.endsWith("/src/apkgImportInternal.ts")) result = 'import CatalogApkgWorker from "./apkgImportWorker.ts?worker&inline";\n' + result.replace('new Worker(new URL("./apkgImportWorker.ts", import.meta.url), { type: "module" })', 'new CatalogApkgWorker()');
+      if (normalized.endsWith("/apps/web/src/pdfRuntime.ts")) result = result.replace('new URL("pdfjs-dist/build/pdf.worker.mjs", import.meta.url).toString()', () => `URL.createObjectURL(new Blob([${JSON.stringify(pdfWorker)}], { type: "application/javascript" }))`);
+      if (normalized.endsWith("/apps/web/src/apkgImport.ts")) result = 'import CatalogApkgWorker from "./apkgImportWorker.ts?worker&inline";\n' + result.replace('new Worker(new URL("./apkgImportWorker.ts", import.meta.url), { type: "module" })', 'new CatalogApkgWorker()');
       return result === code ? undefined : { code: result, map: null };
     } }],
     build: { write: false, emptyOutDir: false, target: "es2022", minify: "esbuild", lib: { entry: path.join(root, "scripts/uiCatalog.tsx"), formats: ["iife"], name: "CoReCatalog" }, rollupOptions: { output: { inlineDynamicImports: true } } },
@@ -269,14 +271,14 @@ export async function synchronizeDocs(mode: "write" | "check") {
   await synchronizeBrainLogo(mode);
   const inputs = catalogInputHash();
   const data: CatalogData = { ...createCatalogData(), sourceHash: inputs.slice(0, 16) };
-  const raw = sourceFiles("src").map(text).join("\n") + text("scripts/uiCatalog.tsx") + text("scripts/uiCatalogDemos.tsx") + text("scripts/generateDocs.ts") + text("scripts/docsSite.ts");
-  let styles = (await postcss([tailwindcss({ ...tailwindConfig, content: [{ raw, extension: "tsx" }] }), autoprefixer]).process(text("src/styles.css"), { from: path.join(root, "src/styles.css") })).css;
-  const fonts = new Map(readdirSync(path.join(root, "public/fonts"), { recursive: true, encoding: "utf8" })
+  const raw = SOURCE_ROOTS.flatMap(sourceFiles).map(text).join("\n") + text("scripts/uiCatalog.tsx") + text("scripts/uiCatalogDemos.tsx") + text("scripts/generateDocs.ts") + text("scripts/docsSite.ts");
+  let styles = (await postcss([tailwindcss({ ...tailwindConfig, content: [{ raw, extension: "tsx" }] }), autoprefixer]).process(text("apps/web/src/styles.css"), { from: path.join(root, "apps/web/src/styles.css") })).css;
+  const fonts = new Map(readdirSync(path.join(root, "apps/web/public/fonts"), { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(".woff2"))
-    .map((file) => [`/fonts/${file.replaceAll("\\", "/")}`, `data:font/woff2;base64,${readFileSync(path.join(root, "public/fonts", file)).toString("base64")}`]));
+    .map((file) => [`/fonts/${file.replaceAll("\\", "/")}`, `data:font/woff2;base64,${readFileSync(path.join(root, "apps/web/public/fonts", file)).toString("base64")}`]));
   for (const [file, url] of fonts) styles = styles.replaceAll(file, url);
-  const images = new Map([["/core-brain.svg", `data:image/svg+xml;base64,${Buffer.from(text("public/core-brain.svg")).toString("base64")}`]]);
-  const css = `${styles}\n${text("src/ui/brainMascot.css")}\n${text("scripts/docsSite.css")}\n${text("scripts/uiCatalog.css")}`;
+  const images = new Map([["/core-brain.svg", `data:image/svg+xml;base64,${Buffer.from(text("apps/web/public/core-brain.svg")).toString("base64")}`]]);
+  const css = `${styles}\n${text("apps/web/src/ui/brainMascot.css")}\n${text("scripts/docsSite.css")}\n${text("scripts/uiCatalog.css")}`;
   const viewer = ts.transpileModule(text("scripts/docsViewer.ts"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   const runtime = currentRuntime(inputs) ?? inlineScript(await buildCatalogRuntime(fonts, images));
   const results = new Map<string, string>();

@@ -2,12 +2,15 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { pairedSummary, type PairedRunner } from "../src/pairedPerformance.ts";
+import { pairedSummary, type PairedRunner } from "#web/pairedPerformance.ts";
 
 const VARIANTS = ["basis", "vergleich"] as const;
 /** `.github/workflows/paired-performance.yml` checks out both refs here, each with its own dependencies. */
 const VARIANT_ROOT = path.join(process.cwd(), "..", "variants");
 const RESULTS = path.join(process.cwd(), "test-results", "paired");
+
+/** Commits before the monorepo keep the web app in the repository root. */
+export const webRoot = (directory: string) => existsSync(path.join(directory, "apps", "web")) ? path.join("apps", "web") : ".";
 
 /**
  * Builds both variants, then measures them in turns on this runner against the same Supabase stack: separate runs
@@ -19,7 +22,7 @@ export function runPairedPerformance(env: NodeJS.ProcessEnv, rounds = Number(env
   mkdirSync(RESULTS, { recursive: true });
   for (const name of VARIANTS) {
     const directory = path.join(VARIANT_ROOT, name);
-    const built = spawnSync(process.execPath, [path.join(directory, "node_modules", "vite", "bin", "vite.js"), "build", "--mode", "e2e", "--logLevel", "error"], { cwd: directory, env, stdio: "inherit" });
+    const built = spawnSync(process.execPath, [path.join(directory, "node_modules", "vite", "bin", "vite.js"), "build", webRoot(directory), "--mode", "e2e", "--logLevel", "error"], { cwd: directory, env, stdio: "inherit" });
     if (built.status !== 0) throw new Error(`Build der Variante ${name} fehlgeschlagen.`);
   }
   for (let round = 1; round <= rounds; round += 1) {
