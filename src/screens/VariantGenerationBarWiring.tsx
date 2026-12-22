@@ -7,6 +7,7 @@ export function VariantGenerationBarWiring() {
   useVariantStock({
     cards: hydration, generate: cardCommands.generateStudyVariant, clock,
     firstDeckId: navigation.completedDeckId || navigation.focusedDeckId || "", overviewShown: navigation.activeView === "lernen",
+    importedDeckId: navigation.completionKind === "import" ? navigation.completedDeckId : "",
   });
   const { batch } = variantBatch;
   if (!batch) return null;

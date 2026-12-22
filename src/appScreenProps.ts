@@ -6,7 +6,7 @@ import type { CardBatchAction, CardBatchResult, TextReplaceSession } from "./car
 import type { HitStudyOrder } from "./hitStudySession.ts";
 import type { Dispatch, SetStateAction } from "react";
 import type { AppRoute, AppViewId, CardEditorTab, CreationCompletionKind, DeckContentTab, createViewRoute } from "./appNavigation.ts";
-import type { ApkgImportSession } from "./apkgImportSession.ts";
+import type { ApkgImportSession, ImportCompletion } from "./apkgImportSession.ts";
 import type { DeckMutationResult } from "./coreWorkspace.ts";
 import type { SimilarNote } from "./cloudRepositoryValidation.ts";
 import type { Card, CardStudyStatePatch, CoreMode, Deck, Note, NoteContent, ReviewEvent, SavedCardSearch } from "./coreTypes.ts";
@@ -59,7 +59,7 @@ export interface CreationScreenProps {
   onImportTextNotes: (input: TextImportSaveInput) => Promise<{ deck: Deck; cardCount: number } | null>;
   listTagDirectory: () => Promise<TagDirectoryEntry[]>;
   onDraftStateChange: (dirty: boolean, focusDraft: (() => void) | null, saving: boolean) => void;
-  onSessionCompleted: (completion: { deckId: string; createdCount: number; kind: CreationCompletionKind }) => void;
+  onSessionCompleted: (completion: { deckId: string; createdCount: number; kind: CreationCompletionKind; imported?: Pick<ImportCompletion, "rootDeckIds" | "allDueVariants"> }) => void;
   onStartDeck: (deck: Deck) => void;
   onReviewDeck: (deckId?: string | null) => void;
   onOpenDeck: (deckId: string) => void;

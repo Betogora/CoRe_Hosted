@@ -318,12 +318,13 @@ test("Originallayout setzt Felder in Attributen als Text ein und entfernt Nachla
 test("Ohne eigenes Design, mit Script oder Button und außerhalb des generischen Übersetzers bleibt das CoRe-Design", async () => {
   const layouts = await Promise.all([
     renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css: ".card { font-family: arial; color: black }\n.nightMode .card { color: white }" }), pokemon, "question"),
+    renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css: ".card{font-family:arial}\n.mobile .card img{max-width:100%}\n.cloze,.nightMode .cloze{color:blue}\n@media (max-width:420px){hr#answer{margin:.5em}}" }), pokemon, "question"),
     renderLayout(layoutSource(POKEMON_NAMES, `${POKEMON_FRONT}<script>fill()</script>`, POKEMON_FRONT), pokemon, "question"),
     renderLayout(layoutSource(POKEMON_NAMES, `${POKEMON_FRONT}<button onclick="show()">Mehr</button>`, POKEMON_FRONT), pokemon, "question"),
     renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT), pokemon, "question", { translator: "anki-basic" }),
     renderLayout(null, pokemon, "question"),
   ]);
-  assert.deepEqual(layouts.map((result) => result.layout), ["core", "core", "core", "core", "core"]);
+  assert.deepEqual(layouts.map((result) => result.layout), ["core", "core", "core", "core", "core", "core"]);
 });
 
 test("Eine leere Vorderseite fällt mit Hinweis auf das CoRe-Design zurück", async () => {

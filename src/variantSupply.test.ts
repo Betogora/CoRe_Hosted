@@ -68,19 +68,19 @@ test("sind die 500 ältesten Karten versorgt, fällt eine fehlende dahinter trot
 
 const later = (days: number) => new Date(Date.parse(NOW) + days * 86_400_000).toISOString();
 
-async function stockGaps(bodies: ReturnType<typeof body>[], signal = new AbortController().signal) {
+async function stockGaps(bodies: ReturnType<typeof body>[], signal = new AbortController().signal, allDue = false) {
   const byId = new Map(bodies.map((entry) => [entry.card.id, entry]));
   const pages: number[] = [];
   const gaps = await loadVariantStockGaps({
     source: {
       queryCardPage: async ({ page, pageSize, query }) => {
-        assert.doesNotMatch(query, /is:due/);
+        assert.equal(/is:due/.test(query), allDue);
         pages.push(page);
         return { items: [...byId.keys()].slice(page * pageSize, (page + 1) * pageSize).map((id) => ({ id })), hasMore: (page + 1) * pageSize < byId.size };
       },
       openCards: async (ids) => ids.map((id) => byId.get(id) ?? null),
     },
-    signal, decks: [createCoreDeck({ id: "a", name: "A", deckSettings: { coreMode: "on" } })], deckId: "a", now: NOW, timeZone: "UTC",
+    signal, allDue, decks: [createCoreDeck({ id: "a", name: "A", deckSettings: { coreMode: "on" } })], deckId: "a", now: NOW, timeZone: "UTC",
   });
   return { ids: gaps.map((gap) => gap.card.id), pages };
 }
@@ -101,4 +101,9 @@ test("die Vorratssuche endet nach 100 geprüften Karten und nach einem Abbruch",
   const unripe = Array.from({ length: 400 }, (_, index) => body(`karte-${index}`, { study: { lastRating: "again" } }));
   assert.deepEqual(await stockGaps(unripe), { ids: [], pages: [0, 1, 2, 3] });
   assert.deepEqual(await stockGaps(unripe, AbortSignal.abort()), { ids: [], pages: [] });
+});
+
+test("auf Wunsch umfasst der Vorrat alle fälligen Karten statt der nächsten 15", async () => {
+  const due = Array.from({ length: 700 }, (_, index) => body(`karte-${index}`));
+  assert.equal((await stockGaps(due, undefined, true)).ids.length, 700);
 });

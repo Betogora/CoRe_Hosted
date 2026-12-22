@@ -84,23 +84,39 @@ export async function loadVariantSupply({ source, ...scope }: SupplyScope & { so
 export const VARIANT_STOCK_SIZE = 15;
 const STOCK_PAGE_SIZE = 25;
 const STOCK_CHECK_LIMIT = 100;
+/** Variants after which learning starts right after an import; the queue stays ahead from there. */
+const LEARN_START_COUNT = 10;
+
+/** How far the variants of a just imported deck are. */
+export interface ImportVariantProgress {
+  deckId: string;
+  /** Null while the cards are still being checked. */
+  total: number | null;
+  ready: number;
+  /** Nothing more is coming, also after failures. */
+  finished: boolean;
+}
+
+export function awaitsFirstVariants({ total, ready, finished }: ImportVariantProgress): boolean {
+  return !finished && (total === null || ready < Math.min(LEARN_START_COUNT, total));
+}
 
 export interface VariantStockSource {
   queryCardPage(request: { deckId: string; deckIds: readonly string[]; query: string; searchContext: ReturnType<typeof createCardSearchContext>; page: number; pageSize: number; sort: CardTableSort }): Promise<{ items: Array<{ id: string }>; hasMore: boolean }>;
   openCards: VariantSupplySource["openCards"];
 }
 
-/** Those of the next cards, due or not yet, that lack a variant for the time they are asked. */
-export async function loadVariantStockGaps({ source, signal, ...scope }: SupplyScope & { source: VariantStockSource; signal: AbortSignal }) {
+/** Those of the next cards, due or not yet, that lack a variant for the time they are asked; with `allDue` all due ones without any. */
+export async function loadVariantStockGaps({ source, signal, allDue = false, ...scope }: SupplyScope & { source: VariantStockSource; signal: AbortSignal; allDue?: boolean }) {
   const { decks, deckId, now, dayStartHour, timeZone } = scope;
   const gaps: Array<{ card: Card; note: Note; deck: Deck }> = [];
   const inScope = variantDecks(scope);
   if (!inScope) return gaps;
-  const query = `${REVIEWS} ${inScope.ripe}`;
+  const query = `${allDue ? `${DUE_REVIEWS} -has:variant -is:unrephrasable` : REVIEWS} ${inScope.ripe}`;
   const searchContext = createCardSearchContext(query, decks, { now, dayStartHour, timeZone });
   let ready = 0;
-  for (let page = 0; page * STOCK_PAGE_SIZE < STOCK_CHECK_LIMIT && !signal.aborted; page += 1) {
-    const { items, hasMore } = await source.queryCardPage({ deckId: `variants:stock:${deckId}`, deckIds: inScope.deckIds, query, searchContext, page, pageSize: STOCK_PAGE_SIZE, sort: MOST_OVERDUE });
+  for (let page = 0; (allDue || page * STOCK_PAGE_SIZE < STOCK_CHECK_LIMIT) && !signal.aborted; page += 1) {
+    const { items, hasMore } = await source.queryCardPage({ deckId: `variants:${allDue ? "due" : "stock"}:${deckId}`, deckIds: inScope.deckIds, query, searchContext, page, pageSize: STOCK_PAGE_SIZE, sort: MOST_OVERDUE });
     if (signal.aborted) break;
     for (const body of await source.openCards(items.map((item) => item.id), { allowMissing: true })) {
       const entry = body && inScope.byId.get(body.card.deckId);
@@ -108,7 +124,7 @@ export async function loadVariantStockGaps({ source, signal, ...scope }: SupplyS
       const askedAt = Math.max(Date.parse(now), Date.parse(body.card.study.dueAt));
       if (selectReviewVariant(body.card, entry.settings, askedAt)) ready += 1;
       else if (variantGapElapsed(body.card, askedAt) && needsNextVariant(body.note, body.card, entry.settings)) gaps.push({ ...body, deck: entry.deck });
-      if (ready + gaps.length === VARIANT_STOCK_SIZE) return gaps;
+      if (!allDue && ready + gaps.length === VARIANT_STOCK_SIZE) return gaps;
     }
     if (!hasMore) break;
   }

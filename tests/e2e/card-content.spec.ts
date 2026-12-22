@@ -281,6 +281,54 @@ test("nach dem Öffnen liegt ohne Klick für die nächsten 15 Karten eine Varian
   expect(runtimeErrors).toEqual([]);
 });
 
+const RIPE_CARD_APKG = fileURLToPath(new URL("../../fixtures/apkg/matrix/learning-latest.apkg", import.meta.url));
+
+test("nach dem Import mit CoRe öffnet „Jetzt lernen“ erst mit den ersten Varianten; ohne CoRe sofort und ohne Anfrage", async ({ page }) => {
+  const runtimeErrors = collectBrowserErrors(page);
+  await resetToFreshLocalState(page);
+  const asked: string[] = [];
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/api/ai/card-variant", async (route) => {
+    const { source } = route.request().postDataJSON() as { source: { front: string; back: string } };
+    if (!source.front.includes("Review mit FSRS")) return route.fallback();
+    asked.push(source.front);
+    await answered;
+    await route.fulfill({ json: { variant: { front: `Anders gefragt: ${source.front}`, back: source.back }, model: "provider/model:free", privacyMode: "zdr", usage: null } });
+  });
+  const importPackage = async (coreOn: boolean) => {
+    await mainMenu(page).getByRole("button", { name: "Erstellen" }).click();
+    await page.getByRole("button", { name: /^Import\b/ }).click();
+    await page.locator('input[type="file"][accept=".apkg,.colpkg,.txt,.csv,.tsv"]').setInputFiles(RIPE_CARD_APKG);
+    const settings = page.getByTestId("apkg-variant-settings");
+    const core = settings.getByRole("switch", { name: "CoRe" });
+    await expect(core).toBeChecked({ timeout: 30_000 });
+    if (coreOn) await settings.getByRole("button", { name: "Alle fälligen" }).click();
+    else {
+      await core.click();
+      await expect(settings.getByRole("button", { name: "Alle fälligen" })).toBeDisabled();
+    }
+    await page.getByRole("button", { name: "Import übernehmen" }).click();
+    await expect(page.getByRole("heading", { name: "Import erfolgreich" })).toBeVisible({ timeout: 30_000 });
+  };
+  const learn = page.getByRole("button", { name: "Jetzt lernen" });
+
+  await importPackage(true);
+  await expect(page.getByTestId("import-variant-status")).toContainText("Varianten werden vorbereitet: 0 von 1");
+  await expect(learn).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zum Stapel" })).toBeEnabled();
+  answer();
+  await expect(page.getByTestId("import-variant-status")).toHaveText("1 Variante bereit");
+  await expect(learn).toBeEnabled();
+  expect(asked).toHaveLength(1);
+
+  await importPackage(false);
+  await expect(learn).toBeEnabled();
+  await expect(page.getByTestId("import-variant-status")).toHaveCount(0);
+  expect(asked).toHaveLength(1);
+  expect(runtimeErrors).toEqual([]);
+});
+
 const AI_VARIANT_DEMO_APKG = fileURLToPath(new URL("../../fixtures/apkg/ai-variant-card-kinds.apkg", import.meta.url));
 
 test("[Vertrag: KI-Varianten je Kartenart, Zähler, Stapellauf und Anzeigen] Der Demo-Stapel erhält Varianten für alle Kartenarten und zeigt Karten ohne Variante", async ({ page }: any) => {

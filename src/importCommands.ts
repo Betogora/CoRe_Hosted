@@ -1,8 +1,8 @@
 import type { AiSourceCardsRequest } from "./aiSourceCardsContract.ts";
-import type { ImportCommitGraph, ImportMediaFile } from "./apkgImport.ts";
+import type { ImportCommitGraph } from "./apkgImport.ts";
 import type { ImportVerificationScope } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
-import type { ImportedDeckPersistence, ImportSource } from "./creationWorkflow.ts";
+import type { CommitImport, ImportedDeckPersistence } from "./creationWorkflow.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { createGlobalDefaultDeckSettings } from "./globalLearningDefaults.ts";
 import { createImportCloudSyncTask, type ImportCloudSyncTask } from "./importCloudSyncTask.ts";
@@ -74,24 +74,29 @@ export function createImportCommands(context: ImportCommandsContext) {
   }
 
   /** The same package file after an interrupted takeover continues it. */
-  async function commitImport(graph: ImportCommitGraph, { onMedia, source }: { onMedia: (file: ImportMediaFile) => Promise<void>; source?: ImportSource }): Promise<ImportedDeckPersistence> {
+  async function commitImport(graph: ImportCommitGraph, { onMedia, source, coreMode }: Parameters<CommitImport>[1]): Promise<ImportedDeckPersistence> {
     const workspaceHydrationService = hydration();
     const profile = store.get().state?.profile;
     const reimportTargets = workspaceHydrationService ? await workspaceHydrationService.prepareReimport(graph.ankiGuids) : undefined;
     const interrupted = source ? await repository.getInterruptedImport() : null;
     const result = await repository.commitImportGraph(graph, {
-      deckSettings: createGlobalDefaultDeckSettings(getGlobalSchedulerPreferences(profile)),
+      deckSettings: createGlobalDefaultDeckSettings(getGlobalSchedulerPreferences(profile), coreMode && { coreMode: coreMode.value }),
       reimportTargets,
       onMedia,
       source,
       resume: Boolean(interrupted && source && interrupted.fileName === source.fileName && interrupted.fileSize === source.fileSize),
     });
+    if (coreMode?.chosen) {
+      for (const deck of result.decks) if (deck.deckSettings.coreMode !== coreMode.value) repository.updateDeckSettings(deck.id, { coreMode: coreMode.value });
+    }
     const nextState = refresh();
     const importedIds = new Set(result.decks.map((deck) => deck.id));
     const decks = nextState?.decks.filter((deck) => importedIds.has(deck.id)) ?? [];
+    const roots = decks.filter((deck) => !deck.parentDeckId || !importedIds.has(deck.parentDeckId));
     return {
       decks,
-      rootDeck: decks.find((deck) => !deck.parentDeckId || !importedIds.has(deck.parentDeckId)) ?? decks[0] ?? null,
+      rootDeck: roots[0] ?? null,
+      rootDeckIds: roots.map((deck) => deck.id),
       createdCount: result.scope.cardIds.length,
       keptLocalEdits: result.keptLocalEdits,
       olderInPackage: result.olderInPackage,

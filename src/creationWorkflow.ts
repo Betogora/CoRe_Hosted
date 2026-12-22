@@ -3,7 +3,7 @@ import { createDocumentFromFile } from "./documentModel.ts";
 import { appendPlainTextToCardHtml } from "./richText.ts";
 import { downscaleImageToFullHd } from "./imageDownscale.ts";
 import { createAccountMediaStore, type MediaSyncProgress, type MediaSyncStatus, type MediaSyncTask } from "./mediaStore.ts";
-import type { Deck, NoteContent, OcclusionMask } from "./coreTypes.ts";
+import type { CoreMode, Deck, NoteContent, OcclusionMask } from "./coreTypes.ts";
 import { ANKI_PACKAGE_MAX_BYTES, type ApkgImportPreview, type ImportCommitGraph, type ImportMediaFile } from "./apkgImport.ts";
 import { createImportCloudSyncTask, type ImportCloudSyncTask } from "./importCloudSyncTask.ts";
 import type { ApkgImportJob } from "./apkgImportSession.ts";
@@ -53,6 +53,7 @@ type AccountMediaStore = ReturnType<typeof createAccountMediaStore>;
 export interface ImportedDeckPersistence {
   decks: Deck[];
   rootDeck: Deck | null;
+  rootDeckIds: string[];
   createdCount: number;
   keptLocalEdits: number;
   olderInPackage: number;
@@ -70,9 +71,15 @@ export interface InterruptedImport extends ImportSource {
   committedCards: number;
 }
 
+export interface ImportCoreMode {
+  value: CoreMode;
+  /** Chosen by hand, so decks that already exist take it over as well. */
+  chosen: boolean;
+}
+
 export type CommitImport = (
   graph: ImportCommitGraph,
-  options: { onMedia: (file: ImportMediaFile) => Promise<void>; source?: ImportSource },
+  options: { onMedia: (file: ImportMediaFile) => Promise<void>; source?: ImportSource; coreMode?: ImportCoreMode },
 ) => Promise<ImportedDeckPersistence>;
 
 function describeError(error: unknown, fallback: string): string {
@@ -216,7 +223,7 @@ function validateManualCard(input: ManualCreationInput = {}): ManualValidation {
 
 export function createCreationWorkflow({
   mediaStore = createAccountMediaStore({ client: null, supabaseUrl: "http://127.0.0.1", userId: "local-user" }),
-  commitImport = async () => ({ decks: [], rootDeck: null, createdCount: 0, keptLocalEdits: 0, olderInPackage: 0, missingInPackage: 0, cloudTask: createReadyCloudTask() }),
+  commitImport = async () => ({ decks: [], rootDeck: null, rootDeckIds: [], createdCount: 0, keptLocalEdits: 0, olderInPackage: 0, missingInPackage: 0, cloudTask: createReadyCloudTask() }),
 }: { mediaStore?: AccountMediaStore; commitImport?: CommitImport } = {}) {
   return {
     async prepareManualImage(file: Blob & { name?: string }): Promise<ManualImageAttachment> {
@@ -290,13 +297,14 @@ export function createCreationWorkflow({
       }
     },
 
-    async commitApkgPreview(preview: ApkgCreationPreview | null, { onProgress }: { onProgress?: (percent: number) => void } = {}) {
+    async commitApkgPreview(preview: ApkgCreationPreview | null, { onProgress, coreMode }: { onProgress?: (percent: number) => void; coreMode?: ImportCoreMode } = {}) {
       const reportProgress = createProgressReporter(onProgress);
       reportProgress(0);
       if (!preview) throw new Error("Keine Anki-Vorschau zum Importieren vorhanden.");
       const mediaSha1s: string[] = [];
       const persistence = await commitImport(withCommitProgress(preview.commitGraph, reportProgress), {
         source: { fileName: preview.fileName, fileSize: preview.fileSize },
+        coreMode,
         async onMedia(file) {
           const cached = await mediaStore.cacheMedia([{ sha1: file.sha1, name: file.name, size: file.size, mimeType: file.mimeType, bytes: file.bytes }]);
           if (cached.count !== 1) throw new Error(cached.errors[0] || `Die Mediendatei „${file.name}“ konnte nicht lokal gespeichert werden.`);

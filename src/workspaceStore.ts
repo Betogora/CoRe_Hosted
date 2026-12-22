@@ -4,6 +4,7 @@ import type { SyncStatus } from "./coreTypes.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import type { DeckLibrarySummary } from "./libraryModel.ts";
 import type { StudyHeatmapModel } from "./studyHeatmapModel.ts";
+import type { ImportVariantProgress } from "./variantSupply.ts";
 import type { OfflineDeckRecord } from "./workspaceReplica.ts";
 import type { WorkspaceStorageStatus } from "./workspaceStorage.ts";
 
@@ -20,6 +21,9 @@ export interface WorkspaceSnapshot {
   cardPages: Readonly<Record<string, DecksCardPage | undefined>>;
   offlineDecks: Readonly<Record<string, OfflineDeckRecord>>;
   storageStatus: WorkspaceStorageStatus | null;
+  importVariants: ImportVariantProgress | null;
+  /** Imported root decks whose due cards all get a variant. */
+  allDueVariantDeckIds: readonly string[];
 }
 
 type WorkspaceUpdate = Partial<Omit<WorkspaceSnapshot, "revision" | "lastSyncedAt">>;
@@ -44,6 +48,8 @@ function emptySnapshot(revision: number): WorkspaceSnapshot {
     cardPages: {},
     offlineDecks: {},
     storageStatus: null,
+    importVariants: null,
+    allDueVariantDeckIds: [],
   };
 }
 

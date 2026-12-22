@@ -110,7 +110,7 @@ test("der Vorrat stellt neue Karten vor die wartenden, bringt ihre Notizen mit u
   answers[0](new AiCardVariantContractError("unchanged_front", "Nicht umformuliert."));
   for (const answer of answers.slice(1, 3)) answer();
   await settle();
-  queue.clear();
+  queue.close();
   answers[3]();
   await settle();
   assert.deepEqual(asked, ["card-0", "card-1", "card-2", "card-3", "card-6", "card-7", "card-4"]);
@@ -143,4 +143,36 @@ test("eine Variante, die erst zur schon gezeigten Karte eintrifft, meldet die Di
   queue.prepare(index, ["deck:card-0"], "deck:card-0", notes, NOW, 0, "UTC");
   await settle();
   assert.equal(queue.stateOf(cards[0].id), "arrived-late");
+});
+
+test("der Vorrat meldet jede erledigte Karte und sein Ende, auch wenn ein Ausfall ihn pausiert oder nichts zu tun ist", async () => {
+  const { deck, cards, notes } = session(12);
+  const entries = cards.map((card) => ({ card, deck, note: notes.get(card.noteId)! }));
+  const run = async (generate: Parameters<typeof createStudyVariantQueue>[0], refilled = entries) => {
+    const settled: boolean[] = [];
+    let idle = 0;
+    createStudyVariantQueue(generate, Infinity, { settled: (_id, ready) => settled.push(ready), idle: () => { idle += 1; } }).refill(refilled);
+    await settle();
+    return { settled, idle };
+  };
+  assert.deepEqual(await run(async (card) => ({ card, created: true })), { settled: Array(12).fill(true), idle: 1 });
+  const failing = await run(async () => { throw new Error("nicht erreichbar"); });
+  assert.ok(failing.settled.length < 12 && !failing.settled.includes(true));
+  assert.equal(failing.idle, 1, "die Pause beendet das Warten");
+  assert.deepEqual(await run(async (card) => ({ card, created: true }), []), { settled: [], idle: 1 });
+
+  const settled: string[] = [];
+  const queue = createStudyVariantQueue(async (card) => {
+    if (card.id === "card-0") throw new AiCardVariantContractError("not_rephrasable", "Diese Karte lässt sich nicht umformulieren.");
+    return { card, created: true };
+  }, Infinity, { settled: (id) => settled.push(id), idle: () => {} });
+  queue.refill(entries.slice(0, 1));
+  await settle();
+  queue.refill(entries.slice(0, 2));
+  await settle();
+  assert.deepEqual(settled, ["card-0", "card-0", "card-1"], "eine schon abgelehnte Karte hält niemanden auf");
+  queue.refill(entries.slice(2, 3));
+  queue.close();
+  await settle();
+  assert.equal(settled.length, 3, "eine abgelöste Warteschlange meldet nichts mehr");
 });

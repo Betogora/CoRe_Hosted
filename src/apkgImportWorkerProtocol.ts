@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 /** Raised with every change of the messages: a tab of an older deploy must not drive a newer worker chunk, or the reverse. */
-export const APKG_WORKER_PROTOCOL_VERSION = 2;
+export const APKG_WORKER_PROTOCOL_VERSION = 3;
 
 export const APKG_WORKER_VERSION_MESSAGE = "Der Import passt nicht zu dieser App-Version. Lade die Seite neu und starte den Import erneut.";
 
@@ -41,6 +41,7 @@ const progressResponseSchema = v.object({
 
 const resultPayloadSchema = v.looseObject({
   rootDeckName: v.string(),
+  ankiDeckIds: v.array(v.string()),
   report: v.looseObject({ errors: v.array(v.string()) }),
   samples: v.array(v.unknown()),
   counts: v.looseObject({ ankiGuids: v.array(v.string()) }),

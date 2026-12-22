@@ -17,7 +17,10 @@ const PARALLEL = 4;
 const FAILURES_BEFORE_PAUSE = 5;
 const PAUSE_MS = 5 * 60_000;
 
-export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VARIANTS) {
+/** `idle` also follows a refill that starts nothing: offline, during a pause, or with only refused cards. */
+interface QueueListener { settled: (cardId: string, ready: boolean) => void; idle: () => void }
+
+export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VARIANTS, listener?: QueueListener) {
   /** Each card is asked for at most once per stage, so a failing one never comes back within the session. */
   const started = new Set<string>();
   /** Keys whose request failed for a reason outside the card. */
@@ -50,7 +53,10 @@ export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VA
       const { deck, card } = entry;
       const note = entry.note ?? notes.get(card.noteId);
       const key = `${card.id}:${card.study.extra.variantStage ?? 0}`;
-      if (!note || started.has(key) || !needsNextVariant(note, card, deck.deckSettings)) continue;
+      if (!note || started.has(key) || !needsNextVariant(note, card, deck.deckSettings)) {
+        if (states.get(card.id) !== "running") listener?.settled(card.id, false);
+        continue;
+      }
       started.add(key);
       active++;
       states.set(card.id, "running");
@@ -58,12 +64,14 @@ export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VA
         failuresInRow = 0;
         if (shown === `${card.deckId}:${card.id}`) states.set(card.id, "arrived-late");
         else states.delete(card.id);
+        listener?.settled(card.id, Boolean(result));
         if (!result) return;
         if (result.created) created++;
         prepared.set(result.card.id, result.card);
         attach(result.card);
       }, (error: unknown) => {
         states.set(card.id, error instanceof AiCardVariantContractError ? error.code : "failed");
+        listener?.settled(card.id, false);
         // The command counts refusals on the card, which is left out after the third. Transient errors are retried in
         // the next session.
         const aboutCard = error instanceof AiCardVariantContractError && (error.code === "not_rephrasable" || AI_CARD_VARIANT_REJECTIONS.has(error.code));
@@ -72,7 +80,7 @@ export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VA
         if (failuresInRow < FAILURES_BEFORE_PAUSE) return;
         failuresInRow = 0;
         pausedUntil = Date.now() + PAUSE_MS;
-      }).finally(() => { active--; run(); });
+      }).finally(() => { active--; run(); if (!active) listener?.idle(); });
     }
   }
 
@@ -104,8 +112,13 @@ export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VA
       const added = new Set(entries.map((entry) => entry.card.id));
       waiting.splice(0, waiting.length, ...entries, ...waiting.filter((entry) => !added.has(entry.card.id)));
       run();
+      if (!active) listener?.idle();
     },
-    clear() { waiting.length = 0; },
+    /** Running requests finish, but no longer report. */
+    close() {
+      waiting.length = 0;
+      listener = undefined;
+    },
     /** Why a card has no variant yet, for feedback reports: `running`, `arrived-late`, an error code, `offline`, `paused` or `waiting`. */
     stateOf(cardId: string) {
       return states.get(cardId) ?? (typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : Date.now() < pausedUntil ? "paused" : "waiting");

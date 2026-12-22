@@ -55,6 +55,7 @@ export interface ApkgImportPreview {
   fileName: string;
   fileSize: number;
   rootDeckName: string;
+  ankiDeckIds: string[];
   report: ApkgTranslationReport;
   samples: ImportSample[];
   /** Media of the samples for the preview only; the commit reads every file again. */
@@ -64,6 +65,7 @@ export interface ApkgImportPreview {
 
 interface ApkgPreviewDescriptor {
   rootDeckName: string;
+  ankiDeckIds: string[];
   report: ApkgTranslationReport;
   samples: ImportSample[];
   sampleMedia: ImportMediaFile[];
@@ -241,6 +243,7 @@ export async function createApkgImportPreview(
     fileName: file.name,
     fileSize: file.size,
     rootDeckName: descriptor.rootDeckName,
+    ankiDeckIds: descriptor.ankiDeckIds,
     report: descriptor.report,
     samples: descriptor.samples,
     sampleMedia: descriptor.sampleMedia ?? [],

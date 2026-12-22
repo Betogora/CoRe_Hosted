@@ -1100,6 +1100,7 @@ export function describeImportGraph(graph: ApkgImportGraph) {
   }
   return {
     rootDeckName: graph.decks.find((deck) => deck.parentDeckId === null)?.name ?? "Anki-Import",
+    ankiDeckIds: graph.decks.flatMap((deck) => deck.ankiDeckId ? [deck.ankiDeckId] : []),
     report: graph.report,
     samples,
     counts: {
