@@ -327,6 +327,8 @@ test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt k
     await repository.updateCard("card-1-forward", (card) => addCardVariant(card, { id: "synced", front: "Vom anderen Gerät", back: "Antwort 1" }, NOW));
     answers[1](Response.json({ error: { code: "not_rephrasable", message: "Diese Karte lässt sich nicht sinnvoll umformulieren." } }, { status: 422 }));
     await late.catch(() => undefined);
+    await settle();
+    assert.equal(commands.createCardEditorServices([], () => undefined).variantGeneration?.status("card-1-forward"), null, "eine still gescheiterte Vorbereitung zeigt am Editor keinen Fehler");
     assert.equal((await repository.loadCardBody("card-1-forward"))!.card.variantRefusal, undefined);
 
     await repository.updateCard("card-1-forward", (card) => ({ ...card, variants: [] }));

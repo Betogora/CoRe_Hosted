@@ -295,11 +295,14 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   const failed = new Set<string>();
   const variantListeners = new Set<() => void>();
 
-  /** One generation per card at a time; a request while another runs waits for it and then asks for itself. */
-  function trackVariant<Result>(cardId: string, run: () => Promise<Result>): Promise<Result> {
+  /**
+   * One generation per card at a time; a request while another runs waits for it and then asks for itself. Only a
+   * failure somebody asked for is shown at the card.
+   */
+  function trackVariant<Result>(cardId: string, run: () => Promise<Result>, showFailure = true): Promise<Result> {
     const previous = generating.get(cardId);
     const job = (previous ? previous.then(() => undefined, () => undefined) : Promise.resolve()).then(run);
-    const tracked = job.then(() => failed.delete(cardId), () => failed.add(cardId)).finally(() => {
+    const tracked = job.then(() => failed.delete(cardId), () => { if (showFailure) failed.add(cardId); }).finally(() => {
       if (generating.get(cardId) === tracked) generating.delete(cardId);
       variantListeners.forEach((listen) => listen());
     });
@@ -344,7 +347,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     if (!body || !deck || body.card.deckId !== deck.id || body.note.contentRevision !== contentRevision
       || body.card.studyRevision > card.studyRevision || isCardReviewBlocked(body.card)) return null;
     if (!needsNextVariant(body.note, { ...body.card, study: card.study }, deck.deckSettings)) return { card: body.card, created: false };
-    return { card: (await trackVariant(card.id, () => generateVariant(card.id, "missing", card))).card, created: true };
+    return { card: (await trackVariant(card.id, () => generateVariant(card.id, "missing", card), false)).card, created: true };
   }
 
   /**
