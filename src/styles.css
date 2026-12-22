@@ -2312,6 +2312,8 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
     animation-name: core-study-settings-dialog-in;
     animation-duration: 180ms;
   }
+
+  .core-study-ai-panel { animation-name: core-study-ai-panel-in; }
 }
 
 .card-html {
@@ -3997,6 +3999,11 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 @keyframes core-study-settings-sheet-in {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
+}
+
+@keyframes core-study-ai-panel-in {
+  from { opacity: 0; transform: translateX(2.5rem); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 @keyframes core-study-settings-dialog-in {

@@ -1,6 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Lightbulb, LoaderCircle, MessageCircleQuestion } from "lucide-react";
+import { ArrowUp, Lightbulb, LoaderCircle, Shapes } from "lucide-react";
 import { MAX_AI_CARD_HELP_HISTORY, MAX_AI_CARD_HELP_QUESTION_CHARS, type AiCardHelpRequest } from "../aiCardHelpContract.ts";
 import { ActionButton, CloseButton } from "../ui/actionUi.tsx";
 import { BrainMascot } from "../ui/BrainMascot.tsx";
@@ -32,8 +32,8 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
 }) {
   const texts = SUBJECTS[subject];
   const quickQuestions = [
-    { label: "Erklären", icon: MessageCircleQuestion, mode: "explain", question: texts.explain },
-    { label: "Beispiel", icon: Lightbulb, mode: "example", question: "Gib mir ein Beispiel dazu." },
+    { label: "Erklären", icon: Lightbulb, mode: "explain", question: texts.explain },
+    { label: "Beispiel", icon: Shapes, mode: "example", question: "Gib mir ein Beispiel dazu." },
   ] as const;
   const [exchanges, setExchanges] = React.useState<Exchange[]>([]);
   const [draft, setDraft] = React.useState("");
@@ -77,7 +77,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
         aria-modal="true"
         aria-label="Erklär mal"
         data-testid="study-ai-help"
-        className="core-study-settings-overlay core-overlay flex h-[min(80dvh,40rem)] w-full flex-col overflow-hidden rounded-t-overlay border-b-0 md:h-auto md:max-w-md md:rounded-overlay md:border-b"
+        className="core-study-settings-overlay core-study-ai-panel core-overlay flex h-[min(80dvh,40rem)] w-full flex-col overflow-hidden rounded-t-overlay border-b-0 md:h-auto md:max-w-md md:rounded-overlay md:border-b"
       >
         <div className="mx-auto mt-2 h-1 w-10 rounded-round bg-core-border md:hidden" aria-hidden="true" />
         <div className="flex items-start gap-3 p-4">
