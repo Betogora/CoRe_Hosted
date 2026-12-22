@@ -3,7 +3,7 @@ import { ChevronRight, Layers } from "lucide-react";
 import { createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell } from "./accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
-import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadOpening, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
+import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadOpening, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry, VariantGenerationBarWiring } from "./appFeatureLoading.tsx";
 import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
 import { createCardCommands } from "./cardCommands.ts";
 import { createDeckCommands } from "./deckCommands.ts";
@@ -36,7 +36,6 @@ import { LoadingScreen } from "./LoadingScreen.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "./ui/noteLayoutContext.ts";
 import { ShellBackContext, type ShellBack } from "./ui/shellBack.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
-import { VariantGenerationBarWiring } from "./screens/VariantGenerationBarWiring.tsx";
 import { useCardVariantBatch } from "./useCardVariantBatch.ts";
 import { SettingsSaveBar } from "./ui/SettingsSaveBar.tsx";
 import { CoreTooltipProvider } from "./ui/tooltipUi.tsx";
@@ -349,7 +348,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
           </React.Suspense>
         ) : null}
         {deckSettingsDialog}{erratum.layer}
-        <VariantGenerationBarWiring /><React.Suspense fallback={null}><ImportDropWiring /></React.Suspense>
+        <React.Suspense fallback={null}><VariantGenerationBarWiring /><ImportDropWiring /></React.Suspense>
         <ActionDialog
           open={Boolean(pendingNavigation)}
           title={navigation.pendingLeave?.title ?? (pendingCardNavigation ? "Änderungen übernehmen?" : pendingNavigation === "exams" ? "Änderungen verwerfen?" : "Ungespeicherten Entwurf verlassen?")}

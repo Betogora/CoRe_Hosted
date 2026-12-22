@@ -50,6 +50,12 @@ async function setup({ cloud = null, userId = randomUUID() }: { cloud?: unknown;
   return { repository, store, commands, showList, shownIds, initialState, bootRun: { current: 1 } };
 }
 
+/** Only for what must not happen and for follow-ups in memory; `until` awaits what must happen, however busy the computer is. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+async function until(condition: () => unknown) {
+  for (const end = Date.now() + 5_000; !await condition() && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 1));
+}
+
 test("Inhalt speichern aktualisiert Store, offene Karte und die Zeilen aller Stapel, die den Inhalt zeigen", async () => {
   const { repository, store, commands, showList } = await setup();
   await showList("deck-a", "card-0-forward");
@@ -252,18 +258,17 @@ test("Erzeugungen derselben Karte laufen nacheinander; eine inzwischen überflü
   const answers: Array<(front: string) => void> = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = () => new Promise((resolve) => answers.push((front) => resolve(Response.json({ variant: { front, back: "Antwort 1" }, model: "provider/model", privacyMode: "zdr", usage: null }))));
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   const fronts = async () => (await repository.loadCardBody("card-1-forward"))!.card.variants.filter((variant) => !variant.deletedAt).map((variant) => variant.front);
   try {
     const body = (await repository.loadCardBody("card-1-forward"))!;
     const automatic = commands.generateStudyVariant(body.card, body.note.contentRevision);
-    await settle();
+    await until(() => answers.length >= 1);
     const manual = commands.generateDeckCardVariant("deck-a", "card-1-forward", "refresh");
     await settle();
     assert.equal(answers.length, 1, "die manuelle Erzeugung wartet auf die laufende");
     answers[0]("Automatisch gefragt");
     assert.deepEqual((await automatic)?.card.variants.map((variant) => variant.front), ["Automatisch gefragt"]);
-    await settle();
+    await until(() => answers.length >= 2);
     assert.equal(answers.length, 2);
     answers[1]("Von Hand gefragt");
     await manual;
@@ -271,7 +276,7 @@ test("Erzeugungen derselben Karte laufen nacheinander; eine inzwischen überflü
 
     await repository.updateCard("card-1-forward", (card) => ({ ...card, variants: [] }));
     const late = commands.generateStudyVariant((await repository.loadCardBody("card-1-forward"))!.card, body.note.contentRevision);
-    await settle();
+    await until(() => answers.length >= 3);
     await repository.updateCard("card-1-forward", (card) => addCardVariant(card, { id: "synced", front: "Vom anderen Gerät", back: "Antwort 1" }, NOW));
     answers[2]("Zu spät gefragt");
     await late;
@@ -309,12 +314,11 @@ test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt k
   const originalFetch = globalThis.fetch;
   globalThis.fetch = () => new Promise((resolve) => answers.push(resolve));
   const variant = (front: string) => Response.json({ variant: { front, back: "Antwort 1" }, model: "provider/model", privacyMode: "zdr", usage: null });
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   try {
     const body = (await repository.loadCardBody("card-1-forward"))!;
     const first = commands.generateStudyVariant(body.card, body.note.contentRevision);
     const second = commands.generateStudyVariant(body.card, body.note.contentRevision);
-    await settle();
+    await until(() => answers.length >= 1);
     answers[0](variant("Einmal gefragt"));
     assert.equal((await first)?.created, true);
     await settle();
@@ -323,7 +327,7 @@ test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt k
 
     await repository.updateCard("card-1-forward", (card) => ({ ...card, variants: [] }));
     const late = commands.generateStudyVariant((await repository.loadCardBody("card-1-forward"))!.card, body.note.contentRevision);
-    await settle();
+    await until(() => answers.length >= 2);
     await repository.updateCard("card-1-forward", (card) => addCardVariant(card, { id: "synced", front: "Vom anderen Gerät", back: "Antwort 1" }, NOW));
     answers[1](Response.json({ error: { code: "not_rephrasable", message: "Diese Karte lässt sich nicht sinnvoll umformulieren." } }, { status: 422 }));
     await late.catch(() => undefined);
@@ -333,7 +337,7 @@ test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt k
 
     await repository.updateCard("card-1-forward", (card) => ({ ...card, variants: [] }));
     const automatic = commands.generateStudyVariant((await repository.loadCardBody("card-1-forward"))!.card, body.note.contentRevision);
-    await settle();
+    await until(() => answers.length >= 3);
     const batch = commands.generateBatchCardVariant("card-1-forward", "missing", ({ card }) => !card.variants.length);
     await settle();
     answers[2](variant("Automatisch gefragt"));
@@ -343,7 +347,7 @@ test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt k
 
     await repository.updateCard("card-0-forward", (card) => setCardSuspended(card, true, NOW));
     const manual = commands.generateDeckCardVariant("deck-a", "card-0-forward");
-    await settle();
+    await until(() => answers.length >= 4);
     answers[3](variant("Ausgesetzt gefragt"));
     await manual;
     assert.deepEqual((await repository.loadCardBody("card-0-forward"))!.card.variants.map((entry) => entry.front), ["Ausgesetzt gefragt"]);
@@ -371,7 +375,6 @@ test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekar
   const answers: Array<(variant: { front: string; back: string }) => void> = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = () => new Promise((resolve) => answers.push((variant) => resolve(Response.json({ variant, model: "provider/model", privacyMode: "zdr", usage: null }))));
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   const options = { now: NOW, timeZone: "UTC" };
   const pinned = (item: { sessionInfo: { key: string }; variantId: string; card: Card }) => ({ shownKey: item.sessionInfo.key, shown: { key: item.sessionInfo.key, variantId: item.variantId, variants: item.card.variants } });
   try {
@@ -384,9 +387,10 @@ test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekar
 
     const queue = createStudyVariantQueue(commands.generateStudyVariant);
     queue.prepare(index, sessionState.remainingInitialKeys, first.sessionInfo.key, new Map(session.notes.map((note) => [note.id, note])), NOW, 0, "UTC");
-    await settle();
+    await until(() => answers.length >= 3);
     assert.equal(answers.length, 3, "die nächsten Karten und zuletzt die gezeigte");
     answers[1]({ front: "Umformuliert c", back: "Antwort c" });
+    await until(async () => (await repository.loadCardBody("card-c"))?.card.variants.length);
     await settle();
 
     const answeredA = answerVariant({ ...deck, cards: [first.card], reviewEvents: [] }, "card-a", null, "good", options);
@@ -401,6 +405,7 @@ test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekar
     const second = getNextDailyReviewSessionItem(deck, sessionState, { ...options, sessionIndex: index })!;
     assert.deepEqual([second.cardId, second.variantId], ["card-b", "card-b"], "ohne fertige Variante kommt das Original");
     answers[0]({ front: "Umformuliert b", back: "Antwort b" });
+    await until(async () => (await repository.loadCardBody("card-b"))?.card.variants.length);
     await settle();
     const catalog = (await repository.listCatalogPage("import-deck")).items.find((entry) => entry.id === "card-b");
     assert.equal(catalog?.activeVariantCount, 1, "der Katalog zeigt die spät gespeicherte Variante");
