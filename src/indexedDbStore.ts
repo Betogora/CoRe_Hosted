@@ -272,6 +272,40 @@ export function catalogRecordFor(card: Card, note: Note | null, history?: Catalo
   return storedCatalogRecord(catalogEntryFromCard(card, note, history, text));
 }
 
+const later = (left: string, right: string) => Date.parse(right) > Date.parse(left) ? right : left;
+
+/** Same input object, same result: an unchanged part keeps its identity on both sides of a change. */
+function memoized<T extends object>(map: (value: T) => T) {
+  const results = new Map<T, T>();
+  return (value: T) => {
+    if (!results.has(value)) results.set(value, map(value));
+    return results.get(value)!;
+  };
+}
+
+/**
+ * The caller planned its changes on loaded cards, which another tab or the running session may have answered since.
+ * Both sides of such a change take over the newer study state, so what the change itself edits stays the same.
+ */
+export async function withStoredStudies(transaction: IDBTransaction, changes: NoteGraphChange[]): Promise<NoteGraphChange[]> {
+  const loaded = changes.flatMap(({ previous }) => previous?.cards ?? []);
+  const rows = await Promise.all(loaded.map((card) => requestResult<StoredCard | undefined>(transaction.objectStore(STORE.cards).get(card.id))));
+  const answered = new Map(rows.flatMap((row, index) => row && row.studyRevision > loaded[index].studyRevision ? [[row.id, row] as const] : []));
+  if (!answered.size) return changes;
+  const variantRows = await Promise.all([...answered.keys()].map((id) => requestResult<StoredVariant[]>(transaction.objectStore(STORE.variants).index("cardId").getAll(id))));
+  const storedVariants = new Map(variantRows.flat().map((variant) => [variant.id, variant]));
+  const currentVariants = memoized((variants: CardVariant[]) => variants.map((variant) => {
+    const stored = storedVariants.get(variant.id);
+    return stored ? { ...variant, performance: stored.performance, updatedAt: later(variant.updatedAt, stored.updatedAt) } : variant;
+  }));
+  const currentCard = memoized((card: Card) => {
+    const stored = answered.get(card.id);
+    return stored ? { ...card, study: stored.study, studyRevision: stored.studyRevision, updatedAt: later(card.updatedAt, stored.updatedAt), variants: currentVariants(card.variants) } : card;
+  });
+  const current = (graph: NoteGraph): NoteGraph => ({ note: graph.note, cards: graph.cards.map(currentCard) });
+  return changes.map(({ previous, next }) => ({ previous: previous && current(previous), next: current(next) }));
+}
+
 export interface NoteGraphCardWrite {
   note: Note;
   card: Card;

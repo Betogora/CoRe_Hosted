@@ -107,3 +107,10 @@ export function planEntityMutations(previous: EntityMutationGraph = {}, next: En
   );
   return mutations;
 }
+
+export function planNoteGraphMutations(changes: ReadonlyArray<{ previous: { note: Note; cards: Card[] } | null; next: { note: Note; cards: Card[] } }>) {
+  return planEntityMutations(
+    { notes: changes.flatMap(({ previous }) => previous ? [previous.note] : []), cards: changes.flatMap(({ previous }) => previous?.cards ?? []) },
+    { notes: changes.map(({ next }) => next.note), cards: changes.flatMap(({ next }) => next.cards) },
+  );
+}

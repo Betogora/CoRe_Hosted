@@ -9685,7 +9685,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <ul>
 <li><p>APKG bis 2 GiB lokal. Magic Link erscheint nur mit expliziter Freischaltung. Vollständige Kontoauskunft und Löschung fehlen.</p>
 </li>
-<li><p>Bekannte Risiken beim Abgleich betreffen <a href="index.html#todo--sync-nach-importen">Löschkonflikte</a> und <a href="index.html#todo--synchronisation-in-zwei-tabs">paralleles Bearbeiten in zwei Tabs</a>.</p>
+<li><p>Ein bekanntes Risiko beim Abgleich betrifft <a href="index.html#todo--sync-nach-importen">Löschkonflikte</a>.</p>
 </li>
 <li><p>Die manuelle Produkt-, Geräte- und Betriebsabnahme ist offen. <a href="index.html#todo--jetzt">Prioritäten</a>, <a href="index.html#todo--vor-release">Release</a> und <a href="index.html#todo--entscheidung-erforderlich">Entscheidungen</a> stehen in der Aufgabenliste.</p>
 </li>
@@ -10034,24 +10034,7 @@ nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
 bleiben unter „Später“.</li>
 </ul>
 <h2 id="todo--später" class="core-heading-2" tabindex="-1">Später <a class="docs-anchor" href="#todo--später" aria-label="Link zu Später">#</a></h2>
-<p>Die Korrektur für zwei Tabs bleibt vor dem beschlossenen Community-Modus eingeplant. Ab „KI“ sind die Themen geparkt.</p>
-<h3 id="todo--synchronisation-in-zwei-tabs" class="core-heading-3" tabindex="-1">Synchronisation in zwei Tabs <a class="docs-anchor" href="#todo--synchronisation-in-zwei-tabs" aria-label="Link zu Synchronisation in zwei Tabs">#</a></h3>
-<ul>
-<li><input disabled="" type="checkbox"> <strong>Zwei Tabs:</strong> Speichert ein Tab eine geöffnete
-Notiz, nachdem ein anderer ihre Karte bewertet hat, überschreibt er den
-neueren Lernstand; der Fehler bestand schon vor P5. Ziel für <code>writeNoteGraphsNow</code>
-(<code>src/indexedDbCoreRepository.ts</code>) ist, in derselben Transaktion den
-gespeicherten Stand zu lesen, Lernstand und Variantenleistung mit höherer
-<code>studyRevision</code> zu behalten und daraus Katalog und Outbox zu bilden.
-Auch Import, Stapelaktionen und Rückgängig absichern. Nachweis: Tests mit
-zwei Repository-Instanzen für Speichern und Rückgängig nach
-zwischenzeitlicher Bewertung, dazu ein Gerätewechsel über den echten Sync.
-Die Sperre über Tabs hinweg gibt es schon (<code>enqueueWrite</code>). Prototyp in
-Chromium: unter 1 ms mehr je gespeicherter Notiz, rund 26 ms Zusatzlesen
-je 1.000 Karten (gemessen bei 5.000 Karten im Konto); bei 50.000 Karten
-dauert eine solche Stapelaktion etwa 1 s, der Unterschied geht im Rauschen
-unter. Bewertungen und Erstimport brauchen kein Zusatzlesen. Varianten nur bei einem echten Konflikt lesen.</li>
-</ul>
+<p>Ab „KI“ sind die Themen geparkt.</p>
 <h3 id="todo--community-modus" class="core-heading-3" tabindex="-1">Community-Modus <a class="docs-anchor" href="#todo--community-modus" aria-label="Link zu Community-Modus">#</a></h3>
 <p>Geteilte Stapel per Link, entschieden am 2026-12-04. Stapel sind privat,
 bis ihr Besitzer sie veröffentlicht; Lernstand, Lerneinstellungen und
@@ -10170,6 +10153,8 @@ Browserhinweises (<code>beforeinstallprompt</code>).</li>
 Spike Erstabgleich ×31, mit Kartenzeilen nur ×1,9–3,9 (ADR-034).</li>
 <li>Mehrere Tabs desselben Kontos über Web Locks abstimmen; heute gewinnt beim
 Sync der zuletzt schreibende Tab.</li>
+<li>Lernstand lokal auch dann behalten, wenn eine Bewertung vom anderen Gerät beim
+Speichern erst im Katalog steht oder nach einem Löschen vor dem Rückgängig kam.</li>
 </ul>
 <h3 id="todo--oberfläche" class="core-heading-3" tabindex="-1">Oberfläche <a class="docs-anchor" href="#todo--oberfläche" aria-label="Link zu Oberfläche">#</a></h3>
 <ul>
