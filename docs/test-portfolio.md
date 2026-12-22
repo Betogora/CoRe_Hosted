@@ -11,7 +11,7 @@ Laufzeiten bei jedem Lauf selbst.
 | Auslöser | Workflow / Ort | Befehl | Blockiert |
 | --- | --- | --- | --- |
 | Pull Request, Push auf `main`, manuell | GitHub `ci.yml`, Job `quality` | `npm run gate:push` | ja, Pflicht-Check für `main` |
-| wie oben | GitHub `ci.yml`, Job `catalog-e2e` | `npm run test:e2e:catalog` | ja, Pflicht-Check für `main` |
+| wie oben | GitHub `ci.yml`, Job `catalog-e2e` (vier Teile) | `npm run test:e2e:catalog` | ja, Pflicht-Check für `main` |
 | Pull Request | GitHub `ci.yml`, sieben Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
 | jedes Vercel-Deployment | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
 | täglich 02:17 UTC, veröffentlichtes Release, manuell | GitHub `nightly-core.yml` | `npm run gate:nightly` | ja |
@@ -44,9 +44,8 @@ Ubuntu-Mirror ihre Downloads bis zu zwölf Minuten hängen ließ.
   vollständig abgefangene App-Flows, ohne Docker und Supabase, eigener Vite-Server
   auf Port 5195, in Chromium und WebKit (Safari; einmalig `npx playwright install
   chromium webkit`). `-- --project=chromium` nimmt nur einen; `@chromium` markiert
-  Flows, die Playwrights WebKit technisch nicht ausführen kann. Nur WebKit
-  wiederholt in der CI einen roten Test einmal, weil es dort dreimal so langsam
-  läuft; das Log nennt ihn dann „flaky“.
+  Flows, die Playwrights WebKit technisch nicht ausführen kann. In CI läuft
+  Chromium in einem Job, WebKit in dreien, weil es dort dreimal so lange braucht.
 - `npm run test:e2e:affected:local`: wählt die Specs aus den Änderungen gegenüber
   der Merge-Basis mit `origin/main`, auch uncommittet (`scripts/affectedE2ESpecs.ts`),
   und läuft als PR-Job `affected-e2e`; lokal dient er der Fehlersuche.

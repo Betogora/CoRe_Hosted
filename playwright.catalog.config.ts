@@ -30,9 +30,8 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     // Real touches need Chromium's protocol. Playwright's WebKit also lacks video codecs, `file:` pages while offline and
     // images in IndexedDB without a profile, and like Safari it does not focus a clicked button.
-    // On the runner it needs about three times as long as Chromium, and a page still settling can shift under a click:
-    // about one test per run failed that way, each time another. A real failure fails twice.
-    { name: "webkit", timeout: 90_000, retries: process.env.CI ? 1 : 0, use: { ...devices["Desktop Safari"] }, grepInvert: /@chromium/ },
+    // On the runner it needs about three times as long as Chromium.
+    { name: "webkit", timeout: 90_000, use: { ...devices["Desktop Safari"] }, grepInvert: /@chromium/ },
   ],
   webServer: {
     command: "npm run dev -- --mode e2e --port 5195",
