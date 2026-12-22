@@ -1,23 +1,74 @@
 # Offene Arbeit
 
-Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Release-Voraussetzungen. Die Nachweise können parallel laufen.
+Unter „Jetzt“ geht der Umbau vor; der KI-Hillclimb kann parallel laufen.
 
 ## Jetzt
 
-### KI und Kosten
+### Umbau: Web-App und Apps
 
-- [ ] **KI-Kontingent pro Nutzer:** Alle Nutzer teilen das Ausgabenlimit des
-      OpenRouter-Schlüssels; ein Limit je Account (atomare Zählung in
-      Supabase) verhindert, dass ein Nutzer es allein aufbraucht.
+Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Bis zum Release gibt es nur Testkonten; Umstellungen dürfen lokale und Cloud-Daten neu aufsetzen.
 
-### Sync nach Importen
+**Ablauf je Paket (R0, R1a und so weiter):** umsetzen, War/Ist-Werte der Messlatte ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt. R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
 
-- [ ] **Löschkonflikte nach Importen (Meldung ae13c370):** 537 offene Konflikte
-      in einem Konto: Das Gerät will Inhalte neu anlegen, die in der Cloud schon
-      als gelöscht stehen. Ein erneuter Import scheidet aus, er vergibt neue
-      IDs; ob die Umstellung vom 2026-12-15 (P7) den Fall behebt, ist ungeprüft.
-      Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach
-      verlorener Serverantwort. Nachweis: Test ohne verbleibende Konflikte.
+| Messwert | War (Labor, Dezember 2026) | Ziel |
+| --- | --- | --- |
+| JavaScript bis zur Anmeldung (gzip) | 218 KiB | ≤ 100 KiB |
+| Start, wiederkehrend | 0,45–0,51 s | nicht langsamer |
+| Start, neues Gerät | 2,3–2,4 s | ≤ 2,0 s |
+| Erste Synchronisation, 50.000 Karten | 15,8 s | ≤ 8 s |
+| Aktion auf 1.000 Karten | 2–4 s | ≤ 1 s |
+| Offene Konflikte im Konto aus Meldung ae13c370 | 537 | 0 |
+| Ansichten mit Touchzielen unter 44 px (390 px, 20 geprüft) | 9 | 0 |
+
+#### Etappe 1: Fundament und Start
+
+Vorher die offenen Pull Requests mergen: R2 verschiebt fast alle Dateien.
+
+- [ ] **R0 – Messen und absichern:** Ein Befehl erzeugt die War/Ist-Tabelle. Netzprofile festlegen: WLAN 50 Mbit/s und 30 ms, 4G 9 Mbit/s und 170 ms, schwaches Netz wie im bestehenden Gate (1,6 Mbit/s, 150 ms), jeweils mit gedrosselter CPU, dazu offline. Je Profil Zeit, geladene Bytes, Zahl der nacheinander nötigen Anfragen und ungenutzt geladene Bytes erfassen. WebKit in die Browsertests aufnehmen. Eine Sicherung von Datenbank und Storage nach den [Restore-Proben](operations.md#6-datenbank-rls-und-restore) zurückspielen.
+- [ ] **R1a – Gestaffelter Start:** Die Anmeldung lädt ohne Lern-App, Datenbank und deren Stile. Die App lädt parallel im Hintergrund, während jemand das Passwort eintippt; Angemeldete überspringen die Anmeldung. Kein Schritt darf erst nach einem anderen entdeckt werden: PR #213 halbierte das Startpaket und machte Starts ohne Service Worker 32 % langsamer. Nachweis: Zielgröße erreicht, kein Startfall langsamer.
+- [ ] **R1b – Start-Hillclimb:** Je Runde ein Hebel, gemessen auf allen Netzprofilen für neues Gerät, wiederkehrend, nach einem Release und offline. Hauptwert ist die gewichtete Zeit bis zur bedienbaren App (4G 40 %, WLAN 30 %, schwaches Netz 30 %). Übernommen wird ab 3 % Gewinn, wenn kein Startfall über die Messstreuung hinaus langsamer wird und die Gesamtmenge nicht steigt. Ende nach drei Runden ohne Gewinn, spätestens nach zehn. Schnelle Läufe sortieren vor, `paired-performance.yml` bestätigt nur den Endstand.
+      Hebel: Zuschnitt der Pakete (wenige parallele statt vieler kleiner), Vorladehinweise und früher Verbindungsaufbau zu Supabase, erste Datenanfrage parallel zum Code, Anmeldestile getrennt vom Rest, kleinerer Supabase-Client bis zur Anmeldung, „Heute“ sofort aus einem kleinen gespeicherten Stand, stabile Pakete, damit ein Release nur Geändertes neu lädt, Vorladen nach Verbindung und Datensparmodus.
+- [ ] **R2 – Monorepo:** Web-App, Server und gemeinsame Pakete trennen; Lernregeln und Datenzugriff laufen ohne Browser, der Importkreis um `coreModel` entfällt. Der App-Ordner entsteht erst in R9. Nachweis: unverändertes Verhalten, alle Prüfungen grün, Messlatte unverändert.
+
+#### Etappe 2: Datenumbau
+
+- [ ] **R3 – SQLite-Beweis:** Wegwerf-Prototyp mit 50.000 Karten in Chrome, WebKit, zwei Tabs und auf Android, gemessen gegen IndexedDB: Download und Start je Netzprofil, erster Abgleich, Suche, Massenaktion. Wiederkehrende laden SQLite nicht erneut, neue Geräte erst nach der Anmeldung oder im Hintergrund. *Entscheidungspunkt:* Fällt das Web durch, erhält nur die App SQLite, und das Web prüft Katalog-Segmente ohne Kartenzeilen (im Spike Erstabgleich ×31, ADR-034).
+- [ ] **R4 – Neue Datenschicht:** Karten, Suche, Zähler und Warteschlange laufen auf SQLite; alte Ablage und Umstiegspfade entfallen. Mehrere Tabs teilen sich eine Datenbank, statt dass der zuletzt schreibende gewinnt. Weniger Katalogindizes allein bringen Massenaktionen nicht unter 1 s. Nachweis: Keine ungesendete Änderung geht bei Absturz, vollem Speicher oder Tabwechsel verloren.
+- [ ] **R5a – Server und Sync:** Komprimierte erste Synchronisation in großen Portionen, eine statt doppelter Suchlogik, ein sauberes Anfangsschema statt 21 Migrationen, versionierte Schnittstelle, die zu alte Apps verständlich abweist.
+      **Konflikte:** Verschiedene Felder und Tags werden zusammengeführt. Bei Flaggen, Stapelplatz und Einstellungen gilt die letzte Änderung. Eine bearbeitete Karte bleibt, auch wenn ein anderes Gerät sie löscht. Gefragt wird nur, wenn derselbe Text zweimal geändert wurde. Der Lernstand bleibt auch erhalten, wenn eine Bewertung vom anderen Gerät beim Speichern erst im Katalog steht oder nach einem Löschen vor dem Rückgängig kam.
+      **Löschkonflikte nach Importen (Meldung ae13c370):** Das Gerät will Inhalte neu anlegen, die in der Cloud schon als gelöscht stehen. Nachstellen: Stapel während oder kurz nach dem Upload löschen, auch nach verlorener Serverantwort. Ob die neuen IDs seit dem 2026-12-15 den Fall schon beheben, ist ungeprüft; ein erneuter Import hilft nicht.
+      Nachweis: Zwei-Geräte-Test je Regel ohne verbleibende Konflikte; Konten, Bewertungen und Medien vor und nach der Umstellung gezählt gleich.
+- [ ] **R5b – Daten-Hillclimb:** Nach den Regeln aus R1b, Hauptwert ist die Zeit bis zur ersten lernbaren Karte und bis zum vollständigen Bestand; der Start wird mit SQLite erneut gemessen. Hebel: heute Fälliges zuerst, dann der Rest; Portionsgröße, Kompression und Zahl paralleler Anfragen; Indizes erst nach dem Befüllen; SQLite ohne ungenutzte Teile; Suchindex im Hintergrund.
+      Ausgangslage: Login bis vollständiger Katalog 15,8 s lokal, 23,3 s mit 50 Mbit/s und 40 ms. Gegen den echten Server messen und prüfen, ob das Produktions-Gateway komprimiert (85 MB JSON).
+      **Lernstart direkt nach einem Import (Meldung 25e18651):** sofort sichtbarer Ladezustand, Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache: `prepareStudyWindow` wartet bei unvollständigem Katalog auf Katalogseiten aus der Cloud, und `prepareDeckStart` zeigt dabei nichts an. Den Lernstart in `fieldTimings.ts` als Messwert aufnehmen (Ergänzung zu ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei unvollständigem Katalog.
+
+#### Etappe 3: Konto und Tarife
+
+- [ ] **R6 – Kontolöschung und Datenabruf:** Warnung mit Umfang der Löschung, dann Passwort und eine letzte Bestätigung; danach sofort und endgültig, ohne Bedenkzeit. Gelöscht werden Anmeldung, Datenbankzeilen, Medien, lokale Daten und Warteschlangen, auch auf anderen Geräten beim nächsten Kontakt; anonymes Feedback bleibt ([ADR-053](decisions.md#adr-053--erratum-meldungen-kontoneutral-und-nur-anlegbar)). Ein abgebrochener Lauf lässt sich fortsetzen. Vorher bietet die App den Datenabruf an.
+      Bekannter Fehler: `private.review_statistics_after_delete` legt in der Löschkaskade noch Statistik für das gelöschte Konto an (Fremdschlüsselfehler).
+      Nachweis: Test, der ein Konto mit Bewertungen und Medien vollständig löscht und danach in keiner Tabelle und keinem Bucket etwas findet; [Auth-Abnahme](operations.md#5-auth-abnahme).
+- [ ] **R7 – Free, Plus und Pro:** Neuer Einstellungsbereich „Tarif“ mit Umschalter statt Bezahlung, deutlich als Testbetrieb gekennzeichnet; er zeigt Verbrauch und Rest. Der Server zählt je Konto, Funktion und Monat über alle vier KI-Routen; Quiz und Karten aus einer Quelle zählen getrennt. Gezählt werden nur erfolgreiche Ergebnisse. Ist ein Kontingent leer oder eine Funktion nicht enthalten, sagt die App das vor dem Start; Lernen, vorhandene Inhalte und andere KI-Funktionen bleiben nutzbar, auch nach einem Wechsel nach unten. Ergänzt ADR-011 und ändert die Nichtziele im [Produktumfang](specs/produkt.md#umfang).
+      Nachweis: Parallele Anfragen überziehen kein Kontingent, und kein Client kann Zähler oder Tarif am Server vorbei ändern.
+
+| Je Monat | Free | Plus | Pro |
+| --- | --- | --- | --- |
+| Varianten | 300 | 10.000 | 100.000 |
+| KI hilft | 50 | 1.000 | 5.000 |
+| Zusammenfassungen, jeweils samt Mindmap | 3 | 50 | 200 |
+| Quizze | nicht enthalten | 30 | 150 |
+| Karten aus einer Quelle (Dokumente) | nicht enthalten | 30 | 150 |
+| KI-Kosten bei voller Nutzung (geschätzt) | 0,05 $ | 1,80 $ | 16 $ |
+
+Startwerte für den Testbetrieb; nach vier Wochen an der echten Nutzung prüfen.
+
+#### Etappe 4: Mobil und Apps
+
+- [ ] **R8 – Schmale Ansichten:** Kartenverwaltung (Fragen abgeschnitten, Sortierköpfe 16 px), Prüfungskalender (Einträge unlesbar gekürzt), Karte selbst erstellen (erstes Feld am unteren Bildrand), Heute (Schnellknöpfe 32 px), Lernsitzung (Timer verdrängt den Stapelnamen), Stapelinhalte und Statistik (Reiter abgeschnitten), Import („Datei hier ablegen“ auf Touch), Umschalter (36 statt 44 px). Noch prüfen: Einstellungen, Mindmaps, Zusammenfassungen, aufgedeckte Karten, offene Tastatur. Nachweis: 320 bis 430 px in Light und Dark.
+- [ ] **R9 – Android- und iOS-Hülle:** Dieselbe Oberfläche in Capacitor mit SQLite, sicher gespeicherter Anmeldung, Zurück-Geste und Dateiübergabe. ADR-036 anpassen: Großimporte laufen auch auf dem Telefon. Nachweis: Kernabläufe auf zwei Android-Geräten und im iPhone-Simulator.
+- [ ] **R10 – Mobil vollständig:** Import bis 800 MB auf dem Gerät. Ein neues Gerät lädt alle Texte, im WLAN die Medien der nächsten Lerntage und ganze Stapel samt Medien auf Knopfdruck. Vom Gerät geplante Lernerinnerungen, kein Server-Push; die Nichtziele im [Produktumfang](specs/produkt.md#umfang) entsprechend fassen. Nachweis: Ankizin-Import auf einem Android-Mittelklassegerät ohne Absturz.
+- [ ] **R11 – Stores:** Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.
+
+Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.
 
 ### Laufender KI-Hillclimb
 
@@ -74,26 +125,7 @@ Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Rel
       Code zum Eintippen, weil der Link auf Mobilgeräten oft im falschen
       Browser landet.
 
-- [ ] Konto-Lebenszyklus einschließlich vollständiger Auskunft und Löschung abnehmen ([Auth-Abnahme](operations.md#5-auth-abnahme)).
-      Bekannter Fehler: Ein Konto mit Lernverlauf lässt sich nicht löschen, weil
-      `private.review_statistics_after_delete` in der Löschkaskade noch Statistik
-      für das gelöschte Konto anlegt (Fremdschlüsselfehler, lokal am 2026-12-21).
-      Nachweis: Test, der ein Konto mit Bewertungen vollständig löscht.
-
 ### Start und große Bestände
-
-- [ ] **Erste Synchronisation großer Konten:** Login bis vollständiger Katalog
-      bei 50.000 Karten gegen lokales Supabase 15,8 s, mit 50 Mbit/s und 40 ms
-      23,3 s (H2). Offen: gegen den echten Server messen und prüfen, ob das
-      Produktions-Gateway komprimiert (85 MB JSON). Dazu der Lernstart direkt
-      nach einem Import (Meldung 25e18651): sofort sichtbarer Ladezustand,
-      Start aus lokalen Karten, Cloud-Daten danach. Vermutete Ursache:
-      `prepareStudyWindow` (`workspaceHydrationService.ts`) wartet bei
-      unvollständigem Katalog auf Katalogseiten aus der Cloud, und
-      `prepareDeckStart` (`useStudyStart.ts`) zeigt dabei nichts an. Den
-      Lernstart in `fieldTimings.ts` als Messwert aufnehmen (Ergänzung zu
-      ADR-050). Nachweis: Zeit vom Klick bis zur ersten Karte bei
-      unvollständigem Katalog.
 
 - [ ] **Großer Medienimport in privaten Fenstern:** Liegt IndexedDB nur im
       Speicher, bricht der Import großer Medienstapel ab, und die Fehlerbox
@@ -148,19 +180,15 @@ Unter „Jetzt“ gilt die Reihenfolge. Die ersten beiden Aufgaben sind auch Rel
 
 - [ ] Vollständige Browserjourney mit 100.000 Karten und Hosted-Kapazität für eine Million Bewertungsereignisse belegen. Die Rohdaten überschritten beim letzten Versuch das Volume. Der tägliche Statistikrollup allein belegt die Kapazität nicht.
 
-- [ ] Alarmempfang und getrennte [Restore-Proben für Datenbank und Storage](operations.md#6-datenbank-rls-und-restore) belegen.
+- [ ] Alarmempfang belegen.
 
 ## Entscheidung erforderlich
 
-### KI-Kontingent
+### Konten und Tarife der Dienste
 
-- [ ] Welche Einheit, Höhe und Laufzeit gelten je Konto? Vorschlag:
-      ein Budget in Kosten statt in Anfragen, etwa je Monat. Alle vier Routen erfassen gemeldete Kosten im gemeinsamen Serverlog
-      (`costUsd`, bei fehlenden Angaben `null`). Eine kontobezogene
-      Budgetprüfung fehlt. Richtwert
-      (`card-variant-v7`): eine Variante für jede von 50.000 Karten kostet je
-      nach Kartenart 4–7 $. Braucht eine Ergänzung zu ADR-011; Bezahlstufen
-      bleiben unter „Später“.
+- [ ] **Repository privat stellen:** Entschieden, braucht vorher GitHub Pro. Im kostenlosen Tarif entfallen für private Repositories die Pflicht-Checks für `main` und Auto-Merge. Die CI verbraucht rund 6.000 Minuten im Monat (geschätzt aus dem letzten Monat) und braucht ein Budget über das enthaltene Kontingent hinaus. Vercel Hobby deployt bei privaten Repositories nur Commits des Kontoinhabers.
+- [ ] **Supabase-Tarif:** Aktuellen Tarif nachsehen. Der kostenlose enthält 1 GB Medien und keine automatischen Sicherungen; belegt sind 857 MB Medien und 87 MB Datenbank (2026-12-22), ein großer Import würde die Grenze überschreiten. Vor R0 klären, weil die Restore-Probe davon abhängt.
+- [ ] **Vercel-Tarif:** Hobby erlaubt nur nicht kommerzielle Nutzung; spätestens zum kommerziellen Start wechseln.
 
 ## Später
 
@@ -218,8 +246,7 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 - Kartentext bei der Variantenerzeugung nur einmal laden.
 - Varianten mit anderer Kartenform, falls neu gebaute oder gekürzte Sätze nicht reichen: zuerst nur
   Lückentext zu Frage bei unveränderter Antwort; braucht neue Regeln und einen eigenen Eval.
-- KI-Kontingente je Nutzer im Zusammenspiel mit Bezahlstufen bzw.
-  Abonnements (Umfang je Stufe, Credits, Abrechnung nach Kosten).
+- Echtes Bezahlen für Plus und Pro, im Web und über die Stores.
 
 ### Lernen und Planung
 
@@ -246,9 +273,6 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
   `ResizeObserver` ohne `content-visibility`, Import- und Variantenfortschritt als State in `AppContent`.
 - Gliederung nach Tags als aufklappbarer Tag-Baum in einer Seitenleiste, wie
   in Anki (Agenda 5.7).
-- Massenaktionen schneller: 1.000 Karten lokal in höchstens 1 s statt 2 bis 4 s.
-  Weniger Katalogindizes reichen nicht (auch ohne Index über 1 s); Hebel sind
-  weniger Stores je Aktion und Katalogzeilen nur bei geänderten Feldern schreiben.
 
 ### Anki-Austausch
 
@@ -269,24 +293,16 @@ Zusammenarbeit; Zusammenfassungen, Mindmaps und Quizze werden nicht geteilt
 
 ### Plattform
 
-- Native App nach ADR-036.
-- Serverseitiger APKG-Import, falls Import auf Mobilgeräten nötig wird.
+- Serverseitiger APKG-Import, falls der Import auf dem Gerät (R10) scheitert.
 - AMBOSS-Tooltips und das Nachschlagen markierten Texts nur über eine offizielle
   Kooperation oder API; Links im Karteninhalt bleiben.
 - Community nach K3: öffentlicher Katalog als weitere Sichtbarkeitsstufe mit
   Suche und Moderation; Änderungsvorschläge an den Autor.
-- Systembenachrichtigungen: Ende des Lerntimers bei verdecktem Tab, später
-  Lernerinnerungen per Push.
+- Systembenachrichtigung am Ende des Lerntimers bei verdecktem Tab.
 - Zahl fälliger Karten am Symbol der installierten App (`setAppBadge`).
 - Bildschirm wach halten, solange Lerntimer oder Pomodoro laufen (Wake Lock).
 - Eigener Eintrag „App installieren“ in den Einstellungen statt nur des
   Browserhinweises (`beforeinstallprompt`).
-- Replik-Kern auf Katalog-Snapshot-Segmente ohne Kartenzeilen umbauen: im
-  Spike Erstabgleich ×31, mit Kartenzeilen nur ×1,9–3,9 (ADR-034).
-- Mehrere Tabs desselben Kontos über Web Locks abstimmen; heute gewinnt beim
-  Sync der zuletzt schreibende Tab.
-- Lernstand lokal auch dann behalten, wenn eine Bewertung vom anderen Gerät beim
-  Speichern erst im Katalog steht oder nach einem Löschen vor dem Rückgängig kam.
 
 ### Oberfläche
 
