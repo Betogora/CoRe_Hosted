@@ -239,7 +239,7 @@ test("Mehrfachauswahl per Antippen erstellt Gruppen ohne Tastaturmodifikator", a
 });
 
 
-test("Ein laufender Bildimport wird vor dem Speichern beim Tabwechsel vollständig übernommen", async ({ page }) => {
+test("Ein laufender Bildimport wird vor dem Speichern beim Tabwechsel vollständig übernommen", { tag: "@chromium" }, async ({ page }) => {
   await page.goto("./docs/ui-elements.html?preview=screens"); await page.getByRole("button", { name: "Stapelinhalte öffnen", exact: true }).click();
   const tabs = page.getByRole("tablist", { name: "Stapelinhalte", exact: true }); await tabs.getByRole("tab", { name: "Mind Map", exact: true }).click();
   const panel = page.getByTestId("deck-mindmaps-panel"); await root(panel, "Bildnotiz"); await node(panel, "Bildnotiz").dblclick();
