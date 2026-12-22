@@ -365,7 +365,7 @@ export function createWorkspaceHydrationService({
     return body;
   };
 
-  const openCards = (cardIds: string[]) => hydrateCards(cardIds);
+  const openCards = (cardIds: string[], options?: { allowMissing?: boolean }) => hydrateCards(cardIds, "cached", options);
   /** Bodies for a change: stored ones skip the access stamp, which the change's own write renews; missing ones hydrate. */
   const openCardsForChange = async (cardIds: string[]) => {
     const stored = await repository.loadCardBodies(cardIds);

@@ -89,6 +89,7 @@ Akzeptanz:
 
 - Wann Varianten erscheinen, regelt [Freigabe der Varianten](lernen.md#freigabe-der-varianten); Beispiele zeigt [Lernverlauf einer Karte](lernen.md#lernverlauf-einer-karte).
 - Darstellung und Verwaltung folgen [Varianten im Review](lernen.md#varianten-im-review), [Varianten verwalten](lernen.md#varianten-verwalten) und [CoRe-Modus](lernen.md#core-modus).
+- `Nur Varianten` startet eine Sitzung aus den fälligen Karten mit bereiter Variante.
 - Das Erzeugen folgt [Kartenvarianten erzeugen](ki.md#kartenvarianten-erzeugen).
 
 ### Prüfung planen und vorbereiten

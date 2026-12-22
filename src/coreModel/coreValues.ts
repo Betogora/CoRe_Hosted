@@ -1,4 +1,4 @@
-import { normalizeLearningProfileSource, normalizeLearningSettings, type LearningSettingsInput } from "../deckSettings.ts";
+import { DEFAULT_VARIANT_THRESHOLD_DAYS, normalizeLearningProfileSource, normalizeLearningSettings, type LearningSettingsInput } from "../deckSettings.ts";
 import { sha1HexSync } from "../sha1.ts";
 import type { CoreMode, DeckAppearance, DeckSettings, DeckSource, ReviewRating, VariantQualityStatus } from "../coreTypes.ts";
 
@@ -127,7 +127,7 @@ export function createDefaultDeckSettings(settings: DeckSettingsInput = {}): Dec
         ? null
         : { id: `builtin:${learningSettings.schedulerProfile.presetId}`, contentVersion: 1 }),
     newCardsTodayOverride,
-    variantThresholdDays: typeof settings.variantThresholdDays === "number" && Number.isFinite(settings.variantThresholdDays) ? settings.variantThresholdDays : 21,
+    variantThresholdDays: typeof settings.variantThresholdDays === "number" && Number.isFinite(settings.variantThresholdDays) ? settings.variantThresholdDays : DEFAULT_VARIANT_THRESHOLD_DAYS,
     maxActiveVariantsPerCard: typeof settings.maxActiveVariantsPerCard === "number" && Number.isFinite(settings.maxActiveVariantsPerCard) ? settings.maxActiveVariantsPerCard : 2,
   };
 }

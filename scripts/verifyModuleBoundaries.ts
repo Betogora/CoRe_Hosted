@@ -78,7 +78,7 @@ const IMPORT_EXCEPTIONS: readonly ImportException[] = [];
 const MODULE_LIMITS: readonly ModuleLimit[] = [
   { file: "src/App.tsx", measure: "Zeilen", max: 416 },
   { file: "src/appScreenProps.ts", measure: "Zeilen", max: 171 },
-  { file: "src/screens/DecksScreen.tsx", measure: "Zeilen", max: 717 },
+  { file: "src/screens/DecksScreen.tsx", measure: "Zeilen", max: 706 },
   { file: "src/cloudRepository.ts", measure: "Zeilen", max: 392 },
   { file: "src/cloudRepository.ts", measure: "any-Typen", max: 0 },
   { file: "src/cloudRevisionedWrites.ts", measure: "any-Typen", max: 2 },

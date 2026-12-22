@@ -32,6 +32,7 @@ Prüfungssitzung | normale Sitzung mit der Zielerinnerung der Prüfung
 - Ein gewählter Oberstapel schließt seine Unterstapel ein, auch später neue; einzelne lassen sich abwählen.
 - Der Einführungsstichtag legt fest, wie viele Tage vor der Prüfung die letzte neue Karte eingeführt sein soll; danach wird nur noch wiederholt.
 - Unterstapel sind die Themen; ihre Reihenfolge ist je Prüfung änderbar. Innerhalb eines Themas gilt die Erstellreihenfolge.
+- Einbezogene Varianten gelten nur für die Prüfungssitzung und die Prognose des Plans; ausgeschlossen kommen dort nur Originale. Der CoRe-Modus jedes Stapels gilt weiter: Der Plan nennt gewählte Stapel, in denen er ausgeschaltet ist, und bietet das Einschalten an.
 - Mit Name, künftigem Termin und mindestens einem Stapel lässt sich immer speichern, auch ohne fertige Vorschau. Unrealistische Mengen erzeugen nur einen Hinweis.
 
 ### Lernzeit

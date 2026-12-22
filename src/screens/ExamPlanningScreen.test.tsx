@@ -8,7 +8,7 @@ import { ExamMonthCalendar } from "./ExamMonthCalendar.tsx";
 import { ExamDashboardWidget } from "./ExamDashboardWidget.tsx";
 import { ExamPage } from "./ExamPage.tsx";
 import { getGlobalSchedulerPreferences, withGlobalSchedulerPreferences } from "../learningProfiles.ts";
-import { createCoreDeck } from "../coreModel.ts";
+import { createBasicNote, createCoreDeck } from "../coreModel.ts";
 import { ExamPlanEditor } from "./ExamPlanEditor.tsx";
 import { ExamWeekCalendar } from "./ExamWeekCalendar.tsx";
 import { createExamPlan, createStudyTimeCapacity } from "../examPlanSettings.ts";
@@ -25,7 +25,7 @@ test("freie Prüfungsfarben behalten ihren Farbwert mit lesbarer Schrift", () =>
 });
 
 test("der leere Planer zeigt die Anlage im Kopf und den Kalender vor der Prüfungsliste", () => {
-  const markup = renderToStaticMarkup(<ExamPlanningScreen state={createCoreRepository().getState()} now="2026-10-18T08:00:00Z" onLoadPlanningData={async () => { throw new Error("Not used in static rendering"); }} onSavePlanning={async () => undefined} onSaveTasks={async () => undefined} onStartUnit={async () => undefined} />);
+  const markup = renderToStaticMarkup(<ExamPlanningScreen state={createCoreRepository().getState()} now="2026-10-18T08:00:00Z" onLoadPlanningData={async () => { throw new Error("Not used in static rendering"); }} onSetDeckCoreMode={() => undefined} onSavePlanning={async () => undefined} onSaveTasks={async () => undefined} onStartUnit={async () => undefined} />);
   assert.ok(markup.indexOf("Prüfung hinzufügen") < markup.indexOf('data-testid="exam-month-calendar"'));
   assert.ok(markup.indexOf('data-testid="exam-month-calendar"') < markup.indexOf('id="exam-list-title"'));
   assert.match(markup, /Oktober 2026/);
@@ -39,7 +39,7 @@ test("Prüfungen stehen als Plakate in ihrer Farbe, die zur Seite der Prüfung f
   const state = createCoreRepository().getState();
   const exam = { ...createExamPlan("2026-10-18", ["deck"]), id: "patho", name: "Patho", examDate: "2026-11-19", color: "#fde68a" };
   state.profile = withGlobalSchedulerPreferences(state.profile, { examPlanning: { version: 3, exams: [exam], capacity: createStudyTimeCapacity() } });
-  const html = renderToStaticMarkup(<ExamPlanningScreen state={state} now="2026-10-18T12:00:00Z" onLoadPlanningData={async () => { throw new Error("Not called in SSR"); }} onSavePlanning={async () => undefined} onSaveTasks={async () => undefined} onStartUnit={async () => undefined} />);
+  const html = renderToStaticMarkup(<ExamPlanningScreen state={state} now="2026-10-18T12:00:00Z" onLoadPlanningData={async () => { throw new Error("Not called in SSR"); }} onSetDeckCoreMode={() => undefined} onSavePlanning={async () => undefined} onSaveTasks={async () => undefined} onStartUnit={async () => undefined} />);
   assert.match(html, /<button type="button" class="dashboard-poster exam-poster" data-testid="exam-card-patho"[^>]*aria-label="Patho: Prüfung öffnen" style="--bg:#fde68a;--fg:#000000"/);
   assert.match(html, /<span class="exam-poster-date">19\. November 2026<\/span><\/span><span class="dashboard-poster-giant exam-poster-giant">32<\/span><span class="dashboard-poster-subtitle exam-poster-subtitle">Tage bis zur Prüfung<\/span>/);
   assert.match(html, /<button(?=[^>]*disabled)[^>]*>(?:(?!<\/button>).)*Weitere Prüfung planen<\/span><\/button>/);
@@ -143,7 +143,7 @@ test("Heute zeigt Checklisten mit Prüfungsfarbpunkt ohne Zeitplanstatus und ohn
 test("die geführte Planung zeigt nummerierte Schritte, einheitliche Optionskarten und ein aktives Weiter", () => {
   const state = createCoreRepository().getState();
   const deck = createCoreDeck({ id: "deck", name: "Anatomie" });
-  const html = renderToStaticMarkup(<ExamPlanEditor decks={[deck]} exams={[]} capacity={createStudyTimeCapacity()} initialPlan={null} preferences={getGlobalSchedulerPreferences(state.profile)} timeZone="Europe/Berlin" now="2026-10-18T12:00:00Z" onLoadPlanningData={() => new Promise(() => undefined)} onSave={async () => undefined} onCancel={() => undefined} saving={false} saveError="" />);
+  const html = renderToStaticMarkup(<ExamPlanEditor decks={[deck]} exams={[]} capacity={createStudyTimeCapacity()} initialPlan={null} preferences={getGlobalSchedulerPreferences(state.profile)} timeZone="Europe/Berlin" now="2026-10-18T12:00:00Z" onLoadPlanningData={() => new Promise(() => undefined)} onSetDeckCoreMode={() => undefined} onSave={async () => undefined} onCancel={() => undefined} saving={false} saveError="" />);
   assert.match(html, /<div class="core-steps"><ol aria-label="Schritte der Prüfungsplanung">/, "die Schritte nehmen die volle Breite wie Karten und Statistik");
   assert.doesNotMatch(html, /max-w-(2xl|5xl)/);
   assert.deepEqual([...html.matchAll(/class="core-steps-label">([^<]+)</g)].map((match) => match[1]), ["Prüfung", "Lernstoff", "Lernzeit", "Lernplan"]);
@@ -167,7 +167,7 @@ test("Bearbeiten lässt gültige Angaben ohne fertige Planung speichern", () => 
   const state = createCoreRepository().getState();
   const deck = createCoreDeck({ id: "deck", name: "Anatomie" });
   const exam = { ...createExamPlan("2026-10-18", [deck.id]), id: "anatomy", name: "Anatomie", examDate: "2026-11-19" };
-  const html = renderToStaticMarkup(<ExamPlanEditor embedded decks={[deck]} exams={[exam]} capacity={createStudyTimeCapacity()} initialPlan={exam} preferences={getGlobalSchedulerPreferences(state.profile)} timeZone="Europe/Berlin" now="2026-10-18T12:00:00Z" onLoadPlanningData={() => new Promise(() => undefined)} onSave={async () => undefined} onCancel={() => undefined} saving={false} saveError="" />);
+  const html = renderToStaticMarkup(<ExamPlanEditor embedded decks={[deck]} exams={[exam]} capacity={createStudyTimeCapacity()} initialPlan={exam} preferences={getGlobalSchedulerPreferences(state.profile)} timeZone="Europe/Berlin" now="2026-10-18T12:00:00Z" onLoadPlanningData={() => new Promise(() => undefined)} onSetDeckCoreMode={() => undefined} onSave={async () => undefined} onCancel={() => undefined} saving={false} saveError="" />);
   assert.match(html, /<legend class="mb-3 core-field-label">Ziel<\/legend>/);
   assert.match(html, /aria-label="Lernstart auswählen"/);
   assert.match(html, /aria-label="Tag"[^>]*>18<\/span><span aria-hidden="true" class="core-date-segment-literal">\.<\/span><span[^>]*aria-label="Monat"[^>]*>10<\/span>/);
@@ -177,6 +177,17 @@ test("Bearbeiten lässt gültige Angaben ohne fertige Planung speichern", () => 
   assert.match(html, /<button class="core-action-primary ">(?:(?!<\/button>).)*<span>Speichern<\/span><\/button>/);
 });
 
+
+test("der Plan nennt Stapel, die trotz einbezogener Varianten nur Originale zeigen", () => {
+  const state = createCoreRepository().getState();
+  const decks = (["on", "off"] as const).map((coreMode) => createCoreDeck({ id: coreMode, name: coreMode === "on" ? "Anatomie" : "Biologie", deckSettings: { coreMode }, cards: createBasicNote(coreMode, "Frage", "Antwort").cards }));
+  const render = (variants: boolean) => {
+    const exam = { ...createExamPlan("2026-10-18", ["on", "off"]), id: "exam", name: "Prüfung", examDate: "2026-11-19", variants };
+    return renderToStaticMarkup(<ExamPlanEditor embedded decks={decks} exams={[exam]} capacity={createStudyTimeCapacity()} initialPlan={exam} preferences={getGlobalSchedulerPreferences(state.profile)} timeZone="Europe/Berlin" now="2026-10-18T12:00:00Z" onLoadPlanningData={() => new Promise(() => undefined)} onSetDeckCoreMode={() => undefined} onSave={async () => undefined} onCancel={() => undefined} saving={false} saveError="" />);
+  };
+  assert.match(render(true), />1 von 2 Stapeln zeigt nur Originale<[\s\S]*>CoRe ist ausgeschaltet: Biologie<[\s\S]*>CoRe einschalten</);
+  assert.doesNotMatch(render(false), /CoRe einschalten/);
+});
 
 test("ausgeblendete Prüfungen behalten ihren Umschaltknopf und freie Wochenblöcke", () => {
   const today = "2026-10-20";

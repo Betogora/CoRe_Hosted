@@ -784,6 +784,18 @@ video {
     padding-inline: 0;
   }
 
+  .core-backdrop {
+    background: var(--core-backdrop);
+    backdrop-filter: blur(2px);
+  }
+
+  @media (min-width: 48rem) {
+    .core-backdrop[data-page-readable] {
+      background: var(--core-backdrop-clear);
+      backdrop-filter: none;
+    }
+  }
+
   .core-overlay {
     /* The border is part of the 8 px between the dialog edge and its close button. */
     --core-dialog-corner-inset: calc(var(--core-space-sm) - var(--core-border-width));
@@ -1085,11 +1097,13 @@ video {
     min-width: 0;
     align-items: center;
     gap: var(--core-space-sm) var(--core-space-xl);
-    padding-block: var(--core-space-lg);
+    min-height: 3.5rem;
+    padding-block: var(--core-space-md);
   }
 
   .core-settings-row[data-layout="inline"] {
     grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--core-space-sm);
   }
 
   .core-settings-row[data-layout="inline"] > .core-settings-row-control {
@@ -1137,6 +1151,7 @@ video {
   @media (min-width: 768px) {
     .core-settings-row {
       grid-template-columns: minmax(14rem, 1fr) auto;
+      padding-block: var(--core-space-sm);
     }
 
     .core-settings-row > .core-settings-row-control {
@@ -1224,6 +1239,11 @@ video {
   .core-menu-row:is(:hover, :focus-visible):not(:disabled) {
     background: var(--core-surface-muted);
     outline: none;
+  }
+
+  .core-menu-row:disabled {
+    color: var(--core-text-muted);
+    cursor: not-allowed;
   }
 
   .core-menu-row[data-tone="danger"],
@@ -1774,6 +1794,10 @@ video {
   margin-left: 1rem;
   margin-right: 1rem;
 }
+.mx-\[calc\(-1\*clamp\(1rem\2c 3vw\2c 2rem\)\)\] {
+  margin-left: calc(-1 * clamp(1rem, 3vw, 2rem));
+  margin-right: calc(-1 * clamp(1rem, 3vw, 2rem));
+}
 .mx-auto {
   margin-left: auto;
   margin-right: auto;
@@ -1895,11 +1919,11 @@ video {
 .mt-6 {
   margin-top: 1.5rem;
 }
-.mt-8 {
-  margin-top: 2rem;
-}
 .mt-\[0\.2em\] {
   margin-top: 0.2em;
+}
+.mt-\[calc\(\(1\.75rem-var\(--core-button-height\)\)\/2\)\] {
+  margin-top: calc((1.75rem - var(--core-button-height)) / 2);
 }
 .mt-px {
   margin-top: 1px;
@@ -2207,6 +2231,9 @@ video {
 .min-h-\[min\(36vh\2c 16rem\)\] {
   min-height: min(36vh, 16rem);
 }
+.min-h-\[var\(--core-menu-row-height\)\] {
+  min-height: var(--core-menu-row-height);
+}
 .min-h-button {
   min-height: var(--core-button-height);
 }
@@ -2283,8 +2310,11 @@ video {
 .w-\[min\(17rem\2c calc\(100vw-1\.5rem\)\)\] {
   width: min(17rem, calc(100vw - 1.5rem));
 }
-.w-\[min\(42rem\2c calc\(100dvw-2rem\)\)\] {
-  width: min(42rem, calc(100dvw - 2rem));
+.w-\[min\(18rem\2c calc\(100vw-1\.5rem\)\)\] {
+  width: min(18rem, calc(100vw - 1.5rem));
+}
+.w-\[min\(32rem\2c calc\(100dvw-2rem\)\)\] {
+  width: min(32rem, calc(100dvw - 2rem));
 }
 .w-auto {
   width: auto;
@@ -2671,9 +2701,6 @@ video {
 .justify-items-start {
   justify-items: start;
 }
-.justify-items-end {
-  justify-items: end;
-}
 .justify-items-center {
   justify-items: center;
 }
@@ -2925,9 +2952,6 @@ video {
 .bg-\[var\(--core-action-soft\)\] {
   background-color: var(--core-action-soft);
 }
-.bg-\[var\(--core-backdrop\)\] {
-  background-color: var(--core-backdrop);
-}
 .bg-core-accent-soft {
   background-color: var(--core-accent-surface);
 }
@@ -3046,6 +3070,10 @@ video {
   padding-left: 1.5rem;
   padding-right: 1.5rem;
 }
+.px-\[clamp\(1rem\2c 3vw\2c 2rem\)\] {
+  padding-left: clamp(1rem, 3vw, 2rem);
+  padding-right: clamp(1rem, 3vw, 2rem);
+}
 .py-0 {
   padding-top: 0px;
   padding-bottom: 0px;
@@ -3112,9 +3140,6 @@ video {
 }
 .pb-2 {
   padding-bottom: 0.5rem;
-}
-.pb-2\.5 {
-  padding-bottom: 0.625rem;
 }
 .pb-24 {
   padding-bottom: 6rem;
@@ -3190,9 +3215,6 @@ video {
 }
 .pr-14 {
   padding-right: 3.5rem;
-}
-.pr-4 {
-  padding-right: 1rem;
 }
 .pt-1 {
   padding-top: 0.25rem;
@@ -3455,6 +3477,9 @@ video {
 .\[-webkit-touch-callout\:none\] {
   -webkit-touch-callout: none;
 }
+.\[grid-area\:1\/1\] {
+  grid-area: 1/1;
+}
 .\[overflow-wrap\:anywhere\] {
   overflow-wrap: anywhere;
 }
@@ -3592,7 +3617,8 @@ video {
   --core-success-surface: #ecfdf3;
   --core-warning-surface: #fffaeb;
   --core-danger-surface: #fef3f2;
-  --core-backdrop: rgba(17, 24, 39, 0.32);
+  --core-backdrop: rgba(17, 24, 39, 0.72);
+  --core-backdrop-clear: rgba(17, 24, 39, 0.32);
   --core-shadow-raised: 0 16px 40px -12px rgba(16, 24, 40, 0.18), 0 0 0 1px rgba(16, 24, 40, 0.05);
   --core-action-soft: #eaf3f8;
   --core-selection-track: #e9eef1;
@@ -3683,7 +3709,8 @@ video {
   --core-success-surface: #122a1e;
   --core-warning-surface: #2f2511;
   --core-danger-surface: #3a1c1c;
-  --core-backdrop: rgba(0, 0, 0, 0.6);
+  --core-backdrop: rgba(0, 0, 0, 0.72);
+  --core-backdrop-clear: rgba(0, 0, 0, 0.6);
   --core-shadow-raised: 0 16px 40px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --core-action-soft: #182b3b;
   --core-selection-track: #0b1016;
@@ -4579,7 +4606,6 @@ button.core-steps-step:disabled {
   display: flex;
   align-items: stretch;
   justify-content: center;
-  background: var(--core-backdrop);
 }
 
 .core-dialog-frame {
@@ -4900,7 +4926,6 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   place-items: center;
   padding: var(--core-space-lg);
   pointer-events: none;
-  background: var(--core-backdrop);
 }
 
 .core-app-file-drop-panel {
@@ -4996,6 +5021,8 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
     animation-name: core-study-settings-dialog-in;
     animation-duration: 180ms;
   }
+
+  .core-study-ai-panel { animation-name: core-study-ai-panel-in; }
 }
 
 .card-html {
@@ -6309,23 +6336,29 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 .core-study-ai-entry {
   position: fixed;
-  right: 1rem;
-  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 4.5rem);
+  right: 0;
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 6.75rem);
   z-index: 30;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: calc(2.25rem + env(safe-area-inset-right));
+  height: auto;
+  padding: 1.125rem env(safe-area-inset-right) 1.125rem 0;
+  border: 0;
+  border-radius: var(--core-radius-panel) 0 0 var(--core-radius-panel);
+  box-shadow: var(--core-shadow-raised);
+  line-height: 1;
 }
 
-@media (min-width: 48rem) {
-  .core-study-ai-entry {
-    right: 2rem;
-    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 4rem);
-  }
-}
+.core-study-ai-entry[aria-expanded="true"] { visibility: hidden; }
+.core-study-ai-entry > svg { width: 1.125rem; height: 1.125rem; }
+.core-study-ai-entry > span { writing-mode: vertical-rl; transform: rotate(180deg); }
 
 .core-study-side-toggle[aria-pressed="true"] { background: var(--core-action-soft); }
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; background: var(--core-backdrop); }
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
@@ -6366,7 +6399,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
     width: calc(100dvw - var(--core-study-side-width, 0px) - 6rem);
   }
 
-  .core-study-mode[data-study-side] .core-study-ai-entry { right: calc(var(--core-study-side-width, 0px) + 2rem); }
+  .core-study-mode[data-study-side] .core-study-ai-entry { right: var(--core-study-side-width, 0px); }
 
   .core-study-side-grip, .core-study-side-head-title[aria-hidden] { display: none; }
   .core-study-side-head { padding: 2rem var(--core-space-xl) 0; border-bottom: 0; }
@@ -6507,6 +6540,11 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 @keyframes core-study-settings-sheet-in {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
+}
+
+@keyframes core-study-ai-panel-in {
+  from { opacity: 0; transform: translateX(2.5rem); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 @keyframes core-study-settings-dialog-in {
@@ -6806,8 +6844,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-quiz-result-detail { display: grid; gap: var(--core-space-md); min-width: 0; padding: var(--core-space-xs) 0 var(--core-space-xl) calc(1.5rem + 1.25rem + 2 * var(--core-space-md)); }
 .core-quiz-result-detail .core-mcq-option { animation: none; }
 @container core-quiz (max-width: 32rem) {
-  /* The help entry keeps its name for assistive technology and shows the mascot alone. */
-  .core-study-ai-inline { position: relative; gap: 0; padding-inline-end: var(--core-space-xs); }
+  /* The help entry keeps its name for assistive technology and shows the icon alone. */
+  .core-study-ai-inline { position: relative; gap: 0; }
   .core-study-ai-inline > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .core-quiz-actions > button { flex: 1 1 100%; }
   .core-quiz-result-tags { grid-row: 2; grid-column: 3; justify-content: flex-start; }
@@ -8507,11 +8545,6 @@ thead[data-stuck] > tr > th {
     padding-right: 0px;
   }
 
-  .max-sm\:px-2\.5 {
-    padding-left: 0.625rem;
-    padding-right: 0.625rem;
-  }
-
   .max-sm\:\[--core-dialog-corner-inset\:var\(--core-space-sm\)\] {
     --core-dialog-corner-inset: var(--core-space-sm);
   }
@@ -8580,13 +8613,6 @@ thead[data-stuck] > tr > th {
 
   .sm\:mr-0 {
     margin-right: 0px;
-  }
-
-  .sm\:line-clamp-1 {
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
   }
 
   .sm\:block {
@@ -8801,11 +8827,6 @@ thead[data-stuck] > tr > th {
   .sm\:px-4 {
     padding-left: 1rem;
     padding-right: 1rem;
-  }
-
-  .sm\:px-5 {
-    padding-left: 1.25rem;
-    padding-right: 1.25rem;
   }
 
   .sm\:px-6 {
@@ -10182,6 +10203,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Eignung, Bereitschaft und Wahl von Varianten im Review</td>
 </tr>
 <tr>
+<td><code>variantSupply.ts</code></td>
+<td>fällige Karten mit bereiter und mit fehlender Variante</td>
+</tr>
+<tr>
 <td><code>cardSearchQuery.ts</code>, <code>tagDirectory.ts</code></td>
 <td>Anki-Suchsprache: Parser, lokale Auswertung, Filterbearbeitung, Widersprüche; Tag-Verzeichnis (ADR-045)</td>
 </tr>
@@ -10191,7 +10216,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>hitStudySession.ts</code></td>
-<td><code>Treffer lernen</code> und Üben ohne Schreibpfad</td>
+<td><code>Treffer lernen</code>, <code>Nur Varianten</code> und Üben ohne Schreibpfad</td>
 </tr>
 <tr>
 <td><code>examPlanning.ts</code>, <code>examPlanSettings.ts</code>, <code>examDailyTasks.ts</code>, <code>examCalendarModel.ts</code></td>
@@ -11601,6 +11626,11 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 </tr>
 </thead>
 <tbody><tr>
+<td>2026-12-22</td>
+<td>Datenkorrektur</td>
+<td><code>20261222083451_variantenschwelle_sieben_tage</code> (Variantenschwelle 21 → 7 Tage) per <code>supabase db push --linked</code> nach dem Merge von PR #247 (<code>fbc235ae</code>) und erfolgreichem Production-Deployment; 342 aktive Stapel und 3 Kontovorgaben umgestellt, kein aktiver Stapel und kein Konto mehr auf 21, alle 342 Stapel mit neuer Sync-Marke. 39 gelöschte Stapel unverändert.</td>
+</tr>
+<tr>
 <td>2026-12-22</td>
 <td>Sicherung, Rückspielprobe</td>
 <td><code>npm run backup:production</code> las Datenbank (53.444 Zeilen, 53 Tabellen) und 3.649 Medien aus beiden Speichern (899 MB) in 6 Minuten auf den Rechner. Rückspielung in einen eigenen lokalen Stack in 2,5 Minuten: Konten und 18 Fachtabellen mit gleicher Zeilenzahl, alle Medien mit gleichem Inhalt, kein Medienverweis ohne Datei; Stack danach entfernt. Production nur gelesen.</td>

@@ -10,6 +10,7 @@ import { CoreDatePicker } from "../ui/CoreDatePicker.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
 import { commitNumberInput, CoreNumberField } from "../ui/CoreNumberField.tsx";
 import { ActionDialog, PageHeader } from "../ui/coreUi.tsx";
+import { InfoHint } from "../ui/InfoHint.tsx";
 import { CoreCheckbox, CoreRadio, CoreSwitch } from "../ui/formControls.tsx";
 import { DeckMultiSelect } from "../ui/selectUi.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
@@ -39,10 +40,11 @@ interface ExamPlanEditorProps {
   decks: Deck[]; deckSummaries?: ReadonlyMap<string, DeckLibrarySummary>; exams: ExamPlan[]; capacity: StudyTimeCapacity;
   initialPlan: ExamPlan | null; preferences: GlobalSchedulerPreferences; timeZone: string; now: string;
   onLoadPlanningData: ExamPlanningScreenProps["onLoadPlanningData"];
+  onSetDeckCoreMode: ExamPlanningScreenProps["onSetDeckCoreMode"];
   onSave: (plan: ExamPlan, capacity: StudyTimeCapacity) => Promise<void>; onCancel: () => void; saving: boolean; saveError: string;
 }
 
-export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSummaries, exams, capacity: savedCapacity, initialPlan, preferences, timeZone, now, onLoadPlanningData, onSave, onCancel, saving, saveError }: ExamPlanEditorProps) {
+export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSummaries, exams, capacity: savedCapacity, initialPlan, preferences, timeZone, now, onLoadPlanningData, onSetDeckCoreMode, onSave, onCancel, saving, saveError }: ExamPlanEditorProps) {
   const today = getLearningDayKey(now, { timeZone }) ?? now.slice(0, 10);
   const [originalPlan] = React.useState(() => {
     const original = initialPlan ?? createExamPlan(today);
@@ -68,6 +70,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
   function cancel() { if (dirty) setDiscarding(true); else onCancel(); }
   const heading = React.useRef<HTMLHeadingElement>(null);
   const inspector = React.useRef<HTMLFieldSetElement>(null);
+  const variantsSwitch = React.useRef<HTMLDivElement>(null);
   const previewCalendar = React.useRef<HTMLDivElement>(null);
   const previewActions = React.useRef<HTMLDivElement>(null);
   const rows = React.useMemo(() => createDeckLibraryModel(decks, { now, timeZone, dayStartHour: preferences.dayStartHour, learnAheadMinutes: preferences.learnAheadMinutes, deckSummaries }).rows, [deckSummaries, decks, now, preferences.dayStartHour, preferences.learnAheadMinutes, timeZone]);
@@ -83,6 +86,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
   const summary = current ? forecast?.exams.find((exam) => exam.examId === plan.id) ?? null : null;
   const time = plan.studyTime;
   const topicOrder = getExamTopicOrder(decks, plan).filter((id) => (rows.find((row) => row.id === id)?.directInventory.totalCards ?? 0) > 0);
+  const coreOffDecks = topicOrder.flatMap((id) => decks.filter((deck) => deck.id === id && deck.deckSettings.coreMode === "off"));
   const selectedCards = rows.filter((row) => selected.has(row.id)).reduce((sum, row) => sum + row.directInventory.totalCards, 0);
   function patch(fields: Partial<ExamPlan>) { setPlan((value) => ({ ...value, ...fields })); }
   function save() {
@@ -186,10 +190,22 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
           patch({ studyTime: { ...time, weekdays: time.weekdays.map((selected, i) => i === index ? minutes > 0 : selected), weeklyMinutes: time.weeklyMinutes!.map((value, i) => i === index ? minutes : time.weekdays[i] ? value : 0) } });
         }} /></label>)}</div> : null}
       </div>
+      <p className={HINT}>Konkrete Lernzeiten kannst du später im Kalender der Planerübersicht festlegen.</p>
     </div>
-    <CoreSwitch label="Vor neuen Themen Zusammenfassung lesen" checked={plan.readSummaryBeforeTopics ?? false} onCheckedChange={(readSummaryBeforeTopics) => patch({ readSummaryBeforeTopics })} />
-    <p className={HINT}>Konkrete Lernzeiten kannst du später im Kalender der Planerübersicht festlegen.</p>
-    <CoreSwitch label="Varianten einbeziehen" checked={plan.variants} onCheckedChange={(variants) => patch({ variants })} />
+    <div className="grid min-w-0 gap-3">
+      <CoreSwitch label="Vor neuen Themen Zusammenfassung lesen" checked={plan.readSummaryBeforeTopics ?? false} onCheckedChange={(readSummaryBeforeTopics) => patch({ readSummaryBeforeTopics })} />
+      <div ref={variantsSwitch} className="flex min-w-0 items-center gap-1">
+        <CoreSwitch label="Varianten einbeziehen" checked={plan.variants} onCheckedChange={(variants) => patch({ variants })} />
+        <InfoHint label="Varianten einbeziehen">Gilt, wenn du „Heutige Einheit lernen“ startest, und für die Prognose dieses Plans. Ausgeschaltet kommen dort nur Originale. Deine normalen Lernrunden bleiben unverändert.</InfoHint>
+      </div>
+      {plan.variants && coreOffDecks.length ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-panel bg-core-subtle p-4" data-testid="exam-core-off">
+        <div className="grid min-w-0 gap-0.5">
+          <p className="core-body font-semibold text-core-text">{topicOrder.length === 1 ? "Dieser Stapel zeigt nur Originale" : `${coreOffDecks.length} von ${topicOrder.length} Stapeln ${coreOffDecks.length === 1 ? "zeigt" : "zeigen"} nur Originale`}</p>
+          <p className="break-words core-body text-core-secondary">{`CoRe ist ausgeschaltet: ${coreOffDecks.slice(0, 3).map((deck) => deck.name).join(", ")}${coreOffDecks.length > 3 ? ` und ${coreOffDecks.length - 3} weitere` : ""}`}</p>
+        </div>
+        <ActionButton variant="secondary" onClick={() => { coreOffDecks.forEach((deck) => onSetDeckCoreMode(deck.id, "on")); variantsSwitch.current?.querySelector("input")?.focus(); }}>CoRe einschalten</ActionButton>
+      </div> : null}
+    </div>
   </>; }
   function renderContext() {
     const weeklyMinutes = time.weekdays.reduce((sum, on, index) => sum + (on ? time.weeklyMinutes?.[index] ?? time.dailyMinutes : 0), 0);

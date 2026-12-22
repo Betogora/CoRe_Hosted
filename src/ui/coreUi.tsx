@@ -78,7 +78,7 @@ export function ActionDialog({
   const compact = description == null;
   const dialog = (
     <div
-      className={`fixed inset-0 z-[80] grid place-items-center bg-[var(--core-backdrop)] ${compact ? "p-2 sm:p-4" : "p-4"}`}
+      className={`fixed inset-0 z-[80] grid place-items-center core-backdrop ${compact ? "p-2 sm:p-4" : "p-4"}`}
       role="presentation"
       data-testid="action-dialog-backdrop"
       onPointerDown={(event) => {
@@ -341,7 +341,7 @@ function StateRail<T>({ label, options, value, railValue, className = "", onValu
 }
 
 export function CoreModeControl({ value, onChange }: { value: CoreMode; onChange: (value: CoreMode) => void }) {
-  return <CoreSwitch aria-label="Automatische Umformulierungen" checked={value === "on"} onCheckedChange={(on) => onChange(on ? "on" : "off")} />;
+  return <CoreSwitch aria-label="CoRe" checked={value === "on"} onCheckedChange={(on) => onChange(on ? "on" : "off")} />;
 }
 
 export function CardMarkButton({ marked, onMarkedChange, disabled = false, className = "" }: {

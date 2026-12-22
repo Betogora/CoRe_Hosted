@@ -1,6 +1,6 @@
 import type { Deck, DeckAppearance, DeckSettings, EasyDays, GlobalSchedulerPreferences, LearningProfileSource, Profile, SyncIntervalMinutes } from "./coreTypes.ts";
 import { normalizeDeckAppearance } from "./coreModel.ts";
-import { normalizeLearnAheadMinutes, normalizeLearningProfileSource, normalizeLeechThreshold, normalizeLearningSettings, type LearningSettingsInput } from "./deckSettings.ts";
+import { DEFAULT_VARIANT_THRESHOLD_DAYS, normalizeLearnAheadMinutes, normalizeLearningProfileSource, normalizeLeechThreshold, normalizeLearningSettings, type LearningSettingsInput } from "./deckSettings.ts";
 import { normalizeEasyDays } from "./easyDays.ts";
 import { normalizeDayStartHour } from "./learningDay.ts";
 import { normalizeFlagNames } from "./uiPreferences.ts";
@@ -63,7 +63,7 @@ export function createDeckLearningSettingsDraft(
   return {
     ...normalizeLearningSettings(settings),
     coreMode: settings.coreMode === "off" ? "off" : "on",
-    variantThresholdDays: Number.isFinite(Number(settings.variantThresholdDays)) ? Number(settings.variantThresholdDays) : 21,
+    variantThresholdDays: Number.isFinite(Number(settings.variantThresholdDays)) ? Number(settings.variantThresholdDays) : DEFAULT_VARIANT_THRESHOLD_DAYS,
     maxActiveVariantsPerCard: Number.isFinite(Number(settings.maxActiveVariantsPerCard)) ? Number(settings.maxActiveVariantsPerCard) : 2,
     learningProfileSource: normalizeLearningProfileSource(settings.learningProfileSource),
   };

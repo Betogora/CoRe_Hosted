@@ -31,7 +31,6 @@ export {
   resetCardStudy,
   restoreCardStudy,
   setCardLeech,
-  VARIANT_FAILURE_LIMIT,
   /** @internal */ setCardSuspended,
 } from "./coreModel/cards.ts";
 export {

@@ -784,6 +784,18 @@ video {
     padding-inline: 0;
   }
 
+  .core-backdrop {
+    background: var(--core-backdrop);
+    backdrop-filter: blur(2px);
+  }
+
+  @media (min-width: 48rem) {
+    .core-backdrop[data-page-readable] {
+      background: var(--core-backdrop-clear);
+      backdrop-filter: none;
+    }
+  }
+
   .core-overlay {
     /* The border is part of the 8 px between the dialog edge and its close button. */
     --core-dialog-corner-inset: calc(var(--core-space-sm) - var(--core-border-width));
@@ -1085,11 +1097,13 @@ video {
     min-width: 0;
     align-items: center;
     gap: var(--core-space-sm) var(--core-space-xl);
-    padding-block: var(--core-space-lg);
+    min-height: 3.5rem;
+    padding-block: var(--core-space-md);
   }
 
   .core-settings-row[data-layout="inline"] {
     grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--core-space-sm);
   }
 
   .core-settings-row[data-layout="inline"] > .core-settings-row-control {
@@ -1137,6 +1151,7 @@ video {
   @media (min-width: 768px) {
     .core-settings-row {
       grid-template-columns: minmax(14rem, 1fr) auto;
+      padding-block: var(--core-space-sm);
     }
 
     .core-settings-row > .core-settings-row-control {
@@ -1224,6 +1239,11 @@ video {
   .core-menu-row:is(:hover, :focus-visible):not(:disabled) {
     background: var(--core-surface-muted);
     outline: none;
+  }
+
+  .core-menu-row:disabled {
+    color: var(--core-text-muted);
+    cursor: not-allowed;
   }
 
   .core-menu-row[data-tone="danger"],
@@ -1774,6 +1794,10 @@ video {
   margin-left: 1rem;
   margin-right: 1rem;
 }
+.mx-\[calc\(-1\*clamp\(1rem\2c 3vw\2c 2rem\)\)\] {
+  margin-left: calc(-1 * clamp(1rem, 3vw, 2rem));
+  margin-right: calc(-1 * clamp(1rem, 3vw, 2rem));
+}
 .mx-auto {
   margin-left: auto;
   margin-right: auto;
@@ -1895,11 +1919,11 @@ video {
 .mt-6 {
   margin-top: 1.5rem;
 }
-.mt-8 {
-  margin-top: 2rem;
-}
 .mt-\[0\.2em\] {
   margin-top: 0.2em;
+}
+.mt-\[calc\(\(1\.75rem-var\(--core-button-height\)\)\/2\)\] {
+  margin-top: calc((1.75rem - var(--core-button-height)) / 2);
 }
 .mt-px {
   margin-top: 1px;
@@ -2207,6 +2231,9 @@ video {
 .min-h-\[min\(36vh\2c 16rem\)\] {
   min-height: min(36vh, 16rem);
 }
+.min-h-\[var\(--core-menu-row-height\)\] {
+  min-height: var(--core-menu-row-height);
+}
 .min-h-button {
   min-height: var(--core-button-height);
 }
@@ -2283,8 +2310,11 @@ video {
 .w-\[min\(17rem\2c calc\(100vw-1\.5rem\)\)\] {
   width: min(17rem, calc(100vw - 1.5rem));
 }
-.w-\[min\(42rem\2c calc\(100dvw-2rem\)\)\] {
-  width: min(42rem, calc(100dvw - 2rem));
+.w-\[min\(18rem\2c calc\(100vw-1\.5rem\)\)\] {
+  width: min(18rem, calc(100vw - 1.5rem));
+}
+.w-\[min\(32rem\2c calc\(100dvw-2rem\)\)\] {
+  width: min(32rem, calc(100dvw - 2rem));
 }
 .w-auto {
   width: auto;
@@ -2671,9 +2701,6 @@ video {
 .justify-items-start {
   justify-items: start;
 }
-.justify-items-end {
-  justify-items: end;
-}
 .justify-items-center {
   justify-items: center;
 }
@@ -2925,9 +2952,6 @@ video {
 .bg-\[var\(--core-action-soft\)\] {
   background-color: var(--core-action-soft);
 }
-.bg-\[var\(--core-backdrop\)\] {
-  background-color: var(--core-backdrop);
-}
 .bg-core-accent-soft {
   background-color: var(--core-accent-surface);
 }
@@ -3046,6 +3070,10 @@ video {
   padding-left: 1.5rem;
   padding-right: 1.5rem;
 }
+.px-\[clamp\(1rem\2c 3vw\2c 2rem\)\] {
+  padding-left: clamp(1rem, 3vw, 2rem);
+  padding-right: clamp(1rem, 3vw, 2rem);
+}
 .py-0 {
   padding-top: 0px;
   padding-bottom: 0px;
@@ -3112,9 +3140,6 @@ video {
 }
 .pb-2 {
   padding-bottom: 0.5rem;
-}
-.pb-2\.5 {
-  padding-bottom: 0.625rem;
 }
 .pb-24 {
   padding-bottom: 6rem;
@@ -3190,9 +3215,6 @@ video {
 }
 .pr-14 {
   padding-right: 3.5rem;
-}
-.pr-4 {
-  padding-right: 1rem;
 }
 .pt-1 {
   padding-top: 0.25rem;
@@ -3455,6 +3477,9 @@ video {
 .\[-webkit-touch-callout\:none\] {
   -webkit-touch-callout: none;
 }
+.\[grid-area\:1\/1\] {
+  grid-area: 1/1;
+}
 .\[overflow-wrap\:anywhere\] {
   overflow-wrap: anywhere;
 }
@@ -3592,7 +3617,8 @@ video {
   --core-success-surface: #ecfdf3;
   --core-warning-surface: #fffaeb;
   --core-danger-surface: #fef3f2;
-  --core-backdrop: rgba(17, 24, 39, 0.32);
+  --core-backdrop: rgba(17, 24, 39, 0.72);
+  --core-backdrop-clear: rgba(17, 24, 39, 0.32);
   --core-shadow-raised: 0 16px 40px -12px rgba(16, 24, 40, 0.18), 0 0 0 1px rgba(16, 24, 40, 0.05);
   --core-action-soft: #eaf3f8;
   --core-selection-track: #e9eef1;
@@ -3683,7 +3709,8 @@ video {
   --core-success-surface: #122a1e;
   --core-warning-surface: #2f2511;
   --core-danger-surface: #3a1c1c;
-  --core-backdrop: rgba(0, 0, 0, 0.6);
+  --core-backdrop: rgba(0, 0, 0, 0.72);
+  --core-backdrop-clear: rgba(0, 0, 0, 0.6);
   --core-shadow-raised: 0 16px 40px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --core-action-soft: #182b3b;
   --core-selection-track: #0b1016;
@@ -4579,7 +4606,6 @@ button.core-steps-step:disabled {
   display: flex;
   align-items: stretch;
   justify-content: center;
-  background: var(--core-backdrop);
 }
 
 .core-dialog-frame {
@@ -4900,7 +4926,6 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
   place-items: center;
   padding: var(--core-space-lg);
   pointer-events: none;
-  background: var(--core-backdrop);
 }
 
 .core-app-file-drop-panel {
@@ -4996,6 +5021,8 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
     animation-name: core-study-settings-dialog-in;
     animation-duration: 180ms;
   }
+
+  .core-study-ai-panel { animation-name: core-study-ai-panel-in; }
 }
 
 .card-html {
@@ -6309,23 +6336,29 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 .core-study-ai-entry {
   position: fixed;
-  right: 1rem;
-  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 4.5rem);
+  right: 0;
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 6.75rem);
   z-index: 30;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: calc(2.25rem + env(safe-area-inset-right));
+  height: auto;
+  padding: 1.125rem env(safe-area-inset-right) 1.125rem 0;
+  border: 0;
+  border-radius: var(--core-radius-panel) 0 0 var(--core-radius-panel);
+  box-shadow: var(--core-shadow-raised);
+  line-height: 1;
 }
 
-@media (min-width: 48rem) {
-  .core-study-ai-entry {
-    right: 2rem;
-    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 4rem);
-  }
-}
+.core-study-ai-entry[aria-expanded="true"] { visibility: hidden; }
+.core-study-ai-entry > svg { width: 1.125rem; height: 1.125rem; }
+.core-study-ai-entry > span { writing-mode: vertical-rl; transform: rotate(180deg); }
 
 .core-study-side-toggle[aria-pressed="true"] { background: var(--core-action-soft); }
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; background: var(--core-backdrop); }
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
@@ -6366,7 +6399,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
     width: calc(100dvw - var(--core-study-side-width, 0px) - 6rem);
   }
 
-  .core-study-mode[data-study-side] .core-study-ai-entry { right: calc(var(--core-study-side-width, 0px) + 2rem); }
+  .core-study-mode[data-study-side] .core-study-ai-entry { right: var(--core-study-side-width, 0px); }
 
   .core-study-side-grip, .core-study-side-head-title[aria-hidden] { display: none; }
   .core-study-side-head { padding: 2rem var(--core-space-xl) 0; border-bottom: 0; }
@@ -6507,6 +6540,11 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 @keyframes core-study-settings-sheet-in {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
+}
+
+@keyframes core-study-ai-panel-in {
+  from { opacity: 0; transform: translateX(2.5rem); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 @keyframes core-study-settings-dialog-in {
@@ -6806,8 +6844,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-quiz-result-detail { display: grid; gap: var(--core-space-md); min-width: 0; padding: var(--core-space-xs) 0 var(--core-space-xl) calc(1.5rem + 1.25rem + 2 * var(--core-space-md)); }
 .core-quiz-result-detail .core-mcq-option { animation: none; }
 @container core-quiz (max-width: 32rem) {
-  /* The help entry keeps its name for assistive technology and shows the mascot alone. */
-  .core-study-ai-inline { position: relative; gap: 0; padding-inline-end: var(--core-space-xs); }
+  /* The help entry keeps its name for assistive technology and shows the icon alone. */
+  .core-study-ai-inline { position: relative; gap: 0; }
   .core-study-ai-inline > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .core-quiz-actions > button { flex: 1 1 100%; }
   .core-quiz-result-tags { grid-row: 2; grid-column: 3; justify-content: flex-start; }
@@ -8507,11 +8545,6 @@ thead[data-stuck] > tr > th {
     padding-right: 0px;
   }
 
-  .max-sm\:px-2\.5 {
-    padding-left: 0.625rem;
-    padding-right: 0.625rem;
-  }
-
   .max-sm\:\[--core-dialog-corner-inset\:var\(--core-space-sm\)\] {
     --core-dialog-corner-inset: var(--core-space-sm);
   }
@@ -8580,13 +8613,6 @@ thead[data-stuck] > tr > th {
 
   .sm\:mr-0 {
     margin-right: 0px;
-  }
-
-  .sm\:line-clamp-1 {
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
   }
 
   .sm\:block {
@@ -8801,11 +8827,6 @@ thead[data-stuck] > tr > th {
   .sm\:px-4 {
     padding-left: 1rem;
     padding-right: 1rem;
-  }
-
-  .sm\:px-5 {
-    padding-left: 1.25rem;
-    padding-right: 1.25rem;
   }
 
   .sm\:px-6 {
@@ -9900,6 +9921,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <ul>
 <li>Wann Varianten erscheinen, regelt <a href="#specs--freigabe-der-varianten">Freigabe der Varianten</a>; Beispiele zeigt <a href="#specs--lernverlauf-einer-karte">Lernverlauf einer Karte</a>.</li>
 <li>Darstellung und Verwaltung folgen <a href="#specs--varianten-im-review">Varianten im Review</a>, <a href="#specs--varianten-verwalten">Varianten verwalten</a> und <a href="#specs--core-modus">CoRe-Modus</a>.</li>
+<li><code>Nur Varianten</code> startet eine Sitzung aus den fälligen Karten mit bereiter Variante.</li>
 <li>Das Erzeugen folgt <a href="#specs--kartenvarianten-erzeugen">Kartenvarianten erzeugen</a>.</li>
 </ul>
 <h3 id="specs--prüfung-planen-und-vorbereiten" class="core-heading-3" tabindex="-1">Prüfung planen und vorbereiten <a class="docs-anchor" href="#specs--prüfung-planen-und-vorbereiten" aria-label="Link zu Prüfung planen und vorbereiten">#</a></h3>
@@ -9984,6 +10006,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.</li>
 <li>Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.</li>
 <li>Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.</li>
+<li>Sind importierte Karten schon fällig und reif für eine <a href="#specs--varianten-im-review">Variante</a>, nennt der Abschluss ihre Zahl und bietet an, die Varianten vorzubereiten. Das ist freiwillig; ohne solche Karten entfällt der Hinweis.</li>
 <li>Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.</li>
 <li><strong>Bewusst nicht:</strong> Serverimport, Upload-Fallback.</li>
 </ul>
@@ -10027,7 +10050,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h2 id="specs--5-lernen" class="core-heading-2" tabindex="-1">5. Lernen <a class="docs-anchor" href="#specs--5-lernen" aria-label="Link zu 5. Lernen">#</a></h2>
 <p>Die Lernlogik bestimmt Termine, Tagesmenge und den Wechsel zwischen Karte und Varianten. Sie ist eine reine Funktion aus Stapeleinstellungen, Lernstand und Bewertungsverlauf.</p>
 <h3 id="specs--lernphasen-und-bewertungen" class="core-heading-3" tabindex="-1">Lernphasen und Bewertungen <a class="docs-anchor" href="#specs--lernphasen-und-bewertungen" aria-label="Link zu Lernphasen und Bewertungen">#</a></h3>
-<figure class="docs-diagram"><figcaption>Phasen einer Karte</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Normaler Weg</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Neu</strong><span>noch nie beantwortet</span></li><li class="docs-diagram-link">erste Antwort</li><li class="docs-diagram-box"><strong>Lernen</strong><span>Lernschritte nach 1 und 10 Minuten</span></li><li class="docs-diagram-link">letzter Schritt „Gut“ oder jederzeit „Leicht“</li><li class="docs-diagram-box"><strong>Wiederholung, jung</strong><span>Abstände in Tagen nach dem Gedächtnismodell</span></li><li class="docs-diagram-link">Haltbarkeit ab 21 Tagen</li><li class="docs-diagram-box" data-tone="success"><strong>Wiederholung, reif</strong><span>ab der Stapelschwelle können Varianten erscheinen</span></li></ol></div><p class="docs-diagram-down">„Nochmal“ in der Wiederholung zählt als Fehler</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Nach einem Fehler</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="danger"><strong>Wiederlernen</strong><span>Schritt nach 10 Minuten, die Haltbarkeit bricht ein</span></li><li class="docs-diagram-link">„Gut“ oder „Leicht“</li><li class="docs-diagram-box"><strong>Wiederholung, jung</strong><span>zunächst kurze Abstände, bis die Haltbarkeit wieder wächst</span></li></ol></div></figure>
+<figure class="docs-diagram"><figcaption>Phasen einer Karte</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Normaler Weg</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Neu</strong><span>noch nie beantwortet</span></li><li class="docs-diagram-link">erste Antwort</li><li class="docs-diagram-box"><strong>Lernen</strong><span>Lernschritte nach 1 und 10 Minuten</span></li><li class="docs-diagram-link">letzter Schritt „Gut“ oder jederzeit „Leicht“</li><li class="docs-diagram-box"><strong>Wiederholung, jung</strong><span>Abstände in Tagen nach dem Gedächtnismodell; ab der Stapelschwelle können Varianten erscheinen</span></li><li class="docs-diagram-link">Haltbarkeit ab 21 Tagen</li><li class="docs-diagram-box" data-tone="success"><strong>Wiederholung, reif</strong><span>die Erinnerung hält mindestens drei Wochen</span></li></ol></div><p class="docs-diagram-down">„Nochmal“ in der Wiederholung zählt als Fehler</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Nach einem Fehler</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="danger"><strong>Wiederlernen</strong><span>Schritt nach 10 Minuten, die Haltbarkeit bricht ein</span></li><li class="docs-diagram-link">„Gut“ oder „Leicht“</li><li class="docs-diagram-box"><strong>Wiederholung, jung</strong><span>zunächst kurze Abstände, bis die Haltbarkeit wieder wächst</span></li></ol></div></figure>
 <ul>
 <li>Es gibt vier Bewertungen: <code>Nochmal</code>, <code>Schwer</code>, <code>Gut</code>, <code>Leicht</code>. Geplant wird mit FSRS-7 und den offiziellen Standardparametern (<a href="reference.html#decisions--adr-044--fsrs-7-scheduler-und-reife-aus-der-haltbarkeit">ADR-044</a>); keine persönliche Optimierung.</li>
 <li>Standard sind 93 % Zielerinnerung, Lernschritte nach 1 und 10 Minuten und ein Wiederlernschritt nach 10 Minuten; jeder Stapel kann abweichen.</li>
@@ -10039,7 +10062,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h3 id="specs--lernverlauf-einer-karte" class="core-heading-3" tabindex="-1">Lernverlauf einer Karte <a class="docs-anchor" href="#specs--lernverlauf-einer-karte" aria-label="Link zu Lernverlauf einer Karte">#</a></h3>
 <p>Die Leseseite zeigt typische Bewertungsketten, die Wirkung jeder Bewertung, den Einfluss der Zielerinnerung und die erste Variante je Stapelschwelle, berechnet mit dem echten Scheduler unter festen Annahmen (Antwort zum Termin, Standardlernschritte, eine aktive Variante); keine Zusage für einzelne Karten.</p>
-<h4 id="specs--lernverlauf-bewertungen" class="core-control-label" tabindex="-1">Was jede Bewertung bewirkt</h4><p>Bei Zielerinnerung 93 % und den Standardlernschritten 1 und 10 Minuten; „In der Wiederholung“ ist die Karte nach dreimal „Gut“.</p><table><thead><tr><th>Lage der Karte</th><th>Nochmal</th><th>Schwer</th><th>Gut</th><th>Leicht</th></tr></thead><tbody><tr><th scope="row">Neue Karte</th><td>Lernschritt in 1 Min.<br><span class="core-caption">Haltbarkeit 0 Tage · Lernen</span></td><td>Lernschritt in 6 Min.<br><span class="core-caption">Haltbarkeit 0,6 Tage · Lernen</span></td><td>Lernschritt in 10 Min.<br><span class="core-caption">Haltbarkeit 4,8 Tage · Lernen</span></td><td>Wiederholung in 26 Tage<br><span class="core-caption">Haltbarkeit 53,9 Tage · Reif</span></td></tr><tr><th scope="row">Im zweiten Lernschritt</th><td>Lernschritt in 1 Min.<br><span class="core-caption">Haltbarkeit 0 Tage · Lernen</span></td><td>Lernschritt in 6 Min.<br><span class="core-caption">Haltbarkeit 3,3 Tage · Lernen</span></td><td>Wiederholung in 4,3 Tage<br><span class="core-caption">Haltbarkeit 10,1 Tage · Jung</span></td><td>Wiederholung in 10,2 Tage<br><span class="core-caption">Haltbarkeit 22,1 Tage · Reif</span></td></tr><tr><th scope="row">In der Wiederholung</th><td>Wiederlernen in 10 Min.<br><span class="core-caption">Haltbarkeit 0,1 Tage · Lernen</span></td><td>Wiederholung in 16,1 Tage<br><span class="core-caption">Haltbarkeit 32,5 Tage · Reif</span></td><td>Wiederholung in 43,9 Tage<br><span class="core-caption">Haltbarkeit 86 Tage · Reif</span></td><td>Wiederholung in 83,6 Tage<br><span class="core-caption">Haltbarkeit 161,5 Tage · Reif</span></td></tr><tr><th scope="row">Im Wiederlernen</th><td>Wiederlernen in 10 Min.<br><span class="core-caption">Haltbarkeit 0 Tage · Lernen</span></td><td>Wiederlernen in 15 Min.<br><span class="core-caption">Haltbarkeit 0,3 Tage · Lernen</span></td><td>Wiederholung in 1 Tag<br><span class="core-caption">Haltbarkeit 0,5 Tage · Jung</span></td><td>Wiederholung in 2 Tage<br><span class="core-caption">Haltbarkeit 0,7 Tage · Jung</span></td></tr></tbody></table><p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p><h4 id="specs--lernverlauf-zeitleisten" class="core-control-label" tabindex="-1">Beispielketten als Zeitleiste (93 %)</h4><p>Jeder Punkt ist ein Kontakt: Tag, Bewertung und Phase davor, dann der Abstand bis zum nächsten Kontakt. Markiert sind der Kontakt, nach dem die Karte reif ist, und jeder Kontakt, der bei der Standardschwelle von 21 Tagen und 3 aktiven Varianten eine Variante abfragt.</p><ul class="docs-chain-legend"><li data-phase="new">Neu</li><li data-phase="learning">Lernschritt</li><li data-phase="review">Wiederholung</li><li data-phase="relearning">Wiederlernen</li></ul><h4 class="catalog-label">Immer Gut</h4><ol class="docs-chain" aria-label="Zeitleiste Immer Gut"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 4,3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 4,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 15,8 Tage</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 20,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 43,9 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 64</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 111,8 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 175,9</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 272,7 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 3</span></li></ol><h4 class="catalog-label">Leicht, dann Gut</h4><ol class="docs-chain" aria-label="Zeitleiste Leicht, dann Gut"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Leicht</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 26 Tage</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 26</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 91,4 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 117,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 270 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 387,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 756,7 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 3</span></li></ol><h4 class="catalog-label">Mit Schwer dazwischen</h4><ol class="docs-chain" aria-label="Zeitleiste Mit Schwer dazwischen"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 4,3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 4,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 15,8 Tage</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 20,1</span><strong>Schwer</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 16,1 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 36,2</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 33,9 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 70,1</span><strong>Schwer</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 36,8 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 106,9</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 62,7 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 169,6</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 106,2 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 3</span></li></ol><h4 class="catalog-label">Gut mit einem Fehler</h4><ol class="docs-chain" aria-label="Zeitleiste Gut mit einem Fehler"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 4,3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 4,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 15,8 Tage</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 20,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 43,9 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 64</span><strong>Nochmal</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 10 Min.</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="relearning"><span class="core-caption">Tag 64,1</span><strong>Gut</strong><span class="core-caption">Wiederlernen</span><span class="docs-chain-gap">→ 1 Tag</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 65,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 67,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 70,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 5,3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 75,4</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 8,9 Tage</span></li></ol><h4 class="catalog-label">Nochmal am Anfang</h4><ol class="docs-chain" aria-label="Zeitleiste Nochmal am Anfang"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Nochmal</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 1 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 1 Tag</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2,7 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 5,7</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 6,5 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 12,2</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 14,8 Tage</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 27</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 31,9 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span></li></ol><h4 class="catalog-label">Wackeliger Start</h4><ol class="docs-chain" aria-label="Zeitleiste Wackeliger Start"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Nochmal</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 1 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Nochmal</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 1 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 1 Tag</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 5</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 7</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2,1 Tage</span></li></ol><p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p><h4 id="specs--lernverlauf-zielerinnerung" class="core-control-label" tabindex="-1">Einfluss der Zielerinnerung</h4><p>Kette „Immer Gut“: Die Haltbarkeit folgt dem Gedächtnis, nicht der Zielerinnerung; eine höhere Zielerinnerung verkürzt nur die Abstände und verschiebt damit die Tage.</p><table><thead><tr><th>Zielerinnerung</th><th>Kontakte am Tag</th><th>Reif ab Tag</th></tr></thead><tbody><tr><th scope="row">90 %</th><td>0 · 0 · 10,1 · 52,7 · 195,8 · 640,2</td><td>10,1</td></tr><tr><th scope="row">93 %</th><td>0 · 0 · 4,3 · 20,1 · 64 · 175,9</td><td>4,3</td></tr><tr><th scope="row">95 %</th><td>0 · 0 · 1,7 · 8,1 · 23,8 · 58,7</td><td>1,7</td></tr></tbody></table><p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p><h4 id="specs--lernverlauf-varianten" class="core-control-label" tabindex="-1">Wann Varianten erscheinen (93 %)</h4><p>Welche Variante welcher Kontakt abfragt, je Stapelschwelle und mit 3 aktiven Varianten. Nach der Freigabe kommen nur noch Varianten: „Gut“ und „Leicht“ führen zur nächsten, „Schwer“ wiederholt sie, „Nochmal“ geht eine zurück. Bis die Freigabe wieder offen ist, kommt die Karte selbst; nach der letzten Variante die am längsten nicht gesehene.</p><table><thead><tr><th>Kette</th><th>Schwelle 7 Tage</th><th>Schwelle 21 Tage</th><th>Schwelle 60 Tage</th></tr></thead><tbody><tr><th scope="row">Immer Gut</th><td>V1 · Tag 4,3<br>V2 · Tag 20,1<br>V3 · Tag 64<br>V1 · Tag 175,9</td><td>V1 · Tag 20,1<br>V2 · Tag 64<br>V3 · Tag 175,9</td><td>V1 · Tag 64<br>V2 · Tag 175,9</td></tr><tr><th scope="row">Leicht, dann Gut</th><td>V1 · Tag 26<br>V2 · Tag 117,3<br>V3 · Tag 387,3</td><td>V1 · Tag 26<br>V2 · Tag 117,3<br>V3 · Tag 387,3</td><td>V1 · Tag 117,3<br>V2 · Tag 387,3</td></tr><tr><th scope="row">Mit Schwer dazwischen</th><td>V1 · Tag 4,3<br>V2 · Tag 20,1<br>V2 · Tag 36,2<br>V3 · Tag 70,1<br>V3 · Tag 106,9<br>V1 · Tag 169,6</td><td>V1 · Tag 20,1<br>V1 · Tag 36,2<br>V2 · Tag 70,1<br>V2 · Tag 106,9<br>V3 · Tag 169,6</td><td>V1 · Tag 70,1<br>V1 · Tag 106,9<br>V2 · Tag 169,6</td></tr><tr><th scope="row">Gut mit einem Fehler</th><td>V1 · Tag 4,3<br>V2 · Tag 20,1<br>V3 · Tag 64<br>V2 · Tag 75,4</td><td>V1 · Tag 20,1<br>V2 · Tag 64</td><td>V1 · Tag 64</td></tr><tr><th scope="row">Nochmal am Anfang</th><td>V1 · Tag 12,2<br>V2 · Tag 27</td><td>V1 · Tag 27</td><td>nur die Karte</td></tr><tr><th scope="row">Wackeliger Start</th><td>nur die Karte</td><td>nur die Karte</td><td>nur die Karte</td></tr></tbody></table><p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p><h3 id="specs--reife-und-haltbarkeit" class="core-heading-3" tabindex="-1">Reife und Haltbarkeit <a class="docs-anchor" href="#specs--reife-und-haltbarkeit" aria-label="Link zu Reife und Haltbarkeit">#</a></h3>
+<h4 id="specs--lernverlauf-bewertungen" class="core-control-label" tabindex="-1">Was jede Bewertung bewirkt</h4><p>Bei Zielerinnerung 93 % und den Standardlernschritten 1 und 10 Minuten; „In der Wiederholung“ ist die Karte nach dreimal „Gut“.</p><table><thead><tr><th>Lage der Karte</th><th>Nochmal</th><th>Schwer</th><th>Gut</th><th>Leicht</th></tr></thead><tbody><tr><th scope="row">Neue Karte</th><td>Lernschritt in 1 Min.<br><span class="core-caption">Haltbarkeit 0 Tage · Lernen</span></td><td>Lernschritt in 6 Min.<br><span class="core-caption">Haltbarkeit 0,6 Tage · Lernen</span></td><td>Lernschritt in 10 Min.<br><span class="core-caption">Haltbarkeit 4,8 Tage · Lernen</span></td><td>Wiederholung in 26 Tage<br><span class="core-caption">Haltbarkeit 53,9 Tage · Reif</span></td></tr><tr><th scope="row">Im zweiten Lernschritt</th><td>Lernschritt in 1 Min.<br><span class="core-caption">Haltbarkeit 0 Tage · Lernen</span></td><td>Lernschritt in 6 Min.<br><span class="core-caption">Haltbarkeit 3,3 Tage · Lernen</span></td><td>Wiederholung in 4,3 Tage<br><span class="core-caption">Haltbarkeit 10,1 Tage · Jung</span></td><td>Wiederholung in 10,2 Tage<br><span class="core-caption">Haltbarkeit 22,1 Tage · Reif</span></td></tr><tr><th scope="row">In der Wiederholung</th><td>Wiederlernen in 10 Min.<br><span class="core-caption">Haltbarkeit 0,1 Tage · Lernen</span></td><td>Wiederholung in 16,1 Tage<br><span class="core-caption">Haltbarkeit 32,5 Tage · Reif</span></td><td>Wiederholung in 43,9 Tage<br><span class="core-caption">Haltbarkeit 86 Tage · Reif</span></td><td>Wiederholung in 83,6 Tage<br><span class="core-caption">Haltbarkeit 161,5 Tage · Reif</span></td></tr><tr><th scope="row">Im Wiederlernen</th><td>Wiederlernen in 10 Min.<br><span class="core-caption">Haltbarkeit 0 Tage · Lernen</span></td><td>Wiederlernen in 15 Min.<br><span class="core-caption">Haltbarkeit 0,3 Tage · Lernen</span></td><td>Wiederholung in 1 Tag<br><span class="core-caption">Haltbarkeit 0,5 Tage · Jung</span></td><td>Wiederholung in 2 Tage<br><span class="core-caption">Haltbarkeit 0,7 Tage · Jung</span></td></tr></tbody></table><p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p><h4 id="specs--lernverlauf-zeitleisten" class="core-control-label" tabindex="-1">Beispielketten als Zeitleiste (93 %)</h4><p>Jeder Punkt ist ein Kontakt: Tag, Bewertung und Phase davor, dann der Abstand bis zum nächsten Kontakt. Markiert sind der Kontakt, nach dem die Karte reif ist, und jeder Kontakt, der bei der Standardschwelle von 7 Tagen und 3 aktiven Varianten eine Variante abfragt.</p><ul class="docs-chain-legend"><li data-phase="new">Neu</li><li data-phase="learning">Lernschritt</li><li data-phase="review">Wiederholung</li><li data-phase="relearning">Wiederlernen</li></ul><h4 class="catalog-label">Immer Gut</h4><ol class="docs-chain" aria-label="Zeitleiste Immer Gut"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 4,3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 4,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 15,8 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 20,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 43,9 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 64</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 111,8 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 3</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 175,9</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 272,7 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span></li></ol><h4 class="catalog-label">Leicht, dann Gut</h4><ol class="docs-chain" aria-label="Zeitleiste Leicht, dann Gut"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Leicht</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 26 Tage</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 26</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 91,4 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 117,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 270 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 387,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 756,7 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 3</span></li></ol><h4 class="catalog-label">Mit Schwer dazwischen</h4><ol class="docs-chain" aria-label="Zeitleiste Mit Schwer dazwischen"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 4,3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 4,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 15,8 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 20,1</span><strong>Schwer</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 16,1 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 36,2</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 33,9 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 70,1</span><strong>Schwer</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 36,8 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 3</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 106,9</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 62,7 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 3</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 169,6</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 106,2 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span></li></ol><h4 class="catalog-label">Gut mit einem Fehler</h4><ol class="docs-chain" aria-label="Zeitleiste Gut mit einem Fehler"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 4,3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 4,3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 15,8 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 20,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 43,9 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 64</span><strong>Nochmal</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 10 Min.</span><span class="docs-chain-mark" data-mark="variant">Variante 3</span></li><li class="docs-chain-step" data-phase="relearning"><span class="core-caption">Tag 64,1</span><strong>Gut</strong><span class="core-caption">Wiederlernen</span><span class="docs-chain-gap">→ 1 Tag</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 65,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 67,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 70,1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 5,3 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 75,4</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 8,9 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li></ol><h4 class="catalog-label">Nochmal am Anfang</h4><ol class="docs-chain" aria-label="Zeitleiste Nochmal am Anfang"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Nochmal</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 1 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 1 Tag</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2,7 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 5,7</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 6,5 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 12,2</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 14,8 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 1</span><span class="docs-chain-mark" data-mark="mature">wird reif</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 27</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 31,9 Tage</span><span class="docs-chain-mark" data-mark="variant">Variante 2</span></li></ol><h4 class="catalog-label">Wackeliger Start</h4><ol class="docs-chain" aria-label="Zeitleiste Wackeliger Start"><li class="docs-chain-step" data-phase="new"><span class="core-caption">Tag 0</span><strong>Nochmal</strong><span class="core-caption">Neu</span><span class="docs-chain-gap">→ 1 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Nochmal</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 1 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 10 Min.</span></li><li class="docs-chain-step" data-phase="learning"><span class="core-caption">Tag 0</span><strong>Gut</strong><span class="core-caption">Lernschritt</span><span class="docs-chain-gap">→ 1 Tag</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 1</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 3</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 5</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2 Tage</span></li><li class="docs-chain-step" data-phase="review"><span class="core-caption">Tag 7</span><strong>Gut</strong><span class="core-caption">Wiederholung</span><span class="docs-chain-gap">→ 2,1 Tage</span></li></ol><p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p><h4 id="specs--lernverlauf-zielerinnerung" class="core-control-label" tabindex="-1">Einfluss der Zielerinnerung</h4><p>Kette „Immer Gut“: Die Haltbarkeit folgt dem Gedächtnis, nicht der Zielerinnerung; eine höhere Zielerinnerung verkürzt nur die Abstände und verschiebt damit die Tage.</p><table><thead><tr><th>Zielerinnerung</th><th>Kontakte am Tag</th><th>Reif ab Tag</th></tr></thead><tbody><tr><th scope="row">90 %</th><td>0 · 0 · 10,1 · 52,7 · 195,8 · 640,2</td><td>10,1</td></tr><tr><th scope="row">93 %</th><td>0 · 0 · 4,3 · 20,1 · 64 · 175,9</td><td>4,3</td></tr><tr><th scope="row">95 %</th><td>0 · 0 · 1,7 · 8,1 · 23,8 · 58,7</td><td>1,7</td></tr></tbody></table><p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p><h4 id="specs--lernverlauf-varianten" class="core-control-label" tabindex="-1">Wann Varianten erscheinen (93 %)</h4><p>Welche Variante welcher Kontakt abfragt, je Stapelschwelle und mit 3 aktiven Varianten. Nach der Freigabe kommen nur noch Varianten: „Gut“ und „Leicht“ führen zur nächsten, „Schwer“ wiederholt sie, „Nochmal“ geht eine zurück. Bis die Freigabe wieder offen ist, kommt die Karte selbst; nach der letzten Variante die am längsten nicht gesehene.</p><table><thead><tr><th>Kette</th><th>Schwelle 7 Tage</th><th>Schwelle 21 Tage</th><th>Schwelle 60 Tage</th></tr></thead><tbody><tr><th scope="row">Immer Gut</th><td>V1 · Tag 4,3<br>V2 · Tag 20,1<br>V3 · Tag 64<br>V1 · Tag 175,9</td><td>V1 · Tag 20,1<br>V2 · Tag 64<br>V3 · Tag 175,9</td><td>V1 · Tag 64<br>V2 · Tag 175,9</td></tr><tr><th scope="row">Leicht, dann Gut</th><td>V1 · Tag 26<br>V2 · Tag 117,3<br>V3 · Tag 387,3</td><td>V1 · Tag 26<br>V2 · Tag 117,3<br>V3 · Tag 387,3</td><td>V1 · Tag 117,3<br>V2 · Tag 387,3</td></tr><tr><th scope="row">Mit Schwer dazwischen</th><td>V1 · Tag 4,3<br>V2 · Tag 20,1<br>V2 · Tag 36,2<br>V3 · Tag 70,1<br>V3 · Tag 106,9<br>V1 · Tag 169,6</td><td>V1 · Tag 20,1<br>V1 · Tag 36,2<br>V2 · Tag 70,1<br>V2 · Tag 106,9<br>V3 · Tag 169,6</td><td>V1 · Tag 70,1<br>V1 · Tag 106,9<br>V2 · Tag 169,6</td></tr><tr><th scope="row">Gut mit einem Fehler</th><td>V1 · Tag 4,3<br>V2 · Tag 20,1<br>V3 · Tag 64<br>V2 · Tag 75,4</td><td>V1 · Tag 20,1<br>V2 · Tag 64</td><td>V1 · Tag 64</td></tr><tr><th scope="row">Nochmal am Anfang</th><td>V1 · Tag 12,2<br>V2 · Tag 27</td><td>V1 · Tag 27</td><td>nur die Karte</td></tr><tr><th scope="row">Wackeliger Start</th><td>nur die Karte</td><td>nur die Karte</td><td>nur die Karte</td></tr></tbody></table><p class="docs-source">Beim Erzeugen mit dem Produktions-Scheduler berechnet; dieselben Werte prüft <code>src/schedulerExampleChains.test.ts</code>. Jede Antwort fällt auf den Fälligkeitstermin; Haltbarkeit = Tage, bis die Erinnerung auf 90 % fällt.</p><h3 id="specs--reife-und-haltbarkeit" class="core-heading-3" tabindex="-1">Reife und Haltbarkeit <a class="docs-anchor" href="#specs--reife-und-haltbarkeit" aria-label="Link zu Reife und Haltbarkeit">#</a></h3>
 <ul>
 <li>Haltbarkeit sind die Tage, bis die Erinnerung auf 90 % fällt. Sie folgt dem Gedächtnis; eine höhere Zielerinnerung verkürzt nur die Abstände.</li>
 <li>Eine Karte in der Wiederholung ist ab 21 Tagen Haltbarkeit <code>Reif</code>, darunter <code>Jung</code>; Lern- und Wiederlernphase zählen als <code>Lernen</code>.</li>
@@ -10102,12 +10125,12 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h3 id="specs--freigabe-der-varianten" class="core-heading-3" tabindex="-1">Freigabe der Varianten <a class="docs-anchor" href="#specs--freigabe-der-varianten" aria-label="Link zu Freigabe der Varianten">#</a></h3>
 <p>Bei eingeschaltetem CoRe-Modus kommen gefestigte Karten im Review nur noch als Varianten, eine nach der anderen (<a href="reference.html#decisions--adr-039--core-modus-anaus-und-variantenkette">ADR-039</a>). Die Freigabe entscheidet, ob eine Variante kommt, die Kette, welche.</p>
-<figure class="docs-diagram"><figcaption>Wann statt der Karte eine Variante abgefragt wird</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Alle fünf Bedingungen müssen gelten</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>CoRe-Modus</strong><span>im Stapel der Karte eingeschaltet</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Phase</strong><span>die Karte ist in der Wiederholung</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Letzte Bewertung</strong><span>war nicht „Nochmal“</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Haltbarkeit</strong><span>erreicht die Schwelle des Stapels</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Abstand</strong><span>seit der letzten Antwort mindestens drei Tage</span></li><li class="docs-diagram-link">dann</li><li class="docs-diagram-box" data-tone="primary"><strong>Kette</strong><span>die nächste Variante nach der erreichten Stufe</span></li></ol></div><p class="docs-diagram-down">sonst</p><div class="docs-diagram-row"><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Originalkarte</strong><span>wird selbst abgefragt; die Kette wartet</span></li></ol></div></figure>
+<figure class="docs-diagram"><figcaption>Wann statt der Karte eine Variante abgefragt wird</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Alle fünf Bedingungen müssen gelten</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>CoRe-Modus</strong><span>im Stapel der Karte eingeschaltet</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Phase</strong><span>die Karte ist in der Wiederholung</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Letzte Bewertung</strong><span>war nicht „Nochmal“</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Haltbarkeit</strong><span>erreicht die Schwelle des Stapels</span></li><li class="docs-diagram-link">und</li><li class="docs-diagram-box"><strong>Abstand</strong><span>seit der letzten Antwort mindestens drei Tage, ohne bekannten Zeitpunkt seit Fälligkeit minus Intervall</span></li><li class="docs-diagram-link">dann</li><li class="docs-diagram-box" data-tone="primary"><strong>Kette</strong><span>die nächste Variante nach der erreichten Stufe</span></li></ol></div><p class="docs-diagram-down">sonst</p><div class="docs-diagram-row"><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Originalkarte</strong><span>wird selbst abgefragt; die Kette wartet</span></li></ol></div></figure>
 <ul>
-<li>Die Schwelle <code>Varianten ab Haltbarkeit</code> beträgt je Stapel 7, 21 (Standard) oder 60 Tage. Der Mindestabstand schützt vor kurzen Abständen nach <code>Schwer</code>, beim Vorziehen und in Prüfungssitzungen.</li>
+<li>Die Schwelle <code>Haltbarkeit für Varianten</code> beträgt je Stapel 7 (Standard), 21 oder 60 Tage. Die Zielerinnerung ändert sie nicht, sondern nur, wann eine Karte sie erreicht; die Einstellung nennt dafür einen berechneten Beispieltag. Der Mindestabstand schützt vor kurzen Abständen nach <code>Schwer</code>, beim Vorziehen und in Prüfungssitzungen.</li>
 <li>Die Kette besteht aus den aktiven Varianten, die ältesten zuerst, höchstens so viele, wie der Stapel je Karte erlaubt (1 bis 3). Der Lernstand merkt sich die erreichte Stufe; Stufe 0 ist die Karte selbst.</li>
 <li>Nach einer Variante führen <code>Gut</code> und <code>Leicht</code> zur nächsten Stufe, <code>Schwer</code> wiederholt die Variante, <code>Nochmal</code> geht eine Stufe zurück. Antworten auf die Karte selbst ändern die Stufe nicht.</li>
-<li>Nach der letzten Variante kommt die, deren Formulierung am längsten nicht gesehen wurde.</li>
+<li>Nach der letzten Variante kommt die, deren Formulierung am längsten nicht gesehen wurde; <code>Schwer</code> wiederholt auch dann die eben gefragte.</li>
 <li>Eine Antwort auf eine Variante wirkt auf den Lernstand der Karte wie eine Antwort auf die Karte selbst. Nach <code>Nochmal</code> bricht die Haltbarkeit ein; Varianten kommen erst wieder, wenn die Freigabe erneut offen ist.</li>
 <li>Die Stufe wird mit jeder Antwort gespeichert und synchronisiert; das Zurücknehmen einer Antwort stellt sie wieder her.</li>
 </ul>
@@ -10121,9 +10144,9 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h3 id="specs--varianten-verwalten" class="core-heading-3" tabindex="-1">Varianten verwalten <a class="docs-anchor" href="#specs--varianten-verwalten" aria-label="Link zu Varianten verwalten">#</a></h3>
 <ul>
-<li>Jede Variante ist <code>aktiv</code>, <code>ausgeschlossen</code>, <code>gemeldet</code> (inhaltlich falsch oder unklar formuliert) oder <code>veraltet</code>. Die Verwaltung markiert die Variante, die als Nächstes kommt.</li>
+<li>Jede Variante ist <code>aktiv</code>, <code>ausgeschlossen</code>, <code>gemeldet</code> (inhaltlich falsch oder unklar formuliert) oder <code>veraltet</code>. Die Verwaltung nennt, was bei der nächsten Abfrage kommt: die Variante oder das Original samt Grund.</li>
 <li>Ändert sich Frage oder Antwort der Karte, werden ihre aktiven Varianten <code>veraltet</code> und nicht mehr abgefragt.</li>
-<li>Varianten lassen sich bearbeiten, ausschließen, wieder aufnehmen, neu erzeugen und löschen. Eine bearbeitete Variante gilt als eigene und wird von einer Neuerzeugung für den Stapel nicht ersetzt.</li>
+<li>Varianten lassen sich bearbeiten, ausschließen, wieder aufnehmen, ersetzen und löschen. Eine aktive Variante lässt sich auch bei erreichter Höchstzahl ersetzen, eine inaktive nur mit freiem Platz; die bisherige Variante bleibt, bis die neue gespeichert ist. Eine bearbeitete Variante gilt als eigene und wird von einer Neuerzeugung für den Stapel nicht ersetzt.</li>
 <li>Ausgeschlossene und gemeldete Varianten lassen sich wieder aufnehmen, solange die Höchstzahl aktiver Varianten nicht erreicht ist; veraltete nicht.</li>
 <li>Löschen entfernt die Variante auf allen Geräten; Karte und Lernstand bleiben.</li>
 </ul>
@@ -10132,7 +10155,9 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Der CoRe-Modus ist je Stapel <code>An</code> oder <code>Aus</code>.</li>
 <li>Standard ist <code>An</code>; ein ausgeschalteter Stapel bleibt aus. Einschalten wirkt sofort; die Information zur KI-Verarbeitung bleibt am Schalter erreichbar.</li>
 <li>CoRe-Modus, Schwelle und Zahl aktiver Varianten gehören nicht zu Lernprofilen und bleiben bei einem Profilwechsel unverändert.</li>
-<li><strong>Bewusst nicht:</strong> ein eigener Lernmodus nur mit oder nur ohne Varianten.</li>
+<li><strong>Nur Varianten:</strong> Für einen Stapelbaum mit eingeschaltetem CoRe-Modus lassen sich die fälligen Karten lernen, die jetzt eine Variante abfragen, die am längsten fälligen zuerst. Die Freigabe gilt unverändert, die Antworten zählen wie in der Tagesrunde. Eine vergessene Karte verlässt die Sitzung, weil ihr Original folgt.</li>
+<li>Fehlen dafür Varianten, nennt CoRe die Zahl der fälligen Karten, die sie bräuchten, und bereitet sie auf Wunsch vor.</li>
+<li><strong>Bewusst nicht:</strong> eine eigene Betriebsart je Stapel nur mit Varianten; <code>Nur Varianten</code> ist eine einzelne Sitzung.</li>
 </ul>
 <h2 id="specs--6-ki-funktionen" class="core-heading-2" tabindex="-1">6. KI-Funktionen <a class="docs-anchor" href="#specs--6-ki-funktionen" aria-label="Link zu 6. KI-Funktionen">#</a></h2>
 <h3 id="specs--anbindung-und-datenschutz" class="core-heading-3" tabindex="-1">Anbindung und Datenschutz <a class="docs-anchor" href="#specs--anbindung-und-datenschutz" aria-label="Link zu Anbindung und Datenschutz">#</a></h3>
@@ -10207,10 +10232,10 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li><strong>Auswahl:</strong> dieselben Optionen, jede gleich richtig oder falsch, ohne gewonnene oder verlorene Verneinung; die Variante hat eine eigene feste Reihenfolge, bearbeitbar ist nur die Frage. Karten mit zu langem Text, weniger als zwei oder mehr als zehn Optionen erhalten keine Varianten.</li>
 <li>Ergibt eine Karte keinen erkennbaren Sinn oder braucht sie privaten Kontext, meldet die KI sie als nicht umformulierbar, statt eine Deutung zu erfinden. Das oder drei abgewiesene Ergebnisse in Folge sperren die Karte für Stapelläufe und Vorausschau, bis ihr Inhalt sich ändert oder ein eigener Versuch gelingt.</li>
 <li>Eine Karte erhält Varianten bis zur Höchstzahl aktiver Varianten ihres Stapels. Gespeichert wird nur, wenn sie während der Anfrage unverändert blieb und die Formulierung neu ist.</li>
-<li><strong>Vorausschauend:</strong> Fehlt einer reifen Karte die nächste Variante, entsteht sie im geöffneten Tab ohne eigene Aktion (<a href="reference.html#decisions--adr-011--schmale-ki-routen-%C3%BCber-openrouter">ADR-011</a>): für die nächsten zehn Karten der Sitzung und nach jeder Antwort. Je Karte läuft im Tab höchstens eine Anfrage; vor dem Speichern prüft CoRe erneut, ob sie noch fehlt. Lernen wartet nie auf die KI; eine gezeigte Frage bleibt bis zur Antwort.</li>
-<li><strong>Für einen Stapel:</strong> Eine Erzeugung gibt nacheinander bis zu 50 Karten des Stapelbaums mit CoRe-Modus und ohne aktive Variante je eine und speichert jede sofort; ein weiterer Start nimmt die nächsten. Die Stapeleinstellungen nennen, wie viele noch auf eine warten.</li>
-<li>Die Stapelerzeugung läuft im offenen Tab, höchstens eine zugleich, mit Fortschritt. Abbrechen behält Erzeugtes; ein Fehler, der jede Karte träfe, hält den Lauf mit Grund an. Nicht umformulierbare und gescheiterte Karten zählt das Ergebnis getrennt; gesperrte zeigt die Kartenverwaltung.</li>
-<li>Varianten aus einer älteren Fassung der Erzeugung ihrer Kartenart lassen sich nach Rückfrage ersetzen und ihre Sperren erneut versuchen; Karten und Lernstand bleiben.</li>
+<li><strong>Vorausschauend:</strong> Fehlt einer reifen Karte die nächste Variante, entsteht sie im geöffneten Tab ohne eigene Aktion (<a href="reference.html#decisions--adr-011--schmale-ki-routen-%C3%BCber-openrouter">ADR-011</a>): für die nächsten zehn Karten der Sitzung und nach jeder Antwort. Je Karte läuft im Tab höchstens eine Anfrage; vor dem Speichern prüft CoRe erneut, ob sie noch fehlt. Eine Sitzung erzeugt so höchstens 200 Varianten; gescheiterte Anfragen zählen nicht. Dieselbe Karte wird je Stufe und Sitzung nur einmal angefragt, und nach fünf Fehlern in Folge pausiert die Vorausschau fünf Minuten. Lernen wartet nie auf die KI; eine gezeigte Frage bleibt bis zur Antwort.</li>
+<li><strong>Für einen Stapel:</strong> Eine Erzeugung gibt nacheinander allen Karten des Stapelbaums mit CoRe-Modus und ohne aktive Variante je eine und speichert jede sofort; wahlweise nur den heute fälligen, die eine bräuchten. Die Stapeleinstellungen nennen beide Zahlen. Für eine Auswahl von Karten steht vor dem Start fest, wie viele Varianten entstehen.</li>
+<li>Die Stapelerzeugung läuft im offenen Tab, höchstens eine zugleich, mit Fortschritt. Abbrechen behält Erzeugtes; ein Fehler, der jede Karte träfe, hält den Lauf mit Grund an. Nicht umformulierbare und gescheiterte Karten zählt das Ergebnis getrennt; gescheiterte und offene lassen sich direkt erneut versuchen, gesperrte zeigt die Kartenverwaltung.</li>
+<li>Varianten aus einer älteren Fassung der Erzeugung ihrer Kartenart lassen sich nach Rückfrage mit Anzahl ersetzen und ihre Sperren erneut versuchen. Jede bisherige bleibt aktiv, bis die neue ihrer Karte gespeichert ist; Karten und Lernstand bleiben.</li>
 <li><strong>Bewusst nicht:</strong> neu erfundene falsche Optionen, weil sie versehentlich stimmen könnten.</li>
 </ul>
 <h3 id="specs--ki-zusammenfassung" class="core-heading-3" tabindex="-1">KI-Zusammenfassung <a class="docs-anchor" href="#specs--ki-zusammenfassung" aria-label="Link zu KI-Zusammenfassung">#</a></h3>
@@ -10247,6 +10272,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Ein gewählter Oberstapel schließt seine Unterstapel ein, auch später neue; einzelne lassen sich abwählen.</li>
 <li>Der Einführungsstichtag legt fest, wie viele Tage vor der Prüfung die letzte neue Karte eingeführt sein soll; danach wird nur noch wiederholt.</li>
 <li>Unterstapel sind die Themen; ihre Reihenfolge ist je Prüfung änderbar. Innerhalb eines Themas gilt die Erstellreihenfolge.</li>
+<li>Einbezogene Varianten gelten nur für die Prüfungssitzung und die Prognose des Plans; ausgeschlossen kommen dort nur Originale. Der CoRe-Modus jedes Stapels gilt weiter: Der Plan nennt gewählte Stapel, in denen er ausgeschaltet ist, und bietet das Einschalten an.</li>
 <li>Mit Name, künftigem Termin und mindestens einem Stapel lässt sich immer speichern, auch ohne fertige Vorschau. Unrealistische Mengen erzeugen nur einen Hinweis.</li>
 </ul>
 <h3 id="specs--lernzeit" class="core-heading-3" tabindex="-1">Lernzeit <a class="docs-anchor" href="#specs--lernzeit" aria-label="Link zu Lernzeit">#</a></h3>
@@ -10407,7 +10433,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Vor dem Speichern nennt der Editor neue Karten, entfallende Karten und veraltende Varianten. Der Lernstand entfallender Karten wird erst nach Bestätigung gelöscht; neue Abfragen werden neue Karten im Stapel des Inhalts.</li>
 <li>Eine gespeicherte Inhaltsänderung macht den Inhalt lokal bearbeitet; ein Reimport überschreibt ihn dann nicht mehr.</li>
 <li>Importierte Inhalte behalten ihr Feldschema und ihre Abfragen; nur eigene Inhalte lassen sich in Lernrichtung, Bausteinen und Masken umbauen.</li>
-<li><strong>Variantenverwaltung:</strong> Original und Varianten mit Zustand, Aktionen und der Auskunft, ob die Karte die Schwelle erreicht hat (<a href="#specs--varianten-verwalten">Varianten verwalten</a>).</li>
+<li><strong>Variantenverwaltung:</strong> Original und Varianten mit Zustand, Aktionen und der Auskunft, was als Nächstes abgefragt wird und warum (<a href="#specs--varianten-verwalten">Varianten verwalten</a>).</li>
 <li><strong>Lernauskunft:</strong> Fälligkeit, Haltbarkeit, Abrufwahrscheinlichkeit, Schwierigkeit, Wiederholungen, Fehler, Reife und Lernbremse, dazu den Abrufverlauf und alle Bewertungen.</li>
 <li><code>Lernstand zurücksetzen</code> setzt die Zähler auf null und hebt die Lernbremse auf; die Karte wird wieder wie eine neue gelernt. Der Verlauf bleibt und erhält einen manuellen Eintrag.</li>
 </ul>
@@ -10585,7 +10611,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.741</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">57.204</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">361</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.425</td><td>31,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.097</td><td>27,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>419</td><td>5,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>1.005</td><td>13 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,8 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.819</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">57.611</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">364</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.460</td><td>31,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.123</td><td>27,2 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>436</td><td>5,6 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>1.005</td><td>12,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,7 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";
