@@ -285,17 +285,19 @@ const RIPE_CARD_APKG = fileURLToPath(new URL("../../fixtures/apkg/matrix/learnin
 
 test("nach dem Import mit CoRe öffnet „Jetzt lernen“ erst mit den ersten Varianten; ohne CoRe sofort und ohne Anfrage", async ({ page }) => {
   const runtimeErrors = collectBrowserErrors(page);
-  await resetToFreshLocalState(page);
   const asked: string[] = [];
   let answer = () => {};
   const answered = new Promise<void>((resolve) => { answer = resolve; });
   await page.route("**/api/ai/card-variant", async (route) => {
     const { source } = route.request().postDataJSON() as { source: { front: string; back: string } };
-    if (!source.front.includes("Review mit FSRS")) return route.fallback();
-    asked.push(source.front);
-    await answered;
+    // The decks already there get theirs at once: five failures in a row would pause the preparation for all decks.
+    if (source.front.includes("Review mit FSRS")) {
+      asked.push(source.front);
+      await answered;
+    }
     await route.fulfill({ json: { variant: { front: `Anders gefragt: ${source.front}`, back: source.back }, model: "provider/model:free", privacyMode: "zdr", usage: null } });
   });
+  await resetToFreshLocalState(page);
   const importPackage = async (coreOn: boolean) => {
     await mainMenu(page).getByRole("button", { name: "Erstellen" }).click();
     await page.getByRole("button", { name: /^Import\b/ }).click();
