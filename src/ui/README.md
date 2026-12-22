@@ -142,6 +142,7 @@ Direktimport aus `src/ui/coreUi.tsx`:
 - `CardMarkButton`: kontrollierter zugänglicher Stern-Button mit `aria-pressed`, leerem Normalzustand und gelb gefülltem Markierungszustand.
 
 CSS-Oberflächen: `core-surface`, `core-surface-raised`, `core-surface-muted`, `core-overlay`.
+`core-backdrop` dunkelt die Seite hinter jedem Dialog, Sheet und der Dateiablage ab und zeichnet sie unscharf; kein Dialog setzt einen eigenen Hintergrund. `data-page-readable` lässt die Seite ab 48rem lesbar, für die KI-Hilfe neben der Karte.
 
 ## Struktur-Bausteine
 

@@ -92,7 +92,7 @@ export function StudySettingsOverlay({
 
   const overlay = (
     <div
-      className="core-study-settings-backdrop fixed inset-0 z-[80] flex items-end justify-center bg-[var(--core-backdrop)] md:items-center md:p-4"
+      className="core-study-settings-backdrop fixed inset-0 z-[80] flex items-end justify-center core-backdrop md:items-center md:p-4"
       data-testid="study-settings-backdrop"
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) closeDialog();

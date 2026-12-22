@@ -56,7 +56,7 @@ export function AppFileDrop({ title, caption, onFile }: { title: string; caption
   }, [take]);
   if (!shown) return null;
   return createPortal(
-    <div className="core-app-file-drop" data-testid="app-file-drop" aria-hidden="true">
+    <div className="core-app-file-drop core-backdrop" data-testid="app-file-drop" aria-hidden="true">
       <div className="core-app-file-drop-panel">
         <Upload size={28} aria-hidden="true" />
         <p className="core-heading-3">{title}</p>

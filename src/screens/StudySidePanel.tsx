@@ -78,7 +78,7 @@ export function StudySidePanel({ id, open, onClose, renderContent, onWidthChange
 
   return (
     <>
-      {open && sheet ? <div className="core-study-side-backdrop" aria-hidden="true" onPointerDown={onClose} /> : null}
+      {open && sheet ? <div className="core-study-side-backdrop core-backdrop" aria-hidden="true" onPointerDown={onClose} /> : null}
       <div
         ref={dialogRef}
         id={id}

@@ -82,7 +82,7 @@ export function CardPreviewDialog({
 
   const dialog = (
     <div
-      className="core-card-preview-backdrop fixed inset-0 z-[90] flex items-stretch justify-center bg-[var(--core-backdrop)] sm:items-center sm:p-4"
+      className="core-card-preview-backdrop fixed inset-0 z-[90] flex items-stretch justify-center core-backdrop sm:items-center sm:p-4"
       data-card-preview-overlay="true"
       data-testid="card-preview-backdrop"
       onPointerDown={(event) => {
