@@ -16,13 +16,13 @@ test("the text preview shows separator, rows, target deck, form, columns, duplic
   const parsed = parseTextImport("#deck:Vokabeln\nFrage;Antwort;Tags\nHerz;Pumpe;anatomie\nLunge;;\nNiere;Filter;", "vokabeln.csv");
   const markup = renderToStaticMarkup(<TextImportPreview parsed={parsed} fileName="vokabeln.csv" decks={[createCoreDeck({ id: "deck-a", name: "Anatomie", source: "manual", cards: [] })]} {...actions} />);
 
-  assert.match(markup, /Trennzeichen[\s\S]*?>Semikolon</);
-  assert.match(markup, /Zeilen[\s\S]*?>4</);
+  assert.match(markup, /Trennzeichen<\/dt><dd[^>]*>Semikolon</);
+  assert.match(markup, /Zeilen<\/dt><dd[^>]*>4</);
   assert.match(markup, /Neuer Stapel/);
   assert.match(markup, /value="Vokabeln"/);
   assert.match(markup, /Frage–Antwort/);
   assert.match(markup, /Aktualisieren/);
-  assert.match(markup, />Spalte 1<\/span>: Frage/);
+  assert.match(markup, />Spalte 1<\/span><span[^>]*>Frage</);
   assert.match(markup, /aria-label="Spalte 3"/);
   assert.match(markup, />3 Karten importieren</);
   assert.match(markup, /1 Zeile wird übersprungen/);

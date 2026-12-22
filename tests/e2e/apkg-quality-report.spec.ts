@@ -20,7 +20,7 @@ test("latest APKG preview shows the complete quality report without mutating acc
   await page.getByRole("navigation", { name: /Hauptmenü/ }).getByRole("button", { name: "Erstellen" }).click();
   await page.getByRole("button", { name: /^Import\b/ }).click();
   await expect(page.getByRole("heading", { name: "Karten importieren" })).toBeVisible();
-  await expect(page.getByText("APKG-, COLPKG-, TXT-, CSV- oder TSV-Datei hier ablegen")).toBeVisible();
+  await expect(page.getByText("Anki-Paket oder Tabelle hier ablegen", { exact: true })).toBeVisible();
   await expect(page.getByText("Importbericht erscheint nach dem Upload")).toHaveCount(0);
   const reducedMotionObserved = page.evaluate(() => new Promise<string>((resolve) => {
     const readTransition = () => {
@@ -47,18 +47,10 @@ test("latest APKG preview shows the complete quality report without mutating acc
   await expect(page.getByRole("button", { name: "Import übernehmen" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Import übernehmen" })).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Matrix Medien" })).toBeVisible();
-  const statTiles = page.getByTestId("apkg-stat-tile");
-  await expect(statTiles).toHaveCount(4);
-  await expect(statTiles.filter({ hasText: "Erkannte Stapel" })).toContainText("1");
-  await expect(statTiles.filter({ hasText: "Karten" })).toContainText("6");
-  await expect(statTiles.filter({ hasText: "Medien vorhanden" })).toContainText("3");
-  await expect(statTiles.filter({ hasText: "Medien fehlen" })).toContainText("1");
+  await expect(page.getByTestId("apkg-metrics").getByRole("definition")).toHaveText(["6", "1", "3", "1"]);
   await expect(page.getByText("Notiztypen", { exact: true }), "ohne Befund nennt der Bericht keine Notiztypen").toHaveCount(0);
   await expect(page.getByText("1 referenziertes Medium fehlt im Paket. Betroffene Karten können ohne Bild oder Ton erscheinen.", { exact: true })).toBeVisible();
-  const warnings = page.getByRole("region", { name: "1 Warnung", exact: true });
-  await expect(warnings.getByRole("listitem")).toHaveCount(0);
-  await warnings.getByText("1 Warnung", { exact: true }).click();
-  await expect(warnings.getByRole("listitem")).toHaveText(["1 referenziertes Medium fehlt im Paket."]);
+  await expect(page.getByText(/^\d+ Warnung/), "das fehlende Medium steht nur einmal da").toHaveCount(0);
   await expect(page.getByText(/SHA-1|Importidentität/i)).toHaveCount(0);
   const examples = page.getByRole("region", { name: "Vorschau", exact: true });
   await expect(examples.locator('iframe[title="Aufgedeckte Karte"]')).toHaveCount(1);
