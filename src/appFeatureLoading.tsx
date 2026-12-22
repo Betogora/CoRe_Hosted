@@ -101,10 +101,10 @@ export function prefetchAppView(viewId: AppViewId): Promise<unknown> {
   });
 }
 
-/** Downloads the view the URL opens on while an account boots; otherwise its download would start only once the workspace is ready. */
-export function prefetchOpeningView() {
+/** Loads the view the URL opens on beside the session check and the local data, which the first render needs as well. */
+export function preloadOpeningView() {
   const route = parseAppRouteFromUrl(window.location.href);
-  if (route.mode !== "study") void prefetchAppView(route.viewId).catch(() => undefined);
+  void (route.mode === "study" ? loadAppFeature("study") : preloadAppView(route.viewId)).catch(() => undefined);
 }
 
 export function preloadSettingsDialog(): Promise<unknown> {

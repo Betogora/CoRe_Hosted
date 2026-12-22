@@ -3,7 +3,7 @@ import { ChevronRight, Layers } from "lucide-react";
 import { createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell } from "./accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
-import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
+import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadOpeningView, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry } from "./appFeatureLoading.tsx";
 import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
 import { createCardCommands } from "./cardCommands.ts";
 import { createDeckCommands } from "./deckCommands.ts";
@@ -43,6 +43,7 @@ import { CoreTooltipProvider } from "./ui/tooltipUi.tsx";
 import "./styles.css";
 import "./ui/brainMascot.css";
 const menu = createMenuModel();
+preloadOpeningView();
 
 const viewScreens: Record<AppViewId, React.ComponentType> = {
   uebersicht: DashboardScreenWiring,

@@ -2,7 +2,6 @@ import React from "react";
 import type { User } from "@supabase/supabase-js";
 import { createSyncConflictStatus, createSyncErrorStatus, createSyncPendingStatus, createSyncSavedStatus, createSyncSavingStatus } from "./accountSession.ts";
 import type { AuthPhase } from "./accountSession.ts";
-import { prefetchOpeningView } from "./appFeatureLoading.tsx";
 import { markCloudBootstrapReady, markCloudSyncReady, markWorkspaceLocalReady } from "./appPerformance.ts";
 import { bootAuthenticatedWorkspace, startAuthenticatedWorkspaceSessionLifecycle, type AuthenticatedWorkspaceBootResult } from "./authenticatedWorkspaceBoot.ts";
 import { formatCloudAuthError, signOutCloudAccount } from "./cloudAuth.ts";
@@ -51,7 +50,6 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
     const runId = bootRunRef.current + 1;
     bootRunRef.current = runId;
     setAuthPhase("loading-cloud");
-    prefetchOpeningView();
     setBaselineLoadFailed(false);
     stopCloudBootstrapRetry();
 

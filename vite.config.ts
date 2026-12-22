@@ -235,6 +235,8 @@ export default defineConfig({
       output: {
         manualChunks: manualChunkForModule,
         onlyExplicitManualChunks: true,
+        // Icons and small helpers shared by a few screens would otherwise become files of a few hundred bytes each.
+        experimentalMinChunkSize: 2_500,
       },
     },
   },
