@@ -10508,7 +10508,9 @@ Modultests laufen wegen datumsabhängiger Fälle täglich erneut.</li>
 <code>playwright.catalog.config.ts</code>, parallel gegen den generierten Katalog oder
 vollständig abgefangene App-Flows, ohne Docker und Supabase, eigener Vite-Server
 auf Port 5195, in Chromium und WebKit (Safari; einmalig <code>npx playwright install chromium webkit</code>). <code>-- --project=chromium</code> nimmt nur einen; <code>@chromium</code> markiert
-Flows, die Playwrights WebKit technisch nicht ausführen kann.</li>
+Flows, die Playwrights WebKit technisch nicht ausführen kann. Nur WebKit
+wiederholt in der CI einen roten Test einmal, weil es dort dreimal so langsam
+läuft; das Log nennt ihn dann „flaky“.</li>
 <li><code>npm run test:e2e:affected:local</code>: wählt die Specs aus den Änderungen gegenüber
 der Merge-Basis mit <code>origin/main</code>, auch uncommittet (<code>scripts/affectedE2ESpecs.ts</code>),
 und läuft als PR-Job <code>affected-e2e</code>; lokal dient er der Fehlersuche.

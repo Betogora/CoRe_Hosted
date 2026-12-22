@@ -44,7 +44,9 @@ Ubuntu-Mirror ihre Downloads bis zu zwölf Minuten hängen ließ.
   vollständig abgefangene App-Flows, ohne Docker und Supabase, eigener Vite-Server
   auf Port 5195, in Chromium und WebKit (Safari; einmalig `npx playwright install
   chromium webkit`). `-- --project=chromium` nimmt nur einen; `@chromium` markiert
-  Flows, die Playwrights WebKit technisch nicht ausführen kann.
+  Flows, die Playwrights WebKit technisch nicht ausführen kann. Nur WebKit
+  wiederholt in der CI einen roten Test einmal, weil es dort dreimal so langsam
+  läuft; das Log nennt ihn dann „flaky“.
 - `npm run test:e2e:affected:local`: wählt die Specs aus den Änderungen gegenüber
   der Merge-Basis mit `origin/main`, auch uncommittet (`scripts/affectedE2ESpecs.ts`),
   und läuft als PR-Job `affected-e2e`; lokal dient er der Fehlersuche.
