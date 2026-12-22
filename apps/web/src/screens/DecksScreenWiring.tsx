@@ -1,7 +1,6 @@
 import { createStudyRoute } from "../appNavigation.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import { useAppServices } from "../useAppServices.ts";
-import { useLearningContent } from "../useLearningContent.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { DecksScreen } from "./DecksScreen.tsx";
 import { useDeckDeletion } from "./useDeckDeletion.ts";
@@ -9,8 +8,7 @@ import { useDeckPractice } from "./useDeckPractice.tsx";
 import { useDeckVariants } from "./useDeckVariants.ts";
 
 export function DecksScreenWiring() {
-  const { navigation, settings, clock, studyStart, cardCommands, cardEditorServices, deckCommands, variantBatch, requestDeckCoreMode, hydration, mediaStore } = useAppServices();
-  const learningContent = useLearningContent();
+  const { navigation, settings, clock, studyStart, cardCommands, cardEditorServices, deckCommands, variantBatch, requestDeckCoreMode, hydration, mediaStore, learningContent } = useAppServices();
   const workspaceStore = useWorkspaceStore();
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const { focusedDeckId, selectedCardId, deckContent, deckContentTab, cardEditorTab, cardEditorReturnContext, cardQuery, navigateToRoute, navigateToView, navigateToViewNow } = navigation;

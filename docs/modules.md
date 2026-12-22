@@ -17,7 +17,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 
 | Eigentümer | Verantwortung |
 | --- | --- |
-| `useAppServices.ts` | einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs; Repository und Cloud braucht nur `useLearningContent.ts` direkt |
+| `useAppServices.ts` | einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs |
 | `loginActions.ts`, `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts` | Aktionen der Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038) |
 | `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync-Lebenszyklus, Status und Konflikte |
 | `workspaceStore.ts`, `useWorkspaceStore.ts` | Store des geöffneten Kontos ohne React; Bildschirme abonnieren nur ihren Teil |
@@ -28,7 +28,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | `usePomodoroTimer.ts`, `pomodoroTimer.ts` | einziger accountgebundener Fokustimer über Tabs |
 | `useImportSession.ts`, `apkgImportSession.ts` | flüchtige APKG-Importsitzung bis zum Kontowechsel, Warnung beim Schließen und Hinweis auf eine unterbrochene Übernahme |
 | `useCardVariantBatch.ts` | der eine app-weite Variantenlauf und seine Rückmeldung |
-| `useLearningContent.ts` | Zusammenfassungen, Quiz und Quellkarten des angemeldeten Kontos erzeugen und laden |
+| `useLearningContent.ts` | Zusammenfassungen, Quiz und Quellkarten des angemeldeten Kontos erzeugen und laden, Beispielstapel; entsteht in `App.tsx`, damit kein Bildschirm diese Dateien vorlädt |
 | `useVariantStock.ts` | Variantenvorrat der nächsten Karten jedes Stapels außerhalb der Sitzung |
 
 ### Befehle

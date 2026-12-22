@@ -1,14 +1,12 @@
 import { resolveApkgCreationMethod } from "../apkgImportSession.ts";
 import { useAppServices } from "../useAppServices.ts";
 import { collectDeckTreeIds } from "#core/coreWorkspace.ts";
-import { useLearningContent } from "../useLearningContent.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { useOnline } from "./cardEditor/useOnline.ts";
 import { CreationScreen } from "./CreationScreen.tsx";
 
 export function CreationScreenWiring() {
-  const { navigation, studyStart, cardCommands, cardEditorServices, importCommands, importSession, mediaStore, hydration } = useAppServices();
-  const learningContent = useLearningContent();
+  const { navigation, studyStart, cardCommands, cardEditorServices, importCommands, importSession, mediaStore, hydration, learningContent } = useAppServices();
   const store = useWorkspaceStore();
   const online = useOnline();
   const importVariants = useWorkspaceValue((snapshot) => snapshot.importVariants);

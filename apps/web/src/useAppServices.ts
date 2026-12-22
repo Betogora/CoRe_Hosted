@@ -1,14 +1,13 @@
 import React from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CardCommands, CardEditorServices } from "#data/cardCommands.ts";
 import type { CoreMode } from "#core/coreTypes.ts";
-import type { Database } from "#data/database.types.ts";
 import type { DeckCommands } from "#data/deckCommands.ts";
 import type { ImportCommands } from "#data/importCommands.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
 import type { StudyPreparationCommands } from "#data/studyPreparation.ts";
 import type { useCardVariantBatch } from "./useCardVariantBatch.ts";
 import type { useImportSession } from "./useImportSession.ts";
+import type { useLearningContent } from "./useLearningContent.ts";
 import type { useLearningClock } from "./useLearningClock.ts";
 import type { useNavigationGuard } from "./useNavigationGuard.ts";
 import type { usePomodoroTimer } from "./usePomodoroTimer.ts";
@@ -17,7 +16,6 @@ import type { useStudySession } from "./useStudySession.ts";
 import type { useStudyStart } from "./useStudyStart.ts";
 import type { useWorkspaceSync } from "./useWorkspaceSync.ts";
 import type { WorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
-import type { WorkspaceRepository } from "#data/workspaceRepository.ts";
 
 export interface AppServices {
   navigation: ReturnType<typeof useNavigationGuard>;
@@ -38,8 +36,7 @@ export interface AppServices {
   signOut: () => Promise<void>;
   hydration: WorkspaceHydrationService | null;
   mediaStore: AccountMediaStore | null;
-  cloud: SupabaseClient<Database>;
-  repository: WorkspaceRepository;
+  learningContent: NonNullable<ReturnType<typeof useLearningContent>>;
 }
 
 export const AppServicesContext = React.createContext<AppServices | null>(null);

@@ -2,13 +2,11 @@ import React from "react";
 import { currentLearningDay } from "../dashboardWidgets.ts";
 import { rankFrequentDeckIds } from "#core/uiPreferences.ts";
 import { useAppServices } from "../useAppServices.ts";
-import { useLearningContent } from "../useLearningContent.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { DashboardScreen } from "./DashboardScreen.tsx";
 
 export function DashboardScreenWiring() {
-  const { navigation, clock, pomodoro, studyStart, studyPreparation, deckCommands, importCommands, hydration } = useAppServices();
-  const learningContent = useLearningContent();
+  const { navigation, clock, pomodoro, studyStart, studyPreparation, deckCommands, importCommands, hydration, learningContent } = useAppServices();
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const profile = state?.profile;
   // learningNow ticks, so a new learning day re-reads the study days.
@@ -27,8 +25,7 @@ export function DashboardScreenWiring() {
       onStartDeck={studyStart.startDeck}
       onStartAdditionalCards={studyStart.startAdditionalCards}
       onCreateDemo={async () => {
-        const { createWorldCapitalsImportGraph } = await import("../fixtures/worldCapitals.ts");
-        const { decks } = await importCommands.commitImport(createWorldCapitalsImportGraph(), { onMedia: async () => {} });
+        const { decks } = await importCommands.commitImport(await learningContent.sampleDeckGraph(), { onMedia: async () => {} });
         navigation.navigateToView("lernen");
         return decks;
       }}

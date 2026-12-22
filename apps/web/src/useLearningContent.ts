@@ -1,22 +1,34 @@
 import React from "react";
 import type { SummaryGenerationInput } from "./aiLearningSummary.ts";
 import type { AiSourceCardsRequest } from "#core/aiSourceCardsContract.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "#data/database.types.ts";
+import type { WorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
+import type { WorkspaceRepository } from "#data/workspaceRepository.ts";
+import type { WorkspaceStore } from "#data/workspaceStore.ts";
 import type { LearningContentAccount } from "./learningSummaries.ts";
 import type { QuizGenerationInput } from "./quiz.ts";
-import { useAppServices } from "./useAppServices.ts";
-import { useWorkspaceStore } from "./useWorkspaceStore.ts";
 
-/** Summaries, mind maps, quizzes and AI cards from a source, for the signed-in account. */
-export function useLearningContent() {
-  const { cloud, repository, hydration } = useAppServices();
-  const store = useWorkspaceStore();
+/**
+ * Summaries, mind maps, quizzes, AI cards from a source and the sample deck, for the signed-in account. The app shell
+ * creates it: an `import()` in a screen makes its files part of that screen, which are then prefetched with it.
+ */
+export function useLearningContent({ store, repository, hydration, cloud }: {
+  store: WorkspaceStore; repository: WorkspaceRepository | null; hydration: WorkspaceHydrationService | null; cloud: SupabaseClient<Database>;
+}) {
   return React.useMemo(() => {
+    if (!repository) return null;
     const accountId = () => store.get().state?.profile.userId;
     return {
       /** Without the cloud the documents stay in this browser. */
       account(): LearningContentAccount | null {
         const userId = accountId();
         return userId ? { userId, cloud } : null;
+      },
+
+      async sampleDeckGraph() {
+        const { createWorldCapitalsImportGraph } = await import("./fixtures/worldCapitals.ts");
+        return createWorldCapitalsImportGraph();
       },
 
       async hasSummaries(deckId: string) {

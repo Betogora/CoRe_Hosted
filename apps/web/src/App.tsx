@@ -20,6 +20,7 @@ import { useAccountWorkspace } from "./useAccountWorkspace.ts";
 import { useDeckSummaries } from "./useDeckSummaries.ts";
 import { AppServicesContext } from "./useAppServices.ts";
 import { useImportSession } from "./useImportSession.ts";
+import { useLearningContent } from "./useLearningContent.ts";
 import { useLearningClock } from "./useLearningClock.ts";
 import { usePomodoroTimer } from "./usePomodoroTimer.ts";
 import { useWorkspaceSync } from "./useWorkspaceSync.ts";
@@ -201,6 +202,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, cloud: supabase,
     syncEngine: () => syncEngineRef.current, refresh: latestRefresh,
   }) : null, [latestHydration, latestRefresh, supabase, syncEngineRef, workspaceRepository, workspaceStore]);
+  const learningContent = useLearningContent({ store: workspaceStore, repository: workspaceRepository, hydration: workspaceHydrationService, cloud: supabase });
   const importSession = useImportSession(importCommands, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
   const flagNamesKey = state?.profile.uiPreferences.flagNames.join("\n") ?? "";
   const cardEditorServices = React.useMemo(() => cardCommands?.createCardEditorServices(flagNamesKey.split("\n"), openSettings) ?? null, [cardCommands, flagNamesKey, openSettings]);
@@ -228,9 +230,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     let active = true;
     void requestPersistentWorkspaceStorage().then(async (status) => {
       if (active) workspaceStore.set({ storageStatus: status });
-      if (workspaceHydrationService) {
-        await workspaceHydrationService.enforceQuota(study.decks?.flatMap((deck) => deck.cards.map((card) => card.id)) ?? []);
-      }
+      await workspaceHydrationService?.enforceQuota(study.decks?.flatMap((deck) => deck.cards.map((card) => card.id)) ?? []);
     });
     return () => { active = false; };
   }, [authPhase, study.decks, studyRequest, workspaceHydrationService, workspaceRepository]);
@@ -256,7 +256,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     );
   }
 
-  if (!shouldShowAppShell(authPhase) || !workspaceRepository || !state || !cardCommands || !deckCommands || !cardEditorServices || !studyPreparation || !importCommands) {
+  if (!shouldShowAppShell(authPhase) || !workspaceRepository || !state || !cardCommands || !deckCommands || !cardEditorServices || !studyPreparation || !importCommands || !learningContent) {
     return <LoadingScreen />;
   }
 
@@ -264,7 +264,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const services = {
     navigation, settings, clock, pomodoro, sync, study, studyStart, studyPreparation, cardCommands, cardEditorServices, deckCommands,
     importCommands, importSession, variantBatch, requestDeckCoreMode: deckCommands.setDeckCoreMode, signOut: () => account.signOut(workspaceStore.get().state?.profile),
-    hydration: workspaceHydrationService, mediaStore, cloud: supabase, repository: workspaceRepository,
+    hydration: workspaceHydrationService, mediaStore, learningContent,
   };
   const studyDeck = studyRequest ? study.decks?.find((deck) => deck.id === studyRequest.deckId) ?? null : null;
   const deckSettingsDialog = deckSettings ? <React.Suspense fallback={null}><DeckSettingsScreenWiring /></React.Suspense> : null;
