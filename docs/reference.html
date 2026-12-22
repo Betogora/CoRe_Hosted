@@ -11590,6 +11590,11 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 </tr>
 </thead>
 <tbody><tr>
+<td>2026-12-22</td>
+<td>Datenkorrektur</td>
+<td><code>20261222083451_variantenschwelle_sieben_tage</code> (Variantenschwelle 21 → 7 Tage) per <code>supabase db push --linked</code> nach dem Merge von PR #247 (<code>fbc235ae</code>) und erfolgreichem Production-Deployment; 342 aktive Stapel und 3 Kontovorgaben umgestellt, kein aktiver Stapel und kein Konto mehr auf 21, alle 342 Stapel mit neuer Sync-Marke. 39 gelöschte Stapel unverändert.</td>
+</tr>
+<tr>
 <td>2026-12-15</td>
 <td>Migration, Release</td>
 <td><code>20261210100158_lernstand_typisiert</code>, <code>20261210190000_katalog_normalisiert</code>, <code>20261213120000_ids_als_uuid</code> und <code>20261213180000_sync_in_mengen</code> per <code>supabase db push --linked --include-all</code> (13:58–13:59), unmittelbar danach PR #233 gemergt (<code>0dd53664</code>), Production-Deployment <code>dpl_EzPgRsDFHKsyr8G5pJGNbnf2zB85</code> erfolgreich. Vorher Probe am Production-Dump in getrenntem lokalem Stack: Zeilen, Lernstand, Bewertungen und Statistik unverändert, Sperrdauer rund 10 s; Backup-Dump lokal. Danach <code>verify_schema_v1.sql</code> grün, 20 Funktionen ohne <code>security definer</code> und ohne <code>anon</code>, alle Zählungen gleich (11.670 Karten, 9.874 Notizen, 6.634 Bewertungen), IDs als UUID. Anmeldung, Abgleich ab Cursor 0 und Hochladen einer Bewertung mit eigenem Konto geprüft. Hosted-Smoke nicht ausgeführt.</td>
