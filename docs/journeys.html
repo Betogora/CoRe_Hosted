@@ -7209,7 +7209,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .dashboard-widget { --dashboard-widget-height: var(--dashboard-tile-height); min-width: 0; grid-column: span 1; border-radius: var(--core-radius-panel); }
 .dashboard-widget[data-width="full"] { --dashboard-widget-height: var(--dashboard-list-height); grid-column: 1 / -1; }
 .dashboard-widget-body, .dashboard-widget-content { min-width: 0; }
-.dashboard-widget-content { height: var(--dashboard-widget-height); }
+/* Tiles below the fold skip their layout until they come near; the intrinsic height stands in on phones, where tiles size themselves. */
+.dashboard-widget-content { height: var(--dashboard-widget-height); content-visibility: auto; contain-intrinsic-height: auto var(--dashboard-widget-height); overflow-clip-margin: 2rem; }
 .dashboard-widget-content > * { height: 100%; overflow: hidden; }
 .dashboard-pins { display: flex; flex-direction: column; }
 /* The list scrolls in the panel padding; the end padding keeps the focus ring of the row actions visible. */
