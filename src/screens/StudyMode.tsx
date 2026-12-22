@@ -667,7 +667,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                       <div className={`mt-4 grid items-start ${NOTE_INSET}`} data-testid="review-answer-tools">
                         <Disclosure summary="Original" className="[grid-area:1/1]" open={showOriginal} onToggle={(event) => setShowOriginal(event.currentTarget.open)}>
                           {showOriginal ? (
-                            <section aria-label="Originalkarte" className="mx-[calc(-1*clamp(1rem,3vw,2rem))] mt-3 rounded-panel bg-core-subtle" data-testid="base-card-reference">
+                            <section aria-label="Originalkarte" className="mx-[calc(-1*clamp(1rem,3vw,2rem))] mt-3 rounded-panel border border-core-border bg-core-surface" data-testid="base-card-reference">
                               <NoteCardContent note={currentNote} card={current.card} mediaUrls={studyMediaUrls} revealed onReveal={() => undefined} />
                             </section>
                           ) : null}

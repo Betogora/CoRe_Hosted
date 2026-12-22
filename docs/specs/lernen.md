@@ -11,9 +11,9 @@ Neu | noch nie beantwortet
 -> erste Antwort
 Lernen | Lernschritte nach 1 und 10 Minuten
 -> letzter Schritt „Gut“ oder jederzeit „Leicht“
-Wiederholung, jung | Abstände in Tagen nach dem Gedächtnismodell
+Wiederholung, jung | Abstände in Tagen nach dem Gedächtnismodell; ab der Stapelschwelle können Varianten erscheinen
 -> Haltbarkeit ab 21 Tagen
-[erfolg] Wiederholung, reif | ab der Stapelschwelle können Varianten erscheinen
+[erfolg] Wiederholung, reif | die Erinnerung hält mindestens drei Wochen
 Pfeil: „Nochmal“ in der Wiederholung zählt als Fehler
 Folge: Nach einem Fehler
 [gefahr] Wiederlernen | Schritt nach 10 Minuten, die Haltbarkeit bricht ein
@@ -134,7 +134,7 @@ Gruppe:
 Originalkarte | wird selbst abgefragt; die Kette wartet
 ```
 
-- Die Schwelle `Haltbarkeit für Varianten` beträgt je Stapel 7, 21 (Standard) oder 60 Tage. Die Zielerinnerung ändert sie nicht, sondern nur, wann eine Karte sie erreicht; die Einstellung nennt dafür einen berechneten Beispieltag. Der Mindestabstand schützt vor kurzen Abständen nach `Schwer`, beim Vorziehen und in Prüfungssitzungen.
+- Die Schwelle `Haltbarkeit für Varianten` beträgt je Stapel 7 (Standard), 21 oder 60 Tage. Die Zielerinnerung ändert sie nicht, sondern nur, wann eine Karte sie erreicht; die Einstellung nennt dafür einen berechneten Beispieltag. Der Mindestabstand schützt vor kurzen Abständen nach `Schwer`, beim Vorziehen und in Prüfungssitzungen.
 - Die Kette besteht aus den aktiven Varianten, die ältesten zuerst, höchstens so viele, wie der Stapel je Karte erlaubt (1 bis 3). Der Lernstand merkt sich die erreichte Stufe; Stufe 0 ist die Karte selbst.
 - Nach einer Variante führen `Gut` und `Leicht` zur nächsten Stufe, `Schwer` wiederholt die Variante, `Nochmal` geht eine Stufe zurück. Antworten auf die Karte selbst ändern die Stufe nicht.
 - Nach der letzten Variante kommt die, deren Formulierung am längsten nicht gesehen wurde; `Schwer` wiederholt auch dann die eben gefragte.

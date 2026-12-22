@@ -199,7 +199,7 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
           <div className={`grid justify-items-start gap-3 rounded-panel ${refused ? "bg-core-subtle" : "bg-core-warning-soft"} p-4`} role="status" data-testid={refused ? "variant-refusal" : "variant-failure"}>
             <div className="grid gap-0.5">
               <p className="core-body font-semibold text-core-text">{failure}</p>
-              <p className="core-body text-core-secondary">{refused ? `${readiness.activeCount ? "Mehr Formulierungen braucht diese Karte nicht." : "Diese Frage sitzt am besten so, wie sie ist."} Du lernst sie ganz normal weiter.` : actionError?.message ?? "Dein Lernstand bleibt erhalten."}</p>
+              <p className="core-body text-core-secondary">{refused ? `${readiness.activeCount ? "Mehr Formulierungen braucht diese Karte nicht." : "Diese Frage lässt sich kaum besser stellen."} Du lernst sie ganz normal weiter.` : actionError?.message ?? "Dein Lernstand bleibt erhalten."}</p>
             </div>
             {canRetry ? generateButton("Erneut versuchen", RefreshCw) : null}
           </div>

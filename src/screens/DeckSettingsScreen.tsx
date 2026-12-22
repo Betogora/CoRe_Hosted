@@ -20,6 +20,7 @@ import { createDeckLearningSettingsDraft, createDeckSettingsDraft, normalizeDeck
 import type { Deck, LearningProfileTemplate } from "../coreTypes.ts";
 import type { OfflineDeckRecord } from "../workspaceReplica.ts";
 import type { DeckMutationResult } from "../coreWorkspace.ts";
+import type { VariantSupply } from "../variantSupply.ts";
 
 export interface DeckSettingsScreenProps {
   section: DeckSettingsSection;
@@ -47,8 +48,8 @@ export interface DeckSettingsScreenProps {
     running: boolean;
     /** Null while unknown. */
     cardsWithoutVariant: number | null;
-    /** Null while unknown; the cards due today whose variant is missing. */
-    dueWithoutVariant: string[] | null;
+    /** Null while unknown. */
+    dueSupply: VariantSupply | null;
     countOlder: (deck: Deck, signal: AbortSignal) => Promise<number>;
   };
   onClose: () => unknown;
@@ -103,8 +104,9 @@ function DeckIconPicker({ value, color, onChange }: { value: string; color: stri
 
 
 export function DeckSettingsScreen({ section, onSelectSection, deck, decks, learningProfiles, onSaveSettings, onApplyLearningProfile, onSaveLearningProfiles, onDraftStateChange, onRequestContextAction, onCreateSubdeck, onDeleteDeck, onSelectDeck, onOpenGlobalSettings, offlineDeck = null, bodyCache = null, onDownloadDeck, onRemoveDeckDownload, variantGeneration, onClose, footer }: DeckSettingsScreenProps) {
-  const { running: variantGenerationRunning = false, cardsWithoutVariant = null, dueWithoutVariant = null, countOlder } = variantGeneration ?? {};
-  const dueWithoutVariantCount = dueWithoutVariant?.length ?? 0;
+  const { running: variantGenerationRunning = false, cardsWithoutVariant = null, dueSupply = null, countOlder } = variantGeneration ?? {};
+  const dueWithoutVariantCount = dueSupply?.missing.length ?? 0;
+  const dueWithoutVariantText = `${dueSupply?.partial ? "mind. " : ""}${dueWithoutVariantCount.toLocaleString("de-DE")}`;
   const initialDraft = deck ? createDeckSettingsDraft(deck) : null;
   const [baseline, setBaseline] = React.useState<DeckSettingsDraft | null>(initialDraft);
   const [draft, setDraft] = React.useState<DeckSettingsDraft | null>(initialDraft);
@@ -362,11 +364,11 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
                   <div className="core-settings-row-text">
                     <span className="core-settings-row-title">Fehlende Varianten</span>
                     {variantGenerationRunning || cardsWithoutVariant !== null || dueWithoutVariantCount ? <span className="core-settings-row-hint" data-testid="deck-settings-variant-count">{variantGenerationRunning ? "Werden gerade vorbereitet"
-                      : cardsWithoutVariant === null ? `${dueWithoutVariantCount.toLocaleString("de-DE")} heute fällig`
-                      : !cardsWithoutVariant ? "Keine" : `${cardsWithoutVariant.toLocaleString("de-DE")} ${cardsWithoutVariant === 1 ? "Karte" : "Karten"}${dueWithoutVariantCount ? `, ${dueWithoutVariantCount.toLocaleString("de-DE")} davon heute fällig` : ""}`}</span> : null}
+                      : cardsWithoutVariant === null ? `${dueWithoutVariantText} heute fällig`
+                      : !cardsWithoutVariant ? "Keine" : `${cardsWithoutVariant.toLocaleString("de-DE")} ${cardsWithoutVariant === 1 ? "Karte" : "Karten"}${dueWithoutVariantCount ? `, ${dueWithoutVariantText} davon heute fällig` : ""}`}</span> : null}
                   </div>
                   <div className="core-settings-row-control">
-                    {dueWithoutVariantCount ? <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck, { cardIds: dueWithoutVariant! })}>Heutige vorbereiten</ActionButton> : null}
+                    {dueWithoutVariantCount ? <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck, { cardIds: dueSupply!.missing })}>Heutige vorbereiten</ActionButton> : null}
                     {cardsWithoutVariant === 0 ? null : <ActionButton type="button" variant="secondary" icon={dueWithoutVariantCount ? undefined : Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck)}>Alle vorbereiten</ActionButton>}
                   </div>
                 </div>

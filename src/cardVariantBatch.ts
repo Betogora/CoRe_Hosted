@@ -190,7 +190,7 @@ export interface CardVariantBatchSummary {
 export function summarizeCardVariantBatch(result: CardVariantBatchResult, mode: CardVariantBatchMode = "missing"): CardVariantBatchSummary {
   const left = [
     ...(result.notRephrasable.length ? [`${result.notRephrasable.length.toLocaleString("de-DE")} ${mode === "refresh"
-      ? result.notRephrasable.length === 1 ? "behält die ältere Variante" : "behalten die ältere Variante"
+      ? result.notRephrasable.length === 1 ? "bleibt unverändert" : "bleiben unverändert"
       : result.notRephrasable.length === 1 ? "bleibt beim Original" : "bleiben beim Original"}`] : []),
     ...(result.failed.length ? [`${result.failed.length.toLocaleString("de-DE")} fehlgeschlagen`] : []),
     ...(result.stopped && result.open.length ? [`${result.open.length.toLocaleString("de-DE")} offen`] : []),

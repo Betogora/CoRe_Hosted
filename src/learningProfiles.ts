@@ -13,6 +13,8 @@ import { normalizeDayStartHour } from "./learningDay.ts";
 import { normalizeEasyDays } from "./easyDays.ts";
 import { normalizeExamPlanningSettings } from "./examPlanSettings.ts";
 
+export const DEFAULT_VARIANT_THRESHOLD_DAYS = 7;
+
 export interface LearningSettingsInput {
   newCardsPerDay?: unknown;
   maximumReviewsPerDay?: unknown;
@@ -379,7 +381,7 @@ function normalizeGlobalLearningDefaults(value: unknown, profiles: LearningProfi
     learningProfileSource: selectedProfile
       ? { id: selectedProfile.id, contentVersion: hasStoredValues && storedSource ? storedSource.contentVersion : selectedProfile.contentVersion }
       : null,
-    variantThresholdDays: wholeNumber(input.variantThresholdDays, 21, 1, 1000),
+    variantThresholdDays: wholeNumber(input.variantThresholdDays, DEFAULT_VARIANT_THRESHOLD_DAYS, 1, 1000),
     maxActiveVariantsPerCard: wholeNumber(input.maxActiveVariantsPerCard, 2, 1, 10),
   };
 }

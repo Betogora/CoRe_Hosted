@@ -180,7 +180,7 @@ test("summary sends clean results to a toast and keeps failures and stops in the
   assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 0 }), { kind: "toast", title: "Keine Karte ohne Variante gefunden.", detail: "" });
   assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 1, open: ["a"], stopped: { reason: "cancelled" } }), { kind: "toast", title: "Gestoppt. 1 Variante bleibt gespeichert.", detail: "1 offen" });
   assert.deepEqual(summarizeCardVariantBatch({ ...base, notRephrasable: ["a", "b"], failed: ["c"] }), { kind: "bar", title: "3 Varianten erstellt", detail: "2 bleiben beim Original, 1 fehlgeschlagen" });
-  assert.equal(summarizeCardVariantBatch({ ...base, notRephrasable: ["a"] }, "refresh").detail, "1 behält die ältere Variante");
+  assert.equal(summarizeCardVariantBatch({ ...base, notRephrasable: ["a"] }, "refresh").detail, "1 bleibt unverändert");
   assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 2, open: ["a", "b"], stopped: { reason: "error", message: "Keine Verbindung" } }), { kind: "bar", title: "Keine Verbindung: 2 Varianten erstellt", detail: "2 offen" });
 });
 

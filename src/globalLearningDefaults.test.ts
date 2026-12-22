@@ -50,3 +50,9 @@ test("applying global defaults preserves deck identity, appearance, cards, histo
   assert.equal(applied.deckSettings.newCardsPerDay, 48);
   assert.equal(applied.deckSettings.newCardsTodayOverride, null);
 });
+
+test("ein neues Konto beginnt mit 7 Tagen Haltbarkeit für Varianten, gespeicherte 21 Tage bleiben", () => {
+  assert.equal(createGlobalDefaultDeckSettings(getGlobalSchedulerPreferences({})).variantThresholdDays, 7);
+  const stored = getGlobalSchedulerPreferences({ schedulerPreferences: { defaultLearningSettings: { variantThresholdDays: 21 } } });
+  assert.equal(createGlobalDefaultDeckSettings(stored).variantThresholdDays, 21);
+});

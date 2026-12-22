@@ -6,6 +6,7 @@ import { getGlobalSchedulerPreferences } from "../deckSettings.ts";
 import type { DeckSettingsSection } from "../appNavigation.ts";
 import type { Deck } from "../coreTypes.ts";
 import type { OfflineDeckRecord } from "../workspaceReplica.ts";
+import type { VariantSupply } from "../variantSupply.ts";
 import { DeckSettingsScreen } from "./DeckSettingsScreen.tsx";
 import { getDeckAppearance } from "../ui/deckAppearance.tsx";
 
@@ -180,7 +181,7 @@ test("offline usage distinguishes cache, protected download and pending updates"
 });
 
 test("variant generation is offered only for decks with CoRe switched on, names the cards without one and locks while running", () => {
-  const render = (currentDeck: Deck, running: boolean, cardsWithoutVariant: number | null = null, dueWithoutVariant: string[] | null = null) => renderToStaticMarkup(
+  const render = (currentDeck: Deck, running: boolean, cardsWithoutVariant: number | null = null, dueSupply: VariantSupply | null = null) => renderToStaticMarkup(
     <DeckSettingsScreen
       section="stapel"
       onSelectSection={() => undefined}
@@ -196,7 +197,7 @@ test("variant generation is offered only for decks with CoRe switched on, names 
       onDeleteDeck={async () => null}
       onSelectDeck={() => undefined}
       onOpenGlobalSettings={() => undefined}
-      variantGeneration={{ start: () => undefined, running, cardsWithoutVariant, dueWithoutVariant, countOlder: async () => 0 }}
+      variantGeneration={{ start: () => undefined, running, cardsWithoutVariant, dueSupply, countOlder: async () => 0 }}
       onClose={() => undefined}
     />,
   );
@@ -216,7 +217,8 @@ test("variant generation is offered only for decks with CoRe switched on, names 
   assert.match(missing, /data-testid="deck-settings-variant-count"[^>]*>12 Karten</);
   assert.match(missing, />Alle vorbereiten</);
   assert.doesNotMatch(missing, /Heutige vorbereiten/);
-  assert.match(render(coreOn, false, 12, ["a", "b"]), />12 Karten, 2 davon heute fällig<[\s\S]*>Heutige vorbereiten<[\s\S]*>Alle vorbereiten</);
+  assert.match(render(coreOn, false, 12, { ready: [], missing: ["a", "b"], partial: false }), />12 Karten, 2 davon heute fällig<[\s\S]*>Heutige vorbereiten<[\s\S]*>Alle vorbereiten</);
+  assert.match(render(coreOn, false, 1200, { ready: [], missing: ["a", "b"], partial: true }), />1\.200 Karten, mind\. 2 davon heute fällig</);
   const complete = render(coreOn, false, 0);
   assert.match(complete, /data-testid="deck-settings-variant-count"[^>]*>Keine</);
   assert.match(complete, />Ersetzen</);

@@ -5,6 +5,7 @@ import type { DeckLearningSettingsDraft } from "../settingsDraft.ts";
 import { SettingsSaveBar } from "../ui/SettingsSaveBar.tsx";
 import { useAppServices } from "../useAppServices.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
+import type { VariantSupply } from "../variantSupply.ts";
 import { DeckSettingsScreen } from "./DeckSettingsScreen.tsx";
 
 export function DeckSettingsScreenWiring() {
@@ -24,19 +25,21 @@ export function DeckSettingsScreenWiring() {
     return () => { active = false; };
   }, [deckCommands, deckId, offlineDeck]);
   const [cardsWithoutVariant, setCardsWithoutVariant] = React.useState<number | null>(null);
-  const [dueWithoutVariant, setDueWithoutVariant] = React.useState<string[] | null>(null);
+  const [dueSupply, setDueSupply] = React.useState<VariantSupply | null>(null);
   const { count, countWithoutVariant, loadSupply, running: variantsRunning } = variantBatch;
   const countOlder = React.useCallback(async (deck: Deck, signal: AbortSignal) => (await count(deck, { mode: "refresh" }, signal)).cardIds.length, [count]);
+  // The dialog stays open after saving, and subdecks count with their own settings.
+  const variantSettings = decks?.map(({ deckSettings: { coreMode, variantThresholdDays, maxActiveVariantsPerCard } }) => [coreMode, variantThresholdDays, maxActiveVariantsPerCard].join()).join(";");
   React.useEffect(() => {
     setCardsWithoutVariant(null);
-    setDueWithoutVariant(null);
+    setDueSupply(null);
     const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === deckId);
     if (!deck || variantsRunning) return undefined;
     let active = true;
     void countWithoutVariant(deck).then((count) => { if (active) setCardsWithoutVariant(count); }, () => undefined);
-    void loadSupply(deck.id).then((supply) => { if (active) setDueWithoutVariant(supply?.missing ?? null); }, () => undefined);
+    void loadSupply(deck.id).then((supply) => { if (active) setDueSupply(supply); }, () => undefined);
     return () => { active = false; };
-  }, [countWithoutVariant, deckId, loadSupply, variantsRunning, workspaceStore]);
+  }, [countWithoutVariant, deckId, loadSupply, variantSettings, variantsRunning, workspaceStore]);
   if (!deckSettings || !decks) return null;
   return (
     <DeckSettingsScreen
@@ -67,7 +70,7 @@ export function DeckSettingsScreenWiring() {
       }}
       onSelectDeck={(deckId) => settings.selectSettingsOverlay({ deckSettings: { deckId, section: deckSettings.section } })}
       onOpenGlobalSettings={getCurrentRoute().mode === "study" ? undefined : settings.returnToSettings}
-      variantGeneration={workspaceHydrationService ? { start: variantBatch.start, running: variantBatch.running, cardsWithoutVariant, dueWithoutVariant, countOlder } : undefined}
+      variantGeneration={workspaceHydrationService ? { start: variantBatch.start, running: variantBatch.running, cardsWithoutVariant, dueSupply, countOlder } : undefined}
       offlineDeck={offlineDeck}
       bodyCache={focusedDeckBodyCache}
       onDownloadDeck={workspaceHydrationService ? deckCommands.downloadDeck : undefined}

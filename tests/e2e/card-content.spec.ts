@@ -37,7 +37,7 @@ test("[Vertrag: KI-Variante, Reveal, Originalkarte und Variantenverwaltung] @gol
   await openSettingsArea(deckSettingsDialog(page), "tagesrunde");
   await page.getByTestId("learning-settings-new-cards").fill("0");
   await page.getByTestId("learning-settings-max-reviews").fill("1");
-  // The fixture card lasts about 18 days, below the default threshold of 21.
+  // The fixture card lasts about 18 days.
   await openSettingsArea(deckSettingsDialog(page), "scheduler");
   await page.getByRole("group", { name: "Haltbarkeit für Varianten" }).getByRole("button", { name: "7 Tage", exact: true }).click();
   await page.getByTestId("settings-save-bar").getByRole("button", { name: "Speichern" }).click();
