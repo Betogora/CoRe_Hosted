@@ -121,7 +121,7 @@ test("Direkte Bearbeitung mit allen Textwerkzeugen oben, automatischer Werkzeugw
   expect(await title.evaluate((el) => [(el as HTMLInputElement).selectionStart, (el as HTMLInputElement).selectionEnd])).toEqual([0, 10]);
 });
 
-test("Bilder in Stichwortdetails und Textkarten sowie freie Kastenfarben überstehen Reload", async ({ page }) => {
+test("Bilder in Stichwortdetails und Textkarten sowie freie Kastenfarben überstehen Reload", { tag: "@chromium" }, async ({ page }) => {
   const panel = await openMindMaps(page); await root(panel, "Energie"); await node(panel, "Energie").dblclick();
   await panel.getByRole("textbox", { name: "Kartentext bearbeiten" }).fill("Mein Text.");
   await panel.getByLabel("Bild hinzufügen", { exact: true }).setInputFiles(image);
@@ -335,7 +335,7 @@ test.describe("Touch-Gesten", () => {
   }
   async function center(card: Locator) { const r = (await card.boundingBox())!; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }
 
-  test("Doppeltippen bearbeitet, Langdrücken wählt die Karte und öffnet Hinzufügen", async ({ page }) => {
+  test("Doppeltippen bearbeitet, Langdrücken wählt die Karte und öffnet Hinzufügen", { tag: "@chromium" }, async ({ page }) => {
     const panel = await openMindMaps(page); await children(panel);
     const point = await center(node(panel, "Ast A"));
     await page.touchscreen.tap(point.x, point.y); await page.touchscreen.tap(point.x, point.y);
@@ -346,7 +346,7 @@ test.describe("Touch-Gesten", () => {
     await expect(panel.getByRole("group", { name: "Mindmap-Werkzeug", exact: true }).getByRole("button", { name: "Hinzufügen", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("Zwei Finger zoomen um ihren Mittelpunkt", async ({ page }) => {
+  test("Zwei Finger zoomen um ihren Mittelpunkt", { tag: "@chromium" }, async ({ page }) => {
     const panel = await openMindMaps(page); await children(panel);
     const zoom = panel.locator(".core-mindmap-zoom span"), before = parseInt(await zoom.innerText(), 10);
     const box = (await panel.getByTestId("mindmap-canvas").boundingBox())!, mid = { x: box.x + box.width / 2, y: box.y + box.height - 120 };

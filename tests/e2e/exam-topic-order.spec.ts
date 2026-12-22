@@ -77,7 +77,7 @@ test("lange Themenlisten scrollen beim Ziehen bis zum letzten Thema", async ({ p
   await expect.poll(() => topicIds(list)).toEqual([...initial.slice(1), initial[0]]);
 });
 
-test("Touch verschiebt Themen ebenfalls über den Sortiergriff", async ({ page }) => {
+test("Touch verschiebt Themen ebenfalls über den Sortiergriff", { tag: "@chromium" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const demo = await openDemo(page), list = demo.getByRole("list", { name: "Themenreihenfolge", exact: true });
   await demo.getByText("Themenreihenfolge ändern", { exact: true }).click();

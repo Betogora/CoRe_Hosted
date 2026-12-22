@@ -203,6 +203,22 @@ zulässig:
 4. `auth.users`, `storage.objects` und alle fachlichen Tabellen müssen leer sein; Schema-Verify, Typdrift, RLS und Hosted-Smoke erneut. Bestehende Personen registrieren sich neu.
 5. Ein App-Rollback stellt gelöschte Daten nicht wieder her. Nach dem ersten extern genutzten Release entfällt dieser Ablauf zugunsten eines vorwärtskompatiblen Migrations- und Restorevertrags.
 
+### Sicherung und Rückspielprobe
+
+Der kostenlose Supabase-Tarif sichert nichts automatisch. Vor jeder Migration
+mit Datenumbau und sonst mindestens monatlich:
+
+1. `npm run backup:production -- --projekt=<Projekt-Ref>` (angemeldete Supabase
+   CLI, laufendes Docker) liest nur: Datenbank samt Auth-Konten und alle Medien
+   landen unter `CoRe-Sicherungen` im Benutzerordner, bereits geladene Medien
+   werden nicht erneut übertragen. Der Ordner enthält echte Lerndaten und
+   Passwort-Hashes; er gehört nie ins Repository oder in einen Cloud-Ordner.
+2. `npm run backup:production -- --probe=<Ordner der Sicherung>` spielt sie in
+   einen eigenen lokalen Stack ein, vergleicht Zeilenzahl je Tabelle, Inhalt
+   jedes Mediums und Medienverweise und entfernt den Stack wieder.
+
+Das Schema kommt aus `supabase/migrations/` desselben Commits.
+
 ### DB-Restore-Probe im Testprojekt
 
 1. Ein ausschließlich dafür bestimmtes Testprojekt und einen Zeitpunkt vor einer markierten Testmutation verwenden.

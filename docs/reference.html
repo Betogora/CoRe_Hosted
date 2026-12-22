@@ -10447,7 +10447,7 @@ Laufzeiten bei jedem Lauf selbst.</p>
 <tr>
 <td>manuell</td>
 <td>GitHub <code>paired-performance.yml</code></td>
-<td><code>tsx scripts/runLocalE2E.ts --gate=paired-performance</code></td>
+<td><code>npm run performance:messlatte</code> und <code>tsx scripts/runLocalE2E.ts --gate=paired-performance</code></td>
 <td>nein, Messung</td>
 </tr>
 </tbody></table>
@@ -10474,7 +10474,8 @@ Modultests laufen wegen datumsabhängiger Fälle täglich erneut.</li>
 <li><code>npm run test:e2e:catalog</code>: Specs aus <code>tests/e2e/support/catalogSpecs.ts</code> über
 <code>playwright.catalog.config.ts</code>, parallel gegen den generierten Katalog oder
 vollständig abgefangene App-Flows, ohne Docker und Supabase, eigener Vite-Server
-auf Port 5195.</li>
+auf Port 5195, in Chromium und WebKit (Safari; einmalig <code>npx playwright install chromium webkit</code>). <code>-- --project=chromium</code> nimmt nur einen; <code>@chromium</code> markiert
+Flows, die Playwrights WebKit technisch nicht ausführen kann.</li>
 <li><code>npm run test:e2e:affected:local</code>: wählt die Specs aus den Änderungen gegenüber
 der Merge-Basis mit <code>origin/main</code>, auch uncommittet (<code>scripts/affectedE2ESpecs.ts</code>),
 und läuft als PR-Job <code>affected-e2e</code>; lokal dient er der Fehlersuche.
@@ -10725,7 +10726,20 @@ Aufschlüsselung der Zeitanteile.</li>
 Auf zwei Runnern wechseln sich beide Builds je Runde ab, denn getrennte Läufe
 streuen zwischen Runnern bis 45 %. Die Zusammenfassung des Laufs zeigt je
 Szenario Median und p75 vorher und nachher und die Änderung gegen die Basis
-desselben Runners; „uneinheitlich“ heißt, die Runner widersprechen sich.</li>
+desselben Runners; „uneinheitlich“ heißt, die Runner widersprechen sich.
+<code>-f umfang=startmatrix</code> misst nur die Startmatrix der Messlatte (unten).</li>
+<li><code>npm run performance:messlatte</code> gibt die War/Ist-Tabelle des Umbaus aus: „War“
+ist der Stand vor dem Umbau oder <code>--war=&lt;Commit&gt;</code>, „Ist“ der Arbeitsstand samt
+offener Änderungen. <code>--teile=start,daten,touch</code> wählt die Teile, <code>--netze</code>,
+<code>--arten</code> und <code>--runs</code> grenzen die Starts ein; <code>touch</code> liest den Katalog aus dem letzten
+<code>docs:build</code>. Die Startmatrix braucht kein
+Supabase: Beide Builds laufen im Wechsel über HTTP/2 und Brotli gegen
+aufgezeichnete Cloud-Antworten (<code>tests/performance/start-cloud.json.gz</code>), mit
+vierfach verlangsamter CPU auf WLAN (50 Mbit/s, 30 ms), 4G (9 Mbit/s, 170 ms)
+und schwachem Netz (1,6 Mbit/s, 150 ms). Der Verbindungsaufbau (DNS, TLS) ist
+nicht enthalten. Ändert sich der Vertrag der Startabfragen, zeichnet
+<code>--aufzeichnen</code> sie gegen das laufende lokale Supabase neu auf. Lokal streut
+derselbe Build um 10 bis 25 %; Entscheidungen darunter trifft der Workflow.</li>
 <li>Ein rotes Gate bleibt rot; ein fehlendes oder nur technisch erzeugtes Artefakt
 ist kein Freigabenachweis. Feld-p75/p95 und die vollständige 100k-Browserjourney
 misst der Lauf nicht.</li>
@@ -10949,7 +10963,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td><code>tests/e2e/note-presentation.spec.ts</code></td>
 <td><code>integration</code></td>
 <td>Katalog-Kartenbausteine: Eintippen, Auswahlmodi, Hinweise, Script-CSP, Formelschriften, Medien, Sprachausgabe, Textauswahl ohne Einblendung.</td>
-<td>Chromium, generierte Doku</td>
+<td>Chromium, WebKit, generierte Doku</td>
 </tr>
 <tr>
 <td>Kartenlebenszyklus, Batch-Erstellung, Stapel-IA und URL-Kontext</td>
@@ -11224,6 +11238,20 @@ zulässig:</p>
 <li><code>auth.users</code>, <code>storage.objects</code> und alle fachlichen Tabellen müssen leer sein; Schema-Verify, Typdrift, RLS und Hosted-Smoke erneut. Bestehende Personen registrieren sich neu.</li>
 <li>Ein App-Rollback stellt gelöschte Daten nicht wieder her. Nach dem ersten extern genutzten Release entfällt dieser Ablauf zugunsten eines vorwärtskompatiblen Migrations- und Restorevertrags.</li>
 </ol>
+<h3 id="operations--sicherung-und-rückspielprobe" class="core-heading-3" tabindex="-1">Sicherung und Rückspielprobe <a class="docs-anchor" href="#operations--sicherung-und-rückspielprobe" aria-label="Link zu Sicherung und Rückspielprobe">#</a></h3>
+<p>Der kostenlose Supabase-Tarif sichert nichts automatisch. Vor jeder Migration
+mit Datenumbau und sonst mindestens monatlich:</p>
+<ol>
+<li><code>npm run backup:production -- --projekt=&lt;Projekt-Ref&gt;</code> (angemeldete Supabase
+CLI, laufendes Docker) liest nur: Datenbank samt Auth-Konten und alle Medien
+landen unter <code>CoRe-Sicherungen</code> im Benutzerordner, bereits geladene Medien
+werden nicht erneut übertragen. Der Ordner enthält echte Lerndaten und
+Passwort-Hashes; er gehört nie ins Repository oder in einen Cloud-Ordner.</li>
+<li><code>npm run backup:production -- --probe=&lt;Ordner der Sicherung&gt;</code> spielt sie in
+einen eigenen lokalen Stack ein, vergleicht Zeilenzahl je Tabelle, Inhalt
+jedes Mediums und Medienverweise und entfernt den Stack wieder.</li>
+</ol>
+<p>Das Schema kommt aus <code>supabase/migrations/</code> desselben Commits.</p>
 <h3 id="operations--db-restore-probe-im-testprojekt" class="core-heading-3" tabindex="-1">DB-Restore-Probe im Testprojekt <a class="docs-anchor" href="#operations--db-restore-probe-im-testprojekt" aria-label="Link zu DB-Restore-Probe im Testprojekt">#</a></h3>
 <ol>
 <li>Ein ausschließlich dafür bestimmtes Testprojekt und einen Zeitpunkt vor einer markierten Testmutation verwenden.</li>
@@ -11565,6 +11593,11 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 </tr>
 </thead>
 <tbody><tr>
+<td>2026-12-22</td>
+<td>Sicherung, Rückspielprobe</td>
+<td><code>npm run backup:production</code> las Datenbank (53.444 Zeilen, 53 Tabellen) und 3.649 Medien aus beiden Speichern (899 MB) in 6 Minuten auf den Rechner. Rückspielung in einen eigenen lokalen Stack in 2,5 Minuten: Konten und 18 Fachtabellen mit gleicher Zeilenzahl, alle Medien mit gleichem Inhalt, kein Medienverweis ohne Datei; Stack danach entfernt. Production nur gelesen.</td>
+</tr>
+<tr>
 <td>2026-12-15</td>
 <td>Migration, Release</td>
 <td><code>20261210100158_lernstand_typisiert</code>, <code>20261210190000_katalog_normalisiert</code>, <code>20261213120000_ids_als_uuid</code> und <code>20261213180000_sync_in_mengen</code> per <code>supabase db push --linked --include-all</code> (13:58–13:59), unmittelbar danach PR #233 gemergt (<code>0dd53664</code>), Production-Deployment <code>dpl_EzPgRsDFHKsyr8G5pJGNbnf2zB85</code> erfolgreich. Vorher Probe am Production-Dump in getrenntem lokalem Stack: Zeilen, Lernstand, Bewertungen und Statistik unverändert, Sperrdauer rund 10 s; Backup-Dump lokal. Danach <code>verify_schema_v1.sql</code> grün, 20 Funktionen ohne <code>security definer</code> und ohne <code>anon</code>, alle Zählungen gleich (11.670 Karten, 9.874 Notizen, 6.634 Bewertungen), IDs als UUID. Anmeldung, Abgleich ab Cursor 0 und Hochladen einer Bewertung mit eigenem Konto geprüft. Hosted-Smoke nicht ausgeführt.</td>
@@ -11770,7 +11803,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <td>Erstes Production-Release <code>e600ac4</code>: kanonisch <code>dpl_CCF8hGMt236krS8CdPW5W9G1yWM9</code>, Preview <code>dpl_ADcYAJBLJWcZ9mu2cMJPeMAyCMGG</code>, vorher <code>dpl_3HhXHhqRiL6dSqpRALwDc6dXuBYP</code>. Preview-, staged- und Production-Smoke bestanden, kein 5xx; Redirect-Allowlist bestätigt.</td>
 </tr>
 </tbody></table>
-<p>Noch nie nachgewiesen: DB-Restore-Probe, Storage-Restore-Probe, realer Alarmempfang.</p>
+<p>Noch nie nachgewiesen: Restore-Proben in einem gehosteten Testprojekt samt Login und Kern-RLS, realer Alarmempfang.</p>
 </article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {

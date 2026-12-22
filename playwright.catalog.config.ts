@@ -22,11 +22,16 @@ export default defineConfig({
     timeout: 8_000,
   },
   use: {
-    ...devices["Desktop Chrome"],
     baseURL: "http://127.0.0.1:5195/",
     trace: "off",
     screenshot: "only-on-failure",
   },
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // Real touches need Chromium's protocol. Playwright's WebKit also lacks video codecs, `file:` pages while offline and
+    // images in IndexedDB without a profile, and like Safari it does not focus a clicked button.
+    { name: "webkit", use: { ...devices["Desktop Safari"] }, grepInvert: /@chromium/ },
+  ],
   webServer: {
     command: "npm run dev -- --mode e2e --port 5195",
     url: "http://127.0.0.1:5195/",

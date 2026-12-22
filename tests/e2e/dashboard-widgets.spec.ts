@@ -124,7 +124,7 @@ test("Widget-Drag scrollt den tatsächlichen Inhaltsbereich und Escape verwirft 
   await expect(page.getByTestId("drag-chip")).toHaveCount(0);
 });
 
-test("Touch-Drag übernimmt erst beim Loslassen; touchCancel verwirft die Vorschau", async ({ page }) => {
+test("Touch-Drag übernimmt erst beim Loslassen; touchCancel verwirft die Vorschau", { tag: "@chromium" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openEditor(page);
   const session = await page.context().newCDPSession(page);
@@ -334,7 +334,7 @@ test.describe("Maskottchen-Vorrat", () => {
     } finally { await context.close(); }
   });
 
-  test("Maskottchen-Vorrat: alle 37 Einzel-HTMLs funktionieren offline und ohne SVG-ID-Kollisionen", async ({ page, context }, info) => {
+  test("Maskottchen-Vorrat: alle 37 Einzel-HTMLs funktionieren offline und ohne SVG-ID-Kollisionen", { tag: "@chromium" }, async ({ page, context }, info) => {
     test.setTimeout(60_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

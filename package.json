@@ -47,6 +47,8 @@
     "ai-eval": "tsx scripts/aiEval/cli.ts",
     "measure:footprint": "python scripts/create_footprint_apkg.py && tsx scripts/measureContentFootprint.ts",
     "performance:measure:local": "tsx scripts/runLocalE2E.ts --gate=performance && npm run performance:gates",
+    "performance:messlatte": "tsx scripts/messlatte.ts",
+    "backup:production": "tsx scripts/backupProduction.ts",
     "performance:gates": "tsx scripts/verifyPerformanceGates.ts",
     "postbuild": "tsx scripts/verifyBuildChunks.ts",
     "preview": "vite preview"

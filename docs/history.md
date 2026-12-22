@@ -10,6 +10,7 @@ Neueste zuerst. Projekt `hirbiuiydczmnjqtoyqx` ist `CoRe-Database`.
 
 | Datum | Art | Nachweis |
 | --- | --- | --- |
+| 2026-12-22 | Sicherung, Rückspielprobe | `npm run backup:production` las Datenbank (53.444 Zeilen, 53 Tabellen) und 3.649 Medien aus beiden Speichern (899 MB) in 6 Minuten auf den Rechner. Rückspielung in einen eigenen lokalen Stack in 2,5 Minuten: Konten und 18 Fachtabellen mit gleicher Zeilenzahl, alle Medien mit gleichem Inhalt, kein Medienverweis ohne Datei; Stack danach entfernt. Production nur gelesen. |
 | 2026-12-15 | Migration, Release | `20261210100158_lernstand_typisiert`, `20261210190000_katalog_normalisiert`, `20261213120000_ids_als_uuid` und `20261213180000_sync_in_mengen` per `supabase db push --linked --include-all` (13:58–13:59), unmittelbar danach PR #233 gemergt (`0dd53664`), Production-Deployment `dpl_EzPgRsDFHKsyr8G5pJGNbnf2zB85` erfolgreich. Vorher Probe am Production-Dump in getrenntem lokalem Stack: Zeilen, Lernstand, Bewertungen und Statistik unverändert, Sperrdauer rund 10 s; Backup-Dump lokal. Danach `verify_schema_v1.sql` grün, 20 Funktionen ohne `security definer` und ohne `anon`, alle Zählungen gleich (11.670 Karten, 9.874 Notizen, 6.634 Bewertungen), IDs als UUID. Anmeldung, Abgleich ab Cursor 0 und Hochladen einer Bewertung mit eigenem Konto geprüft. Hosted-Smoke nicht ausgeführt. |
 | 2026-12-10 | Migration | `20261210120000_feedback_eine_art` (`erratum_reports.kind` nur noch `feedback`) per `supabase db push --linked` vor dem Merge von PR #232; 20 Meldungen übernommen, `verify_schema_v1.sql` grün, `migration list --linked` gleich. |
 | 2026-12-08 | Migration | `20261208185311_bewertungen_typisiert` (Lernstand je Bewertung als typisierte Spalten, `review_events_retention_idx` entfernt) per `supabase db push --linked` vor dem Merge von PR #224; 4.111 Bewertungen übernommen, alle mit Lernstand, `review_events` 5,0 → 3,1 MB. |
@@ -61,4 +62,4 @@ Neueste zuerst. Projekt `hirbiuiydczmnjqtoyqx` ist `CoRe-Database`.
 | 2026-08-01 | Rückbau, irreversibel | Labs- und Groß-APKG-Daten entfernt (`20260801103920_retire_labs_and_server_apkg.sql`, Storage-Bucket `core-imports` gelöscht), ohne Backup; Advisors geprüft. |
 | 2026-07-10 | Release | Erstes Production-Release `e600ac4`: kanonisch `dpl_CCF8hGMt236krS8CdPW5W9G1yWM9`, Preview `dpl_ADcYAJBLJWcZ9mu2cMJPeMAyCMGG`, vorher `dpl_3HhXHhqRiL6dSqpRALwDc6dXuBYP`. Preview-, staged- und Production-Smoke bestanden, kein 5xx; Redirect-Allowlist bestätigt. |
 
-Noch nie nachgewiesen: DB-Restore-Probe, Storage-Restore-Probe, realer Alarmempfang.
+Noch nie nachgewiesen: Restore-Proben in einem gehosteten Testprojekt samt Login und Kern-RLS, realer Alarmempfang.

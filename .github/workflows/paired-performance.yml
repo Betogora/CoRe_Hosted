@@ -12,12 +12,89 @@ on:
       runden:
         description: Runden je Runner (eine Runde misst jedes Szenario zehnmal je Variante)
         default: "3"
+      umfang:
+        description: Nur die schnelle Startmatrix (etwa 20 Minuten) oder auch die Läufe mit Supabase
+        type: choice
+        options: [alles, startmatrix]
+        default: alles
 
 permissions:
   contents: read
 
 jobs:
+  startmatrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        netz: [wlan, 4g, schwach]
+        runner: [1, 2]
+    steps:
+      - name: Vergleich auschecken
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.vergleich }}
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Chromium installieren
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Starts abwechselnd messen
+        env:
+          BASIS: ${{ inputs.basis }}
+          NETZ: ${{ matrix.netz }}
+        run: |
+          git fetch --no-tags origin "$BASIS"
+          npm run performance:messlatte -- --teile=start --war=FETCH_HEAD "--netze=$NETZ" --runs=10
+
+      - name: Messwerte hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: startmatrix-${{ github.run_id }}-${{ matrix.netz }}-${{ matrix.runner }}
+          path: test-results/messlatte/starts.json
+          retention-days: 30
+
+  startmatrix-summary:
+    needs: startmatrix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vergleich auschecken
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.vergleich }}
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Messwerte laden
+        uses: actions/download-artifact@v8
+        with:
+          pattern: startmatrix-${{ github.run_id }}-*
+          path: starts
+
+      - name: War/Ist-Tabelle schreiben
+        shell: bash
+        run: npx tsx scripts/messlatte.ts "--starts=$(ls starts/*/starts.json | paste -sd,)" | tee -a "$GITHUB_STEP_SUMMARY"
+
   measure:
+    if: inputs.umfang == 'alles'
     runs-on: ubuntu-latest
     timeout-minutes: 170
     strategy:

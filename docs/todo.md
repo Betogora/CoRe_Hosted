@@ -8,7 +8,7 @@ Unter „Jetzt“ geht der Umbau vor; der KI-Hillclimb kann parallel laufen.
 
 Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobil gelten dieselbe Oberfläche und derselbe Umfang wie im schmalen Browser. Umstellungen sind harte Schnitte ohne Altpfade in der App; die Daten der bestehenden Konten ziehen einmalig mit um (R5a).
 
-**Ablauf je Paket (R0, R1a und so weiter):** umsetzen, War/Ist-Werte der Messlatte ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt, Etappe 1 in zwei Teilen (vor und nach M1). R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
+**Ablauf je Paket (R1a, R1b und so weiter):** umsetzen, War/Ist-Werte der [Messlatte](test-portfolio.md#performance-gates) ausgeben, `audit-last-change`, committen, `git audit-ok`, pushen; erst dann beginnt das nächste. Jede Etappe hat einen eigenen Branch und wird nach Zustimmung als Ganzes gemergt, Etappe 1 in zwei Teilen (vor und nach M1). R5b, R6, R7, R8 und R10 legen ihre sichtbaren Änderungen vor der Umsetzung als Visual A/B Review vor (Bestehendes Ist gegen Soll, Neues als A, B und C) und ziehen danach die UI-Elemente nach.
 
 | Messwert | War (Labor, Dezember 2026) | Ziel |
 | --- | --- | --- |
@@ -18,11 +18,10 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 | Erste Synchronisation, 50.000 Karten | 15,8 s | ≤ 8 s |
 | Aktion auf 1.000 Karten | 2–4 s | ≤ 1 s |
 | Offene Konflikte im Konto aus Meldung ae13c370 | 537 | 0 |
-| Ansichten mit Touchzielen unter 44 px (390 px, 20 geprüft) | 9 | 0 |
+| Ansichten mit Touchzielen unter 44 px (390 px, 23 geprüft) | 10 | 0 |
 
 #### Etappe 1: Fundament und Start
 
-- [ ] **R0 – Messen und absichern:** Ein Befehl erzeugt die War/Ist-Tabelle. Netzprofile festlegen: WLAN 50 Mbit/s und 30 ms, 4G 9 Mbit/s und 170 ms, schwaches Netz wie im bestehenden Gate (1,6 Mbit/s, 150 ms), jeweils mit gedrosselter CPU, dazu offline. Je Profil Zeit, geladene Bytes, Zahl der nacheinander nötigen Anfragen und ungenutzt geladene Bytes erfassen. WebKit in die Browsertests aufnehmen. Datenbank und Medien der Production per Skript auf den Rechner sichern, weil der kostenlose Supabase-Tarif keine automatischen Sicherungen enthält, und in das lokale Supabase zurückspielen ([Restore-Proben](operations.md#6-datenbank-rls-und-restore)). Sicherungen enthalten echte Lerndaten und liegen nie im Repository.
 - [ ] **R1a – Gestaffelter Start:** Die Anmeldung lädt ohne Lern-App, Datenbank und deren Stile. Die App lädt parallel im Hintergrund, während jemand das Passwort eintippt; Angemeldete überspringen die Anmeldung. Kein Schritt darf erst nach einem anderen entdeckt werden: PR #213 halbierte das Startpaket und machte Starts ohne Service Worker 32 % langsamer. Nachweis: Zielgröße erreicht, kein Startfall langsamer.
 - [ ] **R1b – Start-Hillclimb:** Je Runde ein Hebel, gemessen auf allen Netzprofilen für neues Gerät, wiederkehrend, nach einem Release und offline. Hauptwert ist die gewichtete Zeit bis zur bedienbaren App (4G 40 %, WLAN 30 %, schwaches Netz 30 %). Übernommen wird ab 3 % Gewinn, wenn kein Startfall über die Messstreuung hinaus langsamer wird und die Gesamtmenge nicht steigt. Ende nach drei Runden ohne Gewinn, spätestens nach zehn. Schnelle Läufe sortieren vor, `paired-performance.yml` bestätigt nur den Endstand.
       Hebel: Zuschnitt der Pakete (wenige parallele statt vieler kleiner), Vorladehinweise und früher Verbindungsaufbau zu Supabase, erste Datenanfrage parallel zum Code, Anmeldestile getrennt vom Rest, kleinerer Supabase-Client bis zur Anmeldung, „Heute“ sofort aus einem kleinen gespeicherten Stand, stabile Pakete, damit ein Release nur Geändertes neu lädt, Vorladen nach Verbindung und Datensparmodus.
