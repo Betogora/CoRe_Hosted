@@ -241,6 +241,7 @@ test("ungenutzte neue Karten verlinken gezielt zum fokussierten Tageslimit", asy
   await page.goto(`/lernen?settingsDeck=${encodeURIComponent(deckId)}&settings=tagesrunde`);
   await page.getByTestId("learning-settings-new-cards").fill("0");
   await page.getByTestId("settings-save-bar").getByRole("button", { name: "Speichern" }).click();
+  await expect.poll(async () => (await readActiveAccountState(page)).decks.find((deck: { id: string }) => deck.id === deckId)?.deckSettings.newCardsPerDay).toBe(0);
 
   await page.goto(`/lernen?deck=${encodeURIComponent(deckId)}`);
   await page.getByTestId(`deck-options-${deckId}`).click();
