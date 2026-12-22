@@ -5,7 +5,7 @@ import { createDeckPlacementValidator, type DeckMutationResult } from "../coreWo
 import type { CoreMode, Deck } from "../coreTypes.ts";
 import { DECK_DEPTH_INDENT_PX, getVisibleDeckDepth } from "../deckHierarchy.ts";
 import { reuseEqualRows, sortDeckTreeRows, type DeckLibraryRow, type DeckTreeSort, type DeckTreeSortField } from "../libraryModel.ts";
-import { DeckOptionsMenu, type DeckOptionsMenuProps } from "./DeckOptionsMenu.tsx";
+import { DeckOptionsMenu, type DeckOptionsMenuProps, type DeckVariantActions } from "./DeckOptionsMenu.tsx";
 import { useContextMenu, type MenuPoint } from "./useContextMenu.ts";
 import { ActionButton, IconButton } from "./actionUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
@@ -178,6 +178,8 @@ export interface DeckTreeProps {
   onStudy: (row: DeckLibraryRow) => void;
   /** Without it the deck menu offers no practice. */
   onPractice?: (row: DeckLibraryRow, returnFocus: HTMLElement | null) => void;
+  /** Keeps its identity while nothing changes, or every row renders. */
+  variants?: DeckVariantActions;
   onOpenSettings: (deckId: string) => void;
   onSetDeckCoreMode: (deckId: string, coreMode: CoreMode) => unknown;
   onMoveDeck: (deckId: string, parentDeckId: string | null) => DeckMutationResult | null;
@@ -273,6 +275,7 @@ interface DeckTreeRowProps {
   onKeyDown: () => void;
   onStudy: (row: DeckLibraryRow) => void;
   onPractice: DeckTreeProps["onPractice"];
+  variants: DeckTreeProps["variants"];
   onOpenSettings: DeckTreeProps["onOpenSettings"];
   onSetCoreMode: DeckTreeProps["onSetDeckCoreMode"];
   onMoveDeck: DeckTreeProps["onMoveDeck"];
@@ -280,7 +283,7 @@ interface DeckTreeRowProps {
 }
 
 /** Memoized so sync status, drag hover on other rows or parent renders do not repaint the whole tree. */
-const DeckTreeRow = React.memo(function DeckTreeRow({ row, mode, presentation, decks, isCollapsed, isSelected, isDragged, dropState, onToggle, onActivate, onPointerDown, onKeyDown, onStudy, onPractice, onOpenSettings, onSetCoreMode, onMoveDeck, onDeleteDeck }: DeckTreeRowProps) {
+const DeckTreeRow = React.memo(function DeckTreeRow({ row, mode, presentation, decks, isCollapsed, isSelected, isDragged, dropState, onToggle, onActivate, onPointerDown, onKeyDown, onStudy, onPractice, variants, onOpenSettings, onSetCoreMode, onMoveDeck, onDeleteDeck }: DeckTreeRowProps) {
   const tile = presentation !== "row";
   const activationLabel = tile ? row.hasChildren ? `Unterstapel von ${row.path} öffnen` : `Stapel ${row.path} öffnen` : `Inhalte von ${row.path} öffnen`;
   const collapseControl = row.hasChildren ? (
@@ -309,7 +312,7 @@ const DeckTreeRow = React.memo(function DeckTreeRow({ row, mode, presentation, d
   const [menuPoint, setMenuPoint] = React.useState<MenuPoint | null>(null);
   const menuTrigger = useContextMenu(setMenuPoint);
   const closeMenu = React.useCallback(() => setMenuPoint(null), []);
-  const optionsMenu = <DeckOptionsMenu row={row} decks={decks} onStudy={study} onPractice={practice} onSetCoreMode={onSetCoreMode} onOpenSettings={onOpenSettings} onMoveDeck={onMoveDeck} onDeleteDeck={onDeleteDeck} menuPoint={menuPoint} onMenuPointClose={closeMenu} />;
+  const optionsMenu = <DeckOptionsMenu row={row} decks={decks} onStudy={study} onPractice={practice} variants={variants} onSetCoreMode={onSetCoreMode} onOpenSettings={onOpenSettings} onMoveDeck={onMoveDeck} onDeleteDeck={onDeleteDeck} menuPoint={menuPoint} onMenuPointClose={closeMenu} />;
 
   return (
     <div
@@ -356,7 +359,7 @@ function useStableRows(rows: DeckLibraryRow[]) {
   return React.useMemo(() => previous.current = reuseEqualRows(previous.current, rows), [rows]);
 }
 
-export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", contentAfterRows, onActivate, onStudy, onPractice, onOpenSettings, onSetDeckCoreMode, onMoveDeck, onDeleteDeck, collapsedDeckIds, onDeckExpansionChange, revealDeckId = null, sort, onSortChange }: DeckTreeProps) {
+export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", contentAfterRows, onActivate, onStudy, onPractice, variants, onOpenSettings, onSetDeckCoreMode, onMoveDeck, onDeleteDeck, collapsedDeckIds, onDeckExpansionChange, revealDeckId = null, sort, onSortChange }: DeckTreeProps) {
   const [draggedDeckId, setDraggedDeckId] = React.useState<string | null>(null);
   const [dropIntent, setDropIntent] = React.useState<DropIntent | null>(null);
   const [topLevelTarget, setTopLevelTarget] = React.useState<TopLevelTarget | null>(null);
@@ -701,6 +704,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
         onKeyDown={stableKeyDown}
         onStudy={stableStudy}
         onPractice={onPractice ? stablePractice : undefined}
+        variants={variants}
         onOpenSettings={stableOpenSettings}
         onSetCoreMode={stableSetCoreMode}
         onMoveDeck={stableMoveDeck}

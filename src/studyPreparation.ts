@@ -1,4 +1,5 @@
 import type { Card, Deck, Note } from "./coreTypes.ts";
+import { selectReviewVariant } from "./coreVariantService.ts";
 import type { WorkspaceState } from "./coreWorkspace.ts";
 import { getGlobalSchedulerPreferences } from "./deckSettings.ts";
 import { EXAM_SESSION_DECK_ID } from "./examPlanSettings.ts";
@@ -106,6 +107,9 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
   /** Study states for the exam forecast, cached for a minute or until the next own answer. */
   let examPlanningDataCache: { deckIds: ReadonlySet<string>; loadedAt: number; cards: ExamPlanningData["cards"] } | null = null;
 
+  /** Null unless the last hit session was „Nur Varianten“, so the way back from the card editor can continue it. */
+  let variantSessionCardIds: string[] | null = null;
+
   /**
    * Loads study windows until the queue has a card or nothing is left. `now` is the learning time the shown counts were
    * computed for. Null while no workspace is loaded.
@@ -208,31 +212,39 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
     return { decks, notes, answeredToday: [], queue, cursorByDeck: {}, hasMoreCards: false, bufferSize: 50, dueForecast: null };
   }
 
-  async function prepareHitSession(cardIds: string[], order: HitStudyOrder): Promise<StudyPreparation> {
+  async function prepareHitSession(cardIds: string[], order: HitStudyOrder | "variants"): Promise<StudyPreparation> {
     const currentState = store.get().state;
     if (!hydration || !currentState) throw new Error("Die Kartenverwaltung ist noch nicht bereit.");
     const preferences = getGlobalSchedulerPreferences(currentState.profile);
     const now = learningNow();
+    // Since the list was made, a card may have been answered or have lost its variant.
+    const asksVariant = (card: Card) => {
+      const deck = currentState.decks.find((candidate) => candidate.id === card.deckId);
+      return Boolean(deck && selectReviewVariant(card, deck.deckSettings, now));
+    };
     const ids = typeof navigator !== "undefined" && navigator.onLine === false ? await hydration.listLocalCardIds(cardIds) : cardIds;
-    const bodies = (await hydration.openCards(ids)).filter((body): body is { card: Card; note: Note } => Boolean(body));
+    const bodies = (await hydration.openCards(ids)).filter((body): body is { card: Card; note: Note } => Boolean(body && (order !== "variants" || asksVariant(body.card))));
     const position = new Map(ids.map((id, index) => [id, index]));
     bodies.sort((a, b) => (position.get(a.card.id) ?? 0) - (position.get(b.card.id) ?? 0));
     const decks = createHitSessionDecks(currentState.decks, bodies.map(({ card }) => card), order, now);
     const queue = createDailyReviewQueue(decks, { deckId: HIT_SESSION_DECK_ID, now, dayStartHour: preferences.dayStartHour, learnAheadMinutes: preferences.learnAheadMinutes, timeZone: getLearningTimeZone(currentState.profile) });
     if (!queue.total) throw new Error(ids.length ? "Keine dieser Karten kann gerade gelernt werden." : "Diese Karten sind erst online verfügbar.");
+    variantSessionCardIds = order === "variants" ? cardIds : null;
     const notes = [...new Map(bodies.map(({ note }) => [note.id, note])).values()];
     return { decks, notes, answeredToday: [], queue, cursorByDeck: {}, hasMoreCards: false, bufferSize: 50, dueForecast: null };
   }
 
   /**
-   * A list of hits lives only in the screen that started it and is gone after a reload. Null while no workspace is
-   * loaded.
+   * A list of hits lives only in the screen that started it, that of „Nur Varianten“ only until a reload. Null while
+   * no workspace is loaded.
    */
   async function prepareStart(deckId: string, now: string): Promise<StudyStartOutcome | null> {
     let preparation: StudyPreparation | null;
     try {
-      if (deckId === HIT_SESSION_DECK_ID) throw new Error("Die Treffer sind nach dem Neuladen nicht mehr da. Starte „Treffer lernen“ erneut.");
-      preparation = deckId === EXAM_SESSION_DECK_ID ? await prepareExamUnit(null) : await prepareWindow(deckId, now);
+      if (deckId === HIT_SESSION_DECK_ID) {
+        if (!variantSessionCardIds) throw new Error("Diese Auswahl ist nach dem Neuladen nicht mehr da. Starte sie erneut.");
+        preparation = await prepareHitSession(variantSessionCardIds, "variants");
+      } else preparation = deckId === EXAM_SESSION_DECK_ID ? await prepareExamUnit(null) : await prepareWindow(deckId, now);
     } catch (error) {
       return { status: "failed", failure: { deckId, message: studyPreparationFailureMessage(error) } };
     }

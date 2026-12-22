@@ -12,6 +12,7 @@ import {
   updateLearningProfileTemplate,
   type LearningSettingsInput,
 } from "../deckSettings.ts";
+import { exampleFirstVariantDay } from "../schedulerExampleChains.ts";
 import { createDeckLearningSettingsDraft, type DeckLearningSettingsDraft } from "../settingsDraft.ts";
 import { ActionButton, IconButton } from "./actionUi.tsx";
 import { ActionDialog, CoreSegmentedControl, CoreTag } from "./coreUi.tsx";
@@ -50,9 +51,9 @@ const buryOptions = [
 ] as const;
 const relearningStepOptions =[1, 3, 5, 10, 20, 30].map((minutes) => ({ value: String(minutes), label: `${minutes} Min.` }));
 const variantThresholdOptions = [
-  { value: "7", label: "Früher" },
-  { value: "21", label: "Standard" },
-  { value: "60", label: "Später" },
+  { value: "7", label: "7 Tage" },
+  { value: "21", label: "21 Tage" },
+  { value: "60", label: "60 Tage" },
 ];
 const activeVariantOptions = [1, 2, 3].map((count) => ({ value: String(count), label: String(count) }));
 
@@ -67,9 +68,9 @@ interface LearningSettingsPanelProps {
   onApplyProfile: (settings: DeckLearningSettingsDraft) => boolean;
 }
 
-function SettingsRow({ title, htmlFor, info, note, children }: { title: string; htmlFor?: string; info?: string; note?: React.ReactNode; children: React.ReactNode }) {
+function SettingsRow({ title, htmlFor, info, note, inline = false, children }: { title: string; htmlFor?: string; info?: string; note?: React.ReactNode; inline?: boolean; children: React.ReactNode }) {
   return (
-    <div className="core-settings-row">
+    <div className="core-settings-row" data-layout={inline ? "inline" : undefined}>
       <div className="core-settings-row-text">
         <div className="core-settings-row-heading">
           {htmlFor ? <label htmlFor={htmlFor} className="core-settings-row-title">{title}</label> : <span className="core-settings-row-title">{title}</span>}
@@ -168,6 +169,9 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
     });
     setSelectedProfileId("custom");
   }
+
+  const { schedulerProfile, variantThresholdDays } = draft;
+  const firstVariantDay = React.useMemo(() => section === "scheduler" ? exampleFirstVariantDay({ schedulerProfile, variantThresholdDays }) : null, [schedulerProfile, section, variantThresholdDays]);
 
   function editCore(patch: Partial<Pick<DeckLearningSettingsDraft, "variantThresholdDays" | "maxActiveVariantsPerCard">>) {
     onDraftChange({ ...draft, ...patch });
@@ -369,19 +373,22 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
 
           <div className="core-settings-group">
             <div className="core-settings-row-heading">
-              <h3 className="core-heading-3 text-core-text">Content Repetition</h3>
-              <InfoHint label="Content Repetition">Diese Werte gehören nicht zum Lernprofil. Wendest du ein Profil an, bleiben sie unverändert.</InfoHint>
+              <h3 className="core-heading-3 text-core-text">CoRe</h3>
+              <InfoHint label="CoRe">Diese Werte gehören nicht zum Lernprofil. Wendest du ein Profil an, bleiben sie unverändert.</InfoHint>
             </div>
             <div className="core-settings-list">
               <PresetRow
-                title="Varianten ab Haltbarkeit"
-                info="Behältst du eine Karte voraussichtlich mindestens so viele Tage, fragt CoRe statt der Originalkarte eine ihrer Varianten ab. So prüfst du, ob du den Inhalt beherrschst und nicht nur die Formulierung wiedererkennst."
+                title="Haltbarkeit für Varianten"
+                info="Die Haltbarkeit ist die Zeit, bis du eine Karte nur noch mit 90 % Wahrscheinlichkeit weißt. Ab diesem Wert fragt CoRe statt des Originals eine Variante ab. Die gewünschte Erinnerungsrate ändert nicht den Wert selbst, sondern wann eine Karte ihn erreicht."
                 value={String(draft.variantThresholdDays)}
                 options={variantThresholdOptions}
-                valueText={(isPreset) => `${isPreset ? "" : "Eigene: "}${draft.variantThresholdDays} Tage`}
+                valueText={(isPreset) => isPreset ? null : `Eigene: ${draft.variantThresholdDays} Tage`}
                 testId="learning-settings-variant-threshold"
                 onChange={(value) => editCore({ variantThresholdDays: Number(value) })}
               />
+              <SettingsRow inline title="Erste Variante" info={`Beispiel für eine Karte, die du immer mit „Gut“ beantwortest, bei ${retentionPercent} % gewünschter Erinnerungsrate. Zwischen der letzten Antwort und einer Variante liegen immer mindestens 72 Stunden.`}>
+                <span className="core-settings-row-value" data-testid="learning-settings-first-variant" aria-live="polite">{firstVariantDay === null ? "nicht absehbar" : `um Tag ${firstVariantDay.toLocaleString("de-DE")}`}</span>
+              </SettingsRow>
               <PresetRow
                 title="Aktive Varianten pro Karte"
                 value={String(draft.maxActiveVariantsPerCard)}

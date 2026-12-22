@@ -281,6 +281,25 @@ test("Erzeugungen derselben Karte laufen nacheinander; eine inzwischen überflü
   }
 });
 
+test("Ersetzen tauscht eine Variante auch bei voller Anzahl; scheitert es, bleibt die bisherige aktiv", async () => {
+  const cloud = { auth: { getSession: async () => ({ data: { session: { access_token: "token" } }, error: null }) } };
+  const { repository, commands } = await setup({ cloud });
+  await repository.updateCard("card-1-forward", (card) => addCardVariant(addCardVariant(card, { id: "old-1", front: "Alt eins", back: "Antwort 1" }, NOW), { id: "old-2", front: "Alt zwei", back: "Antwort 1" }, NOW));
+  const active = async () => (await repository.loadCardBody("card-1-forward"))!.card.variants.filter((variant) => !variant.deletedAt && variant.isActive).map((variant) => variant.front).sort();
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ error: { code: "unchanged_front", message: "Nicht umformuliert." } }, { status: 502 });
+    await assert.rejects(commands.replaceDeckCardVariant("card-1-forward", "old-1"), { code: "unchanged_front" });
+    assert.deepEqual(await active(), ["Alt eins", "Alt zwei"]);
+
+    globalThis.fetch = async () => Response.json({ variant: { front: "Neu gefragt", back: "Antwort 1" }, model: "provider/model", privacyMode: "zdr", usage: null });
+    await commands.replaceDeckCardVariant("card-1-forward", "old-1");
+    assert.deepEqual(await active(), ["Alt zwei", "Neu gefragt"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("gleichzeitige Vorbereitungen fragen einmal; eine späte Ablehnung sperrt keine inzwischen versorgte Karte; ausgesetzte Karten erhalten Varianten von Hand", async () => {
   const cloud = { auth: { getSession: async () => ({ data: { session: { access_token: "token" } }, error: null }) } };
   const { repository, commands } = await setup({ cloud });

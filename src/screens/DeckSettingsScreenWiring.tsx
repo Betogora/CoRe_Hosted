@@ -1,5 +1,6 @@
 import React from "react";
 import { createViewRoute } from "../appNavigation.ts";
+import type { Deck } from "../coreTypes.ts";
 import type { DeckLearningSettingsDraft } from "../settingsDraft.ts";
 import { SettingsSaveBar } from "../ui/SettingsSaveBar.tsx";
 import { useAppServices } from "../useAppServices.ts";
@@ -23,15 +24,19 @@ export function DeckSettingsScreenWiring() {
     return () => { active = false; };
   }, [deckCommands, deckId, offlineDeck]);
   const [cardsWithoutVariant, setCardsWithoutVariant] = React.useState<number | null>(null);
-  const { countWithoutVariant, running: variantsRunning } = variantBatch;
+  const [dueWithoutVariant, setDueWithoutVariant] = React.useState<string[] | null>(null);
+  const { count, countWithoutVariant, loadSupply, running: variantsRunning } = variantBatch;
+  const countOlder = React.useCallback(async (deck: Deck, signal: AbortSignal) => (await count(deck, { mode: "refresh" }, signal)).cardIds.length, [count]);
   React.useEffect(() => {
     setCardsWithoutVariant(null);
+    setDueWithoutVariant(null);
     const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === deckId);
     if (!deck || variantsRunning) return undefined;
     let active = true;
     void countWithoutVariant(deck).then((count) => { if (active) setCardsWithoutVariant(count); }, () => undefined);
+    void loadSupply(deck.id).then((supply) => { if (active) setDueWithoutVariant(supply?.missing ?? null); }, () => undefined);
     return () => { active = false; };
-  }, [countWithoutVariant, deckId, variantsRunning, workspaceStore]);
+  }, [countWithoutVariant, deckId, loadSupply, variantsRunning, workspaceStore]);
   if (!deckSettings || !decks) return null;
   return (
     <DeckSettingsScreen
@@ -62,7 +67,7 @@ export function DeckSettingsScreenWiring() {
       }}
       onSelectDeck={(deckId) => settings.selectSettingsOverlay({ deckSettings: { deckId, section: deckSettings.section } })}
       onOpenGlobalSettings={getCurrentRoute().mode === "study" ? undefined : settings.returnToSettings}
-      variantGeneration={workspaceHydrationService ? { start: (deck, mode) => variantBatch.start(deck, { mode }), running: variantBatch.running, cardsWithoutVariant } : undefined}
+      variantGeneration={workspaceHydrationService ? { start: variantBatch.start, running: variantBatch.running, cardsWithoutVariant, dueWithoutVariant, countOlder } : undefined}
       offlineDeck={offlineDeck}
       bodyCache={focusedDeckBodyCache}
       onDownloadDeck={workspaceHydrationService ? deckCommands.downloadDeck : undefined}

@@ -77,3 +77,8 @@ export function InfoHint({ label, children, id, className = "" }: InfoHintProps)
     </Popover.Root>
   );
 }
+
+/** Explains the CoRe switch wherever it stands, including what leaves the device. */
+export function CoreVariantHint() {
+  return <InfoHint label="CoRe">Gefestigte Karten erscheinen in neuer Formulierung. Die KI erhält dafür den bereinigten Kartentext ohne Medien; der Anbieter darf ihn weder speichern noch zum Training nutzen. Ausgeschaltet kommen nur Originale, vorhandene Varianten bleiben gespeichert.</InfoHint>;
+}

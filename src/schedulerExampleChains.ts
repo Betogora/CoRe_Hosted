@@ -1,5 +1,5 @@
 import { addCardVariant, cardStudyFromReviewState, createBasicNote, createDefaultDeckSettings, createReviewState } from "./coreModel.ts";
-import type { Card, MaturityBand, ReviewRating, ReviewSchedulerState, ReviewState } from "./coreTypes.ts";
+import type { Card, DeckSettings, MaturityBand, ReviewRating, ReviewSchedulerState, ReviewState } from "./coreTypes.ts";
 import { nextVariantStage, selectReviewVariant } from "./coreVariantService.ts";
 import { getDurabilityDays, scheduleWithFsrs } from "./scheduler.ts";
 
@@ -74,6 +74,21 @@ export function runExampleChain(ratings: ReviewRating[], desiredRetention: numbe
     state = next;
     return { ...contact, ...outcome(state) };
   });
+}
+
+const EXAMPLE_REVIEW_LIMIT = 60;
+
+/** Days until a card always answered Gut asks its first variant; null if `EXAMPLE_REVIEW_LIMIT` reviews do not get there. */
+export function exampleFirstVariantDay(settings: Pick<DeckSettings, "schedulerProfile" | "variantThresholdDays">): number | null {
+  const deckSettings = createDefaultDeckSettings({ ...settings, coreMode: "on" });
+  const card = addCardVariant(createBasicNote("deck", "Q", "A").cards[0], { front: "Q1", back: "A" }, START);
+  let state = createReviewState({ dueAt: START });
+  for (let review = 0; review < EXAMPLE_REVIEW_LIMIT; review += 1) {
+    const now = state.dueAt;
+    if (selectReviewVariant({ ...card, study: cardStudyFromReviewState(state) }, deckSettings, now)) return Math.round((Date.parse(now) - Date.parse(START)) / DAY_MS);
+    state = scheduleWithFsrs(state, "good", { now, deckSettings });
+  }
+  return null;
 }
 
 export function exampleRatingEffects(ratingsBefore: ReviewRating[], desiredRetention: number): Record<ReviewRating, ExampleOutcome> {

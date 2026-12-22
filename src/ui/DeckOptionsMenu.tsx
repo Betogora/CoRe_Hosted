@@ -1,25 +1,39 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
-import { Dumbbell, Layers, MoreHorizontal, MoveRight, Play, Settings, Trash2 } from "lucide-react";
+import { Dumbbell, Layers, MoreHorizontal, MoveRight, Play, Settings, Shuffle, Sparkles, Trash2 } from "lucide-react";
 import { createDeckPlacementValidator, type DeckMutationResult } from "../coreWorkspace.ts";
 import type { CoreMode, Deck } from "../coreTypes.ts";
 import type { DeckLibraryRow } from "../libraryModel.ts";
+import type { VariantSupply } from "../variantSupply.ts";
 import { ActionButton, IconButton } from "./actionUi.tsx";
 import { ActionDialog, CoreModeControl } from "./coreUi.tsx";
 import { DialogFrame } from "./DialogFrame.tsx";
 import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
 import { useToast } from "./feedbackUi.tsx";
+import { CoreVariantHint } from "./InfoHint.tsx";
 import { DeckSelect } from "./selectUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 import type { MenuPoint } from "./useContextMenu.ts";
 
 type DeckOptionsRow = Pick<DeckLibraryRow, "id" | "deck" | "path" | "coreMode" | "descendantCount" | "summary">;
 
+/** What the menu of a deck with CoRe on offers for its variants. */
+export interface DeckVariantActions {
+  /** Null while the card catalog cannot answer. */
+  loadSupply: (deckId: string) => Promise<VariantSupply | null>;
+  onStudy: (cardIds: string[]) => unknown;
+  onPrepare: (deck: Deck, cardIds: string[]) => unknown;
+  /** One run at a time for the whole app. */
+  preparing: boolean;
+}
+
 export interface DeckOptionsMenuProps {
   row: DeckOptionsRow;
   decks: Deck[];
   onStudy: () => void;
   onPractice?: (returnFocus: HTMLElement | null) => void;
+  /** Absent while the card catalog is unavailable. */
+  variants?: DeckVariantActions;
   onSetCoreMode: (deckId: string, mode: CoreMode) => unknown;
   onOpenSettings: (deckId: string) => unknown;
   onMoveDeck: (deckId: string, parentDeckId: string | null) => DeckMutationResult | null;
@@ -58,7 +72,39 @@ export function DeckDeleteDialog({ open, deckName, descendantCount, totalCards, 
   );
 }
 
-export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks, onStudy, onPractice, onSetCoreMode, onOpenSettings, onMoveDeck, onDeleteDeck, menuPoint = null, onMenuPointClose }: DeckOptionsMenuProps) {
+/** Mounted with the open menu only, so nothing is counted for closed ones. */
+function VariantStudyRow({ deck, variants }: { deck: Deck; variants: DeckVariantActions }) {
+  const { loadSupply, onStudy, onPrepare, preparing } = variants;
+  const [supply, setSupply] = React.useState<VariantSupply | null | "loading">("loading");
+  React.useEffect(() => {
+    let active = true;
+    loadSupply(deck.id).then((loaded) => { if (active) setSupply(loaded); }, () => { if (active) setSupply(null); });
+    return () => { active = false; };
+  }, [deck.id, loadSupply, preparing]);
+  const loaded = supply === "loading" ? null : supply;
+  const atLeast = loaded?.partial ? "mind. " : "";
+  const missing = loaded?.missing.length ?? 0;
+  return (
+    <>
+      <Popover.Close asChild>
+        <button type="button" className="core-menu-row" disabled={!loaded?.ready.length} data-testid={`deck-variants-button-${deck.id}`} onClick={() => loaded && onStudy(loaded.ready)}>
+          <Shuffle size={16} aria-hidden="true" />Nur Varianten lernen
+          <span className="ml-auto pl-4 core-caption tabular-nums text-core-muted" aria-live="polite">{supply === "loading" ? "…" : loaded ? `${atLeast}${loaded.ready.length.toLocaleString("de-DE")} bereit` : "unbekannt"}</span>
+        </button>
+      </Popover.Close>
+      {loaded && !loaded.ready.length && missing ? (
+        <div className="mx-1 mb-1 grid gap-2 rounded-control bg-core-subtle p-3" data-testid={`deck-variants-missing-${deck.id}`}>
+          <p className="core-body text-core-secondary">{`${atLeast}${missing.toLocaleString("de-DE")} ${missing === 1 ? "fällige Karte hat" : "fällige Karten haben"} noch keine Variante.`}</p>
+          <Popover.Close asChild>
+            <ActionButton variant="secondary" icon={Sparkles} disabled={preparing} onClick={() => onPrepare(deck, loaded.missing)}>{preparing ? "Wird vorbereitet" : "Jetzt vorbereiten"}</ActionButton>
+          </Popover.Close>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks, onStudy, onPractice, variants, onSetCoreMode, onOpenSettings, onMoveDeck, onDeleteDeck, menuPoint = null, onMenuPointClose }: DeckOptionsMenuProps) {
   const [open, setOpen] = React.useState(false);
   const anchor = React.useMemo(() => menuPoint && { current: { getBoundingClientRect: () => DOMRect.fromRect(menuPoint) } }, [menuPoint]);
   // Outlives the point, which is gone by the time the closing menu hands the focus back.
@@ -163,7 +209,7 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
             align={anchor ? "start" : "end"}
             sideOffset={6}
             collisionPadding={16}
-            className="core-overlay z-[60] grid w-max max-w-[min(18rem,calc(100vw-1.5rem))] gap-1 rounded-panel p-1.5"
+            className="core-overlay z-[60] grid w-[min(18rem,calc(100vw-1.5rem))] gap-1 rounded-panel p-1.5"
           >
             <div className="flex min-w-0 items-center gap-2.5 px-2.5 pt-2">
               <DeckAppearanceIcon appearance={deckAppearance} className="size-4" iconSize={16} data-deck-icon="true" style={{ backgroundColor: "transparent" }} />
@@ -172,7 +218,10 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
               </div>
             </div>
             <div className="flex items-center justify-between gap-3 px-2.5 pb-2.5 pt-2">
-              <span className="core-caption font-medium text-core-muted">Automatische Umformulierungen</span>
+              <div className="min-w-0">
+                <span className="flex items-center gap-1 core-body font-semibold text-core-text">CoRe<CoreVariantHint /></span>
+                <span className="block core-caption text-core-muted">{row.coreMode === "on" ? "Automatische Varianten" : "Nur Originale"}</span>
+              </div>
               <CoreModeControl value={row.coreMode} onChange={(mode) => onSetCoreMode(row.id, mode)} />
             </div>
             <div className="-mx-1.5 grid gap-0.5 border-t border-core-border px-1.5 py-1.5">
@@ -181,6 +230,7 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
                   <Play size={16} fill="currentColor" aria-hidden="true" />Lernen
                 </button>
               </Popover.Close>
+              {variants && row.coreMode === "on" ? <VariantStudyRow deck={row.deck} variants={variants} /> : null}
               {onPractice ? (
                 <Popover.Close asChild>
                   <button type="button" className="core-menu-row" data-testid={`deck-practice-button-${row.id}`} onClick={() => {

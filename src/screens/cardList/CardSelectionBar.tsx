@@ -2,6 +2,7 @@ import React from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { CalendarClock, CalendarRange, ChevronDown, Flag, GraduationCap, FlagOff, MoveRight, Pause, Play, Replace, RotateCcw, Sparkles, Star, StarOff, Tag, Tags, Trash2, X, type LucideIcon } from "lucide-react";
 import type { CardBatchAction, TextReplaceSession } from "../../cardBatchActions.ts";
+import type { VariantCandidates } from "../../cardVariantBatch.ts";
 import type { Deck } from "../../coreTypes.ts";
 import { addLearningDays, getLearningDayKey, getLearningDayStartForKey } from "../../learningDay.ts";
 import { ActionButton, CrossLinkButton, IconButton } from "../../ui/actionUi.tsx";
@@ -14,6 +15,7 @@ import { TagInput } from "../../ui/TagInput.tsx";
 import { useStableCallback } from "../../ui/useStableCallback.ts";
 import { cardCount } from "./cardListModel.ts";
 import { TextReplaceDialog } from "./TextReplaceDialog.tsx";
+import { VariantSelectionDialog } from "./VariantSelectionDialog.tsx";
 import { CARD_ACTION_KEYS, type CardSelection, type CardSelectionActionId } from "./cardSelectionModel.ts";
 
 type MenuActionId = CardSelectionActionId;
@@ -47,7 +49,7 @@ export function cardActionShortcuts(): Array<[keys: string, action: string]> {
   return [...actions].map(([key, labels]) => [key, labels.join(" oder ")]);
 }
 
-type DialogActionId = Exclude<MenuActionId, "study" | "replace">;
+type DialogActionId = Exclude<MenuActionId, "study" | "replace" | "variants">;
 
 const EFFECT: Record<DialogActionId, { lead: (cards: React.ReactNode, one: boolean) => React.ReactNode; done?: (cards: string) => string; danger?: true }> = {
   deck: { lead: (cards, one) => <>{cards} {one ? "wechselt" : "wechseln"} in diesen Stapel.</>, done: (cards) => `${cards} verschoben` },
@@ -62,7 +64,6 @@ const EFFECT: Record<DialogActionId, { lead: (cards: React.ReactNode, one: boole
   bury: { lead: (cards, one) => <>{cards} {one ? "pausiert" : "pausieren"} bis zum nächsten Lerntag.</>, done: (cards) => `${cards} zurückgestellt` },
   due: { lead: (cards, one) => one ? <>{cards} wird an einem Tag in diesem Zeitraum fällig.</> : <>{cards} werden in diesem Zeitraum fällig, jede an einem zufälligen Tag.</>, done: (cards) => `Fälligkeit für ${cards} gesetzt` },
   reset: { lead: (cards, one) => <>{cards} {one ? "wird" : "werden"} wieder wie neu gelernt. Der Verlauf bleibt erhalten.</>, done: (cards) => `Lernstand von ${cards} zurückgesetzt`, danger: true },
-  variants: { lead: (cards) => <>Die KI erzeugt Varianten für {cards}.</> },
   delete: { lead: (cards) => <>Die Inhalte von {cards} werden gelöscht, samt ihrer weiteren Karten.</>, done: (cards) => `${cards} gelöscht`, danger: true },
 };
 
@@ -93,7 +94,8 @@ export interface CardSelectionBarProps {
   now: string;
   dayStartHour?: number;
   timeZone?: string;
-  onGenerateVariants?: () => void;
+  /** Absent while generation is unavailable or already running. */
+  variants?: { count: (signal: AbortSignal) => Promise<VariantCandidates>; onGenerate: (candidates: VariantCandidates) => void };
   onStudy?: () => void;
   onPrepareReplace?: () => Promise<TextReplaceSession>;
   onRun: (action: CardBatchAction, done: (cards: string) => string) => Promise<void>;
@@ -103,7 +105,7 @@ export interface CardSelectionBarProps {
   onMenuClose?: () => void;
 }
 
-export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled, onSelectAllHits, onClear, decks, flagNames, loadTagDirectory, now, dayStartHour, timeZone, onGenerateVariants, onStudy, onPrepareReplace, onRun, request, menu, onMenuClose }: CardSelectionBarProps) {
+export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled, onSelectAllHits, onClear, decks, flagNames, loadTagDirectory, now, dayStartHour, timeZone, variants, onStudy, onPrepareReplace, onRun, request, menu, onMenuClose }: CardSelectionBarProps) {
   const [dialog, setDialog] = React.useState<DialogState | null>(null);
   const actionsRef = React.useRef<HTMLButtonElement | null>(null);
   const [running, setRunning] = React.useState(false);
@@ -152,11 +154,6 @@ export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled
 
   async function confirm() {
     if (!dialog) return;
-    if (dialog.id === "variants") {
-      setDialog(null);
-      onGenerateVariants?.();
-      return;
-    }
     const action = actionOf(dialog);
     const done = effect?.done;
     if (!action || !done) return;
@@ -169,7 +166,7 @@ export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled
     }
   }
 
-  const menuRows = (returnFocus: () => HTMLElement | null | undefined) => MENU.filter((entry) => (entry.id !== "variants" || onGenerateVariants) && (entry.id !== "replace" || onPrepareReplace) && (entry.id !== "study" || onStudy)).map(({ id, label: entryLabel, icon: Icon }, index) => (
+  const menuRows = (returnFocus: () => HTMLElement | null | undefined) => MENU.filter((entry) => (entry.id !== "variants" || variants) && (entry.id !== "replace" || onPrepareReplace) && (entry.id !== "study" || onStudy)).map(({ id, label: entryLabel, icon: Icon }, index) => (
     <React.Fragment key={id}>
       {index > 0 && GROUP_STARTS.has(id) ? <div className="core-menu-separator" role="separator" /> : null}
       <Popover.Close asChild>
@@ -190,7 +187,7 @@ export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled
   const menuRow = () => menuCardRef.current ? document.querySelector<HTMLElement>(`[data-testid="deck-card-${CSS.escape(menuCardRef.current)}"]`) : null;
   const menuPoint = React.useMemo(() => menu && { current: { getBoundingClientRect: () => DOMRect.fromRect({ x: menu.x, y: menu.y }) } }, [menu]);
 
-  const effect = dialog && dialog.id !== "study" && dialog.id !== "replace" ? EFFECT[dialog.id] : null;
+  const effect = dialog && dialog.id !== "study" && dialog.id !== "replace" && dialog.id !== "variants" ? EFFECT[dialog.id] : null;
   const patch = (next: Partial<DialogState>) => setDialog((current) => current && { ...current, ...next });
   const fields = dialog ? (
     dialog.id === "deck" ? <DeckSelect ariaLabel="Zielstapel" className="w-full" value={dialog.deckId} decks={decks} onValueChange={(deckId) => patch({ deckId })} />
@@ -250,6 +247,8 @@ export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled
       <IconButton variant="ghost" className="core-card-selection-close" label="Auswahl aufheben" icon={X} onClick={onClear} data-testid="card-selection-close" />
       {dialog?.id === "replace" && onPrepareReplace ? (
         <TextReplaceDialog count={count} prepare={onPrepareReplace} onRun={onRun} onClose={() => setDialog(null)} />
+      ) : dialog?.id === "variants" && variants ? (
+        <VariantSelectionDialog selectedCount={count} {...variants} onClose={() => setDialog(null)} />
       ) : dialog && effect ? (
         <DialogFrame
           open

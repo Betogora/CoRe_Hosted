@@ -4,8 +4,6 @@ import { classifyCardEligibility, currentVariantPromptVersion, hasOlderVariantRe
 import type { Card, Deck, DeckSettings, Note } from "./coreTypes.ts";
 import type { CardCatalogEntry } from "./workspaceReplica.ts";
 
-export const CARD_VARIANT_BATCH_LIMIT = 50;
-
 /** Errors that would fail every further card the same way; the batch stops at them. */
 const STOP_REASONS: Readonly<Record<string, string>> = {
   unauthorized: "Nicht angemeldet",
@@ -62,7 +60,9 @@ export function deckTreeQuery(decks: readonly Deck[], rootId: string, included: 
   return groups.length === 1 ? groups[0].join(" ") : `(${groups.map((group) => `(${group.join(" ")})`).join(" or ")})`;
 }
 
-function needsVariant({ card, note }: { card: Card; note: Note }, mode: CardVariantBatchMode, retryRefused: boolean) {
+function isCandidate({ card, note }: { card: Card; note: Note }, { settingsFor, mode = "missing", retryRefused = false }: CandidateSelection) {
+  // Refreshing replaces the existing variants, so the deck's maximum does not block it.
+  if (!classifyCardEligibility(note, mode === "refresh" ? { ...card, variants: [] } : card, settingsFor(card)).eligible) return false;
   const olderRefusal = mode === "refresh" && hasOlderVariantRefusal(note, card);
   if (activeVariantRefusal(note, card) && !olderRefusal && !retryRefused) return false;
   const active = getActiveVariants(card);
@@ -79,83 +79,100 @@ export interface CardVariantBatchSource {
 
 export type CardVariantBatchProgress =
   | { phase: "selecting" }
-  | { phase: "generating"; done: number; total: number };
+  | { phase: "generating"; done: number; created: number; total: number };
 
 export interface CardVariantBatchResult {
   created: number;
-  /** Cards whose generation failed on its own; candidates that cannot get a variant (e.g. cloze) are skipped silently. */
-  failed: number;
-  notRephrasable: number;
+  /** Cards whose generation failed on its own. */
+  failed: string[];
+  notRephrasable: string[];
+  /** Decks of the cards in `notRephrasable`. */
+  refusedDeckIds: string[];
+  /** Cards a stopped run did not get to. */
+  open: string[];
   stopped: { reason: "cancelled" } | { reason: "error"; message: string } | null;
-  hasMore: boolean;
 }
 
-/** Each variant is saved by `generate` right away, so a cancelled or interrupted action keeps its results. */
-export async function runCardVariantBatch({
-  source,
-  settingsFor,
-  mode = "missing",
-  generate,
-  signal,
-  onProgress = () => {},
-  limit = CARD_VARIANT_BATCH_LIMIT,
-  retryRefused = false,
-}: {
+interface CandidateSelection {
   source: CardVariantBatchSource;
   /** Settings of the deck a card is in; a deck tree may mix decks with CoRe on and off. */
   settingsFor: (card: Card) => Partial<DeckSettings>;
   mode?: CardVariantBatchMode;
-  generate: (cardId: string) => Promise<unknown>;
   signal?: AbortSignal;
-  onProgress?: (progress: CardVariantBatchProgress) => void;
-  limit?: number;
   /** For cards chosen one by one: a refusal does not keep them out. */
   retryRefused?: boolean;
+}
+
+export interface VariantCandidates {
+  cardIds: string[];
+  /** Deck of the first card, which names the run; null without one. */
+  deckId: string | null;
+  /** Cards that already have an active variant; only `missing` leaves them out. */
+  covered: number;
+}
+
+/** The cards a run would generate for. The whole list comes first, since generating changes the catalog pages. */
+export async function selectVariantCandidates(selection: CandidateSelection): Promise<VariantCandidates> {
+  const { source, mode = "missing", signal } = selection;
+  const cardIds: string[] = [];
+  let deckId: string | null = null;
+  let covered = 0;
+  for (let page = 0; !signal?.aborted; page += 1) {
+    const { items, hasMore } = await source.listPage(page);
+    const listed = items.filter((entry) => !entry.deletedAt);
+    const candidates = listed.filter((entry) => mode === "refresh" ? entry.hasActiveVariants || entry.variantRefused === true : !entry.hasActiveVariants);
+    if (mode === "missing") covered += listed.length - candidates.length;
+    const bodies = candidates.length ? await source.openCards(candidates.map((entry) => entry.id)) : [];
+    for (const body of bodies) {
+      if (!body) continue;
+      // The catalog can lag behind the body, e.g. a cloud page before the last sync.
+      if (mode === "missing" && getActiveVariants(body.card).length) covered += 1;
+      else if (isCandidate(body, selection)) {
+        deckId ??= body.card.deckId;
+        cardIds.push(body.card.id);
+      }
+    }
+    if (!hasMore) break;
+  }
+  return { cardIds, deckId, covered };
+}
+
+/** Each variant is saved by `generate` right away, so a cancelled or interrupted action keeps its results. */
+export async function runCardVariantBatch({ generate, onProgress = () => {}, ...selection }: CandidateSelection & {
+  generate: (cardId: string) => Promise<unknown>;
+  onProgress?: (progress: CardVariantBatchProgress) => void;
 }): Promise<CardVariantBatchResult> {
   onProgress({ phase: "selecting" });
-  const selected: string[] = [];
-  let hasMore = false;
-  for (let page = 0; ; page += 1) {
-    const { items, hasMore: morePages } = await source.listPage(page);
-    const candidates = items.filter((entry) => !entry.deletedAt && (mode === "refresh" ? entry.hasActiveVariants || entry.variantRefused === true : !entry.hasActiveVariants));
-    const bodies = candidates.length ? await source.openCards(candidates.map((entry) => entry.id)) : [];
-    candidates.forEach((entry, index) => {
-      const body = bodies[index];
-      // The catalog can lag behind the body, e.g. a cloud page before the last sync.
-      if (body && !needsVariant(body, mode, retryRefused)) return;
-      // Refreshing replaces the existing variants, so the deck's maximum does not block it.
-      if (!body || !classifyCardEligibility(body.note, mode === "refresh" ? { ...body.card, variants: [] } : body.card, settingsFor(body.card)).eligible) return;
-      if (selected.length < limit) selected.push(entry.id);
-      else hasMore = true;
-    });
-    if (selected.length >= limit || !morePages || signal?.aborted) {
-      hasMore ||= morePages;
-      break;
-    }
-  }
-
-  const result: CardVariantBatchResult = { created: 0, failed: 0, notRephrasable: 0, stopped: null, hasMore };
-  for (const [index, cardId] of selected.entries()) {
-    onProgress({ phase: "generating", done: index, total: selected.length });
-    if (signal?.aborted) {
+  const { cardIds } = await selectVariantCandidates(selection);
+  const result: CardVariantBatchResult = { created: 0, failed: [], notRephrasable: [], refusedDeckIds: [], open: [], stopped: null };
+  for (const [index, cardId] of cardIds.entries()) {
+    onProgress({ phase: "generating", done: index, created: result.created, total: cardIds.length });
+    if (selection.signal?.aborted) {
       result.stopped = { reason: "cancelled" };
-      result.hasMore = true;
+      result.open = cardIds.slice(index);
       break;
     }
+    let body: { card: Card; note: Note } | null = null;
     try {
+      // A long run outlives its list: the session, another device or a changed setting may have settled the card.
+      [body] = await selection.source.openCards([cardId]);
+      if (!body || !isCandidate(body, selection)) continue;
       await generate(cardId);
       result.created += 1;
     } catch (error) {
       if (error instanceof AiCardVariantContractError && STOP_REASONS[error.code]) {
         result.stopped = { reason: "error", message: STOP_REASONS[error.code] };
-        result.hasMore = true;
+        result.open = cardIds.slice(index);
         break;
       }
-      if (error instanceof AiCardVariantContractError && error.code === "not_rephrasable") result.notRephrasable += 1;
-      else result.failed += 1;
+      if (error instanceof AiCardVariantContractError && error.code === "not_rephrasable") {
+        result.notRephrasable.push(cardId);
+        if (body && !result.refusedDeckIds.includes(body.card.deckId)) result.refusedDeckIds.push(body.card.deckId);
+      } else result.failed.push(cardId);
     }
   }
-  if (!result.stopped) onProgress({ phase: "generating", done: selected.length, total: selected.length });
+  if (selection.signal?.aborted) result.stopped ??= { reason: "cancelled" };
+  if (!result.stopped) onProgress({ phase: "generating", done: cardIds.length, created: result.created, total: cardIds.length });
   return result;
 }
 
@@ -163,19 +180,22 @@ function variantCount(count: number) {
   return `${count.toLocaleString("de-DE")} ${count === 1 ? "Variante" : "Varianten"}`;
 }
 
-export function summarizeCardVariantBatch(result: CardVariantBatchResult, mode: CardVariantBatchMode = "missing"): { kind: "toast" | "bar"; message: string } {
-  if (result.stopped?.reason === "error") {
-    return { kind: "bar", message: `Gestoppt nach ${variantCount(result.created)}: ${result.stopped.message}` };
-  }
-  if (result.failed > 0 || result.notRephrasable > 0) {
-    const parts = [
-      `${variantCount(result.created)} generiert`,
-      ...(result.notRephrasable ? [`${result.notRephrasable} nicht umformulierbar`] : []),
-      ...(result.failed ? [`${result.failed} fehlgeschlagen`] : []),
-    ];
-    return { kind: "bar", message: parts.join(", ") };
-  }
-  if (result.stopped?.reason === "cancelled") return { kind: "toast", message: `Abgebrochen. ${variantCount(result.created)} generiert.` };
-  if (result.created === 0 && mode === "missing") return { kind: "toast", message: "Keine Karte ohne Variante gefunden." };
-  return { kind: "toast", message: `${variantCount(result.created)} ${mode === "refresh" ? "neu generiert" : "generiert"}.${result.hasMore ? " Für weitere Karten erneut starten." : ""}` };
+export interface CardVariantBatchSummary {
+  /** A bar stays until it is closed: something is left to do. */
+  kind: "toast" | "bar";
+  title: string;
+  detail: string;
+}
+
+export function summarizeCardVariantBatch(result: CardVariantBatchResult, mode: CardVariantBatchMode = "missing"): CardVariantBatchSummary {
+  const left = [
+    ...(result.notRephrasable.length ? [`${result.notRephrasable.length.toLocaleString("de-DE")} nicht umformulierbar`] : []),
+    ...(result.failed.length ? [`${result.failed.length.toLocaleString("de-DE")} fehlgeschlagen`] : []),
+    ...(result.stopped && result.open.length ? [`${result.open.length.toLocaleString("de-DE")} offen`] : []),
+  ].join(", ");
+  if (result.stopped?.reason === "error") return { kind: "bar", title: `${result.stopped.message}: ${variantCount(result.created)} erstellt`, detail: left };
+  if (result.failed.length || result.notRephrasable.length) return { kind: "bar", title: `${variantCount(result.created)} erstellt`, detail: left };
+  if (result.stopped) return { kind: "toast", title: `Gestoppt. ${variantCount(result.created)} erstellt.`, detail: left };
+  if (result.created === 0) return { kind: "toast", title: mode === "refresh" ? "Keine ältere Variante gefunden." : "Keine Karte ohne Variante gefunden.", detail: "" };
+  return { kind: "toast", title: `${variantCount(result.created)} ${mode === "refresh" ? "ersetzt" : "erstellt"}.`, detail: "" };
 }

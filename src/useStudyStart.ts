@@ -123,7 +123,7 @@ export function useStudyStart({ preparation, session, navigation, deckCommands, 
     }
   }
 
-  async function startHitSession(cardIds: string[], order: HitStudyOrder) {
+  async function startHitSession(cardIds: string[], order: HitStudyOrder | "variants") {
     if (!preparation || session.preparingKeyRef.current === HIT_SESSION_DECK_ID) return;
     session.preparingKeyRef.current = HIT_SESSION_DECK_ID;
     try {

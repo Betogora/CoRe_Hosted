@@ -95,10 +95,10 @@ test("deck primary controls place CoRe mode beside management actions without st
   assert.ok(container);
   assert.doesNotMatch(container[1], /border-t|pt-5/);
   assert.match(controls, />Unterstapel anlegen<\/span><\/button>/);
-  assert.match(controls, /aria-label="Automatische Umformulierungen"/);
+  assert.match(controls, /aria-label="CoRe"/);
   assert.match(controls, />Löschen<\/span><\/button>/);
   assert.doesNotMatch(html, /<span>(?:Lernen|Varianten lernen)<\/span>/);
-  assert.equal(html.match(/aria-label="Automatische Umformulierungen"/g)?.length, 1);
+  assert.equal(html.match(/aria-label="CoRe"/g)?.length, 1);
 });
 
 test("deck profiles are copy-on-apply and global learn-ahead is absent", () => {
@@ -128,7 +128,7 @@ test("deck profiles are copy-on-apply and global learn-ahead is absent", () => {
   assert.match(html, />Nach einem Fehler erneut zeigen</);
   assert.doesNotMatch(html, /Kurze Abstände verdoppeln/);
   assert.match(html, />Gewünschte Erinnerungsrate</);
-  assert.match(html, />Content Repetition</);
+  assert.match(html, />CoRe<\/h3>/);
   assert.doesNotMatch(html, />Stapeleinstellungen speichern</);
   assert.doesNotMatch(html, /Lernkarten vorziehen|Neuer Tag beginnt/);
 });
@@ -183,7 +183,7 @@ test("offline usage distinguishes cache, protected download and pending updates"
 });
 
 test("variant generation is offered only for decks with CoRe switched on, names the cards without one and locks while running", () => {
-  const render = (currentDeck: Deck, running: boolean, cardsWithoutVariant: number | null = null) => renderToStaticMarkup(
+  const render = (currentDeck: Deck, running: boolean, cardsWithoutVariant: number | null = null, dueWithoutVariant: string[] | null = null) => renderToStaticMarkup(
     <DeckSettingsScreen
       section="stapel"
       onSelectSection={() => undefined}
@@ -199,7 +199,7 @@ test("variant generation is offered only for decks with CoRe switched on, names 
       onDeleteDeck={async () => null}
       onSelectDeck={() => undefined}
       onOpenGlobalSettings={() => undefined}
-      variantGeneration={{ start: () => undefined, running, cardsWithoutVariant }}
+      variantGeneration={{ start: () => undefined, running, cardsWithoutVariant, dueWithoutVariant, countOlder: async () => 0 }}
       onClose={() => undefined}
     />,
   );
@@ -209,18 +209,20 @@ test("variant generation is offered only for decks with CoRe switched on, names 
   assert.doesNotMatch(render(coreOff, false), /deck-settings-variant-generation/);
   const idle = render(coreOn, false);
   assert.match(idle, /data-testid="deck-settings-variant-generation"/);
-  assert.match(idle, />Fehlende generieren</);
-  assert.match(idle, />Neu generieren</, "refreshing stays reachable even when some cards can never get a variant");
+  assert.match(idle, />Fehlende vorbereiten</);
+  assert.match(idle, />Ersetzen</, "refreshing stays reachable even when some cards can never get a variant");
   assert.doesNotMatch(idle, /deck-settings-variant-count/, "an unknown count shows no state");
   const running = render(coreOn, true);
-  assert.match(running, /<button[^>]*disabled=""[^>]*>.*Fehlende generieren/);
+  assert.match(running, /<button[^>]*disabled=""[^>]*>.*Fehlende vorbereiten/);
   assert.match(running, /data-testid="deck-settings-variant-count"[^>]*>Läuft</);
   const missing = render(coreOn, false, 12);
   assert.match(missing, /data-testid="deck-settings-variant-count"[^>]*>12 ohne Variante</);
-  assert.match(missing, />Fehlende generieren</);
+  assert.match(missing, />Alle 12 vorbereiten</);
+  assert.doesNotMatch(missing, /für heute vorbereiten/);
+  assert.match(render(coreOn, false, 12, ["a", "b"]), />2 für heute vorbereiten<[\s\S]*>Alle 12 vorbereiten</);
   const complete = render(coreOn, false, 0);
   assert.match(complete, />0 ohne Variante</);
-  assert.match(complete, />Neu generieren</);
-  assert.doesNotMatch(complete, />Fehlende generieren</);
+  assert.match(complete, />Ersetzen</);
+  assert.doesNotMatch(complete, /vorbereiten</);
 });
 

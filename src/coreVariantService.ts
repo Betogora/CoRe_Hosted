@@ -1,6 +1,6 @@
 import { activeVariantRefusal, createDefaultDeckSettings, getActiveVariants } from "./coreModel.ts";
 import { stripSanitizedHtml } from "./htmlSafety.ts";
-import { chainVariants, isCardReadyForVariants, nextChainVariant, reachedVariantStage, variantGapElapsed } from "./coreVariantService/variantSelection.ts";
+import { chainVariants, isCardReadyForVariants, reachedVariantStage, selectReviewVariant, variantGapElapsed } from "./coreVariantService/variantSelection.ts";
 import { getDurabilityDays } from "./scheduler.ts";
 import { AI_CARD_VARIANT_PROMPT_VERSIONS, answerListText, choiceAnswerText, clozeVariantGaps, createAiCardVariantRequest, type AiCardVariantSource } from "./aiCardVariantContract.ts";
 import { mapClozes } from "./clozeSyntax.ts";
@@ -118,7 +118,7 @@ export function variantPresentation(note: Note, card: Card, variant: CardVariant
 export function classifyCardEligibility(note: Pick<Note, "content">, card: Card, deckSettings: DeckSettingsInput = {}) {
   const settings = createDefaultDeckSettings(deckSettings);
   const reasons: string[] = [];
-  if (settings.coreMode === "off") reasons.push("Automatische Umformulierungen sind für diesen Stapel ausgeschaltet.");
+  if (settings.coreMode === "off") reasons.push("CoRe ist für diesen Stapel ausgeschaltet.");
   const { kind } = note.content.interaction;
   if (kind === "image-occlusion") reasons.push("Bildverdeckungen erhalten keine Varianten.");
   else {
@@ -154,21 +154,28 @@ export function needsNextVariant(note: Pick<Note, "content" | "contentRevision">
     && classifyCardEligibility(note, card, settings).eligible;
 }
 
+/** The number a variant carries in the card editor and in the review. */
+export function variantNumber(card: Pick<Card, "variants">, variantId: string): number {
+  return card.variants.filter((variant) => !variant.deletedAt).findIndex((variant) => variant.id === variantId) + 1;
+}
+
+/** What the card asks at its next review: when it is due, or now if it already is. */
 export function describeVariantReadiness(card: Card, deckSettings: DeckSettingsInput = {}, now = Date.now()) {
   const settings = createDefaultDeckSettings(deckSettings);
-  const ready = isCardReadyForVariants(card, settings);
-  const next = nextChainVariant(card, settings);
-  const reason = settings.coreMode === "off"
-    ? "Automatische Umformulierungen sind ausgeschaltet."
-    : card.study.state !== "review" || card.study.lastRating === "again"
-      ? "Die nächste richtige Wiederholung fehlt."
-      : !ready ? "Die Haltbarkeit reicht noch nicht aus."
-        : !variantGapElapsed(card, now) ? "Frühestens 72 Stunden nach der letzten Antwort."
-          : !next ? "Noch keine aktive Variante." : "Variante zur Anzeige freigegeben.";
+  const { study } = card;
+  const nextReviewAt = Math.max(now, study.dueAt ? Date.parse(study.dueAt) : now);
+  const next = selectReviewVariant(card, settings, nextReviewAt);
+  const reason = next ? null
+    : settings.coreMode === "off" ? "CoRe ist für diesen Stapel ausgeschaltet."
+      : study.state !== "review" || study.lastRating === "again" ? "Varianten kommen erst nach der nächsten richtigen Wiederholung."
+        : !isCardReadyForVariants(card, settings) ? "Die Haltbarkeit reicht noch nicht aus."
+          : !study.lastReviewedAt ? "Der Zeitpunkt der letzten Antwort ist unbekannt. Nach der nächsten Antwort sind Varianten möglich."
+            : !variantGapElapsed(card, nextReviewAt) ? "Varianten kommen frühestens 72 Stunden nach der letzten Antwort."
+              : "Noch keine aktive Variante.";
   return {
-    durabilityDays: Math.round(getDurabilityDays({ state: card.study.state, stability: card.study.stability, stabilityFast: card.study.extra.stabilityFast, difficulty: card.study.difficulty })),
+    durabilityDays: Math.round(getDurabilityDays({ state: study.state, stability: study.stability, stabilityFast: study.extra.stabilityFast, difficulty: study.difficulty })),
     thresholdDays: settings.variantThresholdDays,
-    ready,
+    /** Why the card itself is asked; null when a variant is next. */
     reason,
     activeCount: getActiveVariants(card).length,
     maxActive: settings.maxActiveVariantsPerCard,

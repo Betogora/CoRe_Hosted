@@ -5,18 +5,19 @@ export function VariantGenerationBarWiring() {
   const { variantBatch, navigation } = useAppServices();
   const { batch } = variantBatch;
   if (!batch) return null;
-  const cardQuery = batch.mode === "missing" ? batch.cardQuery : null;
+  const { deck, mode, outcome } = batch;
   return (
     <VariantGenerationBar
-      deck={batch.deck}
-      title={batch.mode === "refresh" ? "Varianten neu generieren" : "Varianten generieren"}
+      deck={deck}
       done={batch.done}
+      created={batch.created}
       total={batch.total}
-      outcome={batch.outcome}
-      onCancel={variantBatch.cancel}
+      outcome={outcome && { ...outcome, retryCount: outcome.retryCardIds.length }}
+      onStop={variantBatch.cancel}
       onClose={variantBatch.dismiss}
+      onRetry={() => { if (outcome) variantBatch.start(deck, { mode, cardIds: outcome.retryCardIds }); }}
       // Guarded like any navigation, so open drafts ask first.
-      onShow={cardQuery ? () => navigation.navigateToView("kartenstapel", { cardQuery }) : undefined}
+      onReviewRefused={() => { if (outcome) navigation.navigateToView("kartenstapel", { cardQuery: outcome.refusedQuery }); }}
     />
   );
 }

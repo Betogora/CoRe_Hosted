@@ -5,6 +5,7 @@ import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { DecksScreen } from "./DecksScreen.tsx";
 import { useDeckDeletion } from "./useDeckDeletion.ts";
 import { useDeckPractice } from "./useDeckPractice.tsx";
+import { useDeckVariants } from "./useDeckVariants.ts";
 
 export function DecksScreenWiring() {
   const { navigation, settings, clock, studyStart, cardCommands, cardEditorServices, deckCommands, variantBatch, requestDeckCoreMode, hydration, mediaStore } = useAppServices();
@@ -12,6 +13,7 @@ export function DecksScreenWiring() {
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const { focusedDeckId, selectedCardId, deckContent, deckContentTab, cardEditorTab, cardEditorReturnContext, cardQuery, navigateToRoute, navigateToView, navigateToViewNow } = navigation;
   const deckPractice = useDeckPractice();
+  const deckVariants = useDeckVariants();
   const deleteDeck = useDeckDeletion();
   if (!state) return null;
   const learningContentAccount = cardCommands.learningContentAccount();
@@ -21,6 +23,7 @@ export function DecksScreenWiring() {
         decks={state.decks}
         onStartDeck={studyStart.startDeck}
         onPracticeDeck={deckPractice.practiceDeck}
+        deckVariants={deckVariants}
         contentDeckId={deckContent ? focusedDeckId : null}
         contentTab={deckContentTab}
         cardQuery={cardQuery}
@@ -39,9 +42,12 @@ export function DecksScreenWiring() {
         onSetCardStudyState={cardCommands.setCardStudyState}
         onDuplicateNote={cardCommands.duplicateDeckNote}
         onGenerateVariant={cardCommands.generateDeckCardVariant}
-        onGenerateCardVariants={hydration ? (deckId, cardIds) => {
-          const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === deckId);
-          if (deck) variantBatch.start(deck, { cardIds });
+        selectionVariants={hydration && !variantBatch.running ? {
+          count: (cardIds, signal) => variantBatch.count(null, { cardIds }, signal),
+          start: ({ deckId, cardIds }) => {
+            const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === deckId);
+            if (deck) variantBatch.start(deck, { cardIds });
+          },
         } : undefined}
         onRunCardBatch={hydration ? cardCommands.runDeckCardBatch : undefined}
         onPrepareTextReplace={hydration ? cardCommands.prepareDeckTextReplace : undefined}
@@ -49,8 +55,6 @@ export function DecksScreenWiring() {
         onListSurplusDuplicateIds={hydration?.listSurplusDuplicateIds}
         onLoadPracticeCards={hydration ? async (cardIds) => (await hydration.openCards(cardIds)).filter((body): body is { card: Card; note: Note } => Boolean(body)) : undefined}
         onListHitCardIds={hydration ? (request) => hydration.listCardIds(request) : undefined}
-        variantGenerationRunning={variantBatch.running}
-        onUpdateVariant={cardCommands.updateDeckCardVariant}
         selectedDeckId={focusedDeckId}
         selectedCardId={selectedCardId}
         cardEditorTab={cardEditorTab}

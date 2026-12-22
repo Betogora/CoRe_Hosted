@@ -1,11 +1,11 @@
 import React from "react";
-import { CheckCircle2, ChevronDown, CircleAlert, Eye, FileText, Shuffle, SlidersHorizontal } from "lucide-react";
+import { CheckCircle2, CircleAlert, Eye, FileText, Layers, Shuffle, SlidersHorizontal } from "lucide-react";
 import { HIT_REVIEW_KIND } from "../reviewEventKinds.ts";
 import { DEFAULT_EASY_DAYS, createEasyDaysDueCounts, shiftEasyDaysDueCounts } from "../easyDays.ts";
 import { cancelFieldTiming, startFieldTiming } from "../fieldTimings.ts";
 import { getLearningDayKey } from "../learningDay.ts";
 import { createStudyVariantQueue } from "../studyVariants.ts";
-import { variantPresentation } from "../coreVariantService.ts";
+import { variantNumber, variantPresentation } from "../coreVariantService.ts";
 import { documentTitle } from "../menuModel.ts";
 import { resolveReviewShortcut, reviewShortcutGroups } from "../reviewShortcuts.ts";
 import { createReviewResponseTimer } from "../reviewTiming.ts";
@@ -340,12 +340,14 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     if (previousLearningDayKeyRef.current === effectiveLearningDayKey) return;
     previousLearningDayKeyRef.current = effectiveLearningDayKey;
     undoStackRef.current = [];
+    // Its queue ignores due dates, so rebuilding it would ask answered cards again.
+    if (rootDeck?.hitSession) return;
     setSessionDailyProgress(sessionPlan?.progress ?? queue.dailyProgress);
     setReviewSession(createDailyReviewSessionState([
       current ? { deckId: current.deckId, cardId: current.cardId } : null,
       ...queue.items,
     ]));
-  }, [current, effectiveLearningDayKey, queue.items]);
+  }, [current, effectiveLearningDayKey, queue.items, rootDeck]);
 
   React.useEffect(() => {
     if (current) responseTimer.start();
@@ -377,7 +379,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     ));
     shownKeyRef.current = null;
     setReviewSession((session) => session && reviewedKey
-      ? advanceDailyReviewSession(session, { key: reviewedKey, rating, nextReviewState: nextStudy })
+      ? advanceDailyReviewSession(session, { key: reviewedKey, rating, nextReviewState: rootDeck?.hitSession?.onlyVariants ? { state: "review" } : nextStudy })
       : session);
     setShowAnswer(false);
     setShowOriginal(false);
@@ -407,7 +409,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
       easyDaysContext,
       leechThreshold,
       responseTimeMs,
-      flags: rootDeck?.hitSession ? { kind: HIT_REVIEW_KIND } : undefined,
+      flags: rootDeck?.hitSession && !rootDeck.hitSession.onlyVariants ? { kind: HIT_REVIEW_KIND } : undefined,
     });
     onReview(result);
     variants?.answered(result.deck, result.updatedCard);
@@ -644,13 +646,11 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
             {current ? (
               <>
                 <div className="w-full">
-                  {current.sessionInfo?.isRepeat ? (
-                    <CoreTag tone="info" className="mb-4" role="status">
-                      {current.sessionInfo.isEarlyRepeat ? "Vorgezogene Wiederholung" : "Wiederholung"}
-                    </CoreTag>
-                  ) : null}
-                  {showAnswer && isCurrentVariant ? (
-                    <CoreTag tone="info" className="mb-4" data-testid="review-variant-badge">Variante</CoreTag>
+                  {current.sessionInfo?.isRepeat || (showAnswer && current.variant) ? (
+                    <div className="mb-4 flex flex-wrap gap-2">
+                      {showAnswer && current.variant ? <CoreTag tone="info" data-testid="review-variant-badge">{`Variante ${variantNumber(current.card, current.variant.id)}`}</CoreTag> : null}
+                      {current.sessionInfo?.isRepeat ? <CoreTag tone="info" role="status">{current.sessionInfo.isEarlyRepeat ? "Vorgezogene Wiederholung" : "Wiederholung"}</CoreTag> : null}
+                    </div>
                   ) : null}
                   <div ref={cardContentRef} tabIndex={-1} role="group" aria-label={showAnswer ? "Antwort" : "Frage"} className="min-w-0 scroll-mb-28 scroll-mt-40 outline-none" data-testid="study-card-content">
                     {presented ? (
@@ -662,21 +662,17 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                   </div>
                   {showAnswer ? (
                     isCurrentVariant && currentNote ? (
-                      <div className="mt-8 grid justify-items-end gap-4" data-testid="review-answer-tools">
-                        <section className="w-full rounded-panel border border-core-border bg-core-surface" data-testid="base-card-reference">
-                          <button type="button" onClick={() => setShowOriginal((value) => !value)} aria-expanded={showOriginal} aria-controls="study-original-card" className="flex min-h-control w-full items-center justify-between gap-3 p-4 text-left sm:px-5">
-                            <CoreTag tone="neutral">Originalkarte</CoreTag>
-                            <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-core-muted transition-transform motion-reduce:transition-none ${showOriginal ? "rotate-180" : ""}`} />
-                          </button>
-                          {showOriginal ? (
-                            <div id="study-original-card" className="border-t border-core-border p-4 sm:p-5">
-                              <NoteCardContent note={currentNote} card={current.card} surface="preview" mediaUrls={studyMediaUrls} revealed onReveal={() => undefined} />
-                            </div>
-                          ) : null}
-                        </section>
-                        <ActionButton variant="secondary" icon={Shuffle} onClick={() => onEditCard(current.deckId, current.cardId, "variants")}>
-                          Varianten verwalten
-                        </ActionButton>
+                      <div className="mt-8 grid gap-4" data-testid="review-answer-tools">
+                        <div className="flex flex-wrap gap-2">
+                          <ActionButton variant="secondary" icon={Layers} aria-expanded={showOriginal} aria-controls="study-original-card" onClick={() => setShowOriginal((value) => !value)}>{showOriginal ? "Original ausblenden" : "Original vergleichen"}</ActionButton>
+                          <ActionButton variant="secondary" icon={Shuffle} aria-label="Varianten verwalten" onClick={() => onEditCard(current.deckId, current.cardId, "variants")}>Verwalten</ActionButton>
+                        </div>
+                        {showOriginal ? (
+                          <section id="study-original-card" aria-label="Originalkarte" className="w-full rounded-panel bg-core-subtle p-4 sm:p-5" data-testid="base-card-reference">
+                            <CoreTag tone="outline" className="mb-3">Original</CoreTag>
+                            <NoteCardContent note={currentNote} card={current.card} mediaUrls={studyMediaUrls} revealed onReveal={() => undefined} />
+                          </section>
+                        ) : null}
                       </div>
                     ) : null
                   ) : null}

@@ -267,9 +267,15 @@ test("eine gültige Sperre hält die Vorausschau fern; nach einer Inhaltsänderu
 test("Bereitschaft nennt Lernstufe, Schwelle und Variantenzahl des Stapels", () => {
   assert.deepEqual(
     { ...describeVariantReadiness(matureCard(10), { variantThresholdDays: 21 }), reason: "" },
-    { durabilityDays: 13, thresholdDays: 21, ready: false, reason: "", activeCount: 2, maxActive: 2, nextVariantId: "v1" },
+    { durabilityDays: 13, thresholdDays: 21, reason: "", activeCount: 2, maxActive: 2, nextVariantId: null },
   );
-  assert.equal(describeVariantReadiness(matureCard(20)).ready, true);
-  assert.match(describeVariantReadiness(matureCard(20), { coreMode: "off" }).reason, /ausgeschaltet/);
+  const ready = matureCard(20);
+  const lastAnswer = Date.parse(ready.study.lastReviewedAt!);
+  assert.deepEqual([describeVariantReadiness(ready).nextVariantId, describeVariantReadiness(ready).reason], ["v1", null]);
+  assert.match(describeVariantReadiness(ready, { coreMode: "off" }).reason!, /ausgeschaltet/);
+  assert.match(describeVariantReadiness({ ...ready, study: { ...ready.study, lastReviewedAt: null } }).reason!, /unbekannt/);
+  const dueAt = (days: number) => ({ ...ready, study: { ...ready.study, dueAt: new Date(lastAnswer + days * 86_400_000).toISOString() } });
+  assert.match(describeVariantReadiness(dueAt(1), {}, lastAnswer).reason!, /72 Stunden/, "bei der nächsten Abfrage fehlt der Abstand noch");
+  assert.equal(describeVariantReadiness(dueAt(10), {}, lastAnswer).nextVariantId, "v1", "es zählt der Zeitpunkt der nächsten Abfrage");
 });
 

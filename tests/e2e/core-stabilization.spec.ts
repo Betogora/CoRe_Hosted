@@ -773,7 +773,7 @@ test("deck settings save appearance, learning, scheduler and CoRe values togethe
   expect((await readAppState(page)).decks.find((deck: { id: string }) => deck.id === DECK_IDS.africa).deckSettings.maximumReviewsPerDay).toBe(initialMaximumReviews);
   expect((await readAppState(page)).decks.find((deck: { id: string }) => deck.id === DECK_IDS.africa).deckSettings.schedulerProfile.maximumIntervalDays).toBe(initialMaximumInterval);
 
-  await page.getByRole("group", { name: "Varianten ab Haltbarkeit" }).getByRole("button", { name: "Später", exact: true }).click();
+  await page.getByRole("group", { name: "Haltbarkeit für Varianten" }).getByRole("button", { name: "60 Tage", exact: true }).click();
   await page.getByRole("group", { name: "Aktive Varianten pro Karte" }).getByRole("button", { name: "3", exact: true }).click();
   await expect(saveBar).toHaveCount(1);
   await saveBar.getByRole("button", { name: "Speichern" }).click();
@@ -807,7 +807,7 @@ test("deck settings save appearance, learning, scheduler and CoRe values togethe
   await openSettingsArea(deckSettingsDialog(page), "scheduler");
   await expect(page.getByTestId("learning-settings-maximum-interval")).toHaveValue(String(nextMaximumInterval));
   await expect(page.getByTestId("learning-settings-retention")).toHaveValue(String(nextRetentionPercent));
-  await expect(page.getByRole("group", { name: "Varianten ab Haltbarkeit" }).getByRole("button", { name: "Später", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "Haltbarkeit für Varianten" }).getByRole("button", { name: "60 Tage", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("learning-settings-variant-threshold")).toContainText("60 Tage");
   await expect(page.getByRole("group", { name: "Aktive Varianten pro Karte" }).getByRole("button", { name: "3", exact: true })).toHaveAttribute("aria-pressed", "true");
 

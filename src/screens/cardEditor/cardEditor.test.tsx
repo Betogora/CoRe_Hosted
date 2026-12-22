@@ -16,6 +16,8 @@ const services: CardEditorServices = {
   runCardAction: async () => ({ changedCount: 1, undo: async () => ({ restoredCount: 1, skippedCount: 0 }) }),
   buryCards: async () => [],
   editVariant: async () => undefined,
+  replaceVariant: async () => undefined,
+  updateVariant: async () => undefined,
   removeNoteMedia: async () => null,
   listReviewEvents: async () => [],
   listTagDirectory: async () => [],
@@ -30,26 +32,46 @@ const services: CardEditorServices = {
 function renderVariants(card = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0]) {
   const graph = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.");
   const deck = createCoreDeck({ id: "deck", name: "Biologie", source: "manual", cards: [card] });
-  return renderToStaticMarkup(<CardEditorVariantsTab now={NOW} deck={deck} note={graph.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
+  return renderToStaticMarkup(<CardEditorVariantsTab now={NOW} deck={deck} note={graph.note} card={card} services={services} onGenerateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
 }
 
 test("the variants tab shows the original, state marks and one row of actions per variant", () => {
   const card = addCardVariant(createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0], { front: "Wofür steht ATP?", back: "Energie", qualityStatus: "active", isActive: true });
   const markup = renderVariants(card);
-  assert.match(markup, />Original<\/h3><\/div><div[^>]*><p[^>]*>Was ist ATP\?</);
-  assert.match(markup, />aktiv<\/span><span[^>]*>als Nächstes</);
-  for (const label of ["bearbeiten", "neu generieren", "ausschließen", "löschen"]) assert.match(markup, new RegExp(`aria-label="Variante 1 ${label}"`));
+  assert.match(markup, />Original<\/h3><\/div><div[^>]*bg-core-subtle[^>]*><div[^>]*><p[^>]*>Was ist ATP\?</);
+  assert.match(markup, />Variante 1<\/span><span[^>]*>aktiv</);
+  assert.match(markup, /aria-label="Variante 1 bearbeiten"/);
+  assert.match(markup, /aria-label="Weitere Aktionen für Variante 1"/);
   assert.doesNotMatch(markup, /reaktivieren/);
-  assert.match(markup, /data-testid="variant-readiness"[^>]*>Haltbarkeit 0 von \d+ Tagen\. Die nächste richtige Wiederholung fehlt\./);
+  assert.match(markup, /data-testid="variant-readiness"[^>]*><p[^>]*>Original<\/p><p[^>]*>0 Tage Haltbarkeit, Varianten ab \d+ Tagen\. Varianten kommen erst nach der nächsten richtigen Wiederholung\./);
   assert.match(markup, /Stapeleinstellungen/);
   assert.match(markup, />Weitere Variante generieren</);
+});
+
+test("a mature card names its next variant; at the maximum no further one is offered", () => {
+  const base = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0];
+  const mature = { ...base, study: { ...base.study, state: "review" as const, reps: 5, stability: 60, difficulty: 5, lastRating: "good" as const, lastReviewedAt: "2026-07-20T10:00:00.000Z", dueAt: NOW, extra: { ...base.study.extra, stabilityFast: 60, variantStage: 0 } } };
+  const card = addCardVariant(addCardVariant(mature, { front: "Wofür steht ATP?", back: "Energie" }, "2026-07-01T10:00:00.000Z"), { front: "Wozu dient ATP?", back: "Energie" }, "2026-07-02T10:00:00.000Z");
+  const markup = renderVariants(card);
+  assert.match(markup, /data-testid="variant-readiness"[^>]*><p[^>]*>Variante 1</);
+  assert.equal(markup.match(/>als Nächstes</g)?.length, 1);
+  assert.doesNotMatch(markup, /Weitere Variante generieren/);
+});
+
+test("a failed or refused generation keeps the learning state in view and offers another try", () => {
+  const card = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0];
+  const refused = (state: "not_rephrasable" | null, failures: number) => renderVariants({ ...card, variantRefusal: { state, failures, promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, contentRevision: 1, updatedAt: NOW } });
+  assert.match(refused(null, 1), />Erstellung fehlgeschlagen<[\s\S]*Dein Lernstand bleibt erhalten\.[\s\S]*>Erneut versuchen</);
+  const notRephrasable = refused("not_rephrasable", 0);
+  assert.match(notRephrasable, />Diese Karte lässt sich nicht umformulieren</);
+  assert.doesNotMatch(notRephrasable, /Die KI/);
 });
 
 test("a typed card's variant row shows the card's own answer, which the review asks for, not an older rephrased one", () => {
   const typed = createNote({ deckId: "deck", content: createManualNoteContent({ kind: "basic", front: "Symbol für Gold?", back: "Au", typeIn: true }) });
   const card = addCardVariant(typed.cards[0], { front: "Welches Elementsymbol hat Gold?", back: "Gold hat das Symbol Au" });
   const deck = createCoreDeck({ id: "deck", name: "Chemie", source: "manual", cards: [card] });
-  const markup = renderToStaticMarkup(<CardEditorVariantsTab now={NOW} deck={deck} note={typed.note} card={card} services={services} onGenerateVariant={async () => undefined} onUpdateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
+  const markup = renderToStaticMarkup(<CardEditorVariantsTab now={NOW} deck={deck} note={typed.note} card={card} services={services} onGenerateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
   assert.match(markup, />Welches Elementsymbol hat Gold\?<\/p><p[^>]*>Au<\/p>/);
   assert.doesNotMatch(markup, /Gold hat das Symbol Au/);
 });
@@ -60,12 +82,12 @@ test("reported, excluded and outdated variants carry their marks; edited ones an
   const reportedMarkup = renderVariants(reported);
   assert.match(reportedMarkup, />gemeldet: unklar formuliert</);
   assert.match(reportedMarkup, /data-testid="variant-active-count"[^>]*>0 von \d+ aktiv</);
-  assert.match(reportedMarkup, /aria-label="Variante 1 wieder aufnehmen"/);
+  assert.equal(variantStateMarks(reported.variants[0], false).reactivatable, true);
 
   const outdated = { ...base, variants: base.variants.map((variant) => ({ ...variant, isActive: false, meta: { ...variant.meta, outdated: true } })) };
   const outdatedMarkup = renderVariants(outdated);
   assert.match(outdatedMarkup, />veraltet</);
-  assert.match(outdatedMarkup, />Variante neu generieren</);
+  assert.match(outdatedMarkup, />Veraltete Variante ersetzen</);
 
   const edited = editVariantText(base, base.variants[0].id, { front: "Eigene Frage", back: "Eigene Antwort" }, NOW);
   assert.deepEqual(variantStateMarks(edited.variants[0], true).marks.map((mark) => mark.label), ["aktiv", "bearbeitet"]);
@@ -132,9 +154,9 @@ test("a refused card names why and offers to try again; a refusal of older conte
   const card = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0];
   const refusal = { state: "not_rephrasable" as const, failures: 0, promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, contentRevision: 1, updatedAt: NOW };
   const refused = renderVariants({ ...card, variantRefusal: refusal });
-  assert.match(refused, /data-testid="variant-refusal"[^>]*>Die KI hält diese Karte für nicht umformulierbar.</);
+  assert.match(refused, /data-testid="variant-refusal"[\s\S]*>Diese Karte lässt sich nicht umformulieren</);
   assert.match(refused, />Erneut versuchen</);
-  assert.match(renderVariants({ ...card, variantRefusal: { ...refusal, state: "failing", failures: 3 } }), />Die Generierung ist 3-mal nacheinander gescheitert.</);
+  assert.match(renderVariants({ ...card, variantRefusal: { ...refusal, state: "failing", failures: 3 } }), />3-mal nacheinander fehlgeschlagen</);
   const older = renderVariants({ ...card, variantRefusal: { ...refusal, contentRevision: 0 } });
   assert.doesNotMatch(older, /variant-refusal/);
   assert.match(older, />Variante generieren</);

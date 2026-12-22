@@ -1,5 +1,6 @@
 import type { CardEditorVariantServices } from "./cardCommands.ts";
-import type { AiCardVariantSuccess } from "./aiCardVariantContract.ts";
+import type { SelectionVariantActions } from "./screens/cardList/VariantSelectionDialog.tsx";
+import type { DeckVariantActions } from "./ui/DeckOptionsMenu.tsx";
 import type { CardSearchContext } from "./cardSearchQuery.ts";
 import type { CardBatchAction, CardBatchResult, TextReplaceSession } from "./cardBatchActions.ts";
 import type { HitStudyOrder } from "./hitStudySession.ts";
@@ -68,6 +69,7 @@ export interface DeckTreeScreenProps {
   onStartDeck: (deck: Deck) => void;
   /** Absent while the card catalog is unavailable. */
   onPracticeDeck?: (deck: Deck, returnFocus: HTMLElement | null) => void;
+  deckVariants?: DeckVariantActions;
   onSetDeckCoreMode: (deckId: string, coreMode: CoreMode) => unknown;
   onOpenDeckSettings: (deckId: string) => unknown;
 }
@@ -110,9 +112,9 @@ export interface DecksScreenProps extends DeckTreeScreenProps {
   onSaveNote: (graph: NoteGraph, content: NoteContent) => Promise<NoteGraph | null>;
   onSetCardStudyState: (deckId: string, cardId: string, patch: CardStudyStatePatch) => Promise<NoteGraph | null>;
   onDuplicateNote: (graph: NoteGraph) => Promise<NoteGraph | null>;
-  onGenerateVariant: (deckId: string, cardId: string) => Promise<AiCardVariantSuccess>;
-  /** Uses the settings of `deckId`; absent while generation is unavailable. */
-  onGenerateCardVariants?: (deckId: string, cardIds: string[]) => unknown;
+  onGenerateVariant: (deckId: string, cardId: string) => Promise<unknown>;
+  /** Absent while generation is unavailable or already running. */
+  selectionVariants?: SelectionVariantActions;
   onRunCardBatch?: (cardIds: string[], action: CardBatchAction) => Promise<CardBatchResult>;
   onPrepareTextReplace?: (cardIds: string[]) => Promise<TextReplaceSession>;
   /** The ids are already free of suspended and buried cards. */
@@ -121,8 +123,6 @@ export interface DecksScreenProps extends DeckTreeScreenProps {
   /** Cards of the surplus duplicates among the hits of an `is:duplicate` search. */
   onListSurplusDuplicateIds?: (request: { deckIds: string[]; query: string; searchContext: CardSearchContext }) => Promise<string[]>;
   onListHitCardIds?: (request: { deckIds: string[]; query: string; searchContext: CardSearchContext; sort?: CardTableSort }) => Promise<string[]>;
-  variantGenerationRunning?: boolean;
-  onUpdateVariant: (cardId: string, variantId: string, action: "reactivate" | "deactivate" | "delete") => Promise<void>;
   selectedDeckId: string | null;
   selectedCardId: string | null;
   cardEditorTab: CardEditorTab;

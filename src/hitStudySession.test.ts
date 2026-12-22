@@ -31,6 +31,13 @@ test("Treffer lernen lernt alle Treffer ohne Fälligkeit und Tageslimits in List
   assert.deepEqual(createDailyReviewQueue(shuffled, { deckId: HIT_SESSION_DECK_ID, now: NOW, timeZone: "UTC" }).items.map((item) => item.cardId), ["a-later", "a-new-1", "a-new-2", "b-new"]);
 });
 
+test("Nur Varianten behält die Reihenfolge der fälligen Karten und nennt sich selbst", () => {
+  const cards = [card("spät", "a", "review"), card("früh", "a", "review")];
+  const session = createHitSessionDecks([createCoreDeck({ id: "a", name: "A" })], cards, "variants", NOW);
+  assert.equal(session[0].name, "Nur Varianten");
+  assert.deepEqual(createDailyReviewQueue(session, { deckId: HIT_SESSION_DECK_ID, now: NOW, timeZone: "UTC" }).items.map((item) => item.cardId), ["spät", "früh"]);
+});
+
 test("Bewertungen aus Treffer lernen verbrauchen keine Tageslimits (KV5)", () => {
   const deck = createCoreDeck({ id: "a", name: "A", deckSettings: { newCardsPerDay: 2 }, cards: [card("first", "a", "new"), card("second", "a", "new"), card("third", "a", "new")] });
   const answer = (flags?: Record<string, unknown>) => answerVariant(deck, "first", null, "good", { now: NOW, timeZone: "UTC", flags }).deck;
