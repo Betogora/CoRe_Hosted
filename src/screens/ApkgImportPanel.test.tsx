@@ -60,8 +60,7 @@ test("die Vorschau zeigt Kennzahlen und eine blätterbare Beispielkarte, aber ke
 
   assert.match(markup, />Matrix Standard</);
   assert.match(markup, />Import übernehmen</);
-  assert.match(markup, /Erkannte Stapel/);
-  assert.match(markup, /Medien vorhanden/);
+  assert.deepEqual([...markup.matchAll(/core-metric-row-label">(?:<span[^>]*><\/span>)?([^<]+)</g)].map(([, label]) => label), ["Karten", "Stapel", "Medien", "Medien fehlen"]);
   assert.doesNotMatch(markup, /Notiztypen|Basic \(and reversed card\)|Originalkarte|apkg-fallback-notes/);
   assert.match(markup, /<h3 id="[^"]+" class="core-heading-2 text-core-text">Vorschau<\/h3>/);
   assert.match(markup, /aria-label="Vorige Karte"[^>]*disabled=""|disabled=""[^>]*aria-label="Vorige Karte"/);
@@ -86,11 +85,13 @@ test("die Vorschau zeigt CoRe-Schalter und Umfang immer; ein Reimport beginnt mi
   assert.match(switchOf(renderPanel(previewSession(preview, { coreMode: "on" }), { decks: [existing] })), /checked=""/, "die eigene Wahl geht vor");
 });
 
-test("fehlende Medien erscheinen als Kennzahl und zugeklappte Warnung", async () => {
-  const media = renderPanel(previewSession(await fixturePreview("matrix/media-latest.apkg")));
+test("fehlende Medien stehen als Kennzahl und einmal als Hinweis da, übrige Warnungen zugeklappt", async () => {
+  const preview = await fixturePreview("matrix/media-latest.apkg");
+  const media = renderPanel(previewSession(preview));
   assert.match(media, /1 referenziertes Medium fehlt im Paket\. Betroffene Karten können ohne Bild oder Ton erscheinen\./);
-  assert.match(media, /<details><summary id="apkg-warnings-heading"[^>]*>[\s\S]*?1 Warnung/, "Warnungen sind zugeklappt zusammengefasst");
-  assert.match(media, /<li>1 referenziertes Medium fehlt im Paket\.<\/li>/);
+  assert.doesNotMatch(media, /apkg-warnings-heading/);
+  const warned = renderPanel(previewSession({ ...preview, report: { ...preview.report, warnings: ["2 Karten wurden neu abgeleitet."] } }));
+  assert.match(warned, /<details><summary id="apkg-warnings-heading"[^>]*>[\s\S]*?1 Warnung[\s\S]*?<li>2 Karten wurden neu abgeleitet\.<\/li>/);
 });
 
 test("Feldlisten-Rückfälle stehen als eine Summe über alle Notiztypen da", async () => {
@@ -130,7 +131,7 @@ test("eine laufende Analyse lässt sich abbrechen und endet ohne übernommene Ka
     analysisAbort: new AbortController(),
     phaseProgress: { phase: "analyzing", percent: 25 },
   });
-  assert.match(analyzing, />Analyse abbrechen</);
+  assert.match(analyzing, /aria-label="Analyse abbrechen"/);
   assert.match(analyzing, /role="progressbar" aria-label="Analyse von gross\.apkg"[^>]*aria-valuenow="25"/);
 
   const cancelled = renderPanel({
@@ -140,7 +141,7 @@ test("eine laufende Analyse lässt sich abbrechen und endet ohne übernommene Ka
   });
   assert.match(cancelled, /Analyse abgebrochen\. Es wurden keine Karten übernommen/);
   assert.match(cancelled, />Abgebrochen</);
-  assert.doesNotMatch(cancelled, />Analyse abbrechen</);
+  assert.doesNotMatch(cancelled, /aria-label="Analyse abbrechen"/);
 });
 
 test("ein unterbrochener Import wird vor der Dateiauswahl gemeldet", () => {

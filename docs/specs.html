@@ -1755,9 +1755,6 @@ video {
 .order-last {
   order: 9999;
 }
-.col-span-2 {
-  grid-column: span 2 / span 2;
-}
 .col-span-full {
   grid-column: 1 / -1;
 }
@@ -2647,6 +2644,12 @@ video {
 .grid-cols-\[minmax\(0\2c 1fr\)_auto_auto\] {
   grid-template-columns: minmax(0,1fr) auto auto;
 }
+.grid-cols-\[minmax\(0\2c 1fr\)_minmax\(0\2c 11rem\)\] {
+  grid-template-columns: minmax(0,1fr) minmax(0,11rem);
+}
+.grid-rows-\[auto_1fr\] {
+  grid-template-rows: auto 1fr;
+}
 .grid-rows-\[auto_minmax\(0\2c 1fr\)\] {
   grid-template-rows: auto minmax(0,1fr);
 }
@@ -2982,6 +2985,9 @@ video {
 .bg-core-subtle {
   background-color: var(--core-surface-muted);
 }
+.bg-core-success {
+  background-color: var(--core-success);
+}
 .bg-core-success-soft {
   background-color: var(--core-success-surface);
 }
@@ -3314,6 +3320,9 @@ video {
 }
 .\!text-core-action {
   color: var(--core-action-primary) !important;
+}
+.text-\[color\:var\(--core-status-tone\)\] {
+  color: var(--core-status-tone);
 }
 .text-core-action {
   color: var(--core-action-primary);
@@ -8143,6 +8152,10 @@ thead[data-stuck] > tr > th {
   border-bottom-width: 0px;
 }
 
+.last\:pb-0:last-child {
+  padding-bottom: 0px;
+}
+
 .empty\:hidden:empty {
   display: none;
 }
@@ -8586,8 +8599,8 @@ thead[data-stuck] > tr > th {
     order: 0;
   }
 
-  .sm\:col-span-1 {
-    grid-column: span 1 / span 1;
+  .sm\:col-span-2 {
+    grid-column: span 2 / span 2;
   }
 
   .sm\:col-start-2 {
@@ -8613,10 +8626,6 @@ thead[data-stuck] > tr > th {
 
   .sm\:-mt-\[calc\(1\.5rem\+var\(--core-border-width\)-var\(--core-dialog-corner-inset\)\)\] {
     margin-top: calc(calc(1.5rem + var(--core-border-width) - var(--core-dialog-corner-inset)) * -1);
-  }
-
-  .sm\:mr-0 {
-    margin-right: 0px;
   }
 
   .sm\:block {
@@ -8695,16 +8704,8 @@ thead[data-stuck] > tr > th {
     max-width: 20rem;
   }
 
-  .sm\:flex-1 {
-    flex: 1 1 0%;
-  }
-
   .sm\:flex-none {
     flex: none;
-  }
-
-  .sm\:basis-0 {
-    flex-basis: 0px;
   }
 
   .sm\:basis-auto {
@@ -8731,10 +8732,6 @@ thead[data-stuck] > tr > th {
     grid-template-columns: 11rem minmax(0,1fr);
   }
 
-  .sm\:grid-cols-\[minmax\(0\2c 1fr\)_16rem\] {
-    grid-template-columns: minmax(0,1fr) 16rem;
-  }
-
   .sm\:grid-cols-\[minmax\(0\2c 1fr\)_auto\] {
     grid-template-columns: minmax(0,1fr) auto;
   }
@@ -8745,6 +8742,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:grid-cols-\[minmax\(0\2c 1fr\)_minmax\(0\2c 1fr\)\] {
     grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  }
+
+  .sm\:grid-cols-\[minmax\(0\2c 3fr\)_minmax\(0\2c 2fr\)\] {
+    grid-template-columns: minmax(0,3fr) minmax(0,2fr);
   }
 
   .sm\:flex-row {
@@ -8887,6 +8888,29 @@ thead[data-stuck] > tr > th {
 
   .sm\:pr-4 {
     padding-right: 1rem;
+  }
+
+  @media not all and (min-width: 1024px) {
+
+    .sm\:max-lg\:flex {
+      display: flex;
+    }
+
+    .sm\:max-lg\:w-auto {
+      width: auto;
+    }
+
+    .sm\:max-lg\:items-center {
+      align-items: center;
+    }
+
+    .sm\:max-lg\:justify-between {
+      justify-content: space-between;
+    }
+
+    .sm\:max-lg\:justify-self-end {
+      justify-self: end;
+    }
   }
 }
 
@@ -9198,8 +9222,20 @@ thead[data-stuck] > tr > th {
 
 @media (min-width: 1024px) {
 
+  .lg\:sticky {
+    position: sticky;
+  }
+
+  .lg\:top-\[var\(--shell-sticky-top\)\] {
+    top: var(--shell-sticky-top);
+  }
+
   .lg\:block {
     display: block;
+  }
+
+  .lg\:min-h-control {
+    min-height: var(--core-control-height);
   }
 
   .lg\:w-\[calc\(50\%-1\.5rem\)\] {
@@ -9221,6 +9257,10 @@ thead[data-stuck] > tr > th {
 
   .lg\:grid-cols-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .lg\:grid-cols-\[28rem_minmax\(0\2c 1fr\)\] {
+    grid-template-columns: 28rem minmax(0,1fr);
   }
 
   .lg\:grid-cols-\[minmax\(0\2c 1fr\)_15rem\] {
@@ -9378,6 +9418,13 @@ thead[data-stuck] > tr > th {
 
 .\[\&\>tr\[data-card-row\]\]\:opacity-60>tr[data-card-row] {
   opacity: 0.6;
+}
+
+@media (min-width: 1024px) {
+
+  .lg\:\[\&_\.core-file-drop\]\:min-h-64 .core-file-drop {
+    min-height: 16rem;
+  }
 }
 
 .\[\&_span\]\:min-w-0 span {
@@ -10617,7 +10664,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.859</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">57.913</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">365</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.463</td><td>31,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.160</td><td>27,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>436</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>1.005</td><td>12,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,6 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.900</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">57.912</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">366</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.463</td><td>31,2 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.201</td><td>27,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>436</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>577</td><td>7,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>1.005</td><td>12,7 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,5 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>src/</code> und <code>api/</code> (TS/TSX) sowie <code>src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";
