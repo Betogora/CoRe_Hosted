@@ -7,6 +7,7 @@ import type { ManualImageAttachment } from "../../creationWorkflow.ts";
 import type { AccountMediaStore } from "../../mediaStore.ts";
 import type { NoteGraph } from "#core/workspaceReplica.ts";
 import { ActionButton, IconButton } from "../../ui/actionUi.tsx";
+import { formatBytes } from "../screenConstants.ts";
 import { ActionDialog } from "../../ui/coreUi.tsx";
 import { useToast } from "../../ui/feedbackUi.tsx";
 import type { RichTextImageActions } from "../../ui/RichTextEditor.tsx";
@@ -34,10 +35,6 @@ function draftKey(value: NoteEditorValue, structure: NoteContent) {
  */
 export function draftBaseGraph(current: NoteGraph, base: NoteGraph, dirty: boolean): NoteGraph {
   return dirty && base.note.id === current.note.id ? base : current;
-}
-
-function formatBytes(bytes: number) {
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`;
 }
 
 function NoteMediaList({ graph, mediaUrls, services }: { graph: NoteGraph; mediaUrls: Record<string, string>; services: CardEditorServices }) {

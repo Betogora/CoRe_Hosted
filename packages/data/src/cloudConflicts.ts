@@ -171,6 +171,13 @@ function conflictEntityTitle(row: SyncConflictRow) {
   return local.name ?? remote.name ?? (local.sort_text || null) ?? (remote.sort_text || null) ?? local.front ?? remote.front ?? row.entity_id;
 }
 
+export type SyncConflict = ReturnType<typeof createConflictProjection>;
+
+export type SyncConflictDecision = {
+  action: "keep-local" | "keep-remote" | "merge-fields" | "ignore" | "reopen";
+  fieldChoices?: Record<string, "local" | "remote">;
+};
+
 export function createConflictProjection(row: SyncConflictRow) {
   const localValue = conflictValue(row.local_value);
   const remoteValue = conflictValue(row.remote_value);

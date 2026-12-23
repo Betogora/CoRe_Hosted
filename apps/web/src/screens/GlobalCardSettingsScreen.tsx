@@ -6,7 +6,7 @@ import { EASY_DAY_KEYS, normalizeEasyDays } from "#core/easyDays.ts";
 import type { Deck, EasyDayLevel, EasyDays, GlobalSchedulerPreferences, LearningProfileTemplate, Profile } from "#core/coreTypes.ts";
 import { normalizeDayStartHour } from "#core/learningDay.ts";
 import { formatSimulationDuration } from "#core/simulationClock.ts";
-import { createDeckLearningSettingsDraft, createGlobalCardSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual, type GlobalCardSettingsDraft } from "#core/settingsDraft.ts";
+import { createDeckLearningSettingsDraft, createGlobalCardSettingsDraft, type GlobalCardSettingsDraft } from "#core/settingsDraft.ts";
 import { CrossLinkButton } from "../ui/actionUi.tsx";
 import { CoreTag } from "../ui/coreUi.tsx";
 import { FlagIcon, flagName } from "../ui/flagUi.tsx";
@@ -21,6 +21,7 @@ import { DeckSelect } from "../ui/selectUi.tsx";
 import type { LearningSettingsSection } from "../appNavigation.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import { NEW_DECK_DEFAULT_AREAS } from "./SettingsDialog.tsx";
+import { useSettingsDraft } from "./useSettingsDraft.ts";
 import type { GlobalLearningSettingsSaveScope } from "#data/deckCommands.ts";
 
 export interface GlobalCardSettingsScreenProps {
@@ -74,20 +75,16 @@ const weekdayLabels: Record<keyof EasyDays, string> = {
 };
 
 export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, onSelectSection, timeZone, globalSchedulerPreferences, flagNames, learningProfiles, onSaveLearningProfiles, onSaveSettings, onDraftStateChange, onNavigate, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro }: GlobalCardSettingsScreenProps) {
-  const persistedDraft = createGlobalCardSettingsDraft(globalSchedulerPreferences, flagNames);
-  const persistedDraftKey = JSON.stringify(persistedDraft);
-  const [baseline, setBaseline] = React.useState<GlobalCardSettingsDraft>(persistedDraft);
-  const [draft, setDraft] = React.useState<GlobalCardSettingsDraft>(persistedDraft);
+  const { draft, changeDraft, commitDraft } = useSettingsDraft({
+    persisted: createGlobalCardSettingsDraft(globalSchedulerPreferences, flagNames),
+    save: (scope) => saveDraft(scope === "all-decks" ? "all-decks" : "new-decks"),
+    onDiscard: () => setErrorMessage(""),
+    onDraftStateChange,
+  });
   const [errorMessage, setErrorMessage] = React.useState("");
   const showToast = useToast();
 
-  React.useEffect(() => {
-    setDraft((current) => rebaseSettingsDraft(current, baseline, persistedDraft));
-    setBaseline(persistedDraft);
-  }, [persistedDraftKey]);
-
-  const dirty = !settingsDraftsEqual(draft, baseline);
-  const saveDraft = React.useCallback(async (scope: GlobalLearningSettingsSaveScope = "new-decks"): Promise<SettingsSaveOutcome> => {
+  async function saveDraft(scope: GlobalLearningSettingsSaveScope): Promise<SettingsSaveOutcome> {
     const normalized: GlobalCardSettingsDraft = {
       dayStartHour: normalizeDayStartHour(draft.dayStartHour),
       learnAheadMinutes: normalizeLearnAheadMinutes(draft.learnAheadMinutes),
@@ -99,8 +96,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
     try {
       const saved = await onSaveSettings(normalized, scope);
       if (!saved) throw new Error("Lerneinstellungen konnten nicht gespeichert werden.");
-      setBaseline(normalized);
-      setDraft(normalized);
+      commitDraft(normalized);
       setErrorMessage("");
       showToast(scope === "all-decks"
         ? "Auf alle Stapel angewandt und als Standard gespeichert."
@@ -110,25 +106,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
       setErrorMessage(error instanceof Error ? error.message : "Lerneinstellungen konnten nicht gespeichert werden.");
       return "failed";
     }
-  }, [draft, onSaveSettings, showToast]);
-
-  const saveDraftRef = React.useRef(saveDraft);
-  saveDraftRef.current = saveDraft;
-  const discardDraft = React.useCallback(() => {
-    setDraft(baseline);
-    setErrorMessage("");
-  }, [baseline]);
-  const discardDraftRef = React.useRef(discardDraft);
-  discardDraftRef.current = discardDraft;
-  const draftGuard = React.useMemo(() => ({
-    save: (scope = "new-decks") => saveDraftRef.current(scope === "all-decks" ? "all-decks" : "new-decks"),
-    discard: () => discardDraftRef.current(),
-  }), []);
-
-  React.useEffect(() => {
-    onDraftStateChange(dirty ? draftGuard : null);
-    return () => onDraftStateChange(null);
-  }, [dirty, draftGuard, onDraftStateChange]);
+  }
 
   React.useEffect(() => {
     document.getElementById(headingIds[section])?.focus();
@@ -143,7 +121,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
             <div className="core-settings-row">
               <label htmlFor="card-settings-day-start-hour" className="core-settings-row-title">Neuer Tag beginnt um</label>
               <div className="core-settings-row-control">
-                <CoreNumberField id="card-settings-day-start-hour" value={draft.dayStartHour} min={0} max={23} unit="Uhr" className="w-32" onChange={(dayStartHour) => setDraft((current) => ({ ...current, dayStartHour }))} />
+                <CoreNumberField id="card-settings-day-start-hour" value={draft.dayStartHour} min={0} max={23} unit="Uhr" className="w-32" onChange={(dayStartHour) => changeDraft((current) => ({ ...current, dayStartHour }))} />
               </div>
             </div>
             <div className="core-settings-row">
@@ -152,7 +130,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
                 <InfoHint label="Lernkarten vorziehen" id="card-settings-learn-ahead-hint">Ist sonst keine Karte mehr dran, zeigt dir CoRe Lernschritte, die innerhalb dieser Zeit fällig würden, schon jetzt. So musst du nicht warten oder für wenige Karten später zurückkommen. Wiederholungen werden nie vorgezogen; 0 schaltet das aus.</InfoHint>
               </div>
               <div className="core-settings-row-control">
-                <CoreNumberField id="card-settings-learn-ahead" value={draft.learnAheadMinutes} min={0} max={720} unit="Min." ariaDescribedBy="card-settings-learn-ahead-hint" className="w-32" onChange={(learnAheadMinutes) => setDraft((current) => ({ ...current, learnAheadMinutes }))} />
+                <CoreNumberField id="card-settings-learn-ahead" value={draft.learnAheadMinutes} min={0} max={720} unit="Min." ariaDescribedBy="card-settings-learn-ahead-hint" className="w-32" onChange={(learnAheadMinutes) => changeDraft((current) => ({ ...current, learnAheadMinutes }))} />
               </div>
             </div>
             <div className="core-settings-row" data-testid="card-settings-leech">
@@ -161,7 +139,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
                 <InfoHint label="Lernbremse ab Fehlern" id="card-settings-leech-hint">Vergisst du eine Karte in der Wiederholung so oft, markiert CoRe sie als Lernbremse, danach erneut nach jeweils der halben Zahl weiterer Fehler. Die Karte bleibt im Lernplan; die Markierung zeigt dir, dass sich eine Überarbeitung lohnen kann.</InfoHint>
               </div>
               <div className="core-settings-row-control">
-                <CoreNumberField id="card-settings-leech-threshold" value={draft.leechThreshold} min={1} max={99} unit="Fehler" ariaDescribedBy="card-settings-leech-hint" className="w-32" onChange={(leechThreshold) => setDraft((current) => ({ ...current, leechThreshold }))} />
+                <CoreNumberField id="card-settings-leech-threshold" value={draft.leechThreshold} min={1} max={99} unit="Fehler" ariaDescribedBy="card-settings-leech-hint" className="w-32" onChange={(leechThreshold) => changeDraft((current) => ({ ...current, leechThreshold }))} />
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
@@ -197,7 +175,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
                               value={option.value}
                               checked={draft.easyDays[key] === option.value}
                               aria-label={`${weekdayLabels[key]}: ${option.label}`}
-                              onCheckedChange={() => setDraft((current) => ({ ...current, easyDays: { ...current.easyDays, [key]: option.value } }))}
+                              onCheckedChange={() => changeDraft((current) => ({ ...current, easyDays: { ...current.easyDays, [key]: option.value } }))}
                             />
                           </label>
                         </td>
@@ -219,9 +197,9 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
           profiles={learningProfiles}
           defaultProfileName="Eigenes globales Lernprofil"
           onProfilesChange={onSaveLearningProfiles}
-          onDraftChange={(learning) => setDraft((current) => ({ ...current, learning }))}
+          onDraftChange={(learning) => changeDraft((current) => ({ ...current, learning }))}
           onApplyProfile={(learning) => {
-            setDraft((current) => ({ ...current, learning }));
+            changeDraft((current) => ({ ...current, learning }));
             return true;
           }}
         />
@@ -263,7 +241,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
                     placeholder={colorName}
                     aria-label={`Name für Flagge ${colorName}`}
                     data-testid={`card-settings-flag-${index + 1}`}
-                    onChange={(event) => setDraft((current) => ({ ...current, flagNames: current.flagNames.map((value, position) => position === index ? event.target.value : value) }))}
+                    onChange={(event) => changeDraft((current) => ({ ...current, flagNames: current.flagNames.map((value, position) => position === index ? event.target.value : value) }))}
                   />
                 </div>
               );

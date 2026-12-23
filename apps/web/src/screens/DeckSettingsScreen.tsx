@@ -15,8 +15,9 @@ import { LearningSettingsPanel } from "../ui/LearningSettingsPanel.tsx";
 import { ActionDialog, CoreModeControl, CoreTag, EmptyState } from "../ui/coreUi.tsx";
 import { DeckDeleteDialog } from "../ui/DeckOptionsMenu.tsx";
 import { SettingsDialogFrame } from "./SettingsDialogFrame.tsx";
+import { useSettingsDraft } from "./useSettingsDraft.ts";
 import { DeckSelect } from "../ui/selectUi.tsx";
-import { createDeckLearningSettingsDraft, createDeckSettingsDraft, normalizeDeckSettingsDraft, settingsDraftsEqual, type DeckLearningSettingsDraft, type DeckSettingsDraft } from "#core/settingsDraft.ts";
+import { createDeckLearningSettingsDraft, createDeckSettingsDraft, normalizeDeckSettingsDraft, type DeckLearningSettingsDraft, type DeckSettingsDraft } from "#core/settingsDraft.ts";
 import type { Deck, LearningProfileTemplate } from "#core/coreTypes.ts";
 import type { OfflineDeckRecord } from "#core/workspaceReplica.ts";
 import type { DeckMutationResult } from "#core/coreWorkspace.ts";
@@ -108,10 +109,13 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
   const { running: variantGenerationRunning = false, cardsWithoutVariant = null, dueSupply = null, countOlder } = variantGeneration ?? {};
   const dueWithoutVariantCount = dueSupply?.missing.length ?? 0;
   const dueWithoutVariantText = `${dueSupply?.partial ? "mind. " : ""}${dueWithoutVariantCount.toLocaleString("de-DE")}`;
-  const initialDraft = deck ? createDeckSettingsDraft(deck) : null;
-  const [baseline, setBaseline] = React.useState<DeckSettingsDraft | null>(initialDraft);
-  const [draft, setDraft] = React.useState<DeckSettingsDraft | null>(initialDraft);
-  const draftDeckIdRef = React.useRef(deck?.id ?? null);
+  const { baseline, draft, changeDraft, commitDraft } = useSettingsDraft<DeckSettingsDraft | null>({
+    persisted: deck ? createDeckSettingsDraft(deck) : null,
+    identity: deck?.id ?? null,
+    save: (scope) => saveDraft(scope === "deck-tree" ? "deck-tree" : "deck"),
+    onDiscard: () => setFeedback(""),
+    onDraftStateChange,
+  });
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
   const [refreshDialogOpen, setRefreshDialogOpen] = React.useState(false);
   /** Null while counting. */
@@ -126,22 +130,9 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
   const deckSummaries = useWorkspaceValue((snapshot) => snapshot.deckSummaries);
   const deckRow = React.useMemo(() => deleteDialogOpen && deck ? createDeckLibraryModel(decks, { deckSummaries }).rows.find((row) => row.id === deck.id) ?? null : null, [deck, decks, deckSummaries, deleteDialogOpen]);
 
-  const persistedDraft = deck ? createDeckSettingsDraft(deck) : null;
-  const persistedDraftKey = JSON.stringify(persistedDraft);
-
   React.useEffect(() => {
-    if (!persistedDraft || !deck) {
-      draftDeckIdRef.current = null;
-      setBaseline(null);
-      setDraft(null);
-      return;
-    }
-    const changedDeck = draftDeckIdRef.current !== deck.id;
-    setDraft((current) => changedDeck || (current && baseline && settingsDraftsEqual(current, baseline)) ? persistedDraft : current);
-    setBaseline(persistedDraft);
-    draftDeckIdRef.current = deck.id;
     setFeedback("");
-  }, [deck?.id, persistedDraftKey]);
+  }, [baseline]);
 
   React.useEffect(() => {
     if (!refreshDialogOpen || !deck || !countOlder) return undefined;
@@ -168,13 +159,9 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
     return () => window.cancelAnimationFrame(frame);
   }, [deck?.id, targetsNewCards]);
 
-  const activeDraft = deck && draftDeckIdRef.current === deck.id && draft ? draft : persistedDraft;
-  const draftBelongsToDeck = draftDeckIdRef.current === deck?.id;
-  const dirty = Boolean(draftBelongsToDeck && activeDraft && baseline && !settingsDraftsEqual(activeDraft, baseline));
-
-  const saveDraft = React.useCallback(async (scope: DeckSettingsSaveScope = "deck"): Promise<SettingsSaveOutcome> => {
-    if (!deck || !activeDraft || !baseline) return "failed";
-    const normalized = normalizeDeckSettingsDraft(activeDraft);
+  async function saveDraft(scope: DeckSettingsSaveScope): Promise<SettingsSaveOutcome> {
+    if (!deck || !draft || !baseline) return "failed";
+    const normalized = normalizeDeckSettingsDraft(draft);
     if (!normalized.name) {
       setFeedback("Bitte gib einen Stapelnamen ein.");
       return "invalid";
@@ -184,31 +171,11 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       setFeedback(result?.error ?? "Die Stapeleinstellungen konnten nicht gespeichert werden.");
       return "failed";
     }
-    const savedDraft = createDeckSettingsDraft(result.deck);
-    setBaseline(savedDraft);
-    setDraft(savedDraft);
+    commitDraft(createDeckSettingsDraft(result.deck));
     setFeedback("");
     showToast(scope === "deck-tree" ? `Für „${result.deck.name}“ und Unterstapel gespeichert.` : `Für „${result.deck.name}“ gespeichert.`);
     return "saved";
-  }, [activeDraft, baseline, deck, onSaveSettings, showToast]);
-
-  const saveDraftRef = React.useRef(saveDraft);
-  saveDraftRef.current = saveDraft;
-  const discardDraft = React.useCallback(() => {
-    setDraft(baseline);
-    setFeedback("");
-  }, [baseline]);
-  const discardDraftRef = React.useRef(discardDraft);
-  discardDraftRef.current = discardDraft;
-  const draftGuard = React.useMemo(() => ({
-    save: (scope = "deck") => saveDraftRef.current(scope === "deck-tree" ? "deck-tree" : "deck"),
-    discard: () => discardDraftRef.current(),
-  }), []);
-
-  React.useEffect(() => {
-    onDraftStateChange(dirty ? draftGuard : null);
-    return () => onDraftStateChange(null);
-  }, [dirty, draftGuard, onDraftStateChange]);
+  }
 
   const deckSwitch = (
     <DeckSelect ariaLabel="Stapel für Einstellungen auswählen" value={deck?.id ?? ""} decks={decks} specialOption={deck ? undefined : { value: "", label: "Stapel auswählen", icon: Layers }} onValueChange={(deckId) => { if (deckId && deckId !== deck?.id) onSelectDeck(deckId); }} testId="deck-settings-select" className="w-full" />
@@ -246,12 +213,12 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       </SettingsDialogFrame>
     );
   }
-  if (!activeDraft) return null;
+  if (!draft) return null;
   const activeDeck = deck;
-  const shownAppearance = getDeckAppearance(activeDraft.appearance, deck.id);
+  const shownAppearance = getDeckAppearance(draft.appearance, deck.id);
 
   function changeLearningDraft(learning: DeckLearningSettingsDraft) {
-    setDraft((current) => current ? { ...current, learning } : current);
+    changeDraft((current) => ({ ...current, learning }));
   }
 
   function applyLearningProfile(learning: DeckLearningSettingsDraft): boolean {
@@ -260,9 +227,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       setFeedback("Das Lernprofil konnte nicht auf diesen Stapel angewandt werden.");
       return false;
     }
-    const savedLearning = createDeckLearningSettingsDraft(savedDeck.deckSettings);
-    setBaseline((current) => current ? { ...current, learning: savedLearning } : current);
-    setDraft((current) => current ? { ...current, learning: savedLearning } : current);
+    changeLearningDraft(createDeckLearningSettingsDraft(savedDeck.deckSettings));
     setFeedback("");
     return true;
   }
@@ -302,7 +267,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
 
   return (
     <SettingsDialogFrame<DeckSettingsArea>
-      title={<><DeckAppearanceIcon deck={deck} appearance={activeDraft.appearance} className="size-8 shrink-0" iconSize={18} data-testid="deck-settings-title-icon" /><span className="min-w-0 truncate" data-testid="deck-settings-title-name">{deck.name}</span></>}
+      title={<><DeckAppearanceIcon deck={deck} appearance={draft.appearance} className="size-8 shrink-0" iconSize={18} data-testid="deck-settings-title-icon" /><span className="min-w-0 truncate" data-testid="deck-settings-title-name">{deck.name}</span></>}
       closeLabel="Stapeleinstellungen schließen"
       navigationLabel="Bereiche der Stapeleinstellungen"
       testId="deck-settings-dialog"
@@ -328,14 +293,14 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
                 {feedback ? <p className="core-field-error" role="alert">{feedback}</p> : null}
               </div>
               <div className="core-settings-row-control">
-                <input id="deck-settings-name" className="core-field min-w-0 md:w-72" value={activeDraft.name} aria-label="Stapelname" data-testid="deck-settings-name-input" onChange={(event) => { setDraft((current) => current ? { ...current, name: event.target.value } : current); setFeedback(""); }} />
+                <input id="deck-settings-name" className="core-field min-w-0 md:w-72" value={draft.name} aria-label="Stapelname" data-testid="deck-settings-name-input" onChange={(event) => { changeDraft((current) => ({ ...current, name: event.target.value })); setFeedback(""); }} />
               </div>
             </div>
             <div className="core-settings-row" data-layout="inline">
               <span className="core-settings-row-title">Icon und Farbe</span>
               <div className="core-settings-row-control">
-                <DeckIconPicker value={shownAppearance.iconKey} color={shownAppearance.iconColor} onChange={(iconKey) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconKey }) } : current)} />
-                <ColorPicker value={shownAppearance.iconColor} ariaLabel="Farbe auswählen" onValueCommit={(iconColor) => setDraft((current) => current ? { ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconColor }) } : current)} />
+                <DeckIconPicker value={shownAppearance.iconKey} color={shownAppearance.iconColor} onChange={(iconKey) => changeDraft((current) => ({ ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconKey }) }))} />
+                <ColorPicker value={shownAppearance.iconColor} ariaLabel="Farbe auswählen" onValueCommit={(iconColor) => changeDraft((current) => ({ ...current, appearance: normalizeDeckAppearance({ ...getDeckAppearance(current.appearance, deck.id), iconColor }) }))} />
               </div>
             </div>
           </div>
@@ -348,18 +313,18 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
                 <CoreVariantHint />
               </div>
               <div className="core-settings-row-control">
-                <CoreModeControl value={activeDraft.learning.coreMode} onChange={(coreMode) => changeLearningDraft({ ...activeDraft.learning, coreMode })} />
+                <CoreModeControl value={draft.learning.coreMode} onChange={(coreMode) => changeLearningDraft({ ...draft.learning, coreMode })} />
               </div>
             </div>
-            {activeDraft.learning.coreMode === "on" ? (
+            {draft.learning.coreMode === "on" ? (
               <div className="core-settings-row" data-layout="inline">
                 <span className="core-settings-row-title">Haltbarkeit für Varianten</span>
                 <div className="core-settings-row-control">
-                  <CrossLinkButton onSelect={() => onSelectSection("scheduler")}>{`Ab ${activeDraft.learning.variantThresholdDays} Tagen`}</CrossLinkButton>
+                  <CrossLinkButton onSelect={() => onSelectSection("scheduler")}>{`Ab ${draft.learning.variantThresholdDays} Tagen`}</CrossLinkButton>
                 </div>
               </div>
             ) : null}
-            {variantGeneration && activeDraft.learning.coreMode === "on" && createDefaultDeckSettings(deck.deckSettings).coreMode === "on" ? (
+            {variantGeneration && draft.learning.coreMode === "on" && createDefaultDeckSettings(deck.deckSettings).coreMode === "on" ? (
               <>
                 <div className="core-settings-row" data-testid="deck-settings-variant-generation">
                   <div className="core-settings-row-text">
@@ -419,7 +384,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
           </div>
         </section>
       ) : (
-        <LearningSettingsPanel key={deck.id} section={area === "tagesrunde" ? "daily" : "scheduler"} draft={activeDraft.learning} profiles={learningProfiles} defaultProfileName={deck.name} onProfilesChange={onSaveLearningProfiles} onDraftChange={changeLearningDraft} onApplyProfile={applyLearningProfile} />
+        <LearningSettingsPanel key={deck.id} section={area === "tagesrunde" ? "daily" : "scheduler"} draft={draft.learning} profiles={learningProfiles} defaultProfileName={deck.name} onProfilesChange={onSaveLearningProfiles} onDraftChange={changeLearningDraft} onApplyProfile={applyLearningProfile} />
       )}
     </div>
 
