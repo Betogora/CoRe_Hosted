@@ -227,7 +227,7 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
         ? "Vertrag Kern-RLS: Account-Isolation, anon-Sperre, Foreign Keys und Storage-Ownership prüfen …"
         : "Vollständige Nutzer-A/Nutzer-B/anon- und Zwei-Geräte-RLS-Suite ausführen …");
       await runCommand(process.execPath, [TSX_CLI_PATH, "--test", "--test-concurrency=1", ...rlsTestPaths], {
-        env: { ...testEnvironment, CORE_RLS_GATE: runCoreRls ? "core" : "release" },
+        env: { ...privilegedTestEnvironment, CORE_RLS_GATE: runCoreRls ? "core" : "release" },
       });
     }
 

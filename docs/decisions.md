@@ -142,3 +142,9 @@ Bisher galt jede gleichzeitige Änderung derselben Zeile als Konflikt, auch wenn
 - **Ein Anfangsschema:** 22 Migrationen wurden zu einer. Vor dem ersten externen Release genügt ein einmaliger Umzug der bestehenden Konten außerhalb des Repositorys.
 
 Verworfen: Zusammenführen in SQL (doppelte Regeln, schwer zu testen) und CRDTs (Textverschmelzung Zeichen für Zeichen erzeugt bei Karteikarten Texte, die niemand geschrieben hat).
+
+## ADR-061 — Konto löscht sich selbst in der Datenbank
+
+Ein Konto löscht die App in zwei Schritten: erst alle Dateien über die Storage-API, dann mit `delete_own_account` die Zeile in `auth.users`, an der jede Tabelle hängt. Die Funktion nimmt keine Kennung entgegen, verlangt eine Anmeldung aus den letzten fünf Minuten und weigert sich, solange Dateien übrig sind; bis dahin bleibt das Konto benutzbar, ein abgebrochener Lauf beginnt einfach neu. Sie und `account_exists` sind die einzigen öffentlichen Funktionen mit erhöhten Rechten. Ein eigener Server-Endpunkt mit Admin-Schlüssel entfällt: Er brächte einen Schlüssel für alle Konten in eine weitere Umgebung.
+
+Ein Token gilt nach der Löschung noch bis zu einer Stunde; die Fremdschlüssel verhindern neue Zeilen, die Einfügeregeln der Buckets neue Dateien. `account_exists` beantwortet auch ohne Anmeldung, ob eine ID vergeben ist, damit andere Geräte ihre Kopie löschen können. IDs sind zufällig und nicht öffentlich, deshalb verrät das nichts über Personen.

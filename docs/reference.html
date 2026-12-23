@@ -10070,6 +10070,14 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td><code>patch_account_profile</code></td>
 <td>Profilpatch je Schlüssel</td>
 </tr>
+<tr>
+<td><code>list_stored_files</code>, <code>delete_own_account</code></td>
+<td>Dateien des Kontos; danach das Konto mit allen Zeilen (ADR-061)</td>
+</tr>
+<tr>
+<td><code>account_exists</code></td>
+<td>ob es ein Konto noch gibt, auch ohne Anmeldung</td>
+</tr>
 </tbody></table>
 <h3 id="architecture--medien" class="core-heading-3" tabindex="-1">Medien <a class="docs-anchor" href="#architecture--medien" aria-label="Link zu Medien">#</a></h3>
 <ul>
@@ -10244,8 +10252,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs</td>
 </tr>
 <tr>
-<td><code>loginActions.ts</code>, <code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code></td>
-<td>Aktionen der Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038)</td>
+<td><code>loginActions.ts</code>, <code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code>, <code>accountDeletion.ts</code></td>
+<td>Aktionen der Anmeldung, Sitzungsprüfung, accountgebundener Start (ADR-038) und Kontolöschung (ADR-061)</td>
 </tr>
 <tr>
 <td><code>useWorkspaceSync.ts</code>, <code>appSyncLifecycle.ts</code></td>
@@ -10615,6 +10623,9 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li><strong>Ein Anfangsschema:</strong> 22 Migrationen wurden zu einer. Vor dem ersten externen Release genügt ein einmaliger Umzug der bestehenden Konten außerhalb des Repositorys.</li>
 </ul>
 <p>Verworfen: Zusammenführen in SQL (doppelte Regeln, schwer zu testen) und CRDTs (Textverschmelzung Zeichen für Zeichen erzeugt bei Karteikarten Texte, die niemand geschrieben hat).</p>
+<h2 id="decisions--adr-061--konto-löscht-sich-selbst-in-der-datenbank" class="core-heading-2" tabindex="-1">ADR-061 — Konto löscht sich selbst in der Datenbank <a class="docs-anchor" href="#decisions--adr-061--konto-löscht-sich-selbst-in-der-datenbank" aria-label="Link zu ADR-061 — Konto löscht sich selbst in der Datenbank">#</a></h2>
+<p>Ein Konto löscht die App in zwei Schritten: erst alle Dateien über die Storage-API, dann mit <code>delete_own_account</code> die Zeile in <code>auth.users</code>, an der jede Tabelle hängt. Die Funktion nimmt keine Kennung entgegen, verlangt eine Anmeldung aus den letzten fünf Minuten und weigert sich, solange Dateien übrig sind; bis dahin bleibt das Konto benutzbar, ein abgebrochener Lauf beginnt einfach neu. Sie und <code>account_exists</code> sind die einzigen öffentlichen Funktionen mit erhöhten Rechten. Ein eigener Server-Endpunkt mit Admin-Schlüssel entfällt: Er brächte einen Schlüssel für alle Konten in eine weitere Umgebung.</p>
+<p>Ein Token gilt nach der Löschung noch bis zu einer Stunde; die Fremdschlüssel verhindern neue Zeilen, die Einfügeregeln der Buckets neue Dateien. <code>account_exists</code> beantwortet auch ohne Anmeldung, ob eine ID vergeben ist, damit andere Geräte ihre Kopie löschen können. IDs sind zufällig und nicht öffentlich, deshalb verrät das nichts über Personen.</p>
 </article><article id="test-portfolio--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="test-portfolio.md">test-portfolio.md</a></p><h1 id="test-portfolio--tests-und-prüfläufe" class="core-heading-1" tabindex="-1">Tests und Prüfläufe <a class="docs-anchor" href="#test-portfolio--tests-und-prüfläufe" aria-label="Link zu Tests und Prüfläufe">#</a></h1>
 <p>Einzige Quelle für Testkategorien, automatische und lokale Prüfläufe, die visuelle
 Pflichtmatrix und die Performance-Gates. Release, Rollback und Restore stehen in

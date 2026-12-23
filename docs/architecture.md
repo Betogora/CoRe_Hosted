@@ -176,6 +176,8 @@ Supabase | Postgres mit RLS und RPCs, Storage
 | `list_account_tags`, `list_similar_notes` | Tag-Verzeichnis; ähnliche Inhalte |
 | `list_releasable_media` | nicht mehr referenzierte Medien |
 | `patch_account_profile` | Profilpatch je Schlüssel |
+| `list_stored_files`, `delete_own_account` | Dateien des Kontos; danach das Konto mit allen Zeilen (ADR-061) |
+| `account_exists` | ob es ein Konto noch gibt, auch ohne Anmeldung |
 
 ### Medien
 

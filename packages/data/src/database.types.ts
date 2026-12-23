@@ -1071,6 +1071,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_exists: { Args: { p_user_id: string }; Returns: boolean }
       apply_entity_mutations: {
         Args: { p_device_id: string; p_rows: Json; p_table: string }
         Returns: Json
@@ -1079,6 +1080,7 @@ export type Database = {
         Args: { p_device_id: string; p_rows: Json }
         Returns: undefined
       }
+      delete_own_account: { Args: never; Returns: undefined }
       get_account_bootstrap: {
         Args: { p_cursor?: string; p_limit?: number; p_max_bytes?: number }
         Returns: Json
@@ -1156,6 +1158,13 @@ export type Database = {
           note_id: string
           preview: string
           similarity: number
+        }[]
+      }
+      list_stored_files: {
+        Args: never
+        Returns: {
+          bucket_id: string
+          name: string
         }[]
       }
       list_study_catalog: { Args: { p_deck_ids: string[] }; Returns: Json }
