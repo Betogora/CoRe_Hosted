@@ -35,9 +35,12 @@ for (const [width, height] of viewports) for (const theme of matrixThemes) {
     await demo.getByText("Themenreihenfolge ändern", { exact: true }).click();
     await expect(list).toBeVisible();
     const initial = await topicIds(list), swapped = [initial[1], initial[0], ...initial.slice(2)];
-    await list.locator(":scope > li").first().getByRole("button", { name: /nach unten$/ }).click();
+    const moved = list.locator(`[data-topic-id="${initial[0]}"]`);
+    await moved.getByRole("button", { name: /nach unten$/ }).click();
     await expect.poll(() => topicIds(list)).toEqual(swapped);
-    const handle = list.locator(`[data-topic-id="${initial[0]}"]`).getByRole("button", { name: /verschieben$/ });
+    // The app focuses the pressed button a frame later; focusing the handle before that would lose the key press.
+    await expect(moved.getByRole("button", { name: /nach unten$/ })).toBeFocused();
+    const handle = moved.getByRole("button", { name: /verschieben$/ });
     await handle.focus(); await handle.press("ArrowUp");
     await expect.poll(() => topicIds(list)).toEqual(initial); await expect(handle).toBeFocused();
     await beginDrag(page, list);
