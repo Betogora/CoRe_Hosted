@@ -5,14 +5,26 @@ import { CoreTag } from "../ui/coreUi.tsx";
 import { DialogFrame } from "../ui/DialogFrame.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { CoreRadio } from "../ui/formControls.tsx";
+import type { SyncConflict, SyncConflictDecision } from "#data/cloudConflicts.ts";
 
-const FIELD_SOURCES = [["local", "Dieser Browser"], ["remote", "Cloud im Account"]];
+interface ConflictImpact extends Pick<SyncConflict, "id" | "entityTable" | "localPresent" | "remotePresent" | "remoteRevision"> {
+  status: string;
+}
+type ConflictEntry = ConflictImpact & Pick<SyncConflict, "entityLabel" | "title" | "createdAt" | "fields" | "allowedActions">;
+type FieldSource = "local" | "remote";
+
+export interface SyncConflictActions {
+  onListConflicts: (options?: { refreshRemote?: boolean }) => Promise<ConflictEntry[]>;
+  onResolveConflicts: (conflictIds: string[], decision: SyncConflictDecision) => Promise<{ conflicts: ConflictEntry[] }>;
+}
+
+const FIELD_SOURCES = [["local", "Dieser Browser"], ["remote", "Cloud im Account"]] as const;
 const PREVIEW_TABLE_LABELS: Record<string, [string, string]> = { decks: ["Stapel", "Stapel"], notes: ["Inhalt", "Inhalte"], note_type_sources: ["Anki-Vorlage", "Anki-Vorlagen"], note_sources: ["Anki-Felder", "Anki-Felder"], cards: ["Karte", "Karten"], card_variants: ["Variante", "Varianten"] };
 const GROUP_KINDS = [["decks", "Stapel"], ["content", "Inhalte"], ["cards", "Karten"], ["card_variants", "Varianten"]] as const;
 const SHOWN_PER_GROUP = 20;
 const KEEPS_REST = "Konfliktfreie Inhalte, Reviews und Medien bleiben erhalten.";
 
-export function createConflictImpactPreview(conflicts: any[], direction: "local" | "cloud") {
+export function createConflictImpactPreview(conflicts: ConflictImpact[], direction: "local" | "cloud") {
   const counts: Record<string, { add: number; update: number; delete: number }> = {};
   for (const conflict of conflicts.filter((item) => item.status === "open")) {
     const sourcePresent = direction === "local" ? conflict.localPresent : conflict.remotePresent;
@@ -31,8 +43,8 @@ export function createConflictImpactPreview(conflicts: any[], direction: "local"
 }
 
 /** Open conflicts by kind of entity and by whether one side deleted it; empty groups are left out. */
-export function groupConflicts(conflicts: any[]) {
-  const groups = new Map<string, { key: string; label: string; conflicts: any[] }>();
+export function groupConflicts<Conflict extends ConflictImpact>(conflicts: Conflict[]) {
+  const groups = new Map<string, { key: string; label: string; conflicts: Conflict[] }>();
   for (const [kind, label] of GROUP_KINDS) for (const deleted of [false, true]) {
     const key = `${kind}:${deleted ? "deleted" : "changed"}`;
     groups.set(key, { key, label: deleted ? `${label}: auf einer Seite gelöscht` : `${label}: auf beiden Seiten geändert`, conflicts: [] });
@@ -53,13 +65,13 @@ function previewText(preview: ReturnType<typeof createConflictImpactPreview>) {
   return parts.join(", ") || "Keine Inhaltsänderungen";
 }
 
-function formatConflictDate(value: string|number|Date) {
+function formatConflictDate(value: string) {
   if (!value) return "Unbekannter Zeitpunkt";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Unbekannter Zeitpunkt" : date.toLocaleString("de-DE");
 }
 
-function BulkDecisions({ conflicts, busy, scope, onResolve }: { conflicts: any[]; busy: boolean; scope: string; onResolve: (direction: "local" | "cloud") => void }) {
+function BulkDecisions({ conflicts, busy, scope, onResolve }: { conflicts: ConflictImpact[]; busy: boolean; scope: string; onResolve: (direction: "local" | "cloud") => void }) {
   return (
     <div className="core-settings-list">
       <div className="core-settings-row">
@@ -84,25 +96,25 @@ function BulkDecisions({ conflicts, busy, scope, onResolve }: { conflicts: any[]
   );
 }
 
-export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: any) {
+export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: SyncConflictActions & { id?: string }) {
   const mountedRef = React.useRef(true);
   const refreshButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const reviewButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const dialogBodyRef = React.useRef<HTMLDivElement | null>(null);
-  const [conflicts, setConflicts] = React.useState<any[]>([]);
+  const [conflicts, setConflicts] = React.useState<ConflictEntry[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [busyId, setBusyId] = React.useState<any>(null);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
   const [error, setError] = React.useState("");
   const [reviewing, setReviewing] = React.useState(false);
   const showToast = useToast();
-  const [mergeConflictId, setMergeConflictId] = React.useState<any>(null);
-  const [fieldChoices, setFieldChoices] = React.useState<Record<string | number, Record<string | number, string>>>({});
+  const [mergeConflictId, setMergeConflictId] = React.useState<string | null>(null);
+  const [fieldChoices, setFieldChoices] = React.useState<Record<string, Record<string, FieldSource>>>({});
 
   const loadConflicts = React.useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const nextConflicts = await onListConflicts?.() ?? [];
+      const nextConflicts = await onListConflicts();
       if (mountedRef.current) setConflicts(nextConflicts);
     } catch (loadError) {
       if (mountedRef.current) setError(loadError instanceof Error ? loadError.message : "Konflikte konnten nicht geladen werden.");
@@ -137,13 +149,12 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
     });
   }
 
-  async function decide(conflict: any, decision: { action: any; fieldChoices?: any; }, place: { groupKey: string; index: number }) {
+  async function decide(conflict: ConflictEntry, decision: SyncConflictDecision, place: { groupKey: string; index: number }) {
     setBusyId(conflict.id);
     setError("");
     showToast("");
     try {
-      const result = await onResolveConflicts?.([conflict.id], decision);
-      setConflicts(result?.conflicts ?? await onListConflicts?.() ?? []);
+      setConflicts((await onResolveConflicts([conflict.id], decision)).conflicts);
       setMergeConflictId(null);
       setFieldChoices((current) => ({ ...current, [conflict.id]: {} }));
       showToast(decision.action === "ignore" ? "Konflikt zurückgestellt." : decision.action === "reopen" ? "Konflikt wieder aufgenommen." : "Konfliktentscheidung synchronisiert.");
@@ -155,14 +166,14 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
     }
   }
 
-  function chooseField(conflictId: string|number, field: any, source: string) {
+  function chooseField(conflictId: string, field: string, source: FieldSource) {
     setFieldChoices((current) => ({
       ...current,
       [conflictId]: { ...(current[conflictId] ?? {}), [field]: source },
     }));
   }
 
-  function toggleMerge(conflictId: string | number) {
+  function toggleMerge(conflictId: string) {
     const opening = mergeConflictId !== conflictId;
     setMergeConflictId(opening ? conflictId : null);
     window.requestAnimationFrame(() => {
@@ -174,25 +185,24 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
   }
 
   /** `groupKey` limits the decision to one group; the cloud state is checked against the preview of that same set. */
-  async function resolveSet(subset: any[], direction: "local" | "cloud", groupKey?: string) {
+  async function resolveSet(subset: ConflictEntry[], direction: "local" | "cloud", groupKey?: string) {
     const preview = createConflictImpactPreview(subset, direction);
     setBusyId(`${groupKey ?? "all"}-${direction}`);
     setError("");
     try {
-      const fresh = await onListConflicts?.({ refreshRemote: true }) ?? [];
+      const fresh = await onListConflicts({ refreshRemote: true });
       const freshSubset = groupKey ? groupConflicts(fresh).find((group) => group.key === groupKey)?.conflicts ?? [] : fresh;
       if (createConflictImpactPreview(freshSubset, direction).version !== preview.version) {
         setConflicts(fresh);
         throw new Error("Der Cloud-Stand hat sich geändert. Die Vorschau wurde neu berechnet; es wurde nichts angewendet.");
       }
-      const result = await onResolveConflicts?.(preview.conflictIds, { action: direction === "local" ? "keep-local" : "keep-remote" });
-      setConflicts(result?.conflicts ?? await onListConflicts?.() ?? []);
+      setConflicts((await onResolveConflicts(preview.conflictIds, { action: direction === "local" ? "keep-local" : "keep-remote" })).conflicts);
       showToast(direction === "local" ? "Stand dieses Browsers übernommen." : "Cloud-Stand übernommen.");
       if (groupKey) focusAfterDecision(groupKey, 0);
       else window.requestAnimationFrame(() => refreshButtonRef.current?.focus());
     } catch (decisionError) {
       setError(decisionError instanceof Error ? decisionError.message : "Konfliktentscheidung konnte nicht gespeichert werden.");
-      const current = await onListConflicts?.().catch(() => null);
+      const current = await onListConflicts().catch(() => null);
       if (current && mountedRef.current) setConflicts(current);
     } finally {
       setBusyId(null);
@@ -250,7 +260,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
                 <div className="core-settings-list">
                   {group.conflicts.slice(0, SHOWN_PER_GROUP).map((conflict, index) => {
                     const choices = fieldChoices[conflict.id] ?? {};
-                    const allFieldsChosen = conflict.fields.length > 0 && conflict.fields.every((field: { key: string | number }) => choices[field.key] === "local" || choices[field.key] === "remote");
+                    const allFieldsChosen = conflict.fields.length > 0 && conflict.fields.every((field) => choices[field.key]);
                     const merging = mergeConflictId === conflict.id;
                     const place = { groupKey: group.key, index };
                     return (
@@ -266,7 +276,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
 
                         {conflict.fields.length > 0 ? (
                           <dl className="grid gap-3">
-                            {conflict.fields.map((field: { key: string | number; label: React.ReactNode; localText: React.ReactNode; remoteText: React.ReactNode }) => (
+                            {conflict.fields.map((field) => (
                               <div key={field.key} className="grid gap-1">
                                 <dt className="core-field-label">{field.label}</dt>
                                 <dd className="grid gap-x-6 gap-y-2 md:grid-cols-2">
@@ -297,7 +307,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: a
                           <fieldset id={`sync-conflict-merge-fields-${conflict.id}`} className="grid gap-1">
                             <legend className="float-left w-full core-field-label">Quelle für jedes Feld wählen</legend>
                             <div className="core-settings-list">
-                              {conflict.fields.map((field: { key: string | number; label: React.ReactNode }) => (
+                              {conflict.fields.map((field) => (
                                 <div key={field.key} className="core-settings-row" data-layout="inline">
                                   <span className="core-settings-row-title">{field.label}</span>
                                   <div className="core-settings-row-control gap-4">

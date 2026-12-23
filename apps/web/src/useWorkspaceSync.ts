@@ -6,6 +6,7 @@ import type { SyncStatus } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import type { WorkspaceRepository } from "#data/workspaceRepository.ts";
 import type { AccountSyncEngine } from "#data/syncEngine.ts";
+import type { SyncConflict, SyncConflictDecision } from "#data/cloudConflicts.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "./useWorkspaceStore.ts";
 import type { WorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
 
@@ -58,11 +59,11 @@ export function useWorkspaceSync({ authPhase, repository, syncEngine, hydration,
     }
   }
 
-  const listSyncConflicts = React.useCallback(async (options: { refreshRemote?: boolean } = {}) => {
+  const listSyncConflicts = React.useCallback(async (options: { refreshRemote?: boolean } = {}): Promise<SyncConflict[]> => {
     return syncEngine ? syncEngine.listConflicts(options) : [];
   }, [syncEngine]);
 
-  async function resolveSyncConflicts(conflictIds: string[], decision: Record<string, unknown>) {
+  async function resolveSyncConflicts(conflictIds: string[], decision: SyncConflictDecision) {
     if (!syncEngine || !repository) throw new Error("Synchronisierung ist noch nicht bereit.");
     try {
       const result = await syncEngine.resolveConflicts(conflictIds, decision);

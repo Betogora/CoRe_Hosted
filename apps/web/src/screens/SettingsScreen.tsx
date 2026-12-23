@@ -13,21 +13,20 @@ import { InfoHint } from "../ui/InfoHint.tsx";
 import { readCoreTheme, setCoreTheme } from "../coreTheme.ts";
 import type { CoreTheme } from "#core/presentationFrame.ts";
 import { useToast } from "../ui/feedbackUi.tsx";
-import { createGeneralSettingsDraft, rebaseSettingsDraft, settingsDraftsEqual, type GeneralSettingsDraft } from "#core/settingsDraft.ts";
-import { SyncConflictPanel } from "./SyncConflictPanel.tsx";
+import { createGeneralSettingsDraft, type GeneralSettingsDraft } from "#core/settingsDraft.ts";
+import { SyncConflictPanel, type SyncConflictActions } from "./SyncConflictPanel.tsx";
+import { useSettingsDraft } from "./useSettingsDraft.ts";
 import { formatStorageBytes } from "#data/workspaceStorage.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
 import type { GeneralSettingsSection } from "../appNavigation.ts";
 
-export interface SettingsScreenProps {
+export interface SettingsScreenProps extends SyncConflictActions {
   section: GeneralSettingsSection;
   focusConflicts?: boolean;
   profile: Profile;
   onSaveSettings: (draft: GeneralSettingsDraft) => Profile | null | Promise<Profile | null>;
   onDraftStateChange: (guard: SettingsDraftGuard | null) => void;
   onSyncNow: () => Promise<unknown>;
-  onListConflicts: (options?: { refreshRemote?: boolean }) => Promise<unknown[]>;
-  onResolveConflicts: (conflictIds: string[], decision: Record<string, unknown>) => Promise<unknown>;
   onSignOut: () => Promise<void>;
   onNavigate: NavigateToView;
 }
@@ -90,10 +89,7 @@ function describeSyncStatus(syncStatus: SyncStatus, lastSyncedAt: string | null)
 
 export function SettingsScreen({ section, focusConflicts = false, profile, onSaveSettings, onDraftStateChange, onSyncNow, onListConflicts, onResolveConflicts, onSignOut, onNavigate }: SettingsScreenProps) {
   const { syncStatus, lastSyncedAt, storageStatus } = useWorkspaceValue(({ syncStatus, lastSyncedAt, storageStatus }) => ({ syncStatus, lastSyncedAt, storageStatus }));
-  const persistedDraft = createGeneralSettingsDraft(profile);
-  const persistedDraftKey = JSON.stringify(persistedDraft);
-  const [baseline, setBaseline] = React.useState<GeneralSettingsDraft>(persistedDraft);
-  const [draft, setDraft] = React.useState<GeneralSettingsDraft>(persistedDraft);
+  const { draft, changeDraft, commitDraft } = useSettingsDraft({ persisted: createGeneralSettingsDraft(profile), save: saveDraft, onDiscard: () => setAccountMessage(""), onDraftStateChange });
   const [accountMessage, setAccountMessage] = React.useState("");
   const [accountBusy, setAccountBusy] = React.useState(false);
   const showToast = useToast();
@@ -102,12 +98,6 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
   const syncState = describeSyncStatus(syncStatus, lastSyncedAt);
   const workspaceStore = useWorkspaceStore();
   const fieldTimingsAvailable = React.useMemo(() => section === "ueber" && Object.keys(readFieldTimings()).length > 0, [section]);
-  React.useEffect(() => {
-    setDraft((current) => rebaseSettingsDraft(current, baseline, persistedDraft));
-    setBaseline(persistedDraft);
-  }, [persistedDraftKey]);
-
-  const dirty = !settingsDraftsEqual(draft, baseline);
 
   React.useEffect(() => {
     const target = document.getElementById(focusConflicts ? `${sectionIds.conflicts}-heading` : headingIds[section]);
@@ -115,7 +105,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
     if (focusConflicts) target?.scrollIntoView({ block: "start" });
   }, [focusConflicts, section]);
 
-  const saveDraft = React.useCallback(async (): Promise<SettingsSaveOutcome> => {
+  async function saveDraft(): Promise<SettingsSaveOutcome> {
     const normalized: GeneralSettingsDraft = {
       displayName: draft.displayName.trim(),
       syncIntervalMinutes: draft.syncIntervalMinutes,
@@ -123,9 +113,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
     try {
       const saved = await onSaveSettings(normalized);
       if (!saved) throw new Error("Allgemeine Einstellungen konnten nicht gespeichert werden.");
-      const savedDraft = { ...normalized, displayName: saved.displayName };
-      setBaseline(savedDraft);
-      setDraft(savedDraft);
+      commitDraft({ ...normalized, displayName: saved.displayName });
       setAccountMessage("");
       showToast("Einstellungen gespeichert.");
       return "saved";
@@ -133,25 +121,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
       setAccountMessage(error instanceof Error ? error.message : "Allgemeine Einstellungen konnten nicht gespeichert werden.");
       return "failed";
     }
-  }, [draft, onSaveSettings, showToast]);
-
-  const saveDraftRef = React.useRef(saveDraft);
-  saveDraftRef.current = saveDraft;
-  const discardDraft = React.useCallback(() => {
-    setDraft(baseline);
-    setAccountMessage("");
-  }, [baseline]);
-  const discardDraftRef = React.useRef(discardDraft);
-  discardDraftRef.current = discardDraft;
-  const draftGuard = React.useMemo(() => ({
-    save: () => saveDraftRef.current(),
-    discard: () => discardDraftRef.current(),
-  }), []);
-
-  React.useEffect(() => {
-    onDraftStateChange(dirty ? draftGuard : null);
-    return () => onDraftStateChange(null);
-  }, [dirty, draftGuard, onDraftStateChange]);
+  }
 
   async function syncNow() {
     setAccountBusy(true);
@@ -195,7 +165,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
             <div className="core-settings-row">
               <label htmlFor="settings-display-name" className="core-settings-row-title">Anzeigename</label>
               <div className="core-settings-row-control">
-                <input id="settings-display-name" className="core-field min-w-0 md:w-72" value={draft.displayName} onChange={(event) => setDraft((current) => ({ ...current, displayName: event.target.value }))} />
+                <input id="settings-display-name" className="core-field min-w-0 md:w-72" value={draft.displayName} onChange={(event) => changeDraft((current) => ({ ...current, displayName: event.target.value }))} />
               </div>
             </div>
             <div className="core-settings-row">
@@ -257,7 +227,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
                   value={String(draft.syncIntervalMinutes)}
                   options={syncIntervalOptions}
                   className="w-full md:w-auto"
-                  onValueChange={(value) => setDraft((current) => ({ ...current, syncIntervalMinutes: Number(value) as SyncIntervalMinutes }))}
+                  onValueChange={(value) => changeDraft((current) => ({ ...current, syncIntervalMinutes: Number(value) as SyncIntervalMinutes }))}
                 />
               </div>
             </div>
