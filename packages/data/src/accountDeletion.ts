@@ -6,6 +6,7 @@ type AccountClient = SupabaseClient<Database>;
 /**
  * Deletes the account for good: first its files, then everything else at once. Until the last step the account still
  * works, so an interrupted deletion is repeated from the start.
+ * @public Until the settings call it.
  */
 export async function deleteCloudAccount(client: AccountClient, email: string, password: string) {
   // The server only accepts a sign-in of the last minutes.

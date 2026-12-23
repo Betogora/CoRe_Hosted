@@ -18,7 +18,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | Eigentümer | Verantwortung |
 | --- | --- |
 | `useAppServices.ts` | einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs |
-| `loginActions.ts`, `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts`, `accountDeletion.ts` | Aktionen der Anmeldung, Sitzungsprüfung, accountgebundener Start (ADR-038) und Kontolöschung (ADR-061) |
+| `loginActions.ts`, `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts`, `accountDeletion.ts`, `deletedAccounts.ts` | Aktionen der Anmeldung, Sitzungsprüfung, accountgebundener Start (ADR-038) und Kontolöschung samt Kopien auf den Geräten (ADR-061) |
 | `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync-Lebenszyklus, Status und Konflikte |
 | `workspaceStore.ts`, `useWorkspaceStore.ts` | Store des geöffneten Kontos ohne React; Bildschirme abonnieren nur ihren Teil |
 | `appNavigation.ts`, `useAppNavigation.ts`, `modalHistory.ts`, `historyScroll.ts` | typisierter AppRoute, einzige History-Anbindung samt Dialogen und Scrollposition |
