@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { CORE_API_HEADERS } from "#data/coreApi.ts";
 import { stableId } from "#core/ids.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import { createWorldCapitalsSeed } from "#web/fixtures/worldCapitals.ts";
@@ -38,6 +39,7 @@ export async function signedInTestClient(account: { supabaseUrl: string; publish
   if (cached && cached.expiresAt - 60 > Date.now() / 1000) return cached;
   const pending = (async () => {
     const client = createClient(account.supabaseUrl, account.publishableKey, {
+      global: { headers: CORE_API_HEADERS },
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     });
     const { data, error } = await client.auth.signInWithPassword({ email: account.email, password: account.password });
@@ -165,7 +167,10 @@ async function readAccountFile(page: Page) {
   const { names, bytes } = await page.evaluate(async (pattern) => {
     const root = await navigator.storage.getDirectory();
     const names: string[] = [];
-    for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) if (new RegExp(pattern).test(name)) names.push(name);
+    // A new device shows its start screen before the worker has created the file.
+    for (const deadline = Date.now() + 10_000; !names.length && Date.now() < deadline; await new Promise((resolve) => setTimeout(resolve, 50))) {
+      for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) if (new RegExp(pattern).test(name)) names.push(name);
+    }
     if (names.length !== 1) return { names, bytes: "" };
     const file = await root.getFileHandle(names[0]);
     const lockName = `ahp:/${names[0]}`;
@@ -183,7 +188,7 @@ async function readAccountFile(page: Page) {
     for (let settled = false; !settled;) {
       await new Promise((resolve) => setTimeout(resolve, 100));
       const next = await read();
-      settled = next.length === content.length && next.every((byte, index) => byte === content[index]);
+      settled = next.length > 0 && next.length === content.length && next.every((byte, index) => byte === content[index]);
       content = next;
     }
     let binary = "";

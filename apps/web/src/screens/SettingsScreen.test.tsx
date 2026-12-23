@@ -9,7 +9,8 @@ import { bindFieldTimingsAccount, finishFieldTiming, startFieldTiming } from "..
 import { WorkspaceStoreContext } from "../useWorkspaceStore.ts";
 import { createWorkspaceStore } from "#data/workspaceStore.ts";
 import { SettingsScreen } from "./SettingsScreen.tsx";
-import { createConflictImpactPreview, groupConflicts } from "./SyncConflictPanel.tsx";
+import type { SyncConflict } from "#data/cloudConflicts.ts";
+import { conflictVersion, groupConflicts } from "./SyncConflictPanel.tsx";
 
 type GeneralSection = React.ComponentProps<typeof SettingsScreen>["section"];
 
@@ -106,58 +107,24 @@ test("the conflict panel is a focusable deep-link target inside data and sync", 
   assert.match(dataSection, /<section id="settings-sync-conflicts" aria-labelledby="settings-sync-conflicts-heading"/);
   assert.match(dataSection, /<h3 id="settings-sync-conflicts-heading" tabindex="-1"[^>]*>Änderungskonflikte lösen<\/h3>/);
   assert.doesNotMatch(dataSection, /core-surface-raised|rounded-panel/);
-  assert.doesNotMatch(dataSection, /Derselbe Inhalt wurde an zwei Stellen/);
+  assert.doesNotMatch(dataSection, /Derselbe Text wurde auf zwei Geräten/);
 });
 
-test("conflict previews count only the selected direction", () => {
-  const conflicts = [
-    { id: "deck-add", status: "open", entityTable: "decks", localPresent: true, remotePresent: false, remoteRevision: null },
-    { id: "card-update", status: "open", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 2 },
-    { id: "variant-delete", status: "open", entityTable: "card_variants", localPresent: false, remotePresent: true, remoteRevision: 1 },
-    { id: "ignored", status: "ignored", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 1 },
-  ];
-
-  const local = createConflictImpactPreview(conflicts, "local");
-  const cloud = createConflictImpactPreview(conflicts, "cloud");
-
-  assert.deepEqual(local.counts.decks, { add: 1, update: 0, delete: 0 });
-  assert.deepEqual(local.counts.cards, { add: 0, update: 1, delete: 0 });
-  assert.deepEqual(local.counts.card_variants, { add: 0, update: 0, delete: 1 });
-  assert.deepEqual(cloud.counts.decks, { add: 0, update: 0, delete: 1 });
-  assert.deepEqual(cloud.conflictIds, ["deck-add", "card-update", "variant-delete"]);
+const syncConflict = (table: string, id: string, extra: Partial<SyncConflict> = {}): SyncConflict => ({
+  id: `${table}:${id}`, entityTable: table, entityLabel: "", title: id, noteId: null, cardId: null, status: "open", remoteRevision: 2, createdAt: "2026-10-12T08:30:00.000Z",
+  fields: [{ key: `${id}-text`, label: "Frage", localText: "A", remoteText: "B" }], ...extra,
 });
 
-test("conflicts group by kind and deletion, and a group's preview leaves the other conflicts out", () => {
-  const conflicts = [
-    { id: "card-update", status: "open", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 2 },
-    { id: "card-deleted", status: "open", entityTable: "cards", localPresent: false, remotePresent: true, remoteRevision: 3 },
-    { id: "template", status: "open", entityTable: "note_type_sources", localPresent: true, remotePresent: true, remoteRevision: 1 },
-    { id: "deck-deleted", status: "open", entityTable: "decks", localPresent: true, remotePresent: false, remoteRevision: null },
-    { id: "ignored", status: "ignored", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 1 },
-  ];
-
-  const groups = groupConflicts(conflicts);
-  assert.deepEqual(groups.map((group) => [group.key, group.conflicts.map((item) => item.id)]), [
-    ["decks:deleted", ["deck-deleted"]],
-    ["content:changed", ["template"]],
-    ["cards:changed", ["card-update"]],
-    ["cards:deleted", ["card-deleted"]],
-  ]);
-  const deletedCards = createConflictImpactPreview(groups[3].conflicts, "cloud");
-  assert.deepEqual(deletedCards.conflictIds, ["card-deleted"]);
-  assert.deepEqual(Object.keys(deletedCards.counts), ["cards"]);
+test("open conflicts group by kind; a postponed one stays out", () => {
+  const groups = groupConflicts([syncConflict("card_variants", "variant"), syncConflict("notes", "note"), syncConflict("notes", "later", { status: "ignored" })]);
+  assert.deepEqual(groups.map((group) => [group.key, group.conflicts.map((item) => item.title)]), [["notes", ["note"]], ["card_variants", ["variant"]]]);
 });
 
-test("a cloud change in one group changes only that group's preview version", () => {
-  const before = [
-    { id: "card-update", status: "open", entityTable: "cards", localPresent: true, remotePresent: true, remoteRevision: 2 },
-    { id: "card-deleted", status: "open", entityTable: "cards", localPresent: false, remotePresent: true, remoteRevision: 3 },
-  ];
-  const after = [before[0], { ...before[1], remoteRevision: 4 }];
-  const version = (conflicts: typeof before, key: string) => createConflictImpactPreview(groupConflicts(conflicts).find((group) => group.key === key)!.conflicts, "cloud").version;
-
-  assert.equal(version(after, "cards:changed"), version(before, "cards:changed"));
-  assert.notEqual(version(after, "cards:deleted"), version(before, "cards:deleted"));
+test("a decision about many conflicts notices a newer text and a further field, not another order", () => {
+  const [first, second] = [syncConflict("notes", "a"), syncConflict("notes", "b")];
+  assert.equal(conflictVersion([second, first]), conflictVersion([first, second]));
+  assert.notEqual(conflictVersion([first, { ...second, remoteRevision: 3 }]), conflictVersion([first, second]));
+  assert.notEqual(conflictVersion([{ ...first, fields: [...first.fields, { ...first.fields[0], key: "more" }] }, second]), conflictVersion([first, second]));
 });
 
 test("the sync state is one tag that keeps the last successful sync while changes are pending", () => {

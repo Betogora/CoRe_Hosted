@@ -10,7 +10,7 @@ import type { AccountBootstrap, ImportCommitOptions, ImportGraph, WorkspaceDeckS
 import { summarizeDecks } from "./deckSummaries.ts";
 import type { ImportCommitResult, ImportCommitSettings } from "./replicaImport.ts";
 import { createReplicaMirror, type ReplicaView } from "./replicaMirror.ts";
-import { answerMutation, identified, reviewPayload, type StudyAnswer } from "./replicaOutbox.ts";
+import { answerMutation, identified, reviewPayload, type StudyAnswer } from "./outboxMutations.ts";
 import type { StudyChange } from "./replicaReviews.ts";
 import { deckRecord, type ReplicaDelta, type ReplicaSnapshot } from "./replicaSnapshot.ts";
 import type { ReplicaOperations } from "./replicaStore.ts";
@@ -35,6 +35,8 @@ interface ShownChange {
 }
 
 const RETRY_DELAY_MS = 5_000;
+/** Rows of a catalog page per transaction, so a card to learn waits for less than 0.1 s behind one. */
+const CATALOG_ROWS_PER_WRITE = 1_000;
 
 export async function createReplicaRepository({ userId, connection }: { userId: string; connection: ReplicaConnection }): Promise<WorkspaceRepository> {
   markStartupPhaseStarted("databaseOpen");
@@ -161,21 +163,6 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
     listPending,
     count: () => mirror.count(),
     hasUnsaved: () => unsaved.length > 0,
-    /** Cards and contents whose local change has not reached the cloud; `createdCardIds` were created here. */
-    pendingChangeIds() {
-      const cardIds = new Set<string>();
-      const noteIds = new Set<string>();
-      const createdCardIds = new Set<string>();
-      for (const mutation of listPending()) {
-        const review = reviewPayload(mutation);
-        if (review) cardIds.add(review.card.id);
-        else if (mutation.table === "cards" && mutation.entityId) {
-          cardIds.add(mutation.entityId);
-          if (mutation.baseRevision === null) createdCardIds.add(mutation.entityId);
-        } else if (mutation.table === "notes" && mutation.entityId) noteIds.add(mutation.entityId);
-      }
-      return { cardIds, noteIds, createdCardIds };
-    },
     /** The study state of each card after its latest answer or take-back that has not reached the cloud. */
     pendingStudyStates() {
       const states = new Map<string, CardStudyState>();
@@ -208,6 +195,8 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
       for (const mutation of wanted) if (mutation.table === "decks" && findDeck(mutation.entityId!)) entities.set(mutation.id, findDeck(mutation.entityId!));
       return entities;
     },
+    applyCloudVersions: (versions) => call("applyCloudVersions", [...versions]),
+    forgetAnswersOfGoneCards: (mutationIds) => call("forgetAnswersOfGoneCards", [...mutationIds]),
     markFailed(ids = [], error = null) {
       if (!ids.length) return;
       const lastError = error ? String((error as Error).message ?? error).slice(0, 300) : null;
@@ -377,10 +366,19 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
       else await stored;
     },
     completeCatalogReconciliation: (serverCatalogCursor) => call("completeCatalog", serverCatalogCursor ?? null),
-    applyCloudCatalogPages: (pages, options = {}) => call("applyCloudCatalogPages", pages, options),
-    applyCloudPage: (page) => call("applyCloudPage", page),
+    async applyCloudCatalogPages(pages, options = {}) {
+      if (pages.reduce((sum, page) => sum + page.entities.length, 0) <= CATALOG_ROWS_PER_WRITE) return call("applyCloudCatalogPages", pages, options);
+      for (const page of pages) {
+        for (let start = 0; start < page.entities.length; start += CATALOG_ROWS_PER_WRITE) {
+          const entities = page.entities.slice(start, start + CATALOG_ROWS_PER_WRITE) as typeof page.entities;
+          await call("applyCloudCatalogPages", [{ ...page, entities, cursor: 0 }], options);
+        }
+      }
+      // Moves the cursor on last, so an interrupted page comes again as a whole.
+      return call("applyCloudCatalogPages", pages.map((page) => ({ ...page, entities: [] })), options);
+    },
     applyDueForecast: (forecast) => call("applyDueForecast", forecast),
-    applyHydratedBodies: (bodies, state = "cached", options = {}) => call("applyHydratedBodies", bodies, state, options),
+    applyHydratedBodies: (bodies, state = "cached", reloadedNoteIds = []) => call("applyHydratedBodies", bodies, state, reloadedNoteIds),
     /** Waits for room like any shown change, so the sync can go on and later deck changes build on the new revision. */
     persistMutationAcknowledgements: (rows = []) => show({
       apply(view) {
@@ -393,11 +391,6 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
     }),
     getSyncConflictCardIds: () => new Set(mirror.conflictCardIds()),
     setSyncConflicts: (conflicts = []) => call("setSyncConflicts", conflicts),
-    async prepareConflictResolution(result, decision) {
-      const target = result?.resolutionTarget;
-      if (!target || !["keep-local", "keep-remote", "merge-fields"].includes(decision?.action)) return;
-      await call("prepareConflictResolution", { table: target.table, entityId: target.entityId }, decision.action === "keep-remote" && !result.resolvedPage);
-    },
     readSyncMetadata: (key) => call("readSyncMetadata", key),
     writeSyncMetadata: (key, value) => call("writeSyncMetadata", key, value),
 

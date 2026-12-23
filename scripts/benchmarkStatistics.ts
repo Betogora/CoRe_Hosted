@@ -89,15 +89,11 @@ function measureDatabase() {
     return JSON.parse(match[1]) as number[];
   };
   const statisticsRpcMs = parseRuns("CORE_STATISTICS_RPC_MS");
-  const catalogSearchMs = parseRuns("CORE_CATALOG_SEARCH_MS");
+  const catalogPageMs = parseRuns("CORE_CATALOG_PAGE_MS");
   const additional = Object.fromEntries([
     ["bootstrapRpc", "CORE_BOOTSTRAP_RPC_MS"],
     ["atomicReview", "CORE_ATOMIC_REVIEW_MS"],
     ["importBatch250", "CORE_IMPORT_BATCH_MS"],
-    ["catalogPageProjection", "CORE_CATALOG_PAGE_MS"],
-    ["catalogPageDirect", "CORE_DIRECT_PAGE_MS"],
-    ["deckSummaryProjection", "CORE_SUMMARY_READ_MS"],
-    ["deckSummaryDirect", "CORE_DIRECT_SUMMARY_MS"],
   ].map(([key, name]) => {
     const values = parseRuns(name);
     return [key, { runsMs: values, p75Ms: percentile(values, 0.75), p95Ms: percentile(values, 0.95) }];
@@ -106,9 +102,9 @@ function measureDatabase() {
     statisticsRpcMs,
     statisticsRpcP75Ms: percentile(statisticsRpcMs, 0.75),
     statisticsRpcP95Ms: percentile(statisticsRpcMs, 0.95),
-    catalogSearchMs,
-    catalogSearchP75Ms: percentile(catalogSearchMs, 0.75),
-    catalogSearchP95Ms: percentile(catalogSearchMs, 0.95),
+    catalogPageMs,
+    catalogPageP75Ms: percentile(catalogPageMs, 0.75),
+    catalogPageP95Ms: percentile(catalogPageMs, 0.95),
     ...additional,
   };
 }
@@ -121,5 +117,5 @@ console.log(JSON.stringify({
   periods,
 }, null, 2));
 if (database.statisticsRpcP95Ms > 1_000) throw new Error("Der lokale Statistik-RPC überschreitet 1.000 ms p95.");
-if (database.catalogSearchP95Ms > 2_000) throw new Error("Die lokale 100k-Kartensuche überschreitet 2.000 ms p95.");
+if (database.catalogPageP95Ms > 2_000) throw new Error("Eine Katalogseite des Erstabgleichs mit 100.000 Karten überschreitet 2.000 ms p95.");
 if (periods.some((result) => result.p95Ms > 50)) throw new Error("Die Clientprojektion des serverseitigen Statistik-Snapshots überschreitet 50 ms p95.");

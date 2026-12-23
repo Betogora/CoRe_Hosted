@@ -1,4 +1,4 @@
-import { normalizeCoreDeck, outdateVariantsOfChangedSource, planImportedNoteUpdate, type NoteTextIndex } from "#core/coreModel.ts";
+import { deriveNotePromptKeys, normalizeCoreDeck, outdateVariantsOfChangedSource, planImportedNoteUpdate, type NoteTextIndex } from "#core/coreModel.ts";
 import type { ImportDeck, ImportReviewEvent, NoteSource, NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import type { Card, Deck, DeckSettings, ImportVerificationRepairScope, ImportVerificationScope, Note, ReviewEvent } from "#core/coreTypes.ts";
 import { insertEntityMutation, planEntityMutations } from "../syncMutationPlanner.ts";
@@ -135,8 +135,9 @@ export async function runImportCommit(
     const guids = chunk.notes.flatMap((note) => note.ankiGuid ? [note.ankiGuid] : []);
     const localNoteIds = (await write.all("SELECT id FROM notes WHERE deleted = 0 AND body IS NOT NULL AND anki_guid IN (SELECT value FROM json_each(?))", [idList(guids)])).map(([id]) => id as string);
     const localByGuid = grouped([...(await readNotes(write, localNoteIds)).values()], (note) => note.ankiGuid);
-    const localCardIds = (await write.all("SELECT id FROM cards WHERE note_id IN (SELECT value FROM json_each(?))", [idList(localNoteIds)])).map(([id]) => id as string);
-    const localCardsByNote = grouped([...(await readCards(write, localCardIds)).values()], (card) => card.noteId);
+    const localCardRows = (await write.all("SELECT id, note_id FROM cards WHERE note_id IN (SELECT value FROM json_each(?))", [idList(localNoteIds)])).map(([id, noteId]) => ({ id: id as string, noteId: noteId as string }));
+    const localCardsByNote = grouped([...(await readCards(write, localCardRows.map((row) => row.id))).values()], (card) => card.noteId);
+    const localCardRowsByNote = grouped(localCardRows, (row) => row.noteId);
     const incomingCardsByNote = grouped(chunk.cards, (card) => card.noteId);
     const planned: NoteGraphChange[] = [];
     const persistedNoteIds = new Map<string, string>();
@@ -153,14 +154,6 @@ export async function runImportCommit(
         continue;
       }
       persistedNoteIds.set(incoming.id, existing.id);
-      const update = planImportedNoteUpdate(existing, incoming, noteTypeSourceId, now);
-      if (update.status === "older") {
-        counts.olderInPackage += 1;
-        olderNoteIds.add(incoming.id);
-        continue;
-      }
-      const { note, locallyEdited } = update;
-      if (locallyEdited) counts.keptLocalEdits += 1;
       const localCards = localCardsByNote.get(existing.id) ?? [];
       const knownCards = [...localCards, ...(targetCardsByNote.get(existing.id) ?? [])];
       const existingIds = new Map<string, string>();
@@ -168,26 +161,55 @@ export async function runImportCommit(
         if (card.ankiCardId) existingIds.set(`anki:${card.ankiCardId}`, card.id);
         existingIds.set(`key:${card.promptKey}`, card.id);
       }
+      const matchOf = (card: Card) => (card.ankiCardId ? existingIds.get(`anki:${card.ankiCardId}`) : undefined) ?? existingIds.get(`key:${card.promptKey}`);
+      // A card goes with its prompt. One that the package names differently takes the new name; if another would lose its
+      // prompt, the stored content stays.
+      const asked = new Set(deriveNotePromptKeys(incoming.content));
+      const strayIds = new Set(knownCards.flatMap((card) => asked.has(card.promptKey) ? [] : [card.id]));
+      const newKeys = new Map<string, string>();
+      if (strayIds.size) {
+        const localIds = new Set(localCards.map((card) => card.id));
+        for (const card of incomingCards) {
+          const matched = matchOf(card);
+          if (matched && strayIds.has(matched) && localIds.has(matched) && asked.has(card.promptKey) && !existingIds.has(`key:${card.promptKey}`)) newKeys.set(matched, card.promptKey);
+        }
+      }
+      const knownIds = new Set(knownCards.map((card) => card.id));
+      const keepContent = [...strayIds].some((id) => !newKeys.has(id))
+        // Offline, a card listed here without its body may ask anything.
+        || (localCardRowsByNote.get(existing.id) ?? []).some((row) => !knownIds.has(row.id));
+      const update = planImportedNoteUpdate(existing, incoming, noteTypeSourceId, now, keepContent);
+      if (update.status === "older") {
+        counts.olderInPackage += 1;
+        olderNoteIds.add(incoming.id);
+        continue;
+      }
+      const { note, locallyEdited } = update;
+      if (locallyEdited) counts.keptLocalEdits += 1;
       const newCards: Card[] = [];
       const matchedIds = new Set<string>();
       for (const card of incomingCards) {
-        const matched = (card.ankiCardId ? existingIds.get(`anki:${card.ankiCardId}`) : undefined) ?? existingIds.get(`key:${card.promptKey}`);
+        const matched = matchOf(card);
         if (matched) {
           if (resume) persistedCardIds.set(card.id, matched);
           matchedIds.add(matched);
-        } else if (!locallyEdited) {
+        } else if (!locallyEdited && !keepContent) {
           newCards.push({ ...card, noteId: existing.id });
           persistedCardIds.set(card.id, card.id);
         }
       }
-      counts.missingInPackage += new Set(knownCards.map((card) => card.id).filter((id) => !matchedIds.has(id))).size;
+      counts.missingInPackage += [...knownIds].filter((id) => !matchedIds.has(id)).length;
       // A replaced unedited content outdates the rephrasings of kept cards whose prompt changed, as an edit does; a choice
       // variant would otherwise show old option texts graded by the new correctness.
-      const outdated = (note.contentRevision > existing.contentRevision ? localCards.filter((card) => matchedIds.has(card.id)) : [])
-        .map((previous) => ({ previous, next: outdateVariantsOfChangedSource(existing.content, incoming.content, previous, now) }))
+      const changedCards = (note.contentRevision > existing.contentRevision ? localCards.filter((card) => matchedIds.has(card.id)) : [])
+        .map((previous) => {
+          const next = outdateVariantsOfChangedSource(existing.content, incoming.content, previous, now);
+          const promptKey = newKeys.get(previous.id);
+          return { previous, next: promptKey ? { ...next, promptKey, revision: previous.revision + 1, updatedAt: now } : next };
+        })
         .filter(({ previous, next }) => next !== previous);
-      if (note !== existing || newCards.length || outdated.length) {
-        planned.push({ previous: { note: existing, cards: outdated.map((card) => card.previous) }, next: { note, cards: [...newCards, ...outdated.map((card) => card.next)] } });
+      if (note !== existing || newCards.length || changedCards.length) {
+        planned.push({ previous: { note: existing, cards: changedCards.map((card) => card.previous) }, next: { note, cards: [...newCards, ...changedCards.map((card) => card.next)] } });
       }
     }
     // Raw field values are kept for every imported content; re-translation only touches unedited ones.
@@ -206,7 +228,7 @@ export async function runImportCommit(
     await writeRecord(write);
     for (const { previous, next } of planned) {
       scope.noteIds.push(next.note.id);
-      // Kept cards with outdated variants may sit in a deck outside the import; only new cards are verified.
+      // Changed cards may sit in a deck outside the import; only new cards are verified.
       const kept = new Set(previous?.cards.map((card) => card.id));
       for (const card of next.cards) if (!kept.has(card.id)) scope.cardIds.push(card.id);
     }

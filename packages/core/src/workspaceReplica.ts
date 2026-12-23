@@ -124,11 +124,6 @@ export function catalogNoteFields(note: NoteIndexEntry): CatalogNoteFields {
   };
 }
 
-export function pickCatalogNoteFields(entry: CardCatalogEntry): CatalogNoteFields {
-  const { frontPreview, normalizedSearchText, searchFields, sortText, marked, tagKeys, editedAt, contentKind, noteTypeId, noteRevision, noteContentRevision } = entry;
-  return { frontPreview, normalizedSearchText, searchFields, sortText, marked, tagKeys, editedAt, contentKind, noteTypeId, noteRevision, noteContentRevision };
-}
-
 /** The entry with the fields of a content; its dependency revision and refusal follow them. */
 export function catalogEntryWithNote(entry: CardCatalogEntry, note: CatalogNoteFields): CardCatalogEntry {
   return {
@@ -214,31 +209,17 @@ export interface ReplicaStatus {
   catalogCompleteness: "empty" | "partial" | "complete";
   catalogCursor: number;
   catalogServerCursor: number;
+  /** Contents with cards to load again: this device had removed them, or another device's stand in for its own. */
+  notesToReload?: string[];
+  /**
+   * The cursor before the first cloud change this device passed over because of its own waiting one; `current` until the
+   * pull that passed one over is complete. The cloud sends the entity again once the waiting change has arrived.
+   */
+  passedOver?: { since: number; current: boolean };
 }
 
 /** Sort key of a card without a due date; it comes last. */
 export const NO_DUE_DATE = "9999-12-31T23:59:59.999Z";
-
-export interface CatalogPageRequest {
-  /** One deck, or null for the decks of `deckIds` as one list. */
-  deckId: string | null;
-  deckIds?: readonly string[];
-  query?: string;
-  searchContext?: CardSearchContext;
-  sort?: CardTableSort;
-  cursor?: { sortValue: string; id: string } | null;
-  offset?: number;
-  limit?: number;
-  knownTotalCount?: number;
-  signal?: AbortSignal;
-}
-
-export interface CatalogPage {
-  items: CardCatalogEntry[];
-  totalCount: number;
-  hasMore: boolean;
-  nextCursor: { sortValue: string; id: string } | null;
-}
 
 export interface AccountStatisticsSnapshot {
   cards: {
@@ -298,7 +279,7 @@ export interface AccountStatisticsSnapshot {
 /** The answer history a catalog entry keeps; the card body has no complete history, the cloud derives it from all answers. */
 export type CatalogReviewHistory = Pick<CardCatalogEntry, "firstReviewedAt" | "lastAgainAt" | "lastHardAt" | "lastGoodAt" | "lastEasyAt" | "lastRescheduledAt" | "lastBuriedAt" | "lastUnburiedAt">;
 
-/** `card:N` of a prompt key, the same mapping as `list_account_card_catalog`. */
+/** `card:N` of a prompt key. */
 export function promptOrdinal(promptKey: string): number | null {
   if (promptKey === "forward" || promptKey === "choice") return 1;
   if (promptKey === "reverse") return 2;

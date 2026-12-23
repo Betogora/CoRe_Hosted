@@ -179,7 +179,7 @@ Geprüft werden sie so:
   Outboxanzahl und den Service-Worker-Status; `npm run performance:gates --
   test-results/performance.json` prüft es gegen die festen Grenzen (u. a. keine
   automatischen 3G-Preloads, höchstens 50 ms je 4G-Preload-Task, Statistik-RPC p95
-  ≤ 1.000 ms, 100k-Kartensuche ≤ 2.000 ms, Clientprojektion ≤ 50 ms).
+  ≤ 1.000 ms, Katalogseite mit 100.000 Karten ≤ 2.000 ms, Clientprojektion ≤ 50 ms).
 - Bei Änderungen an Bootstrap, Preload, Sync, Katalog, Statistik, Service Worker,
   Abhängigkeiten oder Chunking läuft `weekly-performance.yml` vor dem Merge auf
   dem gepushten Branch (`gh workflow run weekly-performance.yml --ref <branch>`,
@@ -282,7 +282,7 @@ Dateireihenfolge noch frischen Prozess voraus.
 | `tests/e2e/replica-crash.spec.ts` | `integration` | Ein Tab endet mitten in einer Transaktion, die größer als der SQLite-Seitencache ist: Der andere liest danach den letzten vollständigen Stand, `integrity_check` ist fehlerfrei. | Chromium |
 | Lerninhalte (`learning-summaries`, `mindmaps`, `[Vertrag: Lerninhalte]`) | `integration` | Bedienung, Speicherfehler und Reload der Panels; Tabs per URL, Entwurfsschutz, KI-Fassung mit nachgebildeter Route, Kontobindung; `apps/web/src/latestSaver.test.ts` sichert Autospeichern. | Chromium; App-Verträge mit Supabase |
 | Übrige Playwright-Flows | `integration` | Auth-Resilienz, Navigation, Neuplanung, Accessibility-Smokes, Einstellungen, Hierarchie, Konflikte, Fehlerzustände; frühere Labs-Routen fallen zurück. | Chromium, Docker, lokales Supabase |
-| TUS über 6 MB, RLS-/Zwei-Geräte-Lauf | `heavy-release` | Große Uploads bleiben privat; konkurrierende Geräte schützen neueren Inhalt, Offline-Reviews und Soft-Deletes. | Docker, lokales Supabase Storage |
+| TUS über 6 MB, RLS-/Zwei-Geräte-Lauf | `heavy-release` | Große Uploads bleiben privat; zwei Geräte führen ihre Änderungen je Regel aus [ADR-060](decisions.md#adr-060--änderungen-zweier-geräte-zusammenführen) zusammen; zwölf zufällige Änderungsfolgen enden auf beiden im selben Stand, weitere mit `CORE_SYNC_SEEDS=13,14,…`. | Docker, lokales Supabase Storage |
 | Medien-Reconciliation, APKG-Medien-E2E | `heavy-release` | SHA-1-Deduplizierung, Referenzreihenfolge, Shared-Object-Schutz, Pending-Queue, Signed URLs. | Chromium, Docker, Supabase Storage |
 | `npm run benchmark:apkg` | `heavy-release` | Worker liefert 25.000 Karten, 1.000 Medien und höchstens fünf Vorschaukarten; Übergabe unter 100 ms, unter 1 GiB Heap plus ArrayBuffer. | Node.js, Python |
 | `npm run benchmark:apkg:large` | `heavy-release` | Paket knapp unter 2 GiB aus dateigestützter Blob-Quelle mit 1-GiB-Heap-Grenze. Nur manuell. | Node.js, Python, ~2 GB Platz |

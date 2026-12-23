@@ -6,24 +6,21 @@ import {
   getStudyHeatmapDayKey,
 } from "./studyHeatmapModel.ts";
 import { buildSortedDeckChildren } from "./deckOrdering.ts";
-import type { Deck, Note } from "./coreTypes.ts";
-import { catalogEntryFromCard, type CardCatalogEntry } from "./workspaceReplica.ts";
+import type { Deck } from "./coreTypes.ts";
+import type { CardCatalogEntry } from "./workspaceReplica.ts";
 import { getLearningDayRange } from "./learningDay.ts";
-import { cardSearchContextTerms, deckPatternMatches, isEmptyCardSearch, namePatternMatches, matchesCardSearch, parseCardSearchQuery, pathMatchesCardSearch, withoutCardSearchWords, type CardSearchContext } from "./cardSearchQuery.ts";
+import { cardSearchContextTerms, deckPatternMatches, namePatternMatches, type CardSearchContext } from "./cardSearchQuery.ts";
 import { collectDeckTreeIds } from "./coreWorkspace.ts";
 import { isSameContent } from "./sameContent.ts";
 
 type DateInput = string | number | Date;
 
 export interface LibraryOptions {
-  query?: unknown;
   now?: DateInput;
   timeZone?: string;
   dayStartHour?: number;
   learnAheadMinutes?: number;
-  cardSort?: CardTableSort;
   deckSummaries?: ReadonlyMap<string, DeckLibrarySummary>;
-  notesById?: ReadonlyMap<string, Note>;
 }
 export interface DeckLibrarySummary {
   inventory: ReturnType<typeof summarizeDeckReview>;
@@ -56,7 +53,6 @@ export interface CardTableSort {
 }
 export const DEFAULT_CARD_TABLE_SORT: CardTableSort = { field: "sortField", direction: "asc" };
 export const CARD_TABLE_PAGE_SIZE = 50;
-const cardSortCollator = new Intl.Collator("de-DE", { sensitivity: "base" });
 const cardDueDateFormatter = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 
 const REVIEW_RATINGS = new Set(["again", "hard", "good", "easy"]);
@@ -194,17 +190,6 @@ function cardNextStudyTimestamp(entry: Pick<CardCatalogEntry, "scheduleState" | 
     : null;
   return dueDayKey ? Date.parse(`${dueDayKey}T12:00:00.000Z`) : Number.POSITIVE_INFINITY;
 }
-type CardTableRow = ReturnType<typeof createCardTableRow>;
-
-type CardTableGroup = DeckLibraryRow & {
-  /** Loaded rows in list order; `rowsByIndex` places them at their position among `totalCardCount` rows. */
-  cardRows: CardTableRow[];
-  rowsByIndex: ReadonlyMap<number, CardTableRow>;
-  totalCardCount: number;
-  deckMatches: boolean;
-  loading: boolean;
-};
-
 type DeckInventorySummary = ReturnType<typeof summarizeDeckReview>;
 
 function combineInventory(summaries: DeckInventorySummary[]): DeckInventorySummary {
@@ -217,20 +202,6 @@ function combineInventory(summaries: DeckInventorySummary[]): DeckInventorySumma
     matureCards: summaries.reduce((total, summary) => total + summary.matureCards, 0),
     activeVariants: summaries.reduce((total, summary) => total + summary.activeVariants, 0),
   };
-}
-
-function sortEntries(entries: CardCatalogEntry[], sort: CardTableSort, options: Pick<LibraryOptions, "dayStartHour" | "timeZone">): CardCatalogEntry[] {
-  const direction = sort.direction === "desc" ? -1 : 1;
-  return [...entries].sort((left, right) => {
-    if (sort.field === "sortField") return cardSortCollator.compare(left.frontPreview, right.frontPreview) * direction;
-    if (sort.field === "nextStudyDate") {
-      const leftTimestamp = cardNextStudyTimestamp(left, options);
-      const rightTimestamp = cardNextStudyTimestamp(right, options);
-      const comparison = leftTimestamp === rightTimestamp ? 0 : leftTimestamp - rightTimestamp;
-      return comparison * direction;
-    }
-    return (Number(left.hasActiveVariants) - Number(right.hasActiveVariants)) * direction;
-  });
 }
 
 function combineDailyProgress(progressValues: DailyReviewProgressSummary[]): DailyReviewProgressSummary {
@@ -442,42 +413,4 @@ export function createDeckLibraryModel(decks: Deck[] = [], options: LibraryOptio
 
 export function sameCardTableSort(left: CardTableSort, right: CardTableSort) {
   return left.field === right.field && left.direction === right.direction;
-}
-
-export function createCardTableModel(decks: Deck[] = [], options: LibraryOptions = {}) {
-  const search = parseCardSearchQuery(options.query, createCardSearchContext(String(options.query ?? ""), decks, options));
-  const searching = !isEmptyCardSearch(search);
-  const cardSort = options.cardSort ?? DEFAULT_CARD_TABLE_SORT;
-  const now = options.now ?? new Date();
-  const rows = flattenDeckTree(decks, { now, dayStartHour: options.dayStartHour, learnAheadMinutes: options.learnAheadMinutes, timeZone: options.timeZone, deckSummaries: options.deckSummaries });
-  const deckById = new Map(decks.map((deck) => [deck.id, deck]));
-  const hitEntries: CardCatalogEntry[] = [];
-  const allGroups: CardTableGroup[] = rows.map((row) => {
-    const deckMatches = pathMatchesCardSearch(row.path, search);
-    const entries = listReviewableCards(deckById.get(row.id) ?? row.deck)
-      .map((card) => catalogEntryFromCard(card, options.notesById?.get(card.noteId) ?? null));
-    const matchingEntries = searching
-      ? entries.filter((entry) => matchesCardSearch(entry, deckMatches ? withoutCardSearchWords(search) : search))
-      : entries;
-    hitEntries.push(...matchingEntries);
-    const cardRows = sortEntries(matchingEntries, cardSort, options).map((entry) => createCardTableRow(entry, options));
-    return {
-      ...row,
-      cardRows,
-      rowsByIndex: new Map(cardRows.map((cardRow, index) => [index, cardRow])),
-      totalCardCount: matchingEntries.length,
-      deckMatches,
-      loading: false,
-    };
-  });
-  const groups = allGroups.filter((group) => !searching || group.deckMatches || group.totalCardCount > 0);
-  const hitRows = sortEntries(hitEntries, cardSort, options).map((entry) => createCardTableRow(entry, options));
-
-  return {
-    allGroups,
-    groups,
-    hits: { cardRows: hitRows, rowsByIndex: new Map(hitRows.map((row, index) => [index, row])), totalCardCount: hitRows.length, loading: false },
-    cardCount: groups.reduce((total, group) => total + group.totalCardCount, 0),
-    cardSort,
-  };
 }

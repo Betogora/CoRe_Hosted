@@ -277,7 +277,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
             return (
               <tr key={item.key} data-virtual-key={item.key} className="border-b border-core-border bg-core-warning-soft">
                 <td colSpan={3} className="px-3 py-1.5 core-caption text-core-secondary sm:px-4">
-                  Offline werden nur bereits lokal indexierte Karten durchsucht und sortiert.
+                  Auf diesem Gerät sind noch nicht alle Karten geladen. Die Liste zeigt nur die vorhandenen.
                 </td>
               </tr>
             );

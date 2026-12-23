@@ -4,7 +4,8 @@ import { makeId } from "#core/ids.ts";
 import { MANUAL_BURY_KIND, MANUAL_UNBURY_KIND } from "#core/siblingBurying.ts";
 import { catalogReviewHistory, MANUAL_RESCHEDULE_KIND, withStudyEvents, type CatalogReviewHistory } from "#core/workspaceReplica.ts";
 import { touchShell, type ReplicaWrite } from "./replicaCatalog.ts";
-import { answerMutation, stageMutations, type StudyAnswer } from "./replicaOutbox.ts";
+import { answerMutation, type StudyAnswer } from "./outboxMutations.ts";
+import { stageMutations } from "./replicaOutbox.ts";
 import { cardEntry, putCards, putEntries, putVariants, readCards, readEntries, readMeta } from "./replicaRows.ts";
 import { answeredTodayCards, applyCatalogChanges, countReview, reviewEventsOfDecks, type CatalogChange } from "./replicaStudyOverview.ts";
 import { readCurrentBodies } from "./replicaBodies.ts";
@@ -114,6 +115,8 @@ export async function changeStudies(write: ReplicaWrite, cardIds: readonly strin
   });
   if (!changes.length) return cards as Card[];
   const entries = await readEntries(write, changes.map(({ card }) => card.id));
+  // The new study state would build on one that another device's review has replaced since the cards were loaded.
+  if (changes.some(({ card }) => (entries.get(card.id)?.studyRevision ?? 0) >= card.studyRevision)) throw new Error("Der Lernstand hat sich gerade auf einem anderen Gerät geändert. Versuche es noch einmal.");
   const written = changes.map(({ card, event }) => ({ card, before: entries.get(card.id) ?? null, entry: cardEntry(card, withStudyEvents(entries.get(card.id), [event])) }));
   await putCards(write, written);
   await putReviewEvents(write, changes.map(({ event }) => event));

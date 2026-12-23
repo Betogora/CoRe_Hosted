@@ -246,10 +246,8 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   if (authPhase === "loading-cloud") {
     return (
       <LoadingScreen
-        message={account.baselineLoadFailed && account.accountBaselineState === "uninitialized"
-          ? "Daten konnten auf diesem Gerät noch nicht geladen werden."
-          : "Deine Cloud-Daten werden geladen."}
-        onRetry={account.baselineLoadFailed ? account.retryCloudBootstrap : undefined}
+        message={account.accountBaselineState === "uninitialized" && account.baselineLoadError || "Deine Cloud-Daten werden geladen."}
+        onRetry={account.baselineLoadError ? account.retryCloudBootstrap : undefined}
       />
     );
   }

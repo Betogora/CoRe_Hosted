@@ -1,5 +1,5 @@
 import type { CardSearchContext } from "#core/cardSearchQuery.ts";
-import type { CloudCatalogPage, CloudEntityPage } from "./cloudRepository.ts";
+import type { CloudCatalogPage } from "./cloudRepository.ts";
 import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import type { Card, CardStudyState, CoreMode, Deck, DeckSettings, ImportVerificationRepairScope, ImportVerificationScope, Note, Profile, ReviewEvent } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
@@ -8,6 +8,7 @@ import type { ProfileChange } from "./profileIntegrity.ts";
 import type { AnsweredTodayCard, ReviewAnswerResult } from "#core/reviewService.ts";
 import type { StatisticsProjection, StatisticsSelection } from "#core/statisticsModel.ts";
 import type { StudyHeatmapModel } from "#core/studyHeatmapModel.ts";
+import type { CloudVersion } from "./replica/replicaMerge.ts";
 import type { SyncOutboxMutation } from "./syncEngine.ts";
 import type { TagDirectoryEntry } from "#core/tagDirectory.ts";
 import type {
@@ -135,12 +136,15 @@ type ResidentState = Exclude<BodyResidency, "catalog-only">;
 /** Local changes waiting for the cloud, in the order they were made. */
 export interface WorkspaceOutbox {
   listPending: () => SyncOutboxMutation[];
-  pendingChangeIds(): { cardIds: Set<string>; noteIds: Set<string>; createdCardIds: Set<string> };
   pendingStudyStates(): Map<string, CardStudyState>;
   takenBackReviewEventIds(): Set<string>;
   pendingReviewEvents(): ReviewEvent[];
   confirmRevisions(confirmations: ReadonlyArray<{ id: string; table: string | null; entityId: string | null; baseRevision: number | null; revision: number }>): void;
   readEntities(mutations: readonly SyncOutboxMutation[]): Promise<Map<string, unknown>>;
+  /** Brings waiting changes onto the versions the cloud holds instead. */
+  applyCloudVersions(versions: readonly CloudVersion[]): Promise<string[]>;
+  /** Of these answers, removes the ones whose card neither this device nor the cloud has; returns their ids. */
+  forgetAnswersOfGoneCards(mutationIds: readonly string[]): Promise<string[]>;
   markFailed(ids?: string[], error?: unknown): void;
   remove(ids?: string[]): void;
   count: () => number;
@@ -241,15 +245,14 @@ export interface WorkspaceRepository {
   applyAccountBootstrap(bootstrap: AccountBootstrap): Promise<void>;
   completeCatalogReconciliation(serverCatalogCursor?: number): Promise<ReplicaStatus>;
   applyCloudCatalogPages: (pages: CloudCatalogPage[], options?: { keepComplete?: boolean }) => Promise<void>;
-  applyCloudPage(page: CloudEntityPage): Promise<void>;
   applyCloudProfile(profile: Profile): Promise<void>;
   applyDueForecast: (forecast: { contextKey: string; forecastByDay: Record<string, number> }) => Promise<void>;
-  applyHydratedBodies: (bodies: { cards: Card[]; notes: Note[] }, state?: ResidentState, options?: { resolved?: boolean }) => Promise<void>;
+  /** `reloadedNoteIds` end their wait in `ReplicaStatus.notesToReload`, also when the cloud no longer has them. */
+  applyHydratedBodies: (bodies: { cards: Card[]; notes: Note[] }, state?: ResidentState, reloadedNoteIds?: readonly string[]) => Promise<void>;
   /** Takes over revisions the cloud confirmed; a pending later change (deletion, taken-back answer) keeps the local state. */
-  persistMutationAcknowledgements(persistedRows?: Array<{ table: string; row: any; entity?: any }>): Promise<void>;
+  persistMutationAcknowledgements(persistedRows?: Array<{ table: string; row: any; entity?: any; mutationId?: string }>): Promise<void>;
   getSyncConflictCardIds: () => ReadonlySet<string>;
-  setSyncConflicts(conflicts?: any[]): Promise<void>;
-  prepareConflictResolution(result: any, decision: any): Promise<void>;
+  setSyncConflicts(conflicts?: ReadonlyArray<{ noteId: string | null; cardId: string | null }>): Promise<void>;
   readSyncMetadata(key: string): Promise<unknown>;
   writeSyncMetadata: (key: string, value: unknown) => Promise<void>;
 

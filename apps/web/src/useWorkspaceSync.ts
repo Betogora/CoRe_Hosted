@@ -32,11 +32,14 @@ export function useWorkspaceSync({ authPhase, repository, syncEngine, hydration,
   function setAppState(nextState: WorkspaceState | null, { preserveCardPages = false }: StateRefreshOptions = {}) {
     // Every local write and every sync ends here, so a prefetched card never shows an older version than the replica.
     hydration?.forgetPreparedGraphs();
-    if (!preserveCardPages) abortCardPageRequests();
+    // Lists read before the catalog was complete show only a part.
+    const listsArePartial = repository?.getReplicaStatus().catalogCompleteness === "complete" && Object.values(workspaceStore.get().cardPages).some((page) => page?.limitedToLocalCatalog);
+    const keepCardPages = preserveCardPages && !listsArePartial;
+    if (!keepCardPages) abortCardPageRequests();
     workspaceStore.set({
       state: nextState,
       ...(repository ? { syncConflictCardIds: repository.getSyncConflictCardIds() } : {}),
-      ...(preserveCardPages ? {} : { cardPages: {} }),
+      ...(keepCardPages ? {} : { cardPages: {} }),
     });
   }
 
@@ -59,8 +62,8 @@ export function useWorkspaceSync({ authPhase, repository, syncEngine, hydration,
     }
   }
 
-  const listSyncConflicts = React.useCallback(async (options: { refreshRemote?: boolean } = {}): Promise<SyncConflict[]> => {
-    return syncEngine ? syncEngine.listConflicts(options) : [];
+  const listSyncConflicts = React.useCallback(async (): Promise<SyncConflict[]> => {
+    return syncEngine ? syncEngine.listConflicts() : [];
   }, [syncEngine]);
 
   async function resolveSyncConflicts(conflictIds: string[], decision: SyncConflictDecision) {
@@ -82,12 +85,8 @@ export function useWorkspaceSync({ authPhase, repository, syncEngine, hydration,
       syncEngine,
       syncIntervalMinutes,
       onStatus: setSyncStatus,
-      onSynced(result) {
-        if (!repository) return;
-        // While the catalog is incomplete the cloud serves the card lists; they lack local changes until those are
-        // uploaded, so a sync that sent changes loads them again.
-        const listsFromCloud = repository.getReplicaStatus().catalogCompleteness !== "complete";
-        setAppState(repository.getShellState(), { preserveCardPages: !(listsFromCloud && (result?.mutations ?? 0) > 0) });
+      onSynced() {
+        refresh({ preserveCardPages: true });
       },
     });
   }, [authPhase, syncIntervalMinutes, syncEngine, repository]);

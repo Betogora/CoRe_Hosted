@@ -1,4 +1,5 @@
 import * as SQLite from "@journeyapps/wa-sqlite";
+import wasmUrl from "@journeyapps/wa-sqlite/dist/wa-sqlite.wasm?url";
 import { SQLITE_IOERR_ACCESS } from "@journeyapps/wa-sqlite/src/sqlite-constants.js";
 import { createSqlQueue, runTransaction, StorageFullError, type SqlDatabase, type SqlRow, type SqlSession } from "#data/replica/sqlDatabase.ts";
 
@@ -14,10 +15,11 @@ interface Engine {
 }
 
 async function openSharedFile(fileName: string): Promise<Engine> {
-  const [{ default: createModule }, { default: wasmUrl }, { OPFSCoopSyncVFS }] = await Promise.all([
+  const [{ default: createModule }, { OPFSCoopSyncVFS }, compiled] = await Promise.all([
     import("@journeyapps/wa-sqlite/dist/wa-sqlite.mjs"),
-    import("@journeyapps/wa-sqlite/dist/wa-sqlite.wasm?url"),
     import("@journeyapps/wa-sqlite/src/examples/OPFSCoopSyncVFS.js"),
+    // Left to the library, this only begins once its script runs, and every start of the app waits for it.
+    WebAssembly.compileStreaming(fetch(wasmUrl)),
   ]);
   const path = `/${fileName}`;
   class SharedFileSystem extends OPFSCoopSyncVFS {
@@ -39,7 +41,12 @@ async function openSharedFile(fileName: string): Promise<Engine> {
       }
     }
   }
-  const module = await createModule({ locateFile: () => wasmUrl });
+  const module = await createModule({
+    instantiateWasm(imports: WebAssembly.Imports, done: (instance: WebAssembly.Instance) => void) {
+      // The library waits for ever for an instance that fails later; at once, it reports the error.
+      done(new WebAssembly.Instance(compiled, imports));
+    },
+  });
   // The library's own `create` also prepares files for temporary tables; those stay in memory here.
   const vfs = new SharedFileSystem("core", module);
   await vfs.isReady();

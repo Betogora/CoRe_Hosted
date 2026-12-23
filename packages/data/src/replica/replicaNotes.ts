@@ -3,9 +3,9 @@ import type { Card, CardVariant, Note } from "#core/coreTypes.ts";
 import type { NoteGraph } from "#core/workspaceReplica.ts";
 import { planNoteGraphMutations } from "../syncMutationPlanner.ts";
 import type { NoteGraphChange } from "../workspaceRepository.ts";
-import { touchShell, type ReplicaWrite } from "./replicaCatalog.ts";
-import { stageMutations } from "./replicaOutbox.ts";
-import { cardEntry, deleteAbandonedNotes, deleteCards, putCards, putNotes, putVariants, readCards, readEntries, readNotes } from "./replicaRows.ts";
+import { reloadNotes, touchShell, type ReplicaWrite } from "./replicaCatalog.ts";
+import { pendingIdsOfTable, stageMutations } from "./replicaOutbox.ts";
+import { deleteAbandonedNotes, deleteCards, editedCardEntry, putCards, putNotes, putVariants, readCards, readEntries, readNotes } from "./replicaRows.ts";
 import { applyCatalogChanges, type CatalogChange } from "./replicaStudyOverview.ts";
 import { idList, type SqlSession } from "./sqlDatabase.ts";
 
@@ -43,20 +43,28 @@ async function withStoredStudies(session: SqlSession, changes: readonly NoteGrap
   return changes.map(({ previous, next }) => ({ previous: previous && current(previous), next: current(next) }));
 }
 
+/** A removed content that another device's edit brought back stays as it came; taking the removal back would undo that edit. */
+async function withoutReturned(session: SqlSession, changes: readonly NoteGraphChange[]) {
+  const restored = changes.filter(({ previous, next }) => previous?.note.deletedAt && !next.note.deletedAt).map(({ next }) => next.note.id);
+  if (!restored.length) return changes;
+  const returned = new Set((await session.all("SELECT id FROM notes WHERE deleted = 0 AND id IN (SELECT value FROM json_each(?))", [idList(restored)])).map(([id]) => id));
+  return returned.size ? changes.filter(({ next }) => !returned.has(next.note.id)) : changes;
+}
+
 /**
  * Contents, cards, search texts, deck summaries and outbox change together. A card handed back as the same object is not
  * written again. Deleted contents and cards leave the replica; their soft-delete travels through the outbox.
  */
 export async function writeNoteGraphs(write: ReplicaWrite, planned: readonly NoteGraphChange[], textOf?: (note: Note) => NoteTextIndex) {
-  if (!planned.length) return;
-  const changes = await withStoredStudies(write, planned);
+  const changes = await withStoredStudies(write, await withoutReturned(write, planned));
+  if (!changes.length) return;
   const updatedAt = new Date().toISOString();
   const entries = changes.flatMap(({ previous, next }) => next.cards.flatMap((card) => {
     const before = previous?.cards.find((candidate) => candidate.id === card.id);
     return before === card && !next.note.deletedAt ? [] : [{ card, before, deleted: Boolean(card.deletedAt || next.note.deletedAt) }];
   }));
   const stored = await readEntries(write, entries.map(({ card }) => card.id));
-  const kept = entries.filter((entry) => !entry.deleted).map((entry) => ({ ...entry, entry: cardEntry(entry.card, stored.get(entry.card.id)) }));
+  const kept = entries.filter((entry) => !entry.deleted).map((entry) => ({ ...entry, entry: editedCardEntry(entry.card, stored.get(entry.card.id)) }));
   const catalogChanges: CatalogChange[] = [
     ...kept.map(({ card, entry }) => ({ before: stored.get(card.id) ?? null, after: entry })),
     ...entries.flatMap(({ card, deleted }) => deleted && stored.has(card.id) ? [{ before: stored.get(card.id)!, after: null }] : []),
@@ -74,6 +82,12 @@ export async function writeNoteGraphs(write: ReplicaWrite, planned: readonly Not
   await deleteCards(write, entries.filter((entry) => entry.deleted).map(({ card }) => card.id));
   await deleteAbandonedNotes(write);
   await applyCatalogChanges(write, catalogChanges, updatedAt);
+  // Once a removal was sent, another device's answers no longer reached this one; the restored cards would keep hiding them.
+  const restored = notes.filter((note) => !note.deletedAt && changes.some(({ previous }) => previous?.note.id === note.id && previous.note.deletedAt));
+  if (restored.length) {
+    const unsent = await pendingIdsOfTable(write, "notes");
+    await reloadNotes(write, restored.flatMap(({ id }) => unsent.has(id) ? [] : [id]));
+  }
   await stageMutations(write, write.userId, planNoteGraphMutations(changes), write.changes);
   await touchShell(write, updatedAt);
   for (const { card } of entries) write.changes.cardIds.add(card.id);

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createCatalogSearchIndex } from "./catalogSearchIndex.ts";
+import { createBasicNote } from "./coreModel.ts";
 import type { CardTableSort } from "./libraryModel.ts";
-import type { CardCatalogEntry } from "./workspaceReplica.ts";
+import { catalogEntryFromCard, type CardCatalogEntry } from "./workspaceReplica.ts";
 
 const sorts: CardTableSort[] = (["sortField", "nextStudyDate", "variants"] as const).flatMap((field) => (
   (["asc", "desc"] as const).map((direction) => ({ field, direction }))
@@ -57,6 +58,27 @@ test("einzelne Änderungen ergeben dieselben Reihenfolgen wie ein Neuaufbau", as
       const scoped = (await index.slice("alpha", sorts[0], undefined, scope, 0, Number.MAX_SAFE_INTEGER)).items;
       assert.deepEqual(scoped, (await all(rebuilt, "alpha", sorts[0])).filter((row) => scope.includes(row.deckId)), `Schritt ${step}, ${scope.join(", ")}`);
     }
+  }
+});
+
+test("jede Spalte sortiert in beide Richtungen; neue Karten stehen nach Datum zuletzt, Gleichstände nach ID", async () => {
+  const index = createCatalogSearchIndex();
+  const put = (id: string, front: string, dueAt: string | null, hasActiveVariants: boolean) => {
+    const { note, cards } = createBasicNote("deck", front, "Antwort");
+    index.put({ ...catalogEntryFromCard(cards[0], note), id, dueAt, hasActiveVariants });
+  };
+  put("card-new", "Äpfel", null, false);
+  put("card-later", "Zebra", "2026-09-20T08:00:00.000Z", false);
+  put("card-earlier", "Berlin", "2026-08-10T08:00:00.000Z", true);
+
+  for (const [sort, expected] of [
+    [{ field: "sortField", direction: "asc" }, ["card-earlier", "card-later", "card-new"]],
+    [{ field: "nextStudyDate", direction: "asc" }, ["card-earlier", "card-later", "card-new"]],
+    [{ field: "nextStudyDate", direction: "desc" }, ["card-new", "card-later", "card-earlier"]],
+    [{ field: "variants", direction: "asc" }, ["card-later", "card-new", "card-earlier"]],
+    [{ field: "variants", direction: "desc" }, ["card-earlier", "card-new", "card-later"]],
+  ] satisfies Array<[CardTableSort, string[]]>) {
+    assert.deepEqual((await index.slice("", sort, undefined, null, 0, 10)).items.map((entry) => entry.id), expected, `${sort.field} ${sort.direction}`);
   }
 });
 

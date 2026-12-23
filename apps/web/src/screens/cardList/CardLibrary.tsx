@@ -50,7 +50,6 @@ export function CardLibrary({
   cardQuery = "",
   now,
   dayStartHour,
-  learnAheadMinutes,
   timeZone,
   mediaStore,
   selectedDeckId: focusedDeckId = null,
@@ -80,7 +79,7 @@ export function CardLibrary({
   onSavedSearchesChange,
   onRequestCardPage,
 }: CardLibraryProps) {
-  const { deckSummaries, syncConflictCardIds, cardPages } = useWorkspaceValue(({ deckSummaries, syncConflictCardIds, cardPages }) => ({ deckSummaries, syncConflictCardIds, cardPages }));
+  const { syncConflictCardIds, cardPages } = useWorkspaceValue(({ syncConflictCardIds, cardPages }) => ({ syncConflictCardIds, cardPages }));
   const [advancedSearchOpen, setAdvancedSearchOpen] = React.useState(false);
   const [tagDirectory, setTagDirectory] = React.useState<Awaited<ReturnType<typeof cardEditor.listTagDirectory>>>([]);
   const [tagManagerOpen, setTagManagerOpen] = React.useState(false);
@@ -108,7 +107,7 @@ export function CardLibrary({
   const [pendingHit, setPendingHit] = React.useState<{ listKey: string; index: number } | null>(null);
   const previouslySelectedCardId = React.useRef<string | null>(null);
   const { query, deferredQuery, changeQuery, cardSort, changeSort, searchContext, deckGroups, hitScope, hitList, cardsLoading, items, rowOf, cardItems, locateCard, virtual } = useCardSearch({
-    decks, libraryDecks, cardPages, deckSummaries, noteTypes, now, dayStartHour, learnAheadMinutes, timeZone,
+    decks, libraryDecks, cardPages, noteTypes, now, dayStartHour, timeZone,
     onRequestCardPage, paused: !shown, selectedCardId, pendingHit, linkedQuery: cardQuery,
   });
   const actionsInIsland = useShellActions([...(shown ? [cardFilterShellAction(query, advancedSearchOpen, setAdvancedSearchOpen, "advanced-card-search")] : []), ...(contentDeckId ? [] : [cardSettingsShellAction(onOpenCardSettings)])]);
@@ -132,7 +131,7 @@ export function CardLibrary({
   const selectedDeckMissing = Boolean(selectedDeckId && !selectedDeck);
   const selectedCardMissing = Boolean(selectedDeck && selectedCardId && !selectedGraph);
   // Until the page answers for the selected card, the card counts as loading, not missing.
-  const selectedCardLoading = selectedCardMissing && Boolean(onRequestCardPage) && !selectedPage?.loadError && selectedPage?.requestedCardId !== selectedCardId;
+  const selectedCardLoading = selectedCardMissing && !selectedPage?.loadError && selectedPage?.requestedCardId !== selectedCardId;
   const detailOpen = Boolean(selectedGraph || selectedDeckMissing || selectedCardMissing);
   const { urls: selectedNoteMediaUrls } = useNoteMediaUrls(selectedGraph?.note.media, mediaStore);
 
@@ -390,7 +389,7 @@ export function CardLibrary({
               title={selectedPage?.loadError ? "Karte noch nicht geladen" : "Karte nicht gefunden"}
               body={selectedPage?.loadError ?? "Die verlinkte Karte ist in diesem Stapel nicht mehr verfügbar."}
               action={<div className="flex flex-wrap justify-center gap-2">
-                {selectedPage?.loadError && selectedDeckId && onRequestCardPage ? (
+                {selectedPage?.loadError && selectedDeckId ? (
                   <ActionButton type="button" variant="primary" onClick={() => onRequestCardPage({
                     deckId: HIT_LIST_KEY,
                     deckIds: hitScope,

@@ -23,6 +23,7 @@ interface CloudTable {
   insert(values: object): CloudQuery;
   upsert(values: object, options?: { onConflict?: string; ignoreDuplicates?: boolean }): CloudQuery;
   update(values: object): CloudQuery;
+  delete(): CloudQuery;
 }
 
 /**
@@ -38,8 +39,6 @@ export interface CloudClient {
 export function cloudTable(client: CloudClient, table: string) {
   return client.from(table) as CloudTable;
 }
-
-export const entityRows = (table: string) => (rows: unknown) => validateAccountRows(table as AccountTable, rows);
 
 export const ACCOUNT_UPSERT_CONFLICT = "user_id,id";
 const REVISIONED_TABLES = ["decks", "notes", "cards", "card_variants"];
@@ -192,7 +191,7 @@ export async function selectKeysetRows<Row extends { id: string }>(client: Cloud
 }
 
 /** Rows of `values`; a batch of 100 ids never exceeds one page. */
-export async function selectRowsByField(client: CloudClient, table: AccountTable, userId: string, field: "id", values: string[]) {
+export async function selectRowsByField(client: CloudClient, table: AccountTable, userId: string, field: "id" | "note_id", values: string[]) {
   const pages = await mapWithConcurrency(idBatches(values), async (batch) => {
     const { data, error } = await cloudTable(client, table).select("*").eq("user_id", userId).in(field, batch).order("id", { ascending: true });
     if (error) throw error;
@@ -201,30 +200,7 @@ export async function selectRowsByField(client: CloudClient, table: AccountTable
   return pages.flat();
 }
 
-/** Which of `ids` exist in `table`, reading only the id column; a batch of 100 ids never exceeds one page. */
-export async function selectExistingIds(client: CloudClient, table: string, userId: string, ids: string[]) {
-  const pages = await mapWithConcurrency(idBatches(ids), async (batch) => {
-    const { data, error } = await cloudTable(client, table).select("id").eq("user_id", userId).in("id", batch);
-    if (error) throw error;
-    return toArray(data).map((row) => (row as { id?: unknown })?.id).filter((id): id is string => typeof id === "string");
-  });
-  return new Set(pages.flat());
-}
-
 function idBatches(values: string[]) {
   const unique = [...new Set(values.filter(Boolean))];
   return Array.from({ length: Math.ceil(unique.length / 100) }, (_, index) => unique.slice(index * 100, index * 100 + 100));
-}
-
-export async function selectRowById<Row>(client: CloudClient, table: string, userId: string, entityId: string, validate: (rows: unknown) => Row[]) {
-  const { data, error } = await cloudTable(client, table).select("*").eq("user_id", userId).eq("id", entityId).maybeSingle();
-  if (error) throw error;
-  return data == null ? null : validate([data])[0];
-}
-
-export function requireBaseRevision(value: unknown) {
-  if (value === null) return null;
-  const revision = Number(value);
-  if (!Number.isInteger(revision) || revision < 1) throw new Error("Basisrevision ist ungültig.");
-  return revision;
 }

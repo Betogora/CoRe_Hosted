@@ -126,7 +126,6 @@ function acknowledgingAdapter(onBatch?: (mutations: any[]) => void) {
       return {
         acknowledgedMutationIds: mutations.map((mutation) => mutation.id),
         failedMutationIds: [],
-        conflicts: [],
       };
     },
   };
@@ -135,7 +134,7 @@ function acknowledgingAdapter(onBatch?: (mutations: any[]) => void) {
 test("manual sync pulls cloud deltas even when the outbox is empty", async () => {
   let pulls = 0;
   const engine = createTestEngine({
-    adapter: { async listConflicts() { return []; } },
+    adapter: {},
     outbox: createTestOutbox(),
     device,
     async pullChanges() { pulls += 1; },
@@ -174,7 +173,7 @@ test("a large outbox goes out in slices, each confirmed locally before the next 
 
 test("a take-back waits when its answer failed in an earlier slice", async () => {
   const outbox = prefilledOutbox([
-    ...noteMutations(999),
+    ...Array.from({ length: 999 }, (_, index) => ({ id: `review_event-${index}`, type: SYNC_MUTATION_TYPES.reviewAtomic, payload: { event: { id: `event-${index}` } } })),
     { id: "review_event-a", type: SYNC_MUTATION_TYPES.reviewAtomic, payload: { event: { id: "event-a" } } },
     { id: "review_undo_event-a", type: SYNC_MUTATION_TYPES.reviewUndo, payload: { event: { id: "event-a" } } },
   ]);
@@ -189,7 +188,6 @@ test("a take-back waits when its answer failed in an earlier slice", async () =>
           acknowledgedMutationIds: mutations.map((mutation) => mutation.id).filter((id) => !failed.includes(id)),
           failedMutationIds: failed,
           failures: failed.map((mutationId) => ({ mutationId, error: new Error("offline") })),
-          conflicts: [],
         };
       },
     },
@@ -210,7 +208,8 @@ test("after sending, conflicts are listed alongside the pull and stored once it 
   const order: string[] = [];
   let finishPull!: () => void;
   const engine = createTestEngine({
-    adapter: { ...acknowledgingAdapter(), async listConflicts() { order.push("list"); return [{ id: "conflict-a" }]; } },
+    adapter: acknowledgingAdapter(),
+    async listConflicts() { order.push("list"); return [{ id: "conflict-a" }]; },
     outbox: createTestOutbox(),
     device,
     pullChanges: () => { order.push("pull"); return new Promise<void>((resolve) => { finishPull = () => { order.push("pulled"); resolve(); }; }); },
@@ -235,7 +234,8 @@ test("a failed pull reports its own error and leaves the parallel conflict listi
   try {
     const stored: unknown[] = [];
     const engine = createTestEngine({
-      adapter: { ...acknowledgingAdapter(), async listConflicts() { throw new Error("conflicts down"); } },
+      adapter: acknowledgingAdapter(),
+      async listConflicts() { throw new Error("conflicts down"); },
       outbox: createTestOutbox(),
       device,
       async pullChanges() { throw new Error("pull down"); },
@@ -256,7 +256,8 @@ test("a sync the server reported conflict-free skips listing conflicts only whil
   let listed = 0;
   const persisted: unknown[][] = [];
   const engine = createTestEngine({
-    adapter: { ...acknowledgingAdapter(), async listConflicts() { listed += 1; return []; } },
+    adapter: acknowledgingAdapter(),
+    async listConflicts() { listed += 1; return []; },
     outbox: createTestOutbox(),
     device,
     async persistConflictState(conflicts: unknown[]) { persisted.push(conflicts); },
@@ -272,33 +273,43 @@ test("a sync the server reported conflict-free skips listing conflicts only whil
   assert.equal(listed, 1);
 });
 
-test("one conflicting mutation does not block acknowledged siblings or the cloud pull", async () => {
-  const conflict = { id: "conflict-card-a", status: "open", cardId: "card-a" };
+test("a change the cloud holds in another version is merged and sent again within the same sync", async () => {
+  const outbox = createTestOutbox();
+  const merged: unknown[] = [];
+  const batches: Array<Array<[string, number | null]>> = [];
   let pulls = 0;
   const engine = createTestEngine({
     adapter: {
       async applyMutationBatch(mutations: any[]) {
+        batches.push(mutations.map((mutation) => [mutation.id, mutation.baseRevision]));
+        const changed = mutations.filter((mutation) => mutation.id === "card-a" && mutation.baseRevision === 1);
         return {
-          acknowledgedMutationIds: [mutations[1].id],
-          failedMutationIds: [mutations[0].id],
-          failures: [{ mutationId: mutations[0].id, error: { code: "cloud_revision_conflict", conflict } }],
-          conflicts: [conflict],
+          acknowledgedMutationIds: mutations.filter((mutation) => !changed.includes(mutation)).map((mutation) => mutation.id),
+          failedMutationIds: [],
+          versions: changed.map((mutation) => ({ table: "cards", entityId: mutation.entityId })),
         };
       },
-      async listConflicts() { return [conflict]; },
     },
-    outbox: createTestOutbox(),
+    outbox: Object.assign(outbox, {
+      async applyCloudVersions(versions: unknown[]) {
+        merged.push(...versions);
+        const [mutation] = outbox.listPending().filter((pending) => pending.id === "card-a");
+        outbox.remove(["card-a"]);
+        outbox.enqueue({ ...mutation, baseRevision: 5 });
+        return ["card-a"];
+      },
+    }),
     device,
     async pullChanges() { pulls += 1; },
   });
-  engine.queue({ id: "card-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", table: "cards", payload: {} });
-  engine.queue({ id: "card-b", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-b", table: "cards", payload: {} });
+  engine.queue({ id: "card-a", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-a", table: "cards", baseRevision: 1, payload: {} });
+  engine.queue({ id: "card-b", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-b", table: "cards", baseRevision: 1, payload: {} });
 
   const result = await engine.syncNow();
 
-  assert.equal(pulls, 1);
-  assert.equal(engine.pendingCount(), 1);
-  assert.equal(result.syncStatus.status, "conflict");
+  assert.deepEqual(merged, [{ table: "cards", entityId: "card-a" }]);
+  assert.deepEqual(batches, [[["card-a", 1], ["card-b", 1]], [["card-a", 5]]]);
+  assert.deepEqual([pulls, engine.pendingCount(), result.syncStatus.status], [1, 0, "saved"]);
 });
 
 test("autosync interval controls both periodic and debounced local triggers", () => {
@@ -426,7 +437,7 @@ test("entity batches preserve foreign-key order", async () => {
   assert.deepEqual(order, ["note_type_sources", "decks", "notes", "note_sources", "cards", "card_variants", "review_events"]);
 });
 
-test("tombstones follow the upserts in reverse foreign-key order", async () => {
+test("removals follow every change, and a card its content no longer asks for goes before the card that takes its place", async () => {
   const order: string[] = [];
   const engine = createTestEngine({
     adapter: acknowledgingAdapter((batch) => order.push(...batch.map((mutation) => `${mutation.payload.tombstone ? "delete" : "upsert"}:${mutation.table}`))),
@@ -438,11 +449,12 @@ test("tombstones follow the upserts in reverse foreign-key order", async () => {
   engine.queue({ id: "delete-deck", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "decks-old", table: "decks", baseRevision: 1, payload: tombstone });
   engine.queue({ id: "delete-note", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "notes-old", table: "notes", baseRevision: 1, payload: tombstone });
   engine.queue({ id: "delete-card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "cards-old", table: "cards", baseRevision: 1, payload: tombstone });
+  engine.queue({ id: "replaced-card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "cards-replaced", table: "cards", baseRevision: 1, payload: { ...tombstone, promptGone: { noteId: "note-new", promptKey: "forward" } } });
   engine.queue({ id: "upsert-card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-new", table: "cards", payload: {} });
   engine.queue({ id: "upsert-note", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "note-new", table: "notes", payload: {} });
   await engine.flush();
 
-  assert.deepEqual(order, ["upsert:notes", "upsert:cards", "delete:cards", "delete:notes", "delete:decks"]);
+  assert.deepEqual(order, ["upsert:notes", "delete:cards", "upsert:cards", "delete:decks", "delete:notes", "delete:cards"]);
 });
 
 test("confirmed rows update only affected local records before acknowledgement", async () => {
@@ -453,7 +465,6 @@ test("confirmed rows update only affected local records before acknowledgement",
         return {
           acknowledgedMutationIds: mutations.map((mutation) => mutation.id),
           failedMutationIds: [],
-          conflicts: [],
           persistedRows: [{ table: "cards", row: { id: "card-1", revision: 4 } }],
         };
       },
@@ -500,7 +511,7 @@ test("partial acknowledgement retries only the remaining mutation", async () => 
   assert.equal(engine.pendingCount(), 0);
 });
 
-test("a mutation enqueued during an active flush survives for the next flush", async () => {
+test("a change that replaces one already sent goes out in the same flush", async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const batches: string[][] = [];
@@ -521,10 +532,37 @@ test("a mutation enqueued during an active flush survives for the next flush", a
   engine.queue({ id: "second", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", table: "cards", payload: {} });
   release();
   await active;
-
-  assert.equal(engine.pendingCount(), 1);
-  await engine.flush();
+  assert.equal(engine.pendingCount(), 0);
   assert.deepEqual(batches, [["first"], ["second"]]);
+});
+
+test("a card changed again before its turn still goes out before the reviews that refer to it", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const batches: string[][] = [];
+  const outbox = createTestOutbox();
+  const engine = createTestEngine({
+    adapter: {
+      async applyMutationBatch(mutations: any[]) {
+        batches.push(mutations.map((mutation) => mutation.id));
+        if (batches.length === 1) await gate;
+        return { acknowledgedMutationIds: mutations.map((mutation) => mutation.id), failedMutationIds: [] };
+      },
+    },
+    outbox,
+    device,
+  });
+  engine.queue({ id: "note", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "note-1", table: "notes", payload: {} });
+  engine.queue({ id: "card", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", table: "cards", payload: {} });
+  engine.queue({ id: "review", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "review-1", table: "review_events", payload: {} });
+  const active = engine.flush();
+  await waitForAsyncWork();
+  outbox.remove(["card"]);
+  engine.queue({ id: "card-again", type: SYNC_MUTATION_TYPES.entityMutation, entityId: "card-1", table: "cards", payload: {} });
+  release();
+  await active;
+
+  assert.deepEqual(batches, [["note"], ["card-again"], ["review"]]);
 });
 
 test("a flush requested during an active flush sends mutations queued meanwhile", async () => {
@@ -675,35 +713,14 @@ test("initialize loads the cloud without blocking on the durable outbox", async 
   assert.equal(restarted.pendingCount(), 1);
 });
 
-test("conflict resolution persists only the resolved entity page", async () => {
-  const page = { table: "decks", entities: [{ id: "deck-1", name: "Lokal" }], cursor: null };
-  const persisted: any[] = [];
-  const engine = createTestEngine({
-    adapter: {
-      async resolveConflict() { return { conflict: { id: "conflict-1" }, resolvedPage: page }; },
-      async listConflicts() { return []; },
-    },
-    outbox: createTestOutbox(),
-    device,
-    async persistResolvedPage(value: any) { persisted.push(value); },
-  });
-
-  const result = await engine.resolveConflicts(["conflict-1"], { action: "keep-local" });
-
-  assert.deepEqual(persisted, [page]);
-  assert.equal(result.resolved[0]?.id, "conflict-1");
-  assert.equal(result.syncStatus.status, "saved");
-});
-
-test("a bundled decision resolves only the named conflicts and reloads the open ones once", async () => {
+test("a bundled decision resolves only the named conflicts and reloads the open ones afterwards, not per conflict", async () => {
   const open = new Set(Array.from({ length: 500 }, (_, index) => `deleted-${index}`).concat("other"));
   const decided: string[] = [];
   let listed = 0;
   const engine = createTestEngine({
-    adapter: {
-      async resolveConflict(id: string) { decided.push(id); open.delete(id); return { conflict: { id, status: "resolved" } }; },
-      async listConflicts() { listed += 1; return [...open].map((id) => ({ id, status: "open" })); },
-    },
+    adapter: {},
+    async resolveConflict(id: string) { decided.push(id); open.delete(id); },
+    async listConflicts() { listed += 1; return [...open].map((id) => ({ id, status: "open" })); },
     outbox: createTestOutbox(),
     device,
   });
@@ -712,23 +729,52 @@ test("a bundled decision resolves only the named conflicts and reloads the open 
   const result = await engine.resolveConflicts(ids, { action: "keep-remote" });
 
   assert.deepEqual(decided, ids);
-  assert.equal(listed, 1);
+  assert.equal(listed, 2, "with the sync that sends the decisions and after it");
   assert.deepEqual(result.conflicts, [{ id: "other", status: "open" }]);
   assert.equal(result.syncStatus.status, "conflict");
+});
+
+test("a decision whose text could not be sent yet is not reported as synchronized", async () => {
+  const outbox = createTestOutbox();
+  const engine = createTestEngine({
+    adapter: { async applyMutationBatch() { throw new TypeError("Failed to fetch"); } },
+    async resolveConflict() { outbox.enqueue({ id: "decided", type: SYNC_MUTATION_TYPES.entityMutation, table: "notes", entityId: "note", payload: {} }); },
+    async listConflicts() { return []; },
+    outbox,
+    device,
+    setTimer: () => 1,
+    clearTimer: () => undefined,
+  });
+  const result = await engine.resolveConflicts(["note"], { action: "keep-local" });
+  assert.notEqual(result.syncStatus.status, "saved");
+  assert.equal(engine.pendingCount(), 1);
+});
+
+test("a card its content no longer asks for stays queued until the content arrived", async () => {
+  const outbox = prefilledOutbox([
+    { id: "content", type: SYNC_MUTATION_TYPES.entityMutation, table: "notes", entityId: "note", payload: {} },
+    { id: "gone", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", entityId: "card", payload: { tombstone: true, deletedAt: "2026-12-20T08:00:00.000Z", promptGone: { noteId: "note", promptKey: "forward" } } },
+  ]);
+  const engine = createTestEngine({
+    adapter: { async applyMutationBatch(mutations: any[]) {
+      return { acknowledgedMutationIds: [], failedMutationIds: mutations.map((mutation) => mutation.id), failures: mutations.map((mutation) => ({ mutationId: mutation.id, error: new Error("offline") })) };
+    } },
+    outbox, device, setTimer: () => 1, clearTimer: () => undefined,
+  });
+  await engine.syncNow().catch(() => undefined);
+  assert.deepEqual(outbox.listPending().map((mutation) => mutation.id).sort(), ["content", "gone"]);
 });
 
 test("a bundled decision that fails midway still reloads the open conflicts before it reports the error", async () => {
   const open = new Set(["first", "second", "third"]);
   const persistedStates: string[][] = [];
   const engine = createTestEngine({
-    adapter: {
-      async resolveConflict(id: string) {
-        if (id === "second") throw new Error("Cloud-Stand geändert");
-        open.delete(id);
-        return { conflict: { id, status: "resolved" } };
-      },
-      async listConflicts() { return [...open].map((id) => ({ id, status: "open" })); },
+    adapter: {},
+    async resolveConflict(id: string) {
+      if (id === "second") throw new Error("Cloud-Stand geändert");
+      open.delete(id);
     },
+    async listConflicts() { return [...open].map((id) => ({ id, status: "open" })); },
     outbox: createTestOutbox(),
     device,
     async persistConflictState(conflicts: Array<{ id: string }>) { persistedStates.push(conflicts.map((conflict) => conflict.id)); },

@@ -116,16 +116,29 @@ export async function readEntriesOfNotes(session: SqlSession, noteIds: Iterable<
 /** The entry of a card as `cards` stores it: the fields of its content come from `notes`. */
 export const cardEntry = (card: Card, history: CatalogReviewHistory | null | undefined) => catalogEntryFromCard(card, null, history);
 
+/**
+ * The entry of an edited card. The catalog may already know a review of another device that the edited body lacks; the
+ * entry keeps that study state, and the body counts as outdated until it loads again.
+ */
+export function editedCardEntry(card: Card, stored: CardCatalogEntry | undefined): CardCatalogEntry {
+  const entry = cardEntry(card, stored);
+  if (!stored || stored.studyRevision <= entry.studyRevision) return entry;
+  const { dueAt, scheduleState, maturityBand, leeched, intervalDays, difficulty, reps, lapses, durabilityDays, studyRevision } = stored;
+  return { ...entry, dueAt, scheduleState, maturityBand, leeched, intervalDays, difficulty, reps, lapses, durabilityDays, studyRevision };
+}
+
 const CARD_UPSERT = `INSERT INTO cards(id, deck_id, note_id, due, state, reviewable, entry, revisions) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT(id) DO UPDATE SET deck_id = excluded.deck_id, note_id = excluded.note_id, due = excluded.due, state = excluded.state,
   reviewable = excluded.reviewable, entry = excluded.entry, revisions = excluded.revisions`;
+
+const revisionsOf = (bodyRevision: number, studyRevision: number, variantRevision: number) => `${bodyRevision}:${studyRevision}:${variantRevision}`;
 
 const cardColumns = (entry: CardCatalogEntry): SqlValue[] => {
   const variantRevision = variantRevisionOf(entry);
   return [
     entry.id, entry.deckId, entry.noteId, entry.dueAt ?? NO_DUE_DATE, entry.scheduleState, entry.reviewable ? 1 : 0,
     JSON.stringify(ENTRY_FIELDS.map((field) => field === "variantRevision" ? variantRevision : entry[field])),
-    `${entry.bodyRevision}:${entry.studyRevision}:${variantRevision}`,
+    revisionsOf(entry.bodyRevision, entry.studyRevision, variantRevision),
   ];
 };
 
@@ -145,11 +158,10 @@ export async function putCards(session: SqlSession, cards: ReadonlyArray<{ card:
     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET resident = CASE WHEN resident = 2 AND deck_id = excluded.deck_id THEN 2 ELSE excluded.resident END,
     deck_id = excluded.deck_id, note_id = excluded.note_id, due = excluded.due, state = excluded.state, reviewable = excluded.reviewable,
-    entry = excluded.entry, revisions = excluded.revisions, resident_revisions = excluded.revisions, accessed_at = excluded.accessed_at, body = excluded.body`,
+    entry = excluded.entry, revisions = excluded.revisions, resident_revisions = excluded.resident_revisions, accessed_at = excluded.accessed_at, body = excluded.body`,
   cards.map(({ card, entry }) => {
     const { variants: _variants, ...body } = card;
-    const columns = cardColumns(entry);
-    return [...columns, RESIDENT[state], columns.at(-1)!, accessedAt, JSON.stringify(body)];
+    return [...cardColumns(entry), RESIDENT[state], revisionsOf(entry.bodyRevision, card.studyRevision, variantRevisionOf(entry)), accessedAt, JSON.stringify(body)];
   }));
 }
 
@@ -173,11 +185,11 @@ const noteColumns = (id: string, fields: CatalogNoteFields): SqlValue[] => [
   fields.searchFields ? JSON.stringify(fields.searchFields) : null,
 ];
 
-/** Search and list fields of contents without their bodies; `condition` decides whether they replace stored ones. */
-export async function putNoteFields(session: SqlSession, notes: ReadonlyArray<{ id: string; fields: CatalogNoteFields }>, condition = "excluded.revision >= notes.revision") {
+/** Search and list fields of contents without their bodies. */
+export async function putNoteFields(session: SqlSession, notes: ReadonlyArray<{ id: string; fields: CatalogNoteFields }>) {
   if (!notes.length) return;
   await session.run(`INSERT INTO notes(${NOTE_FIELD_COLUMNS}) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET ${NOTE_FIELD_UPDATES}, deleted = 0 WHERE ${condition}`, notes.map(({ id, fields }) => noteColumns(id, fields)));
+    ON CONFLICT(id) DO UPDATE SET ${NOTE_FIELD_UPDATES}, deleted = 0 WHERE excluded.revision >= notes.revision`, notes.map(({ id, fields }) => noteColumns(id, fields)));
 }
 
 export const noteText = (note: Note): NoteTextIndex => noteTextIndex(note.content, sanitizedHtmlText);

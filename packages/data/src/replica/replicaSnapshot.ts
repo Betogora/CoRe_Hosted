@@ -2,7 +2,7 @@ import type { Deck } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import type { ReplicaStatus } from "#core/workspaceReplica.ts";
 import type { WorkspaceDeckSummary, WorkspaceShell } from "../workspaceRepository.ts";
-import type { OutboxChanges } from "./replicaOutbox.ts";
+import type { OutboxChanges } from "./outboxMutations.ts";
 
 // Loads with the app; the modules around the database stay in its worker.
 

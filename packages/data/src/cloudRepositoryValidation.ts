@@ -201,52 +201,6 @@ const mediaFileRowSchema = v.looseObject({
   storage_path: v.pipe(v.string(), v.minLength(1)),
   created_at: v.string(),
 });
-const cardCatalogRowSchema = v.looseObject({
-  id: v.string(),
-  deck_id: v.string(),
-  note_id: v.string(),
-  front_preview: v.string(),
-  sort_text: v.string(),
-  due_at: v.nullable(v.string()),
-  schedule_state: v.string(),
-  maturity_band: v.string(),
-  reviewable: v.boolean(),
-  marked: v.boolean(),
-  anki_flag: v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(7)),
-  leeched: v.boolean(),
-  tags: v.array(v.string()),
-  has_active_variants: v.boolean(),
-  active_variant_count: nonNegativeIntegerSchema,
-  active_variant_id: v.nullable(v.string()),
-  body_revision: positiveIntegerSchema,
-  study_revision: nonNegativeIntegerSchema,
-  dependency_revision: positiveIntegerSchema,
-  deleted_at: v.nullable(v.string()),
-  created_at: v.string(),
-  edited_at: v.nullable(v.string()),
-  content_kind: v.string(),
-  interval_days: v.number(),
-  difficulty: v.number(),
-  reps: nonNegativeIntegerSchema,
-  lapses: nonNegativeIntegerSchema,
-  durability_days: v.nullable(v.number()),
-  first_reviewed_at: v.nullable(v.string()),
-  last_again_at: v.nullable(v.string()),
-  last_hard_at: v.nullable(v.string()),
-  last_good_at: v.nullable(v.string()),
-  last_easy_at: v.nullable(v.string()),
-  last_rescheduled_at: v.nullable(v.string()),
-  note_type_id: v.nullable(v.string()),
-  has_outdated_variants: v.boolean(),
-  prompt_ordinal: v.nullable(v.number()),
-  last_buried_at: v.nullable(v.string()),
-  last_unburied_at: v.nullable(v.string()),
-  variant_refused: v.boolean(),
-  note_revision: positiveIntegerSchema,
-  note_content_revision: positiveIntegerSchema,
-  variant_revision: nonNegativeIntegerSchema,
-  variant_refusal_revision: v.nullable(v.string()),
-});
 const catalogCardRowSchema = v.object({
   id: v.string(),
   deck_id: v.string(),
@@ -611,26 +565,14 @@ export function validateRevisionAcknowledgements(input: unknown): AccountRow[] {
   return parseRows(revisionAcknowledgementSchema, input, "Die Cloud-Bestätigung einer Änderung hatte ein ungültiges Format.");
 }
 
-const conflictRevisionSchema = v.nullable(v.pipe(v.number(), v.safeInteger()));
-/** The compared rows are JSON objects as `markConflictForUser` writes them; any other JSON value counts as no row. */
-const conflictValueSchema = v.pipe(v.unknown(), v.transform((value): AccountRow => (
-  value !== null && typeof value === "object" && !Array.isArray(value) ? value as AccountRow : {}
-)));
 const syncConflictRowSchema = v.looseObject({
   id: v.string(),
-  user_id: v.string(),
-  entity_table: v.string(),
+  entity_table: v.picklist(["notes", "card_variants"]),
   entity_id: v.string(),
-  base_revision: conflictRevisionSchema,
-  local_revision: conflictRevisionSchema,
-  remote_revision: conflictRevisionSchema,
-  local_value: conflictValueSchema,
-  remote_value: conflictValueSchema,
-  status: v.picklist(["open", "resolved", "ignored"]),
-  resolution: v.unknown(),
-  updated_by_device_id: v.nullable(v.string()),
+  field_key: v.string(),
+  text: v.string(),
+  postponed: v.boolean(),
   created_at: v.string(),
-  resolved_at: v.nullable(v.string()),
 });
 export type SyncConflictRow = v.InferOutput<typeof syncConflictRowSchema>;
 
@@ -665,57 +607,6 @@ export interface LearningDocumentRow { id: string; deckId: string; document: Rec
 export function validateLearningDocumentRows(input: unknown): LearningDocumentRow[] {
   return parseRows(learningDocumentRowSchema, input, "Cloud-Lerndokumente hatten ein ungültiges Format.")
     .map((row) => ({ id: row.id, deckId: row.deck_id, document: row.document, revision: row.revision, deleted: row.deleted_at !== null }));
-}
-
-/** Cloud catalog rows carry no full text; their search text is the preview. */
-export function validateCardCatalogRows(input: unknown): CardCatalogEntry[] {
-  return parseRows(cardCatalogRowSchema, input, "Cloud-Kartenkatalog hatte ein ungültiges Format.").map((row) => ({
-    id: row.id,
-    deckId: row.deck_id,
-    noteId: row.note_id,
-    frontPreview: row.front_preview,
-    normalizedSearchText: row.front_preview.toLocaleLowerCase("de"),
-    sortText: row.sort_text,
-    dueAt: row.due_at,
-    scheduleState: row.schedule_state,
-    maturityBand: row.maturity_band,
-    reviewable: row.reviewable,
-    marked: row.marked,
-    ankiFlag: row.anki_flag,
-    leeched: row.leeched,
-    tagKeys: tagSearchKeys(row.tags),
-    hasActiveVariants: row.has_active_variants,
-    activeVariantCount: row.active_variant_count,
-    activeVariantId: row.active_variant_id,
-    createdAt: row.created_at,
-    editedAt: row.edited_at,
-    contentKind: row.content_kind,
-    intervalDays: row.interval_days,
-    difficulty: row.difficulty,
-    reps: row.reps,
-    lapses: row.lapses,
-    durabilityDays: row.durability_days,
-    firstReviewedAt: row.first_reviewed_at,
-    lastAgainAt: row.last_again_at,
-    lastHardAt: row.last_hard_at,
-    lastGoodAt: row.last_good_at,
-    lastEasyAt: row.last_easy_at,
-    lastRescheduledAt: row.last_rescheduled_at,
-    noteTypeId: row.note_type_id,
-    hasOutdatedVariants: row.has_outdated_variants,
-    promptOrdinal: row.prompt_ordinal,
-    lastBuriedAt: row.last_buried_at,
-    lastUnburiedAt: row.last_unburied_at,
-    variantRefused: row.variant_refused,
-    bodyRevision: row.body_revision,
-    studyRevision: row.study_revision,
-    dependencyRevision: row.dependency_revision,
-    noteRevision: row.note_revision,
-    noteContentRevision: row.note_content_revision,
-    variantRevision: row.variant_revision,
-    variantRefusalRevision: row.variant_refusal_revision,
-    deletedAt: row.deleted_at,
-  }));
 }
 
 /** Delta rows of cards; the fields of their content stay empty until the content is joined in. */

@@ -1,3 +1,4 @@
+import { deriveNotePromptKeys } from "#core/coreModel.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import type { NoteGraph, OfflineCardManifestEntry, OfflineMediaManifestEntry } from "#core/workspaceReplica.ts";
 import type { CardBody, WorkspaceRepository } from "../workspaceRepository.ts";
@@ -43,23 +44,33 @@ export async function readNoteGraphs(session: SqlSession, noteIds: readonly stri
   });
 }
 
+/** Contents that no longer ask for a card this device still shows: they come with the sync that removes it. */
+async function notesAheadOfTheirCards(write: ReplicaWrite, notes: readonly Note[], freshCards: readonly Card[]) {
+  const promptKeys = new Map(notes.map((note) => [note.id, deriveNotePromptKeys(note.content)]));
+  const newKeys = new Map(freshCards.map((card) => [card.id, card.promptKey]));
+  const rows = await write.all("SELECT c.note_id, c.id, json_extract(c.body, '$.promptKey') FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.body IS NOT NULL AND n.body IS NOT NULL AND c.note_id IN (SELECT value FROM json_each(?))", [idList(promptKeys.keys())]);
+  return new Set(rows.flatMap(([noteId, cardId, promptKey]) => promptKeys.get(noteId as string)!.includes(newKeys.get(cardId as string) ?? promptKey as string) ? [] : [noteId as string]));
+}
+
 /**
  * Bodies from the cloud. Local changes still waiting for sync win, and so does anything newer the device already knows.
- * `resolved`: a conflict resolution, which wins even over local edits that raised the revision past it.
+ * What another device deleted stays unloaded until the next sync removes it here.
  */
-export async function applyHydratedBodies(write: ReplicaWrite, { cards, notes }: { cards: Card[]; notes: Note[] }, state: ResidentState = "cached", { resolved = false } = {}) {
-  const pendingNotes = await pendingMutations(write, "notes", notes.map((note) => note.id));
-  const noteRevisions = new Map((await write.all("SELECT id, revision FROM notes WHERE id IN (SELECT value FROM json_each(?))", [idList(notes.map((note) => note.id))])).map(([id, revision]) => [id, revision as number]));
-  const freshNotes = notes.filter((note) => !pendingNotes.has(note.id) && (resolved || (noteRevisions.get(note.id) ?? 0) <= note.revision));
-  await putNotes(write, freshNotes);
-  for (const note of freshNotes) write.changes.noteIds.add(note.id);
-
+export async function applyHydratedBodies(write: ReplicaWrite, { cards, notes }: { cards: Card[]; notes: Note[] }, state: ResidentState = "cached") {
   const pendingCards = await pendingMutations(write, "cards", cards.map((card) => card.id));
   const stored = await readEntries(write, cards.map((card) => card.id));
   const freshCards = cards.filter((card) => {
     const entry = stored.get(card.id);
-    return !card.deletedAt && !pendingCards.has(card.id) && (resolved || !entry || (entry.bodyRevision <= card.revision && entry.studyRevision <= card.studyRevision));
+    return !card.deletedAt && !pendingCards.has(card.id) && (!entry || (entry.bodyRevision <= card.revision && entry.studyRevision <= card.studyRevision));
   });
+
+  const pendingNotes = await pendingMutations(write, "notes", notes.map((note) => note.id));
+  const noteRevisions = new Map((await write.all("SELECT id, revision FROM notes WHERE id IN (SELECT value FROM json_each(?))", [idList(notes.map((note) => note.id))])).map(([id, revision]) => [id, revision as number]));
+  const ahead = await notesAheadOfTheirCards(write, notes, freshCards);
+  const freshNotes = notes.filter((note) => !note.deletedAt && !ahead.has(note.id) && !pendingNotes.has(note.id) && (noteRevisions.get(note.id) ?? 0) <= note.revision);
+  await putNotes(write, freshNotes);
+  for (const note of freshNotes) write.changes.noteIds.add(note.id);
+
   if (freshCards.length) {
     // Variants still waiting for sync, such as a freshly generated one, win over those of the cloud body.
     const storedVariants = await readVariants(write, freshCards.map((card) => card.id));
@@ -92,12 +103,12 @@ export async function touchCardBodies(session: SqlSession, cardIds: readonly str
 
 /** Drops the bodies used longest ago. An unsent change is sent from these rows, so none of them may go. */
 export async function evictCachedCardBodies(session: SqlSession, bytesToFree: number, protectedCardIds: readonly string[] = []) {
-  const [pendingCards, pendingVariants, pendingNotes] = [await pendingIdsOfTable(session, "cards"), await pendingIdsOfTable(session, "card_variants"), await pendingIdsOfTable(session, "notes")];
+  const [pendingCards, pendingVariants, pendingNotes] = [await pendingIdsOfTable(session, "cards"), await pendingIdsOfTable(session, "card_variants"), idList(await pendingIdsOfTable(session, "notes"))];
   const candidates = await session.all(`SELECT c.id, c.note_id, length(c.body) + coalesce((SELECT sum(length(v.body)) FROM variants v WHERE v.card_id = c.id), 0) FROM cards c
     WHERE c.resident = 1 AND c.body IS NOT NULL AND (c.protected_until IS NULL OR c.protected_until <= ?)
-    AND c.id NOT IN (SELECT value FROM json_each(?))
+    AND c.id NOT IN (SELECT value FROM json_each(?)) AND c.note_id NOT IN (SELECT value FROM json_each(?))
     AND NOT EXISTS (SELECT 1 FROM variants v WHERE v.card_id = c.id AND v.id IN (SELECT value FROM json_each(?)))
-    ORDER BY c.accessed_at, c.id`, [new Date().toISOString(), idList([...protectedCardIds, ...pendingCards]), idList(pendingVariants)]);
+    ORDER BY c.accessed_at, c.id`, [new Date().toISOString(), idList([...protectedCardIds, ...pendingCards]), pendingNotes, idList(pendingVariants)]);
   let freedBytes = 0;
   const evicted: string[] = [];
   const noteIds = new Set<string>();
@@ -111,7 +122,7 @@ export async function evictCachedCardBodies(session: SqlSession, bytesToFree: nu
   await session.all("UPDATE cards SET body = NULL, resident = 0 WHERE id IN (SELECT value FROM json_each(?))", [idList(evicted)]);
   await session.all("DELETE FROM variants WHERE card_id IN (SELECT value FROM json_each(?))", [idList(evicted)]);
   const unused = idList((await session.all(`SELECT id, length(body) FROM notes WHERE body IS NOT NULL AND id IN (SELECT value FROM json_each(?))
-    AND NOT EXISTS (SELECT 1 FROM cards WHERE note_id = notes.id AND body IS NOT NULL)`, [idList([...noteIds].filter((id) => !pendingNotes.has(id)))])).map(([id, bytes]) => {
+    AND NOT EXISTS (SELECT 1 FROM cards WHERE note_id = notes.id AND body IS NOT NULL)`, [idList(noteIds)])).map(([id, bytes]) => {
     freedBytes += bytes as number;
     return id as string;
   }));

@@ -183,12 +183,12 @@ zusätzliche SQL-Verifikation.
 
 Produktivdaten erst nach App-Deployment und Prüfung der Projekt-Ref löschen.
 
-`20261030103636_kartenmodell_baseline.sql` ist die einzige Baseline; spätere
+`20261223150000_anfangsschema.sql` ist die einzige Baseline; spätere
 Migrationen in `supabase/migrations/` bauen darauf auf und bleiben nach dem
 Anwenden unverändert. Es gibt keine Upgrade- oder Backfillkette (ADR-034).
 
-Wechselt der lokale Replik-Namensraum (`core.workspace.entities.vN.`), liest die
-App den alten nicht mehr; noch nicht gesendete Änderungen blieben dort zurück.
+Wechselt die Version der lokalen Replik (`core-v<Version>-<userId>.db`), liest die
+App die alte nicht mehr; noch nicht gesendete Änderungen blieben dort zurück.
 Vor einem solchen Deploy deshalb alle genutzten Geräte synchronisieren, dann
 `supabase db push`, `verify_schema_v1.sql` gegen das Projekt, dann die App
 deployen.

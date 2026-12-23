@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { CORE_API_HEADERS } from "#data/coreApi.ts";
 import path from "node:path";
 import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import { stableId } from "#core/ids.ts";
@@ -387,7 +388,7 @@ test("[Vertrag: Offline-Kartenlöschung] lokal gelöschte Karten werden nach Rec
   }
 
   const environment = loadE2EEnvironment();
-  const client = createClient(environment.supabaseUrl, environment.publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const client = createClient(environment.supabaseUrl, environment.publishableKey, { global: { headers: CORE_API_HEADERS }, auth: { autoRefreshToken: false, persistSession: false } });
   const login = await client.auth.signInWithPassword({ email: environment.email, password: environment.password });
   expect(login.data.user).toBeTruthy();
   await expect.poll(async () => {

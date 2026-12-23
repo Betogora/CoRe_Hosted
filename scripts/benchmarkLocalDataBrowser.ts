@@ -10,8 +10,8 @@ import { catalogEntryFromCard } from "#core/workspaceReplica.ts";
 
 const CREATED_AT = "2026-08-19T00:00:00.000Z";
 const DECKS = 20;
-/** Rows per table in one delta page, as `pull_account_catalog_delta` sends them at its 1.000-change limit. */
-const PAGE_ROWS = 500;
+/** Rows per table in one delta page, as `pull_account_catalog_delta` sends them at its limit of 5,000 changes. */
+const PAGE_ROWS = 2_500;
 
 function workspace(cardCount: number) {
   const notes: Note[] = [];

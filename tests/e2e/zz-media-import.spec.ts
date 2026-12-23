@@ -4,6 +4,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { CORE_API_HEADERS } from "#data/coreApi.ts";
 import { readActiveAccountState, resetToFreshLocalState } from "./support/appState.ts";
 import { loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 
@@ -44,6 +45,7 @@ test("@beta-core @hosted-core APKG-Medium wird nach dem Deck-Commit cloudbestät
 
   const environment = loadE2EEnvironment();
   const client = createClient(environment.supabaseUrl, environment.publishableKey, {
+    global: { headers: CORE_API_HEADERS },
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
   const login = await client.auth.signInWithPassword({ email: environment.email, password: environment.password });

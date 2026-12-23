@@ -381,8 +381,7 @@ export function searchesDuplicates(search: CardSearchQuery): boolean {
 }
 
 /**
- * Offline counterpart of the catalog search in `list_account_card_catalog` and `search_account_card_catalog`;
- * `is:duplicate` matches the contents in `duplicateNoteIds` (the cloud has no such search).
+ * Matches one catalog entry; `is:duplicate` matches the contents in `duplicateNoteIds`.
  */
 export function matchesCardSearch(entry: SearchableEntry, search: CardSearchQuery, duplicateNoteIds?: Pick<ReadonlySet<string>, "has">): boolean {
   const matches = (term: CardSearchTerm) => termMatches(entry, term, duplicateNoteIds) !== term.negated;
@@ -393,11 +392,6 @@ export function matchesCardSearch(entry: SearchableEntry, search: CardSearchQuer
 /** Words that must each match on their own (prefilter and plain text clauses); a deck path containing all matches. */
 function cardSearchWords(search: CardSearchQuery): string[] {
   return [search.text, ...search.terms.flatMap((clause) => clause.kind === "text" && !clause.negated ? [clause.value] : [])].filter(Boolean);
-}
-
-/** The search without its plain words: what a deck whose path contains them still filters its cards by. */
-export function withoutCardSearchWords(search: CardSearchQuery): CardSearchQuery {
-  return { text: "", terms: search.terms.filter((clause) => clause.kind !== "text" || clause.negated) };
 }
 
 export function pathMatchesCardSearch(path: string, search: CardSearchQuery): boolean {

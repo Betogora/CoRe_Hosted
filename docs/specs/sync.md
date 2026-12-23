@@ -14,9 +14,9 @@ Auf dem Gerät gespeichert | übersteht Reload und Browserende
 [info] Konto | erst senden, dann laden, dann Status
 -> nächster Sync dort
 Andere Geräte
-Pfeil: nur wenn zwei Geräte dieselbe Sache unterschiedlich geändert haben
+Pfeil: nur wenn zwei Geräte denselben Text unterschiedlich geändert haben
 Gruppe:
-[warnung] Konflikt | betrifft nur diese Karte oder diesen Stapel und wartet auf eine Entscheidung
+[warnung] Konflikt | betrifft nur diesen Inhalt; beide Fassungen bleiben bis zur Entscheidung
 ```
 
 - Ausstehende Änderungen gelten nie als gespeichert im Konto und sind als ausstehend erkennbar; Schließen oder Neuladen mit ihnen fragt nach, auch offline.
@@ -29,8 +29,22 @@ Gruppe:
 - Solange alles läuft, meldet die App nichts; sichtbar werden nur Offline, Fehler und Konflikte.
 - Lernstand und Inhalt sind getrennt: Eine Bewertung auf einem Gerät und eine Inhaltskorrektur auf einem anderen erzeugen keinen Konflikt.
 - Bewertungen gehen nie verloren: Die Ereignisse beider Geräte bleiben, das jüngste bestimmt den Lernstand. Bei Neuplanungen bestimmt die spätere Aktion den Termin.
-- Ein Konflikt betrifft nur seine Karte oder seinen Stapel. Vor der Entscheidung zwischen dem Stand dieses Browsers und dem des Kontos zeigt CoRe die Folgen beider Richtungen.
-- Konfliktkarten bleiben bis zur Entscheidung außerhalb der Lernrunde und sind in der Kartenverwaltung gekennzeichnet.
+- Haben zwei Geräte dieselbe Sache geändert, führt CoRe das zusammen, soweit es geht ([ADR-060](../decisions.md#adr-060--änderungen-zweier-geräte-zusammenführen)):
+
+| Beide Geräte ändern | Ergebnis |
+| --- | --- |
+| verschiedene Felder, Optionen oder Einstellungen | beide Änderungen gelten |
+| Tags | hinzugefügte und entfernte Tags beider Geräte gelten |
+| Stapelplatz, Flagge, Aussetzen, Name oder dieselbe Einstellung | die spätere Änderung gilt |
+| Inhalt auf einem gelöscht, auf dem anderen bearbeitet oder neu angelegt | der Inhalt bleibt, mit Stapel und Karten |
+| Inhalt auf einem gelöscht, auf dem anderen nur gelernt, auch mit dabei entstandenen KI-Varianten | der Inhalt wird gelöscht |
+| Abfrage auf einem entfernt, ihre Karte auf dem anderen verschoben, markiert oder gelernt | die Karte geht mit ihrer Abfrage |
+| denselben Text | CoRe fragt; bis dahin gilt die Fassung im Konto |
+
+- Gefragt wird nur beim selben Text. CoRe zeigt beide Fassungen; sie lassen sich einzeln, je Gruppe oder alle zusammen entscheiden oder zurückstellen. Eine nicht gewählte Fassung geht erst mit der Entscheidung verloren. Verschwindet die Textstelle, entfällt die Frage.
+- Hat ein bearbeiteter Text nach dem Zusammenführen keinen Platz mehr, etwa eine Option nach dem Wechsel der Kartenart, bleibt er als eigenes Feld am Inhalt.
+- Karten mit offener Entscheidung bleiben außerhalb der Lernrunde und sind in der Kartenverwaltung gekennzeichnet.
+- Ist eine App zu alt für die Schnittstelle des Kontos, sagt sie das und bittet um Aktualisierung. Nicht gesendete Änderungen bleiben auf dem Gerät.
 
 ### App-Start und neues Gerät
 
@@ -43,7 +57,7 @@ Gruppe:
 
 - Start, Kartenliste und Lernstart laden nie ganze Stapel, sondern ein Verzeichnis aller Karten und die Inhalte bei Bedarf.
 - Liegt das Verzeichnis vollständig auf dem Gerät, laufen Suche, Sortierung und Blättern lokal, online wie offline.
-- Solange es unvollständig ist, ergänzt online das Konto die Suche; offline wird nur durchsucht, was vorhanden ist, und das wird gesagt.
+- Solange es unvollständig ist, wird durchsucht, was schon da ist, und das wird gesagt. Suchbegriffe, die alle Karten brauchen, warten auf das vollständige Verzeichnis.
 
 ### Offline lernen
 

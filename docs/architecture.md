@@ -80,7 +80,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - Inhaltsänderungen planen nur über `coreModel.ts`; unveränderter bereinigter Inhalt schreibt nichts. Tags und Markierung erhöhen nur `revision`, nicht `contentRevision`. Löschen betrifft immer den Inhalt mit allen Geschwistern.
 - Importierte Inhalte tragen beim Import `importedContentRevision` = `contentRevision`, manuelle `null`; lokal bearbeitet ist ein Inhalt mit `contentRevision` > `importedContentRevision`.
 - Varianten in `card.variants[]` haben keinen eigenen Lernstand oder Termin und zählen nicht für Queue oder Bestand. Ihre Wahl folgt aus Stapeleinstellungen, Lernstand und Uhrzeit; die erreichte Kettenstufe (`study.extra.variantStage`) wird mit der Bewertung geschrieben.
-- Der Lernstand hat mit `studyRevision` eine eigene Konfliktgrenze. Bewertungen und manuelle Lernstandsänderungen laufen als `ReviewEvent` über `record_reviews_atomic`, Inhalts- und Kartenänderungen über die Entitätsrevision; Review und Korrektur zweier Geräte kollidieren nie. Speichern und Reimport übernehmen unter der Schreibsperre einen inzwischen neueren Lernstand der gespeicherten Karte samt Variantenleistung, etwa aus einem anderen Tab.
+- Der Lernstand hat mit `studyRevision` eine eigene Revision. Bewertungen und manuelle Lernstandsänderungen laufen als `ReviewEvent` über `record_reviews_atomic`, Inhalts- und Kartenänderungen über die Entitätsrevision; Review und Korrektur zweier Geräte kollidieren nie. Speichern und Reimport übernehmen unter der Schreibsperre einen inzwischen neueren Lernstand der gespeicherten Karte samt Variantenleistung, etwa aus einem anderen Tab.
 - Review Events sind accountgebunden und unveränderlich; manuelle tragen `rating: "manual"` und ihre Art in `flags.kind`. Nur das Zurücknehmen einer Bewertung entfernt ein Ereignis (`undo_review_atomic`).
 - Das Reifeband (`study.extra.maturityBand`) wird bei jeder Bewertung aus dem FSRS-7-Zustand abgeleitet und mitgeschrieben. Katalog, Stapelzahlen und Statistik lesen das Band, Prüfungsplanung und Variantenwahl rechnen mit derselben Funktion.
 - Begraben und Zurückstellen sind nicht persistiert: `siblingBurying.ts` leitet sie aus den Ereignissen des Lerntags ab. `get_account_bootstrap` bildet die Regel in SQL nach; ein RLS-Test prüft beide gegen dieselben Fälle.
@@ -138,10 +138,13 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 - Endet der Datenbank-Worker, startet der nächste Aufruf ihn neu; bis dahin und bei vollem Gerät hält der Hauptthread gezeigte Änderungen in ihrer Reihenfolge, sendet sie und speichert sie nach.
 - Lokale Mutation und Outbox teilen eine Transaktion; eine `entity-mutation` verweist nur auf ihre Zeile in der Replik (ADR-057). Scheitert der Sync, bleibt die lokale Änderung.
-- Ein Sync-Zyklus sendet die Outbox (`entity-mutation`, `deck-command`, `profile-patch`, `review-atomic`, `review-undo`), lädt Deltas seit den `sync_change_id`-Cursorn und ein neueres Profil, aktualisiert zuletzt Konflikte und Status. Gleichzeitige Anfragen teilen einen Lauf.
-- Die Outbox hält je Entität höchstens eine Mutation (Basisrevision der ersten), eine Massenaktion in einem Eintrag. Ein Insert, dessen Zeile dieses Gerät schon schrieb, wird Update. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.
+- Ein Sync-Zyklus sendet die Outbox (`entity-mutation`, `profile-patch`, `review-atomic`, `review-undo`), führt dabei zurückgewiesene Zeilen zusammen, lädt Deltas seit den `sync_change_id`-Cursorn und ein neueres Profil und liest zuletzt offene Textkonflikte und Status. Gleichzeitige Anfragen teilen einen Lauf.
+- Die Outbox hält je Entität höchstens eine Mutation (Basisrevision der ersten), eine Massenaktion in einem Eintrag. Ein Insert, dessen Zeile dieses Gerät schon schrieb, wird Update. Ersetzt eine neue Änderung eine des laufenden Syncs, gehen alle wartenden mit. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.
 - `review-undo` wartet auf seine angekommene `review-atomic`-Mutation. Ausstehende Bewertungen und Rücknahmen schützen Karte und Ereignis vor dem Überschreiben durch Abrufe.
-- Geräte-, Zeit-, Zähler-, Eigentümer- und Schedulerprojektionen erzeugen allein keinen Inhaltskonflikt. Kartenwrites erhalten den Cloud-Lernstand. Konfliktmetadaten bleiben lokal; betroffene Karten (bei Inhaltskonflikt alle Geschwister) fehlen im Review, nicht in der Verwaltung.
+- Zusammengeführt wird je Feld aus drei Ständen (ADR-060): `changedFields` legt beim Speichern die ersetzten Werte in die Mutation, `mergeEntity` (`coreModel/merge.ts`) verbindet sie mit der Cloudfassung, `replicaMerge.ts` schreibt das Ergebnis und stellt es erneut in die Outbox. Der Lernstand folgt nie der Zusammenführung, sondern `studyRevision` und den Bewertungen.
+- `delete_account_entities` löscht Stapelbäume, Inhalte und Varianten nur, soweit sie seit dem Cursor des Geräts niemand bearbeitet hat; was bleibt, kommt mit dem nächsten Abruf zurück. Schreibt ein Gerät in einen gelöschten Stapel oder Inhalt, stellt `private.restore_edited_graph` seine Eltern wieder her. Mit einem Inhalt entfernt `apply_entity_mutations` dessen Karten, nach denen er nicht mehr fragt (`notes.prompt_keys`).
+- `sync_conflicts` hält je Feld die beiseitegelegte Fassung; betroffene Karten (alle Geschwister eines Inhalts) fehlen im Review, nicht in der Verwaltung.
+- `x-core-api` (`coreApi.ts`) nennt die Schnittstellenversion; `private.require_current_app` weist ältere Apps vor jeder Anfrage ab (`PT426`). Direkte REST-Aufrufe brauchen den Kopf ebenfalls.
 - Profilpatches tragen nur geänderte Schlüssel; wartende liegen über jedem Cloud-Profil.
 - Start (ADR-038): Die gespeicherte Sitzung startet sofort, `getUser()` bestätigt parallel; eine Ablehnung verwirft den Lauf. Ein bekanntes Gerät öffnet seine Datenbank schon, während die App lädt; ein neues zeigt die Kontodaten aus dem Speicher und lädt SQLite danach.
 
@@ -161,11 +164,11 @@ Supabase | Postgres mit RLS und RPCs, Storage
 | `get_account_bootstrap` | Stapel, Summaries, Tagesübersicht |
 | `get_account_due_forecast` | Fälligkeitsprognose |
 | `pull_account_catalog_delta` | Katalog-Delta seit Cursor (Spalten, Wertzeilen) |
-| `list_account_card_catalog`, `search_account_card_catalog` | Keyset-Seiten und erste Suchseite vieler Stapel |
+| `list_study_catalog` | nächste Lernkarten einiger Stapel, solange der Katalog lädt |
 | `hydrate_account_cards` | Kartenkörper und Inhalte |
 | `list_account_card_study_states` | Lernstände ganzer Stapel ohne Körper, nicht in die Replica |
 | `apply_entity_mutations`, `record_reviews_atomic`, `undo_review_atomic` | Zeilen, Bewertungen; Rücknahme |
-| `delete_account_deck_tree` | Stapel samt Unterstapeln löschen |
+| `delete_account_entities` | Stapelbäume, Inhalte und Varianten löschen |
 | `get_deck_offline_manifest` | Revisionen, Größen, Medienhashes |
 | `get_account_statistics` | begrenzte Aggregate |
 | `load_reimport_targets`, `list_retranslation_candidates` | Reimportziele je Anki-GUID; unbearbeitete Importe älterer Übersetzer |
@@ -182,9 +185,9 @@ Supabase | Postgres mit RLS und RPCs, Storage
 ### Katalog und Suche
 
 - Der Katalog führt je Karte alle Such- und Sortierwerte (Lernstand, Flagge, Lernbremse, Tags, Inhaltsform, Bewertungsverlauf); die Cloud verbindet dafür `cards` und `notes` (ADR-055), lokal `replicaCatalog.ts` die Deltazeilen mit den gespeicherten Inhaltswerten; lokale Schreibungen führen sie fort.
-- `parseCardSearchQuery` liefert Klauseln, die alle zutreffen müssen. Relative Begriffe löst ein `CardSearchContext` vorher zu festen Grenzen und IDs auf. Dieselbe Liste wertet lokal `matchesCardSearch` und in der Cloud `p_terms` aus; ein fehlender Wert trifft nie, seine Verneinung immer.
-- Ist der Katalog vollständig, beantwortet `catalogSearchIndex.ts` jede Seite lokal; sonst fragt die Cloud (ADR-048). `notes.search_fields` nennt je Feld seine Stelle im Suchtext (`{n,s,l}`, Zeichen), sonst den Text (`{n,t}`).
-- Delta-Seiten werden je in einer Transaktion geschrieben, der Cursor rückt erst danach vor. Cloudseiten zeigen lokal ausstehende Karten mit ihrer lokalen Zeile; ein Inhalt mit ausstehender Änderung behält seinen eigenen Text.
+- `parseCardSearchQuery` liefert Klauseln, die alle zutreffen müssen. Relative Begriffe löst ein `CardSearchContext` vorher zu festen Grenzen und IDs auf. `matchesCardSearch` wertet sie aus; ein fehlender Wert trifft nie, seine Verneinung immer.
+- `catalogSearchIndex.ts` beantwortet jede Seite lokal (ADR-048). `notes.search_fields` nennt je Feld seine Stelle im Suchtext (`{n,s,l}`, Zeichen), sonst den Text (`{n,t}`).
+- Eine Delta-Seite bringt bis zu 5.000 Zeilen oder 4 MiB, weil jede einen Netzumlauf kostet; geschrieben wird sie in Transaktionen zu 1.000 Zeilen, damit Lesezugriffe dazwischenkommen, und der Cursor rückt erst nach der letzten vor. Eine Karte oder ein Inhalt mit ausstehender Änderung behält dabei seine lokale Zeile.
 
 ### Kartenverwaltung
 

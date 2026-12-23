@@ -35,6 +35,7 @@ export {
   cardHasStudy,
   createBasicNote,
   createNote,
+  createNoteCard,
   duplicateNote,
   fieldSearchKey,
   noteTextIndex,
@@ -49,6 +50,7 @@ export {
   /** @internal */ setNoteMarked,
 } from "./coreModel/notes.ts";
 export {
+  deriveNotePromptKeys,
   noteContentMediaRefs,
   notePromptLabel,
   parseNoteContent,
@@ -89,6 +91,7 @@ export {
 export type { DrawnOcclusionShape, OcclusionMode } from "./coreModel/occlusion.ts";
 export { planCardBatchEdit, planCardBatchUndo } from "./coreModel/batch.ts";
 export type { CardBatchEdit } from "./coreModel/batch.ts";
+export { changedFields, mergeEntity, mergeText, withMergeTexts, type MergeTable, type ShelvedText } from "./coreModel/merge.ts";
 export { planTextReplace, planTextReplaceUndo } from "./coreModel/replace.ts";
 export type { TextReplace, TextReplacePreview } from "./coreModel/replace.ts";
 export { createCoreDeck, normalizeCoreDeck } from "./coreModel/decks.ts";

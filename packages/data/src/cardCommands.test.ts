@@ -14,7 +14,7 @@ import { createWorkspaceStore } from "./workspaceStore.ts";
 const CREATED_AT = "2026-11-01T00:00:00.000Z";
 const NOW = "2026-11-12T10:00:00.000Z";
 
-async function setup({ cloud = null, userId = randomUUID() }: { cloud?: unknown; userId?: string } = {}) {
+async function setup({ cloud = null, userId = randomUUID(), queryCardPage }: { cloud?: unknown; userId?: string; queryCardPage?: () => Promise<unknown> } = {}) {
   const graphs = [0, 1].map((index) => {
     const created = createBasicNote("deck-a", `Frage ${index}`, `Antwort ${index}`, { reverse: index === 0, createdAt: CREATED_AT });
     const note: Note = { ...created.note, id: `note-${index}` };
@@ -37,7 +37,7 @@ async function setup({ cloud = null, userId = randomUUID() }: { cloud?: unknown;
   const refresh = ({ preserveCardPages = false } = {}) => store.set({ state: repository.getShellState(), ...(preserveCardPages ? {} : { cardPages: {} }) });
   refresh();
   const commands = createCardCommands({
-    store, repository, hydration: () => null, cloud: cloud as Parameters<typeof createCardCommands>[0]["cloud"], syncEngine: () => null, refresh, now: () => NOW, bootRun: { current: 1 },
+    store, repository, hydration: () => (queryCardPage ? { queryCardPage } as never : null), cloud: cloud as Parameters<typeof createCardCommands>[0]["cloud"], syncEngine: () => null, refresh, now: () => NOW, bootRun: { current: 1 },
   });
   const showList = (deckId: string, selectedCardId: string | null = null) => commands.requestCardPage({
     deckId, page: 0, pageSize: 50, query: "", sort: DEFAULT_CARD_TABLE_SORT, selectedCardId, searchContext: { todayStart: Date.parse(NOW) },
@@ -94,6 +94,17 @@ test("Löschen entfernt den Inhalt samt Geschwistern; Rückgängig stellt den vo
   assert.deepEqual(shownIds("deck-a"), ["card-0-forward", "card-1-forward"]);
   assert.deepEqual(shownIds("deck-b"), ["card-0-reverse"]);
   assert.equal((await repository.loadNoteGraph("note-0"))?.note.content.fields.find((field) => field.id === "front")?.html, graph.note.content.fields.find((field) => field.id === "front")?.html);
+});
+
+test("eine Liste vom Teilstand des Katalogs erscheint nicht mehr, wenn er inzwischen vollständig ist", async () => {
+  let limitedToLocalCatalog = true;
+  const { showList, shownIds } = await setup({ queryCardPage: async () => ({ items: [], page: 0, pageSize: 50, totalCount: 0, selected: null, limitedToLocalCatalog }) });
+
+  assert.equal(await showList("deck-a"), false);
+  assert.equal(shownIds("deck-a"), undefined);
+  limitedToLocalCatalog = false;
+  await showList("deck-a");
+  assert.deepEqual(shownIds("deck-a"), []);
 });
 
 test("eine Karte wechselt in einen anderen Stapel; Listen, die sie zeigten, laden neu", async () => {
@@ -442,9 +453,7 @@ test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekar
     reopened.close();
 
     const other = await openTestRepository({ userId: randomUUID(), initialState: { ...initialState, decks: [...initialState.decks, { ...deck, cards: [] }] } });
-    await other.applyCloudPage({ table: "notes", entities: [noteEntity] });
-    await other.applyCloudPage({ table: "cards", entities: [{ ...cardEntity, variants: [] }] });
-    await other.applyCloudPage({ table: "card_variants", entities: [sentVariant] });
+    await other.applyHydratedBodies({ notes: [noteEntity], cards: [{ ...cardEntity, variants: [sentVariant] }] });
     const later = new Date(Date.parse(again.updatedCard.study.dueAt!) + 3_600_000).toISOString();
     const otherSession = await other.loadReviewSession(["import-deck"], { now: later, timeZone: "UTC" });
     assert.deepEqual(otherSession.cards.find((entry) => entry.card.id === "card-c")?.card.variants.map((variant) => variant.front), ["Umformuliert c"], "das zweite Gerät übernimmt die Variante");

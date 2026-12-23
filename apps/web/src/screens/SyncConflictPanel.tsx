@@ -7,62 +7,33 @@ import { useToast } from "../ui/feedbackUi.tsx";
 import { CoreRadio } from "../ui/formControls.tsx";
 import type { SyncConflict, SyncConflictDecision } from "#data/cloudConflicts.ts";
 
-interface ConflictImpact extends Pick<SyncConflict, "id" | "entityTable" | "localPresent" | "remotePresent" | "remoteRevision"> {
-  status: string;
-}
-type ConflictEntry = ConflictImpact & Pick<SyncConflict, "entityLabel" | "title" | "createdAt" | "fields" | "allowedActions">;
 type FieldSource = "local" | "remote";
 
 export interface SyncConflictActions {
-  onListConflicts: (options?: { refreshRemote?: boolean }) => Promise<ConflictEntry[]>;
-  onResolveConflicts: (conflictIds: string[], decision: SyncConflictDecision) => Promise<{ conflicts: ConflictEntry[] }>;
+  onListConflicts: () => Promise<SyncConflict[]>;
+  onResolveConflicts: (conflictIds: string[], decision: SyncConflictDecision) => Promise<{ conflicts: SyncConflict[] }>;
 }
 
-const FIELD_SOURCES = [["local", "Dieser Browser"], ["remote", "Cloud im Account"]] as const;
-const PREVIEW_TABLE_LABELS: Record<string, [string, string]> = { decks: ["Stapel", "Stapel"], notes: ["Inhalt", "Inhalte"], note_type_sources: ["Anki-Vorlage", "Anki-Vorlagen"], note_sources: ["Anki-Felder", "Anki-Felder"], cards: ["Karte", "Karten"], card_variants: ["Variante", "Varianten"] };
-const GROUP_KINDS = [["decks", "Stapel"], ["content", "Inhalte"], ["cards", "Karten"], ["card_variants", "Varianten"]] as const;
+const FIELD_SOURCES = [["local", "Andere Fassung"], ["remote", "Geltende Fassung"]] as const;
+const GROUPS = [["notes", "Inhalte", "Inhalt"], ["card_variants", "Varianten", "Variante"]] as const;
 const SHOWN_PER_GROUP = 20;
-const KEEPS_REST = "Konfliktfreie Inhalte, Reviews und Medien bleiben erhalten.";
 
-export function createConflictImpactPreview(conflicts: ConflictImpact[], direction: "local" | "cloud") {
-  const counts: Record<string, { add: number; update: number; delete: number }> = {};
-  for (const conflict of conflicts.filter((item) => item.status === "open")) {
-    const sourcePresent = direction === "local" ? conflict.localPresent : conflict.remotePresent;
-    const targetPresent = direction === "local" ? conflict.remotePresent : conflict.localPresent;
-    const bucket = counts[conflict.entityTable] ?? { add: 0, update: 0, delete: 0 };
-    if (sourcePresent && !targetPresent) bucket.add += 1;
-    else if (!sourcePresent && targetPresent) bucket.delete += 1;
-    else bucket.update += 1;
-    counts[conflict.entityTable] = bucket;
-  }
-  return {
-    counts,
-    conflictIds: conflicts.filter((item) => item.status === "open").map((item) => item.id),
-    version: conflicts.filter((item) => item.status === "open").map((item) => `${item.id}:${item.remoteRevision ?? "missing"}`).sort().join("|"),
-  };
+/** Identifies what a decision about these conflicts was made on. */
+export function conflictVersion(conflicts: SyncConflict[]) {
+  return conflicts.map((conflict) => `${conflict.id}:${conflict.remoteRevision}:${conflict.fields.map((field) => field.key).sort().join(",")}`).sort().join("|");
 }
 
-/** Open conflicts by kind of entity and by whether one side deleted it; empty groups are left out. */
-export function groupConflicts<Conflict extends ConflictImpact>(conflicts: Conflict[]) {
-  const groups = new Map<string, { key: string; label: string; conflicts: Conflict[] }>();
-  for (const [kind, label] of GROUP_KINDS) for (const deleted of [false, true]) {
-    const key = `${kind}:${deleted ? "deleted" : "changed"}`;
-    groups.set(key, { key, label: deleted ? `${label}: auf einer Seite gelöscht` : `${label}: auf beiden Seiten geändert`, conflicts: [] });
-  }
-  for (const conflict of conflicts.filter((item) => item.status === "open")) {
-    const kind = ["decks", "cards", "card_variants"].includes(conflict.entityTable) ? conflict.entityTable : "content";
-    groups.get(`${kind}:${conflict.localPresent && conflict.remotePresent ? "changed" : "deleted"}`)!.conflicts.push(conflict);
-  }
-  return [...groups.values()].filter((group) => group.conflicts.length > 0);
+/** Open conflicts by kind of entity; empty groups are left out. */
+export function groupConflicts(conflicts: SyncConflict[]) {
+  return GROUPS.map(([key, label]) => ({ key, label, conflicts: conflicts.filter((conflict) => conflict.status === "open" && conflict.entityTable === key) }))
+    .filter((group) => group.conflicts.length > 0);
 }
 
-function previewText(preview: ReturnType<typeof createConflictImpactPreview>) {
-  const parts = Object.entries(preview.counts).flatMap(([table, count]) => {
-    const [one, many] = PREVIEW_TABLE_LABELS[table] ?? ["Inhalt", "Inhalte"];
-    const amount = (value: number) => `${value} ${value === 1 ? one : many}`;
-    return [count.add ? `${amount(count.add)} hinzufügen` : "", count.update ? `${amount(count.update)} aktualisieren` : "", count.delete ? `${amount(count.delete)} entfernen` : ""].filter(Boolean);
-  });
-  return parts.join(", ") || "Keine Inhaltsänderungen";
+function amountText(conflicts: SyncConflict[]) {
+  return GROUPS.flatMap(([table, many, one]) => {
+    const count = conflicts.filter((conflict) => conflict.entityTable === table).length;
+    return count ? [`${count} ${count === 1 ? one : many}`] : [];
+  }).join(", ");
 }
 
 function formatConflictDate(value: string) {
@@ -71,25 +42,25 @@ function formatConflictDate(value: string) {
   return Number.isNaN(date.getTime()) ? "Unbekannter Zeitpunkt" : date.toLocaleString("de-DE");
 }
 
-function BulkDecisions({ conflicts, busy, scope, onResolve }: { conflicts: ConflictImpact[]; busy: boolean; scope: string; onResolve: (direction: "local" | "cloud") => void }) {
+function BulkDecisions({ conflicts, busy, scope, onResolve }: { conflicts: SyncConflict[]; busy: boolean; scope: string; onResolve: (direction: "local" | "cloud") => void }) {
   return (
     <div className="core-settings-list">
       <div className="core-settings-row">
         <div className="core-settings-row-text">
-          <span className="core-settings-row-title">Cloud im Account übernehmen</span>
-          <p className="core-settings-row-hint">{previewText(createConflictImpactPreview(conflicts, "cloud"))}. {KEEPS_REST}</p>
+          <span className="core-settings-row-title">Geltende Fassung behalten</span>
+          <p className="core-settings-row-hint">{amountText(conflicts)}: Der Text bleibt, die andere Fassung wird verworfen.</p>
         </div>
         <div className="core-settings-row-control">
-          <ActionButton type="button" variant="secondary" disabled={busy} onClick={() => onResolve("cloud")}>Cloud-Stand für {scope} übernehmen</ActionButton>
+          <ActionButton type="button" variant="secondary" disabled={busy} onClick={() => onResolve("cloud")}>Geltende Fassung für {scope} behalten</ActionButton>
         </div>
       </div>
       <div className="core-settings-row">
         <div className="core-settings-row-text">
-          <span className="core-settings-row-title">Diesen Browser übernehmen</span>
-          <p className="core-settings-row-hint">{previewText(createConflictImpactPreview(conflicts, "local"))}. {KEEPS_REST}</p>
+          <span className="core-settings-row-title">Andere Fassung übernehmen</span>
+          <p className="core-settings-row-hint">{amountText(conflicts)}: Die andere Fassung ersetzt den Text auf allen Geräten.</p>
         </div>
         <div className="core-settings-row-control">
-          <ActionButton type="button" variant="primary" disabled={busy} onClick={() => onResolve("local")}>Lokalen Stand für {scope} übernehmen</ActionButton>
+          <ActionButton type="button" variant="primary" disabled={busy} onClick={() => onResolve("local")}>Andere Fassung für {scope} übernehmen</ActionButton>
         </div>
       </div>
     </div>
@@ -101,7 +72,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
   const refreshButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const reviewButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const dialogBodyRef = React.useRef<HTMLDivElement | null>(null);
-  const [conflicts, setConflicts] = React.useState<ConflictEntry[]>([]);
+  const [conflicts, setConflicts] = React.useState<SyncConflict[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [error, setError] = React.useState("");
@@ -149,7 +120,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
     });
   }
 
-  async function decide(conflict: ConflictEntry, decision: SyncConflictDecision, place: { groupKey: string; index: number }) {
+  async function decide(conflict: SyncConflict, decision: SyncConflictDecision, place: { groupKey: string; index: number }) {
     setBusyId(conflict.id);
     setError("");
     showToast("");
@@ -184,20 +155,19 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
     });
   }
 
-  /** `groupKey` limits the decision to one group; the cloud state is checked against the preview of that same set. */
-  async function resolveSet(subset: ConflictEntry[], direction: "local" | "cloud", groupKey?: string) {
-    const preview = createConflictImpactPreview(subset, direction);
+  /** `groupKey` limits the decision to one group; it applies only to what the list showed. */
+  async function resolveSet(subset: SyncConflict[], direction: "local" | "cloud", groupKey?: string) {
     setBusyId(`${groupKey ?? "all"}-${direction}`);
     setError("");
     try {
-      const fresh = await onListConflicts({ refreshRemote: true });
-      const freshSubset = groupKey ? groupConflicts(fresh).find((group) => group.key === groupKey)?.conflicts ?? [] : fresh;
-      if (createConflictImpactPreview(freshSubset, direction).version !== preview.version) {
+      const fresh = await onListConflicts();
+      const freshSubset = groupKey ? groupConflicts(fresh).find((group) => group.key === groupKey)?.conflicts ?? [] : fresh.filter((conflict) => conflict.status === "open");
+      if (conflictVersion(freshSubset) !== conflictVersion(subset)) {
         setConflicts(fresh);
-        throw new Error("Der Cloud-Stand hat sich geändert. Die Vorschau wurde neu berechnet; es wurde nichts angewendet.");
+        throw new Error("Die Texte haben sich inzwischen geändert. Die Liste ist jetzt aktuell; es wurde nichts angewendet.");
       }
-      setConflicts((await onResolveConflicts(preview.conflictIds, { action: direction === "local" ? "keep-local" : "keep-remote" })).conflicts);
-      showToast(direction === "local" ? "Stand dieses Browsers übernommen." : "Cloud-Stand übernommen.");
+      setConflicts((await onResolveConflicts(subset.map((conflict) => conflict.id), { action: direction === "local" ? "keep-local" : "keep-remote" })).conflicts);
+      showToast(direction === "local" ? "Andere Fassung übernommen." : "Geltende Fassung behalten.");
       if (groupKey) focusAfterDecision(groupKey, 0);
       else window.requestAnimationFrame(() => refreshButtonRef.current?.focus());
     } catch (decisionError) {
@@ -217,7 +187,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
         <h3 id={id ? `${id}-heading` : undefined} tabIndex={id ? -1 : undefined} className="core-heading-3 text-core-text outline-none">Änderungskonflikte lösen</h3>
         <ActionButton ref={refreshButtonRef} type="button" variant="secondary" icon={RefreshCw} onClick={loadConflicts} disabled={loading || busy}>Neu laden</ActionButton>
       </div>
-      {openConflicts.length > 0 ? <p className="core-settings-row-hint" data-testid="sync-conflict-count">{openConflicts.length === 1 ? "1 offener Konflikt" : `${openConflicts.length} offene Konflikte`}: Derselbe Inhalt wurde an zwei Stellen unterschiedlich geändert. Wähle, welche Fassung gilt.</p> : null}
+      {openConflicts.length > 0 ? <p className="core-settings-row-hint" data-testid="sync-conflict-count">{openConflicts.length === 1 ? "1 offener Konflikt" : `${openConflicts.length} offene Konflikte`}: Derselbe Text wurde auf zwei Geräten unterschiedlich geändert. Wähle, welche Fassung gilt.</p> : null}
 
       {loading ? <p className="core-body text-core-muted" role="status">Konflikte werden geladen.</p> : null}
       {reviewing ? null : errorMessage}
@@ -252,7 +222,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
             </p>
           ) : null}
           {groups.map((group) => {
-            const headingId = `sync-conflict-group-${group.key.replace(":", "-")}`;
+            const headingId = `sync-conflict-group-${group.key}`;
             return (
               <section key={group.key} className="core-settings-group" aria-labelledby={headingId} data-conflict-group={group.key}>
                 <h3 id={headingId} tabIndex={-1} className="core-heading-3 text-core-text outline-none">{group.label} ({group.conflicts.length})</h3>
@@ -274,30 +244,29 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
                           <CoreTag tone="warning">Entscheidung nötig</CoreTag>
                         </div>
 
-                        {conflict.fields.length > 0 ? (
                           <dl className="grid gap-3">
                             {conflict.fields.map((field) => (
                               <div key={field.key} className="grid gap-1">
                                 <dt className="core-field-label">{field.label}</dt>
                                 <dd className="grid gap-x-6 gap-y-2 md:grid-cols-2">
                                   <div className="min-w-0">
-                                    <p className="core-settings-row-hint">Dieser Browser</p>
+                                    <p className="core-settings-row-hint">Andere Fassung</p>
                                     <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-sans core-body text-core-text">{field.localText}</pre>
                                   </div>
                                   <div className="min-w-0">
-                                    <p className="core-settings-row-hint">Cloud im Account</p>
+                                    <p className="core-settings-row-hint">Geltende Fassung</p>
                                     <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-sans core-body text-core-text">{field.remoteText}</pre>
                                   </div>
                                 </dd>
                               </div>
                             ))}
                           </dl>
-                        ) : <p className="core-body text-core-muted">Eine Seite wurde gelöscht oder ist nicht mehr vorhanden.</p>}
+
 
                         <div className="flex flex-wrap gap-2">
-                          <ActionButton type="button" variant="primary" disabled={busy} onClick={() => decide(conflict, { action: "keep-local" }, place)} aria-label={`${conflict.title}: Diesen Browser übernehmen`}>Diesen Browser übernehmen</ActionButton>
-                          <ActionButton type="button" variant="secondary" disabled={busy} onClick={() => decide(conflict, { action: "keep-remote" }, place)} aria-label={`${conflict.title}: Cloud übernehmen`}>Cloud übernehmen</ActionButton>
-                          {conflict.allowedActions.includes("merge-fields") ? (
+                          <ActionButton type="button" variant="primary" disabled={busy} onClick={() => decide(conflict, { action: "keep-local" }, place)} aria-label={`${conflict.title}: Andere Fassung übernehmen`}>Andere Fassung übernehmen</ActionButton>
+                          <ActionButton type="button" variant="secondary" disabled={busy} onClick={() => decide(conflict, { action: "keep-remote" }, place)} aria-label={`${conflict.title}: Geltende Fassung behalten`}>Geltende Fassung behalten</ActionButton>
+                          {conflict.fields.length > 1 ? (
                             <ActionButton type="button" variant="secondary" icon={GitMerge} disabled={busy} aria-expanded={merging} aria-controls={`sync-conflict-merge-fields-${conflict.id}`} onClick={() => toggleMerge(conflict.id)} data-testid={`sync-conflict-merge-${conflict.id}`}>Manuell zusammenführen</ActionButton>
                           ) : null}
                           <ActionButton type="button" variant="secondary" disabled={busy} onClick={() => decide(conflict, { action: "ignore" }, place)} aria-label={`${conflict.title}: Später entscheiden`}>Später entscheiden</ActionButton>
@@ -333,7 +302,7 @@ export function SyncConflictPanel({ id, onListConflicts, onResolveConflicts }: S
           {ignoredConflicts.length > 0 ? (
             <section className="core-settings-group" aria-labelledby="ignored-sync-conflicts-heading" data-conflict-group="ignored">
               <h3 id="ignored-sync-conflicts-heading" tabIndex={-1} className="core-heading-3 text-core-text outline-none">Für später zurückgestellt ({ignoredConflicts.length})</h3>
-              <p className="core-settings-row-hint">Stapel- und Kartenänderungen warten auf diese Entscheidung. Neue Reviews werden weiterhin gespeichert.</p>
+              <p className="core-settings-row-hint">Bis zu deiner Entscheidung bleibt der geltende Text.</p>
               <div className="core-settings-list">
                 {ignoredConflicts.slice(0, SHOWN_PER_GROUP).map((conflict, index) => (
                   <article key={conflict.id} className="core-settings-row" data-layout="inline">

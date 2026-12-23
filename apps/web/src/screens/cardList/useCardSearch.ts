@@ -2,7 +2,7 @@ import React from "react";
 import type { DecksScreenProps } from "../../appScreenProps.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { cancelFieldTiming, finishFieldTiming, startFieldTiming } from "../../fieldTimings.ts";
-import { CARD_TABLE_PAGE_SIZE, createCardSearchContext, createCardTableModel, DEFAULT_CARD_TABLE_SORT, sameCardTableSort, type CardTableSort, type CardTableSortField, type LibraryOptions } from "#core/libraryModel.ts";
+import { CARD_TABLE_PAGE_SIZE, createCardSearchContext, DEFAULT_CARD_TABLE_SORT, sameCardTableSort, type CardTableSort, type CardTableSortField, type LibraryOptions } from "#core/libraryModel.ts";
 import type { CardListItem, CardListItems } from "./CardHitTable.tsx";
 import { createDeckGroups, createHitListModel } from "./cardListModel.ts";
 import { useVirtualRows } from "./virtualRows.ts";
@@ -14,7 +14,7 @@ export const HIT_LIST_KEY = "__hits__";
 /** Heights until a row is measured (desktop): card row (the deck path stands beside the text) and notice row. */
 const ROW_ESTIMATE = { card: 28.72, notice: 29 } as const;
 
-export function useCardSearch({ decks, libraryDecks, cardPages, deckSummaries, noteTypes, now, dayStartHour, learnAheadMinutes, timeZone, onRequestCardPage, paused, selectedCardId, pendingHit, linkedQuery = "" }: Pick<LibraryOptions, "dayStartHour" | "learnAheadMinutes" | "timeZone" | "deckSummaries"> & {
+export function useCardSearch({ decks, libraryDecks, cardPages, noteTypes, now, dayStartHour, timeZone, onRequestCardPage, paused, selectedCardId, pendingHit, linkedQuery = "" }: Pick<LibraryOptions, "dayStartHour" | "timeZone"> & {
   decks: Deck[];
   /** Decks in scope: every deck, or the tree of the open deck content. */
   libraryDecks: Deck[];
@@ -52,13 +52,9 @@ export function useCardSearch({ decks, libraryDecks, cardPages, deckSummaries, n
     const timer = window.setTimeout(() => setDeferredQuery(query), CARD_SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [deferredQuery, query]);
-  const usesCardPages = Boolean(onRequestCardPage);
   const deckGroups = React.useMemo(() => createDeckGroups(libraryDecks, deferredQuery), [deferredQuery, libraryDecks]);
   const hitScope = React.useMemo(() => libraryDecks.map((deck) => deck.id), [libraryDecks]);
-  const hitList = React.useMemo(() => usesCardPages
-    ? createHitListModel(cardPages?.[HIT_LIST_KEY], { query: deferredQuery, cardSort, dayStartHour, timeZone })
-    : createCardTableModel(libraryDecks, { query: deferredQuery, cardSort, now, dayStartHour, learnAheadMinutes, timeZone, deckSummaries }).hits,
-  [cardPages, cardSort, dayStartHour, deckSummaries, deferredQuery, learnAheadMinutes, libraryDecks, now, timeZone, usesCardPages]);
+  const hitList = React.useMemo(() => createHitListModel(cardPages?.[HIT_LIST_KEY], { query: deferredQuery, cardSort, dayStartHour, timeZone }), [cardPages, cardSort, dayStartHour, deferredQuery, timeZone]);
   const cardsLoading = hitList.loading;
   // The search timing ends once the shown list belongs to the typed query; leaving the screen drops it.
   React.useEffect(() => {
@@ -110,7 +106,7 @@ export function useCardSearch({ decks, libraryDecks, cardPages, deckSummaries, n
     if (cardPages && !Object.keys(cardPages).length) requestedPagesRef.current.clear();
   }, [cardPages]);
   React.useEffect(() => {
-    if (!onRequestCardPage || paused) return;
+    if (paused) return;
     const isShown = (listKey: string) => {
       const list = cardPages?.[listKey];
       return Boolean(list && list.query === deferredQuery && sameCardTableSort(list.sort, cardSort) && (list.deckIds ?? []).join("\n") === hitScope.join("\n"));
@@ -148,7 +144,7 @@ export function useCardSearch({ decks, libraryDecks, cardPages, deckSummaries, n
 
   // The open card loads with a page of its list: a shown page when there is one, so only the card is read.
   React.useEffect(() => {
-    if (!onRequestCardPage || !selectedCardId || paused) return;
+    if (!selectedCardId || paused) return;
     const list = cardPages?.[HIT_LIST_KEY];
     const shown = Boolean(list && list.query === deferredQuery && sameCardTableSort(list.sort, cardSort));
     if (shown && (list!.requestedCardId === selectedCardId || list!.loadError)) return;

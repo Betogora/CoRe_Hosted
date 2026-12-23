@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import type { CloudClient } from "./cloudQueries.ts";
+import { OUTDATED_APP_CODE } from "./coreApi.ts";
 import type { Tables } from "./database.types.ts";
 import { withGlobalSchedulerPreferences } from "#core/deckSettings.ts";
 import type { ProfilePatch } from "./profileIntegrity.ts";
@@ -131,9 +132,7 @@ export function formatCloudAuthError(error: any, fallback = "Aktion konnte nicht
   const causeMessage = String(error?.cause?.message ?? "").toLowerCase();
   const combined = `${code} ${message} ${causeCode} ${causeMessage}`;
 
-  if (combined.includes("cloud_revision_conflict")) {
-    return "Auf einem anderen Gerät liegt bereits eine neuere Version vor. Bitte lade die Cloud-Daten neu.";
-  }
+  if (error?.code === OUTDATED_APP_CODE) return error.message;
 
   if (
     combined.includes("otp_expired") ||

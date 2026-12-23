@@ -139,7 +139,7 @@ test("cloud auth formats common Supabase auth errors in German", () => {
   assert.match(formatCloudAuthError({ message: "Email signups are disabled" }), /Registrierung ist in Supabase.*deaktiviert/);
   assert.match(formatCloudAuthError({ message: "User already registered" }), /existiert wahrscheinlich schon/);
   assert.match(formatCloudAuthError({ message: "Password should be stronger" }), /gültiges Passwort/);
-  assert.match(formatCloudAuthError({ code: "cloud_revision_conflict", message: "internal details" }), /anderen Gerät.*neuere Version/);
+  assert.equal(formatCloudAuthError({ code: "PT426", message: "Diese Version von CoRe ist veraltet." }), "Diese Version von CoRe ist veraltet.");
   assert.equal(
     formatCloudAuthError({ code: "sync_device_registration_failed", message: "safe", cause: { message: "database details" } }),
     "Dieses Gerät konnte nicht für die Synchronisierung registriert werden.",

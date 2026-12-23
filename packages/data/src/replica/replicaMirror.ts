@@ -1,7 +1,7 @@
 import type { SyncOutboxMutation } from "../syncEngine.ts";
 import type { ReplicaStatus } from "#core/workspaceReplica.ts";
 import type { WorkspaceDeckSummary, WorkspaceShell } from "../workspaceRepository.ts";
-import { outboxTarget, planOutbox, rebased, type identified, type RevisionConfirmation } from "./replicaOutbox.ts";
+import { outboxTarget, planOutbox, rebased, type identified, type RevisionConfirmation } from "./outboxMutations.ts";
 import type { ReplicaDelta, ReplicaSnapshot } from "./replicaSnapshot.ts";
 
 interface PendingRow { seq: number; mutation: SyncOutboxMutation }

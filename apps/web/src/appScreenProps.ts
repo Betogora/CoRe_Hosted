@@ -115,5 +115,5 @@ export interface DecksScreenProps extends DeckTreeScreenProps {
   savedSearches: readonly SavedCardSearch[];
   onSavedSearchesChange: (searches: SavedCardSearch[]) => unknown;
   /** Resolves false when the answer was dropped (replaced or aborted), so the list asks again. */
-  onRequestCardPage?: (request: DecksCardPageRequest) => Promise<boolean | undefined> | void;
+  onRequestCardPage: (request: DecksCardPageRequest) => Promise<boolean | undefined> | void;
 }

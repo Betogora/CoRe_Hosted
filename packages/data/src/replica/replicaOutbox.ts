@@ -1,98 +1,9 @@
-import type { Card, CardStudyState, CardVariant, ReviewEvent } from "#core/coreTypes.ts";
 import type { SyncOutboxMutation } from "../syncEngine.ts";
+import { changedFields } from "#core/coreModel.ts";
+import type { ReplicaStatus } from "#core/workspaceReplica.ts";
+import { reviewPayload, outboxTarget, identified, entityPayload, planOutbox, rebased, type OutboxMutationInput, type OutboxChanges, type RevisionConfirmation } from "./outboxMutations.ts";
+import { readMeta } from "./replicaRows.ts";
 import { idList, type SqlSession } from "./sqlDatabase.ts";
-
-/** A local change for the cloud; the outbox adds identity, account and retry bookkeeping. */
-export interface OutboxMutationInput {
-  type: string;
-  table?: string | null;
-  entityId?: string | null;
-  baseRevision?: number | null;
-  payload?: object;
-  /** Only for mutations whose id the cloud recognizes again, such as an answer. */
-  id?: string;
-  createdAt?: string;
-}
-
-type ReviewPayload = { event: ReviewEvent; card: { id: string; study: CardStudyState; updatedAt: string }; variant: { id: string } | null };
-
-/** An answer, or its take-back, as the study session decided it. */
-export interface StudyAnswer {
-  event: ReviewEvent;
-  deckId: string;
-  /** The card after the change; only its study state is taken over. */
-  card: Card;
-  /** The shown variant after the change; only its performance is taken over. */
-  variant: CardVariant | null;
-  takenBack: boolean;
-  at: string;
-}
-
-/** Built once for memory and database, so both hold the same mutation. */
-export const answerMutation = ({ event, card, variant, takenBack, at }: StudyAnswer): OutboxMutationInput => ({
-  id: takenBack ? `review_undo_${event.id}` : `review_${event.id}`,
-  type: takenBack ? "review-undo" : "review-atomic",
-  table: "review_events",
-  entityId: event.id,
-  payload: {
-    event,
-    card: { id: card.id, study: card.study, updatedAt: card.updatedAt },
-    variant: variant ? { id: variant.id, performance: variant.performance, updatedAt: variant.updatedAt } : null,
-  },
-  createdAt: at,
-});
-
-/** An answer and its take-back both carry the event, the card and the variant they change. */
-export const reviewPayload = (mutation: Pick<SyncOutboxMutation, "type" | "payload">) => (
-  mutation.type === "review-atomic" || mutation.type === "review-undo" ? mutation.payload as ReviewPayload : null
-);
-
-export const outboxTarget = (mutation: Pick<OutboxMutationInput, "type" | "table" | "entityId">) => (
-  mutation.type === "profile-patch" ? "profile" : `${mutation.type}:${mutation.table ?? null}:${mutation.entityId ?? null}`
-);
-
-const mutationId = () => `mutation_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-
-/** Fixes id and time of a change, so that applying it in memory and in the database yields the same mutation. */
-export const identified = (inputs: readonly OutboxMutationInput[]) => inputs.map((input) => ({
-  ...input, id: input.id ?? mutationId(), createdAt: input.createdAt ?? new Date().toISOString(),
-}));
-
-/**
- * The mutations to store for new changes and the pending ones they replace: one per target. A change replacing a pending
- * change of its entity builds on the same cloud revision, as the cloud has seen neither; a replaced insert so stays an
- * insert.
- */
-export function planOutbox(userId: string, inputs: ReadonlyArray<ReturnType<typeof identified>[number]>, pending: (target: string) => SyncOutboxMutation | undefined) {
-  const planned = new Map<string, SyncOutboxMutation>();
-  const removed = new Set<string>();
-  for (const input of inputs) {
-    const target = outboxTarget(input);
-    const replaced = planned.get(target) ?? pending(target);
-    if (replaced && !planned.delete(target)) removed.add(replaced.id);
-    planned.set(target, {
-      id: input.id,
-      userId,
-      deviceId: null,
-      type: input.type,
-      table: input.table ?? null,
-      entityId: input.entityId ?? null,
-      baseRevision: replaced?.type === "entity-mutation" ? replaced.baseRevision : input.baseRevision ?? null,
-      payload: input.payload ?? {},
-      createdAt: input.createdAt,
-      flushedAt: null,
-      retryCount: 0,
-      lastError: null,
-    });
-  }
-  return { removed: [...removed], put: [...planned.values()] };
-}
-
-/** Outbox rows a write stored (with their order) and removed; the main thread's copy follows them. */
-export interface OutboxChanges {
-  put: Array<[seq: number, mutation: SyncOutboxMutation]>;
-  removed: string[];
-}
 
 export async function readOutbox(session: SqlSession): Promise<OutboxChanges["put"]> {
   return (await session.all("SELECT seq, body FROM outbox ORDER BY seq")).map(([seq, body]) => [seq as number, JSON.parse(body as string) as SyncOutboxMutation]);
@@ -104,13 +15,61 @@ export async function removeMutations(session: SqlSession, ids: readonly string[
   changes.removed.push(...ids);
 }
 
-export async function stageMutations(session: SqlSession, userId: string, inputs: readonly OutboxMutationInput[], changes: OutboxChanges) {
-  if (!inputs.length) return;
-  const withIds = identified(inputs);
+/** The waiting removals of cards whose content no longer asks for them; the cloud carries them out with that content. */
+export async function promptRemovals(session: SqlSession): Promise<Array<{ mutation: SyncOutboxMutation; noteId: string; promptKey: string }>> {
+  const rows = await session.all("SELECT body FROM outbox WHERE target >= 'entity-mutation:cards:' AND target < 'entity-mutation:cards;' AND json_extract(body, '$.payload.promptGone') IS NOT NULL");
+  return rows.map(([body]) => {
+    const mutation = JSON.parse(body as string) as SyncOutboxMutation;
+    return { mutation, ...entityPayload(mutation).promptGone! };
+  });
+}
+
+/**
+ * A removal reaches as far as this device knew the account: until the catalog is complete, as far as the bootstrap, and
+ * not beyond a change it passed over.
+ */
+async function withSeenCatalog(session: SqlSession, inputs: readonly OutboxMutationInput[]) {
+  const isRemoval = ({ payload }: OutboxMutationInput) => {
+    const { tombstone, promptGone } = entityPayload({ payload: payload ?? {} });
+    return tombstone && !promptGone;
+  };
+  if (!inputs.some(isRemoval)) return inputs;
+  const { catalogCompleteness, catalogCursor, catalogServerCursor, passedOver } = (await readMeta<ReplicaStatus>(session, "replicaStatus"))!;
+  const seen = Math.min(catalogCompleteness === "complete" ? catalogCursor : Math.max(catalogCursor, catalogServerCursor), passedOver?.since ?? Infinity);
+  return inputs.map((input) => isRemoval(input) ? { ...input, payload: { ...input.payload, seen } } : input);
+}
+
+/**
+ * What a removed entity had not sent yet. Its removal takes that along and leaves the outbox, but an undo still has to
+ * send it. In memory, because the undo is as well.
+ */
+const unsentAtRemoval = new Map<string, Record<string, unknown>>();
+
+function withUnsentAtRemoval(inputs: readonly OutboxMutationInput[]) {
+  return inputs.map((input) => {
+    const unsent = input.baseRevision === 0 && unsentAtRemoval.get(outboxTarget(input));
+    return unsent ? { ...input, payload: { ...input.payload, base: { ...entityPayload({ payload: input.payload! }).base, ...unsent } } } : input;
+  });
+}
+
+function rememberUnsentAtRemoval(mutations: readonly SyncOutboxMutation[]) {
+  for (const mutation of mutations) {
+    const { tombstone, base } = entityPayload(mutation);
+    if (!tombstone) continue;
+    if (base && Object.keys(base).length) unsentAtRemoval.set(outboxTarget(mutation), base);
+    else unsentAtRemoval.delete(outboxTarget(mutation));
+  }
+}
+
+/** Returns the ids of the stored mutations. */
+export async function stageMutations(session: SqlSession, userId: string, inputs: readonly OutboxMutationInput[], changes: OutboxChanges): Promise<string[]> {
+  if (!inputs.length) return [];
+  const withIds = identified(withUnsentAtRemoval(await withSeenCatalog(session, inputs)));
   const targets = idList(withIds.map(outboxTarget));
   const pending = new Map((await session.all("SELECT target, body FROM outbox WHERE target IN (SELECT value FROM json_each(?))", [targets]))
     .map(([target, body]) => [target as string, JSON.parse(body as string) as SyncOutboxMutation]));
   const { removed, put } = planOutbox(userId, withIds, (target) => pending.get(target));
+  rememberUnsentAtRemoval(put);
   await removeMutations(session, removed, changes);
   const [[last]] = await session.all("SELECT coalesce(max(seq), 0) FROM outbox");
   const rows = put.map((mutation, index) => [(last as number) + index + 1, mutation] as [number, SyncOutboxMutation]);
@@ -119,9 +78,10 @@ export async function stageMutations(session: SqlSession, userId: string, inputs
     return [seq, mutation.id, outboxTarget(mutation), review?.card.id ?? null, review?.variant?.id ?? null, JSON.stringify(mutation)];
   }));
   changes.put.push(...rows);
+  return put.map((mutation) => mutation.id);
 }
 
-async function updateMutations(session: SqlSession, rows: ReadonlyArray<[number, SyncOutboxMutation]>, changes: OutboxChanges) {
+export async function updateMutations(session: SqlSession, rows: ReadonlyArray<[number, SyncOutboxMutation]>, changes: OutboxChanges) {
   if (!rows.length) return;
   await session.run("UPDATE outbox SET body = ? WHERE seq = ?", rows.map(([seq, mutation]) => [JSON.stringify(mutation), seq]));
   changes.put.push(...rows);
@@ -135,26 +95,51 @@ export async function markMutationsFailed(session: SqlSession, ids: readonly str
   }), changes);
 }
 
-export interface RevisionConfirmation { id: string; table: string | null; entityId: string | null; baseRevision: number | null; revision: number }
-
-/**
- * A change made while its predecessor was being sent replaced it and kept its base revision; once the cloud confirms the
- * predecessor's revision, the change builds on that one.
- */
-export const rebased = (successor: SyncOutboxMutation | undefined, confirmed: RevisionConfirmation) => (
-  !successor || successor.id === confirmed.id || successor.baseRevision !== confirmed.baseRevision ? null : { ...successor, baseRevision: confirmed.revision }
-);
-
-export async function confirmMutationRevisions(session: SqlSession, confirmations: readonly RevisionConfirmation[], changes: OutboxChanges) {
+/** `sent` holds the values the cloud took over; what the change since then differs in is now its base. */
+export async function confirmMutationRevisions(session: SqlSession, confirmations: readonly RevisionConfirmation[], sent: ReadonlyMap<string, unknown>, changes: OutboxChanges) {
   const byTarget = new Map(confirmations.map((confirmed) => [outboxTarget({ type: "entity-mutation", table: confirmed.table, entityId: confirmed.entityId }), confirmed]));
   const rows = await session.all("SELECT seq, target, body FROM outbox WHERE target IN (SELECT value FROM json_each(?))", [idList(byTarget.keys())]);
-  await updateMutations(session, rows.flatMap(([seq, target, body]) => {
-    const next = rebased(JSON.parse(body as string) as SyncOutboxMutation, byTarget.get(target as string)!);
-    return next ? [[seq as number, next] as [number, SyncOutboxMutation]] : [];
+  const successors = rows.flatMap(([seq, target, body]) => {
+    const confirmed = byTarget.get(target as string)!;
+    const next = rebased(JSON.parse(body as string) as SyncOutboxMutation, confirmed);
+    return next ? [{ seq: seq as number, next, confirmedValue: sent.get(confirmed.id) }] : [];
+  });
+  const values = await readEntities(session, successors.map(({ next }) => next));
+  await updateMutations(session, successors.map(({ seq, next, confirmedValue }) => {
+    const value = values.get(next.id);
+    if (!confirmedValue || !value || !isMergeTable(next.table)) return [seq, next];
+    return [seq, { ...next, payload: { ...entityPayload(next), base: changedFields(next.table, confirmedValue as never, value as never) } }];
   }), changes);
 }
 
-type EntityTable = "decks" | "notes" | "cards" | "card_variants" | "note_type_sources";
+export const ENTITY_TABLES = { decks: "decks", notes: "notes", cards: "cards", card_variants: "variants" } as const;
+const isMergeTable = (table: string | null): table is keyof typeof ENTITY_TABLES => Object.hasOwn(ENTITY_TABLES, table ?? "");
+const BODY_TABLES: Record<string, [table: string, key: string]> = {
+  ...Object.fromEntries(Object.entries(ENTITY_TABLES).map(([name, table]) => [name, [table, "id"]])),
+  review_events: ["review_events", "id"],
+  note_type_sources: ["note_type_sources", "id"],
+  note_sources: ["note_sources", "note_id"],
+};
+
+/** The bodies a sync sends for these changes; a removal or a vanished entity has none. */
+export async function readEntities(session: SqlSession, mutations: ReadonlyArray<Pick<SyncOutboxMutation, "id" | "table" | "entityId">>) {
+  const entities = new Map<string, unknown>();
+  const byTable = new Map<string, typeof mutations[number][]>();
+  for (const mutation of mutations) {
+    if (!BODY_TABLES[mutation.table ?? ""]) continue;
+    const group = byTable.get(mutation.table!);
+    if (group) group.push(mutation);
+    else byTable.set(mutation.table!, [mutation]);
+  }
+  for (const [name, wanted] of byTable) {
+    const [table, key] = BODY_TABLES[name];
+    const bodies = new Map((await session.all(`SELECT ${key}, body FROM ${table} WHERE body IS NOT NULL AND ${key} IN (SELECT value FROM json_each(?))`, [idList(wanted.map((mutation) => mutation.entityId!))])).map(([id, body]) => [id as string, body as string]));
+    for (const mutation of wanted) if (bodies.has(mutation.entityId!)) entities.set(mutation.id, JSON.parse(bodies.get(mutation.entityId!)!));
+  }
+  return entities;
+}
+
+type EntityTable = keyof typeof ENTITY_TABLES | "note_type_sources";
 
 /** The pending change of each of these entities: its own, else the latest answer or take-back that changes it. */
 export async function pendingMutations(session: SqlSession, table: EntityTable, ids: Iterable<string>): Promise<Map<string, SyncOutboxMutation>> {

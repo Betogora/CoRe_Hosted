@@ -1,20 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState, setCardSuspended } from "./coreModel.ts";
-import type { Card, Note } from "./coreTypes.ts";
+import type { Card } from "./coreTypes.ts";
 import { catalogEntryFromCard, promptOrdinal } from "./workspaceReplica.ts";
 import {
-  type CardTableSort,
   createCardSearchContext,
-  createCardTableModel,
+  createCardTableRow,
   createDeckLibraryModel,
   reuseEqualRows,
   sortDeckTreeRows,
   createStudyHeatmapModel,
 } from "./libraryModel.ts";
 import { createStudyHeatmapModelFromCounts, createStudyHeatmapWindow } from "./studyHeatmapModel.ts";
-
-const notesById = new Map<string, Note>();
 
 function libraryCard(id: string, {
   front = id,
@@ -23,8 +20,7 @@ function libraryCard(id: string, {
   study,
   createdAt,
 }: { front?: string; back?: string; tags?: string[]; study?: Record<string, unknown>; createdAt?: string } = {}): Card {
-  const { note, cards } = createBasicNote("deck", front, back, { tags, createdAt });
-  notesById.set(note.id, note);
+  const { cards } = createBasicNote("deck", front, back, { tags, createdAt });
   return { ...cards[0], id, ...(study ? { study: cardStudyFromReviewState(createReviewState(study)) } : {}) };
 }
 
@@ -82,17 +78,14 @@ test("library model hides reviewable-card filtering", () => {
   assert.equal(row.coreMode, "on");
   assert.equal(row.summary.totalCards, 1);
   assert.equal(row.summary.activeVariants, 1);
-
-  const table = createCardTableModel([deck], { now: "2026-07-01T08:00:00.000Z", notesById });
-  assert.deepEqual(table.groups[0].cardRows.map((row) => row.id), ["card_active"]);
-  assert.equal(table.groups[0].cardRows[0].frontPreview, "Welche Funktion hat Myelin?");
 });
 
-test("card table shows a placeholder preview for cards without a loaded note", () => {
-  const deck = createDeckWithInactiveCards();
-  const table = createCardTableModel([deck], { now: "2026-07-01T08:00:00.000Z" });
-  assert.equal(table.groups[0].cardRows[0].frontPreview, "Leere Karte");
-  assert.equal(table.groups[0].cardRows[0].entry.hasActiveVariants, true);
+test("a card row names its next study day by learning day and stands in for a card without a loaded note", () => {
+  const card = libraryCard("card", { study: { state: "review", dueAt: "2026-07-11T00:30:00.000Z", reps: 1, lastReviewedAt: "2026-07-01T08:00:00.000Z" } });
+  const row = createCardTableRow(catalogEntryFromCard(card, null), { timeZone: "Europe/Berlin", dayStartHour: 3 });
+  assert.equal(row.frontPreview, "Leere Karte");
+  assert.equal(row.nextStudyLabel, "10.07.2026");
+  assert.equal(createCardTableRow(catalogEntryFromCard(libraryCard("new"), null)).nextStudyLabel, "Neu");
 });
 
 test("library model projects deck hierarchies with aggregate parent summaries", () => {
@@ -280,7 +273,6 @@ test("deck counters exclude blocked cards while the card table keeps suspended o
   });
   const library = createDeckLibraryModel([deck], { now: "2026-07-01T08:00:00.000Z" });
   const row = library.rows[0];
-  const table = createCardTableModel([deck], { now: "2026-07-01T08:00:00.000Z" });
 
   assert.deepEqual(
     {
@@ -291,18 +283,6 @@ test("deck counters exclude blocked cards while the card table keeps suspended o
     },
     { newCards: 0, inProgressCards: 1, dueCards: 1, totalCards: 6 },
   );
-  assert.deepEqual(new Set(table.groups[0].cardRows.map((cardRow) => cardRow.id)), new Set([
-    "active_due",
-    "active_due_at_now",
-    "active_learned",
-    "active_learning",
-    "active_new",
-    "active_relearning",
-    "suspended_due",
-    "suspended_learning",
-  ]));
-  assert.equal(table.groups[0].cardRows.find((cardRow) => cardRow.id === "suspended_due")?.nextStudyLabel, "01.07.2026");
-  assert.equal(table.groups[0].cardRows.find((cardRow) => cardRow.id === "suspended_due")?.entry.reviewable, false);
 });
 
 test("library model sorts every deck level alphabetically like Anki", () => {
@@ -325,43 +305,6 @@ test("library model sorts every deck level alphabetically like Anki", () => {
   ]);
 });
 
-test("card table preserves hierarchy and card order while including empty decks", () => {
-  const cards = [
-    libraryCard("card-first", { front: "<b>Erste</b> Frage", back: "Erste Antwort", tags: ["alpha"] }),
-    libraryCard("card-second", { front: "Zweite Frage", back: "Gesuchte Rückseite", tags: ["beta"] }),
-  ];
-  const { parent, child } = createDeckHierarchy(cards);
-  const model = createCardTableModel([parent, child], { notesById });
-
-  assert.deepEqual(model.groups.map((group) => group.id), [parent.id, child.id]);
-  assert.equal(model.groups[0].cardRows.length, 0);
-  assert.deepEqual(model.groups[1].cardRows.map((row) => row.id), ["card-first", "card-second"]);
-  assert.equal(model.groups[1].cardRows[0].frontPreview, "Erste Frage");
-
-  const cardSearch = createCardTableModel([parent, child], { query: "gesuchte rückseite", notesById });
-  assert.deepEqual(cardSearch.groups.map((group) => group.id), [child.id]);
-  assert.deepEqual(cardSearch.groups[0].cardRows.map((row) => row.id), ["card-second"]);
-
-  const tagSearch = createCardTableModel([parent, child], { query: "beta", notesById });
-  assert.deepEqual(tagSearch.groups[0].cardRows.map((row) => row.id), ["card-second"]);
-
-  const deckSearch = createCardTableModel([parent, child], { query: "medizin / anatomie", notesById });
-  assert.deepEqual(deckSearch.groups[0].cardRows.map((row) => row.id), ["card-first", "card-second"]);
-});
-
-test("deck and card searches use the complete logical hierarchy path", () => {
-  const hierarchyPath = Array.from({ length: 12 }, (_, index) => `Ebene ${index + 1}`);
-  const deck = createCoreDeck({
-    id: "deep-deck",
-    name: hierarchyPath.at(-1)!,
-    source: "anki-apkg",
-    hierarchyPath,
-    cards: [libraryCard("source-card", { front: "Frage", back: "Antwort" })],
-  });
-
-  assert.deepEqual(createCardTableModel([deck], { query: "ebene 10 / ebene 11 / ebene 12", notesById }).groups.map((group) => group.id), [deck.id]);
-});
-
 test("library model projects a large deep hierarchy iteratively with logical depths and aggregates", () => {
   const deepDecks = Array.from({ length: 2_000 }, (_, index) => createCoreDeck({
     id: `deep-${index + 1}`,
@@ -378,54 +321,6 @@ test("library model projects a large deep hierarchy iteratively with logical dep
   assert.equal(rows[0].descendantCount, deepDecks.length - 1);
   assert.equal(rows[1].descendantCount, deepDecks.length - 2);
   assert.equal(rows.at(-1)?.descendantCount, 0);
-});
-
-test("card table sorts all columns and projects next-study labels and variant status", () => {
-  const newCard = libraryCard("card-new", { front: "Äpfel", back: "Neu" });
-  const later = libraryCard("card-later", {
-    front: "Zebra",
-    back: "Später",
-    study: { state: "review", dueAt: "2026-09-20T08:00:00.000Z", reps: 2, lastReviewedAt: "2026-08-01T08:00:00.000Z" },
-  });
-  const earlier = addCardVariant(libraryCard("card-earlier", {
-    front: "Berlin",
-    back: "Früher",
-    study: { state: "review", dueAt: "2026-08-10T08:00:00.000Z", reps: 2, lastReviewedAt: "2026-08-01T08:00:00.000Z" },
-  }), { id: "variant-earlier", front: "Welche Stadt ist Berlin?", back: "Eine Hauptstadt." });
-  const deck = createCoreDeck({ id: "deck-sort", name: "Sortierung", source: "manual", cards: [later, newCard, earlier] });
-
-  const defaultRows = createCardTableModel([deck], { notesById }).groups[0].cardRows;
-  assert.deepEqual(defaultRows.map((row) => row.id), ["card-new", "card-earlier", "card-later"]);
-  assert.deepEqual(defaultRows.map((row) => row.nextStudyLabel), ["Neu", "10.08.2026", "20.09.2026"]);
-  assert.deepEqual(defaultRows.map((row) => row.entry.hasActiveVariants), [false, true, false]);
-
-  for (const [cardSort, expected] of [
-    [{ field: "sortField", direction: "desc" }, ["card-later", "card-earlier", "card-new"]],
-    [{ field: "nextStudyDate", direction: "asc" }, ["card-earlier", "card-later", "card-new"]],
-    [{ field: "nextStudyDate", direction: "desc" }, ["card-new", "card-later", "card-earlier"]],
-    [{ field: "variants", direction: "asc" }, ["card-later", "card-new", "card-earlier"]],
-    [{ field: "variants", direction: "desc" }, ["card-earlier", "card-later", "card-new"]],
-  ] satisfies Array<[CardTableSort, string[]]>) {
-    assert.deepEqual(createCardTableModel([deck], { cardSort, notesById }).groups[0].cardRows.map((row) => row.id), expected);
-  }
-});
-
-test("card table lists every card of a deck and the flat hits of a search in one order", () => {
-  const cards = Array.from({ length: 101 }, (_, index) => libraryCard("large-card-" + index, {
-    front: "Frage " + index,
-    back: "Antwort " + index,
-  }));
-  const deck = createCoreDeck({ id: "large-deck", name: "Groß", source: "manual", cards });
-  const model = createCardTableModel([deck], { notesById });
-
-  assert.equal(model.cardCount, 101);
-  assert.equal(model.groups[0].cardRows.length, 101);
-  assert.equal(model.groups[0].rowsByIndex.get(100)?.id, model.groups[0].cardRows[100].id);
-
-  const lateMatch = createCardTableModel([deck], { query: "Frage 100", notesById });
-  assert.equal(lateMatch.cardCount, 1);
-  assert.deepEqual(lateMatch.groups[0].cardRows.map((row) => row.id), ["large-card-100"]);
-  assert.deepEqual(lateMatch.hits.cardRows.map((row) => row.id), ["large-card-100"]);
 });
 
 test("study heatmap counts only rated reviews by profile day and derives the current streak", () => {
@@ -645,12 +540,10 @@ test("library metrics, card dates and heatmap share the configured learning day"
 
   const library = createDeckLibraryModel([deck], options);
   const heatmap = createStudyHeatmapModel([deck], options);
-  const table = createCardTableModel([deck], options);
 
   assert.equal(library.rows[0].directInventory.dueCards, 1);
   assert.equal(heatmap.todayKey, "2026-07-10");
   assert.equal(heatmap.countsByDay.get("2026-07-10"), 1);
-  assert.equal(table.groups[0].cardRows[0].nextStudyLabel, "10.07.2026");
 });
 
 test("deck: und note: lösen sich über Pfad und Namen auf; der Katalog kennt Notiztyp und veraltete Varianten", () => {
@@ -663,12 +556,12 @@ test("deck: und note: lösen sich über Pfad und Namen auf; der Katalog kennt No
   assert.deepEqual(context.deckMatches?.anatomie, [], "nur der volle Pfad");
   assert.deepEqual(context.noteTypeMatches, { "basic_*": ["nt-1"] });
 
-  const card = addCardVariant(libraryCard("card_outdated"), { id: "variant_old", front: "Alt", back: "Alt" });
+  const { note, cards } = createBasicNote("deck", "Vorne", "Hinten");
+  const card = addCardVariant(cards[0], { id: "variant_old", front: "Alt", back: "Alt" });
   const outdated = { ...card, variants: card.variants.map((variant) => ({ ...variant, meta: { ...variant.meta, outdated: true } })) };
-  const entry = catalogEntryFromCard(outdated, { ...notesById.get(card.noteId)!, noteTypeSourceId: "nt-1" });
+  const entry = catalogEntryFromCard(outdated, { ...note, noteTypeSourceId: "nt-1" });
   assert.deepEqual([entry.noteTypeId, entry.hasOutdatedVariants], ["nt-1", true]);
-  assert.equal(catalogEntryFromCard(card, notesById.get(card.noteId)!).hasOutdatedVariants, false);
-  const note = notesById.get(card.noteId)!;
+  assert.equal(catalogEntryFromCard(card, note).hasOutdatedVariants, false);
   const refusal = { failures: 1, promptVersion: "v5", contentRevision: note.contentRevision, updatedAt: "2026-11-21T10:00:00.000Z" };
   assert.equal(catalogEntryFromCard({ ...card, variantRefusal: { ...refusal, state: "failing" } }, note).variantRefused, true);
   assert.equal(catalogEntryFromCard({ ...card, variantRefusal: { ...refusal, state: "failing" } }, { ...note, contentRevision: note.contentRevision + 1 }).variantRefused, false, "ein geänderter Inhalt hebt die Sperre auf");

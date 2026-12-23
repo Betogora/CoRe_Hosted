@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { CORE_API_HEADERS } from "#data/coreApi.ts";
 import { fileURLToPath } from "node:url";
 import type { Deck } from "#core/coreTypes.ts";
 import { readActiveAccountState, resetToFreshLocalState } from "./support/appState.ts";
@@ -24,6 +25,7 @@ function fieldHtml(card: any, fieldName: string): string | undefined {
 async function waitForCloudCard(cardId: string, predicate: (card: { content: any; variants: any[]; reps: number }) => boolean) {
   const environment = loadE2EEnvironment();
   const client = createClient(environment.supabaseUrl, environment.publishableKey, {
+    global: { headers: CORE_API_HEADERS },
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
   const { data, error } = await client.auth.signInWithPassword({ email: environment.email, password: environment.password });

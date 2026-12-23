@@ -5,6 +5,7 @@ import type { AuthPhase } from "#data/accountSession.ts";
 import { markCloudBootstrapReady, markCloudSyncReady, markWorkspaceLocalReady } from "#data/appPerformance.ts";
 import { bootAuthenticatedWorkspace, startAuthenticatedWorkspaceSessionLifecycle, type AuthenticatedWorkspaceBootResult } from "#data/authenticatedWorkspaceBoot.ts";
 import { formatCloudAuthError, signOutCloudAccount } from "#data/cloudAuth.ts";
+import { OUTDATED_APP_CODE } from "#data/coreApi.ts";
 import type { Profile, SyncStatus } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { bindFieldTimingsAccount } from "./fieldTimings.ts";
@@ -40,7 +41,7 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
   const [workspaceRepository, setWorkspaceRepository] = React.useState<WorkspaceRepository | null>(null);
   const [syncEngine, setSyncEngine] = React.useState<AccountSyncEngine | null>(null);
   const [accountBaselineState, setAccountBaselineState] = React.useState<AccountBaselineState>("uninitialized");
-  const [baselineLoadFailed, setBaselineLoadFailed] = React.useState(false);
+  const [baselineLoadError, setBaselineLoadError] = React.useState<string | null>(null);
 
   const stopCloudBootstrapRetry = () => {
     stopCloudBootstrapRetryRef.current?.();
@@ -52,7 +53,7 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
     const runId = bootRunRef.current + 1;
     bootRunRef.current = runId;
     setAuthPhase("loading-cloud");
-    setBaselineLoadFailed(false);
+    setBaselineLoadError(null);
     stopCloudBootstrapRetry();
 
     const started = await bootAuthenticatedWorkspace(supabase, user, openReplicaRepository);
@@ -75,14 +76,17 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
     markWorkspaceLocalReady();
     setAuthPhase(started.baselineState !== "uninitialized" ? "ready" : "loading-cloud");
 
-    void started.bootstrapFirstAttempt.catch(() => {
-      if (bootRunRef.current === runId) setBaselineLoadFailed(true);
+    void started.bootstrapFirstAttempt.catch((error) => {
+      if (bootRunRef.current !== runId) return;
+      const outdated = error?.code === OUTDATED_APP_CODE;
+      setBaselineLoadError(outdated ? error.message : "Daten konnten auf diesem Gerät noch nicht geladen werden.");
+      if (outdated) eventsRef.current.syncStatus(createSyncErrorStatus(error.message));
     });
 
     void started.cloudBootstrap.then((bootstrap) => {
       if (bootRunRef.current !== runId) return;
       setAccountBaselineState(started.repository.getReplicaStatus().accountBaselineState);
-      setBaselineLoadFailed(false);
+      setBaselineLoadError(null);
       eventsRef.current.cloudState(
         started.repository.getShellState(),
         bootstrap.conflictCount > 0 ? createSyncConflictStatus(bootstrap.conflictCount) : createSyncSavingStatus(),
@@ -153,10 +157,10 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
     syncEngine,
     syncEngineRef,
     accountBaselineState,
-    baselineLoadFailed,
+    baselineLoadError,
     bootRunRef,
     retryCloudBootstrap() {
-      setBaselineLoadFailed(false);
+      setBaselineLoadError(null);
       retryCloudBootstrapRef.current?.();
     },
   };

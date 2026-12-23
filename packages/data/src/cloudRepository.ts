@@ -1,5 +1,4 @@
 import { createCloudProfile } from "./cloudAuth.ts";
-import { parseCardSearchQuery } from "#core/cardSearchQuery.ts";
 import type { CardVariant, Deck, Note, ReviewEvent } from "#core/coreTypes.ts";
 import {
   cardFromRow,
@@ -13,7 +12,6 @@ import {
   validateAccountTagRows,
   validateAccountStatistics,
   validateAccountStudyOverview,
-  validateCardCatalogRows,
   validateCardStudyStateRows,
   validateDeckStudySummary,
   validateDueForecast,
@@ -29,8 +27,6 @@ import type {
   AccountStudyOverview,
   CardCatalogEntry,
   CardStudySnapshot,
-  CatalogPage,
-  CatalogPageRequest,
   DeckStudySummary,
   NoteIndexEntry,
   OfflineCardManifestEntry,
@@ -44,16 +40,7 @@ import {
 } from "./cloudQueries.ts";
 export type { CloudClient } from "./cloudQueries.ts";
 export { deckToCloudRow, reviewEventToCloudRow, createCloudStateRows } from "./cloudRows.ts";
-export { markConflict, listAccountSyncConflicts } from "./cloudConflicts.ts";
-export {
-  deleteAccountDeckTree,
-  registerAccountSyncDevice,
-  applyEntityWrites,
-  recordAtomicReviews, undoAtomicReview,
-  patchAccountCloudProfile,
-  resolveAccountSyncConflict,
-} from "./cloudRevisionedWrites.ts";
-export type { CloudEntityPage, EntityWrite, EntityWriteResult, AtomicReviewPayload } from "./cloudRevisionedWrites.ts";
+export { applyEntityWrites, patchAccountCloudProfile, recordAtomicReviews, registerAccountSyncDevice, undoAtomicReview } from "./cloudRevisionedWrites.ts";
 export { ImportGraphVerificationError, verifyAccountImportGraph } from "./cloudImportVerification.ts";
 
 interface AccountBootstrapPage {
@@ -114,8 +101,7 @@ const CATALOG_TABLES = ["decks", "note_type_sources", "notes", "cards", "deck_st
 type CatalogCloudTable = typeof CATALOG_TABLES[number];
 
 export interface CloudCatalogPage {
-  /** `card_catalog`: complete entries of a cloud list page, with the preview as their only text. */
-  table: CatalogCloudTable | "card_catalog";
+  table: CatalogCloudTable;
   entities: Deck[] | CardCatalogEntry[] | DeckStudySummary[] | ReplicatedNoteTypeSource[] | NoteIndexEntry[];
   cursor: number;
 }
@@ -144,9 +130,9 @@ export async function streamAccountCatalogChanges(
   const pull = async (from: number) => {
     const { data, error } = await client.rpc("pull_account_catalog_delta", {
       p_cursor: from,
-      // The server's largest page; each page costs a round trip and a local transaction.
-      p_limit: 1_000,
-      p_max_bytes: 2 * 1024 * 1024,
+      // The server's largest page, as each one costs a round trip.
+      p_limit: 5_000,
+      p_max_bytes: 4 * 1024 * 1024,
     });
     if (error) throw error;
     return validateCatalogDeltaResponse(data);
@@ -173,59 +159,16 @@ export async function streamAccountCatalogChanges(
   }
 }
 
-function parseCatalogPage(data: unknown, knownTotalCount?: number): CatalogPage {
-  const candidate = requireJsonRecord(data, "Kartenkatalog-Seite ist ungültig.");
-  const totalCount = candidate.totalCount == null ? knownTotalCount : Number(candidate.totalCount);
-  if (!Array.isArray(candidate.items) || !Number.isSafeInteger(totalCount) || totalCount! < 0 || typeof candidate.hasMore !== "boolean") {
-    throw new Error("Kartenkatalog-Seite ist unvollständig.");
-  }
-  const nextCursor = candidate.nextCursor == null ? null : requireJsonRecord(candidate.nextCursor, "Kartenkatalog-Cursor ist ungültig.");
-  if (nextCursor && (typeof nextCursor.sortValue !== "string" || typeof nextCursor.id !== "string")) throw new Error("Kartenkatalog-Cursor ist ungültig.");
-  return {
-    items: validateCardCatalogRows(candidate.items),
-    totalCount: totalCount!,
-    hasMore: candidate.hasMore,
-    nextCursor: nextCursor as CatalogPage["nextCursor"],
-  };
-}
-
-export async function listAccountCardCatalog(client: CloudClient, request: CatalogPageRequest): Promise<CatalogPage> {
-  const search = parseCardSearchQuery(request.query, request.searchContext);
-  const scope = request.deckId === null ? [{ kind: "deck", ids: [...(request.deckIds ?? [])], negated: false }] : [];
-  const call = client.rpc("list_account_card_catalog", {
-    p_deck_id: request.deckId,
-    p_query: search.text,
-    p_terms: [...search.terms, ...scope],
-    p_sort_field: request.sort?.field ?? "sortField",
-    p_sort_direction: request.sort?.direction ?? "asc",
-    p_cursor: request.cursor ?? null,
-    p_limit: Math.min(50, Math.max(1, Math.floor(request.limit ?? 50))),
-    p_include_total: request.knownTotalCount == null,
-    p_offset: request.cursor ? 0 : Math.max(0, Math.floor(request.offset ?? 0)),
-  });
-  const { data, error } = await (request.signal ? call.abortSignal(request.signal) : call);
+/** The cards of these decks that come next in a session, with their contents, for a device whose catalog still loads. */
+export async function listStudyCatalog(client: CloudClient, deckIds: string[], cursor: number): Promise<CloudCatalogPage[]> {
+  const { data, error } = await client.rpc("list_study_catalog", { p_deck_ids: deckIds });
   if (error) throw error;
-  return parseCatalogPage(data, request.knownTotalCount);
-}
-
-/** Decks without hits are absent from the result. */
-export async function searchAccountCardCatalog(
-  client: CloudClient,
-  request: { deckIds: string[]; query: string; searchContext?: CatalogPageRequest["searchContext"]; sort?: CatalogPageRequest["sort"]; limit?: number },
-): Promise<Map<string, CatalogPage>> {
-  const search = parseCardSearchQuery(request.query, request.searchContext);
-  const { data, error } = await client.rpc("search_account_card_catalog", {
-    p_deck_ids: request.deckIds,
-    p_query: search.text,
-    p_terms: search.terms,
-    p_sort_field: request.sort?.field ?? "sortField",
-    p_sort_direction: request.sort?.direction ?? "asc",
-    p_limit: Math.min(50, Math.max(1, Math.floor(request.limit ?? 50))),
-  });
-  if (error) throw error;
-  const groups = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>).groups : null;
-  if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Kartensuche lieferte eine ungültige Antwort.");
-  return new Map(Object.entries(groups).map(([deckId, page]) => [deckId, parseCatalogPage(page)]));
+  const candidate = requireJsonRecord(data, "Lernkarten-Antwort ist ungültig.");
+  return Promise.all((["notes", "cards"] as const).map(async (table) => {
+    const rows = (candidate[table] as unknown[] | undefined ?? []).map((row) => requireJsonRecord(row, "Lernkarten-Antwort ist unvollständig."));
+    const columns = Object.keys(rows[0] ?? {});
+    return { table, entities: await validateCatalogDeltaRows(table, { columns, values: rows.map((row) => columns.map((column) => row[column])) }), cursor };
+  }));
 }
 
 const CARD_STUDY_STATE_PAGE_SIZE = 2000;

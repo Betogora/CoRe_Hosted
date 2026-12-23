@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { CORE_API_HEADERS } from "#data/coreApi.ts";
 import { readActiveAccountState as readAppState, resetToFreshLocalState, shareFreshLocalState } from "./support/appState.ts";
 import { collectBrowserErrors } from "./support/browserErrors.ts";
 import { chooseCoreSelectOption } from "./support/coreSelect.ts";
@@ -655,6 +656,7 @@ test("[Vertrag: Review über Offline, Reconnect und Reload] @golden-e2e @beta-co
   await resetToFreshLocalState(page);
   const environment = loadE2EEnvironment();
   const client = createClient(environment.supabaseUrl, environment.publishableKey, {
+    global: { headers: CORE_API_HEADERS },
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
   const login = await client.auth.signInWithPassword({ email: environment.email, password: environment.password });
@@ -822,38 +824,34 @@ test("deck settings save appearance, learning, scheduler and CoRe values togethe
   expect(runtimeErrors).toEqual([]);
 });
 
-test("@beta-core @hosted-core settings resolve and persist an account-bound sync conflict", async ({ page }: any) => {
+test("@beta-core @hosted-core settings resolve a text that two devices changed", async ({ page }: any) => {
   await resetToFreshLocalState(page);
   const environment = loadE2EEnvironment();
   const client = createClient(environment.supabaseUrl, environment.publishableKey, {
+    global: { headers: CORE_API_HEADERS },
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
-  const conflictId = "e2e-settings-conflict";
+  const conflictId = stableId("e2e-settings-conflict");
   const login = await client.auth.signInWithPassword({ email: environment.email, password: environment.password });
   if (login.error || !login.data.user) throw login.error ?? new Error("E2E-Nutzer fehlt.");
 
   try {
     await client.from("sync_conflicts").delete().eq("id", conflictId);
-    const { data: remoteDeck, error: deckError } = await client.from("decks").select("*").eq("id", DECK_IDS.root).single();
-    if (deckError) throw deckError;
-    const localValue = { ...remoteDeck, name: "Lokaler E2E-Stapel" };
-    const remoteValue = { ...remoteDeck };
-    delete localValue.user_id;
-    delete remoteValue.user_id;
+    const { data: card, error: cardError } = await client.from("cards").select("note_id").eq("deck_id", DECK_IDS.africa).is("deleted_at", null).order("id").limit(1).single();
+    if (cardError) throw cardError;
+    const readContent = async () => {
+      const { data, error } = await client.from("notes").select("content").eq("id", card.note_id).single();
+      if (error) throw error;
+      return data.content.fields as Array<{ id: string; html: string }>;
+    };
+    const [field] = await readContent();
     const { error: insertError } = await client.from("sync_conflicts").insert({
       id: conflictId,
       user_id: login.data.user.id,
-      entity_table: "decks",
-      entity_id: remoteDeck.id,
-      base_revision: remoteDeck.revision,
-      local_revision: remoteDeck.revision,
-      remote_revision: remoteDeck.revision,
-      local_value: localValue,
-      remote_value: remoteValue,
-      status: "open",
-      resolution: {},
-      updated_by_device_id: stableId("e2e-conflict-device"),
-      created_at: "2026-07-12T12:00:00.000Z",
+      entity_table: "notes",
+      entity_id: card.note_id,
+      field_key: `field:${field.id}`,
+      text: "Text vom anderen Gerät",
     });
     if (insertError) throw insertError;
 
@@ -865,24 +863,23 @@ test("@beta-core @hosted-core settings resolve and persist an account-bound sync
     await expect(panel.getByTestId("sync-conflict-count")).toContainText("1 offener Konflikt");
     await panel.getByRole("button", { name: "Einzeln prüfen", exact: true }).click();
     const review = page.getByTestId("sync-conflict-review");
-    const conflict = review.getByTestId(`sync-conflict-${conflictId}`);
-    await expect(conflict.getByRole("heading", { name: "Lokaler E2E-Stapel" })).toBeVisible();
-    await expect(conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Cloud übernehmen" })).toBeVisible();
+    const conflict = review.getByTestId(`sync-conflict-notes:${card.note_id}`);
+    await expect(conflict.getByText("Text vom anderen Gerät")).toBeVisible();
 
-    await conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Später entscheiden" }).click();
+    await conflict.getByRole("button", { name: /: Später entscheiden$/ }).click();
     await expect(review.getByRole("heading", { name: "Für später zurückgestellt (1)" })).toBeVisible();
     await page.reload();
     await expect(settingsDialog(page)).toBeVisible();
     await expect(panel.getByText("1 für später zurückgestellt")).toBeVisible();
     await panel.getByRole("button", { name: "Einzeln prüfen", exact: true }).click();
-    await review.getByRole("button", { name: "Lokaler E2E-Stapel: Wieder aufnehmen" }).click();
-    await expect(conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Cloud übernehmen" })).toBeVisible();
-    await conflict.getByRole("button", { name: "Lokaler E2E-Stapel: Cloud übernehmen" }).click();
+    await review.getByRole("button", { name: /: Wieder aufnehmen$/ }).click();
+    await conflict.getByRole("button", { name: /: Andere Fassung übernehmen$/ }).click();
     await expect(conflict).toHaveCount(0);
 
-    const { data: persisted, error: readError } = await client.from("sync_conflicts").select("status, resolution").eq("id", conflictId).single();
+    await expect.poll(async () => (await readContent())[0].html).toBe("Text vom anderen Gerät");
+    const { count, error: readError } = await client.from("sync_conflicts").select("id", { count: "exact", head: true }).eq("id", conflictId);
     if (readError) throw readError;
-    expect(persisted).toMatchObject({ status: "resolved", resolution: { action: "keep-remote" } });
+    expect(count).toBe(0);
   } finally {
     await client.from("sync_conflicts").delete().eq("id", conflictId);
     await client.auth.signOut({ scope: "local" }).catch(() => undefined);

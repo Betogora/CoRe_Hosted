@@ -214,18 +214,13 @@ test("die Variantensperre einer Karte geht als JSONB-Spalte hin und zurück; fre
   }
 });
 
-test("Konfliktzeilen werden geprüft; erlaubte null-Werte bleiben gültig, fremde JSON-Werte zählen als leere Zeile", () => {
+test("Konfliktzeilen werden geprüft; eine Zeile ohne Stelle, Text oder Zeitpunkt fällt durch", () => {
   const row = {
-    id: "konflikt", user_id: "user", entity_table: "cards", entity_id: "card", base_revision: 1, local_revision: 2, remote_revision: 3,
-    local_value: { id: "card", deck_id: "a" }, remote_value: { id: "card", deck_id: "b" }, status: "open", resolution: {},
-    updated_by_device_id: "device", created_at: now, resolved_at: null,
+    id: "konflikt", user_id: "user", entity_table: "notes", entity_id: "note", field_key: "field:front", text: "Meine Frage", postponed: false, created_at: now,
   };
   assert.deepEqual(validateSyncConflictRows([row]), [row]);
-  const nullable = { ...row, base_revision: null, local_revision: null, remote_revision: null, updated_by_device_id: null, resolved_at: null };
-  assert.deepEqual(validateSyncConflictRows([nullable]), [nullable]);
-  assert.deepEqual(validateSyncConflictRows([{ ...row, local_value: null, remote_value: [1] }])[0].local_value, {});
   const { entity_id: _missing, ...withoutEntity } = row;
-  for (const invalid of [withoutEntity, { ...row, status: "gelöscht" }, { ...row, base_revision: "1" }, { ...row, created_at: null }]) {
+  for (const invalid of [withoutEntity, { ...row, entity_table: "cards" }, { ...row, field_key: null }, { ...row, text: null }, { ...row, created_at: null }]) {
     assert.throws(() => validateSyncConflictRows([invalid]), /Synchronisierungskonflikte aus der Cloud hatten ein ungültiges Format/, JSON.stringify(invalid));
   }
 });

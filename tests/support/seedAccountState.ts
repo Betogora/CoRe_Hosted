@@ -2,16 +2,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { saveCloudProfile } from "#data/cloudAuth.ts";
 import { createCloudStateRows } from "#data/cloudRepository.ts";
 
-const DELETE_ORDER = ["media_files", "review_events", "card_variants", "cards", "note_sources", "notes", "note_type_sources", "decks"] as const;
+const DELETE_ORDER = ["sync_conflicts", "media_files", "review_events", "card_variants", "cards", "note_sources", "notes", "note_type_sources", "decks"] as const;
 const INSERT_ORDER = ["decks", "note_type_sources", "notes", "note_sources", "cards", "card_variants"] as const;
+
+export async function emptyAccount(client: SupabaseClient, userId: string) {
+  for (const table of DELETE_ORDER) {
+    const result = await client.from(table).delete().eq("user_id", userId);
+    if (result.error) throw result.error;
+  }
+}
 
 export async function seedAccountState(client: SupabaseClient, state: any, deviceId: string) {
   const { data, error } = await client.auth.getUser();
   if (error || !data.user) throw error ?? new Error("Testaccount fehlt.");
-  for (const table of DELETE_ORDER) {
-    const result = await client.from(table).delete().eq("user_id", data.user.id);
-    if (result.error) throw result.error;
-  }
+  await emptyAccount(client, data.user.id);
 
   const rows = createCloudStateRows(state, data.user.id, { deviceId });
   await saveCloudProfile(client, state.profile ?? {});

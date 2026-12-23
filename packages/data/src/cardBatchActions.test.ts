@@ -82,6 +82,15 @@ test("Löschen entfernt die Inhalte samt Geschwistern; Rückgängig stellt alle 
   assert.equal((await repository.loadCardBody(forward[0]))?.card.variants.length, 1, "die Varianten kehren mit der Karte zurück");
 });
 
+test("Rückgängig einer Löschung zählt Inhalte als übersprungen, die ein anderes Gerät schon zurückgebracht hat", async () => {
+  const { repository, dependencies, forward } = await setup(2);
+  const graph = (await repository.loadNoteGraph("note-0"))!;
+  const result = await runCardBatch(dependencies, forward, { kind: "delete" });
+  repository.outbox.remove(repository.outbox.listPending().map((mutation) => mutation.id));
+  await repository.applyHydratedBodies({ notes: [{ ...graph.note, revision: 4 }], cards: graph.cards });
+  assert.deepEqual(await result.undo(), { restoredCount: 2, skippedCount: 2 });
+});
+
 test("Lernstandsaktionen laufen als manuelle Ereignisse; Rückgängig überspringt zwischenzeitlich geänderte Karten (KV4)", async () => {
   const { repository, dependencies, forward } = await setup(2);
   const dueAts = ["2026-11-20T00:00:00.000Z", "2026-11-21T00:00:00.000Z"];

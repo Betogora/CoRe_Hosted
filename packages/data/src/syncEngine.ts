@@ -1,21 +1,26 @@
 import { host } from "#core/host.ts";
-import { SYNC_MUTATION_TYPES } from "./syncMutationPlanner.ts";
+import { SYNC_MUTATION_TYPES, type EntityMutationPayload } from "./syncMutationPlanner.ts";
+import { OUTDATED_APP_CODE } from "./coreApi.ts";
 import { readProfilePatch } from "./profileIntegrity.ts";
+import { outboxTarget } from "./replica/outboxMutations.ts";
 import { LocalStorageError } from "./replica/sqlDatabase.ts";
 import type { SyncStatus } from "#core/coreTypes.ts";
+import type { SyncConflictDecision } from "./cloudConflicts.ts";
+import { deriveNotePromptKeys, type MergeTable } from "#core/coreModel.ts";
+import type { CloudClient } from "./cloudRepository.ts";
+import { sendNarrowing, selectRowsByField, type CloudRow } from "./cloudQueries.ts";
+import { cardFromRow, deckFromRow, noteFromRow, variantFromRow } from "./cloudRepositoryValidation.ts";
 import {
   applyEntityWrites,
-  deleteAccountDeckTree,
-  listAccountSyncConflicts,
-  registerAccountSyncDevice,
-  recordAtomicReviews,
-  resolveAccountSyncConflict,
-  undoAtomicReview,
+  deleteAccountEntities,
   patchAccountCloudProfile,
+  recordAtomicReviews,
+  registerAccountSyncDevice,
+  shelveTexts,
+  undoAtomicReview,
   type AtomicReviewPayload,
-  type CloudClient,
-} from "./cloudRepository.ts";
-import { sendNarrowing } from "./cloudQueries.ts";
+} from "./cloudRevisionedWrites.ts";
+import type { CloudVersion } from "./replica/replicaMerge.ts";
 import {
   createSyncConflictStatus,
   createSyncErrorStatus,
@@ -30,7 +35,7 @@ const DEFAULT_RETRY_MAX_DELAY_MS = 30_000;
 const UNSAVED_OFFLINE = "Offline, und dieses Gerät kann gerade nichts speichern, etwa weil der Speicher voll ist. Lass CoRe geöffnet, bis wieder eine Verbindung besteht, sonst gehen die letzten Änderungen verloren.";
 const RETRYABLE_HTTP_STATUSES = new Set([408, 429]);
 
-type ThrownValue = { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown; message?: unknown; cause?: unknown; conflict?: unknown } | null | undefined;
+type ThrownValue = { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown; message?: unknown; cause?: unknown } | null | undefined;
 
 function collectErrorValues(error: unknown) {
   const values: unknown[] = [];
@@ -77,10 +82,6 @@ function isRetryableSyncError(error: unknown) {
   return errorStatuses(error).some((status) => RETRYABLE_HTTP_STATUSES.has(status) || status >= 500);
 }
 
-function isSyncConflictError(error: unknown) {
-  return (error as ThrownValue)?.code === "cloud_revision_conflict" || Boolean((error as ThrownValue)?.conflict);
-}
-
 function createRetryableMutationError() {
   const error = new Error("Mindestens eine vorgemerkte Änderung konnte noch nicht synchronisiert werden.") as Error & { code: string };
   error.code = "sync_mutation_retry";
@@ -92,33 +93,20 @@ function addMilliseconds(timestamp: string, milliseconds: number) {
   return new Date((Number.isFinite(parsed) ? parsed : Date.now()) + milliseconds).toISOString();
 }
 
-const ENTITY_UPSERT_ORDER: Record<string, number> = {
-  note_type_sources: 0,
-  decks: 1,
-  notes: 2,
-  note_sources: 3,
-  cards: 4,
-  card_variants: 5,
-  review_events: 6,
-};
+const TABLE_PHASES: Record<string, number> = { note_type_sources: 1, decks: 2, notes: 3, note_sources: 4, cards: 6, card_variants: 7, review_events: 8 };
 
-/** Profile first, then entities parent before child, removals child before parent, then the rest in queue order. */
-function orderMutationBatch(mutations: QueuedMutation[]) {
-  const classes = new Map<number, QueuedMutation[]>();
-  for (const mutation of mutations) {
-    let rank = 20;
-    if (mutation.type === SYNC_MUTATION_TYPES.profilePatch) rank = -10;
-    else if (mutation.type === SYNC_MUTATION_TYPES.entityMutation) {
-      const tableOrder = ENTITY_UPSERT_ORDER[String(mutation.table)] ?? 10;
-      rank = mutation.payload?.tombstone ? 10 - tableOrder : tableOrder;
-    }
-    const members = classes.get(rank);
-    if (members) members.push(mutation);
-    else classes.set(rank, [mutation]);
-  }
-  return [...classes.keys()].sort((left, right) => left - right).flatMap((rank) => classes.get(rank)!);
+/**
+ * The order in which a sync sends: parents before children. A card its content no longer asks for goes with the content;
+ * its own removal only waits for that. Other removals follow once every change has met the cloud's.
+ * Answers come after them, as they count for removed cards too. A shelved text goes with its content or variant.
+ */
+function phaseOf(mutation: QueuedMutation) {
+  if (mutation.type === SYNC_MUTATION_TYPES.profilePatch) return 0;
+  if (mutation.type === SYNC_MUTATION_TYPES.shelvedText) return TABLE_PHASES[mutation.payload.entityTable!];
+  if (mutation.type !== SYNC_MUTATION_TYPES.entityMutation) return 10;
+  if (mutation.payload?.tombstone) return mutation.payload.promptGone ? 5 : 9;
+  return TABLE_PHASES[String(mutation.table)] ?? 10;
 }
-
 
 export interface SyncOutboxMutation {
   id: string;
@@ -135,12 +123,7 @@ export interface SyncOutboxMutation {
   lastError?: string | null;
 }
 
-interface SyncMutationPayload extends AtomicReviewPayload {
-  tombstone?: boolean;
-  profile?: unknown;
-  deckId?: string;
-  deletedAt?: string;
-}
+type SyncMutationPayload = AtomicReviewPayload & EntityMutationPayload & { profile?: unknown; entityTable?: string };
 
 type QueuedMutation = Omit<SyncOutboxMutation, "payload"> & { payload: SyncMutationPayload };
 
@@ -153,13 +136,14 @@ interface SyncFlushResult {
   pulledChanges?: boolean;
   syncStatus?: SyncStatus;
   deferred?: boolean;
-  paused?: boolean;
   offline?: boolean;
   retryScheduled?: boolean;
 }
 
 const SYNC_SLICE_SIZE = 1_000;
 const REVIEW_PAGE_SIZE = 500;
+const LAST_PHASE = 10;
+const MERGE_ROUNDS = 5;
 
 function nowIso() {
   return new Date().toISOString();
@@ -182,37 +166,60 @@ function createDeviceRegistrationError(error: unknown) {
   return registrationError;
 }
 
+const FROM_ROW = { decks: deckFromRow, notes: noteFromRow, cards: (row: CloudRow) => cardFromRow(row), card_variants: variantFromRow } as const;
+const isMergeTable = (table: string | null): table is MergeTable => Object.hasOwn(FROM_ROW, table ?? "");
+
 function createDefaultAdapter(client: CloudClient, userId: string) {
+  /** A card another device deleted returns only while its content still asks for it. */
+  const cloudVersions = async (found: Array<{ table: MergeTable; entityId: string; row: CloudRow }>): Promise<CloudVersion[]> => {
+    const versions = found.map(({ table, entityId, row }): CloudVersion => ({ table, entityId, entity: FROM_ROW[table](row), promptExists: true }));
+    const deletedNotes = versions.filter(({ table, entity }) => table === "notes" && entity.deletedAt);
+    const deckOf = new Map((await selectRowsByField(client, "cards", userId, "note_id", deletedNotes.map(({ entityId }) => entityId))).map((row) => cardFromRow(row)).map((card) => [card.noteId, card.deckId]));
+    for (const version of deletedNotes) version.deckId = deckOf.get(version.entityId);
+    const deleted = versions.filter(({ table, entity }) => entity.deletedAt && (table === "cards" || table === "card_variants"));
+    if (!deleted.length) return versions;
+    const variantCards = await selectRowsByField(client, "cards", userId, "id", deleted.flatMap(({ entity }) => "cardId" in entity ? [entity.cardId] : []));
+    const cardOf = new Map([...variantCards.map((row) => cardFromRow(row)), ...deleted.flatMap(({ entity }) => "noteId" in entity ? [entity] : [])].map((card) => [card.id, card]));
+    const notes = new Map((await selectRowsByField(client, "notes", userId, "id", [...cardOf.values()].map((card) => card.noteId))).map(noteFromRow).map((note) => [note.id, deriveNotePromptKeys(note.content)]));
+    for (const version of deleted) {
+      const card = cardOf.get("cardId" in version.entity ? version.entity.cardId : version.entity.id);
+      version.promptExists = Boolean(card && notes.get(card.noteId)?.includes(card.promptKey));
+    }
+    return versions;
+  };
   return {
     registerDevice(device: ReturnType<typeof normalizeDevice>, context: { lastSeenAt?: string } = {}) {
       return registerAccountSyncDevice(client, device, { lastSeenAt: context.lastSeenAt, userId });
-    },
-    listConflicts(options: { refreshRemote?: boolean } = {}) {
-      return listAccountSyncConflicts(client, { ...options, userId });
-    },
-    resolveConflict(conflictId: string, decision: Record<string, unknown>, context: { deviceId?: string; resolvedAt?: string } = {}) {
-      return resolveAccountSyncConflict(client, conflictId, decision, { ...context, userId });
     },
     /** `entities` holds the replica values of the entity mutations; one without a value names an entity that is gone. */
     async applyMutationBatch(mutations: QueuedMutation[], context: { deviceId?: string; flushedAt?: string; entities?: ReadonlyMap<string, unknown> } = {}) {
       const acknowledgedMutationIds: string[] = [];
       const failedMutationIds: string[] = [];
       const failures: Array<{ mutationId: string; error: unknown }> = [];
-      const conflicts: unknown[] = [];
+      const versions: Array<{ table: MergeTable; entityId: string; row: CloudRow }> = [];
       const persistedRows: Array<{ table: string | null | undefined; row: unknown; entity?: unknown; mutationId?: string }> = [];
       const recordFailure = (mutationId: string, error: unknown) => {
         failedMutationIds.push(mutationId);
         failures.push({ mutationId, error });
-        if ((error as ThrownValue)?.conflict) conflicts.push((error as ThrownValue)?.conflict);
       };
       const acknowledgeReview = (mutationId: string, acknowledged: { rows?: { card?: unknown; variant?: unknown }; entities?: { card?: unknown; variant?: unknown } }) => {
         acknowledgedMutationIds.push(mutationId);
-        if (acknowledged.rows?.card) persistedRows.push({ table: "cards", row: acknowledged.rows.card, entity: acknowledged.entities?.card });
-        if (acknowledged.rows?.variant) persistedRows.push({ table: "card_variants", row: acknowledged.rows.variant, entity: acknowledged.entities?.variant });
+        if (acknowledged.rows?.card) persistedRows.push({ table: "cards", row: acknowledged.rows.card, entity: acknowledged.entities?.card, mutationId });
+        if (acknowledged.rows?.variant) persistedRows.push({ table: "card_variants", row: acknowledged.rows.variant, entity: acknowledged.entities?.variant, mutationId });
       };
       const deviceId = context.deviceId;
-      const runKey = (mutation: QueuedMutation) => mutation.type === SYNC_MUTATION_TYPES.entityMutation ? `entity:${mutation.table}`
-        : mutation.type === SYNC_MUTATION_TYPES.reviewAtomic ? "reviews" : null;
+      const runKey = (mutation: QueuedMutation) => mutation.type === SYNC_MUTATION_TYPES.entityMutation ? mutation.payload?.tombstone ? "removals" : `entity:${mutation.table}`
+        : mutation.type === SYNC_MUTATION_TYPES.reviewAtomic || mutation.type === SYNC_MUTATION_TYPES.shelvedText ? mutation.type : null;
+      const sendRun = async (items: QueuedMutation[], send: (items: QueuedMutation[]) => Promise<unknown>) => {
+        const results = await sendNarrowing(items, async (part) => {
+          await send(part);
+          return part.map(() => null);
+        });
+        results.forEach((result, index) => {
+          if (result) recordFailure(items[index].id, result.error);
+          else acknowledgedMutationIds.push(items[index].id);
+        });
+      };
       for (let runStart = 0; runStart < mutations.length;) {
         const mutation = mutations[runStart];
         const key = runKey(mutation);
@@ -220,9 +227,22 @@ function createDefaultAdapter(client: CloudClient, userId: string) {
         while (key && runEnd < mutations.length && runKey(mutations[runEnd]) === key) runEnd += 1;
         const run = mutations.slice(runStart, runEnd);
         runStart = runEnd;
+        if (key === "removals") {
+          // The write of its content has already removed a card it no longer asks for.
+          const gone = run.filter(({ payload }) => payload.promptGone);
+          acknowledgedMutationIds.push(...gone.map(({ id }) => id));
+          if (gone.length < run.length) await sendRun(run.filter((item) => !gone.includes(item)), (items) => deleteAccountEntities(client, items.map(({ table, entityId, payload }) => ({
+            table: String(table), id: String(entityId), deleted_at: payload.deletedAt!, seen: payload.seen ?? null, deck_ids: payload.deckIds,
+          })), { deviceId }));
+          continue;
+        }
+        if (mutation.type === SYNC_MUTATION_TYPES.shelvedText) {
+          await sendRun(run, (items) => shelveTexts(client, userId, items.map((item) => ({ ...item.payload as unknown as Omit<Parameters<typeof shelveTexts>[2][number], "id">, id: String(item.entityId) }))));
+          continue;
+        }
         if (mutation.type === SYNC_MUTATION_TYPES.entityMutation) {
           const sent = run.filter((item) => {
-            if (item.payload?.tombstone || context.entities?.has(item.id)) return true;
+            if (context.entities?.has(item.id)) return true;
             acknowledgedMutationIds.push(item.id);
             return false;
           });
@@ -230,14 +250,17 @@ function createDefaultAdapter(client: CloudClient, userId: string) {
             const results = await applyEntityWrites(client, String(mutation.table), sent.map((item) => ({
               entityId: String(item.entityId),
               baseRevision: item.baseRevision,
-              entity: context.entities?.get(item.id),
-              deletedAt: item.payload?.tombstone ? item.payload.deletedAt ?? context.flushedAt : null,
+              entity: context.entities!.get(item.id),
             })), { deviceId, flushedAt: context.flushedAt, userId });
             sent.forEach((item, index) => {
               const result = results[index];
-              if (result.error !== undefined) return recordFailure(item.id, result.error);
+              if ("error" in result) return recordFailure(item.id, result.error);
+              if ("cloudRow" in result) {
+                if (isMergeTable(item.table)) versions.push({ table: item.table, entityId: String(item.entityId), row: result.cloudRow });
+                return;
+              }
               acknowledgedMutationIds.push(item.id);
-              if (result.persistedRow) persistedRows.push({ table: item.table, row: result.persistedRow, mutationId: item.id });
+              persistedRows.push({ table: item.table, row: result.persistedRow, mutationId: item.id });
             });
           } catch (error) {
             for (const item of sent) recordFailure(item.id, error);
@@ -256,7 +279,7 @@ function createDefaultAdapter(client: CloudClient, userId: string) {
           }
           continue;
         }
-        if (!([SYNC_MUTATION_TYPES.profilePatch, SYNC_MUTATION_TYPES.reviewUndo, SYNC_MUTATION_TYPES.deckCommand] as string[]).includes(mutation.type)) {
+        if (!([SYNC_MUTATION_TYPES.profilePatch, SYNC_MUTATION_TYPES.reviewUndo] as string[]).includes(mutation.type)) {
           failedMutationIds.push(mutation.id);
           failures.push({ mutationId: mutation.id, error: createRetryableMutationError() });
           continue;
@@ -272,17 +295,14 @@ function createDefaultAdapter(client: CloudClient, userId: string) {
           if (mutation.type === SYNC_MUTATION_TYPES.profilePatch) {
             await patchAccountCloudProfile(client, readProfilePatch(mutation), mutation.payload?.profile, { mutationId: mutation.id, userId });
             acknowledgedMutationIds.push(mutation.id);
-          } else if (mutation.type === SYNC_MUTATION_TYPES.deckCommand) {
-            await deleteAccountDeckTree(client, mutation.payload?.deckId, { deletedAt: mutation.payload?.deletedAt ?? context.flushedAt, deviceId: mutation.deviceId ?? deviceId });
-            acknowledgedMutationIds.push(mutation.id);
           } else {
-            acknowledgeReview(mutation.id, await undoAtomicReview(client, mutation.payload, { mutationId: mutation.id, deviceId: mutation.deviceId ?? deviceId }));
+            acknowledgeReview(mutation.id, await undoAtomicReview(client, mutation.payload));
           }
         } catch (error) {
           recordFailure(mutation.id, error);
         }
       }
-      return { acknowledgedMutationIds, failedMutationIds, failures, conflicts, persistedRows };
+      return { acknowledgedMutationIds, failedMutationIds, failures, versions: await cloudVersions(versions), persistedRows };
     },
   };
 }
@@ -294,8 +314,9 @@ export function createSyncEngine({
   outbox,
   beforeFlush,
   persistMutationAcknowledgements,
-  persistResolvedPage,
-  persistConflictResolution,
+  reloadNotes,
+  listConflicts: loadConflicts,
+  resolveConflict,
   persistConflictState,
   pullChanges,
   initialize,
@@ -446,10 +467,88 @@ export function createSyncEngine({
     return retryTimer;
   }
 
-  async function refreshConflicts(options?: { refreshRemote?: boolean }) {
-    const conflicts = adapter.listConflicts ? await adapter.listConflicts(options) : [];
+  async function refreshConflicts() {
+    const conflicts = loadConflicts ? await loadConflicts() : [];
     await persistConflictState?.(conflicts);
     return conflicts;
+  }
+
+  /** Sends one slice and takes over what the cloud confirmed; returns what it held in another version. `failures` are per `outboxTarget`. */
+  async function sendSlice(slice: QueuedMutation[], flushedAt: string, failures: Map<string, unknown>): Promise<CloudVersion[]> {
+    try {
+      const entities = await outbox.readEntities(slice);
+      const result = await adapter.applyMutationBatch(slice, { deviceId: syncDevice.id, flushedAt, entities });
+      const sliceById = new Map(slice.map((mutation) => [mutation.id, mutation]));
+      const acknowledged = (result?.acknowledgedMutationIds ?? []).filter((id: string) => sliceById.has(id));
+      if (acknowledged.length > 0 && result.persistedRows?.length > 0) await persistMutationAcknowledgements?.(result.persistedRows);
+      const errors = new Map<string, unknown>((result?.failures ?? []).map(({ mutationId, error }: { mutationId: string; error: unknown }) => [mutationId, error]));
+      const failed = (result?.failedMutationIds ?? []).filter((id: string) => sliceById.has(id));
+      const cardless = failed.filter((id: string) => (errors.get(id) as ThrownValue)?.code === "P0002");
+      const forgotten = new Set<string>(cardless.length && outbox.forgetAnswersOfGoneCards ? await outbox.forgetAnswersOfGoneCards(cardless) : []);
+      const kept = failed.filter((id: string) => !forgotten.has(id));
+      outbox.confirmRevisions((result?.persistedRows ?? []).flatMap(({ mutationId, row }: { mutationId?: string; row?: { revision?: unknown } }) => {
+        const mutation = mutationId ? sliceById.get(mutationId) : undefined;
+        return mutation?.type === SYNC_MUTATION_TYPES.entityMutation && Number.isSafeInteger(row?.revision) ? [{ ...mutation, revision: row!.revision as number }] : [];
+      }));
+      outbox.remove(acknowledged);
+      outbox.markFailed(kept, new Error("Mutation konnte nicht synchronisiert werden."));
+      for (const id of kept) failures.set(outboxTarget(sliceById.get(id)!), errors.get(id) ?? createRetryableMutationError());
+      return result?.versions ?? [];
+    } catch (error) {
+      outbox.markFailed(slice.map((mutation) => mutation.id), error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sends the changes waiting when the sync began and those that merging them brings about; later ones go next time.
+   * Once a later one replaces one of these, all that wait go along: the entity is sent as it is now, and what changed
+   * together with it, such as the cards of a content, must not stay behind.
+   */
+  async function sendChanges(batch: QueuedMutation[], flushedAt: string) {
+    const failures = new Map<string, unknown>();
+    const wanted = new Set<string>();
+    const known = new Set<string>();
+    const include = (mutations: QueuedMutation[]) => mutations.forEach((mutation) => { wanted.add(outboxTarget(mutation)); known.add(mutation.id); });
+    include(batch);
+    let restarts = 0;
+    for (let phase = 0; phase <= LAST_PHASE; phase += 1) {
+      const pending = (outbox.listPending() as QueuedMutation[]).filter((mutation) => !failures.size || !failures.has(outboxTarget(mutation)));
+      if (restarts < MERGE_ROUNDS && pending.some((mutation) => !known.has(mutation.id) && wanted.has(outboxTarget(mutation)))) {
+        include(pending);
+        restarts += 1;
+        phase = 0;
+      }
+      let sending = pending.filter((mutation) => phaseOf(mutation) === phase && wanted.has(outboxTarget(mutation)));
+      for (let round = 1; sending.length > 0; round += 1) {
+        const versions: CloudVersion[] = [];
+        // Each slice is confirmed locally before the next is sent, so an interrupted large upload keeps its progress.
+        for (let start = 0; start < sending.length; start += SYNC_SLICE_SIZE) {
+          const slice = sending.slice(start, start + SYNC_SLICE_SIZE);
+          // A take-back waits with its answer that failed, and the removal of a card with the content that no longer asks for it.
+          const waiting = slice.filter((mutation) => (
+            mutation.type === SYNC_MUTATION_TYPES.reviewUndo && failures.has(outboxTarget({ ...mutation, type: SYNC_MUTATION_TYPES.reviewAtomic }))
+            || mutation.payload?.promptGone && failures.has(outboxTarget({ ...mutation, table: "notes", entityId: mutation.payload.promptGone.noteId }))
+          ));
+          const retry = createRetryableMutationError();
+          outbox.markFailed(waiting.map((mutation) => mutation.id), retry);
+          for (const mutation of waiting) failures.set(outboxTarget(mutation), retry);
+          versions.push(...await sendSlice(slice.filter((mutation) => !waiting.includes(mutation)), flushedAt, failures));
+          await outbox.flushPersistence();
+        }
+        if (!versions.length) break;
+        const again = new Set(await outbox.applyCloudVersions(versions));
+        const renewed = (outbox.listPending() as QueuedMutation[]).filter((mutation) => again.has(mutation.id));
+        include(renewed);
+        sending = renewed.filter((mutation) => phaseOf(mutation) === phase);
+        // Another device keeps changing the same entities.
+        if (round === MERGE_ROUNDS && sending.length) {
+          for (const mutation of sending) failures.set(outboxTarget(mutation), createRetryableMutationError());
+          break;
+        }
+      }
+    }
+    return failures;
   }
 
   function scheduleInterval() {
@@ -508,59 +607,16 @@ export function createSyncEngine({
           deviceId: syncDevice.id,
           flushedAt: now(),
         };
-        let batchFailure: unknown = null;
-        const remaining = orderMutationBatch(batch);
-        if (remaining.length > 0 && adapter.applyMutationBatch) {
-          // Each slice is confirmed locally before the next is sent, so an interrupted large upload keeps its progress.
-          const failedIds = new Set<string>();
-          for (let start = 0; start < remaining.length; start += SYNC_SLICE_SIZE) {
-            // A take-back whose answer failed in an earlier slice waits with it.
-            const waiting = remaining.slice(start, start + SYNC_SLICE_SIZE).filter((mutation) => mutation.type === SYNC_MUTATION_TYPES.reviewUndo && failedIds.has(`review_${mutation.payload?.event?.id}`));
-            if (waiting.length) {
-              const retry = createRetryableMutationError();
-              outbox.markFailed(waiting.map((mutation) => mutation.id), retry);
-              batchFailure ??= retry;
-            }
-            const slice = remaining.slice(start, start + SYNC_SLICE_SIZE).filter((mutation) => !waiting.includes(mutation));
-            try {
-              const entities = await outbox.readEntities(slice);
-              const batchResult = await adapter.applyMutationBatch(slice, { deviceId: syncDevice.id, flushedAt: result.flushedAt, entities });
-              const sliceById = new Map(slice.map((mutation) => [mutation.id, mutation]));
-              const acknowledgedMutationIds = (batchResult?.acknowledgedMutationIds ?? []).filter((id: string) => sliceById.has(id));
-              if (acknowledgedMutationIds.length > 0 && batchResult?.persistedRows?.length > 0) {
-                await persistMutationAcknowledgements?.(batchResult.persistedRows);
-              }
-              const failedMutationIds = (batchResult?.failedMutationIds ?? []).filter((id: string) => sliceById.has(id));
-              outbox.confirmRevisions((batchResult?.persistedRows ?? []).flatMap(({ mutationId, row }: { mutationId?: string; row?: { revision?: unknown } }) => {
-                const mutation = mutationId ? sliceById.get(mutationId) : undefined;
-                return mutation && Number.isSafeInteger(row?.revision) ? [{ ...mutation, revision: row!.revision as number }] : [];
-              }));
-              outbox.remove(acknowledgedMutationIds);
-              outbox.markFailed(failedMutationIds, new Error("Mutation konnte nicht synchronisiert werden."));
-              for (const id of failedMutationIds) failedIds.add(id);
-              if (failedMutationIds.length > 0) {
-                const failureErrors = (batchResult?.failures ?? [])
-                  .filter((failure: { mutationId?: string; error?: unknown } | null) => failedMutationIds.includes(failure?.mutationId) && failure?.error)
-                  .map((failure: { error: unknown }) => failure.error);
-                batchFailure ??= failureErrors.find((error: unknown) => !isSyncConflictError(error)) ?? null;
-              }
-            } catch (error) {
-              outbox.markFailed(slice.map((mutation) => mutation.id), error);
-              throw error;
-            }
-            if (start + SYNC_SLICE_SIZE < remaining.length) await outbox.flushPersistence();
-          }
-        } else if (remaining.length > 0) {
-          batchFailure = new Error("Sync-Adapter unterstützt diese Mutation nicht.");
-          outbox.markFailed(remaining.map((mutation) => mutation.id), batchFailure);
-        }
-
-        if (batchFailure) throw batchFailure;
+        if (batch.length > 0 && !adapter.applyMutationBatch) throw new Error("Sync-Adapter unterstützt diese Mutation nicht.");
+        const failures = await sendChanges(batch, result.flushedAt!);
+        // Everything else reached the cloud. The first failure is the cause, as later ones may follow from it.
+        if (failures.size) throw [...failures.values()][0];
         await outbox.flushPersistence();
+        await reloadNotes?.();
         // Listed alongside the pull; stored after it, because conflict markers resolve decks and notes to pulled cards.
         const listedConflicts = conflictsKnownEmpty && batch.length === 0
           ? Promise.resolve([])
-          : adapter.listConflicts ? adapter.listConflicts() : Promise.resolve([]);
+          : loadConflicts ? loadConflicts() : Promise.resolve([]);
         listedConflicts.catch(() => undefined);
         // A pull that reports `false` changed nothing locally, so callers can skip rebuilding their state.
         result.pulledChanges = (await pullChanges?.()) !== false;
@@ -581,20 +637,6 @@ export function createSyncEngine({
       try {
         return await activeFlush;
       } catch (error) {
-        if (isSyncConflictError(error)) {
-          resetRetry();
-          const conflictError = error as { conflict?: unknown };
-          const conflicts = conflictError.conflict ? [conflictError.conflict] : [];
-          const syncStatus = emitStatus(createSyncConflictStatus(Math.max(1, conflicts.length)));
-          lastFlush = {
-            mutations: outbox.count(),
-            conflicts,
-            saved: null,
-            paused: true,
-            syncStatus,
-          };
-          return lastFlush;
-        }
         if (isRetryableSyncError(error)) {
           scheduleRetry(error);
           return deferredResult({
@@ -602,7 +644,7 @@ export function createSyncEngine({
             retryScheduled: retryTimer !== null,
           });
         }
-        emitStatus(createSyncErrorStatus(error instanceof LocalStorageError ? error.message : undefined));
+        emitStatus(createSyncErrorStatus(error instanceof LocalStorageError || (error as ThrownValue)?.code === OUTDATED_APP_CODE ? (error as Error).message : undefined));
         throw error;
       } finally {
         activeFlush = null;
@@ -684,39 +726,22 @@ export function createSyncEngine({
       return lifecycleCleanup;
     },
 
-    listConflicts: (options: { refreshRemote?: boolean } = {}) => refreshConflicts(options),
+    listConflicts: refreshConflicts,
 
-    async resolveConflicts(conflictIds: string[], decision: Record<string, unknown>) {
-      if (!adapter.resolveConflict) throw new Error("Dieser Sync-Adapter kann Konflikte nicht auflösen.");
+    async resolveConflicts(conflictIds: string[], decision: SyncConflictDecision) {
       emitStatus(createSyncSavingStatus());
-      const resolvedAt = now();
-      const resolved = [];
       try {
-        for (const conflictId of conflictIds) {
-          const repositoryResult = await adapter.resolveConflict(conflictId, decision, {
-            deviceId: syncDevice.id,
-            resolvedAt,
-          });
-          if (persistConflictResolution) await persistConflictResolution(repositoryResult, decision);
-          else if (repositoryResult?.resolvedPage) await persistResolvedPage?.(repositoryResult.resolvedPage);
-          resolved.push(repositoryResult?.conflict ?? null);
-        }
+        for (const conflictId of conflictIds) await resolveConflict(conflictId, decision);
       } catch (error) {
-        // The decisions before the failing one are already in the cloud; their cards may join the study queue again.
+        // The decisions before the failing one already count; their cards may join the study queue again.
         await refreshConflicts().catch(() => undefined);
         throw error;
       }
-
+      // A decision for this device's text is an edit like any other.
+      const { deferred } = await api.flush({ force: true });
       const conflicts = await refreshConflicts();
-      const syncStatus = conflicts.length > 0
-        ? createSyncConflictStatus(conflicts.length)
-        : createSyncSavedStatus("Konfliktentscheidung synchronisiert.", () => resolvedAt);
-      emitStatus(syncStatus);
-      return {
-        resolved,
-        conflicts,
-        syncStatus,
-      };
+      if (!deferred) emitStatus(conflicts.length > 0 ? createSyncConflictStatus(conflicts.length) : createSyncSavedStatus("Konfliktentscheidung synchronisiert.", now));
+      return { conflicts, syncStatus: currentStatus };
     },
   };
 

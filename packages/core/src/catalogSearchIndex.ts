@@ -20,11 +20,6 @@ function compareEntries(field: CardTableSort["field"]) {
   };
 }
 
-export function compareCatalogEntries(sort: CardTableSort) {
-  const compare = compareEntries(sort.field);
-  return sort.direction === "desc" ? (left: CardCatalogEntry, right: CardCatalogEntry) => compare(right, left) : compare;
-}
-
 /** Index of `entry` in `sorted`, or where it belongs; `sorted` is in `compare` order. */
 function position(sorted: readonly CardCatalogEntry[], entry: CardCatalogEntry, compare: (left: CardCatalogEntry, right: CardCatalogEntry) => number) {
   let low = 0;
