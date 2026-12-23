@@ -608,9 +608,9 @@ export function RichTextEditor({ value = "", onChange, onFocus, isActive = false
   const toolbarShown = toolbarHost !== null && (!toolbarOnFocus || focusWithin || colorMenuOpen);
   const active = isActive || (toolbarOnFocus && focusWithin);
   const toolbarAttached = toolbarShown && toolbarHost === undefined;
-  const toolbarFrame = `rounded-t-control border p-1 ${active ? "border-core-action" : "border-core-border"}`;
+  const toolbarFrame = `rounded-t-control border p-1 ${active ? "border-core-action" : "border-core-border-strong"}`;
   const fieldClass = `${minHeightClass} rich-text-field min-w-0 ${toolbarAttached ? "rounded-b-control border-t-0" : "rounded-control"} border bg-core-surface p-4 core-body-large font-normal leading-7 text-core-text outline-none transition ${
-    active ? "border-core-action" : "border-core-border"
+    active ? "border-core-action" : "border-core-border-strong"
   } ${active && toolbarHost ? "shadow-selection" : ""}`;
   const editorDescribedBy = [ariaDescribedBy, clozeStatus ? clozeStatusId : null, imageStatus || imageError ? imageStatusId : null].filter(Boolean).join(" ") || undefined;
   // A shared toolbar can stand far from its field in the tab order; Alt+F10 and Escape move between both, as in common editors.

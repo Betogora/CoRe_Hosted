@@ -145,7 +145,7 @@ export function NoteContentEditor({ note, value, structure, onValueChange, onStr
               <div className="flex min-w-0 flex-wrap items-end gap-2">
                 <label className="grid min-w-0 flex-1 basis-48 gap-1">
                   <span className="core-caption font-medium text-core-muted">Feldname ({FIELD_ROLE_NAMES[field.role]})</span>
-                  <input className="min-h-control min-w-0 rounded-control border border-core-border bg-core-surface px-3" value={field.name} onChange={(event) => onStructureChange(renameNoteField(structure, field.id, event.target.value))} aria-label={`Name von ${field.name}`} />
+                  <input className="min-h-control min-w-0 rounded-control border border-core-border-strong bg-core-surface px-3" value={field.name} onChange={(event) => onStructureChange(renameNoteField(structure, field.id, event.target.value))} aria-label={`Name von ${field.name}`} />
                 </label>
                 {isMovableNoteField(field) ? (
                   <>
@@ -190,11 +190,11 @@ export function NoteContentEditor({ note, value, structure, onValueChange, onStr
               {choiceMode === "single"
                 ? <CoreRadio name={`correct-option-${note.id}`} checked={option.correct} disabled={correctnessLocked(index)} onCheckedChange={() => toggleCorrect(index)} aria-label={`Option ${index + 1} als richtig markieren`} />
                 : <CoreCheckbox checked={option.correct} disabled={correctnessLocked(index)} onCheckedChange={() => toggleCorrect(index)} aria-label={`Option ${index + 1} als richtig markieren`} />}
-              <input className="min-h-control min-w-0 flex-1 rounded-control border border-core-border px-3" value={option.text} onChange={(event) => updateOptions(options.map((candidate, optionIndex) => optionIndex === index ? { ...candidate, text: event.target.value } : candidate))} aria-label={`Antwortoption ${index + 1}`} aria-invalid={Boolean(errors.options)} />
-              <button type="button" onClick={() => removeOption(index)} disabled={options.length <= 2 || correctnessLocked(index)} className="grid size-control place-items-center rounded-control border border-core-border text-core-muted disabled:opacity-40" aria-label={`Antwortoption ${index + 1} entfernen`}><X size={16} aria-hidden="true" /></button>
+              <input className="min-h-control min-w-0 flex-1 rounded-control border border-core-border-strong px-3" value={option.text} onChange={(event) => updateOptions(options.map((candidate, optionIndex) => optionIndex === index ? { ...candidate, text: event.target.value } : candidate))} aria-label={`Antwortoption ${index + 1}`} aria-invalid={Boolean(errors.options)} />
+              <button type="button" onClick={() => removeOption(index)} disabled={options.length <= 2 || correctnessLocked(index)} className="grid size-control place-items-center rounded-control border border-core-border-strong text-core-muted disabled:opacity-40" aria-label={`Antwortoption ${index + 1} entfernen`}><X size={16} aria-hidden="true" /></button>
             </div>
           ))}
-          {choiceMode !== "kprim" ? <button type="button" onClick={addOption} className="inline-flex min-h-control w-fit items-center gap-2 rounded-control border border-core-border px-3 core-body font-semibold text-core-action"><PlusSquare size={16} aria-hidden="true" />Option hinzufügen</button> : null}
+          {choiceMode !== "kprim" ? <button type="button" onClick={addOption} className="inline-flex min-h-control w-fit items-center gap-2 rounded-control border border-core-border-strong px-3 core-body font-semibold text-core-action"><PlusSquare size={16} aria-hidden="true" />Option hinzufügen</button> : null}
           <FieldError errors={errors} field="options" />
         </fieldset>
       ) : null}

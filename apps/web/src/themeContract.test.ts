@@ -121,7 +121,7 @@ test("pointer focus stays frameless while keyboard focus shows one outline", () 
 });
 
 test("weights separate label, action and heading; only floating layers cast shadows; metrics run proportionally (ADR-051)", () => {
-  for (const [role, weight] of [["body", 400], ["control", 500], ["emphasis", 600], ["heading", 650]] as const) {
+  for (const [role, weight] of [["body", 450], ["control", 550], ["emphasis", 600], ["heading", 680]] as const) {
     assert.match(lightTokens, new RegExp(`--core-weight-${role}:\\s*${weight};`), role);
   }
   assert.match(styles, /\.core-heading-3\s*\{\s*font:\s*var\(--core-weight-heading\)/);

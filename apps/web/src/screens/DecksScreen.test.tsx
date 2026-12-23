@@ -379,7 +379,7 @@ test("cards page lists every card of every deck as one flat sortable list withou
   assert.match(markup, /<col class="w-\[5\.5rem\]"\/><col class="w-20 sm:w-\[5\.5rem\]"\/>/);
   assert.match(markup, /aria-label="Sortierfeld aufsteigend sortieren"/);
   assert.match(markup, /<tr class="core-card-table-header border-b border-core-border">/, "Kopfzeile und Auswahlleiste teilen eine Höhe");
-  assert.match(markup, /<div class="min-w-0 max-w-full overflow-clip rounded-panel border border-core-border bg-core-surface" data-testid="card-library-sheet"><table/, "die Tabelle ist ein Blatt ohne zweiten Rahmen");
+  assert.match(markup, /<div class="min-w-0 max-w-full overflow-clip max-md:\[--core-surface:var\(--core-canvas\)\] md:rounded-panel md:border md:border-core-border md:bg-core-surface" data-testid="card-library-sheet"><table/, "die Tabelle ist nur am Desktop ein Blatt");
   assert.doesNotMatch(markup, /core-surface[^"]*" aria-label="Karten"/, "Suche und Tabelle liegen ohne Panel unter dem Kopf");
   assert.match(markup, /core-table-header-control/);
   assert.doesNotMatch(markup, /card-selection-start/, "ohne Massenaktionen kein Auswahlkästchen");

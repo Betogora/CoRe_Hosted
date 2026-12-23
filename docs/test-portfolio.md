@@ -112,7 +112,7 @@ Komponenten aus `apps/web/src/ui/` und Produktfreigaben.
 - Light und Dark gehören immer dazu, auch wenn nur in einem Modus entwickelt wurde.
 - Prüfkriterien: lesbare lange Inhalte, vollständige Beschriftungen, keine
   Überlagerungen, saubere Umbrüche, Touchziele (mit Touch-Emulation in jeder
-  Breite mindestens 44 × 44 px, mit Maus 36 px für Buttons und 40 px für Felder),
+  Breite mindestens 44 × 44 px, mit Maus 36 px für Buttons und Felder),
   Scrollbarkeit und die erreichbare letzte Aktion oberhalb fester Navigation und
   Speicherleisten. Horizontales Hauptscrolling ist unzulässig; dokumentierte lokale
   Scrollbereiche werden auf Bedienbarkeit geprüft.

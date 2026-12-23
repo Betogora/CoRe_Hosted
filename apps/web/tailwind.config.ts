@@ -55,6 +55,7 @@ export default {
           border: "var(--core-border)",
           "border-strong": "var(--core-border-interactive)",
           action: "var(--core-action-primary)",
+          "action-soft": "var(--core-action-soft)",
           "action-hover": "var(--core-action-primary-hover)",
           "action-active": "var(--core-action-primary-active)",
           focus: "var(--core-focus)",

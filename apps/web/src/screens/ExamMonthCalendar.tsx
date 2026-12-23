@@ -5,7 +5,6 @@ import type { ExamPlan } from "#core/coreTypes.ts";
 import type { ExamPortfolioForecast } from "#core/examPlanning.ts";
 import { createExamMonthDays, getExamCalendarWork, shiftExamMonth } from "#core/examCalendarModel.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
-import { SoftPanel } from "../ui/coreUi.tsx";
 import { examTextColor, formatExamCount, formatExamDate } from "./examPlanningUi.ts";
 
 const MONTH_LABEL = new Intl.DateTimeFormat("de-DE", { month: "short", timeZone: "UTC" });
@@ -22,7 +21,7 @@ export function ExamMonthCalendar({ exams, shown, onToggleExam, forecast, today,
   const earlierWeeksHidden = days[0] > fullMonthDays[0];
   const visibleEntries = days.length === 42 ? 1 : 2;
 
-  return <SoftPanel className="exam-calendar-panel grid min-w-0 gap-4 p-3 sm:p-5" data-testid="exam-month-calendar">
+  return <section className="grid min-w-0 gap-4" data-testid="exam-month-calendar">
     <div className="exam-calendar-head flex min-w-0 flex-wrap items-center gap-2">
       <h3 className="mr-3 exam-poster-eyebrow" aria-live="polite">{new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`))}</h3>
       <div className="mr-auto">{viewControl}</div>
@@ -35,7 +34,7 @@ export function ExamMonthCalendar({ exams, shown, onToggleExam, forecast, today,
     </div>
     <div className="min-w-0" role="region" aria-label="Monatskalender">
       <div className="grid grid-cols-7">
-        {["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((name) => <div key={name} className="py-2 text-center core-caption font-medium text-core-muted">{name}</div>)}
+        {["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((name) => <div key={name} className="px-1 py-2 sm:px-2.5 core-caption font-medium text-core-muted">{name}</div>)}
       </div>
       <div className="exam-month-days grid grid-cols-7" style={{ gridAutoRows: "minmax(var(--exam-month-day-height), 1fr)" }}>
         {days.map((key) => {
@@ -55,7 +54,7 @@ export function ExamMonthCalendar({ exams, shown, onToggleExam, forecast, today,
             onClick={() => onSelect(key)} className={`grid min-h-0 min-w-0 content-start gap-0.5 overflow-hidden border-t border-core-border p-1 text-left transition-colors sm:p-1.5 ${date === key ? "bg-core-info-soft" : outside ? "bg-core-subtle hover:bg-core-hover" : "bg-core-surface hover:bg-core-subtle"}`}>
             <span className="flex h-5 min-w-0 items-center justify-between"><span className={`grid size-5 shrink-0 place-items-center rounded-round core-caption font-semibold ${key === today ? "bg-core-action text-core-on-accent" : outside ? "text-core-muted" : "text-core-text"}`}>{Number(key.slice(8))}</span>{key.slice(0, 7) > month && key.endsWith("-01") ? <span className="mr-auto pl-1 core-caption font-semibold text-core-muted">{MONTH_LABEL.format(new Date(`${key}T12:00:00Z`))}</span> : null}{remaining ? <span className="exam-month-more text-core-muted" title={`${formatExamCount(remaining, "weiterer Eintrag", "weitere Einträge")} in den Tagesdetails`}>+{remaining}</span> : null}</span>
             {appointments.slice(0, visibleEntries).map((exam) => <span key={exam.id} data-exam-appointment={exam.id} title={`Klausur: ${exam.name}`} className="exam-month-entry flex min-w-0 items-center gap-1 rounded-inset px-1 font-bold" style={{ background: color(exam), color: examTextColor(exam) }}><Flag size={11} className="shrink-0" aria-hidden="true" /><span className="truncate"><span className="sr-only">Klausur: </span>{exam.name}</span></span>)}
-            {subjects.slice(0, Math.max(0, visibleEntries - appointments.length)).map(({ exam, newCards, summary }) => <span key={exam.id} data-exam-subject={exam.id} title={exam.name} className="exam-month-entry grid min-w-0 gap-0.5 rounded-inset border-strong px-1 py-0.5 text-core-text" style={{ borderColor: color(exam), background: `color-mix(in srgb, ${color(exam)} 16%, var(--core-surface))` }}>
+            {subjects.slice(0, Math.max(0, visibleEntries - appointments.length)).map(({ exam, newCards, summary }) => <span key={exam.id} data-exam-subject={exam.id} title={exam.name} className="exam-month-entry grid min-w-0 gap-0.5 rounded-inset px-1.5 py-1 font-semibold text-core-text" style={{ background: `color-mix(in srgb, ${color(exam)} 16%, var(--core-surface))` }}>
               {newCards > 0 || !hasForecast ? <span data-exam-task="study"><span className="sm:hidden">{hasForecast ? newCards : "–"}</span><span className="hidden sm:inline">{hasForecast ? formatExamCount(newCards, "neue Karte", "neue Karten") : "Karten: –"}</span></span> : null}
               {summary ? <span data-exam-task="summary">Lesen</span> : null}
             </span>)}
@@ -63,5 +62,5 @@ export function ExamMonthCalendar({ exams, shown, onToggleExam, forecast, today,
         })}
       </div>
     </div>
-  </SoftPanel>;
+  </section>;
 }

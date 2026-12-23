@@ -226,7 +226,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
     };
   }, [tableShown]);
   return tableShown ? (
-    <div className="min-w-0 max-w-full overflow-clip rounded-panel border border-core-border bg-core-surface" data-testid="card-library-sheet">
+    <div className="min-w-0 max-w-full overflow-clip max-md:[--core-surface:var(--core-canvas)] md:rounded-panel md:border md:border-core-border md:bg-core-surface" data-testid="card-library-sheet">
   <table className="w-full table-fixed border-collapse" data-testid="card-library-table" aria-busy={loading || undefined} aria-rowcount={items.length}>
       <colgroup>
         <col />

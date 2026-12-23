@@ -58,7 +58,7 @@ test("Kartenbausteine: Hinweise, einmalige Antwort, Script-Sperre und Textauswah
   await expect(answer.locator("body")).toContainText("Insulin");
   await expect(answer.locator("body")).not.toContainText("Welches Hormon");
   await expect(answer.locator("hr")).toHaveCount(1);
-  await expect(answer.locator("hr")).toHaveCSS("height", "2px");
+  await expect(answer.locator("hr")).toHaveCSS("height", "1px");
   const separatorWidth = await answer.locator("hr").evaluate((element) => {
     const bodyStyle = getComputedStyle(element.ownerDocument.body);
     return { actual: element.getBoundingClientRect().width, expected: element.ownerDocument.body.clientWidth - parseFloat(bodyStyle.paddingLeft) - parseFloat(bodyStyle.paddingRight) };

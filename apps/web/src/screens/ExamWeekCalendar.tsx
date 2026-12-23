@@ -6,7 +6,6 @@ import type { ExamPortfolioForecast } from "#core/examPlanning.ts";
 import { shiftExamDay } from "#core/examPlanning.ts";
 import { createExamWeekDays, examBlockRangeAt, EXAM_DAY_MINUTES, EXAM_DAY_START, EXAM_SLOT_MINUTES, examMinuteAtPosition, examSelectionRange, getExamCalendarWork, isExamCalendarDayLocked } from "#core/examCalendarModel.ts";
 import { ActionButton, IconButton, ShowMoreButton } from "../ui/actionUi.tsx";
-import { SoftPanel } from "../ui/coreUi.tsx";
 import { CoreSelect } from "../ui/selectUi.tsx";
 import { CoreDatePicker } from "../ui/CoreDatePicker.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
@@ -206,7 +205,7 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
     return [...(open ? entries : entries.slice(0, VISIBLE_TODOS)), <ShowMoreButton key="more" expanded={open} hiddenCount={hidden} context={`To-dos am ${formatExamDate(key)}`} onToggle={toggle} />];
   };
 
-  return <SoftPanel className="exam-calendar-panel grid min-w-0 gap-4 p-3 sm:p-5" data-testid="exam-week-calendar">
+  return <section className="grid min-w-0 gap-4" data-testid="exam-week-calendar">
     <div className="exam-calendar-head flex min-w-0 flex-wrap items-center gap-2">
       <h3 className="mr-3 exam-poster-eyebrow">{formatExamDate(days[0], "short")} – {formatExamDate(days[6], "short")}</h3>
       <div className="mr-auto">{viewControl}</div>
@@ -289,5 +288,5 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
     </div> : null}
     <div><ActionButton variant="secondary" icon={Plus} onClick={() => setManual(!manual)} aria-expanded={manual}>Zeitblock per Eingabe</ActionButton></div>
     {manual ? <form noValidate className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => { event.preventDefault(); const invalid = examTimeFieldError(start, 30, "07:00") ? "start" : examTimeFieldError(end, 30) ? "end" : null; setShowManualErrors(Boolean(invalid)); if (invalid) return void (event.currentTarget.elements.namedItem(invalid) as HTMLInputElement).focus(); if (unavailable(manualDate)) return; const parse = (value: string) => { const [hours, minutes] = value.split(":").map(Number); return hours * 60 + minutes; }; if (parse(start) >= parse(end)) return; createBlock(manualDate, parse(start), parse(end)); }}><label className="core-field-group"><span className="core-field-label">Tag</span><CoreDatePicker ariaLabel="Tag für Zeitblock" value={manualDate} min={today} max={shiftExamDay(today, 365)} today={today} onValueChange={setManualDate}/></label><div className="core-field-group"><label className="core-field-group"><span className="core-field-label">Von</span><input name="start" className={FIELD} type="time" step={1800} min="07:00" required aria-invalid={Boolean(manualErrors?.start)} aria-describedby={manualErrors?.start ? `${manualErrorId}-start` : undefined} value={start} onChange={(event) => setStart(event.target.value)}/></label>{manualErrors?.start ? <p id={`${manualErrorId}-start`} className="core-field-error" role="alert">{manualErrors.start}</p> : null}</div><div className="core-field-group"><label className="core-field-group"><span className="core-field-label">Bis</span><input name="end" className={FIELD} type="time" step={1800} required aria-invalid={Boolean(manualErrors?.end)} aria-describedby={manualErrors?.end ? `${manualErrorId}-end` : undefined} value={end} min={start} onChange={(event) => setEnd(event.target.value)}/></label>{manualErrors?.end ? <p id={`${manualErrorId}-end`} className="core-field-error" role="alert">{manualErrors.end}</p> : null}</div><ActionButton type="submit" variant="secondary" disabled={busy || unavailable(manualDate) || start >= end}>Lernzeit blocken</ActionButton></form> : null}
-  </SoftPanel>;
+  </section>;
 }
