@@ -498,8 +498,8 @@ test("deck presentation form saves name, icon and color together", async ({ page
   const primaryControls = page.getByTestId("deck-settings-primary-controls");
   const saveBar = page.getByTestId("settings-save-bar");
   const saveButton = saveBar.getByRole("button", { name: "Speichern" });
-  await expect(iconTrigger).toHaveCSS("width", "40px");
-  await expect(iconTrigger).toHaveCSS("height", "40px");
+  await expect(iconTrigger).toHaveCSS("width", "36px");
+  await expect(iconTrigger).toHaveCSS("height", "36px");
   await expect(colorTrigger).toHaveCSS("width", "36px");
   await expect(colorTrigger).toHaveCSS("height", "36px");
   await expect(titleIcon).toBeVisible();

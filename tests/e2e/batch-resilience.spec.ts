@@ -207,6 +207,8 @@ test("[Vertrag: Batch, Pins, Deckpfade und Draftschutz] @beta-core fünf Karten 
   await expect(page.getByRole("textbox", { name: "Vorderseite" })).toBeFocused();
 
   await page.getByRole("textbox", { name: "Vorderseite" }).fill("Ungespeicherter Entwurf");
+  // Der Klick auf „Karte speichern“ scrollt nach unten und blendet die Kopfleiste aus.
+  await page.mouse.wheel(0, -2000);
   await mainMenu(page).getByRole("button", { name: "Lernen" }).click();
   await expect(page.getByRole("heading", { name: "Lernen", exact: true })).toBeFocused();
   await expect(page.getByRole("dialog", { name: "Ungespeicherten Entwurf verlassen?" })).toHaveCount(0);
