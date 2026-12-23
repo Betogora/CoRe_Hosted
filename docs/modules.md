@@ -93,12 +93,13 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | --- | --- |
 | `cloudRepository.ts`, `cloudCatalog.ts`, `catalogPriority.ts`, `cloudRepositoryValidation.ts` | einzige öffentliche Cloudgrenze (`cloudRepository.ts`): accountgefilterte Abfragen und Mutationen, Laden des Katalogs und sein Vorrang für den Lernstart, Revisionen, Zeilenvalidierung |
 | `cloudConflicts.ts` | offene Textkonflikte lesen und entscheiden |
-| `coreApi.ts` | Version der Cloud-Schnittstelle |
+| `packages/core/src/coreApi.ts` | Version der Cloud-Schnittstelle |
 | `cloudMediaStore.ts` | Supabase Storage, Signed URLs, TUS |
 | `cloudLearningDocuments.ts` | revisionierte Tabellen der Zusammenfassungen und Mindmaps |
 | `supabaseClient.ts`, `supabaseConfig.ts`, `supabaseRealtimeStub.ts` | der eine Supabase-Client von Anmeldung und App, seine Umgebungswerte; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet |
 | `aiRouteRequest.ts`, `ai*Contract.ts`, `aiCardVariant.ts`, `aiCardHelp.ts`, `aiLearningSummary.ts`, `aiSourceCards.ts` | Browseraufrufe und validierte Verträge der KI-Routen |
-| `api/ai/*.ts`, `server/aiRoute.ts` | Vercel Functions; `createAiRoute` bildet die Hülle, jede Route liefert Parse, Payload und Extraktion |
+| `api/ai/*.ts`, `server/aiRoute.ts`, `server/httpError.ts` | Vercel Functions; `createAiRoute` bildet die Hülle, jede Route liefert Parse, Payload und Extraktion |
+| `server/aiQuota.ts`, `packages/core/src/aiQuota.ts` | Kontingent je Konto (ADR-062); gemeinsame Funktionsnamen und Fehlercodes |
 | `supabase/migrations/`, `supabase/verify_schema_v1.sql` | ausführbare SQL-Quellen; `database.types.ts` wird nur daraus erzeugt |
 
 ### Außerhalb der App

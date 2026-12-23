@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import { stableId } from "#core/ids.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import { createWorldCapitalsSeed } from "#web/fixtures/worldCapitals.ts";

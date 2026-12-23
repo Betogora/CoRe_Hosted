@@ -1,6 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { createClient, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import * as v from "valibot";
+import type { AiFeature } from "../packages/core/src/aiQuota.js";
 import type { Database } from "../packages/data/src/database.types.js";
+import { createAiQuota, type AiJob, type AiQuota, type AiUseOutcome } from "./aiQuota.js";
+import { HttpError } from "./httpError.js";
 
 export const OPENROUTER_CHAT_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 export const OPENROUTER_MODEL = "openai/gpt-6-luna";
@@ -51,17 +55,6 @@ const providerErrorSchema = v.looseObject({
     metadata: v.optional(v.looseObject({ limit_source: v.optional(v.string()) })),
   }),
 });
-
-export class HttpError extends Error {
-  readonly statusCode: number;
-  readonly code: string;
-
-  constructor(statusCode: number, code: string, message: string) {
-    super(message);
-    this.statusCode = statusCode;
-    this.code = code;
-  }
-}
 
 function firstHeaderValue(value: unknown): string {
   return String(Array.isArray(value) ? value[0] : value ?? "").split(",")[0].trim();
@@ -223,6 +216,10 @@ function logAiRoute(entry: AiRouteLogEntry) {
 
 interface AiRoute<Input, Result extends { model: string }> {
   event: AiRouteLogEntry["event"];
+  /** A feature whose every request is a job of its own, or the job a request belongs to. */
+  quota: AiFeature | ((input: Input) => AiJob);
+  /** False for an answer that only brings its job forward; without this every answer counts. */
+  isResult?(result: Result): boolean;
   maxBytes: number;
   deadlineMs: number;
   promptVersion: string | ((input: Input) => string);
@@ -244,10 +241,11 @@ export function createAiRoute<Input, Result extends { model: string }>(route: Ai
     return new HttpError(500, "internal_error", route.texts.internal);
   }
 
-  return function createHandler({ env = process.env, fetchImpl = globalThis.fetch, authenticate, log = logAiRoute }: {
+  return function createHandler({ env = process.env, fetchImpl = globalThis.fetch, authenticate, quota = createAiQuota(env), log = logAiRoute }: {
     env?: Environment;
     fetchImpl?: typeof fetch;
     authenticate?: (accessToken: string) => Promise<string>;
+    quota?: AiQuota;
     log?: (entry: AiRouteLogEntry) => void;
   } = {}) {
     const authenticateRequest = authenticate ?? createAuthenticator(env);
@@ -262,21 +260,34 @@ export function createAiRoute<Input, Result extends { model: string }>(route: Ai
       }
       const startedAt = Date.now();
       let billing: Billing | null = null;
+      let settle = async (_outcome: AiUseOutcome) => {};
+      // Vercel reports a learner who gave up on the request, Vite on the response.
+      const cancelled = new AbortController();
+      req.once("error", () => cancelled.abort());
+      res.once("close", () => { if (!res.writableEnded) cancelled.abort(); });
       try {
-        await authenticateRequest(parseBearerToken(req));
+        const accessToken = parseBearerToken(req);
+        await authenticateRequest(accessToken);
         const apiKey = env.OPENROUTER_API_KEY;
         if (!apiKey) throw new HttpError(503, "missing_openrouter_api_key", route.texts.unconfigured);
         const input = route.parse(await readJsonBody(req, route.maxBytes));
 
+        const job = typeof route.quota === "function" ? route.quota(input) : { feature: route.quota, jobId: randomUUID() };
+        await quota.reserve(accessToken, job);
+        settle = (outcome) => quota.settle(accessToken, job, outcome);
+
         billing = { model: null, totalTokens: null, costUsd: null };
-        const payload = await requestOpenRouter(fetchImpl, apiKey, route.buildPayload(input), AbortSignal.timeout(route.deadlineMs), route.texts);
+        const payload = await requestOpenRouter(fetchImpl, apiKey, route.buildPayload(input), AbortSignal.any([AbortSignal.timeout(route.deadlineMs), cancelled.signal]), route.texts);
         // Read before extracting, so a cut-off or rejected answer still logs what it cost.
         billing = readBilling(payload);
         const result = route.extract(payload, input);
+        cancelled.signal.throwIfAborted();
+        await settle(route.isResult?.(result) === false ? "step" : "result");
         log({ event: route.event, outcome: "ok", status: 200, latencyMs: Date.now() - startedAt, ...billing, model: result.model });
         json(res, 200, result, { "X-CoRe-Prompt-Version": typeof route.promptVersion === "function" ? route.promptVersion(input) : route.promptVersion });
       } catch (caught) {
-        const error = toHttpError(caught, billing !== null);
+        const error = cancelled.signal.aborted ? new HttpError(499, "cancelled", "Die Anfrage wurde abgebrochen.") : toHttpError(caught, billing !== null);
+        await settle("failed");
         if (billing) log({ event: route.event, outcome: error.code, status: error.statusCode, latencyMs: Date.now() - startedAt, ...billing });
         json(res, error.statusCode, { error: { code: error.code, message: error.message } }, error.statusCode === 401 ? { "WWW-Authenticate": "Bearer" } : {});
       }

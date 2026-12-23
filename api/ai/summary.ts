@@ -66,6 +66,7 @@ export function extractGeneratedSummary(payload: unknown, input: AiLearningSumma
 
 export const createSummaryHandler = createAiRoute({
   event: "ai_learning_summary",
+  quota: "summaries",
   maxBytes: MAX_SUMMARY_REQUEST_BYTES,
   deadlineMs: AI_LEARNING_SUMMARY_DEADLINE_MS,
   promptVersion: AI_LEARNING_SUMMARY_PROMPT_VERSION,

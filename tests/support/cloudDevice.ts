@@ -3,7 +3,7 @@ import { createCoreRepository } from "#core/coreRepository.ts";
 import type { Deck, NoteContent } from "#core/coreTypes.ts";
 import { stableId } from "#core/ids.ts";
 import { createWorkspaceSyncEngine } from "#data/authenticatedWorkspaceBoot.ts";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import type { Database } from "#data/database.types.ts";
 import { createWorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";

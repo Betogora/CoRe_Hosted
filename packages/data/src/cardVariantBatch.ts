@@ -1,4 +1,5 @@
 import { AiCardVariantContractError } from "#core/aiCardVariantContract.ts";
+import { AI_QUOTA_EXHAUSTED } from "#core/aiQuota.ts";
 import { activeVariantRefusal, getActiveVariants, isEditedVariant } from "#core/coreModel.ts";
 import { classifyCardEligibility, currentVariantPromptVersion, hasOlderVariantRefusal } from "#core/coreVariantService.ts";
 import type { Card, Deck, DeckSettings, Note } from "#core/coreTypes.ts";
@@ -11,7 +12,9 @@ const STOP_REASONS: Readonly<Record<string, string>> = {
   network_error: "Keine Verbindung",
   missing_openrouter_api_key: "KI nicht eingerichtet",
   openrouter_auth_failed: "KI nicht eingerichtet",
-  provider_budget_exhausted: "KI-Kontingent aufgebraucht",
+  provider_budget_exhausted: "KI gerade nicht verfügbar",
+  quota_unavailable: "KI gerade nicht verfügbar",
+  [AI_QUOTA_EXHAUSTED]: "KI-Kontingent aufgebraucht",
   rate_limited: "Zu viele Anfragen",
   workspace_unavailable: "Daten nicht bereit",
 };

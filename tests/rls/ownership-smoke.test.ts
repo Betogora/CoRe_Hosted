@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { CORE_API_HEADERS, OUTDATED_APP_CODE } from "#data/coreApi.ts";
+import { CORE_API_HEADERS, OUTDATED_APP_CODE } from "#core/coreApi.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
 import { stableId } from "#core/ids.ts";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";

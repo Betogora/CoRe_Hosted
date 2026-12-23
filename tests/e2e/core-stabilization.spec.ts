@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import { readActiveAccountState as readAppState, resetToFreshLocalState, shareFreshLocalState } from "./support/appState.ts";
 import { collectBrowserErrors } from "./support/browserErrors.ts";
 import { chooseCoreSelectOption } from "./support/coreSelect.ts";

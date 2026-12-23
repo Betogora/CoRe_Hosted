@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { quizSourceSettings } from "#web/quiz.ts";
-import { HttpError, readBilling } from "../../server/aiRoute.ts";
+import { HttpError } from "../../server/httpError.ts";
+import { readBilling } from "../../server/aiRoute.ts";
 import * as v from "valibot";
 import { buildOpenRouterPayload as buildCardHelpPayload, extractAnswer } from "../../api/ai/card-help.ts";
 import { buildOpenRouterPayload as buildCardVariantPayload, extractGeneratedVariant } from "../../api/ai/card-variant.ts";

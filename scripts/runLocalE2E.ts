@@ -191,6 +191,8 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
     await startLocalSupabase();
     console.log("Ausstehende lokale Migrationen anwenden …");
     await runSupabase(["migration", "up", "--local"]);
+    // The CLI seeds only a fresh database.
+    await runSupabase(["db", "query", "--local", "--file", "supabase/seed.sql"], { capture: true });
 
     if (primaryShard) {
       console.log("Versionierte Supabase-Datenbanktypen prüfen …");

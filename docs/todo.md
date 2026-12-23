@@ -30,19 +30,9 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 - [ ] **R6 – Kontolöschung und Datenabruf:** Warnung mit Umfang der Löschung, dann Passwort und eine letzte Bestätigung; danach sofort und endgültig, ohne Bedenkzeit. Gelöscht werden Anmeldung, Datenbankzeilen, Medien, lokale Daten und Warteschlangen, auch auf anderen Geräten beim nächsten Kontakt; anonymes Feedback bleibt ([ADR-053](decisions.md#adr-053--erratum-meldungen-kontoneutral-und-nur-anlegbar)). Ein abgebrochener Lauf lässt sich fortsetzen. Vorher bietet die App den Datenabruf an.
       Das Anfangsschema löscht mit `delete from auth.users` alle Zeilen des Kontos; Storage gehört nicht dazu.
       Nachweis: Test, der ein Konto mit Bewertungen und Medien vollständig löscht und danach in keiner Tabelle und keinem Bucket etwas findet; [Auth-Abnahme](operations.md#5-auth-abnahme).
-- [ ] **R7 – Free, Plus und Pro:** Neuer Einstellungsbereich „Tarif“ mit Umschalter statt Bezahlung, deutlich als Testbetrieb gekennzeichnet; er zeigt Verbrauch und Rest. Der Server zählt je Konto, Funktion und Monat über alle vier KI-Routen; Quiz und Karten aus einer Quelle zählen getrennt. Gezählt werden nur erfolgreiche Ergebnisse. Ist ein Kontingent leer oder eine Funktion nicht enthalten, sagt die App das vor dem Start; Lernen, vorhandene Inhalte und andere KI-Funktionen bleiben nutzbar, auch nach einem Wechsel nach unten. Ergänzt ADR-011 und ändert die Nichtziele im [Produktumfang](specs/produkt.md#umfang).
-      Nachweis: Parallele Anfragen überziehen kein Kontingent, und kein Client kann Zähler oder Tarif am Server vorbei ändern.
+- [ ] **R7 – Free, Plus und Pro:** Neuer Einstellungsbereich „Tarif“ mit Umschalter statt Bezahlung, deutlich als Testbetrieb gekennzeichnet; er zeigt Verbrauch und Rest nach den Regeln in [Kontingent und Tarif](specs/ki.md#kontingent-und-tarif). Ist ein Kontingent leer oder eine Funktion nicht enthalten, sagt die App das vor dem Start. Ändert die Nichtziele im [Produktumfang](specs/produkt.md#umfang). Vor dem Merge der Etappe `CORE_SERVER_KEY` anlegen ([Betrieb](operations.md#schlüssel-der-ki-routen)) und auf einem Preview nachweisen, dass eine abgebrochene Anfrage nichts verbraucht.
 
-| Je Monat | Free | Plus | Pro |
-| --- | --- | --- | --- |
-| Varianten | 300 | 10.000 | 100.000 |
-| KI hilft | 50 | 1.000 | 5.000 |
-| Zusammenfassungen, jeweils samt Mindmap | 3 | 50 | 200 |
-| Quizze | nicht enthalten | 30 | 150 |
-| Karten aus einer Quelle (Dokumente) | nicht enthalten | 30 | 150 |
-| KI-Kosten bei voller Nutzung (geschätzt) | 0,05 $ | 1,80 $ | 16 $ |
-
-Startwerte für den Testbetrieb; nach vier Wochen an der echten Nutzung prüfen.
+- [ ] **Kontingente prüfen:** nach vier Wochen Testbetrieb an der echten Nutzung. Geschätzte KI-Kosten bei voller Nutzung: Free 0,05 $, Plus 1,80 $, Pro 16 $ je Monat.
 
 #### Etappe 4: Mobil und Apps
 

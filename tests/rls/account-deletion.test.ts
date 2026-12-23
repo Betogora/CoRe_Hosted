@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cloudAccountExists, deleteCloudAccount } from "#data/accountDeletion.ts";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import type { Database } from "#data/database.types.ts";
 import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";

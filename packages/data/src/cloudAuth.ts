@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import type { CloudClient } from "./cloudQueries.ts";
-import { OUTDATED_APP_CODE } from "./coreApi.ts";
+import { OUTDATED_APP_CODE } from "#core/coreApi.ts";
 import type { Tables } from "./database.types.ts";
 import { withGlobalSchedulerPreferences } from "#core/deckSettings.ts";
 import type { ProfilePatch } from "./profileIntegrity.ts";

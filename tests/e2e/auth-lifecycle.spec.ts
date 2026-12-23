@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { deleteCloudAccount } from "#data/accountDeletion.ts";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import { clearAuthMailbox, extractAuthConfirmationUrl, waitForAuthEmail } from "./support/authMailbox.ts";
 import { loadLocalAuthLifecycleEnvironment } from "./support/e2eEnvironment.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";

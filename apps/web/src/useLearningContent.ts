@@ -59,15 +59,15 @@ export function useLearningContent({ store, hydration, cloud }: {
           listCardIds: (deckIds) => hydration.listCardIds({ deckIds }),
           openNotes: async (cardIds) => (await hydration.openCards(cardIds)).flatMap((body) => body ? [body.note] : []),
           readFile: (file) => readAiSource({ sourceMode: "file", sourceText: "", file }),
-          request: (request, requestSignal) => requestAiSourceCards(request, cloud, requestSignal),
+          request: (request, requestSignal, jobId) => requestAiSourceCards(request, { id: jobId, feature: "quizzes" }, cloud, requestSignal),
         }, signal);
         if (accountId() !== userId) throw new Error("Das Konto wurde gewechselt. Öffne das Quiz erneut.");
         return generated;
       },
 
-      async requestSourceCards<R extends AiSourceCardsRequest>(request: R, signal: AbortSignal) {
+      async requestSourceCards<R extends AiSourceCardsRequest>(request: R, signal: AbortSignal, jobId: string) {
         const { requestAiSourceCards } = await import("./aiSourceCards.ts");
-        return requestAiSourceCards(request, cloud, signal);
+        return requestAiSourceCards(request, { id: jobId, feature: "source_cards" }, cloud, signal);
       },
     };
   }, [cloud, hydration, store]);

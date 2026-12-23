@@ -113,6 +113,18 @@ export function parseAiSourceCardsRequest(value: unknown): AiSourceCardsRequest 
   return request;
 }
 
+/** All requests of one order or quiz carry the same job, so together they count once. */
+export interface AiSourceCardsJob { id: string; feature: "quizzes" | "source_cards" }
+export interface AiSourceCardsCall { job: AiSourceCardsJob; request: AiSourceCardsRequest }
+const jobSchema = v.strictObject({ id: v.pipe(v.string(), v.uuid()), feature: v.picklist(["quizzes", "source_cards"]) });
+
+export function parseAiSourceCardsCall(value: unknown): AiSourceCardsCall {
+  const parsed = v.safeParse(v.looseObject({ job: jobSchema }), value);
+  if (!parsed.success) throw new AiSourceCardsError("invalid_request", "Der Auftrag ist ungültig.");
+  const { job, ...request } = parsed.output;
+  return { job, request: parseAiSourceCardsRequest(request) };
+}
+
 export const questionKey = (value: string) => value.replace(/\s+/g, " ").trim().toLocaleLowerCase("de-DE");
 
 const CLOZE_MARKER = /\{\{c\d+::/i;

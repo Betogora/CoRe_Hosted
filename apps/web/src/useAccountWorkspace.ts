@@ -5,7 +5,7 @@ import type { AuthPhase } from "#data/accountSession.ts";
 import { markCloudBootstrapReady, markCloudSyncReady, markWorkspaceLocalReady } from "#data/appPerformance.ts";
 import { bootAuthenticatedWorkspace, startAuthenticatedWorkspaceSessionLifecycle, type AuthenticatedWorkspaceBootResult } from "#data/authenticatedWorkspaceBoot.ts";
 import { formatCloudAuthError, signOutCloudAccount } from "#data/cloudAuth.ts";
-import { OUTDATED_APP_CODE } from "#data/coreApi.ts";
+import { OUTDATED_APP_CODE } from "#core/coreApi.ts";
 import type { Profile, SyncStatus } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { bindFieldTimingsAccount } from "./fieldTimings.ts";
