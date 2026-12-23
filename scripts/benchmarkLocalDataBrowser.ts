@@ -4,14 +4,14 @@ import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import type { CloudCatalogPage } from "#data/cloudRepository.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
+import { openReplicaRepository } from "#web/replicaConnection.ts";
 import { answerVariant } from "#core/reviewService.ts";
 import { catalogEntryFromCard } from "#core/workspaceReplica.ts";
 
 const CREATED_AT = "2026-08-19T00:00:00.000Z";
 const DECKS = 20;
-/** Rows per table in one delta page, as `pull_account_catalog_delta` sends them at its 1.000-change limit. */
-const PAGE_ROWS = 500;
+/** Rows per table in one delta page, as `pull_account_catalog_delta` sends them at its limit of 5,000 changes. */
+const PAGE_ROWS = 2_500;
 
 function workspace(cardCount: number) {
   const notes: Note[] = [];
@@ -55,7 +55,8 @@ async function measureCatalogPull(state: WorkspaceState) {
   const notes = new Map(state.notes.map((note) => [note.id, note]));
   const cards = state.decks.flatMap((deck) => deck.cards);
   const empty: WorkspaceState = { ...state, notes: [], decks: state.decks.map((deck) => ({ ...deck, cards: [] })) };
-  const repository = await createIndexedDbCoreRepository({ userId: `pull-${crypto.randomUUID()}`, initialState: empty });
+  const repository = await openReplicaRepository({ userId: `pull-${crypto.randomUUID()}`, initialState: empty });
+  await repository.listOfflineDecks();
   return elapsed(async () => {
     for (let start = 0; start < cards.length; start += PAGE_ROWS) {
       const slice = cards.slice(start, start + PAGE_ROWS);
@@ -63,7 +64,6 @@ async function measureCatalogPull(state: WorkspaceState) {
       const pages: CloudCatalogPage[] = [
         {
           table: "notes",
-          reset: false,
           cursor,
           entities: slice.map((card) => {
             const note = notes.get(card.noteId)!;
@@ -77,7 +77,6 @@ async function measureCatalogPull(state: WorkspaceState) {
         },
         {
           table: "cards",
-          reset: start === 0,
           cursor,
           // Delta rows carry no field of their content (validateCatalogCardRows).
           entities: slice.map((card) => ({
@@ -92,7 +91,8 @@ async function measureCatalogPull(state: WorkspaceState) {
 }
 
 async function measureBatches(state: WorkspaceState, selectionSize: number) {
-  const repository = await createIndexedDbCoreRepository({ userId: `batch-${crypto.randomUUID()}`, initialState: state });
+  const repository = await openReplicaRepository({ userId: `batch-${crypto.randomUUID()}`, initialState: state });
+  await repository.listOfflineDecks();
   const selection = state.decks[0].cards.slice(0, selectionSize).map((card) => card.id);
   const dependencies = {
     repository,
@@ -114,7 +114,7 @@ async function measureBatches(state: WorkspaceState, selectionSize: number) {
   return { repository, results };
 }
 
-async function measureReviews(repository: Awaited<ReturnType<typeof createIndexedDbCoreRepository>>, state: WorkspaceState, count: number) {
+async function measureReviews(repository: Awaited<ReturnType<typeof openReplicaRepository>>, state: WorkspaceState, count: number) {
   const deck = state.decks[2];
   const durations: number[] = [];
   for (let index = 0; index < count; index += 1) {

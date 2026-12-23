@@ -84,7 +84,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     opened(boot) {
       workspaceStore.clear();
       sync.setAppState(boot.state);
-      workspaceStore.set({ deckSummaries: boot.initialDeckSummaries.summaries, studyHeatmap: boot.initialDeckSummaries.studyHeatmap });
+      if (boot.initialDeckSummaries) workspaceStore.set({ deckSummaries: boot.initialDeckSummaries.summaries, studyHeatmap: boot.initialDeckSummaries.studyHeatmap });
       sync.setSyncStatus(boot.pendingCount > 0 ? createSyncPendingStatus(boot.pendingCount) : createSyncSavingStatus());
     },
     cloudState(nextState, status) {
@@ -246,10 +246,8 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   if (authPhase === "loading-cloud") {
     return (
       <LoadingScreen
-        message={account.baselineLoadFailed && account.accountBaselineState === "uninitialized"
-          ? "Daten konnten auf diesem Gerät noch nicht geladen werden."
-          : "Deine Cloud-Daten werden geladen."}
-        onRetry={account.baselineLoadFailed ? account.retryCloudBootstrap : undefined}
+        message={account.accountBaselineState === "uninitialized" && account.baselineLoadError || "Deine Cloud-Daten werden geladen."}
+        onRetry={account.baselineLoadError ? account.retryCloudBootstrap : undefined}
       />
     );
   }

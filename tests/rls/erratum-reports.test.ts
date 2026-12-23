@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { createClient, type PostgrestError, type SupabaseClient } from "@supabase/supabase-js";
+import { CORE_API_HEADERS } from "#data/coreApi.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
 
 function requiredEnvironment(name: string): string {
@@ -11,7 +12,7 @@ function requiredEnvironment(name: string): string {
 }
 
 function createTestClient(url: string, key: string): SupabaseClient {
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, key, { global: { headers: CORE_API_HEADERS }, auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 async function signedInClient(url: string, key: string, email: string, password: string): Promise<SupabaseClient> {

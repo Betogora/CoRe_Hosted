@@ -1,4 +1,4 @@
-import { noteTextIndex } from "#core/coreModel.ts";
+import { deriveNotePromptKeys, noteTextIndex } from "#core/coreModel.ts";
 import type { Card, CardVariant, Deck, Note, ReviewEvent } from "#core/coreTypes.ts";
 import { nowIso, toArray, toJson, toObject, normalizeRevision, uniqueRowsById } from "./cloudQueries.ts";
 import { REVIEW_SNAPSHOT_FIELDS } from "./cloudRepositoryValidation.ts";
@@ -42,6 +42,7 @@ export function noteToCloudRow(note: Note, userId: string) {
       return index < 0 ? { n: field.name, t: field.text } : { n: field.name, s: [...text.searchText.slice(0, index)].length, l: [...field.text].length };
     }),
     sort_text: text.sortText,
+    prompt_keys: deriveNotePromptKeys(note.content),
     source: note.source,
     anki_guid: note.ankiGuid,
     note_type_source_id: note.noteTypeSourceId,

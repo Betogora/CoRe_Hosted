@@ -5,6 +5,7 @@ import { createSecureServer, type Http2SecureServer, type Http2ServerRequest, ty
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gunzipSync, gzipSync } from "node:zlib";
 import { chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
@@ -18,6 +19,7 @@ const RECORDING = path.join(import.meta.dirname, "..", "tests", "performance", "
 const CLOUD_ANSWER_MS = 60;
 const CPU_SLOWDOWN = 4;
 const LOGIN_TYPING_MS = 4_000;
+const REOPEN_AFTER_MS = 1_000;
 
 interface RecordedAnswer { status: number; type: string; body: string }
 type Recording = Record<string, RecordedAnswer>;
@@ -263,6 +265,8 @@ export async function measureStarts({ variants, runs, networks = Object.keys(STA
         if (scenario === "offline") await context.setOffline(true);
         const { unusedKib, ...values } = await measured(context, scriptSizes, origin, network, scenario, coverage);
         if (!kept.has(name)) await context.close();
+        // Nobody reopens a closed tab within milliseconds; its worker would still hold the database then.
+        else await pause(REOPEN_AFTER_MS);
         if (coverage) unused.push({ variant: name, scenario, kib: unusedKib });
         else results.push({ variant: name, scenario, network, ...values });
       };

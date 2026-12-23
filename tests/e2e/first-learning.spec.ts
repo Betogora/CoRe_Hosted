@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { CORE_API_HEADERS } from "#data/coreApi.ts";
 import { fileURLToPath } from "node:url";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import { readActiveAccountState } from "./support/appState.ts";
@@ -12,6 +13,7 @@ const SMALL_APKG_FIXTURE = fileURLToPath(new URL("../../fixtures/apkg/matrix/sta
 async function resetAccountToEmpty() {
   const environment = loadE2EEnvironment();
   const client = createClient(environment.supabaseUrl, environment.publishableKey, {
+    global: { headers: CORE_API_HEADERS },
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
   const { data, error } = await client.auth.signInWithPassword({ email: environment.email, password: environment.password });

@@ -126,7 +126,7 @@ function renderScreen(decks: Deck[], { syncConflictCardIds, deckSummaries, cardP
     onDraftStateChange: () => undefined,
     savedSearches: [],
     onSavedSearchesChange: () => undefined,
-    ...(cardPages ? { onRequestCardPage: () => undefined } : {}),
+    onRequestCardPage: () => undefined,
     ...overrides,
   };
   const store = createWorkspaceStore();
@@ -578,13 +578,13 @@ test("cards page shows safe deterministic fallbacks for unavailable URL targets"
   assert.match(missingDeckMarkup, /Zu Lernen/);
   assert.match(missingDeckMarkup, /Alle Karten/);
 
-  const missingCardMarkup = renderScreen([deck], { selectedDeckId: deck.id, selectedCardId: "missing-card" });
+  const missingCardMarkup = renderScreen([deck], { selectedDeckId: deck.id, selectedCardId: "missing-card", cardPages: { [deck.id]: { ...cardPage(deck.id, []), requestedCardId: "missing-card" } } });
   assert.match(missingCardMarkup, /Karte nicht gefunden/);
   assert.match(missingCardMarkup, /Zur Kartenliste/);
   assert.doesNotMatch(missingCardMarkup, /aria-label="Feld Vorderseite"/);
 
   const failedPage = { ...cardPage(deck.id, []), loadError: "Die Karte konnte nicht geladen werden." };
-  const failedMarkup = renderScreen([deck], { selectedDeckId: deck.id, selectedCardId: "missing-card", cardPages: { [deck.id]: failedPage }, onRequestCardPage: () => undefined });
+  const failedMarkup = renderScreen([deck], { selectedDeckId: deck.id, selectedCardId: "missing-card", cardPages: { [deck.id]: failedPage } });
   assert.match(failedMarkup, /Karte noch nicht geladen/);
   assert.match(failedMarkup, /Die Karte konnte nicht geladen werden\./);
   assert.match(failedMarkup, />Erneut laden</);
@@ -596,7 +596,6 @@ test("prev/next shows the loading bar until the page answers for the selected ca
     selectedDeckId: deck.id,
     selectedCardId: "next-card",
     cardPages: { [deck.id]: { ...cardPage(deck.id, []), requestedCardId } },
-    onRequestCardPage: () => undefined,
   });
 
   const loading = render("previous-card");

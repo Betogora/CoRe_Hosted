@@ -1,6 +1,7 @@
 import React from "react";
 import { AuthGateScreen } from "./screens/AuthGateScreen.tsx";
-import { startsInApp, type AuthNotice } from "./startSession.ts";
+import { startReplicaEarly } from "./replicaStart.ts";
+import { startsInApp, storedAccountId, type AuthNotice } from "./startSession.ts";
 import { getSupabaseBrowserConfig } from "./supabaseConfig.ts";
 import { LoadingScreen } from "./LoadingScreen.tsx";
 
@@ -10,6 +11,8 @@ const loadApp = () => app ??= import("./App.tsx").then((module) => ({ default: m
 const loadLoginActions = () => import("./loginActions.ts");
 const App = React.lazy(loadApp);
 const { configured } = getSupabaseBrowserConfig();
+const storedAccount = configured ? storedAccountId(window.location, () => window.localStorage) : null;
+if (storedAccount) startReplicaEarly(storedAccount);
 const magicLinkEnabled = import.meta.env.VITE_ENABLE_MAGIC_LINK === "true";
 
 /** Loads and evaluates the app behind the visible login, so that signing in only waits for the account. */

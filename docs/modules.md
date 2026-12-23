@@ -78,7 +78,8 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | Eigentümer | Verantwortung |
 | --- | --- |
 | `workspaceRepository.ts` | Vertrag der lokalen Ablage und ihrer Datenformen; jede Plattform bringt ihre Umsetzung mit |
-| `indexedDbCoreRepository.ts` | Umsetzung von `workspaceRepository.ts` im Browser: accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten `indexedDb*.ts` (außer Import-Commit) |
+| `packages/data/src/replica/` | plattformneutrale Umsetzung von `workspaceRepository.ts` auf SQLite: `replicaRepository.ts` hält Stapel, Zähler und Outbox gespiegelt für die Oberfläche, `replicaStore.ts` führt die Datenbankaufrufe aus |
+| `replicaStart.ts`, `replicaConnection.ts`, `replicaWorker.ts`, `replicaSqlite.ts` | Browserseite der Replica: früher Start aus dem Startpaket, Verbindung zum Worker, Abgleich zwischen Tabs, SQLite-Datei auf OPFS |
 | `workspaceHydrationService.ts` | Hydrierung, Kartenseiten und Suche, Offline-Download, Quota-Bereinigung |
 | `workspaceReplica.ts` | Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status) |
 | `host.ts` | Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher); einzige Abfrage der Verbindung außerhalb von React |
@@ -90,7 +91,9 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 | Eigentümer | Verantwortung |
 | --- | --- |
-| `cloudRepository.ts`, `cloudRepositoryValidation.ts` | einzige öffentliche Cloudgrenze: accountgefilterte Abfragen und Mutationen, Revisionen, Konflikte, Zeilenvalidierung |
+| `cloudRepository.ts`, `cloudRepositoryValidation.ts` | einzige öffentliche Cloudgrenze: accountgefilterte Abfragen und Mutationen, Revisionen, Zeilenvalidierung |
+| `cloudConflicts.ts` | offene Textkonflikte lesen und entscheiden |
+| `coreApi.ts` | Version der Cloud-Schnittstelle |
 | `cloudMediaStore.ts` | Supabase Storage, Signed URLs, TUS |
 | `cloudLearningDocuments.ts` | revisionierte Tabellen der Zusammenfassungen und Mindmaps |
 | `supabaseClient.ts`, `supabaseConfig.ts`, `supabaseRealtimeStub.ts` | der eine Supabase-Client von Anmeldung und App, seine Umgebungswerte; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet |

@@ -1,5 +1,5 @@
 import type { CardSearchContext } from "#core/cardSearchQuery.ts";
-import type { CloudCatalogPage, CloudEntityPage } from "./cloudRepository.ts";
+import type { CloudCatalogPage } from "./cloudRepository.ts";
 import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import type { Card, CardStudyState, CoreMode, Deck, DeckSettings, ImportVerificationRepairScope, ImportVerificationScope, Note, Profile, ReviewEvent } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
@@ -8,10 +8,11 @@ import type { ProfileChange } from "./profileIntegrity.ts";
 import type { AnsweredTodayCard, ReviewAnswerResult } from "#core/reviewService.ts";
 import type { StatisticsProjection, StatisticsSelection } from "#core/statisticsModel.ts";
 import type { StudyHeatmapModel } from "#core/studyHeatmapModel.ts";
+import type { CloudVersion } from "./replica/replicaMerge.ts";
 import type { SyncOutboxMutation } from "./syncEngine.ts";
 import type { TagDirectoryEntry } from "#core/tagDirectory.ts";
 import type {
-  AccountBaselineState, AccountStatisticsSnapshot, AccountStudyOverview, BodyResidency, CardCatalogEntry, DeckStudySummary, NoteGraph,
+  AccountStatisticsSnapshot, AccountStudyOverview, BodyResidency, CardCatalogEntry, DeckStudySummary, NoteGraph,
   OfflineCardManifestEntry, OfflineDeckRecord, OfflineMediaManifestEntry, ReplicaStatus,
 } from "#core/workspaceReplica.ts";
 
@@ -22,6 +23,15 @@ export interface WorkspaceShell {
   profile: WorkspaceState["profile"];
   decks: WorkspaceDeckSummary[];
   updatedAt: string;
+}
+
+/** What the account's first answer brings: enough for the first screen, before any card is loaded. */
+export interface AccountBootstrap {
+  decks: Deck[];
+  summaries: DeckStudySummary[];
+  studyOverview: AccountStudyOverview | null;
+  profile: Profile;
+  status: Pick<ReplicaStatus, "accountBaselineState" | "catalogServerCursor">;
 }
 
 export interface NoteGraphChange {
@@ -49,7 +59,14 @@ export interface ImportMediaFile {
   bytes: Uint8Array;
 }
 
-/** A translated package; how its content reaches the repository is the platform's own agreement. */
+/** One end of a message channel; a package read in a worker is stored from there without passing the main thread. */
+export interface ImportGraphPort {
+  postMessage(message: unknown): void;
+  onmessage: ((event: { data: unknown }) => void) | null;
+  close(): void;
+}
+
+/** A translated package. */
 export interface ImportGraph {
   deckCount: number;
   noteCount: number;
@@ -57,6 +74,11 @@ export interface ImportGraph {
   reviewEventCount: number;
   mediaCount: number;
   ankiGuids: string[];
+  /**
+   * Hands out the content over the port as its reader asks for it and saves the media. Rejects only when the reader can
+   * no longer hear of a failure, such as after a cancelled import.
+   */
+  serve(port: ImportGraphPort, saveMedia: (file: ImportMediaFile) => Promise<void>): Promise<void>;
   dispose(): void;
 }
 
@@ -80,6 +102,7 @@ export interface ImportCommitOptions {
   deckSettings: Partial<DeckSettings>;
   reimportTargets?: ReimportTargets;
   onMedia?: (file: ImportMediaFile) => Promise<void>;
+  onCommittedCards?: (count: number) => void;
   source?: ImportSource;
   resume?: boolean;
 }
@@ -113,17 +136,23 @@ type ResidentState = Exclude<BodyResidency, "catalog-only">;
 /** Local changes waiting for the cloud, in the order they were made. */
 export interface WorkspaceOutbox {
   listPending: () => SyncOutboxMutation[];
-  pendingChangeIds(): { cardIds: Set<string>; noteIds: Set<string>; createdCardIds: Set<string> };
   pendingStudyStates(): Map<string, CardStudyState>;
   takenBackReviewEventIds(): Set<string>;
   pendingReviewEvents(): ReviewEvent[];
-  markFlushed(ids?: string[], flushedAt?: string): SyncOutboxMutation[];
   confirmRevisions(confirmations: ReadonlyArray<{ id: string; table: string | null; entityId: string | null; baseRevision: number | null; revision: number }>): void;
   readEntities(mutations: readonly SyncOutboxMutation[]): Promise<Map<string, unknown>>;
-  markFailed(ids?: string[], error?: unknown): SyncOutboxMutation[];
-  remove(ids?: string[]): SyncOutboxMutation[];
+  /** Brings waiting changes onto the versions the cloud holds instead. */
+  applyCloudVersions(versions: readonly CloudVersion[]): Promise<string[]>;
+  /** Of these answers, removes the ones whose card neither this device nor the cloud has; returns their ids. */
+  forgetAnswersOfGoneCards(mutationIds: readonly string[]): Promise<string[]>;
+  markFailed(ids?: string[], error?: unknown): void;
+  remove(ids?: string[]): void;
   count: () => number;
+  /** Whether changes are only in memory because the device could not store them; closing the app loses what was not sent. */
+  hasUnsaved: () => boolean;
   flushPersistence: () => Promise<void>;
+  /** Runs `work` while no other tab of the account sends its changes, and with the changes left to send. */
+  exclusive<T>(work: () => Promise<T>): Promise<T>;
 }
 
 /** The account's data on this device. Every platform brings its own implementation. */
@@ -132,14 +161,15 @@ export interface WorkspaceRepository {
   flush: () => Promise<unknown>;
   close: () => void;
 
-  loadShell: () => Promise<WorkspaceShell>;
+  /** Whether another tab changed the account's data here since the last call. */
+  takeChangesElsewhere(): boolean;
+
   getShellState(): WorkspaceState;
   patchProfile(change: ProfileChange | ((profile: Profile) => ProfileChange | null)): Profile;
   saveDeckMetadata: (decks: Array<Deck | WorkspaceDeckSummary>) => Deck[];
   updateDeckSettings(deckId: string, settings: any): Deck | null;
   deleteDeckTree(deckId: string): Promise<{ deletedDeckIds: string[]; deletedDecks: WorkspaceDeckSummary[]; nextSelectedDeckId: string }>;
   listDeckSummaries: (options?: LearningDayOptions & { learnAheadMinutes?: number }) => Promise<{ summaries: Map<string, DeckLibrarySummary>; studyHeatmap: StudyHeatmapModel }>;
-  listDeckStudySummaries(): Promise<DeckStudySummary[]>;
 
   prepareCardSearch: () => Promise<void>;
   loadCatalogEntries: (cardIds: readonly string[]) => Promise<Map<string, CardCatalogEntry>>;
@@ -156,11 +186,8 @@ export interface WorkspaceRepository {
   listCatalogPage: (deckId: string, options?: {
     cursor?: CatalogCursor | null;
     limit?: number;
-    query?: string;
     sort?: CardTableSort;
-    includeTotal?: boolean;
-    searchContext?: CardSearchContext;
-  }) => Promise<{ items: CardCatalogEntry[]; totalCount: number | null; hasMore: boolean; nextCursor: CatalogCursor | null }>;
+  }) => Promise<{ items: CardCatalogEntry[]; hasMore: boolean; nextCursor: CatalogCursor | null }>;
   listTagDirectory(): Promise<TagDirectoryEntry[]>;
   listNoteTypes(): Promise<{ id: string; name: string }[]>;
 
@@ -214,19 +241,18 @@ export interface WorkspaceRepository {
   requeueImportVerificationScope(scope: ImportVerificationScope, repairScope?: ImportVerificationRepairScope | null): Promise<number>;
 
   getReplicaStatus: () => ReplicaStatus;
-  setAccountBaselineState(state: AccountBaselineState, serverCatalogCursor?: number): Promise<ReplicaStatus>;
+  /** Once it settles the app can open the account; a new device then still stores it. */
+  applyAccountBootstrap(bootstrap: AccountBootstrap): Promise<void>;
   completeCatalogReconciliation(serverCatalogCursor?: number): Promise<ReplicaStatus>;
   applyCloudCatalogPages: (pages: CloudCatalogPage[], options?: { keepComplete?: boolean }) => Promise<void>;
-  applyCloudPage(page: CloudEntityPage): Promise<void>;
   applyCloudProfile(profile: Profile): Promise<void>;
-  applyAccountStudyOverview: (overview: AccountStudyOverview) => Promise<void>;
   applyDueForecast: (forecast: { contextKey: string; forecastByDay: Record<string, number> }) => Promise<void>;
-  applyHydratedBodies: (bodies: { cards: Card[]; notes: Note[] }, state?: ResidentState, options?: { resolved?: boolean }) => Promise<void>;
+  /** `reloadedNoteIds` end their wait in `ReplicaStatus.notesToReload`, also when the cloud no longer has them. */
+  applyHydratedBodies: (bodies: { cards: Card[]; notes: Note[] }, state?: ResidentState, reloadedNoteIds?: readonly string[]) => Promise<void>;
   /** Takes over revisions the cloud confirmed; a pending later change (deletion, taken-back answer) keeps the local state. */
-  persistMutationAcknowledgements(persistedRows?: Array<{ table: string; row: any; entity?: any }>): Promise<void>;
+  persistMutationAcknowledgements(persistedRows?: Array<{ table: string; row: any; entity?: any; mutationId?: string }>): Promise<void>;
   getSyncConflictCardIds: () => ReadonlySet<string>;
-  setSyncConflicts(conflicts?: any[]): Promise<void>;
-  prepareConflictResolution(result: any, decision: any): Promise<void>;
+  setSyncConflicts(conflicts?: ReadonlyArray<{ noteId: string | null; cardId: string | null }>): Promise<void>;
   readSyncMetadata(key: string): Promise<unknown>;
   writeSyncMetadata: (key: string, value: unknown) => Promise<void>;
 

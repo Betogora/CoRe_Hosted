@@ -3,7 +3,9 @@ import { stableId } from "#core/ids.ts";
 import { getDurabilityDays, getMaturityBand, simulateRatingOutcome } from "#core/scheduler.ts";
 import worldCapitalsSource from "../../../../library/world-capitals/world-capitals.source.json" with { type: "json" };
 import type { Card, Deck, DeckAppearance, Note, ReviewEvent, ReviewRating, ReviewState } from "#core/coreTypes.ts";
-import { createInProcessImportGraph, type ImportCommitGraph, type ImportGraphChunk } from "../apkgImport.ts";
+import { createInProcessImportGraph } from "../apkgImport.ts";
+import type { ImportGraphChunk } from "#data/replica/replicaImport.ts";
+import type { ImportGraph } from "#data/workspaceRepository.ts";
 
 type WorldCapitalItem = (typeof worldCapitalsSource.items)[number];
 
@@ -355,7 +357,7 @@ function worldCapitalsImport() {
 }
 
 /** The demo as an import graph without study history, so it takes the same chunked commit as an Anki package. */
-export function createWorldCapitalsImportGraph(): ImportCommitGraph {
+export function createWorldCapitalsImportGraph(): ImportGraph {
   const { counts, chunks } = worldCapitalsImport();
   return createInProcessImportGraph(counts, () => chunks);
 }

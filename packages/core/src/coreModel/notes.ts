@@ -1,7 +1,7 @@
 import type { Card, CardStudyStatePatch, Note, NoteContent } from "../coreTypes.ts";
 import { stripSanitizedHtml } from "../htmlSafety.ts";
 import { setCardFlag, setCardSuspended } from "./cards.ts";
-import { makeId } from "../ids.ts";
+import { makeId, stableId } from "../ids.ts";
 import { noteContentMediaRefs, parseNoteContent } from "./noteContent.ts";
 import { createCardStudy } from "./reviewState.ts";
 import { mergeImportedTags, normalizeTags } from "./tags.ts";
@@ -28,10 +28,10 @@ interface CreateNoteInput {
 
 // Anki names template media with a leading `_`; they belong to the original layout, not to the fields.
 const isLayoutMedia = (name: string) => name.startsWith("_");
-const layoutMediaOf = (media: Record<string, string>) => Object.fromEntries(Object.entries(media).filter(([name]) => isLayoutMedia(name)));
+export const layoutMediaOf = (media: Record<string, string>) => Object.fromEntries(Object.entries(media).filter(([name]) => isLayoutMedia(name)));
 
 /** Manual images are named by their SHA-1, so an unmapped SHA-1 name maps to itself. */
-function noteMediaFor(content: NoteContent, media: Record<string, string> = {}): Record<string, string> {
+export function noteMediaFor(content: NoteContent, media: Record<string, string> = {}): Record<string, string> {
   const result: Record<string, string> = {};
   for (const name of noteContentMediaRefs(content)) {
     const sha1 = media[name] ?? (SHA1_NAME.test(name) ? name : undefined);
@@ -48,9 +48,9 @@ export function removeUnusedNoteMedia(note: Note, names: readonly string[], upda
   return { ...note, media, revision: note.revision + 1, updatedAt };
 }
 
-function createCard(note: Note, deckId: string, promptKey: string, createdAt: string): Card {
+function createCard(note: Note, deckId: string, promptKey: string, createdAt: string, id = makeId()): Card {
   return {
-    id: makeId(),
+    id,
     noteId: note.id,
     deckId,
     promptKey,
@@ -92,6 +92,11 @@ export function createNote(input: CreateNoteInput): { note: Note; cards: Card[] 
     updatedByDeviceId: null,
   };
   return { note, cards: parsed.promptKeys.map((key) => createCard(note, input.deckId, key, createdAt)) };
+}
+
+/** Two devices that add the same prompt to a content create the same card. */
+export function createNoteCard(note: Note, deckId: string, promptKey: string, createdAt: string): Card {
+  return createCard(note, deckId, promptKey, createdAt, stableId(`${note.id} ${promptKey}`));
 }
 
 function assertNoteCards(note: Note, cards: readonly Card[]): void {
@@ -144,7 +149,8 @@ export function planNoteContentChange(
   }
   const previousParsed = parseOrThrow(previous.note.content);
   const cardsByKey = new Map(previous.cards.map((card) => [card.promptKey, card]));
-  const deckId = previousParsed.promptKeys.map((key) => cardsByKey.get(key)).find((card) => card !== undefined)?.deckId;
+  // Another device may still be sending the cards of a content whose prompts it changed.
+  const deckId = (previousParsed.promptKeys.map((key) => cardsByKey.get(key)).find((card) => card !== undefined) ?? previous.cards[0])?.deckId;
   if (deckId === undefined) throw new Error("Dem Inhalt ist keine Karte zugeordnet.");
   const parsed = parseOrThrow(nextContent);
   const changed = JSON.stringify(parsed.value) !== JSON.stringify(previousParsed.value);
@@ -169,7 +175,7 @@ export function planNoteContentChange(
       keptCards.push(sourceChanged ? markVariantsOutdated(card, updatedAt) : card);
       cardsByKey.delete(key);
     }
-    else newCards.push(createCard(note, deckId, key, updatedAt));
+    else newCards.push(createNoteCard(note, deckId, key, updatedAt));
   }
   return {
     changed,
@@ -205,20 +211,22 @@ export function planNoteGraphContentChange(
 
 /**
  * A reimported note against the stored one, as in Anki: an older note in the package changes nothing; tags merge
- * three-way against the last import; the content (and a changed note type) replaces it only while nobody edited it here.
+ * three-way against the last import; the content (and a changed note type) replaces it only while nobody edited it here
+ * and `keepContent` does not hold it back.
  */
 export function planImportedNoteUpdate(
   existing: Note,
   incoming: Note,
   noteTypeSourceId: string | null,
   updatedAt: string,
+  keepContent = false,
 ): { status: "older" } | { status: "update"; note: Note; locallyEdited: boolean } {
   if (existing.importedAnkiModifiedAt && incoming.importedAnkiModifiedAt
     && Date.parse(incoming.importedAnkiModifiedAt) < Date.parse(existing.importedAnkiModifiedAt)) return { status: "older" };
   const locallyEdited = existing.importedContentRevision === null || existing.contentRevision > existing.importedContentRevision;
   const importedTags = incoming.importedTags ?? incoming.content.tags;
   const tags = mergeImportedTags(existing.content.tags, existing.importedTags, importedTags);
-  const contentChanged = !locallyEdited
+  const contentChanged = !locallyEdited && !keepContent
     && (existing.noteTypeSourceId !== noteTypeSourceId || JSON.stringify({ ...existing.content, tags: [] }) !== JSON.stringify({ ...incoming.content, tags: [] }));
   const importedAnkiModifiedAt = incoming.importedAnkiModifiedAt ?? existing.importedAnkiModifiedAt;
   const tagsChanged = JSON.stringify(tags) !== JSON.stringify(existing.content.tags)

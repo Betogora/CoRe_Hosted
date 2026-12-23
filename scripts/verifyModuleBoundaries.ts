@@ -24,8 +24,8 @@ const IMPORT_RULES: readonly ImportRule[] = [
     id: "1 Persistenz nicht in UI",
     appliesTo: (file) => inUiLayer(file) && !isTest(file),
     forbids: (target) =>
-      /^packages\/data\/src\/(?:cloudRepository|cloudRepositoryValidation|cloudQueries|cloudRows|cloudConflicts|cloudRevisionedWrites|cloudImportVerification|cloudMediaStore|syncEngine)\.ts$/.test(target)
-      || /^apps\/web\/src\/(?:supabaseClient|indexedDb[^/]*)\.ts$/.test(target)
+      /^packages\/data\/src\/(?:replica\/[^/]*|cloudRepository|cloudRepositoryValidation|cloudQueries|cloudRows|cloudConflicts|cloudRevisionedWrites|cloudImportVerification|cloudMediaStore|syncEngine)\.ts$/.test(target)
+      || /^apps\/web\/src\/(?:supabaseClient|replica[^/]*)\.ts$/.test(target)
       || target.startsWith("@supabase/"),
     typeImportsAllowed: true,
     remedy: "Daten und Befehle über App.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`",
@@ -97,14 +97,13 @@ const IMPORT_EXCEPTIONS: readonly ImportException[] = [];
 
 /** Obergrenzen, die nur sinken dürfen: Istwert darüber oder darunter bricht ab. */
 const MODULE_LIMITS: readonly ModuleLimit[] = [
-  { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 412 },
+  { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 410 },
   { file: "apps/web/src/appScreenProps.ts", measure: "Zeilen", max: 119 },
-  { file: "apps/web/src/screens/cardList/CardLibrary.tsx", measure: "Zeilen", max: 544 },
-  { file: "packages/data/src/cloudRepository.ts", measure: "Zeilen", max: 392 },
+  { file: "apps/web/src/screens/cardList/CardLibrary.tsx", measure: "Zeilen", max: 543 },
+  { file: "packages/data/src/cloudRepository.ts", measure: "Zeilen", max: 334 },
   { file: "packages/data/src/cloudRepository.ts", measure: "any-Typen", max: 0 },
-  { file: "packages/data/src/cloudRevisionedWrites.ts", measure: "any-Typen", max: 2 },
+  { file: "packages/data/src/cloudRevisionedWrites.ts", measure: "any-Typen", max: 1 },
   { file: "packages/data/src/syncEngine.ts", measure: "any-Typen", max: 3 },
-  { file: "apps/web/src/indexedDbCoreRepository.ts", measure: "Zeilen", max: 758 },
   { file: "packages/core/src/apkgImportInternal.ts", measure: "any-Typen", max: 3 },
   { file: "packages/data/src/cloudAuth.ts", measure: "any-Typen", max: 3 },
   { file: "apps/web/src/documentModel.ts", measure: "any-Typen", max: 0 },

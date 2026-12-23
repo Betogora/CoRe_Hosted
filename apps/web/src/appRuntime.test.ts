@@ -44,9 +44,6 @@ test("build chunking isolates Preact and Supabase without inventing broad vendor
   assert.equal(manualChunkForModule("C:/repo/node_modules/@supabase/auth-js/index.js"), "supabase-vendor");
   assert.equal(manualChunkForModule("C:/repo/node_modules/ts-fsrs/dist/index.js"), "scheduler-vendor");
   assert.equal(manualChunkForModule("C:/repo/node_modules/xss/dist/xss.js"), "html-safety-vendor");
-  assert.equal(manualChunkForModule("C:/repo/apps/web/src/indexedDbCoreRepository.ts"), "local-persistence");
-  assert.equal(manualChunkForModule("C:/repo/apps/web/src/indexedDbCardBodies.ts"), "local-persistence");
-  assert.equal(manualChunkForModule("C:/repo/apps/web/src/indexedDbStore.ts"), undefined);
   assert.equal(manualChunkForModule("C:/repo/packages/data/src/cloudRepository.ts"), "cloud-repository");
   assert.equal(manualChunkForModule("C:/repo/packages/data/src/cloudRevisionedWrites.ts"), "cloud-repository");
   assert.equal(manualChunkForModule("C:/repo/packages/data/src/cloudRepositoryValidation.ts"), undefined);

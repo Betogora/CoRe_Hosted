@@ -2,15 +2,14 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
-import { ANKI_PACKAGE_MAX_BYTES, type ImportCommitGraph, type ImportCommitTarget, type ImportGraphChunk } from "./apkgImport.ts";
-import { createCoreDeck, createNote } from "#core/coreModel.ts";
+import { ANKI_PACKAGE_MAX_BYTES } from "./apkgImport.ts";
+import { createBasicNote, createCoreDeck, createNote } from "#core/coreModel.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { createCreationWorkflow, createImportCloudSyncTask, type CommitImport } from "./creationWorkflow.ts";
-import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
 import type { MediaSyncProgress, MediaSyncTask } from "./mediaStore.ts";
-import type { ImportMediaFile } from "#data/workspaceRepository.ts";
+import type { ImportGraph } from "#data/workspaceRepository.ts";
 import type { ImportedDeckPersistence } from "#data/importCommands.ts";
+import { createTestImportGraph, openTestRepository } from "../../../tests/support/localReplica.ts";
 
 type WorkflowMediaStore = NonNullable<Parameters<typeof createCreationWorkflow>[0]>["mediaStore"];
 
@@ -61,42 +60,7 @@ function persistence(overrides: Partial<ImportedDeckPersistence> = {}): Imported
   return { decks: [], rootDeck: null, rootDeckIds: [], createdCount: 0, keptLocalEdits: 0, olderInPackage: 0, missingInPackage: 0, cloudTask: readyCloudTask(), ...overrides };
 }
 
-Object.assign(globalThis, { IDBKeyRange });
-
-const COMMIT_SETTINGS = { userId: "user-1", deckSettings: {}, noteTypeSourceTargets: [], resume: false };
-
-/** Only reports media and committed cards, as the replica's commit does. */
-function fakeCommitGraph(chunks: ImportGraphChunk[], cardCount: number): ImportCommitGraph {
-  return {
-    deckCount: 1,
-    noteCount: 0,
-    cardCount,
-    reviewEventCount: 0,
-    mediaCount: 0,
-    ankiGuids: [],
-    async commit(target) {
-      for (const chunk of chunks) {
-        if (chunk.kind === "media") await target.saveMedia(chunk.file);
-        if (chunk.kind === "notes") await target.committedCards(chunk.cards.length);
-      }
-      return { scope: { deckIds: [], noteTypeSourceIds: [], noteIds: [], cardIds: [], reviewEventIds: [] }, keptLocalEdits: 0, olderInPackage: 0, missingInPackage: 0 };
-    },
-    dispose() {},
-  };
-}
-
-function fakeTarget(overrides: Partial<ImportCommitTarget>): ImportCommitTarget {
-  return {
-    database: null as unknown as IDBDatabase,
-    lockWrites: () => Promise.reject(new Error("Kein Replikat")),
-    reimportMatches: async () => ({ notes: [], cards: [] }),
-    saveMedia: async () => {},
-    committedCards: async () => {},
-    ...overrides,
-  };
-}
-
-async function commitToReplica(graph: ImportCommitGraph, onMedia: (file: ImportMediaFile) => Promise<void>) {
+async function commitToReplica(graph: ImportGraph, options: Omit<Parameters<CommitImport>[1], "coreMode">) {
   const userId = randomUUID();
   const initialState = {
     version: 6,
@@ -110,9 +74,9 @@ async function commitToReplica(graph: ImportCommitGraph, onMedia: (file: ImportM
     notes: [],
     updatedAt: "2026-11-01T00:00:00.000Z",
   } as unknown as WorkspaceState;
-  const repository = await createIndexedDbCoreRepository({ userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const repository = await openTestRepository({ userId, initialState });
   try {
-    return await repository.commitImportGraph(graph, { deckSettings: {}, onMedia });
+    return await repository.commitImportGraph(graph, { deckSettings: {}, ...options });
   } finally {
     repository.close();
   }
@@ -382,8 +346,8 @@ test("eine lokale APKG wird mit Analyse-Schritten in der Vorschau angezeigt und 
   const steps: string[] = [];
   const rootDeck = createCoreDeck({ id: "deck-root", name: "Welt-Hauptstädte", source: "anki-apkg" });
   const workflow = createCreationWorkflow({
-    async commitImport(graph, { onMedia }) {
-      const { scope } = await commitToReplica(graph, onMedia);
+    async commitImport(graph, options) {
+      const { scope } = await commitToReplica(graph, options);
       return persistence({ decks: [rootDeck], rootDeck, createdCount: scope.cardIds.length });
     },
   });
@@ -405,24 +369,33 @@ test("der Commit meldet monotonen Fortschritt und endet erst nach der Persistenz
   const progress: number[] = [];
   let completedBeforePersistence = false;
   const workflow = createCreationWorkflow({
-    async commitImport(graph) {
-      await graph.commit(fakeTarget({
-        async committedCards() { completedBeforePersistence ||= progress.includes(100); },
-      }), COMMIT_SETTINGS);
+    async commitImport(graph, options) {
+      await commitToReplica(graph, {
+        ...options,
+        onCommittedCards(count) {
+          options.onCommittedCards!(count);
+          completedBeforePersistence ||= progress.includes(100);
+        },
+      });
       assert.equal(progress.at(-1), 80);
       return persistence();
     },
   });
   const preview = (await workflow.parseApkgFile(await fixtureFile("world-capitals.apkg"))).preview!;
-  const chunks: ImportGraphChunk[] = [
-    { kind: "decks", decks: [] },
-    { kind: "notes", notes: [], noteSources: [], cards: Array.from({ length: 2 }, () => preview.samples[0].card) },
-    { kind: "notes", notes: [], noteSources: [], cards: [preview.samples[1].card] },
+  const { deckId } = preview.samples[0].card;
+  const notes = (count: number) => {
+    const graphs = Array.from({ length: count }, () => createBasicNote(deckId, "Frage", "Antwort"));
+    return { kind: "notes" as const, notes: graphs.map(({ note }) => note), noteSources: [], cards: graphs.flatMap(({ cards }) => cards) };
+  };
+  const commitGraph = createTestImportGraph({ cardCount: 3 }, () => [
+    { kind: "decks", decks: [{ id: deckId, ankiDeckId: "1", name: "Stapel", hierarchyPath: ["Stapel"], parentDeckId: null }] },
+    notes(2),
+    notes(1),
     { kind: "reviews", values: [] },
-  ];
+  ]);
   preview.commitGraph.dispose();
 
-  await workflow.commitApkgPreview({ ...preview, commitGraph: fakeCommitGraph(chunks, 3) }, { onProgress: (percent) => progress.push(percent) });
+  await workflow.commitApkgPreview({ ...preview, commitGraph }, { onProgress: (percent) => progress.push(percent) });
 
   assert.equal(completedBeforePersistence, false);
   assert.deepEqual(progress, [0, 10, 57, 80, 100]);
@@ -459,8 +432,8 @@ test("Paketmedien werden lokal gespeichert und erst nach den Cloud-Daten hochgel
         return task;
       },
     }),
-    async commitImport(graph, { onMedia }) {
-      await commitToReplica(graph, onMedia);
+    async commitImport(graph, options) {
+      await commitToReplica(graph, options);
       return persistence({ cloudTask });
     },
   });
@@ -484,8 +457,8 @@ test("ein nicht lokal speicherbares Paketmedium bricht den Commit sichtbar ab", 
       async cacheMedia() { return { persisted: false, count: 0, errors: [] }; },
       syncQueuedMedia() { uploads += 1; return mediaTask(); },
     }),
-    async commitImport(graph, { onMedia }) {
-      await graph.commit(fakeTarget({ saveMedia: onMedia }), COMMIT_SETTINGS);
+    async commitImport(graph, options) {
+      await commitToReplica(graph, options);
       return persistence();
     },
   });
@@ -494,7 +467,7 @@ test("ein nicht lokal speicherbares Paketmedium bricht den Commit sichtbar ab", 
   preview.commitGraph.dispose();
 
   await assert.rejects(
-    () => workflow.commitApkgPreview({ ...preview, commitGraph: fakeCommitGraph([{ kind: "media", file: media }], 0) }),
+    () => workflow.commitApkgPreview({ ...preview, commitGraph: createTestImportGraph({}, () => [{ kind: "media", file: media }]) }),
     { message: "Die Mediendatei „bild.png“ konnte nicht lokal gespeichert werden." },
   );
   assert.equal(uploads, 0);

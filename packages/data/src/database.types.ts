@@ -23,6 +23,7 @@ export type Database = {
           meta: Json
           performance: Json
           quality_status: string
+          revised_change_id: number
           revision: number
           updated_at: string
           updated_by_device_id: string | null
@@ -42,6 +43,7 @@ export type Database = {
           meta?: Json
           performance?: Json
           quality_status?: string
+          revised_change_id?: number
           revision?: number
           updated_at?: string
           updated_by_device_id?: string | null
@@ -61,6 +63,7 @@ export type Database = {
           meta?: Json
           performance?: Json
           quality_status?: string
+          revised_change_id?: number
           revision?: number
           updated_at?: string
           updated_by_device_id?: string | null
@@ -117,6 +120,7 @@ export type Database = {
           note_id: string
           prompt_key: string
           reps: number
+          revised_change_id: number
           revision: number
           source_scheduler: Json | null
           stability: number
@@ -171,6 +175,7 @@ export type Database = {
           note_id: string
           prompt_key: string
           reps?: number
+          revised_change_id?: number
           revision?: number
           source_scheduler?: Json | null
           stability?: number
@@ -225,6 +230,7 @@ export type Database = {
           note_id?: string
           prompt_key?: string
           reps?: number
+          revised_change_id?: number
           revision?: number
           source_scheduler?: Json | null
           stability?: number
@@ -318,6 +324,7 @@ export type Database = {
           id: string
           name: string
           parent_deck_id: string | null
+          revised_change_id: number
           revision: number
           source: string
           sync_change_id: number
@@ -335,6 +342,7 @@ export type Database = {
           id: string
           name: string
           parent_deck_id?: string | null
+          revised_change_id?: number
           revision?: number
           source: string
           sync_change_id?: number
@@ -352,6 +360,7 @@ export type Database = {
           id?: string
           name?: string
           parent_deck_id?: string | null
+          revised_change_id?: number
           revision?: number
           source?: string
           sync_change_id?: number
@@ -668,6 +677,8 @@ export type Database = {
           marked: boolean
           media: Json
           note_type_source_id: string | null
+          prompt_keys: string[] | null
+          revised_change_id: number
           revision: number
           search_fields: Json
           search_text: string
@@ -693,6 +704,8 @@ export type Database = {
           marked?: boolean
           media?: Json
           note_type_source_id?: string | null
+          prompt_keys?: string[] | null
+          revised_change_id?: number
           revision?: number
           search_fields?: Json
           search_text?: string
@@ -718,6 +731,8 @@ export type Database = {
           marked?: boolean
           media?: Json
           note_type_source_id?: string | null
+          prompt_keys?: string[] | null
+          revised_change_id?: number
           revision?: number
           search_fields?: Json
           search_text?: string
@@ -993,51 +1008,33 @@ export type Database = {
       }
       sync_conflicts: {
         Row: {
-          base_revision: number | null
           created_at: string
           entity_id: string
           entity_table: string
+          field_key: string
           id: string
-          local_revision: number | null
-          local_value: Json
-          remote_revision: number | null
-          remote_value: Json
-          resolution: Json
-          resolved_at: string | null
-          status: string
-          updated_by_device_id: string | null
+          postponed: boolean
+          text: string
           user_id: string
         }
         Insert: {
-          base_revision?: number | null
           created_at?: string
           entity_id: string
           entity_table: string
+          field_key: string
           id: string
-          local_revision?: number | null
-          local_value?: Json
-          remote_revision?: number | null
-          remote_value?: Json
-          resolution?: Json
-          resolved_at?: string | null
-          status?: string
-          updated_by_device_id?: string | null
+          postponed?: boolean
+          text: string
           user_id: string
         }
         Update: {
-          base_revision?: number | null
           created_at?: string
           entity_id?: string
           entity_table?: string
+          field_key?: string
           id?: string
-          local_revision?: number | null
-          local_value?: Json
-          remote_revision?: number | null
-          remote_value?: Json
-          resolution?: Json
-          resolved_at?: string | null
-          status?: string
-          updated_by_device_id?: string | null
+          postponed?: boolean
+          text?: string
           user_id?: string
         }
         Relationships: []
@@ -1075,17 +1072,12 @@ export type Database = {
     }
     Functions: {
       apply_entity_mutations: {
-        Args: {
-          p_device_id: string
-          p_flushed_at: string
-          p_rows: Json
-          p_table: string
-        }
+        Args: { p_device_id: string; p_rows: Json; p_table: string }
         Returns: Json
       }
-      delete_account_deck_tree: {
-        Args: { p_deck_id: string; p_deleted_at?: string; p_device_id?: string }
-        Returns: Json
+      delete_account_entities: {
+        Args: { p_device_id: string; p_rows: Json }
+        Returns: undefined
       }
       get_account_bootstrap: {
         Args: { p_cursor?: string; p_limit?: number; p_max_bytes?: number }
@@ -1113,20 +1105,6 @@ export type Database = {
       }
       hydrate_account_cards: {
         Args: { p_card_ids: string[]; p_note_ids?: string[] }
-        Returns: Json
-      }
-      list_account_card_catalog: {
-        Args: {
-          p_cursor?: Json
-          p_deck_id: string
-          p_include_total?: boolean
-          p_limit?: number
-          p_offset?: number
-          p_query?: string
-          p_sort_direction?: string
-          p_sort_field?: string
-          p_terms?: Json
-        }
         Returns: Json
       }
       list_account_card_study_states: {
@@ -1179,6 +1157,7 @@ export type Database = {
           similarity: number
         }[]
       }
+      list_study_catalog: { Args: { p_deck_ids: string[] }; Returns: Json }
       load_reimport_targets: { Args: { p_guids: string[] }; Returns: Json }
       patch_account_profile: {
         Args: { p_insert?: Json; p_patch: Json }
@@ -1207,7 +1186,6 @@ export type Database = {
       record_review_atomic: {
         Args: {
           p_card_id: string
-          p_card_updated_at: string
           p_device_id: string
           p_event: Json
           p_study: Json
@@ -1221,22 +1199,9 @@ export type Database = {
         Args: { p_device_id: string; p_reviews: Json }
         Returns: Json
       }
-      search_account_card_catalog: {
-        Args: {
-          p_deck_ids: string[]
-          p_limit?: number
-          p_query: string
-          p_sort_direction?: string
-          p_sort_field?: string
-          p_terms?: Json
-        }
-        Returns: Json
-      }
       undo_review_atomic: {
         Args: {
           p_card_id: string
-          p_card_updated_at: string
-          p_device_id: string
           p_event_id: string
           p_study: Json
           p_variant_id: string

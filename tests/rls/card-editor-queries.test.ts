@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { listAccountCardCatalog, listAccountTags, listCardReviewEvents, listSimilarNotes, recordAtomicReviews, searchAccountCardCatalog } from "#data/cloudRepository.ts";
+import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { listAccountTags, listCardReviewEvents, listSimilarNotes, listStudyCatalog, recordAtomicReviews } from "#data/cloudRepository.ts";
 import { createBasicNote, createCoreDeck, setCardLeech } from "#core/coreModel.ts";
 import { stableId } from "#core/ids.ts";
+import type { CardCatalogEntry, NoteIndexEntry } from "#core/workspaceReplica.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import type { Card, Deck, Note, ReviewEvent } from "#core/coreTypes.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
@@ -16,7 +18,7 @@ function requiredEnvironment(name: string): string {
 }
 
 async function signedInClient(url: string, key: string, email: string, password: string): Promise<{ client: SupabaseClient; userId: string }> {
-  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const client = createClient(url, key, { global: { headers: CORE_API_HEADERS }, auth: { persistSession: false, autoRefreshToken: false } });
   let result = await client.auth.signInWithPassword({ email, password });
   if (result.error) {
     await client.auth.signUp({ email, password });
@@ -41,7 +43,7 @@ async function seedNotes(client: SupabaseClient, deviceId: string, contents: Arr
   return { deck: seeded.decks[0] as Deck, notes: seeded.notes as Note[], cards: seeded.decks[0].cards as Card[] };
 }
 
-test("Tag-Verzeichnis, ähnliche Inhalte, Suchbegriffe und Lernbremse bleiben je Konto getrennt", async () => {
+test("Tag-Verzeichnis, ähnliche Inhalte, nächste Lernkarten und Lernbremse bleiben je Konto getrennt", async () => {
   const url = requiredEnvironment("VITE_SUPABASE_URL");
   const key = requiredEnvironment("VITE_SUPABASE_PUBLISHABLE_KEY");
   assert.equal(isLocalSupabaseUrl(url), true, "Der Test darf nur gegen lokales Supabase laufen.");
@@ -69,14 +71,15 @@ test("Tag-Verzeichnis, ähnliche Inhalte, Suchbegriffe und Lernbremse bleiben je
   assert.deepEqual(await listSimilarNotes(b.client, seededA.notes[0].id), [], "fremde Inhalte bleiben unsichtbar");
 
   const deckId = seededA.deck.id;
-  const ids = async (query: string) => (await listAccountCardCatalog(a.client, { deckId, query })).items.map((entry) => entry.id).sort();
-  assert.deepEqual(await ids("tag:#ak::herz"), [seededA.cards[0].id, seededA.cards[1].id].sort(), "Kinder und Schreibweisen zählen mit");
-  assert.deepEqual(await ids("tag:#ak::herz flag:3"), [seededA.cards[0].id]);
-  assert.deepEqual(await ids("-flag:3 tag:#ak"), [seededA.cards[1].id]);
-  assert.deepEqual(await ids("tag:none"), [seededA.cards[2].id]);
-  assert.deepEqual(await ids("organ tag:none"), [seededA.cards[2].id]);
-  const searched = await searchAccountCardCatalog(a.client, { deckIds: [deckId], query: "flag:3" });
-  assert.deepEqual(searched.get(deckId)?.items.map((entry) => [entry.id, entry.ankiFlag, entry.tagKeys]), [[seededA.cards[0].id, 3, ["#ak", "#ak::herz", "#ak::herz::klappen", "eigen"]]]);
+  const nextCards = async (client: SupabaseClient) => {
+    const [notes, cards] = await listStudyCatalog(client, [deckId], 7);
+    return { notes: notes.entities as NoteIndexEntry[], cards: cards.entities as CardCatalogEntry[], cursor: cards.cursor };
+  };
+  const next = await nextCards(a.client);
+  assert.deepEqual(next.cards.map((entry) => entry.id), seededA.cards.map((card) => card.id).sort());
+  assert.deepEqual(next.notes.map((note) => note.noteId), seededA.notes.map((note) => note.id).sort(), "jede Karte kommt mit ihrem Inhalt");
+  assert.deepEqual([next.cards.find((entry) => entry.id === seededA.cards[0].id)?.ankiFlag, next.cursor], [3, 7]);
+  assert.deepEqual(await nextCards(b.client), { notes: [], cards: [], cursor: 7 }, "ein fremder Stapel liefert nichts");
 
   const leeched = setCardLeech(seededA.cards[2], "2026-10-30T12:00:00.000Z", "2026-10-30T12:00:00.000Z");
   const event: ReviewEvent = {
@@ -85,7 +88,7 @@ test("Tag-Verzeichnis, ähnliche Inhalte, Suchbegriffe und Lernbremse bleiben je
   };
   const [persisted] = await recordAtomicReviews(a.client, [{ event, card: { id: leeched.id, study: leeched.study, updatedAt: leeched.updatedAt }, variant: null }], { deviceId: stableId("device_editor_a") });
   assert.equal(Date.parse(persisted.entities.card.study.leechedAt ?? ""), Date.parse("2026-10-30T12:00:00.000Z"));
-  assert.deepEqual(await ids("tag:leech"), [leeched.id]);
+  assert.deepEqual((await nextCards(a.client)).cards.filter((entry) => entry.leeched).map((entry) => entry.id), [leeched.id]);
   assert.deepEqual((await listCardReviewEvents(a.client, leeched.id)).map((entry) => entry.flags.kind), ["manual_leech"]);
   assert.deepEqual(await listCardReviewEvents(b.client, leeched.id), []);
 });

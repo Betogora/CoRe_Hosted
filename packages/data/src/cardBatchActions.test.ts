@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { prepareTextReplace, runCardBatch, type CardBatchDependencies } from "./cardBatchActions.ts";
 import { addCardVariant, createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
-
-Object.assign(globalThis, { IDBKeyRange });
+import { openTestRepository } from "../../../tests/support/localReplica.ts";
 
 const CREATED_AT = "2026-11-01T00:00:00.000Z";
 const NOW = "2026-11-09T10:00:00.000Z";
@@ -31,7 +28,7 @@ async function setup(count: number) {
     notes: graphs.map((graph) => graph.note),
     updatedAt: CREATED_AT,
   };
-  const repository = await createIndexedDbCoreRepository({ userId: randomUUID(), initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const repository = await openTestRepository({ userId: randomUUID(), initialState });
   const dependencies: CardBatchDependencies = {
     repository,
     openCards: (ids) => repository.loadCardBodies(ids),
@@ -83,6 +80,15 @@ test("Löschen entfernt die Inhalte samt Geschwistern; Rückgängig stellt alle 
   assert.ok(await repository.loadCardBody("card-0-reverse"));
   assert.ok((await repository.listCatalogPage("deck-b")).items.some((entry) => entry.id === "card-0-reverse"));
   assert.equal((await repository.loadCardBody(forward[0]))?.card.variants.length, 1, "die Varianten kehren mit der Karte zurück");
+});
+
+test("Rückgängig einer Löschung zählt Inhalte als übersprungen, die ein anderes Gerät schon zurückgebracht hat", async () => {
+  const { repository, dependencies, forward } = await setup(2);
+  const graph = (await repository.loadNoteGraph("note-0"))!;
+  const result = await runCardBatch(dependencies, forward, { kind: "delete" });
+  repository.outbox.remove(repository.outbox.listPending().map((mutation) => mutation.id));
+  await repository.applyHydratedBodies({ notes: [{ ...graph.note, revision: 4 }], cards: graph.cards });
+  assert.deepEqual(await result.undo(), { restoredCount: 2, skippedCount: 2 });
 });
 
 test("Lernstandsaktionen laufen als manuelle Ereignisse; Rückgängig überspringt zwischenzeitlich geänderte Karten (KV4)", async () => {

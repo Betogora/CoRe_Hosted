@@ -242,16 +242,12 @@ do $$
 declare
   started_at timestamptz;
   result jsonb;
-  row_count integer;
+  page_cursor bigint := 0;
   statistics_runs numeric[] := '{}';
-  catalog_runs numeric[] := '{}';
+  catalog_page_runs numeric[] := '{}';
   bootstrap_runs numeric[] := '{}';
   review_runs numeric[] := '{}';
   import_runs numeric[] := '{}';
-  catalog_page_runs numeric[] := '{}';
-  direct_page_runs numeric[] := '{}';
-  summary_runs numeric[] := '{}';
-  direct_summary_runs numeric[] := '{}';
 begin
   for run_number in 1..5 loop
     started_at := pg_catalog.clock_timestamp();
@@ -259,8 +255,9 @@ begin
     statistics_runs := pg_catalog.array_append(statistics_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
 
     started_at := pg_catalog.clock_timestamp();
-    select public.list_account_card_catalog(pg_temp.benchmark_id('replica-benchmark-deck'), 'skalierungsfrage 99999', 'sortField', 'asc', null, 50, true) into result;
-    catalog_runs := pg_catalog.array_append(catalog_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
+    select public.pull_account_catalog_delta(page_cursor, 5000, 4194304) into result;
+    page_cursor := (result->>'nextCursor')::bigint;
+    catalog_page_runs := pg_catalog.array_append(catalog_page_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
 
     started_at := pg_catalog.clock_timestamp();
     select public.get_account_bootstrap('', 200, 204800) into result;
@@ -271,7 +268,6 @@ begin
     select public.record_review_atomic(
       pg_temp.benchmark_id('replica-card-' || pg_catalog.lpad((run_number * 5)::text, 6, '0')),
       '{"state":"learning","due_at":"2026-08-18T12:10:00Z","stability":1,"difficulty":5,"reps":1,"lapses":0,"interval_days":0,"learning_step_index":1,"last_reviewed_at":"2026-08-18T12:00:00Z","last_rating":"good","stability_fast":1,"desired_retention":0.93,"maturity_band":"learning","learning_success_count":1,"is_graduated":false,"variant_stage":0}'::jsonb,
-      '2026-08-18T12:00:00Z',
       null, null, null,
       pg_catalog.jsonb_build_object(
         'id', pg_temp.benchmark_id('replica-atomic-review-' || run_number),
@@ -289,66 +285,37 @@ begin
     ) into result;
     review_runs := pg_catalog.array_append(review_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
 
-    -- Import-Schreibbatch: 250 Inhalte und 250 Karten wie ein Commit-Chunk, mengenbasiert über die Trigger.
+    -- Import-Schreibbatch: 250 Inhalte und 250 Karten auf dem Weg, den das Gerät nimmt.
     started_at := pg_catalog.clock_timestamp();
-    insert into public.notes (id, user_id, content, search_text, sort_text, source)
-    select pg_temp.benchmark_id('replica-import-note-' || run_number || '-' || series_id), '00000000-0000-0000-0000-000000000042',
-      pg_catalog.jsonb_build_object('schemaVersion', 1,
-        'fields', pg_catalog.jsonb_build_array(
-          pg_catalog.jsonb_build_object('id', 'front', 'name', 'Vorderseite', 'role', 'prompt', 'html', 'Importfrage ' || series_id),
-          pg_catalog.jsonb_build_object('id', 'back', 'name', 'Rückseite', 'role', 'answer', 'html', 'Importantwort ' || series_id)),
-        'interaction', '{"kind":"reveal","prompts":[{"key":"forward","name":"Vorwärts","instruction":"","questionFieldIds":["front"],"answerFieldIds":["back"],"requires":null,"typeInFieldId":null}]}'::jsonb,
-        'speech', '[]'::jsonb, 'tags', '[]'::jsonb),
-      'importfrage ' || series_id || ' importantwort ' || series_id, 'Importfrage ' || series_id, 'manual'
-    from pg_catalog.generate_series(1, 250) as series_id;
-    insert into public.cards (id, user_id, note_id, deck_id, prompt_key, due_at)
-    select pg_temp.benchmark_id('replica-import-card-' || run_number || '-' || series_id), '00000000-0000-0000-0000-000000000042',
-      pg_temp.benchmark_id('replica-import-note-' || run_number || '-' || series_id), pg_temp.benchmark_id('replica-benchmark-deck'), 'forward', '2026-08-18T12:00:00Z'
-    from pg_catalog.generate_series(1, 250) as series_id;
+    perform public.apply_entity_mutations('notes', (
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('base_revision', null, 'row', pg_catalog.jsonb_build_object(
+        'id', pg_temp.benchmark_id('replica-import-note-' || run_number || '-' || series_id),
+        'content', pg_catalog.jsonb_build_object('schemaVersion', 1,
+          'fields', pg_catalog.jsonb_build_array(
+            pg_catalog.jsonb_build_object('id', 'front', 'name', 'Vorderseite', 'role', 'prompt', 'html', 'Importfrage ' || series_id),
+            pg_catalog.jsonb_build_object('id', 'back', 'name', 'Rückseite', 'role', 'answer', 'html', 'Importantwort ' || series_id)),
+          'interaction', '{"kind":"reveal","prompts":[{"key":"forward","name":"Vorwärts","instruction":"","questionFieldIds":["front"],"answerFieldIds":["back"],"requires":null,"typeInFieldId":null}]}'::jsonb,
+          'speech', '[]'::jsonb, 'tags', '[]'::jsonb),
+        'media', '{}'::jsonb, 'source', 'manual', 'marked', false, 'content_revision', 1,
+        'search_text', 'importfrage ' || series_id || ' importantwort ' || series_id, 'sort_text', 'Importfrage ' || series_id, 'search_fields', '[]'::jsonb,
+        'created_at', '2026-08-18T12:00:00Z')))
+      from pg_catalog.generate_series(1, 250) as series_id), pg_temp.benchmark_id('replica-benchmark-device'));
+    perform public.apply_entity_mutations('cards', (
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('base_revision', null, 'row', pg_catalog.jsonb_build_object(
+        'id', pg_temp.benchmark_id('replica-import-card-' || run_number || '-' || series_id),
+        'note_id', pg_temp.benchmark_id('replica-import-note-' || run_number || '-' || series_id),
+        'deck_id', pg_temp.benchmark_id('replica-benchmark-deck'),
+        'prompt_key', 'forward', 'status', 'active', 'anki_flag', 0, 'state', 'new', 'due_at', '2026-08-18T12:00:00Z',
+        'created_at', '2026-08-18T12:00:00Z')))
+      from pg_catalog.generate_series(1, 250) as series_id), pg_temp.benchmark_id('replica-benchmark-device'));
     import_runs := pg_catalog.array_append(import_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
-
-    -- K4.2: erste Kartenseite über die Projektion gegenüber direkten Indizes auf `cards` und `notes`.
-    started_at := pg_catalog.clock_timestamp();
-    select public.list_account_card_catalog(pg_temp.benchmark_id('replica-benchmark-deck'), '', 'sortField', 'asc', null, 50, false) into result;
-    catalog_page_runs := pg_catalog.array_append(catalog_page_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
-
-    started_at := pg_catalog.clock_timestamp();
-    select count(*) into row_count from (
-      select card_row.id
-      from public.cards as card_row
-      join public.notes as note_row on note_row.user_id = card_row.user_id and note_row.id = card_row.note_id
-      where card_row.user_id = '00000000-0000-0000-0000-000000000042'
-        and card_row.deck_id = pg_temp.benchmark_id('replica-benchmark-deck')
-        and card_row.deleted_at is null
-      order by lower(note_row.sort_text), card_row.id
-      limit 50
-    ) as page;
-    direct_page_runs := pg_catalog.array_append(direct_page_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
-
-    -- K4.2: Stapelzähler aus der Projektion gegenüber einer direkten Aggregation.
-    started_at := pg_catalog.clock_timestamp();
-    select count(*) into row_count from public.deck_study_summaries where user_id = '00000000-0000-0000-0000-000000000042';
-    summary_runs := pg_catalog.array_append(summary_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
-
-    started_at := pg_catalog.clock_timestamp();
-    select count(*) into row_count from (
-      select deck_id, count(*) filter (where state = 'new'), count(*) filter (where state in ('learning', 'relearning')), count(*) filter (where status = 'suspended')
-      from public.cards
-      where user_id = '00000000-0000-0000-0000-000000000042' and deleted_at is null
-      group by deck_id
-    ) as summary;
-    direct_summary_runs := pg_catalog.array_append(direct_summary_runs, round(extract(epoch from (pg_catalog.clock_timestamp() - started_at)) * 1000, 2));
   end loop;
 
   raise notice 'CORE_STATISTICS_RPC_MS=%', pg_catalog.array_to_json(statistics_runs);
-  raise notice 'CORE_CATALOG_SEARCH_MS=%', pg_catalog.array_to_json(catalog_runs);
+  raise notice 'CORE_CATALOG_PAGE_MS=%', pg_catalog.array_to_json(catalog_page_runs);
   raise notice 'CORE_BOOTSTRAP_RPC_MS=%', pg_catalog.array_to_json(bootstrap_runs);
   raise notice 'CORE_ATOMIC_REVIEW_MS=%', pg_catalog.array_to_json(review_runs);
   raise notice 'CORE_IMPORT_BATCH_MS=%', pg_catalog.array_to_json(import_runs);
-  raise notice 'CORE_CATALOG_PAGE_MS=%', pg_catalog.array_to_json(catalog_page_runs);
-  raise notice 'CORE_DIRECT_PAGE_MS=%', pg_catalog.array_to_json(direct_page_runs);
-  raise notice 'CORE_SUMMARY_READ_MS=%', pg_catalog.array_to_json(summary_runs);
-  raise notice 'CORE_DIRECT_SUMMARY_MS=%', pg_catalog.array_to_json(direct_summary_runs);
 end
 $$;
 

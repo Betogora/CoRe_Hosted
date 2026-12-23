@@ -6,7 +6,6 @@ import { deleteLearningDocument, listLearningDocuments, writeLearningDocument } 
 import { sanitizeCardHtml, stripHtml } from "#core/htmlSafety.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { makeId } from "#core/ids.ts";
-import { rewriteIdsAsUuids } from "./indexedDbStore.ts";
 import { buildSortedDeckChildren } from "#core/deckOrdering.ts";
 
 const identifier = v.pipe(v.string(), v.minLength(1), v.maxLength(200));
@@ -108,8 +107,8 @@ async function withSummaryStore<T>(userId: string, mode: IDBTransactionMode, run
   if (typeof indexedDB === "undefined") throw new Error("Der lokale Speicher für Zusammenfassungen ist nicht verfügbar.");
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(`core.learningSummaries.v2.${encodeURIComponent(userId)}`, 2);
-    request.onupgradeneeded = (event) => {
-      if (event.oldVersion) return rewriteIdsAsUuids(request.transaction!.objectStore("summaries"));
+    request.onupgradeneeded = () => {
+      for (const name of request.result.objectStoreNames) request.result.deleteObjectStore(name);
       request.result.createObjectStore("summaries", { keyPath: "id" }).createIndex("deckId", "deckId");
       indexedDB.deleteDatabase(`core.learningSummaries.v1.${encodeURIComponent(userId)}`); // Nur lokal gespeicherte Altfassungen entfallen.
     };

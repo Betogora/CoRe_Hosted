@@ -13,6 +13,8 @@ import { CLOUD_ENVIRONMENT, measureStarts, recordCloud, type StartMeasurement } 
 
 const ROOT = path.join(import.meta.dirname, "..");
 const WORK = path.join(ROOT, "test-results", "messlatte");
+/** Like the checkout below outside a synchronized project folder, which moves fresh files to the cloud while they are served. */
+const BUILDS = path.join(os.tmpdir(), "core-messlatte-builds");
 /** `main` right before the rebuild began (docs/todo.md, „Umbau“). */
 const REBUILD_START = "72ae664d";
 const TOUCH_TARGET_PX = 44;
@@ -101,7 +103,7 @@ async function record() {
   await provisionLocalE2EAccounts(createLocalPrivilegedTestEnvironment(status, process.env));
   Object.assign(process.env, environment);
   await resetTestAccount(loadE2EEnvironment());
-  const output = path.join(WORK, "dist-ist");
+  const output = path.join(BUILDS, "dist-ist");
   build(ROOT, output);
   console.log((await recordCloud(output, environment.VITE_SUPABASE_URL!, { email: environment.CORE_E2E_EMAIL!, password: environment.CORE_E2E_PASSWORD! })).join("\n"));
 }
@@ -125,7 +127,7 @@ function reportStarts(measurements: StartMeasurement[]) {
   details.push(startTable(comparisons), `Hauptwert des Start-Hillclimbs: ${startScore(comparisons).toLocaleString("de-DE", { maximumFractionDigits: 3 })} (unter 1 ist schneller)`);
 }
 
-mkdirSync(WORK, { recursive: true });
+for (const directory of [WORK, BUILDS]) mkdirSync(directory, { recursive: true });
 const merged = list("starts");
 let title = "Zusammengeführte Startmessungen";
 if (process.argv.includes("--aufzeichnen")) {
@@ -137,7 +139,7 @@ if (merged) {
 } else {
   const war = git("rev-parse", "--short=8", argument("war") ?? REBUILD_START);
   title = `War: ${war}, Ist: ${git("rev-parse", "--short=8", "HEAD")}${git("status", "--porcelain", "--", "apps", "packages") ? " mit offenen Änderungen" : ""}`;
-  const variants = { war: path.join(WORK, `dist-${war}`), ist: path.join(WORK, "dist-ist") };
+  const variants = { war: path.join(BUILDS, `dist-${war}`), ist: path.join(BUILDS, "dist-ist") };
   const buildWar = parts.has("start") && !existsSync(path.join(variants.war, "index.html"));
   if (buildWar || parts.has("daten") || parts.has("touch")) await withCheckout(war, async (before) => {
     if (buildWar) build(before, variants.war);

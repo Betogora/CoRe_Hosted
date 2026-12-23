@@ -77,7 +77,7 @@ Gruppe: Synchronisierung ins Konto
 
 ### Reimport und Neuübersetzung
 
-- Ein Reimport erkennt Inhalte und Karten an ihren Anki-Kennungen, auch nur im Konto liegende. Unbearbeitete Inhalte übernehmen den Paketinhalt, auch bei neuem Notiztyp; lokal bearbeitete und im Paket ältere (wie in Anki) bleiben und werden gezählt.
+- Ein Reimport erkennt Inhalte und Karten an ihren Anki-Kennungen, auch nur im Konto liegende. Unbearbeitete Inhalte übernehmen den Paketinhalt, auch bei neuem Notiztyp; lokal bearbeitete und im Paket ältere (wie in Anki) bleiben und werden gezählt. Verlöre eine vorhandene Karte dabei ihre Abfrage, bleibt der vorhandene Inhalt; nur die Tags ziehen nach.
 - Lernstand, Lernbremse, Verlauf, Aussetzung, Markierung, Flaggen und Stapel vorhandener Karten bleiben; wie in Anki bringen nur neue Karten Lernstand und Verlauf mit, außer beim Fortsetzen einer Übernahme. Neue Abfragen werden neue Karten; im Paket fehlende bleiben und werden gezählt.
 - Tags werden nach [Tags](kartenmodell.md#tags) zusammengeführt. Vorhandene Stapel behalten Name, Ort im Baum und Einstellungen; neue entstehen unter dem heutigen Ort ihres Oberstapels.
 - Ein verbesserter Übersetzer übersetzt unbearbeitete Importe einmal automatisch neu, ohne Karten mit Lernstand zu verlieren, und nennt ihre Zahl.

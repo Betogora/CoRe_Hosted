@@ -51,6 +51,7 @@ test("[Vertrag: Navigation] auf dem Telefon trägt die Insel die Aktionen des Ta
   await expect(content.getByRole("button", { name: /^Erweiterte Suche/ })).toHaveCount(0);
   const head = page.getByTestId("card-library-table").locator("thead");
   await expect(head).not.toHaveAttribute("data-stuck");
+  await expect(page.getByTestId("card-library-table").getByText(/Inselkarte/).nth(15)).toBeAttached();
   await page.mouse.move(200, 400);
   await page.mouse.wheel(0, 900);
   await expect(head).toHaveAttribute("data-stuck", "");

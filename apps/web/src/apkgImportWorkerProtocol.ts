@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 /** Raised with every change of the messages: a tab of an older deploy must not drive a newer worker chunk, or the reverse. */
-export const APKG_WORKER_PROTOCOL_VERSION = 3;
+export const APKG_WORKER_PROTOCOL_VERSION = 4;
 
 export const APKG_WORKER_VERSION_MESSAGE = "Der Import passt nicht zu dieser App-Version. Lade die Seite neu und starte den Import erneut.";
 
@@ -14,23 +14,21 @@ const parseRequestSchema = v.object({
   file: v.instance(Blob),
 });
 
-const commitRequestSchema = v.object({
-  type: v.literal("commit"),
+/** Asks for the translated package, chunk by chunk over `port`; its reader is the thread of the database. */
+const serveRequestSchema = v.object({
+  type: v.literal("serve"),
   version,
   requestId: v.string(),
-  settings: v.looseObject({ userId: v.pipe(v.string(), v.minLength(1)), resume: v.boolean() }),
+  port: v.instance(MessagePort),
 });
 
-/** The main thread's answer to a call of the worker's commit. */
-const replyRequestSchema = v.object({
-  type: v.literal("reply"),
+const mediaSavedRequestSchema = v.object({
+  type: v.literal("media-saved"),
   version,
   requestId: v.string(),
-  callId: v.number(),
-  result: v.unknown(),
 });
 
-const workerRequestSchema = v.variant("type", [parseRequestSchema, commitRequestSchema, replyRequestSchema]);
+const workerRequestSchema = v.variant("type", [parseRequestSchema, serveRequestSchema, mediaSavedRequestSchema]);
 
 const progressResponseSchema = v.object({
   type: v.literal("progress"),
@@ -61,28 +59,24 @@ const errorResponseSchema = v.object({
   message: v.string(),
 });
 
-/** The commit in the worker asks the main thread for the write queue, the outbox, reimport targets and media. */
-const callResponseSchema = v.object({
-  type: v.literal("call"),
+/** The next file for the media store; the worker waits until it is saved. */
+const mediaResponseSchema = v.object({
+  type: v.literal("media"),
   version,
   requestId: v.string(),
-  callId: v.number(),
-  method: v.picklist(["lock", "stage", "release", "matches", "media", "cards"]),
-  args: v.unknown(),
+  file: v.looseObject({ name: v.string(), bytes: v.instance(Uint8Array) }),
 });
 
-const commitDoneResponseSchema = v.object({
-  type: v.literal("commit-done"),
+const servedResponseSchema = v.object({
+  type: v.literal("served"),
   version,
   requestId: v.string(),
-  result: v.looseObject({ scope: v.looseObject({ deckIds: v.array(v.string()) }) }),
 });
 
-const workerResponseSchema = v.variant("type", [progressResponseSchema, resultResponseSchema, errorResponseSchema, callResponseSchema, commitDoneResponseSchema]);
+const workerResponseSchema = v.variant("type", [progressResponseSchema, resultResponseSchema, errorResponseSchema, mediaResponseSchema, servedResponseSchema]);
 
 export type ApkgWorkerRequest = v.InferOutput<typeof workerRequestSchema>;
 export type ApkgWorkerResponse = v.InferOutput<typeof workerResponseSchema>;
-export type ApkgWorkerCallMethod = v.InferOutput<typeof callResponseSchema>["method"];
 /** A message before the sender adds the protocol version. */
 export type Unversioned<T> = T extends unknown ? Omit<T, "version"> : never;
 

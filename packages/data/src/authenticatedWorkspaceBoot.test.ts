@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import "fake-indexeddb/auto";
 import type { User } from "@supabase/supabase-js";
-import { applyBootstrapProfile, bootAuthenticatedWorkspace, firstSyncChanged, startAuthenticatedWorkspaceSessionLifecycle } from "./authenticatedWorkspaceBoot.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
+import { bootAuthenticatedWorkspace, firstSyncChanged, startAuthenticatedWorkspaceSessionLifecycle, withPendingProfileChanges } from "./authenticatedWorkspaceBoot.ts";
+import { openTestRepository } from "../../../tests/support/localReplica.ts";
+import type { Profile } from "#core/coreTypes.ts";
 import type { getSupabaseBrowserClient } from "#web/supabaseClient.ts";
 
 type SupabaseBrowserClient = ReturnType<typeof getSupabaseBrowserClient>;
@@ -30,7 +30,7 @@ function completeProfile(userId: string) {
 test("ein während des Bootstrap bereits versendeter Profilpatch wird nicht von einer älteren Cloud-Antwort überschrieben", async () => {
   const userId = `profile-bootstrap-race-${Date.now()}`;
   const cloudProfile = completeProfile(userId);
-  const repository = await createIndexedDbCoreRepository({
+  const repository = await openTestRepository({
     userId,
     initialState: {
       version: 6,
@@ -46,15 +46,13 @@ test("ein während des Bootstrap bereits versendeter Profilpatch wird nicht von 
   repository.outbox.remove(pendingAtRequest.map((mutation) => mutation.id));
   await repository.outbox.flushPersistence();
 
-  await applyBootstrapProfile(repository, cloudProfile, userId, pendingAtRequest);
-
-  assert.equal(repository.getShellState().profile.displayName, "Offline gespeichert");
+  assert.equal(withPendingProfileChanges(repository, cloudProfile, userId, pendingAtRequest).displayName, "Offline gespeichert");
   repository.close();
 });
 
 test("liefert den lokalen Workspace, bevor der Cloud-Bootstrap beendet ist", async () => {
   const userId = `local-first-${Date.now()}`;
-  const knownDeviceRepository = await createIndexedDbCoreRepository({
+  const knownDeviceRepository = await openTestRepository({
     userId,
     initialState: {
       version: 6,
@@ -64,7 +62,8 @@ test("liefert den lokalen Workspace, bevor der Cloud-Bootstrap beendet ist", asy
       updatedAt: "2026-08-17T10:00:00.000Z",
     },
   });
-  await knownDeviceRepository.setAccountBaselineState("nonempty", 12);
+  await knownDeviceRepository.applyAccountBootstrap({ decks: [], summaries: [], studyOverview: null, profile: completeProfile(userId) as Profile, status: { accountBaselineState: "nonempty", catalogServerCursor: 12 } });
+  await knownDeviceRepository.flush();
   knownDeviceRepository.close();
   let resolveBootstrap: ((value: unknown) => void) | null = null;
   const cloudBootstrap = new Promise((resolve) => { resolveBootstrap = resolve; });
@@ -79,12 +78,12 @@ test("liefert den lokalen Workspace, bevor der Cloud-Bootstrap beendet ist", asy
     },
   } as unknown as SupabaseBrowserClient;
 
-  const boot = await bootAuthenticatedWorkspace(supabase, { id: userId } as User, createIndexedDbCoreRepository);
+  const boot = await bootAuthenticatedWorkspace(supabase, { id: userId } as User, openTestRepository);
   assert.equal(boot.state.version, 6);
   assert.deepEqual(boot.state.notes, []);
   assert.equal(boot.baselineState, "nonempty");
   assert.equal(boot.state.decks.every((deck) => deck.cards.length === 0), true);
-  assert.equal(boot.initialDeckSummaries.summaries.size, 0);
+  assert.equal(boot.initialDeckSummaries, null);
 
   let cloudSyncReady = false;
   void boot.cloudSync.then(() => { cloudSyncReady = true; });

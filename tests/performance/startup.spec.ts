@@ -30,9 +30,7 @@ interface StartupRun {
   targetReadyMs: number;
   workspaceReadyMs: number;
   ttfbMs: number;
-  indexedDbOpenMs: number;
-  indexedDbShellMs: number;
-  indexedDbStartupMetadataMs: number;
+  databaseOpenMs: number;
   firstDeckSummariesMs: number;
   sessionCheckedMs: number;
   bootstrapRpcMs: number;
@@ -187,9 +185,7 @@ async function measureRun(
       targetReadyMs: mark(selectedTarget)?.startTime ?? Number.NaN,
       workspaceReadyMs,
       ttfbMs: navigation?.responseStart ?? Number.NaN,
-      indexedDbOpenMs: measure(measures.indexedDbOpen),
-      indexedDbShellMs: measure(measures.indexedDbShell),
-      indexedDbStartupMetadataMs: measure(measures.indexedDbStartupMetadata),
+      databaseOpenMs: measure(measures.databaseOpen),
       firstDeckSummariesMs: measure(measures.firstDeckSummaries),
       sessionCheckedMs: mark(marks.sessionChecked)?.startTime ?? Number.NaN,
       bootstrapRpcMs: measure(measures.bootstrapRpc),
@@ -199,8 +195,8 @@ async function measureRun(
       dashboardFeatureLoadMs: measure("core:feature:dashboard:load"),
       learnPreloadMs: measure("core:feature:learn:prefetch"),
       decksPreloadMs: measure("core:feature:decks:prefetch"),
-      deckCount: Number(detail(marks.firstDeckSummariesReady)?.deckCount ?? detail(marks.indexedDbShellReady)?.deckCount ?? 0),
-      outboxCount: Number(detail(marks.indexedDbStartupMetadataReady)?.outboxCount ?? 0),
+      deckCount: Number(detail(marks.firstDeckSummariesReady)?.deckCount ?? detail(marks.databaseOpenReady)?.deckCount ?? 0),
+      outboxCount: Number(detail(marks.databaseOpenReady)?.outboxCount ?? 0),
       projectionRebuildCount: Number(detail(marks.firstDeckSummariesReady)?.rebuildCount ?? 0),
       serviceWorkerStatus: String(detail(marks.serviceWorkerContext)?.status ?? "missing"),
       longestBackgroundTaskMs: Math.max(longestProjectionTaskMs, includeAutomaticPreloads ? longestAutomaticPreloadTaskMs : 0),
@@ -361,7 +357,7 @@ test("misst normale, isolierte, Service-Worker-freie und offline Starts", async 
     newDevicePhaseP75Ms: {
       networkAndSession: round(percentile(freshRuns.map((run) => run.sessionCheckedMs), 0.75)),
       bootstrapRpc: round(percentile(freshRuns.map((run) => run.bootstrapRpcMs), 0.75)),
-      indexedDbWrite: round(percentile(freshRuns.map((run) => run.bootstrapApplyMs), 0.75)),
+      localWrite: round(percentile(freshRuns.map((run) => run.bootstrapApplyMs), 0.75)),
       firstDeckSummaries: round(percentile(freshRuns.map((run) => run.firstDeckSummariesMs), 0.75)),
       render: round(percentile(freshRuns.map((run) => run.renderAfterBootstrapMs), 0.75)),
     },

@@ -8,12 +8,8 @@ export const appPerformanceMarks = {
   catalogUsable: "core:catalog_usable",
   workingSetReady: "core:working_set_ready",
   catalogReconciled: "core:catalog_reconciled",
-  indexedDbOpenStart: "core:indexeddb_open_start",
-  indexedDbOpenReady: "core:indexeddb_open_ready",
-  indexedDbShellStart: "core:indexeddb_shell_start",
-  indexedDbShellReady: "core:indexeddb_shell_ready",
-  indexedDbStartupMetadataStart: "core:indexeddb_startup_metadata_start",
-  indexedDbStartupMetadataReady: "core:indexeddb_startup_metadata_ready",
+  databaseOpenStart: "core:database_open_start",
+  databaseOpenReady: "core:database_open_ready",
   firstDeckSummariesStart: "core:first_deck_summaries_start",
   firstDeckSummariesReady: "core:first_deck_summaries_ready",
   bootstrapRpcStart: "core:bootstrap_rpc_start",
@@ -30,9 +26,7 @@ export const appPerformanceMeasures = {
   localWorkspaceStart: "core:local_workspace_start",
   cloudBootstrapAfterStart: "core:cloud_bootstrap_after_start",
   cloudSyncAfterStart: "core:cloud_sync_after_start",
-  indexedDbOpen: "core:indexeddb_open",
-  indexedDbShell: "core:indexeddb_shell",
-  indexedDbStartupMetadata: "core:indexeddb_startup_metadata",
+  databaseOpen: "core:database_open",
   firstDeckSummaries: "core:first_deck_summaries",
   bootstrapRpc: "core:bootstrap_rpc",
   bootstrapApply: "core:bootstrap_apply",
@@ -42,20 +36,10 @@ export const appPerformanceMeasures = {
 export const REVIEW_PERSIST_MEASURE = "core:review_persist";
 
 const startupPerformancePhases = {
-  indexedDbOpen: {
-    start: appPerformanceMarks.indexedDbOpenStart,
-    ready: appPerformanceMarks.indexedDbOpenReady,
-    measure: appPerformanceMeasures.indexedDbOpen,
-  },
-  indexedDbShell: {
-    start: appPerformanceMarks.indexedDbShellStart,
-    ready: appPerformanceMarks.indexedDbShellReady,
-    measure: appPerformanceMeasures.indexedDbShell,
-  },
-  indexedDbStartupMetadata: {
-    start: appPerformanceMarks.indexedDbStartupMetadataStart,
-    ready: appPerformanceMarks.indexedDbStartupMetadataReady,
-    measure: appPerformanceMeasures.indexedDbStartupMetadata,
+  databaseOpen: {
+    start: appPerformanceMarks.databaseOpenStart,
+    ready: appPerformanceMarks.databaseOpenReady,
+    measure: appPerformanceMeasures.databaseOpen,
   },
   firstDeckSummaries: {
     start: appPerformanceMarks.firstDeckSummariesStart,

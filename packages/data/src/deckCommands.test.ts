@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { createDeckCommands } from "./deckCommands.ts";
 import { getGlobalSchedulerPreferences, markLearningSettingsCustom } from "#core/deckSettings.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
+import { openTestRepository } from "../../../tests/support/localReplica.ts";
 import { createDeckSettingsDraft, createGlobalCardSettingsDraft, type DeckSettingsDraft } from "#core/settingsDraft.ts";
 import { createWorkspaceStore } from "./workspaceStore.ts";
-
-Object.assign(globalThis, { IDBKeyRange });
 
 const CREATED_AT = "2026-11-01T00:00:00.000Z";
 
@@ -44,7 +41,7 @@ async function setup() {
     notes: graphs.map((graph) => graph.note),
     updatedAt: CREATED_AT,
   };
-  const repository = await createIndexedDbCoreRepository({ userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const repository = await openTestRepository({ userId, initialState });
   const store = createWorkspaceStore();
   const refresh = ({ preserveCardPages = false } = {}) => store.set({ state: repository.getShellState(), ...(preserveCardPages ? {} : { cardPages: {} }) });
   refresh();

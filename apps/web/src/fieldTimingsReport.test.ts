@@ -35,7 +35,7 @@ test("the copied text contains only keys from a fixed list and only numbers or c
   const metricLabels = [
     "Antwort anzeigen", "Bewertung bis nächste Karte", "Suche in der Kartenverwaltung",
     "Sitzung prüfen", "Lokalen Arbeitsbereich starten", "Cloud-Stand nach Start laden", "Synchronisation nach Start",
-    "Lokale Datenbank öffnen", "Lokale Stapel lesen", "Lokale Startdaten lesen", "Erste Stapelzahlen",
+    "Lokale Datenbank öffnen", "Erste Stapelzahlen",
     "Cloud-Stand abrufen", "Cloud-Stand übernehmen",
   ];
   const allowedKeys = new Set([...metricLabels, "Version", "Zeitraum", "Prozessorkerne", "Arbeitsspeicher", "Zeiger", "Katalog"]);

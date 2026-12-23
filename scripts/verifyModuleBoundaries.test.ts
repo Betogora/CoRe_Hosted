@@ -39,12 +39,12 @@ test("Regel 1: Screens und UI importieren Persistenz nur als Typ", () => {
   const violations = importViolations({
     "apps/web/src/screens/Liste.tsx": 'import { pushCards } from "#data/syncEngine.ts";\nimport type { Row } from "#data/cloudRepositoryValidation.ts";',
     "apps/web/src/ui/Knopf.tsx": 'import type { SupabaseClient } from "@supabase/supabase-js";',
-    "apps/web/src/ui/Ablage.tsx": 'const store = await import("../indexedDbStore.ts");',
+    "apps/web/src/ui/Ablage.tsx": 'const store = await import("../replicaConnection.ts");',
     "apps/web/src/screens/Liste.test.tsx": 'import { pushCards } from "#data/syncEngine.ts";',
   });
   assert.deepEqual(violations, [
     "apps/web/src/screens/Liste.tsx: Regel „1 Persistenz nicht in UI“ – importiert packages/data/src/syncEngine.ts als Wert; Daten und Befehle über App.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`.",
-    "apps/web/src/ui/Ablage.tsx: Regel „1 Persistenz nicht in UI“ – importiert apps/web/src/indexedDbStore.ts als Wert; Daten und Befehle über App.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`.",
+    "apps/web/src/ui/Ablage.tsx: Regel „1 Persistenz nicht in UI“ – importiert apps/web/src/replicaConnection.ts als Wert; Daten und Befehle über App.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`.",
   ]);
 });
 

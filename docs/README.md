@@ -33,8 +33,8 @@ Technische Einstiege außerhalb von `docs/`:
 [`AGENTS.md`](../AGENTS.md) (Regeln für Coding-Agenten),
 [`apps/web/src/ui/README.md`](../apps/web/src/ui/README.md) (UI-Bausteine),
 [`apps/web/src/screens/README.md`](../apps/web/src/screens/README.md) (Screen-Landkarte),
-[`supabase/migrations/`](../supabase/migrations/20261030103636_kartenmodell_baseline.sql)
-(Schemabaseline) und [`supabase/verify_schema_v1.sql`](../supabase/verify_schema_v1.sql)
+[`supabase/migrations/`](../supabase/migrations/20261223150000_anfangsschema.sql)
+(Anfangsschema) und [`supabase/verify_schema_v1.sql`](../supabase/verify_schema_v1.sql)
 (Struktur-, RLS- und Policy-Gate).
 
 ## Pflege

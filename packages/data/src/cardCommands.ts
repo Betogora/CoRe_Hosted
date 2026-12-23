@@ -140,6 +140,8 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     await new Promise((resolve) => setTimeout(resolve, 0));
     if (!isCurrent()) return false;
     cardPageRequests.delete(requestKey);
+    // The catalog was completed while this page was on its way, and the refresh for it found no list to renew.
+    if (loaded.limitedToLocalCatalog && repository.getReplicaStatus().catalogCompleteness === "complete") return false;
     setCardPages((current) => {
       const previous = sameView(current[listKey]) ? current[listKey]! : null;
       const pages = { ...previous?.pages };
@@ -286,11 +288,14 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         const card = body ? undefined : shown.cards.find((candidate) => candidate.id === cardIds[index]);
         return body ?? (card ? { card, note: shown.note } : null);
       });
+      // The undo of a deletion asks whether another device has brought the content back.
+      let deleted = false;
       const batchRepository: CardBatchRepository = {
         ...repository,
-        loadNoteGraphs: async (noteIds) => (await repository.loadNoteGraphs(noteIds)).map((graph, index) => graph ?? (noteIds[index] === shown.note.id ? shown : null)),
+        loadNoteGraphs: async (noteIds) => (await repository.loadNoteGraphs(noteIds)).map((graph, index) => graph ?? (!deleted && noteIds[index] === shown.note.id ? shown : null)),
       };
       const result = await runBatch({ repository: batchRepository, openCards }, [cardId], action, action.kind === "delete" ? reloadLists : () => reloadNoteGraph(shown.note.id, action.kind === "deck"));
+      deleted = action.kind === "delete";
       return { ...result, undo: () => inCardWriteChain(result.undo) };
     });
   }

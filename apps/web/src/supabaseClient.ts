@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { CORE_API_HEADERS } from "#data/coreApi.ts";
 import type { Database } from "#data/database.types.ts";
 import { getSupabaseBrowserConfig } from "./supabaseConfig.ts";
 
@@ -14,6 +15,7 @@ export function getSupabaseBrowserClient(): SupabaseClient<Database> {
         persistSession: true,
         detectSessionInUrl: true,
       },
+      global: { headers: CORE_API_HEADERS },
     });
   }
   return browserClient;

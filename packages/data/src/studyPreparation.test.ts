@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { addCardVariant, createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { EXAM_SESSION_DECK_ID } from "#core/examPlanSettings.ts";
 import { HIT_SESSION_DECK_ID } from "#core/hitStudySession.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
+import { openTestRepository } from "../../../tests/support/localReplica.ts";
 import { createStudyPreparation } from "./studyPreparation.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import { createWorkspaceStore } from "./workspaceStore.ts";
-
-Object.assign(globalThis, { IDBKeyRange });
 
 const CREATED_AT = "2026-11-01T00:00:00.000Z";
 const NOW = "2026-11-12T10:00:00.000Z";
@@ -44,7 +41,7 @@ async function setup(hydration: WorkspaceHydrationService | null = null) {
     notes: graphs.map((graph) => graph.note),
     updatedAt: CREATED_AT,
   };
-  const repository = await createIndexedDbCoreRepository({ userId: initialState.profile.userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const repository = await openTestRepository({ userId: initialState.profile.userId, initialState });
   const store = createWorkspaceStore();
   store.set({ state: repository.getShellState() });
   return createStudyPreparation({ store, repository, hydration, cloud: null, now: () => NOW });

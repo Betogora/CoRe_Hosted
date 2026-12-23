@@ -9796,8 +9796,8 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <p><strong>Rolle:</strong> Aufbau der Codebase, Eigentümer, Invarianten und öffentliche Schnittstellen.
 Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#status--document">Status</a>. Betrieb: <a href="reference.html#operations--document">Operations</a>. Abwägungen: <a href="reference.html#decisions--document">Entscheidungen</a>. Offene Umbauten: <a href="index.html#todo--document">TODO</a>. Anki-Format: <a href="reference.html#anki-format-analysis--document">Anki-Referenz</a>.</p>
 <h2 id="architecture--systembild" class="core-heading-2" tabindex="-1">Systembild <a class="docs-anchor" href="#architecture--systembild" aria-label="Link zu Systembild">#</a></h2>
-<p>CoRe ist eine Vite-SPA in TypeScript mit React-API auf <code>preact/compat</code>. Eine Änderung an Karten oder Notizen wird zuerst in einer accountgebundenen IndexedDB-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und vier authentifizierte KI-Routen.</p>
-<figure class="docs-diagram"><figcaption>Schichten; Abhängigkeiten zeigen nur nach unten</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Screens und Verdrahtung</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>App-Shell</strong><span>StartGate.tsx: Anmeldung; App.tsx: Navigation, aktiver Bildschirm</span></li><li class="docs-diagram-box"><strong>Screens</strong><span>screens/: Produkt-UI, je Bildschirm eine Verdrahtung</span></li><li class="docs-diagram-box"><strong>UI-Bausteine</strong><span>ui/: gemeinsame Komponenten und Tokens</span></li></ol></div><p class="docs-diagram-down">über useAppServices</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Dienste und Hooks</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Arbeitsbereich</strong><span>Anmeldung, Store, Sync-Status</span></li><li class="docs-diagram-box"><strong>Navigation</strong><span>AppRoute, Entwurfsschutz, Einstellungsdialoge</span></li><li class="docs-diagram-box"><strong>Lernsitzung</strong><span>Vorbereitung, Start, laufende Sitzung</span></li></ol></div><p class="docs-diagram-down">schreiben über</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Befehle</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>cardCommands</strong><span>Inhalte, Karten, Massenaktionen</span></li><li class="docs-diagram-box"><strong>deckCommands</strong><span>Stapel, Einstellungen, Profil</span></li><li class="docs-diagram-box"><strong>importCommands</strong><span>Importgraph, Bestätigung, Neuübersetzung</span></li></ol></div><p class="docs-diagram-down">planen mit</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Domäne</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="primary"><strong>coreModel</strong><span>Inhalte und Karten</span></li><li class="docs-diagram-box"><strong>Lernen</strong><span>Queue, FSRS-7, Prüfungsplanung</span></li><li class="docs-diagram-box"><strong>Darstellung</strong><span>Renderer, Sanitizer, Rahmen</span></li><li class="docs-diagram-box"><strong>Import</strong><span>APKG lesen und übersetzen</span></li></ol></div><p class="docs-diagram-down">speichern in</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Lokales Repository und Sync</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="success"><strong>Web-Replica</strong><span>IndexedDB mit Outbox</span></li><li class="docs-diagram-box"><strong>Hydrierung</strong><span>Kartenseiten, Suche, Offline</span></li><li class="docs-diagram-box"><strong>Sync</strong><span>Outbox senden, Deltas holen</span></li><li class="docs-diagram-box"><strong>Medien</strong><span>Cache und Upload-Queue</span></li></ol></div><p class="docs-diagram-down">gegen</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Cloud und KI-Routen</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Supabase</strong><span>Postgres mit RLS und RPCs, Storage</span></li><li class="docs-diagram-box" data-tone="info"><strong>/api/ai/*</strong><span>card-variant, card-help, summary, source-cards über OpenRouter</span></li></ol></div></figure>
+<p>CoRe ist eine Vite-SPA in TypeScript mit React-API auf <code>preact/compat</code>. Eine Änderung an Karten oder Notizen wird zuerst in einer accountgebundenen SQLite-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und vier authentifizierte KI-Routen.</p>
+<figure class="docs-diagram"><figcaption>Schichten; Abhängigkeiten zeigen nur nach unten</figcaption><div class="docs-diagram-row"><p class="docs-diagram-lane">Screens und Verdrahtung</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>App-Shell</strong><span>StartGate.tsx: Anmeldung; App.tsx: Navigation, aktiver Bildschirm</span></li><li class="docs-diagram-box"><strong>Screens</strong><span>screens/: Produkt-UI, je Bildschirm eine Verdrahtung</span></li><li class="docs-diagram-box"><strong>UI-Bausteine</strong><span>ui/: gemeinsame Komponenten und Tokens</span></li></ol></div><p class="docs-diagram-down">über useAppServices</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Dienste und Hooks</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Arbeitsbereich</strong><span>Anmeldung, Store, Sync-Status</span></li><li class="docs-diagram-box"><strong>Navigation</strong><span>AppRoute, Entwurfsschutz, Einstellungsdialoge</span></li><li class="docs-diagram-box"><strong>Lernsitzung</strong><span>Vorbereitung, Start, laufende Sitzung</span></li></ol></div><p class="docs-diagram-down">schreiben über</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Befehle</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>cardCommands</strong><span>Inhalte, Karten, Massenaktionen</span></li><li class="docs-diagram-box"><strong>deckCommands</strong><span>Stapel, Einstellungen, Profil</span></li><li class="docs-diagram-box"><strong>importCommands</strong><span>Importgraph, Bestätigung, Neuübersetzung</span></li></ol></div><p class="docs-diagram-down">planen mit</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Domäne</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="primary"><strong>coreModel</strong><span>Inhalte und Karten</span></li><li class="docs-diagram-box"><strong>Lernen</strong><span>Queue, FSRS-7, Prüfungsplanung</span></li><li class="docs-diagram-box"><strong>Darstellung</strong><span>Renderer, Sanitizer, Rahmen</span></li><li class="docs-diagram-box"><strong>Import</strong><span>APKG lesen und übersetzen</span></li></ol></div><p class="docs-diagram-down">speichern in</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Lokales Repository und Sync</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box" data-tone="success"><strong>Web-Replica</strong><span>SQLite im Worker mit Outbox</span></li><li class="docs-diagram-box"><strong>Hydrierung</strong><span>Kartenseiten, Suche, Offline</span></li><li class="docs-diagram-box"><strong>Sync</strong><span>Outbox senden, Deltas holen</span></li><li class="docs-diagram-box"><strong>Medien</strong><span>Cache und Upload-Queue</span></li></ol></div><p class="docs-diagram-down">gegen</p><div class="docs-diagram-row"><p class="docs-diagram-lane">Cloud und KI-Routen</p><ol class="docs-diagram-boxes"><li class="docs-diagram-box"><strong>Supabase</strong><span>Postgres mit RLS und RPCs, Storage</span></li><li class="docs-diagram-box" data-tone="info"><strong>/api/ai/*</strong><span>card-variant, card-help, summary, source-cards über OpenRouter</span></li></ol></div></figure>
 <h2 id="architecture--pakete" class="core-heading-2" tabindex="-1">Pakete <a class="docs-anchor" href="#architecture--pakete" aria-label="Link zu Pakete">#</a></h2>
 <table>
 <thead>
@@ -9809,7 +9809,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </thead>
 <tbody><tr>
 <td><code>apps/web/</code></td>
-<td>Web-App: Bildschirme, Browserdienste, IndexedDB, Vite-Konfiguration</td>
+<td>Web-App: Bildschirme, Browserdienste, SQLite-Worker, Vite-Konfiguration</td>
 <td><code>#web/…</code>, nur in Tests und Skripten</td>
 </tr>
 <tr>
@@ -9836,7 +9836,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li><code>screens/</code> und <code>ui/</code> laden Persistenz-, Sync- und Cloud-Module höchstens als Typ.</li>
 <li>APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über <code>apkgImport.ts</code>; <code>coreModel/</code> nur über <code>coreModel.ts</code>.</li>
 <li><code>ui/</code> importiert nichts aus <code>screens/</code>.</li>
-<li><code>erratum/</code> (Feedback) nur über <code>appFeatureLoading.tsx</code>; im Startpaket allein <code>erratumShortcut.ts</code>, Köpfe über <code>ui/feedbackEntry.ts</code>. Kerntypen, Repository, Sync und IndexedDB kennen es nicht.</li>
+<li><code>erratum/</code> (Feedback) nur über <code>appFeatureLoading.tsx</code>; im Startpaket allein <code>erratumShortcut.ts</code>, Köpfe über <code>ui/feedbackEntry.ts</code>. Kerntypen, Repository, Sync und Replica kennen es nicht.</li>
 <li><code>.ts</code>-Module direkt unter <code>apps/web/src/</code> außer <code>use*.ts</code> und <code>appScreenProps.ts</code> sowie alle Pakete kennen weder React noch <code>screens/</code> oder <code>ui/</code>.</li>
 <li><code>packages/core</code> importiert weder <code>packages/data</code> noch die App, <code>packages/data</code> nicht die App. Der Server lädt Werte nur aus <code>packages/core</code>. Nur Tests greifen weiter. <code>packages/tsconfig.json</code> prüft die Pakete ohne DOM-Typen; <code>localStorage</code> und <code>navigator</code> kennt es über die Node-Typen trotzdem.</li>
 <li>Jede Datei, die eine Vercel Function ausführt, importiert relativ mit der Endung <code>.js</code>, auch in <code>packages/core</code> (<a href="reference.html#decisions--adr-059--monorepo-mit-node-importpfaden-statt-workspaces">ADR-059</a>).</li>
@@ -9855,7 +9855,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>Inhaltsänderungen planen nur über <code>coreModel.ts</code>; unveränderter bereinigter Inhalt schreibt nichts. Tags und Markierung erhöhen nur <code>revision</code>, nicht <code>contentRevision</code>. Löschen betrifft immer den Inhalt mit allen Geschwistern.</li>
 <li>Importierte Inhalte tragen beim Import <code>importedContentRevision</code> = <code>contentRevision</code>, manuelle <code>null</code>; lokal bearbeitet ist ein Inhalt mit <code>contentRevision</code> &gt; <code>importedContentRevision</code>.</li>
 <li>Varianten in <code>card.variants[]</code> haben keinen eigenen Lernstand oder Termin und zählen nicht für Queue oder Bestand. Ihre Wahl folgt aus Stapeleinstellungen, Lernstand und Uhrzeit; die erreichte Kettenstufe (<code>study.extra.variantStage</code>) wird mit der Bewertung geschrieben.</li>
-<li>Der Lernstand hat mit <code>studyRevision</code> eine eigene Konfliktgrenze. Bewertungen und manuelle Lernstandsänderungen laufen als <code>ReviewEvent</code> über <code>record_reviews_atomic</code>, Inhalts- und Kartenänderungen über die Entitätsrevision; Review und Korrektur zweier Geräte kollidieren nie. Speichern und Reimport übernehmen unter der Schreibsperre einen inzwischen neueren Lernstand der gespeicherten Karte samt Variantenleistung, etwa aus einem anderen Tab.</li>
+<li>Der Lernstand hat mit <code>studyRevision</code> eine eigene Revision. Bewertungen und manuelle Lernstandsänderungen laufen als <code>ReviewEvent</code> über <code>record_reviews_atomic</code>, Inhalts- und Kartenänderungen über die Entitätsrevision; Review und Korrektur zweier Geräte kollidieren nie. Speichern und Reimport übernehmen unter der Schreibsperre einen inzwischen neueren Lernstand der gespeicherten Karte samt Variantenleistung, etwa aus einem anderen Tab.</li>
 <li>Review Events sind accountgebunden und unveränderlich; manuelle tragen <code>rating: &quot;manual&quot;</code> und ihre Art in <code>flags.kind</code>. Nur das Zurücknehmen einer Bewertung entfernt ein Ereignis (<code>undo_review_atomic</code>).</li>
 <li>Das Reifeband (<code>study.extra.maturityBand</code>) wird bei jeder Bewertung aus dem FSRS-7-Zustand abgeleitet und mitgeschrieben. Katalog, Stapelzahlen und Statistik lesen das Band, Prüfungsplanung und Variantenwahl rechnen mit derselben Funktion.</li>
 <li>Begraben und Zurückstellen sind nicht persistiert: <code>siblingBurying.ts</code> leitet sie aus den Ereignissen des Lerntags ab. <code>get_account_bootstrap</code> bildet die Regel in SQL nach; ein RLS-Test prüft beide gegen dieselben Fälle.</li>
@@ -9938,9 +9938,9 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 </thead>
 <tbody><tr>
-<td><code>core.workspace.entities.v5.&lt;userId&gt;</code></td>
-<td>IndexedDB v8</td>
-<td>Stapel, Summaries, Katalog, Inhaltswerte (<code>noteIndex</code>), Inhalte, Kartenkörper, Varianten, Reviewereignisse, <code>noteTypeSources</code>, <code>noteSources</code>, Outbox, Konflikte; ein Upgrade behält nur die Outbox samt ihren Zeilen</td>
+<td><code>core-v&lt;Version&gt;-&lt;userId&gt;.db</code></td>
+<td>SQLite auf OPFS, ohne OPFS in IndexedDB (<code>core.sqlite</code>)</td>
+<td>Stapel, Zähler, Katalog, Inhalte, Kartenkörper, Varianten, Reviewereignisse, Notiztyp- und Notizquellen, Outbox, Konflikte, Sync-Stand</td>
 </tr>
 <tr>
 <td><code>core-media-store.v3</code></td>
@@ -9968,6 +9968,11 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Theme-Präferenz</td>
 </tr>
 <tr>
+<td><code>core.replica.account</code></td>
+<td>Browser</td>
+<td>Konto, dessen Datenbank der nächste Start vorab öffnet</td>
+</tr>
+<tr>
 <td><code>core.manualDraft.v1.&lt;userId&gt;</code></td>
 <td><code>sessionStorage</code></td>
 <td>manueller Entwurf ohne Bilder</td>
@@ -9975,13 +9980,17 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tbody></table>
 <h3 id="architecture--sync" class="core-heading-3" tabindex="-1">Sync <a class="docs-anchor" href="#architecture--sync" aria-label="Link zu Sync">#</a></h3>
 <ul>
+<li>Endet der Datenbank-Worker, startet der nächste Aufruf ihn neu; bis dahin und bei vollem Gerät hält der Hauptthread gezeigte Änderungen in ihrer Reihenfolge, sendet sie und speichert sie nach.</li>
 <li>Lokale Mutation und Outbox teilen eine Transaktion; eine <code>entity-mutation</code> verweist nur auf ihre Zeile in der Replik (ADR-057). Scheitert der Sync, bleibt die lokale Änderung.</li>
-<li>Ein Sync-Zyklus sendet die Outbox (<code>entity-mutation</code>, <code>deck-command</code>, <code>profile-patch</code>, <code>review-atomic</code>, <code>review-undo</code>), lädt Deltas seit den <code>sync_change_id</code>-Cursorn und ein neueres Profil, aktualisiert zuletzt Konflikte und Status. Gleichzeitige Anfragen teilen einen Lauf.</li>
-<li>Die Outbox hält je Entität höchstens eine Mutation (Basisrevision der ersten), eine Massenaktion in einem Eintrag. Ein Insert, dessen Zeile dieses Gerät schon schrieb, wird Update. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.</li>
+<li>Ein Sync-Zyklus sendet die Outbox (<code>entity-mutation</code>, <code>profile-patch</code>, <code>review-atomic</code>, <code>review-undo</code>), führt dabei zurückgewiesene Zeilen zusammen, lädt Deltas seit den <code>sync_change_id</code>-Cursorn und ein neueres Profil und liest zuletzt offene Textkonflikte und Status. Gleichzeitige Anfragen teilen einen Lauf.</li>
+<li>Die Outbox hält je Entität höchstens eine Mutation (Basisrevision der ersten), eine Massenaktion in einem Eintrag. Ein Insert, dessen Zeile dieses Gerät schon schrieb, wird Update. Ersetzt eine neue Änderung eine des laufenden Syncs, gehen alle wartenden mit. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.</li>
 <li><code>review-undo</code> wartet auf seine angekommene <code>review-atomic</code>-Mutation. Ausstehende Bewertungen und Rücknahmen schützen Karte und Ereignis vor dem Überschreiben durch Abrufe.</li>
-<li>Geräte-, Zeit-, Zähler-, Eigentümer- und Schedulerprojektionen erzeugen allein keinen Inhaltskonflikt. Kartenwrites erhalten den Cloud-Lernstand. Konfliktmetadaten bleiben lokal; betroffene Karten (bei Inhaltskonflikt alle Geschwister) fehlen im Review, nicht in der Verwaltung.</li>
+<li>Zusammengeführt wird je Feld aus drei Ständen (ADR-060): <code>changedFields</code> legt beim Speichern die ersetzten Werte in die Mutation, <code>mergeEntity</code> (<code>coreModel/merge.ts</code>) verbindet sie mit der Cloudfassung, <code>replicaMerge.ts</code> schreibt das Ergebnis und stellt es erneut in die Outbox. Der Lernstand folgt nie der Zusammenführung, sondern <code>studyRevision</code> und den Bewertungen.</li>
+<li><code>delete_account_entities</code> löscht Stapelbäume, Inhalte und Varianten nur, soweit sie seit dem Cursor des Geräts niemand bearbeitet hat; was bleibt, kommt mit dem nächsten Abruf zurück. Schreibt ein Gerät in einen gelöschten Stapel oder Inhalt, stellt <code>private.restore_edited_graph</code> seine Eltern wieder her. Mit einem Inhalt entfernt <code>apply_entity_mutations</code> dessen Karten, nach denen er nicht mehr fragt (<code>notes.prompt_keys</code>).</li>
+<li><code>sync_conflicts</code> hält je Feld die beiseitegelegte Fassung; betroffene Karten (alle Geschwister eines Inhalts) fehlen im Review, nicht in der Verwaltung.</li>
+<li><code>x-core-api</code> (<code>coreApi.ts</code>) nennt die Schnittstellenversion; <code>private.require_current_app</code> weist ältere Apps vor jeder Anfrage ab (<code>PT426</code>). Direkte REST-Aufrufe brauchen den Kopf ebenfalls.</li>
 <li>Profilpatches tragen nur geänderte Schlüssel; wartende liegen über jedem Cloud-Profil.</li>
-<li>Start (ADR-038): Die gespeicherte Sitzung startet sofort, <code>getUser()</code> bestätigt parallel; eine Ablehnung verwirft den Lauf.</li>
+<li>Start (ADR-038): Die gespeicherte Sitzung startet sofort, <code>getUser()</code> bestätigt parallel; eine Ablehnung verwirft den Lauf. Ein bekanntes Gerät öffnet seine Datenbank schon, während die App lädt; ein neues zeigt die Kontodaten aus dem Speicher und lädt SQLite danach.</li>
 </ul>
 <h3 id="architecture--hydrierung-und-offline" class="core-heading-3" tabindex="-1">Hydrierung und Offline <a class="docs-anchor" href="#architecture--hydrierung-und-offline" aria-label="Link zu Hydrierung und Offline">#</a></h3>
 <ul>
@@ -10014,8 +10023,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Katalog-Delta seit Cursor (Spalten, Wertzeilen)</td>
 </tr>
 <tr>
-<td><code>list_account_card_catalog</code>, <code>search_account_card_catalog</code></td>
-<td>Keyset-Seiten und erste Suchseite vieler Stapel</td>
+<td><code>list_study_catalog</code></td>
+<td>nächste Lernkarten einiger Stapel, solange der Katalog lädt</td>
 </tr>
 <tr>
 <td><code>hydrate_account_cards</code></td>
@@ -10030,8 +10039,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Zeilen, Bewertungen; Rücknahme</td>
 </tr>
 <tr>
-<td><code>delete_account_deck_tree</code></td>
-<td>Stapel samt Unterstapeln löschen</td>
+<td><code>delete_account_entities</code></td>
+<td>Stapelbäume, Inhalte und Varianten löschen</td>
 </tr>
 <tr>
 <td><code>get_deck_offline_manifest</code></td>
@@ -10066,10 +10075,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </ul>
 <h3 id="architecture--katalog-und-suche" class="core-heading-3" tabindex="-1">Katalog und Suche <a class="docs-anchor" href="#architecture--katalog-und-suche" aria-label="Link zu Katalog und Suche">#</a></h3>
 <ul>
-<li>Der Katalog führt je Karte alle Such- und Sortierwerte (Lernstand, Flagge, Lernbremse, Tags, Inhaltsform, Bewertungsverlauf); die Cloud verbindet dafür <code>cards</code> und <code>notes</code> (ADR-055), lokal <code>indexedDbCatalogSync.ts</code> die Deltazeilen über <code>noteIndex</code>; lokale Schreibungen führen sie fort.</li>
-<li><code>parseCardSearchQuery</code> liefert Klauseln, die alle zutreffen müssen. Relative Begriffe löst ein <code>CardSearchContext</code> vorher zu festen Grenzen und IDs auf. Dieselbe Liste wertet lokal <code>matchesCardSearch</code> und in der Cloud <code>p_terms</code> aus; ein fehlender Wert trifft nie, seine Verneinung immer.</li>
-<li>Ist der Katalog vollständig, beantwortet <code>catalogSearchIndex.ts</code> jede Seite lokal; sonst fragt die Cloud (ADR-048). <code>notes.search_fields</code> nennt je Feld seine Stelle im Suchtext (<code>{n,s,l}</code>, Zeichen), sonst den Text (<code>{n,t}</code>).</li>
-<li>Delta-Seiten werden je in einer Transaktion geschrieben, der Cursor rückt erst danach vor. Cloudseiten zeigen lokal ausstehende Karten mit ihrer lokalen Zeile; ein Inhalt mit ausstehender Änderung behält seinen eigenen Text.</li>
+<li>Der Katalog führt je Karte alle Such- und Sortierwerte (Lernstand, Flagge, Lernbremse, Tags, Inhaltsform, Bewertungsverlauf); die Cloud verbindet dafür <code>cards</code> und <code>notes</code> (ADR-055), lokal <code>replicaCatalog.ts</code> die Deltazeilen mit den gespeicherten Inhaltswerten; lokale Schreibungen führen sie fort.</li>
+<li><code>parseCardSearchQuery</code> liefert Klauseln, die alle zutreffen müssen. Relative Begriffe löst ein <code>CardSearchContext</code> vorher zu festen Grenzen und IDs auf. <code>matchesCardSearch</code> wertet sie aus; ein fehlender Wert trifft nie, seine Verneinung immer.</li>
+<li><code>catalogSearchIndex.ts</code> beantwortet jede Seite lokal (ADR-048). <code>notes.search_fields</code> nennt je Feld seine Stelle im Suchtext (<code>{n,s,l}</code>, Zeichen), sonst den Text (<code>{n,t}</code>).</li>
+<li>Eine Delta-Seite bringt bis zu 5.000 Zeilen oder 4 MiB, weil jede einen Netzumlauf kostet; geschrieben wird sie in Transaktionen zu 1.000 Zeilen, damit Lesezugriffe dazwischenkommen, und der Cursor rückt erst nach der letzten vor. Eine Karte oder ein Inhalt mit ausstehender Änderung behält dabei seine lokale Zeile.</li>
 </ul>
 <h3 id="architecture--kartenverwaltung" class="core-heading-3" tabindex="-1">Kartenverwaltung <a class="docs-anchor" href="#architecture--kartenverwaltung" aria-label="Link zu Kartenverwaltung">#</a></h3>
 <ul>
@@ -10099,7 +10108,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h3 id="architecture--ablauf" class="core-heading-3" tabindex="-1">Ablauf <a class="docs-anchor" href="#architecture--ablauf" aria-label="Link zu Ablauf">#</a></h3>
 <ul>
 <li>Der Worker liest die Datei mit <code>readAnkiPackage</code> (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.</li>
-<li>Beim Commit schreibt er Chunks in Fremdschlüsselreihenfolge selbst in IndexedDB, je Chunk mit Suchtext (ohne DOM) und Outbox in einer Transaktion; der Main Thread führt per versioniertem Protokoll Schreibwarteschlange, Outbox und SHA-1-geprüfte Medien.</li>
+<li>Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.</li>
 <li>Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. <code>interruptedImport</code> (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.</li>
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
@@ -10430,8 +10439,12 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Vertrag der lokalen Ablage und ihrer Datenformen; jede Plattform bringt ihre Umsetzung mit</td>
 </tr>
 <tr>
-<td><code>indexedDbCoreRepository.ts</code></td>
-<td>Umsetzung von <code>workspaceRepository.ts</code> im Browser: accountgebundene Web-Replica; einzige öffentliche Grenze vor den privaten <code>indexedDb*.ts</code> (außer Import-Commit)</td>
+<td><code>packages/data/src/replica/</code></td>
+<td>plattformneutrale Umsetzung von <code>workspaceRepository.ts</code> auf SQLite: <code>replicaRepository.ts</code> hält Stapel, Zähler und Outbox gespiegelt für die Oberfläche, <code>replicaStore.ts</code> führt die Datenbankaufrufe aus</td>
+</tr>
+<tr>
+<td><code>replicaStart.ts</code>, <code>replicaConnection.ts</code>, <code>replicaWorker.ts</code>, <code>replicaSqlite.ts</code></td>
+<td>Browserseite der Replica: früher Start aus dem Startpaket, Verbindung zum Worker, Abgleich zwischen Tabs, SQLite-Datei auf OPFS</td>
 </tr>
 <tr>
 <td><code>workspaceHydrationService.ts</code></td>
@@ -10468,7 +10481,15 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </thead>
 <tbody><tr>
 <td><code>cloudRepository.ts</code>, <code>cloudRepositoryValidation.ts</code></td>
-<td>einzige öffentliche Cloudgrenze: accountgefilterte Abfragen und Mutationen, Revisionen, Konflikte, Zeilenvalidierung</td>
+<td>einzige öffentliche Cloudgrenze: accountgefilterte Abfragen und Mutationen, Revisionen, Zeilenvalidierung</td>
+</tr>
+<tr>
+<td><code>cloudConflicts.ts</code></td>
+<td>offene Textkonflikte lesen und entscheiden</td>
+</tr>
+<tr>
+<td><code>coreApi.ts</code></td>
+<td>Version der Cloud-Schnittstelle</td>
 </tr>
 <tr>
 <td><code>cloudMediaStore.ts</code></td>
@@ -10527,8 +10548,9 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-032--inhaltsmodell-note-und-card" class="core-heading-2" tabindex="-1">ADR-032 — Inhaltsmodell: Note und Card <a class="docs-anchor" href="#decisions--adr-032--inhaltsmodell-note-und-card" aria-label="Link zu ADR-032 — Inhaltsmodell: Note und Card">#</a></h2>
 <p>Ein Inhalt kann mehrere unabhängig lernbare Abfragen erzeugen. Eine gemeinsame Note vermeidet divergierende Inhaltskopien. Jede Card besitzt Stapel, Lernstand und Varianten. Änderungen müssen die Identität erhaltener Karten bewahren.</p>
 <h2 id="decisions--adr-034--persistenz-web-replica-und-sync" class="core-heading-2" tabindex="-1">ADR-034 — Persistenz, Web-Replica und Sync <a class="docs-anchor" href="#decisions--adr-034--persistenz-web-replica-und-sync" aria-label="Link zu ADR-034 — Persistenz, Web-Replica und Sync">#</a></h2>
-<p>Supabase bleibt kanonisch, weil lokaler Speicher verloren gehen kann. Eine begrenzte IndexedDB-Replik mit inkrementellem Abgleich hält Start und Lernen unabhängig von der Kontogröße. Vor dem ersten externen Release sind ersatzlose Resets zulässig. Konflikte sind je Entität eindeutig; konfliktfreie Daten bleiben benutzbar. Die Domänenlogik bleibt browserunabhängig; eine Speicherabstraktion entsteht erst mit der zweiten Implementierung (ADR-036). Nach dem ersten externen Release ist ein ersatzloser Reset unzulässig. Supabase bleibt Plattform, solange Replica-RPCs p95 ≤ 1 s, Fehlerrate ≤ 0,1 %, Cursor-Lag &lt; 5 s und der 100k-/1m-Zieltest bei doppelter Last ≤ 70 % DB-CPU und Pool halten und Kosten sowie Regionsanforderungen passen; bei wiederholtem Bruch zuerst Indizes, Query-Plan, RPC und Compute, danach ein eigener Sync-Dienst vor demselben Postgres, kein sofortiger Datenbankwechsel.</p>
-<p>Für einen Speicherwechsel gilt Faktor fünf bei Erstabgleich oder Massenaktion ohne Startverlust. SQLite-WASM auf OPFS verfehlte den Start und blockierte den zweiten Tab. Segmente erreichten den Faktor nur ohne Kartenzeilen. Das erfordert neue Lesepfade, Fälligkeitsindizes und koordinierte Kompaktierung.</p>
+<p>Supabase bleibt kanonisch, weil lokaler Speicher verloren gehen kann. Eine begrenzte lokale Replik mit inkrementellem Abgleich hält Start und Lernen unabhängig von der Kontogröße. Vor dem ersten externen Release sind ersatzlose Resets zulässig. Gleichzeitige Änderungen führt ADR-060 zusammen. Die Domänenlogik bleibt browserunabhängig; Web und App teilen Tabellen und Abfragen, nur die SQLite-Anbindung ist je Plattform eigen (ADR-036). Nach dem ersten externen Release ist ein ersatzloser Reset unzulässig. Supabase bleibt Plattform, solange Replica-RPCs p95 ≤ 1 s, Fehlerrate ≤ 0,1 %, Cursor-Lag &lt; 5 s und der 100k-/1m-Zieltest bei doppelter Last ≤ 70 % DB-CPU und Pool halten und Kosten sowie Regionsanforderungen passen; bei wiederholtem Bruch zuerst Indizes, Query-Plan, RPC und Compute, danach ein eigener Sync-Dienst vor demselben Postgres, kein sofortiger Datenbankwechsel.</p>
+<p>Die Replik liegt auch im Web in SQLite (WASM auf OPFS, im Worker) statt in IndexedDB. Mit 50.000 Karten schreibt es den Erstabgleich in Chrome, Safari, Android-Emulator und iPhone-Simulator mindestens 6-mal schneller und Aktionen auf 1.000 Karten 4- bis 11-mal schneller. Startzähler werden mitgeschrieben statt gezählt. Stapel, Zähler und Outbox spiegelt der Hauptthread im Speicher, damit eine Antwort sofort sichtbar ist; scheitert ihr Speichern an vollem Speicher, bleibt sie dort, wird erneut versucht und trotzdem gesendet. Medien und Lerndokumente bleiben in IndexedDB.</p>
+<p>Mehrere Tabs teilen die Datei über <code>OPFSCoopSyncVFS</code> (<code>@journeyapps/wa-sqlite</code>); das offizielle <code>opfs-sahpool</code> sperrt jeden zweiten Tab. Nach jeder Schreibung meldet ein Tab den anderen seine Änderung, nur einer synchronisiert zugleich, und ein verborgener Tab gibt die Datei nach jedem Aufruf frei. Ohne OPFS (private Safari-Fenster) liegt dieselbe Datenbank in IndexedDB. Unverändert übersieht dieses VFS das Rollback-Journal eines Tabs, der mitten in einer großen Transaktion endet, und beschädigt die Datenbank: <code>jAccess</code> muss die aktuelle Größe der Journaldatei prüfen. Gesucht wird weiter im Speicherindex, den SQLite füllt; FTS5 mit Trigrammen ist bei breiten Treffern langsamer.</p>
 <h2 id="decisions--adr-035--apkg-kompatibilitätsmatrix-als-abnahmevertrag" class="core-heading-2" tabindex="-1">ADR-035 — APKG-Kompatibilitätsmatrix als Abnahmevertrag <a class="docs-anchor" href="#decisions--adr-035--apkg-kompatibilitätsmatrix-als-abnahmevertrag" aria-label="Link zu ADR-035 — APKG-Kompatibilitätsmatrix als Abnahmevertrag">#</a></h2>
 <p>Einzelne Testpakete übersehen Wechselwirkungen von Format, Medien und Lernstand. Eine erzeugte Matrix mit maschinenlesbaren Erwartungen und ein lokaler Realwelt-Korpus ergänzen sich. Anki-Bibliotheken dienen ausschließlich der Fixture-Erzeugung. Bekannte Lücken stehen als offene Erwartungen in der Matrix. Ein Übersetzer ist erst mit grüner Matrixzeile fertig. Realwelt-Stapel bleiben lokal.</p>
 <h2 id="decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" class="core-heading-2" tabindex="-1">ADR-036 — Native App als lokale Vollreplik mit Capacitor <a class="docs-anchor" href="#decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" aria-label="Link zu ADR-036 — Native App als lokale Vollreplik mit Capacitor">#</a></h2>
@@ -10550,8 +10572,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-047--originallayout-importierter-karten" class="core-heading-2" tabindex="-1">ADR-047 — Originallayout importierter Karten <a class="docs-anchor" href="#decisions--adr-047--originallayout-importierter-karten" aria-label="Link zu ADR-047 — Originallayout importierter Karten">#</a></h2>
 <p>Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Aktive Inhalte bleiben ausgeschlossen. Die <a href="specs.html#specs--kartendarstellung">Darstellungsregeln</a> gelten geräteübergreifend.</p>
 <h2 id="decisions--adr-048--kartensuche-lokal-über-den-vollständigen-katalog" class="core-heading-2" tabindex="-1">ADR-048 — Kartensuche lokal über den vollständigen Katalog <a class="docs-anchor" href="#decisions--adr-048--kartensuche-lokal-über-den-vollständigen-katalog" aria-label="Link zu ADR-048 — Kartensuche lokal über den vollständigen Katalog">#</a></h2>
-<p>Netzlaufzeit verhindert schnelle interaktive Suche. Der vollständige Katalog nutzt einen lokalen Speicherindex, der unvollständige die Cloud. Die Dublettensuche braucht den vollständigen lokalen Katalog. Für die übrigen Begriffe gilt dieselbe Suchsemantik. Feldtexte werden pro Inhalt übertragen, damit Bewertungen sie nicht erneut laden.</p>
-<p>Jeder Suchbegriff braucht Daten, die lokal und in der Cloud gleich vorliegen: <code>prop:r</code> (Abrufwahrscheinlichkeit) entfällt, weil sie sich mit der Uhrzeit ändert; <code>is:buried</code> umfasst nur manuell zurückgestellte Karten, weil zurückgestellte Geschwister erst beim Aufbau der Sitzung entstehen. <code>npm run benchmark:search</code> hält das Budget fest (p95 höchstens 100 ms, erste Suche höchstens 250 ms bei 50.000 Karten).</p>
+<p>Netzlaufzeit verhindert schnelle interaktive Suche. Gesucht wird deshalb nur lokal in einem Speicherindex über den Katalog. Eine zweite Suche in der Cloud für den unvollständigen Katalog entfiel (ADR-060): Sie musste jede Suchregel doppelt führen, und das Verzeichnis ist nach Sekunden vollständig. Die Dublettensuche braucht den vollständigen Katalog. Feldtexte werden pro Inhalt übertragen, damit Bewertungen sie nicht erneut laden.</p>
+<p><code>prop:r</code> (Abrufwahrscheinlichkeit) entfällt, weil sie sich mit der Uhrzeit ändert; <code>is:buried</code> umfasst nur manuell zurückgestellte Karten, weil zurückgestellte Geschwister erst beim Aufbau der Sitzung entstehen. <code>npm run benchmark:search</code> hält das Budget fest (p95 höchstens 100 ms, erste Suche höchstens 250 ms bei 50.000 Karten).</p>
 <h2 id="decisions--adr-049--ki-änderungen-nur-mit-eval-nachweis" class="core-heading-2" tabindex="-1">ADR-049 — KI-Änderungen nur mit Eval-Nachweis <a class="docs-anchor" href="#decisions--adr-049--ki-änderungen-nur-mit-eval-nachweis" aria-label="Link zu ADR-049 — KI-Änderungen nur mit Eval-Nachweis">#</a></h2>
 <p>Einzelne Chatbeispiele belegen keine Verbesserung. Änderungen an Prompt, Werkzeugschema, Reasoning, Ausgabegrenzen oder Modell erfordern einen reproduzierbaren Vergleich pro Anfragetyp nach dem <a href="ai-eval.html#ai-eval--document">Eval-Vertrag</a>. Jede Übernahme erhöht die Promptversion. Bezahlte Läufe bleiben manuell und budgetiert. Echte Stapel und Rohdaten bleiben lokal.</p>
 <h2 id="decisions--adr-050--leistungsdaten-nur-lokal" class="core-heading-2" tabindex="-1">ADR-050 — Leistungsdaten nur lokal <a class="docs-anchor" href="#decisions--adr-050--leistungsdaten-nur-lokal" aria-label="Link zu ADR-050 — Leistungsdaten nur lokal">#</a></h2>
@@ -10568,16 +10590,26 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-055--katalog-aus-karten-und-inhalten-statt-eigener-projektion" class="core-heading-2" tabindex="-1">ADR-055 — Katalog aus Karten und Inhalten statt eigener Projektion <a class="docs-anchor" href="#decisions--adr-055--katalog-aus-karten-und-inhalten-statt-eigener-projektion" aria-label="Link zu ADR-055 — Katalog aus Karten und Inhalten statt eigener Projektion">#</a></h2>
 <p>Eigene Projektionen für Katalog und Suchtext duplizierten Inhalte und verteuerten Schreibvorgänge. Der Cloud-Katalog liest Karten und Notizen per Änderungszeiger. Mengenbasierte Trigger pflegen abgeleitete Varianten- und Bewertungswerte.</p>
 <h2 id="decisions--adr-056--konto-ids-als-uuid" class="core-heading-2" tabindex="-1">ADR-056 — Konto-IDs als UUID <a class="docs-anchor" href="#decisions--adr-056--konto-ids-als-uuid" aria-label="Link zu ADR-056 — Konto-IDs als UUID">#</a></h2>
-<p>Alle Kontoentitäten, Geräte und Lerndokumente tragen <code>uuid</code>. Neue IDs erzeugt der Client als UUIDv7 (zeitlich geordnet); IDs, die bei jedem Import gleich ausfallen müssen (Anki-Revlog-Ereignisse, Beispielstapel), sind UUIDv5 eines Namens in einem festen Namensraum. Die Migration bildet jede Text-ID, die keine UUID ist, auf die UUIDv5 ihres Texts ab, auch in Fremdschlüsseln und JSON-Verweisen; Anki-IDs, Übersetzer-IDs und Konflikt-IDs bleiben Text.</p>
-<p>Die Abbildung ist ohne Tabelle wiederholbar: Ein Gerät rechnet die IDs seiner Outbox beim Upgrade auf Version 7 selbst um, und ein Reimport findet die früher importierten Revlog-Ereignisse wieder. Medienpfade (<code>&lt;userId&gt;/&lt;sha1&gt;</code>) bleiben gültig. Alte Direktlinks zeigen „nicht mehr verfügbar“. Die lokalen Speicher für Zusammenfassungen, Mindmaps und Quizze rechnen beim Upgrade auch ungesendete Dokumente um. Ältere Clients scheitern sichtbar an den neuen RPC-Signaturen.</p>
+<p>Alle Kontoentitäten, Geräte und Lerndokumente tragen <code>uuid</code>. Neue IDs erzeugt der Client als UUIDv7 (zeitlich geordnet); IDs, die bei jedem Import gleich ausfallen müssen (Anki-Revlog-Ereignisse, Beispielstapel), sind UUIDv5 eines Namens in einem festen Namensraum. Frühere Text-IDs wurden einmalig auf die UUIDv5 ihres Texts abgebildet; Anki-IDs und Übersetzer-IDs bleiben Text.</p>
+<p>Die Abbildung ist ohne Tabelle wiederholbar: Ein Reimport findet die früher importierten Revlog-Ereignisse wieder. Medienpfade (<code>&lt;userId&gt;/&lt;sha1&gt;</code>) bleiben gültig. Alte Direktlinks zeigen „nicht mehr verfügbar“.</p>
 <h2 id="decisions--adr-057--outbox-als-verweis-sync-in-mengen" class="core-heading-2" tabindex="-1">ADR-057 — Outbox als Verweis, Sync in Mengen <a class="docs-anchor" href="#decisions--adr-057--outbox-als-verweis-sync-in-mengen" aria-label="Link zu ADR-057 — Outbox als Verweis, Sync in Mengen">#</a></h2>
-<p>Eine <code>entity-mutation</code> nennt nur Tabelle, ID, Basisrevision und bei Löschungen den Zeitpunkt; gesendet wird der Wert der Replik zum Sendezeitpunkt, die Replik behält Zeilen mit ausstehender Änderung. Je Entität bleibt eine Mutation mit der Basisrevision der ersten ungesendeten; bestätigt die Cloud eine gerade gesendete Vorgängerin, übernimmt die Nachfolgerin deren Revision. Ein Insert, dessen Zeile dasselbe Gerät schon schrieb, gilt als verlorene Antwort und wird Update; sonst zählt allein die Basisrevision, denn Bewertungen setzen das Gerät, ohne die Revision zu erhöhen. <code>apply_entity_mutations</code> schreibt Seiten einer Tabelle (bis 1.000 Zeilen und 512 KiB, weil der Browser eine Seite in einem Task serialisiert) in einer Transaktion und prüft jede Zeile gegen ihre Basisrevision; das Ergebnis nennt je Zeile geschrieben, schon vorhanden, Konflikt oder später erneut. <code>record_reviews_atomic</code> bündelt Bewertungen über <code>record_review_atomic</code>. Weist die Datenbank eine Seite ab, halbiert der Client sie, bis die abgewiesene Zeile allein steht. Die Reihenfolge ergibt sich aus Klassen (Profil, Eltern vor Kindern, Löschungen umgekehrt, Rest in Eingangsfolge) statt aus einer Sortierung.</p>
-<p>Eine Massenaktion auf 1.000 Einträge braucht zwei bis drei Anfragen. Ein Konflikt hält seine Nachbarn nicht auf. Ein Upgrade auf IndexedDB Version 8 übernimmt die Kopien alter Outbox-Einträge als Replikzeilen, damit ungesendete Änderungen ankommen; jeder spätere Neuaufbau der Replik muss die Zeilen ausstehender Mutationen behalten. Ist die Zeile einer ausstehenden Mutation verschwunden, gibt es nichts mehr zu senden. Die Migration muss vor dem Client ausgerollt sein; ältere Clients schreiben weiter einzeln.</p>
+<p>Eine <code>entity-mutation</code> nennt Tabelle, ID, Basisrevision, die ersetzten Werte (ADR-060) und bei Löschungen den Zeitpunkt; gesendet wird der Wert der Replik zum Sendezeitpunkt, die Replik behält Zeilen mit ausstehender Änderung. Je Entität bleibt eine Mutation mit der Basisrevision der ersten ungesendeten; bestätigt die Cloud eine gerade gesendete Vorgängerin, übernimmt die Nachfolgerin deren Revision. Ein Insert, dessen Zeile dasselbe Gerät schon schrieb, gilt als verlorene Antwort und wird Update; sonst zählt allein die Basisrevision, denn Bewertungen setzen das Gerät, ohne die Revision zu erhöhen. <code>apply_entity_mutations</code> schreibt Seiten einer Tabelle (bis 1.000 Zeilen und 512 KiB, weil der Browser eine Seite in einem Task serialisiert) in einer Transaktion und prüft jede Zeile gegen ihre Basisrevision; das Ergebnis nennt je Zeile geschrieben, schon vorhanden, inzwischen geändert oder später erneut. <code>record_reviews_atomic</code> bündelt Bewertungen über <code>record_review_atomic</code>. Weist die Datenbank eine Seite ab, halbiert der Client sie, bis die abgewiesene Zeile allein steht. Die Reihenfolge ergibt sich aus Klassen (Profil, Eltern vor Kindern, Löschungen umgekehrt, Rest in Eingangsfolge) statt aus einer Sortierung.</p>
+<p>Eine Massenaktion auf 1.000 Einträge braucht zwei bis drei Anfragen. Eine inzwischen geänderte Zeile hält ihre Nachbarn nicht auf. Jeder Neuaufbau der Replik muss die Zeilen ausstehender Mutationen behalten. Ist die Zeile einer ausstehenden Mutation verschwunden, gibt es nichts mehr zu senden.</p>
 <h2 id="decisions--adr-058--datenarbeit-im-hauptthread-in-scheiben-statt-im-worker" class="core-heading-2" tabindex="-1">ADR-058 — Datenarbeit im Hauptthread in Scheiben statt im Worker <a class="docs-anchor" href="#decisions--adr-058--datenarbeit-im-hauptthread-in-scheiben-statt-im-worker" aria-label="Link zu ADR-058 — Datenarbeit im Hauptthread in Scheiben statt im Worker">#</a></h2>
-<p>Ein Worker würde Datenübergaben und einen zweiten Zustand erfordern. Sync, Suche und Prüfungsprognose teilen die Arbeit mit einem Richtwert von 20 ms auf. In IndexedDB-Transaktionen wartet die Pause auf eine eigene Anfrage, weil ein Timer die Transaktion beenden kann. Einen Worker erst erwägen, wenn die Aufteilung das Ziel verfehlt.</p>
+<p>Datenbank und Suche laufen im Datenbank-Worker, weil SQLite dort ohnehin liegt (ADR-034). Für Sync-Prüfung und Prüfungsprognose würde ein Worker nur Datenübergaben und einen zweiten Zustand erfordern; sie teilen die Arbeit mit einem Richtwert von 20 ms auf. Einen weiteren Worker erst erwägen, wenn die Aufteilung das Ziel verfehlt.</p>
 <h2 id="decisions--adr-059--monorepo-mit-node-importpfaden-statt-workspaces" class="core-heading-2" tabindex="-1">ADR-059 — Monorepo mit Node-Importpfaden statt Workspaces <a class="docs-anchor" href="#decisions--adr-059--monorepo-mit-node-importpfaden-statt-workspaces" aria-label="Link zu ADR-059 — Monorepo mit Node-Importpfaden statt Workspaces">#</a></h2>
 <p>Web-App, Lernregeln und Datenzugriff liegen in getrennten Ordnern mit einem gemeinsamen <code>package.json</code>; <code>imports</code> darin löst <code>#core/…</code> und <code>#data/…</code> in Node, TypeScript, Vite und Playwright ohne Zusatzwerkzeug auf. npm-Workspaces legen Verknüpfungen in <code>node_modules</code> an. Worktrees dürfen diesen Ordner mit dem Haupt-Checkout teilen und würden dann dessen Pakete statt der eigenen laden.</p>
 <p>Alle Pakete teilen Abhängigkeiten und Versionen. Die Grenzen sichert deshalb <code>verifyModuleBoundaries.ts</code>, nicht der Paketmanager. Vercel übersetzt Funktionsdateien einzeln und passt Importpfade nicht an; ihre Kette bleibt relativ mit <code>.js</code>. Workspaces erst erwägen, wenn ein Paket eigene Versionen einer Abhängigkeit braucht.</p>
+<h2 id="decisions--adr-060--änderungen-zweier-geräte-zusammenführen" class="core-heading-2" tabindex="-1">ADR-060 — Änderungen zweier Geräte zusammenführen <a class="docs-anchor" href="#decisions--adr-060--änderungen-zweier-geräte-zusammenführen" aria-label="Link zu ADR-060 — Änderungen zweier Geräte zusammenführen">#</a></h2>
+<p>Bisher galt jede gleichzeitige Änderung derselben Zeile als Konflikt, auch wenn ein Gerät nur die Flagge und das andere einen Text geändert hatte. Ein Konto sammelte nach gelöschten Importen 537 offene Fragen. Gefragt wird jetzt nur noch, wo Menschen entscheiden müssen: wenn derselbe Text zweimal anders lautet. Die Regeln stehen in der <a href="specs.html#specs--sync-und-konflikte">Produktspezifikation</a>.</p>
+<ul>
+<li><strong>Zusammenführen auf dem Gerät:</strong> Die Outbox merkt sich je Änderung die ersetzten Werte. Die Cloud weist eine Zeile mit älterer Basisrevision ab und gibt ihre Fassung zurück; das Gerät vergleicht drei Stände je Feld und sendet das Ergebnis neu. So kennt nur <code>coreModel/merge.ts</code> die Regeln, auch für die späteren Apps; SQL vergleicht nur Revisionen.</li>
+<li><strong>Löschen nur, was das Gerät kannte:</strong> <code>delete_account_entities</code> nimmt den Cursor des Geräts entgegen und lässt Zeilen stehen, die seitdem bearbeitet wurden (<code>revised_change_id</code>). Eine spätere Bearbeitung holt ihren Inhalt samt Stapeln und Karten zurück. Reine Bewertungen retten einen gelöschten Inhalt nicht.</li>
+<li><strong>Beiseitegelegter Text:</strong> <code>sync_conflicts</code> hält je Feld die Fassung, die nicht gilt. Sie zählt als Bearbeitung, damit kein Gerät einen Inhalt löscht, ohne sie gesehen zu haben.</li>
+<li><strong>Versionierte Schnittstelle:</strong> Jede Anfrage nennt <code>x-core-api</code>. Eine Prüfung vor jeder Anfrage weist ältere Apps mit <code>PT426</code> und verständlicher Meldung ab. Die Version steigt, sobald ältere Apps Daten falsch schreiben würden.</li>
+<li><strong>Ein Anfangsschema:</strong> 22 Migrationen wurden zu einer. Vor dem ersten externen Release genügt ein einmaliger Umzug der bestehenden Konten außerhalb des Repositorys.</li>
+</ul>
+<p>Verworfen: Zusammenführen in SQL (doppelte Regeln, schwer zu testen) und CRDTs (Textverschmelzung Zeichen für Zeichen erzeugt bei Karteikarten Texte, die niemand geschrieben hat).</p>
 </article><article id="test-portfolio--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="test-portfolio.md">test-portfolio.md</a></p><h1 id="test-portfolio--tests-und-prüfläufe" class="core-heading-1" tabindex="-1">Tests und Prüfläufe <a class="docs-anchor" href="#test-portfolio--tests-und-prüfläufe" aria-label="Link zu Tests und Prüfläufe">#</a></h1>
 <p>Einzige Quelle für Testkategorien, automatische und lokale Prüfläufe, die visuelle
 Pflichtmatrix und die Performance-Gates. Release, Rollback und Restore stehen in
@@ -10905,7 +10937,7 @@ seinem Zeitfenster). Im selben Lauf misst er den Statistikpfad mit
 <li>Das Artefakt <code>test-results/performance.json</code> enthält nur Laufzeiten, Stapel- und
 Outboxanzahl und den Service-Worker-Status; <code>npm run performance:gates -- test-results/performance.json</code> prüft es gegen die festen Grenzen (u. a. keine
 automatischen 3G-Preloads, höchstens 50 ms je 4G-Preload-Task, Statistik-RPC p95
-≤ 1.000 ms, 100k-Kartensuche ≤ 2.000 ms, Clientprojektion ≤ 50 ms).</li>
+≤ 1.000 ms, Katalogseite mit 100.000 Karten ≤ 2.000 ms, Clientprojektion ≤ 50 ms).</li>
 <li>Bei Änderungen an Bootstrap, Preload, Sync, Katalog, Statistik, Service Worker,
 Abhängigkeiten oder Chunking läuft <code>weekly-performance.yml</code> vor dem Merge auf
 dem gepushten Branch (<code>gh workflow run weekly-performance.yml --ref &lt;branch&gt;</code>,
@@ -11124,8 +11156,8 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td><code>npm run test:integration</code></td>
 <td><code>integration</code></td>
-<td>Workspace, Cloud-Repository, Sync-Outbox/-Engine, IndexedDB, Hydration und persistenter Mediencache arbeiten zusammen.</td>
-<td>Node.js, Fake IndexedDB</td>
+<td>Workspace, Cloud-Repository, Sync-Outbox/-Engine, SQLite-Replica, Hydration und persistenter Mediencache arbeiten zusammen.</td>
+<td>Node.js mit <code>node:sqlite</code>, Fake IndexedDB</td>
 </tr>
 <tr>
 <td><code>npm run test:rls:core:local</code></td>
@@ -11163,6 +11195,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td>Chromium, Docker, lokales Supabase</td>
 </tr>
 <tr>
+<td><code>tests/e2e/replica-crash.spec.ts</code></td>
+<td><code>integration</code></td>
+<td>Ein Tab endet mitten in einer Transaktion, die größer als der SQLite-Seitencache ist: Der andere liest danach den letzten vollständigen Stand, <code>integrity_check</code> ist fehlerfrei.</td>
+<td>Chromium</td>
+</tr>
+<tr>
 <td>Lerninhalte (<code>learning-summaries</code>, <code>mindmaps</code>, <code>[Vertrag: Lerninhalte]</code>)</td>
 <td><code>integration</code></td>
 <td>Bedienung, Speicherfehler und Reload der Panels; Tabs per URL, Entwurfsschutz, KI-Fassung mit nachgebildeter Route, Kontobindung; <code>apps/web/src/latestSaver.test.ts</code> sichert Autospeichern.</td>
@@ -11177,7 +11215,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td>TUS über 6 MB, RLS-/Zwei-Geräte-Lauf</td>
 <td><code>heavy-release</code></td>
-<td>Große Uploads bleiben privat; konkurrierende Geräte schützen neueren Inhalt, Offline-Reviews und Soft-Deletes.</td>
+<td>Große Uploads bleiben privat; zwei Geräte führen ihre Änderungen je Regel aus <a href="reference.html#decisions--adr-060--%C3%A4nderungen-zweier-ger%C3%A4te-zusammenf%C3%BChren">ADR-060</a> zusammen; zwölf zufällige Änderungsfolgen enden auf beiden im selben Stand, weitere mit <code>CORE_SYNC_SEEDS=13,14,…</code>.</td>
 <td>Docker, lokales Supabase Storage</td>
 </tr>
 <tr>
@@ -11207,7 +11245,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td><code>npm run benchmark:local-data</code></td>
 <td><code>performance</code></td>
-<td>Lokaler Anteil großer Konten in echtem Chromium-IndexedDB: Katalog des Erstabgleichs (50.000 Karten), Massenaktionen mit 1.000 Karten, „Review lokal gespeichert“ p95; kein Grenzwert. Nur manuell.</td>
+<td>Lokaler Anteil großer Konten mit echtem SQLite auf OPFS in Chromium: Katalog des Erstabgleichs (50.000 Karten), Massenaktionen mit 1.000 Karten, „Review lokal gespeichert“ p95; kein Grenzwert. Nur manuell.</td>
 <td>Chromium</td>
 </tr>
 <tr>
@@ -11389,9 +11427,9 @@ fehlerhaften Build geladen haben, starten ihn noch einmal aus dem
 Service-Worker-Cache und erst danach den wiederhergestellten. Nach zweimaligem
 Laden Login, Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes
 und wiederhergestelltes Deployment protokollieren. Hat der fehlerhafte Build die
-Version der lokalen Datenbank angehoben (<code>DATABASE_VERSION</code> in
-<code>apps/web/src/indexedDbStore.ts</code>), öffnet ein älterer Build sie nicht mehr; dann hilft
-nur ein Vorwärts-Fix.</p>
+Version der lokalen Datenbank angehoben (<code>FILE_VERSION</code> in
+<code>apps/web/src/replicaStart.ts</code>), legt ein älterer Build wieder seine eigene Datei an
+und lädt das Konto neu; ungesendete Änderungen der neueren Datei bleiben dort liegen.</p>
 <h2 id="operations--5-auth-abnahme" class="core-heading-2" tabindex="-1">5. Auth-Abnahme <a class="docs-anchor" href="#operations--5-auth-abnahme" aria-label="Link zu 5. Auth-Abnahme">#</a></h2>
 <ol>
 <li>Site URL und Redirect-Allowlist nach Dashboard-Reload lesen.</li>
@@ -11411,11 +11449,11 @@ Struktur, RLS, Policies, Grants, Constraints und Buckets und ist die einzige
 zusätzliche SQL-Verifikation.</p>
 <h3 id="operations--migrationen-und-pre-release-reset" class="core-heading-3" tabindex="-1">Migrationen und Pre-Release-Reset <a class="docs-anchor" href="#operations--migrationen-und-pre-release-reset" aria-label="Link zu Migrationen und Pre-Release-Reset">#</a></h3>
 <p>Produktivdaten erst nach App-Deployment und Prüfung der Projekt-Ref löschen.</p>
-<p><code>20261030103636_kartenmodell_baseline.sql</code> ist die einzige Baseline; spätere
+<p><code>20261223150000_anfangsschema.sql</code> ist die einzige Baseline; spätere
 Migrationen in <code>supabase/migrations/</code> bauen darauf auf und bleiben nach dem
 Anwenden unverändert. Es gibt keine Upgrade- oder Backfillkette (ADR-034).</p>
-<p>Wechselt der lokale Replik-Namensraum (<code>core.workspace.entities.vN.</code>), liest die
-App den alten nicht mehr; noch nicht gesendete Änderungen blieben dort zurück.
+<p>Wechselt die Version der lokalen Replik (<code>core-v&lt;Version&gt;-&lt;userId&gt;.db</code>), liest die
+App die alte nicht mehr; noch nicht gesendete Änderungen blieben dort zurück.
 Vor einem solchen Deploy deshalb alle genutzten Geräte synchronisieren, dann
 <code>supabase db push</code>, <code>verify_schema_v1.sql</code> gegen das Projekt, dann die App
 deployen.</p>
@@ -11725,7 +11763,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <tr>
 <td>Supabase-Migration</td>
 <td><code>&lt;timestamp&gt;_&lt;beschreibung&gt;.sql</code></td>
-<td><code>20261213180000_sync_in_mengen.sql</code></td>
+<td><code>20261223150000_anfangsschema.sql</code></td>
 </tr>
 <tr>
 <td>Supabase-E-Mail-Template</td>

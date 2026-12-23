@@ -32,7 +32,7 @@ Diese Konvention gilt für neue und umbenannte Dateien im CoRe-Repository. Maßg
 | JSON-Fixture | `kebab-case[.rolle].json` | `world-capitals.source.json` |
 | Sonstige Fixture | beschreibendes `kebab-case.ext` | `pdf-selection.pdf` |
 | Freies SQL-Skript | `snake_case.sql` | `verify_schema_v1.sql` |
-| Supabase-Migration | `<timestamp>_<beschreibung>.sql` | `20261213180000_sync_in_mengen.sql` |
+| Supabase-Migration | `<timestamp>_<beschreibung>.sql` | `20261223150000_anfangsschema.sql` |
 | Supabase-E-Mail-Template | referenzierter `snake_case.html`-Pfad | `magic_link.html`, `reset_password.html` |
 | Freie YAML-Datei | `kebab-case.yaml` | derzeit keine |
 | Werkzeuggebundene YAML-Datei | Werkzeugkonvention | `.github/workflows/ci.yml` |

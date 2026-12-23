@@ -2,11 +2,15 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { createApkgImportPreview, type ImportCommitTarget, type ImportGraphChunk } from "./apkgImport.ts";
+import { MessageChannel } from "node:worker_threads";
+import { createApkgImportPreview } from "./apkgImport.ts";
 import { readAnkiPackage } from "#core/apkgImportInternal.ts";
 import { APKG_WORKER_PROTOCOL_VERSION, APKG_WORKER_VERSION_MESSAGE } from "./apkgImportWorkerProtocol.ts";
 import { createImportGraphChunks, translateAnkiPackage, type ApkgImportGraph } from "#core/apkgNoteTranslation.ts";
-import type { ImportWriteLease, ImportWriteResult } from "./indexedDbImportCommit.ts";
+import { readImportGraph } from "#data/replica/importGraphPort.ts";
+import type { ImportGraph, ImportGraphPort, ImportMediaFile } from "#data/workspaceRepository.ts";
+
+type ImportChunk = ReturnType<typeof createImportGraphChunks> extends AsyncIterable<infer Chunk> ? Chunk : never;
 
 async function fixtureFile(path: string): Promise<File> {
   const bytes = await readFile(new URL(`../../../fixtures/apkg/${path}`, import.meta.url));
@@ -14,14 +18,14 @@ async function fixtureFile(path: string): Promise<File> {
 }
 
 /** The chunks a commit of this package writes, in their order. */
-async function collectChunks(file: File): Promise<ImportGraphChunk[]> {
-  const chunks: ImportGraphChunk[] = [];
+async function collectChunks(file: File): Promise<ImportChunk[]> {
+  const chunks: ImportChunk[] = [];
   for await (const chunk of createImportGraphChunks(await translateAnkiPackage(await readAnkiPackage(file)))) chunks.push(chunk);
   return chunks;
 }
 
-function chunksOf<K extends ImportGraphChunk["kind"]>(chunks: ImportGraphChunk[], kind: K) {
-  return chunks.filter((chunk): chunk is Extract<ImportGraphChunk, { kind: K }> => chunk.kind === kind);
+function chunksOf<K extends ImportChunk["kind"]>(chunks: ImportChunk[], kind: K) {
+  return chunks.filter((chunk): chunk is Extract<ImportChunk, { kind: K }> => chunk.kind === kind);
 }
 
 const VALID_DESCRIPTOR = {
@@ -33,7 +37,7 @@ const VALID_DESCRIPTOR = {
   counts: { deckCount: 1, noteCount: 1, cardCount: 1, reviewEventCount: 0, mediaCount: 0, ankiGuids: ["guid-1"] },
 };
 
-type WorkerRequest = { type: string; requestId: string; version: number; callId?: number; result?: unknown };
+type WorkerRequest = { type: string; requestId: string; version: number; port?: MessagePort };
 type WorkerScript = (worker: FakeWorker, request: WorkerRequest) => void;
 
 class FakeWorker {
@@ -67,56 +71,20 @@ async function withFakeWorker(script: WorkerScript, run: () => Promise<void>) {
 
 const workerFile = () => new File([new Uint8Array(1)], "worker.apkg");
 
-const COMMIT_SETTINGS = { userId: "user-1", deckSettings: {}, noteTypeSourceTargets: [], resume: false };
-const COMMIT_RESULT = {
-  scope: { deckIds: ["deck-1"], noteTypeSourceIds: [], noteIds: [], cardIds: [], reviewEventIds: [] },
-  keptLocalEdits: 0,
-  olderInPackage: 0,
-  missingInPackage: 0,
-};
+const MEDIA = { name: "bild.png", sha1: "0".repeat(40), size: 1, mimeType: "image/png", bytes: new Uint8Array([1]) };
 
-/** Records what the worker's commit asked of the replica. */
-function recordingTarget(overrides: Partial<ImportCommitTarget> = {}) {
-  const log: string[] = [];
-  const releases: Array<ImportWriteResult | null> = [];
-  const lease: ImportWriteLease = {
-    shellDecks: [],
-    async stage(inputs, overviewChanges, referenceAt) {
-      log.push(`stage:${inputs.length}:${overviewChanges.length}:${referenceAt}`);
-      return { replacedRows: [["alt", null]], groupId: null, inheritedBaseRevisions: {}, studyOverview: null };
-    },
-    async release(written) {
-      releases.push(written);
-    },
-  };
-  const target: ImportCommitTarget = {
-    database: null as unknown as IDBDatabase,
-    async lockWrites() {
-      log.push("lock");
-      return lease;
-    },
-    async reimportMatches(ankiGuids, noteIds) {
-      log.push(`matches:${ankiGuids.join(",")}:${noteIds.join(",")}`);
-      return { notes: [], cards: [] };
-    },
-    async saveMedia(file) { log.push(`media:${file.name}`); },
-    async committedCards(count) { log.push(`cards:${count}`); },
-    ...overrides,
-  };
-  return { target, log, releases };
-}
+/** Parses, then answers every later request with `script`. */
+const servingScript = (script: WorkerScript): WorkerScript => (worker, request) => (
+  request.type === "parse" ? worker.reply({ type: "result", requestId: request.requestId, result: VALID_DESCRIPTOR }) : script(worker, request)
+);
 
-/** Parses, then answers the commit with the calls in `calls`, one per reply; after the last reply `finish` runs. */
-function commitScript(calls: Array<{ method: string; args: unknown }>, finish: (worker: FakeWorker, request: WorkerRequest) => void) {
-  return (worker: FakeWorker, request: WorkerRequest) => {
-    if (request.type === "parse") {
-      worker.reply({ type: "result", requestId: request.requestId, result: VALID_DESCRIPTOR });
-      return;
-    }
-    const step = request.type === "commit" ? 0 : request.callId!;
-    if (step < calls.length) worker.reply({ type: "call", requestId: request.requestId, callId: step + 1, ...calls[step] });
-    else finish(worker, request);
-  };
+/** Serves the graph as the database's thread would read it. */
+function serve(graph: ImportGraph, saveMedia: (file: ImportMediaFile) => Promise<void> = async () => {}) {
+  const { port1, port2 } = new MessageChannel();
+  const reader = readImportGraph(port1 as unknown as ImportGraphPort);
+  const serving = graph.serve(port2 as unknown as ImportGraphPort, saveMedia);
+  serving.catch(() => undefined);
+  return { reader, serving, close: () => port1.close() };
 }
 
 test("die World-Capitals-APKG ergibt eine Vorschau mit Bericht, Beispielen und Commitgraph", async () => {
@@ -294,9 +262,9 @@ test("ohne Worker verweigert ein Browser den APKG-Import", async () => {
 });
 
 test("APKG-Workerfehler beenden Vorschau und Commit sichtbar statt den Import h채ngen zu lassen", async () => {
-  let phase: "parse" | "commit" = "parse";
+  let phase: "parse" | "serve" = "parse";
   await withFakeWorker((worker, request) => {
-    if (request.type === "commit" || phase === "parse") {
+    if (request.type === "serve" || phase === "parse") {
       worker.onerror?.();
       return;
     }
@@ -305,21 +273,14 @@ test("APKG-Workerfehler beenden Vorschau und Commit sichtbar statt den Import h�
     await assert.rejects(createApkgImportPreview(workerFile()), { message: "APKG-Import-Worker ist unerwartet abgebrochen." });
     assert.equal(FakeWorker.instances[0].terminated, true);
 
-    phase = "commit";
+    phase = "serve";
     const preview = await createApkgImportPreview(workerFile());
     const worker = FakeWorker.instances[1];
     assert.equal(worker.terminated, false);
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await assert.rejects(Promise.race([
-        preview.commitGraph.commit(recordingTarget().target, COMMIT_SETTINGS),
-        new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("Worker-Commit h채ngt.")), 2_000); }),
-      ]), { message: "APKG-Import-Worker ist unerwartet abgebrochen." });
-      assert.equal(worker.terminated, true);
-    } finally {
-      clearTimeout(timeout);
-      preview.commitGraph.dispose();
-    }
+    const { serving, close } = serve(preview.commitGraph);
+    await assert.rejects(serving, { message: "APKG-Import-Worker ist unerwartet abgebrochen." });
+    assert.equal(worker.terminated, true);
+    close();
   });
 });
 
@@ -348,16 +309,11 @@ test("Parserfehler und Berichtsfehler des Workers bleiben sichtbar", async () =>
   });
 });
 
-test("der Worker-Commit h채lt je Schreibvorgang die Schreibwarteschlange und endet mit commit-done", async () => {
-  const written = { catalogIds: ["card-1"], updatedAt: "2026-12-08T10:00:00.000Z" };
-  await withFakeWorker(commitScript([
-    { method: "matches", args: { ankiGuids: ["guid-1"], noteIds: ["note-lokal"] } },
-    { method: "lock", args: null },
-    { method: "stage", args: { inputs: [{ type: "entity-mutation" }], overviewChanges: [], referenceAt: "jetzt" } },
-    { method: "release", args: written },
-    { method: "cards", args: 1 },
-    { method: "media", args: { name: "bild.png", sha1: "0".repeat(40), size: 1, mimeType: "image/png", bytes: new Uint8Array([1]) } },
-  ], (worker, request) => worker.reply({ type: "commit-done", requestId: request.requestId, result: COMMIT_RESULT })), async () => {
+test("der Worker reicht die Inhalte 체ber den Port weiter und wartet auf jede gespeicherte Mediendatei", async () => {
+  await withFakeWorker(servingScript((worker, request) => {
+    if (request.type === "serve") worker.reply({ type: "media", requestId: request.requestId, file: MEDIA });
+    else worker.reply({ type: "served", requestId: request.requestId });
+  }), async () => {
     const preview = await createApkgImportPreview(workerFile());
     const worker = FakeWorker.instances[0];
     assert.equal(preview.rootDeckName, "Worker");
@@ -365,77 +321,43 @@ test("der Worker-Commit h채lt je Schreibvorgang die Schreibwarteschlange und end
     assert.deepEqual(preview.commitGraph.ankiGuids, ["guid-1"]);
     assert.equal(preview.commitGraph.cardCount, 1);
 
-    const { target, log, releases } = recordingTarget();
-    const result = await preview.commitGraph.commit(target, COMMIT_SETTINGS);
+    const saved: string[] = [];
+    const { serving, close } = serve(preview.commitGraph, async (file) => {
+      await new Promise((resolve) => setTimeout(resolve));
+      assert.equal(worker.requests.length, 2, "der Worker wartet, bis die Datei gespeichert ist");
+      saved.push(file.name);
+    });
+    await serving;
 
-    assert.deepEqual(result, COMMIT_RESULT);
-    assert.deepEqual(log, ["matches:guid-1:note-lokal", "lock", "stage:1:0:jetzt", "cards:1", "media:bild.png"]);
-    assert.deepEqual(releases, [written]);
-    assert.deepEqual(worker.requests.map((item) => item.type), ["parse", "commit", "reply", "reply", "reply", "reply", "reply", "reply"]);
+    assert.deepEqual(saved, ["bild.png"]);
+    assert.deepEqual(worker.requests.map((item) => item.type), ["parse", "serve", "media-saved"]);
     assert.ok(worker.requests.every((item) => item.version === APKG_WORKER_PROTOCOL_VERSION));
-    assert.deepEqual(worker.requests[1], { type: "commit", requestId: worker.requests[0].requestId, settings: COMMIT_SETTINGS, version: APKG_WORKER_PROTOCOL_VERSION });
-    assert.deepEqual(worker.requests[4].result, { replacedRows: [["alt", null]], groupId: null, inheritedBaseRevisions: {}, studyOverview: null });
     assert.equal(worker.terminated, true);
+    close();
   });
 });
 
-test("ein fehlgeschlagener Aufruf des Commits beendet den Worker mit der Fehlermeldung", async () => {
-  await withFakeWorker(commitScript([
-    { method: "media", args: { name: "bild.png", sha1: "0".repeat(40), size: 1, mimeType: "image/png", bytes: new Uint8Array([1]) } },
-  ], () => assert.fail("nach dem Fehler geht keine Antwort an den Worker")), async () => {
-    const preview = await createApkgImportPreview(workerFile());
-    const { target } = recordingTarget({ saveMedia: async () => { throw new Error("Speicher voll."); } });
-    await assert.rejects(preview.commitGraph.commit(target, COMMIT_SETTINGS), { message: "Speicher voll." });
-    assert.equal(FakeWorker.instances[0].terminated, true);
-    assert.deepEqual(FakeWorker.instances[0].requests.map((item) => item.type), ["parse", "commit"]);
-  });
-});
-
-test("ein Fehler im Worker gibt die gehaltene Schreibwarteschlange frei und bleibt sichtbar", async () => {
-  await withFakeWorker(commitScript([{ method: "lock", args: null }], (worker, request) => {
-    worker.reply({ type: "error", requestId: request.requestId, message: "Der Import konnte nicht gespeichert werden." });
+test("eine nicht speicherbare Mediendatei beendet den Worker mit der Fehlermeldung", async () => {
+  await withFakeWorker(servingScript((worker, request) => {
+    assert.equal(request.type, "serve", "nach dem Fehler geht keine Antwort an den Worker");
+    worker.reply({ type: "media", requestId: request.requestId, file: MEDIA });
   }), async () => {
     const preview = await createApkgImportPreview(workerFile());
-    const { target, releases } = recordingTarget();
-    await assert.rejects(preview.commitGraph.commit(target, COMMIT_SETTINGS), { message: "Der Import konnte nicht gespeichert werden." });
-    assert.deepEqual(releases, [null]);
+    const { serving, close } = serve(preview.commitGraph, async () => { throw new Error("Speicher voll."); });
+    await assert.rejects(serving, { message: "Speicher voll." });
     assert.equal(FakeWorker.instances[0].terminated, true);
+    close();
   });
 });
 
-test("ein Abbruch w채hrend des Commits gibt die Schreibwarteschlange frei und endet als AbortError", async () => {
-  let locked: () => void = () => undefined;
-  const lockedOnce = new Promise<void>((resolve) => { locked = resolve; });
-  await withFakeWorker(commitScript([{ method: "lock", args: null }], () => locked()), async () => {
+test("ein Abbruch w채hrend des Commits endet als AbortError", async () => {
+  await withFakeWorker(servingScript(() => undefined), async () => {
     const preview = await createApkgImportPreview(workerFile());
-    const { target, releases } = recordingTarget();
-    const pending = preview.commitGraph.commit(target, COMMIT_SETTINGS);
-    await lockedOnce;
+    const { serving, close } = serve(preview.commitGraph);
     preview.commitGraph.dispose();
-
-    await assert.rejects(pending, (error: unknown) => error instanceof DOMException && error.name === "AbortError");
-    assert.deepEqual(releases, [null]);
+    await assert.rejects(serving, (error: unknown) => error instanceof DOMException && error.name === "AbortError");
     assert.equal(FakeWorker.instances[0].terminated, true);
-  });
-});
-
-test("eine erst nach dem Abbruch zugeteilte Schreibwarteschlange wird sofort wieder frei", async () => {
-  await withFakeWorker(commitScript([{ method: "lock", args: null }], () => assert.fail("nach dem Abbruch geht keine Antwort an den Worker")), async () => {
-    const preview = await createApkgImportPreview(workerFile());
-    let grant: (lease: ImportWriteLease) => void = () => undefined;
-    const { target, releases } = recordingTarget();
-    const lease = await target.lockWrites();
-    const requested = new Promise<void>((resolve) => {
-      target.lockWrites = () => { resolve(); return new Promise((granted) => { grant = granted; }); };
-    });
-    const pending = preview.commitGraph.commit(target, COMMIT_SETTINGS);
-    await requested;
-    preview.commitGraph.dispose();
-    await assert.rejects(pending, (error: unknown) => error instanceof DOMException && error.name === "AbortError");
-
-    grant(lease);
-    await new Promise((resolve) => setTimeout(resolve));
-    assert.deepEqual(releases, [null]);
+    close();
   });
 });
 
@@ -447,11 +369,13 @@ test("ein Worker einer anderen App-Version wird sichtbar abgelehnt", async () =>
     assert.equal(FakeWorker.instances[0].terminated, true);
   });
 
-  await withFakeWorker(commitScript([], (worker, request) => {
-    worker.onmessage?.({ data: { type: "commit-done", requestId: request.requestId, result: COMMIT_RESULT } });
+  await withFakeWorker(servingScript((worker, request) => {
+    worker.onmessage?.({ data: { type: "served", requestId: request.requestId } });
   }), async () => {
     const preview = await createApkgImportPreview(workerFile());
-    await assert.rejects(preview.commitGraph.commit(recordingTarget().target, COMMIT_SETTINGS), { message: APKG_WORKER_VERSION_MESSAGE });
+    const { serving, close } = serve(preview.commitGraph);
+    await assert.rejects(serving, { message: APKG_WORKER_VERSION_MESSAGE });
+    close();
   });
 });
 

@@ -11,7 +11,7 @@ function graph() {
   return { note, cards: cards.map((card, index) => ({ ...card, deckId: index === 0 ? "deck-1" : "deck-2" })) };
 }
 
-test("plant einen Restore mit der Revision des gelöschten Stands", () => {
+test("plant einen Restore ohne bekannte Cloudrevision, damit er keine neuere Fassung überschreibt", () => {
   const original = graph();
   const deletion = planNoteDeletion(original.note, original.cards, CHANGED_AT);
   const restored = planNoteRestore(deletion.undo, deletion, "2026-08-11T02:00:00.000Z");
@@ -22,9 +22,10 @@ test("plant einen Restore mit der Revision des gelöschten Stands", () => {
   const noteMutation = mutations.find((candidate) => candidate.table === "notes");
 
   assert.ok(noteMutation);
-  assert.equal(noteMutation.baseRevision, 2);
-  assert.deepEqual(noteMutation.payload, {}, "die Werte liest der Sync aus der Replik");
-  assert.deepEqual(mutations.filter((candidate) => candidate.table === "cards").map((candidate) => candidate.payload), [{}, {}]);
+  assert.equal(noteMutation.baseRevision, 0);
+  const restore = { base: { deletedAt: CHANGED_AT } };
+  assert.deepEqual(noteMutation.payload, restore, "die Werte liest der Sync aus der Replik");
+  assert.deepEqual(mutations.filter((candidate) => candidate.table === "cards").map((candidate) => candidate.payload), [restore, restore]);
 });
 
 test("plant eine Löschung als Tombstone mit Zeitpunkt und der Revision vor der Löschung", () => {
@@ -39,7 +40,7 @@ test("plant eine Löschung als Tombstone mit Zeitpunkt und der Revision vor der 
   ]);
 });
 
-test("eine Kartenänderung nennt nur ihre Karte und deren Revision", () => {
+test("eine Kartenänderung nennt ihre Karte, deren Revision und den Wert davor", () => {
   const { note, cards } = graph();
   const deck = createCoreDeck({ id: "deck-1", name: "Test", source: "manual", cards: [cards[0]] });
   const suspended = setCardSuspended(cards[0], true, CHANGED_AT);
@@ -50,7 +51,7 @@ test("eine Kartenänderung nennt nur ihre Karte und deren Revision", () => {
   assert.ok(cardMutation);
   assert.equal(cardMutation.entityId, cards[0].id);
   assert.equal(cardMutation.baseRevision, 1);
-  assert.deepEqual(cardMutation.payload, {});
+  assert.deepEqual(cardMutation.payload, { base: { status: "active" } });
 });
 
 test("eine Inhaltsänderung erzeugt nur eine Inhaltsmutation, auch wenn Geschwister in anderen Stapeln liegen", () => {

@@ -3,7 +3,6 @@ import { SUMMARY_NOTES_HEADING, summaryPlainText, type LearningContentAccount, t
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { downloadMindMapImage, listLearningDocuments, removeMindMapImages, uploadMindMapImage, writeLearningDocument } from "#data/cloudLearningDocuments.ts";
 import { sanitizeCardHtml } from "#core/htmlSafety.ts";
-import { rewriteIdsAsUuids } from "./indexedDbStore.ts";
 import { compressImage } from "./imageDownscale.ts";
 import { sha1DigestHex } from "#core/sha1.ts";
 
@@ -541,8 +540,8 @@ async function withMindMapStores<T>(userId: string, mode: IDBTransactionMode, ru
   if (typeof indexedDB === "undefined") throw new Error("Der lokale Mindmap-Speicher ist nicht verfügbar.");
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(`core.learningMindMaps.v2.${encodeURIComponent(userId)}`, 2);
-    request.onupgradeneeded = (event) => {
-      if (event.oldVersion) return rewriteIdsAsUuids(request.transaction!.objectStore("maps"));
+    request.onupgradeneeded = () => {
+      for (const name of request.result.objectStoreNames) request.result.deleteObjectStore(name);
       request.result.createObjectStore("maps", { keyPath: "deckId" });
       request.result.createObjectStore("images", { keyPath: "id" });
       indexedDB.deleteDatabase(`core.learningMindMaps.v1.${encodeURIComponent(userId)}`); // Nur lokal gespeicherte Altstände entfallen.

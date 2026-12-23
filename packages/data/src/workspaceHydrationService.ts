@@ -1,9 +1,8 @@
 import { parseCardSearchQuery, searchesDuplicates, type CardSearchContext } from "#core/cardSearchQuery.ts";
-import { compareCatalogEntries } from "#core/catalogSearchIndex.ts";
 import type { Card, CardStudyState, Deck, Note } from "#core/coreTypes.ts";
 import type { CardTableSort } from "#core/libraryModel.ts";
 import { requestPersistentWorkspaceStorage } from "./workspaceStorage.ts";
-import { NO_DUE_DATE, type CardCatalogEntry, type CatalogPage, type NoteGraph, type OfflineDeckRecord, type OfflineMediaManifestEntry } from "#core/workspaceReplica.ts";
+import { NO_DUE_DATE, type CardCatalogEntry, type NoteGraph, type OfflineDeckRecord, type OfflineMediaManifestEntry } from "#core/workspaceReplica.ts";
 import type { ReimportTargets, WorkspaceRepository } from "./workspaceRepository.ts";
 import { markReplicaStartupGate } from "./appPerformance.ts";
 import { getLearningDayKey, getLearningDayRange } from "#core/learningDay.ts";
@@ -103,20 +102,6 @@ export function createWorkspaceHydrationService({
   repository: WorkspaceRepository;
   mediaStore: OfflineMediaStore | null;
 }) {
-  // Paging state per deck, query and sort, so parallel deck pages never overwrite each other's cursors.
-  const pageCursors = new Map<string, Map<number, { sortValue: string; id: string } | null>>();
-  const totalCounts = new Map<string, number>();
-  const MAX_TRACKED_PAGE_KEYS = 256;
-  let pendingSearch: { key: string; deckIds: Set<string>; pages: Promise<Map<string, CatalogPage>> } | null = null;
-  const pageKey = (request: CardPageRequest) => JSON.stringify([
-    request.deckId,
-    request.deckIds ?? null,
-    request.query ?? "",
-    request.sort?.field ?? "sortField",
-    request.sort?.direction ?? "asc",
-    request.searchContext ?? null,
-  ]);
-
   const hydrateCards = async (cardIds: string[], residency: "cached" | "downloaded" = "cached", { allowMissing = false } = {}) => {
     const ids = [...new Set(cardIds.filter(Boolean))];
     if (!ids.length) return [];
@@ -162,79 +147,6 @@ export function createWorkspaceHydrationService({
   };
 
   /**
-   * First search pages of all decks requested in the same turn travel in one request;
-   * the card management asks per deck, so this replaces one round trip per expanded deck.
-   */
-  const searchFirstPage = (request: CardPageRequest): Promise<CatalogPage> => {
-    const query = request.query!.trim();
-    const limit = Math.min(50, Math.max(1, request.pageSize ?? 50));
-    const key = JSON.stringify([query, request.sort?.field ?? "sortField", request.sort?.direction ?? "asc", limit, request.searchContext ?? null]);
-    if (!pendingSearch || pendingSearch.key !== key) {
-      const batch: NonNullable<typeof pendingSearch> = { key, deckIds: new Set(), pages: Promise.resolve(new Map()) };
-      batch.pages = new Promise<void>((resolve) => setTimeout(resolve, 0)).then(async () => {
-        if (pendingSearch === batch) pendingSearch = null;
-        const { searchAccountCardCatalog } = await import("./cloudRepository.ts");
-        const pages = await searchAccountCardCatalog(client, { deckIds: [...batch.deckIds], query, searchContext: request.searchContext, sort: request.sort, limit });
-        const entities = [...pages.values()].flatMap((page) => page.items);
-        if (entities.length) await repository.applyCloudCatalogPages([{ table: "card_catalog", entities, reset: false, cursor: repository.getReplicaStatus().catalogCursor }]);
-        return pages;
-      });
-      pendingSearch = batch;
-    }
-    pendingSearch.deckIds.add(request.deckId);
-    return pendingSearch.pages.then((pages) => pages.get(request.deckId) ?? { items: [], totalCount: 0, hasMore: false, nextCursor: null });
-  };
-
-  const fetchCatalogPage = async (request: CardPageRequest) => {
-    const key = pageKey(request);
-    if (!pageCursors.has(key) && pageCursors.size >= MAX_TRACKED_PAGE_KEYS) {
-      const oldest = pageCursors.keys().next().value!;
-      pageCursors.delete(oldest);
-      totalCounts.delete(oldest);
-    }
-    const requestedPage = Math.max(0, Math.floor(request.page ?? 0));
-    const cursors = pageCursors.get(key) ?? new Map([[0, null]]);
-    pageCursors.set(key, cursors);
-    if (requestedPage === 0 && request.query?.trim() && !request.deckIds) {
-      const page = await searchFirstPage(request);
-      request.signal?.throwIfAborted();
-      totalCounts.set(key, page.totalCount);
-      if (page.hasMore && page.nextCursor) cursors.set(1, page.nextCursor);
-      return page;
-    }
-    const { listAccountCardCatalog } = await import("./cloudRepository.ts");
-    const limit = Math.min(50, Math.max(1, request.pageSize ?? 50));
-    // A page without a known cursor opens by offset: the continuous list jumps far without walking every page before.
-    const cursor = cursors.get(requestedPage);
-    const cloudPage = await listAccountCardCatalog(client, {
-      deckId: request.deckIds ? null : request.deckId,
-      deckIds: request.deckIds,
-      query: request.query,
-      searchContext: request.searchContext,
-      sort: request.sort,
-      cursor: cursor ?? null,
-      offset: cursor === undefined ? requestedPage * limit : 0,
-      limit,
-      knownTotalCount: totalCounts.get(key),
-      signal: request.signal,
-    });
-    request.signal?.throwIfAborted();
-    totalCounts.set(key, cloudPage.totalCount);
-    // A cloud page only adds or updates rows; deletions still arrive with the delta, so a complete catalog stays complete.
-    await repository.applyCloudCatalogPages([{
-      table: "card_catalog",
-      entities: cloudPage.items,
-      reset: false,
-      cursor: repository.getReplicaStatus().catalogCursor,
-    }], { keepComplete: true });
-    if (cloudPage.hasMore && cloudPage.nextCursor) cursors.set(requestedPage + 1, cloudPage.nextCursor);
-    for (const storedPage of [...cursors.keys()].sort((a, b) => a - b).slice(0, -32)) {
-      if (storedPage !== 0 && storedPage !== requestedPage) cursors.delete(storedPage);
-    }
-    return cloudPage;
-  };
-
-  /**
    * Graphs of the editor's neighbouring cards, loaded ahead so prev/next opens at once. A selection takes its graph out;
    * any local write empties the store, so it never shows an older version than the replica.
    */
@@ -261,102 +173,21 @@ export function createWorkspaceHydrationService({
     return graph?.cards.some((card) => card.id === cardId && deckIds.includes(card.deckId)) ? { ...graph, cardId } : null;
   };
 
-  /**
-   * Cards and contents whose local change still waits in the outbox, so the cloud does not show it yet. A cloud answer
-   * passes the ids pending when it was asked: a change uploaded while the answer travels is in neither of them.
-   */
-  const pendingOutboxIds = (askedWhilePending?: { cardIds: ReadonlySet<string>; noteIds: ReadonlySet<string>; createdCardIds: ReadonlySet<string> }) => {
-    const cardIds = new Set<string>(askedWhilePending?.cardIds);
-    const noteIds = new Set<string>(askedWhilePending?.noteIds);
-    // A first write (no base revision) means a card created here, which no cloud page can show yet.
-    const createdCardIds = new Set<string>(askedWhilePending?.createdCardIds);
-    const pending = repository.outbox.pendingChangeIds();
-    for (const id of pending.cardIds) cardIds.add(id);
-    for (const id of pending.noteIds) noteIds.add(id);
-    for (const id of pending.createdCardIds) createdCardIds.add(id);
-    return { cardIds, noteIds, createdCardIds };
-  };
-  const pendingCreatedIds = async (scope: readonly string[], request: Pick<CardPageRequest, "query" | "searchContext">, created: ReadonlySet<string>, known: ReadonlySet<string>) =>
-    (await repository.listCardIds(scope, { query: request.query, searchContext: request.searchContext })).filter((id) => created.has(id) && !known.has(id));
-
-  /**
-   * A cloud page shows cards whose local change still waits in the outbox (a mass action, an edit) in their local state;
-   * a card deleted here leaves the page. Cards created here that match the request join the page whose range they sort
-   * into, so a new card appears at its place before its upload; the count includes them on every page.
-   */
-  const withPendingLocalRows = async (page: { items: CardCatalogEntry[]; hasMore: boolean; totalCount: number }, request: CardPageRequest, askedWhilePending: ReturnType<typeof pendingOutboxIds>) => {
-    const { items } = page;
-    const { cardIds, noteIds, createdCardIds } = pendingOutboxIds(askedWhilePending);
-    if (!cardIds.size && !noteIds.size) return page;
-    const changed = items.filter((entry) => cardIds.has(entry.id) || noteIds.has(entry.noteId));
-    const local = changed.length ? await repository.loadCatalogEntries(changed.map((entry) => entry.id)) : new Map<string, CardCatalogEntry>();
-    const shown = items.flatMap((entry) => {
-      if (!cardIds.has(entry.id) && !noteIds.has(entry.noteId)) return [entry];
-      const row = local.get(entry.id);
-      return row ? [row] : [];
-    });
-    const totalCount = page.totalCount - (items.length - shown.length);
-    const created = createdCardIds.size ? await pendingCreatedIds(request.deckIds ?? [request.deckId], request, createdCardIds, new Set(items.map((entry) => entry.id))) : [];
-    if (!created.length) return { ...page, items: shown, totalCount };
-    const compare = compareCatalogEntries(request.sort ?? { field: "sortField", direction: "asc" });
-    const [first, last] = [items[0], items.at(-1)];
-    const onThisPage = [...(await repository.loadCatalogEntries(created)).values()].filter((row) =>
-      (!first || !request.page || compare(row, first) >= 0) && (!last || !page.hasMore || compare(row, last) <= 0));
-    // The cloud's rows keep their order; a new card goes before the first row that sorts after it.
-    const merged = [...shown];
-    for (const row of onThisPage.sort(compare)) {
-      const at = merged.findIndex((entry) => compare(row, entry) < 0);
-      merged.splice(at < 0 ? merged.length : at, 0, row);
-    }
-    return { ...page, items: merged, totalCount: totalCount + created.length };
+  /** `is:duplicate` compares every card of the account, so only the complete catalog answers it. */
+  const requireCatalogFor = (query: string | undefined) => {
+    if (searchesDuplicates(parseCardSearchQuery(query)) && repository.getReplicaStatus().catalogCompleteness !== "complete") throw new Error("Duplikate lassen sich finden, sobald alle Karten auf diesem Gerät durchsuchbar sind.");
   };
 
-  /** `is:duplicate` compares every card of the account, so only the complete local catalog answers it (the cloud has no such search). */
-  const searchesDuplicatesLocally = (query: string | undefined) => {
-    const search = parseCardSearchQuery(query);
-    if (!searchesDuplicates(search)) return false;
-    if (repository.getReplicaStatus().catalogCompleteness !== "complete") throw new Error("Duplikate lassen sich finden, sobald alle Karten auf diesem Gerät durchsuchbar sind.");
-    return true;
-  };
-
+  /** Lists and searches the cards of this device; while its catalog still loads, those it already has. */
   const queryCardPage = async (request: CardPageRequest) => {
-    const status = repository.getReplicaStatus();
-    // A complete local catalog serves every page itself; otherwise searches ask the cloud.
-    const searchesLocally = status.catalogCompleteness === "complete" || searchesDuplicatesLocally(request.query);
-    const query = request.query?.trim() ?? "";
-    if (status.catalogCompleteness === "complete" && (searchesLocally || !query)) {
-      pageCursors.clear();
-      totalCounts.clear();
-      if (searchesLocally && !query) void repository.prepareCardSearch().catch(() => undefined);
-    }
-    let cloudPage = null;
-    let cloudError: unknown = null;
-    let askedWhilePending: ReturnType<typeof pendingOutboxIds> | null = null;
-    if (isOnline() && (status.catalogCompleteness !== "complete" || (Boolean(query) && !searchesLocally))) {
-      askedWhilePending = pendingOutboxIds();
-      try {
-        cloudPage = await fetchCatalogPage(request);
-      } catch (error) {
-        // A replaced request is no cloud failure: it must not fall back to the local catalog or flag it as limited.
-        if (request.signal?.aborted) throw error;
-        cloudError = error;
-      }
-    }
-    const local = cloudPage ? null : await repository.listCardPage(request.deckIds ?? request.deckId, { ...request, selectedCardId: null });
-    const shownCloudPage = cloudPage && askedWhilePending ? await withPendingLocalRows(cloudPage, request, askedWhilePending) : null;
-    const entries = shownCloudPage?.items ?? local!.items;
-    markReplicaStartupGate("catalogUsable", { itemCount: entries.length });
-    if (entries.length === 0 && cloudError) throw cloudError;
-    const selected = request.selectedCardId ? await querySelectedCard(request.deckIds ?? request.deckId, request.selectedCardId) : null;
-    return {
-      items: entries,
-      page: Math.max(0, Math.floor(request.page ?? 0)),
-      pageSize: Math.min(50, Math.max(1, request.pageSize ?? 50)),
-      totalCount: shownCloudPage?.totalCount ?? local!.totalCount,
-      hasMore: cloudPage?.hasMore ?? local!.hasMore,
-      selected,
-      limitedToLocalCatalog: Boolean(cloudError) || (!isOnline() && status.catalogCompleteness !== "complete"),
-    };
+    requireCatalogFor(request.query);
+    const scope = request.deckIds ?? request.deckId;
+    const limitedToLocalCatalog = repository.getReplicaStatus().catalogCompleteness !== "complete";
+    if (!limitedToLocalCatalog && !request.query?.trim()) void repository.prepareCardSearch().catch(() => undefined);
+    const page = await repository.listCardPage(scope, { ...request, selectedCardId: null });
+    request.signal?.throwIfAborted();
+    markReplicaStartupGate("catalogUsable", { itemCount: page.items.length });
+    return { ...page, selected: request.selectedCardId ? await querySelectedCard(scope, request.selectedCardId) : null, limitedToLocalCatalog };
   };
 
   const openCard = async (cardId: string): Promise<{ card: Card; note: Note }> => {
@@ -374,28 +205,15 @@ export function createWorkspaceHydrationService({
     const hydrated = new Map((await hydrateCards(missing)).flatMap((body) => body ? [[body.card.id, body] as const] : []));
     return cardIds.map((id, index) => stored[index] ?? hydrated.get(id) ?? null);
   };
-  const listCardIds = async (request: Pick<CardPageRequest, "deckIds" | "query" | "searchContext" | "sort" | "signal"> & { deckIds: readonly string[] }) => {
-    const status = repository.getReplicaStatus();
-    if (searchesDuplicatesLocally(request.query) || status.catalogCompleteness === "complete") {
-      return repository.listCardIds(request.deckIds, { query: request.query, searchContext: request.searchContext, sort: request.sort });
-    }
-    const ids: string[] = [];
-    const askedWhilePending = pendingOutboxIds();
-    for (let page = 0; ; page += 1) {
-      // The list key only names the cursor cache of this walk; the scope comes from `deckIds`.
-      const result = await fetchCatalogPage({ ...request, deckId: "__ids__", page, pageSize: 50 });
-      request.signal?.throwIfAborted();
-      ids.push(...result.items.map((entry) => entry.id));
-      if (!result.hasMore || !result.items.length) break;
-    }
-    const { cardIds, createdCardIds } = pendingOutboxIds(askedWhilePending);
-    if (!cardIds.size) return ids;
-    const pendingKnown = ids.filter((id) => cardIds.has(id));
-    const stillLocal = pendingKnown.length ? await repository.loadCatalogEntries(pendingKnown) : new Map<string, CardCatalogEntry>();
-    return [...ids.filter((id) => !cardIds.has(id) || stillLocal.has(id)), ...await pendingCreatedIds(request.deckIds, request, createdCardIds, new Set(ids))];
+  /** Every card of a list or search, so only a complete catalog answers. */
+  const listCardIds = async ({ deckIds, query, searchContext, sort }: Pick<CardPageRequest, "query" | "searchContext" | "sort"> & { deckIds: readonly string[] }) => {
+    requireCatalogFor(query);
+    if (repository.getReplicaStatus().catalogCompleteness !== "complete") throw new Error("Die Karten werden noch geladen. Versuche es gleich noch einmal.");
+    return repository.listCardIds(deckIds, { query, searchContext, sort });
   };
   const listSurplusDuplicateIds = async (request: { deckIds: readonly string[]; query: string; searchContext?: CardSearchContext }) => {
-    if (!searchesDuplicatesLocally(request.query)) return [];
+    if (!searchesDuplicates(parseCardSearchQuery(request.query))) return [];
+    requireCatalogFor(request.query);
     return repository.listSurplusDuplicateIds(request.deckIds, request);
   };
   const listLocalCardIds = async (cardIds: string[]) => {
@@ -410,14 +228,11 @@ export function createWorkspaceHydrationService({
     const currentTime = Date.parse(now);
     const catalogEntries: CardCatalogEntry[] = [];
     let catalogHasMore = false;
-    // A complete replica follows the delta pull. Otherwise fresh first pages carry reviews from other devices; up to
-    // four requests at once, like the card hydration.
+    // A complete replica follows the delta pull. Until then the cloud names the next cards, also as other devices left them.
     if (isOnline() && repository.getReplicaStatus().catalogCompleteness !== "complete") {
-      for (const group of chunk(deckIds, 4)) {
-        await Promise.all(group.map((deckId) => fetchCatalogPage({ deckId, page: 0, pageSize: catalogPageSize, sort: { field: "nextStudyDate", direction: "asc" } })
-          // A locally available study window remains usable while catalog refresh waits for retry.
-          .catch(() => undefined)));
-      }
+      const { listStudyCatalog } = await import("./cloudRepository.ts");
+      // A window available on this device remains usable while its catalog refresh waits for retry.
+      await listStudyCatalog(client, deckIds, repository.getReplicaStatus().catalogCursor).then((pages) => repository.applyCloudCatalogPages(pages, { keepComplete: true }), () => undefined);
     }
     for (const deckId of deckIds) {
       const cursor = options.cursorByDeck?.[deckId];

@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { createSyncSavedStatus } from "./accountSession.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { createImportCommands } from "./importCommands.ts";
 import type { ImportCloudSyncResult } from "./importCloudSyncTask.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
+import { openTestRepository } from "../../../tests/support/localReplica.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
 import { createWorkspaceStore } from "./workspaceStore.ts";
-
-Object.assign(globalThis, { IDBKeyRange });
 
 async function setup({ userId = randomUUID() as string, syncEngine = null as AccountSyncEngine | null } = {}) {
   const initialState: WorkspaceState = {
@@ -25,7 +22,7 @@ async function setup({ userId = randomUUID() as string, syncEngine = null as Acc
     notes: [],
     updatedAt: "2026-11-01T00:00:00.000Z",
   };
-  const repository = await createIndexedDbCoreRepository({ userId: initialState.profile.userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const repository = await openTestRepository({ userId: initialState.profile.userId, initialState });
   const store = createWorkspaceStore();
   const refresh = ({ preserveCardPages = false } = {}) => {
     const state = repository.getShellState();

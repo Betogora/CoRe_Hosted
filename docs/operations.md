@@ -155,9 +155,9 @@ fehlerhaften Build geladen haben, starten ihn noch einmal aus dem
 Service-Worker-Cache und erst danach den wiederhergestellten. Nach zweimaligem
 Laden Login, Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes
 und wiederhergestelltes Deployment protokollieren. Hat der fehlerhafte Build die
-Version der lokalen Datenbank angehoben (`DATABASE_VERSION` in
-`apps/web/src/indexedDbStore.ts`), öffnet ein älterer Build sie nicht mehr; dann hilft
-nur ein Vorwärts-Fix.
+Version der lokalen Datenbank angehoben (`FILE_VERSION` in
+`apps/web/src/replicaStart.ts`), legt ein älterer Build wieder seine eigene Datei an
+und lädt das Konto neu; ungesendete Änderungen der neueren Datei bleiben dort liegen.
 
 ## 5. Auth-Abnahme
 
@@ -183,12 +183,12 @@ zusätzliche SQL-Verifikation.
 
 Produktivdaten erst nach App-Deployment und Prüfung der Projekt-Ref löschen.
 
-`20261030103636_kartenmodell_baseline.sql` ist die einzige Baseline; spätere
+`20261223150000_anfangsschema.sql` ist die einzige Baseline; spätere
 Migrationen in `supabase/migrations/` bauen darauf auf und bleiben nach dem
 Anwenden unverändert. Es gibt keine Upgrade- oder Backfillkette (ADR-034).
 
-Wechselt der lokale Replik-Namensraum (`core.workspace.entities.vN.`), liest die
-App den alten nicht mehr; noch nicht gesendete Änderungen blieben dort zurück.
+Wechselt die Version der lokalen Replik (`core-v<Version>-<userId>.db`), liest die
+App die alte nicht mehr; noch nicht gesendete Änderungen blieben dort zurück.
 Vor einem solchen Deploy deshalb alle genutzten Geräte synchronisieren, dann
 `supabase db push`, `verify_schema_v1.sql` gegen das Projekt, dann die App
 deployen.

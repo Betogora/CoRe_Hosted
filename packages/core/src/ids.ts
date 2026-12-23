@@ -12,7 +12,7 @@ export function makeId(): string {
   return formatUuid(bytesToHex(bytes));
 }
 
-// The migration `20261213120000_ids_als_uuid.sql` derives the same IDs from the same namespace.
+// Stored IDs derive from it, so it never changes.
 const STABLE_ID_NAMESPACE = new Uint8Array("21dc9fa61b4d4c9598f39523556e3343".match(/../g)!.map((pair) => parseInt(pair, 16)));
 
 /** The UUIDv5 of `name`: the same name always gives the same ID, such as one per Anki review log entry. */

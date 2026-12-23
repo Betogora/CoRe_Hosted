@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { addCardVariant, createBasicNote, createCoreDeck, noteTextIndex } from "#core/coreModel.ts";
 import { answerVariant } from "#core/reviewService.ts";
 import {
@@ -27,11 +26,9 @@ import {
   validateSyncConflictRows,
 } from "./cloudRepositoryValidation.ts";
 import { noteToCloudRow } from "./cloudRows.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
+import { openTestRepository } from "../../../tests/support/localReplica.ts";
 import { createAccountSyncEngine } from "./syncEngine.ts";
 import type { NoteIndexEntry } from "#core/workspaceReplica.ts";
-
-Object.assign(globalThis, { IDBKeyRange });
 
 function fakeCloudClient(fake: object) {
   return fake as CloudClient;
@@ -217,18 +214,13 @@ test("die Variantensperre einer Karte geht als JSONB-Spalte hin und zurück; fre
   }
 });
 
-test("Konfliktzeilen werden geprüft; erlaubte null-Werte bleiben gültig, fremde JSON-Werte zählen als leere Zeile", () => {
+test("Konfliktzeilen werden geprüft; eine Zeile ohne Stelle, Text oder Zeitpunkt fällt durch", () => {
   const row = {
-    id: "konflikt", user_id: "user", entity_table: "cards", entity_id: "card", base_revision: 1, local_revision: 2, remote_revision: 3,
-    local_value: { id: "card", deck_id: "a" }, remote_value: { id: "card", deck_id: "b" }, status: "open", resolution: {},
-    updated_by_device_id: "device", created_at: now, resolved_at: null,
+    id: "konflikt", user_id: "user", entity_table: "notes", entity_id: "note", field_key: "field:front", text: "Meine Frage", postponed: false, created_at: now,
   };
   assert.deepEqual(validateSyncConflictRows([row]), [row]);
-  const nullable = { ...row, base_revision: null, local_revision: null, remote_revision: null, updated_by_device_id: null, resolved_at: null };
-  assert.deepEqual(validateSyncConflictRows([nullable]), [nullable]);
-  assert.deepEqual(validateSyncConflictRows([{ ...row, local_value: null, remote_value: [1] }])[0].local_value, {});
   const { entity_id: _missing, ...withoutEntity } = row;
-  for (const invalid of [withoutEntity, { ...row, status: "gelöscht" }, { ...row, base_revision: "1" }, { ...row, created_at: null }]) {
+  for (const invalid of [withoutEntity, { ...row, entity_table: "cards" }, { ...row, field_key: null }, { ...row, text: null }, { ...row, created_at: null }]) {
     assert.throws(() => validateSyncConflictRows([invalid]), /Synchronisierungskonflikte aus der Cloud hatten ein ungültiges Format/, JSON.stringify(invalid));
   }
 });
@@ -266,7 +258,7 @@ test("eine ungültige Cloud-Bestätigung lässt lokale Revision und Outbox unver
   const userId = randomUUID();
   const deck = createCoreDeck({ id: "deck-quittung", ownerId: userId, name: "Quittung", createdAt: now, updatedAt: now });
   const initialState = { version: 6, profile: { userId, uiPreferences: {} }, decks: [deck], notes: [], updatedAt: now } as unknown as WorkspaceState;
-  const open = () => createIndexedDbCoreRepository({ userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const open = () => openTestRepository({ userId, initialState });
   const localRevision = async () => {
     const reopened = await open();
     const revision = reopened.getShellState().decks.find((candidate) => candidate.id === deck.id)?.revision;
@@ -309,7 +301,7 @@ test("eine zurückgenommene Bewertung geht erst nach ihrer Bewertung an den Serv
   const { note, card, rows } = fixture();
   const deck = createCoreDeck({ id: "deck", ownerId: "user", cards: [card], createdAt: now, updatedAt: now });
   const initialState = { version: 6, profile: { userId: "user", uiPreferences: {} }, decks: [deck], notes: [note], updatedAt: now } as unknown as WorkspaceState;
-  const repository = await createIndexedDbCoreRepository({ userId: "user", initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const repository = await openTestRepository({ userId: "user", initialState });
   const result = answerVariant(deck, card.id, null, "easy", { now });
   repository.recordReview(result);
   repository.undoReview(result, card);
@@ -476,7 +468,7 @@ test("jede Delta-Seite kommt mit allen Tabellen in einem Aufruf, Inhalte vor Kar
   assert.deepEqual(calls[0][2], { table: "notes", entities: [{
     noteId: "note-1", revision: 3, contentRevision: 2, preview: "Herz", tagKeys: ["anatomie", "anatomie::herz"], contentKind: "reveal", marked: true,
     noteTypeId: null, editedAt: "2026-11-02T08:00:00+00:00", searchText: "herz muskel", searchFields: [{ name: "vorderseite", text: "herz" }], deletedAt: null,
-  }], reset: false, cursor: 9 });
+  }], cursor: 9 });
   await assert.rejects(streamAccountCatalogChanges(delta({ notes: deltaTable([{ id: "note-1" }]) }), 0, async () => undefined), /Inhalte des Katalogs/);
   await assert.rejects(streamAccountCatalogChanges(delta({ notes: { columns: ["id"], rows: [["note-1", 2]] } }), 0, async () => undefined), /Delta-Tabelle/);
   await assert.rejects(streamAccountCatalogChanges(delta({ card_catalog: deltaTable([NOTE_ROW]) }), 0, async () => undefined), /Delta-Tabelle/);

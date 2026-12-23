@@ -116,11 +116,15 @@ export async function runCardBatch(dependencies: CardBatchDependencies, cardIds:
       changedCount: plans.reduce((count, { graph }) => count + graph.cards.filter((card) => selected.has(card.id)).length, 0),
       async undo() {
         const restoredAt = dependencies.now();
-        await repository.saveNoteGraphs(plans.map(({ plan }) => {
+        // Another device's edit has brought these back already; they stay as they came.
+        const returned = new Set((await loadGraphs(repository, plans.map(({ plan }) => plan.note.id))).map((graph) => graph.note.id));
+        const [skipped, restored] = [true, false].map((back) => plans.filter(({ plan }) => returned.has(plan.note.id) === back));
+        await repository.saveNoteGraphs(restored.map(({ plan }) => {
           const deleted = { note: plan.note, cards: plan.cards };
           return { previous: deleted, next: planNoteRestore(plan.undo, deleted, restoredAt) };
         }));
-        return { restoredCount: plans.reduce((count, { plan }) => count + plan.cards.length, 0), skippedCount: 0 };
+        const cardCount = (list: typeof plans) => list.reduce((count, { plan }) => count + plan.cards.length, 0);
+        return { restoredCount: cardCount(restored), skippedCount: cardCount(skipped) };
       },
     };
   }

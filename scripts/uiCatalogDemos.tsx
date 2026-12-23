@@ -840,9 +840,8 @@ function ProductViewsDemo({ kind }: { kind: string }) {
   const [offset, setOffset] = useState(0);
   const [message, setMessage] = useState("");
   const [selection, setSelection] = useState<StatisticsSelection>({ period: "30d", deckIds: "all", now: kind === "exams" ? "2026-10-14T12:00:00Z" : "2026-10-02T12:00:00Z", timeZone: "Europe/Berlin" });
-  const conflict = { id: "catalog-conflict", status: "open", entityTable: "cards", entityLabel: "Karte", title: "Hauptstadt von Portugal", localPresent: true, remotePresent: true, remoteRevision: 2, createdAt: selection.now, allowedActions: ["merge-fields"], fields: [{ key: "front", label: "Frage", localText: "Hauptstadt von Portugal?", remoteText: "Wie heißt Portugals Hauptstadt?" }, { key: "back", label: "Antwort", localText: "Lissabon", remoteText: "Lissabon (Lisboa)" }] };
-  const deletedCards = Array.from({ length: 536 }, (_, index) => ({ ...conflict, id: `catalog-conflict-deleted-${index}`, title: `Gelöschte Karte ${index + 1}`, localPresent: false, remoteRevision: 3, allowedActions: [] as string[], fields: [] as typeof conflict.fields }));
-  const conflicts = React.useRef([conflict, ...deletedCards]);
+  const conflict = { id: "notes:catalog-conflict", status: "open" as "open" | "ignored", entityTable: "notes", entityLabel: "Inhalt", title: "Hauptstadt von Portugal", noteId: "catalog-conflict", cardId: null, remoteRevision: 2, createdAt: selection.now, fields: [{ key: "front", label: "Frage", localText: "Hauptstadt von Portugal?", remoteText: "Wie heißt Portugals Hauptstadt?" }, { key: "back", label: "Antwort", localText: "Lissabon", remoteText: "Lissabon (Lisboa)" }] };
+  const conflicts = React.useRef([conflict, ...Array.from({ length: 24 }, (_, index) => ({ ...conflict, id: `card_variants:catalog-${index}`, entityTable: "card_variants", entityLabel: "Variante", title: `Variante ${index + 1}`, fields: conflict.fields.slice(0, 1) }))]);
   const [catalogStore] = useState(() => {
     const store = createWorkspaceStore();
     store.set({ syncStatus: { status: "saved", message: "Synchronisiert", savedAt: selection.now }, storageStatus: { supported: true, persisted: false, usage: 1_258_291, quota: 5_153_960_755 } });
@@ -852,8 +851,10 @@ function ProductViewsDemo({ kind }: { kind: string }) {
   });
   const listConflicts = React.useCallback(async () => conflicts.current, []);
   const resolveConflicts = React.useCallback(async (ids: string[], decision: { action: string }) => {
-    const status = decision.action === "ignore" ? "ignored" : decision.action === "reopen" ? "open" : "resolved";
-    conflicts.current = conflicts.current.map((item) => ids.includes(item.id) ? { ...item, status } : item).filter((item) => item.status !== "resolved");
+    conflicts.current = conflicts.current.flatMap((item) => {
+      if (!ids.includes(item.id)) return [item];
+      return decision.action === "ignore" || decision.action === "reopen" ? [{ ...item, status: decision.action === "ignore" ? "ignored" : "open" }] : [];
+    });
     return { conflicts: conflicts.current };
   }, []);
   const statisticsDecks = React.useMemo(() => {
@@ -972,7 +973,7 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     ["study-variant", "StudyMode · Kartenvariante mit einklappbarer Originalkarte", "Lernsitzung mit Variante"],
     ["study-variant-image", "StudyMode · Kartenvariante mit Bild aus dem Zusatzfeld", "Lernsitzung mit Bildvariante"],
   );
-  return <>{views.filter(([id]) => id === kind).map(([id, title, label]) => <Demo key={id} title={title}><ActionButton variant="secondary" onClick={() => { conflicts.current = [conflict, ...deletedCards]; setMessage(""); setView(id); }}>{label} öffnen</ActionButton></Demo>)}{view && <div className={`catalog-product-preview core-screen-region${view === "quiz" ? " catalog-product-flow" : ""}`} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) setView(""); }}><div className="catalog-product-bar"><p className="core-caption">Echte Produktansicht · lokale Demodaten</p><ActionButton variant="secondary" ref={focusOnMount} onClick={() => setView("")}>Produktansicht schließen</ActionButton></div>
+  return <>{views.filter(([id]) => id === kind).map(([id, title, label]) => <Demo key={id} title={title}><ActionButton variant="secondary" onClick={() => { setMessage(""); setView(id); }}>{label} öffnen</ActionButton></Demo>)}{view && <div className={`catalog-product-preview core-screen-region${view === "quiz" ? " catalog-product-flow" : ""}`} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) setView(""); }}><div className="catalog-product-bar"><p className="core-caption">Echte Produktansicht · lokale Demodaten</p><ActionButton variant="secondary" ref={focusOnMount} onClick={() => setView("")}>Produktansicht schließen</ActionButton></div>
     <section className="min-w-0 overflow-x-clip px-2.5 pb-32 pt-8 sm:px-4 lg:px-6"><WorkspaceStoreContext.Provider value={catalogStore}>
     {view === "auth" && <AuthGateScreen message={message} onSignIn={() => setMessage("Demo-Anmeldung geprüft.")} onSignUp={() => setMessage("Demo-Registrierung geprüft.")} onResetPassword={() => setMessage("Demo-Reset angefordert.")} />}
     {view === "conflict" && <SyncConflictPanel onListConflicts={listConflicts} onResolveConflicts={resolveConflicts} />}
