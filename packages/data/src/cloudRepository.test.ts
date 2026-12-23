@@ -13,6 +13,7 @@ import {
   reviewEventToCloudRow,
   streamAccountCatalogChanges,
 } from "./cloudRepository.ts";
+import { beforeCatalog } from "./catalogPriority.ts";
 import type { CloudClient } from "./cloudRepository.ts";
 import type { ReviewEvent } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
@@ -492,29 +493,93 @@ test("Feldtexte gehen als Stelle im Suchtext in die Cloud und kommen als dieselb
   assert.deepEqual(searchFields, [...noteTextIndex(note.content).searchFields, { name: "extra", text: "nicht im suchtext" }]);
 });
 
-test("die nächste Delta-Seite lädt, während die vorige geschrieben wird; ein Schreibfehler beendet den Abgleich", async () => {
-  const requested: number[] = [];
-  const client = fakeCloudClient({
-    async rpc(_name: string, { p_cursor }: { p_cursor: number }) {
-      requested.push(p_cursor);
-      return { data: { tables: {}, nextCursor: p_cursor + 1, hasMore: p_cursor < 2 }, error: null };
+/** An account with `total` changes, of which a page brings at most `largestPage`. */
+function catalogServer(total: number, largestPage = 5_000) {
+  const server = { total, requested: [] as Array<[cursor: number, limit: number]>, client: fakeCloudClient({
+    async rpc(name: string, { p_cursor, p_limit }: { p_cursor: number; p_limit: number }) {
+      if (name === "list_catalog_steps") {
+        const count = Math.ceil((server.total - p_cursor) / 1_000);
+        return { data: Array.from({ length: count }, (_, index) => Math.min(server.total, p_cursor + (index + 1) * 1_000)), error: null };
+      }
+      server.requested.push([p_cursor, p_limit]);
+      const nextCursor = Math.min(server.total, p_cursor + Math.min(p_limit, largestPage));
+      return { data: { tables: {}, nextCursor, hasMore: nextCursor < server.total }, error: null };
     },
-  });
+  }) };
+  return server;
+}
+
+test("Katalogseiten laden nebeneinander und kommen in der Reihenfolge des Cursors an; ein Schreibfehler beendet den Abgleich", async () => {
+  const { client, requested } = catalogServer(9_500);
   const applied: number[] = [];
-  const cursor = await streamAccountCatalogChanges(client, 0, async (pages) => {
-    assert.ok(requested.includes(pages[0].cursor) || pages[0].cursor === 3, "die Folgeseite ist schon angefragt");
-    applied.push(pages[0].cursor);
+  const cursor = await streamAccountCatalogChanges(client, 0, async ([{ cursor: end }]) => {
+    if (end > 1_000 && end < 9_500) assert.ok(requested.some(([from]) => from >= end), "die Folgeseite ist schon angefragt");
+    applied.push(end);
   });
-  assert.equal(cursor, 3);
-  assert.deepEqual(applied, [1, 2, 3]);
-  assert.deepEqual(requested, [0, 1, 2]);
+  assert.equal(cursor, 9_500);
+  assert.deepEqual(applied, [...applied].sort((left, right) => left - right));
+  assert.equal(applied.at(-1), 9_500);
+  assert.deepEqual(requested.map(([from]) => from), [0, ...applied.slice(0, -1)], "jede Änderung kommt genau einmal");
+  assert.ok(requested.some(([, limit]) => limit > 1_000), "schnelle Antworten vergrößern die Seiten");
 
   applied.length = 0;
   await assert.rejects(streamAccountCatalogChanges(client, 0, async (pages) => {
     applied.push(pages[0].cursor);
     throw new Error("Schreiben fehlgeschlagen");
   }), /Schreiben fehlgeschlagen/);
-  assert.deepEqual(applied, [1], "nach dem Fehler wird keine vorgeladene Seite mehr geschrieben");
+  assert.deepEqual(applied, [1_000], "nach dem Fehler wird keine vorgeladene Seite mehr geschrieben");
+});
+
+test("solange eine Lernrunde vorbereitet wird, fordert und schreibt der Katalog keine weitere Seite", async () => {
+  const { client, requested } = catalogServer(3_000);
+  const applied: number[] = [];
+  let startStudy = () => {};
+  void beforeCatalog(new Promise<void>((resolve) => { startStudy = resolve; }));
+  const streaming = streamAccountCatalogChanges(client, 0, async ([{ cursor }]) => { applied.push(cursor); });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual([requested.length, applied], [1, []]);
+  startStudy();
+  assert.equal(await streaming, 3_000);
+  assert.deepEqual(applied, [1_000, 2_000, 3_000]);
+});
+
+test("gekürzte Katalogseiten und Änderungen während des Ladens fehlen am Ende nicht", async () => {
+  const server = catalogServer(4_200, 700);
+  const applied: number[] = [];
+  const cursor = await streamAccountCatalogChanges(server.client, 0, async ([{ cursor: end }]) => {
+    applied.push(end);
+    if (end === 700) server.total = 4_300;
+  });
+  assert.equal(cursor, 4_300);
+  let covered = 0;
+  for (const end of applied) {
+    assert.ok(end - covered <= 700, `zwischen ${covered} und ${end} fehlt nichts`);
+    covered = Math.max(covered, end);
+  }
+});
+
+test("eine vorgeladene Katalogseite überschreibt keinen neueren Stand, den eine spätere Anfrage schon brachte", async () => {
+  const revisions: number[] = [];
+  let answered = false;
+  const summary = (revision: number) => ({ columns: ["deck_id", "total_count", "new_count", "learning_count", "mature_count", "suspended_count", "active_variant_count", "sync_change_id", "updated_at"], rows: [["deck", revision, 0, 0, 0, 0, 0, 1, "2026-07-04T10:00:00.000Z"]] });
+  const client = fakeCloudClient({
+    async rpc(name: string, { p_cursor }: { p_cursor: number }) {
+      if (name === "list_catalog_steps") return { data: [2_000, 2_500], error: null };
+      if (p_cursor === 0) return { data: { tables: {}, nextCursor: 1_000, hasMore: true }, error: null };
+      // Too long contents cut this page off; meanwhile another device changes a deck of the page after it.
+      if (p_cursor === 1_000) return { data: { tables: {}, nextCursor: 1_600, hasMore: true }, error: null };
+      if (p_cursor === 2_000) {
+        answered = true;
+        return { data: { tables: { deck_study_summaries: summary(1) }, nextCursor: 2_500, hasMore: false }, error: null };
+      }
+      assert.ok(answered, "die Folgeseite kam zuerst");
+      return { data: { tables: { deck_study_summaries: summary(2) }, nextCursor: 2_501, hasMore: false }, error: null };
+    },
+  });
+  const cursor = await streamAccountCatalogChanges(client, 0, async (pages) => {
+    for (const page of pages) if (page.table === "deck_study_summaries") revisions.push(...(page.entities as Array<{ totalCount: number }>).map(({ totalCount }) => totalCount));
+  });
+  assert.deepEqual([cursor, revisions], [2_501, [2]]);
 });
 
 test("Kartenzeilen des Deltas bringen Lernverlauf und Revisionen, aber keine Felder ihres Inhalts", async () => {

@@ -14,13 +14,14 @@ interface Engine {
   releaseFile(): void;
 }
 
-async function openSharedFile(fileName: string): Promise<Engine> {
-  const [{ default: createModule }, { OPFSCoopSyncVFS }, compiled] = await Promise.all([
-    import("@journeyapps/wa-sqlite/dist/wa-sqlite.mjs"),
-    import("@journeyapps/wa-sqlite/src/examples/OPFSCoopSyncVFS.js"),
-    // Left to the library, this only begins once its script runs, and every start of the app waits for it.
-    WebAssembly.compileStreaming(fetch(wasmUrl)),
-  ]);
+const loadSharedFileEngine = () => Promise.all([
+  import("@journeyapps/wa-sqlite/dist/wa-sqlite.mjs"),
+  import("@journeyapps/wa-sqlite/src/examples/OPFSCoopSyncVFS.js"),
+  // Left to the library, this only begins once its script runs, and every start of the app waits for it.
+  WebAssembly.compileStreaming(fetch(wasmUrl)),
+]);
+
+async function openSharedFile(fileName: string, [{ default: createModule }, { OPFSCoopSyncVFS }, compiled]: Awaited<ReturnType<typeof loadSharedFileEngine>>): Promise<Engine> {
   const path = `/${fileName}`;
   class SharedFileSystem extends OPFSCoopSyncVFS {
     /**
@@ -68,7 +69,11 @@ async function openInIndexedDb(): Promise<Engine> {
 
 const hasSiteFiles = () => typeof FileSystemFileHandle === "function" && "createSyncAccessHandle" in FileSystemFileHandle.prototype
   ? navigator.storage.getDirectory().then(() => true, () => false)
-  : false;
+  : Promise.resolve(false);
+
+// Begins with the worker, which the login starts before it knows the account. A failed load is repeated on opening.
+const engineAhead = hasSiteFiles().then((shared) => shared ? loadSharedFileEngine() : null);
+engineAhead.catch(() => undefined);
 
 /** `SQLITE_FULL` or a failed write whose cause is the browser's quota. */
 function isStorageFull(error: unknown, cause: Error | null) {
@@ -78,7 +83,8 @@ function isStorageFull(error: unknown, cause: Error | null) {
 
 /** One connection to the file; every tab of the account has its own. */
 export async function openReplicaDatabase(fileName: string): Promise<ReplicaDatabase> {
-  const { api, vfs, releaseFile } = await hasSiteFiles() ? await openSharedFile(fileName) : await openInIndexedDb();
+  const engine = await engineAhead.catch(loadSharedFileEngine);
+  const { api, vfs, releaseFile } = engine ? await openSharedFile(fileName, engine) : await openInIndexedDb();
   api.vfs_register(vfs, true);
   const connection = await api.open_v2(fileName);
   const session: SqlSession = {
@@ -101,6 +107,8 @@ export async function openReplicaDatabase(fileName: string): Promise<ReplicaData
       }
     },
   };
+  // The IndexedDB file system refuses this for an existing database.
+  if (engine) await session.all("PRAGMA page_size = 16384");
   await session.all("PRAGMA cache_size = -64000; PRAGMA temp_store = memory; PRAGMA synchronous = full;");
 
   const queue = createSqlQueue();
@@ -118,6 +126,7 @@ export async function openReplicaDatabase(fileName: string): Promise<ReplicaData
   return {
     read: (work) => transact("read", work),
     write: (work) => transact("write", work),
+    isAwaited: queue.isAwaited,
     close: () => queue(async () => { await api.close(connection); }),
     setHidden(next) {
       hidden = next;

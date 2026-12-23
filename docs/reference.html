@@ -10023,6 +10023,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Katalog-Delta seit Cursor (Spalten, Wertzeilen)</td>
 </tr>
 <tr>
+<td><code>list_catalog_steps</code></td>
+<td>Anfänge der Katalogseiten nach einem Cursor, je 1.000 Änderungen</td>
+</tr>
+<tr>
 <td><code>list_study_catalog</code></td>
 <td>nächste Lernkarten einiger Stapel, solange der Katalog lädt</td>
 </tr>
@@ -10078,7 +10082,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>Der Katalog führt je Karte alle Such- und Sortierwerte (Lernstand, Flagge, Lernbremse, Tags, Inhaltsform, Bewertungsverlauf); die Cloud verbindet dafür <code>cards</code> und <code>notes</code> (ADR-055), lokal <code>replicaCatalog.ts</code> die Deltazeilen mit den gespeicherten Inhaltswerten; lokale Schreibungen führen sie fort.</li>
 <li><code>parseCardSearchQuery</code> liefert Klauseln, die alle zutreffen müssen. Relative Begriffe löst ein <code>CardSearchContext</code> vorher zu festen Grenzen und IDs auf. <code>matchesCardSearch</code> wertet sie aus; ein fehlender Wert trifft nie, seine Verneinung immer.</li>
 <li><code>catalogSearchIndex.ts</code> beantwortet jede Seite lokal (ADR-048). <code>notes.search_fields</code> nennt je Feld seine Stelle im Suchtext (<code>{n,s,l}</code>, Zeichen), sonst den Text (<code>{n,t}</code>).</li>
-<li>Eine Delta-Seite bringt bis zu 5.000 Zeilen oder 4 MiB, weil jede einen Netzumlauf kostet; geschrieben wird sie in Transaktionen zu 1.000 Zeilen, damit Lesezugriffe dazwischenkommen, und der Cursor rückt erst nach der letzten vor. Eine Karte oder ein Inhalt mit ausstehender Änderung behält dabei seine lokale Zeile.</li>
+<li>Große Deltas laden als Seiten nebeneinander, deren Anfänge <code>list_catalog_steps</code> nennt, und werden in der Reihenfolge des Cursors geschrieben. Die Seitengröße richtet sich nach der Antwortzeit. Solange eine Lernrunde vorbereitet wird, fordert der Katalog keine weitere Seite an und schreibt keine (<code>catalogPriority.ts</code>).</li>
+<li>Eine Seite ist eine Transaktion, weil jede einen großen Teil der Indizes neu schreibt. Wartet ein anderer Aufruf, endet sie nach dem laufenden Teil von 1.000 Zeilen und geht danach weiter; der Cursor rückt erst mit dem letzten Teil vor. Eine Karte oder ein Inhalt mit ausstehender Änderung behält dabei seine lokale Zeile.</li>
 </ul>
 <h3 id="architecture--kartenverwaltung" class="core-heading-3" tabindex="-1">Kartenverwaltung <a class="docs-anchor" href="#architecture--kartenverwaltung" aria-label="Link zu Kartenverwaltung">#</a></h3>
 <ul>
@@ -10093,7 +10098,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </li>
 <li><p>Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich, ohne SPA-Rewrite. <code>apps/web/public/sw.js</code> startet App-Routen aus dem gespeicherten HTML (Netzstand ab dem nächsten Start), cacht JavaScript nur mit passendem MIME-Typ und behält Assets der letzten zwei Builds (<code>sw-assets.json</code>). Kein automatischer Reload: offene Entwürfe bleiben.</p>
 </li>
-<li><p>Der Bildschirm der geöffneten URL und der Code der ersten Kontoabfrage laden und starten neben der Sitzungsprüfung. Alle anderen Bildschirm-Chunks lädt das automatische Vorladen nur herunter; ausgeführt werden sie erst bei Absicht oder Aufruf.</p>
+<li><p>Der Bildschirm der geöffneten URL und der Code der ersten Kontoabfrage laden und starten neben der Sitzungsprüfung. Alle anderen Bildschirm-Chunks lädt das automatische Vorladen nur herunter; ausgeführt werden sie erst bei Absicht oder Aufruf. Hinter dem Anmeldebildschirm laden Kontocode und SQLite samt Worker vor, damit sie nicht erst nach der Anmeldung mit dem Katalog um die Leitung ringen.</p>
 </li>
 </ul>
 <h2 id="architecture--api-vertrag" class="core-heading-2" tabindex="-1">API-Vertrag <a class="docs-anchor" href="#architecture--api-vertrag" aria-label="Link zu API-Vertrag">#</a></h2>
@@ -10480,8 +10485,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 </thead>
 <tbody><tr>
-<td><code>cloudRepository.ts</code>, <code>cloudRepositoryValidation.ts</code></td>
-<td>einzige öffentliche Cloudgrenze: accountgefilterte Abfragen und Mutationen, Revisionen, Zeilenvalidierung</td>
+<td><code>cloudRepository.ts</code>, <code>cloudCatalog.ts</code>, <code>catalogPriority.ts</code>, <code>cloudRepositoryValidation.ts</code></td>
+<td>einzige öffentliche Cloudgrenze (<code>cloudRepository.ts</code>): accountgefilterte Abfragen und Mutationen, Laden des Katalogs und sein Vorrang für den Lernstart, Revisionen, Zeilenvalidierung</td>
 </tr>
 <tr>
 <td><code>cloudConflicts.ts</code></td>
@@ -10577,7 +10582,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-049--ki-änderungen-nur-mit-eval-nachweis" class="core-heading-2" tabindex="-1">ADR-049 — KI-Änderungen nur mit Eval-Nachweis <a class="docs-anchor" href="#decisions--adr-049--ki-änderungen-nur-mit-eval-nachweis" aria-label="Link zu ADR-049 — KI-Änderungen nur mit Eval-Nachweis">#</a></h2>
 <p>Einzelne Chatbeispiele belegen keine Verbesserung. Änderungen an Prompt, Werkzeugschema, Reasoning, Ausgabegrenzen oder Modell erfordern einen reproduzierbaren Vergleich pro Anfragetyp nach dem <a href="ai-eval.html#ai-eval--document">Eval-Vertrag</a>. Jede Übernahme erhöht die Promptversion. Bezahlte Läufe bleiben manuell und budgetiert. Echte Stapel und Rohdaten bleiben lokal.</p>
 <h2 id="decisions--adr-050--leistungsdaten-nur-lokal" class="core-heading-2" tabindex="-1">ADR-050 — Leistungsdaten nur lokal <a class="docs-anchor" href="#decisions--adr-050--leistungsdaten-nur-lokal" aria-label="Link zu ADR-050 — Leistungsdaten nur lokal">#</a></h2>
-<p>Gerätewerte sollen Laborbefunde ergänzen, ohne Telemetrie oder eine weitere personenbezogene Datenbank. Nur Tag und Dauer je Messgröße bleiben lokal pro Konto. Lernende geben eine Zusammenfassung selbst weiter.</p>
+<p>Gerätewerte sollen Laborbefunde ergänzen, ohne Telemetrie oder eine weitere personenbezogene Datenbank. Nur Tag und Dauer je Messgröße bleiben lokal pro Konto; gemessen werden Startphasen, Lernstart, Antwort, Bewertung und Suche. Lernende geben eine Zusammenfassung selbst weiter.</p>
 <h2 id="decisions--adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht" class="core-heading-2" tabindex="-1">ADR-051 — Acht Regeln der Designsprache und eine gemeinsame Mittelschicht <a class="docs-anchor" href="#decisions--adr-051--acht-regeln-der-designsprache-und-eine-gemeinsame-mittelschicht" aria-label="Link zu ADR-051 — Acht Regeln der Designsprache und eine gemeinsame Mittelschicht">#</a></h2>
 <p>Gemeinsame ToolBox-Tokens allein verhinderten keine divergierenden Ansichten. Deshalb verwenden alle Screens die gemeinsame Mittelschicht und lokale Manrope-Schriften. Die <a href="../apps/web/src/ui/README.md">UI-Referenz</a> und der <a href="ui-elements.html">Katalog</a> führen die Gestaltungsregeln und Bausteine.</p>
 <h2 id="decisions--adr-052--navigationskopf-top-bar-und-pillen-menü-ausblenden-ohne-neulayout" class="core-heading-2" tabindex="-1">ADR-052 — Navigationskopf: Top-Bar und Pillen, Menü, Ausblenden ohne Neulayout <a class="docs-anchor" href="#decisions--adr-052--navigationskopf-top-bar-und-pillen-menü-ausblenden-ohne-neulayout" aria-label="Link zu ADR-052 — Navigationskopf: Top-Bar und Pillen, Menü, Ausblenden ohne Neulayout">#</a></h2>
@@ -11451,7 +11456,8 @@ zusätzliche SQL-Verifikation.</p>
 <p>Produktivdaten erst nach App-Deployment und Prüfung der Projekt-Ref löschen.</p>
 <p><code>20261223150000_anfangsschema.sql</code> ist die einzige Baseline; spätere
 Migrationen in <code>supabase/migrations/</code> bauen darauf auf und bleiben nach dem
-Anwenden unverändert. Es gibt keine Upgrade- oder Backfillkette (ADR-034).</p>
+Anwenden unverändert. Eine Migration kommt vor der App nach Production, die sie
+braucht. Es gibt keine Upgrade- oder Backfillkette (ADR-034).</p>
 <p>Wechselt die Version der lokalen Replik (<code>core-v&lt;Version&gt;-&lt;userId&gt;.db</code>), liest die
 App die alte nicht mehr; noch nicht gesendete Änderungen blieben dort zurück.
 Vor einem solchen Deploy deshalb alle genutzten Geräte synchronisieren, dann
@@ -11822,6 +11828,11 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 </tr>
 </thead>
 <tbody><tr>
+<td>2026-12-23</td>
+<td>Umzug, Release</td>
+<td>Umzug aller 6 Konten in das neue Anfangsschema <code>20261223150000_anfangsschema</code>. Vorher Sicherung (53.263 Zeilen, 53 Tabellen, 3.549 Medien, 887 MB) und Rückspielprobe mit gleichen Zeilen und Medien. Umzugsskript außerhalb des Repositorys in 36 s in einer Transaktion, danach <code>verify_schema_v1.sql</code> grün. Vorher und nachher gleich: 9.901 Karten, 6.635 Bewertungen, 3.547 Medienzeilen, 342 Stapel. Offene Konflikte 537 → 0; 533 zu Unrecht gelöschte Inhalte sind zurück, 4 Konflikte zu nicht mehr vorhandenen Stapeln entfallen. PR #262 gemergt (<code>f58f189d</code>), Production-Deployment erfolgreich, alte App wird mit PT426 abgewiesen. Mit einem echten Konto wurde nicht angemeldet. Alte Tabellen liegen im Schema <code>umzug_alt</code>.</td>
+</tr>
+<tr>
 <td>2026-12-22</td>
 <td>Datenkorrektur</td>
 <td><code>20261222083451_variantenschwelle_sieben_tage</code> (Variantenschwelle 21 → 7 Tage) per <code>supabase db push --linked</code> nach dem Merge von PR #247 (<code>fbc235ae</code>) und erfolgreichem Production-Deployment; 342 aktive Stapel und 3 Kontovorgaben umgestellt, kein aktiver Stapel und kein Konto mehr auf 21, alle 342 Stapel mit neuer Sync-Marke. 39 gelöschte Stapel unverändert.</td>

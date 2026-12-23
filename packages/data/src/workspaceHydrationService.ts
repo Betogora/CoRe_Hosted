@@ -4,6 +4,7 @@ import type { CardTableSort } from "#core/libraryModel.ts";
 import { requestPersistentWorkspaceStorage } from "./workspaceStorage.ts";
 import { NO_DUE_DATE, type CardCatalogEntry, type NoteGraph, type OfflineDeckRecord, type OfflineMediaManifestEntry } from "#core/workspaceReplica.ts";
 import type { ReimportTargets, WorkspaceRepository } from "./workspaceRepository.ts";
+import { beforeCatalog } from "./catalogPriority.ts";
 import { markReplicaStartupGate } from "./appPerformance.ts";
 import { getLearningDayKey, getLearningDayRange } from "#core/learningDay.ts";
 import type { StatisticsSelection } from "#core/statisticsModel.ts";
@@ -228,8 +229,8 @@ export function createWorkspaceHydrationService({
     const currentTime = Date.parse(now);
     const catalogEntries: CardCatalogEntry[] = [];
     let catalogHasMore = false;
-    // A complete replica follows the delta pull. Until then the cloud names the next cards, also as other devices left them.
-    if (isOnline() && repository.getReplicaStatus().catalogCompleteness !== "complete") {
+    // A complete replica follows the delta pull. Until then the cloud names the next cards, also as other devices left them, unless it still waits for them itself.
+    if (isOnline() && repository.getReplicaStatus().catalogCompleteness !== "complete" && !await repository.isAheadOfCloud(deckIds)) {
       const { listStudyCatalog } = await import("./cloudRepository.ts");
       // A window available on this device remains usable while its catalog refresh waits for retry.
       await listStudyCatalog(client, deckIds, repository.getReplicaStatus().catalogCursor).then((pages) => repository.applyCloudCatalogPages(pages, { keepComplete: true }), () => undefined);
@@ -529,7 +530,7 @@ export function createWorkspaceHydrationService({
     listSurplusDuplicateIds,
     listLocalCardIds,
     loadNoteGraph,
-    prepareStudyWindow,
+    prepareStudyWindow: (deckIds: string[], options?: StudyWindowOptions) => beforeCatalog(prepareStudyWindow(deckIds, options)),
     downloadDeck,
     removeDeckDownload,
     enforceQuota,

@@ -564,7 +564,7 @@ test("eine Änderung an einem noch nicht gesendeten Stapel bleibt ein Cloud-Inse
   reopened.close();
 });
 
-test("eine große Katalogseite wird in Teilen geschrieben; der Cursor rückt erst nach dem letzten vor", async () => {
+test("eine große Katalogseite ist eine Transaktion, die für wartende Aufrufe unterbricht; der Cursor rückt erst am Ende vor", async () => {
   const userId = randomUUID();
   const repository = await openTestRepository({ userId, initialState: workspaceState(0) });
   const file = accountFile(userId);
@@ -578,9 +578,16 @@ test("eine große Katalogseite wird in Teilen geschrieben; der Cursor rückt ers
     return result;
   };
 
-  await repository.applyCloudCatalogPages([{ table: "notes", entities: Array.from({ length: 2_500 }, (_, index) => noteIndexEntry(`note-${index}`, "text")), cursor: 9 }]);
+  const page = (prefix: string, cursor: number) => [{ table: "notes" as const, entities: Array.from({ length: 2_500 }, (_, index) => noteIndexEntry(`${prefix}-${index}`, "text")), cursor }];
 
-  assert.deepEqual(stored, [[1_000, 0], [2_000, 0], [2_500, 0], [2_500, 9]]);
+  await repository.applyCloudCatalogPages(page("a", 9));
+  assert.deepEqual(stored.splice(0), [[2_500, 9]]);
+
+  const applied = repository.applyCloudCatalogPages(page("b", 12));
+  await repository.listCatalogPage("deck-1");
+  assert.deepEqual(stored, [[3_500, 9]], "das Lesen wartet nur auf den ersten Teil");
+  await applied;
+  assert.deepEqual(stored, [[3_500, 9], [5_000, 12]]);
 });
 
 test("Anki-Vorlagen aus dem Katalog-Delta liegen lokal vor; Löschungen entfernen sie, ungesendete Importe bleiben", async () => {

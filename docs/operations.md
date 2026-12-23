@@ -185,7 +185,8 @@ Produktivdaten erst nach App-Deployment und Prüfung der Projekt-Ref löschen.
 
 `20261223150000_anfangsschema.sql` ist die einzige Baseline; spätere
 Migrationen in `supabase/migrations/` bauen darauf auf und bleiben nach dem
-Anwenden unverändert. Es gibt keine Upgrade- oder Backfillkette (ADR-034).
+Anwenden unverändert. Eine Migration kommt vor der App nach Production, die sie
+braucht. Es gibt keine Upgrade- oder Backfillkette (ADR-034).
 
 Wechselt die Version der lokalen Replik (`core-v<Version>-<userId>.db`), liest die
 App die alte nicht mehr; noch nicht gesendete Änderungen blieben dort zurück.

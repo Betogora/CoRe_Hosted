@@ -31,7 +31,7 @@
 
 - Der lokale Stand erscheint vor dem Netz; Sync blockiert nie den Start.
 - Eine Bewertung ist gespeichert, bevor die nächste Karte erscheint.
-- CoRe misst die Dauer von Start, Aufdecken, Bewertung und Kartensuche nur auf dem Gerät, ohne Inhalte, und überträgt nichts; Lernende können die Zusammenfassung selbst weitergeben ([ADR-050](../decisions.md#adr-050--leistungsdaten-nur-lokal)).
+- CoRe misst die Dauer von Start, Lernstart, Aufdecken, Bewertung und Kartensuche nur auf dem Gerät, ohne Inhalte, und überträgt nichts; Lernende können die Zusammenfassung selbst weitergeben ([ADR-050](../decisions.md#adr-050--leistungsdaten-nur-lokal)).
 - Zielwerte und Messung stehen unter [Performance-Gates](../test-portfolio.md#performance-gates).
 
 ### Beta-Abnahme

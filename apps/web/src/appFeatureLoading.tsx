@@ -109,6 +109,11 @@ export function preloadOpening() {
   void import("#data/cloudRepository.ts").catch(() => undefined);
 }
 
+/** Beside the preparation of the cards, so that the first one does not wait for the code as well. */
+export function preloadStudyMode() {
+  void loadAppFeature("study").catch(() => undefined);
+}
+
 export function preloadSettingsDialog(): Promise<unknown> {
   return Promise.all([loadAppFeature("settings-dialog"), loadAppFeature("settings"), loadAppFeature("card-settings")]);
 }

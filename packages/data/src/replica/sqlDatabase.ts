@@ -15,6 +15,8 @@ export interface SqlSession {
 export interface SqlDatabase {
   read<T>(work: (session: SqlSession) => Promise<T>): Promise<T>;
   write<T>(work: (session: SqlSession) => Promise<T>): Promise<T>;
+  /** Whether another call waits behind the running one; long work ends its transaction then and goes on after it. */
+  isAwaited(): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -34,11 +36,20 @@ export class StorageFullError extends LocalStorageError {
 /** Runs `work` calls one after another; the connection knows only one transaction at a time. */
 export function createSqlQueue() {
   let last: Promise<unknown> = Promise.resolve();
-  return <T>(work: () => Promise<T>): Promise<T> => {
+  let open = 0;
+  const run = <T>(work: () => Promise<T>): Promise<T> => {
+    open += 1;
     const result = last.then(work);
-    last = result.catch(() => undefined);
+    last = result.catch(() => undefined).then(() => { open -= 1; });
     return result;
   };
+  return Object.assign(run, {
+    async isAwaited() {
+      // Lets calls from outside arrive, which long work holds back.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return open > 1;
+    },
+  });
 }
 
 export async function runTransaction<T>(session: SqlSession, kind: "read" | "write", work: (session: SqlSession) => Promise<T>): Promise<T> {

@@ -11,7 +11,7 @@ import {
   appendOfflineManifest, applyHydratedBodies, clearOfflineManifest, deckBodyResidency, evictCachedCardBodies, markCardBodiesResident, missingCardBodyIds,
   readCurrentBodies, readNoteGraphs, readOfflineManifest, removeOfflineDeck, touchCardBodies,
 } from "./replicaBodies.ts";
-import { applyCloudCatalogPages, patchReplicaStatus, putDecks, putOfflineDecks, readDecks, readShell, touchShell, type ReplicaChanges, type ReplicaWrite } from "./replicaCatalog.ts";
+import { applyCloudCatalogPages, catalogSteps, patchReplicaStatus, putDecks, putOfflineDecks, readDecks, readShell, touchShell, type ReplicaChanges, type ReplicaWrite } from "./replicaCatalog.ts";
 import type { DeckSummariesRequest } from "./deckSummaries.ts";
 import { readInterruptedImport, requeueImport, runImportCommit, type ImportCommitSettings, type ImportGraphChunk } from "./replicaImport.ts";
 import { applyCloudVersions, forgetAnswersOfGoneCards, type CloudVersion } from "./replicaMerge.ts";
@@ -22,7 +22,7 @@ import { cardEntry, createSchema, editedCardEntry, jsonRows, putCards, putMeta, 
 import { changeStudies, loadReviewSession, putReviewEvents, writeStudyAnswer, type StudyChange } from "./replicaReviews.ts";
 import { createReplicaSearch, readDeckPage } from "./replicaSearch.ts";
 import { initialSnapshot, type ReplicaDelta, type ReplicaSnapshot } from "./replicaSnapshot.ts";
-import { applyAccountStudyOverview, applyCatalogChanges, applyDueForecast, countsReviewDaysIn, listDeckSummaries, loadDueForecast, putDeckStudySummaries, startReviewDayCounts, type CatalogChange } from "./replicaStudyOverview.ts";
+import { applyAccountStudyOverview, applyCatalogChanges, applyDueForecast, countsReviewDaysIn, isAheadOfCloud, listDeckSummaries, loadDueForecast, putDeckStudySummaries, startReviewDayCounts, type CatalogChange } from "./replicaStudyOverview.ts";
 import { idList, type SqlDatabase, type SqlSession } from "./sqlDatabase.ts";
 
 /** Everything another tab has to follow: its copy in memory and its search index. */
@@ -273,7 +273,16 @@ export function createReplicaStore({ database, userId, publish }: { database: Sq
       catalogServerCursor: Math.max(status.catalogServerCursor, cursor ?? status.catalogCursor),
       passedOver: status.passedOver?.current ? { ...status.passedOver, current: false } : undefined,
     }))),
-    applyCloudCatalogPages: (pages: CloudCatalogPage[], options: { keepComplete?: boolean }) => write((session) => applyCloudCatalogPages(session, pages, options)),
+    // One transaction per page, as each one rewrites a large part of the indexes, unless something waits for its turn.
+    async applyCloudCatalogPages(pages: CloudCatalogPage[], options: { keepComplete?: boolean }) {
+      const steps = catalogSteps(pages);
+      while (steps.length) {
+        await write(async (session) => {
+          do await applyCloudCatalogPages(session, steps.shift()!, options);
+          while (steps.length && !await database.isAwaited());
+        });
+      }
+    },
     applyHydratedBodies: (bodies: { cards: Card[]; notes: Note[] }, state: "cached" | "downloaded", reloadedNoteIds: readonly string[]) => write(async (session) => {
       await applyHydratedBodies(session, bodies, state);
       if (reloadedNoteIds.length) await patchReplicaStatus(session, (status) => ({ notesToReload: status.notesToReload?.filter((id) => !reloadedNoteIds.includes(id)) }));
@@ -286,6 +295,7 @@ export function createReplicaStore({ database, userId, publish }: { database: Sq
       if (!await read((session) => countsReviewDaysIn(session, request))) await write((session) => startReviewDayCounts(session, request));
       return read(async (session) => listDeckSummaries(session, await readDecks(session), (await readMeta<ReplicaStatus>(session, "replicaStatus"))!.catalogCompleteness, request));
     },
+    isAheadOfCloud: (deckIds: string[]) => read((session) => isAheadOfCloud(session, deckIds)),
     loadDueForecast: (request: DeckSummariesRequest) => read((session) => loadDueForecast(session, request)),
     loadReviewSession: (deckIds: string[], options: Parameters<typeof loadReviewSession>[2]) => read((session) => loadReviewSession(session, deckIds, options)),
     listCardReviewEvents: (cardId: string) => read(async (session) => jsonRows<ReviewEvent>(await session.all("SELECT body FROM review_events WHERE card_id = ? ORDER BY answered_at, id", [cardId]))),
