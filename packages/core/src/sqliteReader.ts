@@ -355,9 +355,6 @@ export function readSqliteDatabase(buffer: ArrayBuffer | Uint8Array) {
   }
 
   return {
-    listTables() {
-      return [...tables.keys()];
-    },
     readTable(tableName: any) {
       const table = tables.get(tableName);
 

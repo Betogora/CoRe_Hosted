@@ -78,7 +78,7 @@ export function replaceOutdatedVariants(card: Card, input: CardVariantInput, upd
   return addCardVariant({ ...card, variants }, input, updatedAt);
 }
 
-export function deactivateVariant(card: Card, variantId: string, _reason = "Nutzer hat die Variante deaktiviert."): Card {
+export function deactivateVariant(card: Card, variantId: string): Card {
   const updatedAt = new Date().toISOString();
   return { ...card, variants: card.variants.map((variant) => variant.id === variantId ? { ...variant, isActive: false, qualityStatus: "disabled", updatedAt, revision: variant.revision + 1 } : variant), updatedAt };
 }

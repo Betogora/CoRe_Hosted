@@ -268,7 +268,7 @@ test("zurückgestellte Karten warten bis zum nächsten Lerntag; das letzte manue
   const today = createDailyReviewQueue(deck, { now: "2026-08-21T08:00:00.000Z", timeZone: "UTC" });
   assert.deepEqual(today.items.map((item) => item.cardId).sort(), ["free", "lifted"]);
   assert.deepEqual(today.buriedKeys, ["deck:buried"]);
-  assert.equal(today.reviewsCompletedToday, 0, "manuelle Ereignisse zählen nicht als Wiederholung");
+  assert.equal(today.dailyProgress.completedTodayCount, 0, "manuelle Ereignisse zählen nicht als Wiederholung");
   const tomorrow = createDailyReviewQueue(deck, { now: "2026-08-22T08:00:00.000Z", timeZone: "UTC" });
   assert.ok(tomorrow.items.some((item) => item.cardId === "buried"));
 });

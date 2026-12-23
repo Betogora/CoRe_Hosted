@@ -24,6 +24,7 @@ import {
 } from "./coreModel.ts";
 import { makeId, stableContentHash, stableId } from "./ids.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
+import { escapeCardHtmlText } from "./richText.ts";
 import { compileSafeTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
 import { sha1DigestHex } from "./sha1.ts";
@@ -173,10 +174,6 @@ function decodeHtmlEntities(value: string): string {
     });
 }
 
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
 function firstImageSource(html: string): string {
   const match = html.match(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
   return match ? decodeHtmlEntities(match[1] ?? match[2] ?? match[3] ?? "").trim() : "";
@@ -205,16 +202,13 @@ function normalizeModel(raw: any): AnkiModel {
     originalStockKind: Number(config.originalStockKind ?? raw?.originalStockKind ?? 0),
     css: String(config.css ?? raw?.css ?? ""),
     fields: fields.map((field, index) => String(field.name ?? `Feld ${index + 1}`)),
-    fieldTags: fields.map((field) => {
-      const tag = field.config?.tag ?? field.tag;
-      return tag == null || !Number.isFinite(Number(tag)) ? null : Number(tag);
-    }),
+    fieldTags: fields.map(({ tag }) => tag == null || !Number.isFinite(Number(tag)) ? null : Number(tag)),
     templates: templates.map((template, index) => ({
       ordinal: Number(template.ord ?? index),
       name: String(template.name ?? `Karte ${index + 1}`),
-      front: String(template.config?.questionFormat ?? template.qfmt ?? ""),
-      back: String(template.config?.answerFormat ?? template.afmt ?? ""),
-      targetDeckId: template.config?.targetDeckId ?? (template.did == null ? null : String(template.did)),
+      front: String(template.qfmt ?? ""),
+      back: String(template.afmt ?? ""),
+      targetDeckId: template.did == null ? null : String(template.did),
     })),
     config: jsonSafe(config),
   };
@@ -774,7 +768,7 @@ function translateStudy(ankiCard: any, history: AnkiReviewHistoryEntry[], resetA
   if (replayable.entries.length > 0 && (replayable.complete || !memory)) {
     migration = "revlog-replay";
     let replay = createReviewState({ dueAt: replayable.entries[0].answeredAt });
-    for (const entry of replayable.entries) replay = scheduleWithFsrs(replay, entry.rating, { now: entry.answeredAt, isVariant: false, variantId: null, variantIsOriginal: true });
+    for (const entry of replayable.entries) replay = scheduleWithFsrs(replay, entry.rating, { now: entry.answeredAt });
     memoryState = { stability: replay.stability, stabilityFast: replay.stabilityFast, difficulty: replay.difficulty, lastReviewedAt: replayable.entries.at(-1)!.answeredAt, desiredRetention: memory?.desiredRetention };
   } else if (memory) {
     migration = "fsrs-memory-state";
@@ -842,7 +836,7 @@ function mediaResolver(files: AnkiPackageMediaFile[]) {
     .replace(/(\s(?:src|poster)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi, (match, prefix: string, double?: string, single?: string, bare?: string) => {
       const value = double ?? single ?? bare ?? "";
       if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value.trim())) return match;
-      return `${prefix}"${escapeAttribute(resolve(value))}"`;
+      return `${prefix}"${escapeCardHtmlText(resolve(value))}"`;
     })
     .replace(/\[sound:([^\]\r\n]+)\]/gi, (_match, name: string) => `[sound:${resolve(name)}]`);
   return { rewrite, byName, canonical: new Set(canonicalBySha1.values()) };

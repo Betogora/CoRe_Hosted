@@ -36,20 +36,12 @@ type FsrsCardSource = Pick<ReviewState, "state" | "reps" | "stability" | "stabil
   lastReviewedAt: DateInput | null;
 };
 
-interface IntervalInput {
-  intervalMinutes?: number | null;
-  intervalDays?: number | null;
-  intervalMs?: number | null;
-}
-
 interface SchedulerContext {
   now?: DateInput;
   dayStartHour?: number;
   timeZone?: string;
-  isVariant?: boolean;
   deckSettings?: LearningSettingsInput | null;
   easyDaysContext?: EasyDaysSchedulingContext | null;
-  [key: string]: unknown;
 }
 
 interface RatingSimulationInput extends SchedulerContext {
@@ -57,52 +49,15 @@ interface RatingSimulationInput extends SchedulerContext {
   previousState?: ReviewStateInput | null;
   variant?: CardVariant | null;
   rating?: ReviewRating;
-  now?: DateInput;
-  commit?: boolean;
-}
-
-interface ReviewButtonOptions extends SchedulerContext {
-  now?: DateInput;
 }
 
 interface RatingOutcome {
-  rating: ReviewRating;
-  label: string;
-  effect: string;
-  schedulerVersion: string;
-  previousReviewState: ReviewState;
   nextReviewState: ReviewState;
-  nextState: ReviewSchedulerState;
-  dueAt: string;
-  intervalDays: number;
-  intervalMinutes: number | null;
-  intervalMs: number;
   intervalLabel: string;
-  commit: boolean;
 }
 
-type ReviewButtonOption = Pick<RatingOutcome,
-  "rating" | "label" | "intervalLabel" | "dueAt" | "nextState" | "schedulerVersion" | "effect" | "intervalDays" | "intervalMinutes"
->;
-
-export const SCHEDULER_VERSION = "fsrs_7_v1";
-const FSRS_SCHEDULER_VERSION = SCHEDULER_VERSION;
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-const RATING_LABELS: Record<ReviewRating, string> = {
-  again: "Again",
-  hard: "Hard",
-  good: "Good",
-  easy: "Easy",
-};
-
-const RATING_EFFECT_LABELS: Record<ReviewRating, string> = {
-  again: "Wiederholen",
-  hard: "Schwer",
-  good: "Normal",
-  easy: "Leicht",
-};
 
 const FSRS_RATINGS: Record<ReviewRating, Grade> = {
   again: Rating.Again,
@@ -152,36 +107,8 @@ function getDesiredRetention(deckSettings: LearningSettingsInput | null | undefi
     : getSchedulerProfile(deckSettings ?? {}).desiredRetention;
 }
 
-function intervalParts({ intervalMinutes = null, intervalDays = null, intervalMs = null }: IntervalInput = {}) {
-  if (intervalMs !== null && intervalMs !== undefined && Number.isFinite(Number(intervalMs))) {
-    const ms = Math.max(0, Number(intervalMs));
-    return {
-      intervalMs: ms,
-      intervalMinutes: Math.round(ms / MINUTE_MS),
-      intervalDays: ms >= DAY_MS ? round(ms / DAY_MS, 2) : 0,
-    };
-  }
-
-  if (intervalMinutes !== null && intervalMinutes !== undefined && Number.isFinite(Number(intervalMinutes))) {
-    const minutes = Math.max(0, Math.round(Number(intervalMinutes)));
-    return {
-      intervalMs: minutes * MINUTE_MS,
-      intervalMinutes: minutes,
-      intervalDays: minutes >= 24 * 60 ? round(minutes / (24 * 60), 2) : 0,
-    };
-  }
-
-  const days = Math.max(0, Number(intervalDays ?? 0) || 0);
-  return {
-    intervalMs: days * DAY_MS,
-    intervalMinutes: Math.round(days * 24 * 60),
-    intervalDays: days,
-  };
-}
-
-function formatIntervalLabel(input: number | IntervalInput = {}): string {
-  const parts = typeof input === "number" ? intervalParts({ intervalDays: input }) : intervalParts(input);
-  const minutes = Math.max(0, Math.round(parts.intervalMs / MINUTE_MS));
+function formatIntervalLabel({ intervalMinutes, intervalDays }: Pick<ReviewState, "intervalMinutes" | "intervalDays">): string {
+  const minutes = intervalMinutes ?? Math.round(intervalDays * 24 * 60);
 
   if (minutes < 60) return `${Math.max(1, minutes)} Min.`;
   if (minutes < 24 * 60) {
@@ -404,11 +331,9 @@ function projectFsrsResult(
 export function simulateRatingOutcome({
   card = null,
   previousState = null,
-  variant = null,
   rating,
   now = new Date().toISOString(),
   deckSettings = null,
-  commit = false,
   ...context
 }: RatingSimulationInput = {}): RatingOutcome {
   if (!rating || !REVIEW_RATINGS.includes(rating)) throw new Error(`Unbekannte Review-Bewertung: ${rating}`);
@@ -419,81 +344,21 @@ export function simulateRatingOutcome({
     : card
       ? reviewStateFromCardStudy(card.study)
       : createReviewState({});
-  const variantContext = {
-    ...context,
-    deckSettings,
-    isVariant: context.isVariant ?? Boolean(variant),
-  };
   const schedulerMeta = createFsrsScheduler(deckSettings, state);
   const result = schedulerMeta.scheduler.review({ card: toFsrsCard(state, nowDate), grade: FSRS_RATINGS[rating], now: nowDate });
-  const nextReviewState = projectFsrsResult(state, result.card, rating, nowDate, variantContext, schedulerMeta);
-  const interval = intervalParts({
-    intervalMinutes: nextReviewState.intervalMinutes,
-    intervalDays: nextReviewState.intervalMinutes == null ? nextReviewState.intervalDays : null,
-  });
-
-  return {
-    rating,
-    label: RATING_LABELS[rating],
-    effect: RATING_EFFECT_LABELS[rating],
-    schedulerVersion: FSRS_SCHEDULER_VERSION,
-    previousReviewState: state,
-    nextReviewState,
-    nextState: nextReviewState.state,
-    dueAt: nextReviewState.dueAt,
-    intervalDays: nextReviewState.intervalDays,
-    intervalMinutes: nextReviewState.intervalMinutes,
-    intervalMs: interval.intervalMs,
-    intervalLabel: formatIntervalLabel(interval),
-    commit: Boolean(commit),
-  };
+  const nextReviewState = projectFsrsResult(state, result.card, rating, nowDate, context, schedulerMeta);
+  return { nextReviewState, intervalLabel: formatIntervalLabel(nextReviewState) };
 }
 
-export function getReviewButtonOptions(
-  card: Card,
-  variant: CardVariant | null = null,
-  nowOrOptions: DateInput | ReviewButtonOptions = new Date().toISOString(),
-) {
-  const options: ReviewButtonOptions = typeof nowOrOptions === "object" && nowOrOptions !== null && !(nowOrOptions instanceof Date)
-    ? nowOrOptions
-    : { now: nowOrOptions };
-  const now = options.now ?? new Date().toISOString();
-  const ratings: ReviewRating[] = ["again", "hard", "good", "easy"];
-
-  return ratings.reduce<Partial<Record<ReviewRating, ReviewButtonOption>>>((result, rating) => {
-    const outcome = simulateRatingOutcome({
-      card,
-      variant,
-      rating,
-      now,
-      deckSettings: options.deckSettings,
-      dayStartHour: options.dayStartHour,
-      timeZone: options.timeZone,
-      easyDaysContext: options.easyDaysContext,
-    });
-    result[rating] = {
-      rating,
-      label: outcome.label,
-      intervalLabel: outcome.intervalLabel,
-      dueAt: outcome.dueAt,
-      nextState: outcome.nextState,
-      schedulerVersion: outcome.schedulerVersion,
-      effect: outcome.effect,
-      intervalDays: outcome.intervalDays,
-      intervalMinutes: outcome.intervalMinutes,
-    };
+export function getReviewButtonOptions(card: Card, { now = new Date().toISOString(), ...context }: SchedulerContext = {}) {
+  return REVIEW_RATINGS.reduce<Partial<Record<ReviewRating, Pick<RatingOutcome, "intervalLabel">>>>((result, rating) => {
+    result[rating] = { intervalLabel: simulateRatingOutcome({ ...context, card, rating, now }).intervalLabel };
     return result;
   }, {});
 }
 
 export function scheduleWithFsrs(previousState: ReviewStateInput, rating: ReviewRating, context: SchedulerContext = {}): ReviewState {
-  return simulateRatingOutcome({
-    previousState,
-    rating,
-    now: context.now ?? new Date().toISOString(),
-    deckSettings: context.deckSettings,
-    ...context,
-  }).nextReviewState;
+  return simulateRatingOutcome({ ...context, previousState, rating }).nextReviewState;
 }
 
 type ReviewResultInput = Pick<FsrsCard, "state" | "stability" | "stabilityFast" | "difficulty" | "learningStep" | "scheduledDays">;

@@ -79,7 +79,6 @@ export function DeckSettingsScreenWiring() {
       footer={settings.settingsDraftOpen ? (
         <SettingsSaveBar
           {...settings.saveBar}
-          open
           mode={decks.some((deck) => deck.parentDeckId === deckSettings.deckId) ? "deck-tree" : "deck"}
         />
       ) : null}

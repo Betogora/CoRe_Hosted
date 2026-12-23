@@ -1,7 +1,7 @@
 import { createDefaultDeckSettings } from "#core/coreModel.ts";
 import type { CoreMode, Deck, ExamDailyTask, ExamPlanningSettings, LearningProfileTemplate, SavedCardSearch } from "#core/coreTypes.ts";
 import { collectDeckTreeIds, createWorkspaceDeck, updateDeckTreePlacement } from "#core/coreWorkspace.ts";
-import { getGlobalSchedulerPreferences, normalizeLearningProfileSource, normalizeLearningSettings, withGlobalSchedulerPreferences, type LearningSettingsInput } from "#core/deckSettings.ts";
+import { getGlobalSchedulerPreferences, normalizeLearningProfileSource, normalizeLearningSettings, type LearningSettingsInput } from "#core/deckSettings.ts";
 import { validateExamPlanningSettings } from "#core/examPlanSettings.ts";
 import { applyGlobalLearningDefaultsToDeck, createGlobalDefaultDeckSettings } from "#core/globalLearningDefaults.ts";
 import type { WorkspaceRepository } from "./workspaceRepository.ts";
@@ -130,7 +130,7 @@ export function createDeckCommands({ store, repository, hydration, refresh, requ
   function moveDeck(deckId: string, parentDeckId: string | null = null) {
     const state = store.get().state;
     if (!state) return null;
-    const result = updateDeckTreePlacement(state, { deckId, parentDeckId, changeType: "deck_moved", reason: parentDeckId ? "Stapel als Unterstapel verschoben" : "Stapel auf Hauptebene verschoben" });
+    const result = updateDeckTreePlacement(state, { deckId, parentDeckId });
     if (!result) return null;
     if (result.ok && result.updatedDecks.length) runRepositoryMutation((current) => current.saveDeckMetadata(result.updatedDecks));
     return result;
@@ -151,12 +151,7 @@ export function createDeckCommands({ store, repository, hydration, refresh, requ
     const currentState = store.get().state;
     if (!currentState) return null;
     const draft = normalizeDeckSettingsDraft(input);
-    const placement = updateDeckTreePlacement(currentState, {
-      deckId,
-      name: draft.name,
-      changeType: "deck_settings_saved",
-      reason: "Stapeleinstellungen gespeichert",
-    });
+    const placement = updateDeckTreePlacement(currentState, { deckId, name: draft.name });
     if (!placement.ok || !placement.deck) return placement;
 
     const placedDecks = placement.nextDecks ?? currentState.decks;

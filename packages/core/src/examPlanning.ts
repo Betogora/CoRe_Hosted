@@ -3,7 +3,7 @@ import { createCoreDeck, createReviewState } from "./coreModel.ts";
 import type { Card, Deck, DeckSettings, ExamDailyTask, ExamPlan, GlobalSchedulerPreferences, ReviewRating, ReviewState, StudyTimeCapacity } from "./coreTypes.ts";
 import { buildSortedDeckChildren } from "./deckOrdering.ts";
 import { EXAM_SESSION_DECK_ID, getExamPlanningKey } from "./examPlanSettings.ts";
-import { getLearningDayKey, getLearningDayStartForKey } from "./learningDay.ts";
+import { dayKeyIndex, getLearningDayKey, getLearningDayStartForKey, shiftDayKey } from "./learningDay.ts";
 import { markLearningSettingsCustom } from "./learningProfiles.ts";
 import { createMainThreadBudget } from "./mainThreadBudget.ts";
 import { createReviewChain, createReviewChainMemo, getDurabilityDays, getMaturityBand } from "./scheduler.ts";
@@ -29,8 +29,8 @@ export interface ExamForecastOptions {
   now: string; preferences: Pick<GlobalSchedulerPreferences, "dayStartHour" | "easyDays">; timeZone: string;
   capacity: StudyTimeCapacity; signal?: AbortSignal; dailyTasks?: readonly ExamDailyTask[];
 }
-export function shiftExamDay(key: string, days: number) { const date = new Date(`${key}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); }
-export function examDayDistance(from: string, to: string) { return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000); }
+export function shiftExamDay(key: string, days: number) { return shiftDayKey(key, days); }
+export function examDayDistance(from: string, to: string) { return dayKeyIndex(to) - dayKeyIndex(from); }
 export const EXAM_NEW_CARDS_PER_MINUTE_LIMIT = 2;
 export function isExamDayOverloaded(newCards: number, minutes: number) { return newCards > Math.max(minutes, 1) * EXAM_NEW_CARDS_PER_MINUTE_LIMIT; }
 export function getExamStatus(exam: Pick<ExamPlan, "status" | "examDate">, civilToday: string): ExamPlan["status"] {

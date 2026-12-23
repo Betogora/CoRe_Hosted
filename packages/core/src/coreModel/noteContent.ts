@@ -11,6 +11,7 @@ import type {
   RevealPrompt,
 } from "../coreTypes.ts";
 import { sanitizeNoteHtml, stripSanitizedHtml } from "../htmlSafety.ts";
+import { objectRecord } from "../objectRecord.ts";
 import { normalizeTags } from "./tags.ts";
 
 type NoteContentParseResult =
@@ -21,10 +22,6 @@ const FIELD_ROLES = new Set<NoteFieldRole>(["prompt", "answer", "hint", "extra",
 const PROMPT_KEY = /^[a-z0-9][a-z0-9-]*$/;
 const MEDIA_SOURCE = /\s(?:src|poster)="([^"]+)"/gi;
 const SOUND_TAG = /\[sound:([^\]\r\n]+)\]/gi;
-
-function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -59,7 +56,7 @@ export function clozeOrdinals(html: string): number[] | null {
 
 function parseFields(input: unknown, errors: string[]): NoteField[] {
   const fields = list(input).map((candidate, index): NoteField => {
-    const field = record(candidate);
+    const field = objectRecord(candidate);
     const role = field.role as NoteFieldRole;
     if (!text(field.id)) errors.push(`Feld ${index + 1} hat keine ID.`);
     if (!text(field.name)) errors.push(`Feld ${index + 1} hat keinen Namen.`);
@@ -80,7 +77,7 @@ function fieldIdList(value: unknown, fieldIds: Set<string>, label: string, error
 
 function parseRequirement(value: unknown, fieldIds: Set<string>, label: string, errors: string[]): NoteFieldRequirement | null {
   if (value === null || value === undefined) return null;
-  const requirement = record(value);
+  const requirement = objectRecord(value);
   if (requirement.mode !== "all" && requirement.mode !== "any" && requirement.mode !== "none") errors.push(`${label} hat keine gültige Bedingung.`);
   const ids = fieldIdList(requirement.fieldIds, fieldIds, label, errors);
   if (ids.length === 0) errors.push(`${label} hat eine Bedingung ohne Felder.`);
@@ -89,7 +86,7 @@ function parseRequirement(value: unknown, fieldIds: Set<string>, label: string, 
 
 function parsePrompts(value: unknown, fieldIds: Set<string>, errors: string[]): RevealPrompt[] {
   const prompts = list(value).map((candidate, index): RevealPrompt => {
-    const prompt = record(candidate);
+    const prompt = objectRecord(candidate);
     const label = `Abfrage „${text(prompt.name) || text(prompt.key) || index + 1}“`;
     if (!PROMPT_KEY.test(text(prompt.key))) errors.push(`${label} hat keinen gültigen Schlüssel.`);
     if (!text(prompt.name)) errors.push(`${label} hat keinen Namen.`);
@@ -116,7 +113,7 @@ function parseChoice(input: Record<string, unknown>, errors: string[]): NoteInte
   const mode = input.mode as "single" | "multiple" | "kprim";
   if (!["single", "multiple", "kprim"].includes(mode)) errors.push("Die Auswahlfrage hat keinen gültigen Modus.");
   const options = list(input.options).map((candidate, index): ChoiceOption => {
-    const option = record(candidate);
+    const option = objectRecord(candidate);
     if (!text(option.id)) errors.push(`Antwortoption ${index + 1} hat keine ID.`);
     if (typeof option.correct !== "boolean") errors.push(`Antwortoption ${index + 1} ist weder richtig noch falsch markiert.`);
     const html = sanitizeNoteHtml(option.html);
@@ -137,7 +134,7 @@ function isLocalMedia(value: string): boolean {
 }
 
 function parseShape(value: unknown, label: string, errors: string[]): OcclusionShape {
-  const shape = record(value);
+  const shape = objectRecord(value);
   if (shape.kind === "overlay") {
     const answer = text(shape.answer) || null;
     if (!isLocalMedia(text(shape.question)) || (answer !== null && !isLocalMedia(answer))) errors.push(`${label} braucht lokale Maskenbilder.`);
@@ -175,7 +172,7 @@ function parseImageOcclusion(input: Record<string, unknown>, errors: string[]): 
   if (!isLocalMedia(image)) errors.push("Die Bildverdeckung braucht ein lokales Bild.");
   if (mode !== "hide-all-guess-one" && mode !== "hide-one-guess-one") errors.push("Die Bildverdeckung hat keinen gültigen Modus.");
   const masks = list(input.masks).map((candidate, index): OcclusionMask => {
-    const mask = record(candidate);
+    const mask = objectRecord(candidate);
     const label = `Maske ${index + 1}`;
     if (!text(mask.id)) errors.push(`${label} hat keine ID.`);
     if (!Number.isSafeInteger(mask.ordinal) || Number(mask.ordinal) < (mask.alwaysOccluded === true ? 0 : 1)) errors.push(`${label} hat keine gültige Gruppennummer.`);
@@ -192,7 +189,7 @@ function parseImageOcclusion(input: Record<string, unknown>, errors: string[]): 
 }
 
 function parseInteraction(value: unknown, fields: NoteField[], errors: string[]): NoteInteraction {
-  const input = record(value);
+  const input = objectRecord(value);
   const fieldIds = new Set(fields.map((field) => field.id));
   const promptFields = fields.filter((field) => field.role === "prompt");
   if (input.kind === "reveal") return { kind: "reveal", prompts: parsePrompts(input.prompts, fieldIds, errors) };
@@ -214,7 +211,7 @@ function parseInteraction(value: unknown, fields: NoteField[], errors: string[])
 
 function parseSpeech(value: unknown, fieldIds: Set<string>, errors: string[]): NoteSpeech[] {
   return list(value).map((candidate) => {
-    const speech = record(candidate);
+    const speech = objectRecord(candidate);
     const fieldId = text(speech.fieldId);
     if (!fieldIds.has(fieldId)) errors.push(`Vorlesen verweist auf das unbekannte Feld „${fieldId}“.`);
     if (!/^[a-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/.test(text(speech.language))) errors.push(`Vorlesen für „${fieldId}“ hat keine gültige Sprache.`);
@@ -281,7 +278,7 @@ export function noteContentMediaRefs(content: NoteContent): string[] {
 
 export function parseNoteContent(input: unknown): NoteContentParseResult {
   const errors: string[] = [];
-  const source = record(input);
+  const source = objectRecord(input);
   if (source.schemaVersion !== 1) errors.push("Unbekannte Version des Inhaltsschemas.");
   const fields = parseFields(source.fields, errors);
   const interaction = parseInteraction(source.interaction, fields, errors);

@@ -1,9 +1,5 @@
-import { createMenuModel, type MenuViewId } from "./menuModel.ts";
+import { defaultViewId, isMenuViewId, type MenuViewId } from "./menuModel.ts";
 
-const APP_HISTORY_STATE_KEY = "coreAppRoute";
-
-const menu = createMenuModel();
-const defaultViewId = menu.defaultViewId;
 const studyFallbackViewId: AppViewId = "lernen";
 const reviewReturnViews = ["today", "learn", "decks", "exams"] as const;
 export const SETTINGS_SECTIONS = ["start", "konto", "darstellung", "daten", "konflikte", "ueber", "lerntag", "flaggen", "fokus", "stapel", "tagesrunde", "scheduler"] as const;
@@ -79,10 +75,6 @@ export interface StudyRoute {
 
 export type AppRoute = ViewRoute | StudyRoute;
 
-interface RouteOptions {
-  currentState?: unknown;
-}
-
 interface ReviewReturnContextInput {
   view?: unknown;
   deckId?: unknown;
@@ -126,7 +118,6 @@ type StudyRouteInput = {
   mode?: unknown;
   deckId?: unknown;
   returnContext?: ReviewReturnContextInput;
-  returnRoute?: ViewRouteInput;
   deckSettings?: DeckSettingsOverlayInput;
 };
 type AppRouteInput = ViewRouteInput | StudyRouteInput | null | undefined;
@@ -152,9 +143,8 @@ function normalizeDeckSettings(input: DeckSettingsOverlayInput | undefined): Dec
 }
 
 function normalizeViewId(value: unknown): AppViewId {
-  const routableViewIds = new Set<AppViewId>(createMenuModel().listRoutableViewIds());
-  const rawViewId = String(value ?? defaultViewId) as AppViewId;
-  return routableViewIds.has(rawViewId) ? rawViewId : defaultViewId;
+  const viewId = String(value ?? defaultViewId);
+  return isMenuViewId(viewId) ? viewId : defaultViewId;
 }
 
 function normalizeViewRoute(
@@ -203,19 +193,19 @@ function normalizeViewRoute(
   };
 }
 
-function legacyViewRouteToReturnContext(route: ViewRouteInput | undefined, fallbackDeckId = ""): ReviewReturnContext {
-  const viewId = String(route?.viewId ?? studyFallbackViewId);
-  const focusedDeckId = cleanIdentifier(route?.focusedDeckId) || fallbackDeckId;
+export function createReviewReturnContext(route: ViewRoute, fallbackDeckId = ""): ReviewReturnContext {
+  const { viewId } = route;
+  const focusedDeckId = cleanIdentifier(route.focusedDeckId) || fallbackDeckId;
   if (viewId === "uebersicht") return { view: "today" };
   if (viewId === "pruefungen") return { view: "exams" };
   if (viewId === "kartenstapel") {
-    const selectedCardId = cleanIdentifier(route?.selectedCardId);
+    const selectedCardId = cleanIdentifier(route.selectedCardId);
     return {
       view: "decks",
       ...(focusedDeckId ? { deckId: focusedDeckId } : {}),
       ...(focusedDeckId && selectedCardId ? { cardId: selectedCardId } : {}),
-      ...(focusedDeckId && route?.deckContent === true ? { deckContent: true } : {}),
-      ...(focusedDeckId && route?.deckContent === true && normalizeDeckContentTab(route.deckContentTab) ? { deckContentTab: normalizeDeckContentTab(route.deckContentTab) } : {}),
+      ...(focusedDeckId && route.deckContent === true ? { deckContent: true } : {}),
+      ...(focusedDeckId && route.deckContent === true && normalizeDeckContentTab(route.deckContentTab) ? { deckContentTab: normalizeDeckContentTab(route.deckContentTab) } : {}),
     };
   }
   return {
@@ -256,45 +246,34 @@ function normalizeReviewResumeContext(
   };
 }
 
-export function createReviewReturnContext(route: ViewRoute, fallbackDeckId = ""): ReviewReturnContext {
-  return legacyViewRouteToReturnContext(route, fallbackDeckId);
-}
-
-export function reviewReturnContextToViewRoute(
-  context: ReviewReturnContext,
-  options: RouteOptions = {},
-): ViewRoute {
-  if (context.view === "today") return createViewRoute("uebersicht", {}, options);
-  if (context.view === "exams") return createViewRoute("pruefungen", {}, options);
+export function reviewReturnContextToViewRoute(context: ReviewReturnContext): ViewRoute {
+  if (context.view === "today") return createViewRoute("uebersicht");
+  if (context.view === "exams") return createViewRoute("pruefungen");
   if (context.view === "decks") {
     return createViewRoute("kartenstapel", {
       focusedDeckId: context.deckId,
       selectedCardId: context.cardId,
       deckContent: context.deckContent,
       deckContentTab: context.deckContentTab,
-    }, options);
+    });
   }
-  return createViewRoute("lernen", { focusedDeckId: context.deckId }, options);
+  return createViewRoute("lernen", { focusedDeckId: context.deckId });
 }
 
 export function createViewRoute(
   viewId: AppViewId = defaultViewId,
   fields: Omit<ViewRouteInput, "viewId"> = {},
-  options: RouteOptions = {},
 ): ViewRoute {
   return normalizeViewRoute({ ...fields, mode: "view", viewId });
 }
 
-export function normalizeAppRoute(route: unknown = {}, options: RouteOptions = {}): AppRoute {
+export function normalizeAppRoute(route: unknown = {}): AppRoute {
   const routeInput = route && typeof route === "object" ? route as AppRouteInput : {};
   if (routeInput?.mode === "study") {
     const studyRoute = routeInput as StudyRouteInput;
     const deckId = cleanIdentifier(studyRoute.deckId);
     if (!deckId) return normalizeViewRoute({ viewId: studyFallbackViewId });
-    const legacyReturnContext = studyRoute.returnRoute
-      ? legacyViewRouteToReturnContext(studyRoute.returnRoute, deckId)
-      : undefined;
-    const returnContext = normalizeReviewReturnContext(studyRoute.returnContext ?? legacyReturnContext, deckId);
+    const returnContext = normalizeReviewReturnContext(studyRoute.returnContext, deckId);
     const deckSettings = normalizeDeckSettings(studyRoute.deckSettings);
     return {
       mode: "study",
@@ -306,12 +285,8 @@ export function normalizeAppRoute(route: unknown = {}, options: RouteOptions = {
   return normalizeViewRoute(routeInput ?? {});
 }
 
-export function createStudyRoute(
-  deckId: string,
-  fields: Omit<StudyRouteInput, "deckId"> = {},
-  options: RouteOptions = {},
-): AppRoute {
-  return normalizeAppRoute({ ...fields, mode: "study", deckId }, options);
+export function createStudyRoute(deckId: string, fields: Omit<StudyRouteInput, "deckId"> = {}): AppRoute {
+  return normalizeAppRoute({ ...fields, mode: "study", deckId });
 }
 
 function createUrl(input: string | URL): URL {
@@ -342,7 +317,7 @@ function writeOverlayParams(params: URLSearchParams, route: { settingsSection?: 
   }
 }
 
-export function parseAppRouteFromUrl(input: string | URL = "/", options: RouteOptions = {}): AppRoute {
+export function parseAppRouteFromUrl(input: string | URL = "/"): AppRoute {
   const url = createUrl(input);
   const pathSegments = url.pathname.split("/").filter(Boolean).map(decodePathSegment);
   if (isReviewPath(pathSegments)) {
@@ -358,10 +333,10 @@ export function parseAppRouteFromUrl(input: string | URL = "/", options: RouteOp
         deckContentTab: url.searchParams.get("returnTab") ?? undefined,
       },
       deckSettings: parseDeckSettings(url),
-    }, options);
+    });
   }
   const reviewReturnValue = url.searchParams.get("reviewReturn");
-  const reviewReturnRoute = reviewReturnValue ? parseAppRouteFromUrl(reviewReturnValue, options) : null;
+  const reviewReturnRoute = reviewReturnValue ? parseAppRouteFromUrl(reviewReturnValue) : null;
   const cardEditorReturnContext = reviewReturnRoute?.mode === "study" ? {
     deckId: reviewReturnRoute.deckId,
     returnContext: reviewReturnRoute.returnContext,
@@ -385,11 +360,11 @@ export function parseAppRouteFromUrl(input: string | URL = "/", options: RouteOp
     settingsSection: url.searchParams.get("settings") ?? undefined,
     deckSettings: parseDeckSettings(url),
     helpTopic: url.searchParams.get("topic") ?? undefined,
-  }, options);
+  });
 }
 
-export function appRouteToUrl(route: unknown, options: RouteOptions = {}): string {
-  const normalized = normalizeAppRoute(route, options);
+export function appRouteToUrl(route: unknown): string {
+  const normalized = normalizeAppRoute(route);
   if (normalized.mode === "study") {
     const params = new URLSearchParams();
     params.set("returnView", normalized.returnContext.view);
@@ -428,11 +403,6 @@ export function appRouteToUrl(route: unknown, options: RouteOptions = {}): strin
   return `${path}${search ? `?${search}` : ""}`;
 }
 
-export function createAppHistoryState(route: unknown, options: RouteOptions = {}): Record<string, unknown> {
-  const currentState = options.currentState && typeof options.currentState === "object" ? options.currentState : {};
-  return { ...currentState, [APP_HISTORY_STATE_KEY]: normalizeAppRoute(route, options) };
-}
-
-export function areAppRoutesEqual(left: unknown, right: unknown, options: RouteOptions = {}): boolean {
-  return JSON.stringify(normalizeAppRoute(left, options)) === JSON.stringify(normalizeAppRoute(right, options));
+export function areAppRoutesEqual(left: unknown, right: unknown): boolean {
+  return JSON.stringify(normalizeAppRoute(left)) === JSON.stringify(normalizeAppRoute(right));
 }

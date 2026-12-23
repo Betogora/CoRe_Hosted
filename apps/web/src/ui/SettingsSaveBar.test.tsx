@@ -6,7 +6,7 @@ import { SettingsSaveBar } from "./SettingsSaveBar.tsx";
 
 function renderBar({ savingScope = null, navigationBlocked = false, mode = "global" }: { savingScope?: "global" | "deck" | "deck-tree" | "all-decks" | "new-decks" | null; navigationBlocked?: boolean; mode?: "global" | "learning-global" | "deck" | "deck-tree" } = {}) {
   return renderToStaticMarkup(
-    <SettingsSaveBar open savingScope={savingScope} navigationBlocked={navigationBlocked} mode={mode} onSave={() => undefined} onDiscard={() => undefined} />,
+    <SettingsSaveBar savingScope={savingScope} navigationBlocked={navigationBlocked} mode={mode} onSave={() => undefined} onDiscard={() => undefined} />,
   );
 }
 
@@ -58,7 +58,7 @@ test("settings save bar politely announces a blocked navigation", () => {
 });
 
 test("a failed save is announced in the bar itself", () => {
-  const html = renderToStaticMarkup(<SettingsSaveBar open failed onSave={() => undefined} onDiscard={() => undefined} />);
+  const html = renderToStaticMarkup(<SettingsSaveBar failed onSave={() => undefined} onDiscard={() => undefined} />);
   assert.match(html, /role="alert"[^>]*>Speichern fehlgeschlagen – bitte erneut versuchen\.</);
 });
 

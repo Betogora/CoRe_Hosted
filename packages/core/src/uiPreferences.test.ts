@@ -73,7 +73,7 @@ test("beim Ersetzen ist der am niedrigsten gerankte Pin vorgewählt, ungerankte 
 
 test("Lerntage vereinigen sich als Menge, sortiert, ohne ungültige Tage", () => {
   const merged = mergeStudyDays(
-    [{ deckId: "a", day: "2026-11-20" }, { deckId: "b", day: "2026-11-21" }, { deckId: "", day: "2026-11-21" }, { deckId: "c", day: "21.11.2026" }, { deckId: "d", day: "2026-02-30" }],
+    [{ deckId: "a", day: "2026-11-20" }, { deckId: "b", day: "2026-11-21" }, { deckId: "", day: "2026-11-21" }, { deckId: "c", day: "21.11.2026" }, { deckId: "d", day: "2026-02-30" }, { deckId: "e", day: "2026-13-01" }],
     [{ deckId: "a", day: "2026-11-20" }, { deckId: "c", day: "2026-11-24" }, { deckId: "a", day: "2026-11-01" }],
   );
   assert.deepEqual(merged, [{ deckId: "a", day: "2026-11-01" }, { deckId: "a", day: "2026-11-20" }, { deckId: "b", day: "2026-11-21" }, { deckId: "c", day: "2026-11-24" }]);

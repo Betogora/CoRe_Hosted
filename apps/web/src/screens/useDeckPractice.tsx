@@ -8,7 +8,6 @@ import { useAppServices } from "../useAppServices.ts";
 import { useWorkspaceStore } from "../useWorkspaceStore.ts";
 import { HitStudyFlow } from "./cardList/HitStudyFlow.tsx";
 
-/** `practiceDeck` is missing while the card catalog is unavailable. */
 export function useDeckPractice() {
   const { clock, hydration, mediaStore } = useAppServices();
   const workspaceStore = useWorkspaceStore();
@@ -18,7 +17,7 @@ export function useDeckPractice() {
   const loadCardIds = useStableCallback(async () => {
     const decks = workspaceStore.get().state?.decks ?? [];
     const query = hitStudyQuery("");
-    return hydration!.listCardIds({
+    return hydration.listCardIds({
       deckIds: [...collectDeckTreeIds(decks, deck!.id)],
       query,
       searchContext: createCardSearchContext(query, decks, { now: clock.learningNow, dayStartHour: clock.globalSchedulerPreferences.dayStartHour, timeZone: clock.learningTimeZone }),
@@ -26,7 +25,7 @@ export function useDeckPractice() {
     });
   });
 
-  const element = deck && hydration ? (
+  const element = deck ? (
     <HitStudyFlow
       title="Alle Karten frei üben"
       practiceDeckName={deck.name}
@@ -39,10 +38,10 @@ export function useDeckPractice() {
   ) : null;
 
   return {
-    practiceDeck: hydration ? (practised: Deck, returnFocus: HTMLElement | null) => {
+    practiceDeck: (practised: Deck, returnFocus: HTMLElement | null) => {
       returnFocusRef.current = returnFocus;
       setDeck(practised);
-    } : undefined,
+    },
     element,
   };
 }

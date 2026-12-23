@@ -10,15 +10,14 @@ import type { Dispatch, SetStateAction } from "react";
 import type { AppRoute, AppViewId, CardEditorTab, CreationCompletionKind, DeckContentTab, createViewRoute } from "./appNavigation.ts";
 import type { ApkgImportSession, ImportCompletion } from "./apkgImportSession.ts";
 import type { DeckMutationResult } from "#core/coreWorkspace.ts";
-import type { SimilarNote } from "#data/cloudRepositoryValidation.ts";
-import type { Card, CardStudyStatePatch, CoreMode, Deck, Note, NoteContent, ReviewEvent, SavedCardSearch } from "#core/coreTypes.ts";
+import type { Card, CardStudyStatePatch, CoreMode, Deck, Note, NoteContent, SavedCardSearch } from "#core/coreTypes.ts";
 import type { TagDirectoryEntry } from "#core/tagDirectory.ts";
 import type { CardTableSort } from "#core/libraryModel.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
 import type { ImportCommands } from "#data/importCommands.ts";
 import type { ExistingTextImportNote, TextImportSaveInput } from "#core/textImport.ts";
 import type { CreationMethod } from "./useAppNavigation.ts";
-import type { CardCatalogEntry, NoteGraph } from "#core/workspaceReplica.ts";
+import type { NoteGraph } from "#core/workspaceReplica.ts";
 
 export type NavigateToView = (
   viewId: AppViewId | undefined,
@@ -66,7 +65,6 @@ export interface CreationScreenProps {
 
 export interface DeckTreeScreenProps {
   onStartDeck: (deck: Deck) => void;
-  /** Absent while the card catalog is unavailable. */
   onPracticeDeck?: (deck: Deck, returnFocus: HTMLElement | null) => void;
   deckVariants?: DeckVariantActions;
   onSetDeckCoreMode: (deckId: string, coreMode: CoreMode) => unknown;

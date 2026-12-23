@@ -4,7 +4,7 @@ import type { Deck } from "#core/coreTypes.ts";
 import { cancelFieldTiming, finishFieldTiming, startFieldTiming } from "../../fieldTimings.ts";
 import { CARD_TABLE_PAGE_SIZE, createCardSearchContext, createCardTableModel, DEFAULT_CARD_TABLE_SORT, sameCardTableSort, type CardTableSort, type CardTableSortField, type LibraryOptions } from "#core/libraryModel.ts";
 import type { CardListItem, CardListItems } from "./CardHitTable.tsx";
-import { createHitListModel, createPagedCardTableModel } from "./cardListModel.ts";
+import { createDeckGroups, createHitListModel } from "./cardListModel.ts";
 import { useVirtualRows } from "./virtualRows.ts";
 import type { DecksCardPage } from "#data/workspaceStore.ts";
 
@@ -53,20 +53,12 @@ export function useCardSearch({ decks, libraryDecks, cardPages, deckSummaries, n
     return () => window.clearTimeout(timer);
   }, [deferredQuery, query]);
   const usesCardPages = Boolean(onRequestCardPage);
-  const tableModel = React.useMemo(() => {
-    if (!usesCardPages) {
-      return createCardTableModel(libraryDecks, { query: deferredQuery, cardSort, now, dayStartHour, learnAheadMinutes, timeZone, deckSummaries });
-    }
-    return createPagedCardTableModel(libraryDecks, cardPages, {
-      query: deferredQuery, cardSort, awaitingPages: Boolean(onRequestCardPage),
-      now, dayStartHour, learnAheadMinutes, timeZone, deckSummaries,
-    });
-  }, [cardPages, cardSort, dayStartHour, deckSummaries, libraryDecks, deferredQuery, learnAheadMinutes, now, onRequestCardPage, timeZone, usesCardPages]);
+  const deckGroups = React.useMemo(() => createDeckGroups(libraryDecks, deferredQuery), [deferredQuery, libraryDecks]);
   const hitScope = React.useMemo(() => libraryDecks.map((deck) => deck.id), [libraryDecks]);
-  const hitList = React.useMemo(() => "hits" in tableModel
-    ? tableModel.hits
-    : createHitListModel(cardPages?.[HIT_LIST_KEY], { query: deferredQuery, cardSort, awaitingPages: Boolean(onRequestCardPage), dayStartHour, timeZone }),
-  [cardPages, cardSort, dayStartHour, deferredQuery, onRequestCardPage, tableModel, timeZone]);
+  const hitList = React.useMemo(() => usesCardPages
+    ? createHitListModel(cardPages?.[HIT_LIST_KEY], { query: deferredQuery, cardSort, dayStartHour, timeZone })
+    : createCardTableModel(libraryDecks, { query: deferredQuery, cardSort, now, dayStartHour, learnAheadMinutes, timeZone, deckSummaries }).hits,
+  [cardPages, cardSort, dayStartHour, deckSummaries, deferredQuery, learnAheadMinutes, libraryDecks, now, timeZone, usesCardPages]);
   const cardsLoading = hitList.loading;
   // The search timing ends once the shown list belongs to the typed query; leaving the screen drops it.
   React.useEffect(() => {
@@ -173,5 +165,5 @@ export function useCardSearch({ decks, libraryDecks, cardPages, deckSummaries, n
     });
   }, [cardPages, cardSort, deferredQuery, hitScope, onRequestCardPage, paused, searchContext, selectedCardId]);
 
-  return { query, deferredQuery, changeQuery, cardSort, changeSort, searchContext, tableModel, hitScope, hitList, cardsLoading, items, rowOf, cardItems, locateCard, virtual };
+  return { query, deferredQuery, changeQuery, cardSort, changeSort, searchContext, deckGroups, hitScope, hitList, cardsLoading, items, rowOf, cardItems, locateCard, virtual };
 }

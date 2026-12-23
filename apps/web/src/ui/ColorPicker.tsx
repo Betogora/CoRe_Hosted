@@ -95,7 +95,6 @@ interface ColorPickerProps {
   icon?: LucideIcon;
   presets?: readonly string[];
   disabled?: boolean;
-  className?: string;
   onOpenChange?: (open: boolean) => void;
 }
 
@@ -107,7 +106,6 @@ export function ColorPicker({
   icon: Icon,
   presets = COLOR_PICKER_PRESETS,
   disabled = false,
-  className = "",
   onOpenChange,
 }: ColorPickerProps) {
   const normalizedValue = normalizeColor(value, "#6f7e9e");
@@ -190,7 +188,7 @@ export function ColorPicker({
         type="button"
         aria-label={ariaLabel}
         disabled={disabled}
-        className={`core-rich-text-tool relative ${className}`}
+        className="core-rich-text-tool relative"
         onMouseDown={(event) => event.preventDefault()}
       >
         {Icon ? <Icon size={16} aria-hidden="true" /> : null}
@@ -199,11 +197,11 @@ export function ColorPicker({
     </Popover.Trigger>
   ) : Icon ? (
     <Popover.Trigger asChild>
-      <IconButton label={ariaLabel} icon={Icon} variant="ghost" disabled={disabled} className={className} />
+      <IconButton label={ariaLabel} icon={Icon} variant="ghost" disabled={disabled} />
     </Popover.Trigger>
   ) : (
     <Popover.Trigger asChild>
-      <ColorSwatchButton color={shownColor} aria-label={ariaLabel} disabled={disabled} className={`core-color-swatch-picker ${className}`} />
+      <ColorSwatchButton color={shownColor} aria-label={ariaLabel} disabled={disabled} className="core-color-swatch-picker" />
     </Popover.Trigger>
   );
 

@@ -10329,6 +10329,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Arbeitsbereich, Stapelbaum, Platzierungs- und Zyklusprüfung</td>
 </tr>
 <tr>
+<td><code>libraryModel.ts</code></td>
+<td>Stapelbaum mit Lernzahlen, Tagesplan, Zeilen, Suche und Sortierung der Kartentabelle</td>
+</tr>
+<tr>
 <td><code>deckSettings.ts</code>, <code>learningProfiles.ts</code>, <code>settingsDraft.ts</code></td>
 <td>normalisierte Lernwerte, Lernprofile (ADR-018), Entwurfsvergleich</td>
 </tr>
@@ -10339,6 +10343,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <tr>
 <td><code>scheduler.ts</code>, <code>easyDays.ts</code></td>
 <td>FSRS-7 über <code>ts-fsrs</code>, Haltbarkeit, Reifeband, Easy-Days-Entlastung (ADR-044, ADR-019)</td>
+</tr>
+<tr>
+<td><code>schedulerExampleChains.ts</code></td>
+<td>berechnete Beispielketten für Hilfe, Lerneinstellungen, Golden-Test und <code>docs:build</code></td>
 </tr>
 <tr>
 <td><code>coreVariantService.ts</code></td>
@@ -10498,10 +10506,6 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <tbody><tr>
 <td><code>library/</code>, <code>fixtures/worldCapitals.ts</code></td>
 <td>Grundbibliothek mit stabilen Inhalts-IDs; die Demo committet Welt-Hauptstädte als Importgraph</td>
-</tr>
-<tr>
-<td><code>schedulerExampleChains.ts</code></td>
-<td>Beispielketten, die Golden-Test und <code>docs:build</code> lesen; die App importiert sie nicht</td>
 </tr>
 <tr>
 <td><code>scripts/</code></td>
@@ -11646,7 +11650,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <tr>
 <td>Einstieg oder Barrel</td>
 <td>etablierter Rollenname in TypeScript</td>
-<td><code>main.tsx</code>, <code>index.ts</code></td>
+<td><code>main.tsx</code></td>
 </tr>
 <tr>
 <td>Generierte TypeScript-Typen</td>
@@ -11656,7 +11660,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <tr>
 <td>Zugeordneter Modultest</td>
 <td><code>&lt;modul&gt;.test.ts</code>/<code>.test.tsx</code></td>
-<td><code>coreTypes.test.ts</code>, <code>coreModel.test.ts</code></td>
+<td><code>coreModel.test.ts</code>, <code>DeckTree.test.tsx</code></td>
 </tr>
 <tr>
 <td>Szenario-, Integrations- oder Smoke-Test</td>
@@ -11701,7 +11705,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <tr>
 <td>Eigenständige HTML-Datei</td>
 <td><code>kebab-case.html</code></td>
-<td><code>todo-review.html</code></td>
+<td><code>template.html</code></td>
 </tr>
 <tr>
 <td>JSON-Fixture</td>
@@ -11711,7 +11715,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <tr>
 <td>Sonstige Fixture</td>
 <td>beschreibendes <code>kebab-case.ext</code></td>
-<td><code>plain-text-sample.txt</code>, <code>pdf-selection.pdf</code></td>
+<td><code>pdf-selection.pdf</code></td>
 </tr>
 <tr>
 <td>Freies SQL-Skript</td>
@@ -11721,7 +11725,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <tr>
 <td>Supabase-Migration</td>
 <td><code>&lt;timestamp&gt;_&lt;beschreibung&gt;.sql</code></td>
-<td><code>20260709091315_sync_media_auth_operations.sql</code></td>
+<td><code>20261213180000_sync_in_mengen.sql</code></td>
 </tr>
 <tr>
 <td>Supabase-E-Mail-Template</td>
@@ -11731,7 +11735,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <tr>
 <td>Freie YAML-Datei</td>
 <td><code>kebab-case.yaml</code></td>
-<td><code>deployment-preview.yaml</code></td>
+<td>derzeit keine</td>
 </tr>
 <tr>
 <td>Werkzeuggebundene YAML-Datei</td>

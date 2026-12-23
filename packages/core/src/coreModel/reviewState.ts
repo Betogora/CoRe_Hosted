@@ -1,12 +1,12 @@
 import type { CardStudyState, MaturityBand, ReviewRating, ReviewSchedulerState, ReviewState, VariantPerformance } from "../coreTypes.ts";
 import { REVIEW_RATINGS } from "./coreValues.ts";
 import { stableContentHash } from "../ids.ts";
+import { objectRecord } from "../objectRecord.ts";
 
 type StringMap = Record<string, unknown>;
 const MATURITY_BANDS: readonly MaturityBand[] = ["new", "learning", "young", "mature"];
 type ReviewStateInput = Partial<Omit<ReviewState, "state" | "reps">> & { state?: ReviewSchedulerState | null; reps?: number | null };
 interface VariantPerformanceInput extends Partial<Omit<VariantPerformance, "id" | "attempts">> { id?: string | null; attempts?: number | null; }
-function objectRecord(value: unknown): StringMap { return value !== null && typeof value === "object" ? value as StringMap : {}; }
 
 /** Unknown keys of older snapshots are ignored. */
 export function createReviewState(input: unknown = {}): ReviewState {

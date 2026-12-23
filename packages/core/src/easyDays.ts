@@ -1,6 +1,7 @@
 import { getFuzzRange } from "ts-fsrs";
 import type { Card, EasyDayLevel, EasyDays } from "./coreTypes.ts";
-import { getLearningDayKey, type LearningDayOptions } from "./learningDay.ts";
+import { getLearningDayKey, shiftDayKey, type LearningDayOptions } from "./learningDay.ts";
+import { objectRecord } from "./objectRecord.ts";
 
 export const EASY_DAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 
@@ -20,10 +21,6 @@ const easyDayWeights: Record<EasyDayLevel, number> = { normal: 1, reduced: 0.5, 
 export interface EasyDaysSchedulingContext extends LearningDayOptions {
   easyDays: EasyDays;
   dueCountsByDay: ReadonlyMap<string, number>;
-}
-
-function objectRecord(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
 export function normalizeEasyDays(value: unknown): EasyDays {
@@ -51,12 +48,6 @@ export function hasEasyDayDifferences(easyDays: EasyDays): boolean {
 function easyDayKeyForLearningDay(dayKey: string): keyof EasyDays {
   const weekdayIndex = new Date(`${dayKey}T12:00:00.000Z`).getUTCDay();
   return EASY_DAY_KEYS[(weekdayIndex + 6) % 7];
-}
-
-function shiftDayKey(dayKey: string, days: number): string {
-  const date = new Date(`${dayKey}T12:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
 }
 
 export function createEasyDaysDueCounts(

@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createMenuModel } from "../menuModel.ts";
-import { createPomodoroTimer, type PomodoroTimer } from "../pomodoroTimer.ts";
+import { navigationItems } from "../menuModel.ts";
+import { createPomodoroTimerFromSeconds, type PomodoroTimer } from "../pomodoroTimer.ts";
 import type { SyncStatus } from "#core/coreTypes.ts";
 import { WorkspaceStoreContext } from "../useWorkspaceStore.ts";
 import { createWorkspaceStore } from "#data/workspaceStore.ts";
 import { AppNavigation } from "./AppNavigation.tsx";
 import type { ShellBack } from "./shellBack.ts";
-
-const navigationItems = createMenuModel().listNavigationItems();
 
 function renderNavigation(activeView = "uebersicht", simulationOffsetMinutes = 0, pomodoroTimer: PomodoroTimer | null = null, syncStatus: SyncStatus = { status: "idle" }, manualSync = false, settingsOpen = false, back: ShellBack | null = null) {
   const store = createWorkspaceStore();
@@ -192,7 +190,7 @@ test("active simulation remains visible in both navigation layouts", () => {
 });
 
 test("an active Lerntimer appears as a pausing pill in the desktop top bar and mobile header", () => {
-  const timer = createPomodoroTimer(25, Date.now(), "pomodoro_navigation");
+  const timer = createPomodoroTimerFromSeconds(25 * 60, Date.now(), "pomodoro_navigation");
   assert.ok(timer);
   const markup = renderNavigation("uebersicht", 0, timer);
 

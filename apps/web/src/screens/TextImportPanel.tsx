@@ -19,6 +19,7 @@ import { ActionButton } from "../ui/actionUi.tsx";
 import { SoftPanel } from "../ui/coreUi.tsx";
 import { MetricRow } from "../ui/MetricRow.tsx";
 import { CoreSelect, DeckSelect } from "../ui/selectUi.tsx";
+import { useUnloadWarning } from "../useUnloadWarning.ts";
 import { IMPORT_COLUMNS, ImportSamplePreview } from "./ApkgImportPanel.tsx";
 import { ImportFileCard } from "./ImportFileCard.tsx";
 
@@ -218,12 +219,7 @@ export function TextImportPanel({ file, onChooseOtherFile, onDraftStateChange, .
     return () => onDraftStateChange(false, null, false);
   }, [importing, onDraftStateChange]);
 
-  React.useEffect(() => {
-    if (!importing) return undefined;
-    const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    window.addEventListener("beforeunload", beforeUnload);
-    return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [importing]);
+  useUnloadWarning(importing);
 
   React.useEffect(() => {
     let active = true;

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState } from "#core/coreModel.ts";
 import type { Card, Deck, Note, ReviewEvent } from "#core/coreTypes.ts";
 import { variantPresentation } from "#core/coreVariantService.ts";
-import { createPomodoroTimer } from "../pomodoroTimer.ts";
+import { createPomodoroTimerFromSeconds } from "../pomodoroTimer.ts";
 import { StudyMode } from "./StudyMode.tsx";
 import { formatReviewIntervalLabel, ratingButtons } from "./screenConstants.ts";
 
@@ -356,7 +356,7 @@ test("the summary side panel opens only from its header button and renders nothi
 test("a running Lerntimer sits as a pill before the header tools and replaces the old progress bar", () => {
   const item = basicItem("deck_timer", "Frage", "Antwort");
   const deck = createCoreDeck({ id: "deck_timer", name: "Welt-Hauptstädte", source: "manual", cards: [item.card], reviewEvents: [] });
-  const timer = createPomodoroTimer(25, Date.now() - 7 * 60_000, "pomodoro_study");
+  const timer = createPomodoroTimerFromSeconds(25 * 60, Date.now() - 7 * 60_000, "pomodoro_study");
   const markup = renderToStaticMarkup(<StudyMode deck={deck} decks={[deck]} notes={[item.note]} deckId={deck.id} getNow={() => "2026-08-06T10:00:00.000Z"} simulationOffsetMinutes={0} {...studyCallbacks(deck, [item.note])} pomodoroTimer={timer} />);
   assert.match(markup, /<div class="core-study-header-actions"><button[^>]*class="core-study-timer-pill"[^>]*aria-label="Lerntimer pausieren, noch 18 Min\."[\s\S]*?aria-label="Lerneinstellungen"/);
   assert.match(markup, /class="core-study-count-group[^"]*"><dl[^>]*data-testid="study-open-counts"/);

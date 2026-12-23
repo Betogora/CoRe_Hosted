@@ -1,4 +1,3 @@
-import React from "react";
 import { CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   MAX_SIMULATION_OFFSET_MINUTES,

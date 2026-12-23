@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addCardVariant, cardStudyFromReviewState, createBasicNote, createDefaultDeckSettings, createReviewState } from "#core/coreModel.ts";
+import { addCardVariant, cardStudyFromReviewState, createBasicNote, createCoreDeck, createDefaultDeckSettings, createReviewState } from "#core/coreModel.ts";
 import { DEFAULT_EASY_DAYS } from "#core/easyDays.ts";
+import { answerVariant } from "#core/reviewService.ts";
 import { calculateRetrievability, createReviewChain, createReviewChainMemo, getDurabilityDays, getReviewButtonOptions, scheduleWithFsrs, simulateRatingOutcome } from "#core/scheduler.ts";
 
 const now = "2026-08-21T10:00:00.000Z";
 
 test("eine neue Karte durchläuft die Lernschritte vor dem längeren FSRS-7-Modellintervall; Leicht beendet die Lernphase", () => {
   const [card] = createBasicNote("deck", "Q", "A").cards;
-  const options = getReviewButtonOptions(card, null, { now });
+  const options = getReviewButtonOptions(card, { now });
   assert.deepEqual(Object.keys(options), ["again", "hard", "good", "easy"]);
-  assert.deepEqual([options.again, options.hard, options.good].map((option) => [option?.nextState, option?.intervalMinutes]), [["learning", 1], ["learning", 6], ["learning", 10]]);
-  assert.equal(options.easy?.nextState, "review");
+  assert.deepEqual([options.again, options.hard, options.good].map((option) => option?.intervalLabel), ["1 Min.", "6 Min.", "10 Min."]);
+  const next = (rating: "again" | "hard" | "good" | "easy") => simulateRatingOutcome({ card, rating, now }).nextReviewState;
+  assert.deepEqual([next("again"), next("hard"), next("good")].map((state) => [state.state, state.intervalMinutes]), [["learning", 1], ["learning", 6], ["learning", 10]]);
+  assert.equal(next("easy").state, "review");
   assert.equal(getDurabilityDays({ state: "new", stability: 0, stabilityFast: 0, difficulty: 0 }), 0);
 });
 
@@ -31,13 +34,11 @@ test("jede echte Bewertung erhöht Wiederholungen und setzt lastReviewedAt", () 
 test("eine KI-Darstellung ändert nicht die FSRS-Planung der Karte", () => {
   const [base] = createBasicNote("deck", "Q", "A").cards;
   const card = addCardVariant({ ...base, study: cardStudyFromReviewState(createReviewState({ state: "review", dueAt: now, reps: 4 })) }, { front: "Q2", back: "A2" });
-  const deckSettings = createDefaultDeckSettings();
-  const original = simulateRatingOutcome({ card, variant: null, rating: "good", now, deckSettings });
-  const variant = simulateRatingOutcome({ card, variant: card.variants[0], rating: "good", now, deckSettings });
-  assert.equal(original.previousReviewState.reps, 4);
-  for (const key of ["state", "dueAt", "stability", "difficulty", "reps", "lapses", "intervalDays"] as const) {
-    assert.equal(variant.nextReviewState[key], original.nextReviewState[key], key);
-  }
+  const deck = createCoreDeck({ id: "deck", cards: [card] });
+  const answeredStudy = (variantId: string | null) => answerVariant(deck, card.id, variantId, "good", { now }).updatedCard.study;
+  const original = answeredStudy(null);
+  assert.equal(original.reps, 5);
+  assert.deepEqual(answeredStudy(card.variants[0].id), { ...original, extra: { ...original.extra, variantStage: 1 } });
 });
 
 test("Retrievability bleibt auf den Bereich null bis eins begrenzt", () => {

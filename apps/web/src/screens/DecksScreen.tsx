@@ -166,14 +166,14 @@ export function DecksScreen({
   // Prev/next to a row whose page is not loaded yet: it opens once the page arrives.
   const [pendingHit, setPendingHit] = React.useState<{ listKey: string; index: number } | null>(null);
   const previouslySelectedCardId = React.useRef<string | null>(null);
-  const { query, deferredQuery, changeQuery, cardSort, changeSort, searchContext, tableModel, hitScope, hitList, cardsLoading, items, rowOf, cardItems, locateCard, virtual } = useCardSearch({
+  const { query, deferredQuery, changeQuery, cardSort, changeSort, searchContext, deckGroups, hitScope, hitList, cardsLoading, items, rowOf, cardItems, locateCard, virtual } = useCardSearch({
     decks, libraryDecks, cardPages, deckSummaries, noteTypes, now, dayStartHour, learnAheadMinutes, timeZone,
     onRequestCardPage, paused: Boolean(contentDeckId && contentTab !== "cards"), selectedCardId, pendingHit, linkedQuery: cardQuery,
   });
   const actionsInIsland = useShellActions([...(contentDeckId && contentTab !== "cards" ? [] : [cardFilterShellAction(query, advancedSearchOpen, setAdvancedSearchOpen, "advanced-card-search")]), ...(contentDeckId ? [] : [cardSettingsShellAction(onOpenCardSettings)])]);
   const unsupportedTerms = React.useMemo(() => unsupportedCardSearchTerms(deferredQuery), [deferredQuery]);
   const searchResultCount = deferredQuery.trim() && !cardsLoading ? hitList.totalCardCount : null;
-  const groupById = React.useMemo(() => new Map(tableModel.allGroups.map((group) => [group.id, group])), [tableModel.allGroups]);
+  const groupById = React.useMemo(() => new Map(deckGroups.map((group) => [group.id, group])), [deckGroups]);
   const deckNameById = React.useMemo(() => new Map(decks.map((deck) => [deck.id, deck.name])), [decks]);
   const selectedContentDeckId = React.useMemo(() => {
     if (!contentDeckId || !selectedCardId) return null;
@@ -183,12 +183,10 @@ export function DecksScreen({
   const selectedDeckId = selectedContentDeckId ?? focusedDeckId;
   const selectedGroup = selectedDeckId ? groupById.get(selectedDeckId) ?? null : null;
   const selectedDeck = selectedGroup?.deck ?? null;
-  const selectedListKey = HIT_LIST_KEY;
-  const selectedPage = selectedListKey ? cardPages?.[selectedListKey] : undefined;
+  const selectedPage = cardPages?.[HIT_LIST_KEY];
 
   const selectedLocation = locateCard(selectedCardId);
-  const deckPathById = React.useMemo(() => new Map(tableModel.allGroups.map((group) => [group.id, group.path])), [tableModel.allGroups]);
-  const deckPathOf = (deckId: string) => deckPathById.get(deckId);
+  const deckPathOf = (deckId: string) => groupById.get(deckId)?.path;
   const selectedGraph = selectedPage?.selected?.cardId === selectedCardId ? selectedPage?.selected ?? null : null;
   const selectedDeckMissing = Boolean(selectedDeckId && !selectedDeck);
   const selectedCardMissing = Boolean(selectedDeck && selectedCardId && !selectedGraph);
@@ -378,18 +376,6 @@ export function DecksScreen({
     if (!pendingCardDelete || deletingCard) return;
     const deletion = pendingCardDelete;
     const description = noteTextIndex(deletion.graph.note.content).sortText || "Karte ohne Vorderseitentext";
-    const contentRegion = document.querySelector<HTMLElement>('section[aria-label="Seiteninhalt"]');
-    const contentBounds = contentRegion?.getBoundingClientRect();
-    const visibleDeckHeader = contentRegion && contentBounds
-      ? Array.from(contentRegion.querySelectorAll<HTMLElement>('[data-testid^="deck-header-"]'))
-        .filter((element) => {
-          const bounds = element.getBoundingClientRect();
-          return bounds.bottom >= contentBounds.top && bounds.top <= contentBounds.bottom;
-        })
-        .sort((left, right) => Math.abs(left.getBoundingClientRect().top - contentBounds.top - contentBounds.height / 2)
-          - Math.abs(right.getBoundingClientRect().top - contentBounds.top - contentBounds.height / 2))[0]
-      : null;
-    const visibleDeckHeaderTop = visibleDeckHeader?.getBoundingClientRect().top;
     setDeletingCard(true);
     setDeckStatus("");
     showToast("");
@@ -400,13 +386,6 @@ export function DecksScreen({
       onSelectDeck(deletion.deckId);
       const deleted = { deckId: deletion.deckId, cardId: deletion.cardId, undo: result.undo };
       showToast(deletion.graph.cards.length > 1 ? `„${description}“ mit ${deletion.graph.cards.length} Karten gelöscht.` : `„${description}“ gelöscht.`, { undo: () => void undoCardDelete(deleted) });
-      if (contentRegion && visibleDeckHeader && visibleDeckHeaderTop !== undefined) {
-        window.requestAnimationFrame(() => {
-          if (visibleDeckHeader.isConnected) {
-            contentRegion.scrollTop += visibleDeckHeader.getBoundingClientRect().top - visibleDeckHeaderTop;
-          }
-        });
-      }
       focusCardRow(null, true);
     } catch (error) {
       setDeckStatus(error instanceof Error ? `Die Karte konnte nicht sicher gelöscht werden: ${error.message}` : "Die Karte konnte nicht sicher gelöscht werden.");
@@ -502,8 +481,8 @@ export function DecksScreen({
               action={<div className="flex flex-wrap justify-center gap-2">
                 {selectedPage?.loadError && selectedDeckId && onRequestCardPage ? (
                   <ActionButton type="button" variant="primary" onClick={() => onRequestCardPage({
-                    deckId: selectedListKey ?? selectedDeckId,
-                    deckIds: selectedListKey === HIT_LIST_KEY ? hitScope : undefined,
+                    deckId: HIT_LIST_KEY,
+                    deckIds: hitScope,
                     page: 0,
                     pageSize: CARD_TABLE_PAGE_SIZE,
                     query: selectedPage.query,
@@ -605,7 +584,7 @@ export function DecksScreen({
         {deckStatus ? <p className={"core-body font-semibold " + (deckStatusType === "alert" ? "core-status-error" : "core-status-info")} role={deckStatusType}>{deckStatus}</p> : null}
       </div>
 
-      {shortcutsDialog}{deferredQuery.trim() ? <MatchingDecks groups={tableModel.groups.filter((group) => group.deckMatches)} onOpen={(deckId) => changeQuery(withCardSearchDeck(cardSearchTerms(query).join(" "), deckId))} /> : null}
+      {shortcutsDialog}{deferredQuery.trim() ? <MatchingDecks groups={deckGroups.filter((group) => group.deckMatches)} onOpen={(deckId) => changeQuery(withCardSearchDeck(cardSearchTerms(query).join(" "), deckId))} /> : null}
       <CardHitTable
         items={items}
         rowOf={rowOf}

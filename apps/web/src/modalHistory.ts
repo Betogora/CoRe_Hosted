@@ -19,8 +19,8 @@ function depthOf(state: unknown) {
 }
 
 /** `state` without a dialog's depth, for a route's entry; a reload on a dialog's entry keeps the depth in the state. */
-export function withoutModalDepth(state: unknown) {
-  if (!state || typeof state !== "object") return state;
+export function withoutModalDepth(state: unknown): Record<string, unknown> | null {
+  if (!state || typeof state !== "object") return null;
   const { [DEPTH_KEY]: _depth, ...route } = state as Record<string, unknown>;
   return route;
 }

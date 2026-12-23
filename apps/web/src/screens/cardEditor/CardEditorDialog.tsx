@@ -1,7 +1,7 @@
 import React from "react";
 import { ChevronDown, ChevronUp, Copy, Pause, Snail, Star, Trash2 } from "lucide-react";
 import type { CardEditorTab } from "../../appNavigation.ts";
-import type { CardDraftGuard, DecksScreenProps } from "../../appScreenProps.ts";
+import type { CardDraftGuard } from "../../appScreenProps.ts";
 import type { Card, CardStudyStatePatch, Deck, NoteContent } from "#core/coreTypes.ts";
 import type { AccountMediaStore } from "../../mediaStore.ts";
 import type { NoteGraph } from "#core/workspaceReplica.ts";
