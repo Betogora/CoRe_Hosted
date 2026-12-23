@@ -288,14 +288,14 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
           </div>
         </SoftPanel>
       </>) : (
-        <form className="grid min-w-0 gap-6" noValidate onSubmit={(event) => {
+        <form className="mx-auto grid w-full min-w-0 max-w-[60rem] gap-6" noValidate onSubmit={(event) => {
           event.preventDefault();
           if (step < 2) void advance();
           else if (valid) setReview(true);
           else showMissing();
         }}>
           <Steps ariaLabel="Schritte der automatischen Erstellung" current={step} onSelect={(index) => { if (index > step) void advance(index); else setStep(index); }} items={steps.map((label) => ({ label, disabled: reading }))} />
-          <section ref={focusRef} tabIndex={-1} aria-labelledby="ai-source-step" className="core-ai-source-column grid min-w-0 scroll-mt-24 content-start outline-none" data-testid="ai-source-step">
+          <section ref={focusRef} tabIndex={-1} aria-labelledby="ai-source-step" className="grid min-w-0 scroll-mt-24 content-start gap-5 outline-none" data-testid="ai-source-step">
             <h3 id="ai-source-step" className="sr-only">{steps[step]}</h3>
             {step === 0 ? <>
               <fieldset className="grid min-w-0 gap-3">
@@ -321,7 +321,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
                 <p className={HINT}>{AI_SOURCE_LIMIT_HINT} Die Quelle wird nur zum Erstellen genutzt und nicht gespeichert.</p>
                 {fileError || readError || (showErrors && errors.source) ? <p className="core-field-error" role="alert">{fileError || readError || errors.source}</p> : null}
               </fieldset>
-              <div ref={targetRef} className="grid min-w-0 scroll-mt-24 gap-3">
+              <div ref={targetRef} className="grid min-w-0 scroll-mt-24 content-start gap-3">
                 <CoreSwitch label="Neuen Stapel anlegen" checked={draft.targetMode === "new"} onCheckedChange={(createDeck) => setDraft((current) => ({ ...current, targetMode: createDeck ? "new" : "existing" }))} />
                 {draft.targetMode === "new" ? (
                   <label className="core-field-group min-w-0">

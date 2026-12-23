@@ -403,8 +403,8 @@ test("active deck header and rows fit every target width and toggle reliably on 
       if (layout.headerLabels.length > 1) expect(layout.headerRowAlignment).toBeLessThanOrEqual(1);
       expect(layout.metricWidth).toBeCloseTo(52, 0);
     }
-    expect(layout.collapseControlSize).toEqual([40, 40]);
-    expect(layout.collapseSurfaceSize).toEqual([28, 32]);
+    expect(layout.collapseControlSize).toEqual([36, 36]);
+    expect(layout.collapseSurfaceSize).toEqual([24, 28]);
     expect(layout.collapseSurfaceIconGap).toBeGreaterThanOrEqual(2);
     expect(layout.collapseChevronCenterOffset).toBeCloseTo(0, 0);
     expect(layout.rootIconOffset).toBeCloseTo(0, 0);

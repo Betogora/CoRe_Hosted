@@ -6,7 +6,6 @@ import { examDayDistance } from "#core/examPlanning.ts";
 import { getLearningDayKey, getLearningTimeZone } from "#core/learningDay.ts";
 import { getGlobalSchedulerPreferences } from "#core/learningProfiles.ts";
 import { ActionButton, Disclosure, IconButton, ShowMoreButton } from "../ui/actionUi.tsx";
-import { SoftPanel } from "../ui/coreUi.tsx";
 import { CoreCheckbox } from "../ui/formControls.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { examColor, examTextColor, formatExamCount, formatExamDistance } from "./examPlanningUi.ts";
@@ -114,7 +113,7 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
         {task.kind === "summary" && summaryAvailability[task.deckIds[0]] === false ? <span className="block core-caption text-core-muted">Noch keine Zusammenfassung vorhanden</span> : null}
         {task.kind === "summary" && summaryAvailability[task.deckIds[0]] === null ? <span className="block core-caption text-core-muted">Zusammenfassung konnte nicht geprüft werden</span> : null}
       </div>
-      <IconButton label={task.kind === "summary" ? `${title}: Zusammenfassungen öffnen` : `${title} lernen`} icon={task.kind === "summary" ? BookOpen : Play} variant="ghost" className={preview ? "dashboard-poster-dot" : undefined} disabled={starting || !ready || local === 0 || saving || Boolean(saveError) || taskKey !== storedKey} onClick={() => void start(task.id)}/>
+      <IconButton label={task.kind === "summary" ? `${title}: Zusammenfassungen öffnen` : `${title} lernen`} icon={task.kind === "summary" ? BookOpen : Play} variant="ghost" className={`core-play-button ${preview ? "dashboard-poster-dot" : "core-play-button-soft"}`} disabled={starting || !ready || local === 0 || saving || Boolean(saveError) || taskKey !== storedKey} onClick={() => void start(task.id)}/>
     </li>;
   }
   const statuses = <>
@@ -154,24 +153,24 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
       {group?.tasks.length ? renderTaskList(group.exam, group.tasks, examColor(exams.indexOf(group.exam), group.exam)) : ready ? <p className="core-body text-core-muted">Heute keine offenen Aufgaben für diese Prüfung.</p> : null}
     </section>;
   }
-  return <SoftPanel className="exam-today-layout grid min-w-0 overflow-hidden p-0" data-testid="dashboard-exam-unit">
+  return <section className="exam-today-layout grid min-w-0" data-testid="dashboard-exam-unit">
     <div className="dashboard-poster exam-today-head" data-tone="navy">
       <h2 className="exam-poster-eyebrow">Prüfungen heute</h2>
       <p className="exam-today-count"><span className="exam-today-count-number">{ready ? openCount : "–"}</span><span>{openCount === 1 ? "Aufgabe" : "Aufgaben"} offen</span></p>
-      <button type="button" className="dashboard-poster-action exam-today-start" disabled={startDisabled} aria-busy={starting || undefined} onClick={() => void start(null)}>Heutige Einheit lernen<span className="dashboard-poster-play"><Play size={18} aria-hidden="true" /></span></button>
+      <button type="button" className="dashboard-poster-action exam-today-start" disabled={startDisabled} aria-busy={starting || undefined} onClick={() => void start(null)}>Heutige Einheit lernen<span className="core-play-button dashboard-poster-play"><Play size={18} aria-hidden="true" /></span></button>
     </div>
-    <div className="grid min-w-0 gap-4 p-3 min-[360px]:p-4 sm:p-6">
+    <div className="grid min-w-0 gap-4 px-5 py-4">
     {onOpen ? <ActionButton variant="secondary" className="justify-self-start" onClick={onOpen}>Lernkalender öffnen</ActionButton> : null}
     {statuses}
     <div className="exam-today-grid grid min-w-0 items-start gap-4">{groups.map(({ exam, tasks: own }) => {
       const color = examColor(exams.indexOf(exam), exam);
       const ownOpen = own.filter((task) => !task.completed).length;
-      return <section key={exam.id} className="grid min-w-0 content-start gap-3 rounded-inset bg-core-subtle p-3 min-[360px]:p-4" aria-label={exam.name}>
+      return <section key={exam.id} className="grid min-w-0 content-start gap-3 py-3 min-[360px]:py-4" aria-label={exam.name}>
         <div><h3 className="flex min-w-0 items-center gap-2 core-heading-3 text-core-text"><span aria-hidden="true" className="size-2.5 shrink-0 rounded-round" style={{ backgroundColor: color }} /><span className="min-w-0 break-words">{exam.name}</span></h3><p className="mt-0.5 core-caption text-core-muted">Prüfung {formatExamDistance(examDayDistance(civilToday, exam.examDate))}, {ready ? formatExamCount(ownOpen, "offene Aufgabe", "offene Aufgaben") : "Aufgaben werden berechnet …"}</p></div>
         {renderTaskList(exam, own, color)}
         {ready && !own.length ? <p className="core-body text-core-muted">Heute keine offenen Aufgaben für diese Prüfung.</p> : null}
       </section>;
     })}</div>
     </div>
-  </SoftPanel>;
+  </section>;
 }

@@ -210,7 +210,7 @@ function DailyLearningOverview({
           {plan.status === "open" && firstStartableDeck
             ? <span className="dashboard-learning-action-text">{primaryLabel}:<span className="dashboard-learning-deck"><BookOpen size={18} aria-hidden="true" /><span>{firstStartableDeck.name}</span></span></span>
             : <span className="dashboard-learning-action-text">{primaryLabel}</span>}
-          <span className="dashboard-poster-play" aria-hidden="true"><Play size={18} /></span>
+          <span className="core-play-button dashboard-poster-play" aria-hidden="true"><Play size={18} /></span>
         </button>
       </section>
 
