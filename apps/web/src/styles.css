@@ -4696,7 +4696,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 }
 .dashboard-widget-content > * { height: 100%; overflow: hidden; }
 .dashboard-pins { display: flex; flex-direction: column; }
-.dashboard-widget :is(.dashboard-pins, .core-study-heatmap-container) { border-color: transparent; }
+.dashboard-widget :is(.dashboard-pins, .core-study-heatmap-container) { border-width: 0; }
 /* The list scrolls in the panel padding; the end padding keeps the focus ring of the row actions visible. */
 .dashboard-pins-list { flex: 1 1 auto; min-height: 0; margin-top: var(--core-space-sm); margin-inline-end: calc(-0.375rem - var(--core-scrollbar-size)); padding-inline-end: 0.375rem; overflow-y: auto; scrollbar-gutter: stable; }
 .dashboard-pin { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--core-space-md); min-width: 0; border-bottom: var(--core-border-width) solid var(--core-border); padding-block: 0.625rem; }
