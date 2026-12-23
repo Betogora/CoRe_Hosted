@@ -7,7 +7,7 @@ import { useDeckPractice } from "./useDeckPractice.tsx";
 import { useDeckVariants } from "./useDeckVariants.ts";
 
 export function LearnScreenWiring() {
-  const { navigation, settings, clock, studyStart, deckCommands, requestDeckCoreMode } = useAppServices();
+  const { navigation, settings, clock, studyStart, deckCommands } = useAppServices();
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const { focusedDeckId, deckCreationParentId, navigateToView, navigateToViewNow } = navigation;
   const deckPractice = useDeckPractice();
@@ -49,7 +49,7 @@ export function LearnScreenWiring() {
         onOpenDeckContent={(deckId) => navigateToView("kartenstapel", { focusedDeckId: deckId, deckContent: true })}
         onOpenCardSettings={() => settings.openSettings("lerntag")}
         onOpenDeckSettings={(deckId) => settings.openDeckSettings(deckId)}
-        onSetDeckCoreMode={requestDeckCoreMode}
+        onSetDeckCoreMode={deckCommands.setDeckCoreMode}
         onMoveDeck={deckCommands.moveDeck}
         onDeleteDeck={deleteDeck}
         collapsedDeckIds={state.profile.uiPreferences.learnCollapsedDeckIds}

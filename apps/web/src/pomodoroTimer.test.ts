@@ -3,13 +3,11 @@ import test from "node:test";
 import {
   POMODORO_TIMER_STORAGE_KEY,
   clearPomodoroTimer,
-  createPomodoroTimer,
   createPomodoroTimerFromSeconds,
   pausePomodoroTimer,
   resumePomodoroTimer,
   getPomodoroTimerSnapshot,
   getPomodoroTimerStorageKey,
-  normalizePomodoroMinutes,
   normalizePomodoroTimer,
   readPomodoroTimer,
   writePomodoroTimer,
@@ -47,22 +45,13 @@ test("second-precision timer pauses across reload and resumes without losing rem
   assert.deepEqual(normalizePomodoroTimer(resumed), resumed);
   assert.equal(normalizePomodoroTimer({ ...timer, pausedAt: timer.endsAt }), null);
   assert.equal(normalizePomodoroTimer({ ...timer, pausedAt: 0 }), null);
-  assert.equal(createPomodoroTimerFromSeconds(0), null);
-  assert.equal(createPomodoroTimerFromSeconds(1.5), null);
+  for (const invalid of [0, -1, 1.5, Number.POSITIVE_INFINITY]) assert.equal(createPomodoroTimerFromSeconds(invalid), null);
   assert.equal(pausePomodoroTimer(paused, 500000), paused);
   assert.equal(resumePomodoroTimer(timer, 500000), timer);
 });
 
-test("pomodoro duration accepts only positive whole minutes", () => {
-  assert.equal(normalizePomodoroMinutes(25), 25);
-  assert.equal(normalizePomodoroMinutes("15"), 15);
-  for (const invalid of ["", "1.5", 0, -1, Number.POSITIVE_INFINITY]) {
-    assert.equal(normalizePomodoroMinutes(invalid), null);
-  }
-});
-
 test("pomodoro timer derives drift-free remaining minutes and progress", () => {
-  const timer = createPomodoroTimer(25, 1_000, "pomodoro_test");
+  const timer = createPomodoroTimerFromSeconds(25 * 60, 1_000, "pomodoro_test");
   assert.ok(timer);
   assert.deepEqual(getPomodoroTimerSnapshot(timer, 1_000), {
     running: true,
@@ -92,8 +81,8 @@ test("pomodoro timer derives drift-free remaining minutes and progress", () => {
 
 test("starting again replaces the active account timer", () => {
   const storage = createMemoryStorage();
-  const firstTimer = createPomodoroTimer(25, 1_000, "pomodoro_first");
-  const replacement = createPomodoroTimer(10, 2_000, "pomodoro_replacement");
+  const firstTimer = createPomodoroTimerFromSeconds(25 * 60, 1_000, "pomodoro_first");
+  const replacement = createPomodoroTimerFromSeconds(10 * 60, 2_000, "pomodoro_replacement");
   assert.ok(firstTimer);
   assert.ok(replacement);
 
@@ -104,8 +93,8 @@ test("starting again replaces the active account timer", () => {
 
 test("pomodoro timer validates and keeps account storage separate", () => {
   const storage = createMemoryStorage();
-  const timerA = createPomodoroTimer(25, 1_000, "pomodoro_a");
-  const timerB = createPomodoroTimer(10, 2_000, "pomodoro_b");
+  const timerA = createPomodoroTimerFromSeconds(25 * 60, 1_000, "pomodoro_a");
+  const timerB = createPomodoroTimerFromSeconds(10 * 60, 2_000, "pomodoro_b");
   assert.ok(timerA);
   assert.ok(timerB);
 

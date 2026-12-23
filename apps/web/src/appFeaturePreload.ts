@@ -10,20 +10,16 @@ interface PreloadEnvironment {
   network?: NetworkInformationLike | null;
 }
 
-function allowsBasePreloading({ documentTarget, network }: PreloadEnvironment = {}): boolean {
+export function allowsIntentPreloading({ documentTarget, network }: PreloadEnvironment = {}): boolean {
   if (documentTarget?.visibilityState === "hidden") return false;
   if (network?.saveData) return false;
   return network?.effectiveType !== "slow-2g" && network?.effectiveType !== "2g";
 }
 
 export function allowsAutomaticPreloading(environment: PreloadEnvironment = {}): boolean {
-  if (!allowsBasePreloading(environment)) return false;
+  if (!allowsIntentPreloading(environment)) return false;
   const effectiveType = environment.network?.effectiveType;
   return effectiveType === undefined || effectiveType === "4g";
-}
-
-export function allowsIntentPreloading(environment: PreloadEnvironment = {}): boolean {
-  return allowsBasePreloading(environment);
 }
 
 interface AdaptivePreloadOptions extends PreloadEnvironment {

@@ -3,6 +3,7 @@ import { createStudyRoute, createViewRoute, settingsSectionGroup, type AppRoute,
 import type { SettingsDraftGuard, SettingsSaveScope } from "./appScreenProps.ts";
 import { modalHistory } from "./modalHistory.ts";
 import type { useNavigationGuard } from "./useNavigationGuard.ts";
+import { useUnloadWarning } from "./useUnloadWarning.ts";
 
 type SettingsOverlay = { settingsSection?: SettingsSection; deckSettings?: DeckSettingsOverlay };
 type SettingsNavigation = Pick<ReturnType<typeof useNavigationGuard>, "settingsSection" | "deckSettings" | "navigateToRoute" | "getCurrentRoute" | "leaveCardDraft">;
@@ -156,15 +157,7 @@ export function useSettingsOverlay({ settingsSection, deckSettings, navigateToRo
     setSettingsNavigationBlocked(false);
   }
 
-  React.useEffect(() => {
-    if (!settingsDraftOpen) return undefined;
-    function warnBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", warnBeforeUnload);
-    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
-  }, [settingsDraftOpen]);
+  useUnloadWarning(settingsDraftOpen);
 
   return {
     blocksNavigation,

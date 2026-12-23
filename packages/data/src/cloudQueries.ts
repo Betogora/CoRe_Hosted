@@ -172,7 +172,7 @@ export async function upsertRows(client: CloudClient, table: string, rows: objec
   }, concurrency);
 }
 
-export async function selectKeysetRows<Row extends { id: string }>(client: CloudClient, table: string, userId: string, validate: (rows: unknown) => Row[], { optional = false, where }: { optional?: boolean; where?: { field: string; values: string[] } } = {}) {
+export async function selectKeysetRows<Row extends { id: string }>(client: CloudClient, table: string, userId: string, validate: (rows: unknown) => Row[], { where }: { where?: { field: string; values: string[] } } = {}) {
   const rows: Row[] = [];
   let cursor: string | null = null;
   while (true) {
@@ -180,10 +180,7 @@ export async function selectKeysetRows<Row extends { id: string }>(client: Cloud
     if (where) query = query.in(where.field, where.values);
     if (cursor) query = query.gt("id", cursor);
     const { data, error } = await query;
-    if (error) {
-      if (optional && (String(error?.code ?? "") === "42P01" || /does not exist|not exist/i.test(error?.message ?? ""))) return [];
-      throw error;
-    }
+    if (error) throw error;
     const page = validate(data ?? []);
     rows.push(...page);
     if (page.length < CLOUD_PAGE_SIZE) break;
@@ -194,31 +191,14 @@ export async function selectKeysetRows<Row extends { id: string }>(client: Cloud
   return rows;
 }
 
-export async function selectRowsByField(client: CloudClient, table: AccountTable, userId: string, field: string, values: string[]) {
-  const batches = idBatches(values);
-  const pages = await mapWithConcurrency(batches, async (batch) => {
-    const rows: CloudRow[] = [];
-    let cursor: string | null = null;
-    while (true) {
-      let query = cloudTable(client, table)
-        .select("*")
-        .eq("user_id", userId)
-        .in(field, batch)
-        .order("id", { ascending: true })
-        .limit(CLOUD_PAGE_SIZE);
-      if (cursor) query = query.gt("id", cursor);
-      const { data, error } = await query;
-      if (error) throw error;
-      const page = validateAccountRows(table, data ?? []);
-      rows.push(...page);
-      if (page.length < CLOUD_PAGE_SIZE) break;
-      const nextCursor = String(page.at(-1)?.id ?? "");
-      if (!nextCursor || nextCursor === cursor) throw new Error(`Cloud-Pagination für ${table} konnte nicht fortgesetzt werden.`);
-      cursor = nextCursor;
-    }
-    return rows;
+/** Rows of `values`; a batch of 100 ids never exceeds one page. */
+export async function selectRowsByField(client: CloudClient, table: AccountTable, userId: string, field: "id", values: string[]) {
+  const pages = await mapWithConcurrency(idBatches(values), async (batch) => {
+    const { data, error } = await cloudTable(client, table).select("*").eq("user_id", userId).in(field, batch).order("id", { ascending: true });
+    if (error) throw error;
+    return validateAccountRows(table, data ?? []);
   });
-  return uniqueRowsById(pages.flat());
+  return pages.flat();
 }
 
 /** Which of `ids` exist in `table`, reading only the id column; a batch of 100 ids never exceeds one page. */

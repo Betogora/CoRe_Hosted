@@ -43,8 +43,8 @@ test("Bewertungen aus Treffer lernen verbrauchen keine Tageslimits (KV5)", () =>
   const answer = (flags?: Record<string, unknown>) => answerVariant(deck, "first", null, "good", { now: NOW, timeZone: "UTC", flags }).deck;
   const counted = createDailyReviewQueue(answer(), { now: NOW, timeZone: "UTC" });
   const hit = createDailyReviewQueue(answer({ kind: HIT_REVIEW_KIND }), { now: NOW, timeZone: "UTC" });
-  assert.deepEqual([counted.newCardsIntroducedToday, counted.remainingNewCards], [1, 1]);
-  assert.deepEqual([hit.newCardsIntroducedToday, hit.remainingNewCards], [0, 2]);
+  assert.deepEqual([counted.newCardsIntroducedToday, counted.newCount], [1, 1]);
+  assert.deepEqual([hit.newCardsIntroducedToday, hit.newCount], [0, 2]);
 });
 
 test("Treffer lernen lässt ausgesetzte und zurückgestellte Karten über die Suche aus (KV5)", () => {

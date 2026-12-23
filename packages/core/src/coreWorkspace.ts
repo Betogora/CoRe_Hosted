@@ -18,16 +18,12 @@ export interface DeckMutationResult {
   updatedDecks: Deck[];
   changedDeckIds: string[];
   nextDecks?: Deck[];
-  renamedTo?: string;
-  movedToParentDeckId?: string | null;
 }
 
 interface DeckPlacementInput {
   deckId: string;
   name?: string | null;
   parentDeckId?: string | null;
-  changeType: string;
-  reason: string;
 }
 
 export function collectDeckTreeIds(decks: Deck[] = [], rootDeckId: string): Set<string> {
@@ -138,7 +134,6 @@ export function updateDeckTreePlacement(state: Pick<WorkspaceState, "decks">, { 
     parentDeckId: requestedParentId,
     excludeDeckId: deck.id,
   });
-  if (!nextName) return createDeckMutationError("Bitte gib einen Stapelnamen ein.");
 
   const oldRootPath = hierarchyPathOf(deck);
   const parentPath = parent ? hierarchyPathOf(parent) : [];
@@ -155,8 +150,6 @@ export function updateDeckTreePlacement(state: Pick<WorkspaceState, "decks">, { 
       deck,
       updatedDecks: [deck],
       changedDeckIds: [],
-      renamedTo: nextName,
-      movedToParentDeckId: requestedParentId,
     };
   }
 
@@ -185,8 +178,6 @@ export function updateDeckTreePlacement(state: Pick<WorkspaceState, "decks">, { 
     deck: nextDecks.find((item) => item.id === deck.id) ?? null,
     updatedDecks: nextDecks.filter((item) => changedDeckIds.includes(item.id)),
     changedDeckIds,
-    renamedTo: nextName,
-    movedToParentDeckId: requestedParentId,
   };
 }
 

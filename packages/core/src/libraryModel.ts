@@ -17,7 +17,6 @@ type DateInput = string | number | Date;
 
 export interface LibraryOptions {
   query?: unknown;
-  cardLimit?: number;
   now?: DateInput;
   timeZone?: string;
   dayStartHour?: number;
@@ -62,19 +61,14 @@ const cardDueDateFormatter = new Intl.DateTimeFormat("de-DE", { day: "2-digit", 
 
 const REVIEW_RATINGS = new Set(["again", "hard", "good", "easy"]);
 
-function normalizeQuery(value: unknown): string {
-  return String(value ?? "").trim().toLowerCase();
-}
-
-function deckPath(deck: Deck): string {
+export function deckPath(deck: Deck): string {
   return (deck.hierarchyPath ?? [deck.name]).join(" / ");
 }
 
 function createDeckRow(
   deck: Deck,
-  { now, cardLimit, depth = 0, childrenCount = 0, dayStartHour = 0, learnAheadMinutes = 20, timeZone, summary }: {
+  { now, depth = 0, childrenCount = 0, dayStartHour = 0, learnAheadMinutes = 20, timeZone, summary }: {
     now: DateInput;
-    cardLimit: number;
     dayStartHour?: number;
     learnAheadMinutes?: number;
     timeZone?: string;
@@ -282,7 +276,7 @@ export function orderDeckTree(decks: Deck[]) {
   return entries;
 }
 
-function flattenDeckTree(decks: Deck[], options: { now: DateInput; cardLimit: number; dayStartHour?: number; learnAheadMinutes?: number; timeZone?: string; deckSummaries?: ReadonlyMap<string, DeckLibrarySummary> }): DeckLibraryRow[] {
+function flattenDeckTree(decks: Deck[], options: { now: DateInput; dayStartHour?: number; learnAheadMinutes?: number; timeZone?: string; deckSummaries?: ReadonlyMap<string, DeckLibrarySummary> }): DeckLibraryRow[] {
   const entries = orderDeckTree(decks);
 
   const projectedChildrenByParentId = new Map<string, string[]>();
@@ -425,9 +419,8 @@ export function createStudyHeatmapModel(decks: Deck[] = [], options: LibraryOpti
 }
 
 export function createDeckLibraryModel(decks: Deck[] = [], options: LibraryOptions = {}) {
-  const cardLimit = options.cardLimit ?? 80;
   const now = options.now ?? new Date();
-  const rows = flattenDeckTree(decks, { now, cardLimit, dayStartHour: options.dayStartHour, learnAheadMinutes: options.learnAheadMinutes, timeZone: options.timeZone, deckSummaries: options.deckSummaries });
+  const rows = flattenDeckTree(decks, { now, dayStartHour: options.dayStartHour, learnAheadMinutes: options.learnAheadMinutes, timeZone: options.timeZone, deckSummaries: options.deckSummaries });
   const sessions = rows
     .filter((row) => row.depth === 0)
     .map((row) => row.dailyLearningSession);
@@ -456,7 +449,7 @@ export function createCardTableModel(decks: Deck[] = [], options: LibraryOptions
   const searching = !isEmptyCardSearch(search);
   const cardSort = options.cardSort ?? DEFAULT_CARD_TABLE_SORT;
   const now = options.now ?? new Date();
-  const rows = flattenDeckTree(decks, { now, cardLimit: 0, dayStartHour: options.dayStartHour, learnAheadMinutes: options.learnAheadMinutes, timeZone: options.timeZone, deckSummaries: options.deckSummaries });
+  const rows = flattenDeckTree(decks, { now, dayStartHour: options.dayStartHour, learnAheadMinutes: options.learnAheadMinutes, timeZone: options.timeZone, deckSummaries: options.deckSummaries });
   const deckById = new Map(decks.map((deck) => [deck.id, deck]));
   const hitEntries: CardCatalogEntry[] = [];
   const allGroups: CardTableGroup[] = rows.map((row) => {

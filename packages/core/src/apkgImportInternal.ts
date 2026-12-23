@@ -146,13 +146,9 @@ async function sha1Hex(bytes: Uint8Array<ArrayBuffer>) {
   return sha1HexSync(bytes);
 }
 
-function inferMimeType(name: unknown, bytes: Uint8Array = new Uint8Array()) {
-  const normalized = String(name ?? "").toLowerCase();
+function inferMimeType(name: string) {
+  const normalized = name.toLowerCase();
 
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
-  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "image/gif";
-  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) return "image/webp";
   if (normalized.endsWith(".svg")) return "image/svg+xml";
   if (normalized.endsWith(".png")) return "image/png";
   if (normalized.endsWith(".jpg") || normalized.endsWith(".jpeg")) return "image/jpeg";
@@ -207,48 +203,19 @@ function getModelsFromCollection(colRows: SqliteRow[]) {
     const templates = Array.isArray(model.tmpls) ? model.tmpls : [];
 
     return [modelKey, {
-      ...model,
-      id: String(model.id ?? modelKey),
-      type: config.kind,
+      name: model.name,
       config,
       flds: fields.map((field, index: number) => ({
-        ...field,
         name: String(field?.name ?? ""),
         ord: Number(field?.ord ?? index),
-        config: {
-          format: "legacy-json",
-          rawBase64: null,
-          sticky: Boolean(field?.sticky),
-          rtl: Boolean(field?.rtl),
-          fontName: String(field?.font ?? ""),
-          fontSize: Number(field?.size ?? 0),
-          description: String(field?.description ?? ""),
-          plainText: Boolean(field?.plainText),
-          collapsed: Boolean(field?.collapsed),
-          excludeFromSearch: Boolean(field?.excludeFromSearch),
-          id: field?.id == null ? null : String(field.id),
-          tag: field?.tag == null ? null : Number(field.tag),
-          preventDeletion: Boolean(field?.preventDeletion),
-          otherBase64: null,
-        },
+        tag: field?.tag,
       })),
       tmpls: templates.map((template, index: number) => ({
-        ...template,
         name: String(template?.name ?? ""),
         ord: Number(template?.ord ?? index),
-        config: {
-          format: "legacy-json",
-          rawBase64: null,
-          questionFormat: String(template?.qfmt ?? ""),
-          answerFormat: String(template?.afmt ?? ""),
-          browserQuestionFormat: String(template?.bqfmt ?? ""),
-          browserAnswerFormat: String(template?.bafmt ?? ""),
-          targetDeckId: template?.did == null ? null : String(template.did),
-          browserFontName: String(template?.bfont ?? ""),
-          browserFontSize: Number(template?.bsize ?? 0),
-          id: template?.id == null ? null : String(template.id),
-          otherBase64: null,
-        },
+        qfmt: template?.qfmt,
+        afmt: template?.afmt,
+        did: template?.did,
       })),
     }];
   }));
@@ -390,12 +357,12 @@ export interface AnkiPackage {
   cards: any[];
   models: Record<string, any>;
   reviewHistory: AnkiReviewHistoryPayload;
-  media: { format: string; files: AnkiPackageMediaFile[]; missing: string[] };
+  media: { format: string; files: AnkiPackageMediaFile[] };
 }
 
 async function readAnkiMediaIndex(archive: ZipArchive): Promise<AnkiPackage["media"]> {
   const mediaEntry = archive.getEntry("media");
-  if (!mediaEntry) return { format: "none", files: [], missing: [] };
+  if (!mediaEntry) return { format: "none", files: [] };
   const mediaBytes = maybeDecompressZstdBytes(await mediaEntry.readBytes());
   const legacyMap = parseJson(textDecoder.decode(mediaBytes), null);
   const isLegacy = legacyMap !== null && typeof legacyMap === "object" && !Array.isArray(legacyMap);
@@ -409,14 +376,9 @@ async function readAnkiMediaIndex(archive: ZipArchive): Promise<AnkiPackage["med
       size: entry.size,
     }));
   const files: AnkiPackageMediaFile[] = [];
-  const missing: string[] = [];
   for (const descriptor of descriptors) {
     const entry = archive.getEntry(descriptor.zipEntryName);
-    if (!descriptor.name) continue;
-    if (!entry) {
-      missing.push(descriptor.name);
-      continue;
-    }
+    if (!descriptor.name || !entry) continue;
     const readBytes = async () => maybeDecompressZstdBytes(await entry.readBytes()) as Uint8Array<ArrayBuffer>;
     let { sha1, size } = descriptor;
     if (sha1 === null) {
@@ -426,7 +388,7 @@ async function readAnkiMediaIndex(archive: ZipArchive): Promise<AnkiPackage["med
     }
     files.push({ name: descriptor.name, sha1, size, mimeType: inferMimeType(descriptor.name), readBytes });
   }
-  return { format: isLegacy ? "legacy-json" : "media-entries", files, missing };
+  return { format: isLegacy ? "legacy-json" : "media-entries", files };
 }
 
 /** Reads `.apkg` and `.colpkg` files up to 2 GiB without materializing the archive or its media. */
@@ -468,7 +430,7 @@ async function getModelsFromDatabase(database: AnkiDatabase, colRows: SqliteRow[
   const legacyModels = getModelsFromCollection(colRows);
   if (Object.keys(legacyModels).length > 0) return legacyModels;
   const {
-    decodeAnkiFieldConfig,
+    decodeAnkiFieldTag,
     decodeAnkiNotetypeConfig,
     decodeAnkiTemplateConfig,
   } = await loadProtobufDecoders();
@@ -500,61 +462,25 @@ async function getModelsFromDatabase(database: AnkiDatabase, colRows: SqliteRow[
       return [
         id,
         {
-          ...notetype,
-          id,
           name,
-          type: config.kind,
-          sortf: config.sortFieldIndex,
-          css: config.css,
-          did: config.targetDeckIdUnused,
-          latexPre: config.latexPre,
-          latexPost: config.latexPost,
-          latexsvg: config.latexSvg,
-          req: config.requirements.map((requirement) => [
-            requirement.cardOrdinal,
-            requirement.kind === 2 ? "all" : requirement.kind === 1 ? "any" : "none",
-            requirement.fieldOrdinals,
-          ]),
           config,
           flds: (fieldsByNotetype.get(id) ?? [])
             .sort((left, right) => Number(left.ord ?? 0) - Number(right.ord ?? 0))
-            .map((field) => {
-              const fieldConfig = decodeAnkiFieldConfig(field.config);
-              return {
-                ...field,
-                name: String(field.name ?? ""),
-                ord: Number(field.ord ?? 0),
-                sticky: fieldConfig.sticky,
-                rtl: fieldConfig.rtl,
-                font: fieldConfig.fontName,
-                size: fieldConfig.fontSize,
-                description: fieldConfig.description,
-                plainText: fieldConfig.plainText,
-                collapsed: fieldConfig.collapsed,
-                excludeFromSearch: fieldConfig.excludeFromSearch,
-                id: fieldConfig.id,
-                tag: fieldConfig.tag,
-                preventDeletion: fieldConfig.preventDeletion,
-                config: fieldConfig,
-              };
-            }),
+            .map((field) => ({
+              name: String(field.name ?? ""),
+              ord: Number(field.ord ?? 0),
+              tag: decodeAnkiFieldTag(field.config),
+            })),
           tmpls: (templatesByNotetype.get(id) ?? [])
             .sort((left, right) => Number(left.ord ?? 0) - Number(right.ord ?? 0))
             .map((template) => {
-              const templateConfig = decodeAnkiTemplateConfig(template.config);
+              const { questionFormat, answerFormat, targetDeckId } = decodeAnkiTemplateConfig(template.config);
               return {
-                ...template,
                 name: String(template.name ?? ""),
                 ord: Number(template.ord ?? 0),
-                qfmt: templateConfig.questionFormat,
-                afmt: templateConfig.answerFormat,
-                bqfmt: templateConfig.browserQuestionFormat,
-                bafmt: templateConfig.browserAnswerFormat,
-                did: templateConfig.targetDeckId,
-                bfont: templateConfig.browserFontName,
-                bsize: templateConfig.browserFontSize,
-                id: templateConfig.id,
-                config: templateConfig,
+                qfmt: questionFormat,
+                afmt: answerFormat,
+                did: targetDeckId,
               };
             }),
         },

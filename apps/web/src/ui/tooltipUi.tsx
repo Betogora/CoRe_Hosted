@@ -2,6 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import type { DeckAppearance } from "#core/coreTypes.ts";
 import { DeckAppearanceIcon } from "./deckAppearance.tsx";
+import { useBrowserLayoutEffect } from "./useBrowserLayoutEffect.ts";
 
 const TOOLTIP_ID = "core-tooltip";
 const TOOLTIP_SELECTOR = "[data-core-tooltip]";
@@ -29,8 +30,6 @@ interface TooltipPosition {
   side: "bottom" | "top";
   top: number;
 }
-
-const useTooltipLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(Math.max(value, minimum), maximum);
@@ -89,7 +88,7 @@ export function CoreTooltipProvider({ children }: { children: React.ReactNode })
     }, TOOLTIP_CLOSE_DELAY_MS);
   }, [close]);
 
-  useTooltipLayoutEffect(() => {
+  useBrowserLayoutEffect(() => {
     const tooltip = tooltipRef.current;
     if (!activeTooltip || !tooltip) return;
     if (!activeTooltip.trigger.isConnected) {

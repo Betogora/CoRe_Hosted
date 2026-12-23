@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, Database } from "lucide-react";
-import type { ApkgCreationPreview, CreationWorkflow } from "../creationWorkflow.ts";
+import type { CreationWorkflow } from "../creationWorkflow.ts";
 import type { ApkgImportJob, ApkgImportSession, ApkgProgressPhase, ImportCompletion } from "../apkgImportSession.ts";
 import { ANKI_PACKAGE_MAX_BYTES, type ImportSample } from "../apkgImport.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";

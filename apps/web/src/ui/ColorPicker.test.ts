@@ -32,7 +32,7 @@ test("color picker tool variant shows its icon with the current color as a bar",
     }),
   );
 
-  assert.match(markup, /class="core-rich-text-tool relative /);
+  assert.match(markup, /class="core-rich-text-tool relative"/);
   assert.match(markup, /lucide-highlighter/);
   assert.match(markup, /background-color:#f6dd8e/);
   assert.match(markup, /data-core-tooltip="Markerfarbe"/);
