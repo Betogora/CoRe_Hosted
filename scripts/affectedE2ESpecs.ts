@@ -5,7 +5,7 @@ export type AffectedE2ESpecs = { full: true } | { full: false; supabase: string[
 // Fixed lists instead of Playwright's `--shard`, which balances by test count rather than by measured seconds.
 // Balanced on the `affected-e2e-timings-*` artifacts; the first shard also runs RLS, schema, type and beta checks (about 20 s).
 export const SUPABASE_SHARDS = [
-  ["first-learning", "auth-gate", "auth-resilience"],
+  ["first-learning", "auth-gate", "auth-resilience", "replica-crash"],
   ["navigation-context", "feedback"],
   ["card-lifecycle"],
   ["batch-resilience", "exam-planning", "apkg-quality-report"],
@@ -37,11 +37,12 @@ const AREAS: [RegExp, string[]][] = [
   [/StudyMode|StudySession|[Ss]tudy(?:Start|Preparation)|LearnScreen|[Ss]cheduler|studyQueue|(?<![Pp])[Rr]eview|learningDay|siblingBury|easyDays|simulationClock/, ["first-learning", "card-lifecycle", "core-stabilization", "card-content"]],
   [/auth|Auth/, ["auth-gate", "auth-lifecycle", "auth-resilience"]],
   [/apkg|Apkg|[Tt]extImport|media|Media|zipReader|sqliteReader|importRetranslation|[Ii]mportSession|InterruptedImport|importCommands|ImportCommit/, ["apkg-quality-report", "first-learning", "zz-media-import", "batch-resilience", "world-capitals-hierarchy", "product-surfaces"]],
-  [/cloud|Cloud|sync|Sync|[Cc]oreRepository|indexedDb|[Hh]ydration|workspaceReplica|accountDatabase|accountStorage|offline/, ["batch-resilience", "card-lifecycle", "core-stabilization", "card-content", ...NAVIGATION_DECKS, "exam-planning", "auth-resilience", "zz-media-import"]],
+  [/cloud|Cloud|sync|Sync|[Cc]oreRepository|replica|Replica|[Hh]ydration|accountDatabase|accountStorage|offline/, ["batch-resilience", "card-lifecycle", "core-stabilization", "card-content", ...NAVIGATION_DECKS, "exam-planning", "auth-resilience", "zz-media-import"]],
+  [/replicaSqlite|sqlDatabase/, ["replica-crash"]],
   [/appNavigation|AppNavigation|menuModel|appRoute/, [...NAVIGATION_DECKS, "product-surfaces"]],
   [/NavigationGuard/, [...NAVIGATION_DECKS, "product-surfaces", "exam-planning", "batch-resilience"]],
   // Only the sign-up flow starts an account without a stored profile row.
-  [/profileIntegrity|[Cc]oreRepository/, ["auth-lifecycle"]],
+  [/profileIntegrity|[Cc]oreRepository|replicaRepository/, ["auth-lifecycle"]],
   [/Settings|settings|learningProfiles|LearningDefaults|SaveBar|uiPreferences|profileIntegrity|fieldTimings/, ["product-surfaces", "core-stabilization", "card-content"]],
   [/[Cc]reation|coreModel|cardCommands|cardBatchActions|clozeSyntax|cardEditor|NoteContentEditor|[Rr]ichText|[Tt]ag(?:Input|Directory)/, ["card-lifecycle", "card-content", "batch-resilience", "first-learning"]],
   [/Simulator|DatePicker/, ["core-stabilization", "card-content"]],

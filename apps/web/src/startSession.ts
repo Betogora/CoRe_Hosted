@@ -10,6 +10,18 @@ export const STORED_SESSION_KEY = /^sb-.+-auth-token$/;
 /** Parameters an e-mail link brings back to the app; auth-js reads them from the query or the fragment. */
 export const AUTH_REDIRECT_PARAMETER = /[?&#](?:code|type|error|error_code|error_description|access_token)=/;
 
+/** Whose data the device may open while the app loads; the app still checks the session. A sign-in link may bring another account. */
+export function storedAccountId({ search, hash }: Pick<Location, "search" | "hash">, storage: () => Storage): string | null {
+  if (AUTH_REDIRECT_PARAMETER.test(search + hash)) return null;
+  try {
+    const key = Object.keys(storage()).find((candidate) => STORED_SESSION_KEY.test(candidate));
+    const id: unknown = key && JSON.parse(storage().getItem(key) ?? "null")?.user?.id;
+    return typeof id === "string" ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Only a hint for what to load first: the app itself checks the session and sends a signed-out visitor to the login. */
 export function startsInApp({ search, hash }: Pick<Location, "search" | "hash">, storage: () => Storage): boolean {
   if (AUTH_REDIRECT_PARAMETER.test(search + hash)) return true;

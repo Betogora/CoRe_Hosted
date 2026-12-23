@@ -1,6 +1,7 @@
 import { host } from "#core/host.ts";
 import { SYNC_MUTATION_TYPES } from "./syncMutationPlanner.ts";
 import { readProfilePatch } from "./profileIntegrity.ts";
+import { LocalStorageError } from "./replica/sqlDatabase.ts";
 import type { SyncStatus } from "#core/coreTypes.ts";
 import {
   applyEntityWrites,
@@ -26,6 +27,7 @@ import {
 } from "./accountSession.ts";
 const DEFAULT_RETRY_BASE_DELAY_MS = 1_000;
 const DEFAULT_RETRY_MAX_DELAY_MS = 30_000;
+const UNSAVED_OFFLINE = "Offline, und dieses Gerät kann gerade nichts speichern, etwa weil der Speicher voll ist. Lass CoRe geöffnet, bis wieder eine Verbindung besteht, sonst gehen die letzten Änderungen verloren.";
 const RETRYABLE_HTTP_STATUSES = new Set([408, 429]);
 
 type ThrownValue = { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown; message?: unknown; cause?: unknown; conflict?: unknown } | null | undefined;
@@ -336,6 +338,7 @@ export function createSyncEngine({
   }
 
   function emitStatus(status: SyncStatus) {
+    if (status.status === "offline" && outbox.hasUnsaved()) status = { ...status, message: UNSAVED_OFFLINE };
     currentStatus = status;
     if (status?.status !== "offline") lastOnlineStatus = status;
     statusListener?.(status);
@@ -495,9 +498,7 @@ export function createSyncEngine({
       }
       if (force) clearRetryTimer();
 
-      activeFlush = (async () => {
-        await beforeFlush?.();
-        await outbox.flushPersistence?.();
+      const flush = async () => {
         const batch: QueuedMutation[] = outbox.listPending();
         emitStatus(createSyncSavingStatus());
         const result: SyncFlushResult = {
@@ -534,7 +535,6 @@ export function createSyncEngine({
                 const mutation = mutationId ? sliceById.get(mutationId) : undefined;
                 return mutation && Number.isSafeInteger(row?.revision) ? [{ ...mutation, revision: row!.revision as number }] : [];
               }));
-              outbox.markFlushed(acknowledgedMutationIds, result.flushedAt);
               outbox.remove(acknowledgedMutationIds);
               outbox.markFailed(failedMutationIds, new Error("Mutation konnte nicht synchronisiert werden."));
               for (const id of failedMutationIds) failedIds.add(id);
@@ -548,7 +548,7 @@ export function createSyncEngine({
               outbox.markFailed(slice.map((mutation) => mutation.id), error);
               throw error;
             }
-            if (start + SYNC_SLICE_SIZE < remaining.length) await outbox.flushPersistence?.();
+            if (start + SYNC_SLICE_SIZE < remaining.length) await outbox.flushPersistence();
           }
         } else if (remaining.length > 0) {
           batchFailure = new Error("Sync-Adapter unterstützt diese Mutation nicht.");
@@ -556,7 +556,7 @@ export function createSyncEngine({
         }
 
         if (batchFailure) throw batchFailure;
-        await outbox.flushPersistence?.();
+        await outbox.flushPersistence();
         // Listed alongside the pull; stored after it, because conflict markers resolve decks and notes to pulled cards.
         const listedConflicts = conflictsKnownEmpty && batch.length === 0
           ? Promise.resolve([])
@@ -572,6 +572,11 @@ export function createSyncEngine({
           : createSyncSavedStatus("Synchronisiert.", now));
         lastFlush = result;
         return result;
+      };
+      activeFlush = (async () => {
+        await beforeFlush?.();
+        await outbox.flushPersistence();
+        return outbox.exclusive(flush);
       })();
       try {
         return await activeFlush;
@@ -597,7 +602,7 @@ export function createSyncEngine({
             retryScheduled: retryTimer !== null,
           });
         }
-        emitStatus(createSyncErrorStatus());
+        emitStatus(createSyncErrorStatus(error instanceof LocalStorageError ? error.message : undefined));
         throw error;
       } finally {
         activeFlush = null;

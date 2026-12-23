@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { addCardVariant, createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { createCloudStateRows } from "./cloudRepository.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
+import { createTestDevice, openTestRepository } from "../../../tests/support/localReplica.ts";
 import type { AccountStatisticsSnapshot, CardCatalogEntry } from "#core/workspaceReplica.ts";
 import { createWorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import { answerVariant } from "#core/reviewService.ts";
-
-Object.assign(globalThis, { IDBKeyRange });
 
 const CREATED_AT = "2026-08-17T07:00:00.000Z";
 
@@ -126,7 +123,7 @@ test("Katalogseiten zeigen Previews und hydrieren nur den geöffneten Inhalt sam
   const deck = createCoreDeck({ id: "deck-hydration", ownerId: userId, name: "Hydration", source: "manual", cards: deckCards });
   const otherDeck = createCoreDeck({ id: "deck-other", ownerId: userId, name: "Andere", source: "manual", cards: [beta.cards[1]] });
   const state = workspace(userId, [deck, otherDeck], graphs.map((entry) => entry.note));
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: state, device: createTestDevice() });
   const catalogRows = (await repository.listCatalogPage(deck.id)).items.map((entry) => catalogRow(entry));
   await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
   const cloudRows = createCloudStateRows(state, userId);
@@ -202,11 +199,11 @@ test("partielle Kataloge holen eine Cloudseite direkt per Versatz und danach per
   const userId = randomUUID();
   const graphs = ["Alpha", "Mitte", "Zulu"].map((front, index) => graph("deck-keyset", String(index), front, CREATED_AT));
   const deck = createCoreDeck({ id: "deck-keyset", ownerId: userId, name: "Keyset", source: "manual", cards: graphs.map((entry) => entry.cards[0]) });
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deck], graphs.map((entry) => entry.note)), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [deck], graphs.map((entry) => entry.note)), device: createTestDevice() });
   const all = await repository.listCatalogPage(deck.id, { limit: 50 });
   const alpha = all.items.find((entry) => entry.id === "card-0")!;
   const zulu = all.items.find((entry) => entry.id === "card-2")!;
-  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 1 }]);
+  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], cursor: 1 }]);
 
   const calls: Array<[unknown, unknown]> = [];
   const service = createWorkspaceHydrationService({
@@ -241,10 +238,10 @@ test("eine Cloudseite zeigt Karten mit noch nicht synchronisierter lokaler Ände
   const userId = randomUUID();
   const graphs = ["Alpha", "Beta"].map((front, index) => graph("deck-pending", String(index), front, CREATED_AT));
   const deck = createCoreDeck({ id: "deck-pending", ownerId: userId, name: "Ausstehend", source: "manual", cards: graphs.map((entry) => entry.cards[0]) });
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deck], graphs.map((entry) => entry.note)), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [deck], graphs.map((entry) => entry.note)), device: createTestDevice() });
   const cloudRows = (await repository.listCatalogPage(deck.id, { limit: 50 })).items.map((entry) => catalogRow(entry));
-  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 1 }]);
-  repository.outbox.markFlushed(repository.outbox.listPending().map((mutation) => mutation.id));
+  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], cursor: 1 }]);
+  repository.outbox.remove(repository.outbox.listPending().map((mutation) => mutation.id));
   const [alpha, beta] = graphs;
   await repository.saveNoteGraphs([
     { previous: alpha, next: { note: alpha.note, cards: [{ ...alpha.cards[0], ankiFlag: 3, revision: alpha.cards[0].revision + 1 }] } },
@@ -270,7 +267,7 @@ test("eine Cloudseite zeigt Karten mit noch nicht synchronisierter lokaler Ände
     repository,
     mediaStore: null,
     client: { async rpc() {
-      repository.outbox.markFlushed(repository.outbox.listPending().map((mutation) => mutation.id));
+      repository.outbox.remove(repository.outbox.listPending().map((mutation) => mutation.id));
       return { data: { items: cloudRows, totalCount: 2, hasMore: false, nextCursor: null }, error: null };
     } },
   });
@@ -283,10 +280,10 @@ test("eine hier angelegte Karte steht auf der Cloudseite, in deren Bereich sie s
   const userId = randomUUID();
   const graphs = ["Alpha", "Gamma", "Zulu"].map((front, index) => graph("deck-pages", String(index), front, CREATED_AT));
   const deck = createCoreDeck({ id: "deck-pages", ownerId: userId, name: "Seiten", source: "manual", cards: graphs.map((entry) => entry.cards[0]) });
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deck], graphs.map((entry) => entry.note)), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [deck], graphs.map((entry) => entry.note)), device: createTestDevice() });
   const rows = (await repository.listCatalogPage(deck.id, { limit: 50 })).items.map((entry) => catalogRow(entry));
-  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 1 }]);
-  repository.outbox.markFlushed(repository.outbox.listPending().map((mutation) => mutation.id));
+  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], cursor: 1 }]);
+  repository.outbox.remove(repository.outbox.listPending().map((mutation) => mutation.id));
   // Zulu sits on the second cloud page and only changes its flag here; Beta is new and sorts between Alpha and Gamma.
   const zulu = graphs[2];
   await repository.saveNoteGraphs([{ previous: zulu, next: { note: zulu.note, cards: [{ ...zulu.cards[0], ankiFlag: 2, revision: zulu.cards[0].revision + 1 }] } }]);
@@ -307,9 +304,9 @@ test("ein abgebrochener Suchauftrag übernimmt keine Cloudseite und meldet keine
   const userId = randomUUID();
   const local = graph("deck-search", "local", "Zulu lokal", CREATED_AT);
   const deck = createCoreDeck({ id: "deck-search", ownerId: userId, name: "Suche", source: "manual", cards: local.cards });
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deck], [local.note]), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [deck], [local.note]), device: createTestDevice() });
   // Ein noch unvollständiger Katalog sucht in der Cloud.
-  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 0 }]);
+  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], cursor: 0 }]);
   const [localEntry] = (await repository.listCatalogPage(deck.id)).items;
   const remoteOnly = catalogRow({ ...localEntry, id: "card-remote", noteId: "note-remote", frontPreview: "Zulu entfernt", sortText: "zulu entfernt" });
   const controller = new AbortController();
@@ -344,7 +341,7 @@ test("ein nach Reload fortgesetzter Deck-Download zählt bereits geprüfte Karte
   const missingCard = missing.cards[0];
   const deck = createCoreDeck({ id: "deck-resume", ownerId: userId, name: "Fortsetzen", source: "manual", cards: [card, missingCard] });
   const state = workspace(userId, [deck], [resumed.note, missing.note]);
-  const repository = await createIndexedDbCoreRepository({ userId, indexedDb: new IDBFactory(), initialState: state });
+  const repository = await openTestRepository({ userId, device: createTestDevice(), initialState: state });
   await new Promise((resolve) => setTimeout(resolve, 2));
   await repository.touchCardBodies([card.id]);
   await repository.evictCachedCardBodies(1);
@@ -411,7 +408,7 @@ test("ein nach Reload fortgesetzter Deck-Download zählt bereits geprüfte Karte
 
 test("die Statistik nennt offline eine Auswahl ohne gespeicherten Kontostand", async () => {
   const userId = randomUUID();
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [], []), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [], []), device: createTestDevice() });
   const service = createWorkspaceHydrationService({ repository, mediaStore: null, client: { async rpc() { throw new Error("offline"); } } });
   await withNavigator({ onLine: false }, async () => {
     await assert.rejects(service.queryStatistics({ period: "30d", deckIds: "all", now: "2026-08-21T12:00:00.000Z", timeZone: "UTC" }), /keine vollständige Offline-Statistik/);
@@ -421,7 +418,7 @@ test("die Statistik nennt offline eine Auswahl ohne gespeicherten Kontostand", a
 
 test("ein zwischengespeicherter Statistikstand im alten Format gilt offline als fehlend", async () => {
   const userId = randomUUID();
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [], []), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [], []), device: createTestDevice() });
   const service = createWorkspaceHydrationService({ repository, mediaStore: null, client: { async rpc() { throw new Error("offline"); } } });
   const snapshot: AccountStatisticsSnapshot = {
     cards: { total: 1, new: 0, learning: 0, mature: 1, suspended: 0 },
@@ -445,7 +442,7 @@ test("ein zwischengespeicherter Statistikstand im alten Format gilt offline als 
 
 test("Reimport-Ziele werden nur online und nur für vorhandene GUIDs geladen", async () => {
   const userId = randomUUID();
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [], []), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [], []), device: createTestDevice() });
   const requested: string[][] = [];
   const service = createWorkspaceHydrationService({
     repository,
@@ -473,7 +470,7 @@ test("vorgeladene Nachbarkarten öffnen ohne weitere Anfrage und verfallen nach 
   const graphs = ["eins", "zwei"].map((key) => graph("deck-prefetch", key, key, "2026-08-17T09:00:00.000Z"));
   const deck = createCoreDeck({ id: "deck-prefetch", ownerId: userId, name: "Vorladen", source: "manual", cards: graphs.map((entry) => entry.cards[0]) });
   const state = workspace(userId, [deck], graphs.map((entry) => entry.note));
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: state, device: createTestDevice() });
   await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
   const cloudRows = createCloudStateRows(state, userId);
   let requests = 0;
@@ -512,7 +509,7 @@ test("ein lokal erstellter, noch nicht hochgeladener Inhalt öffnet sich aus der
   const userId = randomUUID();
   const local = graph("deck-local", "local", "Lokal", "2026-08-17T09:00:00.000Z");
   const deck = createCoreDeck({ id: "deck-local", ownerId: userId, name: "Lokal", source: "manual", cards: local.cards });
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deck], [local.note]), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [deck], [local.note]), device: createTestDevice() });
   const client = {
     async rpc(name: string) {
       if (name === "hydrate_account_cards") return { data: { cards: [], variants: [], notes: [] }, error: null };
@@ -535,11 +532,11 @@ test("eine noch nicht synchronisierte Variante übersteht das Nachladen des Inha
   const deck = createCoreDeck({ id: "deck-variant", ownerId: userId, name: "Varianten", source: "manual", cards: basic.cards });
   const state = workspace(userId, [deck], [basic.note]);
   const cloudRows = createCloudStateRows(state, userId);
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: state, device: createTestDevice() });
   await repository.updateCard("card-variant", (card) => addCardVariant(card, { id: "variant-lokal", front: "Lokale Umformulierung", back: "Antwort" }));
   // The card row reaches the cloud first; its answer row carries no variants and must not drop the pending one.
-  repository.outbox.markFlushed(repository.outbox.listPending().filter((mutation) => mutation.table !== "card_variants").map((mutation) => mutation.id));
-  await repository.applyCloudPage({ table: "cards", entities: [{ ...basic.cards[0], variants: [] }], reset: false });
+  repository.outbox.remove(repository.outbox.listPending().filter((mutation) => mutation.table !== "card_variants").map((mutation) => mutation.id));
+  await repository.applyCloudPage({ table: "cards", entities: [{ ...basic.cards[0], variants: [] }] });
   assert.deepEqual((await repository.loadCardBody("card-variant"))?.card.variants.map((variant) => variant.id), ["variant-lokal"]);
   const client = {
     async rpc(name: string, payload: any) {
@@ -563,9 +560,9 @@ test("Parallele Stapelsuchen gehen in einer Anfrage und blättern je Stapel mit 
   const second = graph("deck-search-b", "search-b", "Gesucht B", "2026-08-17T09:00:00.000Z");
   const deckA = createCoreDeck({ id: "deck-search-a", ownerId: userId, name: "A", source: "manual", cards: first.cards });
   const deckB = createCoreDeck({ id: "deck-search-b", ownerId: userId, name: "B", source: "manual", cards: second.cards });
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deckA, deckB], [first.note, second.note]), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [deckA, deckB], [first.note, second.note]), device: createTestDevice() });
   // Ein noch unvollständiger Katalog sucht in der Cloud.
-  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 0 }]);
+  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], cursor: 0 }]);
   const rowA = catalogRow((await repository.listCatalogPage(deckA.id)).items[0]);
   const rowB = catalogRow((await repository.listCatalogPage(deckB.id)).items[0]);
   const calls: Array<{ name: string; payload: any }> = [];
@@ -602,7 +599,7 @@ test("viele fehlende Kartenkörper laden in bis zu vier gleichzeitigen 50er-Anfr
   const graphs = Array.from({ length: 230 }, (_value, index) => graph("deck-many", `many-${index}`, `Frage ${index}`, "2026-08-17T09:00:00.000Z"));
   const deck = createCoreDeck({ id: "deck-many", ownerId: userId, name: "Viele", source: "manual", cards: graphs.map((entry) => entry.cards[0]) });
   const state = workspace(userId, [deck], graphs.map((entry) => entry.note));
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: state, device: createTestDevice() });
   await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
   const cloudRows = createCloudStateRows(state, userId);
   let inFlight = 0, maxInFlight = 0, requests = 0;
@@ -631,7 +628,7 @@ test("eine Änderung öffnet gespeicherte Karten ohne Zugriffsstempel und hydrie
   const graphs = Array.from({ length: 4 }, (_value, index) => graph("deck-change", `change-${index}`, `Frage ${index}`, "2026-08-17T09:00:00.000Z"));
   const deck = createCoreDeck({ id: "deck-change", ownerId: userId, name: "Änderung", source: "manual", cards: graphs.map((entry) => entry.cards[0]) });
   const state = workspace(userId, [deck], graphs.map((entry) => entry.note));
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: state, device: createTestDevice() });
   await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
   const cloudRows = createCloudStateRows(state, userId);
   const requested: string[][] = [];
@@ -660,7 +657,7 @@ test("summary material loads beyond the first catalog page and deduplicates note
   const cards = graphs.flatMap(entry => entry.cards);
   const deck = createCoreDeck({ id: "deck-summary", ownerId: userId, name: "Zusammenfassung", source: "manual", cards });
   const state = workspace(userId, [deck], graphs.map(entry => entry.note));
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: state, device: createTestDevice() });
   const cloudRows = createCloudStateRows(state, userId);
   await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
   const service = createWorkspaceHydrationService({ repository, mediaStore: null, client: {
@@ -687,7 +684,7 @@ test("Prüfungsplanung übernimmt noch nicht synchronisierte Antworten statt des
   const userId = randomUUID();
   const learned = graph("deck-exam", "learned", "Frage", CREATED_AT);
   const deck = createCoreDeck({ id: "deck-exam", ownerId: userId, name: "Prüfung", source: "manual", cards: learned.cards });
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deck], [learned.note]), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [deck], [learned.note]), device: createTestDevice() });
   repository.recordReview(answerVariant(deck, "card-learned", null, "good", { now: "2026-08-20T08:00:00.000Z" }));
   const serverRow = { card_id: "card-learned", deck_id: "deck-exam", note_id: "note-learned", status: "active", state: "new", due_at: CREATED_AT, stability: 0, difficulty: 0, reps: 0, lapses: 0,
     interval_days: 0, learning_step_index: 0, last_reviewed_at: null, last_rating: null, study_revision: 0, active_variant_count: 0, created_at: CREATED_AT, stability_fast: 0 };
@@ -705,12 +702,12 @@ test("ein vollständiger Katalog sucht lokal im replizierten Volltext, ohne Clou
   const userId = randomUUID();
   const local = graph("deck-full", "full", "Kurz", CREATED_AT);
   const deck = createCoreDeck({ id: "deck-full", ownerId: userId, name: "Voll", source: "manual", cards: local.cards });
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, [deck], [local.note]), indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, [deck], [local.note]), device: createTestDevice() });
   const searchText = "kurz mit innervation durch den nervus accessorius";
   await repository.applyCloudCatalogPages([{ table: "notes", entities: [{
     noteId: local.note.id, revision: local.note.revision + 1, contentRevision: local.note.contentRevision, preview: "Kurz", tagKeys: [], contentKind: "reveal",
     marked: false, noteTypeId: null, editedAt: CREATED_AT, searchText, searchFields: [], deletedAt: null,
-  }], reset: false, cursor: 2 }]);
+  }], cursor: 2 }]);
   await repository.completeCatalogReconciliation(2);
   const service = createWorkspaceHydrationService({
     repository,
@@ -731,7 +728,7 @@ test("mit vollständigem Katalog startet das Lernen ohne Katalogabruf und hydrie
   const graphs = ["alpha", "beta"].map((name, index) => graph("deck-complete", name, name, `2026-08-17T0${8 + index}:00:00.000Z`));
   const deck = createCoreDeck({ id: "deck-complete", ownerId: userId, name: "Vollständig", source: "manual", cards: graphs.map((entry) => entry.cards[0]) });
   const state = workspace(userId, [deck], graphs.map((entry) => entry.note));
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: state, indexedDb: new IDBFactory() });
+  const repository = await openTestRepository({ userId, initialState: state, device: createTestDevice() });
   await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
   const cloudRows = createCloudStateRows(state, userId);
   const calls: string[] = [];
@@ -755,7 +752,7 @@ test("mit vollständigem Katalog startet das Lernen ohne Katalogabruf und hydrie
 test("der Lernstart holt die ersten Katalogseiten eines Teilbaums vier gleichzeitig statt nacheinander", async () => {
   const userId = randomUUID();
   const decks = Array.from({ length: 6 }, (_value, index) => createCoreDeck({ id: `deck-${index}`, name: `Stapel ${index}`, parentDeckId: index ? "deck-0" : null }));
-  const repository = await createIndexedDbCoreRepository({ userId, initialState: workspace(userId, decks, []), indexedDb: new IDBFactory() as unknown as IDBFactory });
+  const repository = await openTestRepository({ userId, initialState: workspace(userId, decks, []), device: createTestDevice() });
   let inFlight = 0, maxInFlight = 0, requests = 0;
   const client = {
     async rpc(name: string) {

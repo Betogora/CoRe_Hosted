@@ -5,7 +5,7 @@ Produktverhalten: [Specs](specs.md). Ist-Stand: [Status](status.md). Betrieb: [O
 
 ## Systembild
 
-CoRe ist eine Vite-SPA in TypeScript mit React-API auf `preact/compat`. Eine Änderung an Karten oder Notizen wird zuerst in einer accountgebundenen IndexedDB-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und vier authentifizierte KI-Routen.
+CoRe ist eine Vite-SPA in TypeScript mit React-API auf `preact/compat`. Eine Änderung an Karten oder Notizen wird zuerst in einer accountgebundenen SQLite-Replica gespeichert und danach mit Supabase (Auth, Postgres mit RLS, privater Storage) synchronisiert. Vercel liefert die SPA und vier authentifizierte KI-Routen.
 
 ```schaubild
 Titel: Schichten; Abhängigkeiten zeigen nur nach unten
@@ -31,7 +31,7 @@ Darstellung | Renderer, Sanitizer, Rahmen
 Import | APKG lesen und übersetzen
 Pfeil: speichern in
 Gruppe: Lokales Repository und Sync
-[erfolg] Web-Replica | IndexedDB mit Outbox
+[erfolg] Web-Replica | SQLite im Worker mit Outbox
 Hydrierung | Kartenseiten, Suche, Offline
 Sync | Outbox senden, Deltas holen
 Medien | Cache und Upload-Queue
@@ -45,7 +45,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 | Ordner | Inhalt | Importpfad |
 | --- | --- | --- |
-| `apps/web/` | Web-App: Bildschirme, Browserdienste, IndexedDB, Vite-Konfiguration | `#web/…`, nur in Tests und Skripten |
+| `apps/web/` | Web-App: Bildschirme, Browserdienste, SQLite-Worker, Vite-Konfiguration | `#web/…`, nur in Tests und Skripten |
 | `packages/core/` | Lernregeln, Kartenmodell, Renderer, Importformate, KI-Verträge | `#core/…` |
 | `packages/data/` | Kontodaten: Store, Befehle, Sync, Cloud; Vertrag der lokalen Ablage | `#data/…` |
 | `api/`, `server/` | Vercel Functions und ihre gemeinsame Hülle | relativ |
@@ -61,7 +61,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - `screens/` und `ui/` laden Persistenz-, Sync- und Cloud-Module höchstens als Typ.
 - APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über `apkgImport.ts`; `coreModel/` nur über `coreModel.ts`.
 - `ui/` importiert nichts aus `screens/`.
-- `erratum/` (Feedback) nur über `appFeatureLoading.tsx`; im Startpaket allein `erratumShortcut.ts`, Köpfe über `ui/feedbackEntry.ts`. Kerntypen, Repository, Sync und IndexedDB kennen es nicht.
+- `erratum/` (Feedback) nur über `appFeatureLoading.tsx`; im Startpaket allein `erratumShortcut.ts`, Köpfe über `ui/feedbackEntry.ts`. Kerntypen, Repository, Sync und Replica kennen es nicht.
 - `.ts`-Module direkt unter `apps/web/src/` außer `use*.ts` und `appScreenProps.ts` sowie alle Pakete kennen weder React noch `screens/` oder `ui/`.
 - `packages/core` importiert weder `packages/data` noch die App, `packages/data` nicht die App. Der Server lädt Werte nur aus `packages/core`. Nur Tests greifen weiter. `packages/tsconfig.json` prüft die Pakete ohne DOM-Typen; `localStorage` und `navigator` kennt es über die Node-Typen trotzdem.
 - Jede Datei, die eine Vercel Function ausführt, importiert relativ mit der Endung `.js`, auch in `packages/core` ([ADR-059](decisions.md#adr-059--monorepo-mit-node-importpfaden-statt-workspaces)).
@@ -125,23 +125,25 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 | Name | Ort | Inhalt |
 | --- | --- | --- |
-| `core.workspace.entities.v5.<userId>` | IndexedDB v8 | Stapel, Summaries, Katalog, Inhaltswerte (`noteIndex`), Inhalte, Kartenkörper, Varianten, Reviewereignisse, `noteTypeSources`, `noteSources`, Outbox, Konflikte; ein Upgrade behält nur die Outbox samt ihren Zeilen |
+| `core-v<Version>-<userId>.db` | SQLite auf OPFS, ohne OPFS in IndexedDB (`core.sqlite`) | Stapel, Zähler, Katalog, Inhalte, Kartenkörper, Varianten, Reviewereignisse, Notiztyp- und Notizquellen, Outbox, Konflikte, Sync-Stand |
 | `core-media-store.v3` | IndexedDB | Mediendateien und persistente SHA-1-Upload-Queue |
 | `core.learningSummaries.v2.<userId>`, `core.learningMindMaps.v2.<userId>` | IndexedDB | Zwischenspeicher und Warteschlange der Lerndokumente |
 | `core.accountState.v2`, `core.syncDevice.v2` | `accountStorage` | Accountzustand und Gerät; darin `core.fieldTimings.v1` |
 | `core.pomodoroTimer.v1`, `core.dashboard.*` | Accountnamespace | Fokustimer, Widgetlayout und eigene To-dos |
 | `core.theme.v1` | Browser | Theme-Präferenz |
+| `core.replica.account` | Browser | Konto, dessen Datenbank der nächste Start vorab öffnet |
 | `core.manualDraft.v1.<userId>` | `sessionStorage` | manueller Entwurf ohne Bilder |
 
 ### Sync
 
+- Endet der Datenbank-Worker, startet der nächste Aufruf ihn neu; bis dahin und bei vollem Gerät hält der Hauptthread gezeigte Änderungen in ihrer Reihenfolge, sendet sie und speichert sie nach.
 - Lokale Mutation und Outbox teilen eine Transaktion; eine `entity-mutation` verweist nur auf ihre Zeile in der Replik (ADR-057). Scheitert der Sync, bleibt die lokale Änderung.
 - Ein Sync-Zyklus sendet die Outbox (`entity-mutation`, `deck-command`, `profile-patch`, `review-atomic`, `review-undo`), lädt Deltas seit den `sync_change_id`-Cursorn und ein neueres Profil, aktualisiert zuletzt Konflikte und Status. Gleichzeitige Anfragen teilen einen Lauf.
 - Die Outbox hält je Entität höchstens eine Mutation (Basisrevision der ersten), eine Massenaktion in einem Eintrag. Ein Insert, dessen Zeile dieses Gerät schon schrieb, wird Update. Löschungen laufen zuletzt in umgekehrter Fremdschlüsselreihenfolge.
 - `review-undo` wartet auf seine angekommene `review-atomic`-Mutation. Ausstehende Bewertungen und Rücknahmen schützen Karte und Ereignis vor dem Überschreiben durch Abrufe.
 - Geräte-, Zeit-, Zähler-, Eigentümer- und Schedulerprojektionen erzeugen allein keinen Inhaltskonflikt. Kartenwrites erhalten den Cloud-Lernstand. Konfliktmetadaten bleiben lokal; betroffene Karten (bei Inhaltskonflikt alle Geschwister) fehlen im Review, nicht in der Verwaltung.
 - Profilpatches tragen nur geänderte Schlüssel; wartende liegen über jedem Cloud-Profil.
-- Start (ADR-038): Die gespeicherte Sitzung startet sofort, `getUser()` bestätigt parallel; eine Ablehnung verwirft den Lauf.
+- Start (ADR-038): Die gespeicherte Sitzung startet sofort, `getUser()` bestätigt parallel; eine Ablehnung verwirft den Lauf. Ein bekanntes Gerät öffnet seine Datenbank schon, während die App lädt; ein neues zeigt die Kontodaten aus dem Speicher und lädt SQLite danach.
 
 ### Hydrierung und Offline
 
@@ -179,7 +181,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 ### Katalog und Suche
 
-- Der Katalog führt je Karte alle Such- und Sortierwerte (Lernstand, Flagge, Lernbremse, Tags, Inhaltsform, Bewertungsverlauf); die Cloud verbindet dafür `cards` und `notes` (ADR-055), lokal `indexedDbCatalogSync.ts` die Deltazeilen über `noteIndex`; lokale Schreibungen führen sie fort.
+- Der Katalog führt je Karte alle Such- und Sortierwerte (Lernstand, Flagge, Lernbremse, Tags, Inhaltsform, Bewertungsverlauf); die Cloud verbindet dafür `cards` und `notes` (ADR-055), lokal `replicaCatalog.ts` die Deltazeilen mit den gespeicherten Inhaltswerten; lokale Schreibungen führen sie fort.
 - `parseCardSearchQuery` liefert Klauseln, die alle zutreffen müssen. Relative Begriffe löst ein `CardSearchContext` vorher zu festen Grenzen und IDs auf. Dieselbe Liste wertet lokal `matchesCardSearch` und in der Cloud `p_terms` aus; ein fehlender Wert trifft nie, seine Verneinung immer.
 - Ist der Katalog vollständig, beantwortet `catalogSearchIndex.ts` jede Seite lokal; sonst fragt die Cloud (ADR-048). `notes.search_fields` nennt je Feld seine Stelle im Suchtext (`{n,s,l}`, Zeichen), sonst den Text (`{n,t}`).
 - Delta-Seiten werden je in einer Transaktion geschrieben, der Cursor rückt erst danach vor. Cloudseiten zeigen lokal ausstehende Karten mit ihrer lokalen Zeile; ein Inhalt mit ausstehender Änderung behält seinen eigenen Text.
@@ -211,7 +213,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 ### Ablauf
 
 - Der Worker liest die Datei mit `readAnkiPackage` (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.
-- Beim Commit schreibt er Chunks in Fremdschlüsselreihenfolge selbst in IndexedDB, je Chunk mit Suchtext (ohne DOM) und Outbox in einer Transaktion; der Main Thread führt per versioniertem Protokoll Schreibwarteschlange, Outbox und SHA-1-geprüfte Medien.
+- Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.
 - Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. `interruptedImport` (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
 
 ### Reimport

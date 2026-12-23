@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { prepareTextReplace, runCardBatch, type CardBatchDependencies } from "./cardBatchActions.ts";
 import { addCardVariant, createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
-
-Object.assign(globalThis, { IDBKeyRange });
+import { openTestRepository } from "../../../tests/support/localReplica.ts";
 
 const CREATED_AT = "2026-11-01T00:00:00.000Z";
 const NOW = "2026-11-09T10:00:00.000Z";
@@ -31,7 +28,7 @@ async function setup(count: number) {
     notes: graphs.map((graph) => graph.note),
     updatedAt: CREATED_AT,
   };
-  const repository = await createIndexedDbCoreRepository({ userId: randomUUID(), initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const repository = await openTestRepository({ userId: randomUUID(), initialState });
   const dependencies: CardBatchDependencies = {
     repository,
     openCards: (ids) => repository.loadCardBodies(ids),

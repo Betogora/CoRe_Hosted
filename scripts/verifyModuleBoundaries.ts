@@ -24,8 +24,8 @@ const IMPORT_RULES: readonly ImportRule[] = [
     id: "1 Persistenz nicht in UI",
     appliesTo: (file) => inUiLayer(file) && !isTest(file),
     forbids: (target) =>
-      /^packages\/data\/src\/(?:cloudRepository|cloudRepositoryValidation|cloudQueries|cloudRows|cloudConflicts|cloudRevisionedWrites|cloudImportVerification|cloudMediaStore|syncEngine)\.ts$/.test(target)
-      || /^apps\/web\/src\/(?:supabaseClient|indexedDb[^/]*)\.ts$/.test(target)
+      /^packages\/data\/src\/(?:replica\/[^/]*|cloudRepository|cloudRepositoryValidation|cloudQueries|cloudRows|cloudConflicts|cloudRevisionedWrites|cloudImportVerification|cloudMediaStore|syncEngine)\.ts$/.test(target)
+      || /^apps\/web\/src\/(?:supabaseClient|replica[^/]*)\.ts$/.test(target)
       || target.startsWith("@supabase/"),
     typeImportsAllowed: true,
     remedy: "Daten und Befehle über App.tsx oder einen use*-Hook hereinreichen; erlaubt ist nur `import type`",
@@ -100,11 +100,10 @@ const MODULE_LIMITS: readonly ModuleLimit[] = [
   { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 415 },
   { file: "apps/web/src/appScreenProps.ts", measure: "Zeilen", max: 121 },
   { file: "apps/web/src/screens/DecksScreen.tsx", measure: "Zeilen", max: 706 },
-  { file: "packages/data/src/cloudRepository.ts", measure: "Zeilen", max: 392 },
+  { file: "packages/data/src/cloudRepository.ts", measure: "Zeilen", max: 391 },
   { file: "packages/data/src/cloudRepository.ts", measure: "any-Typen", max: 0 },
   { file: "packages/data/src/cloudRevisionedWrites.ts", measure: "any-Typen", max: 2 },
   { file: "packages/data/src/syncEngine.ts", measure: "any-Typen", max: 3 },
-  { file: "apps/web/src/indexedDbCoreRepository.ts", measure: "Zeilen", max: 758 },
   { file: "packages/core/src/apkgImportInternal.ts", measure: "any-Typen", max: 3 },
   { file: "packages/data/src/cloudAuth.ts", measure: "any-Typen", max: 3 },
   { file: "apps/web/src/documentModel.ts", measure: "any-Typen", max: 0 },

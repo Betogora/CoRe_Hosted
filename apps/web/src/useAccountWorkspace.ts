@@ -8,7 +8,7 @@ import { formatCloudAuthError, signOutCloudAccount } from "#data/cloudAuth.ts";
 import type { Profile, SyncStatus } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { bindFieldTimingsAccount } from "./fieldTimings.ts";
-import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import { openReplicaRepository } from "./replicaConnection.ts";
 import type { WorkspaceRepository } from "#data/workspaceRepository.ts";
 import type { AuthNotice } from "./startSession.ts";
 import { getSupabaseBrowserClient } from "./supabaseClient.ts";
@@ -33,6 +33,7 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
   const bootRunRef = React.useRef(0);
   const retryCloudBootstrapRef = React.useRef<(() => void) | null>(null);
   const stopCloudBootstrapRetryRef = React.useRef<(() => void) | null>(null);
+  const repositoryRef = React.useRef<WorkspaceRepository | null>(null);
   const syncEngineRef = React.useRef<AccountSyncEngine | null>(null);
   const [authPhase, setAuthPhase] = React.useState<AuthPhase>("checking-session");
   const [cloudUser, setCloudUser] = React.useState<User | null>(null);
@@ -54,11 +55,13 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
     setBaselineLoadFailed(false);
     stopCloudBootstrapRetry();
 
-    const started = await bootAuthenticatedWorkspace(supabase, user, createIndexedDbCoreRepository);
+    const started = await bootAuthenticatedWorkspace(supabase, user, openReplicaRepository);
     if (bootRunRef.current !== runId) {
       started.stopCloudBootstrapRetry();
+      started.repository.close();
       return;
     }
+    repositoryRef.current = started.repository;
     retryCloudBootstrapRef.current = started.retryCloudBootstrap;
     stopCloudBootstrapRetryRef.current = started.stopCloudBootstrapRetry;
 
@@ -128,6 +131,9 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
       stopCloudBootstrapRetry();
       bindFieldTimingsAccount(null);
       stop();
+      const repository = repositoryRef.current;
+      repositoryRef.current = null;
+      void repository?.flush().finally(() => repository.close());
     };
   }, [supabase]);
 

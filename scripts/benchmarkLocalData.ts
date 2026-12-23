@@ -14,13 +14,14 @@ const output = argument("json");
 const bundle = await build({
   configFile: false,
   logLevel: "error",
+  worker: { format: "es" },
   build: { write: false, minify: true, target: "es2022", rollupOptions: { input: path.join(import.meta.dirname, "benchmarkLocalDataBrowser.ts") } },
 }) as Rollup.RollupOutput;
 const files = new Map(bundle.output.map((file) => [`/${file.fileName}`, file.type === "chunk" ? file.code : file.source]));
 const entry = bundle.output.find((file) => file.type === "chunk" && file.isEntry)!.fileName;
 
-// Fake IndexedDB in Node does not show what Chromium's LevelDB backend costs, so this runs in the real browser. An
-// incognito context keeps IndexedDB in memory; only a profile on disk writes it as the app does.
+// SQLite in Node does not show what the browser's file access costs, so this runs in the real browser. An incognito
+// context keeps the file in memory; only a profile on disk writes it as the app does.
 const profile = mkdtempSync(path.join(os.tmpdir(), "core-local-data-"));
 const browser = await chromium.launchPersistentContext(profile);
 try {
@@ -29,7 +30,7 @@ try {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === "/") return route.fulfill({ contentType: "text/html", body: `<!doctype html><script type="module" src="/${entry}"></script>` });
     const body = files.get(pathname);
-    return body === undefined ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "text/javascript", body: Buffer.from(body) });
+    return body === undefined ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: pathname.endsWith(".wasm") ? "application/wasm" : "text/javascript", body: Buffer.from(body) });
   });
   await page.goto(`${ORIGIN}/`);
   await page.waitForFunction(() => "runLocalDataBenchmark" in globalThis);

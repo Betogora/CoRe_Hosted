@@ -24,7 +24,6 @@ export function manualChunkForModule(moduleId = "") {
   if (id.includes("/node_modules/@supabase/")) return "supabase-vendor";
   if (id.includes("/node_modules/ts-fsrs/")) return "scheduler-vendor";
   if (id.includes("/node_modules/xss/")) return "html-safety-vendor";
-  if (/\/src\/indexedDb(?:CoreRepository|Outbox|CatalogSearch|CatalogSync|StudyOverview|CardBodies)\.ts$/.test(id)) return "local-persistence";
   if (/\/packages\/data\/src\/cloud(?:Repository|Queries|Rows|Conflicts|RevisionedWrites|ImportVerification)\.ts$/.test(id)) return "cloud-repository";
   return undefined;
 }
@@ -231,6 +230,8 @@ function localAiRoutes(): Plugin {
 
 export default defineConfig({
   envDir: fileURLToPath(REPOSITORY),
+  // Ready-made modules; the dev server would otherwise bundle them while the first worker waits, then reload.
+  optimizeDeps: { exclude: ["@journeyapps/wa-sqlite"] },
   cacheDir: process.env.CORE_VITE_CACHE_DIR ? resolve(process.env.CORE_VITE_CACHE_DIR) : undefined,
   build: {
     outDir: fileURLToPath(new URL("dist", REPOSITORY)),

@@ -64,6 +64,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
+      name: "replica-crash-chromium",
+      testMatch: /replica-crash\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
       name: "auth-resilience-chromium",
       testMatch: /auth-resilience\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },

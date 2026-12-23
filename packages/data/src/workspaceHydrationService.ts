@@ -176,7 +176,7 @@ export function createWorkspaceHydrationService({
         const { searchAccountCardCatalog } = await import("./cloudRepository.ts");
         const pages = await searchAccountCardCatalog(client, { deckIds: [...batch.deckIds], query, searchContext: request.searchContext, sort: request.sort, limit });
         const entities = [...pages.values()].flatMap((page) => page.items);
-        if (entities.length) await repository.applyCloudCatalogPages([{ table: "card_catalog", entities, reset: false, cursor: repository.getReplicaStatus().catalogCursor }]);
+        if (entities.length) await repository.applyCloudCatalogPages([{ table: "card_catalog", entities, cursor: repository.getReplicaStatus().catalogCursor }]);
         return pages;
       });
       pendingSearch = batch;
@@ -224,7 +224,6 @@ export function createWorkspaceHydrationService({
     await repository.applyCloudCatalogPages([{
       table: "card_catalog",
       entities: cloudPage.items,
-      reset: false,
       cursor: repository.getReplicaStatus().catalogCursor,
     }], { keepComplete: true });
     if (cloudPage.hasMore && cloudPage.nextCursor) cursors.set(requestedPage + 1, cloudPage.nextCursor);

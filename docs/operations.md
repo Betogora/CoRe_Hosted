@@ -155,9 +155,9 @@ fehlerhaften Build geladen haben, starten ihn noch einmal aus dem
 Service-Worker-Cache und erst danach den wiederhergestellten. Nach zweimaligem
 Laden Login, Cloud-Laden und Abmeldung prüfen und Grund, Zeit, fehlerhaftes
 und wiederhergestelltes Deployment protokollieren. Hat der fehlerhafte Build die
-Version der lokalen Datenbank angehoben (`DATABASE_VERSION` in
-`apps/web/src/indexedDbStore.ts`), öffnet ein älterer Build sie nicht mehr; dann hilft
-nur ein Vorwärts-Fix.
+Version der lokalen Datenbank angehoben (`FILE_VERSION` in
+`apps/web/src/replicaStart.ts`), legt ein älterer Build wieder seine eigene Datei an
+und lädt das Konto neu; ungesendete Änderungen der neueren Datei bleiben dort liegen.
 
 ## 5. Auth-Abnahme
 

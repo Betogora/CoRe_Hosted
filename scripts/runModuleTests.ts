@@ -28,7 +28,7 @@ const INTEGRATION_TESTS = new Set([
   "apps/web/src/apkgImportWorker.test.ts",
   "packages/data/src/cloudRepository.test.ts",
   "packages/core/src/coreWorkspace.test.ts",
-  "apps/web/src/indexedDbCoreRepository.test.ts",
+  "packages/data/src/replica/replicaRepository.test.ts",
   "apps/web/src/mediaStore.test.ts",
   "packages/data/src/syncEngine.test.ts",
   "packages/data/src/workspaceHydrationService.test.ts",

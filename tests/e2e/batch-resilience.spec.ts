@@ -445,3 +445,20 @@ test("[Vertrag: Importabschluss vor dem Sync] @beta-core Karten sind nach der lo
   await expect(page.getByRole("button", { name: "Zum Stapel" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Jetzt lernen" })).toBeVisible();
 });
+
+test("[Vertrag: Ausfall des Kartenspeichers] eine Bewertung während des Ausfalls wird gespeichert, sobald er neu gestartet ist", async ({ page }) => {
+  await page.goto(`/lernen?deck=${encodeURIComponent(DECK_IDS.target)}`);
+  await page.getByTestId(`learn-deck-row-${DECK_IDS.target}`).getByRole("button", { name: /lernen$/ }).click();
+  await page.getByRole("button", { name: "Antwort anzeigen" }).click();
+  const worker = page.workers().find((candidate) => candidate.url().includes("replicaWorker"))!;
+  const ended = worker.waitForEvent("close");
+  await worker.evaluate(() => { setTimeout(() => { throw new Error("Absturz im Test"); }); });
+  await ended;
+  await page.getByRole("button", { name: /Bewertung Leicht/ }).click();
+  await expect(page.getByRole("heading", { name: "Sitzung abgeschlossen" })).toBeVisible();
+
+  const storedReps = async () => (await readActiveAccountState(page)).decks.find((deck: { id: string }) => deck.id === DECK_IDS.target)?.cards[0]?.study.reps;
+  await expect.poll(storedReps, { timeout: 20_000 }).toBe(1);
+  await page.reload();
+  await expect.poll(storedReps).toBe(1);
+});

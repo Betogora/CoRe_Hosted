@@ -1,6 +1,5 @@
 import * as v from "valibot";
 import { deleteLearningDocument, listLearningDocuments, writeLearningDocument } from "#data/cloudLearningDocuments.ts";
-import { rewriteIdsAsUuids } from "./indexedDbStore.ts";
 import type { LearningContentAccount } from "./learningSummaries.ts";
 import { readQuiz, type Quiz, type QuizAttempt } from "./quiz.ts";
 
@@ -14,8 +13,8 @@ async function withQuizStore<T>(userId: string, mode: IDBTransactionMode, run: (
   if (typeof indexedDB === "undefined") throw new Error("Der lokale Speicher für Quizze ist nicht verfügbar.");
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(`core.learningQuizzes.v1.${encodeURIComponent(userId)}`, 2);
-    request.onupgradeneeded = (event) => {
-      if (event.oldVersion) return rewriteIdsAsUuids(request.transaction!.objectStore("quizzes"));
+    request.onupgradeneeded = () => {
+      for (const name of request.result.objectStoreNames) request.result.deleteObjectStore(name);
       request.result.createObjectStore("quizzes", { keyPath: "id" }).createIndex("deckId", "deckId");
     };
     request.onsuccess = () => resolve(request.result);

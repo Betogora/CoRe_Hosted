@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { stableId } from "#core/ids.ts";
@@ -8,7 +12,7 @@ import { loadE2EEnvironment } from "./e2eEnvironment.ts";
 import { seedAccountState } from "../../support/seedAccountState.ts";
 
 const CORE_STORAGE_PREFIX = "core.";
-const ACCOUNT_DATABASE_PREFIX = "core.workspace.entities.v5.";
+const ACCOUNT_FILE = /^core-v\d+-(.+)\.db$/;
 const SYNC_DEVICE_STORAGE_KEY = "core.syncDevice.v2";
 
 function isSupabaseAuthStorageKey(key: string) {
@@ -95,28 +99,13 @@ export async function resetToFreshLocalState(page: Page, options: { path?: strin
     throw new Error("Der App-State-Reset hat die stabile Geräte-ID verändert.");
   }
 
-  await page.evaluate(async (databasePrefix: string) => {
-    const databases = await indexedDB.databases();
-    const names = databases.map(({ name }) => name).filter((name): name is string => Boolean(name?.startsWith(databasePrefix)));
-    for (const name of names) {
-      const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(name);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error ?? new Error("E2E-Accountdatenbank konnte nicht geöffnet werden."));
-      });
-      const stores = [...database.objectStoreNames];
-      if (stores.length) {
-        const transaction = database.transaction(stores, "readwrite");
-        for (const store of stores) transaction.objectStore(store).clear();
-        await new Promise<void>((resolve, reject) => {
-          transaction.oncomplete = () => resolve();
-          transaction.onerror = () => reject(transaction.error ?? new Error("E2E-Accountdatenbank konnte nicht geleert werden."));
-          transaction.onabort = () => reject(transaction.error ?? new Error("E2E-Accountdatenbank-Reset wurde abgebrochen."));
-        });
-      }
-      database.close();
-    }
-  }, ACCOUNT_DATABASE_PREFIX);
+  // The worker of the page just left may still hold the files for a moment.
+  await test.expect.poll(() => page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const files: string[] = [];
+    for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) files.push(name);
+    return (await Promise.allSettled(files.filter((name) => name.startsWith("core-")).map((name) => root.removeEntry(name)))).filter(({ status }) => status === "rejected").length;
+  }), "alte Accountdatenbanken sind gelöscht").toBe(0);
 
   const authKeyAfter = await page.evaluate(() =>
     Object.keys(localStorage).find((key) => key.startsWith("sb-") && key.endsWith("-auth-token")) ?? null,
@@ -168,76 +157,81 @@ export async function readSyncDeviceId(page: Page) {
   return syncDeviceId;
 }
 
-export async function readActiveAccountState(page: Page) {
-  return page.evaluate(async (databasePrefix: string) => {
-    const databases = await indexedDB.databases();
-    const names = databases.map(({ name }) => name).filter((name): name is string => Boolean(name?.startsWith(databasePrefix)));
-    if (names.length !== 1) throw new Error(`Erwartete genau eine accountgebundene CoRe-Datenbank, gefunden: ${names.length}.`);
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(names[0]);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error("E2E-Accountdatenbank konnte nicht geöffnet werden."));
-    });
-    const readAll = <T,>(store: string) => new Promise<T[]>((resolve, reject) => {
-      const request = database.transaction(store, "readonly").objectStore(store).getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error(`E2E-Store ${store} konnte nicht gelesen werden.`));
-    });
-    try {
-      const [metaRows, deckRows, noteRows, catalogRows, cardRows, variantRows, reviewEvents, noteTypeSources, noteSources, syncRows] = await Promise.all([
-        readAll<any>("meta"),
-        readAll<any>("decks"),
-        readAll<any>("notes"),
-        readAll<any>("cardCatalog"),
-        readAll<any>("cards"),
-        readAll<any>("variants"),
-        readAll<any>("reviewEvents"),
-        readAll<any>("noteTypeSources"),
-        readAll<any>("noteSources"),
-        readAll<any>("syncMetadata"),
-      ]);
-      const meta = new Map(metaRows.map((row) => [row.key, row.value]));
-      const sync = new Map(syncRows.map((row) => [row.key, row.value]));
-      const notesById = new Map(noteRows.map((note) => [note.id, note]));
-      const variantsByCard = new Map<string, any[]>();
-      for (const { deckId: _deckId, activeForSummary: _active, ...variant } of variantRows) {
-        variantsByCard.set(variant.cardId, [...(variantsByCard.get(variant.cardId) ?? []), variant]);
+/**
+ * Reads the database file as it stands on the device, without going through the app. It takes the file's lock like
+ * another tab, so no transaction is under way, and reads until writes the app has just started have arrived.
+ */
+async function readAccountFile(page: Page) {
+  const { names, bytes } = await page.evaluate(async (pattern) => {
+    const root = await navigator.storage.getDirectory();
+    const names: string[] = [];
+    for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) if (new RegExp(pattern).test(name)) names.push(name);
+    if (names.length !== 1) return { names, bytes: "" };
+    const file = await root.getFileHandle(names[0]);
+    const lockName = `ahp:/${names[0]}`;
+    const read = async () => {
+      const channel = new BroadcastChannel(lockName);
+      const asking = setInterval(() => channel.postMessage(null), 20);
+      try {
+        return await navigator.locks.request(lockName, async () => new Uint8Array(await (await file.getFile()).arrayBuffer()));
+      } finally {
+        clearInterval(asking);
+        channel.close();
       }
-      const cardsByDeck = new Map<string, any[]>();
-      for (const catalog of catalogRows) {
-        const placeholder = {
-          id: catalog.id,
-          deckId: catalog.deckId,
-          noteId: catalog.noteId,
-          frontPreview: catalog.frontPreview,
-          variants: [],
-          status: catalog.reviewable === 1 ? "active" : "suspended",
-          note: notesById.get(catalog.noteId) ?? null,
-          catalogOnly: true,
-        };
-        cardsByDeck.set(catalog.deckId, [...(cardsByDeck.get(catalog.deckId) ?? []), placeholder]);
-      }
-      for (const card of cardRows) {
-        const hydrated = { ...card, variants: variantsByCard.get(card.id) ?? [], note: notesById.get(card.noteId) ?? null };
-        const existing = cardsByDeck.get(card.deckId) ?? [];
-        cardsByDeck.set(card.deckId, [...existing.filter((candidate) => candidate.id !== card.id), hydrated]);
-      }
-      const reviewsByDeck = new Map<string, any[]>();
-      for (const event of reviewEvents) reviewsByDeck.set(event.deckId, [...(reviewsByDeck.get(event.deckId) ?? []), event]);
-      return {
-        version: 6,
-        profile: meta.get("profile"),
-        updatedAt: meta.get("updatedAt"),
-        notes: noteRows,
-        decks: deckRows.map((deck) => ({ ...deck, cards: cardsByDeck.get(deck.id) ?? [], reviewEvents: reviewsByDeck.get(deck.id) ?? [] })),
-        noteTypeSources,
-        noteSources,
-        cloudTombstones: sync.get("cloudTombstones") ?? [],
-      };
-    } finally {
-      database.close();
+    };
+    let content = await read();
+    for (let settled = false; !settled;) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const next = await read();
+      settled = next.length === content.length && next.every((byte, index) => byte === content[index]);
+      content = next;
     }
-  }, ACCOUNT_DATABASE_PREFIX);
+    let binary = "";
+    for (let start = 0; start < content.length; start += 0x8000) binary += String.fromCharCode(...content.subarray(start, start + 0x8000));
+    return { names, bytes: btoa(binary) };
+  }, ACCOUNT_FILE.source);
+  if (names.length !== 1) throw new Error(`Erwartete genau eine accountgebundene CoRe-Datenbank, gefunden: ${names.length}.`);
+  return { userId: ACCOUNT_FILE.exec(names[0])![1], bytes: Buffer.from(bytes, "base64") };
+}
+
+export const readActiveUserId = async (page: Page) => (await readAccountFile(page)).userId;
+
+export async function readActiveAccountState(page: Page) {
+  const directory = mkdtempSync(join(tmpdir(), "core-e2e-"));
+  const path = join(directory, "account.db");
+  writeFileSync(path, (await readAccountFile(page)).bytes);
+  const database = new DatabaseSync(path, { readOnly: true });
+  try {
+    const rows = (sql: string) => database.prepare(sql).all() as Array<Record<string, any>>;
+    const bodies = (table: string) => rows(`SELECT body FROM ${table} WHERE body IS NOT NULL`).map(({ body }) => JSON.parse(body));
+    const meta = new Map(rows("SELECT key, value FROM meta").map(({ key, value }) => [key, JSON.parse(value)]));
+    const notes = bodies("notes");
+    const notesById = new Map(notes.map((note) => [note.id, note]));
+    const variants = bodies("variants");
+    const reviewEvents = bodies("review_events");
+    const cards = rows("SELECT c.id, c.deck_id, c.note_id, c.reviewable, c.body, n.preview FROM cards c LEFT JOIN notes n ON n.id = c.note_id").map((row) => ({
+      ...(row.body
+        ? { ...JSON.parse(row.body), variants: variants.filter((variant) => variant.cardId === row.id) }
+        : { id: row.id, deckId: row.deck_id, noteId: row.note_id, frontPreview: row.preview, variants: [], status: row.reviewable ? "active" : "suspended", catalogOnly: true }),
+      note: notesById.get(row.note_id) ?? null,
+    }));
+    return {
+      version: 6,
+      profile: meta.get("profile"),
+      updatedAt: meta.get("updatedAt"),
+      notes,
+      decks: bodies("decks").map((deck) => ({
+        ...deck,
+        cards: cards.filter((card) => card.deckId === deck.id),
+        reviewEvents: reviewEvents.filter((event) => event.deckId === deck.id),
+      })),
+      noteTypeSources: bodies("note_type_sources"),
+      noteSources: bodies("note_sources"),
+    };
+  } finally {
+    database.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 export function sanitizeStorageState(storageState: { cookies?: { name: string; value: string; domain: string; path: string; expires: number; httpOnly: boolean; secure: boolean; sameSite: "Strict"|"Lax"|"None"; }[]; origins: any; }) {

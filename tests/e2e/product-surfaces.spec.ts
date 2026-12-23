@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CORE_THEME_STORAGE_KEY } from "#web/coreTheme.ts";
-import { readActiveAccountState, resetToFreshLocalState, shareFreshLocalState, signedInTestClient } from "./support/appState.ts";
+import { readActiveAccountState, readActiveUserId, resetToFreshLocalState, shareFreshLocalState, signedInTestClient } from "./support/appState.ts";
 import { openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem, shellBackButton, switchColorScheme } from "./support/navigationMenu.ts";
 import { matrixThemes, matrixViewports } from "./support/visualMatrix.ts";
@@ -555,12 +555,7 @@ test("Lerntimer starts globally, persists, stays synchronized between tabs and e
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 
   await page.setViewportSize({ width: 1280, height: 720 });
-  const timerKey = await page.evaluate(async () => {
-    const database = (await indexedDB.databases()).find(({ name }) => name?.startsWith("core.workspace.entities.v5."));
-    const userId = database?.name?.slice("core.workspace.entities.v5.".length);
-    if (!userId) throw new Error("Accountgebundene E2E-Datenbank fehlt.");
-    return `core.accountState.v2.${encodeURIComponent(userId)}.core.pomodoroTimer.v1`;
-  });
+  const timerKey = `core.accountState.v2.${encodeURIComponent(await readActiveUserId(page))}.core.pomodoroTimer.v1`;
   await secondPage.evaluate((key) => {
     const endsAt = Date.now() + 1_500;
     localStorage.setItem(key, JSON.stringify({

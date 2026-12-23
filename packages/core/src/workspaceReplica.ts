@@ -176,17 +176,6 @@ export interface AccountStudyOverview {
   generatedAt: string;
 }
 
-export interface CardBodyResidencyRecord {
-  id: string;
-  deckId: string;
-  state: BodyResidency;
-  bodyRevision: number;
-  studyRevision: number;
-  dependencyRevision: number;
-  lastAccessedAt: string;
-  protectedUntil?: string | null;
-}
-
 export interface OfflineMediaManifestEntry {
   sha1: string;
   size: number;
@@ -303,19 +292,6 @@ export interface AccountStatisticsSnapshot {
   ratings: Array<{ category: "learning" | "relearning" | "young" | "mature"; rating: "again" | "hard" | "good" | "easy"; count: number }>;
   deckReviews: Record<string, { reviews: number; successful: number; again: number; remembered: number; retentionTotal: number; intervalTotal: number; intervalCount: number; nextDueAt: string | null }>;
   generatedAt: string;
-}
-
-export function bodyResidencyForRevision(
-  residency: CardBodyResidencyRecord | undefined,
-  catalog: Pick<CardCatalogEntry, "bodyRevision" | "studyRevision" | "dependencyRevision">,
-): BodyResidency {
-  if (!residency) return "catalog-only";
-  if (residency.bodyRevision !== catalog.bodyRevision
-    || residency.studyRevision !== catalog.studyRevision
-    || residency.dependencyRevision !== catalog.dependencyRevision) {
-    return "catalog-only";
-  }
-  return residency.state;
 }
 
 /** Local catalog entry with the same revisions as the cloud projection (`private.refresh_card_catalog`). */

@@ -2,14 +2,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { createApkgImportPreview } from "./apkgImport.ts";
 import { planNoteContentChange } from "#core/coreModel.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
-import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
+import { openTestRepository } from "../../../tests/support/localReplica.ts";
 
 type Listener = ((event: { data: unknown }) => void) | null;
-const STUBBED_GLOBALS = ["onmessage", "postMessage", "close", "indexedDB", "IDBKeyRange", "Worker"] as const;
+const STUBBED_GLOBALS = ["onmessage", "postMessage", "close", "Worker"] as const;
 const workerScope = globalThis as unknown as { onmessage: Listener };
 
 /** Runs the real worker module in this thread; messages are cloned as between threads. */
@@ -19,8 +18,8 @@ class LoopbackWorker {
   onerror: (() => void) | null = null;
   terminated = false;
   constructor() { LoopbackWorker.current = this; }
-  postMessage(request: { type: string }) {
-    const data = request.type === "parse" ? request : structuredClone(request);
+  postMessage(request: { type: string }, transfer: Transferable[] = []) {
+    const data = request.type === "parse" ? request : structuredClone(request, { transfer });
     setTimeout(() => workerScope.onmessage?.({ data }));
   }
   terminate() { this.terminated = true; }
@@ -30,8 +29,6 @@ class LoopbackWorker {
 async function withWorkerScope(run: () => Promise<void>) {
   const savedGlobals = STUBBED_GLOBALS.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   Object.assign(globalThis, {
-    IDBKeyRange,
-    indexedDB,
     Worker: LoopbackWorker,
     close() {},
     postMessage(message: unknown, transfer: Transferable[] = []) {
@@ -64,17 +61,16 @@ function openReplica(userId: string) {
     notes: [],
     updatedAt: "2026-11-01T00:00:00.000Z",
   } as unknown as WorkspaceState;
-  return createIndexedDbCoreRepository({ userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  return openTestRepository({ userId, initialState });
 }
 
-test("der Import-Worker schreibt Paket, Suchtexte und Outbox selbst ins Replikat; ein Reimport behält lokale Bearbeitungen", () => withWorkerScope(async () => {
+test("der Import-Worker reicht Paket und Suchtexte ohne den Hauptthread an die Datenbank; ein Reimport behält lokale Bearbeitungen", () => withWorkerScope(async () => {
   const userId = randomUUID();
   const file = new File([await readFile(new URL("../../../fixtures/apkg/world-capitals.apkg", import.meta.url))], "world-capitals.apkg");
   const repository = await openReplica(userId);
 
   const first = await repository.commitImportGraph((await createApkgImportPreview(file)).commitGraph, { deckSettings: {} });
 
-  assert.equal(LoopbackWorker.current?.terminated, true);
   assert.equal(first.scope.cardIds.length, 245);
   assert.deepEqual(first.decks.map((deck) => deck.id).sort(), first.scope.deckIds);
   assert.deepEqual(repository.getShellState().decks.map((deck) => deck.id).sort(), first.scope.deckIds, "die Shell kennt die Stapel des Workers");
@@ -83,9 +79,11 @@ test("der Import-Worker schreibt Paket, Suchtexte und Outbox selbst ins Replikat
   const pending = repository.outbox.listPending();
   assert.ok(pending.length >= 245);
   repository.close();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(LoopbackWorker.current?.terminated, true);
 
   const reopened = await openReplica(userId);
-  assert.deepEqual(reopened.outbox.listPending(), pending, "der Worker schreibt genau die Mutationen, die der Hauptthread vorgemerkt hat");
+  assert.deepEqual(reopened.outbox.listPending(), pending, "die Datenbank hält genau die Änderungen, die der Hauptthread kennt");
 
   const graph = (await reopened.loadNoteGraph(first.scope.noteIds[0]))!;
   const plan = planNoteContentChange(graph, {

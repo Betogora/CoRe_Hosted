@@ -1,19 +1,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
-import { createInProcessImportGraph } from "#web/apkgImport.ts";
 import { createCardCommands } from "./cardCommands.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, setCardSuspended } from "#core/coreModel.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
-import { createIndexedDbCoreRepository } from "#web/indexedDbCoreRepository.ts";
+import { createTestImportGraph, openTestRepository } from "../../../tests/support/localReplica.ts";
 import { advanceDailyReviewSession, answerVariant, createDailyReviewSessionIndex, createDailyReviewSessionState, getNextDailyReviewSessionItem } from "#core/reviewService.ts";
 import { createStudyVariantQueue } from "./studyVariants.ts";
 import { DEFAULT_CARD_TABLE_SORT } from "#core/libraryModel.ts";
 import { createWorkspaceStore } from "./workspaceStore.ts";
-
-Object.assign(globalThis, { IDBKeyRange });
 
 const CREATED_AT = "2026-11-01T00:00:00.000Z";
 const NOW = "2026-11-12T10:00:00.000Z";
@@ -36,7 +32,7 @@ async function setup({ cloud = null, userId = randomUUID() }: { cloud?: unknown;
     notes: graphs.map((graph) => graph.note),
     updatedAt: CREATED_AT,
   };
-  const repository = await createIndexedDbCoreRepository({ userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  const repository = await openTestRepository({ userId, initialState });
   const store = createWorkspaceStore();
   const refresh = ({ preserveCardPages = false } = {}) => store.set({ state: repository.getShellState(), ...(preserveCardPages ? {} : { cardPages: {} }) });
   refresh();
@@ -366,7 +362,7 @@ test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekar
     const card: Card = { ...created.cards[0], id: `card-${id}`, noteId: note.id, deckId: "import-deck", study: { ...created.cards[0].study, state: "review", reps: 3, stability: 30, difficulty: 5, lastRating: "good", lastReviewedAt: "2026-11-01T00:00:00.000Z", dueAt: `2026-11-12T0${index + 1}:00:00.000Z`, extra: { ...created.cards[0].study.extra, stabilityFast: 30, variantStage: 0 } } };
     return { note, card };
   });
-  await repository.commitImportGraph(createInProcessImportGraph({ deckCount: 1, noteCount: 3, cardCount: 3, reviewEventCount: 0, mediaCount: 0, ankiGuids: [] }, () => [
+  await repository.commitImportGraph(createTestImportGraph({ deckCount: 1, noteCount: 3, cardCount: 3, reviewEventCount: 0, mediaCount: 0, ankiGuids: [] }, () => [
     { kind: "decks", decks: [{ id: "import-deck", ankiDeckId: "anki-deck", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] },
     { kind: "notes", notes: imported.map((entry) => entry.note), noteSources: [], cards: imported.map((entry) => entry.card) },
   ]), { deckSettings: {} });
@@ -436,7 +432,7 @@ test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekar
     assert.equal(variantMutations.length, 2, "beide Varianten warten auf den Versand");
     repository.close();
 
-    const reopened = await createIndexedDbCoreRepository({ userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+    const reopened = await openTestRepository({ userId, initialState });
     const stored = (await reopened.loadCardBody("card-c"))!;
     assert.deepEqual(stored.card.variants.map((variant) => variant.front), ["Umformuliert c"], "nach Tab-Ende und Neustart ist die Variante noch da");
     assert.equal(stored.card.study.extra.variantStage, again.updatedCard.study.extra.variantStage);
@@ -445,10 +441,10 @@ test("ein reifer Import lernt sofort mit dem Original, die vorbereitete Folgekar
     const { note: noteEntity, cards: [cardEntity] } = (await reopened.loadNoteGraph("note-c"))!;
     reopened.close();
 
-    const other = await createIndexedDbCoreRepository({ userId: randomUUID(), initialState: { ...initialState, decks: [...initialState.decks, { ...deck, cards: [] }] }, indexedDb: indexedDB as unknown as IDBFactory });
-    await other.applyCloudPage({ table: "notes", reset: false, entities: [noteEntity] });
-    await other.applyCloudPage({ table: "cards", reset: false, entities: [{ ...cardEntity, variants: [] }] });
-    await other.applyCloudPage({ table: "card_variants", reset: false, entities: [sentVariant] });
+    const other = await openTestRepository({ userId: randomUUID(), initialState: { ...initialState, decks: [...initialState.decks, { ...deck, cards: [] }] } });
+    await other.applyCloudPage({ table: "notes", entities: [noteEntity] });
+    await other.applyCloudPage({ table: "cards", entities: [{ ...cardEntity, variants: [] }] });
+    await other.applyCloudPage({ table: "card_variants", entities: [sentVariant] });
     const later = new Date(Date.parse(again.updatedCard.study.dueAt!) + 3_600_000).toISOString();
     const otherSession = await other.loadReviewSession(["import-deck"], { now: later, timeZone: "UTC" });
     assert.deepEqual(otherSession.cards.find((entry) => entry.card.id === "card-c")?.card.variants.map((variant) => variant.front), ["Umformuliert c"], "das zweite Gerät übernimmt die Variante");

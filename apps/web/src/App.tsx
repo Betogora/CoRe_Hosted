@@ -86,7 +86,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     opened(boot) {
       workspaceStore.clear();
       sync.setAppState(boot.state);
-      workspaceStore.set({ deckSummaries: boot.initialDeckSummaries.summaries, studyHeatmap: boot.initialDeckSummaries.studyHeatmap });
+      if (boot.initialDeckSummaries) workspaceStore.set({ deckSummaries: boot.initialDeckSummaries.summaries, studyHeatmap: boot.initialDeckSummaries.studyHeatmap });
       sync.setSyncStatus(boot.pendingCount > 0 ? createSyncPendingStatus(boot.pendingCount) : createSyncSavingStatus());
     },
     cloudState(nextState, status) {

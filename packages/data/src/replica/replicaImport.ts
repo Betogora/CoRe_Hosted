@@ -1,0 +1,288 @@
+import { normalizeCoreDeck, outdateVariantsOfChangedSource, planImportedNoteUpdate, type NoteTextIndex } from "#core/coreModel.ts";
+import type { ImportDeck, ImportReviewEvent, NoteSource, NoteTypeSource } from "#core/apkgNoteTranslation.ts";
+import type { Card, Deck, DeckSettings, ImportVerificationRepairScope, ImportVerificationScope, Note, ReviewEvent } from "#core/coreTypes.ts";
+import { insertEntityMutation, planEntityMutations } from "../syncMutationPlanner.ts";
+import type { ImportSource, InterruptedImport, NoteGraphChange, ReimportTargets, WorkspaceDeckSummary } from "../workspaceRepository.ts";
+import { putDecks, putNoteTypeSources, readDecks, touchShell, type ReplicaWrite } from "./replicaCatalog.ts";
+import { writeNoteGraphs } from "./replicaNotes.ts";
+import { stageMutations } from "./replicaOutbox.ts";
+import { noteText, putMeta, readCards, readMeta, readNotes } from "./replicaRows.ts";
+import { putReviewEvents } from "./replicaReviews.ts";
+import { deckRecord } from "./replicaSnapshot.ts";
+import { idList, type SqlSession } from "./sqlDatabase.ts";
+
+/** A translated package in the order it is stored; `texts` holds the search text of each content. */
+export type ImportGraphChunk =
+  | { kind: "decks"; decks: ImportDeck[] }
+  | { kind: "note-type-sources"; values: NoteTypeSource[] }
+  | { kind: "notes"; notes: Note[]; noteSources: NoteSource[]; cards: Card[]; texts?: NoteTextIndex[] }
+  | { kind: "reviews"; values: ImportReviewEvent[] };
+
+export interface ImportCommitSettings {
+  cardCount: number;
+  deckSettings: Partial<DeckSettings>;
+  /** Cloud targets, loaded before the commit; local records go first. */
+  reimportTargets?: ReimportTargets;
+  source?: ImportSource;
+  /**
+   * Continues an interrupted import of the same package: cards it already took over still get their history. Otherwise,
+   * as in Anki, only cards new to CoRe take over the package's review history.
+   */
+  resume: boolean;
+}
+
+export interface ImportCommitResult {
+  scope: ImportVerificationScope;
+  keptLocalEdits: number;
+  /** Contents whose note in the package is older than the stored one; they stay as they are. */
+  olderInPackage: number;
+  missingInPackage: number;
+}
+
+const INTERRUPTED_IMPORT_KEY = "interruptedImport";
+
+const clearInterruptedImport = async (session: SqlSession) => { await session.all("DELETE FROM meta WHERE key = ?", [INTERRUPTED_IMPORT_KEY]); };
+
+/** Null once none of the import's decks is left; there is nothing to complete then. */
+export async function readInterruptedImport(session: SqlSession): Promise<InterruptedImport | null> {
+  const record = await readMeta<InterruptedImport>(session, INTERRUPTED_IMPORT_KEY);
+  if (!record) return null;
+  const [[left]] = await session.all("SELECT count(*) FROM decks WHERE id IN (SELECT value FROM json_each(?))", [idList(record.deckIds)]);
+  return left ? record : null;
+}
+
+const grouped = <T>(items: readonly T[], keyOf: (item: T) => string | null | undefined) => {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!key) continue;
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
+};
+
+/** Stores a package chunk by chunk, each with its outbox mutations in one transaction. */
+export async function runImportCommit(
+  transact: <T>(work: (write: ReplicaWrite) => Promise<T>) => Promise<T>,
+  chunks: AsyncIterable<ImportGraphChunk>,
+  { cardCount, deckSettings, reimportTargets, source, resume }: ImportCommitSettings,
+  onCommittedCards: (count: number) => void = () => {},
+): Promise<ImportCommitResult> {
+  const now = new Date().toISOString();
+  const scope: ImportVerificationScope = { deckIds: [], noteTypeSourceIds: [], noteIds: [], cardIds: [], reviewEventIds: [] };
+  const persistedDeckIds = new Map<string, string>();
+  const persistedNoteTypeSourceIds = new Map<string, string>();
+  const persistedCardIds = new Map<string, string>();
+  const counts = { keptLocalEdits: 0, olderInPackage: 0, missingInPackage: 0 };
+  const targetSourceByAnkiId = new Map(reimportTargets?.noteTypeSources.map((target) => [target.ankiNotetypeId, target.id]));
+  const targetNotesByGuid = grouped(reimportTargets?.notes ?? [], (note) => note.ankiGuid);
+  const targetCardsByNote = grouped(reimportTargets?.cards ?? [], (card) => card.noteId);
+
+  const record: InterruptedImport | null = source ? { ...source, deckIds: [], cardCount, committedCards: 0 } : null;
+  const writeRecord = async (session: SqlSession) => { if (record) await putMeta(session, { [INTERRUPTED_IMPORT_KEY]: record }); };
+  if (record) await transact(writeRecord);
+
+  const commitDecks = async (write: ReplicaWrite, incomingDecks: readonly ImportDeck[]) => {
+    const stored = await readDecks(write);
+    const known = new Map(stored.map((deck) => [deck.id, deck]));
+    const created: WorkspaceDeckSummary[] = [];
+    for (const incoming of incomingDecks) {
+      const parentDeckId = incoming.parentDeckId ? persistedDeckIds.get(incoming.parentDeckId) ?? incoming.parentDeckId : null;
+      const existing = stored.find((deck) => deck.source === "anki-apkg" && (
+        (incoming.ankiDeckId && deck.ankiDeckId === incoming.ankiDeckId)
+        || (!incoming.ankiDeckId && !deck.ankiDeckId && (deck.parentDeckId ?? null) === parentDeckId && deck.name === incoming.name)
+      ));
+      // Reimport keeps the local name, parent, path and settings of an existing deck; a new deck continues the path of its
+      // persisted parent, which may have been moved or renamed locally.
+      const deck = existing ?? deckRecord(normalizeCoreDeck({
+        id: incoming.id,
+        ownerId: write.userId,
+        name: incoming.name,
+        source: "anki-apkg",
+        ankiDeckId: incoming.ankiDeckId,
+        parentDeckId,
+        hierarchyPath: [...(parentDeckId ? known.get(parentDeckId)?.hierarchyPath ?? [] : []), incoming.name],
+        deckSettings: incoming.appearance ? { ...deckSettings, appearance: incoming.appearance } : deckSettings,
+        createdAt: now,
+      }));
+      persistedDeckIds.set(incoming.id, deck.id);
+      known.set(deck.id, deck);
+      scope.deckIds.push(deck.id);
+      if (!existing) created.push(deck);
+    }
+    if (record) record.deckIds = [...new Set(scope.deckIds)];
+    await putDecks(write, created);
+    await touchShell(write, now);
+    await writeRecord(write);
+    await stageMutations(write, write.userId, planEntityMutations({}, { decks: created.map((deck) => ({ ...deck, cards: [], reviewEvents: [] } as Deck)) }), write.changes);
+  };
+
+  const commitNoteTypeSources = async (write: ReplicaWrite, values: readonly NoteTypeSource[]) => {
+    const stored = new Map((await write.all("SELECT anki_id, id FROM note_type_sources WHERE anki_id IN (SELECT value FROM json_each(?))", [idList(values.map((incoming) => incoming.ankiNotetypeId))])).map(([ankiId, id]) => [ankiId, id as string]));
+    const sources = values.map((incoming) => {
+      const id = stored.get(incoming.ankiNotetypeId) ?? targetSourceByAnkiId.get(incoming.ankiNotetypeId) ?? incoming.id;
+      persistedNoteTypeSourceIds.set(incoming.id, id);
+      return { ...incoming, id, revision: 1, createdAt: now, updatedAt: now };
+    });
+    scope.noteTypeSourceIds.push(...sources.map((entry) => entry.id));
+    await putNoteTypeSources(write, sources);
+    await stageMutations(write, write.userId, sources.map((entry) => insertEntityMutation("note_type_sources", entry.id)), write.changes);
+  };
+
+  const commitNotes = async (write: ReplicaWrite, chunk: Extract<ImportGraphChunk, { kind: "notes" }>) => {
+    const guids = chunk.notes.flatMap((note) => note.ankiGuid ? [note.ankiGuid] : []);
+    const localNoteIds = (await write.all("SELECT id FROM notes WHERE deleted = 0 AND body IS NOT NULL AND anki_guid IN (SELECT value FROM json_each(?))", [idList(guids)])).map(([id]) => id as string);
+    const localByGuid = grouped([...(await readNotes(write, localNoteIds)).values()], (note) => note.ankiGuid);
+    const localCardIds = (await write.all("SELECT id FROM cards WHERE note_id IN (SELECT value FROM json_each(?))", [idList(localNoteIds)])).map(([id]) => id as string);
+    const localCardsByNote = grouped([...(await readCards(write, localCardIds)).values()], (card) => card.noteId);
+    const incomingCardsByNote = grouped(chunk.cards, (card) => card.noteId);
+    const planned: NoteGraphChange[] = [];
+    const persistedNoteIds = new Map<string, string>();
+    const olderNoteIds = new Set<string>();
+    const texts = new Map(chunk.texts?.map((text, index) => [chunk.notes[index].content, text]));
+    for (const incoming of chunk.notes) {
+      const noteTypeSourceId = incoming.noteTypeSourceId ? persistedNoteTypeSourceIds.get(incoming.noteTypeSourceId) ?? incoming.noteTypeSourceId : null;
+      const existing = incoming.ankiGuid ? (localByGuid.get(incoming.ankiGuid) ?? targetNotesByGuid.get(incoming.ankiGuid))?.[0] : undefined;
+      const incomingCards = (incomingCardsByNote.get(incoming.id) ?? []).map((card) => ({ ...card, deckId: persistedDeckIds.get(card.deckId) ?? card.deckId }));
+      if (!existing) {
+        persistedNoteIds.set(incoming.id, incoming.id);
+        planned.push({ previous: null, next: { note: { ...incoming, userId: write.userId, noteTypeSourceId }, cards: incomingCards } });
+        for (const card of incomingCards) persistedCardIds.set(card.id, card.id);
+        continue;
+      }
+      persistedNoteIds.set(incoming.id, existing.id);
+      const update = planImportedNoteUpdate(existing, incoming, noteTypeSourceId, now);
+      if (update.status === "older") {
+        counts.olderInPackage += 1;
+        olderNoteIds.add(incoming.id);
+        continue;
+      }
+      const { note, locallyEdited } = update;
+      if (locallyEdited) counts.keptLocalEdits += 1;
+      const localCards = localCardsByNote.get(existing.id) ?? [];
+      const knownCards = [...localCards, ...(targetCardsByNote.get(existing.id) ?? [])];
+      const existingIds = new Map<string, string>();
+      for (const card of knownCards) {
+        if (card.ankiCardId) existingIds.set(`anki:${card.ankiCardId}`, card.id);
+        existingIds.set(`key:${card.promptKey}`, card.id);
+      }
+      const newCards: Card[] = [];
+      const matchedIds = new Set<string>();
+      for (const card of incomingCards) {
+        const matched = (card.ankiCardId ? existingIds.get(`anki:${card.ankiCardId}`) : undefined) ?? existingIds.get(`key:${card.promptKey}`);
+        if (matched) {
+          if (resume) persistedCardIds.set(card.id, matched);
+          matchedIds.add(matched);
+        } else if (!locallyEdited) {
+          newCards.push({ ...card, noteId: existing.id });
+          persistedCardIds.set(card.id, card.id);
+        }
+      }
+      counts.missingInPackage += new Set(knownCards.map((card) => card.id).filter((id) => !matchedIds.has(id))).size;
+      // A replaced unedited content outdates the rephrasings of kept cards whose prompt changed, as an edit does; a choice
+      // variant would otherwise show old option texts graded by the new correctness.
+      const outdated = (note.contentRevision > existing.contentRevision ? localCards.filter((card) => matchedIds.has(card.id)) : [])
+        .map((previous) => ({ previous, next: outdateVariantsOfChangedSource(existing.content, incoming.content, previous, now) }))
+        .filter(({ previous, next }) => next !== previous);
+      if (note !== existing || newCards.length || outdated.length) {
+        planned.push({ previous: { note: existing, cards: outdated.map((card) => card.previous) }, next: { note, cards: [...newCards, ...outdated.map((card) => card.next)] } });
+      }
+    }
+    // Raw field values are kept for every imported content; re-translation only touches unedited ones.
+    const noteSources = chunk.noteSources.filter((entry) => !olderNoteIds.has(entry.noteId)).map((entry) => ({
+      noteId: persistedNoteIds.get(entry.noteId) ?? entry.noteId,
+      noteTypeSourceId: persistedNoteTypeSourceIds.get(entry.noteTypeSourceId) ?? entry.noteTypeSourceId,
+      fields: entry.fields,
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    if (record) record.committedCards += chunk.cards.length;
+    await writeNoteGraphs(write, planned, (note) => texts.get(note.content) ?? noteText(note));
+    await write.run("INSERT INTO note_sources(note_id, body) VALUES(?, ?) ON CONFLICT(note_id) DO UPDATE SET body = excluded.body", noteSources.map((entry) => [entry.noteId, JSON.stringify(entry)]));
+    await stageMutations(write, write.userId, noteSources.map((entry) => insertEntityMutation("note_sources", entry.noteId)), write.changes);
+    await writeRecord(write);
+    for (const { previous, next } of planned) {
+      scope.noteIds.push(next.note.id);
+      // Kept cards with outdated variants may sit in a deck outside the import; only new cards are verified.
+      const kept = new Set(previous?.cards.map((card) => card.id));
+      for (const card of next.cards) if (!kept.has(card.id)) scope.cardIds.push(card.id);
+    }
+  };
+
+  const commitReviews = async (write: ReplicaWrite, values: readonly ImportReviewEvent[]) => {
+    const matched = values.flatMap((incoming) => persistedCardIds.has(incoming.cardId) ? [{ ...incoming, cardId: persistedCardIds.get(incoming.cardId)! }] : []);
+    const deckIds = new Map((await write.all("SELECT id, deck_id FROM cards WHERE id IN (SELECT value FROM json_each(?))", [idList(matched.map((event) => event.cardId))])).map(([id, deckId]) => [id, deckId as string]));
+    const known = new Set((await write.all("SELECT id FROM review_events WHERE id IN (SELECT value FROM json_each(?))", [idList(matched.map((event) => event.id))])).map(([id]) => id));
+    const events = matched.filter((event) => deckIds.has(event.cardId) && !known.has(event.id)).map((event): ReviewEvent => ({
+      id: event.id,
+      userId: write.userId,
+      deckId: deckIds.get(event.cardId)!,
+      cardId: event.cardId,
+      variantId: null,
+      rating: event.rating,
+      answeredAt: event.answeredAt,
+      responseTimeMs: event.responseTimeMs,
+      schedulerBefore: event.schedulerBefore as ReviewEvent["schedulerBefore"],
+      schedulerAfter: event.schedulerAfter as ReviewEvent["schedulerAfter"],
+      flags: event.flags,
+      createdAt: event.answeredAt,
+    }));
+    await putReviewEvents(write, events);
+    await stageMutations(write, write.userId, events.map((event) => insertEntityMutation("review_events", event.id)), write.changes);
+    scope.reviewEventIds.push(...events.map((event) => event.id));
+  };
+
+  for await (const chunk of chunks) {
+    await transact((write) => (
+      chunk.kind === "decks" ? commitDecks(write, chunk.decks)
+        : chunk.kind === "note-type-sources" ? commitNoteTypeSources(write, chunk.values)
+          : chunk.kind === "notes" ? commitNotes(write, chunk)
+            : commitReviews(write, chunk.values)
+    ));
+    if (chunk.kind === "notes") onCommittedCards(chunk.cards.length);
+  }
+  if (record) await transact(clearInterruptedImport);
+  const unique = (ids: readonly string[]) => [...new Set(ids)].sort();
+  return {
+    scope: {
+      deckIds: unique(scope.deckIds),
+      noteTypeSourceIds: unique(scope.noteTypeSourceIds),
+      noteIds: unique(scope.noteIds),
+      cardIds: unique(scope.cardIds),
+      reviewEventIds: unique(scope.reviewEventIds),
+    },
+    ...counts,
+  };
+}
+
+/** Queues an import's rows again; safe, as the cloud matches existing rows idempotently. */
+export async function requeueImport(write: ReplicaWrite, scope: ImportVerificationScope, repairScope: ImportVerificationRepairScope | null) {
+  const target = (key: keyof ImportVerificationScope) => [...new Set(repairScope ? repairScope[key] ?? [] : scope[key])];
+  const existing = async (table: string, key: string, ids: readonly string[], condition = "") => new Set((await write.all(`SELECT ${key} FROM ${table} WHERE ${key} IN (SELECT value FROM json_each(?))${condition}`, [idList(ids)])).map(([id]) => id as string));
+  const required = [
+    ["note_type_sources", "note_type_sources", target("noteTypeSourceIds"), ""],
+    ["decks", "decks", target("deckIds"), ""],
+    ["notes", "notes", target("noteIds"), " AND body IS NOT NULL"],
+    ["cards", "cards", target("cardIds"), " AND body IS NOT NULL"],
+    ["review_events", "review_events", target("reviewEventIds"), ""],
+  ] as const;
+  for (const [table, , ids, condition] of required) {
+    if ((await existing(table, "id", ids, condition)).size !== ids.length) throw new Error("Der unvollständige Import kann lokal nicht mehr vollständig rekonstruiert werden.");
+  }
+  const noteSources = await existing("note_sources", "note_id", target("noteIds"));
+  const variants = (await write.all("SELECT id FROM variants WHERE card_id IN (SELECT value FROM json_each(?)) ORDER BY id", [idList(target("cardIds"))])).map(([id]) => id as string);
+  const inputs = [
+    ...target("noteTypeSourceIds").map((id) => insertEntityMutation("note_type_sources", id)),
+    ...target("deckIds").map((id) => insertEntityMutation("decks", id)),
+    ...target("noteIds").map((id) => insertEntityMutation("notes", id)),
+    ...target("noteIds").filter((id) => noteSources.has(id)).map((id) => insertEntityMutation("note_sources", id)),
+    ...target("cardIds").map((id) => insertEntityMutation("cards", id)),
+    ...variants.map((id) => insertEntityMutation("card_variants", id)),
+    ...target("reviewEventIds").map((id) => insertEntityMutation("review_events", id)),
+  ];
+  await stageMutations(write, write.userId, inputs, write.changes);
+  return inputs.length;
+}

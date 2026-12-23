@@ -58,18 +58,18 @@ test("misst IndexedDB-Startphasen nur mit anonymen Zählern und Service-Worker-S
     measure(name: string, start: string, end: string) { calls.push({ kind: "measure", name, start, end }); },
   };
 
-  markStartupPhaseStarted("indexedDbStartupMetadata", recorder);
-  markStartupPhaseReady("indexedDbStartupMetadata", { outboxCount: 3 }, recorder);
+  markStartupPhaseStarted("databaseOpen", recorder);
+  markStartupPhaseReady("databaseOpen", { outboxCount: 3 }, recorder);
   markServiceWorkerContext("controlled", recorder);
 
   assert.deepEqual(calls, [
-    { kind: "mark", name: appPerformanceMarks.indexedDbStartupMetadataStart, detail: undefined },
-    { kind: "mark", name: appPerformanceMarks.indexedDbStartupMetadataReady, detail: { outboxCount: 3 } },
+    { kind: "mark", name: appPerformanceMarks.databaseOpenStart, detail: undefined },
+    { kind: "mark", name: appPerformanceMarks.databaseOpenReady, detail: { outboxCount: 3 } },
     {
       kind: "measure",
-      name: appPerformanceMeasures.indexedDbStartupMetadata,
-      start: appPerformanceMarks.indexedDbStartupMetadataStart,
-      end: appPerformanceMarks.indexedDbStartupMetadataReady,
+      name: appPerformanceMeasures.databaseOpen,
+      start: appPerformanceMarks.databaseOpenStart,
+      end: appPerformanceMarks.databaseOpenReady,
     },
     { kind: "mark", name: appPerformanceMarks.serviceWorkerContext, detail: { status: "controlled" } },
   ]);

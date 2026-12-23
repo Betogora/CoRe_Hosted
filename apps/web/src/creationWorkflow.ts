@@ -4,7 +4,7 @@ import { appendPlainTextToCardHtml } from "#core/richText.ts";
 import { downscaleImageToFullHd } from "./imageDownscale.ts";
 import { createAccountMediaStore, type MediaSyncProgress, type MediaSyncStatus, type MediaSyncTask } from "./mediaStore.ts";
 import type { CoreMode, Deck, NoteContent, OcclusionMask } from "#core/coreTypes.ts";
-import { ANKI_PACKAGE_MAX_BYTES, type ApkgImportPreview, type ImportCommitGraph } from "./apkgImport.ts";
+import { ANKI_PACKAGE_MAX_BYTES, type ApkgImportPreview } from "./apkgImport.ts";
 import { createImportCloudSyncTask, type ImportCloudSyncTask } from "#data/importCloudSyncTask.ts";
 import type { ApkgImportJob } from "./apkgImportSession.ts";
 import type { ImportCommands } from "#data/importCommands.ts";
@@ -51,7 +51,7 @@ interface SelectionInput {
 export type ApkgCreationPreview = ApkgImportPreview;
 export type CreationWorkflow = ReturnType<typeof createCreationWorkflow>;
 type AccountMediaStore = ReturnType<typeof createAccountMediaStore>;
-export type CommitImport = (graph: ImportCommitGraph, options: Parameters<ImportCommands["commitImport"]>[1]) => ReturnType<ImportCommands["commitImport"]>;
+export type CommitImport = ImportCommands["commitImport"];
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -64,27 +64,6 @@ function createProgressReporter(onProgress?: (percent: number) => void) {
     if (next <= reported) return;
     reported = next;
     onProgress?.(next);
-  };
-}
-
-/** Reports 10–80 % while the notes stream in; media and the cloud follow as their own tasks. */
-function withCommitProgress(graph: ImportCommitGraph, reportProgress: (percent: number) => void): ImportCommitGraph {
-  let processedCards = 0;
-  return {
-    ...graph,
-    async commit(target, settings) {
-      reportProgress(10);
-      const result = await graph.commit({
-        ...target,
-        async committedCards(count) {
-          await target.committedCards(count);
-          processedCards += count;
-          reportProgress(10 + Math.min(1, graph.cardCount > 0 ? processedCards / graph.cardCount : 1) * 70);
-        },
-      }, settings);
-      reportProgress(80);
-      return result;
-    },
   };
 }
 
@@ -273,7 +252,11 @@ export function createCreationWorkflow({
       reportProgress(0);
       if (!preview) throw new Error("Keine Anki-Vorschau zum Importieren vorhanden.");
       const mediaSha1s: string[] = [];
-      const persistence = await commitImport(withCommitProgress(preview.commitGraph, reportProgress), {
+      // The notes fill 10–80 %; media and the cloud follow as their own tasks.
+      const { cardCount } = preview.commitGraph;
+      let committedCards = 0;
+      reportProgress(10);
+      const persistence = await commitImport(preview.commitGraph, {
         source: { fileName: preview.fileName, fileSize: preview.fileSize },
         coreMode,
         async onMedia(file) {
@@ -281,7 +264,12 @@ export function createCreationWorkflow({
           if (cached.count !== 1) throw new Error(cached.errors[0] || `Die Mediendatei „${file.name}“ konnte nicht lokal gespeichert werden.`);
           mediaSha1s.push(file.sha1);
         },
+        onCommittedCards(count) {
+          committedCards += count;
+          reportProgress(10 + Math.min(1, cardCount > 0 ? committedCards / cardCount : 1) * 70);
+        },
       });
+      reportProgress(80);
       const mediaTask: MediaSyncTask | null = mediaSha1s.length
         ? mediaStore.syncQueuedMedia({ sha1s: mediaSha1s, waitUntilReady: persistence.cloudTask.ready })
         : null;

@@ -20,10 +20,3 @@ test("das Zeitbudget gibt den Haupt-Thread erst nach Ablauf der Scheibe frei", a
     globalThis.setTimeout = original;
   }
 });
-
-test("eine eigene Pause ersetzt den Timer, etwa die nächste Anfrage einer offenen Transaktion", async () => {
-  let awaited = 0;
-  const pause = createMainThreadBudget(0);
-  await pause(async () => { awaited += 1; });
-  assert.equal(awaited, 1);
-});

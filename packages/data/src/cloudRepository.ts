@@ -117,7 +117,6 @@ export interface CloudCatalogPage {
   /** `card_catalog`: complete entries of a cloud list page, with the preview as their only text. */
   table: CatalogCloudTable | "card_catalog";
   entities: Deck[] | CardCatalogEntry[] | DeckStudySummary[] | ReplicatedNoteTypeSource[] | NoteIndexEntry[];
-  reset: boolean;
   cursor: number;
 }
 
@@ -165,7 +164,7 @@ export async function streamAccountCatalogChanges(
     if (delta.rows.size > 0 || delta.nextCursor !== next) {
       const pages: CloudCatalogPage[] = [];
       for (const table of CATALOG_TABLES) {
-        pages.push({ table, entities: await validateCatalogDeltaRows(table, delta.rows.get(table) ?? { columns: [], values: [] }), reset: false, cursor: delta.nextCursor });
+        pages.push({ table, entities: await validateCatalogDeltaRows(table, delta.rows.get(table) ?? { columns: [], values: [] }), cursor: delta.nextCursor });
       }
       await onPage(pages);
     }

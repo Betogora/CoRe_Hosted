@@ -203,7 +203,6 @@ const ACKNOWLEDGEMENT_COLUMNS = "id, revision, updated_at, deleted_at, updated_b
 export interface CloudEntityPage {
   table: AccountTable;
   entities: any[];
-  reset: boolean;
 }
 
 function projectCloudEntities(table: AccountTable, rows: CloudRow[]) {
@@ -526,7 +525,6 @@ export async function resolveAccountSyncConflict(
     resolvedPage: persisted ? {
       table: conflictRow.entity_table,
       entities: projectCloudEntities(conflictRow.entity_table as AccountTable, [persisted]),
-      reset: false,
     } : null,
     resolutionTarget: { table: conflictRow.entity_table, entityId: conflictRow.entity_id, action: normalized.action },
     resolved: !["ignore", "reopen"].includes(normalized.action),

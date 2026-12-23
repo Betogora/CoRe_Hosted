@@ -6,7 +6,7 @@ import { createGlobalDefaultDeckSettings } from "#core/globalLearningDefaults.ts
 import { createImportCloudSyncTask, type ImportCloudSyncTask } from "./importCloudSyncTask.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
-import type { ImportCoreMode, ImportGraph, ImportMediaFile, ImportSource, WorkspaceRepository } from "./workspaceRepository.ts";
+import type { ImportCommitOptions, ImportCoreMode, ImportGraph, WorkspaceRepository } from "./workspaceRepository.ts";
 import type { WorkspaceStore } from "./workspaceStore.ts";
 
 export interface ImportedDeckPersistence {
@@ -72,7 +72,7 @@ export function createImportCommands(context: ImportCommandsContext) {
   }
 
   /** The same package file after an interrupted takeover continues it. */
-  async function commitImport(graph: ImportGraph, { onMedia, source, coreMode }: { onMedia: (file: ImportMediaFile) => Promise<void>; source?: ImportSource; coreMode?: ImportCoreMode }): Promise<ImportedDeckPersistence> {
+  async function commitImport(graph: ImportGraph, { onMedia, onCommittedCards, source, coreMode }: Pick<ImportCommitOptions, "onMedia" | "onCommittedCards" | "source"> & { coreMode?: ImportCoreMode }): Promise<ImportedDeckPersistence> {
     const workspaceHydrationService = hydration();
     const profile = store.get().state?.profile;
     const reimportTargets = workspaceHydrationService ? await workspaceHydrationService.prepareReimport(graph.ankiGuids) : undefined;
@@ -81,6 +81,7 @@ export function createImportCommands(context: ImportCommandsContext) {
       deckSettings: createGlobalDefaultDeckSettings(getGlobalSchedulerPreferences(profile), coreMode && { coreMode: coreMode.value }),
       reimportTargets,
       onMedia,
+      onCommittedCards,
       source,
       resume: Boolean(interrupted && source && interrupted.fileName === source.fileName && interrupted.fileSize === source.fileSize),
     });

@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { IDBKeyRange, indexedDB } from "fake-indexeddb";
-import { createInProcessImportGraph, type ImportCommitGraph, type ImportGraphChunk } from "./apkgImport.ts";
-import { REVIEW_PERSIST_MEASURE } from "#data/appPerformance.ts";
+import { REVIEW_PERSIST_MEASURE } from "../appPerformance.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planCardBatchUndo, planNoteContentChange, planNoteDeletion, planNoteRestore } from "#core/coreModel.ts";
-import { stableId } from "#core/ids.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
+import type { CardSearchContext } from "#core/cardSearchQuery.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
-import { createIndexedDbCoreRepository } from "./indexedDbCoreRepository.ts";
-import { openDatabase, STORE } from "./indexedDbStore.ts";
 import { answerVariant } from "#core/reviewService.ts";
-import type { CardCatalogEntry, NoteIndexEntry, NoteSearchField } from "#core/workspaceReplica.ts";
-import { createSyncEngine, type SyncOutboxMutation } from "#data/syncEngine.ts";
-
-Object.assign(globalThis, { IDBKeyRange });
+import type { CardCatalogEntry, DeckStudySummary, NoteIndexEntry, NoteSearchField } from "#core/workspaceReplica.ts";
+import { accountFile, connectReplica, createTestDevice, createTestImportGraph, openTestRepository } from "../../../../tests/support/localReplica.ts";
+import { createSyncEngine, type SyncOutboxMutation } from "../syncEngine.ts";
+import type { ImportGraph } from "../workspaceRepository.ts";
+import type { ImportGraphChunk } from "./replicaImport.ts";
+import { createReplicaRepository } from "./replicaRepository.ts";
+import { initialSnapshot } from "./replicaSnapshot.ts";
+import { StorageFullError } from "./sqlDatabase.ts";
 
 const CREATED_AT = "2026-08-19T00:00:00.000Z";
 
@@ -75,13 +75,22 @@ function twoDeckState() {
 }
 
 function openRepository(initialState: WorkspaceState, userId: string = randomUUID()) {
-  return createIndexedDbCoreRepository({ userId, initialState, indexedDb: indexedDB as unknown as IDBFactory });
+  return openTestRepository({ userId, initialState }).then((repository) => {
+    userIds.set(repository, userId);
+    return repository;
+  });
 }
 
-type Repository = Awaited<ReturnType<typeof openRepository>>;
+type Repository = Awaited<ReturnType<typeof openTestRepository>>;
+const userIds = new WeakMap<Repository, string>();
+
+const bodies = async (userId: string, sql: string) => (await accountFile(userId).session.all(sql)).map(([body]) => JSON.parse(body as string));
+const studySummaries = (repository: Repository): Promise<DeckStudySummary[]> => bodies(userIds.get(repository)!, "SELECT body FROM deck_study_summaries ORDER BY deck_id");
+
+const searchIds = (repository: Repository, deckId: string, query: string, options: { searchContext?: CardSearchContext } = {}) => repository.listCardIds([deckId], { query, ...options });
 
 async function summaryTotals(repository: Repository) {
-  return Object.fromEntries((await repository.listDeckStudySummaries()).map((summary) => [summary.deckId, summary.totalCount]));
+  return Object.fromEntries((await studySummaries(repository)).map((summary) => [summary.deckId, summary.totalCount]));
 }
 
 async function catalogIds(repository: Repository, deckId: string) {
@@ -101,15 +110,7 @@ async function pendingEntityMutations(repository: Repository) {
   }));
 }
 
-async function storedOutboxRows(userId: string) {
-  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-  const rows = await new Promise<any[]>((resolve) => {
-    const request = database.transaction(STORE.outbox, "readonly").objectStore(STORE.outbox).getAll();
-    request.onsuccess = () => resolve(request.result);
-  });
-  database.close();
-  return rows;
-}
+const storedOutboxRows = (userId: string) => bodies(userId, "SELECT body FROM outbox ORDER BY seq");
 
 const pendingCardFlags = async (repository: Repository) => Object.fromEntries((await pendingEntityMutations(repository)).map((mutation) => [mutation.entityId, mutation.entity.ankiFlag]));
 
@@ -127,7 +128,7 @@ test("liest Karten deterministisch aus dem neuen leeren Namespace", async () => 
 
 test("liefert nach abgeschlossenem Katalogabgleich die aktuellen Tageszähler", async () => {
   const repository = await openRepository(workspaceState(3));
-  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 0 }]);
+  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], cursor: 0 }]);
 
   const partial = await repository.listDeckSummaries(SUMMARY_CONTEXT);
   assert.equal(partial.summaries.get("deck-idb")?.dailyProgress.newCount, 0);
@@ -149,7 +150,7 @@ test("ein neuer Inhalt schreibt Speicher, Katalog, Stapelzähler und Outbox geme
   const verify = async (current: Repository) => {
     assert.deepEqual(await catalogIds(current, "deck-idb"), ["card-7", "card-7-reverse"]);
     assert.equal((await current.listCatalogPage("deck-idb")).items[0].frontPreview, "Frage 7");
-    const [summary] = await current.listDeckStudySummaries();
+    const [summary] = await studySummaries(current);
     assert.deepEqual([summary.totalCount, summary.newCount], [2, 2]);
     assert.deepEqual(
       (await pendingEntityMutations(current)).map(({ table, entityId, baseRevision }) => `${table}:${entityId}:${baseRevision}`).sort(),
@@ -184,7 +185,7 @@ test("eine Inhaltsänderung aktualisiert auch das Geschwister in einem anderen S
   assert.equal(sibling.id, "card-0-reverse");
   assert.equal(sibling.frontPreview, "Neue Frage");
   assert.equal(sibling.dependencyRevision, before.dependencyRevision + 1);
-  assert.equal((await repository.listCatalogPage("deck-a", { query: "neue frage" })).items[0]?.id, "card-0");
+  assert.equal((await searchIds(repository, "deck-a", "neue frage"))[0], "card-0");
   assert.deepEqual(await summaryTotals(repository), { "deck-a": 2, "deck-b": 1 });
   assert.deepEqual(
     (await pendingEntityMutations(repository)).map(({ table, entityId, baseRevision }) => [table, entityId, baseRevision]),
@@ -343,7 +344,7 @@ test("ein vor einer bestätigten Änderung abgerufener Karteninhalt überschreib
   assert.equal(graph?.cards[0].ankiFlag, 2);
 
   // A conflict resolution for the cloud wins even over local edits that raised the revision past it.
-  await repository.applyCloudPage({ table: "notes", reset: false, entities: [{ ...note, revision: 3, content: withBack("Cloud") }] });
+  await repository.applyCloudPage({ table: "notes", entities: [{ ...note, revision: 3, content: withBack("Cloud") }] });
   graph = await repository.loadNoteGraph(note.id);
   assert.equal(graph?.note.content.fields[1].html, "Cloud");
   repository.close();
@@ -510,7 +511,7 @@ test("Tageszähler ziehen Geschwister heute beantworteter Inhalte ab, wenn der S
       createCoreDeck({ id: "deck-a", name: "A", source: "manual", cards: [shared.cards[0], other.cards[0]] }),
       deckB,
     ], [shared.note, other.note]));
-    await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], reset: false, cursor: 0 }]);
+    await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [], cursor: 0 }]);
     await repository.completeCatalogReconciliation();
     repository.recordReview(answerVariant(deckB, "card-0-reverse", null, "good", { now: "2026-08-21T10:00:00.000Z" }));
     await repository.flush();
@@ -567,12 +568,12 @@ test("Anki-Vorlagen aus dem Katalog-Delta liegen lokal vor; Löschungen entferne
   });
   await repository.commitImportGraph(importGraph([{ kind: "note-type-sources", values: [source("lokal", ".lokal{}")] }]), { deckSettings: {}, reimportTargets: { notes: [], cards: [], noteTypeSources: [] } });
 
-  await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: [source("vorlage", ".card{}.meta{}"), source("lokal", ".cloud{}")], reset: false, cursor: 1 }]);
+  await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: [source("vorlage", ".card{}.meta{}"), source("lokal", ".cloud{}")], cursor: 1 }]);
   assert.equal((await repository.loadNoteTypeSource("vorlage"))?.css, ".card{}.meta{}");
   assert.equal(await repository.loadNoteTypeSource("vorlage"), await repository.loadNoteTypeSource("vorlage"), "Eine unveränderte Vorlage bleibt dasselbe Objekt");
   assert.equal((await repository.loadNoteTypeSource("lokal"))?.css, ".lokal{}", "Ein noch nicht gesendeter Import bleibt maßgeblich");
 
-  await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: [source("vorlage", ".card{}", CREATED_AT)], reset: false, cursor: 2 }]);
+  await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: [source("vorlage", ".card{}", CREATED_AT)], cursor: 2 }]);
   assert.equal(await repository.loadNoteTypeSource("vorlage"), null);
   repository.close();
 });
@@ -583,9 +584,8 @@ function importedNote(id: string, ankiGuid: string, front: string, { reverse = f
   return { note, cards: created.cards.map((card) => ({ ...card, noteId: id })) };
 }
 
-function importGraph(chunks: Iterable<ImportGraphChunk> | (() => Iterable<ImportGraphChunk> | AsyncIterable<ImportGraphChunk>), cardCount = 0): ImportCommitGraph {
-  const counts = { deckCount: 1, noteCount: 0, cardCount, reviewEventCount: 0, mediaCount: 0, ankiGuids: [] };
-  return createInProcessImportGraph(counts, typeof chunks === "function" ? chunks : () => chunks);
+function importGraph(chunks: Iterable<ImportGraphChunk> | (() => Iterable<ImportGraphChunk> | AsyncIterable<ImportGraphChunk>), cardCount = 0): ImportGraph {
+  return createTestImportGraph({ deckCount: 1, cardCount }, typeof chunks === "function" ? chunks : () => chunks);
 }
 
 test("ein Sync wartet auf den laufenden Import, Schreibvorgänge der Replica nicht", async () => {
@@ -818,7 +818,7 @@ test("manuelle Lernstandsänderungen reisen als manuelle Ereignisse; Rückgängi
   await repository.buryCards(["card-1"], true, "2026-08-21T09:05:00.000Z");
   const [reset] = await repository.resetCards(["card-0"], "2026-08-21T09:10:00.000Z");
   assert.equal(reset.study.leechedAt, null);
-  assert.deepEqual(await repository.listCatalogPage("deck-idb", { query: "tag:leech" }).then((page) => page.items.map((entry) => entry.id)), []);
+  assert.deepEqual(await searchIds(repository, "deck-idb", "tag:leech"), []);
   await repository.restoreCardStudies(new Map([["card-0", leeched.study]]), "2026-08-21T09:15:00.000Z");
   assert.deepEqual(await repository.resetCards(["card-1"], "2026-08-21T09:20:00.000Z").then((cards) => cards.map((card) => card.studyRevision)), [1], "eine neue Karte bleibt unverändert");
 
@@ -827,7 +827,7 @@ test("manuelle Lernstandsänderungen reisen als manuelle Ereignisse; Rückgängi
   ]);
   assert.deepEqual((await repository.listCardReviewEvents("card-1")).map((event) => event.flags.kind), ["manual_bury"]);
   assert.equal(repository.outbox.listPending().filter((mutation) => mutation.type === "review-atomic").length, 4);
-  assert.deepEqual(await repository.listCatalogPage("deck-idb", { query: "tag:leech" }).then((page) => page.items.map((entry) => entry.id)), ["card-0"]);
+  assert.deepEqual(await searchIds(repository, "deck-idb", "tag:leech"), ["card-0"]);
   repository.close();
 });
 
@@ -881,8 +881,7 @@ test("vor dem Laden des Index folgen die Seiten eines Stapels einer Löschung un
 test("der lokale Katalog führt den Lernverlauf fort und behält ihn bei Inhaltsänderungen", async () => {
   const initialState = workspaceState(2);
   const repository = await openRepository(initialState);
-  const ids = (query: string) => repository.listCatalogPage("deck-idb", { query, searchContext: { todayStart: Date.parse("2026-08-21T00:00:00.000Z") } })
-    .then((page) => page.items.map((entry) => entry.id).sort());
+  const ids = (query: string) => searchIds(repository, "deck-idb", query, { searchContext: { todayStart: Date.parse("2026-08-21T00:00:00.000Z") } }).then((found) => found.sort());
 
   repository.recordReview(answerVariant(initialState.decks[0], "card-0", null, "again", { now: "2026-08-21T10:00:00.000Z" }));
   await repository.rescheduleCards(["card-1"], new Map(["card-1"].map((id) => [id, "2026-08-30T04:00:00.000Z"])), "2026-08-21T10:05:00.000Z");
@@ -912,7 +911,7 @@ test("das lokale Tag-Verzeichnis liest die Inhalte der Replik", async () => {
   const note: Note = { ...graph.note, content: { ...graph.note.content, tags: ["#AK::Herz"] }, importedTags: ["#AK::Herz"] };
   const repository = await openRepository(state([createCoreDeck({ id: "deck-tags", name: "Tags", source: "manual", cards: graph.cards })], [note]));
   assert.deepEqual(await repository.listTagDirectory(), [{ tag: "#AK::Herz", noteCount: 1, importedCount: 1 }]);
-  assert.deepEqual(await repository.listCatalogPage("deck-tags", { query: "tag:#ak" }).then((page) => page.items.map((entry) => entry.id)), ["card-0"]);
+  assert.deepEqual(await searchIds(repository, "deck-tags", "tag:#ak"), ["card-0"]);
   repository.close();
 });
 
@@ -922,7 +921,6 @@ test("die Suche über den Index ordnet und blättert wie der Katalog ohne Suche"
     { field: "sortField", direction: "asc" },
     { field: "sortField", direction: "desc" },
     { field: "nextStudyDate", direction: "asc" },
-    { field: "variants", direction: "desc" },
   ] as const) {
     const unfiltered = [];
     const searched = [];
@@ -931,11 +929,10 @@ test("die Suche über den Index ordnet und blättert wie der Katalog ohne Suche"
       unfiltered.push(...page.items.map((entry) => entry.id));
       cursor = page.nextCursor;
     }
-    for (let cursor = null as { sortValue: string; id: string } | null, first = true; first || cursor; first = false) {
-      const page = await repository.listCatalogPage("deck-idb", { sort, cursor, query: "frage", includeTotal: true });
-      assert.equal(page.totalCount, 60);
-      searched.push(...page.items.map((entry) => entry.id));
-      cursor = page.nextCursor;
+    for (let page = 0; page < 2; page += 1) {
+      const result = await repository.listCardPage("deck-idb", { sort, page, query: "frage" });
+      assert.equal(result.totalCount, 60);
+      searched.push(...result.items.map((entry) => entry.id));
     }
     assert.equal(searched.length, 60, `${sort.field} ${sort.direction}`);
     assert.deepEqual(searched, unfiltered, `${sort.field} ${sort.direction}`);
@@ -945,63 +942,19 @@ test("die Suche über den Index ordnet und blättert wie der Katalog ohne Suche"
 
 test("die Suche folgt Katalogänderungen nach ihrem ersten Aufbau", async () => {
   const repository = await openRepository(workspaceState(3));
-  const search = () => repository.listCatalogPage("deck-idb", { query: "frage 1" }).then((page) => page.items.map((entry) => entry.id));
+  const search = () => searchIds(repository, "deck-idb", "frage 1");
   assert.deepEqual(await search(), ["card-1"]);
-  const [entry] = (await repository.listCatalogPage("deck-idb", { query: "frage 1" })).items;
-  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [{ ...entry, deletedAt: CREATED_AT }], reset: false, cursor: 1 }]);
+  const [entry] = (await repository.listCardPage("deck-idb", { query: "frage 1" })).items;
+  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [{ ...entry, deletedAt: CREATED_AT }], cursor: 1 }]);
   assert.deepEqual(await search(), []);
-  await repository.applyCloudCatalogPages([{ table: "notes", entities: [noteIndexEntry("note-2", "frage 2 über frage 1 hinaus", [{ name: "vorderseite", text: "frage 2" }])], reset: false, cursor: 2 }]);
+  await repository.applyCloudCatalogPages([{ table: "notes", entities: [noteIndexEntry("note-2", "frage 2 über frage 1 hinaus", [{ name: "vorderseite", text: "frage 2" }])], cursor: 2 }]);
   assert.deepEqual(await search(), ["card-2"], "der replizierte Inhalt gilt für alle seine Karten");
-  const fieldSearch = (query: string) => repository.listCatalogPage("deck-idb", { query }).then((page) => page.items.map((entry) => entry.id));
+  const fieldSearch = (query: string) => searchIds(repository, "deck-idb", query);
   assert.deepEqual(await fieldSearch("vorderseite:2"), ["card-2"], "Feldtexte kommen mit dem replizierten Inhalt");
   assert.deepEqual(await fieldSearch("vorderseite:hinaus"), [], "Feldsuche prüft nur das genannte Feld");
   assert.deepEqual(await fieldSearch("rückseite:antwort"), ["card-0"], "ein lokaler Inhalt bringt seine Feldtexte selbst mit");
   assert.deepEqual(await fieldSearch("-vorderseite:2 frage"), ["card-0"]);
   repository.close();
-});
-
-test("ein Upgrade baut die Replik neu auf und behält die Outbox mit den IDs als UUID", async () => {
-  const eventId = "review_0a1b2c3d-1111-4222-8333-444455556666";
-  const cardId = "card_0a1b2c3d-1111-4222-8333-444455556666";
-  const deckId = "deck_0a1b2c3d-1111-4222-8333-444455556666";
-  const answer = { id: `review_${eventId}`, createdAt: CREATED_AT, type: "review-atomic", entityId: cardId, payload: { event: { id: eventId, cardId, deckId }, card: { id: cardId } } };
-  const group = { id: "mutation_1", createdAt: CREATED_AT, mutations: [{ id: "mutation_2", entityId: "review_anki_0a1b2c3d", payload: { query: `did:${deckId} frage`, front: "<b>card_1</b>" } }] };
-  const manual = "manual_mutation_mabc123_x7k2p9";
-  const undo = { id: `review_undo_${manual}`, createdAt: CREATED_AT, type: "review-undo", entityId: "card_world_capitals_dza", payload: { event: { id: manual, cardId: "card_world_capitals_dza", deckId: "deck_world_capitals_afrika" } } };
-  for (const version of [3, 5, 6]) {
-    const userId = randomUUID();
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, version);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore("outbox", { keyPath: "id" }).createIndex("createdAt", ["createdAt", "id"], { unique: false });
-        request.result.createObjectStore("noteSearch", { keyPath: "noteId" }).put({ noteId: "note-1", searchText: "alt", searchFields: [] });
-        request.result.createObjectStore("cardCatalog", { keyPath: "id" }).put({ id: "card-1", deckId: "deck-1", sortText: "alt" });
-        request.result.createObjectStore("syncMetadata", { keyPath: "key" }).put({ key: "replicaStatus", value: { catalogCompleteness: "complete", catalogCursor: 7 } });
-        request.transaction!.objectStore("outbox").put(answer);
-        request.transaction!.objectStore("outbox").put(group);
-        request.transaction!.objectStore("outbox").put(undo);
-      };
-      request.onsuccess = () => { request.result.close(); resolve(); };
-      request.onerror = () => reject(request.error);
-    });
-    const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-    assert.ok(database.objectStoreNames.contains(STORE.noteIndex));
-    assert.ok(!database.objectStoreNames.contains("noteSearch"));
-    const read = <T,>(store: string, request: (objectStore: IDBObjectStore) => IDBRequest<T>) => new Promise<T>((resolve) => {
-      const result = request(database.transaction(store).objectStore(store));
-      result.onsuccess = () => resolve(result.result);
-    });
-    const [event, card, deck] = [stableId(eventId), stableId(cardId), stableId(deckId)];
-    assert.deepEqual(await read(STORE.outbox, (store) => store.getAll()), [
-      { id: "mutation_1", createdAt: CREATED_AT, mutations: [{ id: "mutation_2", entityId: stableId("review_anki_0a1b2c3d"), payload: { query: `did:${deck} frage`, front: "<b>card_1</b>" } }] },
-      { id: `review_${event}`, createdAt: CREATED_AT, type: "review-atomic", entityId: card, payload: { event: { id: event, cardId: card, deckId: deck }, card: { id: card } } },
-      // Values of `extensions.uuid_generate_v5('21dc9fa6-1b4d-4c95-98f3-9523556e3343', <old ID>)` in Postgres.
-      { id: "review_undo_413441c2-748d-507a-ad4a-c19770aa769d", createdAt: CREATED_AT, type: "review-undo", entityId: "337921dd-be76-576f-bb8b-18a4e59c1571", payload: { event: { id: "413441c2-748d-507a-ad4a-c19770aa769d", cardId: "337921dd-be76-576f-bb8b-18a4e59c1571", deckId: "21f8c5a0-d8a2-5c27-9aef-8022245a3415" } } },
-    ], "die ungesendeten Änderungen bleiben und verweisen auf die IDs der Migration");
-    assert.equal(await read(STORE.cardCatalog, (store) => store.count()), 0);
-    assert.equal(await read(STORE.syncMetadata, (store) => store.get("replicaStatus")), undefined, "der Abgleich beginnt bei Cursor 0");
-    database.close();
-  }
 });
 
 function offlineDeck(deckId: string) {
@@ -1011,15 +964,15 @@ function offlineDeck(deckId: string) {
   };
 }
 
-test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinander, auch in Scheiben geschrieben", async () => {
-  const run = async (combined: boolean, sliced = false) => {
+test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinander", async () => {
+  const run = async (combined: boolean) => {
     const repository = await openRepository(twoDeckState());
     for (const deckId of ["deck-a", "deck-b"]) await repository.saveOfflineDeck(offlineDeck(deckId));
-    const search = (deckId: string, query: string) => repository.listCatalogPage(deckId, { query }).then((page) => page.items.map((entry) => entry.id));
+    const search = (deckId: string, query: string) => searchIds(repository, deckId, query);
     assert.deepEqual(await search("deck-a", "frage"), ["card-0", "card-1"], "der Suchindex steht vor dem Abgleich");
     const entry = async (deckId: string, id: string) => (await repository.listCatalogPage(deckId)).items.find((item) => item.id === id)!;
     const [card0, card1, reverse] = [await entry("deck-a", "card-0"), await entry("deck-a", "card-1"), await entry("deck-b", "card-0-reverse")];
-    await repository.applyCloudCatalogPages([{ table: "notes", entities: [noteIndexEntry("note-8", "früher text acht")], reset: false, cursor: 1 }]);
+    await repository.applyCloudCatalogPages([{ table: "notes", entities: [noteIndexEntry("note-8", "früher text acht")], cursor: 1 }]);
     const fresh = (id: string, noteId: string) => ({ ...deltaCard(card1), id, noteId, studyRevision: 0 });
     const pages = [
       { table: "decks" as const, entities: [] },
@@ -1040,22 +993,13 @@ test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinan
         { ...fresh("card-7", "note-7"), studyRevision: 4, deckId: "deck-b" },
       ] },
       { table: "deck_study_summaries" as const, entities: [] },
-    ].map((page) => ({ ...page, reset: false, cursor: 5 }));
-    if (sliced) {
-      // Every write then waits for its request inside the open transaction.
-      let clock = performance.now();
-      Object.defineProperty(performance, "now", { configurable: true, value: () => (clock += 25) });
-      try {
-        await repository.applyCloudCatalogPages(pages);
-      } finally {
-        delete (performance as { now?: unknown }).now;
-      }
-    } else if (combined) await repository.applyCloudCatalogPages(pages);
+    ].map((page) => ({ ...page, cursor: 5 }));
+    if (combined) await repository.applyCloudCatalogPages(pages);
     else for (const page of pages) await repository.applyCloudCatalogPages([page]);
     const catalog = Object.fromEntries(await Promise.all(["deck-a", "deck-b"].map(async (deckId) => [deckId, (await repository.listCatalogPage(deckId)).items] as const)));
     const result = {
       catalog,
-      summaries: (await repository.listDeckStudySummaries()).map(({ updatedAt: _stamp, ...summary }) => summary),
+      summaries: (await studySummaries(repository)).map(({ updatedAt: _stamp, ...summary }) => summary),
       offline: (await repository.listOfflineDecks()).map((deck) => [deck.deckId, deck.state]),
       cursor: repository.getReplicaStatus().catalogCursor,
       volltext: [...await search("deck-a", "volltext"), ...await search("deck-b", "volltext")],
@@ -1067,7 +1011,6 @@ test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinan
   };
   const combined = await run(true);
   assert.deepEqual(combined, await run(false));
-  assert.deepEqual(combined, await run(true, true));
   assert.deepEqual(combined.catalog["deck-a"].map((item) => item.id), ["card-0", "card-8", "card-9"]);
   assert.deepEqual(combined.catalog["deck-b"].map((item) => [item.id, item.studyRevision]), [["card-1", 0], ["card-7", 4]]);
   assert.equal(combined.catalog["deck-a"][0].normalizedSearchText, "frage 0 neuer volltext null", "der Inhalt derselben Seite gilt");
@@ -1080,29 +1023,27 @@ test("eine Delta-Seite in einem Aufruf endet wie ihre Tabellen einzeln nacheinan
   assert.deepEqual(combined.bodies, [false, false, false], "eine neue Revision lässt nur den Katalogeintrag lokal");
 });
 
-test("wartende lokale Änderungen bleiben bei Delta-Seiten und beim Zurücksetzen des Katalogs geschützt", async () => {
-  for (const reset of [false, true]) {
-    const repository = await openRepository(workspaceState(2));
-    const graph = (await repository.loadNoteGraph("note-0"))!;
-    const plan = planNoteContentChange(graph, {
-      ...graph.note.content,
-      fields: graph.note.content.fields.map((field) => field.id === "front" ? { ...field, html: "Lokale Frage" } : field),
-    });
-    await repository.saveNoteGraphs([{ previous: graph, next: { note: plan.note, cards: plan.keptCards } }]);
-    await repository.buryCards(["card-0"], true, "2026-08-21T10:00:00.000Z");
-    const [local] = (await repository.listCatalogPage("deck-idb", { query: "lokale frage" })).items;
-    await repository.applyCloudCatalogPages([
-      { table: "notes", entities: [noteIndexEntry("note-0", "cloud volltext")], reset: false, cursor: 3 },
-      { table: "cards", entities: [{ ...deltaCard(local), studyRevision: 9 }], reset, cursor: 3 },
-    ]);
-    const items = (await repository.listCatalogPage("deck-idb")).items;
-    assert.deepEqual(items.map((item) => item.id).sort(), reset ? ["card-0"] : ["card-0", "card-1"], `reset ${reset}`);
-    const kept = items.find((item) => item.id === "card-0")!;
-    assert.deepEqual([kept.frontPreview, kept.studyRevision], ["Lokale Frage", local.studyRevision]);
-    assert.deepEqual((await repository.listCatalogPage("deck-idb", { query: "cloud" })).items, []);
-    assert.equal(repository.getReplicaStatus().catalogCursor, 3);
-    repository.close();
-  }
+test("wartende lokale Änderungen bleiben bei Delta-Seiten geschützt", async () => {
+  const repository = await openRepository(workspaceState(2));
+  const graph = (await repository.loadNoteGraph("note-0"))!;
+  const plan = planNoteContentChange(graph, {
+    ...graph.note.content,
+    fields: graph.note.content.fields.map((field) => field.id === "front" ? { ...field, html: "Lokale Frage" } : field),
+  });
+  await repository.saveNoteGraphs([{ previous: graph, next: { note: plan.note, cards: plan.keptCards } }]);
+  await repository.buryCards(["card-0"], true, "2026-08-21T10:00:00.000Z");
+  const [local] = (await repository.listCardPage("deck-idb", { query: "lokale frage" })).items;
+  await repository.applyCloudCatalogPages([
+    { table: "notes", entities: [noteIndexEntry("note-0", "cloud volltext")], cursor: 3 },
+    { table: "cards", entities: [{ ...deltaCard(local), studyRevision: 9 }], cursor: 3 },
+  ]);
+  const items = (await repository.listCatalogPage("deck-idb")).items;
+  assert.deepEqual(items.map((item) => item.id).sort(), ["card-0", "card-1"]);
+  const kept = items.find((item) => item.id === "card-0")!;
+  assert.deepEqual([kept.frontPreview, kept.studyRevision], ["Lokale Frage", local.studyRevision]);
+  assert.deepEqual(await searchIds(repository, "deck-idb", "cloud"), []);
+  assert.equal(repository.getReplicaStatus().catalogCursor, 3);
+  repository.close();
 });
 
 test("„Cloud übernehmen“ schreibt den Cloud-Inhalt in den Katalog; eine Karte ohne lokalen Inhalt behält ihren Text", async () => {
@@ -1112,19 +1053,15 @@ test("„Cloud übernehmen“ schreibt den Cloud-Inhalt in den Katalog; eine Kar
   const withFront = (html: string) => ({ ...graph.note.content, fields: graph.note.content.fields.map((field) => field.id === "front" ? { ...field, html } : field) });
   const plan = planNoteContentChange(graph, withFront("Lokale Frage"));
   await repository.saveNoteGraphs([{ previous: graph, next: { note: plan.note, cards: plan.keptCards } }]);
-  const resolvedPage = { table: "notes" as const, reset: false, entities: [{ ...graph.note, revision: graph.note.revision + 1, content: withFront("Cloud-Frage") }] };
+  const resolvedPage = { table: "notes" as const, entities: [{ ...graph.note, revision: graph.note.revision + 1, content: withFront("Cloud-Frage") }] };
   await repository.prepareConflictResolution({ resolutionTarget: { table: "notes", entityId: "note-0" }, resolvedPage }, { action: "keep-remote" });
   await repository.applyCloudPage(resolvedPage);
   let [item] = (await repository.listCatalogPage("deck-idb")).items;
   assert.equal(item.frontPreview, "Cloud-Frage");
 
-  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-  const remove = database.transaction(STORE.notes, "readwrite");
-  remove.objectStore(STORE.notes).delete("note-0");
-  await new Promise((resolve) => { remove.oncomplete = resolve; });
-  database.close();
+  await accountFile(userId).session.all("UPDATE notes SET body = NULL WHERE id = 'note-0'");
   const card = graph.cards[0];
-  await repository.applyCloudPage({ table: "cards", reset: false, entities: [{ ...card, revision: card.revision + 1, ankiFlag: 3 }] });
+  await repository.applyCloudPage({ table: "cards", entities: [{ ...card, revision: card.revision + 1, ankiFlag: 3 }] });
   [item] = (await repository.listCatalogPage("deck-idb")).items;
   assert.deepEqual([item.frontPreview, item.ankiFlag], ["Cloud-Frage", 3]);
   repository.close();
@@ -1140,8 +1077,8 @@ test("eine Kartenzeile aus dem Delta gilt trotz wartender Inhaltsänderung; der 
   await repository.saveNoteGraphs([{ previous: graph, next: { note: plan.note, cards: plan.keptCards } }]);
   const [local] = (await repository.listCatalogPage("deck-idb")).items;
   await repository.applyCloudCatalogPages([
-    { table: "notes", entities: [noteIndexEntry("note-0", "cloud volltext")], reset: false, cursor: 3 },
-    { table: "cards", entities: [{ ...deltaCard(local), studyRevision: local.studyRevision + 1 }], reset: false, cursor: 3 },
+    { table: "notes", entities: [noteIndexEntry("note-0", "cloud volltext")], cursor: 3 },
+    { table: "cards", entities: [{ ...deltaCard(local), studyRevision: local.studyRevision + 1 }], cursor: 3 },
   ]);
   const [item] = (await repository.listCatalogPage("deck-idb")).items;
   assert.deepEqual([item.frontPreview, item.studyRevision], ["Lokale Frage", local.studyRevision + 1]);
@@ -1153,10 +1090,10 @@ test("eine fehlgeschlagene Delta-Seite lässt den Cursor stehen, ihre Wiederholu
   const [entry] = (await repository.listCatalogPage("deck-idb")).items;
   const changed = { ...entry, studyRevision: entry.studyRevision + 1, dueAt: "2026-08-23T04:00:00.000Z" };
   await assert.rejects(repository.applyCloudCatalogPages([
-    { table: "card_catalog", entities: [changed, { ...entry, id: undefined as unknown as string }], reset: false, cursor: 4 },
+    { table: "card_catalog", entities: [changed, { ...entry, id: undefined as unknown as string }], cursor: 4 },
   ]));
   assert.equal(repository.getReplicaStatus().catalogCursor, 0);
-  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [changed], reset: false, cursor: 4 }]);
+  await repository.applyCloudCatalogPages([{ table: "card_catalog", entities: [changed], cursor: 4 }]);
   assert.equal(repository.getReplicaStatus().catalogCursor, 4);
   assert.equal((await repository.listCatalogPage("deck-idb")).items.find((item) => item.id === entry.id)?.studyRevision, changed.studyRevision);
   assert.deepEqual(await summaryTotals(repository), { "deck-idb": 2 });
@@ -1201,11 +1138,8 @@ test("ein vor neuen UI-Präferenzen gespeichertes Profil lädt mit deren Standar
   const userId = randomUUID();
   const repository = await openRepository(workspaceState(1), userId);
   const stored = repository.getShellState().profile;
-  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-  const transaction = database.transaction(STORE.meta, "readwrite");
-  transaction.objectStore(STORE.meta).put({ key: "profile", value: { ...stored, uiPreferences: { dashboardCollapsedDeckIds: ["deck-idb"], learnCollapsedDeckIds: ["deck-idb"], syncIntervalMinutes: 15 } } });
-  await new Promise((resolve) => { transaction.oncomplete = resolve; });
-  database.close();
+  const uiPreferencesOfThatTime = { dashboardCollapsedDeckIds: ["deck-idb"], learnCollapsedDeckIds: ["deck-idb"], syncIntervalMinutes: 15 };
+  await accountFile(userId).session.all("UPDATE meta SET value = ? WHERE key = 'profile'", [JSON.stringify({ ...stored, uiPreferences: uiPreferencesOfThatTime })]);
 
   const { uiPreferences } = (await openRepository(workspaceState(1), userId)).getShellState().profile;
   assert.deepEqual(uiPreferences.dashboardPinnedDeckIds, []);
@@ -1234,21 +1168,18 @@ test("Profiländerungen warten als ein Patch mit genau den geänderten Schlüsse
   assert.equal(repository.getShellState().profile.schedulerPreferences.dayStartHour, 3);
 });
 
-test("eine Massenaktion legt einen Outbox-Eintrag an; Einzeländerung, Bestätigung und Fehlschlag wirken weiter je Karte", async () => {
+test("nach einer Massenaktion wirken Einzeländerung, Bestätigung und Fehlschlag je Karte", async () => {
   const userId = randomUUID();
   const repository = await openRepository(workspaceState(5), userId);
   const graphs = (await repository.loadNoteGraphs(["note-0", "note-1", "note-2", "note-3", "note-4"])).filter((graph) => graph !== null);
   const plan = planCardBatchEdit(graphs, new Set(graphs.map((graph) => graph.cards[0].id)), { kind: "flag", flag: 4 }, "2026-08-21T10:00:00.000Z");
   await repository.saveNoteGraphs(plan.changes);
   await repository.flush();
-  const [group] = await storedOutboxRows(userId);
-  assert.equal((await storedOutboxRows(userId)).length, 1);
-  assert.deepEqual(group.mutations.map((mutation: any) => mutation.entityId).sort(), ["card-0", "card-1", "card-2", "card-3", "card-4"]);
+  assert.deepEqual((await storedOutboxRows(userId)).map((mutation) => mutation.entityId).sort(), ["card-0", "card-1", "card-2", "card-3", "card-4"]);
   assert.deepEqual(await pendingCardFlags(repository), { "card-0": 4, "card-1": 4, "card-2": 4, "card-3": 4, "card-4": 4 });
 
   await repository.updateCard("card-0", (card) => ({ ...card, ankiFlag: 2, revision: card.revision + 1, updatedAt: "2026-08-21T10:05:00.000Z" }));
   const byCard = new Map(repository.outbox.listPending().map((mutation) => [mutation.entityId, mutation.id]));
-  repository.outbox.markFlushed([byCard.get("card-1")!, byCard.get("card-2")!]);
   repository.outbox.remove([byCard.get("card-1")!, byCard.get("card-2")!]);
   repository.outbox.markFailed([byCard.get("card-3")!], new Error("offline"));
   await repository.flush();
@@ -1258,7 +1189,6 @@ test("eine Massenaktion legt einen Outbox-Eintrag an; Einzeländerung, Bestätig
   assert.deepEqual(await pendingCardFlags(reopened), { "card-0": 2, "card-3": 4, "card-4": 4 }, "die spätere Einzeländerung gewinnt, bestätigte Karten fehlen");
   assert.equal(reopened.outbox.listPending().find((mutation) => mutation.entityId === "card-3")?.retryCount, 1);
   assert.equal(reopened.outbox.listPending().at(-1)?.entityId, "card-0", "die Einzeländerung folgt der Massenaktion");
-  assert.deepEqual((await storedOutboxRows(userId)).map((row) => row.mutations?.length ?? 1).sort(), [1, 2]);
   reopened.outbox.remove(reopened.outbox.listPending().map((mutation) => mutation.id));
   await reopened.flush();
   assert.deepEqual(await storedOutboxRows(userId), []);
@@ -1283,57 +1213,6 @@ test("ein Fehlschlag, der vor dem Vormerken einer wartenden Einzeländerung eint
   assert.deepEqual(await pendingCardFlags(reopened), { "card-0": 2, "card-1": 4 });
   assert.equal(reopened.outbox.listPending().find((mutation) => mutation.entityId === "card-1")?.retryCount, 1);
   reopened.close();
-});
-
-for (const version of [5, 7]) test(`ungesendete Änderungen mit Entitätskopie aus Version ${version} überstehen das Upgrade und gehen mit ihren Werten hinaus`, async () => {
-  const userId = randomUUID();
-  const legacy = (id: string, table: string, entity: object, baseRevision: number | null, extra: object = {}) => ({
-    id, userId, deviceId: null, type: "entity-mutation", table, entityId: (entity as { id: string }).id, baseRevision,
-    payload: { table, entity, baseRevision, ...extra }, createdAt: "2026-08-20T10:00:00.000Z", flushedAt: null, retryCount: 0, lastError: null,
-  });
-  const card = { ...basicGraph("deck-a", 0).cards[0], ankiFlag: 3 };
-  const note = { ...basicGraph("deck-a", 0).note, marked: true };
-  const variant = { id: "variant-0", cardId: card.id, front: "Umformuliert", back: "Antwort", revision: 1 };
-  const removal = { id: "mutation_remove", userId, deviceId: null, type: "entity-mutation", table: "cards", entityId: "card-gone", baseRevision: 2,
-    payload: { table: "cards", entityId: "card-gone", baseRevision: 2, deletedAt: "2026-08-20T10:00:00.000Z", tombstone: true }, createdAt: "2026-08-20T10:00:01.000Z", flushedAt: null, retryCount: 0, lastError: null };
-  await new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open(`core.workspace.entities.v5.${userId}`, version);
-    request.onupgradeneeded = () => {
-      const outbox = request.result.createObjectStore("outbox", { keyPath: "id" });
-      outbox.createIndex("createdAt", ["createdAt", "id"], { unique: false });
-      outbox.put(legacy("mutation_card", "cards", card, 1));
-      outbox.put({ id: "mutation_group", createdAt: "2026-08-20T10:00:00.500Z", mutations: [legacy("mutation_note", "notes", note, 1), legacy("mutation_variant", "card_variants", variant, null), removal] });
-    };
-    request.onsuccess = () => { request.result.close(); resolve(); };
-    request.onerror = () => reject(request.error);
-  });
-
-  const repository = await openRepository(workspaceState(0), userId);
-  const sent: Array<{ id: string; table: string | null; baseRevision: number | null; payload: unknown; entity: any }> = [];
-  const engine = createSyncEngine({
-    adapter: {
-      async registerDevice() {},
-      async applyMutationBatch(mutations: SyncOutboxMutation[], context: { entities: ReadonlyMap<string, unknown> }) {
-        sent.push(...mutations.map((mutation) => ({ id: mutation.id, table: mutation.table, baseRevision: mutation.baseRevision, payload: mutation.payload, entity: context.entities.get(mutation.id) })));
-        return { acknowledgedMutationIds: mutations.map((mutation) => mutation.id), failedMutationIds: [] };
-      },
-    },
-    outbox: repository.outbox,
-    device: { id: "device-a", label: "Test", userAgent: "Test" },
-  });
-  await engine.flush();
-
-  const byId = new Map(sent.map((mutation) => [mutation.id, mutation]));
-  assert.deepEqual([...byId.keys()].sort(), ["mutation_card", "mutation_note", "mutation_remove", "mutation_variant"]);
-  assert.equal(byId.get("mutation_card")?.entity.ankiFlag, 3);
-  assert.equal(byId.get("mutation_note")?.entity.marked, true);
-  assert.equal(byId.get("mutation_variant")?.entity.deckId, "deck-a", "die Variante bekommt den Stapel ihrer Karte");
-  assert.deepEqual(byId.get("mutation_remove"), { id: "mutation_remove", table: "cards", baseRevision: 2, payload: { tombstone: true, deletedAt: "2026-08-20T10:00:00.000Z" }, entity: undefined });
-  assert.equal(sent.every((mutation) => !Object.hasOwn(mutation.payload as object, "entity")), true, "die Outbox hält nur noch Verweise");
-  assert.equal(engine.pendingCount(), 0);
-  await repository.flush();
-  assert.deepEqual(await storedOutboxRows(userId), []);
-  repository.close();
 });
 
 test("ein Stapel, der mit einer noch ungesendeten Verschiebung hinein gelöscht wird, löscht die Karte auch dort, wo die Cloud sie kennt", async () => {
@@ -1478,7 +1357,7 @@ test("eine Änderung während des Sendens ihrer Vorgängerin baut auf deren best
   repository.close();
 });
 
-test("ein Reimport ersetzt die Mutation eines Inhalts aus einer Massenaktion auch in der gespeicherten Gruppe", async () => {
+test("ein Reimport ersetzt die Mutation eines Inhalts aus einer Massenaktion", async () => {
   const userId = randomUUID();
   const plain = importedNote("note-plain", "guid-plain", "Alte Paketfrage");
   plain.cards = plain.cards.map((card) => ({ ...card, id: "card-plain", ankiCardId: "anki-p1" }));
@@ -1502,12 +1381,10 @@ test("ein Reimport ersetzt die Mutation eines Inhalts aus einer Massenaktion auc
 
   const reopened = await openRepository(workspaceState(0), userId);
   assert.deepEqual(await pendingNotes(reopened), expected, "die ersetzte Mutation bleibt nach dem Neustart weg");
-  const [group] = (await storedOutboxRows(userId)).filter((row) => row.mutations?.some((mutation: any) => mutation.entityId === "note-other"));
-  assert.deepEqual(group.mutations.map((mutation: any) => mutation.entityId), ["note-other"]);
   reopened.close();
 });
 
-test("verschobene Karten nehmen ihre Varianten ohne Schlüsselabfrage in den neuen Stapel mit", async () => {
+test("verschobene Karten nehmen ihre Varianten in den neuen Stapel mit", async () => {
   const userId = randomUUID();
   const graph = basicGraph("deck-a", 0);
   graph.cards = graph.cards.map((card) => addCardVariant(card, { id: "variant-0", front: "Umformuliert", back: "Antwort" }));
@@ -1520,13 +1397,6 @@ test("verschobene Karten nehmen ihre Varianten ohne Schlüsselabfrage in den neu
   await repository.flush();
   assert.deepEqual((await repository.loadNoteGraph("note-0"))?.cards[0].variants.map((variant) => variant.id), ["variant-0"]);
   repository.close();
-  const database = await openDatabase(indexedDB as unknown as IDBFactory, userId);
-  const stored = await new Promise<any[]>((resolve) => {
-    const request = database.transaction(STORE.variants, "readonly").objectStore(STORE.variants).getAll();
-    request.onsuccess = () => resolve(request.result);
-  });
-  database.close();
-  assert.deepEqual(stored.map((variant) => [variant.id, variant.deckId]), [["variant-0", "deck-b"]]);
 });
 
 /** Two repositories on one account database, as two open tabs have them; the card carries a variant. */
@@ -1611,10 +1481,10 @@ test("zwei Tabs: ein Reimport behält eine Bewertung, die zwischen seinem Lesen 
   const graph = importGraph([{ kind: "notes", notes: [note], noteSources: [], cards: incoming.cards.map((card) => ({ ...card, id: "incoming-card", noteId: note.id })) }]);
   let answered: Awaited<ReturnType<typeof answer>> | null = null;
 
-  const answeredMeanwhile: ImportCommitGraph = { ...graph, commit: (target, settings) => graph.commit({ ...target, lockWrites: async () => {
-    answered ??= await answer();
-    return target.lockWrites();
-  } }, settings) };
+  const answeredMeanwhile: ImportGraph = { ...graph, async serve(port, saveMedia) {
+    answered = await answer();
+    return graph.serve(port, saveMedia);
+  } };
   await editing.commitImportGraph(answeredMeanwhile, { deckSettings: {} });
 
   const saved = (await learning.loadNoteGraph("note-0"))!;
@@ -1622,4 +1492,146 @@ test("zwei Tabs: ein Reimport behält eine Bewertung, die zwischen seinem Lesen 
   assert.deepEqual([saved.cards[0].study, saved.cards[0].studyRevision, saved.cards[0].variants[0].performance], [answered!.study, 1, answered!.performance]);
   assert.equal(saved.cards[0].variants[0].meta.outdated, true);
   close();
+});
+
+test("volles Gerät: Bewertungen bleiben sichtbar und sendbar und landen später in ihrer Reihenfolge im Speicher", async () => {
+  const userId = randomUUID();
+  const initialState = workspaceState(3);
+  const repository = await openRepository(initialState, userId);
+  const { database } = accountFile(userId);
+  const { write } = database;
+  const answer = (cardId: string, minute: number) => repository.recordReview(answerVariant(initialState.decks[0], cardId, null, "good", { now: `2026-08-21T10:0${minute}:00.000Z` }));
+  const pendingCardIds = () => repository.outbox.listPending().map((mutation) => (mutation.payload as { card: Card }).card.id);
+
+  database.write = async () => { throw new StorageFullError(); };
+  answer("card-0", 0);
+  await repository.outbox.flushPersistence();
+  assert.equal(repository.outbox.hasUnsaved(), true);
+  answer("card-1", 1);
+  database.write = write;
+  answer("card-2", 2);
+  assert.deepEqual(pendingCardIds(), ["card-0", "card-1", "card-2"]);
+  assert.deepEqual(await storedOutboxRows(userId), [], "eine spätere Bewertung überholt die wartenden nicht");
+
+  // The upload runs from memory; its confirmation waits behind the answer it confirms.
+  repository.outbox.remove([repository.outbox.listPending()[0].id]);
+  await repository.flush();
+  assert.equal(repository.outbox.hasUnsaved(), false);
+  assert.deepEqual(pendingCardIds(), ["card-1", "card-2"]);
+  assert.equal((await storedOutboxRows(userId)).length, 2);
+  const reopened = await openRepository(initialState, userId);
+  const studied = await reopened.loadCardBodies(["card-0", "card-1", "card-2"]);
+  assert.deepEqual(studied.map((body) => body?.card.studyRevision), [1, 1, 1]);
+  [repository, reopened].forEach((opened) => opened.close());
+});
+
+test("zwei Tabs: eine verpasste Meldung holt der nächste Stand vollständig nach", async () => {
+  const userId = randomUUID();
+  const { tabs } = accountFile(userId);
+  const editing = await openRepository(workspaceState(2), userId);
+  const listening = await openRepository(workspaceState(2), userId);
+  const [hearsEdits] = [...tabs].slice(-1);
+  const flag = (cardId: string) => editing.updateCard(cardId, (card) => ({ ...card, ankiFlag: 2, revision: card.revision + 1 }));
+
+  tabs.delete(hearsEdits);
+  await flag("card-0");
+  assert.equal(listening.outbox.count(), 0);
+  tabs.add(hearsEdits);
+  await flag("card-1");
+  await listening.outbox.exclusive(async () => undefined);
+  assert.deepEqual(Object.keys(await pendingCardFlags(listening)).sort(), ["card-0", "card-1"]);
+  assert.equal(listening.takeChangesElsewhere(), true);
+  [editing, listening].forEach((opened) => opened.close());
+});
+
+test("volles Gerät: eine gesendete Stapeländerung gilt als bestätigt, die nächste baut auf ihrer Revision auf", async () => {
+  const userId = randomUUID();
+  const repository = await openRepository(workspaceState(1), userId);
+  const { database } = accountFile(userId);
+  const { write } = database;
+  const rename = (name: string) => {
+    const [deck] = repository.getShellState().decks;
+    repository.saveDeckMetadata([{ ...deck, name, revision: deck.revision + 1 }]);
+  };
+  // Another device changed the deck in between, so the cloud is ahead of the local count.
+  const cloudRevision = repository.getShellState().decks[0].revision + 3;
+
+  database.write = async () => { throw new StorageFullError(); };
+  rename("Umbenannt");
+  await repository.outbox.flushPersistence();
+  const [sent] = repository.outbox.listPending();
+  await repository.persistMutationAcknowledgements([{ table: "decks", row: { id: "deck-idb", revision: cloudRevision, updated_at: "2026-08-21T10:00:00.000Z" } }]);
+  repository.outbox.remove([sent.id]);
+  assert.equal(repository.outbox.count(), 0);
+  rename("Noch einmal");
+  database.write = write;
+  await repository.flush();
+
+  const [pending] = await pendingEntityMutations(repository);
+  assert.deepEqual([pending.baseRevision, pending.entity.name], [cloudRevision, "Noch einmal"]);
+  repository.close();
+});
+
+test("eine nach verlorener Antwort wiederholte Bewertung zählt nur einmal", async () => {
+  const userId = randomUUID();
+  const initialState = workspaceState(1);
+  const repository = await openRepository(initialState, userId);
+  await repository.listDeckSummaries(SUMMARY_CONTEXT);
+  const { database } = accountFile(userId);
+  const { write } = database;
+  database.write = async (work) => { await write(work); database.write = write; throw new Error("Der Worker ist beendet."); };
+  repository.recordReview(answerVariant(initialState.decks[0], "card-0", null, "good", { now: "2026-08-21T10:00:00.000Z" }));
+  await repository.flush();
+  await repository.flush();
+
+  assert.equal(repository.outbox.hasUnsaved(), false);
+  assert.equal(repository.outbox.count(), 1);
+  const { studyHeatmap } = await repository.listDeckSummaries(SUMMARY_CONTEXT);
+  assert.equal(studyHeatmap.countsByDay.get("2026-08-21"), 1);
+  repository.close();
+});
+
+test("ein neues Gerät zeigt die Kontodaten, während seine Datenbank noch lädt, und speichert sie danach", async () => {
+  const userId = randomUUID();
+  const device = createTestDevice();
+  const connection = connectReplica({ userId, initialState: state([], []), device });
+  let databaseReady = () => {};
+  const ready = new Promise<void>((resolve) => { databaseReady = resolve; });
+  const calls: string[] = [];
+  const repository = await createReplicaRepository({ userId, connection: {
+    ...connection,
+    open: async () => initialSnapshot(state([], [])),
+    call: (operation, ...args) => {
+      calls.push(operation);
+      return ready.then(() => connection.call(operation, ...args));
+    },
+  } });
+  assert.deepEqual(await repository.listOfflineDecks(), []);
+  assert.equal((await repository.listDeckSummaries(SUMMARY_CONTEXT)).summaries.size, 0);
+  assert.deepEqual(calls, [], "vor den Kontodaten lädt niemand die Datenbank");
+
+  const deck = createCoreDeck({ id: "deck-cloud", name: "Cloud", source: "manual", cards: [] });
+  await repository.applyAccountBootstrap({
+    decks: [deck],
+    summaries: [{ deckId: deck.id, totalCount: 7, newCount: 4, learningCount: 0, matureCount: 1, suspendedCount: 0, activeVariantCount: 0, updatedAt: null }],
+    studyOverview: { contextKey: "UTC:0", dayKey: "2026-08-21", generatedAt: CREATED_AT, dueByDeck: { [deck.id]: 2 }, availableNewByDeck: { [deck.id]: 4 }, availableLearningByDeck: {}, introducedTodayByDeck: {}, reviewedTodayByDeck: {}, forecastByDay: {} },
+    profile: repository.getShellState().profile,
+    status: { accountBaselineState: "nonempty", catalogServerCursor: 12 },
+  });
+  const shown = await repository.listDeckSummaries(SUMMARY_CONTEXT);
+  assert.deepEqual(repository.getShellState().decks.map((entry) => entry.name), ["Cloud"]);
+  assert.equal(repository.getReplicaStatus().accountBaselineState, "nonempty");
+  assert.equal(shown.summaries.get(deck.id)?.inventory.totalCards, 7);
+  assert.equal(shown.summaries.get(deck.id)?.startableCount, 6);
+
+  connection.open().then(databaseReady, assert.fail);
+  await repository.flush();
+  assert.deepEqual(repository.getShellState().decks.map((entry) => entry.name), ["Cloud"]);
+  assert.deepEqual((await repository.listDeckSummaries(SUMMARY_CONTEXT)).summaries, shown.summaries);
+  repository.close();
+
+  const reopened = await openTestRepository({ userId, initialState: state([], []), device });
+  assert.equal(reopened.getReplicaStatus().catalogServerCursor, 12);
+  assert.deepEqual((await reopened.listDeckSummaries(SUMMARY_CONTEXT)).summaries, shown.summaries);
+  reopened.close();
 });

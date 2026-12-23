@@ -31,13 +31,15 @@ function createDevice(client: SupabaseClient, userId: string, id: string, isOnli
   const values = new Map<string, unknown>();
   const outbox = {
     enqueue(input: any) { const mutation = { userId, deviceId: id, table: null, entityId: null, baseRevision: null, payload: {}, createdAt: new Date().toISOString(), flushedAt: null, retryCount: 0, ...input }; rows.set(mutation.id, mutation); return mutation; },
-    listPending: () => [...rows.values()].filter((row) => !row.flushedAt),
-    markFlushed(ids: string[], flushedAt: string) { ids.forEach((key) => { const row = rows.get(key); if (row) rows.set(key, { ...row, flushedAt }); }); },
+    listPending: () => [...rows.values()],
     markFailed(ids: string[], error: unknown) { ids.forEach((key) => { const row = rows.get(key); if (row) rows.set(key, { ...row, retryCount: row.retryCount + 1, lastError: String((error as Error)?.message ?? error) }); }); },
     remove(ids: string[]) { ids.forEach((key) => rows.delete(key)); },
-    count: () => [...rows.values()].filter((row) => !row.flushedAt).length,
+    count: () => rows.size,
+    hasUnsaved: () => false,
     readEntities: async (mutations: Array<{ id: string }>) => new Map(mutations.flatMap((mutation) => values.has(mutation.id) ? [[mutation.id, values.get(mutation.id)]] : [])),
     confirmRevisions() {},
+    flushPersistence: async () => {},
+    exclusive: (work: () => Promise<void>) => work(),
   };
   const engine = createAccountSyncEngine(client, {
     userId,

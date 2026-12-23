@@ -23,7 +23,7 @@ test("affected browser gate keeps frequent shared sources out of the full suite"
   assert.deepEqual(affectedE2ESpecs(["apps/web/src/screens/cardList/CardHitTable.tsx"]), { full: false, supabase: ["app-navigation", "card-content", "card-lifecycle", "feedback", "learning-content", "navigation-context"], rls: false });
   assert.deepEqual(affectedE2ESpecs(["apps/web/src/erratum/ErratumMode.tsx"]), { full: false, supabase: ["feedback"], rls: false });
   assert.deepEqual(affectedE2ESpecs(["apps/web/src/appScreenProps.ts"]), { full: false, supabase: [], rls: false });
-  const repository = affectedE2ESpecs(["apps/web/src/indexedDbCoreRepository.ts"]);
+  const repository = affectedE2ESpecs(["packages/data/src/replica/replicaRepository.ts"]);
   assert.ok(!repository.full && repository.supabase.includes("auth-lifecycle"));
   const guard = affectedE2ESpecs(["apps/web/src/useNavigationGuard.ts"]);
   assert.ok(!guard.full && ["exam-planning", "batch-resilience"].every((name) => guard.supabase.includes(name)));

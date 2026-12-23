@@ -1,6 +1,7 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { clearCloudAuthRedirectParams, getCloudWorkspaceUser, getPersistedCloudUser, loadCloudProfileChange, readCloudAuthRedirectOutcome, readStoredSessionUser } from "./cloudAuth.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
+import type { Profile } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { markReplicaStartupGate, markSessionChecked, markStartupPhaseReady, markStartupPhaseStarted } from "./appPerformance.ts";
 import type { WorkspaceRepository } from "./workspaceRepository.ts";
@@ -26,7 +27,8 @@ interface AuthenticatedWorkspaceSessionLifecycleOptions {
 export interface AuthenticatedWorkspaceBootResult {
   repository: WorkspaceRepository;
   state: WorkspaceState;
-  initialDeckSummaries: Awaited<ReturnType<WorkspaceRepository["listDeckSummaries"]>>;
+  /** `null` without decks. */
+  initialDeckSummaries: Awaited<ReturnType<WorkspaceRepository["listDeckSummaries"]>> | null;
   pendingCount: number;
   baselineState: ReturnType<WorkspaceRepository["getReplicaStatus"]>["accountBaselineState"];
   bootstrapFirstAttempt: Promise<AuthenticatedWorkspaceBootstrapResult>;
@@ -61,10 +63,11 @@ export async function bootAuthenticatedWorkspace(
     initialState: seedRepository.getState(),
   });
   const state = repository.getShellState();
-  const initialDeckSummaries = await repository.listDeckSummaries({
+  // On a new device the database is still loading; without decks the start does not wait for it.
+  const initialDeckSummaries = state.decks.length ? await repository.listDeckSummaries({
     dayStartHour: Number(state.profile.schedulerPreferences?.dayStartHour ?? 0),
     timeZone: state.profile.timezone,
-  });
+  }) : null;
   const bootstrap = createBootstrapRetryCoordinator(supabase, user, repository);
   const cloudSync = bootstrap.ready.then((result) => finishAuthenticatedWorkspaceCloudSync(supabase, user.id, repository, result));
   return {
@@ -187,14 +190,13 @@ async function finishAuthenticatedWorkspaceBootstrap(
   const bootstrap = await loadAccountCloudBootstrap(supabase, user);
   markStartupPhaseReady("bootstrapRpc", { deckCount: bootstrap.decks.length });
   markStartupPhaseStarted("bootstrapApply");
-  const localCatalogCursor = repository.getReplicaStatus().catalogCursor;
-  await repository.applyCloudCatalogPages([
-    { table: "decks", entities: bootstrap.decks.map((entry) => entry.deck), reset: false, cursor: localCatalogCursor },
-    { table: "deck_study_summaries", entities: bootstrap.decks.map((entry) => entry.summary), reset: false, cursor: localCatalogCursor },
-  ], { keepComplete: true });
-  if (bootstrap.studyOverview) await repository.applyAccountStudyOverview(bootstrap.studyOverview);
-  await applyBootstrapProfile(repository, bootstrap.profile, user.id, pendingMutationsAtRequest);
-  await repository.setAccountBaselineState(bootstrap.confirmedEmpty ? "confirmed-empty" : "nonempty", bootstrap.serverCatalogCursor);
+  await repository.applyAccountBootstrap({
+    decks: bootstrap.decks.map((entry) => entry.deck),
+    summaries: bootstrap.decks.map((entry) => entry.summary),
+    studyOverview: bootstrap.studyOverview ?? null,
+    profile: withPendingProfileChanges(repository, bootstrap.profile, user.id, pendingMutationsAtRequest),
+    status: { accountBaselineState: bootstrap.confirmedEmpty ? "confirmed-empty" : "nonempty", catalogServerCursor: bootstrap.serverCatalogCursor },
+  });
   markStartupPhaseReady("bootstrapApply");
   markReplicaStartupGate("accountBaselineReady", { deckCount: bootstrap.decks.length });
   // The 365-day forecast is not part of the first render; it completes the overview afterwards.
@@ -202,16 +204,16 @@ async function finishAuthenticatedWorkspaceBootstrap(
   return { conflictCount: bootstrap.conflictCount, profileUpdatedAt: bootstrap.profileUpdatedAt };
 }
 
-export async function applyBootstrapProfile(
+/** The cloud's profile with the changes that were pending when it was requested or are now. */
+export function withPendingProfileChanges(
   repository: WorkspaceRepository,
   cloudProfile: unknown,
   userId: string,
   pendingMutationsAtRequest: ReturnType<WorkspaceRepository["outbox"]["listPending"]> = [],
-): Promise<void> {
+): Profile {
   const pendingById = new Map(pendingMutationsAtRequest.map((mutation) => [mutation.id, mutation]));
   for (const mutation of repository.outbox.listPending()) pendingById.set(mutation.id, mutation);
-  await repository.applyCloudProfile(profileForBootstrap(cloudProfile, [...pendingById.values()], userId));
-  await repository.flush();
+  return profileForBootstrap(cloudProfile, [...pendingById.values()], userId);
 }
 
 async function finishAuthenticatedWorkspaceCloudSync(
@@ -230,7 +232,7 @@ async function finishAuthenticatedWorkspaceCloudSync(
     if (!change) return false;
     profileSeenAt = change.updatedAt;
     const before = JSON.stringify(repository.getShellState().profile);
-    await applyBootstrapProfile(repository, change.profile, userId);
+    await repository.applyCloudProfile(withPendingProfileChanges(repository, change.profile, userId));
     return JSON.stringify(repository.getShellState().profile) !== before;
   };
   const pullChanges = async () => {
@@ -242,7 +244,7 @@ async function finishAuthenticatedWorkspaceCloudSync(
     if (nextCursor !== previousCursor || repository.getReplicaStatus().catalogCompleteness !== "complete") await repository.completeCatalogReconciliation(nextCursor);
     markReplicaStartupGate("catalogReconciled", { cursor: nextCursor });
     const profileChanged = await applyProfileChange(await profileChange);
-    return nextCursor !== previousCursor || profileChanged;
+    return repository.takeChangesElsewhere() || nextCursor !== previousCursor || profileChanged;
   };
   const syncEngine = createAccountSyncEngine(supabase, {
     userId,

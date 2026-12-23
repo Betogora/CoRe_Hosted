@@ -23,12 +23,14 @@ function createTestOutbox(storage = createMemoryStorage()) {
       return mutation;
     },
     listPending: () => read().filter((row) => !row.flushedAt),
-    markFlushed(ids: string[], flushedAt: string) { const selected = new Set(ids); return write(read().map((row) => selected.has(row.id) ? { ...row, flushedAt } : row)); },
     markFailed(ids: string[], error: unknown) { const selected = new Set(ids); return write(read().map((row) => selected.has(row.id) ? { ...row, retryCount: row.retryCount + 1, lastError: String((error as Error)?.message ?? error) } : row)); },
     remove(ids: string[]) { const selected = new Set(ids); return write(read().filter((row) => !selected.has(row.id))); },
     count: () => read().filter((row) => !row.flushedAt).length,
+    hasUnsaved: () => false,
     readEntities: async () => new Map(),
     confirmRevisions() {},
+    flushPersistence: async () => {},
+    exclusive: <T>(work: () => Promise<T>) => work(),
   };
 }
 
@@ -590,6 +592,17 @@ test("offline lifecycle keeps the outbox and flushes once after reconnect", asyn
   stop();
 });
 
+test("offline warnt der Status, wenn Änderungen wegen vollen Speichers nur im Arbeitsspeicher liegen", async () => {
+  const engine = createTestEngine({
+    adapter: acknowledgingAdapter(() => {}),
+    outbox: { ...createTestOutbox(), hasUnsaved: () => true },
+    device,
+    isOnline: () => false,
+  });
+  engine.queue({ id: "one", type: SYNC_MUTATION_TYPES.entityMutation, table: "cards", payload: {} });
+  assert.match((await engine.flush()).syncStatus.message, /kann gerade nichts speichern/);
+});
+
 test("retryable failures use capped backoff and manual flush bypasses it", async () => {
   const timers = createFakeTimers();
   let fail = true;
@@ -663,7 +676,7 @@ test("initialize loads the cloud without blocking on the durable outbox", async 
 });
 
 test("conflict resolution persists only the resolved entity page", async () => {
-  const page = { table: "decks", entities: [{ id: "deck-1", name: "Lokal" }], cursor: null, reset: false };
+  const page = { table: "decks", entities: [{ id: "deck-1", name: "Lokal" }], cursor: null };
   const persisted: any[] = [];
   const engine = createTestEngine({
     adapter: {
