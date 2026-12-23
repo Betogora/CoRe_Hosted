@@ -5,10 +5,10 @@ import { CoreTooltip } from "./tooltipUi.tsx";
 const FLAG_COLOR_NAMES = ["Rot", "Orange", "Grün", "Blau", "Rosa", "Türkis", "Lila"] as const;
 
 const FLAGS = [1, 2, 3, 4, 5, 6, 7] as const;
-const FLAG_OPTION = "flex min-h-14 min-w-0 flex-col items-center justify-start gap-1.5 rounded-control border px-1 pt-2.5 pb-1.5 core-caption font-semibold text-core-text transition hover:bg-core-subtle disabled:cursor-not-allowed disabled:opacity-60 sm:w-14";
+const FLAG_OPTION = "flex min-h-14 min-w-0 flex-col items-center justify-start gap-1.5 rounded-control border pt-2.5 pb-1.5 core-caption font-semibold text-core-text transition disabled:cursor-not-allowed disabled:opacity-60";
 
 function flagOptionClass(pressed: boolean) {
-  return `${FLAG_OPTION} ${pressed ? "border-core-action bg-core-subtle shadow-selection" : "border-transparent"}`;
+  return `${FLAG_OPTION} ${pressed ? "border-core-action bg-core-action-soft" : "border-transparent hover:bg-core-subtle"}`;
 }
 
 export function flagName(flag: number, names: readonly string[] = []): string {
@@ -46,7 +46,7 @@ export interface FlagPickerProps {
 export function FlagPicker({ value, onValueChange, names, onEditNames, withNone = true, disabled = false, className = "" }: FlagPickerProps) {
   return (
     <div className={`grid min-w-0 gap-2 ${className}`}>
-      <div role="group" aria-label="Flagge" className="grid grid-cols-4 gap-1 sm:flex sm:flex-wrap" data-flag-picker="true">
+      <div role="group" aria-label="Flagge" className="grid grid-cols-4 gap-1 sm:grid-cols-8" data-flag-picker="true">
         {FLAGS.map((flag) => {
           const name = flagName(flag, names);
           const pressed = value === flag;

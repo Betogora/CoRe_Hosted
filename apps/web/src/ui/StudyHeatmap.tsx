@@ -71,6 +71,7 @@ function createHeatmapColorStyle(color: string) {
     "--core-heatmap-history-level-3": `color-mix(in srgb, var(--core-surface) 38%, ${color})`,
     "--core-heatmap-history-level-4": color,
     "--core-heatmap-on-strong": readableTextOn(color),
+    "--core-heatmap-flame-dark": readableTextOn(color) === "#ffffff" ? `color-mix(in srgb, ${color}, #fff)` : color,
   } as React.CSSProperties;
 }
 
@@ -362,7 +363,7 @@ export function StudyHeatmap({
     >
       <div className="core-study-heatmap-layout">
       <div className="core-study-heatmap-head">
-      <div className="core-study-heatmap-band" style={{ background: historyColor, color: "var(--core-heatmap-on-strong)", "--heatmap-streak-width": streakWidth } as React.CSSProperties} data-testid="study-heatmap-header">
+      <div className="core-study-heatmap-band" style={{ "--heatmap-streak-width": streakWidth } as React.CSSProperties} data-testid="study-heatmap-header">
         <h3 className="core-study-heatmap-streak">
           <span className="core-study-heatmap-streak-count">{streak}</span>{" "}
           <span className="core-study-heatmap-streak-label">{heatmap.currentStreak === 1 ? "Tag Streak" : "Tage Streak"}</span>

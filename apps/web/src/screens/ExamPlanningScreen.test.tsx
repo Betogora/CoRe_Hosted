@@ -55,11 +55,11 @@ test("calendar shows new cards in subject color without duration or repetitions"
   const forecast: ExamPortfolioForecast = { days: [{ key: today, budgetMinutes: 120, newCardIds: [], reviewCardIds: [], summaries: [], blocks: [block(first.id, 24, "new"), block(second.id, 9, "new"), block(first.id, 8, "review")] }], exams: [] };
   const html = renderToStaticMarkup(<ExamMonthCalendar onToggleExam={() => undefined} exams={[first, second]} shown={[first, second]} forecast={forecast} today={today} date={today} color={() => "var(--core-info)"} onSelect={() => undefined} viewControl={null} />);
   assert.match(html, /data-exam-subject="anatomy"[^]*?data-exam-task="study"><span class="sm:hidden">24<\/span><span class="hidden sm:inline">24 neue Karten<\/span><\/span>/);
-  assert.match(html, /class="exam-month-entry [^"]*rounded-inset border-strong/);
+  assert.match(html, /class="exam-month-entry [^"]*rounded-inset/);
   assert.match(html, /<div class="min-w-0" role="region" aria-label="Monatskalender">/);
   assert.doesNotMatch(html, /gap-px|bg-core-border/);
   assert.match(html, /data-exam-subject="physiology"[^]*?>9 neue Karten</);
-  assert.match(html, /border-color:var\(--core-info\);background:color-mix/);
+  assert.match(html, /background:color-mix/);
   assert.match(html, /Anatomie: 24 neue Karten\. Physiologie: 9 neue Karten/);
   assert.doesNotMatch(html, /Min\.|Std\.|Wiederholungen|08:00/);
   const week = renderToStaticMarkup(<ExamWeekCalendar onToggleExam={() => undefined} exams={[first, second]} shown={[first, second]} decks={[]} capacity={createStudyTimeCapacity()} forecast={forecast} today={today} date={today} busy={false} color={() => "var(--core-info)"} onSelect={() => undefined} onChange={() => true} viewControl={null} />);

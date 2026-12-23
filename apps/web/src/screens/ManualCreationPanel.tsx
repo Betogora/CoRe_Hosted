@@ -17,7 +17,7 @@ import type { Deck, NoteContent, OcclusionMask } from "#core/coreTypes.ts";
 import { isManualSourceDocument, MANUAL_SOURCE_DOCUMENT_ACCEPT, MANUAL_SOURCE_DOCUMENT_LABEL, type TransientSourceDocument } from "../documentModel.ts";
 import { clearManualDraft, restoredDraftDeck, restoreManualDraft, storeManualDraft } from "../manualCreationDraft.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
-import { ActionDialog, CoreSegmentedControl, SoftPanel } from "../ui/coreUi.tsx";
+import { ActionDialog, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { EditorToolbar, EditorToolbarContext } from "../ui/EditorToolbar.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
@@ -671,7 +671,7 @@ export function ManualCreationPanel({
           <EditorToolbarContext><div ref={setTextToolsHost} className="core-editor-toolbar-text" /></EditorToolbarContext>
         </EditorToolbar>
 
-      <div className="grid min-w-0 gap-4">
+      <div className="core-manual-sides grid min-w-0 gap-4">
         <div data-manual-focus="front" className="grid min-w-0 gap-2 core-field-label">
           <div className="flex min-h-button items-center justify-between gap-2">
             <span>{frontLabel}</span>
@@ -891,7 +891,7 @@ export function ManualCreationPanel({
   );
 
   return (
-    <>
+    <div className="grid min-w-0 content-start gap-6">
       {renderHeader(
         <div className="flex gap-2">
           {documentMode
@@ -900,7 +900,6 @@ export function ManualCreationPanel({
           <ActionButton ref={previewButtonRef} type="button" variant="secondary" icon={Eye} className="max-[359px]:px-3" disabled={isSaving} onClick={() => setPreviewOpen(true)}>Vorschau</ActionButton>
         </div>,
       )}
-      <SoftPanel className="core-responsive-panel-padding min-h-[calc(100vh-15rem)] p-6">
       {documentMode ? (
         <div className={`grid gap-4 ${document ? "xl:grid-cols-2" : ""}`}>
           <div className="grid content-start gap-4" inert={isSaving} aria-disabled={isSaving || undefined}>
@@ -925,7 +924,6 @@ export function ManualCreationPanel({
       ) : (
         editor
       )}
-      </SoftPanel>
-    </>
+    </div>
   );
 }

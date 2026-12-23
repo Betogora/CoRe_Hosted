@@ -228,7 +228,10 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
     window.speechSynthesis.speak(utterance);
   };
 
-  return <div {...host}>
+  // Text reads in one column with the action bar; original layouts and occlusion images keep the full width.
+  const column = original || interaction.kind === "image-occlusion" ? "" : "mx-auto w-full max-w-[50rem]";
+
+  return <div {...host} className={`${host.className} ${column}`.trim()}>
     {presentation.mathCss && interaction.kind === "choice" && !concealed ? <style>{presentation.mathCss}</style> : null}
     {(oneFrame && prepared === "shown") || !questionFrame ? null : <CardPresentationSurface {...frameProps} presentation={oneFrame && answerResult ? answerResult : presentation.question} title={concealed ? "Nächste Karte" : oneFrame && answerResult ? "Aufgedeckte Karte" : "Frage"} concealed={concealed} scrollTargetId={original && answerResult && surface === "review" ? "answer" : undefined} onLoad={() => setQuestionLoaded(true)} />}
 
