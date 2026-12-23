@@ -1,6 +1,7 @@
 import React from "react";
 import type { createCardTableRow } from "#core/libraryModel.ts";
 import { MOD_KEY, ShortcutsDialog, type ShortcutGroup } from "../../ui/ShortcutsDialog.tsx";
+import { isTextEntry } from "../../ui/textEntry.ts";
 import { useStableCallback } from "../../ui/useStableCallback.ts";
 import { cardActionShortcuts } from "./CardSelectionBar.tsx";
 import { cardActionForKey } from "./cardSelectionModel.ts";
@@ -49,7 +50,7 @@ export function useCardListKeys({ selection, canSelect, rows, undo }: {
       return;
     }
     // Text entry keeps its keys; a checkbox (the header's or a row's) leaves Escape, `/` and undo to the list.
-    if (target && (target.isContentEditable || ["TEXTAREA", "SELECT"].includes(target.tagName) || (target instanceof HTMLInputElement && target.type !== "checkbox"))) return;
+    if (isTextEntry(target)) return;
     if (command) {
       if (event.shiftKey) return;
       if (command === "a" && canSelect && search && rows.size) {

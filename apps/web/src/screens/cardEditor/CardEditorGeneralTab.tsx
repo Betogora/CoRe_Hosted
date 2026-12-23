@@ -223,7 +223,7 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
             {QUICK_DATES.map((entry) => {
               const key = getLearningDayKey(addLearningDays(now, entry.days, dayOptions) ?? "", dayOptions) ?? "";
               return (
-                <button key={entry.days} type="button" aria-pressed={date === key} className="core-action-secondary aria-pressed:border-core-action aria-pressed:text-core-action" onClick={() => setDate(key)}>{entry.label}</button>
+                <button key={entry.days} type="button" aria-pressed={date === key} className={`px-3 ${date === key ? "core-action-primary" : "core-action-secondary"}`} onClick={() => setDate(key)}>{entry.label}</button>
               );
             })}
           </div></div>

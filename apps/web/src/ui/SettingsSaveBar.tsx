@@ -4,7 +4,6 @@ import type { SettingsSaveScope } from "../appScreenProps.ts";
 import { ActionButton, CloseButton } from "./actionUi.tsx";
 
 interface SettingsSaveBarProps {
-  open: boolean;
   savingScope?: SettingsSaveScope | "global" | null;
   navigationBlocked?: boolean;
   failed?: boolean;
@@ -13,9 +12,7 @@ interface SettingsSaveBarProps {
   onDiscard: () => void;
 }
 
-export function SettingsSaveBar({ open, savingScope = null, navigationBlocked = false, failed = false, mode = "global", onSave, onDiscard }: SettingsSaveBarProps) {
-  if (!open) return null;
-
+export function SettingsSaveBar({ savingScope = null, navigationBlocked = false, failed = false, mode = "global", onSave, onDiscard }: SettingsSaveBarProps) {
   const saving = savingScope !== null;
   const status = failed ? "Speichern fehlgeschlagen – bitte erneut versuchen." : navigationBlocked ? "Zum Verlassen zuerst speichern." : "Änderungen speichern?";
 

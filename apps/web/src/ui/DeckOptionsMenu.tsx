@@ -32,7 +32,6 @@ export interface DeckOptionsMenuProps {
   decks: Deck[];
   onStudy: () => void;
   onPractice?: (returnFocus: HTMLElement | null) => void;
-  /** Absent while the card catalog is unavailable. */
   variants?: DeckVariantActions;
   onSetCoreMode: (deckId: string, mode: CoreMode) => unknown;
   onOpenSettings: (deckId: string) => unknown;

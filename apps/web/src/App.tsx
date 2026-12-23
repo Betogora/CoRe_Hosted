@@ -9,7 +9,7 @@ import { createCardCommands } from "#data/cardCommands.ts";
 import { createDeckCommands } from "#data/deckCommands.ts";
 import { createImportCommands } from "#data/importCommands.ts";
 import { formatLimitSummary } from "./screens/screenConstants.ts";
-import { createMenuModel } from "./menuModel.ts";
+import { defaultViewId, navigationItems } from "./menuModel.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
 import type { AuthNotice } from "./startSession.ts";
 import { createWorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
@@ -42,7 +42,6 @@ import { SettingsSaveBar } from "./ui/SettingsSaveBar.tsx";
 import { CoreTooltipProvider } from "./ui/tooltipUi.tsx";
 import "./styles.css";
 import "./ui/brainMascot.css";
-const menu = createMenuModel();
 preloadOpening();
 
 const viewScreens: Record<AppViewId, React.ComponentType> = {
@@ -80,7 +79,6 @@ export function App(props: AppProps) {
 
 function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const workspaceStore = useWorkspaceStore();
-  const navigationItems = React.useMemo(() => menu.listNavigationItems(), []);
   const showToast = useToast();
   const account = useAccountWorkspace({
     opened(boot) {
@@ -103,7 +101,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const featurePreloadingAllowed = () => !["saving", "pending"].includes(workspaceStore.get().syncStatus.status);
   const screenRegionRef = React.useRef<HTMLElement | null>(null);
   const [shellBack, setShellBack] = React.useState<ShellBack | null>(null);
-  const navigation = useNavigationGuard({ authPhase, defaultViewId: menu.defaultViewId, scrollRegionRef: screenRegionRef, settingsBlocksNavigation: (route) => settings.blocksNavigation(route) });
+  const navigation = useNavigationGuard({ authPhase, defaultViewId, scrollRegionRef: screenRegionRef, settingsBlocksNavigation: (route) => settings.blocksNavigation(route) });
   const { activeView, studyRequest, focusedDeckId, deckContent, creationMethod, settingsSection, deckSettings, navigateToView, navigateToViewNow, resetBrowserRouteToDefault, pendingNavigation } = navigation;
   const settings = useSettingsOverlay(navigation);
   const { openSettings, openDeckSettings } = settings, erratum = useErratumEntry(shouldShowAppShell(authPhase) ? supabase : null);
@@ -195,14 +193,14 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const study = useStudySession({ preparation: studyPreparation, repository: workspaceRepository, cardCommands, refresh: latestRefresh, requestSync, now: clock.learningNow });
   const deckCommands = React.useMemo(() => workspaceRepository ? createDeckCommands({
     store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, refresh: latestRefresh,
-    requestSync: () => syncEngineRef.current?.requestSync(), syncNow: latestSyncNow, updateStudyDecks: study.setDecks,
+    requestSync, syncNow: latestSyncNow, updateStudyDecks: study.setDecks,
   }) : null, [latestHydration, latestRefresh, latestSyncNow, study.setDecks, syncEngineRef, workspaceRepository, workspaceStore]);
   const studyStart = useStudyStart({ preparation: studyPreparation, session: study, navigation, deckCommands, clock });
   const importCommands = React.useMemo(() => workspaceRepository ? createImportCommands({
     store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, cloud: supabase,
     syncEngine: () => syncEngineRef.current, refresh: latestRefresh,
   }) : null, [latestHydration, latestRefresh, supabase, syncEngineRef, workspaceRepository, workspaceStore]);
-  const learningContent = useLearningContent({ store: workspaceStore, repository: workspaceRepository, hydration: workspaceHydrationService, cloud: supabase });
+  const learningContent = useLearningContent({ store: workspaceStore, hydration: workspaceHydrationService, cloud: supabase });
   const importSession = useImportSession(importCommands, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
   const flagNamesKey = state?.profile.uiPreferences.flagNames.join("\n") ?? "";
   const cardEditorServices = React.useMemo(() => cardCommands?.createCardEditorServices(flagNamesKey.split("\n"), openSettings) ?? null, [cardCommands, flagNamesKey, openSettings]);
@@ -256,14 +254,14 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     );
   }
 
-  if (!shouldShowAppShell(authPhase) || !workspaceRepository || !state || !cardCommands || !deckCommands || !cardEditorServices || !studyPreparation || !importCommands || !learningContent) {
+  if (!shouldShowAppShell(authPhase) || !workspaceRepository || !workspaceHydrationService || !state || !cardCommands || !deckCommands || !cardEditorServices || !studyPreparation || !importCommands || !learningContent) {
     return <LoadingScreen />;
   }
 
   // Built with every render: the wirings render with the shell anyway, and StudyMode only for changed session data.
   const services = {
     navigation, settings, clock, pomodoro, sync, study, studyStart, studyPreparation, cardCommands, cardEditorServices, deckCommands,
-    importCommands, importSession, variantBatch, requestDeckCoreMode: deckCommands.setDeckCoreMode, signOut: () => account.signOut(workspaceStore.get().state?.profile),
+    importCommands, importSession, variantBatch, signOut: () => account.signOut(workspaceStore.get().state?.profile),
     hydration: workspaceHydrationService, mediaStore, learningContent,
   };
   const studyDeck = studyRequest ? study.decks?.find((deck) => deck.id === studyRequest.deckId) ?? null : null;
@@ -336,7 +334,6 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
               footer={settings.settingsDraftOpen ? (
                 <SettingsSaveBar
                   {...settings.saveBar}
-                  open
                   mode={settingsSectionGroup(settingsSection) === "learning" ? "learning-global" : "global"}
                 />
               ) : null}

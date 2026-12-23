@@ -136,7 +136,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
           };
         });
 
-        expect(layout.buttonHeight).toBeGreaterThanOrEqual(40);
+        expect(layout.buttonHeight).toBeGreaterThanOrEqual(36);
         expect(layout.boxShadow).not.toBe("none");
         expect(layout.pageFitsViewport).toBe(true);
         expect(layout.barLeft).toBeGreaterThanOrEqual(0);

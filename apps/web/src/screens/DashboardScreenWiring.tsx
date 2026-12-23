@@ -34,7 +34,7 @@ export function DashboardScreenWiring() {
       onStartExamUnit={studyStart.startExamUnit}
       onLoadExamPlanningData={studyPreparation.loadExamPlanningData}
       onLoadExamSummaryAvailability={learningContent.hasSummaries}
-      onLoadExamLocalCardIds={hydration?.listLocalCardIds}
+      onLoadExamLocalCardIds={hydration.listLocalCardIds}
       onSaveExamTasks={deckCommands.saveExamTasks}
     />
   );

@@ -193,9 +193,9 @@ const APP_PART_CSS = `
   .core-typed-comparison{display:grid;gap:.625rem;padding:.75rem 1rem;border-radius:.875rem;background:var(--core-danger-surface);box-shadow:inset 0 0 0 2px var(--core-danger)}
   .core-typed-comparison[data-correct="true"]{background:var(--core-success-surface);box-shadow:inset 0 0 0 2px var(--core-success)}
   .core-typed-comparison p{display:grid;gap:.125rem;margin:0}
-  .core-typed-label{color:var(--core-text-muted);font-size:.75rem;font-weight:600}
+  .core-typed-label{color:color-mix(in srgb,var(--core-text-muted) 60%,var(--core-text));font-size:.75rem;font-weight:600}
   .core-typed-value{font-size:1.125rem;font-weight:600;letter-spacing:.02em}
-  .typed-correct{color:var(--core-success)}
+  .typed-correct{color:color-mix(in srgb,var(--core-success) 70%,var(--core-text))}
   .typed-wrong{border-radius:.2em;background:color-mix(in srgb,var(--core-danger) 14%,transparent);color:var(--core-text);text-decoration:line-through 1.5px var(--core-danger)}
   .typed-missing{text-decoration:underline 2px var(--core-danger);text-underline-offset:.2em}
   .typed-empty{color:var(--core-text-muted);font-weight:400;font-style:italic}
@@ -209,7 +209,7 @@ const APP_PART_CSS = `
 const NOTE_CARD_CSS = `
   body{background:var(--core-surface);color:var(--core-text)}
   body:has(>.core-card-answer-separator:first-child){padding-top:0}
-  .core-card-answer-separator{height:2px;margin:1.25rem 0;max-width:none;background:var(--core-border-interactive)}
+  .core-card-answer-separator{height:1px;margin:1.5rem 0;max-width:none;background:var(--core-border-interactive)}
   .core-card-answer-separator:first-child{margin-top:.25rem}
   .core-note-instruction{margin:0 0 .5rem;color:var(--core-text-muted);font-size:.875rem;font-weight:600}
   .core-note-field+.core-note-field{margin-top:.75rem}
@@ -228,7 +228,7 @@ const NOTE_CARD_CSS = `
   .core-source-link svg{flex-shrink:0;color:var(--core-text-muted)}
   .core-source-link:hover{background:var(--core-surface-muted)}
   .core-active-cloze{padding:.05em .35em;border-radius:.375rem;background:var(--core-success-surface);box-shadow:inset 0 0 0 1px var(--core-success);color:var(--core-text);font-weight:600;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-  .core-occlusion{position:relative;display:inline-block;max-width:100%;margin-top:.75rem;overflow:hidden;border:1px solid var(--core-border);border-radius:.75rem;vertical-align:top}
+  .core-occlusion{position:relative;display:inline-block;max-width:100%;margin-top:.75rem;font-size:1rem;overflow:hidden;border:1px solid var(--core-border);border-radius:.75rem;vertical-align:top}
   .core-occlusion img{display:block;max-width:100%;height:auto}
   .core-occlusion svg,.core-occlusion .mask-overlay,.mask-layer{position:absolute;inset:0;width:100%;height:100%}
   .mask-layer{container-type:size}

@@ -23,37 +23,6 @@ interface AnkiNotetypeConfig {
   otherBase64: string | null;
 }
 
-interface AnkiFieldConfig {
-  format: "protobuf-v18";
-  rawBase64: string;
-  sticky: boolean;
-  rtl: boolean;
-  fontName: string;
-  fontSize: number;
-  description: string;
-  plainText: boolean;
-  collapsed: boolean;
-  excludeFromSearch: boolean;
-  id: string | null;
-  tag: number | null;
-  preventDeletion: boolean;
-  otherBase64: string | null;
-}
-
-interface AnkiTemplateConfig {
-  format: "protobuf-v18";
-  rawBase64: string;
-  questionFormat: string;
-  answerFormat: string;
-  browserQuestionFormat: string;
-  browserAnswerFormat: string;
-  targetDeckId: string | null;
-  browserFontName: string;
-  browserFontSize: number;
-  id: string | null;
-  otherBase64: string | null;
-}
-
 const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 function asBytes(value: unknown): Uint8Array {
@@ -146,74 +115,29 @@ export function decodeAnkiNotetypeConfig(value: unknown): AnkiNotetypeConfig {
   return config;
 }
 
-export function decodeAnkiFieldConfig(value: unknown): AnkiFieldConfig {
-  const bytes = asBytes(value);
-  const config: AnkiFieldConfig = {
-    format: "protobuf-v18",
-    rawBase64: bytesToBase64(bytes),
-    sticky: false,
-    rtl: false,
-    fontName: "",
-    fontSize: 0,
-    description: "",
-    plainText: false,
-    collapsed: false,
-    excludeFromSearch: false,
-    id: null,
-    tag: null,
-    preventDeletion: false,
-    otherBase64: null,
-  };
-  const reader = new BinaryReader(bytes);
+/** The field's stable role in its stock note type; null when the note type defines none. */
+export function decodeAnkiFieldTag(value: unknown): number | null {
+  let tag: number | null = null;
+  const reader = new BinaryReader(asBytes(value));
 
   while (reader.pos < reader.len) {
     const [fieldNumber, wireType] = reader.tag();
-    if (fieldNumber === 1 && wireType === WireType.Varint) config.sticky = reader.bool();
-    else if (fieldNumber === 2 && wireType === WireType.Varint) config.rtl = reader.bool();
-    else if (fieldNumber === 3 && wireType === WireType.LengthDelimited) config.fontName = reader.string();
-    else if (fieldNumber === 4 && wireType === WireType.Varint) config.fontSize = reader.uint32();
-    else if (fieldNumber === 5 && wireType === WireType.LengthDelimited) config.description = reader.string();
-    else if (fieldNumber === 6 && wireType === WireType.Varint) config.plainText = reader.bool();
-    else if (fieldNumber === 7 && wireType === WireType.Varint) config.collapsed = reader.bool();
-    else if (fieldNumber === 8 && wireType === WireType.Varint) config.excludeFromSearch = reader.bool();
-    else if (fieldNumber === 9 && wireType === WireType.Varint) config.id = int64String(reader);
-    else if (fieldNumber === 10 && wireType === WireType.Varint) config.tag = reader.uint32();
-    else if (fieldNumber === 11 && wireType === WireType.Varint) config.preventDeletion = reader.bool();
-    else if (fieldNumber === 255 && wireType === WireType.LengthDelimited) config.otherBase64 = bytesToBase64(reader.bytes());
+    if (fieldNumber === 10 && wireType === WireType.Varint) tag = reader.uint32();
     else skip(reader, fieldNumber, wireType);
   }
 
-  return config;
+  return tag;
 }
 
-export function decodeAnkiTemplateConfig(value: unknown): AnkiTemplateConfig {
-  const bytes = asBytes(value);
-  const config: AnkiTemplateConfig = {
-    format: "protobuf-v18",
-    rawBase64: bytesToBase64(bytes),
-    questionFormat: "",
-    answerFormat: "",
-    browserQuestionFormat: "",
-    browserAnswerFormat: "",
-    targetDeckId: null,
-    browserFontName: "",
-    browserFontSize: 0,
-    id: null,
-    otherBase64: null,
-  };
-  const reader = new BinaryReader(bytes);
+export function decodeAnkiTemplateConfig(value: unknown) {
+  const config = { questionFormat: "", answerFormat: "", targetDeckId: null as string | null };
+  const reader = new BinaryReader(asBytes(value));
 
   while (reader.pos < reader.len) {
     const [fieldNumber, wireType] = reader.tag();
     if (fieldNumber === 1 && wireType === WireType.LengthDelimited) config.questionFormat = reader.string();
     else if (fieldNumber === 2 && wireType === WireType.LengthDelimited) config.answerFormat = reader.string();
-    else if (fieldNumber === 3 && wireType === WireType.LengthDelimited) config.browserQuestionFormat = reader.string();
-    else if (fieldNumber === 4 && wireType === WireType.LengthDelimited) config.browserAnswerFormat = reader.string();
     else if (fieldNumber === 5 && wireType === WireType.Varint) config.targetDeckId = int64String(reader);
-    else if (fieldNumber === 6 && wireType === WireType.LengthDelimited) config.browserFontName = reader.string();
-    else if (fieldNumber === 7 && wireType === WireType.Varint) config.browserFontSize = reader.uint32();
-    else if (fieldNumber === 8 && wireType === WireType.Varint) config.id = int64String(reader);
-    else if (fieldNumber === 255 && wireType === WireType.LengthDelimited) config.otherBase64 = bytesToBase64(reader.bytes());
     else skip(reader, fieldNumber, wireType);
   }
 
@@ -222,16 +146,13 @@ export function decodeAnkiTemplateConfig(value: unknown): AnkiTemplateConfig {
 
 export function decodePackageMetadata(value: unknown) {
   const reader = new BinaryReader(asBytes(value));
-  let rawVersion: number | undefined;
+  let version: number | undefined;
   while (reader.pos < reader.len) {
     const [fieldNumber, wireType] = reader.tag();
-    if (fieldNumber === 1 && wireType === WireType.Varint) rawVersion = reader.uint32();
+    if (fieldNumber === 1 && wireType === WireType.Varint) version = reader.uint32();
     else skip(reader, fieldNumber, wireType);
   }
-  return {
-    version: rawVersion == null ? "unknown" : rawVersion === 3 ? "latest" : `legacy-${rawVersion}`,
-    ...(rawVersion == null ? {} : { rawVersion }),
-  };
+  return { version: version == null ? "unknown" : version === 3 ? "latest" : `legacy-${version}` };
 }
 
 export function decodeMediaEntries(value: unknown) {

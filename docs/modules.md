@@ -50,9 +50,11 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `coreTypes.ts`, `coreModel.ts` | kanonische Typen; einzige Grenze zum Anlegen, Ändern, Löschen und Wiederherstellen von Inhalten und Karten |
 | `ids.ts` | neue und aus Namen abgeleitete IDs, Inhalts-Hash; importiert nichts aus der Domäne |
 | `coreWorkspace.ts`, `coreRepository.ts` | Arbeitsbereich, Stapelbaum, Platzierungs- und Zyklusprüfung |
+| `libraryModel.ts` | Stapelbaum mit Lernzahlen, Tagesplan, Zeilen, Suche und Sortierung der Kartentabelle |
 | `deckSettings.ts`, `learningProfiles.ts`, `settingsDraft.ts` | normalisierte Lernwerte, Lernprofile (ADR-018), Entwurfsvergleich |
 | `reviewService.ts`, `siblingBurying.ts`, `reviewEventKinds.ts` | Tagesqueue, Begrabregel, Bewertungsarten und ihr Tagesverbrauch |
 | `scheduler.ts`, `easyDays.ts` | FSRS-7 über `ts-fsrs`, Haltbarkeit, Reifeband, Easy-Days-Entlastung (ADR-044, ADR-019) |
+| `schedulerExampleChains.ts` | berechnete Beispielketten für Hilfe, Lerneinstellungen, Golden-Test und `docs:build` |
 | `coreVariantService.ts` | Eignung, Bereitschaft und Wahl von Varianten im Review |
 | `variantSupply.ts` | fällige Karten mit bereiter und mit fehlender Variante; Lücken im Variantenvorrat |
 | `cardSearchQuery.ts`, `tagDirectory.ts` | Anki-Suchsprache: Parser, lokale Auswertung, Filterbearbeitung, Widersprüche; Tag-Verzeichnis (ADR-045) |
@@ -102,5 +104,4 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | Eigentümer | Verantwortung |
 | --- | --- |
 | `library/`, `fixtures/worldCapitals.ts` | Grundbibliothek mit stabilen Inhalts-IDs; die Demo committet Welt-Hauptstädte als Importgraph |
-| `schedulerExampleChains.ts` | Beispielketten, die Golden-Test und `docs:build` lesen; die App importiert sie nicht |
 | `scripts/` | Doku-Bau, Gates und Messungen ([Testportfolio](test-portfolio.md)) |

@@ -108,7 +108,7 @@ export function TagInput({ tags, importedTags = [], loadDirectory, onChange, lab
     <div className="grid min-w-0 gap-2" data-tag-input="true">
       <label htmlFor={inputId} className={labelHidden ? "sr-only" : "core-body font-semibold text-core-secondary"}>{label}</label>
       <div className="relative min-w-0">
-        <div className="flex min-h-control min-w-0 flex-wrap items-center gap-1.5 rounded-control border border-core-border bg-core-surface px-1.5 py-1" onClick={(event) => { if (event.target === event.currentTarget) inputRef.current?.focus(); }}>
+        <div className="flex min-h-control min-w-0 flex-wrap items-center gap-1.5 rounded-control border border-core-border-strong bg-core-surface px-1.5 py-1" onClick={(event) => { if (event.target === event.currentTarget) inputRef.current?.focus(); }}>
           {own.length ? <ul className="contents" aria-label="Eigene Tags">{own.map(chip)}</ul> : null}
           <input
             ref={inputRef}

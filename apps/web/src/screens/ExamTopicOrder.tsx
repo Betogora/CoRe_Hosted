@@ -2,6 +2,7 @@ import React from "react";
 import { ArrowDown, ArrowUp, ChevronDown, GripVertical } from "lucide-react";
 import { IconButton } from "../ui/actionUi.tsx";
 import { CoreTag } from "../ui/coreUi.tsx";
+import { scrollParent } from "../ui/scrollParent.ts";
 import { useDragChip } from "../ui/useDragChip.tsx";
 
 interface Topic { id: string; name: string }
@@ -12,13 +13,6 @@ interface Drag {
   scroller: HTMLElement | null;
 }
 interface Preview { id: string; order: string[] }
-
-function scrollParent(element: HTMLElement) {
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;
-  }
-  return null;
-}
 
 export function ExamTopicOrder({ topics, disabled = false, onChange }: {
   topics: Topic[]; disabled?: boolean; onChange: (ids: string[]) => void;

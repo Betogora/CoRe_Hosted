@@ -9,7 +9,6 @@ import { REQUEST_TYPES } from "./ledger.ts";
 
 export const runDirectory = (id: string, run: string) => `${outputRoot()}/${id}/${run}`;
 
-/** `candidate` nennt die Kandidatendatei, die den Payload der Route ersetzt hat; `null` misst den Code. */
 type Pause = ReturnType<typeof createPause>;
 
 /** Zeit, in der Teilaufrufe nur auf eine Wiederholung warten und keiner läuft. */
@@ -27,6 +26,7 @@ function createPause() {
   };
 }
 
+/** `candidate` nennt die Kandidatendatei, die den Payload der Route ersetzt hat; `null` misst den Code. */
 export type RunMeta = { coverageCases?: string[]; requestType: string; promptVersion: string; candidate: string | null; model: string; reasoning: string; fingerprint: string; repetitions: number; split: Split | "all"; dry: boolean; date: string };
 
 /** Ersetzt den gebauten Payload der Route; die Antwortprüfung bleibt die der Route. */

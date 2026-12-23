@@ -46,8 +46,6 @@ export interface StudyHeatmapWindow {
   canShowNext: boolean;
   previousAnchorKey: string;
   nextAnchorKey: string;
-  visibleRangeStartKey: string;
-  visibleRangeEndKey: string;
 }
 
 function startOfWeekKey(key: string): string {
@@ -279,7 +277,5 @@ export function createStudyHeatmapWindow(
     canShowNext: anchorKey < forecastAnchor,
     previousAnchorKey,
     nextAnchorKey,
-    visibleRangeStartKey: rangeStartKey,
-    visibleRangeEndKey: rangeEndKey,
   };
 }

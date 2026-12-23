@@ -2,14 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createPortal } from "react-dom";
 import { CircleAlert, CircleCheck, Info, RotateCcw, TriangleAlert, type LucideIcon } from "lucide-react";
 import { CloseButton } from "./actionUi.tsx";
+import { isTextEntry } from "./textEntry.ts";
 
 export interface StatusMessageProps extends HTMLAttributes<HTMLDivElement> {
   tone: "info" | "success" | "warning" | "error";
   announce?: false | "polite" | "assertive";
-  icon?: LucideIcon;
 }
 
-const defaultIcons: Record<StatusMessageProps["tone"], LucideIcon> = {
+const statusIcons: Record<StatusMessageProps["tone"], LucideIcon> = {
   info: Info,
   success: CircleCheck,
   warning: TriangleAlert,
@@ -19,12 +19,11 @@ const defaultIcons: Record<StatusMessageProps["tone"], LucideIcon> = {
 export function StatusMessage({
   tone,
   announce = false,
-  icon,
   className = "",
   children,
   ...props
 }: StatusMessageProps) {
-  const Icon = icon ?? defaultIcons[tone];
+  const Icon = statusIcons[tone];
   const accessibility = announce === "assertive"
     ? { role: "alert" as const }
     : announce === "polite"
@@ -53,9 +52,9 @@ export interface ToastOptions {
   action?: ToastAction;
 }
 
-export interface ToastProps extends Omit<HTMLAttributes<HTMLDivElement>, "role">, ToastOptions {
+export interface ToastProps extends ToastOptions {
   onDismiss: () => void;
-  dismissLabel?: string;
+  children: ReactNode;
 }
 
 const toastIcons: Record<ToastTone, LucideIcon> = { success: CircleCheck, info: Info, error: CircleAlert };
@@ -77,14 +76,10 @@ function shortenNames(message: string) {
 
 export function Toast({
   onDismiss,
-  dismissLabel = "Meldung schließen",
   tone = "success",
   undo,
   action,
-  onAnimationEnd,
-  className = "",
   children,
-  ...props
 }: ToastProps) {
   const Icon = toastIcons[tone];
   const swipe = useRef<{ pointerId: number; x: number; y: number; time: number; active: boolean } | null>(null);
@@ -93,7 +88,6 @@ export function Toast({
   const hasAction = Boolean(undo || action);
 
   const handleAnimationEnd = (event: AnimationEvent<HTMLDivElement>) => {
-    onAnimationEnd?.(event);
     if (event.currentTarget === event.target) onDismiss();
   };
 
@@ -145,7 +139,6 @@ export function Toast({
 
   const toast = (
     <div
-      {...props}
       role={tone === "error" ? "alert" : "status"}
       aria-live={tone === "error" ? undefined : "polite"}
       data-toast-region="true"
@@ -163,7 +156,7 @@ export function Toast({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
       // Below the navigation head (--shell-offset is 0 while it is hidden by scrolling) and flush with its edges, so its navigation stays reachable.
-      className={`core-toast pointer-events-auto fixed right-2 top-[calc(var(--shell-offset,4.5rem)+0.5rem)] z-[95] flex !w-fit max-w-[calc(100vw-1rem)] items-start gap-2.5 rounded-panel py-1.5 pl-3.5 pr-1.5 shadow-raised max-sm:left-2 max-sm:!w-auto sm:max-w-[min(40rem,calc(100vw-4rem))] sm:items-center ${className}`}
+      className="core-toast pointer-events-auto fixed right-2 top-[calc(var(--shell-offset,4.5rem)+0.5rem)] z-[95] flex !w-fit max-w-[calc(100vw-1rem)] items-start gap-2.5 rounded-panel py-1.5 pl-3.5 pr-1.5 shadow-raised max-sm:left-2 max-sm:!w-auto sm:max-w-[min(40rem,calc(100vw-4rem))] sm:items-center"
     >
       <Icon className="shrink-0 max-sm:mt-[calc((var(--core-button-height)-1.125rem)/2)]" size={18} aria-hidden="true" />
       {/* On a phone the action takes its own line below the message, so the message never breaks inside a word. */}
@@ -181,7 +174,7 @@ export function Toast({
             undo();
           }}><RotateCcw size={16} aria-hidden="true" />Rückgängig</button>
         ) : null}
-        <CloseButton label={dismissLabel} className="shrink-0" onClick={onDismiss} />
+        <CloseButton label="Meldung schließen" className="shrink-0" onClick={onDismiss} />
       </div>
     </div>
   );
@@ -206,8 +199,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (!undo) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "z" || event.repeat) return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.isContentEditable || ["TEXTAREA", "SELECT"].includes(target.tagName) || (target instanceof HTMLInputElement && target.type !== "checkbox"))) return;
+      if (isTextEntry(event.target)) return;
       if (document.querySelector('[aria-modal="true"]')) return;
       // Runs after every other listener of this key, so an undo of the screen itself takes precedence.
       window.setTimeout(() => {

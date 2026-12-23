@@ -1,6 +1,7 @@
 import React from "react";
 import { GripVertical } from "lucide-react";
 import type { DashboardWidgetId } from "../dashboardWidgets.ts";
+import { scrollParent } from "../ui/scrollParent.ts";
 import { useDragChip } from "../ui/useDragChip.tsx";
 
 interface Gesture {
@@ -24,13 +25,6 @@ interface DragPreview {
   adding: boolean;
   overBoard: boolean;
   target: DashboardWidgetId | null;
-}
-
-function findScrollParent(element: HTMLElement) {
-  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) return parent;
-  }
-  return null;
 }
 
 const GRIP = React.createElement(GripVertical, { size: 16, "aria-hidden": true });
@@ -113,7 +107,7 @@ export function useDashboardWidgetDrag(onDrop: (from: DashboardWidgetId, to: Das
       const slot = entry.getBoundingClientRect();
       return { id: entry.dataset.dashboardWidget as DashboardWidgetId, left: slot.left - bounds.left, top: slot.top - bounds.top, right: slot.right - bounds.left, bottom: slot.bottom - bounds.top };
     });
-    gesture.current = { id, adding, overBoard: false, handle: event.currentTarget, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false, target: null, scroller: findScrollParent(widget), slots };
+    gesture.current = { id, adding, overBoard: false, handle: event.currentTarget, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false, target: null, scroller: scrollParent(widget), slots };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 

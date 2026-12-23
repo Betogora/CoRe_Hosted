@@ -19,6 +19,7 @@ import { EditorToolbar, EditorToolbarContext } from "../ui/EditorToolbar.tsx";
 import { CoreSelect } from "../ui/selectUi.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { useSaveShortcut } from "../ui/useSaveShortcut.ts";
+import { useUnloadWarning } from "../useUnloadWarning.ts";
 
 interface DeckMindMapsPanelProps { deck: Deck; userId: string; cloud?: SupabaseClient | null; onGenerateSummary?: (input: SummaryGenerationInput, signal: AbortSignal) => Promise<SummaryGenerationResult>; onDraftStateChange: (guard: CardDraftGuard | null) => void; }
 type Mode = "idle" | "connect" | "edit" | "design" | "add";
@@ -136,7 +137,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
   React.useEffect(() => { textSessionRef.current = null; }, [editing]);
   // A narrow row scrolls; the controls of another tool start at its beginning again.
   React.useEffect(() => { toolsRef.current?.scrollTo({ left: 0 }); }, [mode, designTool]);
-  React.useEffect(() => { if (!dirty && !readingImages) return; const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; }; window.addEventListener("beforeunload", handler); return () => window.removeEventListener("beforeunload", handler); }, [dirty, readingImages]);
+  useUnloadWarning(dirty || readingImages);
   function update(next: LearningMindMap, remember = true) { const limit = mindMapLimitError(next); if (limit) { setError(limit); return; } const before = draftRef.current; if (before && remember) setHistory((h) => ({ past: [...h.past.slice(-99), before], future: [] })); const changed = { ...next, updatedAt: new Date().toISOString() }; draftRef.current = changed; setDraft(changed); setSaveFailed(false); setError(""); setNotice(""); }
   function run(action: () => void) { try { action(); } catch (cause: unknown) { setError(cause instanceof Error ? cause.message : "Die Änderung konnte nicht übernommen werden."); } }
   function editNode(patch: Partial<MindMapNode>) {

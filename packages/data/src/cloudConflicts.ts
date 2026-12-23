@@ -56,7 +56,6 @@ const CONFLICT_PROTECTED_FIELDS = new Set([
   "imported_tags",
   "imported_anki_modified_at",
   "parent_deck_id",
-  "model_run_id",
   "hierarchy_path",
   "search_text",
   "search_fields",
@@ -91,10 +90,6 @@ const CONFLICT_FIELD_LABELS = Object.freeze({
   back: "Rückseite",
   variant_level: "Variantenstufe",
   is_active: "Aktiv",
-  transform_profile: "Transformationsprofil",
-  explanation: "Erklärung",
-  semantic_delta: "Semantische Abweichung",
-  changed_recognition_cues: "Geänderte Erkennungshinweise",
   quality_status: "Qualitätsstatus",
   feedback: "Feedback",
   meta: "Metadaten",
@@ -102,38 +97,10 @@ const CONFLICT_FIELD_LABELS = Object.freeze({
 
 class CloudRevisionConflictError extends Error {
   readonly code = "cloud_revision_conflict";
-  readonly entityTable: string;
-  readonly entityId: string;
-  readonly baseRevision: number | null;
-  readonly localRevision: number | null;
-  readonly remoteRevision: number | null;
-  readonly remoteDeleted: boolean;
-  readonly localValue: Record<string, unknown>;
-  readonly remoteValue: Record<string, unknown>;
-  readonly conflict: unknown;
 
-  constructor({ entityTable, entityId, baseRevision = null, localRevision = null, remoteRevision = null, remoteDeleted = false, localValue = {}, remoteValue = {}, conflict = null }: {
-    entityTable?: string;
-    entityId?: string;
-    baseRevision?: number | null;
-    localRevision?: number | null;
-    remoteRevision?: number | null;
-    remoteDeleted?: boolean;
-    localValue?: CloudRow;
-    remoteValue?: CloudRow;
-    conflict?: unknown;
-  } = {}) {
+  constructor(readonly conflict: unknown) {
     super("Auf einem anderen Gerät liegt bereits eine neuere Version vor. Bitte lade die Cloud-Daten neu.");
     this.name = "CloudRevisionConflictError";
-    this.entityTable = entityTable ?? "unknown";
-    this.entityId = entityId ?? "unknown";
-    this.baseRevision = baseRevision;
-    this.localRevision = localRevision;
-    this.remoteRevision = remoteRevision;
-    this.remoteDeleted = Boolean(remoteDeleted);
-    this.localValue = localValue;
-    this.remoteValue = remoteValue;
-    this.conflict = conflict;
   }
 }
 
@@ -203,6 +170,13 @@ function conflictEntityTitle(row: SyncConflictRow) {
   const remote = row.remote_value;
   return local.name ?? remote.name ?? (local.sort_text || null) ?? (remote.sort_text || null) ?? local.front ?? remote.front ?? row.entity_id;
 }
+
+export type SyncConflict = ReturnType<typeof createConflictProjection>;
+
+export type SyncConflictDecision = {
+  action: "keep-local" | "keep-remote" | "merge-fields" | "ignore" | "reopen";
+  fieldChoices?: Record<string, "local" | "remote">;
+};
 
 export function createConflictProjection(row: SyncConflictRow) {
   const localValue = conflictValue(row.local_value);
@@ -334,17 +308,7 @@ export async function throwRevisionConflict(client: CloudClient, user: CloudUser
     localValue,
     remoteValue,
   }, { deviceId, createdAt });
-  throw new CloudRevisionConflictError({
-    entityTable,
-    entityId,
-    baseRevision,
-    localRevision,
-    remoteRevision,
-    remoteDeleted: Boolean(remoteValue?.deleted_at),
-    localValue: conflictValue(localValue),
-    remoteValue: conflictValue(remoteValue),
-    conflict,
-  });
+  throw new CloudRevisionConflictError(conflict);
 }
 
 export async function markConflict(client: CloudClient, input: ConflictMarkInput, options: { deviceId?: string; createdAt?: string } = {}) {
@@ -404,7 +368,7 @@ async function closeObsoleteConflict(client: CloudClient, userId: string, row: S
 
 export async function listAccountSyncConflicts(client: CloudClient, { refreshRemote = false, userId }: { refreshRemote?: boolean; userId?: string } = {}) {
   const user = await authenticatedUserForKnownSession(client, userId);
-  const activeRows = await selectKeysetRows(client, "sync_conflicts", user.id, validateSyncConflictRows, { optional: true, where: { field: "status", values: ["open", "ignored"] } });
+  const activeRows = await selectKeysetRows(client, "sync_conflicts", user.id, validateSyncConflictRows, { where: { field: "status", values: ["open", "ignored"] } });
   const rowsToCheck = activeRows.filter((row) => REVISIONED_TABLE_SET.has(row.entity_table) && (
     refreshRemote || !rowsHaveSameContent(conflictValue(row.local_value), conflictValue(row.remote_value), row.entity_table)
   ));

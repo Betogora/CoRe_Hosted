@@ -11,10 +11,9 @@ export interface InfoHintProps {
   children: string;
   /** Id of the hidden copy of the text, for `aria-describedby` of the explained control. */
   id?: string;
-  className?: string;
 }
 
-export function InfoHint({ label, children, id, className = "" }: InfoHintProps) {
+export function InfoHint({ label, children, id }: InfoHintProps) {
   /** `hover` closes once the mouse leaves button and text; `pinned` by a click or tap stays until dismissed. */
   const [open, setOpen] = React.useState<false | "hover" | "pinned">(false);
   const hoverTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -41,7 +40,7 @@ export function InfoHint({ label, children, id, className = "" }: InfoHintProps)
           type="button"
           aria-label={`Hinweis: ${label}`}
           aria-describedby={descriptionId}
-          className={`core-info-hint ${className}`.trim()}
+          className="core-info-hint"
           onPointerEnter={hover("hover", HOVER_OPEN_DELAY_MS)}
           onPointerLeave={hover(false, HOVER_CLOSE_DELAY_MS)}
           onClick={(event) => {

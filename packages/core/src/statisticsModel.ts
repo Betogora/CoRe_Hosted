@@ -1,6 +1,7 @@
-import type { Card, CardVariant, Deck, MaturityBand, ReviewEvent, ReviewRating, ReviewState } from "./coreTypes.ts";
+import type { Card, Deck, MaturityBand, ReviewEvent, ReviewRating, ReviewState } from "./coreTypes.ts";
 import { reviewStateFromCardStudy } from "./coreModel.ts";
 import { dayKeyFromIndex, dayKeyIndex, learningDayIndexFromLocalTime, normalizeDayStartHour, shiftDayKey } from "./learningDay.ts";
+import { objectRecord } from "./objectRecord.ts";
 import { calculateRetrievability } from "./scheduler.ts";
 import { createStudyHeatmapModelFromCounts, getStudyHeatmapDayKey, type StudyHeatmapModel } from "./studyHeatmapModel.ts";
 import type { AccountStatisticsSnapshot } from "./workspaceReplica.ts";
@@ -167,10 +168,6 @@ const SHORT_DAY_FORMATTER = new Intl.DateTimeFormat("de-DE", { day: "2-digit", m
 const LONG_DAY_FORMATTER = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" });
 const RANGE_DAY_FORMATTER = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
 
-function record(value: unknown): Record<string, unknown> {
-  return value != null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-
 function finite(value: unknown, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
@@ -215,8 +212,8 @@ function localTimeResolver(timeZone: string, dayStartHour: number) {
 }
 
 function snapshot(value: unknown): SchedulerSnapshot {
-  const outer = record(value);
-  const raw = Object.keys(record(outer.card)).length ? record(outer.card) : outer;
+  const outer = objectRecord(value);
+  const raw = Object.keys(objectRecord(outer.card)).length ? objectRecord(outer.card) : outer;
   const rawState = String(raw.state ?? "");
   const state = ["new", "learning", "review", "relearning"].includes(rawState) ? rawState as ReviewState["state"] : "new";
   return {
@@ -505,7 +502,6 @@ export function createStatisticsAccumulator(decks: Deck[], input: StatisticsSele
         forecastCounts.set(dueKey, (forecastCounts.get(dueKey) ?? 0) + 1);
       }
     },
-    addVariant(_deckId: string, _variant: CardVariant) {},
     finish(): StatisticsProjection {
       const startDay = fixedStart ?? earliestDay;
       const nowKey = dayKeyFromIndex(nowLocal.dayIndex);
@@ -610,10 +606,7 @@ export function projectStatistics(decks: Deck[], input: StatisticsSelection): St
   for (const event of [...events].sort((left, right) => {
     return left.cardId.localeCompare(right.cardId) || left.answeredAt.localeCompare(right.answeredAt) || left.id.localeCompare(right.id);
   })) accumulator.addRetentionReview(event);
-  for (const deck of decks) for (const item of deck.cards ?? []) {
-    accumulator.addCard(deck.id, item);
-    for (const variant of item.variants ?? []) accumulator.addVariant(deck.id, variant);
-  }
+  for (const deck of decks) for (const card of deck.cards ?? []) accumulator.addCard(deck.id, card);
   return accumulator.finish();
 }
 

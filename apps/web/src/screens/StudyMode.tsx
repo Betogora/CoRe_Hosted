@@ -114,7 +114,7 @@ function createEasyDaysContext(
 }
 
 /** The horizontal padding `presentationFrame` gives the card text. */
-const NOTE_INSET = "px-[clamp(1rem,3vw,2rem)]";
+const NOTE_INSET = "mx-auto w-full max-w-[50rem] px-[clamp(1rem,3vw,2rem)]";
 const STUDY_OPEN_COUNTS = DAILY_REVIEW_PROGRESS_SEGMENTS.filter((segment) => segment.key !== "learned");
 
 // Cards rendered and media loaded ahead: enough to answer quickly without holding many images.

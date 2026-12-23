@@ -44,8 +44,6 @@ test("deck tree placement moves a complete subtree to any depth and back to the 
   const moved = updateDeckTreePlacement({ decks }, {
     deckId: movedRoot.id,
     parentDeckId: chain.at(-1)!.id,
-    changeType: "deck_moved",
-    reason: "Test",
   });
 
   assert.equal(moved.ok, true);
@@ -56,8 +54,6 @@ test("deck tree placement moves a complete subtree to any depth and back to the 
   const restored = updateDeckTreePlacement({ decks: moved.nextDecks! }, {
     deckId: movedRoot.id,
     parentDeckId: null,
-    changeType: "deck_moved",
-    reason: "Test",
   });
 
   assert.equal(restored.deck?.parentDeckId, null);
@@ -77,8 +73,6 @@ test("deck tree placement validates missing targets, no-op, self reference, and 
   const unchanged = updateDeckTreePlacement({ decks }, {
     deckId: child.id,
     parentDeckId: root.id,
-    changeType: "deck_moved",
-    reason: "Test",
   });
   assert.equal(unchanged.ok, true);
   assert.deepEqual(unchanged.changedDeckIds, []);
@@ -92,8 +86,6 @@ test("deck tree placement keeps sibling names unique and updates descendant path
   const result = updateDeckTreePlacement({ decks: [target, existing, moved, child] }, {
     deckId: moved.id,
     parentDeckId: target.id,
-    changeType: "deck_moved",
-    reason: "Test",
   });
 
   assert.equal(result.deck?.name, "Thema+");

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createPomodoroTimer, createPomodoroTimerFromSeconds, pausePomodoroTimer } from "../pomodoroTimer.ts";
+import { createPomodoroTimerFromSeconds, pausePomodoroTimer } from "../pomodoroTimer.ts";
 import { POMODORO_PRESET_MINUTES, PomodoroTimerControl, StudyTimerTile } from "./pomodoroTimerUi.tsx";
 import { PomodoroPill } from "./PomodoroPill.tsx";
 
@@ -22,7 +22,7 @@ test("PomodoroTimerControl exposes the collapsed global and study entry points a
 });
 
 test("the settings row marks a running timer with its remaining time and keeps the duration as its value", () => {
-  const timer = createPomodoroTimer(25, Date.now() - 5 * 60_000, "pomodoro_running");
+  const timer = createPomodoroTimerFromSeconds(25 * 60, Date.now() - 5 * 60_000, "pomodoro_running");
   assert.ok(timer);
   const markup = renderToStaticMarkup(<PomodoroTimerControl timer={timer} variant="settings" onStart={noop} />);
   assert.match(markup, /<span class="core-tag core-tag-info">Läuft noch 20 Min\.<\/span>/);
@@ -53,7 +53,7 @@ test("a duration with seconds keeps them when the fields are prefilled and names
 });
 
 test("a running tile shows the remaining mm:ss, the elapsed level, pause and a disabled reset", () => {
-  const timer = createPomodoroTimer(25, Date.now() - 5 * 60_000, "pomodoro_tile");
+  const timer = createPomodoroTimerFromSeconds(25 * 60, Date.now() - 5 * 60_000, "pomodoro_tile");
   assert.ok(timer);
   const markup = renderToStaticMarkup(<StudyTimerTile timer={timer} onStart={noop} onPause={noop} onResume={noop} onReset={noop} />);
   assert.match(markup, /data-state="running"/);
@@ -82,11 +82,11 @@ test("the timer text follows the contrast of the Lerntimer color like the heatma
 });
 
 test("PomodoroPill hides without an active timer and pauses or resumes the remaining one", () => {
-  const expiredTimer = createPomodoroTimer(25, Date.now() - 26 * 60_000, "pomodoro_expired");
+  const expiredTimer = createPomodoroTimerFromSeconds(25 * 60, Date.now() - 26 * 60_000, "pomodoro_expired");
   assert.ok(expiredTimer);
   for (const timer of [null, expiredTimer]) assert.equal(renderToStaticMarkup(<PomodoroPill timer={timer} onPauseChange={noop} />), "");
 
-  const timer = createPomodoroTimer(25, Date.now() - 1_000, "pomodoro_render");
+  const timer = createPomodoroTimerFromSeconds(25 * 60, Date.now() - 1_000, "pomodoro_render");
   assert.ok(timer);
   const markup = renderToStaticMarkup(<PomodoroPill timer={timer} onPauseChange={noop} />);
   assert.match(markup, /aria-label="Lerntimer pausieren, noch 25 Min\."/);

@@ -23,7 +23,7 @@ test("FlagPicker names every flag with its shortcut and never relies on color al
   assert.match(markup, /lucide-ban/, "Keine zeigt ein Symbol statt einer Farbe");
   assert.match(markup, /<span class="max-w-full truncate">Keine<\/span>/, "Namen stehen auf jeder Breite unter dem Icon");
   assert.doesNotMatch(markup, /sr-only/, "Namen werden auf keiner Breite ausgeblendet");
-  assert.match(markup, /aria-pressed="true" aria-label="Flagge Grün" class="[^"]*border-core-action/, "die gewählte Flagge trägt den Auswahlrahmen");
+  assert.match(markup, /aria-pressed="true" aria-label="Flagge Grün" class="[^"]*bg-core-action-soft/, "die gewählte Flagge trägt die Auswahlfläche");
   assert.match(markup, />Grün<\/span>/);
   assert.match(markup, /Namen bearbeiten/);
   const none = renderToStaticMarkup(<FlagPicker value={0} onValueChange={() => undefined} />);

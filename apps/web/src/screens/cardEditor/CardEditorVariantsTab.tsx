@@ -1,7 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import React from "react";
 import { MoreHorizontal, Pencil, PowerOff, RefreshCw, RotateCcw, Sparkles, Trash2, type LucideIcon } from "lucide-react";
-import type { DecksScreenProps } from "../../appScreenProps.ts";
 import { activeVariantRefusal, isEditedVariant } from "#core/coreModel.ts";
 import { cardVariantSource, classifyCardEligibility, describeVariantReadiness, variantNumber } from "#core/coreVariantService.ts";
 import type { Card, CardVariant, Deck, Note } from "#core/coreTypes.ts";

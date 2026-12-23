@@ -49,7 +49,7 @@ export interface UiPreferences {
   /** Names of the flags 1–7; an empty name stands for the color name. */
   flagNames: string[];
   savedSearches: SavedCardSearch[];
-  /** Newest pin first, at most four. */
+  /** Newest pin first. */
   dashboardPinnedDeckIds: string[];
   /** Learning days on which a deck was started, within the 14 latest of them; merged as a set across devices. */
   dashboardStudyDays: DashboardStudyDay[];

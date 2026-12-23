@@ -15,6 +15,7 @@ import { CreationMenu, CreationMenuForm } from "../ui/CreationMenu.tsx";
 import { StatusMessage, useToast } from "../ui/feedbackUi.tsx";
 import { FileDropField } from "../ui/FileDropField.tsx";
 import { CoreCheckbox, CoreSlider } from "../ui/formControls.tsx";
+import { useUnloadWarning } from "../useUnloadWarning.ts";
 import { QuizResult, QuizSaveCards } from "./QuizResult.tsx";
 import { QuizRun, quizLeaveDescription, type QuizRunState } from "./QuizRun.tsx";
 import { formatBytes } from "./screenConstants.ts";
@@ -99,10 +100,9 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
     if (!answered) return;
     const focus = () => panelRef.current?.querySelector<HTMLElement>(".core-quiz-bar button")?.focus();
     onDraftStateChange({ focus, leave: { title: "Quiz verlassen?", description: quizLeaveDescription(answered) } });
-    const preventUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    window.addEventListener("beforeunload", preventUnload);
-    return () => { onDraftStateChange(null); window.removeEventListener("beforeunload", preventUnload); };
+    return () => onDraftStateChange(null);
   }, [answered, onDraftStateChange]);
+  useUnloadWarning(Boolean(answered));
 
   async function persist(quiz: Quiz) {
     const show = (shown: Quiz) => setQuizzes((current) => current && [shown, ...current.filter((item) => item.id !== shown.id)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));

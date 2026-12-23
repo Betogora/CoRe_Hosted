@@ -1,4 +1,4 @@
-/** Scroll offsets of the page: the window below xl, the screen region from xl on; the other one stays 0. */
+/** Scroll offsets of the page: the window below md, the screen region from md on; the other one stays 0. */
 export interface ScrollOffsets {
   window: number;
   region: number;

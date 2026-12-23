@@ -9,7 +9,6 @@ export interface CardStudyStateControlsProps {
   onMarkedChange: (marked: boolean) => void;
   onSuspendedChange: (suspended: boolean) => void;
   disabled?: boolean;
-  className?: string;
 }
 
 function CardStudyStateRow({ icon: Icon, label, children, disabled = false }: {
@@ -35,10 +34,9 @@ export function CardStudyStateControls({
   onMarkedChange,
   onSuspendedChange,
   disabled = false,
-  className = "",
 }: CardStudyStateControlsProps) {
   return (
-    <div className={className} data-card-study-state-controls="true">
+    <div data-card-study-state-controls="true">
       <CardStudyStateRow icon={Star} label="Markieren" disabled={disabled}>
         <CardMarkButton marked={marked} disabled={disabled} onMarkedChange={onMarkedChange} />
       </CardStudyStateRow>

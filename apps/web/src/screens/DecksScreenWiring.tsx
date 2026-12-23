@@ -8,7 +8,7 @@ import { useDeckPractice } from "./useDeckPractice.tsx";
 import { useDeckVariants } from "./useDeckVariants.ts";
 
 export function DecksScreenWiring() {
-  const { navigation, settings, clock, studyStart, cardCommands, cardEditorServices, deckCommands, variantBatch, requestDeckCoreMode, hydration, mediaStore, learningContent } = useAppServices();
+  const { navigation, settings, clock, studyStart, cardCommands, cardEditorServices, deckCommands, variantBatch, hydration, mediaStore, learningContent } = useAppServices();
   const workspaceStore = useWorkspaceStore();
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const { focusedDeckId, selectedCardId, deckContent, deckContentTab, cardEditorTab, cardEditorReturnContext, cardQuery, navigateToRoute, navigateToView, navigateToViewNow } = navigation;
@@ -37,24 +37,24 @@ export function DecksScreenWiring() {
         learnAheadMinutes={clock.globalSchedulerPreferences.learnAheadMinutes}
         timeZone={clock.learningTimeZone}
         mediaStore={mediaStore}
-        onSetDeckCoreMode={requestDeckCoreMode}
+        onSetDeckCoreMode={deckCommands.setDeckCoreMode}
         onSaveNote={cardCommands.saveDeckNote}
         onSetCardStudyState={cardCommands.setCardStudyState}
         onDuplicateNote={cardCommands.duplicateDeckNote}
         onGenerateVariant={cardCommands.generateDeckCardVariant}
-        selectionVariants={hydration && !variantBatch.running ? {
+        selectionVariants={!variantBatch.running ? {
           count: (cardIds, signal) => variantBatch.count(null, { cardIds }, signal),
           start: ({ deckId, cardIds }) => {
             const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === deckId);
             if (deck) variantBatch.start(deck, { cardIds });
           },
         } : undefined}
-        onRunCardBatch={hydration ? cardCommands.runDeckCardBatch : undefined}
-        onPrepareTextReplace={hydration ? cardCommands.prepareDeckTextReplace : undefined}
-        onStudyHits={hydration ? studyStart.startHitSession : undefined}
-        onListSurplusDuplicateIds={hydration?.listSurplusDuplicateIds}
-        onLoadPracticeCards={hydration ? async (cardIds) => (await hydration.openCards(cardIds)).filter((body): body is { card: Card; note: Note } => Boolean(body)) : undefined}
-        onListHitCardIds={hydration ? (request) => hydration.listCardIds(request) : undefined}
+        onRunCardBatch={cardCommands.runDeckCardBatch}
+        onPrepareTextReplace={cardCommands.prepareDeckTextReplace}
+        onStudyHits={studyStart.startHitSession}
+        onListSurplusDuplicateIds={hydration.listSurplusDuplicateIds}
+        onLoadPracticeCards={async (cardIds) => (await hydration.openCards(cardIds)).filter((body): body is { card: Card; note: Note } => Boolean(body))}
+        onListHitCardIds={(request) => hydration.listCardIds(request)}
         selectedDeckId={focusedDeckId}
         selectedCardId={selectedCardId}
         cardEditorTab={cardEditorTab}

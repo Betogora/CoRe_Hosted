@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { stableContentHash } from "./ids.ts";
+import { isDayKey } from "./learningDay.ts";
 import type { ExamDailyTask, ExamPlan, ExamPlanningSettings, StudyTimeCapacity } from "./coreTypes.ts";
 
 /** Upper bounds keep the profile small enough to load with every start. */
@@ -8,10 +9,7 @@ export const EXAM_RETENTION_LEVELS = [0.85, 0.9, 0.95, 0.97] as const;
 /** Root of an exam session; it only scopes the queue and lifts its limits, answers stay with each card's own deck. */
 export const EXAM_SESSION_DECK_ID = "exam-session";
 
-const daySchema = v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/), v.check((key) => {
-  const date = new Date(`${key}T12:00:00Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === key;
-}));
+const daySchema = v.pipe(v.string(), v.check((key) => isDayKey(key)));
 const identifier = v.pipe(v.string(), v.minLength(1), v.maxLength(200));
 const minutes = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1440));
 const studyTimeSchema = v.pipe(v.strictObject({

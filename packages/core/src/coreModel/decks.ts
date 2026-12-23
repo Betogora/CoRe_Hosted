@@ -1,6 +1,7 @@
 import type { Card, Deck, DeckSource, ReviewEvent } from "../coreTypes.ts";
 import { CORE_DECK_SOURCES, createDefaultDeckSettings } from "./coreValues.ts";
 import { makeId } from "../ids.ts";
+import { objectRecord } from "../objectRecord.ts";
 
 type DeckSettingsInput = Parameters<typeof createDefaultDeckSettings>[0];
 interface CoreDeckInput {
@@ -21,8 +22,6 @@ interface CoreDeckInput {
   deletedAt?: string | null;
   updatedByDeviceId?: string | null;
 }
-
-function objectRecord(value: unknown): Record<string, unknown> { return value !== null && typeof value === "object" ? value as Record<string, unknown> : {}; }
 
 function splitDeckPath(name: unknown, hierarchyPath: unknown): string[] {
   if (Array.isArray(hierarchyPath) && hierarchyPath.length > 0) {

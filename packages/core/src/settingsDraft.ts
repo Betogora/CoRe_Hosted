@@ -86,19 +86,14 @@ export function normalizeDeckSettingsDraft(draft: DeckSettingsDraft): DeckSettin
 }
 
 function changedValue<T>(baseline: T, draft: T, target: T): T {
-  if (Array.isArray(draft)) {
-    return settingsDraftsEqual(baseline, draft) ? target : draft;
-  }
-  if (draft && typeof draft === "object") {
-    const baselineRecord = (baseline ?? {}) as Record<string, unknown>;
-    const draftRecord = draft as Record<string, unknown>;
-    const targetRecord = (target ?? {}) as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(draftRecord).map(([key, value]) => [
-      key,
-      changedValue(baselineRecord[key], value, targetRecord[key]),
-    ])) as T;
-  }
-  return Object.is(baseline, draft) ? target : draft;
+  if (settingsDraftsEqual(baseline, draft)) return target;
+  if (!draft || typeof draft !== "object" || Array.isArray(draft) || !target) return draft;
+  const baselineRecord = (baseline ?? {}) as Record<string, unknown>;
+  const targetRecord = target as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(draft).map(([key, value]) => [
+    key,
+    changedValue(baselineRecord[key], value, targetRecord[key]),
+  ])) as T;
 }
 
 const DEFAULT_APPEARANCE = normalizeDeckAppearance();
@@ -140,5 +135,5 @@ export function settingsDraftsEqual<T>(left: T, right: T): boolean {
 
 /** Fields the learner left untouched follow a newly persisted value, so saving never writes back a stale one. */
 export function rebaseSettingsDraft<T extends object>(draft: T, baseline: T, persisted: T): T {
-  return Object.fromEntries(Object.entries(persisted).map(([key, value]) => [key, settingsDraftsEqual(draft[key as keyof T], baseline[key as keyof T]) ? value : draft[key as keyof T]])) as T;
+  return changedValue(baseline, draft, persisted);
 }

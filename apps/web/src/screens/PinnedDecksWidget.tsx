@@ -88,7 +88,7 @@ export function PinnedDecksWidget({ rows, decks, pinnedDeckIds, frequentDeckIds,
             </div>
           </div>
           <div className="flex items-center gap-1">
-            {startable ? <button type="button" className="core-action-primary dashboard-pin-play" aria-label={`${row.path} lernen`} onClick={() => onStudy(row)}>
+            {startable ? <button type="button" className="core-action-primary core-play-button core-play-button-soft" aria-label={`${row.path} lernen`} onClick={() => onStudy(row)}>
               <Play size={16} fill="currentColor" aria-hidden="true" />
             </button> : null}
             {isPinned

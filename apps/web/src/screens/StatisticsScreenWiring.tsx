@@ -5,15 +5,13 @@ import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { StatisticsScreen } from "./StatisticsScreen.tsx";
 
 export function StatisticsScreenWiring() {
-  const { navigation, clock, hydration: workspaceHydrationService } = useAppServices();
+  const { navigation, clock, hydration } = useAppServices();
   const decks = useWorkspaceValue((snapshot) => snapshot.state?.decks);
   const { learningNow, learningTimeZone, globalSchedulerPreferences } = clock;
   const queryStatistics = React.useCallback(
-    ({ period, deckIds }: { period: StatisticsPeriod; deckIds: StatisticsDeckSelection }) => {
-      if (!workspaceHydrationService) throw new Error("Die Statistik ist noch nicht bereit.");
-      return workspaceHydrationService.queryStatistics({ period, deckIds, now: learningNow, timeZone: learningTimeZone, dayStartHour: globalSchedulerPreferences.dayStartHour });
-    },
-    [globalSchedulerPreferences.dayStartHour, learningNow, learningTimeZone, workspaceHydrationService],
+    ({ period, deckIds }: { period: StatisticsPeriod; deckIds: StatisticsDeckSelection }) =>
+      hydration.queryStatistics({ period, deckIds, now: learningNow, timeZone: learningTimeZone, dayStartHour: globalSchedulerPreferences.dayStartHour }),
+    [globalSchedulerPreferences.dayStartHour, hydration, learningNow, learningTimeZone],
   );
   if (!decks) return null;
   return (
