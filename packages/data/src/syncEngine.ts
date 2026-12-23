@@ -428,12 +428,8 @@ export function createSyncEngine({
   }
 
   function scheduleRetry(error: unknown) {
+    // Also with an empty outbox: then the pull failed, and this device still lacks changes of the others.
     const pendingCount = outbox.count();
-    if (pendingCount === 0 || currentStatus.status === "conflict") {
-      resetRetry();
-      return null;
-    }
-
     lastRetryableError = error;
     if (!safelyIsOnline()) {
       clearRetryTimer();
@@ -575,6 +571,7 @@ export function createSyncEngine({
     pendingCount() {
       return outbox.count();
     },
+    status: () => currentStatus,
 
     requestSync() {
       requestLocalSync();
@@ -703,7 +700,8 @@ export function createSyncEngine({
       } else if (syncIntervalMinutes > 0) {
         scheduleInterval();
         // A change made before the lifecycle started (the app is usable before the first sync ends) had no debounce.
-        if (outbox.count() > 0) flushForActiveLifecycle();
+        // A sync that failed before it had no retry.
+        if (outbox.count() > 0 || lastRetryableError) flushForActiveLifecycle();
       }
 
       let cleanedUp = false;

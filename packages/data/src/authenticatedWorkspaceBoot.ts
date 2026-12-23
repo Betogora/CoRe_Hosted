@@ -1,9 +1,10 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { clearCloudAuthRedirectParams, getCloudWorkspaceUser, getPersistedCloudUser, loadCloudProfileChange, readCloudAuthRedirectOutcome, readStoredSessionUser } from "./cloudAuth.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
-import type { Profile } from "#core/coreTypes.ts";
+import type { Profile, SyncStatus } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { markReplicaStartupGate, markSessionChecked, markStartupPhaseReady, markStartupPhaseStarted } from "./appPerformance.ts";
+import { createSyncPendingStatus } from "./accountSession.ts";
 import type { SyncConflictDecision } from "./cloudConflicts.ts";
 import type { WorkspaceRepository } from "./workspaceRepository.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
@@ -47,8 +48,7 @@ interface AuthenticatedWorkspaceBootstrapResult {
 
 interface AuthenticatedWorkspaceCloudResult {
   syncEngine: AccountSyncEngine;
-  conflictCount: number;
-  pendingCount: number;
+  syncStatus: SyncStatus;
   /** false when the first sync sent, pulled and found nothing, as `appSyncLifecycle` judges a later one. */
   changed: boolean;
 }
@@ -293,8 +293,7 @@ async function finishAuthenticatedWorkspaceCloudSync(
   await repository.flush();
   return {
     syncEngine,
-    conflictCount: syncResult?.conflicts?.length ?? 0,
-    pendingCount: syncEngine.pendingCount(),
+    syncStatus: syncEngine.status().status === "saved" && syncEngine.pendingCount() > 0 ? createSyncPendingStatus(syncEngine.pendingCount()) : syncEngine.status(),
     changed: firstSyncChanged(syncResult, conflictCardIdsBefore, repository.getSyncConflictCardIds()),
   };
 }

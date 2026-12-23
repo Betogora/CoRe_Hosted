@@ -671,6 +671,33 @@ test("retryable failures use capped backoff and manual flush bypasses it", async
   stop();
 });
 
+test("ein gescheitertes Holen meldet sich auch ohne eigene Änderungen und wird wiederholt, vor dem Lifecycle wie danach", async () => {
+  const timers = createFakeTimers();
+  let pulls = 0;
+  const engine = createTestEngine({
+    adapter: {},
+    outbox: createTestOutbox(),
+    device,
+    async pullChanges() {
+      pulls += 1;
+      if (pulls < 3) throw Object.assign(new Error("server"), { status: 503 });
+    },
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+    random: () => 1,
+  });
+  await engine.syncNow();
+  assert.equal(engine.status().status, "pending", "nicht „läuft“ und nicht „synchronisiert“");
+
+  const stop = engine.startSyncLifecycle({ onStatus() {}, intervalMinutes: 5 });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([pulls, engine.status().status], [2, "pending"], "der Lifecycle holt den ersten Versuch nach");
+  await timers.runNext();
+  await timers.runNext();
+  assert.deepEqual([pulls, engine.status().status], [3, "saved"]);
+  stop();
+});
+
 test("non-retryable failures surface without scheduling a timer", async () => {
   const timers = createFakeTimers();
   const engine = createTestEngine({

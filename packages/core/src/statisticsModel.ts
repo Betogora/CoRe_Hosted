@@ -628,11 +628,13 @@ export function mergeAccountStatisticsSnapshot(
     ? createBuckets(dayKeyIndex(allTimeStartKey), dayKeyIndex(lastKey), "all").map(({ point }) => point)
     : projection.activity;
   const firstKey = activityTemplate[0]?.key ?? lastKey;
+  const countsByDay = new Map(Object.entries(snapshotValue.heatmapByDay));
   for (const event of pendingReviews) {
     if (!projection.scopeDeckIds.includes(event.deckId)) continue;
     const timestamp = Date.parse(String(event.answeredAt || event.createdAt || ""));
     if (!Number.isFinite(timestamp) || event.rating === "manual" || !RATINGS.includes(event.rating)) continue;
     const dayKey = dayKeyFromIndex(resolveLocalTime(timestamp).dayIndex);
+    countsByDay.set(dayKey, (countsByDay.get(dayKey) ?? 0) + 1);
     if (dayKey < firstKey || dayKey > lastKey) continue;
     const eventCategory = category(snapshot(event.schedulerBefore));
     const row = daily.get(dayKey) ?? {
@@ -681,13 +683,6 @@ export function mergeAccountStatisticsSnapshot(
   const successful = selectedDays.reduce((sum, [, row]) => sum + row.successful, 0);
   const timedCount = selectedDays.reduce((sum, [, row]) => sum + row.timedCount, 0);
   const totalDurationMs = selectedDays.reduce((sum, [, row]) => sum + row.durationMs, 0);
-  const countsByDay = new Map(Object.entries(snapshotValue.heatmapByDay));
-  for (const event of pendingReviews) {
-    const timestamp = Date.parse(String(event.answeredAt || event.createdAt || ""));
-    if (!Number.isFinite(timestamp) || !projection.scopeDeckIds.includes(event.deckId)) continue;
-    const key = dayKeyFromIndex(resolveLocalTime(timestamp).dayIndex);
-    countsByDay.set(key, (countsByDay.get(key) ?? 0) + 1);
-  }
   const studyHeatmap = createStudyHeatmapModelFromCounts({
     todayKey: projection.studyHeatmap.todayKey,
     countsByDay,
