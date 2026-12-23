@@ -5,7 +5,6 @@ import type { AppRoute, AppViewId, CardEditorTab, CreationCompletionKind, DeckCo
 import {
   appRouteToUrl,
   areAppRoutesEqual,
-  createAppHistoryState,
   createViewRoute,
   normalizeAppRoute,
   parseAppRouteFromUrl,
@@ -105,7 +104,7 @@ interface UseAppNavigationOptions {
   authPhase: AuthPhase;
   defaultViewId: AppViewId;
   onBeforeNavigation?: (route: AppRoute, source: "app" | "browser") => boolean;
-  /** Scrolls the views from xl on; below, the window scrolls. */
+  /** Scrolls the views from md on; below, the window scrolls. */
   scrollRegionRef?: React.RefObject<HTMLElement | null>;
 }
 
@@ -136,7 +135,7 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation,
     return normalized;
   }, []);
 
-  const writeBrowserRoute = React.useCallback((route: unknown, { replace = false, apply = true, preserveHash = false }: { replace?: boolean; apply?: boolean; preserveHash?: boolean } = {}) => {
+  const writeBrowserRoute = React.useCallback((route: unknown, { replace = false, preserveHash = false }: { replace?: boolean; preserveHash?: boolean } = {}) => {
     const normalized = normalizeAppRoute(route);
     const url = `${appRouteToUrl(normalized)}${preserveHash ? window.location.hash : ""}`;
     const position = replace ? historyPositionRef.current : historyPositionRef.current + 1;
@@ -146,7 +145,7 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation,
     }
     modalHistory.write(() => {
       const historyState = {
-        ...createAppHistoryState(normalized, { currentState: withoutModalDepth(window.history.state) }),
+        ...withoutModalDepth(window.history.state),
         [appHistoryPositionKey]: position,
       };
       if (replace) window.history.replaceState(historyState, "", url);
@@ -154,7 +153,7 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation,
     });
     historyPositionRef.current = position;
     currentRouteRef.current = normalized;
-    if (apply) setProjection(projectAppRoute(normalized));
+    setProjection(projectAppRoute(normalized));
     return normalized;
   }, [scrollPage]);
 
@@ -193,8 +192,7 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation,
 
   const resetBrowserRouteToDefault = React.useCallback(() => {
     historyInitializedRef.current = false;
-    writeBrowserRoute(createViewRoute(defaultViewId), { replace: true, apply: false });
-    setProjection(projectAppRoute(createViewRoute(defaultViewId)));
+    writeBrowserRoute(createViewRoute(defaultViewId), { replace: true });
   }, [defaultViewId, writeBrowserRoute]);
 
   React.useEffect(() => {

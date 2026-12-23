@@ -1,6 +1,6 @@
 import { parseCardSearchQuery, pathMatchesCardSearch } from "#core/cardSearchQuery.ts";
 import type { Deck } from "#core/coreTypes.ts";
-import { CARD_TABLE_PAGE_SIZE, createCardTableModel, createCardTableRow, sameCardTableSort, type CardTableSort, type LibraryOptions } from "#core/libraryModel.ts";
+import { createCardTableRow, deckPath, orderDeckTree, sameCardTableSort, type CardTableSort, type LibraryOptions } from "#core/libraryModel.ts";
 import type { CardCatalogEntry } from "#core/workspaceReplica.ts";
 
 export function cardCount(count: number) {
@@ -11,11 +11,7 @@ export function cardCount(count: number) {
 
 type CardTableRow = ReturnType<typeof createCardTableRow>;
 
-function normalize(value: unknown): string {
-  return String(value ?? "").trim().toLowerCase();
-}
-
-/** Loaded windows of one card list (a deck or the flat hit list); it only counts while query and sort still match. */
+/** Loaded windows of the hit list; it only counts while query and sort still match. */
 interface CardTableList {
   pages: Readonly<Record<number, CardCatalogEntry[]>>;
   pageSize: number;
@@ -36,69 +32,32 @@ function cachedCardTableRow(entry: CardCatalogEntry, options: Pick<LibraryOption
   return row;
 }
 
-/**
- * Rows of one list by position: the loaded pages of the current query and sort, or while they are requested the
- * previous list as a stale placeholder. `totalCount` is the list length the virtual table reserves rows for.
- */
-function createCardTableListRows(
-  list: CardTableList | undefined,
-  { query, cardSort, awaitingPages, fallbackTotal, ...rowOptions }: Pick<LibraryOptions, "dayStartHour" | "timeZone"> & {
-    query: string;
-    cardSort: CardTableSort;
-    awaitingPages: boolean;
-    fallbackTotal: number;
-  },
-) {
-  const current = list && list.query === query && sameCardTableSort(list.sort, cardSort) ? list : undefined;
-  const loading = awaitingPages && !current;
-  const shown = current ?? (loading ? list : undefined);
-  const rowsByIndex = new Map<number, CardTableRow>();
-  let end = 0;
-  for (const page of Object.keys(shown?.pages ?? {}).map(Number).sort((left, right) => left - right)) {
-    const offset = page * (shown?.pageSize ?? CARD_TABLE_PAGE_SIZE);
-    shown!.pages[page].forEach((entry, index) => rowsByIndex.set(offset + index, cachedCardTableRow(entry, rowOptions)));
-    // An empty page (asked for while a longer list was still shown) does not lengthen the list.
-    if (shown!.pages[page].length) end = Math.max(end, offset + shown!.pages[page].length);
-  }
-  const cardRows = [...rowsByIndex.values()];
-  const totalCardCount = Math.max(end, Math.floor(shown?.totalCount ?? fallbackTotal));
-  return { rowsByIndex, cardRows, totalCardCount, loading };
-}
-
-export function createPagedCardTableModel(
-  decks: Deck[],
-  cardPages: Readonly<Record<string, CardTableList | undefined>> | undefined,
-  options: Omit<LibraryOptions, "query" | "cardSort" | "notesById"> & {
-    query: string;
-    cardSort: CardTableSort;
-    awaitingPages: boolean;
-  },
-) {
-  const { query, cardSort, awaitingPages, ...modelOptions } = options;
-  const originalDecks = new Map(decks.map((deck) => [deck.id, deck]));
-  const baseModel = createCardTableModel(decks.map((deck) => ({ ...deck, cards: [] })), modelOptions);
-  const normalizedQuery = normalize(query);
+/** Decks in tree order with their path; `deckMatches` marks those the search names. */
+export function createDeckGroups(decks: Deck[], query: string) {
   const search = parseCardSearchQuery(query);
-  const allGroups = baseModel.allGroups.map((group) => {
-    const list = createCardTableListRows(cardPages?.[group.id], {
-      query, cardSort, awaitingPages, dayStartHour: options.dayStartHour, timeZone: options.timeZone,
-      fallbackTotal: normalizedQuery ? 0 : options.deckSummaries?.get(group.id)?.inventory.totalCards ?? 0,
-    });
-    const deckMatches = pathMatchesCardSearch(group.path, search);
-    return { ...group, deck: originalDecks.get(group.id) ?? group.deck, ...list, deckMatches };
+  return orderDeckTree(decks).map(({ deck }) => {
+    const path = deckPath(deck);
+    return { id: deck.id, deck, path, deckMatches: pathMatchesCardSearch(path, search) };
   });
-  const groups = allGroups.filter((group) => (
-    !normalizedQuery
-    || group.deckMatches
-    || group.totalCardCount > 0
-    || group.loading
-  ));
-  return { allGroups, groups, cardSort };
 }
 
+/**
+ * Rows of the hit list by position: the loaded pages of the current query and sort, or while they are requested the
+ * previous list as a stale placeholder. `totalCardCount` is the list length the virtual table reserves rows for.
+ */
 export function createHitListModel(
   list: CardTableList | undefined,
-  options: Pick<LibraryOptions, "dayStartHour" | "timeZone"> & { query: string; cardSort: CardTableSort; awaitingPages: boolean },
+  { query, cardSort, ...rowOptions }: Pick<LibraryOptions, "dayStartHour" | "timeZone"> & { query: string; cardSort: CardTableSort },
 ) {
-  return createCardTableListRows(list, { ...options, fallbackTotal: 0 });
+  const loading = !(list && list.query === query && sameCardTableSort(list.sort, cardSort));
+  const rowsByIndex = new Map<number, CardTableRow>();
+  let end = 0;
+  for (const page of Object.keys(list?.pages ?? {}).map(Number).sort((left, right) => left - right)) {
+    const entries = list!.pages[page];
+    const offset = page * list!.pageSize;
+    entries.forEach((entry, index) => rowsByIndex.set(offset + index, cachedCardTableRow(entry, rowOptions)));
+    // An empty page (asked for while a longer list was still shown) does not lengthen the list.
+    if (entries.length) end = Math.max(end, offset + entries.length);
+  }
+  return { rowsByIndex, cardRows: [...rowsByIndex.values()], totalCardCount: Math.max(end, Math.floor(list?.totalCount ?? 0)), loading };
 }

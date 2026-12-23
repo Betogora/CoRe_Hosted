@@ -31,7 +31,7 @@ function ankiPackage(input: Partial<AnkiPackage> & Pick<AnkiPackage, "models" | 
     collectionCreatedAt: CREATED_SECONDS,
     decks: [{ id: "10", name: "Stapel", filtered: false }],
     reviewHistory: { entries: [], totalRows: 0, skippedRows: 0, resetsByCard: {} },
-    media: { format: "media-entries", files: [], missing: [] },
+    media: { format: "media-entries", files: [] },
     ...input,
   };
 }
@@ -45,7 +45,7 @@ test("Medien werden normalisiert, je SHA-1 einmal übernommen und nur aus src, p
     models: { 1: basic },
     notes: [note("100", "1", ['<img src="kopie.png"> <img src="Ärzte.png"> <a href="link.png">Link</a>', "[sound:fehlt.mp3]"])],
     cards: [card("200", "100")],
-    media: { format: "media-entries", missing: [], files: [media("bild.png", "aaa"), media("kopie.png", "aaa"), media("Ärzte.png", "bbb"), media("schrift.woff", "ccc")] },
+    media: { format: "media-entries", files: [media("bild.png", "aaa"), media("kopie.png", "aaa"), media("Ärzte.png", "bbb"), media("schrift.woff", "ccc")] },
   }), { importedAt: IMPORTED_AT });
 
   const front = graph.notes[0].content.fields[0].html;
@@ -143,7 +143,7 @@ test("Vorlagenmedien mit `_` aus CSS und Template kommen nur bei Notiztypen im O
     models: { 8: custom, 9: stock, 10: scripted },
     notes: [note("100", "8", ["Frage", "Antwort"]), note("101", "9", ["Frage", "Antwort"]), note("102", "10", ["Frage", "Antwort"])],
     cards: [card("200", "100"), card("201", "101"), card("202", "102")],
-    media: { format: "media-entries", missing: [], files: [media("_eigen.woff2", "a1"), media("_hintergrund.png", "b2"), media("_logo.png", "c3"), media("_ungenutzt.png", "d4")] },
+    media: { format: "media-entries", files: [media("_eigen.woff2", "a1"), media("_hintergrund.png", "b2"), media("_logo.png", "c3"), media("_ungenutzt.png", "d4")] },
   }), { importedAt: IMPORTED_AT });
 
   assert.deepEqual(graph.notes[0].media, { "_eigen.woff2": "a1", "_hintergrund.png": "b2", "_logo.png": "c3" });
@@ -189,7 +189,7 @@ test("Native Bildverdeckung findet Bild und Masken über die Feld-Tags, auch ums
     models: { 7: occlusion },
     notes: [note("100", "7", ['<img src="bild.png">', "{{c1::image-occlusion:rect:left=.1:top=.2:width=.3:height=.4}}", "Kopf"])],
     cards: [card("200", "100", 0)],
-    media: { format: "media-entries", missing: [], files: [media("bild.png", "aaa")] },
+    media: { format: "media-entries", files: [media("bild.png", "aaa")] },
   }), { importedAt: IMPORTED_AT });
   const interaction = graph.notes[0].content.interaction;
   assert.equal(interaction.kind, "image-occlusion");

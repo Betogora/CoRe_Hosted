@@ -181,14 +181,18 @@ const noteHtmlFilter = new FilterXSS({
   },
 });
 
+function closeVoidTagsAndProtectLinks(html: string) {
+  return html
+    .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
+    .replace(/<a\b(?![^>]*\brel=)/gi, '<a rel="noopener noreferrer"');
+}
+
 /**
  * Semantic markup without layout, fonts or remote media. Classes and `data-*` stay for the original layout of imported
  * cards; the CoRe design ignores them.
  */
 export function sanitizeNoteHtml(html: unknown) {
-  return noteHtmlFilter.process(String(html ?? ""))
-    .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
-    .replace(/<a\b(?![^>]*\brel=)/gi, '<a rel="noopener noreferrer"');
+  return closeVoidTagsAndProtectLinks(noteHtmlFilter.process(String(html ?? "")));
 }
 
 const layoutHtmlFilter = new FilterXSS({
@@ -202,16 +206,11 @@ const layoutHtmlFilter = new FilterXSS({
 
 /** Expanded template of an imported card's original layout: classes, ids, `data-*` and inline layout stay. */
 export function sanitizeLayoutHtml(html: string) {
-  return layoutHtmlFilter.process(html)
-    .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
-    .replace(/<a\b(?![^>]*\brel=)/gi, '<a rel="noopener noreferrer"');
+  return closeVoidTagsAndProtectLinks(layoutHtmlFilter.process(html));
 }
 
 export function sanitizeCardHtml(html: unknown) {
-  const sanitized = cardHtmlFilter.process(String(html ?? ""));
-  return sanitized
-    .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
-    .replace(/<a\b(?![^>]*\brel=)/gi, '<a rel="noopener noreferrer"');
+  return closeVoidTagsAndProtectLinks(cardHtmlFilter.process(String(html ?? "")));
 }
 
 export function stripHtml(html: unknown) {

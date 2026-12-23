@@ -17,6 +17,7 @@ import { SummaryDocumentEditor } from "./SummaryDocumentEditor.tsx";
 import { CoreSelect } from "../ui/selectUi.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { useSaveShortcut } from "../ui/useSaveShortcut.ts";
+import { useUnloadWarning } from "../useUnloadWarning.ts";
 
 const SOURCE_MATERIAL = [{ value: "cards-and-source", label: "Karten und Quelle" }, { value: "source", label: "Nur Quelle" }] as const;
 
@@ -164,12 +165,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
   }, [dirty, busy, persist, onDraftStateChange]);
   useSaveShortcut(view === "editor", dirty && !busy ? () => void persist() : null);
 
-  React.useEffect(() => {
-    if (!dirty) return;
-    const preventUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    window.addEventListener("beforeunload", preventUnload);
-    return () => window.removeEventListener("beforeunload", preventUnload);
-  }, [dirty]);
+  useUnloadWarning(dirty);
 
   function request(run: () => void) {
     if (busy) return;

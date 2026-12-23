@@ -69,7 +69,7 @@ export function useWorkspaceSync({ authPhase, repository, syncEngine, hydration,
       setAppState(repository.getShellState());
       return result;
     } catch (error) {
-      if (repository) setAppState(repository.getShellState());
+      setAppState(repository.getShellState());
       setSyncStatus(createSyncErrorStatus(formatCloudAuthError(error, "Konfliktentscheidung konnte nicht gespeichert werden.")));
       throw error;
     }

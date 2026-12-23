@@ -12,6 +12,7 @@ import { CoreTooltip } from "./tooltipUi.tsx";
 import { DeckAppearanceIcon, getDeckAppearance } from "./deckAppearance.tsx";
 import { LEARNING_STATUS_UI } from "./learningStatusUi.ts";
 import { useStableCallback } from "./useStableCallback.ts";
+import { useBrowserLayoutEffect } from "./useBrowserLayoutEffect.ts";
 import { revealShellHeader } from "./shellBack.ts";
 import { useDragChip } from "./useDragChip.tsx";
 import type { DeckTreeView } from "./deckTreeView.ts";
@@ -22,14 +23,12 @@ const DECK_COUNT_DEFINITIONS = [
   { ...LEARNING_STATUS_UI.due, valueKey: "dueCards", metric: "due" },
 ] as const;
 
-const useDeckNameLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
-
 function AdaptiveDeckName({ name, className }: { name: string; className: string }) {
   const containerRef = React.useRef<HTMLSpanElement>(null);
   const measurementRef = React.useRef<HTMLSpanElement>(null);
   const [wraps, setWraps] = React.useState(false);
 
-  useDeckNameLayoutEffect(() => {
+  useBrowserLayoutEffect(() => {
     const container = containerRef.current;
     const measurement = measurementRef.current;
     if (!container || !measurement) return undefined;

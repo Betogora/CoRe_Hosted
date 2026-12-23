@@ -82,7 +82,6 @@ const calibrationSchema = v.strictObject({
 const ledgerSchema = v.strictObject({ runs: v.array(runSchema), calibrations: v.array(calibrationSchema) });
 
 export type EvalRun = v.InferOutput<typeof runSchema>;
-export type EvalCalibration = v.InferOutput<typeof calibrationSchema>;
 export type EvalLedger = v.InferOutput<typeof ledgerSchema>;
 /**
  * Die Reihe eines Anfragetyps sind seine Läufe auf dem Entscheidungsteil. `number` zählt innerhalb der Reihe; `reference`

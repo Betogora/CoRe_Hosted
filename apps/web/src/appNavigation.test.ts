@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   appRouteToUrl,
   areAppRoutesEqual,
-  createAppHistoryState,
   createReviewReturnContext,
   createStudyRoute,
   createViewRoute,
@@ -240,14 +239,6 @@ test("review return preserves deck content through URL reloads", () => {
   const learning = parseAppRouteFromUrl("/decks/deck_a/review?returnView=learn&returnContent=1");
   assert.ok(learning.mode === "study");
   assert.equal(learning.returnContext.deckContent, undefined);
-});
-
-test("stores app routes in browser history state without losing external state", () => {
-  const route = createViewRoute("lernen");
-  const state = createAppHistoryState(route, { currentState: { external: "kept" } });
-
-  assert.equal(state.external, "kept");
-  assert.equal(areAppRoutesEqual(state.coreAppRoute, route), true);
 });
 
 test("content tabs survive reload and study return while unsupported tabs are ignored", () => {

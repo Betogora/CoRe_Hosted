@@ -33,13 +33,6 @@ function createTimerId(now: number) {
   return `pomodoro_${now.toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function normalizePomodoroMinutes(value: unknown): number | null {
-  if (typeof value === "string" && !value.trim()) return null;
-  const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) return null;
-  return Number.isSafeInteger(parsed * MILLISECONDS_PER_MINUTE) ? parsed : null;
-}
-
 export function normalizePomodoroTimer(value: unknown): PomodoroTimer | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidate = value as Record<string, unknown>;
@@ -58,19 +51,6 @@ export function normalizePomodoroTimer(value: unknown): PomodoroTimer | null {
   ) return null;
 
   return { id: candidate.id, durationMinutes, startedAt, endsAt, ...(candidate.pausedAt !== undefined ? { pausedAt: Number(candidate.pausedAt) } : {}) };
-}
-
-export function createPomodoroTimer(
-  value: unknown,
-  now = Date.now(),
-  id = createTimerId(now),
-): PomodoroTimer | null {
-  const durationMinutes = normalizePomodoroMinutes(value);
-  const startedAt = Math.round(now);
-  if (durationMinutes == null || !Number.isSafeInteger(startedAt)) return null;
-  const endsAt = startedAt + durationMinutes * MILLISECONDS_PER_MINUTE;
-  if (!Number.isSafeInteger(endsAt)) return null;
-  return { id, durationMinutes, startedAt, endsAt };
 }
 
 export function getPomodoroTimerSnapshot(

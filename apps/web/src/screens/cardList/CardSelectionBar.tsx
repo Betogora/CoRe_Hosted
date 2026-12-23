@@ -18,9 +18,7 @@ import { TextReplaceDialog } from "./TextReplaceDialog.tsx";
 import { VariantSelectionDialog } from "./VariantSelectionDialog.tsx";
 import { CARD_ACTION_KEYS, type CardSelection, type CardSelectionActionId } from "./cardSelectionModel.ts";
 
-type MenuActionId = CardSelectionActionId;
-
-const MENU: ReadonlyArray<{ id: MenuActionId; label: string; icon: LucideIcon }> = [
+const MENU: ReadonlyArray<{ id: CardSelectionActionId; label: string; icon: LucideIcon }> = [
   { id: "study", label: "Auswahl lernen", icon: GraduationCap },
   { id: "deck", label: "Stapel ändern", icon: MoveRight },
   { id: "replace", label: "Suchen und Ersetzen", icon: Replace },
@@ -49,9 +47,9 @@ export function cardActionShortcuts(): Array<[keys: string, action: string]> {
   return [...actions].map(([key, labels]) => [key, labels.join(" oder ")]);
 }
 
-type DialogActionId = Exclude<MenuActionId, "study" | "replace" | "variants">;
+type DialogActionId = Exclude<CardSelectionActionId, "study" | "replace" | "variants">;
 
-const EFFECT: Record<DialogActionId, { lead: (cards: React.ReactNode, one: boolean) => React.ReactNode; done?: (cards: string) => string; danger?: true }> = {
+const EFFECT: Record<DialogActionId, { lead: (cards: React.ReactNode, one: boolean) => React.ReactNode; done: (cards: string) => string; danger?: true }> = {
   deck: { lead: (cards, one) => <>{cards} {one ? "wechselt" : "wechseln"} in diesen Stapel.</>, done: (cards) => `${cards} verschoben` },
   "tags-add": { lead: (cards) => <>Diese Tags kommen zu den Inhalten von {cards} hinzu.</>, done: (cards) => `Tags zu ${cards} hinzugefügt` },
   "tags-remove": { lead: (cards) => <>Diese Tags verschwinden von den Inhalten von {cards}.</>, done: (cards) => `Tags von ${cards} entfernt` },
@@ -67,10 +65,10 @@ const EFFECT: Record<DialogActionId, { lead: (cards: React.ReactNode, one: boole
   delete: { lead: (cards) => <>Die Inhalte von {cards} werden gelöscht, samt ihrer weiteren Karten.</>, done: (cards) => `${cards} gelöscht`, danger: true },
 };
 
-const GROUP_STARTS = new Set<MenuActionId>(["deck", "flag", "suspend", "variants", "delete"]);
+const GROUP_STARTS = new Set<CardSelectionActionId>(["deck", "flag", "suspend", "variants", "delete"]);
 
 interface DialogState {
-  id: MenuActionId;
+  id: CardSelectionActionId;
   deckId: string;
   tags: string[];
   flag: number;
@@ -114,7 +112,7 @@ export function CardSelectionBar({ count, hitTotal, searching, allHits, disabled
   const tomorrowKey = getLearningDayKey(addLearningDays(now, 1, dayOptions) ?? "", dayOptions) ?? "";
   const label = MENU.find((entry) => entry.id === dialog?.id)?.label ?? "";
 
-  function open(id: MenuActionId, flag = 1) {
+  function open(id: CardSelectionActionId, flag = 1) {
     if (id === "study") {
       onStudy?.();
       return;

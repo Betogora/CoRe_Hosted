@@ -21,11 +21,10 @@ const GOLDEN_E2E_TAG = "@golden-e2e";
 const BETA_CORE_TAG = "@beta-core";
 const GATES = ["pr", "golden", "beta", "core-rls", "rls", "release", "affected", "performance", "paired-performance"] as const;
 type LocalGate = (typeof GATES)[number];
-const ALL_RLS_TEST_PATHS = readdirSync(path.join(process.cwd(), "tests", "rls"))
+const RLS_TEST_PATHS = readdirSync(path.join(process.cwd(), "tests", "rls"))
   .filter((fileName) => fileName.endsWith(".test.ts"))
   .sort()
   .map((fileName) => path.join(process.cwd(), "tests", "rls", fileName));
-const RLS_TEST_PATHS = ALL_RLS_TEST_PATHS;
 
 interface CommandOptions {
   capture?: boolean;
@@ -145,12 +144,11 @@ function runCatalogE2E() {
 }
 
 export async function runLocalE2E(playwrightArguments: string[] = []) {
-  const legacyRlsOnly = playwrightArguments.includes("--rls-only");
   const supabaseOnly = playwrightArguments.includes("--supabase-only");
   const gateArgument = playwrightArguments.find((argument) => argument.startsWith("--gate="));
-  const gate = (legacyRlsOnly ? "rls" : gateArgument?.slice("--gate=".length) ?? "release") as LocalGate;
+  const gate = (gateArgument?.slice("--gate=".length) ?? "release") as LocalGate;
   if (!GATES.includes(gate)) throw new Error(`Unbekanntes lokales Testgate: ${gate}.`);
-  const forwardedPlaywrightArguments = playwrightArguments.filter((argument) => argument !== "--rls-only" && argument !== "--supabase-only" && !argument.startsWith("--gate="));
+  const forwardedPlaywrightArguments = playwrightArguments.filter((argument) => argument !== "--supabase-only" && !argument.startsWith("--gate="));
   const runCoreRls = gate === "pr" || gate === "beta" || gate === "core-rls";
   const runGoldenE2E = gate === "pr" || gate === "golden";
   const runBetaE2E = gate === "beta";

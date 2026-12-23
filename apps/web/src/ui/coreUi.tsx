@@ -7,6 +7,7 @@ import { ActionButton, CrossLinkButton } from "./actionUi.tsx";
 import { CoreSwitch } from "./formControls.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 import { useShellBack } from "./shellBack.ts";
+import { useBrowserLayoutEffect } from "./useBrowserLayoutEffect.ts";
 import { useModalDialog } from "./useModalDialog.ts";
 
 export { SoftPanel } from "./SoftPanel.tsx";
@@ -209,12 +210,10 @@ export interface CoreSegmentedControlProps<T extends string> {
   labels?: "visible" | "active" | "hidden";
 }
 
-const useSelectionLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
-
 export function useSlidingSelection<T extends HTMLElement>(value: string, options: ReadonlyArray<unknown>) {
   const containerRef = React.useRef<T>(null);
   const [indicator, setIndicator] = React.useState<{ x: number; y: number; width: number; height: number } | null>(null);
-  useSelectionLayoutEffect(() => {
+  useBrowserLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     const synchronize = () => {
@@ -284,20 +283,19 @@ export function CoreIconSegmentedControl<T extends string>(props: Omit<CoreSegme
 
 export type CoreTriState = "in" | "" | "out";
 
-export function CoreTriStateControl({ label, description, value, onValueChange, disabled = false }: {
+export function CoreTriStateControl({ label, description, value, onValueChange }: {
   label: string;
   /** Plural phrase, e.g. `überfällige Karten`. */
   description: string;
   value: CoreTriState;
   onValueChange: (value: CoreTriState) => void;
-  disabled?: boolean;
 }) {
   const options: ReadonlyArray<{ value: CoreTriState; label: string; icon: LucideIcon; iconSize?: number }> = [
     { value: "in", label: `${label}: nur ${description} zeigen`, icon: Plus },
     { value: "", label: `${label}: nicht filtern`, icon: Circle, iconSize: 11 },
     { value: "out", label: `${label}: ${description} ausblenden`, icon: Minus },
   ];
-  return <StateRail label={label} options={options} value={value} railValue={value || "any"} onValueChange={onValueChange} disabled={disabled} />;
+  return <StateRail label={label} options={options} value={value} railValue={value || "any"} onValueChange={onValueChange} />;
 }
 
 const VERDICT_OPTIONS: ReadonlyArray<{ value: boolean; label: string; icon: LucideIcon }> = [
@@ -315,7 +313,7 @@ export function CoreVerdictControl({ label, value, onValueChange, disabled = fal
   return <StateRail label={label} options={options} value={value} railValue={value === null ? "none" : value ? "in" : "out"} className="core-verdict-control" onValueChange={onValueChange} disabled={disabled} />;
 }
 
-function StateRail<T>({ label, options, value, railValue, className = "", onValueChange, disabled }: {
+function StateRail<T>({ label, options, value, railValue, className = "", onValueChange, disabled = false }: {
   label: string;
   /** Without `tooltip`, the label shows on hover and focus. */
   options: ReadonlyArray<{ value: T; label: string; tooltip?: string; icon: LucideIcon; iconSize?: number }>;
@@ -323,7 +321,7 @@ function StateRail<T>({ label, options, value, railValue, className = "", onValu
   railValue: string;
   className?: string;
   onValueChange: (value: T) => void;
-  disabled: boolean;
+  disabled?: boolean;
 }) {
   const index = options.findIndex((option) => option.value === value);
   return (
@@ -344,11 +342,10 @@ export function CoreModeControl({ value, onChange }: { value: CoreMode; onChange
   return <CoreSwitch aria-label="CoRe" checked={value === "on"} onCheckedChange={(on) => onChange(on ? "on" : "off")} />;
 }
 
-export function CardMarkButton({ marked, onMarkedChange, disabled = false, className = "" }: {
+export function CardMarkButton({ marked, onMarkedChange, disabled = false }: {
   marked: boolean;
   onMarkedChange: (marked: boolean) => void;
   disabled?: boolean;
-  className?: string;
 }) {
   return (
     <button
@@ -357,7 +354,7 @@ export function CardMarkButton({ marked, onMarkedChange, disabled = false, class
       aria-label={marked ? "Markierung entfernen" : "Karte markieren"}
       disabled={disabled}
       onClick={() => onMarkedChange(!marked)}
-      className={`grid size-control shrink-0 place-items-center rounded-control text-core-warning transition hover:bg-core-subtle disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className="grid size-control shrink-0 place-items-center rounded-control text-core-warning transition hover:bg-core-subtle disabled:cursor-not-allowed disabled:opacity-60"
     >
       <Star size={22} fill={marked ? "currentColor" : "none"} aria-hidden="true" />
     </button>

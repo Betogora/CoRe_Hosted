@@ -15,6 +15,7 @@ import { CoreCheckbox, CoreRadio, CoreSwitch } from "../ui/formControls.tsx";
 import { DeckMultiSelect } from "../ui/selectUi.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { useSaveShortcut } from "../ui/useSaveShortcut.ts";
+import { useUnloadWarning } from "../useUnloadWarning.ts";
 import { MetricRow } from "../ui/MetricRow.tsx";
 import { Steps } from "../ui/Steps.tsx";
 import { ExamCalendar } from "./ExamCalendar.tsx";
@@ -61,12 +62,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
   const [showErrors, setShowErrors] = React.useState(false);
   const dirty = JSON.stringify(plan) !== JSON.stringify(originalPlan) || JSON.stringify(capacity) !== JSON.stringify(savedCapacity);
   React.useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
-  React.useEffect(() => {
-    if (!dirty) return undefined;
-    const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); };
-    window.addEventListener("beforeunload", beforeUnload);
-    return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [dirty]);
+  useUnloadWarning(dirty);
   function cancel() { if (dirty) setDiscarding(true); else onCancel(); }
   const heading = React.useRef<HTMLHeadingElement>(null);
   const inspector = React.useRef<HTMLFieldSetElement>(null);

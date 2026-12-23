@@ -93,19 +93,18 @@ export type CrossLinkButtonProps = CrossLinkBaseProps & (
 
 const CROSS_LINK_CLASS = "inline-flex min-h-button items-center gap-1 whitespace-nowrap rounded-control px-1 core-control-label font-semibold text-core-action underline-offset-4 hover:underline";
 
-export function ShowMoreButton({ expanded, hiddenCount, onToggle, controls, context, className = "" }: {
+export function ShowMoreButton({ expanded, hiddenCount, onToggle, controls, context }: {
   expanded: boolean;
   hiddenCount: number;
   onToggle: () => void;
   controls?: string;
   context?: string;
-  className?: string;
 }) {
   const label = expanded ? "Weniger anzeigen" : `${hiddenCount} weitere anzeigen`;
   const Icon = expanded ? ChevronUp : ChevronDown;
   return (
     <button type="button" aria-expanded={expanded} aria-controls={controls} aria-label={context ? `${label}: ${context}` : undefined} onClick={onToggle}
-      className={`${EXPANDER_CLASS} core-control-label justify-self-start self-start ${className}`.trim()}>
+      className={`${EXPANDER_CLASS} core-control-label justify-self-start self-start`}>
       <Icon size={14} className="mt-[0.2em] shrink-0" aria-hidden="true" />{label}
     </button>
   );

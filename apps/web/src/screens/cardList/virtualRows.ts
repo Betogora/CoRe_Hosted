@@ -1,4 +1,5 @@
 import React from "react";
+import { scrollParent } from "../../ui/scrollParent.ts";
 
 /** Offsets of `count` rows: row `index` starts at `offsets[index]`, the list is `offsets[count]` high. */
 export function rowOffsets(count: number, heightAt: (index: number) => number): Float64Array {
@@ -53,28 +54,20 @@ export function createRowHeights(tolerance: number) {
   };
 }
 
-function scrollParent(element: HTMLElement): HTMLElement | null {
-  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-    const { overflowY } = getComputedStyle(parent);
-    if ((overflowY === "auto" || overflowY === "scroll") && parent.scrollHeight > parent.clientHeight) return parent;
-  }
-  return null;
-}
-
 /** Window before the first layout: the screen's height covers the visible rows without laying the page out. */
 const initialViewport = () => ({ top: 0, height: typeof window === "undefined" ? 900 : Math.max(900, window.screen.height) });
 /** A measured height this close to the assumed one keeps the offsets: recomputing them costs a pass over every row. */
 const MEASURE_TOLERANCE_PX = 0.75;
+const OVERSCAN_PX = 800;
 
 /**
  * Rendered rows carry `data-virtual-key` and are measured whenever their size changes; rows not measured yet count
  * with `estimate`.
  */
-export function useVirtualRows({ count, keyAt, estimate, overscan = 800 }: {
+export function useVirtualRows({ count, keyAt, estimate }: {
   count: number;
   keyAt: (index: number) => string;
   estimate: (index: number) => number;
-  overscan?: number;
 }) {
   const listRef = React.useRef<HTMLElement | null>(null);
   const heights = React.useRef(createRowHeights(MEASURE_TOLERANCE_PX)).current;
@@ -120,7 +113,7 @@ export function useVirtualRows({ count, keyAt, estimate, overscan = 800 }: {
     const timer = window.setTimeout(() => setSettledKeys(() => keyAt), 0);
     return () => window.clearTimeout(timer);
   }, [keyAt, settledKeys]);
-  const margin = settledKeys === keyAt ? overscan : 0;
+  const margin = settledKeys === keyAt ? OVERSCAN_PX : 0;
   const { start, end } = visibleRange(offsets, viewport.top - margin, viewport.top + viewport.height + margin);
   const renderedEstimates = React.useRef(new Map<string, number>());
   renderedEstimates.current = new Map();

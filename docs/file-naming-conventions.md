@@ -17,9 +17,9 @@ Diese Konvention gilt für neue und umbenannte Dateien im CoRe-Repository. Maßg
 | React-Modus mit eigenem Komponentennamen | `PascalCase.tsx` | `StudyMode.tsx` |
 | TSX-Sammlung oder UI-Helfermodul | `camelCase.tsx` | `coreUi.tsx`, `cardMedia.tsx` |
 | Anwendungsmodul | `camelCase.ts` | `coreTypes.ts`, `coreModel.ts` |
-| Einstieg oder Barrel | etablierter Rollenname in TypeScript | `main.tsx`, `index.ts` |
+| Einstieg oder Barrel | etablierter Rollenname in TypeScript | `main.tsx` |
 | Generierte TypeScript-Typen | werkzeugüblicher Rollenname | `database.types.ts` |
-| Zugeordneter Modultest | `<modul>.test.ts`/`.test.tsx` | `coreTypes.test.ts`, `coreModel.test.ts` |
+| Zugeordneter Modultest | `<modul>.test.ts`/`.test.tsx` | `coreModel.test.ts`, `DeckTree.test.tsx` |
 | Szenario-, Integrations- oder Smoke-Test | `kebab-case.test.ts` oder `kebab-case.spec.ts` | `ownership-smoke.test.ts`, `auth-gate.spec.ts` |
 | Test-Setup | `<rolle>.setup.ts` | `auth.setup.ts` |
 | TypeScript-Skript | `camelCase.ts` | `benchmarkApkgImport.ts` |
@@ -28,13 +28,13 @@ Diese Konvention gilt für neue und umbenannte Dateien im CoRe-Repository. Maßg
 | Reserviertes Markdown-Dokument | offizieller Name | `README.md`, `AGENTS.md` |
 | Generierte HTML-Fassung | Basisname der Quelle | `specs.md` und `specs.html` |
 | Gemeinsame Dokumentationsansicht | etablierter Seitenname | `README.md` → `index.html`; `journeys.html`, `ui-elements.html`, `card-types.html` |
-| Eigenständige HTML-Datei | `kebab-case.html` | `todo-review.html` |
+| Eigenständige HTML-Datei | `kebab-case.html` | `template.html` |
 | JSON-Fixture | `kebab-case[.rolle].json` | `world-capitals.source.json` |
-| Sonstige Fixture | beschreibendes `kebab-case.ext` | `plain-text-sample.txt`, `pdf-selection.pdf` |
+| Sonstige Fixture | beschreibendes `kebab-case.ext` | `pdf-selection.pdf` |
 | Freies SQL-Skript | `snake_case.sql` | `verify_schema_v1.sql` |
-| Supabase-Migration | `<timestamp>_<beschreibung>.sql` | `20260709091315_sync_media_auth_operations.sql` |
+| Supabase-Migration | `<timestamp>_<beschreibung>.sql` | `20261213180000_sync_in_mengen.sql` |
 | Supabase-E-Mail-Template | referenzierter `snake_case.html`-Pfad | `magic_link.html`, `reset_password.html` |
-| Freie YAML-Datei | `kebab-case.yaml` | `deployment-preview.yaml` |
+| Freie YAML-Datei | `kebab-case.yaml` | derzeit keine |
 | Werkzeuggebundene YAML-Datei | Werkzeugkonvention | `.github/workflows/ci.yml` |
 | Asset | beschreibendes `kebab-case.ext` oder etablierter Webname | `core-readme-hero.svg`, `favicon.svg` |
 

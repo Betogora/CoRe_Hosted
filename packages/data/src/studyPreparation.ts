@@ -196,8 +196,6 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
       if (!ids.length) throw new Error("Die Karten der heutigen Einheit sind erst online verfügbar.");
     }
     const bodies = (await hydration.openCards(ids)).filter((body): body is { card: Card; note: Note } => Boolean(body));
-    const position = new Map(ids.map((id, index) => [id, index]));
-    bodies.sort((a, b) => (position.get(a.card.id) ?? 0) - (position.get(b.card.id) ?? 0));
     const decks = createExamSessionDecks(currentState.decks, bodies.map(({ card }) => card), exams, todayKey);
     const queue = createDailyReviewQueue(decks, { deckId: EXAM_SESSION_DECK_ID, now, dayStartHour: preferences.dayStartHour, learnAheadMinutes: preferences.learnAheadMinutes, timeZone: learningTimeZone });
     if (!queue.total) throw new Error("Gerade ist keine Karte der heutigen Einheit fällig.");
@@ -217,8 +215,6 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
     };
     const ids = !isOnline() ? await hydration.listLocalCardIds(cardIds) : cardIds;
     const bodies = (await hydration.openCards(ids)).filter((body): body is { card: Card; note: Note } => Boolean(body && (order !== "variants" || asksVariant(body.card))));
-    const position = new Map(ids.map((id, index) => [id, index]));
-    bodies.sort((a, b) => (position.get(a.card.id) ?? 0) - (position.get(b.card.id) ?? 0));
     const decks = createHitSessionDecks(currentState.decks, bodies.map(({ card }) => card), order, now);
     const queue = createDailyReviewQueue(decks, { deckId: HIT_SESSION_DECK_ID, now, dayStartHour: preferences.dayStartHour, learnAheadMinutes: preferences.learnAheadMinutes, timeZone: getLearningTimeZone(currentState.profile) });
     if (!queue.total) throw new Error(ids.length ? "Keine dieser Karten kann gerade gelernt werden." : "Diese Karten sind erst online verfügbar.");

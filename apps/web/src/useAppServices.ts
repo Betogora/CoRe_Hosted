@@ -1,6 +1,5 @@
 import React from "react";
 import type { CardCommands, CardEditorServices } from "#data/cardCommands.ts";
-import type { CoreMode } from "#core/coreTypes.ts";
 import type { DeckCommands } from "#data/deckCommands.ts";
 import type { ImportCommands } from "#data/importCommands.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
@@ -32,9 +31,8 @@ export interface AppServices {
   importCommands: ImportCommands;
   importSession: ReturnType<typeof useImportSession>;
   variantBatch: ReturnType<typeof useCardVariantBatch>;
-  requestDeckCoreMode: (deckId: string, coreMode: CoreMode) => unknown;
   signOut: () => Promise<void>;
-  hydration: WorkspaceHydrationService | null;
+  hydration: WorkspaceHydrationService;
   mediaStore: AccountMediaStore | null;
   learningContent: NonNullable<ReturnType<typeof useLearningContent>>;
 }

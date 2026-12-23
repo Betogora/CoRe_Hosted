@@ -2,6 +2,7 @@ import React from "react";
 import { createEmptyApkgImportSession, disposeApkgImportPreview, hasVisibleApkgImportSession, type ApkgImportSession } from "./apkgImportSession.ts";
 import type { ImportCommands } from "#data/importCommands.ts";
 import { useToast } from "./ui/feedbackUi.tsx";
+import { useUnloadWarning } from "./useUnloadWarning.ts";
 
 export function useImportSession(commands: ImportCommands | null, accountId: string | null, retranslationReady: boolean, openImport: () => void) {
   const showToast = useToast();
@@ -51,12 +52,7 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
     return () => { active = false; };
   }, [commands, openImport, showToast]);
 
-  React.useEffect(() => {
-    if (!session.isParsing) return undefined;
-    const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    window.addEventListener("beforeunload", beforeUnload);
-    return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [session.isParsing]);
+  useUnloadWarning(session.isParsing);
 
   React.useEffect(() => {
     if (!retranslationReady || !commands) return undefined;

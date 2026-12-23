@@ -246,8 +246,9 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     return copy;
   }
 
-  async function applyManualStudyChanges(change: (repository: WorkspaceRepository) => Promise<Card[]>) {
-    const cards = await change(repository);
+  async function buryCards(cardIds: string[], buried: boolean) {
+    // Manual events carry the learning time, so burying follows a simulated learning day as well.
+    const cards = await repository.buryCards(cardIds, buried, now());
     refresh({ preserveCardPages: true });
     abortCardPageRequests();
     const byId = new Map(cards.map((card) => [card.id, card]));
@@ -286,13 +287,8 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         return body ?? (card ? { card, note: shown.note } : null);
       });
       const batchRepository: CardBatchRepository = {
+        ...repository,
         loadNoteGraphs: async (noteIds) => (await repository.loadNoteGraphs(noteIds)).map((graph, index) => graph ?? (noteIds[index] === shown.note.id ? shown : null)),
-        saveNoteGraphs: (changes) => repository.saveNoteGraphs(changes),
-        buryCards: (...args) => repository.buryCards(...args),
-        resetCards: (...args) => repository.resetCards(...args),
-        setCardsLeech: (...args) => repository.setCardsLeech(...args),
-        rescheduleCards: (...args) => repository.rescheduleCards(...args),
-        restoreCardStudies: (...args) => repository.restoreCardStudies(...args),
       };
       const result = await runBatch({ repository: batchRepository, openCards }, [cardId], action, action.kind === "delete" ? reloadLists : () => reloadNoteGraph(shown.note.id, action.kind === "deck"));
       return { ...result, undo: () => inCardWriteChain(result.undo) };
@@ -510,8 +506,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     return {
       flagNames,
       runCardAction,
-      // Manual events carry the learning time, so burying follows a simulated learning day as well.
-      buryCards: (cardIds, buried) => applyManualStudyChanges((current) => current.buryCards(cardIds, buried, now())),
+      buryCards,
       variantGeneration: {
         subscribe(listen) {
           variantListeners.add(listen);

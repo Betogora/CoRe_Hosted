@@ -9,14 +9,13 @@ real import produces: 1,000 Basic notes, 1,000 Basic-and-reversed notes and
 from __future__ import annotations
 
 import argparse
-import importlib.metadata
 import tempfile
 from pathlib import Path
 
+from create_apkg_matrix_fixtures import ensure_anki
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "test-results" / "baseline" / "footprint.apkg"
-ANKI_VERSION = "26.5"
 NOTES_PER_KIND = 1_000
 ROOT_DECK = "CoRe Speicherprofil"
 
@@ -57,12 +56,7 @@ def cloze_fields(index: int) -> list[str]:
 
 
 def create_package(output: Path) -> None:
-    try:
-        installed_version = importlib.metadata.version("anki")
-    except importlib.metadata.PackageNotFoundError as error:
-        raise SystemExit(f"Benötigt: python -m pip install anki=={ANKI_VERSION}") from error
-    if installed_version != ANKI_VERSION:
-        raise SystemExit(f"Benötigt anki=={ANKI_VERSION}, gefunden wurde {installed_version}.")
+    ensure_anki()
 
     from anki.collection import Collection, ExportAnkiPackageOptions
     from anki.import_export_pb2 import ExportLimit

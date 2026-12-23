@@ -1,4 +1,4 @@
-import { SCHEDULER_VERSION, calculateRetrievability, getReviewButtonOptions, simulateRatingOutcome } from "./scheduler.ts";
+import { calculateRetrievability, getReviewButtonOptions, simulateRatingOutcome } from "./scheduler.ts";
 import { nextVariantStage, selectReviewVariant } from "./coreVariantService.ts";
 import {
   cardStudyFromReviewState,
@@ -21,6 +21,7 @@ import type {
 import { getLearningDayKey, getLearningDayRange } from "./learningDay.ts";
 import { normalizeLearnAheadMinutes, normalizeLeechThreshold } from "./learningProfiles.ts";
 import type { EasyDaysSchedulingContext } from "./easyDays.ts";
+import { objectRecord } from "./objectRecord.ts";
 import { countsTowardDailyLimits } from "./reviewEventKinds.ts";
 import { createSiblingBurying, manuallyBuriedCardIds } from "./siblingBurying.ts";
 
@@ -40,8 +41,6 @@ interface ReviewServiceOptions {
   excludeKeys?: string[];
   responseTimeMs?: number | null;
   flags?: Record<string, unknown>;
-  selectedBy?: string;
-  queueKind?: string | null;
   easyDaysContext?: EasyDaysSchedulingContext | null;
   sessionIndex?: DailyReviewSessionIndex;
   /** Cards answered today that may not be loaded, so their siblings stay buried for the whole learning day. */
@@ -71,7 +70,6 @@ interface DailyReviewQueueEntry {
   deckId: string;
   cardId: string;
   key: string;
-  queueKind: "new" | "due";
 }
 
 interface DailyReviewSessionIndexEntry {
@@ -119,10 +117,6 @@ interface CreateReviewEventInput {
   previousState: ReviewState;
   nextState: ReviewState;
   flags?: Record<string, unknown>;
-}
-
-function objectRecord(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
 }
 
 function isDue(study: Pick<CardStudyState, "dueAt"> | null | undefined, now: DateInput): boolean {
@@ -319,7 +313,6 @@ function summarizeDailyCardConsumption(scopeDecks: Deck[], now: DateInput, optio
   const answeredToday: Array<{ deck: Deck; cardId: string }> = [];
   const manualToday: ReviewEvent[] = [];
   let introducedTotal = 0;
-  let reviewedTotal = 0;
   for (const deck of scopeDecks) {
     const introduced = new Set<string>();
     const reviewed = new Set<string>();
@@ -346,9 +339,8 @@ function summarizeDailyCardConsumption(scopeDecks: Deck[], now: DateInput, optio
     const consumption = { introduced: introduced.size, reviewed: reviewed.size };
     byDeckId.set(deck.id, consumption);
     introducedTotal += consumption.introduced;
-    reviewedTotal += consumption.reviewed;
   }
-  return { byDeckId, introducedTotal, reviewedTotal, reviewedTodayKeys, answeredToday, manuallyBuried: manuallyBuriedCardIds(manualToday) };
+  return { byDeckId, introducedTotal, reviewedTodayKeys, answeredToday, manuallyBuried: manuallyBuriedCardIds(manualToday) };
 }
 
 function isIntradayLearning(card: Card, now: DateInput, options: ReviewServiceOptions): boolean {
@@ -489,14 +481,6 @@ function findVariant(card: Card, variantId: string | null | undefined): CardVari
   return (card.variants ?? []).find((variant) => variant.id === variantId) ?? null;
 }
 
-function resolveResponseArgs(responseTimeMsOrOptions: number | ReviewServiceOptions | null, maybeOptions: ReviewServiceOptions) {
-  if (typeof responseTimeMsOrOptions === "object" && responseTimeMsOrOptions !== null) {
-    return { responseTimeMs: responseTimeMsOrOptions.responseTimeMs ?? null, options: responseTimeMsOrOptions };
-  }
-
-  return { responseTimeMs: responseTimeMsOrOptions ?? maybeOptions?.responseTimeMs ?? null, options: maybeOptions ?? {} };
-}
-
 /** Statistics read `card.state` and `card.intervalDays`. */
 function studySnapshot(state: ReviewState) {
   return {
@@ -542,10 +526,9 @@ export function answerVariant(
   cardId: string,
   cardVariantId: string | null | undefined,
   rating: ReviewRating,
-  responseTimeMsOrOptions: number | ReviewServiceOptions | null = null,
-  maybeOptions: ReviewServiceOptions = {},
+  options: ReviewServiceOptions = {},
 ) {
-  const { responseTimeMs, options } = resolveResponseArgs(responseTimeMsOrOptions, maybeOptions);
+  const responseTimeMs = options.responseTimeMs ?? null;
   const now = new Date(options.now ?? new Date()).toISOString();
   const card = (deck.cards ?? []).find((candidate) => candidate.id === cardId);
   if (!card) throw new Error(`Karte nicht gefunden: ${String(cardId ?? "")}`);
@@ -559,14 +542,12 @@ export function answerVariant(
   const outcome = simulateRatingOutcome({
     card,
     previousState,
-    variant,
     rating,
     now,
     deckSettings: deck.deckSettings,
     dayStartHour: options.dayStartHour,
     timeZone: options.timeZone,
     easyDaysContext: options.easyDaysContext,
-    isVariant: Boolean(variant),
   });
   const leechTriggered = outcome.nextReviewState.lapses > previousState.lapses
     && isLeechLapse(outcome.nextReviewState.lapses, normalizeLeechThreshold(options.leechThreshold));
@@ -616,7 +597,7 @@ function createReviewItemViewModel(deck: Deck, selectedCard: Card | null, option
 
   const now = options.now ?? new Date().toISOString();
   const variant = options.variant !== undefined ? options.variant : selectReviewVariant(selectedCard, deck.deckSettings, now);
-  const ratingButtonOptions = getReviewButtonOptions(selectedCard, variant, {
+  const ratingButtonOptions = getReviewButtonOptions(selectedCard, {
     now,
     deckSettings: deck.deckSettings,
     dayStartHour: options.dayStartHour,
@@ -634,11 +615,6 @@ function createReviewItemViewModel(deck: Deck, selectedCard: Card | null, option
     variantId: variant?.id ?? selectedCard.id,
     study: selectedCard.study,
     ratingButtonOptions,
-    schedulerInfo: {
-      schedulerVersion: SCHEDULER_VERSION,
-      selectedBy: options.selectedBy ?? "due_card",
-      queueKind: options.queueKind ?? null,
-    },
   };
 }
 
@@ -753,8 +729,6 @@ export function getNextDailyReviewSessionItem(
     ...options,
     ...(pinned ? { variant: findVariant(card, pinned.variantId) } : {}),
     now,
-    selectedBy: isRepeat ? "session_repeat" : "session_initial",
-    queueKind: isRepeat ? "repeat" : isNewCard(entry.card) ? "new" : "due",
   });
   if (!item) return null;
   return {
@@ -862,12 +836,8 @@ export function createDailyReviewQueue(decksOrDeck: Deck | Deck[], options: Revi
     });
   }
 
-  const rootLimits = limits.get(rootDeck?.id ?? "") ?? { newCards: 0, reviews: 0 };
   const newLimit = getEffectiveNewCardsPerDay(rootDeck, { ...options, now });
   const introducedToday = dailyConsumption.introducedTotal;
-  const reviewsCompletedToday = dailyConsumption.reviewedTotal;
-  const remainingNewCards = rootLimits.newCards;
-  const remainingReviews = rootLimits.reviews;
   const reviewCandidates = [...interdayLearningEntries, ...reviewEntries];
 
   // Sibling burying as in Anki: siblings answered today count as seen first, then the queue sees intraday learning,
@@ -905,7 +875,6 @@ export function createDailyReviewQueue(decksOrDeck: Deck | Deck[], options: Revi
     deckId: entry.deck.id,
     cardId: entry.card.id,
     key: entry.key,
-    queueKind: isNewCard(entry.card) ? "new" : "due",
   }));
 
   return {
@@ -916,18 +885,12 @@ export function createDailyReviewQueue(decksOrDeck: Deck | Deck[], options: Revi
     total: items.length,
     dailyProgress,
     dueCount: selectedReviewEntries.length,
-    availableDueCards: availableReviewCount,
     inProgressCount: dailyProgress.inProgressCount,
     availableLearningCards: learningEntries.filter((entry) => !buriedKeys.has(entry.key)).length,
-    maximumReviewsPerDay: rootSettings.maximumReviewsPerDay,
-    reviewsCompletedToday,
-    remainingReviews,
-    newReviewOrder: rootSettings.newReviewOrder,
     newCount: selectedNewEntries.length,
     availableNewCards: availableNewCount,
     newCardsPerDay: newLimit,
     newCardsIntroducedToday: introducedToday,
-    remainingNewCards,
     limitSummary: {
       hiddenDueCount: availableReviewCount - selectedReviewEntries.length,
       hiddenNewCount: availableNewCount - selectedNewEntries.length,

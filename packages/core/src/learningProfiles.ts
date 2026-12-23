@@ -12,6 +12,8 @@ import type {
 import { normalizeDayStartHour } from "./learningDay.ts";
 import { normalizeEasyDays } from "./easyDays.ts";
 import { normalizeExamPlanningSettings } from "./examPlanSettings.ts";
+import { makeId } from "./ids.ts";
+import { objectRecord } from "./objectRecord.ts";
 
 export const DEFAULT_VARIANT_THRESHOLD_DAYS = 7;
 
@@ -65,10 +67,6 @@ const reviewOrders = new Set<NewReviewOrder>(["reviews-first", "new-first", "mix
 const newCardSortOrders = new Set<NewCardSortOrder>(["oldest-first", "random"]);
 const reviewCardSortOrders = new Set<ReviewCardSortOrder>(["most-overdue", "lowest-retrievability"]);
 const DEFAULT_PROFILE_NAME = "Eigenes Lernprofil";
-
-function objectRecord(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
 
 function clamp(value: unknown, min: number, max: number) {
   return Math.min(max, Math.max(min, Number(value)));
@@ -269,12 +267,7 @@ function uniqueProfileName(requested: unknown, profiles: readonly LearningProfil
   }
 }
 
-function generateProfileId() {
-  const value = typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-  return `learning-profile:${value}`;
-}
+const generateProfileId = () => `learning-profile:${makeId()}`;
 
 function customTemplate(input: Record<string, unknown>, profiles: readonly LearningProfileTemplate[]): LearningProfileTemplate | null {
   const id = typeof input.id === "string" ? input.id.trim() : "";
