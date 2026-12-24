@@ -163,6 +163,16 @@ export async function applyDueForecast(session: SqlSession, forecast: { contextK
   if (overview?.contextKey === forecast.contextKey) await putMeta(session, { [OVERVIEW_KEY]: { ...overview, forecastByDay: forecast.forecastByDay } });
 }
 
+/** Whether these decks hold new cards the cloud still waits for and lack none it knows, as right after an import. */
+export async function isAheadOfCloud(session: SqlSession, deckIds: readonly string[]) {
+  const [[ahead]] = await session.all(`WITH deck AS (SELECT value AS id FROM json_each(?))
+    SELECT EXISTS (SELECT 1 FROM deck JOIN cards c ON c.deck_id = deck.id JOIN outbox o ON o.target = 'entity-mutation:cards:' || c.id
+        WHERE coalesce(json_extract(o.body, '$.baseRevision'), 0) = 0)
+      AND NOT EXISTS (SELECT 1 FROM deck JOIN deck_study_summaries s ON s.deck_id = deck.id
+        WHERE json_extract(s.body, '$.totalCount') > (SELECT count(*) FROM cards c WHERE c.deck_id = s.deck_id))`, [idList(deckIds)]);
+  return ahead === 1;
+}
+
 /** Null while no overview for this learning day exists. */
 export async function loadDueForecast(session: SqlSession, request: DeckSummariesRequest = {}) {
   const overview = overviewOfDay(await readMeta<AccountStudyOverview>(session, OVERVIEW_KEY), request);

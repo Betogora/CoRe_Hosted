@@ -19,11 +19,12 @@ function workspace(cardCount: number) {
   for (let index = 0; index < cardCount; index += 1) {
     const deckId = `deck-${index % DECKS}`;
     const created = createBasicNote(deckId, `Frage ${index} zur Hauptstadt von Land ${index % 197}`, `Antwort ${index}: Stadt ${index % 977}`, { createdAt: CREATED_AT });
-    const note: Note = { ...created.note, id: `note-${index}`, content: { ...created.note.content, tags: [`thema-${index % 40}`, `kapitel-${index % 7}`] } };
+    // Random ids, as in the app: they land all over the database's indexes, unlike numbered ones.
+    const note: Note = { ...created.note, id: crypto.randomUUID(), content: { ...created.note.content, tags: [`thema-${index % 40}`, `kapitel-${index % 7}`] } };
     const reviewed = index % 3 !== 0;
     const cards = created.cards.map((card): Card => ({
       ...card,
-      id: `card-${index}`,
+      id: crypto.randomUUID(),
       noteId: note.id,
       study: reviewed
         ? { ...card.study, state: "review", reps: 3, dueAt: new Date(Date.parse(CREATED_AT) + (index % 60) * 86_400_000).toISOString() }

@@ -141,6 +141,18 @@ export async function pendingDeckRemovals(session: SqlSession): Promise<Set<stri
   }));
 }
 
+/** Rows applied before a waiting call gets its turn, so a card to learn waits for about 0.1 s. */
+const CATALOG_STEP_ROWS = 1_000;
+
+/** A catalog delta page in parts. The cursor moves on with the last one, so an interrupted page comes again as a whole. */
+export function catalogSteps(pages: readonly CloudCatalogPage[]): CloudCatalogPage[][] {
+  if (pages.reduce((sum, page) => sum + page.entities.length, 0) <= CATALOG_STEP_ROWS) return [[...pages]];
+  const steps = pages.flatMap((page) => Array.from({ length: Math.ceil(page.entities.length / CATALOG_STEP_ROWS) }, (_, index) => (
+    [{ ...page, entities: page.entities.slice(index * CATALOG_STEP_ROWS, (index + 1) * CATALOG_STEP_ROWS) as typeof page.entities, cursor: 0 }]
+  )));
+  return [...steps, pages.map((page) => ({ ...page, entities: [] }))];
+}
+
 /**
  * Applies the tables of one catalog delta page in the given order. Account deltas (`keepComplete`) only advance a complete
  * replica, which stays searchable while the pull catches up.

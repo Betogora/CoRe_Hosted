@@ -423,6 +423,8 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       };
       const deltaA = await pullDelta(0, "Katalog-Delta für Nutzer A");
       assert.ok(deltaA.changes.length > 0);
+      const steps = assertNoError(await clientA.rpc("list_catalog_steps", { p_cursor: 0 }), "Anfänge der Katalogseiten für Nutzer A");
+      assert.deepEqual([steps.length, steps.at(-1)], [Math.ceil(deltaA.changes.length / 1_000), deltaA.nextCursor], "die Schritte enden mit der letzten eigenen Änderung");
       assert.ok(deltaA.changes.every((entry: any) => entry.row.user_id === undefined || entry.row.user_id === userA.id));
       assert.ok(deltaA.changes.some((entry: any) => entry.table === "cards" && entry.row.id === fixtureA.cards.id));
       assert.equal(deltaA.changes.some((entry: any) => [fixtureB.cards.id, fixtureB.notes.id, fixtureB.decks.id].includes(entry.row.id)), false, "kein Datensatz von Nutzer B");

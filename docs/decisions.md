@@ -85,7 +85,7 @@ Einzelne Chatbeispiele belegen keine Verbesserung. Änderungen an Prompt, Werkze
 
 ## ADR-050 — Leistungsdaten nur lokal
 
-Gerätewerte sollen Laborbefunde ergänzen, ohne Telemetrie oder eine weitere personenbezogene Datenbank. Nur Tag und Dauer je Messgröße bleiben lokal pro Konto. Lernende geben eine Zusammenfassung selbst weiter.
+Gerätewerte sollen Laborbefunde ergänzen, ohne Telemetrie oder eine weitere personenbezogene Datenbank. Nur Tag und Dauer je Messgröße bleiben lokal pro Konto; gemessen werden Startphasen, Lernstart, Antwort, Bewertung und Suche. Lernende geben eine Zusammenfassung selbst weiter.
 
 ## ADR-051 — Acht Regeln der Designsprache und eine gemeinsame Mittelschicht
 

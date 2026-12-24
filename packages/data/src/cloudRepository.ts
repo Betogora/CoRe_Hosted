@@ -3,7 +3,6 @@ import type { CardVariant, Deck, Note, ReviewEvent } from "#core/coreTypes.ts";
 import {
   cardFromRow,
   deckFromRow,
-  validateCatalogDeltaRows,
   noteFromRow,
   noteSourceFromRow,
   noteTypeSourceFromRow,
@@ -20,15 +19,12 @@ import {
   validateProfileRows,
   validateSimilarNoteRows,
   variantFromRow,
-  type ReplicatedNoteTypeSource,
 } from "./cloudRepositoryValidation.ts";
 import type {
   AccountStatisticsSnapshot,
   AccountStudyOverview,
-  CardCatalogEntry,
   CardStudySnapshot,
   DeckStudySummary,
-  NoteIndexEntry,
   OfflineCardManifestEntry,
   OfflineMediaManifestEntry,
 } from "#core/workspaceReplica.ts";
@@ -41,6 +37,7 @@ import {
 export type { CloudClient } from "./cloudQueries.ts";
 export { deckToCloudRow, reviewEventToCloudRow, createCloudStateRows } from "./cloudRows.ts";
 export { applyEntityWrites, patchAccountCloudProfile, recordAtomicReviews, registerAccountSyncDevice, undoAtomicReview } from "./cloudRevisionedWrites.ts";
+export { listStudyCatalog, streamAccountCatalogChanges, type CloudCatalogPage } from "./cloudCatalog.ts";
 export { ImportGraphVerificationError, verifyAccountImportGraph } from "./cloudImportVerification.ts";
 
 interface AccountBootstrapPage {
@@ -94,81 +91,6 @@ export async function loadAccountCloudBootstrap(
     serverCatalogCursor,
     studyOverview: candidate.studyOverview == null ? undefined : validateAccountStudyOverview(candidate.studyOverview),
   };
-}
-
-// Contents come before cards, so the cards of a page find the contents of the same page.
-const CATALOG_TABLES = ["decks", "note_type_sources", "notes", "cards", "deck_study_summaries"] as const;
-type CatalogCloudTable = typeof CATALOG_TABLES[number];
-
-export interface CloudCatalogPage {
-  table: CatalogCloudTable;
-  entities: Deck[] | CardCatalogEntry[] | DeckStudySummary[] | ReplicatedNoteTypeSource[] | NoteIndexEntry[];
-  cursor: number;
-}
-
-function validateCatalogDeltaResponse(value: unknown) {
-  const candidate = requireJsonRecord(value, "Katalog-Delta-Antwort ist ungültig.");
-  const nextCursor = Number(candidate.nextCursor);
-  if (!Number.isSafeInteger(nextCursor) || nextCursor < 0 || typeof candidate.hasMore !== "boolean") throw new Error("Katalog-Delta-Antwort ist unvollständig.");
-  const rows = new Map(Object.entries(requireJsonRecord(candidate.tables, "Katalog-Delta-Antwort ist unvollständig.")).map(([table, value]) => {
-    const { columns, rows: values } = requireJsonRecord(value, "Katalog-Delta-Tabelle ist ungültig.");
-    if (!CATALOG_TABLES.includes(table as CatalogCloudTable) || !Array.isArray(columns) || !columns.every((column) => typeof column === "string")
-      || !Array.isArray(values) || !values.every((row) => Array.isArray(row) && row.length === columns.length)) {
-      throw new Error("Katalog-Delta-Tabelle ist unvollständig.");
-    }
-    return [table as CatalogCloudTable, { columns: columns as string[], values: values as unknown[][] }];
-  }));
-  return { rows, nextCursor, hasMore: candidate.hasMore };
-}
-
-/** The next page loads while the previous one is applied. */
-export async function streamAccountCatalogChanges(
-  client: CloudClient,
-  cursor: number,
-  onPage: (pages: CloudCatalogPage[]) => Promise<void>,
-): Promise<number> {
-  const pull = async (from: number) => {
-    const { data, error } = await client.rpc("pull_account_catalog_delta", {
-      p_cursor: from,
-      // The server's largest page, as each one costs a round trip.
-      p_limit: 5_000,
-      p_max_bytes: 4 * 1024 * 1024,
-    });
-    if (error) throw error;
-    return validateCatalogDeltaResponse(data);
-  };
-  let next = Number.isSafeInteger(cursor) && cursor >= 0 ? cursor : 0;
-  let pending = pull(next);
-  while (true) {
-    const delta = await pending;
-    if (delta.hasMore && delta.nextCursor <= next) throw new Error("Katalog-Delta-Cursor konnte nicht fortgesetzt werden.");
-    if (delta.hasMore) {
-      pending = pull(delta.nextCursor);
-      // A failed apply ends the stream; the page loaded ahead is then dropped without an unhandled rejection.
-      pending.catch(() => undefined);
-    }
-    if (delta.rows.size > 0 || delta.nextCursor !== next) {
-      const pages: CloudCatalogPage[] = [];
-      for (const table of CATALOG_TABLES) {
-        pages.push({ table, entities: await validateCatalogDeltaRows(table, delta.rows.get(table) ?? { columns: [], values: [] }), cursor: delta.nextCursor });
-      }
-      await onPage(pages);
-    }
-    next = delta.nextCursor;
-    if (!delta.hasMore) return next;
-  }
-}
-
-/** The cards of these decks that come next in a session, with their contents, for a device whose catalog still loads. */
-export async function listStudyCatalog(client: CloudClient, deckIds: string[], cursor: number): Promise<CloudCatalogPage[]> {
-  const { data, error } = await client.rpc("list_study_catalog", { p_deck_ids: deckIds });
-  if (error) throw error;
-  const candidate = requireJsonRecord(data, "Lernkarten-Antwort ist ungültig.");
-  return Promise.all((["notes", "cards"] as const).map(async (table) => {
-    const rows = (candidate[table] as unknown[] | undefined ?? []).map((row) => requireJsonRecord(row, "Lernkarten-Antwort ist unvollständig."));
-    const columns = Object.keys(rows[0] ?? {});
-    return { table, entities: await validateCatalogDeltaRows(table, { columns, values: rows.map((row) => columns.map((column) => row[column])) }), cursor };
-  }));
 }
 
 const CARD_STUDY_STATE_PAGE_SIZE = 2000;

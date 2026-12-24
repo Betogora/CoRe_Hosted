@@ -1,6 +1,6 @@
 import React from "react";
 import { AuthGateScreen } from "./screens/AuthGateScreen.tsx";
-import { startReplicaEarly } from "./replicaStart.ts";
+import { loadReplicaEarly, startReplicaEarly } from "./replicaStart.ts";
 import { startsInApp, storedAccountId, type AuthNotice } from "./startSession.ts";
 import { getSupabaseBrowserConfig } from "./supabaseConfig.ts";
 import { LoadingScreen } from "./LoadingScreen.tsx";
@@ -17,7 +17,7 @@ const magicLinkEnabled = import.meta.env.VITE_ENABLE_MAGIC_LINK === "true";
 
 /** Loads and evaluates the app behind the visible login, so that signing in only waits for the account. */
 function preloadApp() {
-  void Promise.all([loadLoginActions(), loadApp()]).catch(() => undefined);
+  void Promise.all([loadLoginActions(), loadApp()]).then(loadReplicaEarly).catch(() => undefined);
 }
 
 /** Everything before the account's workspace: the small login, or the app, which a sign-out replaces with the login. */

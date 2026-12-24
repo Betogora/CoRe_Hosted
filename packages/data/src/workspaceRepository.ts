@@ -183,6 +183,8 @@ export interface WorkspaceRepository {
     totalCount: number;
     hasMore: boolean;
   }>;
+  /** Whether these decks hold new cards the cloud still waits for and lack none it knows, as right after an import. */
+  isAheadOfCloud(deckIds: string[]): Promise<boolean>;
   listCatalogPage: (deckId: string, options?: {
     cursor?: CatalogCursor | null;
     limit?: number;

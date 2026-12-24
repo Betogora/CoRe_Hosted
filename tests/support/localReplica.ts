@@ -46,7 +46,7 @@ export function accountFile(userId: string, device = sharedDevice): AccountFile 
   const file: AccountFile = {
     sqlite,
     session,
-    database: { read: (work) => queue(() => runTransaction(session, "read", work)), write: (work) => queue(() => runTransaction(session, "write", work)), close: async () => {} },
+    database: { read: (work) => queue(() => runTransaction(session, "read", work)), write: (work) => queue(() => runTransaction(session, "write", work)), isAwaited: queue.isAwaited, close: async () => {} },
     tabs: new Set(),
     exclusive: createSqlQueue(),
   };

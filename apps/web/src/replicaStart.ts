@@ -9,9 +9,24 @@ const LAST_ACCOUNT_KEY = "core.replica.account";
 
 export const replicaFileName = (userId: string) => `core-v${FILE_VERSION}-${userId}.db`;
 
-export const createReplicaWorker = () => new Worker(new URL("./replicaWorker.ts", import.meta.url), { type: "module" });
+const newWorker = () => new Worker(new URL("./replicaWorker.ts", import.meta.url), { type: "module" });
 
+let loaded: Worker | null = null;
 let early: { userId: string; worker: Worker; failed: boolean } | null = null;
+
+/** Behind the login, so that whoever signs in finds SQLite loaded. */
+export function loadReplicaEarly() {
+  if (loaded || early) return;
+  const worker = newWorker();
+  worker.onerror = () => { if (loaded === worker) loaded = null; };
+  loaded = worker;
+}
+
+export function createReplicaWorker() {
+  const worker = loaded ?? newWorker();
+  loaded = null;
+  return worker;
+}
 
 /** Called before the app's code runs, which would hold back anything that waits for a promise. */
 export function startReplicaEarly(userId: string) {

@@ -91,7 +91,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 
 | Eigentümer | Verantwortung |
 | --- | --- |
-| `cloudRepository.ts`, `cloudRepositoryValidation.ts` | einzige öffentliche Cloudgrenze: accountgefilterte Abfragen und Mutationen, Revisionen, Zeilenvalidierung |
+| `cloudRepository.ts`, `cloudCatalog.ts`, `catalogPriority.ts`, `cloudRepositoryValidation.ts` | einzige öffentliche Cloudgrenze (`cloudRepository.ts`): accountgefilterte Abfragen und Mutationen, Laden des Katalogs und sein Vorrang für den Lernstart, Revisionen, Zeilenvalidierung |
 | `cloudConflicts.ts` | offene Textkonflikte lesen und entscheiden |
 | `coreApi.ts` | Version der Cloud-Schnittstelle |
 | `cloudMediaStore.ts` | Supabase Storage, Signed URLs, TUS |
