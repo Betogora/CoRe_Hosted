@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { ANKI_PACKAGE_MAX_BYTES, readAnkiPackage, type AnkiPackage, type AnkiPackageMediaFile } from "./apkgImportInternal.ts";
-import { createNote } from "./coreModel.ts";
+import { createNote, planNoteContentChange } from "./coreModel.ts";
 import { parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { renderCard, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
 
@@ -360,6 +360,19 @@ test("Wie in Anki entsteht eine Karte aus jeder Vorderseite mit gefülltem Feld,
   assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["anki-0", "200"], ["anki-1", "201"], ["cloze:1", "210"]]);
   assert.equal(graph.cards[1].study.state, "review", "die Hörkarte behält ihren Lernstand");
   assert.deepEqual([graph.report.addedCards, graph.report.droppedCards], [0, 0]);
+});
+
+test("Schriftgrößen aus Feldern gelten im Originallayout auch nach einer Bearbeitung, im CoRe-Design nicht", async () => {
+  const front = '<b style="font-size:22px">drive</b>';
+  const styled = model("8", ["Front", "Back"], [['<div class="kopf">{{Front}}</div>', "{{FrontSide}}<hr id=answer>{{Back}}<i>Quelle</i>"]]);
+  const graphOf = (css: string) => translateAnkiPackage(ankiPackage({
+    models: { 8: { ...styled, config: { ...styled.config, css } } }, notes: [note("100", "8", [front, "fahren"])], cards: [card("200", "100", 0)],
+  }), { importedAt: IMPORTED_AT });
+  const [designed, plain] = [await graphOf(".kopf{color:#174b78}"), await graphOf(".card{color:#174b78}")];
+  assert.deepEqual([designed, plain].map((graph) => graph.notes[0].content.fields[0].html), [front, "<b>drive</b>"]);
+
+  const content = designed.notes[0].content, edited = planNoteContentChange({ note: designed.notes[0], cards: designed.cards }, { ...content, fields: content.fields.map((field) => field.name === "Back" ? { ...field, html: "lenken" } : field) });
+  assert.equal(edited.note.content.fields[0].html, front);
 });
 
 test("Ein Feld nur für die Sprachausgabe lässt sich vorlesen, steht aber nicht als Text da", async () => {

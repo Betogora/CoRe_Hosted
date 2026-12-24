@@ -10,7 +10,7 @@ import type {
   OcclusionShape,
   RevealPrompt,
 } from "../coreTypes.ts";
-import { sanitizeNoteHtml, stripSanitizedHtml } from "../htmlSafety.ts";
+import { sanitizeLayoutHtml, sanitizeNoteHtml, stripSanitizedHtml } from "../htmlSafety.ts";
 import { objectRecord } from "../objectRecord.ts";
 import { normalizeTags } from "./tags.ts";
 
@@ -54,14 +54,14 @@ export function clozeOrdinals(html: string): number[] | null {
   return depth === 0 ? [...ordinals].sort((left, right) => left - right) : null;
 }
 
-function parseFields(input: unknown, errors: string[]): NoteField[] {
+function parseFields(input: unknown, errors: string[], sanitize: (html: string) => string): NoteField[] {
   const fields = list(input).map((candidate, index): NoteField => {
     const field = objectRecord(candidate);
     const role = field.role as NoteFieldRole;
     if (!text(field.id)) errors.push(`Feld ${index + 1} hat keine ID.`);
     if (!text(field.name)) errors.push(`Feld ${index + 1} hat keinen Namen.`);
     if (!FIELD_ROLES.has(role)) errors.push(`Feld „${text(field.name) || index + 1}“ hat keine gültige Rolle.`);
-    return { id: text(field.id), name: text(field.name), role, html: sanitizeNoteHtml(field.html) };
+    return { id: text(field.id), name: text(field.name), role, html: sanitize(String(field.html ?? "")) };
   });
   if (fields.length === 0) errors.push("Ein Inhalt braucht mindestens ein Feld.");
   if (new Set(fields.map((field) => field.id)).size !== fields.length) errors.push("Feld-IDs müssen eindeutig sein.");
@@ -276,11 +276,12 @@ export function noteContentMediaRefs(content: NoteContent): string[] {
   return [...refs].sort();
 }
 
-export function parseNoteContent(input: unknown): NoteContentParseResult {
+/** `translatorId` of the note: the original layout of generic imports needs the author's inline declarations. */
+export function parseNoteContent(input: unknown, translatorId?: string): NoteContentParseResult {
   const errors: string[] = [];
   const source = objectRecord(input);
   if (source.schemaVersion !== 1) errors.push("Unbekannte Version des Inhaltsschemas.");
-  const fields = parseFields(source.fields, errors);
+  const fields = parseFields(source.fields, errors, translatorId === "generic" ? sanitizeLayoutHtml : sanitizeNoteHtml);
   const interaction = parseInteraction(source.interaction, fields, errors);
   const speech = parseSpeech(source.speech, new Set(fields.map((field) => field.id)), errors);
   if (errors.length > 0) return { ok: false, errors };

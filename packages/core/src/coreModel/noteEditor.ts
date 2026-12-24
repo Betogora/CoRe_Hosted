@@ -182,7 +182,7 @@ export function renameNoteField(content: NoteContent, fieldId: string, name: str
 }
 
 /** Errors are keyed by field id, `options` or `form`. */
-export function validateNoteEditorValue(note: Pick<Note, "content" | "source">, value: NoteEditorValue): NoteEditorValidation {
+export function validateNoteEditorValue(note: Pick<Note, "content" | "source" | "translator">, value: NoteEditorValue): NoteEditorValidation {
   const errors: NoteEditorErrors = {};
   const candidate = applyNoteEditorValue(note.content, value);
   if (note.source === "manual" && candidate.interaction.kind === "reveal") {
@@ -196,7 +196,7 @@ export function validateNoteEditorValue(note: Pick<Note, "content" | "source">, 
     if (texts.some((text) => !text)) errors.options = "Bitte mindestens zwei nichtleere Antwortoptionen eingeben.";
     else if (new Set(texts.map((text) => text.toLocaleLowerCase("de-DE"))).size !== texts.length) errors.options = "Antwortoptionen müssen eindeutig sein.";
   }
-  const parsed = parseNoteContent(candidate);
+  const parsed = parseNoteContent(candidate, note.translator?.id);
   if (!parsed.ok && Object.keys(errors).length === 0) errors.form = parsed.errors.join(" ");
   return Object.keys(errors).length > 0 || !parsed.ok
     ? { ok: false, content: null, errors }

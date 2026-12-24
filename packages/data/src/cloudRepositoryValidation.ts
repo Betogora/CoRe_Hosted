@@ -367,7 +367,7 @@ export function deckFromRow(row: AccountRow): Deck {
 }
 
 export function noteFromRow(row: AccountRow): Note {
-  const parsed = parseNoteContent(row.content);
+  const parsed = parseNoteContent(row.content, String(row.translator_id));
   if (!parsed.ok) throw new Error(`Inhalt ${String(row.id)} aus der Cloud ist ungültig: ${parsed.errors[0]}`);
   return {
     id: String(row.id),

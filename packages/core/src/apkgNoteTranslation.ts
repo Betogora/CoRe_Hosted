@@ -23,6 +23,7 @@ import {
   splitAnkiSystemTags,
 } from "./coreModel.ts";
 import { makeId, stableContentHash, stableId } from "./ids.ts";
+import { sanitizeNoteHtml } from "./htmlSafety.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
 import { compileSafeTemplate, rubyText, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
@@ -418,7 +419,9 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     if (typeIn !== null) assign(typeIn, "answer");
   }
   model.fields.forEach((name, ordinal) => assign(ordinal, concealed.has(name) || speech.has(ordinal) ? "extra" : "note"));
-  const transform = (ordinal: number, html: string) => {
+  const original = hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template));
+  const transform = (ordinal: number, source: string) => {
+    const html = original ? source : sanitizeNoteHtml(source);
     const ruby = rubyModes.get(ordinal);
     return ruby ? rubyText(html, ruby) : html;
   };

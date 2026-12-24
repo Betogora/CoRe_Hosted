@@ -126,7 +126,7 @@ function remoteContentWith(tags: string[], base: Fields, local: Note, remote: No
 }
 
 function mergedNote(fields: Fields, base: Fields, local: Note, remote: Note, shelvedKeys: Set<string>): Note {
-  const parsed = parseNoteContent(contentFrom(fields, [remote.content, local.content]));
+  const parsed = parseNoteContent(contentFrom(fields, [remote.content, local.content]), (fields.translator as Note["translator"])?.id);
   const value = parsed.ok ? parsed.value : remoteContentWith(fields.tags as string[], base, local, remote, shelvedKeys);
   const media = { ...local.media, ...remote.media };
   const localTexts = fieldsOf("notes", local);
