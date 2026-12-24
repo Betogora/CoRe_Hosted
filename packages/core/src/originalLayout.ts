@@ -33,8 +33,12 @@ export function hasOwnDesign(css: string): boolean {
     .some(({ selector }) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
 }
 
+// Templates can hold a hundred kilobytes of script, and every card asks again.
+const scripted = new WeakMap<object, boolean>();
 export function needsScript(template: { front: string; back: string }): boolean {
-  return /<script\b|\son[a-z]+\s*=|<button\b|javascript:/i.test(template.front + template.back);
+  let needs = scripted.get(template);
+  if (needs === undefined) scripted.set(template, needs = /<script\b|\son[a-z]+\s*=|<button\b|javascript:/i.test(template.front + template.back));
+  return needs;
 }
 
 export function cssMediaNames(css: string): string[] {

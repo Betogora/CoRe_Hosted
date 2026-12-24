@@ -188,26 +188,26 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
     const attribute = (key: string) => element.attributes.get(key) ?? "";
     const inline = styleDeclarations(attribute("style"));
     const path = [...around, ...open, element];
-    const ruled = (property: StyleRule["property"]) => rules.find((rule) => rule.property === property && ruleMatches(rule.parts, path));
-    const declared = (property: Declaration["property"]) => inline.filter((declaration) => declaration.property === property).at(-1) ?? ruled(property);
-    const style = (property: Declaration["property"]) => declared(property)?.active;
-    const generated = (side: "before" | "after") => field || DRAWING.test(tag) ? "" : ruled(side)?.value ?? "";
+    const styles: Partial<Record<StyleRule["property"], Pick<StyleRule, "value" | "active">>> = {};
+    for (const rule of rules) if (!styles[rule.property] && ruleMatches(rule.parts, path)) styles[rule.property] = rule;
+    for (const declaration of inline) styles[declaration.property] = declaration;
+    const shows = !field && !DRAWING.test(tag);
     const href = attribute("href").trim();
-    const hides = UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || style("display") || style("visibility") || style("opacity")
+    const hides = UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || styles.opacity?.active
       || (!field && tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
     // Without the CSS that sets inline elements apart, their texts would run together.
-    const display = field ? "" : declared("display")?.value ?? "";
+    const display = (!field && styles.display?.value) || "";
     const inRow = open.at(-1)?.row ?? false;
     const ownLine = !inRow && /^(?:block|flex|grid|table|list-item)$/.test(display);
     const apart = INLINE_ELEMENT.test(tag) && (inRow || ownLine) ? " " : "";
     if (!depth && !hides) {
-      const rtl = element.attributes.has("dir") ? undefined : style("direction");
+      const rtl = element.attributes.has("dir") ? undefined : styles.direction?.active;
       const added = (rtl === undefined ? "" : ` dir="${rtl ? "rtl" : "ltr"}"`) + (apart && ownLine ? ' class="core-line"' : "");
       output += apart + (added ? markup.replace(/^<[\w:-]+/, (start) => start + added) : markup);
-      if (!VOID_ELEMENT.test(tag)) output += generated("before");
+      if (shows && !VOID_ELEMENT.test(tag)) output += styles.before?.value ?? "";
     }
     if (!VOID_ELEMENT.test(tag)) {
-      open.push({ ...element, hides, row: /^(?:inline-)?(?:flex|grid)$/.test(display), after: hides ? "" : generated("after"), apart });
+      open.push({ ...element, hides, row: /^(?:inline-)?(?:flex|grid)$/.test(display), after: (shows && !hides && styles.after?.value) || "", apart });
       if (hides) depth += 1;
     }
   }
@@ -230,17 +230,20 @@ export function visibleTemplate(source: string, css: string, ordinal: number): s
 
 /** A field's HTML without the parts that the CSS hides where the template first shows the field. */
 export function visibleField(source: string, css: string, ordinal: number): (name: string, html: string) => string {
-  const rules = templateRules(source, css);
+  const rules = templateRules(source, css).filter(({ property }) => property !== "before" && property !== "after");
   if (!rules.some(({ property, active }) => active && property !== "direction")) return (_name, html) => html;
-  const paths = new Map<string, TemplateElement[]>();
+  // Both sides of a card and every visit show the same field.
+  const places = new Map<string, { around: TemplateElement[]; html: string; shown: string }>();
   return (name, html) => {
     if (!/\sclass\s*=/i.test(html)) return html;
-    let path = paths.get(name);
-    if (!path) {
-      const place = [...source.matchAll(/\{\{\s*(?![#^/])(?:[^{}]*:)?\s*([^{}:]*?)\s*\}\}/g)].find((match) => match[1] === name);
-      paths.set(name, path = [...cardPath(ordinal), ...visibleParts(source.slice(0, place?.index), rules, cardPath(ordinal)).open]);
+    let place = places.get(name);
+    if (!place) {
+      const start = [...source.matchAll(/\{\{\s*(?![#^/])(?:[^{}]*:)?\s*([^{}:]*?)\s*\}\}/g)].find((match) => match[1] === name)?.index;
+      const around = [...cardPath(ordinal), ...visibleParts(source.slice(0, start), rules, cardPath(ordinal)).open];
+      places.set(name, place = { around, html: "", shown: "" });
     }
-    return visibleParts(html, rules, path, true).output;
+    if (place.html !== html) Object.assign(place, { html, shown: visibleParts(html, rules, place.around, true).output });
+    return place.shown;
   };
 }
 

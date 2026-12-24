@@ -26,6 +26,7 @@ export interface NotePresentationResult {
 
 const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export function notePlainText(value: string): string {
+  if (!/[<&]/.test(value)) return value.replace(/\s+/g, " ").trim();
   let output = value.replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/gi, "");
   for (let start = output.indexOf('<span class="katex-html"'); start >= 0; start = output.indexOf('<span class="katex-html"')) {
     let depth = 0;
@@ -45,7 +46,7 @@ export function notePlainText(value: string): string {
       return code <= 0x10ffff ? String.fromCodePoint(code) : match;
     }).replace(/\s+/g, " ").trim();
 }
-const showsContent = (html: string) => Boolean(notePlainText(html)) || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html);
+const showsContent = (html: string) => /<(?:img|audio|video|svg)\b|\[sound:/i.test(html) || Boolean(notePlainText(html));
 
 // Inline: \(…\) and [$]…[/$]; display: \[…\], [$$]…[/$$] and [latex]…[/latex].
 const MATH = /\\\(([\s\S]*?)\\\)|\[\$\]([\s\S]*?)\[\/\$\]|\\\[([\s\S]*?)\\\]|\[\$\$\]([\s\S]*?)\[\/\$\$\]|\[latex\]([\s\S]*?)\[\/latex\]/gi;
@@ -481,10 +482,18 @@ const fieldUse = (node: { fieldId: string; filters: string[] }) => [...node.filt
 const hintHtml = (name: string, html: string) => `<details><summary>${escapeHtml(name)}</summary><div class="core-note-hint">${html}</div></details>`;
 const isCoreContext = (context: LayoutContext): context is CoreContext => "cloze" in context;
 
-/** Anki's template expansion; a field inside a tag, such as `data-x="{{Field}}"`, is inserted as escaped text. */
 /** Text that ends inside a tag, also one with `>` in a quoted attribute. */
 const OPEN_TAG = /<[a-z/](?:[^<>"']|"[^"]*"|'[^']*')*(?:"[^"]*|'[^']*)?$/i;
 
+// Finding the last tag in a long template text is slow, and every card asks again.
+const openTags = new WeakMap<SafeTemplateAstNode, boolean>();
+function endsInTag(node: SafeTemplateAstNode & { kind: "text" }) {
+  let open = openTags.get(node);
+  if (open === undefined) openTags.set(node, open = OPEN_TAG.test(node.value));
+  return open;
+}
+
+/** Anki's template expansion; a field inside a tag, such as `data-x="{{Field}}"`, is inserted as escaped text. */
 function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | CoreContext) {
   let html = "";
   let inTag = false;
@@ -519,7 +528,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         }
         if (start?.marksAnswer) repeating = false;
         if (!inTag) tagStart = length;
-        inTag = !core?.template.clean && OPEN_TAG.test(html.slice(tagStart));
+        inTag = !core?.template.clean && (inTag ? !node.value.includes(">") || OPEN_TAG.test(html.slice(tagStart)) : endsInTag(node));
       }
       else if (node.kind === "front-side") {
         html += context.special.FrontSide;
@@ -600,7 +609,7 @@ function questionContext({ note, card, source, template, deckName, typedAnswer }
  * The card's own template without its design, for the CoRe design: the text, order, sections and pictures its author
  * put around the fields. Null when the question would show no field.
  */
-function expandCoreTemplate(input: TemplateCard, accent: string) {
+function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: string) {
   const { note, card, source, template } = input;
   const prepared = coreTemplate(source, template);
   const { front, back, concealed, inTags } = prepared;
@@ -619,18 +628,19 @@ function expandCoreTemplate(input: TemplateCard, accent: string) {
     question += asked.map((field) => `<div class="core-note-field">${prepared.clean ? cleanHtml(field) : field.html}</div>`).join("");
     for (const field of asked) { context.shown.add(field.id); context.uses.add(field.id); }
   }
+  const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim() && !asked.includes(field));
+  const hints = fields(concealed.front).filter((field) => field.role === "hint");
+  const shared = { question, clean: prepared.clean, rtl: layoutCss(source).rtl, hints };
+  if (side === "question") return { ...shared, answer: "", extras: [] };
   const answerContext: CoreContext = { ...context, side: "answer", shown: new Set(), uses: new Set(), asked: cloze ? null : context.uses, deletion: false, typedCloze: null };
   // The answer of a cloze card replaces its question: the front adds what stands around the text there.
   const surroundings = () => expandLayout(front, { ...context, cloze: "skip", shown: new Set() });
   if (cloze) answerContext.special = { ...context.special, FrontSide: surroundings() };
   let answer = expandSide(back, answerContext);
   if (cloze && !answerContext.deletion) answer = question + answer;
-  const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim() && !asked.includes(field));
   const partial = [...context.partial].filter((id) => !answerContext.shown.has(id));
-  const hints = fields(concealed.front).filter((field) => field.role === "hint");
   return {
-    question, answer, clean: prepared.clean, rtl: layoutCss(source).rtl,
-    hints,
+    ...shared, answer,
     extras: [...fields([...new Set([...concealed.front, ...concealed.back, ...partial])]).filter((field) => !hints.includes(field)), ...fields(inTags).filter((field) => scripted || field.role === "source")],
   };
 }
@@ -722,7 +732,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   const supplementFields = () => [...content.fields.filter((field) => field.role === "extra"), ...content.fields.filter((field) => field.role === "source")];
   let question = "";
   let answer = "";
-  const own = input && expandCoreTemplate(input, theme.colors["success-surface"]);
+  const own = input && expandCoreTemplate(input, side, theme.colors["success-surface"]);
   if (own) {
     const body = (raw: string) => {
       // Notes imported before the template's own images have none of them stored.
