@@ -90,12 +90,14 @@ function styleRule(selector: string, { property, active, important }: Declaratio
   return { property, parts, active, specificity };
 }
 
-/** What of a style says more than design: `active` is hidden for the first two and right-to-left for the direction. */
-interface Declaration { property: "display" | "visibility" | "direction"; active: boolean; important: boolean }
+/** What of a style says more than design: `active` is hidden, and right-to-left for the direction. */
+interface Declaration { property: "display" | "visibility" | "opacity" | "direction"; active: boolean; important: boolean }
 
 function styleDeclarations(style: string): Declaration[] {
-  return [...style.matchAll(/(?:^|;)\s*(display|visibility|direction)\s*:\s*([\w-]+)([^;]*)/gi)].map(([, property, value, rest]) => ({
-    property: property.toLowerCase() as Declaration["property"], active: /^(?:none|hidden|collapse|rtl)$/i.test(value), important: /!\s*important/i.test(rest),
+  // An animation fades a transparent element in.
+  const fades = /(?:^|;)\s*animation/i.test(style);
+  return [...style.matchAll(/(?:^|;)\s*(display|visibility|opacity|direction)\s*:\s*([\w.-]+)([^;]*)/gi)].map(([, property, value, rest]) => ({
+    property: property.toLowerCase() as Declaration["property"], active: !(fades && /^opacity$/i.test(property)) && /^(?:none|hidden|collapse|rtl|0?\.?0+)$/i.test(value), important: /!\s*important/i.test(rest),
   }));
 }
 
@@ -168,7 +170,7 @@ export function visibleTemplate(source: string, css: string, ordinal: number): s
     const style = (property: Declaration["property"]) => inline.filter((declaration) => declaration.property === property).at(-1)?.active
       ?? rules.find((rule) => rule.property === property && ruleMatches(rule.parts, path))?.active;
     const href = attribute("href").trim();
-    const hides = UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || style("display") || style("visibility")
+    const hides = UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || style("display") || style("visibility") || style("opacity")
       || (tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
     if (!depth && !hides) {
       const rtl = element.attributes.has("dir") ? undefined : style("direction");

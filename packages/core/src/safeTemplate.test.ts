@@ -24,6 +24,9 @@ test("Abschnittsmarken in versteckten Elementen bleiben, spätere Regeln und Inl
 
 test("Kartennummer, !important und getrennte Angaben für display und visibility entscheiden wie im Browser", () => {
   const shown = (css: string, ordinal = 0) => visibleTemplate(`<i id="a" class="b">x</i>`, css, ordinal) !== "";
+  assert.equal(shown(".b { opacity: 0; transition: opacity .3s }"), false);
+  assert.equal(shown(".b { opacity: 0.0 } #a { opacity: 0.5 }"), true);
+  assert.equal(shown(".b { opacity: 0; animation: fade 1s forwards }"), true);
   assert.equal(shown(".card2 .b { display: none }"), true);
   assert.equal(shown(".card2 .b { display: none }", 1), false);
   assert.equal(shown(".b { display: none !important } #a { display: block }"), false);
