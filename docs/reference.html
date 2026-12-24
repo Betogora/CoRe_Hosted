@@ -10071,6 +10071,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li><code>presentationFrame.ts</code> besitzt das gemeinsame CSP-Gerüst und die Auflösung zu <code>blob:</code>/<code>data:</code>-URLs. <code>CardPresentationSurface</code> zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als <code>blob:</code> vom Host; der Rahmen lädt nichts nach.</li>
 <li><code>ui/NoteCardContent.tsx</code> ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien kommen aus <code>note.media</code>. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als <code>data-*</code> (Feedback).</li>
 <li>Feld-HTML durchläuft <code>sanitizeNoteHtml</code>, Vorlagen-HTML <code>sanitizeLayoutHtml</code> (<code>htmlSafety.ts</code>). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.</li>
+<li><code>safeTemplate.ts</code> liefert mit <code>visibleTemplate</code> die Vorlage ohne Scripts, Bedienelemente und alles, was ihr CSS auf der Seite versteckt. Daraus bestimmt der Übersetzer die Fragefelder und der Renderer den Vorlagenaufbau im CoRe-Design; Varianten und die Feldliste folgen den Feldrollen.</li>
 <li>Originallayout (ADR-047): Die Regel steht einmal in <code>originalLayout.ts</code>, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über <code>NoteLayoutContext</code>, den die App an die replizierten <code>noteTypeSources</code> und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose.</li>
 <li>Vorgerenderte Ergebnisse und aufgelöste Medien werden je Inhaltsobjekt bzw. Medienmenge geteilt; Varianten sind eigene Objekte und teilen nichts mit ihrem Original.</li>
 </ul>
@@ -10222,7 +10223,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <ul>
 <li>Medien liegen privat unter <code>&lt;userId&gt;/&lt;sha1&gt;</code> im Bucket <code>core-media</code>; <code>media_files</code> registriert jede Datei einmal je Konto, <code>note_media</code> folgt per Trigger <code>notes.media</code>.</li>
 <li>Inhalte speichern nur Namen und SHA-1, keine Bytes, Tokens oder Signed URLs. Uploads warten auf bestätigte Cloud-Eltern.</li>
-<li>Vorlagenmedien mit <code>_</code>-Präfix stehen in <code>notes.media</code> jedes Inhalts ihres Notiztyps und überleben Bearbeiten und Bereinigen, damit das Originallayout offline und vor der Freigabe geschützt bleibt.</li>
+<li>Vorlagenmedien mit <code>_</code>-Präfix, auch mit Feldwert im Namen, stehen in <code>notes.media</code> jedes Inhalts, dessen Vorlage sie zeigt, und überleben Bearbeiten und Bereinigen, damit sie offline bereitstehen und nicht freigegeben werden.</li>
 </ul>
 <h3 id="architecture--katalog-und-suche" class="core-heading-3" tabindex="-1">Katalog und Suche <a class="docs-anchor" href="#architecture--katalog-und-suche" aria-label="Link zu Katalog und Suche">#</a></h3>
 <ul>
