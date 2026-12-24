@@ -486,3 +486,17 @@ test("eine aus der Cloud geladene Datei bleibt ungepinnt lokal, eine manipuliert
   assert.ok(again.urls["offline.png"]);
   again.revoke();
 });
+
+test("der Gerätevorrat lädt nur fehlende Dateien, und sie stehen danach ohne Verbindung bereit", async () => {
+  const signed: string[][] = [];
+  const indexedDB = new IDBFactory();
+  const options = { supabaseUrl: "https://project.test", userId: "supply-user", indexedDB };
+  const store = createAccountMediaStore({ ...options, client: signingClient("https://project.test", (paths) => signed.push(paths)), fetchImpl: async () => new Response(new Uint8Array([1, 2, 3, 4])) });
+  await store.cacheMedia([file], { queueUpload: false });
+  await store.supplyMedia([HASH, BYTES_SHA1]);
+  await store.supplyMedia([HASH, BYTES_SHA1]);
+  assert.deepEqual(signed, [[`supply-user/${BYTES_SHA1}`]]);
+  const offline = await createAccountMediaStore({ ...options, client: null }).resolveMedia({ "offline.png": BYTES_SHA1 });
+  assert.ok(offline.urls["offline.png"]);
+  offline.revoke();
+});

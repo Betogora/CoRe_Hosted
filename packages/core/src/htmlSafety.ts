@@ -221,10 +221,11 @@ export function stripHtml(html: unknown) {
 export const WORD_BREAK_TAG_PATTERN = /<(?:br|hr|\/?(?:blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|li|ol|p|pre|table|tbody|td|tfoot|th|thead|tr|ul))\b[^>]*>/gi;
 
 export function stripSanitizedHtml(html: string) {
-  const element = host.document?.createElement?.("div");
+  // Images in any other element load at once, from an address that does not exist.
+  const element = host.document?.createElement?.("template");
   if (element) {
     element.innerHTML = html.replace(WORD_BREAK_TAG_PATTERN, " ");
-    return element.textContent ?? "";
+    return element.content.textContent ?? "";
   }
 
   // Without a DOM (AI routes) the escaped characters of sanitized HTML are decoded like `textContent` does.

@@ -46,9 +46,9 @@ test("plain text separates line breaks and blocks in the browser like without a 
   const expected = "Höhe des Ösophagus? Th9–Th11 Lamina externa A B";
   assert.equal(plain(stripSanitizedHtml(html)), expected);
   // Like a browser's `textContent`: tags vanish without a separator.
-  const element = { set innerHTML(value: string) { this.textContent = value.replace(/<[^>]*>/g, ""); }, textContent: "" };
+  const element = { set innerHTML(value: string) { this.content.textContent = value.replace(/<[^>]*>/g, ""); }, content: { textContent: "" } };
   const previous = Object.getOwnPropertyDescriptor(globalThis, "document");
-  Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: () => element } });
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: (tag: string) => { assert.equal(tag, "template"); return element; } } });
   try {
     assert.equal(plain(stripSanitizedHtml(html)), expected);
   } finally {

@@ -7,7 +7,7 @@ interface HostEvents {
 interface Host extends HostEvents {
   document?: HostEvents & {
     visibilityState?: string;
-    createElement?: (tag: string) => { innerHTML: string; textContent: string | null };
+    createElement?: (tag: "template") => { innerHTML: string; content: { textContent: string | null } };
   };
   location?: { origin?: string; href?: string; search?: string; hash?: string };
   history?: { state: unknown; replaceState: (state: unknown, title: string, url: string) => void };

@@ -384,6 +384,8 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
     writeSyncMetadata: (key, value) => call("writeSyncMetadata", key, value),
 
     missingCardBodyIds: (cardIds) => call("missingCardBodyIds", cardIds),
+    listCardIdsWithoutBody: () => call("listCardIdsWithoutBody"),
+    listUpcomingCardIds: (newCards, until) => call("listUpcomingCardIds", newCards, until),
     markCardBodiesResident: (cardIds, state) => call("markCardBodiesResident", cardIds, state),
     touchCardBodies: (cardIds, protectedUntil = null) => call("touchCardBodies", cardIds, protectedUntil),
     evictCachedCardBodies: (bytesToFree, protectedCardIds = []) => call("evictCachedCardBodies", bytesToFree, protectedCardIds),

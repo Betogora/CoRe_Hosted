@@ -64,6 +64,7 @@
     "@capacitor/android": "9.2.1",
     "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.2.1",
+    "@capacitor/local-notifications": "9.0.1",
     "@journeyapps/wa-sqlite": "2.0.11",
     "@preact/preset-vite": "^2.10.6",
     "@radix-ui/react-popover": "1.1.23",

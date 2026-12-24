@@ -6,6 +6,7 @@ import { formatCloudAuthError } from "./cloudAuth.ts";
 import type { SyncConflictDecision } from "./cloudConflicts.ts";
 import type { Database } from "./database.types.ts";
 import { createDeckCommands, type DeckCommandsContext } from "./deckCommands.ts";
+import { supplyDevice, type DeviceSupplyScope, type SupplyMediaStore } from "./deviceSupply.ts";
 import { createImportCommands } from "./importCommands.ts";
 import { createStudyPreparation } from "./studyPreparation.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
@@ -20,7 +21,7 @@ export function createWorkspace({ store, repository, cloud, mediaStore, syncEngi
   store: WorkspaceStore;
   repository: WorkspaceRepository;
   cloud: SupabaseClient<Database>;
-  mediaStore: () => OfflineMediaStore | null;
+  mediaStore: () => (OfflineMediaStore & SupplyMediaStore) | null;
   syncEngine: () => AccountSyncEngine | null;
   /** The learning time, which follows the simulated clock. */
   now: () => string;
@@ -73,6 +74,7 @@ export function createWorkspace({ store, repository, cloud, mediaStore, syncEngi
     studyPreparation: createStudyPreparation({ store, repository, hydration, cloud, now }),
     deckCommands: createDeckCommands({ store, repository, hydration, refresh, requestSync, syncNow, updateStudyDecks }),
     importCommands: createImportCommands({ store, repository, hydration, cloud, syncEngine, refresh }),
+    supplyDevice: (scope: () => DeviceSupplyScope) => supplyDevice({ client: cloud, repository, mediaStore: mediaStore(), now: now(), scope }),
     sync: { refresh, requestSync, syncNow, resolveSyncConflicts },
   };
 }

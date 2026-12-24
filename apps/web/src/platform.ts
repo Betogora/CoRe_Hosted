@@ -1,3 +1,5 @@
+import type { DeviceSupplyScope } from "#data/deviceSupply.ts";
+import type { LearnReminder } from "./learnReminders.ts";
 import { takeSharedFile } from "./sharedFile.ts";
 
 /** What the website and the installed app do differently; `nativeApp.ts` replaces the website's answers. */
@@ -6,10 +8,22 @@ export interface Platform {
   sessionStore: () => Pick<Storage, "getItem" | "setItem" | "removeItem">;
   /** False when the person cancelled the question where to save the file. */
   saveFile: (file: Blob, name: string) => Promise<boolean>;
-  /** The file another app handed over, once. */
-  takeSharedFile: () => Promise<File | null>;
+  /** The file another app handed over, once; `onSlow` when taking it over needs patience. */
+  takeSharedFile: (onSlow: () => void) => Promise<File | null>;
+  /** Frees the space of the packages taken over so far. */
+  releaseSharedPackages: () => void;
   /** Calls when a file arrives while the app is open; returns the unsubscribe. */
   onSharedFile: (listener: () => void) => () => void;
+  /** What may load ahead over the present connection; null on the website, whose browser frees storage on its own. */
+  supplyScope: (() => DeviceSupplyScope) | null;
+  /** Notifications the device shows on its own; null on the website, which cannot plan any. */
+  reminders: {
+    allowed: () => Promise<boolean>;
+    /** Asks for the permission when it is still open. */
+    allow: () => Promise<boolean>;
+    /** Replaces every planned reminder and takes back the shown ones. */
+    replace: (reminders: LearnReminder[]) => Promise<void>;
+  } | null;
 }
 
 export const platform: Platform = {
@@ -23,7 +37,10 @@ export const platform: Platform = {
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return true;
   },
-  takeSharedFile,
+  takeSharedFile: () => takeSharedFile(),
+  releaseSharedPackages() {},
   // The browser opens the page anew for a shared file.
   onSharedFile: () => () => undefined,
+  supplyScope: null,
+  reminders: null,
 };

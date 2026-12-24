@@ -10228,6 +10228,11 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Theme-Präferenz</td>
 </tr>
 <tr>
+<td><code>core.learnReminder.v1</code></td>
+<td>App</td>
+<td>Uhrzeit der Lernerinnerung; fehlt, wenn sie aus ist</td>
+</tr>
+<tr>
 <td><code>core.replica.account</code></td>
 <td>Browser</td>
 <td>Konto, dessen Datenbank der nächste Start vorab öffnet</td>
@@ -10257,6 +10262,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>Hydrierung lädt begrenzte Karten- und Lernfenster samt Inhalten (<code>hydrate_account_cards</code>). Ein Kartenkörper ist aktuell, wenn Körper-, Lernstands- und Abhängigkeitsrevision zum Katalog passen.</li>
 <li>Die Kartenverwaltung lädt einen Inhalt immer mit allen Geschwistern; offline geht das nur bei vollständigem Katalog.</li>
 <li>Offline-Downloads pinnen Karten, Inhalte, Varianten und hashgeprüfte Medien. Die Quota-Bereinigung entfernt ab 80 % bis 70 % nur ungepinnte, bestätigte Kartenkörper und Medien nach letzter Nutzung, nie Medien mit ausstehendem Upload, und läuft nie parallel.</li>
+<li><code>supplyDevice</code> füllt nur die App voraus und endet bei 70 % des Speichers, damit es der Bereinigung nicht entgegenarbeitet.</li>
 </ul>
 <h3 id="architecture--cloud-schnittstellen" class="core-heading-3" tabindex="-1">Cloud-Schnittstellen <a class="docs-anchor" href="#architecture--cloud-schnittstellen" aria-label="Link zu Cloud-Schnittstellen">#</a></h3>
 <ul>
@@ -10390,7 +10396,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h3 id="architecture--ablauf" class="core-heading-3" tabindex="-1">Ablauf <a class="docs-anchor" href="#architecture--ablauf" aria-label="Link zu Ablauf">#</a></h3>
 <ul>
 <li>Der Worker liest die Datei mit <code>readAnkiPackage</code> (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.</li>
-<li>Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.</li>
+<li>Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien gebündelt und zeigt den Fortschritt. Der ZIP-Leser liest blockweise voraus: Einzelne kleine Zugriffe kosten auf Android je rund 40 ms.</li>
 <li>Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. <code>interruptedImport</code> (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.</li>
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
@@ -10500,12 +10506,16 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>gemeinsame UI, semantische Tokens und Theme-Präferenz (<a href="../apps/web/src/ui/README.md">UI-Module</a>, <a href="ui-elements.html">UI-Elements</a>)</td>
 </tr>
 <tr>
-<td><code>appFeatureLoading.tsx</code>, <code>appFeaturePreload.ts</code></td>
+<td><code>appFeatureLoading.tsx</code>, <code>appFeaturePreload.ts</code>, <code>useFeaturePreloading.ts</code></td>
 <td>gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht</td>
 </tr>
 <tr>
 <td><code>platform.ts</code>, <code>nativeApp.ts</code>, <code>nativeSessionStore.ts</code></td>
-<td>was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen); <code>nativeApp.ts</code> kennt als einziges Modul Capacitor und lädt nur im App-Build</td>
+<td>was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen, Vorausladen, Erinnerungen); <code>nativeApp.ts</code> kennt als einziges Modul Capacitor und lädt nur im App-Build</td>
+</tr>
+<tr>
+<td><code>learnReminders.ts</code>, <code>useLearnReminders.ts</code></td>
+<td>Lernerinnerungen der App: Termine und Texte, Planung beim Verlassen</td>
 </tr>
 <tr>
 <td><code>pwa.ts</code>, <code>apps/web/public/sw.js</code>, <code>sharedFile.ts</code></td>
@@ -10749,6 +10759,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Hydrierung, Kartenseiten und Suche, Offline-Download, Quota-Bereinigung</td>
 </tr>
 <tr>
+<td><code>deviceSupply.ts</code>, <code>useDeviceSupply.ts</code></td>
+<td>Vorausladen der App: alle Kartenkörper, im WLAN Medien der nächsten Tage</td>
+</tr>
+<tr>
 <td><code>workspaceReplica.ts</code></td>
 <td>Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status)</td>
 </tr>
@@ -10857,7 +10871,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <p>Einzelne Testpakete übersehen Wechselwirkungen von Format, Medien und Lernstand. Eine erzeugte Matrix mit maschinenlesbaren Erwartungen und ein lokaler Realwelt-Korpus ergänzen sich. Anki-Bibliotheken dienen ausschließlich der Fixture-Erzeugung. Bekannte Lücken stehen als offene Erwartungen in der Matrix. Ein Übersetzer ist erst mit grüner Matrixzeile fertig. Realwelt-Stapel bleiben lokal.</p>
 <h2 id="decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" class="core-heading-2" tabindex="-1">ADR-036 — Native App als lokale Vollreplik mit Capacitor <a class="docs-anchor" href="#decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" aria-label="Link zu ADR-036 — Native App als lokale Vollreplik mit Capacitor">#</a></h2>
 <p>Vollständiges Offline-Lernen auf Android und iOS leistet eine Capacitor-App mit derselben Oberfläche und demselben Umfang wie im schmalen Browser, Großimporte eingeschlossen. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten.</p>
-<p>Die Webseiten liegen in der App und starten ohne Netz; eine Hülle, die nur die Website öffnet, könnte das nicht. SQLite bleibt die Web-Fassung (ADR-034): Im WebView misst sie sich wie im Browser, eine native Anbindung wäre eine zweite Datenschicht. <code>@capacitor/core</code> und <code>@capacitor/android</code> sind die Hülle, <code>@capacitor/app</code> liefert die Zurück-Taste. Anmeldung und Dateien übernehmen kleine eigene Plugins: Die Sitzung liegt mit einem Schlüssel aus dem Android-Keystore verschlüsselt und wandert in keine Gerätesicherung; ein fremdes Plugin sähe das Sitzungstoken. Links aus E-Mails führen auf die Website, bis die Signatur für App-Links feststeht.</p>
+<p>Die Webseiten liegen in der App und starten ohne Netz; eine Hülle, die nur die Website öffnet, könnte das nicht. SQLite bleibt die Web-Fassung (ADR-034): Im WebView misst sie sich wie im Browser, eine native Anbindung wäre eine zweite Datenschicht. <code>@capacitor/core</code> und <code>@capacitor/android</code> sind die Hülle, <code>@capacitor/app</code> liefert die Zurück-Taste, <code>@capacitor/local-notifications</code> die Lernerinnerungen samt Berechtigung und Neuplanung nach einem Neustart des Geräts. Anmeldung und Dateien übernehmen kleine eigene Plugins: Die Sitzung liegt mit einem Schlüssel aus dem Android-Keystore verschlüsselt und wandert in keine Gerätesicherung; ein fremdes Plugin sähe das Sitzungstoken. Links aus E-Mails führen auf die Website, bis die Signatur für App-Links feststeht.</p>
 <h2 id="decisions--adr-038--anmeldung-und-sitzungsstart" class="core-heading-2" tabindex="-1">ADR-038 — Anmeldung und Sitzungsstart <a class="docs-anchor" href="#decisions--adr-038--anmeldung-und-sitzungsstart" aria-label="Link zu ADR-038 — Anmeldung und Sitzungsstart">#</a></h2>
 <p>Ein lokaler Passwortprüfer würde eine zweite Identität schaffen. Nur Supabase authentifiziert. Die gespeicherte Sitzung erlaubt einen schnellen Start mit paralleler Bestätigung. Bis dahin nur serverseitig autorisierte Abrufe, bei Ablehnung zurück zur Anmeldung. Magic Link bleibt bis zur Freigabe deaktiviert.</p>
 <h2 id="decisions--adr-039--core-modus-anaus-und-variantenkette" class="core-heading-2" tabindex="-1">ADR-039 — CoRe-Modus An/Aus und Variantenkette <a class="docs-anchor" href="#decisions--adr-039--core-modus-anaus-und-variantenkette" aria-label="Link zu ADR-039 — CoRe-Modus An/Aus und Variantenkette">#</a></h2>

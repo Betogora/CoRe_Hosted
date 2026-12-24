@@ -17,34 +17,21 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.Files;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Files other apps hand over, and files the app writes to a place the person picks. */
 @CapacitorPlugin(name = "DeviceFiles")
 public class DeviceFilesPlugin extends Plugin {
 
-    /** One thread: the parts of a file arrive in order, and a second handover waits for the first. */
+    /** One thread: the parts of a file arrive in order. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private File receivedFiles;
-    private JSObject receivedFile;
+    private final AtomicReference<Uri> received = new AtomicReference<>();
     private Uri savedUri;
     private OutputStream saved;
-
-    @Override
-    public void load() {
-        receivedFiles = new File(getContext().getCacheDir(), "received-files");
-        worker.execute(() -> {
-            receivedFiles.mkdir();
-            for (File leftover : receivedFiles.listFiles()) leftover.delete();
-        });
-    }
 
     @Override
     protected void handleOnDestroy() {
@@ -60,47 +47,32 @@ public class DeviceFilesPlugin extends Plugin {
         if (uri == null || !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) return;
         // A recreated activity gets the same intent again.
         intent.setAction(Intent.ACTION_MAIN);
-        Uri source = uri;
-        worker.execute(() -> receive(source));
-    }
-
-    private void receive(Uri uri) {
-        ContentResolver resolver = getContext().getContentResolver();
-        JSObject file = new JSObject();
-        File copy = new File(receivedFiles, UUID.randomUUID().toString());
-        file.put("path", copy.getAbsolutePath());
-        try (
-            Cursor cursor = resolver.query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null);
-            InputStream input = resolver.openInputStream(uri)
-        ) {
-            if (cursor != null && cursor.moveToFirst()) file.put("name", cursor.getString(0));
-            file.put("type", resolver.getType(uri));
-            Files.copy(input, copy.toPath());
-        } catch (IOException | RuntimeException error) {
-            Logger.error("The handed over file could not be read.", error);
-            file.put("failed", true);
-            copy.delete();
-        }
-        if (receivedFile != null) new File(receivedFile.getString("path")).delete();
-        receivedFile = file;
+        received.set(uri);
         notifyListeners("fileReceived", new JSObject());
     }
 
-    /** The received file, or nothing; the page reads it by its path and then discards it. */
+    /** The received file, once, or nothing. The page reads it from the other app by its address, without a copy here. */
     @PluginMethod
     public void takeReceived(PluginCall call) {
-        worker.execute(() -> {
-            JSObject file = receivedFile;
-            receivedFile = null;
-            call.resolve(file == null ? new JSObject() : file);
-        });
-    }
-
-    @PluginMethod
-    public void discardReceived(PluginCall call) {
-        worker.execute(() -> {
-            new File(receivedFiles, new File(call.getString("path")).getName()).delete();
+        Uri uri = received.getAndSet(null);
+        if (uri == null) {
             call.resolve();
+            return;
+        }
+        worker.execute(() -> {
+            ContentResolver resolver = getContext().getContentResolver();
+            JSObject file = new JSObject();
+            file.put("uri", uri.toString());
+            try (Cursor cursor = resolver.query(uri, new String[] { OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE }, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    file.put("name", cursor.getString(0));
+                    if (!cursor.isNull(1)) file.put("size", cursor.getLong(1));
+                }
+                file.put("type", resolver.getType(uri));
+            } catch (RuntimeException error) {
+                Logger.error("The handed over file could not be described.", error);
+            }
+            call.resolve(file);
         });
     }
 

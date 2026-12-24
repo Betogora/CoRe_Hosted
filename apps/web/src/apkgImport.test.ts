@@ -79,7 +79,7 @@ const servingScript = (script: WorkerScript): WorkerScript => (worker, request) 
 );
 
 /** Serves the graph as the database's thread would read it. */
-function serve(graph: ImportGraph, saveMedia: (file: ImportMediaFile) => Promise<void> = async () => {}) {
+function serve(graph: ImportGraph, saveMedia: (files: ImportMediaFile[]) => Promise<void> = async () => {}) {
   const { port1, port2 } = new MessageChannel();
   const reader = readImportGraph(port1 as unknown as ImportGraphPort);
   const serving = graph.serve(port2 as unknown as ImportGraphPort, saveMedia);
@@ -211,10 +211,10 @@ test("Lernstände und Wiederholungen werden übernommen und als eigener Abschnit
 test("Medien werden nach den Inhalten mit geprüfter SHA-1 gestreamt; fehlende Medien stehen im Bericht", async () => {
   const preview = await createApkgImportPreview(await fixtureFile("matrix/media-latest.apkg"));
   const chunks = await collectChunks(await fixtureFile("matrix/media-latest.apkg"));
-  const media = chunksOf(chunks, "media").map((chunk) => chunk.file);
+  const media = chunksOf(chunks, "media").flatMap((chunk) => chunk.files);
   const notes = chunksOf(chunks, "notes").flatMap((chunk) => chunk.notes);
 
-  assert.deepEqual(chunks.map((chunk) => chunk.kind), ["decks", "note-type-sources", "notes", "media", "media", "media"]);
+  assert.deepEqual(chunks.map((chunk) => chunk.kind), ["decks", "note-type-sources", "notes", "media"]);
   assert.deepEqual(media.map((file) => file.name).sort(), ["a&b.png", "mit leerzeichen.png", "Ä-Bild.png"].sort());
   for (const file of media) {
     assert.equal(createHash("sha1").update(file.bytes).digest("hex"), file.sha1, file.name);
@@ -311,7 +311,7 @@ test("Parserfehler und Berichtsfehler des Workers bleiben sichtbar", async () =>
 
 test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede gespeicherte Mediendatei", async () => {
   await withFakeWorker(servingScript((worker, request) => {
-    if (request.type === "serve") worker.reply({ type: "media", requestId: request.requestId, file: MEDIA });
+    if (request.type === "serve") worker.reply({ type: "media", requestId: request.requestId, files: [MEDIA] });
     else worker.reply({ type: "served", requestId: request.requestId });
   }), async () => {
     const preview = await createApkgImportPreview(workerFile());
@@ -322,10 +322,10 @@ test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede ge
     assert.equal(preview.commitGraph.cardCount, 1);
 
     const saved: string[] = [];
-    const { serving, close } = serve(preview.commitGraph, async (file) => {
+    const { serving, close } = serve(preview.commitGraph, async (files) => {
       await new Promise((resolve) => setTimeout(resolve));
       assert.equal(worker.requests.length, 2, "der Worker wartet, bis die Datei gespeichert ist");
-      saved.push(file.name);
+      saved.push(...files.map((file) => file.name));
     });
     await serving;
 
@@ -340,7 +340,7 @@ test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede ge
 test("eine nicht speicherbare Mediendatei beendet den Worker mit der Fehlermeldung", async () => {
   await withFakeWorker(servingScript((worker, request) => {
     assert.equal(request.type, "serve", "nach dem Fehler geht keine Antwort an den Worker");
-    worker.reply({ type: "media", requestId: request.requestId, file: MEDIA });
+    worker.reply({ type: "media", requestId: request.requestId, files: [MEDIA] });
   }), async () => {
     const preview = await createApkgImportPreview(workerFile());
     const { serving, close } = serve(preview.commitGraph, async () => { throw new Error("Speicher voll."); });

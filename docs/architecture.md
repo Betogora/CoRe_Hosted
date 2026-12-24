@@ -133,6 +133,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 | `core.accountState.v2`, `core.syncDevice.v2` | `accountStorage` | Accountzustand und Gerät; darin `core.fieldTimings.v1` |
 | `core.pomodoroTimer.v1`, `core.dashboard.*` | Accountnamespace | Fokustimer, Widgetlayout und eigene To-dos |
 | `core.theme.v1` | Browser | Theme-Präferenz |
+| `core.learnReminder.v1` | App | Uhrzeit der Lernerinnerung; fehlt, wenn sie aus ist |
 | `core.replica.account` | Browser | Konto, dessen Datenbank der nächste Start vorab öffnet |
 | `core.manualDraft.v1.<userId>` | `sessionStorage` | manueller Entwurf ohne Bilder |
 
@@ -155,6 +156,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - Hydrierung lädt begrenzte Karten- und Lernfenster samt Inhalten (`hydrate_account_cards`). Ein Kartenkörper ist aktuell, wenn Körper-, Lernstands- und Abhängigkeitsrevision zum Katalog passen.
 - Die Kartenverwaltung lädt einen Inhalt immer mit allen Geschwistern; offline geht das nur bei vollständigem Katalog.
 - Offline-Downloads pinnen Karten, Inhalte, Varianten und hashgeprüfte Medien. Die Quota-Bereinigung entfernt ab 80 % bis 70 % nur ungepinnte, bestätigte Kartenkörper und Medien nach letzter Nutzung, nie Medien mit ausstehendem Upload, und läuft nie parallel.
+- `supplyDevice` füllt nur die App voraus und endet bei 70 % des Speichers, damit es der Bereinigung nicht entgegenarbeitet.
 
 ### Cloud-Schnittstellen
 
@@ -225,7 +227,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 ### Ablauf
 
 - Der Worker liest die Datei mit `readAnkiPackage` (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.
-- Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.
+- Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien gebündelt und zeigt den Fortschritt. Der ZIP-Leser liest blockweise voraus: Einzelne kleine Zugriffe kosten auf Android je rund 40 ms.
 - Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. `interruptedImport` (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
 
 ### Reimport

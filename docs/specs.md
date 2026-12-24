@@ -20,7 +20,7 @@ Automatisch erzeugter Themenindex. Änderungen im verlinkten Kapitel vornehmen. 
 
 ## [5. Lernen](specs/lernen.md#5-lernen)
 
-[Lernphasen und Bewertungen](specs/lernen.md#lernphasen-und-bewertungen) / [Lernverlauf einer Karte](specs/lernen.md#lernverlauf-einer-karte) / [Reife und Haltbarkeit](specs/lernen.md#reife-und-haltbarkeit) / [Lerntag und Vorziehen](specs/lernen.md#lerntag-und-vorziehen) / [Tagesrunde und Limits](specs/lernen.md#tagesrunde-und-limits) / [Begraben und Zurückstellen](specs/lernen.md#begraben-und-zurückstellen) / [Easy Days](specs/lernen.md#easy-days) / [Lernsitzung](specs/lernen.md#lernsitzung) / [Lerntimer](specs/lernen.md#lerntimer) / [Freigabe der Varianten](specs/lernen.md#freigabe-der-varianten) / [Varianten im Review](specs/lernen.md#varianten-im-review) / [Varianten verwalten](specs/lernen.md#varianten-verwalten) / [CoRe-Modus](specs/lernen.md#core-modus)
+[Lernphasen und Bewertungen](specs/lernen.md#lernphasen-und-bewertungen) / [Lernverlauf einer Karte](specs/lernen.md#lernverlauf-einer-karte) / [Reife und Haltbarkeit](specs/lernen.md#reife-und-haltbarkeit) / [Lerntag und Vorziehen](specs/lernen.md#lerntag-und-vorziehen) / [Tagesrunde und Limits](specs/lernen.md#tagesrunde-und-limits) / [Lernerinnerungen](specs/lernen.md#lernerinnerungen) / [Begraben und Zurückstellen](specs/lernen.md#begraben-und-zurückstellen) / [Easy Days](specs/lernen.md#easy-days) / [Lernsitzung](specs/lernen.md#lernsitzung) / [Lerntimer](specs/lernen.md#lerntimer) / [Freigabe der Varianten](specs/lernen.md#freigabe-der-varianten) / [Varianten im Review](specs/lernen.md#varianten-im-review) / [Varianten verwalten](specs/lernen.md#varianten-verwalten) / [CoRe-Modus](specs/lernen.md#core-modus)
 
 ## [6. KI-Funktionen](specs/ki.md#6-ki-funktionen)
 

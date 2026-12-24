@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 /** Raised with every change of the messages: a tab of an older deploy must not drive a newer worker chunk, or the reverse. */
-export const APKG_WORKER_PROTOCOL_VERSION = 4;
+export const APKG_WORKER_PROTOCOL_VERSION = 5;
 
 export const APKG_WORKER_VERSION_MESSAGE = "Der Import passt nicht zu dieser App-Version. Lade die Seite neu und starte den Import erneut.";
 
@@ -59,12 +59,12 @@ const errorResponseSchema = v.object({
   message: v.string(),
 });
 
-/** The next file for the media store; the worker waits until it is saved. */
+/** The next files for the media store; the worker waits until they are saved. */
 const mediaResponseSchema = v.object({
   type: v.literal("media"),
   version,
   requestId: v.string(),
-  file: v.looseObject({ name: v.string(), bytes: v.instance(Uint8Array) }),
+  files: v.array(v.looseObject({ name: v.string(), bytes: v.instance(Uint8Array) })),
 });
 
 const servedResponseSchema = v.object({

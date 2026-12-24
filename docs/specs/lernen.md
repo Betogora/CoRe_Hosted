@@ -76,6 +76,12 @@ Fällig | ausgewählte Wiederholungen
 - Halten nur die Limits Karten zurück, sagt CoRe das und nennt, wie viele fällige und neue Karten warten.
 - Ist das Tagesziel erreicht, lassen sich für einen Stapel zusätzliche neue Karten nur für den aktuellen Lerntag freigeben. Wiederholungen rücken dadurch nicht vor; ein geändertes Limit hebt die Freigabe auf.
 
+### Lernerinnerungen
+
+- Nur die installierte App erinnert, auf Wunsch einmal am Tag zu einer gewählten Uhrzeit. Das Gerät plant die Benachrichtigung selbst; kein Server ist beteiligt, und jedes Gerät hat seine eigene Einstellung.
+- Die Erinnerung nennt, wie viele Karten beim Verlassen der App noch offen waren. Ist die Tagesrunde geschafft, entfällt sie für diesen Lerntag; für die Tage danach nennt sie keine Zahl.
+- Geplant wird für sieben Tage ab der letzten Nutzung; wer länger wegbleibt, wird nicht weiter erinnert. Solange die App offen ist, erscheint keine Erinnerung. Android darf sie bis zu einer Stunde später zeigen, um Strom zu sparen.
+
 ### Begraben und Zurückstellen
 
 - Wie in Anki lässt sich je Stapel einstellen, ob neue, fällige und tagesübergreifende Lernkarten warten, wenn heute schon eine Geschwisterkarte desselben Inhalts dran war. Standard ist aus.

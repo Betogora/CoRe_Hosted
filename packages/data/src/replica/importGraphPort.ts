@@ -11,8 +11,8 @@ type PortAnswer = { chunk: ImportGraphChunk } | { done: true } | { error: string
  */
 export async function serveImportGraph(
   port: ImportGraphPort,
-  chunks: AsyncIterable<ImportGraphChunk | { kind: "media"; file: ImportMediaFile }> | Iterable<ImportGraphChunk | { kind: "media"; file: ImportMediaFile }>,
-  saveMedia: (file: ImportMediaFile) => Promise<void>,
+  chunks: AsyncIterable<ImportGraphChunk | { kind: "media"; files: ImportMediaFile[] }> | Iterable<ImportGraphChunk | { kind: "media"; files: ImportMediaFile[] }>,
+  saveMedia: (files: ImportMediaFile[]) => Promise<void>,
 ) {
   let requests = 0;
   let requested: (() => void) | null = null;
@@ -28,7 +28,7 @@ export async function serveImportGraph(
   };
   try {
     for await (const chunk of chunks) {
-      if (chunk.kind === "media") await saveMedia(chunk.file);
+      if (chunk.kind === "media") await saveMedia(chunk.files);
       else await answer({ chunk: chunk.kind === "notes" ? { ...chunk, texts: chunk.notes.map(noteText) } : chunk });
     }
     await answer({ done: true });

@@ -97,6 +97,17 @@ test("ZIP64: Endverzeichnis und Zusatzfelder je Eintrag liefern dieselben Eintr�
   assert.deepEqual(await contents(storedZip(FILES, { zip64End: true, zip64Entries: true })), FILES);
 });
 
+test("Einträge über die Grenze eines gelesenen Blocks und größere als ein Block bleiben vollständig", async () => {
+  const files = { a: "a".repeat(3_000_000), b: "b".repeat(3_000_000), c: "c".repeat(5_000_000), d: "d" };
+  const archive = await readZipArchive(storedZip(files));
+  // Backwards too: an entry before the block has to be read anew.
+  for (const name of ["a", "b", "c", "d", "a"] as const) {
+    const bytes = await archive.getEntry(name)!.readBytes();
+    assert.ok(new TextDecoder().decode(bytes) === files[name], name);
+    assert.equal(bytes.byteLength, bytes.buffer.byteLength);
+  }
+});
+
 test("Genau 65.535 Einträge ohne ZIP64-Endverzeichnis, wie Pythons zipfile sie schreibt, bleiben lesbar", async () => {
   const files = Object.fromEntries(Array.from({ length: 0xffff }, (_, index) => [String(index), ""]));
   const archive = await readZipArchive(storedZip(files));

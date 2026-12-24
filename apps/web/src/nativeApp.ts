@@ -1,14 +1,17 @@
 import { App } from "@capacitor/app";
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle, type PluginListenerHandle } from "@capacitor/core";
+import { LocalNotifications } from "@capacitor/local-notifications";
 import { setWebsiteOrigin } from "#core/host.ts";
+import { REMINDER_DAYS, type LearnReminder } from "./learnReminders.ts";
 import { createNativeSessionStore } from "./nativeSessionStore.ts";
 import { platform } from "./platform.ts";
-import { UnreadableSharedFileError } from "./sharedFile.ts";
+import { sharedFileTarget, UnreadableSharedFileError } from "./sharedFile.ts";
 
 /** The app's own pages lie on `https://localhost`; server functions and links in mails need the website. */
 const WEBSITE_ORIGIN = import.meta.env.VITE_WEBSITE_ORIGIN || "https://core-hosted.vercel.app";
 /** Base64 has no padding inside a file when each part but the last is a multiple of three bytes. */
 const SAVE_PART_BYTES = 3 * 256 * 1024;
+const RECEIVED_FILE = "received-";
 
 const SessionStore = registerPlugin<{
   read(): Promise<{ entries: Record<string, string> }>;
@@ -17,8 +20,7 @@ const SessionStore = registerPlugin<{
 }>("SessionStore");
 
 const DeviceFiles = registerPlugin<{
-  takeReceived(): Promise<{ path?: string; name?: string; type?: string; failed?: boolean }>;
-  discardReceived(file: { path: string }): Promise<void>;
+  takeReceived(): Promise<{ uri?: string; name?: string; type?: string; size?: number } | undefined>;
   addListener(event: "fileReceived", listener: () => void): Promise<PluginListenerHandle>;
   create(file: { name: string; type: string }): Promise<{ created: boolean }>;
   append(part: { data: string }): Promise<void>;
@@ -51,19 +53,69 @@ async function saveFile(file: Blob, name: string) {
   return true;
 }
 
-async function takeReceivedFile() {
-  const { path, name, type, failed } = await DeviceFiles.takeReceived();
-  const unreadable = () => new UnreadableSharedFileError("Die Datei konnte nicht gelesen werden.");
-  if (failed) throw unreadable();
-  if (!path) return null;
-  try {
-    const response = await fetch(Capacitor.convertFileSrc(path));
-    // Android may empty the cache while the file waits for the sign-in.
-    if (!response.ok) throw unreadable();
-    return new File([await response.blob()], name ?? "Geteilte Datei", { type: type ?? "" });
-  } finally {
-    await DeviceFiles.discardReceived({ path });
+const removeFile = async (name: string) => (await navigator.storage.getDirectory()).removeEntry(name);
+/** Packages taken over completely; the import reads them until it ends. */
+let receivedPackages: string[] = [];
+
+/** What an app that was ended during an import left behind. */
+async function removeReceivedFiles() {
+  const directory = await navigator.storage.getDirectory();
+  // TypeScript's DOM library leaves out the listing.
+  for await (const name of (directory as unknown as { keys(): AsyncIterable<string> }).keys()) {
+    if (name.startsWith(RECEIVED_FILE)) await directory.removeEntry(name);
   }
+}
+
+/** A package is streamed to the app's own files: Android lets a Blob take only a small share of the storage. */
+async function takeReceivedFile(onSlow: () => void) {
+  const { uri, name = "Geteilte Datei", type = "", size } = await DeviceFiles.takeReceived() ?? {};
+  if (!uri) return null;
+  const target = sharedFileTarget(name);
+  // Its name alone tells the person that no path takes it.
+  if (!target) return new File([], name, { type });
+  const copy = RECEIVED_FILE + crypto.randomUUID();
+  const slow = window.setTimeout(onSlow, 1_000);
+  try {
+    const response = await fetch(Capacitor.convertFileSrc(uri));
+    if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+    if (target !== "import") return new File([await response.blob()], name, { type });
+    const stored = await (await navigator.storage.getDirectory()).getFileHandle(copy, { create: true });
+    await response.body.pipeTo(await stored.createWritable());
+    const file = await stored.getFile();
+    if (size && file.size < size) throw new Error(`${file.size} von ${size} Bytes gelesen.`);
+    receivedPackages.push(copy);
+    return new File([file], name, { type });
+  } catch (error) {
+    await removeFile(copy).catch(() => undefined);
+    throw new UnreadableSharedFileError((error as Error)?.name === "QuotaExceededError"
+      ? "Für diese Datei ist auf dem Gerät nicht genug Speicher frei."
+      : "Die Datei konnte nicht gelesen werden.", { cause: error });
+  } finally {
+    window.clearTimeout(slow);
+  }
+}
+
+const REMINDER_CHANNEL = "lernerinnerungen";
+let remindersReplaced = Promise.resolve();
+
+const notificationsAllowed = async () => (await LocalNotifications.checkPermissions()).display === "granted";
+
+async function replaceReminders(reminders: LearnReminder[]) {
+  await LocalNotifications.cancel({ notifications: Array.from({ length: REMINDER_DAYS }, (_, index) => ({ id: index + 1 })) });
+  await LocalNotifications.removeAllDeliveredNotifications();
+  if (!reminders.length || !await notificationsAllowed()) return;
+  await LocalNotifications.createChannel({ id: REMINDER_CHANNEL, name: "Lernerinnerungen" });
+  await LocalNotifications.schedule({
+    notifications: reminders.map(({ at, text }, index) => ({
+      id: index + 1,
+      title: "Zeit zum Lernen",
+      body: text,
+      channelId: REMINDER_CHANNEL,
+      schedule: { at, allowWhileIdle: true },
+      // Android may show it up to an hour later; exact alarms need a permission of their own.
+      isExactNotification: false,
+    })),
+  });
 }
 
 /** The page ends below and above the system bars, so their background and icons follow its theme. */
@@ -81,14 +133,35 @@ function followTheme() {
 /** Has to finish before the first page: the start already asks for the stored sign-in. */
 export async function startNativeApp() {
   setWebsiteOrigin(WEBSITE_ORIGIN);
+  // An import reads its file until it ends, so the files of the last start go now.
+  const cleared = removeReceivedFiles().catch(() => undefined);
   const sessionStore = createNativeSessionStore((await SessionStore.read()).entries, SessionStore);
   Object.assign(platform, {
     sessionStore: () => sessionStore,
     saveFile,
-    takeSharedFile: takeReceivedFile,
+    takeSharedFile: (onSlow) => cleared.then(() => takeReceivedFile(onSlow)),
+    releaseSharedPackages() {
+      for (const copy of receivedPackages) void removeFile(copy).catch(() => undefined);
+      receivedPackages = [];
+    },
     onSharedFile: (listener) => {
       const handle = DeviceFiles.addListener("fileReceived", listener);
       return () => void handle.then((active) => active.remove());
+    },
+    supplyScope: () => {
+      const { connection } = navigator as Navigator & { connection?: { type?: string; saveData?: boolean } };
+      if (connection?.saveData) return "none";
+      return connection?.type === "wifi" || connection?.type === "ethernet" ? "media" : "texts";
+    },
+    reminders: {
+      allowed: notificationsAllowed,
+      allow: async () => (await LocalNotifications.requestPermissions()).display === "granted",
+      // One after the other: the app can come back while the reminders of leaving it are still being planned.
+      replace: (reminders) => {
+        const replaced = remindersReplaced.then(() => replaceReminders(reminders));
+        remindersReplaced = replaced.catch(() => undefined);
+        return replaced;
+      },
     },
   } satisfies typeof platform);
   followTheme();

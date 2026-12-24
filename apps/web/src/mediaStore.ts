@@ -159,9 +159,11 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     if (db) {
       const transaction = db.transaction([ASSET_STORE, QUEUE_STORE], "readwrite");
       const store = transaction.objectStore(ASSET_STORE);
-      for (const file of valid) {
+      // All at once: waiting for each answer in turn takes longer than storing the files.
+      const stored = await Promise.all(valid.map((file) => requestResult<AssetRecord | undefined>(store.get(keyFor(userId, file.sha1)))));
+      for (const [index, file] of valid.entries()) {
         const key = keyFor(userId, file.sha1);
-        const current = await requestResult<AssetRecord | undefined>(store.get(key));
+        const current = stored[index];
         const pinnedDeckIds = [...new Set([...(current?.pinnedDeckIds ?? []), ...(pinDeckId ? [pinDeckId] : [])])];
         store.put({ key, userId, sha1: file.sha1, name: current?.name ?? file.name, size: file.size, mimeType: file.mimeType, blob: file.blob, pinnedDeckIds, updatedAt: now });
         if (queueUpload) transaction.objectStore(QUEUE_STORE).put({ key, userId, sha1: file.sha1, queuedAt: now });
@@ -218,10 +220,12 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
       const files: Array<{ sha1: string; name: string; size: number; mimeType: string; blob: Blob }> = [];
       try {
         const orphaned: string[] = [];
-        for (const record of await queuedRecords(sha1s)) {
-          const asset = await readAsset(record.sha1);
-          if (asset) files.push({ sha1: asset.sha1, name: asset.name, size: asset.size, mimeType: asset.mimeType, blob: asset.blob });
-          else orphaned.push(record.sha1);
+        const waiting = (await queuedRecords(sha1s)).map((record) => record.sha1);
+        const assets = await readAssets(waiting);
+        for (const sha1 of waiting) {
+          const asset = assets.get(sha1);
+          if (asset) files.push({ sha1, name: asset.name, size: asset.size, mimeType: asset.mimeType, blob: asset.blob });
+          else orphaned.push(sha1);
         }
         // Without a local file there is nothing left to upload; the entry would otherwise retry forever.
         if (orphaned.length) await dequeue(orphaned);
@@ -269,6 +273,31 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     };
   }
 
+  /** The files the cloud delivers now; the others are missing from the answer. */
+  async function downloadMedia(sha1s: string[]) {
+    const files: Array<{ sha1: string; blob: Blob }> = [];
+    if (!sha1s.length || !client || !fetchImpl) return { files, expiresAt: null };
+    const signed = await signMediaUrls(client, userId, sha1s).catch(() => ({ urls: {} as Record<string, string>, missing: sha1s, expiresAt: null }));
+    await mapWithConcurrency(sha1s, CLOUD_MEDIA_DOWNLOAD_CONCURRENCY, async (sha1) => {
+      const url = trustedSignedMediaUrl(signed.urls[sha1], supabaseUrl);
+      if (!url) return;
+      try {
+        const response = await fetchImpl(url, SIGNED_MEDIA_FETCH_OPTIONS);
+        if (response.ok) files.push({ sha1, blob: await response.blob() });
+      } catch {
+        // The caller goes on without this file.
+      }
+    });
+    return { files, expiresAt: signed.expiresAt };
+  }
+
+  async function supplyMedia(sha1s: readonly string[]) {
+    const stored = await readAssets(sha1s);
+    await touchAssets([...stored.keys()]);
+    const { files } = await downloadMedia(sha1s.filter((sha1) => !stored.has(sha1)));
+    await keepDownloadedMedia(files);
+  }
+
   async function resolveMedia(media: Record<string, string>): Promise<ResolvedMedia> {
     const objectUrls: string[] = [];
     const urls: Record<string, string> = {};
@@ -292,33 +321,23 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     // Recording the access must not delay showing the card.
     void touchAssets(localSha1s).catch(() => undefined);
     let expiresAt: string | null = null;
-    if (cloudSha1s.length && client && fetchImpl && typeof URL?.createObjectURL === "function") {
-      const signed = await signMediaUrls(client, userId, cloudSha1s).catch(() => ({ urls: {} as Record<string, string>, missing: cloudSha1s, expiresAt: null }));
-      expiresAt = signed.expiresAt;
-      const downloaded: Array<{ sha1: string; blob: Blob }> = [];
-      await mapWithConcurrency(cloudSha1s, CLOUD_MEDIA_DOWNLOAD_CONCURRENCY, async (sha1) => {
-        const url = trustedSignedMediaUrl(signed.urls[sha1], supabaseUrl);
-        if (!url) return;
-        try {
-          const response = await fetchImpl(url, SIGNED_MEDIA_FETCH_OPTIONS);
-          if (!response.ok) return;
-          const blob = await response.blob();
-          downloaded.push({ sha1, blob });
-          const objectUrl = URL.createObjectURL(blob);
-          objectUrls.push(objectUrl);
-          for (const name of namesBySha1.get(sha1) ?? []) urls[name] = objectUrl;
-        } catch {
-          // The card renders without this file; the missing list names it.
-        }
-      });
+    if (typeof URL?.createObjectURL === "function") {
+      const loaded = await downloadMedia(cloudSha1s);
+      expiresAt = loaded.expiresAt;
+      for (const { sha1, blob } of loaded.files) {
+        const url = URL.createObjectURL(blob);
+        objectUrls.push(url);
+        for (const name of namesBySha1.get(sha1) ?? []) urls[name] = url;
+      }
       // Kept unpinned, so the next showing loads nothing and eviction may remove it; storing must not delay the card.
-      if (downloaded.length) void keepDownloadedMedia(downloaded, namesBySha1).catch(() => undefined);
+      void keepDownloadedMedia(loaded.files, namesBySha1).catch(() => undefined);
     }
     for (const [name] of Object.entries(media)) if (!urls[name]) missing.push({ name, status: "Medium fehlt lokal und in der Cloud." });
     return { urls, missing, expiresAt, revoke() { objectUrls.forEach((url) => URL.revokeObjectURL(url)); } };
   }
 
-  async function keepDownloadedMedia(downloaded: Array<{ sha1: string; blob: Blob }>, namesBySha1: Map<string, string[]>) {
+  async function keepDownloadedMedia(downloaded: Array<{ sha1: string; blob: Blob }>, namesBySha1 = new Map<string, string[]>()) {
+    if (!downloaded.length) return;
     const verified = await Promise.all(downloaded.map(async ({ sha1, blob }) => await sha1Hex(blob) === sha1 ? { sha1, blob } : null));
     await cacheMedia(verified.flatMap((entry) => entry ? [{ sha1: entry.sha1, name: namesBySha1.get(entry.sha1)?.[0] ?? entry.sha1, size: entry.blob.size, mimeType: entry.blob.type || "application/octet-stream", blob: entry.blob }] : []), { queueUpload: false });
   }
@@ -376,7 +395,8 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     const store = transaction.objectStore(ASSET_STORE);
     for (const sha1 of sha1s) {
       const record = await requestResult<AssetRecord | undefined>(store.get(keyFor(userId, sha1)));
-      if (record) store.put({ ...record, accessedAt });
+      // The day is enough for the order of eviction, and storing the record writes the whole file again.
+      if (record && record.accessedAt?.slice(0, 10) !== accessedAt.slice(0, 10)) store.put({ ...record, accessedAt });
     }
     await transactionDone(transaction);
     db.close();
@@ -469,6 +489,7 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     resolveMedia,
     storedMedia,
     cacheCloudManifestMedia,
+    supplyMedia,
     removeCachedDeckMedia,
     evictUnpinnedMedia,
     releaseUnreferencedMedia: releaseDailyUnreferencedMedia,

@@ -20,7 +20,7 @@ CoRe startet Anki-kompatibel und plant vorhersehbar: Jede planbare Karte ist ein
 
 Was gebaut, vorbereitet oder abgeschaltet ist und welche Lücken bekannt sind, nennt [`status.md`](../status.md).
 
-- **Nichtziele:** Einblick in Lernmengen und Lerndaten anderer, Rankings und soziale Leistungsmetriken; generische Backend-, Auth- oder KI-Adapter; KI-Chat ohne Kartenbezug; KI-erzeugte Bilder; Admin-Portal, Zahlungen und Abonnements (die [Tarife](ki.md#kontingent-und-tarif) laufen im Testbetrieb ohne Bezahlung); Push-Benachrichtigungen; vollständige Ausführung von Anki-Templates.
+- **Nichtziele:** Einblick in Lernmengen und Lerndaten anderer, Rankings und soziale Leistungsmetriken; generische Backend-, Auth- oder KI-Adapter; KI-Chat ohne Kartenbezug; KI-erzeugte Bilder; Admin-Portal, Zahlungen und Abonnements (die [Tarife](ki.md#kontingent-und-tarif) laufen im Testbetrieb ohne Bezahlung); Push-Benachrichtigungen vom Server (die App plant [Lernerinnerungen](lernen.md#lernerinnerungen) selbst); vollständige Ausführung von Anki-Templates.
 
 ### Bereiche und Gesamtbild
 
