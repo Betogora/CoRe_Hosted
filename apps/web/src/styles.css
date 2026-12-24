@@ -3699,6 +3699,42 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-header-bar > .core-close-button { justify-self: start; margin-inline-start: calc((1.3125rem - var(--core-button-height)) / 2); }
 .core-study-header-actions { display: flex; align-items: center; justify-self: end; gap: var(--core-space-xs); margin-inline-end: calc((1rem - var(--core-button-height)) / 2); }
 
+/* Over the dialog a start may come from. */
+.core-study-loading { position: fixed; inset: 0; z-index: 80; }
+.core-study-loading .core-daily-progress { overflow: hidden; }
+
+/* Appears late, so a quick start does not flash it. */
+.core-study-placeholder {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 0.875rem;
+  animation: core-study-placeholder-in 200ms ease-out 150ms backwards;
+}
+.core-study-placeholder > [aria-hidden] {
+  position: relative;
+  width: min(60%, 32rem);
+  height: 1rem;
+  overflow: hidden;
+  border-radius: var(--core-radius-round);
+  background: color-mix(in srgb, var(--core-text) 11%, transparent);
+}
+.core-study-placeholder > [aria-hidden]:nth-child(3) { width: min(47%, 25rem); }
+.core-study-placeholder > [aria-hidden]:nth-child(4) { width: min(34%, 18rem); }
+.core-study-placeholder > [aria-hidden]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--core-canvas) 75%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: core-study-placeholder-shine 1.4s ease-in-out infinite;
+}
+.core-study-placeholder > [aria-hidden]:nth-child(3)::after { animation-delay: 90ms; }
+.core-study-placeholder > [aria-hidden]:nth-child(4)::after { animation-delay: 180ms; }
+
+@keyframes core-study-placeholder-in { from { opacity: 0; } }
+@keyframes core-study-placeholder-shine { 65%, 100% { transform: translateX(100%); } }
+
 .core-study-title { display: flex; min-width: 0; flex-direction: column; align-items: center; }
 .core-study-deck { max-width: 100%; }
 
@@ -4661,6 +4697,22 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: var(--core-space-sm);
 }
+.core-plan-card {
+  display: grid;
+  align-content: start;
+  gap: var(--core-space-xs);
+  min-width: 0;
+  padding: var(--core-space-md);
+  cursor: pointer;
+  border: var(--core-border-width) solid var(--core-border);
+  border-radius: var(--core-radius-panel);
+  background: var(--core-surface);
+  color: var(--core-text);
+  text-align: left;
+}
+.core-plan-card:hover { border-color: var(--core-border-interactive); }
+.core-plan-card:disabled { cursor: progress; }
+.core-plan-card[aria-pressed="true"] { border-color: transparent; box-shadow: inset 0 0 0 2px var(--core-success); }
 .core-ai-source-format {
   display: flex;
   align-items: center;

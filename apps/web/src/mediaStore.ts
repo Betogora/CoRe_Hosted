@@ -147,6 +147,8 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     rest.forEach((sha1, index) => { if (v.safeParse(assetRecordSchema, candidates[index]).success) found.set(sha1, candidates[index] as AssetRecord); });
     return found;
   }
+  /** The files stored on this device, without marking them as used. */
+  const storedMedia = async (sha1s: string[]) => new Map([...await readAssets(sha1s)].map(([sha1, { blob }]) => [sha1, blob]));
   const readAsset = async (sha1: string) => (await readAssets([sha1])).get(sha1) ?? null;
 
   async function cacheMedia(files: unknown[], { queueUpload = true, pinDeckId = null }: { queueUpload?: boolean; pinDeckId?: string | null } = {}) {
@@ -465,6 +467,7 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     cacheMedia,
     syncQueuedMedia,
     resolveMedia,
+    storedMedia,
     cacheCloudManifestMedia,
     removeCachedDeckMedia,
     evictUnpinnedMedia,

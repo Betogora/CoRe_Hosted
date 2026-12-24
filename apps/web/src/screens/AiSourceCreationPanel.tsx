@@ -8,6 +8,7 @@ import {
   type AiSourceSettings,
 } from "#core/aiSourceCreation.ts";
 import { ActionButton, Disclosure, IconButton } from "../ui/actionUi.tsx";
+import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
 import { ActionDialog, CoreSegmentedControl, SoftPanel } from "../ui/coreUi.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { CoreCheckbox, CoreRadio, CoreSwitch } from "../ui/formControls.tsx";
@@ -78,6 +79,7 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState("");
   const online = useOnline();
+  const quotaNotice = useAiQuotaNotice("source_cards", run?.phase === "running");
   // Cards stored by earlier attempts of this order, and the decks that existed before its first attempt.
   const adoptedCardsRef = React.useRef(0);
   const decksBeforeRef = React.useRef<Set<string> | null>(null);
@@ -261,7 +263,10 @@ export function AiSourceCreationPanel({ decks, initialTargetDeckId, onDraftState
           onAdopt={() => void adoptProposals()}
           onDiscard={() => setConfirmDiscard(true)}
         />
-      ) : review ? (<>
+      ) : quotaNotice ? <>
+        {runError ? <StatusMessage tone="error" announce="assertive">{runError}</StatusMessage> : null}
+        {quotaNotice}
+      </> : review ? (<>
         <Steps ariaLabel="Schritte der automatischen Erstellung" current={steps.length} onSelect={editStep} items={steps.map((label) => ({ label }))} />
         <SoftPanel className="grid min-w-0 gap-6 p-4 sm:p-6" data-testid="ai-source-summary">
           <h3 ref={(element) => { focusRef.current = element; }} tabIndex={-1} className="min-w-0 scroll-mt-24 core-heading-3 text-core-text outline-none">Auftrag prüfen</h3>

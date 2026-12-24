@@ -7,7 +7,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | Eigentümer | Verantwortung |
 | --- | --- |
 | `main.tsx`, `StartGate.tsx`, `startSession.ts`, `LoadingScreen.tsx`, `login.css` | Startpaket: Theme, Fehlerseite und Anmeldung; entscheidet anhand einer gespeicherten Sitzung, ob Anmeldung oder App zuerst lädt. `App.tsx` und `loginActions.ts` lädt es nur dynamisch nach; `postcss.config.ts` lässt aus `styles.css` weg, was es nicht verwendet |
-| `App.tsx` | App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge; erzeugt die Befehle je Arbeitsbereich |
+| `App.tsx` | App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge |
 | `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../apps/web/src/screens/README.md)) |
 | `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../apps/web/src/ui/README.md), [UI-Elements](ui-elements.html)) |
 | `appFeatureLoading.tsx`, `appFeaturePreload.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
@@ -19,11 +19,13 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | --- | --- |
 | `useAppServices.ts` | einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs |
 | `loginActions.ts`, `useAccountWorkspace.ts`, `authenticatedWorkspaceBoot.ts`, `cloudAuth.ts`, `accountDeletion.ts`, `deletedAccounts.ts` | Aktionen der Anmeldung, Sitzungsprüfung, accountgebundener Start (ADR-038) und Kontolöschung samt Kopien auf den Geräten (ADR-061) |
-| `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync-Lebenszyklus, Status und Konflikte |
+| `useAccountData.ts`, `accountExport.ts`, `zipWriter.ts` | Datenabruf: ausstehende Änderungen senden, Tabellen und Medien aus der Cloud als ZIP-Archiv; der ZIP-Schreiber kennt CoRe nicht |
+| `workspace.ts` | geöffneter Arbeitsbereich ohne React: verbindet Repository, Hydrierung, Sync und Befehle; lebt so lange wie das Repository |
+| `useWorkspaceSync.ts`, `appSyncLifecycle.ts` | Sync im Hintergrund, Warnung vor dem Schließen mit Ungesendetem |
 | `workspaceStore.ts`, `useWorkspaceStore.ts` | Store des geöffneten Kontos ohne React; Bildschirme abonnieren nur ihren Teil |
 | `appNavigation.ts`, `useAppNavigation.ts`, `modalHistory.ts`, `historyScroll.ts` | typisierter AppRoute, einzige History-Anbindung samt Dialogen und Scrollposition |
 | `useNavigationGuard.ts`, `useSettingsOverlay.ts` | Entwurfsschutz vor jeder Navigation; Einstellungsdialoge mit Entwurf |
-| `studyPreparation.ts`, `useStudyStart.ts`, `useStudySession.ts` | Lernsitzung vorbereiten (ohne React), starten und führen |
+| `studyPreparation.ts`, `useStudyStart.ts`, `useStudySession.ts` | Lernsitzung vorbereiten (ohne React), starten samt Platzhalter und führen |
 | `useLearningClock.ts`, `learningDay.ts`, `simulationClock.ts` | Lernzeit mit Simulationsversatz, Tagesbeginn, Zeitzone und Lerntagwechsel |
 | `usePomodoroTimer.ts`, `pomodoroTimer.ts` | einziger accountgebundener Fokustimer über Tabs |
 | `useImportSession.ts`, `apkgImportSession.ts` | flüchtige APKG-Importsitzung bis zum Kontowechsel, Warnung beim Schließen und Hinweis auf eine unterbrochene Übernahme |
@@ -33,7 +35,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 
 ### Befehle
 
-Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Sync. Jede Schreibung übernimmt den Repository-Stand in den Store und fordert einen Sync an.
+Befehlsmodule laufen ohne React; `workspace.ts` erzeugt sie je Arbeitsbereich aus Store, Repository und Sync. Jede Schreibung übernimmt den Repository-Stand in den Store und fordert einen Sync an.
 
 | Eigentümer | Verantwortung |
 | --- | --- |
@@ -66,8 +68,9 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `notePresentation.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
 | `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung |
 | `textImport.ts` | Text- und CSV-Import |
-| `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format, Operationen, lokale Ablage und Abgleich |
-| `quiz.ts`, `learningQuizzes.ts` | Quiz: Format, Bewertung, Erstellung über `source-cards`, Abgleich |
+| `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format und Operationen |
+| `learningDocumentStore.ts`, `cloudLearningDocuments.ts` | Zusammenfassungen, Mindmaps und Quizze: lokale Ablage samt Warteschlange, Abgleich mit der Cloud |
+| `quiz.ts`, `learningQuizzes.ts` | Quiz: Format, Bewertung, Erstellung über `source-cards` |
 | `aiSourceCreation.ts`, `aiSourceCardsContract.ts`, `aiSourceCards.ts` | Karten aus einer Quelle: Auftrag, Prompts und Vertrag der Route, Auslesen, Ablauf, Vorschlagsinhalt |
 | `dashboardWidgets.ts`, `dailyMotivation.ts`, `brainMascots.ts` | Dashboard-Layout und To-dos, Tagesimpuls, Maskottchen; nur lokal |
 | `fieldTimings.ts` | Feldwerte nur auf dem Gerät (ADR-050) |
@@ -99,7 +102,7 @@ Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Syn
 | `supabaseClient.ts`, `supabaseConfig.ts`, `supabaseRealtimeStub.ts` | der eine Supabase-Client von Anmeldung und App, seine Umgebungswerte; Realtime im Browserbuild ersetzt, weil CoRe keine Kanäle öffnet |
 | `aiRouteRequest.ts`, `ai*Contract.ts`, `aiCardVariant.ts`, `aiCardHelp.ts`, `aiLearningSummary.ts`, `aiSourceCards.ts` | Browseraufrufe und validierte Verträge der KI-Routen |
 | `api/ai/*.ts`, `server/aiRoute.ts`, `server/httpError.ts` | Vercel Functions; `createAiRoute` bildet die Hülle, jede Route liefert Parse, Payload und Extraktion |
-| `server/aiQuota.ts`, `packages/core/src/aiQuota.ts` | Kontingent je Konto (ADR-062); gemeinsame Funktionsnamen und Fehlercodes |
+| `server/aiQuota.ts`, `packages/core/src/aiQuota.ts`, `packages/data/src/aiPlan.ts`, `useAiPlan.ts`, `ui/aiPlanContext.ts`, `ui/AiQuotaNotice.tsx` | Kontingent je Konto (ADR-062): Prüfung in den Routen; gemeinsame Funktionsnamen und die Regel, wann eines fehlt; Tarif und Verbrauch lesen und wechseln; Hinweis statt der Eingaben |
 | `supabase/migrations/`, `supabase/verify_schema_v1.sql` | ausführbare SQL-Quellen; `database.types.ts` wird nur daraus erzeugt |
 
 ### Außerhalb der App

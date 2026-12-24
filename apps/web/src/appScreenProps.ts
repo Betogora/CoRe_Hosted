@@ -73,7 +73,7 @@ export interface DeckTreeScreenProps {
 
 export interface DecksScreenProps extends DeckTreeScreenProps {
   decks: Deck[];
-  learningContentAccount?: import("./learningSummaries.ts").LearningContentAccount | null;
+  learningContentAccount?: import("./learningDocumentStore.ts").LearningContentAccount | null;
   onGenerateSummary?: (input: import("./aiLearningSummary.ts").SummaryGenerationInput, signal: AbortSignal) => Promise<import("./aiLearningSummary.ts").SummaryGenerationResult>;
   quiz?: import("./screens/DeckQuizPanel.tsx").QuizPanelServices;
   contentDeckId?: string | null;

@@ -38,6 +38,8 @@ Prüfung | Struktur und Grenzen werden validiert
 - Jedes Konto beginnt mit Free. Der Monat ist der Kalendermonat in UTC.
 - Es zählen nur Ergebnisse, keine Fehler, Abbrüche ohne Ergebnis oder nicht umformulierbaren Karten. Ein Quiz und ein Quellenauftrag zählen je einmal, unabhängig von ihrer Länge. Begonnene Aufträge ohne Ergebnis sind auf das Fünffache des Kontingents begrenzt.
 - Ist ein Kontingent leer oder eine Funktion nicht enthalten, bleiben Lernen, vorhandene Inhalte und die anderen KI-Funktionen nutzbar.
+- Fehlt das Kontingent oder die Funktion, sagt die App das vor dem Start statt der Eingaben, nennt den Tag des nächsten Kontingents oder den kleinsten passenden Tarif und führt dorthin. Solange sie den Tarif nicht kennt, etwa ohne Verbindung, entscheidet der Server.
+- Im Testbetrieb wählt jedes Konto seinen Tarif in den Einstellungen selbst, ohne Bezahlung und als Testbetrieb gekennzeichnet. Dort stehen auch Verbrauch und Rest des Monats.
 - Der Verbrauch bleibt bei einem Tarifwechsel stehen; ein kleinerer Tarif sperrt nur weitere Aufträge.
 
 ### Überblick der KI-Funktionen

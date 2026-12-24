@@ -21,8 +21,7 @@ type CreateDeckInput = Parameters<typeof createWorkspaceDeck>[1];
 export interface DeckCommandsContext {
   store: WorkspaceStore;
   repository: WorkspaceRepository;
-  /** The service follows the media store, which arrives after the workspace opened. */
-  hydration: () => WorkspaceHydrationService | null;
+  hydration: WorkspaceHydrationService;
   /** Without `preserveCardPages` it empties the card pages. */
   refresh: (options?: RefreshOptions) => unknown;
   requestSync: () => void;
@@ -265,20 +264,16 @@ export function createDeckCommands({ store, repository, hydration, refresh, requ
   }
 
   async function downloadDeck(deckId: string) {
-    const service = hydration();
-    if (!service) throw new Error("Die Kartenablage ist noch nicht bereit.");
     const showDownload = async () => {
       const record = await repository.getOfflineDeck(deckId);
       if (record) store.set((current) => ({ offlineDecks: { ...current.offlineDecks, [deckId]: record } }));
     };
-    await service.downloadDeck(deckId, () => { void showDownload(); });
+    await hydration.downloadDeck(deckId, () => { void showDownload(); });
     await showDownload();
   }
 
   async function removeDeckDownload(deckId: string) {
-    const service = hydration();
-    if (!service) throw new Error("Die Kartenablage ist noch nicht bereit.");
-    await service.removeDeckDownload(deckId);
+    await hydration.removeDeckDownload(deckId);
     store.set((current) => ({ offlineDecks: Object.fromEntries(Object.entries(current.offlineDecks).filter(([id]) => id !== deckId)) }));
   }
 

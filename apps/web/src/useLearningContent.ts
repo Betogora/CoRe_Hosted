@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "#data/database.types.ts";
 import type { WorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
 import type { WorkspaceStore } from "#data/workspaceStore.ts";
-import type { LearningContentAccount } from "./learningSummaries.ts";
+import type { LearningContentAccount } from "./learningDocumentStore.ts";
 import type { QuizGenerationInput } from "./quiz.ts";
 
 /**
@@ -23,6 +23,15 @@ export function useLearningContent({ store, hydration, cloud }: {
       account(): LearningContentAccount | null {
         const userId = accountId();
         return userId ? { userId, cloud } : null;
+      },
+
+      /** Sends summaries, quizzes and mind maps this browser still holds back, or fails. */
+      async uploadPending() {
+        const userId = accountId();
+        if (!userId) throw new Error("Die Anmeldung und Kartenablage sind noch nicht bereit.");
+        const account = { userId, cloud };
+        const [{ uploadPendingSummaries }, { uploadPendingQuizzes }, { uploadPendingMindMaps }] = await Promise.all([import("./learningSummaries.ts"), import("./learningQuizzes.ts"), import("./learningMindMaps.ts")]);
+        await Promise.all([uploadPendingSummaries(account), uploadPendingQuizzes(account), uploadPendingMindMaps(account)]);
       },
 
       async sampleDeckGraph() {

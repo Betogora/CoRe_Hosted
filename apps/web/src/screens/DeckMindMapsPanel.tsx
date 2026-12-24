@@ -9,6 +9,7 @@ import { MIND_MAP_LIMITS, addMindMapFromSummary, addMindMapRelativeNode, clearMi
 import { createLatestSaver } from "../latestSaver.ts";
 import { textToCardHtml } from "#core/richText.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
+import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
 import { ActionDialog, CoreIconSegmentedControl, CoreSegmentedControl, SoftPanel } from "../ui/coreUi.tsx";
 import { ColorSwatchRow } from "../ui/ColorPicker.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
@@ -57,6 +58,7 @@ function inkPoints(points: readonly MindMapPoint[]) { return points.map((p) => `
 
 export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummary, onDraftStateChange }: DeckMindMapsPanelProps) {
   const [generationScope, setGenerationScope] = React.useState<SummarySettings["scope"]>("tree"), [generating, setGenerating] = React.useState(false);
+  const quotaNotice = useAiQuotaNotice("summaries", generating);
   const generationRef = React.useRef<AbortController | null>(null), [replaceRequest, setReplaceRequest] = React.useState<{ summary: LearningSummary; cards: number } | null>(null);
   const [summaries, setSummaries] = React.useState<LearningSummary[]>([]), [summaryId, setSummaryId] = React.useState("");
   const [loading, setLoading] = React.useState(true), [loadError, setLoadError] = React.useState(""), [retry, setRetry] = React.useState(0);
@@ -427,7 +429,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
         {summaries.length ? <div className="flex min-w-0 flex-wrap items-center gap-3">
           {summaries.length > 1 ? <CoreSelect className="w-full sm:w-auto sm:max-w-xs" ariaLabel="Zusammenfassung für Mindmap" value={summaryId} options={summaries.map((s) => ({ value: s.id, label: s.title }))} onValueChange={setSummaryId}/> : <p className="core-body min-w-0 break-words">Aus „{summaries[0].title}“</p>}
           <ActionButton variant="primary" disabled={!selectedSummary} onClick={() => { if (selectedSummary) buildFromSummary(selectedSummary); }}>{selectedTree ? "Neu erstellen" : "Mindmap erstellen"}</ActionButton>
-        </div> : onGenerateSummary ? <>
+        </div> : quotaNotice ? quotaNotice : onGenerateSummary ? <>
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
             <ActionButton className="min-w-0 max-w-full whitespace-normal [text-wrap:balance] [&>span]:text-left" variant="primary" icon={Sparkles} loading={generating} onClick={() => void generateSummaryAndMap()}>Zusammenfassung und Mindmap erstellen</ActionButton>
             <CoreCheckbox label="Unterstapel einbeziehen" checked={generationScope === "tree"} disabled={generating} onCheckedChange={(checked) => setGenerationScope(checked ? "tree" : "deck")}/>

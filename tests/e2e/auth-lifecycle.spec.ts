@@ -91,7 +91,40 @@ test.describe("lokaler Auth-Lifecycle", () => {
     await expect(page.getByRole("alert")).toContainText("Bitte warte kurz");
   });
 
-  // Last, because it deletes the account of the recovery test.
+  // The last two delete the accounts of the tests above.
+  test("ein Konto lädt seine Daten herunter und löscht sich in den Einstellungen ohne Spuren auf dem Gerät", async ({ page, context }) => {
+    await page.goto("/");
+    await signIn(page, environment!.signupEmail, environment!.signupPassword);
+    await expectAuthenticated(page);
+    await openNavigationMenuItem(page, "Einstellungen");
+    await page.getByRole("button", { name: "Löschen", exact: true }).click();
+    const dialog = page.getByTestId("account-deletion");
+    await expect(dialog.getByText(/ mit 1 Karte$/)).toBeVisible();
+
+    await context.setOffline(true);
+    await dialog.getByRole("button", { name: "Herunterladen" }).click();
+    await expect(page.getByText(/^Nicht alle Änderungen dieses Geräts/)).toBeVisible({ timeout: 30_000 });
+    await context.setOffline(false);
+
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Herunterladen" }).click();
+    expect((await download).suggestedFilename()).toMatch(/^CoRe-Daten-\d{4}-\d{2}-\d{2}\.zip$/);
+
+    await dialog.getByRole("button", { name: "Weiter" }).click();
+    await dialog.getByLabel(/^Passwort für/).fill("falsch");
+    await dialog.getByRole("button", { name: "Weiter" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Das Passwort stimmt nicht.");
+    await dialog.getByLabel(/^Passwort für/).fill(environment!.signupPassword);
+    await dialog.getByRole("button", { name: "Weiter" }).click();
+    await dialog.getByRole("button", { name: "Endgültig löschen" }).click();
+
+    await expect(page.getByRole("heading", { name: "Login" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Dein Konto ist gelöscht.")).toBeVisible();
+    await expect.poll(() => accountTraces(page), { timeout: 15_000 }).toEqual([]);
+    await signIn(page, environment!.signupEmail, environment!.signupPassword);
+    await expect(page.getByRole("alert")).toBeVisible();
+  });
+
   test("ein Gerät entfernt seine Kopie, nachdem ein anderes das Konto gelöscht hat", async ({ page }) => {
     await page.goto("/");
     await signIn(page, environment!.recoveryEmail, environment!.recoveryNextPassword);

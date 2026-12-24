@@ -7,7 +7,8 @@ import { DialogFrame } from "../../ui/DialogFrame.tsx";
 export interface SelectionVariantActions {
   /** The cards a run would generate for. */
   count: (cardIds: string[], signal: AbortSignal) => Promise<VariantCandidates>;
-  start: (candidates: VariantCandidates) => unknown;
+  /** False when no run started. */
+  start: (candidates: VariantCandidates) => boolean;
 }
 
 export function VariantSelectionDialog({ selectedCount, count, onGenerate, onClose }: {

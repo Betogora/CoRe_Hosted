@@ -114,6 +114,8 @@ import { DeckSummariesPanel } from "#web/screens/DeckSummariesPanel.tsx";
 import type { QuizPanelServices } from "#web/screens/DeckQuizPanel.tsx";
 import { saveDeckQuiz } from "#web/learningQuizzes.ts";
 import { ChoiceOptionList } from "#web/ui/ChoiceOptionList.tsx";
+import type { AiQuotaStatus } from "#core/aiQuota.ts";
+import { AiPlanContext, type AiPlanAccess } from "#web/ui/aiPlanContext.ts";
 import { CreationMenu, CreationMenuAction, CreationMenuForm } from "#web/ui/CreationMenu.tsx";
 import { QUIZ_CATALOG_STATES, askQuizHelpDemo, catalogQuizzes, generateQuizDemo, quizCatalogStart, type QuizCatalogState } from "./uiCatalogQuiz.ts";
 import { DeckMindMapsPanel } from "#web/screens/DeckMindMapsPanel.tsx";
@@ -163,7 +165,7 @@ const DEMO_DECK_VARIANTS: DeckVariantActions = {
 };
 const DEMO_SELECTION_VARIANTS: SelectionVariantActions = {
   count: async (cardIds) => ({ cardIds: cardIds.slice(0, -1), deckId: null, covered: Math.min(1, cardIds.length) }),
-  start: () => undefined,
+  start: () => true,
 };
 const variantStudyDeck = createCoreDeck({ id: "catalog-variant", name: "Welt-Hauptstädte · Varianten", source: "manual", cards: [variantStudyCard] });
 sampleNotesById.set(variantStudyGraph.note.id, variantStudyGraph.note);
@@ -776,7 +778,7 @@ const DEMO_TEXT_IMPORT = {
   }),
 };
 
-const PRODUCT_VIEWS = ["auth", "conflict", "statistics", "simulator", "help", "dashboard", "dashboard-empty", "learn", "exams", "creation", "ai-source", "manual", "import", "import-done", "decks", "deck-content", "quiz", "deck-settings", "study", "study-variant", "study-variant-image"];
+const PRODUCT_VIEWS = ["auth", "conflict", "statistics", "simulator", "help", "dashboard", "dashboard-empty", "learn", "exams", "creation", "ai-source", "manual", "import", "import-done", "decks", "deck-content", "quiz", "settings", "deck-settings", "study", "study-variant", "study-variant-image"];
 
 /**
  * Browser-test harness outside the catalog: `?preview=cards` shows every renderer case; any other value lists the real
@@ -973,8 +975,13 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     ["study-variant", "StudyMode · Kartenvariante mit einklappbarer Originalkarte", "Lernsitzung mit Variante"],
     ["study-variant-image", "StudyMode · Kartenvariante mit Bild aus dem Zusatzfeld", "Lernsitzung mit Bildvariante"],
   );
+  const [aiQuota, setAiQuota] = useState(DEMO_AI_QUOTA);
+  const aiPlan = React.useMemo<AiPlanAccess>(() => ({
+    status: aiQuota, failed: false, refresh: noop, choose: async (plan) => setAiQuota((current) => ({ ...current, plan })),
+    openPlan: () => { setSettingsSection("tarif"); setView("settings"); },
+  }), [aiQuota]);
   return <>{views.filter(([id]) => id === kind).map(([id, title, label]) => <Demo key={id} title={title}><ActionButton variant="secondary" onClick={() => { setMessage(""); setView(id); }}>{label} öffnen</ActionButton></Demo>)}{view && <div className={`catalog-product-preview core-screen-region${view === "quiz" ? " catalog-product-flow" : ""}`} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) setView(""); }}><div className="catalog-product-bar"><p className="core-caption">Echte Produktansicht · lokale Demodaten</p><ActionButton variant="secondary" ref={focusOnMount} onClick={() => setView("")}>Produktansicht schließen</ActionButton></div>
-    <section className="min-w-0 overflow-x-clip px-2.5 pb-32 pt-8 sm:px-4 lg:px-6"><WorkspaceStoreContext.Provider value={catalogStore}>
+    <section className="min-w-0 overflow-x-clip px-2.5 pb-32 pt-8 sm:px-4 lg:px-6"><WorkspaceStoreContext.Provider value={catalogStore}><AiPlanContext.Provider value={aiPlan}>
     {view === "auth" && <AuthGateScreen message={message} onSignIn={() => setMessage("Demo-Anmeldung geprüft.")} onSignUp={() => setMessage("Demo-Registrierung geprüft.")} onResetPassword={() => setMessage("Demo-Reset angefordert.")} />}
     {view === "conflict" && <SyncConflictPanel onListConflicts={listConflicts} onResolveConflicts={resolveConflicts} />}
     {view === "statistics" && <StatisticsScreenContent dataset={{ decks: statisticsDecks, projection: projectStatistics(statisticsDecks, selection) }} timeZone={selection.timeZone} onSelectionChange={(next) => setSelection((current) => ({ ...current, ...next }))} onNavigate={() => toast("Demostapel ausgewählt.")} />}
@@ -988,15 +995,33 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     {["creation", "manual", "import", "import-done", "ai-source"].includes(view) && <CreationScreen {...view === "import-done" ? { completedDeckId: child.id, completedCount: 46, completionKind: "import" as const, importVariants: { deckId: child.id, total: 15, ready: 4, finished: false } } : {}} decks={sampleDecks} importActions={DEMO_IMPORT_ACTIONS} {...DEMO_TEXT_IMPORT} initialMethod={view === "manual" ? "manual" : view.startsWith("import") ? "import" : view === "ai-source" ? "ai-source" : ""} onMethodChange={(method) => setView(method || "creation")} onRequestSourceCards={requestSourceCardsDemo} onSaveManualNote={view === "ai-source" ? async () => ({ deck: sampleDecks[0], cardIds: ["catalog-ai-source-card"] }) : undefined} />}
     {["decks", "deck-content", "quiz"].includes(view) && (view !== "quiz" || quizzesSeeded) && <div data-quiz-state={view === "quiz" && summaryMenuOpen ? "menue-zusammenfassung" : undefined}><DecksScreen quiz={view === "quiz" ? quizServices : undefined} learningContentAccount={{ userId: "catalog-summaries", cloud: null }} onGenerateSummary={generateSummaryDemo} contentDeckId={view !== "decks" ? focusedDemoDeckId ?? deck.id : null} contentTab={contentTab} onOpenDeckContent={(id, tab) => { setFocusedDemoDeckId(id); setContentTab(tab ?? "children"); setSelectedCardId(null); }} decks={catalogCardDecks} now={selection.now} mediaStore={null} onStartDeck={(selectedDeck) => { setDemoStudyDeck(selectedDeck); setView("study"); }} onSetDeckCoreMode={noop} onRequestCardPage={requestCardPage} onSaveNote={async () => null} onSetCardStudyState={setCatalogCardStudyState} onDuplicateNote={async () => null} onRunCardBatch={async (cardIds) => ({ changedCount: cardIds.length, undo: async () => ({ restoredCount: cardIds.length, skippedCount: 0 }) })} onListHitCardIds={async () => substackDemoDecks.flatMap((item) => item.cards.map((card) => card.id))} onListSurplusDuplicateIds={async ({ deckIds }) => surplusDuplicateCardIds(catalogCardDecksRef.current.filter((candidate) => deckIds.includes(candidate.id)).flatMap((candidate) => candidate.cards).map((card) => catalogEntryFromCard(card, sampleNotesById.get(card.noteId) ?? null)))} onStudyHits={async () => undefined} onLoadPracticeCards={async () => []} selectionVariants={DEMO_SELECTION_VARIANTS} deckVariants={DEMO_DECK_VARIANTS} onPrepareTextReplace={async () => ({ fieldNames: ["Vorderseite", "Rückseite"], preview: (edit) => ({ changedCount: edit.find ? 2 : 0, skippedCount: 0, examples: edit.find ? [{ noteId: "catalog-replace", place: "Vorderseite", before: `Was ist die Hauptstadt von ${edit.find}?`, after: `Was ist die Hauptstadt von ${edit.replace}?` }] : [] }) })} onGenerateVariant={async () => { throw new Error("Keine KI-Anfrage in der Vorschau."); }} selectedDeckId={view !== "decks" ? focusedDemoDeckId ?? deck.id : selectedCardId ? deck.id : null} selectedCardId={selectedCardId} cardEditorTab={cardEditorTab} onCardEditorTabChange={setCardEditorTab} cardEditor={catalogCardEditorServices} onSelectDeck={(_id, cardId, tab) => { setSelectedCardId(cardId ?? null); setCardEditorTab(tab ?? "general"); }} onOpenLearn={noop} onOpenCardSettings={noop} onMoveDeck={() => null} onDeleteDeck={async () => false} onOpenDeckSettings={noop} onDraftStateChange={noop} savedSearches={savedSearches} onSavedSearchesChange={setSavedSearches} /></div>}
     {view === "settings" && <SettingsDialog section={settingsSection} onSelectSection={setSettingsSection} onClose={() => setView("")} footer={settingsFooter}>{settingsSectionGroup(settingsSection) === "general"
-      ? <SettingsScreen section={settingsContentSection(settingsSection) as GeneralSettingsSection} focusConflicts={settingsSection === "konflikte"} profile={workspace.profile} onSaveSettings={() => workspace.profile} onDraftStateChange={setSettingsGuard} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflicts={async () => ({ conflicts: [] })} onSignOut={async () => undefined} onNavigate={navigate} />
+      ? <SettingsScreen section={settingsContentSection(settingsSection) as GeneralSettingsSection} focusConflicts={settingsSection === "konflikte"} profile={workspace.profile} onSaveSettings={() => workspace.profile} onDraftStateChange={setSettingsGuard} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflicts={async () => ({ conflicts: [] })} onSignOut={async () => undefined} accountData={DEMO_ACCOUNT_DATA} onNavigate={navigate} />
       : <GlobalCardSettingsScreen section={settingsContentSection(settingsSection) as LearningSettingsSection} decks={sampleDecks} onOpenDeckSettings={(deckId) => { setSettingsDeckId(deckId); setDeckSettingsSection("start"); setView("deck-settings"); }} onSelectSection={setSettingsSection} timeZone="Europe/Berlin" globalSchedulerPreferences={getGlobalSchedulerPreferences(workspace.profile)} flagNames={workspace.profile.uiPreferences.flagNames} learningProfiles={settingsProfiles} onSaveLearningProfiles={setSettingsProfiles} onSaveSettings={() => workspace.profile} onDraftStateChange={setSettingsGuard} onNavigate={navigate} simulationOffsetMinutes={3 * 24 * 60} pomodoroTimer={dashboardTimer} onStartPomodoro={(minutes) => setDashboardTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)))} />}</SettingsDialog>}
     {view === "deck-settings" && <DeckSettingsScreen section={deckSettingsSection} onSelectSection={setDeckSettingsSection} deck={settingsDeck} decks={sampleDecks} learningProfiles={settingsProfiles} onSaveSettings={() => null} onApplyLearningProfile={() => settingsDeck} onSaveLearningProfiles={setSettingsProfiles} onDraftStateChange={noop} onRequestContextAction={(action) => action()} onCreateSubdeck={noop} onDeleteDeck={async () => null} onSelectDeck={setSettingsDeckId} onOpenGlobalSettings={() => { setSettingsSection("stapel"); setView("settings"); }} variantGeneration={{ start: () => toast("In der Vorschau startet keine Generierung."), running: false, cardsWithoutVariant: 29, dueSupply: { ready: [], missing: DEMO_CARD_IDS(8), partial: false }, countOlder: async () => 6 }} onDownloadDeck={async () => toast("In der Vorschau wird nichts heruntergeladen.")} onRemoveDeckDownload={async () => undefined} onClose={() => setView("")} />}
     {view === "study" && <StudyMode deck={demoStudyDeck} decks={sampleDecks} notes={sampleNotes} deckId={demoStudyDeck.id} mediaStore={null} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={studyTimer} onStartPomodoro={(minutes) => setStudyTimer(createPomodoroTimerFromSeconds(Math.round(minutes * 60)))} onPomodoroPauseChange={(paused) => setStudyTimer((current) => paused ? pausePomodoroTimer(current) : resumePomodoroTimer(current))} onExit={() => setView("")} onReturnToLearn={() => setView("learn")} onEditCard={noop} onEditDeck={noop} flagNames={[]} onSetCardStudyState={(_deckId, cardId, patch) => patchCatalogCard(sampleDecks, cardId, patch)} onSetDeckReviewOrder={() => deck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} renderSidePanel={(_reveal, headingSlot) => <DeckSummariesPanel key={demoStudyDeck.id} deck={demoStudyDeck} treeDecks={[demoStudyDeck]} userId="catalog-summaries" onDraftStateChange={noop} compact headingSlot={headingSlot} />} />}
     {view === "study-variant" && <StudyMode deck={variantStudyDeck} decks={[variantStudyDeck]} notes={[variantStudyGraph.note]} deckId={variantStudyDeck.id} mediaStore={null} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={null} onStartPomodoro={noop} onPomodoroPauseChange={noop} onExit={() => setView("")} onReturnToLearn={() => setView("")} onEditCard={(_deckId, _cardId, tab) => toast(`Karteneditor öffnet sich im Tab ${tab === "variants" ? "Varianten" : "Inhalt"}.`)} onEditDeck={noop} flagNames={[]} onSetCardStudyState={() => null} onSetDeckReviewOrder={() => variantStudyDeck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} />}
     {view === "study-variant-image" && catalogMediaStore && <StudyMode deck={imageVariantDeck} decks={[imageVariantDeck]} notes={[imageVariantGraph.note]} deckId={imageVariantDeck.id} mediaStore={catalogMediaStore} getNow={() => selection.now} simulationOffsetMinutes={0} pomodoroTimer={null} onStartPomodoro={noop} onPomodoroPauseChange={noop} onExit={() => setView("")} onReturnToLearn={() => setView("")} onEditCard={(_deckId, _cardId, tab) => toast(`Karteneditor öffnet sich im Tab ${tab === "variants" ? "Varianten" : "Inhalt"}.`)} onEditDeck={noop} flagNames={[]} onSetCardStudyState={() => null} onSetDeckReviewOrder={() => imageVariantDeck} onReview={noop} onUndoReview={() => null} onAskCardHelp={askCatalogCardHelp} />}
-    </WorkspaceStoreContext.Provider></section>
+    </AiPlanContext.Provider></WorkspaceStoreContext.Provider></section>
   </div>}</>;
 }
+
+const DEMO_AI_QUOTA: AiQuotaStatus = {
+  plan: "plus", resetsAt: "2099-01-01T00:00:00Z",
+  used: { variants: 214, card_help: 12, summaries: 3, quizzes: 2, source_cards: 1 },
+  limits: {
+    free: { variants: 300, card_help: 50, summaries: 3, quizzes: 0, source_cards: 0 },
+    plus: { variants: 10_000, card_help: 1_000, summaries: 50, quizzes: 30, source_cards: 30 },
+    pro: { variants: 100_000, card_help: 5_000, summaries: 200, quizzes: 150, source_cards: 150 },
+  },
+};
+
+const DEMO_ACCOUNT_DATA: React.ComponentProps<typeof SettingsScreen>["accountData"] = {
+  download: async () => undefined,
+  downloadPercent: null,
+  loadSize: async () => ({ decks: 12, cards: 3480, reviews: 21560, media: 412 }),
+  checkPassword: async () => true,
+  deleteAccount: async () => undefined,
+};
 
 const catalogCardEditorServices: CardEditorServices = {
   flagNames: ["", "", "Wiederholen", "", "", "", ""],

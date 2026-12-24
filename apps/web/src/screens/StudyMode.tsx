@@ -28,7 +28,7 @@ import {
 } from "#core/reviewService.ts";
 import { useNoteMediaPrefetch, useNoteMediaUrls } from "../ui/cardMedia.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
-import { DAILY_REVIEW_PROGRESS_SEGMENTS, DailyReviewProgress } from "../ui/DailyReviewProgress.tsx";
+import { DailyReviewProgress } from "../ui/DailyReviewProgress.tsx";
 import { PomodoroPill } from "../ui/PomodoroPill.tsx";
 import { MOD_KEY, ShortcutsDialog } from "../ui/ShortcutsDialog.tsx";
 import { NoteCardContent, noteCardKey, revealLabel, useNextNoteCard, useNoteCardPrefetch } from "../ui/NoteCardContent.tsx";
@@ -37,10 +37,10 @@ import { ActionButton, CloseButton, CrossLinkButton, Disclosure, IconButton } fr
 import { ActionDialog, CoreTag } from "../ui/coreUi.tsx";
 import { FlagDot } from "../ui/flagUi.tsx";
 import { FeedbackButton } from "../ui/FeedbackButton.tsx";
-import { formatLearningCardCount } from "../ui/learningStatusUi.ts";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { formatLimitSummary, formatReviewIntervalLabel, ratingButtons } from "./screenConstants.ts";
 import { StudyAiHelp } from "./StudyAiHelp.tsx";
+import { StudyCardPlaceholder, StudyOpenCounts } from "./StudyLoadingScreen.tsx";
 import { StudySidePanel } from "./StudySidePanel.tsx";
 import { aiCardHelpCard } from "#data/aiCardHelp.ts";
 import type { Card, CardStudyState, CardStudyStatePatch, Deck, GlobalSchedulerPreferences, Note, ReviewRating } from "#core/coreTypes.ts";
@@ -115,7 +115,6 @@ function createEasyDaysContext(
 
 /** The horizontal padding `presentationFrame` gives the card text. */
 const NOTE_INSET = "mx-auto w-full max-w-[50rem] px-[clamp(1rem,3vw,2rem)]";
-const STUDY_OPEN_COUNTS = DAILY_REVIEW_PROGRESS_SEGMENTS.filter((segment) => segment.key !== "learned");
 
 // Cards rendered and media loaded ahead: enough to answer quickly without holding many images.
 const PREFETCH_CARD_COUNT = 3;
@@ -587,19 +586,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                 <p className="core-study-deck min-w-0 truncate core-heading-3 text-core-text">{rootDeck?.name}</p>
               </CoreTooltip>
               <span className="core-study-count-group flex shrink-0 items-center gap-2">
-                <dl className="core-study-counts" aria-label="Heute offen" data-testid="study-open-counts">
-                  {STUDY_OPEN_COUNTS.map((count) => {
-                    const value = sessionDailyProgress[count.countKey];
-                    return (
-                      <CoreTooltip key={count.countKey} label={count.label} side="bottom" swatchColor={count.color} value={formatLearningCardCount(value)}>
-                        <div>
-                          <dt className="sr-only">{count.label}</dt>
-                          <dd data-count-empty={value === 0 || undefined} style={{ "--core-study-count-color": count.color } as React.CSSProperties}>{value}</dd>
-                        </div>
-                      </CoreTooltip>
-                    );
-                  })}
-                </dl>
+                <StudyOpenCounts progress={sessionDailyProgress} />
                 {current?.card.ankiFlag ? <FlagDot flag={current.card.ankiFlag} names={flagNames} /> : null}
               </span>
             </div>
@@ -662,7 +649,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
                     {presented ? (
                       <NoteCardContent key={presentedKey} note={presented.note} card={presented.card} mediaUrls={studyMediaUrls} revealed={showAnswer} onReveal={revealAnswer} />
                     ) : (
-                      <p className="core-body text-core-muted" role="status">Karteninhalt wird geladen …</p>
+                      <StudyCardPlaceholder />
                     )}
                     {nextCard && nextKey !== presentedKey ? <NoteCardContent key={nextKey} note={nextCard.note} card={nextCard.card} mediaUrls={nextMediaUrls} revealed={false} onReveal={revealAnswer} concealed /> : null}
                   </div>

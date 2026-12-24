@@ -22,16 +22,11 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 
 #### Etappe 2: Datenumbau
 
-- [ ] **Umzugsreste entfernen:** Sobald alle Geräte seit dem 23. Dezember 2026 einmal mit der neuen App synchronisiert haben, `deleteFormerDatabase` (`apps/web/src/replicaConnection.ts`) und in Production das Schema `umzug_alt` löschen.
-- [ ] **R5b – Ladezustand beim Lernstart (Meldung 25e18651):** Zwischen „Karten lernen“ und der ersten Karte zeigt die App nichts an. Die Darstellung wählt der Auftraggeber im Visual A/B Review; danach umsetzen, für jeden Einstieg in eine Lernrunde. Nachweis: Der Zustand erscheint sofort, auch bei unvollständigem Katalog und langsamem Netz, und blitzt bei schnellem Start nicht auf.
+- [ ] **Umzugsreste entfernen:** Sobald alle Geräte seit dem Merge der Etappe 3 einmal mit der neuen App synchronisiert haben, `deleteFormerDatabase` (`apps/web/src/replicaConnection.ts`), `renameAnkiReviews` (`packages/data/src/replica/ankiReviewIds.ts`) und in Production das Schema `umzug_alt` löschen.
 
 #### Etappe 3: Konto und Tarife
 
-- [ ] **R6 – Kontolöschung und Datenabruf:** Warnung mit Umfang der Löschung, dann Passwort und eine letzte Bestätigung; danach sofort und endgültig, ohne Bedenkzeit. Gelöscht werden Anmeldung, Datenbankzeilen, Medien, lokale Daten und Warteschlangen, auch auf anderen Geräten beim nächsten Kontakt; anonymes Feedback bleibt ([ADR-053](decisions.md#adr-053--erratum-meldungen-kontoneutral-und-nur-anlegbar)). Ein abgebrochener Lauf lässt sich fortsetzen. Vorher bietet die App den Datenabruf an.
-      Das Anfangsschema löscht mit `delete from auth.users` alle Zeilen des Kontos; Storage gehört nicht dazu.
-      Nachweis: Test, der ein Konto mit Bewertungen und Medien vollständig löscht und danach in keiner Tabelle und keinem Bucket etwas findet; [Auth-Abnahme](operations.md#5-auth-abnahme).
-- [ ] **R7 – Free, Plus und Pro:** Neuer Einstellungsbereich „Tarif“ mit Umschalter statt Bezahlung, deutlich als Testbetrieb gekennzeichnet; er zeigt Verbrauch und Rest nach den Regeln in [Kontingent und Tarif](specs/ki.md#kontingent-und-tarif). Ist ein Kontingent leer oder eine Funktion nicht enthalten, sagt die App das vor dem Start. Ändert die Nichtziele im [Produktumfang](specs/produkt.md#umfang). Vor dem Merge der Etappe `CORE_SERVER_KEY` anlegen ([Betrieb](operations.md#schlüssel-der-ki-routen)) und auf einem Preview nachweisen, dass eine abgebrochene Anfrage nichts verbraucht.
-
+- [ ] **Etappe 3 veröffentlichen:** Vor dem Merge `CORE_SERVER_KEY` anlegen ([Betrieb](operations.md#schlüssel-der-ki-routen)) und auf einem Preview nachweisen, dass eine abgebrochene Anfrage nichts verbraucht. Während die Migrationen laufen, darf kein Gerät einen Anki-Import hochladen: Eine alte App erkennt die neuen Bewertungskennungen nicht und sendete sie doppelt. Danach steht jedes Konto auf Free, bis es den Tarif wechselt.
 - [ ] **Kontingente prüfen:** nach vier Wochen Testbetrieb an der echten Nutzung. Geschätzte KI-Kosten bei voller Nutzung: Free 0,05 $, Plus 1,80 $, Pro 16 $ je Monat.
 
 #### Etappe 4: Mobil und Apps

@@ -5,17 +5,16 @@ import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
 import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadOpening, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry, VariantGenerationBarWiring } from "./appFeatureLoading.tsx";
 import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
-import { createCardCommands } from "#data/cardCommands.ts";
-import { createDeckCommands } from "#data/deckCommands.ts";
-import { createImportCommands } from "#data/importCommands.ts";
 import { formatLimitSummary } from "./screens/screenConstants.ts";
 import { defaultViewId, navigationItems } from "./menuModel.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
 import type { AuthNotice } from "./startSession.ts";
-import { createWorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
-import { createStudyPreparation } from "#data/studyPreparation.ts";
+import { createWorkspace } from "#data/workspace.ts";
 import { useStudySession } from "./useStudySession.ts";
 import { useStudyStart } from "./useStudyStart.ts";
+import { StudyLoadingWiring } from "./screens/StudyLoadingWiring.tsx";
+import { useAccountData } from "./useAccountData.ts";
+import { useAiPlan } from "./useAiPlan.ts";
 import { useAccountWorkspace } from "./useAccountWorkspace.ts";
 import { useDeckSummaries } from "./useDeckSummaries.ts";
 import { AppServicesContext } from "./useAppServices.ts";
@@ -30,6 +29,7 @@ import { formatSimulationDate } from "#core/simulationClock.ts";
 import { useNavigationGuard } from "./useNavigationGuard.ts";
 import { useSettingsOverlay } from "./useSettingsOverlay.ts";
 import { requestPersistentWorkspaceStorage } from "#data/workspaceStorage.ts";
+import { AiPlanContext, allowsAiOrder } from "./ui/aiPlanContext.ts";
 import { AppNavigation } from "./ui/AppNavigation.tsx";
 import { ActionDialog, EmptyState, SoftPanel } from "./ui/coreUi.tsx";
 import { ToastProvider, useToast } from "./ui/feedbackUi.tsx";
@@ -83,15 +83,18 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const account = useAccountWorkspace({
     opened(boot) {
       workspaceStore.clear();
-      sync.setAppState(boot.state);
-      if (boot.initialDeckSummaries) workspaceStore.set({ deckSummaries: boot.initialDeckSummaries.summaries, studyHeatmap: boot.initialDeckSummaries.studyHeatmap });
-      sync.setSyncStatus(boot.pendingCount > 0 ? createSyncPendingStatus(boot.pendingCount) : createSyncSavingStatus());
+      workspaceStore.set({
+        state: boot.state,
+        syncStatus: boot.pendingCount > 0 ? createSyncPendingStatus(boot.pendingCount) : createSyncSavingStatus(),
+        ...(boot.initialDeckSummaries ? { deckSummaries: boot.initialDeckSummaries.summaries, studyHeatmap: boot.initialDeckSummaries.studyHeatmap } : {}),
+      });
     },
-    cloudState(nextState, status) {
-      sync.setAppState(nextState, { preserveCardPages: true });
-      sync.setSyncStatus(status);
+    cloudState(state, syncStatus) {
+      if (workspace) workspace.sync.refresh({ preserveCardPages: true });
+      else workspaceStore.set({ state });
+      workspaceStore.set({ syncStatus });
     },
-    syncStatus(status) { sync.setSyncStatus(status); },
+    syncStatus(syncStatus) { workspaceStore.set({ syncStatus }); },
     signedOut() { resetBrowserRouteToDefault(); },
     authRequired: onAuthRequired,
   }, signedInHere);
@@ -119,11 +122,6 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     }).catch(() => { if (active) setMediaStore(null); });
     return () => { active = false; };
   }, [cloudUser, supabase, supabaseUrl]);
-  const workspaceHydrationService = React.useMemo(() => (
-    workspaceRepository
-      ? createWorkspaceHydrationService({ client: supabase, repository: workspaceRepository, mediaStore })
-      : null
-  ), [mediaStore, supabase, workspaceRepository]);
   // Stable across state changes, so cards do not render again; deck names come from the latest state.
   const noteLayout = React.useMemo<NoteLayoutSource>(() => ({
     loadNoteTypeSource: async (id) => workspaceRepository?.loadNoteTypeSource(id) ?? null,
@@ -141,7 +139,6 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     });
     return () => { active = false; };
   }, [workspaceRepository, workspaceStore]);
-  const sync = useWorkspaceSync({ authPhase, repository: workspaceRepository, syncEngine, hydration: workspaceHydrationService, abortCardPageRequests: () => cardCommands?.abortCardPageRequests() });
 
   React.useEffect(() => {
     let observer: MutationObserver | null = null;
@@ -177,34 +174,24 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   // Deck counts load only while a view shows them; a study session catches up when it ends or a new learning day begins.
   useDeckSummaries({ repository: workspaceRepository, store: workspaceStore, countsShown: !studyRequest || Boolean(deckSettings), clock });
 
-  // The commands live as long as the workspace; what changes within it they read when they run.
-  const latestRefresh = useStableCallback(sync.refresh);
-  const latestHydration = useStableCallback(() => workspaceHydrationService);
+  const latestMediaStore = useStableCallback(() => mediaStore);
   const latestLearningNow = useStableCallback(clock.getLearningNow);
-  const latestSyncNow = useStableCallback(sync.syncNow);
-  const requestSync = () => syncEngineRef.current?.requestSync();
-  const cardCommands = React.useMemo(() => workspaceRepository ? createCardCommands({
-    store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, cloud: supabase,
-    syncEngine: () => syncEngineRef.current, refresh: latestRefresh, now: latestLearningNow, bootRun: bootRunRef,
-  }) : null, [bootRunRef, latestHydration, latestLearningNow, latestRefresh, supabase, syncEngineRef, workspaceRepository, workspaceStore]);
-  const studyPreparation = React.useMemo(() => workspaceRepository ? createStudyPreparation({
-    store: workspaceStore, repository: workspaceRepository, hydration: workspaceHydrationService, cloud: supabase, now: latestLearningNow,
-  }) : null, [latestLearningNow, supabase, workspaceHydrationService, workspaceRepository, workspaceStore]);
-  const study = useStudySession({ preparation: studyPreparation, repository: workspaceRepository, cardCommands, refresh: latestRefresh, requestSync, now: clock.learningNow });
-  const deckCommands = React.useMemo(() => workspaceRepository ? createDeckCommands({
-    store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, refresh: latestRefresh,
-    requestSync, syncNow: latestSyncNow, updateStudyDecks: study.setDecks,
-  }) : null, [latestHydration, latestRefresh, latestSyncNow, study.setDecks, syncEngineRef, workspaceRepository, workspaceStore]);
-  const studyStart = useStudyStart({ preparation: studyPreparation, session: study, navigation, deckCommands, clock });
-  const importCommands = React.useMemo(() => workspaceRepository ? createImportCommands({
-    store: workspaceStore, repository: workspaceRepository, hydration: latestHydration, cloud: supabase,
-    syncEngine: () => syncEngineRef.current, refresh: latestRefresh,
-  }) : null, [latestHydration, latestRefresh, supabase, syncEngineRef, workspaceRepository, workspaceStore]);
-  const learningContent = useLearningContent({ store: workspaceStore, hydration: workspaceHydrationService, cloud: supabase });
-  const importSession = useImportSession(importCommands, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
+  const updateStudyDecks = useStableCallback((...args: Parameters<typeof study.setDecks>) => study.setDecks(...args));
+  const workspace = React.useMemo(() => workspaceRepository ? createWorkspace({
+    store: workspaceStore, repository: workspaceRepository, cloud: supabase, mediaStore: latestMediaStore,
+    syncEngine: () => syncEngineRef.current, now: latestLearningNow, bootRun: bootRunRef, updateStudyDecks,
+  }) : null, [bootRunRef, latestLearningNow, latestMediaStore, supabase, syncEngineRef, updateStudyDecks, workspaceRepository, workspaceStore]);
+  const listSyncConflicts = useWorkspaceSync({ authPhase, syncEngine, workspace });
+  const study = useStudySession({ workspace, repository: workspaceRepository, now: clock.learningNow });
+  const studyStart = useStudyStart({ workspace, session: study, navigation, clock });
+  const openPlan = React.useCallback(() => openSettings("tarif"), [openSettings]);
+  const aiPlan = useAiPlan({ cloud: supabase, userId: cloudUser?.id ?? null, openPlan: studyRequest ? null : openPlan });
+  const learningContent = useLearningContent({ store: workspaceStore, hydration: workspace?.hydration ?? null, cloud: supabase });
+  const accountData = useAccountData({ cloud: supabase, user: cloudUser, workspace, mediaStore, learningContent, deleteAccount: account.deleteAccount, showToast });
+  const importSession = useImportSession(workspace?.importCommands ?? null, cloudUser?.id ?? null, authPhase === "ready" && Boolean(syncEngine), useStableCallback(() => navigateToViewNow("neue-karten", { creationMethod: "import" })));
   const flagNamesKey = state?.profile.uiPreferences.flagNames.join("\n") ?? "";
-  const cardEditorServices = React.useMemo(() => cardCommands?.createCardEditorServices(flagNamesKey.split("\n"), openSettings) ?? null, [cardCommands, flagNamesKey, openSettings]);
-  const variantBatch = useCardVariantBatch({ cards: workspaceHydrationService, store: workspaceStore, generate: (...args) => cardCommands!.generateBatchCardVariant(...args), clock, onToast: showToast });
+  const cardEditorServices = React.useMemo(() => workspace?.cardCommands.createCardEditorServices(flagNamesKey.split("\n"), openSettings) ?? null, [flagNamesKey, openSettings, workspace]);
+  const variantBatch = useCardVariantBatch({ cards: workspace?.hydration ?? null, store: workspaceStore, generate: (...args) => workspace!.cardCommands.generateBatchCardVariant(...args), clock, onToast: showToast, mayStart: () => allowsAiOrder(aiPlan, "variants", showToast) });
 
   // Preloading pauses while a sync runs; following the store directly spares the app a render per status.
   React.useEffect(() => {
@@ -224,22 +211,19 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   }, [authPhase, workspaceRepository, workspaceStore]);
 
   React.useEffect(() => {
-    if (authPhase !== "ready" || !workspaceRepository) return;
+    if (authPhase !== "ready" || !workspace) return;
     let active = true;
     void requestPersistentWorkspaceStorage().then(async (status) => {
       if (active) workspaceStore.set({ storageStatus: status });
-      await workspaceHydrationService?.enforceQuota(study.decks?.flatMap((deck) => deck.cards.map((card) => card.id)) ?? []);
+      await workspace.hydration.enforceQuota(study.decks?.flatMap((deck) => deck.cards.map((card) => card.id)) ?? []);
     });
     return () => { active = false; };
-  }, [authPhase, study.decks, studyRequest, workspaceHydrationService, workspaceRepository]);
+  }, [authPhase, mediaStore, study.decks, studyRequest, workspace, workspaceStore]);
 
   React.useEffect(() => {
-    if (authPhase !== "ready" || !mediaStore || !syncEngine || !workspaceRepository) return undefined;
-    return startAppMediaRetryLifecycle({
-      mediaStore,
-      ensureCloudParents: async () => { await sync.syncNow(); },
-    });
-  }, [authPhase, mediaStore, syncEngine, workspaceRepository]);
+    if (authPhase !== "ready" || !mediaStore || !syncEngine || !workspace) return undefined;
+    return startAppMediaRetryLifecycle({ mediaStore, ensureCloudParents: workspace.sync.syncNow });
+  }, [authPhase, mediaStore, syncEngine, workspace]);
 
   if (authPhase === "checking-session") return <LoadingScreen message="Sitzung wird geprüft." />;
 
@@ -252,25 +236,23 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     );
   }
 
-  if (!shouldShowAppShell(authPhase) || !workspaceRepository || !workspaceHydrationService || !state || !cardCommands || !deckCommands || !cardEditorServices || !studyPreparation || !importCommands || !learningContent) {
+  if (!shouldShowAppShell(authPhase) || !workspace || !state || !cardEditorServices || !learningContent) {
     return <LoadingScreen />;
   }
 
   // Built with every render: the wirings render with the shell anyway, and StudyMode only for changed session data.
   const services = {
-    navigation, settings, clock, pomodoro, sync, study, studyStart, studyPreparation, cardCommands, cardEditorServices, deckCommands,
-    importCommands, importSession, variantBatch, signOut: () => account.signOut(workspaceStore.get().state?.profile),
-    hydration: workspaceHydrationService, mediaStore, learningContent,
+    ...workspace, listSyncConflicts, navigation, settings, clock, pomodoro, study, studyStart, cardEditorServices, importSession, variantBatch,
+    signOut: () => account.signOut(workspaceStore.get().state?.profile), mediaStore, learningContent, accountData,
   };
   const studyDeck = studyRequest ? study.decks?.find((deck) => deck.id === studyRequest.deckId) ?? null : null;
   const deckSettingsDialog = deckSettings ? <React.Suspense fallback={null}><DeckSettingsScreenWiring /></React.Suspense> : null;
 
-  if (studyRequest && !study.decks) return <LoadingScreen message="Lernsitzung wird vorbereitet." />;
-  if (studyRequest && studyDeck) {
+  if (studyRequest && (studyDeck || !study.decks)) {
     return (
-      <AppServicesContext.Provider value={services}><FeedbackEntryContext.Provider value={erratum.entry}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<LoadingScreen message="Lernmodus wird geladen." />}>
-        <StudyModeWiring />
-      </React.Suspense>{deckSettingsDialog}{erratum.layer}<React.Suspense fallback={null}><ImportDropWiring /></React.Suspense></NoteLayoutContext.Provider></FeedbackEntryContext.Provider></AppServicesContext.Provider>
+      <AppServicesContext.Provider value={services}><AiPlanContext.Provider value={aiPlan}><FeedbackEntryContext.Provider value={erratum.entry}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<StudyLoadingWiring />}>
+        {studyDeck ? <StudyModeWiring /> : <StudyLoadingWiring />}
+      </React.Suspense>{deckSettingsDialog}{erratum.layer}<React.Suspense fallback={null}><ImportDropWiring /></React.Suspense></NoteLayoutContext.Provider></FeedbackEntryContext.Provider></AiPlanContext.Provider></AppServicesContext.Provider>
     );
   }
 
@@ -279,7 +261,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const { emptyStudyStart, studyPreparationFailure } = studyStart;
 
   return (
-    <AppServicesContext.Provider value={services}><FeedbackEntryContext.Provider value={erratum.entry}>
+    <AppServicesContext.Provider value={services}><AiPlanContext.Provider value={aiPlan}><FeedbackEntryContext.Provider value={erratum.entry}>
       <main className="min-h-dvh min-w-0 overflow-x-clip bg-core-surface text-core-text md:h-dvh md:overflow-y-hidden">
         <div className="grid min-h-dvh min-w-0 w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-x-clip bg-core-canvas md:h-dvh md:min-h-0 md:overflow-hidden">
           <AppNavigation
@@ -289,7 +271,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
             simulationDateLabel={formatSimulationDate(clock.learningNow)}
             pomodoroTimer={pomodoro.pomodoroTimer} onPomodoroPauseChange={pomodoro.changePomodoroPause}
             manualSync={state.profile.uiPreferences.syncIntervalMinutes === 0}
-            onSyncNow={() => void sync.syncNow()}
+            onSyncNow={() => void workspace.sync.syncNow()}
             onOpenSyncSettings={(target) => openSettings(target === "sync" ? "daten" : "konflikte")}
             settingsOpen={Boolean(settingsSection)}
             onOpenSettings={() => openSettings("start")} onOpenErratum={erratum.show}
@@ -342,7 +324,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
             </SettingsDialog>
           </React.Suspense>
         ) : null}
-        {deckSettingsDialog}{erratum.layer}
+        {deckSettingsDialog}{erratum.layer}{studyStart.startingStudy ? <StudyLoadingWiring /> : null}
         <React.Suspense fallback={null}><VariantGenerationBarWiring /><ImportDropWiring /></React.Suspense>
         <ActionDialog
           open={Boolean(pendingNavigation)}
@@ -405,6 +387,6 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
           }}
         />
       </main>
-    </FeedbackEntryContext.Provider></AppServicesContext.Provider>
+    </FeedbackEntryContext.Provider></AiPlanContext.Provider></AppServicesContext.Provider>
   );
 }

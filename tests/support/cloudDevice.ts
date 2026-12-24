@@ -44,7 +44,7 @@ export async function openCloudAccount() {
     const repository = await openTestRepository({ userId, initialState: createCoreRepository().getState(), device: createTestDevice() });
     const engine = await createWorkspaceSyncEngine(client, userId, repository, null, { id: stableId(`${userId} ${name} ${Date.now()}`), label: name, userAgent: "CoRe-Test" });
     await engine.initialize();
-    const hydration = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+    const hydration = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
     return {
       client,
       repository,

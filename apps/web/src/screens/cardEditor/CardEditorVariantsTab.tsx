@@ -6,6 +6,7 @@ import { cardVariantSource, classifyCardEligibility, describeVariantReadiness, v
 import type { Card, CardVariant, Deck, Note } from "#core/coreTypes.ts";
 import { AiCardVariantContractError, aiVariantFieldText, type AiCardVariantSource } from "#core/aiCardVariantContract.ts";
 import { ActionButton, CrossLinkButton, IconButton } from "../../ui/actionUi.tsx";
+import { useAiQuotaNotice } from "../../ui/AiQuotaNotice.tsx";
 import { ActionDialog } from "../../ui/coreUi.tsx";
 import { useToast } from "../../ui/feedbackUi.tsx";
 import { RichTextEditor } from "../../ui/RichTextEditor.tsx";
@@ -123,6 +124,7 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
     () => null,
   );
   const generating = busyId === "generate" || progress === "running";
+  const quotaNotice = useAiQuotaNotice("variants", generating);
 
   async function act(id: string, action: () => Promise<unknown>, success: string, failure: string): Promise<boolean> {
     setBusyId(id);
@@ -185,7 +187,7 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
                 index={index}
                 busy={busyId !== null || generating}
                 reactivationBlocked={reactivationBlocked}
-                canReplace={classifyCardEligibility(note, { ...card, variants: card.variants.filter((other) => other.id !== variant.id) }, deck.deckSettings).eligible}
+                canReplace={!quotaNotice && classifyCardEligibility(note, { ...card, variants: card.variants.filter((other) => other.id !== variant.id) }, deck.deckSettings).eligible}
                 onEdit={(text) => act(variant.id, () => services.editVariant(card.id, variant.id, text), "Variante gespeichert.", "Die Variante konnte nicht gespeichert werden.")}
                 onReplace={() => void act(variant.id, () => services.replaceVariant(card.id, variant.id), "Variante ersetzt.", "Die Variante konnte nicht ersetzt werden.")}
                 onUpdate={(action) => void act(variant.id, () => services.updateVariant(card.id, variant.id, action), action === "reactivate" ? "Variante wird wieder abgefragt." : "Variante wird nicht mehr abgefragt.", "Die Variante konnte nicht geändert werden.")}
@@ -201,10 +203,10 @@ export function CardEditorVariantsTab({ now, deck, note, card, services, onGener
               <p className="core-body font-semibold text-core-text">{failure}</p>
               <p className="core-body text-core-secondary">{refused ? `${readiness.activeCount ? "Mehr Formulierungen braucht diese Karte nicht." : "Diese Frage lässt sich kaum besser stellen."} Du lernst sie ganz normal weiter.` : actionError?.message ?? "Dein Lernstand bleibt erhalten."}</p>
             </div>
-            {canRetry ? generateButton("Erneut versuchen", RefreshCw) : null}
+            {canRetry && !quotaNotice ? generateButton("Erneut versuchen", RefreshCw) : null}
           </div>
         ) : null}
-        {!eligibility.eligible || (canRetry && !generating) ? null : (
+        {!eligibility.eligible ? null : quotaNotice ? quotaNotice : canRetry && !generating ? null : (
           <div>{generateButton(hasOutdated ? "Veraltete Variante ersetzen" : variants.length ? "Weitere Variante generieren" : "Variante generieren", Sparkles)}</div>
         )}
       </Section>

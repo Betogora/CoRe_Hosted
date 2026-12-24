@@ -4,6 +4,7 @@ import { createSyncConflictStatus, createSyncErrorStatus, createSyncSavingStatus
 import type { AuthPhase } from "#data/accountSession.ts";
 import { markCloudBootstrapReady, markCloudSyncReady, markWorkspaceLocalReady } from "#data/appPerformance.ts";
 import { bootAuthenticatedWorkspace, startAuthenticatedWorkspaceSessionLifecycle, type AuthenticatedWorkspaceBootResult } from "#data/authenticatedWorkspaceBoot.ts";
+import { deleteCloudAccount } from "#data/accountDeletion.ts";
 import { formatCloudAuthError, signOutCloudAccount } from "#data/cloudAuth.ts";
 import { OUTDATED_APP_CODE } from "#core/coreApi.ts";
 import type { Profile, SyncStatus } from "#core/coreTypes.ts";
@@ -142,11 +143,18 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
     eventsRef.current.authRequired({ message: "Du bist abgemeldet.", messageType: "status" });
   }
 
+  async function deleteAccount(password: string) {
+    await deleteCloudAccount(supabase, cloudUser!.email!, password);
+    eventsRef.current.signedOut();
+    eventsRef.current.authRequired({ message: "Dein Konto ist gelöscht.", messageType: "status" });
+  }
+
   return {
     supabase,
     supabaseUrl: getSupabaseBrowserConfig().url,
     authPhase,
     signOut,
+    deleteAccount,
     cloudUser,
     workspaceRepository,
     syncEngine,

@@ -97,7 +97,7 @@ const IMPORT_EXCEPTIONS: readonly ImportException[] = [];
 
 /** Obergrenzen, die nur sinken dürfen: Istwert darüber oder darunter bricht ab. */
 const MODULE_LIMITS: readonly ModuleLimit[] = [
-  { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 410 },
+  { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 392 },
   { file: "apps/web/src/appScreenProps.ts", measure: "Zeilen", max: 119 },
   { file: "apps/web/src/screens/cardList/CardLibrary.tsx", measure: "Zeilen", max: 543 },
   { file: "packages/data/src/cloudRepository.ts", measure: "Zeilen", max: 256 },

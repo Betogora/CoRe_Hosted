@@ -3,11 +3,13 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cloudAccountExists, deleteCloudAccount } from "#data/accountDeletion.ts";
+import { exportAccount } from "#data/accountExport.ts";
 import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import type { Database } from "#data/database.types.ts";
 import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import type { ReviewEvent } from "#core/coreTypes.ts";
+import { readZipArchive } from "#core/zipReader.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
 import { seedAccountState } from "../support/seedAccountState.ts";
 
@@ -23,7 +25,7 @@ function environment(name: string) {
   return value;
 }
 
-test("eine Kontolöschung hinterlässt keine Zeile und keine Datei, auch nicht über ein zweites Gerät, und lässt andere Konten unberührt", async () => {
+test("ein Datenabruf enthält alles, eine Kontolöschung hinterlässt keine Zeile und keine Datei, auch nicht über ein zweites Gerät, und lässt andere Konten unberührt", async () => {
   const url = environment("VITE_SUPABASE_URL");
   assert.equal(isLocalSupabaseUrl(url), true, "Der Test darf nur gegen lokales Supabase laufen.");
   const connect = (key: string, headers = {}) => createClient<Database>(url, key, { global: { headers }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -48,6 +50,10 @@ test("eine Kontolöschung hinterlässt keine Zeile und keine Datei, auch nicht �
       const { error } = await client.storage.from(bucket).upload(`${created.data.user.id}/${"a".repeat(40)}`, new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" }), { contentType: "image/png" });
       if (error) throw error;
     }
+    const media = await client.from("media_files").insert([["a", "Karte: Frage.png"], ["b", "verloren.png"]].map(([digit, name]) => ({
+      user_id: created.data.user.id, sha1: digit.repeat(40), original_name: name, mime_type: "image/png", size: 3, storage_path: `${created.data.user.id}/${digit.repeat(40)}`,
+    })));
+    if (media.error) throw media.error;
     return { id: created.data.user.id, email, client };
   };
   const rowsOf = async (userId: string) => Object.fromEntries(await Promise.all(TABLES.map(async (table) => {
@@ -64,6 +70,14 @@ test("eine Kontolöschung hinterlässt keine Zeile und keine Datei, auch nicht �
     assert.ok(before.cards && before.review_events && before.profiles, "das Konto hat Zeilen, die verschwinden können");
     assert.equal(await filesOf(leaving.id), "1,1");
     const untouched = await rowsOf(staying.id);
+
+    const { file, missingMedia } = await exportAccount(leaving.client, leaving.id, { localMedia: async () => new Map(), onProgress: () => undefined, signal: new AbortController().signal });
+    const archive = await readZipArchive(file), read = (name: string) => archive.getEntry(name)!.readBytes();
+    const rowsIn = async (name: string) => JSON.parse(new TextDecoder().decode(await read(`Daten/${name}.json`))) as Record<string, unknown>[];
+    assert.deepEqual([(await rowsIn("Karten")).length, (await rowsIn("Bewertungen"))[0].rating, (await rowsIn("Profil"))[0].email], [before.cards, "good", leaving.email]);
+    assert.deepEqual([...await read("Medien/Karte_ Frage.png")], [1, 2, 3]);
+    assert.deepEqual([...await read(`Mindmap-Bilder/${"a".repeat(40)}.png`)], [1, 2, 3]);
+    assert.equal(missingMedia, 1, "eine in der Cloud fehlende Datei hält den Abruf nicht auf");
 
     const otherDevice = connect(environment("VITE_SUPABASE_PUBLISHABLE_KEY"), CORE_API_HEADERS);
     await otherDevice.auth.signInWithPassword({ email: leaving.email, password });

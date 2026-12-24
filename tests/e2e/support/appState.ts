@@ -65,6 +65,9 @@ export async function resetTestAccount(environment = loadE2EEnvironment(), addit
   if (conflictCleanupError) throw new Error(`E2E-Synchronisierungskonflikte konnten nicht zurückgesetzt werden: ${conflictCleanupError.message}`);
   const { error: deviceCleanupError } = await client.from("sync_devices").delete().eq("user_id", userId);
   if (deviceCleanupError) throw new Error(`Registrierte E2E-Geräte konnten nicht zurückgesetzt werden: ${deviceCleanupError.message}`);
+  // Every other test creates with AI; only the plan's own test starts below that.
+  const { error: planError } = await client.rpc("choose_ai_plan", { p_plan: "pro" });
+  if (planError) throw new Error(`Der E2E-Tarif konnte nicht gesetzt werden: ${planError.message}`);
   const seedState = createE2ESeedState(environment.email);
   await seedAccountState(client, {
     ...seedState,

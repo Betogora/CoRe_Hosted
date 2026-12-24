@@ -2,7 +2,7 @@ import type { CardStudySnapshot } from "./workspaceReplica.ts";
 import { createCoreDeck, createReviewState } from "./coreModel.ts";
 import type { Card, Deck, DeckSettings, ExamDailyTask, ExamPlan, GlobalSchedulerPreferences, ReviewRating, ReviewState, StudyTimeCapacity } from "./coreTypes.ts";
 import { buildSortedDeckChildren } from "./deckOrdering.ts";
-import { EXAM_SESSION_DECK_ID, getExamPlanningKey } from "./examPlanSettings.ts";
+import { EXAM_SESSION_DECK_ID, EXAM_SESSION_NAME, getExamPlanningKey } from "./examPlanSettings.ts";
 import { dayKeyIndex, getLearningDayKey, getLearningDayStartForKey, shiftDayKey } from "./learningDay.ts";
 import { markLearningSettingsCustom } from "./learningProfiles.ts";
 import { createMainThreadBudget } from "./mainThreadBudget.ts";
@@ -281,7 +281,7 @@ export function getActiveExamDeckIds(decks: readonly Deck[], exams: readonly Exa
   return [...new Set(exams.filter((exam) => exam.status === "active" && exam.examDate > civilToday).flatMap((exam) => [...getExamDeckIds(decks, exam)]))].filter((id) => available.has(id));
 }
 export function createExamSessionDecks(decks: readonly Deck[], cards: readonly Card[], exams: readonly ExamPlan[], todayKey: string): Deck[] {
-  const root = createCoreDeck({ id: EXAM_SESSION_DECK_ID, name: "Heutige Einheit", createdAt: todayKey, updatedAt: todayKey });
+  const root = createCoreDeck({ id: EXAM_SESSION_DECK_ID, name: EXAM_SESSION_NAME, createdAt: todayKey, updatedAt: todayKey });
   const session: Deck[] = [{ ...root, plannedOrder: true, deckSettings: getExamStudySettings(root.deckSettings, root.deckSettings.schedulerProfile.desiredRetention, false) }];
   const selected = new Set(cards.map((card) => card.deckId));
   const order = [...new Set(exams.filter((exam) => exam.status === "active" && exam.examDate > todayKey).slice().sort((a, b) => a.examDate.localeCompare(b.examDate)).flatMap((exam) => getExamTopicOrder(decks, exam)))].filter((id) => selected.has(id));

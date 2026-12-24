@@ -8,6 +8,7 @@ export const EXAM_PLANNING_LIMITS = { exams: 20, decksPerExam: 200, dateOverride
 export const EXAM_RETENTION_LEVELS = [0.85, 0.9, 0.95, 0.97] as const;
 /** Root of an exam session; it only scopes the queue and lifts its limits, answers stay with each card's own deck. */
 export const EXAM_SESSION_DECK_ID = "exam-session";
+export const EXAM_SESSION_NAME = "Heutige Einheit";
 
 const daySchema = v.pipe(v.string(), v.check((key) => isDayKey(key)));
 const identifier = v.pipe(v.string(), v.minLength(1), v.maxLength(200));

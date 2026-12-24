@@ -175,12 +175,16 @@ as $function$
   select pg_catalog.jsonb_build_object(
     'plan', private.account_plan((select auth.uid())),
     'resetsAt', (pg_catalog.date_trunc('month', pg_catalog.now() at time zone 'UTC') + interval '1 month') at time zone 'UTC',
-    'features', (
-      select pg_catalog.jsonb_object_agg(plan_limit.feature, pg_catalog.jsonb_build_object('limit', plan_limit.monthly, 'used', coalesce(usage.used, 0)))
+    'used', (
+      select pg_catalog.jsonb_object_agg(plan_limit.feature, coalesce(usage.used, 0))
       from private.ai_plan_limits as plan_limit
       left join private.ai_usage as usage on usage.user_id = (select auth.uid()) and usage.feature = plan_limit.feature
         and usage.month = pg_catalog.date_trunc('month', pg_catalog.now() at time zone 'UTC')::date
-      where plan_limit.plan = private.account_plan((select auth.uid()))
+      where plan_limit.plan = 'free'
+    ),
+    'limits', (
+      select pg_catalog.jsonb_object_agg(plan_limits.plan, plan_limits.features)
+      from (select plan, pg_catalog.jsonb_object_agg(feature, monthly) as features from private.ai_plan_limits group by plan) as plan_limits
     )
   );
 $function$;

@@ -4,6 +4,7 @@ import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import type { AiFeature } from "#core/aiQuota.ts";
 import { CORE_API_HEADERS } from "#core/coreApi.ts";
+import { chooseAiPlan, loadAiQuota } from "#data/aiPlan.ts";
 import type { Database } from "#data/database.types.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
 import { createAiQuota } from "../../server/aiQuota.ts";
@@ -30,9 +31,8 @@ test("Kontingente: parallele Anfragen überziehen nicht, nur Ergebnisse zählen,
     const quota = createAiQuota(process.env);
     const job = (feature: AiFeature) => ({ feature, jobId: randomUUID() });
     const used = async (feature: AiFeature) => {
-      const { data, error } = await client.rpc("get_ai_quota");
-      if (error) throw error;
-      return (data as { features: Record<AiFeature, { used: number }> }).features[feature].used;
+      const status = await loadAiQuota(client);
+      return status.used[feature];
     };
 
     // Free enthält drei Zusammenfassungen.
@@ -52,8 +52,8 @@ test("Kontingente: parallele Anfragen überziehen nicht, nur Ergebnisse zählen,
     await assert.rejects(quota.reserve(token, job("summaries")), { code: "quota_exhausted" });
 
     await assert.rejects(quota.reserve(token, job("quizzes")), { code: "not_in_plan" });
-    const chosen = await client.rpc("choose_ai_plan", { p_plan: "plus" });
-    assert.equal((chosen.data as { plan: string }).plan, "plus");
+    const chosen = await chooseAiPlan(client, "plus");
+    assert.deepEqual([chosen.plan, chosen.limits.free.quizzes, chosen.limits.plus.quizzes, chosen.used.summaries], ["plus", 0, 30, 3]);
     assert.equal((await client.rpc("choose_ai_plan", { p_plan: "gratis" })).error?.code, "23514");
 
     // Ein Quiz aus vielen Anfragen zählt einmal, auch wenn einzelne davon scheitern.

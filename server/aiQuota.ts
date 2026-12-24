@@ -14,7 +14,7 @@ export interface AiQuota {
   settle(accessToken: string, job: AiJob, outcome: AiUseOutcome): Promise<void>;
 }
 
-const FEATURE_NAMES: Record<AiFeature, string> = { variants: "Varianten", card_help: "„KI hilft“", summaries: "Zusammenfassungen", quizzes: "Quizze", source_cards: "Karten aus einer Quelle" };
+const FEATURE_NAMES: Record<AiFeature, string> = { variants: "Varianten", card_help: "„Erklär mal“", summaries: "Zusammenfassungen", quizzes: "Quizze", source_cards: "Karten aus einer Quelle" };
 
 export function createAiQuota(env: Record<string, string | undefined>, fetchImpl: typeof fetch = globalThis.fetch): AiQuota {
   const url = env.SUPABASE_URL ?? env.VITE_SUPABASE_URL;
@@ -37,7 +37,7 @@ export function createAiQuota(env: Record<string, string | undefined>, fetchImpl
         : new HttpError(403, AI_QUOTA_EXHAUSTED, `Dein Kontingent für ${FEATURE_NAMES[feature]} ist für diesen Monat aufgebraucht.`);
     },
     async settle(accessToken, { feature, jobId }, outcome) {
-      // Never retried: a place without a report frees itself after half an hour, and the learner already has the answer.
+      // Never retried: a place without a report frees itself after five minutes, and the learner already has the answer.
       await client?.rpc("settle_ai_use", { p_feature: feature, p_job_id: jobId, p_outcome: outcome }).setHeader("Authorization", `Bearer ${accessToken}`);
     },
   };

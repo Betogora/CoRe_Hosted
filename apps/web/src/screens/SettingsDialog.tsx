@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CalendarClock, CalendarRange, Database, Flag, Info, Layers, Palette, Sparkles, Timer, User } from "lucide-react";
+import { CalendarClock, CalendarRange, Database, Flag, Gauge, Info, Layers, Palette, Sparkles, Timer, User } from "lucide-react";
 import { settingsContentSection, type GeneralSettingsSection, type LearningSettingsSection, type SettingsSection } from "../appNavigation.ts";
 import { SettingsDialogFrame } from "./SettingsDialogFrame.tsx";
 
@@ -16,6 +16,7 @@ const settingsGroups = [
     label: "Allgemein",
     items: [
       { section: "konto", label: "Konto", icon: User },
+      { section: "tarif", label: "Tarif", icon: Gauge },
       { section: "darstellung", label: "Darstellung", icon: Palette },
       { section: "daten", label: "Daten & Synchronisierung", icon: Database },
       { section: "ueber", label: "Über uns", icon: Info },
