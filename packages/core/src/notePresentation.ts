@@ -50,13 +50,27 @@ const showsContent = (html: string) => Boolean(notePlainText(html)) || /<(?:img|
 // Inline: \(…\) and [$]…[/$]; display: \[…\], [$$]…[/$$] and [latex]…[/latex].
 const MATH = /\\\(([\s\S]*?)\\\)|\[\$\]([\s\S]*?)\[\/\$\]|\\\[([\s\S]*?)\\\]|\[\$\$\]([\s\S]*?)\[\/\$\$\]|\[latex\]([\s\S]*?)\[\/latex\]/gi;
 const MATH_START = /\\[([]|\[latex\]|\[\$\$?\]/i;
-export const noteHasMath = (note: Note) => note.content.fields.some((field) => MATH_START.test(field.html))
-  || (note.content.interaction.kind === "choice" && note.content.interaction.options.some((option) => MATH_START.test(option.html)));
+const CHEMISTRY = /\\(?:ce|pu)\s*\{/;
+/** A pattern in the texts of a content or in the note type whose template it shows. */
+const inNoteTexts = (pattern: RegExp, note: Note, source: NoteTypeSource | null | undefined) => note.content.fields.some((field) => pattern.test(field.html))
+  || (note.content.interaction.kind === "choice" && note.content.interaction.options.some((option) => pattern.test(option.html)))
+  || (note.translator?.id === "generic" && Boolean(source?.templates.some((template) => pattern.test(template.front) || pattern.test(template.back))));
+export const noteHasMath = (note: Note, source?: NoteTypeSource | null) => inNoteTexts(MATH_START, note, source);
+
+async function loadKatex(note: Note, source: NoteTypeSource | null | undefined) {
+  if (!noteHasMath(note, source)) return null;
+  const katex = await import("katex");
+  if (inNoteTexts(CHEMISTRY, note, source)) await import("katex/contrib/mhchem");
+  return katex;
+}
 
 function renderClozes(value: string, ordinal: number, side: "question" | "answer", math: boolean, accent: string, anki = false): string {
   let output = "";
   let cursor = 0;
+  // A deletion inside a formula is left for the formula's own pass; one around a whole formula is marked here.
+  const formulas = math || anki || !MATH_START.test(value) ? [] : [...value.matchAll(MATH)];
   for (let start = nextCloze(value, 0); start >= 0; start = nextCloze(value, Math.max(cursor, start + 1))) {
+    if (formulas.some((formula) => formula.index < start && start < formula.index + formula[0].length)) continue;
     const token = clozeAt(value, start);
     if (!token) continue;
     output += value.slice(cursor, start);
@@ -134,19 +148,19 @@ function cleanHtml(field: NoteField): string {
   return entry.clean;
 }
 
-async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, side: "question" | "answer", theme: NotePresentationTheme, diagnostics: TemplateDiagnostic[], interactions: Set<NotePresentationResult["interactions"][number]>, layout = false) {
+async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, side: "question" | "answer", theme: NotePresentationTheme, diagnostics: TemplateDiagnostic[], interactions: Set<NotePresentationResult["interactions"][number]>, source: NoteTypeSource | null = null, layout = false) {
   const interaction = note.content.interaction;
   const clozes = interaction.kind === "cloze" && !layout;
   const ordinal = Number(card.promptKey.split(":")[1]);
-  const katex = noteHasMath(note) ? await import("katex") : null;
+  const katex = await loadKatex(note, source);
   /** `clean` HTML went through the sanitizer before. */
   const html = (raw: string, clean = false) => {
-    const sanitized = layout ? sanitizeLayoutHtml(raw) : adjustedColors(clean ? raw : sanitizeNoteHtml(raw), theme.colors);
+    let sanitized = layout ? sanitizeLayoutHtml(raw) : adjustedColors(clean ? raw : sanitizeNoteHtml(raw), theme.colors);
+    if (clozes) sanitized = renderClozes(sanitized, ordinal, side, false, theme.colors["success-surface"]);
     let output = "";
     let cursor = 0;
     for (const match of sanitized.matchAll(MATH)) {
-      const prose = sanitized.slice(cursor, match.index);
-      output += clozes ? renderClozes(prose, ordinal, side, false, theme.colors["success-surface"]) : prose;
+      output += sanitized.slice(cursor, match.index);
       let tex = notePlainText(match.slice(1).find((group) => group !== undefined) ?? "");
       if (clozes) tex = renderClozes(tex, ordinal, side, true, theme.colors["success-surface"]);
       try {
@@ -160,8 +174,7 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
       }
       cursor = match.index + match[0].length;
     }
-    const rest = sanitized.slice(cursor);
-    output += clozes ? renderClozes(rest, ordinal, side, false, theme.colors["success-surface"]) : rest;
+    output += sanitized.slice(cursor);
     return output.replace(/\[sound:([^\]\r\n]+)\]/gi, (_match, name: string) => {
       const video = /\.(?:mp4|webm|mov)(?:[?#].*)?$/i.test(name);
       interactions.add(video ? "video" : "audio");
@@ -508,7 +521,7 @@ async function renderOriginalLayout({ side, surface, theme, mathCss, ...input }:
   }
   const diagnostics: TemplateDiagnostic[] = [];
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
-  const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, true))(raw);
+  const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, source, true))(raw);
   const interaction = note.content.interaction;
   if (interaction.kind === "reveal" && interaction.prompts.find((prompt) => prompt.key === card.promptKey)?.typeInFieldId) interactions.add("typed-answer");
   if (/<details\b/i.test(body)) interactions.add("hint");
@@ -547,7 +560,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   const content = note.content;
   const interaction = content.interaction;
   const ordinal = Number(card.promptKey.split(":")[1]);
-  const html = await createHtmlRenderer(note, card, side, theme, diagnostics, interactions);
+  const html = await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, noteTypeSource);
   const fieldsHtml = (fields: NoteField[]) => fields.filter((field) => field.role === "prompt" || field.role === "answer").map((field) => `<div class="core-note-field">${html(cleanHtml(field), true)}</div>`).join("");
   const hintsHtml = (hints: NoteField[]) => {
     if (hints.length) interactions.add("hint");

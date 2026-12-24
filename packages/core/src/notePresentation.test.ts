@@ -475,3 +475,21 @@ test("Tags, Stapelname und Felder bleiben im Vorlagenaufbau Text und schleusen k
   const plain = await renderLayout(layoutSource(POKEMON_NAMES, "{{Deck}} {{Nummer}}", "{{Name}}", { css: PLAIN_CSS }), pokemon, "question", { deckName: "<img src=x>" });
   assert.equal(plain.accessibleText, "<img src=x> ???");
 });
+
+test("Eine Lücke um eine ganze Formel wird verdeckt und aufgedeckt gesetzt, auch neben Lücken in Formeln", async () => {
+  const text = field("text", "prompt", "Es gilt {{c1::\\(E = mc^2\\)::Formel}} und \\(a = {{c2::b}}\\).");
+  const cloze = content({ kind: "cloze" }, [text]);
+  const question = await render(cloze, "question");
+  assert.match(bodyOf(question), /<mark class="core-active-cloze">\[Formel\]<\/mark> und <span class="katex">/);
+  assert.doesNotMatch(question.srcdoc, /\{\{c\d/);
+  const answer = await render(cloze, "answer");
+  assert.match(bodyOf(answer), /<mark class="core-active-cloze"><span class="katex">/);
+  assert.deepEqual(answer.diagnostics, []);
+});
+
+test("Reaktionsgleichungen und Formeln, deren Klammern die Vorlage setzt, werden gesetzt", async () => {
+  const source = layoutSource(POKEMON_NAMES, "\\(\\ce{ {{Nummer}} }\\)", "{{Name}}", { css: PLAIN_CSS });
+  const result = await renderLayout(source, ["Wasser", "2H2 + O2 -> 2H2O", "", "", ""], "question");
+  assert.match(result.srcdoc, /class="katex"/);
+  assert.deepEqual(result.diagnostics, []);
+});
