@@ -11,7 +11,7 @@ test("flag names fall back to the Anki color names", () => {
 });
 
 test("FlagPicker names every flag with its shortcut and never relies on color alone", () => {
-  const markup = renderToStaticMarkup(<FlagPicker value={3} names={["Wichtig"]} onValueChange={() => undefined} onEditNames={() => undefined} />);
+  const markup = renderToStaticMarkup(<FlagPicker value={3} names={["Wichtig"]} onValueChange={() => undefined} />);
   assert.equal((markup.match(/aria-label="Flagge /g) ?? []).length, 7);
   assert.match(markup, /aria-pressed="true" aria-label="Flagge Grün"/);
   assert.match(markup, /aria-label="Flagge Wichtig"/);
@@ -25,7 +25,6 @@ test("FlagPicker names every flag with its shortcut and never relies on color al
   assert.doesNotMatch(markup, /sr-only/, "Namen werden auf keiner Breite ausgeblendet");
   assert.match(markup, /aria-pressed="true" aria-label="Flagge Grün" class="[^"]*bg-core-action-soft/, "die gewählte Flagge trägt die Auswahlfläche");
   assert.match(markup, />Grün<\/span>/);
-  assert.match(markup, /Namen bearbeiten/);
   const none = renderToStaticMarkup(<FlagPicker value={0} onValueChange={() => undefined} />);
   assert.match(none, /aria-pressed="true" aria-label="Keine Flagge"/, "ohne Flagge ist Keine gewählt markiert");
   assert.doesNotMatch(renderToStaticMarkup(<FlagPicker value={2} withNone={false} onValueChange={() => undefined} />), /Keine/);

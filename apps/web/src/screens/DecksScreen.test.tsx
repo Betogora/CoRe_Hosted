@@ -443,9 +443,8 @@ test("card selection opens the full-surface editor dialog with header, tabs and 
   assert.match(markup, /class="core-dialog-frame-backdrop core-backdrop"/);
   assert.doesNotMatch(markup, /<aside|lg:w-1\/2/);
   assert.match(markup, /<h2[^>]*><span tabindex="-1" class="outline-none" data-card-editor-heading="true">Welche Funktion hat ATP\?<\/span><\/h2>/);
-  assert.match(markup, /data-testid="card-sibling-position">Frage und Antwort</);
+  assert.match(markup, /<dt>Kartentyp<\/dt><dd>Frage und Antwort</);
   assert.match(markup, /<button[^>]*disabled=""[^>]*aria-label="Vorige Karte"/);
-  assert.match(markup, /aria-label="Karte 1 von 1">1 \/ 1</);
   for (const label of ["Duplizieren", "Löschen", "Detailansicht schließen"]) assert.match(markup, new RegExp(`aria-label="${label}"`));
   const tabs = markup.match(/<div role="tablist" aria-label="Bereiche der Karte"[\s\S]*?<\/div>/)?.[0] ?? "";
   assert.deepEqual([...tabs.matchAll(/role="tab"[^>]*>([^<]+)<\/button>/g)].map((match) => match[1]), ["Allgemein", "Inhalt", "Varianten", "Lernen"]);
@@ -488,7 +487,6 @@ test("prev and next walk every row of the list and open a row whose page is not 
   const deck = deckOf("deck-bio", "Biologie", graphs);
   const page = (selected: NoteGraph) => ({ [deck.id]: cardPage(deck.id, graphs, { totalCount: 53, selected: selectedOf(selected) }) });
   const middle = renderScreen([deck], { selectedDeckId: deck.id, selectedCardId: graphs[1].cards[0].id, cardPages: page(graphs[1]) });
-  assert.match(middle, /aria-label="Karte 2 von 53">2 \/ 53</);
   assert.doesNotMatch(middle, /<button[^>]*disabled=""[^>]*aria-label="(Vorige|Nächste) Karte"/);
   const last = renderScreen([deck], { selectedDeckId: deck.id, selectedCardId: graphs[2].cards[0].id, cardPages: page(graphs[2]) });
   assert.doesNotMatch(last, /<button[^>]*disabled=""[^>]*aria-label="Nächste Karte"/, "Weiter lädt die nächste Seite und öffnet ihre erste Karte");
@@ -547,7 +545,7 @@ test("the mark belongs to the content and is shown on every card of the selected
   assert.doesNotMatch(unmarkedMarkup, /aria-label="Markiert"/);
   assert.match(unmarkedMarkup, /aria-label="Karte markieren"/);
 });
-test("the editor names the card's position and lists its siblings with deck and learning state", () => {
+test("the editor names the card type and lists the card's siblings with deck and learning state", () => {
   const graph = basicGraph("deck-bio", "Was ist ATP?", "Ein Energieträger.", { reverse: true });
   const deck = deckOf("deck-bio", "Biologie", [graph]);
   const markup = renderScreen([deck], {
@@ -556,7 +554,7 @@ test("the editor names the card's position and lists its siblings with deck and 
     cardPages: { [deck.id]: cardPage(deck.id, [graph], { selected: selectedOf(graph, graph.cards[1].id) }) },
   });
 
-  assert.match(markup, />Frage und Antwort mit Rückrichtung: Rückwärts, 2 Karten aus diesem Inhalt</);
+  assert.match(markup, /<dt>Kartentyp<\/dt><dd>Frage und Antwort mit Rückrichtung</);
   const siblings = markup.slice(markup.indexOf('data-testid="card-siblings"'));
   assert.match(siblings, /<button[^>]*>.*?Vorwärts.*?Biologie \(neu, ohne Lernstand\)/);
   assert.match(siblings, /aria-current="true">.*?Rückwärts/);
@@ -568,7 +566,8 @@ test("the editor names the card's position and lists its siblings with deck and 
     selectedCardId: cloze.cards[1].id,
     cardPages: { [clozeDeck.id]: cardPage(clozeDeck.id, [cloze], { selected: selectedOf(cloze, cloze.cards[1].id) }) },
   });
-  assert.match(clozeMarkup, />Lückentext: Lücke 2 von 3</);
+  assert.match(clozeMarkup, /<dt>Kartentyp<\/dt><dd>Lückentext</);
+  assert.match(clozeMarkup, /aria-current="true"><span[^>]*>Lücke 2</, "die Lücke steht bei den Karten des Inhalts, nicht im Kopf");
   assert.match(clozeMarkup, /data-card-editor-heading="true">ATP ist ein Energieträger der Zelle\.<\/span><\/h2>/);
 });
 test("cards page shows safe deterministic fallbacks for unavailable URL targets", () => {
@@ -665,7 +664,7 @@ test("sync conflicts are named in the row and in the editor", () => {
 test("the editor offers direction and building blocks where the content structure allows them", () => {
   const basic = renderEditorFor(basicGraph("deck-editor", "Was ist ATP?", "Energieträger"));
   assert.match(basic, /data-testid="note-direction"[\s\S]*?aria-label="Lernrichtung"/);
-  assert.match(basic, /data-testid="note-direction"[\s\S]*?role="switch"[^>]*>.*?Antwort eintippen/);
+  assert.match(basic, />Rückseite<[\s\S]*?role="switch"[^>]*>.*?Antwort eintippen/);
   const basicBlocks = basic.slice(basic.indexOf('data-testid="note-blocks"'));
   for (const label of ["Zusatzfrage", "Hinweis", "Zusatz", "Quelle"]) assert.match(basicBlocks, new RegExp(`${label}</button>`));
 

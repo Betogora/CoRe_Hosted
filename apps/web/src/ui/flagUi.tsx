@@ -1,5 +1,4 @@
 import { Ban, Flag } from "lucide-react";
-import { CrossLinkButton } from "./actionUi.tsx";
 import { CoreTooltip } from "./tooltipUi.tsx";
 
 const FLAG_COLOR_NAMES = ["Rot", "Orange", "Grün", "Blau", "Rosa", "Türkis", "Lila"] as const;
@@ -36,53 +35,49 @@ export interface FlagPickerProps {
   /** 0 removes the flag; choosing the set flag again removes it as well. */
   onValueChange: (flag: number) => void;
   names?: readonly string[];
-  onEditNames?: () => void;
   /** `false` where removing has its own action, such as the mass action „Flagge setzen“. */
   withNone?: boolean;
   disabled?: boolean;
   className?: string;
 }
 
-export function FlagPicker({ value, onValueChange, names, onEditNames, withNone = true, disabled = false, className = "" }: FlagPickerProps) {
+export function FlagPicker({ value, onValueChange, names, withNone = true, disabled = false, className = "" }: FlagPickerProps) {
   return (
-    <div className={`grid min-w-0 gap-2 ${className}`}>
-      <div role="group" aria-label="Flagge" className="grid grid-cols-4 gap-1 sm:grid-cols-8" data-flag-picker="true">
-        {FLAGS.map((flag) => {
-          const name = flagName(flag, names);
-          const pressed = value === flag;
-          return (
-            <CoreTooltip key={flag} label={`${name} (Strg+${flag})`}>
-              <button
-                type="button"
-                aria-pressed={pressed}
-                aria-label={`Flagge ${name}`}
-                disabled={disabled}
-                onClick={() => onValueChange(pressed ? 0 : flag)}
-                className={flagOptionClass(pressed)}
-              >
-                <FlagIcon flag={flag} size={20} />
-                <span className="max-w-full text-center leading-tight hyphens-auto break-words">{name}</span>
-              </button>
-            </CoreTooltip>
-          );
-        })}
-        {withNone ? (
-          <CoreTooltip label="Keine Flagge">
+    <div role="group" aria-label="Flagge" className={`grid min-w-0 grid-cols-4 gap-1 sm:grid-cols-8 ${className}`.trim()} data-flag-picker="true">
+      {FLAGS.map((flag) => {
+        const name = flagName(flag, names);
+        const pressed = value === flag;
+        return (
+          <CoreTooltip key={flag} label={`${name} (Strg+${flag})`}>
             <button
               type="button"
-              aria-pressed={value === 0}
-              aria-label="Keine Flagge"
+              aria-pressed={pressed}
+              aria-label={`Flagge ${name}`}
               disabled={disabled}
-              onClick={() => onValueChange(0)}
-              className={flagOptionClass(value === 0)}
+              onClick={() => onValueChange(pressed ? 0 : flag)}
+              className={flagOptionClass(pressed)}
             >
-              <Ban size={20} aria-hidden="true" className="shrink-0 text-core-muted" />
-              <span className="max-w-full truncate">Keine</span>
+              <FlagIcon flag={flag} size={20} />
+              <span className="max-w-full text-center leading-tight hyphens-auto break-words">{name}</span>
             </button>
           </CoreTooltip>
-        ) : null}
-      </div>
-      {onEditNames ? <CrossLinkButton className="w-fit" onSelect={onEditNames}>Namen bearbeiten</CrossLinkButton> : null}
+        );
+      })}
+      {withNone ? (
+        <CoreTooltip label="Keine Flagge">
+          <button
+            type="button"
+            aria-pressed={value === 0}
+            aria-label="Keine Flagge"
+            disabled={disabled}
+            onClick={() => onValueChange(0)}
+            className={flagOptionClass(value === 0)}
+          >
+            <Ban size={20} aria-hidden="true" className="shrink-0 text-core-muted" />
+            <span className="max-w-full truncate">Keine</span>
+          </button>
+        </CoreTooltip>
+      ) : null}
     </div>
   );
 }

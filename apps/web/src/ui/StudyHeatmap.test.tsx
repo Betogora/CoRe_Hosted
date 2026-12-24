@@ -162,3 +162,14 @@ test("shared study heatmap labels days beyond the forecast boundary", () => {
   assert.match(markup, /11\.08\.2027: außerhalb der 365-Tage-Prognose/);
   assert.match(markup, /data-heatmap-kind="unavailable"/);
 });
+
+test("the statistics variant puts the streak beside the views and counts into the month, the default stays as it is", () => {
+  const heatmap = createStudyHeatmapModelFromCounts({ todayKey: "2026-07-07", countsByDay: new Map([["2026-07-06", 2], ["2026-07-07", 3]]) });
+  const markup = renderToStaticMarkup(<StudyHeatmap heatmap={heatmap} streakAside formatDayLabel={(day) => day.key} />);
+  assert.match(markup, /data-streak-aside="true"/);
+  assert.match(markup, /class="core-study-heatmap-aside" data-testid="study-heatmap-header"><h3[^>]*><b>2<\/b> <span>Tage in Folge<\/span><\/h3>/);
+  assert.doesNotMatch(markup, /core-study-heatmap-band|core-study-heatmap-emblem|Streak/);
+  const standard = renderToStaticMarkup(<StudyHeatmap heatmap={heatmap} formatDayLabel={(day) => day.key} />);
+  assert.doesNotMatch(standard, /data-streak-aside|core-study-heatmap-aside|in Folge/);
+  assert.match(standard, /core-study-heatmap-band/);
+});

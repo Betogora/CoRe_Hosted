@@ -2,6 +2,7 @@ import { registerAppModuleLoadErrors } from "#web/pwa.ts";
 import { CreationActionCard } from "#web/ui/CreationActionCard.tsx";
 import { SectionHeader } from "#web/ui/SectionHeader.tsx";
 import { MetricRow } from "#web/ui/MetricRow.tsx";
+import { StatPosters } from "#web/ui/StatPosters.tsx";
 import { Steps } from "#web/ui/Steps.tsx";
 import { CoreTabPanel, CoreTabs } from "#web/ui/CoreTabs.tsx";
 import { DialogFrame } from "#web/ui/DialogFrame.tsx";
@@ -9,9 +10,9 @@ import { CoreWordmark } from "#web/ui/CoreWordmark.tsx";
 import { BrainMascot } from "#web/ui/BrainMascot.tsx";
 import { DailyMotivationWidget } from "#web/screens/DailyMotivationWidget.tsx";
 import React, { useRef, useState } from "react";
-import { ArrowUpRight, Ban, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Copy, Eraser, Eye, FileSpreadsheet, FileText, Grid2x2, Info, Layers, List, Maximize2, Menu, MoreHorizontal, Palette, Pencil, PenLine, Play, Plus, RefreshCw, Save, Settings, Sparkles, Star, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Ban, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Copy, Eraser, Eye, FileSpreadsheet, FileText, Flame, Grid2x2, Info, Layers, List, Maximize2, Menu, MoreHorizontal, Palette, Pencil, PenLine, Play, Plus, RefreshCw, Save, Settings, Sparkles, Star, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { addCardVariant, addNoteField, applyCardStudyStatePatch, cardStudyFromReviewState, type OcclusionMode, createBasicNote, createCoreDeck, createManualNoteContent, createNote, createReviewState, noteBlocks, type ManualContentKind } from "#core/coreModel.ts";
-import type { CardStudyStatePatch, Deck, ExamPlanningSettings, CoreMode, NewReviewOrder, NoteContent, NoteField, OcclusionMask, SavedCardSearch, SyncStatus } from "#core/coreTypes.ts";
+import type { CardStudyStatePatch, Deck, ExamPlanningSettings, CoreMode, NewReviewOrder, NoteContent, NoteField, OcclusionMask, ReviewEvent, SavedCardSearch, SyncStatus } from "#core/coreTypes.ts";
 import type { CardEditorTab } from "#web/appNavigation.ts";
 import { NOTE_THEME_COLORS, renderCard, type NotePresentationResult, type NotePresentationTheme } from "#core/notePresentation.ts";
 import type { NoteTypeSource } from "#web/apkgImport.ts";
@@ -81,7 +82,7 @@ import { StatisticsScreenContent } from "#web/screens/StatisticsScreen.tsx";
 import { SimulatorScreen } from "#web/screens/SimulatorScreen.tsx";
 import { HelpScreen } from "#web/screens/HelpScreen.tsx";
 import { projectStatistics, type StatisticsSelection } from "#core/statisticsModel.ts";
-import { getMaturityBand } from "#core/scheduler.ts";
+import { getMaturityBand, scheduleWithFsrs } from "#core/scheduler.ts";
 import { navigationItems, viewLabels } from "#web/menuModel.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import { getGlobalSchedulerPreferences, withGlobalSchedulerPreferences } from "#core/learningProfiles.ts";
@@ -153,8 +154,10 @@ function patchCatalogCard(decks: Deck[], cardId: string, patch: CardStudyStatePa
   return { deck: { ...owner, cards: owner.cards.map((candidate) => candidate.id === cardId ? applied.card : candidate) }, note: applied.note };
 }
 const variantStudyGraph = createBasicNote("catalog-variant", "Was ist die Hauptstadt von Portugal?", "Lissabon", { createdAt: `${today}T08:00:00Z` });
-// Mature, due and with an odd review count, so the session asks the variant instead of the card.
-const variantStudyCard = addCardVariant(addCardVariant({ ...variantStudyGraph.cards[0], study: cardStudyFromReviewState(createReviewState({ state: "review", reps: 5, lapses: 1, stability: 90, intervalDays: 60, maturityBand: "mature", dueAt: `${today}T06:00:00Z`, lastReviewedAt: "2026-08-03T08:00:00Z", lastRating: "good" })) }, { front: "Welche Stadt ist die Hauptstadt Portugals?", back: "Lissabon" }, `${today}T07:00:00Z`), { front: "In welcher Stadt hat Portugals Regierung ihren Sitz?", back: "Lissabon" }, `${today}T07:30:00Z`);
+const VARIANT_STUDY_REVIEWS = [["2026-03-02", "good"], ["2026-03-03", "good"], ["2026-03-12", "good"], ["2026-04-05", "again"], ["2026-04-06", "good"], ["2026-04-20", "good"], ["2026-06-10", "easy"], ["2026-07-28", "good"], ["2026-08-20", "good"]] as const;
+// Mature, due and with an odd review count, so the session asks the variant instead of the card. Replayed from the reviews, so figures and curve agree.
+const variantStudyState = VARIANT_STUDY_REVIEWS.reduce((state, [day, rating]) => scheduleWithFsrs(state, rating, { now: `${day}T08:00:00Z` }), createReviewState({ dueAt: `${VARIANT_STUDY_REVIEWS[0][0]}T08:00:00Z` }));
+const variantStudyCard = addCardVariant(addCardVariant({ ...variantStudyGraph.cards[0], study: cardStudyFromReviewState(createReviewState({ ...variantStudyState, intervalDays: 43, dueAt: `${today}T06:00:00Z` })) }, { front: "Welche Stadt ist die Hauptstadt Portugals?", back: "Lissabon" }, `${today}T07:00:00Z`), { front: "In welcher Stadt hat Portugals Regierung ihren Sitz?", back: "Lissabon" }, `${today}T07:30:00Z`);
 const DEMO_CARD_IDS = (count: number) => Array.from({ length: count }, (_, index) => `demo-${index}`);
 /** A deck with ready variants; every other deck still needs them. */
 const DEMO_DECK_VARIANTS: DeckVariantActions = {
@@ -250,6 +253,7 @@ function FoundationsDemo({ section }: { section: string }) {
     {section === "surfaces" && <Demo title="EmptyState"><EmptyState icon={BookOpen} title="Noch keine Karten" body="Erstelle deine erste Karte oder importiere einen Anki-Stapel." action={<ActionButton variant="primary" icon={Plus}>Erste Karte erstellen</ActionButton>} /></Demo>}
     {section === "symbols" && <Demo title="DeckAppearanceIcon"><div className="catalog-row"><DeckAppearanceIcon deck={deck} /></div></Demo>}
     {section === "charts" && <Demo title="StatTile · mit und ohne Hinweis"><div className="catalog-row items-start gap-8"><StatTile label="Karten" value="128" hint="In deiner Sammlung" /><StatTile label="Lernzeit" value="24 Min." /><StatTile label="Erfolgsrate" value="83,3 %" /></div></Demo>}
+    {section === "charts" && <Demo title="StatPosters · Leitwert, Kennzahlen und Abschluss mit Icon" wide><StatPosters icon={Flame} iconActive items={[{ label: "Reviews", value: "1.284" }, { label: "Erfolgsrate", value: "83,3", unit: "%" }, { label: "Wahre Quote", value: "–" }, { label: "Zeit pro Antwort", value: "12", unit: "Sek." }, { label: "Aktuelle Serie", value: "14", unit: "Tage" }]} /></Demo>}
     {section === "charts" && <Demo title="MetricRow · mit Statuspunkt und ohne" wide><div className="grid gap-6">
       <MetricRow aria-label="Heute" items={[{ label: "Gelernt", value: 9, dot: "var(--core-learning-progress-completed)" }, { label: "Neu", value: 107, dot: "var(--core-learning-status-new)" }, { label: "Offen", value: 5, dot: "var(--core-learning-status-in-progress)" }, { label: "Fällig", value: 0, dot: "var(--core-learning-status-due)" }]} />
       <MetricRow aria-label="Überblick" items={[{ label: "Reviews", value: "12" }, { label: "Erfolgsrate", value: "83,3 %" }, { label: "Lernzeit", value: "12 Sek." }, { label: "Serie", value: "1 Tag" }]} />
@@ -287,7 +291,7 @@ function StructureDemo({ section }: { section: string }) {
       </div>
       <CoreTabPanel panelId="catalog-deck-head" value={headTab} className="core-body text-core-secondary">Inhalt des Reiters {DECK_CONTENT_TABS.find((item) => item.value === headTab)?.label}.</CoreTabPanel>
     </Demo>}
-    {section === "struktur" && <Demo title="Karteneditor · Abschnitte auf einer Fläche, Lernstand als Reifeband und Zeilenliste" wide>
+    {section === "struktur" && <Demo title="Karteneditor · Abschnitte auf einer Fläche mit Kennzahlen" wide>
       <div className="core-card-editor-frame overflow-hidden rounded-panel border border-core-border"><CardEditorStudyTab graph={{ note: variantStudyGraph.note, cards: [variantStudyCard] }} card={variantStudyCard} now={`${today}T09:00:00Z`} services={catalogCardEditorServices} /></div>
     </Demo>}
     {section === "dialogs" && <Demo title="DialogFrame · s, m mit Reitern, l"><div className="catalog-row">{(["s", "m", "l"] as const).map((size) => <ActionButton key={size} variant="secondary" onClick={() => setDialog(size)}>{`Dialog ${size.toUpperCase()} öffnen`}</ActionButton>)}</div>
@@ -498,6 +502,7 @@ function DecksDemo({ section }: { section: string }) {
       return expanded ? current.filter((value) => !ids.includes(value)) : [...new Set([...current, ...ids])];
     })} /></div></Demo>}
     {section === "charts" && <Demo title="StudyHeatmap" wide><StudyHeatmap heatmap={heatmapDemo} formatDayLabel={(day) => `${day.key}: ${day.count} gelernt, ${day.forecastCount} voraussichtlich fällig`} /></Demo>}
+    {section === "charts" && <Demo title="StudyHeatmap · Serie daneben (Statistik)" wide><StudyHeatmap streakAside heatmap={heatmapDemo} formatDayLabel={(day) => `${day.key}: ${day.count} gelernt, ${day.forecastCount} voraussichtlich fällig`} /></Demo>}
   </>;
 }
 
@@ -583,7 +588,7 @@ function TagsAndFlagsDemo() {
   ];
   return <>
     <Demo title="TagInput"><TagInput tags={tags} importedTags={["#AK_Step1::Herz", "AK::Kreislauf"]} loadDirectory={async () => directory} onChange={setTags} /></Demo>
-    <Demo title="FlagPicker mit und ohne Keine, FlagDot und FlagIcon"><FlagPicker value={flag} onValueChange={setFlag} names={["", "", "Wiederholen", "", "", "", ""]} onEditNames={() => undefined} /><FlagPicker withNone={false} value={flag} onValueChange={setFlag} names={["", "", "Wiederholen", "", "", "", ""]} /><div className="catalog-row">{[1, 2, 3, 4, 5, 6, 7].map((value) => <FlagDot key={value} flag={value} />)}</div><div className="catalog-row">{[1, 2, 3, 4, 5, 6, 7].map((value) => <FlagIcon key={value} flag={value} size={22} />)}</div></Demo>
+    <Demo title="FlagPicker mit und ohne Keine, FlagDot und FlagIcon"><FlagPicker value={flag} onValueChange={setFlag} names={["", "", "Wiederholen", "", "", "", ""]} /><FlagPicker withNone={false} value={flag} onValueChange={setFlag} names={["", "", "Wiederholen", "", "", "", ""]} /><div className="catalog-row">{[1, 2, 3, 4, 5, 6, 7].map((value) => <FlagDot key={value} flag={value} />)}</div><div className="catalog-row">{[1, 2, 3, 4, 5, 6, 7].map((value) => <FlagIcon key={value} flag={value} size={22} />)}</div></Demo>
   </>;
 }
 
@@ -860,11 +865,18 @@ function ProductViewsDemo({ kind }: { kind: string }) {
     return { conflicts: conflicts.current };
   }, []);
   const statisticsDecks = React.useMemo(() => {
-    const cards = Array.from({ length: 8 }, (_, index) => ({ ...createBasicNote("catalog-statistics", `Frage ${index + 1}`, "Antwort").cards[0], study: cardStudyFromReviewState(createReviewState({ state: "review", dueAt: `2026-10-${String(3 + index).padStart(2, "0")}T12:00:00Z`, intervalDays: 3 + index * 5, stability: 5 + index * 10, difficulty: 2 + index, reps: 6, maturityBand: getMaturityBand({ state: "review", stability: 5 + index * 10, difficulty: 2 + index }) })) }));
-    return [createCoreDeck({ id: "catalog-statistics", name: "Welt-Hauptstädte", source: "manual", cards, reviewEvents: Array.from({ length: 28 }, (_, index) => {
-      const item = cards[index % cards.length]; const answeredAt = `2026-09-${String(3 + index).padStart(2, "0")}T12:00:00Z`;
-      return { id: `catalog-review-${index}`, userId: "catalog", deckId: "catalog-statistics", cardId: item.id, variantId: null, rating: (["again", "hard", "good", "easy"] as const)[index % 4], answeredAt, responseTimeMs: 1800 + index * 100, schedulerBefore: { card: { state: "review", intervalDays: 3 + index } }, schedulerAfter: {}, flags: {}, createdAt: answeredAt };
-    }) }), child];
+    const createDeck = (id: string, name: string, seed: number, parent: Deck | null, reviewDays: number) => {
+      const cards = Array.from({ length: seed ? 8 : 0 }, (_, index) => ({ ...createBasicNote(id, `Frage ${index + 1}`, "Antwort").cards[0], study: cardStudyFromReviewState(createReviewState({ state: "review", dueAt: `2026-10-${String(3 + seed + index).padStart(2, "0")}T12:00:00Z`, intervalDays: 3 + index * (4 + seed), stability: 5 + index * 10, difficulty: 2 + index, reps: 6, maturityBand: getMaturityBand({ state: "review", stability: 5 + index * 10, difficulty: 2 + index }) })) }));
+      const reviewEvents = Array.from({ length: reviewDays }, (_, day) => Array.from({ length: (day * 7 + seed) % 11 < 3 && day > 11 ? 0 : 1 + ((day * 5 + seed) % 9) }, (_, index): ReviewEvent => {
+        const answeredAt = `${shiftDayKey("2026-10-02", -day)}T${String(8 + index).padStart(2, "0")}:00:00Z`;
+        return { id: `${id}-review-${day}-${index}`, userId: "catalog", deckId: id, cardId: cards[(day + index) % cards.length].id, variantId: null, rating: (["good", "hard", "good", "easy", "good", "again", "good"] as const)[(day + index * seed) % 7], answeredAt, responseTimeMs: 1800 + index * 700, schedulerBefore: { card: { state: "review", intervalDays: 3 + ((day * 3 + index) % 40) } }, schedulerAfter: {}, flags: {}, createdAt: answeredAt };
+      })).flat();
+      return createCoreDeck({ id, name, source: "manual", parentDeckId: parent?.id, hierarchyPath: [...parent?.hierarchyPath ?? [], name], cards, reviewEvents });
+    };
+    const geography = createDeck("catalog-statistics", "Welt-Hauptstädte", 1, null, 60);
+    const medicine = createDeck("catalog-statistics-medicine", "Medizin", 0, null, 0);
+    const anatomy = createDeck("catalog-statistics-anatomy", "Anatomie", 3, medicine, 240);
+    return [geography, createDeck("catalog-statistics-europe", childName, 2, geography, 25), medicine, anatomy, createDeck("catalog-statistics-hand", "Hand und Unterarm", 5, anatomy, 12), createDeck("catalog-statistics-pharma", "Pharmakologie", 4, medicine, 90), createDeck("catalog-statistics-new", "Physik", 0, null, 0)];
   }, []);
   const toast = useToast();
   const workspace = React.useMemo(() => ({ ...createCoreRepository().getState(), decks: sampleDecks }), []);
@@ -1031,7 +1043,7 @@ const catalogCardEditorServices: CardEditorServices = {
   replaceVariant: async () => undefined,
   updateVariant: async () => undefined,
   removeNoteMedia: async () => null,
-  listReviewEvents: async (cardId) => cardId !== variantStudyCard.id ? [] : ([["2026-05-10", "good"], ["2026-05-20", "again"], ["2026-05-21", "hard"], ["2026-06-10", "easy"], ["2026-08-03", "good"]] as const).map(([day, rating], index) => ({ id: `catalog-card-review-${index}`, userId: "catalog", deckId: variantStudyCard.deckId, cardId, variantId: null, rating, answeredAt: `${day}T08:00:00Z`, responseTimeMs: 2400, schedulerBefore: {}, schedulerAfter: {}, flags: {}, createdAt: `${day}T08:00:00Z` })),
+  listReviewEvents: async (cardId) => cardId !== variantStudyCard.id ? [] : VARIANT_STUDY_REVIEWS.map(([day, rating], index) => ({ id: `catalog-card-review-${index}`, userId: "catalog", deckId: variantStudyCard.deckId, cardId, variantId: null, rating, answeredAt: `${day}T08:00:00Z`, responseTimeMs: 2400, schedulerBefore: {}, schedulerAfter: {}, flags: {}, createdAt: `${day}T08:00:00Z` })),
   listTagDirectory: async () => [{ tag: "Geografie::Europa", noteCount: 12, importedCount: 0 }, { tag: "Geografie::Asien", noteCount: 8, importedCount: 0 }],
   listNoteTypes: async () => [{ id: "demo-basic", name: "Einfach" }],
   listExamsForDeck: async () => [],
@@ -1128,7 +1140,7 @@ export const DEMO_GROUPS = [
   { id: "headings", section: "shared", title: "Seitenköpfe", description: "Seitentitel sowie Köpfe von Lernen und Kartenverwaltung.", components: ["PageHeader", "LearningAreaHeader"], render: () => <><FoundationsDemo section="headings" /><NavigationDemo section="headings" /></> },
   { id: "navigation", section: "shared", title: "Navigation und Einstellungsdialog", description: "Responsive Hauptnavigation, CoRe-Wortmarke und der gemeinsame Rahmen der Einstellungsdialoge.", components: ["AppNavigation", "IslandLead", "IslandOthers", "CoreWordmark", "SettingsDialog"], render: () => <><NavigationDemo section="navigation" /><ProductViewsDemo kind="settings" /></> },
   { id: "stapel", section: "shared", title: "Stapelbaum, Menü, Identität und Kartentabelle", description: "Sortierbarer Stapelbaum mit seinen Zeilen, Unterstapel, Optionsmenü mit Löschdialog, Icon und Farbe eines Stapels sowie die Kartentabelle der Kartenverwaltung.", components: ["DeckOptionsMenu", "DeckDeleteDialog", "DeckTree", "DeckAppearanceIcon"], wide: true, render: () => <><DecksDemo section="stapel" /><FoundationsDemo section="symbols" /><ProductViewsDemo kind="decks" /></> },
-  { id: "charts", section: "fachmuster", title: "Kennzahlen und Heatmap", description: "Einzelne Kennzahl, Kennzahlzeile und Lern-Heatmap.", components: ["StatTile", "MetricRow", "StudyHeatmap"], wide: true, render: () => <><FoundationsDemo section="charts" /><DecksDemo section="charts" /></> },
+  { id: "charts", section: "fachmuster", title: "Kennzahlen und Heatmap", description: "Einzelne Kennzahl, Kennzahlkacheln, Kennzahlzeile und Lern-Heatmap.", components: ["StatTile", "StatPosters", "MetricRow", "StudyHeatmap"], wide: true, render: () => <><FoundationsDemo section="charts" /><DecksDemo section="charts" /></> },
   { id: "inhalt", section: "karten", title: "Kartendarstellung", description: "Kartenfläche der Verwaltungsvorschau mit Vorder- und Rückseite und die Auswahlliste von Karte und Quiz.", components: ["CardPresentationSurface", "NoteCardContent", "ChoiceOptionList"], wide: true, render: () => <><ContentDemo section="inhalt" /><ChoiceOptionListDemo /></> },
   { id: "editor", section: "fachmuster", title: "Texteditor und Inhaltsbausteine", description: "Arbeitsleiste, Rich-Text-Toolbar in voller und schmaler Fassung und Inhaltsbausteine.", components: ["EditorToolbar", "EditorToolbarContext", "RichTextEditor", "NoteBlockControls"], wide: true, render: () => <><EditorToolbarDemo /><ContentDemo section="editor" /><NoteBlocksDemo /></> },
   { id: "bildverdeckung-editor", section: "fachmuster", title: "Bildverdeckungs-Editor", description: "Masken zeichnen, gruppieren und den Verdeckungsmodus wählen.", components: ["OcclusionEditor"], wide: true, render: OcclusionEditorDemo },

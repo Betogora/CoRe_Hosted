@@ -73,6 +73,7 @@
 Die Statistik zeigt Lernaktivität, Planung und Gedächtnismodell für gewählte Stapel und Zeiträume ([ADR-015](../decisions.md#adr-015--globale-fsrs-statistik-und-anki-historie)).
 
 - Ein gemeinsamer Filter aus Zeitraum und Umfang (ganze Sammlung oder Stapel, Unterstapel ohne Doppelzählung) steuert alle Bereiche außer der Heatmap.
+- Im Stapelvergleich zählt jeder Stapel seine Unterstapel mit. Ohne auswertbare Antworten bleibt ein Anteil leer; gemessene 0 % sind ein Wert.
 - Drei Arten von Werten bleiben unterscheidbar: Historie (Gelerntes), Momentaufnahme (heutige Reife, Schwierigkeit, Haltbarkeit, Abrufwahrscheinlichkeit) und Ausblick (Rückstand, künftige Fälligkeiten).
 - Bestandsverteilungen (Intervalle, Stabilität, Schwierigkeit, Abrufwahrscheinlichkeit) haben feste, stets vollständige Töpfe; außer Intervallen zählen sie nur gelernte Karten.
 - Ausgewertet wird im Konto; noch nicht synchronisierte Bewertungen fließen sofort ein.

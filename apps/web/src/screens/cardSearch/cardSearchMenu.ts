@@ -1,5 +1,5 @@
 import { cardSearchConflicts, cardSearchGroupMembers } from "#core/cardSearchQuery.ts";
-import { Activity, CalendarClock, CalendarRange, Flag, Gauge, Layers, Sparkles, Tag, TextCursorInput, CircleHelp, type LucideIcon } from "lucide-react";
+import { Activity, CalendarClock, Flag, Layers, SlidersHorizontal, Sparkles, Tag, CircleHelp, type LucideIcon } from "lucide-react";
 import { flagName } from "../../ui/flagUi.tsx";
 import type { Deck } from "#core/coreTypes.ts";
 import type { TagDirectoryEntry } from "#core/tagDirectory.ts";
@@ -7,6 +7,8 @@ import { orderDeckTree } from "#core/libraryModel.ts";
 
 export interface CardSearchMenuItem {
   label: string;
+  /** Name of the excluded term where `ohne` plus the label would be a double negation. Both names say their category themselves. */
+  negatedLabel?: string;
   /** Plural phrase of the cards the term finds, e.g. `überfällige Karten`. */
   description: string;
   term: string;
@@ -16,7 +18,7 @@ export interface CardSearchMenuItem {
 }
 
 export interface CardSearchMenuCategory {
-  id: "heute" | "status" | "flaggen" | "stapel" | "tags" | "inhalt" | "zeitraum" | "werte" | "felder" | "syntax";
+  id: "heute" | "status" | "flaggen" | "stapel" | "tags" | "inhalt" | "bedingungen" | "syntax";
   label: string;
   icon: LucideIcon;
   items: CardSearchMenuItem[];
@@ -109,7 +111,7 @@ export function createCardSearchMenu({ decks, tags, flagNames, noteTypes = [] }:
     ] },
     { id: "flaggen", label: "Flaggen", icon: Flag, items: [
       ...[1, 2, 3, 4, 5, 6, 7].map((flag) => ({ label: flagName(flag, flagNames), description: `Karten mit der Flagge „${flagName(flag, flagNames)}“`, term: `flag:${flag}`, flag })),
-      { label: "Ohne Flagge", description: "Karten ohne Flagge", term: "flag:0" },
+      { label: "Ohne Flagge", negatedLabel: "Mit Flagge", description: "Karten ohne Flagge", term: "flag:0", flag: 0 },
     ] },
     { id: "stapel", label: "Stapel", icon: Layers, items: orderDeckTree(decks).map(({ deck, depth }) => ({ label: deck.name, description: `Karten im Stapel „${deck.name}“ samt Unterstapeln`, term: `did:${deck.id}`, depth, hideTerm: true })) },
     { id: "tags", label: "Tags", icon: Tag, items: [
@@ -117,7 +119,7 @@ export function createCardSearchMenu({ decks, tags, flagNames, noteTypes = [] }:
         const parts = entry.tag.split("::");
         return { label: parts.at(-1) ?? entry.tag, description: `Karten mit dem Tag „${entry.tag}“ samt Untertags`, term: `tag:${entry.tag}`, depth: parts.length - 1 };
       }),
-      { label: "Ohne Tags", description: "Karten ohne Tags", term: "tag:none" },
+      { label: "Ohne Tags", negatedLabel: "Mit Tags", description: "Karten ohne Tags", term: "tag:none" },
     ] },
     { id: "inhalt", label: "Inhalt", icon: Sparkles, items: [
       { label: "Variante", description: "Karten mit Variante", term: "has:variant" },
@@ -129,9 +131,7 @@ export function createCardSearchMenu({ decks, tags, flagNames, noteTypes = [] }:
       { label: "Abfrage 2 (rückwärts)", description: "Karten der zweiten Abfrage ihrer Notiz", term: "card:2" },
       ...[...new Set(noteTypes.map((noteType) => noteType.name))].map((name) => ({ label: `Notiztyp ${name}`, description: `Karten des Notiztyps „${name}“`, term:`note:${name.replace(/\s+/g, "_")}` })),
     ] },
-    { id: "zeitraum", label: "Zeitraum", icon: CalendarRange, items: [] },
-    { id: "werte", label: "Werte", icon: Gauge, items: [] },
-    { id: "felder", label: "Felder", icon: TextCursorInput, items: [] },
+    { id: "bedingungen", label: "Bedingungen", icon: SlidersHorizontal, items: [] },
     { id: "syntax", label: "Gespeichert & Syntax", icon: CircleHelp, items: [] },
   ];
 }
@@ -151,12 +151,13 @@ export function cardSearchTermLabel(term: string, categories: readonly CardSearc
   const group = cardSearchGroupMembers(term);
   if (group) {
     const members = group.members.map((member) => cardSearchTermLabel(member, categories));
-    return { label: members.map((member) => member.label).join(" oder "), category: members[0]?.category ?? null, negated: group.negated };
+    return { label: members.map((member) => member.label).join(" oder "), category: members.find((member) => member.category)?.category ?? null, negated: group.negated };
   }
   const negated = term.startsWith("-");
   const bare = (negated ? term.slice(1) : term).toLocaleLowerCase("und");
   for (const category of categories) {
     const item = category.items.find((candidate) => candidate.term.toLocaleLowerCase("und") === bare);
+    if (item?.negatedLabel) return { label: negated ? item.negatedLabel : item.label, category: null, negated: false };
     if (item) return { label: category.id === "tags" ? item.term.slice("tag:".length) : item.label, category: category.label, negated };
   }
   const written = writtenTermLabel(bare);

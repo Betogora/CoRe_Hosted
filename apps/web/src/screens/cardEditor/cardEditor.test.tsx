@@ -38,12 +38,14 @@ function renderVariants(card = createBasicNote("deck", "Was ist ATP?", "Ein Ener
 test("the variants tab shows the original, state marks and one row of actions per variant", () => {
   const card = addCardVariant(createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0], { front: "Wofür steht ATP?", back: "Energie", qualityStatus: "active", isActive: true });
   const markup = renderVariants(card);
-  assert.match(markup, />Original<\/h3><\/div><div[^>]*bg-core-subtle[^>]*><div[^>]*><p[^>]*>Was ist ATP\?</);
-  assert.match(markup, />Variante 1<\/span><span[^>]*>aktiv</);
+  const original = markup.match(/data-testid="card-variant-original"[\s\S]*?<\/li>/)?.[0] ?? "";
+  assert.match(original, />Original<\/span><div[^>]*><p>Was ist ATP\?<\/p><p>Ein Energieträger\.<\/p>/);
+  assert.match(original, /core-tag-info[^>]*>als Nächstes</, "das Original ist als Nächstes dran");
+  assert.match(markup, />Variante 1<\/span>[\s\S]*?core-tag core-tag-success[^>]*>aktiv</);
   assert.match(markup, /aria-label="Variante 1 bearbeiten"/);
   assert.match(markup, /aria-label="Weitere Aktionen für Variante 1"/);
   assert.doesNotMatch(markup, /reaktivieren/);
-  assert.match(markup, /data-testid="variant-readiness"[^>]*><p[^>]*>Original<\/p><p[^>]*>0 Tage Haltbarkeit, Varianten ab \d+ Tagen\. Varianten kommen erst nach der nächsten richtigen Wiederholung\./);
+  assert.match(markup, /data-testid="variant-readiness"[^>]*>0 Tage Haltbarkeit, Varianten ab \d+ Tagen\. Varianten kommen erst nach der nächsten richtigen Wiederholung\./);
   assert.match(markup, /Stapeleinstellungen/);
   assert.match(markup, />Weitere Variante generieren</);
 });
@@ -53,7 +55,8 @@ test("a mature card names its next variant; at the maximum no further one is off
   const mature = { ...base, study: { ...base.study, state: "review" as const, reps: 5, stability: 60, difficulty: 5, lastRating: "good" as const, lastReviewedAt: "2026-07-20T10:00:00.000Z", dueAt: NOW, extra: { ...base.study.extra, stabilityFast: 60, variantStage: 0 } } };
   const card = addCardVariant(addCardVariant(mature, { front: "Wofür steht ATP?", back: "Energie" }, "2026-07-01T10:00:00.000Z"), { front: "Wozu dient ATP?", back: "Energie" }, "2026-07-02T10:00:00.000Z");
   const markup = renderVariants(card);
-  assert.match(markup, /data-testid="variant-readiness"[^>]*><p[^>]*>Variante 1</);
+  assert.match(markup, /data-testid="card-variant"><span[^>]*>Variante 1<(?:(?!<\/li>)[\s\S])*>als Nächstes</);
+  assert.doesNotMatch(markup.match(/data-testid="card-variant-original"[\s\S]*?<\/li>/)?.[0] ?? "", /als Nächstes/);
   assert.equal(markup.match(/>als Nächstes</g)?.length, 1);
   assert.doesNotMatch(markup, /Weitere Variante generieren/);
 });
@@ -65,6 +68,20 @@ test("a failed or refused generation keeps the learning state in view and offers
   const notRephrasable = refused("not_rephrasable", 0);
   assert.match(notRephrasable, />Bleibt beim Original</);
   assert.doesNotMatch(notRephrasable, /Die KI/);
+});
+
+test("variants stay manageable when the question lost its text and the card has no source any more", () => {
+  const card = addCardVariant(createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.").cards[0], { front: "Wofür steht ATP?", back: "Energie" });
+  const outdated = { ...card, variants: card.variants.map((variant) => ({ ...variant, isActive: false, meta: { ...variant.meta, outdated: true } })) };
+  const graph = createBasicNote("deck", '<img src="atp.png" alt="">', "Ein Energieträger.");
+  const deck = createCoreDeck({ id: "deck", name: "Biologie", source: "manual", cards: [outdated] });
+  const markup = renderToStaticMarkup(<CardEditorVariantsTab now={NOW} deck={deck} note={graph.note} card={outdated} services={services} onGenerateVariant={async () => undefined} onOpenDeckSettings={() => undefined} />);
+  assert.doesNotMatch(markup, /card-variant-original/);
+  assert.match(markup, />Wofür steht ATP\?</);
+  assert.match(markup, />veraltet</);
+  assert.match(markup, /aria-label="Variante 1 bearbeiten"/);
+  assert.match(markup, /aria-label="Weitere Aktionen für Variante 1"/);
+  assert.match(markup, />Frage oder Antwort fehlt\.</);
 });
 
 test("a typed card's variant row shows the card's own answer, which the review asks for, not an older rephrased one", () => {
@@ -94,24 +111,35 @@ test("reported, excluded and outdated variants carry their marks; edited ones an
   assert.deepEqual(variantStateMarks(edited.variants[0], true, true).marks.map((mark) => mark.label), ["aktiv", "als Nächstes", "bearbeitet"]);
 });
 
-test("the study tab names the nine figures, the maturity band and the leech with its time", () => {
+test("the study tab leads with the figures and names state, history count and the leech with its time", () => {
   const graph = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.");
   const card = graph.cards[0];
   const reviewed = { ...card, study: { ...card.study, state: "review" as const, reps: 9, lapses: 8, stability: 30, difficulty: 6.4, intervalDays: 21, lastReviewedAt: "2026-07-20T10:00:00.000Z", leechedAt: "2026-07-20T10:00:00.000Z", extra: { ...card.study.extra, stabilityFast: 30 } } };
   const markup = renderToStaticMarkup(<CardEditorStudyTab graph={{ note: graph.note, cards: [reviewed] }} card={reviewed} now={NOW} services={services} />);
   const figures = markup.match(/data-testid="card-study-figures"[\s\S]*?<\/dl>/)?.[0] ?? "";
-  assert.equal([...figures.matchAll(/<div class="core-card-editor-row"><dt>/g)].length, 9, "eine Zeile je Wert, Beschriftung links");
-  assert.doesNotMatch(figures, /truncate/, "keine Beschriftung wird abgeschnitten");
-  for (const label of ["Fällig", "Haltbarkeit", "Abrufwahrscheinlichkeit", "Schwierigkeit", "Wiederholungen", "Fehler"]) assert.match(figures, new RegExp(`>${label}<`));
-  assert.match(figures, />6,4 von 10</);
-  const band = markup.match(/data-testid="card-maturity-band"[\s\S]*?<\/ol>/)?.[0] ?? "";
-  assert.match(markup, /class="core-card-editor-maturity" data-testid="card-maturity-band"><ol aria-label="Reifeband">/, "eine Punktlinie statt einer Schalterform");
-  assert.deepEqual([...band.matchAll(/core-card-editor-maturity-dot"><\/span>([^<]+)/g)].map((match) => match[1]), ["Neu", "Lernen", "Jung", "Reif"]);
-  assert.match(band, /data-state="current" aria-current="true"><span aria-hidden="true" class="core-card-editor-maturity-line"><\/span><span class="core-card-editor-maturity-step"><span aria-hidden="true" class="core-card-editor-maturity-dot"><\/span>(Jung|Reif)</);
-  assert.doesNotMatch(band, /core-steps|erledigt/, "ein Zustand, keine Schrittfolge");
+  assert.deepEqual([...figures.matchAll(/<dt[^>]*>([^<]+)</g)].map((match) => match[1]), ["Abrufwahrscheinlichkeit", "Lernstand", "Haltbarkeit", "Intervall", "Schwierigkeit", "Nächste Fälligkeit"]);
+  assert.match(figures, /<b>6,4<\/b><small> von 10<\/small>/);
+  assert.match(figures, /<b>21<\/b><small> Tage<\/small>/);
+  assert.match(figures, /<b>(Jung|Reif)<\/b>/);
+  assert.match(markup, />9 Wiederholungen, 8 Fehler</);
+  assert.match(markup, /<dt>Zustand<\/dt><dd>Wiederholung</);
+  assert.match(markup, /<dt>Letzte Wiederholung<\/dt><dd[^>]*>20\.07\.2026</);
   assert.match(markup, /Lernbremse seit 20\.07\.2026/);
   assert.match(markup, />Lernstand zurücksetzen …</);
   assert.doesNotMatch(markup, /XP/);
+});
+
+test("a new card names its state once, without figures; a planned day and a suspension stay visible", () => {
+  const graph = createBasicNote("deck", "Was ist ATP?", "Ein Energieträger.", { createdAt: NOW });
+  const render = (card = graph.cards[0]) => renderToStaticMarkup(<CardEditorStudyTab graph={graph} card={card} now={NOW} services={services} />);
+  const fresh = render();
+  assert.doesNotMatch(fresh, /card-study-figures|card-review-curve|Nächste Fälligkeit|Wiederholungen|Lernstand zurücksetzen/);
+  assert.match(fresh, /<dt>Zustand<\/dt><dd>Neu</);
+  const planned = render({ ...graph.cards[0], status: "suspended", study: { ...graph.cards[0].study, dueAt: "2027-01-05T10:00:00.000Z" } });
+  assert.match(planned, /<dt>Zustand<\/dt><dd>Neu, ausgesetzt</);
+  assert.match(planned, /<dt>Nächste Fälligkeit<\/dt><dd[^>]*>05\.01\.2027</);
+  const unanswered = render({ ...graph.cards[0], study: { ...graph.cards[0].study, state: "review", intervalDays: 21, stability: 21 } });
+  assert.match(unanswered, /<b>21<\/b><small> Tage<\/small>/);
 });
 
 test("the retrievability chart draws axes, target line, curve and forgotten answers as its own SVG", () => {
