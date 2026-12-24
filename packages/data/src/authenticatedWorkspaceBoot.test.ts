@@ -103,7 +103,9 @@ test("liefert den lokalen Workspace, bevor der Cloud-Bootstrap beendet ist", asy
     error: null,
   });
   await boot.bootstrapFirstAttempt;
-  assert.equal((await boot.cloudSync).changed, true, "ein gescheiterter erster Sync veröffentlicht den Zustand trotzdem");
+  const cloud = await boot.cloudSync;
+  assert.equal(cloud.changed, true, "ein gescheiterter erster Sync veröffentlicht den Zustand trotzdem");
+  assert.equal(cloud.syncStatus.status, "error", "und meldet sich nicht als synchronisiert");
   assert.equal(calledRpcs[0], "get_account_bootstrap", "der Bootstrap läuft vor jedem Sync-RPC");
   assert.equal(boot.repository.getReplicaStatus().catalogServerCursor, 12);
   boot.stopCloudBootstrapRetry();

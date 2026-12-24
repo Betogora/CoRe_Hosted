@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState } from "./coreModel.ts";
-import type { Card, ReviewEvent, ReviewRating } from "./coreTypes.ts";
+import type { Card, ReviewEvent } from "./coreTypes.ts";
 import { mergeAccountStatisticsSnapshot, projectStatistics, type StatisticsPeriod } from "./statisticsModel.ts";
 import { createStudyHeatmapWindow } from "./studyHeatmapModel.ts";
 import type { AccountStatisticsSnapshot } from "./workspaceReplica.ts";
@@ -10,7 +10,7 @@ function reviewEvent({ id, deckId, cardId, rating, answeredAt, state, intervalDa
   id: string;
   deckId: string;
   cardId: string;
-  rating: ReviewRating;
+  rating: ReviewEvent["rating"];
   answeredAt: string;
   state: "new" | "learning" | "review" | "relearning";
   intervalDays: number;
@@ -119,7 +119,9 @@ test("server aggregates replace a partial local history and retain pending revie
     deckReviews: { [child.id]: { reviews: 3, successful: 2, again: 1, remembered: 3, retentionTotal: 4, intervalTotal: 12, intervalCount: 3, nextDueAt: "2026-07-08T10:00:00.000Z" } },
     generatedAt: "2026-07-07T12:00:00.000Z",
   };
-  const merged = mergeAccountStatisticsSnapshot(local, snapshot, [reviewEvent({ id: "pending", deckId: child.id, cardId: child.cards[0].id, rating: "easy", answeredAt: "2026-07-07T08:00:00.000Z", state: "review", intervalDays: 30, responseTimeMs: 1_000 })]);
+  const pending = { deckId: child.id, cardId: child.cards[0].id, answeredAt: "2026-07-07T08:00:00.000Z", state: "review" as const, intervalDays: 30 };
+  // A manual reset waits for the cloud like an answer but is no review.
+  const merged = mergeAccountStatisticsSnapshot(local, snapshot, [reviewEvent({ ...pending, id: "pending", rating: "easy", responseTimeMs: 1_000 }), reviewEvent({ ...pending, id: "reset", rating: "manual" })]);
   const allTime = mergeAccountStatisticsSnapshot(
     projectStatistics([child], { period: "all", deckIds: "all", now: "2026-07-07T12:00:00.000Z", timeZone: "Europe/Berlin" }),
     snapshot,
