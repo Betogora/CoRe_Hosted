@@ -102,3 +102,11 @@ test("note HTML filters attributes without touching text and decodes entities be
     '<a rel="noopener noreferrer">J</a><img />',
   );
 });
+
+test("a single < is text, and an active element vanishes without a trace, unclosed ones like in a browser up to the end", () => {
+  assert.equal(sanitizeNoteHtml("pH < 7 und <b>Na<sup>+</sup></b> <3"), "pH &lt; 7 und <b>Na<sup>+</sup></b> &lt;3");
+  assert.equal(sanitizeNoteHtml(sanitizeNoteHtml("a < b")), "a &lt; b");
+  assert.equal(sanitizeNoteHtml('A<embed src="x.swf">B<object data="x">C</object><form>D</form>'), "ABCD");
+  assert.equal(sanitizeCardHtml("A<iframe src=x></iframe>B<script>c()"), "AB");
+  assert.doesNotMatch(sanitizeNoteHtml("<scr<script></script>ipt>x()</script>"), /<script/i);
+});

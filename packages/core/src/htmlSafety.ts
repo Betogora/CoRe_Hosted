@@ -76,7 +76,6 @@ function isSafeMediaReference(value: string) {
 const options: IFilterXSSOptions = {
   allowList,
   stripIgnoreTag: true,
-  stripIgnoreTagBody: ["script", "style", "iframe", "object", "embed", "form"],
   onIgnoreTagAttr(_tag, name, value) {
     if (/^(?:data|aria)-[\w-]+$/i.test(name)) return `${name}="${escapeAttrValue(value)}"`;
     return undefined;
@@ -161,7 +160,6 @@ function isNoteMediaReference(value: string) {
 const noteHtmlFilter = new FilterXSS({
   allowList: noteAllowList,
   stripIgnoreTag: true,
-  stripIgnoreTagBody: ["script", "style", "iframe", "object", "embed", "form", "template"],
   onIgnoreTagAttr(_tag, name, value) {
     return /^(?:data|aria)-[\w-]+$/i.test(name) ? `${name}="${escapeAttrValue(value)}"` : undefined;
   },
@@ -181,8 +179,16 @@ const noteHtmlFilter = new FilterXSS({
   },
 });
 
-function closeVoidTagsAndProtectLinks(html: string) {
-  return html
+/**
+ * Drops elements whose content is no card text, up to the end if unclosed as in a browser, and keeps a `<` that starts
+ * no tag, as in `pH < 7`: xss would drop the text up to the next `>`.
+ */
+function markupOnly(html: string) {
+  return html.replace(/<(script|style|iframe|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "").replace(/<(?![a-z/!?])/gi, "&lt;");
+}
+
+function sanitize(filter: { process(html: string): string }, html: string) {
+  return filter.process(markupOnly(html))
     .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
     .replace(/<a\b(?![^>]*\brel=)/gi, '<a rel="noopener noreferrer"');
 }
@@ -192,7 +198,7 @@ function closeVoidTagsAndProtectLinks(html: string) {
  * cards; the CoRe design ignores them.
  */
 export function sanitizeNoteHtml(html: unknown) {
-  return closeVoidTagsAndProtectLinks(noteHtmlFilter.process(String(html ?? "")));
+  return sanitize(noteHtmlFilter, String(html ?? ""));
 }
 
 const layoutHtmlFilter = new FilterXSS({
@@ -206,11 +212,11 @@ const layoutHtmlFilter = new FilterXSS({
 
 /** Expanded template of an imported card's original layout: classes, ids, `data-*` and inline layout stay. */
 export function sanitizeLayoutHtml(html: string) {
-  return closeVoidTagsAndProtectLinks(layoutHtmlFilter.process(html));
+  return sanitize(layoutHtmlFilter, html);
 }
 
 export function sanitizeCardHtml(html: unknown) {
-  return closeVoidTagsAndProtectLinks(cardHtmlFilter.process(String(html ?? "")));
+  return sanitize(cardHtmlFilter, String(html ?? ""));
 }
 
 export function stripHtml(html: unknown) {
