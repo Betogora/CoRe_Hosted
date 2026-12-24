@@ -162,8 +162,8 @@ const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|so
 const templateRules = (source: string, css: string) =>
   styleRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
 
-/** `output` leaves out what the rules hide inside `around`; `open` are the elements that `source` does not close. A `field` keeps its markup and links. */
-function visibleParts(source: string, rules: StyleRule[], around: TemplateElement[], field = false) {
+/** `output` leaves out what the rules hide inside `around`; `open` are the elements that `source` does not close. A `field` keeps its markup and links, on the back also what the rules hide. */
+function visibleParts(source: string, rules: StyleRule[], around: TemplateElement[], field: "front" | "back" | null = null) {
   const open: Array<TemplateElement & { hides: boolean | undefined; row: boolean; after: string; apart: string }> = [];
   let output = "";
   let cursor = 0;
@@ -204,16 +204,17 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
     const control = tag === "button" && !button.labelled;
     const shows = !field && !DRAWING.test(tag);
     const href = attribute("href").trim();
-    const hides = control || UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || (styles.opacity?.active && !styles.animation?.active)
-      || (!field && tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
+    const hides = field !== "back" && (control || UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || (styles.opacity?.active && !styles.animation?.active)
+      || (!field && tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick"))));
     // Without the CSS that sets inline elements apart, their texts would run together.
-    const display = (!field && styles.display?.value) || "";
+    const display = styles.display?.value ?? "";
     const inRow = open.at(-1)?.row ?? false;
     const ownLine = !inRow && /^(?:block|flex|grid|table|list-item)$/.test(display);
     const apart = INLINE_ELEMENT.test(tag) && (inRow || ownLine) ? " " : "";
     if (!depth && !hides) {
       const rtl = field || element.attributes.has("dir") ? undefined : styles.direction?.active;
       const added = (rtl === undefined ? "" : ` dir="${rtl ? "rtl" : "ltr"}"`) + (apart && ownLine ? ' class="core-line"' : "");
+      // Of two class attributes the first counts; a field keeps its own.
       output += apart + (added ? markup.replace(/^<[\w:-]+/, (start) => start + added) : markup);
       if (shows && !VOID_ELEMENT.test(tag)) output += styles.before?.value ?? "";
     }
@@ -236,10 +237,10 @@ export function visibleTemplate(source: string, css: string, ordinal: number): s
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
 }
 
-/** A field's HTML without the parts that the CSS hides where the template first shows the field. */
-export function visibleField(source: string, css: string, ordinal: number): (name: string, html: string) => string {
+/** A field's HTML as the CSS shows it where the template first shows the field: on the front without hidden parts, and on both sides with inline elements set apart. */
+export function visibleField(source: string, css: string, ordinal: number, side: "front" | "back"): (name: string, html: string) => string {
   const rules = templateRules(source, css).filter(({ property }) => !/^(?:before|after|direction)$/.test(property));
-  if (!rules.some(hidesElement)) return (_name, html) => html;
+  if (!rules.some((rule) => hidesElement(rule) || rule.property === "display")) return (_name, html) => html;
   // Both sides of a card and every visit show the same field.
   const places = new Map<string, { around: TemplateElement[]; html: string; shown: string }>();
   return (name, html) => {
@@ -250,7 +251,7 @@ export function visibleField(source: string, css: string, ordinal: number): (nam
       const around = [...cardPath(ordinal), ...visibleParts(source.slice(0, start), rules, cardPath(ordinal)).open];
       places.set(name, place = { around, html: "", shown: "" });
     }
-    if (place.html !== html) Object.assign(place, { html, shown: visibleParts(html, rules, place.around, true).output });
+    if (place.html !== html) Object.assign(place, { html, shown: visibleParts(html, rules, place.around, side).output });
     return place.shown;
   };
 }

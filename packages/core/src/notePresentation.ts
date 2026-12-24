@@ -408,8 +408,8 @@ interface CoreTemplate {
   concealed: Record<"front" | "back", string[]>;
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
   inTags: string[];
-  /** A field on the front without the parts its CSS hides. */
-  frontField: ReturnType<typeof visibleField>;
+  /** A field as the CSS shows it on a side. */
+  field: Record<"question" | "answer", ReturnType<typeof visibleField>>;
 }
 
 function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
@@ -449,7 +449,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
       })),
       concealed,
       inTags: invisible(markupFront + markupBack).filter((id) => !concealed.front.includes(id) && !concealed.back.includes(id)),
-      frontField: visibleField(template.front, source.css, template.ordinal),
+      field: { question: visibleField(template.front, source.css, template.ordinal, "front"), answer: visibleField(template.back, source.css, template.ordinal, "back") },
     };
     coreTemplateCache.set(template, prepared);
   }
@@ -485,6 +485,8 @@ function layoutFilter(value: string, filter: string, name: string, context: Layo
   return filter.startsWith("tts") ? "" : value;
 }
 
+/** Without what `visibleField` adds, so that only parts left out make a difference. */
+const unspaced = (html: string) => html.replace(/ class="core-line"| /g, "");
 const fieldUse = (node: { fieldId: string; filters: string[] }) => [...node.filters, node.fieldId].join(":");
 const hintHtml = (name: string, html: string) => `<details><summary>${escapeHtml(name)}</summary><div class="core-note-hint">${html}</div></details>`;
 const isCoreContext = (context: LayoutContext): context is CoreContext => "cloze" in context;
@@ -518,8 +520,8 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
     if (!core) return value(fieldId, name);
     if (!field) return escapeHtml(value(fieldId, name));
     const html = core.template.clean ? cleanHtml(field) : field.html;
-    const shown = core.side === "question" ? core.template.frontField(name, html) : html;
-    if (shown !== html) core.withheld.add(fieldId);
+    const shown = core.template.field[core.side](name, html);
+    if (core.side === "question" && shown !== html && unspaced(shown) !== unspaced(html)) core.withheld.add(fieldId);
     return shown;
   };
   const walk = (items: SafeTemplateAstNode[]) => {

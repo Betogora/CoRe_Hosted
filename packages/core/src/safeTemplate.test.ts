@@ -71,8 +71,16 @@ test("Eine Einblendung aus einer eigenen Regel macht durchsichtige Teile sichtba
 });
 
 test("Ein Feld bleibt unverändert, solange das CSS darin nichts versteckt", () => {
-  const visible = visibleField(`<div class="satz">{{Frage}}</div>`, ".satz .zu { display: none } .ar { direction: rtl }", 0);
+  const visible = visibleField(`<div class="satz">{{Frage}}</div>`, ".satz .zu { display: none } .ar { direction: rtl }", 0, "front");
   assert.equal(visible("Frage", '<span class="ar">x</span> Wort'), '<span class="ar">x</span> Wort');
   assert.equal(visible("Frage", 'Wort <b class="zu">Lösung</b>'), "Wort ");
   assert.equal(visible("Anderes", 'Wort <b class="zu">Lösung</b>'), 'Wort <b class="zu">Lösung</b>');
+});
+
+test("Was das CSS in einem Feld nebeneinander oder untereinander setzt, läuft ohne Gestaltung nicht zusammen", () => {
+  const css = ".marken { display: flex } .zeile { display: block } .zu { display: none }";
+  const visible = (side: "front" | "back") => visibleField("<div>{{Info}}</div>", css, 0, side);
+  assert.equal(visible("back")("Info", '<div class="marken"><span>N2</span><span>selten</span></div>'), '<div class="marken"> <span>N2</span>  <span>selten</span> </div>');
+  assert.equal(visible("front")("Info", 'Wort<span class="zeile">Satz</span>'), 'Wort <span class="core-line" class="zeile">Satz</span> ');
+  assert.equal(visible("back")("Info", '<b class="hl">es</b><b class="zu">sen</b>'), '<b class="hl">es</b><b class="zu">sen</b>', "Versteckte Teile bleiben hinten stehen.");
 });
