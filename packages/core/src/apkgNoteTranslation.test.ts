@@ -75,6 +75,24 @@ test("Ungültige Übersetzungen fallen auf eine Feldliste zurück, ohne die Anki
   assert.deepEqual(graph.noteSources, [{ noteId: graph.notes[0].id, noteTypeSourceId: graph.noteTypeSources[0].id, fields: ["Welche?", "1", "A", "B", "C", "1 0"] }]);
 });
 
+test("Quizvorlagen mit einem Feld je Option und Buchstaben als Lösung werden Auswahlfragen, wenn ein Script die Optionen aufbaut", async () => {
+  const names = ["Question", "option_1 (A)", "option_2 (B)", "option_3 (C)", "Ans", "Explanation"];
+  const front = "<div>{{Question}}</div>{{option_1 (A)}}{{option_2 (B)}}{{option_3 (C)}}";
+  const translate = (fields: string[], script: string) => translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", names, [[front + script, "{{Question}}{{Ans}}{{Explanation}}"]]) }, notes: [note("100", "2", fields)], cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  const quiz = async (answer: string) => (await translate(["Welche?", "Eins", "", "Drei", answer, "Darum"], "<script>shuffle()</script>")).notes[0].content;
+
+  const single = await quiz(" c ");
+  assert.deepEqual(single.interaction, { kind: "choice", mode: "single", options: [{ id: "o1", html: "Eins", correct: false }, { id: "o2", html: "Drei", correct: true }] });
+  assert.deepEqual(single.fields.map((field) => [field.name, field.role]), [["Question", "prompt"], ["Explanation", "extra"]]);
+  const multiple = (await quiz("A, C")).interaction;
+  assert.deepEqual(multiple.kind === "choice" && [multiple.mode, multiple.options.every((option) => option.correct)], ["multiple", true]);
+  assert.equal((await quiz("siehe Buch")).interaction.kind, "reveal", "eine andere Lösung bleibt als Feldliste erhalten");
+  assert.equal((await quiz("B")).interaction.kind, "reveal", "eine leere Option ist keine Lösung");
+  assert.equal((await translate(["Welche?", "Eins", "Zwei", "", "A", ""], "")).notes[0].content.interaction.kind, "reveal", "ohne Script zeigt die Vorlage selbst, was sie fragt");
+});
+
 test("Geänderte Basic-Vorlagen und Zusatzfelder werden generisch übersetzt; nur unveränderte Vorlagen gelten als Basic", async () => {
   const changed = model("3", ["Front", "Back"], [["Frage: {{Front}}", "{{FrontSide}}<hr id=answer>{{Back}}"]], { stock: 1 });
   const anking = model("4", ["Text", "Extra", "Personal Notes", "One by one", "Amboss-Link"], [[

@@ -453,6 +453,38 @@ function templateSource(model: AnkiModel) {
   return model.templates.map((template) => `${template.front}\n${template.back}`).join("\n");
 }
 
+/** Community quiz types whose script builds the options: one field per option and the letters or numbers of the correct ones. */
+function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
+  const question = fieldByName(model, /^(?:question|frage|front|stem)$/i);
+  const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung)$/i);
+  const options = model.fields.flatMap((name, ordinal) => /^(?:option|choice|antwort)[ _]?(?:[a-z]|\d+)(?:[ _]?\([a-z]\))?$/i.test(name.trim()) ? [ordinal] : []);
+  if (question < 0 || answer < 0 || options.length < 2 || !needsScript(model.templates[0])) return null;
+  const roles = Object.fromEntries(model.fields.map((name, ordinal): [string, FieldRole] => [name, ordinal === question ? "prompt"
+    : ordinal === answer || options.includes(ordinal) ? "consumed" : /^(?:sources?|quellen?)$/i.test(name.trim()) ? "source" : "extra"]));
+  return {
+    translator: MULTIPLE_CHOICE,
+    fieldRoles: roles,
+    promptKey: () => "choice",
+    content: (values) => {
+      const correct = plainText(values[answer] ?? "").replace(/[\s,;+&/|]/g, "").toLowerCase();
+      if (!/^(?:[a-z]+|\d+)$/.test(correct)) return null;
+      const chosen = new Set([...correct].map((key) => options[/\d/.test(key) ? Number(key) - 1 : key.charCodeAt(0) - 97]));
+      const filled = options.filter((ordinal) => hasContent(values[ordinal] ?? ""));
+      if ([...chosen].some((ordinal) => !filled.includes(ordinal))) return null;
+      return {
+        schemaVersion: 1,
+        fields: contentFields(model, roles, values),
+        interaction: {
+          kind: "choice",
+          mode: chosen.size === 1 ? "single" : "multiple",
+          options: filled.map((ordinal, index): ChoiceOption => ({ id: `o${index + 1}`, html: values[ordinal], correct: chosen.has(ordinal) })),
+        },
+        speech: [],
+      };
+    },
+  };
+}
+
 function multipleChoicePlan(model: AnkiModel): NotetypePlan | null {
   const question = fieldByName(model, /^question$/i);
   const answers = fieldByName(model, /^answers$/i);
@@ -673,7 +705,7 @@ function isStock(model: AnkiModel, kind: number): boolean {
 /** Registry in detection order: native Image Occlusion, add-on and community signatures, stock types, generic. */
 function planNotetype(model: AnkiModel): NotetypePlan {
   if (model.originalStockKind === 6) return imageOcclusionPlan(model);
-  const specialized = multipleChoicePlan(model) ?? imageOcclusionEnhancedPlan(model) ?? ankingPlan(model);
+  const specialized = multipleChoicePlan(model) ?? letteredChoicePlan(model) ?? imageOcclusionEnhancedPlan(model) ?? ankingPlan(model);
   if (specialized) return specialized;
   if ([1, 2, 3, 4].some((kind) => isStock(model, kind))) {
     return genericPlan(model, BASIC, (ordinal) => ordinal === 0 ? "forward" : ordinal === 1 ? "reverse" : `anki-${ordinal}`);
