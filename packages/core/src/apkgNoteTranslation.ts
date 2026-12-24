@@ -358,7 +358,8 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
       const language = ttsLanguage(ref);
       if (language) speech.set(ref.ordinal, language);
       const ruby = ref.filters.find((filter): filter is "furigana" | "kana" | "kanji" => filter === "furigana" || filter === "kana" || filter === "kanji");
-      if (ruby) rubyModes.set(ref.ordinal, ruby);
+      // Ruby text holds both parts, so a field shown in two ways loses neither.
+      if (ruby) rubyModes.set(ref.ordinal, (rubyModes.get(ref.ordinal) ?? ruby) === ruby ? ruby : "furigana");
       if (isHint(ref)) assign(ref.ordinal, "hint");
       if (ref.href === "target") assign(ref.ordinal, "source");
     }

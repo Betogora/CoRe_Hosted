@@ -5,6 +5,7 @@ import test from "node:test";
 import { ANKI_PACKAGE_MAX_BYTES, readAnkiPackage, type AnkiPackage, type AnkiPackageMediaFile } from "./apkgImportInternal.ts";
 import { createNote } from "./coreModel.ts";
 import { parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
+import { renderCard, type NotePresentationTheme } from "./notePresentation.ts";
 
 const IMPORTED_AT = "2026-10-07T12:00:00.000Z";
 const CREATED_SECONDS = Date.parse("2026-01-01T00:00:00.000Z") / 1000;
@@ -437,4 +438,18 @@ test("Der Lückentext fragt auch als Feld „Extra“ und hinter {{type:cloze:}}
     models: { 10: typed }, notes: [note("100", "10", ["Ordner", "{{c1::/boot}}"])], cards: [card("200", "100")],
   }), { importedAt: IMPORTED_AT });
   assert.deepEqual(graph.report.notetypes[0].fieldRoles, { Titel: "prompt", Extra: "prompt" });
+});
+
+test("Ein vorn ohne, hinten mit Lesung gezeigtes Feld behält beides und verrät die Lesung vorn nicht", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 10: model("10", ["Satz", "Sinn"], [["{{kanji:Satz}}", "{{furigana:Satz}}<br>{{kana:Satz}}<br>{{Sinn}}"]]) },
+    notes: [note("100", "10", ["貸[か]しと", "Leihen"])], cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.equal(graph.notes[0].content.fields[0].html, "<ruby>貸<rt>か</rt></ruby>しと");
+  const side = async (value: "question" | "answer") => (await renderCard({
+    note: graph.notes[0], card: graph.cards[0], side: value, surface: "review", noteTypeSource: graph.noteTypeSources[0], theme: { mode: "light", colors: {} as NotePresentationTheme["colors"] },
+  })).srcdoc;
+  assert.match(await side("question"), />貸しと</);
+  assert.doesNotMatch(await side("question"), /<rt>/);
+  assert.match(await side("answer"), /<rt>か<\/rt><\/ruby>しと.*かしと.*Leihen/);
 });
