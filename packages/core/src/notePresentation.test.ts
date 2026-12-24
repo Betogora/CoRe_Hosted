@@ -421,3 +421,57 @@ test("Im CoRe-Design spielt kein Ton und kein Video von selbst; ein Originallayo
   assert.ok(original.interactions.includes("audio"));
   assert.doesNotMatch(original.srcdoc, /<script/i);
 });
+
+const bodyOf = (result: { srcdoc: string }) => result.srcdoc.slice(result.srcdoc.indexOf("<body>") + 6, result.srcdoc.indexOf("</body>"));
+const PLAIN_CSS = ".card{font-family:arial}";
+
+test("Das CoRe-Design zeigt Text, Reihenfolge, Abschnitte und Bilder der Vorlage ohne ihr Design", async () => {
+  const front = '<style>.x{color:red}</style><div class="kopf">{{Subdeck}}</div><p>Welches Pokémon hat die Nummer {{Nummer}}?</p>{{#Hinweis}}<i>{{Hinweis}}</i>{{/Hinweis}}<img src="_logo.png">';
+  const source = layoutSource(POKEMON_NAMES, front, '{{FrontSide}}<hr id=answer><b>Name:</b> {{Name}} (Generation {{Generation}})<br>{{Bild}}', { css: PLAIN_CSS });
+  const question = await renderLayout(source, pokemon, "question", { deckName: "Pokémon::Gen I" });
+  assert.equal(question.layout, "core");
+  assert.equal(question.accessibleText, "Gen I Welches Pokémon hat die Nummer ????");
+  assert.match(bodyOf(question), /<img src="_logo\.png" \/>/);
+  assert.doesNotMatch(question.srcdoc, /color:red/);
+  const answer = await renderLayout(source, pokemon, "answer");
+  assert.equal(answer.accessibleText, "Name: Karpador (Generation X)", "im Review steht die Frage im eigenen Rahmen darüber");
+  assert.match(bodyOf(answer), /^<hr class="core-card-answer-separator"\/><b>Name:/);
+});
+
+test("Das CoRe-Design wiederholt am Anfang der Antwort weder Fragefelder noch deren Beschriftung", async () => {
+  const answer = async (front: string, back: string) => (await renderLayout(layoutSource(POKEMON_NAMES, front, back, { css: PLAIN_CSS }), pokemon, "answer")).accessibleText;
+  assert.equal(await answer("Nummer: {{Nummer}}", "<div>Nummer: {{Nummer}}</div><hr id=answer>Name: {{Name}}"), "Name: Karpador");
+  assert.equal(await answer("{{Nummer}}", "{{FrontSide}}<hr id=answer>{{Name}} hat die Nummer {{Nummer}}"), "Karpador hat die Nummer ???", "ein späterer Bezug auf die Frage bleibt");
+});
+
+test("Verstecktes und Bedienelemente der Vorlage verraten vorn nichts und stehen nach der Antwort als Zusatz", async () => {
+  const front = '{{Nummer}}<div id="daten" hidden>{{Name}}</div><div class="zu">{{Generation}}</div><a href="#" onclick="show()">Mehr</a><button>Prüfen</button><script>show("{{Name}}")</script>';
+  const source = layoutSource(POKEMON_NAMES, front, "{{FrontSide}}<hr id=answer>{{Name}}", { css: `${PLAIN_CSS} .card .zu, .offen { display : none } .offen { display: block }` });
+  const question = await renderLayout(source, ["Karpador", "129", "Erste", "", ""], "question");
+  assert.equal(question.accessibleText, "129");
+  assert.equal((await renderLayout(source, ["Karpador", "129", "Erste", "", ""], "answer")).accessibleText, "Karpador Generation Erste");
+});
+
+test("Baut nur ein Script die Vorderseite auf, zeigt das CoRe-Design die Felder nach ihrer Rolle", async () => {
+  const source = layoutSource(POKEMON_NAMES, '<div id="ziel"></div><div hidden>{{Nummer}}</div><script>build()</script>', "{{Name}}", { css: PLAIN_CSS });
+  assert.equal((await renderLayout(source, ["Karpador", "129", "", "", ""], "question")).accessibleText, "129");
+});
+
+test("Lücken im CoRe-Design folgen der Vorlage und zeigen den Text aufgedeckt nur einmal", async () => {
+  const fields: Array<[string, NoteField["role"]]> = [["Text", "prompt"], ["Thema", "prompt"], ["Extra", "extra"]];
+  const source = layoutSource(["Text", "Thema", "Extra"], "Thema: {{Thema}}<br>{{cloze:Text}}", "{{FrontSide}}<hr>{{cloze:Text}}<br>Mehr: {{Extra}}", { kind: 1, css: ".card{direction:rtl}" });
+  const values = ["{{c1::Paris}} liegt an der {{c2::Seine}}.", "Städte", "Hauptstadt"];
+  const side = (value: "question" | "answer") => renderLayout(source, values, value, { fields, interaction: { kind: "cloze" }, promptKey: "cloze:1" });
+  assert.equal((await side("question")).accessibleText, "Thema: Städte […] liegt an der Seine.");
+  const answer = await side("answer");
+  assert.equal(answer.accessibleText, "Thema: Städte Paris liegt an der Seine. Mehr: Hauptstadt");
+  assert.match(bodyOf(answer), /^<div dir="rtl">.*<mark class="core-active-cloze">Paris<\/mark>/);
+});
+
+test("Tags, Stapelname und Felder bleiben im Vorlagenaufbau Text und schleusen kein HTML ein", async () => {
+  const source = layoutSource(POKEMON_NAMES, '{{Deck}} {{Nummer}}<span title="a>b {{Hinweis}}">x</span><a href="{{Generation}}">Mehr</a>', "{{Name}}", { css: PLAIN_CSS });
+  const result = await renderLayout(source, ["Karpador", "1<script>x()</script>", "javascript:x()", "", '" onload="x()'], "question", { deckName: "<img src=x onerror=x()>" });
+  assert.doesNotMatch(bodyOf(result), /<script|<img|\son\w+="|javascript:/);
+  const plain = await renderLayout(layoutSource(POKEMON_NAMES, "{{Deck}} {{Nummer}}", "{{Name}}", { css: PLAIN_CSS }), pokemon, "question", { deckName: "<img src=x>" });
+  assert.equal(plain.accessibleText, "<img src=x> ???");
+});

@@ -41,3 +41,67 @@ export function compileSafeTemplate(source: string, fields: readonly { id: strin
   if (cursor < source.length) stack.at(-1)?.nodes.push({ kind: "text", value: source.slice(cursor) });
   return { ast: { nodes: root } };
 }
+
+const HIDING_SELECTOR = /^(?:(?:html|body|#qa|\.card\d*)\s+)*[a-z\d]*([.#][\w-]+)$/i;
+
+/** Classes and ids, with their `.` or `#`, that the CSS hides on every card. */
+function hiddenNames(css: string): Set<string> {
+  const names = new Set<string>();
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/gi, "");
+  for (const [, selectors, body] of rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const display = /(?:^|;)\s*display\s*:\s*([\w-]+)/i.exec(body)?.[1].toLowerCase();
+    if (!display) continue;
+    for (const selector of selectors.split(",")) {
+      const name = HIDING_SELECTOR.exec(selector.trim())?.[1];
+      if (name) names[display === "none" ? "add" : "delete"](name);
+    }
+  }
+  return names;
+}
+
+const TEMPLATE_PART = /(\{\{[\s\S]*?\}\})|<!--[\s\S]*?(?:-->|$)|<(script|style|button|select|textarea|iframe|object)\b[^>]*>[\s\S]*?(?:<\/\2\s*>|$)|<(\/?)([a-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*|[^>]*)>/gi;
+const DESIGN_ATTRIBUTE = /\s(?:class|id|data-[\w-]+|on\w+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/gi;
+const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
+
+/**
+ * What a card shows of a template side without its scripts: no hidden elements and no controls, which only a script
+ * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.
+ */
+export function visibleTemplate(source: string, css: string): string {
+  const hidden = hiddenNames([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
+  const open: Array<{ tag: string; hides: boolean }> = [];
+  let output = "";
+  let cursor = 0;
+  let depth = 0;
+  for (const match of source.matchAll(TEMPLATE_PART)) {
+    const [whole, mustache, , closing, name, attributes] = match;
+    if (!depth) output += source.slice(cursor, match.index);
+    cursor = match.index + whole.length;
+    if (mustache) {
+      if (!depth || /^\{\{\s*[#^/]/.test(mustache)) output += mustache;
+      continue;
+    }
+    if (!name) continue;
+    const tag = name.toLowerCase();
+    if (closing) {
+      const start = open.map((element) => element.tag).lastIndexOf(tag);
+      const inside = depth > 0;
+      if (start >= 0) for (const element of open.splice(start)) if (element.hides) depth -= 1;
+      if (!inside) output += whole;
+      continue;
+    }
+    const attribute = (key: string) => new RegExp(`\\s${key}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(attributes)?.slice(1).find((value) => value !== undefined) ?? "";
+    const hides = /\shidden(?=[\s=/]|$)/i.test(attributes.replace(/"[^"]*"|'[^']*'/g, ""))
+      || /display\s*:\s*none/i.test(attribute("style"))
+      || attribute("class").split(/\s+/).some((value) => hidden.has(`.${value}`))
+      || hidden.has(`#${attribute("id")}`)
+      || (tag === "a" && (/\sonclick\s*=/i.test(attributes) || /^\s*(?:#|javascript:)/i.test(attribute("href"))));
+    if (!depth && !hides) output += whole.replace(DESIGN_ATTRIBUTE, "");
+    if (!VOID_ELEMENT.test(tag)) {
+      open.push({ tag, hides });
+      if (hides) depth += 1;
+    }
+  }
+  if (!depth) output += source.slice(cursor);
+  return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
+}

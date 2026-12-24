@@ -3,6 +3,13 @@ export interface ClozeToken { text: string; hint: string; ordinals: number[]; en
 
 export const isClozeOpening = (value: string, cursor: number) => value.startsWith("{{", cursor) && /^\{\{c\d+(?:,\d+)*::/i.test(value.slice(cursor));
 
+/** Index of the next opening from `cursor` on, or -1. */
+export function nextCloze(value: string, cursor: number): number {
+  let start = value.indexOf("{{", cursor);
+  while (start >= 0 && !isClozeOpening(value, start)) start = value.indexOf("{{", start + 1);
+  return start;
+}
+
 /** The deletion starting at `start`, nested deletions included in its text; null when no `}}` closes it. */
 export function clozeAt(value: string, start: number): ClozeToken | null {
   const opening = value.slice(start).match(/^\{\{c(\d+(?:,\d+)*)::/i);
@@ -52,14 +59,15 @@ export function clozeAt(value: string, start: number): ClozeToken | null {
  */
 export function mapClozes(value: string, replace: (token: ClozeToken, inner: string) => string): string | null {
   let output = "";
-  for (let cursor = 0; cursor < value.length;) {
-    if (!isClozeOpening(value, cursor)) { output += value[cursor++]; continue; }
-    const token = clozeAt(value, cursor);
+  let cursor = 0;
+  for (let start = nextCloze(value, 0); start >= 0; start = nextCloze(value, cursor)) {
+    const token = clozeAt(value, start);
     if (!token) return null;
+    output += value.slice(cursor, start);
     const inner = mapClozes(token.text, replace);
     if (inner === null) return null;
     output += replace(token, inner);
     cursor = token.end;
   }
-  return output;
+  return output + value.slice(cursor);
 }
