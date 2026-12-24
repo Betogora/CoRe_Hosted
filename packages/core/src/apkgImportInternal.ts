@@ -376,19 +376,21 @@ async function readAnkiMediaIndex(archive: ZipArchive): Promise<AnkiPackage["med
       sha1: entry.sha1 as string | null,
       size: entry.size,
     }));
-  const files: AnkiPackageMediaFile[] = [];
-  for (const descriptor of descriptors) {
-    const entry = archive.getEntry(descriptor.zipEntryName);
-    if (!descriptor.name || !entry) continue;
+  const files = descriptors.flatMap(({ zipEntryName, name, sha1, size }) => {
+    const entry = archive.getEntry(zipEntryName);
+    if (!name || !entry) return [];
     const readBytes = async () => maybeDecompressZstdBytes(await entry.readBytes()) as Uint8Array<ArrayBuffer>;
-    let { sha1, size } = descriptor;
-    if (sha1 === null) {
-      const bytes = await readBytes();
-      sha1 = await sha1Hex(bytes);
-      size = bytes.length;
+    return [{ name, sha1: sha1 ?? "", size, mimeType: inferMimeType(name), readBytes }];
+  });
+  // Reading and hashing mostly wait, so a few files at once take a fraction of the time and still little memory.
+  const unhashed = files.filter((file) => !file.sha1).values();
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (const file of unhashed) {
+      const bytes = await file.readBytes();
+      file.sha1 = await sha1Hex(bytes);
+      file.size = bytes.length;
     }
-    files.push({ name: descriptor.name, sha1, size, mimeType: inferMimeType(descriptor.name), readBytes });
-  }
+  }));
   return { format: isLegacy ? "legacy-json" : "media-entries", files };
 }
 

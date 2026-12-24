@@ -99,16 +99,18 @@ async function inflateRaw(deflated: Blob) {
 
 interface ZipEntryDescriptor {
   name: string;
+  /** In bytes. */
+  nameLength: number;
   compressionMethod: number;
   compressedSize: number;
   uncompressedSize: number;
   localHeaderOffset: number;
 }
 
-// Entries are read one at a time from the file so large packages are never held in memory as a whole.
+// Entries are read from the file one by one so large packages are never held in memory as a whole.
 async function readEntry(blob: Blob, entry: ZipEntryDescriptor) {
   const localOffset = entry.localHeaderOffset;
-  const header = await readRange(blob, localOffset, LOCAL_HEADER_BYTES, `Lokaler Header von "${entry.name}"`);
+  const header = await readRange(blob, localOffset, LOCAL_HEADER_BYTES + entry.nameLength, `Lokaler Header von "${entry.name}"`);
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
 
   if (readUint32(view, 0) !== 0x04034b50) {
@@ -120,8 +122,7 @@ async function readEntry(blob: Blob, entry: ZipEntryDescriptor) {
   if (readUint16(view, 8) !== entry.compressionMethod) throw new Error(`ZIP-Eintrag "${entry.name}" widerspricht dem zentralen Kompressionsverfahren.`);
   const fileNameLength = readUint16(view, 26);
   const extraLength = readUint16(view, 28);
-  const localName = getName(await readRange(blob, localOffset + LOCAL_HEADER_BYTES, fileNameLength, `Lokaler Name von "${entry.name}"`), 0, fileNameLength);
-  if (localName !== entry.name) throw new Error(`ZIP-Eintrag "${entry.name}" widerspricht dem lokalen Dateinamen.`);
+  if (fileNameLength !== entry.nameLength || getName(header, LOCAL_HEADER_BYTES, fileNameLength) !== entry.name) throw new Error(`ZIP-Eintrag "${entry.name}" widerspricht dem lokalen Dateinamen.`);
   // A ZIP64 entry marks its local sizes and keeps the real ones in the local extra field; the central values count.
   if ((flags & 0x0008) === 0 && readUint32(view, 18) !== ZIP64_MARK_32) {
     if (readUint32(view, 18) !== entry.compressedSize || readUint32(view, 22) !== entry.uncompressedSize) {
@@ -198,6 +199,7 @@ export async function readZipArchive(file: ZipSource) {
 
     const descriptor: ZipEntryDescriptor = {
       name,
+      nameLength: fileNameLength,
       compressionMethod,
       compressedSize,
       uncompressedSize,
