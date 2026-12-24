@@ -364,6 +364,9 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     }
     for (const ref of front.refs) if (ref.behindButton) assign(ref.ordinal, "hint");
     const asksWith = (ordinal: number) => roles[model.fields[ordinal]] === undefined || roles[model.fields[ordinal]] === "prompt" || roles[model.fields[ordinal]] === "answer";
+    // The text with the deletions asks, also under a name such as "Extra" or behind `{{type:cloze:}}`.
+    const deletions = cloze ? front.refs.filter((ref) => ref.filters.includes("cloze")) : [];
+    if (deletions.length && !deletions.some((ref) => isDisplayed(ref) && asksWith(ref.ordinal))) roles[model.fields[deletions[0].ordinal]] = "prompt";
     const visible = new Set(analyzeTemplate(visibleTemplate(template.front, model.css, template.ordinal), model).refs.map((ref) => ref.ordinal));
     const candidates = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
     const displayed = candidates.filter((ref) => visible.has(ref.ordinal));

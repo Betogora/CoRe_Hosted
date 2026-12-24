@@ -327,6 +327,10 @@ interface LayoutContext {
   fields: Map<string, NoteField>; special: Record<string, string>; side: LayoutSide; ordinal: number; typedAnswer: string | undefined;
   /** Fields the expansion has shown so far, `special:FrontSide` included. */
   shown: Set<string>;
+  /** A deletion of this card was shown. */
+  deletion: boolean;
+  /** What becomes of `{{type:cloze:}}`, which has no input in CoRe; null until one is met. */
+  typedCloze: "hidden" | "shown" | null;
 }
 /** The CoRe design's expansion: `cloze` leaves the deletions of a cloze text to the renderer, null outside of cloze contents. */
 interface CoreContext extends LayoutContext {
@@ -335,8 +339,6 @@ interface CoreContext extends LayoutContext {
   uses: Set<string>;
   /** The `uses` of the question above an answer. */
   asked: Set<string> | null;
-  /** A deletion of this card was shown. */
-  deletion: boolean;
   template: CoreTemplate;
 }
 
@@ -447,7 +449,7 @@ function layoutFilter(value: string, filter: string, name: string, context: Layo
   // Anki shows nothing for a field without a deletion of this card, e.g. `{{cloze:Extra}}` on another card.
   if (filter === "cloze") {
     if (!hasCloze(value, context.ordinal) || (isCoreContext(context) && context.cloze === "skip")) return "";
-    if (isCoreContext(context)) context.deletion = true;
+    context.deletion = true;
     return !isCoreContext(context) ? renderClozes(value, context.ordinal, context.side, false, "", true)
       : context.cloze ? value : renderClozes(value, context.ordinal, context.side, false, context.accent);
   }
@@ -503,6 +505,11 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
       else if (node.kind === "conditional") {
         if (emptyField(value(node.fieldId, node.sourceName)) === node.inverted) walk(node.children);
       } else {
+        const typedCloze = node.filters.includes("type") && node.filters.includes("cloze");
+        if (typedCloze && context.typedCloze !== "shown") {
+          context.typedCloze = "hidden";
+          continue;
+        }
         const supplement = ["extra", "source", "note"].includes(core?.fields.get(node.fieldId)?.role ?? "");
         if (supplement && core!.side === "question") continue;
         if (leading && repeating && core!.asked!.has(fieldUse(node))) continue;
@@ -513,7 +520,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
           if (!node.filters.includes("cloze")) core?.uses.add(fieldUse(node));
         }
         // Anki applies the filter next to the field name first.
-        const filtered = node.filters.reduceRight((current, filter) => layoutFilter(current, filter, node.sourceName, context), shownValue(node.fieldId, node.sourceName));
+        const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shownValue(node.fieldId, node.sourceName));
         const hinted = core?.side === "question" && core.fields.get(node.fieldId)?.role === "hint" && !node.filters.includes("hint") && !emptyField(filtered);
         html += inTag ? escapeHtml(notePlainText(filtered)) : hinted ? hintHtml(node.sourceName, filtered) : filtered;
       }
@@ -521,6 +528,14 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
   };
   walk(nodes);
   return html;
+}
+
+/** Without a plain `{{cloze:}}` on the side, `{{type:cloze:}}` shows its deletion. */
+function expandSide(nodes: SafeTemplateAstNode[], context: LayoutContext | CoreContext) {
+  const html = expandLayout(nodes, context);
+  if (context.typedCloze !== "hidden" || context.deletion) return html;
+  context.typedCloze = "shown";
+  return expandLayout(nodes, context);
 }
 
 interface TemplateCard { note: Note; card: Card; source: NoteTypeSource; template: LayoutTemplate; deckName: string; typedAnswer: string | undefined }
@@ -540,6 +555,8 @@ function questionContext({ note, card, source, template, deckName, typedAnswer }
     ordinal,
     typedAnswer,
     shown: new Set(),
+    deletion: false,
+    typedCloze: null,
   };
 }
 
@@ -552,14 +569,14 @@ function expandCoreTemplate(input: TemplateCard, accent: string) {
   const prepared = coreTemplate(source, template);
   const { front, back, concealed, inTags } = prepared;
   const cloze = note.content.interaction.kind === "cloze";
-  const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), asked: null, deletion: false, template: prepared };
-  const question = expandLayout(front, context);
+  const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), asked: null, template: prepared };
+  const question = expandSide(front, context);
   if (cloze ? !context.deletion : !context.shown.size) return null;
-  const answerContext: CoreContext = { ...context, side: "answer", shown: new Set(), uses: new Set(), asked: cloze ? null : context.uses, deletion: false };
+  const answerContext: CoreContext = { ...context, side: "answer", shown: new Set(), uses: new Set(), asked: cloze ? null : context.uses, deletion: false, typedCloze: null };
   // The answer of a cloze card replaces its question: the front adds what stands around the text there.
   const surroundings = () => expandLayout(front, { ...context, cloze: "skip", shown: new Set() });
   if (cloze) answerContext.special = { ...context.special, FrontSide: surroundings() };
-  let answer = expandLayout(back, answerContext);
+  let answer = expandSide(back, answerContext);
   if (cloze && !answerContext.deletion) answer = question + answer;
   const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim());
   const hints = fields(concealed.front).filter((field) => field.role === "hint");
@@ -578,12 +595,12 @@ async function renderOriginalLayout({ side, surface, theme, mathCss, ...input }:
   const ast = layoutAst(source, template);
   const context = questionContext(input);
   const { ordinal } = context;
-  const question = expandLayout(ast.front, context);
+  const question = expandSide(ast.front, context);
   if (!showsContent(question)) return null;
   let raw = question;
   if (side === "answer") {
-    const back: LayoutContext = { ...context, side: "answer", special: { ...context.special, FrontSide: question }, shown: new Set() };
-    raw = expandLayout(ast.back, back);
+    const back: LayoutContext = { ...context, side: "answer", special: { ...context.special, FrontSide: question }, shown: new Set(), deletion: false, typedCloze: null };
+    raw = expandSide(ast.back, back);
     // A back that shows none of the question would leave the answer without it; one that shows a part does so on purpose.
     const asked = [...context.shown].filter((id) => context.fields.has(id));
     if (source.kind === 0 && asked.length && !["special:FrontSide", ...asked].some((id) => back.shown.has(id))) {

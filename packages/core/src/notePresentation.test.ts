@@ -563,3 +563,14 @@ test("Formeln mit Umlauten und kleinen LaTeX-Ungenauigkeiten werden wie in Anki 
   assert.deepEqual(result.diagnostics, []);
   assert.match(result.srcdoc, /Fläche|ä/);
 });
+
+test("{{type:cloze:}} zeigt im CoRe-Design die Lücke, neben {{cloze:}} aber nicht noch einmal", async () => {
+  const fields: Array<[string, NoteField["role"]]> = [["Text", "prompt"]];
+  const text = async (front: string, side: "question" | "answer") => (await renderLayout(layoutSource(["Text"], front, front, { kind: 1 }), ["Ordner {{c1::/boot}}"], side, {
+    fields, interaction: { kind: "cloze" }, promptKey: "cloze:1",
+  })).accessibleText;
+  for (const front of ["<p>Pfad:</p>{{type:cloze:Text}}", "<p>Pfad:</p>{{cloze:Text}}{{type:cloze:Text}}"]) {
+    assert.equal(await text(front, "question"), "Pfad: Ordner […]");
+    assert.equal(await text(front, "answer"), "Pfad: Ordner /boot");
+  }
+});

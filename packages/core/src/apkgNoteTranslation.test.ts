@@ -430,3 +430,11 @@ test("Ein Feld nur aus einer Zeichnung fragt wie eines mit Bild", async () => {
   }), { importedAt: IMPORTED_AT });
   assert.deepEqual([graph.notes[0].translator?.id, graph.cards.length], ["generic", 1]);
 });
+
+test("Der Lückentext fragt auch als Feld „Extra“ und hinter {{type:cloze:}}", async () => {
+  const typed = model("10", ["Titel", "Extra"], [["<h3>{{Titel}}</h3>{{type:cloze:Extra}}", "{{Titel}}{{type:cloze:Extra}}"]], { kind: 1 });
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 10: typed }, notes: [note("100", "10", ["Ordner", "{{c1::/boot}}"])], cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.report.notetypes[0].fieldRoles, { Titel: "prompt", Extra: "prompt" });
+});
