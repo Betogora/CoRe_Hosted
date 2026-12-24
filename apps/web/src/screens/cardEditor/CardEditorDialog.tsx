@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronDown, ChevronUp, Copy, Pause, Snail, Star, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Pause, Snail, Star, Trash2 } from "lucide-react";
 import type { CardEditorTab } from "../../appNavigation.ts";
 import type { CardDraftGuard } from "../../appScreenProps.ts";
 import type { Card, CardStudyStatePatch, Deck, NoteContent } from "#core/coreTypes.ts";
@@ -11,7 +11,7 @@ import { DialogFrame } from "../../ui/DialogFrame.tsx";
 import { useToast } from "../../ui/feedbackUi.tsx";
 import { FlagDot } from "../../ui/flagUi.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
-import { CARD_EDITOR_TAB_LABELS, cardEditorTitle, cardHeaderLabel } from "./cardEditorModel.ts";
+import { CARD_EDITOR_TAB_LABELS, cardEditorTitle } from "./cardEditorModel.ts";
 import { CardEditorContentTab, type PendingCard } from "./CardEditorContentTab.tsx";
 import { CardEditorGeneralTab } from "./CardEditorGeneralTab.tsx";
 import type { CardEditorServices } from "#data/cardCommands.ts";
@@ -23,8 +23,6 @@ const TABS = (Object.keys(CARD_EDITOR_TAB_LABELS) as CardEditorTab[]).map((value
 
 /** Absent without a hit list, e.g. from a session. */
 export interface CardEditorHitNavigation {
-  position: number;
-  total: number;
   onPrevious: (() => void) | null;
   onNext: (() => void) | null;
 }
@@ -41,7 +39,7 @@ function StatusIcon({ label, children }: { label: string; children: React.ReactE
 
 function CardStatusIcons({ card, marked, flagNames }: { card: Card; marked: boolean; flagNames: readonly string[] }) {
   return (
-    <span className="inline-flex items-center gap-1" data-testid="card-status-icons">
+    <span className="core-card-editor-status inline-flex items-center gap-1 pe-1" data-testid="card-status-icons">
       {marked ? <StatusIcon label="Markiert"><Star size={16} fill="currentColor" className="text-core-warning" aria-hidden="true" /></StatusIcon> : null}
       {card.ankiFlag ? <span className="grid size-5 place-items-center"><FlagDot flag={card.ankiFlag} names={flagNames} /></span> : null}
       {card.status === "suspended" ? <StatusIcon label="Ausgesetzt"><Pause size={16} className="text-core-text" aria-hidden="true" /></StatusIcon> : null}
@@ -97,7 +95,6 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
   }, [onDraftStateChange]);
 
   if (!card) return null;
-  const siblings = graph.cards.filter((candidate) => candidate.deletedAt === null);
 
   function setFlag(flag: number) {
     void onSetStudyState(card!.id, { flag });
@@ -158,23 +155,19 @@ export function CardEditorDialog(props: CardEditorDialogProps) {
       testId="card-detail-dialog"
       className={cardEditorFrameClass(note.marked)}
       title={<span tabIndex={-1} className="outline-none" data-card-editor-heading>{cardEditorTitle(note)}</span>}
-      subtitle={<>
-        <span className="min-w-0 truncate" data-testid="card-sibling-position">{cardHeaderLabel(note, card, siblings.length)}</span>
-        <CardStatusIcons card={card} marked={note.marked} flagNames={services.flagNames} />
-      </>}
       leading={hits ? (
         <div className="core-card-editor-paging" data-testid="card-hit-navigation">
           <CoreTooltip label="Vorige Karte (Alt+↑)">
-            <IconButton icon={ChevronUp} label="Vorige Karte" variant="ghost" disabled={!hits.onPrevious} onClick={() => hits.onPrevious?.()} />
+            <IconButton icon={ChevronLeft} label="Vorige Karte" variant="ghost" disabled={!hits.onPrevious} onClick={() => hits.onPrevious?.()} />
           </CoreTooltip>
           <CoreTooltip label="Nächste Karte (Alt+↓)">
-            <IconButton icon={ChevronDown} label="Nächste Karte" variant="ghost" disabled={!hits.onNext} onClick={() => hits.onNext?.()} />
+            <IconButton icon={ChevronRight} label="Nächste Karte" variant="ghost" disabled={!hits.onNext} onClick={() => hits.onNext?.()} />
           </CoreTooltip>
-          <span className="core-card-editor-position" aria-label={`Karte ${hits.position} von ${hits.total}`}>{hits.position} / {hits.total}</span>
         </div>
       ) : null}
       actions={
         <div className="core-card-editor-actions">
+          <CardStatusIcons card={card} marked={note.marked} flagNames={services.flagNames} />
           <CoreTooltip label="Duplizieren">
             <IconButton icon={Copy} label="Duplizieren" variant="ghost" disabled={isDuplicating} onClick={() => void duplicate()} />
           </CoreTooltip>

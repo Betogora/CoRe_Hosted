@@ -1,15 +1,17 @@
 import React from "react";
-import { CalendarClock, CalendarDays, Check, Copy, Layers, MoveRight, Snail } from "lucide-react";
+import { CalendarClock, Check, Copy, MoveRight, Snail } from "lucide-react";
 import type { SimilarNote } from "#data/cloudRepositoryValidation.ts";
 import { notePromptLabel } from "#core/coreModel.ts";
 import type { Card, Deck } from "#core/coreTypes.ts";
 import { addLearningDays, getLearningDayKey, getLearningDayRange, getLearningDayStartForKey } from "#core/learningDay.ts";
+import { deckPath } from "#core/libraryModel.ts";
 import { manuallyBuriedCardIds } from "#core/siblingBurying.ts";
 import type { NoteGraph } from "#core/workspaceReplica.ts";
-import { ActionButton, IconButton } from "../../ui/actionUi.tsx";
+import { ActionButton, CrossLinkButton, Disclosure, IconButton } from "../../ui/actionUi.tsx";
 import { CardMarkButton } from "../../ui/coreUi.tsx";
 import { CoreDatePicker } from "../../ui/CoreDatePicker.tsx";
 import { DialogFrame } from "../../ui/DialogFrame.tsx";
+import { DeckAppearanceIcon } from "../../ui/deckAppearance.tsx";
 import { useToast } from "../../ui/feedbackUi.tsx";
 import { CoreSwitch } from "../../ui/formControls.tsx";
 import { FlagPicker } from "../../ui/flagUi.tsx";
@@ -17,7 +19,7 @@ import { DeckSelect } from "../../ui/selectUi.tsx";
 import { TagInput } from "../../ui/TagInput.tsx";
 import { CoreTooltip } from "../../ui/tooltipUi.tsx";
 import { useOnline } from "./useOnline.ts";
-import { cardStateLabel } from "./cardEditorModel.ts";
+import { cardStateLabel, noteKindLabel } from "./cardEditorModel.ts";
 import { CardEditorSection as Section } from "./CardEditorSection.tsx";
 import type { PendingCard } from "./CardEditorContentTab.tsx";
 import type { CardEditorServices } from "#data/cardCommands.ts";
@@ -36,6 +38,15 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
   return (
     <div className="core-card-editor-row">
       <dt>{label}</dt>
+      {children}
+    </div>
+  );
+}
+
+function ControlRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-control min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <span className="core-body font-medium text-core-text">{label}</span>
       {children}
     </div>
   );
@@ -197,6 +208,7 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
     offerUndo(label, result.undo);
   }
 
+  const deck = decks.find((candidate) => candidate.id === card.deckId);
   const suspended = card.status === "suspended";
   const siblings = graph.cards.filter((candidate) => candidate.deletedAt === null);
   const canReschedule = Boolean(date && minimumKey && date >= minimumKey && date !== dueDateKey);
@@ -206,43 +218,38 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
   return (
     <div className="core-card-editor-sections" data-testid="card-general-tab">
       <div className="core-card-editor-column">
-        <Section title="Flagge" testId="card-flag">
-          <FlagPicker value={card.ankiFlag} names={services.flagNames} onValueChange={onSetFlag} onEditNames={services.openFlagNames} />
-          <div className="flex min-h-control items-center justify-between gap-3 border-t border-core-border pt-3">
-            <span className="core-body font-medium text-core-text">Markiert</span>
+        <Section title="Kennzeichnung" testId="card-flag" aside={<CrossLinkButton onSelect={services.openFlagNames}>Namen bearbeiten</CrossLinkButton>}>
+          <FlagPicker value={card.ankiFlag} names={services.flagNames} onValueChange={onSetFlag} />
+          <ControlRow label="Markiert">
             <CoreTooltip label="Markieren (Strg+K)">
               <CardMarkButton marked={note.marked} onMarkedChange={onSetMarked} />
             </CoreTooltip>
-          </div>
+          </ControlRow>
         </Section>
-        <Section title="Planung" testId="card-planning">
-          <dl className="core-card-editor-rows">
-            <DetailRow label="Status"><dd data-testid="card-plan-state">{planState}</dd></DetailRow>
-          </dl>
-          <div className="core-card-editor-quick-dates"><div role="group" aria-label="Schnellwahl">
-            {QUICK_DATES.map((entry) => {
-              const key = getLearningDayKey(addLearningDays(now, entry.days, dayOptions) ?? "", dayOptions) ?? "";
-              return (
-                <button key={entry.days} type="button" aria-pressed={date === key} className={`px-3 ${date === key ? "core-action-primary" : "core-action-secondary"}`} onClick={() => setDate(key)}>{entry.label}</button>
-              );
-            })}
-          </div></div>
-          <div className="flex min-w-0 flex-wrap items-end gap-3">
-            <label className="core-field-group min-w-0 flex-1 basis-48">
-              <span className="core-field-label inline-flex items-center gap-2"><CalendarDays size={17} aria-hidden="true" />Nächste Fälligkeit</span>
-              <CoreDatePicker id={`card-due-date-${card.id}`} ariaLabel="Nächste Fälligkeit" value={date} min={minimumKey} today={todayKey} onValueChange={(value) => { setDate(value); setError(""); }} />
-            </label>
-            {canReschedule ? <ActionButton variant="primary" loading={busy === "reschedule"} onClick={() => void reschedule()}>Neu planen</ActionButton> : null}
+        <Section title="Planung" testId="card-planning" aside={<p className="core-body text-core-muted" data-testid="card-plan-state">{planState}</p>}>
+          <div className="grid min-w-0 gap-2">
+            <ControlRow label="Nächste Fälligkeit">
+              <CoreDatePicker id={`card-due-date-${card.id}`} ariaLabel="Nächste Fälligkeit" className="w-44" value={date} min={minimumKey} today={todayKey} onValueChange={(value) => { setDate(value); setError(""); }} />
+            </ControlRow>
+            <div className="core-card-editor-quick-dates"><div role="group" aria-label="Schnellwahl">
+              {QUICK_DATES.map((entry) => {
+                const key = getLearningDayKey(addLearningDays(now, entry.days, dayOptions) ?? "", dayOptions) ?? "";
+                return (
+                  <button key={entry.days} type="button" aria-pressed={date === key} className={date === key ? "core-action-primary" : "core-action-secondary"} onClick={() => setDate(key)}>{entry.label}</button>
+                );
+              })}
+            </div></div>
+            {canReschedule ? <ActionButton variant="primary" className="justify-self-end" loading={busy === "reschedule"} onClick={() => void reschedule()}>Neu planen</ActionButton> : null}
           </div>
-          <div className="flex min-h-control items-center border-t border-core-border pt-3">
+          <div className="grid min-w-0 gap-1">
             <CoreSwitch label="Aussetzen" labelPlacement="start" className="w-full [&>.core-switch-content]:w-full [&>.core-switch-content]:!justify-between" checked={suspended} onCheckedChange={(next) => void suspend(next)} />
-          </div>
-          <div>
-            {buried ? (
-              <ActionButton variant="secondary" icon={CalendarClock} loading={busy === "bury"} onClick={() => void bury(false)}>Zurückstellen aufheben</ActionButton>
-            ) : (
-              <ActionButton variant="secondary" icon={CalendarClock} loading={busy === "bury"} disabled={suspended} onClick={() => void bury(true)}>Zurückstellen</ActionButton>
-            )}
+            <ControlRow label="Heute überspringen">
+              {buried ? (
+                <ActionButton variant="secondary" icon={CalendarClock} loading={busy === "bury"} onClick={() => void bury(false)}>Zurückstellen aufheben</ActionButton>
+              ) : (
+                <ActionButton variant="secondary" icon={CalendarClock} loading={busy === "bury"} disabled={suspended} onClick={() => void bury(true)}>Zurückstellen</ActionButton>
+              )}
+            </ControlRow>
           </div>
           {card.study.leechedAt ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-control bg-core-danger-soft px-3 py-2" data-testid="card-leech">
@@ -250,17 +257,6 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
               <ActionButton variant="secondary" loading={busy === "leech"} onClick={() => void resetLeech()}>Zurücksetzen</ActionButton>
             </div>
           ) : null}
-        </Section>
-        <Section title="Stapel" testId="card-deck" aside={
-          <ActionButton variant="secondary" icon={MoveRight} loading={busy === "move"} onClick={() => { setMoveTarget(card.deckId); setMoveOpen(true); }}>Verschieben</ActionButton>
-        }>
-          <p className="flex min-w-0 items-center gap-2 core-body-large font-semibold text-core-text"><Layers size={18} className="shrink-0" aria-hidden="true" /><span className="truncate">{deckName(card.deckId)}</span></p>
-        </Section>
-        {error ? <p className="core-status-error core-body" role="alert">{error}</p> : null}
-      </div>
-      <div className="core-card-editor-column">
-        <Section title="Tags" testId="card-tags">
-          <TagInput tags={note.content.tags} importedTags={note.importedTags ?? []} loadDirectory={services.listTagDirectory} label="Tags bearbeiten" labelHidden onChange={(_tags, change) => void changeTags(change)} disabled={busy === "tags"} />
         </Section>
         {siblings.length > 1 || pendingCards.length ? (
           <Section title="Karten aus diesem Inhalt" testId="card-siblings">
@@ -291,30 +287,49 @@ export function CardEditorGeneralTab({ decks, graph, card, now, dayStartHour, ti
             </ul>
           </Section>
         ) : null}
-        {online && services.cloud && similar?.length ? (
-          <Section title="Ähnliche Inhalte" testId="card-similar">
-            <ul className="-mx-3 grid grid-cols-[minmax(0,1fr)] gap-1">
-              {similar.map((entry) => (
-                <li key={entry.noteId}>
-                  <button type="button" onClick={() => onSelectCard(entry.deckId, entry.cardId)} className="flex min-h-control w-full min-w-0 items-center gap-2 rounded-inset px-3 text-left core-body transition-colors hover:bg-core-subtle">
-                    <span className="min-w-0 flex-1 truncate text-core-text">{entry.preview || "Ohne Text"}</span>
-                    <span className="shrink-0 text-core-muted">{deckName(entry.deckId)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        ) : null}
+        {error ? <p className="core-status-error core-body" role="alert">{error}</p> : null}
+      </div>
+      <div className="core-card-editor-column">
+        <Section title="Stapel" testId="card-deck" aside={
+          <ActionButton variant="secondary" icon={MoveRight} loading={busy === "move"} onClick={() => { setMoveTarget(card.deckId); setMoveOpen(true); }}>Verschieben</ActionButton>
+        }>
+          <p className="flex min-w-0 items-center gap-2 core-body font-medium text-core-text [--core-deck-icon-background:transparent]">
+            {deck ? <DeckAppearanceIcon deck={deck} className="size-5" iconSize={18} /> : null}
+            <span className="min-w-0 break-words">{deck ? deckPath(deck) : deckName(card.deckId)}</span>
+          </p>
+        </Section>
+        <Section title="Tags" testId="card-tags">
+          <TagInput tags={note.content.tags} importedTags={note.importedTags ?? []} loadDirectory={services.listTagDirectory} label="Tags bearbeiten" labelHidden onChange={(_tags, change) => void changeTags(change)} disabled={busy === "tags"} />
+        </Section>
         <Section title="Details" testId="card-details">
           <dl className="core-card-editor-rows">
+            <DetailRow label="Kartentyp"><dd>{noteKindLabel(note)}</dd></DetailRow>
             <DetailRow label="Quelle"><dd>{note.source === "anki-apkg" ? "Anki-Import" : "Eigener Inhalt"}</dd></DetailRow>
             <DetailRow label="Prüfung"><dd>{exams === null ? "…" : exams.length ? exams.join(", ") : "Keine"}</dd></DetailRow>
             <DetailRow label="Erstellt"><dd>{formatInstant(card.createdAt)}</dd></DetailRow>
-            <CopyableId label="Karten-ID" value={card.id} />
-            <CopyableId label="Inhalts-ID" value={note.id} />
-            {card.ankiCardId ? <CopyableId label="Anki-Karten-ID" value={card.ankiCardId} /> : null}
-            {note.ankiGuid ? <CopyableId label="Anki-GUID" value={note.ankiGuid} /> : null}
           </dl>
+          <Disclosure summary="Kennungen" data-testid="card-ids">
+            <dl className="core-card-editor-rows mt-1">
+              <CopyableId label="Karten-ID" value={card.id} />
+              <CopyableId label="Inhalts-ID" value={note.id} />
+              {card.ankiCardId ? <CopyableId label="Anki-Karten-ID" value={card.ankiCardId} /> : null}
+              {note.ankiGuid ? <CopyableId label="Anki-GUID" value={note.ankiGuid} /> : null}
+            </dl>
+          </Disclosure>
+          {online && services.cloud && similar?.length ? (
+            <Disclosure summary={`Ähnliche Inhalte (${similar.length})`} data-testid="card-similar">
+              <ul className="-mx-3 mt-1 grid grid-cols-[minmax(0,1fr)] gap-1">
+                {similar.map((entry) => (
+                  <li key={entry.noteId}>
+                    <button type="button" onClick={() => onSelectCard(entry.deckId, entry.cardId)} className="flex min-h-control w-full min-w-0 items-center gap-2 rounded-inset px-3 text-left core-body transition-colors hover:bg-core-subtle">
+                      <span className="min-w-0 flex-1 truncate text-core-text">{entry.preview || "Ohne Text"}</span>
+                      <span className="shrink-0 text-core-muted">{deckName(entry.deckId)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Disclosure>
+          ) : null}
         </Section>
       </div>
       <DialogFrame
