@@ -90,6 +90,13 @@ const IMPORT_RULES: readonly ImportRule[] = [
     typeImportsAllowed: true,
     remedy: "Gemeinsames nach packages/core verschieben; erlaubt ist nur `import type`",
   },
+  {
+    id: "10 Capacitor nur in nativeApp.ts",
+    appliesTo: (file) => file !== "apps/web/src/nativeApp.ts",
+    forbids: (target) => target.startsWith("@capacitor/"),
+    typeImportsAllowed: false,
+    remedy: "Unterschiede zwischen Website und App über apps/web/src/platform.ts lösen",
+  },
 ];
 
 /** Bekannte Verstöße; die Liste darf nur schrumpfen. */

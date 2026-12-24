@@ -1,5 +1,6 @@
 import React from "react";
 import { AuthGateScreen } from "./screens/AuthGateScreen.tsx";
+import { platform } from "./platform.ts";
 import { loadReplicaEarly, startReplicaEarly } from "./replicaStart.ts";
 import { startsInApp, storedAccountId, type AuthNotice } from "./startSession.ts";
 import { getSupabaseBrowserConfig } from "./supabaseConfig.ts";
@@ -11,9 +12,13 @@ const loadApp = () => app ??= import("./App.tsx").then((module) => ({ default: m
 const loadLoginActions = () => import("./loginActions.ts");
 const App = React.lazy(loadApp);
 const { configured } = getSupabaseBrowserConfig();
-const storedAccount = configured ? storedAccountId(window.location, () => window.localStorage) : null;
-if (storedAccount) startReplicaEarly(storedAccount);
 const magicLinkEnabled = import.meta.env.VITE_ENABLE_MAGIC_LINK === "true";
+
+/** Before the first render, but after the platform is known: the app keeps the sign-in elsewhere than the website. */
+export function openStoredAccount() {
+  const storedAccount = configured ? storedAccountId(window.location, platform.sessionStore) : null;
+  if (storedAccount) startReplicaEarly(storedAccount);
+}
 
 /** Loads and evaluates the app behind the visible login, so that signing in only waits for the account. */
 function preloadApp() {
@@ -25,7 +30,7 @@ function preloadApp() {
 /** Everything before the account's workspace: the small login, or the app, which a sign-out replaces with the login. */
 export function StartGate() {
   const [notice, setNotice] = React.useState<AuthNotice | null>(() => (
-    configured && startsInApp(window.location, () => window.localStorage) ? null : { message: "", messageType: "status" }
+    configured && startsInApp(window.location, platform.sessionStore) ? null : { message: "", messageType: "status" }
   ));
   const [signedInHere, setSignedInHere] = React.useState(false);
   const [busy, setBusy] = React.useState(false);

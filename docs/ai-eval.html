@@ -5532,7 +5532,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-heatmap-week-count {
   --heatmap-count-size: 1.625rem;
-  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits)))/1 var(--core-font-sans);
+  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.03em;
 }
 
@@ -6679,7 +6679,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   align-items: baseline;
   margin: 0;
   white-space: nowrap;
-  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width)))/1 var(--core-font-sans);
+  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.04em;
 }
 
@@ -7407,7 +7407,7 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
 .dashboard-widget[data-custom-color] .core-play-button-soft { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
-.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 @container (max-width: 17rem) {
   .dashboard-learning-scale > div { grid-template-columns: auto; }
   .dashboard-learning-scale dt { grid-row: 3; grid-column: 1; padding-right: 0; }
@@ -7499,7 +7499,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-level { position: absolute; inset: 0 0 auto; background: color-mix(in srgb, #000 22%, transparent); pointer-events: none; transition: height 250ms linear; }
 .core-study-timer-level::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: color-mix(in srgb, var(--core-study-timer-on) 62%, transparent); }
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
-.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits) / var(--core-text-zoom, 1)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
 .core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
 .core-study-timer-field > span { visibility: hidden; }
@@ -7570,7 +7570,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
-  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 }
 
 .core-shell-lead {

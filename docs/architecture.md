@@ -46,6 +46,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 | Ordner | Inhalt | Importpfad |
 | --- | --- | --- |
 | `apps/web/` | Web-App: Bildschirme, Browserdienste, SQLite-Worker, Vite-Konfiguration | `#web/…`, nur in Tests und Skripten |
+| `apps/mobile/` | Android-Projekt der App; `npm run app:sync` legt den Web-Build hinein | – |
 | `packages/core/` | Lernregeln, Kartenmodell, Renderer, Importformate, KI-Verträge | `#core/…` |
 | `packages/data/` | Kontodaten: Store, Befehle, Sync, Cloud; Vertrag der lokalen Ablage | `#data/…` |
 | `api/`, `server/` | Vercel Functions und ihre gemeinsame Hülle | relativ |
@@ -60,6 +61,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 - `screens/` und `ui/` laden Persistenz-, Sync- und Cloud-Module höchstens als Typ.
 - APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über `apkgImport.ts`; `coreModel/` nur über `coreModel.ts`.
+- Capacitor kennt nur `nativeApp.ts`.
 - `ui/` importiert nichts aus `screens/`.
 - `erratum/` (Feedback) nur über `appFeatureLoading.tsx`; im Startpaket allein `erratumShortcut.ts`, Köpfe über `ui/feedbackEntry.ts`. Kerntypen, Repository, Sync und Replica kennen es nicht.
 - `.ts`-Module direkt unter `apps/web/src/` außer `use*.ts` und `appScreenProps.ts` sowie alle Pakete kennen weder React noch `screens/` oder `ui/`.
@@ -212,7 +214,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 ## API-Vertrag
 
 - `POST /api/ai/card-variant`, `/card-help`, `/summary` und `/source-cards` sind die einzigen CoRe-Serverendpunkte. Sie teilen `server/aiRoute.ts`, der Browser ruft sie über `aiRouteRequest.ts`; `npm run dev` stellt sie per Vite-Middleware bereit.
-- Jede Route verlangt Same Origin, einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit `no-store`, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.
+- Jede Route verlangt Same Origin oder die Herkunft der Android-App (`https://localhost`), einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit `no-store`, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.
 - Nach der Prüfung der Eingabe belegt die Route einen Platz im [Kontingent](specs/ki.md#kontingent-und-tarif) des Kontos und meldet danach, ob ein Ergebnis entstand (`server/aiQuota.ts`). Ohne freien Platz antwortet sie mit 403, ohne den Anbieter zu fragen (`quota_exhausted`, `not_in_plan`); ist das Kontingent nicht prüfbar, mit 503. Die Anfragen eines Quiz oder Quellenauftrags tragen dieselbe `job.id`.
 - Eingaben, Grenzen, Fristen und Antwortprüfung stehen in den `ai*Contract.ts`.
 - Modell: `OPENROUTER_MODEL` (`server/aiRoute.ts`), für Varianten je Kartenart `CARD_VARIANT_MODELS`; Reasoning je Route; ZDR, `data_collection: "deny"`; ohne Katalog und Fallback (ADR-011).

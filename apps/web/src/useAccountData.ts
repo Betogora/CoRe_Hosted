@@ -5,19 +5,11 @@ import { formatCloudAuthError } from "#data/cloudAuth.ts";
 import type { Database } from "#data/database.types.ts";
 import type { Workspace } from "#data/workspace.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
+import { platform } from "./platform.ts";
 import type { useLearningContent } from "./useLearningContent.ts";
 import type { useToast } from "./ui/feedbackUi.tsx";
 
 const UNSENT_CHANGES = "Nicht alle Änderungen dieses Geräts sind schon in der Cloud. Versuche es mit Verbindung noch einmal.";
-
-function saveFile(file: Blob, name: string) {
-  const link = document.createElement("a"), url = URL.createObjectURL(file);
-  link.href = url;
-  link.download = name;
-  link.click();
-  // The browser reads the file after the click; a minute covers the question where to save it.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 /** Download and deletion of the signed-in account. The download goes on while the settings are closed. */
 export function useAccountData({ cloud, user, workspace, mediaStore, learningContent, deleteAccount, showToast }: {
@@ -50,7 +42,8 @@ export function useAccountData({ cloud, user, workspace, mediaStore, learningCon
         onProgress: ({ loadedBytes, totalBytes }) => { if (!signal.aborted) setDownloadPercent(totalBytes ? Math.floor(loadedBytes / totalBytes * 100) : 0); },
         signal,
       });
-      saveFile(file, `CoRe-Daten-${new Date().toLocaleDateString("sv-SE")}.zip`);
+      const saved = await platform.saveFile(file, `CoRe-Daten-${new Date().toLocaleDateString("sv-SE")}.zip`);
+      if (!saved) return;
       const missing = missingMedia + media.progress.total - media.progress.completed;
       showToast(missing ? `Heruntergeladen. ${missing.toLocaleString("de-DE")} ${missing === 1 ? "Mediendatei fehlt" : "Mediendateien fehlen"} in der Cloud.` : "Deine Daten sind heruntergeladen.");
     } catch (error) {

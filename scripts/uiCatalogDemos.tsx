@@ -754,7 +754,7 @@ function MindMapContentDemo() {
       setWithoutSummary(empty); setOpen(true);
     } catch { setError("Die lokale Mindmap-Demo konnte nicht geladen werden."); }
   }
-  return <Demo title="Mindmaps" wide><div className="flex flex-wrap gap-2"><ActionButton variant="secondary" onClick={() => void show()}>Mindmaps öffnen</ActionButton><ActionButton variant="secondary" onClick={() => void show(true)}>Mindmaps ohne Zusammenfassung öffnen</ActionButton></div>{error && <StatusMessage tone="error">{error}</StatusMessage>}{open && <div className="mt-6"><DeckMindMapsPanel key={String(withoutSummary)} deck={deck} userId={withoutSummary ? "catalog-mindmaps-empty" : "catalog-mindmaps"} onGenerateSummary={generateSummaryDemo} onDraftStateChange={() => undefined}/></div>}</Demo>;
+  return <Demo title="Mindmaps" wide><div className="flex flex-wrap gap-2"><ActionButton variant="secondary" onClick={() => void show()}>Mindmaps öffnen</ActionButton><ActionButton variant="secondary" onClick={() => void show(true)}>Ohne Zusammenfassung öffnen</ActionButton></div>{error && <StatusMessage tone="error">{error}</StatusMessage>}{open && <div className="mt-6"><DeckMindMapsPanel key={String(withoutSummary)} deck={deck} userId={withoutSummary ? "catalog-mindmaps-empty" : "catalog-mindmaps"} onGenerateSummary={generateSummaryDemo} onDraftStateChange={() => undefined}/></div>}</Demo>;
 }
 
 function ExamTopicOrderDemo() {

@@ -1,5 +1,6 @@
 import React from "react";
-import { sharedFileTarget, takeSharedFile } from "../sharedFile.ts";
+import { platform } from "../platform.ts";
+import { sharedFileTarget, UnreadableSharedFileError } from "../sharedFile.ts";
 import { AppFileDrop } from "../ui/AppFileDrop.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { useAppServices } from "../useAppServices.ts";
@@ -28,13 +29,17 @@ export function ImportDropWiring() {
 
   React.useEffect(() => {
     let active = true;
-    void takeSharedFile().then((file) => {
+    const take = () => void platform.takeSharedFile().then((file) => {
       if (!active || !file) return;
       const target = sharedFileTarget(file.name);
       if (target) openRef.current(file, target);
       else showToast("CoRe übernimmt nur Anki-Pakete (.apkg, .colpkg) und PDFs.", { tone: "info" });
-    }).catch(() => undefined);
-    return () => { active = false; };
+    }).catch((error: unknown) => {
+      if (active && error instanceof UnreadableSharedFileError) showToast(error.message, { tone: "error" });
+    });
+    take();
+    const unsubscribe = platform.onSharedFile(take);
+    return () => { active = false; unsubscribe(); };
   }, [showToast]);
 
   return (

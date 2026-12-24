@@ -28,3 +28,15 @@ export const host = globalThis as unknown as Host;
 export function isOnline(): boolean {
   return host.navigator?.onLine !== false;
 }
+
+let websiteOrigin: string | undefined;
+
+/** The installed app names the website here before it starts; its own pages have another origin. */
+export function setWebsiteOrigin(origin: string) {
+  websiteOrigin = origin;
+}
+
+/** Where the server functions answer and links in mails lead; undefined without a browser. */
+export function getWebsiteOrigin(): string | undefined {
+  return websiteOrigin ?? host.location?.origin;
+}

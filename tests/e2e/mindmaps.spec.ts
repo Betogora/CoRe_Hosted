@@ -394,7 +394,7 @@ test("Erzeugte Mindmaps zeigen Blatttexte direkt und speichern Änderungen im no
 
 test("Ohne Zusammenfassung bleibt nur die gemeinsame Erstellung mit kompakter Unterstapelwahl", async ({ page }) => {
   await page.goto("./docs/ui-elements.html?preview=screens");
-  await page.getByRole("button", { name: "Mindmaps ohne Zusammenfassung öffnen", exact: true }).click();
+  await page.getByRole("button", { name: "Ohne Zusammenfassung öffnen", exact: true }).click();
   const panel = page.getByTestId("deck-mindmaps-panel"), generate = panel.getByRole("button", { name: "Zusammenfassung und Mindmap erstellen", exact: true });
   await expect(panel.getByTestId("mindmap-canvas")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Aus Zusammenfassung", exact: true })).toHaveCount(0);
@@ -408,7 +408,7 @@ test("Ohne Zusammenfassung bleibt nur die gemeinsame Erstellung mit kompakter Un
   await expect(panel.getByTestId("mindmap-node").first()).toBeVisible();
   await expect(panel.getByRole("button", { name: "Aus Zusammenfassung", exact: true })).toBeVisible();
   await expect(toggle).toHaveCount(0); await save(panel);
-  await page.reload(); await page.getByRole("button", { name: "Mindmaps ohne Zusammenfassung öffnen", exact: true }).click();
+  await page.reload(); await page.getByRole("button", { name: "Ohne Zusammenfassung öffnen", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Aus Zusammenfassung", exact: true })).toBeVisible();
 });
 
@@ -416,7 +416,7 @@ test("Mindmap-Werkzeuge und Erstellungsoptionen: visuelle Pflichtmatrix", async 
   test.setTimeout(300_000);
   const panel = await openMindMaps(page);
   for (const empty of [false, true]) {
-    await page.getByRole("button", { name: empty ? "Mindmaps ohne Zusammenfassung öffnen" : "Mindmaps öffnen", exact: true }).click();
+    await page.getByRole("button", { name: empty ? "Ohne Zusammenfassung öffnen" : "Mindmaps öffnen", exact: true }).click();
     await expect(panel.getByTestId("mindmap-canvas")).toBeVisible();
     if (!empty) await panel.getByRole("button", { name: "Aus Zusammenfassung", exact: true }).click();
     for (const size of matrixViewports()) {

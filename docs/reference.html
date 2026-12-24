@@ -5532,7 +5532,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-heatmap-week-count {
   --heatmap-count-size: 1.625rem;
-  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits)))/1 var(--core-font-sans);
+  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.03em;
 }
 
@@ -6679,7 +6679,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   align-items: baseline;
   margin: 0;
   white-space: nowrap;
-  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width)))/1 var(--core-font-sans);
+  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.04em;
 }
 
@@ -7407,7 +7407,7 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
 .dashboard-widget[data-custom-color] .core-play-button-soft { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
-.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 @container (max-width: 17rem) {
   .dashboard-learning-scale > div { grid-template-columns: auto; }
   .dashboard-learning-scale dt { grid-row: 3; grid-column: 1; padding-right: 0; }
@@ -7499,7 +7499,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-level { position: absolute; inset: 0 0 auto; background: color-mix(in srgb, #000 22%, transparent); pointer-events: none; transition: height 250ms linear; }
 .core-study-timer-level::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: color-mix(in srgb, var(--core-study-timer-on) 62%, transparent); }
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
-.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits) / var(--core-text-zoom, 1)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
 .core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
 .core-study-timer-field > span { visibility: hidden; }
@@ -7570,7 +7570,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
-  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 }
 
 .core-shell-lead {
@@ -9932,6 +9932,11 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td><code>#web/…</code>, nur in Tests und Skripten</td>
 </tr>
 <tr>
+<td><code>apps/mobile/</code></td>
+<td>Android-Projekt der App; <code>npm run app:sync</code> legt den Web-Build hinein</td>
+<td>–</td>
+</tr>
+<tr>
 <td><code>packages/core/</code></td>
 <td>Lernregeln, Kartenmodell, Renderer, Importformate, KI-Verträge</td>
 <td><code>#core/…</code></td>
@@ -9954,6 +9959,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <ul>
 <li><code>screens/</code> und <code>ui/</code> laden Persistenz-, Sync- und Cloud-Module höchstens als Typ.</li>
 <li>APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über <code>apkgImport.ts</code>; <code>coreModel/</code> nur über <code>coreModel.ts</code>.</li>
+<li>Capacitor kennt nur <code>nativeApp.ts</code>.</li>
 <li><code>ui/</code> importiert nichts aus <code>screens/</code>.</li>
 <li><code>erratum/</code> (Feedback) nur über <code>appFeatureLoading.tsx</code>; im Startpaket allein <code>erratumShortcut.ts</code>, Köpfe über <code>ui/feedbackEntry.ts</code>. Kerntypen, Repository, Sync und Replica kennen es nicht.</li>
 <li><code>.ts</code>-Module direkt unter <code>apps/web/src/</code> außer <code>use*.ts</code> und <code>appScreenProps.ts</code> sowie alle Pakete kennen weder React noch <code>screens/</code> oder <code>ui/</code>.</li>
@@ -10239,7 +10245,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--api-vertrag" class="core-heading-2" tabindex="-1">API-Vertrag <a class="docs-anchor" href="#architecture--api-vertrag" aria-label="Link zu API-Vertrag">#</a></h2>
 <ul>
 <li><code>POST /api/ai/card-variant</code>, <code>/card-help</code>, <code>/summary</code> und <code>/source-cards</code> sind die einzigen CoRe-Serverendpunkte. Sie teilen <code>server/aiRoute.ts</code>, der Browser ruft sie über <code>aiRouteRequest.ts</code>; <code>npm run dev</code> stellt sie per Vite-Middleware bereit.</li>
-<li>Jede Route verlangt Same Origin, einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit <code>no-store</code>, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.</li>
+<li>Jede Route verlangt Same Origin oder die Herkunft der Android-App (<code>https://localhost</code>), einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit <code>no-store</code>, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.</li>
 <li>Nach der Prüfung der Eingabe belegt die Route einen Platz im <a href="specs.html#specs--kontingent-und-tarif">Kontingent</a> des Kontos und meldet danach, ob ein Ergebnis entstand (<code>server/aiQuota.ts</code>). Ohne freien Platz antwortet sie mit 403, ohne den Anbieter zu fragen (<code>quota_exhausted</code>, <code>not_in_plan</code>); ist das Kontingent nicht prüfbar, mit 503. Die Anfragen eines Quiz oder Quellenauftrags tragen dieselbe <code>job.id</code>.</li>
 <li>Eingaben, Grenzen, Fristen und Antwortprüfung stehen in den <code>ai*Contract.ts</code>.</li>
 <li>Modell: <code>OPENROUTER_MODEL</code> (<code>server/aiRoute.ts</code>), für Varianten je Kartenart <code>CARD_VARIANT_MODELS</code>; Reasoning je Route; ZDR, <code>data_collection: &quot;deny&quot;</code>; ohne Katalog und Fallback (ADR-011).</li>
@@ -10361,6 +10367,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <tr>
 <td><code>appFeatureLoading.tsx</code>, <code>appFeaturePreload.ts</code></td>
 <td>gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht</td>
+</tr>
+<tr>
+<td><code>platform.ts</code>, <code>nativeApp.ts</code>, <code>nativeSessionStore.ts</code></td>
+<td>was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen); <code>nativeApp.ts</code> kennt als einziges Modul Capacitor und lädt nur im App-Build</td>
 </tr>
 <tr>
 <td><code>pwa.ts</code>, <code>apps/web/public/sw.js</code>, <code>sharedFile.ts</code></td>
@@ -10609,7 +10619,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>host.ts</code></td>
-<td>Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher); einzige Abfrage der Verbindung außerhalb von React</td>
+<td>Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher), Adresse der Website für KI-Routen und E-Mail-Links; einzige Abfrage der Verbindung außerhalb von React</td>
 </tr>
 <tr>
 <td><code>syncEngine.ts</code>, <code>syncMutationPlanner.ts</code></td>
@@ -10711,7 +10721,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-035--apkg-kompatibilitätsmatrix-als-abnahmevertrag" class="core-heading-2" tabindex="-1">ADR-035 — APKG-Kompatibilitätsmatrix als Abnahmevertrag <a class="docs-anchor" href="#decisions--adr-035--apkg-kompatibilitätsmatrix-als-abnahmevertrag" aria-label="Link zu ADR-035 — APKG-Kompatibilitätsmatrix als Abnahmevertrag">#</a></h2>
 <p>Einzelne Testpakete übersehen Wechselwirkungen von Format, Medien und Lernstand. Eine erzeugte Matrix mit maschinenlesbaren Erwartungen und ein lokaler Realwelt-Korpus ergänzen sich. Anki-Bibliotheken dienen ausschließlich der Fixture-Erzeugung. Bekannte Lücken stehen als offene Erwartungen in der Matrix. Ein Übersetzer ist erst mit grüner Matrixzeile fertig. Realwelt-Stapel bleiben lokal.</p>
 <h2 id="decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" class="core-heading-2" tabindex="-1">ADR-036 — Native App als lokale Vollreplik mit Capacitor <a class="docs-anchor" href="#decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" aria-label="Link zu ADR-036 — Native App als lokale Vollreplik mit Capacitor">#</a></h2>
-<p>Für vollständiges Offline-Lernen auf iOS und Android ist eine lokale Capacitor-App mit SQLite und allen Medien vorgesehen. Großimporte bleiben am Computer. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten. Die Umsetzung steht aus.</p>
+<p>Vollständiges Offline-Lernen auf Android und iOS leistet eine Capacitor-App mit derselben Oberfläche und demselben Umfang wie im schmalen Browser, Großimporte eingeschlossen. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten.</p>
+<p>Die Webseiten liegen in der App und starten ohne Netz; eine Hülle, die nur die Website öffnet, könnte das nicht. SQLite bleibt die Web-Fassung (ADR-034): Im WebView misst sie sich wie im Browser, eine native Anbindung wäre eine zweite Datenschicht. <code>@capacitor/core</code> und <code>@capacitor/android</code> sind die Hülle, <code>@capacitor/app</code> liefert die Zurück-Taste. Anmeldung und Dateien übernehmen kleine eigene Plugins: Die Sitzung liegt mit einem Schlüssel aus dem Android-Keystore verschlüsselt und wandert in keine Gerätesicherung; ein fremdes Plugin sähe das Sitzungstoken. Links aus E-Mails führen auf die Website, bis die Signatur für App-Links feststeht.</p>
 <h2 id="decisions--adr-038--anmeldung-und-sitzungsstart" class="core-heading-2" tabindex="-1">ADR-038 — Anmeldung und Sitzungsstart <a class="docs-anchor" href="#decisions--adr-038--anmeldung-und-sitzungsstart" aria-label="Link zu ADR-038 — Anmeldung und Sitzungsstart">#</a></h2>
 <p>Ein lokaler Passwortprüfer würde eine zweite Identität schaffen. Nur Supabase authentifiziert. Die gespeicherte Sitzung erlaubt einen schnellen Start mit paralleler Bestätigung. Bis dahin nur serverseitig autorisierte Abrufe, bei Ablehnung zurück zur Anmeldung. Magic Link bleibt bis zur Freigabe deaktiviert.</p>
 <h2 id="decisions--adr-039--core-modus-anaus-und-variantenkette" class="core-heading-2" tabindex="-1">ADR-039 — CoRe-Modus An/Aus und Variantenkette <a class="docs-anchor" href="#decisions--adr-039--core-modus-anaus-und-variantenkette" aria-label="Link zu ADR-039 — CoRe-Modus An/Aus und Variantenkette">#</a></h2>
@@ -11488,6 +11499,19 @@ können entfernte Chunknamen anfordern. Diagnose: Der betroffene
 <code>/assets/…js</code>-Pfad muss für vorhandene Module JavaScript liefern, für fehlende
 einen Fehlerstatus statt der HTML-Startseite. Der Service Worker speichert HTML
 nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht werden.</p>
+<h3 id="operations--android-app" class="core-heading-3" tabindex="-1">Android-App <a class="docs-anchor" href="#operations--android-app" aria-label="Link zu Android-App">#</a></h3>
+<p>Voraussetzungen: Android Studio 2026.1.4 oder neuer, JDK 21 (<code>JAVA_HOME</code>) und <code>ANDROID_HOME</code>.</p>
+<pre><code class="language-powershell">npm run app:sync
+cd apps/mobile/android
+./gradlew.bat assembleDebug
+</code></pre>
+<p><code>app:sync</code> baut die Seiten und kopiert sie in das Android-Projekt; das Ergebnis
+liegt unter <code>app/build/outputs/apk/debug/app-debug.apk</code>. <code>VITE_SUPABASE_URL</code> und
+<code>VITE_SUPABASE_PUBLISHABLE_KEY</code> bestimmen die Datenbank, <code>VITE_WEBSITE_ORIGIN</code>
+die Website für KI-Routen und E-Mail-Links (sonst Production). Nur der
+Debug-Build spricht HTTP. Für das lokale Supabase im Emulator den Port
+durchreichen: <code>adb reverse tcp:54321 tcp:54321</code> mit
+<code>VITE_SUPABASE_URL=http://127.0.0.1:54321</code>.</p>
 <h2 id="operations--2-umgebungen-und-secrets" class="core-heading-2" tabindex="-1">2. Umgebungen und Secrets <a class="docs-anchor" href="#operations--2-umgebungen-und-secrets" aria-label="Link zu 2. Umgebungen und Secrets">#</a></h2>
 <p>Kanonische Production-URL: <code>https://core-hosted.vercel.app</code>.</p>
 <p>Erlaubte Supabase-Redirects:</p>

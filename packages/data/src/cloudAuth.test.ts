@@ -126,7 +126,7 @@ test("cloud auth formats common Supabase auth errors in German", () => {
   assert.match(formatCloudAuthError({ status: 403, message: "Session expired" }), /Sitzung ist abgelaufen/);
   assert.equal(formatCloudAuthError({ status: 403, code: "user_not_found", message: "User from sub claim in JWT does not exist" }), "Dieses Konto gibt es nicht mehr.");
   assert.match(formatCloudAuthError({ name: "AuthRetryableFetchError", message: "Failed to fetch" }), /nicht erreichbar/);
-  assert.match(formatCloudAuthError({ name: "AuthRetryableFetchError", message: "{}" }), /nicht erreichbar/);
+  assert.match(formatCloudAuthError({ name: "AuthRetryableFetchError", status: 504, message: "{}" }), /nicht erreichbar/);
   assert.equal(formatCloudAuthError({ message: "Invalid login credentials" }), "E-Mail oder Passwort stimmt nicht.");
   assert.match(formatCloudAuthError({ message: "Email rate limit exceeded" }), /bereits eine Auth-E-Mail/);
   assert.match(formatCloudAuthError({ code: "over_email_send_rate_limit" }), /warte kurz/);
@@ -247,11 +247,12 @@ test("offline the workspace user comes from the session as the installed supabas
 
 test("a refresh that fails for lack of network keeps the stored user, a rejected one still throws", async () => {
   const storageKey = "sb-project-auth-token";
-  const client = (error: { name: string; message: string }) => ({
+  const client = (error: { name: string; status?: number; message: string }) => ({
     from() {},
     auth: { storageKey, storage: storedSession(storageKey, -3600), async getUser() { return { data: { user: null }, error }; }, async getSession() { return { data: { session: null }, error }; } },
   });
   assert.equal((await getPersistedCloudUser(client({ name: "AuthRetryableFetchError", message: "Failed to fetch" })))?.id, user.id);
+  assert.equal((await getPersistedCloudUser(client({ name: "AuthRetryableFetchError", status: 504, message: "{}" })))?.id, user.id);
   await assert.rejects(getPersistedCloudUser(client({ name: "AuthApiError", message: "Invalid Refresh Token: Refresh Token Not Found" })), { message: /Invalid Refresh Token/ });
 });
 

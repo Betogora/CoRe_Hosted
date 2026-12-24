@@ -5532,7 +5532,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-heatmap-week-count {
   --heatmap-count-size: 1.625rem;
-  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits)))/1 var(--core-font-sans);
+  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.03em;
 }
 
@@ -6679,7 +6679,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   align-items: baseline;
   margin: 0;
   white-space: nowrap;
-  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width)))/1 var(--core-font-sans);
+  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.04em;
 }
 
@@ -7407,7 +7407,7 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
 .dashboard-widget[data-custom-color] .core-play-button-soft { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
-.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 @container (max-width: 17rem) {
   .dashboard-learning-scale > div { grid-template-columns: auto; }
   .dashboard-learning-scale dt { grid-row: 3; grid-column: 1; padding-right: 0; }
@@ -7499,7 +7499,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-level { position: absolute; inset: 0 0 auto; background: color-mix(in srgb, #000 22%, transparent); pointer-events: none; transition: height 250ms linear; }
 .core-study-timer-level::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: color-mix(in srgb, var(--core-study-timer-on) 62%, transparent); }
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
-.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits) / var(--core-text-zoom, 1)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
 .core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
 .core-study-timer-field > span { visibility: hidden; }
@@ -7570,7 +7570,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
-  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 }
 
 .core-shell-lead {
@@ -10165,9 +10165,9 @@ gelöscht. Nummern bleiben stabil.</p>
 </ul>
 <h4 id="todo--etappe-4-mobil-und-apps" class="core-control-label" tabindex="-1">Etappe 4: Mobil und Apps <a class="docs-anchor" href="#todo--etappe-4-mobil-und-apps" aria-label="Link zu Etappe 4: Mobil und Apps">#</a></h4>
 <ul>
-<li><input disabled="" type="checkbox"> <strong>R9 – Android- und iOS-Hülle:</strong> Dieselbe Oberfläche in Capacitor mit SQLite, sicher gespeicherter Anmeldung, Zurück-Geste (schließt im Emulator die App) und Dateiübergabe. Ohne die Berechtigung <code>ACCESS_NETWORK_STATE</code> hält sich die Android-App auch ohne Netz für online. ADR-036 anpassen: Großimporte laufen auch auf dem Telefon. Große Schrift aus den Systemeinstellungen prüfen: Ab doppelter Größe verdecken sich in der Stapelliste Name und Knopf. Nachweis: Kernabläufe auf zwei Android-Geräten und im iPhone-Simulator.</li>
+<li><input disabled="" type="checkbox"> <strong>R9 – Android- und iOS-Hülle:</strong> Die Android-App läuft im Emulator (<a href="reference.html#operations--android-app">Betrieb</a>). Offen: Kernabläufe auf zwei echten Android-Geräten, einmal mit doppelter Schriftgröße; die iPhone-Hülle mit denselben Aufgaben (<code>platform.ts</code>) und ihr Nachweis im Simulator, dafür ist ein Mac nötig. Ergebnis der Vergleichsseite übernehmen (App-Symbol, Knöpfe für PDF und Vorschau, Hinweis auf weitere Reiter).</li>
 <li><input disabled="" type="checkbox"> <strong>R10 – Mobil vollständig:</strong> Import bis 800 MB auf dem Gerät. Reicht TypeScript dafür an Speicher oder Zeit nicht, einen nativen Import in Rust erwägen, vor dem serverseitigen Import unter „Später“. Ein neues Gerät lädt alle Texte, im WLAN die Medien der nächsten Lerntage und ganze Stapel samt Medien auf Knopfdruck. Vom Gerät geplante Lernerinnerungen, kein Server-Push; die Nichtziele im <a href="specs.html#specs--umfang">Produktumfang</a> entsprechend fassen. Nachweis: Ankizin-Import auf einem Android-Mittelklassegerät ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst; auf demselben Gerät der Start mit SQLite, wiederkehrend und neu (vertagter Rest aus R4).</li>
-<li><input disabled="" type="checkbox"> <strong>R11 – Stores:</strong> Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.</li>
+<li><input disabled="" type="checkbox"> <strong>R11 – Stores:</strong> Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Vor dem ersten Hochladen die App-Kennung <code>de.contentrepetition.core</code> bestätigen, danach ist sie unveränderlich. Links aus Mails öffnen heute die Website; mit der Signatur öffnen sie die App (App Links). Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.</li>
 </ul>
 <p>Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.</p>
 <h3 id="todo--laufender-ki-hillclimb" class="core-heading-3" tabindex="-1">Laufender KI-Hillclimb <a class="docs-anchor" href="#todo--laufender-ki-hillclimb" aria-label="Link zu Laufender KI-Hillclimb">#</a></h3>

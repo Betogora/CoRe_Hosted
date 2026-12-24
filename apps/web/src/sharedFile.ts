@@ -2,6 +2,9 @@
 const SHARED_FILE_CACHE = "core-shared-file";
 const SHARED_FILE_URL = "/__core-shared-file";
 
+/** The other app named a file it does not let CoRe read; the message is shown. */
+export class UnreadableSharedFileError extends Error {}
+
 /** The creation path a shared or dropped file opens; null for a file no path takes. */
 export function sharedFileTarget(fileName: string): "import" | "ai-source" | null {
   if (/\.(apkg|colpkg)$/i.test(fileName)) return "import";
