@@ -190,7 +190,7 @@ function markupOnly(html: string) {
 function sanitize(filter: { process(html: string): string }, html: string) {
   if (!/[<>]/.test(html)) return html;
   return filter.process(markupOnly(html))
-    .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
+    .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => /^img$/i.test(tag) && !/\s(?:src|alt)="[^"]/i.test(attributes) ? "" : `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
     .replace(/<a\b(?![^>]*\brel=)/gi, '<a rel="noopener noreferrer"');
 }
 

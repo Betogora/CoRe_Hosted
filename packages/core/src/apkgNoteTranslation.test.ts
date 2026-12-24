@@ -353,3 +353,20 @@ test("Zeitstempel außerhalb jedes Kalenders brechen den Import nicht ab", async
   assert.equal(graph.notes[0].createdAt, IMPORTED_AT);
   assert.equal(graph.cards[0].study.dueAt, "2026-10-10T12:00:00.000Z");
 });
+
+test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz daraus auf, fragt nur das erste oder der Lückentext", async () => {
+  const partly = model("11", ["Wort", "Bedeutung"], [['{{Wort}}<div class="daten" hidden>{{Bedeutung}}</div>', "{{FrontSide}}<script>show()</script>"]]);
+  const scripted = model("12", ["Frage", "Antwort", "Notiz"], [['<div id="ziel"></div><div style="display: none">{{Antwort}}{{Frage}}</div><script>build()</script>', "{{FrontSide}}{{Notiz}}"]]);
+  const overlapping = model("13", ["Titel", "Text"], [['<div hidden>{{Titel}}{{cloze:Text}}</div><script>build()</script>', "{{cloze:Text}}"]], { kind: 1 });
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: partly, 12: scripted, 13: overlapping },
+    notes: [note("100", "11", ["Hund", "dog"]), note("101", "12", ["F", "A", "N"]), note("102", "13", ["T", "{{c1::Paris}}"])],
+    cards: [card("200", "100"), card("201", "101"), card("202", "102")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.report.notetypes.map((report) => report.fieldRoles), [
+    { Wort: "prompt", Bedeutung: "extra" }, { Frage: "prompt", Antwort: "extra", Notiz: "answer" }, { Titel: "extra", Text: "prompt" },
+  ]);
+  const asked = graph.notes.map(({ content }) => content.interaction.kind === "reveal" ? content.interaction.prompts[0].questionFieldIds : null);
+  assert.deepEqual(asked, [["f0"], ["f0"], null]);
+});

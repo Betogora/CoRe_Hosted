@@ -25,7 +25,7 @@ import {
 import { makeId, stableContentHash, stableId } from "./ids.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
-import { compileSafeTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
+import { compileSafeTemplate, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
 import { sha1DigestHex } from "./sha1.ts";
 
@@ -152,7 +152,7 @@ const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 3 };
 const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 3 };
 const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 1 };
 const ANKING = { id: "anking", version: 4 };
-const GENERIC = { id: "generic", version: 6 };
+const GENERIC = { id: "generic", version: 7 };
 const FIELD_LIST = { id: "field-list", version: 3 };
 const DAY_MS = 86_400_000;
 
@@ -348,6 +348,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   const prompts: RevealPrompt[] = [];
   const speech = new Map<number, string>();
   const rubyModes = new Map<number, "furigana" | "kana" | "kanji">();
+  const concealed = new Set<string>();
   model.fields.forEach((name, ordinal) => {
     if (METADATA_FIELD.test(name.trim())) assign(ordinal, "note");
     else if (SOURCE_FIELD.test(name.trim())) assign(ordinal, "source");
@@ -368,9 +369,18 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     }
     for (const ref of front.refs) if (ref.behindButton) assign(ref.ordinal, "hint");
     const asksWith = (ordinal: number) => roles[model.fields[ordinal]] === undefined || roles[model.fields[ordinal]] === "prompt" || roles[model.fields[ordinal]] === "answer";
-    const displayed = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
+    const visible = new Set(analyzeTemplate(visibleTemplate(template.front, model.css), model).refs.map((ref) => ref.ordinal));
+    const candidates = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
+    const displayed = candidates.filter((ref) => visible.has(ref.ordinal));
+    // Fields only a script or a control reveals may hold the answer. When a script builds the whole front from them, the
+    // cloze text asks, otherwise the first one.
+    const hidden = candidates.filter((ref) => !visible.has(ref.ordinal));
+    for (const ref of hidden) concealed.add(model.fields[ref.ordinal]);
+    const clozeText = hidden.filter((ref) => ref.filters.includes("cloze"));
+    const scripted = clozeText.length ? clozeText : hidden.sort((left, right) => left.ordinal - right.ordinal).slice(0, 1);
     // As in Anki, any filled field on the front makes a card: a front of only `tts:`, `hint:` or extra fields asks with them.
-    const question = [...new Set((displayed.length ? displayed : front.refs.filter((ref) => !ref.href && !isTypeIn(ref))).map((ref) => ref.ordinal))];
+    const asking = [displayed, scripted, front.refs.filter((ref) => !ref.href && !isTypeIn(ref))].find((refs) => refs.length) ?? [];
+    const question = [...new Set(asking.map((ref) => ref.ordinal))];
     if (!displayed.length) for (const ordinal of question) roles[model.fields[ordinal]] = "prompt";
     const typeIn = front.refs.find(isTypeIn)?.ordinal ?? null;
     const answerRefs = back.refs.filter((ref) => !isHint(ref) && ttsLanguage(ref) === null && !ref.href
@@ -401,7 +411,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     });
     if (typeIn !== null) assign(typeIn, "answer");
   }
-  for (const name of model.fields) roles[name] ??= "note";
+  for (const name of model.fields) roles[name] ??= concealed.has(name) ? "extra" : "note";
   const transform = (ordinal: number, html: string) => {
     const ruby = rubyModes.get(ordinal);
     return ruby ? furigana(html, ruby) : html;

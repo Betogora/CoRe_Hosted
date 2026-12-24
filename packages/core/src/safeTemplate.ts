@@ -49,11 +49,11 @@ function hiddenNames(css: string): Set<string> {
   const names = new Set<string>();
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/gi, "");
   for (const [, selectors, body] of rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const display = /(?:^|;)\s*display\s*:\s*([\w-]+)/i.exec(body)?.[1].toLowerCase();
-    if (!display) continue;
+    const value = /(?:^|;)\s*(?:display|visibility)\s*:\s*([\w-]+)/i.exec(body)?.[1].toLowerCase();
+    if (!value) continue;
     for (const selector of selectors.split(",")) {
       const name = HIDING_SELECTOR.exec(selector.trim())?.[1];
-      if (name) names[display === "none" ? "add" : "delete"](name);
+      if (name) names[value === "none" || value === "hidden" ? "add" : "delete"](name);
     }
   }
   return names;
@@ -92,7 +92,7 @@ export function visibleTemplate(source: string, css: string): string {
     }
     const attribute = (key: string) => new RegExp(`\\s${key}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(attributes)?.slice(1).find((value) => value !== undefined) ?? "";
     const hides = /\shidden(?=[\s=/]|$)/i.test(attributes.replace(/"[^"]*"|'[^']*'/g, ""))
-      || /display\s*:\s*none/i.test(attribute("style"))
+      || /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(attribute("style"))
       || attribute("class").split(/\s+/).some((value) => hidden.has(`.${value}`))
       || hidden.has(`#${attribute("id")}`)
       || (tag === "a" && (/\sonclick\s*=/i.test(attributes) || /^\s*(?:#|javascript:)/i.test(attribute("href"))));

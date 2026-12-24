@@ -85,7 +85,7 @@ test("note HTML allows only absolute web links and local or embedded media", () 
   );
   assert.equal(
     sanitizeNoteHtml('<img src="bild 1.png" onerror="x()"><img src="https://tracker.example/p.png"><img src="blob:https://core.local/x"><img src="data:image/png;base64,AAAA">'),
-    '<img src="bild 1.png" /><img /><img /><img src="data:image/png;base64,AAAA" />',
+    '<img src="bild 1.png" /><img src="data:image/png;base64,AAAA" />',
   );
   assert.equal(sanitizeNoteHtml('<video src="v.mp4" controls autoplay></video>'), '<video src="v.mp4" controls></video>');
   assert.equal(
@@ -99,7 +99,7 @@ test("note HTML filters attributes without touching text and decodes entities be
   assert.equal(sanitizeNoteHtml('<p src="x.png" href="https://example.com">P</p>'), "<p>P</p>");
   assert.equal(
     sanitizeNoteHtml('<a href="&#106;avascript:alert(1)">J</a><img src="&#106;avascript:alert(1)">'),
-    '<a rel="noopener noreferrer">J</a><img />',
+    '<a rel="noopener noreferrer">J</a>',
   );
 });
 
