@@ -199,6 +199,17 @@ test("Lücken in Formeln erhalten Sonderzeichen im Hinweis und escaped geschweif
   assert.match(question.accessibleText, /a_b.*10%/);
 });
 
+test("Formeln, die Anki setzt, gelingen auch mit Lücken über Spalten, align in der Zeile und Matrizen aus Plain TeX", async () => {
+  const value = content({ kind: "cloze" }, [field("Text", "prompt", [
+    String.raw`\[\begin{align} a = {{c1:: & b\\ + & c }} \end{align}\]`, String.raw`\(\begin{align} x &= y \end{align}\)`, String.raw`\(\pmatrix{1&0\\0&1}\)`, String.raw`\(2 \times 3 \ \)`,
+  ].join(" "))]);
+  for (const side of ["question", "answer"] as const) {
+    const result = await render(value, side, "cloze:1");
+    assert.deepEqual(result.diagnostics, []);
+    assert.equal((result.srcdoc.match(/class="katex"/g) ?? []).length, 4);
+  }
+});
+
 test("Vorlesen gibt weder aktive Lückenantworten noch interne Notizfelder preis", async () => {
   const value = content({ kind: "cloze" }, [field("Text", "prompt", "{{c1::Insulin}} senkt den Blutzucker."), field("Intern", "note", "Privater Text")]);
   value.speech = [{ fieldId: "Text", language: "de-DE" }, { fieldId: "Intern", language: "de-DE" }];

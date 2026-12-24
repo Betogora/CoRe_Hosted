@@ -87,7 +87,7 @@ function renderClozes(value: string, ordinal: number, side: "question" | "answer
     const active = token.ordinals.includes(ordinal);
     const inner = active && side === "question" ? `[${notePlainText(token.hint) || "…"}]` : renderClozes(token.text, ordinal, side, math, accent, anki);
     const shown = active && side === "question" ? escapeHtml(inner) : inner;
-    output += !active ? inner : math
+    output += !active || (math && !accent) ? inner : math
       ? `\\colorbox{${accent}}{${side === "question" ? `\\text{${inner.replace(/[\\{}$%&#_^~]/g, (character) => `\\char"${character.charCodeAt(0).toString(16)}{}`)}}` : `$${inner}$`}}`
       : anki ? `<span class="cloze">${shown}</span>` : `<mark class="core-active-cloze">${shown}</mark>`;
     cursor = token.end;
@@ -158,6 +158,9 @@ function cleanHtml(field: NoteField): string {
   return entry.clean;
 }
 
+// What Anki's MathJax sets and KaTeX refuses: these environments in a line of text and the matrices of plain TeX.
+const DISPLAY_ENVIRONMENT = /\\begin\{(?:align|alignat|gather|equation)\*?\}/;
+const PLAIN_TEX_MACROS = Object.fromEntries(["matrix", "pmatrix", "cases"].map((name) => [`\\${name}`, `\\begin{${name}}#1\\end{${name}}`]));
 const LATEX_MATH = /(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|(?<!\\)\\\[([\s\S]+?)\\\]|(?<!\\)\$([\s\S]+?)(?<!\\)\$|\\\(([\s\S]+?)\\\)|(\\begin\{((?:align|equation|gather)\*?)\}[\s\S]+?\\end\{\6\})/g;
 const LATEX_STYLES: Record<string, string> = { textbf: "b", textit: "i", emph: "i", textsl: "i", underline: "u", textrm: "span", text: "span", mbox: "span" };
 
@@ -200,16 +203,20 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
     let sanitized = layout ? sanitizeLayoutHtml(raw) : adjustedColors(clean ? raw : sanitizeNoteHtml(raw), theme.colors);
     if (clozes) sanitized = renderClozes(sanitized, ordinal, side, false, theme.colors["success-surface"]);
     const formula = (source: string, displayMode: boolean) => {
-      const tex = clozes ? renderClozes(source, ordinal, side, true, theme.colors["success-surface"]) : source;
-      try {
-        let blocked = false;
-        const rendered = katex!.renderToString(tex, { displayMode, throwOnError: true, trust: () => { blocked = true; return false; }, strict: "ignore", maxExpand: 1000, maxSize: 20 });
-        if (blocked) throw new Error("Nicht erlaubter Formelbefehl.");
-        return rendered;
-      } catch {
-        diagnostics.push({ code: "math-error", level: "warning", message: "Diese Formel konnte nicht dargestellt werden.", detail: tex });
-        return `<span class="core-math-error" role="note"><code>${escapeHtml(tex)}</code><span>Formel nicht darstellbar</span></span>`;
+      const marked = (accent: string) => renderClozes(source, ordinal, side, true, accent);
+      // A deletion across cells or lines cannot be marked.
+      const candidates = !clozes ? [source] : [marked(theme.colors["success-surface"]), ...(side === "answer" ? [marked("")] : [])];
+      for (const candidate of candidates) {
+        // Trimming took the space of a final `\ `.
+        const tex = candidate.replace(/(?<!\\)((?:\\\\)*\\)$/, "$1 ");
+        try {
+          let blocked = false;
+          const rendered = katex!.renderToString(tex, { displayMode: displayMode || DISPLAY_ENVIRONMENT.test(tex), macros: { ...PLAIN_TEX_MACROS }, throwOnError: true, trust: () => { blocked = true; return false; }, strict: "ignore", maxExpand: 1000, maxSize: 20 });
+          if (!blocked) return rendered;
+        } catch { /* The next candidate or the source is shown. */ }
       }
+      diagnostics.push({ code: "math-error", level: "warning", message: "Diese Formel konnte nicht dargestellt werden.", detail: candidates[0] });
+      return `<span class="core-math-error" role="note"><code>${escapeHtml(candidates[0])}</code><span>Formel nicht darstellbar</span></span>`;
     };
     let output = "";
     let cursor = 0;
