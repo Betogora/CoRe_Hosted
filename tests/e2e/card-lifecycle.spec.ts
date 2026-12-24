@@ -354,8 +354,8 @@ test("[Vertrag: modale Kartenvorschau] @beta-core Erstellung und Editor zeigen d
   const editorDialog = page.getByTestId("card-detail-dialog");
   const wideBox = await editorDialog.boundingBox();
   expect(wideBox).not.toBeNull();
-  expect(wideBox!.width).toBeLessThanOrEqual(961);
-  expect(wideBox!.x).toBeGreaterThan(100);
+  expect(Math.abs(wideBox!.width - 1200)).toBeLessThanOrEqual(1);
+  expect(Math.abs(wideBox!.x - 40)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("textbox", { name: "Feld Vorderseite", exact: true })).toContainText("Ungespeicherte Editorfrage");
   await page.getByRole("textbox", { name: "Feld Vorderseite", exact: true }).press("Control+Enter");
@@ -456,7 +456,7 @@ test("[Vertrag: typgerechter Reverse-Lebenszyklus] @beta-core Reverse erzeugt zw
   expect(reverse!.variants).toHaveLength(0);
 
   await openCreatedCardEditor(page, deck);
-  await expect(page.getByTestId("card-sibling-position")).toContainText("2 Karten aus diesem Inhalt");
+  await expect(page.getByTestId("card-live-preview").getByRole("combobox", { name: "Karte in der Vorschau" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Feld Vorderseite", exact: true })).toContainText("Reverse vorne alt");
   await page.getByRole("textbox", { name: "Feld Vorderseite", exact: true }).fill("Reverse vorne neu");
   await page.getByRole("textbox", { name: "Feld Rückseite", exact: true }).fill("Reverse hinten neu");

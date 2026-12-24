@@ -35,13 +35,6 @@ export function cardStateLabel(card: Card, note: Note, options: CardLabelOptions
   return `${card.study.reps === 1 ? "1 Wiederholung" : `${card.study.reps} Wiederholungen`}, fällig ${nextStudyLabel}`;
 }
 
-export function cardHeaderLabel(note: Note, card: Card, count: number) {
-  if (count < 2) return noteKindLabel(note);
-  const label = notePromptLabel(note.content, card.promptKey);
-  const position = /^(cloze|io):\d+$/.test(card.promptKey) ? `${label} von ${count}` : `${label}, ${count} Karten aus diesem Inhalt`;
-  return `${noteKindLabel(note)}: ${position}`;
-}
-
 export function cardEditorTitle(note: Note) {
   const front = note.content.fields.find((field) => field.role === "prompt") ?? note.content.fields[0];
   return stripHtml(front?.html ?? "").replace(/\{\{c\d+::(.*?)(::.*?)?\}\}/g, "$1").replace(/\s+/g, " ").trim() || "Karte ohne Fragetext";
@@ -69,30 +62,23 @@ export function draftChangeSummary(graph: NoteGraph, plan: NoteContentPlan) {
   return parts.length ? `Beim Speichern: ${parts.join(", ")}.` : null;
 }
 
-export const VARIANT_STATE_TONE = {
-  active: "bg-core-success-soft",
-  off: "bg-core-subtle",
-  reported: "bg-core-danger-soft",
-  outdated: "bg-core-warning-soft",
-  edited: "bg-core-info-soft",
-  next: "bg-core-accent-soft",
-} as const;
-
 export interface VariantStateMark {
   label: string;
-  tone: keyof typeof VARIANT_STATE_TONE;
+  tone: "neutral" | "info" | "warning" | "success";
 }
+
+export const NEXT_VARIANT_MARK: VariantStateMark = { label: "als Nächstes", tone: "info" };
 
 export function variantStateMarks(variant: CardVariant, edited: boolean, next = false): { marks: VariantStateMark[]; reactivatable: boolean } {
   const state: VariantStateMark & { reactivatable: boolean } = variant.meta.outdated === true
-    ? { label: "veraltet", tone: "outdated", reactivatable: false }
+    ? { label: "veraltet", tone: "warning", reactivatable: false }
     : variant.qualityStatus === "flagged"
-      ? { label: variant.feedback.at(-1)?.type === "unklar_formuliert" ? "gemeldet: unklar formuliert" : "gemeldet: inhaltlich falsch", tone: "reported", reactivatable: true }
+      ? { label: variant.feedback.at(-1)?.type === "unklar_formuliert" ? "gemeldet: unklar formuliert" : "gemeldet: inhaltlich falsch", tone: "warning", reactivatable: true }
       : variant.isActive && variant.qualityStatus === "active"
-        ? { label: "aktiv", tone: "active", reactivatable: false }
-        : { label: "ausgeschlossen", tone: "off", reactivatable: true };
+        ? { label: "aktiv", tone: "success", reactivatable: false }
+        : { label: "ausgeschlossen", tone: "neutral", reactivatable: true };
   return {
-    marks: [{ label: state.label, tone: state.tone }, ...(next ? [{ label: "als Nächstes", tone: "next" as const }] : []), ...(edited ? [{ label: "bearbeitet", tone: "edited" as const }] : [])],
+    marks: [{ label: state.label, tone: state.tone }, ...(next ? [NEXT_VARIANT_MARK] : []), ...(edited ? [{ label: "bearbeitet", tone: "neutral" as const }] : [])],
     reactivatable: state.reactivatable,
   };
 }

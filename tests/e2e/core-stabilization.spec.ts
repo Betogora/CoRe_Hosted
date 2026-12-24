@@ -187,16 +187,16 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     const page = await freshPage();
     await openNavigationMenuItem(page, "Statistik");
 
-    await expect(page.getByTestId("study-heatmap-header").getByRole("heading", { name: /Tage? Streak/ })).toBeVisible();
+    await expect(page.getByTestId("study-heatmap-header").getByRole("heading", { name: /Tage? in Folge/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Lernkalender" })).toHaveCount(0);
     await expect(page.locator('section[aria-labelledby="statistics-overview-title"] dt')).toHaveCount(7);
     const areas = page.getByRole("tablist", { name: "Bereiche der Statistik" });
-    for (const [area, chart] of [["Planung & Kartenbestand", "Zeitplanung"], ["FSRS-Gedächtnismodell", "FSRS-Schwierigkeit"], ["Antwortverhalten", "Wahre Erinnerungsquote"], ["Stapelvergleich", "Stapelvergleich"]] as const) {
+    for (const [area, chart] of [["Karten & Planung", "Zeitplanung"], ["Gedächtnis", "FSRS-Schwierigkeit"], ["Antworten", "Wahre Erinnerungsquote"], ["Stapel", "Stapel"]] as const) {
       await areas.getByRole("tab", { name: area, exact: true }).click();
       await expect(page.getByRole("tabpanel").getByRole("heading", { name: chart, exact: true })).toBeVisible();
     }
     await expect(page.getByRole("button", { name: /^Stapelinhalte öffnen:/ }).first()).toBeVisible();
-    await areas.getByRole("tab", { name: "Lernaktivität", exact: true }).click();
+    await areas.getByRole("tab", { name: "Aktivität", exact: true }).click();
     for (const removedText of [
       "Alle historischen Diagramme",
       "pro aktivem Tag",

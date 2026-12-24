@@ -7,8 +7,6 @@ import { useModalDialog } from "./useModalDialog.ts";
 export interface DialogFrameProps {
   open: boolean;
   title: ReactNode;
-  /** Not part of the dialog's accessible name. */
-  subtitle?: ReactNode;
   leading?: ReactNode;
   actions?: ReactNode;
   onClose: () => void;
@@ -28,7 +26,7 @@ export interface DialogFrameProps {
   children: ReactNode;
 }
 
-export function DialogFrame({ open, title, subtitle, leading, actions, onClose, size = "m", tabs, footer, closeLabel = "Schließen", returnFocusRef, startFocusRef, historyEntry, testId, className, onKeyDown, children }: DialogFrameProps) {
+export function DialogFrame({ open, title, leading, actions, onClose, size = "m", tabs, footer, closeLabel = "Schließen", returnFocusRef, startFocusRef, historyEntry, testId, className, onKeyDown, children }: DialogFrameProps) {
   const titleId = React.useId();
   const { dialogRef, initialFocusRef } = useModalDialog({ open, onClose, returnFocusRef, startFocusRef, stopEscapePropagation: true, historyEntry });
   if (!open) return null;
@@ -44,12 +42,7 @@ export function DialogFrame({ open, title, subtitle, leading, actions, onClose, 
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} data-size={size} data-testid={testId} className={className ? `core-dialog-frame ${className}` : "core-dialog-frame"} onKeyDown={onKeyDown}>
         <header className="core-dialog-frame-header" data-tabs={tabs ? "true" : undefined}>
           {leading}
-          {subtitle ? (
-            <div className="core-dialog-frame-heading">
-              <h2 id={titleId} className="core-dialog-frame-title">{title}</h2>
-              <div className="core-dialog-frame-subtitle">{subtitle}</div>
-            </div>
-          ) : <h2 id={titleId} className="core-dialog-frame-title">{title}</h2>}
+          <h2 id={titleId} className="core-dialog-frame-title">{title}</h2>
           {actions}
           <FeedbackButton />
           <CloseButton ref={initialFocusRef} label={closeLabel} onClick={onClose} />

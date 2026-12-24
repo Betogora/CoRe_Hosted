@@ -2,6 +2,41 @@ import { expect, test } from "@playwright/test";
 import { matrixThemes, matrixViewports, VISUAL_MATRIX_VIEWPORTS, visualOutput } from "./support/visualMatrix.ts";
 import { switchColorScheme } from "./support/navigationMenu.ts";
 
+test("Im Stapelvergleich bleiben lange Namen begrenzt und Unterstapel klappbar", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/docs/ui-elements.html?preview=statistics");
+  const product = page.locator(".catalog-product-preview");
+  await product.getByRole("tab", { name: "Stapel", exact: true }).click();
+  const table = product.getByRole("table", { name: "Stapel" });
+  const child = table.getByRole("button", { name: "Stapelinhalte öffnen: Anatomie" });
+  await expect(child).toBeVisible();
+  await table.getByRole("button", { name: "Unterstapel von Medizin ausblenden" }).click();
+  await expect(child).toHaveCount(0);
+  await table.getByRole("button", { name: "Unterstapel von Medizin anzeigen" }).click();
+  await expect(child).toBeVisible();
+  await child.locator("span").last().evaluate((label) => {
+    label.textContent = "Anatomie und Physiologie des Herz-Kreislauf-Systems mit klinischen Fallbeispielen und Notfallmedizin";
+  });
+  const frame = table.locator("..");
+  expect(await frame.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("Eine lange Frage lässt den Kopf des Karteneditors einzeilig", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 900 });
+  await page.goto("/docs/ui-elements.html?preview=deck-content");
+  const product = page.locator(".catalog-product-preview");
+  await product.getByRole("tab", { name: /^Karten/ }).click();
+  await product.locator('[data-testid^="deck-card-"]').first().click();
+  const editor = page.getByTestId("card-detail-dialog");
+  await editor.locator("[data-card-editor-heading]").evaluate((heading) => {
+    heading.textContent = "Welche Aufgabe haben die Mitochondrien in der Zelle und wie hängt sie mit der Bildung von ATP zusammen?";
+  });
+  const paging = (await editor.getByTestId("card-hit-navigation").boundingBox())!;
+  const close = (await editor.getByRole("button", { name: "Detailansicht schließen", exact: true }).boundingBox())!;
+  expect(Math.abs(close.y + close.height / 2 - (paging.y + paging.height / 2))).toBeLessThanOrEqual(2);
+  expect(close.x).toBeGreaterThan(paging.x + paging.width);
+});
+
 test("Unterstapel zeigen den Zweig wie die Lernen-Liste und öffnen jeden Stapel direkt", async ({ page }) => {
   await page.goto("/docs/ui-elements.html?preview=screens");
   await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Produktansichten");

@@ -23,3 +23,14 @@ export function buildSortedDeckChildren(decks: readonly Deck[]): Map<string | nu
   for (const siblings of childrenByParent.values()) siblings.sort(compareDeckNames);
   return childrenByParent;
 }
+
+/** Sorts siblings on every level and keeps each subtree under its parent; `orderSiblings` receives the branches of one level, heads first. */
+export function sortDeckBranches<Row extends { depth: number }>(rows: Row[], orderSiblings: (branches: Row[][]) => Row[][]): Row[] {
+  if (!rows.length) return rows;
+  const branches: Row[][] = [];
+  for (const row of rows) {
+    if (row.depth === rows[0].depth) branches.push([row]);
+    else branches[branches.length - 1].push(row);
+  }
+  return orderSiblings(branches).flatMap(([head, ...descendants]) => [head, ...sortDeckBranches(descendants, orderSiblings)]);
+}

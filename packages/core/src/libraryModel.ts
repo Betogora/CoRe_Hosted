@@ -5,7 +5,7 @@ import {
   createStudyHeatmapModelFromCounts,
   getStudyHeatmapDayKey,
 } from "./studyHeatmapModel.ts";
-import { buildSortedDeckChildren } from "./deckOrdering.ts";
+import { buildSortedDeckChildren, sortDeckBranches } from "./deckOrdering.ts";
 import type { Deck } from "./coreTypes.ts";
 import type { CardCatalogEntry } from "./workspaceReplica.ts";
 import { getLearningDayRange } from "./learningDay.ts";
@@ -133,19 +133,10 @@ export const DEFAULT_DECK_TREE_SORT: DeckTreeSort = { field: "name", direction: 
 export function sortDeckTreeRows<Row extends { depth: number; summary: Record<Exclude<DeckTreeSortField, "name">, number> }>(rows: Row[], sort: DeckTreeSort): Row[] {
   if (!rows.length || (sort.field === "name" && sort.direction === "asc")) return rows;
   const sign = sort.direction === "asc" ? 1 : -1;
-  const sortLevel = (level: Row[]): Row[] => {
-    const branches: Row[][] = [];
-    for (const row of level) {
-      if (row.depth === level[0].depth) branches.push([row]);
-      else branches[branches.length - 1].push(row);
-    }
-    const { field } = sort;
-    const ordered = field === "name"
-      ? branches.reverse()
-      : branches.sort(([left], [right]) => (left.summary[field] - right.summary[field]) * sign);
-    return ordered.flatMap(([head, ...descendants]) => [head, ...(descendants.length ? sortLevel(descendants) : [])]);
-  };
-  return sortLevel(rows);
+  const { field } = sort;
+  return sortDeckBranches(rows, (branches) => field === "name"
+    ? branches.reverse()
+    : branches.sort(([left], [right]) => (left.summary[field] - right.summary[field]) * sign));
 }
 
 export function createCardSearchContext(

@@ -1,6 +1,8 @@
 import type { Card, Deck, MaturityBand, ReviewEvent, ReviewRating, ReviewState } from "./coreTypes.ts";
 import { reviewStateFromCardStudy } from "./coreModel.ts";
 import { dayKeyFromIndex, dayKeyIndex, learningDayIndexFromLocalTime, normalizeDayStartHour, shiftDayKey } from "./learningDay.ts";
+import { sortDeckBranches } from "./deckOrdering.ts";
+import { orderDeckTree } from "./libraryModel.ts";
 import { objectRecord } from "./objectRecord.ts";
 import { calculateRetrievability } from "./scheduler.ts";
 import { createStudyHeatmapModelFromCounts, getStudyHeatmapDayKey, type StudyHeatmapModel } from "./studyHeatmapModel.ts";
@@ -107,17 +109,37 @@ export interface StatisticsProjection {
   hourly: Array<{ hour: number; label: string; reviews: number; successPercent: number }>;
   ratings: StatisticsRatingPoint[];
   retention: StatisticsRetentionRow[];
-  deckRows: Array<{
-    id: string;
-    name: string;
-    path: string;
-    reviewCount: number;
-    successPercent: number;
-    againPercent: number;
-    trueRetentionPercent: number;
-    averageIntervalDays: number;
-    nextDueAt: string | null;
-  }>;
+  /** In tree order; the figures of a row cover the deck with all its subdecks. */
+  deckRows: StatisticsDeckRow[];
+}
+
+type DeckCounters = AccountStatisticsSnapshot["deckReviews"][string];
+
+interface StatisticsDeckIdentity {
+  id: string;
+  /** `null` for a deck whose parent lies outside the selection. */
+  parentDeckId: string | null;
+  depth: number;
+  name: string;
+  path: string;
+}
+
+/** Figures without a sample are `null`, so a measured zero stays distinguishable. */
+export interface StatisticsDeckRow extends StatisticsDeckIdentity {
+  hasChildren: boolean;
+  /** Counters of the deck alone, from which the account values rebuild the sums. */
+  own: DeckCounters;
+  reviewCount: number;
+  successPercent: number | null;
+  againPercent: number | null;
+  trueRetentionPercent: number | null;
+  averageIntervalDays: number | null;
+  nextDueAt: string | null;
+}
+
+export interface StatisticsDeckSort {
+  field: "name" | "reviewCount" | "successPercent" | "againPercent" | "trueRetentionPercent" | "averageIntervalDays" | "nextDueAt";
+  direction: "asc" | "desc";
 }
 
 export interface StatisticsDataset {
@@ -334,6 +356,54 @@ function retentionRow(key: StatisticsRetentionRow["key"], label: string, aggrega
   return { key, label, young, mature, total: retentionCell(young.remembered + mature.remembered, young.total + mature.total) };
 }
 
+function emptyDeckCounters(): DeckCounters {
+  return { reviews: 0, successful: 0, again: 0, remembered: 0, retentionTotal: 0, intervalTotal: 0, intervalCount: 0, nextDueAt: null };
+}
+
+function earlierDue(left: string | null, right: string | null) {
+  if (left == null || right == null) return left ?? right;
+  return Date.parse(right) < Date.parse(left) ? right : left;
+}
+
+/** Expects tree order: every deck counts once into itself and into each deck above it. */
+function buildDeckRows(entries: Array<StatisticsDeckIdentity & { own: DeckCounters }>): StatisticsDeckRow[] {
+  const totals = new Map(entries.map((entry) => [entry.id, { ...entry.own }]));
+  const parents = new Set<string>();
+  for (const { id, parentDeckId } of [...entries].reverse()) {
+    const parent = parentDeckId == null ? undefined : totals.get(parentDeckId);
+    if (parentDeckId == null || !parent) continue;
+    const total = totals.get(id)!;
+    parents.add(parentDeckId);
+    for (const key of ["reviews", "successful", "again", "remembered", "retentionTotal", "intervalTotal", "intervalCount"] as const) parent[key] += total[key];
+    parent.nextDueAt = earlierDue(parent.nextDueAt, total.nextDueAt);
+  }
+  return entries.map(({ id, parentDeckId, depth, name, path, own }) => {
+    const total = totals.get(id)!;
+    return {
+      id, parentDeckId, depth, name, path, own,
+      hasChildren: parents.has(id),
+      reviewCount: total.reviews,
+      successPercent: total.reviews ? percentage(total.successful, total.reviews) : null,
+      againPercent: total.reviews ? percentage(total.again, total.reviews) : null,
+      trueRetentionPercent: total.retentionTotal ? percentage(total.remembered, total.retentionTotal) : null,
+      averageIntervalDays: total.intervalCount ? Math.round((total.intervalTotal / total.intervalCount) * 10) / 10 : null,
+      nextDueAt: total.nextDueAt,
+    };
+  });
+}
+
+export function sortStatisticsDeckRows(rows: StatisticsDeckRow[], { field, direction }: StatisticsDeckSort): StatisticsDeckRow[] {
+  if (field === "name") return direction === "asc" ? rows : sortDeckBranches(rows, (branches) => branches.reverse());
+  const sign = direction === "asc" ? 1 : -1;
+  const valueOf = (row: StatisticsDeckRow) => field === "nextDueAt" ? row.nextDueAt == null ? null : Date.parse(row.nextDueAt) : row[field];
+  return sortDeckBranches(rows, (branches) => branches.sort(([left], [right]) => {
+    const leftValue = valueOf(left);
+    const rightValue = valueOf(right);
+    if (leftValue == null || rightValue == null) return Number(leftValue == null) - Number(rightValue == null);
+    return (leftValue - rightValue) * sign;
+  }));
+}
+
 function deckScope(decks: Deck[], selection: StatisticsDeckSelection) {
   if (selection === "all" || selection.length === 0) return decks.map((deck) => deck.id);
   const children = new Map<string, string[]>();
@@ -366,12 +436,10 @@ export function createStatisticsAccumulator(decks: Deck[], input: StatisticsSele
   const forecastCounts = new Map<string, number>();
   const ratings = new Map(CATEGORIES.map((key) => [key, { category: key, label: CATEGORY_LABELS[key], again: 0, hard: 0, good: 0, easy: 0, total: 0, successPercent: 0 } satisfies StatisticsRatingPoint]));
   const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, label: `${String(hour).padStart(2, "0")}:00`, reviews: 0, success: 0 }));
-  const deckReviews = new Map<string, { reviewCount: number; positive: number; again: number }>();
-  const deckCurrent = new Map<string, { intervalTotal: number; intervalCount: number; nextDueAt: string | null }>();
+  const deckCounters = new Map(scopeDeckIds.map((id) => [id, emptyDeckCounters()]));
   const selectedRetention = retentionAggregate();
   const previousRetention = retentionAggregate();
   const allRetention = retentionAggregate();
-  const retentionByDeck = new Map<string, RetentionAggregate>();
   const status = new Map(STATUS_KEYS.map((key) => [key, 0]));
   const intervals = histogram();
   const intervalCounts = new Map<number, number>();
@@ -407,11 +475,10 @@ export function createStatisticsAccumulator(decks: Deck[], input: StatisticsSele
       const retrievability = stable > 0 && state.lastReviewedAt ? calculateRetrievability(state, safeNow) : Number.NaN;
       if (Number.isFinite(retrievability) && retrievability >= 0 && retrievability <= 1) countValue(retrievabilityCounts, retrievability * 100);
     }
-    const deck = deckCurrent.get(deckId) ?? { intervalTotal: 0, intervalCount: 0, nextDueAt: null };
+    const deck = deckCounters.get(deckId)!;
     deck.intervalTotal += interval;
-    deck.intervalCount += 1;
+    deck.intervalCount += Number(interval > 0);
     if (state.dueAt && (deck.nextDueAt == null || state.dueAt < deck.nextDueAt)) deck.nextDueAt = state.dueAt;
-    deckCurrent.set(deckId, deck);
     const dueTimestamp = Date.parse(state.dueAt);
     if (Number.isFinite(dueTimestamp)) {
       const dueDay = resolveLocalTime(dueTimestamp).dayIndex;
@@ -460,11 +527,10 @@ export function createStatisticsAccumulator(decks: Deck[], input: StatisticsSele
       const rating = ratings.get(eventCategory)!;
       rating[details.rating] += 1;
       rating.total += 1;
-      const deck = deckReviews.get(event.deckId) ?? { reviewCount: 0, positive: 0, again: 0 };
-      deck.reviewCount += 1;
-      deck.positive += positive;
+      const deck = deckCounters.get(event.deckId)!;
+      deck.reviews += 1;
+      deck.successful += positive;
       deck.again += Number(details.rating === "again");
-      deckReviews.set(event.deckId, deck);
     },
     addRetentionReview(event: ReviewEvent) {
       if (!scopeIds.has(event.deckId)) return;
@@ -476,9 +542,9 @@ export function createStatisticsAccumulator(decks: Deck[], input: StatisticsSele
       addRetention(allRetention, details.before, details.rating);
       if (fixedStart == null || details.local.dayIndex >= fixedStart) {
         addRetention(selectedRetention, details.before, details.rating);
-        const deck = retentionByDeck.get(event.deckId) ?? retentionAggregate();
-        addRetention(deck, details.before, details.rating);
-        retentionByDeck.set(event.deckId, deck);
+        const deck = deckCounters.get(event.deckId)!;
+        deck.retentionTotal += 1;
+        deck.remembered += Number(details.rating !== "again");
       } else if (previousStart != null && details.local.dayIndex >= previousStart) {
         addRetention(previousRetention, details.before, details.rating);
       }
@@ -550,23 +616,14 @@ export function createStatisticsAccumulator(decks: Deck[], input: StatisticsSele
       const planning = finalizeSeries(planningBuckets);
       const studyHeatmap = createStudyHeatmapModelFromCounts({ todayKey: nowKey, countsByDay: heatmapCounts, forecastCountsByDay: forecastCounts });
       const selectedCell = retentionCell(selectedRetention.youngRemembered + selectedRetention.matureRemembered, selectedRetention.youngTotal + selectedRetention.matureTotal);
-      const deckRows = scopeDeckIds.map((id) => {
-        const review = deckReviews.get(id) ?? { reviewCount: 0, positive: 0, again: 0 };
-        const retained = retentionByDeck.get(id) ?? retentionAggregate();
-        const current = deckCurrent.get(id) ?? { intervalTotal: 0, intervalCount: 0, nextDueAt: null };
-        const definition = deckById.get(id);
-        return {
-          id,
-          name: definition?.name ?? "Unbekannter Stapel",
-          path: definition?.hierarchyPath?.join(" / ") || definition?.name || "Unbekannter Stapel",
-          reviewCount: review.reviewCount,
-          successPercent: percentage(review.positive, review.reviewCount),
-          againPercent: percentage(review.again, review.reviewCount),
-          trueRetentionPercent: percentage(retained.youngRemembered + retained.matureRemembered, retained.youngTotal + retained.matureTotal),
-          averageIntervalDays: current.intervalCount ? Math.round((current.intervalTotal / current.intervalCount) * 10) / 10 : 0,
-          nextDueAt: current.nextDueAt,
-        };
-      }).sort((left, right) => right.reviewCount - left.reviewCount || left.path.localeCompare(right.path, "de"));
+      const deckRows = buildDeckRows(orderDeckTree(decks.filter((deck) => scopeIds.has(deck.id))).map(({ deck, depth, projectedParentId }) => ({
+        id: deck.id,
+        parentDeckId: projectedParentId,
+        depth,
+        name: deck.name,
+        path: deck.hierarchyPath?.join(" / ") || deck.name,
+        own: deckCounters.get(deck.id)!,
+      })));
       return {
         selection,
         scopeDeckIds,
@@ -796,17 +853,6 @@ export function mergeAccountStatisticsSnapshot(
     }),
     ratings,
     retention,
-    deckRows: projection.deckRows.map((row) => {
-      const aggregate = snapshotValue.deckReviews[row.id];
-      return aggregate ? {
-        ...row,
-        reviewCount: aggregate.reviews,
-        successPercent: percentage(aggregate.successful, aggregate.reviews),
-        againPercent: percentage(aggregate.again, aggregate.reviews),
-        trueRetentionPercent: percentage(aggregate.remembered, aggregate.retentionTotal),
-        averageIntervalDays: aggregate.intervalCount ? Math.round((aggregate.intervalTotal / aggregate.intervalCount) * 10) / 10 : 0,
-        nextDueAt: aggregate.nextDueAt,
-      } : { ...row, reviewCount: 0, successPercent: 0, againPercent: 0 };
-    }).sort((left, right) => right.reviewCount - left.reviewCount || left.path.localeCompare(right.path, "de")),
+    deckRows: buildDeckRows(projection.deckRows.map((row) => ({ ...row, own: snapshotValue.deckReviews[row.id] ?? { ...row.own, reviews: 0, successful: 0, again: 0 } }))),
   };
 }

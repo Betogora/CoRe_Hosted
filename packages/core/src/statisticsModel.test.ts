@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cardStudyFromReviewState, createBasicNote, createCoreDeck, createReviewState } from "./coreModel.ts";
-import type { Card, ReviewEvent } from "./coreTypes.ts";
-import { mergeAccountStatisticsSnapshot, projectStatistics, type StatisticsPeriod } from "./statisticsModel.ts";
+import type { Card, ReviewEvent, ReviewRating } from "./coreTypes.ts";
+import { mergeAccountStatisticsSnapshot, projectStatistics, sortStatisticsDeckRows, type StatisticsPeriod } from "./statisticsModel.ts";
 import { createStudyHeatmapWindow } from "./studyHeatmapModel.ts";
 import type { AccountStatisticsSnapshot } from "./workspaceReplica.ts";
 
@@ -154,4 +154,46 @@ test("memory distributions use fixed buckets and leave out new cards", () => {
   assert.equal(result.fsrs.difficulty[5].count, 1);
   assert.equal(result.fsrs.stability[1].count, 1);
   assert.equal(result.fsrs.retrievability.reduce((sum, point) => sum + point.count, 0), 1);
+});
+
+function deckTree() {
+  const review = (id: string, deckId: string, rating: ReviewRating, answeredAt: string) => reviewEvent({ id, deckId, cardId: `card_${deckId}`, rating, answeredAt, state: "review", intervalDays: 10 });
+  const card = (deckId: string, intervalDays: number, dueAt: string) => statsCard(`card_${deckId}`, deckId, "Antwort", "2026-06-01T08:00:00.000Z", { state: "review", dueAt, intervalDays, difficulty: 5, stability: 10, reps: 3 });
+  const deck = (id: string, name: string, path: string[], parentDeckId: string | null, cards: Card[], reviewEvents: ReviewEvent[] = []) =>
+    createCoreDeck({ id, name, parentDeckId, hierarchyPath: path, source: "manual", cards, reviewEvents });
+  return [
+    deck("root", "Medizin", ["Medizin"], null, [card("root", 10, "2026-07-12T08:00:00.000Z")], [review("r1", "root", "good", "2026-07-04T08:00:00.000Z")]),
+    deck("mid", "Anatomie", ["Medizin", "Anatomie"], "root", [card("mid", 20, "2026-07-09T08:00:00.000Z")], [review("m1", "mid", "good", "2026-07-05T08:00:00.000Z"), review("m2", "mid", "again", "2026-07-06T08:00:00.000Z")]),
+    deck("leaf", "Kopf", ["Medizin", "Anatomie", "Kopf"], "mid", [card("leaf", 60, "2026-07-20T08:00:00.000Z")], [review("l1", "leaf", "again", "2026-07-06T08:00:00.000Z")]),
+    deck("fresh", "Zellbiologie", ["Medizin", "Zellbiologie"], "root", [statsCard("card_fresh", "Neu", "Antwort")]),
+  ];
+}
+
+test("deck rows add every deck once to all its parents, on every level", () => {
+  const selection = { period: "30d" as const, now: "2026-07-07T12:00:00.000Z", timeZone: "Europe/Berlin" };
+  const result = projectStatistics(deckTree(), { ...selection, deckIds: "all" });
+  assert.deepEqual(result.deckRows.map((row) => [row.id, row.depth, row.hasChildren, row.reviewCount]), [["root", 0, true, 4], ["mid", 1, true, 3], ["leaf", 2, false, 1], ["fresh", 1, false, 0]]);
+  const [root, mid, leaf] = result.deckRows;
+  assert.deepEqual([root.successPercent, mid.successPercent, leaf.successPercent], [50, 33.3, 0]);
+  assert.deepEqual([root.averageIntervalDays, mid.averageIntervalDays], [30, 40]);
+  assert.equal(root.nextDueAt, "2026-07-09T08:00:00.000Z", "der früheste Termin im Teilbaum");
+  assert.equal(result.summary.reviewCount, root.reviewCount, "der Hauptstapel stimmt mit der Gesamtzahl überein");
+  assert.deepEqual(projectStatistics(deckTree(), { ...selection, deckIds: ["mid", "leaf"] }).deckRows.map((row) => [row.id, row.reviewCount]), [["mid", 3], ["leaf", 1]], "ein mitgewählter Unterstapel zählt nicht doppelt");
+});
+
+test("a measured zero stays a number while a deck without a sample has no value", () => {
+  const rows = projectStatistics(deckTree(), { period: "30d", deckIds: "all", now: "2026-07-07T12:00:00.000Z", timeZone: "Europe/Berlin" }).deckRows;
+  const leaf = rows.find((row) => row.id === "leaf")!;
+  const fresh = rows.find((row) => row.id === "fresh")!;
+  assert.deepEqual([leaf.successPercent, leaf.trueRetentionPercent, leaf.againPercent], [0, 0, 100]);
+  assert.deepEqual([fresh.successPercent, fresh.trueRetentionPercent, fresh.againPercent, fresh.averageIntervalDays], [null, null, null, null]);
+});
+
+test("sorting keeps subdecks below their parent and rows without a value last", () => {
+  const rows = projectStatistics(deckTree(), { period: "30d", deckIds: "all", now: "2026-07-07T12:00:00.000Z", timeZone: "Europe/Berlin" }).deckRows;
+  const ids = (field: "name" | "successPercent" | "reviewCount", direction: "asc" | "desc") => sortStatisticsDeckRows(rows, { field, direction }).map((row) => row.id);
+  assert.deepEqual(ids("name", "desc"), ["root", "fresh", "mid", "leaf"]);
+  assert.deepEqual(ids("reviewCount", "asc"), ["root", "fresh", "mid", "leaf"]);
+  assert.deepEqual(ids("successPercent", "asc"), ["root", "mid", "leaf", "fresh"]);
+  assert.deepEqual(ids("successPercent", "desc"), ["root", "mid", "leaf", "fresh"]);
 });
