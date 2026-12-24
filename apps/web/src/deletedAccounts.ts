@@ -1,10 +1,10 @@
 import { cloudAccountExists } from "#data/accountDeletion.ts";
 import { deleteAccountMedia } from "./mediaStore.ts";
-import { takeReplicaWorker } from "./replicaStart.ts";
+import { terminateReplicaWorkers } from "./replicaStart.ts";
 import { storedAccountId } from "./startSession.ts";
 import { getSupabaseBrowserClient } from "./supabaseClient.ts";
 
-/** A rejected session may still be opening the database, which locks its file until it is closed again. */
+/** Another tab of the account, or a worker just ended, holds the file a little longer. */
 const REMOVAL_ATTEMPTS = 10;
 const RETRY_MS = 1_000;
 const REPLICA_FILE = /^core-v\d+-([0-9a-f-]{36})\.db$/;
@@ -41,7 +41,7 @@ export async function removeDeletedAccounts() {
   for (const userId of fileNames.flatMap((name) => REPLICA_FILE.exec(name)?.[1] ?? [])) {
     if (await cloudAccountExists(client, userId)) continue;
     if (storedAccountId(window.location, () => localStorage) === userId) await client.auth.signOut({ scope: "local" });
-    takeReplicaWorker(userId)?.terminate();
+    terminateReplicaWorkers(userId);
     for (let attempt = 1; ; attempt += 1) {
       try {
         await removeAccountFromDevice(userId, files, fileNames);

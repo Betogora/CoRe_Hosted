@@ -154,6 +154,7 @@ export function formatCloudAuthError(error: any, fallback = "Aktion konnte nicht
   ) {
     return "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.";
   }
+  if (code === "user_not_found") return "Dieses Konto gibt es nicht mehr.";
   if (isSessionMissing(error) || isSessionMissing(error?.cause)) {
     return "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.";
   }
