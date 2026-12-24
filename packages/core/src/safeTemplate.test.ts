@@ -18,6 +18,7 @@ test("Vorlagen ohne Skripte lassen weg, was ihr CSS auf dieser Seite versteckt",
 test("Abschnittsmarken in versteckten Elementen bleiben, spätere Regeln und Inline-Stile gehen vor", () => {
   assert.equal(visibleTemplate(`<i class="a">x{{#Feld}}y</i>z{{/Feld}}`, ".a { display: none }", 0), "{{#Feld}}z{{/Feld}}");
   assert.equal(visibleTemplate(`<i class="a">x</i>`, ".a { display: none } .a { display: inline }", 0), "<i>x</i>");
+  assert.equal(visibleTemplate("<template><template>{{Lösung}}</template></template><dialog>x</dialog><dialog open>y</dialog>{{Wort}}", "", 0), "<dialog open>y</dialog>{{Wort}}");
   assert.equal(visibleTemplate(`<i class="a" style="display: inline">x</i><i hidden>y</i>`, ".a { display: none }", 0), `<i style="display: inline">x</i>`);
 });
 

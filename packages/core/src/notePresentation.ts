@@ -313,6 +313,7 @@ const NOTE_CARD_CSS = `
   table{display:block;max-width:100%;margin:.75rem 0;overflow-x:auto;border-collapse:collapse;overflow-wrap:normal}
   td,th{padding:.375rem .625rem;border:1px solid var(--core-border);text-align:left;vertical-align:top}
   audio{display:block;width:100%;max-width:28rem;margin:.75rem 0}
+  .core-template-image{max-height:3.5rem}
   video{display:block;max-width:100%;margin:.75rem 0;border-radius:.75rem}
   svg{max-width:100%}
   svg:not([fill]){fill:currentColor}
@@ -403,7 +404,9 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
   if (!prepared) {
     const flat = (nodes: SafeTemplateAstNode[]): SafeTemplateAstNode[] => nodes.flatMap((node) => node.kind === "conditional" ? flat(node.children) : [node]);
     const fieldIds = (nodes: SafeTemplateAstNode[]) => flat(nodes).flatMap((node) => node.kind === "field" && !node.filters.some((filter) => filter === "type" || filter.startsWith("tts")) ? [node.fieldId] : []);
-    const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side) => visibleTemplate(side, source.css, template.ordinal));
+    const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side) =>
+      // A logo or icon of the template gets its size from the CSS; a picture from a field sits in a tag of its own.
+      visibleTemplate(side, source.css, template.ordinal).replace(/<img\b(?![^>]*(?:\{\{|\s(?:width|height)\s*=))/gi, '<img class="core-template-image"'));
     const cleaned = sides.map((side) => sanitizeNoteHtml(side).replace(/\{\{[^{}]*\}\}/g, (field) => field.replace(/&lt;/g, "<").replace(/&gt;/g, ">")));
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
     const [front, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
@@ -562,28 +565,39 @@ function questionContext({ note, card, source, template, deckName, typedAnswer }
 
 /**
  * The card's own template without its design, for the CoRe design: the text, order, sections and pictures its author
- * put around the fields. Null when the question would show no field, e.g. because a script was meant to fill it.
+ * put around the fields. Null when the question would show no field.
  */
 function expandCoreTemplate(input: TemplateCard, accent: string) {
-  const { note, source, template } = input;
+  const { note, card, source, template } = input;
   const prepared = coreTemplate(source, template);
   const { front, back, concealed, inTags } = prepared;
-  const cloze = note.content.interaction.kind === "cloze";
+  const { interaction } = note.content;
+  const cloze = interaction.kind === "cloze";
   const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), asked: null, template: prepared };
-  const question = expandSide(front, context);
-  if (cloze ? !context.deletion : !context.shown.size) return null;
+  let question = expandSide(front, context);
+  // A script was meant to fill the front: the fields that ask follow its own text.
+  const scripted = cloze ? !context.deletion : !context.shown.size;
+  const prompt = interaction.kind === "reveal" && interaction.prompts.find((item) => item.key === card.promptKey);
+  const asking = !scripted ? [] : cloze ? note.content.fields.filter((field) => field.role === "prompt" && hasCloze(field.html, context.ordinal))
+    : prompt ? prompt.questionFieldIds.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role === "prompt" || field.role === "answer") : [];
+  const asked = asking.filter((field) => field.html.trim());
+  if (scripted) {
+    if (!asked.length) return null;
+    question += asked.map((field) => `<div class="core-note-field">${prepared.clean ? cleanHtml(field) : field.html}</div>`).join("");
+    for (const field of asked) { context.shown.add(field.id); context.uses.add(field.id); }
+  }
   const answerContext: CoreContext = { ...context, side: "answer", shown: new Set(), uses: new Set(), asked: cloze ? null : context.uses, deletion: false, typedCloze: null };
   // The answer of a cloze card replaces its question: the front adds what stands around the text there.
   const surroundings = () => expandLayout(front, { ...context, cloze: "skip", shown: new Set() });
   if (cloze) answerContext.special = { ...context.special, FrontSide: surroundings() };
   let answer = expandSide(back, answerContext);
   if (cloze && !answerContext.deletion) answer = question + answer;
-  const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim());
+  const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim() && !asked.includes(field));
   const hints = fields(concealed.front).filter((field) => field.role === "hint");
   return {
     question, answer, clean: prepared.clean, rtl: layoutCss(source).rtl,
     hints,
-    extras: [...fields([...new Set([...concealed.front, ...concealed.back])]).filter((field) => !hints.includes(field)), ...fields(inTags).filter((field) => field.role === "source")],
+    extras: [...fields([...new Set([...concealed.front, ...concealed.back])]).filter((field) => !hints.includes(field)), ...fields(inTags).filter((field) => scripted || field.role === "source")],
   };
 }
 

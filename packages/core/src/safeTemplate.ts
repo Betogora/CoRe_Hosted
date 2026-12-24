@@ -128,6 +128,7 @@ const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/
 const TEMPLATE_PART = /(\{\{[\s\S]*?\}\})|<!--[\s\S]*?(?:-->|$)|<(script|style|button|select|textarea|iframe|object)\b[^>]*>[\s\S]*?(?:<\/\2\s*>|$)|<(\/?)([a-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*|[^>]*)>/gi;
 const DESIGN_ATTRIBUTE = /\s(?:class|id|data-[\w-]+|on\w+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/gi;
 const DRAWING = /^(?:svg|g|path|circle|ellipse|line|polygon|polyline|rect|text|tspan)$/;
+const UNSHOWN_ELEMENT = /^(?:template|noscript|datalist)$/;
 const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 
 /**
@@ -167,7 +168,7 @@ export function visibleTemplate(source: string, css: string, ordinal: number): s
     const style = (property: Declaration["property"]) => inline.filter((declaration) => declaration.property === property).at(-1)?.active
       ?? rules.find((rule) => rule.property === property && ruleMatches(rule.parts, path))?.active;
     const href = attribute("href").trim();
-    const hides = element.attributes.has("hidden") || style("display") || style("visibility")
+    const hides = UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || style("display") || style("visibility")
       || (tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
     if (!depth && !hides) {
       const rtl = element.attributes.has("dir") ? undefined : style("direction");

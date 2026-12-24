@@ -440,7 +440,7 @@ test("Das CoRe-Design zeigt Text, Reihenfolge, Abschnitte und Bilder der Vorlage
   const question = await renderLayout(source, pokemon, "question", { deckName: "Pokémon::Gen I" });
   assert.equal(question.layout, "core");
   assert.equal(question.accessibleText, "Gen I Welches Pokémon hat die Nummer ????");
-  assert.match(bodyOf(question), /<img src="_logo\.png" \/>/);
+  assert.match(bodyOf(question), /<img class="core-template-image" src="_logo\.png" \/>/);
   assert.doesNotMatch(question.srcdoc, /color:red/);
   const answer = await renderLayout(source, pokemon, "answer");
   assert.equal(answer.accessibleText, "Name: Karpador (Generation X)", "im Review steht die Frage im eigenen Rahmen darüber");
@@ -573,4 +573,19 @@ test("{{type:cloze:}} zeigt im CoRe-Design die Lücke, neben {{cloze:}} aber nic
     assert.equal(await text(front, "question"), "Pfad: Ordner […]");
     assert.equal(await text(front, "answer"), "Pfad: Ordner /boot");
   }
+});
+
+test("Baut ein Script die Vorderseite, fragen die Fragefelder unter ihrem Text und die Rückseite folgt der Vorlage", async () => {
+  const front = '<h3>Welche Station?</h3><img src="_logo.png"><div id="karte" data-id="{{Kennung}}"></div><script>zeichne()</script>';
+  const source = layoutSource(["Kennung", "Name", "Linien"], front, '<h3>{{Name}}</h3><div hidden>{{Linien}}</div><details open><summary>Thema</summary>{{Tags}}</details><script>zeichne()</script>', {});
+  const options = {
+    fields: [["Kennung", "prompt"], ["Name", "answer"], ["Linien", "extra"]] satisfies Array<[string, NoteField["role"]]>, tags: ["Metro"],
+    interaction: { kind: "reveal", prompts: [{ key: "anki-0", name: "K", instruction: "", questionFieldIds: ["f0"], answerFieldIds: ["f1"], requires: null, typeInFieldId: null }] } satisfies NoteContent["interaction"],
+  };
+  const question = await renderLayout(source, ["ams-dam", "Dam", "M51"], "question", options);
+  assert.equal(question.accessibleText, "Welche Station? ams-dam");
+  assert.match(bodyOf(question), /<img class="core-template-image" src="_logo\.png"/);
+  const answer = await renderLayout(source, ["ams-dam", "Dam", "M51"], "answer", options);
+  assert.equal(answer.accessibleText, "Dam Thema Metro Linien M51");
+  assert.match(bodyOf(answer), /<details open>/);
 });

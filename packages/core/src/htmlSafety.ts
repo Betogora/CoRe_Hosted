@@ -122,6 +122,7 @@ const NOTE_GLOBAL_ATTRIBUTES = ["class", "title", "dir", "lang", "style"];
 const NOTE_TAG_ATTRIBUTES: Record<string, string[]> = {
   a: ["href"],
   audio: ["src", "controls"],
+  details: ["open"],
   font: ["color"],
   img: ["src", "alt", "width", "height"],
   ol: ["start", "type", "reversed"],
