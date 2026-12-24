@@ -51,10 +51,19 @@ const showsContent = (html: string) => Boolean(notePlainText(html)) || /<(?:img|
 const MATH = /\\\(([\s\S]*?)\\\)|\[\$\]([\s\S]*?)\[\/\$\]|\\\[([\s\S]*?)\\\]|\[\$\$\]([\s\S]*?)\[\/\$\$\]|\[latex\]([\s\S]*?)\[\/latex\]/gi;
 const MATH_START = /\\[([]|\[latex\]|\[\$\$?\]/i;
 const CHEMISTRY = /\\(?:ce|pu)\s*\{/;
+// Templates can hold a hundred kilobytes of script, and every card asks again.
+const templateMatches = new WeakMap<NoteTypeSource, Map<RegExp, boolean>>();
+function inTemplates(pattern: RegExp, source: NoteTypeSource) {
+  let matches = templateMatches.get(source);
+  if (!matches) templateMatches.set(source, matches = new Map());
+  let found = matches.get(pattern);
+  if (found === undefined) matches.set(pattern, found = source.templates.some((template) => pattern.test(template.front) || pattern.test(template.back)));
+  return found;
+}
 /** A pattern in the texts of a content or in the note type whose template it shows. */
 const inNoteTexts = (pattern: RegExp, note: Note, source: NoteTypeSource | null | undefined) => note.content.fields.some((field) => pattern.test(field.html))
   || (note.content.interaction.kind === "choice" && note.content.interaction.options.some((option) => pattern.test(option.html)))
-  || (note.translator?.id === "generic" && Boolean(source?.templates.some((template) => pattern.test(template.front) || pattern.test(template.back))));
+  || (note.translator?.id === "generic" && Boolean(source && inTemplates(pattern, source)));
 export const noteHasMath = (note: Note, source?: NoteTypeSource | null) => inNoteTexts(MATH_START, note, source);
 
 async function loadKatex(note: Note, source: NoteTypeSource | null | undefined) {
@@ -428,6 +437,8 @@ const OPEN_TAG = /<[a-z/](?:[^<>"']|"[^"]*"|'[^']*')*(?:"[^"]*|'[^']*)?$/i;
 
 function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | CoreContext) {
   let html = "";
+  let inTag = false;
+  let tagStart = 0;
   const core = isCoreContext(context) ? context : null;
   // An answer below its question does not begin with a break, nor by repeating the question up to its end mark.
   let leading = Boolean(core?.asked);
@@ -440,10 +451,13 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
   const walk = (items: SafeTemplateAstNode[]) => {
     for (const node of items) {
       if (node.kind === "text") {
+        const length = html.length;
         const start = leading ? core!.template.leading.get(node)! : null;
         leading = Boolean(start && (start.blank || (repeating && start.repeats)));
         html += !start ? core ? node.value.replaceAll(ANSWER_MARK, "") : node.value : leading ? start.tags : start.html;
         if (start?.marksAnswer) repeating = false;
+        if (!inTag) tagStart = length;
+        inTag = !core?.template.clean && OPEN_TAG.test(html.slice(tagStart));
       }
       else if (node.kind === "front-side") {
         html += context.special.FrontSide;
@@ -464,7 +478,6 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         }
         // Anki applies the filter next to the field name first.
         const filtered = node.filters.reduceRight((current, filter) => layoutFilter(current, filter, node.sourceName, context), shownValue(node.fieldId, node.sourceName));
-        const inTag = !core?.template.clean && OPEN_TAG.test(html);
         const hinted = core?.side === "question" && core.fields.get(node.fieldId)?.role === "hint" && !node.filters.includes("hint") && !emptyField(filtered);
         html += inTag ? escapeHtml(notePlainText(filtered)) : hinted ? hintHtml(node.sourceName, filtered) : filtered;
       }

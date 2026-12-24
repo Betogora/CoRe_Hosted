@@ -65,7 +65,7 @@ function parseFields(input: unknown, errors: string[]): NoteField[] {
   });
   if (fields.length === 0) errors.push("Ein Inhalt braucht mindestens ein Feld.");
   if (new Set(fields.map((field) => field.id)).size !== fields.length) errors.push("Feld-IDs müssen eindeutig sein.");
-  if (new Set(fields.map((field) => field.name.toLocaleLowerCase("de"))).size !== fields.length) errors.push("Feldnamen müssen eindeutig sein.");
+  if (new Set(fields.map((field) => field.name.toLowerCase())).size !== fields.length) errors.push("Feldnamen müssen eindeutig sein.");
   return fields;
 }
 

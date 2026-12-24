@@ -3,6 +3,8 @@ const LEECH_TAG = "leech";
 
 /** Like Anki: whitespace and control characters are invalid inside a tag; an empty `::` component becomes `blank`. */
 function normalizeTag(tag: string): string {
+  // Imports normalize every tag several times, and nearly all are already valid.
+  if (/^[!-~]+$/.test(tag) && !/^::|::(?:::|$)/.test(tag)) return tag;
   return tag
     .normalize("NFC")
     .split("::")

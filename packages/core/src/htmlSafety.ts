@@ -222,8 +222,12 @@ function markupOnly(html: string) {
   return drawn.replace(/<(script|style|iframe|template|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "").replace(/<(?![a-z/!?])/gi, "&lt;");
 }
 
+/** Most fields: text and allowed tags without attributes, which the filter would return unchanged at many times the cost. */
+const PLAIN_MARKUP = /^[^<>]*(?:<(?:br|\/?(?:b|i|u|s|em|strong|sub|sup|div|p|span|ul|ol|li|table|tbody|thead|tr|td|th|h[1-6]))>[^<>]*)*$/;
+
 function sanitize(filter: { process(html: string): string }, html: string) {
   if (!/[<>]/.test(html)) return html;
+  if (PLAIN_MARKUP.test(html)) return html.replaceAll("<br>", "<br />");
   return filter.process(markupOnly(html))
     .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => /^img$/i.test(tag) && !/\s(?:src|alt)="[^"]/i.test(attributes) ? "" : `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
     .replace(/<a\b(?![^>]*\brel=)/gi, '<a rel="noopener noreferrer"');
