@@ -341,3 +341,15 @@ test("Nur .apkg und .colpkg bis 2 GiB werden gelesen", async () => {
   await assert.rejects(readAnkiPackage(new File([], "stapel.zip")), /\.apkg oder \.colpkg/);
   await assert.rejects(readAnkiPackage({ name: "gross.colpkg", size: ANKI_PACKAGE_MAX_BYTES + 1 } as Blob & { name: string }), /größer als 2 GiB/);
 });
+
+test("Zeitstempel außerhalb jedes Kalenders brechen den Import nicht ab", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 1: basic },
+    notes: [{ ...note("17785920551272", "1", ["F", "A"]), mod: 17785920551272 }],
+    cards: [card("200", "17785920551272", 0, { type: 2, queue: 2, due: 17785920551272, ivl: 3, data: '{"s":3,"d":5,"lrt":17785920551272}' })],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.equal(graph.notes[0].importedAnkiModifiedAt, null);
+  assert.equal(graph.notes[0].createdAt, IMPORTED_AT);
+  assert.equal(graph.cards[0].study.dueAt, "2026-10-10T12:00:00.000Z");
+});

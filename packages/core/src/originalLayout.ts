@@ -3,9 +3,11 @@
 const ANKI_NAMES = /^(?:card\d*|night_?mode|cloze(?:-inactive|-hidden)?|mobile|win|mac|lin|linux|android|ankidroid|iphone|ipad|chrome|safari|gecko|js|hint|replay-?button|soundlink|answer|typeans|type(?:good|bad|missed)|qa)$/i;
 
 export function hasOwnDesign(css: string): boolean {
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{};]+)\{/g)]
-    .filter(([, selector]) => !selector.trim().startsWith("@"))
-    .some(([, selector]) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
+  // Split at the braces: a pattern for "everything before a brace" takes minutes on embedded fonts.
+  return css.replace(/\/\*[\s\S]*?\*\//g, "").split("{").slice(0, -1)
+    .map((rule) => rule.slice(Math.max(rule.lastIndexOf("}"), rule.lastIndexOf(";")) + 1))
+    .filter((selector) => !selector.trim().startsWith("@"))
+    .some((selector) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
 }
 
 export function needsScript(template: { front: string; back: string }): boolean {

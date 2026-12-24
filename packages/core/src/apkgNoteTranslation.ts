@@ -156,6 +156,11 @@ const GENERIC = { id: "generic", version: 6 };
 const FIELD_LIST = { id: "field-list", version: 3 };
 const DAY_MS = 86_400_000;
 
+/** Null for a time beyond year 9999: some generators write milliseconds or arbitrary numbers into Anki's seconds. */
+function ankiDate(milliseconds: number): string | null {
+  return milliseconds > 0 && milliseconds < Date.UTC(10_000, 0) ? new Date(milliseconds).toISOString() : null;
+}
+
 function plainText(html: string): string {
   return html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/gi, " ").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;/g, "'").replace(/&amp;/gi, "&")
@@ -706,7 +711,7 @@ function readFsrsMemory(data: unknown) {
       stability,
       difficulty,
       desiredRetention: retention > 0 && retention < 1 ? retention : null,
-      lastReviewedAt: lastReview > 0 ? new Date(lastReview * 1_000).toISOString() : null,
+      lastReviewedAt: ankiDate(lastReview * 1_000),
       raw: parsed,
     };
   } catch {
@@ -755,9 +760,8 @@ function translateStudy(ankiCard: any, history: AnkiReviewHistoryEntry[], resetA
 
   const intervalDays = Math.max(0, Math.round(Number(ankiCard.ivl ?? 0)));
   const due = Number(Number(ankiCard.odid ?? 0) ? ankiCard.odue : ankiCard.due);
-  const dueAt = due > 1_000_000_000 ? new Date(due * 1_000).toISOString()
-    : collectionCreatedAt !== null && Number.isFinite(due) ? new Date(collectionCreatedAt * 1_000 + due * DAY_MS).toISOString()
-      : new Date(Date.parse(importedAt) + intervalDays * DAY_MS).toISOString();
+  const dueAt = (due > 1_000_000_000 ? ankiDate(due * 1_000) : collectionCreatedAt !== null ? ankiDate(collectionCreatedAt * 1_000 + due * DAY_MS) : null)
+    ?? new Date(Date.parse(importedAt) + intervalDays * DAY_MS).toISOString();
   let migration: StudyMigration;
   let memoryState: { stability: number; stabilityFast?: number; difficulty: number; lastReviewedAt: string | null; desiredRetention?: number | null };
   const replayable = memoryHistory(history, resetAt);
@@ -974,7 +978,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
       media: mediaSha1ByName,
       source: "anki-apkg" as const,
       ankiGuid: String(ankiNote.guid ?? "") || null,
-      importedAnkiModifiedAt: Number(ankiNote.mod) > 0 ? new Date(Number(ankiNote.mod) * 1000).toISOString() : null,
+      importedAnkiModifiedAt: ankiDate(Number(ankiNote.mod) * 1000),
       noteTypeSourceId: entry.source.id,
       createdAt: createdMs > 1_000_000_000_000 && createdMs < Date.parse(importedAt) ? new Date(createdMs).toISOString() : importedAt,
     };

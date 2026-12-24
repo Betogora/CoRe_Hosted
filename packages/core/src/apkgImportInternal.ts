@@ -76,16 +76,17 @@ export function normalizeAnkiReviewHistory(rows: unknown, { schedulerV1 = false 
     const reviewId = String(row.id ?? "").trim();
     const cardId = String(row.cid ?? row.cardId ?? "").trim();
     const answeredAtMs = Number(reviewId);
+    const dated = answeredAtMs > 0 && answeredAtMs < Date.UTC(10_000, 0);
     const reviewType = Number(row.type);
     const rawEase = Number(row.ease);
     // Anki's v2 upgrade moves Good and Easy of v1 learning rows up by one button (`v2_upgrade.sql`).
     const ease = schedulerV1 && (reviewType === 0 || reviewType === 2) && (rawEase === 2 || rawEase === 3) ? rawEase + 1 : rawEase;
     const rating = ANKI_RATING_BY_EASE[ease];
-    if (reviewType === 4 && Number(row.factor) === 0 && cardId && Number.isFinite(answeredAtMs) && answeredAtMs > 0) {
+    if (reviewType === 4 && Number(row.factor) === 0 && cardId && dated) {
       const resetAt = new Date(answeredAtMs).toISOString();
       if (!resetsByCard[cardId] || resetsByCard[cardId] < resetAt) resetsByCard[cardId] = resetAt;
     }
-    if (!reviewId || !cardId || !rating || !Number.isFinite(answeredAtMs) || answeredAtMs <= 0 || !Number.isInteger(reviewType) || reviewType < 0 || reviewType > 3) {
+    if (!reviewId || !cardId || !rating || !dated || !Number.isInteger(reviewType) || reviewType < 0 || reviewType > 3) {
       skippedRows += 1;
       continue;
     }
