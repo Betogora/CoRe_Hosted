@@ -370,3 +370,22 @@ test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz d
   const asked = graph.notes.map(({ content }) => content.interaction.kind === "reveal" ? content.interaction.prompts[0].questionFieldIds : null);
   assert.deepEqual(asked, [["f0"], ["f0"], null]);
 });
+
+test("Eine Bedingung um die ganze Vorderseite bleibt an der Karte, auch mit Knopf im Abschnitt und mit gezeigtem Feld", async () => {
+  const wrapped = model("8", ["Wort", "Satz", "Rückweg", "Deutung"], [
+    ["{{Wort}}", "{{Deutung}}"],
+    ["{{#Rückweg}}<button onclick=\"f()\">Ton</button>{{Deutung}}{{Satz}}{{/Rückweg}}", "{{Wort}}"],
+    ["{{#Satz}}{{Wort}}: {{Satz}}{{/Satz}}", "{{Deutung}}"],
+  ]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: wrapped },
+    notes: [note("100", "8", ["Haus", "", "", "Gebäude"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+
+  const interaction = graph.notes[0].content.interaction;
+  assert.deepEqual(interaction.kind === "reveal" && interaction.prompts.map((prompt) => prompt.requires), [
+    null, { mode: "all", fieldIds: ["f2"] }, { mode: "all", fieldIds: ["f1"] },
+  ]);
+  assert.deepEqual(graph.cards.map((item) => item.promptKey), ["anki-0"]);
+});

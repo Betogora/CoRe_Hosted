@@ -42,23 +42,79 @@ export function compileSafeTemplate(source: string, fields: readonly { id: strin
   return { ast: { nodes: root } };
 }
 
-const HIDING_SELECTOR = /^(?:(?:html|body|#qa|\.card\d*)\s+)*[a-z\d]*([.#][\w-]+)$/i;
-
-/** Classes and ids, with their `.` or `#`, that the CSS hides on every card. */
-function hiddenNames(css: string): Set<string> {
-  const names = new Set<string>();
-  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/gi, "");
-  for (const [, selectors, body] of rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const value = /(?:^|;)\s*(?:display|visibility)\s*:\s*([\w-]+)/i.exec(body)?.[1].toLowerCase();
-    if (!value) continue;
-    for (const selector of selectors.split(",")) {
-      const name = HIDING_SELECTOR.exec(selector.trim())?.[1];
-      if (name) names[value === "none" || value === "hidden" ? "add" : "delete"](name);
-    }
-  }
-  return names;
+interface TemplateElement {
+  tag: string;
+  attributes: Map<string, string>;
 }
 
+interface VisibilityRule {
+  /** Outermost first; `child` marks a part directly below the one before it. */
+  parts: Array<{ child: boolean; matches: (element: TemplateElement) => boolean }>;
+  hides: boolean;
+  specificity: number;
+}
+
+const SIMPLE_SELECTOR = /([a-z][\w-]*|\*)|\.([\w-]+)|#([\w-]+)|\[([\w-]+)(?:([*^$]?)=["']?([^"'\]]*)["']?)?\]/iy;
+
+/** `null` for selectors beyond tags, classes, ids, attributes and nesting, such as `:hover`, which holds only at times. */
+function visibilityRule(selector: string, hides: boolean): VisibilityRule | null {
+  const parts: VisibilityRule["parts"] = [];
+  let specificity = 0;
+  for (const compound of selector.trim().replace(/\s*>\s*/g, " >").split(/\s+/)) {
+    const tests: Array<(element: TemplateElement) => boolean> = [];
+    const child = compound.startsWith(">");
+    SIMPLE_SELECTOR.lastIndex = child ? 1 : 0;
+    while (SIMPLE_SELECTOR.lastIndex < compound.length) {
+      const match = SIMPLE_SELECTOR.exec(compound);
+      if (!match) return null;
+      const [, tag, className, id, key, operator, expected] = match;
+      if (tag) tests.push((element) => tag === "*" || element.tag === tag.toLowerCase());
+      else if (className) tests.push((element) => (element.attributes.get("class") ?? "").split(/\s+/).includes(className));
+      else if (id) tests.push((element) => element.attributes.get("id") === id);
+      else tests.push((element) => {
+        const value = element.attributes.get(key);
+        if (value === undefined || expected === undefined) return value !== undefined;
+        if (operator === "*") return value.includes(expected);
+        if (operator === "^") return value.startsWith(expected);
+        if (operator === "$") return value.endsWith(expected);
+        return value === expected;
+      });
+      specificity += id ? 10_000 : tag ? 1 : 100;
+    }
+    if (!tests.length) return null;
+    parts.push({ child, matches: (element) => tests.every((test) => test(element)) });
+  }
+  return { parts, hides, specificity };
+}
+
+function visibilityRules(css: string): VisibilityRule[] {
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/gi, "");
+  // The first match counts: higher specificity first, then the later rule.
+  return [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, body]) => {
+    const value = VISIBILITY.exec(body)?.[1].toLowerCase();
+    return value ? selectors.split(/,(?![^(]*\))/).flatMap((selector) => visibilityRule(selector, value === "none" || value === "hidden") ?? []) : [];
+  }).reverse().sort((left, right) => right.specificity - left.specificity);
+}
+
+function ruleMatches(parts: VisibilityRule["parts"], path: TemplateElement[], part = parts.length - 1, index = path.length - 1): boolean {
+  if (!parts[part].matches(path[index])) return false;
+  if (part === 0) return true;
+  for (let above = index - 1; above >= 0; above -= 1) {
+    if (ruleMatches(parts, path, part - 1, above)) return true;
+    if (parts[part].child) return false;
+  }
+  return false;
+}
+
+const VISIBILITY = /(?:^|;)\s*(?:display|visibility)\s*:\s*([\w-]+)/i;
+/** The elements Anki puts around every card. */
+const CARD_PATH: TemplateElement[] = [
+  { tag: "html", attributes: new Map() },
+  { tag: "body", attributes: new Map([["class", "card"]]) },
+  { tag: "div", attributes: new Map([["id", "qa"]]) },
+];
+
+const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 const TEMPLATE_PART = /(\{\{[\s\S]*?\}\})|<!--[\s\S]*?(?:-->|$)|<(script|style|button|select|textarea|iframe|object)\b[^>]*>[\s\S]*?(?:<\/\2\s*>|$)|<(\/?)([a-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*|[^>]*)>/gi;
 const DESIGN_ATTRIBUTE = /\s(?:class|id|data-[\w-]+|on\w+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/gi;
 const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
@@ -68,8 +124,8 @@ const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|so
  * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.
  */
 export function visibleTemplate(source: string, css: string): string {
-  const hidden = hiddenNames([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
-  const open: Array<{ tag: string; hides: boolean }> = [];
+  const rules = visibilityRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
+  const open: Array<TemplateElement & { hides: boolean }> = [];
   let output = "";
   let cursor = 0;
   let depth = 0;
@@ -90,15 +146,16 @@ export function visibleTemplate(source: string, css: string): string {
       if (!inside) output += whole;
       continue;
     }
-    const attribute = (key: string) => new RegExp(`\\s${key}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(attributes)?.slice(1).find((value) => value !== undefined) ?? "";
-    const hides = /\shidden(?=[\s=/]|$)/i.test(attributes.replace(/"[^"]*"|'[^']*'/g, ""))
-      || /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(attribute("style"))
-      || attribute("class").split(/\s+/).some((value) => hidden.has(`.${value}`))
-      || hidden.has(`#${attribute("id")}`)
-      || (tag === "a" && (/\sonclick\s*=/i.test(attributes) || /^\s*(?:#|javascript:)/i.test(attribute("href"))));
+    const element: TemplateElement = { tag, attributes: new Map([...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""])) };
+    const attribute = (key: string) => element.attributes.get(key) ?? "";
+    const inline = VISIBILITY.exec(attribute("style"))?.[1].toLowerCase();
+    const path = [...CARD_PATH, ...open, element];
+    const hides = element.attributes.has("hidden")
+      || (inline ? inline === "none" || inline === "hidden" : rules.find((rule) => ruleMatches(rule.parts, path))?.hides)
+      || (tag === "a" && (element.attributes.has("onclick") || /^\s*(?:#|javascript:)/i.test(attribute("href"))));
     if (!depth && !hides) output += whole.replace(DESIGN_ATTRIBUTE, "");
     if (!VOID_ELEMENT.test(tag)) {
-      open.push({ tag, hides });
+      open.push({ ...element, hides });
       if (hides) depth += 1;
     }
   }

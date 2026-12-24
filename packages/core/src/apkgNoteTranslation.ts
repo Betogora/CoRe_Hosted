@@ -295,7 +295,7 @@ function analyzeTemplate(source: string, model: AnkiModel) {
   scan(ast.nodes);
   const refs: TemplateRef[] = [];
   let answerSide = false;
-  const visit = (nodes: SafeTemplateAstNode[], conditions: number[], negations: number[], behindButton: boolean) => {
+  const visit = (nodes: SafeTemplateAstNode[], conditions: number[], negations: number[], buttons: number[]) => {
     nodes.forEach((node, index) => {
       if (node.kind === "text") {
         if (/<hr\b[^>]*\bid\s*=\s*["']?answer\b/i.test(node.value)) answerSide = true;
@@ -304,7 +304,7 @@ function analyzeTemplate(source: string, model: AnkiModel) {
       } else if (node.kind === "conditional") {
         const ordinal = model.fields.indexOf(node.sourceName);
         const button = node.children.some((child) => child.kind === "text" && /<button\b|\sonclick\s*=/i.test(child.value));
-        visit(node.children, node.inverted || ordinal < 0 ? conditions : [...conditions, ordinal], node.inverted && ordinal >= 0 ? [...negations, ordinal] : negations, behindButton || button);
+        visit(node.children, node.inverted || ordinal < 0 ? conditions : [...conditions, ordinal], node.inverted && ordinal >= 0 ? [...negations, ordinal] : negations, button ? [...buttons, ordinal] : buttons);
       } else {
         const ordinal = model.fields.indexOf(node.sourceName);
         if (ordinal < 0) return;
@@ -320,7 +320,7 @@ function analyzeTemplate(source: string, model: AnkiModel) {
           conditions,
           negations,
           answerSide,
-          behindButton,
+          behindButton: buttons.includes(ordinal),
           hidden: /<[a-z][^>]*display\s*:\s*none/i.test(previous.slice(previous.lastIndexOf("</") + 1)),
           line: {
             before: staticText(before.split(BLOCK_BREAK).at(-1)!).replace(LEADING_SEPARATOR, ""),
@@ -332,7 +332,7 @@ function analyzeTemplate(source: string, model: AnkiModel) {
       }
     });
   };
-  visit(ast.nodes, [], [], false);
+  visit(ast.nodes, [], [], []);
   return { refs, hasAnswerMarker: answerSide };
 }
 
@@ -392,7 +392,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     // A front that is entirely wrapped in `{{#Field}}` only exists when that field is filled, one wrapped in
     // `{{^Field}}` only when it is empty; a prompt holds one of the two, and the filled condition wins.
     const enclosing = (of: (ref: TemplateRef) => number[]) => displayed.length
-      ? [...new Set(of(displayed[0]))].filter((ordinal) => !question.includes(ordinal) && displayed.every((ref) => of(ref).includes(ordinal)))
+      ? [...new Set(of(displayed[0]))].filter((ordinal) => (question.length > 1 || question[0] !== ordinal) && displayed.every((ref) => of(ref).includes(ordinal)))
       : [];
     const required = enclosing((ref) => ref.conditions);
     const forbidden = enclosing((ref) => ref.negations);
