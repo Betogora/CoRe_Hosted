@@ -33,7 +33,7 @@ test("the copied text names counts, median and p95 per metric, then coarse conte
 
 test("the copied text contains only keys from a fixed list and only numbers or coarse classes", () => {
   const metricLabels = [
-    "Antwort anzeigen", "Bewertung bis nächste Karte", "Suche in der Kartenverwaltung",
+    "Lernstart bis zur ersten Karte", "Antwort anzeigen", "Bewertung bis nächste Karte", "Suche in der Kartenverwaltung",
     "Sitzung prüfen", "Lokalen Arbeitsbereich starten", "Cloud-Stand nach Start laden", "Synchronisation nach Start",
     "Lokale Datenbank öffnen", "Erste Stapelzahlen",
     "Cloud-Stand abrufen", "Cloud-Stand übernehmen",

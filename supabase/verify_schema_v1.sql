@@ -272,6 +272,7 @@ begin
      or to_regprocedure('public.get_account_bootstrap(text,integer,integer)') is null
      or to_regprocedure('public.get_account_due_forecast()') is null
      or to_regprocedure('public.pull_account_catalog_delta(bigint,integer,integer)') is null
+     or to_regprocedure('public.list_catalog_steps(bigint)') is null
      or to_regprocedure('public.list_study_catalog(uuid[])') is null
      or to_regprocedure('public.apply_entity_mutations(text,jsonb,uuid)') is null
      or to_regprocedure('public.list_account_card_study_states(uuid[],uuid,integer)') is null
@@ -304,6 +305,7 @@ begin
       'public.get_account_bootstrap(text,integer,integer)',
       'public.get_account_due_forecast()',
       'public.pull_account_catalog_delta(bigint,integer,integer)',
+      'public.list_catalog_steps(bigint)',
       'public.list_study_catalog(uuid[])',
       'public.list_account_card_study_states(uuid[],uuid,integer)',
       'public.hydrate_account_cards(uuid[],uuid[])',

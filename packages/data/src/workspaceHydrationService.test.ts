@@ -535,7 +535,7 @@ test("mit vollständigem Katalog startet das Lernen ohne Katalogabruf und hydrie
   repository.close();
 });
 
-test("der Lernstart fragt bei unvollständigem Katalog einmal nach den nächsten Karten aller Stapel", async () => {
+test("der Lernstart fragt bei unvollständigem Katalog einmal nach den nächsten Karten aller Stapel, außer sie warten selbst noch auf den Versand", async () => {
   const userId = randomUUID();
   const decks = Array.from({ length: 6 }, (_value, index) => createCoreDeck({ id: `deck-${index}`, name: `Stapel ${index}`, parentDeckId: index ? "deck-0" : null }));
   const repository = await openTestRepository({ userId, initialState: workspace(userId, decks, []), device: createTestDevice() });
@@ -552,6 +552,12 @@ test("der Lernstart fragt bei unvollständigem Katalog einmal nach den nächsten
   await withNavigator({ onLine: true }, () => service.prepareStudyWindow(decks.map((deck) => deck.id), { now: "2026-08-17T10:00:00.000Z", timeZone: "UTC" }));
   assert.deepEqual(requests, [], "ein vollständiger Katalog kennt sie schon");
   await repository.applyCloudCatalogPages([{ table: "cards", entities: [], cursor: 1 }]);
+  const imported = graph("deck-1", "import", "Frage", CREATED_AT);
+  await repository.saveNoteGraphs([{ previous: null, next: imported }]);
+  const study = await withNavigator({ onLine: true }, () => service.prepareStudyWindow(["deck-1"], { now: "2026-08-17T10:00:00.000Z", timeZone: "UTC" }));
+  assert.deepEqual([requests, study.cards.length], [[], 1], "ein eben importierter Stapel startet vom Gerät");
+  const summary = { deckId: "deck-2", totalCount: 1, newCount: 1, learningCount: 0, matureCount: 0, suspendedCount: 0, activeVariantCount: 0, updatedAt: null };
+  await repository.applyCloudCatalogPages([{ table: "deck_study_summaries", entities: [summary], cursor: 1 }]);
   await withNavigator({ onLine: true }, () => service.prepareStudyWindow(decks.map((deck) => deck.id), { now: "2026-08-17T10:00:00.000Z", timeZone: "UTC" }));
   assert.deepEqual(requests, [decks.map((deck) => deck.id)]);
   repository.close();

@@ -80,7 +80,7 @@ async function serveBuild(directory: string, tls: ReturnType<typeof certificate>
 }
 
 function requestKey(method: string, url: URL, body: string) {
-  const cursor = url.pathname.endsWith("/pull_account_catalog_delta") ? `#${createHash("sha1").update(body).digest("hex").slice(0, 8)}` : "";
+  const cursor = url.pathname.endsWith("/pull_account_catalog_delta") ? `#${(JSON.parse(body) as { p_cursor: number }).p_cursor}` : "";
   return `${method} ${url.pathname}${cursor}`;
 }
 

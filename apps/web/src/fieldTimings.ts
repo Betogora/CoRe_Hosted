@@ -3,6 +3,7 @@ import { appPerformanceMeasures } from "#data/appPerformance.ts";
 import { APP_RUNTIME_INFO } from "./appRuntime.ts";
 
 const interactionEnds = {
+  "core:study_start": "card-frame",
   "core:answer_shown": "card-frame",
   "core:rating_to_next_card": "card-frame",
   "core:card_search_results": "card-list",

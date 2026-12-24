@@ -35,8 +35,6 @@ interface ShownChange {
 }
 
 const RETRY_DELAY_MS = 5_000;
-/** Rows of a catalog page per transaction, so a card to learn waits for less than 0.1 s behind one. */
-const CATALOG_ROWS_PER_WRITE = 1_000;
 
 export async function createReplicaRepository({ userId, connection }: { userId: string; connection: ReplicaConnection }): Promise<WorkspaceRepository> {
   markStartupPhaseStarted("databaseOpen");
@@ -276,6 +274,7 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
       const [graph] = body && deckIds.includes(body.card.deckId) ? await loadNoteGraphs([body.note.id]) : [null];
       return { ...result, selected: graph && body ? { ...graph, cardId: body.card.id } : null };
     },
+    isAheadOfCloud: (deckIds) => call("isAheadOfCloud", deckIds),
     listCatalogPage: (deckId, { cursor, limit, sort } = {}) => call("listCatalogPage", deckId, { cursor, limit, sort }),
     listTagDirectory: () => call("listTagDirectory"),
     listNoteTypes: () => call("listNoteTypes"),
@@ -366,17 +365,7 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
       else await stored;
     },
     completeCatalogReconciliation: (serverCatalogCursor) => call("completeCatalog", serverCatalogCursor ?? null),
-    async applyCloudCatalogPages(pages, options = {}) {
-      if (pages.reduce((sum, page) => sum + page.entities.length, 0) <= CATALOG_ROWS_PER_WRITE) return call("applyCloudCatalogPages", pages, options);
-      for (const page of pages) {
-        for (let start = 0; start < page.entities.length; start += CATALOG_ROWS_PER_WRITE) {
-          const entities = page.entities.slice(start, start + CATALOG_ROWS_PER_WRITE) as typeof page.entities;
-          await call("applyCloudCatalogPages", [{ ...page, entities, cursor: 0 }], options);
-        }
-      }
-      // Moves the cursor on last, so an interrupted page comes again as a whole.
-      return call("applyCloudCatalogPages", pages.map((page) => ({ ...page, entities: [] })), options);
-    },
+    applyCloudCatalogPages: (pages, options = {}) => call("applyCloudCatalogPages", pages, options),
     applyDueForecast: (forecast) => call("applyDueForecast", forecast),
     applyHydratedBodies: (bodies, state = "cached", reloadedNoteIds = []) => call("applyHydratedBodies", bodies, state, reloadedNoteIds),
     /** Waits for room like any shown change, so the sync can go on and later deck changes build on the new revision. */

@@ -164,6 +164,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 | `get_account_bootstrap` | Stapel, Summaries, Tagesübersicht |
 | `get_account_due_forecast` | Fälligkeitsprognose |
 | `pull_account_catalog_delta` | Katalog-Delta seit Cursor (Spalten, Wertzeilen) |
+| `list_catalog_steps` | Anfänge der Katalogseiten nach einem Cursor, je 1.000 Änderungen |
 | `list_study_catalog` | nächste Lernkarten einiger Stapel, solange der Katalog lädt |
 | `hydrate_account_cards` | Kartenkörper und Inhalte |
 | `list_account_card_study_states` | Lernstände ganzer Stapel ohne Körper, nicht in die Replica |
@@ -187,7 +188,8 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - Der Katalog führt je Karte alle Such- und Sortierwerte (Lernstand, Flagge, Lernbremse, Tags, Inhaltsform, Bewertungsverlauf); die Cloud verbindet dafür `cards` und `notes` (ADR-055), lokal `replicaCatalog.ts` die Deltazeilen mit den gespeicherten Inhaltswerten; lokale Schreibungen führen sie fort.
 - `parseCardSearchQuery` liefert Klauseln, die alle zutreffen müssen. Relative Begriffe löst ein `CardSearchContext` vorher zu festen Grenzen und IDs auf. `matchesCardSearch` wertet sie aus; ein fehlender Wert trifft nie, seine Verneinung immer.
 - `catalogSearchIndex.ts` beantwortet jede Seite lokal (ADR-048). `notes.search_fields` nennt je Feld seine Stelle im Suchtext (`{n,s,l}`, Zeichen), sonst den Text (`{n,t}`).
-- Eine Delta-Seite bringt bis zu 5.000 Zeilen oder 4 MiB, weil jede einen Netzumlauf kostet; geschrieben wird sie in Transaktionen zu 1.000 Zeilen, damit Lesezugriffe dazwischenkommen, und der Cursor rückt erst nach der letzten vor. Eine Karte oder ein Inhalt mit ausstehender Änderung behält dabei seine lokale Zeile.
+- Große Deltas laden als Seiten nebeneinander, deren Anfänge `list_catalog_steps` nennt, und werden in der Reihenfolge des Cursors geschrieben. Die Seitengröße richtet sich nach der Antwortzeit. Solange eine Lernrunde vorbereitet wird, fordert der Katalog keine weitere Seite an und schreibt keine (`catalogPriority.ts`).
+- Eine Seite ist eine Transaktion, weil jede einen großen Teil der Indizes neu schreibt. Wartet ein anderer Aufruf, endet sie nach dem laufenden Teil von 1.000 Zeilen und geht danach weiter; der Cursor rückt erst mit dem letzten Teil vor. Eine Karte oder ein Inhalt mit ausstehender Änderung behält dabei seine lokale Zeile.
 
 ### Kartenverwaltung
 
@@ -201,7 +203,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - `preactReactParity.ts` gleicht den Effektzeitpunkt nach Nutzereingaben und die Rückkehr kontrollierter Felder zum gerenderten Wert bei abgelehnter Eingabe an React an. Später eingefügte Elemente nutzen `focusOnMount` statt `autoFocus`. Fokus, Escape und Schließen von Popover und Select im Browser prüfen. React-Modultests decken diese Unterschiede nicht ab (ADR-054).
 
 - Vercel revalidiert HTML und Service Worker; Assets sind unveränderlich, ohne SPA-Rewrite. `apps/web/public/sw.js` startet App-Routen aus dem gespeicherten HTML (Netzstand ab dem nächsten Start), cacht JavaScript nur mit passendem MIME-Typ und behält Assets der letzten zwei Builds (`sw-assets.json`). Kein automatischer Reload: offene Entwürfe bleiben.
-- Der Bildschirm der geöffneten URL und der Code der ersten Kontoabfrage laden und starten neben der Sitzungsprüfung. Alle anderen Bildschirm-Chunks lädt das automatische Vorladen nur herunter; ausgeführt werden sie erst bei Absicht oder Aufruf.
+- Der Bildschirm der geöffneten URL und der Code der ersten Kontoabfrage laden und starten neben der Sitzungsprüfung. Alle anderen Bildschirm-Chunks lädt das automatische Vorladen nur herunter; ausgeführt werden sie erst bei Absicht oder Aufruf. Hinter dem Anmeldebildschirm laden Kontocode und SQLite samt Worker vor, damit sie nicht erst nach der Anmeldung mit dem Katalog um die Leitung ringen.
 
 ## API-Vertrag
 

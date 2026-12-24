@@ -2,6 +2,7 @@ import { APP_RUNTIME_INFO } from "./appRuntime.ts";
 import { FIELD_TIMING_METRICS, type FieldTimingMetric, type FieldTimingSamples } from "./fieldTimings.ts";
 
 const FIELD_TIMING_LABELS: Readonly<Record<FieldTimingMetric, string>> = {
+  "core:study_start": "Lernstart bis zur ersten Karte",
   "core:answer_shown": "Antwort anzeigen",
   "core:rating_to_next_card": "Bewertung bis nächste Karte",
   "core:card_search_results": "Suche in der Kartenverwaltung",

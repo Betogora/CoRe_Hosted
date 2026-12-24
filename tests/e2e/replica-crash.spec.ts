@@ -7,9 +7,8 @@ const CONFIRMED = 5_000;
 
 /** Runs the app's database module; the page passes its requests on. */
 const WORKER = `
-  import { openReplicaDatabase } from "/src/replicaSqlite.ts";
   if (location.search) delete FileSystemFileHandle.prototype.createSyncAccessHandle;
-  const opening = openReplicaDatabase("crash.db");
+  const opening = import("/src/replicaSqlite.ts").then(({ openReplicaDatabase }) => openReplicaDatabase("crash.db"));
   const operations = {
     open: async () => { await opening; },
     create: async () => (await opening).write(async (session) => {

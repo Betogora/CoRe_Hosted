@@ -1142,6 +1142,7 @@ export type Database = {
           tag: string
         }[]
       }
+      list_catalog_steps: { Args: { p_cursor: number }; Returns: number[] }
       list_releasable_media: { Args: { p_limit?: number }; Returns: Json }
       list_retranslation_candidates: {
         Args: { p_current_versions: Json; p_cursor?: string; p_limit?: number }

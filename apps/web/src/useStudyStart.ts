@@ -3,6 +3,8 @@ import { createReviewReturnContext, createStudyRoute, createViewRoute, reviewRet
 import { currentLearningDay } from "./dashboardWidgets.ts";
 import type { DeckCommands } from "#data/deckCommands.ts";
 import { EXAM_SESSION_DECK_ID } from "#core/examPlanSettings.ts";
+import { preloadStudyMode } from "./appFeatureLoading.tsx";
+import { cancelFieldTiming, startFieldTiming } from "./fieldTimings.ts";
 import { HIT_SESSION_DECK_ID, type HitStudyOrder } from "#core/hitStudySession.ts";
 import type { EmptyStudyStart, StudyPreparationCommands, StudyPreparationFailure } from "#data/studyPreparation.ts";
 import type { useLearningClock } from "./useLearningClock.ts";
@@ -74,9 +76,12 @@ export function useStudyStart({ preparation, session, navigation, deckCommands, 
     const preparationKey = deck.id;
     if (session.preparingKeyRef.current === preparationKey) return;
     session.preparingKeyRef.current = preparationKey;
+    startFieldTiming("core:study_start");
+    preloadStudyMode();
     try {
       setStudyPreparationFailure(null);
       const outcome = await preparation?.prepareStart(deck.id, now);
+      if (outcome?.status !== "ready") cancelFieldTiming("card-frame");
       if (outcome?.status === "failed") {
         setStudyPreparationFailure(outcome.failure);
         return;
