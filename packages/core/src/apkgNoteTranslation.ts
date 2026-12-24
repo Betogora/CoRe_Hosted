@@ -168,7 +168,7 @@ function plainText(html: string): string {
 }
 
 function hasContent(html: string): boolean {
-  return plainText(html).length > 0 || /<(?:img|audio|video)\b|\[sound:/i.test(html);
+  return plainText(html).length > 0 || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html);
 }
 
 function decodeHtmlEntities(value: string): string {

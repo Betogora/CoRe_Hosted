@@ -389,3 +389,12 @@ test("Eine Bedingung um die ganze Vorderseite bleibt an der Karte, auch mit Knop
   ]);
   assert.deepEqual(graph.cards.map((item) => item.promptKey), ["anki-0"]);
 });
+
+test("Ein Feld nur aus einer Zeichnung fragt wie eines mit Bild", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 9: model("9", ["Karte", "Name"], [["{{Karte}}", "{{Name}}"]]) },
+    notes: [note("100", "9", ['<svg viewBox="0 0 9 9"><path d="M0 0L9 9"/></svg>', "Croydon"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual([graph.notes[0].translator?.id, graph.cards.length], ["generic", 1]);
+});

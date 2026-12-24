@@ -35,7 +35,34 @@ const tagAttributes: Record<string, string[]> = {
   video: ["src", "controls", "preload", "loop", "muted", "poster", "width", "height"],
 };
 
-const allowList = getDefaultWhiteList();
+// Drawings inside a field, such as pitch accents and maps. No element that runs, loads, links or embeds HTML.
+const SVG_PAINT = [
+  "fill", "fill-opacity", "fill-rule", "stroke", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "stroke-opacity", "stroke-width",
+  "opacity", "font-family", "font-size", "font-weight", "text-anchor",
+];
+const SVG_TAGS = Object.fromEntries(Object.entries({
+  svg: ["viewbox", "preserveaspectratio", "width", "height"],
+  g: [],
+  path: ["d"],
+  circle: ["cx", "cy", "r"],
+  ellipse: ["cx", "cy", "rx", "ry"],
+  line: ["x1", "x2", "y1", "y2"],
+  polygon: ["points"],
+  polyline: ["points"],
+  rect: ["x", "y", "width", "height", "rx", "ry"],
+  text: ["x", "y", "dx", "dy"],
+  tspan: ["x", "y", "dx", "dy"],
+}).map(([tag, attributes]) => [tag, [...attributes, "transform", ...SVG_PAINT]]));
+const SVG_STYLE_PROPERTIES = new Set([...SVG_PAINT, "width", "height", "max-width", "vertical-align"]);
+
+function sanitizeSvgStyle(value: string) {
+  return value.split(";").filter((declaration) => {
+    const [property, ...rest] = declaration.split(":");
+    return SVG_STYLE_PROPERTIES.has(property.trim().toLowerCase()) && SAFE_CSS_VALUE.test(rest.join(":").trim());
+  }).map((declaration) => declaration.trim()).join(";");
+}
+
+const allowList: Record<string, string[] | undefined> = { ...getDefaultWhiteList(), ...SVG_TAGS };
 for (const tag of ["audio", "img", "mark", "picture", "ruby", "rt", "source", "track", "video"]) {
   allowList[tag] ??= [];
 }
@@ -81,7 +108,8 @@ const options: IFilterXSSOptions = {
     return undefined;
   },
   safeAttrValue(tag, name, value, cssFilter) {
-    if (name === "style") return escapeAttrValue(sanitizeStyle(value));
+    if (name === "style") return escapeAttrValue(tag in SVG_TAGS ? sanitizeSvgStyle(value) : sanitizeStyle(value));
+    if (tag in SVG_TAGS && /url\s*\(/i.test(value)) return "";
     if (name === "href") return isSafeLink(value) ? escapeAttrValue(value) : "";
     if (MEDIA_ATTRIBUTES.has(name)) return isSafeMediaReference(value) ? escapeAttrValue(value) : "";
     return safeAttrValue(tag, name, value, cssFilter);
@@ -128,11 +156,12 @@ const NOTE_STYLE_PROPERTIES = new Set([
 ]);
 const RELATIVE_FONT_SIZE = /^(?:\d+(?:\.\d+)?(?:em|rem|%)|smaller|larger)$/i;
 const PERCENT_WIDTH = /^\d+(?:\.\d+)?%$/;
-const noteAllowList = getDefaultWhiteList();
+const noteAllowList: Record<string, string[] | undefined> = getDefaultWhiteList();
 for (const tag of ["audio", "img", "mark", "rp", "rt", "ruby", "source", "video"]) noteAllowList[tag] = [];
 for (const tag of Object.keys(noteAllowList)) {
   noteAllowList[tag] = [...NOTE_GLOBAL_ATTRIBUTES, ...(NOTE_TAG_ATTRIBUTES[tag] ?? [])];
 }
+for (const [tag, attributes] of Object.entries(SVG_TAGS)) noteAllowList[tag] = [...NOTE_GLOBAL_ATTRIBUTES, ...attributes];
 
 function sanitizeNoteStyle(value: string) {
   return value
@@ -163,17 +192,18 @@ const noteHtmlFilter = new FilterXSS({
   onIgnoreTagAttr(_tag, name, value) {
     return /^(?:data|aria)-[\w-]+$/i.test(name) ? `${name}="${escapeAttrValue(value)}"` : undefined;
   },
-  onTagAttr(_tag, name, rawValue, isWhiteAttr) {
+  onTagAttr(tag, name, rawValue, isWhiteAttr) {
     if (!isWhiteAttr) return undefined;
     const value = friendlyAttrValue(rawValue);
     const trimmed = value.trim();
+    const drawing = tag in SVG_TAGS;
     const safe = name === "style"
-      ? sanitizeNoteStyle(value)
+      ? drawing ? sanitizeSvgStyle(value) : sanitizeNoteStyle(value)
       : name === "href"
         ? /^(?:https?:\/\/|mailto:)/i.test(trimmed) ? trimmed : ""
         : name === "src" || name === "poster"
           ? isNoteMediaReference(value) ? trimmed : ""
-          : null;
+          : drawing && /url\s*\(/i.test(value) ? "" : null;
     if (safe === null) return undefined;
     return safe ? `${name}="${escapeAttrValue(safe)}"` : "";
   },
@@ -184,7 +214,7 @@ const noteHtmlFilter = new FilterXSS({
  * no tag, as in `pH < 7`: xss would drop the text up to the next `>`.
  */
 function markupOnly(html: string) {
-  return html.replace(/<(script|style|iframe|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "").replace(/<(?![a-z/!?])/gi, "&lt;");
+  return html.replace(/<(script|style|iframe|template|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "").replace(/<(?![a-z/!?])/gi, "&lt;");
 }
 
 function sanitize(filter: { process(html: string): string }, html: string) {

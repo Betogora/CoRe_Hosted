@@ -36,7 +36,7 @@ function unitNumber(value: unknown): number | null {
 }
 
 function noteFieldHasContent(html: string): boolean {
-  return stripSanitizedHtml(html).replace(/&nbsp;/gi, " ").trim().length > 0 || /<(?:img|audio|video)\b|\[sound:/i.test(html);
+  return stripSanitizedHtml(html).replace(/&nbsp;/gi, " ").trim().length > 0 || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html);
 }
 
 /** Cloze ordinals in Anki syntax, including `{{c1,2::…}}` and nested deletions; null when a deletion is not closed. */

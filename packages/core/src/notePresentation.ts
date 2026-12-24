@@ -45,7 +45,7 @@ export function notePlainText(value: string): string {
       return code <= 0x10ffff ? String.fromCodePoint(code) : match;
     }).replace(/\s+/g, " ").trim();
 }
-const showsContent = (html: string) => Boolean(notePlainText(html)) || /<(?:img|audio|video)\b|\[sound:/i.test(html);
+const showsContent = (html: string) => Boolean(notePlainText(html)) || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html);
 
 // Inline: \(…\) and [$]…[/$]; display: \[…\], [$$]…[/$$] and [latex]…[/latex].
 const MATH = /\\\(([\s\S]*?)\\\)|\[\$\]([\s\S]*?)\[\/\$\]|\\\[([\s\S]*?)\\\]|\[\$\$\]([\s\S]*?)\[\/\$\$\]|\[latex\]([\s\S]*?)\[\/latex\]/gi;
@@ -269,6 +269,8 @@ const NOTE_CARD_CSS = `
   td,th{padding:.375rem .625rem;border:1px solid var(--core-border);text-align:left;vertical-align:top}
   audio{display:block;width:100%;max-width:28rem;margin:.75rem 0}
   video{display:block;max-width:100%;margin:.75rem 0;border-radius:.75rem}
+  svg{max-width:100%}
+  svg:not([fill]){fill:currentColor}
   ${APP_PART_CSS}
 `;
 

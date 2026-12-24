@@ -117,6 +117,7 @@ const CARD_PATH: TemplateElement[] = [
 const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 const TEMPLATE_PART = /(\{\{[\s\S]*?\}\})|<!--[\s\S]*?(?:-->|$)|<(script|style|button|select|textarea|iframe|object)\b[^>]*>[\s\S]*?(?:<\/\2\s*>|$)|<(\/?)([a-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*|[^>]*)>/gi;
 const DESIGN_ATTRIBUTE = /\s(?:class|id|data-[\w-]+|on\w+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/gi;
+const DRAWING = /^(?:svg|g|path|circle|ellipse|line|polygon|polyline|rect|text|tspan)$/;
 const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 
 /**
@@ -139,11 +140,13 @@ export function visibleTemplate(source: string, css: string): string {
     }
     if (!name) continue;
     const tag = name.toLowerCase();
+    // A drawing of the template gets its size and colours from the CSS; without it only its text remains.
+    const markup = DRAWING.test(tag) ? " " : whole.replace(DESIGN_ATTRIBUTE, "");
     if (closing) {
       const start = open.map((element) => element.tag).lastIndexOf(tag);
       const inside = depth > 0;
       if (start >= 0) for (const element of open.splice(start)) if (element.hides) depth -= 1;
-      if (!inside) output += whole;
+      if (!inside) output += markup;
       continue;
     }
     const element: TemplateElement = { tag, attributes: new Map([...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""])) };
@@ -153,7 +156,7 @@ export function visibleTemplate(source: string, css: string): string {
     const hides = element.attributes.has("hidden")
       || (inline ? inline === "none" || inline === "hidden" : rules.find((rule) => ruleMatches(rule.parts, path))?.hides)
       || (tag === "a" && (element.attributes.has("onclick") || /^\s*(?:#|javascript:)/i.test(attribute("href"))));
-    if (!depth && !hides) output += whole.replace(DESIGN_ATTRIBUTE, "");
+    if (!depth && !hides) output += markup;
     if (!VOID_ELEMENT.test(tag)) {
       open.push({ ...element, hides });
       if (hides) depth += 1;

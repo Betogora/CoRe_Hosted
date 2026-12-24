@@ -20,3 +20,7 @@ test("Abschnittsmarken in versteckten Elementen bleiben, spätere Regeln und Inl
   assert.equal(visibleTemplate(`<i class="a">x</i>`, ".a { display: none } .a { display: inline }"), "<i>x</i>");
   assert.equal(visibleTemplate(`<i class="a" style="display: inline">x</i><i hidden>y</i>`, ".a { display: none }"), `<i style="display: inline">x</i>`);
 });
+
+test("Zeichnungen der Vorlage hängen an ihrem CSS und hinterlassen ohne es nur ihren Text", () => {
+  assert.equal(visibleTemplate(`<svg viewBox="0 0 9 9"><rect class="box"/><text class="number">{{Nummer}}</text><text>{{Symbol}}</text></svg>`, "").replace(/\s+/g, " ").trim(), "{{Nummer}} {{Symbol}}");
+});
