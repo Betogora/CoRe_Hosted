@@ -602,3 +602,16 @@ test("Was das CSS der Vorlage in einem Feld versteckt, fehlt vorn und steht in d
   assert.equal(await text("{{Satz}}", "{{FrontSide}}<hr id=answer>{{Übersetzung}}", "answer"), "Ordnung Satz Ordo Reihenfolge");
   assert.equal(await text("{{Satz}}", "{{Satz}}<hr id=answer>{{Übersetzung}}", "answer"), "Ordo Reihenfolge Ordnung");
 });
+
+test("Antworten auf Knöpfen stehen in der Frage, und Begründungen folgen hinten ihrer Antwort", async () => {
+  const css = `${PLAIN_CSS} .wahl { display: flex } .wahl i { display: block }`;
+  const names = ["Frage", "A", "B", "Warum A", "Warum B"];
+  const fields = names.map((name, index): [string, NoteField["role"]] => [name, index < 3 ? "prompt" : "answer"]);
+  const front = `<p>{{Frage}}</p><button class="wahl"><b>A</b><span>{{A}}</span></button><button class="wahl"><b>B</b><span>{{B}}</span></button><button onclick="los()">Prüfen</button>`;
+  const back = `<p>{{Frage}}</p><div class="wahl"><b>A</b><span>{{A}}<i>{{Warum A}}</i></span></div><div class="wahl"><b>B</b><span>{{B}}<i>{{Warum B}}</i></span></div><script>faerbe()</script>`;
+  const card = (side: "question" | "answer") => renderLayout(layoutSource(names, front, back, { css }), ["Was ist nass?", "Wasser", "Sand", "flüssig", "trocken"], side, { fields, interaction: asks(["f0", "f1", "f2"], ["f3", "f4"]) });
+  assert.equal((await card("question")).accessibleText, "Was ist nass? A Wasser B Sand");
+  const answer = await card("answer");
+  assert.equal(answer.accessibleText, "A Wasser flüssig B Sand trocken");
+  assert.match(bodyOf(answer), /<i class="core-line">flüssig<\/i>/);
+});

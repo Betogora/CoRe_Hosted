@@ -314,6 +314,7 @@ const NOTE_CARD_CSS = `
   td,th{padding:.375rem .625rem;border:1px solid var(--core-border);text-align:left;vertical-align:top}
   audio{display:block;width:100%;max-width:28rem;margin:.75rem 0}
   .core-template-image{max-height:3.5rem}
+  .core-line{display:block}
   video{display:block;max-width:100%;margin:.75rem 0;border-radius:.75rem}
   svg{max-width:100%}
   svg:not([fill]){fill:currentColor}
@@ -393,8 +394,8 @@ interface CoreTemplate {
   back: SafeTemplateAstNode[];
   /** The template's own HTML is sanitized once here; with fields inside its tags only the expanded card can be. */
   clean: boolean;
-  /** The back's own texts: whether one shows nothing or the same as one of the front, its tags alone, and its HTML without breaks at its start. */
-  leading: Map<SafeTemplateAstNode, { blank: boolean; repeats: boolean; marksAnswer: boolean; tags: string; html: string }>;
+  /** The back's own texts: whether one shows nothing or the same as one of the front, its tags alone, its HTML without breaks at its start, and what it adds to the last line. */
+  leading: Map<SafeTemplateAstNode, { blank: boolean; repeats: boolean; marksAnswer: boolean; tags: string; html: string; line: { starts: boolean; html: string; tags: string } }>;
   /** Fields that only a script or a control would reveal, by the side they stand on. */
   concealed: Record<"front" | "back", string[]>;
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
@@ -427,12 +428,15 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
         const text = notePlainText(value);
         const [, below] = node.value.split(ANSWER_MARK);
         const partial = /<img\b|<[^>]*$/i.test(value);
+        const lines = value.split(/<\/?(?:br|div|hr|li|p|section|table|td|tr|h[1-6])\b[^>]*>/i);
+        const tags = (html: string) => (html.match(/<(?!br\b|hr\b)[^>]*>/gi) ?? []).join("");
         return [[node, {
           blank: !text && !partial,
           repeats: frontTexts.has(text) && !partial && !notePlainText(below ?? ""),
           marksAnswer: below !== undefined,
-          tags: (text && " ") + (value.match(/<(?!br\b|hr\b)[^>]*>/gi) ?? []).join(""),
+          tags: (text && " ") + tags(value),
           html: value.replace(/^(?:\s|&nbsp;|<[^>]*>)+/, (start) => start.replace(/<[bh]r\b[^>]*>/gi, "")),
+          line: { starts: lines.length > 1, html: lines.at(-1)!, tags: tags(lines.at(-1)!) },
         }]];
       })),
       concealed,
@@ -489,6 +493,9 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
   // An answer below its question does not begin with a break, nor by repeating the question up to its end mark.
   let leading = Boolean(core?.asked);
   let repeating = leading;
+  // The part of the repeated question that stands on the last line.
+  let line: { start: number; nodes: SafeTemplateAstNode[] } = { start: 0, nodes: [] };
+  const repeated = new Set<string>();
   const value = (fieldId: string, name: string) => fieldId.startsWith("special:") ? context.special[name] ?? "" : context.fields.get(fieldId)?.html ?? "";
   const shownValue = (fieldId: string, name: string) => {
     const field = context.fields.get(fieldId);
@@ -506,6 +513,10 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const start = leading ? core!.template.leading.get(node)! : null;
         leading = Boolean(start && (start.blank || (repeating && start.repeats)));
         html += !start ? core ? node.value.replaceAll(ANSWER_MARK, "") : node.value : leading ? start.tags : start.html;
+        if (leading) {
+          if (start!.line.starts) line = { start: html.length - start!.line.tags.length, nodes: [] };
+          line.nodes.push({ kind: "text", value: start!.line.html });
+        }
         if (start?.marksAnswer) repeating = false;
         if (!inTag) tagStart = length;
         inTag = !core?.template.clean && OPEN_TAG.test(html.slice(tagStart));
@@ -525,9 +536,20 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         }
         const supplement = ["extra", "source", "note"].includes(core?.fields.get(node.fieldId)?.role ?? "");
         if (supplement && core!.side === "question") continue;
-        if (leading && repeating && core!.asked!.has(fieldUse(node))) continue;
+        if (leading && repeating && core!.asked!.has(fieldUse(node))) {
+          line.nodes.push(node);
+          repeated.add(fieldUse(node));
+          continue;
+        }
         // The question left a supplement out, so the texts around it may still repeat the front's.
-        if (leading && !supplement && !emptyField(value(node.fieldId, node.sourceName))) leading = false;
+        if (leading && !supplement && !emptyField(value(node.fieldId, node.sourceName))) {
+          leading = false;
+          // An answer that goes through the question and adds to its lines, such as reasons to options, repeats the line it adds to.
+          if (repeating && line.nodes.some((part) => part.kind === "field") && [...core!.asked!].some((use) => !repeated.has(use))) {
+            html = html.slice(0, line.start);
+            walk(line.nodes);
+          }
+        }
         const shown = shownValue(node.fieldId, node.sourceName);
         if (!node.filters.includes("type") && !emptyField(shown)) {
           context.shown.add(node.fieldId);
