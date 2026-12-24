@@ -347,7 +347,7 @@ interface CoreContext extends LayoutContext {
   template: CoreTemplate;
 }
 
-interface PreparedLayoutCss { ownDesign: boolean; css: string; nightRules: boolean; media: string[]; rtl: boolean }
+interface PreparedLayoutCss { ownDesign: boolean; css: string; media: string[]; rtl: boolean }
 // Each note type's CSS and each template's parsed sides are prepared once, not per card or page turn.
 const layoutCssCache = new WeakMap<NoteTypeSource, PreparedLayoutCss>();
 const layoutAstCache = new WeakMap<LayoutTemplate, Record<"front" | "back", SafeTemplateAstNode[]>>();
@@ -361,7 +361,6 @@ function layoutCss(source: NoteTypeSource) {
     prepared = {
       ownDesign: hasOwnDesign(source.css),
       css,
-      nightRules: /night_?mode/i.test(css),
       media: cssMediaNames(css),
       rtl: /\.card\b[^{}]*\{[^}]*direction\s*:\s*rtl/i.test(css),
     };
@@ -674,11 +673,11 @@ async function renderOriginalLayout({ side, surface, theme, mathCss, ...input }:
   if (note.content.speech.length) interactions.add("tts");
   if (/<audio\b/i.test(body)) interactions.add("audio");
   if (/<video\b/i.test(body)) interactions.add("video");
-  const { css, nightRules, media } = layoutCss(source);
-  // Without night rules of its own, the layout gets Anki's dark card colours so its text stays readable.
-  const night = theme.mode === "dark" && !nightRules ? ".card{background-color:#2c2c2c;color:#fcfcfc}" : "";
+  const { css, media } = layoutCss(source);
+  // Anki's own rule and place: it wins over a `.card` meant for the light design, and loses to the note type's `.card.nightMode`.
+  const night = theme.mode === "dark" ? "body.nightMode{background-color:#2c2c2c;color:#fcfcfc}" : "";
   return {
-    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${css}${night}${mathCss}`, theme.mode, surface === "review", `card card${ordinal}`),
+    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${night}${css}${mathCss}`, theme.mode, surface === "review", `card card${ordinal}`),
     accessibleText: notePlainText(body),
     mediaReferences: [...new Set([...noteContentMediaRefs(note.content), ...media])],
     interactions: [...interactions],

@@ -406,13 +406,15 @@ test("Das Originallayout steht in Ankis Kartenrahmen mit dessen Rand und Zeilenh
   assert.match(question.srcdoc, /body\{margin:20px;line-height:normal\}/);
 });
 
-test("Im Dark Mode trägt das Originallayout Ankis Nachtklassen und ohne eigene Nachtregeln Ankis dunkle Kartenfarben", async () => {
+test("Im Dark Mode trägt das Originallayout Ankis Nachtklassen und Kartenfarben, die nur gezielte Nachtregeln des Stapels ändern", async () => {
   const plain = await renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT), pokemon, "question", { mode: "dark" });
   assert.match(plain.srcdoc, /<html class="nightMode night_mode">/);
   assert.match(plain.srcdoc, /<body class="card card1 nightMode night_mode">/);
-  assert.match(plain.srcdoc, /\.card\{background-color:#2c2c2c;color:#fcfcfc\}/);
+  // Like Anki's own rule: stronger than `.card`, weaker than a later `.card.nightMode`.
+  const dark = "body.nightMode{background-color:#2c2c2c;color:#fcfcfc}";
+  assert.ok(plain.srcdoc.includes(dark));
   const own = await renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css: `${POKEMON_CSS}.nightMode .card{color:#eee}` }), pokemon, "question", { mode: "dark" });
-  assert.doesNotMatch(own.srcdoc, /#2c2c2c/);
+  assert.ok(own.srcdoc.indexOf(dark) >= 0 && own.srcdoc.indexOf(dark) < own.srcdoc.indexOf(".nightMode .card{color:#eee}"));
 });
 
 test("Im CoRe-Design spielt kein Ton und kein Video von selbst; ein Originallayout meldet seine Medien", async () => {
