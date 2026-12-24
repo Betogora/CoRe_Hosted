@@ -190,7 +190,7 @@ function WeekHeatmap({ window, formatDayLabel }: { window: StudyHeatmapWindow; f
   );
 }
 
-function StreakRun({ heatmap }: { heatmap: StudyHeatmapModel }) {
+function StreakRun({ heatmap, weekdays = false }: { heatmap: StudyHeatmapModel; weekdays?: boolean }) {
   const days = Array.from({ length: 7 }, (_, index) => shiftDayKey(heatmap.todayKey, index - 6));
   const learnedDays = days.filter((key) => (heatmap.countsByDay.get(key) ?? 0) > 0).length;
   const todayOpen = !heatmap.countsByDay.get(heatmap.todayKey);
@@ -202,6 +202,7 @@ function StreakRun({ heatmap }: { heatmap: StudyHeatmapModel }) {
         const state = learned ? "learned" : today ? "open" : "missed";
         return (
           <span key={key} className="core-study-heatmap-run-mark" data-state={state} data-today={today || undefined}>
+            {weekdays ? <span className="core-study-heatmap-run-weekday">{compactWeekLabel(key)}</span> : null}
             {state === "missed" ? <X aria-hidden="true" /> : <Flame fill={learned ? "currentColor" : "none"} aria-hidden="true" />}
           </span>
         );
@@ -210,7 +211,7 @@ function StreakRun({ heatmap }: { heatmap: StudyHeatmapModel }) {
   );
 }
 
-function MonthHeatmap({ window, formatDayLabel }: { window: StudyHeatmapWindow; formatDayLabel: (day: StudyHeatmapDay) => string }) {
+function MonthHeatmap({ window, formatDayLabel, showCounts }: { window: StudyHeatmapWindow; formatDayLabel: (day: StudyHeatmapDay) => string; showCounts: boolean }) {
   return (
     <div
       className="w-full"
@@ -219,15 +220,20 @@ function MonthHeatmap({ window, formatDayLabel }: { window: StudyHeatmapWindow; 
       data-heatmap-period="month"
       aria-label={`Lern-Heatmap für ${formatRangeLabel(window)}`}
     >
-      <div className="mx-auto mb-2 grid max-w-[28rem] grid-cols-7 gap-1.5 sm:gap-2" aria-hidden="true">
+      <div className="core-heatmap-month-weekdays mx-auto mb-2 grid max-w-[28rem] grid-cols-7 gap-1.5 sm:gap-2" aria-hidden="true">
         {window.weekdayLabels.map((label) => <span key={label} className="text-center core-caption font-medium text-core-muted">{label}</span>)}
       </div>
       <div className="core-heatmap-month-grid mx-auto grid max-w-[28rem] grid-cols-7 gap-1.5 sm:gap-2">
-        {window.days.map((day) => (
-          <HeatmapDayCell key={day.key} day={day} label={heatmapDayLabel(day, formatDayLabel)} className="core-heatmap-month-cell w-full rounded-inset">
-            <span className="core-caption font-semibold tabular-nums" style={{ color: !day.isFuture && day.level === 4 ? "var(--core-heatmap-on-strong)" : "var(--core-text)" }}>{day.dayOfMonth}</span>
-          </HeatmapDayCell>
-        ))}
+        {window.days.map((day) => {
+          const count = day.isFuture ? day.forecastCount : day.count;
+          const color = !day.isFuture && day.level === 4 ? "var(--core-heatmap-on-strong)" : "var(--core-text)";
+          return (
+            <HeatmapDayCell key={day.key} day={day} label={heatmapDayLabel(day, formatDayLabel)} className="core-heatmap-month-cell w-full rounded-inset">
+              <span className="core-caption font-semibold tabular-nums" style={{ color }}>{day.dayOfMonth}</span>
+              {showCounts && count > 0 ? <span className="core-heatmap-month-count" style={{ color }}>{count.toLocaleString("de-DE")}</span> : null}
+            </HeatmapDayCell>
+          );
+        })}
       </div>
     </div>
   );
@@ -253,7 +259,7 @@ function YearHeatmap({
     >
       <div
         className="grid w-max gap-1"
-        style={{ gridTemplateColumns: gridColumns }}
+        style={{ "--heatmap-weeks": window.weeks.length, gridTemplateColumns: gridColumns } as React.CSSProperties}
         role="img"
         data-testid="study-heatmap-grid"
         data-heatmap-period="year"
@@ -318,10 +324,12 @@ export function useHeatmapHistoryColor() {
 export function StudyHeatmap({
   heatmap,
   formatDayLabel,
+  streakAside = false,
   className = "",
 }: {
   heatmap: StudyHeatmapModel;
   formatDayLabel: (day: StudyHeatmapDay) => string;
+  streakAside?: boolean;
   className?: string;
 }) {
   const [period, setPeriod] = React.useState<StudyHeatmapPeriod>("week");
@@ -360,8 +368,15 @@ export function StudyHeatmap({
       className={`core-study-heatmap-container overflow-hidden p-0 ${className}`}
       style={createHeatmapColorStyle(historyColor)}
       data-heatmap-history-color={historyColor}
+      data-streak-aside={streakAside || undefined}
     >
       <div className="core-study-heatmap-layout">
+      {streakAside ? (
+        <div className="core-study-heatmap-aside" data-testid="study-heatmap-header">
+          <h3 className="core-study-heatmap-aside-streak"><b>{streak}</b>{" "}<span>{heatmap.currentStreak === 1 ? "Tag in Folge" : "Tage in Folge"}</span></h3>
+          <StreakRun heatmap={heatmap} weekdays />
+        </div>
+      ) : (
       <div className="core-study-heatmap-head">
       <div className="core-study-heatmap-band" style={{ "--heatmap-streak-width": streakWidth } as React.CSSProperties} data-testid="study-heatmap-header">
         <h3 className="core-study-heatmap-streak">
@@ -372,6 +387,7 @@ export function StudyHeatmap({
       </div>
       <StreakRun heatmap={heatmap} />
       </div>
+      )}
       <div className="core-study-heatmap-body">
         <div className="core-study-heatmap-controls flex w-full items-center justify-between gap-3" data-testid="study-heatmap-controls">
           <div className="core-study-heatmap-nav flex min-w-0 max-w-[16rem] flex-1 items-center">
@@ -403,7 +419,7 @@ export function StudyHeatmap({
         </div>
         <div className="core-study-heatmap-view mt-5 min-w-0">
           {period === "week" ? <WeekHeatmap window={visibleHeatmap} formatDayLabel={formatDayLabel} /> : null}
-          {period === "month" ? <MonthHeatmap window={visibleHeatmap} formatDayLabel={formatDayLabel} /> : null}
+          {period === "month" ? <MonthHeatmap window={visibleHeatmap} formatDayLabel={formatDayLabel} showCounts={streakAside} /> : null}
           {period === "year" ? <YearHeatmap window={visibleHeatmap} formatDayLabel={formatDayLabel} scrollerRef={yearScrollerRef} /> : null}
         </div>
         <div className="mt-4" data-testid="study-heatmap-legend">

@@ -184,7 +184,7 @@ test("a card moved out of the opened deck, moved back and duplicated stays reach
   const toast = page.locator('[data-toast-region="true"]');
   await expect(toast).toContainText("Karte nach „Asien“ verschoben.");
   await toast.getByRole("button", { name: "Rückgängig" }).click();
-  await expect(editor.getByTestId("card-deck").getByText("Europa", { exact: true })).toBeVisible();
+  await expect(editor.getByTestId("card-deck").getByText("Welt-Hauptstädte / Europa", { exact: true })).toBeVisible();
   await expect.poll(async () => Boolean(await storedCard(page, DECK_IDS.europe, stableId("card_world_capitals_alb")))).toBe(true);
 
   await editor.getByRole("button", { name: "Duplizieren", exact: true }).click();

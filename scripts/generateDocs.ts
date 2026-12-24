@@ -44,7 +44,7 @@ export function codeFootprint() {
     { label: "Lernen & Karten", files: ["LearnScreen", "LearningAreaHeader", "DecksScreen", "DeckContent", "cardList/CardLibrary", "StudyMode", "DeckSettingsScreen", "GlobalCardSettingsScreen", "SimulatorScreen"], color: "var(--core-learning-status-new)" },
     { label: "Erstellen & Import", files: ["CreationScreen", "CreationHome", "ManualCreationPanel", "ApkgImportPanel", "TextImportPanel", "ImportFileCard", "AiSourceCreationPanel"], color: "var(--core-learning-status-in-progress)" },
     { label: "Prüfungen", files: ["ExamPlanningScreen", "ExamPlanEditor"], color: "var(--core-action-primary)" },
-    { label: "Statistik", files: ["StatisticsScreen"], color: "var(--core-learning-status-due)" },
+    { label: "Statistik", files: ["StatisticsScreen", "StatisticsDeckTable"], color: "var(--core-learning-status-due)" },
     { label: "Konto & Sync", files: ["AuthGateScreen", "SettingsDialog", "SettingsDialogFrame", "SettingsScreen", "SyncConflictPanel"], color: "var(--core-learning-progress-completed)" },
     { label: "Hilfe", files: ["HelpScreen", "help/helpStories", "help/helpReference"], color: "var(--core-text-secondary)" },
   ];

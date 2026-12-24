@@ -194,9 +194,9 @@ export function CardLibrary({
     const step = (item: ReturnType<typeof cardItems.item>, row: ReturnType<typeof rowOf>) => item
       ? () => requestLeave(() => row ? onSelectDeck(row.entry.deckId, row.id, cardEditorTab) : setPendingHit({ listKey: item.listKey, index: item.index }))
       : null;
-    return { position: selectedPosition + 1, total: cardItems.length, onPrevious: step(previousHit, previousRow), onNext: step(nextHit, nextRow) };
+    return { onPrevious: step(previousHit, previousRow), onNext: step(nextHit, nextRow) };
     // requestLeave and onSelectDeck read the latest state when they run.
-  }, [cardEditorTab, cardItems.length, nextHit, nextRow, previousHit, previousRow, selectedPosition]);
+  }, [cardEditorTab, nextHit, nextRow, previousHit, previousRow, selectedPosition]);
   // The neighbouring hits load ahead once the open card is shown, so prev/next opens without waiting.
   React.useEffect(() => {
     if (selectedPosition < 0 || !selectedGraph) return;
