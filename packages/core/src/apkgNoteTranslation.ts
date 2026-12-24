@@ -340,7 +340,7 @@ function analyzeTemplate(source: string, model: AnkiModel) {
 
 const isHint = (ref: TemplateRef) => ref.filters.includes("hint");
 const isTypeIn = (ref: TemplateRef) => ref.filters.includes("type");
-const ttsLanguage = (ref: TemplateRef) => ref.filters.find((filter) => filter.startsWith("tts "))?.split(/\s+/)[1] ?? null;
+const ttsLanguage = (ref: TemplateRef) => ref.filters.find((filter) => filter.startsWith("tts "))?.split(/\s+/)[1]?.replace("_", "-") ?? null;
 const isDisplayed = (ref: TemplateRef) => !isHint(ref) && !isTypeIn(ref) && ttsLanguage(ref) === null && !ref.href && !ref.behindButton;
 
 function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ordinal: number) => string): NotetypePlan {
@@ -417,7 +417,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     });
     if (typeIn !== null) assign(typeIn, "answer");
   }
-  for (const name of model.fields) roles[name] ??= concealed.has(name) ? "extra" : "note";
+  model.fields.forEach((name, ordinal) => assign(ordinal, concealed.has(name) || speech.has(ordinal) ? "extra" : "note"));
   const transform = (ordinal: number, html: string) => {
     const ruby = rubyModes.get(ordinal);
     return ruby ? rubyText(html, ruby) : html;

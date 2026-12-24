@@ -545,7 +545,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         }
         const supplement = ["extra", "source", "note"].includes(core?.fields.get(node.fieldId)?.role ?? "");
         if (supplement && core!.side === "question") {
-          core!.withheld.add(node.fieldId);
+          if (!node.filters.some((filter) => filter.startsWith("tts"))) core!.withheld.add(node.fieldId);
           continue;
         }
         if (leading && repeating && core!.asked!.has(fieldUse(node))) {

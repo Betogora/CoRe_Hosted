@@ -5,7 +5,7 @@ import test from "node:test";
 import { ANKI_PACKAGE_MAX_BYTES, readAnkiPackage, type AnkiPackage, type AnkiPackageMediaFile } from "./apkgImportInternal.ts";
 import { createNote } from "./coreModel.ts";
 import { parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
-import { renderCard, type NotePresentationTheme } from "./notePresentation.ts";
+import { renderCard, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
 
 const IMPORTED_AT = "2026-10-07T12:00:00.000Z";
 const CREATED_SECONDS = Date.parse("2026-01-01T00:00:00.000Z") / 1000;
@@ -360,6 +360,18 @@ test("Wie in Anki entsteht eine Karte aus jeder Vorderseite mit gefülltem Feld,
   assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["anki-0", "200"], ["anki-1", "201"], ["cloze:1", "210"]]);
   assert.equal(graph.cards[1].study.state, "review", "die Hörkarte behält ihren Lernstand");
   assert.deepEqual([graph.report.addedCards, graph.report.droppedCards], [0, 0]);
+});
+
+test("Ein Feld nur für die Sprachausgabe lässt sich vorlesen, steht aber nicht als Text da", async () => {
+  const spoken = model("8", ["Wort", "Wort gesprochen", "Bedeutung"], [["{{Wort}}{{tts de_DE:Wort gesprochen}}", "{{FrontSide}}<hr id=answer>{{Bedeutung}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: spoken }, notes: [note("100", "8", ["die Regel, -n", "Regel, Mehrzahl Regeln", "rule"])], cards: [card("200", "100", 0)],
+  }), { importedAt: IMPORTED_AT });
+  const theme = { mode: "light", colors: {} as NotePresentationTheme["colors"] } as const;
+  const [item] = graph.notes, answer = await renderCard({ note: item, card: graph.cards[0], side: "answer", surface: "review", noteTypeSource: graph.noteTypeSources[0], theme });
+
+  assert.deepEqual((await renderNoteSpeech(item, graph.cards[0], "answer", theme)).map((entry) => [entry.language, entry.text]), [["de-DE", "Regel, Mehrzahl Regeln"]]);
+  assert.equal(answer.accessibleText, "rule");
 });
 
 test("Wie in Anki entsteht eine Vorderseite in {{^Feld}} nur, solange das Feld leer ist, auch nach dem Bearbeiten", async () => {
