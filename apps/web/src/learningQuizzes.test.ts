@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fakeLearningCloud, freshDevice as resetDevice } from "../../../tests/support/fakeLearningCloud.ts";
-import { deleteDeckQuiz, loadDeckQuizzes, saveDeckQuiz } from "./learningQuizzes.ts";
+import { deleteDeckQuiz, loadDeckQuizzes, saveDeckQuiz, uploadPendingQuizzes } from "./learningQuizzes.ts";
 import { addQuizAttempt, type Quiz } from "./quiz.ts";
 
 const freshDevice = (userId: string) => resetDevice(`core.learningQuizzes.v1.${encodeURIComponent(userId)}`);
@@ -44,10 +44,26 @@ test("online quizzes reach a new device, offline changes follow on the next load
   assert.deepEqual(await loadDeckQuizzes(account, "deck"), []);
 });
 
-test("a quiz deleted while its first upload is on its way is deleted online too", async () => {
-  const cloud = fakeCloud(), account = cloud.account(`quiz-race-${crypto.randomUUID()}`);
+test("waiting changes of every deck go up at once, or the upload fails", async () => {
+  const cloud = fakeCloud(), account = cloud.account(`quiz-pending-${crypto.randomUUID()}`);
+  await saveDeckQuiz(account, quiz("gone"));
+  cloud.state.offline = true;
+  await saveDeckQuiz(account, quiz("one"));
+  await saveDeckQuiz(account, quiz("two", "deck-b"));
+  await deleteDeckQuiz(account, "gone");
+  await assert.rejects(uploadPendingQuizzes(account));
+  cloud.state.offline = false;
+  await uploadPendingQuizzes(account);
+  assert.deepEqual([cloud.rows.get("one")?.revision, cloud.rows.get("two")?.deck_id, Boolean(cloud.rows.get("gone")?.deleted_at)], [1, "deck-b", true]);
+  const { requests } = cloud.state;
+  await uploadPendingQuizzes(account);
+  assert.equal(cloud.state.requests, requests, "nothing waits any more");
+});
+
+/** Holds the first upload of the account back until `release`. */
+function holdUpload(account: ReturnType<ReturnType<typeof fakeCloud>["account"]>) {
   let release!: () => void, inserting!: () => void;
-  const gate = new Promise<void>((resolve) => { release = resolve; }), inserted = new Promise<void>((resolve) => { inserting = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; }), started = new Promise<void>((resolve) => { inserting = resolve; });
   const from = account.cloud.from.bind(account.cloud);
   Object.assign(account.cloud, { from: (name: string) => {
     type Request = { then: (resolve: (value: unknown) => unknown) => Promise<unknown> };
@@ -60,13 +76,30 @@ test("a quiz deleted while its first upload is on its way is deleted online too"
     };
     return builder;
   } });
+  return { started, release };
+}
+
+test("a quiz deleted while its first upload is on its way is deleted online too", async () => {
+  const cloud = fakeCloud(), account = cloud.account(`quiz-race-${crypto.randomUUID()}`), upload = holdUpload(account);
   const saving = saveDeckQuiz(account, quiz("gone"));
-  await inserted;
+  await upload.started;
   await deleteDeckQuiz(account, "gone");
-  release();
+  upload.release();
   await saving;
   assert.ok(cloud.rows.get("gone")?.deleted_at);
   assert.deepEqual(await loadDeckQuizzes(account, "deck"), []);
+});
+
+test("an attempt finished while the new quiz uploads is what both saves return", async () => {
+  const cloud = fakeCloud(), account = cloud.account(`quiz-slow-${crypto.randomUUID()}`), upload = holdUpload(account);
+  const saving = saveDeckQuiz(account, quiz("slow"));
+  await upload.started;
+  const finishing = saveDeckQuiz(account, addQuizAttempt(quiz("slow"), attempt("2026-11-20T10:00:00.000Z")));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  upload.release();
+  assert.deepEqual((await Promise.all([saving, finishing])).map((item) => item.attempts.length), [1, 1]);
+  await loadDeckQuizzes(account, "deck");
+  assert.equal(cloud.rows.get("slow")?.document.attempts.length, 1);
 });
 
 test("attempts finished on two devices in between are both kept", async () => {

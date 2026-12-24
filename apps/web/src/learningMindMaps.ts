@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import { SUMMARY_NOTES_HEADING, summaryPlainText, type LearningContentAccount, type LearningSummary } from "./learningSummaries.ts";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { SUMMARY_NOTES_HEADING, summaryPlainText, type LearningSummary } from "./learningSummaries.ts";
+import { withLearningDatabase, type LearningCloudAccount, type LearningContentAccount, type LearningDatabase } from "./learningDocumentStore.ts";
 import { downloadMindMapImage, listLearningDocuments, removeMindMapImages, uploadMindMapImage, writeLearningDocument } from "#data/cloudLearningDocuments.ts";
 import { sanitizeCardHtml } from "#core/htmlSafety.ts";
 import { compressImage } from "./imageDownscale.ts";
@@ -532,58 +532,44 @@ export function replaceMindMapFromSummary(map: LearningMindMap, sourceId: string
 /** Local copy of a deck's map: `revision` is the cloud revision it builds on, `pending` marks a change not yet in the cloud. */
 interface StoredMindMap { deckId: string; map: LearningMindMap; revision: number | null; pending: boolean }
 interface StoredImage { id: string; blob: Blob; createdAt: number; uploaded: boolean }
-type MindMapStores = { maps: IDBObjectStore; images: IDBObjectStore };
 const TABLE = "learning_mind_maps";
+const DATABASE: LearningDatabase = {
+  name: "core.learningMindMaps.v2",
+  label: "Mindmaps",
+  createStores: (created) => {
+    created.createObjectStore("maps", { keyPath: "deckId" });
+    created.createObjectStore("images", { keyPath: "id" });
+  },
+};
 
-async function withMindMapStores<T>(userId: string, mode: IDBTransactionMode, run: (stores: MindMapStores) => IDBRequest | (() => T) | void, failure: string): Promise<T> {
-  if (!v.safeParse(id, userId).success) throw new Error("Zum Speichern ist ein aktives Konto erforderlich.");
-  if (typeof indexedDB === "undefined") throw new Error("Der lokale Mindmap-Speicher ist nicht verfügbar.");
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(`core.learningMindMaps.v2.${encodeURIComponent(userId)}`, 2);
-    request.onupgradeneeded = () => {
-      for (const name of request.result.objectStoreNames) request.result.deleteObjectStore(name);
-      request.result.createObjectStore("maps", { keyPath: "deckId" });
-      request.result.createObjectStore("images", { keyPath: "id" });
-      indexedDB.deleteDatabase(`core.learningMindMaps.v1.${encodeURIComponent(userId)}`); // Nur lokal gespeicherte Altstände entfallen.
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error("Der Mindmap-Speicher konnte nicht geöffnet werden."));
-    request.onblocked = () => reject(new Error("Der Mindmap-Speicher ist blockiert. Schließe andere CoRe-Tabs und versuche es erneut."));
-  });
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(["maps", "images"], mode);
-      const outcome = run({ maps: transaction.objectStore("maps"), images: transaction.objectStore("images") });
-      transaction.oncomplete = () => resolve(typeof outcome === "function" ? outcome() : outcome?.result as T);
-      transaction.onabort = transaction.onerror = () => reject(new Error(failure));
-    });
-  } finally { db.close(); }
-}
-const readMap = (userId: string, deckId: string) => withMindMapStores<StoredMindMap | undefined>(userId, "readonly", ({ maps }) => maps.get(deckId), "Die Mindmap konnte nicht geladen werden.");
+const readMap = (userId: string, deckId: string) => withLearningDatabase(DATABASE, userId, "readonly", (stores) => {
+  const request = stores.objectStore("maps").get(deckId) as IDBRequest<StoredMindMap | undefined>;
+  return () => request.result;
+}, "Die Mindmap konnte nicht geladen werden.");
 function readImages(userId: string, ids: string[]) {
-  return withMindMapStores<StoredImage[]>(userId, "readonly", ({ images }) => {
+  return withLearningDatabase(DATABASE, userId, "readonly", (stores) => {
     const found: StoredImage[] = [];
-    for (const key of ids) { const request = images.get(key); request.onsuccess = () => { if (request.result?.blob instanceof Blob) found.push(request.result); }; }
+    for (const key of ids) { const request = stores.objectStore("images").get(key); request.onsuccess = () => { if (request.result?.blob instanceof Blob) found.push(request.result); }; }
     return () => found;
   }, "Die Bilder konnten nicht geladen werden.");
 }
 function writeMindMapStores(userId: string, { maps = [], images = [], removedMaps = [], removedImages = [] }: { maps?: StoredMindMap[]; images?: StoredImage[]; removedMaps?: string[]; removedImages?: string[] }, failure: string) {
-  return withMindMapStores<void>(userId, "readwrite", (stores) => {
-    for (const record of maps) stores.maps.put(record);
-    for (const image of images) stores.images.put(image);
-    for (const deckId of removedMaps) stores.maps.delete(deckId);
-    for (const key of removedImages) stores.images.delete(key);
+  return withLearningDatabase<void>(DATABASE, userId, "readwrite", (stores) => {
+    for (const record of maps) stores.objectStore("maps").put(record);
+    for (const image of images) stores.objectStore("images").put(image);
+    for (const deckId of removedMaps) stores.objectStore("maps").delete(deckId);
+    for (const key of removedImages) stores.objectStore("images").delete(key);
   }, failure);
 }
 
-async function uploadImages(account: LearningContentAccount & { cloud: SupabaseClient }, images: StoredImage[]) {
+async function uploadImages(account: LearningCloudAccount, images: StoredImage[]) {
   const pending = images.filter((image) => !image.uploaded);
   for (const image of pending) await uploadMindMapImage(account.cloud, account.userId, image.id, image.blob);
   if (pending.length) await writeMindMapStores(account.userId, { images: pending.map((image) => ({ ...image, uploaded: true })) }, "Die Bilder konnten nicht gespeichert werden.");
 }
 
 /** Uploads the map after its images. A save from another device in between is replaced. */
-async function pushMindMap(account: LearningContentAccount & { cloud: SupabaseClient }, record: StoredMindMap): Promise<{ overwritten: boolean }> {
+async function pushMindMap(account: LearningCloudAccount, record: StoredMindMap): Promise<{ overwritten: boolean }> {
   const { userId, cloud } = account;
   await uploadImages(account, await readImages(userId, [...mindMapImageIds(record.map)]));
   const write = (baseRevision: number | null) => writeLearningDocument(cloud, TABLE, { userId, id: record.deckId, deckId: record.deckId, document: record.map, baseRevision });
@@ -598,9 +584,9 @@ const IMAGE_GRACE_MS = 24 * 60 * 60 * 1000;
 
 async function releaseUnusedMindMapImages(account: LearningContentAccount, now: number) {
   const { userId, cloud } = account;
-  const { maps, images } = await withMindMapStores<{ maps: StoredMindMap[]; images: StoredImage[] }>(userId, "readonly", (stores) => {
-    const mapRequest = stores.maps.getAll(), imageRequest = stores.images.getAll();
-    return () => ({ maps: mapRequest.result, images: imageRequest.result });
+  const { maps, images } = await withLearningDatabase(DATABASE, userId, "readonly", (stores) => {
+    const mapRequest = stores.objectStore("maps").getAll(), imageRequest = stores.objectStore("images").getAll();
+    return () => ({ maps: mapRequest.result as StoredMindMap[], images: imageRequest.result as StoredImage[] });
   }, "Die Bilder konnten nicht geladen werden.");
   const used = mindMapImageIds({ nodes: maps.flatMap((record) => record.map.nodes) });
   const unused = images.filter((image) => !used.has(image.id) && now - image.createdAt >= IMAGE_GRACE_MS);
@@ -626,6 +612,14 @@ export async function loadInfinityMindMap(account: LearningContentAccount, deckI
   const pushed = cloud && remote && record?.pending ? await pushMindMap({ ...account, cloud }, record).catch(() => null) : null;
   if (record && pushed) record = { ...record, pending: false };
   return { map: record ? readLearningMindMap(record.map) : { ...createLearningMindMap(deckId, "Mindmap"), infinity: true }, unsynced: Boolean(record?.pending), overwritten: Boolean(pushed?.overwritten) };
+}
+
+export async function uploadPendingMindMaps(account: LearningCloudAccount): Promise<void> {
+  const records = await withLearningDatabase(DATABASE, account.userId, "readonly", (stores) => {
+    const request = stores.objectStore("maps").getAll() as IDBRequest<StoredMindMap[]>;
+    return () => request.result;
+  }, "Die Mindmaps konnten nicht geladen werden.");
+  for (const record of records) if (record.pending) await pushMindMap(account, record);
 }
 
 export async function saveLearningMindMap(account: LearningContentAccount, value: unknown): Promise<{ map: LearningMindMap; unsynced: boolean; overwritten: boolean }> {

@@ -1,8 +1,7 @@
 import { summarySettingsSchema, summaryChoices, type SummarySettings } from "#core/learningSummarySettings.ts";
 export { createSummarySettings, summaryChoices, type SummarySettings } from "#core/learningSummarySettings.ts";
 import * as v from "valibot";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { deleteLearningDocument, listLearningDocuments, writeLearningDocument } from "#data/cloudLearningDocuments.ts";
+import { createLearningDocumentStore, type LearningContentAccount } from "./learningDocumentStore.ts";
 import { sanitizeCardHtml, stripHtml } from "#core/htmlSafety.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { makeId } from "#core/ids.ts";
@@ -94,81 +93,20 @@ export function summaryDescription(summary: LearningSummary): string {
   return `Länge:\u00a0${length}, Detailgrad:\u00a0${detail}, ${minutes ? `${minutes}\u00a0Min.\u00a0Lesezeit` : "Leerer Entwurf"}`;
 }
 
-export interface LearningContentAccount { userId: string; cloud: SupabaseClient | null }
-/** Local copy: `revision` is the cloud revision it builds on, `pending` marks changes not yet in the cloud, a null summary a pending deletion. */
-interface StoredSummary { id: string; deckId: string; summary: LearningSummary | null; revision: number | null; pending: boolean }
-/** The summary now holding the draft, whether it still waits for the cloud, and after a conflict the cloud state of the original. */
-export interface SavedLearningSummary { saved: LearningSummary; unsynced: boolean; replaced: { id: string; summary: LearningSummary | null } | null }
-const TABLE = "learning_summaries";
-const SAVE_FAILED = "Die Zusammenfassung konnte nicht lokal gespeichert werden. Dein Entwurf bleibt geöffnet.";
+const store = createLearningDocumentStore({
+  table: "learning_summaries",
+  name: "core.learningSummaries.v2",
+  label: "Zusammenfassungen",
+  store: "summaries",
+  field: "summary",
+  read: readLearningSummary,
+  saveFailure: "Die Zusammenfassung konnte nicht lokal gespeichert werden. Dein Entwurf bleibt geöffnet.",
+  resolveConflict: (draft) => duplicateLearningSummary(draft, undefined, "Konfliktfassung von"),
+});
 
-async function withSummaryStore<T>(userId: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => (() => T) | void, failure: string): Promise<T> {
-  if (!v.safeParse(identifier, userId).success) throw new Error("Zum Speichern ist ein aktives Konto erforderlich.");
-  if (typeof indexedDB === "undefined") throw new Error("Der lokale Speicher für Zusammenfassungen ist nicht verfügbar.");
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(`core.learningSummaries.v2.${encodeURIComponent(userId)}`, 2);
-    request.onupgradeneeded = () => {
-      for (const name of request.result.objectStoreNames) request.result.deleteObjectStore(name);
-      request.result.createObjectStore("summaries", { keyPath: "id" }).createIndex("deckId", "deckId");
-      indexedDB.deleteDatabase(`core.learningSummaries.v1.${encodeURIComponent(userId)}`); // Nur lokal gespeicherte Altfassungen entfallen.
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error("Der lokale Speicher für Zusammenfassungen konnte nicht geöffnet werden."));
-    request.onblocked = () => reject(new Error("Der lokale Speicher ist blockiert. Schließe andere CoRe-Tabs und versuche es erneut."));
-  });
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction("summaries", mode), read = run(transaction.objectStore("summaries"));
-      transaction.oncomplete = () => resolve(read?.() as T);
-      transaction.onabort = transaction.onerror = () => reject(new Error(failure));
-    });
-  } finally { db.close(); }
-}
-const readStored = (userId: string, deckIds: readonly string[]) => withSummaryStore<StoredSummary[]>(userId, "readonly", (store) => {
-  const requests = deckIds.map((deckId) => store.index("deckId").getAll(deckId));
-  return () => requests.flatMap((request) => request.result as StoredSummary[]);
-}, "Die Zusammenfassungen konnten nicht geladen werden.");
-const getStored = (userId: string, id: string) => withSummaryStore<StoredSummary | undefined>(userId, "readonly", (store) => { const request = store.get(id); return () => request.result; }, "Die Zusammenfassung konnte nicht geladen werden.");
-const writeStored = (userId: string, records: StoredSummary[], removed: string[] = []) => withSummaryStore<void>(userId, "readwrite", (store) => {
-  for (const record of records) store.put(record);
-  for (const id of removed) store.delete(id);
-}, SAVE_FAILED);
-
-async function pushSummary(account: LearningContentAccount & { cloud: SupabaseClient }, record: StoredSummary): Promise<SavedLearningSummary | null> {
-  const { userId, cloud } = account;
-  if (!record.summary) {
-    if (record.revision !== null) await deleteLearningDocument(cloud, TABLE, record.id);
-    await writeStored(userId, [], [record.id]);
-    return null;
-  }
-  const result = await writeLearningDocument(cloud, TABLE, { userId, id: record.id, deckId: record.deckId, document: record.summary, baseRevision: record.revision });
-  if ("revision" in result) {
-    await writeStored(userId, [{ ...record, revision: result.revision, pending: false }]);
-    return { saved: record.summary, unsynced: false, replaced: null };
-  }
-  const remote = result.conflict && !result.conflict.deleted ? readLearningSummary(result.conflict.document) : null;
-  const draft = duplicateLearningSummary(record.summary, undefined, "Konfliktfassung von"), copy: StoredSummary = { id: draft.id, deckId: draft.deckId, summary: draft, revision: null, pending: true };
-  await writeStored(userId, [copy, ...(remote ? [{ ...record, summary: remote, revision: result.conflict!.revision, pending: false }] : [])], remote ? [] : [record.id]);
-  const pushed = await pushSummary(account, copy).catch(() => null);
-  return { saved: draft, unsynced: !pushed, replaced: { id: record.id, summary: remote } };
-}
-
-/** Retries changes this browser has not uploaded yet as a side effect; offline it returns the last local copy. */
 export async function loadLearningSummaries(account: LearningContentAccount, deckIds: readonly string[]): Promise<{ summaries: LearningSummary[]; unsynced: Set<string> }> {
-  const { userId, cloud } = account;
-  const remote = cloud ? await listLearningDocuments(cloud, TABLE, deckIds).catch(() => null) : null;
-  if (cloud && remote) {
-    const local = await readStored(userId, deckIds), pending = new Set(local.filter((record) => record.pending).map((record) => record.id)), known = new Set(remote.map((row) => row.id));
-    await writeStored(userId,
-      remote.filter((row) => !row.deleted && !pending.has(row.id)).map((row) => ({ id: row.id, deckId: row.deckId, summary: readLearningSummary(row.document), revision: row.revision, pending: false })),
-      [...remote.filter((row) => row.deleted && !pending.has(row.id)).map((row) => row.id), ...local.filter((record) => !record.pending && !known.has(record.id)).map((record) => record.id)]);
-    for (const record of local.filter((item) => item.pending)) await pushSummary({ ...account, cloud }, record).catch(() => null);
-  }
-  const records = await readStored(userId, deckIds);
-  return {
-    summaries: records.flatMap((record) => record.summary ? [readLearningSummary(record.summary)] : []).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)),
-    unsynced: new Set(records.filter((record) => record.pending).map((record) => record.id)),
-  };
+  const { documents, unsynced } = await store.load(account, deckIds);
+  return { summaries: documents.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)), unsynced };
 }
 
 export interface SummaryDeckGroup { deckId: string; path: string[]; summaries: LearningSummary[] }
@@ -186,19 +124,13 @@ export function groupSummariesByDeckTree(summaries: readonly LearningSummary[], 
   return groups;
 }
 
+/** The summary now holding the draft, whether it still waits for the cloud, and after a conflict the cloud state of the original. */
+export interface SavedLearningSummary { saved: LearningSummary; unsynced: boolean; replaced: { id: string; summary: LearningSummary | null } | null }
+
 export async function saveLearningSummary(account: LearningContentAccount, value: unknown): Promise<SavedLearningSummary> {
-  const summary = readLearningSummary(value), { userId, cloud } = account, existing = await getStored(userId, summary.id);
-  const record: StoredSummary = { id: summary.id, deckId: summary.deckId, summary, revision: existing?.revision ?? null, pending: Boolean(cloud) };
-  await writeStored(userId, [record]);
-  if (!cloud) return { saved: summary, unsynced: false, replaced: null };
-  return await pushSummary({ ...account, cloud }, record).catch(() => null) ?? { saved: summary, unsynced: true, replaced: null };
+  const summary = readLearningSummary(value), { document, unsynced, conflict } = await store.save(account, summary);
+  return { saved: document ?? summary, unsynced, replaced: conflict ? { id: summary.id, summary: conflict.cloud } : null };
 }
 
-export async function deleteLearningSummary(account: LearningContentAccount, id: string): Promise<void> {
-  const { userId, cloud } = account, existing = await getStored(userId, id);
-  if (!existing) return;
-  if (!cloud || existing.revision === null) return writeStored(userId, [], [id]);
-  const record = { ...existing, summary: null, pending: true };
-  await writeStored(userId, [record]);
-  await pushSummary({ ...account, cloud }, record).catch(() => null);
-}
+export const deleteLearningSummary = store.remove;
+export const uploadPendingSummaries = store.uploadPending;
