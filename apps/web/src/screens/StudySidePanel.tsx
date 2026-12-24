@@ -1,6 +1,7 @@
 import React from "react";
 import { CloseButton } from "../ui/actionUi.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
+import { useMediaQuery } from "../ui/useMediaQuery.ts";
 import { useModalDialog } from "../ui/useModalDialog.ts";
 
 const MIN_WIDTH = 320;
@@ -14,12 +15,6 @@ const viewportWidth = () => document.documentElement.clientWidth;
 
 function clampWidth(width: number) {
   return Math.round(Math.min(Math.max(width, MIN_WIDTH), Math.max(MIN_WIDTH, viewportWidth() * MAX_SHARE)));
-}
-
-function subscribeSheetQuery(onChange: () => void) {
-  const query = window.matchMedia(SHEET_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
 }
 
 interface StudySidePanelProps {
@@ -37,7 +32,7 @@ export function StudySidePanel({ id, open, onClose, renderContent, onWidthChange
   const [mounted, setMounted] = React.useState(open);
   const [width, setWidth] = React.useState(() => clampWidth(viewportWidth() / 3));
   const [headingSlot, setHeadingSlot] = React.useState<HTMLDivElement | null>(null);
-  const sheet = React.useSyncExternalStore(subscribeSheetQuery, () => window.matchMedia(SHEET_QUERY).matches, () => false);
+  const sheet = useMediaQuery(SHEET_QUERY);
   const { dialogRef, initialFocusRef } = useModalDialog({ open: open && sheet, onClose, stopEscapePropagation: true });
 
   React.useEffect(() => { if (open) setMounted(true); }, [open]);

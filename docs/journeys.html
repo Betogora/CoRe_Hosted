@@ -646,16 +646,6 @@ video {
     transition: background-color 120ms ease, color 80ms ease;
   }
 
-  /* The track's padding and border keep the option below 44 px; its touch area covers both. */
-  @media (pointer: coarse) {
-    .core-segmented-control-option::before {
-      content: "";
-      position: absolute;
-      inset-block: -4px;
-      inset-inline: 0;
-    }
-  }
-
   .core-segmented-control-option svg {
     flex-shrink: 0;
   }
@@ -1893,9 +1883,6 @@ video {
 .mr-2 {
   margin-right: 0.5rem;
 }
-.mr-3 {
-  margin-right: 0.75rem;
-}
 .mr-auto {
   margin-right: auto;
 }
@@ -2453,9 +2440,6 @@ video {
 }
 .flex-1 {
   flex: 1 1 0%;
-}
-.flex-\[1_1_16rem\] {
-  flex: 1 1 16rem;
 }
 .flex-\[2\] {
   flex: 2;
@@ -4606,9 +4590,21 @@ button.core-steps-step:disabled {
   display: none;
 }
 
-.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+
+.core-tabs-more {
+  padding-top: 0.5rem;
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  width: 2.75rem;
+  color: var(--core-text);
+}
+.core-tabs-more[data-side="start"] { left: 0; }
+.core-tabs-more[data-side="end"] { right: 0; justify-content: flex-end; }
 
 .core-tabs-tab {
   display: inline-grid;
@@ -5992,6 +5988,17 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-card-editor-actions {
     margin-left: auto;
   }
+
+  .core-card-editor-frame .core-dialog-frame-header {
+    -moz-column-gap: 0;
+         column-gap: 0;
+  }
+}
+
+@media (max-width: 22.4375rem) {
+  .core-card-editor-position {
+    display: none;
+  }
 }
 
 @media (max-width: 359px) {
@@ -6327,8 +6334,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-header-bar:has(.core-study-timer-pill) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.375rem; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-title { align-items: flex-start; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-header-actions { gap: 0; }
-  .core-study-header .core-study-timer-pill { gap: 0.3125rem; height: 2rem; margin-inline-end: 0.25rem; padding: 0 0.5625rem 0 0.25rem; font-size: 0.875rem; }
-  .core-study-header .core-study-timer-pill-icon { width: 1.5rem; height: 1.5rem; }
+  .core-study-header .core-study-timer-pill { margin-inline-end: 0.25rem; }
 }
 
 .core-daily-progress-segment { position: relative; height: 100%; }
@@ -7526,7 +7532,20 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 .core-study-timer-pill { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem 0 0.3125rem; border-radius: var(--core-radius-round); background: linear-gradient(90deg, color-mix(in srgb, var(--core-study-timer) 76%, #000) 0 var(--core-study-timer-elapsed), var(--core-study-timer) var(--core-study-timer-elapsed)); color: var(--core-study-timer-on); font: 750 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-pill-icon { display: grid; flex: none; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: var(--core-radius-round); background: var(--core-study-timer-on); color: var(--core-study-timer); }
-.core-study-timer-pill[data-paused] .core-study-timer-pill-time { opacity: 0.7; }
+.core-study-timer-pill[data-paused] :is(.core-study-timer-pill-time, .core-study-timer-pill-minutes) { opacity: 0.7; }
+.core-study-timer-pill-minutes { display: none; }
+@media (max-width: 39.9375rem) {
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill { gap: 0.3125rem; padding: 0 0.625rem; font-size: 0.8125rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill[data-paused] { padding-inline-start: 0.375rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill-icon { width: 1.25rem; height: 1.25rem; }
+  .core-study-timer-pill:not([data-paused]) .core-study-timer-pill-icon, .core-study-timer-pill-time { display: none; }
+  .core-study-timer-pill-minutes { display: inline; }
+}
+/* Beside three page actions a paused timer has room for its icon only. */
+@media (max-width: 22.4375rem) {
+  .core-mobile-float .core-study-timer-pill[data-paused] { width: 2.5rem; justify-content: center; padding: 0; }
+  .core-mobile-float .core-study-timer-pill[data-paused] .core-study-timer-pill-minutes { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .core-study-timer-level { transition: none; } }
 @media (max-width: 639px) {
   .core-study-timer-clock { margin-top: 2.25rem; }
@@ -7855,6 +7874,19 @@ thead[data-stuck] > tr > th {
   box-shadow: inset 0 calc(-1 * var(--core-border-width)) 0 var(--core-border);
 }
 
+/* Drawn below 44 px on purpose; only the touch area reaches it. */
+@media (pointer: coarse) {
+  .core-mobile-float :is(.core-island-lead, .core-study-timer-pill), .core-tabs-tab, .core-table-header-control { position: relative; }
+
+  :where(.core-segmented-control-option, .core-island-button, .core-mobile-float .core-island-lead, .core-mobile-float .core-study-timer-pill, .core-tabs-tab, .core-table-header-control, .core-study-ai-entry)::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 2.75rem) / 2));
+  }
+  /* Half of it would lie beyond the screen edge. */
+  .core-study-ai-entry::before { inset-inline-start: -0.5rem; }
+}
+
 /* On phones a stuck head sits at the screen edge; the floating row (back, timer, island) stays away until it unsticks. */
 @media (max-width: 47.9375rem) {
   :root:has(thead[data-stuck]) .core-mobile-float {
@@ -8066,8 +8098,9 @@ thead[data-stuck] > tr > th {
   height: 2.25rem;
 }
 
-.core-mobile-float .core-island-lead {
+.core-mobile-float :is(.core-island-lead, .core-study-timer-pill) {
   height: 2.5rem;
+  min-height: 0;
 }
 
 .core-mobile-header:is([data-shell-mode="app"], [data-shell-scrolled]) .core-island-lead,
@@ -8620,6 +8653,18 @@ thead[data-stuck] > tr > th {
     left: 0.5rem;
   }
 
+  .max-sm\:order-1 {
+    order: 1;
+  }
+
+  .max-sm\:order-2 {
+    order: 2;
+  }
+
+  .max-sm\:order-3 {
+    order: 3;
+  }
+
   .max-sm\:order-last {
     order: 9999;
   }
@@ -8640,8 +8685,16 @@ thead[data-stuck] > tr > th {
     width: auto !important;
   }
 
+  .max-sm\:min-w-\[calc\(100\%-2\*var\(--core-button-height\)-1rem\)\] {
+    min-width: calc(100% - 2 * var(--core-button-height) - 1rem);
+  }
+
   .max-sm\:min-w-button {
     min-width: var(--core-button-height);
+  }
+
+  .max-sm\:flex-1 {
+    flex: 1 1 0%;
   }
 
   .max-sm\:basis-\[calc\(100\%-3\.5rem\)\] {
@@ -8674,14 +8727,6 @@ thead[data-stuck] > tr > th {
 
   .max-\[399px\]\:hidden {
     display: none;
-  }
-}
-
-@media (max-width: 359px) {
-
-  .max-\[359px\]\:px-3 {
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
   }
 }
 
@@ -8730,6 +8775,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:-mt-\[calc\(1\.5rem\+var\(--core-border-width\)-var\(--core-dialog-corner-inset\)\)\] {
     margin-top: calc(calc(1.5rem + var(--core-border-width) - var(--core-dialog-corner-inset)) * -1);
+  }
+
+  .sm\:mr-3 {
+    margin-right: 0.75rem;
   }
 
   .sm\:block {
@@ -8806,6 +8855,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:flex-none {
     flex: none;
+  }
+
+  .sm\:shrink-0 {
+    flex-shrink: 0;
   }
 
   .sm\:basis-auto {

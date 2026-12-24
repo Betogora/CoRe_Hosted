@@ -7,6 +7,7 @@ export const CATALOG_SPECS = [
   "exam-topic-order",
   "learning-summaries",
   "mindmaps",
+  "narrow-views",
   "note-presentation",
   "quiz",
   "sync-conflicts",

@@ -217,6 +217,7 @@ test("[Vertrag: modale Kartenvorschau] @beta-core Erstellung und Editor zeigen d
   expect(desktopSecondGroup).not.toBeNull();
   expect(Math.abs((desktopFirstGroup?.y ?? 0) - (desktopSecondGroup?.y ?? 0))).toBeLessThan(2);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText("Weitere Optionen").click();
   const mobileFirstGroup = await optionGroups.nth(0).boundingBox();
   const mobileSecondGroup = await optionGroups.nth(1).boundingBox();
   expect(mobileFirstGroup).not.toBeNull();

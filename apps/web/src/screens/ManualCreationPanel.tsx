@@ -16,7 +16,7 @@ import type { MediaSyncProgress } from "../mediaStore.ts";
 import type { Deck, NoteContent, OcclusionMask } from "#core/coreTypes.ts";
 import { isManualSourceDocument, MANUAL_SOURCE_DOCUMENT_ACCEPT, MANUAL_SOURCE_DOCUMENT_LABEL, type TransientSourceDocument } from "../documentModel.ts";
 import { clearManualDraft, restoredDraftDeck, restoreManualDraft, storeManualDraft } from "../manualCreationDraft.ts";
-import { ActionButton, IconButton } from "../ui/actionUi.tsx";
+import { ActionButton, Disclosure, IconButton } from "../ui/actionUi.tsx";
 import { ActionDialog, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { EditorToolbar, EditorToolbarContext } from "../ui/EditorToolbar.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
@@ -27,7 +27,9 @@ import { RichTextEditor, type RichTextImageActions } from "../ui/RichTextEditor.
 import { CardPreviewDialog } from "../ui/CardPreviewDialog.tsx";
 import { NOTE_FIELD_ROLE_LABELS, NoteBlockControls } from "../ui/NoteBlockControls.tsx";
 import { OcclusionEditor } from "../ui/OcclusionEditor.tsx";
+import { ISLAND_QUERY } from "../ui/shellActions.ts";
 import { CoreSelect, DeckSelect } from "../ui/selectUi.tsx";
+import { useMediaQuery } from "../ui/useMediaQuery.ts";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { formatBytes } from "./screenConstants.ts";
 import type { ManualNoteSaveInput } from "#data/cardCommands.ts";
@@ -125,6 +127,9 @@ export function ManualCreationPanel({
   const [restored] = React.useState(() => restoreManualDraft(accountId));
   const [useNewDeck, setUseNewDeck] = React.useState(decks.length === 0 || Boolean(restored?.snapshot.useNewDeck));
 
+  // Where the navigation island carries the title, the editor needs the height for the card's fields.
+  const phone = useMediaQuery(ISLAND_QUERY);
+
   const targetDeckMissing = Boolean(initialTargetDeckId && !decks.some((deck) => deck.id === initialTargetDeckId));
   const selectedDeckId = targetDeckMissing ? "" : initialTargetDeckId || decks[0]?.id || "";
   const [deckName, setDeckName] = React.useState(restored?.snapshot.deckName ?? "Manueller Kartenstapel");
@@ -133,6 +138,7 @@ export function ManualCreationPanel({
   const [imageChangeConfirmOpen, setImageChangeConfirmOpen] = React.useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = React.useState(false);
   const previewButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const sourceButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const discardButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const [batchState, dispatchBatch] = React.useReducer(reduceManualBatchSession, restored?.snapshot.useNewDeck ? "" : selectedDeckId, (deckId) => {
     const session = createManualBatchSession(deckId);
@@ -583,17 +589,63 @@ export function ManualCreationPanel({
   const fieldTools = (field: string) => ({ documentTools: true, toolbarHost: toolsField === field ? textToolsHost : null, isActive: toolsField === field });
   const shouldShowPdfViewer = documentMode && isPdfDocument(document) && Boolean(documentObjectUrl);
 
+  const pickDeck = !useNewDeck && decks.length > 0;
+  const toggleDeckLabel = useNewDeck && decks.length > 0 ? "Stapel auswählen" : "Neuen Stapel erstellen";
+  function toggleNewDeck() {
+    setUseNewDeck((value) => {
+      const next = !value;
+      const nextDeckId = next ? "" : selectedDeckId || decks[0]?.id || "";
+      if (!next && nextDeckId !== initialTargetDeckId) onTargetDeckChange(nextDeckId);
+      dispatchBatch({ type: "target-deck", deckId: nextDeckId });
+      return next;
+    });
+  }
+  // On a phone the button changes its place with the mode; the focus follows it.
+  const focusSourceButton = () => requestAnimationFrame(() => sourceButtonRef.current?.focus());
+  const sourceButton = documentMode
+    ? <ActionButton ref={sourceButtonRef} type="button" variant="secondary" icon={X} disabled={isSaving} onClick={() => { closeDocument(); focusSourceButton(); }}>Quelle schließen</ActionButton>
+    : <ActionButton ref={sourceButtonRef} type="button" variant="secondary" icon={FileText} onClick={() => { setDocumentMode(true); focusSourceButton(); }}>PDF/Text anfügen</ActionButton>;
+  const previewButton = <ActionButton ref={previewButtonRef} type="button" variant="secondary" icon={Eye} disabled={isSaving} onClick={() => setPreviewOpen(true)}>Vorschau</ActionButton>;
+  const cardOptions = (
+    <div className="grid min-w-0 gap-4 md:flex md:flex-wrap md:items-end md:gap-x-6" data-testid="manual-card-options">
+      <div className="grid min-w-0 gap-2">
+        <span className="core-field-label">Lernrichtung</span>
+        <CoreSegmentedControl
+          ariaLabel="Lernrichtung"
+          className="core-learning-direction-control"
+          options={LEARNING_DIRECTION_OPTIONS}
+          value={isReverse ? "both" : "standard"}
+          disabled={isChoice || isCloze || isOcclusion}
+          onValueChange={(value) => dispatchBatch({ type: "draft", patch: { kind: value === "both" ? "basic-reversed" : "basic" } })}
+        />
+      </div>
+      {!isOcclusion && (kind === "basic" || kind === "basic-reversed") ? (
+        <div className="grid min-w-0 gap-2">
+          <span className="core-field-label" aria-hidden="true">Antwort</span>
+          <div className="flex md:min-h-[var(--core-selection-height)] md:items-center">
+            <CoreTooltip label="Die Antwort wird eingetippt und Zeichen für Zeichen verglichen.">
+              <CoreSwitch checked={typeIn} onCheckedChange={setTypeIn} label="Eintippen" aria-label="Antwort eintippen" />
+            </CoreTooltip>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+
   const editor = (
     <div ref={editorRootRef} className="core-manual-editor grid min-w-0 gap-4" aria-busy={isSaving || undefined}>
       <div data-testid="manual-draft-controls" className="grid min-w-0 gap-4" inert={isSaving} aria-disabled={isSaving || undefined}>
         <div className="grid min-w-0 gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            {!useNewDeck && decks.length > 0 ? (
-              <label className="grid min-w-0 flex-[1_1_16rem] gap-2 core-field-label">
-                Kartenstapel
+          <div className="grid min-w-0 gap-2">
+            <div className="flex min-w-0 items-center justify-between gap-2 core-field-label">
+              {pickDeck ? "Kartenstapel" : "Neuer Kartenstapel"}
+              {phone && !documentMode ? sourceButton : null}
+            </div>
+            <div className="flex min-w-0 gap-2 md:gap-3">
+              {pickDeck ? (
                 <DeckSelect
                   ariaLabel="Kartenstapel"
-                  className="w-full"
+                  className="min-w-0 flex-1"
                   value={selectedDeckId}
                   decks={decks}
                   specialOption={targetDeckMissing ? {
@@ -607,23 +659,11 @@ export function ManualCreationPanel({
                     dispatchBatch({ type: "target-deck", deckId });
                   }}
                 />
-              </label>
-            ) : (
-              <label className="grid min-w-0 flex-[1_1_16rem] gap-2 core-field-label">
-                Neuer Kartenstapel
-                <input className="core-field min-w-0" value={deckName} onChange={(event) => setDeckName(event.target.value)} />
-              </label>
-            )}
-            <button type="button" onClick={() => setUseNewDeck((value) => {
-              const next = !value;
-              const nextDeckId = next ? "" : selectedDeckId || decks[0]?.id || "";
-              if (!next && nextDeckId !== initialTargetDeckId) onTargetDeckChange(nextDeckId);
-              dispatchBatch({ type: "target-deck", deckId: nextDeckId });
-              return next;
-            })} className="core-action-secondary min-w-0 max-w-full basis-full sm:basis-auto">
-              <Layers size={16} aria-hidden="true" />
-              {useNewDeck && decks.length > 0 ? "Stapel auswählen" : "Neuen Stapel erstellen"}
-            </button>
+              ) : <input className="core-field min-w-0 flex-1" aria-label="Neuer Kartenstapel" value={deckName} onChange={(event) => setDeckName(event.target.value)} />}
+              {phone
+                ? <CoreTooltip label={toggleDeckLabel}><IconButton type="button" className="shrink-0" icon={pickDeck ? Plus : Layers} label={toggleDeckLabel} onClick={toggleNewDeck} /></CoreTooltip>
+                : <ActionButton type="button" variant="secondary" className="shrink-0" icon={Layers} onClick={toggleNewDeck}>{toggleDeckLabel}</ActionButton>}
+            </div>
           </div>
           {targetDeckMissing && !useNewDeck ? (
             <p className="core-status-error core-body" role="alert">
@@ -632,29 +672,7 @@ export function ManualCreationPanel({
           ) : null}
         </div>
 
-        <div className="grid min-w-0 gap-4 md:flex md:flex-wrap md:items-end md:gap-x-6" data-testid="manual-card-options">
-          <div className="grid min-w-0 gap-2">
-            <span className="core-field-label">Lernrichtung</span>
-            <CoreSegmentedControl
-              ariaLabel="Lernrichtung"
-              className="core-learning-direction-control"
-              options={LEARNING_DIRECTION_OPTIONS}
-              value={isReverse ? "both" : "standard"}
-              disabled={isChoice || isCloze || isOcclusion}
-              onValueChange={(value) => dispatchBatch({ type: "draft", patch: { kind: value === "both" ? "basic-reversed" : "basic" } })}
-            />
-          </div>
-          {!isOcclusion && (kind === "basic" || kind === "basic-reversed") ? (
-            <div className="grid min-w-0 gap-2">
-              <span className="core-field-label" aria-hidden="true">Antwort</span>
-              <div className="flex md:min-h-[var(--core-selection-height)] md:items-center">
-                <CoreTooltip label="Die Antwort wird eingetippt und Zeichen für Zeichen verglichen.">
-                  <CoreSwitch checked={typeIn} onCheckedChange={setTypeIn} label="Eintippen" aria-label="Antwort eintippen" />
-                </CoreTooltip>
-              </div>
-            </div>
-          ) : null}
-        </div>
+        {phone ? null : cardOptions}
 
         <EditorToolbar className="core-manual-tools" aria-label="Kartenwerkzeuge"
           modes={<CoreSegmentedControl
@@ -803,6 +821,13 @@ export function ManualCreationPanel({
           />
       </div>
 
+      {/* Neither option applies to choice, cloze and occlusion cards. */}
+      {phone && !isChoice && !isCloze && !isOcclusion ? (
+        <Disclosure summary={<>Weitere Optionen<span className="font-normal text-core-muted">{[isReverse ? "Beide Richtungen" : "", typeIn ? "Eintippen an" : ""].filter(Boolean).join(", ") || "Lernrichtung, Eintippen"}</span></>}>
+          <div className="mt-3">{cardOptions}</div>
+        </Disclosure>
+      ) : null}
+
       <div className="grid gap-4">
         <TagInput tags={tags} loadDirectory={listTagDirectory} onChange={(next) => dispatchBatch({ type: "draft", patch: { tags: next } })} />
       </div>
@@ -834,7 +859,8 @@ export function ManualCreationPanel({
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-2" data-testid="manual-actions">
-        <ActionButton data-testid="manual-save-button" type="button" variant="primary" icon={Save} className="basis-full sm:basis-auto" loading={isSaving} disabled={isPreparingImage || isSaving} onClick={() => void saveManualCard()}>
+        {phone ? previewButton : null}
+        <ActionButton data-testid="manual-save-button" type="button" variant="primary" icon={Save} className="max-md:flex-1" loading={isSaving} disabled={isPreparingImage || isSaving} onClick={() => void saveManualCard()}>
           {isSaving ? "Karte wird gespeichert" : "Karte speichern"}
         </ActionButton>
         {batchState.createdCount > 0 ? (
@@ -893,16 +919,12 @@ export function ManualCreationPanel({
   return (
     <div className="grid min-w-0 content-start gap-6">
       {renderHeader(
-        <div className="flex gap-2">
-          {documentMode
-            ? <ActionButton type="button" variant="secondary" icon={X} className="max-[359px]:px-3" disabled={isSaving} onClick={closeDocument}>Quelle schließen</ActionButton>
-            : <ActionButton type="button" variant="secondary" icon={FileText} className="max-[359px]:px-3" onClick={() => setDocumentMode(true)}>PDF/Text anfügen</ActionButton>}
-          <ActionButton ref={previewButtonRef} type="button" variant="secondary" icon={Eye} className="max-[359px]:px-3" disabled={isSaving} onClick={() => setPreviewOpen(true)}>Vorschau</ActionButton>
-        </div>,
+        phone ? undefined : <div className="flex gap-2">{sourceButton}{previewButton}</div>,
       )}
       {documentMode ? (
         <div className={`grid gap-4 ${document ? "xl:grid-cols-2" : ""}`}>
           <div className="grid content-start gap-4" inert={isSaving} aria-disabled={isSaving || undefined}>
+            {phone ? <div className="justify-self-end">{sourceButton}</div> : null}
             <FileDropField accept={MANUAL_SOURCE_DOCUMENT_ACCEPT} label={`Quelle (${MANUAL_SOURCE_DOCUMENT_LABEL})`} ariaLabel="Quelldatei auswählen oder ablegen" prompt="PDF-, Text- oder Markdown-Datei hier ablegen" actionLabel={document ? "Andere Datei auswählen" : "Datei auswählen"} onFile={handleDocument} disabled={isSaving}>
               {document ? <p className="truncate core-caption text-core-muted">{document.fileName}</p> : null}
             </FileDropField>

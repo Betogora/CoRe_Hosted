@@ -1,6 +1,7 @@
 import React from "react";
 import { Upload } from "lucide-react";
 import { ActionButton } from "./actionUi.tsx";
+import { useMediaQuery } from "./useMediaQuery.ts";
 
 export interface FileDropFieldProps {
   accept: string;
@@ -20,6 +21,8 @@ export function FileDropField({ accept, ariaLabel, prompt, detail, actionLabel, 
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = React.useState(false);
   const inactive = Boolean(disabled || busy);
+  // Nothing can be dropped with a finger, so the field is only its button there.
+  const touch = useMediaQuery("(hover: none) and (pointer: coarse)");
 
   function take(files: FileList | null | undefined) {
     if (files?.[0] && !inactive) void onFile(files[0]);
@@ -50,16 +53,17 @@ export function FileDropField({ accept, ariaLabel, prompt, detail, actionLabel, 
         onDrop={(event) => { event.preventDefault(); setDragging(false); take(event.dataTransfer.files); }}
         data-file-drop-field="true"
         data-drop-state={inactive ? "inactive" : dragging ? "dragging" : "idle"}
-        className="core-file-drop grid min-h-32 content-center justify-items-center gap-4 rounded-panel border border-dashed border-core-border-strong bg-core-subtle p-5 text-center outline-none transition"
+        className={touch ? "grid gap-2 text-center outline-none" : "core-file-drop grid min-h-32 content-center justify-items-center gap-4 rounded-panel border border-dashed border-core-border-strong bg-core-subtle p-5 text-center outline-none transition"}
       >
         <input ref={inputRef} className="sr-only" type="file" accept={accept} disabled={inactive} tabIndex={-1} onChange={(event) => { take(event.currentTarget.files); event.currentTarget.value = ""; }} />
-        {children ? <div className="w-full min-w-0 text-left">{children}</div> : <div className="grid gap-1">
+        {children ? <div className="w-full min-w-0 text-left">{children}</div> : touch ? null : <div className="grid gap-1">
           <p className="core-body font-semibold text-core-text">{prompt}</p>
           {detail ? <p className="core-body text-core-secondary">{detail}</p> : null}
         </div>}
-        <ActionButton type="button" variant="secondary" icon={Upload} disabled={inactive} onClick={() => inputRef.current?.click()}>
+        <ActionButton type="button" variant={touch && !children ? "primary" : "secondary"} icon={Upload} disabled={inactive} onClick={() => inputRef.current?.click()}>
           {actionLabel}
         </ActionButton>
+        {touch && !children && detail ? <p className="core-body text-core-secondary">{detail}</p> : null}
       </div>
     </div>
   );

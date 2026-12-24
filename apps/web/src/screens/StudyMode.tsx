@@ -593,7 +593,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
             <div className="core-study-header-actions">
               <PomodoroPill timer={pomodoroTimer} onPauseChange={onPomodoroPauseChange} />
               {renderSidePanel ? <CoreTooltip label="Zusammenfassung" side="bottom"><IconButton type="button" variant="ghost" className="core-study-side-toggle" onClick={() => setShowSidePanel((value) => !value)} label="Zusammenfassung" icon={FileText} aria-pressed={showSidePanel} aria-controls={sidePanelId} /></CoreTooltip> : null}
-              <FeedbackButton />
+              <FeedbackButton className="max-sm:hidden" />
               <CoreTooltip label="Lerneinstellungen" side="bottom"><IconButton type="button" variant="ghost" onClick={() => setShowSettings((value) => !value)} label="Lerneinstellungen" icon={SlidersHorizontal} aria-haspopup="dialog" aria-expanded={showSettings} aria-controls="study-settings-overlay" /></CoreTooltip>
             </div>
           </div>

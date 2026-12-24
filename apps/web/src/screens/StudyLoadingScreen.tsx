@@ -61,7 +61,7 @@ export function StudyLoadingScreen({ title, progress, hasSummary, onCancel, hist
             </div>
             <div className="core-study-header-actions" inert aria-hidden="true">
               {hasSummary ? <IconButton type="button" variant="ghost" label="Zusammenfassung" icon={FileText} /> : null}
-              <FeedbackButton />
+              <FeedbackButton className="max-sm:hidden" />
               <IconButton type="button" variant="ghost" label="Lerneinstellungen" icon={SlidersHorizontal} />
             </div>
           </div>

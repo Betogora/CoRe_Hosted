@@ -1,6 +1,7 @@
 import React from "react";
 import { ExamCalendarFilters } from "./ExamCalendarFilters.tsx";
-import { ChevronLeft, ChevronRight, GripVertical, Plus, Trash2, X } from "lucide-react";
+import { ExamCalendarHead } from "./ExamCalendarHead.tsx";
+import { GripVertical, Plus, Trash2, X } from "lucide-react";
 import type { Deck, ExamPlan, StudyTimeCapacity } from "#core/coreTypes.ts";
 import type { ExamPortfolioForecast } from "#core/examPlanning.ts";
 import { shiftExamDay } from "#core/examPlanning.ts";
@@ -206,12 +207,14 @@ export function ExamWeekCalendar({ exams, shown, onToggleExam, capacity, forecas
   };
 
   return <section className="grid min-w-0 gap-4" data-testid="exam-week-calendar">
-    <div className="exam-calendar-head flex min-w-0 flex-wrap items-center gap-2">
-      <h3 className="mr-3 exam-poster-eyebrow">{formatExamDate(days[0], "short")} – {formatExamDate(days[6], "short")}</h3>
-      <div className="mr-auto">{viewControl}</div>
-      <ExamCalendarFilters exams={exams} shown={shown} color={color} onToggle={onToggleExam} />
-      <div className="flex shrink-0 gap-2"><ActionButton variant="secondary" onClick={() => { setWeek(createExamWeekDays(today)[0]); setSelectedId(""); onSelect(today, false); }}>Heute</ActionButton><IconButton label="Vorherige Woche" icon={ChevronLeft} onClick={() => { setWeek(shiftExamDay(week, -7)); setSelection(null); setSelectedId(""); }} /><IconButton label="Nächste Woche" icon={ChevronRight} onClick={() => { setWeek(shiftExamDay(week, 7)); setSelection(null); setSelectedId(""); }} /></div>
-    </div>
+    <ExamCalendarHead
+      period={`${formatExamDate(days[0], "short")} – ${formatExamDate(days[6], "short")}`}
+      viewControl={viewControl}
+      filters={<ExamCalendarFilters exams={exams} shown={shown} color={color} onToggle={onToggleExam} />}
+      onToday={() => { setWeek(createExamWeekDays(today)[0]); setSelectedId(""); onSelect(today, false); }}
+      previous={{ label: "Vorherige Woche", onSelect: () => { setWeek(shiftExamDay(week, -7)); setSelection(null); setSelectedId(""); } }}
+      next={{ label: "Nächste Woche", onSelect: () => { setWeek(shiftExamDay(week, 7)); setSelection(null); setSelectedId(""); } }}
+    />
     {activeSubject ? <p role="status" className="core-body text-core-text">{activeSubject.name}: Karten ausgewählt. Tippe einen Lernblock an, um die Aufgabe zuzuordnen.</p> : null}
     <div ref={scroller} className="relative max-h-[40rem] overflow-auto" role="region" aria-label="Wochenkalender mit Stundenraster, horizontal und vertikal scrollbar" tabIndex={0}>
       <div className="min-w-[56rem]">
