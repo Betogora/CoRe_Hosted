@@ -63,7 +63,7 @@ function sanitizeSvgStyle(value: string) {
 }
 
 const allowList: Record<string, string[] | undefined> = { ...getDefaultWhiteList(), ...SVG_TAGS };
-for (const tag of ["audio", "img", "mark", "picture", "ruby", "rt", "source", "track", "video"]) {
+for (const tag of ["audio", "img", "label", "main", "mark", "picture", "rb", "rp", "ruby", "rt", "source", "track", "video"]) {
   allowList[tag] ??= [];
 }
 for (const [tag, attributes] of Object.entries(allowList)) {
@@ -157,7 +157,7 @@ const NOTE_STYLE_PROPERTIES = new Set([
 const RELATIVE_FONT_SIZE = /^(?:\d+(?:\.\d+)?(?:em|rem|%)|smaller|larger)$/i;
 const PERCENT_WIDTH = /^\d+(?:\.\d+)?%$/;
 const noteAllowList: Record<string, string[] | undefined> = getDefaultWhiteList();
-for (const tag of ["audio", "img", "mark", "rp", "rt", "ruby", "source", "video"]) noteAllowList[tag] = [];
+for (const tag of ["audio", "img", "mark", "rb", "rp", "rt", "ruby", "source", "video"]) noteAllowList[tag] = [];
 for (const tag of Object.keys(noteAllowList)) {
   noteAllowList[tag] = [...NOTE_GLOBAL_ATTRIBUTES, ...(NOTE_TAG_ATTRIBUTES[tag] ?? [])];
 }

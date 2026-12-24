@@ -398,6 +398,14 @@ test("Originallayout wie in Anki: {{cloze:Extra}} nur mit eigener Lücke, {{#cN}
   assert.match(basicCloze.srcdoc, /<div class="c"><span class="cloze">\[…\]<\/span> liegt an der Seine\.<\/div>/, "ein normaler Notiztyp nutzt die Vorlagennummer");
 });
 
+test("Das Originallayout steht in Ankis Kartenrahmen mit dessen Rand und Zeilenhöhe und behält das Gerüst der Vorlage", async () => {
+  const source = layoutSource(["Karte", "Name"], '<main class="front ort">{{Name}}{{Karte}}</main>', "{{Name}}", { css: ".card{display:flex} .front.ort .ziel{display:none}" });
+  const question = await renderLayout(source, ['<svg viewBox="0 0 9 9"><path class="ziel" d="M0 0L9 9"/></svg>', "Merton"], "question", { fields: [["Karte", "prompt"], ["Name", "prompt"]], interaction: asks(["f0", "f1"], []) });
+  assert.equal(question.layout, "original");
+  assert.match(question.srcdoc, /<body class="card card1"><div id="qa"><main class="front ort">Merton<svg viewbox="0 0 9 9"><path class="ziel"/);
+  assert.match(question.srcdoc, /body\{margin:20px;line-height:normal\}/);
+});
+
 test("Im Dark Mode trägt das Originallayout Ankis Nachtklassen und ohne eigene Nachtregeln Ankis dunkle Kartenfarben", async () => {
   const plain = await renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT), pokemon, "question", { mode: "dark" });
   assert.match(plain.srcdoc, /<html class="nightMode night_mode">/);
@@ -424,6 +432,7 @@ test("Im CoRe-Design spielt kein Ton und kein Video von selbst; ein Originallayo
 
 const bodyOf = (result: { srcdoc: string }) => result.srcdoc.slice(result.srcdoc.indexOf("<body>") + 6, result.srcdoc.indexOf("</body>"));
 const PLAIN_CSS = ".card{font-family:arial}";
+const asks = (question: string[], answer: string[]): NoteContent["interaction"] => ({ kind: "reveal", prompts: [{ key: "anki-0", name: "Karte 1", instruction: "", questionFieldIds: question, answerFieldIds: answer, requires: null, typeInFieldId: null }] });
 
 test("Das CoRe-Design zeigt Text, Reihenfolge, Abschnitte und Bilder der Vorlage ohne ihr Design", async () => {
   const front = '<style>.x{color:red}</style><div class="kopf">{{Subdeck}}</div><p>Welches Pokémon hat die Nummer {{Nummer}}?</p>{{#Hinweis}}<i>{{Hinweis}}</i>{{/Hinweis}}<img src="_logo.png">';
@@ -442,6 +451,9 @@ test("Das CoRe-Design wiederholt am Anfang der Antwort weder Fragefelder noch de
   const answer = async (front: string, back: string) => (await renderLayout(layoutSource(POKEMON_NAMES, front, back, { css: PLAIN_CSS }), pokemon, "answer")).accessibleText;
   assert.equal(await answer("Nummer: {{Nummer}}", "<div>Nummer: {{Nummer}}</div><hr id=answer>Name: {{Name}}"), "Name: Karpador");
   assert.equal(await answer("{{Nummer}}", "{{FrontSide}}<hr id=answer>{{Name}} hat die Nummer {{Nummer}}"), "Karpador hat die Nummer ???", "ein späterer Bezug auf die Frage bleibt");
+  const source = layoutSource(["Bild", "Quelle", "Diagnose"], "{{Quelle}} | <b>Blickdiagnose?</b>{{Bild}}", "{{Quelle}} | <b>Blickdiagnose?</b>{{Diagnose}}", { css: PLAIN_CSS });
+  const sourced = await renderLayout(source, ["Bild 1", "IMPP", "Perthes"], "answer", { fields: [["Bild", "prompt"], ["Quelle", "source"], ["Diagnose", "answer"]], interaction: asks(["f0"], ["f2"]) });
+  assert.equal(sourced.accessibleText, "IMPP Perthes", "eine vorn verborgene Quelle hält die Wiederholung nicht auf");
 });
 
 test("Verstecktes und Bedienelemente der Vorlage verraten vorn nichts und stehen nach der Antwort als Zusatz", async () => {

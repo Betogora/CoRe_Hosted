@@ -163,5 +163,7 @@ export function visibleTemplate(source: string, css: string): string {
     }
   }
   if (!depth) output += source.slice(cursor);
+  // A link around a dropped button is empty.
+  output = output.replace(/<a\b[^>]*>\s*<\/a>/gi, "");
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
 }

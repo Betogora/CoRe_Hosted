@@ -365,7 +365,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
         if (node.kind !== "text") return [];
         const text = notePlainText(node.value);
         const repeats = (!text || frontText.includes(text)) && !/<img\b|<[^>]*$/i.test(node.value);
-        const html = repeats ? (node.value.match(/<(?!br\b|hr\b)[^>]*>/gi) ?? []).join("")
+        const html = repeats ? (text && " ") + (node.value.match(/<(?!br\b|hr\b)[^>]*>/gi) ?? []).join("")
           : node.value.replace(/^(?:\s|&nbsp;|<[^>]*>)+/, (start) => start.replace(/<[bh]r\b[^>]*>/gi, ""));
         return [[node, { repeats, html }]];
       })),
@@ -437,9 +437,11 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
       else if (node.kind === "conditional") {
         if (emptyField(value(node.fieldId, node.sourceName)) === node.inverted) walk(node.children);
       } else {
-        if (core?.side === "question" && ["extra", "source", "note"].includes(core.fields.get(node.fieldId)?.role ?? "")) continue;
+        const supplement = ["extra", "source", "note"].includes(core?.fields.get(node.fieldId)?.role ?? "");
+        if (supplement && core!.side === "question") continue;
         if (leading && core!.asked!.has(fieldUse(node))) continue;
-        if (leading && !emptyField(value(node.fieldId, node.sourceName))) leading = false;
+        // The question left a supplement out, so the texts around it may still repeat the front's.
+        if (leading && !supplement && !emptyField(value(node.fieldId, node.sourceName))) leading = false;
         if (!node.filters.includes("type") && !emptyField(value(node.fieldId, node.sourceName))) {
           context.shown.add(node.fieldId);
           if (!node.filters.includes("cloze")) core?.uses.add(fieldUse(node));
