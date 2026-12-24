@@ -589,3 +589,16 @@ test("Baut ein Script die Vorderseite, fragen die Fragefelder unter ihrem Text u
   assert.equal(answer.accessibleText, "Dam Thema Metro Linien M51");
   assert.match(bodyOf(answer), /<details open>/);
 });
+
+test("Was das CSS der Vorlage in einem Feld versteckt, fehlt vorn und steht in der Antwort", async () => {
+  const css = `${PLAIN_CSS} .def { display: none } .def.active { display: block } .frei .def { display: inline }`;
+  const names = ["Satz", "Glossar", "Übersetzung"];
+  const fields: Array<[string, NoteField["role"]]> = [["Satz", "prompt"], ["Glossar", "prompt"], ["Übersetzung", "answer"]];
+  const values = ['Ordo <span class="def">Reihenfolge</span>', '<div class="def">ordo: die Ordnung</div><div class="def active">Tipp</div>', "Ordnung"];
+  const text = async (front: string, back: string, side: "question" | "answer") =>
+    (await renderLayout(layoutSource(names, `${front}<script>zeige()</script>`, back, { css }), values, side, { fields, interaction: asks(["f0", "f1"], ["f2"]) })).accessibleText;
+  assert.equal(await text("{{Satz}} {{Glossar}}", "", "question"), "Ordo Tipp");
+  assert.equal(await text('<p class="frei">{{Satz}}</p>', "", "question"), "Ordo Reihenfolge");
+  assert.equal(await text("{{Satz}}", "{{FrontSide}}<hr id=answer>{{Übersetzung}}", "answer"), "Ordnung Satz Ordo Reihenfolge");
+  assert.equal(await text("{{Satz}}", "{{Satz}}<hr id=answer>{{Übersetzung}}", "answer"), "Ordo Reihenfolge Ordnung");
+});

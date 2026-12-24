@@ -1,6 +1,6 @@
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
-import { compileSafeTemplate, rubyText, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
+import { compileSafeTemplate, rubyText, visibleField, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
@@ -338,6 +338,8 @@ interface CoreContext extends LayoutContext {
   cloze: "keep" | "skip" | null; accent: string;
   /** Shown fields with their filters, but not deletions, which an answer shows anew. */
   uses: Set<string>;
+  /** Fields the question shows without the parts that the template's CSS hides. */
+  partial: Set<string>;
   /** The `uses` of the question above an answer. */
   asked: Set<string> | null;
   template: CoreTemplate;
@@ -397,6 +399,8 @@ interface CoreTemplate {
   concealed: Record<"front" | "back", string[]>;
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
   inTags: string[];
+  /** A field on the front without the parts its CSS hides. */
+  frontField: ReturnType<typeof visibleField>;
 }
 
 function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
@@ -433,6 +437,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
       })),
       concealed,
       inTags: invisible(markupFront + markupBack).filter((id) => !concealed.front.includes(id) && !concealed.back.includes(id)),
+      frontField: visibleField(template.front, source.css, template.ordinal),
     };
     coreTemplateCache.set(template, prepared);
   }
@@ -487,7 +492,12 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
   const value = (fieldId: string, name: string) => fieldId.startsWith("special:") ? context.special[name] ?? "" : context.fields.get(fieldId)?.html ?? "";
   const shownValue = (fieldId: string, name: string) => {
     const field = context.fields.get(fieldId);
-    return !core ? value(fieldId, name) : field ? core.template.clean ? cleanHtml(field) : field.html : escapeHtml(value(fieldId, name));
+    if (!core) return value(fieldId, name);
+    if (!field) return escapeHtml(value(fieldId, name));
+    const html = core.template.clean ? cleanHtml(field) : field.html;
+    const shown = core.side === "question" ? core.template.frontField(name, html) : html;
+    if (shown !== html) core.partial.add(fieldId);
+    return shown;
   };
   const walk = (items: SafeTemplateAstNode[]) => {
     for (const node of items) {
@@ -518,12 +528,13 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         if (leading && repeating && core!.asked!.has(fieldUse(node))) continue;
         // The question left a supplement out, so the texts around it may still repeat the front's.
         if (leading && !supplement && !emptyField(value(node.fieldId, node.sourceName))) leading = false;
-        if (!node.filters.includes("type") && !emptyField(value(node.fieldId, node.sourceName))) {
+        const shown = shownValue(node.fieldId, node.sourceName);
+        if (!node.filters.includes("type") && !emptyField(shown)) {
           context.shown.add(node.fieldId);
-          if (!node.filters.includes("cloze")) core?.uses.add(fieldUse(node));
+          if (!node.filters.includes("cloze") && !core?.partial.has(node.fieldId)) core?.uses.add(fieldUse(node));
         }
         // Anki applies the filter next to the field name first.
-        const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shownValue(node.fieldId, node.sourceName));
+        const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shown);
         const hinted = core?.side === "question" && core.fields.get(node.fieldId)?.role === "hint" && !node.filters.includes("hint") && !emptyField(filtered);
         html += inTag ? escapeHtml(notePlainText(filtered)) : hinted ? hintHtml(node.sourceName, filtered) : filtered;
       }
@@ -573,7 +584,7 @@ function expandCoreTemplate(input: TemplateCard, accent: string) {
   const { front, back, concealed, inTags } = prepared;
   const { interaction } = note.content;
   const cloze = interaction.kind === "cloze";
-  const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), asked: null, template: prepared };
+  const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), partial: new Set(), asked: null, template: prepared };
   let question = expandSide(front, context);
   // A script was meant to fill the front: the fields that ask follow its own text.
   const scripted = cloze ? !context.deletion : !context.shown.size;
@@ -593,11 +604,12 @@ function expandCoreTemplate(input: TemplateCard, accent: string) {
   let answer = expandSide(back, answerContext);
   if (cloze && !answerContext.deletion) answer = question + answer;
   const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim() && !asked.includes(field));
+  const partial = [...context.partial].filter((id) => !answerContext.shown.has(id));
   const hints = fields(concealed.front).filter((field) => field.role === "hint");
   return {
     question, answer, clean: prepared.clean, rtl: layoutCss(source).rtl,
     hints,
-    extras: [...fields([...new Set([...concealed.front, ...concealed.back])]).filter((field) => !hints.includes(field)), ...fields(inTags).filter((field) => scripted || field.role === "source")],
+    extras: [...fields([...new Set([...concealed.front, ...concealed.back, ...partial])]).filter((field) => !hints.includes(field)), ...fields(inTags).filter((field) => scripted || field.role === "source")],
   };
 }
 

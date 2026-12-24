@@ -47,3 +47,12 @@ test("Ein Link mit Ziel ist kein Bedienelement, auch mit onclick", () => {
 test("Zeichnungen der Vorlage hängen an ihrem CSS und hinterlassen ohne es nur ihren Text", () => {
   assert.equal(visibleTemplate(`<svg viewBox="0 0 9 9"><rect class="box"/><text class="number">{{Nummer}}</text><text>{{Symbol}}</text></svg>`, "", 0).replace(/\s+/g, " ").trim(), "{{Nummer}} {{Symbol}}");
 });
+
+test("Wörter aus ::before und ::after gehören zur Vorlage, Zierzeichen und Versteckte nicht", () => {
+  const css = `.note::before { content: "Notizen <1>"; position: absolute } .note.leer::before { content: none } #von::after { content: 'von A' }
+    .pfeil::after { content: "\\25BC" } .punkt::before { content: "•" } .zu::before { content: "Zu"; display: none } .frage:hover::before { content: "Später" }`;
+  const shown = (html: string) => visibleTemplate(html, css, 0);
+  assert.equal(shown(`<p class="note">{{Extra}}</p>`), "<p>Notizen &lt;1><br>{{Extra}}</p>");
+  assert.equal(shown(`<p class="note leer">x</p><i id="von"></i>`), "<p>x</p><i> von A </i>");
+  assert.equal(shown(`<i class="pfeil"></i><i class="punkt">x</i><i class="zu"></i><i class="frage"></i>`), "<i></i><i>x</i><i></i><i></i>");
+});

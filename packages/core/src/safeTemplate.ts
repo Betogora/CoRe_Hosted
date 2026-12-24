@@ -50,7 +50,9 @@ interface TemplateElement {
 }
 
 interface StyleRule {
-  property: Declaration["property"];
+  property: Declaration["property"] | "before" | "after";
+  /** What `::before` or `::after` adds, as HTML. */
+  text: string;
   /** Outermost first; `child` marks a part directly below the one before it. */
   parts: Array<{ child: boolean; matches: (element: TemplateElement) => boolean }>;
   active: boolean;
@@ -60,7 +62,7 @@ interface StyleRule {
 const SIMPLE_SELECTOR = /([a-z][\w-]*|\*)|\.([\w-]+)|#([\w-]+)|\[([\w-]+)(?:([*^$]?)=["']?([^"'\]]*)["']?)?\]/iy;
 
 /** `null` for selectors beyond tags, classes, ids, attributes and nesting, such as `:hover`, which holds only at times. */
-function styleRule(selector: string, { property, active, important }: Declaration): StyleRule | null {
+function styleRule(selector: string, { property, active, important, text = "" }: Omit<Declaration, "property"> & { property: StyleRule["property"]; text?: string }): StyleRule | null {
   const parts: StyleRule["parts"] = [];
   let specificity = important ? 1_000_000_000 : 0;
   for (const compound of selector.trim().replace(/\s*>\s*/g, " >").split(/\s+/)) {
@@ -87,7 +89,7 @@ function styleRule(selector: string, { property, active, important }: Declaratio
     if (!tests.length) return null;
     parts.push({ child, matches: (element) => tests.every((test) => test(element)) });
   }
-  return { property, parts, active, specificity };
+  return { property, text, parts, active, specificity };
 }
 
 /** What of a style says more than design: `active` is hidden, and right-to-left for the direction. */
@@ -101,11 +103,29 @@ function styleDeclarations(style: string): Declaration[] {
   }));
 }
 
+/** The words that a rule for `::before` or `::after` adds; without letters its `content` is decoration. */
+function generatedText(body: string, side: string) {
+  const content = /(?:^|;)\s*content\s*:\s*(?:"([^"]*)"|'([^']*)'|[^;]*)/i.exec(body);
+  if (!content) return null;
+  const words = (content[1] ?? content[2] ?? "").replace(/\\[\da-f]{1,6}\s?|\\/gi, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  if (!/[\p{L}\p{N}]/u.test(words) || styleDeclarations(body).some(({ property, active }) => active && property !== "direction")) return "";
+  const ownLine = /(?:^|;)\s*(?:display\s*:\s*(?:block|flex)|position\s*:\s*absolute)/i.test(body);
+  return ownLine ? side === "before" ? `${words}<br>` : `<br>${words}` : ` ${words} `;
+}
+
 /** The first match counts: higher specificity first, then the later rule. */
 function styleRules(css: string): StyleRule[] {
   return cssRules(css).filter(({ selector, within }) => !within && !selector.startsWith("@"))
-    .flatMap(({ selector, body }) => styleDeclarations(body)
-      .flatMap((declaration) => selector.split(/,(?![^(]*\))/).flatMap((single) => styleRule(single, declaration) ?? [])))
+    .flatMap(({ selector, body }) => {
+      const declarations = styleDeclarations(body);
+      return selector.split(/,(?![^(]*\))/).flatMap((single) => {
+        const pseudo = /::?(before|after)\s*$/i.exec(single);
+        if (!pseudo) return declarations.flatMap((declaration) => styleRule(single, declaration) ?? []);
+        const side = pseudo[1].toLowerCase() as "before" | "after";
+        const text = generatedText(body, side);
+        return text === null ? [] : styleRule(single.slice(0, pseudo.index), { property: side, active: false, important: false, text }) ?? [];
+      });
+    })
     .reverse().sort((left, right) => right.specificity - left.specificity);
 }
 
@@ -133,14 +153,12 @@ const DRAWING = /^(?:svg|g|path|circle|ellipse|line|polygon|polyline|rect|text|t
 const UNSHOWN_ELEMENT = /^(?:template|noscript|datalist)$/;
 const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 
-/**
- * What a card shows of a template side without its scripts: no hidden elements and no controls, which only a script
- * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.
- */
-export function visibleTemplate(source: string, css: string, ordinal: number): string {
-  const card = cardPath(ordinal);
-  const rules = styleRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
-  const open: Array<TemplateElement & { hides: boolean | undefined }> = [];
+const templateRules = (source: string, css: string) =>
+  styleRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
+
+/** `output` leaves out what the rules hide inside `around`; `open` are the elements that `source` does not close. A `field` keeps its markup and links. */
+function visibleParts(source: string, rules: StyleRule[], around: TemplateElement[], field = false) {
+  const open: Array<TemplateElement & { hides: boolean | undefined; after: string }> = [];
   let output = "";
   let cursor = 0;
   let depth = 0;
@@ -155,36 +173,63 @@ export function visibleTemplate(source: string, css: string, ordinal: number): s
     if (!name) continue;
     const tag = name.toLowerCase();
     // A drawing of the template gets its size and colours from the CSS; without it only its text remains.
-    const markup = DRAWING.test(tag) ? " " : whole.replace(DESIGN_ATTRIBUTE, "");
+    const markup = field ? whole : DRAWING.test(tag) ? " " : whole.replace(DESIGN_ATTRIBUTE, "");
     if (closing) {
       const start = open.map((element) => element.tag).lastIndexOf(tag);
       const inside = depth > 0;
-      if (start >= 0) for (const element of open.splice(start)) if (element.hides) depth -= 1;
-      if (!inside) output += markup;
+      const closed = start < 0 ? [] : open.splice(start);
+      for (const element of closed) if (element.hides) depth -= 1;
+      if (!inside) output += (closed[0]?.after ?? "") + markup;
       continue;
     }
     const element: TemplateElement = { tag, attributes: new Map([...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""])) };
     const attribute = (key: string) => element.attributes.get(key) ?? "";
     const inline = styleDeclarations(attribute("style"));
-    const path = [...card, ...open, element];
-    const style = (property: Declaration["property"]) => inline.filter((declaration) => declaration.property === property).at(-1)?.active
-      ?? rules.find((rule) => rule.property === property && ruleMatches(rule.parts, path))?.active;
+    const path = [...around, ...open, element];
+    const ruled = (property: StyleRule["property"]) => rules.find((rule) => rule.property === property && ruleMatches(rule.parts, path));
+    const style = (property: Declaration["property"]) => inline.filter((declaration) => declaration.property === property).at(-1)?.active ?? ruled(property)?.active;
+    const generated = (side: "before" | "after") => field || DRAWING.test(tag) ? "" : ruled(side)?.text ?? "";
     const href = attribute("href").trim();
     const hides = UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || style("display") || style("visibility") || style("opacity")
-      || (tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
+      || (!field && tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
     if (!depth && !hides) {
       const rtl = element.attributes.has("dir") ? undefined : style("direction");
       output += rtl === undefined ? markup : markup.replace(/^<[\w:-]+/, (start) => `${start} dir="${rtl ? "rtl" : "ltr"}"`);
+      if (!VOID_ELEMENT.test(tag)) output += generated("before");
     }
     if (!VOID_ELEMENT.test(tag)) {
-      open.push({ ...element, hides });
+      open.push({ ...element, hides, after: hides ? "" : generated("after") });
       if (hides) depth += 1;
     }
   }
   if (!depth) output += source.slice(cursor);
+  return { output, open };
+}
+
+/**
+ * What a card shows of a template side without its scripts: no hidden elements and no controls, which only a script
+ * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.
+ */
+export function visibleTemplate(source: string, css: string, ordinal: number): string {
   // A link around a dropped button is empty.
-  output = output.replace(/<a\b[^>]*>\s*<\/a>/gi, "");
+  const output = visibleParts(source, templateRules(source, css), cardPath(ordinal)).output.replace(/<a\b[^>]*>\s*<\/a>/gi, "");
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
+}
+
+/** A field's HTML without the parts that the CSS hides where the template first shows the field. */
+export function visibleField(source: string, css: string, ordinal: number): (name: string, html: string) => string {
+  const rules = templateRules(source, css);
+  if (!rules.some(({ property, active }) => active && property !== "direction")) return (_name, html) => html;
+  const paths = new Map<string, TemplateElement[]>();
+  return (name, html) => {
+    if (!/\sclass\s*=/i.test(html)) return html;
+    let path = paths.get(name);
+    if (!path) {
+      const place = [...source.matchAll(/\{\{\s*(?![#^/])(?:[^{}]*:)?\s*([^{}:]*?)\s*\}\}/g)].find((match) => match[1] === name);
+      paths.set(name, path = [...cardPath(ordinal), ...visibleParts(source.slice(0, place?.index), rules, cardPath(ordinal)).open]);
+    }
+    return visibleParts(html, rules, path, true).output;
+  };
 }
 
 /**
