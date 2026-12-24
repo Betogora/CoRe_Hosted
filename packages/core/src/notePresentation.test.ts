@@ -229,6 +229,7 @@ test("Die Trennlinie steht nur über Antwort oder Zusatzinfos, nie allein unter 
     assert.doesNotMatch(bare.srcdoc, /<hr\b/, `${surface}: ohne Inhalt darunter keine Linie`);
     if (surface === "review") assert.match(bare.srcdoc, /<body><\/body>/, "die leere Antwortseite lässt die Lernansicht ohne Antwortrahmen");
     const extra = await render(content(choice, [field("front", "prompt", "Welcher Ozean?"), field("Extra 1", "extra", "Der größte Ozean.")]), "answer", undefined, surface);
+    assert.equal(extra.srcdoc.includes("answer-separator:first-child"), surface === "review", `${surface}: nur ohne die Frage darüber fällt der obere Rand weg`);
     assert.match(extra.srcdoc, /<hr class="core-card-answer-separator"\/><section class="core-note-supplement"><h3>Extra 1<\/h3>/, `${surface}: die Zusatzinfo steht unter der Linie`);
   }
   assert.doesNotMatch((await render(content(basic().interaction, [field("front", "prompt", "Frage"), field("back", "answer", "")]), "answer")).srcdoc, /<hr\b/, "eine leere Antwort trennt nichts ab");

@@ -278,9 +278,7 @@ const APP_PART_CSS = `
 
 const NOTE_CARD_CSS = `
   body{background:var(--core-surface);color:var(--core-text)}
-  body:has(>.core-card-answer-separator:first-child){padding-top:0}
   .core-card-answer-separator{height:1px;margin:1.5rem 0;max-width:none;background:var(--core-border-interactive)}
-  .core-card-answer-separator:first-child{margin-top:.25rem}
   .core-note-instruction{margin:0 0 .5rem;color:var(--core-text-muted);font-size:.875rem;font-weight:600}
   .core-note-field+.core-note-field{margin-top:.75rem}
   details{margin-top:.75rem;border:1px solid var(--core-border);border-radius:.75rem}
@@ -321,6 +319,9 @@ const NOTE_CARD_CSS = `
   svg:not([fill]){fill:currentColor}
   ${APP_PART_CSS}
 `;
+
+/** The review frame below the question holds the answer alone; `:first-child` would also match a line below plain text. */
+const REVIEW_ANSWER_CSS = "body:has(>.core-card-answer-separator:first-child){padding-top:0}.core-card-answer-separator:first-child{margin-top:.25rem}";
 
 const themeVariables = (theme: NotePresentationTheme) => `:root{${Object.entries(theme.colors).map(([name, value]) => `--core-${name}:${value}`).join(";")}}`;
 
@@ -778,7 +779,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   const body = side === "question" ? question : replacesFront ? own ? answer : question + supplements(supplementFields())
     : `${surface === "review" ? "" : question}${showsContent(below) ? `<hr class="core-card-answer-separator"/>${below}` : ""}`;
   return {
-    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${NOTE_CARD_CSS}${mathCss}`, theme.mode, surface === "review"),
+    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${NOTE_CARD_CSS}${surface === "review" ? REVIEW_ANSWER_CSS : ""}${mathCss}`, theme.mode, surface === "review"),
     accessibleText: notePlainText(body),
     mediaReferences: noteContentMediaRefs(content),
     interactions: [...interactions],
