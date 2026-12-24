@@ -214,6 +214,19 @@ test("Native Bildverdeckung findet Bild und Masken über die Feld-Tags, auch ums
   assert.deepEqual(interaction.kind === "image-occlusion" ? [interaction.image, interaction.masks.length] : null, ["bild.png", 1]);
 });
 
+test("Eigene Felder einer Bildverdeckung bekommen ihre Rolle aus der Vorlage, auch ohne Feld-Tags", async () => {
+  const names = ["Occlusion", "Image", "Größe", "Deck", "Header", "Back Extra", "Mehr"];
+  const front = '<a href="https://example.com/{{Deck}}">Stapel</a>{{Header}}<div style="display:none">{{cloze:Occlusion}}</div><div style="max-width:{{Größe}}">{{Image}}</div>';
+  const io = model("5", names, [[front, `${front}{{Back Extra}}{{Mehr}}`]], { kind: 1, stock: 6 });
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 5: io },
+    notes: [note("100", "5", ["{{c1::image-occlusion:rect:left=.1:top=.1:width=.2:height=.2:oi=1}}", '<img src="a.png">', "500px", "123", "Kopf", "Zusatz", "Noch mehr"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.notes[0].content.fields.map((field) => [field.name, field.role]), [["Größe", "note"], ["Deck", "note"], ["Header", "prompt"], ["Back Extra", "extra"], ["Mehr", "extra"]]);
+});
+
 test("Image Occlusion Enhanced wird zu CoRe-Masken: aktive Form, übrige dauerhaft verdeckt, Pixel auf 0–1", () => {
   const svg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><g><title>Labels</title></g><g><title>Masks</title>${inner}</g></svg>`;
   const allHidden = parseEnhancedMaskSvg(svg(

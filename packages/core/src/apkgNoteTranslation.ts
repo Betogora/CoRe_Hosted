@@ -148,7 +148,7 @@ interface AnkiModel {
 
 const BASIC = { id: "anki-basic", version: 1 };
 const CLOZE = { id: "anki-cloze", version: 1 };
-const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 3 };
+const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 4 };
 const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 3 };
 const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 1 };
 const ANKING = { id: "anking", version: 4 };
@@ -246,8 +246,8 @@ interface TemplateRef {
   hidden: boolean;
   /** Static text on the same line before and after the field, and the line above it. */
   line: { before: string; after: string; previous: string };
-  /** `href="…{{Field}}…"`: the field holds a link target. */
-  href: boolean;
+  /** `href="…{{Field}}…"`: the field holds a link target, or only a part of one after a fixed address. */
+  href: "target" | "part" | null;
 }
 
 const BLOCK_BREAK = /<(?:br|p|hr|li|tr|table|h[1-6])\b[^>]*>|<\/(?:p|li|tr|table|h[1-6])>/i;
@@ -303,7 +303,8 @@ function analyzeTemplate(source: string, model: AnkiModel) {
         const ordinal = model.fields.indexOf(node.sourceName);
         if (ordinal < 0) return;
         const previous = nodes[index - 1]?.kind === "text" ? (nodes[index - 1] as { value: string }).value : "";
-        const href = /\shref\s*=\s*["'][^"']*$/i.test(previous);
+        const address = /\shref\s*=\s*["']([^"']*)$/i.exec(previous);
+        const href = !address ? null : address[1].trim() ? "part" : "target";
         // Other attributes only style the card; `src` keeps showing the field until image sources are translated.
         if (inTag.has(node) && !href && !/\ssrc\s*=\s*["']?[^"'<>]*$/i.test(previous)) return;
         const before = visibleText.get(nodes[index - 1]) ?? "";
@@ -359,7 +360,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
       const ruby = ref.filters.find((filter): filter is "furigana" | "kana" | "kanji" => filter === "furigana" || filter === "kana" || filter === "kanji");
       if (ruby) rubyModes.set(ref.ordinal, ruby);
       if (isHint(ref)) assign(ref.ordinal, "hint");
-      if (ref.href) assign(ref.ordinal, "source");
+      if (ref.href === "target") assign(ref.ordinal, "source");
     }
     for (const ref of front.refs) if (ref.behindButton) assign(ref.ordinal, "hint");
     const asksWith = (ordinal: number) => roles[model.fields[ordinal]] === undefined || roles[model.fields[ordinal]] === "prompt" || roles[model.fields[ordinal]] === "answer";
@@ -661,12 +662,13 @@ export function parseImageOcclusionField(html: string): OcclusionMask[] {
 }
 
 function imageOcclusionPlan(model: AnkiModel): NotetypePlan {
-  // Anki's stock fields by tag (by position without tags): Occlusion, Image, Header, Back Extra, Comments.
+  // Anki finds mask and image by tag (by position without tags): 0 and 1. Authors add fields, so the template tells the other roles.
   const tagged = model.fieldTags.some((tag) => tag !== null);
   const tagOf = (ordinal: number) => tagged ? model.fieldTags[ordinal] ?? -1 : ordinal;
   const ordinalOf = (tag: number) => model.fields.findIndex((_, ordinal) => tagOf(ordinal) === tag);
-  const roles: Record<string, FieldRole> = {};
-  model.fields.forEach((name, ordinal) => { roles[name] = (["consumed", "consumed", "prompt", "extra"] as const)[tagOf(ordinal)] ?? "note"; });
+  const shown = genericPlan(model, IMAGE_OCCLUSION, String).fieldRoles;
+  const roles = Object.fromEntries(model.fields.map((name, ordinal): [string, FieldRole] =>
+    [name, tagOf(ordinal) === 0 || tagOf(ordinal) === 1 ? "consumed" : shown[name] === "answer" ? "extra" : shown[name]]));
   return {
     translator: IMAGE_OCCLUSION,
     fieldRoles: roles,
