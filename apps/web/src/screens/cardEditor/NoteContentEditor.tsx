@@ -53,6 +53,7 @@ export function NoteContentEditor({ note, value, structure, onValueChange, onStr
   const blocks = noteBlocks(structure);
   const movableFieldIds = structure.fields.filter(isMovableNoteField).map((field) => field.id);
   const interaction = structure.interaction;
+  const answerFieldId = structure.fields.find((field) => field.role === "answer")?.id;
   const choiceMode = interaction.kind === "choice" ? interaction.mode : null;
   const options = value.options ?? [];
   const correctCount = options.filter((option) => option.correct).length;
@@ -116,19 +117,16 @@ export function NoteContentEditor({ note, value, structure, onValueChange, onStr
 
   const fields = (
     <div className="grid min-w-0 content-start gap-4" inert={disabled}>
-      <div className="core-card-editor-pane-head flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" data-testid="note-direction">
-        <h3 className="core-heading-3 text-core-text">{noteKindLabel({ content: structure })}</h3>
+      <div className="core-card-editor-pane-head" data-testid="note-direction">
+        <h3 className="core-heading-3 text-core-text">{blocks.reverse === null ? noteKindLabel({ content: structure }) : "Frage und Antwort"}</h3>
         {structureEditable && blocks.reverse !== null ? (
           <CoreSegmentedControl
             ariaLabel="Lernrichtung"
-            className="core-segmented-touch"
+            className="core-segmented-touch core-learning-direction-control"
             options={[{ value: "standard", label: "Standard" }, { value: "both", label: "Beide Richtungen" }]}
             value={blocks.reverse ? "both" : "standard"}
             onValueChange={(next) => onStructureChange(setNoteReverse(structure, next === "both"))}
           />
-        ) : null}
-        {structureEditable && blocks.typeIn !== null ? (
-          <CoreSwitch checked={blocks.typeIn} onCheckedChange={(next) => onStructureChange(setNoteTypeIn(structure, next))} label="Antwort eintippen" />
         ) : null}
       </div>
       {structure.fields.map((field) => {
@@ -165,7 +163,14 @@ export function NoteContentEditor({ note, value, structure, onValueChange, onStr
                 <IconButton label={`${field.name} entfernen`} icon={X} onClick={() => onStructureChange(removeNoteField(structure, field.id))} />
                 {changed ? <span className="sr-only">geändert</span> : null}
               </div>
-            ) : label}
+            ) : (
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4">
+                {label}
+                {field.id === answerFieldId && structureEditable && blocks.typeIn !== null ? (
+                  <CoreSwitch checked={blocks.typeIn} onCheckedChange={(next) => onStructureChange(setNoteTypeIn(structure, next))} label="Antwort eintippen" />
+                ) : null}
+              </div>
+            )}
             <RichTextEditor
               value={value.fields[field.id] ?? ""}
               onChange={(html) => updateField(field.id, html)}
@@ -219,7 +224,7 @@ export function NoteContentEditor({ note, value, structure, onValueChange, onStr
     </div>
   ) : (
     <section className="grid min-w-0 content-start gap-4" aria-label="Live-Vorschau" data-testid="card-live-preview">
-      <div className="core-card-editor-pane-head flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <div className="core-card-editor-pane-head">
         {previewCards.length > 1 ? (
           <CoreSelect
             ariaLabel="Karte in der Vorschau"

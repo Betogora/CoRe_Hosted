@@ -14,12 +14,15 @@ import type { StudyHeatmapDay } from "#core/studyHeatmapModel.ts";
 import type { MaturityBand } from "#core/coreTypes.ts";
 import { isSameContent } from "#core/sameContent.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
-import { CoreSegmentedControl, EmptyState, PageHeader, SoftPanel, StatTile } from "../ui/coreUi.tsx";
+import { CoreSegmentedControl, EmptyState, PageHeader, SoftPanel } from "../ui/coreUi.tsx";
 import { CoreTabPanel, CoreTabs, type CoreTab } from "../ui/CoreTabs.tsx";
 import { MetricRow } from "../ui/MetricRow.tsx";
+import { SectionHeader } from "../ui/SectionHeader.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { DeckMultiSelect } from "../ui/selectUi.tsx";
+import { StatPosters } from "../ui/StatPosters.tsx";
 import { StudyHeatmap } from "../ui/StudyHeatmap.tsx";
+import { NoSample, StatisticsDeckTable } from "./StatisticsDeckTable.tsx";
 import { CartesianChart, DonutChart, type CartesianChartProps, type ChartTooltipEntry, type ChartTooltipProps } from "./statisticsCharts.tsx";
 
 export interface StatisticsScreenProps {
@@ -47,12 +50,12 @@ const PERIOD_OPTIONS: Array<{ value: StatisticsPeriod; label: string }> = [
 ];
 type StatisticsTab = "activity" | "planning" | "memory" | "responses" | "comparison";
 const STATISTICS_TABS: ReadonlyArray<CoreTab<StatisticsTab>> = [
-  { value: "activity", label: "Lernaktivität" },
-  { value: "planning", label: "Planung & Kartenbestand" },
-  { value: "memory", label: "FSRS-Gedächtnismodell" },
-  { value: "responses", label: "Antwortverhalten" },
+  { value: "activity", label: "Aktivität" },
+  { value: "planning", label: "Karten & Planung" },
+  { value: "memory", label: "Gedächtnis" },
+  { value: "responses", label: "Antworten" },
 ];
-const STATISTICS_TABS_WITH_COMPARISON: ReadonlyArray<CoreTab<StatisticsTab>> = [...STATISTICS_TABS, { value: "comparison", label: "Stapelvergleich" }];
+const STATISTICS_TABS_WITH_COMPARISON: ReadonlyArray<CoreTab<StatisticsTab>> = [...STATISTICS_TABS, { value: "comparison", label: "Stapel" }];
 const CATEGORY_COLORS = {
   learning: "var(--core-learning-status-in-progress)",
   relearning: "var(--core-accent-deep)",
@@ -100,33 +103,9 @@ function formatDuration(milliseconds: number) {
   return `${formatNumber(minutes / 60, 1)} Std.`;
 }
 
-// Estimated width in em at the number's font size, so CSS can shrink long values to their tile: digit 0.58, separator 0.3, unit at about half size.
-function posterValueWidth(value: string, unit: string) {
-  let width = 0;
-  for (const char of value) width += /\d/.test(char) ? 0.58 : 0.3;
-  if (unit) width += 0.16 + unit.length * 0.34;
-  return Math.max(width, 0.6).toFixed(2);
-}
-
-function StatisticsOverview({ values, streak }: { values: ReadonlyArray<readonly [label: string, text: string]>; streak: number }) {
-  const leadDigits = values[0][1].replace(/\D/g, "").length;
-  return (
-    <div className="core-statistics-overview">
-      <dl style={{ "--statistics-lead": `minmax(0, ${Math.min(2.9, 1.5 + 0.2 * leadDigits)}fr)` } as React.CSSProperties}>
-        {values.map(([label, text], index) => {
-          const [value, unit = ""] = text.split(" ");
-          const tone = index === 0 ? "lead" : index === values.length - 1 ? "streak" : "soft";
-          return (
-            <div key={label} className="core-statistics-poster" data-tone={tone}>
-              <dt className="core-statistics-poster-label">{label}</dt>
-              <dd style={{ "--poster-value-width": posterValueWidth(value, unit) } as React.CSSProperties}><b>{value}</b>{unit ? <small>{" "}{unit}</small> : null}</dd>
-              {tone === "streak" ? <Flame className="core-statistics-poster-flame" fill={streak > 0 ? "currentColor" : "none"} data-off={streak > 0 ? undefined : ""} aria-hidden="true" /> : null}
-            </div>
-          );
-        })}
-      </dl>
-    </div>
-  );
+function posterItem(label: string, text: string) {
+  const [value, unit] = text.split(" ");
+  return { label, value, unit };
 }
 
 function formatDate(value: string | null, timeZone: string, dayStartHour = 0) {
@@ -186,18 +165,16 @@ function StatisticsTooltip({
 
 function ChartPanel({
   title,
-  titleId,
   children,
   className = "",
 }: {
   title: string;
-  titleId?: string;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <SoftPanel className={`p-5 sm:p-6 ${className}`}>
-      <h3 id={titleId} tabIndex={titleId ? -1 : undefined} className={`core-heading-3 text-core-text ${titleId ? "rounded-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-core-focus focus-visible:ring-offset-4" : ""}`.trim()}>{title}</h3>
+      <h3 className="core-heading-3 text-core-text">{title}</h3>
       <div className="mt-5 min-w-0">{children}</div>
     </SoftPanel>
   );
@@ -420,12 +397,13 @@ function RatingChart({ points }: { points: StatisticsProjection["ratings"] }) {
   );
 }
 
-function RetentionTable({ rows }: { rows: StatisticsProjection["retention"] }) {
+function RetentionTable({ rows, labelledBy }: { rows: StatisticsProjection["retention"]; labelledBy: string }) {
+  const share = ({ percent, total }: StatisticsProjection["retention"][number]["total"]) => total > 0 ? formatPercent(percent) : <NoSample />;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[38rem] border-collapse text-left core-body tabular-nums">
-        <thead><tr className="core-caption text-core-muted"><th className="px-3 py-2.5 font-semibold">Zeitraum</th><th className="px-3 py-2.5 font-semibold">Intervall unter 21 Tagen</th><th className="px-3 py-2.5 font-semibold">Intervall ab 21 Tagen</th><th className="px-3 py-2.5 font-semibold">Gesamt</th><th className="px-3 py-2.5 text-right font-semibold">Stichprobe</th></tr></thead>
-        <tbody>{rows.map((row) => <tr key={row.key} className="border-t border-core-border transition-colors hover:bg-core-subtle"><th className="p-3 font-semibold text-core-text">{row.label}</th><td className="p-3 text-core-secondary">{formatPercent(row.young.percent)}</td><td className="p-3 text-core-secondary">{formatPercent(row.mature.percent)}</td><td className="p-3 font-semibold text-core-text">{formatPercent(row.total.percent)}</td><td className="p-3 text-right text-core-muted">{formatNumber(row.total.total)}</td></tr>)}</tbody>
+    <div className="core-statistics-table-scroll" tabIndex={0} role="group" aria-labelledby={labelledBy}>
+      <table className="core-statistics-table core-statistics-retention-table" aria-labelledby={labelledBy}>
+        <thead><tr><th scope="col">Zeitraum</th><th scope="col">Intervall unter 21 Tagen</th><th scope="col">Intervall ab 21 Tagen</th><th scope="col" data-total="true">Gesamt</th><th scope="col">Stichprobe</th></tr></thead>
+        <tbody>{rows.map((row) => <tr key={row.key}><th scope="row">{row.label}</th><td>{share(row.young)}</td><td>{share(row.mature)}</td><td data-total="true">{share(row.total)}</td><td>{formatNumber(row.total.total)}</td></tr>)}</tbody>
       </table>
     </div>
   );
@@ -497,16 +475,17 @@ export const StatisticsScreenContent = React.memo(function StatisticsScreenConte
       <div className="grid min-w-0 gap-6">
       <section className="min-w-0 pb-2" aria-labelledby="statistics-overview-title">
         <StatisticsSectionHeading id="statistics-overview-title">Überblick</StatisticsSectionHeading>
-        <StatisticsOverview
-          streak={statistics.summary.currentStreak}
-          values={[
-            ["Reviews", formatNumber(statistics.summary.reviewCount)],
-            ["Erfolgsrate", formatPercent(statistics.summary.successPercent)],
-            ["Wahre Quote", statistics.summary.trueRetentionSample > 0 ? formatPercent(statistics.summary.trueRetentionPercent) : "–"],
-            ["Gemessene Lernzeit", formatDuration(statistics.summary.totalDurationMs)],
-            ["Zeit pro Antwort", statistics.summary.timedCount > 0 ? formatDuration(statistics.summary.averageResponseMs) : "–"],
-            ["Aktive Lerntage", formatNumber(statistics.summary.activeDays)],
-            ["Aktuelle Serie", `${formatNumber(statistics.summary.currentStreak)} ${statistics.summary.currentStreak === 1 ? "Tag" : "Tage"}`],
+        <StatPosters
+          icon={Flame}
+          iconActive={statistics.summary.currentStreak > 0}
+          items={[
+            { label: "Reviews", value: formatNumber(statistics.summary.reviewCount) },
+            posterItem("Erfolgsrate", formatPercent(statistics.summary.successPercent)),
+            posterItem("Wahre Quote", statistics.summary.trueRetentionSample > 0 ? formatPercent(statistics.summary.trueRetentionPercent) : "–"),
+            posterItem("Gemessene Lernzeit", formatDuration(statistics.summary.totalDurationMs)),
+            posterItem("Zeit pro Antwort", statistics.summary.timedCount > 0 ? formatDuration(statistics.summary.averageResponseMs) : "–"),
+            { label: "Aktive Lerntage", value: formatNumber(statistics.summary.activeDays) },
+            { label: "Aktuelle Serie", value: formatNumber(statistics.summary.currentStreak), unit: statistics.summary.currentStreak === 1 ? "Tag" : "Tage" },
           ]}
         />
       </section>
@@ -514,15 +493,15 @@ export const StatisticsScreenContent = React.memo(function StatisticsScreenConte
       <CoreTabs ariaLabel="Bereiche der Statistik" tabs={showDeckComparison ? STATISTICS_TABS_WITH_COMPARISON : STATISTICS_TABS} value={activeTab} onValueChange={setTab} panelId="statistics-area" />
       <CoreTabPanel panelId="statistics-area" value={activeTab} className="min-w-0">
       {activeTab === "activity" ? <section className="grid min-w-0 gap-4 xl:grid-cols-2" aria-labelledby="statistics-activity-title">
-        <StatisticsSectionHeading id="statistics-activity-title">Lernaktivität</StatisticsSectionHeading>
+        <StatisticsSectionHeading id="statistics-activity-title">Aktivität</StatisticsSectionHeading>
         <ChartPanel title="Wiederholungen" className="xl:col-span-2"><ActivityChart points={statistics.activity} /></ChartPanel>
         <ChartPanel title="Lernzeit"><ActivityChart points={statistics.activity} duration /></ChartPanel>
         <ChartPanel title="Hinzugefügte Karten"><AddedCardsChart points={statistics.addedCards} /></ChartPanel>
-        <StudyHeatmap heatmap={statistics.studyHeatmap} formatDayLabel={statisticsHeatmapDayLabel} className="xl:col-span-2" />
+        <StudyHeatmap heatmap={statistics.studyHeatmap} formatDayLabel={statisticsHeatmapDayLabel} streakAside className="xl:col-span-2" />
       </section> : null}
 
       {activeTab === "planning" ? <section className="grid min-w-0 gap-4 xl:grid-cols-2" aria-labelledby="statistics-planning-title">
-        <StatisticsSectionHeading id="statistics-planning-title">Planung & Kartenbestand</StatisticsSectionHeading>
+        <StatisticsSectionHeading id="statistics-planning-title">Karten & Planung</StatisticsSectionHeading>
         <ChartPanel title="Zeitplanung" className="xl:col-span-2"><PlanningChart planning={statistics.planning} /></ChartPanel>
         <ChartPanel title="Status"><StatusChart status={statistics.status} /></ChartPanel>
         <ChartPanel title="Wiederholungsintervalle">
@@ -532,38 +511,32 @@ export const StatisticsScreenContent = React.memo(function StatisticsScreenConte
       </section> : null}
 
       {activeTab === "memory" ? <section className="grid min-w-0 gap-4 xl:grid-cols-3" aria-labelledby="statistics-memory-model-title">
-        <StatisticsSectionHeading id="statistics-memory-model-title">FSRS-Gedächtnismodell</StatisticsSectionHeading>
+        <StatisticsSectionHeading id="statistics-memory-model-title">Gedächtnis</StatisticsSectionHeading>
         <ChartPanel title="FSRS-Schwierigkeit"><DistributionChart points={statistics.fsrs.difficulty} countLabel="Karten" /></ChartPanel>
         <ChartPanel title="FSRS-Stabilität"><DistributionChart points={statistics.fsrs.stability} countLabel="Karten" /></ChartPanel>
         <ChartPanel title="Abrufwahrscheinlichkeit"><DistributionChart points={statistics.fsrs.retrievability} countLabel="Karten" /></ChartPanel>
       </section> : null}
 
       {activeTab === "responses" ? <section className="grid min-w-0 gap-4 xl:grid-cols-2" aria-labelledby="statistics-response-behavior-title">
-        <StatisticsSectionHeading id="statistics-response-behavior-title">Antwortverhalten</StatisticsSectionHeading>
+        <StatisticsSectionHeading id="statistics-response-behavior-title">Antworten</StatisticsSectionHeading>
         <ChartPanel title="Nach Uhrzeit"><HourlyChart points={statistics.hourly} /></ChartPanel>
         <ChartPanel title="Antwortknöpfe"><RatingChart points={statistics.ratings} /></ChartPanel>
-        <ChartPanel title="Wahre Erinnerungsquote" className="xl:col-span-2"><RetentionTable rows={statistics.retention} /></ChartPanel>
+        <div className="min-w-0 pt-4 xl:col-span-2">
+          <SectionHeader level={3} id="statistics-retention-title" title="Wahre Erinnerungsquote" className="mb-3" />
+          <RetentionTable rows={statistics.retention} labelledBy="statistics-retention-title" />
+        </div>
       </section> : null}
 
       {activeTab === "comparison" ? <section className="min-w-0" aria-labelledby="statistics-deck-comparison-title">
-        <ChartPanel title="Stapelvergleich" titleId="statistics-deck-comparison-title" className="core-deck-comparison-container">
-          <table className="core-deck-comparison w-full border-collapse text-left core-body">
-            <thead><tr><th scope="col">Stapel</th><th scope="col">Reviews</th><th scope="col">Erfolg</th><th scope="col">Nochmal</th><th scope="col">Erinnerung</th><th scope="col">Ø Intervall</th><th scope="col">Nächste Fälligkeit</th></tr></thead>
-            <tbody>{statistics.deckRows.map((row) => (
-              <tr key={row.id}>
-                <th scope="row">
-                  <button type="button" className="min-h-control w-full text-left font-semibold text-core-text [overflow-wrap:anywhere] hover:text-core-action" aria-label={`Stapelinhalte öffnen: ${row.name}`} onClick={() => onNavigate("kartenstapel", { focusedDeckId: row.id, deckContent: true })}>{row.name}</button>
-                </th>
-                <td><StatTile label="Reviews" value={formatNumber(row.reviewCount)} /></td>
-                <td><StatTile label="Erfolg" value={formatPercent(row.successPercent)} /></td>
-                <td><StatTile label="Nochmal" value={formatPercent(row.againPercent)} /></td>
-                <td><StatTile label="Erinnerung" value={formatPercent(row.trueRetentionPercent)} /></td>
-                <td><StatTile label="Ø Intervall" value={`${formatNumber(row.averageIntervalDays, 1)} T.`} /></td>
-                <td><StatTile label="Nächste Fälligkeit" value={formatDate(row.nextDueAt, timeZone, dayStartHour)} /></td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </ChartPanel>
+        <h3 id="statistics-deck-comparison-title" className="sr-only">Stapel</h3>
+        <StatisticsDeckTable
+          rows={statistics.deckRows}
+          decks={decks}
+          labelledBy="statistics-deck-comparison-title"
+          formatNumber={formatNumber}
+          formatDueDate={(value) => formatDate(value, timeZone, dayStartHour)}
+          onOpenDeck={(deckId) => onNavigate("kartenstapel", { focusedDeckId: deckId, deckContent: true })}
+        />
       </section> : null}
       </CoreTabPanel>
       </div>

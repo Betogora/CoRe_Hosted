@@ -114,13 +114,13 @@ export function CardSearchBar({ query, onQueryChange, decks, categories, advance
                   ? { label: decks.find((deck) => deck.id === deckValue)?.name ?? deckValue, category: "Stapel", negated: false }
                   : cardSearchTermLabel(term, categories);
                 return (
-                  <li key={term} className={`flex min-w-0 max-w-full items-center rounded-inset ${negated ? "bg-core-danger-soft" : "bg-core-subtle"} core-body text-core-text`}>
-                    <span className="flex min-h-8 min-w-0 items-center gap-1.5 pl-2.5 pr-1">
+                  <li key={term} className="core-card-search-chip" data-negated={negated || undefined}>
+                    <span className="flex min-w-0 items-center gap-1.5">
                       {category ? <span className={negated ? "text-core-danger-text" : "text-core-muted"}>{negated ? `ohne ${category}` : category}</span> : negated ? <span className="text-core-danger-text">ohne</span> : null}
                       <span className="truncate font-semibold">{label}</span>
                     </span>
-                    <button type="button" className="grid size-8 shrink-0 place-items-center rounded-inset text-core-muted hover:text-core-text" aria-label={`Filter ${label} entfernen`} onClick={() => onQueryChange(withoutCardSearchItem(query, term))}>
-                      <X size={14} aria-hidden="true" />
+                    <button type="button" aria-label={`Filter ${label} entfernen`} onClick={() => onQueryChange(withoutCardSearchItem(query, term))}>
+                      <X size={16} aria-hidden="true" />
                     </button>
                   </li>
                 );

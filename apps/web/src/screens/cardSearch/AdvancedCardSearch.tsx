@@ -1,6 +1,6 @@
 import React from "react";
 import { focusOnMount } from "../../ui/focusOnMount.ts";
-import { BookmarkPlus, Check, ChevronLeft, ChevronRight, Copy, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { Ban, BookmarkPlus, CalendarRange, Check, ChevronLeft, ChevronRight, Copy, Gauge, Pencil, Plus, RotateCcw, TextCursorInput, Trash2, X, type LucideIcon } from "lucide-react";
 import { cardSearchTermState, cardSearchTerms, cardSearchTermsOfKind, cardSearchText, withCardSearchTermState } from "#core/cardSearchQuery.ts";
 import { fieldSearchKey } from "#core/coreModel.ts";
 import type { SavedCardSearch } from "#core/coreTypes.ts";
@@ -48,16 +48,15 @@ const SYNTAX: ReadonlyArray<[string, string]> = [
   ["is:duplicate", "Inhalte mit gleicher Vorderseite im ganzen Konto, nebeneinander; Groß- und Kleinschreibung und Abstände zählen nicht"],
 ];
 
-const WRITTEN_KINDS = { felder: "field", zeitraum: "since", werte: "prop" } as const;
-type WrittenCategory = keyof typeof WRITTEN_KINDS;
+type WrittenKind = "since" | "prop" | "field";
 
 /** `siblings` are the terms of its group: several included ones need only one to match. */
 function TermRow({ item, query, onQueryChange, siblings }: { item: CardSearchMenuItem; query: string; onQueryChange: (query: string) => void; siblings?: readonly string[] }) {
   const state = cardSearchTermState(query, item.term);
   return (
-    <li className={`core-card-search-term grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-core-border py-0.5 pl-2 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto_auto] ${state ? "bg-core-subtle" : ""}`} style={item.depth ? { paddingLeft: 8 + item.depth * 20 } : undefined}>
+    <li className="core-card-search-term grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-0.5 pl-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]" style={item.depth ? { paddingLeft: 8 + item.depth * 20 } : undefined}>
       <span className={`flex min-w-0 items-center gap-2 core-body ${state === "in" ? "font-semibold text-core-text" : state === "out" ? "text-core-danger-text" : "text-core-text"}`}>
-        {item.flag ? <FlagDot flag={item.flag} size={10} /> : null}
+        {item.flag === 0 ? <Ban size={14} className="shrink-0 text-core-muted" aria-hidden="true" /> : item.flag ? <FlagDot flag={item.flag} size={10} /> : null}
         <span className="grid min-w-0">
           <span className={`truncate ${state === "out" ? "line-through" : ""}`}>{item.label}</span>
           {item.hideTerm ? null : <code className="truncate font-mono core-caption font-normal text-core-muted sm:hidden">{item.term}</code>}
@@ -69,12 +68,16 @@ function TermRow({ item, query, onQueryChange, siblings }: { item: CardSearchMen
   );
 }
 
-function writtenTerms(query: string, category: WrittenCategory, categories: readonly CardSearchMenuCategory[]): string[] {
+function writtenTerms(query: string, categories: readonly CardSearchMenuCategory[]) {
   const fixed = new Set(categories.flatMap((entry) => entry.items.map((item) => item.term.toLocaleLowerCase("und"))));
-  return cardSearchTermsOfKind(query, WRITTEN_KINDS[category]).filter((term) => !fixed.has(term.replace(/^-/, "").toLocaleLowerCase("und")));
+  const terms = (kind: WrittenKind) => cardSearchTermsOfKind(query, kind).filter((term) => !fixed.has(term.replace(/^-/, "").toLocaleLowerCase("und")));
+  return { since: terms("since"), prop: terms("prop"), field: terms("field") };
 }
 
-function TermForm({ terms, label, query, onQueryChange, term, children }: {
+function TermForm({ title, icon: Icon, className = "", terms, label, query, onQueryChange, term, children }: {
+  title: string;
+  icon: LucideIcon;
+  className?: string;
   terms: string[];
   label: (bare: string) => string;
   query: string;
@@ -83,11 +86,13 @@ function TermForm({ terms, label, query, onQueryChange, term, children }: {
   term: string | null;
   children: React.ReactNode;
 }) {
+  const id = React.useId();
   return (
-    <div className="grid min-w-0 gap-3">
+    <section className="grid min-w-0 gap-2" aria-labelledby={id}>
+      <h3 id={id} className="flex items-center gap-2 core-heading-3 text-core-text"><Icon className="size-[1.125rem] shrink-0 text-core-muted" aria-hidden="true" />{title}</h3>
       <form
         noValidate
-        className="flex min-w-0 flex-wrap items-end gap-2"
+        className={`core-card-search-condition ${className}`.trim()}
         onSubmit={(event) => {
           event.preventDefault();
           if (term) onQueryChange(withCardSearchTermState(query, term, "in"));
@@ -104,7 +109,7 @@ function TermForm({ terms, label, query, onQueryChange, term, children }: {
           })}
         </ul>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -114,12 +119,12 @@ function FieldTerms({ terms, query, onQueryChange }: { terms: string[]; query: s
   const name = fieldSearchKey(field);
   const value = text.trim().split(/\s+/)[0] ?? "";
   return (
-    <TermForm terms={terms} label={(bare) => bare.replace(/:(.*)$/, " enthält „$1“")} query={query} onQueryChange={(next) => { onQueryChange(next); setText(""); }} term={name && value ? `${name}:${value}` : null}>
-      <label className="grid min-w-0 flex-1 basis-32 gap-1">
+    <TermForm title="Felder" icon={TextCursorInput} terms={terms} label={(bare) => bare.replace(/:(.*)$/, " enthält „$1“")} query={query} onQueryChange={(next) => { onQueryChange(next); setText(""); }} term={name && value ? `${name}:${value}` : null}>
+      <label className="grid min-w-0 gap-1">
         <span className="core-field-label">Feld</span>
         <input className="core-field" value={field} onChange={(event) => setField(event.target.value)} placeholder="Rückseite" />
       </label>
-      <label className="grid min-w-0 flex-[2] basis-40 gap-1">
+      <label className="grid min-w-0 gap-1">
         <span className="core-field-label">Text</span>
         <input className="core-field" value={text} onChange={(event) => setText(event.target.value)} placeholder="Wort im Feld" />
       </label>
@@ -133,12 +138,12 @@ function SinceTerms({ terms, query, onQueryChange, categories }: { terms: string
   const daysId = React.useId();
   const option = CARD_SEARCH_SINCE_OPTIONS.find((candidate) => candidate.value === kind)!;
   return (
-    <TermForm terms={terms} label={(bare) => cardSearchTermLabel(bare, categories).label} query={query} onQueryChange={onQueryChange} term={option.term(days)}>
-      <div className="grid min-w-0 flex-[2] basis-44 gap-1">
-        <span className="core-field-label">Was</span>
-        <CoreSelect ariaLabel="Was" value={kind} onValueChange={setKind} options={CARD_SEARCH_SINCE_OPTIONS} className="w-full" />
+    <TermForm title="Zeitraum" icon={CalendarRange} terms={terms} label={(bare) => cardSearchTermLabel(bare, categories).label} query={query} onQueryChange={onQueryChange} term={option.term(days)}>
+      <div className="grid min-w-0 gap-1">
+        <span className="core-field-label">Ereignis</span>
+        <CoreSelect ariaLabel="Ereignis" value={kind} onValueChange={setKind} options={CARD_SEARCH_SINCE_OPTIONS} className="w-full" />
       </div>
-      <div className="grid min-w-0 flex-1 basis-28 gap-1">
+      <div className="grid min-w-0 gap-1">
         <label htmlFor={daysId} className="core-field-label">Letzte Tage</label>
         <CoreNumberField id={daysId} testId="card-search-since-days" value={days} min={1} max={9999} onChange={setDays} />
       </div>
@@ -152,17 +157,17 @@ function PropTerms({ terms, query, onQueryChange, categories }: { terms: string[
   const [value, setValue] = React.useState("21");
   const number = value.trim().replace(",", ".");
   return (
-    <TermForm terms={terms} label={(bare) => cardSearchTermLabel(bare, categories).label} query={query} onQueryChange={onQueryChange} term={/^\d{1,5}(\.\d+)?$/.test(number) ? `prop:${field}${operator}${number}` : null}>
-      <div className="grid min-w-0 flex-[2] basis-40 gap-1">
+    <TermForm title="Werte" icon={Gauge} className="has-operator" terms={terms} label={(bare) => cardSearchTermLabel(bare, categories).label} query={query} onQueryChange={onQueryChange} term={/^\d{1,5}(\.\d+)?$/.test(number) ? `prop:${field}${operator}${number}` : null}>
+      <div className="grid min-w-0 gap-1">
         <span className="core-field-label">Wert</span>
         <CoreSelect ariaLabel="Wert" value={field} onValueChange={setField} options={CARD_SEARCH_PROP_OPTIONS} className="w-full" />
       </div>
-      <div className="grid min-w-0 basis-20 gap-1">
+      <div className="grid min-w-0 gap-1">
         <span className="core-field-label">Vergleich</span>
         <CoreSelect ariaLabel="Vergleich" value={operator} onValueChange={setOperator} options={CARD_SEARCH_OPERATORS} className="w-full" />
       </div>
-      <label className="grid min-w-0 flex-1 basis-24 gap-1">
-        <span className="core-field-label">Zahl</span>
+      <label className="grid min-w-0 gap-1">
+        <span className="core-field-label">{CARD_SEARCH_PROP_OPTIONS.find((option) => option.value === field)!.unit || "Zahl"}</span>
         <input className="core-field" inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} />
       </label>
     </TermForm>
@@ -313,9 +318,9 @@ export function AdvancedCardSearch({ id, query, onQueryChange, categories, resul
   const [draftName, setDraftName] = React.useState<string | null>(null);
   const active = categories.find((category) => category.id === activeId) ?? categories[0];
   const activeTerms = active.items.map((item) => item.term);
-  const writtenOf = (category: CardSearchMenuCategory) => category.id in WRITTEN_KINDS ? writtenTerms(query, category.id as WrittenCategory, categories) : [];
+  const written = writtenTerms(query, categories);
   const activeCount = (category: CardSearchMenuCategory) => category.items.filter((item) => cardSearchTermState(query, item.term)).length
-    + writtenOf(category).length;
+    + (category.id === "bedingungen" ? written.since.length + written.prop.length + written.field.length : 0);
   const expression = query.trim();
   const conflict = cardSearchConflictMessage(query, categories);
 
@@ -388,11 +393,15 @@ export function AdvancedCardSearch({ id, query, onQueryChange, categories, resul
               <SyntaxHelp />
             </div>
           )
-            : active.id === "felder" ? <FieldTerms terms={writtenOf(active)} query={query} onQueryChange={onQueryChange} />
-            : active.id === "zeitraum" ? <SinceTerms terms={writtenOf(active)} query={query} onQueryChange={onQueryChange} categories={categories} />
-            : active.id === "werte" ? <PropTerms terms={writtenOf(active)} query={query} onQueryChange={onQueryChange} categories={categories} />
+            : active.id === "bedingungen" ? (
+              <div className="grid min-w-0 gap-7">
+                <SinceTerms terms={written.since} query={query} onQueryChange={onQueryChange} categories={categories} />
+                <PropTerms terms={written.prop} query={query} onQueryChange={onQueryChange} categories={categories} />
+                <FieldTerms terms={written.field} query={query} onQueryChange={onQueryChange} />
+              </div>
+            )
               : active.items.length ? (
-                <ul className={`-ml-2 grid min-w-0 ${active.id === "stapel" || active.id === "tags" || active.id === "inhalt" ? "max-h-[28rem] overflow-y-auto pr-1" : ""}`}>
+                <ul className={`-ml-2 grid min-w-0 divide-y divide-core-border ${active.id === "stapel" || active.id === "tags" || active.id === "inhalt" ? "max-h-[28rem] overflow-y-auto pr-1" : ""}`}>
                   {active.items.map((item) => <TermRow key={item.term} item={item} query={query} onQueryChange={onQueryChange} siblings={activeTerms} />)}
                 </ul>
               ) : <p className="core-body text-core-muted">Keine Einträge</p>}

@@ -16,7 +16,7 @@ const menu = createCardSearchMenu({
 });
 
 test("das Menü spiegelt Ankis Seitenleiste mit Begriffen je Zeile", () => {
-  assert.deepEqual(menu.map((category) => category.label), ["Heute", "Kartenstatus", "Flaggen", "Stapel", "Tags", "Inhalt", "Zeitraum", "Werte", "Felder", "Gespeichert & Syntax"]);
+  assert.deepEqual(menu.map((category) => category.label), ["Heute", "Kartenstatus", "Flaggen", "Stapel", "Tags", "Inhalt", "Bedingungen", "Gespeichert & Syntax"]);
   const items = (id: string) => menu.find((category) => category.id === id)!.items;
   assert.deepEqual(items("stapel").map((item) => [item.label, item.term, item.depth]), [["Biologie", "did:deck-bio", 0], ["Zellbiologie", "did:deck-zell", 1]]);
   assert.ok(items("stapel").every((item) => item.hideTerm), "Stapelzeilen zeigen keine technische ID");
@@ -65,11 +65,18 @@ test("Chips nennen Kategorie, Wert und Ausschluss; der Stapelfilter zeigt den Na
   assert.match(markup, /Alle zurücksetzen/);
 });
 
-test("Zeitraum und Werte zählen nur Begriffe, die keine feste Zeile haben", () => {
+test("ein ausgeschlossenes „Ohne Flagge“ heißt „Mit Flagge“, die Suche bleibt -flag:0", () => {
+  assert.deepEqual(cardSearchTermLabel("-flag:0", menu), { label: "Mit Flagge", category: null, negated: false });
+  assert.deepEqual(cardSearchTermLabel("-tag:none", menu), { label: "Mit Tags", category: null, negated: false });
+  assert.deepEqual(cardSearchTermLabel("-flag:5", menu), { label: "Prüfung", category: "Flaggen", negated: true });
+  assert.equal(suggestedSearchName("-flag:0", menu), "Mit Flagge");
+  assert.equal(cardSearchConflictMessage("flag:0 -flag:0", menu), "So passt keine Karte: „Ohne Flagge“ und „Mit Flagge“ schließen sich aus.");
+});
+
+test("Bedingungen zählen nur Begriffe, die keine feste Zeile haben", () => {
   const markup = renderToStaticMarkup(<AdvancedCardSearch id="menu" query="rated:1 rated:7 -prop:lapses>3" onQueryChange={() => undefined} categories={menu} resultCount={null} onClose={() => undefined} savedSearches={[]} onSavedSearchesChange={() => undefined} />);
   assert.match(markup, /Heute<\/span><span[^>]*aria-label="1 aktiv"/, "rated:1 ist die Zeile Gelernt unter Heute");
-  assert.match(markup, /Zeitraum<\/span><span[^>]*aria-label="1 aktiv"/);
-  assert.match(markup, /Werte<\/span><span[^>]*aria-label="1 aktiv"/);
+  assert.match(markup, /Bedingungen<\/span><span[^>]*aria-label="2 aktiv"/);
 });
 
 test("eine neue gespeicherte Suche heißt wie ihre Filter und ihr Text", () => {

@@ -40,19 +40,19 @@ test("statistics screen exposes one global filter and the complete CoRe analysis
   assert.match(markup, /Gesamte Sammlung/);
   assert.match(markup, /Wiederholungen/);
   assert.match(markup, /role="tablist" aria-label="Bereiche der Statistik"/);
-  for (const label of ["Lernaktivität", "Planung &amp; Kartenbestand", "FSRS-Gedächtnismodell", "Antwortverhalten", "Stapelvergleich"]) {
+  for (const label of ["Aktivität", "Karten &amp; Planung", "Gedächtnis", "Antworten", "Stapel"]) {
     assert.match(markup, new RegExp(`role="tab"[^>]*>${label}</button>`));
   }
-  assert.match(markup, /aria-selected="true"[^>]*>Lernaktivität<\/button>/);
+  assert.match(markup, /aria-selected="true"[^>]*>Aktivität<\/button>/);
   assert.doesNotMatch(markup, /Zeitplanung|FSRS-Schwierigkeit|Wahre Erinnerungsquote|Stapelinhalte öffnen/);
   const overviewMarkup = markup.match(/<section class="min-w-0 pb-2" aria-labelledby="statistics-overview-title"[\s\S]*?<\/section>/)?.[0];
   assert.ok(overviewMarkup);
   assert.match(overviewMarkup, /<h3 id="statistics-overview-title" tabindex="-1" class="sr-only">Überblick<\/h3>/);
-  assert.match(overviewMarkup, /class="core-statistics-overview"/);
+  assert.match(overviewMarkup, /class="core-stat-posters[^"]*"/);
   assert.equal((overviewMarkup.match(/<dt /g) ?? []).length, 7);
-  assert.deepEqual([...overviewMarkup.matchAll(/data-tone="(\w+)"/g)].map((match) => match[1]), ["lead", "soft", "soft", "soft", "soft", "soft", "streak"]);
+  assert.deepEqual([...overviewMarkup.matchAll(/data-tone="(\w+)"/g)].map((match) => match[1]), ["lead", "soft", "soft", "soft", "soft", "soft", "accent"]);
   assert.match(overviewMarkup, /<b>[\d,]+<\/b><small> %<\/small>/, "Einheit klein hinter der Zahl");
-  assert.match(overviewMarkup, /data-tone="streak"[\s\S]*<svg[^>]*fill="currentColor"[^>]*lucide-flame/, "laufende Serie mit gefüllter Flamme");
+  assert.match(overviewMarkup, /data-tone="accent"[\s\S]*<svg[^>]*fill="currentColor"[^>]*lucide-flame/, "laufende Serie mit gefüllter Flamme");
   assert.doesNotMatch(overviewMarkup, /core-surface-raised/);
   assert.match(overviewMarkup, /Reviews/);
   assert.doesNotMatch(overviewMarkup, /Wiederholungen/);
@@ -62,7 +62,8 @@ test("statistics screen exposes one global filter and the complete CoRe analysis
   assert.doesNotMatch(overviewMarkup, /Erinnerungsquote/);
   assert.match(overviewMarkup, /<b>1<\/b><small> Tag<\/small>/);
   assert.doesNotMatch(markup, /Schwierige Karten/);
-  assert.match(markup, /0<\/span> <span class="core-study-heatmap-streak-label">Tage Streak/);
+  assert.match(markup, /core-study-heatmap-aside[\s\S]*?Tage in Folge/);
+  assert.doesNotMatch(markup, /Tage Streak/);
   assert.match(markup, /aria-label="Heatmap-Zeitraum"/);
   assert.match(markup, /data-testid="study-heatmap-grid"/);
   assert.doesNotMatch(markup, /Letzte 14 Tage/);
@@ -74,7 +75,7 @@ test("statistics screen exposes one global filter and the complete CoRe analysis
       onNavigate={() => undefined}
     />,
   );
-  assert.doesNotMatch(singleDeckMarkup, /Stapelvergleich/);
+  assert.doesNotMatch(singleDeckMarkup, /role="tab"[^>]*>Stapel</);
 });
 
 test("statistics refresh keeps previous results and shows the requested filter with an indeterminate inline bar", () => {
@@ -89,7 +90,7 @@ test("statistics refresh keeps previous results and shows the requested filter w
   assert.doesNotMatch(pending, /aria-valuenow|Statistik wird geladen/);
   assert.match(pending, /class="opacity-60" aria-busy="true"/);
   assert.match(pending, />42<\/b><\/dd>/);
-  assert.match(pending, /role="tab"[^>]*>Stapelvergleich<\/button>/);
+  assert.match(pending, /role="tab"[^>]*>Stapel<\/button>/);
   assert.match(pending, /class="sr-only">Statistik wird aktualisiert\./);
   const ready = render(false);
   assert.match(ready, /class="core-statistics-load-track"><\/div>/);
