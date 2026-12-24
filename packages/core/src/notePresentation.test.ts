@@ -547,3 +547,19 @@ test("Ein Vorlagenbild, das ein älterer Import nicht mitgenommen hat, hinterlä
   assert.match(bodyOf(await renderLayout(source, pokemon, "question")), /_logo\.png/);
   assert.doesNotMatch(bodyOf(await renderLayout(source, pokemon, "question", { layoutMedia: {} })), /_logo\.png/);
 });
+
+test("Ein [latex]-Block mit Fließtext wird Text mit Formeln, einer aus einer Formel bleibt eine; ihr Inhalt schleust kein HTML ein", async () => {
+  const show = async (html: string) => bodyOf(await render(content({ kind: "reveal", prompts: [{ key: "forward", name: "Vorwärts", instruction: "", questionFieldIds: ["text"], answerFieldIds: [], requires: null, typeInFieldId: null }] }, [field("text", "prompt", html)]), "question"));
+  const prose = await show("[latex]% Satz 1<div>Wie lautet die \\textit{\\textbf{Regel}} für $x &lt; 1$ und 5\\%?<br>$$\\int f$$</div>[/latex]");
+  assert.match(prose, /Wie lautet die <i><b>Regel<\/b><\/i> für <span class="katex">.* und 5%\? <span class="katex-display">/);
+  assert.doesNotMatch(prose, /Satz 1|core-math-error/);
+  assert.match(await show("[latex]Wann heißt ein \\emph{Integral} konvergent?[/latex]"), />Wann heißt ein <i>Integral<\/i> konvergent\?</);
+  assert.match(await show("[latex]\\begin{align*}a &amp;= b\\end{align*}[/latex]"), /^<div class="core-note-field"><span class="katex-display">/);
+  assert.doesNotMatch(await show("[latex]Text mit \\textbf{&lt;img src=x onerror=x()&gt;} und $y$[/latex]"), /<img/);
+});
+
+test("Formeln mit Umlauten und kleinen LaTeX-Ungenauigkeiten werden wie in Anki gesetzt", async () => {
+  const result = await render(content({ kind: "cloze" }, [field("text", "prompt", "{{c1::a}} \\(Fläche = a^2\\) \\(\\begin{array}{c} a & b \\end{array}\\)")]), "question");
+  assert.deepEqual(result.diagnostics, []);
+  assert.match(result.srcdoc, /Fläche|ä/);
+});

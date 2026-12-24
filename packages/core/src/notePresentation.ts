@@ -157,6 +157,38 @@ function cleanHtml(field: NoteField): string {
   return entry.clean;
 }
 
+const LATEX_MATH = /(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|\\\[([\s\S]+?)\\\]|(?<!\\)\$([\s\S]+?)(?<!\\)\$|\\\(([\s\S]+?)\\\)/g;
+const LATEX_STYLES: Record<string, string> = { textbf: "b", textit: "i", emph: "i", textsl: "i", underline: "u", textrm: "span", text: "span", mbox: "span" };
+
+/**
+ * `[latex]` holds a document body: text with formulas in it. null for a block that is one formula, which Anki's LaTeX
+ * would refuse outside `$` but authors mean.
+ */
+function latexText(source: string, formula: (tex: string, display: boolean) => string): string | null {
+  const body = source.split(/<\/?(?:br|div|p)\b[^>]*>|\n/i).map((line) => notePlainText(line).replace(/(?<!\\)%.*/, "")).join(" ").trim();
+  const words = body.replace(/\\[a-z]+/gi, " ");
+  if (!/(?<!\\)\$|\\[([]/.test(body) && (/[\^_=]|\\begin\{(?!itemize|enumerate)/.test(body) || !/[a-zäöüß]{2,} [a-zäöüß]{2,}/i.test(words))) return null;
+  const text = (value: string) => {
+    let html = escapeHtml(value);
+    for (let nested = ""; nested !== html;) {
+      nested = html;
+      html = html.replace(/\\([a-z]+)\s*\{([^{}]*)\}/gi, (match, command: string, content: string) => {
+        const tag = LATEX_STYLES[command];
+        return tag ? `<${tag}>${content}</${tag}>` : match;
+      });
+    }
+    return html.replace(/\\(begin|end)\{(itemize|enumerate)\}/g, (_match, edge: string, list: string) => `<${edge === "end" ? "/" : ""}${list === "itemize" ? "ul" : "ol"}>`)
+      .replace(/\\item\b/g, "<li>").replace(/\\\\(?:\[[^\]]*\])?/g, "<br />").replace(/~/g, "&nbsp;").replace(/\\([%&#_{}$])/g, "$1");
+  };
+  let output = "";
+  let cursor = 0;
+  for (const match of body.matchAll(LATEX_MATH)) {
+    output += text(body.slice(cursor, match.index)) + formula((match[1] ?? match[2] ?? match[3] ?? match[4]).trim(), (match[1] ?? match[2]) !== undefined);
+    cursor = match.index + match[0].length;
+  }
+  return output + text(body.slice(cursor));
+}
+
 async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, side: "question" | "answer", theme: NotePresentationTheme, diagnostics: TemplateDiagnostic[], interactions: Set<NotePresentationResult["interactions"][number]>, source: NoteTypeSource | null = null, layout = false) {
   const interaction = note.content.interaction;
   const clozes = interaction.kind === "cloze" && !layout;
@@ -166,21 +198,25 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
   const html = (raw: string, clean = false) => {
     let sanitized = layout ? sanitizeLayoutHtml(raw) : adjustedColors(clean ? raw : sanitizeNoteHtml(raw), theme.colors);
     if (clozes) sanitized = renderClozes(sanitized, ordinal, side, false, theme.colors["success-surface"]);
+    const formula = (source: string, displayMode: boolean) => {
+      const tex = clozes ? renderClozes(source, ordinal, side, true, theme.colors["success-surface"]) : source;
+      try {
+        let blocked = false;
+        const rendered = katex!.renderToString(tex, { displayMode, throwOnError: true, trust: () => { blocked = true; return false; }, strict: "ignore", maxExpand: 1000, maxSize: 20 });
+        if (blocked) throw new Error("Nicht erlaubter Formelbefehl.");
+        return rendered;
+      } catch {
+        diagnostics.push({ code: "math-error", level: "warning", message: "Diese Formel konnte nicht dargestellt werden.", detail: tex });
+        return `<span class="core-math-error" role="note"><code>${escapeHtml(tex)}</code><span>Formel nicht darstellbar</span></span>`;
+      }
+    };
     let output = "";
     let cursor = 0;
     for (const match of sanitized.matchAll(MATH)) {
       output += sanitized.slice(cursor, match.index);
-      let tex = notePlainText(match.slice(1).find((group) => group !== undefined) ?? "");
-      if (clozes) tex = renderClozes(tex, ordinal, side, true, theme.colors["success-surface"]);
-      try {
-        let blocked = false;
-        const rendered = katex!.renderToString(tex, { displayMode: match[1] === undefined && match[2] === undefined, throwOnError: true, trust: () => { blocked = true; return false; }, strict: "error", maxExpand: 1000, maxSize: 20 });
-        if (blocked) throw new Error("Nicht erlaubter Formelbefehl.");
-        output += rendered;
-      } catch {
-        diagnostics.push({ code: "math-error", level: "warning", message: "Diese Formel konnte nicht dargestellt werden.", detail: tex });
-        output += `<span class="core-math-error" role="note"><code>${escapeHtml(tex)}</code><span>Formel nicht darstellbar</span></span>`;
-      }
+      const latex = match[5];
+      output += (latex !== undefined && !latex.includes("{{c") ? latexText(latex, formula) : null)
+        ?? formula(notePlainText(match.slice(1).find((group) => group !== undefined) ?? ""), match[1] === undefined && match[2] === undefined);
       cursor = match.index + match[0].length;
     }
     output += sanitized.slice(cursor);
