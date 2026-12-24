@@ -49,19 +49,19 @@ interface TemplateElement {
   attributes: Map<string, string>;
 }
 
-interface VisibilityRule {
-  property: "display" | "visibility";
+interface StyleRule {
+  property: Declaration["property"];
   /** Outermost first; `child` marks a part directly below the one before it. */
   parts: Array<{ child: boolean; matches: (element: TemplateElement) => boolean }>;
-  hides: boolean;
+  active: boolean;
   specificity: number;
 }
 
 const SIMPLE_SELECTOR = /([a-z][\w-]*|\*)|\.([\w-]+)|#([\w-]+)|\[([\w-]+)(?:([*^$]?)=["']?([^"'\]]*)["']?)?\]/iy;
 
 /** `null` for selectors beyond tags, classes, ids, attributes and nesting, such as `:hover`, which holds only at times. */
-function visibilityRule(selector: string, { property, hides, important }: Declaration): VisibilityRule | null {
-  const parts: VisibilityRule["parts"] = [];
+function styleRule(selector: string, { property, active, important }: Declaration): StyleRule | null {
+  const parts: StyleRule["parts"] = [];
   let specificity = important ? 1_000_000_000 : 0;
   for (const compound of selector.trim().replace(/\s*>\s*/g, " >").split(/\s+/)) {
     const tests: Array<(element: TemplateElement) => boolean> = [];
@@ -87,26 +87,27 @@ function visibilityRule(selector: string, { property, hides, important }: Declar
     if (!tests.length) return null;
     parts.push({ child, matches: (element) => tests.every((test) => test(element)) });
   }
-  return { property, parts, hides, specificity };
+  return { property, parts, active, specificity };
 }
 
-interface Declaration { property: "display" | "visibility"; hides: boolean; important: boolean }
+/** What of a style says more than design: `active` is hidden for the first two and right-to-left for the direction. */
+interface Declaration { property: "display" | "visibility" | "direction"; active: boolean; important: boolean }
 
-function visibilityDeclarations(style: string): Declaration[] {
-  return [...style.matchAll(/(?:^|;)\s*(display|visibility)\s*:\s*([\w-]+)([^;]*)/gi)].map(([, property, value, rest]) => ({
-    property: property.toLowerCase() as Declaration["property"], hides: /^(?:none|hidden|collapse)$/i.test(value), important: /!\s*important/i.test(rest),
+function styleDeclarations(style: string): Declaration[] {
+  return [...style.matchAll(/(?:^|;)\s*(display|visibility|direction)\s*:\s*([\w-]+)([^;]*)/gi)].map(([, property, value, rest]) => ({
+    property: property.toLowerCase() as Declaration["property"], active: /^(?:none|hidden|collapse|rtl)$/i.test(value), important: /!\s*important/i.test(rest),
   }));
 }
 
 /** The first match counts: higher specificity first, then the later rule. */
-function visibilityRules(css: string): VisibilityRule[] {
+function styleRules(css: string): StyleRule[] {
   return cssRules(css).filter(({ selector, within }) => !within && !selector.startsWith("@"))
-    .flatMap(({ selector, body }) => visibilityDeclarations(body)
-      .flatMap((declaration) => selector.split(/,(?![^(]*\))/).flatMap((single) => visibilityRule(single, declaration) ?? [])))
+    .flatMap(({ selector, body }) => styleDeclarations(body)
+      .flatMap((declaration) => selector.split(/,(?![^(]*\))/).flatMap((single) => styleRule(single, declaration) ?? [])))
     .reverse().sort((left, right) => right.specificity - left.specificity);
 }
 
-function ruleMatches(parts: VisibilityRule["parts"], path: TemplateElement[], part = parts.length - 1, index = path.length - 1): boolean {
+function ruleMatches(parts: StyleRule["parts"], path: TemplateElement[], part = parts.length - 1, index = path.length - 1): boolean {
   if (!parts[part].matches(path[index])) return false;
   if (part === 0) return true;
   for (let above = index - 1; above >= 0; above -= 1) {
@@ -135,7 +136,7 @@ const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|so
  */
 export function visibleTemplate(source: string, css: string, ordinal: number): string {
   const card = cardPath(ordinal);
-  const rules = visibilityRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
+  const rules = styleRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
   const open: Array<TemplateElement & { hides: boolean | undefined }> = [];
   let output = "";
   let cursor = 0;
@@ -161,14 +162,17 @@ export function visibleTemplate(source: string, css: string, ordinal: number): s
     }
     const element: TemplateElement = { tag, attributes: new Map([...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""])) };
     const attribute = (key: string) => element.attributes.get(key) ?? "";
-    const inline = visibilityDeclarations(attribute("style"));
+    const inline = styleDeclarations(attribute("style"));
     const path = [...card, ...open, element];
-    const hidden = (property: Declaration["property"]) => inline.filter((declaration) => declaration.property === property).at(-1)?.hides
-      ?? rules.find((rule) => rule.property === property && ruleMatches(rule.parts, path))?.hides;
+    const style = (property: Declaration["property"]) => inline.filter((declaration) => declaration.property === property).at(-1)?.active
+      ?? rules.find((rule) => rule.property === property && ruleMatches(rule.parts, path))?.active;
     const href = attribute("href").trim();
-    const hides = element.attributes.has("hidden") || hidden("display") || hidden("visibility")
+    const hides = element.attributes.has("hidden") || style("display") || style("visibility")
       || (tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
-    if (!depth && !hides) output += markup;
+    if (!depth && !hides) {
+      const rtl = element.attributes.has("dir") ? undefined : style("direction");
+      output += rtl === undefined ? markup : markup.replace(/^<[\w:-]+/, (start) => `${start} dir="${rtl ? "rtl" : "ltr"}"`);
+    }
     if (!VOID_ELEMENT.test(tag)) {
       open.push({ ...element, hides });
       if (hides) depth += 1;

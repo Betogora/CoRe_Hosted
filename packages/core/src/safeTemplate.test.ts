@@ -31,6 +31,11 @@ test("Kartennummer, !important und getrennte Angaben für display und visibility
   assert.equal(shown(".b { display: none"), false);
 });
 
+test("Die Schreibrichtung aus dem CSS bleibt am Element, das übrige Design nicht", () => {
+  assert.equal(visibleTemplate(`<div class="wort">{{Wort}}<i class="zahl">1</i></div><p dir="auto" class="wort">x</p>`, ".wort { direction: rtl; color: red } .zahl { direction: ltr }", 0),
+    `<div dir="rtl">{{Wort}}<i dir="ltr">1</i></div><p dir="auto">x</p>`);
+});
+
 test("Ein Link mit Ziel ist kein Bedienelement, auch mit onclick", () => {
   assert.equal(visibleTemplate('<a href="{{Link}}" onclick="f()">Quelle</a><a href="#" onclick="f()">Mehr</a><a onclick="f()">Mehr</a>', "", 0), '<a href="{{Link}}">Quelle</a>');
 });
