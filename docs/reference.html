@@ -10223,7 +10223,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <ul>
 <li>Medien liegen privat unter <code>&lt;userId&gt;/&lt;sha1&gt;</code> im Bucket <code>core-media</code>; <code>media_files</code> registriert jede Datei einmal je Konto, <code>note_media</code> folgt per Trigger <code>notes.media</code>.</li>
 <li>Inhalte speichern nur Namen und SHA-1, keine Bytes, Tokens oder Signed URLs. Uploads warten auf bestätigte Cloud-Eltern.</li>
-<li>Vorlagenmedien mit <code>_</code>-Präfix, auch mit Feldwert im Namen, stehen in <code>notes.media</code> jedes Inhalts, dessen Vorlage sie zeigt, und überleben Bearbeiten und Bereinigen, damit sie offline bereitstehen und nicht freigegeben werden.</li>
+<li>Vorlagenmedien mit <code>_</code>-Präfix, auch mit Feldwert im Namen, stehen in <code>notes.media</code> jedes Inhalts, dessen Vorlage sie zeigt, und überleben Bearbeiten und Bereinigen, damit sie offline bereitstehen und nicht freigegeben werden. Ein Reimport ergänzt fehlende auch bei unverändertem Inhalt.</li>
 </ul>
 <h3 id="architecture--katalog-und-suche" class="core-heading-3" tabindex="-1">Katalog und Suche <a class="docs-anchor" href="#architecture--katalog-und-suche" aria-label="Link zu Katalog und Suche">#</a></h3>
 <ul>

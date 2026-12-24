@@ -214,7 +214,12 @@ const noteHtmlFilter = new FilterXSS({
  * no tag, as in `pH < 7`: xss would drop the text up to the next `>`.
  */
 function markupOnly(html: string) {
-  return html.replace(/<(script|style|iframe|template|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "").replace(/<(?![a-z/!?])/gi, "&lt;");
+  const text = html.replace(/<!--[\s\S]*?-->/g, "");
+  // Shapes a drawing only refers to would cover it; its empty elements have no closing tag.
+  const drawn = /<svg\b/i.test(text)
+    ? text.replace(/<(?:defs|clipPath|mask|marker|pattern|symbol|style|title)\b[^>]*\/>/gi, "").replace(/<(defs|clipPath|mask|marker|pattern|symbol)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    : text;
+  return drawn.replace(/<(script|style|iframe|template|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "").replace(/<(?![a-z/!?])/gi, "&lt;");
 }
 
 function sanitize(filter: { process(html: string): string }, html: string) {

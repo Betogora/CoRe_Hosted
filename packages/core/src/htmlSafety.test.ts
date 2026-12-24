@@ -123,3 +123,13 @@ test("drawings in fields keep shapes, paint and size, but nothing that runs, loa
     assert.doesNotMatch(safe, /example\.com|url\(|javascript|on(?:load|click)|<style|<use|foreignobject|Tonhöhe|f\(\)/i);
   }
 });
+
+test("definitions of a drawing and unclosed leftovers neither cover it nor swallow the text behind it", () => {
+  const drawing = '<svg viewBox="0 0 9 9"><title/><style/><defs/><defs><rect width="9" height="9"/></defs><clipPath id="a"><path d="M0 0h9v9z"/></clipPath><circle cx="4" cy="4" r="2"/></svg> danach';
+  for (const sanitizer of [sanitizeNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) {
+    const safe = sanitizer(drawing);
+    assert.match(safe, /<circle[^>]*>(?:<\/circle>)?<\/svg> danach$/);
+    assert.doesNotMatch(safe, /<rect|<path/);
+    assert.equal(sanitizer("davor <!-- <style> -->danach"), "davor danach");
+  }
+});

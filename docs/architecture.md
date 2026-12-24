@@ -182,7 +182,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 - Medien liegen privat unter `<userId>/<sha1>` im Bucket `core-media`; `media_files` registriert jede Datei einmal je Konto, `note_media` folgt per Trigger `notes.media`.
 - Inhalte speichern nur Namen und SHA-1, keine Bytes, Tokens oder Signed URLs. Uploads warten auf bestätigte Cloud-Eltern.
-- Vorlagenmedien mit `_`-Präfix, auch mit Feldwert im Namen, stehen in `notes.media` jedes Inhalts, dessen Vorlage sie zeigt, und überleben Bearbeiten und Bereinigen, damit sie offline bereitstehen und nicht freigegeben werden.
+- Vorlagenmedien mit `_`-Präfix, auch mit Feldwert im Namen, stehen in `notes.media` jedes Inhalts, dessen Vorlage sie zeigt, und überleben Bearbeiten und Bereinigen, damit sie offline bereitstehen und nicht freigegeben werden. Ein Reimport ergänzt fehlende auch bei unverändertem Inhalt.
 
 ### Katalog und Suche
 

@@ -1,6 +1,6 @@
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
-import { compileSafeTemplate, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
+import { compileSafeTemplate, rubyText, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
@@ -335,15 +335,20 @@ function layoutAst(source: NoteTypeSource, template: LayoutTemplate) {
   return ast;
 }
 
+/** Stands before Anki's `<hr id=answer>` while the sanitizer drops the id. */
+const ANSWER_MARK = "\uE000";
+
 interface CoreTemplate {
   front: SafeTemplateAstNode[];
   back: SafeTemplateAstNode[];
   /** The template's own HTML is sanitized once here; with fields inside its tags only the expanded card can be. */
   clean: boolean;
-  /** The back's own texts: whether one only repeats the front's, and its HTML without that repetition. */
-  leading: Map<SafeTemplateAstNode, { repeats: boolean; html: string }>;
+  /** The back's own texts: whether one shows nothing or the same as one of the front, its tags alone, and its HTML without breaks at its start. */
+  leading: Map<SafeTemplateAstNode, { blank: boolean; repeats: boolean; marksAnswer: boolean; tags: string; html: string }>;
   /** Fields that only a script or a control would reveal, by the side they stand on. */
   concealed: Record<"front" | "back", string[]>;
+  /** Fields that only stand inside tags: a link behind a control, or values for a script. */
+  inTags: string[];
 }
 
 function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
@@ -351,25 +356,33 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
   if (!prepared) {
     const flat = (nodes: SafeTemplateAstNode[]): SafeTemplateAstNode[] => nodes.flatMap((node) => node.kind === "conditional" ? flat(node.children) : [node]);
     const fieldIds = (nodes: SafeTemplateAstNode[]) => flat(nodes).flatMap((node) => node.kind === "field" && !node.filters.some((filter) => filter === "type" || filter.startsWith("tts")) ? [node.fieldId] : []);
-    const sides = [visibleTemplate(template.front, source.css), visibleTemplate(template.back, source.css)];
-    const cleaned = sides.map(sanitizeNoteHtml);
+    const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side) => visibleTemplate(side, source.css, template.ordinal));
+    const cleaned = sides.map((side) => sanitizeNoteHtml(side).replace(/\{\{[^{}]*\}\}/g, (field) => field.replace(/&lt;/g, "<").replace(/&gt;/g, ">")));
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
     const [front, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
-    const frontText = flat(front).map((node) => node.kind === "text" ? notePlainText(node.value) : "").join(" ");
+    const frontTexts = new Set(flat(front).map((node) => node.kind === "text" ? notePlainText(node.value) : ""));
     const visible = new Set([...fieldIds(front), ...fieldIds(back)]);
-    // A field inside a tag, such as `data-x="{{Field}}"`, only feeds a script.
-    const concealed = (html: string) => [...new Set(fieldIds(templateNodes(source, html.replace(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->|<[^>]*>/gi, ""))))].filter((id) => !visible.has(id));
+    const [markupFront, markupBack] = [template.front, template.back].map((html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, ""));
+    const invisible = (html: string) => [...new Set(fieldIds(templateNodes(source, html)))].filter((id) => !visible.has(id));
+    const concealed = { front: invisible(markupFront.replace(/<[^>]*>/g, "")), back: invisible(markupBack.replace(/<[^>]*>/g, "")) };
     prepared = {
       front, back, clean,
       leading: new Map(flat(back).flatMap((node) => {
         if (node.kind !== "text") return [];
-        const text = notePlainText(node.value);
-        const repeats = (!text || frontText.includes(text)) && !/<img\b|<[^>]*$/i.test(node.value);
-        const html = repeats ? (text && " ") + (node.value.match(/<(?!br\b|hr\b)[^>]*>/gi) ?? []).join("")
-          : node.value.replace(/^(?:\s|&nbsp;|<[^>]*>)+/, (start) => start.replace(/<[bh]r\b[^>]*>/gi, ""));
-        return [[node, { repeats, html }]];
+        const value = node.value.replaceAll(ANSWER_MARK, "");
+        const text = notePlainText(value);
+        const [, below] = node.value.split(ANSWER_MARK);
+        const partial = /<img\b|<[^>]*$/i.test(value);
+        return [[node, {
+          blank: !text && !partial,
+          repeats: frontTexts.has(text) && !partial && !notePlainText(below ?? ""),
+          marksAnswer: below !== undefined,
+          tags: (text && " ") + (value.match(/<(?!br\b|hr\b)[^>]*>/gi) ?? []).join(""),
+          html: value.replace(/^(?:\s|&nbsp;|<[^>]*>)+/, (start) => start.replace(/<[bh]r\b[^>]*>/gi, "")),
+        }]];
       })),
-      concealed: { front: concealed(template.front), back: concealed(template.back) },
+      concealed,
+      inTags: invisible(markupFront + markupBack).filter((id) => !concealed.front.includes(id) && !concealed.back.includes(id)),
     };
     coreTemplateCache.set(template, prepared);
   }
@@ -378,9 +391,6 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
 
 // Like Anki, a field with only ASCII whitespace, line breaks or empty divs counts as empty in `{{#Field}}`; `&nbsp;` does not.
 const emptyField = (html: string) => /^(?:[ \t\n\v\f\r]|<\/?(?:br|div)\b[^>]*>)*$/i.test(html);
-// Anki leaves `[sound:…]` alone, which the reading pattern would otherwise take for furigana.
-const rubyText = (html: string, mode: string) => html.replace(/ ?([^ >[\]]+?)\[([^\]]+?)\]/g, (match, base: string, reading: string) =>
-  reading.startsWith("sound:") ? match : mode === "kana" ? reading : mode === "kanji" ? base : `<ruby>${base}<rt>${reading}</rt></ruby>`);
 
 function hasCloze(value: string, ordinal: number) {
   for (let start = nextCloze(value, 0); start >= 0; start = nextCloze(value, start + 1)) if (clozeAt(value, start)?.ordinals.includes(ordinal)) return true;
@@ -413,11 +423,15 @@ const hintHtml = (name: string, html: string) => `<details><summary>${escapeHtml
 const isCoreContext = (context: LayoutContext): context is CoreContext => "cloze" in context;
 
 /** Anki's template expansion; a field inside a tag, such as `data-x="{{Field}}"`, is inserted as escaped text. */
+/** Text that ends inside a tag, also one with `>` in a quoted attribute. */
+const OPEN_TAG = /<[a-z/](?:[^<>"']|"[^"]*"|'[^']*')*(?:"[^"]*|'[^']*)?$/i;
+
 function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | CoreContext) {
   let html = "";
   const core = isCoreContext(context) ? context : null;
-  // An answer below its question does not begin by repeating it.
+  // An answer below its question does not begin with a break, nor by repeating the question up to its end mark.
   let leading = Boolean(core?.asked);
+  let repeating = leading;
   const value = (fieldId: string, name: string) => fieldId.startsWith("special:") ? context.special[name] ?? "" : context.fields.get(fieldId)?.html ?? "";
   const shownValue = (fieldId: string, name: string) => {
     const field = context.fields.get(fieldId);
@@ -427,11 +441,13 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
     for (const node of items) {
       if (node.kind === "text") {
         const start = leading ? core!.template.leading.get(node)! : null;
-        html += start ? start.html : node.value;
-        if (start) leading = start.repeats;
+        leading = Boolean(start && (start.blank || (repeating && start.repeats)));
+        html += !start ? core ? node.value.replaceAll(ANSWER_MARK, "") : node.value : leading ? start.tags : start.html;
+        if (start?.marksAnswer) repeating = false;
       }
       else if (node.kind === "front-side") {
         html += context.special.FrontSide;
+        repeating = false;
         context.shown.add("special:FrontSide");
       }
       else if (node.kind === "conditional") {
@@ -439,7 +455,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
       } else {
         const supplement = ["extra", "source", "note"].includes(core?.fields.get(node.fieldId)?.role ?? "");
         if (supplement && core!.side === "question") continue;
-        if (leading && core!.asked!.has(fieldUse(node))) continue;
+        if (leading && repeating && core!.asked!.has(fieldUse(node))) continue;
         // The question left a supplement out, so the texts around it may still repeat the front's.
         if (leading && !supplement && !emptyField(value(node.fieldId, node.sourceName))) leading = false;
         if (!node.filters.includes("type") && !emptyField(value(node.fieldId, node.sourceName))) {
@@ -448,7 +464,9 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         }
         // Anki applies the filter next to the field name first.
         const filtered = node.filters.reduceRight((current, filter) => layoutFilter(current, filter, node.sourceName, context), shownValue(node.fieldId, node.sourceName));
-        html += html.lastIndexOf("<") > html.lastIndexOf(">") ? escapeHtml(notePlainText(filtered)) : filtered;
+        const inTag = !core?.template.clean && OPEN_TAG.test(html);
+        const hinted = core?.side === "question" && core.fields.get(node.fieldId)?.role === "hint" && !node.filters.includes("hint") && !emptyField(filtered);
+        html += inTag ? escapeHtml(notePlainText(filtered)) : hinted ? hintHtml(node.sourceName, filtered) : filtered;
       }
     }
   };
@@ -483,7 +501,7 @@ function questionContext({ note, card, source, template, deckName, typedAnswer }
 function expandCoreTemplate(input: TemplateCard, accent: string) {
   const { note, source, template } = input;
   const prepared = coreTemplate(source, template);
-  const { front, back, concealed } = prepared;
+  const { front, back, concealed, inTags } = prepared;
   const cloze = note.content.interaction.kind === "cloze";
   const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), asked: null, deletion: false, template: prepared };
   const question = expandLayout(front, context);
@@ -495,11 +513,11 @@ function expandCoreTemplate(input: TemplateCard, accent: string) {
   let answer = expandLayout(back, answerContext);
   if (cloze && !answerContext.deletion) answer = question + answer;
   const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim());
-  const hidden = fields([...new Set([...concealed.front, ...concealed.back])]);
+  const hints = fields(concealed.front).filter((field) => field.role === "hint");
   return {
     question, answer, clean: prepared.clean, rtl: layoutCss(source).rtl,
-    hints: hidden.filter((field) => field.role === "hint"),
-    extras: hidden.filter((field) => field.role !== "hint"),
+    hints,
+    extras: [...fields([...new Set([...concealed.front, ...concealed.back])]).filter((field) => !hints.includes(field)), ...fields(inTags).filter((field) => field.role === "source")],
   };
 }
 
@@ -570,34 +588,42 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
     if (hints.length) interactions.add("hint");
     return hints.map((hint) => hintHtml(hint.name, html(cleanHtml(hint), true))).join("");
   };
-  const supplements = () => {
-    const filled = (role: NoteField["role"]) => content.fields.filter((field) => field.role === role && field.html.trim()).map((field) => ({ field, value: html(cleanHtml(field), true) }));
-    const sources = filled("source").map(({ field, value }) => {
-      const url = notePlainText(value);
-      return /<a\b/.test(value) || !/^https?:\/\/\S+$/.test(url) ? { field, value }
-        : { field, value: `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(field.name)}</a>` };
-    });
-    const isLink = ({ value }: { value: string }) => /<a\b/.test(value);
-    const sections = [...filled("extra"), ...sources.filter((source) => !isLink(source))]
-      .map(({ field, value }) => `<section class="core-note-supplement"><h3>${escapeHtml(field.name)}</h3>${value}</section>`).join("");
-    const links = sources.filter(isLink).map(({ value }) => value.replace(/<a\b/g, '<a class="core-source-link"').replace(/<\/a>/g, `${LINK_ICON}</a>`));
+  /** Links of source fields follow the other sections. */
+  const supplements = (fields: NoteField[]) => {
+    const links: string[] = [];
+    const sections = fields.filter((field) => field.html.trim()).map((field) => {
+      let value = html(cleanHtml(field), true);
+      if (field.role === "source") {
+        const url = notePlainText(value);
+        if (!/<a\b/.test(value) && /^https?:\/\/\S+$/.test(url)) value = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(field.name)}</a>`;
+        if (/<a\b/.test(value)) {
+          links.push(value.replace(/<a\b/g, '<a class="core-source-link"').replace(/<\/a>/g, `${LINK_ICON}</a>`));
+          return "";
+        }
+      }
+      return `<section class="core-note-supplement"><h3>${escapeHtml(field.name)}</h3>${value}</section>`;
+    }).join("");
     return sections + (links.length ? `<div class="core-note-sources">${links.join("")}</div>` : "");
   };
+  const supplementFields = () => [...content.fields.filter((field) => field.role === "extra"), ...content.fields.filter((field) => field.role === "source")];
   let question = "";
   let answer = "";
   const own = input && expandCoreTemplate(input, theme.colors["success-surface"]);
   if (own) {
     const body = (raw: string) => {
-      const rendered = html(raw, own.clean);
+      // Notes imported before the template's own images have none of them stored.
+      const rendered = html(raw, own.clean).replace(/<img\b[^>]*?\ssrc="(_[^"]*)"[^>]*>/gi, (image, name: string) => name.replace(/&amp;/g, "&") in note.media ? image : "");
       if (rendered.includes("<details")) interactions.add("hint");
       return own.rtl && showsContent(rendered) ? `<div dir="rtl">${rendered}</div>` : rendered;
     };
     question = side === "question" || (interaction.kind !== "cloze" && surface !== "review") ? body(own.question) + hintsHtml(own.hints) : "";
+    const typeIn = interaction.kind === "reveal" && content.fields.find((field) => field.id === interaction.prompts.find((item) => item.key === card.promptKey)?.typeInFieldId);
+    if (typeIn) interactions.add("typed-answer");
     if (side === "answer") {
-      answer = body(own.answer) + (interaction.kind === "cloze" ? hintsHtml(own.hints) : "")
-        + own.extras.map((field) => `<section class="core-note-supplement"><h3>${escapeHtml(field.name)}</h3>${html(cleanHtml(field), true)}</section>`).join("");
+      answer = body(own.answer) + (interaction.kind === "cloze" ? hintsHtml(own.hints) : "") + supplements(own.extras);
+      // The input often stands on the front only, whose place on the back goes to the question above.
+      if (typeIn && typedAnswer !== undefined && !answer.includes('class="core-typed-comparison"')) answer = typedComparisonHtml(notePlainText(sanitizeNoteHtml(typeIn.html)), typedAnswer) + answer;
     }
-    if (interaction.kind === "reveal" && interaction.prompts.find((item) => item.key === card.promptKey)?.typeInFieldId) interactions.add("typed-answer");
   } else if (interaction.kind === "reveal") {
     const prompt = interaction.prompts.find((item) => item.key === card.promptKey);
     if (!prompt) throw new Error("Die Abfrage dieser Karte fehlt im Inhalt.");
@@ -622,8 +648,8 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   if (/<audio\b/i.test(question + answer)) interactions.add("audio");
   if (/<video\b/i.test(question + answer)) interactions.add("video");
   const replacesFront = interaction.kind === "cloze" || interaction.kind === "image-occlusion";
-  const below = side === "question" || replacesFront ? "" : answer + (own ? "" : supplements());
-  const body = side === "question" ? question : replacesFront ? own ? answer : question + supplements()
+  const below = side === "question" || replacesFront ? "" : answer + (own ? "" : supplements(supplementFields()));
+  const body = side === "question" ? question : replacesFront ? own ? answer : question + supplements(supplementFields())
     : `${surface === "review" ? "" : question}${showsContent(below) ? `<hr class="core-card-answer-separator"/>${below}` : ""}`;
   return {
     srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${NOTE_CARD_CSS}${mathCss}`, theme.mode, surface === "review"),

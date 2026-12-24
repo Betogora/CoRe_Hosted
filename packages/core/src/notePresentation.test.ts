@@ -279,12 +279,12 @@ function layoutSource(names: string[], front: string, back: string, options: { c
 
 async function renderLayout(source: NoteTypeSource | null, values: string[], side: "question" | "answer", options: {
   fields?: Array<[string, NoteField["role"]]>; interaction?: NoteContent["interaction"]; promptKey?: string; translator?: string; tags?: string[];
-  typedAnswer?: string; mode?: NotePresentationTheme["mode"]; deckName?: string;
+  typedAnswer?: string; mode?: NotePresentationTheme["mode"]; deckName?: string; layoutMedia?: Record<string, string>;
 } = {}) {
   const fields = (options.fields ?? POKEMON_FIELDS).map(([name, role], ordinal): NoteField => ({ id: `f${ordinal}`, name, role, html: values[ordinal] ?? "" }));
   const value = content(options.interaction ?? { kind: "reveal", prompts: [{ key: "anki-0", name: "Bilderkennung", instruction: "", questionFieldIds: ["f1", "f2", "f3"], answerFieldIds: ["f0"], requires: null, typeInFieldId: null }] }, fields);
   value.tags = options.tags ?? [];
-  const graph = createNote({ content: value, deckId: "deck" });
+  const graph = createNote({ content: value, deckId: "deck", layoutMedia: options.layoutMedia ?? { "_logo.png": "a".repeat(40) } });
   const note = { ...graph.note, noteTypeSourceId: "vorlage", translator: { id: options.translator ?? "generic", version: 3 } };
   const card = graph.cards.find((item) => item.promptKey === (options.promptKey ?? "anki-0"))!;
   return renderCard({ note, card, side, surface: "review", theme: { ...theme, mode: options.mode ?? "light" }, typedAnswer: options.typedAnswer, noteTypeSource: source, deckName: options.deckName });
@@ -504,4 +504,46 @@ test("Reaktionsgleichungen und Formeln, deren Klammern die Vorlage setzt, werden
   const result = await renderLayout(source, ["Wasser", "2H2 + O2 -> 2H2O", "", "", ""], "question");
   assert.match(result.srcdoc, /class="katex"/);
   assert.deepEqual(result.diagnostics, []);
+});
+
+test("Eine Antwort bleibt stehen, auch wenn ihr Text Teil der Frage ist oder nach dem Trenner gleich lautet", async () => {
+  const names = ["Aussage", "Richtig"];
+  const fields: Array<[string, NoteField["role"]]> = [["Aussage", "prompt"], ["Richtig", "answer"]];
+  const answer = (front: string, back: string, right: string) => renderLayout(layoutSource(names, front, back, { css: PLAIN_CSS }), ["Wasser ist nass", right], "answer", { fields, interaction: asks(["f0"], ["f1"]) });
+  const verdict = "{{FrontSide}}<hr id=answer>{{#Richtig}}Richtig{{/Richtig}}{{^Richtig}}falsch{{/Richtig}}";
+  assert.equal((await answer("Richtig oder falsch? {{Aussage}}", verdict, "x")).accessibleText, "Richtig");
+  assert.equal((await answer("Richtig oder falsch? {{Aussage}}", verdict, "")).accessibleText, "falsch");
+  assert.equal((await answer("<p>Merke</p>{{Aussage}}", "<p>Merke</p>{{Aussage}}<hr id=answer><p>Merke</p>{{Richtig}}", "ja")).accessibleText, "Merke ja");
+});
+
+test("Feldnamen mit spitzer Klammer, Hinweise und Quellen hinter Bedienelementen gehen im Vorlagenaufbau nicht verloren", async () => {
+  const names = ["DE > EN", "Antwort", "Tipp", "Link"];
+  const fields: Array<[string, NoteField["role"]]> = [["DE > EN", "prompt"], ["Antwort", "answer"], ["Tipp", "hint"], ["Link", "source"]];
+  const values = ["Haus", "house", "Ein Gebäude", "https://example.com/haus"];
+  const card = (front: string, back: string, side: "question" | "answer") => renderLayout(layoutSource(names, front, back, { css: PLAIN_CSS }), values, side, { fields, interaction: asks(["f0"], ["f1"]) });
+  const back = `{{FrontSide}}<hr id=answer>{{Antwort}}<button onclick="window.open('{{Link}}')">Quelle</button>`;
+
+  const shown = await card("{{DE > EN}} {{Tipp}}", back, "question");
+  assert.match(bodyOf(shown), /^Haus <details><summary>Tipp<\/summary>.*Ein Gebäude/);
+  const hidden = await card('{{DE > EN}}<div style="display:none">{{Tipp}}</div>', back, "question");
+  assert.match(bodyOf(hidden), /^Haus<details>.*Ein Gebäude/);
+  const later = await card("{{DE > EN}}", back + "<div hidden>{{Tipp}}</div>", "question");
+  assert.equal(bodyOf(later), "Haus");
+  const answer = await card("{{DE > EN}}", back + "<div hidden>{{Tipp}}</div>", "answer");
+  assert.match(bodyOf(answer), /house.*Ein Gebäude.*<a class="core-source-link" href="https:\/\/example\.com\/haus"/);
+});
+
+test("Der Eintippvergleich steht auf der Antwort, auch wenn die Vorlage nur vorn nach der Eingabe fragt", async () => {
+  const source = layoutSource(["Frage", "Antwort"], "{{Frage}}{{type:Antwort}}", "{{FrontSide}}<hr id=answer>Merksatz", { css: PLAIN_CSS });
+  const interaction = asks(["f0"], ["f1"]);
+  const typed = { ...interaction, prompts: interaction.kind === "reveal" ? interaction.prompts.map((prompt) => ({ ...prompt, typeInFieldId: "f1" })) : [] } as NoteContent["interaction"];
+  const render = (typedAnswer?: string) => renderLayout(source, ["Hauptstadt?", "Paris"], "answer", { fields: [["Frage", "prompt"], ["Antwort", "answer"]], interaction: typed, typedAnswer });
+  assert.match(bodyOf(await render("Pari")), /class="core-typed-comparison" data-correct="false".*Merksatz/);
+  assert.doesNotMatch(bodyOf(await render()), /class="core-typed-comparison"/);
+});
+
+test("Ein Vorlagenbild, das ein älterer Import nicht mitgenommen hat, hinterlässt keine kaputte Stelle", async () => {
+  const source = layoutSource(POKEMON_NAMES, '{{Nummer}}<img src="_logo.png">{{Bild}}', "{{Name}}", { css: PLAIN_CSS });
+  assert.match(bodyOf(await renderLayout(source, pokemon, "question")), /_logo\.png/);
+  assert.doesNotMatch(bodyOf(await renderLayout(source, pokemon, "question", { layoutMedia: {} })), /_logo\.png/);
 });

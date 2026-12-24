@@ -2,12 +2,35 @@
 // default card; a name of the author's own means markup built for that design.
 const ANKI_NAMES = /^(?:card\d*|night_?mode|cloze(?:-inactive|-hidden)?|mobile|win|mac|lin|linux|android|ankidroid|iphone|ipad|chrome|safari|gecko|js|hint|replay-?button|soundlink|answer|typeans|type(?:good|bad|missed)|qa)$/i;
 
-export function hasOwnDesign(css: string): boolean {
+/** Rules in source order; `within` is the block around one, such as `@media (…)`, and "" at the top level. */
+export function cssRules(css: string): Array<{ selector: string; body: string; within: string }> {
+  const rules: Array<{ selector: string; body: string; within: string }> = [];
+  const open: Array<{ selector: string; body: string; within: string }> = [];
+  let text = "";
   // Split at the braces: a pattern for "everything before a brace" takes minutes on embedded fonts.
-  return css.replace(/\/\*[\s\S]*?\*\//g, "").split("{").slice(0, -1)
-    .map((rule) => rule.slice(Math.max(rule.lastIndexOf("}"), rule.lastIndexOf(";")) + 1))
-    .filter((selector) => !selector.trim().startsWith("@"))
-    .some((selector) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
+  for (const part of css.replace(/\/\*[\s\S]*?\*\//g, "").split(/([{}])/)) {
+    if (part === "{") {
+      const start = text.lastIndexOf(";") + 1;
+      if (open.length) open.at(-1)!.body += text.slice(0, start);
+      const rule = { selector: text.slice(start).trim(), body: "", within: open.at(-1)?.selector ?? "" };
+      open.push(rule);
+      rules.push(rule);
+    } else if (part === "}") {
+      const rule = open.pop();
+      if (rule) rule.body += text;
+    } else {
+      text = part;
+      continue;
+    }
+    text = "";
+  }
+  if (open.length) open.at(-1)!.body += text;
+  return rules;
+}
+
+export function hasOwnDesign(css: string): boolean {
+  return cssRules(css).filter(({ selector }) => !selector.startsWith("@"))
+    .some(({ selector }) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
 }
 
 export function needsScript(template: { front: string; back: string }): boolean {

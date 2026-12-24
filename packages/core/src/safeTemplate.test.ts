@@ -10,17 +10,31 @@ test("Vorlagen ohne Skripte lassen weg, was ihr CSS auf dieser Seite versteckt",
     @media (max-width: 400px) { .wide { display: none } }`;
   const side = (name: string) => visibleTemplate(
     `<div class="${name}" data-side="${name}"><p class="question">Frage</p><section><p class="answer">Antwort</p></section><p class="answer shown">Hinweis</p>`
-    + `<div class="word">Wort<i class="reading">Lesung</i></div><b id="note">Notiz</b><i class="wide">Breit</i></div>`, css).replace(/<[^>]*>/g, " ").split(/\s+/).filter(Boolean);
+    + `<div class="word">Wort<i class="reading">Lesung</i></div><b id="note">Notiz</b><i class="wide">Breit</i></div>`, css, 0).replace(/<[^>]*>/g, " ").split(/\s+/).filter(Boolean);
   assert.deepEqual(side("front"), ["Frage", "Hinweis", "Wort", "Breit"]);
   assert.deepEqual(side("back"), ["Antwort", "Hinweis", "Wort", "Notiz", "Breit"]);
 });
 
 test("Abschnittsmarken in versteckten Elementen bleiben, spätere Regeln und Inline-Stile gehen vor", () => {
-  assert.equal(visibleTemplate(`<i class="a">x{{#Feld}}y</i>z{{/Feld}}`, ".a { display: none }"), "{{#Feld}}z{{/Feld}}");
-  assert.equal(visibleTemplate(`<i class="a">x</i>`, ".a { display: none } .a { display: inline }"), "<i>x</i>");
-  assert.equal(visibleTemplate(`<i class="a" style="display: inline">x</i><i hidden>y</i>`, ".a { display: none }"), `<i style="display: inline">x</i>`);
+  assert.equal(visibleTemplate(`<i class="a">x{{#Feld}}y</i>z{{/Feld}}`, ".a { display: none }", 0), "{{#Feld}}z{{/Feld}}");
+  assert.equal(visibleTemplate(`<i class="a">x</i>`, ".a { display: none } .a { display: inline }", 0), "<i>x</i>");
+  assert.equal(visibleTemplate(`<i class="a" style="display: inline">x</i><i hidden>y</i>`, ".a { display: none }", 0), `<i style="display: inline">x</i>`);
+});
+
+test("Kartennummer, !important und getrennte Angaben für display und visibility entscheiden wie im Browser", () => {
+  const shown = (css: string, ordinal = 0) => visibleTemplate(`<i id="a" class="b">x</i>`, css, ordinal) !== "";
+  assert.equal(shown(".card2 .b { display: none }"), true);
+  assert.equal(shown(".card2 .b { display: none }", 1), false);
+  assert.equal(shown(".b { display: none !important } #a { display: block }"), false);
+  assert.equal(shown(".b { display: block; visibility: hidden }"), false);
+  assert.equal(shown('@import url("_f.css"); .b { display: none }'), false);
+  assert.equal(shown(".b { display: none"), false);
+});
+
+test("Ein Link mit Ziel ist kein Bedienelement, auch mit onclick", () => {
+  assert.equal(visibleTemplate('<a href="{{Link}}" onclick="f()">Quelle</a><a href="#" onclick="f()">Mehr</a><a onclick="f()">Mehr</a>', "", 0), '<a href="{{Link}}">Quelle</a>');
 });
 
 test("Zeichnungen der Vorlage hängen an ihrem CSS und hinterlassen ohne es nur ihren Text", () => {
-  assert.equal(visibleTemplate(`<svg viewBox="0 0 9 9"><rect class="box"/><text class="number">{{Nummer}}</text><text>{{Symbol}}</text></svg>`, "").replace(/\s+/g, " ").trim(), "{{Nummer}} {{Symbol}}");
+  assert.equal(visibleTemplate(`<svg viewBox="0 0 9 9"><rect class="box"/><text class="number">{{Nummer}}</text><text>{{Symbol}}</text></svg>`, "", 0).replace(/\s+/g, " ").trim(), "{{Nummer}} {{Symbol}}");
 });

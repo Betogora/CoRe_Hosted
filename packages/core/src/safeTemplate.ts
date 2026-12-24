@@ -1,3 +1,5 @@
+import { cssRules } from "./originalLayout.ts";
+
 export type SafeTemplateAstNode =
   | { kind: "text"; value: string }
   | { kind: "field"; fieldId: string; sourceName: string; filters: string[] }
@@ -48,6 +50,7 @@ interface TemplateElement {
 }
 
 interface VisibilityRule {
+  property: "display" | "visibility";
   /** Outermost first; `child` marks a part directly below the one before it. */
   parts: Array<{ child: boolean; matches: (element: TemplateElement) => boolean }>;
   hides: boolean;
@@ -57,9 +60,9 @@ interface VisibilityRule {
 const SIMPLE_SELECTOR = /([a-z][\w-]*|\*)|\.([\w-]+)|#([\w-]+)|\[([\w-]+)(?:([*^$]?)=["']?([^"'\]]*)["']?)?\]/iy;
 
 /** `null` for selectors beyond tags, classes, ids, attributes and nesting, such as `:hover`, which holds only at times. */
-function visibilityRule(selector: string, hides: boolean): VisibilityRule | null {
+function visibilityRule(selector: string, { property, hides, important }: Declaration): VisibilityRule | null {
   const parts: VisibilityRule["parts"] = [];
-  let specificity = 0;
+  let specificity = important ? 1_000_000_000 : 0;
   for (const compound of selector.trim().replace(/\s*>\s*/g, " >").split(/\s+/)) {
     const tests: Array<(element: TemplateElement) => boolean> = [];
     const child = compound.startsWith(">");
@@ -84,16 +87,23 @@ function visibilityRule(selector: string, hides: boolean): VisibilityRule | null
     if (!tests.length) return null;
     parts.push({ child, matches: (element) => tests.every((test) => test(element)) });
   }
-  return { parts, hides, specificity };
+  return { property, parts, hides, specificity };
 }
 
+interface Declaration { property: "display" | "visibility"; hides: boolean; important: boolean }
+
+function visibilityDeclarations(style: string): Declaration[] {
+  return [...style.matchAll(/(?:^|;)\s*(display|visibility)\s*:\s*([\w-]+)([^;]*)/gi)].map(([, property, value, rest]) => ({
+    property: property.toLowerCase() as Declaration["property"], hides: /^(?:none|hidden|collapse)$/i.test(value), important: /!\s*important/i.test(rest),
+  }));
+}
+
+/** The first match counts: higher specificity first, then the later rule. */
 function visibilityRules(css: string): VisibilityRule[] {
-  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/gi, "");
-  // The first match counts: higher specificity first, then the later rule.
-  return [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, body]) => {
-    const value = VISIBILITY.exec(body)?.[1].toLowerCase();
-    return value ? selectors.split(/,(?![^(]*\))/).flatMap((selector) => visibilityRule(selector, value === "none" || value === "hidden") ?? []) : [];
-  }).reverse().sort((left, right) => right.specificity - left.specificity);
+  return cssRules(css).filter(({ selector, within }) => !within && !selector.startsWith("@"))
+    .flatMap(({ selector, body }) => visibilityDeclarations(body)
+      .flatMap((declaration) => selector.split(/,(?![^(]*\))/).flatMap((single) => visibilityRule(single, declaration) ?? [])))
+    .reverse().sort((left, right) => right.specificity - left.specificity);
 }
 
 function ruleMatches(parts: VisibilityRule["parts"], path: TemplateElement[], part = parts.length - 1, index = path.length - 1): boolean {
@@ -106,11 +116,10 @@ function ruleMatches(parts: VisibilityRule["parts"], path: TemplateElement[], pa
   return false;
 }
 
-const VISIBILITY = /(?:^|;)\s*(?:display|visibility)\s*:\s*([\w-]+)/i;
 /** The elements Anki puts around every card. */
-const CARD_PATH: TemplateElement[] = [
+const cardPath = (ordinal: number): TemplateElement[] => [
   { tag: "html", attributes: new Map() },
-  { tag: "body", attributes: new Map([["class", "card"]]) },
+  { tag: "body", attributes: new Map([["class", `card card${ordinal + 1}`]]) },
   { tag: "div", attributes: new Map([["id", "qa"]]) },
 ];
 
@@ -124,9 +133,10 @@ const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|so
  * What a card shows of a template side without its scripts: no hidden elements and no controls, which only a script
  * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.
  */
-export function visibleTemplate(source: string, css: string): string {
+export function visibleTemplate(source: string, css: string, ordinal: number): string {
+  const card = cardPath(ordinal);
   const rules = visibilityRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
-  const open: Array<TemplateElement & { hides: boolean }> = [];
+  const open: Array<TemplateElement & { hides: boolean | undefined }> = [];
   let output = "";
   let cursor = 0;
   let depth = 0;
@@ -151,11 +161,13 @@ export function visibleTemplate(source: string, css: string): string {
     }
     const element: TemplateElement = { tag, attributes: new Map([...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""])) };
     const attribute = (key: string) => element.attributes.get(key) ?? "";
-    const inline = VISIBILITY.exec(attribute("style"))?.[1].toLowerCase();
-    const path = [...CARD_PATH, ...open, element];
-    const hides = element.attributes.has("hidden")
-      || (inline ? inline === "none" || inline === "hidden" : rules.find((rule) => ruleMatches(rule.parts, path))?.hides)
-      || (tag === "a" && (element.attributes.has("onclick") || /^\s*(?:#|javascript:)/i.test(attribute("href"))));
+    const inline = visibilityDeclarations(attribute("style"));
+    const path = [...card, ...open, element];
+    const hidden = (property: Declaration["property"]) => inline.filter((declaration) => declaration.property === property).at(-1)?.hides
+      ?? rules.find((rule) => rule.property === property && ruleMatches(rule.parts, path))?.hides;
+    const href = attribute("href").trim();
+    const hides = element.attributes.has("hidden") || hidden("display") || hidden("visibility")
+      || (tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
     if (!depth && !hides) output += markup;
     if (!VOID_ELEMENT.test(tag)) {
       open.push({ ...element, hides });
@@ -166,4 +178,10 @@ export function visibleTemplate(source: string, css: string): string {
   // A link around a dropped button is empty.
   output = output.replace(/<a\b[^>]*>\s*<\/a>/gi, "");
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
+}
+
+/** Anki's `{{furigana:…}}`: `漢字[かんじ]` becomes ruby text; `[sound:…]` stays, as in Anki. */
+export function rubyText(html: string, mode: "furigana" | "kana" | "kanji"): string {
+  return html.replace(/ ?([^ >[\]]+?)\[([^\]]+?)\]/g, (match, base: string, reading: string) =>
+    reading.startsWith("sound:") ? match : mode === "kana" ? reading : mode === "kanji" ? base : `<ruby>${base}<rt>${reading}</rt></ruby>`);
 }

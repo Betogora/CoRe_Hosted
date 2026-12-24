@@ -345,13 +345,14 @@ test("Nur .apkg und .colpkg bis 2 GiB werden gelesen", async () => {
 test("Zeitstempel außerhalb jedes Kalenders brechen den Import nicht ab", async () => {
   const graph = await translateAnkiPackage(ankiPackage({
     models: { 1: basic },
-    notes: [{ ...note("17785920551272", "1", ["F", "A"]), mod: 17785920551272 }],
-    cards: [card("200", "17785920551272", 0, { type: 2, queue: 2, due: 17785920551272, ivl: 3, data: '{"s":3,"d":5,"lrt":17785920551272}' })],
+    notes: [{ ...note("17785920551272", "1", ["F", "A"]), mod: 17785920551272 }, note("11", "1", ["G", "B"])],
+    cards: [card("200", "17785920551272", 0, { type: 2, queue: 2, due: 17785920551272, ivl: 3, data: '{"s":3,"d":5,"lrt":17785920551272}' }), card("201", "11", 0, { type: 2, queue: 2, due: 3, ivl: 2147483647 })],
   }), { importedAt: IMPORTED_AT });
 
   assert.equal(graph.notes[0].importedAnkiModifiedAt, null);
   assert.equal(graph.notes[0].createdAt, IMPORTED_AT);
   assert.equal(graph.cards[0].study.dueAt, "2026-10-10T12:00:00.000Z");
+  assert.equal(graph.cards[1].study.intervalDays, 36500);
 });
 
 test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz daraus auf, fragt nur das erste oder der Lückentext", async () => {

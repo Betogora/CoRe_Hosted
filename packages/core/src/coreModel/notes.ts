@@ -229,7 +229,9 @@ export function planImportedNoteUpdate(
   const contentChanged = !locallyEdited && !keepContent
     && (existing.noteTypeSourceId !== noteTypeSourceId || JSON.stringify({ ...existing.content, tags: [] }) !== JSON.stringify({ ...incoming.content, tags: [] }));
   const importedAnkiModifiedAt = incoming.importedAnkiModifiedAt ?? existing.importedAnkiModifiedAt;
-  const tagsChanged = JSON.stringify(tags) !== JSON.stringify(existing.content.tags)
+  const layoutMedia = layoutMediaOf(incoming.media);
+  const metadataChanged = Object.entries(layoutMedia).some(([name, sha1]) => existing.media[name] !== sha1)
+    || JSON.stringify(tags) !== JSON.stringify(existing.content.tags)
     || JSON.stringify(importedTags) !== JSON.stringify(existing.importedTags)
     || importedAnkiModifiedAt !== existing.importedAnkiModifiedAt;
   const note: Note = contentChanged
@@ -246,8 +248,8 @@ export function planImportedNoteUpdate(
       revision: existing.revision + 1,
       updatedAt,
     }
-    : tagsChanged
-      ? { ...existing, content: { ...existing.content, tags }, importedTags, importedAnkiModifiedAt, revision: existing.revision + 1, updatedAt }
+    : metadataChanged
+      ? { ...existing, content: { ...existing.content, tags }, media: { ...existing.media, ...layoutMedia }, importedTags, importedAnkiModifiedAt, revision: existing.revision + 1, updatedAt }
       : existing;
   return { status: "update", note, locallyEdited };
 }

@@ -25,7 +25,7 @@ import {
 import { makeId, stableContentHash, stableId } from "./ids.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
-import { compileSafeTemplate, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
+import { compileSafeTemplate, rubyText, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
 import { sha1DigestHex } from "./sha1.ts";
 
@@ -196,12 +196,6 @@ function layoutMediaNames(model: AnkiModel, withCss: boolean): string[] {
 const filledMediaName = (name: string, model: AnkiModel, values: string[]) =>
   name.replace(/\{\{([^}]*)\}\}/g, (_match, field: string) => plainText(values[model.fields.indexOf(field.split(":").at(-1)!.trim())] ?? ""));
 
-/** Anki's `{{furigana:…}}`: `漢字[かんじ]` becomes ruby text; `[sound:…]` stays, as in Anki. */
-function furigana(html: string, mode: "furigana" | "kana" | "kanji"): string {
-  return html.replace(/ ?([^ >[\]]+?)\[([^\]]+?)\]/g, (match, base: string, reading: string) =>
-    reading.startsWith("sound:") ? match : mode === "kana" ? reading : mode === "kanji" ? base : `<ruby>${base}<rt>${reading}</rt></ruby>`);
-}
-
 function normalizeModel(raw: any): AnkiModel {
   const config = raw?.config ?? {};
   const fields = [...(Array.isArray(raw?.flds) ? raw.flds : [])].sort((left, right) => Number(left.ord ?? 0) - Number(right.ord ?? 0));
@@ -369,7 +363,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     }
     for (const ref of front.refs) if (ref.behindButton) assign(ref.ordinal, "hint");
     const asksWith = (ordinal: number) => roles[model.fields[ordinal]] === undefined || roles[model.fields[ordinal]] === "prompt" || roles[model.fields[ordinal]] === "answer";
-    const visible = new Set(analyzeTemplate(visibleTemplate(template.front, model.css), model).refs.map((ref) => ref.ordinal));
+    const visible = new Set(analyzeTemplate(visibleTemplate(template.front, model.css, template.ordinal), model).refs.map((ref) => ref.ordinal));
     const candidates = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
     const displayed = candidates.filter((ref) => visible.has(ref.ordinal));
     // Fields only a script or a control reveals may hold the answer. When a script builds the whole front from them, the
@@ -414,7 +408,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   for (const name of model.fields) roles[name] ??= concealed.has(name) ? "extra" : "note";
   const transform = (ordinal: number, html: string) => {
     const ruby = rubyModes.get(ordinal);
-    return ruby ? furigana(html, ruby) : html;
+    return ruby ? rubyText(html, ruby) : html;
   };
   return {
     translator,
@@ -773,7 +767,8 @@ function translateStudy(ankiCard: any, history: AnkiReviewHistoryEntry[], resetA
     return { status, ankiFlag, migration: "new" as const, study: cardStudyFromReviewState(createReviewState({ dueAt: importedAt })) };
   }
 
-  const intervalDays = Math.max(0, Math.round(Number(ankiCard.ivl ?? 0)));
+  // Anki's longest interval is 100 years; damaged packages hold any number.
+  const intervalDays = Math.min(36_500, Math.max(0, Math.round(Number(ankiCard.ivl ?? 0)) || 0));
   const due = Number(Number(ankiCard.odid ?? 0) ? ankiCard.odue : ankiCard.due);
   const dueAt = (due > 1_000_000_000 ? ankiDate(due * 1_000) : collectionCreatedAt !== null ? ankiDate(collectionCreatedAt * 1_000 + due * DAY_MS) : null)
     ?? new Date(Date.parse(importedAt) + intervalDays * DAY_MS).toISOString();
