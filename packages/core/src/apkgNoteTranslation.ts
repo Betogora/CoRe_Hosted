@@ -132,6 +132,13 @@ interface NotetypePlan {
    * `maskSvgs` holds the texts of `maskMedia` and is missing when the package media are unavailable.
    */
   content(values: string[], maskSvgs?: ReadonlyMap<string, string>): Omit<NoteContent, "tags"> | null;
+  /** Takes the notes that `content` refuses. */
+  otherwise?: NotetypePlan;
+}
+
+function translateValues(plan: NotetypePlan, values: string[], maskSvgs?: ReadonlyMap<string, string>): { content: Omit<NoteContent, "tags">; plan: NotetypePlan } | null {
+  const content = plan.content(values, maskSvgs);
+  return content ? { content, plan } : plan.otherwise ? translateValues(plan.otherwise, values) : null;
 }
 
 interface AnkiModel {
@@ -463,16 +470,19 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   const question = fieldByName(model, /^(?:question|frage|front|stem)$/i);
   const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung)$/i);
   const options = model.fields.flatMap((name, ordinal) => /^(?:option|choice|antwort)[ _]?(?:[a-z]|\d+)(?:[ _]?\([a-z]\))?$/i.test(name.trim()) ? [ordinal] : []);
-  if (question < 0 || answer < 0 || options.length < 2 || !needsScript(model.templates[0])) return null;
+  if (model.kind !== 0 || model.templates.length !== 1 || question < 0 || answer < 0 || options.length < 2 || !needsScript(model.templates[0])) return null;
+  const otherwise = genericPlan(model, GENERIC, (ordinal) => `anki-${ordinal}`);
   const roles = Object.fromEntries(model.fields.map((name, ordinal): [string, FieldRole] => [name, ordinal === question ? "prompt"
-    : ordinal === answer || options.includes(ordinal) ? "consumed" : /^(?:sources?|quellen?)$/i.test(name.trim()) ? "source" : "extra"]));
+    : ordinal === answer || options.includes(ordinal) ? "consumed" : otherwise.fieldRoles[name] === "answer" ? "extra" : otherwise.fieldRoles[name]]));
   return {
     translator: MULTIPLE_CHOICE,
     fieldRoles: roles,
     promptKey: () => "choice",
     content: (values) => {
-      const correct = plainText(values[answer] ?? "").replace(/[\s,;+&/|]/g, "").toLowerCase();
-      if (!/^(?:[a-z]+|\d+)$/.test(correct)) return null;
+      const keys = plainText(values[answer] ?? "").trim().toLowerCase();
+      // Letters without separators are only a solution in order; "Bad" is a word.
+      const correct = keys.replace(/[\s,;+&/|]/g, "");
+      if (!/^(?:[a-z]+|\d+)$/.test(correct) || (keys === correct && [...correct].sort().join("") !== correct)) return null;
       const chosen = new Set([...correct].map((key) => options[/\d/.test(key) ? Number(key) - 1 : key.charCodeAt(0) - 97]));
       const filled = options.filter((ordinal) => hasContent(values[ordinal] ?? ""));
       if ([...chosen].some((ordinal) => !filled.includes(ordinal))) return null;
@@ -487,6 +497,7 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
         speech: [],
       };
     },
+    otherwise,
   };
 }
 
@@ -741,8 +752,8 @@ export function retranslateNoteContent(source: NoteTypeSource, fields: string[],
     templates: source.templates,
     config: source.config,
   });
-  const content = plan.content(fields);
-  return content ? { content: { ...content, tags }, translator: plan.translator, promptKey: plan.promptKey } : null;
+  const translated = translateValues(plan, fields);
+  return translated && { content: { ...translated.content, tags }, translator: translated.plan.translator, promptKey: translated.plan.promptKey };
 }
 
 function readFsrsMemory(data: unknown) {
@@ -957,7 +968,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
     const generic = plan.translator.id === GENERIC.id;
     const layout = generic && hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template)) ? "original" as const : "core" as const;
     // Only the generic translator's contents show their template.
-    const layoutNames = generic ? layoutMediaNames(model, layout === "original") : [];
+    const layoutNames = generic || plan.otherwise ? layoutMediaNames(model, layout === "original") : [];
     const entry = {
       model,
       plan,
@@ -1036,9 +1047,11 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
     let created: ReturnType<typeof createNote>;
     let keyOf = entry.plan.promptKey;
     try {
-      const content = entry.plan.content(values, maskSvgs);
-      if (!content) throw new Error("Der Inhalt passt nicht zum Übersetzer.");
-      created = createNote({ ...input, content: { ...content, tags }, translator: entry.plan.translator, layoutMedia: Object.fromEntries(layoutMedia.map(({ name, file }) => [name, file.sha1])) });
+      const translated = translateValues(entry.plan, values, maskSvgs);
+      if (!translated) throw new Error("Der Inhalt passt nicht zum Übersetzer.");
+      keyOf = translated.plan.promptKey;
+      created = createNote({ ...input, content: { ...translated.content, tags }, translator: translated.plan.translator,
+        layoutMedia: translated.plan.translator.id === GENERIC.id ? Object.fromEntries(layoutMedia.map(({ name, file }) => [name, file.sha1])) : {} });
     } catch {
       try {
         created = createNote({ ...input, content: { ...fieldListContent(entry.model, values, ankiCards.map((card) => Number(card.ord ?? 0))), tags }, translator: FIELD_LIST });

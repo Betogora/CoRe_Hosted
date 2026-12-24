@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { visibleTemplate } from "./safeTemplate.ts";
+import { visibleField, visibleTemplate } from "./safeTemplate.ts";
 
 test("Vorlagen ohne Skripte lassen weg, was ihr CSS auf dieser Seite versteckt", () => {
   const css = `
@@ -50,9 +50,29 @@ test("Zeichnungen der Vorlage hängen an ihrem CSS und hinterlassen ohne es nur 
 
 test("Wörter aus ::before und ::after gehören zur Vorlage, Zierzeichen und Versteckte nicht", () => {
   const css = `.note::before { content: "Notizen <1>"; position: absolute } .note.leer::before { content: none } #von::after { content: 'von A' }
-    .pfeil::after { content: "\\25BC" } .punkt::before { content: "•" } .zu::before { content: "Zu"; display: none } .frage:hover::before { content: "Später" }`;
+    .pfeil::after { content: "\\25BC \\e001" } .loes::after { content: "L\\00f6sung" } .punkt::before { content: "•" } .zu::before { content: "Zu"; display: none } .frage:hover::before { content: "Später" }`;
   const shown = (html: string) => visibleTemplate(html, css, 0);
   assert.equal(shown(`<p class="note">{{Extra}}</p>`), "<p>Notizen &lt;1><br>{{Extra}}</p>");
   assert.equal(shown(`<p class="note leer">x</p><i id="von"></i>`), "<p>x</p><i> von A </i>");
+  assert.equal(shown(`<i class="loes"></i>`), "<i> Lösung </i>");
   assert.equal(shown(`<i class="pfeil"></i><i class="punkt">x</i><i class="zu"></i><i class="frage"></i>`), "<i></i><i>x</i><i></i><i></i>");
+});
+
+test("Ein Knopf mit Feld als Beschriftung gehört zur Karte, außer das CSS versteckt ihn; andere Knöpfe fehlen", () => {
+  const css = "button.loesung { display: none }";
+  assert.equal(visibleTemplate(`<button class="wahl" onclick="x()">{{A}}</button><button onclick="los()">{{#A}}Los{{/A}}</button>`, css, 0), "<div>{{A}}</div>{{#A}}{{/A}}");
+  assert.equal(visibleTemplate(`{{Frage}}<button class="loesung">{{Antwort}}</button>`, css, 0), "{{Frage}}");
+  assert.equal(visibleTemplate(`<script>h='<button>'+t</script>{{Frage}}<button>Prüfen</button>{{Bild}}`, css, 0), "{{Frage}}{{Bild}}");
+});
+
+test("Eine Einblendung aus einer eigenen Regel macht durchsichtige Teile sichtbar", () => {
+  const css = ".fade { opacity: 0 } .one { animation: zeige 1s forwards } .aus { animation: none }";
+  assert.equal(visibleTemplate(`<i class="fade one">x</i><i class="fade">y</i><i class="fade aus">z</i>`, css, 0), "<i>x</i>");
+});
+
+test("Ein Feld bleibt unverändert, solange das CSS darin nichts versteckt", () => {
+  const visible = visibleField(`<div class="satz">{{Frage}}</div>`, ".satz .zu { display: none } .ar { direction: rtl }", 0);
+  assert.equal(visible("Frage", '<span class="ar">x</span> Wort'), '<span class="ar">x</span> Wort');
+  assert.equal(visible("Frage", 'Wort <b class="zu">Lösung</b>'), "Wort ");
+  assert.equal(visible("Anderes", 'Wort <b class="zu">Lösung</b>'), 'Wort <b class="zu">Lösung</b>');
 });

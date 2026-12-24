@@ -92,23 +92,28 @@ function styleRule(selector: string, { property, value, active, important }: Omi
   return { property, value, parts, active, specificity };
 }
 
-/** What of a style says more than design: `active` is hidden, and right-to-left for the direction. */
-interface Declaration { property: "display" | "visibility" | "opacity" | "direction"; value: string; active: boolean; important: boolean }
+/** What of a style says more than design: `active` is hidden, right-to-left for the direction, and set for the animation. */
+interface Declaration { property: "display" | "visibility" | "opacity" | "direction" | "animation"; value: string; active: boolean; important: boolean }
+const hidesElement = ({ property, active }: Pick<StyleRule, "property" | "active">) => active && /^(?:display|visibility|opacity)$/.test(property);
 
 function styleDeclarations(style: string): Declaration[] {
-  // An animation fades a transparent element in.
-  const fades = /(?:^|;)\s*animation/i.test(style);
-  return [...style.matchAll(/(?:^|;)\s*(display|visibility|opacity|direction)\s*:\s*([\w.-]+)([^;]*)/gi)].map(([, property, value, rest]) => ({
-    property: property.toLowerCase() as Declaration["property"], value: value.toLowerCase(), active: !(fades && /^opacity$/i.test(property)) && /^(?:none|hidden|collapse|rtl|0?\.?0+)$/i.test(value), important: /!\s*important/i.test(rest),
-  }));
+  return [...style.matchAll(/(?:^|;)\s*(display|visibility|opacity|direction|animation)(?:-name)?\s*:\s*([\w.-]+)([^;]*)/gi)].map(([, name, value, rest]) => {
+    const property = name.toLowerCase() as Declaration["property"];
+    return {
+      property, value: value.toLowerCase(), important: /!\s*important/i.test(rest),
+      active: property === "animation" ? !/^none$/i.test(value) : /^(?:none|hidden|collapse|rtl|0?\.?0+)$/i.test(value),
+    };
+  });
 }
 
 /** The words that a rule for `::before` or `::after` adds; without letters its `content` is decoration. */
 function generatedText(body: string, side: string) {
   const content = /(?:^|;)\s*content\s*:\s*(?:"([^"]*)"|'([^']*)'|[^;]*)/i.exec(body);
   if (!content) return null;
-  const words = (content[1] ?? content[2] ?? "").replace(/\\[\da-f]{1,6}\s?|\\/gi, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  if (!/[\p{L}\p{N}]/u.test(words) || styleDeclarations(body).some(({ property, active }) => active && property !== "direction")) return "";
+  const words = (content[1] ?? content[2] ?? "").replace(/\\([\da-f]{1,6})\s?/gi, (_match, code: string) => Number.parseInt(code, 16) <= 0x10ffff ? String.fromCodePoint(Number.parseInt(code, 16)) : "")
+    // Icon fonts draw the private characters.
+    .replace(/[\\\uE000-\uF8FF]/g, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  if (!/[\p{L}\p{N}]/u.test(words) || styleDeclarations(body).some(hidesElement)) return "";
   const ownLine = /(?:^|;)\s*(?:display\s*:\s*(?:block|flex)|position\s*:\s*absolute)/i.test(body);
   return ownLine ? side === "before" ? `${words}<br>` : `<br>${words}` : ` ${words} `;
 }
@@ -147,11 +152,10 @@ const cardPath = (ordinal: number): TemplateElement[] => [
 ];
 
 const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
-const TEMPLATE_PART = /(\{\{[\s\S]*?\}\})|<!--[\s\S]*?(?:-->|$)|<(script|style|button|select|textarea|iframe|object)\b[^>]*>[\s\S]*?(?:<\/\2\s*>|$)|<(\/?)([a-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*|[^>]*)>/gi;
+const TEMPLATE_PART = /(\{\{[\s\S]*?\}\})|<!--[\s\S]*?(?:-->|$)|<(script|style|select|textarea|iframe|object)\b[^>]*>[\s\S]*?(?:<\/\2\s*>|$)|<(\/?)([a-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*|[^>]*)>/gi;
 const DESIGN_ATTRIBUTE = /\s(?:class|id|data-[\w-]+|on\w+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/gi;
 const DRAWING = /^(?:svg|g|path|circle|ellipse|line|polygon|polyline|rect|text|tspan)$/;
 const UNSHOWN_ELEMENT = /^(?:template|noscript|datalist)$/;
-const LABELLED_BUTTON = /<button\b((?:"[^"]*"|'[^']*'|[^>"'])*)>((?:(?!<\/button)[\s\S])*)<\/button\s*>/gi;
 const INLINE_ELEMENT = /^(?:a|b|big|cite|code|em|font|i|kbd|label|q|s|small|span|strong|u)$/;
 const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 
@@ -164,6 +168,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
   let output = "";
   let cursor = 0;
   let depth = 0;
+  let button = { end: -1, labelled: false };
   for (const match of source.matchAll(TEMPLATE_PART)) {
     const [whole, mustache, , closing, name, attributes] = match;
     if (!depth) output += source.slice(cursor, match.index);
@@ -175,7 +180,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
     if (!name) continue;
     const tag = name.toLowerCase();
     // A drawing of the template gets its size and colours from the CSS; without it only its text remains.
-    const markup = field ? whole : DRAWING.test(tag) ? " " : whole.replace(DESIGN_ATTRIBUTE, "");
+    const markup = field ? whole : DRAWING.test(tag) ? " " : whole.replace(DESIGN_ATTRIBUTE, "").replace(/^(<\/?)button\b/i, "$1div");
     if (closing) {
       const start = open.map((element) => element.tag).lastIndexOf(tag);
       const inside = depth > 0;
@@ -191,9 +196,15 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
     const styles: Partial<Record<StyleRule["property"], Pick<StyleRule, "value" | "active">>> = {};
     for (const rule of rules) if (!styles[rule.property] && ruleMatches(rule.parts, path)) styles[rule.property] = rule;
     for (const declaration of inline) styles[declaration.property] = declaration;
+    // A button that only drives the card goes; one labelled with a field, such as an answer to choose, shows it.
+    if (tag === "button" && button.end < cursor) {
+      const [label, closed] = source.slice(cursor).split(/<\/(button)\b/i, 2);
+      button = { end: cursor + label.length, labelled: Boolean(closed) && /\{\{\s*(?![#^/]|hint:)/.test(label.replace(/<[^>]*>/g, "")) };
+    }
+    const control = tag === "button" && !button.labelled;
     const shows = !field && !DRAWING.test(tag);
     const href = attribute("href").trim();
-    const hides = UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || styles.opacity?.active
+    const hides = control || UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || (styles.opacity?.active && !styles.animation?.active)
       || (!field && tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
     // Without the CSS that sets inline elements apart, their texts would run together.
     const display = (!field && styles.display?.value) || "";
@@ -201,7 +212,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
     const ownLine = !inRow && /^(?:block|flex|grid|table|list-item)$/.test(display);
     const apart = INLINE_ELEMENT.test(tag) && (inRow || ownLine) ? " " : "";
     if (!depth && !hides) {
-      const rtl = element.attributes.has("dir") ? undefined : styles.direction?.active;
+      const rtl = field || element.attributes.has("dir") ? undefined : styles.direction?.active;
       const added = (rtl === undefined ? "" : ` dir="${rtl ? "rtl" : "ltr"}"`) + (apart && ownLine ? ' class="core-line"' : "");
       output += apart + (added ? markup.replace(/^<[\w:-]+/, (start) => start + added) : markup);
       if (shows && !VOID_ELEMENT.test(tag)) output += styles.before?.value ?? "";
@@ -220,18 +231,15 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
  * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.
  */
 export function visibleTemplate(source: string, css: string, ordinal: number): string {
-  // A button that only drives the card goes; one labelled with a field, such as an answer to choose, shows it.
-  const labelled = source.replace(LABELLED_BUTTON, (button, attributes: string, label: string) =>
-    /\{\{\s*(?![#^/]|hint:)/.test(label.replace(/<[^>]*>/g, "")) ? `<div${attributes}>${label}</div>` : button);
   // A link around a dropped button is empty.
-  const output = visibleParts(labelled, templateRules(source, css), cardPath(ordinal)).output.replace(/<a\b[^>]*>\s*<\/a>/gi, "");
+  const output = visibleParts(source, templateRules(source, css), cardPath(ordinal)).output.replace(/<a\b[^>]*>\s*<\/a>/gi, "");
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
 }
 
 /** A field's HTML without the parts that the CSS hides where the template first shows the field. */
 export function visibleField(source: string, css: string, ordinal: number): (name: string, html: string) => string {
-  const rules = templateRules(source, css).filter(({ property }) => property !== "before" && property !== "after");
-  if (!rules.some(({ property, active }) => active && property !== "direction")) return (_name, html) => html;
+  const rules = templateRules(source, css).filter(({ property }) => !/^(?:before|after|direction)$/.test(property));
+  if (!rules.some(hidesElement)) return (_name, html) => html;
   // Both sides of a card and every visit show the same field.
   const places = new Map<string, { around: TemplateElement[]; html: string; shown: string }>();
   return (name, html) => {

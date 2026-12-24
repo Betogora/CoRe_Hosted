@@ -158,7 +158,7 @@ function cleanHtml(field: NoteField): string {
   return entry.clean;
 }
 
-const LATEX_MATH = /(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|\\\[([\s\S]+?)\\\]|(?<!\\)\$([\s\S]+?)(?<!\\)\$|\\\(([\s\S]+?)\\\)/g;
+const LATEX_MATH = /(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|(?<!\\)\\\[([\s\S]+?)\\\]|(?<!\\)\$([\s\S]+?)(?<!\\)\$|\\\(([\s\S]+?)\\\)|(\\begin\{((?:align|equation|gather)\*?)\}[\s\S]+?\\end\{\6\})/g;
 const LATEX_STYLES: Record<string, string> = { textbf: "b", textit: "i", emph: "i", textsl: "i", underline: "u", textrm: "span", text: "span", mbox: "span" };
 
 /**
@@ -167,12 +167,12 @@ const LATEX_STYLES: Record<string, string> = { textbf: "b", textit: "i", emph: "
  */
 function latexText(source: string, formula: (tex: string, display: boolean) => string): string | null {
   const body = source.split(/<\/?(?:br|div|p)\b[^>]*>|\n/i).map((line) => notePlainText(line).replace(/(?<!\\)%.*/, "")).join(" ").trim();
-  const words = body.replace(/\\[a-z]+/gi, " ");
+  const words = body.replace(/\\(?:text|mbox)\s*\{[^{}]*\}|\\[a-z]+/gi, " ");
   if (!/(?<!\\)\$|\\[([]/.test(body) && (/[\^_=]|\\begin\{(?!itemize|enumerate)/.test(body) || !/[a-zäöüß]{2,} [a-zäöüß]{2,}/i.test(words))) return null;
   const text = (value: string) => {
     let html = escapeHtml(value);
-    for (let nested = ""; nested !== html;) {
-      nested = html;
+    // One pass per level of nesting.
+    for (let level = 0; level < 8; level += 1) {
       html = html.replace(/\\([a-z]+)\s*\{([^{}]*)\}/gi, (match, command: string, content: string) => {
         const tag = LATEX_STYLES[command];
         return tag ? `<${tag}>${content}</${tag}>` : match;
@@ -184,7 +184,7 @@ function latexText(source: string, formula: (tex: string, display: boolean) => s
   let output = "";
   let cursor = 0;
   for (const match of body.matchAll(LATEX_MATH)) {
-    output += text(body.slice(cursor, match.index)) + formula((match[1] ?? match[2] ?? match[3] ?? match[4]).trim(), (match[1] ?? match[2]) !== undefined);
+    output += text(body.slice(cursor, match.index)) + formula((match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5]).trim(), (match[1] ?? match[2] ?? match[5]) !== undefined);
     cursor = match.index + match[0].length;
   }
   return output + text(body.slice(cursor));
@@ -340,8 +340,8 @@ interface CoreContext extends LayoutContext {
   cloze: "keep" | "skip" | null; accent: string;
   /** Shown fields with their filters, but not deletions, which an answer shows anew. */
   uses: Set<string>;
-  /** Fields the question shows without the parts that the template's CSS hides. */
-  partial: Set<string>;
+  /** Fields the question leaves for the answer, whole or the parts that the template's CSS hides. */
+  withheld: Set<string>;
   /** The `uses` of the question above an answer. */
   asked: Set<string> | null;
   template: CoreTemplate;
@@ -511,7 +511,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
     if (!field) return escapeHtml(value(fieldId, name));
     const html = core.template.clean ? cleanHtml(field) : field.html;
     const shown = core.side === "question" ? core.template.frontField(name, html) : html;
-    if (shown !== html) core.partial.add(fieldId);
+    if (shown !== html) core.withheld.add(fieldId);
     return shown;
   };
   const walk = (items: SafeTemplateAstNode[]) => {
@@ -543,7 +543,10 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
           continue;
         }
         const supplement = ["extra", "source", "note"].includes(core?.fields.get(node.fieldId)?.role ?? "");
-        if (supplement && core!.side === "question") continue;
+        if (supplement && core!.side === "question") {
+          core!.withheld.add(node.fieldId);
+          continue;
+        }
         if (leading && repeating && core!.asked!.has(fieldUse(node))) {
           line.nodes.push(node);
           repeated.add(fieldUse(node));
@@ -561,7 +564,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const shown = shownValue(node.fieldId, node.sourceName);
         if (!node.filters.includes("type") && !emptyField(shown)) {
           context.shown.add(node.fieldId);
-          if (!node.filters.includes("cloze") && !core?.partial.has(node.fieldId)) core?.uses.add(fieldUse(node));
+          if (!node.filters.includes("cloze") && !core?.withheld.has(node.fieldId)) core?.uses.add(fieldUse(node));
         }
         // Anki applies the filter next to the field name first.
         const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shown);
@@ -614,7 +617,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const { front, back, concealed, inTags } = prepared;
   const { interaction } = note.content;
   const cloze = interaction.kind === "cloze";
-  const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), partial: new Set(), asked: null, template: prepared };
+  const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), withheld: new Set(), asked: null, template: prepared };
   let question = expandSide(front, context);
   // A script was meant to fill the front: the fields that ask follow its own text.
   const scripted = cloze ? !context.deletion : !context.shown.size;
@@ -637,10 +640,10 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   if (cloze) answerContext.special = { ...context.special, FrontSide: surroundings() };
   let answer = expandSide(back, answerContext);
   if (cloze && !answerContext.deletion) answer = question + answer;
-  const partial = [...context.partial].filter((id) => !answerContext.shown.has(id));
+  const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
   return {
     ...shared, answer,
-    extras: [...fields([...new Set([...concealed.front, ...concealed.back, ...partial])]).filter((field) => !hints.includes(field)), ...fields(inTags).filter((field) => scripted || field.role === "source")],
+    extras: [...fields([...new Set([...concealed.front, ...concealed.back, ...withheld])]).filter((field) => !hints.includes(field)), ...fields(inTags).filter((field) => scripted || field.role === "source")],
   };
 }
 

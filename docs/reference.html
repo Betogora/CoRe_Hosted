@@ -10272,7 +10272,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </ul>
 <h3 id="architecture--note-übersetzung" class="core-heading-3" tabindex="-1">Note-Übersetzung <a class="docs-anchor" href="#architecture--note-übersetzung" aria-label="Link zu Note-Übersetzung">#</a></h3>
 <ul>
-<li>Die Übersetzer-Registry erkennt in fester Reihenfolge: native Bildverdeckung, „Multiple Choice for Anki“, Quizvorlagen mit einem Feld je Option und Buchstaben oder Ziffern als Lösung, deren Script die Optionen aufbaut, Image Occlusion Enhanced, AnKing-/Ankizin-Familie, Anki-Standardtypen, generischer Übersetzer. Jeder Inhalt trägt <code>translator: { id, version }</code>.</li>
+<li>Die Übersetzer-Registry erkennt in fester Reihenfolge: native Bildverdeckung, „Multiple Choice for Anki“, Quizvorlagen mit einem Feld je Option und Buchstaben oder Ziffern als Lösung, deren Script die Optionen aufbaut (Notizen ohne solche Lösung gehen an den generischen Übersetzer), Image Occlusion Enhanced, AnKing-/Ankizin-Familie, Anki-Standardtypen, generischer Übersetzer. Jeder Inhalt trägt <code>translator: { id, version }</code>.</li>
 <li>Standardtypen zählen nur mit unveränderten Standardvorlagen, weil Anki <code>originalStockKind</code> auch an geklonte Notiztypen vergibt.</li>
 <li>Der generische Übersetzer leitet Feldrollen aus der Position im Template ab, das <code>compileSafeTemplate</code> ohne Scripts auswertet. Ein Inhalt, der zu keinem Übersetzer passt, wird Feldliste (<code>field-list</code>), statt verloren zu gehen.</li>
 <li>Der Lernstand folgt einem FSRS-7-Replay der vollständigen Historie, sonst Ankis FSRS-Gedächtnis, klassischem Intervall oder bleibt neu.</li>

@@ -557,6 +557,10 @@ test("Ein [latex]-Block mit Fließtext wird Text mit Formeln, einer aus einer Fo
   assert.doesNotMatch(prose, /Satz 1|core-math-error/);
   assert.match(await show("[latex]Wann heißt ein \\emph{Integral} konvergent?[/latex]"), />Wann heißt ein <i>Integral<\/i> konvergent\?</);
   assert.match(await show("[latex]\\begin{align*}a &amp;= b\\end{align*}[/latex]"), /^<div class="core-note-field"><span class="katex-display">/);
+  assert.match(await show("[latex]\\frac{a}{b} \\cdot c \\text{ mit Kraft und Weg}[/latex]"), /^<div class="core-note-field"><span class="katex-display">/);
+  const mixed = await show("[latex]Aus der Zeile eins\\\\[1em] folgt \\begin{align*}a &amp;= b\\end{align*} sowie \\[x=1\\][/latex]");
+  assert.equal(mixed.match(/class="katex-display"/g)?.length, 2);
+  assert.doesNotMatch(mixed, /core-math-error/);
   assert.doesNotMatch(await show("[latex]Text mit \\textbf{&lt;img src=x onerror=x()&gt;} und $y$[/latex]"), /<img/);
 });
 
@@ -616,4 +620,11 @@ test("Antworten auf Knöpfen stehen in der Frage, und Begründungen folgen hinte
   const answer = await card("answer");
   assert.equal(answer.accessibleText, "A Wasser flüssig B Sand trocken");
   assert.match(bodyOf(answer), /<i class="core-line">flüssig<\/i>/);
+});
+
+test("Ein Zusatz, den die Vorlage nur vorn zeigt, folgt nach der Antwort", async () => {
+  const source = layoutSource(["Frage", "Extra", "Antwort"], "{{Frage}}<p>{{Extra}}</p>", "{{FrontSide}}<hr id=answer>{{Antwort}}", { css: PLAIN_CSS });
+  const text = async (side: "question" | "answer") => (await renderLayout(source, ["Wo?", "Beispiel", "Hier"], side, { fields: [["Frage", "prompt"], ["Extra", "extra"], ["Antwort", "answer"]], interaction: asks(["f0"], ["f2"]) })).accessibleText;
+  assert.equal(await text("question"), "Wo?");
+  assert.equal(await text("answer"), "Hier Extra Beispiel");
 });

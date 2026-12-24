@@ -89,9 +89,28 @@ test("Quizvorlagen mit einem Feld je Option und Buchstaben als Lösung werden Au
   assert.deepEqual(single.fields.map((field) => [field.name, field.role]), [["Question", "prompt"], ["Explanation", "extra"]]);
   const multiple = (await quiz("A, C")).interaction;
   assert.deepEqual(multiple.kind === "choice" && [multiple.mode, multiple.options.every((option) => option.correct)], ["multiple", true]);
-  assert.equal((await quiz("siehe Buch")).interaction.kind, "reveal", "eine andere Lösung bleibt als Feldliste erhalten");
+  assert.equal((await quiz("siehe Buch")).interaction.kind, "reveal", "eine Lösung aus Worten folgt der Vorlage");
+  assert.equal((await quiz("ca")).interaction.kind, "reveal", "Buchstaben ohne Trenner zählen nur in ihrer Reihenfolge");
   assert.equal((await quiz("B")).interaction.kind, "reveal", "eine leere Option ist keine Lösung");
   assert.equal((await translate(["Welche?", "Eins", "Zwei", "", "A", ""], "")).notes[0].content.interaction.kind, "reveal", "ohne Script zeigt die Vorlage selbst, was sie fragt");
+});
+
+test("Quizvorlagen behalten Fallbericht, alle Karten und die Frage, wenn keine Auswahlfrage entsteht", async () => {
+  const names = ["ID", "Passage", "Question", "Option A", "Option B", "Answer"];
+  const front = "{{Passage}}<p>{{Question}}</p>{{Option A}}{{Option B}}<script>baue()</script>";
+  const back = "{{FrontSide}}<hr id=answer>{{Answer}}";
+  const translate = (answer: string, templates: Array<[string, string]>) => translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", names, templates) }, notes: [note("100", "2", ["17", "Ein Fall", "Welche?", "Rom", "Paris", answer])],
+    cards: templates.map((_, ord) => card(String(200 + ord), "100", ord)),
+  }), { importedAt: IMPORTED_AT });
+
+  const quiz = (await translate("B", [[front, back]])).notes[0];
+  assert.equal(quiz.content.interaction.kind, "choice");
+  assert.deepEqual(quiz.content.fields.filter((field) => field.role === "prompt").map((field) => field.name), ["Passage", "Question"]);
+  const words = (await translate("Paris.", [[front, back]])).notes[0];
+  assert.equal(words.translator?.id, "generic");
+  assert.deepEqual(words.content.fields.filter((field) => field.role === "prompt").map((field) => field.name), ["Passage", "Question", "Option A", "Option B"]);
+  assert.deepEqual((await translate("B", [[front, back], ["{{Passage}}<script>x()</script>", back]])).cards.map((item) => item.promptKey), ["anki-0", "anki-1"]);
 });
 
 test("Geänderte Basic-Vorlagen und Zusatzfelder werden generisch übersetzt; nur unveränderte Vorlagen gelten als Basic", async () => {
