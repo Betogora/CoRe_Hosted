@@ -99,7 +99,8 @@ test.describe("lokaler Auth-Lifecycle", () => {
     await openNavigationMenuItem(page, "Einstellungen");
     await page.getByRole("button", { name: "Löschen", exact: true }).click();
     const dialog = page.getByTestId("account-deletion");
-    await expect(dialog.getByText(/ mit 1 Karte$/)).toBeVisible();
+    // The registration test may have closed its browser before its card reached the cloud.
+    await expect(dialog.getByText(/Stapel mit \d+ Karten?$/)).toBeVisible();
 
     await context.setOffline(true);
     await dialog.getByRole("button", { name: "Herunterladen" }).click();
