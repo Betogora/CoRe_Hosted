@@ -1,6 +1,6 @@
 import React from "react";
 import type { User } from "@supabase/supabase-js";
-import { createSyncConflictStatus, createSyncErrorStatus, createSyncPendingStatus, createSyncSavedStatus, createSyncSavingStatus } from "#data/accountSession.ts";
+import { createSyncConflictStatus, createSyncErrorStatus, createSyncSavingStatus } from "#data/accountSession.ts";
 import type { AuthPhase } from "#data/accountSession.ts";
 import { markCloudBootstrapReady, markCloudSyncReady, markWorkspaceLocalReady } from "#data/appPerformance.ts";
 import { bootAuthenticatedWorkspace, startAuthenticatedWorkspaceSessionLifecycle, type AuthenticatedWorkspaceBootResult } from "#data/authenticatedWorkspaceBoot.ts";
@@ -99,14 +99,9 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
       if (bootRunRef.current !== runId) return;
       syncEngineRef.current = cloud.syncEngine;
       setSyncEngine(cloud.syncEngine);
-      const status = cloud.conflictCount > 0
-        ? createSyncConflictStatus(cloud.conflictCount)
-        : cloud.pendingCount > 0
-          ? createSyncPendingStatus(cloud.pendingCount)
-          : createSyncSavedStatus("Cloud aktuell.");
       // An unchanged sync keeps the state the bootstrap published; a new one would recompute every view.
-      if (cloud.changed) eventsRef.current.cloudState(started.repository.getShellState(), status);
-      else eventsRef.current.syncStatus(status);
+      if (cloud.changed) eventsRef.current.cloudState(started.repository.getShellState(), cloud.syncStatus);
+      else eventsRef.current.syncStatus(cloud.syncStatus);
       markCloudSyncReady();
     }).catch((error) => {
       if (bootRunRef.current !== runId) return;

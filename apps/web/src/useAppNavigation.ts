@@ -8,6 +8,7 @@ import {
   createViewRoute,
   normalizeAppRoute,
   parseAppRouteFromUrl,
+  reviewReturnContextToViewRoute,
 } from "./appNavigation.ts";
 import { browserScrollPage, restoreScroll, type ScrollOffsets } from "./historyScroll.ts";
 import { modalHistory, withoutModalDepth } from "./modalHistory.ts";
@@ -177,15 +178,7 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation,
 
   const getStudyReturnRoute = React.useCallback((): ViewRoute => {
     const currentRoute = currentRouteRef.current;
-    if (currentRoute.mode === "view") return currentRoute;
-    if (currentRoute.returnContext.view === "today") return createViewRoute("uebersicht");
-    if (currentRoute.returnContext.view === "decks") {
-      return createViewRoute("kartenstapel", {
-        focusedDeckId: currentRoute.returnContext.deckId,
-        selectedCardId: currentRoute.returnContext.cardId,
-      });
-    }
-    return createViewRoute("lernen", { focusedDeckId: currentRoute.returnContext.deckId });
+    return currentRoute.mode === "view" ? currentRoute : reviewReturnContextToViewRoute(currentRoute.returnContext);
   }, []);
 
   const getCurrentRoute = React.useCallback((): AppRoute => currentRouteRef.current, []);
