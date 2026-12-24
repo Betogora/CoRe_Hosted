@@ -421,7 +421,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   model.fields.forEach((name, ordinal) => assign(ordinal, concealed.has(name) || speech.has(ordinal) ? "extra" : "note"));
   const original = hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template));
   const transform = (ordinal: number, source: string) => {
-    const html = original ? source : sanitizeNoteHtml(source);
+    const html = original || !/\sstyle\s*=/i.test(source) ? source : sanitizeNoteHtml(source);
     const ruby = rubyModes.get(ordinal);
     return ruby ? rubyText(html, ruby) : html;
   };
