@@ -751,7 +751,8 @@ interface LayoutRequest extends TemplateCard { side: LayoutSide; surface: "revie
 function expandSides(input: TemplateCard, side: LayoutSide, page = false): { question: string; answer: string } {
   const { source, template } = input;
   const ast = layoutAst(source, template);
-  const context: LayoutContext = { ...questionContext(input), page };
+  const context = questionContext(input);
+  context.page = page;
   const question = expandSide(ast.front, context);
   if (side === "question") return { question, answer: "" };
   // In Anki the comparison takes the place of the input, also in the repeated front.
