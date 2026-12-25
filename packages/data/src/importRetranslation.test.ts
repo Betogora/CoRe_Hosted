@@ -148,6 +148,26 @@ test("generische anki-N-Schlüssel erhalten den Abfrageschlüssel des besseren �
   assert.deepEqual(plan.change.previous?.cards, [card]);
 });
 
+test("wird aus einem Lückentext eine Auswahlfrage, behält die Karte Kennung, Aussetzung und Lernstand", async () => {
+  const fields = ["Question", "Options", "Answer"];
+  const values = ["Hauptstadt?{{c1::}}", "Rom||Paris", "B"];
+  const quiz = model(fields, [["{{cloze:Question}}<script>baue('{{Options}}', '{{Answer}}')</script>", "{{cloze:Question}}"]], { kind: 1 });
+  const before = await importNote(model(fields, [["{{cloze:Question}}{{Options}}", "{{cloze:Question}}{{Answer}}"]], { kind: 1 }), values, [0]);
+  assert.equal(before.cards[0].promptKey, "cloze:1");
+  const card = { ...studied(before.cards[0]), suspended: true, flag: 2 };
+  const plan = planRetranslation(before.note, [card], (await importNote(quiz, values, [0])).source, before.noteSource, UPDATED_AT);
+
+  assert.equal(plan.status, "updated");
+  if (plan.status !== "updated") return;
+  assert.deepEqual(plan.change.next.cards, [{ ...card, promptKey: "choice", revision: card.revision + 1, updatedAt: UPDATED_AT }]);
+});
+
+test("früher importierte nicht geschlossene Lücken werden mit der Neuübersetzung Lückentext", async () => {
+  const imported = await importNote(CLOZE, ["Die {{c1::Sonne}} scheint.", ""], [0]);
+  const plan = planRetranslation(imported.note, imported.cards, imported.source, withFields(imported.noteSource, ["Die {{c1::Sonne} scheint hell.", ""]), UPDATED_AT);
+  assert.equal(plan.status === "updated" && plan.change.next.note.content.fields[0].html, "Die {{c1::Sonne}} scheint hell.");
+});
+
 test("Felder, die der Übersetzer nicht ausdrücken kann, lassen den Inhalt unverändert", async () => {
   const imported = await importNote(CLOZE, ["{{c1::Paris}} liegt an der Seine.", ""], [0]);
 

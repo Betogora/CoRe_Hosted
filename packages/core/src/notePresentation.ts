@@ -1,6 +1,6 @@
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
-import { compileSafeTemplate, rubyText, visibleField, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
+import { compileSafeTemplate, rubyText, scriptFieldUses, visibleField, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
@@ -433,7 +433,6 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const visible = new Set([...fieldIds(front), ...fieldIds(back)]);
     const [markupFront, markupBack] = [template.front, template.back].map((html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, ""));
     const invisible = (html: string) => [...new Set(fieldIds(templateNodes(source, html)))].filter((id) => !visible.has(id));
-    const scripts = `${template.front}${template.back}`.match(/<script\b[\s\S]*?<\/script>/gi)?.join("").match(/\{\{[^{}#^/]+\}\}/g) ?? [];
     const concealed = { front: invisible(markupFront.replace(/<[^>]*>/g, "")), back: invisible(markupBack.replace(/<[^>]*>/g, "")) };
     prepared = {
       front, back, clean,
@@ -455,7 +454,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
         }]];
       })),
       concealed,
-      inScripts: invisible(scripts.join("")),
+      inScripts: invisible(scriptFieldUses(`${template.front}${template.back}`).join("")),
       inTags: invisible(markupFront + markupBack).filter((id) => !concealed.front.includes(id) && !concealed.back.includes(id)),
       field: { question: visibleField(template.front, source.css, template.ordinal, "front"), answer: visibleField(template.back, source.css, template.ordinal, "back") },
     };
@@ -675,7 +674,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
   const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source")];
   // An answer that would hold nothing beyond the question was up to a script; its fields follow instead.
-  const solved = extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
+  const solved = cloze || extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
   return { ...shared, answer, extras: solved ? extras : fields(unasked(prepared.inScripts)) };
 }
 

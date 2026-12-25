@@ -83,12 +83,15 @@ export function closeClozes(value: string): string {
     if (token[0] === "}}") open.pop();
     else open.push({ index: token.index, length: token[0].length });
   }
-  for (const { index, length } of open.reverse()) {
+  let closed = "";
+  let cursor = 0;
+  const limit = /\}|<|\{\{c\d|$/gi;
+  for (const { index, length } of open) {
     const start = index + length;
-    const end = start + value.slice(start).search(/\}|<|\{\{c\d|$/i);
-    value = end === start
-      ? value.slice(0, index) + value.slice(start)
-      : `${value.slice(0, end)}}}${value.slice(value[end] === "}" ? end + 1 : end)}`;
+    limit.lastIndex = start;
+    const end = limit.exec(value)!.index;
+    closed += end === start ? value.slice(cursor, index) : `${value.slice(cursor, end)}}}`;
+    cursor = end > start && value[end] === "}" ? end + 1 : end;
   }
-  return value;
+  return closed + value.slice(cursor);
 }

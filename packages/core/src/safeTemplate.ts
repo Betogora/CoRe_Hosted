@@ -238,6 +238,11 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
   return { output, open };
 }
 
+/** The uses of fields in a source, also in attributes; not the conditions, whose sigil stands first. */
+export const fieldUses = (source: string): string[] => source.match(/\{\{[^{}#^/][^{}]*\}\}/g) ?? [];
+
+export const scriptFieldUses = (source: string): string[] => (source.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).flatMap(fieldUses);
+
 /**
  * What a card shows of a template side without its scripts: no hidden elements and no controls, which only a script
  * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.

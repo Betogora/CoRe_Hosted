@@ -105,12 +105,12 @@ test("Quizvorlagen mit einem Feld je Option und Buchstaben als Lösung werden Au
 test("Eine Quizvorlage als Lückentext wird Auswahlfrage, solange ihre Lücke leer ist", async () => {
   const front = "<p>{{cloze:Question}}</p><script>baue('{{Options}}', '{{Answer}}')</script>";
   const graph = await translateAnkiPackage(ankiPackage({
-    models: { 2: model("2", ["Question", "Options", "Answer", "Notes"], [[front, `${front}<script>zeige('{{Notes}}')</script>`]], { kind: 1 }) },
-    notes: [note("100", "2", ["Hauptstadt?{{c1:: }}", "Rom||Paris", "B", "Seine"]), note("101", "2", ["An der Seine liegt {{c1::Paris}}.", "Rom||Paris", "B", "Seine"])],
+    models: { 2: model("2", ["Question", "Options", "Answer", "Notes", "Shuffle"], [[front, `${front}<script>zeige('{{Notes}}', '{{Shuffle}}')</script>`]], { kind: 1 }) },
+    notes: [note("100", "2", ["Hauptstadt?{{c1:: }}", "Rom||Paris", "B", "Seine", "true"]), note("101", "2", ["An der Seine liegt {{c1::Paris}}.", "Rom||Paris", "B", "Seine", ""])],
     cards: [card("200", "100"), card("201", "101")],
   }), { importedAt: IMPORTED_AT });
   assert.deepEqual(graph.notes[0].content.interaction, { kind: "choice", mode: "single", options: [{ id: "o1", html: "Rom", correct: false }, { id: "o2", html: "Paris", correct: true }] });
-  assert.deepEqual(graph.notes[0].content.fields.map((field) => [field.html, field.role]), [["Hauptstadt?", "prompt"], ["Seine", "extra"]]);
+  assert.deepEqual(graph.notes[0].content.fields.map((field) => [field.html, field.role]), [["Hauptstadt?", "prompt"], ["Seine", "extra"], ["true", "note"]], "ein Schalter ist kein Inhalt");
   assert.equal(graph.notes[1].content.interaction.kind, "cloze", "eine gefüllte Lücke fragt selbst");
   assert.deepEqual(graph.cards.map((item) => item.ankiCardId), ["200", "201"]);
 });
@@ -141,6 +141,7 @@ test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async
   assert.equal(await chosen("Rom||Paris", "D"), false);
   assert.deepEqual(await chosen("P(A|B)||P(B)", "A"), ["P(A|B)+", "P(B)"], "ein doppelter Strich lässt den einfachen in der Option");
   assert.deepEqual(await chosen("\\\\(x\\\\)||\\\\(y\\\\)", "2", "const optionen = '{{Options}}'.split('||').map((text, i) => ({ key: Number.parseInt(i) + 1, text }))"), ["\\(x\\)", "\\(y\\)+"], "im Script-Text verdoppelte Rückstriche");
+  assert.deepEqual(await chosen("\\\\(x\\\\)||y", "A", "baue()\"></script><i data-x=\"{{Options}}\"></i><script>"), ["\\\\(x\\\\)+", "y"], "in einem Attribut steht das Feld unverändert");
   assert.deepEqual((await translate("Rom|Paris", "A")).fields.map((field) => field.name), ["Kind", "Question"], "die Felder stehen wie auf der Vorderseite");
 });
 
@@ -152,8 +153,9 @@ test("Quizvorlagen ohne Lösungsfeld: richtig ist die markierte oder die erste O
 
   const flags = ["questionText", "answer1", "answer2", "is-correct-answer-1", "is-correct-answer-2"];
   assert.deepEqual(await translate(flags, "{{questionText}}<i hidden>{{answer1}}{{answer2}}</i><script>baue()</script>", [
-    ["Welche?", "Rom", "Paris", "false", "true"], ["Welche?", "Rom", "Paris", "false", ""],
-  ]), [["Rom", "Paris+"], "reveal"]);
+    ["Welche?", "Rom", "Paris", "false", "true"], ["Welche?", "Rom", "Paris", "n", "Y"], ["Welche?", "Rom", "Paris", "false", ""], ["Welche?", "Rom", "Paris", "wrong", "true"],
+  ]), [["Rom", "Paris+"], ["Rom", "Paris+"], "reveal", "reveal"]);
+  assert.deepEqual(await translate(["Front", "Answer", "Answer 2", "Answer 3"], "{{Front}}<button>Prüfen</button>", [["Ampere?", "a", "Ampere", "amp"]]), ["reveal"], "weitere Schreibweisen einer Antwort sind keine Optionen");
 
   const quizzes = await translate(["Front", "Choices"], '{{Front}}<textarea id="multiple-choice-choices" hidden>{{Choices}}</textarea><script>baue()</script>',
     Array.from({ length: 8 }, (_, index) => [`Frage ${index}`, `Richtig ${index}<br>Falsch A<br>Falsch B`]));
@@ -551,9 +553,18 @@ test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz d
   assert.deepEqual(asked, [["f0"], ["f0"], null, ["f0"], ["f1"], ["f0"], ["f1"]]);
 });
 
+test("Sind alle offenen Felder der Vorderseite leer, fragen die eingeklappten", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Wort", "Satz", "Antwort"], [["{{Wort}}<details><summary>Satz</summary>{{Satz}}</details>", "{{FrontSide}}<hr id=answer>{{Antwort}}"]]) },
+    notes: [note("100", "8", ["Haus", "Ein Haus", "house"]), note("101", "8", ["", "Ein Baum", "tree"])],
+    cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.notes.map(({ translator, content }) => [translator?.id, content.fields[1].role]), [["generic", "hint"], ["generic", "prompt"]]);
+});
+
 test("Nennt die Vorderseite ihre Felder nur im Script, fragt das, das die Rückseite nicht zeigt", async () => {
   const graph = await translateAnkiPackage(ankiPackage({
-    models: { 8: model("8", ["Kennung", "Zug", "Stellung"], [['<p id="brett"></p><script>zeige("{{Zug}}", "{{Stellung}}")</script>', "{{FrontSide}}<hr id=answer>Zug: {{Zug}}"]]) },
+    models: { 8: model("8", ["Kennung", "Zug", "Stellung"], [['<p id="brett" class="{{Kennung}}"></p><script>zeige("{{Zug}}", "{{Stellung}}")</script>', "{{FrontSide}}<hr id=answer>Zug: {{Zug}}"]]) },
     notes: [note("100", "8", ["214a", "Dame c7", "8/8"])],
     cards: [card("200", "100")],
   }), { importedAt: IMPORTED_AT });

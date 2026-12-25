@@ -27,7 +27,7 @@ import { ankiReviewId, makeId, stableContentHash, stableId } from "./ids.ts";
 import { sanitizeNoteHtml } from "./htmlSafety.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
-import { compileSafeTemplate, rubyText, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
+import { compileSafeTemplate, fieldUses, rubyText, scriptFieldUses, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
 import { sha1DigestHex } from "./sha1.ts";
 
@@ -346,14 +346,26 @@ function analyzeTemplate(source: string, model: AnkiModel) {
   return { refs, hasAnswerMarker: answerSide };
 }
 
-const fieldNames = (source: string) => [...source.matchAll(/\{\{([^{}#^/]+)\}\}/g)].map((match) => match[1].split(":").at(-1)!.trim());
+const fieldNames = (uses: string[]) => new Set(uses.map((use) => use.slice(2, -2).split(":").at(-1)!.trim()));
+
+/** The fields only a script names; one that also fills an attribute, such as a colour, is no text there either. */
+function scriptedFieldNames(model: AnkiModel): Set<string> {
+  const source = templateSource(model);
+  const elsewhere = fieldNames(fieldUses(source.replace(/<script\b[\s\S]*?<\/script>/gi, "")));
+  return new Set([...fieldNames(scriptFieldUses(source))].filter((name) => !elsewhere.has(name)));
+}
+
+/** A field that only sets something for a script, such as `Shuffle: true`, holds no content of the note. */
+const withoutSwitches = (fields: NoteField[], scripted: ReadonlySet<string>) => fields.map((field) =>
+  field.role === "extra" && scripted.has(field.name) && /^(?:true|false|yes|no|on|off|[yn])$/i.test(plainText(field.html)) ? { ...field, role: "note" as const } : field);
 
 const isHint = (ref: TemplateRef) => ref.filters.includes("hint");
 const isTypeIn = (ref: TemplateRef) => ref.filters.includes("type");
 const ttsLanguage = (ref: TemplateRef) => ref.filters.find((filter) => filter.startsWith("tts "))?.split(/\s+/)[1]?.replace("_", "-") ?? null;
 const isDisplayed = (ref: TemplateRef) => !isHint(ref) && !isTypeIn(ref) && ttsLanguage(ref) === null && !ref.href && !ref.behindButton;
 
-function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ordinal: number) => string): NotetypePlan {
+/** `folding` lets folded fields of a front be hints below its open ones; a note that fills none of those asks with the folded ones. */
+function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ordinal: number) => string, folding = true): NotetypePlan {
   const cloze = model.kind === 1;
   const roles: Record<string, FieldRole> = {};
   const assign = (ordinal: number, role: NoteFieldRole) => { roles[model.fields[ordinal]] ??= role; };
@@ -364,7 +376,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   const folds = new Set<number>();
   // What only a script writes onto the card follows the answer, as other concealed fields do. The known types name no
   // content there, only switches such as AnKing's `One by one`.
-  const scriptedFields = new Set(translator !== GENERIC ? [] : (templateSource(model).match(/<script\b[\s\S]*?<\/script>/gi) ?? []).flatMap(fieldNames));
+  const scriptedFields = translator === GENERIC ? scriptedFieldNames(model) : new Set<string>();
   model.fields.forEach((name, ordinal) => {
     if (METADATA_FIELD.test(name.trim())) assign(ordinal, "note");
     else if (SOURCE_FIELD.test(name.trim())) assign(ordinal, "source");
@@ -373,8 +385,9 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
 
   for (const template of model.templates) {
     const front = analyzeTemplate(template.front, model);
-    // A front without any field of its own names them in a script or an attribute.
-    if (!front.refs.length) front.refs = analyzeTemplate((template.front.match(/\{\{[^{}#^/]+\}\}/g) ?? []).join(" "), model).refs;
+    // A front without any field of its own names them in a script or, failing that, in an attribute.
+    if (!front.refs.length) front.refs = analyzeTemplate(scriptFieldUses(template.front).join(" "), model).refs;
+    if (!front.refs.length) front.refs = analyzeTemplate(fieldUses(template.front).join(" "), model).refs;
     const back = analyzeTemplate(template.back, model);
     const frontOrdinals = new Set(front.refs.map((ref) => ref.ordinal));
     for (const ref of [...front.refs, ...back.refs]) {
@@ -395,7 +408,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     const shown = visibleTemplate(template.front, model.css, template.ordinal);
     const visible = ordinals(shown);
     const candidates = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
-    const unfolded = /<details\b/i.test(shown) ? ordinals(shown.replace(/<details\b(?![^>]*\sopen\b)[\s\S]*?<\/details>/gi, "")) : visible;
+    const unfolded = folding && /<details\b/i.test(shown) ? ordinals(shown.replace(/<details\b(?![^>]*\sopen\b)[\s\S]*?<\/details>/gi, "")) : visible;
     // Fields only a script or a control reveals may hold the answer. When a script builds the whole front from them, the
     // cloze text asks, otherwise the first one that the back does not show as the solution.
     const hidden = candidates.filter((ref) => !visible.has(ref.ordinal));
@@ -454,12 +467,17 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     translator,
     fieldRoles: roles,
     promptKey,
-    content: (values) => ({
-      schemaVersion: 1,
-      fields: contentFields(model, roles, values, transform),
-      interaction: cloze ? { kind: "cloze" } : { kind: "reveal", prompts },
-      speech: [...speech].map(([ordinal, language]): NoteSpeech => ({ fieldId: fieldId(ordinal), language })),
-    }),
+    content: (values) => {
+      const asked = new Set(prompts.flatMap((prompt) => prompt.questionFieldIds));
+      if (!cloze && folds.size && !values.some((value, ordinal) => asked.has(fieldId(ordinal)) && hasContent(value))) return null;
+      return {
+        schemaVersion: 1,
+        fields: withoutSwitches(contentFields(model, roles, values, transform), scriptedFields),
+        interaction: cloze ? { kind: "cloze" } : { kind: "reveal", prompts },
+        speech: [...speech].map(([ordinal, language]): NoteSpeech => ({ fieldId: fieldId(ordinal), language })),
+      };
+    },
+    ...(folds.size && { otherwise: genericPlan(model, translator, promptKey, false) }),
   };
 }
 
@@ -512,7 +530,8 @@ function splitOptions(html: string): string[] {
 
 /** An order of its own per note, never the source's, whose first option is always the correct one. */
 function mixed<Option extends { html: string }>(options: Option[]): Option[] {
-  const rank = ({ html }: Option) => stableContentHash([html, options]);
+  const list = stableContentHash(options);
+  const rank = ({ html }: Option) => stableContentHash([html, list]);
   return options.map((option) => ({ option, rank: rank(option) })).sort((left, right) => left.rank < right.rank ? -1 : 1).map(({ option }) => option);
 }
 
@@ -523,17 +542,23 @@ function mixed<Option extends { html: string }>(options: Option[]): Option[] {
 function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   const question = fieldByName(model, /^(?:question|frage|front|stem)(?:[ _]?text)?$/i);
   const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung)$/i);
-  const options = model.fields.flatMap((name, ordinal) => /^(?:option|choice|antwort|answer)[ _]?(?:[a-rt-z]|\d+)(?:[ _]?\([a-z]\))?$/i.test(name.trim()) ? [ordinal] : []);
+  const numberedOptions = model.fields.flatMap((name, ordinal) => {
+    const label = /^(?:option|choice|antwort|answer)[ _]?([a-rt-z]|\d+)(?:[ _]?\([a-z]\))?$/i.exec(name.trim())?.[1].toLowerCase();
+    return label ? [{ ordinal, label }] : [];
+  });
+  // A series without its first option, as in `Answer, Answer 2, Answer 3`, holds spellings of one answer.
+  const options = numberedOptions.some(({ label }) => label === "1" || label === "a") ? numberedOptions.map(({ ordinal }) => ordinal) : [];
   const list = options.length > 1 ? -1 : fieldByName(model, /^(?:options?|choices?|optionen|antworten|选项)$/i);
-  const flags = options.map((ordinal) => fieldByName(model, new RegExp(`^(?:is[ _-]?)?(?:correct|richtig)(?:[ _-]?(?:answer|option|antwort))?[ _-]?${/(?:[a-z]|\d+)$/i.exec(model.fields[ordinal].trim())?.[0]}$`, "i")));
+  const flags = !options.length ? [] : numberedOptions.map(({ label }) => fieldByName(model, new RegExp(`^(?:is[ _-]?)?(?:correct|richtig)(?:[ _-]?(?:answer|option|antwort))?[ _-]?${label}$`, "i")));
   const flagged = answer < 0 && flags.length > 1 && flags.every((ordinal) => ordinal >= 0);
   const firstCorrect = answer < 0 && list >= 0 && /\bid\s*=\s*["']?multiple-choice-choices\b/i.test(model.templates[0]?.front ?? "");
   if (model.templates.length !== 1 || question < 0 || (answer < 0 && !flagged && !firstCorrect) || (options.length < 2 && list < 0) || !needsScript(model.templates[0])) return null;
   const { front } = model.templates[0];
+  const scripts = (front.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).join("");
   // Numbers for the parts of one field may count from 0; a script that subtracts one, or adds one to an index, counts from 1.
   const numbered = list < 0 || /(?:parseInt|Number)\([^;\n]*\)\s*-\s*1\b|\b(?:parseInt|Number)\((?:i|idx|index)\)\s*\+\s*1\b/.test(front);
   // A field written into a script string has its backslashes doubled there.
-  const inString = list >= 0 && [`"{{${model.fields[list]}}}"`, `'{{${model.fields[list]}}}'`].some((quoted) => front.includes(quoted));
+  const inString = list >= 0 && [`"{{${model.fields[list]}}}"`, `'{{${model.fields[list]}}}'`].some((quoted) => scripts.includes(quoted));
   const place = (name: string) => front.includes(`{{${name}}}`) ? front.indexOf(`{{${name}}}`) : front.length;
   const otherwise = genericPlan(model, GENERIC, (ordinal) => model.kind === 1 ? `cloze:${ordinal + 1}` : `anki-${ordinal}`);
   // Besides the solution, what the back shows openly explains it, also when the front holds it folded for its script.
@@ -548,7 +573,11 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   /** The positions of the correct options; empty when the field holds anything else. */
   const solution = (values: string[]): number[] => {
     if (firstCorrect) return [0];
-    if (flagged) return flags.flatMap((ordinal, index) => /^(?:0|false|no|nein|falsch)?$/i.test(plainText(values[ordinal] ?? "").trim()) ? [] : [index]);
+    if (flagged) {
+      const marks = flags.map((ordinal) => plainText(values[ordinal] ?? ""));
+      if (!marks.every((mark) => /^(?:0|1|true|false|yes|no|[ynx]|ja|nein|richtig|falsch)?$/i.test(mark))) return [];
+      return marks.flatMap((mark, index) => /^(?:1|true|yes|[yx]|ja|richtig)$/i.test(mark) ? [index] : []);
+    }
     const keys = plainText(values[answer] ?? "").toLowerCase().split(/[\s,;+&/|).]+/).filter(Boolean);
     const correct = keys.join("");
     // Letters without separators are only a solution in order; "Bad" is a word.
@@ -562,7 +591,7 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
     content: (filledValues) => {
       // An empty deletion only makes the card of a cloze type; a filled one would ask for itself.
       const values = filledValues.map((value, ordinal) => ordinal === question ? value.replace(/\{\{c1::(?:\s|&nbsp;)*\}\}/gi, "") : value);
-      if (model.kind === 1 && nextCloze(values[question] ?? "", 0) >= 0) return null;
+      if (model.kind === 1 && values.some((value) => nextCloze(value, 0) >= 0)) return null;
       const chosen = new Set(solution(values));
       const parts = (list < 0 ? options.map((ordinal) => values[ordinal] ?? "") : splitOptions(inString ? (values[list] ?? "").replace(/\\\\/g, "\\") : values[list] ?? ""))
         .flatMap((html, index) => hasContent(html) ? [{ html, correct: chosen.has(index) }] : []);
@@ -570,7 +599,7 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
       if (filled.length < 2 || !chosen.size || filled.filter((option) => option.correct).length !== chosen.size) return null;
       return {
         schemaVersion: 1,
-        fields: contentFields(model, roles, values).sort((left, right) => place(left.name) - place(right.name)),
+        fields: withoutSwitches(contentFields(model, roles, values), scriptedFieldNames(model)).sort((left, right) => place(left.name) - place(right.name)),
         interaction: {
           kind: "choice",
           mode: chosen.size === 1 ? "single" : "multiple",
@@ -834,7 +863,7 @@ export function retranslateNoteContent(source: NoteTypeSource, fields: string[],
     templates: source.templates,
     config: source.config,
   });
-  const translated = translateValues(plan, fields);
+  const translated = translateValues(plan, source.kind === 1 ? fields.map(closeClozes) : fields);
   return translated && { content: { ...translated.content, tags }, translator: translated.plan.translator, promptKey: translated.plan.promptKey };
 }
 
