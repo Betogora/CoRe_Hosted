@@ -858,9 +858,12 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   // The note type's own CSS stands before what the template and its scripts add.
   const added = page.styles.filter((text) => text !== source.css).map((text) => sanitizeScriptedCss(text, file)).join("\n");
   const { html, css } = sanitizeScriptedHtml(page.html, `${layoutCss(source).css}\n${added}`, { links: linkAddresses(question + answer), file });
+  // Like the author's links, a sound the author wrote stays even if the package lacks it.
+  const written = new Set([...(expanded.question + expanded.answer).matchAll(/\[sound:([^\]\r\n]+)\]/gi)].map((match) => match[1].replace(/&amp;/g, "&").trim()));
   const sounds = html.replace(/\[sound:([^[\]\r\n]*)?(\])?/gi, (match, name: string | undefined, end: string | undefined) => {
     if (!name || !end) return `&#91;${match.slice(1)}`;
-    const found = file(name.replace(/&amp;/g, "&").trim());
+    const wanted = name.replace(/&amp;/g, "&").trim();
+    const found = file(wanted) ?? (written.has(wanted) ? wanted : null);
     return found ? `[sound:${found}]` : "<audio controls></audio>";
   });
   return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer), { css, media, body: sanitizeScriptedAttributes(page.body, file), root: sanitizeScriptedAttributes(page.root, file) });

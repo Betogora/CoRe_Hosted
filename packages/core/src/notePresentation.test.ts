@@ -366,6 +366,9 @@ test("Karten mit Scripts: das Script bekommt die Seite wie in Anki; eine getippt
 });
 
 test("Karten mit Scripts: Töne kommen aus dem Paket, und eine bösartige Ausgabe hält die App nicht auf", async () => {
+  const missing = await renderScripted("[sound:fehlt.mp3] [sound:fremd.mp3]", { front: `[sound:fehlt.mp3]${SCRIPTED_FRONT}` });
+  assert.match(missing.body, /src="fehlt\.mp3"/);
+  assert.doesNotMatch(missing.body, /fremd/);
   const { body } = await renderScripted("[sound:ton.mp3] [sound:https://evil.example/129] [sound:https://evil.example/[sound:y]129]", { media: ["ton.mp3"] });
   assert.match(body, /src="ton\.mp3"/);
   assert.doesNotMatch(body, /src="[^"]*evil/);
