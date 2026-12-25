@@ -1,7 +1,7 @@
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { SOUND_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptPage, type CardScripts } from "./cardScriptProtocol.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
-import { compileSafeTemplate, LEFT_OUT_MARK, rubyText, fieldUses, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
+import { compileSafeTemplate, LEFT_OUT_MARK, rubyText, fieldUses, hiddenByScripts, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript, packagedScriptFiles, readsTemplate, showsOwnTemplate, showsTemplateTexts } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
@@ -501,9 +501,9 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
   if (!prepared) {
     const flat = (nodes: SafeTemplateAstNode[]): SafeTemplateAstNode[] => nodes.flatMap((node) => node.kind === "conditional" ? flat(node.children) : [node]);
     const fieldIds = (nodes: SafeTemplateAstNode[]) => flat(nodes).flatMap((node) => node.kind === "field" && !node.filters.some((filter) => filter === "type" || filter.startsWith("tts")) ? [node.fieldId] : []);
-    const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side) =>
+    const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side, index) =>
       // A logo or icon of the template gets its size from the CSS; a picture from a field sits in a tag of its own.
-      visibleTemplate(side, source.css, template.ordinal).replace(/<img\b(?![^>]*(?:\{\{|\s(?:width|height)\s*=))/gi, '<img class="core-template-image"'));
+      visibleTemplate(side, source.css, template.ordinal, index ? "" : hiddenByScripts(template.front)).replace(/<img\b(?![^>]*(?:\{\{|\s(?:width|height)\s*=))/gi, '<img class="core-template-image"'));
     const cleaned = sides.map((side) => sanitizeNoteHtml(side).replace(/\{\{[^{}]*\}\}/g, (field) => field.replace(/&lt;/g, "<").replace(/&gt;/g, ">")));
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
     const [front, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
@@ -868,7 +868,7 @@ async function renderOriginalLayout(request: LayoutRequest): Promise<NotePresent
 async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css: string; media: string[] } & Pick<CardScriptPage, "body" | "root" | "late">): Promise<NotePresentationResult> {
   const { side, surface, theme, mathCss, note, card, source } = request;
   const diagnostics: TemplateDiagnostic[] = [];
-  if (scripted?.late) diagnostics.push({ code: "script-late", level: "warning", message: "Diese Vorlage blendet später noch etwas ein. CoRe zeigt es hier nicht.", detail: null });
+  if (scripted?.late) diagnostics.push({ code: "script-late", level: "warning", message: "Diese Vorlage ändert die Karte später noch. CoRe zeigt das hier nicht.", detail: null });
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
   const ordinal = cardNumber(request);
   const added = addedBelow(note, card, ordinal, side);
@@ -960,7 +960,11 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   // A picture the author wrote leaves its place even if the package lacks the file, as in Anki.
   const pictures = new Set([...(question + answer).matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => (match[1] ?? match[2]).replace(/&amp;/g, "&")).filter((name) => !/[:/\\?#]/.test(name)));
   // Addresses that stand in the template or in a field as they are; any other one has a field's text put into it.
-  const plainLinks = new Set([...linkAddresses(request.template.front + request.template.back + request.note.content.fields.map((field) => field.html).join("")), ...request.note.content.fields.map((field) => notePlainText(field.html).trim())]);
+  const plainLinks = new Set([
+    // Each on its own: a tag left open at the end of one would run on into the next.
+    ...[request.template.front, request.template.back, ...request.note.content.fields.map((field) => field.html)].flatMap((html) => [...linkAddresses(html)]),
+    ...request.note.content.fields.map((field) => notePlainText(field.html).trim()),
+  ]);
   // The note type's own CSS stands before what the template and its scripts add. It passes the same rule: over an attribute
   // that a script fills, even fixed CSS could ask for an address by the card's text.
   const styles = [layoutCss(source).css, ...page.styles.filter((text) => text !== source.css)].map((text) => sanitizeScriptedCss(text, file)).join("\n");

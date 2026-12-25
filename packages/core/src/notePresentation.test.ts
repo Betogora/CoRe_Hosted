@@ -374,6 +374,12 @@ test("Karten mit Scripts: ein Link, in den die Vorlage Kartentext setzt, wartet 
   assert.match(body, /<a data-core-link="https:\/\/autor\.example\/\?q=Karpador" role="link" tabindex="0"[^>]*>Suche<\/a>/);
   assert.match(body, /<a href="129"/);
   assert.doesNotMatch(body, /evil/);
+  // A tag that the back leaves open must not run on into the fields and make their text part of a harmless address.
+  const seam = "<a href='https://autor.example/?q={{Name}}{{Nummer}}'>mehr</a><!-- {{Name}} href=https://autor.example/?q=";
+  assert.match((await renderScripted('<a href="https://autor.example/?q=Karpador129">mehr</a>', { front: `<script>los()</script>${seam}` })).body, /<a data-core-link=/);
+  // What is opened is what was compared, however often a script escapes it.
+  const twice = (await renderScripted('<a href="https://autor.example/fest&#38;#8197;">fest</a>', { front: '<a href="https://autor.example/fest">fest</a><script>los()</script>' })).body;
+  assert.doesNotMatch(twice, /8197|\u2005/);
 });
 
 test("Karten mit Scripts: was die Vorlage erst später einblendet, meldet ein Hinweis", async () => {

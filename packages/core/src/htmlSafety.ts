@@ -113,12 +113,14 @@ function isSafeMediaReference(value: string) {
     && (!/^[a-z][a-z\d+.-]*:/i.test(normalized) || normalized.startsWith("data:") || normalized.startsWith("blob:"));
 }
 
+/** Only `sanitizeScriptedHtml` names the address that the host asks about. */
+const describes = (attribute: string) => /^(?:data|aria)-[\w-]+$/i.test(attribute) && attribute.toLowerCase() !== LINK_ATTRIBUTE;
+
 const options: IFilterXSSOptions = {
   allowList,
   stripIgnoreTag: true,
   onIgnoreTagAttr(_tag, name, value) {
-    if (/^(?:data|aria)-[\w-]+$/i.test(name)) return `${name}="${escapeAttrValue(value)}"`;
-    return undefined;
+    return describes(name) ? `${name}="${escapeAttrValue(value)}"` : undefined;
   },
   safeAttrValue(tag, name, rawValue, cssFilter) {
     const value = friendlyAttrValue(rawValue);
@@ -210,7 +212,7 @@ const noteFilter = (sanitizeStyles: (value: string) => string, allowList = noteA
   allowList,
   stripIgnoreTag: true,
   onIgnoreTagAttr(_tag, name, value) {
-    return /^(?:data|aria)-[\w-]+$/i.test(name) ? `${name}="${escapeAttrValue(value)}"` : undefined;
+    return describes(name) ? `${name}="${escapeAttrValue(value)}"` : undefined;
   },
   onTagAttr(tag, name, rawValue, isWhiteAttr) {
     if (!isWhiteAttr) return undefined;
@@ -420,13 +422,14 @@ export function sanitizeScriptedCss(css: string, file: PackageFile, quote = '"')
  */
 export function sanitizeScriptedHtml(card: string, styles: string, { links, carriesText, file }: { links: ReadonlySet<string>; carriesText: (address: string) => boolean; file: PackageFile }) {
   const own = ownNames(card, styles);
-  const html = sanitize(scriptedHtmlFilter(file, own.elements, own.attributes), own.html).replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/\s(src|srcset|poster|href|data-core-link)="([^"]*)"/gi, (_match, attribute: string, escaped: string) => {
-    if (attribute.toLowerCase() === LINK_ATTRIBUTE) return "";
+  // What was compared, not what the script wrote: a second round of decoding would find another address in that.
+  const written = (address: string) => escapeAttrValue(address).replace(/&/g, "&amp;");
+  const html = sanitize(scriptedHtmlFilter(file, own.elements, own.attributes), own.html).replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/\s(src|srcset|poster|href)="([^"]*)"/gi, (_match, attribute: string, escaped: string) => {
     const value = friendlyAttrValue(escaped).replace(/&amp;/g, "&").trim();
-    if (attribute.toLowerCase() === "href") return !links.has(value) || value.startsWith("#") ? "" : carriesText(value) ? ` ${LINK_ATTRIBUTE}="${escaped}" role="link" tabindex="0"` : ` href="${escaped}"`;
+    if (attribute.toLowerCase() === "href") return !links.has(value) || value.startsWith("#") ? "" : carriesText(value) ? ` ${LINK_ATTRIBUTE}="${written(value)}" role="link" tabindex="0"` : ` href="${written(value)}"`;
     if (/^data:(?:image|audio|video)\//i.test(value)) return ` ${attribute}="${escaped}"`;
     const known = packageFile(value, file);
-    return known ? ` ${attribute}="${escapeAttrValue(known).replace(/&/g, "&amp;")}"` : "";
+    return known ? ` ${attribute}="${written(known)}"` : "";
     // Only text becomes a formula or a sound.
   }).replace(/\\/g, "&#92;").replace(/\[/g, "&#91;"));
   // A player whose address went would play nothing.

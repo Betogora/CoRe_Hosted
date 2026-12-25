@@ -2,7 +2,7 @@ import * as v from "valibot";
 import type { CardScriptInput, CardScriptPage, CardScriptResult, CardScriptTurn } from "#core/cardScriptProtocol.ts";
 
 /** Steps for one card: far beyond what decks need, and a few seconds at most on a slow phone. */
-const CARD_SCRIPT_STEPS = 250_000_000;
+const CARD_SCRIPT_STEPS = 300_000_000;
 /** Steps to build the page once per session. */
 const PREPARE_STEPS = 2_000_000_000;
 /** Bytes of one side; a frame with more would hold the app up. */

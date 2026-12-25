@@ -24,9 +24,9 @@ export type Natives = [
 
 /** Virtual milliseconds that timers get after each side is shown. */
 const SETTLE = 1000;
-/** Then what a card has put off comes, at most this much later. Clocks and intervals stay where they are. */
+/** What a card puts off comes too, at most this much later. */
 const LATE = 60_000;
-/** A timer that so many others led to belongs to a loop without an end. */
+/** In that time a chain of timers or an interval gets so many runs; one without an end would use up all steps. */
 const LOOP = 1000;
 // A card may replace the one it finds.
 const { stringify } = JSON;
@@ -96,8 +96,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const changed = (target: Node, type: "childList" | "attributes" | "characterData", detail: any = {}) => {
     version += 1;
     const holder = target.nodeType === 1 ? target : target.up;
-    const before = detail.oldValue ?? (detail.removedNodes && Array.from(detail.removedNodes, (node: any) => node.textContent).join(""));
-    if (rewritten && type !== "attributes" && holder && before !== undefined && !rewritten.has(holder)) rewritten.set(holder, before);
+    const before = detail.oldValue ?? Array.from(detail.removedNodes ?? [], (node: any) => node.textContent).join("");
+    if (rewritten && type !== "attributes" && holder && !rewritten.has(holder)) rewritten.set(holder, before);
     if (!observations.length) return;
     const told = new Set<MutationObserver>();
     for (const { observer, target: root, options } of observations) {
@@ -1224,62 +1224,57 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const document = new Document();
 
   // ---- Time ------------------------------------------------------------------------------------------------------
-  /** `counts` holds the numbers that a timer and the `behind` timers that led to it wrote: true where one moved. */
-  interface Timer { id: number; at: number; every: number | null; run: () => void; counts: Map<Node, boolean>; behind: number }
+  /** What a timer did in all its runs, and those that led to it: the numbers it wrote, and whether it changed other text. */
+  interface Trail { runs: number; counts: Map<Node, "new" | "moves" | "stays">; writes: boolean }
+  interface Timer { id: number; at: number; every: number | null; run: () => void; trail: Trail }
   let timers: Timer[] = [];
   let lastTimer = 0;
   let running: Timer | null = null;
   /** Elements in which a clock still runs. The page that leaves here stands still, so it shows none. */
-  const clocks = new Set<Node>();
-  const digits = (text: string) => text.replace(/\d+/g, "0");
+  let clocks = new Map<Node, "runs" | "ran out">();
+  /** Longer than what a clock shows. */
+  const BRIEF = 40;
+  const digits = (text: string) => text.replace(/-?\d+/g, "0");
   const later = (run: () => void, delay: unknown, every = false) => {
     const wait = Math.max(0, Math.trunc(Number(delay)) || 0);
-    timers.push({ id: ++lastTimer, at: now + wait, every: every ? Math.max(1, wait) : null, run, counts: running?.counts ?? new Map(), behind: running ? running.behind + 1 : 0 });
+    timers.push({ id: ++lastTimer, at: now + wait, every: every ? Math.max(1, wait) : null, run, trail: (!every && running?.trail) || { runs: 0, counts: new Map(), writes: false } });
     return lastTimer;
   };
   const scheduled = (every: boolean) => (callback: any, delay?: number, ...values: unknown[]) => later(typeof callback === "function" ? () => callback.apply(window, values) : () => evaluate(String(callback)), delay, every);
   const cancel = (id: unknown) => { timers = timers.filter((timer) => timer.id !== Number(id)); };
-  const ticks = ({ counts }: Timer) => [...counts.values()].includes(true);
-  /** Runs a script once, however late. */
-  const putOff = (timer: Timer) => timer.every === null && timer.behind < LOOP && !ticks(timer);
   /** Runs what is due up to `until` in the order of a browser: by time, then by age. */
-  const advance = (until: number, due: (timer: Timer) => boolean = () => true) => {
+  const advance = (until: number, runs = Infinity) => {
     microtasks();
     for (;;) {
       let next: Timer | null = null;
-      for (const timer of timers) if (timer.at <= until && due(timer) && (!next || timer.at < next.at || (timer.at === next.at && timer.id < next.id))) next = timer;
+      for (const timer of timers) if (timer.at <= until && timer.trail.runs < runs && (!next || timer.at < next.at || (timer.at === next.at && timer.id < next.id))) next = timer;
       if (!next) break;
       now = Math.max(now, next.at);
       if (next.every === null) cancel(next.id); else next.at = now + next.every;
       running = next;
+      const { trail } = next;
+      trail.runs += 1;
       rewritten = new Map();
       try { next.run(); } catch (error) { failed(error); }
       microtasks();
       for (const [element, before] of rewritten) {
         const after = element.textContent ?? "";
-        if (after.length <= 40 && /\d/.test(after) && digits(before) === digits(after)) next.counts.set(element, next.counts.get(element) || before !== after);
+        const known = trail.counts.get(element);
+        const starts = !before.trim() && !/\p{L}/u.test(after);
+        if (after.length <= BRIEF && /\d/.test(after) && (starts || digits(before) === digits(after))) trail.counts.set(element, starts ? known ?? "new" : before !== after || known === "moves" ? "moves" : "stays");
+        else if (before !== after) trail.writes = true;
       }
       running = rewritten = null;
     }
-    for (const timer of timers) if (ticks(timer)) {
-      for (const [element, moved] of timer.counts) if (moved || /^[\d\s:.]+$/.test(element.textContent ?? "")) clocks.add(element);
+    for (const timer of timers) timer.at = Math.max(timer.at, until);
+    const ticking: typeof clocks = new Map();
+    for (const { trail: { counts } } of timers) if ([...counts.values()].some((state) => state !== "stays")) {
+      for (const [element, state] of counts) if (state !== "stays" || /^\s*\d{1,2}\s*$/.test(element.textContent ?? "")) ticking.set(element, "runs");
     }
+    // One that ran out meanwhile would tell someone who has only just looked that the time is up.
+    if (runs < Infinity) for (const [element] of clocks) if (!ticking.has(element) && (element.textContent ?? "").length <= BRIEF && !(element as any).querySelector?.("img")) ticking.set(element, "ran out");
+    clocks = ticking;
     now = until;
-  };
-  /** Texts and pictures that can be seen now. */
-  const inSight = () => {
-    const found = new Set<string>();
-    const walk = (node: Node) => {
-      for (const child of node.kids as any[]) {
-        if (child.nodeType === 3) found.add(child.data.trim());
-        else if (child instanceof Element && !UNSEEN.has(child.localName) && !clocks.has(child) && computed(child, "display") !== "none" && Number(computed(child, "opacity")) !== 0) {
-          if (computed(child, "visibility") === "visible") found.add(`${child.localName} ${child.getAttribute("src")}`);
-          walk(child);
-        }
-      }
-    };
-    walk(body);
-    return found;
   };
   const RealDate = Date;
   const CardDate: any = function (this: unknown, ...values: any[]) {
@@ -1386,7 +1381,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     pairs: Array<[string, string]>;
     changed: () => void = nothing;
     constructor(source: any = "") {
-      const plain = (text: string) => decodeURIComponent(text.replace(/\+/g, " "));
+      const plain = (text: string) => { try { return decodeURIComponent(text.replace(/\+/g, " ")); } catch { return refuse("URLSearchParams: broken escape"); } };
       this.pairs = typeof source === "string" ? source.replace(/^\?/, "").split("&").filter(Boolean).map((part) => { const [key, ...value] = part.split("="); return [plain(key), plain(value.join("="))]; })
         : (source?.[Symbol.iterator] ? [...source] : Object.entries(source ?? {})).map(([key, value]: any) => [String(key), String(value)]);
       for (const key of ["pairs", "changed"]) Object.defineProperty(this, key, { enumerable: false });
@@ -1398,6 +1393,10 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     append(key: string, value: unknown) { this.pairs.push([String(key), String(value)]); this.changed(); }
     delete(key: string) { this.pairs = this.pairs.filter((pair) => pair[0] !== key); this.changed(); }
     forEach(callback: (value: string, key: string) => void) { for (const [key, value] of this.pairs) callback(value, key); }
+    keys() { return this.pairs.map((pair) => pair[0])[Symbol.iterator](); }
+    values() { return this.pairs.map((pair) => pair[1])[Symbol.iterator](); }
+    get size() { return this.pairs.length; }
+    sort() { return refuse("URLSearchParams.sort"); }
     entries() { return this.pairs[Symbol.iterator](); }
     [Symbol.iterator]() { return this.pairs[Symbol.iterator](); }
     toString() { const form = (text: string) => encodeURIComponent(text).replace(/%20/g, "+").replace(/[!'()~]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`); return this.pairs.map((pair) => pair.map(form).join("=")).join("&"); }
@@ -1409,6 +1408,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     static createObjectURL() { return refuse("URL.createObjectURL"); }
     static revokeObjectURL() { /* Nothing was created. */ }
     static canParse() { return refuse("URL.canParse"); }
+    static parse() { return refuse("URL.parse"); }
     constructor(source: unknown, base?: unknown) {
       const address = String(source).trim();
       if (!/^[a-z][a-z\d+.-]*:/i.test(address) && base === undefined) throw new TypeError(`Failed to construct 'URL': Invalid URL`);
@@ -1711,7 +1711,9 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     random = randoms[side];
     let finished = false;
     show(html, () => { finished = true; }).catch(failed);
-    advance(now + SETTLE);
+    /** A click hits what is seen: on the back what the card came to, on the front what it was after a moment. */
+    const settle = () => { advance(now + SETTLE); if (side === "answer") advance(now + LATE, LOOP); };
+    settle();
     if (!finished) refuse("page never shown");
     for (const event of input.events.filter((item) => item.side === side)) {
       const target: any = reachable()[event.target];
@@ -1721,14 +1723,16 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
         for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) dispatch(target, press(type));
         activate(target, press("click"));
       }
-      advance(now + SETTLE);
+      settle();
     }
-    const settled = page();
-    if (!timers.some(putOff)) return stringify({ ...settled, errors });
-    const before = inSight();
-    advance(now + LATE, putOff);
-    // On the front that may be the solution, which Anki too holds back for a while.
-    const holdsBack = side === "question" && [...inSight()].some((item) => !before.has(item));
-    return stringify({ ...(holdsBack ? settled : page()), late: holdsBack || timers.some((timer) => putOff(timer) && !timer.behind), errors });
+    const shown = page();
+    let late = false;
+    if (side === "question" && timers.length) {
+      // On the front that may be the solution, which Anki too holds back for a while.
+      advance(now + LATE, LOOP);
+      late = stringify(page()) !== stringify(shown);
+    }
+    late ||= timers.some(({ every, trail }) => trail.writes || (every === null && !trail.runs)) || [...clocks].some(([element, state]) => state === "runs" && /\p{L}/u.test(element.textContent ?? ""));
+    return stringify({ ...shown, late, errors });
   };
 }

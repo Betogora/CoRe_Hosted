@@ -54,22 +54,48 @@ test("engine: a running clock is left out, a number that has come to rest stays"
   assert.equal(shown(seconds), "");
   assert.equal(shown("p.innerHTML = '<b id=m>00</b>:<b id=s>00</b>'; let n = 0; setInterval(() => { s.innerHTML = String(++n).padStart(2, '0'); m.innerHTML = '00'; }, 1000)"), '<b id="m"></b>:<b id="s"></b>');
   assert.equal(shown("let n = 3; p.textContent = n; const id = setInterval(() => { p.textContent = ++n; if (n === 7) clearInterval(id); }, 50)"), "7");
+  const button = `<p id="p">-</p><button id="b">Stopp</button><script>let n = 0; const id = setInterval(() => { p.textContent = ++n; }, 400); b.onclick = () => clearInterval(id)</script>`;
+  assert.match(finished(card(button, { events: [{ side: "question", target: 0 }] })).question.html, /<p id="p">2<\/p>/);
+  assert.equal(shown("p.textContent = ''; setInterval(() => { p.textContent = '42'; }, 300)"), "42");
   assert.equal(shown("p.textContent = 'Vitamin B12'; setInterval(() => { p.textContent = 'Vitamin B12'; }, 100)"), "Vitamin B12");
 });
 
-test("engine: what a card puts off is there, but on the front nothing new without a word", () => {
+test("engine: what a card puts off is there, but on the front nothing without a word", () => {
   const delayed = (code: string) => `<p id="p">vorher</p><b id="b" style="opacity:0">spät</b><script>${code}</script>`;
   const sides = (code: string) => finished(card(delayed(code), { answer: delayed(code) }));
   const chain = "var strokes = ['a', 'b', 'c']; var next = () => { p.textContent += strokes.shift(); if (strokes.length) setTimeout(next, 4000); }; setTimeout(next, 4000)";
-  assert.match(sides(chain).answer.html, /vorherabc/);
-  assert.match(sides("setTimeout(() => { p.className = 'fertig'; }, 9000)").question.html, /class="fertig"/);
-  for (const code of [chain, "setTimeout(() => { b.style.opacity = 1; }, 9000)", "setTimeout(() => { p.innerHTML = '<img src=\"https://a.b/c.png\">'; }, 9000)"]) {
+  for (const [code, end] of [
+    [chain, /vorherabc/],
+    ["var text = 'eine lange Antwort'; var n = 0; var id = setInterval(() => { p.textContent = text.slice(0, ++n); if (n === text.length) clearInterval(id); }, 90)", /eine lange Antwort/],
+    ["var n = 3; var tick = () => { p.textContent = n; if (n--) setTimeout(tick, 1000); else b.textContent = 'Paris'; }; tick()", /Paris/],
+    ["setTimeout(() => { b.style.opacity = 1; }, 9000)", /opacity: ?1/],
+    ["setTimeout(() => { p.className = 'gruen'; }, 9000)", /class="gruen"/],
+    ["setTimeout(() => { p.innerHTML = '<img src=\"https://a.b/c.png\">'; }, 9000)", /<img/],
+  ] as const) {
     const { question, answer } = sides(code);
     assert.deepEqual([question.late, answer.late], [true, false], code);
-    assert.match(question.html, /vorher<\/p><b id="b" style="opacity:0">/);
+    assert.doesNotMatch(question.html, end);
+    assert.match(answer.html, end);
   }
-  assert.equal(sides("setTimeout(() => { p.textContent = 'morgen'; }, 9e7)").answer.late, true);
+  // What never comes to an end cannot be shown whole.
+  for (const code of ["setTimeout(() => { p.textContent = 'morgen'; }, 9e7)", "var n = 0; setInterval(() => { p.textContent = ['Rom', 'Paris'][++n % 2]; }, 3000)", "var n = 0; setInterval(() => { p.textContent = 'Abb. ' + ++n; }, 3000)"]) {
+    assert.equal(sides(code).answer.late, true, code);
+  }
+  // A clock that starts in an empty place is no text to come.
+  const countdown = (end: string) => sides(`p.textContent = ''; var left = 15; var id = setInterval(() => { p.textContent = '0:' + --left; if (!left) { p.textContent = '${end}'; clearInterval(id); } }, 1000)`);
+  for (const page of [countdown("Zeit!").question, countdown("Zeit!").answer]) {
+    assert.equal(page.late, false);
+    assert.match(page.html, /<p id="p"><\/p>/);
+  }
+  assert.match(countdown("Die Aorta führt das Blut vom Herzen in den Körper.").answer.html, /Aorta/);
   assert.equal(sides("(function again() { b.hidden = !b.hidden; setTimeout(again, 200); })()").answer.late, false);
+});
+
+test("engine: a click hits what the page shows, also what came late", () => {
+  const html = `<div id="d"><button id="b">Alt</button></div><p id="p">-</p><script>b.onclick = () => { p.textContent = 'Alt gedrückt'; }; setTimeout(() => { const n = document.createElement('button'); n.textContent = 'Neu'; n.onclick = () => { p.textContent = 'Neu gedrückt'; }; d.prepend(n); }, 5000)</script>`;
+  for (const [side, target, text] of [["question", 0, "Alt gedrückt"], ["answer", 0, "Neu gedrückt"], ["answer", 1, "Alt gedrückt"]] as const) {
+    assert.match(finished(card(html, { answer: html, events: [{ side, target }] }))[side].html, new RegExp(`<p id="p">${text}`));
+  }
 });
 
 test("engine: ways out over constructors end in the same page", () => {

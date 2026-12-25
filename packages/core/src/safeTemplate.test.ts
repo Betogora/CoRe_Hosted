@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compileSafeTemplate, rubyText, visibleField, visibleTemplate } from "./safeTemplate.ts";
+import { compileSafeTemplate, hiddenByScripts, rubyText, visibleField, visibleTemplate } from "./safeTemplate.ts";
 
 test("Vorlagen ohne Skripte lassen weg, was ihr CSS auf dieser Seite versteckt", () => {
   const css = `
@@ -13,6 +13,21 @@ test("Vorlagen ohne Skripte lassen weg, was ihr CSS auf dieser Seite versteckt",
     + `<div class="word">Wort<i class="reading">Lesung</i></div><b id="note">Notiz</b><i class="wide">Breit</i></div>`, css, 0).replace(/<[^>]*>/g, " ").split(/\s+/).filter(Boolean);
   assert.deepEqual(side("front"), ["Frage", "Hinweis", "Wort", "Breit"]);
   assert.deepEqual(side("back"), ["Antwort", "Hinweis", "Wort", "Notiz", "Breit"]);
+});
+
+test("Auch zusammengeklappt, durchsichtig oder aus dem Bild geschoben ist versteckt", () => {
+  const side = (css: string) => visibleTemplate('<b class="a">{{Lösung}}</b>{{Frage}}', css, 0);
+  for (const css of [".a{max-height:0;overflow:hidden}", ".a{height:0px;overflow:hidden}", ".a{color:transparent}", ".a{position:absolute;left:-9999px}"]) assert.equal(side(css), "{{Frage}}", css);
+  for (const css of [".a{height:0}", ".a{max-height:0.5em;overflow:hidden}", ".a{color:transparent;-webkit-background-clip:text}", ".a{left:-10px}", ".a{background-color:transparent}"]) assert.match(side(css), /Lösung/, css);
+});
+
+test("Läuft das Script nicht, fehlt vorn, was es ausgeblendet hätte", () => {
+  const side = (script: string) => {
+    const front = `{{Frage}}<b id="a">{{Lösung}}</b><script>${script}</script>`;
+    return visibleTemplate(front, "", 0, hiddenByScripts(front)).includes("Lösung");
+  };
+  for (const script of ["document.getElementById('a').style.display = 'none'", "const box = document.querySelector('#a'); if (x) { box.hidden = true; }", "$('#a').hide()", "document.getElementById(\"a\").remove()"]) assert.equal(side(script), false, script);
+  for (const script of ["document.getElementById('a').style.color = 'red'", "const box = document.querySelector('#a'); other.hidden = true", "document.getElementById('a').style.opacity = 0.5"]) assert.equal(side(script), true, script);
 });
 
 test("Abschnittsmarken in versteckten Elementen bleiben, spätere Regeln und Inline-Stile gehen vor", () => {

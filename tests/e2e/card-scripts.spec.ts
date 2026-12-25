@@ -76,7 +76,7 @@ test("Karten-Scripts: ein Link mit Kartentext nennt seine Adresse und öffnet si
   const link = page.frameLocator('iframe[title="Frage"]').getByRole("link", { name: "Suche" });
   const dialog = page.getByRole("dialog", { name: "Link öffnen?" });
   await link.click({ force: true });
-  await expect(dialog).toContainText("https://autor.example/?q=Welches Organ pumpt Blut?");
+  await expect(dialog).toContainText("https://autor.example/?q=Welches%20Organ%20pumpt%20Blut?");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
   expect(context.pages()).toHaveLength(1);
@@ -86,12 +86,14 @@ test("Karten-Scripts: ein Link mit Kartentext nennt seine Adresse und öffnet si
 });
 
 test("Kartenrahmen: tief verschachtelte Raster, Spalten und Elemente halten die App nicht an", async ({ page }) => {
-  const nest = (count: number, box: string) => `${`<div ${box}>`.repeat(count)}{{Frage}}${"</div>".repeat(count)}`;
-  for (const [css, box, count] of [
+  const nest = (count: number, box: string, end = "</div>") => `${`<div ${box}>`.repeat(count)}{{Frage}}${end.repeat(count)}`;
+  for (const [css, box, count, end] of [
     [".a{display:grid;height:100%}", 'class="a"', 60], [":root{--d:grid}@media all{.r .a:not(:hover){display:var(--d)}}", 'class="a"', 60], [".a{columns:2}", 'class="a"', 60],
     ["@keyframes k{from,to{display:grid}}.a{animation:k 9s infinite}", 'class="a"', 60], [".a{flex-flow:column;display:flex;height:100%}", 'class="a"', 60], [".r{color:green}", 'style="display:flex"', 480],
+    // End tags that close nothing, a value from the outside, and a rule that a click would fulfil.
+    [".a{display:grid;height:100%}", 'class="a"', 60, "</b>"], [".r{display:grid}.a{display:inherit;height:100%}", 'class="a"', 60], [".r:focus-within .a{display:grid;height:100%}", 'class="a"', 60],
   ] as const) {
-    await mount(page, { css, front: `<div class="r">${nest(count, box)}</div>`, back: "{{Antwort}}" });
+    await mount(page, { css, front: `<div class="r">${nest(count, box, end)}</div>`, back: "{{Antwort}}" });
     await expect(page.frameLocator('iframe[title="Frage"]').locator("body"), css).toContainText("Welches Organ pumpt Blut?", { timeout: 3000 });
     await page.getByRole("button", { name: "Bedienbar 0" }).click({ timeout: 2000 });
   }

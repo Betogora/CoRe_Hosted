@@ -136,6 +136,8 @@ export function CardPresentationSurface({
   const [pads, setPads] = React.useState<ActionPad[]>([]);
   const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
   const [askedLink, setAskedLink] = React.useState<string | null>(null);
+  /** As the browser opens it: written out, characters that turn or hide text show themselves. */
+  const askLink = (address: string) => { if (URL.canParse(address, document.baseURI)) setAskedLink(new URL(address, document.baseURI).href); };
 
   React.useEffect(() => {
     let active = true;
@@ -213,7 +215,7 @@ export function CardPresentationSurface({
             // the frame element. A control of the card's own HTML keeps its keys.
             frameDocument?.addEventListener("keydown", (event) => {
               const link = event.key === "Enter" ? (event.target as Element).getAttribute(LINK_ATTRIBUTE) : null;
-              if (link) setAskedLink(link);
+              if (link) askLink(link);
               if (event.target !== frameDocument.body) return;
               const { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing } = event;
               const forwarded = new KeyboardEvent("keydown", { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing, bubbles: true, cancelable: true });
@@ -226,7 +228,7 @@ export function CardPresentationSurface({
             });
             frameDocument?.addEventListener("click", (event) => {
               const link = (event.target as Partial<Element> | null)?.closest?.(`[${LINK_ATTRIBUTE}]`)?.getAttribute(LINK_ATTRIBUTE);
-              if (link) return setAskedLink(link);
+              if (link) return askLink(link);
               const pressed = (event.target as Partial<Element> | null)?.closest?.(`[${TARGET_ATTRIBUTE}]`);
               if (pressed && onActionRef.current && !(event.target as Element).closest("a[href]")) {
                 if (pressed.matches(ENTRY_FIELD)) return;
@@ -243,7 +245,7 @@ export function CardPresentationSurface({
             onLoad?.();
           }}
         />
-        {pads.map(({ target, link, label, ...style }, index) => <button key={index} type="button" aria-label={label || "Bedienfeld der Karte"} className="absolute cursor-pointer opacity-0" style={style} onClick={() => { if (target === null) setAskedLink(link); else act(target); }} />)}
+        {pads.map(({ target, link, label, ...style }, index) => <button key={index} type="button" aria-label={label || "Bedienfeld der Karte"} className="absolute cursor-pointer opacity-0" style={style} onClick={() => { if (link !== null) askLink(link); else if (target !== null) act(target); }} />)}
       </div>
       {askedLink ? <ActionDialog open title="Link öffnen?" confirmLabel="Öffnen" cancelLabel="Abbrechen" onCancel={() => setAskedLink(null)}
         description={<><p>Die Adresse enthält Text dieser Karte:</p><p className="mt-2 max-h-60 overflow-y-auto text-core-text [overflow-wrap:anywhere]">{askedLink}</p></>}

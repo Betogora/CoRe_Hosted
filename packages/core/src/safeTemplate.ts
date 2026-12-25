@@ -112,15 +112,20 @@ function styleRule(selector: string, { property, value, active, important }: Omi
 }
 
 /** What of a style says more than design: `active` is hidden, right-to-left for the direction, and set for the animation. */
-interface Declaration { property: "display" | "visibility" | "opacity" | "direction" | "animation"; value: string; active: boolean; important: boolean }
-const hidesElement = ({ property, active }: Pick<StyleRule, "property" | "active">) => active && /^(?:display|visibility|opacity)$/.test(property);
+interface Declaration { property: "display" | "visibility" | "opacity" | "height" | "max-height" | "left" | "color" | "direction" | "animation"; value: string; active: boolean; important: boolean }
+const hidesElement = ({ property, active }: Pick<StyleRule, "property" | "active">) => active && !/^(?:direction|animation)$/.test(property);
 
 function styleDeclarations(style: string): Declaration[] {
-  return [...style.matchAll(/(?:^|;)\s*(display|visibility|opacity|direction|animation)(?:-name)?\s*:\s*([\w.-]+)([^;]*)/gi)].map(([, name, value, rest]) => {
+  return [...style.matchAll(/(?:^|;)\s*(display|visibility|opacity|(?:max-)?height|left|color|direction|animation)(?:-name)?\s*:\s*([\w.-]+)([^;]*)/gi)].map(([, name, value, rest]) => {
     const property = name.toLowerCase() as Declaration["property"];
     return {
       property, value: value.toLowerCase(), important: /!\s*important/i.test(rest),
-      active: property === "animation" ? !/^none$/i.test(value) : /^(?:none|hidden|collapse|rtl|0?\.?0+)$/i.test(value),
+      active: property === "animation" ? !/^none$/i.test(value)
+        : property === "left" ? /^-\d{3,}/.test(value)
+        // Such a letter shows the background that its shape cuts out.
+        : property === "color" ? /^transparent$/i.test(value) && !/background-clip/i.test(style)
+        : property.endsWith("height") ? /^0(?:\.0*)?[a-z]*$/i.test(value) && /overflow(?:-y)?\s*:\s*(?:hidden|clip)/i.test(style)
+        : /^(?:none|hidden|collapse|rtl|0?\.?0+)$/i.test(value),
     };
   });
 }
@@ -181,7 +186,7 @@ const DESIGN_ATTRIBUTE = /\s(?:class|id|data-[\w-]+|on\w+)\s*=\s*(?:"[^"]*"|'[^'
 const DRAWING = /^(?:svg|g|path|circle|ellipse|line|polygon|polyline|rect|text|tspan)$/;
 const UNSHOWN_ELEMENT = /^(?:template|noscript|datalist)$/;
 const INLINE_ELEMENT = /^(?:a|b|big|cite|code|em|font|i|kbd|label|q|s|small|span|strong|u)$/;
-export const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
+const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 
 /** Stands for a control or field left out until `withoutRemains` has looked at what stands beside it. */
 export const LEFT_OUT_MARK = "\uE004";
@@ -254,7 +259,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
       button = { end: cursor + label.length, labelled: Boolean(closed) && /\{\{\s*(?![#^/]|hint:)/.test(label.replace(/<[^>]*>/g, "")) };
     }
     const shows = !field && !DRAWING.test(tag) && !path.some((above) => above.tag === "label");
-    const hides = field !== "back" && ((drives && !button.labelled) || UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || (styles.opacity?.active && !styles.animation?.active));
+    const hides = field !== "back" && ((drives && !button.labelled) || UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || styles.height?.active || styles["max-height"]?.active || styles.left?.active || styles.color?.active || (styles.opacity?.active && !styles.animation?.active));
     // Without the CSS that sets inline elements apart, their texts would run together.
     const display = styles.display?.value ?? "";
     const inRow = open.at(-1)?.row ?? false;
@@ -283,12 +288,22 @@ export const fieldUses = (source: string): string[] => source.match(/\{\{[^{}#^/
 
 export const scriptFieldUses = (source: string): string[] => (source.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).flatMap(fieldUses);
 
+const HIDES = String.raw`\s*(?:\.style\.(?:display\s*=\s*["'\x60]none|visibility\s*=\s*["'\x60]hidden|opacity\s*=\s*["'\x60]?0(?![.\d]))|\.hidden\s*=\s*true|\.(?:hide|remove)\(\s*\))`;
+const LOOKUP = new RegExp(String.raw`(?:([\w$]+)\s*=\s*)?(?:document\s*\.\s*)?(?:(getElementById)|querySelector|\$|jQuery)\(\s*(["'\x60])([^"'\x60{}<>]+)\3\s*\)(${HIDES})?`, "g");
+
+/** Rules for what the scripts of a source hide, by itself or over a variable: without them it would stand there. */
+export function hiddenByScripts(source: string): string {
+  const scripts = (source.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).join("\n");
+  return [...scripts.matchAll(LOOKUP)].filter(([, variable, , , , hides]) => hides || (variable && new RegExp(String.raw`(?<![\w$.])${variable.replaceAll("$", "\\$")}${HIDES}`).test(scripts)))
+    .map(([, , id, , name]) => `\n${id ? "#" : ""}${name}{display:none!important}`).join("");
+}
+
 /**
  * What a card shows of a template side without its scripts: no hidden elements and no controls, which only a script
  * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.
  */
-export function visibleTemplate(source: string, css: string, ordinal: number): string {
-  const output = withoutRemains(visibleParts(source, templateRules(source, css), cardPath(ordinal)).output)
+export function visibleTemplate(source: string, css: string, ordinal: number, hidden = ""): string {
+  const output = withoutRemains(visibleParts(source, templateRules(source, css + hidden), cardPath(ordinal)).output)
     // A link around a dropped button is empty.
     .replace(/<a\b[^>]*>\s*<\/a>/gi, "");
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
