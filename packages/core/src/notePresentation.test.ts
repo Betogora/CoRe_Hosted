@@ -327,6 +327,12 @@ test("Originallayout setzt Felder in Attributen als Text ein und entfernt Nachla
   assert.deepEqual(result.mediaReferences, ["lokal.png"]);
 });
 
+test("Ein @import mit Semikolon in der Adresse oder in einem Kommentar nimmt keine Regel des Stapels mit", async () => {
+  const css = "/* @import früher */.a{color:red}@import url('https://evil.example/css2?family=X:wght@400;700&display=swap');\n@import \"https://evil.example/b;c\" screen;@import url(https://evil.example/d;e);.x{color:blue}";
+  const result = await renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css }), pokemon, "question");
+  assert.match(result.srcdoc, /\.a\{color:red\}\s*\.x\{color:blue\}/);
+});
+
 test("Ohne eigenes Design, mit Script oder Button und außerhalb des generischen Übersetzers bleibt das CoRe-Design", async () => {
   const layouts = await Promise.all([
     renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css: ".card { font-family: arial; color: black }\n.nightMode .card { color: white }" }), pokemon, "question"),
