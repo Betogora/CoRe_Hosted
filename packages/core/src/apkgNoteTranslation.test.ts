@@ -279,6 +279,18 @@ test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schri
   ]);
 });
 
+test("Masken über den Bildrand hinaus enden am Rand, statt die Notiz zur Feldliste zu machen", () => {
+  const masks = parseImageOcclusionField(
+    "{{c1::image-occlusion:rect:left=-.05:top=.25:width=.3:height=1.1}}{{c3::image-occlusion:rect:left=.2:top=.2:width=0:height=.1}}{{c2::image-occlusion:polygon:points=-.1,.1 .2,.1 .15,1.2}}{{c0::image-occlusion:text:text=A:left=-.01:top=.5}}",
+  );
+  assert.deepEqual(masks.map((mask) => mask.shape), [
+    { kind: "rect", left: 0, top: 0.25, width: 0.25, height: 1, angle: 0 },
+    { kind: "rect", left: 0.2, top: 0.2, width: 0.001, height: 0.1, angle: 0 },
+    { kind: "polygon", points: [[0, 0.1], [0.2, 0.1], [0.15, 1]] },
+    { kind: "text", left: 0, top: 0.5, text: "A", scale: 1, fontSize: null, angle: 0 },
+  ]);
+});
+
 test("Bildverdeckung wie in Anki: c0-Beschriftungen bleiben ohne eigene Karte stehen, c1,2 gehört zu beiden Karten", () => {
   const masks = parseImageOcclusionField(
     "{{c1,2::image-occlusion:rect:left=.1:top=.2:width=.3:height=.4}}"
