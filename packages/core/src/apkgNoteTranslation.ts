@@ -498,13 +498,15 @@ function splitOptions(html: string): string[] {
   const lines = split(/<br\b[^>]*>|<\/?(?:div|p|li|ul|ol)\b[^>]*>|\n/i);
   const rows = lines.map((line, index) => index < lines.length - 1 ? line.replace(/\|$/, "") : line);
   const separated = lines.slice(0, -1).every((line) => line.endsWith("|"));
-  const parts = html.includes("||") ? split("||") : lines.length < 2 ? split("|") : separated ? rows : lines;
+  const parts = (html.includes("||") ? split("||") : lines.length < 2 ? split("|") : separated ? rows : lines)
+    .map((part) => /^<details\b[^>]*>\s*<summary\b[^>]*>([\s\S]*)<\/summary>\s*<\/details>$/i.exec(part)?.[1] ?? part);
   if (!html.includes("||") && parts.some((part) => part.includes("|"))) return [];
-  const label = /^((?:<[^>]*>|\s)*)([a-z])\s?[).:]\s*/i;
+  const label = /^((?:<[^>]*>|\s)*)([a-z])(?:\s?[).:]\s*|(?=<\/span>))/i;
   const letters = parts.map((part) => label.exec(part)?.[2].toLowerCase());
   // A single one, as in `A. Einstein`, belongs to its option.
   if (letters.filter(Boolean).length > 1 && letters.some((letter, index) => letter && letter.charCodeAt(0) !== 97 + index)) return [];
-  return letters.every(Boolean) ? parts.map((part) => part.replace(label, "$1")) : parts;
+  const unlabeled = parts.map((part) => part.replace(label, "$1"));
+  return letters.every(Boolean) && unlabeled.every(hasContent) ? unlabeled : parts;
 }
 
 /** An order of its own per note, never the source's, whose first option is always the correct one. */

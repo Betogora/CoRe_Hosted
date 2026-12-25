@@ -133,6 +133,9 @@ test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async
   assert.deepEqual(await chosen("<div>a) Rom|</div><div>b) Paris</div>", "b.)"), ["Rom", "Paris+"], "ein Trenner am Zeilenende trennt nur einmal");
   assert.equal(await chosen("0|A|B|AB", "D) AB"), false, "der Text der Lösung zählt nicht als weitere Buchstaben");
   assert.deepEqual(await chosen("Rom<br>Paris<div>Oslo</div>", "C"), ["Rom", "Paris", "Oslo+"]);
+  const button = (letter: string, text: string) => `<details><summary><span>${letter}</span><b>${text}</b></summary></details>`;
+  assert.deepEqual(await chosen(`${button("A", "Rom")}\n${button("B", "Paris")}`, "B"), ["<span></span><b>Rom</b>", "<span></span><b>Paris</b>+"], "aufklappbar war nur die Schaltfläche der Vorlage");
+  assert.deepEqual(await chosen("<span>A</span>|<span>B</span>", "B"), ["<span>A</span>", "<span>B</span>+"], "ein Buchstabe allein ist die Option");
   assert.deepEqual(await chosen("Rom||Paris", "2", "const richtig = parseInt(feld.textContent, 10) - 1"), ["Rom", "Paris+"]);
   assert.equal(await chosen("Rom||Paris", "1"), false, "ohne Hinweis im Script kann die Zählung bei null beginnen");
   assert.equal(await chosen("Rom||Paris", "D"), false);
