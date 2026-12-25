@@ -83,12 +83,12 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const workspaceStore = useWorkspaceStore();
   const showToast = useToast();
   const account = useAccountWorkspace({
-    opened(boot) {
+    opened({ state, pendingCount, repository: { startDeckSummaries } }) {
       workspaceStore.clear();
       workspaceStore.set({
-        state: boot.state,
-        syncStatus: boot.pendingCount > 0 ? createSyncPendingStatus(boot.pendingCount) : createSyncSavingStatus(),
-        ...(boot.initialDeckSummaries ? { deckSummaries: boot.initialDeckSummaries.summaries, studyHeatmap: boot.initialDeckSummaries.studyHeatmap } : {}),
+        state,
+        syncStatus: pendingCount > 0 ? createSyncPendingStatus(pendingCount) : createSyncSavingStatus(),
+        ...(startDeckSummaries ? { deckSummaries: startDeckSummaries.summaries, studyHeatmap: startDeckSummaries.studyHeatmap } : {}),
       });
     },
     cloudState(state, syncStatus) {

@@ -83,7 +83,7 @@ test("liefert den lokalen Workspace, bevor der Cloud-Bootstrap beendet ist", asy
   assert.deepEqual(boot.state.notes, []);
   assert.equal(boot.baselineState, "nonempty");
   assert.equal(boot.state.decks.every((deck) => deck.cards.length === 0), true);
-  assert.equal(boot.initialDeckSummaries, null);
+  assert.equal(boot.repository.startDeckSummaries, null);
 
   let cloudSyncReady = false;
   void boot.cloudSync.then(() => { cloudSyncReady = true; });
