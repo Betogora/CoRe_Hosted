@@ -2,7 +2,7 @@ import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
 import { compileSafeTemplate, rubyText, scriptFieldUses, visibleField, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
-import { sanitizeLayoutHtml, sanitizeNoteHtml } from "./htmlSafety.ts";
+import { sanitizeLayoutHtml, sanitizeNoteHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
 import { buildSrcdoc, type CoreTheme } from "./presentationFrame.ts";
 import { colorContrast, ensureTextContrast, hexToHsv, resolveCssColor } from "./colorMath.ts";
@@ -27,17 +27,7 @@ export interface NotePresentationResult {
 const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export function notePlainText(value: string): string {
   if (!/[<&]/.test(value)) return value.replace(/\s+/g, " ").trim();
-  let output = value.replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/gi, "");
-  for (let start = output.indexOf('<span class="katex-html"'); start >= 0; start = output.indexOf('<span class="katex-html"')) {
-    let depth = 0;
-    let end = start;
-    for (const tag of output.slice(start).matchAll(/<\/?span\b[^>]*>/g)) {
-      depth += tag[0].startsWith("</") ? -1 : 1;
-      if (depth === 0) { end = start + tag.index + tag[0].length; break; }
-    }
-    if (end === start) break;
-    output = output.slice(0, start) + output.slice(end);
-  }
+  const output = withoutKatexLayout(value.replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/gi, ""));
   return output.replace(/<math\b[^>]*>([\s\S]*?)<\/math>/g, (_match, math: string) => math.replace(/<[^>]*>/g, ""))
     .replace(/<\/?(?:br|hr|p|div|section|details|summary|h[1-6]|li|ul|ol|table|tr|td|th|blockquote|pre)\b[^>]*>/gi, " ")
     .replace(/<[^>]*>/g, "").replace(/&(nbsp|amp|lt|gt|quot|apos);/g, (_match, name: string) => ({ nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name]!)
@@ -210,8 +200,8 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
       // A deletion across cells or lines cannot be marked.
       const candidates = !clozes ? [source] : [marked(theme.colors["success-surface"]), ...(side === "answer" ? [marked("")] : [])];
       for (const candidate of candidates) {
-        // Trimming took the space of a final `\ `.
-        const tex = literalText(candidate.replace(/(?<!\\)((?:\\\\)*\\)$/, "$1 "));
+        // `\require` only loads an extension of MathJax. Trimming took the space of a final `\ `.
+        const tex = literalText(candidate.replace(/\\require\s*\{[^{}]*\}/g, "").replace(/(?<!\\)((?:\\\\)*\\)$/, "$1 "));
         try {
           let blocked = false;
           const rendered = katex!.renderToString(tex, { displayMode: displayMode || DISPLAY_ENVIRONMENT.test(tex), macros: { ...PLAIN_TEX_MACROS }, throwOnError: true, trust: () => { blocked = true; return false; }, strict: "ignore", maxExpand: 1000, maxSize: 20 });
@@ -318,7 +308,7 @@ const NOTE_CARD_CSS = `
   span.mask-target{border:2px solid var(--core-surface);background:var(--core-success)}
   span.mask-muted{border:1.5px solid var(--core-surface);background:var(--core-border-interactive)}
   span.mask-outline{border:3px dashed var(--core-success)}
-  .mask-label{position:absolute;transform-origin:0 0;padding:0 .2em .15em 0;border-radius:.15em;background:var(--core-surface);color:var(--core-text);font-family:Arial,"Liberation Sans",Arimo,sans-serif;font-weight:400;line-height:1.1;white-space:nowrap}
+  .mask-label{position:absolute;transform-origin:0 0;padding:0 .2em .15em 0;border-radius:.15em;background:var(--core-surface);color:var(--core-text);font-family:Arial,"Liberation Sans",Arimo,sans-serif;font-weight:400;line-height:1.1;white-space:pre}
   table{display:block;max-width:100%;margin:.75rem 0;overflow-x:auto;border-collapse:collapse;overflow-wrap:normal}
   td,th{padding:.375rem .625rem;border:1px solid var(--core-border);text-align:left;vertical-align:top}
   audio{display:block;width:100%;max-width:28rem;margin:.75rem 0}

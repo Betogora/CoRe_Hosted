@@ -230,12 +230,40 @@ const noteFilter = (sanitizeStyles: (value: string) => string) => new FilterXSS(
 const noteHtmlFilter = noteFilter(sanitizeNoteStyle);
 const styledNoteHtmlFilter = noteFilter(sanitizeLayoutStyle);
 
+/** KaTeX writes every formula twice; without its stylesheet the visual half reads as loose letters. */
+export function withoutKatexLayout(html: string): string {
+  let output = "";
+  let cursor = 0;
+  for (const opening of html.matchAll(/<span\b[^>]*\bclass="katex-html"[^>]*>/gi)) {
+    if (opening.index < cursor) continue;
+    let depth = 0;
+    const tags = /<\/?span\b[^>]*>/gi;
+    tags.lastIndex = opening.index;
+    for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
+      depth += tag[0].startsWith("</") ? -1 : 1;
+      if (depth > 0) continue;
+      output += html.slice(cursor, opening.index);
+      cursor = tags.lastIndex;
+      break;
+    }
+    if (depth > 0) break;
+  }
+  return output + html.slice(cursor);
+}
+
+/** Formulas copied from Wikipedia or a KaTeX page carry their TeX source beside MathML that would end up as loose letters. */
+const pastedFormulas = (html: string) => !/application\/x-tex/i.test(html) ? html
+  : withoutKatexLayout(html.replace(/<math\b[\s\S]*?<\/math>/gi, (math) => {
+    const tex = /<annotation\b[^>]*\bapplication\/x-tex\b[^>]*>([\s\S]*?)<\/annotation>/i.exec(math);
+    return tex ? `\\(${tex[1]}\\)` : math;
+  })).replace(/<img\b[^>]*\bmwe-math-fallback-image[^>]*>|\sclass="katex(?:-display)?"/gi, "");
+
 /**
  * Drops elements whose content is no card text, up to the end if unclosed as in a browser, and keeps a `<` that starts
  * no tag, as in `pH < 7`: xss would drop the text up to the next `>`.
  */
 function markupOnly(html: string) {
-  const text = html.replace(/<!--[\s\S]*?-->/g, "");
+  const text = pastedFormulas(html.replace(/<!--[\s\S]*?-->/g, ""));
   // Shapes a drawing only refers to would cover it; its empty elements have no closing tag.
   const drawn = /<svg\b/i.test(text)
     ? text.replace(/<(?:defs|clipPath|mask|marker|pattern|symbol|style|title)\b[^>]*\/>/gi, "").replace(/<(defs|clipPath|mask|marker|pattern|symbol)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")

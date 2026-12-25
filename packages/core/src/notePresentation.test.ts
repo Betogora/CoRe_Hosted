@@ -202,12 +202,12 @@ test("Lücken in Formeln erhalten Sonderzeichen im Hinweis und escaped geschweif
 test("Formeln, die Anki setzt, gelingen auch mit Lücken über Spalten, align in der Zeile, Matrizen aus Plain TeX und Sonderzeichen in \\text", async () => {
   const value = content({ kind: "cloze" }, [field("Text", "prompt", [
     String.raw`\[\begin{align} a = {{c1:: & b\\ + & c }} \end{align}\]`, String.raw`\(\begin{align} x &= y \end{align}\)`, String.raw`\(\pmatrix{1&0\\0&1}\)`, String.raw`\(2 \times 3 \ \)`,
-    String.raw`\(\text{100% snake_case & a^b #1 \%}\)`, String.raw`\(\text{wenn $a_1$ und \textbf{b}}\)`,
+    String.raw`\(\text{100% snake_case & a^b #1 \%}\)`, String.raw`\(\text{wenn $a_1$ und \textbf{b}}\)`, String.raw`\(\require{physics}\)\(\require{color} y\)`,
   ].join(" "))]);
   for (const side of ["question", "answer"] as const) {
     const result = await render(value, side, "cloze:1");
     assert.deepEqual(result.diagnostics, []);
-    assert.equal((result.srcdoc.match(/class="katex"/g) ?? []).length, 6);
+    assert.equal((result.srcdoc.match(/class="katex"/g) ?? []).length, 8);
   }
 });
 
@@ -572,6 +572,19 @@ test("Ein Vorlagenbild, das ein älterer Import nicht mitgenommen hat, hinterlä
   const source = layoutSource(POKEMON_NAMES, '{{Nummer}}<img src="_logo.png">{{Bild}}', "{{Name}}", { css: PLAIN_CSS });
   assert.match(bodyOf(await renderLayout(source, pokemon, "question")), /_logo\.png/);
   assert.doesNotMatch(bodyOf(await renderLayout(source, pokemon, "question", { layoutMedia: {} })), /_logo\.png/);
+});
+
+test("Aus Webseiten eingefügte Formeln erscheinen einmal, gesetzt aus ihrer TeX-Quelle", async () => {
+  const math = '<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo>(</mo><msup><mi>n</mi><mn>3</mn></msup><mo>)</mo></mrow><annotation encoding="application/x-tex">O(n^3)</annotation></semantics></math>';
+  const show = async (html: string) => bodyOf(await render(content({ kind: "reveal", prompts: [{ key: "forward", name: "Vorwärts", instruction: "", questionFieldIds: ["text"], answerFieldIds: [], requires: null, typeInFieldId: null }] }, [field("text", "prompt", html)]), "question"));
+  const wikipedia = await show(`<p>Aufwand <span class="mwe-math-element"><span style="display: none;">${math}</span><img alt="O(n^3)" class="mwe-math-fallback-image-inline" src="https://example.org/formel.svg"></span> oder mehr</p>`);
+  const katex = await show(`<p>Aufwand <span class="katex"><span class="katex-mathml">${math}</span><span aria-hidden="true" class="katex-html"><span class="base"><span>O</span><span>(n3)</span></span></span></span> oder mehr</p>`);
+  for (const shown of [wikipedia, katex]) {
+    assert.equal(shown.match(/<span class="katex">/g)?.length, 1);
+    assert.doesNotMatch(shown, /<img|display:\s*none/);
+    assert.match(notePlainText(shown), /^Aufwand O\(n3\) oder mehr$/);
+  }
+  assert.match(await show("<math><mi>x</mi></math> bleibt"), /x bleibt/);
 });
 
 test("Ein [latex]-Block mit Fließtext wird Text mit Formeln, einer aus einer Formel bleibt eine; ihr Inhalt schleust kein HTML ein", async () => {
