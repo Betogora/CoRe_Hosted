@@ -18,7 +18,7 @@ export interface Selector { parts: Compound[]; specificity: number; pseudoElemen
 export class SelectorSyntaxError extends Error {}
 
 const NAME = /(?:[-\w\u00a0-\uffff]|\\[\da-f]{1,6}\s?|\\[^\n\da-f])+/iy;
-const unescape = (name: string) => name.replace(/\\([\da-f]{1,6})\s?|\\([\s\S])/gi, (_match, code: string | undefined, character: string) => code ? String.fromCodePoint(Number.parseInt(code, 16)) : character);
+export const unescapeCss = (name: string) => name.replace(/\\([\da-f]{1,6})\s?|\\([\s\S])/gi, (_match, code: string | undefined, character: string) => code ? String.fromCodePoint(Math.min(Number.parseInt(code, 16), 0x10ffff)) : character);
 const cache = new Map<string, Selector[]>();
 
 const siblings = (node: SelectorNode, sameType: boolean) => Array.from(node.parentNode?.children ?? [node]).filter((item) => !sameType || item.localName === node.localName);
@@ -42,7 +42,7 @@ export function parseSelectors(source: string, refuse: (what: string) => never):
     NAME.lastIndex = position;
     const match = NAME.exec(source) ?? fail();
     position = NAME.lastIndex;
-    return unescape(match[0]);
+    return unescapeCss(match[0]);
   };
   const space = () => { const start = position; while (/\s/.test(source[position] ?? "")) position += 1; return position > start; };
   const argument = () => {
@@ -86,7 +86,7 @@ export function parseSelectors(source: string, refuse: (what: string) => never):
             if (quote === '"' || quote === "'") {
               const from = position += 1;
               while (source[position] !== quote) { if (position >= source.length) fail(); position += source[position] === "\\" ? 2 : 1; }
-              expected = unescape(source.slice(from, position));
+              expected = unescapeCss(source.slice(from, position));
               position += 1;
             } else expected = name();
             space();

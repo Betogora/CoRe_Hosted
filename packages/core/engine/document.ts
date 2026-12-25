@@ -3,7 +3,7 @@ import browserNames from "./browserNames.json";
 import { cssRules } from "../src/originalLayout.ts";
 import { createRandom, scriptEpoch, SOUND_ATTRIBUTE, TARGET_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptInput, type CardScriptPage, type CardScriptResult } from "../src/cardScriptProtocol.ts";
 import { HTML, parseHtml, RAW_TEXT, SVG, VOID, type TreeBuilder } from "./htmlParser.ts";
-import { matchesSelector, parseSelectors, SelectorSyntaxError, type SelectorNode } from "./selectors.ts";
+import { matchesSelector, parseSelectors, SelectorSyntaxError, type SelectorNode, unescapeCss } from "./selectors.ts";
 
 /**
  * The page that a card's scripts see. All of it runs inside the interpreter together with the scripts, which may change
@@ -877,11 +877,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     return name.normalize("NFC").toLowerCase();
   };
   const mediaFile = (value: string) => media.get(localName(value) ?? "") ?? null;
+  const cssAddresses = (css: string) => [...css.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s][^()"']*))/gi)].map(([, double, single, bare]) => unescapeCss((double ?? single ?? bare).trim()));
   let shownFiles: Set<string | null> | undefined;
   /** Whether the card shows a file even without its scripts. The import keeps those, so that the package lacks what is missing. */
   const named = (name: string) => {
     const text = shownFiles ? "" : (input.question + input.answer).replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&#39;", "'").replaceAll("&amp;", "&");
-    shownFiles ??= new Set([...text.matchAll(/\s(?:src|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))|url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s][^()"']*))/gi)].map(([, ...forms]) => localName(forms.find((form) => form !== undefined) ?? "")));
+    shownFiles ??= new Set([...[...text.matchAll(/\s(?:src|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map(([, ...forms]) => forms.find((form) => form !== undefined) ?? ""), ...cssAddresses(text)].map(localName));
     return shownFiles.has(name);
   };
   /** Ends the run over a file that Anki may have. One that the package itself lacks is missing there too. */
@@ -1503,7 +1504,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       text.remove();
     }
     const shows = (address: string | null) => { if (address && mediaFile(address) === null) lacks(address); };
-    const paints = (css: string | null) => { for (const [, double, single, bare] of css?.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s][^()"']*))/gi) ?? []) shows((double ?? single ?? bare).trim()); };
+    const paints = (css: string | null) => { if (css) cssAddresses(css).forEach(shows); };
     for (const element of copy.descendants() as Iterable<any>) {
       if (/^(?:img|audio|video|source)$/.test(element.localName)) { shows(element.getAttribute("src")); shows(element.getAttribute("poster")); }
       if (element.localName === "image" && localName(element.getAttribute("href") ?? element.getAttribute("xlink:href") ?? "")) refuse("image inside a drawing");
