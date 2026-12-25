@@ -13,10 +13,8 @@ const formatterCache = new Map<string, Intl.DateTimeFormat>();
 const offsetCache = new Map<string, Map<number, number | null>>();
 const OFFSET_BUCKET_MS = 15 * 60_000;
 const OFFSET_CACHE_LIMIT = 50_000;
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
+const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
-const MAX_BOUNDARY_SEARCH_MINUTES = 27 * 60;
 
 export function getLearningTimeZone(profile: { timezone?: string | null } | null | undefined): string {
   return profile?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -229,14 +227,7 @@ export function addLearningDays(value: DateInput, days: number, options: Learnin
 }
 
 export function getNextLearningDayBoundaryDelay(value: DateInput, options: LearningDayOptions = {}): number | null {
-  const date = new Date(value);
-  const currentKey = getLearningDayKey(date, options);
-  if (!Number.isFinite(date.getTime()) || !currentKey) return null;
-
-  const firstMinute = Math.floor(date.getTime() / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
-  for (let offset = 0; offset <= MAX_BOUNDARY_SEARCH_MINUTES; offset += 1) {
-    const candidate = firstMinute + offset * MINUTE_MS;
-    if (getLearningDayKey(candidate, options) !== currentKey) return Math.max(0, candidate - date.getTime());
-  }
-  return null;
+  const time = new Date(value).getTime();
+  const range = getLearningDayRange(time, options);
+  return range && Math.max(0, range.end - time);
 }

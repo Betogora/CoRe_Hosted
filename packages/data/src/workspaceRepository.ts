@@ -158,6 +158,8 @@ export interface WorkspaceOutbox {
 /** The account's data on this device. Every platform brings its own implementation. */
 export interface WorkspaceRepository {
   outbox: WorkspaceOutbox;
+  /** The counts as the device held them on opening, for the day and time zone of its profile; null without decks. */
+  startDeckSummaries: Awaited<ReturnType<WorkspaceRepository["listDeckSummaries"]>> | null;
   flush: () => Promise<unknown>;
   close: () => void;
 
