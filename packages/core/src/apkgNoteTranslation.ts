@@ -387,7 +387,8 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
 
   for (const template of model.templates) {
     const front = analyzeTemplate(template.front, model);
-    // A front without any field of its own names them in a script or an attribute, where a class or style holds no text.
+    // A front without any field of its own names them in a script or, failing that, in an attribute; a class or style holds no text.
+    if (!front.refs.length) front.refs = analyzeTemplate(scriptFieldUses(template.front).join(" "), model).refs;
     if (!front.refs.length) front.refs = analyzeTemplate(fieldUses(template.front.replace(/\s(?:class|style)\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")).join(" "), model).refs;
     const back = analyzeTemplate(template.back, model);
     const frontOrdinals = new Set(front.refs.map((ref) => ref.ordinal));
@@ -756,10 +757,8 @@ function unescapeOcclusion(value: string) {
   return value.replace(/\\(.)/g, "$1");
 }
 
-const withinImage = (value: number) => Math.min(1, Math.max(0, value));
-
-/** The picture's edge cuts off a mask that reaches beyond it, in Anki as well; an empty one keeps its card. */
-const clipped = (start: number, size: number) => ({ start: withinImage(start), size: Math.max(.001, withinImage(start < 0 ? Number((size + start).toFixed(6)) : size)) });
+/** Anki's editor lets a mask drawn to the edge end a fraction beyond it, which our 0–1 positions exclude. */
+const withinImage = (value: number) => Math.abs(value - Math.min(1, Math.max(0, value))) < .01 ? Math.min(1, Math.max(0, value)) : value;
 
 /** Native Image Occlusion stores relative shapes as clozes: `{{c1::image-occlusion:rect:left=.1:…:oi=1}}`. */
 export function parseImageOcclusionField(html: string): OcclusionMask[] {
@@ -779,8 +778,7 @@ export function parseImageOcclusionField(html: string): OcclusionMask[] {
     if (kind === "rect" || kind === "ellipse") {
       const width = props.has("rx") ? number("rx") * 2 : number("width");
       const height = props.has("ry") ? number("ry") * 2 : number("height");
-      const [across, down] = [clipped(number("left"), width), clipped(number("top"), height)];
-      shape = { kind, left: across.start, top: down.start, width: across.size, height: down.size, angle };
+      shape = { kind, left: withinImage(number("left")), top: withinImage(number("top")), width: withinImage(width), height: withinImage(height), angle };
     } else if (kind === "polygon") {
       // Anki ignores the angle of polygons and moves their points so that their top-left corner lies at left/top.
       const points = (props.get("points") ?? "").trim().split(/\s+/).map((point) => point.split(",").map(Number) as [number, number]);

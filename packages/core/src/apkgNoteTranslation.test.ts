@@ -279,16 +279,15 @@ test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schri
   ]);
 });
 
-test("Masken über den Bildrand hinaus enden am Rand, statt die Notiz zur Feldliste zu machen", () => {
+test("Masken, die den Bildrand um Bruchteile überragen, enden am Rand, statt die Notiz zur Feldliste zu machen", () => {
   const masks = parseImageOcclusionField(
-    "{{c1::image-occlusion:rect:left=-.05:top=.25:width=.3:height=1.1}}{{c3::image-occlusion:rect:left=.2:top=.2:width=0:height=.1}}{{c2::image-occlusion:polygon:points=-.1,.1 .2,.1 .15,1.2}}{{c0::image-occlusion:text:text=A:left=-.01:top=.5}}",
+    "{{c1::image-occlusion:rect:left=-.0003:top=.25:width=.3:height=1.002}}{{c2::image-occlusion:polygon:points=-.001,.1 .2,.1 .15,1.004}}{{c3::image-occlusion:ellipse:left=-.1:top=.2:rx=.15:ry=.1}}",
   );
   assert.deepEqual(masks.map((mask) => mask.shape), [
-    { kind: "rect", left: 0, top: 0.25, width: 0.25, height: 1, angle: 0 },
-    { kind: "rect", left: 0.2, top: 0.2, width: 0.001, height: 0.1, angle: 0 },
+    { kind: "rect", left: 0, top: 0.25, width: 0.3, height: 1, angle: 0 },
     { kind: "polygon", points: [[0, 0.1], [0.2, 0.1], [0.15, 1]] },
-    { kind: "text", left: 0, top: 0.5, text: "A", scale: 1, fontSize: null, angle: 0 },
-  ]);
+    { kind: "ellipse", left: -0.1, top: 0.2, width: 0.3, height: 0.2, angle: 0 },
+  ], "eine deutlich überstehende Form würde verkleinert die Lösung freigeben");
 });
 
 test("Bildverdeckung wie in Anki: c0-Beschriftungen bleiben ohne eigene Karte stehen, c1,2 gehört zu beiden Karten", () => {
@@ -563,6 +562,17 @@ test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz d
   ]);
   const asked = graph.notes.map(({ content }) => content.interaction.kind === "reveal" ? content.interaction.prompts[0].questionFieldIds : null);
   assert.deepEqual(asked, [["f0"], ["f0"], null, ["f0"], ["f1"], ["f0"], ["f1"]]);
+});
+
+test("Baut ein Script die Vorderseite, fragt sein Feld und nicht eines aus einem Attribut", async () => {
+  const front = '<div data-kategorie="{{Kategorie}}" id="q"></div><script>q.innerHTML = "{{Frage}}"</script>';
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Kategorie", "Frage", "Antwort"], [[front, `${front}<hr id=answer>{{Antwort}}`]]) },
+    notes: [note("100", "8", ["Biologie", "Was ist DNA?", "Molekül"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  const interaction = graph.notes[0].content.interaction;
+  assert.deepEqual(interaction.kind === "reveal" && interaction.prompts[0].questionFieldIds, ["f1"]);
 });
 
 test("Sind alle offenen Felder der Vorderseite leer, fragen die eingeklappten", async () => {

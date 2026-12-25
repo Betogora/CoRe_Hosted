@@ -4,6 +4,7 @@ import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { NoteContent, NoteField, OcclusionShape } from "./coreTypes.ts";
 import { createNote } from "./coreModel.ts";
 import { colorContrast } from "./colorMath.ts";
+import { sanitizeNoteHtml } from "./htmlSafety.ts";
 import { compareTypedAnswer, evaluateNoteChoice, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
 
 const theme: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#d6a3d2", "success-surface": "#f5e8f4", danger: "#e28b68", "danger-surface": "#f8e2d9" } };
@@ -585,6 +586,8 @@ test("Aus Webseiten eingefügte Formeln erscheinen einmal, gesetzt aus ihrer TeX
     assert.match(notePlainText(shown), /^Aufwand O\(n3\) oder mehr$/);
   }
   assert.match(await show("<math><mi>x</mi></math> bleibt"), /x bleibt/);
+  assert.match(await show(`${math} und <img alt="b" class="mwe-math-fallback-image-inline" src="b.png">`), /<img/);
+  assert.match(sanitizeNoteHtml(math.replace("<mn>3</mn>", "{{c1::<mn>3</mn>}}")), /\{\{c1::3\}\}/);
 });
 
 test("Ein [latex]-Block mit Fließtext wird Text mit Formeln, einer aus einer Formel bleibt eine; ihr Inhalt schleust kein HTML ein", async () => {

@@ -251,12 +251,19 @@ export function withoutKatexLayout(html: string): string {
   return output + html.slice(cursor);
 }
 
+const clozeCount = (html: string) => html.match(/\{\{c\d/g)?.length;
+
 /** Formulas copied from Wikipedia or a KaTeX page carry their TeX source beside MathML that would end up as loose letters. */
-const pastedFormulas = (html: string) => !/application\/x-tex/i.test(html) ? html
-  : withoutKatexLayout(html.replace(/<math\b[\s\S]*?<\/math>/gi, (math) => {
+function pastedFormulas(html: string): string {
+  if (!/application\/x-tex/i.test(html)) return html;
+  const formulas = html.replace(/(<math\b[\s\S]*?<\/math>)((?:\s*<\/span>)*)(\s*<img\b[^>]*\bmwe-math-fallback-image[^>]*>)?/gi, (match, math: string, end: string) => {
     const tex = /<annotation\b[^>]*\bapplication\/x-tex\b[^>]*>([\s\S]*?)<\/annotation>/i.exec(math);
-    return tex ? `\\(${tex[1]}\\)` : math;
-  })).replace(/<img\b[^>]*\bmwe-math-fallback-image[^>]*>|\sclass="katex(?:-display)?"/gi, "");
+    return tex ? `\\(${tex[1]}\\)${end}` : match;
+  });
+  const output = withoutKatexLayout(formulas).replace(/\sclass="katex(?:-display)?"/gi, "");
+  // A deletion inside the MathML is missing from the source, and its card would go with it.
+  return clozeCount(output) === clozeCount(html) ? output : html;
+}
 
 /**
  * Drops elements whose content is no card text, up to the end if unclosed as in a browser, and keeps a `<` that starts

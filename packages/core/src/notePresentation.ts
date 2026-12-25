@@ -153,7 +153,7 @@ const DISPLAY_ENVIRONMENT = /\\begin\{(?:align|alignat|gather|equation)\*?\}/;
 const PLAIN_TEX_MACROS = Object.fromEntries(["matrix", "pmatrix", "cases"].map((name) => [`\\${name}`, `\\begin{${name}}#1\\end{${name}}`]));
 /** MathJax takes `%`, `#`, `&`, `_` and `^` inside `\text{…}` literally; content with commands of its own stays. */
 const literalText = (tex: string) => tex.replace(/(\\(?:text(?:tt|bf|it|rm|sf|normal)?|mbox)\s*\{)((?:[^{}]|\{[^{}]*\})*)(?=\})/g, (match, open: string, content: string) =>
-  /\\[a-z]+|(?<!\\)\$/i.test(content) ? match : open + content.replace(/(?<!\\)[%#&_]/g, "\\$&").replace(/(?<!\\)\^/g, "\\textasciicircum "));
+  /\\(?:[a-z]+|\()|(?<!\\)\$/i.test(content) ? match : open + content.replace(/(?<!\\)[%#&_]/g, "\\$&").replace(/(?<!\\)\^/g, "\\textasciicircum "));
 const LATEX_MATH = /(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|(?<!\\)\\\[([\s\S]+?)\\\]|(?<!\\)\$([\s\S]+?)(?<!\\)\$|\\\(([\s\S]+?)\\\)|(\\begin\{((?:align|equation|gather)\*?)\}[\s\S]+?\\end\{\6\})/g;
 const LATEX_STYLES: Record<string, string> = { textbf: "b", textit: "i", emph: "i", textsl: "i", underline: "u", textrm: "span", text: "span", mbox: "span" };
 
