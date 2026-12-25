@@ -102,9 +102,11 @@ export function CardPresentationSurface({
   React.useEffect(() => { void loadPresentationFontCss(); }, []);
   React.useEffect(() => () => { frameFitCleanupRef.current?.(); }, []);
 
+  // Fixed per presentation: a later render must not put a font loaded meanwhile into `srcdoc`, which would reload the frame.
+  const fontFaceCss = React.useMemo(() => cachedPresentationFontCss, [presentation]);
   const srcdoc = React.useMemo(
-    () => presentation ? resolvePresentationMedia(presentation.srcdoc.replace("<style>", `<style>${cachedPresentationFontCss}`), mediaUrls) : "",
-    [mediaUrls, presentation],
+    () => presentation ? resolvePresentationMedia(presentation.srcdoc.replace("<style>", `<style>${fontFaceCss}`), mediaUrls) : "",
+    [fontFaceCss, mediaUrls, presentation],
   );
 
   // A new document keeps the frame's height until it is measured on load; collapsing here showed as a blank jump.
@@ -160,7 +162,7 @@ export function CardPresentationSurface({
             loadedRef.current = true;
             resizeReviewFrame();
             const frameDocument = frameRef.current?.contentDocument;
-            // A font that arrives after the document joins its style: a new `srcdoc` would reload the frame under the reader.
+            // A font that arrives after the document joins its style instead.
             void loadPresentationFontCss().then((css) => {
               const style = frameDocument?.querySelector("style");
               if (style && !style.textContent.includes(css)) style.prepend(css);

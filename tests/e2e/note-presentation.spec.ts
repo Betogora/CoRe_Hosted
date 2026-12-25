@@ -172,6 +172,9 @@ test("Kartenbausteine: Eine spät geladene Kartenschrift lädt den Rahmen nicht 
   releaseFont();
   await expect.poll(() => root.locator("style").textContent()).toContain('@font-face{font-family:"Manrope Variable"');
   await expect(root).toHaveAttribute("data-first-document", "true");
+  await page.locator('[data-note-demo="math"]').getByRole("button", { name: "Aufdecken", exact: true }).click();
+  await expect(page.locator('[data-note-demo="math"]').frameLocator('iframe[title="Antwort"]').locator("code")).toBeAttached();
+  await expect(root).toHaveAttribute("data-first-document", "true");
 });
 
 test("Bisheriger Kartenrahmen: Review, Inhaltsansicht und Vorschau bleiben bedienbar", async ({ page }) => {
