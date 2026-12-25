@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { ANKI_PACKAGE_MAX_BYTES, readAnkiPackage, type AnkiPackage, type AnkiPackageMediaFile } from "./apkgImportInternal.ts";
 import { createNote, planNoteContentChange } from "./coreModel.ts";
 import { parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { renderCard, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
+import { createZipWriter } from "./zipWriter.ts";
 
 const IMPORTED_AT = "2026-10-07T12:00:00.000Z";
 const CREATED_SECONDS = Date.parse("2026-01-01T00:00:00.000Z") / 1000;
@@ -434,6 +439,34 @@ test("Moderne Pakete ordnen Medien per Position ihrem ZIP-Eintrag zu", async () 
   assert.equal(pkg.media.format, "media-entries");
   for (const file of pkg.media.files) {
     assert.equal(createHash("sha1").update(await file.readBytes()).digest("hex"), file.sha1, file.name);
+  }
+});
+
+test("Kennungen jenseits von 2^53 behalten alle Ziffern: Notizen, Karten, Notiztyp und Stapel finden zusammen", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "core-apkg-"));
+  try {
+    const file = path.join(directory, "collection.anki2");
+    const database = new DatabaseSync(file);
+    const type = "378289181275277821", deck = "1087209932333213627";
+    database.exec("CREATE TABLE col (id integer primary key, crt integer, models text, decks text); CREATE TABLE notes (id integer primary key, guid text, mid integer, mod integer, tags text, flds text); CREATE TABLE cards (id integer primary key, nid integer, did integer, ord integer, type integer, queue integer, due integer)");
+    database.prepare("INSERT INTO col VALUES (1, 1600000000, ?, ?)").run(
+      `{"${type}":{"id":${type},"name":"Boot","type":0,"css":"","flds":[{"name":"Frage","ord":0},{"name":"Antwort","ord":1}],"tmpls":[{"name":"Karte","ord":0,"qfmt":"{{Frage}}","afmt":"{{Antwort}}"}]}}`,
+      `{"${deck}":{"id":${deck},"name":"Signale","dyn":0}}`,
+    );
+    const ids = [187959987975030921n, 187959987975030923n, 577871035062844711n];
+    ids.forEach((id, index) => {
+      database.prepare("INSERT INTO notes VALUES (?, ?, ?, 1700000000, '', ?)").run(id, `g${index}`, BigInt(type), `Frage ${index}\u001fAntwort ${index}`);
+      database.prepare("INSERT INTO cards VALUES (?, ?, ?, 0, 0, 0, ?)").run(id + 7n, id, BigInt(deck), index);
+    });
+    database.close();
+    const zip = createZipWriter();
+    await zip.add("collection.anki2", new Blob([readFileSync(file)]));
+    const graph = await translateAnkiPackage(await readAnkiPackage(new File([zip.finish()], "boot.apkg")), { importedAt: IMPORTED_AT });
+    assert.deepEqual(graph.notes.map(({ content }) => content.fields[0].html), ["Frage 0", "Frage 1", "Frage 2"]);
+    const signals = graph.decks.find(({ name }) => name === "Signale");
+    assert.deepEqual(graph.cards.map(({ deckId }) => deckId), [signals?.id, signals?.id, signals?.id]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 

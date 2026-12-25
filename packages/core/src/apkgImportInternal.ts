@@ -166,8 +166,9 @@ function getDecksFromCollection(colRows: SqliteRow[]) {
   // The collection's JSON column holds an object of decks; it is deliberately not validated here.
   const deckMap = parseJson(first.decks, {}) as Record<string, SqliteRow>;
 
-  return Object.values(deckMap).map((deck) => ({
-    id: String(deck.id ?? ""),
+  // Of an id beyond 2^53 only the key keeps all digits.
+  return Object.entries(deckMap).map(([id, deck]) => ({
+    id,
     name: deck.name ?? "Anki Deck",
     filtered: Number(deck.dyn ?? 0) === 1,
   }));
