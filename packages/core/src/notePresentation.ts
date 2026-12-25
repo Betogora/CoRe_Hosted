@@ -1,7 +1,7 @@
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { SOUND_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptPage, type CardScripts } from "./cardScriptProtocol.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
-import { compileSafeTemplate, LEFT_OUT_MARK, rubyText, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
+import { compileSafeTemplate, LEFT_OUT_MARK, rubyText, fieldUses, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript, packagedScriptFiles, readsTemplate, showsOwnTemplate, showsTemplateTexts } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
@@ -485,6 +485,9 @@ interface CoreTemplate {
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
   inTags: string[];
   inScripts: string[];
+  /** Every field the back names, and those that the front hides by CSS while the back shows them: they answer. */
+  onBack: string[];
+  revealed: string[];
   /** Front fields in `<div hidden>`, unless a script there looks for it or draws: a picture then only loads for the back and may hold its solution. */
   preloaded: string[];
   /** A field as the CSS shows it on a side. */
@@ -503,7 +506,8 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
     const [front, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
     const frontTexts = new Set(flat(front).map((node) => node.kind === "text" ? notePlainText(node.value) : ""));
-    const visible = new Set([...fieldIds(front), ...fieldIds(back)]);
+    const shownBehind = fieldIds(back);
+    const visible = new Set([...fieldIds(front), ...shownBehind]);
     const [markupFront, markupBack] = [template.front, template.back].map((html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, ""));
     const invisible = (html: string) => [...new Set(fieldIds(templateNodes(source, html)))].filter((id) => !visible.has(id));
     const concealed = { front: invisible(markupFront.replace(/<[^>]*>/g, "")), back: invisible(markupBack.replace(/<[^>]*>/g, "")) };
@@ -528,6 +532,8 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
         }]];
       })),
       concealed,
+      onBack: fieldIds(templateNodes(source, fieldUses(template.back).join(""))),
+      revealed: fieldIds(templateNodes(source, markupFront.replace(/<[^>]*>/g, ""))).filter((id) => shownBehind.includes(id) && !fieldIds(front).includes(id)),
       inScripts: invisible(scriptFieldUses(`${template.front}${template.back}`).join("")),
       preloaded: /<canvas\b|\[hidden\]|\(\s*["'`][^"'`]*\bimg\b/i.test(template.front) ? [] : fieldIds(templateNodes(source, [...markupFront.matchAll(/<(\w+) hidden>\s*(\{\{[^{}]*\}\})\s*<\/\1>/gi)].map((match) => match[2]).join(""))),
       inTags: invisible(markupFront + markupBack).filter((id) => !concealed.front.includes(id) && !concealed.back.includes(id)),
@@ -550,12 +556,15 @@ const pageTypeIn = (value: string, context: LayoutContext) =>
   context.solved ? `<code id=typeans>${escapeHtml(notePlainText(value))}</code>` : `<center><input type=text id=typeans ${TYPE_IN_ATTRIBUTE}></center>`;
 
 function layoutFilter(value: string, filter: string, name: string, context: LayoutContext) {
-  if (filter === "text") return escapeHtml(notePlainText(value));
+  // On Anki's page the plain text is markup again, so a script can take a field as JSON.
+  if (filter === "text") return context.page ? notePlainText(value.replace(/<!--[\s\S]*?-->|<[^>]*>/g, "")) : escapeHtml(notePlainText(value));
   // Anki shows nothing for a field without a deletion of this card, e.g. `{{cloze:Extra}}` on another card.
   if (filter === "cloze") {
     if (!hasCloze(value, context.ordinal) || (isCoreContext(context) && context.cloze === "skip")) return "";
     context.deletion = true;
-    return !isCoreContext(context) ? renderClozes(value, context.ordinal, context.side, false, "", context.page ? "page" : "layout")
+    // Anki leaves no tag inside a formula, so a script finds it in one piece.
+    if (context.page) return renderClozes(value, context.ordinal, context.side, false, "", "page").replace(/\\[([][\s\S]*?\\[\])]/g, (formula) => formula.replace(/<[^>]*>/g, ""));
+    return !isCoreContext(context) ? renderClozes(value, context.ordinal, context.side, false, "", "layout")
       : context.cloze ? value : renderClozes(value, context.ordinal, context.side, false, context.accent);
   }
   if (filter === "hint") {
@@ -721,6 +730,7 @@ interface TemplateCard { note: Note; card: Card; source: NoteTypeSource; templat
 
 /** Anki's card number: the deletion number of a cloze card, otherwise the template's; `{{cloze:}}` and `{{#c2}}` use it. */
 function cardNumber({ card, template }: TemplateCard) {
+  if (card.promptKey.startsWith("anki-")) return Number(card.promptKey.slice(5)) + 1;
   const deletion = Number(card.promptKey.split(":")[1]);
   return Number.isFinite(deletion) ? deletion : template.ordinal + 1;
 }
@@ -791,8 +801,12 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const preloaded = asking.some((field) => prepared.preloaded.includes(field.id) && !notePlainText(field.html));
   const filled = preloaded ? [] : asking.filter((field) => field.html.trim());
   const scripted = cloze ? !context.deletion : !context.shown.size || (filled.length > 0 && !filled.some((field) => context.shown.has(field.id)));
-  const asked = scripted ? filled : [];
-  if (scripted && (asked.length || !occlusion)) {
+  // A script would have kept the answer apart: a text that the back reveals, or the only one that the card has. For a picture `preloaded` decides.
+  const answered = !scripted || !prompt ? [] : filled.filter((field) => notePlainText(field.html) && (prepared.revealed.includes(field.id)
+    || (filled.length === 1 && !prepared.onBack.some((id) => id !== field.id && context.fields.get(id)?.html.trim()))));
+  const asked = scripted ? filled.filter((field) => !answered.includes(field)) : [];
+  if (answered.length && !asked.length) question += '<p class="core-note-instruction">Die Frage entsteht durch ein Script, das hier nicht läuft.</p>';
+  else if (scripted && (asked.length || !occlusion)) {
     if (!asked.length && !(preloaded && notePlainText(question))) return null;
     const folded = question.search(/<details\b|$/);
     question = question.slice(0, folded) + blocks(asked) + question.slice(folded);
@@ -932,9 +946,11 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
     if (found) media.push(found);
     return found;
   };
+  // A picture the author wrote leaves its place even if the package lacks the file, as in Anki.
+  const pictures = new Set([...(question + answer).matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => (match[1] ?? match[2]).replace(/&amp;/g, "&")).filter((name) => !/[:/\\?#]/.test(name)));
   // The note type's own CSS stands before what the template and its scripts add.
   const added = page.styles.filter((text) => text !== source.css).map((text) => sanitizeScriptedCss(text, file)).join("\n");
-  const { html, css } = sanitizeScriptedHtml(page.html, `${layoutCss(source).css}\n${added}`, { links: linkAddresses(question + answer), file });
+  const { html, css } = sanitizeScriptedHtml(page.html, `${layoutCss(source).css}\n${added}`, { links: linkAddresses(question + answer), file: (name) => file(name) ?? (pictures.has(name) ? name : null) });
   // Like the author's links, a sound the author wrote stays even if the package lacks it.
   const written = new Set([...(expanded.question + expanded.answer).matchAll(/\[sound:([^\]\r\n]+)\]/gi)].map((match) => match[1].replace(/&amp;/g, "&").trim()));
   const sounds = html.replace(/\[sound:([^[\]\r\n]*)?(\])?/gi, (match, name: string | undefined, end: string | undefined) => {

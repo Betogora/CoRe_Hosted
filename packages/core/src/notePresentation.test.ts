@@ -362,6 +362,8 @@ test("Karten mit Scripts: das Script bekommt die Seite wie in Anki; eine getippt
   });
   assert.match(asked[0].question, /Das <span class="cloze" data-cloze="Herz" data-ordinal="1">\[\.\.\.\]<\/span> pumpt\|a b C/);
   assert.match(asked[0].answer, /Das <span class="cloze" data-ordinal="1">Herz<\/span> pumpt <code id=typeans>Herz<\/code>/);
+  await renderLayout(layoutSource(["Text"], `{{cloze:Text}}${run}`, "", { kind: 1 }), ["{{c1::Salz}}: \\({{c1::a::b}}+c\\)"], "question", { fields: [["Text", "prompt"]], interaction: { kind: "cloze" }, promptKey: "cloze:1", scripts });
+  assert.match(asked.at(-1)!.question, /\[\.\.\.\]<\/span>: \\\(\[b\]\+c\\\)/);
   assert.equal(sanitizeStyledNoteHtml('<div id="wert" data-custom="2" style="display:none">x</div>'), '<div id="wert" data-custom="2" style="display:none">x</div>');
 });
 
@@ -369,6 +371,8 @@ test("Karten mit Scripts: Töne kommen aus dem Paket, und eine bösartige Ausgab
   const missing = await renderScripted("[sound:fehlt.mp3] [sound:fremd.mp3]", { front: `[sound:fehlt.mp3]${SCRIPTED_FRONT}` });
   assert.match(missing.body, /src="fehlt\.mp3"/);
   assert.doesNotMatch(missing.body, /fremd/);
+  const picture = await renderScripted('<img src="fehlt.png"><img src="gebaut.png">', { front: `<img src="fehlt.png">${SCRIPTED_FRONT}` });
+  assert.match(picture.body, /<img src="fehlt\.png" \/><img \/>/);
   const { body } = await renderScripted("[sound:ton.mp3] [sound:https://evil.example/129] [sound:https://evil.example/[sound:y]129]", { media: ["ton.mp3"] });
   assert.match(body, /src="ton\.mp3"/);
   assert.doesNotMatch(body, /src="[^"]*evil/);
@@ -701,6 +705,26 @@ test("Verstecktes und Bedienelemente der Vorlage verraten vorn nichts und stehen
 test("Baut nur ein Script die Vorderseite auf, zeigt das CoRe-Design die Felder nach ihrer Rolle", async () => {
   const source = layoutSource(POKEMON_NAMES, '<div id="ziel"></div><div hidden>{{Nummer}}</div><script>build()</script>', "{{Name}}", { css: PLAIN_CSS });
   assert.equal((await renderLayout(source, ["Karpador", "129", "", "", ""], "question")).accessibleText, "129");
+});
+
+test("Ohne ihr Script verrät eine Vorderseite nicht, was erst hinten steht", async () => {
+  const text = async (front: string, back: string, values: string[], side: "question" | "answer") => (await renderLayout(layoutSource(["Daten", "Name"], front, back), values, side, {
+    fields: [["Daten", "prompt"], ["Name", "prompt"]], interaction: { kind: "reveal", prompts: [{ key: "anki-0", name: "Karte", instruction: "", questionFieldIds: ["f0", "f1"], answerFieldIds: [], requires: null, typeInFieldId: null }] },
+  })).accessibleText;
+  const only = ["Frage und Lösung", ""];
+  assert.equal(await text("<script>zeige({{text:Daten}})</script>", "<script>loese({{text:Daten}})</script>", only, "question"), "Die Frage entsteht durch ein Script, das hier nicht läuft.");
+  assert.match(await text("<script>zeige({{text:Daten}})</script>", "<script>loese({{text:Daten}})</script>", only, "answer"), /Frage und Lösung/);
+  assert.equal(await text('<p>Welches Land?</p><b hidden>{{Name}}</b><script>karte("{{Daten}}")</script>', "<b>{{Name}}</b>", ["KN", "Nevis"], "question"), "Welches Land? KN");
+  assert.equal(await text('<script>karte("{{Daten}}")</script>', "{{Name}}", ["KN", "Nevis"], "question"), "KN Nevis", "Beide Felder fragen.");
+});
+
+test("Karten mit Scripts: {{text:}} gibt einem Script den reinen Text ohne Maskierung", async () => {
+  const asked: CardScriptSides[] = [];
+  await renderLayout(layoutSource(["Daten"], "<script>const daten = {{text:Daten}}</script>", ""), ['{&quot;a&quot;:<b>"&lt;"</b>}'], "question", {
+    fields: [["Daten", "prompt"]], interaction: { kind: "reveal", prompts: [{ key: "anki-0", name: "Karte", instruction: "", questionFieldIds: ["f0"], answerFieldIds: [], requires: null, typeInFieldId: null }] },
+    scripts: { media: new Set(), run: async (sides) => { asked.push(sides); return null; } },
+  });
+  assert.match(asked[0].question, /const daten = \{"a":"<"\}<\/script>/);
 });
 
 test("Lücken im CoRe-Design folgen der Vorlage und zeigen den Text aufgedeckt nur einmal", async () => {
