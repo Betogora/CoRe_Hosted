@@ -22,7 +22,7 @@ import { confirmMutationRevisions, ENTITY_TABLES, markMutationsFailed, pendingId
 import { cardEntry, createSchema, editedCardEntry, jsonRows, putCards, putMeta, putNotes, putVariants, readCards, readEntries, readMeta, readNotes } from "./replicaRows.ts";
 import { changeStudies, loadReviewSession, putReviewEvents, writeStudyAnswer, type StudyChange } from "./replicaReviews.ts";
 import { createReplicaSearch, readDeckPage } from "./replicaSearch.ts";
-import { initialSnapshot, type ReplicaDelta, type ReplicaSnapshot } from "./replicaSnapshot.ts";
+import { initialSnapshot, type OpenedReplica, type ReplicaDelta, type ReplicaSnapshot } from "./replicaSnapshot.ts";
 import { applyAccountStudyOverview, applyCatalogChanges, applyDueForecast, countsReviewDaysIn, isAheadOfCloud, listDeckSummaries, loadDueForecast, putDeckStudySummaries, startReviewDayCounts, type CatalogChange } from "./replicaStudyOverview.ts";
 import { idList, type SqlDatabase, type SqlSession } from "./sqlDatabase.ts";
 
@@ -229,6 +229,14 @@ export function createReplicaStore({ database, userId, publish }: { database: Sq
     conflictCardIds: await readMeta<string[]>(session, CONFLICT_CARDS_KEY) ?? [],
     outbox: await readOutbox(session),
   });
+  /** The main thread is busy during a start, so a second call for the first counts would wait there twice. */
+  const readStartSummaries = async (session: SqlSession, { shell: { profile, decks }, status }: ReplicaSnapshot) => {
+    const startedAt = performance.now();
+    const request = { dayStartHour: Number(profile.schedulerPreferences?.dayStartHour ?? 0), timeZone: profile.timezone };
+    if (!await countsReviewDaysIn(session, request)) await startReviewDayCounts(session, request);
+    const summaries = await listDeckSummaries(session, decks, status.catalogCompleteness, request);
+    return { ...summaries, readMs: performance.now() - startedAt };
+  };
 
   const operations = {
     /** Null while the caller's copy is current. */
@@ -347,13 +355,13 @@ export function createReplicaStore({ database, userId, publish }: { database: Sq
   return {
     operations,
     /** Creates the tables on first use; `initialState` only fills an empty database. */
-    open: (initialState: WorkspaceState) => database.write(async (session) => {
+    open: (initialState: WorkspaceState): Promise<OpenedReplica> => database.write(async (session) => {
       await createSchema(session);
       await renameAnkiReviews(session);
       if (await readMeta(session, "version") === null) await writeInitialState({ all: session.all, run: session.run, userId, changes: emptyChanges() }, initialState);
       const opened = await snapshot(session);
       knownVersion = opened.version;
-      return opened;
+      return opened.shell.decks.length ? { ...opened, startSummaries: await readStartSummaries(session, opened) } : opened;
     }),
     /** `chunks` are read one at a time, each only after the one before is stored. */
     commitImport: (chunks: AsyncIterable<ImportGraphChunk>, settings: ImportCommitSettings, onCommittedCards: (count: number) => void) => runImportCommit({ write, isAwaited: database.isAwaited }, chunks, settings, onCommittedCards),
