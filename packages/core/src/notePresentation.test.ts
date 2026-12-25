@@ -651,6 +651,7 @@ test("Schreibt erst ein Script die Antwort, folgen seine Felder; zeigt die Rück
   assert.doesNotMatch(await answer("{{Satz}}{{Bild}}"), /Er spricht/);
   options.fields[2][1] = "answer";
   assert.match(await answer("{{Satz}}{{Bild}}"), /Übersetzung Er spricht$/, "eine andere Karte der Notiz fragt danach");
+  assert.equal((await answer('{{Satz}}{{Bild}}<p style="display:none">{{Übersetzung}}</p>')).match(/Er spricht/g)?.length, 1);
 });
 
 test("Zeigt die Vorderseite ohne Script nur eingeklappte Hinweise, steht das Fragefeld darüber, wie das CSS es zeigt", async () => {
