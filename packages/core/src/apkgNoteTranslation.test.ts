@@ -289,7 +289,7 @@ test("Masken über den Bildrand hinaus enden am Rand und geben dabei nichts frei
   const rect = (left: number, top: number, width: number, height: number) => ({ kind: "rect", left, top, width, height, angle: 0 });
   assert.deepEqual(rounded, [
     rect(0, .25, .3, 1), { kind: "polygon", points: [[0, .1], [.2, .1], [.15, 1]] },
-    rect(0, .2, .2, .2), rect(0, .5, .25, .25), rect(.5, .5, .5, .5), rect(1, 1, .001, .001), rect(.5, .5, .001, .1),
+    rect(0, .2, .2, .2), rect(0, .5, .25, .25), rect(.5, .5, .5, .5), rect(.999, .999, .001, .001), rect(.5, .5, .001, .1),
   ]);
 });
 

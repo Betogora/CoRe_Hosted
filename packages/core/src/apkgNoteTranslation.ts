@@ -789,7 +789,8 @@ function withinImage(shape: Extract<OcclusionShape, { kind: "rect" | "ellipse" |
     const [start, size] = polygon ? [] : axis ? [shape.top, shape.height] : [shape.left, shape.width];
     const ends = polygon ? shape.points.map((point) => point[axis]) : [start! - turned, start! + size! + turned];
     // A mask outside the image keeps its card.
-    return { start: clamped(Math.min(...ends)), size: Math.max(.001, clamped(Math.max(...ends)) - clamped(Math.min(...ends))) };
+    const near = Math.min(.999, clamped(Math.min(...ends)));
+    return { start: near, size: Math.max(.001, clamped(Math.max(...ends)) - near) };
   };
   const [x, y] = [edges(0), edges(1)];
   return { kind: "rect", left: x.start, top: y.start, width: x.size, height: y.size, angle: 0 };
