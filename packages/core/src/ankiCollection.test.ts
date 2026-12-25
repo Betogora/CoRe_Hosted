@@ -6,7 +6,6 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { rustSourceHash } from "../../../scripts/buildAnkiCollection.ts";
 import { decodeAnkiRowBatch, openAnkiCollection } from "./ankiCollection.ts";
-import { RUST_SOURCE_HASH } from "./ankiCollectionBinary.ts";
 
 const open = (bytes: Uint8Array) => openAnkiCollection(async (file) => {
   // Uneven pieces, as the ZIP reader hands them over.
@@ -47,7 +46,8 @@ function randomValue({ next, below }: ReturnType<typeof createRandom>) {
 }
 
 test("das eingecheckte WebAssembly stammt aus den Rust-Quellen daneben", () => {
-  assert.equal(RUST_SOURCE_HASH, rustSourceHash(), "Nach einer Änderung unter packages/core/rust `npm run wasm:build` ausführen.");
+  const binary = readFileSync(new URL("./ankiCollectionBinary.ts", import.meta.url), "utf8");
+  assert.equal(/Rust sources: (\w+)/.exec(binary)?.[1], rustSourceHash(), "Nach einer Änderung unter packages/core/rust `npm run wasm:build` ausführen.");
 });
 
 test("zufällige Datenbanken liest der Import wie das native SQLite: Seitengrößen, Überlaufseiten, große IDs, Löschungen", async () => {

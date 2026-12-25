@@ -5,7 +5,10 @@ import test from "node:test";
 import { MessageChannel } from "node:worker_threads";
 import { createApkgImportPreview } from "./apkgImport.ts";
 import { APKG_WORKER_PROTOCOL_VERSION, APKG_WORKER_VERSION_MESSAGE } from "./apkgImportWorkerProtocol.ts";
+import { zstdCompressSync } from "node:zlib";
 import { createImportGraphChunks, createImportMediaGroups } from "#core/apkgImportGraph.ts";
+import { readZipArchive } from "#core/zipReader.ts";
+import { createZipWriter } from "#core/zipWriter.ts";
 import { translateFile } from "./apkgTranslation.ts";
 import { readImportGraph, serveImportGraph } from "#data/replica/importGraphPort.ts";
 import type { ImportGraph, ImportGraphPort, ImportMediaFile } from "#data/workspaceRepository.ts";
@@ -254,6 +257,31 @@ test("Pakete ohne importierbare Inhalte und kaputte Archive werden sichtbar abge
   await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/empty-latest.apkg")), { message: "Keine importierbaren Anki-Inhalte mit Karten erkannt." });
   await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/broken.apkg")), { message: "Die APKG-Datei enthält kein gültiges ZIP-Verzeichnis." });
   await assert.rejects(createApkgImportPreview(new File([], "stapel.zip")), /\.apkg oder \.colpkg/);
+});
+
+test("beschädigte Datenbanken im Paket enden mit ihrer Ursache", async () => {
+  const collection = await (await readZipArchive(await fixtureFile("world-capitals.apkg"))).getEntry("collection.anki2")!.readBytes();
+  const preview = async (name: string, bytes: Uint8Array<ArrayBuffer>, patch?: (archive: Uint8Array<ArrayBuffer>) => void) => {
+    const writer = createZipWriter();
+    await writer.add(name, new Blob([bytes]), { compress: true });
+    // Newer packages keep a readable stub beside the real collection, which must not take its place.
+    if (name !== "collection.anki2") await writer.add("collection.anki2", new Blob([collection]));
+    const archive = new Uint8Array(await writer.finish().arrayBuffer());
+    patch?.(archive);
+    return createApkgImportPreview(new File([archive], "stapel.apkg"));
+  };
+  const zstd = new Uint8Array(zstdCompressSync(collection));
+
+  assert.equal((await preview("collection.anki21b", zstd)).commitGraph.noteCount, 245);
+  await assert.rejects(preview("collection.anki2", collection.slice(0, collection.length / 2)), /Anki-Collection|SQLite|XX/);
+  await assert.rejects(preview("collection.anki21b", zstd.slice(0, zstd.length / 2)), { message: "Die Zstandard-Daten sind beschädigt." });
+  await assert.rejects(preview("collection.anki2", collection, (archive) => archive.fill(0xff, 200, 300)), { message: 'ZIP-Eintrag "collection.anki2" ist beschädigt.' });
+  // The declared size stands in the local header and again in the directory.
+  await assert.rejects(preview("collection.anki2", collection, (archive) => {
+    const view = new DataView(archive.buffer);
+    view.setUint32(22, 1000, true);
+    view.setUint32(view.getUint32(archive.length - 6, true) + 24, 1000, true);
+  }), { message: 'ZIP-Eintrag "collection.anki2" wurde mit unerwarteter Größe entpackt.' });
 });
 
 test("ohne Worker verweigert ein Browser den APKG-Import", async () => {

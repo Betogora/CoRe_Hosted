@@ -26,7 +26,7 @@ function build() {
     env: { ...process.env, RUSTFLAGS: `--remap-path-prefix=${home}=/cargo --remap-path-prefix=${CRATE}=/crate` },
   });
   const binary = readFileSync(path.join(target, "wasm32-unknown-unknown/release/anki_package.wasm"));
-  writeFileSync(OUTPUT, `// Generated from packages/core/rust by \`npm run wasm:build\`; do not edit.\nexport const RUST_SOURCE_HASH = "${rustSourceHash()}";\nexport const ANKI_COLLECTION_WASM = "${binary.toString("base64")}";\n`);
+  writeFileSync(OUTPUT, `// Generated from packages/core/rust by \`npm run wasm:build\`; do not edit.\n// Rust sources: ${rustSourceHash()}\nexport const ANKI_COLLECTION_WASM = "${binary.toString("base64")}";\n`);
   console.log(`${path.relative(process.cwd(), OUTPUT)}: ${(binary.length / 1024).toFixed(1)} KiB WebAssembly`);
 }
 

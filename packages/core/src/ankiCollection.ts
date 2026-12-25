@@ -2,6 +2,12 @@ import { ANKI_COLLECTION_WASM } from "./ankiCollectionBinary.ts";
 
 export type SqliteRow = Record<string, unknown>;
 
+/** Every runtime has it, but only the browser's type library, which the packages leave out, describes it. */
+declare const WebAssembly: {
+  compile(bytes: Uint8Array): Promise<object>;
+  instantiate(module: object, imports: object): Promise<{ exports: unknown }>;
+};
+
 interface AnkiCollectionExports {
   memory: { buffer: ArrayBuffer };
   allocate(length: number): number;
@@ -26,11 +32,11 @@ const MAX_FILE_BYTES = 512 * 1024 ** 2;
 const enum Kind { Missing, Null, Number, BigInteger, Text, Blob }
 
 const textDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
-let compiled: Promise<WebAssembly.Module> | null = null;
+let compiled: Promise<object> | null = null;
 
 async function instantiate() {
   compiled ??= WebAssembly.compile(Uint8Array.from(atob(ANKI_COLLECTION_WASM), (character) => character.charCodeAt(0)));
-  const wasm = (await WebAssembly.instantiate(await compiled, {})).exports as unknown as AnkiCollectionExports;
+  const wasm = (await WebAssembly.instantiate(await compiled, {})).exports as AnkiCollectionExports;
   const result = () => new Uint8Array(wasm.memory.buffer, wasm.result_pointer(), wasm.result_length());
   /** The module stops only when memory runs out; its own errors arrive as messages. */
   const call = (work: () => number) => {

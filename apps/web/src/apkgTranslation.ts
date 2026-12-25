@@ -12,7 +12,8 @@ export type TranslationThreadRequest =
   | { kind: "translate"; id: number; batch: Uint8Array<ArrayBuffer> };
 export type TranslationThreadResponse = { id: number; part: EncodedTranslationPart } | { id: number; error: string };
 
-const MAX_THREADS = 4;
+/** Each thread adds about 110 MB to the peak of a large import; a third and fourth hardly shorten it. */
+const THREADS = 2;
 
 export function createRowTranslator(head: AnkiPackageHead, { seed, importedAt }: TranslationSettings): RowTranslator {
   const translate = createPackageTranslator(head, { importedAt, idOf: importIds(seed) });
@@ -41,7 +42,7 @@ function openThread(message: TranslationThreadRequest) {
   return { translate, close: () => worker.terminate() };
 }
 
-/** Translates a package file in this thread and, where workers can start workers, in up to four more. */
+/** Translates a package file in this thread and, where workers can start workers, in two more. */
 export function translateFile(file: Blob & { name: string }, onStep: (step: string) => void) {
   const settings = { seed: makeId(), importedAt: new Date().toISOString() };
   return translatePackageFile(file, {
@@ -49,10 +50,9 @@ export function translateFile(file: Blob & { name: string }, onStep: (step: stri
     translatorFor: (head) => createRowTranslator(head, settings),
     openThreads(head): TranslationThreads | null {
       // One core stays with this thread, which reads the collection, and one with the app.
-      const count = typeof Worker === "function" ? Math.min(MAX_THREADS, navigator.hardwareConcurrency - 2) : 0;
-      if (count < 2) return null;
+      if (typeof Worker !== "function" || navigator.hardwareConcurrency < THREADS + 2) return null;
       const message = { kind: "open" as const, head: detachPackageHead(head), file, settings };
-      const threads = Array.from({ length: count }, () => openThread(message));
+      const threads = Array.from({ length: THREADS }, () => openThread(message));
       return { translators: threads.map(({ translate }) => translate), close: () => threads.forEach(({ close }) => close()) };
     },
   });

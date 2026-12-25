@@ -51,7 +51,7 @@ function inflateEntries(bytes: Uint8Array<ArrayBuffer>): Promise<NoteEntry[]> {
   const writer = writable.getWriter();
   void writer.write(bytes);
   void writer.close();
-  return new Response(readable).json();
+  return new Response(readable).json() as Promise<NoteEntry[]>;
 }
 
 export async function encodeTranslationPart({ notes, cards, noteSources, reviewEvents, ...part }: ApkgTranslationPart, textOf: (note: Note) => NoteTextIndex): Promise<EncodedTranslationPart> {

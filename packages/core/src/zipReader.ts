@@ -92,13 +92,17 @@ function getName(bytes: Uint8Array, start: number, length: number) {
 /** Deflate shrinks data at most 1,032-fold; a larger declared size is a lie that would only reserve memory. */
 const MAX_DEFLATE_RATIO = 1_032;
 
-async function inflateRaw(deflated: Blob, onPiece: (piece: Uint8Array) => void) {
+async function inflateRaw(name: string, deflated: Blob, onPiece: (piece: Uint8Array) => void) {
   if (typeof DecompressionStream === "undefined") {
     throw new Error("Dieses Browser-Umfeld kann komprimierte ZIP-Einträge nicht entpacken.");
   }
   const reader = deflated.stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  // The stream reports damaged data as a TypeError whose text depends on the runtime and may be empty.
+  const read = () => reader.read().catch((cause) => {
+    throw cause instanceof TypeError ? new Error(`ZIP-Eintrag "${name}" ist beschädigt.`, { cause }) : cause;
+  });
   try {
-    for (let piece = await reader.read(); !piece.done; piece = await reader.read()) onPiece(piece.value);
+    for (let piece = await read(); !piece.done; piece = await read()) onPiece(piece.value);
   } catch (error) {
     await reader.cancel().catch(() => undefined);
     throw error;
@@ -142,7 +146,7 @@ function dataOffset(header: Uint8Array, entry: ZipEntryDescriptor) {
 /** Unpacks `compressed` piece by piece and stops as soon as it holds more than its directory entry declares. */
 async function unpackEntry(entry: ZipEntryDescriptor, compressed: Blob, onPiece: (piece: Uint8Array) => void) {
   let size = 0;
-  await inflateRaw(compressed, (piece) => {
+  await inflateRaw(entry.name, compressed, (piece) => {
     size += piece.length;
     if (size > entry.uncompressedSize) throw new Error(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt.`);
     onPiece(piece);

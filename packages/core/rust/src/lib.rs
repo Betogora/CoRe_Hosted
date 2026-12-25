@@ -73,7 +73,7 @@ pub unsafe extern "C" fn append(pointer: *const u8, length: usize) -> u32 {
     run(|state| state.incoming.push(unsafe { input(pointer, length) }).map(|()| 1))
 }
 
-/// Adds a Zstandard-compressed collection file; 2 when the data are damaged or hold no SQLite file.
+/// Adds a Zstandard-compressed collection file; 2 when it holds no SQLite file.
 ///
 /// # Safety
 /// As for `append`.
@@ -81,12 +81,8 @@ pub unsafe extern "C" fn append(pointer: *const u8, length: usize) -> u32 {
 pub unsafe extern "C" fn append_zstd(pointer: *const u8, length: usize) -> u32 {
     run(|state| {
         let mut bytes = Bytes::default();
-        let mut refused = None;
-        let unpacked = zstd::unpack(unsafe { input(pointer, length) }, |piece| bytes.push(piece).inspect_err(|message| refused = Some(message.clone())));
-        if let Some(message) = refused {
-            return Err(message);
-        }
-        if unpacked.is_err() || !bytes.is_sqlite() {
+        zstd::unpack(unsafe { input(pointer, length) }, |piece| bytes.push(piece))?;
+        if !bytes.is_sqlite() {
             return Ok(2);
         }
         state.incoming = bytes;
