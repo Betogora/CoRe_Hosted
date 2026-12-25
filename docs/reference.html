@@ -2117,6 +2117,9 @@ video {
 .max-h-40 {
   max-height: 10rem;
 }
+.max-h-60 {
+  max-height: 15rem;
+}
 .max-h-64 {
   max-height: 16rem;
 }
@@ -10126,7 +10129,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--kartendarstellung" class="core-heading-2" tabindex="-1">Kartendarstellung <a class="docs-anchor" href="#architecture--kartendarstellung" aria-label="Link zu Kartendarstellung">#</a></h2>
 <ul>
 <li><code>notePresentation.ts</code> rendert validierte <code>Note</code>/<code>Card</code>-Paare asynchron. Das Ergebnis trägt <code>srcdoc</code>, zugänglichen Text, Medienverweise, Interaktionen, Diagnosen und das Layout <code>core</code> oder <code>original</code>.</li>
-<li><code>presentationFrame.ts</code> besitzt das gemeinsame CSP-Gerüst und die Auflösung zu <code>blob:</code>/<code>data:</code>-URLs. <code>CardPresentationSurface</code> zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als <code>blob:</code> vom Host; der Rahmen lädt nichts nach.</li>
+<li><code>presentationFrame.ts</code> besitzt das gemeinsame CSP-Gerüst und die Auflösung zu <code>blob:</code>/<code>data:</code>-URLs. <code>CardPresentationSurface</code> zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als <code>blob:</code> vom Host; der Rahmen lädt nichts nach. Vor dem Anzeigen begrenzt <code>limitNesting</code> (<code>frameNesting.ts</code>), wie tief Raster und Elemente verschachtelt sind (ADR-064).</li>
 <li><code>ui/NoteCardContent.tsx</code> ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien kommen aus <code>note.media</code>. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als <code>data-*</code> (Feedback).</li>
 <li>Feld-HTML durchläuft <code>sanitizeNoteHtml</code>, beim Speichern generisch übersetzter Notizen <code>sanitizeStyledNoteHtml</code>, das ihre Inline-Gestaltung für das Originallayout behält; Vorlagen-HTML durchläuft <code>sanitizeLayoutHtml</code> (<code>htmlSafety.ts</code>). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.</li>
 <li><code>safeTemplate.ts</code> liefert mit <code>visibleTemplate</code> die Vorlage ohne Scripts, Bedienelemente und alles, was ihr CSS auf der Seite versteckt, aber mit den Wörtern aus <code>::before</code> und <code>::after</code>. <code>visibleField</code> wertet dasselbe CSS im Inhalt eines Felds aus. Daraus bestimmt der Übersetzer die Fragefelder und der Renderer den Vorlagenaufbau im CoRe-Design; Varianten und die Feldliste folgen den Feldrollen.</li>
@@ -10897,8 +10900,11 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li><strong>Vorderseite zuerst:</strong> Der Interpreter bekommt die Rückseite erst, wenn das Ergebnis der Vorderseite fertig ist. Verstecken genügt nicht: Ein Script kann jede eingebaute Methode ersetzen und dort mithören.</li>
 <li><strong>Begrenzte Ausgabe:</strong> Was herauskommt, bearbeitet der Hauptthread ohne Zählwerk. Er nimmt deshalb nur Text und vollständige Tags an, höchstens 2 MB und 40.000 Tags je Seite und 500 Formeln; die größte gemessene echte Karte hat 1.520 Elemente.</li>
 <li><strong>Positivliste:</strong> Fragt ein Script nach etwas, das nicht nachgebildet ist (etwa Maße, Zeichenflächen, eingebettete Seiten, die Stelle eines Klicks), endet der Lauf, auch hinter einem <code>catch</code>. Dasselbe gilt für eine Datei, die im Paket lag und nicht mitkam: Der Import hält je Notiztyp fest, welche solchen Dateien das Paket enthielt; bringt ein weiteres Paket denselben Notiztyp, gelten beide Listen zusammen. Ohne vollständige Liste (ältere Importe) endet jede Karte, die eine fehlende Datei verlangt; ebenso eine, deren Script den Namen einer fehlenden Datei selbst zusammensetzt. Die Karte erscheint dann ohne Scripts, nie halb.</li>
+<li><strong>Kartenzeit:</strong> Einmalige Zeitgeber laufen bis zu einer Minute Kartenzeit zu Ende, sonst fehlte still, was eine Vorlage verzögert zeigt. Wiederholte laufen nur eine Sekunde: Sie enden nicht. Von 411 gemessenen Script-Karten änderten sich 18 Notiztypen nach der ersten Sekunde; gegen Anki im späten Zustand stimmten die 58 Karten der betroffenen Memrise-Vorlagen danach alle, vorher 28 %. Vorn gilt der späte Stand nicht, wenn er Neues sichtbar macht: Manche Vorlage blendet die Lösung nach einer Wartezeit ein. Zahlen, die ein Zeitgeber noch weiterzählt, bleiben leer, weil eine stehende Uhr eine falsche Restzeit zeigte.</li>
+<li><strong>Links mit Kartentext</strong> öffnen erst nach einer Rückfrage mit der vollen Adresse, denn die Vorlage bestimmt, was darin mitgeht. Als harmlos gilt nur eine Adresse, die so in Vorlage oder Feld steht.</li>
 <li><strong>Bedienung:</strong> Ein Klick wird nicht im Rahmen verarbeitet, sondern dem Interpreter mit allen früheren Klicks neu vorgespielt. Weil WebKit in einem Rahmen ohne <code>allow-scripts</code> gar keine Ereignisse meldet, liegen über den klickbaren Stellen unsichtbare Knöpfe der App; der Rahmen wird dafür nicht gelockert. Sie enden am Rand des Rahmens, damit keine Karte Bedienelemente der App verdeckt.</li>
 </ul>
+<p>Auch ohne Script kann eine Karte den Browser anhalten: Jede weitere Ebene verschachtelter Raster, Spalten oder senkrechter Flexkästen verdoppelt in WebKit die Rechenzeit, und sehr tiefe Verschachtelung lässt Chromium abstürzen. <code>limitNesting</code> (<code>frameNesting.ts</code>) stellt deshalb jeden Rahmen ab der neunten solchen Ebene auf einfache Blöcke um und packt Elemente ab Tiefe 100 aus. Echte Karten kommen im Korpus auf höchstens 3 Ebenen und Tiefe 36.</p>
 <p>Verglichen wurden <code>quickjs-emscripten</code> und <code>quickjs-wasi</code> (fertige Module mit Importen, die erst Hostcode begrenzt) und Boa in Rust (größer, reguläre Ausdrücke ohne Zählung). Der eigene Bau aus QuickJS-ng ist die einzige Variante ohne Importe und mit lückenlosem Zählwerk; der Preis ist eine eingecheckte Binärdatei, die <code>npm run engine:build</code> aus gepinnten Quellen erzeugt. jQuery steckt im nachgebildeten Dokument, weil Ankis Kartenfenster es mitbringt.</p>
 <p>Offen bleibt das Vertrauen in die WebAssembly-Sandbox des Browsers. Ein Fehler im Interpreter selbst erreicht nur dessen eigenen Speicher; danach schützen Bereinigung, die CSP <code>default-src &#39;none&#39;</code> und das Beenden des Workers.</p>
 </article><article id="test-portfolio--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="test-portfolio.md">test-portfolio.md</a></p><h1 id="test-portfolio--tests-und-prüfläufe" class="core-heading-1" tabindex="-1">Tests und Prüfläufe <a class="docs-anchor" href="#test-portfolio--tests-und-prüfläufe" aria-label="Link zu Tests und Prüfläufe">#</a></h1>
@@ -11509,7 +11515,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td><code>tests/e2e/card-scripts.spec.ts</code></td>
 <td><code>integration</code></td>
-<td>Karten-Scripts (ADR-064): dieselben Bytes wie in Node, nachgespielte Klicks, Bedienbarkeit bei Endlosschleife, Rekursion und Speicherbombe im Worker, keine Anfrage nach außen, keine Fläche über der App.</td>
+<td>Karten-Scripts (ADR-064): dieselben Bytes wie in Node, nachgespielte Klicks, Bedienbarkeit bei Endlosschleife, Rekursion und Speicherbombe im Worker, keine Anfrage nach außen, Rückfrage bei Links mit Kartentext, keine Fläche über der App; tief verschachtelte Kartenrahmen.</td>
 <td>Chromium, WebKit, generierte Doku</td>
 </tr>
 <tr>
