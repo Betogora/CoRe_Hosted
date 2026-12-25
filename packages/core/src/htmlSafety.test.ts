@@ -150,3 +150,8 @@ test("remote addresses do not pass encoded, with whitespace or with backslashes"
   assert.doesNotMatch(sanitizeCardHtml('<picture><source srcset="a.png 1x, //evil.example/p.png 2x"></picture>'), /evil/);
   assert.match(sanitizeNoteHtml('<img src="Bild &amp; Text (1).png">'), /src="Bild &amp; Text \(1\)\.png"/);
 });
+
+test("lists keep their own numbering", () => {
+  const list = '<ol start="3" type="a"><li>drei</li><li value="18">achtzehn</li></ol>';
+  for (const sanitizer of [sanitizeNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) assert.equal(sanitizer(list), list);
+});
