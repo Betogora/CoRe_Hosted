@@ -374,6 +374,8 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   const rubyModes = new Map<number, "furigana" | "kana" | "kanji">();
   const concealed = new Set<string>();
   const folds = new Set<number>();
+  /** Per front with folded fields: those and the open ones above them. */
+  const folded: { open: number[]; below: number[] }[] = [];
   // What only a script writes onto the card follows the answer, as other concealed fields do. The known types name no
   // content there, only switches such as AnKing's `One by one`.
   const scriptedFields = translator === GENERIC ? scriptedFieldNames(model) : new Set<string>();
@@ -385,9 +387,8 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
 
   for (const template of model.templates) {
     const front = analyzeTemplate(template.front, model);
-    // A front without any field of its own names them in a script or, failing that, in an attribute.
-    if (!front.refs.length) front.refs = analyzeTemplate(scriptFieldUses(template.front).join(" "), model).refs;
-    if (!front.refs.length) front.refs = analyzeTemplate(fieldUses(template.front).join(" "), model).refs;
+    // A front without any field of its own names them in a script or an attribute, where a class or style holds no text.
+    if (!front.refs.length) front.refs = analyzeTemplate(fieldUses(template.front.replace(/\s(?:class|style)\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")).join(" "), model).refs;
     const back = analyzeTemplate(template.back, model);
     const frontOrdinals = new Set(front.refs.map((ref) => ref.ordinal));
     for (const ref of [...front.refs, ...back.refs]) {
@@ -415,7 +416,9 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     // Folded fields are hints below another one, which a script may have to show.
     const open = candidates.filter((ref) => unfolded.has(ref.ordinal));
     const displayed = open.length || hidden.length ? open : candidates;
-    for (const ref of candidates) if (visible.has(ref.ordinal) && !displayed.includes(ref)) folds.add(ref.ordinal);
+    const below = candidates.filter((ref) => visible.has(ref.ordinal) && !displayed.includes(ref)).map((ref) => ref.ordinal);
+    for (const ordinal of below) folds.add(ordinal);
+    if (below.length) folded.push({ open: displayed.map((ref) => ref.ordinal), below });
     for (const ref of hidden) concealed.add(model.fields[ref.ordinal]);
     const clozeText = hidden.filter((ref) => ref.filters.includes("cloze"));
     const solution = hidden.length ? ordinals(visibleTemplate(template.back, model.css, template.ordinal)) : new Set<number>();
@@ -468,16 +471,17 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     fieldRoles: roles,
     promptKey,
     content: (values) => {
-      const asked = new Set(prompts.flatMap((prompt) => prompt.questionFieldIds));
-      if (!cloze && folds.size && !values.some((value, ordinal) => asked.has(fieldId(ordinal)) && hasContent(value))) return null;
+      const filled = (ordinals: number[]) => ordinals.some((ordinal) => hasContent(values[ordinal] ?? ""));
+      if (!cloze && folded.some(({ open, below }) => open.length && !filled(open) && filled(below))) return null;
+      const fields = contentFields(model, roles, values, transform);
       return {
         schemaVersion: 1,
-        fields: withoutSwitches(contentFields(model, roles, values, transform), scriptedFields),
+        fields: cloze ? withoutSwitches(fields, scriptedFields) : fields,
         interaction: cloze ? { kind: "cloze" } : { kind: "reveal", prompts },
         speech: [...speech].map(([ordinal, language]): NoteSpeech => ({ fieldId: fieldId(ordinal), language })),
       };
     },
-    ...(folds.size && { otherwise: genericPlan(model, translator, promptKey, false) }),
+    ...(!cloze && folds.size && { otherwise: genericPlan(model, translator, promptKey, false) }),
   };
 }
 
@@ -570,6 +574,7 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   };
   const roles = Object.fromEntries(model.fields.map((name, ordinal): [string, FieldRole] => [name, ordinal === question ? "prompt"
     : ordinal === answer || (flagged && flags.includes(ordinal)) || (list < 0 ? options.includes(ordinal) : ordinal === list) ? "consumed" : roleOf(name, ordinal)]));
+  const scripted = scriptedFieldNames(model);
   /** The positions of the correct options; empty when the field holds anything else. */
   const solution = (values: string[]): number[] => {
     if (firstCorrect) return [0];
@@ -599,7 +604,7 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
       if (filled.length < 2 || !chosen.size || filled.filter((option) => option.correct).length !== chosen.size) return null;
       return {
         schemaVersion: 1,
-        fields: withoutSwitches(contentFields(model, roles, values), scriptedFieldNames(model)).sort((left, right) => place(left.name) - place(right.name)),
+        fields: withoutSwitches(contentFields(model, roles, values), scripted).sort((left, right) => place(left.name) - place(right.name)),
         interaction: {
           kind: "choice",
           mode: chosen.size === 1 ? "single" : "multiple",

@@ -154,7 +154,7 @@ test("wird aus einem Lückentext eine Auswahlfrage, behält die Karte Kennung, A
   const quiz = model(fields, [["{{cloze:Question}}<script>baue('{{Options}}', '{{Answer}}')</script>", "{{cloze:Question}}"]], { kind: 1 });
   const before = await importNote(model(fields, [["{{cloze:Question}}{{Options}}", "{{cloze:Question}}{{Answer}}"]], { kind: 1 }), values, [0]);
   assert.equal(before.cards[0].promptKey, "cloze:1");
-  const card = { ...studied(before.cards[0]), suspended: true, flag: 2 };
+  const card = { ...studied(before.cards[0]), status: "suspended" as const, ankiFlag: 2 };
   const plan = planRetranslation(before.note, [card], (await importNote(quiz, values, [0])).source, before.noteSource, UPDATED_AT);
 
   assert.equal(plan.status, "updated");

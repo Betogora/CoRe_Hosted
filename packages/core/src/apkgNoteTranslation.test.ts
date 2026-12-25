@@ -555,10 +555,11 @@ test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz d
 
 test("Sind alle offenen Felder der Vorderseite leer, fragen die eingeklappten", async () => {
   const graph = await translateAnkiPackage(ankiPackage({
-    models: { 8: model("8", ["Wort", "Satz", "Antwort"], [["{{Wort}}<details><summary>Satz</summary>{{Satz}}</details>", "{{FrontSide}}<hr id=answer>{{Antwort}}"]]) },
+    models: { 8: model("8", ["Wort", "Satz", "Antwort"], [["{{Wort}}<details><summary>Satz</summary>{{Satz}}</details>", "{{FrontSide}}<hr id=answer>{{Antwort}}"], ["{{Antwort}}", "{{FrontSide}}<hr id=answer>{{Wort}}"]]) },
     notes: [note("100", "8", ["Haus", "Ein Haus", "house"]), note("101", "8", ["", "Ein Baum", "tree"])],
-    cards: [card("200", "100"), card("201", "101")],
+    cards: [card("200", "100"), card("203", "100", 1), card("201", "101"), card("202", "101", 1)],
   }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.cards.map((item) => item.ankiCardId), ["200", "203", "201", "202"]);
   assert.deepEqual(graph.notes.map(({ translator, content }) => [translator?.id, content.fields[1].role]), [["generic", "hint"], ["generic", "prompt"]]);
 });
 

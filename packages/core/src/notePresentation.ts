@@ -674,7 +674,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
   const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source")];
   // An answer that would hold nothing beyond the question was up to a script; its fields follow instead.
-  const solved = cloze || extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
+  const solved = extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
   return { ...shared, answer, extras: solved ? extras : fields(unasked(prepared.inScripts)) };
 }
 
