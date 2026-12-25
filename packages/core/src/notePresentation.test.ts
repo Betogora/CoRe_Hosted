@@ -5,7 +5,7 @@ import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { NoteContent, NoteField, OcclusionShape } from "./coreTypes.ts";
 import { createNote } from "./coreModel.ts";
 import { colorContrast } from "./colorMath.ts";
-import { sanitizeNoteHtml } from "./htmlSafety.ts";
+import { sanitizeNoteHtml, sanitizeStyledNoteHtml } from "./htmlSafety.ts";
 import { compareTypedAnswer, evaluateNoteChoice, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
 
 const theme: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#d6a3d2", "success-surface": "#f5e8f4", danger: "#e28b68", "danger-surface": "#f8e2d9" } };
@@ -343,6 +343,18 @@ test("Karten mit Scripts: das Ergebnis der Scripts erscheint im Originallayout, 
   assert.equal((await renderScripted("x", { front: "{{Nummer}}" })).asked.length, 0, "ohne Script läuft nichts");
 });
 
+test("Karten mit Scripts: das Script bekommt die Seite wie in Anki; eine getippte Lücke steht als Lücke da", async () => {
+  const asked: CardScriptSides[] = [];
+  const scripts: CardScripts = { media: new Set(), run: async (sides) => { asked.push(sides); return null; } };
+  const run = "<script>build()</script>";
+  await renderLayout(layoutSource(["Text"], `{{type:cloze:Text}}|{{Tags}}${run}`, "{{cloze:Text}} {{type:cloze:Text}}", { kind: 1 }), ["Das {{c1::Herz}} pumpt"], "question", {
+    fields: [["Text", "prompt"]], interaction: { kind: "cloze" }, promptKey: "cloze:1", tags: ["b", "C", "a"], scripts,
+  });
+  assert.match(asked[0].question, /Das <span class="cloze" data-cloze="Herz" data-ordinal="1">\[\.\.\.\]<\/span> pumpt\|a b C/);
+  assert.match(asked[0].answer, /Das <span class="cloze" data-ordinal="1">Herz<\/span> pumpt <code id=typeans>Herz<\/code>/);
+  assert.equal(sanitizeStyledNoteHtml('<div id="wert" data-custom="2" style="display:none">x</div>'), '<div id="wert" data-custom="2" style="display:none">x</div>');
+});
+
 test("Karten mit Scripts: kein erzeugtes Script, Ereignis oder eingebettetes Dokument gelangt in den Rahmen", async () => {
   for (const attack of [
     "<script>alert(1)</script>", "<scr<script></script>ipt>alert(1)</script>", '<img src="pk0129.png" onerror="alert(1)">', "<svg onload=alert(1)><script>alert(1)</script></svg>",
@@ -371,7 +383,7 @@ test("Karten mit Scripts: erzeugte Adressen führen nur zu Dateien des Pakets, V
   assert.doesNotMatch(srcdoc, /evil\.example|fremd\.png|hilfe\?129|<\/style>(?!<\/head>)/);
   assert.match(body, /<a[^>]* id="gut" href="https:\/\/autor\.example\/hilfe"/);
   assert.match(body, /<img id="bild" src="pk0129\.png" \/>/);
-  assert.deepEqual(mediaReferences, ["pk0129.png", "_logo.png"]);
+  assert.deepEqual(mediaReferences, ["_logo.png", "pk0129.png"]);
   assert.match(srcdoc, /default-src 'none'/);
 });
 

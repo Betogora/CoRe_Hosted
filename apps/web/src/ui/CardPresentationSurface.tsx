@@ -86,6 +86,22 @@ export interface CardPresentationSurfaceProps {
 /** Fields that take an entry report it once it is made; a click only focuses them. */
 const ENTRY_FIELD = "select,textarea,input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=image])";
 
+interface ActionPad { target: number; label: string; left: number; top: number; width: number; height: number }
+
+/**
+ * WebKit runs no listener in a frame without scripts, not even the host's own. There the host lays buttons of its own
+ * over what the card's scripts listen to; `[]` where the frame's listeners work.
+ */
+function actionPads(frameDocument: Document): ActionPad[] {
+  let listens = false;
+  frameDocument.addEventListener("core-probe", () => { listens = true; }, { once: true });
+  frameDocument.dispatchEvent(new Event("core-probe"));
+  return listens ? [] : Array.from(frameDocument.querySelectorAll(`[${TARGET_ATTRIBUTE}]:not(${ENTRY_FIELD})`), (element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return { target: Number(element.getAttribute(TARGET_ATTRIBUTE)), label: (element.textContent || element.getAttribute("value") || "").trim(), left, top, width, height };
+  }).filter((pad) => pad.width && pad.height);
+}
+
 export function CardPresentationSurface({
   presentation,
   surface = "card-management",
@@ -107,6 +123,7 @@ export function CardPresentationSurface({
   concealedRef.current = concealed;
   const onActionRef = React.useRef(onAction);
   onActionRef.current = onAction;
+  const [pads, setPads] = React.useState<ActionPad[]>([]);
   const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
 
   React.useEffect(() => {
@@ -151,7 +168,11 @@ export function CardPresentationSurface({
     const frame = frameRef.current;
     const frameDocument = frame?.contentDocument;
     if (!frame || !frameDocument) return;
-    const updateHeight = () => fitReviewFrameToContent(frame, frameDocument, window.innerHeight, !concealedRef.current);
+    const updateHeight = () => {
+      fitReviewFrameToContent(frame, frameDocument, window.innerHeight, !concealedRef.current);
+      const next = onActionRef.current ? actionPads(frameDocument) : [];
+      setPads((current) => current.length || next.length ? next : current);
+    };
     frameFitCleanupRef.current?.();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateHeight);
     observer?.observe(frameDocument.body);
@@ -207,6 +228,7 @@ export function CardPresentationSurface({
             onLoad?.();
           }}
         />
+        {pads.map(({ target, label, ...style }) => <button key={target} type="button" aria-label={label || "Bedienfeld der Karte"} className="absolute cursor-pointer opacity-0" style={style} onClick={() => onActionRef.current?.(target)} />)}
       </div>
       {zoomedImage ? <ImageZoom image={zoomedImage} onClose={() => setZoomedImage(null)} /> : null}
     </div>

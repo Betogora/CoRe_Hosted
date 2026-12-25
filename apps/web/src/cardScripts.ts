@@ -1,7 +1,7 @@
 import type { CardScriptEvent, CardScriptInput, CardScriptResult, CardScripts, CardScriptSides } from "#core/cardScriptProtocol.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 
-/** The steps are counted in the engine; this ends a card on a device far slower than any that was measured. */
+/** For the start and for each card. The steps are counted in the engine; this ends a card on a device far slower than any that was measured. */
 const TIME_LIMIT = 15_000;
 const TEXT_FILE = /^_.*\.(?:js|css|json)$/i;
 
@@ -10,11 +10,17 @@ let last: Promise<unknown> = Promise.resolve();
 
 const startEngine = () => new Promise<Worker>((resolve, reject) => {
   const worker = new Worker(new URL("./cardScriptWorker.ts", import.meta.url), { type: "module" });
-  worker.onmessage = () => resolve(worker);
-  worker.onerror = () => {
+  const fail = () => {
+    clearTimeout(timer);
     worker.terminate();
     reject(new Error("Der Script-Interpreter konnte nicht geladen werden."));
   };
+  const timer = setTimeout(fail, TIME_LIMIT);
+  worker.onmessage = ({ data }: MessageEvent<boolean>) => {
+    clearTimeout(timer);
+    if (data) resolve(worker); else fail();
+  };
+  worker.onerror = fail;
 });
 
 async function runCard(input: CardScriptInput): Promise<CardScriptResult | null> {

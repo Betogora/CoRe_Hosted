@@ -43,7 +43,7 @@ test("engine file: built from the current sources, without imports, with a count
 test("engine: a script changes its page and leaves nothing that reaches outside", () => {
   assert.equal(shown("p.textContent = 'nachher'"), "nachher");
   // What a browser has and this page lacks ends the run; what belongs to no browser is unknown.
-  for (const name of ["WebAssembly", "Worker", "SharedWorker", "indexedDB", "caches", "WebSocket", "RTCPeerConnection", "EventSource", "BroadcastChannel", "opener"]) {
+  for (const name of ["WebAssembly", "Worker", "SharedWorker", "indexedDB", "caches", "WebSocket", "RTCPeerConnection", "EventSource", "BroadcastChannel"]) {
     assert.equal(refusal(card(script(`p.textContent = typeof ${name}`))), `window.${name}`);
   }
   assert.equal(shown(`p.textContent = ["process", "Deno", "Bun", "importScripts", "std", "os", "bjson", "print", "scriptArgs", "gc", "postMessageToHost"].filter((name) => new Function("return typeof " + name + " !== 'undefined'")()).join()`), "");

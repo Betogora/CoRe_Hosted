@@ -6,7 +6,7 @@ const { FilterXSS, escapeAttrValue, friendlyAttrValue, getDefaultWhiteList, safe
 const GLOBAL_ATTRIBUTES = ["class", "id", "title", "dir", "lang", "style"];
 const MEDIA_ATTRIBUTES = new Set(["src", "srcset", "poster"]);
 const VOID_TAG_PATTERN = /<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)(\b[^>]*)>/gi;
-const SAFE_CSS_VALUE = /^(?!.*(?:expression\s*\(|javascript:|url\s*\(|@import|behavior\s*:))[\w\s#(),.%+\-/"']+$/i;
+const SAFE_CSS_VALUE = /^(?!.*(?:expression\s*\(|javascript:|(?:url|src|image|image-set)\s*\(|@import|behavior\s*:))[\w\s#(),.%+\-/"']+$/i;
 const SAFE_CSS_PROPERTIES = new Set([
   "background-color",
   "color",
@@ -376,20 +376,47 @@ function ownNames(html: string, css: string) {
   };
 }
 
+/** Names the package's file behind an address, or null. */
+type PackageFile = (name: string) => string | null;
+
+function packageFile(address: string, file: PackageFile) {
+  let name = address.replace(/^\.?\//, "").split(/[?#]/)[0];
+  try { name = decodeURIComponent(name); } catch { /* A literal percent sign. */ }
+  return file(address) ?? file(name);
+}
+
+const CSS_ESCAPE = /\\(?:([\da-f]{1,6})(?:\r\n|\s)?|([\s\S]))/gi;
+const unescapeCss = (text: string) => text.replace(CSS_ESCAPE, (_match, code: string | undefined, character: string) => code ? String.fromCodePoint(Math.min(Number.parseInt(code, 16), 0x10ffff)) : character);
+// Quoted or bare, up to a closing bracket that may be missing.
+const CSS_URL = /url\(\s*(?:"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|([^)\\]*(?:\\[\s\S][^)\\]*)*))[^)]*\)?/gi;
+
+/** CSS that a script may have put together: whatever could load loads a file of the package or nothing. */
+export function sanitizeScriptedCss(css: string, file: PackageFile) {
+  return css
+    // A letter means the same with and without an escape, but only without one are the names below found.
+    .replace(CSS_ESCAPE, (match) => /^[a-z@-]$/i.test(unescapeCss(match)) ? unescapeCss(match) : match)
+    .replace(/@import\s*(?:"[^"\n]*"|'[^'\n]*')?/gi, "@x-import ")
+    .replace(/(?<![\w-])(?:-webkit-)?(image-set|image|src|cross-fade)\(/gi, "x-$1(")
+    .replace(CSS_URL, (_match, double: string | undefined, single: string | undefined, bare: string | undefined) => {
+      const address = unescapeCss(double ?? single ?? bare ?? "").trim();
+      const kept = /^(?:#|data:)/i.test(address) ? address : packageFile(address, file);
+      return kept ? `url("${kept.replace(/["\\\n\r\f]/g, (character) => `\\${character.charCodeAt(0).toString(16)} `)}")` : "none";
+    })
+    .replace(/<\//g, "<\\/");
+}
+
 /**
- * A card after its own scripts: like the original layout, with its controls. `file` names the package's file behind an
- * address, or null; every other address goes, except those in `links`, which the author wrote.
+ * A card after its own scripts: like the original layout, with its controls. Every address that is no file of the
+ * package goes, except those in `links`, which the author wrote.
  */
-export function sanitizeScriptedHtml(card: string, styles: string, { links, file }: { links: ReadonlySet<string>; file: (name: string) => string | null }) {
+export function sanitizeScriptedHtml(card: string, styles: string, { links, file }: { links: ReadonlySet<string>; file: PackageFile }) {
   const own = ownNames(card, styles);
   const filter = own.elements.size || own.attributes.size ? scriptedHtmlFilter(own.elements, own.attributes) : plainScriptedHtmlFilter;
   const html = sanitize(filter, own.html).replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/\s(src|srcset|poster|href)="([^"]*)"/gi, (_match, attribute: string, escaped: string) => {
     const value = friendlyAttrValue(escaped).replace(/&amp;/g, "&").trim();
     if (attribute.toLowerCase() === "href") return links.has(value) && !value.startsWith("#") ? ` href="${escaped}"` : "";
     if (/^data:(?:image|audio|video)\//i.test(value)) return ` ${attribute}="${escaped}"`;
-    let name = value.replace(/^\.?\//, "").split(/[?#]/)[0];
-    try { name = decodeURIComponent(name); } catch { /* A literal percent sign. */ }
-    const known = file(value) ?? file(name);
+    const known = packageFile(value, file);
     return known ? ` ${attribute}="${escapeAttrValue(known).replace(/&/g, "&amp;")}"` : "";
     // Only text becomes a formula or a sound.
   }).replace(/\\/g, "&#92;").replace(/\[/g, "&#91;"));

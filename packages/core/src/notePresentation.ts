@@ -3,7 +3,7 @@ import { SOUND_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptPage, type CardScrip
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
 import { compileSafeTemplate, rubyText, scriptFieldUses, visibleField, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate } from "./originalLayout.ts";
-import { sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedAttributes, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
+import { sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
 import { buildSrcdoc, type CoreTheme } from "./presentationFrame.ts";
 import { colorContrast, ensureTextContrast, hexToHsv, resolveCssColor } from "./colorMath.ts";
@@ -776,20 +776,20 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   const media: string[] = [];
   const known = new Map([...scripts.media].map((name) => [name.normalize("NFC").toLowerCase(), name]));
   // An address that a script put together could carry the card's text away: only the package's files and the author's own links stay.
+  const file = (name: string) => {
+    const found = known.get(name.normalize("NFC").toLowerCase()) ?? null;
+    if (found) media.push(found);
+    return found;
+  };
   // The note type's own CSS stands before what the template and its scripts add.
-  const added = page.styles.filter((text) => text !== source.css).map(frameCss).join("\n");
+  const added = page.styles.filter((text) => text !== source.css).map((text) => sanitizeScriptedCss(text, file)).join("\n");
   const { html, css } = sanitizeScriptedHtml(page.html
     .replace(SOUND_LINK, (_match, name: string) => `[sound:${name.replace(/&amp;/g, "&")}]`)
     .replace(TYPE_IN, "")
     .replace(/<code\b[^>]*\sid="typeans"[^>]*>([\s\S]*?)<\/code>/g, (match, value: string) => typedAnswer === undefined ? match : typedComparisonHtml(notePlainText(value), typedAnswer)), `${layoutCss(source).css}\n${added}`, {
-    links: addressesIn(question + answer),
-    file: (name) => {
-      const file = known.get(name.normalize("NFC").toLowerCase()) ?? null;
-      if (file) media.push(file);
-      return file;
-    },
+    links: addressesIn(question + answer), file,
   });
-  return layoutFrame(request, html, { css, media: [...media, ...cssMediaNames(added)], page });
+  return layoutFrame(request, html, { css, media, page });
 }
 
 export async function renderCard({ note, card, side, surface, theme, mathCss = "", typedAnswer, noteTypeSource, deckName = "", scripts }: {

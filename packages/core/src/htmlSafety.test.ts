@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
+import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedCss, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
 
 test("card HTML sanitizer preserves rich card markup and local media", () => {
   const sanitized = sanitizeCardHtml(
@@ -155,4 +155,20 @@ test("remote addresses do not pass encoded, with whitespace or with backslashes"
 test("lists keep their own numbering", () => {
   const list = '<ol start="3" type="a"><li>drei</li><li value="18">achtzehn</li></ol>';
   for (const sanitizer of [sanitizeNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) assert.equal(sanitizer(list), list);
+});
+
+test("CSS from scripts loads files of the package or nothing", () => {
+  const file = (name: string) => ["_bild.png", "Schrift (1).woff2"].find((known) => known === name) ?? null;
+  for (const css of [
+    '@import "https://evil.example/a.css";', "@\\69mport url(//evil.example/a.css);", "p{background:url(https://evil.example/a)}", 'p{background:URL( "//evil.example/a" )}',
+    "p{background:\\75 rl(//evil.example/a)}", "p{background:\\u\\rl(//evil.example/a)}", "p{background:url(\\68ttps\\3a //evil.example/a)}", 'p{background:image-set("//evil.example/a" 1x)}',
+    'p{background:-webkit-image-set("//evil.example/a" 1x)}', 'p{background:im\\61ge-set("//evil.example/a" 1x)}', 'p{content:"url(";background:url(//evil.example/a)}', "p{content:\"url('\";background:url(//evil.example/a);quotes:\"')\"}",
+    '/* url(" */p{background:url(//evil.example/a)}/* ") */', 'p{background:url("\n);background:url(//evil.example/a);x:")}', 'p{background:url("data:x\n);background:url(//evil.example/a);x:")}', "p{background:url(//evil.example/a",
+  ]) {
+    const safe = sanitizeScriptedCss(css, file);
+    assert.doesNotMatch(safe.replace(/@x-import[^;]*;|x-image-set\([^)]*\)|url\("data:[^"]*"\)/g, ""), /evil/, css);
+    assert.doesNotMatch(safe, /[\n]/, css);
+  }
+  assert.equal(sanitizeScriptedCss('.\\31 0{background:url(_bild.png)}@font-face{src:url("Schrift%20(1).woff2")}q{content:"\\201c";fill:url(#a)}', file), '.\\31 0{background:url("_bild.png")}@font-face{src:url("Schrift (1).woff2")}q{content:"\\201c";fill:url("#a")}');
+  assert.equal(sanitizeScriptedCss('p{content:"</style><img src=x>"}', file), 'p{content:"<\\/style><img src=x>"}');
 });
