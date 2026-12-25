@@ -608,6 +608,16 @@ test("Baut ein Script die Vorderseite, fragen die Fragefelder unter ihrem Text u
   assert.match(bodyOf(answer), /<details open>/);
 });
 
+test("Zeigt die Vorderseite ohne Script nur eingeklappte Hinweise, steht das Fragefeld darüber, wie das CSS es zeigt", async () => {
+  const front = "<div hidden>{{Wort}}</div><div id=ziel></div><details><summary>Hinweis</summary>{{Satz}}</details><script>build()</script>";
+  const source = layoutSource(["Wort", "Satz"], front, "{{Wort}}<hr id=answer>{{Satz}}", { css: `${PLAIN_CSS} .wort rt { opacity: 0 }` });
+  const question = await renderLayout(source, ['<span class="wort"><ruby>詔<rt>しょう</rt></ruby></span>', "Ein Satz"], "question", {
+    fields: [["Wort", "prompt"], ["Satz", "answer"]],
+    interaction: { kind: "reveal", prompts: [{ key: "anki-0", name: "K", instruction: "", questionFieldIds: ["f0"], answerFieldIds: ["f1"], requires: null, typeInFieldId: null }] },
+  });
+  assert.equal(question.accessibleText, "詔 Hinweis Ein Satz");
+});
+
 test("Was das CSS der Vorlage in einem Feld versteckt, fehlt vorn und steht in der Antwort", async () => {
   const css = `${PLAIN_CSS} .def { display: none } .def.active { display: block } .frei .def { display: inline }`;
   const names = ["Satz", "Glossar", "Übersetzung"];

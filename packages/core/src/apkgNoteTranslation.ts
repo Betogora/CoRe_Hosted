@@ -376,9 +376,14 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     // The text with the deletions asks, also under a name such as "Extra" or behind `{{type:cloze:}}`.
     const deletions = cloze ? front.refs.filter((ref) => ref.filters.includes("cloze")) : [];
     if (deletions.length && !deletions.some((ref) => isDisplayed(ref) && asksWith(ref.ordinal))) roles[model.fields[deletions[0].ordinal]] = "prompt";
-    const visible = new Set(analyzeTemplate(visibleTemplate(template.front, model.css, template.ordinal), model).refs.map((ref) => ref.ordinal));
+    const ordinals = (html: string) => new Set(analyzeTemplate(html, model).refs.map((ref) => ref.ordinal));
+    const shown = visibleTemplate(template.front, model.css, template.ordinal);
+    const visible = ordinals(shown);
     const candidates = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
-    const displayed = candidates.filter((ref) => visible.has(ref.ordinal));
+    const unfolded = /<details\b/i.test(shown) ? ordinals(shown.replace(/<details\b(?![^>]*\sopen\b)[\s\S]*?<\/details>/gi, "")) : visible;
+    // Folded fields are hints as long as a script puts another one above them.
+    const folded = candidates.some((ref) => !visible.has(ref.ordinal)) && !candidates.some((ref) => unfolded.has(ref.ordinal));
+    const displayed = folded ? [] : candidates.filter((ref) => visible.has(ref.ordinal));
     // Fields only a script or a control reveals may hold the answer. When a script builds the whole front from them, the
     // cloze text asks, otherwise the first one.
     const hidden = candidates.filter((ref) => !visible.has(ref.ordinal));

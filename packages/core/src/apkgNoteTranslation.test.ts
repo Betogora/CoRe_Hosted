@@ -454,17 +454,21 @@ test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz d
   const partly = model("11", ["Wort", "Bedeutung"], [['{{Wort}}<div class="daten" hidden>{{Bedeutung}}</div>', "{{FrontSide}}<script>show()</script>"]]);
   const scripted = model("12", ["Frage", "Antwort", "Notiz"], [['<div id="ziel"></div><div style="display: none">{{Antwort}}{{Frage}}</div><script>build()</script>', "{{FrontSide}}{{Notiz}}"]]);
   const overlapping = model("13", ["Titel", "Text"], [['<div hidden>{{Titel}}{{cloze:Text}}</div><script>build()</script>', "{{cloze:Text}}"]], { kind: 1 });
+  const hints = "<details><summary>Hinweis</summary>{{Satz}}</details>";
+  const folded = model("14", ["Wort", "Satz"], [[`<div hidden>{{Wort}}</div>${hints}<script>build()</script>`, "{{Wort}}<hr id=answer>{{Satz}}"]]);
+  const onlyFolded = model("15", ["Wort", "Satz"], [[hints, "{{Wort}}"]]);
   const graph = await translateAnkiPackage(ankiPackage({
-    models: { 11: partly, 12: scripted, 13: overlapping },
-    notes: [note("100", "11", ["Hund", "dog"]), note("101", "12", ["F", "A", "N"]), note("102", "13", ["T", "{{c1::Paris}}"])],
-    cards: [card("200", "100"), card("201", "101"), card("202", "102")],
+    models: { 11: partly, 12: scripted, 13: overlapping, 14: folded, 15: onlyFolded },
+    notes: [note("100", "11", ["Hund", "dog"]), note("101", "12", ["F", "A", "N"]), note("102", "13", ["T", "{{c1::Paris}}"]), note("103", "14", ["W", "S"]), note("104", "15", ["W", "S"])],
+    cards: [card("200", "100"), card("201", "101"), card("202", "102"), card("203", "103"), card("204", "104")],
   }), { importedAt: IMPORTED_AT });
 
   assert.deepEqual(graph.report.notetypes.map((report) => report.fieldRoles), [
     { Wort: "prompt", Bedeutung: "extra" }, { Frage: "prompt", Antwort: "extra", Notiz: "answer" }, { Titel: "extra", Text: "prompt" },
+    { Wort: "prompt", Satz: "answer" }, { Satz: "prompt", Wort: "answer" },
   ]);
   const asked = graph.notes.map(({ content }) => content.interaction.kind === "reveal" ? content.interaction.prompts[0].questionFieldIds : null);
-  assert.deepEqual(asked, [["f0"], ["f0"], null]);
+  assert.deepEqual(asked, [["f0"], ["f0"], null, ["f0"], ["f1"]]);
 });
 
 test("Eine Bedingung um die ganze Vorderseite bleibt an der Karte, auch mit Knopf im Abschnitt und mit gezeigtem Feld", async () => {

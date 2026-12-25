@@ -502,6 +502,14 @@ function endsInTag(node: SafeTemplateAstNode & { kind: "text" }) {
   return open;
 }
 
+/** A field as the card's CSS shows it; the answer adds what the question left out. */
+function styledField(field: NoteField, name: string, core: CoreContext) {
+  const html = core.template.clean ? cleanHtml(field) : field.html;
+  const shown = core.template.field[core.side](name, html);
+  if (core.side === "question" && shown !== html && unspaced(shown) !== unspaced(html)) core.withheld.add(field.id);
+  return shown;
+}
+
 /** Anki's template expansion; a field inside a tag, such as `data-x="{{Field}}"`, is inserted as escaped text. */
 function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | CoreContext) {
   let html = "";
@@ -518,11 +526,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
   const shownValue = (fieldId: string, name: string) => {
     const field = context.fields.get(fieldId);
     if (!core) return value(fieldId, name);
-    if (!field) return escapeHtml(value(fieldId, name));
-    const html = core.template.clean ? cleanHtml(field) : field.html;
-    const shown = core.template.field[core.side](name, html);
-    if (core.side === "question" && shown !== html && unspaced(shown) !== unspaced(html)) core.withheld.add(fieldId);
-    return shown;
+    return field ? styledField(field, name, core) : escapeHtml(value(fieldId, name));
   };
   const walk = (items: SafeTemplateAstNode[]) => {
     for (const node of items) {
@@ -629,15 +633,17 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const cloze = interaction.kind === "cloze";
   const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), withheld: new Set(), asked: null, template: prepared };
   let question = expandSide(front, context);
-  // A script was meant to fill the front: the fields that ask follow its own text.
-  const scripted = cloze ? !context.deletion : !context.shown.size;
+  // A script was meant to fill the front: the fields that ask follow its own text, above what it folds away.
   const prompt = interaction.kind === "reveal" && interaction.prompts.find((item) => item.key === card.promptKey);
-  const asking = !scripted ? [] : cloze ? note.content.fields.filter((field) => field.role === "prompt" && hasCloze(field.html, context.ordinal))
+  const asking = cloze ? context.deletion ? [] : note.content.fields.filter((field) => field.role === "prompt" && hasCloze(field.html, context.ordinal))
     : prompt ? prompt.questionFieldIds.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role === "prompt" || field.role === "answer") : [];
-  const asked = asking.filter((field) => field.html.trim());
+  const filled = asking.filter((field) => field.html.trim());
+  const scripted = cloze ? !context.deletion : !context.shown.size || (filled.length > 0 && !filled.some((field) => context.shown.has(field.id)));
+  const asked = scripted ? filled : [];
   if (scripted) {
     if (!asked.length) return null;
-    question += asked.map((field) => `<div class="core-note-field">${prepared.clean ? cleanHtml(field) : field.html}</div>`).join("");
+    const folded = question.search(/<details\b|$/);
+    question = question.slice(0, folded) + asked.map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("") + question.slice(folded);
     for (const field of asked) { context.shown.add(field.id); context.uses.add(field.id); }
   }
   const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim() && !asked.includes(field));
