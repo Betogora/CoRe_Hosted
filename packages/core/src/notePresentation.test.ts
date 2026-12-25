@@ -200,6 +200,15 @@ test("Lücken in Formeln erhalten Sonderzeichen im Hinweis und escaped geschweif
   assert.match(question.accessibleText, /a_b.*10%/);
 });
 
+test("Lücken im Exponenten, Index und Bruch einer Formel werden verdeckt und aufgedeckt gesetzt", async () => {
+  const value = content({ kind: "cloze" }, [field("Text", "prompt", String.raw`\(x^{{c1::2}} + a_{{c1::i}} = \frac{{c1::b}}{2}\)`)]);
+  for (const side of ["question", "answer"] as const) {
+    const result = await render(value, side, "cloze:1");
+    assert.deepEqual(result.diagnostics, []);
+    assert.equal((bodyOf(result).match(/stretchy colorbox/g) ?? []).length, 3);
+  }
+});
+
 test("Formeln, die Anki setzt, gelingen auch mit Lücken über Spalten, align in der Zeile, Matrizen aus Plain TeX und Sonderzeichen in \\text", async () => {
   const value = content({ kind: "cloze" }, [field("Text", "prompt", [
     String.raw`\[\begin{align} a = {{c1:: & b\\ + & c }} \end{align}\]`, String.raw`\(\begin{align} x &= y \end{align}\)`, String.raw`\(\pmatrix{1&0\\0&1}\)`, String.raw`\(2 \times 3 \ \)`,

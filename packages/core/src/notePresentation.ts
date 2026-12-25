@@ -78,7 +78,7 @@ function renderClozes(value: string, ordinal: number, side: "question" | "answer
     const inner = active && side === "question" ? `[${notePlainText(token.hint) || "…"}]` : renderClozes(token.text, ordinal, side, math, accent, anki);
     const shown = active && side === "question" ? escapeHtml(inner) : inner;
     output += !active || (math && !accent) ? inner : math
-      ? `\\colorbox{${accent}}{${side === "question" ? `\\text{${inner.replace(/[\\{}$%&#_^~]/g, (character) => `\\char"${character.charCodeAt(0).toString(16)}{}`)}}` : `$${inner}$`}}`
+      ? `{\\colorbox{${accent}}{${side === "question" ? `\\text{${inner.replace(/[\\{}$%&#_^~]/g, (character) => `\\char"${character.charCodeAt(0).toString(16)}{}`)}}` : `$${inner}$`}}}`
       : anki ? `<span class="cloze">${shown}</span>` : `<mark class="core-active-cloze">${shown}</mark>`;
     cursor = token.end;
   }
@@ -516,6 +516,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
   let html = "";
   let inTag = false;
   let tagStart = 0;
+  let folds = false;
   const core = isCoreContext(context) ? context : null;
   // An answer below its question does not begin with a break, nor by repeating the question up to its end mark.
   let leading = Boolean(core?.asked);
@@ -552,6 +553,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         }
         if (start?.marksAnswer) repeating = false;
         if (!inTag) tagStart = length;
+        folds ||= node.value.includes("<details");
         inTag = !core?.template.clean && (inTag ? !node.value.includes(">") || OPEN_TAG.test(html.slice(tagStart)) : endsInTag(node));
       }
       else if (node.kind === "front-side") {
@@ -575,7 +577,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
           continue;
         }
         // An answer that shows openly what the question folds away or only holds in a tag, such as a link to a dictionary, does not repeat it.
-        const use = core && `${inTag ? "tag:" : folded() ? "folded:" : ""}${fieldUse(node)}`;
+        const use = core && `${inTag ? "tag:" : folds && folded() ? "folded:" : ""}${fieldUse(node)}`;
         if (leading && repeating && core!.asked!.has(use!)) {
           line.nodes.push(node);
           repeated.add(use!);
