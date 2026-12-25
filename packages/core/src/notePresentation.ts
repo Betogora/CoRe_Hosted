@@ -404,6 +404,7 @@ const PLACEHOLDERS = /(<(\w+)\b[^>]*>[^<>{}]*\p{L}[^<>{}]*<\/\2>)(?:\s*\1)+/gu;
 /** Stands for the picture with its masks, and for an option or solution, which the app shows itself. */
 const PICTURE_MARK = "\uE001";
 const OPTION_MARK = "\uE002";
+const LEADING_LINE = /^((?:\s|&nbsp;|&#8203;|&zwnj;|[\u200b\u200c]|<\/?(?:a|b|div|p|span|strong)\b[^<>]*>)*)<hr\b[^>]*>/i;
 const BLOCK_TAG = /(<\/?(?:br|div|hr|li|ol|p|section|table|tbody|td|tr|ul|h[1-6])\b[^>]*>)/i;
 /** Around every field between option marks, whose line keeps its content. */
 const FIELD_MARK = "\uE003";
@@ -418,6 +419,8 @@ interface CoreTemplate {
   clean: boolean;
   /** The back's own texts: whether one shows nothing or the same as one of the front, its tags alone, its HTML without breaks at its start, and whether it goes on with the last line and what it adds to it. */
   leading: Map<SafeTemplateAstNode, { blank: boolean; repeats: boolean; marksAnswer: boolean; tags: string; html: string; line: { continues: boolean; starts: boolean; html: string; tags: string } }>;
+  /** Whether the front loses controls, and with them all that stands above a line at its start. */
+  controls: boolean;
   /** Fields that only a script or a control would reveal, by the side they stand on. */
   concealed: Record<"front" | "back", string[]>;
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
@@ -447,6 +450,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const concealed = { front: invisible(markupFront.replace(/<[^>]*>/g, "")), back: invisible(markupBack.replace(/<[^>]*>/g, "")) };
     prepared = {
       front, back, clean,
+      controls: /<button\b/i.test(template.front),
       leading: new Map(flat(back).flatMap((node) => {
         if (node.kind !== "text") return [];
         const value = node.value.replaceAll(ANSWER_MARK, "");
@@ -592,6 +596,8 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
           if (!node.filters.some((filter) => filter.startsWith("tts"))) core!.withheld.add(node.fieldId);
           continue;
         }
+        // One that the back repeats above its answer follows the answer with its name.
+        if (supplement && leading && repeating && core!.withheld.has(node.fieldId)) continue;
         if (leading && repeating && core!.asked!.has(fieldUse(node))) {
           line.nodes.push(node);
           repeated.add(fieldUse(node));
@@ -665,7 +671,11 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const occlusion = interaction.kind === "image-occlusion";
   const stand = occlusion ? PICTURE_MARK : interaction.kind === "choice" ? OPTION_MARK : null;
   const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), withheld: new Set(), asked: null, stand, template: prepared };
-  const expanded = (nodes: SafeTemplateAstNode[], sideContext: CoreContext) => stand === OPTION_MARK ? withoutOptionLines(expandSide(nodes, sideContext)) : expandSide(nodes, sideContext);
+  const expanded = (nodes: SafeTemplateAstNode[], sideContext: CoreContext) => {
+    const html = expandSide(nodes, sideContext);
+    const lines = stand === OPTION_MARK ? withoutOptionLines(html) : html;
+    return prepared.controls ? lines.replace(LEADING_LINE, (_line, start: string) => (start.match(/<[^>]*>/g) ?? []).join("")) : lines;
+  };
   let question = expanded(front, context);
   // A script was meant to fill the front: the fields that ask follow its own text, above what it folds away.
   const prompt = interaction.kind === "reveal" && interaction.prompts.find((item) => item.key === card.promptKey);
@@ -776,7 +786,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   /** Links of source fields follow the other sections. */
   const supplements = (fields: NoteField[]) => {
     const links: string[] = [];
-    const sections = fields.filter((field) => field.html.trim()).map((field) => {
+    const sections = fields.filter((field) => showsContent(field.html)).map((field) => {
       let value = html(cleanHtml(field), true);
       if (field.role === "source") {
         const url = notePlainText(value);

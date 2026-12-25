@@ -480,7 +480,29 @@ test("Das CoRe-Design wiederholt am Anfang der Antwort weder Fragefelder noch de
   assert.equal(await answer("{{Nummer}}", "{{FrontSide}}<hr id=answer>{{Name}} hat die Nummer {{Nummer}}"), "Karpador hat die Nummer ???", "ein späterer Bezug auf die Frage bleibt");
   const source = layoutSource(["Bild", "Quelle", "Diagnose"], "{{Quelle}} | <b>Blickdiagnose?</b>{{Bild}}", "{{Quelle}} | <b>Blickdiagnose?</b>{{Diagnose}}", { css: PLAIN_CSS });
   const sourced = await renderLayout(source, ["Bild 1", "IMPP", "Perthes"], "answer", { fields: [["Bild", "prompt"], ["Quelle", "source"], ["Diagnose", "answer"]], interaction: asks(["f0"], ["f2"]) });
-  assert.equal(sourced.accessibleText, "IMPP Perthes", "eine vorn verborgene Quelle hält die Wiederholung nicht auf");
+  assert.equal(sourced.accessibleText, "Perthes Quelle IMPP", "eine vorn verborgene Quelle hält die Wiederholung nicht auf und folgt nach der Antwort");
+});
+
+test("Eine Kopfzeile aus Knöpfen hinterlässt weder Trennstriche noch Linie, und Blöcke im Satz brechen ihn nicht um", async () => {
+  const header = '<div class="kopf"><div class="knopf">{{#Nummer}}<button onclick="zeige()">Tags</button>{{/Nummer}}</div> &#8203; | <div class="knopf"><strong>{{Quelle}}&#8203;</strong></div> | <button>ID</button></div><hr>';
+  const css = `${PLAIN_CSS} .muskel { display: inline-block }`;
+  const fields = { fields: [["Nummer", "note"], ["Quelle", "source"], ["Muskel", "prompt"], ["Ursprung", "answer"]] as Array<[string, NoteField["role"]]>, interaction: asks(["f2"], ["f3"]) };
+  const source = layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], `${header}Wo liegt der Ursprung des <div class="muskel">{{Muskel}}</div>? <div class="muskel">Tipp</div>{{Muskel}}`, `${header}{{Ursprung}}`, { css });
+  const values = ["7", "Atlas", "M. sartorius", "SIAS"];
+  const question = await renderLayout(source, values, "question", fields);
+  assert.equal(question.accessibleText, "Wo liegt der Ursprung des M. sartorius? Tipp M. sartorius");
+  assert.doesNotMatch(bodyOf(question), /<hr/);
+  assert.equal((await renderLayout(source, values, "answer", fields)).accessibleText, "SIAS Quelle Atlas");
+  const bar = layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], "<hr><span>{{Muskel}}</span> | <span>{{Nummer}}</span>", "{{Ursprung}}", { css: PLAIN_CSS });
+  const kept = await renderLayout(bar, values, "question", { ...fields, fields: [["Nummer", "prompt"], ...fields.fields.slice(1)] });
+  assert.equal(kept.accessibleText, "M. sartorius | 7", "ohne Knöpfe bleiben Strich und Linie des Autors");
+  assert.match(bodyOf(kept), /^<hr/);
+});
+
+test("Ein Zusatz ohne sichtbaren Inhalt bekommt keine Überschrift", async () => {
+  const source = layoutSource(["Frage", "Bild", "Antwort"], "{{Frage}}", "{{Antwort}}", { css: PLAIN_CSS });
+  const answer = await renderLayout(source, ["Frage", "<br>&nbsp;", "Antwort"], "answer", { fields: [["Frage", "prompt"], ["Bild", "source"], ["Antwort", "answer"]], interaction: asks(["f0"], ["f2"]) });
+  assert.doesNotMatch(answer.srcdoc, /<h3>Bild/);
 });
 
 test("Verstecktes und Bedienelemente der Vorlage verraten vorn nichts und stehen nach der Antwort als Zusatz", async () => {

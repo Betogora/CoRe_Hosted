@@ -75,6 +75,8 @@ export async function runImportCommit(
   const persistedDeckIds = new Map<string, string>();
   const persistedNoteTypeSourceIds = new Map<string, string>();
   const persistedCardIds = new Map<string, string>();
+  // Anki keeps notes of one package that share a GUID, so each stored note stands for only one of them.
+  const claimedNoteIds = new Set<string>();
   const counts = { keptLocalEdits: 0, olderInPackage: 0, missingInPackage: 0 };
   const targetSourceByAnkiId = new Map(reimportTargets?.noteTypeSources.map((target) => [target.ankiNotetypeId, target.id]));
   const targetNotesByGuid = grouped(reimportTargets?.notes ?? [], (note) => note.ankiGuid);
@@ -145,8 +147,11 @@ export async function runImportCommit(
     const texts = new Map(chunk.texts?.map((text, index) => [chunk.notes[index].content, text]));
     for (const incoming of chunk.notes) {
       const noteTypeSourceId = incoming.noteTypeSourceId ? persistedNoteTypeSourceIds.get(incoming.noteTypeSourceId) ?? incoming.noteTypeSourceId : null;
-      const existing = incoming.ankiGuid ? (localByGuid.get(incoming.ankiGuid) ?? targetNotesByGuid.get(incoming.ankiGuid))?.[0] : undefined;
       const incomingCards = (incomingCardsByNote.get(incoming.id) ?? []).map((card) => ({ ...card, deckId: persistedDeckIds.get(card.deckId) ?? card.deckId }));
+      const candidates = incoming.ankiGuid ? [...(localByGuid.get(incoming.ankiGuid) ?? []), ...(targetNotesByGuid.get(incoming.ankiGuid) ?? [])].filter((note) => !claimedNoteIds.has(note.id)) : [];
+      const ankiCardIds = new Set(candidates.length > 1 ? incomingCards.map((card) => card.ankiCardId) : []);
+      const existing = candidates.find((note) => [...(localCardsByNote.get(note.id) ?? []), ...(targetCardsByNote.get(note.id) ?? [])].some((card) => card.ankiCardId && ankiCardIds.has(card.ankiCardId))) ?? candidates[0];
+      claimedNoteIds.add(existing?.id ?? incoming.id);
       if (!existing) {
         persistedNoteIds.set(incoming.id, incoming.id);
         planned.push({ previous: null, next: { note: { ...incoming, userId: write.userId, noteTypeSourceId }, cards: incomingCards } });
