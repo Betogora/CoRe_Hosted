@@ -86,6 +86,8 @@ test("engine: a file of the package that did not come along ends the card, one t
   }
   // Only fields and templates are sure to have brought along a file without the underscore.
   assert.equal(refusal(card(script("p.innerHTML = '<img src=pk' + 129 + '.png>'"))), "file pk129.png");
+  assert.equal(refusal(card(`<p>21.png</p>${script("p.innerHTML = '<img src=1.png>'")}`)), "file 1.png");
+  assert.match(finished(card(script(`p.style.backgroundImage = 'url("data:image/png;base64,AA==")'`))).question.html, /url\(&quot;data:image\/png;base64,AA==/);
   assert.equal(refusal(card(`<img src="Bild%20(1).png">${script("document.images[0].src += ''")}`)), null);
   assert.equal(refusal(card(script("p.innerHTML = '<svg><image href=x.png /></svg>'"), { media: ["x.png"] })), "image inside a drawing");
   assert.equal(refusal(card('<script src="/_anki/js/mathjax.js"></script>')), "file _anki/js/mathjax.js");

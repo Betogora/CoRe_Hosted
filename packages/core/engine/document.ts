@@ -536,7 +536,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       const map = read();
       if (!value) { if (map.delete(name)) write(map); return; }
       // What a browser takes for no value of the property it leaves as it was.
-      if (/undefined|\bNaN|[;{}]/.test(value) || (LENGTH.test(name) && /^-?(?!0+(?:\.0+)?$)[\d.]+$/.test(value))) return;
+      if (/undefined|\bNaN/.test(value) || /[;{}]/.test(value.replace(/"[^"]*"|'[^']*'|\([^()]*\)/g, "")) || (LENGTH.test(name) && /^-?(?!0+(?:\.0+)?$)[\d.]+$/.test(value))) return;
       map.set(name, value + (important ? " !important" : ""));
       write(map);
     };
@@ -877,10 +877,10 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     return name.normalize("NFC").toLowerCase();
   };
   const mediaFile = (value: string) => media.get(localName(value) ?? "") ?? null;
-  /** Whether the card's own text names a file, outside its scripts: the import keeps those, so that the package lacks what is missing. */
+  /** Whether the card shows a file even without its scripts. The import keeps those, so that the package lacks what is missing. */
   const named = (name: string) => {
-    const text = (input.question + input.answer).replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&amp;", "&").normalize("NFC").toLowerCase();
-    return [name, encodeURI(name), encodeURIComponent(name)].some((form) => text.includes(form.toLowerCase()));
+    const text = (input.question + input.answer).replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&amp;", "&");
+    return [...text.matchAll(/\s(?:src|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))|url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s][^()"']*))/gi)].some(([, ...forms]) => localName(forms.find((form) => form !== undefined) ?? "") === name);
   };
   /** Ends the run over a file that Anki may have. One that the package itself lacks is missing there too. */
   const lacks = (value: string) => {

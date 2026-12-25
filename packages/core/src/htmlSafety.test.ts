@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
+import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedCss, sanitizeScriptedHtml, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
+import { resolvePresentationMedia } from "./presentationFrame.ts";
 
 test("card HTML sanitizer preserves rich card markup and local media", () => {
   const sanitized = sanitizeCardHtml(
@@ -158,13 +159,22 @@ test("lists keep their own numbering", () => {
 });
 
 test("inline styles from scripts load files of the package or nothing", () => {
-  const styles = (style: string) => sanitizeScriptedAttributes({ style }, (name) => name === "Bild 1.png" ? name : null).style ?? "";
-  assert.equal(styles("color:red;background-image:url(\"Bild%201.png\");width:3px"), "color:red;background-image:url('Bild 1.png');width:3px");
-  assert.equal(styles("background:url( Bild 1.png ) no-repeat"), "background:url('Bild 1.png') no-repeat");
+  const names = ["Bild (1).png", "l'eau.png", "a&b.png", "x&#39&#41,url&#40&#39&#47&#47evil.example&#47a"];
+  const styles = (style: string) => {
+    const { html } = sanitizeScriptedHtml(`<p style="${style.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">x</p>`, "", { links: new Set(), file: (name) => names.find((known) => known === name) ?? null });
+    return /style="([^"]*)"/.exec(html)?.[1] ?? "";
+  };
+  assert.equal(styles('color:red;background-image:url("Bild%20(1).png") !important;width:3px'), "color:red;background-image:url('Bild (1).png') !important;width:3px");
+  assert.equal(styles("background:url(a&b.png);fill:url(#verlauf) red"), "background:url('a&amp;b.png');fill:none");
+  assert.equal(styles("background:url(data:image/png;base64,AA==)"), "background:url('data:image/png;base64,AA==')");
+  assert.equal(resolvePresentationMedia(`<p style="${styles('background:url("l\'eau.png")')}">`, { "l'eau.png": "blob:x" }), `<p style="background:url('blob:x')">`);
+  assert.equal(resolvePresentationMedia(sanitizeScriptedHtml('<img src="a[1].png">', "", { links: new Set(), file: (name) => name }).html, { "a[1].png": "blob:x" }), '<img src="blob:x" />');
+  assert.equal(styles(`background:url(${encodeURIComponent(names[3])})`), `background:url('${names[3].replaceAll("&", "&amp;")}')`);
   for (const attack of [
-    "background:url(https://evil.example/a)", "background:url('Bild 1.png'),url(//evil.example/a)", "background:url('Bild 1.png') image-set('//evil.example/a' 1x)", "background:u\\72l(//evil.example/a),url('Bild 1.png')",
-    "background:url('Bild 1.png'), url (//evil.example/a)", "--x:url(//evil.example/a)", "background:url('Bild 1.png", "background:url(Bild 1.png\\) url(//evil.example/a)", "src:url('Bild 1.png') expression(alert(1))",
-  ]) assert.equal(styles(attack), "", attack);
+    "background:url(https://evil.example/a)", "background:url(a&b.png),url(//evil.example/a)", "background:url(a&b.png) image-set('//evil.example/a' 1x)", "background:u\\72l(//evil.example/a)",
+    "--x:url(//evil.example/a)", "background:url(a&b.png) url(//evil.example/a", "list-style:'\u2028' image-set('//evil.example/a' 1x)", "content:'\u2028' url(//evil.example/a",
+  ]) assert.doesNotMatch(styles(attack).replace(/x-image-set\([^)]*\)/g, ""), /evil/, attack);
+  assert.doesNotMatch(sanitizeLayoutHtml(`<p style="list-style:'\u2028' image-set('//evil.example/a' 1x)">x</p>`), /evil/);
 });
 
 test("CSS from scripts loads files of the package or nothing", () => {

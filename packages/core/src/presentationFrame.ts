@@ -40,7 +40,8 @@ export function buildSrcdoc(html: string, css: string, theme: CoreTheme, reviewS
 export function resolvePresentationMedia(srcdoc: string, mediaUrls: Record<string, string>): string {
   const safeUrls = Object.fromEntries(Object.entries(mediaUrls).filter(([, value]) => /^(?:blob:|data:)/i.test(value)));
   const resolve = (raw: string) => {
-    const value = raw.replace(/^['"]|['"]$/g, "").replace(/&amp;/g, "&");
+    // The forms that `sanitizeScriptedHtml` gives characters of a file name.
+    const value = raw.replace(/^['"]|['"]$/g, "").replace(/&#9([12]);/g, (_match, digit) => digit === "1" ? "[" : "\\").replace(/&amp;/g, "&").replace(/\\27 /g, "'");
     const name = value.split(/[?#]/)[0].replace(/\\/g, "/").split("/").at(-1) ?? value;
     return safeUrls[value] ?? safeUrls[name] ?? null;
   };

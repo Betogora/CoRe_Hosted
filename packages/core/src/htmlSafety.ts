@@ -6,7 +6,7 @@ const { FilterXSS, escapeAttrValue, friendlyAttrValue, getDefaultWhiteList, safe
 const GLOBAL_ATTRIBUTES = ["class", "id", "title", "dir", "lang", "style"];
 const MEDIA_ATTRIBUTES = new Set(["src", "srcset", "poster"]);
 const VOID_TAG_PATTERN = /<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)(\b[^>]*)>/gi;
-const SAFE_CSS_VALUE = /^(?!.*(?:expression\s*\(|javascript:|(?:url|src|image|image-set)\s*\(|@import|behavior\s*:))[\w\s#(),.%+\-/"']+$/i;
+const SAFE_CSS_VALUE = /^(?![\s\S]*(?:expression\s*\(|javascript:|(?:url|src|image|image-set)\s*\(|@import|behavior\s*:))[\w\s#(),.%+\-/"']+$/i;
 const SAFE_CSS_PROPERTIES = new Set([
   "background-color",
   "color",
@@ -57,7 +57,7 @@ const SVG_TAGS = Object.fromEntries(Object.entries({
 const SVG_STYLE_PROPERTIES = new Set([...SVG_PAINT, "width", "height", "max-width", "vertical-align"]);
 
 /** A pattern or gradient that a drawing refers to does not stay; without any paint its shape would be black. */
-const withoutPaintReferences = (style: string) => style.replace(/\b(fill|stroke)\s*:\s*url\s*\([^)]*\)[^;]*/gi, "$1:none");
+const withoutPaintReferences = (style: string) => style.replace(/\b(fill|stroke)\s*:\s*url\s*\([^()]*\)[^;]*/gi, "$1:none");
 
 function sanitizeSvgStyle(value: string) {
   return withoutPaintReferences(value).split(";").filter((declaration) => {
@@ -324,22 +324,9 @@ const CONTROL_ATTRIBUTES: Record<string, string[]> = {
 };
 const SCRIPTED_GLOBAL_ATTRIBUTES = [...GLOBAL_ATTRIBUTES, "hidden"];
 const scriptedAllowList: Record<string, string[]> = { ...layoutAllowList, ...Object.fromEntries(Object.entries(CONTROL_ATTRIBUTES).map(([tag, attributes]) => [tag, [...SCRIPTED_GLOBAL_ATTRIBUTES, ...attributes]])) };
-const INLINE_URL = /url\(\s*(?:"([^"\\]*)"\s*|'([^'\\]*)'\s*|([^()"'\\\s][^()"'\\]*))\)/gi;
-/** Inline declarations of a card after its scripts: beside what the original layout keeps, a file of the package as an image. */
-const sanitizeScriptedStyle = (value: string, file: PackageFile) => value.split(";").flatMap((declaration) => {
-  const colon = declaration.indexOf(":");
-  if (!/^\s*[\w-]+\s*$/.test(declaration.slice(0, Math.max(colon, 0))) || !/url\(/i.test(declaration)) return sanitizeLayoutStyle(declaration) || [];
-  const names: string[] = [];
-  const rest = declaration.slice(colon + 1).replace(INLINE_URL, (match, double?: string, single?: string, bare?: string) => {
-    const name = packageFile((double ?? single ?? bare!).trim(), file);
-    if (!name || /["'\\();<>]/.test(name)) return match;
-    names.push(name);
-    return "#";
-  });
-  if (!names.length || !SAFE_CSS_VALUE.test(rest.trim())) return [];
-  let index = 0;
-  return `${declaration.slice(0, colon)}:${declaration.slice(colon + 1).replace(INLINE_URL, () => `url('${names[index++]}')`)}`;
-}).join(";").trim();
+/** An inline style, whose quotes stand inside an attribute. */
+const sanitizeScriptedStyle = (value: string, file: PackageFile) => sanitizeScriptedCss(withoutPaintReferences(value), file, "'").trim();
+const ATTRIBUTE_ENTITIES: Record<string, string> = { "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" };
 const scriptedHtmlFilter = (file: PackageFile, elements: Iterable<string> = [], attributes: ReadonlySet<string> = new Set()) => new FilterXSS({
   ...options,
   allowList: { ...scriptedAllowList, ...Object.fromEntries([...elements].map((name) => [`x-${name}`, SCRIPTED_GLOBAL_ATTRIBUTES])) },
@@ -347,7 +334,7 @@ const scriptedHtmlFilter = (file: PackageFile, elements: Iterable<string> = [], 
     return attributes.has(name.toLowerCase()) ? `data-x-${name.toLowerCase()}="${escapeAttrValue(value)}"` : options.onIgnoreTagAttr!(tag, name, value, isWhiteAttr);
   },
   safeAttrValue(tag, name, value, cssFilter) {
-    return name === "style" ? escapeAttrValue(sanitizeScriptedStyle(friendlyAttrValue(value), file)) : options.safeAttrValue!(tag, name, value, cssFilter);
+    return name === "style" ? sanitizeScriptedStyle(friendlyAttrValue(value).replace(/&amp;/g, "&"), file).replace(/[&"<>]/g, (character) => ATTRIBUTE_ENTITIES[character]) : options.safeAttrValue!(tag, name, value, cssFilter);
   },
 });
 
@@ -406,7 +393,7 @@ const unescapeCss = (text: string) => text.replace(CSS_ESCAPE, (_match, code: st
 const CSS_URL = /url\(\s*(?:"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|([^)\\]*(?:\\[\s\S][^)\\]*)*))[^)]*\)?/gi;
 
 /** CSS that a script may have put together: whatever could load loads a file of the package or nothing. */
-export function sanitizeScriptedCss(css: string, file: PackageFile) {
+export function sanitizeScriptedCss(css: string, file: PackageFile, quote = '"') {
   return css
     // A letter means the same with and without an escape, but only without one are the names below found. The space
     // keeps the other escapes from taking in what follows them.
@@ -416,7 +403,7 @@ export function sanitizeScriptedCss(css: string, file: PackageFile) {
     .replace(CSS_URL, (_match, double: string | undefined, single: string | undefined, bare: string | undefined) => {
       const address = unescapeCss(double ?? single ?? bare ?? "").trim();
       const kept = /^(?:#|data:)/i.test(address) ? address : packageFile(address, file);
-      return kept ? `url("${kept.replace(/["\\\n\r\f]/g, (character) => `\\${character.charCodeAt(0).toString(16)} `)}")` : "none";
+      return kept ? `url(${quote}${kept.replace(/["'\\\n\r\f]/g, (character) => character !== quote && /["']/.test(character) ? character : `\\${character.charCodeAt(0).toString(16)} `)}${quote})` : "none";
     })
     .replace(/<\//g, "<\\/");
 }

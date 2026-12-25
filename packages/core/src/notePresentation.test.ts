@@ -370,10 +370,11 @@ test("Karten mit Scripts: Töne kommen aus dem Paket, und eine bösartige Ausgab
   assert.match(body, /src="ton\.mp3"/);
   assert.doesNotMatch(body, /src="[^"]*evil/);
   assert.deepEqual((await renderScripted("x", { body: { "x><b> onload": "alert(1)", 'y><b> background': "https://evil.example", 'z><b> style': "background:url(https://evil.example)", class: "gut" } })).body.match(/<body[^>]*>/)![0], '<body class="card card1 gut">');
-  for (const part of ["<a ", "<!--", "<", "[sound:", "\\(", "\\(x\\)", "\\[", "[latex]", "[$]", "<math>", "<annotation>", "<audio>", '<code id="typeans">', "&", "&#", " ", "<eigen>", "<b style='", '<a href="']) {
+  for (const part of ["<a ", "<!--", "<", "[sound:", "\\(", "\\(x\\)", "\\[", "[latex]", "[$]", "<math>", "<annotation>", "<audio>", '<code id="typeans">', "&", "&#", " ", "<eigen>", "<b style='", '<a href="', "fill:url(", "url(", "url('", "\\"]) {
     const started = performance.now();
     await renderScripted(part.repeat(1_000_000 / part.length));
     await renderScripted(`\\(${part.repeat(200_000 / part.length)}\\)`);
+    await renderScripted(`<b style="${part.repeat(1_000_000 / part.length).replaceAll('"', "&quot;")}">x</b>`);
     assert.ok(performance.now() - started < 5_000, `${part}: ${Math.round(performance.now() - started)} ms`);
   }
   for (const part of ["url(", "url( ", 'url("', "url('x' ", " src='", ' src="x', "[a=", "[a=x ", "@import ", "/*", "a{b:url(", "a[b=c]{", "\\", "}", '"']) for (const styles of [part.repeat(1_000_000 / part.length), `${part.repeat(1_000_000 / part.length)}{}`, `url(a${part.repeat(1_000_000 / part.length)}`]) {
