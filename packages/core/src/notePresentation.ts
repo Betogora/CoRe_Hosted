@@ -342,7 +342,7 @@ interface LayoutContext {
 /** The CoRe design's expansion: `cloze` leaves the deletions of a cloze text to the renderer, null outside of cloze contents. */
 interface CoreContext extends LayoutContext {
   cloze: "keep" | "skip" | null; accent: string;
-  /** Shown fields with their filters, but not deletions, which an answer shows anew. */
+  /** Shown fields with their filters and whether they are folded or in a tag, but not deletions, which an answer shows anew. */
   uses: Set<string>;
   /** Fields the question leaves for the answer, whole or the parts that the template's CSS hides. */
   withheld: Set<string>;
@@ -364,7 +364,7 @@ const CSS_IMPORTS = /\/\*[\s\S]*?\*\/|"[^"\\\n]*(?:\\[\s\S][^"\\\n]*)*"|'[^'\\\n
 function layoutCss(source: NoteTypeSource) {
   let prepared = layoutCssCache.get(source);
   if (!prepared) {
-    const css = source.css.replace(CSS_IMPORTS, (match) => match.startsWith("@") ? "" : match).replace(/url\(\s*['"]?\s*(?:[a-z][\w+.-]*:)?\/\/[^)]*\)/gi, "none").replace(/<\/style/gi, "<\\/style");
+    const css = source.css.replace(CSS_IMPORTS, (match) => match.startsWith("@") ? "" : match).replace(/url\(['"\s]*(?:[a-z][\w+.-]*:)?\/\/[^)]*\)/gi, "none").replace(/<\/style/gi, "<\\/style");
     prepared = {
       ownDesign: hasOwnDesign(source.css),
       css,
@@ -529,6 +529,10 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
     if (!core) return value(fieldId, name);
     return field ? styledField(field, name, core) : escapeHtml(value(fieldId, name));
   };
+  const folded = () => {
+    const start = html.lastIndexOf("<details");
+    return start > html.lastIndexOf("</details") && !/\sopen\b/.test(html.slice(start, html.indexOf(">", start)));
+  };
   const repeatLine = () => {
     if (!repeating || !line.nodes.some((part) => part.kind === "field")) return;
     html = html.slice(0, line.start);
@@ -570,9 +574,11 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
           if (!node.filters.some((filter) => filter.startsWith("tts"))) core!.withheld.add(node.fieldId);
           continue;
         }
-        if (leading && repeating && core!.asked!.has(fieldUse(node))) {
+        // An answer that shows openly what the question folds away or only holds in a tag, such as a link to a dictionary, does not repeat it.
+        const use = core && `${inTag ? "tag:" : folded() ? "folded:" : ""}${fieldUse(node)}`;
+        if (leading && repeating && core!.asked!.has(use!)) {
           line.nodes.push(node);
-          repeated.add(fieldUse(node));
+          repeated.add(use!);
           continue;
         }
         // The question left a supplement out, so the texts around it may still repeat the front's.
@@ -584,7 +590,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const shown = shownValue(node.fieldId, node.sourceName);
         if (!node.filters.includes("type") && !emptyField(shown)) {
           context.shown.add(node.fieldId);
-          if (!node.filters.includes("cloze") && !core?.withheld.has(node.fieldId)) core?.uses.add(fieldUse(node));
+          if (!node.filters.includes("cloze") && !core?.withheld.has(node.fieldId)) core?.uses.add(use!);
         }
         // Anki applies the filter next to the field name first.
         const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shown);
@@ -656,7 +662,11 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   }
   const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim());
   const unasked = (ids: string[]) => ids.filter((id) => !asked.some((field) => field.id === id));
-  const hints = fields(concealed.front).filter((field) => field.role === "hint");
+  // Fields added in CoRe's editor have no place in the template.
+  const added = note.content.fields.filter((field) => !/^f\d+$/.test(field.id) && field.html.trim() && !asked.includes(field));
+  const addedText = added.filter((field) => field.role === "prompt").map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("");
+  question += addedText;
+  const hints = [...fields(concealed.front), ...added].filter((field) => field.role === "hint");
   const shared = { question, clean: prepared.clean, rtl: layoutCss(source).rtl, hints };
   if (side === "question") return { ...shared, answer: "", extras: [] };
   const answerContext: CoreContext = { ...context, side: "answer", solved: true, shown: new Set(), uses: new Set(), asked: cloze ? null : context.uses, deletion: false, typedCloze: null };
@@ -664,9 +674,11 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const surroundings = () => expandLayout(front, { ...context, cloze: "skip", shown: new Set() });
   if (cloze) answerContext.special = { ...context.special, FrontSide: surroundings() };
   let answer = expandSide(back, answerContext);
-  if (cloze && !answerContext.deletion) answer = question + answer;
+  if (cloze) answer = answerContext.deletion ? answer + addedText : question + answer;
+  if (answer.includes("<details")) answer = answer.replace(/<details\b[^>]*>\s*<summary\b[^>]*>\s*<\/summary>\s*<\/details>/gi, "");
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
-  const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source")];
+  const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source"),
+    ...added.filter((field) => field.role === "extra" || field.role === "source")];
   // An answer that would hold nothing beyond the question was up to a script; its fields follow instead.
   const solved = extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
   // So does a field that another card of the note asks or answers, such as the solution a script marks among buttons.
