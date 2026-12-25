@@ -577,7 +577,6 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   const numbered = list < 0 || /(?:parseInt|Number)\([^;\n]*\)\s*-\s*1\b|\b(?:parseInt|Number)\((?:i|idx|index)\)\s*\+\s*1\b/.test(front);
   // A field written into a script string has its backslashes doubled there.
   const inString = list >= 0 && [`"{{${model.fields[list]}}}"`, `'{{${model.fields[list]}}}'`].some((quoted) => scripts.includes(quoted));
-  const place = (name: string) => front.includes(`{{${name}}}`) ? front.indexOf(`{{${name}}}`) : front.length;
   const otherwise = genericPlan(model, GENERIC, (ordinal) => model.kind === 1 ? `cloze:${ordinal + 1}` : `anki-${ordinal}`);
   // Besides the solution, what the back shows openly explains it, also when the front holds it folded for its script.
   const shownAfter = new Set(analyzeTemplate(model.templates[0].back, model).refs.map((ref) => ref.ordinal));
@@ -618,7 +617,7 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
       if (filled.length < 2 || !chosen.size || filled.filter((option) => option.correct).length !== chosen.size) return null;
       return {
         schemaVersion: 1,
-        fields: withoutSwitches(contentFields(model, roles, values), scripted).sort((left, right) => place(left.name) - place(right.name)),
+        fields: withoutSwitches(contentFields(model, roles, values), scripted),
         interaction: {
           kind: "choice",
           mode: chosen.size === 1 ? "single" : "multiple",

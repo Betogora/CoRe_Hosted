@@ -142,7 +142,6 @@ test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async
   assert.deepEqual(await chosen("P(A|B)||P(B)", "A"), ["P(A|B)+", "P(B)"], "ein doppelter Strich lässt den einfachen in der Option");
   assert.deepEqual(await chosen("\\\\(x\\\\)||\\\\(y\\\\)", "2", "const optionen = '{{Options}}'.split('||').map((text, i) => ({ key: Number.parseInt(i) + 1, text }))"), ["\\(x\\)", "\\(y\\)+"], "im Script-Text verdoppelte Rückstriche");
   assert.deepEqual(await chosen("\\\\(x\\\\)||y", "A", "baue()\"></script><i data-x=\"{{Options}}\"></i><script>"), ["\\\\(x\\\\)+", "y"], "in einem Attribut steht das Feld unverändert");
-  assert.deepEqual((await translate("Rom|Paris", "A")).fields.map((field) => field.name), ["Kind", "Question"], "die Felder stehen wie auf der Vorderseite");
 });
 
 test("Quizvorlagen ohne Lösungsfeld: richtig ist die markierte oder die erste Option der Quelle", async () => {

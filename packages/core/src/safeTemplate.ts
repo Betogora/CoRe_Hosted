@@ -172,12 +172,21 @@ const UNSHOWN_ELEMENT = /^(?:template|noscript|datalist)$/;
 const INLINE_ELEMENT = /^(?:a|b|big|cite|code|em|font|i|kbd|label|q|s|small|span|strong|u)$/;
 const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 
-/** Stands for a dropped control until the separators beside it are gone. */
-const CONTROL_MARK = "\uE004";
-/** What shows nothing between a control and a separator. */
-const GAP = String.raw`(?:\s|&nbsp;|&#8203;|&zwnj;|[\u200b\u200c]|<\/?(?:a|b|div|span|strong)\b[^<>{}]*>|\{\{[#^/][^{}]*\}\})*`;
-const SEPARATOR_AFTER_CONTROL = new RegExp(`(${CONTROL_MARK}${GAP})[|•·]`, "g");
-const SEPARATOR_BEFORE_CONTROL = new RegExp(`[|•·](?=${GAP}${CONTROL_MARK})`, "g");
+/** Stands for a control or field left out until `withoutRemains` has looked at what stands beside it. */
+export const LEFT_OUT_MARK = "\uE004";
+const NOTHING_SHOWN = String.raw`\s|&nbsp;|&#8203;|&zwnj;|[\u200b\u200c]|<\/?(?:a|b|div|span|strong)\b[^<>{}]*>|\{\{[#^/][^{}]*\}\}`;
+const [SEPARATOR, GAP] = ["[|•·]", `(?:${NOTHING_SHOWN})*`];
+const BETWEEN_SEPARATORS = new RegExp(`${SEPARATOR}(?:${GAP}${LEFT_OUT_MARK}${GAP}${SEPARATOR})+`, "g");
+const BESIDE_SEPARATOR = new RegExp(`(${LEFT_OUT_MARK}${GAP})${SEPARATOR}|${SEPARATOR}(?=${GAP}${LEFT_OUT_MARK})`, "g");
+const ABOVE_LINE = new RegExp(`^((?:${NOTHING_SHOWN}|<\\/?(?:p|br)\\b[^<>{}]*>|${LEFT_OUT_MARK})*)<hr\\b[^>]*>`, "i");
+
+/** Leaves out the separators around what is left out, and the line below when nothing else stands above it. */
+export function withoutRemains(html: string): string {
+  if (!html.includes(LEFT_OUT_MARK)) return html;
+  return html.replace(BETWEEN_SEPARATORS, (run) => run[0] + run.slice(1).replace(/[\uE004|•·]/g, "")).replace(BESIDE_SEPARATOR, "$1")
+    .replace(ABOVE_LINE, (line, above: string) => above.includes(LEFT_OUT_MARK) ? (above.match(/<[^>]*>|\{\{[^{}]*\}\}/g) ?? []).join("") : line)
+    .replaceAll(LEFT_OUT_MARK, "");
+}
 
 const templateRules = (source: string, css: string) =>
   styleRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
@@ -238,7 +247,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
       // Of two class attributes the first counts; a field keeps its own.
       output += (inSentence && output.endsWith(">") ? " " : apart) + (added || inSentence ? markup.replace(/^<[\w:-]+/, (start) => (inSentence ? "<span" : start) + added) : markup);
       if (shows && !VOID_ELEMENT.test(tag)) output += styles.before?.value ?? "";
-    } else if (!depth && !field && drives) output += CONTROL_MARK;
+    } else if (!depth && !field && drives) output += LEFT_OUT_MARK;
     if (!VOID_ELEMENT.test(tag)) {
       open.push({ ...element, hides, row: /^(?:inline-)?(?:flex|grid)$/.test(display), inline: inSentence ? display === "inline" ? "inline" : "box" : "", after: (shows && !hides && styles.after?.value) || "", apart });
       if (hides) depth += 1;
@@ -258,8 +267,7 @@ export const scriptFieldUses = (source: string): string[] => (source.match(/<scr
  * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.
  */
 export function visibleTemplate(source: string, css: string, ordinal: number): string {
-  const output = visibleParts(source, templateRules(source, css), cardPath(ordinal)).output
-    .replace(SEPARATOR_AFTER_CONTROL, "$1").replace(SEPARATOR_BEFORE_CONTROL, "").replaceAll(CONTROL_MARK, "")
+  const output = withoutRemains(visibleParts(source, templateRules(source, css), cardPath(ordinal)).output)
     // A link around a dropped button is empty.
     .replace(/<a\b[^>]*>\s*<\/a>/gi, "");
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");

@@ -1,6 +1,6 @@
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
-import { compileSafeTemplate, rubyText, scriptFieldUses, visibleField, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
+import { compileSafeTemplate, LEFT_OUT_MARK, rubyText, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
@@ -406,7 +406,6 @@ const PLACEHOLDERS = /(<(\w+)\b[^>]*>[^<>{}]*\p{L}[^<>{}]*<\/\2>)(?:\s*\1)+/gu;
 /** Stands for the picture with its masks, and for an option or solution, which the app shows itself. */
 const PICTURE_MARK = "\uE001";
 const OPTION_MARK = "\uE002";
-const LEADING_LINE = /^((?:\s|&nbsp;|&#8203;|&zwnj;|[\u200b\u200c]|<\/?(?:a|b|div|p|span|strong)\b[^<>]*>)*)<hr\b[^>]*>/i;
 const BLOCK_TAG = /(<\/?(?:br|div|hr|li|ol|p|section|table|tbody|td|tr|ul|h[1-6])\b[^>]*>)/i;
 /** Around every field between option marks, whose line keeps its content. */
 const FIELD_MARK = "\uE003";
@@ -421,8 +420,6 @@ interface CoreTemplate {
   clean: boolean;
   /** The back's own texts: whether one shows nothing or the same as one of the front, its tags alone, its HTML without breaks at its start, and whether it goes on with the last line and what it adds to it. */
   leading: Map<SafeTemplateAstNode, { blank: boolean; repeats: boolean; marksAnswer: boolean; tags: string; html: string; line: { continues: boolean; starts: boolean; html: string; tags: string } }>;
-  /** Whether the front loses controls, and with them all that stands above a line at its start. */
-  controls: boolean;
   /** Fields that only a script or a control would reveal, by the side they stand on. */
   concealed: Record<"front" | "back", string[]>;
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
@@ -452,7 +449,6 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const concealed = { front: invisible(markupFront.replace(/<[^>]*>/g, "")), back: invisible(markupBack.replace(/<[^>]*>/g, "")) };
     prepared = {
       front, back, clean,
-      controls: /<button\b/i.test(template.front),
       leading: new Map(flat(back).flatMap((node) => {
         if (node.kind !== "text") return [];
         const value = node.value.replaceAll(ANSWER_MARK, "");
@@ -602,6 +598,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const supplement = role === "extra" || role === "source" || (role === "note" && !inTag);
         if (supplement && core!.side === "question") {
           if (!node.filters.some((filter) => filter.startsWith("tts"))) core!.withheld.add(node.fieldId);
+          if (!inTag) html += LEFT_OUT_MARK;
           continue;
         }
         // One that the back repeats above its answer follows the answer with its name.
@@ -634,7 +631,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
     }
   };
   walk(nodes);
-  return html;
+  return withoutRemains(html);
 }
 
 /** Without a plain `{{cloze:}}` on the side, `{{type:cloze:}}` shows its deletion. */
@@ -679,13 +676,12 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const { interaction } = note.content;
   const cloze = interaction.kind === "cloze";
   const occlusion = interaction.kind === "image-occlusion";
+  // Its answer takes the place of the question.
+  const replacesFront = cloze || occlusion;
   const stand = occlusion ? PICTURE_MARK : interaction.kind === "choice" ? OPTION_MARK : null;
   const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), withheld: new Set(), asked: null, stand, template: prepared };
-  const expanded = (nodes: SafeTemplateAstNode[], sideContext: CoreContext) => {
-    const html = expandSide(nodes, sideContext);
-    const lines = stand === OPTION_MARK ? withoutOptionLines(html) : html;
-    return prepared.controls ? lines.replace(LEADING_LINE, (_line, start: string) => (start.match(/<[^>]*>/g) ?? []).join("")) : lines;
-  };
+  const expanded = (nodes: SafeTemplateAstNode[], sideContext: CoreContext) => stand === OPTION_MARK ? withoutOptionLines(expandSide(nodes, sideContext)) : expandSide(nodes, sideContext);
+  const blocks = (items: NoteField[]) => items.map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("");
   let question = expanded(front, context);
   // A script was meant to fill the front: the fields that ask follow its own text, above what it folds away.
   const prompt = interaction.kind === "reveal" && interaction.prompts.find((item) => item.key === card.promptKey);
@@ -698,24 +694,23 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   if (scripted && (asked.length || !occlusion)) {
     if (!asked.length && !(preloaded && notePlainText(question))) return null;
     const folded = question.search(/<details\b|$/);
-    question = question.slice(0, folded) + asked.map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("") + question.slice(folded);
+    question = question.slice(0, folded) + blocks(asked) + question.slice(folded);
     for (const field of asked) { context.shown.add(field.id); context.uses.add(field.id); }
   }
   const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim());
   const unasked = (ids: string[]) => ids.filter((id) => !asked.some((field) => field.id === id));
   // Fields added in CoRe's editor have no place in the template.
   const added = note.content.fields.filter((field) => !/^f\d+$/.test(field.id) && field.html.trim() && !asked.includes(field));
-  const addedText = added.filter((field) => field.role === "prompt").map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("");
+  const addedText = blocks(added.filter((field) => field.role === "prompt"));
   question += addedText;
   const hints = [...fields(concealed.front), ...added].filter((field) => field.role === "hint");
   const shared = { question, clean: prepared.clean, rtl: layoutCss(source).rtl, hints };
   if (side === "question") return { ...shared, answer: "", extras: [] };
-  const answerContext: CoreContext = { ...context, side: "answer", solved: true, shown: new Set(), uses: new Set(), asked: cloze || occlusion ? null : context.uses, deletion: false, typedCloze: null };
-  // The answer of a cloze card replaces its question: the front adds what stands around the text there.
-  const surroundings = () => expandLayout(front, { ...context, cloze: "skip", shown: new Set() });
-  if (cloze || occlusion) answerContext.special = { ...context.special, FrontSide: surroundings() };
+  const answerContext: CoreContext = { ...context, side: "answer", solved: true, shown: new Set(), uses: new Set(), asked: replacesFront ? null : context.uses, deletion: false, typedCloze: null };
+  // Of the front only what stands around the text is repeated.
+  if (replacesFront) answerContext.special = { ...context.special, FrontSide: expandLayout(front, { ...context, cloze: "skip", shown: new Set() }) };
   let answer = expanded(back, answerContext);
-  if (cloze || occlusion) answer = (cloze ? answerContext.deletion : answer.includes(PICTURE_MARK)) ? answer + addedText : question + answer;
+  if (replacesFront) answer = (cloze ? answerContext.deletion : answer.includes(PICTURE_MARK)) ? answer + addedText : question + answer;
   if (answer.includes("<details")) answer = answer.replace(/<details\b[^>]*>\s*<summary\b[^>]*>\s*<\/summary>\s*<\/details>/gi, "");
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
   const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source"),

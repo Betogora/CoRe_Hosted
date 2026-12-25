@@ -502,6 +502,9 @@ test("Eine Kopfzeile aus Knöpfen hinterlässt weder Trennstriche noch Linie, un
   assert.equal(question.accessibleText, "Wo liegt der Ursprung des M. sartorius? Tipp M. sartorius");
   assert.doesNotMatch(bodyOf(question), /<hr/);
   assert.equal((await renderLayout(source, values, "answer", fields)).accessibleText, "SIAS Quelle Atlas");
+  const withheld = async (front: string) => (await renderLayout(layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], front, "{{Ursprung}}", { css: PLAIN_CSS }), values, "question", fields)).accessibleText;
+  assert.equal(await withheld("{{Quelle}} | <b>{{Muskel}}</b>"), "M. sartorius", "eine vorn verborgene Quelle nimmt ihren Strich mit");
+  assert.equal(await withheld("{{Muskel}} | {{Quelle}} | Ansatz"), "M. sartorius | Ansatz", "zwischen zwei gezeigten Teilen bleibt einer");
   const bar = layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], "<hr><span>{{Muskel}}</span> | <span>{{Nummer}}</span>", "{{Ursprung}}", { css: PLAIN_CSS });
   const kept = await renderLayout(bar, values, "question", { ...fields, fields: [["Nummer", "prompt"], ...fields.fields.slice(1)] });
   assert.equal(kept.accessibleText, "M. sartorius | 7", "ohne Knöpfe bleiben Strich und Linie des Autors");
