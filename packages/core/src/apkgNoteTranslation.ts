@@ -205,6 +205,12 @@ function layoutMediaNames(model: AnkiModel, withCss: boolean): string[] {
 const filledMediaName = (name: string, model: AnkiModel, values: string[]) =>
   name.replace(/\{\{([^}]*)\}\}/g, (_match, field: string) => plainText(values[model.fields.indexOf(field.split(":").at(-1)!.trim())] ?? ""));
 
+/** Old templates may switch to `<%Field%>`, which Anki still reads beside its own braces. */
+const templateText = (source: unknown) => {
+  const text = String(source ?? "");
+  return text.includes("{{=<% %>=}}") ? text.replaceAll("{{=<% %>=}}", "").replace(/<%([^%]*)%>/g, "{{$1}}") : text;
+};
+
 function normalizeModel(raw: any): AnkiModel {
   const config = raw?.config ?? {};
   const fields = [...(Array.isArray(raw?.flds) ? raw.flds : [])].sort((left, right) => Number(left.ord ?? 0) - Number(right.ord ?? 0));
@@ -219,8 +225,8 @@ function normalizeModel(raw: any): AnkiModel {
     templates: templates.map((template, index) => ({
       ordinal: Number(template.ord ?? index),
       name: String(template.name ?? `Karte ${index + 1}`),
-      front: String(template.qfmt ?? ""),
-      back: String(template.afmt ?? ""),
+      front: templateText(template.qfmt),
+      back: templateText(template.afmt),
       targetDeckId: template.did == null ? null : String(template.did),
     })),
     config: jsonSafe(config),

@@ -515,6 +515,16 @@ test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz d
   assert.deepEqual(asked, [["f0"], ["f0"], null, ["f0"], ["f1"], ["f0"], ["f1"]]);
 });
 
+test("Alte Vorlagen mit Ankis zweiter Klammerschreibweise behalten Frage und Antwort", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Kennung", "Frage", "Antwort"], [["{{=<% %>=}}<%Frage%>", "{{=<% %>=}}<div>{{FrontSide}}<hr id=answer><%Antwort%></div>"]]) },
+    notes: [note("100", "8", ["214a", "Hauptstadt?", "Paris"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.report.notetypes[0].fieldRoles, { Frage: "prompt", Antwort: "answer", Kennung: "note" });
+  assert.equal(graph.report.notetypes[0].fallbackNotes, 0);
+});
+
 test("Eine nicht geschlossene Lücke endet an ihrer einzelnen Klammer, sonst vor dem nächsten Tag oder der nächsten Lücke", async () => {
   const text = "<b>{{c1::eins}}</b> und {{c2::zwei} oder {{c3::{{c3::drei::Zahl}}, <i>{{c4::vier</i>";
   const graph = await translateAnkiPackage(ankiPackage({
