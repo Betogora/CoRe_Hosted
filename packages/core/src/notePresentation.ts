@@ -2,7 +2,7 @@ import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { SOUND_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptPage, type CardScripts } from "./cardScriptProtocol.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
 import { compileSafeTemplate, rubyText, scriptFieldUses, visibleField, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
-import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, unstoredFiles } from "./originalLayout.ts";
+import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, packagedScriptFiles } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
 import { buildSrcdoc, type CoreTheme } from "./presentationFrame.ts";
@@ -802,20 +802,31 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   };
 }
 
-/** Anki's comparison of the typed answer, in sanitized HTML; searched by hand, because a card may hold millions of characters. */
+/** Anki's comparison of the typed answer, in sanitized HTML; the ends are searched by hand, because a card may hold millions of characters. */
 function withComparison(html: string, typedAnswer: string) {
-  const code = /<code\b[^<>]*\sid="typeans"[^<>]*>/.exec(html);
-  const end = code ? html.indexOf("</code>", code.index) : -1;
-  return end < 0 ? html : html.slice(0, code!.index) + typedComparisonHtml(notePlainText(html.slice(code!.index, end)), typedAnswer) + html.slice(end + "</code>".length);
+  let result = "";
+  let at = 0;
+  for (const code of html.matchAll(/<code\b[^<>]*\sid="typeans"[^<>]*>/g)) {
+    if (code.index < at) continue;
+    const end = html.indexOf("</code>", code.index);
+    if (end < 0) break;
+    result += html.slice(at, code.index) + typedComparisonHtml(notePlainText(html.slice(code.index, end)), typedAnswer);
+    at = end + "</code>".length;
+  }
+  return result + html.slice(at);
 }
 
 /** What the engine never writes. Without it, patterns that look for the end of a tag stay fast on millions of characters. */
 const BROKEN_TAG = /<[^<>]*(?:<|$)/;
-const PAIRED = /\\[([]|\[\$|\[latex\]|<(?:math|annotation)\b/gi;
-/** Finding the ends of so many formulas, or setting them, would hold the app up. */
+const FORMULAS = [[/\\\(/g, "\\)"], [/\\\[/g, "\\]"], [/\[\$\]/g, "[/$]"], [/\[\$\$\]/g, "[/$$]"], [/\[latex\]/g, "[/latex]"], [/<math\b/g, "</math>"], [/<annotation\b/g, "</annotation>"]] as const;
+/** Setting so many formulas would hold the app up; so would the search, which runs from every start without an end to the end of the card. */
 const tooManyFormulas = (html: string) => {
-  const count = html.match(PAIRED)?.length ?? 0;
-  return count > 2_000 || count * html.length > 100_000_000;
+  const text = html.toLowerCase();
+  return FORMULAS.some(([start, end]) => {
+    const starts = [...text.matchAll(start)];
+    const last = text.lastIndexOf(end);
+    return starts.length > 2_000 || starts.filter(({ index }) => index > last).length > 10;
+  });
 };
 
 /** The card after its own scripts, null when they cannot run here or leave nothing to see. */
@@ -825,7 +836,7 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   const sound = (html: string) => html.replace(/\[sound:([^\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
   const style = `<style>${source.css}</style>`;
   const [question, answer] = [sound(expanded.question), sound(expanded.answer)];
-  const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark", unstored: unstoredFiles(source) });
+  const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark", packaged: packagedScriptFiles(source) });
   if (!result || [result.question, result.answer].some(({ html }) => BROKEN_TAG.test(html) || tooManyFormulas(html)) || !showsContent(result.question.html)) return null;
   const page = result[side];
   const media: string[] = [];

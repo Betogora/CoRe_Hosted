@@ -44,12 +44,15 @@ export function resolvePresentationMedia(srcdoc: string, mediaUrls: Record<strin
     const name = value.split(/[?#]/)[0].replace(/\\/g, "/").split("/").at(-1) ?? value;
     return safeUrls[value] ?? safeUrls[name] ?? null;
   };
-  const attributes = srcdoc.replace(/\s(src|poster)=(["'])(.*?)\2/gi, (match, attribute, quote, value) => {
-    const resolved = resolve(value);
+  // Each pattern ends at the first character it cannot hold: a card may carry a million openings without an end.
+  const attributes = srcdoc.replace(/\s(src|poster)=(?:"([^"\n]*)"|'([^'\n]*)')/gi, (match, attribute, double?: string, single?: string) => {
+    const resolved = resolve(double ?? single!);
+    const quote = double === undefined ? "'" : '"';
     return resolved ? ` ${attribute}=${quote}${resolved.replace(/&/g, "&amp;").replace(new RegExp(quote, "g"), quote === '"' ? "&quot;" : "&#39;")}${quote}` : match;
   });
-  return attributes.replace(/url\(\s*(["']?)(.*?)\1\s*\)/gi, (match, quote, value) => {
-    const resolved = resolve(value);
+  return attributes.replace(/url\(\s*(?:"([^"\n]*)"\s*|'([^'\n]*)'\s*|([^()"'\s][^()"']*))\)/gi, (match, double?: string, single?: string, bare?: string) => {
+    const resolved = resolve(double ?? single ?? bare!.trimEnd());
+    const quote = double !== undefined ? '"' : single !== undefined ? "'" : "";
     return resolved ? `url(${quote}${resolved}${quote})` : match;
   });
 }

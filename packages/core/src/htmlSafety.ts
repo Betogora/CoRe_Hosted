@@ -336,7 +336,7 @@ const scriptedHtmlFilter = (elements: Iterable<string> = [], attributes: Readonl
 });
 const plainScriptedHtmlFilter = scriptedHtmlFilter();
 
-const ATTRIBUTE_SELECTOR = /\[\s*([a-z][\w-]*)((?:\s*[~|^$*]?=\s*(?:"[^"]*"|'[^']*'|[^\]"'\s]+)(?:\s+[is])?)?\s*)\]/gi;
+const ATTRIBUTE_SELECTOR = /\[\s*([a-z][\w-]*)((?:\s*[~|^$*]?=\s*(?:"[^"]*"|'[^']*'|[^[\]"'\s]+)(?:\s+[is])?)?\s*)\]/gi;
 
 /** Changes the selectors of a stylesheet. Split at the braces: a pattern takes minutes on embedded fonts. */
 function mapSelectors(css: string, change: (selector: string) => string) {

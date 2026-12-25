@@ -880,7 +880,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   /** Ends the run over a file that Anki would have. One that the package itself lacks is missing there too. */
   const lacks = (value: string) => {
     const name = localName(value);
-    if (name && (media.has(name) || name.startsWith("_anki/") || !input.unstored || input.unstored.some((file) => file.normalize("NFC").toLowerCase() === name))) refuse(`file ${name}`);
+    if (name && (media.has(name) || name.startsWith("_anki/") || !input.packaged || input.packaged.some((file) => file.normalize("NFC").toLowerCase() === name))) refuse(`file ${name}`);
   };
   class HTMLImageElement extends HTMLElement {
     updated(name: string) { if (name === "src") { this.parts.loaded = false; this.parts.awaited = false; this.expect(); } }
@@ -888,7 +888,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     expect() {
       const source = this.getAttribute("src");
       if (!source || this.parts.awaited || this.parts.loaded) return;
-      if (input.unstored && mediaFile(source) === null) lacks(source);
+      if (input.packaged && mediaFile(source) === null) lacks(source);
       this.parts.awaited = true;
       later(() => { this.parts.loaded = true; dispatch(this, new Event(/^(?:data|blob):/i.test(source) || mediaFile(source) !== null ? "load" : "error")); }, 1);
     }
@@ -1471,7 +1471,9 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       if (element instanceof HTMLTextAreaElement) twin.textContent = element.value;
       if (element instanceof HTMLOptionElement) twin.toggleAttribute("selected", element.selected);
       if (element instanceof HTMLScriptElement) twin.replaceKids([]);
-      if (element.localName === "style" || element.hasAttribute(TYPE_IN_ATTRIBUTE)) twin.remove();
+      // Neither shows what it holds, and the text of both may look like markup.
+      if (/^(?:style|template|noscript)$/.test(element.localName) || element.hasAttribute(TYPE_IN_ATTRIBUTE)) twin.remove();
+      for (const name of [...twin.held.keys()]) if (/[<>]/.test(name)) twin.held.delete(name);
       const sound = element.getAttribute(SOUND_ATTRIBUTE);
       if (sound !== null) sounds.set(twin, sound);
       twin.held.delete(TARGET_ATTRIBUTE);

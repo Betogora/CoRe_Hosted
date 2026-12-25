@@ -48,12 +48,21 @@ export function needsScript(template: { front: string; back: string }): boolean 
 }
 
 /** Stands beside Anki's own settings of a note type. */
-export const UNSTORED_FILES = "coreUnstoredFiles";
+export const SCRIPT_FILES = "coreScriptFiles";
 
-/** Files of the package that scripts could ask for and that the notes do not keep; null for an import that did not record them. */
-export function unstoredFiles({ config }: { config: unknown }): string[] | null {
-  const names = (config as Record<string, unknown> | null)?.[UNSTORED_FILES];
+/** Files of the package that scripts could ask for, whether or not a note keeps them; null for an import that did not record them. */
+export function packagedScriptFiles({ config }: { config: unknown }): string[] | null {
+  const names = (config as Record<string, unknown> | null)?.[SCRIPT_FILES];
   return Array.isArray(names) ? names.map(String) : null;
+}
+
+/**
+ * The config of a note type that another package replaces while notes of the earlier one stay. Those must not take a file
+ * that only the earlier package held for one that Anki lacks too, so without its list there is none.
+ */
+export function withEarlierScriptFiles(config: unknown, earlier: string[] | null): unknown {
+  const names = packagedScriptFiles({ config });
+  return names ? { ...config as object, [SCRIPT_FILES]: earlier && [...new Set([...earlier, ...names])] } : config;
 }
 
 export function cssMediaNames(css: string): string[] {

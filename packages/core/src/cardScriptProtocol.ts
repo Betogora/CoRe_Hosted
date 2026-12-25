@@ -1,5 +1,5 @@
 /** What renders a card hands to its scripts; whoever runs them adds what the package holds. */
-export type CardScriptSides = Pick<CardScriptInput, "question" | "answer" | "css" | "ordinal" | "night" | "unstored">;
+export type CardScriptSides = Pick<CardScriptInput, "question" | "answer" | "css" | "ordinal" | "night" | "packaged">;
 
 /** Runs the scripts of one card for a seed, its media and the clicks so far. Null leaves the card to CoRe's design without scripts. */
 export interface CardScripts {
@@ -24,8 +24,8 @@ export interface CardScriptInput {
   media: string[];
   /** Text of the package's own scripts and stylesheets by name. */
   files: Record<string, string>;
-  /** Files that the package held but the import did not keep for this card; null if the import did not record them. */
-  unstored: string[] | null;
+  /** Files of the package that a script could ask for, whether or not the card has them; null if the import did not record them. */
+  packaged: string[] | null;
   events: CardScriptEvent[];
 }
 /** A side after its scripts: untrusted text like every field. `body` and `root` are the attributes of the two elements around the card. */

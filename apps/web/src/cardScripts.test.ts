@@ -17,7 +17,7 @@ test("Karten-Scripts: ohne eine Datei der Karte läuft nichts, und der Fehlschla
   } as unknown as typeof Worker;
   const { note, cards } = createBasicNote("deck", "Frage", "Antwort");
   let online = false;
-  const sides = { question: "", answer: "", css: "", ordinal: 1, night: false, unstored: [] };
+  const sides = { question: "", answer: "", css: "", ordinal: 1, night: false, packaged: [] };
   const scripts = createCardScripts({ ...note, media: { "_lib.js": "a".repeat(40) } }, cards[0], async () => online ? "start()" : null);
   assert.equal(await scripts.after([]).run(sides), null);
   assert.equal(scripts.unavailable(), true);

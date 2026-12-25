@@ -4,6 +4,6 @@ const code = `p.textContent = [Math.random(), Date.now(), new Date().toString(),
 const page = `<p id="p"></p><script>${code}</script>`;
 
 /** A card that shows everything in which devices, languages and browsers differ. */
-export const cardScriptProbe: CardScriptInput = { question: page, answer: page, css: "", ordinal: 1, night: false, seed: "karte:0", media: [], files: {}, unstored: [], events: [] };
+export const cardScriptProbe: CardScriptInput = { question: page, answer: page, css: "", ordinal: 1, night: false, seed: "karte:0", media: [], files: {}, packaged: [], events: [] };
 /** Start of the SHA-256 over its result as JSON: the same in Node, Chromium and WebKit. */
 export const CARD_SCRIPT_PROBE_HASH = "f6a3666b4d315b77";

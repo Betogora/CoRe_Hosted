@@ -6,6 +6,7 @@ import type { NoteContent, NoteField, OcclusionShape } from "./coreTypes.ts";
 import { createNote } from "./coreModel.ts";
 import { colorContrast } from "./colorMath.ts";
 import { sanitizeNoteHtml, sanitizeStyledNoteHtml } from "./htmlSafety.ts";
+import { resolvePresentationMedia } from "./presentationFrame.ts";
 import { compareTypedAnswer, evaluateNoteChoice, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
 
 const theme: NotePresentationTheme = { mode: "light", colors: { surface: "#ffffff", "surface-muted": "#edf1f6", text: "#181d25", "text-muted": "#667492", border: "#d5dbe5", "border-interactive": "#6f7e9e", success: "#d6a3d2", "success-surface": "#f5e8f4", danger: "#e28b68", "danger-surface": "#f8e2d9" } };
@@ -330,11 +331,11 @@ test("Originallayout setzt Zeilen aus mehreren Feldern wie das Template zusammen
 
 const SCRIPTED_FRONT = '<setting id="art">eins</setting>{{Nummer}} <a href="https://autor.example/hilfe">Hilfe</a><script>build("{{Name}}")</script>';
 /** Renders a card whose scripts left `html`, `styles` and body attributes. */
-async function renderScripted(html: string, options: { styles?: string[]; body?: Record<string, string>; side?: "question" | "answer"; front?: string; media?: string[]; css?: string; result?: null; translator?: string } = {}) {
+async function renderScripted(html: string, options: { styles?: string[]; body?: Record<string, string>; side?: "question" | "answer"; front?: string; media?: string[]; css?: string; result?: null; translator?: string; typedAnswer?: string } = {}) {
   const page = { html, styles: options.styles ?? [], body: options.body ?? {}, root: {} };
   const asked: CardScriptSides[] = [];
   const result = await renderLayout(layoutSource(POKEMON_NAMES, options.front ?? SCRIPTED_FRONT, "{{FrontSide}}<hr id=answer>{{Name}}", { css: options.css }), ["Karpador", "129", "X"], options.side ?? "question", {
-    translator: options.translator,
+    translator: options.translator, typedAnswer: options.typedAnswer,
     scripts: { media: new Set(options.media ?? ["pk0129.png", "_logo.png"]), run: async (sides) => { asked.push(sides); return options.result === null ? null : { question: page, answer: page, errors: [] }; } },
   });
   return { ...result, asked, body: result.srcdoc.slice(result.srcdoc.indexOf("<body")) };
@@ -374,6 +375,13 @@ test("Karten mit Scripts: Töne kommen aus dem Paket, und eine bösartige Ausgab
     await renderScripted(part.repeat(1_000_000 / part.length));
     assert.ok(performance.now() - started < 5_000, `${part}: ${Math.round(performance.now() - started)} ms`);
   }
+  for (const part of ["url(", "url( ", 'url("', "url('x' ", " src='", ' src="x', "[a=", "[a=x ", "@import ", "/*", "a{b:url(", "a[b=c]{", "\\", "}", '"']) for (const styles of [part.repeat(1_000_000 / part.length), `${part.repeat(1_000_000 / part.length)}{}`, `url(a${part.repeat(1_000_000 / part.length)}`]) {
+    const started = performance.now();
+    resolvePresentationMedia((await renderScripted("<eigen>x</eigen>", { styles: [styles] })).srcdoc, { "x.png": "blob:x" });
+    assert.ok(performance.now() - started < 5_000, `Gestaltung ${part}: ${Math.round(performance.now() - started)} ms`);
+  }
+  const typed = await renderScripted('<p>129</p><code id="typeans">Herz</code>'.repeat(2), { typedAnswer: "Herz" });
+  assert.equal(typed.body.match(/class="core-typed-comparison"/g)?.length, 2, "jedes Feld bekommt seinen Vergleich");
 });
 
 test("Karten mit Scripts: kein erzeugtes Script, Ereignis oder eingebettetes Dokument gelangt in den Rahmen", async () => {

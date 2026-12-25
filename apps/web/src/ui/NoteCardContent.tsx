@@ -169,15 +169,18 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   const deckName = layout.deckName(card.deckId);
   // Kept per input: an entry that the cache forgets would otherwise start anew with every render.
   const bundle = React.useMemo(() => theme ? cardBundle(note, card, surface, theme, layout) : null, [card, deckName, layout, note, surface, theme]);
-  const [presentation, setPresentation] = React.useState<CardBundle | null>(() => bundle?.value ?? null);
-  const [typedResult, setTypedResult] = React.useState<{ result: NotePresentationResult; typed: string } | null>(null);
+  const reps = card.study.reps;
+  const [shown, setShown] = React.useState<{ reps: number; value: CardBundle } | null>(() => bundle?.value ? { reps, value: bundle.value } : null);
+  // Scripts mix each showing anew: a page of the one before would show another order, and its targets would not match.
+  const presentation = shown && (shown.reps === reps || !shown.value.question.scripted) ? shown.value : bundle?.value ?? null;
+  const [typedResult, setTypedResult] = React.useState<{ result: NotePresentationResult; typed: string; reps: number } | null>(null);
   const [error, setError] = React.useState("");
   const [typed, setTyped] = React.useState("");
   const [selected, setSelected] = React.useState<Record<string, boolean>>({});
   const [speechError, setSpeechError] = React.useState("");
   // The clicks belong to one showing: the next one mixes the card anew.
-  const [clicks, setClicks] = React.useState({ reps: card.study.reps, events: NO_EVENTS });
-  const events = clicks.reps === card.study.reps ? clicks.events : NO_EVENTS;
+  const [clicks, setClicks] = React.useState({ reps, events: NO_EVENTS });
+  const events = clicks.reps === reps ? clicks.events : NO_EVENTS;
   const clicking = React.useRef(false);
   // At most one answer frame is prepared, per card: a new card starts a new body.
   const [answerAhead, setAnswerAhead] = React.useState<AnswerAhead>("none");
@@ -198,10 +201,10 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   React.useEffect(() => {
     if (!bundle) return;
     let active = true;
-    bundle.promise.then((value) => { if (active) { setPresentation(value); setError(""); } })
+    bundle.promise.then((value) => { if (active) { setShown({ reps, value }); setError(""); } })
       .catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });
     return () => { active = false; };
-  }, [bundle]);
+  }, [bundle, reps]);
   /** Runs the card's scripts again from the start with every click so far; null when they do not survive one. */
   const renderAfter = React.useCallback(async (events: CardScriptEvent[]) => {
     if (!bundle || !theme) return null;
@@ -214,9 +217,9 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   React.useEffect(() => {
     if (!events.length) return;
     let active = true;
-    renderAfter(events).then((next) => { if (active && next) setPresentation(next); }, () => undefined);
+    renderAfter(events).then((next) => { if (active && next) setShown({ reps, value: next }); }, () => undefined);
     return () => { active = false; };
-  }, [events, renderAfter]);
+  }, [events, renderAfter, reps]);
   React.useEffect(() => {
     if (!bundle || !theme || typedAnswer === undefined) return;
     let active = true;
@@ -224,10 +227,10 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
       const noteTypeSource = await noteTypeSourceFor(note, layout);
       const { mathCss, scripts } = await bundle.promise;
       const result = await renderCard({ note, card, side: "answer", surface, theme, mathCss, typedAnswer, noteTypeSource, deckName, scripts: scripts.after(events) });
-      if (active) setTypedResult({ result, typed: typedAnswer });
+      if (active) setTypedResult({ result, typed: typedAnswer, reps });
     })().catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });
     return () => { active = false; };
-  }, [bundle, card, deckName, events, layout, note, surface, theme, typedAnswer]);
+  }, [bundle, card, deckName, events, layout, note, reps, surface, theme, typedAnswer]);
   const preparesAnswer = Boolean(presentation && preparesAnswerAhead(note, card, surface, presentation.answer));
   // Never in the same step as the card change: only once the shown question has loaded and is drawn.
   React.useEffect(() => preparesAnswer && questionLoaded && !concealed && !revealed && answerAhead === "none"
@@ -241,7 +244,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   if (error) return <div {...host}>{concealed ? null : <StatusMessage tone="error" announce="assertive">{error}</StatusMessage>}</div>;
   if (!presentation) return <div {...host}>{concealed ? null : <StatusMessage tone="info" announce="polite">Kartendarstellung wird vorbereitet …</StatusMessage>}</div>;
   // Until the answer side matches the final input, the question stays visible instead of a loading state.
-  const answerResult = !revealed ? null : typedAnswer === undefined ? presentation.answer : typedResult?.typed === typedAnswer ? typedResult.result : null;
+  const answerResult = !revealed ? null : typedAnswer === undefined ? presentation.answer : typedResult?.typed === typedAnswer && typedResult.reps === reps ? typedResult.result : null;
   // An original layout turns to its back like in Anki; its back includes the front.
   const original = presentation.question.layout === "original";
   const oneFrame = interaction.kind === "cloze" || interaction.kind === "image-occlusion" || surface !== "review" || original;
@@ -255,7 +258,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
     if (clicking.current) return;
     clicking.current = true;
     const next = [...events, { side, target, ...(value === undefined ? {} : { value }) }];
-    void renderAfter(next).then((survived) => { if (!survived) return; setClicks({ reps: card.study.reps, events: next }); setPresentation(survived); }, () => undefined).finally(() => { clicking.current = false; });
+    void renderAfter(next).then((survived) => { if (!survived) return; setClicks({ reps, events: next }); setShown({ reps, value: survived }); }, () => undefined).finally(() => { clicking.current = false; });
   } : undefined;
   const speak = (item: Speech[number]) => {
     const utterance = new SpeechSynthesisUtterance(item.text);

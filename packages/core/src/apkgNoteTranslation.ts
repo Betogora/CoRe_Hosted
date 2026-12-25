@@ -25,7 +25,7 @@ import {
 import { closeClozes, nextCloze } from "./clozeSyntax.ts";
 import { ankiReviewId, makeId, stableContentHash, stableId } from "./ids.ts";
 import { sanitizeNoteHtml } from "./htmlSafety.ts";
-import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, UNSTORED_FILES } from "./originalLayout.ts";
+import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, SCRIPT_FILES } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
 import { compileSafeTemplate, fieldUses, rubyText, scriptFieldUses, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
@@ -1129,7 +1129,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
         css: model.css,
         fields: model.fields.map((name, ordinal) => ({ name, ordinal, tag: model.fieldTags[ordinal] })),
         templates: model.templates,
-        config: needsFiles ? { ...model.config as object, [UNSTORED_FILES]: pkg.media.files.map((file) => file.name).filter((name) => /^_|\.(?:m?js|css|json)$/i.test(name) && !kept.includes(name)) } : model.config,
+        config: needsFiles ? { ...model.config as object, [SCRIPT_FILES]: pkg.media.files.map((file) => file.name).filter((name) => /^_|\.(?:m?js|css|json)$/i.test(name)) } : model.config,
       },
       report: {
         ankiNotetypeId: notetypeId,
