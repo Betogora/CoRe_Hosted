@@ -10,7 +10,7 @@ import type {
   OcclusionShape,
   RevealPrompt,
 } from "../coreTypes.ts";
-import { sanitizeLayoutHtml, sanitizeNoteHtml, stripSanitizedHtml } from "../htmlSafety.ts";
+import { sanitizeNoteHtml, sanitizeStyledNoteHtml, stripSanitizedHtml } from "../htmlSafety.ts";
 import { objectRecord } from "../objectRecord.ts";
 import { normalizeTags } from "./tags.ts";
 
@@ -281,7 +281,7 @@ export function parseNoteContent(input: unknown, translatorId?: string): NoteCon
   const errors: string[] = [];
   const source = objectRecord(input);
   if (source.schemaVersion !== 1) errors.push("Unbekannte Version des Inhaltsschemas.");
-  const fields = parseFields(source.fields, errors, translatorId === "generic" ? sanitizeLayoutHtml : sanitizeNoteHtml);
+  const fields = parseFields(source.fields, errors, translatorId === "generic" ? sanitizeStyledNoteHtml : sanitizeNoteHtml);
   const interaction = parseInteraction(source.interaction, fields, errors);
   const speech = parseSpeech(source.speech, new Set(fields.map((field) => field.id)), errors);
   if (errors.length > 0) return { ok: false, errors };

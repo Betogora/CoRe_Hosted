@@ -352,6 +352,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   const speech = new Map<number, string>();
   const rubyModes = new Map<number, "furigana" | "kana" | "kanji">();
   const concealed = new Set<string>();
+  const folds = new Set<number>();
   model.fields.forEach((name, ordinal) => {
     if (METADATA_FIELD.test(name.trim())) assign(ordinal, "note");
     else if (SOURCE_FIELD.test(name.trim())) assign(ordinal, "source");
@@ -384,6 +385,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     // Folded fields are hints as long as a script puts another one above them.
     const folded = candidates.some((ref) => !visible.has(ref.ordinal)) && !candidates.some((ref) => unfolded.has(ref.ordinal));
     const displayed = folded ? [] : candidates.filter((ref) => visible.has(ref.ordinal));
+    if (folded) for (const ref of candidates) if (visible.has(ref.ordinal)) folds.add(ref.ordinal);
     // Fields only a script or a control reveals may hold the answer. When a script builds the whole front from them, the
     // cloze text asks, otherwise the first one.
     const hidden = candidates.filter((ref) => !visible.has(ref.ordinal));
@@ -423,7 +425,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     });
     if (typeIn !== null) assign(typeIn, "answer");
   }
-  model.fields.forEach((name, ordinal) => assign(ordinal, concealed.has(name) || speech.has(ordinal) ? "extra" : "note"));
+  model.fields.forEach((name, ordinal) => assign(ordinal, folds.has(ordinal) ? "hint" : concealed.has(name) || speech.has(ordinal) ? "extra" : "note"));
   const original = hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template));
   const transform = (ordinal: number, source: string) => {
     const html = original || !/\sstyle\s*=/i.test(source) ? source : sanitizeNoteHtml(source);
@@ -473,12 +475,18 @@ function templateSource(model: AnkiModel) {
   return model.templates.map((template) => `${template.front}\n${template.back}`).join("\n");
 }
 
-/** The options of one field: `a) A|b) B`, `A||B` or one per line; labels in order are the script's or replaced by it. */
+/** The options of one field: `a) A|b) B`, `A||B` or one per line, without labels in order. Empty when it is unclear where one begins or which letter it has. */
 function splitOptions(html: string): string[] {
-  const separator = ["||", "|"].find((mark) => html.includes(mark)) ?? /<br\b[^>]*>|<\/?(?:div|p|li|ul|ol)\b[^>]*>|\n/i;
-  const parts = html.split(separator).map((part) => part.trim()).filter(hasContent);
+  const split = (separator: string | RegExp) => html.split(separator).map((part) => part.trim()).filter(hasContent);
+  const lines = split(/<br\b[^>]*>|<\/?(?:div|p|li|ul|ol)\b[^>]*>|\n/i);
+  const bars = split("|");
+  if (!html.includes("||") && lines.length > 1 && bars.length > 1) return [];
+  const parts = html.includes("||") ? split("||") : bars.length > 1 ? bars : lines;
   const label = /^((?:<[^>]*>|\s)*)([a-z])\s?[).:]\s*/i;
-  return parts.every((part, index) => label.exec(part)?.[2].toLowerCase().charCodeAt(0) === 97 + index) ? parts.map((part) => part.replace(label, "$1")) : parts;
+  const letters = parts.flatMap((part) => label.exec(part)?.[2].toLowerCase() ?? []);
+  const inOrder = (list: string[]) => list.length > 1 && list.every((letter, index) => letter.charCodeAt(0) === 97 + index);
+  if (!inOrder([...letters].sort())) return parts;
+  return inOrder(letters) && letters.length === parts.length ? parts.map((part) => part.replace(label, "$1")) : [];
 }
 
 /** Community quiz types whose script builds the options: a field per option or one for all, and the letters or numbers of the correct ones. */
@@ -500,10 +508,10 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
     fieldRoles: roles,
     promptKey: () => "choice",
     content: (values) => {
-      const keys = plainText(values[answer] ?? "").trim().toLowerCase();
+      const keys = plainText(values[answer] ?? "").toLowerCase().split(/[\s,;+&/|]+/).filter(Boolean).map((key) => key.replace(/[).]$/, ""));
+      const correct = keys.join("");
       // Letters without separators are only a solution in order; "Bad" is a word.
-      const correct = keys.replace(/[\s,;+&/|).]/g, "");
-      if (!(numbered ? /^(?:[a-z]+|\d+)$/ : /^[a-z]+$/).test(correct) || (keys === correct && [...correct].sort().join("") !== correct)) return null;
+      if (!(numbered ? /^(?:[a-z]+|\d+)$/ : /^[a-z]+$/).test(correct) || (keys.length > 1 ? keys.some((key) => key.length > 1) : [...correct].sort().join("") !== correct)) return null;
       const chosen = new Set([...correct].map((key) => /\d/.test(key) ? Number(key) - 1 : key.charCodeAt(0) - 97));
       const filled = (list < 0 ? options.map((ordinal) => values[ordinal] ?? "") : splitOptions(values[list] ?? ""))
         .flatMap((html, index) => hasContent(html) ? [{ html, correct: chosen.has(index) }] : []);

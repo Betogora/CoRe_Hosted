@@ -14,7 +14,7 @@ export function planRetranslation(note: Note, cards: Card[], source: NoteTypeSou
   if (!translated) return { status: "kept" };
   let plan: ReturnType<typeof planNoteContentChange>;
   try {
-    plan = planNoteContentChange({ note, cards }, translated.content, updatedAt);
+    plan = planNoteContentChange({ note, cards }, translated.content, updatedAt, translated.translator.id);
   } catch {
     return { status: "kept" };
   }

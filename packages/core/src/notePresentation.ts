@@ -582,7 +582,8 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         }
         // Anki applies the filter next to the field name first.
         const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shown);
-        const hinted = core?.side === "question" && core.fields.get(node.fieldId)?.role === "hint" && !node.filters.includes("hint") && !emptyField(filtered);
+        const hinted = core?.side === "question" && core.fields.get(node.fieldId)?.role === "hint" && !node.filters.includes("hint") && !emptyField(filtered)
+          && html.lastIndexOf("<details") <= html.lastIndexOf("</details");
         html += inTag ? escapeHtml(notePlainText(filtered)) : hinted ? hintHtml(node.sourceName, filtered) : filtered;
       }
     }
@@ -646,7 +647,8 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
     question = question.slice(0, folded) + asked.map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("") + question.slice(folded);
     for (const field of asked) { context.shown.add(field.id); context.uses.add(field.id); }
   }
-  const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim() && !asked.includes(field));
+  const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim());
+  const unasked = (ids: string[]) => ids.filter((id) => !asked.some((field) => field.id === id));
   const hints = fields(concealed.front).filter((field) => field.role === "hint");
   const shared = { question, clean: prepared.clean, rtl: layoutCss(source).rtl, hints };
   if (side === "question") return { ...shared, answer: "", extras: [] };
@@ -659,7 +661,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
   return {
     ...shared, answer,
-    extras: [...fields([...new Set([...concealed.front, ...concealed.back, ...withheld])]).filter((field) => !hints.includes(field)), ...fields(inTags).filter((field) => scripted || field.role === "source")],
+    extras: [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source")],
   };
 }
 

@@ -130,7 +130,7 @@ test("generische anki-N-Schlüssel erhalten den Abfrageschlüssel des besseren �
   assert.deepEqual(generic.cards.map((card) => card.promptKey), ["anki-0"]);
   const stock = await importNote(BASIC, ["Hauptstadt von Frankreich?", "Paris"], [0]);
   const card = studied(generic.cards[0]);
-  const plan = planRetranslation(generic.note, [card], stock.source, generic.noteSource, UPDATED_AT);
+  const plan = planRetranslation(generic.note, [card], stock.source, withFields(generic.noteSource, ["Hauptstadt von Frankreich?", '<b style="font-size:22px">Paris</b>']), UPDATED_AT);
 
   assert.equal(plan.status, "updated");
   if (plan.status !== "updated") return;
@@ -144,6 +144,7 @@ test("generische anki-N-Schlüssel erhalten den Abfrageschlüssel des besseren �
   assert.equal(rekeyed.study, card.study);
   assert.equal(rekeyed.studyRevision, card.studyRevision);
   assert.deepEqual(plan.change.next.note.translator, { id: "anki-basic", version: 1 });
+  assert.equal(plan.change.next.note.content.fields[1].html, "<b>Paris</b>", "bereinigt wird für den neuen Übersetzer");
   assert.deepEqual(plan.change.previous?.cards, [card]);
 });
 

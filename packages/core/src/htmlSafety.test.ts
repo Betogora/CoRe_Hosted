@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
+import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
 
 test("card HTML sanitizer preserves rich card markup and local media", () => {
   const sanitized = sanitizeCardHtml(
@@ -101,6 +101,14 @@ test("note HTML filters attributes without touching text and decodes entities be
     sanitizeNoteHtml('<a href="&#106;avascript:alert(1)">J</a><img src="&#106;avascript:alert(1)">'),
     '<a rel="noopener noreferrer">J</a>',
   );
+});
+
+test("fields for the original layout keep inline styles, but load and play nothing, and stay the same when sanitized again", () => {
+  const once = sanitizeStyledNoteHtml('<p style="font-family:&quot;Arial&quot;;font-size:22px;background:url(x.png)">a</p><img src="&#104;ttps://evil.example/p.png"><audio autoplay src="a.mp3"></audio>');
+  assert.equal(once, '<p style="font-family:&quot;Arial&quot;;font-size:22px">a</p><audio src="a.mp3"></audio>');
+  assert.equal(sanitizeStyledNoteHtml(once), once);
+  assert.equal(sanitizeLayoutHtml(once), once);
+  assert.doesNotMatch(sanitizeCardHtml('<img src="&#104;ttps://evil.example/p.png"><a href="&#106;avascript:x()">b</a>'), /ttps|avascript/);
 });
 
 test("a single < is text, and an active element vanishes without a trace, unclosed ones like in a browser up to the end", () => {

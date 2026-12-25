@@ -107,12 +107,13 @@ const options: IFilterXSSOptions = {
     if (/^(?:data|aria)-[\w-]+$/i.test(name)) return `${name}="${escapeAttrValue(value)}"`;
     return undefined;
   },
-  safeAttrValue(tag, name, value, cssFilter) {
+  safeAttrValue(tag, name, rawValue, cssFilter) {
+    const value = friendlyAttrValue(rawValue);
     if (name === "style") return escapeAttrValue(tag in SVG_TAGS ? sanitizeSvgStyle(value) : sanitizeStyle(value));
     if (tag in SVG_TAGS && /url\s*\(/i.test(value)) return "";
     if (name === "href") return isSafeLink(value) ? escapeAttrValue(value) : "";
     if (MEDIA_ATTRIBUTES.has(name)) return isSafeMediaReference(value) ? escapeAttrValue(value) : "";
-    return safeAttrValue(tag, name, value, cssFilter);
+    return safeAttrValue(tag, name, rawValue, cssFilter);
   },
 };
 
@@ -187,7 +188,11 @@ function isNoteMediaReference(value: string) {
   return !/^[a-z][a-z\d+.-]*:/.test(normalized);
 }
 
-const noteHtmlFilter = new FilterXSS({
+/** The original layout keeps any inline declaration whose value cannot load or run anything. */
+const sanitizeLayoutStyle = (value: string) => value.split(";")
+  .filter((declaration) => /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";");
+
+const noteFilter = (sanitizeStyles: (value: string) => string) => new FilterXSS({
   allowList: noteAllowList,
   stripIgnoreTag: true,
   onIgnoreTagAttr(_tag, name, value) {
@@ -199,7 +204,7 @@ const noteHtmlFilter = new FilterXSS({
     const trimmed = value.trim();
     const drawing = tag in SVG_TAGS;
     const safe = name === "style"
-      ? drawing ? sanitizeSvgStyle(value) : sanitizeNoteStyle(value)
+      ? drawing ? sanitizeSvgStyle(value) : sanitizeStyles(value)
       : name === "href"
         ? /^(?:https?:\/\/|mailto:)/i.test(trimmed) ? trimmed : ""
         : name === "src" || name === "poster"
@@ -209,6 +214,8 @@ const noteHtmlFilter = new FilterXSS({
     return safe ? `${name}="${escapeAttrValue(safe)}"` : "";
   },
 });
+const noteHtmlFilter = noteFilter(sanitizeNoteStyle);
+const styledNoteHtmlFilter = noteFilter(sanitizeLayoutStyle);
 
 /**
  * Drops elements whose content is no card text, up to the end if unclosed as in a browser, and keeps a `<` that starts
@@ -242,12 +249,15 @@ export function sanitizeNoteHtml(html: unknown) {
   return sanitize(noteHtmlFilter, String(html ?? ""));
 }
 
+/** Fields of notes with an original layout: note markup with its inline styles, which `sanitizeNoteHtml` drops for the CoRe design. */
+export function sanitizeStyledNoteHtml(html: string) {
+  return sanitize(styledNoteHtmlFilter, html);
+}
+
 const layoutHtmlFilter = new FilterXSS({
   ...options,
   safeAttrValue(tag, name, value, cssFilter) {
-    if (name !== "style") return options.safeAttrValue!(tag, name, value, cssFilter);
-    // The original layout keeps any inline declaration whose value cannot load or run anything.
-    return escapeAttrValue(value.split(";").filter((declaration) => /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";"));
+    return name === "style" ? escapeAttrValue(sanitizeLayoutStyle(friendlyAttrValue(value))) : options.safeAttrValue!(tag, name, value, cssFilter);
   },
 });
 
