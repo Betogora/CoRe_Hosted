@@ -648,15 +648,22 @@ function expandSide(nodes: SafeTemplateAstNode[], context: LayoutContext | CoreC
 
 interface TemplateCard { note: Note; card: Card; source: NoteTypeSource; template: LayoutTemplate; deckName: string; typedAnswer: string | undefined }
 
-function questionContext({ note, card, source, template, deckName, typedAnswer }: TemplateCard): LayoutContext {
-  // Anki's card number: the deletion number of a cloze card, otherwise the template's; `{{cloze:}}` and `{{#c2}}` use it.
+/** Anki's card number: the deletion number of a cloze card, otherwise the template's; `{{cloze:}}` and `{{#c2}}` use it. */
+function cardNumber({ card, template }: TemplateCard) {
   const deletion = Number(card.promptKey.split(":")[1]);
-  const ordinal = Number.isFinite(deletion) ? deletion : template.ordinal + 1;
+  return Number.isFinite(deletion) ? deletion : template.ordinal + 1;
+}
+
+/** In Anki's order. */
+const sortedTags = (tags: string[]) => tags.length < 2 ? tags : tags.map((tag) => [tag.toLowerCase(), tag]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, tag]) => tag);
+
+function questionContext(input: TemplateCard): LayoutContext {
+  const { note, card, source, template, deckName, typedAnswer } = input;
+  const ordinal = cardNumber(input);
   return {
     fields: new Map(note.content.fields.map((field) => [field.id, field])),
     special: {
-      // In Anki's order.
-      Tags: note.content.tags.map((tag) => [tag.toLowerCase(), tag]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, tag]) => tag).join(" "), Type: source.name, Card: template.name, CardFlag: card.ankiFlag ? `flag${card.ankiFlag}` : "",
+      Tags: sortedTags(note.content.tags).join(" "), Type: source.name, Card: template.name, CardFlag: card.ankiFlag ? `flag${card.ankiFlag}` : "",
       Deck: deckName, Subdeck: deckName.split("::").at(-1)!,
       FrontSide: "", [`c${ordinal}`]: "1",
     },
@@ -670,12 +677,17 @@ function questionContext({ note, card, source, template, deckName, typedAnswer }
   };
 }
 
-/** Fields added in CoRe's editor have no place in the template. */
-const addedFields = (note: Note) => note.content.fields.filter((field) => !/^f\d+$/.test(field.id) && field.html.trim());
+/** Fields added in CoRe's editor have no place in the template; a reverse card answers the forward card's additional questions. */
+function addedFields({ content: { fields, interaction } }: Note, { promptKey }: Card) {
+  const added = fields.filter((field) => !/^f\d+$/.test(field.id) && field.html.trim());
+  if (!added.length) return added;
+  const answered = interaction.kind === "reveal" ? interaction.prompts.find((prompt) => prompt.key === promptKey)?.answerFieldIds ?? [] : [];
+  return added.map((field) => field.role === "prompt" && answered.includes(field.id) ? { ...field, role: "answer" as const } : field);
+}
 
 /** They follow the original layout, which neither the template nor its scripts can know of. */
-function addedBelow(note: Note, ordinal: number, side: LayoutSide): string {
-  return addedFields(note).map((field) => {
+function addedBelow(note: Note, card: Card, ordinal: number, side: LayoutSide): string {
+  return addedFields(note, card).map((field) => {
     const html = note.content.interaction.kind === "cloze" ? renderClozes(field.html, ordinal, side, false, "", "layout") : field.html;
     if (field.role === "prompt") return `<div>${html}</div>`;
     if (field.role === "hint") return `<details><summary>${escapeHtml(field.name)}</summary>${html}</details>`;
@@ -710,7 +722,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   }
   const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim());
   const unasked = (ids: string[]) => ids.filter((id) => !asked.some((field) => field.id === id));
-  const added = addedFields(note).filter((field) => !asked.includes(field));
+  const added = addedFields(note, card).filter((field) => !asked.includes(field));
   const addedText = added.filter((field) => field.role === "prompt").map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("");
   question += addedText;
   const hints = [...fields(concealed.front), ...added].filter((field) => field.role === "hint");
@@ -725,7 +737,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   if (answer.includes("<details")) answer = answer.replace(/<details\b[^>]*>\s*<summary\b[^>]*>\s*<\/summary>\s*<\/details>/gi, "");
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
   const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source"),
-    ...added.filter((field) => field.role === "extra" || field.role === "source")];
+    ...added.filter((field) => field.role === "answer" || field.role === "extra" || field.role === "source")];
   // An answer that would hold nothing beyond the question was up to a script; its fields follow instead.
   const solved = extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
   // So does a field that another card of the note asks or answers, such as the solution a script marks among buttons.
@@ -763,8 +775,8 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   const { side, surface, theme, mathCss, note, card, source } = request;
   const diagnostics: TemplateDiagnostic[] = [];
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
-  const { ordinal } = questionContext(request);
-  const added = addedBelow(note, ordinal, side);
+  const ordinal = cardNumber(request);
+  const added = addedBelow(note, card, ordinal, side);
   const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, source, scripted ? "scripted" : "layout"))(raw + (scripted ? sanitizeLayoutHtml(added) : added));
   const interaction = note.content.interaction;
   if (interaction.kind === "reveal" && interaction.prompts.find((prompt) => prompt.key === card.promptKey)?.typeInFieldId) interactions.add("typed-answer");
@@ -800,7 +812,7 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   const sound = (html: string) => html.replace(/\[sound:([^\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
   const style = `<style>${source.css}</style>`;
   const [question, answer] = [sound(expanded.question), sound(expanded.answer)];
-  const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: questionContext(request).ordinal, night: theme.mode === "dark" });
+  const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark" });
   if (!result || !showsContent(result.question.html)) return null;
   const page = result[side];
   const media: string[] = [];

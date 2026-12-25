@@ -622,6 +622,15 @@ test("Im Editor ergänzte Felder stehen im Originallayout unter der Karte, auch 
     assert.equal(answer.accessibleText, `${text}: dog Welche Rasse? Tipp bellt Zusatz Tier`);
     assert.doesNotMatch(answer.srcdoc, /onclick/);
   }
+  // On the reverse card the additional question belongs to the answer, in both designs.
+  for (const css of [POKEMON_CSS, PLAIN_CSS]) {
+    const source = layoutSource(["Vorn", "Hinten"], "{{Hinten}}", "{{FrontSide}}: {{Vorn}}", { css });
+    const fields: NoteField[] = [{ id: "f0", name: "Vorn", role: "prompt", html: "Hund" }, { id: "f1", name: "Hinten", role: "answer", html: "dog" }, { id: "field-1", name: "Frage dazu", role: "prompt", html: "Rasse?" }];
+    const graph = createNote({ content: content(asks(["f1"], ["f0", "field-1"]), fields), deckId: "deck", translator: { id: "generic", version: 8 }, noteTypeSourceId: "vorlage" });
+    const text = async (side: "question" | "answer") => (await renderCard({ note: graph.note, card: graph.cards[0], side, surface: "review", theme, noteTypeSource: source })).accessibleText;
+    assert.equal(await text("question"), "dog");
+    assert.match(await text("answer"), /Hund Frage dazu Rasse\?$/);
+  }
 });
 
 test("Verstecktes und Bedienelemente der Vorlage verraten vorn nichts und stehen nach der Antwort als Zusatz", async () => {
