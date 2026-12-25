@@ -468,15 +468,28 @@ function templateSource(model: AnkiModel) {
   return model.templates.map((template) => `${template.front}\n${template.back}`).join("\n");
 }
 
-/** Community quiz types whose script builds the options: one field per option and the letters or numbers of the correct ones. */
+/** The options of one field: `a) A|b) B`, `A||B` or one per line; labels in order are the script's or replaced by it. */
+function splitOptions(html: string): string[] {
+  const separator = ["||", "|"].find((mark) => html.includes(mark)) ?? /<br\b[^>]*>|<\/?(?:div|p|li|ul|ol)\b[^>]*>|\n/i;
+  const parts = html.split(separator).map((part) => part.trim()).filter(hasContent);
+  const label = /^((?:<[^>]*>|\s)*)([a-z])\s?[).:]\s*/i;
+  return parts.every((part, index) => label.exec(part)?.[2].toLowerCase().charCodeAt(0) === 97 + index) ? parts.map((part) => part.replace(label, "$1")) : parts;
+}
+
+/** Community quiz types whose script builds the options: a field per option or one for all, and the letters or numbers of the correct ones. */
 function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   const question = fieldByName(model, /^(?:question|frage|front|stem)$/i);
   const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung)$/i);
   const options = model.fields.flatMap((name, ordinal) => /^(?:option|choice|antwort)[ _]?(?:[a-z]|\d+)(?:[ _]?\([a-z]\))?$/i.test(name.trim()) ? [ordinal] : []);
-  if (model.kind !== 0 || model.templates.length !== 1 || question < 0 || answer < 0 || options.length < 2 || !needsScript(model.templates[0])) return null;
+  const list = options.length > 1 ? -1 : fieldByName(model, /^(?:options?|choices?|optionen|antworten|选项)$/i);
+  if (model.kind !== 0 || model.templates.length !== 1 || question < 0 || answer < 0 || (options.length < 2 && list < 0) || !needsScript(model.templates[0])) return null;
+  const { front } = model.templates[0];
+  // Numbers for the parts of one field may count from 0; only a script that subtracts one counts from 1.
+  const numbered = list < 0 || /(?:parseInt|Number)\([^;\n]*\)\s*-\s*1\b/.test(front);
+  const place = (name: string) => front.includes(`{{${name}}}`) ? front.indexOf(`{{${name}}}`) : front.length;
   const otherwise = genericPlan(model, GENERIC, (ordinal) => `anki-${ordinal}`);
   const roles = Object.fromEntries(model.fields.map((name, ordinal): [string, FieldRole] => [name, ordinal === question ? "prompt"
-    : ordinal === answer || options.includes(ordinal) ? "consumed" : otherwise.fieldRoles[name] === "answer" ? "extra" : otherwise.fieldRoles[name]]));
+    : ordinal === answer || (list < 0 ? options.includes(ordinal) : ordinal === list) ? "consumed" : otherwise.fieldRoles[name] === "answer" ? "extra" : otherwise.fieldRoles[name]]));
   return {
     translator: MULTIPLE_CHOICE,
     fieldRoles: roles,
@@ -484,18 +497,19 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
     content: (values) => {
       const keys = plainText(values[answer] ?? "").trim().toLowerCase();
       // Letters without separators are only a solution in order; "Bad" is a word.
-      const correct = keys.replace(/[\s,;+&/|]/g, "");
-      if (!/^(?:[a-z]+|\d+)$/.test(correct) || (keys === correct && [...correct].sort().join("") !== correct)) return null;
-      const chosen = new Set([...correct].map((key) => options[/\d/.test(key) ? Number(key) - 1 : key.charCodeAt(0) - 97]));
-      const filled = options.filter((ordinal) => hasContent(values[ordinal] ?? ""));
-      if ([...chosen].some((ordinal) => !filled.includes(ordinal))) return null;
+      const correct = keys.replace(/[\s,;+&/|).]/g, "");
+      if (!(numbered ? /^(?:[a-z]+|\d+)$/ : /^[a-z]+$/).test(correct) || (keys === correct && [...correct].sort().join("") !== correct)) return null;
+      const chosen = new Set([...correct].map((key) => /\d/.test(key) ? Number(key) - 1 : key.charCodeAt(0) - 97));
+      const filled = (list < 0 ? options.map((ordinal) => values[ordinal] ?? "") : splitOptions(values[list] ?? ""))
+        .flatMap((html, index) => hasContent(html) ? [{ html, correct: chosen.has(index) }] : []);
+      if (filled.length < 2 || filled.filter((option) => option.correct).length !== chosen.size) return null;
       return {
         schemaVersion: 1,
-        fields: contentFields(model, roles, values),
+        fields: contentFields(model, roles, values).sort((left, right) => place(left.name) - place(right.name)),
         interaction: {
           kind: "choice",
           mode: chosen.size === 1 ? "single" : "multiple",
-          options: filled.map((ordinal, index): ChoiceOption => ({ id: `o${index + 1}`, html: values[ordinal], correct: chosen.has(ordinal) })),
+          options: filled.map((option, index): ChoiceOption => ({ id: `o${index + 1}`, ...option })),
         },
         speech: [],
       };

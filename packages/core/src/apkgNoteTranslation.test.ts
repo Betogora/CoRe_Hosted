@@ -95,6 +95,25 @@ test("Quizvorlagen mit einem Feld je Option und Buchstaben als Lösung werden Au
   assert.equal((await translate(["Welche?", "Eins", "Zwei", "", "A", ""], "")).notes[0].content.interaction.kind, "reveal", "ohne Script zeigt die Vorlage selbst, was sie fragt");
 });
 
+test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async () => {
+  const translate = async (options: string, answer: string, script = "baue(feld.split('|'))") => (await translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", ["Question", "Options", "Answer", "Kind"], [[`<b>{{Kind}}</b>{{Question}}<i hidden>{{Options}}</i><script>${script}</script>`, "{{Question}}{{Answer}}"]]) },
+    notes: [note("100", "2", ["Welche?", options, answer, "Fall"])], cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT })).notes[0].content;
+  const chosen = async (...input: Parameters<typeof translate>) => {
+    const { interaction } = await translate(...input);
+    return interaction.kind === "choice" && interaction.options.map((option) => `${option.html}${option.correct ? "+" : ""}`);
+  };
+
+  assert.deepEqual(await chosen("a) Rom|<b>b) Paris</b>|c) Oslo", "a), c)"), ["Rom+", "<b>Paris</b>", "Oslo+"]);
+  assert.deepEqual(await chosen("Rom || A. Paris", "B"), ["Rom", "A. Paris+"], "nur fortlaufende Kennungen gehören nicht zur Option");
+  assert.deepEqual(await chosen("Rom<br>Paris<div>Oslo</div>", "C"), ["Rom", "Paris", "Oslo+"]);
+  assert.deepEqual(await chosen("Rom||Paris", "2", "const richtig = parseInt(feld.textContent, 10) - 1"), ["Rom", "Paris+"]);
+  assert.equal(await chosen("Rom||Paris", "1"), false, "ohne Hinweis im Script kann die Zählung bei null beginnen");
+  assert.equal(await chosen("Rom||Paris", "D"), false);
+  assert.deepEqual((await translate("Rom|Paris", "A")).fields.map((field) => field.name), ["Kind", "Question"], "die Felder stehen wie auf der Vorderseite");
+});
+
 test("Quizvorlagen behalten Fallbericht, alle Karten und die Frage, wenn keine Auswahlfrage entsteht", async () => {
   const names = ["ID", "Passage", "Question", "Option A", "Option B", "Answer"];
   const front = "{{Passage}}<p>{{Question}}</p>{{Option A}}{{Option B}}<script>baue()</script>";
