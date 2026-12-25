@@ -559,9 +559,9 @@ function mixed<Option extends { html: string }>(options: Option[]): Option[] {
  */
 function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   const question = fieldByName(model, /^(?:question|frage|front|stem)(?:[ _]?text)?$/i);
-  const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung)$/i);
+  const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung(?:sbuchstabe)?|richtig(?:e[ _](?:antwort(?:en)?|option(?:en)?|lösung(?:en)?))?)$/i);
   const numberedOptions = model.fields.flatMap((name, ordinal) => {
-    const label = /^(?:option|choice|antwort|answer)[ _]?([a-rt-z]|\d+)(?:[ _]?\([a-z]\))?$/i.exec(name.trim())?.[1].toLowerCase();
+    const label = /^(?:(?:option|choice|antwort|answer)[ _]?([a-rt-z]|\d+)(?:[ _]?\([a-z]\))?|([a-h])\)?)$/i.exec(name.trim())?.slice(1).find(Boolean)?.toLowerCase();
     return label ? [{ ordinal, label }] : [];
   });
   // A series without its first option, as in `Answer, Answer 2, Answer 3`, holds spellings of one answer.

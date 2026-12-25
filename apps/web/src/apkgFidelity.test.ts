@@ -97,6 +97,12 @@ const CASES: Case[] = [
     cards: [{ front: ["Skorbut"], hidden: ["Ascorbinsäure"], back: ["Ascorbinsäure"] }],
   },
   {
+    name: "Agent: Auswahlfrage mit Buchstaben als Feldnamen, eine Option leer", fields: ["Frage", "A", "B", "C", "Richtig", "Begründung"],
+    templates: [['{{Frage}}<div id="o"></div><script>zeige(["{{A}}","{{B}}","{{C}}"])</script>', "{{FrontSide}}<hr id=answer>{{Richtig}}: {{Begründung}}"]],
+    values: ["Welche Zelle bildet Antikörper?", "T-Zelle", "", "Plasmazelle", "C", "Reift aus der B-Zelle"],
+    cards: [{ front: ["Welche Zelle"], hidden: ["Reift"], back: ["Reift aus der B-Zelle"] }],
+  },
+  {
     name: "Agent: Formeln, Zeichnung, fehlendes Bild und kaputtes HTML", fields: ["Front", "Back"],
     templates: [["<div>{{Front}}", "{{FrontSide}}</div><hr id=answer><div>{{Back}}"]],
     values: ['<b>Compliance?<br><svg viewBox="0 0 20 10"><rect x="1" y="1" width="8" height="8" fill="#fecaca"/></svg><img src="fehlt.png">', "\\(C = \\frac{\\Delta V}{\\Delta p}\\)<ul><li>Volumen<li>Druck</div></b>"],
@@ -141,6 +147,9 @@ test("Stapel aus Medizinstudium und KI-Agenten kommen vollständig an und zeigen
   assert.deepEqual(findings, []);
   assert.equal(await checkSecondImport(source, graph), null);
   assert.deepEqual(graph.report.missingMedia, ["fehlt.png"]);
+
+  const choices = graph.notes.flatMap(({ content: { interaction } }) => interaction.kind === "choice" ? [interaction.options.map(({ html, correct }) => `${html}${correct ? " (richtig)" : ""}`)] : []);
+  assert.deepEqual(choices, [["Vitamin A", "Vitamin C (richtig)", "Vitamin K"], ["T-Zelle", "Plasmazelle (richtig)"]]);
 
   for (const [index, { name, cards }] of CASES.entries()) {
     await context.test(name, async () => {
