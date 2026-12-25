@@ -12,6 +12,7 @@ import {
   readCurrentBodies, readNoteGraphs, readOfflineManifest, removeOfflineDeck, touchCardBodies,
 } from "./replicaBodies.ts";
 import { applyCloudCatalogPages, catalogSteps, patchReplicaStatus, putDecks, putOfflineDecks, readDecks, readShell, touchShell, type ReplicaChanges, type ReplicaWrite } from "./replicaCatalog.ts";
+import { renameAnkiReviews } from "./ankiReviewIds.ts";
 import type { DeckSummariesRequest } from "./deckSummaries.ts";
 import { readInterruptedImport, requeueImport, runImportCommit, type ImportCommitSettings, type ImportGraphChunk } from "./replicaImport.ts";
 import { applyCloudVersions, forgetAnswersOfGoneCards, type CloudVersion } from "./replicaMerge.ts";
@@ -356,6 +357,7 @@ export function createReplicaStore({ database, userId, publish }: { database: Sq
     /** Creates the tables on first use; `initialState` only fills an empty database. */
     open: (initialState: WorkspaceState): Promise<OpenedReplica> => database.write(async (session) => {
       await createSchema(session);
+      await renameAnkiReviews(session);
       if (await readMeta(session, "version") === null) await writeInitialState({ all: session.all, run: session.run, userId, changes: emptyChanges() }, initialState);
       const opened = await snapshot(session);
       knownVersion = opened.version;

@@ -64,8 +64,7 @@ export interface ManualNoteSaveInput {
 export interface CardCommandsContext {
   store: WorkspaceStore;
   repository: WorkspaceRepository;
-  /** The service follows the media store, which arrives after the workspace opened. */
-  hydration: () => WorkspaceHydrationService | null;
+  hydration: WorkspaceHydrationService;
   cloud: SupabaseClient<Database> | null;
   syncEngine: () => AccountSyncEngine | null;
   /** Applies the repository's shell state to the store; without `preserveCardPages` it empties the card pages. */
@@ -94,7 +93,6 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   }
 
   async function requestCardPage(request: DecksCardPageRequest) {
-    const workspaceHydrationService = hydration();
     const runId = bootRun.current;
     const listKey = request.deckId;
     const view = JSON.stringify([request.query, request.sort.field, request.sort.direction, request.deckIds ?? null]);
@@ -114,15 +112,13 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     const isCurrent = () => bootRun.current === runId && cardPageRequests.get(requestKey)?.controller === controller;
     // Prev/next only changes the selected card: the loaded page stays and just the card (often prefetched) is read.
     const shown = store.get().cardPages[listKey];
-    const onlySelectionChanged = Boolean(workspaceHydrationService && request.selectedCardId && sameView(shown) && shown.pages[request.page]);
+    const onlySelectionChanged = Boolean(request.selectedCardId && sameView(shown) && shown.pages[request.page]);
     const scope = request.deckIds ?? request.deckId;
     let loaded: { items?: DecksCardPage["pages"][number]; page?: number; pageSize?: number; totalCount?: number; selected?: DecksCardPage["selected"]; limitedToLocalCatalog?: boolean };
     try {
       loaded = onlySelectionChanged
-        ? { selected: await workspaceHydrationService!.querySelectedCard(scope, request.selectedCardId!) }
-        : workspaceHydrationService
-          ? await workspaceHydrationService.queryCardPage({ ...request, signal: controller.signal })
-          : await repository.listCardPage(scope, request);
+        ? { selected: await hydration.querySelectedCard(scope, request.selectedCardId!) }
+        : await hydration.queryCardPage({ ...request, signal: controller.signal });
     } catch (error) {
       if (!isCurrent() || controller.signal.aborted) return false;
       cardPageRequests.delete(requestKey);
@@ -273,9 +269,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   }
 
   function runDeckCardBatch(cardIds: string[], action: CardBatchAction) {
-    const workspaceHydrationService = hydration();
-    if (!workspaceHydrationService) throw new Error("Die Kartenverwaltung ist noch nicht bereit.");
-    return runBatch({ repository, openCards: workspaceHydrationService.openCardsForChange }, cardIds, action, reloadLists);
+    return runBatch({ repository, openCards: hydration.openCardsForChange }, cardIds, action, reloadLists);
   }
 
   /**
@@ -301,9 +295,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   }
 
   async function prepareDeckTextReplace(cardIds: string[]) {
-    const workspaceHydrationService = hydration();
-    if (!workspaceHydrationService) throw new Error("Die Kartenverwaltung ist noch nicht bereit.");
-    return prepareTextReplace({ repository, openCards: workspaceHydrationService.openCardsForChange, now }, cardIds);
+    return prepareTextReplace({ repository, openCards: hydration.openCardsForChange, now }, cardIds);
   }
 
   async function editDeckCardVariant(cardId: string, variantId: string, text: { front: string; back: string }) {
@@ -471,9 +463,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   }
 
   async function listDeckContents(deckId: string) {
-    const service = hydration();
-    const cardIds = service ? await service.listCardIds({ deckIds: [deckId] }) : await repository.listCardIds([deckId]);
-    const bodies = service ? await service.openCards(cardIds) : await repository.loadCardBodies(cardIds);
+    const bodies = await hydration.openCards(await hydration.listCardIds({ deckIds: [deckId] }));
     return [...new Map(bodies.flatMap((body) => body ? [[body.note.id, body.note] as const] : [])).values()];
   }
 
@@ -482,8 +472,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
    * removed again).
    */
   async function importTextNotes({ deckId, deckName, creates, updates }: TextImportSaveInput) {
-    const service = hydration();
-    const graphs = await Promise.all(updates.map((update) => service ? service.loadNoteGraph(update.noteId).catch(() => null) : repository.loadNoteGraph(update.noteId)));
+    const graphs = await Promise.all(updates.map((update) => hydration.loadNoteGraph(update.noteId).catch(() => null)));
     if (graphs.some((graph) => !graph)) throw new Error("Vorhandene Inhalte des Stapels konnten nicht geladen werden. Bitte mit Verbindung erneut versuchen.");
     const deck = creationDeck(deckId, deckName);
     if (!deck) return null;
@@ -533,7 +522,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         return (await import("./cloudRepository.ts")).listAccountTags(cloud).catch(local);
       },
       listNoteTypes: async () => repository.listNoteTypes(),
-      prefetchCard: (cardId) => hydration()?.prefetchCardGraph(cardId),
+      prefetchCard: (cardId) => hydration.prefetchCardGraph(cardId),
       listExamsForDeck: async (deckId) => {
         const currentState = store.get().state;
         if (!currentState) return [];

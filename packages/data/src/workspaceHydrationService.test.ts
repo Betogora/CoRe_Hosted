@@ -86,7 +86,7 @@ test("Katalogseiten zeigen Previews und hydrieren nur den geöffneten Inhalt sam
       throw new Error(`Unerwartete RPC ${name}`);
     },
   };
-  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
   const page = await service.queryCardPage({
     deckId: deck.id,
     page: 0,
@@ -148,7 +148,7 @@ test("solange der Katalog lädt, zeigt eine Liste die Karten dieses Geräts mit 
   const deck = createCoreDeck({ id: "deck-partial", ownerId: userId, name: "Lädt", source: "manual", cards: local.cards });
   const repository = await openTestRepository({ userId, initialState: workspace(userId, [deck], [local.note]), device: createTestDevice() });
   await repository.applyCloudCatalogPages([{ table: "cards", entities: [], cursor: 1 }]);
-  const service = createWorkspaceHydrationService({ repository, mediaStore: null, client: { async rpc(name: string) { throw new Error(`Unerwartete RPC ${name}`); } } });
+  const service = createWorkspaceHydrationService({ repository, mediaStore: () => null, client: { async rpc(name: string) { throw new Error(`Unerwartete RPC ${name}`); } } });
   const query = { query: "zulu", sort: { field: "sortField", direction: "asc" } as const };
 
   const page = await service.queryCardPage({ ...query, deckId: deck.id, page: 0 });
@@ -208,7 +208,7 @@ test("ein nach Reload fortgesetzter Deck-Download zählt bereits geprüfte Karte
     }, async () => {
       const service = createWorkspaceHydrationService({
         repository,
-        mediaStore: null,
+        mediaStore: () => null,
         client: {
           async rpc(name: string, payload: any) {
             if (name === "get_deck_offline_manifest") {
@@ -237,7 +237,7 @@ test("ein nach Reload fortgesetzter Deck-Download zählt bereits geprüfte Karte
 test("die Statistik nennt offline eine Auswahl ohne gespeicherten Kontostand", async () => {
   const userId = randomUUID();
   const repository = await openTestRepository({ userId, initialState: workspace(userId, [], []), device: createTestDevice() });
-  const service = createWorkspaceHydrationService({ repository, mediaStore: null, client: { async rpc() { throw new Error("offline"); } } });
+  const service = createWorkspaceHydrationService({ repository, mediaStore: () => null, client: { async rpc() { throw new Error("offline"); } } });
   await withNavigator({ onLine: false }, async () => {
     await assert.rejects(service.queryStatistics({ period: "30d", deckIds: "all", now: "2026-08-21T12:00:00.000Z", timeZone: "UTC" }), /keine vollständige Offline-Statistik/);
   });
@@ -247,7 +247,7 @@ test("die Statistik nennt offline eine Auswahl ohne gespeicherten Kontostand", a
 test("ein zwischengespeicherter Statistikstand im alten Format gilt offline als fehlend", async () => {
   const userId = randomUUID();
   const repository = await openTestRepository({ userId, initialState: workspace(userId, [], []), device: createTestDevice() });
-  const service = createWorkspaceHydrationService({ repository, mediaStore: null, client: { async rpc() { throw new Error("offline"); } } });
+  const service = createWorkspaceHydrationService({ repository, mediaStore: () => null, client: { async rpc() { throw new Error("offline"); } } });
   const snapshot: AccountStatisticsSnapshot = {
     cards: { total: 1, new: 0, learning: 0, mature: 1, suspended: 0 },
     reviewsByDay: {}, heatmapByDay: {}, addedCardsByDay: {}, forecastByDay: {},
@@ -274,7 +274,7 @@ test("Reimport-Ziele werden nur online und nur für vorhandene GUIDs geladen", a
   const requested: string[][] = [];
   const service = createWorkspaceHydrationService({
     repository,
-    mediaStore: null,
+    mediaStore: () => null,
     client: {
       async rpc(name: string, payload: any) {
         assert.equal(name, "load_reimport_targets");
@@ -309,7 +309,7 @@ test("vorgeladene Nachbarkarten öffnen ohne weitere Anfrage und verfallen nach 
       return { data: hydrateFrom(cloudRows, payload), error: null };
     },
   };
-  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
 
   // Waits until the background prefetch has made all its requests.
   const settled = async () => { for (let last = -1; last !== requests;) { last = requests; await new Promise((resolve) => setTimeout(resolve, 20)); } };
@@ -344,7 +344,7 @@ test("ein lokal erstellter, noch nicht hochgeladener Inhalt öffnet sich aus der
       throw new Error(`Unerwartete RPC ${name}`);
     },
   };
-  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
 
   await withNavigator({ onLine: true }, async () => {
     const loaded = await service.loadNoteGraph("note-local");
@@ -370,7 +370,7 @@ test("eine noch nicht synchronisierte Variante übersteht das Nachladen des Inha
       throw new Error(`Unerwartete RPC ${name}`);
     },
   };
-  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
 
   await withNavigator({ onLine: true }, async () => {
     const loaded = await service.loadNoteGraph("note-variant");
@@ -399,7 +399,7 @@ test("viele fehlende Kartenkörper laden in bis zu vier gleichzeitigen 50er-Anfr
       return { data: hydrateFrom(cloudRows, payload), error: null };
     },
   };
-  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
 
   const ids = graphs.map((entry) => entry.cards[0].id);
   const bodies = await withNavigator({ onLine: true }, () => service.openCards(ids));
@@ -422,7 +422,7 @@ test("eine Änderung öffnet gespeicherte Karten ohne Zugriffsstempel und hydrie
     requested.push(payload.p_card_ids);
     return { data: hydrateFrom(cloudRows, payload), error: null };
   } };
-  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
   const ids = graphs.map((entry) => entry.cards[0].id);
   await withNavigator({ onLine: true }, () => service.openCards(ids.slice(0, 2)));
   const touched: string[][] = [];
@@ -446,7 +446,7 @@ test("summary material loads beyond the first catalog page and deduplicates note
   const repository = await openTestRepository({ userId, initialState: state, device: createTestDevice() });
   const cloudRows = createCloudStateRows(state, userId);
   await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER);
-  const service = createWorkspaceHydrationService({ repository, mediaStore: null, client: {
+  const service = createWorkspaceHydrationService({ repository, mediaStore: () => null, client: {
     async rpc(name: string, payload: any) {
       assert.equal(name, "hydrate_account_cards");
       return { data: hydrateFrom(cloudRows, payload), error: null };
@@ -474,7 +474,7 @@ test("Prüfungsplanung übernimmt noch nicht synchronisierte Antworten statt des
   repository.recordReview(answerVariant(deck, "card-learned", null, "good", { now: "2026-08-20T08:00:00.000Z" }));
   const serverRow = { card_id: "card-learned", deck_id: "deck-exam", note_id: "note-learned", status: "active", state: "new", due_at: CREATED_AT, stability: 0, difficulty: 0, reps: 0, lapses: 0,
     interval_days: 0, learning_step_index: 0, last_reviewed_at: null, last_rating: null, study_revision: 0, active_variant_count: 0, created_at: CREATED_AT, stability_fast: 0 };
-  const service = createWorkspaceHydrationService({ repository, mediaStore: null, client: { async rpc(name: string) { assert.equal(name, "list_account_card_study_states"); return { data: [serverRow], error: null }; } } });
+  const service = createWorkspaceHydrationService({ repository, mediaStore: () => null, client: { async rpc(name: string) { assert.equal(name, "list_account_card_study_states"); return { data: [serverRow], error: null }; } } });
 
   const { cards } = await service.loadExamPlanningData(["deck-exam"]);
 
@@ -497,7 +497,7 @@ test("ein vollständiger Katalog sucht lokal im replizierten Volltext, ohne Clou
   await repository.completeCatalogReconciliation(2);
   const service = createWorkspaceHydrationService({
     repository,
-    mediaStore: null,
+    mediaStore: () => null,
     client: { rpc(name: string) { throw new Error(`Unerwartete RPC ${name}`); } },
   });
 
@@ -525,7 +525,7 @@ test("mit vollständigem Katalog startet das Lernen ohne Katalogabruf und hydrie
       throw new Error(`Unerwartete RPC ${name}`);
     },
   };
-  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
   assert.equal(repository.getReplicaStatus().catalogCompleteness, "complete");
 
   const study = await withNavigator({ onLine: true }, () => service.prepareStudyWindow([deck.id], { now: "2026-08-17T10:00:00.000Z", timeZone: "UTC" }));
@@ -548,7 +548,7 @@ test("der Lernstart fragt bei unvollständigem Katalog einmal nach den nächsten
       return { data: { notes: [], cards: [] }, error: null };
     },
   };
-  const service = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+  const service = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
   await withNavigator({ onLine: true }, () => service.prepareStudyWindow(decks.map((deck) => deck.id), { now: "2026-08-17T10:00:00.000Z", timeZone: "UTC" }));
   assert.deepEqual(requests, [], "ein vollständiger Katalog kennt sie schon");
   await repository.applyCloudCatalogPages([{ table: "cards", entities: [], cursor: 1 }]);

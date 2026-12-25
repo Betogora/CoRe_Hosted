@@ -8,6 +8,7 @@ import { createDefaultDeckSettings, normalizeDeckAppearance } from "#core/coreMo
 import { createDeckLibraryModel } from "#core/libraryModel.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { ActionButton, CrossLinkButton } from "../ui/actionUi.tsx";
+import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
 import { ColorPicker } from "../ui/ColorPicker.tsx";
 import { DeckAppearanceIcon, deckIconOptions, getDeckAppearance, getDeckIcon } from "../ui/deckAppearance.tsx";
 import { useToast } from "../ui/feedbackUi.tsx";
@@ -117,6 +118,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
     onDraftStateChange,
   });
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
+  const quotaNotice = useAiQuotaNotice("variants", variantGenerationRunning);
   const [refreshDialogOpen, setRefreshDialogOpen] = React.useState(false);
   /** Null while counting. */
   const [olderVariants, setOlderVariants] = React.useState<number | "failed" | null>(null);
@@ -334,16 +336,16 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
                       : !cardsWithoutVariant ? "Keine" : `${cardsWithoutVariant.toLocaleString("de-DE")} ${cardsWithoutVariant === 1 ? "Karte" : "Karten"}${dueWithoutVariantCount ? `, ${dueWithoutVariantText} davon heute fällig` : ""}`}</span> : null}
                   </div>
                   <div className="core-settings-row-control">
-                    {dueWithoutVariantCount ? <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck, { cardIds: dueSupply!.missing })}>Heutige vorbereiten</ActionButton> : null}
-                    {cardsWithoutVariant === 0 ? null : <ActionButton type="button" variant="secondary" icon={dueWithoutVariantCount ? undefined : Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck)}>Alle vorbereiten</ActionButton>}
+                    {dueWithoutVariantCount && !quotaNotice ? <ActionButton type="button" variant="secondary" icon={Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck, { cardIds: dueSupply!.missing })}>Heutige vorbereiten</ActionButton> : null}
+                    {cardsWithoutVariant === 0 || quotaNotice ? null : <ActionButton type="button" variant="secondary" icon={dueWithoutVariantCount ? undefined : Sparkles} disabled={variantGenerationRunning} onClick={() => variantGeneration.start(deck)}>Alle vorbereiten</ActionButton>}
                   </div>
                 </div>
-                <div className="core-settings-row" data-layout="inline">
+                {quotaNotice ? <div className="py-3">{quotaNotice}</div> : <div className="core-settings-row" data-layout="inline">
                   <span className="core-settings-row-title">Ältere Varianten</span>
                   <div className="core-settings-row-control">
                     <ActionButton type="button" variant="secondary" icon={RefreshCw} disabled={variantGenerationRunning} onClick={() => setRefreshDialogOpen(true)}>Ersetzen</ActionButton>
                   </div>
-                </div>
+                </div>}
               </>
             ) : null}
           </div>

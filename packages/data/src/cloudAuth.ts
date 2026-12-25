@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import type { CloudClient } from "./cloudQueries.ts";
-import { OUTDATED_APP_CODE } from "./coreApi.ts";
+import { OUTDATED_APP_CODE } from "#core/coreApi.ts";
 import type { Tables } from "./database.types.ts";
 import { withGlobalSchedulerPreferences } from "#core/deckSettings.ts";
 import type { ProfilePatch } from "./profileIntegrity.ts";
@@ -154,6 +154,7 @@ export function formatCloudAuthError(error: any, fallback = "Aktion konnte nicht
   ) {
     return "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.";
   }
+  if (code === "user_not_found") return "Dieses Konto gibt es nicht mehr.";
   if (isSessionMissing(error) || isSessionMissing(error?.cause)) {
     return "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.";
   }

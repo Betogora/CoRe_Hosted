@@ -156,7 +156,7 @@ test.describe("ohne Änderung an Konto und App-Zustand, auf einem gemeinsamen Re
     const dialog = settingsDialog(page);
     const areas = dialog.getByRole("navigation", { name: "Bereiche der Einstellungen" });
     await expect(areas).toBeVisible();
-    await expect(areas.locator("[data-settings-section]")).toHaveCount(10);
+    await expect(areas.locator("[data-settings-section]")).toHaveCount(11);
     await expect(dialog.getByRole("heading", { name: "Konto", exact: true })).toBeVisible();
 
     await openSettingsArea(dialog, "ueber");

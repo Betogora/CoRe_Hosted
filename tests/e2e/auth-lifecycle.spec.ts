@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import { deleteCloudAccount } from "#data/accountDeletion.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import { clearAuthMailbox, extractAuthConfirmationUrl, waitForAuthEmail } from "./support/authMailbox.ts";
 import { loadLocalAuthLifecycleEnvironment } from "./support/e2eEnvironment.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";
@@ -87,7 +90,67 @@ test.describe("lokaler Auth-Lifecycle", () => {
     await page.locator("form").getByRole("button", { name: "Magic Link senden" }).click();
     await expect(page.getByRole("alert")).toContainText("Bitte warte kurz");
   });
+
+  // The last two delete the accounts of the tests above.
+  test("ein Konto lädt seine Daten herunter und löscht sich in den Einstellungen ohne Spuren auf dem Gerät", async ({ page, context }) => {
+    await page.goto("/");
+    await signIn(page, environment!.signupEmail, environment!.signupPassword);
+    await expectAuthenticated(page);
+    await openNavigationMenuItem(page, "Einstellungen");
+    await page.getByRole("button", { name: "Löschen", exact: true }).click();
+    const dialog = page.getByTestId("account-deletion");
+    // The registration test may have closed its browser before its card reached the cloud.
+    await expect(dialog.getByText(/Stapel mit \d+ Karten?$/)).toBeVisible();
+
+    await context.setOffline(true);
+    await dialog.getByRole("button", { name: "Herunterladen" }).click();
+    await expect(page.getByText(/^Nicht alle Änderungen dieses Geräts/)).toBeVisible({ timeout: 30_000 });
+    await context.setOffline(false);
+
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Herunterladen" }).click();
+    expect((await download).suggestedFilename()).toMatch(/^CoRe-Daten-\d{4}-\d{2}-\d{2}\.zip$/);
+
+    await dialog.getByRole("button", { name: "Weiter" }).click();
+    await dialog.getByLabel(/^Passwort für/).fill("falsch");
+    await dialog.getByRole("button", { name: "Weiter" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Das Passwort stimmt nicht.");
+    await dialog.getByLabel(/^Passwort für/).fill(environment!.signupPassword);
+    await dialog.getByRole("button", { name: "Weiter" }).click();
+    await dialog.getByRole("button", { name: "Endgültig löschen" }).click();
+
+    await expect(page.getByRole("heading", { name: "Login" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Dein Konto ist gelöscht.")).toBeVisible();
+    await expect.poll(() => accountTraces(page), { timeout: 15_000 }).toEqual([]);
+    await signIn(page, environment!.signupEmail, environment!.signupPassword);
+    await expect(page.getByRole("alert")).toBeVisible();
+  });
+
+  test("ein Gerät entfernt seine Kopie, nachdem ein anderes das Konto gelöscht hat", async ({ page }) => {
+    await page.goto("/");
+    await signIn(page, environment!.recoveryEmail, environment!.recoveryNextPassword);
+    await expectAuthenticated(page);
+    await expect.poll(() => accountTraces(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^core-v\d+-.+\.db$/), expect.stringMatching(/^sb-.+-auth-token$/)]));
+
+    const otherDevice = createClient(environment!.supabaseUrl, environment!.publishableKey, { global: { headers: CORE_API_HEADERS }, auth: { persistSession: false } });
+    await deleteCloudAccount(otherDevice, environment!.recoveryEmail, environment!.recoveryNextPassword);
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Login" })).toBeVisible();
+    await expect.poll(() => accountTraces(page), { timeout: 15_000 }).toEqual([]);
+  });
 });
+
+/** Everything in the browser that names an account; what belongs to the device alone stays. */
+function accountTraces(page: Page) {
+  return page.evaluate(async () => {
+    const files: string[] = [];
+    for await (const name of (await navigator.storage.getDirectory() as unknown as { keys(): AsyncIterable<string> }).keys()) files.push(name);
+    const databases = (await indexedDB.databases()).map(({ name }) => name ?? "");
+    const entries = Object.entries(localStorage).filter(([key, value]) => key !== "core.syncDevice.v2" && /[0-9a-f]{8}-[0-9a-f-]{27}/.test(key + value)).map(([key]) => key);
+    return [...files.filter((name) => name.startsWith("core-v")), ...databases.filter((name) => /[0-9a-f]{8}-[0-9a-f-]{27}/.test(name)), ...entries];
+  });
+}
 
 async function requestEmailLink(page: Page, mode: "Magic Link" | "Passwort vergessen", email: string, submitLabel: string) {
   await page.goto("/");

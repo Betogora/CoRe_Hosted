@@ -28,7 +28,7 @@ interface CreationMenuWait {
   onCancel: () => void;
 }
 
-export function CreationMenuForm({ open, onOpenChange, triggerRef, formRef, busy = false, wait = null, advanced, advancedOpen, onAdvancedOpenChange, error = "", submitLabel, submitIcon, onSubmit, children, ...tile }: CreationMenuTileProps & {
+export function CreationMenuForm({ open, onOpenChange, triggerRef, formRef, busy = false, wait = null, notice = null, advanced, advancedOpen, onAdvancedOpenChange, error = "", submitLabel, submitIcon, onSubmit, children, ...tile }: CreationMenuTileProps & {
   open: boolean;
   /** Tile, Escape and `Abbrechen` ask to close; the caller may hold the form open, for example over unsaved input. */
   onOpenChange: (open: boolean) => void;
@@ -38,6 +38,8 @@ export function CreationMenuForm({ open, onOpenChange, triggerRef, formRef, busy
   busy?: boolean;
   /** A running creation replaces the fields. */
   wait?: CreationMenuWait | null;
+  /** Why nothing can be created now; it stands in place of the fields. */
+  notice?: React.ReactNode;
   advanced: React.ReactNode;
   advancedOpen: boolean;
   onAdvancedOpenChange: (open: boolean) => void;
@@ -60,7 +62,7 @@ export function CreationMenuForm({ open, onOpenChange, triggerRef, formRef, busy
           <div className="h-full rounded-round bg-core-action transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${wait.progress.total ? wait.progress.done / wait.progress.total * 100 : 0}%` }} aria-hidden="true" />
         </div> : null}
         <ActionButton variant="secondary" onClick={wait.onCancel}>Abbrechen</ActionButton>
-      </div> : <form className="grid min-w-0 gap-4" inert={busy} onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
+      </div> : notice ? <div className="grid gap-4">{error ? <StatusMessage tone="error" announce="assertive">{error}</StatusMessage> : null}{notice}</div> : <form className="grid min-w-0 gap-4" inert={busy} onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
         <div className="core-creation-menu-fields">{children}</div>
         {advancedOpen ? <div id={`${id}-advanced`} className="core-creation-menu-fields">{advanced}</div> : null}
         {error ? <StatusMessage tone="error" announce="assertive">{error}</StatusMessage> : null}

@@ -17,7 +17,9 @@ const magicLinkEnabled = import.meta.env.VITE_ENABLE_MAGIC_LINK === "true";
 
 /** Loads and evaluates the app behind the visible login, so that signing in only waits for the account. */
 function preloadApp() {
-  void Promise.all([loadLoginActions(), loadApp()]).then(loadReplicaEarly).catch(() => undefined);
+  void Promise.all([loadLoginActions(), loadApp()]).then(loadReplicaEarly)
+    .then(() => import("./deletedAccounts.ts")).then(({ removeDeletedAccounts }) => removeDeletedAccounts())
+    .catch(() => undefined);
 }
 
 /** Everything before the account's workspace: the small login, or the app, which a sign-out replaces with the login. */

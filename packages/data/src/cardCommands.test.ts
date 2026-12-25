@@ -5,7 +5,7 @@ import { createCardCommands } from "./cardCommands.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, setCardSuspended } from "#core/coreModel.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
-import { createTestImportGraph, openTestRepository } from "../../../tests/support/localReplica.ts";
+import { createTestImportGraph, localHydration, openTestRepository } from "../../../tests/support/localReplica.ts";
 import { advanceDailyReviewSession, answerVariant, createDailyReviewSessionIndex, createDailyReviewSessionState, getNextDailyReviewSessionItem } from "#core/reviewService.ts";
 import { createStudyVariantQueue } from "./studyVariants.ts";
 import { DEFAULT_CARD_TABLE_SORT } from "#core/libraryModel.ts";
@@ -37,7 +37,7 @@ async function setup({ cloud = null, userId = randomUUID(), queryCardPage }: { c
   const refresh = ({ preserveCardPages = false } = {}) => store.set({ state: repository.getShellState(), ...(preserveCardPages ? {} : { cardPages: {} }) });
   refresh();
   const commands = createCardCommands({
-    store, repository, hydration: () => (queryCardPage ? { queryCardPage } as never : null), cloud: cloud as Parameters<typeof createCardCommands>[0]["cloud"], syncEngine: () => null, refresh, now: () => NOW, bootRun: { current: 1 },
+    store, repository, hydration: { ...localHydration(repository), ...(queryCardPage ? { queryCardPage: queryCardPage as never } : {}) }, cloud: cloud as Parameters<typeof createCardCommands>[0]["cloud"], syncEngine: () => null, refresh, now: () => NOW, bootRun: { current: 1 },
   });
   const showList = (deckId: string, selectedCardId: string | null = null) => commands.requestCardPage({
     deckId, page: 0, pageSize: 50, query: "", sort: DEFAULT_CARD_TABLE_SORT, selectedCardId, searchContext: { todayStart: Date.parse(NOW) },
@@ -162,7 +162,7 @@ test("eine Aktion an der offenen Karte nutzt den gezeigten Inhalt, wenn er hier 
   const shown = (await repository.loadNoteGraph("note-0"))!;
   // Offline or evicted: neither the body nor the content graph is stored on this device.
   const partial = { ...repository, loadCardBodies: async (ids: string[]) => ids.map(() => null), loadNoteGraphs: async (ids: string[]) => ids.map(() => null) };
-  const commands = createCardCommands({ store, repository: partial, hydration: () => null, cloud: null, syncEngine: () => null, refresh: () => undefined, now: () => NOW, bootRun });
+  const commands = createCardCommands({ store, repository: partial, hydration: localHydration(partial), cloud: null, syncEngine: () => null, refresh: () => undefined, now: () => NOW, bootRun });
 
   const result = await commands.createCardEditorServices([], () => undefined).runCardAction(shown, "card-0-forward", { kind: "delete" });
 

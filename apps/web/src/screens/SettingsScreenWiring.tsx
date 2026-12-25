@@ -4,7 +4,7 @@ import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { SettingsScreen } from "./SettingsScreen.tsx";
 
 export function SettingsScreenWiring() {
-  const { navigation, settings, sync, deckCommands, signOut } = useAppServices();
+  const { navigation, settings, sync, listSyncConflicts, deckCommands, accountData, signOut } = useAppServices();
   const profile = useWorkspaceValue((snapshot) => snapshot.state?.profile);
   const { settingsSection } = navigation;
   if (!settingsSection || !profile) return null;
@@ -16,9 +16,10 @@ export function SettingsScreenWiring() {
       onSaveSettings={deckCommands.saveGeneralSettings}
       onDraftStateChange={settings.handleSettingsDraftStateChange}
       onSyncNow={sync.syncNow}
-      onListConflicts={sync.listSyncConflicts}
+      onListConflicts={listSyncConflicts}
       onResolveConflicts={sync.resolveSyncConflicts}
       onSignOut={() => settings.requestSettingsContextAction(signOut) ?? Promise.resolve()}
+      accountData={accountData}
       onNavigate={navigation.navigateToView}
     />
   );

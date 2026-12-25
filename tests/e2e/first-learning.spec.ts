@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import { fileURLToPath } from "node:url";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import { readActiveAccountState } from "./support/appState.ts";

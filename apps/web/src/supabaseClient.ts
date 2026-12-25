@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import type { Database } from "#data/database.types.ts";
 import { getSupabaseBrowserConfig } from "./supabaseConfig.ts";
 

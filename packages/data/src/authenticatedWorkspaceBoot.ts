@@ -95,6 +95,8 @@ function createBootstrapRetryCoordinator(
     settleFirstResolve = resolve;
     settleFirstReject = reject;
   });
+  // Nobody listens to a start that was given up meanwhile.
+  firstAttempt.catch(() => undefined);
   const ready = new Promise<AuthenticatedWorkspaceBootstrapResult>((resolve) => { settleReady = resolve; });
   let firstSettled = false;
 

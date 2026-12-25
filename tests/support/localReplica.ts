@@ -9,7 +9,8 @@ import { readImportGraph, serveImportGraph } from "#data/replica/importGraphPort
 import { createReplicaRepository, type ReplicaConnection } from "#data/replica/replicaRepository.ts";
 import { createReplicaStore, type ReplicaMessage } from "#data/replica/replicaStore.ts";
 import { createSqlQueue, runTransaction, type SqlDatabase, type SqlRow, type SqlSession } from "#data/replica/sqlDatabase.ts";
-import type { ImportGraph, ImportGraphPort } from "#data/workspaceRepository.ts";
+import { createWorkspaceHydrationService, type WorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
+import type { ImportGraph, ImportGraphPort, WorkspaceRepository } from "#data/workspaceRepository.ts";
 
 /** The account's database file on one device, shared by its tabs. */
 interface AccountFile {
@@ -109,3 +110,14 @@ export function createTestImportGraph(counts: Partial<Omit<ImportGraph, "serve" 
     dispose() {},
   };
 }
+
+/** The cloud holds nothing beyond this repository, so its answers stand in for the cloud's. */
+export const localHydration = (repository: WorkspaceRepository): WorkspaceHydrationService => ({
+  ...createWorkspaceHydrationService({ client: null, repository, mediaStore: () => null }),
+  listCardIds: ({ deckIds }) => repository.listCardIds(deckIds),
+  loadNoteGraph: async (noteId) => (await repository.loadNoteGraph(noteId))!,
+  openCards: repository.loadCardBodies,
+  prepareReimport: async () => ({ notes: [], cards: [], noteTypeSources: [] }),
+  prepareStudyWindow: async (deckIds, options) => ({ ...await repository.loadReviewSession(deckIds, { ...options, limit: 50 }), bufferSize: 50 }),
+  queryCardPage: async (request) => ({ ...await repository.listCardPage(request.deckIds ?? request.deckId, request), limitedToLocalCatalog: false }),
+});

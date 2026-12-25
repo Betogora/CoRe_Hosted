@@ -22,16 +22,29 @@ export function loadReplicaEarly() {
   loaded = worker;
 }
 
-export function createReplicaWorker() {
+const workers = new Map<Worker, string>();
+
+export function createReplicaWorker(userId: string) {
   const worker = loaded ?? newWorker();
   loaded = null;
+  workers.set(worker, userId);
   return worker;
+}
+
+/** A start given up amid its opening would create the account's database again after it was removed. */
+export function terminateReplicaWorkers(userId: string) {
+  if (early?.userId === userId) early = null;
+  for (const [worker, owner] of workers) {
+    if (owner !== userId) continue;
+    worker.terminate();
+    workers.delete(worker);
+  }
 }
 
 /** Called before the app's code runs, which would hold back anything that waits for a promise. */
 export function startReplicaEarly(userId: string) {
   if (window.localStorage.getItem(LAST_ACCOUNT_KEY) !== userId) return;
-  const started = { userId, worker: createReplicaWorker(), failed: false };
+  const started = { userId, worker: createReplicaWorker(userId), failed: false };
   started.worker.addEventListener("error", () => { started.failed = true; });
   started.worker.postMessage({ kind: "prepare", fileName: replicaFileName(userId) } satisfies ReplicaRequest);
   early = started;

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { stableId } from "#core/ids.ts";
 import { createLearningSummary, createSummarySettings } from "./learningSummaries.ts";
-import { clearMindMap, stepMindMapSummary, copyMindMapNodes, mindMapLimitError, mindMapNeighbor, pasteMindMapNodes, addMindMapFromSummary, mindMapSummaryTree, replaceMindMapFromSummary, connectMindMapElements, addMindMapRelativeNode, createMindMapBoundary, createMindMapSummary, editMindMapNode, mindMapMembersRect, mindMapBoundaryRect, mindMapNodeColor, mindMapNodeRect, mindMapSummaryRect, moveMindMapElement, removeMindMapElement, reparentMindMapNode, resizeMindMapSummary, appendMindMap, createLearningMindMap, createMindMapNode, loadInfinityMindMap, mindMapFromSummary, mindMapNodeSource, readLearningMindMap, storeMindMapImages, loadMindMapImages, removeMindMapNode, saveLearningMindMap, toggleMindMapEdge } from "./learningMindMaps.ts";
+import { clearMindMap, stepMindMapSummary, copyMindMapNodes, mindMapLimitError, mindMapNeighbor, pasteMindMapNodes, addMindMapFromSummary, mindMapSummaryTree, replaceMindMapFromSummary, connectMindMapElements, addMindMapRelativeNode, createMindMapBoundary, createMindMapSummary, editMindMapNode, mindMapMembersRect, mindMapBoundaryRect, mindMapNodeColor, mindMapNodeRect, mindMapSummaryRect, moveMindMapElement, removeMindMapElement, reparentMindMapNode, resizeMindMapSummary, appendMindMap, createLearningMindMap, createMindMapNode, loadInfinityMindMap, mindMapFromSummary, mindMapNodeSource, readLearningMindMap, storeMindMapImages, loadMindMapImages, removeMindMapNode, saveLearningMindMap, toggleMindMapEdge, uploadPendingMindMaps } from "./learningMindMaps.ts";
 
 const IMAGE_ID = "0123456789abcdef0123456789abcdef01234567";
 const local = (userId = `mindmap-test-${crypto.randomUUID()}`) => ({ userId, cloud: null });
@@ -463,6 +463,7 @@ test("Online gespeicherte Maps und ihre Bilder erscheinen auf einem neuen Gerät
   const [offlineImage] = await storeMindMapImages(account, [png(4, 5)]), changed = { ...withImage, nodes: [...withImage.nodes, { ...createMindMapNode("keyword", { x: 300, y: 0 }), images: [offlineImage] }] };
   assert.equal((await saveLearningMindMap(account, changed)).unsynced, true);
   assert.equal((await loadInfinityMindMap(account, "deck")).unsynced, true);
+  await assert.rejects(uploadPendingMindMaps(account));
   cloud.state.offline = false;
   assert.deepEqual(await loadInfinityMindMap(account, "deck"), { map: changed, unsynced: false, overwritten: false });
   assert.deepEqual([maps.get("deck")?.revision, maps.get("deck")?.document.nodes.length, cloud.objects.has(`${account.userId}/${offlineImage.id}`)], [2, 2, true]);
@@ -476,8 +477,11 @@ test("Der zuletzt gespeicherte Stand gewinnt und meldet das Ersetzen; Bilder and
   const mine = { ...map, title: "Dieses Gerät" };
   assert.deepEqual(await saveLearningMindMap(account, mine), { map: mine, unsynced: false, overwritten: true });
   assert.deepEqual([maps.get("deck")?.document.title, maps.get("deck")?.revision], ["Dieses Gerät", 3]);
+  cloud.state.offline = true; await saveLearningMindMap(account, { ...mine, title: "Datenabruf" }); cloud.state.offline = false;
+  await uploadPendingMindMaps(account);
+  assert.deepEqual([maps.get("deck")?.document.title, maps.get("deck")?.revision], ["Datenabruf", 4]);
   cloud.state.offline = true; await saveLearningMindMap(account, { ...mine, title: "Offline" }); cloud.state.offline = false;
-  Object.assign(maps.get("deck")!, { document: { ...map, title: "Wieder anderes Gerät" }, revision: 4 });
+  Object.assign(maps.get("deck")!, { document: { ...map, title: "Wieder anderes Gerät" }, revision: 5 });
   assert.deepEqual(await loadInfinityMindMap(account, "deck"), { map: { ...mine, title: "Offline" }, unsynced: false, overwritten: true });
   const [shared, unused] = await storeMindMapImages(account, [png(7), png(8)]), other = (await loadInfinityMindMap(account, "other-deck")).map;
   await saveLearningMindMap(account, { ...other, nodes: [{ ...createMindMapNode("text", { x: 0, y: 0 }), images: [shared] }] });

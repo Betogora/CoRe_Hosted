@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "#data/database.types.ts";
 import type { WorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
 import type { WorkspaceStore } from "#data/workspaceStore.ts";
-import type { LearningContentAccount } from "./learningSummaries.ts";
+import type { LearningContentAccount } from "./learningDocumentStore.ts";
 import type { QuizGenerationInput } from "./quiz.ts";
 
 /**
@@ -23,6 +23,15 @@ export function useLearningContent({ store, hydration, cloud }: {
       account(): LearningContentAccount | null {
         const userId = accountId();
         return userId ? { userId, cloud } : null;
+      },
+
+      /** Sends summaries, quizzes and mind maps this browser still holds back, or fails. */
+      async uploadPending() {
+        const userId = accountId();
+        if (!userId) throw new Error("Die Anmeldung und Kartenablage sind noch nicht bereit.");
+        const account = { userId, cloud };
+        const [{ uploadPendingSummaries }, { uploadPendingQuizzes }, { uploadPendingMindMaps }] = await Promise.all([import("./learningSummaries.ts"), import("./learningQuizzes.ts"), import("./learningMindMaps.ts")]);
+        await Promise.all([uploadPendingSummaries(account), uploadPendingQuizzes(account), uploadPendingMindMaps(account)]);
       },
 
       async sampleDeckGraph() {
@@ -59,15 +68,15 @@ export function useLearningContent({ store, hydration, cloud }: {
           listCardIds: (deckIds) => hydration.listCardIds({ deckIds }),
           openNotes: async (cardIds) => (await hydration.openCards(cardIds)).flatMap((body) => body ? [body.note] : []),
           readFile: (file) => readAiSource({ sourceMode: "file", sourceText: "", file }),
-          request: (request, requestSignal) => requestAiSourceCards(request, cloud, requestSignal),
+          request: (request, requestSignal, jobId) => requestAiSourceCards(request, { id: jobId, feature: "quizzes" }, cloud, requestSignal),
         }, signal);
         if (accountId() !== userId) throw new Error("Das Konto wurde gewechselt. Öffne das Quiz erneut.");
         return generated;
       },
 
-      async requestSourceCards<R extends AiSourceCardsRequest>(request: R, signal: AbortSignal) {
+      async requestSourceCards<R extends AiSourceCardsRequest>(request: R, signal: AbortSignal, jobId: string) {
         const { requestAiSourceCards } = await import("./aiSourceCards.ts");
-        return requestAiSourceCards(request, cloud, signal);
+        return requestAiSourceCards(request, { id: jobId, feature: "source_cards" }, cloud, signal);
       },
     };
   }, [cloud, hydration, store]);

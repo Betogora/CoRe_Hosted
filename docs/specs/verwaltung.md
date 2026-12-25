@@ -111,6 +111,8 @@ Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr 
 - Angemeldet wird mit E-Mail und Passwort.
 - Das Profil enthält Anzeigename und Login-E-Mail.
 - Sicherheitskritische Aktionen sind von Profil- und Lernoptionen getrennt.
+- **Datenabruf:** Jedes Konto lädt alles, was die Cloud über es speichert, jederzeit als eine ZIP-Datei herunter: Tabellen als JSON, Medien und Mindmap-Bilder als Dateien. Was das Gerät noch nicht gesendet hat, geht vorher in die Cloud; Medien, die schon auf dem Gerät liegen, lädt es nicht noch einmal. Fehlt eine Datei in der Cloud, entsteht das Archiv trotzdem und die App nennt die Anzahl.
+- **Konto löschen:** Drei Schritte: Umfang mit angebotenem Datenabruf, Passwort, letzte Bestätigung. Danach ist alles sofort und endgültig weg: Anmeldung, Datenbankzeilen, Dateien und die Kopie auf dem Gerät; andere Geräte entfernen ihre beim nächsten Kontakt ([ADR-061](../decisions.md#adr-061--konto-löscht-sich-selbst-in-der-datenbank)). Anonymes Feedback bleibt. Bricht der Lauf ab, besteht das Konto weiter und die Löschung lässt sich wiederholen.
 
 ### Hilfe
 

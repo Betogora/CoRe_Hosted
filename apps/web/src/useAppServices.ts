@@ -1,9 +1,8 @@
 import React from "react";
-import type { CardCommands, CardEditorServices } from "#data/cardCommands.ts";
-import type { DeckCommands } from "#data/deckCommands.ts";
-import type { ImportCommands } from "#data/importCommands.ts";
+import type { CardEditorServices } from "#data/cardCommands.ts";
+import type { Workspace } from "#data/workspace.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
-import type { StudyPreparationCommands } from "#data/studyPreparation.ts";
+import type { useAccountData } from "./useAccountData.ts";
 import type { useCardVariantBatch } from "./useCardVariantBatch.ts";
 import type { useImportSession } from "./useImportSession.ts";
 import type { useLearningContent } from "./useLearningContent.ts";
@@ -14,25 +13,20 @@ import type { useSettingsOverlay } from "./useSettingsOverlay.ts";
 import type { useStudySession } from "./useStudySession.ts";
 import type { useStudyStart } from "./useStudyStart.ts";
 import type { useWorkspaceSync } from "./useWorkspaceSync.ts";
-import type { WorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
 
-export interface AppServices {
+export interface AppServices extends Workspace {
+  listSyncConflicts: ReturnType<typeof useWorkspaceSync>;
   navigation: ReturnType<typeof useNavigationGuard>;
   settings: ReturnType<typeof useSettingsOverlay>;
   clock: ReturnType<typeof useLearningClock>;
   pomodoro: ReturnType<typeof usePomodoroTimer>;
-  sync: ReturnType<typeof useWorkspaceSync>;
   study: ReturnType<typeof useStudySession>;
   studyStart: ReturnType<typeof useStudyStart>;
-  studyPreparation: StudyPreparationCommands;
-  cardCommands: CardCommands;
   cardEditorServices: CardEditorServices;
-  deckCommands: DeckCommands;
-  importCommands: ImportCommands;
   importSession: ReturnType<typeof useImportSession>;
   variantBatch: ReturnType<typeof useCardVariantBatch>;
+  accountData: ReturnType<typeof useAccountData>;
   signOut: () => Promise<void>;
-  hydration: WorkspaceHydrationService;
   mediaStore: AccountMediaStore | null;
   learningContent: NonNullable<ReturnType<typeof useLearningContent>>;
 }

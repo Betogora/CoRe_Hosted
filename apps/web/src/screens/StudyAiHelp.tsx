@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ArrowUp, Lightbulb, LoaderCircle, Shapes } from "lucide-react";
 import { MAX_AI_CARD_HELP_HISTORY, MAX_AI_CARD_HELP_QUESTION_CHARS, type AiCardHelpRequest } from "#core/aiCardHelpContract.ts";
 import { ActionButton, CloseButton } from "../ui/actionUi.tsx";
+import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
 import { BrainMascot } from "../ui/BrainMascot.tsx";
 import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { useModalDialog } from "../ui/useModalDialog.ts";
@@ -42,6 +43,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
   const close = () => onOpenChange(false);
   const { dialogRef, initialFocusRef } = useModalDialog({ open, onClose: close, returnFocusRef, stopEscapePropagation: true });
   const pending = exchanges.some((exchange) => exchange.answer === undefined && exchange.error === undefined);
+  const quotaNotice = useAiQuotaNotice("card_help", pending || !open, close);
 
   React.useEffect(() => () => controllerRef.current?.abort(), []);
   React.useEffect(() => {
@@ -102,7 +104,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
             </React.Fragment>
           ))}
         </div>
-        <form
+        {quotaNotice ? <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{quotaNotice}</div> : <form
           className="grid gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
           onSubmit={(event) => {
             event.preventDefault();
@@ -120,7 +122,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
             <input className="core-field min-w-0 flex-1" value={draft} maxLength={MAX_AI_CARD_HELP_QUESTION_CHARS} placeholder="Stelle eine Frage …" aria-label={texts.field} onChange={(event) => setDraft(event.target.value)} />
             <ActionButton type="submit" variant="primary" icon={ArrowUp} aria-label="Frage senden" disabled={!draft.trim() || pending} />
           </div>
-        </form>
+        </form>}
       </div>
     </div>
   ) : null;

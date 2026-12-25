@@ -16,7 +16,7 @@ Die lokale URL ist `http://127.0.0.1:5190/`. `npm run dev` bedient auch die
 KI-Routen `/api/ai/summary`, `/api/ai/card-variant`, `/api/ai/card-help` und
 `/api/ai/source-cards` (Vite-Plugin
 `localAiRoutes` in `apps/web/vite.config.ts`); ihre serverseitigen Variablen
-(`OPENROUTER_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, ersatzweise
+(`OPENROUTER_API_KEY`, `CORE_SERVER_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, ersatzweise
 die `VITE_SUPABASE_*`-Werte) kommen aus der Umgebung oder der ignorierten
 `.env.local`.
 
@@ -48,12 +48,22 @@ außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 - Im OpenRouter-Account gibt es einen modellagnostischen Schlüssel `CoRe` mit Ausgabenlimit. Die Routen verlangen ZDR und verbieten Training je Anfrage selbst.
 - In Vercel steht `OPENROUTER_API_KEY` für Production und Preview als sensitive Variable; Sensitive-Werte lassen sich nicht mehr auslesen.
 - Lokal gilt ein eigener Schlüssel `CoRe lokal` mit kleinem Limit als Benutzer-Umgebungsvariable `OPENROUTER_API_KEY` des Betriebssystems, nicht in `.env.local`: Neue Worktrees erhalten keine ignorierten Dateien, und `vercel env pull` überschreibt `.env.local`. Umgebungswerte haben Vorrang vor `.env.local`; nach dem Setzen Terminal und Agent-App neu starten. Den Wert trägt nur die berechtigte Person direkt ein, nie über Chat, Logs oder Nachweise.
-- Das Key-Limit ist die Kostenbremse, bis das KI-Kontingent pro Nutzer steht: Die Routen nutzen `openai/gpt-6-luna` (`OPENROUTER_MODEL`), Reasoning `medium` außer bei Karten aus einer Quelle (`low`); Frage/Antwort- und Auswahlvarianten laufen auf `deepseek/deepseek-v4.1-flash-1214` (`low` bzw. ohne Reasoning, `CARD_VARIANT_MODELS`) (gemessen etwa 0,0001 USD je Variante und 0,001 USD je Zusammenfassung). Kostenziele je Anfragetyp sind die Richtwerte in [KI-Eval](ai-eval.md). Ist das Limit erreicht, meldet die Route `provider_budget_exhausted`; es wird dann bewusst im Account angehoben.
+- Das Key-Limit ist die Kostenbremse über alle Konten; je Konto gilt zusätzlich das Kontingent. Die Routen nutzen `openai/gpt-6-luna` (`OPENROUTER_MODEL`), Reasoning `medium` außer bei Karten aus einer Quelle (`low`); Frage/Antwort- und Auswahlvarianten laufen auf `deepseek/deepseek-v4.1-flash-1214` (`low` bzw. ohne Reasoning, `CARD_VARIANT_MODELS`) (gemessen etwa 0,0001 USD je Variante und 0,001 USD je Zusammenfassung). Kostenziele je Anfragetyp sind die Richtwerte in [KI-Eval](ai-eval.md). Ist das Limit erreicht, meldet die Route `provider_budget_exhausted`; es wird dann bewusst im Account angehoben.
 - Der KI-Eval (`npm run ai-eval`) läuft nur lokal mit diesem lokalen Schlüssel; dessen Limit ist seine Kostenbremse, dazu hält jeder Lauf ein eigenes Budget (`--budget`, Vorgabe 1 USD). Rohdaten legt er unter `CORE_AI_EVAL_DIR` ab, einer Benutzer-Umgebungsvariable wie der Schlüssel, ohne sie unter `output/ai-eval/` des jeweiligen Worktrees.
 - Nach Anlage oder Rotation ist ein neues Deployment nötig. Geprüft werden nur Variablenname, Umgebungszuordnung und ein authentifizierter Aufruf mit einer freigegebenen Testkarte.
 - Verbrauch und Restbudget zeigt `GET https://openrouter.ai/api/v1/key` (`usage`, `limit_remaining`). Andere Projekte desselben Accounts teilen das Guthaben, nicht das Key-Limit.
 - Jeder Erzeugungsversuch schreibt genau eine JSON-Logzeile `ai_card_variant`, `ai_card_help`, `ai_learning_summary` bzw. `ai_source_cards` mit Ergebnis-Code, HTTP-Status, Latenz, Modell, Tokenzahl und Kosten in die Vercel-Logs. `rate_limited` ist ein Anfragelimit, `provider_budget_exhausted` das Key-Limit, `no_provider_endpoint` ein fehlender ZDR-Endpunkt.
 - Bei Providerfehlern zuerst diese Logzeilen, OpenRouter-Verfügbarkeit und Key-Limit prüfen. Karteninhalte, Bearer und Providerantworten gehören nie in Diagnoseausgaben.
+
+### Schlüssel der KI-Routen
+
+Ohne `CORE_SERVER_KEY` lehnen die KI-Routen jede Anfrage mit `quota_unavailable` ab ([ADR-062](decisions.md#adr-062--ki-kontingente-zählt-die-datenbank)). Er ist ein zufälliger Wert (`openssl rand -hex 32`), steht in Vercel als sensitive Variable für Production und Preview und sonst nirgends. Die Datenbank kennt nur seinen Hash:
+
+```sql
+insert into private.server_keys (key_hash) values (sha256('<Schlüssel>'));
+```
+
+Beim Wechsel zuerst den neuen Hash eintragen, dann die Variable setzen und neu deployen, zuletzt den alten Hash löschen. Lokal legt `supabase/seed.sql` den Hash von `LOCAL_SERVER_KEY` an; für `npm run dev` gehört dieser Wert in `.env.local`.
 
 ## 3. Preview- und Production-Freigabe
 

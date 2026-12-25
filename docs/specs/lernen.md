@@ -91,6 +91,7 @@ Fällig | ausgewählte Wiederholungen
 
 ### Lernsitzung
 
+- Jeder Start öffnet sofort die Lernsitzung und zeigt einen Platzhalter, bis die erste Karte da ist. Abbrechen führt zum Ausgangspunkt zurück; eine Sitzung ohne Karten lässt die Ansicht, aus der sie kam, unverändert.
 - Vor dem Aufdecken zeigt die Sitzung nur den Lerninhalt, ohne Hinweis auf Herkunft, Variante, Reife oder Planung.
 - Sie nennt Stapel und Tagesfortschritt, aber keine Kartenposition.
 - Die Karte wechselt erst mit ihrer Bewertung; die nächsten samt Medien werden währenddessen vorbereitet.

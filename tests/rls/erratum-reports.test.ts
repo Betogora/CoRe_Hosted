@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { createClient, type PostgrestError, type SupabaseClient } from "@supabase/supabase-js";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
 
 function requiredEnvironment(name: string): string {

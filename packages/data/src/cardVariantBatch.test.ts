@@ -98,7 +98,7 @@ test("batch keeps going after a single failed card but stops at errors every car
   const budget = await runCardVariantBatch({
     source: deck([1, 2, 3].map(basic)).source,
     settingsFor: () => coreOn,
-    generate: async () => { calls += 1; throw new AiCardVariantContractError("provider_budget_exhausted", "Varianten können gerade nicht generiert werden."); },
+    generate: async () => { calls += 1; throw new AiCardVariantContractError("quota_exhausted", "Dein Kontingent für Varianten ist für diesen Monat aufgebraucht."); },
   });
   assert.equal(calls, 1);
   assert.deepEqual(budget.stopped, { reason: "error", message: "KI-Kontingent aufgebraucht" });

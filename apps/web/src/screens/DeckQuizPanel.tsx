@@ -4,12 +4,13 @@ import type { CardDraftGuard, CreationScreenProps } from "../appScreenProps.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { makeId } from "#core/ids.ts";
 import { deleteDeckQuiz, loadDeckQuizzes, saveDeckQuiz } from "../learningQuizzes.ts";
-import type { LearningContentAccount } from "../learningSummaries.ts";
+import type { LearningContentAccount } from "../learningDocumentStore.ts";
 import {
   MAX_QUIZ_WISHES_CHARS, QUIZ_QUESTION_COUNT, QUIZ_TITLE_MAX, QUIZ_QUESTION_FORMS, addQuizAttempt, createRetryQuiz, scoreQuizAttempt,
   type GeneratedQuiz, type Quiz, type QuizGenerationInput, type QuizQuestionForm, type QuizSettings, type QuizSource,
 } from "../quiz.ts";
 import { IconButton } from "../ui/actionUi.tsx";
+import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
 import { ActionDialog, CoreSegmentedControl } from "../ui/coreUi.tsx";
 import { CreationMenu, CreationMenuForm } from "../ui/CreationMenu.tsx";
 import { StatusMessage, useToast } from "../ui/feedbackUi.tsx";
@@ -151,6 +152,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
   }
 
   React.useEffect(() => { if (start.view === "list" && start.generate && draft) void generate(draft); }, []);
+  const quotaNotice = useAiQuotaNotice("quizzes", generating);
   React.useEffect(() => { if (generating) formRef.current?.querySelector<HTMLElement>(".core-creation-menu-wait button")?.focus(); }, [generating]);
 
   function submitRun() {
@@ -222,7 +224,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
             : <>
               <CreationMenu>
                 <CreationMenuForm icon={Sparkles} label="Quiz mit KI erstellen" open={Boolean(draft)} onOpenChange={(open) => open ? setDraft(emptyDraft()) : closeMenu()} triggerRef={triggerRef} formRef={formRef}
-                  wait={generating ? { message: "Quiz wird erstellt …", onCancel: () => { generationRef.current?.abort(); generationRef.current = null; setGenerating(false); } } : null}
+                  wait={generating ? { message: "Quiz wird erstellt …", onCancel: () => { generationRef.current?.abort(); generationRef.current = null; setGenerating(false); } } : null} notice={quotaNotice}
                   advancedOpen={advanced} onAdvancedOpenChange={setAdvanced} error={error} submitLabel="Quiz erstellen" submitIcon={Sparkles} onSubmit={() => { if (draft) void generate(draft); }}
                   advanced={draft ? <>
                     <fieldset className="grid min-w-0">

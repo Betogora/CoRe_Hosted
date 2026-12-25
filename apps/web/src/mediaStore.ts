@@ -116,6 +116,18 @@ function trustedSignedMediaUrl(value: unknown, supabaseUrl: string) {
   }
 }
 
+/** Files and waiting uploads of an account that no longer exists. */
+export async function deleteAccountMedia(userId: string, indexedDb: IDBFactory = globalThis.indexedDB) {
+  const db = await openDatabase(indexedDb);
+  if (!db) return;
+  const transaction = db.transaction([ASSET_STORE, QUEUE_STORE], "readwrite"), done = transactionDone(transaction);
+  for (const name of [ASSET_STORE, QUEUE_STORE]) {
+    const store = transaction.objectStore(name), keys = store.index("userId").getAllKeys(userId);
+    keys.onsuccess = () => { for (const key of keys.result) store.delete(key); };
+  }
+  await done.finally(() => db.close());
+}
+
 export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB: indexedDb = globalThis.indexedDB, fetchImpl = globalThis.fetch, storage = globalThis.localStorage ?? null, now = Date.now }: { client: any; supabaseUrl: string; userId: string; indexedDB?: IDBFactory | null; fetchImpl?: typeof fetch; storage?: Pick<Storage, "getItem" | "setItem"> | null; now?: () => number }) {
   const databaseApi = indexedDb ?? null;
 
@@ -135,6 +147,8 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     rest.forEach((sha1, index) => { if (v.safeParse(assetRecordSchema, candidates[index]).success) found.set(sha1, candidates[index] as AssetRecord); });
     return found;
   }
+  /** The files stored on this device, without marking them as used. */
+  const storedMedia = async (sha1s: string[]) => new Map([...await readAssets(sha1s)].map(([sha1, { blob }]) => [sha1, blob]));
   const readAsset = async (sha1: string) => (await readAssets([sha1])).get(sha1) ?? null;
 
   async function cacheMedia(files: unknown[], { queueUpload = true, pinDeckId = null }: { queueUpload?: boolean; pinDeckId?: string | null } = {}) {
@@ -453,6 +467,7 @@ export function createAccountMediaStore({ client, supabaseUrl, userId, indexedDB
     cacheMedia,
     syncQueuedMedia,
     resolveMedia,
+    storedMedia,
     cacheCloudManifestMedia,
     removeCachedDeckMedia,
     evictUnpinnedMedia,

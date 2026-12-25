@@ -498,7 +498,7 @@ export function CardLibrary({
             dayStartHour={dayStartHour}
             timeZone={timeZone}
             disabled={runningBatch || selection.count === 0}
-            variants={selectionVariants ? { count: countSelectionVariants, onGenerate: (candidates) => { selectionVariants.start(candidates); selection.clear(); } } : undefined}
+            variants={selectionVariants ? { count: countSelectionVariants, onGenerate: (candidates) => { if (selectionVariants.start(candidates)) selection.clear(); } } : undefined}
             onStudy={canStudyHits ? () => setHitStudy("selection") : undefined}
             onPrepareReplace={onPrepareTextReplace ? prepareSelectionReplace : undefined}
             onRun={runSelectionAction}

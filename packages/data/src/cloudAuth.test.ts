@@ -124,6 +124,7 @@ test("cloud auth represents pending email confirmation and signed-out state", ()
 test("cloud auth formats common Supabase auth errors in German", () => {
   assert.match(formatCloudAuthError({ code: "session_expired", message: "Session expired" }), /Sitzung ist abgelaufen/);
   assert.match(formatCloudAuthError({ status: 403, message: "Session expired" }), /Sitzung ist abgelaufen/);
+  assert.equal(formatCloudAuthError({ status: 403, code: "user_not_found", message: "User from sub claim in JWT does not exist" }), "Dieses Konto gibt es nicht mehr.");
   assert.match(formatCloudAuthError({ name: "AuthRetryableFetchError", message: "Failed to fetch" }), /nicht erreichbar/);
   assert.match(formatCloudAuthError({ name: "AuthRetryableFetchError", message: "{}" }), /nicht erreichbar/);
   assert.equal(formatCloudAuthError({ message: "Invalid login credentials" }), "E-Mail oder Passwort stimmt nicht.");

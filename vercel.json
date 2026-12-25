@@ -2,6 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run gate:push",
   "outputDirectory": "dist",
+  "functions": {
+    "api/ai/*.ts": { "supportsCancellation": true }
+  },
   "headers": [
     {
       "source": "/((?!api(?:/|$)|assets(?:/|$)|fonts(?:/|$)).*)",

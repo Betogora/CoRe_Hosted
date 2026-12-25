@@ -1,6 +1,6 @@
 import {
   AI_SOURCE_CARDS_DEADLINE_MS, AI_SOURCE_CARDS_PROMPT_VERSION, AiSourceCardsError, MAX_SOURCE_CARDS_OUTPUT_TOKENS,
-  MAX_SOURCE_CARDS_REQUEST_BYTES, SOURCE_CARD_LIMITS, buildSourceCardsPrompt, parseAiSourceCardsRequest, parseGeneratedSourceStage,
+  MAX_SOURCE_CARDS_REQUEST_BYTES, SOURCE_CARD_LIMITS, buildSourceCardsPrompt, parseAiSourceCardsCall, parseGeneratedSourceStage,
   type AiSourceCardsRequest, type AiSourceRouteFields, type AiSourceStageResult,
 } from "../../packages/core/src/aiSourceCardsContract.js";
 import { AI_SOURCE_CARD_FORMS } from "../../packages/core/src/aiSourceCreation.js";
@@ -74,13 +74,15 @@ export function extractGeneratedSourceCards<R extends AiSourceCardsRequest>(payl
 
 export const createSourceCardsHandler = createAiRoute({
   event: "ai_source_cards",
+  quota: ({ job }) => ({ feature: job.feature, jobId: job.id }),
   maxBytes: MAX_SOURCE_CARDS_REQUEST_BYTES,
   deadlineMs: AI_SOURCE_CARDS_DEADLINE_MS,
   promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION,
   texts: TEXTS,
-  parse: parseAiSourceCardsRequest,
-  buildPayload: buildSourceCardsToolPayload,
-  extract: extractGeneratedSourceCards,
+  parse: parseAiSourceCardsCall,
+  buildPayload: ({ request }) => buildSourceCardsToolPayload(request),
+  extract: (payload, { request }) => extractGeneratedSourceCards(payload, request),
+  isResult: (result) => "cards" in result && result.cards.length > 0,
   domainError: { type: AiSourceCardsError, tooLarge: "portion_too_large" },
 });
 

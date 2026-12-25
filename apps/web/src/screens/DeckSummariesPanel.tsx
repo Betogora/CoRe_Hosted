@@ -8,6 +8,7 @@ import type { CardDraftGuard } from "../appScreenProps.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { createLearningSummary, createSummarySettings, deleteLearningSummary, groupSummariesByDeckTree, loadLearningSummaries, saveLearningSummary, summaryChoices, summaryDescription, summaryPlainText, type LearningSummary, type SavedLearningSummary, type SummarySettings } from "../learningSummaries.ts";
 import { ActionButton, IconButton } from "../ui/actionUi.tsx";
+import { useAiQuotaNotice } from "../ui/AiQuotaNotice.tsx";
 import { summaryDetailByLength } from "#core/learningSummarySettings.ts";
 import { ActionDialog, CoreSegmentedControl, CoreTag } from "../ui/coreUi.tsx";
 import { StatusMessage, useToast } from "../ui/feedbackUi.tsx";
@@ -86,6 +87,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
   const dirty = view === "editor" ? JSON.stringify(draft) !== JSON.stringify(saved ?? blank)
     : view === "create" && (Boolean(source) || JSON.stringify(settings) !== JSON.stringify(initialSettings()));
   const generating = busy && generationRef.current !== null;
+  const quotaNotice = useAiQuotaNotice("summaries", generating);
   const focusCurrent = () => view === "create" ? createRef.current?.querySelector<HTMLElement>("button:not(:disabled), input")?.focus() : (titleRef.current ?? panelRef.current?.querySelector<HTMLElement>('[contenteditable="true"]'))?.focus();
 
   const treeKey = treeDecks.filter((item) => !item.deletedAt).map((item) => item.id).join("\n");
@@ -215,7 +217,7 @@ export function DeckSummariesPanel({ deck, treeDecks, userId, cloud = null, onGe
       <CreationMenu>
         {compact ? null : <CreationMenuForm icon={Sparkles} label="Zusammenfassung mit KI erstellen" open={view === "create"} onOpenChange={(open) => open ? startCreate() : request(closeCreate)}
           triggerRef={aiTriggerRef} formRef={createRef} disabled={(busy && view !== "create") || loading || Boolean(loadError) || !onGenerateSummary} busy={busy}
-          wait={generating ? { message: progress, onCancel: () => { generationRef.current?.abort(); setProgress("Erstellung wird abgebrochen …"); } } : null}
+          wait={generating ? { message: progress, onCancel: () => { generationRef.current?.abort(); setProgress("Erstellung wird abgebrochen …"); } } : null} notice={quotaNotice}
           advancedOpen={advanced} onAdvancedOpenChange={setAdvanced} error={error} submitLabel="Mit KI erstellen" submitIcon={Sparkles} onSubmit={generate}
           advanced={<>
             <div className="core-field-group"><span className="core-field-label">Quelle <span className="font-normal text-core-muted">(optional)</span></span>

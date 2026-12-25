@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import { listAccountTags, listCardReviewEvents, listSimilarNotes, listStudyCatalog, recordAtomicReviews } from "#data/cloudRepository.ts";
 import { createBasicNote, createCoreDeck, setCardLeech } from "#core/coreModel.ts";
 import { stableId } from "#core/ids.ts";

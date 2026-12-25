@@ -88,7 +88,7 @@ function chunk<T>(values: T[], size = 50): T[][] {
   return result;
 }
 
-interface OfflineMediaStore {
+export interface OfflineMediaStore {
   cacheCloudManifestMedia(deckId: string, manifest: OfflineMediaManifestEntry[], onProgress: (progress: { completed: number; downloadedBytes: number }) => void): Promise<{ completed: number; downloadedBytes: number }>;
   removeCachedDeckMedia(deckId: string): Promise<unknown>;
   evictUnpinnedMedia(bytesToFree: number): Promise<{ freedBytes: number; evictedCount: number }>;
@@ -101,7 +101,8 @@ export function createWorkspaceHydrationService({
 }: {
   client: any;
   repository: WorkspaceRepository;
-  mediaStore: OfflineMediaStore | null;
+  /** It arrives after the workspace opened. */
+  mediaStore: () => OfflineMediaStore | null;
 }) {
   const hydrateCards = async (cardIds: string[], residency: "cached" | "downloaded" = "cached", { allowMissing = false } = {}) => {
     const ids = [...new Set(cardIds.filter(Boolean))];
@@ -375,8 +376,9 @@ export function createWorkspaceHydrationService({
         await repository.saveOfflineDeck(record);
         notify();
       }
-      if (mediaStore && manifest.media.length > 0) {
-        const mediaResult = await mediaStore.cacheCloudManifestMedia(deckId, manifest.media, (progress) => {
+      const media = mediaStore();
+      if (media && manifest.media.length > 0) {
+        const mediaResult = await media.cacheCloudManifestMedia(deckId, manifest.media, (progress) => {
           record = { ...record, verifiedMediaCount: progress.completed, downloadedBytes: verifiedBodyBytes + progress.downloadedBytes };
           notify();
         });
@@ -404,7 +406,7 @@ export function createWorkspaceHydrationService({
 
   const removeDeckDownload = async (deckId: string) => {
     await repository.removeOfflineDeck(deckId);
-    await mediaStore?.removeCachedDeckMedia(deckId);
+    await mediaStore()?.removeCachedDeckMedia(deckId);
   };
 
   let runningQuotaCheck: Promise<{ evictedCount: number; freedBytes: number }> | null = null;
@@ -416,8 +418,9 @@ export function createWorkspaceHydrationService({
       if (!storage || !estimate?.usage || !estimate.quota || estimate.usage / estimate.quota < 0.8) return { evictedCount: 0, freedBytes: 0 };
       const bodies = await repository.evictCachedCardBodies(Math.max(0, estimate.usage - estimate.quota * 0.7), protectedCardIds);
       const current = await storage.estimate!();
-      if (!mediaStore || !current.usage || !current.quota || current.usage / current.quota < 0.8) return bodies;
-      const media = await mediaStore.evictUnpinnedMedia(Math.max(0, current.usage - current.quota * 0.7));
+      const mediaCopies = mediaStore();
+      if (!mediaCopies || !current.usage || !current.quota || current.usage / current.quota < 0.8) return bodies;
+      const media = await mediaCopies.evictUnpinnedMedia(Math.max(0, current.usage - current.quota * 0.7));
       return { evictedCount: bodies.evictedCount + media.evictedCount, freedBytes: bodies.freedBytes + media.freedBytes };
     })().finally(() => { runningQuotaCheck = null; });
     return runningQuotaCheck;

@@ -6,7 +6,7 @@ import type { Card, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { EXAM_SESSION_DECK_ID } from "#core/examPlanSettings.ts";
 import { HIT_SESSION_DECK_ID } from "#core/hitStudySession.ts";
-import { openTestRepository } from "../../../tests/support/localReplica.ts";
+import { localHydration, openTestRepository } from "../../../tests/support/localReplica.ts";
 import { createStudyPreparation } from "./studyPreparation.ts";
 import type { WorkspaceHydrationService } from "./workspaceHydrationService.ts";
 import { createWorkspaceStore } from "./workspaceStore.ts";
@@ -22,7 +22,7 @@ function newCards(deckId: string, count: number): { note: Note; cards: Card[] }[
   });
 }
 
-async function setup(hydration: WorkspaceHydrationService | null = null) {
+async function setup(hydration: Partial<WorkspaceHydrationService> = {}) {
   const graphs = [...newCards("deck-open", 2), ...newCards("deck-capped", 2)];
   const cardsOf = (deckId: string) => graphs.flatMap((graph) => graph.cards).filter((card) => card.deckId === deckId);
   const initialState: WorkspaceState = {
@@ -44,7 +44,7 @@ async function setup(hydration: WorkspaceHydrationService | null = null) {
   const repository = await openTestRepository({ userId: initialState.profile.userId, initialState });
   const store = createWorkspaceStore();
   store.set({ state: repository.getShellState() });
-  return createStudyPreparation({ store, repository, hydration, cloud: null, now: () => NOW });
+  return createStudyPreparation({ store, repository, hydration: { ...localHydration(repository), ...hydration }, cloud: null, now: () => NOW });
 }
 
 test("der Start eines Stapels mit fälligen Karten bringt sie samt Inhalten in die Sitzung", async () => {
@@ -81,7 +81,7 @@ test("eine fehlgeschlagene Vorbereitung trägt die Meldung für den Dialog", asy
   });
   assert.deepEqual(await preparation.prepareStart(EXAM_SESSION_DECK_ID, NOW), {
     status: "failed",
-    failure: { deckId: EXAM_SESSION_DECK_ID, message: "Die Kartenablage ist noch nicht bereit." },
+    failure: { deckId: EXAM_SESSION_DECK_ID, message: "Für heute ist in der Prüfungsplanung nichts mehr offen." },
   });
 
   const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -101,7 +101,7 @@ test("„Nur Varianten“ geht nach dem Karteneditor ohne beantwortete Karten we
     return [card.id, { note, card: addCardVariant({ ...card, study }, { front: `Neu ${card.id}`, back: "Antwort" }) }];
   }));
   const [first, second] = [...bodies.keys()];
-  const preparation = await setup({ openCards: async (ids: string[]) => ids.map((id) => bodies.get(id) ?? null) } as unknown as WorkspaceHydrationService);
+  const preparation = await setup({ openCards: async (ids: string[]) => ids.map((id) => bodies.get(id) ?? null) });
   const started = await preparation.prepareHitSession([first, second], "variants");
   assert.deepEqual(started.queue.items.map((item) => item.cardId), [first, second]);
 
