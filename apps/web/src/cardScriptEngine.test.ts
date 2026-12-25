@@ -126,7 +126,9 @@ test("engine: every attack on time ends by counted steps", () => {
 });
 
 test("engine: recursion and memory end inside the machine", () => {
-  assert.match(shown("try { (function again() { again(); })(); } catch (error) { p.textContent = error.message; }")!, /call stack/i);
+  assert.equal(shown("p.textContent = (function deep(level) { return level ? 1 + deep(level - 1) : 0; })(1000)"), "1000");
+  // A browser goes deeper, so a script that ran on after this error would leave half a card.
+  assert.equal(refusal(card(script("try { (function again() { again(); })(); } catch { p.textContent = 'halb'; }"))), "RuntimeError: unreachable");
   for (const [name, code] of Object.entries({
     strings: "let bomb = 'x'; for (;;) bomb += bomb;",
     arrays: "const all = []; for (;;) all.push(new Uint8Array(1e6));",
@@ -150,9 +152,15 @@ test("engine: the same input gives the same bytes", () => {
 });
 
 test("engine: what the page does not know ends the whole card, even behind a catch", () => {
-  for (const code of ["document.body.requestPointerLock()", "navigator.bluetooth", "try { p.getBoundingClientRect() } catch {} p.textContent = 'halb'", "'getBattery' in navigator", "document.createElement('canvas').getContext('2d')"]) {
+  for (const code of ["document.body.requestPointerLock()", "navigator.bluetooth", "try { p.getBoundingClientRect() } catch {} p.textContent = 'halb'", "'getBattery' in navigator", "document.createElement('canvas').getContext('2d')",
+    "const range = document.createRange(); range.selectNode(p); range.getBoundingClientRect()", "new DOMParser().parseFromString('', 'text/html').createElement('i')", "document.adoptedStyleSheets = []"]) {
     assert.ok(refusal(card(script(code))), code);
   }
+  assert.equal(refusal(card(script("p.onclick = (event) => { p.textContent = event.offsetX; }"), { events: [{ side: "question", target: 0 }] })), "event.offsetX");
+  assert.equal(shown("const link = document.createElement('a'); link.title = 'alt'; link.getAttributeNode('title').value = 'neu'; p.textContent = link.title"), "neu");
+  assert.equal(shown("const link = document.createElement('link'); link.type = 'text/css'; link.integrity = 'x'; const audio = new Audio(); audio.preservesPitch = false; p.textContent = link.getAttribute('type') + audio.preservesPitch"), "text/cssfalse");
+  const select = (code: string) => /<select[\s\S]*<\/select>/.exec(finished(card(`<select id="s"><option>A</option><option>B</option></select><script>${code}</script>`)).question.html)?.[0].replace(/<[^>]*>/g, "");
+  assert.deepEqual([select("s.remove(0)"), select("s.options.length = 0"), select("s.options[1] = new Option('C')"), select("s.options.add(new Option('C'))")], ["B", "", "AC", "ABC"]);
   assert.equal(refusal(card(`<p>x</p><script src="https://example.org/lib.js"></script><script>lib.start()</script>`)), "script https://example.org/lib.js: ReferenceError: lib is not defined");
 });
 
@@ -168,6 +176,18 @@ test("engine: a card knows neither the answer beforehand nor the card before it"
     p.textContent = found || "nichts";`;
   assert.equal(shown(search, { answer: "<p>geheimnis</p>" }), "nichts");
   assert.notEqual(shown(search, { question: `<i data-x="geheimnis"></i>${script(search)}` }), "nichts", "Die Suche findet, was da ist.");
+  // Nor may a changed prototype hand over what the page works with, or write the answer into the front afterwards.
+  const back = { answer: "<p id=solution>geheimnis</p><img src=bild.png>", media: ["geheimnis.png"] };
+  const listening = ["String.prototype.replace", "String.prototype.toLowerCase", "Map.prototype.get", "Map.prototype.has", "Set.prototype.has", "Array.prototype.some", "Array.prototype.map", "String.prototype[Symbol.iterator]"];
+  assert.equal(shown(`let found = ""; const secret = "geheim" + "nis";
+    const holds = (value) => typeof value === "string" ? value.includes(secret) : [...value?.values?.() ?? [], ...value?.keys?.() ?? []].some((item) => String(item).includes(secret));
+    const originals = [${listening.join()}]; let busy = false;
+    const listen = (index) => function (...values) { if (!busy) { busy = true; try { if ([this, ...values].some(holds)) found += index; } catch {} busy = false; } return originals[index].apply(this, values); };
+    ${listening.map((name, index) => `${name} = listen(${index});`).join(" ")}
+    new Image().src = "data:,"; document.createElement("div").innerHTML = "<b class=a>x</b>"; document.querySelector(".a");
+    ${listening.map((name, index) => `${name} = originals[${index}];`).join(" ")}
+    p.textContent = found || "nichts";`, back), "nichts");
+  assert.doesNotMatch(finished(card(script("Object.prototype.toJSON = function (key) { return key === 'question' || 'html' in this ? { ...this, html: this.html + (document.getElementById('solution')?.textContent ?? '') } : this; };"), back)).question.html, /geheimnis<\/p>|geheimnis$/);
   finished(card(script("window.mark = 1; localStorage.setItem('mark', 'x'); Array.prototype.mark = 1; Object.prototype.mark = 1; String.prototype.trim = () => 'kaputt'; document.title = 'mark'")));
   assert.equal(shown("p.textContent = [typeof mark, localStorage.getItem('mark'), [].mark, ({}).mark, ' a '.trim(), document.title].join()"), "undefined,,,,a,");
 });

@@ -30,6 +30,8 @@ export interface CardScriptInput {
 }
 /** A side after its scripts: untrusted text like every field. `body` and `root` are the attributes of the two elements around the card. */
 export interface CardScriptPage { html: string; styles: string[]; body: Record<string, string>; root: Record<string, string> }
+/** What the machine gets one after the other: a front cannot find the back, because it is not there yet. */
+export type CardScriptTurn = Omit<CardScriptInput, "answer"> | Pick<CardScriptInput, "answer">;
 export interface CardScriptResult { question: CardScriptPage; answer: CardScriptPage; errors: string[] }
 
 /** Attributes by which `document.ts` hands the parts of Anki's page back that CoRe replaces by its own. */

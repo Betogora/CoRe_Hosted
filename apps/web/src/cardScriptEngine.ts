@@ -1,18 +1,17 @@
 import * as v from "valibot";
-import type { CardScriptInput, CardScriptResult } from "#core/cardScriptProtocol.ts";
+import type { CardScriptInput, CardScriptPage, CardScriptResult, CardScriptTurn } from "#core/cardScriptProtocol.ts";
 
 /** Steps for one card: far beyond what decks need, and a few seconds at most on a slow phone. */
 const CARD_SCRIPT_STEPS = 400_000_000;
 /** Steps to build the page once per session. */
 const PREPARE_STEPS = 2_000_000_000;
-/** Bytes of a result; a frame with more would hold the app up. */
-const MAX_OUTPUT = 4_000_000;
+/** Bytes of one side; a frame with more would hold the app up. */
+const MAX_OUTPUT = 2_000_000;
 const PAGE = 65_536;
 
 const attributesSchema = v.record(v.string(), v.string());
-const pageSchema = v.object({ html: v.string(), styles: v.array(v.string()), body: attributesSchema, root: attributesSchema });
 /** A script can reach the code that writes its result, so even its shape is a claim. */
-const resultSchema: v.GenericSchema<unknown, CardScriptResult> = v.object({ question: pageSchema, answer: pageSchema, errors: v.array(v.string()) });
+const pageSchema: v.GenericSchema<unknown, CardScriptPage & Pick<CardScriptResult, "errors">> = v.object({ html: v.string(), styles: v.array(v.string()), body: attributesSchema, root: attributesSchema, errors: v.array(v.string()) });
 
 interface EngineExports {
   memory: WebAssembly.Memory;
@@ -53,22 +52,29 @@ export function createCardScriptEngine(module: WebAssembly.Module, budget = CARD
   const refusalAt = first.refusalStart();
   const prepared = new Uint8Array(first.memory.buffer).slice();
 
-  return (input) => {
+  return ({ answer, ...front }) => {
     const engine = start();
     engine.memory.grow((prepared.length - engine.memory.buffer.byteLength) / PAGE);
     new Uint8Array(engine.memory.buffer).set(prepared);
     engine.fuel.value = budget;
     const steps = () => budget - engine.fuel.value;
-    try {
-      const finished = engine.run(...write(engine, new TextEncoder().encode(JSON.stringify(input))));
+    const play = (turn: CardScriptTurn) => {
+      const finished = engine.run(...write(engine, new TextEncoder().encode(JSON.stringify(turn))));
       const length = engine.outputLength();
-      if (length > MAX_OUTPUT) return { refused: "output too large", steps: steps() };
+      if (length > MAX_OUTPUT) throw new Error("output too large");
       const output = read(engine, engine.outputStart(), length);
-      return finished ? { result: v.parse(resultSchema, JSON.parse(output)), steps: steps() } : { refused: output || "no result", steps: steps() };
+      if (!finished) throw new Error(output || "no result");
+      return v.parse(pageSchema, JSON.parse(output));
+    };
+    try {
+      // The front has left the machine before the back enters it: neither can its scripts know the back, nor can those of the back change it.
+      const { errors: _errors, ...question } = play(front);
+      const { errors, ...page } = play({ answer });
+      return { result: { question, answer: page, errors }, steps: steps() };
     } catch (error) {
       const memory = new Uint8Array(engine.memory.buffer);
       const reason = read(engine, refusalAt, memory.indexOf(0, refusalAt) - refusalAt);
-      return { refused: reason || (engine.fuel.value > 0 ? String(error) : "too many steps"), steps: steps() };
+      return { refused: reason || (engine.fuel.value > 0 ? String(error).replace(/^Error: /, "") : "too many steps"), steps: steps() };
     }
   };
 }

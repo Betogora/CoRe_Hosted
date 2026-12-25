@@ -90,16 +90,21 @@ interface ActionPad { target: number; label: string; left: number; top: number; 
 
 /**
  * WebKit runs no listener in a frame without scripts, not even the host's own. There the host lays buttons of its own
- * over what the card's scripts listen to; `[]` where the frame's listeners work.
+ * over what the card's scripts listen to; `[]` where the frame's listeners work. They end with the frame, as the card does:
+ * beyond it they would take the clicks of the app. Their names say only what is on screen.
  */
 function actionPads(frameDocument: Document): ActionPad[] {
   let listens = false;
   frameDocument.addEventListener("core-probe", () => { listens = true; }, { once: true });
   frameDocument.dispatchEvent(new Event("core-probe"));
-  return listens ? [] : Array.from(frameDocument.querySelectorAll(`[${TARGET_ATTRIBUTE}]:not(${ENTRY_FIELD})`), (element) => {
-    const { left, top, width, height } = element.getBoundingClientRect();
-    return { target: Number(element.getAttribute(TARGET_ATTRIBUTE)), label: (element.textContent || element.getAttribute("value") || "").trim(), left, top, width, height };
-  }).filter((pad) => pad.width && pad.height);
+  if (listens) return [];
+  const { clientWidth, clientHeight } = frameDocument.documentElement;
+  return Array.from(frameDocument.querySelectorAll(`[${TARGET_ATTRIBUTE}]:not(${ENTRY_FIELD})`), (element) => {
+    const box = element.getBoundingClientRect();
+    const [left, top] = [Math.max(0, box.left), Math.max(0, box.top)];
+    const label = (element as Partial<HTMLElement>).innerText ?? element.textContent;
+    return { target: Number(element.getAttribute(TARGET_ATTRIBUTE)), label: (label || element.getAttribute("value") || "").trim(), left, top, width: Math.min(clientWidth, box.right) - left, height: Math.min(clientHeight, box.bottom) - top };
+  }).filter((pad) => pad.width > 0 && pad.height > 0);
 }
 
 export function CardPresentationSurface({

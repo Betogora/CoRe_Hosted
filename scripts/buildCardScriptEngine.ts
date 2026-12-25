@@ -20,12 +20,20 @@ const FLAGS = [
   "-target", "wasm32-wasi", "-mexec-model=reactor", "-O2", "-DNDEBUG", "-D_GNU_SOURCE", "-DQUICKJS_NG_BUILD", "-w",
   "-Wl,--no-entry", "-Wl,--strip-all", `-Wl,--max-memory=${128 * 1024 * 1024}`, "-Wl,-z,stack-size=524288",
 ];
-// The page's global object ends in a proxy, which has no way to say "not defined".
-const PATCH = {
-  marker: "JS_GetGlobalVar(JSContext *ctx, JSAtom prop,",
-  lookup: "    return JS_GetPropertyInternal(ctx, ctx->global_obj, prop,",
-  added: "    if (throw_ref_error && JS_HasProperty(ctx, ctx->global_obj, prop) == 0)\n        return JS_ThrowReferenceErrorNotDefined(ctx, prop);\n",
-};
+const PATCHES = [
+  // The page's global object ends in a proxy, which has no way to say "not defined".
+  {
+    marker: "JS_GetGlobalVar(JSContext *ctx, JSAtom prop,",
+    lookup: "    return JS_GetPropertyInternal(ctx, ctx->global_obj, prop,",
+    added: "    if (throw_ref_error && JS_HasProperty(ctx, ctx->global_obj, prop) == 0)\n        return JS_ThrowReferenceErrorNotDefined(ctx, prop);\n",
+  },
+  // A browser's stack holds several times as much: a script that ran on after this error would leave half a card.
+  {
+    marker: "static JSValue JS_ThrowStackOverflow(JSContext *ctx)\n{",
+    lookup: "    return JS_ThrowRangeError(ctx, \"Maximum call stack size exceeded\");",
+    added: "    __builtin_trap();\n",
+  },
+];
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
 /** The emulated document with jQuery as one expression: the function that sets a page up. */
@@ -38,7 +46,7 @@ export function bundleDocument() {
 }
 
 /** What the interpreter was compiled from; the file carries it, so that a test finds an outdated one. */
-export const interpreterSource = () => sha256(readFileSync(path.join(ENGINE, "engine.c"), "utf8").replaceAll("\r\n", "\n") + JSON.stringify([ZIG_VERSION, QUICKJS, FLAGS, PATCH]));
+export const interpreterSource = () => sha256(readFileSync(path.join(ENGINE, "engine.c"), "utf8").replaceAll("\r\n", "\n") + JSON.stringify([ZIG_VERSION, QUICKJS, FLAGS, PATCHES]));
 
 function section(name: string, content: Uint8Array) {
   const size = (value: number) => {
@@ -64,10 +72,14 @@ async function compileInterpreter() {
   execFileSync("tar", ["-xzf", path.basename(archive)], { cwd: CACHE });
   const sources = path.join(CACHE, `quickjs-${QUICKJS.version}`);
   const main = path.join(sources, "quickjs.c");
-  const code = readFileSync(main, "utf8");
-  const at = code.indexOf(PATCH.lookup, code.indexOf(PATCH.marker));
-  if (at < 0) throw new Error("Die Stelle für die Anpassung von QuickJS-ng fehlt.");
-  writeFileSync(main, code.slice(0, at) + PATCH.added + code.slice(at));
+  let code = readFileSync(main, "utf8");
+  for (const { marker, lookup, added } of PATCHES) {
+    const from = code.indexOf(marker);
+    const at = code.indexOf(lookup, from);
+    if (from < 0 || at < 0) throw new Error("Die Stelle für eine Anpassung von QuickJS-ng fehlt.");
+    code = code.slice(0, at) + added + code.slice(at);
+  }
+  writeFileSync(main, code);
   const raw = path.join(CACHE, "raw.wasm");
   execFileSync(zig, ["cc", ...FLAGS, `-I${sources}`, path.join(ENGINE, "engine.c"), ...["quickjs.c", "libregexp.c", "libunicode.c", "dtoa.c"].map((file) => path.join(sources, file)), "-o", raw], {
     stdio: "inherit", env: { ...process.env, ZIG_GLOBAL_CACHE_DIR: path.join(CACHE, "zig"), ZIG_LOCAL_CACHE_DIR: path.join(CACHE, "zig") },
