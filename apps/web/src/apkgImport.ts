@@ -130,9 +130,9 @@ function translateInWorker(file: File, onStep: (step: string) => void, signal?: 
               const message = readResponse(event.data, stop, "APKG-Worker hat eine ungültige Importnachricht geliefert.");
               if (message?.type === "served") finish(served);
               else if (message?.type === "media") {
+                const answer = (error: string | null) => { if (stopServing) send({ type: "media-saved", requestId, error }); };
                 saveMedia(message.files as unknown as ImportMediaFile[])
-                  .then(() => { if (stopServing) send({ type: "media-saved", requestId }); })
-                  .catch((error) => stop(error instanceof Error ? error : new Error("Eine Mediendatei konnte nicht gespeichert werden.")));
+                  .then(() => answer(null), (error) => answer(error instanceof Error && error.message || "Eine Mediendatei konnte nicht gespeichert werden."));
               } else if (message) stop(new Error("APKG-Worker hat eine unerwartete Importnachricht geliefert."));
             };
             send({ type: "serve", requestId, port: port as unknown as MessagePort }, [port as unknown as MessagePort]);

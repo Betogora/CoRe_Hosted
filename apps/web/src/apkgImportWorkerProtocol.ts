@@ -22,10 +22,12 @@ const serveRequestSchema = v.object({
   port: v.instance(MessagePort),
 });
 
+/** Answers `media`; the worker reports `error` only after the last card. */
 const mediaSavedRequestSchema = v.object({
   type: v.literal("media-saved"),
   version,
   requestId: v.string(),
+  error: v.nullable(v.string()),
 });
 
 const workerRequestSchema = v.variant("type", [parseRequestSchema, serveRequestSchema, mediaSavedRequestSchema]);

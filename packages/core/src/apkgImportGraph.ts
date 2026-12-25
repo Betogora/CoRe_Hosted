@@ -243,13 +243,15 @@ export async function* createImportMediaGroups(mediaFiles: readonly AnkiPackageM
   let group: AnkiPackageMediaFile[] = [];
   let groupBytes = 0;
   for (const file of mediaFiles) {
-    if (group.length && (group.length === MEDIA_GROUP_FILES || groupBytes + file.size > MEDIA_GROUP_BYTES)) {
+    // A file whose size the package leaves out is read on its own.
+    const size = file.size || MEDIA_GROUP_BYTES;
+    if (group.length && (group.length === MEDIA_GROUP_FILES || groupBytes + size > MEDIA_GROUP_BYTES)) {
       yield await Promise.all(group.map(read));
       group = [];
       groupBytes = 0;
     }
     group.push(file);
-    groupBytes += file.size;
+    groupBytes += size;
   }
   if (group.length) yield await Promise.all(group.map(read));
 }

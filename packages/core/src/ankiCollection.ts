@@ -35,7 +35,8 @@ let compiled: Promise<object> | null = null;
 async function instantiate() {
   compiled ??= import("./ankiCollectionBinary.ts").then(({ ANKI_COLLECTION_WASM }) => WebAssembly.compile(Uint8Array.from(atob(ANKI_COLLECTION_WASM), (character) => character.charCodeAt(0))));
   const wasm = (await WebAssembly.instantiate(await compiled, {})).exports as AnkiCollectionExports;
-  const result = () => new Uint8Array(wasm.memory.buffer, wasm.result_pointer(), wasm.result_length());
+  // Addresses from 2 GiB on arrive as negative numbers.
+  const result = () => new Uint8Array(wasm.memory.buffer, wasm.result_pointer() >>> 0, wasm.result_length());
   /** The module stops only when memory runs out; its own errors arrive as messages. */
   const call = (work: () => number) => {
     let status: number;
@@ -48,7 +49,7 @@ async function instantiate() {
     return status;
   };
   const withBytes = (bytes: Uint8Array, work: (pointer: number) => number) => {
-    const pointer = call(() => wasm.allocate(bytes.length));
+    const pointer = call(() => wasm.allocate(bytes.length)) >>> 0;
     new Uint8Array(wasm.memory.buffer).set(bytes, pointer);
     const status = call(() => work(pointer));
     wasm.release(pointer, bytes.length);

@@ -41,7 +41,7 @@ const VALID_DESCRIPTOR = {
   counts: { deckCount: 1, noteCount: 1, cardCount: 1, reviewEventCount: 0, mediaCount: 0, ankiGuids: ["guid-1"] },
 };
 
-type WorkerRequest = { type: string; requestId: string; version: number; port?: MessagePort };
+type WorkerRequest = { type: string; requestId: string; version: number; port?: MessagePort; error?: string | null };
 type WorkerScript = (worker: FakeWorker, request: WorkerRequest) => void;
 
 class FakeWorker {
@@ -253,6 +253,19 @@ test("eine beschädigte Mediendatei bricht den Commit nach den Inhalten mit ihre
   assert.deepEqual(kinds, ["decks", "note-type-sources"]);
 });
 
+test("nicht speicherbare Medien beenden den Import erst nach dem letzten Notizblock", async () => {
+  const notes = { kind: "notes" as const, notes: [], cards: [], noteSources: [] };
+  const { port1, port2 } = new MessageChannel();
+  const reader = readImportGraph(port1 as unknown as ImportGraphPort);
+  void serveImportGraph(port2 as unknown as ImportGraphPort, { chunks: Array(6).fill(notes), media: [[], []] }, async () => { throw new Error("Speicher voll."); });
+
+  let received = 0;
+  await assert.rejects(async () => {
+    for await (const _ of reader.chunks) received += 1;
+  }, { message: "Speicher voll." });
+  assert.equal(received, 6);
+});
+
 test("Pakete ohne importierbare Inhalte und kaputte Archive werden sichtbar abgelehnt", async () => {
   await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/empty-latest.apkg")), { message: "Keine importierbaren Anki-Inhalte mit Karten erkannt." });
   await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/broken.apkg")), { message: "Die APKG-Datei enthält kein gültiges ZIP-Verzeichnis." });
@@ -371,15 +384,19 @@ test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede ge
   });
 });
 
-test("eine nicht speicherbare Mediendatei beendet den Worker mit der Fehlermeldung", async () => {
+test("eine nicht speicherbare Mediendatei meldet der Main Thread dem Worker, statt ihn vor den übrigen Karten zu beenden", async () => {
   await withFakeWorker(servingScript((worker, request) => {
-    assert.equal(request.type, "serve", "nach dem Fehler geht keine Antwort an den Worker");
-    worker.reply({ type: "media", requestId: request.requestId, files: [MEDIA] });
+    if (request.type === "serve") worker.reply({ type: "media", requestId: request.requestId, files: [MEDIA] });
+    else {
+      assert.equal(worker.terminated, false);
+      assert.equal(request.error, "Speicher voll.");
+      worker.reply({ type: "served", requestId: request.requestId });
+    }
   }), async () => {
     const preview = await createApkgImportPreview(workerFile());
     const { serving, close } = serve(preview.commitGraph, async () => { throw new Error("Speicher voll."); });
-    await assert.rejects(serving, { message: "Speicher voll." });
-    assert.equal(FakeWorker.instances[0].terminated, true);
+    await serving;
+    assert.equal(FakeWorker.instances[0].requests.at(-1)!.type, "media-saved");
     close();
   });
 });

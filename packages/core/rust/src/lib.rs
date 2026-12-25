@@ -32,12 +32,10 @@ fn run(work: impl FnOnce(&mut State) -> Result<u32, String>) -> u32 {
     })
 }
 
+/// Traps without enough memory, which the caller reports.
 #[unsafe(no_mangle)]
 pub extern "C" fn allocate(length: usize) -> *mut u8 {
-    let mut buffer = Vec::<u8>::new();
-    if buffer.try_reserve_exact(length).is_err() {
-        return std::ptr::null_mut();
-    }
+    let mut buffer = Vec::<u8>::with_capacity(length);
     let pointer = buffer.as_mut_ptr();
     std::mem::forget(buffer);
     pointer

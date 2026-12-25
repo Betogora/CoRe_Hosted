@@ -267,26 +267,31 @@ export async function runImportCommit(
   const queue = chunks[Symbol.asyncIterator]();
   let upcoming = queue.next();
   let started = false;
-  for (let next = await upcoming; !next.done; next = await upcoming) {
-    let storedCards = 0;
-    await transact(async (write) => {
-      for (let count = 1; ; count += 1) {
-        const chunk = next.value as ImportGraphChunk;
-        if (chunk.kind === "decks") await commitDecks(write, chunk.decks);
-        else if (chunk.kind === "note-type-sources") await commitNoteTypeSources(write, chunk.values);
-        else if (chunk.kind === "notes") await commitNotes(write, chunk);
-        else await commitReviews(write, chunk.values);
-        if (chunk.kind === "notes") storedCards += chunk.cards.length;
-        let arrived: typeof next | null = null;
-        upcoming = queue.next();
-        upcoming.then((result) => { arrived = result; }, () => undefined);
-        if (await isAwaited() || !started && storedCards || count === TRANSACTION_CHUNKS || !arrived || (arrived as typeof next).done) return;
-        next = arrived;
-      }
-    });
-    if (!storedCards) continue;
-    started = true;
-    onCommittedCards(storedCards);
+  try {
+    for (let next = await upcoming; !next.done; next = await upcoming) {
+      let storedCards = 0;
+      await transact(async (write) => {
+        for (let count = 1; ; count += 1) {
+          const chunk = next.value as ImportGraphChunk;
+          if (chunk.kind === "decks") await commitDecks(write, chunk.decks);
+          else if (chunk.kind === "note-type-sources") await commitNoteTypeSources(write, chunk.values);
+          else if (chunk.kind === "notes") await commitNotes(write, chunk);
+          else await commitReviews(write, chunk.values);
+          if (chunk.kind === "notes") storedCards += chunk.cards.length;
+          let arrived: typeof next | null = null;
+          upcoming = queue.next();
+          upcoming.then((result) => { arrived = result; }, () => undefined);
+          if (await isAwaited() || !started && storedCards || count === TRANSACTION_CHUNKS || !arrived || (arrived as typeof next).done) return;
+          next = arrived;
+        }
+      });
+      if (!storedCards) continue;
+      started = true;
+      onCommittedCards(storedCards);
+    }
+  } finally {
+    // Not awaited: the request already sent may stay unanswered.
+    void queue.return?.();
   }
   if (record) await transact(clearInterruptedImport);
   const unique = (ids: readonly string[]) => [...new Set(ids)].sort();

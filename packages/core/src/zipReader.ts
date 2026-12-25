@@ -182,9 +182,17 @@ async function readEntry(blob: Blob, entry: ZipEntryDescriptor) {
 
 const RANGE_BYTES = 16 * 1024 ** 2;
 
+async function forEachParallel<Item>(items: readonly Item[], limit: number, work: (item: Item) => Promise<void>) {
+  const queue = items.values();
+  await Promise.all(Array.from({ length: limit }, async () => {
+    for (const item of queue) await work(item);
+  }));
+}
+
 /**
  * Reads many entries with few file accesses, each of which costs a browser far more than its bytes. At most two ranges of
- * 16 MiB are in memory, so `onEntry` must not keep the bytes it is given; a larger entry is read on its own.
+ * 16 MiB are in memory, so `onEntry` must not keep the bytes it is given; a larger entry is read on its own. Each range
+ * handles three entries at a time, because a small compressed one may unpack to far more than its range.
  */
 async function readEntries<Entry extends ZipEntryDescriptor>(blob: Blob, entries: readonly Entry[], onEntry: (entry: Entry, bytes: Uint8Array<ArrayBuffer>) => Promise<void>) {
   const sorted = [...entries].sort((left, right) => left.localHeaderOffset - right.localHeaderOffset);
@@ -199,22 +207,16 @@ async function readEntries<Entry extends ZipEntryDescriptor>(blob: Blob, entries
       range.entries.push(entry);
     } else ranges.push({ start, end, entries: [entry] });
   }
-  const queue = ranges.values();
-  await Promise.all([0, 1].map(async () => {
-    for (const range of queue) {
-      if (range.entries.length === 1) {
-        await onEntry(range.entries[0], await readEntry(blob, range.entries[0]));
-        continue;
-      }
-      const bytes = await readRange(blob, range.start, range.end - range.start, "ZIP-Daten");
-      await Promise.all(range.entries.map(async (entry) => {
-        const local = bytes.subarray(entry.localHeaderOffset - range.start);
-        const dataStart = dataOffset(local, entry);
-        if (entry.compressionMethod !== 0 || entry.compressedSize !== entry.uncompressedSize || dataStart + entry.compressedSize > local.length) await onEntry(entry, await readEntry(blob, entry));
-        else await onEntry(entry, local.subarray(dataStart, dataStart + entry.compressedSize));
-      }));
-    }
-  }));
+  await forEachParallel(ranges, 2, async (range) => {
+    if (range.entries.length === 1) return onEntry(range.entries[0], await readEntry(blob, range.entries[0]));
+    const bytes = await readRange(blob, range.start, range.end - range.start, "ZIP-Daten");
+    await forEachParallel(range.entries, 3, async (entry) => {
+      const local = bytes.subarray(entry.localHeaderOffset - range.start);
+      const dataStart = dataOffset(local, entry);
+      if (entry.compressionMethod !== 0 || entry.compressedSize !== entry.uncompressedSize || dataStart + entry.compressedSize > local.length) await onEntry(entry, await readEntry(blob, entry));
+      else await onEntry(entry, local.subarray(dataStart, dataStart + entry.compressedSize));
+    });
+  });
 }
 
 export interface ZipEntry extends ZipEntryDescriptor {

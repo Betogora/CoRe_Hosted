@@ -127,9 +127,6 @@ fn record<'a>(data: &'a [u8], wanted: &[Option<usize>], out: &mut [Value<'a>]) -
             10 | 11 => return Err(format!("SQLite-Serialtyp {kind} wird nicht unterstützt.")),
             _ => length((kind - 12) / 2, "SQLite-Serialtyp ist zu groß.")?,
         };
-        if kind < 0 {
-            return fail("SQLite-Serialtyp ist zu groß.");
-        }
         let Some(raw) = data.get(body..body + size) else {
             return fail("SQLite-Recordwert liegt außerhalb der SQLite-Datei.");
         };
