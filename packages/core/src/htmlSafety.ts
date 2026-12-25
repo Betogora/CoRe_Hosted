@@ -1,3 +1,4 @@
+import { LINK_ATTRIBUTE } from "./cardScriptProtocol.js";
 import { host } from "./host.js";
 import xss, { type IFilterXSSOptions } from "xss";
 
@@ -415,13 +416,14 @@ export function sanitizeScriptedCss(css: string, file: PackageFile, quote = '"')
 
 /**
  * A card after its own scripts: like the original layout, with its controls. Every address that is no file of the
- * package goes, except those in `links`, which the author wrote.
+ * package goes, except those in `links`, which the author wrote. Those that carry text of the card wait for the host.
  */
-export function sanitizeScriptedHtml(card: string, styles: string, { links, file }: { links: ReadonlySet<string>; file: PackageFile }) {
+export function sanitizeScriptedHtml(card: string, styles: string, { links, carriesText, file }: { links: ReadonlySet<string>; carriesText: (address: string) => boolean; file: PackageFile }) {
   const own = ownNames(card, styles);
-  const html = sanitize(scriptedHtmlFilter(file, own.elements, own.attributes), own.html).replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/\s(src|srcset|poster|href)="([^"]*)"/gi, (_match, attribute: string, escaped: string) => {
+  const html = sanitize(scriptedHtmlFilter(file, own.elements, own.attributes), own.html).replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/\s(src|srcset|poster|href|data-core-link)="([^"]*)"/gi, (_match, attribute: string, escaped: string) => {
+    if (attribute.toLowerCase() === LINK_ATTRIBUTE) return "";
     const value = friendlyAttrValue(escaped).replace(/&amp;/g, "&").trim();
-    if (attribute.toLowerCase() === "href") return links.has(value) && !value.startsWith("#") ? ` href="${escaped}"` : "";
+    if (attribute.toLowerCase() === "href") return !links.has(value) || value.startsWith("#") ? "" : carriesText(value) ? ` ${LINK_ATTRIBUTE}="${escaped}" role="link" tabindex="0"` : ` href="${escaped}"`;
     if (/^data:(?:image|audio|video)\//i.test(value)) return ` ${attribute}="${escaped}"`;
     const known = packageFile(value, file);
     return known ? ` ${attribute}="${escapeAttrValue(known).replace(/&/g, "&amp;")}"` : "";

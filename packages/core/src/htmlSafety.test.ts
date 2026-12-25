@@ -161,7 +161,7 @@ test("lists keep their own numbering", () => {
 test("inline styles from scripts load files of the package or nothing", () => {
   const names = ["Bild (1).png", "l'eau.png", "a&b.png", "x&#39&#41,url&#40&#39&#47&#47evil.example&#47a"];
   const styles = (style: string) => {
-    const { html } = sanitizeScriptedHtml(`<p style="${style.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">x</p>`, "", { links: new Set(), file: (name) => names.find((known) => known === name) ?? null });
+    const { html } = sanitizeScriptedHtml(`<p style="${style.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">x</p>`, "", { links: new Set(), carriesText: () => false, file: (name) => names.find((known) => known === name) ?? null });
     return /style="([^"]*)"/.exec(html)?.[1] ?? "";
   };
   assert.equal(styles('color:red;background-image:url("Bild%20(1).png") !important;width:3px'), "color:red;background-image:url('Bild &#92;28 1&#92;29 .png') !important;width:3px");
@@ -170,7 +170,7 @@ test("inline styles from scripts load files of the package or nothing", () => {
   assert.equal(styles("background:url(a&b.png);fill:url(#verlauf) red"), "background:url('a&amp;b.png');fill:none");
   assert.equal(styles("background:url(data:image/png;base64,AA==)"), "background:url('data:image/png;base64,AA==')");
   assert.equal(resolvePresentationMedia(`<p style="${styles('background:url("l\'eau.png")')}">`, { "l'eau.png": "blob:x" }), `<p style="background:url('blob:x')">`);
-  assert.equal(resolvePresentationMedia(sanitizeScriptedHtml('<img src="a[1].png">', "", { links: new Set(), file: (name) => name }).html, { "a[1].png": "blob:x" }), '<img src="blob:x" />');
+  assert.equal(resolvePresentationMedia(sanitizeScriptedHtml('<img src="a[1].png">', "", { links: new Set(), carriesText: () => false, file: (name) => name }).html, { "a[1].png": "blob:x" }), '<img src="blob:x" />');
   assert.equal(styles(`background:url(${encodeURIComponent(names[3])})`), `background:url('${names[3].replaceAll("&", "&amp;")}')`);
   for (const attack of [
     "background:url(https://evil.example/a)", "background:url(a&b.png),url(//evil.example/a)", "background:url(a&b.png) image-set('//evil.example/a' 1x)", "background:u\\72l(//evil.example/a)",

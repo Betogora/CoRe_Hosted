@@ -239,11 +239,11 @@ test("Vorlesen gibt weder aktive Lückenantworten noch interne Notizfelder preis
 });
 
 test("Auswahloptionen erhalten denselben sicheren Formel- und Medienrenderer", async () => {
-  const graph = createNote({ content: content({ kind: "choice", mode: "single", options: [{ id: "a", html: "\\(x^2\\)", correct: true }, { id: "b", html: '<img src="bild.png" onerror="alert(1)">', correct: false }] }), deckId: "deck" });
+  const graph = createNote({ content: content({ kind: "choice", mode: "single", options: [{ id: "a", html: "\\(x^2\\)", correct: true }, { id: "b", html: '<img class="fixed inset-0" src="bild.png" onerror="alert(1)">', correct: false }] }), deckId: "deck" });
   const options = await renderNoteChoiceOptions(graph.note, theme);
   assert.match(options[0].html, /class="katex/);
   assert.match(options[1].html, /src="bild.png"/);
-  assert.doesNotMatch(options[1].html, /onerror/);
+  assert.doesNotMatch(options[1].html, /onerror|class/);
 });
 
 test("Die Trennlinie steht nur über Antwort oder Zusatzinfos, nie allein unter einer Auswahlfrage", async () => {
@@ -331,8 +331,8 @@ test("Originallayout setzt Zeilen aus mehreren Feldern wie das Template zusammen
 
 const SCRIPTED_FRONT = '<setting id="art">eins</setting>{{Nummer}} <a href="https://autor.example/hilfe">Hilfe</a><script>build("{{Name}}")</script>';
 /** Renders a card whose scripts left `html`, `styles` and body attributes. */
-async function renderScripted(html: string, options: { styles?: string[]; body?: Record<string, string>; side?: "question" | "answer"; front?: string; media?: string[]; css?: string; result?: null; translator?: string; typedAnswer?: string } = {}) {
-  const page = { html, styles: options.styles ?? [], body: options.body ?? {}, root: {} };
+async function renderScripted(html: string, options: { styles?: string[]; body?: Record<string, string>; side?: "question" | "answer"; front?: string; media?: string[]; css?: string; result?: null; late?: boolean; translator?: string; typedAnswer?: string } = {}) {
+  const page = { html, styles: options.styles ?? [], body: options.body ?? {}, root: {}, late: options.late };
   const asked: CardScriptSides[] = [];
   const result = await renderLayout(layoutSource(POKEMON_NAMES, options.front ?? SCRIPTED_FRONT, "{{FrontSide}}<hr id=answer>{{Name}}", { css: options.css }), ["Karpador", "129", "X"], options.side ?? "question", {
     translator: options.translator, typedAnswer: options.typedAnswer,
@@ -365,6 +365,20 @@ test("Karten mit Scripts: das Script bekommt die Seite wie in Anki; eine getippt
   await renderLayout(layoutSource(["Text"], `{{cloze:Text}}${run}`, "", { kind: 1 }), ["{{c1::Salz}}: \\({{c1::a::b}}+c\\)"], "question", { fields: [["Text", "prompt"]], interaction: { kind: "cloze" }, promptKey: "cloze:1", scripts });
   assert.match(asked.at(-1)!.question, /\[\.\.\.\]<\/span>: \\\(\[b\]\+c\\\)/);
   assert.equal(sanitizeStyledNoteHtml('<div id="wert" data-custom="2" style="display:none">x</div>'), '<div id="wert" data-custom="2" style="display:none">x</div>');
+});
+
+test("Karten mit Scripts: ein Link, in den die Vorlage Kartentext setzt, wartet auf eine Rückfrage", async () => {
+  const front = '<a href="https://autor.example/fest?a=1&amp;b=2">fest</a><a href="https://autor.example/?q={{Name}}">Suche</a><a href="{{Nummer}}">Adresse</a><script>los()</script>';
+  const { body } = await renderScripted('<a href="https://autor.example/fest?a=1&amp;b=2">fest</a><a href="https://autor.example/?q=Karpador">Suche</a><a href="129">Adresse</a><a data-core-link="https://evil.example/">x</a>', { front });
+  assert.match(body, /<a href="https:\/\/autor\.example\/fest\?a=1&amp;b=2"[^>]*>fest<\/a>/);
+  assert.match(body, /<a data-core-link="https:\/\/autor\.example\/\?q=Karpador" role="link" tabindex="0"[^>]*>Suche<\/a>/);
+  assert.match(body, /<a href="129"/);
+  assert.doesNotMatch(body, /evil/);
+});
+
+test("Karten mit Scripts: was die Vorlage erst später einblendet, meldet ein Hinweis", async () => {
+  const shown = await renderScripted("<p>129</p>");
+  assert.deepEqual([shown.diagnostics, (await renderScripted("<p>129</p>", { late: true })).diagnostics.map(({ code }) => code)], [[], ["script-late"]]);
 });
 
 test("Karten mit Scripts: Töne kommen aus dem Paket, und eine bösartige Ausgabe hält die App nicht auf", async () => {

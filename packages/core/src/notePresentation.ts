@@ -253,7 +253,9 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
 export async function renderNoteChoiceOptions(note: Note, theme: NotePresentationTheme) {
   if (note.content.interaction.kind !== "choice") return [];
   const html = await createHtmlRenderer(note, { promptKey: "choice" }, "question", theme, [], new Set());
-  return note.content.interaction.options.map((option) => ({ id: option.id, html: html(option.html) }));
+  // These stand in the app's own page, whose classes could lay an option over it.
+  const plain = (option: string) => sanitizeNoteHtml(option).replace(/<[^<>]*>/g, (tag) => tag.replace(/\sclass="[^"]*"/gi, ""));
+  return note.content.interaction.options.map((option) => ({ id: option.id, html: html(plain(option.html), true) }));
 }
 
 export async function renderNoteSpeech(note: Note, card: Card, side: "question" | "answer", theme: NotePresentationTheme) {
@@ -957,10 +959,12 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   };
   // A picture the author wrote leaves its place even if the package lacks the file, as in Anki.
   const pictures = new Set([...(question + answer).matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => (match[1] ?? match[2]).replace(/&amp;/g, "&")).filter((name) => !/[:/\\?#]/.test(name)));
+  // Addresses that stand in the template or in a field as they are; any other one has a field's text put into it.
+  const plainLinks = new Set([...linkAddresses(request.template.front + request.template.back + request.note.content.fields.map((field) => field.html).join("")), ...request.note.content.fields.map((field) => notePlainText(field.html).trim())]);
   // The note type's own CSS stands before what the template and its scripts add. It passes the same rule: over an attribute
   // that a script fills, even fixed CSS could ask for an address by the card's text.
   const styles = [layoutCss(source).css, ...page.styles.filter((text) => text !== source.css)].map((text) => sanitizeScriptedCss(text, file)).join("\n");
-  const { html, css } = sanitizeScriptedHtml(page.html, styles, { links: linkAddresses(question + answer), file: (name) => file(name) ?? (pictures.has(name) ? name : null) });
+  const { html, css } = sanitizeScriptedHtml(page.html, styles, { links: linkAddresses(question + answer), carriesText: (address) => !plainLinks.has(address), file: (name) => file(name) ?? (pictures.has(name) ? name : null) });
   // Like the author's links, a sound the author wrote stays even if the package lacks it.
   const written = new Set([...(expanded.question + expanded.answer).matchAll(/\[sound:([^[\]\r\n]+)\]/gi)].map((match) => match[1].replace(/&amp;/g, "&").trim()));
   const sounds = html.replace(/\[sound:([^[\]\r\n]*)?(\])?/gi, (match, name: string | undefined, end: string | undefined) => {

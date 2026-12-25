@@ -1,11 +1,13 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { finishFieldTiming } from "../fieldTimings.ts";
-import { TARGET_ATTRIBUTE } from "#core/cardScriptProtocol.ts";
+import { LINK_ATTRIBUTE, TARGET_ATTRIBUTE } from "#core/cardScriptProtocol.ts";
 import { resolvePresentationMedia, ZOOMABLE_IMAGE } from "#core/presentationFrame.ts";
 import type { NotePresentationResult } from "#core/notePresentation.ts";
 import { CloseButton } from "./actionUi.tsx";
+import { ActionDialog } from "./coreUi.tsx";
 import { StatusMessage } from "./feedbackUi.tsx";
+import { limitNesting } from "./frameNesting.ts";
 import { useModalDialog } from "./useModalDialog.ts";
 
 const PRESENTATION_FONT_SOURCES = [
@@ -86,11 +88,11 @@ export interface CardPresentationSurfaceProps {
 /** Fields that take an entry report it once it is made; a click only focuses them. */
 const ENTRY_FIELD = "select,textarea,input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=image])";
 
-interface ActionPad { target: number; label: string; left: number; top: number; width: number; height: number }
+interface ActionPad { target: number | null; link: string | null; label: string; left: number; top: number; width: number; height: number }
 
 /**
  * WebKit runs no listener in a frame without scripts, not even the host's own. There the host lays buttons of its own
- * over what the card's scripts listen to; `[]` where the frame's listeners work. They end with the frame, as the card does:
+ * over what the card's scripts listen to and over links that need a question; `[]` where the frame's listeners work. They end with the frame, as the card does:
  * beyond it they would take the clicks of the app. Their names say only what is on screen.
  */
 function actionPads(frameDocument: Document): ActionPad[] {
@@ -99,11 +101,12 @@ function actionPads(frameDocument: Document): ActionPad[] {
   frameDocument.dispatchEvent(new Event("core-probe"));
   if (listens) return [];
   const { clientWidth, clientHeight } = frameDocument.documentElement;
-  return Array.from(frameDocument.querySelectorAll(`[${TARGET_ATTRIBUTE}]:not(${ENTRY_FIELD})`), (element) => {
+  return Array.from(frameDocument.querySelectorAll(`[${TARGET_ATTRIBUTE}]:not(${ENTRY_FIELD}),[${LINK_ATTRIBUTE}]`), (element) => {
     const box = element.getBoundingClientRect();
     const [left, top] = [Math.max(0, box.left), Math.max(0, box.top)];
     const label = (element as Partial<HTMLElement>).innerText ?? element.textContent;
-    return { target: Number(element.getAttribute(TARGET_ATTRIBUTE)), label: (label || element.getAttribute("value") || "").trim(), left, top, width: Math.min(clientWidth, box.right) - left, height: Math.min(clientHeight, box.bottom) - top };
+    const link = element.getAttribute(LINK_ATTRIBUTE);
+    return { target: link === null ? Number(element.getAttribute(TARGET_ATTRIBUTE)) : null, link, label: (label || element.getAttribute("value") || "").trim(), left, top, width: Math.min(clientWidth, box.right) - left, height: Math.min(clientHeight, box.bottom) - top };
   }).filter((pad) => pad.width > 0 && pad.height > 0);
 }
 
@@ -132,6 +135,7 @@ export function CardPresentationSurface({
   const act = (target: number, value?: string) => { if (loadedRef.current) onActionRef.current?.(target, value); };
   const [pads, setPads] = React.useState<ActionPad[]>([]);
   const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
+  const [askedLink, setAskedLink] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -144,7 +148,7 @@ export function CardPresentationSurface({
   React.useEffect(() => () => { frameFitCleanupRef.current?.(); }, []);
 
   const srcdoc = React.useMemo(
-    () => presentation ? resolvePresentationMedia(presentation.srcdoc.replace("<style>", `<style>${fontFaceCss}`), mediaUrls) : "",
+    () => presentation ? resolvePresentationMedia(limitNesting(presentation.srcdoc).replace("<style>", `<style>${fontFaceCss}`), mediaUrls) : "",
     [fontFaceCss, mediaUrls, presentation],
   );
 
@@ -177,7 +181,7 @@ export function CardPresentationSurface({
     if (!frame || !frameDocument) return;
     const updateHeight = () => {
       fitReviewFrameToContent(frame, frameDocument, window.innerHeight, !concealedRef.current);
-      const next = onActionRef.current ? actionPads(frameDocument) : [];
+      const next = onActionRef.current || frameDocument.querySelector(`[${LINK_ATTRIBUTE}]`) ? actionPads(frameDocument) : [];
       setPads((current) => current.length || next.length ? next : current);
     };
     frameFitCleanupRef.current?.();
@@ -208,6 +212,8 @@ export function CardPresentationSurface({
             // Keys pressed after a click into the card stay in the frame's document; the host's shortcuts get them from
             // the frame element. A control of the card's own HTML keeps its keys.
             frameDocument?.addEventListener("keydown", (event) => {
+              const link = event.key === "Enter" ? (event.target as Element).getAttribute(LINK_ATTRIBUTE) : null;
+              if (link) setAskedLink(link);
               if (event.target !== frameDocument.body) return;
               const { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing } = event;
               const forwarded = new KeyboardEvent("keydown", { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing, bubbles: true, cancelable: true });
@@ -219,6 +225,8 @@ export function CardPresentationSurface({
               if (target !== null && field.matches(ENTRY_FIELD)) act(Number(target), field.value);
             });
             frameDocument?.addEventListener("click", (event) => {
+              const link = (event.target as Partial<Element> | null)?.closest?.(`[${LINK_ATTRIBUTE}]`)?.getAttribute(LINK_ATTRIBUTE);
+              if (link) return setAskedLink(link);
               const pressed = (event.target as Partial<Element> | null)?.closest?.(`[${TARGET_ATTRIBUTE}]`);
               if (pressed && onActionRef.current && !(event.target as Element).closest("a[href]")) {
                 if (pressed.matches(ENTRY_FIELD)) return;
@@ -235,8 +243,11 @@ export function CardPresentationSurface({
             onLoad?.();
           }}
         />
-        {pads.map(({ target, label, ...style }) => <button key={target} type="button" aria-label={label || "Bedienfeld der Karte"} className="absolute cursor-pointer opacity-0" style={style} onClick={() => act(target)} />)}
+        {pads.map(({ target, link, label, ...style }, index) => <button key={index} type="button" aria-label={label || "Bedienfeld der Karte"} className="absolute cursor-pointer opacity-0" style={style} onClick={() => { if (target === null) setAskedLink(link); else act(target); }} />)}
       </div>
+      {askedLink ? <ActionDialog open title="Link öffnen?" confirmLabel="Öffnen" cancelLabel="Abbrechen" onCancel={() => setAskedLink(null)}
+        description={<><p>Die Adresse enthält Text dieser Karte:</p><p className="mt-2 max-h-60 overflow-y-auto text-core-text [overflow-wrap:anywhere]">{askedLink}</p></>}
+        onConfirm={() => { window.open(askedLink, "_blank", "noopener,noreferrer"); setAskedLink(null); }} /> : null}
       {zoomedImage ? <ImageZoom image={zoomedImage} onClose={() => setZoomedImage(null)} /> : null}
     </div>
   );

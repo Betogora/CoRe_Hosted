@@ -39,6 +39,8 @@ export const SOUND_ATTRIBUTE = "data-core-sound";
 export const TYPE_IN_ATTRIBUTE = "data-core-type-in";
 /** Numbers what a click or an entry reaches. */
 export const TARGET_ATTRIBUTE = "data-core-target";
+/** Holds the address of a link that opens only after a question, because it carries text of the card. */
+export const LINK_ATTRIBUTE = "data-core-link";
 
 /** 1 January 2026, noon UTC: what every card takes for now. */
 export const scriptEpoch = Date.UTC(2026, 0, 1, 12);

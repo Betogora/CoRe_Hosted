@@ -70,6 +70,33 @@ test("Karten-Scripts: eine Fläche der Karte endet mit ihr und nennt nichts Verb
   await expect(page.locator('iframe[title="Aufgedeckte Karte"]:visible')).toBeVisible();
 });
 
+test("Karten-Scripts: ein Link mit Kartentext nennt seine Adresse und öffnet sich erst nach der Bestätigung", async ({ page, context }) => {
+  await context.route("https://autor.example/**", (route) => route.fulfill({ body: "Ziel" }));
+  await mount(page, { front: `<p>{{Frage}}</p><a href="https://autor.example/?q={{Frage}}">Suche</a><script>1</script>`, back: "{{Antwort}}" });
+  const link = page.frameLocator('iframe[title="Frage"]').getByRole("link", { name: "Suche" });
+  const dialog = page.getByRole("dialog", { name: "Link öffnen?" });
+  await link.click({ force: true });
+  await expect(dialog).toContainText("https://autor.example/?q=Welches Organ pumpt Blut?");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+  expect(context.pages()).toHaveLength(1);
+  await link.click({ force: true });
+  const [opened] = await Promise.all([context.waitForEvent("page"), dialog.getByRole("button", { name: "Öffnen" }).click()]);
+  expect(decodeURIComponent(opened.url())).toBe("https://autor.example/?q=Welches Organ pumpt Blut?");
+});
+
+test("Kartenrahmen: tief verschachtelte Raster, Spalten und Elemente halten die App nicht an", async ({ page }) => {
+  const nest = (count: number, box: string) => `${`<div ${box}>`.repeat(count)}{{Frage}}${"</div>".repeat(count)}`;
+  for (const [css, box, count] of [
+    [".a{display:grid;height:100%}", 'class="a"', 60], [":root{--d:grid}@media all{.r .a:not(:hover){display:var(--d)}}", 'class="a"', 60], [".a{columns:2}", 'class="a"', 60],
+    ["@keyframes k{from,to{display:grid}}.a{animation:k 9s infinite}", 'class="a"', 60], [".a{flex-flow:column;display:flex;height:100%}", 'class="a"', 60], [".r{color:green}", 'style="display:flex"', 480],
+  ] as const) {
+    await mount(page, { css, front: `<div class="r">${nest(count, box)}</div>`, back: "{{Antwort}}" });
+    await expect(page.frameLocator('iframe[title="Frage"]').locator("body"), css).toContainText("Welches Organ pumpt Blut?", { timeout: 3000 });
+    await page.getByRole("button", { name: "Bedienbar 0" }).click({ timeout: 2000 });
+  }
+});
+
 test("Karten-Scripts: eine Endlosschleife hält die App nicht an und führt zur Karte ohne Scripts", async ({ page }) => {
   await mount(page, { front: `<p>{{Frage}}</p><script>for (;;);</script>`, back: "{{Antwort}}" });
   for (let clicks = 0; clicks < 5; clicks += 1) await page.getByRole("button", { name: `Bedienbar ${clicks}` }).click({ timeout: 5000 });
