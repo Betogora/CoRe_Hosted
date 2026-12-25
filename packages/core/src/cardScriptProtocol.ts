@@ -28,8 +28,8 @@ export interface CardScriptInput {
   packaged: string[] | null;
   events: CardScriptEvent[];
 }
-/** A side after its scripts: untrusted text like every field. `body` and `root` are the attributes of the two elements around the card. */
-export interface CardScriptPage { html: string; styles: string[]; body: Record<string, string>; root: Record<string, string> }
+/** A side after its scripts: untrusted text like every field. `body` and `root` are the attributes of the two elements around the card, `late` says that its scripts would show more later. */
+export interface CardScriptPage { html: string; styles: string[]; body: Record<string, string>; root: Record<string, string>; late?: boolean }
 /** What the machine gets one after the other: a front cannot find the back, because it is not there yet. */
 export type CardScriptTurn = Omit<CardScriptInput, "answer"> | Pick<CardScriptInput, "answer">;
 export interface CardScriptResult { question: CardScriptPage; answer: CardScriptPage; errors: string[] }

@@ -57,6 +57,21 @@ test("engine: a running clock is left out, a number that has come to rest stays"
   assert.equal(shown("p.textContent = 'Vitamin B12'; setInterval(() => { p.textContent = 'Vitamin B12'; }, 100)"), "Vitamin B12");
 });
 
+test("engine: what a card puts off is there, but on the front nothing new without a word", () => {
+  const delayed = (code: string) => `<p id="p">vorher</p><b id="b" style="opacity:0">spät</b><script>${code}</script>`;
+  const sides = (code: string) => finished(card(delayed(code), { answer: delayed(code) }));
+  const chain = "var strokes = ['a', 'b', 'c']; var next = () => { p.textContent += strokes.shift(); if (strokes.length) setTimeout(next, 4000); }; setTimeout(next, 4000)";
+  assert.match(sides(chain).answer.html, /vorherabc/);
+  assert.match(sides("setTimeout(() => { p.className = 'fertig'; }, 9000)").question.html, /class="fertig"/);
+  for (const code of [chain, "setTimeout(() => { b.style.opacity = 1; }, 9000)", "setTimeout(() => { p.innerHTML = '<img src=\"https://a.b/c.png\">'; }, 9000)"]) {
+    const { question, answer } = sides(code);
+    assert.deepEqual([question.late, answer.late], [true, false], code);
+    assert.match(question.html, /vorher<\/p><b id="b" style="opacity:0">/);
+  }
+  assert.equal(sides("setTimeout(() => { p.textContent = 'morgen'; }, 9e7)").answer.late, true);
+  assert.equal(sides("(function again() { b.hidden = !b.hidden; setTimeout(again, 200); })()").answer.late, false);
+});
+
 test("engine: ways out over constructors end in the same page", () => {
   for (const code of [
     "p.textContent = [].constructor.constructor('return typeof process')()",

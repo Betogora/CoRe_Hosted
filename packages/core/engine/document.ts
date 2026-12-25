@@ -24,6 +24,10 @@ export type Natives = [
 
 /** Virtual milliseconds that timers get after each side is shown. */
 const SETTLE = 1000;
+/** Then what a card has put off comes, at most this much later. Clocks and intervals stay where they are. */
+const LATE = 60_000;
+/** A timer that so many others led to belongs to a loop without an end. */
+const LOOP = 1000;
 // A card may replace the one it finds.
 const { stringify } = JSON;
 /** The window of every card, however large the real one is. */
@@ -1220,8 +1224,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const document = new Document();
 
   // ---- Time ------------------------------------------------------------------------------------------------------
-  /** `counts` holds the numbers that a timer and those that led to it wrote: true where one moved. */
-  interface Timer { id: number; at: number; every: number | null; run: () => void; counts: Map<Node, boolean> }
+  /** `counts` holds the numbers that a timer and the `behind` timers that led to it wrote: true where one moved. */
+  interface Timer { id: number; at: number; every: number | null; run: () => void; counts: Map<Node, boolean>; behind: number }
   let timers: Timer[] = [];
   let lastTimer = 0;
   let running: Timer | null = null;
@@ -1230,17 +1234,20 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const digits = (text: string) => text.replace(/\d+/g, "0");
   const later = (run: () => void, delay: unknown, every = false) => {
     const wait = Math.max(0, Math.trunc(Number(delay)) || 0);
-    timers.push({ id: ++lastTimer, at: now + wait, every: every ? Math.max(1, wait) : null, run, counts: running?.counts ?? new Map() });
+    timers.push({ id: ++lastTimer, at: now + wait, every: every ? Math.max(1, wait) : null, run, counts: running?.counts ?? new Map(), behind: running ? running.behind + 1 : 0 });
     return lastTimer;
   };
   const scheduled = (every: boolean) => (callback: any, delay?: number, ...values: unknown[]) => later(typeof callback === "function" ? () => callback.apply(window, values) : () => evaluate(String(callback)), delay, every);
   const cancel = (id: unknown) => { timers = timers.filter((timer) => timer.id !== Number(id)); };
+  const ticks = ({ counts }: Timer) => [...counts.values()].includes(true);
+  /** Runs a script once, however late. */
+  const putOff = (timer: Timer) => timer.every === null && timer.behind < LOOP && !ticks(timer);
   /** Runs what is due up to `until` in the order of a browser: by time, then by age. */
-  const advance = (until: number) => {
+  const advance = (until: number, due: (timer: Timer) => boolean = () => true) => {
     microtasks();
     for (;;) {
       let next: Timer | null = null;
-      for (const timer of timers) if (timer.at <= until && (!next || timer.at < next.at || (timer.at === next.at && timer.id < next.id))) next = timer;
+      for (const timer of timers) if (timer.at <= until && due(timer) && (!next || timer.at < next.at || (timer.at === next.at && timer.id < next.id))) next = timer;
       if (!next) break;
       now = Math.max(now, next.at);
       if (next.every === null) cancel(next.id); else next.at = now + next.every;
@@ -1254,10 +1261,25 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       }
       running = rewritten = null;
     }
-    for (const { counts } of timers) if ([...counts.values()].includes(true)) {
-      for (const [element, moved] of counts) if (moved || /^[\d\s:.]+$/.test(element.textContent ?? "")) clocks.add(element);
+    for (const timer of timers) if (ticks(timer)) {
+      for (const [element, moved] of timer.counts) if (moved || /^[\d\s:.]+$/.test(element.textContent ?? "")) clocks.add(element);
     }
     now = until;
+  };
+  /** Texts and pictures that can be seen now. */
+  const inSight = () => {
+    const found = new Set<string>();
+    const walk = (node: Node) => {
+      for (const child of node.kids as any[]) {
+        if (child.nodeType === 3) found.add(child.data.trim());
+        else if (child instanceof Element && !UNSEEN.has(child.localName) && !clocks.has(child) && computed(child, "display") !== "none" && Number(computed(child, "opacity")) !== 0) {
+          if (computed(child, "visibility") === "visible") found.add(`${child.localName} ${child.getAttribute("src")}`);
+          walk(child);
+        }
+      }
+    };
+    walk(body);
+    return found;
   };
   const RealDate = Date;
   const CardDate: any = function (this: unknown, ...values: any[]) {
@@ -1701,6 +1723,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       }
       advance(now + SETTLE);
     }
-    return stringify({ ...page(), errors });
+    const settled = page();
+    if (!timers.some(putOff)) return stringify({ ...settled, errors });
+    const before = inSight();
+    advance(now + LATE, putOff);
+    // On the front that may be the solution, which Anki too holds back for a while.
+    const holdsBack = side === "question" && [...inSight()].some((item) => !before.has(item));
+    return stringify({ ...(holdsBack ? settled : page()), late: holdsBack || timers.some((timer) => putOff(timer) && !timer.behind), errors });
   };
 }

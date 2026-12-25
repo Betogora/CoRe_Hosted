@@ -863,9 +863,10 @@ async function renderOriginalLayout(request: LayoutRequest): Promise<NotePresent
 }
 
 /** The frame of an original layout around its expanded template, or around what the template's scripts made of it. */
-async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css: string; media: string[] } & Pick<CardScriptPage, "body" | "root">): Promise<NotePresentationResult> {
+async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css: string; media: string[] } & Pick<CardScriptPage, "body" | "root" | "late">): Promise<NotePresentationResult> {
   const { side, surface, theme, mathCss, note, card, source } = request;
   const diagnostics: TemplateDiagnostic[] = [];
+  if (scripted?.late) diagnostics.push({ code: "script-late", level: "warning", message: "Diese Vorlage blendet später noch etwas ein. CoRe zeigt es hier nicht.", detail: null });
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
   const ordinal = cardNumber(request);
   const added = addedBelow(note, card, ordinal, side);
@@ -968,7 +969,7 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
     const found = file(wanted) ?? (written.has(wanted) ? wanted : null);
     return found ? `[sound:${found}]` : "<audio controls></audio>";
   });
-  return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer), { css, media, body: sanitizeScriptedAttributes(page.body, file), root: sanitizeScriptedAttributes(page.root, file) });
+  return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer), { css, media, late: page.late, body: sanitizeScriptedAttributes(page.body, file), root: sanitizeScriptedAttributes(page.root, file) });
 }
 
 export async function renderCard({ note, card, side, surface, theme, mathCss = "", typedAnswer, noteTypeSource, deckName = "", scripts }: {

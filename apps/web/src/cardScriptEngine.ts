@@ -2,7 +2,7 @@ import * as v from "valibot";
 import type { CardScriptInput, CardScriptPage, CardScriptResult, CardScriptTurn } from "#core/cardScriptProtocol.ts";
 
 /** Steps for one card: far beyond what decks need, and a few seconds at most on a slow phone. */
-const CARD_SCRIPT_STEPS = 400_000_000;
+const CARD_SCRIPT_STEPS = 250_000_000;
 /** Steps to build the page once per session. */
 const PREPARE_STEPS = 2_000_000_000;
 /** Bytes of one side; a frame with more would hold the app up. */
@@ -11,7 +11,7 @@ const PAGE = 65_536;
 
 const attributesSchema = v.record(v.string(), v.string());
 /** A script can reach the code that writes its result, so even its shape is a claim. */
-const pageSchema: v.GenericSchema<unknown, CardScriptPage & Pick<CardScriptResult, "errors">> = v.object({ html: v.string(), styles: v.array(v.string()), body: attributesSchema, root: attributesSchema, errors: v.array(v.string()) });
+const pageSchema: v.GenericSchema<unknown, CardScriptPage & Pick<CardScriptResult, "errors">> = v.object({ html: v.string(), styles: v.array(v.string()), body: attributesSchema, root: attributesSchema, late: v.optional(v.boolean()), errors: v.array(v.string()) });
 
 interface EngineExports {
   memory: WebAssembly.Memory;
