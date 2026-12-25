@@ -117,6 +117,7 @@ test("a single < is text, and an active element vanishes without a trace, unclos
   assert.equal(sanitizeNoteHtml('A<embed src="x.swf">B<object data="x">C</object><form>D</form>'), "ABCD");
   assert.equal(sanitizeCardHtml("A<iframe src=x></iframe>B<script>c()"), "AB");
   assert.doesNotMatch(sanitizeNoteHtml("<scr<script></script>ipt>x()</script>"), /<script/i);
+  assert.equal(sanitizeNoteHtml('<div id= \n<div class="b">Antwort</div>'), '<div class="b">Antwort</div>');
 });
 
 test("drawings in fields keep shapes, paint and size, but nothing that runs, loads or embeds HTML", () => {

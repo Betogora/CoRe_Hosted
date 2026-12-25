@@ -93,7 +93,8 @@ function adjustedColors(html: string, colors: NotePresentationTheme["colors"]): 
     if (!hex) return `${separator}color:${value}`;
     return hexToHsv(hex).saturation < .15 && colorContrast(hex, backdrop) < 4.5 ? separator : `${separator}color:${ensureTextContrast(hex, backdrop)}`;
   };
-  return html.replace(/style="([^"]*)"/gi, (_match, style: string) => {
+  // Only inside tags: a card on HTML shows such attributes as text.
+  return html.replace(/<[a-z][^<>]*\s(?:style|color)="[^<>]*>/gi, (tag) => tag.replace(/\sstyle="([^"]*)"/gi, (_match, style: string) => {
     let backdrop = colors.surface;
     const withMarker = style.replace(/(^|;)\s*background(?:-color)?\s*:\s*([^;]+)/gi, (part, separator: string, value: string) => {
       const hex = resolveCssColor(value, colors.surface);
@@ -102,8 +103,8 @@ function adjustedColors(html: string, colors: NotePresentationTheme["colors"]): 
       backdrop = ensureTextContrast(hex, colors.text);
       return `${separator}background-color:${backdrop}`;
     });
-    return `style="${withMarker.replace(/(^|;)\s*color\s*:\s*([^;]+)/gi, (_part, separator: string, color: string) => textColor(separator, color, backdrop))}"`;
-  }).replace(/\scolor="([^"]*)"/gi, (_match, color: string) => ` color="${adjust(color, colors.surface)}"`);
+    return ` style="${withMarker.replace(/(^|;)\s*color\s*:\s*([^;]+)/gi, (_part, separator: string, color: string) => textColor(separator, color, backdrop))}"`;
+  }).replace(/\scolor="([^"]*)"/gi, (_match, color: string) => ` color="${adjust(color, colors.surface)}"`));
 }
 
 function percent(value: number): string {
@@ -668,7 +669,9 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source")];
   // An answer that would hold nothing beyond the question was up to a script; its fields follow instead.
   const solved = extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
-  return { ...shared, answer, extras: solved ? extras : fields(unasked(prepared.inScripts)) };
+  // So does a field that another card of the note asks or answers, such as the solution a script marks among buttons.
+  const scriptFields = fields(unasked(prepared.inScripts)).filter((field) => !solved || field.role === "prompt" || field.role === "answer");
+  return { ...shared, answer, extras: [...extras, ...scriptFields] };
 }
 
 /** Null when the question side would show nothing, e.g. because a script was meant to fill it. */

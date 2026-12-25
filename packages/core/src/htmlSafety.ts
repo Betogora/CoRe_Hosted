@@ -275,7 +275,8 @@ function markupOnly(html: string) {
   const drawn = /<svg\b/i.test(text)
     ? text.replace(/<(?:defs|clipPath|mask|marker|pattern|symbol|style|title)\b[^>]*\/>/gi, "").replace(/<(defs|clipPath|mask|marker|pattern|symbol)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
     : text;
-  return drawn.replace(/<(script|style|iframe|template|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "").replace(/<(?![a-z/!?])/gi, "&lt;");
+  // A tag cut short, as in `<div id= <div id="b">`, is part of the next one in a browser.
+  return drawn.replace(/<(?:div|span|p|table|tr|td|a|img|font)\b[^<>"']*=\s*(?=<[a-z][^<>]*>)/gi, "").replace(/<(script|style|iframe|template|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "").replace(/<(?![a-z/!?])/gi, "&lt;");
 }
 
 /** Most fields: text and allowed tags with at most a class, which the filter would return unchanged at many times the cost. */

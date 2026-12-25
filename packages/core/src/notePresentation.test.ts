@@ -636,6 +636,11 @@ test("Baut ein Script die Vorderseite, fragen die Fragefelder unter ihrem Text u
   assert.match(bodyOf(answer), /<details open>/);
 });
 
+test("Farben in gezeigtem Quelltext bleiben Text", async () => {
+  const code = '&lt;Pinsel color="white"/&gt; &lt;b style="color:white"&gt;';
+  assert.ok((await render(content(basic().interaction, [field("front", "prompt", code), field("back", "answer", "A")]), "question")).srcdoc.includes(code));
+});
+
 test("Schreibt erst ein Script die Antwort, folgen seine Felder; zeigt die Rückseite selbst eine, bleiben sie weg", async () => {
   const options = {
     fields: [["Satz", "prompt"], ["Bild", "answer"], ["Übersetzung", "extra"]] satisfies Array<[string, NoteField["role"]]>,
@@ -644,6 +649,8 @@ test("Schreibt erst ein Script die Antwort, folgen seine Felder; zeigt die Rück
   const answer = async (back: string) => (await renderLayout(layoutSource(["Satz", "Bild", "Übersetzung"], "{{Satz}}", `${back}<script>zeige("{{Übersetzung}}")</script>`, {}), ["Он говорит", "Mann", "Er spricht"], "answer", options)).accessibleText;
   assert.match(await answer("{{Satz}}"), /Übersetzung Er spricht$/);
   assert.doesNotMatch(await answer("{{Satz}}{{Bild}}"), /Er spricht/);
+  options.fields[2][1] = "answer";
+  assert.match(await answer("{{Satz}}{{Bild}}"), /Übersetzung Er spricht$/, "eine andere Karte der Notiz fragt danach");
 });
 
 test("Zeigt die Vorderseite ohne Script nur eingeklappte Hinweise, steht das Fragefeld darüber, wie das CSS es zeigt", async () => {
