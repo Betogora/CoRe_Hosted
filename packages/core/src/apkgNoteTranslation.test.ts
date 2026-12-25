@@ -143,7 +143,6 @@ test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async
   assert.deepEqual(await chosen("P(A|B)||P(B)", "A"), ["P(A|B)+", "P(B)"], "ein doppelter Strich lässt den einfachen in der Option");
   assert.deepEqual(await chosen("\\\\(x\\\\)||\\\\(y\\\\)", "2", "const optionen = '{{Options}}'.split('||').map((text, i) => ({ key: Number.parseInt(i) + 1, text }))"), ["\\(x\\)", "\\(y\\)+"], "im Script-Text verdoppelte Rückstriche");
   assert.deepEqual(await chosen("\\\\(x\\\\)||y", "A", "baue()\"></script><i data-x=\"{{Options}}\"></i><script>"), ["\\\\(x\\\\)+", "y"], "in einem Attribut steht das Feld unverändert");
-  assert.deepEqual((await translate("Rom|Paris", "A")).fields.map((field) => field.name), ["Kind", "Question"], "die Felder stehen wie auf der Vorderseite");
 });
 
 test("Quizvorlagen ohne Lösungsfeld: richtig ist die markierte oder die erste Option der Quelle", async () => {
@@ -280,15 +279,18 @@ test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schri
   ]);
 });
 
-test("Masken, die den Bildrand um Bruchteile überragen, enden am Rand, statt die Notiz zur Feldliste zu machen", () => {
-  const masks = parseImageOcclusionField(
-    "{{c1::image-occlusion:rect:left=-.0003:top=.25:width=.3:height=1.002}}{{c2::image-occlusion:polygon:points=-.001,.1 .2,.1 .15,1.004}}{{c3::image-occlusion:ellipse:left=-.1:top=.2:rx=.15:ry=.1}}",
-  );
-  assert.deepEqual(masks.map((mask) => mask.shape), [
-    { kind: "rect", left: 0, top: 0.25, width: 0.3, height: 1, angle: 0 },
-    { kind: "polygon", points: [[0, 0.1], [0.2, 0.1], [0.15, 1]] },
-    { kind: "ellipse", left: -0.1, top: 0.2, width: 0.3, height: 0.2, angle: 0 },
-  ], "eine deutlich überstehende Form würde verkleinert die Lösung freigeben");
+test("Masken über den Bildrand hinaus enden am Rand und geben dabei nichts frei, was Anki verdeckt", () => {
+  const masks = parseImageOcclusionField([
+    "{{c1::image-occlusion:rect:left=-.0003:top=.25:width=.3:height=1.002}}", "{{c2::image-occlusion:polygon:points=-.001,.1 .2,.1 .15,1.004}}",
+    "{{c3::image-occlusion:rect:left=-.1:top=.2:width=.3:height=.2}}", "{{c4::image-occlusion:ellipse:left=-.25:top=.5:rx=.25:ry=.125}}",
+    "{{c5::image-occlusion:polygon:points=.5,.5 1.5,.5 .5,1.5}}", "{{c6::image-occlusion:polygon:points=1,2 3,4 5,6}}", "{{c7::image-occlusion:rect:left=.5:top=.5:width=0:height=.1}}",
+  ].join(""));
+  const rounded = masks.map(({ shape }) => JSON.parse(JSON.stringify(shape, (_key, value) => typeof value === "number" ? Number(value.toFixed(6)) : value)));
+  const rect = (left: number, top: number, width: number, height: number) => ({ kind: "rect", left, top, width, height, angle: 0 });
+  assert.deepEqual(rounded, [
+    rect(0, .25, .3, 1), { kind: "polygon", points: [[0, .1], [.2, .1], [.15, 1]] },
+    rect(0, .2, .2, .2), rect(0, .5, .25, .25), rect(.5, .5, .5, .5), rect(.999, .999, .001, .001), rect(.5, .5, .001, .1),
+  ]);
 });
 
 test("Bildverdeckung wie in Anki: c0-Beschriftungen bleiben ohne eigene Karte stehen, c1,2 gehört zu beiden Karten", () => {
@@ -680,4 +682,36 @@ test("Lernstand: jede Anki-Bewertung behält eine eigene Kennung, auch wenn 32 B
   assert.equal(new Set(graph.reviewEvents.map((event) => event.id)).size, 2);
   // From `extensions.uuid_generate_v5` as in migration 20261224120000.
   assert.equal(graph.reviewEvents[0].id, "0418fd02-ea14-5f5b-83bb-aefb3b5cad1f");
+});
+
+test("Ist das erste Feld leer, aus dem ein Script wählt, fragt das nächste gefüllte", async () => {
+  const picked = model("11", ["Lösung", "Bild 1", "Bild 2"], [["<i hidden>{{Bild 1}}</i><i hidden>{{Bild 2}}</i><script>pick()</script>", "{{FrontSide}}<hr id=answer>{{Lösung}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: picked }, notes: [note("100", "11", ["A", "eins", "zwei"]), note("101", "11", ["B", "", "zwei"])], cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.notes.map(({ content }) => content.interaction.kind === "reveal" && content.interaction.prompts[0].questionFieldIds), [["f1"], ["f2"]]);
+  assert.deepEqual(graph.notes[1].content.fields.map((item) => item.role), ["answer", "prompt", "prompt"]);
+
+  const built = model("12", ["Frage", "Antwort", "Bild"], [["<script>build('{{Frage}}','{{Antwort}}','{{Bild}}')</script>", "<script>build('{{Frage}}','{{Antwort}}','{{Bild}}')</script>"]]);
+  const other = await translateAnkiPackage(ankiPackage({ models: { 12: built }, notes: [note("100", "12", ["", "Kahnbeinfraktur", "x"])], cards: [card("200", "100")] }), { importedAt: IMPORTED_AT });
+  assert.notEqual(other.notes[0].translator?.id, "generic", "kein anderes Feld springt ein, es könnte die Lösung sein");
+});
+
+test("Ohne Lösung im Feld fragt eine Karte wie in Anki nicht nach einer Eingabe", async () => {
+  const typed = model("11", ["Frage", "Lösung"], [["{{Frage}}{{type:Lösung}}", "{{FrontSide}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: typed }, notes: [note("100", "11", ["A", "B"]), note("101", "11", ["C", ""])], cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.notes.map(({ content }) => content.interaction.kind === "reveal" && content.interaction.prompts[0].typeInFieldId), ["f1", null]);
+});
+
+test("Eine leere Option zwischen anderen verschiebt die Lösung einer Auswahlfrage nicht", async () => {
+  const quiz = model("11", ["Question", "QType", "Q_1", "Q_2", "Q_3", "Answers"], [['{{Question}}<table id="qtable"></table>', "{{Answers}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: quiz }, notes: [note("100", "11", ["A", "2", "x", "", "z", "0 0 1"]), note("101", "11", ["B", "2", "x", "", "z", "0 1"])], cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+
+  for (const { content } of graph.notes) assert.deepEqual(content.interaction.kind === "choice" && content.interaction.options.map(({ html, correct }) => [html, correct]), [["x", false], ["z", true]]);
 });

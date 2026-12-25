@@ -172,12 +172,34 @@ const UNSHOWN_ELEMENT = /^(?:template|noscript|datalist)$/;
 const INLINE_ELEMENT = /^(?:a|b|big|cite|code|em|font|i|kbd|label|q|s|small|span|strong|u)$/;
 const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 
+/** Stands for a control or field left out until `withoutRemains` has looked at what stands beside it. */
+export const LEFT_OUT_MARK = "\uE004";
+const NOTHING_SHOWN = String.raw`\s|&nbsp;|&#8203;|&zwnj;|[\u200b\u200c]|<\/?(?:a|b|div|em|font|i|small|span|strong|u)\b(?:[^<>{}]|\{\{[^{}]*\}\})*>|\{\{[#^/][^{}]*\}\}`;
+const REMAINS = new RegExp(`(?:${NOTHING_SHOWN}|[|•·]|${LEFT_OUT_MARK})+`, "g");
+const ABOVE_LINE = new RegExp(`^((?:${NOTHING_SHOWN}|<\\/?(?:p|br)\\b[^<>{}]*>|${LEFT_OUT_MARK})*)<hr\\b[^>]*>`, "i");
+
+/** Of the separators around what a template leaves out keeps one between two shown parts, and drops the line below when nothing else stands above it. */
+export function withoutRemains(html: string): string {
+  if (!html.includes(LEFT_OUT_MARK)) return html;
+  return html.replace(REMAINS, (run, offset: number) => {
+    if (!run.includes(LEFT_OUT_MARK)) return run;
+    const [before, after] = [html[offset - 1] ?? ">", html[offset + run.length] ?? "<"];
+    let keeps = before !== ">" && after !== "<" && (run.split(/[|•·]/).length > 2 || !/<\/?div\b/i.test(run));
+    return run.replace(/[|•·]/g, (separator) => {
+      const kept = keeps ? separator : "";
+      keeps = false;
+      return kept;
+    });
+  }).replace(ABOVE_LINE, (line, above: string) => above.includes(LEFT_OUT_MARK) ? (above.match(/<[^>]*>|\{\{[^{}]*\}\}/g) ?? []).join("") : line)
+    .replaceAll(LEFT_OUT_MARK, "");
+}
+
 const templateRules = (source: string, css: string) =>
   styleRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
 
 /** `output` leaves out what the rules hide inside `around`; `open` are the elements that `source` does not close. A `field` keeps its markup and links, on the back also what the rules hide. */
 function visibleParts(source: string, rules: StyleRule[], around: TemplateElement[], field: "front" | "back" | null = null) {
-  const open: Array<TemplateElement & { hides: boolean | undefined; row: boolean; after: string; apart: string }> = [];
+  const open: Array<TemplateElement & { hides: boolean | undefined; row: boolean; inline: "" | "inline" | "box"; after: string; apart: string }> = [];
   let output = "";
   let cursor = 0;
   let depth = 0;
@@ -199,7 +221,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
       const inside = depth > 0;
       const closed = start < 0 ? [] : open.splice(start);
       for (const element of closed) if (element.hides) depth -= 1;
-      if (!inside) output += (closed[0]?.after ?? "") + markup + (closed[0]?.apart ?? "");
+      if (!inside) output += (closed[0]?.after ?? "") + (closed[0]?.inline ? `</span>${closed[0].inline === "box" && /^[\p{L}\p{N}{]/u.test(source.slice(cursor, cursor + 2)) ? " " : ""}` : markup) + (closed[0]?.apart ?? "");
       continue;
     }
     const element = templateElement(tag, [...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""]));
@@ -222,16 +244,18 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
     const display = styles.display?.value ?? "";
     const inRow = open.at(-1)?.row ?? false;
     const ownLine = !inRow && /^(?:block|flex|grid|table|list-item)$/.test(display);
+    // The other way round, a block that the CSS puts into the sentence would break its line.
+    const inSentence = !field && tag === "div" && !inRow && /^inline/.test(display);
     const apart = INLINE_ELEMENT.test(tag) && (inRow || ownLine) ? " " : "";
     if (!depth && !hides) {
       const rtl = field || element.attributes.has("dir") ? undefined : styles.direction?.active;
       const added = (rtl === undefined ? "" : ` dir="${rtl ? "rtl" : "ltr"}"`) + (apart && ownLine ? ' class="core-line"' : "");
       // Of two class attributes the first counts; a field keeps its own.
-      output += apart + (added ? markup.replace(/^<[\w:-]+/, (start) => start + added) : markup);
+      output += (inSentence && output.endsWith(">") ? " " : apart) + (added || inSentence ? markup.replace(/^<[\w:-]+/, (start) => (inSentence ? "<span" : start) + added) : markup);
       if (shows && !VOID_ELEMENT.test(tag)) output += styles.before?.value ?? "";
-    }
+    } else if (!depth && !field) output += LEFT_OUT_MARK;
     if (!VOID_ELEMENT.test(tag)) {
-      open.push({ ...element, hides, row: /^(?:inline-)?(?:flex|grid)$/.test(display), after: (shows && !hides && styles.after?.value) || "", apart });
+      open.push({ ...element, hides, row: /^(?:inline-)?(?:flex|grid)$/.test(display), inline: inSentence ? display === "inline" ? "inline" : "box" : "", after: (shows && !hides && styles.after?.value) || "", apart });
       if (hides) depth += 1;
     }
   }
@@ -249,8 +273,9 @@ export const scriptFieldUses = (source: string): string[] => (source.match(/<scr
  * reveals or drives, and no names that only its CSS and scripts use. Section markers stay, so a section that begins inside a dropped element still ends.
  */
 export function visibleTemplate(source: string, css: string, ordinal: number): string {
-  // A link around a dropped button is empty.
-  const output = visibleParts(source, templateRules(source, css), cardPath(ordinal)).output.replace(/<a\b[^>]*>\s*<\/a>/gi, "");
+  const output = withoutRemains(visibleParts(source, templateRules(source, css), cardPath(ordinal)).output)
+    // A link around a dropped button is empty.
+    .replace(/<a\b[^>]*>\s*<\/a>/gi, "");
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
 }
 

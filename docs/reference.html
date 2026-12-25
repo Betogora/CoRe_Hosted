@@ -10340,7 +10340,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
 <ul>
-<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest.</li>
+<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest. Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt: Jede gespeicherte steht für höchstens eine davon, erkannt an der Anki-Karten-ID oder an gleichem Inhalt; sonst entsteht eine neue.</li>
 <li>Paketbewertungen gehen nur an neue Karten, mit <code>resume</code> an alle; Ereignis-IDs sind stabil. Tags werden dreiseitig gegen <code>importedTags</code> zusammengeführt; eine Notiz mit <code>mod</code> älter als <code>importedAnkiModifiedAt</code> schreibt nichts.</li>
 <li>Vorhandene Stapel behalten Name, Oberstapel und Einstellungen; ohne Anki-ID erkennt sie der Reimport an Oberstapel und Name. Neue entstehen unter dem Pfad ihres persistierten Oberstapels.</li>
 </ul>
@@ -11420,6 +11420,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td>Node.js, versionierte Fixtures</td>
 </tr>
 <tr>
+<td><code>apps/web/src/apkgFidelity.test.ts</code></td>
+<td><code>contract</code></td>
+<td>Selbst geschriebene Vorlagen, gebaut wie die Stapel aus dem Medizinstudium und von KI-Agenten: Jede Notiz und Karte besteht die Prüfungen aus <code>tests/support/apkgCheck.ts</code> (Inhalte, Medien, Lernstand, leere Vorderseite, roher Vorlagentext, Lösung vorn, zweiter Import), und beide Seiten zeigen, was der Autor wollte.</td>
+<td>Node.js</td>
+</tr>
+<tr>
 <td><code>packages/core/src/apkgNoteTranslation.test.ts</code></td>
 <td><code>contract</code></td>
 <td>Mediendubletten und -normalisierung, Feldlisten-Rückfall, geänderte Standardvorlagen, AnKing-Feldrollen, Image-Occlusion-Eigenschaften, Lernstand, abgeleitete und überzählige Karten, Medienzuordnung, Dateigrenzen.</td>
@@ -11541,7 +11547,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td><code>npm run report:apkg-corpus</code></td>
 <td>Werkzeug</td>
-<td>Übersetzt echte Stapel aus dem gitignorierten <code>fixtures/apkg/corpus/</code> und berichtet je Notiztyp; ohne Dateien Exit-Code 2. Gefundene Muster gehen als Nachbau in die Matrix.</td>
+<td>Übersetzt echte Stapel aus dem gitignorierten <code>fixtures/apkg/corpus/</code> oder ein einzelnes Paket (<code>-- &lt;Datei&gt;</code>), berichtet je Notiztyp und prüft jede Notiz und Karte mit <code>tests/support/apkgCheck.ts</code>; Exit-Code 1 bei Befunden, 2 ohne Dateien. Ob eine Karte aussieht wie in Anki, sagt es nicht. Gefundene Muster gehen als Nachbau in die Matrix.</td>
 <td>Node.js, lokaler Korpus</td>
 </tr>
 </tbody></table>

@@ -2,7 +2,7 @@ import React from "react";
 import { Volume2 } from "lucide-react";
 import type { Card, Note } from "#core/coreTypes.ts";
 import { resolvePresentationMedia } from "#core/presentationFrame.ts";
-import { NOTE_THEME_COLORS, noteHasMath, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationResult, type NotePresentationTheme } from "#core/notePresentation.ts";
+import { NOTE_THEME_COLORS, noteHasMath, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, showsTemplate, type NotePresentationResult, type NotePresentationTheme } from "#core/notePresentation.ts";
 import { ActionButton } from "./actionUi.tsx";
 import { ChoiceOptionList } from "./ChoiceOptionList.tsx";
 import { StatusMessage } from "./feedbackUi.tsx";
@@ -42,9 +42,8 @@ interface CardBundle {
 }
 type BundleEntry = { promise: Promise<CardBundle>; value?: CardBundle };
 
-// Only the generic translator's contents can show their template's own layout; others never read a template.
 const noteTypeSourceFor = (note: Note, layout: NoteLayoutSource) =>
-  note.translator?.id === "generic" && note.noteTypeSourceId ? layout.loadNoteTypeSource(note.noteTypeSourceId).catch(() => null) : null;
+  showsTemplate(note) && note.noteTypeSourceId ? layout.loadNoteTypeSource(note.noteTypeSourceId).catch(() => null) : null;
 // Rendered sides per content object: a prefetched card shows at once, and a variant (its own object) never mixes up.
 const bundleCache = new WeakMap<Note, Map<string, BundleEntry>>();
 

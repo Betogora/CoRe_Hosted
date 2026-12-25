@@ -159,11 +159,11 @@ interface AnkiModel {
 
 const BASIC = { id: "anki-basic", version: 1 };
 const CLOZE = { id: "anki-cloze", version: 1 };
-const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 4 };
+const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 5 };
 const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 3 };
-const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 1 };
+const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 2 };
 const ANKING = { id: "anking", version: 4 };
-const GENERIC = { id: "generic", version: 7 };
+const GENERIC = { id: "generic", version: 8 };
 const FIELD_LIST = { id: "field-list", version: 4 };
 const DAY_MS = 86_400_000;
 
@@ -242,6 +242,7 @@ function jsonSafe(value: unknown): unknown {
 function fieldId(ordinal: number) {
   return `f${ordinal}`;
 }
+const fieldOrdinal = (id: string) => Number(id.slice(1));
 
 function contentFields(model: AnkiModel, roles: Record<string, FieldRole>, values: string[], transform: (ordinal: number, html: string) => string = (_ordinal, html) => html): NoteField[] {
   return model.fields.flatMap((name, ordinal) => {
@@ -371,13 +372,15 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   const cloze = model.kind === 1;
   const roles: Record<string, FieldRole> = {};
   const assign = (ordinal: number, role: NoteFieldRole) => { roles[model.fields[ordinal]] ??= role; };
-  const prompts: RevealPrompt[] = [];
+  const templatePrompts: RevealPrompt[] = [];
   const speech = new Map<number, string>();
   const rubyModes = new Map<number, "furigana" | "kana" | "kanji">();
   const concealed = new Set<string>();
   const folds = new Set<number>();
   /** Per front with folded fields: those and the open ones above them. */
   const folded: { open: number[]; below: number[] }[] = [];
+  /** By the field that asks: the fields a script picks from, in order. */
+  const substitutes = new Map<number, number[]>();
   // What only a script writes onto the card follows the answer, as other concealed fields do. The known types name no
   // content there, only switches such as AnKing's `One by one`.
   const scriptedFields = translator === GENERIC ? scriptedFieldNames(model) : new Set<string>();
@@ -426,7 +429,8 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     const clozeText = hidden.filter((ref) => ref.filters.includes("cloze"));
     const solution = hidden.length ? ordinals(visibleTemplate(template.back, model.css, template.ordinal)) : new Set<number>();
     const unsolved = hidden.filter((ref) => !solution.has(ref.ordinal));
-    const scripted = clozeText.length ? clozeText : (unsolved.length ? unsolved : hidden).sort((left, right) => left.ordinal - right.ordinal).slice(0, 1);
+    const revealed = (unsolved.length ? unsolved : hidden).sort((left, right) => left.ordinal - right.ordinal);
+    const scripted = clozeText.length ? clozeText : revealed.slice(0, 1);
     // As in Anki, any filled field on the front makes a card: a front of only `tts:`, `hint:` or extra fields asks with them.
     const asking = [displayed, scripted, front.refs.filter((ref) => !ref.href && !isTypeIn(ref))].find((refs) => refs.length) ?? [];
     // Speech that stands in for an empty question field, as in `{{Audio}}{{^Audio}}{{tts de_DE:Word}}{{/Audio}}`, asks as well.
@@ -440,6 +444,10 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     for (const ref of answerRefs) assign(ref.ordinal, cloze || ref.behindButton || ref.hidden ? "extra" : "answer");
     const answer = [...new Set(answerRefs.map((ref) => ref.ordinal))].filter((ordinal) => !question.includes(ordinal));
     if (cloze || question.length === 0) continue;
+    // Only fields of one series, such as `Bild 1` and `Bild 2`: another one may hold the solution.
+    const series = (ref: TemplateRef) => model.fields[ref.ordinal].replace(/\d+/g, "");
+    const alike = displayed.length ? [] : revealed.filter((ref) => series(ref) === series(revealed[0]));
+    if (alike.length > 1) substitutes.set(alike[0].ordinal, alike.map((ref) => ref.ordinal));
     // A front that is entirely wrapped in `{{#Field}}` only exists when that field is filled, one wrapped in
     // `{{^Field}}` only when it is empty; a prompt holds one of the two, and the filled condition wins.
     const enclosing = (of: (ref: TemplateRef) => number[]) => displayed.length
@@ -451,7 +459,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     // otherwise a question line directly above the first field, such as "Blickdiagnose?".
     const line = displayed.find((ref) => ref.line.before)?.line;
     const heading = /[?:]$/.test(displayed[0]?.line.previous ?? "") ? displayed[0].line.previous : "";
-    prompts.push({
+    templatePrompts.push({
       key: promptKey(template.ordinal),
       name: template.name,
       instruction: line ? `${line.before} …${line.after}`.replace(/\s+/g, " ").trim() : heading,
@@ -477,6 +485,14 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
       const filled = (ordinals: number[]) => ordinals.some((ordinal) => hasContent(values[ordinal] ?? ""));
       if (!cloze && folded.some(({ open, below }) => open.length && !filled(open) && filled(below))) return null;
       const fields = contentFields(model, roles, values, transform);
+      // Of several fields a script picks from, the first filled one asks.
+      const asking = (ordinal: number) => filled([ordinal]) ? ordinal : substitutes.get(ordinal)?.find((other) => filled([other])) ?? ordinal;
+      const prompts = templatePrompts.map((prompt) => ({
+        ...prompt,
+        questionFieldIds: prompt.questionFieldIds.map((id) => fieldId(asking(fieldOrdinal(id)))),
+        typeInFieldId: prompt.typeInFieldId && filled([fieldOrdinal(prompt.typeInFieldId)]) ? prompt.typeInFieldId : null,
+      }));
+      for (const ordinal of substitutes.keys()) if (!filled([ordinal])) for (const field of fields) if (field.id === fieldId(asking(ordinal))) field.role = "prompt";
       return {
         schemaVersion: 1,
         fields: cloze ? withoutSwitches(fields, scriptedFields) : fields,
@@ -548,9 +564,9 @@ function mixed<Option extends { html: string }>(options: Option[]): Option[] {
  */
 function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   const question = fieldByName(model, /^(?:question|frage|front|stem)(?:[ _]?text)?$/i);
-  const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung)$/i);
+  const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung(?:sbuchstabe)?|richtig(?:e[ _](?:antwort(?:en)?|option(?:en)?|lösung(?:en)?))?)$/i);
   const numberedOptions = model.fields.flatMap((name, ordinal) => {
-    const label = /^(?:option|choice|antwort|answer)[ _]?([a-rt-z]|\d+)(?:[ _]?\([a-z]\))?$/i.exec(name.trim())?.[1].toLowerCase();
+    const label = /^(?:(?:option|choice|antwort|answer)[ _]?([a-rt-z]|\d+)(?:[ _]?\([a-z]\))?|([a-h])\)?)$/i.exec(name.trim())?.slice(1).find(Boolean)?.toLowerCase();
     return label ? [{ ordinal, label }] : [];
   });
   // A series without its first option, as in `Answer, Answer 2, Answer 3`, holds spellings of one answer.
@@ -566,7 +582,6 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   const numbered = list < 0 || /(?:parseInt|Number)\([^;\n]*\)\s*-\s*1\b|\b(?:parseInt|Number)\((?:i|idx|index)\)\s*\+\s*1\b/.test(front);
   // A field written into a script string has its backslashes doubled there.
   const inString = list >= 0 && [`"{{${model.fields[list]}}}"`, `'{{${model.fields[list]}}}'`].some((quoted) => scripts.includes(quoted));
-  const place = (name: string) => front.includes(`{{${name}}}`) ? front.indexOf(`{{${name}}}`) : front.length;
   const otherwise = genericPlan(model, GENERIC, (ordinal) => model.kind === 1 ? `cloze:${ordinal + 1}` : `anki-${ordinal}`);
   // Besides the solution, what the back shows openly explains it, also when the front holds it folded for its script.
   const shownAfter = new Set(analyzeTemplate(model.templates[0].back, model).refs.map((ref) => ref.ordinal));
@@ -607,7 +622,7 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
       if (filled.length < 2 || !chosen.size || filled.filter((option) => option.correct).length !== chosen.size) return null;
       return {
         schemaVersion: 1,
-        fields: withoutSwitches(contentFields(model, roles, values), scripted).sort((left, right) => place(left.name) - place(right.name)),
+        fields: withoutSwitches(contentFields(model, roles, values), scripted),
         interaction: {
           kind: "choice",
           mode: chosen.size === 1 ? "single" : "multiple",
@@ -640,18 +655,19 @@ function multipleChoicePlan(model: AnkiModel): NotetypePlan | null {
     fieldRoles: roles,
     promptKey: () => "choice",
     content: (values) => {
-      // QType: 0 = Kprim, 1 = Multiple Choice, 2 = Single Choice; Answers masks the filled options.
+      // QType: 0 = Kprim, 1 = Multiple Choice, 2 = Single Choice; Answers masks the filled options, or all up to an empty one between them.
       const mode = ({ 0: "kprim", 1: "multiple", 2: "single" } as const)[plainText(values[type] ?? "") as "0" | "1" | "2"];
       const filled = options.filter((ordinal) => hasContent(values[ordinal] ?? ""));
       const mask = plainText(values[answers] ?? "").split(/\s+/).filter(Boolean);
-      if (mode === undefined || mask.length !== filled.length || mask.some((flag) => flag !== "0" && flag !== "1")) return null;
+      const byPlace = mask.length > filled.length && options.indexOf(filled.at(-1) ?? -1) < mask.length;
+      if (mode === undefined || (mask.length !== filled.length && !byPlace) || mask.some((flag) => flag !== "0" && flag !== "1")) return null;
       return {
         schemaVersion: 1,
         fields: contentFields(model, roles, values),
         interaction: {
           kind: "choice",
           mode,
-          options: filled.map((ordinal, index): ChoiceOption => ({ id: `o${index + 1}`, html: values[ordinal], correct: mask[index] === "1" })),
+          options: filled.map((ordinal, index): ChoiceOption => ({ id: `o${index + 1}`, html: values[ordinal], correct: mask[byPlace ? options.indexOf(ordinal) : index] === "1" })),
         },
         speech: [],
       };
@@ -759,8 +775,31 @@ function unescapeOcclusion(value: string) {
   return value.replace(/\\(.)/g, "$1");
 }
 
-/** Anki's editor lets a mask drawn to the edge end a fraction beyond it, which our 0–1 positions exclude. */
-const withinImage = (value: number) => Math.abs(value - Math.min(1, Math.max(0, value))) < .01 ? Math.min(1, Math.max(0, value)) : value;
+const clamped = (value: number) => Math.min(1, Math.max(0, value));
+
+/**
+ * Our positions lie within the image, while Anki's editor lets a mask end beyond it. One by a fraction ends at the
+ * edge; one further out becomes the rectangle around its visible part, which reveals nothing that Anki covers.
+ */
+function withinImage(shape: Extract<OcclusionShape, { kind: "rect" | "ellipse" | "polygon" }>): OcclusionShape {
+  const polygon = shape.kind === "polygon";
+  const values = polygon ? shape.points.flat() : [shape.left, shape.top, shape.width, shape.height];
+  if (values.every((value) => Math.abs(value - clamped(value)) < .01) && (polygon || (shape.width > 0 && shape.height > 0))) {
+    return polygon ? { kind: "polygon", points: shape.points.map(([x, y]) => [clamped(x), clamped(y)]) }
+      : { ...shape, left: clamped(shape.left), top: clamped(shape.top), width: clamped(shape.width), height: clamped(shape.height) };
+  }
+  const edges = (axis: 0 | 1) => {
+    const [start, size, across] = polygon ? [0, 0, 0] : axis ? [shape.top, shape.height, shape.width] : [shape.left, shape.width, shape.height];
+    // The sides of a turned mask are fractions of different lengths, here for an image up to three times as long as wide.
+    const turned = polygon || !shape.angle ? 0 : Math.hypot(size, 3 * across);
+    const ends = polygon ? shape.points.map((point) => point[axis]) : [start - turned, start + size + turned];
+    // A mask outside the image keeps its card.
+    const near = Math.min(.999, clamped(Math.min(...ends)));
+    return { start: near, size: Math.max(.001, clamped(Math.max(...ends)) - near) };
+  };
+  const [x, y] = [edges(0), edges(1)];
+  return { kind: "rect", left: x.start, top: y.start, width: x.size, height: y.size, angle: 0 };
+}
 
 /** Native Image Occlusion stores relative shapes as clozes: `{{c1::image-occlusion:rect:left=.1:…:oi=1}}`. */
 export function parseImageOcclusionField(html: string): OcclusionMask[] {
@@ -780,15 +819,15 @@ export function parseImageOcclusionField(html: string): OcclusionMask[] {
     if (kind === "rect" || kind === "ellipse") {
       const width = props.has("rx") ? number("rx") * 2 : number("width");
       const height = props.has("ry") ? number("ry") * 2 : number("height");
-      shape = { kind, left: withinImage(number("left")), top: withinImage(number("top")), width: withinImage(width), height: withinImage(height), angle };
+      shape = withinImage({ kind, left: number("left"), top: number("top"), width, height, angle });
     } else if (kind === "polygon") {
       // Anki ignores the angle of polygons and moves their points so that their top-left corner lies at left/top.
       const points = (props.get("points") ?? "").trim().split(/\s+/).map((point) => point.split(",").map(Number) as [number, number]);
       const dx = props.has("left") ? number("left") - Math.min(...points.map(([x]) => x)) : 0;
       const dy = props.has("top") ? number("top") - Math.min(...points.map(([, y]) => y)) : 0;
-      shape = { kind, points: points.map(([x, y]) => [withinImage(Number((x + dx).toFixed(6))), withinImage(Number((y + dy).toFixed(6)))]) };
+      shape = withinImage({ kind, points: points.map(([x, y]) => [Number((x + dx).toFixed(6)), Number((y + dy).toFixed(6))]) });
     } else if (kind === "text") {
-      shape = { kind, left: withinImage(number("left")), top: withinImage(number("top")), text: props.get("text") ?? "", scale: number("scale", 1), fontSize: number("fs") || null, angle };
+      shape = { kind, left: clamped(number("left")), top: clamped(number("top")), text: props.get("text") ?? "", scale: number("scale", 1), fontSize: number("fs") || null, angle };
     } else continue;
     // Anki draws `c0` shapes (text labels) on every card without asking them; `{{c1,2::…}}` belongs to both cards.
     for (const ordinal of new Set(match[1].split(",").filter(Boolean).map(Number))) {

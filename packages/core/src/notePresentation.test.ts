@@ -489,7 +489,39 @@ test("Das CoRe-Design wiederholt am Anfang der Antwort weder Fragefelder noch de
   assert.equal(await answer("{{Nummer}}", "{{FrontSide}}<hr id=answer>{{Name}} hat die Nummer {{Nummer}}"), "Karpador hat die Nummer ???", "ein späterer Bezug auf die Frage bleibt");
   const source = layoutSource(["Bild", "Quelle", "Diagnose"], "{{Quelle}} | <b>Blickdiagnose?</b>{{Bild}}", "{{Quelle}} | <b>Blickdiagnose?</b>{{Diagnose}}", { css: PLAIN_CSS });
   const sourced = await renderLayout(source, ["Bild 1", "IMPP", "Perthes"], "answer", { fields: [["Bild", "prompt"], ["Quelle", "source"], ["Diagnose", "answer"]], interaction: asks(["f0"], ["f2"]) });
-  assert.equal(sourced.accessibleText, "IMPP Perthes", "eine vorn verborgene Quelle hält die Wiederholung nicht auf");
+  assert.equal(sourced.accessibleText, "Perthes Quelle IMPP", "eine vorn verborgene Quelle hält die Wiederholung nicht auf und folgt nach der Antwort");
+});
+
+test("Eine Kopfzeile aus Knöpfen hinterlässt weder Trennstriche noch Linie, und Blöcke im Satz brechen ihn nicht um", async () => {
+  const header = '<div class="kopf"><div class="knopf">{{#Nummer}}<button onclick="zeige()">Tags</button>{{/Nummer}}</div> &#8203; | <div class="knopf"><strong>{{Quelle}}&#8203;</strong></div> | <button>ID</button> <a href="https://example.com/?id={{Nummer}}"><button>Errata</button></a></div><hr>';
+  const css = `${PLAIN_CSS} .muskel { display: inline-block }`;
+  const fields = { fields: [["Nummer", "note"], ["Quelle", "source"], ["Muskel", "prompt"], ["Ursprung", "answer"]] as Array<[string, NoteField["role"]]>, interaction: asks(["f2"], ["f3"]) };
+  const source = layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], `${header}Wo liegt der Ursprung des <div class="muskel">{{Muskel}}</div>? <div class="muskel">Tipp</div>{{Muskel}}`, `${header}{{Ursprung}}`, { css });
+  const values = ["7", "Atlas", "M. sartorius", "SIAS"];
+  const question = await renderLayout(source, values, "question", fields);
+  assert.equal(question.accessibleText, "Wo liegt der Ursprung des M. sartorius? Tipp M. sartorius");
+  assert.doesNotMatch(bodyOf(question), /<hr/);
+  assert.equal((await renderLayout(source, values, "answer", fields)).accessibleText, "SIAS Quelle Atlas");
+  const withheld = async (front: string) => (await renderLayout(layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], front, "{{Ursprung}}", { css: PLAIN_CSS }), values, "question", fields)).accessibleText;
+  assert.equal(await withheld("{{Quelle}} | <b>{{Muskel}}</b>"), "M. sartorius", "eine vorn verborgene Quelle nimmt ihren Strich mit");
+  assert.equal(await withheld("{{Muskel}} | {{Quelle}} | Ansatz"), "M. sartorius | Ansatz", "zwischen zwei gezeigten Teilen bleibt einer");
+  assert.equal(await withheld("{{Muskel}} {{Quelle}} | Ansatz"), "M. sartorius | Ansatz");
+  assert.equal(await withheld("{{Muskel}} | {{Quelle}} {{Quelle}} | Ansatz"), "M. sartorius | Ansatz");
+  const formula = [values[0], "", "|x| oder |y|", "• a"];
+  for (const front of ["<div>{{Quelle}}</div><div>{{Muskel}}</div>", "<div>{{Muskel}}</div><div>{{Quelle}}</div>"]) {
+    const own = layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], front, "{{Ursprung}}", { css: PLAIN_CSS });
+    assert.equal((await renderLayout(own, formula, "question", fields)).accessibleText, "|x| oder |y|", "Striche im Feld gehören zum Inhalt");
+  }
+  const bar = layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], "<hr><span>{{Muskel}}</span> | <span>{{Nummer}}</span>", "{{Ursprung}}", { css: PLAIN_CSS });
+  const kept = await renderLayout(bar, values, "question", { ...fields, fields: [["Nummer", "prompt"], ...fields.fields.slice(1)] });
+  assert.equal(kept.accessibleText, "M. sartorius | 7", "ohne Knöpfe bleiben Strich und Linie des Autors");
+  assert.match(bodyOf(kept), /^<hr/);
+});
+
+test("Ein Zusatz ohne sichtbaren Inhalt bekommt keine Überschrift", async () => {
+  const source = layoutSource(["Frage", "Bild", "Antwort"], "{{Frage}}", "{{Antwort}}", { css: PLAIN_CSS });
+  const answer = await renderLayout(source, ["Frage", "<br>&nbsp;", "Antwort"], "answer", { fields: [["Frage", "prompt"], ["Bild", "source"], ["Antwort", "answer"]], interaction: asks(["f0"], ["f2"]) });
+  assert.doesNotMatch(answer.srcdoc, /<h3>Bild/);
 });
 
 test("Was vorn nur in einem Tag oder eingeklappt steht, zeigt das CoRe-Design als Antwort trotzdem", async () => {
@@ -764,4 +796,66 @@ test("Steht die Eingabe nur auf der Vorderseite, zeigt das wiederholte {{FrontSi
   assert.equal(question.accessibleText, "2 + 2?");
   assert.equal((await renderLayout(source, ["2 + 2?", "vier"], "answer", options)).accessibleText, "2 + 2? vier");
   assert.match((await renderLayout(source, ["2 + 2?", "vier"], "answer", { ...options, typedAnswer: "drei" })).accessibleText, /^2 \+ 2\? Deine Antwort drei Richtig vier$/);
+});
+
+test("Eine Bildverdeckung zeigt die Texte ihrer Vorlage um das Bild und die Lösungstexte erst hinten", async () => {
+  const names = ["Masken", "Bild", "Titel", "Merksatz"];
+  const picture = '<div hidden>{{cloze:Masken}}</div><div>{{Bild}}</div><button onclick="toggle()">Masken umschalten</button>';
+  const source = layoutSource(names, `<p>Testat 2</p>{{#Titel}}<h3>{{Titel}}</h3>{{/Titel}}${picture}<p>{{Subdeck}}</p>`, `<p>Testat 2</p><h3>{{Titel}}</h3>${picture}{{#Merksatz}}<p>Merke:</p>{{Merksatz}}{{/Merksatz}}`, { css: PLAIN_CSS, kind: 1 });
+  const masks = [{ id: "m1", ordinal: 1, alwaysOccluded: false, shape: { kind: "rect" as const, left: .1, top: .1, width: .2, height: .2, angle: 0 } }];
+  const show = async (side: "question" | "answer", front = source) => {
+    const fields = [{ ...field("f2", "prompt", "Handwurzel"), name: "Titel" }, { ...field("f3", "extra", "Recessus"), name: "Merksatz" }];
+    const graph = createNote({ content: content({ kind: "image-occlusion", image: "hand.png", mode: "hide-one-guess-one", masks }, fields), deckId: "deck", media: { "hand.png": "a".repeat(40) } });
+    const note = { ...graph.note, noteTypeSourceId: "vorlage", translator: { id: "anki-image-occlusion", version: 4 } };
+    return renderCard({ note, card: graph.cards[0], side, surface: "review", theme, noteTypeSource: front, deckName: "Anatomie::Hand" });
+  };
+  const question = await show("question");
+  assert.equal(question.accessibleText, "Testat 2 Handwurzel Hand");
+  assert.match(bodyOf(question), /Handwurzel<\/h3><div><div class="core-occlusion"><img src="hand\.png"[\s\S]*mask-target[\s\S]*<p>Hand<\/p>/);
+  const answer = await show("answer");
+  assert.equal(answer.accessibleText, "Testat 2 Handwurzel Merke: Recessus");
+  assert.equal((answer.srcdoc.match(/class="core-occlusion"/g) ?? []).length, 1);
+  const withoutPicture = await show("question", layoutSource(names, "<p>Testat 2</p>{{Titel}}<script>draw()</script>", "{{Titel}}", { css: PLAIN_CSS, kind: 1 }));
+  assert.match(bodyOf(withoutPicture), /Handwurzel<div class="core-occlusion">/);
+});
+
+test("Eine Auswahlfrage zeigt die Texte ihrer Vorlage, aber keine Beschriftung ihrer Optionen und Lösung", async () => {
+  const names = ["Frage", "A", "B", "Lösung", "Warum"];
+  const options = '<div class="o">leer</div><div class="o">leer</div>';
+  const source = layoutSource(names, `<p>Fach: Chemie</p>{{Frage}}${options}<p>A) {{A}}</p><p><b>B)</b> {{B}}</p><script>build()</script>`, "{{Frage}}<p>Richtig ist: {{Lösung}}</p><p>Begründung:</p>{{Warum}}<script>build()</script>", { css: PLAIN_CSS });
+  const interaction = { kind: "choice" as const, mode: "single" as const, options: [{ id: "o1", html: "Gold", correct: true }, { id: "o2", html: "Blei", correct: false }] };
+  const show = (side: "question" | "answer", template = source) => {
+    const graph = createNote({ content: content(interaction, [{ ...field("f0", "prompt", "Au?"), name: "Frage" }, { ...field("f4", "extra", "Aurum"), name: "Warum" }]), deckId: "deck" });
+    const note = { ...graph.note, noteTypeSourceId: "vorlage", translator: { id: "multiple-choice-for-anki", version: 2 } };
+    return renderCard({ note, card: graph.cards[0], side, surface: "review", theme, noteTypeSource: template });
+  };
+  assert.equal((await show("question")).accessibleText, "Fach: Chemie Au?");
+  assert.deepEqual((await show("question")).interactions, ["choice"]);
+  assert.equal((await show("answer")).accessibleText, "Begründung: Aurum");
+  const scripted = layoutSource(names, "<div id=q></div><script>build('{{Frage}}')</script>", "<div id=q></div><script>build('{{Warum}}')</script>", { css: PLAIN_CSS });
+  assert.equal((await show("question", scripted)).accessibleText, "Au?");
+  assert.equal((await show("answer", scripted)).accessibleText, "Warum Aurum");
+  const blocks = layoutSource(names, "{{Frage}}<ul><li>{{A}}</li></ul><table><tr><td>A)</td><td>{{A}}</td></tr><tr><td>B)</td><td>{{B}}</td></tr></table>", "<h3>Richtige Antwort</h3><div>{{Lösung}}</div><h3>Warum</h3>{{Warum}}", { css: PLAIN_CSS });
+  assert.equal((await show("question", blocks)).accessibleText, "Au?");
+  assert.doesNotMatch(bodyOf(await show("question", blocks)), /<(?:li|td)/);
+  assert.equal((await show("answer", blocks)).accessibleText, "Warum Aurum");
+});
+
+test("Ein Lückenhinweis behält Formatierung und Bild; eine Lücke darin gehört wie in Anki zum Text", async () => {
+  const value = content({ kind: "cloze" }, [field("Text", "prompt", '{{c1::Natrium::<i>Metall</i> <img src="na.png">}} und {{c2::Salz::Stoff {{c3::weiß}} fest}}')]);
+  assert.match((await render(value, "question", "cloze:1")).srcdoc, /<mark class="core-active-cloze">\[<i>Metall<\/i> <img src="na\.png"/);
+  assert.equal((await render(value, "question", "cloze:2")).accessibleText, "Natrium und [Stoff ]");
+  assert.equal((await render(value, "question", "cloze:3")).accessibleText, "Natrium und Salz[…] fest");
+  assert.equal((await render(value, "answer", "cloze:2")).accessibleText, "Natrium und Salzweiß fest");
+});
+
+test("Ein nur vorgeladenes Bild bleibt vorn weg, wenn die Vorlage dort auf die Rückseite verweist", async () => {
+  const source = layoutSource(["Bild"], "<p>Bitte umdrehen.</p><div hidden>{{Bild}}</div><script>load()</script>", "<canvas></canvas>{{Bild}}<script>draw()</script>", { css: PLAIN_CSS });
+  const options = { interaction: asks(["f0"], []) };
+  assert.equal(bodyOf(await renderLayout(source, ['<img src="beschriftet.png">'], "question", options)).includes("beschriftet.png"), false);
+  assert.match(bodyOf(await renderLayout(source, ['<img src="beschriftet.png">'], "answer", options)), /beschriftet\.png/);
+  const addressed = layoutSource(["Bild"], '<div id="b" hidden>{{Bild}}</div><script>b.hidden=false</script>', "{{Bild}}", { css: PLAIN_CSS });
+  assert.match(bodyOf(await renderLayout(addressed, ['<img src="beschriftet.png">'], "question", options)), /beschriftet\.png/);
+  const drawn = layoutSource(["Bild"], '<p>Welche Struktur?</p><div hidden>{{Bild}}</div><canvas></canvas><script>draw(document.querySelector("div[hidden] img"))</script>', "{{Bild}}", { css: PLAIN_CSS });
+  assert.match(bodyOf(await renderLayout(drawn, ['<img src="frage.png">'], "question", options)), /frage\.png/);
 });
