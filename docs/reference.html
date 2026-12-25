@@ -10332,8 +10332,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--import-und-übersetzung" class="core-heading-2" tabindex="-1">Import und Übersetzung <a class="docs-anchor" href="#architecture--import-und-übersetzung" aria-label="Link zu Import und Übersetzung">#</a></h2>
 <h3 id="architecture--ablauf" class="core-heading-3" tabindex="-1">Ablauf <a class="docs-anchor" href="#architecture--ablauf" aria-label="Link zu Ablauf">#</a></h3>
 <ul>
-<li>Der Worker liest die Datei mit <code>readAnkiPackage</code> (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.</li>
-<li>Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.</li>
+<li>Der Worker öffnet die Datei mit <code>openAnkiPackage</code> (ZIP64, nur gebrauchte Bereiche aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen. Medien prüft er, während die Datenbank entpackt.</li>
+<li>Rust (<code>packages/core/rust</code>, ADR-063) entpackt Zstandard, liest die SQLite-Datei und gibt Blöcke aus höchstens 500 Notizen mit allen ihren Karten und Bewertungen aus. Jeder Block lässt sich allein übersetzen: <code>translatePackageFile</code> verteilt sie ab drei Blöcken auf zwei <code>apkgTranslationWorker</code> und fügt die Teile in Paketreihenfolge zusammen. Alle Threads leiten die IDs von Stapeln und Notiztypen aus demselben Startwert ab. Fertige Teile liegen gepackt im Speicher.</li>
+<li><code>ankiCollection.ts</code> ist der einzige Aufrufer des WebAssembly-Moduls. Größen und Verweise aus dem Paket sind bis zu ihrer Prüfung unglaubwürdig; ein beschädigtes Paket endet mit einer Meldung. Je Paket entsteht eine eigene Instanz, ihr Speicher geht mit ihr.</li>
+<li>Beim Commit reicht der Worker Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker. Der schreibt die ersten Karten sofort und danach bis zu vier Chunks samt Suchtext (ohne DOM) und Outbox je Transaktion, solange kein anderer Aufruf wartet. Der Main Thread speichert daneben die SHA-1-geprüften Medien in Gruppen und zeigt den Fortschritt. Ein Medienfehler beendet den Import erst nach den Karten.</li>
 <li>Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. <code>interruptedImport</code> (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.</li>
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
@@ -10631,6 +10633,14 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung</td>
 </tr>
 <tr>
+<td><code>apkgImportInternal.ts</code>, <code>apkgImportGraph.ts</code>, <code>apkgTranslation.ts</code></td>
+<td>Paket öffnen, Blöcke auf Threads verteilen und gepackt halten; privat hinter <code>apkgImport.ts</code></td>
+</tr>
+<tr>
+<td><code>ankiCollection.ts</code>, <code>packages/core/rust</code></td>
+<td>Anki-Datenbank und Zstandard in WebAssembly (ADR-063)</td>
+</tr>
+<tr>
 <td><code>textImport.ts</code></td>
 <td>Text- und CSV-Import</td>
 </tr>
@@ -10859,6 +10869,16 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <p>Die KI-Routen laufen in mehreren Instanzen ohne gemeinsamen Speicher; deshalb zählt die Datenbank je Konto, Funktion und Kalendermonat (UTC). Eine Route belegt vor der Anfrage an den Anbieter einen Platz und meldet danach das Ergebnis. Belegte Plätze zählen gegen die Grenze, damit parallele Anfragen sie nicht überziehen; verbraucht ist ein Platz erst mit einem Ergebnis. Stirbt eine Route, wird ihr Platz nach fünf Minuten frei. Bricht die Person ab, endet auch die Anfrage an den Anbieter, und nichts zählt.</p>
 <p>Ein Quiz und Karten aus einer Quelle bestehen aus vielen Anfragen. Sie tragen eine gemeinsame Auftrags-ID des Browsers und zählen einmal, mit den ersten Karten. Der Preis: Ein manipulierter Client kann in einem Auftrag bis zu 1.000 Anfragen bündeln. Damit Fehlversuche und Vorarbeiten ohne Ergebnis nicht unbegrenzt Kosten verursachen, darf ein Konto je Monat höchstens fünfmal so viele Aufträge beginnen, wie sein Kontingent Ergebnisse erlaubt. Verwirft erst der Browser ein Ergebnis, etwa eine schon vorhandene Variante, hat die Route es bereits gezählt.</p>
 <p>Zähler und Tarif liegen in Tabellen, die über die Schnittstelle nicht erreichbar sind. Belegen und Melden verlangt zwei Nachweise zugleich: das Token der Person und einen Schlüssel, den nur die Routen kennen (<code>CORE_SERVER_KEY</code>; die Datenbank speichert seinen Hash). Allein öffnet er nichts, anders als ein Admin-Schlüssel, der alle Konten öffnen würde. Im Testbetrieb wählt jedes Konto seinen Tarif selbst.</p>
+<h2 id="decisions--adr-063--anki-datenbank-lesen-in-rust-übersetzen-in-typescript" class="core-heading-2" tabindex="-1">ADR-063 — Anki-Datenbank lesen in Rust, übersetzen in TypeScript <a class="docs-anchor" href="#decisions--adr-063--anki-datenbank-lesen-in-rust-übersetzen-in-typescript" aria-label="Link zu ADR-063 — Anki-Datenbank lesen in Rust, übersetzen in TypeScript">#</a></h2>
+<p>Der Import großer Pakete kostete im Browser vor allem drei Dinge: Übersetzen in einem Thread, tausende kleine Dateizugriffe und das Speichern. Der frühere SQLite-Leser in TypeScript machte nur rund 5 % aus.</p>
+<ul>
+<li><strong>In Rust liegt</strong>, was Bytes verarbeitet: Zstandard, SQLite-Seiten und Records, die Zuordnung von Karten und Bewertungen zu ihren Notizen und die Ausgabe in Blöcken. Erst diese Blöcke erlauben es, in mehreren Threads zu übersetzen, ohne die Datenbank zu kopieren.</li>
+<li><strong>In TypeScript bleiben</strong> Bereinigung und Übersetzungsregeln. Anzeige, Editor und Neuübersetzung nutzen dieselben Funktionen; eine zweite Fassung in Rust müsste jede Regeländerung doppelt nachvollziehen, und Abweichungen wären Sicherheitslücken. Deflate, SHA-1 und das Packen der Teile erledigt der Browser nativ.</li>
+<li><strong>Ein Weg:</strong> Der TypeScript-Leser und <code>fzstd</code> sind entfallen. Fehlt WebAssembly, scheitert der Import sichtbar; der Kartenspeicher braucht es ohnehin.</li>
+<li><strong>Eingecheckte Binärdatei:</strong> CI und Vercel haben kein Rust. <code>npm run wasm:build</code> erzeugt <code>ankiCollectionBinary.ts</code> mit einer Prüfsumme der Rust-Quellen, die ein Test vergleicht. Das Modul lädt erst mit dem Import-Worker. Als Text in einer TypeScript-Datei funktioniert es in Browser, Node und einer WebView gleich.</li>
+<li><strong>Abhängigkeit:</strong> <code>ruzstd</code> (MIT) entpackt Zstandard ohne C-Code. Sonst nutzt das Crate nur die Standardbibliothek; Ankis Rust-Code (AGPL) ist weder kopiert noch nacherzählt.</li>
+</ul>
+<p>Eine Content-Security-Policy muss wie für den Kartenspeicher <code>wasm-unsafe-eval</code> erlauben. Startet ein Browser keine Worker aus Workern oder hat das Gerät wenige Kerne, übersetzt der Import-Worker selbst. Das Crate kennt weder Browser noch JavaScript-Objekte und eignet sich so auch für den Import auf dem Telefon.</p>
 </article><article id="test-portfolio--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="test-portfolio.md">test-portfolio.md</a></p><h1 id="test-portfolio--tests-und-prüfläufe" class="core-heading-1" tabindex="-1">Tests und Prüfläufe <a class="docs-anchor" href="#test-portfolio--tests-und-prüfläufe" aria-label="Link zu Tests und Prüfläufe">#</a></h1>
 <p>Einzige Quelle für Testkategorien, automatische und lokale Prüfläufe, die visuelle
 Pflichtmatrix und die Performance-Gates. Release, Rollback und Restore stehen in
@@ -11401,6 +11421,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td><code>contract</code></td>
 <td>Mediendubletten und -normalisierung, Feldlisten-Rückfall, geänderte Standardvorlagen, AnKing-Feldrollen, Image-Occlusion-Eigenschaften, Lernstand, abgeleitete und überzählige Karten, Medienzuordnung, Dateigrenzen.</td>
 <td>Node.js, Matrix-Fixture</td>
+</tr>
+<tr>
+<td><code>packages/core/src/ankiCollection.test.ts</code></td>
+<td><code>contract</code></td>
+<td>Rust-Leser gegen natives SQLite, Aufteilung in Blöcke, abgeschnittene, zyklische und zufällig beschädigte Datenbanken, Prüfsumme der eingecheckten Binärdatei gegen die Rust-Quellen.</td>
+<td>Node.js mit <code>node:sqlite</code></td>
 </tr>
 <tr>
 <td><code>npm run test:integration</code></td>
