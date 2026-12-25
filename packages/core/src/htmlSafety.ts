@@ -55,8 +55,11 @@ const SVG_TAGS = Object.fromEntries(Object.entries({
 }).map(([tag, attributes]) => [tag, [...attributes, "transform", ...SVG_PAINT]]));
 const SVG_STYLE_PROPERTIES = new Set([...SVG_PAINT, "width", "height", "max-width", "vertical-align"]);
 
+/** A pattern or gradient that a drawing refers to does not stay; without any paint its shape would be black. */
+const withoutPaintReferences = (style: string) => style.replace(/\b(fill|stroke)\s*:\s*url\s*\([^)]*\)/gi, "$1:none");
+
 function sanitizeSvgStyle(value: string) {
-  return value.split(";").filter((declaration) => {
+  return withoutPaintReferences(value).split(";").filter((declaration) => {
     const [property, ...rest] = declaration.split(":");
     return SVG_STYLE_PROPERTIES.has(property.trim().toLowerCase()) && SAFE_CSS_VALUE.test(rest.join(":").trim());
   }).map((declaration) => declaration.trim()).join(";");
@@ -110,7 +113,7 @@ const options: IFilterXSSOptions = {
   safeAttrValue(tag, name, rawValue, cssFilter) {
     const value = friendlyAttrValue(rawValue);
     if (name === "style") return escapeAttrValue(tag in SVG_TAGS ? sanitizeSvgStyle(value) : sanitizeStyle(value));
-    if (tag in SVG_TAGS && /url\s*\(/i.test(value)) return "";
+    if (tag in SVG_TAGS && /url\s*\(/i.test(value)) return "none";
     if (name === "href") return isSafeLink(value) ? escapeAttrValue(value) : "";
     if (MEDIA_ATTRIBUTES.has(name)) return isSafeMediaReference(value) ? escapeAttrValue(value) : "";
     return safeAttrValue(tag, name, rawValue, cssFilter);
@@ -189,7 +192,7 @@ function isNoteMediaReference(value: string) {
 }
 
 /** The original layout keeps any inline declaration whose value cannot load or run anything. */
-const sanitizeLayoutStyle = (value: string) => value.split(";")
+const sanitizeLayoutStyle = (value: string) => withoutPaintReferences(value).split(";")
   .filter((declaration) => /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";");
 
 const noteFilter = (sanitizeStyles: (value: string) => string) => new FilterXSS({
@@ -209,7 +212,7 @@ const noteFilter = (sanitizeStyles: (value: string) => string) => new FilterXSS(
         ? /^(?:https?:\/\/|mailto:)/i.test(trimmed) ? trimmed : ""
         : name === "src" || name === "poster"
           ? isNoteMediaReference(value) ? trimmed : ""
-          : drawing && /url\s*\(/i.test(value) ? "" : null;
+          : drawing && /url\s*\(/i.test(value) ? "none" : null;
     if (safe === null) return undefined;
     return safe ? `${name}="${escapeAttrValue(safe)}"` : "";
   },

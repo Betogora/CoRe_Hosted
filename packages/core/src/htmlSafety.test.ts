@@ -122,12 +122,13 @@ test("a single < is text, and an active element vanishes without a trace, unclos
 test("drawings in fields keep shapes, paint and size, but nothing that runs, loads or embeds HTML", () => {
   const drawing = '<svg viewBox="0 0 250 100" style="display:inline-block;height:1.5em" onload="f()"><title>Tonhöhe</title><style>*{fill:red}</style>'
     + '<path d="M25 75 L75 25" style="fill:none;stroke:currentColor;background:url(x)" onclick="f()"></path><circle cx="25" cy="75" r="15" fill="url(https://example.com/a#b)"/>'
-    + '<text x="5" y="67.5" font-size="20">そ</text><a href="javascript:f()"><foreignObject><img src="https://example.com/a.png"></foreignObject></a><use href="https://example.com/a.svg#b"/><script>f()</script></svg>';
+    + '<text x="5" y="67.5" font-size="20">そ</text><rect width="9" style="fill:url(#muster);stroke:red"/><a href="javascript:f()"><foreignObject><img src="https://example.com/a.png"></foreignObject></a><use href="https://example.com/a.svg#b"/><script>f()</script></svg>';
   for (const sanitizer of [sanitizeNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) {
     const safe = sanitizer(drawing);
     assert.match(safe, /<svg viewbox="0 0 250 100" style="[^"]*height:1\.5em">/);
     assert.match(safe, /<path d="M25 75 L75 25" style="fill:none;stroke:currentColor">/);
     assert.match(safe, /<circle cx="25" cy="75" r="15"[^>]*><text x="5" y="67\.5" font-size="20">そ<\/text>|<circle cx="25" cy="75" r="15"[^>]*\/><text x="5" y="67\.5" font-size="20">そ<\/text>/);
+    assert.match(safe, /r="15" fill="none".*<rect width="9" style="fill:none;stroke:red"/);
     assert.doesNotMatch(safe, /example\.com|url\(|javascript|on(?:load|click)|<style|<use|foreignobject|Tonhöhe|f\(\)/i);
   }
 });
