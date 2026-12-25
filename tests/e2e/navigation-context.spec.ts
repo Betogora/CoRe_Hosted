@@ -428,6 +428,7 @@ test("[Vertrag: Review-Karteneditor] Bearbeiten und Schließen kehren reload-fä
   await expect(front).toContainText("Karte A");
   await front.fill("Karte A bearbeitet");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Karte gespeichert.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Detailansicht schließen" }).click();
 
   await expect(page).toHaveURL(new RegExp(
