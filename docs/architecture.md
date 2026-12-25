@@ -223,8 +223,10 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 ### Ablauf
 
-- Der Worker liest die Datei mit `readAnkiPackage` (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.
-- Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.
+- Der Worker öffnet die Datei mit `openAnkiPackage` (ZIP64, nur gebrauchte Bereiche aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen. Medien prüft er, während die Datenbank entpackt.
+- Rust (`packages/core/rust`, ADR-063) entpackt Zstandard, liest die SQLite-Datei und gibt Blöcke aus höchstens 500 Notizen mit allen ihren Karten und Bewertungen aus. Jeder Block lässt sich allein übersetzen: `translatePackageFile` verteilt sie ab drei Blöcken auf bis zu vier `apkgTranslationWorker` und fügt die Teile in Paketreihenfolge zusammen. Alle Threads leiten die IDs von Stapeln und Notiztypen aus demselben Startwert ab. Fertige Teile liegen gepackt im Speicher.
+- `ankiCollection.ts` ist der einzige Aufrufer des WebAssembly-Moduls. Größen und Verweise aus dem Paket sind bis zu ihrer Prüfung unglaubwürdig; ein beschädigtes Paket endet mit einer Meldung. Je Paket entsteht eine eigene Instanz, ihr Speicher geht mit ihr.
+- Beim Commit reicht der Worker Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker. Der schreibt die ersten Karten sofort und danach bis zu vier Chunks samt Suchtext (ohne DOM) und Outbox je Transaktion, solange kein anderer Aufruf wartet. Der Main Thread speichert daneben die SHA-1-geprüften Medien in Gruppen und zeigt den Fortschritt. Ein Medienfehler beendet den Import erst nach den Karten.
 - Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. `interruptedImport` (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
 
 ### Reimport

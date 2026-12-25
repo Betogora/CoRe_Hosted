@@ -38,6 +38,7 @@ async function importNote(notetype: ReturnType<typeof model>, fields: string[], 
     models: { 1: notetype },
     reviewHistory: { entries: [], totalRows: 0, skippedRows: 0, resetsByCard: {} },
     media: { format: "media-entries", files: [] },
+    detected: { notes: 1, cards: ords.length, reviews: 0 },
   };
   const graph = await translateAnkiPackage(pkg, { importedAt: IMPORTED_AT });
   assert.equal(graph.notes.length, 1);

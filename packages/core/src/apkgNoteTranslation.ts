@@ -1,4 +1,4 @@
-import type { AnkiPackage, AnkiPackageMediaFile, AnkiReviewHistoryEntry } from "./apkgImportInternal.ts";
+import type { AnkiPackage, AnkiPackageMediaFile, AnkiPackageRows, AnkiReviewHistoryEntry } from "./apkgImportInternal.ts";
 import type {
   Card,
   ChoiceOption,
@@ -30,6 +30,8 @@ import { escapeCardHtmlText } from "./richText.ts";
 import { compileSafeTemplate, fieldUses, rubyText, scriptFieldUses, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
 import { sha1DigestHex } from "./sha1.ts";
+
+type PackageFacts = Omit<AnkiPackage, keyof AnkiPackageRows | "detected">;
 
 interface TranslatorId { id: string; version: number }
 type FieldRole = NoteFieldRole | "consumed";
@@ -1024,7 +1026,7 @@ function mediaResolver(files: AnkiPackageMediaFile[]) {
   return { rewrite, byName, canonical: new Set(canonicalBySha1.values()) };
 }
 
-function deckGraph(pkg: AnkiPackage, homeDeckIds: Set<string>) {
+function deckGraph(pkg: PackageFacts, homeDeckIds: Set<string>, idOf: (key: string) => string) {
   const fallbackName = pkg.file.name.replace(/\.(?:apkg|colpkg)$/i, "") || "Anki-Import";
   const ankiDecks = new Map(pkg.decks.filter((deck) => !deck.filtered).map((deck) => [deck.id, deck]));
   const pathOfAnkiDeck = (ankiDeckId: string) => ankiDecks.get(ankiDeckId)?.name.split("::") ?? [fallbackName];
@@ -1037,7 +1039,7 @@ function deckGraph(pkg: AnkiPackage, homeDeckIds: Set<string>) {
       const path = parts.slice(0, index + 1).join("::");
       if (byPath.has(path)) return;
       byPath.set(path, {
-        id: makeId(),
+        id: idOf(`deck:${path}`),
         ankiDeckId: ankiIdByPath.get(path) ?? null,
         name,
         hierarchyPath: parts.slice(0, index + 1),
@@ -1051,8 +1053,20 @@ function deckGraph(pkg: AnkiPackage, homeDeckIds: Set<string>) {
 
 const MAX_MASK_SVG_BYTES = 1024 * 1024;
 
-export async function translateAnkiPackage(pkg: AnkiPackage, options: { importedAt?: string } = {}): Promise<ApkgImportGraph> {
-  const importedAt = options.importedAt ?? new Date().toISOString();
+/** The translation of some of a package's rows; `mergeTranslations` turns all of them into the import graph. */
+export interface ApkgTranslationPart extends Omit<ApkgImportGraph, "mediaFiles" | "report"> {
+  notetypes: ApkgNotetypeReport[];
+  usedMedia: string[];
+  addedCards: number;
+  droppedCards: number;
+  reviewHistory: ApkgTranslationReport["reviewHistory"];
+}
+
+/**
+ * Translates rows in any number of parts, each with all cards and reviews of its notes. Parts of one package fit
+ * together, also from different threads, when `idOf` returns the same ID for the same deck path or note type.
+ */
+export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }: { importedAt: string; idOf(key: string): string }) {
   const ankiDeckIds = new Set(pkg.decks.map((deck) => deck.id));
   const filteredDeckIds = new Set(pkg.decks.filter((deck) => deck.filtered).map((deck) => deck.id));
   const defaultDeckId = pkg.decks.find((deck) => !deck.filtered)?.id ?? "";
@@ -1061,39 +1075,22 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
     const home = Number(card.odid ?? 0) ? String(card.odid) : String(card.did ?? "");
     return ankiDeckIds.has(home) && !filteredDeckIds.has(home) ? home : defaultDeckId;
   };
-  const cardsByNote = new Map<string, any[]>();
-  for (const card of pkg.cards) {
-    const noteCards = cardsByNote.get(String(card.nid));
-    if (noteCards) noteCards.push(card);
-    else cardsByNote.set(String(card.nid), [card]);
-  }
-  const notesWithCards = pkg.notes.filter((note) => cardsByNote.has(String(note.id)));
-  const { decks, deckIdForAnkiDeck } = deckGraph(pkg, new Set(notesWithCards.flatMap((note) => cardsByNote.get(String(note.id))!.map(homeDeck))));
-  const historyByCard = new Map<string, AnkiReviewHistoryEntry[]>();
-  for (const entry of pkg.reviewHistory.entries) {
-    const entries = historyByCard.get(entry.cardId);
-    if (entries) entries.push(entry);
-    else historyByCard.set(entry.cardId, [entry]);
-  }
   const media = mediaResolver(pkg.media.files);
   // Field text references canonical names after `media.rewrite`; each note keeps the SHA-1 of the names it uses.
   const mediaSha1ByName = Object.fromEntries([...media.canonical].map((file) => [file.name, file.sha1]));
-  const plans = new Map<string, { model: AnkiModel; plan: NotetypePlan; source: NoteTypeSource; report: ApkgNotetypeReport; layoutMedia: string[] }>();
-  const planFor = (notetypeId: string) => {
-    const known = plans.get(notetypeId);
-    if (known) return known;
+  const planNotetypeId = (notetypeId: string) => {
     const model = normalizeModel(pkg.models[notetypeId]);
     const plan = planNotetype(model);
     const generic = plan.translator.id === GENERIC.id;
     const layout = generic && hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template)) ? "original" as const : "core" as const;
     // Only the generic translator's contents show their template.
     const layoutNames = generic || plan.otherwise ? layoutMediaNames(model, layout === "original") : [];
-    const entry = {
+    return {
       model,
       plan,
       layoutMedia: layoutNames,
       source: {
-        id: makeId(),
+        id: idOf(`notetype:${notetypeId}`),
         ankiNotetypeId: notetypeId,
         name: model.name,
         translator: plan.translator,
@@ -1119,225 +1116,224 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
         layout,
       },
     };
-    plans.set(notetypeId, entry);
-    return entry;
   };
+  const notetypePlans = new Map<string, ReturnType<typeof planNotetypeId>>();
 
-  // Mask SVGs are read once up front so the translation itself stays synchronous.
-  const maskSvgs = new Map<string, string>();
-  for (const ankiNote of notesWithCards) {
-    const { plan } = planFor(String(ankiNote.mid));
-    if (!plan.maskMedia) continue;
-    for (const name of plan.maskMedia(String(ankiNote.flds ?? "").split("\u001f").map(media.rewrite))) {
-      const file = media.byName.get(name);
-      if (file && !maskSvgs.has(name) && file.size <= MAX_MASK_SVG_BYTES) maskSvgs.set(name, new TextDecoder().decode(await file.readBytes()));
+  return async (rows: AnkiPackageRows): Promise<ApkgTranslationPart> => {
+    const cardsByNote = new Map<string, any[]>();
+    for (const card of rows.cards) {
+      const noteCards = cardsByNote.get(String(card.nid));
+      if (noteCards) noteCards.push(card);
+      else cardsByNote.set(String(card.nid), [card]);
     }
-  }
-
-  const notes: Note[] = [];
-  const noteSources: NoteSource[] = [];
-  const cards: Card[] = [];
-  const reviewEvents = new Map<string, ImportReviewEvent>();
-  const usedMedia = new Set<string>();
-  let addedCards = 0;
-  let droppedCards = 0;
-  let duplicateEvents = 0;
-
-  for (const ankiNote of notesWithCards) {
-    const entry = planFor(String(ankiNote.mid));
-    const ankiCards = cardsByNote.get(String(ankiNote.id))!.sort((left, right) => Number(left.ord ?? 0) - Number(right.ord ?? 0));
-    const fieldValues = String(ankiNote.flds ?? "").split("\u001f").map(media.rewrite);
-    const values = entry.model.kind === 1 ? fieldValues.map(closeClozes) : fieldValues;
-    const { tags, marked, leech } = splitAnkiSystemTags(normalizeTags(String(ankiNote.tags ?? "")));
-    const createdMs = Number(ankiNote.id);
-    const input = {
-      deckId: deckIdForAnkiDeck(homeDeck(ankiCards[0])),
-      media: mediaSha1ByName,
-      source: "anki-apkg" as const,
-      ankiGuid: String(ankiNote.guid ?? "") || null,
-      importedAnkiModifiedAt: ankiDate(Number(ankiNote.mod) * 1000),
-      noteTypeSourceId: entry.source.id,
-      createdAt: createdMs > 1_000_000_000_000 && createdMs < Date.parse(importedAt) ? new Date(createdMs).toISOString() : importedAt,
+    const notesWithCards = rows.notes.filter((note) => cardsByNote.has(String(note.id)));
+    const { decks, deckIdForAnkiDeck } = deckGraph(pkg, new Set(notesWithCards.flatMap((note) => cardsByNote.get(String(note.id))!.map(homeDeck))), idOf);
+    const historyByCard = new Map<string, AnkiReviewHistoryEntry[]>();
+    for (const entry of rows.reviewHistory.entries) {
+      const entries = historyByCard.get(entry.cardId);
+      if (entries) entries.push(entry);
+      else historyByCard.set(entry.cardId, [entry]);
+    }
+    const plans = new Map<string, ReturnType<typeof planNotetypeId>>();
+    const planFor = (notetypeId: string) => {
+      const known = plans.get(notetypeId);
+      if (known) return known;
+      let planned = notetypePlans.get(notetypeId);
+      if (!planned) notetypePlans.set(notetypeId, planned = planNotetypeId(notetypeId));
+      const { report } = planned;
+      const entry = { ...planned, report: { ...report, missingMedia: [...report.missingMedia], study: { ...report.study } } };
+      plans.set(notetypeId, entry);
+      return entry;
     };
-    const layoutMedia = entry.layoutMedia.flatMap((name) => {
-      const filled = filledMediaName(name, entry.model, values);
-      const file = media.byName.get(filled);
-      return file ? [{ name: filled, file }] : [];
-    });
-    let created: ReturnType<typeof createNote>;
-    let keyOf = entry.plan.promptKey;
-    try {
-      const translated = translateValues(entry.plan, values, maskSvgs);
-      if (!translated) throw new Error("Der Inhalt passt nicht zum Übersetzer.");
-      keyOf = translated.plan.promptKey;
-      created = createNote({ ...input, content: { ...translated.content, tags }, translator: translated.plan.translator,
-        layoutMedia: translated.plan.translator.id === GENERIC.id ? Object.fromEntries(layoutMedia.map(({ name, file }) => [name, file.sha1])) : {} });
-    } catch {
-      try {
-        created = createNote({ ...input, content: { ...fieldListContent(entry.model, values, ankiCards.map((card) => Number(card.ord ?? 0))), tags }, translator: FIELD_LIST });
-        keyOf = (ordinal) => `anki-${ordinal}`;
-        entry.report.fallbackNotes += 1;
-      } catch {
-        entry.report.untranslatableNotes += 1;
-        continue;
-      }
-    }
-    const note: Note = { ...created.note, marked };
-    const firstCardIndex = cards.length;
-    const ankiCardByKey = new Map(ankiCards.map((card) => [keyOf(Number(card.ord ?? 0)), card]));
-    droppedCards += ankiCards.filter((card) => !created.cards.some((candidate) => candidate.promptKey === keyOf(Number(card.ord ?? 0)))).length;
-    for (const card of created.cards) {
-      const ankiCard = ankiCardByKey.get(card.promptKey);
-      if (!ankiCard) {
-        addedCards += 1;
-        entry.report.study.new += 1;
-        cards.push(card);
-        continue;
-      }
-      const ankiCardId = String(ankiCard.id);
-      const history = historyByCard.get(ankiCardId) ?? [];
-      const study = translateStudy(ankiCard, history, pkg.reviewHistory.resetsByCard?.[ankiCardId], pkg.collectionCreatedAt, importedAt);
-      entry.report.study[study.migration] += 1;
-      cards.push({ ...card, deckId: deckIdForAnkiDeck(homeDeck(ankiCard)), ankiCardId, status: study.status, ankiFlag: study.ankiFlag, study: study.study });
-      for (const historyEntry of history) {
-        const event = reviewEvent(historyEntry, card.id);
-        if (reviewEvents.has(event.id)) duplicateEvents += 1;
-        else reviewEvents.set(event.id, event);
-      }
-    }
-    if (leech) {
-      // Anki tags the note; CoRe marks its lapsed cards as leeches, or all of them if none lapsed.
-      const anyLapse = cards.slice(firstCardIndex).some((card) => card.study.lapses > 0);
-      for (let index = firstCardIndex; index < cards.length; index += 1) {
-        const card = cards[index];
-        if (anyLapse && card.study.lapses === 0) continue;
-        cards[index] = { ...card, study: { ...card.study, leechedAt: card.study.lastReviewedAt ?? importedAt } };
-      }
-    }
-    for (const name of noteContentMediaRefs(note.content)) {
-      if (media.byName.has(name)) usedMedia.add(media.byName.get(name)!.name);
-      else if (!entry.report.missingMedia.includes(name)) entry.report.missingMedia.push(name);
-    }
-    if (note.translator?.id === GENERIC.id) for (const { file } of layoutMedia) usedMedia.add(file.name);
-    entry.report.notes += 1;
-    entry.report.cards += created.cards.length;
-    notes.push(note);
-    noteSources.push({ noteId: note.id, noteTypeSourceId: entry.source.id, fields: values });
-  }
 
-  const importedCardIds = new Set(cards.map((card) => card.ankiCardId));
-  const notetypeReports = [...plans.values()].map(({ report }) => report);
-  const missingMedia = [...new Set(notetypeReports.flatMap((report) => report.missingMedia))].sort();
-  const mediaFiles = [...media.canonical].filter((file) => usedMedia.has(file.name));
-  const warnings: string[] = [];
-  if (droppedCards) warnings.push(`${droppedCards} Anki-Karten ohne passende Abfrage im übersetzten Inhalt wurden nicht übernommen.`);
-  if (addedCards) warnings.push(`${addedCards} Karten wurden aus dem Inhalt neu abgeleitet, weil sie im Paket fehlten.`);
-  const untranslatableNotes = notetypeReports.reduce((sum, report) => sum + report.untranslatableNotes, 0);
-  if (untranslatableNotes) warnings.push(`${untranslatableNotes} Anki-Notizen enthielten keinen darstellbaren Inhalt und wurden übersprungen.`);
-  return {
-    decks,
-    notes,
-    cards,
-    mediaFiles,
-    reviewEvents: [...reviewEvents.values()].sort((left, right) => left.answeredAt.localeCompare(right.answeredAt)),
-    noteTypeSources: [...plans.values()].map(({ source }) => source),
-    noteSources,
-    report: {
-      packageFormat: pkg.packageFormat,
-      mediaFormat: pkg.media.format,
-      detected: { decks: pkg.decks.length, notes: pkg.notes.length, cards: pkg.cards.length, reviewEvents: pkg.reviewHistory.totalRows },
-      imported: { decks: decks.length, notes: notes.length, cards: cards.length, mediaFiles: mediaFiles.length, reviewEvents: reviewEvents.size },
-      notetypes: notetypeReports,
+    // Mask SVGs are read once up front so the translation itself stays synchronous.
+    const maskSvgs = new Map<string, string>();
+    for (const ankiNote of notesWithCards) {
+      const { plan } = planFor(String(ankiNote.mid));
+      if (!plan.maskMedia) continue;
+      for (const name of plan.maskMedia(String(ankiNote.flds ?? "").split("\u001f").map(media.rewrite))) {
+        const file = media.byName.get(name);
+        if (file && !maskSvgs.has(name) && file.size <= MAX_MASK_SVG_BYTES) maskSvgs.set(name, new TextDecoder().decode(await file.readBytes()));
+      }
+    }
+
+    const notes: Note[] = [];
+    const noteSources: NoteSource[] = [];
+    const cards: Card[] = [];
+    const reviewEvents = new Map<string, ImportReviewEvent>();
+    const usedMedia = new Set<string>();
+    let addedCards = 0;
+    let droppedCards = 0;
+    let duplicateEvents = 0;
+
+    for (const ankiNote of notesWithCards) {
+      const entry = planFor(String(ankiNote.mid));
+      const ankiCards = cardsByNote.get(String(ankiNote.id))!.sort((left, right) => Number(left.ord ?? 0) - Number(right.ord ?? 0));
+      const fieldValues = String(ankiNote.flds ?? "").split("\u001f").map(media.rewrite);
+      const values = entry.model.kind === 1 ? fieldValues.map(closeClozes) : fieldValues;
+      const { tags, marked, leech } = splitAnkiSystemTags(normalizeTags(String(ankiNote.tags ?? "")));
+      const createdMs = Number(ankiNote.id);
+      const input = {
+        deckId: deckIdForAnkiDeck(homeDeck(ankiCards[0])),
+        media: mediaSha1ByName,
+        source: "anki-apkg" as const,
+        ankiGuid: String(ankiNote.guid ?? "") || null,
+        importedAnkiModifiedAt: ankiDate(Number(ankiNote.mod) * 1000),
+        noteTypeSourceId: entry.source.id,
+        createdAt: createdMs > 1_000_000_000_000 && createdMs < Date.parse(importedAt) ? new Date(createdMs).toISOString() : importedAt,
+      };
+      const layoutMedia = entry.layoutMedia.flatMap((name) => {
+        const filled = filledMediaName(name, entry.model, values);
+        const file = media.byName.get(filled);
+        return file ? [{ name: filled, file }] : [];
+      });
+      let created: ReturnType<typeof createNote>;
+      let keyOf = entry.plan.promptKey;
+      try {
+        const translated = translateValues(entry.plan, values, maskSvgs);
+        if (!translated) throw new Error("Der Inhalt passt nicht zum Übersetzer.");
+        keyOf = translated.plan.promptKey;
+        created = createNote({ ...input, content: { ...translated.content, tags }, translator: translated.plan.translator,
+          layoutMedia: translated.plan.translator.id === GENERIC.id ? Object.fromEntries(layoutMedia.map(({ name, file }) => [name, file.sha1])) : {} });
+      } catch {
+        try {
+          created = createNote({ ...input, content: { ...fieldListContent(entry.model, values, ankiCards.map((card) => Number(card.ord ?? 0))), tags }, translator: FIELD_LIST });
+          keyOf = (ordinal) => `anki-${ordinal}`;
+          entry.report.fallbackNotes += 1;
+        } catch {
+          entry.report.untranslatableNotes += 1;
+          continue;
+        }
+      }
+      const note: Note = { ...created.note, marked };
+      const firstCardIndex = cards.length;
+      const ankiCardByKey = new Map(ankiCards.map((card) => [keyOf(Number(card.ord ?? 0)), card]));
+      droppedCards += ankiCards.filter((card) => !created.cards.some((candidate) => candidate.promptKey === keyOf(Number(card.ord ?? 0)))).length;
+      for (const card of created.cards) {
+        const ankiCard = ankiCardByKey.get(card.promptKey);
+        if (!ankiCard) {
+          addedCards += 1;
+          entry.report.study.new += 1;
+          cards.push(card);
+          continue;
+        }
+        const ankiCardId = String(ankiCard.id);
+        const history = historyByCard.get(ankiCardId) ?? [];
+        const study = translateStudy(ankiCard, history, rows.reviewHistory.resetsByCard?.[ankiCardId], pkg.collectionCreatedAt, importedAt);
+        entry.report.study[study.migration] += 1;
+        cards.push({ ...card, deckId: deckIdForAnkiDeck(homeDeck(ankiCard)), ankiCardId, status: study.status, ankiFlag: study.ankiFlag, study: study.study });
+        for (const historyEntry of history) {
+          const event = reviewEvent(historyEntry, card.id);
+          if (reviewEvents.has(event.id)) duplicateEvents += 1;
+          else reviewEvents.set(event.id, event);
+        }
+      }
+      if (leech) {
+        // Anki tags the note; CoRe marks its lapsed cards as leeches, or all of them if none lapsed.
+        const anyLapse = cards.slice(firstCardIndex).some((card) => card.study.lapses > 0);
+        for (let index = firstCardIndex; index < cards.length; index += 1) {
+          const card = cards[index];
+          if (anyLapse && card.study.lapses === 0) continue;
+          cards[index] = { ...card, study: { ...card.study, leechedAt: card.study.lastReviewedAt ?? importedAt } };
+        }
+      }
+      for (const name of noteContentMediaRefs(note.content)) {
+        if (media.byName.has(name)) usedMedia.add(media.byName.get(name)!.name);
+        else if (!entry.report.missingMedia.includes(name)) entry.report.missingMedia.push(name);
+      }
+      if (note.translator?.id === GENERIC.id) for (const { file } of layoutMedia) usedMedia.add(file.name);
+      entry.report.notes += 1;
+      entry.report.cards += created.cards.length;
+      notes.push(note);
+      noteSources.push({ noteId: note.id, noteTypeSourceId: entry.source.id, fields: values });
+    }
+
+    const importedCardIds = new Set(cards.map((card) => card.ankiCardId));
+    return {
+      decks,
+      notes,
+      cards,
+      reviewEvents: [...reviewEvents.values()],
+      noteTypeSources: [...plans.values()].map(({ source }) => source),
+      noteSources,
+      notetypes: [...plans.values()].map(({ report }) => report),
+      usedMedia: [...usedMedia],
       addedCards,
       droppedCards,
       reviewHistory: {
-        skipped: pkg.reviewHistory.skippedRows,
-        unmapped: pkg.reviewHistory.entries.filter((entry) => !importedCardIds.has(entry.cardId)).length,
+        skipped: rows.reviewHistory.skippedRows,
+        unmapped: rows.reviewHistory.entries.filter((entry) => !importedCardIds.has(entry.cardId)).length,
         duplicates: duplicateEvents,
+      },
+    };
+  };
+}
+
+/** Everything of the import graph but the contents themselves, from the parts in package order. */
+export function mergeTranslations(
+  pkg: PackageFacts,
+  detected: AnkiPackage["detected"],
+  parts: ReadonlyArray<Omit<ApkgTranslationPart, "notes" | "cards" | "noteSources" | "reviewEvents"> & Record<"noteCount" | "cardCount" | "reviewEventCount", number>>,
+): Pick<ApkgImportGraph, "decks" | "mediaFiles" | "noteTypeSources" | "report"> {
+  const total = (count: (part: typeof parts[number]) => number) => parts.reduce((sum, part) => sum + count(part), 0);
+  const decks = [...new Map(parts.flatMap((part) => part.decks).map((deck) => [deck.id, deck])).values()]
+    .sort((left, right) => left.hierarchyPath.join("::").localeCompare(right.hierarchyPath.join("::")));
+  const notetypes = new Map<string, ApkgNotetypeReport>();
+  for (const report of parts.flatMap((part) => part.notetypes)) {
+    const known = notetypes.get(report.ankiNotetypeId);
+    if (!known) {
+      notetypes.set(report.ankiNotetypeId, { ...report, study: { ...report.study } });
+      continue;
+    }
+    for (const count of ["notes", "cards", "fallbackNotes", "untranslatableNotes"] as const) known[count] += report[count];
+    for (const migration of Object.keys(known.study) as StudyMigration[]) known.study[migration] += report.study[migration];
+    known.missingMedia = [...new Set([...known.missingMedia, ...report.missingMedia])];
+  }
+  const usedMedia = new Set(parts.flatMap((part) => part.usedMedia));
+  const mediaFiles = [...mediaResolver(pkg.media.files).canonical].filter((file) => usedMedia.has(file.name));
+  const missingMedia = [...new Set([...notetypes.values()].flatMap((report) => report.missingMedia))].sort();
+  const [notes, cards, addedCards, droppedCards] = [total((part) => part.noteCount), total((part) => part.cardCount), total((part) => part.addedCards), total((part) => part.droppedCards)];
+  const warnings: string[] = [];
+  if (droppedCards) warnings.push(`${droppedCards} Anki-Karten ohne passende Abfrage im übersetzten Inhalt wurden nicht übernommen.`);
+  if (addedCards) warnings.push(`${addedCards} Karten wurden aus dem Inhalt neu abgeleitet, weil sie im Paket fehlten.`);
+  const untranslatableNotes = [...notetypes.values()].reduce((sum, report) => sum + report.untranslatableNotes, 0);
+  if (untranslatableNotes) warnings.push(`${untranslatableNotes} Anki-Notizen enthielten keinen darstellbaren Inhalt und wurden übersprungen.`);
+  return {
+    decks,
+    mediaFiles,
+    noteTypeSources: [...new Map(parts.flatMap((part) => part.noteTypeSources).map((source) => [source.id, source])).values()],
+    report: {
+      packageFormat: pkg.packageFormat,
+      mediaFormat: pkg.media.format,
+      detected: { decks: pkg.decks.length, notes: detected.notes, cards: detected.cards, reviewEvents: detected.reviews },
+      imported: { decks: decks.length, notes, cards, mediaFiles: mediaFiles.length, reviewEvents: total((part) => part.reviewEventCount) },
+      notetypes: [...notetypes.values()],
+      addedCards,
+      droppedCards,
+      reviewHistory: {
+        skipped: total((part) => part.reviewHistory.skipped),
+        unmapped: total((part) => part.reviewHistory.unmapped),
+        duplicates: total((part) => part.reviewHistory.duplicates),
       },
       missingMedia,
       warnings,
-      errors: notes.length ? [] : ["Keine importierbaren Anki-Inhalte mit Karten erkannt."],
+      errors: notes ? [] : ["Keine importierbaren Anki-Inhalte mit Karten erkannt."],
     },
   };
 }
 
-const NOTE_CHUNK_SIZE = 250;
-const REVIEW_CHUNK_SIZE = 500;
+/** The IDs of one import: the same key gives the same ID in every thread that knows the seed. */
+export const importIds = (seed: string) => (key: string) => stableId(`${seed}:${key}`);
 
-export interface ImportSample { note: Note; card: Card; noteTypeSource: NoteTypeSource | null }
-
-export function describeImportGraph(graph: ApkgImportGraph) {
-  const notesById = new Map(graph.notes.map((note) => [note.id, note]));
-  const sourcesById = new Map(graph.noteTypeSources.map((source) => [source.id, source]));
-  const samples: ImportSample[] = [];
-  for (const card of graph.cards) {
-    const note = notesById.get(card.noteId);
-    const noteTypeSource = sourcesById.get(note?.noteTypeSourceId ?? "") ?? null;
-    if (note && !samples.some((sample) => sample.note.id === note.id)) samples.push({ note, card, noteTypeSource });
-    if (samples.length >= 5) break;
-  }
+/** Translates a whole package in this thread, for tests and scripts. */
+export async function translateAnkiPackage(pkg: AnkiPackage, options: { importedAt?: string } = {}): Promise<ApkgImportGraph> {
+  const part = await createPackageTranslator(pkg, { importedAt: options.importedAt ?? new Date().toISOString(), idOf: importIds(makeId()) })(pkg);
+  const { notes, cards, noteSources, reviewEvents } = part;
   return {
-    rootDeckName: graph.decks.find((deck) => deck.parentDeckId === null)?.name ?? "Anki-Import",
-    ankiDeckIds: graph.decks.flatMap((deck) => deck.ankiDeckId ? [deck.ankiDeckId] : []),
-    report: graph.report,
-    samples,
-    counts: {
-      deckCount: graph.decks.length,
-      noteCount: graph.notes.length,
-      cardCount: graph.cards.length,
-      reviewEventCount: graph.reviewEvents.length,
-      mediaCount: graph.mediaFiles.length,
-      ankiGuids: graph.notes.flatMap((note) => note.ankiGuid ? [note.ankiGuid] : []),
-    },
+    ...mergeTranslations(pkg, pkg.detected, [{ ...part, noteCount: notes.length, cardCount: cards.length, reviewEventCount: reviewEvents.length }]),
+    notes,
+    cards,
+    noteSources,
+    reviewEvents: reviewEvents.sort((left, right) => left.answeredAt.localeCompare(right.answeredAt)),
   };
-}
-
-const SAMPLE_MEDIA_MAX_BYTES = 20 * 1024 * 1024;
-
-/** Checked like the commit and capped so the preview stays light. */
-export async function readSampleMedia(graph: ApkgImportGraph, samples: ReadonlyArray<{ note: Note }>) {
-  const filesBySha1 = new Map(graph.mediaFiles.map((file) => [file.sha1, file]));
-  const result: Array<{ name: string; sha1: string; size: number; mimeType: string; bytes: Uint8Array }> = [];
-  let total = 0;
-  for (const sha1 of new Set(samples.flatMap(({ note }) => Object.values(note.media)))) {
-    const file = filesBySha1.get(sha1);
-    if (!file || total + file.size > SAMPLE_MEDIA_MAX_BYTES) continue;
-    const bytes = await file.readBytes();
-    if (await sha1DigestHex(bytes as Uint8Array<ArrayBuffer>) !== sha1) continue;
-    total += bytes.length;
-    result.push({ name: file.name, sha1, size: bytes.length, mimeType: file.mimeType, bytes });
-  }
-  return result;
-}
-
-/**
- * Streams the graph in bounded chunks: decks, templates, notes with their sources and cards, review events and
- * finally each media file, read only now from the archive and checked against its SHA-1.
- */
-export async function* createImportGraphChunks(graph: ApkgImportGraph) {
-  yield { kind: "decks" as const, decks: graph.decks };
-  yield { kind: "note-type-sources" as const, values: graph.noteTypeSources };
-  const cardsByNote = new Map<string, Card[]>();
-  for (const card of graph.cards) cardsByNote.set(card.noteId, [...(cardsByNote.get(card.noteId) ?? []), card]);
-  const sourcesByNote = new Map(graph.noteSources.map((source) => [source.noteId, source]));
-  for (let offset = 0; offset < graph.notes.length; offset += NOTE_CHUNK_SIZE) {
-    const notes = graph.notes.slice(offset, offset + NOTE_CHUNK_SIZE);
-    yield {
-      kind: "notes" as const,
-      notes,
-      noteSources: notes.flatMap((note) => sourcesByNote.has(note.id) ? [sourcesByNote.get(note.id)!] : []),
-      cards: notes.flatMap((note) => cardsByNote.get(note.id) ?? []),
-    };
-  }
-  for (let offset = 0; offset < graph.reviewEvents.length; offset += REVIEW_CHUNK_SIZE) {
-    yield { kind: "reviews" as const, values: graph.reviewEvents.slice(offset, offset + REVIEW_CHUNK_SIZE) };
-  }
-  for (const file of graph.mediaFiles) {
-    const bytes = await file.readBytes();
-    if (bytes.length !== file.size && file.size > 0 || await sha1DigestHex(bytes as Uint8Array<ArrayBuffer>) !== file.sha1) {
-      throw new Error(`Die Mediendatei „${file.name}“ ist beschädigt.`);
-    }
-    yield { kind: "media" as const, file: { name: file.name, sha1: file.sha1, size: bytes.length, mimeType: file.mimeType, bytes } };
-  }
 }

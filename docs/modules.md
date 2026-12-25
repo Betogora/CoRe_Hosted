@@ -67,6 +67,8 @@ Befehlsmodule laufen ohne React; `workspace.ts` erzeugt sie je Arbeitsbereich au
 | `creationWorkflow.ts`, `creationBatch.ts`, `manualCreationDraft.ts` | manuelle Erstellung mit Bildverdeckung, Medienvorbereitung und Entwurf im Tab |
 | `notePresentation.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
 | `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung |
+| `apkgImportInternal.ts`, `apkgImportGraph.ts`, `apkgTranslation.ts` | Paket öffnen, Blöcke auf Threads verteilen und gepackt halten; privat hinter `apkgImport.ts` |
+| `ankiCollection.ts`, `packages/core/rust` | Anki-Datenbank und Zstandard in WebAssembly (ADR-063) |
 | `textImport.ts` | Text- und CSV-Import |
 | `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format und Operationen |
 | `learningDocumentStore.ts`, `cloudLearningDocuments.ts` | Zusammenfassungen, Mindmaps und Quizze: lokale Ablage samt Warteschlange, Abgleich mit der Cloud |

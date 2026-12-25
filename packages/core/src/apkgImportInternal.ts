@@ -1,20 +1,15 @@
 import type { ReviewRating, ReviewSchedulerState } from "./coreTypes.ts";
-import { readSqliteDatabase } from "./sqliteReader.ts";
-import { sha1DigestHex, sha1HexSync } from "./sha1.ts";
-import { readZipArchive } from "./zipReader.ts";
-import { decompress as decompressZstd } from "fzstd";
+import { decodeAnkiRowBatch, hasZstdSignature, openAnkiCollection, unpackAnkiFile, type AnkiCollection, type SqliteRow } from "./ankiCollection.ts";
+import { sha1DigestHex } from "./sha1.ts";
+import { readZipArchive, type ZipEntry } from "./zipReader.ts";
 
 const COLLECTION_NAMES = ["collection.anki21b", "collection.anki21", "collection.anki2"];
 const FIELD_SEPARATOR = "\u001f";
 const SQLITE_SIGNATURE = "SQLite format 3\0";
-const ZSTD_MAGIC = [0x28, 0xb5, 0x2f, 0xfd];
 const textDecoder = new TextDecoder("utf-8");
 let protobufDecoders: Promise<typeof import("./apkgImportProtobuf.ts")> | null = null;
 
-type SqliteRow = Record<string, unknown>;
-interface AnkiDatabase {
-  readTable(tableName: string): SqliteRow[];
-}
+type AnkiDatabase = Pick<AnkiCollection, "readTable">;
 type ZipArchive = Awaited<ReturnType<typeof readZipArchive>>;
 
 function loadProtobufDecoders() {
@@ -132,21 +127,6 @@ function normalizeMediaFileName(value: unknown) {
     .at(-1);
 }
 
-function maybeDecompressZstdBytes(bytes: Uint8Array) {
-  if (!hasZstdSignature(bytes)) return bytes;
-
-  try {
-    return decompressZstd(bytes);
-  } catch {
-    return bytes;
-  }
-}
-
-async function sha1Hex(bytes: Uint8Array<ArrayBuffer>) {
-  if (globalThis.crypto?.subtle) return sha1DigestHex(bytes);
-  return sha1HexSync(bytes);
-}
-
 function inferMimeType(name: string) {
   const normalized = name.toLowerCase();
 
@@ -223,19 +203,9 @@ function getModelsFromCollection(colRows: SqliteRow[]) {
   }));
 }
 
-async function extractApkgArchive(file: Parameters<typeof readZipArchive>[0]) {
-  return readZipArchive(file);
-}
+const hasSqliteSignature = (bytes: Uint8Array) => textDecoder.decode(bytes.subarray(0, SQLITE_SIGNATURE.length)) === SQLITE_SIGNATURE;
 
-function hasSqliteSignature(bytes: Uint8Array) {
-  return textDecoder.decode(bytes.slice(0, SQLITE_SIGNATURE.length)) === SQLITE_SIGNATURE;
-}
-
-function hasZstdSignature(bytes: Uint8Array) {
-  return ZSTD_MAGIC.every((byte, index) => bytes[index] === byte);
-}
-
-async function findReadableCollectionDatabase(archive: ZipArchive) {
+async function openCollection(archive: ZipArchive): Promise<AnkiCollection> {
   const entries = COLLECTION_NAMES.map((name) => archive.getEntry(name)).filter((entry) => entry !== undefined);
 
   if (entries.length === 0) {
@@ -243,34 +213,53 @@ async function findReadableCollectionDatabase(archive: ZipArchive) {
   }
 
   for (const entry of entries) {
-    const bytes = await entry.readBytes();
-
-    if (hasSqliteSignature(bytes)) {
-      return {
-        entry,
-        bytes,
-      };
-    }
-
-    if (hasZstdSignature(bytes)) {
-      let decompressedBytes = null;
-
-      try {
-        decompressedBytes = decompressZstd(bytes);
-      } catch {
-        decompressedBytes = null;
-      }
-
-      if (decompressedBytes && hasSqliteSignature(decompressedBytes)) {
-        return {
-          entry,
-          bytes: decompressedBytes,
-        };
-      }
-    }
+    const collection = await openCollectionEntry(entry);
+    if (collection) return collection;
   }
 
   throw new Error("Keine lesbare SQLite-Collection gefunden. Dieses APKG nutzt vermutlich ein neueres Collection-Format, das der lokale MVP noch nicht entpacken kann.");
+}
+
+/** Null when the entry holds no SQLite file, neither plain nor compressed; newer packages keep a stub beside the real one. */
+async function openCollectionEntry(entry: ZipEntry): Promise<AnkiCollection | null> {
+  const unreadable = new Error();
+  try {
+    return await openAnkiCollection(async ({ append, appendZstd }) => {
+      let format: "sqlite" | "zstd" | null = null;
+      let pending: Uint8Array[] = [];
+      let pendingBytes = 0;
+      const joined = () => {
+        const bytes = new Uint8Array(pendingBytes);
+        let offset = 0;
+        for (const piece of pending) {
+          bytes.set(piece, offset);
+          offset += piece.length;
+        }
+        return bytes;
+      };
+      await entry.readPieces((piece) => {
+        if (format === "sqlite") {
+          append(piece);
+          return;
+        }
+        pending.push(piece);
+        pendingBytes += piece.length;
+        if (format || pendingBytes < SQLITE_SIGNATURE.length) return;
+        const start = joined();
+        if (hasSqliteSignature(start)) {
+          format = "sqlite";
+          append(start);
+          pending = [];
+        } else if (hasZstdSignature(start)) format = "zstd";
+        else throw unreadable;
+      });
+      if (!format) throw unreadable;
+      if (format === "zstd" && !appendZstd(joined())) throw unreadable;
+    });
+  } catch (error) {
+    if (error === unreadable) return null;
+    throw error;
+  }
 }
 
 function parseAnkiDecks(database: AnkiDatabase) {
@@ -295,19 +284,6 @@ function parseAnkiDecks(database: AnkiDatabase) {
     ...deck,
     name: normalizeAnkiDeckPath(deck.name),
   }));
-}
-
-function parseAnkiNotes(database: AnkiDatabase) {
-  return database.readTable("notes");
-}
-
-function parseAnkiCards(database: AnkiDatabase) {
-  return database.readTable("cards");
-}
-
-function parseAnkiReviewHistory(database: { readTable(tableName: string): unknown }, colConf: unknown) {
-  const conf = parseJson(colConf, {});
-  return normalizeAnkiReviewHistory(database.readTable("revlog"), { schedulerV1: Number((conf as { schedVer?: unknown } | null)?.schedVer) === 1 });
 }
 
 async function parsePackageMetadataBytes(bytes: Uint8Array) {
@@ -335,37 +311,53 @@ async function parseAnkiPackageMetadata(archive: ZipArchive) {
     return { version: archive.getEntry("collection.anki21") ? "legacy-2" : "legacy-1" };
   }
 
-  const bytes = maybeDecompressZstdBytes(await metaEntry.readBytes());
+  const bytes = await unpackAnkiFile(await metaEntry.readBytes());
   return await parsePackageMetadataBytes(bytes);
 }
 
 export const ANKI_PACKAGE_MAX_BYTES = 2 * 1024 ** 3;
 
-export interface AnkiPackageMediaFile {
+interface AnkiPackageMediaEntry {
   name: string;
   sha1: string;
   size: number;
   mimeType: string;
-  readBytes(): Promise<Uint8Array>;
+  /** The file's name inside the archive. */
+  entryName: string;
 }
 
-/** Media bytes stay in the archive until read. */
-export interface AnkiPackage {
+export interface AnkiPackageMediaFile extends AnkiPackageMediaEntry {
+  readBytes(): Promise<Uint8Array<ArrayBuffer>>;
+}
+
+/** What every batch of rows needs; media bytes stay in the archive until read. */
+export interface AnkiPackageHead {
   file: { name: string; size: number };
   packageFormat: string;
   collectionCreatedAt: number | null;
+  /** The collection still runs on Anki's v1 scheduler. */
+  schedulerV1: boolean;
   decks: Array<{ id: string; name: string; filtered: boolean }>;
+  models: Record<string, any>;
+  media: { format: string; files: AnkiPackageMediaFile[] };
+}
+
+/** Notes with cards, those cards and their reviews; the last rows also hold reviews of cards the package lacks. */
+export interface AnkiPackageRows {
   notes: any[];
   cards: any[];
-  models: Record<string, any>;
   reviewHistory: AnkiReviewHistoryPayload;
-  media: { format: string; files: AnkiPackageMediaFile[] };
+}
+
+/** `detected` counts every row of the package, also cards without a note and notes without a card. */
+export interface AnkiPackage extends Omit<AnkiPackageHead, "schedulerV1">, AnkiPackageRows {
+  detected: { notes: number; cards: number; reviews: number };
 }
 
 async function readAnkiMediaIndex(archive: ZipArchive): Promise<AnkiPackage["media"]> {
   const mediaEntry = archive.getEntry("media");
   if (!mediaEntry) return { format: "none", files: [] };
-  const mediaBytes = maybeDecompressZstdBytes(await mediaEntry.readBytes());
+  const mediaBytes = await unpackAnkiFile(await mediaEntry.readBytes());
   const legacyMap = parseJson(textDecoder.decode(mediaBytes), null);
   const isLegacy = legacyMap !== null && typeof legacyMap === "object" && !Array.isArray(legacyMap);
   // Modern packages store media file i as ZIP entry "i" and list its SHA-1; legacy packages need hashing.
@@ -380,44 +372,101 @@ async function readAnkiMediaIndex(archive: ZipArchive): Promise<AnkiPackage["med
   const files = descriptors.flatMap(({ zipEntryName, name, sha1, size }) => {
     const entry = archive.getEntry(zipEntryName);
     if (!name || !entry) return [];
-    const readBytes = async () => maybeDecompressZstdBytes(await entry.readBytes()) as Uint8Array<ArrayBuffer>;
-    return [{ name, sha1: sha1 ?? "", size, mimeType: inferMimeType(name), readBytes }];
+    const readBytes = async () => unpackAnkiFile(await entry.readBytes());
+    const file: AnkiPackageMediaFile = { name, sha1: sha1 ?? "", size, mimeType: inferMimeType(name), entryName: zipEntryName, readBytes };
+    return [{ entry, file }];
   });
-  // Reading and hashing mostly wait, so a few files at once take a fraction of the time and still little memory.
-  const unhashed = files.filter((file) => !file.sha1).values();
-  await Promise.all(Array.from({ length: 6 }, async () => {
-    for (const file of unhashed) {
-      const bytes = await file.readBytes();
-      file.sha1 = await sha1Hex(bytes);
-      file.size = bytes.length;
-    }
-  }));
-  return { format: isLegacy ? "legacy-json" : "media-entries", files };
+  const unhashed = new Map<ZipEntry, AnkiPackageMediaFile[]>();
+  for (const { entry, file } of files) {
+    if (file.sha1) continue;
+    const sharing = unhashed.get(entry);
+    if (sharing) sharing.push(file);
+    else unhashed.set(entry, [file]);
+  }
+  await archive.readEntries([...unhashed.keys()], async (entry, stored) => {
+    const bytes = await unpackAnkiFile(stored) as Uint8Array<ArrayBuffer>;
+    const sha1 = await sha1DigestHex(bytes);
+    for (const file of unhashed.get(entry)!) Object.assign(file, { sha1, size: bytes.length });
+  });
+  return { format: isLegacy ? "legacy-json" : "media-entries", files: files.map(({ file }) => file) };
 }
 
-/** Reads `.apkg` and `.colpkg` files up to 2 GiB without materializing the archive or its media. */
-export async function readAnkiPackage(file: Blob & { name: string }, onStep: (step: string) => void = () => {}): Promise<AnkiPackage> {
+/** The head as a message to another thread, which cannot receive functions. */
+export type AnkiPackageHeadMessage = Omit<AnkiPackageHead, "media"> & { media: { format: string; files: AnkiPackageMediaEntry[] } };
+
+export const detachPackageHead = (head: AnkiPackageHead): AnkiPackageHeadMessage => ({ ...head, media: { ...head.media, files: head.media.files.map(({ readBytes, ...entry }) => entry) } });
+
+/** Few packages need media for their translation, so the archive is opened again only for those. */
+export function attachPackageHead(head: AnkiPackageHeadMessage, file: Blob): AnkiPackageHead {
+  let archive: ReturnType<typeof readZipArchive> | null = null;
+  return {
+    ...head,
+    media: {
+      ...head.media,
+      files: head.media.files.map((entry) => ({ ...entry, readBytes: async () => unpackAnkiFile(await (await (archive ??= readZipArchive(file))).getEntry(entry.entryName)!.readBytes()) })),
+    },
+  };
+}
+
+export function decodeAnkiPackageRows(batch: Uint8Array, { schedulerV1 }: Pick<AnkiPackageHead, "schedulerV1">): AnkiPackageRows {
+  const { notes, cards, reviews } = decodeAnkiRowBatch(batch);
+  return { notes, cards, reviewHistory: normalizeAnkiReviewHistory(reviews, { schedulerV1 }) };
+}
+
+/**
+ * Opens `.apkg` and `.colpkg` files up to 2 GiB without materializing the archive, its media or its rows: `rowBatches`
+ * yields blocks for `decodeAnkiPackageRows`, also in another thread, and `detected` is complete after the last one.
+ */
+export async function openAnkiPackage(file: Blob & { name: string }, onStep: (step: string) => void = () => {}): Promise<{
+  head: AnkiPackageHead;
+  rowBatches: AnkiCollection["rowBatches"];
+  detected: AnkiCollection["counts"];
+}> {
   if (!/\.(?:apkg|colpkg)$/i.test(file.name)) throw new Error("Es werden nur Anki-Pakete im Format .apkg oder .colpkg akzeptiert.");
   if (file.size > ANKI_PACKAGE_MAX_BYTES) throw new Error("Die Datei ist größer als 2 GiB und wird nicht im Browser importiert.");
   onStep("validate");
-  const archive = await extractApkgArchive(file);
+  const archive = await readZipArchive(file);
   onStep("collection");
-  const { bytes } = await findReadableCollectionDatabase(archive);
-  const database: AnkiDatabase = readSqliteDatabase(bytes);
-  const colRows = database.readTable("col");
+  // Media are read while the collection unpacks; a damaged collection is still the first failure reported.
+  const mediaIndex = readAnkiMediaIndex(archive);
+  mediaIndex.catch(() => undefined);
+  const collection = await openCollection(archive);
+  const colRows = collection.readTable("col");
   onStep("cards");
   const metadata = await parseAnkiPackageMetadata(archive);
   const createdAt = Number(colRows[0]?.crt);
+  const conf = parseJson(colRows[0]?.conf, {}) as { schedVer?: unknown } | null;
   return {
-    file: { name: file.name, size: file.size },
-    packageFormat: String(metadata.version ?? "unknown"),
-    collectionCreatedAt: Number.isFinite(createdAt) && createdAt > 0 ? createdAt : null,
-    decks: parseAnkiDecks(database),
-    notes: parseAnkiNotes(database),
-    cards: parseAnkiCards(database),
-    models: await getModelsFromDatabase(database, colRows),
-    reviewHistory: parseAnkiReviewHistory(database, colRows[0]?.conf),
-    media: await readAnkiMediaIndex(archive),
+    head: {
+      file: { name: file.name, size: file.size },
+      packageFormat: String(metadata.version ?? "unknown"),
+      collectionCreatedAt: Number.isFinite(createdAt) && createdAt > 0 ? createdAt : null,
+      schedulerV1: Number(conf?.schedVer) === 1,
+      decks: parseAnkiDecks(collection),
+      models: await getModelsFromDatabase(collection, colRows),
+      media: await mediaIndex,
+    },
+    rowBatches: collection.rowBatches,
+    detected: collection.counts,
+  };
+}
+
+/** The whole package at once, for tests and scripts. */
+export async function readAnkiPackage(file: Blob & { name: string }): Promise<AnkiPackage> {
+  const { head, rowBatches, detected } = await openAnkiPackage(file);
+  const batches = [...rowBatches()].map((batch) => decodeAnkiPackageRows(batch, head));
+  const histories = batches.map((batch) => batch.reviewHistory);
+  return {
+    ...head,
+    notes: batches.flatMap((batch) => batch.notes),
+    cards: batches.flatMap((batch) => batch.cards),
+    reviewHistory: {
+      entries: histories.flatMap((history) => history.entries),
+      totalRows: histories.reduce((sum, history) => sum + history.totalRows, 0),
+      skippedRows: histories.reduce((sum, history) => sum + history.skippedRows, 0),
+      resetsByCard: Object.assign({}, ...histories.map((history) => history.resetsByCard)),
+    },
+    detected: detected(),
   };
 }
 

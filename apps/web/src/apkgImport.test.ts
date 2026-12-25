@@ -4,13 +4,14 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { MessageChannel } from "node:worker_threads";
 import { createApkgImportPreview } from "./apkgImport.ts";
-import { readAnkiPackage } from "#core/apkgImportInternal.ts";
 import { APKG_WORKER_PROTOCOL_VERSION, APKG_WORKER_VERSION_MESSAGE } from "./apkgImportWorkerProtocol.ts";
-import { createImportGraphChunks, translateAnkiPackage, type ApkgImportGraph } from "#core/apkgNoteTranslation.ts";
-import { readImportGraph } from "#data/replica/importGraphPort.ts";
+import { createImportGraphChunks, createImportMediaGroups } from "#core/apkgImportGraph.ts";
+import { translateFile } from "./apkgTranslation.ts";
+import { readImportGraph, serveImportGraph } from "#data/replica/importGraphPort.ts";
 import type { ImportGraph, ImportGraphPort, ImportMediaFile } from "#data/workspaceRepository.ts";
 
-type ImportChunk = ReturnType<typeof createImportGraphChunks> extends AsyncIterable<infer Chunk> ? Chunk : never;
+type Items<Stream> = Stream extends AsyncIterable<infer Item> ? Item : never;
+type ImportChunk = Items<ReturnType<typeof createImportGraphChunks>>;
 
 async function fixtureFile(path: string): Promise<File> {
   const bytes = await readFile(new URL(`../../../fixtures/apkg/${path}`, import.meta.url));
@@ -20,7 +21,7 @@ async function fixtureFile(path: string): Promise<File> {
 /** The chunks a commit of this package writes, in their order. */
 async function collectChunks(file: File): Promise<ImportChunk[]> {
   const chunks: ImportChunk[] = [];
-  for await (const chunk of createImportGraphChunks(await translateAnkiPackage(await readAnkiPackage(file)))) chunks.push(chunk);
+  for await (const chunk of createImportGraphChunks(await translateFile(file, () => {}))) chunks.push(chunk);
   return chunks;
 }
 
@@ -79,7 +80,7 @@ const servingScript = (script: WorkerScript): WorkerScript => (worker, request) 
 );
 
 /** Serves the graph as the database's thread would read it. */
-function serve(graph: ImportGraph, saveMedia: (file: ImportMediaFile) => Promise<void> = async () => {}) {
+function serve(graph: ImportGraph, saveMedia: (files: ImportMediaFile[]) => Promise<void> = async () => {}) {
   const { port1, port2 } = new MessageChannel();
   const reader = readImportGraph(port1 as unknown as ImportGraphPort);
   const serving = graph.serve(port2 as unknown as ImportGraphPort, saveMedia);
@@ -208,13 +209,14 @@ test("Lernstände und Wiederholungen werden übernommen und als eigener Abschnit
   assert.equal(cards.filter((card) => card.study.state !== "new").length, 6);
 });
 
-test("Medien werden nach den Inhalten mit geprüfter SHA-1 gestreamt; fehlende Medien stehen im Bericht", async () => {
+test("Medien werden mit geprüfter SHA-1 gestreamt; fehlende Medien stehen im Bericht", async () => {
   const preview = await createApkgImportPreview(await fixtureFile("matrix/media-latest.apkg"));
   const chunks = await collectChunks(await fixtureFile("matrix/media-latest.apkg"));
-  const media = chunksOf(chunks, "media").map((chunk) => chunk.file);
+  const media: ImportMediaFile[] = [];
+  for await (const files of createImportMediaGroups((await translateFile(await fixtureFile("matrix/media-latest.apkg"), () => {})).mediaFiles)) media.push(...files);
   const notes = chunksOf(chunks, "notes").flatMap((chunk) => chunk.notes);
 
-  assert.deepEqual(chunks.map((chunk) => chunk.kind), ["decks", "note-type-sources", "notes", "media", "media", "media"]);
+  assert.deepEqual(chunks.map((chunk) => chunk.kind), ["decks", "note-type-sources", "notes"]);
   assert.deepEqual(media.map((file) => file.name).sort(), ["a&b.png", "mit leerzeichen.png", "Ä-Bild.png"].sort());
   for (const file of media) {
     assert.equal(createHash("sha1").update(file.bytes).digest("hex"), file.sha1, file.name);
@@ -231,15 +233,19 @@ test("Medien werden nach den Inhalten mit geprüfter SHA-1 gestreamt; fehlende M
   for (const file of preview.sampleMedia) assert.equal(createHash("sha1").update(file.bytes).digest("hex"), file.sha1);
 });
 
-test("eine beschädigte Mediendatei bricht den Commit mit ihrem Namen ab", async () => {
-  const graph = {
-    decks: [], notes: [], cards: [], reviewEvents: [], noteTypeSources: [], noteSources: [],
-    mediaFiles: [{ name: "bild.png", sha1: "0".repeat(40), size: 1, mimeType: "image/png", readBytes: async () => new Uint8Array([1]) }],
-  } as unknown as ApkgImportGraph;
+test("eine beschädigte Mediendatei bricht den Commit nach den Inhalten mit ihrem Namen ab", async () => {
+  const damaged = {
+    chunks: [{ kind: "decks" as const, decks: [] }, { kind: "note-type-sources" as const, values: [] }],
+    media: createImportMediaGroups([{ name: "bild.png", entryName: "0", sha1: "0".repeat(40), size: 1, mimeType: "image/png", readBytes: async () => new Uint8Array([1]) }]),
+  };
   const kinds: string[] = [];
 
+  const { port1, port2 } = new MessageChannel();
+  const reader = readImportGraph(port1 as unknown as ImportGraphPort);
+  void serveImportGraph(port2 as unknown as ImportGraphPort, damaged, async () => {});
+
   await assert.rejects(async () => {
-    for await (const chunk of createImportGraphChunks(graph)) kinds.push(chunk.kind);
+    for await (const chunk of reader.chunks) kinds.push(chunk.kind);
   }, { message: "Die Mediendatei „bild.png“ ist beschädigt." });
   assert.deepEqual(kinds, ["decks", "note-type-sources"]);
 });
@@ -311,7 +317,7 @@ test("Parserfehler und Berichtsfehler des Workers bleiben sichtbar", async () =>
 
 test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede gespeicherte Mediendatei", async () => {
   await withFakeWorker(servingScript((worker, request) => {
-    if (request.type === "serve") worker.reply({ type: "media", requestId: request.requestId, file: MEDIA });
+    if (request.type === "serve") worker.reply({ type: "media", requestId: request.requestId, files: [MEDIA] });
     else worker.reply({ type: "served", requestId: request.requestId });
   }), async () => {
     const preview = await createApkgImportPreview(workerFile());
@@ -322,10 +328,10 @@ test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede ge
     assert.equal(preview.commitGraph.cardCount, 1);
 
     const saved: string[] = [];
-    const { serving, close } = serve(preview.commitGraph, async (file) => {
+    const { serving, close } = serve(preview.commitGraph, async (files) => {
       await new Promise((resolve) => setTimeout(resolve));
       assert.equal(worker.requests.length, 2, "der Worker wartet, bis die Datei gespeichert ist");
-      saved.push(file.name);
+      saved.push(...files.map((file) => file.name));
     });
     await serving;
 
@@ -340,7 +346,7 @@ test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede ge
 test("eine nicht speicherbare Mediendatei beendet den Worker mit der Fehlermeldung", async () => {
   await withFakeWorker(servingScript((worker, request) => {
     assert.equal(request.type, "serve", "nach dem Fehler geht keine Antwort an den Worker");
-    worker.reply({ type: "media", requestId: request.requestId, file: MEDIA });
+    worker.reply({ type: "media", requestId: request.requestId, files: [MEDIA] });
   }), async () => {
     const preview = await createApkgImportPreview(workerFile());
     const { serving, close } = serve(preview.commitGraph, async () => { throw new Error("Speicher voll."); });

@@ -63,9 +63,16 @@ const grouped = <T>(items: readonly T[], keyOf: (item: T) => string | null | und
   return groups;
 };
 
-/** Stores a package chunk by chunk, each with its outbox mutations in one transaction. */
+/** Chunks of one transaction. Each transaction waits for the disk, and so does everything that waits for its end. */
+const TRANSACTION_CHUNKS = 4;
+
+/**
+ * Stores a package chunk by chunk, each together with its outbox mutations. The first contents are stored at once so that
+ * learning can begin; later chunks share a transaction until another call waits for the database or the next chunk is not
+ * there yet, as the end of the package waits for its media.
+ */
 export async function runImportCommit(
-  transact: <T>(work: (write: ReplicaWrite) => Promise<T>) => Promise<T>,
+  { write: transact, isAwaited }: { write<T>(work: (write: ReplicaWrite) => Promise<T>): Promise<T>; isAwaited(): Promise<boolean> },
   chunks: AsyncIterable<ImportGraphChunk>,
   { cardCount, deckSettings, reimportTargets, source, resume }: ImportCommitSettings,
   onCommittedCards: (count: number) => void = () => {},
@@ -257,14 +264,29 @@ export async function runImportCommit(
     scope.reviewEventIds.push(...events.map((event) => event.id));
   };
 
-  for await (const chunk of chunks) {
-    await transact((write) => (
-      chunk.kind === "decks" ? commitDecks(write, chunk.decks)
-        : chunk.kind === "note-type-sources" ? commitNoteTypeSources(write, chunk.values)
-          : chunk.kind === "notes" ? commitNotes(write, chunk)
-            : commitReviews(write, chunk.values)
-    ));
-    if (chunk.kind === "notes") onCommittedCards(chunk.cards.length);
+  const queue = chunks[Symbol.asyncIterator]();
+  let upcoming = queue.next();
+  let started = false;
+  for (let next = await upcoming; !next.done; next = await upcoming) {
+    let storedCards = 0;
+    await transact(async (write) => {
+      for (let count = 1; ; count += 1) {
+        const chunk = next.value as ImportGraphChunk;
+        if (chunk.kind === "decks") await commitDecks(write, chunk.decks);
+        else if (chunk.kind === "note-type-sources") await commitNoteTypeSources(write, chunk.values);
+        else if (chunk.kind === "notes") await commitNotes(write, chunk);
+        else await commitReviews(write, chunk.values);
+        if (chunk.kind === "notes") storedCards += chunk.cards.length;
+        let arrived: typeof next | null = null;
+        upcoming = queue.next();
+        upcoming.then((result) => { arrived = result; }, () => undefined);
+        if (await isAwaited() || !started && storedCards || count === TRANSACTION_CHUNKS || !arrived || (arrived as typeof next).done) return;
+        next = arrived;
+      }
+    });
+    if (!storedCards) continue;
+    started = true;
+    onCommittedCards(storedCards);
   }
   if (record) await transact(clearInterruptedImport);
   const unique = (ids: readonly string[]) => [...new Set(ids)].sort();
