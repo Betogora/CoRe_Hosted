@@ -368,6 +368,8 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
 
   for (const template of model.templates) {
     const front = analyzeTemplate(template.front, model);
+    // A front without any field of its own names them in a script or an attribute.
+    if (!front.refs.length) front.refs = analyzeTemplate((template.front.match(/\{\{[^{}#^/]+\}\}/g) ?? []).join(" "), model).refs;
     const back = analyzeTemplate(template.back, model);
     const frontOrdinals = new Set(front.refs.map((ref) => ref.ordinal));
     for (const ref of [...front.refs, ...back.refs]) {

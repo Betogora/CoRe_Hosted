@@ -515,6 +515,16 @@ test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz d
   assert.deepEqual(asked, [["f0"], ["f0"], null, ["f0"], ["f1"], ["f0"], ["f1"]]);
 });
 
+test("Nennt die Vorderseite ihre Felder nur im Script, fragt das, das die Rückseite nicht zeigt", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Kennung", "Zug", "Stellung"], [['<p id="brett"></p><script>zeige("{{Zug}}", "{{Stellung}}")</script>', "{{FrontSide}}<hr id=answer>Zug: {{Zug}}"]]) },
+    notes: [note("100", "8", ["214a", "Dame c7", "8/8"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.report.notetypes[0].fieldRoles, { Stellung: "prompt", Zug: "answer", Kennung: "note" });
+  assert.equal(graph.report.notetypes[0].fallbackNotes, 0);
+});
+
 test("Alte Vorlagen mit Ankis zweiter Klammerschreibweise behalten Frage und Antwort", async () => {
   const graph = await translateAnkiPackage(ankiPackage({
     models: { 8: model("8", ["Kennung", "Frage", "Antwort"], [["{{=<% %>=}}<%Frage%>", "{{=<% %>=}}<div>{{FrontSide}}<hr id=answer><%Antwort%></div>"]]) },

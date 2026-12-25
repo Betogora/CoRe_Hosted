@@ -578,7 +578,7 @@ test("Ein [latex]-Block mit Fließtext wird Text mit Formeln, einer aus einer Fo
   const prose = await show("[latex]% Satz 1<div>Wie lautet die \\textit{\\textbf{Regel}} für $x &lt; 1$ und 5\\%?<br>$$\\int f$$</div>[/latex]");
   assert.match(prose, /Wie lautet die <i><b>Regel<\/b><\/i> für <span class="katex">.* und 5%\? <span class="katex-display">/);
   assert.doesNotMatch(prose, /Satz 1|core-math-error/);
-  assert.match(await show("[latex]Wann heißt ein \\emph{Integral} konvergent?[/latex]"), />Wann heißt ein <i>Integral<\/i> konvergent\?</);
+  assert.match(await show("[latex]Wann heißt ein \\emph{Integral} konvergent, \\dots[/latex]"), />Wann heißt ein <i>Integral<\/i> konvergent, …</);
   assert.match(await show("[latex]\\begin{align*}a &amp;= b\\end{align*}[/latex]"), /^<div class="core-note-field"><span class="katex-display">/);
   assert.match(await show("[latex]\\frac{a}{b} \\cdot c \\text{ mit Kraft und Weg}[/latex]"), /^<div class="core-note-field"><span class="katex-display">/);
   const mixed = await show("[latex]Aus der Zeile eins\\\\[1em] folgt \\begin{align*}a &amp;= b\\end{align*} sowie \\[x=1\\][/latex]");

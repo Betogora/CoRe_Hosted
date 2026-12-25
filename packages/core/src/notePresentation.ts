@@ -182,7 +182,7 @@ function latexText(source: string, formula: (tex: string, display: boolean) => s
       });
     }
     return html.replace(/\\(begin|end)\{(itemize|enumerate)\}/g, (_match, edge: string, list: string) => `<${edge === "end" ? "/" : ""}${list === "itemize" ? "ul" : "ol"}>`)
-      .replace(/\\item\b/g, "<li>").replace(/\\\\(?:\[[^\]]*\])?/g, "<br />").replace(/~/g, "&nbsp;").replace(/\\([%&#_{}$])/g, "$1");
+      .replace(/\\item\b/g, "<li>").replace(/\\l?dots\b/g, "…").replace(/\\\\(?:\[[^\]]*\])?/g, "<br />").replace(/~/g, "&nbsp;").replace(/\\([%&#_{}$])/g, "$1");
   };
   let output = "";
   let cursor = 0;
