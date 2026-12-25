@@ -361,11 +361,14 @@ const layoutCssCache = new WeakMap<NoteTypeSource, PreparedLayoutCss>();
 const layoutAstCache = new WeakMap<LayoutTemplate, Record<"front" | "back", SafeTemplateAstNode[]>>();
 const coreTemplateCache = new WeakMap<LayoutTemplate, CoreTemplate>();
 
-/** `@import`, often of an address with semicolons, and remote `url()` would load from outside the frame; `</style` would end its style element. */
+/** `@import` up to its end, also behind an address or comment with semicolons; comments and strings match first and stay. */
+const CSS_IMPORTS = /\/\*[\s\S]*?\*\/|"[^"\\\n]*(?:\\[\s\S][^"\\\n]*)*"|'[^'\\\n]*(?:\\[\s\S][^'\\\n]*)*'|@import(?:\/\*[\s\S]*?\*\/|"[^"\n]*"|'[^'\n]*'|\([^"')\n]*\)|[^;"'{}])*;?/gi;
+
+/** `@import` and remote `url()` would load from outside the frame; `</style` would end its style element. */
 function layoutCss(source: NoteTypeSource) {
   let prepared = layoutCssCache.get(source);
   if (!prepared) {
-    const css = source.css.replace(/\/\*[\s\S]*?\*\/|@import(?:"[^"]*"|'[^']*'|\([^"')]*\)|[^;"'])*;?/gi, "").replace(/url\(\s*['"]?\s*(?:[a-z][\w+.-]*:)?\/\/[^)]*\)/gi, "none").replace(/<\/style/gi, "<\\/style");
+    const css = source.css.replace(CSS_IMPORTS, (match) => match.startsWith("@") ? "" : match).replace(/url\(\s*['"]?\s*(?:[a-z][\w+.-]*:)?\/\/[^)]*\)/gi, "none").replace(/<\/style/gi, "<\\/style");
     prepared = {
       ownDesign: hasOwnDesign(source.css),
       css,

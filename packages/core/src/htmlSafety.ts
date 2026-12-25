@@ -56,7 +56,7 @@ const SVG_TAGS = Object.fromEntries(Object.entries({
 const SVG_STYLE_PROPERTIES = new Set([...SVG_PAINT, "width", "height", "max-width", "vertical-align"]);
 
 /** A pattern or gradient that a drawing refers to does not stay; without any paint its shape would be black. */
-const withoutPaintReferences = (style: string) => style.replace(/\b(fill|stroke)\s*:\s*url\s*\([^)]*\)/gi, "$1:none");
+const withoutPaintReferences = (style: string) => style.replace(/\b(fill|stroke)\s*:\s*url\s*\([^)]*\)[^;]*/gi, "$1:none");
 
 function sanitizeSvgStyle(value: string) {
   return withoutPaintReferences(value).split(";").filter((declaration) => {
@@ -90,16 +90,24 @@ function sanitizeStyle(value: string) {
     .join(";");
 }
 
+/** The address a browser would load for this attribute value, however often its characters are encoded. */
+function browserAddress(value: string) {
+  for (let previous = ""; previous !== value;) {
+    previous = value;
+    value = friendlyAttrValue(value).replace(/&(?:tab|newline);?/gi, "").replace(/&b?sol;?/gi, "/").replace(/&colon;?/gi, ":");
+  }
+  return value.replace(/[\u0000-\u0020\u007f]+/g, "").replace(/\\/g, "/").toLowerCase();
+}
+
 function isSafeLink(value: string) {
-  const normalized = value.trim().toLowerCase();
+  const normalized = browserAddress(value);
   return !normalized.startsWith("//")
     && (/^(?:https?:|mailto:)/.test(normalized) || !/^[a-z][a-z\d+.-]*:/i.test(normalized));
 }
 
 function isSafeMediaReference(value: string) {
-  const normalized = value.replace(/[\u0000-\u001f\u007f\s]+/g, "").toLowerCase();
-  return !normalized.startsWith("//")
-    && !/(?:^|,)(?:https?:|javascript:|vbscript:)/.test(normalized)
+  const normalized = browserAddress(value);
+  return !/(?:^|,)(?:\/\/|https?:|javascript:|vbscript:)/.test(normalized)
     && (!/^[a-z][a-z\d+.-]*:/i.test(normalized) || normalized.startsWith("data:") || normalized.startsWith("blob:"));
 }
 
@@ -185,7 +193,7 @@ function sanitizeNoteStyle(value: string) {
 }
 
 function isNoteMediaReference(value: string) {
-  const normalized = value.replace(/[\u0000-\u001f\u007f\s]+/g, "").toLowerCase();
+  const normalized = browserAddress(value);
   if (!normalized || normalized.startsWith("//")) return false;
   if (/^data:(?:image|audio|video)\/[\w.+-]+;base64,/.test(normalized)) return true;
   return !/^[a-z][a-z\d+.-]*:/.test(normalized);

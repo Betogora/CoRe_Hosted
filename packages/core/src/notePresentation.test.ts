@@ -331,6 +331,11 @@ test("Ein @import mit Semikolon in der Adresse oder in einem Kommentar nimmt kei
   const css = "/* @import früher */.a{color:red}@import url('https://evil.example/css2?family=X:wght@400;700&display=swap');\n@import \"https://evil.example/b;c\" screen;@import url(https://evil.example/d;e);.x{color:blue}";
   const result = await renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css }), pokemon, "question");
   assert.match(result.srcdoc, /\.a\{color:red\}\s*\.x\{color:blue\}/);
+  for (const rest of ['@import url("a.css") /* Google\'s; font */;.b{color:red}.c{font-family:"X"}', "@import 'a.css;\n.a{font-family:'X'}.b{color:red}.c{color:red}", ".a::after{content:'/*'}.b{color:red}/* x */.c{color:red}"]) {
+    const { srcdoc } = await renderLayout(layoutSource(POKEMON_NAMES, POKEMON_FRONT, POKEMON_FRONT, { css: rest }), pokemon, "question");
+    assert.match(srcdoc, /\.b\{color:red\}.*\.c\{/, rest);
+    assert.doesNotMatch(srcdoc, /@import/);
+  }
 });
 
 test("Ohne eigenes Design, mit Script oder Button und außerhalb des generischen Übersetzers bleibt das CoRe-Design", async () => {

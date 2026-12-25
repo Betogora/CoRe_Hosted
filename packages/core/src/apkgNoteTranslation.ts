@@ -479,14 +479,15 @@ function templateSource(model: AnkiModel) {
 function splitOptions(html: string): string[] {
   const split = (separator: string | RegExp) => html.split(separator).map((part) => part.trim()).filter(hasContent);
   const lines = split(/<br\b[^>]*>|<\/?(?:div|p|li|ul|ol)\b[^>]*>|\n/i);
-  const bars = split("|");
-  if (!html.includes("||") && lines.length > 1 && bars.length > 1) return [];
-  const parts = html.includes("||") ? split("||") : bars.length > 1 ? bars : lines;
+  const rows = lines.map((line, index) => index < lines.length - 1 ? line.replace(/\|$/, "") : line);
+  const separated = lines.slice(0, -1).every((line) => line.endsWith("|"));
+  const parts = html.includes("||") ? split("||") : lines.length < 2 ? split("|") : separated ? rows : lines;
+  if (parts.some((part) => part.includes("|"))) return [];
   const label = /^((?:<[^>]*>|\s)*)([a-z])\s?[).:]\s*/i;
-  const letters = parts.flatMap((part) => label.exec(part)?.[2].toLowerCase() ?? []);
-  const inOrder = (list: string[]) => list.length > 1 && list.every((letter, index) => letter.charCodeAt(0) === 97 + index);
-  if (!inOrder([...letters].sort())) return parts;
-  return inOrder(letters) && letters.length === parts.length ? parts.map((part) => part.replace(label, "$1")) : [];
+  const letters = parts.map((part) => label.exec(part)?.[2].toLowerCase());
+  // A single one, as in `A. Einstein`, belongs to its option.
+  if (letters.filter(Boolean).length > 1 && letters.some((letter, index) => letter && letter.charCodeAt(0) !== 97 + index)) return [];
+  return letters.every(Boolean) ? parts.map((part) => part.replace(label, "$1")) : parts;
 }
 
 /** Community quiz types whose script builds the options: a field per option or one for all, and the letters or numbers of the correct ones. */
@@ -508,7 +509,7 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
     fieldRoles: roles,
     promptKey: () => "choice",
     content: (values) => {
-      const keys = plainText(values[answer] ?? "").toLowerCase().split(/[\s,;+&/|]+/).filter(Boolean).map((key) => key.replace(/[).]$/, ""));
+      const keys = plainText(values[answer] ?? "").toLowerCase().split(/[\s,;+&/|).]+/).filter(Boolean);
       const correct = keys.join("");
       // Letters without separators are only a solution in order; "Bad" is a word.
       if (!(numbered ? /^(?:[a-z]+|\d+)$/ : /^[a-z]+$/).test(correct) || (keys.length > 1 ? keys.some((key) => key.length > 1) : [...correct].sort().join("") !== correct)) return null;

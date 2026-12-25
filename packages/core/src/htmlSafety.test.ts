@@ -122,7 +122,7 @@ test("a single < is text, and an active element vanishes without a trace, unclos
 test("drawings in fields keep shapes, paint and size, but nothing that runs, loads or embeds HTML", () => {
   const drawing = '<svg viewBox="0 0 250 100" style="display:inline-block;height:1.5em" onload="f()"><title>Tonhöhe</title><style>*{fill:red}</style>'
     + '<path d="M25 75 L75 25" style="fill:none;stroke:currentColor;background:url(x)" onclick="f()"></path><circle cx="25" cy="75" r="15" fill="url(https://example.com/a#b)"/>'
-    + '<text x="5" y="67.5" font-size="20">そ</text><rect width="9" style="fill:url(#muster);stroke:red"/><a href="javascript:f()"><foreignObject><img src="https://example.com/a.png"></foreignObject></a><use href="https://example.com/a.svg#b"/><script>f()</script></svg>';
+    + '<text x="5" y="67.5" font-size="20">そ</text><rect width="9" style="fill:url(#muster) red;stroke:red"/><a href="javascript:f()"><foreignObject><img src="https://example.com/a.png"></foreignObject></a><use href="https://example.com/a.svg#b"/><script>f()</script></svg>';
   for (const sanitizer of [sanitizeNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) {
     const safe = sanitizer(drawing);
     assert.match(safe, /<svg viewbox="0 0 250 100" style="[^"]*height:1\.5em">/);
@@ -141,4 +141,12 @@ test("definitions of a drawing and unclosed leftovers neither cover it nor swall
     assert.doesNotMatch(safe, /<rect|<path/);
     assert.equal(sanitizer("davor <!-- <style> -->danach"), "davor danach");
   }
+});
+
+test("remote addresses do not pass encoded, with whitespace or with backslashes", () => {
+  for (const address of ["&sol;&sol;evil.example/p.png", "h&Tab;ttps://evil.example/p.png", "/\\evil.example/p.png", "&#38;#104;ttps://evil.example/p.png", "https&colon;//evil.example/p.png"]) {
+    for (const sanitizer of [sanitizeNoteHtml, sanitizeStyledNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) assert.doesNotMatch(sanitizer(`<img alt="Karte" src="${address}">`), /evil/, address);
+  }
+  assert.doesNotMatch(sanitizeCardHtml('<picture><source srcset="a.png 1x, //evil.example/p.png 2x"></picture>'), /evil/);
+  assert.match(sanitizeNoteHtml('<img src="Bild &amp; Text (1).png">'), /src="Bild &amp; Text \(1\)\.png"/);
 });

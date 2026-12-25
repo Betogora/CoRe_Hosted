@@ -107,9 +107,10 @@ test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async
 
   assert.deepEqual(await chosen("a) Rom|<b>b) Paris</b>|c) Oslo", "a), c)"), ["Rom+", "<b>Paris</b>", "Oslo+"]);
   assert.deepEqual(await chosen("Rom || A. Paris", "B"), ["Rom", "A. Paris+"], "nur fortlaufende Kennungen gehören nicht zur Option");
-  for (const unclear of ["P(A|B)<br>P(B|A)", "a) Erste Zeile<br>zweite Zeile<br>b) Paris", "Wähle:<br>a) Rom<br>b) Paris", "b) Paris|a) Rom"]) {
+  for (const unclear of ["P(A|B)<br>P(B|A)", "a) Erste Zeile<br>zweite Zeile<br>b) Paris", "Wähle:<br>a) Rom<br>b) Paris", "b) Paris|a) Rom", "a) Rom|c) Paris|d) Oslo", "a) |x|<br>b) |y|"]) {
     assert.equal(await chosen(unclear, "A"), false, `offen bleibt, was eine Option ist: ${unclear}`);
   }
+  assert.deepEqual(await chosen("<div>a) Rom|</div><div>b) Paris</div>", "b.)"), ["Rom", "Paris+"], "ein Trenner am Zeilenende trennt nur einmal");
   assert.equal(await chosen("0|A|B|AB", "D) AB"), false, "der Text der Lösung zählt nicht als weitere Buchstaben");
   assert.deepEqual(await chosen("Rom<br>Paris<div>Oslo</div>", "C"), ["Rom", "Paris", "Oslo+"]);
   assert.deepEqual(await chosen("Rom||Paris", "2", "const richtig = parseInt(feld.textContent, 10) - 1"), ["Rom", "Paris+"]);
