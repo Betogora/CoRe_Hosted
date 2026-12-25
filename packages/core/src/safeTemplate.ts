@@ -208,16 +208,15 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
     const styles: Partial<Record<StyleRule["property"], Pick<StyleRule, "value" | "active">>> = {};
     for (const rule of rules) if (!styles[rule.property] && ruleMatches(rule.parts, path)) styles[rule.property] = rule;
     for (const declaration of inline) styles[declaration.property] = declaration;
-    // A button that only drives the card goes; one labelled with a field, such as an answer to choose, shows it.
-    if (tag === "button" && button.end < cursor) {
-      const [label, closed] = source.slice(cursor).split(/<\/(button)\b/i, 2);
+    // A button or link that only drives the card goes; one labelled with a field, such as an answer to choose, shows it.
+    const href = attribute("href").trim();
+    const drives = tag === "button" || (!field && tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick")));
+    if (drives && button.end < cursor) {
+      const [label, closed] = source.slice(cursor).split(/<\/(button|a)\b/i, 2);
       button = { end: cursor + label.length, labelled: Boolean(closed) && /\{\{\s*(?![#^/]|hint:)/.test(label.replace(/<[^>]*>/g, "")) };
     }
-    const control = tag === "button" && !button.labelled;
     const shows = !field && !DRAWING.test(tag) && !path.some((above) => above.tag === "label");
-    const href = attribute("href").trim();
-    const hides = field !== "back" && (control || UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || (styles.opacity?.active && !styles.animation?.active)
-      || (!field && tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick"))));
+    const hides = field !== "back" && ((drives && !button.labelled) || UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || (styles.opacity?.active && !styles.animation?.active));
     // Without the CSS that sets inline elements apart, their texts would run together.
     const display = styles.display?.value ?? "";
     const inRow = open.at(-1)?.row ?? false;

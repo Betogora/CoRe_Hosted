@@ -59,11 +59,12 @@ test("Wörter aus ::before und ::after gehören zur Vorlage, Zierzeichen und Ver
   assert.equal(shown(`<label>{{Extra}}<input type="checkbox"><i class="loes"></i></label>`), `<label>{{Extra}}<input type="checkbox"><i></i></label>`, "beschriftet nur den Schalter");
 });
 
-test("Ein Knopf mit Feld als Beschriftung gehört zur Karte, außer das CSS versteckt ihn; andere Knöpfe fehlen", () => {
+test("Ein Knopf oder Link ohne Ziel mit Feld als Beschriftung gehört zur Karte, außer das CSS versteckt ihn; andere fehlen", () => {
   const css = "button.loesung { display: none }";
   assert.equal(visibleTemplate(`<button class="wahl" onclick="x()">{{A}}</button><button onclick="los()">{{#A}}Los{{/A}}</button>`, css, 0), "<div>{{A}}</div>{{#A}}{{/A}}");
   assert.equal(visibleTemplate(`{{Frage}}<button class="loesung">{{Antwort}}</button>`, css, 0), "{{Frage}}");
   assert.equal(visibleTemplate(`<script>h='<button>'+t</script>{{Frage}}<button>Prüfen</button>{{Bild}}`, css, 0), "{{Frage}}{{Bild}}");
+  assert.equal(visibleTemplate('<a href="#" onclick="suche()">{{Wort}}</a><a href="javascript:hilfe()">Hilfe</a>', "", 0), '<a href="#">{{Wort}}</a>');
 });
 
 test("Eine Einblendung aus einer eigenen Regel macht durchsichtige Teile sichtbar", () => {

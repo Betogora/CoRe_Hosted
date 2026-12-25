@@ -559,7 +559,9 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
           context.typedCloze = "hidden";
           continue;
         }
-        const supplement = ["extra", "source", "note"].includes(core?.fields.get(node.fieldId)?.role ?? "");
+        const role = core?.fields.get(node.fieldId)?.role ?? "";
+        // A field that is no card text, such as a colour, still counts inside a tag.
+        const supplement = role === "extra" || role === "source" || (role === "note" && !inTag);
         if (supplement && core!.side === "question") {
           if (!node.filters.some((filter) => filter.startsWith("tts"))) core!.withheld.add(node.fieldId);
           continue;

@@ -664,3 +664,10 @@ test("Ein Zusatz, den die Vorlage nur vorn zeigt, folgt nach der Antwort", async
   assert.equal(await text("question"), "Wo?");
   assert.equal(await text("answer"), "Hier Extra Beispiel");
 });
+
+test("Eine Farbe aus einem Feld gilt auch auf der Vorderseite, das Feld selbst steht dort nicht", async () => {
+  const source = layoutSource(["Wort", "Farbe", "Artikel"], '<span style="color: {{Farbe}}">{{Wort}}</span><p>{{Farbe}}</p>', "{{Artikel}}", { css: PLAIN_CSS });
+  const question = await renderLayout(source, ["Haus", "#0055aa", "das"], "question", { fields: [["Wort", "prompt"], ["Farbe", "note"], ["Artikel", "answer"]], interaction: asks(["f0"], ["f2"]) });
+  assert.match(bodyOf(question), /<span style="color:#[\da-f]{6}">Haus<\/span>/);
+  assert.equal(question.accessibleText, "Haus");
+});
