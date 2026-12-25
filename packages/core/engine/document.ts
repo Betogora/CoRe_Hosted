@@ -877,10 +877,17 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     return name.normalize("NFC").toLowerCase();
   };
   const mediaFile = (value: string) => media.get(localName(value) ?? "") ?? null;
-  /** Ends the run over a file that Anki would have. One that the package itself lacks is missing there too. */
+  /** Whether the card's own text names a file, outside its scripts: the import keeps those, so that the package lacks what is missing. */
+  const named = (name: string) => {
+    const text = (input.question + input.answer).replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&amp;", "&").normalize("NFC").toLowerCase();
+    return [name, encodeURI(name), encodeURIComponent(name)].some((form) => text.includes(form.toLowerCase()));
+  };
+  /** Ends the run over a file that Anki may have. One that the package itself lacks is missing there too. */
   const lacks = (value: string) => {
     const name = localName(value);
-    if (name && (media.has(name) || name.startsWith("_anki/") || !input.packaged || input.packaged.some((file) => file.normalize("NFC").toLowerCase() === name))) refuse(`file ${name}`);
+    if (!name) return;
+    const recorded = /^_|\.(?:m?js|css|json)$/.test(name);
+    if (media.has(name) || name.startsWith("_anki/") || (recorded ? !input.packaged || input.packaged.some((file) => file.normalize("NFC").toLowerCase() === name) : !named(name))) refuse(`file ${name}`);
   };
   class HTMLImageElement extends HTMLElement {
     updated(name: string) { if (name === "src") { this.parts.loaded = false; this.parts.awaited = false; this.expect(); } }
@@ -888,7 +895,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     expect() {
       const source = this.getAttribute("src");
       if (!source || this.parts.awaited || this.parts.loaded) return;
-      if (input.packaged && mediaFile(source) === null) lacks(source);
+      if (mediaFile(source) === null) lacks(source);
       this.parts.awaited = true;
       later(() => { this.parts.loaded = true; dispatch(this, new Event(/^(?:data|blob):/i.test(source) || mediaFile(source) !== null ? "load" : "error")); }, 1);
     }
@@ -1493,6 +1500,14 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       link.replaceWith(fold);
       text.remove();
     }
+    const shows = (address: string | null) => { if (address && mediaFile(address) === null) lacks(address); };
+    const paints = (css: string | null) => { for (const [, double, single, bare] of css?.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s][^()"']*))/gi) ?? []) shows((double ?? single ?? bare).trim()); };
+    for (const element of copy.descendants() as Iterable<any>) {
+      if (/^(?:img|audio|video|source)$/.test(element.localName)) { shows(element.getAttribute("src")); shows(element.getAttribute("poster")); }
+      if (element.localName === "image" && localName(element.getAttribute("href") ?? element.getAttribute("xlink:href") ?? "")) refuse("image inside a drawing");
+      paints(element.getAttribute("style"));
+    }
+    styles.forEach(paints);
     if (elements.some((element: any) => /^(?:iframe|object|embed)$/.test(element.localName) && isRendered(element))) refuse("page inside the card");
     if (parts[0] === content) copy.firstChild!.replaceWith(...copy.firstChild!.kids);
     // A card that lost its footing without a library is no whole card.

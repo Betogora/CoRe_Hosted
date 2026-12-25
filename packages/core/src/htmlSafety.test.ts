@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedCss, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
+import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
 
 test("card HTML sanitizer preserves rich card markup and local media", () => {
   const sanitized = sanitizeCardHtml(
@@ -155,6 +155,16 @@ test("remote addresses do not pass encoded, with whitespace or with backslashes"
 test("lists keep their own numbering", () => {
   const list = '<ol start="3" type="a"><li>drei</li><li value="18">achtzehn</li></ol>';
   for (const sanitizer of [sanitizeNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) assert.equal(sanitizer(list), list);
+});
+
+test("inline styles from scripts load files of the package or nothing", () => {
+  const styles = (style: string) => sanitizeScriptedAttributes({ style }, (name) => name === "Bild 1.png" ? name : null).style ?? "";
+  assert.equal(styles("color:red;background-image:url(\"Bild%201.png\");width:3px"), "color:red;background-image:url('Bild 1.png');width:3px");
+  assert.equal(styles("background:url( Bild 1.png ) no-repeat"), "background:url('Bild 1.png') no-repeat");
+  for (const attack of [
+    "background:url(https://evil.example/a)", "background:url('Bild 1.png'),url(//evil.example/a)", "background:url('Bild 1.png') image-set('//evil.example/a' 1x)", "background:u\\72l(//evil.example/a),url('Bild 1.png')",
+    "background:url('Bild 1.png'), url (//evil.example/a)", "--x:url(//evil.example/a)", "background:url('Bild 1.png", "background:url(Bild 1.png\\) url(//evil.example/a)", "src:url('Bild 1.png') expression(alert(1))",
+  ]) assert.equal(styles(attack), "", attack);
 });
 
 test("CSS from scripts loads files of the package or nothing", () => {

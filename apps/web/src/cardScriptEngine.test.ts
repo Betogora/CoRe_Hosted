@@ -78,6 +78,16 @@ test("engine: a file of the package that did not come along ends the card, one t
   for (const code of ["fetch('_daten.json')", "const all = new XMLHttpRequest(); all.open('GET', '_daten.json'); all.send()", "import('./_daten.json')", "p.innerHTML = '<link rel=stylesheet href=_daten.json>'", "p.innerHTML = '<img src=_daten.json>'"]) {
     assert.equal(refusal(card(script(`try { ${code}; } catch {}`), { packaged: ["_daten.json"] })), "file _daten.json", code);
   }
+  for (const code of ["p.style.backgroundImage = 'url(_bild.png)'", "p.innerHTML = '<style>p{background:url( \"_bild.png\" )}</style>'", "p.innerHTML = '<audio src=_bild.png>'", "p.innerHTML = '<video><source src=_bild.png></video>'", "p.innerHTML = '<img src=_bild.png>'"]) {
+    assert.equal(refusal(card(script(code), { packaged: ["_bild.png"] })), "file _bild.png", code);
+    assert.equal(refusal(card(script(code), { packaged: null })), "file _bild.png", code);
+    assert.equal(refusal(card(script(code), { packaged: ["_bild.png"], media: ["_bild.png"] })), null, code);
+    assert.equal(refusal(card(script(code))), null, code);
+  }
+  // Only fields and templates are sure to have brought along a file without the underscore.
+  assert.equal(refusal(card(script("p.innerHTML = '<img src=pk' + 129 + '.png>'"))), "file pk129.png");
+  assert.equal(refusal(card(`<img src="Bild%20(1).png">${script("document.images[0].src += ''")}`)), null);
+  assert.equal(refusal(card(script("p.innerHTML = '<svg><image href=x.png /></svg>'"), { media: ["x.png"] })), "image inside a drawing");
   assert.equal(refusal(card('<script src="/_anki/js/mathjax.js"></script>')), "file _anki/js/mathjax.js");
 });
 

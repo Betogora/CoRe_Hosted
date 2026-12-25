@@ -373,6 +373,7 @@ test("Karten mit Scripts: Töne kommen aus dem Paket, und eine bösartige Ausgab
   for (const part of ["<a ", "<!--", "<", "[sound:", "\\(", "\\(x\\)", "\\[", "[latex]", "[$]", "<math>", "<annotation>", "<audio>", '<code id="typeans">', "&", "&#", " ", "<eigen>", "<b style='", '<a href="']) {
     const started = performance.now();
     await renderScripted(part.repeat(1_000_000 / part.length));
+    await renderScripted(`\\(${part.repeat(200_000 / part.length)}\\)`);
     assert.ok(performance.now() - started < 5_000, `${part}: ${Math.round(performance.now() - started)} ms`);
   }
   for (const part of ["url(", "url( ", 'url("', "url('x' ", " src='", ' src="x', "[a=", "[a=x ", "@import ", "/*", "a{b:url(", "a[b=c]{", "\\", "}", '"']) for (const styles of [part.repeat(1_000_000 / part.length), `${part.repeat(1_000_000 / part.length)}{}`, `url(a${part.repeat(1_000_000 / part.length)}`]) {

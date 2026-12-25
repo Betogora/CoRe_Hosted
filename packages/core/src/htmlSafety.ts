@@ -324,17 +324,32 @@ const CONTROL_ATTRIBUTES: Record<string, string[]> = {
 };
 const SCRIPTED_GLOBAL_ATTRIBUTES = [...GLOBAL_ATTRIBUTES, "hidden"];
 const scriptedAllowList: Record<string, string[]> = { ...layoutAllowList, ...Object.fromEntries(Object.entries(CONTROL_ATTRIBUTES).map(([tag, attributes]) => [tag, [...SCRIPTED_GLOBAL_ATTRIBUTES, ...attributes]])) };
-const scriptedHtmlFilter = (elements: Iterable<string> = [], attributes: ReadonlySet<string> = new Set()) => new FilterXSS({
+const INLINE_URL = /url\(\s*(?:"([^"\\]*)"\s*|'([^'\\]*)'\s*|([^()"'\\\s][^()"'\\]*))\)/gi;
+/** Inline declarations of a card after its scripts: beside what the original layout keeps, a file of the package as an image. */
+const sanitizeScriptedStyle = (value: string, file: PackageFile) => value.split(";").flatMap((declaration) => {
+  const colon = declaration.indexOf(":");
+  if (!/^\s*[\w-]+\s*$/.test(declaration.slice(0, Math.max(colon, 0))) || !/url\(/i.test(declaration)) return sanitizeLayoutStyle(declaration) || [];
+  const names: string[] = [];
+  const rest = declaration.slice(colon + 1).replace(INLINE_URL, (match, double?: string, single?: string, bare?: string) => {
+    const name = packageFile((double ?? single ?? bare!).trim(), file);
+    if (!name || /["'\\();<>]/.test(name)) return match;
+    names.push(name);
+    return "#";
+  });
+  if (!names.length || !SAFE_CSS_VALUE.test(rest.trim())) return [];
+  let index = 0;
+  return `${declaration.slice(0, colon)}:${declaration.slice(colon + 1).replace(INLINE_URL, () => `url('${names[index++]}')`)}`;
+}).join(";").trim();
+const scriptedHtmlFilter = (file: PackageFile, elements: Iterable<string> = [], attributes: ReadonlySet<string> = new Set()) => new FilterXSS({
   ...options,
   allowList: { ...scriptedAllowList, ...Object.fromEntries([...elements].map((name) => [`x-${name}`, SCRIPTED_GLOBAL_ATTRIBUTES])) },
   onIgnoreTagAttr(tag, name, value, isWhiteAttr) {
     return attributes.has(name.toLowerCase()) ? `data-x-${name.toLowerCase()}="${escapeAttrValue(value)}"` : options.onIgnoreTagAttr!(tag, name, value, isWhiteAttr);
   },
   safeAttrValue(tag, name, value, cssFilter) {
-    return name === "style" ? escapeAttrValue(sanitizeLayoutStyle(friendlyAttrValue(value))) : options.safeAttrValue!(tag, name, value, cssFilter);
+    return name === "style" ? escapeAttrValue(sanitizeScriptedStyle(friendlyAttrValue(value), file)) : options.safeAttrValue!(tag, name, value, cssFilter);
   },
 });
-const plainScriptedHtmlFilter = scriptedHtmlFilter();
 
 const ATTRIBUTE_SELECTOR = /\[\s*([a-z][\w-]*)((?:\s*[~|^$*]?=\s*(?:"[^"]*"|'[^']*'|[^[\]"'\s]+)(?:\s+[is])?)?\s*)\]/gi;
 
@@ -412,8 +427,7 @@ export function sanitizeScriptedCss(css: string, file: PackageFile) {
  */
 export function sanitizeScriptedHtml(card: string, styles: string, { links, file }: { links: ReadonlySet<string>; file: PackageFile }) {
   const own = ownNames(card, styles);
-  const filter = own.elements.size || own.attributes.size ? scriptedHtmlFilter(own.elements, own.attributes) : plainScriptedHtmlFilter;
-  const html = sanitize(filter, own.html).replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/\s(src|srcset|poster|href)="([^"]*)"/gi, (_match, attribute: string, escaped: string) => {
+  const html = sanitize(scriptedHtmlFilter(file, own.elements, own.attributes), own.html).replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/\s(src|srcset|poster|href)="([^"]*)"/gi, (_match, attribute: string, escaped: string) => {
     const value = friendlyAttrValue(escaped).replace(/&amp;/g, "&").trim();
     if (attribute.toLowerCase() === "href") return links.has(value) && !value.startsWith("#") ? ` href="${escaped}"` : "";
     if (/^data:(?:image|audio|video)\//i.test(value)) return ` ${attribute}="${escaped}"`;
@@ -430,8 +444,8 @@ export const linkAddresses = (html: string) => new Set([...html.replace(/<script
   .map((match) => friendlyAttrValue(match[1] ?? match[2] ?? match[3]).replace(/&amp;/g, "&").trim()));
 
 /** Class, style and `data-*` that scripts set on the elements around a card. */
-export function sanitizeScriptedAttributes(attributes: Record<string, string>) {
-  const element = plainScriptedHtmlFilter.process(`<div${Object.entries(attributes).filter(([name]) => /^(?:class|style|data-[\w-]+)$/.test(name)).map(([name, value]) => ` ${name}="${escapeAttrValue(value)}"`).join("")}></div>`);
+export function sanitizeScriptedAttributes(attributes: Record<string, string>, file: PackageFile) {
+  const element = scriptedHtmlFilter(file).process(`<div${Object.entries(attributes).filter(([name]) => /^(?:class|style|data-[\w-]+)$/.test(name)).map(([name, value]) => ` ${name}="${escapeAttrValue(value)}"`).join("")}></div>`);
   return Object.fromEntries([...element.matchAll(/\s([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value]));
 }
 

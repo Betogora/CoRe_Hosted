@@ -772,7 +772,7 @@ async function renderOriginalLayout(request: LayoutRequest): Promise<NotePresent
 }
 
 /** The frame of an original layout around its expanded template, or around what the template's scripts made of it. */
-async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css: string; media: string[]; page: CardScriptPage }): Promise<NotePresentationResult> {
+async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css: string; media: string[] } & Pick<CardScriptPage, "body" | "root">): Promise<NotePresentationResult> {
   const { side, surface, theme, mathCss, note, card, source } = request;
   const diagnostics: TemplateDiagnostic[] = [];
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
@@ -792,7 +792,7 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   const night = theme.mode === "dark" ? "body.nightMode{background-color:#2c2c2c;color:#fcfcfc}" : "";
   return {
     srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${scripted?.css ?? css}${mathCss}`, theme.mode, surface === "review", `card card${ordinal}`,
-      scripted && { body: sanitizeScriptedAttributes(scripted.page.body), root: sanitizeScriptedAttributes(scripted.page.root) }),
+      scripted),
     accessibleText: notePlainText(body),
     mediaReferences: [...new Set([...noteContentMediaRefs(note.content), ...media, ...(scripted?.media ?? [])])],
     interactions: [...interactions],
@@ -819,13 +819,21 @@ function withComparison(html: string, typedAnswer: string) {
 /** What the engine never writes. Without it, patterns that look for the end of a tag stay fast on millions of characters. */
 const BROKEN_TAG = /<[^<>]*(?:<|$)/;
 const FORMULAS = [[/\\\(/g, "\\)"], [/\\\[/g, "\\]"], [/\[\$\]/g, "[/$]"], [/\[\$\$\]/g, "[/$$]"], [/\[latex\]/g, "[/latex]"], [/<math\b/g, "</math>"], [/<annotation\b/g, "</annotation>"]] as const;
-/** Setting so many formulas would hold the app up; so would the search, which runs from every start without an end to the end of the card. */
+/** Setting so many or so long formulas would hold the app up; so would the search, which runs from every start without an end to the end of the card. */
 const tooManyFormulas = (html: string) => {
   const text = html.toLowerCase();
   return FORMULAS.some(([start, end]) => {
-    const starts = [...text.matchAll(start)];
     const last = text.lastIndexOf(end);
-    return starts.length > 2_000 || starts.filter(({ index }) => index > last).length > 10;
+    let [count, open, length, at] = [0, 0, 0, 0];
+    for (const { index } of text.matchAll(start)) {
+      if (index > last) open += 1;
+      else if (index >= at) {
+        at = text.indexOf(end, index);
+        length += at - index;
+      }
+      if (++count > 2_000 || open > 10 || length > 40_000) return true;
+    }
+    return false;
   });
 };
 
@@ -855,7 +863,7 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
     const found = file(name.replace(/&amp;/g, "&").trim());
     return found ? `[sound:${found}]` : "<audio controls></audio>";
   });
-  return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer), { css, media, page });
+  return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer), { css, media, body: sanitizeScriptedAttributes(page.body, file), root: sanitizeScriptedAttributes(page.root, file) });
 }
 
 export async function renderCard({ note, card, side, surface, theme, mathCss = "", typedAnswer, noteTypeSource, deckName = "", scripts }: {
