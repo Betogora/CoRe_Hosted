@@ -72,7 +72,7 @@ test("Ungültige Übersetzungen fallen auf eine Feldliste zurück, ohne die Anki
     cards: [card("200", "100")],
   }), { importedAt: IMPORTED_AT });
 
-  assert.deepEqual(graph.notes[0].translator, { id: "field-list", version: 3 });
+  assert.deepEqual(graph.notes[0].translator, { id: "field-list", version: 4 });
   assert.equal(graph.notes[0].content.interaction.kind, "reveal");
   assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["anki-0", "200"]]);
   assert.equal(graph.report.notetypes[0].translator.id, "multiple-choice-for-anki");
@@ -184,7 +184,7 @@ test("Geänderte Basic-Vorlagen und Zusatzfelder werden generisch übersetzt; nu
   const changed = model("3", ["Front", "Back"], [["Frage: {{Front}}", "{{FrontSide}}<hr id=answer>{{Back}}"]], { stock: 1 });
   const anking = model("4", ["Text", "Extra", "Personal Notes", "One by one", "Amboss-Link"], [[
     '{{cloze:Text}}{{#Personal Notes}}<a class="hint" onclick="toggle()">Notizen</a><div>{{Personal Notes}}</div>{{/Personal Notes}}',
-    "{{cloze:Text}}<hr>{{Extra}}{{Amboss-Link}}",
+    "{{cloze:Text}}<hr>{{Extra}}{{Amboss-Link}}<script>var einzeln = '{{One by one}}'</script>",
   ]], { kind: 1, stock: 5 });
   const graph = await translateAnkiPackage(ankiPackage({
     models: { 1: basic, 3: changed, 4: anking },

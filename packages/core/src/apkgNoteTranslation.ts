@@ -162,7 +162,7 @@ const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 3 };
 const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 1 };
 const ANKING = { id: "anking", version: 4 };
 const GENERIC = { id: "generic", version: 7 };
-const FIELD_LIST = { id: "field-list", version: 3 };
+const FIELD_LIST = { id: "field-list", version: 4 };
 const DAY_MS = 86_400_000;
 
 /** Null for a time beyond year 9999: some generators write milliseconds or arbitrary numbers into Anki's seconds. */
@@ -362,8 +362,9 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   const rubyModes = new Map<number, "furigana" | "kana" | "kanji">();
   const concealed = new Set<string>();
   const folds = new Set<number>();
-  // What only a script writes onto the card follows the answer, as other concealed fields do.
-  const scriptedFields = new Set((templateSource(model).match(/<script\b[\s\S]*?<\/script>/gi) ?? []).flatMap(fieldNames));
+  // What only a script writes onto the card follows the answer, as other concealed fields do. The known types name no
+  // content there, only switches such as AnKing's `One by one`.
+  const scriptedFields = new Set(translator !== GENERIC ? [] : (templateSource(model).match(/<script\b[\s\S]*?<\/script>/gi) ?? []).flatMap(fieldNames));
   model.fields.forEach((name, ordinal) => {
     if (METADATA_FIELD.test(name.trim())) assign(ordinal, "note");
     else if (SOURCE_FIELD.test(name.trim())) assign(ordinal, "source");
