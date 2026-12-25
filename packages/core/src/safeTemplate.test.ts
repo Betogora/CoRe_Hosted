@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { visibleField, visibleTemplate } from "./safeTemplate.ts";
+import { compileSafeTemplate, rubyText, visibleField, visibleTemplate } from "./safeTemplate.ts";
 
 test("Vorlagen ohne Skripte lassen weg, was ihr CSS auf dieser Seite versteckt", () => {
   const css = `
@@ -85,4 +85,10 @@ test("Was das CSS in einem Feld nebeneinander oder untereinander setzt, läuft o
   assert.equal(visible("back")("Info", '<div class="marken"><span>N2</span><span>selten</span></div>'), '<div class="marken"> <span>N2</span>  <span>selten</span> </div>');
   assert.equal(visible("front")("Info", 'Wort<span class="zeile">Satz</span>'), 'Wort <span class="core-line" class="zeile">Satz</span> ');
   assert.equal(visible("back")("Info", '<b class="hl">es</b><b class="zu">sen</b>'), '<b class="hl">es</b><b class="zu">sen</b>', "Versteckte Teile bleiben hinten stehen.");
+});
+
+test("Dreifache Klammern und geschützte Leerzeichen vor Lesungen gelten wie in Anki", () => {
+  assert.deepEqual(compileSafeTemplate("{{{Wort}}}", [{ id: "f0", name: "Wort" }]).ast.nodes, [{ kind: "field", fieldId: "f0", sourceName: "Wort", filters: [] }, { kind: "text", value: "}" }]);
+  assert.equal(rubyText("これは&nbsp;漢字[かんじ]", "furigana"), "これは<ruby>漢字<rt>かんじ</rt></ruby>");
+  assert.equal(rubyText("日本&nbsp;語[ご]", "kanji"), "日本語");
 });

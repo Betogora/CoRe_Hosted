@@ -16,7 +16,8 @@ export function compileSafeTemplate(source: string, fields: readonly { id: strin
     const index = match.index ?? 0;
     if (index > cursor) stack.at(-1)?.nodes.push({ kind: "text", value: source.slice(cursor, index) });
     cursor = index + match[0].length;
-    const expression = match[1].trim();
+    // Anki ignores further braces before the name, as in `{{{Field}}}`.
+    const expression = match[1].replace(/^\{+/, "").trim();
     const control = expression[0];
     if (control === "#" || control === "^") {
       const sourceName = expression.slice(1).trim();
@@ -283,5 +284,5 @@ export function visibleField(source: string, css: string, ordinal: number, side:
 export function rubyText(html: string, mode: "furigana" | "kana" | "kanji"): string {
   const part = (base: string, reading: string) => mode === "kana" ? reading : mode === "kanji" ? base : `<ruby>${base}<rt>${reading}</rt></ruby>`;
   return html.replace(/<ruby>([^<]*)<rt>([^<]*)<\/rt><\/ruby>/g, (_match, base: string, reading: string) => part(base, reading))
-    .replace(/ ?([^ >[\]]+?)\[([^\]]+?)\]/g, (match, base: string, reading: string) => reading.startsWith("sound:") ? match : part(base, reading));
+    .replace(/&nbsp;/g, " ").replace(/ ?([^ >[\]]+?)\[([^\]]+?)\]/g, (match, base: string, reading: string) => reading.startsWith("sound:") ? match : part(base, reading));
 }
