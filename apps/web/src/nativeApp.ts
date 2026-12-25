@@ -32,6 +32,7 @@ const LearnStatus = registerPlugin<{
   setToday(options: { today: TodayStatus | null }): Promise<void>;
   setIconCount(options: { count: number }): Promise<void>;
   showLive(live: LiveLearning): Promise<void>;
+  setLearning(options: { learning: boolean }): Promise<void>;
   offers(): Promise<{ widget: boolean; iconCount: boolean }>;
   addWidget(): Promise<void>;
   addListener(event: "opened", listener: (target: LaunchTarget) => void): Promise<PluginListenerHandle>;
@@ -184,6 +185,7 @@ export async function startNativeApp() {
       if (connection?.saveData) return "none";
       return connection?.type === "wifi" || connection?.type === "ethernet" ? "media" : "texts";
     },
+    setLearning: (learning) => void LearnStatus.setLearning({ learning }),
     outside: {
       allowed: notificationsAllowed,
       allow: async () => (await LocalNotifications.requestPermissions()).display === "granted",

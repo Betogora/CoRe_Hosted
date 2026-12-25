@@ -50,6 +50,7 @@ import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import type { AccountMediaStore } from "../mediaStore.ts";
 import type { CardEditorTab } from "../appNavigation.ts";
 import { isOnline } from "#core/host.ts";
+import { platform } from "../platform.ts";
 
 export interface StudyModeProps extends Partial<Pick<GlobalSchedulerPreferences, "dayStartHour" | "learnAheadMinutes" | "leechThreshold" | "easyDays">> {
   shortcutsSuspended?: boolean;
@@ -145,6 +146,10 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   const [showShortcuts, setShowShortcuts] = React.useState(false);
   const [confirmSuspend, setConfirmSuspend] = React.useState(false);
   React.useEffect(() => { document.title = documentTitle("lernen", deck.name); }, [deck.name]);
+  React.useEffect(() => {
+    platform.setLearning(true);
+    return () => platform.setLearning(false);
+  }, []);
   const [showSidePanel, setShowSidePanel] = React.useState(false);
   const [sideWidth, setSideWidth] = React.useState(0);
   const sidePanelId = React.useId();

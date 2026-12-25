@@ -82,6 +82,13 @@ public class LearnStatusPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setLearning(PluginCall call) {
+        MainActivity activity = (MainActivity) getActivity();
+        activity.runOnUiThread(() -> activity.setLearning(Boolean.TRUE.equals(call.getBoolean("learning"))));
+        call.resolve();
+    }
+
+    @PluginMethod
     public void offers(PluginCall call) {
         JSObject offers = new JSObject();
         offers.put("widget", AppWidgetManager.getInstance(getContext()).isRequestPinAppWidgetSupported());

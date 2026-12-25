@@ -16,6 +16,8 @@ export interface Platform {
   onSharedFile: (listener: () => void) => () => void;
   /** What may load ahead over the present connection; null on the website, whose browser frees storage on its own. */
   supplyScope: (() => DeviceSupplyScope) | null;
+  /** The app keeps the screen on during a study session; the website leaves it to the browser. */
+  setLearning: (learning: boolean) => void;
   /** What the device shows of learning while the app is in the background; null on the website, which cannot. */
   outside: {
     /** Whether notifications are allowed. */
@@ -50,5 +52,6 @@ export const platform: Platform = {
   // The browser opens the page anew for a shared file.
   onSharedFile: () => () => undefined,
   supplyScope: null,
+  setLearning() {},
   outside: null,
 };
