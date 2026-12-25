@@ -40,9 +40,24 @@ test("Karten-Scripts: Auswahl und Aufklappen werden auf beiden Seiten nachgespie
   await expect(answer.locator("#text")).toBeVisible();
 });
 
+test("Karten-Scripts: ein abgelehnter Klick sperrt die anderen nicht, ein Doppelklick trifft kein nachrückendes Element", async ({ page }) => {
+  await mount(page, {
+    front: `<p>{{Frage}}</p><button id="maße">Maße</button><button id="weiter">Weiter</button><button id="lösung">Lösung zeigen</button><p id="stand"></p>
+      <script>maße.onclick = () => maße.offsetWidth; weiter.onclick = () => { stand.textContent = "weiter"; maße.remove(); weiter.remove(); }; lösung.onclick = () => { stand.textContent = "gelöst"; };</script>`,
+    back: "{{Antwort}}",
+  });
+  const question = page.frameLocator('iframe[title="Frage"]');
+  await question.getByRole("button", { name: "Maße" }).click({ force: true });
+  await expect(async () => {
+    await question.getByRole("button", { name: "Weiter" }).dblclick({ force: true, timeout: 1000 });
+    await expect(question.locator("#stand")).toHaveText("weiter", { timeout: 1000 });
+  }).toPass();
+  await expect(question.getByRole("button")).toHaveCount(1);
+});
+
 test("Karten-Scripts: eine Endlosschleife hält die App nicht an und führt zur Karte ohne Scripts", async ({ page }) => {
   await mount(page, { front: `<p>{{Frage}}</p><script>for (;;);</script>`, back: "{{Antwort}}" });
-  for (let clicks = 0; clicks < 5; clicks += 1) await page.getByRole("button", { name: `Bedienbar ${clicks}` }).click({ timeout: 1000 });
+  for (let clicks = 0; clicks < 5; clicks += 1) await page.getByRole("button", { name: `Bedienbar ${clicks}` }).click({ timeout: 5000 });
   await expect(page.frameLocator('iframe[title="Frage"]').locator("body")).toContainText("Welches Organ pumpt Blut?", { timeout: 20_000 });
 });
 

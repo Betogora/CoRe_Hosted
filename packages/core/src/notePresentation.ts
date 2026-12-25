@@ -2,8 +2,8 @@ import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { SOUND_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptPage, type CardScripts } from "./cardScriptProtocol.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
 import { compileSafeTemplate, rubyText, scriptFieldUses, visibleField, visibleTemplate, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
-import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate } from "./originalLayout.ts";
-import { sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
+import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, unstoredFiles } from "./originalLayout.ts";
+import { sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
 import { buildSrcdoc, type CoreTheme } from "./presentationFrame.ts";
 import { colorContrast, ensureTextContrast, hexToHsv, resolveCssColor } from "./colorMath.ts";
@@ -802,9 +802,21 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   };
 }
 
-const TYPE_IN = new RegExp(`<input\\b[^>]*\\s${TYPE_IN_ATTRIBUTE}[^>]*>`, "g");
-const SOUND_LINK = new RegExp(`<a\\b[^>]*\\s${SOUND_ATTRIBUTE}="([^"]*)"[^>]*>[\\s\\S]*?</a>`, "g");
-const addressesIn = (html: string) => new Set([...html.replace(/<script\b[\s\S]*?<\/script>/gi, "").matchAll(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map((match) => (match[1] ?? match[2] ?? match[3]).replace(/&amp;/g, "&").trim()));
+/** Anki's comparison of the typed answer, in sanitized HTML; searched by hand, because a card may hold millions of characters. */
+function withComparison(html: string, typedAnswer: string) {
+  const code = /<code\b[^<>]*\sid="typeans"[^<>]*>/.exec(html);
+  const end = code ? html.indexOf("</code>", code.index) : -1;
+  return end < 0 ? html : html.slice(0, code!.index) + typedComparisonHtml(notePlainText(html.slice(code!.index, end)), typedAnswer) + html.slice(end + "</code>".length);
+}
+
+/** What the engine never writes. Without it, patterns that look for the end of a tag stay fast on millions of characters. */
+const BROKEN_TAG = /<[^<>]*(?:<|$)/;
+const PAIRED = /\\[([]|\[\$|\[latex\]|<(?:math|annotation)\b/gi;
+/** Finding the ends of so many formulas, or setting them, would hold the app up. */
+const tooManyFormulas = (html: string) => {
+  const count = html.match(PAIRED)?.length ?? 0;
+  return count > 2_000 || count * html.length > 100_000_000;
+};
 
 /** The card after its own scripts, null when they cannot run here or leave nothing to see. */
 async function renderScripted(request: LayoutRequest, scripts: CardScripts): Promise<NotePresentationResult | null> {
@@ -813,8 +825,8 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   const sound = (html: string) => html.replace(/\[sound:([^\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
   const style = `<style>${source.css}</style>`;
   const [question, answer] = [sound(expanded.question), sound(expanded.answer)];
-  const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark" });
-  if (!result || !showsContent(result.question.html)) return null;
+  const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark", unstored: unstoredFiles(source) });
+  if (!result || [result.question, result.answer].some(({ html }) => BROKEN_TAG.test(html) || tooManyFormulas(html)) || !showsContent(result.question.html)) return null;
   const page = result[side];
   const media: string[] = [];
   const known = new Map([...scripts.media].map((name) => [name.normalize("NFC").toLowerCase(), name]));
@@ -826,13 +838,13 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   };
   // The note type's own CSS stands before what the template and its scripts add.
   const added = page.styles.filter((text) => text !== source.css).map((text) => sanitizeScriptedCss(text, file)).join("\n");
-  const { html, css } = sanitizeScriptedHtml(page.html
-    .replace(SOUND_LINK, (_match, name: string) => `[sound:${name.replace(/&amp;/g, "&")}]`)
-    .replace(TYPE_IN, "")
-    .replace(/<code\b[^>]*\sid="typeans"[^>]*>([\s\S]*?)<\/code>/g, (match, value: string) => typedAnswer === undefined ? match : typedComparisonHtml(notePlainText(value), typedAnswer)), `${layoutCss(source).css}\n${added}`, {
-    links: addressesIn(question + answer), file,
+  const { html, css } = sanitizeScriptedHtml(page.html, `${layoutCss(source).css}\n${added}`, { links: linkAddresses(question + answer), file });
+  const sounds = html.replace(/\[sound:([^[\]\r\n]*)?(\])?/gi, (match, name: string | undefined, end: string | undefined) => {
+    if (!name || !end) return `&#91;${match.slice(1)}`;
+    const found = file(name.replace(/&amp;/g, "&").trim());
+    return found ? `[sound:${found}]` : "<audio controls></audio>";
   });
-  return layoutFrame(request, html, { css, media, page });
+  return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer), { css, media, page });
 }
 
 export async function renderCard({ note, card, side, surface, theme, mathCss = "", typedAnswer, noteTypeSource, deckName = "", scripts }: {

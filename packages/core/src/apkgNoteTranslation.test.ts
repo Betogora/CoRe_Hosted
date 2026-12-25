@@ -10,6 +10,7 @@ import { ANKI_PACKAGE_MAX_BYTES, readAnkiPackage, type AnkiPackage, type AnkiPac
 import { createNote, planNoteContentChange } from "./coreModel.ts";
 import { parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { renderCard, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
+import { unstoredFiles } from "./originalLayout.ts";
 import { createZipWriter } from "./zipWriter.ts";
 
 const IMPORTED_AT = "2026-10-07T12:00:00.000Z";
@@ -260,6 +261,8 @@ test("Vorlagenmedien mit `_` kommen mit, auch mit Feld im Namen und aus Scripts;
   assert.deepEqual(graph.mediaFiles.map((file) => file.name).sort(), ["_eigen.woff2", "_hintergrund.png", "_karte-Frage.png", "_lader.js", "_logo.png", "_vom-script.png"]);
   assert.deepEqual(graph.report.missingMedia, ["_fehlt.png"]);
   assert.deepEqual(graph.report.notetypes.map((report) => report.layout), ["original", "core", "original"]);
+  // What the package held beyond that: a script that asks for one of these must not run as if it had never existed.
+  assert.deepEqual(graph.noteTypeSources.map(unstoredFiles), [null, null, ["_eigen.woff2", "_hintergrund.png", "_logo.png", "_karte-Frage.png", "_ungenutzt.png"]]);
 });
 
 test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schriftgröße und dauerhaft verdeckte Formen", async () => {

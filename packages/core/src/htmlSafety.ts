@@ -393,8 +393,9 @@ const CSS_URL = /url\(\s*(?:"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|'([^'\\]*(?:\\[\s\S]
 /** CSS that a script may have put together: whatever could load loads a file of the package or nothing. */
 export function sanitizeScriptedCss(css: string, file: PackageFile) {
   return css
-    // A letter means the same with and without an escape, but only without one are the names below found.
-    .replace(CSS_ESCAPE, (match) => /^[a-z@-]$/i.test(unescapeCss(match)) ? unescapeCss(match) : match)
+    // A letter means the same with and without an escape, but only without one are the names below found. The space
+    // keeps the other escapes from taking in what follows them.
+    .replace(CSS_ESCAPE, (match, code: string | undefined) => /^[a-z@-]$/i.test(unescapeCss(match)) ? unescapeCss(match) : code ? `\\${code} ` : match)
     .replace(/@import\s*(?:"[^"\n]*"|'[^'\n]*')?/gi, "@x-import ")
     .replace(/(?<![\w-])(?:-webkit-)?(image-set|image|src|cross-fade)\(/gi, "x-$1(")
     .replace(CSS_URL, (_match, double: string | undefined, single: string | undefined, bare: string | undefined) => {
@@ -424,9 +425,13 @@ export function sanitizeScriptedHtml(card: string, styles: string, { links, file
   return { html: html.replace(/<(audio|video)\b(?![^>]*\ssrc=)[^>]*>(?:(?!<source)[^<])*<\/\1>/gi, ""), css: own.css };
 }
 
+/** Where the author's own links lead, as `sanitizeScriptedHtml` compares them. */
+export const linkAddresses = (html: string) => new Set([...html.replace(/<script\b[\s\S]*?<\/script>/gi, "").matchAll(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)]
+  .map((match) => friendlyAttrValue(match[1] ?? match[2] ?? match[3]).replace(/&amp;/g, "&").trim()));
+
 /** Class, style and `data-*` that scripts set on the elements around a card. */
 export function sanitizeScriptedAttributes(attributes: Record<string, string>) {
-  const element = plainScriptedHtmlFilter.process(`<div${Object.entries(attributes).map(([name, value]) => ` ${name}="${escapeAttrValue(value)}"`).join("")}></div>`);
+  const element = plainScriptedHtmlFilter.process(`<div${Object.entries(attributes).filter(([name]) => /^(?:class|style|data-[\w-]+)$/.test(name)).map(([name, value]) => ` ${name}="${escapeAttrValue(value)}"`).join("")}></div>`);
   return Object.fromEntries([...element.matchAll(/\s([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value]));
 }
 

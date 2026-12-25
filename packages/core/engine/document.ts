@@ -1,7 +1,7 @@
 import jQueryFor from "jquery";
 import browserNames from "./browserNames.json";
 import { cssRules } from "../src/originalLayout.ts";
-import { createRandom, scriptEpoch, TARGET_ATTRIBUTE, type CardScriptInput, type CardScriptPage, type CardScriptResult } from "../src/cardScriptProtocol.ts";
+import { createRandom, scriptEpoch, SOUND_ATTRIBUTE, TARGET_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptInput, type CardScriptPage, type CardScriptResult } from "../src/cardScriptProtocol.ts";
 import { HTML, parseHtml, RAW_TEXT, SVG, VOID, type TreeBuilder } from "./htmlParser.ts";
 import { matchesSelector, parseSelectors, SelectorSyntaxError, type SelectorNode } from "./selectors.ts";
 
@@ -62,6 +62,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     const file = mediaFile(name);
     const code = file === null ? undefined : input.files[file];
     if (code !== undefined) return code;
+    lacks(name);
     unreachable("module", name);
     throw new TypeError(`Failed to fetch dynamically imported module: ${name}`);
   }, (promise, reason, handled) => { if (handled) unheard.delete(promise); else unheard.set(promise, reason); });
@@ -868,12 +869,18 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     get protocol() { return /^[^:]*:/.exec((this as any).href)?.[0] ?? ""; }
   }
   /** The package's file for an address, or null. */
-  const mediaFile = (value: string) => {
+  const localName = (value: string) => {
     let name = address(value);
     if (!name.startsWith(ORIGIN)) return null;
     name = name.slice(ORIGIN.length).split(/[?#]/)[0];
     try { name = decodeURIComponent(name); } catch { /* A literal percent sign. */ }
-    return media.get(name.normalize("NFC").toLowerCase()) ?? null;
+    return name.normalize("NFC").toLowerCase();
+  };
+  const mediaFile = (value: string) => media.get(localName(value) ?? "") ?? null;
+  /** Ends the run over a file that Anki would have. One that the package itself lacks is missing there too. */
+  const lacks = (value: string) => {
+    const name = localName(value);
+    if (name && (media.has(name) || name.startsWith("_anki/") || !input.unstored || input.unstored.some((file) => file.normalize("NFC").toLowerCase() === name))) refuse(`file ${name}`);
   };
   class HTMLImageElement extends HTMLElement {
     updated(name: string) { if (name === "src") { this.parts.loaded = false; this.parts.awaited = false; this.expect(); } }
@@ -881,6 +888,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     expect() {
       const source = this.getAttribute("src");
       if (!source || this.parts.awaited || this.parts.loaded) return;
+      if (input.unstored && mediaFile(source) === null) lacks(source);
       this.parts.awaited = true;
       later(() => { this.parts.loaded = true; dispatch(this, new Event(/^(?:data|blob):/i.test(source) || mediaFile(source) !== null ? "load" : "error")); }, 1);
     }
@@ -1246,6 +1254,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     send() {
       const file = mediaFile(this.address);
       const text = file === null ? undefined : input.files[file];
+      if (text === undefined) lacks(this.address);
       const finish = () => {
         this.readyState = 4;
         if (text !== undefined) Object.assign(this, { status: 200, statusText: "OK", responseText: text });
@@ -1287,6 +1296,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       const file = mediaFile(String(address?.url ?? address));
       const text = file === null ? undefined : input.files[file];
       if (text !== undefined) return Promise.resolve({ ok: true, status: 200, url: String(address), text: () => Promise.resolve(text), json: () => Promise.resolve(text).then((value) => JSON.parse(value)) });
+      lacks(String(address?.url ?? address));
       return Promise.reject(new TypeError("Failed to fetch"));
     },
     speechSynthesis: { speaking: false, pending: false, paused: false, getVoices: () => [], speak: nothing, cancel: nothing, pause: nothing, resume: nothing, addEventListener: nothing, removeEventListener: nothing, onvoiceschanged: null },
@@ -1363,7 +1373,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     if (source === null) { (asModule ? executeModule : execute)(script.text); return; }
     const file = mediaFile(source);
     const code = file === null ? undefined : input.files[file];
-    if (code === undefined) { unreachable("script", source); dispatch(script, new Event("error")); return; }
+    if (code === undefined) { lacks(source); unreachable("script", source); dispatch(script, new Event("error")); return; }
     (asModule ? executeModule : execute)(code);
     dispatch(script, new Event("load"));
   };
@@ -1380,7 +1390,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const loadStyles = (link: any) => {
     const file = mediaFile(link.getAttribute("href") ?? "");
     const css = file === null ? undefined : input.files[file];
-    if (css === undefined) return;
+    if (css === undefined) { lacks(link.getAttribute("href") ?? ""); return; }
     const style = createElement("style");
     style.textContent = css;
     link.replaceWith(style);
@@ -1411,7 +1421,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   body.append(mark, flag, content);
   document.append(root);
   // Anki's reviewer page brings jQuery along.
-  Math.random = createRandom("");
+  let random = createRandom("");
+  Math.random = () => random();
   jQueryFor(window);
 
   /** `shown` once Anki would lift the curtain: after the hooks of `onUpdateHook`, not those that follow. */
@@ -1453,15 +1464,21 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     const copy = createElement("div");
     copy.append(...parts.map((part: any) => part.cloneNode(true)));
     const copies: any[] = [...copy.descendants()];
+    const sounds = new Map<any, string>();
     elements.forEach((element: any, index: number) => {
       const twin = copies[index];
       if (element instanceof HTMLInputElement) { twin.toggleAttribute("checked", element.checked); if (element.value !== element.defaultValue && !/^(?:checkbox|radio)$/.test(element.type)) twin.held.set("value", element.value); }
       if (element instanceof HTMLTextAreaElement) twin.textContent = element.value;
       if (element instanceof HTMLOptionElement) twin.toggleAttribute("selected", element.selected);
       if (element instanceof HTMLScriptElement) twin.replaceKids([]);
+      if (element.localName === "style" || element.hasAttribute(TYPE_IN_ATTRIBUTE)) twin.remove();
+      const sound = element.getAttribute(SOUND_ATTRIBUTE);
+      if (sound !== null) sounds.set(twin, sound);
       twin.held.delete(TARGET_ATTRIBUTE);
       if (targets.has(element)) twin.held.set(TARGET_ATTRIBUTE, String(targets.get(element)));
     });
+    for (const element of [copy, ...copy.descendants()] as any[]) for (const node of [...element.kids]) if (node instanceof Comment) node.remove();
+    for (const [twin, name] of sounds) twin.replaceWith(document.createTextNode(`[sound:${name}]`));
     // Anki's own fold for a hint, while it is closed, is one that works without a script.
     for (const link of [...copy.descendants()].filter((element: any) => element.localName === "a" && element.getAttribute("class") === "hint")) {
       const target = /getElementById\('(hint[\da-z]+)'\)/.exec(link.getAttribute("onclick") ?? "")?.[1];
@@ -1487,11 +1504,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   return (given: CardScriptInput): string => {
     input = given;
     media = new Map([...Object.keys(input.files), ...input.media].map((name) => [name.normalize("NFC").toLowerCase(), name]));
-    Math.random = createRandom(input.seed);
     root.setAttribute("class", input.night ? "night-mode" : "");
     body.setAttribute("class", `card card${input.ordinal} isWin${input.night ? " nightMode night_mode" : ""}`);
     const result: CardScriptResult = { question: null!, answer: null!, errors };
     for (const side of ["question", "answer"] as const) {
+      // A back that repeats its front runs the front's scripts again: they must mix the options as before.
+      random = createRandom(input.seed);
       let finished = false;
       show(input[side], () => { finished = true; }).catch(failed);
       const end = now + SETTLE;

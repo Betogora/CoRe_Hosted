@@ -15,7 +15,7 @@ const run = createCardScriptEngine(module);
 const runShort = createCardScriptEngine(module, 30_000_000);
 
 const card = (question: string, more: Partial<CardScriptInput> = {}): CardScriptInput =>
-  ({ question, answer: "<p>Rückseite</p>", css: "", ordinal: 1, night: false, seed: "karte:0", media: [], files: {}, events: [], ...more });
+  ({ question, answer: "<p>Rückseite</p>", css: "", ordinal: 1, night: false, seed: "karte:0", media: [], files: {}, unstored: [], events: [], ...more });
 const script = (code: string) => `<p id="p">vorher</p><script>${code}</script>`;
 function finished(input: CardScriptInput) {
   const outcome = run(input);
@@ -67,6 +67,24 @@ test("engine: the network, navigation and messages do not exist", () => {
     const outcome = run(card(script(`${code}; p.textContent = 'fort'`)));
     assert.ok("refused" in outcome || !outcome.result.question.html.includes(">fort<"), code);
   }
+});
+
+test("engine: a file of the package that did not come along ends the card, one that the package lacks does not", () => {
+  const front = '<p id="p">Lösung</p><script src="_lib.js"></script><script>if (window.start) start();</script>';
+  assert.equal(refusal(card(front, { unstored: null })), "file _lib.js", "an import that did not record its files");
+  assert.equal(refusal(card(front, { unstored: ["_LIB.js"] })), "file _lib.js");
+  assert.equal(refusal(card(front, { media: ["_lib.js"] })), "file _lib.js");
+  assert.equal(refusal(card(front)), null);
+  for (const code of ["fetch('_daten.json')", "const all = new XMLHttpRequest(); all.open('GET', '_daten.json'); all.send()", "import('./_daten.json')", "p.innerHTML = '<link rel=stylesheet href=_daten.json>'", "p.innerHTML = '<img src=_daten.json>'"]) {
+    assert.equal(refusal(card(script(`try { ${code}; } catch {}`), { unstored: ["_daten.json"] })), "file _daten.json", code);
+  }
+  assert.equal(refusal(card('<script src="/_anki/js/mathjax.js"></script>')), "file _anki/js/mathjax.js");
+});
+
+test("engine: a back that repeats the front mixes its options in the same order", () => {
+  const front = script("p.textContent = Array.from({ length: 6 }, Math.random).join()");
+  const result = finished(card(front, { answer: `${front}<hr id=answer>` }));
+  assert.equal(result.answer.html.split("<hr")[0], result.question.html);
 });
 
 test("engine: every attack on time ends by counted steps", () => {

@@ -25,7 +25,7 @@ import {
 import { closeClozes, nextCloze } from "./clozeSyntax.ts";
 import { ankiReviewId, makeId, stableContentHash, stableId } from "./ids.ts";
 import { sanitizeNoteHtml } from "./htmlSafety.ts";
-import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate } from "./originalLayout.ts";
+import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, UNSTORED_FILES } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
 import { compileSafeTemplate, fieldUses, rubyText, scriptFieldUses, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
@@ -1111,11 +1111,14 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
     const generic = plan.translator.id === GENERIC.id;
     const scripted = runsScripts(model, plan.translator);
     const layout = scripted || (generic && hasOwnDesign(model.css)) ? "original" as const : "core" as const;
-    const layoutNames = generic || scripted || plan.otherwise ? [...new Set([...layoutMediaNames(model, layout === "original"), ...(scripted ? scriptMediaNames(model, pkg.media.files, scriptTexts) : [])])] : [];
+    const layoutNames = generic || scripted || plan.otherwise ? layoutMediaNames(model, layout === "original") : [];
+    // Also for a translator of its own: notes that do not fit it show the template instead.
+    const needsFiles = runsScripts(model, GENERIC);
+    const kept = [...new Set([...layoutNames, ...(needsFiles ? scriptMediaNames(model, pkg.media.files, scriptTexts) : [])])];
     const entry = {
       model,
       plan,
-      layoutMedia: layoutNames,
+      layoutMedia: kept,
       source: {
         id: makeId(),
         ankiNotetypeId: notetypeId,
@@ -1126,7 +1129,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
         css: model.css,
         fields: model.fields.map((name, ordinal) => ({ name, ordinal, tag: model.fieldTags[ordinal] })),
         templates: model.templates,
-        config: model.config,
+        config: needsFiles ? { ...model.config as object, [UNSTORED_FILES]: pkg.media.files.map((file) => file.name).filter((name) => /^_|\.(?:m?js|css|json)$/i.test(name) && !kept.includes(name)) } : model.config,
       },
       report: {
         ankiNotetypeId: notetypeId,
@@ -1188,6 +1191,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
       const file = media.byName.get(filled);
       return file ? [{ name: filled, file }] : [];
     });
+    const layoutMediaSha1 = Object.fromEntries(layoutMedia.map(({ name, file }) => [name, file.sha1]));
     let created: ReturnType<typeof createNote>;
     let keyOf = entry.plan.promptKey;
     try {
@@ -1195,10 +1199,10 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
       if (!translated) throw new Error("Der Inhalt passt nicht zum Übersetzer.");
       keyOf = translated.plan.promptKey;
       created = createNote({ ...input, content: { ...translated.content, tags }, translator: translated.plan.translator,
-        layoutMedia: showsOwnTemplate(translated.plan.translator.id) ? Object.fromEntries(layoutMedia.map(({ name, file }) => [name, file.sha1])) : {} });
+        layoutMedia: showsOwnTemplate(translated.plan.translator.id) ? layoutMediaSha1 : {} });
     } catch {
       try {
-        created = createNote({ ...input, content: { ...fieldListContent(entry.model, values, ankiCards.map((card) => Number(card.ord ?? 0))), tags }, translator: FIELD_LIST });
+        created = createNote({ ...input, content: { ...fieldListContent(entry.model, values, ankiCards.map((card) => Number(card.ord ?? 0))), tags }, translator: FIELD_LIST, layoutMedia: layoutMediaSha1 });
         keyOf = (ordinal) => `anki-${ordinal}`;
         entry.report.fallbackNotes += 1;
       } catch {

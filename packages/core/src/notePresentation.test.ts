@@ -364,6 +364,18 @@ test("Karten mit Scripts: das Script bekommt die Seite wie in Anki; eine getippt
   assert.equal(sanitizeStyledNoteHtml('<div id="wert" data-custom="2" style="display:none">x</div>'), '<div id="wert" data-custom="2" style="display:none">x</div>');
 });
 
+test("Karten mit Scripts: Töne kommen aus dem Paket, und eine bösartige Ausgabe hält die App nicht auf", async () => {
+  const { body } = await renderScripted("[sound:ton.mp3] [sound:https://evil.example/129] [sound:https://evil.example/[sound:y]129]", { media: ["ton.mp3"] });
+  assert.match(body, /src="ton\.mp3"/);
+  assert.doesNotMatch(body, /src="[^"]*evil/);
+  assert.deepEqual((await renderScripted("x", { body: { "x><b> onload": "alert(1)", 'y><b> background': "https://evil.example", 'z><b> style': "background:url(https://evil.example)", class: "gut" } })).body.match(/<body[^>]*>/)![0], '<body class="card card1 gut">');
+  for (const part of ["<a ", "<!--", "<", "[sound:", "\\(", "\\(x\\)", "\\[", "[latex]", "[$]", "<math>", "<annotation>", "<audio>", '<code id="typeans">', "&", "&#", " ", "<eigen>", "<b style='", '<a href="']) {
+    const started = performance.now();
+    await renderScripted(part.repeat(1_000_000 / part.length));
+    assert.ok(performance.now() - started < 5_000, `${part}: ${Math.round(performance.now() - started)} ms`);
+  }
+});
+
 test("Karten mit Scripts: kein erzeugtes Script, Ereignis oder eingebettetes Dokument gelangt in den Rahmen", async () => {
   for (const attack of [
     "<script>alert(1)</script>", "<scr<script></script>ipt>alert(1)</script>", '<img src="pk0129.png" onerror="alert(1)">', "<svg onload=alert(1)><script>alert(1)</script></svg>",

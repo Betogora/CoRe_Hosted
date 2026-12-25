@@ -70,8 +70,8 @@ Karte
   - Kein Netz, kein Speicher, kein Zugriff auf App, Lernstand oder andere Karten. Bilder, Töne und Schriften kommen nur aus dem Paket; Links bleiben nur, wenn der Autor sie so geschrieben hat.
   - Jeder Lauf endet nach einer festen Zahl von Rechenschritten, und dieselbe Karte sieht auf jedem Gerät gleich aus. Gemischte Optionen stehen auf Vorder- und Rückseite gleich und bei der nächsten Wiederholung neu.
   - Die Karte erscheint im Originallayout, auch ohne eigene Bausteine. Die Vorderseite zeigt, was Anki dort zeigt; eingetippt wird wie sonst über CoRe.
-  - Knöpfe, Auswahl und Aufklappen der Vorlage wirken wie in Anki, ändern aber nie eine Bewertung.
-  - Gelingt der Lauf nicht vollständig, erscheint die Karte wie ohne Scripts, nie halb.
+  - Knöpfe, Auswahl und Aufklappen der Vorlage wirken wie in Anki, ändern aber nie eine Bewertung. Auswahllisten und Textfelder einer Vorlage bleiben in Safari ohne Wirkung.
+  - Gelingt der Lauf nicht vollständig, erscheint die Karte wie ohne Scripts, nie halb. Vor dieser Regel importierte Stapel brauchen für Vorlagen mit eigenen Script-Dateien einen Reimport.
   - Auswahlfragen und Bildverdeckungen, die CoRe selbst erkennt, behalten ihre CoRe-Bedienung; ihre Scripts laufen nicht.
 
 ### Tags

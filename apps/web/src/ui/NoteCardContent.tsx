@@ -9,7 +9,7 @@ import { StatusMessage } from "./feedbackUi.tsx";
 import { CardPresentationSurface } from "./CardPresentationSurface.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "./noteLayoutContext.ts";
 import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
-import type { CardScriptEvent, CardScripts } from "#core/cardScriptProtocol.ts";
+import type { CardScriptEvent } from "#core/cardScriptProtocol.ts";
 import { showsOwnTemplate } from "#core/originalLayout.ts";
 import { createCardScripts } from "../cardScripts.ts";
 
@@ -42,10 +42,10 @@ interface CardBundle {
   options: Array<{ id: string; html: string }>;
   speech: Record<"question" | "answer", Speech>;
   mathCss: string;
-  /** The card's own scripts after these clicks. */
-  scripts: (events: CardScriptEvent[]) => CardScripts;
+  scripts: ReturnType<typeof createCardScripts>;
 }
-type BundleEntry = { promise: Promise<CardBundle>; value?: CardBundle };
+type BundleEntry = { layout: NoteLayoutSource; promise: Promise<CardBundle>; value?: CardBundle };
+const NO_EVENTS: CardScriptEvent[] = [];
 
 // The other translators never read a template.
 const noteTypeSourceFor = (note: Note, layout: NoteLayoutSource) =>
@@ -59,19 +59,20 @@ function cardBundle(note: Note, card: Card, surface: NonNullable<NoteCardContent
   let entries = bundleCache.get(note);
   if (!entries) bundleCache.set(note, entries = new Map());
   const known = entries.get(key);
-  if (known) return known;
+  if (known?.layout === layout) return known;
   const promise = (async (): Promise<CardBundle> => {
     const noteTypeSource = await noteTypeSourceFor(note, layout);
     const mathCss = await loadMathCss(note, noteTypeSource);
     const scripts = createCardScripts(note, card, layout.loadMediaText);
-    const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss, noteTypeSource, deckName, scripts: scripts([]) });
+    const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss, noteTypeSource, deckName, scripts: scripts.after(NO_EVENTS) });
     const [question, answer, options, questionSpeech, answerSpeech] = await Promise.all([
       side("question"), side("answer"), renderNoteChoiceOptions(note, theme), renderNoteSpeech(note, card, "question", theme), renderNoteSpeech(note, card, "answer", theme),
     ]);
     return { question, answer, options, speech: { question: questionSpeech, answer: answerSpeech }, mathCss, scripts };
   })();
-  const entry: BundleEntry = { promise };
-  promise.then((value) => { entry.value = value; }, () => entries.delete(key));
+  const entry: BundleEntry = { layout, promise };
+  const forget = () => { if (entries.get(key) === entry) entries.delete(key); };
+  promise.then((value) => { entry.value = value; if (value.scripts.unavailable()) forget(); }, forget);
   entries.set(key, entry);
   return entry;
 }
@@ -165,14 +166,19 @@ export function NoteCardContent(props: NoteCardContentProps) {
 function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review", mediaUrls = {}, concealed = false }: NoteCardContentProps) {
   const [theme, setTheme] = React.useState(readTheme);
   const layout = React.useContext(NoteLayoutContext);
-  const bundle = theme ? cardBundle(note, card, surface, theme, layout) : null;
+  const deckName = layout.deckName(card.deckId);
+  // Kept per input: an entry that the cache forgets would otherwise start anew with every render.
+  const bundle = React.useMemo(() => theme ? cardBundle(note, card, surface, theme, layout) : null, [card, deckName, layout, note, surface, theme]);
   const [presentation, setPresentation] = React.useState<CardBundle | null>(() => bundle?.value ?? null);
   const [typedResult, setTypedResult] = React.useState<{ result: NotePresentationResult; typed: string } | null>(null);
   const [error, setError] = React.useState("");
   const [typed, setTyped] = React.useState("");
   const [selected, setSelected] = React.useState<Record<string, boolean>>({});
   const [speechError, setSpeechError] = React.useState("");
-  const [events, setEvents] = React.useState<CardScriptEvent[]>([]);
+  // The clicks belong to one showing: the next one mixes the card anew.
+  const [clicks, setClicks] = React.useState({ reps: card.study.reps, events: NO_EVENTS });
+  const events = clicks.reps === card.study.reps ? clicks.events : NO_EVENTS;
+  const clicking = React.useRef(false);
   // At most one answer frame is prepared, per card: a new card starts a new body.
   const [answerAhead, setAnswerAhead] = React.useState<AnswerAhead>("none");
   const [questionLoaded, setQuestionLoaded] = React.useState(false);
@@ -196,30 +202,32 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
       .catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });
     return () => { active = false; };
   }, [bundle]);
-  // A click runs the card's scripts again from the start with every click so far; one they do not survive changes nothing.
+  /** Runs the card's scripts again from the start with every click so far; null when they do not survive one. */
+  const renderAfter = React.useCallback(async (events: CardScriptEvent[]) => {
+    if (!bundle || !theme) return null;
+    const value = await bundle.promise;
+    const noteTypeSource = await noteTypeSourceFor(note, layout);
+    const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss: value.mathCss, noteTypeSource, deckName, scripts: value.scripts.after(events) });
+    const [question, answer] = await Promise.all([side("question"), side("answer")]);
+    return question.scripted && answer.scripted ? { ...value, question, answer } : null;
+  }, [bundle, card, deckName, layout, note, surface, theme]);
   React.useEffect(() => {
-    if (!bundle || !theme || !events.length) return;
+    if (!events.length) return;
     let active = true;
-    void (async () => {
-      const value = await bundle.promise;
-      const noteTypeSource = await noteTypeSourceFor(note, layout);
-      const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss: value.mathCss, noteTypeSource, deckName: layout.deckName(card.deckId), scripts: value.scripts(events) });
-      const [question, answer] = await Promise.all([side("question"), side("answer")]);
-      if (active && question.scripted && answer.scripted) setPresentation({ ...value, question, answer });
-    })().catch(() => undefined);
+    renderAfter(events).then((next) => { if (active && next) setPresentation(next); }, () => undefined);
     return () => { active = false; };
-  }, [bundle, card, events, layout, note, surface, theme]);
+  }, [events, renderAfter]);
   React.useEffect(() => {
-    if (!theme || typedAnswer === undefined) return;
+    if (!bundle || !theme || typedAnswer === undefined) return;
     let active = true;
     void (async () => {
       const noteTypeSource = await noteTypeSourceFor(note, layout);
-      const { mathCss, scripts } = await cardBundle(note, card, surface, theme, layout).promise;
-      const result = await renderCard({ note, card, side: "answer", surface, theme, mathCss, typedAnswer, noteTypeSource, deckName: layout.deckName(card.deckId), scripts: scripts(events) });
+      const { mathCss, scripts } = await bundle.promise;
+      const result = await renderCard({ note, card, side: "answer", surface, theme, mathCss, typedAnswer, noteTypeSource, deckName, scripts: scripts.after(events) });
       if (active) setTypedResult({ result, typed: typedAnswer });
     })().catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });
     return () => { active = false; };
-  }, [card, events, layout, note, surface, theme, typedAnswer]);
+  }, [bundle, card, deckName, events, layout, note, surface, theme, typedAnswer]);
   const preparesAnswer = Boolean(presentation && preparesAnswerAhead(note, card, surface, presentation.answer));
   // Never in the same step as the card change: only once the shown question has loaded and is drawn.
   React.useEffect(() => preparesAnswer && questionLoaded && !concealed && !revealed && answerAhead === "none"
@@ -242,8 +250,13 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   const frameProps = { surface: "review" as const, mediaUrls };
   const prepared = preparedAnswerFrame(answerAhead, revealed, oneFrame);
   const questionFrame = !(concealed && mayPlayMedia(presentation.question));
-  const onAction = (side: CardScriptEvent["side"], presentation: NotePresentationResult) => presentation.scripted
-    ? (target: number, value?: string) => setEvents((before) => [...before, { side, target, ...(value === undefined ? {} : { value }) }]) : undefined;
+  // One at a time: the numbers of the targets hold for the page on screen, not for the one a click is about to make.
+  const onAction = (side: CardScriptEvent["side"], presentation: NotePresentationResult) => presentation.scripted ? (target: number, value?: string) => {
+    if (clicking.current) return;
+    clicking.current = true;
+    const next = [...events, { side, target, ...(value === undefined ? {} : { value }) }];
+    void renderAfter(next).then((survived) => { if (!survived) return; setClicks({ reps: card.study.reps, events: next }); setPresentation(survived); }, () => undefined).finally(() => { clicking.current = false; });
+  } : undefined;
   const speak = (item: Speech[number]) => {
     const utterance = new SpeechSynthesisUtterance(item.text);
     utterance.lang = item.language;

@@ -47,6 +47,15 @@ export function needsScript(template: { front: string; back: string }): boolean 
   return needs;
 }
 
+/** Stands beside Anki's own settings of a note type. */
+export const UNSTORED_FILES = "coreUnstoredFiles";
+
+/** Files of the package that scripts could ask for and that the notes do not keep; null for an import that did not record them. */
+export function unstoredFiles({ config }: { config: unknown }): string[] | null {
+  const names = (config as Record<string, unknown> | null)?.[UNSTORED_FILES];
+  return Array.isArray(names) ? names.map(String) : null;
+}
+
 export function cssMediaNames(css: string): string[] {
   return [...css.matchAll(/url\(['"\s]*([^'")\s][^'")]*)(?=['")])/gi)].map((match) => match[1].trim()).filter((name) => !/^(?:data|blob):|\/\//i.test(name));
 }

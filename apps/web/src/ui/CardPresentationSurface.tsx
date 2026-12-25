@@ -123,6 +123,8 @@ export function CardPresentationSurface({
   concealedRef.current = concealed;
   const onActionRef = React.useRef(onAction);
   onActionRef.current = onAction;
+  /** Not from a page that the next one is already replacing. */
+  const act = (target: number, value?: string) => { if (loadedRef.current) onActionRef.current?.(target, value); };
   const [pads, setPads] = React.useState<ActionPad[]>([]);
   const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
 
@@ -209,14 +211,14 @@ export function CardPresentationSurface({
             frameDocument?.addEventListener("change", (event) => {
               const field = event.target as HTMLInputElement;
               const target = field.getAttribute(TARGET_ATTRIBUTE);
-              if (target !== null && field.matches(ENTRY_FIELD)) onActionRef.current?.(Number(target), field.value);
+              if (target !== null && field.matches(ENTRY_FIELD)) act(Number(target), field.value);
             });
             frameDocument?.addEventListener("click", (event) => {
               const pressed = (event.target as Partial<Element> | null)?.closest?.(`[${TARGET_ATTRIBUTE}]`);
               if (pressed && onActionRef.current && !(event.target as Element).closest("a[href]")) {
                 if (pressed.matches(ENTRY_FIELD)) return;
                 event.preventDefault();
-                onActionRef.current(Number(pressed.getAttribute(TARGET_ATTRIBUTE)));
+                act(Number(pressed.getAttribute(TARGET_ATTRIBUTE)));
                 return;
               }
               const image = zoomableImage(event.target);
@@ -228,7 +230,7 @@ export function CardPresentationSurface({
             onLoad?.();
           }}
         />
-        {pads.map(({ target, label, ...style }) => <button key={target} type="button" aria-label={label || "Bedienfeld der Karte"} className="absolute cursor-pointer opacity-0" style={style} onClick={() => onActionRef.current?.(target)} />)}
+        {pads.map(({ target, label, ...style }) => <button key={target} type="button" aria-label={label || "Bedienfeld der Karte"} className="absolute cursor-pointer opacity-0" style={style} onClick={() => act(target)} />)}
       </div>
       {zoomedImage ? <ImageZoom image={zoomedImage} onClose={() => setZoomedImage(null)} /> : null}
     </div>

@@ -169,6 +169,9 @@ test("CSS from scripts loads files of the package or nothing", () => {
     assert.doesNotMatch(safe.replace(/@x-import[^;]*;|x-image-set\([^)]*\)|url\("data:[^"]*"\)/g, ""), /evil/, css);
     assert.doesNotMatch(safe, /[\n]/, css);
   }
-  assert.equal(sanitizeScriptedCss('.\\31 0{background:url(_bild.png)}@font-face{src:url("Schrift%20(1).woff2")}q{content:"\\201c";fill:url(#a)}', file), '.\\31 0{background:url("_bild.png")}@font-face{src:url("Schrift (1).woff2")}q{content:"\\201c";fill:url("#a")}');
+  // Undoing one escape must not complete another.
+  assert.equal(sanitizeScriptedCss("p{background:ur\\6\\63(//evil.example/a)}", file), "p{background:ur\\6 c(//evil.example/a)}");
+  assert.equal(sanitizeScriptedCss('@i\\6\\64port "//evil.example/a.css";', file), '@i\\6 dport "//evil.example/a.css";');
+  assert.equal(sanitizeScriptedCss('.\\31 0{background:url(_bild.png)}@font-face{src:url("Schrift%20(1).woff2")}q{content:"\\201c";fill:url(#a)}', file), '.\\31 0{background:url("_bild.png")}@font-face{src:url("Schrift (1).woff2")}q{content:"\\201c ";fill:url("#a")}');
   assert.equal(sanitizeScriptedCss('p{content:"</style><img src=x>"}', file), 'p{content:"<\\/style><img src=x>"}');
 });
