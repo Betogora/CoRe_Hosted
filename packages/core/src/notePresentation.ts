@@ -64,7 +64,7 @@ async function loadKatex(note: Note, source: NoteTypeSource | null | undefined) 
   return katex;
 }
 
-function renderClozes(value: string, ordinal: number, side: "question" | "answer", math: boolean, accent: string, anki = false): string {
+function renderClozes(value: string, ordinal: number, side: "question" | "answer", math: boolean | "grouped", accent: string, anki = false): string {
   let output = "";
   let cursor = 0;
   // A deletion inside a formula is left for the formula's own pass; one around a whole formula is marked here.
@@ -77,9 +77,10 @@ function renderClozes(value: string, ordinal: number, side: "question" | "answer
     const active = token.ordinals.includes(ordinal);
     const inner = active && side === "question" ? `[${notePlainText(token.hint) || "…"}]` : renderClozes(token.text, ordinal, side, math, accent, anki);
     const shown = active && side === "question" ? escapeHtml(inner) : inner;
-    output += !active || (math && !accent) ? inner : math
-      ? `{\\colorbox{${accent}}{${side === "question" ? `\\text{${inner.replace(/[\\{}$%&#_^~]/g, (character) => `\\char"${character.charCodeAt(0).toString(16)}{}`)}}` : `$${inner}$`}}}`
+    const marked = !active || (math && !accent) ? inner : math
+      ? `\\colorbox{${accent}}{${side === "question" ? `\\text{${inner.replace(/[\\{}$%&#_^~]/g, (character) => `\\char"${character.charCodeAt(0).toString(16)}{}`)}}` : `$${inner}$`}}`
       : anki ? `<span class="cloze">${shown}</span>` : `<mark class="core-active-cloze">${shown}</mark>`;
+    output += math === "grouped" ? `{${marked}}` : marked;
     cursor = token.end;
   }
   return output + value.slice(cursor);
@@ -197,9 +198,10 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
     let sanitized = layout ? sanitizeLayoutHtml(raw) : adjustedColors(clean ? raw : sanitizeNoteHtml(raw), theme.colors);
     if (clozes) sanitized = renderClozes(sanitized, ordinal, side, false, theme.colors["success-surface"]);
     const formula = (source: string, displayMode: boolean) => {
-      const marked = (accent: string) => renderClozes(source, ordinal, side, true, accent);
-      // A deletion across cells or lines cannot be marked.
-      const candidates = !clozes ? [source] : [marked(theme.colors["success-surface"]), ...(side === "answer" ? [marked("")] : [])];
+      const marked = (accent: string, math: true | "grouped" = true) => renderClozes(source, ordinal, side, math, accent);
+      const accent = theme.colors["success-surface"];
+      // As an exponent or index the mark needs braces of its own; a deletion across cells or lines cannot be marked.
+      const candidates = !clozes ? [source] : [marked(accent), marked(accent, "grouped"), ...(side === "answer" ? [marked("")] : [])];
       for (const candidate of candidates) {
         // `\require` only loads an extension of MathJax. Trimming took the space of a final `\ `.
         const tex = literalText(candidate.replace(/\\require\s*\{[^{}]*\}/g, "").replace(/(?<!\\)((?:\\\\)*\\)$/, "$1 "));
