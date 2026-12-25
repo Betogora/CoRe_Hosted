@@ -4,7 +4,7 @@
   "fixtures": {
     "standard-latest": {
       "file": "standard-latest.apkg",
-      "sha256": "9770e2d55b0fc3f7637d5714dfc0d06a2f7b5b86e595fc2179eafc8a2fc10342",
+      "sha256": "19867039a8a773d91e9cf69a20cc2fb082865c0c1fed8516078480ad02f64e86",
       "packageFormat": "latest",
       "zipEntries": [
         "collection.anki2",
@@ -54,7 +54,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127497993",
+              "ankiCardId": "1798161459318",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Basic",
@@ -96,7 +96,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498002",
+              "ankiCardId": "1798161459323",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Umgekehrt",
@@ -119,7 +119,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498003",
+              "ankiCardId": "1798161459324",
               "ord": 1,
               "key": "reverse",
               "deckPath": "Matrix Standard::Umgekehrt::Rückrichtung",
@@ -162,7 +162,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498009",
+              "ankiCardId": "1798161459328",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Optional",
@@ -183,7 +183,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498010",
+              "ankiCardId": "1798161459329",
               "ord": 1,
               "key": "reverse",
               "deckPath": "Matrix Standard::Optional",
@@ -224,7 +224,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498011",
+              "ankiCardId": "1798161459331",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Optional",
@@ -264,7 +264,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498014",
+              "ankiCardId": "1798161459333",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Eintippen",
@@ -306,7 +306,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498019",
+              "ankiCardId": "1798161459336",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Standard::Lückentext",
@@ -330,7 +330,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498018",
+              "ankiCardId": "1798161459337",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Standard::Lückentext",
@@ -353,7 +353,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498020",
+              "ankiCardId": "1798161459335",
               "ord": 2,
               "key": "cloze:3",
               "deckPath": "Matrix Standard::Lückentext",
@@ -395,7 +395,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498022",
+              "ankiCardId": "1798161459339",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Standard::Lückentext",
@@ -417,7 +417,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498021",
+              "ankiCardId": "1798161459338",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Standard::Lückentext",
@@ -458,7 +458,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498023",
+              "ankiCardId": "1798161459340",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Standard::Template-Heimat",
@@ -479,7 +479,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498024",
+              "ankiCardId": "1798161459341",
               "ord": 1,
               "key": "anki-1",
               "deckPath": "Matrix Standard::Template-Zielstapel",
@@ -519,7 +519,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498025",
+              "ankiCardId": "1798161459342",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Ebene 2::Ebene 3::Ebene 4::Ebene 5::Ebene 6",
@@ -559,7 +559,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498026",
+              "ankiCardId": "1798161459343",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Leerer Elternstapel::Kind",
@@ -585,7 +585,7 @@
     },
     "standard-legacy2": {
       "file": "standard-legacy2.apkg",
-      "sha256": "bf440c746a332e497cbcb11b9d0c05a7bb49a7b7644bea43f549ad94ec4fb555",
+      "sha256": "25678d375722f3559d9507219875c2609873f6f77259c99896a9bc3cc9d0bb9b",
       "packageFormat": "legacy-2",
       "zipEntries": [
         "collection.anki2",
@@ -635,7 +635,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127497993",
+              "ankiCardId": "1798161459318",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Basic",
@@ -677,7 +677,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498002",
+              "ankiCardId": "1798161459323",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Umgekehrt",
@@ -700,7 +700,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498003",
+              "ankiCardId": "1798161459324",
               "ord": 1,
               "key": "reverse",
               "deckPath": "Matrix Standard::Umgekehrt::Rückrichtung",
@@ -743,7 +743,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498009",
+              "ankiCardId": "1798161459328",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Optional",
@@ -764,7 +764,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498010",
+              "ankiCardId": "1798161459329",
               "ord": 1,
               "key": "reverse",
               "deckPath": "Matrix Standard::Optional",
@@ -805,7 +805,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498011",
+              "ankiCardId": "1798161459331",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Optional",
@@ -845,7 +845,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498014",
+              "ankiCardId": "1798161459333",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Eintippen",
@@ -887,7 +887,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498019",
+              "ankiCardId": "1798161459336",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Standard::Lückentext",
@@ -911,7 +911,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498018",
+              "ankiCardId": "1798161459337",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Standard::Lückentext",
@@ -934,7 +934,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498020",
+              "ankiCardId": "1798161459335",
               "ord": 2,
               "key": "cloze:3",
               "deckPath": "Matrix Standard::Lückentext",
@@ -976,7 +976,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498022",
+              "ankiCardId": "1798161459339",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Standard::Lückentext",
@@ -998,7 +998,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498021",
+              "ankiCardId": "1798161459338",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Standard::Lückentext",
@@ -1039,7 +1039,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498023",
+              "ankiCardId": "1798161459340",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Standard::Template-Heimat",
@@ -1060,7 +1060,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498024",
+              "ankiCardId": "1798161459341",
               "ord": 1,
               "key": "anki-1",
               "deckPath": "Matrix Standard::Template-Zielstapel",
@@ -1100,7 +1100,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498025",
+              "ankiCardId": "1798161459342",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Ebene 2::Ebene 3::Ebene 4::Ebene 5::Ebene 6",
@@ -1140,7 +1140,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498026",
+              "ankiCardId": "1798161459343",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Leerer Elternstapel::Kind",
@@ -1166,7 +1166,7 @@
     },
     "standard-legacy1": {
       "file": "standard-legacy1.apkg",
-      "sha256": "5c87914814cc354c54a3cc4bdd61ba719bc193877f5f23967fe1b2e1ab6f5122",
+      "sha256": "d0dd037a90f10b6b22be4e81506669c37af687ccc52b536af4261553f4eff2d3",
       "packageFormat": "legacy-1",
       "zipEntries": [
         "collection.anki2",
@@ -1214,7 +1214,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127497993",
+              "ankiCardId": "1798161459318",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Basic",
@@ -1256,7 +1256,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498002",
+              "ankiCardId": "1798161459323",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Umgekehrt",
@@ -1279,7 +1279,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498003",
+              "ankiCardId": "1798161459324",
               "ord": 1,
               "key": "reverse",
               "deckPath": "Matrix Standard::Umgekehrt::Rückrichtung",
@@ -1322,7 +1322,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498009",
+              "ankiCardId": "1798161459328",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Optional",
@@ -1343,7 +1343,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498010",
+              "ankiCardId": "1798161459329",
               "ord": 1,
               "key": "reverse",
               "deckPath": "Matrix Standard::Optional",
@@ -1384,7 +1384,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498011",
+              "ankiCardId": "1798161459331",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Optional",
@@ -1424,7 +1424,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498014",
+              "ankiCardId": "1798161459333",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Eintippen",
@@ -1466,7 +1466,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498019",
+              "ankiCardId": "1798161459336",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Standard::Lückentext",
@@ -1490,7 +1490,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498018",
+              "ankiCardId": "1798161459337",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Standard::Lückentext",
@@ -1513,7 +1513,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498020",
+              "ankiCardId": "1798161459335",
               "ord": 2,
               "key": "cloze:3",
               "deckPath": "Matrix Standard::Lückentext",
@@ -1555,7 +1555,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498022",
+              "ankiCardId": "1798161459339",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Standard::Lückentext",
@@ -1577,7 +1577,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498021",
+              "ankiCardId": "1798161459338",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Standard::Lückentext",
@@ -1618,7 +1618,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498023",
+              "ankiCardId": "1798161459340",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Standard::Template-Heimat",
@@ -1639,7 +1639,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498024",
+              "ankiCardId": "1798161459341",
               "ord": 1,
               "key": "anki-1",
               "deckPath": "Matrix Standard::Template-Zielstapel",
@@ -1679,7 +1679,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498025",
+              "ankiCardId": "1798161459342",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Ebene 2::Ebene 3::Ebene 4::Ebene 5::Ebene 6",
@@ -1719,7 +1719,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498026",
+              "ankiCardId": "1798161459343",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Leerer Elternstapel::Kind",
@@ -1745,7 +1745,7 @@
     },
     "special-latest": {
       "file": "special-latest.apkg",
-      "sha256": "6909c68114da990c44abbee75b3a6ca0873bec6fb197501e737f731dcf130c6f",
+      "sha256": "b6e48f7f5bc43e11802fe884b049aafbe0d5fcf217365b6095a238cc79f8dcf8",
       "packageFormat": "latest",
       "zipEntries": [
         "0",
@@ -1828,7 +1828,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498326",
+              "ankiCardId": "1798161459409",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Sonderformate::AnKing",
@@ -1897,7 +1897,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498329",
+              "ankiCardId": "1798161459410",
               "ord": 0,
               "key": "choice",
               "deckPath": "Matrix Sonderformate::Multiple Choice",
@@ -1970,7 +1970,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498331",
+              "ankiCardId": "1798161459411",
               "ord": 0,
               "key": "choice",
               "deckPath": "Matrix Sonderformate::Multiple Choice",
@@ -2041,7 +2041,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498337",
+              "ankiCardId": "1798161459412",
               "ord": 0,
               "key": "choice",
               "deckPath": "Matrix Sonderformate::Multiple Choice",
@@ -2093,7 +2093,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498343",
+              "ankiCardId": "1798161459413",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Sonderformate::Unbekannter Notiztyp",
@@ -2130,7 +2130,7 @@
           },
           "instruction": {},
           "speech": {
-            "Frage": "de_DE"
+            "Frage": "de-DE"
           },
           "choice": null,
           "occlusion": null,
@@ -2140,7 +2140,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498346",
+              "ankiCardId": "1798161459415",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Sonderformate::Hinweis und Vorlesen",
@@ -2183,7 +2183,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498349",
+              "ankiCardId": "1798161459417",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Sonderformate::Furigana",
@@ -2231,7 +2231,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498351",
+              "ankiCardId": "1798161459419",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Sonderformate::Drei Richtungen",
@@ -2254,7 +2254,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498352",
+              "ankiCardId": "1798161459420",
               "ord": 1,
               "key": "anki-1",
               "deckPath": "Matrix Sonderformate::Drei Richtungen",
@@ -2277,7 +2277,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498353",
+              "ankiCardId": "1798161459421",
               "ord": 2,
               "key": "anki-2",
               "deckPath": "Matrix Sonderformate::Drei Richtungen",
@@ -2319,7 +2319,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498354",
+              "ankiCardId": "1798161459423",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Sonderformate::Zwei Lückenfelder",
@@ -2344,7 +2344,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498355",
+              "ankiCardId": "1798161459422",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Sonderformate::Zwei Lückenfelder",
@@ -2388,7 +2388,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498356",
+              "ankiCardId": "1798161459424",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Sonderformate::Formeln",
@@ -2434,7 +2434,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498360",
+              "ankiCardId": "1798161459426",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Sonderformate::Formeln",
@@ -2459,7 +2459,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498361",
+              "ankiCardId": "1798161459425",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Sonderformate::Formeln",
@@ -2510,7 +2510,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498364",
+              "ankiCardId": "1798161459427",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Sonderformate::Ankizin",
@@ -2573,7 +2573,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498369",
+              "ankiCardId": "1798161459428",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Sonderformate::Blickdiagnose",
@@ -2628,7 +2628,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498370",
+              "ankiCardId": "1798161459429",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Sonderformate::Originallayout",
@@ -2674,7 +2674,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498373",
+              "ankiCardId": "1798161459431",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Sonderformate::Medien und Tabellen",
@@ -2748,7 +2748,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498391",
+              "ankiCardId": "1798161459451",
               "ord": 0,
               "key": "io:1",
               "deckPath": "Matrix Sonderformate::Image Occlusion",
@@ -2772,7 +2772,7 @@
               }
             },
             {
-              "ankiCardId": "1798127498392",
+              "ankiCardId": "1798161459450",
               "ord": 1,
               "key": "io:2",
               "deckPath": "Matrix Sonderformate::Image Occlusion",
@@ -2837,7 +2837,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498489",
+              "ankiCardId": "1798161459489",
               "ord": 0,
               "key": "io:1",
               "deckPath": "Matrix Sonderformate::Image Occlusion Enhanced",
@@ -2894,7 +2894,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498527",
+              "ankiCardId": "1798161459513",
               "ord": 0,
               "key": "io:1",
               "deckPath": "Matrix Sonderformate::Image Occlusion Enhanced",
@@ -2988,7 +2988,7 @@
     },
     "media-latest": {
       "file": "media-latest.apkg",
-      "sha256": "38397c2605b01d1f4379611882e224b0b9025faa3bbb83c443ea8291e2c8b6fd",
+      "sha256": "81d85f4e8902cd4a946c48874f8b1a798343b2fe48d607329f87f4523a0d9f83",
       "packageFormat": "latest",
       "zipEntries": [
         "0",
@@ -3038,7 +3038,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498763",
+              "ankiCardId": "1798161459545",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Medien",
@@ -3080,7 +3080,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498771",
+              "ankiCardId": "1798161459546",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Medien",
@@ -3122,7 +3122,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498772",
+              "ankiCardId": "1798161459547",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Medien",
@@ -3164,7 +3164,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498774",
+              "ankiCardId": "1798161459548",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Medien",
@@ -3206,7 +3206,7 @@
           ],
           "cards": [
             {
-              "ankiCardId": "1798127498775",
+              "ankiCardId": "1798161459549",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Medien",
@@ -3246,7 +3246,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498776",
+              "ankiCardId": "1798161459550",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Medien",
@@ -3297,7 +3297,7 @@
     },
     "learning-latest": {
       "file": "learning-latest.apkg",
-      "sha256": "cb35f8b149612a1c83a299ffcae5d94f58fb7cdc6c791ad380d4196b42417d74",
+      "sha256": "6a21c18177e97aaf75f3766fed2deaee45b9ff874abd7b8e6cd7a3f3824e6ffc",
       "packageFormat": "latest",
       "zipEntries": [
         "collection.anki2",
@@ -3347,7 +3347,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498781",
+              "ankiCardId": "1798161459553",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3388,7 +3388,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498783",
+              "ankiCardId": "1798161459555",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3431,7 +3431,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498787",
+              "ankiCardId": "1798161459557",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3477,7 +3477,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498793",
+              "ankiCardId": "1798161459563",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3518,7 +3518,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498800",
+              "ankiCardId": "1798161459566",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3559,7 +3559,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498802",
+              "ankiCardId": "1798161459568",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3600,7 +3600,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498805",
+              "ankiCardId": "1798161459570",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3641,7 +3641,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498808",
+              "ankiCardId": "1798161459571",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3668,7 +3668,7 @@
     },
     "learning-legacy2": {
       "file": "learning-legacy2.apkg",
-      "sha256": "264011b3dd159761a4b98811dae70a465168325a0ff1d040ffc32b8f9529cd87",
+      "sha256": "6138c3211e4564933d70f6a51895eb71a5d3f127f5a0d57fa0926ba7018dfd72",
       "packageFormat": "legacy-2",
       "zipEntries": [
         "collection.anki2",
@@ -3718,7 +3718,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498781",
+              "ankiCardId": "1798161459553",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3759,7 +3759,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498783",
+              "ankiCardId": "1798161459555",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3802,7 +3802,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498787",
+              "ankiCardId": "1798161459557",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3848,7 +3848,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498793",
+              "ankiCardId": "1798161459563",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3889,7 +3889,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498800",
+              "ankiCardId": "1798161459566",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3930,7 +3930,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498802",
+              "ankiCardId": "1798161459568",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -3971,7 +3971,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498805",
+              "ankiCardId": "1798161459570",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -4012,7 +4012,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498808",
+              "ankiCardId": "1798161459571",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -4039,7 +4039,7 @@
     },
     "learning-without-scheduling": {
       "file": "learning-without-scheduling.apkg",
-      "sha256": "e422abadc4977e9f338c264ac1d4d3c8a5ac9ad70130d9e7a843e462e79bc600",
+      "sha256": "5301682b56680ec3d0506b239bde750cbc5e1459b2799a3a3872c79136e56eda",
       "packageFormat": "latest",
       "zipEntries": [
         "collection.anki2",
@@ -4080,7 +4080,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498781",
+              "ankiCardId": "1798161459553",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -4121,7 +4121,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498783",
+              "ankiCardId": "1798161459555",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -4162,7 +4162,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498787",
+              "ankiCardId": "1798161459557",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -4203,7 +4203,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498793",
+              "ankiCardId": "1798161459563",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -4244,7 +4244,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498800",
+              "ankiCardId": "1798161459566",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -4285,7 +4285,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498802",
+              "ankiCardId": "1798161459568",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -4326,7 +4326,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498805",
+              "ankiCardId": "1798161459570",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Zustände",
@@ -4367,7 +4367,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127498808",
+              "ankiCardId": "1798161459571",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Lernstand::Gefiltert",
@@ -4394,7 +4394,7 @@
     },
     "collection-latest": {
       "file": "collection-latest.colpkg",
-      "sha256": "12798c268eea4b1578eabc1f24e340d064a2c58390c99e5f1ce0596bc5f68141",
+      "sha256": "588b012b4efb36ab57e2a98519ccc7abc76d5d3187fba6c1b9cd3b582b37352b",
       "packageFormat": "colpkg",
       "zipEntries": [
         "collection.anki2",
@@ -4435,7 +4435,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500623",
+              "ankiCardId": "1798161460254",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Basic",
@@ -4477,7 +4477,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500625",
+              "ankiCardId": "1798161460255",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Umgekehrt",
@@ -4500,7 +4500,7 @@
               }
             },
             {
-              "ankiCardId": "1798127500626",
+              "ankiCardId": "1798161460256",
               "ord": 1,
               "key": "reverse",
               "deckPath": "Matrix Standard::Umgekehrt::Rückrichtung",
@@ -4543,7 +4543,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500629",
+              "ankiCardId": "1798161460259",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Optional",
@@ -4564,7 +4564,7 @@
               }
             },
             {
-              "ankiCardId": "1798127500630",
+              "ankiCardId": "1798161460260",
               "ord": 1,
               "key": "reverse",
               "deckPath": "Matrix Standard::Optional",
@@ -4605,7 +4605,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500631",
+              "ankiCardId": "1798161460261",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Optional",
@@ -4645,7 +4645,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500632",
+              "ankiCardId": "1798161460262",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Eintippen",
@@ -4687,7 +4687,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500638",
+              "ankiCardId": "1798161460265",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Standard::Lückentext",
@@ -4711,7 +4711,7 @@
               }
             },
             {
-              "ankiCardId": "1798127500637",
+              "ankiCardId": "1798161460264",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Standard::Lückentext",
@@ -4734,7 +4734,7 @@
               }
             },
             {
-              "ankiCardId": "1798127500636",
+              "ankiCardId": "1798161460266",
               "ord": 2,
               "key": "cloze:3",
               "deckPath": "Matrix Standard::Lückentext",
@@ -4776,7 +4776,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500639",
+              "ankiCardId": "1798161460268",
               "ord": 0,
               "key": "cloze:1",
               "deckPath": "Matrix Standard::Lückentext",
@@ -4798,7 +4798,7 @@
               }
             },
             {
-              "ankiCardId": "1798127500640",
+              "ankiCardId": "1798161460267",
               "ord": 1,
               "key": "cloze:2",
               "deckPath": "Matrix Standard::Lückentext",
@@ -4839,7 +4839,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500641",
+              "ankiCardId": "1798161460269",
               "ord": 0,
               "key": "anki-0",
               "deckPath": "Matrix Standard::Template-Heimat",
@@ -4860,7 +4860,7 @@
               }
             },
             {
-              "ankiCardId": "1798127500642",
+              "ankiCardId": "1798161460270",
               "ord": 1,
               "key": "anki-1",
               "deckPath": "Matrix Standard::Template-Zielstapel",
@@ -4900,7 +4900,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500647",
+              "ankiCardId": "1798161460271",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Ebene 2::Ebene 3::Ebene 4::Ebene 5::Ebene 6",
@@ -4940,7 +4940,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500653",
+              "ankiCardId": "1798161460272",
               "ord": 0,
               "key": "forward",
               "deckPath": "Matrix Standard::Leerer Elternstapel::Kind",
@@ -4980,7 +4980,7 @@
           "media": [],
           "cards": [
             {
-              "ankiCardId": "1798127500657",
+              "ankiCardId": "1798161460273",
               "ord": 0,
               "key": "forward",
               "deckPath": "Default",
@@ -5006,7 +5006,7 @@
     },
     "empty-latest": {
       "file": "empty-latest.apkg",
-      "sha256": "64c90fbd049f27b843c44ec3ffde5de07f98906312997b6fa581b09332648d59",
+      "sha256": "fa782f01ab0a21e9e067c7ae908150776035b0c78ed153f6966598384c02b322",
       "packageFormat": "latest",
       "zipEntries": [
         "collection.anki2",
@@ -5027,7 +5027,7 @@
     },
     "broken": {
       "file": "broken.apkg",
-      "sha256": "a3bad36a3b1a90f25f76fb6ade56884d3a00ce5788089926926f07a68759e3e8",
+      "sha256": "b2151248cb69c3994c09f659c6e6c18eb405ba5f569788f908b3d4ba7b4c5c2e",
       "packageFormat": "broken",
       "zipEntries": [],
       "axes": {

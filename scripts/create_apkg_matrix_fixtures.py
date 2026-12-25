@@ -379,7 +379,7 @@ def special_notes() -> list[NoteSpec]:
                  {"Frage": "Normwert Kalium?", "Antwort": "3,5–5,0 mmol/l", "Hinweis": "Intrazellulär hoch"},
                  {"Frage": "prompt", "Antwort": "answer", "Hinweis": "hint"}, "reveal",
                  {0: CardSpec("anki-0", ["Normwert Kalium?"], ["3,5–5,0 mmol/l", "Intrazellulär hoch"], ["3,5–5,0 mmol/l"])},
-                 speech={"Frage": "de_DE"}),
+                 speech={"Frage": "de-DE"}),
         NoteSpec("matrix-furigana", "CoRe-Matrix Furigana", f"{root}::Furigana",
                  {"Ausdruck": "日本語[にほんご]", "Bedeutung": "Japanisch"},
                  {"Ausdruck": "prompt", "Bedeutung": "answer"}, "reveal",
