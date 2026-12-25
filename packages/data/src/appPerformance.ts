@@ -80,6 +80,12 @@ export function measureReviewPersisted(startTime: number): void {
   performance.measure(REVIEW_PERSIST_MEASURE, { start: startTime, end: performance.now() });
 }
 
+/** The database reads the first deck summaries while it opens; `readMs` leaves out the wait for a busy main thread. */
+export function markStartSummariesRead(readMs: number, deckCount: number): void {
+  const { startTime } = performance.mark(appPerformanceMarks.firstDeckSummariesReady, { detail: { deckCount } });
+  performance.measure(appPerformanceMeasures.firstDeckSummaries, { start: startTime - readMs, end: startTime });
+}
+
 export function markAppStarted(recorder: PerformanceRecorder | null = browserPerformance()): void {
   recorder?.mark(appPerformanceMarks.appStart, { startTime: 0 });
 }
