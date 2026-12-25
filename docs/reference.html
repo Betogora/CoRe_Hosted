@@ -11397,6 +11397,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td>Node.js, versionierte Fixtures</td>
 </tr>
 <tr>
+<td><code>apps/web/src/apkgFidelity.test.ts</code></td>
+<td><code>contract</code></td>
+<td>Selbst geschriebene Vorlagen, gebaut wie die Stapel aus dem Medizinstudium und von KI-Agenten: Jede Notiz und Karte besteht die Prüfungen aus <code>tests/support/apkgCheck.ts</code> (Inhalte, Medien, Lernstand, leere Vorderseite, roher Vorlagentext, Lösung vorn, zweiter Import), und beide Seiten zeigen, was der Autor wollte.</td>
+<td>Node.js</td>
+</tr>
+<tr>
 <td><code>packages/core/src/apkgNoteTranslation.test.ts</code></td>
 <td><code>contract</code></td>
 <td>Mediendubletten und -normalisierung, Feldlisten-Rückfall, geänderte Standardvorlagen, AnKing-Feldrollen, Image-Occlusion-Eigenschaften, Lernstand, abgeleitete und überzählige Karten, Medienzuordnung, Dateigrenzen.</td>
@@ -11512,7 +11518,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td><code>npm run report:apkg-corpus</code></td>
 <td>Werkzeug</td>
-<td>Übersetzt echte Stapel aus dem gitignorierten <code>fixtures/apkg/corpus/</code> und berichtet je Notiztyp; ohne Dateien Exit-Code 2. Gefundene Muster gehen als Nachbau in die Matrix.</td>
+<td>Übersetzt echte Stapel aus dem gitignorierten <code>fixtures/apkg/corpus/</code> oder ein einzelnes Paket (<code>-- &lt;Datei&gt;</code>), berichtet je Notiztyp und prüft jede Notiz und Karte mit <code>tests/support/apkgCheck.ts</code>; Exit-Code 1 bei Befunden, 2 ohne Dateien. Ob eine Karte aussieht wie in Anki, sagt es nicht. Gefundene Muster gehen als Nachbau in die Matrix.</td>
 <td>Node.js, lokaler Korpus</td>
 </tr>
 </tbody></table>
