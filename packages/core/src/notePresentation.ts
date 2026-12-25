@@ -907,8 +907,16 @@ function withComparison(html: string, typedAnswer: string) {
   return result + html.slice(at);
 }
 
-/** What the engine never writes. Without it, patterns that look for the end of a tag stay fast on millions of characters. */
-const BROKEN_TAG = /<[^<>]*(?:<|$)/;
+const PAGE_PART = /[^<>]+|<\/?[a-z][^\s<>"'=/]*(?:\s+[^\s<>"'=]+(?:=(?:"[^"<>]*"|'[^'<>]*'|[^\s<>"']+))?){0,100}\s*\/?>/gi;
+/**
+ * Whether a page consists of text and complete tags, as the engine writes it. A script can forge its result, and on comments or
+ * thousands of attributes the patterns of the sanitizer would hang; as many elements would hold the browser up.
+ */
+function isEnginePage(html: string) {
+  let tags = 0;
+  const rest = html.replace(PAGE_PART, (part) => { if (part.startsWith("<")) tags += 1; return ""; });
+  return !rest && tags <= 40_000;
+}
 const FORMULAS = [[/\\\(/g, "\\)"], [/\\\[/g, "\\]"], [/\[\$\]/g, "[/$]"], [/\[\$\$\]/g, "[/$$]"], [/\[latex\]/g, "[/latex]"], [/<math\b/g, "</math>"], [/<annotation\b/g, "</annotation>"]] as const;
 /** Setting so many or so long formulas would hold the app up; so would the search, which runs from every start without an end to the end of the card. */
 const tooManyFormulas = (html: string) => {
@@ -922,7 +930,7 @@ const tooManyFormulas = (html: string) => {
         at = text.indexOf(end, index);
         length += at - index;
       }
-      if (++count > 2_000 || open > 10 || length > 40_000) return true;
+      if (++count > 500 || open > 10 || length > 10_000) return true;
     }
     return false;
   });
@@ -932,11 +940,11 @@ const tooManyFormulas = (html: string) => {
 async function renderScripted(request: LayoutRequest, scripts: CardScripts): Promise<NotePresentationResult | null> {
   const { side, theme, typedAnswer, source } = request;
   const expanded = expandSides(request, "answer", true);
-  const sound = (html: string) => html.replace(/\[sound:([^\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
+  const sound = (html: string) => html.replace(/\[sound:([^[\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
   const style = `<style>${source.css}</style>`;
   const [question, answer] = [sound(expanded.question), sound(expanded.answer)];
   const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark", packaged: packagedScriptFiles(source) });
-  if (!result || [result.question, result.answer].some(({ html }) => BROKEN_TAG.test(html) || tooManyFormulas(html)) || !showsContent(result.question.html)) return null;
+  if (!result || [result.question, result.answer].some(({ html }) => !isEnginePage(html) || tooManyFormulas(html)) || !showsContent(result.question.html)) return null;
   const page = result[side];
   const media: string[] = [];
   const known = new Map([...scripts.media].map((name) => [name.normalize("NFC").toLowerCase(), name]));
@@ -948,11 +956,12 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   };
   // A picture the author wrote leaves its place even if the package lacks the file, as in Anki.
   const pictures = new Set([...(question + answer).matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => (match[1] ?? match[2]).replace(/&amp;/g, "&")).filter((name) => !/[:/\\?#]/.test(name)));
-  // The note type's own CSS stands before what the template and its scripts add.
-  const added = page.styles.filter((text) => text !== source.css).map((text) => sanitizeScriptedCss(text, file)).join("\n");
-  const { html, css } = sanitizeScriptedHtml(page.html, `${layoutCss(source).css}\n${added}`, { links: linkAddresses(question + answer), file: (name) => file(name) ?? (pictures.has(name) ? name : null) });
+  // The note type's own CSS stands before what the template and its scripts add. It passes the same rule: over an attribute
+  // that a script fills, even fixed CSS could ask for an address by the card's text.
+  const styles = [layoutCss(source).css, ...page.styles.filter((text) => text !== source.css)].map((text) => sanitizeScriptedCss(text, file)).join("\n");
+  const { html, css } = sanitizeScriptedHtml(page.html, styles, { links: linkAddresses(question + answer), file: (name) => file(name) ?? (pictures.has(name) ? name : null) });
   // Like the author's links, a sound the author wrote stays even if the package lacks it.
-  const written = new Set([...(expanded.question + expanded.answer).matchAll(/\[sound:([^\]\r\n]+)\]/gi)].map((match) => match[1].replace(/&amp;/g, "&").trim()));
+  const written = new Set([...(expanded.question + expanded.answer).matchAll(/\[sound:([^[\]\r\n]+)\]/gi)].map((match) => match[1].replace(/&amp;/g, "&").trim()));
   const sounds = html.replace(/\[sound:([^[\]\r\n]*)?(\])?/gi, (match, name: string | undefined, end: string | undefined) => {
     if (!name || !end) return `&#91;${match.slice(1)}`;
     const wanted = name.replace(/&amp;/g, "&").trim();

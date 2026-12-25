@@ -197,10 +197,13 @@ function firstImageSource(html: string): string {
 
 const runsScripts = (model: AnkiModel, translator: TranslatorId) => showsOwnTemplate(translator.id) && model.templates.some(needsScript);
 
-/** The package's own scripts and stylesheets, by Anki convention with a leading `_`: their text names further files. */
+/**
+ * The package's own scripts and stylesheets, by Anki convention with a leading `_`: their text names further files. A
+ * damaged one ends the import only where a card uses it, as any other file does.
+ */
 async function scriptFiles(files: AnkiPackageMediaFile[]): Promise<Map<string, string>> {
   const found = files.filter((file) => /^_.*\.(?:js|css|json)$/i.test(file.name));
-  return new Map(await Promise.all(found.map(async (file) => [file.name, new TextDecoder().decode(await file.readBytes())] as const)));
+  return new Map(await Promise.all(found.map(async (file) => [file.name, await file.readBytes().then((bytes) => new TextDecoder().decode(bytes), () => "")] as const)));
 }
 
 /** Every `_`-prefixed file whose name stands in the note type or in one of the scripts and stylesheets it uses. */

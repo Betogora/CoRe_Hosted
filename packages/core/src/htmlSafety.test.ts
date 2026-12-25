@@ -164,7 +164,9 @@ test("inline styles from scripts load files of the package or nothing", () => {
     const { html } = sanitizeScriptedHtml(`<p style="${style.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">x</p>`, "", { links: new Set(), file: (name) => names.find((known) => known === name) ?? null });
     return /style="([^"]*)"/.exec(html)?.[1] ?? "";
   };
-  assert.equal(styles('color:red;background-image:url("Bild%20(1).png") !important;width:3px'), "color:red;background-image:url('Bild (1).png') !important;width:3px");
+  assert.equal(styles('color:red;background-image:url("Bild%20(1).png") !important;width:3px'), "color:red;background-image:url('Bild &#92;28 1&#92;29 .png') !important;width:3px");
+  assert.equal(resolvePresentationMedia(`<p style="${styles("background:url(Bild%20(1).png)")}">`, {}), `<p style="${styles("background:url(Bild%20(1).png)")}">`);
+  assert.equal(resolvePresentationMedia(`<p style="${styles('background:url("Bild%20(1).png")')}">`, { "Bild (1).png": "blob:x" }), `<p style="background:url('blob:x')">`);
   assert.equal(styles("background:url(a&b.png);fill:url(#verlauf) red"), "background:url('a&amp;b.png');fill:none");
   assert.equal(styles("background:url(data:image/png;base64,AA==)"), "background:url('data:image/png;base64,AA==')");
   assert.equal(resolvePresentationMedia(`<p style="${styles('background:url("l\'eau.png")')}">`, { "l'eau.png": "blob:x" }), `<p style="background:url('blob:x')">`);
@@ -174,6 +176,7 @@ test("inline styles from scripts load files of the package or nothing", () => {
     "background:url(https://evil.example/a)", "background:url(a&b.png),url(//evil.example/a)", "background:url(a&b.png) image-set('//evil.example/a' 1x)", "background:u\\72l(//evil.example/a)",
     "--x:url(//evil.example/a)", "background:url(a&b.png) url(//evil.example/a", "list-style:'\u2028' image-set('//evil.example/a' 1x)", "content:'\u2028' url(//evil.example/a",
   ]) assert.doesNotMatch(styles(attack).replace(/x-image-set\([^)]*\)/g, ""), /evil/, attack);
+  assert.equal(styles(`content:'url("data:x,;background:url(//evil.example/a);x:")'`), "content:'url('data:x,;background:url&#92;28 //evil.example/a&#92;29 ;x:')'");
   assert.doesNotMatch(sanitizeLayoutHtml(`<p style="list-style:'\u2028' image-set('//evil.example/a' 1x)">x</p>`), /evil/);
 });
 
@@ -189,9 +192,13 @@ test("CSS from scripts loads files of the package or nothing", () => {
     assert.doesNotMatch(safe.replace(/@x-import[^;]*;|x-image-set\([^)]*\)|url\("data:[^"]*"\)/g, ""), /evil/, css);
     assert.doesNotMatch(safe, /[\n]/, css);
   }
+  // The address stands in a string of the author's, whose end the new quotes would be.
+  for (const address of ["data:x,", "#"]) assert.equal(sanitizeScriptedCss(`p{content:"url('${address};background:url(//evil.example/a);x:')"}`, file), `p{content:"url("${address};background:url\\28 //evil.example/a\\29 ;x:")"}`);
+  // A package may call its files whatever it likes.
+  for (const name of ["https://evil.example/a", "//evil.example/a", "https:evil.example/a", "\\\\evil.example\\a"]) assert.doesNotMatch(sanitizeScriptedCss(`p{background:url("${name.replaceAll("\\", "\\\\")}")}`, () => name), /evil/);
   // Undoing one escape must not complete another.
   assert.equal(sanitizeScriptedCss("p{background:ur\\6\\63(//evil.example/a)}", file), "p{background:ur\\6 c(//evil.example/a)}");
   assert.equal(sanitizeScriptedCss('@i\\6\\64port "//evil.example/a.css";', file), '@i\\6 dport "//evil.example/a.css";');
-  assert.equal(sanitizeScriptedCss('.\\31 0{background:url(_bild.png)}@font-face{src:url("Schrift%20(1).woff2")}q{content:"\\201c";fill:url(#a)}', file), '.\\31 0{background:url("_bild.png")}@font-face{src:url("Schrift (1).woff2")}q{content:"\\201c ";fill:url("#a")}');
+  assert.equal(sanitizeScriptedCss('.\\31 0{background:url(_bild.png)}@font-face{src:url("Schrift%20(1).woff2")}q{content:"\\201c";fill:url(#a)}', file), '.\\31 0{background:url("_bild.png")}@font-face{src:url("Schrift \\28 1\\29 .woff2")}q{content:"\\201c ";fill:url("#a")}');
   assert.equal(sanitizeScriptedCss('p{content:"</style><img src=x>"}', file), 'p{content:"<\\/style><img src=x>"}');
 });

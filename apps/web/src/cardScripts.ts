@@ -66,12 +66,13 @@ export function createCardScripts(note: Note, card: Card, loadMediaText: (sha1: 
   const results = new Map<string, Promise<CardScriptResult | null>>();
   let texts: Promise<Record<string, string>> | null = null;
   let unavailable = false;
-  const loadTexts = async () => Object.fromEntries(await Promise.all(Object.entries(note.media).filter(([name]) => TEXT_FILE.test(name)).map(async ([name, sha1]) => {
-    const text = await loadMediaText(sha1);
+  const loadTexts = async () => Object.fromEntries(await Promise.all(media.filter((name) => TEXT_FILE.test(name)).map(async (name) => {
+    const text = await loadMediaText(note.media[name]);
     if (text === null) throw new Error(`Die Datei ${name} fehlt.`);
     return [name, text] as const;
   })));
-  const media = Object.keys(note.media);
+  // The database keeps no order of its own: names that differ only in case must mean the same file on every device.
+  const media = Object.keys(note.media).sort();
   const start = async (sides: CardScriptSides, events: CardScriptEvent[]) =>
     runInWorker({ ...sides, seed: `${card.id}:${card.study.reps}`, media, files: await (texts ??= loadTexts()), events });
   return {

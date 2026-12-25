@@ -385,7 +385,9 @@ type PackageFile = (name: string) => string | null;
 function packageFile(address: string, file: PackageFile) {
   let name = address.replace(/^\.?\//, "").split(/[?#]/)[0];
   try { name = decodeURIComponent(name); } catch { /* A literal percent sign. */ }
-  return file(address) ?? file(name);
+  const known = file(address) ?? file(name);
+  // A package may call a file like an address elsewhere.
+  return known && /^(?:[a-z][a-z\d+.-]*:|\/\/)/.test(browserAddress(known)) ? null : known;
 }
 
 const CSS_ESCAPE = /\\(?:([\da-f]{1,6})(?:\r\n|\s)?|([\s\S]))/gi;
@@ -404,7 +406,9 @@ export function sanitizeScriptedCss(css: string, file: PackageFile, quote = '"')
     .replace(CSS_URL, (_match, double: string | undefined, single: string | undefined, bare: string | undefined) => {
       const address = unescapeCss(double ?? single ?? bare ?? "").trim();
       const kept = /^(?:#|data:)/i.test(address) ? address : packageFile(address, file);
-      return kept ? `url(${quote}${kept.replace(/["'\\\n\r\f]/g, (character) => character !== quote && /["']/.test(character) ? character : `\\${character.charCodeAt(0).toString(16)} `)}${quote})` : "none";
+      // Brackets too: inside a string of the author's, the quotes written here would end it and turn the address into CSS.
+      // What is missing is an empty file, not `none`, which would undo a whole list of fonts and hide the mouse pointer.
+      return kept ? `url(${quote}${kept.replace(/["'()\\\n\r\f]/g, (character) => character !== quote && /["']/.test(character) ? character : `\\${character.charCodeAt(0).toString(16)} `)}${quote})` : "url(data:,)";
     })
     .replace(/<\//g, "<\\/");
 }
@@ -428,7 +432,7 @@ export function sanitizeScriptedHtml(card: string, styles: string, { links, file
 }
 
 /** Where the author's own links lead, as `sanitizeScriptedHtml` compares them. */
-export const linkAddresses = (html: string) => new Set([...html.replace(/<script\b[\s\S]*?<\/script>/gi, "").matchAll(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)]
+export const linkAddresses = (html: string) => new Set([...html.replace(/<script\b[\s\S]*?(?:<\/script>|$)/gi, "").matchAll(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)]
   .map((match) => friendlyAttrValue(match[1] ?? match[2] ?? match[3]).replace(/&amp;/g, "&").trim()));
 
 /** Class, style and `data-*` that scripts set on the elements around a card. */

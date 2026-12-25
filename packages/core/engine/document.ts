@@ -1,7 +1,7 @@
 import jQueryFor from "jquery";
 import browserNames from "./browserNames.json";
 import { cssRules } from "../src/originalLayout.ts";
-import { createRandom, scriptEpoch, SOUND_ATTRIBUTE, TARGET_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptInput, type CardScriptPage, type CardScriptResult } from "../src/cardScriptProtocol.ts";
+import { createRandom, scriptEpoch, SOUND_ATTRIBUTE, TARGET_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptEvent, type CardScriptPage, type CardScriptTurn } from "../src/cardScriptProtocol.ts";
 import { HTML, parseHtml, RAW_TEXT, SVG, VOID, type TreeBuilder } from "./htmlParser.ts";
 import { matchesSelector, parseSelectors, SelectorSyntaxError, type SelectorNode, unescapeCss } from "./selectors.ts";
 
@@ -10,6 +10,9 @@ import { matchesSelector, parseSelectors, SelectorSyntaxError, type SelectorNode
  * every part: nothing here protects anything. The machine around it does; this file only decides what scripts find.
  *
  * What a browser offers and this page does not ends the run (`refuse`), so a card is shown whole or without its scripts.
+ *
+ * A card can listen in on every method, even of a `Map`: what the front may not know, such as the names of the back's
+ * pictures, is only ever read as a property of an object without a prototype.
  */
 export type Natives = [
   refuse: (what: string) => never,
@@ -28,7 +31,7 @@ const [WIDTH, HEIGHT] = [1000, 800];
 const ORIGIN = "http://127.0.0.1/";
 const words = (text: string) => new Set(text.split(" "));
 const NAVIGATOR = words("bluetooth canShare clipboard connection credentials deviceMemory geolocation getBattery getGamepads gpu hardwareConcurrency keyboard locks mediaCapabilities mediaDevices mediaSession mimeTypes permissions plugins presentation sendBeacon serial serviceWorker share storage usb userActivation userAgentData vibrate virtualKeyboard wakeLock webdriver xr");
-const REFLECTED: Record<string, string> = Object.fromEntries("id title lang dir alt name rel target slot media placeholder pattern hreflang srcset sizes loading decoding kind label srclang accept autocomplete align valign color face summary headers abbr scope content nonce crossOrigin:crossorigin referrerPolicy:referrerpolicy useMap:usemap className:class htmlFor:for accessKey:accesskey bgColor:bgcolor border inputMode:inputmode enterKeyHint:enterkeyhint min max step dateTime:datetime cite data action method role".split(" ").map((item) => item.split(":")).map(([property, attribute]) => [property, attribute ?? property]));
+const REFLECTED: Record<string, string> = Object.fromEntries("id title lang dir alt name rel target slot media placeholder pattern hreflang srcset sizes loading decoding kind label srclang accept autocomplete align valign color face summary headers abbr scope content nonce crossOrigin:crossorigin referrerPolicy:referrerpolicy useMap:usemap className:class htmlFor:for accessKey:accesskey bgColor:bgcolor border inputMode:inputmode enterKeyHint:enterkeyhint min max step dateTime:datetime cite data action method role type integrity charset fetchPriority:fetchpriority".split(" ").map((item) => item.split(":")).map(([property, attribute]) => [property, attribute ?? property]));
 const BOOLEAN: Record<string, string> = Object.fromEntries("hidden disabled controls loop autoplay open required multiple readOnly:readonly noWrap:nowrap reversed noValidate:novalidate defer inert autofocus isMap:ismap default".split(" ").map((item) => item.split(":")).map(([property, attribute]) => [property, attribute ?? property]));
 const NUMERIC: Record<string, [attribute: string, fallback: number]> = { colSpan: ["colspan", 1], rowSpan: ["rowspan", 1], maxLength: ["maxlength", -1], minLength: ["minlength", -1], size: ["size", 20], cols: ["cols", 20], rows: ["rows", 2], start: ["start", 1] };
 const ADDRESSES = words("href src poster");
@@ -49,8 +52,9 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const window = globalThis as any;
   let version = 0;
   let now = scriptEpoch;
-  let input: CardScriptInput;
-  let media = new Map<string, string>();
+  let input: Extract<CardScriptTurn, { question: string }>;
+  const media: Record<string, string> = Object.create(null);
+  let packaged: Record<string, true> | null = null;
   const errors: string[] = [];
   /** Libraries out of reach. A card without them stands as long as its scripts cope; a failed request is theirs to handle. */
   const offline: string[] = [];
@@ -237,27 +241,36 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     dispatchEvent(event: Event) { return dispatch(this, event); }
   }
   // The end of every node's prototype chain: a name that a browser knows there and nothing above defined.
+  const refuseUnknown = (receiver: any, key: string) => {
+    // Prototypes come here too and hold no node.
+    if (!(receiver instanceof Node) || !Object.hasOwn(receiver, "nodeType")) return;
+    if (receiver instanceof Element) {
+      const { localName, namespaceURI } = receiver;
+      if (names.element.has(key)) refuse(`element.${key}`);
+      if ((namespaceURI === SVG ? names.svg : tagNames.get(/^h\d$/.test(localName) ? "h1" : localName))?.has(key)) refuse(`${localName}.${key}`);
+    }
+    if ((receiver.nodeType === 9 || Object.hasOwn(receiver, "documentElement")) && names.document.has(key)) refuse(`document.${key}`);
+  };
   const unknownMembers = new Proxy(Object.create(Object.prototype), {
     get(target, key, receiver) {
       if (typeof key === "string" && !(key in Object.prototype)) {
         if (HANDLERS.has(key) && receiver instanceof EventTarget) return handlerOf(receiver, key);
-        // Prototypes come here too and hold no node.
-        if (!(receiver instanceof Node) || !Object.hasOwn(receiver, "nodeType")) return undefined;
-        if (receiver instanceof Element) {
-          const { localName, namespaceURI } = receiver;
-          if (names.element.has(key)) refuse(`element.${key}`);
-          if ((namespaceURI === SVG ? names.svg : tagNames.get(/^h\d$/.test(localName) ? "h1" : localName))?.has(key)) refuse(`${localName}.${key}`);
-        }
-        if (receiver.nodeType === 9 && names.document.has(key)) refuse(`document.${key}`);
+        refuseUnknown(receiver, key);
       }
       return Reflect.get(target, key, receiver);
     },
     set(target, key, value, receiver) {
       if (typeof key === "string" && HANDLERS.has(key) && receiver instanceof EventTarget) { setHandler(receiver, key, value); return true; }
+      if (typeof key === "string") refuseUnknown(receiver, key);
       return Reflect.set(target, key, value, receiver);
     },
   });
   Object.setPrototypeOf(EventTarget.prototype, unknownMembers);
+  /** The end of the prototype chain of something that is only partly there: the listed rest ends the run. */
+  const missing = (what: string, members: string) => {
+    const known = words(members);
+    return new Proxy(Object.create(Object.prototype), { get: (target, key, receiver) => typeof key === "string" && known.has(key) ? refuse(`${what}.${key}`) : Reflect.get(target, key, receiver) });
+  };
 
   // ---- Nodes -----------------------------------------------------------------------------------------------------
   class Node extends EventTarget {
@@ -476,6 +489,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     toString() { return this.cloneContents().textContent ?? ""; }
   }
 
+  Object.setPrototypeOf(Range.prototype, missing("range", "getBoundingClientRect getClientRects comparePoint compareBoundaryPoints intersectsNode isPointInRange"));
+
   class CharacterData extends Node {
     declare value: string;
     constructor(type: number, value: string) { super(type); Object.defineProperty(this, "value", { value, writable: true, enumerable: false }); }
@@ -670,7 +685,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     get nodeName() { return this.tagName; }
     get prefix() { return null; }
     get attributes(): any {
-      const all = [...this.held].map(([name, value]) => ({ name, value, localName: name, nodeName: name, nodeValue: value, specified: true, ownerElement: this }));
+      const all = [...this.held].map(([name, value]) => ({ name, get value() { return value; }, set value(next) { this.ownerElement.setAttribute(name, next); }, localName: name, nodeName: name, nodeValue: value, specified: true, ownerElement: this }));
       return Object.assign(all, { getNamedItem: (name: string) => all.find((item) => item.name === name) ?? null, item: (index: number) => all[index] ?? null, removeNamedItem: (name: string) => this.removeAttribute(name) });
     }
     key(name: unknown) { return this.namespaceURI === HTML ? String(name).toLowerCase() : String(name); }
@@ -862,7 +877,22 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   }
   class HTMLSelectElement extends HTMLElement {
     get type() { return this.hasAttribute("multiple") ? "select-multiple" : "select-one"; }
-    get options(): any { return this.getElementsByTagName("option"); }
+    get options(): any {
+      const all = this.getElementsByTagName("option");
+      return new Proxy(all, {
+        get: (_target, key) => key === "add" ? this.add.bind(this) : key === "remove" ? this.remove.bind(this) : key === "selectedIndex" ? this.selectedIndex : all[key],
+        set: (_target, key, value) => {
+          if (key === "length") while (all.length > Number(value)) all[all.length - 1].detach();
+          else if (key === "selectedIndex") this.selectedIndex = value;
+          else if (!/^\d+$/.test(String(key))) refuse(`options.${String(key)}`);
+          else if (!value) all[key]?.detach();
+          else if (all[key]) all[key].replaceWith(value);
+          else this.append(value);
+          return true;
+        },
+      });
+    }
+    remove(index?: number) { if (index === undefined) this.detach(); else this.options[index]?.detach(); }
     get length() { return this.options.length; }
     chosen(): any[] {
       const options: any[] = Array.from(this.options);
@@ -899,12 +929,14 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     try { name = decodeURIComponent(name); } catch { /* A literal percent sign. */ }
     return name.normalize("NFC").toLowerCase();
   };
-  const mediaFile = (value: string) => media.get(localName(value) ?? "") ?? null;
+  const mediaFile = (value: string) => media[localName(value) ?? ""] ?? null;
   const cssAddresses = (css: string) => [...css.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s][^()"']*))/gi)].map(([, double, single, bare]) => unescapeCss((double ?? single ?? bare).trim()));
+  /** The side on show; the back arrives only after the front is finished. */
+  let shownHtml = "";
   let shownFiles: Set<string | null> | undefined;
   /** Whether the card shows a file even without its scripts. The import keeps those, so that the package lacks what is missing. */
   const named = (name: string) => {
-    const text = shownFiles ? "" : (input.question + input.answer).replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&#39;", "'").replaceAll("&amp;", "&");
+    const text = shownFiles ? "" : shownHtml.replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&#39;", "'").replaceAll("&amp;", "&");
     shownFiles ??= new Set([...[...text.matchAll(/\s(?:src|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map(([, ...forms]) => forms.find((form) => form !== undefined) ?? ""), ...cssAddresses(text)].map(localName));
     return shownFiles.has(name);
   };
@@ -913,7 +945,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     const name = localName(value);
     if (!name) return;
     const recorded = /^_|\.(?:m?js|css|json)$/.test(name);
-    if (media.has(name) || name.startsWith("_anki/") || (recorded ? !input.packaged || input.packaged.some((file) => file.normalize("NFC").toLowerCase() === name) : !named(name))) refuse(`file ${name}`);
+    if (media[name] !== undefined || name.startsWith("_anki/") || (recorded ? !packaged || packaged[name] : !named(name))) refuse(`file ${name}`);
   };
   class HTMLImageElement extends HTMLElement {
     updated(name: string) { if (name === "src") { this.parts.loaded = false; this.parts.awaited = false; this.expect(); } }
@@ -941,6 +973,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     get error() { return null; }
     get muted() { return this.parts.muted ?? this.hasAttribute("muted"); }
     set muted(value: any) { this.parts.muted = Boolean(value); }
+    get preservesPitch() { return this.parts.preservesPitch ?? true; }
+    set preservesPitch(value: any) { this.parts.preservesPitch = Boolean(value); }
     get preload() { return this.getAttribute("preload") ?? "metadata"; }
     set preload(value) { this.setAttribute("preload", value); }
     // Sound follows the player's own controls; a script finds an element that accepts everything and stays silent.
@@ -954,15 +988,11 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   class HTMLScriptElement extends HTMLElement {
     get text() { return this.textContent ?? ""; }
     set text(value) { this.textContent = value; }
-    get type() { return this.getAttribute("type") ?? ""; }
-    set type(value) { this.setAttribute("type", value); }
     get async() { return this.parts.async ?? true; }
     set async(value: any) { this.parts.async = Boolean(value); }
   }
   class HTMLStyleElement extends HTMLElement {
     get sheet(): any { return { insertRule: (rule: string) => { this.append(`${rule}\n`); return 0; }, get cssRules() { return refuse("style.sheet.cssRules"); } }; }
-    get type() { return this.getAttribute("type") ?? ""; }
-    set type(value) { this.setAttribute("type", value); }
   }
   class HTMLTemplateElement extends HTMLElement {
     get content() { return this.parts.content ??= new DocumentFragment(); }
@@ -1412,7 +1442,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     fetch: (address: any) => {
       const file = mediaFile(String(address?.url ?? address));
       const text = file === null ? undefined : input.files[file];
-      if (text !== undefined) return Promise.resolve({ ok: true, status: 200, url: String(address), text: () => Promise.resolve(text), json: () => Promise.resolve(text).then((value) => JSON.parse(value)) });
+      if (text !== undefined) return Promise.resolve(Object.setPrototypeOf({ ok: true, status: 200, url: String(address), text: () => Promise.resolve(text), json: () => Promise.resolve(text).then((value) => JSON.parse(value)) }, missing("response", "arrayBuffer blob body bytes clone formData headers statusText type")));
       lacks(String(address?.url ?? address));
       return Promise.reject(new TypeError("Failed to fetch"));
     },
@@ -1552,6 +1582,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     const within = (element: any): boolean => element === content || !element ? outside || listens(content) : listens(element) || within(element.parentElement);
     return [...content.descendants()].filter((element: any) => listens(element) || (/^(?:button|select|input|textarea|summary)$/.test(element.localName) && within(element)));
   };
+  /** Where a click hit is not known, so a card that asks cannot be played. */
+  const press = (type: string) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+    for (const position of ["clientX", "clientY", "screenX", "screenY", "pageX", "pageY", "offsetX", "offsetY"]) Object.defineProperty(event, position, { get: () => refuse(`event.${position}`) });
+    return event;
+  };
   const attributesOf = (element: any) => Object.fromEntries([...element.held].filter(([name]: [string]) => /^(?:class|style|data-[\w-]+)$/.test(name)));
   const page = (): CardScriptPage => {
     const targets = new Map<any, number>(reachable().map((element, index) => [element, index]));
@@ -1572,7 +1608,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       if (element instanceof HTMLScriptElement) twin.replaceKids([]);
       // Neither shows what it holds, and the text of both may look like markup.
       if (/^(?:style|template|noscript)$/.test(element.localName) || element.hasAttribute(TYPE_IN_ATTRIBUTE)) twin.remove();
-      for (const name of [...twin.held.keys()]) if (/[<>]/.test(name)) twin.held.delete(name);
+      for (const name of [...twin.held.keys()]) if (/[<>"'=]/.test(name)) twin.held.delete(name);
       const sound = element.getAttribute(SOUND_ATTRIBUTE);
       if (sound !== null) sounds.set(twin, sound);
       twin.held.delete(TARGET_ATTRIBUTE);
@@ -1610,34 +1646,41 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     return { html: copy.innerHTML.replaceAll(ORIGIN, ""), styles, body: attributesOf(body), root: attributesOf(root) };
   };
 
-  return (given: CardScriptInput): string => {
-    input = given;
-    media = new Map([...Object.keys(input.files), ...input.media].map((name) => [name.normalize("NFC").toLowerCase(), name]));
-    root.setAttribute("class", input.night ? "night-mode" : "");
-    body.setAttribute("class", `card card${input.ordinal} isWin${input.night ? " nightMode night_mode" : ""}`);
-    const result: CardScriptResult = { question: null!, answer: null!, errors };
-    for (const side of ["question", "answer"] as const) {
-      // A back that repeats its front runs the front's scripts again: they must mix the options as before.
-      random = createRandom(input.seed);
-      let finished = false;
-      show(input[side], () => { finished = true; }).catch(failed);
-      const end = now + SETTLE;
-      advance(end);
-      if (!finished) refuse("page never shown");
-      for (const event of input.events.filter((item) => item.side === side)) {
-        const target: any = reachable()[event.target];
-        if (!target) continue;
-        if (event.value !== undefined && "value" in target) { target.value = event.value; for (const type of ["input", "change"]) dispatch(target, new Event(type, { bubbles: true })); }
-        else {
-          const init = { bubbles: true, cancelable: true };
-          for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) dispatch(target, new MouseEvent(type, init));
-          activate(target, new MouseEvent("click", init));
-        }
-        advance(now + SETTLE);
+  const key = (name: string) => name.normalize("NFC").toLowerCase();
+  let randoms: Record<CardScriptEvent["side"], () => number>;
+  /** Called with the front and, once that is finished, with the back: until then no memory of this machine holds it. */
+  return (turn: CardScriptTurn): string => {
+    const side = "question" in turn ? "question" : "answer";
+    if ("question" in turn) {
+      input = turn;
+      for (const name of [...Object.keys(input.files), ...input.media]) media[key(name)] = name;
+      if (input.packaged) {
+        packaged = Object.create(null) as Record<string, true>;
+        for (const name of input.packaged) packaged[key(name)] = true;
       }
-      result[side] = page();
-      if (side === "question") for (const element of content.descendants()) if (element instanceof HTMLMediaElement) element.pause();
+      // A back that repeats its front runs the front's scripts again: they must mix the options as before.
+      randoms = { question: createRandom(input.seed), answer: createRandom(input.seed) };
+      root.setAttribute("class", input.night ? "night-mode" : "");
+      body.setAttribute("class", `card card${input.ordinal} isWin${input.night ? " nightMode night_mode" : ""}`);
+    } else for (const element of content.descendants()) if (element instanceof HTMLMediaElement) element.pause();
+    const html = "question" in turn ? turn.question : turn.answer;
+    shownHtml += html;
+    shownFiles = undefined;
+    random = randoms[side];
+    let finished = false;
+    show(html, () => { finished = true; }).catch(failed);
+    advance(now + SETTLE);
+    if (!finished) refuse("page never shown");
+    for (const event of input.events.filter((item) => item.side === side)) {
+      const target: any = reachable()[event.target];
+      if (!target) continue;
+      if (event.value !== undefined && "value" in target) { target.value = event.value; for (const type of ["input", "change"]) dispatch(target, new Event(type, { bubbles: true })); }
+      else {
+        for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) dispatch(target, press(type));
+        activate(target, press("click"));
+      }
+      advance(now + SETTLE);
     }
-    return stringify(result);
+    return stringify({ ...page(), errors });
   };
 }

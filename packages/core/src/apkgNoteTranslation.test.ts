@@ -248,11 +248,12 @@ test("Vorlagenmedien mit `_` kommen mit, auch mit Feld im Namen und aus Scripts;
   const stock = { ...basic, id: "9", config: { ...basic.config, css } };
   const scripted = { ...model("10", ["Vorne", "Hinten"], [['{{Vorne}}<img src="_karte-{{text:Vorne}}.png"><button onclick="f()">Mehr</button><script src="_lader.js"></script>', "{{Hinten}}"]]), config: { kind: 0, originalStockKind: 0, css: "" } };
   const loader = { ...media("_lader.js", "f6"), readBytes: async () => new TextEncoder().encode('show("_vom-script.png")') };
+  const damaged = { ...media("_beschädigt.js", "a8"), readBytes: async () => { throw new Error("ZIP"); } };
   const graph = await translateAnkiPackage(ankiPackage({
     models: { 8: custom, 9: stock, 10: scripted },
     notes: [note("100", "8", ["Frage", "Antwort"]), note("101", "9", ["Frage", "Antwort"]), note("102", "10", ["Frage", "Antwort"])],
     cards: [card("200", "100"), card("201", "101"), card("202", "102")],
-    media: { format: "media-entries", files: [media("_eigen.woff2", "a1"), media("_hintergrund.png", "b2"), media("_logo.png", "c3"), media("_karte-Frage.png", "e5"), media("_ungenutzt.png", "d4"), loader, media("_vom-script.png", "a7")] },
+    media: { format: "media-entries", files: [media("_eigen.woff2", "a1"), media("_hintergrund.png", "b2"), media("_logo.png", "c3"), media("_karte-Frage.png", "e5"), media("_ungenutzt.png", "d4"), loader, media("_vom-script.png", "a7"), damaged] },
   }), { importedAt: IMPORTED_AT });
 
   assert.deepEqual(graph.notes[0].media, { "_eigen.woff2": "a1", "_hintergrund.png": "b2", "_logo.png": "c3" });
@@ -262,7 +263,7 @@ test("Vorlagenmedien mit `_` kommen mit, auch mit Feld im Namen und aus Scripts;
   assert.deepEqual(graph.report.missingMedia, ["_fehlt.png"]);
   assert.deepEqual(graph.report.notetypes.map((report) => report.layout), ["original", "core", "original"]);
   // Everything the package held: a script that asks for one of these must not run as if it had never existed.
-  assert.deepEqual(graph.noteTypeSources.map(packagedScriptFiles), [null, null, ["_eigen.woff2", "_hintergrund.png", "_logo.png", "_karte-Frage.png", "_ungenutzt.png", "_lader.js", "_vom-script.png"]]);
+  assert.deepEqual(graph.noteTypeSources.map(packagedScriptFiles), [null, null, ["_eigen.woff2", "_hintergrund.png", "_logo.png", "_karte-Frage.png", "_ungenutzt.png", "_lader.js", "_vom-script.png", "_beschädigt.js"]]);
 });
 
 test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schriftgröße und dauerhaft verdeckte Formen", async () => {
