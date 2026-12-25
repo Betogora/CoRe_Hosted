@@ -1,4 +1,5 @@
 import React, { type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export interface CoreTab<T extends string> {
   value: T;
@@ -85,6 +86,14 @@ export function CoreTabs<T extends string>({ ariaLabel, tabs, value, onValueChan
           );
         })}
       </div>
+      {/* Shows that tabs follow even where the row happens to end between two of them; the keyboard reaches every tab without it. */}
+      {(["start", "end"] as const).map((side) => overflow[side] ? (
+        <button key={side} type="button" tabIndex={-1} aria-hidden="true" className="core-tabs-more" data-side={side}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => listRef.current?.scrollBy({ left: (side === "end" ? 0.7 : -0.7) * listRef.current.clientWidth, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>
+          {side === "end" ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+        </button>
+      ) : null)}
     </div>
   );
 }

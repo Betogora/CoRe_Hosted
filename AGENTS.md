@@ -45,10 +45,11 @@ documents and sections the task needs.
 invariants; `scripts/verifyModuleBoundaries.ts` enforces the import limits in
 `npm run typecheck`. The seams changes most often touch:
 
-- `apps/web/` is the web app, `packages/core/` the learning rules, card model,
-  renderer, and contracts, `packages/data/` the account data, sync, and commands,
-  `api/` and `server/` the Vercel functions. The packages run without a browser
-  and never import the app; import across them with `#core/…` and `#data/…`
+- `apps/web/` is the web app, `apps/mobile/` the Android shell around its build,
+  `packages/core/` the learning rules, card model, renderer, and contracts,
+  `packages/data/` the account data, sync, and commands, `api/` and
+  `server/` the Vercel functions. The packages run without a browser and never
+  import the app; import across them with `#core/…` and `#data/…`
   (`#web/…` only in tests and scripts). Code that a Vercel function runs uses relative
   paths ending in `.js`.
 - `apps/web/src/App.tsx` orchestrates the screens; product UI lives in

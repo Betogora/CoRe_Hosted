@@ -451,6 +451,23 @@ test("Cachebereinigung schützt aktive Karten und noch nicht synchronisierte Rev
   }
 });
 
+test("nennt fehlende Kartenkörper nach Fälligkeit und kommende Karten mit begrenzten neuen", async () => {
+  const initialState = workspaceState(5);
+  const [learning, later, suspended] = initialState.decks[0].cards;
+  Object.assign(learning.study, { state: "review", dueAt: "2026-08-22T04:00:00.000Z" });
+  Object.assign(later.study, { state: "review", dueAt: "2026-09-22T04:00:00.000Z" });
+  suspended.status = "suspended";
+  const repository = await openRepository(initialState);
+  try {
+    assert.deepEqual(await repository.listCardIdsWithoutBody(), []);
+    assert.deepEqual(await repository.listUpcomingCardIds([["deck-idb", 1]], "2026-08-24T10:00:00.000Z"), ["card-0", "card-3"]);
+    await repository.evictCachedCardBodies(Number.MAX_SAFE_INTEGER, ["card-3", "card-4", "card-2"]);
+    assert.deepEqual(await repository.listCardIdsWithoutBody(), ["card-0", "card-1"]);
+  } finally {
+    repository.close();
+  }
+});
+
 test("ausgesetzte Karten bleiben bei der Neuplanung ausgesetzt", async () => {
   const initialState = workspaceState(1);
   initialState.decks[0].cards[0].status = "suspended";

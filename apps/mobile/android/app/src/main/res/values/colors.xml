@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_background">#181D25</color>
+    <color name="start_background">#F6F7F8</color>
+    <!-- The colors of the daily goal on "Heute"; each carries white text, so the widget needs no dark variant. -->
+    <color name="widget_open">#003049</color>
+    <color name="widget_waiting">#2B4A5E</color>
+    <color name="widget_achieved">#057342</color>
+</resources>

@@ -6,7 +6,7 @@ import { installReactParity } from "./preactReactParity.ts";
 import { initializeCoreTheme } from "./coreTheme.ts";
 import { installFocusRing } from "./ui/focusRing.ts";
 import { registerAppModuleLoadErrors, registerCoreServiceWorker } from "./pwa.ts";
-import { StartGate } from "./StartGate.tsx";
+import { openStoredAccount, StartGate } from "./StartGate.tsx";
 import "./login.css";
 
 markAppStarted();
@@ -31,10 +31,19 @@ function ApplicationRoot() {
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("CoRe-Rootelement fehlt.");
 
-createRoot(rootElement).render(
-  <AppErrorBoundary>
-    <ApplicationRoot />
-  </AppErrorBoundary>,
-);
+const root = createRoot(rootElement);
+function start() {
+  openStoredAccount();
+  root.render(
+    <AppErrorBoundary>
+      <ApplicationRoot />
+    </AppErrorBoundary>,
+  );
+}
 
-if (import.meta.env.PROD) void registerCoreServiceWorker();
+if (import.meta.env.MODE === "app") {
+  void import("./nativeApp.ts").then(({ startNativeApp }) => startNativeApp()).then(start);
+} else {
+  start();
+  if (import.meta.env.PROD) void registerCoreServiceWorker();
+}

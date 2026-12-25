@@ -18,7 +18,7 @@ const DeckSummariesPanel = React.lazy(() => import("./DeckSummariesPanel.tsx").t
 /** Its callbacks keep their identity across shell renders. */
 export function StudyModeWiring() {
   const { navigation, settings, clock, pomodoro, sync, study, cardCommands, cardEditorServices, mediaStore, learningContent } = useAppServices();
-  const { studyRequest, deckSettings, navigateToRoute, navigateToViewNow } = navigation;
+  const { studyRequest, deckSettings, navigateToRoute, navigateToViewNow, leaveStudyRef } = navigation;
   const { learningDayKey, learningTimeZone, globalSchedulerPreferences } = clock;
   const shellDecks = useWorkspaceValue((snapshot) => snapshot.state?.decks);
   const userId = useWorkspaceValue((snapshot) => snapshot.state?.profile.userId);
@@ -27,7 +27,11 @@ export function StudyModeWiring() {
   const [pendingLeave, setPendingLeave] = React.useState<(() => void) | null>(null);
   const [savingLeave, setSavingLeave] = React.useState(false);
   const setSummaryGuard = React.useCallback((guard: CardDraftGuard | null) => { summaryGuardRef.current = guard; }, []);
-  const leaveSummary = (leave: () => void) => summaryGuardRef.current ? setPendingLeave(() => leave) : leave();
+  const leaveSummary = useStableCallback((leave: () => void) => summaryGuardRef.current ? setPendingLeave(() => leave) : leave());
+  React.useEffect(() => {
+    leaveStudyRef.current = leaveSummary;
+    return () => { leaveStudyRef.current = null; };
+  }, [leaveStudyRef, leaveSummary]);
   // The draft may sit in the closed, inert panel; its focus target exists only once it is open again.
   const revealSummary = () => { revealSummaryRef.current?.(); window.setTimeout(() => summaryGuardRef.current?.focus(), 0); };
   const loadMoreStudyCards = useStableCallback(async () => studyRequest
@@ -97,6 +101,7 @@ export function StudyModeWiring() {
       onGenerateStudyVariant={cardCommands.generateStudyVariant}
       onReview={study.recordReview}
       onUndoReview={study.undoReview}
+      finishedRef={study.finishedRef}
       onAskCardHelp={askStudyCardHelp}
       sessionPlan={studySessionPlan}
       renderSidePanel={summaryDecks && userId ? renderSidePanel : undefined}

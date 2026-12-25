@@ -1883,9 +1883,6 @@ video {
 .mr-2 {
   margin-right: 0.5rem;
 }
-.mr-3 {
-  margin-right: 0.75rem;
-}
 .mr-auto {
   margin-right: auto;
 }
@@ -2443,9 +2440,6 @@ video {
 }
 .flex-1 {
   flex: 1 1 0%;
-}
-.flex-\[1_1_16rem\] {
-  flex: 1 1 16rem;
 }
 .flex-none {
   flex: none;
@@ -4580,9 +4574,21 @@ button.core-steps-step:disabled {
   display: none;
 }
 
-.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+
+.core-tabs-more {
+  padding-top: 0.5rem;
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  width: 2.75rem;
+  color: var(--core-text);
+}
+.core-tabs-more[data-side="start"] { left: 0; }
+.core-tabs-more[data-side="end"] { right: 0; justify-content: flex-end; }
 
 .core-tabs-tab {
   display: inline-grid;
@@ -5498,7 +5504,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-heatmap-week-count {
   --heatmap-count-size: 1.625rem;
-  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits)))/1 var(--core-font-sans);
+  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.03em;
 }
 
@@ -6460,8 +6466,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-header-bar:has(.core-study-timer-pill) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.375rem; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-title { align-items: flex-start; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-header-actions { gap: 0; }
-  .core-study-header .core-study-timer-pill { gap: 0.3125rem; height: 2rem; margin-inline-end: 0.25rem; padding: 0 0.5625rem 0 0.25rem; font-size: 0.875rem; }
-  .core-study-header .core-study-timer-pill-icon { width: 1.5rem; height: 1.5rem; }
+  .core-study-header .core-study-timer-pill { margin-inline-end: 0.25rem; }
 }
 
 .core-daily-progress-segment { position: relative; height: 100%; }
@@ -6559,11 +6564,12 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
+  /* Below the dialogs, which ask about the draft in the panel. */
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 78; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
-    z-index: 81;
+    z-index: 79;
     display: flex;
     flex-direction: column;
     height: min(70dvh, 38rem);
@@ -6806,7 +6812,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   align-items: baseline;
   margin: 0;
   white-space: nowrap;
-  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width)))/1 var(--core-font-sans);
+  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.04em;
 }
 
@@ -7545,7 +7551,7 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
 .dashboard-widget[data-custom-color] .core-play-button-soft { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
-.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 @container (max-width: 17rem) {
   .dashboard-learning-scale > div { grid-template-columns: auto; }
   .dashboard-learning-scale dt { grid-row: 3; grid-column: 1; padding-right: 0; }
@@ -7637,7 +7643,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-level { position: absolute; inset: 0 0 auto; background: color-mix(in srgb, #000 22%, transparent); pointer-events: none; transition: height 250ms linear; }
 .core-study-timer-level::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: color-mix(in srgb, var(--core-study-timer-on) 62%, transparent); }
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
-.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits) / var(--core-text-zoom, 1)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
 .core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
 .core-study-timer-field > span { visibility: hidden; }
@@ -7670,7 +7676,20 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 .core-study-timer-pill { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem 0 0.3125rem; border-radius: var(--core-radius-round); background: linear-gradient(90deg, color-mix(in srgb, var(--core-study-timer) 76%, #000) 0 var(--core-study-timer-elapsed), var(--core-study-timer) var(--core-study-timer-elapsed)); color: var(--core-study-timer-on); font: 750 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-pill-icon { display: grid; flex: none; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: var(--core-radius-round); background: var(--core-study-timer-on); color: var(--core-study-timer); }
-.core-study-timer-pill[data-paused] .core-study-timer-pill-time { opacity: 0.7; }
+.core-study-timer-pill[data-paused] :is(.core-study-timer-pill-time, .core-study-timer-pill-minutes) { opacity: 0.7; }
+.core-study-timer-pill-minutes { display: none; }
+@media (max-width: 39.9375rem) {
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill { gap: 0.3125rem; padding: 0 0.625rem; font-size: 0.8125rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill[data-paused] { padding-inline-start: 0.375rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill-icon { width: 1.25rem; height: 1.25rem; }
+  .core-study-timer-pill:not([data-paused]) .core-study-timer-pill-icon, .core-study-timer-pill-time { display: none; }
+  .core-study-timer-pill-minutes { display: inline; }
+}
+/* Beside three page actions a paused timer has room for its icon only. */
+@media (max-width: 22.4375rem) {
+  .core-mobile-float .core-study-timer-pill[data-paused] { width: 2.5rem; justify-content: center; padding: 0; }
+  .core-mobile-float .core-study-timer-pill[data-paused] .core-study-timer-pill-minutes { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .core-study-timer-level { transition: none; } }
 @media (max-width: 639px) {
   .core-study-timer-clock { margin-top: 2.25rem; }
@@ -7695,7 +7714,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
-  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 }
 
 .core-shell-lead {
@@ -7999,6 +8018,19 @@ thead[data-stuck] > tr > th {
   box-shadow: inset 0 calc(-1 * var(--core-border-width)) 0 var(--core-border);
 }
 
+/* Drawn below 44 px on purpose; only the touch area reaches it. */
+@media (pointer: coarse) {
+  .core-mobile-float :is(.core-island-lead, .core-study-timer-pill), .core-tabs-tab, .core-table-header-control { position: relative; }
+
+  :where(.core-segmented-control-option, .core-island-button, .core-mobile-float .core-island-lead, .core-mobile-float .core-study-timer-pill, .core-tabs-tab, .core-table-header-control, .core-study-ai-entry)::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 2.75rem) / 2));
+  }
+  /* Half of it would lie beyond the screen edge. */
+  .core-study-ai-entry::before { inset-inline-start: -0.5rem; }
+}
+
 /* On phones a stuck head sits at the screen edge; the floating row (back, timer, island) stays away until it unsticks. */
 @media (max-width: 47.9375rem) {
   :root:has(thead[data-stuck]) .core-mobile-float {
@@ -8210,8 +8242,9 @@ thead[data-stuck] > tr > th {
   height: 2.25rem;
 }
 
-.core-mobile-float .core-island-lead {
+.core-mobile-float :is(.core-island-lead, .core-study-timer-pill) {
   height: 2.5rem;
+  min-height: 0;
 }
 
 .core-mobile-header:is([data-shell-mode="app"], [data-shell-scrolled]) .core-island-lead,
@@ -8756,6 +8789,18 @@ thead[data-stuck] > tr > th {
     left: 0.5rem;
   }
 
+  .max-sm\:order-1 {
+    order: 1;
+  }
+
+  .max-sm\:order-2 {
+    order: 2;
+  }
+
+  .max-sm\:order-3 {
+    order: 3;
+  }
+
   .max-sm\:order-last {
     order: 9999;
   }
@@ -8776,8 +8821,16 @@ thead[data-stuck] > tr > th {
     width: auto !important;
   }
 
+  .max-sm\:min-w-\[calc\(100\%-2\*var\(--core-button-height\)-1rem\)\] {
+    min-width: calc(100% - 2 * var(--core-button-height) - 1rem);
+  }
+
   .max-sm\:min-w-button {
     min-width: var(--core-button-height);
+  }
+
+  .max-sm\:flex-1 {
+    flex: 1 1 0%;
   }
 
   .max-sm\:basis-\[calc\(100\%-3\.5rem\)\] {
@@ -8810,14 +8863,6 @@ thead[data-stuck] > tr > th {
 
   .max-\[399px\]\:hidden {
     display: none;
-  }
-}
-
-@media (max-width: 359px) {
-
-  .max-\[359px\]\:px-3 {
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
   }
 }
 
@@ -8866,6 +8911,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:-mt-\[calc\(1\.5rem\+var\(--core-border-width\)-var\(--core-dialog-corner-inset\)\)\] {
     margin-top: calc(calc(1.5rem + var(--core-border-width) - var(--core-dialog-corner-inset)) * -1);
+  }
+
+  .sm\:mr-3 {
+    margin-right: 0.75rem;
   }
 
   .sm\:block {
@@ -8942,6 +8991,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:flex-none {
     flex: none;
+  }
+
+  .sm\:shrink-0 {
+    flex-shrink: 0;
   }
 
   .sm\:basis-auto {
@@ -10015,6 +10068,11 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td><code>#web/…</code>, nur in Tests und Skripten</td>
 </tr>
 <tr>
+<td><code>apps/mobile/</code></td>
+<td>Android-Projekt der App; <code>npm run app:sync</code> legt den Web-Build hinein</td>
+<td>–</td>
+</tr>
+<tr>
 <td><code>packages/core/</code></td>
 <td>Lernregeln, Kartenmodell, Renderer, Importformate, KI-Verträge</td>
 <td><code>#core/…</code></td>
@@ -10037,6 +10095,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <ul>
 <li><code>screens/</code> und <code>ui/</code> laden Persistenz-, Sync- und Cloud-Module höchstens als Typ.</li>
 <li>APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über <code>apkgImport.ts</code>; <code>coreModel/</code> nur über <code>coreModel.ts</code>.</li>
+<li>Capacitor kennt nur <code>nativeApp.ts</code>.</li>
 <li><code>ui/</code> importiert nichts aus <code>screens/</code>.</li>
 <li><code>erratum/</code> (Feedback) nur über <code>appFeatureLoading.tsx</code>; im Startpaket allein <code>erratumShortcut.ts</code>, Köpfe über <code>ui/feedbackEntry.ts</code>. Kerntypen, Repository, Sync und Replica kennen es nicht.</li>
 <li><code>.ts</code>-Module direkt unter <code>apps/web/src/</code> außer <code>use*.ts</code> und <code>appScreenProps.ts</code> sowie alle Pakete kennen weder React noch <code>screens/</code> oder <code>ui/</code>.</li>
@@ -10170,6 +10229,21 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Theme-Präferenz</td>
 </tr>
 <tr>
+<td><code>core.learnReminder.v1</code></td>
+<td>App</td>
+<td>Uhrzeit der Lernerinnerung; fehlt, wenn sie aus ist</td>
+</tr>
+<tr>
+<td><code>core.liveLearning.v1</code>, <code>core.appIconCount.v1</code></td>
+<td>App</td>
+<td><code>off</code>, wenn laufendes Lernen oder die Zahl am App-Symbol aus ist</td>
+</tr>
+<tr>
+<td><code>core-learn-status</code></td>
+<td>App, <code>SharedPreferences</code></td>
+<td>Tagesziel für das Widget bis zum Ende des Lerntags; leer ohne Konto</td>
+</tr>
+<tr>
 <td><code>core.replica.account</code></td>
 <td>Browser</td>
 <td>Konto, dessen Datenbank der nächste Start vorab öffnet</td>
@@ -10199,6 +10273,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>Hydrierung lädt begrenzte Karten- und Lernfenster samt Inhalten (<code>hydrate_account_cards</code>). Ein Kartenkörper ist aktuell, wenn Körper-, Lernstands- und Abhängigkeitsrevision zum Katalog passen.</li>
 <li>Die Kartenverwaltung lädt einen Inhalt immer mit allen Geschwistern; offline geht das nur bei vollständigem Katalog.</li>
 <li>Offline-Downloads pinnen Karten, Inhalte, Varianten und hashgeprüfte Medien. Die Quota-Bereinigung entfernt ab 80 % bis 70 % nur ungepinnte, bestätigte Kartenkörper und Medien nach letzter Nutzung, nie Medien mit ausstehendem Upload, und läuft nie parallel.</li>
+<li><code>supplyDevice</code> füllt nur die App voraus und endet bei 70 % des Speichers, damit es der Bereinigung nicht entgegenarbeitet.</li>
 </ul>
 <h3 id="architecture--cloud-schnittstellen" class="core-heading-3" tabindex="-1">Cloud-Schnittstellen <a class="docs-anchor" href="#architecture--cloud-schnittstellen" aria-label="Link zu Cloud-Schnittstellen">#</a></h3>
 <ul>
@@ -10322,7 +10397,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--api-vertrag" class="core-heading-2" tabindex="-1">API-Vertrag <a class="docs-anchor" href="#architecture--api-vertrag" aria-label="Link zu API-Vertrag">#</a></h2>
 <ul>
 <li><code>POST /api/ai/card-variant</code>, <code>/card-help</code>, <code>/summary</code> und <code>/source-cards</code> sind die einzigen CoRe-Serverendpunkte. Sie teilen <code>server/aiRoute.ts</code>, der Browser ruft sie über <code>aiRouteRequest.ts</code>; <code>npm run dev</code> stellt sie per Vite-Middleware bereit.</li>
-<li>Jede Route verlangt Same Origin, einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit <code>no-store</code>, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.</li>
+<li>Jede Route verlangt Same Origin oder die Herkunft der Android-App (<code>https://localhost</code>), einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit <code>no-store</code>, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.</li>
 <li>Nach der Prüfung der Eingabe belegt die Route einen Platz im <a href="specs.html#specs--kontingent-und-tarif">Kontingent</a> des Kontos und meldet danach, ob ein Ergebnis entstand (<code>server/aiQuota.ts</code>). Ohne freien Platz antwortet sie mit 403, ohne den Anbieter zu fragen (<code>quota_exhausted</code>, <code>not_in_plan</code>); ist das Kontingent nicht prüfbar, mit 503. Die Anfragen eines Quiz oder Quellenauftrags tragen dieselbe <code>job.id</code>.</li>
 <li>Eingaben, Grenzen, Fristen und Antwortprüfung stehen in den <code>ai*Contract.ts</code>.</li>
 <li>Modell: <code>OPENROUTER_MODEL</code> (<code>server/aiRoute.ts</code>), für Varianten je Kartenart <code>CARD_VARIANT_MODELS</code>; Reasoning je Route; ZDR, <code>data_collection: &quot;deny&quot;</code>; ohne Katalog und Fallback (ADR-011).</li>
@@ -10332,7 +10407,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h3 id="architecture--ablauf" class="core-heading-3" tabindex="-1">Ablauf <a class="docs-anchor" href="#architecture--ablauf" aria-label="Link zu Ablauf">#</a></h3>
 <ul>
 <li>Der Worker liest die Datei mit <code>readAnkiPackage</code> (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.</li>
-<li>Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.</li>
+<li>Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien gebündelt und zeigt den Fortschritt. Der ZIP-Leser liest blockweise voraus: Einzelne kleine Zugriffe kosten auf Android je rund 40 ms.</li>
 <li>Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. <code>interruptedImport</code> (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.</li>
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
@@ -10442,8 +10517,20 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>gemeinsame UI, semantische Tokens und Theme-Präferenz (<a href="../apps/web/src/ui/README.md">UI-Module</a>, <a href="ui-elements.html">UI-Elements</a>)</td>
 </tr>
 <tr>
-<td><code>appFeatureLoading.tsx</code>, <code>appFeaturePreload.ts</code></td>
+<td><code>appFeatureLoading.tsx</code>, <code>appFeaturePreload.ts</code>, <code>useFeaturePreloading.ts</code></td>
 <td>gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht</td>
+</tr>
+<tr>
+<td><code>platform.ts</code>, <code>nativeApp.ts</code>, <code>nativeSessionStore.ts</code></td>
+<td>was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen, Vorausladen, Anzeigen außerhalb der App); <code>nativeApp.ts</code> kennt als einziges Modul Capacitor und lädt nur im App-Build</td>
+</tr>
+<tr>
+<td><code>learnReminders.ts</code>, <code>outsideApp.ts</code>, <code>useOutsideApp.ts</code></td>
+<td>Lernerinnerungen, Widget, laufendes Lernen und Zahl am App-Symbol: Inhalte, Aktualisierung beim Verlassen, Tippen darauf</td>
+</tr>
+<tr>
+<td><code>dailyGoal.ts</code></td>
+<td>Zahl und Worte des Tagesziels für <code>Heute</code> und das Widget</td>
 </tr>
 <tr>
 <td><code>pwa.ts</code>, <code>apps/web/public/sw.js</code>, <code>sharedFile.ts</code></td>
@@ -10687,12 +10774,16 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Hydrierung, Kartenseiten und Suche, Offline-Download, Quota-Bereinigung</td>
 </tr>
 <tr>
+<td><code>deviceSupply.ts</code>, <code>useDeviceSupply.ts</code></td>
+<td>Vorausladen der App: alle Kartenkörper, im WLAN Medien der nächsten Tage</td>
+</tr>
+<tr>
 <td><code>workspaceReplica.ts</code></td>
 <td>Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status)</td>
 </tr>
 <tr>
 <td><code>host.ts</code></td>
-<td>Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher); einzige Abfrage der Verbindung außerhalb von React</td>
+<td>Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher), Adresse der Website für KI-Routen und E-Mail-Links; einzige Abfrage der Verbindung außerhalb von React</td>
 </tr>
 <tr>
 <td><code>syncEngine.ts</code>, <code>syncMutationPlanner.ts</code></td>
@@ -10794,7 +10885,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-035--apkg-kompatibilitätsmatrix-als-abnahmevertrag" class="core-heading-2" tabindex="-1">ADR-035 — APKG-Kompatibilitätsmatrix als Abnahmevertrag <a class="docs-anchor" href="#decisions--adr-035--apkg-kompatibilitätsmatrix-als-abnahmevertrag" aria-label="Link zu ADR-035 — APKG-Kompatibilitätsmatrix als Abnahmevertrag">#</a></h2>
 <p>Einzelne Testpakete übersehen Wechselwirkungen von Format, Medien und Lernstand. Eine erzeugte Matrix mit maschinenlesbaren Erwartungen und ein lokaler Realwelt-Korpus ergänzen sich. Anki-Bibliotheken dienen ausschließlich der Fixture-Erzeugung. Bekannte Lücken stehen als offene Erwartungen in der Matrix. Ein Übersetzer ist erst mit grüner Matrixzeile fertig. Realwelt-Stapel bleiben lokal.</p>
 <h2 id="decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" class="core-heading-2" tabindex="-1">ADR-036 — Native App als lokale Vollreplik mit Capacitor <a class="docs-anchor" href="#decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" aria-label="Link zu ADR-036 — Native App als lokale Vollreplik mit Capacitor">#</a></h2>
-<p>Für vollständiges Offline-Lernen auf iOS und Android ist eine lokale Capacitor-App mit SQLite und allen Medien vorgesehen. Großimporte bleiben am Computer. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten. Die Umsetzung steht aus.</p>
+<p>Vollständiges Offline-Lernen auf Android und iOS leistet eine Capacitor-App mit derselben Oberfläche und demselben Umfang wie im schmalen Browser, Großimporte eingeschlossen. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten.</p>
+<p>Die Webseiten liegen in der App und starten ohne Netz; eine Hülle, die nur die Website öffnet, könnte das nicht. SQLite bleibt die Web-Fassung (ADR-034): Im WebView misst sie sich wie im Browser, eine native Anbindung wäre eine zweite Datenschicht. <code>@capacitor/core</code> und <code>@capacitor/android</code> sind die Hülle, <code>@capacitor/app</code> liefert die Zurück-Taste, <code>@capacitor/local-notifications</code> die Lernerinnerungen samt Berechtigung und Neuplanung nach einem Neustart des Geräts. Anmeldung, Dateien und Anzeigen außerhalb der App übernehmen kleine eigene Plugins: Die Sitzung liegt mit einem Schlüssel aus dem Android-Keystore verschlüsselt und wandert in keine Gerätesicherung; ein fremdes Plugin sähe das Sitzungstoken. Widget und Benachrichtigungen zeigen nur Zahlen, Worte und den Stapelnamen, nie Kartentext; gerechnet wird allein in der Webschicht. Links aus E-Mails führen auf die Website, bis die Signatur für App-Links feststeht.</p>
 <h2 id="decisions--adr-038--anmeldung-und-sitzungsstart" class="core-heading-2" tabindex="-1">ADR-038 — Anmeldung und Sitzungsstart <a class="docs-anchor" href="#decisions--adr-038--anmeldung-und-sitzungsstart" aria-label="Link zu ADR-038 — Anmeldung und Sitzungsstart">#</a></h2>
 <p>Ein lokaler Passwortprüfer würde eine zweite Identität schaffen. Nur Supabase authentifiziert. Die gespeicherte Sitzung erlaubt einen schnellen Start mit paralleler Bestätigung. Bis dahin nur serverseitig autorisierte Abrufe, bei Ablehnung zurück zur Anmeldung. Magic Link bleibt bis zur Freigabe deaktiviert.</p>
 <h2 id="decisions--adr-039--core-modus-anaus-und-variantenkette" class="core-heading-2" tabindex="-1">ADR-039 — CoRe-Modus An/Aus und Variantenkette <a class="docs-anchor" href="#decisions--adr-039--core-modus-anaus-und-variantenkette" aria-label="Link zu ADR-039 — CoRe-Modus An/Aus und Variantenkette">#</a></h2>
@@ -11574,6 +11666,19 @@ können entfernte Chunknamen anfordern. Diagnose: Der betroffene
 <code>/assets/…js</code>-Pfad muss für vorhandene Module JavaScript liefern, für fehlende
 einen Fehlerstatus statt der HTML-Startseite. Der Service Worker speichert HTML
 nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht werden.</p>
+<h3 id="operations--android-app" class="core-heading-3" tabindex="-1">Android-App <a class="docs-anchor" href="#operations--android-app" aria-label="Link zu Android-App">#</a></h3>
+<p>Voraussetzungen: Android Studio 2026.1.4 oder neuer, JDK 21 (<code>JAVA_HOME</code>) und <code>ANDROID_HOME</code>.</p>
+<pre><code class="language-powershell">npm run app:sync
+cd apps/mobile/android
+./gradlew.bat assembleDebug
+</code></pre>
+<p><code>app:sync</code> baut die Seiten und kopiert sie in das Android-Projekt; das Ergebnis
+liegt unter <code>app/build/outputs/apk/debug/app-debug.apk</code>. <code>VITE_SUPABASE_URL</code> und
+<code>VITE_SUPABASE_PUBLISHABLE_KEY</code> bestimmen die Datenbank, <code>VITE_WEBSITE_ORIGIN</code>
+die Website für KI-Routen und E-Mail-Links (sonst Production). Nur der
+Debug-Build spricht HTTP. Für das lokale Supabase im Emulator den Port
+durchreichen: <code>adb reverse tcp:54321 tcp:54321</code> mit
+<code>VITE_SUPABASE_URL=http://127.0.0.1:54321</code>.</p>
 <h2 id="operations--2-umgebungen-und-secrets" class="core-heading-2" tabindex="-1">2. Umgebungen und Secrets <a class="docs-anchor" href="#operations--2-umgebungen-und-secrets" aria-label="Link zu 2. Umgebungen und Secrets">#</a></h2>
 <p>Kanonische Production-URL: <code>https://core-hosted.vercel.app</code>.</p>
 <p>Erlaubte Supabase-Redirects:</p>
@@ -12079,6 +12184,11 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 </tr>
 </thead>
 <tbody><tr>
+<td>2026-12-25</td>
+<td>Migration, Release</td>
+<td>Etappe 3: <code>20261223230000_kontoloeschung</code>, <code>20261224100000_ki_kontingente</code> und <code>20261224120000_anki_bewertungskennungen</code> per <code>supabase db push --linked</code>, danach PR #265 gemergt (<code>e763c108</code>), Production-Deployment erfolgreich. Vorher Sicherung (102.309 Zeilen, 72 Tabellen, 3.549 Medien, 887 MB) mit Rückspielprobe und Probe der Migrationen an den echten Daten. Inhaltsprüfsumme vorher und nachher gleich, 3.641 Anki-Bewertungen mit neuen Kennungen, <code>verify_schema_v1.sql</code> grün. <code>CORE_SERVER_KEY</code> für Production und Preview angelegt. Auf dem Preview zählte eine abgebrochene KI-Anfrage nicht; Zählen ohne Schlüssel wird abgelehnt (42501). Production-Smoke mit Wegwerfkonto: Anmeldung, Neuladen, Tarifbereich, Kontolöschung; danach 6 Konten und 3.549 Medien wie zuvor. Alle Konten stehen auf Free.</td>
+</tr>
+<tr>
 <td>2026-12-23</td>
 <td>Umzug, Release</td>
 <td>Umzug aller 6 Konten in das neue Anfangsschema <code>20261223150000_anfangsschema</code>. Vorher Sicherung (53.263 Zeilen, 53 Tabellen, 3.549 Medien, 887 MB) und Rückspielprobe mit gleichen Zeilen und Medien. Umzugsskript außerhalb des Repositorys in 36 s in einer Transaktion, danach <code>verify_schema_v1.sql</code> grün. Vorher und nachher gleich: 9.901 Karten, 6.635 Bewertungen, 3.547 Medienzeilen, 342 Stapel. Offene Konflikte 537 → 0; 533 zu Unrecht gelöschte Inhalte sind zurück, 4 Konflikte zu nicht mehr vorhandenen Stapeln entfallen. PR #262 gemergt (<code>f58f189d</code>), Production-Deployment erfolgreich, alte App wird mit PT426 abgewiesen. Mit einem echten Konto wurde nicht angemeldet. Alte Tabellen liegen im Schema <code>umzug_alt</code>.</td>

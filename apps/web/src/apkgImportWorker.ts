@@ -25,9 +25,9 @@ let activeRequestId = "";
 let translatedGraph: Awaited<ReturnType<typeof translateAnkiPackage>> | null = null;
 let mediaSaved: (() => void) | null = null;
 
-const saveMedia = ({ bytes, ...file }: ImportMediaFile) => new Promise<void>((resolve) => {
+const saveMedia = (files: ImportMediaFile[]) => new Promise<void>((resolve) => {
   mediaSaved = resolve;
-  post({ type: "media", requestId: activeRequestId, file: { ...file, bytes: bytes as Uint8Array<ArrayBuffer> } }, [bytes.buffer as ArrayBuffer]);
+  post({ type: "media", requestId: activeRequestId, files: files.map((file) => ({ ...file, bytes: file.bytes as Uint8Array<ArrayBuffer> })) }, files.map(({ bytes }) => bytes.buffer as ArrayBuffer));
 });
 
 workerScope.onmessage = async (event) => {

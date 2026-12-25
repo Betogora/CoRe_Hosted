@@ -2,6 +2,9 @@
 const SHARED_FILE_CACHE = "core-shared-file";
 const SHARED_FILE_URL = "/__core-shared-file";
 
+/** A file another app named cannot be taken over; the message is shown. */
+export class UnreadableSharedFileError extends Error {}
+
 /** The creation path a shared or dropped file opens; null for a file no path takes. */
 export function sharedFileTarget(fileName: string): "import" | "ai-source" | null {
   if (/\.(apkg|colpkg)$/i.test(fileName)) return "import";

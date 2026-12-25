@@ -8,7 +8,7 @@ import type { SyncOutboxMutation } from "../syncEngine.ts";
 import { tombstoneMutation } from "../syncMutationPlanner.ts";
 import type { AccountBootstrap, CardPageRequest, CatalogCursor, NoteGraphChange, WorkspaceDeckSummary, WorkspaceRepository } from "../workspaceRepository.ts";
 import {
-  appendOfflineManifest, applyHydratedBodies, clearOfflineManifest, deckBodyResidency, evictCachedCardBodies, markCardBodiesResident, missingCardBodyIds,
+  appendOfflineManifest, applyHydratedBodies, clearOfflineManifest, deckBodyResidency, evictCachedCardBodies, listCardIdsWithoutBody, listUpcomingCardIds, markCardBodiesResident, missingCardBodyIds,
   readCurrentBodies, readNoteGraphs, readOfflineManifest, removeOfflineDeck, touchCardBodies,
 } from "./replicaBodies.ts";
 import { applyCloudCatalogPages, catalogSteps, patchReplicaStatus, putDecks, putOfflineDecks, readDecks, readShell, touchShell, type ReplicaChanges, type ReplicaWrite } from "./replicaCatalog.ts";
@@ -331,6 +331,8 @@ export function createReplicaStore({ database, userId, publish }: { database: Sq
     }),
     loadNoteGraphs: (noteIds: string[]) => read((session) => readNoteGraphs(session, noteIds)),
     missingCardBodyIds: (cardIds: string[]) => read((session) => missingCardBodyIds(session, cardIds)),
+    listCardIdsWithoutBody: () => read(listCardIdsWithoutBody),
+    listUpcomingCardIds: (newCards: Array<[string, number]>, until: string) => read((session) => listUpcomingCardIds(session, newCards, until)),
     markCardBodiesResident: (cardIds: string[], state: "cached" | "downloaded") => write((session) => markCardBodiesResident(session, cardIds, state)),
     touchCardBodies: (cardIds: string[], protectedUntil: string | null) => write((session) => touchCardBodies(session, cardIds, protectedUntil)),
     evictCachedCardBodies: (bytesToFree: number, protectedCardIds: string[]) => write((session) => evictCachedCardBodies(session, bytesToFree, protectedCardIds)),

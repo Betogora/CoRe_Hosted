@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CoRe</string>
+    <string name="learn">Lernen</string>
+    <string name="learn_now">Jetzt lernen</string>
+    <string name="create_card">Neue Karte</string>
+    <string name="create_card_long">Neue Karte erstellen</string>
+    <string name="widget_title">Heute</string>
+    <string name="widget_description">Zeigt, wie viele Karten heute noch offen sind, und startet das Lernen.</string>
+    <string name="widget_new_day">Schau, was heute dran ist.</string>
+    <string name="widget_empty">Öffne CoRe, um zu lernen.</string>
+</resources>

@@ -10,7 +10,10 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | `App.tsx` | App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge |
 | `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../apps/web/src/screens/README.md)) |
 | `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../apps/web/src/ui/README.md), [UI-Elements](ui-elements.html)) |
-| `appFeatureLoading.tsx`, `appFeaturePreload.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
+| `appFeatureLoading.tsx`, `appFeaturePreload.ts`, `useFeaturePreloading.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
+| `platform.ts`, `nativeApp.ts`, `nativeSessionStore.ts` | was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen, Vorausladen, Anzeigen außerhalb der App); `nativeApp.ts` kennt als einziges Modul Capacitor und lädt nur im App-Build |
+| `learnReminders.ts`, `outsideApp.ts`, `useOutsideApp.ts` | Lernerinnerungen, Widget, laufendes Lernen und Zahl am App-Symbol: Inhalte, Aktualisierung beim Verlassen, Tippen darauf |
+| `dailyGoal.ts` | Zahl und Worte des Tagesziels für `Heute` und das Widget |
 | `pwa.ts`, `apps/web/public/sw.js`, `sharedFile.ts` | Service Worker, Share Target, Neuladehinweis bei Modulfehlern |
 
 ### Dienste und Hooks
@@ -84,8 +87,9 @@ Befehlsmodule laufen ohne React; `workspace.ts` erzeugt sie je Arbeitsbereich au
 | `packages/data/src/replica/` | plattformneutrale Umsetzung von `workspaceRepository.ts` auf SQLite: `replicaRepository.ts` hält Stapel, Zähler und Outbox gespiegelt für die Oberfläche, `replicaStore.ts` führt die Datenbankaufrufe aus |
 | `replicaStart.ts`, `replicaConnection.ts`, `replicaWorker.ts`, `replicaSqlite.ts` | Browserseite der Replica: früher Start aus dem Startpaket, Verbindung zum Worker, Abgleich zwischen Tabs, SQLite-Datei auf OPFS |
 | `workspaceHydrationService.ts` | Hydrierung, Kartenseiten und Suche, Offline-Download, Quota-Bereinigung |
+| `deviceSupply.ts`, `useDeviceSupply.ts` | Vorausladen der App: alle Kartenkörper, im WLAN Medien der nächsten Tage |
 | `workspaceReplica.ts` | Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status) |
-| `host.ts` | Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher); einzige Abfrage der Verbindung außerhalb von React |
+| `host.ts` | Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher), Adresse der Website für KI-Routen und E-Mail-Links; einzige Abfrage der Verbindung außerhalb von React |
 | `syncEngine.ts`, `syncMutationPlanner.ts` | Sync-Zyklus und Outbox-Arten |
 | `mediaStore.ts` | Mediencache, persistente Upload-Queue, URL-Auflösung |
 | `accountStorage.ts`, `profileIntegrity.ts`, `uiPreferences.ts` | kleine Accountnamespaces, Profilpatches, UI-Präferenzen im Profil |

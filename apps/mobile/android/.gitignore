@@ -1,0 +1,16 @@
+# Build output and local settings
+.gradle/
+.idea/
+.kotlin/
+build/
+*.iml
+local.properties
+
+# Signing keys never belong in the repository
+*.jks
+*.keystore
+
+# Written by `npx cap sync android`
+capacitor-cordova-android-plugins/
+app/src/main/assets/
+app/src/main/res/xml/config.xml

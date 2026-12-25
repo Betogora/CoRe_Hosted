@@ -9,6 +9,9 @@ import { HttpError } from "./httpError.js";
 export const OPENROUTER_CHAT_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 export const OPENROUTER_MODEL = "openai/gpt-6-luna";
 
+/** Where the installed Android app's pages lie. */
+const APP_ORIGIN = "https://localhost";
+
 type Environment = Record<string, string | undefined>;
 
 export interface ProviderTexts {
@@ -71,6 +74,7 @@ function json(res: any, statusCode: number, body: unknown, headers: Record<strin
 export function isAllowedOrigin(req: any): boolean {
   const origin = firstHeaderValue(req.headers?.origin);
   if (!origin) return false;
+  if (origin === APP_ORIGIN) return true;
   const host = firstHeaderValue(req.headers?.["x-forwarded-host"] || req.headers?.host);
   if (!host) return false;
   const protocol = firstHeaderValue(req.headers?.["x-forwarded-proto"])
@@ -250,6 +254,16 @@ export function createAiRoute<Input, Result extends { model: string }>(route: Ai
   } = {}) {
     const authenticateRequest = authenticate ?? createAuthenticator(env);
     return async function handler(req: any, res: any) {
+      if (firstHeaderValue(req.headers?.origin) === APP_ORIGIN) {
+        res.setHeader("Access-Control-Allow-Origin", APP_ORIGIN);
+        if (req.method === "OPTIONS") {
+          res.statusCode = 204;
+          res.setHeader("Access-Control-Allow-Headers", "authorization, content-type");
+          res.setHeader("Access-Control-Max-Age", "86400");
+          res.end();
+          return;
+        }
+      }
       if (req.method !== "POST") {
         json(res, 405, { error: { code: "method_not_allowed", message: "Nur POST ist erlaubt." } }, { Allow: "POST" });
         return;

@@ -40,7 +40,9 @@ Einzelne Testpakete übersehen Wechselwirkungen von Format, Medien und Lernstand
 
 ## ADR-036 — Native App als lokale Vollreplik mit Capacitor
 
-Für vollständiges Offline-Lernen auf iOS und Android ist eine lokale Capacitor-App mit SQLite und allen Medien vorgesehen. Großimporte bleiben am Computer. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten. Die Umsetzung steht aus.
+Vollständiges Offline-Lernen auf Android und iOS leistet eine Capacitor-App mit derselben Oberfläche und demselben Umfang wie im schmalen Browser, Großimporte eingeschlossen. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten.
+
+Die Webseiten liegen in der App und starten ohne Netz; eine Hülle, die nur die Website öffnet, könnte das nicht. SQLite bleibt die Web-Fassung (ADR-034): Im WebView misst sie sich wie im Browser, eine native Anbindung wäre eine zweite Datenschicht. `@capacitor/core` und `@capacitor/android` sind die Hülle, `@capacitor/app` liefert die Zurück-Taste, `@capacitor/local-notifications` die Lernerinnerungen samt Berechtigung und Neuplanung nach einem Neustart des Geräts. Anmeldung, Dateien und Anzeigen außerhalb der App übernehmen kleine eigene Plugins: Die Sitzung liegt mit einem Schlüssel aus dem Android-Keystore verschlüsselt und wandert in keine Gerätesicherung; ein fremdes Plugin sähe das Sitzungstoken. Widget und Benachrichtigungen zeigen nur Zahlen, Worte und den Stapelnamen, nie Kartentext; gerechnet wird allein in der Webschicht. Links aus E-Mails führen auf die Website, bis die Signatur für App-Links feststeht.
 
 ## ADR-038 — Anmeldung und Sitzungsstart
 

@@ -1872,9 +1872,21 @@ button.core-steps-step:disabled {
   display: none;
 }
 
-.core-tabs[data-overflow-end] .core-tabs-list { mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start] .core-tabs-list { mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+.core-tabs[data-overflow-end] .core-tabs-list { mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start] .core-tabs-list { mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+
+.core-tabs-more {
+  padding-top: 0.5rem;
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  width: 2.75rem;
+  color: var(--core-text);
+}
+.core-tabs-more[data-side="start"] { left: 0; }
+.core-tabs-more[data-side="end"] { right: 0; justify-content: flex-end; }
 
 .core-tabs-tab {
   display: inline-grid;
@@ -2776,7 +2788,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-heatmap-week-count {
   --heatmap-count-size: 1.625rem;
-  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits)))/1 var(--core-font-sans);
+  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.03em;
 }
 
@@ -3915,8 +3927,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-header-bar:has(.core-study-timer-pill) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.375rem; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-title { align-items: flex-start; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-header-actions { gap: 0; }
-  .core-study-header .core-study-timer-pill { gap: 0.3125rem; height: 2rem; margin-inline-end: 0.25rem; padding: 0 0.5625rem 0 0.25rem; font-size: 0.875rem; }
-  .core-study-header .core-study-timer-pill-icon { width: 1.5rem; height: 1.5rem; }
+  .core-study-header .core-study-timer-pill { margin-inline-end: 0.25rem; }
 }
 
 .core-daily-progress-segment { position: relative; height: 100%; }
@@ -4014,11 +4025,12 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
+  /* Below the dialogs, which ask about the draft in the panel. */
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 78; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
-    z-index: 81;
+    z-index: 79;
     display: flex;
     flex-direction: column;
     height: min(70dvh, 38rem);
@@ -4261,7 +4273,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   align-items: baseline;
   margin: 0;
   white-space: nowrap;
-  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width)))/1 var(--core-font-sans);
+  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.04em;
 }
 
@@ -5000,7 +5012,7 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
 .dashboard-widget[data-custom-color] .core-play-button-soft { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
-.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 @container (max-width: 17rem) {
   .dashboard-learning-scale > div { grid-template-columns: auto; }
   .dashboard-learning-scale dt { grid-row: 3; grid-column: 1; padding-right: 0; }
@@ -5091,7 +5103,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-level { position: absolute; inset: 0 0 auto; background: color-mix(in srgb, #000 22%, transparent); pointer-events: none; transition: height 250ms linear; }
 .core-study-timer-level::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: color-mix(in srgb, var(--core-study-timer-on) 62%, transparent); }
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
-.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits) / var(--core-text-zoom, 1)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
 .core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
 .core-study-timer-field > span { visibility: hidden; }
@@ -5123,7 +5135,20 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 .core-study-timer-pill { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem 0 0.3125rem; border-radius: var(--core-radius-round); background: linear-gradient(90deg, color-mix(in srgb, var(--core-study-timer) 76%, #000) 0 var(--core-study-timer-elapsed), var(--core-study-timer) var(--core-study-timer-elapsed)); color: var(--core-study-timer-on); font: 750 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-pill-icon { display: grid; flex: none; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: var(--core-radius-round); background: var(--core-study-timer-on); color: var(--core-study-timer); }
-.core-study-timer-pill[data-paused] .core-study-timer-pill-time { opacity: 0.7; }
+.core-study-timer-pill[data-paused] :is(.core-study-timer-pill-time, .core-study-timer-pill-minutes) { opacity: 0.7; }
+.core-study-timer-pill-minutes { display: none; }
+@media (max-width: 39.9375rem) {
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill { gap: 0.3125rem; padding: 0 0.625rem; font-size: 0.8125rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill[data-paused] { padding-inline-start: 0.375rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill-icon { width: 1.25rem; height: 1.25rem; }
+  .core-study-timer-pill:not([data-paused]) .core-study-timer-pill-icon, .core-study-timer-pill-time { display: none; }
+  .core-study-timer-pill-minutes { display: inline; }
+}
+/* Beside three page actions a paused timer has room for its icon only. */
+@media (max-width: 22.4375rem) {
+  .core-mobile-float .core-study-timer-pill[data-paused] { width: 2.5rem; justify-content: center; padding: 0; }
+  .core-mobile-float .core-study-timer-pill[data-paused] .core-study-timer-pill-minutes { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .core-study-timer-level { transition: none; } }
 @media (max-width: 639px) {
   .core-study-timer-clock { margin-top: 2.25rem; }
@@ -5148,7 +5173,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
-  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 }
 
 .core-shell-lead {
@@ -5452,6 +5477,19 @@ thead[data-stuck] > tr > th {
   box-shadow: inset 0 calc(-1 * var(--core-border-width)) 0 var(--core-border);
 }
 
+/* Drawn below 44 px on purpose; only the touch area reaches it. */
+@media (pointer: coarse) {
+  .core-mobile-float :is(.core-island-lead, .core-study-timer-pill), .core-tabs-tab, .core-table-header-control { position: relative; }
+
+  :where(.core-segmented-control-option, .core-island-button, .core-mobile-float .core-island-lead, .core-mobile-float .core-study-timer-pill, .core-tabs-tab, .core-table-header-control, .core-study-ai-entry)::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 2.75rem) / 2));
+  }
+  /* Half of it would lie beyond the screen edge. */
+  .core-study-ai-entry::before { inset-inline-start: -0.5rem; }
+}
+
 /* On phones a stuck head sits at the screen edge; the floating row (back, timer, island) stays away until it unsticks. */
 @media (max-width: 47.9375rem) {
   :root:has(thead[data-stuck]) .core-mobile-float {
@@ -5663,8 +5701,9 @@ thead[data-stuck] > tr > th {
   height: 2.25rem;
 }
 
-.core-mobile-float .core-island-lead {
+.core-mobile-float :is(.core-island-lead, .core-study-timer-pill) {
   height: 2.5rem;
+  min-height: 0;
 }
 
 .core-mobile-header:is([data-shell-mode="app"], [data-shell-scrolled]) .core-island-lead,

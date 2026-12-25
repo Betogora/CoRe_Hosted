@@ -1039,7 +1039,8 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
   const importedCardIds = new Set(cards.map((card) => card.ankiCardId));
   const notetypeReports = [...plans.values()].map(({ report }) => report);
   const missingMedia = [...new Set(notetypeReports.flatMap((report) => report.missingMedia))].sort();
-  const mediaFiles = [...media.canonical].filter((file) => usedMedia.has(file.name));
+  // In the order of the package, so that one read covers many files.
+  const mediaFiles = pkg.media.files.filter((file) => media.canonical.has(file) && usedMedia.has(file.name));
   const warnings: string[] = [];
   if (droppedCards) warnings.push(`${droppedCards} Anki-Karten ohne passende Abfrage im übersetzten Inhalt wurden nicht übernommen.`);
   if (addedCards) warnings.push(`${addedCards} Karten wurden aus dem Inhalt neu abgeleitet, weil sie im Paket fehlten.`);
@@ -1075,6 +1076,9 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
 
 const NOTE_CHUNK_SIZE = 250;
 const REVIEW_CHUNK_SIZE = 500;
+/** One database transaction each: single files take most of an import on a phone, large batches its memory. */
+const MEDIA_CHUNK_SIZE = 50;
+const MEDIA_CHUNK_BYTES = 8 * 1024 * 1024;
 
 export interface ImportSample { note: Note; card: Card; noteTypeSource: NoteTypeSource | null }
 
@@ -1124,7 +1128,7 @@ export async function readSampleMedia(graph: ApkgImportGraph, samples: ReadonlyA
 
 /**
  * Streams the graph in bounded chunks: decks, templates, notes with their sources and cards, review events and
- * finally each media file, read only now from the archive and checked against its SHA-1.
+ * finally the media files, read only now from the archive and checked against their SHA-1.
  */
 export async function* createImportGraphChunks(graph: ApkgImportGraph) {
   yield { kind: "decks" as const, decks: graph.decks };
@@ -1144,11 +1148,19 @@ export async function* createImportGraphChunks(graph: ApkgImportGraph) {
   for (let offset = 0; offset < graph.reviewEvents.length; offset += REVIEW_CHUNK_SIZE) {
     yield { kind: "reviews" as const, values: graph.reviewEvents.slice(offset, offset + REVIEW_CHUNK_SIZE) };
   }
+  let files: Array<{ name: string; sha1: string; size: number; mimeType: string; bytes: Uint8Array }> = [];
+  let batchBytes = 0;
   for (const file of graph.mediaFiles) {
     const bytes = await file.readBytes();
     if (bytes.length !== file.size && file.size > 0 || await sha1DigestHex(bytes as Uint8Array<ArrayBuffer>) !== file.sha1) {
       throw new Error(`Die Mediendatei „${file.name}“ ist beschädigt.`);
     }
-    yield { kind: "media" as const, file: { name: file.name, sha1: file.sha1, size: bytes.length, mimeType: file.mimeType, bytes } };
+    files.push({ name: file.name, sha1: file.sha1, size: bytes.length, mimeType: file.mimeType, bytes });
+    batchBytes += bytes.length;
+    if (files.length < MEDIA_CHUNK_SIZE && batchBytes < MEDIA_CHUNK_BYTES) continue;
+    yield { kind: "media" as const, files };
+    files = [];
+    batchBytes = 0;
   }
+  if (files.length) yield { kind: "media" as const, files };
 }

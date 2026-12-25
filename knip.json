@@ -27,6 +27,7 @@
     "packages/core/src/coreTypes.ts"
   ],
   "ignoreDependencies": [
+    "@capacitor/android",
     "supabase"
   ],
   "ignoreExportsUsedInFile": true,

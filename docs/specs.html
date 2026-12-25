@@ -1883,9 +1883,6 @@ video {
 .mr-2 {
   margin-right: 0.5rem;
 }
-.mr-3 {
-  margin-right: 0.75rem;
-}
 .mr-auto {
   margin-right: auto;
 }
@@ -2443,9 +2440,6 @@ video {
 }
 .flex-1 {
   flex: 1 1 0%;
-}
-.flex-\[1_1_16rem\] {
-  flex: 1 1 16rem;
 }
 .flex-none {
   flex: none;
@@ -4580,9 +4574,21 @@ button.core-steps-step:disabled {
   display: none;
 }
 
-.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+
+.core-tabs-more {
+  padding-top: 0.5rem;
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  width: 2.75rem;
+  color: var(--core-text);
+}
+.core-tabs-more[data-side="start"] { left: 0; }
+.core-tabs-more[data-side="end"] { right: 0; justify-content: flex-end; }
 
 .core-tabs-tab {
   display: inline-grid;
@@ -5498,7 +5504,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-heatmap-week-count {
   --heatmap-count-size: 1.625rem;
-  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits)))/1 var(--core-font-sans);
+  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.03em;
 }
 
@@ -6460,8 +6466,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-header-bar:has(.core-study-timer-pill) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.375rem; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-title { align-items: flex-start; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-header-actions { gap: 0; }
-  .core-study-header .core-study-timer-pill { gap: 0.3125rem; height: 2rem; margin-inline-end: 0.25rem; padding: 0 0.5625rem 0 0.25rem; font-size: 0.875rem; }
-  .core-study-header .core-study-timer-pill-icon { width: 1.5rem; height: 1.5rem; }
+  .core-study-header .core-study-timer-pill { margin-inline-end: 0.25rem; }
 }
 
 .core-daily-progress-segment { position: relative; height: 100%; }
@@ -6559,11 +6564,12 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
+  /* Below the dialogs, which ask about the draft in the panel. */
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 78; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
-    z-index: 81;
+    z-index: 79;
     display: flex;
     flex-direction: column;
     height: min(70dvh, 38rem);
@@ -6806,7 +6812,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   align-items: baseline;
   margin: 0;
   white-space: nowrap;
-  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width)))/1 var(--core-font-sans);
+  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.04em;
 }
 
@@ -7545,7 +7551,7 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
 .dashboard-widget[data-custom-color] .core-play-button-soft { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
-.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 @container (max-width: 17rem) {
   .dashboard-learning-scale > div { grid-template-columns: auto; }
   .dashboard-learning-scale dt { grid-row: 3; grid-column: 1; padding-right: 0; }
@@ -7637,7 +7643,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-level { position: absolute; inset: 0 0 auto; background: color-mix(in srgb, #000 22%, transparent); pointer-events: none; transition: height 250ms linear; }
 .core-study-timer-level::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: color-mix(in srgb, var(--core-study-timer-on) 62%, transparent); }
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
-.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits) / var(--core-text-zoom, 1)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
 .core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
 .core-study-timer-field > span { visibility: hidden; }
@@ -7670,7 +7676,20 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 .core-study-timer-pill { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem 0 0.3125rem; border-radius: var(--core-radius-round); background: linear-gradient(90deg, color-mix(in srgb, var(--core-study-timer) 76%, #000) 0 var(--core-study-timer-elapsed), var(--core-study-timer) var(--core-study-timer-elapsed)); color: var(--core-study-timer-on); font: 750 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-pill-icon { display: grid; flex: none; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: var(--core-radius-round); background: var(--core-study-timer-on); color: var(--core-study-timer); }
-.core-study-timer-pill[data-paused] .core-study-timer-pill-time { opacity: 0.7; }
+.core-study-timer-pill[data-paused] :is(.core-study-timer-pill-time, .core-study-timer-pill-minutes) { opacity: 0.7; }
+.core-study-timer-pill-minutes { display: none; }
+@media (max-width: 39.9375rem) {
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill { gap: 0.3125rem; padding: 0 0.625rem; font-size: 0.8125rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill[data-paused] { padding-inline-start: 0.375rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill-icon { width: 1.25rem; height: 1.25rem; }
+  .core-study-timer-pill:not([data-paused]) .core-study-timer-pill-icon, .core-study-timer-pill-time { display: none; }
+  .core-study-timer-pill-minutes { display: inline; }
+}
+/* Beside three page actions a paused timer has room for its icon only. */
+@media (max-width: 22.4375rem) {
+  .core-mobile-float .core-study-timer-pill[data-paused] { width: 2.5rem; justify-content: center; padding: 0; }
+  .core-mobile-float .core-study-timer-pill[data-paused] .core-study-timer-pill-minutes { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .core-study-timer-level { transition: none; } }
 @media (max-width: 639px) {
   .core-study-timer-clock { margin-top: 2.25rem; }
@@ -7695,7 +7714,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
-  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 }
 
 .core-shell-lead {
@@ -7999,6 +8018,19 @@ thead[data-stuck] > tr > th {
   box-shadow: inset 0 calc(-1 * var(--core-border-width)) 0 var(--core-border);
 }
 
+/* Drawn below 44 px on purpose; only the touch area reaches it. */
+@media (pointer: coarse) {
+  .core-mobile-float :is(.core-island-lead, .core-study-timer-pill), .core-tabs-tab, .core-table-header-control { position: relative; }
+
+  :where(.core-segmented-control-option, .core-island-button, .core-mobile-float .core-island-lead, .core-mobile-float .core-study-timer-pill, .core-tabs-tab, .core-table-header-control, .core-study-ai-entry)::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 2.75rem) / 2));
+  }
+  /* Half of it would lie beyond the screen edge. */
+  .core-study-ai-entry::before { inset-inline-start: -0.5rem; }
+}
+
 /* On phones a stuck head sits at the screen edge; the floating row (back, timer, island) stays away until it unsticks. */
 @media (max-width: 47.9375rem) {
   :root:has(thead[data-stuck]) .core-mobile-float {
@@ -8210,8 +8242,9 @@ thead[data-stuck] > tr > th {
   height: 2.25rem;
 }
 
-.core-mobile-float .core-island-lead {
+.core-mobile-float :is(.core-island-lead, .core-study-timer-pill) {
   height: 2.5rem;
+  min-height: 0;
 }
 
 .core-mobile-header:is([data-shell-mode="app"], [data-shell-scrolled]) .core-island-lead,
@@ -8756,6 +8789,18 @@ thead[data-stuck] > tr > th {
     left: 0.5rem;
   }
 
+  .max-sm\:order-1 {
+    order: 1;
+  }
+
+  .max-sm\:order-2 {
+    order: 2;
+  }
+
+  .max-sm\:order-3 {
+    order: 3;
+  }
+
   .max-sm\:order-last {
     order: 9999;
   }
@@ -8776,8 +8821,16 @@ thead[data-stuck] > tr > th {
     width: auto !important;
   }
 
+  .max-sm\:min-w-\[calc\(100\%-2\*var\(--core-button-height\)-1rem\)\] {
+    min-width: calc(100% - 2 * var(--core-button-height) - 1rem);
+  }
+
   .max-sm\:min-w-button {
     min-width: var(--core-button-height);
+  }
+
+  .max-sm\:flex-1 {
+    flex: 1 1 0%;
   }
 
   .max-sm\:basis-\[calc\(100\%-3\.5rem\)\] {
@@ -8810,14 +8863,6 @@ thead[data-stuck] > tr > th {
 
   .max-\[399px\]\:hidden {
     display: none;
-  }
-}
-
-@media (max-width: 359px) {
-
-  .max-\[359px\]\:px-3 {
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
   }
 }
 
@@ -8866,6 +8911,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:-mt-\[calc\(1\.5rem\+var\(--core-border-width\)-var\(--core-dialog-corner-inset\)\)\] {
     margin-top: calc(calc(1.5rem + var(--core-border-width) - var(--core-dialog-corner-inset)) * -1);
+  }
+
+  .sm\:mr-3 {
+    margin-right: 0.75rem;
   }
 
   .sm\:block {
@@ -8942,6 +8991,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:flex-none {
     flex: none;
+  }
+
+  .sm\:shrink-0 {
+    flex-shrink: 0;
   }
 
   .sm\:basis-auto {
@@ -10013,7 +10066,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--umfang" class="core-heading-3" tabindex="-1">Umfang <a class="docs-anchor" href="#specs--umfang" aria-label="Link zu Umfang">#</a></h3>
 <p>Was gebaut, vorbereitet oder abgeschaltet ist und welche Lücken bekannt sind, nennt <a href="index.html#status--document"><code>status.md</code></a>.</p>
 <ul>
-<li><strong>Nichtziele:</strong> Einblick in Lernmengen und Lerndaten anderer, Rankings und soziale Leistungsmetriken; generische Backend-, Auth- oder KI-Adapter; KI-Chat ohne Kartenbezug; KI-erzeugte Bilder; Admin-Portal, Zahlungen und Abonnements (die <a href="#specs--kontingent-und-tarif">Tarife</a> laufen im Testbetrieb ohne Bezahlung); Push-Benachrichtigungen; vollständige Ausführung von Anki-Templates.</li>
+<li><strong>Nichtziele:</strong> Einblick in Lernmengen und Lerndaten anderer, Rankings und soziale Leistungsmetriken; generische Backend-, Auth- oder KI-Adapter; KI-Chat ohne Kartenbezug; KI-erzeugte Bilder; Admin-Portal, Zahlungen und Abonnements (die <a href="#specs--kontingent-und-tarif">Tarife</a> laufen im Testbetrieb ohne Bezahlung); Push-Benachrichtigungen vom Server (die App plant <a href="#specs--lernerinnerungen">Lernerinnerungen</a> selbst); vollständige Ausführung von Anki-Templates.</li>
 </ul>
 <h3 id="specs--bereiche-und-gesamtbild" class="core-heading-3" tabindex="-1">Bereiche und Gesamtbild <a class="docs-anchor" href="#specs--bereiche-und-gesamtbild" aria-label="Link zu Bereiche und Gesamtbild">#</a></h3>
 <ul>
@@ -10389,6 +10442,21 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Halten nur die Limits Karten zurück, sagt CoRe das und nennt, wie viele fällige und neue Karten warten.</li>
 <li>Ist das Tagesziel erreicht, lassen sich für einen Stapel zusätzliche neue Karten nur für den aktuellen Lerntag freigeben. Wiederholungen rücken dadurch nicht vor; ein geändertes Limit hebt die Freigabe auf.</li>
 </ul>
+<h3 id="specs--lernerinnerungen" class="core-heading-3" tabindex="-1">Lernerinnerungen <a class="docs-anchor" href="#specs--lernerinnerungen" aria-label="Link zu Lernerinnerungen">#</a></h3>
+<ul>
+<li>Nur die installierte App erinnert, auf Wunsch einmal am Tag zu einer gewählten Uhrzeit. Das Gerät plant die Benachrichtigung selbst; kein Server ist beteiligt, und jedes Gerät hat seine eigene Einstellung.</li>
+<li>Die Erinnerung nennt, wie viele Karten beim Verlassen der App noch offen waren. Ist die Tagesrunde geschafft, entfällt sie für diesen Lerntag; für die Tage danach nennt sie keine Zahl.</li>
+<li>Geplant wird für sieben Tage ab der letzten Nutzung; wer länger wegbleibt, wird nicht weiter erinnert. Solange die App offen ist, erscheint keine Erinnerung. Android darf sie bis zu einer Stunde später zeigen, um Strom zu sparen.</li>
+</ul>
+<h3 id="specs--anzeigen-außerhalb-der-app" class="core-heading-3" tabindex="-1">Anzeigen außerhalb der App <a class="docs-anchor" href="#specs--anzeigen-außerhalb-der-app" aria-label="Link zu Anzeigen außerhalb der App">#</a></h3>
+<p>Die installierte App zeigt den Lernstand auch, während sie im Hintergrund ist. Alle Anzeigen entstehen auf dem Gerät aus dem Stand beim Verlassen; was auf anderen Geräten gelernt wird, kennen sie erst nach dem nächsten Öffnen. Mit dem Abmelden und beim Kontowechsel verschwinden sie.</p>
+<ul>
+<li><strong>Widget:</strong> nennt das Tagesziel mit denselben Zahlen und Worten wie <code>Heute</code>. Mit dem Ende des Lerntags verliert es die Zahl, statt eine veraltete zu zeigen.</li>
+<li><strong>Laufendes Lernen:</strong> Wer eine Lernsitzung mit offenen Karten oder einen laufenden Lerntimer verlässt, sieht eine Benachrichtigung mit Stapel, offenen Karten und Restzeit. Sie endet beim Öffnen der App, mit dem Lerntimer oder nach einer Stunde. Läuft der Lerntimer im Hintergrund ab, meldet das Gerät das, sofern die Benachrichtigung noch da ist.</li>
+<li><strong>Zahl am App-Symbol:</strong> offene Karten des Lerntags, nur auf Geräten, deren Startbildschirm eine Zahl von der App annimmt.</li>
+<li>Ein Tippen auf Widget, Benachrichtigung, Lernerinnerung oder Schnellzugriff führt direkt in die Lernsitzung: in die noch offene, sonst in den gemeinten oder den ersten Stapel mit offenen Karten; ist nichts offen, nach <code>Heute</code>. Ein offener Entwurf ist dabei geschützt wie bei jedem Wechsel des Bereichs.</li>
+<li>Laufendes Lernen und die Zahl am App-Symbol sind anfangs an und je Gerät abschaltbar. Benachrichtigungen erscheinen erst, wenn sie erlaubt sind; gefragt wird beim Einschalten, nie beim Start.</li>
+</ul>
 <h3 id="specs--begraben-und-zurückstellen" class="core-heading-3" tabindex="-1">Begraben und Zurückstellen <a class="docs-anchor" href="#specs--begraben-und-zurückstellen" aria-label="Link zu Begraben und Zurückstellen">#</a></h3>
 <ul>
 <li>Wie in Anki lässt sich je Stapel einstellen, ob neue, fällige und tagesübergreifende Lernkarten warten, wenn heute schon eine Geschwisterkarte desselben Inhalts dran war. Standard ist aus.</li>
@@ -10410,6 +10478,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Die Karte wechselt erst mit ihrer Bewertung; die nächsten samt Medien werden währenddessen vorbereitet.</li>
 <li>Kein eigener Sitzungsstand: Nach Reload, Verlassen und Sync folgt der Fortschritt aus gespeicherten Bewertungen und Lernständen.</li>
 <li>Das Ende nennt die Zahl beantworteter Karten und führt zum Ausgangspunkt zurück. Ein Reload erhält Sitzung und Rückweg; fremde Rücksprungziele werden nicht angenommen.</li>
+<li>In der installierten App bleibt der Bildschirm während der Sitzung an, bis sie fünf Minuten lang niemand berührt.</li>
 <li>Fehlt ein Stapel oder eine Karte, folgt eine verständliche nächste Aktion; nie öffnet sich stillschweigend eine andere.</li>
 <li>In der Sitzung wirken sofort Flagge, Markierung, Reihenfolge und Timer, Aussetzen nach Rückfrage. Editor und Stapeleinstellungen öffnen sich über der Sitzung und führen zur selben Karte zurück; gespeicherte Einstellungen gelten sofort.</li>
 <li>Aussetzen pausiert die Karte samt Varianten, ohne ihren Lernstand zu ändern; sie fehlt dann in Runde, Tageszahlen und Fortschritt. Nach dem Reaktivieren ist ein vergangener Termin sofort wieder relevant.</li>
@@ -10828,15 +10897,15 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <td>Tageslimits, Reihenfolge und Sortierung, Begraben, Lernschritte, Zielerinnerung, maximales Intervall, CoRe-Modus, Variantenschwelle, aktive Varianten, Name und Aussehen, Offline-Nutzung</td>
 </tr>
 <tr>
-<td>Diesen Browser</td>
-<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code> (je Konto), Lerntimer, Simulationsuhr</td>
+<td>Diesen Browser oder diese App</td>
+<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code> (je Konto), Lerntimer, Simulationsuhr, <a href="#specs--lernerinnerungen">Lernerinnerung</a> und <a href="#specs--anzeigen-au%C3%9Ferhalb-der-app">Anzeigen außerhalb der App</a> (nur App)</td>
 </tr>
 </tbody></table>
 <ul>
 <li>Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.</li>
 <li>Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.</li>
 <li>Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.</li>
-<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf <code>Heute</code>, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.</li>
+<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf <code>Heute</code>, Stapelansicht, Lernerinnerung, Anzeigen außerhalb der App und Lerneinstellungen einer laufenden Sitzung.</li>
 </ul>
 <h3 id="specs--tagesrunde-und-lernprofile" class="core-heading-3" tabindex="-1">Tagesrunde und Lernprofile <a class="docs-anchor" href="#specs--tagesrunde-und-lernprofile" aria-label="Link zu Tagesrunde und Lernprofile">#</a></h3>
 <ul>
@@ -10945,6 +11014,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Eine Sitzung hält die nächsten Karteninhalte vor, bei sparsamer oder langsamer Verbindung weniger.</li>
 <li>Fällt das Netz aus, läuft die Sitzung mit dem Vorrat weiter und pausiert dann, ohne fällige Karten zu überspringen; bei Netzrückkehr lädt sie selbst weiter.</li>
 <li>Ein Stapel lässt sich ausdrücklich offline verfügbar machen: Karten, Inhalte, Varianten und Medien werden fortsetzbar geladen und gelten erst nach Prüfung auf Vollständigkeit als verfügbar.</li>
+<li>Die installierte App lädt von selbst alle Karteninhalte des Kontos, im WLAN auch die Medien der Karten der nächsten drei Tage. Bei Datensparen lädt sie nichts voraus, und sie hört auf, bevor der Speicher knapp wird.</li>
 </ul>
 <h3 id="specs--speicherplatz" class="core-heading-3" tabindex="-1">Speicherplatz <a class="docs-anchor" href="#specs--speicherplatz" aria-label="Link zu Speicherplatz">#</a></h3>
 <ul>
@@ -11007,7 +11077,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.861</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">57.995</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">416</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.385</td><td>30,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.196</td><td>27,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>432</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,6 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.894</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">58.905</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">429</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>304</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.400</td><td>30,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.216</td><td>28,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>432</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,6 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

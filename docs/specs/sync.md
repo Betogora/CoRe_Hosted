@@ -64,6 +64,7 @@ Gruppe:
 - Eine Sitzung hält die nächsten Karteninhalte vor, bei sparsamer oder langsamer Verbindung weniger.
 - Fällt das Netz aus, läuft die Sitzung mit dem Vorrat weiter und pausiert dann, ohne fällige Karten zu überspringen; bei Netzrückkehr lädt sie selbst weiter.
 - Ein Stapel lässt sich ausdrücklich offline verfügbar machen: Karten, Inhalte, Varianten und Medien werden fortsetzbar geladen und gelten erst nach Prüfung auf Vollständigkeit als verfügbar.
+- Die installierte App lädt von selbst alle Karteninhalte des Kontos, im WLAN auch die Medien der Karten der nächsten drei Tage. Bei Datensparen lädt sie nichts voraus, und sie hört auf, bevor der Speicher knapp wird.
 
 ### Speicherplatz
 

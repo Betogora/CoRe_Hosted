@@ -1,6 +1,8 @@
 import React from "react";
 import { createEmptyApkgImportSession, disposeApkgImportPreview, hasVisibleApkgImportSession, type ApkgImportSession } from "./apkgImportSession.ts";
 import type { ImportCommands } from "#data/importCommands.ts";
+import { platform } from "./platform.ts";
+import { UnreadableSharedFileError } from "./sharedFile.ts";
 import { useToast } from "./ui/feedbackUi.tsx";
 import { useUnloadWarning } from "./useUnloadWarning.ts";
 
@@ -10,6 +12,8 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
   const sessionRef = React.useRef(session);
   /** A file dropped on or shared to the app that the import or the source creation has not taken yet. */
   const [pendingFile, setPendingFile] = React.useState<File | null>(null);
+  /** A file another app handed over, until a screen that can open it is shown. */
+  const [sharedFile, setSharedFile] = React.useState<File | null>(null);
   const accountIdRef = React.useRef<string | null>(null);
 
   const setSession = React.useCallback((update: React.SetStateAction<ApkgImportSession>) => {
@@ -52,6 +56,23 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
     return () => { active = false; };
   }, [commands, openImport, showToast]);
 
+  // Here and not in a screen: taking over a large file goes on while the person moves through the app.
+  React.useEffect(() => {
+    if (!commands) return undefined;
+    let active = true;
+    const take = () => void platform.takeSharedFile(() => { if (active) showToast("Die Datei wird übernommen.", { tone: "info" }); }).then((file) => {
+      if (active && file) setSharedFile(file);
+    }).catch((error: unknown) => {
+      if (active && error instanceof UnreadableSharedFileError) showToast(error.message, { tone: "error" });
+    });
+    take();
+    const unsubscribe = platform.onSharedFile(take);
+    return () => { active = false; unsubscribe(); };
+  }, [commands, showToast]);
+
+  const packageInUse = Boolean(sharedFile || pendingFile) || hasVisibleApkgImportSession(session);
+  React.useEffect(() => { if (!packageInUse) platform.releaseSharedPackages(); }, [packageInUse]);
+
   useUnloadWarning(session.isParsing);
 
   React.useEffect(() => {
@@ -69,6 +90,8 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
   return {
     session,
     setSession,
+    sharedFile,
+    setSharedFile,
     pendingFile,
     setPendingFile,
     reset,

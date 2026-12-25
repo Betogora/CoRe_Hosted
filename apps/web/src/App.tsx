@@ -3,8 +3,7 @@ import { ChevronRight, Layers } from "lucide-react";
 import { createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell } from "#data/accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
-import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, prefetchAppView, preloadAppView, preloadOpening, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry, VariantGenerationBarWiring } from "./appFeatureLoading.tsx";
-import { allowsBrowserSpeculativePreloading, startAdaptiveFeaturePreloading } from "./appFeaturePreload.ts";
+import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, preloadAppView, preloadOpening, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry, VariantGenerationBarWiring } from "./appFeatureLoading.tsx";
 import { formatLimitSummary } from "./screens/screenConstants.ts";
 import { defaultViewId, navigationItems } from "./menuModel.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
@@ -38,6 +37,9 @@ import { NoteLayoutContext, type NoteLayoutSource } from "./ui/noteLayoutContext
 import { ShellBackContext, type ShellBack } from "./ui/shellBack.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
 import { useCardVariantBatch } from "./useCardVariantBatch.ts";
+import { useDeviceSupply } from "./useDeviceSupply.ts";
+import { useFeaturePreloading } from "./useFeaturePreloading.ts";
+import { useOutsideApp } from "./useOutsideApp.ts";
 import { SettingsSaveBar } from "./ui/SettingsSaveBar.tsx";
 import { CoreTooltipProvider } from "./ui/tooltipUi.tsx";
 import "./styles.css";
@@ -101,7 +103,6 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const { supabase, supabaseUrl, authPhase, cloudUser, workspaceRepository, syncEngine, syncEngineRef, bootRunRef } = account;
   const state = useWorkspaceValue((snapshot) => snapshot.state);
   const [mediaStore, setMediaStore] = React.useState<AccountMediaStore | null>(null);
-  const featurePreloadingAllowed = () => !["saving", "pending"].includes(workspaceStore.get().syncStatus.status);
   const screenRegionRef = React.useRef<HTMLElement | null>(null);
   const [shellBack, setShellBack] = React.useState<ShellBack | null>(null);
   const navigation = useNavigationGuard({ authPhase, defaultViewId, scrollRegionRef: screenRegionRef, settingsBlocksNavigation: (route) => settings.blocksNavigation(route) });
@@ -193,22 +194,9 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const cardEditorServices = React.useMemo(() => workspace?.cardCommands.createCardEditorServices(flagNamesKey.split("\n"), openSettings) ?? null, [flagNamesKey, openSettings, workspace]);
   const variantBatch = useCardVariantBatch({ cards: workspace?.hydration ?? null, store: workspaceStore, generate: (...args) => workspace!.cardCommands.generateBatchCardVariant(...args), clock, onToast: showToast, mayStart: () => allowsAiOrder(aiPlan, "variants", showToast) });
 
-  // Preloading pauses while a sync runs; following the store directly spares the app a render per status.
-  React.useEffect(() => {
-    if (authPhase !== "ready" || !workspaceRepository) return undefined;
-    let stop: (() => void) | null = null;
-    const follow = () => {
-      const allowed = featurePreloadingAllowed();
-      if (allowed && !stop) stop = startAdaptiveFeaturePreloading({ preload: prefetchAppView });
-      if (!allowed && stop) {
-        stop();
-        stop = null;
-      }
-    };
-    follow();
-    const unsubscribe = workspaceStore.subscribe(follow);
-    return () => { unsubscribe(); stop?.(); };
-  }, [authPhase, workspaceRepository, workspaceStore]);
+  useDeviceSupply(workspace, workspaceStore, authPhase === "ready" && mediaStore !== null);
+  useOutsideApp({ repository: workspaceRepository, ready: authPhase === "ready", navigation, startDeck: studyStart.startDeck, study, timer: pomodoro.pomodoroTimer });
+  const mayPreload = useFeaturePreloading(workspaceStore, authPhase === "ready" && workspaceRepository !== null);
 
   React.useEffect(() => {
     if (authPhase !== "ready" || !workspace) return;
@@ -275,8 +263,8 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
             onOpenSyncSettings={(target) => openSettings(target === "sync" ? "daten" : "konflikte")}
             settingsOpen={Boolean(settingsSection)}
             onOpenSettings={() => openSettings("start")} onOpenErratum={erratum.show}
-            onPreloadSettings={() => { if (featurePreloadingAllowed() && allowsBrowserSpeculativePreloading()) void preloadSettingsDialog(); }}
-            onPreloadView={(viewId) => { if (featurePreloadingAllowed() && allowsBrowserSpeculativePreloading()) void preloadAppView(viewId); }}
+            onPreloadSettings={() => { if (mayPreload()) void preloadSettingsDialog(); }}
+            onPreloadView={(viewId) => { if (mayPreload()) void preloadAppView(viewId); }}
             onNavigate={(viewId) => navigateToView(viewId, { focusedDeckId })} onCreate={(creationMethod) => navigateToView("neue-karten", { creationMethod })}
             onResetSimulation={() => clock.changeSimulationOffset(0)} back={shellBack} scrollRegionRef={screenRegionRef}
           />

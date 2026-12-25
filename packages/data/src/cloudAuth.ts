@@ -5,7 +5,7 @@ import type { Tables } from "./database.types.ts";
 import { withGlobalSchedulerPreferences } from "#core/deckSettings.ts";
 import type { ProfilePatch } from "./profileIntegrity.ts";
 import { normalizeUiPreferences } from "#core/uiPreferences.ts";
-import { isOnline, host } from "#core/host.ts";
+import { getWebsiteOrigin, isOnline, host } from "#core/host.ts";
 
 const SESSION_MISSING_CODES = new Set(["AuthSessionMissingError", "session_not_found"]);
 
@@ -159,7 +159,8 @@ export function formatCloudAuthError(error: any, fallback = "Aktion konnte nicht
     return "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.";
   }
   if (
-    combined.includes("authretryablefetcherror") ||
+    error?.name === "AuthRetryableFetchError" ||
+    error?.cause?.name === "AuthRetryableFetchError" ||
     combined.includes("failed to fetch") ||
     combined.includes("fetch failed") ||
     combined.includes("networkerror") ||
@@ -213,7 +214,8 @@ export function createCloudAuthRedirectUrl(origin: string) {
 }
 
 function getDefaultAuthRedirectTo() {
-  return host.location?.origin ? createCloudAuthRedirectUrl(host.location.origin) : undefined;
+  const origin = getWebsiteOrigin();
+  return origin ? createCloudAuthRedirectUrl(origin) : undefined;
 }
 
 export function createProfileRow<Fields extends ProfileFields>(profile: Fields | null | undefined, user: CloudAuthUser, timestamp = nowIso()) {
@@ -269,6 +271,8 @@ export function createCloudProfile<Fields extends ProfileFields>(row: unknown, u
 }
 
 function isConnectivityFailure(error: any) {
+  // auth-js names it so without a connection and for a server error; neither says anything about the session.
+  if (error?.name === "AuthRetryableFetchError") return true;
   const combined = `${String(error?.code ?? "")} ${String(error?.message ?? "")} ${String(error?.cause?.message ?? "")}`.toLowerCase();
   return combined.includes("failed to fetch")
     || combined.includes("fetch failed")

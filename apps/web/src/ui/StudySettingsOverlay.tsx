@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import {
   ChevronRight,
   ListOrdered,
+  MessageSquareText,
   Pencil,
   Settings,
 } from "lucide-react";
@@ -10,6 +11,7 @@ import type { NewReviewOrder } from "#core/coreTypes.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
 import { CloseButton } from "./actionUi.tsx";
 import { CardStudyStateControls } from "./CardStudyStateControls.tsx";
+import { FeedbackEntryContext } from "./feedbackEntry.ts";
 import { FlagPicker } from "./flagUi.tsx";
 import { PomodoroTimerControl } from "./pomodoroTimerUi.tsx";
 import { CoreSelect } from "./selectUi.tsx";
@@ -41,9 +43,10 @@ export interface StudySettingsOverlayProps {
   onStartPomodoro: (minutes: number) => void;
 }
 
-function EditMenuRow({ icon: Icon, label, disabled = false, onClick }: {
+function EditMenuRow({ icon: Icon, label, className = "", disabled = false, onClick }: {
   icon: typeof Pencil;
   label: string;
+  className?: string;
   disabled?: boolean;
   onClick: () => void;
 }) {
@@ -52,7 +55,7 @@ function EditMenuRow({ icon: Icon, label, disabled = false, onClick }: {
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-inset px-2 text-left transition hover:bg-core-subtle disabled:cursor-not-allowed disabled:bg-transparent"
+      className={`group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-inset px-2 text-left transition hover:bg-core-subtle disabled:cursor-not-allowed disabled:bg-transparent ${className}`.trim()}
     >
       <span className="core-control-label flex min-w-0 items-center gap-2 text-core-text group-disabled:text-core-muted">
         <Icon className="shrink-0 text-core-muted" size={16} aria-hidden="true" />
@@ -83,6 +86,7 @@ export function StudySettingsOverlay({
   onStartPomodoro,
 }: StudySettingsOverlayProps) {
   const titleId = React.useId();
+  const openFeedback = React.useContext(FeedbackEntryContext);
   const closeDialog = React.useCallback(() => {
     onOpenChange(false);
   }, [onOpenChange]);
@@ -171,6 +175,18 @@ export function StudySettingsOverlay({
                   onValueChange={(value) => onReviewOrderChange(value as NewReviewOrder)}
                 />
               </div>
+              {/* The session's header has no room for it on a phone. */}
+              {openFeedback ? <EditMenuRow
+                className="sm:hidden"
+                icon={MessageSquareText}
+                label="Feedback"
+                onClick={() => {
+                  closeDialog();
+                  // The mode returns the focus to the element that held it when it opened.
+                  returnFocusRef?.current?.focus({ preventScroll: true });
+                  openFeedback();
+                }}
+              /> : null}
             </div>
           </section>
 

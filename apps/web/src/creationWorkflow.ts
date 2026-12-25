@@ -252,24 +252,26 @@ export function createCreationWorkflow({
       reportProgress(0);
       if (!preview) throw new Error("Keine Anki-Vorschau zum Importieren vorhanden.");
       const mediaSha1s: string[] = [];
-      // The notes fill 10–80 %; media and the cloud follow as their own tasks.
-      const { cardCount } = preview.commitGraph;
+      const { cardCount, mediaCount } = preview.commitGraph;
+      // Many media take far longer than the cards.
+      const cardsEnd = mediaCount ? 40 : 95;
       let committedCards = 0;
       reportProgress(10);
       const persistence = await commitImport(preview.commitGraph, {
         source: { fileName: preview.fileName, fileSize: preview.fileSize },
         coreMode,
-        async onMedia(file) {
-          const cached = await mediaStore.cacheMedia([{ sha1: file.sha1, name: file.name, size: file.size, mimeType: file.mimeType, bytes: file.bytes }]);
-          if (cached.count !== 1) throw new Error(cached.errors[0] || `Die Mediendatei „${file.name}“ konnte nicht lokal gespeichert werden.`);
-          mediaSha1s.push(file.sha1);
+        async onMedia(files) {
+          const cached = await mediaStore.cacheMedia(files);
+          if (cached.count !== files.length) throw new Error(cached.errors[0] || "Mindestens eine Mediendatei konnte nicht lokal gespeichert werden.");
+          for (const file of files) mediaSha1s.push(file.sha1);
+          reportProgress(cardsEnd + mediaSha1s.length / mediaCount * (95 - cardsEnd));
         },
         onCommittedCards(count) {
           committedCards += count;
-          reportProgress(10 + Math.min(1, cardCount > 0 ? committedCards / cardCount : 1) * 70);
+          reportProgress(10 + Math.min(1, cardCount > 0 ? committedCards / cardCount : 1) * (cardsEnd - 10));
         },
       });
-      reportProgress(80);
+      reportProgress(95);
       const mediaTask: MediaSyncTask | null = mediaSha1s.length
         ? mediaStore.syncQueuedMedia({ sha1s: mediaSha1s, waitUntilReady: persistence.cloudTask.ready })
         : null;

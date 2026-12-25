@@ -1883,9 +1883,6 @@ video {
 .mr-2 {
   margin-right: 0.5rem;
 }
-.mr-3 {
-  margin-right: 0.75rem;
-}
 .mr-auto {
   margin-right: auto;
 }
@@ -2443,9 +2440,6 @@ video {
 }
 .flex-1 {
   flex: 1 1 0%;
-}
-.flex-\[1_1_16rem\] {
-  flex: 1 1 16rem;
 }
 .flex-none {
   flex: none;
@@ -4580,9 +4574,21 @@ button.core-steps-step:disabled {
   display: none;
 }
 
-.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
-.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
+
+.core-tabs-more {
+  padding-top: 0.5rem;
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  width: 2.75rem;
+  color: var(--core-text);
+}
+.core-tabs-more[data-side="start"] { left: 0; }
+.core-tabs-more[data-side="end"] { right: 0; justify-content: flex-end; }
 
 .core-tabs-tab {
   display: inline-grid;
@@ -5498,7 +5504,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-heatmap-week-count {
   --heatmap-count-size: 1.625rem;
-  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits)))/1 var(--core-font-sans);
+  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.03em;
 }
 
@@ -6460,8 +6466,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-header-bar:has(.core-study-timer-pill) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.375rem; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-title { align-items: flex-start; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-header-actions { gap: 0; }
-  .core-study-header .core-study-timer-pill { gap: 0.3125rem; height: 2rem; margin-inline-end: 0.25rem; padding: 0 0.5625rem 0 0.25rem; font-size: 0.875rem; }
-  .core-study-header .core-study-timer-pill-icon { width: 1.5rem; height: 1.5rem; }
+  .core-study-header .core-study-timer-pill { margin-inline-end: 0.25rem; }
 }
 
 .core-daily-progress-segment { position: relative; height: 100%; }
@@ -6559,11 +6564,12 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
+  /* Below the dialogs, which ask about the draft in the panel. */
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 78; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
-    z-index: 81;
+    z-index: 79;
     display: flex;
     flex-direction: column;
     height: min(70dvh, 38rem);
@@ -6806,7 +6812,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   align-items: baseline;
   margin: 0;
   white-space: nowrap;
-  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width)))/1 var(--core-font-sans);
+  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
   letter-spacing: -0.04em;
 }
 
@@ -7545,7 +7551,7 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
 .dashboard-widget[data-custom-color] .core-play-button-soft { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
-.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 @container (max-width: 17rem) {
   .dashboard-learning-scale > div { grid-template-columns: auto; }
   .dashboard-learning-scale dt { grid-row: 3; grid-column: 1; padding-right: 0; }
@@ -7637,7 +7643,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-level { position: absolute; inset: 0 0 auto; background: color-mix(in srgb, #000 22%, transparent); pointer-events: none; transition: height 250ms linear; }
 .core-study-timer-level::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: color-mix(in srgb, var(--core-study-timer-on) 62%, transparent); }
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
-.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits) / var(--core-text-zoom, 1)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
 .core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
 .core-study-timer-field > span { visibility: hidden; }
@@ -7670,7 +7676,20 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 .core-study-timer-pill { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem 0 0.3125rem; border-radius: var(--core-radius-round); background: linear-gradient(90deg, color-mix(in srgb, var(--core-study-timer) 76%, #000) 0 var(--core-study-timer-elapsed), var(--core-study-timer) var(--core-study-timer-elapsed)); color: var(--core-study-timer-on); font: 750 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-pill-icon { display: grid; flex: none; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: var(--core-radius-round); background: var(--core-study-timer-on); color: var(--core-study-timer); }
-.core-study-timer-pill[data-paused] .core-study-timer-pill-time { opacity: 0.7; }
+.core-study-timer-pill[data-paused] :is(.core-study-timer-pill-time, .core-study-timer-pill-minutes) { opacity: 0.7; }
+.core-study-timer-pill-minutes { display: none; }
+@media (max-width: 39.9375rem) {
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill { gap: 0.3125rem; padding: 0 0.625rem; font-size: 0.8125rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill[data-paused] { padding-inline-start: 0.375rem; }
+  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill-icon { width: 1.25rem; height: 1.25rem; }
+  .core-study-timer-pill:not([data-paused]) .core-study-timer-pill-icon, .core-study-timer-pill-time { display: none; }
+  .core-study-timer-pill-minutes { display: inline; }
+}
+/* Beside three page actions a paused timer has room for its icon only. */
+@media (max-width: 22.4375rem) {
+  .core-mobile-float .core-study-timer-pill[data-paused] { width: 2.5rem; justify-content: center; padding: 0; }
+  .core-mobile-float .core-study-timer-pill[data-paused] .core-study-timer-pill-minutes { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .core-study-timer-level { transition: none; } }
 @media (max-width: 639px) {
   .core-study-timer-clock { margin-top: 2.25rem; }
@@ -7695,7 +7714,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
-  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
+  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
 }
 
 .core-shell-lead {
@@ -7999,6 +8018,19 @@ thead[data-stuck] > tr > th {
   box-shadow: inset 0 calc(-1 * var(--core-border-width)) 0 var(--core-border);
 }
 
+/* Drawn below 44 px on purpose; only the touch area reaches it. */
+@media (pointer: coarse) {
+  .core-mobile-float :is(.core-island-lead, .core-study-timer-pill), .core-tabs-tab, .core-table-header-control { position: relative; }
+
+  :where(.core-segmented-control-option, .core-island-button, .core-mobile-float .core-island-lead, .core-mobile-float .core-study-timer-pill, .core-tabs-tab, .core-table-header-control, .core-study-ai-entry)::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 2.75rem) / 2));
+  }
+  /* Half of it would lie beyond the screen edge. */
+  .core-study-ai-entry::before { inset-inline-start: -0.5rem; }
+}
+
 /* On phones a stuck head sits at the screen edge; the floating row (back, timer, island) stays away until it unsticks. */
 @media (max-width: 47.9375rem) {
   :root:has(thead[data-stuck]) .core-mobile-float {
@@ -8210,8 +8242,9 @@ thead[data-stuck] > tr > th {
   height: 2.25rem;
 }
 
-.core-mobile-float .core-island-lead {
+.core-mobile-float :is(.core-island-lead, .core-study-timer-pill) {
   height: 2.5rem;
+  min-height: 0;
 }
 
 .core-mobile-header:is([data-shell-mode="app"], [data-shell-scrolled]) .core-island-lead,
@@ -8756,6 +8789,18 @@ thead[data-stuck] > tr > th {
     left: 0.5rem;
   }
 
+  .max-sm\:order-1 {
+    order: 1;
+  }
+
+  .max-sm\:order-2 {
+    order: 2;
+  }
+
+  .max-sm\:order-3 {
+    order: 3;
+  }
+
   .max-sm\:order-last {
     order: 9999;
   }
@@ -8776,8 +8821,16 @@ thead[data-stuck] > tr > th {
     width: auto !important;
   }
 
+  .max-sm\:min-w-\[calc\(100\%-2\*var\(--core-button-height\)-1rem\)\] {
+    min-width: calc(100% - 2 * var(--core-button-height) - 1rem);
+  }
+
   .max-sm\:min-w-button {
     min-width: var(--core-button-height);
+  }
+
+  .max-sm\:flex-1 {
+    flex: 1 1 0%;
   }
 
   .max-sm\:basis-\[calc\(100\%-3\.5rem\)\] {
@@ -8810,14 +8863,6 @@ thead[data-stuck] > tr > th {
 
   .max-\[399px\]\:hidden {
     display: none;
-  }
-}
-
-@media (max-width: 359px) {
-
-  .max-\[359px\]\:px-3 {
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
   }
 }
 
@@ -8866,6 +8911,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:-mt-\[calc\(1\.5rem\+var\(--core-border-width\)-var\(--core-dialog-corner-inset\)\)\] {
     margin-top: calc(calc(1.5rem + var(--core-border-width) - var(--core-dialog-corner-inset)) * -1);
+  }
+
+  .sm\:mr-3 {
+    margin-right: 0.75rem;
   }
 
   .sm\:block {
@@ -8942,6 +8991,10 @@ thead[data-stuck] > tr > th {
 
   .sm\:flex-none {
     flex: none;
+  }
+
+  .sm\:shrink-0 {
+    flex-shrink: 0;
   }
 
   .sm\:basis-auto {
@@ -10243,15 +10296,13 @@ gelöscht. Nummern bleiben stabil.</p>
 </ul>
 <h4 id="todo--etappe-3-konto-und-tarife" class="core-control-label" tabindex="-1">Etappe 3: Konto und Tarife <a class="docs-anchor" href="#todo--etappe-3-konto-und-tarife" aria-label="Link zu Etappe 3: Konto und Tarife">#</a></h4>
 <ul>
-<li><input disabled="" type="checkbox"> <strong>Etappe 3 veröffentlichen:</strong> Vor dem Merge <code>CORE_SERVER_KEY</code> anlegen (<a href="reference.html#operations--schl%C3%BCssel-der-ki-routen">Betrieb</a>) und auf einem Preview nachweisen, dass eine abgebrochene Anfrage nichts verbraucht. Während die Migrationen laufen, darf kein Gerät einen Anki-Import hochladen: Eine alte App erkennt die neuen Bewertungskennungen nicht und sendete sie doppelt. Danach steht jedes Konto auf Free, bis es den Tarif wechselt.</li>
 <li><input disabled="" type="checkbox"> <strong>Kontingente prüfen:</strong> nach vier Wochen Testbetrieb an der echten Nutzung. Geschätzte KI-Kosten bei voller Nutzung: Free 0,05 $, Plus 1,80 $, Pro 16 $ je Monat.</li>
 </ul>
 <h4 id="todo--etappe-4-mobil-und-apps" class="core-control-label" tabindex="-1">Etappe 4: Mobil und Apps <a class="docs-anchor" href="#todo--etappe-4-mobil-und-apps" aria-label="Link zu Etappe 4: Mobil und Apps">#</a></h4>
 <ul>
-<li><input disabled="" type="checkbox"> <strong>R8 – Schmale Ansichten:</strong> Die Liste ist älter als das Redesign (PR #258) und wird vor der Umsetzung neu aufgenommen. Kartenverwaltung (Fragen abgeschnitten, Sortierköpfe 16 px), Prüfungskalender (Einträge unlesbar gekürzt), Karte selbst erstellen (erstes Feld am unteren Bildrand), Heute (Schnellknöpfe 32 px), Lernsitzung (Timer verdrängt den Stapelnamen), Stapelinhalte und Statistik (Reiter abgeschnitten), Import („Datei hier ablegen“ auf Touch), Umschalter (36 statt 44 px). Bei 320 px außerdem: Statistik (Flamme überlappt „Aktuelle Serie“), Karteneditor (Kopf bricht um), Prüfungen (runder „+“-Knopf ist oval). Noch prüfen: Einstellungen, Mindmaps, Zusammenfassungen, aufgedeckte Karten, offene Tastatur, 200 % Zoom. Nachweis: 320 bis 430 px in Light und Dark.</li>
-<li><input disabled="" type="checkbox"> <strong>R9 – Android- und iOS-Hülle:</strong> Dieselbe Oberfläche in Capacitor mit SQLite, sicher gespeicherter Anmeldung, Zurück-Geste und Dateiübergabe. ADR-036 anpassen: Großimporte laufen auch auf dem Telefon. Nachweis: Kernabläufe auf zwei Android-Geräten und im iPhone-Simulator.</li>
-<li><input disabled="" type="checkbox"> <strong>R10 – Mobil vollständig:</strong> Import bis 800 MB auf dem Gerät. Reicht TypeScript dafür an Speicher oder Zeit nicht, einen nativen Import in Rust erwägen, vor dem serverseitigen Import unter „Später“. Ein neues Gerät lädt alle Texte, im WLAN die Medien der nächsten Lerntage und ganze Stapel samt Medien auf Knopfdruck. Vom Gerät geplante Lernerinnerungen, kein Server-Push; die Nichtziele im <a href="specs.html#specs--umfang">Produktumfang</a> entsprechend fassen. Nachweis: Ankizin-Import auf einem Android-Mittelklassegerät ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst; auf demselben Gerät der Start mit SQLite, wiederkehrend und neu (vertagter Rest aus R4).</li>
-<li><input disabled="" type="checkbox"> <strong>R11 – Stores:</strong> Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.</li>
+<li><input disabled="" type="checkbox"> <strong>R9 – Android- und iOS-Hülle:</strong> Die Android-App läuft im Emulator (<a href="reference.html#operations--android-app">Betrieb</a>). Offen: Kernabläufe auf zwei echten Android-Geräten, einmal mit doppelter Schriftgröße; die iPhone-Hülle mit denselben Aufgaben (<code>platform.ts</code>) und ihr Nachweis im Simulator, dafür ist ein Mac nötig.</li>
+<li><input disabled="" type="checkbox"> <strong>R10 – Mobil vollständig:</strong> Offen ist der Nachweis auf einem Android-Mittelklassegerät: Ankizin-Import (784 MB) ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst; Start mit SQLite, wiederkehrend und neu (vertagter Rest aus R4); eine Lernerinnerung erscheint, auch nach einem Neustart des Geräts; Widget, laufendes Lernen und, auf einem Samsung-Gerät, die Zahl am App-Symbol erscheinen wie in den <a href="specs.html#specs--anzeigen-au%C3%9Ferhalb-der-app">Anzeigen außerhalb der App</a>. Umzusetzen bleibt außerdem: markierter oder geteilter Text aus anderen Apps wird zur Karte, dazu die Flächen außerhalb der App, die der Nutzer auswählt. Scheitert der Import dort an Speicher oder Zeit, einen nativen Import in Rust erwägen, vor dem serverseitigen Import unter „Später“.</li>
+<li><input disabled="" type="checkbox"> <strong>R11 – Stores:</strong> Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Vor dem ersten Hochladen die App-Kennung <code>de.contentrepetition.core</code> bestätigen, danach ist sie unveränderlich. Links aus Mails öffnen heute die Website; mit der Signatur öffnen sie die App (App Links). Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.</li>
 </ul>
 <p>Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.</p>
 <h3 id="todo--laufender-ki-hillclimb" class="core-heading-3" tabindex="-1">Laufender KI-Hillclimb <a class="docs-anchor" href="#todo--laufender-ki-hillclimb" aria-label="Link zu Laufender KI-Hillclimb">#</a></h3>

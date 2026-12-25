@@ -28,6 +28,8 @@ export function useStudySession({ workspace, repository, now }: StudySessionCont
   const cursorRef = React.useRef<Record<string, StudyWindowCursor>>({});
   /** Key of the session whose window is loaded, so a re-render does not prepare it again. */
   const preparedKeyRef = React.useRef("");
+  /** The open session shows its end instead of a card. */
+  const finishedRef = React.useRef(false);
 
   const adopt = React.useCallback((prepared: StudyPreparation, preparedKey: string | null) => {
     if (preparedKey !== null) preparedKeyRef.current = preparedKey;
@@ -124,5 +126,5 @@ export function useStudySession({ workspace, repository, now }: StudySessionCont
     return updated;
   });
 
-  return { decks, setDecks, notes, answeredToday, hasMoreCards, bufferSize, dueForecast, preparedKeyRef, adopt, reset, loadMore, recordReview, undoReview, setCardStudyState, setDeckReviewOrder };
+  return { decks, setDecks, notes, answeredToday, hasMoreCards, bufferSize, dueForecast, preparedKeyRef, finishedRef, adopt, reset, loadMore, recordReview, undoReview, setCardStudyState, setDeckReviewOrder };
 }

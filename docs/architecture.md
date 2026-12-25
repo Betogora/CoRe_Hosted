@@ -46,6 +46,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 | Ordner | Inhalt | Importpfad |
 | --- | --- | --- |
 | `apps/web/` | Web-App: Bildschirme, Browserdienste, SQLite-Worker, Vite-Konfiguration | `#web/…`, nur in Tests und Skripten |
+| `apps/mobile/` | Android-Projekt der App; `npm run app:sync` legt den Web-Build hinein | – |
 | `packages/core/` | Lernregeln, Kartenmodell, Renderer, Importformate, KI-Verträge | `#core/…` |
 | `packages/data/` | Kontodaten: Store, Befehle, Sync, Cloud; Vertrag der lokalen Ablage | `#data/…` |
 | `api/`, `server/` | Vercel Functions und ihre gemeinsame Hülle | relativ |
@@ -60,6 +61,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 - `screens/` und `ui/` laden Persistenz-, Sync- und Cloud-Module höchstens als Typ.
 - APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über `apkgImport.ts`; `coreModel/` nur über `coreModel.ts`.
+- Capacitor kennt nur `nativeApp.ts`.
 - `ui/` importiert nichts aus `screens/`.
 - `erratum/` (Feedback) nur über `appFeatureLoading.tsx`; im Startpaket allein `erratumShortcut.ts`, Köpfe über `ui/feedbackEntry.ts`. Kerntypen, Repository, Sync und Replica kennen es nicht.
 - `.ts`-Module direkt unter `apps/web/src/` außer `use*.ts` und `appScreenProps.ts` sowie alle Pakete kennen weder React noch `screens/` oder `ui/`.
@@ -131,6 +133,9 @@ Supabase | Postgres mit RLS und RPCs, Storage
 | `core.accountState.v2`, `core.syncDevice.v2` | `accountStorage` | Accountzustand und Gerät; darin `core.fieldTimings.v1` |
 | `core.pomodoroTimer.v1`, `core.dashboard.*` | Accountnamespace | Fokustimer, Widgetlayout und eigene To-dos |
 | `core.theme.v1` | Browser | Theme-Präferenz |
+| `core.learnReminder.v1` | App | Uhrzeit der Lernerinnerung; fehlt, wenn sie aus ist |
+| `core.liveLearning.v1`, `core.appIconCount.v1` | App | `off`, wenn laufendes Lernen oder die Zahl am App-Symbol aus ist |
+| `core-learn-status` | App, `SharedPreferences` | Tagesziel für das Widget bis zum Ende des Lerntags; leer ohne Konto |
 | `core.replica.account` | Browser | Konto, dessen Datenbank der nächste Start vorab öffnet |
 | `core.manualDraft.v1.<userId>` | `sessionStorage` | manueller Entwurf ohne Bilder |
 
@@ -153,6 +158,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - Hydrierung lädt begrenzte Karten- und Lernfenster samt Inhalten (`hydrate_account_cards`). Ein Kartenkörper ist aktuell, wenn Körper-, Lernstands- und Abhängigkeitsrevision zum Katalog passen.
 - Die Kartenverwaltung lädt einen Inhalt immer mit allen Geschwistern; offline geht das nur bei vollständigem Katalog.
 - Offline-Downloads pinnen Karten, Inhalte, Varianten und hashgeprüfte Medien. Die Quota-Bereinigung entfernt ab 80 % bis 70 % nur ungepinnte, bestätigte Kartenkörper und Medien nach letzter Nutzung, nie Medien mit ausstehendem Upload, und läuft nie parallel.
+- `supplyDevice` füllt nur die App voraus und endet bei 70 % des Speichers, damit es der Bereinigung nicht entgegenarbeitet.
 
 ### Cloud-Schnittstellen
 
@@ -212,7 +218,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 ## API-Vertrag
 
 - `POST /api/ai/card-variant`, `/card-help`, `/summary` und `/source-cards` sind die einzigen CoRe-Serverendpunkte. Sie teilen `server/aiRoute.ts`, der Browser ruft sie über `aiRouteRequest.ts`; `npm run dev` stellt sie per Vite-Middleware bereit.
-- Jede Route verlangt Same Origin, einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit `no-store`, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.
+- Jede Route verlangt Same Origin oder die Herkunft der Android-App (`https://localhost`), einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit `no-store`, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.
 - Nach der Prüfung der Eingabe belegt die Route einen Platz im [Kontingent](specs/ki.md#kontingent-und-tarif) des Kontos und meldet danach, ob ein Ergebnis entstand (`server/aiQuota.ts`). Ohne freien Platz antwortet sie mit 403, ohne den Anbieter zu fragen (`quota_exhausted`, `not_in_plan`); ist das Kontingent nicht prüfbar, mit 503. Die Anfragen eines Quiz oder Quellenauftrags tragen dieselbe `job.id`.
 - Eingaben, Grenzen, Fristen und Antwortprüfung stehen in den `ai*Contract.ts`.
 - Modell: `OPENROUTER_MODEL` (`server/aiRoute.ts`), für Varianten je Kartenart `CARD_VARIANT_MODELS`; Reasoning je Route; ZDR, `data_collection: "deny"`; ohne Katalog und Fallback (ADR-011).
@@ -223,7 +229,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 ### Ablauf
 
 - Der Worker liest die Datei mit `readAnkiPackage` (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.
-- Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.
+- Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien gebündelt und zeigt den Fortschritt. Der ZIP-Leser liest blockweise voraus: Einzelne kleine Zugriffe kosten auf Android je rund 40 ms.
 - Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. `interruptedImport` (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
 
 ### Reimport

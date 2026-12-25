@@ -277,7 +277,8 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
   const previewVisible = Boolean(preview) && (uiStatus === "preview" || uiStatus === "committing");
 
   React.useEffect(() => {
-    if (!activeProgressPhase || prefersReducedMotion) return undefined;
+    // Only reading has no measure of its own.
+    if (activeProgressPhase !== "analyzing" || prefersReducedMotion) return undefined;
     const interval = window.setInterval(() => {
       setPhaseProgress((current) => {
         if (!current || current.phase !== activeProgressPhase || current.percent >= 95) return current;

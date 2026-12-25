@@ -108,20 +108,24 @@ test("[Vertrag: Feedback] Menü, offener Dialog und Lernmodus melden, ohne Ansic
   await expect(feedback).toBeHidden();
 });
 
-test("[Vertrag: Feedback] Lernmodus und Dialoge öffnen es im Kopf; Zurück schließt nur den Modus und fragt bei einem Entwurf", async ({ page }) => {
+test("[Vertrag: Feedback] Lernmodus öffnet es auf dem Telefon in den Lerneinstellungen, Dialoge im Kopf; Zurück schließt nur den Modus und fragt bei einem Entwurf", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const feedback = page.getByRole("dialog", { name: "Feedback", exact: true });
   const discard = feedback.getByRole("alert");
   await startDeckFromCards(page, DECK_IDS.childA);
   const url = page.url();
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  const openInSession = async () => {
+    await page.getByRole("button", { name: "Lerneinstellungen", exact: true }).click();
+    await page.getByRole("dialog", { name: "Lerneinstellungen" }).getByRole("button", { name: "Feedback", exact: true }).click();
+  };
+  await openInSession();
   await expect(feedback).toBeVisible();
   await page.goBack();
   await expect(feedback).toBeHidden();
   await expect(page).toHaveURL(url);
   await expect(page.getByRole("button", { name: "Antwort anzeigen" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await openInSession();
   await feedback.getByLabel("Kommentar").fill("Die Karte springt beim Aufdecken.");
   await page.goBack();
   await expect(discard).toHaveText("Feedback verwerfen?");

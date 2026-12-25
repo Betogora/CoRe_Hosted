@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import type { Database } from "#data/database.types.ts";
+import { platform } from "./platform.ts";
 import { getSupabaseBrowserConfig } from "./supabaseConfig.ts";
 
 let browserClient: SupabaseClient<Database> | undefined;
@@ -14,6 +15,8 @@ export function getSupabaseBrowserClient(): SupabaseClient<Database> {
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,
+        // On the website supabase-js picks localStorage itself and falls back to memory where it is blocked or full.
+        storage: import.meta.env.MODE === "app" ? platform.sessionStore() : undefined,
       },
       global: { headers: CORE_API_HEADERS },
     });

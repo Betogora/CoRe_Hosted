@@ -78,7 +78,7 @@ export interface ImportGraph {
    * Hands out the content over the port as its reader asks for it and saves the media. Rejects only when the reader can
    * no longer hear of a failure, such as after a cancelled import.
    */
-  serve(port: ImportGraphPort, saveMedia: (file: ImportMediaFile) => Promise<void>): Promise<void>;
+  serve(port: ImportGraphPort, saveMedia: (files: ImportMediaFile[]) => Promise<void>): Promise<void>;
   dispose(): void;
 }
 
@@ -101,7 +101,7 @@ export interface ImportCoreMode {
 export interface ImportCommitOptions {
   deckSettings: Partial<DeckSettings>;
   reimportTargets?: ReimportTargets;
-  onMedia?: (file: ImportMediaFile) => Promise<void>;
+  onMedia?: (files: ImportMediaFile[]) => Promise<void>;
   onCommittedCards?: (count: number) => void;
   source?: ImportSource;
   resume?: boolean;
@@ -261,6 +261,10 @@ export interface WorkspaceRepository {
   writeSyncMetadata: (key: string, value: unknown) => Promise<void>;
 
   missingCardBodyIds: (cardIds: string[]) => Promise<string[]>;
+  /** Every card this device cannot show without the cloud, the next due ones first. */
+  listCardIdsWithoutBody: () => Promise<string[]>;
+  /** Cards that may come up by then: all in learning or review, and of the new ones the given number per deck. */
+  listUpcomingCardIds: (newCards: Array<[deckId: string, count: number]>, until: string) => Promise<string[]>;
   markCardBodiesResident: (cardIds: string[], state: ResidentState) => Promise<void>;
   touchCardBodies: (cardIds: string[], protectedUntil?: string | null) => Promise<void>;
   evictCachedCardBodies: (bytesToFree: number, protectedCardIds?: string[]) => Promise<{ freedBytes: number; evictedCount: number }>;
