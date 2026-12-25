@@ -12,6 +12,7 @@ type TestCategory = (typeof CATEGORIES)[number];
 const CONTRACT_TESTS = new Set([
   "server/aiCardVariantRoute.test.ts",
   "server/aiRoute.test.ts",
+  "apps/web/src/apkgFidelity.test.ts",
   "apps/web/src/apkgFormatMatrix.test.ts",
   "apps/web/src/apkgImport.test.ts",
   "packages/core/src/apkgNoteTranslation.test.ts",
