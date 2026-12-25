@@ -160,6 +160,20 @@ test("Kartenbausteine: Audio und MP4 spielen im scriptfreien Frame, Vorlesen ble
   expect(failures).toEqual([]);
 });
 
+test("Kartenbausteine: Eine spät geladene Kartenschrift lädt den Rahmen nicht neu", async ({ page }) => {
+  let releaseFont = () => {};
+  const released = new Promise<void>((resolve) => { releaseFont = resolve; });
+  await page.route("**/fonts/manrope/manrope-variable.woff2", async (route) => { await released; await route.continue(); });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByLabel("Katalog durchsuchen", { exact: true }).fill("Kartenbausteine");
+  const root = page.locator('[data-note-demo="math"]').frameLocator('iframe[title="Frage"]').locator("html");
+  await expect(root.locator(".katex")).toHaveCount(4);
+  await root.evaluate((element) => { element.dataset.firstDocument = "true"; });
+  releaseFont();
+  await expect(root.locator("style")).toContainText('@font-face{font-family:"Manrope Variable"');
+  await expect(root).toHaveAttribute("data-first-document", "true");
+});
+
 test("Bisheriger Kartenrahmen: Review, Inhaltsansicht und Vorschau bleiben bedienbar", async ({ page }) => {
   test.setTimeout(180_000);
   const output = path.resolve("test-results/note-presentation/existing-frames");
