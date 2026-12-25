@@ -15,9 +15,9 @@ export type TranslationThreadResponse = { id: number; part: EncodedTranslationPa
 /** Each thread adds about 110 MB to the peak of a large import; a third and fourth hardly shorten it. */
 const THREADS = 2;
 
-export function createRowTranslator(head: AnkiPackageHead, { seed, importedAt }: TranslationSettings): RowTranslator {
+export function createRowTranslator(head: AnkiPackageHead, { seed, importedAt }: TranslationSettings, deflated: boolean): RowTranslator {
   const translate = createPackageTranslator(head, { importedAt, idOf: importIds(seed) });
-  return async (batch) => encodeTranslationPart(await translate(decodeAnkiPackageRows(batch, head)), noteText);
+  return async (batch) => encodeTranslationPart(await translate(decodeAnkiPackageRows(batch, head)), noteText, deflated);
 }
 
 function openThread(message: TranslationThreadRequest) {
@@ -47,7 +47,7 @@ export function translateFile(file: Blob & { name: string }, onStep: (step: stri
   const settings = { seed: makeId(), importedAt: new Date().toISOString() };
   return translatePackageFile(file, {
     onStep,
-    translatorFor: (head) => createRowTranslator(head, settings),
+    translatorFor: (head, large) => createRowTranslator(head, settings, large),
     openThreads(head): TranslationThreads | null {
       // One core stays with this thread, which reads the collection, and one with the app.
       if (typeof Worker !== "function" || navigator.hardwareConcurrency < THREADS + 2) return null;

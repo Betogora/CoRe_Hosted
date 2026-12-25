@@ -10,7 +10,7 @@ let translate: RowTranslator;
 
 scope.onmessage = async ({ data }) => {
   if (data.kind === "open") {
-    translate = createRowTranslator(attachPackageHead(data.head, data.file), data.settings);
+    translate = createRowTranslator(attachPackageHead(data.head, data.file), data.settings, true);
     return;
   }
   try {

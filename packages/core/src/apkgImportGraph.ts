@@ -14,16 +14,15 @@ export interface ImportSample { note: Note; card: Card; noteTypeSource: NoteType
 interface NoteEntry { note: Note; source: NoteSource; cards: Card[]; text: NoteTextIndex }
 
 /**
- * A translated part whose notes are deflated JSON: repeated tag paths and empty fields make it about a tenth of its
- * text. It moves between threads without a copy and is parsed again chunk by chunk while it is stored.
+ * A translated part. In a large package its notes are deflated JSON: repeated tag paths and empty fields make it about a
+ * tenth of its text, which moves between threads without a copy and is parsed again chunk by chunk while it is stored.
  */
 export interface EncodedTranslationPart extends Omit<ApkgTranslationPart, "notes" | "cards" | "noteSources" | "reviewEvents"> {
   noteCount: number;
   cardCount: number;
   reviewEventCount: number;
   ankiGuids: string[];
-  /** Each one a deflated list of `NoteEntry`. */
-  noteChunks: Uint8Array<ArrayBuffer>[];
+  noteChunks: Array<NoteEntry[] | Uint8Array<ArrayBuffer>>;
   /** Events one after the other, with the time of each answer and the end of its bytes. */
   reviews: { bytes: Uint8Array<ArrayBuffer>; ends: Uint32Array<ArrayBuffer>; answeredAt: Float64Array<ArrayBuffer> };
 }
@@ -31,30 +30,37 @@ export interface EncodedTranslationPart extends Omit<ApkgTranslationPart, "notes
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-/** One entry after the other, as the text of a whole chunk would take several times its memory. */
+const PIECE_LENGTH = 64 * 1024;
+
+/** In pieces: the text of a whole chunk would take several times its memory, and a write per entry several times its time. */
 async function deflateEntries(entries: Iterable<NoteEntry>) {
   const { readable, writable } = new CompressionStream("deflate-raw");
   const deflated = new Response(readable).arrayBuffer();
   const writer = writable.getWriter();
+  let piece = "";
   let separator = "[";
   for (const entry of entries) {
-    await writer.write(encoder.encode(separator + JSON.stringify(entry)));
+    piece += separator + JSON.stringify(entry);
     separator = ",";
+    if (piece.length < PIECE_LENGTH) continue;
+    await writer.write(encoder.encode(piece));
+    piece = "";
   }
-  await writer.write(encoder.encode("]"));
+  await writer.write(encoder.encode(`${piece}]`));
   await writer.close();
   return new Uint8Array(await deflated);
 }
 
-function inflateEntries(bytes: Uint8Array<ArrayBuffer>): Promise<NoteEntry[]> {
+async function readEntries(chunk: EncodedTranslationPart["noteChunks"][number]): Promise<NoteEntry[]> {
+  if (Array.isArray(chunk)) return chunk;
   const { readable, writable } = new DecompressionStream("deflate-raw");
   const writer = writable.getWriter();
-  void writer.write(bytes);
+  void writer.write(chunk);
   void writer.close();
   return new Response(readable).json() as Promise<NoteEntry[]>;
 }
 
-export async function encodeTranslationPart({ notes, cards, noteSources, reviewEvents, ...part }: ApkgTranslationPart, textOf: (note: Note) => NoteTextIndex): Promise<EncodedTranslationPart> {
+export async function encodeTranslationPart({ notes, cards, noteSources, reviewEvents, ...part }: ApkgTranslationPart, textOf: (note: Note) => NoteTextIndex, deflated: boolean): Promise<EncodedTranslationPart> {
   // Cards follow the order of their notes, and every note has its source at the same place.
   let nextCard = 0;
   function* entries(start: number, end: number): Generator<NoteEntry> {
@@ -65,9 +71,10 @@ export async function encodeTranslationPart({ notes, cards, noteSources, reviewE
       yield { note, source: noteSources[index], cards: cards.slice(firstCard, nextCard), text: textOf(note) };
     }
   }
-  const noteChunks: Uint8Array<ArrayBuffer>[] = [];
+  const noteChunks: EncodedTranslationPart["noteChunks"] = [];
   for (let offset = 0; offset < notes.length; offset += NOTE_CHUNK_SIZE) {
-    noteChunks.push(await deflateEntries(entries(offset, Math.min(offset + NOTE_CHUNK_SIZE, notes.length))));
+    const chunk = entries(offset, Math.min(offset + NOTE_CHUNK_SIZE, notes.length));
+    noteChunks.push(deflated ? await deflateEntries(chunk) : [...chunk]);
   }
   const events = reviewEvents.map((event) => encoder.encode(JSON.stringify(event)));
   const ends = new Uint32Array(events.length);
@@ -86,7 +93,7 @@ export async function encodeTranslationPart({ notes, cards, noteSources, reviewE
   };
 }
 
-export const encodedPartBuffers = ({ noteChunks, reviews }: EncodedTranslationPart) => [...noteChunks, ...Object.values(reviews)].map(({ buffer }) => buffer);
+export const encodedPartBuffers = ({ noteChunks, reviews }: EncodedTranslationPart) => [...noteChunks.flatMap((chunk) => Array.isArray(chunk) ? [] : [chunk]), ...Object.values(reviews)].map(({ buffer }) => buffer);
 
 /** Translates one encoded batch of rows; threads that work on the same package share its import seed. */
 export type RowTranslator = (batch: Uint8Array<ArrayBuffer>) => Promise<EncodedTranslationPart>;
@@ -119,7 +126,7 @@ export async function translatePackageFile(
   file: Blob & { name: string },
   { onStep, translatorFor, openThreads }: {
     onStep(step: string): void;
-    translatorFor(head: AnkiPackageHead): RowTranslator;
+    translatorFor(head: AnkiPackageHead, large: boolean): RowTranslator;
     openThreads(head: AnkiPackageHead): TranslationThreads | null;
   },
 ): Promise<TranslatedPackage> {
@@ -129,7 +136,7 @@ export async function translatePackageFile(
   const first = [...take(batches, 3)];
   const threads = first.length > 2 ? openThreads(head) : null;
   try {
-    const parts = await translateBatches(first, batches, threads?.translators ?? [translatorFor(head)]);
+    const parts = await translateBatches(first, batches, threads?.translators ?? [translatorFor(head, first.length > 2)]);
     return { ...mergeTranslations(head, detected(), parts), parts };
   } finally {
     threads?.close();
@@ -151,9 +158,9 @@ export interface TranslatedPackage extends Pick<ApkgImportGraph, "decks" | "medi
 export async function describeTranslatedPackage({ decks, mediaFiles, noteTypeSources, report, parts }: TranslatedPackage) {
   const sourcesById = new Map(noteTypeSources.map((source) => [source.id, source]));
   const samples: ImportSample[] = [];
-  for (const bytes of parts.flatMap((part) => part.noteChunks)) {
+  for (const chunk of parts.flatMap((part) => part.noteChunks)) {
     if (samples.length >= SAMPLE_COUNT) break;
-    for (const { note, cards } of (await inflateEntries(bytes)).slice(0, SAMPLE_COUNT - samples.length)) {
+    for (const { note, cards } of (await readEntries(chunk)).slice(0, SAMPLE_COUNT - samples.length)) {
       samples.push({ note, card: cards[0], noteTypeSource: sourcesById.get(note.noteTypeSourceId ?? "") ?? null });
     }
   }
@@ -209,8 +216,8 @@ export async function* createImportGraphChunks({ decks, noteTypeSources, parts }
   yield { kind: "decks" as const, decks };
   yield { kind: "note-type-sources" as const, values: noteTypeSources };
   for (const { noteChunks } of parts) {
-    for (let bytes = noteChunks.shift(); bytes; bytes = noteChunks.shift()) {
-      const entries = await inflateEntries(bytes);
+    for (let chunk = noteChunks.shift(); chunk; chunk = noteChunks.shift()) {
+      const entries = await readEntries(chunk);
       yield {
         kind: "notes" as const,
         notes: entries.map(({ note }) => note),
