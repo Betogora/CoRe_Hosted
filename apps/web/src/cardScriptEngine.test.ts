@@ -49,6 +49,14 @@ test("engine: a script changes its page and leaves nothing that reaches outside"
   assert.equal(shown(`p.textContent = ["process", "Deno", "Bun", "importScripts", "std", "os", "bjson", "scriptArgs", "gc", "postMessageToHost"].filter((name) => new Function("return typeof " + name + " !== 'undefined'")()).join()`), "");
 });
 
+test("engine: a running clock is left out, a number that has come to rest stays", () => {
+  const seconds = "const end = Date.now() + 15000; const tick = () => { const left = end - Date.now(); p.textContent = '0:' + Math.floor(left / 1000); setTimeout(tick, left % 1000 + 500); }; tick()";
+  assert.equal(shown(seconds), "");
+  assert.equal(shown("p.innerHTML = '<b id=m>00</b>:<b id=s>00</b>'; let n = 0; setInterval(() => { s.innerHTML = String(++n).padStart(2, '0'); m.innerHTML = '00'; }, 1000)"), '<b id="m"></b>:<b id="s"></b>');
+  assert.equal(shown("let n = 3; p.textContent = n; const id = setInterval(() => { p.textContent = ++n; if (n === 7) clearInterval(id); }, 50)"), "7");
+  assert.equal(shown("p.textContent = 'Vitamin B12'; setInterval(() => { p.textContent = 'Vitamin B12'; }, 100)"), "Vitamin B12");
+});
+
 test("engine: ways out over constructors end in the same page", () => {
   for (const code of [
     "p.textContent = [].constructor.constructor('return typeof process')()",

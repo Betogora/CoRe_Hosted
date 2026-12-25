@@ -87,8 +87,13 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     disconnect() { observations = observations.filter((item) => item.observer !== this); this.records = []; }
     takeRecords() { const records = this.records; this.records = []; return records; }
   }
+  /** While a timer runs: the elements whose text it changes, with the text before. */
+  let rewritten: Map<Node, string> | null = null;
   const changed = (target: Node, type: "childList" | "attributes" | "characterData", detail: any = {}) => {
     version += 1;
+    const holder = target.nodeType === 1 ? target : target.up;
+    const before = detail.oldValue ?? (detail.removedNodes && Array.from(detail.removedNodes, (node: any) => node.textContent).join(""));
+    if (rewritten && type !== "attributes" && holder && before !== undefined && !rewritten.has(holder)) rewritten.set(holder, before);
     if (!observations.length) return;
     const told = new Set<MutationObserver>();
     for (const { observer, target: root, options } of observations) {
@@ -1215,12 +1220,17 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const document = new Document();
 
   // ---- Time ------------------------------------------------------------------------------------------------------
-  interface Timer { id: number; at: number; every: number | null; run: () => void }
+  /** `counts` holds the numbers that a timer and those that led to it wrote: true where one moved. */
+  interface Timer { id: number; at: number; every: number | null; run: () => void; counts: Map<Node, boolean> }
   let timers: Timer[] = [];
   let lastTimer = 0;
+  let running: Timer | null = null;
+  /** Elements in which a clock still runs. The page that leaves here stands still, so it shows none. */
+  const clocks = new Set<Node>();
+  const digits = (text: string) => text.replace(/\d+/g, "0");
   const later = (run: () => void, delay: unknown, every = false) => {
     const wait = Math.max(0, Math.trunc(Number(delay)) || 0);
-    timers.push({ id: ++lastTimer, at: now + wait, every: every ? Math.max(1, wait) : null, run });
+    timers.push({ id: ++lastTimer, at: now + wait, every: every ? Math.max(1, wait) : null, run, counts: running?.counts ?? new Map() });
     return lastTimer;
   };
   const scheduled = (every: boolean) => (callback: any, delay?: number, ...values: unknown[]) => later(typeof callback === "function" ? () => callback.apply(window, values) : () => evaluate(String(callback)), delay, every);
@@ -1234,8 +1244,18 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       if (!next) break;
       now = Math.max(now, next.at);
       if (next.every === null) cancel(next.id); else next.at = now + next.every;
+      running = next;
+      rewritten = new Map();
       try { next.run(); } catch (error) { failed(error); }
       microtasks();
+      for (const [element, before] of rewritten) {
+        const after = element.textContent ?? "";
+        if (after.length <= 40 && /\d/.test(after) && digits(before) === digits(after)) next.counts.set(element, next.counts.get(element) || before !== after);
+      }
+      running = rewritten = null;
+    }
+    for (const { counts } of timers) if ([...counts.values()].includes(true)) {
+      for (const [element, moved] of counts) if (moved || /^[\d\s:.]+$/.test(element.textContent ?? "")) clocks.add(element);
     }
     now = until;
   };
@@ -1605,7 +1625,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       if (element instanceof HTMLInputElement) { twin.toggleAttribute("checked", element.checked); if (element.value !== element.defaultValue && !/^(?:checkbox|radio)$/.test(element.type)) twin.held.set("value", element.value); }
       if (element instanceof HTMLTextAreaElement) twin.textContent = element.value;
       if (element instanceof HTMLOptionElement) twin.toggleAttribute("selected", element.selected);
-      if (element instanceof HTMLScriptElement) twin.replaceKids([]);
+      if (element instanceof HTMLScriptElement || clocks.has(element)) twin.replaceKids([]);
       // Neither shows what it holds, and the text of both may look like markup.
       if (/^(?:style|template|noscript)$/.test(element.localName) || element.hasAttribute(TYPE_IN_ATTRIBUTE)) twin.remove();
       for (const name of [...twin.held.keys()]) if (/[<>"'=]/.test(name)) twin.held.delete(name);
