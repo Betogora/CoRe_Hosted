@@ -56,6 +56,7 @@ test("Wörter aus ::before und ::after gehören zur Vorlage, Zierzeichen und Ver
   assert.equal(shown(`<p class="note leer">x</p><i id="von"></i>`), "<p>x</p><i> von A </i>");
   assert.equal(shown(`<i class="loes"></i>`), "<i> Lösung </i>");
   assert.equal(shown(`<i class="pfeil"></i><i class="punkt">x</i><i class="zu"></i><i class="frage"></i>`), "<i></i><i>x</i><i></i><i></i>");
+  assert.equal(shown(`<label>{{Extra}}<input type="checkbox"><i class="loes"></i></label>`), `<label>{{Extra}}<input type="checkbox"><i></i></label>`, "beschriftet nur den Schalter");
 });
 
 test("Ein Knopf mit Feld als Beschriftung gehört zur Karte, außer das CSS versteckt ihn; andere Knöpfe fehlen", () => {

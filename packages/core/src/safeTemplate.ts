@@ -214,7 +214,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
       button = { end: cursor + label.length, labelled: Boolean(closed) && /\{\{\s*(?![#^/]|hint:)/.test(label.replace(/<[^>]*>/g, "")) };
     }
     const control = tag === "button" && !button.labelled;
-    const shows = !field && !DRAWING.test(tag);
+    const shows = !field && !DRAWING.test(tag) && !path.some((above) => above.tag === "label");
     const href = attribute("href").trim();
     const hides = field !== "back" && (control || UNSHOWN_ELEMENT.test(tag) || (tag === "dialog" && !element.attributes.has("open")) || element.attributes.has("hidden") || styles.display?.active || styles.visibility?.active || (styles.opacity?.active && !styles.animation?.active)
       || (!field && tag === "a" && (href ? /^(?:#|javascript:)/i.test(href) : element.attributes.has("onclick"))));
