@@ -23,14 +23,18 @@ const startEngine = () => new Promise<Worker>((resolve, reject) => {
   worker.onerror = fail;
 });
 
+// Without a connection the next card tries again.
+const openEngine = () => engine ??= startEngine().catch((error) => {
+  engine = null;
+  throw error;
+});
+
+/** Has the service worker keep the engine for decks that are studied offline. */
+export const prepareCardScripts = () => { openEngine().catch(() => undefined); };
+
 /** Null for a card that the engine refuses; throws where the engine itself is missing or fails. */
 async function runCard(input: CardScriptInput): Promise<CardScriptResult | null> {
-  const starting = engine ??= startEngine();
-  const worker = await starting.catch((error) => {
-    // Without a connection the next card tries again.
-    engine = null;
-    throw error;
-  });
+  const worker = await openEngine();
   return new Promise((resolve, reject) => {
     const stop = () => {
       clearTimeout(timer);

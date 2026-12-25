@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createBasicNote } from "#core/coreModel.ts";
-import { createCardScripts } from "./cardScripts.ts";
+import { createCardScripts, prepareCardScripts } from "./cardScripts.ts";
 
 const page = { html: "fertig", styles: [], body: {}, root: {} };
 
 test("Karten-Scripts: ohne eine Datei der Karte läuft nichts, und der Fehlschlag wird nicht gemerkt", async (context) => {
   const previous = globalThis.Worker;
   context.after(() => { globalThis.Worker = previous; });
+  let started = 0;
   const inputs: Array<{ files: Record<string, string> }> = [];
   globalThis.Worker = class {
     onmessage: ((event: { data: unknown }) => void) | null = null;
-    constructor() { queueMicrotask(() => this.onmessage?.({ data: true })); }
+    constructor() { started += 1; queueMicrotask(() => this.onmessage?.({ data: true })); }
     postMessage(input: { files: Record<string, string> }) { inputs.push(input); queueMicrotask(() => this.onmessage?.({ data: { question: page, answer: page, errors: [] } })); }
     terminate() { /* Nothing runs. */ }
   } as unknown as typeof Worker;
@@ -23,6 +24,9 @@ test("Karten-Scripts: ohne eine Datei der Karte läuft nichts, und der Fehlschla
   assert.equal(scripts.unavailable(), true);
   assert.equal(inputs.length, 0);
   online = true;
+  prepareCardScripts();
+  assert.equal(started, 1, "Ein Offline-Download lädt den Interpreter, bevor eine Karte ihn braucht.");
   assert.equal((await scripts.after([]).run(sides))?.question.html, "fertig");
   assert.deepEqual(inputs[0].files, { "_lib.js": "start()" });
+  assert.equal(started, 1);
 });

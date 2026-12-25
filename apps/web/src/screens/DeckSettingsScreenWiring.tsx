@@ -3,6 +3,7 @@ import { createViewRoute } from "../appNavigation.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import type { DeckLearningSettingsDraft } from "#core/settingsDraft.ts";
 import { SettingsSaveBar } from "../ui/SettingsSaveBar.tsx";
+import { prepareCardScripts } from "../cardScripts.ts";
 import { useAppServices } from "../useAppServices.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
 import type { VariantSupply } from "#data/variantSupply.ts";
@@ -73,7 +74,10 @@ export function DeckSettingsScreenWiring() {
       variantGeneration={workspaceHydrationService ? { start: variantBatch.start, running: variantBatch.running, cardsWithoutVariant, dueSupply, countOlder } : undefined}
       offlineDeck={offlineDeck}
       bodyCache={focusedDeckBodyCache}
-      onDownloadDeck={workspaceHydrationService ? deckCommands.downloadDeck : undefined}
+      onDownloadDeck={workspaceHydrationService ? (id) => {
+        prepareCardScripts();
+        return deckCommands.downloadDeck(id);
+      } : undefined}
       onRemoveDeckDownload={workspaceHydrationService ? deckCommands.removeDeckDownload : undefined}
       onClose={settings.closeSettings}
       footer={settings.settingsDraftOpen ? (
