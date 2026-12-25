@@ -772,3 +772,12 @@ test("Ein Lückenhinweis behält Formatierung und Bild; eine Lücke darin gehör
   assert.equal((await render(value, "question", "cloze:3")).accessibleText, "Natrium und Salz[…] fest");
   assert.equal((await render(value, "answer", "cloze:2")).accessibleText, "Natrium und Salzweiß fest");
 });
+
+test("Ein nur vorgeladenes Bild bleibt vorn weg, wenn die Vorlage dort auf die Rückseite verweist", async () => {
+  const source = layoutSource(["Bild"], "<p>Bitte umdrehen.</p><div hidden>{{Bild}}</div><script>load()</script>", "<canvas></canvas>{{Bild}}<script>draw()</script>", { css: PLAIN_CSS });
+  const options = { interaction: asks(["f0"], []) };
+  assert.equal(bodyOf(await renderLayout(source, ['<img src="beschriftet.png">'], "question", options)).includes("beschriftet.png"), false);
+  assert.match(bodyOf(await renderLayout(source, ['<img src="beschriftet.png">'], "answer", options)), /beschriftet\.png/);
+  const addressed = layoutSource(["Bild"], '<div id="b" hidden>{{Bild}}</div><script>b.hidden=false</script>', "{{Bild}}", { css: PLAIN_CSS });
+  assert.match(bodyOf(await renderLayout(addressed, ['<img src="beschriftet.png">'], "question", options)), /beschriftet\.png/);
+});

@@ -423,6 +423,8 @@ interface CoreTemplate {
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
   inTags: string[];
   inScripts: string[];
+  /** Front fields in `<div hidden>`, which has no name for a script to show it: a picture there loads for the back and may hold its solution. */
+  preloaded: string[];
   /** A field as the CSS shows it on a side. */
   field: Record<"question" | "answer", ReturnType<typeof visibleField>>;
 }
@@ -464,6 +466,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
       })),
       concealed,
       inScripts: invisible(scriptFieldUses(`${template.front}${template.back}`).join("")),
+      preloaded: fieldIds(templateNodes(source, [...markupFront.matchAll(/<(\w+) hidden>\s*(\{\{[^{}]*\}\})\s*<\/\1>/gi)].map((match) => match[2]).join(""))),
       inTags: invisible(markupFront + markupBack).filter((id) => !concealed.front.includes(id) && !concealed.back.includes(id)),
       field: { question: visibleField(template.front, source.css, template.ordinal, "front"), answer: visibleField(template.back, source.css, template.ordinal, "back") },
     };
@@ -666,11 +669,12 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const prompt = interaction.kind === "reveal" && interaction.prompts.find((item) => item.key === card.promptKey);
   const asking = cloze ? context.deletion ? [] : note.content.fields.filter((field) => field.role === "prompt" && hasCloze(field.html, context.ordinal))
     : !prompt ? note.content.fields.filter((field) => field.role === "prompt") : prompt.questionFieldIds.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role === "prompt" || field.role === "answer");
-  const filled = asking.filter((field) => field.html.trim());
+  const preloaded = asking.some((field) => prepared.preloaded.includes(field.id) && !notePlainText(field.html));
+  const filled = preloaded ? [] : asking.filter((field) => field.html.trim());
   const scripted = cloze ? !context.deletion : !context.shown.size || (filled.length > 0 && !filled.some((field) => context.shown.has(field.id)));
   const asked = scripted ? filled : [];
   if (scripted && (asked.length || !occlusion)) {
-    if (!asked.length) return null;
+    if (!asked.length && !(preloaded && notePlainText(question))) return null;
     const folded = question.search(/<details\b|$/);
     question = question.slice(0, folded) + asked.map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("") + question.slice(folded);
     for (const field of asked) { context.shown.add(field.id); context.uses.add(field.id); }
