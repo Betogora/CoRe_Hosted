@@ -1,6 +1,7 @@
 import React from "react";
 import { createViewRoute, type AppRoute } from "./appNavigation.ts";
 import type { CardDraftGuard } from "./appScreenProps.ts";
+import { useStableCallback } from "./ui/useStableCallback.ts";
 import { useAppNavigation } from "./useAppNavigation.ts";
 
 /** An unsaved draft of a view; `save` lets leaving keep it, without it leaving discards it. */
@@ -23,6 +24,8 @@ interface NavigationGuardOptions extends Omit<Parameters<typeof useAppNavigation
 
 export function useNavigationGuard({ settingsBlocksNavigation, ...options }: NavigationGuardOptions) {
   const draftGuards = React.useRef<Partial<Record<GuardedView, DraftGuard>>>({});
+  /** The study screen asks about its summary draft itself. */
+  const leaveStudyRef = React.useRef<((leave: () => void) => void) | null>(null);
   const [pendingNavigation, setPendingNavigation] = React.useState<PendingNavigation | null>(null);
   const [savingPendingNavigation, setSavingPendingNavigation] = React.useState(false);
 
@@ -50,14 +53,22 @@ export function useNavigationGuard({ settingsBlocksNavigation, ...options }: Nav
   });
   const { activeView, navigateToView: navigateToViewNow } = navigation;
 
-  const navigateToView = React.useCallback((...args: Parameters<typeof navigateToViewNow>) => {
+  const settingsBlock = useStableCallback(settingsBlocksNavigation);
+  /** Leaves what is open, after the question about its unsaved draft if there is one. */
+  const leaveDraft = React.useCallback((leave: () => void) => {
+    if (settingsBlock(createViewRoute(activeView))) return;
+    if (leaveStudyRef.current) {
+      leaveStudyRef.current(leave);
+      return;
+    }
     const view = activeView in GUARD_SOURCES ? activeView as GuardedView : null;
     const guard = view ? draftGuards.current[view] : undefined;
-    if (!view || !guard) return navigateToViewNow(...args);
-    if (guard.saving) guard.focus?.();
-    else setPendingNavigation({ view, run: () => { navigateToViewNow(...args); } });
-    return createViewRoute(activeView);
-  }, [activeView, navigateToViewNow]);
+    if (!view || !guard) leave();
+    else if (guard.saving) guard.focus?.();
+    else setPendingNavigation({ view, run: leave });
+  }, [activeView, settingsBlock]);
+
+  const navigateToView = React.useCallback((...args: Parameters<typeof navigateToViewNow>) => leaveDraft(() => { navigateToViewNow(...args); }), [leaveDraft, navigateToViewNow]);
 
   const leaveCardDraft = React.useCallback((leave: () => void) => {
     if (draftGuards.current.kartenstapel) setPendingNavigation({ view: "kartenstapel", run: leave });
@@ -110,6 +121,8 @@ export function useNavigationGuard({ settingsBlocksNavigation, ...options }: Nav
     ...navigation,
     navigateToView,
     navigateToViewNow,
+    leaveDraft,
+    leaveStudyRef,
     leaveCardDraft,
     handleCreationDraftStateChange,
     handleExamDraftStateChange,

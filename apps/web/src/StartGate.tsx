@@ -36,6 +36,7 @@ export function StartGate() {
   const [busy, setBusy] = React.useState(false);
   const loginShown = notice !== null;
 
+  React.useEffect(() => { if (loginShown) void platform.outside?.clear(); }, [loginShown]);
   React.useEffect(() => {
     if (!configured || !loginShown) return undefined;
     if (document.readyState === "complete") {

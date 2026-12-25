@@ -6564,11 +6564,12 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
+  /* Below the dialogs, which ask about the draft in the panel. */
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 78; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
-    z-index: 81;
+    z-index: 79;
     display: flex;
     flex-direction: column;
     height: min(70dvh, 38rem);
@@ -10295,13 +10296,12 @@ gelöscht. Nummern bleiben stabil.</p>
 </ul>
 <h4 id="todo--etappe-3-konto-und-tarife" class="core-control-label" tabindex="-1">Etappe 3: Konto und Tarife <a class="docs-anchor" href="#todo--etappe-3-konto-und-tarife" aria-label="Link zu Etappe 3: Konto und Tarife">#</a></h4>
 <ul>
-<li><input disabled="" type="checkbox"> <strong>Etappe 3 veröffentlichen:</strong> Vor dem Merge <code>CORE_SERVER_KEY</code> anlegen (<a href="reference.html#operations--schl%C3%BCssel-der-ki-routen">Betrieb</a>) und auf einem Preview nachweisen, dass eine abgebrochene Anfrage nichts verbraucht. Während die Migrationen laufen, darf kein Gerät einen Anki-Import hochladen: Eine alte App erkennt die neuen Bewertungskennungen nicht und sendete sie doppelt. Danach steht jedes Konto auf Free, bis es den Tarif wechselt.</li>
 <li><input disabled="" type="checkbox"> <strong>Kontingente prüfen:</strong> nach vier Wochen Testbetrieb an der echten Nutzung. Geschätzte KI-Kosten bei voller Nutzung: Free 0,05 $, Plus 1,80 $, Pro 16 $ je Monat.</li>
 </ul>
 <h4 id="todo--etappe-4-mobil-und-apps" class="core-control-label" tabindex="-1">Etappe 4: Mobil und Apps <a class="docs-anchor" href="#todo--etappe-4-mobil-und-apps" aria-label="Link zu Etappe 4: Mobil und Apps">#</a></h4>
 <ul>
-<li><input disabled="" type="checkbox"> <strong>R9 – Android- und iOS-Hülle:</strong> Die Android-App läuft im Emulator (<a href="reference.html#operations--android-app">Betrieb</a>). Offen: Kernabläufe auf zwei echten Android-Geräten, einmal mit doppelter Schriftgröße; die iPhone-Hülle mit denselben Aufgaben (<code>platform.ts</code>) und ihr Nachweis im Simulator, dafür ist ein Mac nötig. Ergebnis der Vergleichsseite übernehmen (App-Symbol, Knöpfe für PDF und Vorschau, Hinweis auf weitere Reiter).</li>
-<li><input disabled="" type="checkbox"> <strong>R10 – Mobil vollständig:</strong> Offen ist der Nachweis auf einem Android-Mittelklassegerät: Ankizin-Import (784 MB) ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst; Start mit SQLite, wiederkehrend und neu (vertagter Rest aus R4); eine Lernerinnerung erscheint, auch nach einem Neustart des Geräts. Scheitert der Import dort an Speicher oder Zeit, einen nativen Import in Rust erwägen, vor dem serverseitigen Import unter „Später“.</li>
+<li><input disabled="" type="checkbox"> <strong>R9 – Android- und iOS-Hülle:</strong> Die Android-App läuft im Emulator (<a href="reference.html#operations--android-app">Betrieb</a>). Offen: Kernabläufe auf zwei echten Android-Geräten, einmal mit doppelter Schriftgröße; die iPhone-Hülle mit denselben Aufgaben (<code>platform.ts</code>) und ihr Nachweis im Simulator, dafür ist ein Mac nötig.</li>
+<li><input disabled="" type="checkbox"> <strong>R10 – Mobil vollständig:</strong> Offen ist der Nachweis auf einem Android-Mittelklassegerät: Ankizin-Import (784 MB) ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst; Start mit SQLite, wiederkehrend und neu (vertagter Rest aus R4); eine Lernerinnerung erscheint, auch nach einem Neustart des Geräts; Widget, laufendes Lernen und, auf einem Samsung-Gerät, die Zahl am App-Symbol erscheinen wie in den <a href="specs.html#specs--anzeigen-au%C3%9Ferhalb-der-app">Anzeigen außerhalb der App</a>. Scheitert der Import dort an Speicher oder Zeit, einen nativen Import in Rust erwägen, vor dem serverseitigen Import unter „Später“.</li>
 <li><input disabled="" type="checkbox"> <strong>R11 – Stores:</strong> Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Vor dem ersten Hochladen die App-Kennung <code>de.contentrepetition.core</code> bestätigen, danach ist sie unveränderlich. Links aus Mails öffnen heute die Website; mit der Signatur öffnen sie die App (App Links). Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.</li>
 </ul>
 <p>Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.</p>

@@ -14,9 +14,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SessionStorePlugin.class);
         registerPlugin(DeviceFilesPlugin.class);
         registerPlugin(WindowColorPlugin.class);
-        // Android starts an ended app with the intent it was last opened with, and its file was handed over long ago.
+        registerPlugin(LearnStatusPlugin.class);
+        // Android starts an ended app with the intent it was last opened with, and its file or tap was handled long ago.
         if (savedInstanceState != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
             getIntent().setAction(Intent.ACTION_MAIN);
+            // The tapped notification.
+            getIntent().replaceExtras((Bundle) null);
         }
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);

@@ -39,7 +39,7 @@ import { useStableCallback } from "./ui/useStableCallback.ts";
 import { useCardVariantBatch } from "./useCardVariantBatch.ts";
 import { useDeviceSupply } from "./useDeviceSupply.ts";
 import { useFeaturePreloading } from "./useFeaturePreloading.ts";
-import { useLearnReminders } from "./useLearnReminders.ts";
+import { useOutsideApp } from "./useOutsideApp.ts";
 import { SettingsSaveBar } from "./ui/SettingsSaveBar.tsx";
 import { CoreTooltipProvider } from "./ui/tooltipUi.tsx";
 import "./styles.css";
@@ -195,7 +195,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const variantBatch = useCardVariantBatch({ cards: workspace?.hydration ?? null, store: workspaceStore, generate: (...args) => workspace!.cardCommands.generateBatchCardVariant(...args), clock, onToast: showToast, mayStart: () => allowsAiOrder(aiPlan, "variants", showToast) });
 
   useDeviceSupply(workspace, workspaceStore, authPhase === "ready" && mediaStore !== null);
-  useLearnReminders(workspaceRepository, authPhase === "ready");
+  useOutsideApp({ repository: workspaceRepository, ready: authPhase === "ready", navigation, startDeck: studyStart.startDeck, study, timer: pomodoro.pomodoroTimer });
   const mayPreload = useFeaturePreloading(workspaceStore, authPhase === "ready" && workspaceRepository !== null);
 
   React.useEffect(() => {

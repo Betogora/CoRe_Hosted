@@ -92,12 +92,12 @@ Jede Einstellung gilt für genau einen Bereich. Stapelwerte nennen sichtbar ihr 
 | --- | --- |
 | Konto, auf allen Geräten | Tagesbeginn, Vorziehfenster, Lernbremse, Easy Days, Lernprofile, Standard für neue Stapel, Flaggennamen, gespeicherte Suchen, Prüfungspläne, Pins und Lerntage von `Heute` |
 | Einen Stapel | Tageslimits, Reihenfolge und Sortierung, Begraben, Lernschritte, Zielerinnerung, maximales Intervall, CoRe-Modus, Variantenschwelle, aktive Varianten, Name und Aussehen, Offline-Nutzung |
-| Diesen Browser oder diese App | heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von `Heute` (je Konto), Lerntimer, Simulationsuhr, [Lernerinnerung](lernen.md#lernerinnerungen) (nur App) |
+| Diesen Browser oder diese App | heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von `Heute` (je Konto), Lerntimer, Simulationsuhr, [Lernerinnerung](lernen.md#lernerinnerungen) und [Anzeigen außerhalb der App](lernen.md#anzeigen-außerhalb-der-app) (nur App) |
 
 - Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.
 - Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.
 - Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.
-- Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf `Heute`, Stapelansicht, Lernerinnerung und Lerneinstellungen einer laufenden Sitzung.
+- Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf `Heute`, Stapelansicht, Lernerinnerung, Anzeigen außerhalb der App und Lerneinstellungen einer laufenden Sitzung.
 
 ### Tagesrunde und Lernprofile
 

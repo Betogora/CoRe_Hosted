@@ -21,7 +21,7 @@ import { PomodoroTimerControl } from "../ui/pomodoroTimerUi.tsx";
 import { DeckSelect } from "../ui/selectUi.tsx";
 import type { LearningSettingsSection } from "../appNavigation.ts";
 import type { PomodoroTimer } from "../pomodoroTimer.ts";
-import { LearnReminderRow } from "./LearnReminderRow.tsx";
+import { OutsideAppRows } from "./OutsideAppRows.tsx";
 import { NEW_DECK_DEFAULT_AREAS } from "./SettingsDialog.tsx";
 import { useSettingsDraft } from "./useSettingsDraft.ts";
 import type { GlobalLearningSettingsSaveScope } from "#data/deckCommands.ts";
@@ -148,7 +148,7 @@ export function GlobalCardSettingsScreen({ section, decks, onOpenDeckSettings, o
               <span className="core-settings-row-title">Profilzeitzone</span>
               <div className="core-settings-row-control"><span className="core-settings-row-value">{timeZone || "Nicht festgelegt"}</span></div>
             </div>
-            {platform.reminders ? <LearnReminderRow allowed={platform.reminders.allowed} allow={platform.reminders.allow} /> : null}
+            {platform.outside ? <OutsideAppRows outside={platform.outside} /> : null}
           </div>
 
           <fieldset className="core-settings-group">

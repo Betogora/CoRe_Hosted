@@ -6564,11 +6564,12 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
+  /* Below the dialogs, which ask about the draft in the panel. */
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 78; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
-    z-index: 81;
+    z-index: 79;
     display: flex;
     flex-direction: column;
     height: min(70dvh, 38rem);
@@ -10447,6 +10448,15 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Die Erinnerung nennt, wie viele Karten beim Verlassen der App noch offen waren. Ist die Tagesrunde geschafft, entfällt sie für diesen Lerntag; für die Tage danach nennt sie keine Zahl.</li>
 <li>Geplant wird für sieben Tage ab der letzten Nutzung; wer länger wegbleibt, wird nicht weiter erinnert. Solange die App offen ist, erscheint keine Erinnerung. Android darf sie bis zu einer Stunde später zeigen, um Strom zu sparen.</li>
 </ul>
+<h3 id="specs--anzeigen-außerhalb-der-app" class="core-heading-3" tabindex="-1">Anzeigen außerhalb der App <a class="docs-anchor" href="#specs--anzeigen-außerhalb-der-app" aria-label="Link zu Anzeigen außerhalb der App">#</a></h3>
+<p>Die installierte App zeigt den Lernstand auch, während sie im Hintergrund ist. Alle Anzeigen entstehen auf dem Gerät aus dem Stand beim Verlassen; was auf anderen Geräten gelernt wird, kennen sie erst nach dem nächsten Öffnen. Mit dem Abmelden und beim Kontowechsel verschwinden sie.</p>
+<ul>
+<li><strong>Widget:</strong> nennt das Tagesziel mit denselben Zahlen und Worten wie <code>Heute</code>. Mit dem Ende des Lerntags verliert es die Zahl, statt eine veraltete zu zeigen.</li>
+<li><strong>Laufendes Lernen:</strong> Wer eine Lernsitzung mit offenen Karten oder einen laufenden Lerntimer verlässt, sieht eine Benachrichtigung mit Stapel, offenen Karten und Restzeit. Sie endet beim Öffnen der App, mit dem Lerntimer oder nach einer Stunde. Läuft der Lerntimer im Hintergrund ab, meldet das Gerät das, sofern die Benachrichtigung noch da ist.</li>
+<li><strong>Zahl am App-Symbol:</strong> offene Karten des Lerntags, nur auf Geräten, deren Startbildschirm eine Zahl von der App annimmt.</li>
+<li>Ein Tippen auf Widget, Benachrichtigung, Lernerinnerung oder Schnellzugriff führt direkt in die Lernsitzung: in die noch offene, sonst in den gemeinten oder den ersten Stapel mit offenen Karten; ist nichts offen, nach <code>Heute</code>. Ein offener Entwurf ist dabei geschützt wie bei jedem Wechsel des Bereichs.</li>
+<li>Laufendes Lernen und die Zahl am App-Symbol sind anfangs an und je Gerät abschaltbar. Benachrichtigungen erscheinen erst, wenn sie erlaubt sind; gefragt wird beim Einschalten, nie beim Start.</li>
+</ul>
 <h3 id="specs--begraben-und-zurückstellen" class="core-heading-3" tabindex="-1">Begraben und Zurückstellen <a class="docs-anchor" href="#specs--begraben-und-zurückstellen" aria-label="Link zu Begraben und Zurückstellen">#</a></h3>
 <ul>
 <li>Wie in Anki lässt sich je Stapel einstellen, ob neue, fällige und tagesübergreifende Lernkarten warten, wenn heute schon eine Geschwisterkarte desselben Inhalts dran war. Standard ist aus.</li>
@@ -10887,14 +10897,14 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </tr>
 <tr>
 <td>Diesen Browser oder diese App</td>
-<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code> (je Konto), Lerntimer, Simulationsuhr, <a href="#specs--lernerinnerungen">Lernerinnerung</a> (nur App)</td>
+<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code> (je Konto), Lerntimer, Simulationsuhr, <a href="#specs--lernerinnerungen">Lernerinnerung</a> und <a href="#specs--anzeigen-au%C3%9Ferhalb-der-app">Anzeigen außerhalb der App</a> (nur App)</td>
 </tr>
 </tbody></table>
 <ul>
 <li>Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.</li>
 <li>Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.</li>
 <li>Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.</li>
-<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf <code>Heute</code>, Stapelansicht, Lernerinnerung und Lerneinstellungen einer laufenden Sitzung.</li>
+<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf <code>Heute</code>, Stapelansicht, Lernerinnerung, Anzeigen außerhalb der App und Lerneinstellungen einer laufenden Sitzung.</li>
 </ul>
 <h3 id="specs--tagesrunde-und-lernprofile" class="core-heading-3" tabindex="-1">Tagesrunde und Lernprofile <a class="docs-anchor" href="#specs--tagesrunde-und-lernprofile" aria-label="Link zu Tagesrunde und Lernprofile">#</a></h3>
 <ul>
@@ -11066,7 +11076,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.884</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">58.661</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">427</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.388</td><td>30,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.216</td><td>28,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>432</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,6 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.889</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">58.893</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">429</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>304</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.395</td><td>30,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.216</td><td>28,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>432</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,6 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

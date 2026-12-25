@@ -20,7 +20,7 @@ test("today's reminder names the cards left, the next six days name none", () =>
   const reminders = planLearnReminders("18:00", dailyPlan("2026-12-24", 1_000, 34), new Date(2026, 11, 24, 12), learningDay);
 
   assert.equal(reminders.length, 7);
-  assert.deepEqual(reminders[0], { at: new Date(2026, 11, 24, 18), text: "Heute noch 1.034 Karten." });
+  assert.deepEqual(reminders[0], { at: new Date(2026, 11, 24, 18), text: "Heute noch 1.034 Karten.", count: 1_034 });
   assert.deepEqual(reminders[6], { at: new Date(2026, 11, 30, 18), text: "Schau, welche Karten heute dran sind." });
 });
 

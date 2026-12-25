@@ -26,13 +26,12 @@ Eine Codebasis für Web, Android und iOS: zuerst die Web-App, dann die App. Mobi
 
 #### Etappe 3: Konto und Tarife
 
-- [ ] **Etappe 3 veröffentlichen:** Vor dem Merge `CORE_SERVER_KEY` anlegen ([Betrieb](operations.md#schlüssel-der-ki-routen)) und auf einem Preview nachweisen, dass eine abgebrochene Anfrage nichts verbraucht. Während die Migrationen laufen, darf kein Gerät einen Anki-Import hochladen: Eine alte App erkennt die neuen Bewertungskennungen nicht und sendete sie doppelt. Danach steht jedes Konto auf Free, bis es den Tarif wechselt.
 - [ ] **Kontingente prüfen:** nach vier Wochen Testbetrieb an der echten Nutzung. Geschätzte KI-Kosten bei voller Nutzung: Free 0,05 $, Plus 1,80 $, Pro 16 $ je Monat.
 
 #### Etappe 4: Mobil und Apps
 
-- [ ] **R9 – Android- und iOS-Hülle:** Die Android-App läuft im Emulator ([Betrieb](operations.md#android-app)). Offen: Kernabläufe auf zwei echten Android-Geräten, einmal mit doppelter Schriftgröße; die iPhone-Hülle mit denselben Aufgaben (`platform.ts`) und ihr Nachweis im Simulator, dafür ist ein Mac nötig. Ergebnis der Vergleichsseite übernehmen (App-Symbol, Knöpfe für PDF und Vorschau, Hinweis auf weitere Reiter).
-- [ ] **R10 – Mobil vollständig:** Offen ist der Nachweis auf einem Android-Mittelklassegerät: Ankizin-Import (784 MB) ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst; Start mit SQLite, wiederkehrend und neu (vertagter Rest aus R4); eine Lernerinnerung erscheint, auch nach einem Neustart des Geräts. Scheitert der Import dort an Speicher oder Zeit, einen nativen Import in Rust erwägen, vor dem serverseitigen Import unter „Später“.
+- [ ] **R9 – Android- und iOS-Hülle:** Die Android-App läuft im Emulator ([Betrieb](operations.md#android-app)). Offen: Kernabläufe auf zwei echten Android-Geräten, einmal mit doppelter Schriftgröße; die iPhone-Hülle mit denselben Aufgaben (`platform.ts`) und ihr Nachweis im Simulator, dafür ist ein Mac nötig.
+- [ ] **R10 – Mobil vollständig:** Offen ist der Nachweis auf einem Android-Mittelklassegerät: Ankizin-Import (784 MB) ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst; Start mit SQLite, wiederkehrend und neu (vertagter Rest aus R4); eine Lernerinnerung erscheint, auch nach einem Neustart des Geräts; Widget, laufendes Lernen und, auf einem Samsung-Gerät, die Zahl am App-Symbol erscheinen wie in den [Anzeigen außerhalb der App](specs/lernen.md#anzeigen-außerhalb-der-app). Scheitert der Import dort an Speicher oder Zeit, einen nativen Import in Rust erwägen, vor dem serverseitigen Import unter „Später“.
 - [ ] **R11 – Stores:** Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Vor dem ersten Hochladen die App-Kennung `de.contentrepetition.core` bestätigen, danach ist sie unveränderlich. Links aus Mails öffnen heute die Website; mit der Signatur öffnen sie die App (App Links). Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.
 
 Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.

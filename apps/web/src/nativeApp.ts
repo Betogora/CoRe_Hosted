@@ -2,8 +2,9 @@ import { App } from "@capacitor/app";
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle, type PluginListenerHandle } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { setWebsiteOrigin } from "#core/host.ts";
-import { REMINDER_DAYS, type LearnReminder } from "./learnReminders.ts";
+import { REMINDER_DAYS } from "./learnReminders.ts";
 import { createNativeSessionStore } from "./nativeSessionStore.ts";
+import type { LaunchTarget, LiveLearning, OutsideContent, TodayStatus } from "./outsideApp.ts";
 import { platform } from "./platform.ts";
 import { sharedFileTarget, UnreadableSharedFileError } from "./sharedFile.ts";
 
@@ -26,6 +27,15 @@ const DeviceFiles = registerPlugin<{
   append(part: { data: string }): Promise<void>;
   finish(): Promise<void>;
 }>("DeviceFiles");
+
+const LearnStatus = registerPlugin<{
+  setToday(options: { today: TodayStatus | null }): Promise<void>;
+  setIconCount(options: { count: number }): Promise<void>;
+  showLive(live: LiveLearning): Promise<void>;
+  offers(): Promise<{ widget: boolean; iconCount: boolean }>;
+  addWidget(): Promise<void>;
+  addListener(event: "opened", listener: (target: LaunchTarget) => void): Promise<PluginListenerHandle>;
+}>("LearnStatus");
 
 const WindowColor = registerPlugin<{ set(options: { color: string }): Promise<void> }>("WindowColor");
 
@@ -96,26 +106,47 @@ async function takeReceivedFile(onSlow: () => void) {
 }
 
 const REMINDER_CHANNEL = "lernerinnerungen";
-let remindersReplaced = Promise.resolve();
+let shown = Promise.resolve();
 
 const notificationsAllowed = async () => (await LocalNotifications.checkPermissions()).display === "granted";
 
-async function replaceReminders(reminders: LearnReminder[]) {
+async function showOutside({ reminders, today, live, iconCount }: OutsideContent) {
+  if (today !== undefined) await LearnStatus.setToday({ today });
+  if (iconCount !== undefined) await LearnStatus.setIconCount({ count: iconCount });
   await LocalNotifications.cancel({ notifications: Array.from({ length: REMINDER_DAYS }, (_, index) => ({ id: index + 1 })) });
   await LocalNotifications.removeAllDeliveredNotifications();
-  if (!reminders.length || !await notificationsAllowed()) return;
+  if ((!reminders.length && !live) || !await notificationsAllowed()) return;
+  if (live) await LearnStatus.showLive(live);
+  if (!reminders.length) return;
   await LocalNotifications.createChannel({ id: REMINDER_CHANNEL, name: "Lernerinnerungen" });
   await LocalNotifications.schedule({
-    notifications: reminders.map(({ at, text }, index) => ({
+    notifications: reminders.map(({ at, text, count }, index) => ({
       id: index + 1,
       title: "Zeit zum Lernen",
       body: text,
+      badge: count,
       channelId: REMINDER_CHANNEL,
       schedule: { at, allowWhileIdle: true },
       // Android may show it up to an hour later; exact alarms need a permission of their own.
       isExactNotification: false,
     })),
   });
+}
+
+/** One after the other: the app can come back while the notifications of leaving it are still being set. */
+function queueOutside(content: OutsideContent) {
+  const done = shown.then(() => showOutside(content));
+  shown = done.catch(() => undefined);
+  return done;
+}
+
+let launchTarget: LaunchTarget | null = null;
+let followTarget: ((target: LaunchTarget) => void) | null = null;
+
+/** The tap that started the app waits until the account is open. */
+function openTarget(target: LaunchTarget) {
+  if (followTarget) followTarget(target);
+  else launchTarget = target;
 }
 
 /** The page ends below and above the system bars, so their background and icons follow its theme. */
@@ -153,17 +184,24 @@ export async function startNativeApp() {
       if (connection?.saveData) return "none";
       return connection?.type === "wifi" || connection?.type === "ethernet" ? "media" : "texts";
     },
-    reminders: {
+    outside: {
       allowed: notificationsAllowed,
       allow: async () => (await LocalNotifications.requestPermissions()).display === "granted",
-      // One after the other: the app can come back while the reminders of leaving it are still being planned.
-      replace: (reminders) => {
-        const replaced = remindersReplaced.then(() => replaceReminders(reminders));
-        remindersReplaced = replaced.catch(() => undefined);
-        return replaced;
+      show: queueOutside,
+      clear: () => queueOutside({ reminders: [], today: null, live: null, iconCount: 0 }),
+      offers: () => LearnStatus.offers(),
+      addWidget: () => LearnStatus.addWidget(),
+      onOpened: (listener) => {
+        followTarget = listener;
+        const first = launchTarget;
+        launchTarget = null;
+        if (first) listener(first);
+        return () => { if (followTarget === listener) followTarget = null; };
       },
     },
   } satisfies typeof platform);
+  void LearnStatus.addListener("opened", openTarget);
+  void LocalNotifications.addListener("localNotificationActionPerformed", () => openTarget({ view: "learn" }));
   followTheme();
   // Android enlarges every font size by the system's factor, also those taken from the width of their tile.
   const root = document.documentElement;

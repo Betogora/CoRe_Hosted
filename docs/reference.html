@@ -6564,11 +6564,12 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
+  /* Below the dialogs, which ask about the draft in the panel. */
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 78; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
-    z-index: 81;
+    z-index: 79;
     display: flex;
     flex-direction: column;
     height: min(70dvh, 38rem);
@@ -10233,6 +10234,16 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Uhrzeit der Lernerinnerung; fehlt, wenn sie aus ist</td>
 </tr>
 <tr>
+<td><code>core.liveLearning.v1</code>, <code>core.appIconCount.v1</code></td>
+<td>App</td>
+<td><code>off</code>, wenn laufendes Lernen oder die Zahl am App-Symbol aus ist</td>
+</tr>
+<tr>
+<td><code>core-learn-status</code></td>
+<td>App, <code>SharedPreferences</code></td>
+<td>Tagesziel für das Widget bis zum Ende des Lerntags; leer ohne Konto</td>
+</tr>
+<tr>
 <td><code>core.replica.account</code></td>
 <td>Browser</td>
 <td>Konto, dessen Datenbank der nächste Start vorab öffnet</td>
@@ -10511,11 +10522,15 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>platform.ts</code>, <code>nativeApp.ts</code>, <code>nativeSessionStore.ts</code></td>
-<td>was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen, Vorausladen, Erinnerungen); <code>nativeApp.ts</code> kennt als einziges Modul Capacitor und lädt nur im App-Build</td>
+<td>was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen, Vorausladen, Anzeigen außerhalb der App); <code>nativeApp.ts</code> kennt als einziges Modul Capacitor und lädt nur im App-Build</td>
 </tr>
 <tr>
-<td><code>learnReminders.ts</code>, <code>useLearnReminders.ts</code></td>
-<td>Lernerinnerungen der App: Termine und Texte, Planung beim Verlassen</td>
+<td><code>learnReminders.ts</code>, <code>outsideApp.ts</code>, <code>useOutsideApp.ts</code></td>
+<td>Lernerinnerungen, Widget, laufendes Lernen und Zahl am App-Symbol: Inhalte, Aktualisierung beim Verlassen, Tippen darauf</td>
+</tr>
+<tr>
+<td><code>dailyGoal.ts</code></td>
+<td>Zahl und Worte des Tagesziels für <code>Heute</code> und das Widget</td>
 </tr>
 <tr>
 <td><code>pwa.ts</code>, <code>apps/web/public/sw.js</code>, <code>sharedFile.ts</code></td>
@@ -10871,7 +10886,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <p>Einzelne Testpakete übersehen Wechselwirkungen von Format, Medien und Lernstand. Eine erzeugte Matrix mit maschinenlesbaren Erwartungen und ein lokaler Realwelt-Korpus ergänzen sich. Anki-Bibliotheken dienen ausschließlich der Fixture-Erzeugung. Bekannte Lücken stehen als offene Erwartungen in der Matrix. Ein Übersetzer ist erst mit grüner Matrixzeile fertig. Realwelt-Stapel bleiben lokal.</p>
 <h2 id="decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" class="core-heading-2" tabindex="-1">ADR-036 — Native App als lokale Vollreplik mit Capacitor <a class="docs-anchor" href="#decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" aria-label="Link zu ADR-036 — Native App als lokale Vollreplik mit Capacitor">#</a></h2>
 <p>Vollständiges Offline-Lernen auf Android und iOS leistet eine Capacitor-App mit derselben Oberfläche und demselben Umfang wie im schmalen Browser, Großimporte eingeschlossen. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten.</p>
-<p>Die Webseiten liegen in der App und starten ohne Netz; eine Hülle, die nur die Website öffnet, könnte das nicht. SQLite bleibt die Web-Fassung (ADR-034): Im WebView misst sie sich wie im Browser, eine native Anbindung wäre eine zweite Datenschicht. <code>@capacitor/core</code> und <code>@capacitor/android</code> sind die Hülle, <code>@capacitor/app</code> liefert die Zurück-Taste, <code>@capacitor/local-notifications</code> die Lernerinnerungen samt Berechtigung und Neuplanung nach einem Neustart des Geräts. Anmeldung und Dateien übernehmen kleine eigene Plugins: Die Sitzung liegt mit einem Schlüssel aus dem Android-Keystore verschlüsselt und wandert in keine Gerätesicherung; ein fremdes Plugin sähe das Sitzungstoken. Links aus E-Mails führen auf die Website, bis die Signatur für App-Links feststeht.</p>
+<p>Die Webseiten liegen in der App und starten ohne Netz; eine Hülle, die nur die Website öffnet, könnte das nicht. SQLite bleibt die Web-Fassung (ADR-034): Im WebView misst sie sich wie im Browser, eine native Anbindung wäre eine zweite Datenschicht. <code>@capacitor/core</code> und <code>@capacitor/android</code> sind die Hülle, <code>@capacitor/app</code> liefert die Zurück-Taste, <code>@capacitor/local-notifications</code> die Lernerinnerungen samt Berechtigung und Neuplanung nach einem Neustart des Geräts. Anmeldung, Dateien und Anzeigen außerhalb der App übernehmen kleine eigene Plugins: Die Sitzung liegt mit einem Schlüssel aus dem Android-Keystore verschlüsselt und wandert in keine Gerätesicherung; ein fremdes Plugin sähe das Sitzungstoken. Widget und Benachrichtigungen zeigen nur Zahlen, Worte und den Stapelnamen, nie Kartentext; gerechnet wird allein in der Webschicht. Links aus E-Mails führen auf die Website, bis die Signatur für App-Links feststeht.</p>
 <h2 id="decisions--adr-038--anmeldung-und-sitzungsstart" class="core-heading-2" tabindex="-1">ADR-038 — Anmeldung und Sitzungsstart <a class="docs-anchor" href="#decisions--adr-038--anmeldung-und-sitzungsstart" aria-label="Link zu ADR-038 — Anmeldung und Sitzungsstart">#</a></h2>
 <p>Ein lokaler Passwortprüfer würde eine zweite Identität schaffen. Nur Supabase authentifiziert. Die gespeicherte Sitzung erlaubt einen schnellen Start mit paralleler Bestätigung. Bis dahin nur serverseitig autorisierte Abrufe, bei Ablehnung zurück zur Anmeldung. Magic Link bleibt bis zur Freigabe deaktiviert.</p>
 <h2 id="decisions--adr-039--core-modus-anaus-und-variantenkette" class="core-heading-2" tabindex="-1">ADR-039 — CoRe-Modus An/Aus und Variantenkette <a class="docs-anchor" href="#decisions--adr-039--core-modus-anaus-und-variantenkette" aria-label="Link zu ADR-039 — CoRe-Modus An/Aus und Variantenkette">#</a></h2>
@@ -12166,6 +12181,11 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 </tr>
 </thead>
 <tbody><tr>
+<td>2026-12-25</td>
+<td>Migration, Release</td>
+<td>Etappe 3: <code>20261223230000_kontoloeschung</code>, <code>20261224100000_ki_kontingente</code> und <code>20261224120000_anki_bewertungskennungen</code> per <code>supabase db push --linked</code>, danach PR #265 gemergt (<code>e763c108</code>), Production-Deployment erfolgreich. Vorher Sicherung (102.309 Zeilen, 72 Tabellen, 3.549 Medien, 887 MB) mit Rückspielprobe und Probe der Migrationen an den echten Daten. Inhaltsprüfsumme vorher und nachher gleich, 3.641 Anki-Bewertungen mit neuen Kennungen, <code>verify_schema_v1.sql</code> grün. <code>CORE_SERVER_KEY</code> für Production und Preview angelegt. Auf dem Preview zählte eine abgebrochene KI-Anfrage nicht; Zählen ohne Schlüssel wird abgelehnt (42501). Production-Smoke mit Wegwerfkonto: Anmeldung, Neuladen, Tarifbereich, Kontolöschung; danach 6 Konten und 3.549 Medien wie zuvor. Alle Konten stehen auf Free.</td>
+</tr>
+<tr>
 <td>2026-12-23</td>
 <td>Umzug, Release</td>
 <td>Umzug aller 6 Konten in das neue Anfangsschema <code>20261223150000_anfangsschema</code>. Vorher Sicherung (53.263 Zeilen, 53 Tabellen, 3.549 Medien, 887 MB) und Rückspielprobe mit gleichen Zeilen und Medien. Umzugsskript außerhalb des Repositorys in 36 s in einer Transaktion, danach <code>verify_schema_v1.sql</code> grün. Vorher und nachher gleich: 9.901 Karten, 6.635 Bewertungen, 3.547 Medienzeilen, 342 Stapel. Offene Konflikte 537 → 0; 533 zu Unrecht gelöschte Inhalte sind zurück, 4 Konflikte zu nicht mehr vorhandenen Stapeln entfallen. PR #262 gemergt (<code>f58f189d</code>), Production-Deployment erfolgreich, alte App wird mit PT426 abgewiesen. Mit einem echten Konto wurde nicht angemeldet. Alte Tabellen liegen im Schema <code>umzug_alt</code>.</td>

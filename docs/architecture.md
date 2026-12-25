@@ -134,6 +134,8 @@ Supabase | Postgres mit RLS und RPCs, Storage
 | `core.pomodoroTimer.v1`, `core.dashboard.*` | Accountnamespace | Fokustimer, Widgetlayout und eigene To-dos |
 | `core.theme.v1` | Browser | Theme-Präferenz |
 | `core.learnReminder.v1` | App | Uhrzeit der Lernerinnerung; fehlt, wenn sie aus ist |
+| `core.liveLearning.v1`, `core.appIconCount.v1` | App | `off`, wenn laufendes Lernen oder die Zahl am App-Symbol aus ist |
+| `core-learn-status` | App, `SharedPreferences` | Tagesziel für das Widget bis zum Ende des Lerntags; leer ohne Konto |
 | `core.replica.account` | Browser | Konto, dessen Datenbank der nächste Start vorab öffnet |
 | `core.manualDraft.v1.<userId>` | `sessionStorage` | manueller Entwurf ohne Bilder |
 

@@ -1,9 +1,12 @@
 import type { DailyLearningPlan } from "#core/libraryModel.ts";
 import { getLearningDayKey, type LearningDayOptions } from "#core/learningDay.ts";
+import { countCardsLeft } from "./dailyGoal.ts";
 
 export interface LearnReminder {
   at: Date;
   text: string;
+  /** The cards left, where known. */
+  count?: number;
 }
 
 export const DEFAULT_REMINDER_TIME = "18:00";
@@ -26,13 +29,12 @@ export function storeReminderTime(time: string | null) {
 export function planLearnReminders(time: string, plan: DailyLearningPlan, now: Date, learningDay: LearningDayOptions): LearnReminder[] {
   if (!plan.sessions.length) return [];
   const [hours, minutes] = time.split(":").map(Number);
-  const { newCount, inProgressCount, dueCount } = plan.progress;
-  const left = newCount + inProgressCount + dueCount;
+  const left = countCardsLeft(plan.progress);
   return Array.from({ length: REMINDER_DAYS + 1 }, (_, day) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, hours, minutes))
     .filter((at) => at > now)
     .slice(0, REMINDER_DAYS)
     .flatMap((at) => {
       if (getLearningDayKey(at, learningDay) !== plan.dateKey) return [{ at, text: "Schau, welche Karten heute dran sind." }];
-      return left ? [{ at, text: left === 1 ? "Heute noch 1 Karte." : `Heute noch ${left.toLocaleString("de-DE")} Karten.` }] : [];
+      return left ? [{ at, text: left === 1 ? "Heute noch 1 Karte." : `Heute noch ${left.toLocaleString("de-DE")} Karten.`, count: left }] : [];
     });
 }

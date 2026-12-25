@@ -7,7 +7,7 @@ import type { CardSearchContext } from "#core/cardSearchQuery.ts";
 import type { CardBatchAction, CardBatchResult, TextReplaceSession } from "#data/cardBatchActions.ts";
 import type { HitStudyOrder } from "#core/hitStudySession.ts";
 import type { Dispatch, SetStateAction } from "react";
-import type { AppRoute, AppViewId, CardEditorTab, CreationCompletionKind, DeckContentTab, createViewRoute } from "./appNavigation.ts";
+import type { AppViewId, CardEditorTab, CreationCompletionKind, DeckContentTab, createViewRoute } from "./appNavigation.ts";
 import type { ApkgImportSession, ImportCompletion } from "./apkgImportSession.ts";
 import type { DeckMutationResult } from "#core/coreWorkspace.ts";
 import type { Card, CardStudyStatePatch, CoreMode, Deck, Note, NoteContent, SavedCardSearch } from "#core/coreTypes.ts";
@@ -23,7 +23,7 @@ export type NavigateToView = (
   viewId: AppViewId | undefined,
   fields?: Parameters<typeof createViewRoute>[1],
   options?: { replace?: boolean },
-) => AppRoute;
+) => void;
 export type CreateDeckInput = { name?: string; parentDeckId?: string | null; description?: string; deckSettings?: Partial<Deck["deckSettings"]> };
 export type CardDraftGuard = { focus: () => void } & ({ save: () => Promise<boolean> } | { leave: { title: string; description: string } });
 

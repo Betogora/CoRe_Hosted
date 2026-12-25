@@ -79,6 +79,8 @@ export interface StudyModeProps extends Partial<Pick<GlobalSchedulerPreferences,
   onReview: (result: ReviewAnswerResult) => unknown;
   onUndoReview: (result: ReviewAnswerResult, previous: Card) => Card | null;
   onAskCardHelp: AskCardHelp;
+  /** Set while the session shows its end instead of a card. */
+  finishedRef?: React.RefObject<boolean>;
   sessionPlan?: { progress: DailyReviewProgressSummary; initialCardCount: number };
   /** Absent where the session has no own deck, e.g. an exam unit; `reveal` opens the panel. */
   renderSidePanel?: (reveal: () => void, headingSlot: HTMLElement | null) => React.ReactNode;
@@ -121,7 +123,7 @@ const PREFETCH_CARD_COUNT = 3;
 
 const STUDY_SHORTCUTS = reviewShortcutGroups(MOD_KEY, ratingButtons.map((button) => button.label));
 
-export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answeredToday, deckId, mediaStore, getNow, learningDayKey, dayStartHour = 0, learnAheadMinutes = 20, leechThreshold, easyDays = DEFAULT_EASY_DAYS, dueForecast = null, timeZone, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro, onPomodoroPauseChange, onExit, onReturnToLearn, onEditCard, onEditDeck, flagNames, onSetCardStudyState, onSetDeckReviewOrder, onGenerateStudyVariant, onReview, onUndoReview, onAskCardHelp, sessionPlan, renderSidePanel, bufferSize = 50, hasMoreCards = false, onLoadMoreCards }: StudyModeProps) {
+export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answeredToday, deckId, mediaStore, getNow, learningDayKey, dayStartHour = 0, learnAheadMinutes = 20, leechThreshold, easyDays = DEFAULT_EASY_DAYS, dueForecast = null, timeZone, simulationOffsetMinutes, pomodoroTimer, onStartPomodoro, onPomodoroPauseChange, onExit, onReturnToLearn, onEditCard, onEditDeck, flagNames, onSetCardStudyState, onSetDeckReviewOrder, onGenerateStudyVariant, onReview, onUndoReview, onAskCardHelp, finishedRef, sessionPlan, renderSidePanel, bufferSize = 50, hasMoreCards = false, onLoadMoreCards }: StudyModeProps) {
   const [sessionDecks, setSessionDecks] = React.useState(decks);
   const [sessionNotes, setSessionNotes] = React.useState(() => new Map(notes.map((note) => [note.id, note])));
   /** Counts settings saved during the session, so the queue is planned again for any deck of the tree. */
@@ -209,6 +211,11 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   );
   shownKeyRef.current = current?.sessionInfo.key ?? null;
   shownRef.current = current ? { key: current.sessionInfo.key, variantId: current.variantId, variants: current.card.variants } : null;
+  React.useEffect(() => {
+    if (!finishedRef) return undefined;
+    finishedRef.current = !current;
+    return () => { finishedRef.current = false; };
+  }, [!current, finishedRef]);
   const variants = React.useMemo(() => onGenerateStudyVariant ? createStudyVariantQueue(onGenerateStudyVariant) : null, [deckId, onGenerateStudyVariant]);
   React.useEffect(() => () => variants?.stop(), [variants]);
   const currentDeck = sessionDecks.find((candidate) => candidate.id === current?.deckId) ?? rootDeck;

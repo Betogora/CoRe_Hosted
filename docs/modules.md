@@ -11,8 +11,9 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | `screens/`, `screens/*Wiring.tsx` | Produkt-UI; je Bildschirm stellt eine Verdrahtung die Props aus Store und Diensten zusammen ([Screen-Landkarte](../apps/web/src/screens/README.md)) |
 | `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../apps/web/src/ui/README.md), [UI-Elements](ui-elements.html)) |
 | `appFeatureLoading.tsx`, `appFeaturePreload.ts`, `useFeaturePreloading.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
-| `platform.ts`, `nativeApp.ts`, `nativeSessionStore.ts` | was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen, Vorausladen, Erinnerungen); `nativeApp.ts` kennt als einziges Modul Capacitor und lädt nur im App-Build |
-| `learnReminders.ts`, `useLearnReminders.ts` | Lernerinnerungen der App: Termine und Texte, Planung beim Verlassen |
+| `platform.ts`, `nativeApp.ts`, `nativeSessionStore.ts` | was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen, Vorausladen, Anzeigen außerhalb der App); `nativeApp.ts` kennt als einziges Modul Capacitor und lädt nur im App-Build |
+| `learnReminders.ts`, `outsideApp.ts`, `useOutsideApp.ts` | Lernerinnerungen, Widget, laufendes Lernen und Zahl am App-Symbol: Inhalte, Aktualisierung beim Verlassen, Tippen darauf |
+| `dailyGoal.ts` | Zahl und Worte des Tagesziels für `Heute` und das Widget |
 | `pwa.ts`, `apps/web/public/sw.js`, `sharedFile.ts` | Service Worker, Share Target, Neuladehinweis bei Modulfehlern |
 
 ### Dienste und Hooks

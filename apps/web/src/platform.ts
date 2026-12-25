@@ -1,5 +1,5 @@
 import type { DeviceSupplyScope } from "#data/deviceSupply.ts";
-import type { LearnReminder } from "./learnReminders.ts";
+import type { LaunchTarget, OutsideContent } from "./outsideApp.ts";
 import { takeSharedFile } from "./sharedFile.ts";
 
 /** What the website and the installed app do differently; `nativeApp.ts` replaces the website's answers. */
@@ -16,13 +16,21 @@ export interface Platform {
   onSharedFile: (listener: () => void) => () => void;
   /** What may load ahead over the present connection; null on the website, whose browser frees storage on its own. */
   supplyScope: (() => DeviceSupplyScope) | null;
-  /** Notifications the device shows on its own; null on the website, which cannot plan any. */
-  reminders: {
+  /** What the device shows of learning while the app is in the background; null on the website, which cannot. */
+  outside: {
+    /** Whether notifications are allowed. */
     allowed: () => Promise<boolean>;
     /** Asks for the permission when it is still open. */
     allow: () => Promise<boolean>;
-    /** Replaces every planned reminder and takes back the shown ones. */
-    replace: (reminders: LearnReminder[]) => Promise<void>;
+    /** Replaces the planned reminders and takes back every shown notification. */
+    show: (content: OutsideContent) => Promise<void>;
+    /** Takes everything of an account away. */
+    clear: () => Promise<void>;
+    /** What the home screen of this device takes from an app. */
+    offers: () => Promise<{ widget: boolean; iconCount: boolean }>;
+    addWidget: () => Promise<void>;
+    /** Calls for the tap that opened the app and every later one; returns the unsubscribe. */
+    onOpened: (listener: (target: LaunchTarget) => void) => () => void;
   } | null;
 }
 
@@ -42,5 +50,5 @@ export const platform: Platform = {
   // The browser opens the page anew for a shared file.
   onSharedFile: () => () => undefined,
   supplyScope: null,
-  reminders: null,
+  outside: null,
 };
