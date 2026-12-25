@@ -38,7 +38,9 @@ for (const [width, height] of viewports) for (const theme of matrixThemes) {
     const moved = list.locator(`[data-topic-id="${initial[0]}"]`);
     await moved.getByRole("button", { name: /nach unten$/ }).click();
     await expect.poll(() => topicIds(list)).toEqual(swapped);
-    // The app focuses the pressed button a frame later; focusing the handle before that would lose the key press.
+    // The app focuses the pressed button in the next frame. The click may have focused it already, so only waiting for
+    // that frame keeps the app from taking the focus back between focusing the handle and pressing the key.
+    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(resolve); }));
     await expect(moved.getByRole("button", { name: /nach unten$/ })).toBeFocused();
     const handle = moved.getByRole("button", { name: /verschieben$/ });
     await handle.focus(); await handle.press("ArrowUp");

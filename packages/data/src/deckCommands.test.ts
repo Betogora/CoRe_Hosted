@@ -6,7 +6,7 @@ import type { Card, Deck, Note } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { createDeckCommands } from "./deckCommands.ts";
 import { getGlobalSchedulerPreferences, markLearningSettingsCustom } from "#core/deckSettings.ts";
-import { openTestRepository } from "../../../tests/support/localReplica.ts";
+import { localHydration, openTestRepository } from "../../../tests/support/localReplica.ts";
 import { createDeckSettingsDraft, createGlobalCardSettingsDraft, type DeckSettingsDraft } from "#core/settingsDraft.ts";
 import { createWorkspaceStore } from "./workspaceStore.ts";
 
@@ -47,7 +47,7 @@ async function setup() {
   refresh();
   let studyDecks: Deck[] | null = [{ ...initialState.decks[0] }];
   const commands = createDeckCommands({
-    store, repository, hydration: () => null, refresh, requestSync: () => undefined, syncNow: async () => undefined,
+    store, repository, hydration: localHydration(repository), refresh, requestSync: () => undefined, syncNow: async () => undefined,
     updateStudyDecks: (update) => { studyDecks = update(studyDecks); },
   });
   const deck = (deckId: string) => store.get().state?.decks.find((candidate) => candidate.id === deckId);

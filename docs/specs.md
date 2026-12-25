@@ -24,7 +24,7 @@ Automatisch erzeugter Themenindex. Änderungen im verlinkten Kapitel vornehmen. 
 
 ## [6. KI-Funktionen](specs/ki.md#6-ki-funktionen)
 
-[Anbindung und Datenschutz](specs/ki.md#anbindung-und-datenschutz) / [Überblick der KI-Funktionen](specs/ki.md#überblick-der-ki-funktionen) / [KI hilft](specs/ki.md#ki-hilft) / [Kartenvarianten erzeugen](specs/ki.md#kartenvarianten-erzeugen) / [KI-Zusammenfassung](specs/ki.md#ki-zusammenfassung)
+[Anbindung und Datenschutz](specs/ki.md#anbindung-und-datenschutz) / [Kontingent und Tarif](specs/ki.md#kontingent-und-tarif) / [Überblick der KI-Funktionen](specs/ki.md#überblick-der-ki-funktionen) / [KI hilft](specs/ki.md#ki-hilft) / [Kartenvarianten erzeugen](specs/ki.md#kartenvarianten-erzeugen) / [KI-Zusammenfassung](specs/ki.md#ki-zusammenfassung)
 
 ## [7. Prüfungsplanung](specs/pruefungsplanung.md#7-prüfungsplanung)
 

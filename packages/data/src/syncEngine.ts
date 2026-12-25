@@ -1,6 +1,6 @@
 import { host } from "#core/host.ts";
 import { SYNC_MUTATION_TYPES, type EntityMutationPayload } from "./syncMutationPlanner.ts";
-import { OUTDATED_APP_CODE } from "./coreApi.ts";
+import { OUTDATED_APP_CODE } from "#core/coreApi.ts";
 import { readProfilePatch } from "./profileIntegrity.ts";
 import { outboxTarget } from "./replica/outboxMutations.ts";
 import { LocalStorageError } from "./replica/sqlDatabase.ts";

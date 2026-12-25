@@ -10,7 +10,8 @@ import {
   type AiCardHelpRequest,
   type AiCardHelpSuccess,
 } from "../../packages/core/src/aiCardHelpContract.js";
-import { HttpError, OPENROUTER_MODEL, createAiRoute, readToolCall, type AiRouteTexts } from "../../server/aiRoute.js";
+import { HttpError } from "../../server/httpError.js";
+import { OPENROUTER_MODEL, createAiRoute, readToolCall, type AiRouteTexts } from "../../server/aiRoute.js";
 
 const SYSTEM_PROMPT = [
   "Du bist ein Lernbegleiter für genau eine Lernkarte, die die lernende Person gerade aufgedeckt hat.",
@@ -77,6 +78,7 @@ export function extractAnswer(payload: unknown): { result: AiCardHelpSuccess; co
 
 export const createCardHelpHandler = createAiRoute({
   event: "ai_card_help",
+  quota: "card_help",
   maxBytes: MAX_AI_CARD_HELP_REQUEST_BYTES,
   deadlineMs: AI_CARD_HELP_DEADLINE_MS,
   promptVersion: AI_CARD_HELP_PROMPT_VERSION,

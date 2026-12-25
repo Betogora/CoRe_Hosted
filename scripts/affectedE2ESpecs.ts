@@ -10,7 +10,7 @@ export const SUPABASE_SHARDS = [
   ["card-lifecycle"],
   ["batch-resilience", "exam-planning", "apkg-quality-report"],
   ["core-stabilization", "app-navigation", "auth-lifecycle"],
-  ["product-surfaces", "learning-content", "zz-media-import"],
+  ["product-surfaces", "learning-content", "ai-plan", "zz-media-import"],
   ["card-content", "world-capitals-hierarchy"],
 ];
 
@@ -47,6 +47,7 @@ const AREAS: [RegExp, string[]][] = [
   [/[Cc]reation|coreModel|cardCommands|cardBatchActions|clozeSyntax|cardEditor|NoteContentEditor|[Rr]ichText|[Tt]ag(?:Input|Directory)/, ["card-lifecycle", "card-content", "batch-resilience", "first-learning"]],
   [/Simulator|DatePicker/, ["core-stabilization", "card-content"]],
   [/Help|\/help\//, ["product-surfaces"]],
+  [/[aA]iPlan|[aA]iQuota|PlanSettings/, ["ai-plan"]],
   [/[Ee]rratum|FeedbackButton|feedbackEntry/, ["feedback"]],
   [/pomodoro|Pomodoro/, ["product-surfaces", "core-stabilization"]],
 ];

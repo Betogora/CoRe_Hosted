@@ -207,8 +207,8 @@ function localAiRoutes(): Plugin {
     name: "core-local-ai-routes",
     apply: "serve",
     configResolved(config) {
-      const local = loadEnv(config.mode, config.envDir || config.root, ["OPENROUTER_", "SUPABASE_", "VITE_SUPABASE_"]);
-      for (const name of ["OPENROUTER_API_KEY", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"]) {
+      const local = loadEnv(config.mode, config.envDir || config.root, ["OPENROUTER_", "SUPABASE_", "VITE_SUPABASE_", "CORE_SERVER_KEY"]);
+      for (const name of ["OPENROUTER_API_KEY", "CORE_SERVER_KEY", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"]) {
         if (process.env[name] === undefined && local[name] !== undefined) process.env[name] = local[name];
       }
     },

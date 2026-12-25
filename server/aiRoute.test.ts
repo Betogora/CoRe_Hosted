@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
 import { createCardHelpHandler } from "../api/ai/card-help.ts";
 import { CARD_VARIANT_MODELS, createCardVariantHandler } from "../api/ai/card-variant.ts";
 import { createSourceCardsHandler } from "../api/ai/source-cards.ts";
 import { createSummaryHandler } from "../api/ai/summary.ts";
 import {
-  HttpError, OPENROUTER_CHAT_ENDPOINT, OPENROUTER_MODEL, classifyProviderError, isAllowedOrigin, parseBearerToken, readJsonBody, requestOpenRouter,
+  OPENROUTER_CHAT_ENDPOINT, OPENROUTER_MODEL, classifyProviderError, isAllowedOrigin, parseBearerToken, readJsonBody, requestOpenRouter,
 } from "./aiRoute.ts";
+import { createAiQuota } from "./aiQuota.ts";
+import { HttpError } from "./httpError.ts";
 import { AI_CARD_HELP_PROMPT_VERSION, MAX_AI_CARD_HELP_REQUEST_BYTES } from "../packages/core/src/aiCardHelpContract.ts";
 import { AI_CARD_VARIANT_PROMPT_VERSIONS, MAX_AI_CARD_VARIANT_REQUEST_BYTES } from "../packages/core/src/aiCardVariantContract.ts";
 import { AI_LEARNING_SUMMARY_PROMPT_VERSION, MAX_SUMMARY_REQUEST_BYTES } from "../packages/core/src/aiLearningSummaryContract.ts";
@@ -63,7 +66,9 @@ test("provider requests report timeouts and error bodies once without leaking de
 });
 
 const { wishes: _wishes, ...sourceDefaults } = createAiSourceCreationDraft().settings;
+const sourceJob = { id: "0c9d3f2e-6a51-4b7a-9f0e-3d1c5b8a7e42", feature: "quizzes" };
 const sourceRequest = {
+  job: sourceJob,
   stage: "cards",
   settings: { ...sourceDefaults, cardForms: ["basic"], wishes: "" },
   units: [{ id: "s1", label: "Seite 1", text: "ATP ist der wichtigste Energieträger der Zelle." }],
@@ -77,21 +82,21 @@ const variantSource = { front: "Was ist ATP?", back: "Ein Energieträger." };
 
 const ROUTES = [
   {
-    create: createCardHelpHandler, event: "ai_card_help", model: OPENROUTER_MODEL, promptVersion: AI_CARD_HELP_PROMPT_VERSION, maxBytes: MAX_AI_CARD_HELP_REQUEST_BYTES,
+    create: createCardHelpHandler, event: "ai_card_help", feature: "card_help", model: OPENROUTER_MODEL, promptVersion: AI_CARD_HELP_PROMPT_VERSION, maxBytes: MAX_AI_CARD_HELP_REQUEST_BYTES,
     body: { card: { prompt: "Was ist ATP?", answer: "Ein Energieträger." }, mode: "explain" },
     invalidBody: { card: { prompt: "Was ist ATP?", answer: "Ein Energieträger." }, mode: "question" },
     tool: "answer_learner", answer: { answer: "ATP speichert Energie." },
     invalidAnswer: { arguments: { answer: "   " }, status: 502, code: "invalid_provider_response" },
   },
   {
-    create: createCardVariantHandler, event: "ai_card_variant", model: CARD_VARIANT_MODELS.basic.model, promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, maxBytes: MAX_AI_CARD_VARIANT_REQUEST_BYTES,
+    create: createCardVariantHandler, event: "ai_card_variant", feature: "variants", model: CARD_VARIANT_MODELS.basic.model, promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS.basic, maxBytes: MAX_AI_CARD_VARIANT_REQUEST_BYTES,
     body: { kind: "basic", source: variantSource },
     invalidBody: { kind: "choice", source: variantSource },
     tool: "create_card_variant", answer: { rephrasable: true, front: "Wofür steht ATP?", back: "ATP ist ein Energieträger." },
     invalidAnswer: { arguments: { rephrasable: false, front: "", back: "" }, status: 422, code: "not_rephrasable" },
   },
   {
-    create: createSourceCardsHandler, event: "ai_source_cards", model: OPENROUTER_MODEL, promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, maxBytes: MAX_SOURCE_CARDS_REQUEST_BYTES,
+    create: createSourceCardsHandler, event: "ai_source_cards", feature: "quizzes", model: OPENROUTER_MODEL, promptVersion: AI_SOURCE_CARDS_PROMPT_VERSION, maxBytes: MAX_SOURCE_CARDS_REQUEST_BYTES,
     body: sourceRequest,
     invalidBody: { ...sourceRequest, settings: { ...sourceRequest.settings, cardForms: [] } },
     tooLarge: { body: { ...sourceRequest, units: [{ id: "s1", label: "Seite 1", text: "x".repeat(15_001) }] }, code: "portion_too_large" },
@@ -99,7 +104,7 @@ const ROUTES = [
     invalidAnswer: { arguments: { cards: [sourceCard] }, status: 502, code: "invalid_response" },
   },
   {
-    create: createSummaryHandler, event: "ai_learning_summary", model: OPENROUTER_MODEL, promptVersion: AI_LEARNING_SUMMARY_PROMPT_VERSION, maxBytes: MAX_SUMMARY_REQUEST_BYTES,
+    create: createSummaryHandler, event: "ai_learning_summary", feature: "summaries", model: OPENROUTER_MODEL, promptVersion: AI_LEARNING_SUMMARY_PROMPT_VERSION, maxBytes: MAX_SUMMARY_REQUEST_BYTES,
     body: summaryRequest,
     invalidBody: { ...summaryRequest, settings: { ...summaryRequest.settings, material: "source" } },
     tooLarge: { body: { ...summaryRequest, units: [{ ...summaryRequest.units[0], text: "x".repeat(400_001) }] }, code: "material_too_large" },
@@ -122,6 +127,7 @@ function completion(tool: string, args: unknown, finishReason = "tool_calls") {
 
 function post(body: unknown, headers: Record<string, string> = {}, method = "POST") {
   return {
+    once() {},
     method,
     headers: { host: "core.example", origin: "https://core.example", authorization: "Bearer session-token", ...headers },
     bodyRead: false,
@@ -129,12 +135,17 @@ function post(body: unknown, headers: Record<string, string> = {}, method = "POS
   };
 }
 
-async function run(route: Route, request: Request, { reply, ...options }: Options & { reply?: () => Response } = {}) {
+async function run(route: Route, request: Request, { reply, onStart, ...options }: Options & { reply?: () => Response; onStart?: (res: EventEmitter) => void } = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const logs: Array<Record<string, unknown>> = [];
+  const uses: string[] = [];
   const handler = route.create({
     env: { OPENROUTER_API_KEY: "openrouter-secret" },
     authenticate: async (token) => { assert.equal(token, "session-token"); return "user-id"; },
+    quota: {
+      async reserve(token, job) { uses.push(`${token} ${job.feature}`); },
+      async settle(_token, _job, outcome) { uses.push(outcome); },
+    },
     log: (entry) => logs.push(entry),
     fetchImpl: async (url, init) => {
       calls.push({ url: String(url), init });
@@ -142,9 +153,10 @@ async function run(route: Route, request: Request, { reply, ...options }: Option
     },
     ...options,
   });
-  const res = { statusCode: 0, headers: new Map<string, string>(), body: "", setHeader(name: string, value: string) { this.headers.set(name.toLowerCase(), value); }, end(value: string) { this.body = value; } };
+  const res = Object.assign(new EventEmitter(), { statusCode: 0, writableEnded: false, headers: new Map<string, string>(), body: "", setHeader(name: string, value: string) { this.headers.set(name.toLowerCase(), value); }, end(value: string) { this.body = value; this.writableEnded = true; } });
+  onStart?.(res);
   await handler(request, res);
-  return { res, calls, logs, error: JSON.parse(res.body).error as { code: string; message: string } | undefined };
+  return { res, calls, logs, uses, error: JSON.parse(res.body).error as { code: string; message: string } | undefined };
 }
 
 for (const route of ROUTES) {
@@ -163,7 +175,7 @@ for (const route of ROUTES) {
       ...(route.tooLarge ? [["Fachgrenze", post(route.tooLarge.body), 413, route.tooLarge.code] as [string, Request, number, string]] : []),
     ];
     for (const [label, request, status, code, options] of cases) {
-      const { res, calls, logs, error } = await run(route, request, options);
+      const { res, calls, logs, uses, error } = await run(route, request, options);
       assert.equal(res.statusCode, status, label);
       if (code) assert.equal(error?.code, code, label);
       assert.ok(error?.message, label);
@@ -172,16 +184,17 @@ for (const route of ROUTES) {
       assert.equal(res.headers.get("allow"), status === 405 ? "POST" : undefined, label);
       assert.equal(res.headers.get("www-authenticate"), status === 401 ? "Bearer" : undefined, label);
       if (status === 401 || status === 503) assert.equal(request.bodyRead, false, label);
-      assert.deepEqual([calls.length, logs.length], [0, 0], label);
+      assert.deepEqual([calls.length, logs.length, uses.length], [0, 0, 0], label);
     }
   });
 
   test(`${route.event}: Hülle ruft den Provider einmal mit Serverschlüssel und protokolliert Kosten ohne Inhalte`, async () => {
-    const { res, calls, logs } = await run(route, post(route.body));
+    const { res, calls, logs, uses } = await run(route, post(route.body));
     assert.equal(res.statusCode, 200);
     assert.equal(res.headers.get("cache-control"), "private, no-store");
     assert.equal(res.headers.get("x-core-prompt-version"), route.promptVersion);
     assert.equal(JSON.parse(res.body).model, OPENROUTER_MODEL);
+    assert.deepEqual(uses, [`session-token ${route.feature}`, "result"]);
     assert.deepEqual(calls.map((call) => call.url), [OPENROUTER_CHAT_ENDPOINT]);
     assert.equal((calls[0].init?.headers as Record<string, string>).Authorization, "Bearer openrouter-secret");
     assert.equal(JSON.parse(String(calls[0].init?.body)).model, route.model);
@@ -204,7 +217,8 @@ for (const route of ROUTES) {
       [() => Response.json(completion(route.tool, route.invalidAnswer.arguments)), route.invalidAnswer.status, route.invalidAnswer.code, 0.002],
     ];
     for (const [reply, status, code, costUsd] of cases) {
-      const { res, calls, logs, error } = await run(route, post(route.body), { reply });
+      const { res, calls, logs, uses, error } = await run(route, post(route.body), { reply });
+      assert.deepEqual(uses, [`session-token ${route.feature}`, "failed"], code);
       assert.deepEqual([res.statusCode, error?.code, calls.length], [status, code, 1], code);
       assert.doesNotMatch(res.body, /provider details/, code);
       const { latencyMs: _latencyMs, ...entry } = logs[0];
@@ -213,3 +227,43 @@ for (const route of ROUTES) {
     }
   });
 }
+
+test("ohne freien Platz fragt die Route den Anbieter nicht", async () => {
+  for (const [limit, code, message] of [[0, "not_in_plan", "Quizze sind in deinem Tarif nicht enthalten."], [30, "quota_exhausted", "Dein Kontingent für Quizze ist für diesen Monat aufgebraucht."]] as const) {
+    const quota = createAiQuota({ SUPABASE_URL: "http://127.0.0.1", SUPABASE_PUBLISHABLE_KEY: "publishable", CORE_SERVER_KEY: "server-key" }, async (url, init) => {
+      const headers = new Headers(init?.headers);
+      assert.deepEqual([new URL(String(url)).pathname, headers.get("authorization"), headers.get("x-core-server-key")], ["/rest/v1/rpc/reserve_ai_use", "Bearer session-token", "server-key"]);
+      return Response.json({ allowed: false, limit });
+    });
+    const { res, calls, logs, error } = await run(ROUTES[2], post(ROUTES[2].body), { quota });
+    assert.deepEqual([res.statusCode, error, calls.length, logs.length], [403, { code, message }, 0, 0]);
+  }
+  const { error } = await run(ROUTES[0], post(ROUTES[0].body), { quota: createAiQuota({}) });
+  assert.equal(error?.code, "quota_unavailable");
+});
+
+test("ein Abbruch beendet die Anfrage an den Anbieter und zählt nicht, auch wenn dessen Antwort schon da ist", async () => {
+  const route = ROUTES[3];
+  let leave = () => {};
+  const onStart = (res: EventEmitter) => { leave = () => { res.emit("close"); }; };
+  const late = await run(route, post(route.body), { onStart, reply: () => { leave(); return Response.json(completion(route.tool, route.answer)); } });
+  assert.deepEqual([late.uses.at(-1), late.logs[0].outcome, late.logs[0].costUsd], ["failed", "cancelled", 0.002]);
+  let providerStopped = false;
+  const waiting = await run(route, post(route.body), {
+    onStart,
+    fetchImpl: (_url, init) => new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener("abort", () => { providerStopped = true; reject(init!.signal!.reason); });
+      leave();
+    }),
+  });
+  assert.deepEqual([providerStopped, waiting.uses.at(-1)], [true, "failed"]);
+});
+
+test("Zwischenschritte und leere Ergebnisse eines Quellenauftrags zählen nicht", async () => {
+  const route = ROUTES[2];
+  const { uses } = await run(route, post(route.body), { reply: () => Response.json(completion(route.tool, { cards: [], warnings: [] })) });
+  assert.deepEqual(uses, ["session-token quizzes", "step"]);
+  const { count: _count, items: _items, ...order } = sourceRequest;
+  const analysis = await run(route, post({ ...order, stage: "analyze", count: 3 }), { reply: () => Response.json(completion("record_learning_items", { items: [{ text: "ATP trägt Energie.", weight: 3, sources: ["s1"] }], warnings: [] })) });
+  assert.deepEqual([analysis.res.statusCode, analysis.uses], [200, ["session-token quizzes", "step"]]);
+});

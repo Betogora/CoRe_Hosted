@@ -5,7 +5,7 @@ import { createSyncSavedStatus } from "./accountSession.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { createImportCommands } from "./importCommands.ts";
 import type { ImportCloudSyncResult } from "./importCloudSyncTask.ts";
-import { openTestRepository } from "../../../tests/support/localReplica.ts";
+import { localHydration, openTestRepository } from "../../../tests/support/localReplica.ts";
 import type { AccountSyncEngine } from "./syncEngine.ts";
 import { createWorkspaceStore } from "./workspaceStore.ts";
 
@@ -30,7 +30,7 @@ async function setup({ userId = randomUUID() as string, syncEngine = null as Acc
     return state;
   };
   refresh();
-  const commands = createImportCommands({ store, repository, hydration: () => null, cloud: null, syncEngine: () => syncEngine, refresh });
+  const commands = createImportCommands({ store, repository, hydration: localHydration(repository), cloud: null, syncEngine: () => syncEngine, refresh });
   return { repository, store, commands };
 }
 

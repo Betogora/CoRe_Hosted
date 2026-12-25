@@ -54,6 +54,16 @@ test("nach fünf Fehlern in Folge pausiert die Anfrage fünf Minuten", async (co
   assert.ok(asked > beforePause);
 });
 
+test("ein leeres Kontingent pausiert sofort", async () => {
+  const { deck, cards, notes, index } = session(12);
+  let asked = 0;
+  const queue = createStudyVariantQueue(async () => { asked++; throw new AiCardVariantContractError("quota_exhausted", "aufgebraucht"); });
+  queue.prepare(index, [], null, notes, NOW, 0, "UTC");
+  for (const card of cards.slice(0, 10)) queue.answered(deck, card);
+  await settle();
+  assert.equal(asked, 4, "nur die parallel gestarteten Anfragen");
+});
+
 test("Karten, die sich nicht umformulieren lassen, halten die übrigen nicht auf", async () => {
   const { deck, cards, notes, index } = session(12);
   let asked = 0;

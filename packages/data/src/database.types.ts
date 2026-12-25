@@ -1071,14 +1071,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_exists: { Args: { p_user_id: string }; Returns: boolean }
       apply_entity_mutations: {
         Args: { p_device_id: string; p_rows: Json; p_table: string }
         Returns: Json
       }
+      choose_ai_plan: { Args: { p_plan: string }; Returns: Json }
       delete_account_entities: {
         Args: { p_device_id: string; p_rows: Json }
         Returns: undefined
       }
+      delete_own_account: { Args: never; Returns: undefined }
       get_account_bootstrap: {
         Args: { p_cursor?: string; p_limit?: number; p_max_bytes?: number }
         Returns: Json
@@ -1094,6 +1097,7 @@ export type Database = {
         }
         Returns: Json
       }
+      get_ai_quota: { Args: never; Returns: Json }
       get_deck_offline_manifest: {
         Args: {
           p_cursor?: string
@@ -1158,6 +1162,13 @@ export type Database = {
           similarity: number
         }[]
       }
+      list_stored_files: {
+        Args: never
+        Returns: {
+          bucket_id: string
+          name: string
+        }[]
+      }
       list_study_catalog: { Args: { p_deck_ids: string[] }; Returns: Json }
       load_reimport_targets: { Args: { p_guids: string[] }; Returns: Json }
       patch_account_profile: {
@@ -1199,6 +1210,14 @@ export type Database = {
       record_reviews_atomic: {
         Args: { p_device_id: string; p_reviews: Json }
         Returns: Json
+      }
+      reserve_ai_use: {
+        Args: { p_feature: string; p_job_id: string }
+        Returns: Json
+      }
+      settle_ai_use: {
+        Args: { p_feature: string; p_job_id: string; p_outcome: string }
+        Returns: undefined
       }
       undo_review_atomic: {
         Args: {

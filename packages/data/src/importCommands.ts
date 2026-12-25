@@ -23,8 +23,7 @@ export interface ImportedDeckPersistence {
 interface ImportCommandsContext {
   store: WorkspaceStore;
   repository: WorkspaceRepository;
-  /** The service follows the media store, which arrives after the workspace opened. */
-  hydration: () => WorkspaceHydrationService | null;
+  hydration: WorkspaceHydrationService;
   cloud: CloudClient | null;
   syncEngine: () => AccountSyncEngine | null;
   refresh: (options?: { preserveCardPages?: boolean }) => WorkspaceState | null;
@@ -73,9 +72,8 @@ export function createImportCommands(context: ImportCommandsContext) {
 
   /** The same package file after an interrupted takeover continues it. */
   async function commitImport(graph: ImportGraph, { onMedia, onCommittedCards, source, coreMode }: Pick<ImportCommitOptions, "onMedia" | "onCommittedCards" | "source"> & { coreMode?: ImportCoreMode }): Promise<ImportedDeckPersistence> {
-    const workspaceHydrationService = hydration();
     const profile = store.get().state?.profile;
-    const reimportTargets = workspaceHydrationService ? await workspaceHydrationService.prepareReimport(graph.ankiGuids) : undefined;
+    const reimportTargets = await hydration.prepareReimport(graph.ankiGuids);
     const interrupted = source ? await repository.getInterruptedImport() : null;
     const result = await repository.commitImportGraph(graph, {
       deckSettings: createGlobalDefaultDeckSettings(getGlobalSchedulerPreferences(profile), coreMode && { coreMode: coreMode.value }),

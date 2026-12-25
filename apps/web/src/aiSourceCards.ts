@@ -4,9 +4,11 @@ import { postAiRoute } from "#data/aiRouteRequest.ts";
 import {
   AI_SOURCE_CARDS_DEADLINE_MS, AI_SOURCE_CARDS_ENDPOINT, AiSourceCardsError, MAX_SOURCE_CARDS_PER_PORTION, MAX_SOURCE_PORTION_CHARS, MAX_SOURCE_PORTION_UNITS,
   MAX_SOURCE_SELECT_CHARS, MAX_SOURCE_SELECT_ITEMS, parseAiSourceCardsRequest, parseAiSourceCardsSuccess, questionKey,
-  type AiSourceCardsRequest, type AiSourceStageRequest, type AiSourceStageResult, type GeneratedSourceCard,
+  type AiSourceCardsJob, type AiSourceCardsRequest, type AiSourceStageRequest, type AiSourceStageResult, type GeneratedSourceCard,
 } from "#core/aiSourceCardsContract.ts";
+import { AI_NOT_IN_PLAN, AI_QUOTA_EXHAUSTED } from "#core/aiQuota.ts";
 import { MAX_AI_SOURCE_CHARS, aiSourceCardTarget, aiSourceFileError, type AiSourceCreationDraft, type AiSourceSettings } from "#core/aiSourceCreation.ts";
+import { makeId } from "#core/ids.ts";
 import { createManualNoteContent, type ManualNoteInput } from "#core/coreModel.ts";
 import type { Deck, NoteContent } from "#core/coreTypes.ts";
 import type { Database } from "#data/database.types.ts";
@@ -27,9 +29,9 @@ const ANALYSIS_SURPLUS = 2.5;
 const MIN_ANALYSIS_ITEMS = 3;
 
 /** Errors every further portion would hit the same way; the run stops instead of repeating them. */
-const STOPPING_ERROR_CODES = new Set([
+const STOPPING_ERROR_CODES = new Set<string>([
   "unauthorized", "auth_unavailable", "network_error", "missing_openrouter_api_key", "openrouter_auth_failed",
-  "provider_budget_exhausted", "rate_limited", "no_provider_endpoint",
+  "provider_budget_exhausted", "rate_limited", "no_provider_endpoint", "quota_unavailable", AI_QUOTA_EXHAUSTED, AI_NOT_IN_PLAN,
 ]);
 
 export interface SourceUnit { label: string; text: string; }
@@ -54,7 +56,7 @@ export interface AiSourceCardsRunResult {
   stopped: { reason: "cancelled" } | { reason: "error"; message: string } | null;
 }
 export interface AiSourceCardsProgress { stage: "analyze" | "select" | "write"; done: number; total: number }
-export type AiSourceCardsRequester = <R extends AiSourceCardsRequest>(request: R, signal: AbortSignal) => Promise<AiSourceStageResult<R>>;
+export type AiSourceCardsRequester = <R extends AiSourceCardsRequest>(request: R, signal: AbortSignal, jobId: string) => Promise<AiSourceStageResult<R>>;
 
 function chunk(text: string, max: number): string[] {
   const parts: string[] = [];
@@ -264,6 +266,7 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
 }): Promise<AiSourceCardsRunResult> {
   const plan = sourceCardsPlan(units, settings);
   const { portions } = plan;
+  const jobId = makeId();
   const limit = plan.direct?.count ?? plan.analyses.reduce((sum, analysis) => sum + analysis.count, 0);
   const result: AiSourceCardsRunResult = { proposals: [], warnings: [], discarded: 0, failed: [], target: plan.target, limit, unwritten: 0, unevaluated: [], stopped: null };
   const addWarnings = (warnings: readonly string[]) => { for (const warning of warnings) if (!result.warnings.includes(warning)) result.warnings.push(warning); };
@@ -274,7 +277,7 @@ export async function runAiSourceCards({ units, settings, request, signal, onPro
    */
   async function call<R extends AiSourceCardsRequest>(input: R, failure: string | null): Promise<AiSourceStageResult<R> | null> {
     try {
-      return await request(input, signal);
+      return await request(input, signal, jobId);
     } catch (error) {
       if (signal.aborted) { result.stopped ??= { reason: "cancelled" }; return null; }
       const message = error instanceof Error ? error.message : "Die KI hat nicht geantwortet.";
@@ -383,8 +386,8 @@ export function describeAiSourceCardsRun(result: AiSourceCardsRunResult): string
   return messages;
 }
 
-export async function requestAiSourceCards<R extends AiSourceCardsRequest>(request: R, supabase: SupabaseClient<Database> | null, signal: AbortSignal, fetchImpl: typeof fetch = globalThis.fetch): Promise<AiSourceStageResult<R>> {
-  const body = await postAiRoute(AI_SOURCE_CARDS_ENDPOINT, parseAiSourceCardsRequest(request), supabase, {
+export async function requestAiSourceCards<R extends AiSourceCardsRequest>(request: R, job: AiSourceCardsJob, supabase: SupabaseClient<Database> | null, signal: AbortSignal, fetchImpl: typeof fetch = globalThis.fetch): Promise<AiSourceStageResult<R>> {
+  const body = await postAiRoute(AI_SOURCE_CARDS_ENDPOINT, { ...parseAiSourceCardsRequest(request), job }, supabase, {
     fetchImpl, signal, timeoutMs: AI_SOURCE_CARDS_DEADLINE_MS + 5_000,
     fail: (code, message) => new AiSourceCardsError(code, message),
     messages: {

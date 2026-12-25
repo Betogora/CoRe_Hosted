@@ -3,10 +3,10 @@ import { reviewReturnContextToViewRoute } from "../appNavigation.ts";
 import type { CardDraftGuard } from "../appScreenProps.ts";
 import { collectDeckTreeIds } from "#core/coreWorkspace.ts";
 import { EXAM_SESSION_DECK_ID } from "#core/examPlanSettings.ts";
-import { createDeckLibraryModel } from "#core/libraryModel.ts";
 import { ActionDialog } from "../ui/coreUi.tsx";
 import { useStableCallback } from "../ui/useStableCallback.ts";
 import { useAppServices } from "../useAppServices.ts";
+import { useStudySessionPlan } from "../useStudySessionPlan.ts";
 import { useWorkspaceValue } from "../useWorkspaceStore.ts";
 import { StudyMode } from "./StudyMode.tsx";
 import type { StudyModeProps } from "./StudyMode.tsx";
@@ -19,7 +19,7 @@ const DeckSummariesPanel = React.lazy(() => import("./DeckSummariesPanel.tsx").t
 export function StudyModeWiring() {
   const { navigation, settings, clock, pomodoro, sync, study, cardCommands, cardEditorServices, mediaStore, learningContent } = useAppServices();
   const { studyRequest, deckSettings, navigateToRoute, navigateToViewNow } = navigation;
-  const { learningNow, learningDayKey, learningTimeZone, globalSchedulerPreferences } = clock;
+  const { learningDayKey, learningTimeZone, globalSchedulerPreferences } = clock;
   const shellDecks = useWorkspaceValue((snapshot) => snapshot.state?.decks);
   const userId = useWorkspaceValue((snapshot) => snapshot.state?.profile.userId);
   const summaryGuardRef = React.useRef<CardDraftGuard | null>(null);
@@ -63,21 +63,7 @@ export function StudyModeWiring() {
     } finally { setSavingLeave(false); }
   }
   const askStudyCardHelp = useStableCallback((...[request, signal]: Parameters<StudyModeProps["onAskCardHelp"]>) => cardCommands.askCardHelp(request, signal));
-  // The plan a session starts from; deck counts stay as they were at the start until a new learning day begins.
-  const studyDeckSummaries = useWorkspaceValue((snapshot) => studyRequest ? snapshot.deckSummaries : undefined);
-  const studySessionPlan = React.useMemo(() => {
-    const session = studyRequest && shellDecks && studyDeckSummaries?.has(studyRequest.deckId)
-      ? createDeckLibraryModel(shellDecks, {
-          now: learningNow,
-          dayStartHour: globalSchedulerPreferences.dayStartHour,
-          learnAheadMinutes: globalSchedulerPreferences.learnAheadMinutes,
-          timeZone: learningTimeZone,
-          deckSummaries: studyDeckSummaries,
-        }).rows.find((row) => row.id === studyRequest.deckId)?.dailyLearningSession
-      : null;
-    return session ? { progress: session.progress, initialCardCount: session.startableCount } : undefined;
-    // `learningNow` moves with every sync; the plan only needs the learning day.
-  }, [globalSchedulerPreferences, learningDayKey, learningTimeZone, shellDecks, studyDeckSummaries, studyRequest]);
+  const studySessionPlan = useStudySessionPlan(studyRequest?.deckId, clock);
   const studyDeck = studyRequest ? study.decks?.find((deck) => deck.id === studyRequest.deckId) ?? null : null;
   if (!studyDeck) return null;
   return (<>

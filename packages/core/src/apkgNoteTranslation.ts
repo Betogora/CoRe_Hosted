@@ -22,7 +22,7 @@ import {
   normalizeTags,
   splitAnkiSystemTags,
 } from "./coreModel.ts";
-import { makeId, stableContentHash, stableId } from "./ids.ts";
+import { ankiReviewId, makeId, stableId } from "./ids.ts";
 import { sanitizeNoteHtml } from "./htmlSafety.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
@@ -897,8 +897,7 @@ function translateStudy(ankiCard: any, history: AnkiReviewHistoryEntry[], resetA
 function reviewEvent(entry: AnkiReviewHistoryEntry, cardId: string): ImportReviewEvent {
   const scheduler = (state: ReviewSchedulerState, days: number, minutes: number | null) => ({ card: { state, intervalDays: days, intervalMinutes: minutes } });
   return {
-    // Named after the text IDs before UUIDs, so a reimport finds the events imported then.
-    id: stableId(stableContentHash({ source: "anki_revlog", reviewId: entry.reviewId, cardId: entry.cardId }, "review_anki")),
+    id: ankiReviewId(entry.cardId, entry.reviewId),
     cardId,
     rating: entry.rating,
     answeredAt: entry.answeredAt,

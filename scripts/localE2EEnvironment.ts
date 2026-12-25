@@ -8,6 +8,8 @@ const LOCAL_TWO_DEVICE_EMAIL = "core-two-device-local@example.com";
 const LOCAL_TWO_DEVICE_PASSWORD = "CoRe-Two-device-local-2026!";
 const LOCAL_AUTH_MAGIC_EMAIL = "core-auth-magic-local@example.com";
 const LOCAL_AUTH_MAGIC_PASSWORD = "CoRe-Auth-magic-local-2026!";
+/** Its hash is in supabase/seed.sql. */
+const LOCAL_SERVER_KEY = "core-local-server-key";
 const LOCAL_AUTH_RECOVERY_EMAIL = "core-auth-recovery-local@example.com";
 const LOCAL_AUTH_RECOVERY_PASSWORD = "CoRe-Auth-recovery-local-2026!";
 const LOCAL_AUTH_RECOVERY_NEXT_PASSWORD = "CoRe-Auth-recovery-next-2026!";
@@ -124,6 +126,7 @@ export function createLocalE2ERuntimeEnvironment(
     ...safeBaseEnvironment,
     VITE_SUPABASE_URL: String(supabaseUrl).replace(/\/$/, ""),
     VITE_SUPABASE_PUBLISHABLE_KEY: String(publishableKey).trim(),
+    CORE_SERVER_KEY: LOCAL_SERVER_KEY,
     CORE_E2E_EMAIL: LOCAL_E2E_EMAIL,
     CORE_E2E_PASSWORD: LOCAL_E2E_PASSWORD,
     CORE_E2E_ALLOW_ACCOUNT_RESET: "true",

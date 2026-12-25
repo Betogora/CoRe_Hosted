@@ -26,6 +26,9 @@ export function stableId(name: string): string {
   return formatUuid(`${hash.slice(0, 12)}5${hash.slice(13, 16)}${variant}${hash.slice(18, 32)}`);
 }
 
+/** The migration 20261224120000 builds the same ID in the database. */
+export const ankiReviewId = (ankiCardId: string, reviewId: string) => stableId(`review_anki:${ankiCardId}:${reviewId}`);
+
 export function stableContentHash(value: unknown, prefix = "hash"): string {
   const input = JSON.stringify(value ?? "");
   let hash = 2166136261;
