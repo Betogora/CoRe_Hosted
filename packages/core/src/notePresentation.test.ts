@@ -619,6 +619,16 @@ test("Baut ein Script die Vorderseite, fragen die Fragefelder unter ihrem Text u
   assert.match(bodyOf(answer), /<details open>/);
 });
 
+test("Schreibt erst ein Script die Antwort, folgen seine Felder; zeigt die Rückseite selbst eine, bleiben sie weg", async () => {
+  const options = {
+    fields: [["Satz", "prompt"], ["Bild", "answer"], ["Übersetzung", "extra"]] satisfies Array<[string, NoteField["role"]]>,
+    interaction: { kind: "reveal", prompts: [{ key: "anki-0", name: "K", instruction: "", questionFieldIds: ["f0"], answerFieldIds: ["f1"], requires: null, typeInFieldId: null }] } satisfies NoteContent["interaction"],
+  };
+  const answer = async (back: string) => (await renderLayout(layoutSource(["Satz", "Bild", "Übersetzung"], "{{Satz}}", `${back}<script>zeige("{{Übersetzung}}")</script>`, {}), ["Он говорит", "Mann", "Er spricht"], "answer", options)).accessibleText;
+  assert.match(await answer("{{Satz}}"), /Übersetzung Er spricht$/);
+  assert.doesNotMatch(await answer("{{Satz}}{{Bild}}"), /Er spricht/);
+});
+
 test("Zeigt die Vorderseite ohne Script nur eingeklappte Hinweise, steht das Fragefeld darüber, wie das CSS es zeigt", async () => {
   const front = "<div hidden>{{Wort}}</div><div id=ziel></div><details><summary>Hinweis</summary>{{Satz}}</details><script>build()</script>";
   const source = layoutSource(["Wort", "Satz", "Antwort"], front, "{{Antwort}}", { css: `${PLAIN_CSS} .wort rt { opacity: 0 }` });

@@ -413,6 +413,7 @@ interface CoreTemplate {
   concealed: Record<"front" | "back", string[]>;
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
   inTags: string[];
+  inScripts: string[];
   /** A field as the CSS shows it on a side. */
   field: Record<"question" | "answer", ReturnType<typeof visibleField>>;
 }
@@ -432,6 +433,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const visible = new Set([...fieldIds(front), ...fieldIds(back)]);
     const [markupFront, markupBack] = [template.front, template.back].map((html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, ""));
     const invisible = (html: string) => [...new Set(fieldIds(templateNodes(source, html)))].filter((id) => !visible.has(id));
+    const scripts = `${template.front}${template.back}`.match(/<script\b[\s\S]*?<\/script>/gi)?.join("").match(/\{\{[^{}#^/]+\}\}/g) ?? [];
     const concealed = { front: invisible(markupFront.replace(/<[^>]*>/g, "")), back: invisible(markupBack.replace(/<[^>]*>/g, "")) };
     prepared = {
       front, back, clean,
@@ -453,6 +455,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
         }]];
       })),
       concealed,
+      inScripts: invisible(scripts.join("")),
       inTags: invisible(markupFront + markupBack).filter((id) => !concealed.front.includes(id) && !concealed.back.includes(id)),
       field: { question: visibleField(template.front, source.css, template.ordinal, "front"), answer: visibleField(template.back, source.css, template.ordinal, "back") },
     };
@@ -670,10 +673,10 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   let answer = expandSide(back, answerContext);
   if (cloze && !answerContext.deletion) answer = question + answer;
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
-  return {
-    ...shared, answer,
-    extras: [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source")],
-  };
+  const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source")];
+  // An answer that would hold nothing beyond the question was up to a script; its fields follow instead.
+  const solved = extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
+  return { ...shared, answer, extras: solved ? extras : fields(unasked(prepared.inScripts)) };
 }
 
 /** Null when the question side would show nothing, e.g. because a script was meant to fill it. */
