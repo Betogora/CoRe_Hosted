@@ -170,7 +170,7 @@ test("Kartenbausteine: Eine spät geladene Kartenschrift lädt den Rahmen nicht 
   await expect(root.locator(".katex")).toHaveCount(4);
   await root.evaluate((element) => { element.dataset.firstDocument = "true"; });
   releaseFont();
-  await expect(root.locator("style")).toContainText('@font-face{font-family:"Manrope Variable"');
+  await expect.poll(() => root.locator("style").textContent()).toContain('@font-face{font-family:"Manrope Variable"');
   await expect(root).toHaveAttribute("data-first-document", "true");
 });
 
