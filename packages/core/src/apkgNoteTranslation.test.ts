@@ -680,3 +680,31 @@ test("Lernstand: jede Anki-Bewertung behält eine eigene Kennung, auch wenn 32 B
   // From `extensions.uuid_generate_v5` as in migration 20261224120000.
   assert.equal(graph.reviewEvents[0].id, "0418fd02-ea14-5f5b-83bb-aefb3b5cad1f");
 });
+
+test("Ist das erste Feld leer, aus dem ein Script wählt, fragt das nächste gefüllte", async () => {
+  const picked = model("11", ["Lösung", "Bild 1", "Bild 2"], [["<i hidden>{{Bild 1}}</i><i hidden>{{Bild 2}}</i><script>pick()</script>", "{{FrontSide}}<hr id=answer>{{Lösung}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: picked }, notes: [note("100", "11", ["A", "eins", "zwei"]), note("101", "11", ["B", "", "zwei"])], cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.notes.map(({ content }) => content.interaction.kind === "reveal" && content.interaction.prompts[0].questionFieldIds), [["f1"], ["f2"]]);
+  assert.deepEqual(graph.notes[1].content.fields.map((item) => item.role), ["answer", "prompt", "prompt"]);
+});
+
+test("Ohne Lösung im Feld fragt eine Karte wie in Anki nicht nach einer Eingabe", async () => {
+  const typed = model("11", ["Frage", "Lösung"], [["{{Frage}}{{type:Lösung}}", "{{FrontSide}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: typed }, notes: [note("100", "11", ["A", "B"]), note("101", "11", ["C", ""])], cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.notes.map(({ content }) => content.interaction.kind === "reveal" && content.interaction.prompts[0].typeInFieldId), ["f1", null]);
+});
+
+test("Eine leere Option zwischen anderen verschiebt die Lösung einer Auswahlfrage nicht", async () => {
+  const quiz = model("11", ["Question", "QType", "Q_1", "Q_2", "Q_3", "Answers"], [['{{Question}}<table id="qtable"></table>', "{{Answers}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: quiz }, notes: [note("100", "11", ["A", "2", "x", "", "z", "0 0 1"]), note("101", "11", ["B", "2", "x", "", "z", "0 1"])], cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+
+  for (const { content } of graph.notes) assert.deepEqual(content.interaction.kind === "choice" && content.interaction.options.map(({ html, correct }) => [html, correct]), [["x", false], ["z", true]]);
+});

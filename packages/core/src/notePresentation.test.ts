@@ -725,3 +725,50 @@ test("Steht die Eingabe nur auf der Vorderseite, zeigt das wiederholte {{FrontSi
   assert.equal((await renderLayout(source, ["2 + 2?", "vier"], "answer", options)).accessibleText, "2 + 2? vier");
   assert.match((await renderLayout(source, ["2 + 2?", "vier"], "answer", { ...options, typedAnswer: "drei" })).accessibleText, /^2 \+ 2\? Deine Antwort drei Richtig vier$/);
 });
+
+test("Eine Bildverdeckung zeigt die Texte ihrer Vorlage um das Bild und die Lösungstexte erst hinten", async () => {
+  const names = ["Masken", "Bild", "Titel", "Merksatz"];
+  const picture = '<div hidden>{{cloze:Masken}}</div><div>{{Bild}}</div><button onclick="toggle()">Masken umschalten</button>';
+  const source = layoutSource(names, `<p>Testat 2</p>{{#Titel}}<h3>{{Titel}}</h3>{{/Titel}}${picture}<p>{{Subdeck}}</p>`, `<p>Testat 2</p><h3>{{Titel}}</h3>${picture}{{#Merksatz}}<p>Merke:</p>{{Merksatz}}{{/Merksatz}}`, { css: PLAIN_CSS, kind: 1 });
+  const masks = [{ id: "m1", ordinal: 1, alwaysOccluded: false, shape: { kind: "rect" as const, left: .1, top: .1, width: .2, height: .2, angle: 0 } }];
+  const show = async (side: "question" | "answer", front = source) => {
+    const fields = [{ ...field("f2", "prompt", "Handwurzel"), name: "Titel" }, { ...field("f3", "extra", "Recessus"), name: "Merksatz" }];
+    const graph = createNote({ content: content({ kind: "image-occlusion", image: "hand.png", mode: "hide-one-guess-one", masks }, fields), deckId: "deck", media: { "hand.png": "a".repeat(40) } });
+    const note = { ...graph.note, noteTypeSourceId: "vorlage", translator: { id: "anki-image-occlusion", version: 4 } };
+    return renderCard({ note, card: graph.cards[0], side, surface: "review", theme, noteTypeSource: front, deckName: "Anatomie::Hand" });
+  };
+  const question = await show("question");
+  assert.equal(question.accessibleText, "Testat 2 Handwurzel Hand");
+  assert.match(bodyOf(question), /Handwurzel<\/h3><div><div class="core-occlusion"><img src="hand\.png"[\s\S]*mask-target[\s\S]*<p>Hand<\/p>/);
+  const answer = await show("answer");
+  assert.equal(answer.accessibleText, "Testat 2 Handwurzel Merke: Recessus");
+  assert.equal((answer.srcdoc.match(/class="core-occlusion"/g) ?? []).length, 1);
+  const withoutPicture = await show("question", layoutSource(names, "<p>Testat 2</p>{{Titel}}<script>draw()</script>", "{{Titel}}", { css: PLAIN_CSS, kind: 1 }));
+  assert.match(bodyOf(withoutPicture), /Handwurzel<div class="core-occlusion">/);
+});
+
+test("Eine Auswahlfrage zeigt die Texte ihrer Vorlage, aber keine Beschriftung ihrer Optionen und Lösung", async () => {
+  const names = ["Frage", "A", "B", "Lösung", "Warum"];
+  const options = '<div class="o">leer</div><div class="o">leer</div>';
+  const source = layoutSource(names, `<p>Fach: Chemie</p>{{Frage}}${options}<p>A) {{A}}</p><p><b>B)</b> {{B}}</p><script>build()</script>`, "{{Frage}}<p>Richtig ist: {{Lösung}}</p><p>Begründung:</p>{{Warum}}<script>build()</script>", { css: PLAIN_CSS });
+  const interaction = { kind: "choice" as const, mode: "single" as const, options: [{ id: "o1", html: "Gold", correct: true }, { id: "o2", html: "Blei", correct: false }] };
+  const show = (side: "question" | "answer", template = source) => {
+    const graph = createNote({ content: content(interaction, [{ ...field("f0", "prompt", "Au?"), name: "Frage" }, { ...field("f4", "extra", "Aurum"), name: "Warum" }]), deckId: "deck" });
+    const note = { ...graph.note, noteTypeSourceId: "vorlage", translator: { id: "multiple-choice-for-anki", version: 2 } };
+    return renderCard({ note, card: graph.cards[0], side, surface: "review", theme, noteTypeSource: template });
+  };
+  assert.equal((await show("question")).accessibleText, "Fach: Chemie Au?");
+  assert.deepEqual((await show("question")).interactions, ["choice"]);
+  assert.equal((await show("answer")).accessibleText, "Begründung: Aurum");
+  const scripted = layoutSource(names, "<div id=q></div><script>build('{{Frage}}')</script>", "<div id=q></div><script>build('{{Warum}}')</script>", { css: PLAIN_CSS });
+  assert.equal((await show("question", scripted)).accessibleText, "Au?");
+  assert.equal((await show("answer", scripted)).accessibleText, "Warum Aurum");
+});
+
+test("Ein Lückenhinweis behält Formatierung und Bild; eine Lücke darin gehört wie in Anki zum Text", async () => {
+  const value = content({ kind: "cloze" }, [field("Text", "prompt", '{{c1::Natrium::<i>Metall</i> <img src="na.png">}} und {{c2::Salz::Stoff {{c3::weiß}} fest}}')]);
+  assert.match((await render(value, "question", "cloze:1")).srcdoc, /<mark class="core-active-cloze">\[<i>Metall<\/i> <img src="na\.png"/);
+  assert.equal((await render(value, "question", "cloze:2")).accessibleText, "Natrium und [Stoff ]");
+  assert.equal((await render(value, "question", "cloze:3")).accessibleText, "Natrium und Salz[…] fest");
+  assert.equal((await render(value, "answer", "cloze:2")).accessibleText, "Natrium und Salzweiß fest");
+});
