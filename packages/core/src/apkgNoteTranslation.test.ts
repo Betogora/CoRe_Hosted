@@ -141,6 +141,24 @@ test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async
   assert.deepEqual((await translate("Rom|Paris", "A")).fields.map((field) => field.name), ["Kind", "Question"], "die Felder stehen wie auf der Vorderseite");
 });
 
+test("Quizvorlagen ohne Lösungsfeld: richtig ist die markierte oder die erste Option der Quelle", async () => {
+  const translate = async (names: string[], front: string, rows: string[][]) => (await translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", names, [[front, "{{FrontSide}}"]]) },
+    notes: rows.map((row, index) => note(String(100 + index), "2", row)), cards: rows.map((_row, index) => card(String(200 + index), String(100 + index))),
+  }), { importedAt: IMPORTED_AT })).notes.map(({ content: { interaction } }) => interaction.kind === "choice" ? interaction.options.map((option) => `${option.html}${option.correct ? "+" : ""}`) : interaction.kind);
+
+  const flags = ["questionText", "answer1", "answer2", "is-correct-answer-1", "is-correct-answer-2"];
+  assert.deepEqual(await translate(flags, "{{questionText}}<i hidden>{{answer1}}{{answer2}}</i><script>baue()</script>", [
+    ["Welche?", "Rom", "Paris", "false", "true"], ["Welche?", "Rom", "Paris", "false", ""],
+  ]), [["Rom", "Paris+"], "reveal"]);
+
+  const quizzes = await translate(["Front", "Choices"], '{{Front}}<textarea id="multiple-choice-choices" hidden>{{Choices}}</textarea><script>baue()</script>',
+    Array.from({ length: 8 }, (_, index) => [`Frage ${index}`, `Richtig ${index}<br>Falsch A<br>Falsch B`]));
+  assert.ok(quizzes.every((options, index) => Array.isArray(options) && options.length === 3 && options.includes(`Richtig ${index}+`)));
+  assert.ok(new Set(quizzes.map((options, index) => options.indexOf(`Richtig ${index}+`))).size > 1, "die Stelle verrät die Lösung nicht");
+  assert.deepEqual(await translate(["Front", "Choices"], "{{Front}}<i hidden>{{Choices}}</i><script>baue()</script>", [["Frage", "Rom<br>Paris"]]), ["reveal"], "ohne das bekannte Script bleibt die Lösung offen");
+});
+
 test("Quizvorlagen behalten Fallbericht, alle Karten und die Frage, wenn keine Auswahlfrage entsteht", async () => {
   const names = ["ID", "Passage", "Question", "Option A", "Option B", "Answer"];
   const front = "{{Passage}}<p>{{Question}}</p>{{Option A}}{{Option B}}<script>baue()</script>";
