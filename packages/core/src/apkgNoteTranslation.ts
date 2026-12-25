@@ -1101,12 +1101,13 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
   const media = mediaResolver(pkg.media.files);
   // Field text references canonical names after `media.rewrite`; each note keeps the SHA-1 of the names it uses.
   const mediaSha1ByName = Object.fromEntries([...media.canonical].map((file) => [file.name, file.sha1]));
-  const scriptTexts = Object.values(pkg.models).some((raw) => runsScripts(normalizeModel(raw), GENERIC)) ? await scriptFiles(pkg.media.files) : new Map<string, string>();
+  const models = new Map(Object.entries(pkg.models).map(([id, raw]) => [id, normalizeModel(raw)]));
+  const scriptTexts = [...models.values()].some((model) => runsScripts(model, GENERIC)) ? await scriptFiles(pkg.media.files) : new Map<string, string>();
   const plans = new Map<string, { model: AnkiModel; plan: NotetypePlan; source: NoteTypeSource; report: ApkgNotetypeReport; layoutMedia: string[] }>();
   const planFor = (notetypeId: string) => {
     const known = plans.get(notetypeId);
     if (known) return known;
-    const model = normalizeModel(pkg.models[notetypeId]);
+    const model = models.get(notetypeId) ?? normalizeModel(undefined);
     const plan = planNotetype(model);
     const generic = plan.translator.id === GENERIC.id;
     const scripted = runsScripts(model, plan.translator);

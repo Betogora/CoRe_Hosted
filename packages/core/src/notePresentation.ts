@@ -353,7 +353,7 @@ interface LayoutContext {
   /** A deletion of this card was shown. */
   deletion: boolean;
   /** Expands to the markup of Anki's page, which the template's scripts expect. */
-  page?: boolean;
+  page: boolean;
   /** What becomes of `{{type:cloze:}}`, which has no input in CoRe; null until one is met. */
   typedCloze: "hidden" | "shown" | null;
 }
@@ -654,10 +654,10 @@ function cardNumber({ card, template }: TemplateCard) {
   return Number.isFinite(deletion) ? deletion : template.ordinal + 1;
 }
 
-/** In Anki's order. */
-const sortedTags = (tags: string[]) => tags.length < 2 ? tags : tags.map((tag) => [tag.toLowerCase(), tag]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, tag]) => tag);
+/** In Anki's order, which imported tags mostly have. */
+const sortedTags = (tags: string[]) => tags.every((tag, index) => !index || tags[index - 1].toLowerCase() <= tag.toLowerCase()) ? tags : tags.map((tag) => [tag.toLowerCase(), tag]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, tag]) => tag);
 
-function questionContext(input: TemplateCard): LayoutContext {
+function questionContext(input: TemplateCard, page = false): LayoutContext {
   const { note, card, source, template, deckName, typedAnswer } = input;
   const ordinal = cardNumber(input);
   return {
@@ -673,6 +673,7 @@ function questionContext(input: TemplateCard): LayoutContext {
     solved: false,
     shown: new Set(),
     deletion: false,
+    page,
     typedCloze: null,
   };
 }
@@ -751,8 +752,7 @@ interface LayoutRequest extends TemplateCard { side: LayoutSide; surface: "revie
 function expandSides(input: TemplateCard, side: LayoutSide, page = false): { question: string; answer: string } {
   const { source, template } = input;
   const ast = layoutAst(source, template);
-  const context = questionContext(input);
-  context.page = page;
+  const context = questionContext(input, page);
   const question = expandSide(ast.front, context);
   if (side === "question") return { question, answer: "" };
   // In Anki the comparison takes the place of the input, also in the repeated front.
