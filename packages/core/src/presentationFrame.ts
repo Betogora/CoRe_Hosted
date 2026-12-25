@@ -10,7 +10,7 @@ export const ZOOMABLE_IMAGE = "img:not(:is(a, .core-occlusion, #image-occlusion-
  */
 export function buildSrcdoc(html: string, css: string, theme: CoreTheme, reviewSurface = false, cardClass = ""): string {
   const background = reviewSurface ? "transparent" : theme === "dark" ? "#17151f" : "#ffffff";
-  const foreground = theme === "dark" ? "#f4f0ff" : "#211b2b";
+  const foreground = theme === "dark" ? "#f4f0ff" : cardClass ? "#020202" : "#211b2b";
   const separator = theme === "dark" ? "#536078" : "#d5dbe5";
   const muted = theme === "dark" ? "#8b96a2" : "#6b7280";
   const thumb = `color-mix(in srgb,${muted} 45%,transparent)`;
