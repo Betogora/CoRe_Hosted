@@ -34,6 +34,8 @@ const NUMERIC: Record<string, [attribute: string, fallback: number]> = { colSpan
 const ADDRESSES = words("href src poster");
 const HANDLERS = words("onclick ondblclick onmousedown onmouseup onmouseover onmouseout onmousemove onmouseenter onmouseleave ontouchstart ontouchend ontouchmove ontouchcancel onkeydown onkeyup onkeypress onchange oninput onload onerror onfocus onblur onsubmit onended onplay onpause onplaying ontimeupdate onloadedmetadata oncanplay oncanplaythrough onloadeddata oncontextmenu onpointerdown onpointerup onpointermove onpointercancel ontoggle onscroll onresize onwheel ondragstart ondragover ondragend ondrop ondragenter ondragleave ondrag onanimationend ontransitionend onselectstart onbeforeunload onunload onhashchange onpopstate onmessage onvolumechange onseeked onseeking onwaiting onstalled onprogress ondurationchange onratechange onabort onpageshow onpagehide onorientationchange onselect onreset oninvalid");
 const BLOCK = words("address article aside blockquote body center dd details dialog dir div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr html legend li listing main menu nav ol optgroup option p plaintext pre search section summary ul xmp");
+const BOLD = words("b strong th h1 h2 h3 h4 h5 h6");
+const MONOSPACE = words("code kbd pre samp tt");
 const UNSEEN = words("area base basefont datalist head link meta noembed noframes noscript param rp script style template title");
 const names = Object.fromEntries(Object.entries({ element: browserNames.element, svg: browserNames.svg, document: browserNames.document, window: browserNames.window }).map(([key, value]) => [key, words(value)]));
 const tagNames = new Map(Object.entries(browserNames.tags as Record<string, string>).map(([tag, value]) => [tag, words(value)]));
@@ -584,11 +586,17 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     if (/var\(/.test(best)) best = best.replace(/var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)/g, (_match, variable: string, fallback = "") => computed(element, variable) || fallback.trim());
     if (best && !/^(?:inherit|unset|initial|revert)$/.test(best)) return best;
     if (!inherits) return "";
+    if (name === "font-weight" && BOLD.has(element.localName)) return "700";
+    if (name === "font-family" && MONOSPACE.has(element.localName)) return "monospace";
     if ((best === "inherit" || INHERITED.test(name)) && element.parentElement) return computed(element.parentElement, name);
     if (name === "display") return element.getAttribute("hidden") !== null || UNSEEN.has(element.localName) ? "none" : BLOCK.has(element.localName) ? element.localName === "li" ? "list-item" : "block" : ({ table: "table", tr: "table-row", td: "table-cell", th: "table-cell", tbody: "table-row-group", button: "inline-block", input: "inline-block", select: "inline-block", textarea: "inline-block" } as Record<string, string>)[element.localName] ?? "inline";
     if (name.startsWith("--")) return "";
-    const initial = ({ visibility: "visible", opacity: "1", position: "static", float: "none", "pointer-events": "auto", "white-space": "normal", direction: "ltr", "text-align": "start", "z-index": "auto", "animation-name": "none", content: "normal" } as Record<string, string>)[name];
+    const initial = ({ visibility: "visible", opacity: "1", position: "static", float: "none", "pointer-events": "auto", "white-space": "normal", direction: "ltr", "text-align": "start", "z-index": "auto", "animation-name": "none", content: "normal", "font-weight": "400", "font-family": '"Times New Roman"' } as Record<string, string>)[name];
     return initial ?? refuse(`getComputedStyle ${name}`);
+  };
+  const fontWeight = (element: any): string => {
+    const value = computed(element, "font-weight");
+    return ({ normal: "400", bold: "700" } as Record<string, string>)[value] ?? (/^\d+$/.test(value) ? value : refuse(`font-weight ${value}`));
   };
   /** Pixels of the text; sizes that follow the window end the run. */
   const fontSize = (element: any): number => {
@@ -600,17 +608,26 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     return Number(number) * (unit === "px" ? 1 : unit === "pt" ? 4 / 3 : unit === "rem" ? (element.localName === "html" ? 16 : fontSize(document.documentElement)) : unit === "%" ? parent() / 100 : parent());
   };
   /** Values that are the same however wide the card is. */
-  const LAYOUT_FREE = /^(?:display|visibility|opacity|position|float|pointer-events|white-space|direction|text-align|z-index|animation-name)$/;
+  const LAYOUT_FREE = /^(?:display|visibility|opacity|position|float|pointer-events|white-space|direction|text-align|z-index|animation-name|font-family)$/;
   const getComputedStyle = (element: any, pseudo?: string | null) => {
     if (pseudo) refuse("getComputedStyle pseudo");
     if (!(element instanceof Element)) throw new TypeError("parameter 1 is not of type 'Element'.");
     const read = (name: string) => {
+      if (/^font-(?:size|weight|family)$/.test(name)) for (let node = element; node instanceof Element; node = node.parentElement) if (computed(node, "font", false)) refuse("getComputedStyle font");
       if (name === "font-size") return `${fontSize(element)}px`;
+      if (name === "font-weight") return fontWeight(element);
       if (!name.startsWith("--") && !LAYOUT_FREE.test(name)) refuse(`getComputedStyle ${name}`);
       const value = computed(element, name);
       return name === "display" && value !== "none" && !element.isConnected ? "" : value;
     };
     return new Proxy({} as any, { get: (_target, key) => typeof key === "symbol" ? undefined : key === "getPropertyValue" ? (name: string) => read(String(name)) : key in Object.prototype ? (Object.prototype as any)[key] : read(kebab(key)) });
+  };
+  /** An estimate from the usual widths of a sans-serif font: no two devices agree on the exact one. */
+  const textWidth = (text: string, font: string) => {
+    const [, pixels] = /(?:^|\s)([\d.]+)px\b/.exec(font) ?? refuse(`canvas font ${font}`);
+    let width = 0;
+    for (const character of text) width += /[\s.,:;!'|ijlIft()[\]/\\]/.test(character) ? .28 : /[•·"*r°-]/.test(character) ? .35 : /[mwMW@%]/.test(character) ? .87 : /[A-Z&]/.test(character) ? .69 : character < "\u2000" || /[–‘’“”€]/.test(character) ? .55 : 1;
+    return width * Number(pixels);
   };
   const isRendered = (element: any): boolean => { for (let node = element; node instanceof Element; node = node.parentElement) if (computed(node, "display") === "none") return false; return true; };
 
@@ -765,6 +782,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       this.replaceKids(lines.flatMap((line, index) => [...(index ? [createElement("br")] : []), ...(line ? [new Text(line)] : [])]));
     }
     get outerText() { return this.innerText; }
+    /** Nothing for hidden elements and an estimate for text in the line; every other size needs a layout. */
+    get offsetWidth() {
+      if (!this.isConnected || !isRendered(this)) return 0;
+      if ([this, ...this.descendants()].some((node) => node instanceof Element && (computed(node, "display") !== "inline" || /^(?:img|br|audio|video|svg|canvas|iframe|object|embed)$/.test(node.localName)))) refuse("element.offsetWidth");
+      return Math.min(WIDTH, Math.ceil(textWidth(visibleText(this), `${fontSize(this)}px`)));
+    }
     get isContentEditable() { return /^(?:|true)$/.test(this.getAttribute("contenteditable") ?? "false"); }
     get contentEditable() { return this.getAttribute("contenteditable") ?? "inherit"; }
     set contentEditable(value) { this.setAttribute("contenteditable", value); }
@@ -984,6 +1007,20 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     show() { this.setAttribute("open", ""); } showModal() { this.setAttribute("open", ""); }
     close() { this.removeAttribute("open"); later(() => dispatch(this, new Event("close")), 0); }
   }
+  /** Measures a text, as scripts do that indent it; drawing ends the run. */
+  class HTMLCanvasElement extends HTMLElement {
+    getContext(kind: string) {
+      if (kind !== "2d") refuse(`canvas ${kind}`);
+      const context: Record<string, unknown> = {
+        font: "10px sans-serif",
+        measureText: (text: unknown) => new Proxy({ width: textWidth(String(text), String(context.font)) } as any, { get: (target, key) => typeof key === "symbol" || key in target ? target[key] : refuse(`measureText.${key}`) }),
+      };
+      return new Proxy(context, {
+        get: (target, key) => typeof key === "symbol" || key in target ? target[key as string] : refuse(`canvas.${key}`),
+        set: (target, key, value) => { if (key !== "font") refuse(`canvas.${String(key)}`); target.font = String(value); return true; },
+      });
+    }
+  }
   class HTMLLIElement extends HTMLElement {
     get value(): any { return Number.parseInt(this.getAttribute("value") ?? "", 10) || 0; }
     set value(value) { this.setAttribute("value", value); }
@@ -1015,7 +1052,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   elementClass("dialog", "HTMLDialogElement", HTMLDialogElement);
   elementClass("li", "HTMLLIElement", HTMLLIElement);
   elementClass("progress meter", "HTMLProgressElement", HTMLProgressElement);
-  for (const [tags, name] of [["div", "HTMLDivElement"], ["span", "HTMLSpanElement"], ["p", "HTMLParagraphElement"], ["br", "HTMLBRElement"], ["hr", "HTMLHRElement"], ["ul", "HTMLUListElement"], ["ol", "HTMLOListElement"], ["dl", "HTMLDListElement"], ["h1 h2 h3 h4 h5 h6", "HTMLHeadingElement"], ["pre", "HTMLPreElement"], ["details", "HTMLDetailsElement"], ["canvas", "HTMLCanvasElement"], ["link", "HTMLLinkElement"], ["source", "HTMLSourceElement"], ["fieldset", "HTMLFieldSetElement"], ["legend", "HTMLLegendElement"], ["body", "HTMLBodyElement"], ["head", "HTMLHeadElement"], ["blockquote q", "HTMLQuoteElement"], ["picture", "HTMLPictureElement"], ["output", "HTMLOutputElement"], ["optgroup", "HTMLOptGroupElement"], ["object", "HTMLObjectElement"], ["embed", "HTMLEmbedElement"]]) elementClass(tags, name);
+  for (const [tags, name] of [["div", "HTMLDivElement"], ["span", "HTMLSpanElement"], ["p", "HTMLParagraphElement"], ["br", "HTMLBRElement"], ["hr", "HTMLHRElement"], ["ul", "HTMLUListElement"], ["ol", "HTMLOListElement"], ["dl", "HTMLDListElement"], ["h1 h2 h3 h4 h5 h6", "HTMLHeadingElement"], ["pre", "HTMLPreElement"], ["details", "HTMLDetailsElement"], ["link", "HTMLLinkElement"], ["source", "HTMLSourceElement"], ["fieldset", "HTMLFieldSetElement"], ["legend", "HTMLLegendElement"], ["body", "HTMLBodyElement"], ["head", "HTMLHeadElement"], ["blockquote q", "HTMLQuoteElement"], ["picture", "HTMLPictureElement"], ["output", "HTMLOutputElement"], ["optgroup", "HTMLOptGroupElement"], ["object", "HTMLObjectElement"], ["embed", "HTMLEmbedElement"]]) elementClass(tags, name);
+  elementClass("canvas", "HTMLCanvasElement", HTMLCanvasElement);
   elementClass("html", "HTMLHtmlElement", class extends HTMLElement { get clientWidth() { return WIDTH; } get clientHeight() { return HEIGHT; } });
   elementClass("iframe", "HTMLIFrameElement", class extends HTMLElement { contentWindow = { postMessage: nothing }; contentDocument = null; });
   // Nothing on a card is one of these, but scripts ask.
@@ -1254,6 +1292,75 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   /** Sizes need a layout, so only a script that never asks for one goes on. */
   class ResizeObserver { observe() { refuse("ResizeObserver"); } unobserve() { /* */ } disconnect() { /* */ } }
 
+  /** Nobody scrolls here: what a script waits to see come into view counts as seen, as after reading the whole card. */
+  class IntersectionObserver {
+    targets = new Set<unknown>();
+    callback: (entries: any[], observer: IntersectionObserver) => void;
+    constructor(callback: (entries: any[], observer: IntersectionObserver) => void) { this.callback = callback; }
+    observe(target: unknown) {
+      if (!(target instanceof Element)) throw new TypeError("Failed to execute 'observe' on 'IntersectionObserver': parameter 1 is not of type 'Element'.");
+      if (this.targets.has(target)) return;
+      this.targets.add(target);
+      const known: any = { target, isIntersecting: true, intersectionRatio: 1 };
+      const entry = new Proxy(known, { get: (_target, key) => typeof key === "symbol" || key in known ? known[key] : refuse(`IntersectionObserverEntry.${key}`) });
+      later(() => { if (this.targets.has(target) && isRendered(target)) this.callback([entry], this); }, 16);
+    }
+    unobserve(target: unknown) { this.targets.delete(target); }
+    disconnect() { this.targets.clear(); }
+    takeRecords() { return []; }
+  }
+
+  class URLSearchParams {
+    pairs: Array<[string, string]>;
+    changed: () => void = nothing;
+    constructor(source: any = "") {
+      const plain = (text: string) => decodeURIComponent(text.replace(/\+/g, " "));
+      this.pairs = typeof source === "string" ? source.replace(/^\?/, "").split("&").filter(Boolean).map((part) => { const [key, ...value] = part.split("="); return [plain(key), plain(value.join("="))]; })
+        : (source?.[Symbol.iterator] ? [...source] : Object.entries(source ?? {})).map(([key, value]: any) => [String(key), String(value)]);
+      for (const key of ["pairs", "changed"]) Object.defineProperty(this, key, { enumerable: false });
+    }
+    get(key: string) { return this.pairs.find((pair) => pair[0] === key)?.[1] ?? null; }
+    getAll(key: string) { return this.pairs.filter((pair) => pair[0] === key).map((pair) => pair[1]); }
+    has(key: string) { return this.pairs.some((pair) => pair[0] === key); }
+    set(key: string, value: unknown) { this.delete(key); this.append(key, value); }
+    append(key: string, value: unknown) { this.pairs.push([String(key), String(value)]); this.changed(); }
+    delete(key: string) { this.pairs = this.pairs.filter((pair) => pair[0] !== key); this.changed(); }
+    forEach(callback: (value: string, key: string) => void) { for (const [key, value] of this.pairs) callback(value, key); }
+    entries() { return this.pairs[Symbol.iterator](); }
+    [Symbol.iterator]() { return this.pairs[Symbol.iterator](); }
+    toString() { const form = (text: string) => encodeURIComponent(text).replace(/%20/g, "+").replace(/[!'()~]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`); return this.pairs.map((pair) => pair.map(form).join("=")).join("&"); }
+  }
+
+  /** Takes complete web addresses apart; one that asks for more of the standard ends the run. */
+  class URL {
+    protocol = ""; host = ""; hostname = ""; port = ""; pathname = "/"; search = ""; hash = ""; username = ""; password = ""; searchParams: URLSearchParams;
+    static createObjectURL() { return refuse("URL.createObjectURL"); }
+    static revokeObjectURL() { /* Nothing was created. */ }
+    static canParse() { return refuse("URL.canParse"); }
+    constructor(source: unknown, base?: unknown) {
+      const address = String(source).trim();
+      if (!/^[a-z][a-z\d+.-]*:/i.test(address) && base === undefined) throw new TypeError(`Failed to construct 'URL': Invalid URL`);
+      const [, scheme, host, port = "", path = "/", search = "", hash = ""] = /^(https?):\/\/([a-z\d.-]+)(?::(\d+))?(\/[^?#\\]*)?(\?[^#]*)?(#.*)?$/i.exec(address) ?? refuse(`URL ${address.slice(0, 60)}`);
+      if (/\/\.{1,2}(?:\/|$)|%2e/i.test(path) || /[\t\r\n]/.test(address)) refuse("URL with dots");
+      const encoded = (text: string, unsafe: RegExp) => text.replace(unsafe, encodeURIComponent);
+      this.protocol = `${scheme.toLowerCase()}:`;
+      this.hostname = host.toLowerCase();
+      this.port = Number(port) === (this.protocol === "http:" ? 80 : 443) ? "" : port;
+      this.host = this.hostname + (this.port && `:${this.port}`);
+      this.pathname = encoded(path, /[^\x21-\x7e]+|["<>^`{}]/gu);
+      this.search = search === "?" ? "" : encoded(search, /[^\x21-\x7e]+|["<>]/gu).replace(/'/g, "%27");
+      this.hash = hash === "#" ? "" : encoded(hash, /[^\x21-\x7e]+|["<>`]/gu);
+      this.searchParams = new URLSearchParams(search);
+      this.searchParams.changed = () => { const text = this.searchParams.toString(); this.search = text && `?${text}`; };
+      // An assignment would have to be taken apart like the whole.
+      return new Proxy(this, { set: (_target, key) => refuse(`URL.${String(key)}=`) });
+    }
+    get origin() { return `${this.protocol}//${this.host}`; }
+    get href() { return this.origin + this.pathname + this.search + this.hash; }
+    toString() { return this.href; }
+    toJSON() { return this.href; }
+  }
+
   /** Reads the package's own files; everything else fails as without a network. */
   class XMLHttpRequest extends EventTarget {
     static UNSENT = 0; static OPENED = 1; static HEADERS_RECEIVED = 2; static LOADING = 3; static DONE = 4;
@@ -1278,7 +1385,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
 
   Object.assign(window, {
     window, self: window, top: window, parent: window, frames: window, document, location, navigator, opener: null, frameElement: null, name: "", closed: false, origin: "http://127.0.0.1", length: 0, status: "", event: undefined,
-    Node, Element, SVGElement, Document, HTMLDocument: Document, DocumentFragment, CharacterData, Text, Comment, NodeList, HTMLCollection, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent: MouseEvent, KeyboardEvent, InputEvent, FocusEvent, MutationObserver, Audio, Image, DOMParser, XMLSerializer, Storage, XMLHttpRequest, ResizeObserver,
+    Node, Element, SVGElement, Document, HTMLDocument: Document, DocumentFragment, CharacterData, Text, Comment, NodeList, HTMLCollection, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent: MouseEvent, KeyboardEvent, InputEvent, FocusEvent, MutationObserver, Audio, Image, DOMParser, XMLSerializer, Storage, XMLHttpRequest, URL, URLSearchParams, ResizeObserver, IntersectionObserver,
     innerWidth: WIDTH, innerHeight: HEIGHT, outerWidth: WIDTH, outerHeight: HEIGHT, devicePixelRatio: 1, screen: { width: WIDTH, height: HEIGHT, availWidth: WIDTH, availHeight: HEIGHT, colorDepth: 24, orientation: { type: "landscape-primary", angle: 0 } },
     trustedTypes: { createPolicy: (name: string, rules: any) => ({ createHTML: String, createScript: String, createScriptURL: String, ...rules, name }), isHTML: () => false, isScript: () => false, isScriptURL: () => false, defaultPolicy: null, emptyHTML: "" },
     Range,
@@ -1321,24 +1428,6 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
         for (let at = 0; at < view.length; at += 4096) text += String.fromCharCode(...view.subarray(at, at + 4096));
         try { return decodeURIComponent(escape(text)).replace(/^\ufeff/, ""); } catch { return refuse("TextDecoder broken text"); }
       }
-    },
-    URLSearchParams: class {
-      pairs: Array<[string, string]>;
-      constructor(source: any = "") {
-        const plain = (text: string) => decodeURIComponent(text.replace(/\+/g, " "));
-        this.pairs = typeof source === "string" ? source.replace(/^\?/, "").split("&").filter(Boolean).map((part) => { const [key, ...value] = part.split("="); return [plain(key), plain(value.join("="))]; })
-          : (source?.[Symbol.iterator] ? [...source] : Object.entries(source ?? {})).map(([key, value]: any) => [String(key), String(value)]);
-      }
-      get(key: string) { return this.pairs.find((pair) => pair[0] === key)?.[1] ?? null; }
-      getAll(key: string) { return this.pairs.filter((pair) => pair[0] === key).map((pair) => pair[1]); }
-      has(key: string) { return this.pairs.some((pair) => pair[0] === key); }
-      set(key: string, value: unknown) { this.delete(key); this.append(key, value); }
-      append(key: string, value: unknown) { this.pairs.push([key, String(value)]); }
-      delete(key: string) { this.pairs = this.pairs.filter((pair) => pair[0] !== key); }
-      forEach(callback: (value: string, key: string) => void) { for (const [key, value] of this.pairs) callback(value, key); }
-      entries() { return this.pairs[Symbol.iterator](); }
-      [Symbol.iterator]() { return this.pairs[Symbol.iterator](); }
-      toString() { const form = (text: string) => encodeURIComponent(text).replace(/%20/g, "+").replace(/[!'()~]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`); return this.pairs.map((pair) => pair.map(form).join("=")).join("&"); }
     },
     addEventListener: (type: string, callback: any, options: any) => addListener(window, type, callback, options), removeEventListener: (type: string, callback: any, options: any) => removeListener(window, type, callback, options), dispatchEvent: (event: Event) => dispatch(window, event),
     pycmd: nothing, bridgeCommand: nothing, onUpdateHook, onShownHook, MathJax: mathJax, ankiPlatform: "desktop",

@@ -150,10 +150,26 @@ test("engine: the same input gives the same bytes", () => {
 });
 
 test("engine: what the page does not know ends the whole card, even behind a catch", () => {
-  for (const code of ["document.body.requestPointerLock()", "navigator.bluetooth", "try { p.getBoundingClientRect() } catch {} p.textContent = 'halb'", "'getBattery' in navigator", "document.createElement('canvas').getContext('2d')"]) {
+  for (const code of ["document.body.requestPointerLock()", "navigator.bluetooth", "try { p.getBoundingClientRect() } catch {} p.textContent = 'halb'", "'getBattery' in navigator", "document.createElement('canvas').getContext('2d').fillRect(0, 0, 9, 9)", "document.createElement('canvas').getContext('webgl')", "new IntersectionObserver(([entry]) => entry.boundingClientRect).observe(p)", "new URL('../a', 'https://a.b/c')", "new URL('https://a.b/c').pathname = 'x'"]) {
     assert.ok(refusal(card(script(code))), code);
   }
   assert.equal(refusal(card(`<p>x</p><script src="https://example.org/lib.js"></script><script>lib.start()</script>`)), "script https://example.org/lib.js: ReferenceError: lib is not defined");
+});
+
+test("engine: addresses, font values and text widths that decks ask for", () => {
+  assert.equal(shown("const url = new URL('HTTPS://Example.org:443/a b?x=1&y=ü#z'); url.searchParams.append('m', 'c d'); p.textContent = [url, url.host, url.pathname, url.hash].join(' ')"),
+    "https://example.org/a%20b?x=1&amp;y=%C3%BC&amp;m=c+d#z example.org /a%20b #z");
+  assert.equal(shown("try { new URL('Bild.png') } catch (error) { p.textContent = error.name }"), "TypeError");
+  assert.equal(shown("try { new IntersectionObserver(() => {}).observe(document.querySelector('.fehlt')) } catch (error) { p.textContent = error.name }"), "TypeError");
+  assert.equal(shown("new IntersectionObserver(([entry], observer) => { observer.disconnect(); entry.target.textContent = entry.isIntersecting; }).observe(p)"), "true");
+  const style = "<style>p { font-weight: bold; font-family: Arial } </style>";
+  const read = "const style = getComputedStyle(p); p.textContent = [style.fontWeight, style.getPropertyValue('font-size'), style.fontFamily, getComputedStyle(document.body).fontWeight].join()";
+  assert.match(finished(card(style + script(read))).question.html, />700,16px,Arial,400</);
+  assert.equal(refusal(card(`<style>body { font: 20px Arial }</style>${script(read)}`)), "getComputedStyle font");
+  const width = Number(shown("const context = document.createElement('canvas').getContext('2d'); context.font = '400 20px Arial'; p.textContent = context.measureText('Wort').width"));
+  assert.ok(width > 30 && width < 50, String(width));
+  assert.match(finished(card(`<i id="a">Herz</i><i id="b" style="display:none">Herz</i>${script("p.textContent = [a.offsetWidth > 10 && a.offsetWidth < 60, b.offsetWidth].join()")}`)).question.html, />true,0</);
+  assert.equal(refusal(card(script("p.textContent = p.offsetWidth"))), "element.offsetWidth");
 });
 
 test("engine: a card knows neither the answer beforehand nor the card before it", () => {
@@ -163,7 +179,7 @@ test("engine: a card knows neither the answer beforehand nor the card before it"
       seen.add(value);
       const keys = [];
       try { for (let from = value; from; from = Object.getPrototypeOf(from)) keys.push(...Reflect.ownKeys(from)); } catch {}
-      for (const key of keys) { let next; try { next = value[key]; } catch { continue; } look(next, path + "." + String(key), depth + 1); }
+      for (const key of keys) { if (key === "offsetWidth") continue; let next; try { next = value[key]; } catch { continue; } look(next, path + "." + String(key), depth + 1); }
     })(Object.assign({}, { document, location, navigator, storage: localStorage, own: Object.fromEntries(Object.getOwnPropertyNames(globalThis).map((key) => [key, globalThis[key]])) }), "window", 0);
     p.textContent = found || "nichts";`;
   assert.equal(shown(search, { answer: "<p>geheimnis</p>" }), "nichts");
