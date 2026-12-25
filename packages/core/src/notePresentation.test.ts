@@ -671,3 +671,12 @@ test("Eine Farbe aus einem Feld gilt auch auf der Vorderseite, das Feld selbst s
   assert.match(bodyOf(question), /<span style="color:#[\da-f]{6}">Haus<\/span>/);
   assert.equal(question.accessibleText, "Haus");
 });
+
+test("Setzt die Rückseite die Zeile der Frage fort, steht die Zeile ganz in der Antwort", async () => {
+  const fields: Array<[string, NoteField["role"]]> = [["Stoff", "prompt"], ["Masse", "answer"]];
+  const answer = (front: string, back: string) => renderLayout(layoutSource(["Stoff", "Masse"], front, back, { css: PLAIN_CSS }), ["Chlor", "35"], "answer", { fields, interaction: asks(["f0"], ["f1"]) });
+  assert.equal((await answer("Masse ({{Stoff}})?", "Masse ({{Stoff}}): {{Masse}}")).accessibleText, "Masse (Chlor): 35");
+  const formula = await answer("<h3>Stoff</h3>\\({{Stoff}}\\)<p>Masse?</p>", "<h3>Stoff</h3>\\({{Stoff}}\\)<h3>Masse</h3>{{Masse}}");
+  assert.match(formula.srcdoc, /class="katex"/);
+  assert.doesNotMatch(formula.accessibleText, /^\\\)/);
+});

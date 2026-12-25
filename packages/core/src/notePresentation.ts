@@ -405,8 +405,8 @@ interface CoreTemplate {
   back: SafeTemplateAstNode[];
   /** The template's own HTML is sanitized once here; with fields inside its tags only the expanded card can be. */
   clean: boolean;
-  /** The back's own texts: whether one shows nothing or the same as one of the front, its tags alone, its HTML without breaks at its start, and what it adds to the last line. */
-  leading: Map<SafeTemplateAstNode, { blank: boolean; repeats: boolean; marksAnswer: boolean; tags: string; html: string; line: { starts: boolean; html: string; tags: string } }>;
+  /** The back's own texts: whether one shows nothing or the same as one of the front, its tags alone, its HTML without breaks at its start, and whether it goes on with the last line and what it adds to it. */
+  leading: Map<SafeTemplateAstNode, { blank: boolean; repeats: boolean; marksAnswer: boolean; tags: string; html: string; line: { continues: boolean; starts: boolean; html: string; tags: string } }>;
   /** Fields that only a script or a control would reveal, by the side they stand on. */
   concealed: Record<"front" | "back", string[]>;
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
@@ -447,7 +447,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
           marksAnswer: below !== undefined,
           tags: (text && " ") + tags(value),
           html: value.replace(/^(?:\s|&nbsp;|<[^>]*>)+/, (start) => start.replace(/<[bh]r\b[^>]*>/gi, "")),
-          line: { starts: lines.length > 1, html: lines.at(-1)!, tags: tags(lines.at(-1)!) },
+          line: { continues: Boolean(notePlainText(lines[0])), starts: lines.length > 1, html: lines.at(-1)!, tags: tags(lines.at(-1)!) },
         }]];
       })),
       concealed,
@@ -531,12 +531,18 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
     if (!core) return value(fieldId, name);
     return field ? styledField(field, name, core) : escapeHtml(value(fieldId, name));
   };
+  const repeatLine = () => {
+    if (!repeating || !line.nodes.some((part) => part.kind === "field")) return;
+    html = html.slice(0, line.start);
+    walk(line.nodes);
+  };
   const walk = (items: SafeTemplateAstNode[]) => {
     for (const node of items) {
       if (node.kind === "text") {
         const length = html.length;
         const start = leading ? core!.template.leading.get(node)! : null;
         leading = Boolean(start && (start.blank || (repeating && start.repeats)));
+        if (start?.line.continues && !leading) repeatLine();
         html += !start ? core ? node.value.replaceAll(ANSWER_MARK, "") : node.value : leading ? start.tags : start.html;
         if (leading) {
           if (start!.line.starts) line = { start: html.length - start!.line.tags.length, nodes: [] };
@@ -575,10 +581,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         if (leading && !supplement && !emptyField(value(node.fieldId, node.sourceName))) {
           leading = false;
           // An answer that goes through the question and adds to its lines, such as reasons to options, repeats the line it adds to.
-          if (repeating && line.nodes.some((part) => part.kind === "field") && [...core!.asked!].some((use) => !repeated.has(use))) {
-            html = html.slice(0, line.start);
-            walk(line.nodes);
-          }
+          if ([...core!.asked!].some((use) => !repeated.has(use))) repeatLine();
         }
         const shown = shownValue(node.fieldId, node.sourceName);
         if (!node.filters.includes("type") && !emptyField(shown)) {
