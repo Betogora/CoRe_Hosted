@@ -161,6 +161,9 @@ function cleanHtml(field: NoteField): string {
 // What Anki's MathJax sets and KaTeX refuses: these environments in a line of text and the matrices of plain TeX.
 const DISPLAY_ENVIRONMENT = /\\begin\{(?:align|alignat|gather|equation)\*?\}/;
 const PLAIN_TEX_MACROS = Object.fromEntries(["matrix", "pmatrix", "cases"].map((name) => [`\\${name}`, `\\begin{${name}}#1\\end{${name}}`]));
+/** MathJax takes `%`, `#`, `&`, `_` and `^` inside `\text{…}` literally; content with commands of its own stays. */
+const literalText = (tex: string) => tex.replace(/(\\(?:text(?:tt|bf|it|rm|sf|normal)?|mbox)\s*\{)((?:[^{}]|\{[^{}]*\})*)(?=\})/g, (match, open: string, content: string) =>
+  /\\[a-z]+|(?<!\\)\$/i.test(content) ? match : open + content.replace(/(?<!\\)[%#&_]/g, "\\$&").replace(/(?<!\\)\^/g, "\\textasciicircum "));
 const LATEX_MATH = /(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|(?<!\\)\\\[([\s\S]+?)\\\]|(?<!\\)\$([\s\S]+?)(?<!\\)\$|\\\(([\s\S]+?)\\\)|(\\begin\{((?:align|equation|gather)\*?)\}[\s\S]+?\\end\{\6\})/g;
 const LATEX_STYLES: Record<string, string> = { textbf: "b", textit: "i", emph: "i", textsl: "i", underline: "u", textrm: "span", text: "span", mbox: "span" };
 
@@ -208,7 +211,7 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
       const candidates = !clozes ? [source] : [marked(theme.colors["success-surface"]), ...(side === "answer" ? [marked("")] : [])];
       for (const candidate of candidates) {
         // Trimming took the space of a final `\ `.
-        const tex = candidate.replace(/(?<!\\)((?:\\\\)*\\)$/, "$1 ");
+        const tex = literalText(candidate.replace(/(?<!\\)((?:\\\\)*\\)$/, "$1 "));
         try {
           let blocked = false;
           const rendered = katex!.renderToString(tex, { displayMode: displayMode || DISPLAY_ENVIRONMENT.test(tex), macros: { ...PLAIN_TEX_MACROS }, throwOnError: true, trust: () => { blocked = true; return false; }, strict: "ignore", maxExpand: 1000, maxSize: 20 });
