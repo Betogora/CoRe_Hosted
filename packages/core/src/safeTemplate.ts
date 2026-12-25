@@ -50,6 +50,8 @@ interface TemplateElement {
   /** Between single spaces, also at both ends. */
   classes: string;
   attributes: Map<string, string>;
+  /** From 1 among its siblings; null behind a field, whose elements are not known here. */
+  place: number | null;
 }
 
 interface StyleRule {
@@ -60,17 +62,20 @@ interface StyleRule {
   parts: Array<{ child: boolean; matches: (element: TemplateElement) => boolean }>;
   /** Without this text, a class or an opening tag, HTML holds no element for the rule; empty if unknown. */
   needs: string;
+  /** Counts siblings, so it can hide a part of a field without any class. */
+  counts: boolean;
   active: boolean;
   specificity: number;
 }
 
-const SIMPLE_SELECTOR = /([a-z][\w-]*|\*)|\.([\w-]+)|#([\w-]+)|\[([\w-]+)(?:([*^$]?)=["']?([^"'\]]*)["']?)?\]/iy;
+const SIMPLE_SELECTOR = /([a-z][\w-]*|\*)|\.([\w-]+)|#([\w-]+)|\[([\w-]+)(?:([*^$]?)=["']?([^"'\]]*)["']?)?\]|(:(?:first-child|nth-child\(\d+\))|:not\(:(?:first-child|nth-child\(\d+\))\))/iy;
 
-/** `null` for selectors beyond tags, classes, ids, attributes and nesting, such as `:hover`, which holds only at times. */
+/** `null` for selectors beyond tags, classes, ids, attributes, counted siblings and nesting, such as `:hover`, which holds only at times. */
 function styleRule(selector: string, { property, value, active, important }: Omit<Declaration, "property"> & Pick<StyleRule, "property">): StyleRule | null {
   const parts: StyleRule["parts"] = [];
   let specificity = important ? 1_000_000_000 : 0;
   let needs = "";
+  let counts = false;
   for (const compound of selector.trim().replace(/\s*>\s*/g, " >").split(/\s+/)) {
     const tests: Array<(element: TemplateElement) => boolean> = [];
     const child = compound.startsWith(">");
@@ -79,10 +84,15 @@ function styleRule(selector: string, { property, value, active, important }: Omi
     while (SIMPLE_SELECTOR.lastIndex < compound.length) {
       const match = SIMPLE_SELECTOR.exec(compound);
       if (!match) return null;
-      const [, tag, className, id, key, operator, expected] = match;
+      const [, tag, className, id, key, operator, expected, position] = match;
       if (tag) tests.push((element) => tag === "*" || element.tag === tag.toLowerCase());
       else if (className) tests.push((element) => element.classes.includes(` ${className} `));
       else if (id) tests.push((element) => element.attributes.get("id") === id);
+      else if (position) {
+        counts = true;
+        const place = Number(/\d+/.exec(position)?.[0] ?? 1);
+        tests.push((element) => element.place !== null && (element.place === place) !== position.startsWith(":not"));
+      }
       else tests.push((element) => {
         const value = element.attributes.get(key);
         if (value === undefined || expected === undefined) return value !== undefined;
@@ -97,7 +107,7 @@ function styleRule(selector: string, { property, value, active, important }: Omi
     if (!tests.length) return null;
     parts.push({ child, matches: (element) => tests.every((test) => test(element)) });
   }
-  return { property, value, parts, needs, active, specificity };
+  return { property, value, parts, needs, counts, active, specificity };
 }
 
 /** What of a style says more than design: `active` is hidden, right-to-left for the direction, and set for the animation. */
@@ -152,9 +162,9 @@ function ruleMatches(parts: StyleRule["parts"], path: TemplateElement[], part = 
   return false;
 }
 
-function templateElement(tag: string, entries: Array<[string, string]>): TemplateElement {
+function templateElement(tag: string, entries: Array<[string, string]>, place: number | null = null): TemplateElement {
   const attributes = new Map(entries);
-  return { tag, attributes, classes: ` ${(attributes.get("class") ?? "").replace(/\s+/g, " ")} ` };
+  return { tag, attributes, place, classes: ` ${(attributes.get("class") ?? "").replace(/\s+/g, " ")} ` };
 }
 
 /** The elements Anki puts around every card. */
@@ -197,9 +207,9 @@ export function withoutRemains(html: string): string {
 const templateRules = (source: string, css: string) =>
   styleRules([css, ...[...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1])].join("\n"));
 
-/** `output` leaves out what the rules hide inside `around`; `open` are the elements that `source` does not close. A `field` keeps its markup and links, on the back also what the rules hide. */
-function visibleParts(source: string, rules: StyleRule[], around: TemplateElement[], field: "front" | "back" | null = null) {
-  const open: Array<TemplateElement & { hides: boolean | undefined; row: boolean; inline: "" | "inline" | "box"; after: string; apart: string }> = [];
+/** `output` leaves out what the rules hide inside `around`; `open` are the elements that `source` does not close, `children` counts the elements beside its end, or null behind a field. A `field` keeps its markup and links, on the back also what the rules hide. */
+function visibleParts(source: string, rules: StyleRule[], around: TemplateElement[], field: "front" | "back" | null = null, children: number | null = 0) {
+  const open: Array<TemplateElement & { children: number | null; hides: boolean | undefined; row: boolean; inline: "" | "inline" | "box"; after: string; apart: string }> = [];
   let output = "";
   let cursor = 0;
   let depth = 0;
@@ -209,6 +219,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
     if (!depth) output += source.slice(cursor, match.index);
     cursor = match.index + whole.length;
     if (mustache) {
+      if (open.length) open.at(-1)!.children = null; else children = null;
       if (!depth || /^\{\{\s*[#^/]/.test(mustache)) output += mustache;
       continue;
     }
@@ -224,7 +235,10 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
       if (!inside) output += (closed[0]?.after ?? "") + (closed[0]?.inline ? `</span>${closed[0].inline === "box" && /^[\p{L}\p{N}{]/u.test(source.slice(cursor, cursor + 2)) ? " " : ""}` : markup) + (closed[0]?.apart ?? "");
       continue;
     }
-    const element = templateElement(tag, [...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""]));
+    const before = open.length ? open.at(-1)!.children : children;
+    const place = before === null ? null : before + 1;
+    if (open.length) open.at(-1)!.children = place; else children = place;
+    const element = templateElement(tag, [...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""]), place);
     const attribute = (key: string) => element.attributes.get(key) ?? "";
     const inline = styleDeclarations(attribute("style"));
     const path = [...around, ...open, element];
@@ -255,12 +269,12 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
       if (shows && !VOID_ELEMENT.test(tag)) output += styles.before?.value ?? "";
     } else if (!depth && !field) output += LEFT_OUT_MARK;
     if (!VOID_ELEMENT.test(tag)) {
-      open.push({ ...element, hides, row: /^(?:inline-)?(?:flex|grid)$/.test(display), inline: inSentence ? display === "inline" ? "inline" : "box" : "", after: (shows && !hides && styles.after?.value) || "", apart });
+      open.push({ ...element, children: 0, hides, row: /^(?:inline-)?(?:flex|grid)$/.test(display), inline: inSentence ? display === "inline" ? "inline" : "box" : "", after: (shows && !hides && styles.after?.value) || "", apart });
       if (hides) depth += 1;
     }
   }
   if (!depth) output += source.slice(cursor);
-  return { output, open };
+  return { output, open, children: open.length ? open.at(-1)!.children : children };
 }
 
 /** The uses of fields in a source, also in attributes; not the conditions, whose sigil stands first. */
@@ -284,19 +298,20 @@ export function visibleField(source: string, css: string, ordinal: number, side:
   const rules = templateRules(source, css).filter(({ property }) => !/^(?:before|after|direction)$/.test(property));
   const changes = (rule: StyleRule) => hidesElement(rule) || rule.property === "display";
   if (!rules.some(changes)) return (_name, html) => html;
+  const counting = rules.filter((rule) => rule.counts && hidesElement(rule));
   // Both sides of a card and every visit show the same field.
-  const places = new Map<string, { around: TemplateElement[]; html: string; shown: string }>();
+  const places = new Map<string, { around: TemplateElement[]; children: number | null; html: string; shown: string }>();
   return (name, html) => {
-    if (!html.includes(" class=")) return html;
+    if (!html.includes(" class=") && !counting.some((rule) => html.includes(rule.needs))) return html;
     let place = places.get(name);
     if (!place) {
       const start = [...source.matchAll(/\{\{\s*(?![#^/])(?:[^{}]*:)?\s*([^{}:]*?)\s*\}\}/g)].find((match) => match[1] === name)?.index;
-      const around = [...cardPath(ordinal), ...visibleParts(source.slice(0, start), rules, cardPath(ordinal)).open];
-      places.set(name, place = { around, html: "", shown: "" });
+      const { open, children } = visibleParts(source.slice(0, start), rules, cardPath(ordinal));
+      places.set(name, place = { around: [...cardPath(ordinal), ...open], children, html: "", shown: "" });
     }
     if (place.html !== html) {
       const relevant = rules.filter((rule) => html.includes(rule.needs));
-      Object.assign(place, { html, shown: relevant.some(changes) ? visibleParts(html, relevant, place.around, side).output : html });
+      Object.assign(place, { html, shown: relevant.some(changes) ? visibleParts(html, relevant, place.around, side, place.children).output : html });
     }
     return place.shown;
   };

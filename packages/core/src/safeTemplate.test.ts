@@ -79,6 +79,15 @@ test("Ein Feld bleibt unverändert, solange das CSS darin nichts versteckt", () 
   assert.equal(visible("Anderes", 'Wort <b class="zu">Lösung</b>'), 'Wort <b class="zu">Lösung</b>');
 });
 
+test("Ein zweites Bild, das das CSS nach seiner Stelle versteckt, steht vorn nicht", () => {
+  const css = ".vorn li:not(:first-child) { display: none } p:first-child { display: none } i:nth-child(2) { display: none }";
+  const visible = visibleField(`<div class="vorn" style="display:none">{{Bild}}<br></div><div><b>Titel</b>{{Text}}</div><div>{{Text}}{{Zusatz}}</div>`, css, 0, "front");
+  assert.equal(visible("Bild", '<ul><li><img src="frage.png"></li><li><img src="beschriftet.png"></li></ul>'), '<ul><li><img src="frage.png"></li></ul>');
+  assert.equal(visible("Text", "<p>eins</p><p>zwei</p>"), "<p>eins</p><p>zwei</p>", "Vor dem Feld steht schon ein Element.");
+  assert.equal(visible("Text", "<i>zwei</i><i>drei</i>"), "<i>drei</i>");
+  assert.equal(visible("Zusatz", "<p>eins</p>"), "<p>eins</p>", "Wie viele Elemente ein Feld davor hat, ist nicht bekannt.");
+});
+
 test("Was das CSS in einem Feld nebeneinander oder untereinander setzt, läuft ohne Gestaltung nicht zusammen", () => {
   const css = ".marken { display: flex } .zeile { display: block } .zu { display: none }";
   const visible = (side: "front" | "back") => visibleField("<div>{{Info}}</div>", css, 0, side);
