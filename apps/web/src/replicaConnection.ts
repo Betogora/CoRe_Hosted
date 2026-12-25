@@ -75,7 +75,7 @@ function connectReplicaWorker(userId: string, initialState: WorkspaceState): Rep
     else caller?.reject(data.name === "StorageFullError" ? new StorageFullError() : Object.assign(new Error(data.message), { name: data.name }));
   };
   const sendVisibility = () => send({ kind: "visibility", hidden: document.visibilityState === "hidden" });
-  function start(started = createReplicaWorker()) {
+  function start(started = createReplicaWorker(userId)) {
     worker = started;
     started.onmessage = receive;
     // Failures of single calls arrive as messages, so this worker could not start or has died.

@@ -4,7 +4,7 @@
 
 ## ADR-011 — Schmale KI-Routen über OpenRouter
 
-Vier authentifizierte Serverrouten begrenzen Zugriff, Kosten und Datenabfluss ohne allgemeine Chat- oder Jobplattform. Quiz und Quellenkarten teilen `source-cards`. Nur bereinigter, erforderlicher Text geht an festgelegte bezahlte OpenRouter-Modelle mit ZDR und Trainingsverbot. Keine Bilder, keine gespeicherten Chats. Ohne Einzelauftrag laufen im geöffneten Tab nur die begrenzte Varianten-Vorausschau und ein kleiner Variantenvorrat je Stapel: Lernen wartet nie auf die KI, deshalb müssen die nächsten Varianten vor dem Lernstart bereitliegen. Das Schlüssellimit schützt das Gesamtbudget. Vor externer Lernhilfe sind Kontingent je Konto und Ergänzung dieses ADR erforderlich.
+Vier authentifizierte Serverrouten begrenzen Zugriff, Kosten und Datenabfluss ohne allgemeine Chat- oder Jobplattform. Quiz und Quellenkarten teilen `source-cards`. Nur bereinigter, erforderlicher Text geht an festgelegte bezahlte OpenRouter-Modelle mit ZDR und Trainingsverbot. Keine Bilder, keine gespeicherten Chats. Ohne Einzelauftrag laufen im geöffneten Tab nur die begrenzte Varianten-Vorausschau und ein kleiner Variantenvorrat je Stapel: Lernen wartet nie auf die KI, deshalb müssen die nächsten Varianten vor dem Lernstart bereitliegen. Das Schlüssellimit schützt das Gesamtbudget, das Kontingent je Konto den Einzelnen (ADR-062).
 
 ## ADR-013 — Transiente Lernuhr für echte Accountkarten
 
@@ -142,3 +142,19 @@ Bisher galt jede gleichzeitige Änderung derselben Zeile als Konflikt, auch wenn
 - **Ein Anfangsschema:** 22 Migrationen wurden zu einer. Vor dem ersten externen Release genügt ein einmaliger Umzug der bestehenden Konten außerhalb des Repositorys.
 
 Verworfen: Zusammenführen in SQL (doppelte Regeln, schwer zu testen) und CRDTs (Textverschmelzung Zeichen für Zeichen erzeugt bei Karteikarten Texte, die niemand geschrieben hat).
+
+## ADR-061 — Konto löscht sich selbst in der Datenbank
+
+Ein Konto löscht die App in zwei Schritten: erst alle Dateien über die Storage-API, dann mit `delete_own_account` die Zeile in `auth.users`, an der jede Tabelle hängt. Die Funktion nimmt keine Kennung entgegen, verlangt eine Anmeldung aus den letzten fünf Minuten und weigert sich, solange Dateien übrig sind; bis dahin bleibt das Konto benutzbar, ein abgebrochener Lauf beginnt einfach neu. Sie, `account_exists` und die Kontingentfunktionen (ADR-062) sind die einzigen öffentlichen Funktionen mit erhöhten Rechten. Ein eigener Server-Endpunkt mit Admin-Schlüssel entfällt: Er brächte einen Schlüssel für alle Konten in eine weitere Umgebung.
+
+Ein Token gilt nach der Löschung noch bis zu einer Stunde; die Fremdschlüssel verhindern neue Zeilen, die Einfügeregeln der Buckets neue Dateien. `account_exists` beantwortet auch ohne Anmeldung, ob eine ID vergeben ist, damit andere Geräte ihre Kopie löschen können. IDs sind zufällig und nicht öffentlich, deshalb verrät das nichts über Personen.
+
+Jedes Gerät räumt selbst auf, auch das löschende: Sobald die Anmeldung erscheint, fragt es für jede Kontodatei, ob es das Konto noch gibt, und entfernt sonst Kartenspeicher, Medien, Lerninhalte, Warteschlangen und gespeicherte Sitzung. Die Kontodatei geht zuletzt; ein unterbrochener Lauf beginnt damit beim nächsten Mal neu. Ohne eindeutige Antwort der Cloud bleibt alles liegen. Ist auf einem geteilten Gerät ständig ein anderes Konto angemeldet, bleibt die Kopie bis zu dessen Abmeldung.
+
+## ADR-062 — KI-Kontingente zählt die Datenbank
+
+Die KI-Routen laufen in mehreren Instanzen ohne gemeinsamen Speicher; deshalb zählt die Datenbank je Konto, Funktion und Kalendermonat (UTC). Eine Route belegt vor der Anfrage an den Anbieter einen Platz und meldet danach das Ergebnis. Belegte Plätze zählen gegen die Grenze, damit parallele Anfragen sie nicht überziehen; verbraucht ist ein Platz erst mit einem Ergebnis. Stirbt eine Route, wird ihr Platz nach fünf Minuten frei. Bricht die Person ab, endet auch die Anfrage an den Anbieter, und nichts zählt.
+
+Ein Quiz und Karten aus einer Quelle bestehen aus vielen Anfragen. Sie tragen eine gemeinsame Auftrags-ID des Browsers und zählen einmal, mit den ersten Karten. Der Preis: Ein manipulierter Client kann in einem Auftrag bis zu 1.000 Anfragen bündeln. Damit Fehlversuche und Vorarbeiten ohne Ergebnis nicht unbegrenzt Kosten verursachen, darf ein Konto je Monat höchstens fünfmal so viele Aufträge beginnen, wie sein Kontingent Ergebnisse erlaubt. Verwirft erst der Browser ein Ergebnis, etwa eine schon vorhandene Variante, hat die Route es bereits gezählt.
+
+Zähler und Tarif liegen in Tabellen, die über die Schnittstelle nicht erreichbar sind. Belegen und Melden verlangt zwei Nachweise zugleich: das Token der Person und einen Schlüssel, den nur die Routen kennen (`CORE_SERVER_KEY`; die Datenbank speichert seinen Hash). Allein öffnet er nichts, anders als ein Admin-Schlüssel, der alle Konten öffnen würde. Im Testbetrieb wählt jedes Konto seinen Tarif selbst.

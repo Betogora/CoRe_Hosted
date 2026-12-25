@@ -1,27 +1,24 @@
 import React from "react";
-import type { CardCommands } from "#data/cardCommands.ts";
 import { applyCardStudyStatePatch } from "#core/coreModel.ts";
 import type { Card, CardStudyStatePatch, Deck, NewReviewOrder, Note } from "#core/coreTypes.ts";
 import { markLearningSettingsCustom } from "#core/deckSettings.ts";
 import type { WorkspaceRepository } from "#data/workspaceRepository.ts";
 import type { AnsweredTodayCard, ReviewAnswerResult } from "#core/reviewService.ts";
-import type { StudyPreparation, StudyPreparationCommands } from "#data/studyPreparation.ts";
+import type { StudyPreparation } from "#data/studyPreparation.ts";
+import type { Workspace } from "#data/workspace.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
 import type { StudyWindowCursor } from "#data/workspaceHydrationService.ts";
 
 interface StudySessionContext {
-  /** Null while no workspace is open. */
-  preparation: StudyPreparationCommands | null;
+  workspace: Workspace | null;
   repository: WorkspaceRepository | null;
-  cardCommands: CardCommands | null;
-  refresh: (options?: { preserveCardPages?: boolean }) => unknown;
-  requestSync: () => void;
   /** The learning time the shown counts were computed for. */
   now: string;
 }
 
 /** Its callbacks keep their identity, so the memoized study screen does not render for an unchanged session. */
-export function useStudySession({ preparation, repository, cardCommands, refresh, requestSync, now }: StudySessionContext) {
+export function useStudySession({ workspace, repository, now }: StudySessionContext) {
+  const preparation = workspace?.studyPreparation;
   const [decks, setDecks] = React.useState<Deck[] | null>(null);
   const [notes, setNotes] = React.useState<Note[]>([]);
   const [answeredToday, setAnsweredToday] = React.useState<AnsweredTodayCard[]>([]);
@@ -31,8 +28,6 @@ export function useStudySession({ preparation, repository, cardCommands, refresh
   const cursorRef = React.useRef<Record<string, StudyWindowCursor>>({});
   /** Key of the session whose window is loaded, so a re-render does not prepare it again. */
   const preparedKeyRef = React.useRef("");
-  /** Key of a start in progress, so a double click starts once. */
-  const preparingKeyRef = React.useRef("");
 
   const adopt = React.useCallback((prepared: StudyPreparation, preparedKey: string | null) => {
     if (preparedKey !== null) preparedKeyRef.current = preparedKey;
@@ -78,14 +73,14 @@ export function useStudySession({ preparation, repository, cardCommands, refresh
     if (!repository) return;
     preparation?.forgetExamPlanningData();
     repository.recordReview(result);
-    requestSync();
+    workspace?.sync.requestSync();
   });
 
   const undoReview = useStableCallback((result: ReviewAnswerResult, previous: Card) => {
     if (!repository) return null;
     preparation?.forgetExamPlanningData();
     const restored = repository.undoReview(result, previous);
-    requestSync();
+    workspace?.sync.requestSync();
     return restored;
   });
 
@@ -99,9 +94,9 @@ export function useStudySession({ preparation, repository, cardCommands, refresh
     const updated = { ...deck, updatedAt, cards: deck.cards.map((candidate) => candidate.id === cardId ? nextCard : candidate) };
     setDecks((current) => current?.map((candidate) => candidate.id === deckId ? updated : candidate) ?? current);
     setNotes((current) => current.map((candidate) => candidate.id === note.id ? nextNote : candidate));
-    void cardCommands?.applyCardStudyState(cardId, patch).then(() => {
-      refresh({ preserveCardPages: true });
-      requestSync();
+    void workspace?.cardCommands.applyCardStudyState(cardId, patch).then(() => {
+      workspace.sync.refresh({ preserveCardPages: true });
+      workspace.sync.requestSync();
     });
     return { deck: updated, note: nextNote };
   });
@@ -121,13 +116,13 @@ export function useStudySession({ preparation, repository, cardCommands, refresh
     };
     setDecks((current) => current?.map((candidate) => candidate.id === deckId ? updated : candidate) ?? current);
     // A planned session root exists only in the session.
-    if (!deck.plannedOrder && repository) {
+    if (!deck.plannedOrder && repository && workspace) {
       repository.updateDeckSettings(deckId, nextDeckSettings);
-      refresh({ preserveCardPages: true });
-      requestSync();
+      workspace.sync.refresh({ preserveCardPages: true });
+      workspace.sync.requestSync();
     }
     return updated;
   });
 
-  return { decks, setDecks, notes, answeredToday, hasMoreCards, bufferSize, dueForecast, preparedKeyRef, preparingKeyRef, adopt, reset, loadMore, recordReview, undoReview, setCardStudyState, setDeckReviewOrder };
+  return { decks, setDecks, notes, answeredToday, hasMoreCards, bufferSize, dueForecast, preparedKeyRef, adopt, reset, loadMore, recordReview, undoReview, setCardStudyState, setDeckReviewOrder };
 }

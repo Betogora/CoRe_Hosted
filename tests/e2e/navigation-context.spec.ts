@@ -571,3 +571,31 @@ test("[Vertrag: Browser-History und sichere Fallbacks] @beta-core Zurück, Vorw�
   await waitForApp(page);
   await expect(page.getByText("Stapel nicht gefunden oder nicht verfügbar.", { exact: true })).toBeVisible();
 });
+
+test("Der Lernstart öffnet sofort die Lernsitzung und lässt sich vor der ersten Karte abbrechen", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/rpc/hydrate_account_cards", async (route) => { await held; await route.continue(); });
+  await page.goto("/lernen");
+  await waitForApp(page);
+  const start = page.getByTestId(`learn-deck-row-${DECK_IDS.rootB}`).getByRole("button", { name: "Bereich B lernen", exact: true });
+  const loading = page.getByRole("dialog", { name: "Lernsitzung wird vorbereitet" });
+
+  await start.click();
+  await expect(loading).toContainText("Bereich B");
+  await expect(loading.getByTestId("study-card-placeholder")).toBeVisible();
+  await page.goBack();
+  await expect(loading).toHaveCount(0);
+  await expect(page).toHaveURL(/\/lernen/);
+
+  await start.click();
+  await loading.getByRole("button", { name: "Lernmodus verlassen" }).click();
+  await expect(start).toBeFocused();
+
+  await page.getByTestId(`learn-deck-row-${DECK_IDS.rootA}`).getByRole("button", { name: "Bereich A lernen", exact: true }).click();
+  await expect(loading).toContainText("Bereich A");
+  release();
+  await expect(page.getByRole("button", { name: "Antwort anzeigen" })).toBeEnabled();
+  await expect(loading).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/decks/${DECK_IDS.rootA}/review`));
+});

@@ -178,26 +178,27 @@ test("Fehler einzelner Stellen werden genannt, Fehler für alle und Abbruch stop
 const okResponse = (cards: GeneratedSourceCard[]) => ({ cards, warnings: [], discarded: 0, model: "openai/gpt-6-luna", privacyMode: "zdr", promptVersion: "source-cards-v7", usage: null });
 
 test("Der Abruf sendet die Sitzung mit und prüft die Antwort gegen Anfrage und Vertrag", async () => {
-  const supabase = { auth: { getSession: async () => ({ data: { session: { access_token: "session-test" } }, error: null }) } } as unknown as NonNullable<Parameters<typeof requestAiSourceCards>[1]>;
+  const supabase = { auth: { getSession: async () => ({ data: { session: { access_token: "session-test" } }, error: null }) } } as unknown as NonNullable<Parameters<typeof requestAiSourceCards>[2]>;
+  const job = { id: "0c9d3f2e-6a51-4b7a-9f0e-3d1c5b8a7e42", feature: "source_cards" as const };
   const request = { stage: "cards" as const, settings, units: [{ id: "s1", label: "Seite 1", text: "ATP ist ein Energieträger." }], count: 2, items: [] };
   const signal = new AbortController().signal;
-  const result = await requestAiSourceCards(request, supabase, signal, async (url, init) => {
+  const result = await requestAiSourceCards(request, job, supabase, signal, async (url, init) => {
     assert.equal(url, "/api/ai/source-cards");
     assert.equal((init?.headers as Record<string, string>).Authorization, "Bearer session-test");
-    assert.deepEqual(JSON.parse(String(init?.body)), request);
+    assert.deepEqual(JSON.parse(String(init?.body)), { ...request, job });
     return new Response(JSON.stringify(okResponse([card("Was ist ATP?")])));
   });
   assert.deepEqual(result, { cards: [card("Was ist ATP?")], warnings: [], discarded: 0 });
-  await assert.rejects(requestAiSourceCards(request, null, signal), (error: Error & { code?: string }) => error.code === "auth_unavailable");
+  await assert.rejects(requestAiSourceCards(request, job, null, signal), (error: Error & { code?: string }) => error.code === "auth_unavailable");
   const twoCorrect = { ...card("Welche?"), form: "single-choice" as const, back: "", options: [{ text: "A", correct: true }, { text: "B", correct: true }] };
   for (const cards of [[card("Unbekannt?", ["s9"])], [card("A?"), card("B?"), card("C?")], [{ ...card("Form?"), form: "cloze" as const, front: "{{c1::x}}", back: "" }], [twoCorrect]]) {
     const restricted = { ...request, settings: { ...settings, cardForms: cards[0] === twoCorrect ? ["single-choice" as const] : ["basic" as const] } };
-    await assert.rejects(requestAiSourceCards(restricted, supabase, signal, async () => new Response(JSON.stringify(okResponse(cards)))), /keine gültige Antwort/);
+    await assert.rejects(requestAiSourceCards(restricted, job, supabase, signal, async () => new Response(JSON.stringify(okResponse(cards)))), /keine gültige Antwort/);
   }
   const select = { stage: "select" as const, settings, count: 2, items: [{ id: "i1", text: "ATP", weight: 2 as const, place: "Seite 1" }, { id: "i2", text: "ADP", weight: 1 as const, place: "Seite 1" }] };
   const { cards: _cards, discarded: _discarded, warnings: _warnings, ...route } = okResponse([]);
-  await assert.rejects(requestAiSourceCards(select, supabase, signal, async () => new Response(JSON.stringify({ ...route, selected: ["i1", "i1"] }))), /keine gültige Antwort/);
-  await assert.rejects(requestAiSourceCards(request, supabase, signal, async () => new Response(JSON.stringify({ error: { code: "rate_limited", message: "Später erneut versuchen." } }), { status: 429 })), (error: Error & { code?: string }) => error.code === "rate_limited");
+  await assert.rejects(requestAiSourceCards(select, job, supabase, signal, async () => new Response(JSON.stringify({ ...route, selected: ["i1", "i1"] }))), /keine gültige Antwort/);
+  await assert.rejects(requestAiSourceCards(request, job, supabase, signal, async () => new Response(JSON.stringify({ error: { code: "rate_limited", message: "Später erneut versuchen." } }), { status: 429 })), (error: Error & { code?: string }) => error.code === "rate_limited");
 });
 
 test("Vorschläge werden zu gültigen Inhalten: Antwort, Erklärung und Stelle in getrennten Feldern, Text bleibt Text", () => {

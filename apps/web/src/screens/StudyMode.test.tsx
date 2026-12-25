@@ -160,7 +160,7 @@ test("StudyMode shows a loading status instead of an empty card while the conten
     />,
   );
 
-  assert.match(markup, /Karteninhalt wird geladen …/);
+  assert.match(markup, /role="status"[^>]*><span class="sr-only">Karte wird geladen<\/span>/);
   assert.doesNotMatch(markup, /Kartendarstellung wird vorbereitet/);
 });
 

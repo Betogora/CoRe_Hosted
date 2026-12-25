@@ -46,7 +46,7 @@ export function DecksScreenWiring() {
           count: (cardIds, signal) => variantBatch.count(null, { cardIds }, signal),
           start: ({ deckId, cardIds }) => {
             const deck = workspaceStore.get().state?.decks.find((candidate) => candidate.id === deckId);
-            if (deck) variantBatch.start(deck, { cardIds });
+            return Boolean(deck && variantBatch.start(deck, { cardIds }));
           },
         } : undefined}
         onRunCardBatch={cardCommands.runDeckCardBatch}

@@ -21,9 +21,26 @@ Prüfung | Struktur und Grenzen werden validiert
 - An die KI geht nur der bereinigte Text, den die jeweilige Funktion braucht: nie Medien, Tags, Kennungen oder Lerndaten.
 - Die KI antwortet in einer vorgegebenen Struktur. Eine Antwort, die die Struktur oder ihre Grenzen verletzt, wird verworfen statt angezeigt.
 - KI läuft nur auf ausdrückliche Aktion; nur Varianten für die nächsten Karten entstehen [von selbst](#kartenvarianten-erzeugen). Jede Anfrage hat eine feste Frist; Fehler ändern nichts und werden nicht automatisch wiederholt, außer beim Variantenvorrat.
-- Die Kosten begrenzt das Limit des Schlüssels; jede Anfrage wird mit ihren Kosten protokolliert, ohne Inhalte.
+- Die Kosten begrenzen das [Kontingent](#kontingent-und-tarif) je Konto und das Limit des Schlüssels; jede Anfrage wird mit ihren Kosten protokolliert, ohne Inhalte.
 - Prompt, Antwortstruktur oder Modell ändern sich nur mit gemessenem Nachweis ([ADR-049](../decisions.md#adr-049--ki-änderungen-nur-mit-eval-nachweis); Stand unter [KI-Eval](../ai-eval.md)).
-- **Bewusst nicht:** Modellwahl durch Nutzer, Ersatzmodelle ohne Speicherverbot, Serverwarteschlange, gespeicherte Chatverläufe. Ein Kontingent je Nutzer ist Voraussetzung, bevor KI-Funktionen externen Nutzern offenstehen.
+- **Bewusst nicht:** Modellwahl durch Nutzer, Ersatzmodelle ohne Speicherverbot, Serverwarteschlange, gespeicherte Chatverläufe.
+
+### Kontingent und Tarif
+
+| Je Monat | Free | Plus | Pro |
+| --- | --- | --- | --- |
+| Varianten | 300 | 10.000 | 100.000 |
+| KI hilft | 50 | 1.000 | 5.000 |
+| Zusammenfassungen, jeweils samt Mindmap | 3 | 50 | 200 |
+| Quizze | nicht enthalten | 30 | 150 |
+| Karten aus einer Quelle (Dokumente) | nicht enthalten | 30 | 150 |
+
+- Jedes Konto beginnt mit Free. Der Monat ist der Kalendermonat in UTC.
+- Es zählen nur Ergebnisse, keine Fehler, Abbrüche ohne Ergebnis oder nicht umformulierbaren Karten. Ein Quiz und ein Quellenauftrag zählen je einmal, unabhängig von ihrer Länge. Begonnene Aufträge ohne Ergebnis sind auf das Fünffache des Kontingents begrenzt.
+- Ist ein Kontingent leer oder eine Funktion nicht enthalten, bleiben Lernen, vorhandene Inhalte und die anderen KI-Funktionen nutzbar.
+- Fehlt das Kontingent oder die Funktion, sagt die App das vor dem Start statt der Eingaben, nennt den Tag des nächsten Kontingents oder den kleinsten passenden Tarif und führt dorthin. Solange sie den Tarif nicht kennt, etwa ohne Verbindung, entscheidet der Server.
+- Im Testbetrieb wählt jedes Konto seinen Tarif in den Einstellungen selbst, ohne Bezahlung und als Testbetrieb gekennzeichnet. Dort stehen auch Verbrauch und Rest des Monats.
+- Der Verbrauch bleibt bei einem Tarifwechsel stehen; ein kleinerer Tarif sperrt nur weitere Aufträge.
 
 ### Überblick der KI-Funktionen
 

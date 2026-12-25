@@ -1,12 +1,12 @@
 import React from "react";
 import { createReviewReturnContext, createStudyRoute, createViewRoute, reviewReturnContextToViewRoute } from "./appNavigation.ts";
 import { currentLearningDay } from "./dashboardWidgets.ts";
-import type { DeckCommands } from "#data/deckCommands.ts";
-import { EXAM_SESSION_DECK_ID } from "#core/examPlanSettings.ts";
+import { EXAM_SESSION_DECK_ID, EXAM_SESSION_NAME } from "#core/examPlanSettings.ts";
 import { preloadStudyMode } from "./appFeatureLoading.tsx";
 import { cancelFieldTiming, startFieldTiming } from "./fieldTimings.ts";
-import { HIT_SESSION_DECK_ID, type HitStudyOrder } from "#core/hitStudySession.ts";
-import type { EmptyStudyStart, StudyPreparationCommands, StudyPreparationFailure } from "#data/studyPreparation.ts";
+import { HIT_SESSION_DECK_ID, hitSessionName, type HitStudyOrder } from "#core/hitStudySession.ts";
+import type { EmptyStudyStart, StudyPreparationFailure } from "#data/studyPreparation.ts";
+import type { Workspace } from "#data/workspace.ts";
 import type { useLearningClock } from "./useLearningClock.ts";
 import type { useNavigationGuard } from "./useNavigationGuard.ts";
 import type { useStudySession } from "./useStudySession.ts";
@@ -16,14 +16,17 @@ type StudyNavigation = Pick<ReturnType<typeof useNavigationGuard>,
   "studyRequest" | "activeView" | "focusedDeckId" | "selectedCardId" | "deckContent" | "deckContentTab" | "navigateToRoute" | "navigateToViewNow" | "getStudyReturnRoute">;
 
 interface StudyStartContext {
-  preparation: StudyPreparationCommands | null;
+  workspace: Workspace | null;
   session: ReturnType<typeof useStudySession>;
   navigation: StudyNavigation;
-  deckCommands: DeckCommands | null;
   clock: Pick<ReturnType<typeof useLearningClock>, "learningNow" | "getLearningNow">;
 }
 
-export function useStudyStart({ preparation, session, navigation, deckCommands, clock }: StudyStartContext) {
+export function useStudyStart({ workspace, session, navigation, clock }: StudyStartContext) {
+  const preparation = workspace?.studyPreparation, deckCommands = workspace?.deckCommands;
+  /** The session being prepared while the page it started from still stands. */
+  const [startingStudy, setStartingStudy] = React.useState<{ deckId: string; title: string } | null>(null);
+  const pendingStart = React.useRef<{ deckId: string; end: () => void } | null>(null);
   const [emptyStudyStart, setEmptyStudyStart] = React.useState<EmptyStudyStart | null>(null);
   const [studyPreparationFailure, setStudyPreparationFailure] = React.useState<StudyPreparationFailure | null>(null);
   const state = useWorkspaceValue((snapshot) => snapshot.state);
@@ -60,6 +63,27 @@ export function useStudyStart({ preparation, session, navigation, deckCommands, 
     return () => { active = false; };
   }, [adopt, navigateToRoute, now, preparation, reset, session.decks, setDecks, state, studyRequest]);
 
+  /** Shows the study screen at once. Closing it settles the start; its preparation runs on without effect: `active` is false then. */
+  async function runStart(deckId: string, title: string, prepare: (active: () => boolean) => Promise<void>) {
+    if (pendingStart.current?.deckId === deckId) return;
+    const ended = new Promise<void>((end) => { pendingStart.current = { deckId, end }; });
+    const start = pendingStart.current;
+    const active = () => pendingStart.current === start;
+    setStartingStudy({ deckId, title });
+    preloadStudyMode();
+    try {
+      await Promise.race([prepare(active), ended]);
+    } finally {
+      if (active()) endStart();
+    }
+  }
+
+  function endStart() {
+    pendingStart.current?.end();
+    pendingStart.current = null;
+    setStartingStudy(null);
+  }
+
   async function prepareDeckStart(deck: { id: string; }) {
     const currentRoute = getStudyReturnRoute();
     const returnRoute = activeView === "kartenstapel"
@@ -73,28 +97,19 @@ export function useStudyStart({ preparation, session, navigation, deckCommands, 
         ? createViewRoute("lernen", { focusedDeckId: deck.id })
         : currentRoute;
     const returnContext = createReviewReturnContext(returnRoute, deck.id);
-    const preparationKey = deck.id;
-    if (session.preparingKeyRef.current === preparationKey) return;
-    session.preparingKeyRef.current = preparationKey;
-    startFieldTiming("core:study_start");
-    preloadStudyMode();
-    try {
+    await runStart(deck.id, state?.decks.find((candidate) => candidate.id === deck.id)?.name ?? "", async (active) => {
+      startFieldTiming("core:study_start");
       setStudyPreparationFailure(null);
       const outcome = await preparation?.prepareStart(deck.id, now);
+      if (!active()) return;
       if (outcome?.status !== "ready") cancelFieldTiming("card-frame");
-      if (outcome?.status === "failed") {
-        setStudyPreparationFailure(outcome.failure);
-        return;
-      }
-      if (session.preparingKeyRef.current !== preparationKey) return;
+      if (outcome?.status === "failed") setStudyPreparationFailure(outcome.failure);
       if (outcome?.status === "empty") setEmptyStudyStart(outcome.emptyStart);
       if (outcome?.status !== "ready") return;
-      adopt(outcome.preparation, preparationKey);
+      adopt(outcome.preparation, deck.id);
       navigateToRoute(createStudyRoute(deck.id, { returnContext }));
       if (state) deckCommands?.recordDashboardStudyDay(deck.id, currentLearningDay(state.profile));
-    } finally {
-      if (session.preparingKeyRef.current === preparationKey) session.preparingKeyRef.current = "";
-    }
+    });
   }
 
   function startDeck(deck: { id: string; }) {
@@ -116,30 +131,32 @@ export function useStudyStart({ preparation, session, navigation, deckCommands, 
       navigateToViewNow("kartenstapel", { focusedDeckId: summaryDeckId, deckContent: true, deckContentTab: "summary" });
       return;
     }
-    if (!preparation || session.preparingKeyRef.current === EXAM_SESSION_DECK_ID) return;
-    session.preparingKeyRef.current = EXAM_SESSION_DECK_ID;
-    try {
+    if (!preparation) return;
+    const returnRoute = createViewRoute(activeView === "pruefungen" ? "pruefungen" : "uebersicht");
+    await runStart(EXAM_SESSION_DECK_ID, EXAM_SESSION_NAME, async (active) => {
       const prepared = await preparation.prepareExamUnit(blockId, examId);
+      if (!active()) return;
       adopt(prepared, EXAM_SESSION_DECK_ID);
-      const returnRoute = createViewRoute(activeView === "pruefungen" ? "pruefungen" : "uebersicht");
       navigateToRoute(createStudyRoute(EXAM_SESSION_DECK_ID, { returnContext: createReviewReturnContext(returnRoute) }));
-    } finally {
-      session.preparingKeyRef.current = "";
-    }
+    });
   }
 
   async function startHitSession(cardIds: string[], order: HitStudyOrder | "variants") {
-    if (!preparation || session.preparingKeyRef.current === HIT_SESSION_DECK_ID) return;
-    session.preparingKeyRef.current = HIT_SESSION_DECK_ID;
-    try {
-      adopt(await preparation.prepareHitSession(cardIds, order), HIT_SESSION_DECK_ID);
+    if (!preparation) return;
+    await runStart(HIT_SESSION_DECK_ID, hitSessionName(order), async (active) => {
+      const prepared = await preparation.prepareHitSession(cardIds, order);
+      if (!active()) return;
+      adopt(prepared, HIT_SESSION_DECK_ID);
       navigateToRoute(createStudyRoute(HIT_SESSION_DECK_ID, { returnContext: createReviewReturnContext(getStudyReturnRoute()) }));
-    } finally {
-      session.preparingKeyRef.current = "";
-    }
+    });
   }
 
   return {
+    startingStudy,
+    cancelStudyStart() {
+      cancelFieldTiming("card-frame");
+      endStart();
+    },
     emptyStudyStart,
     dismissEmptyStudyStart: () => setEmptyStudyStart(null),
     studyPreparationFailure,

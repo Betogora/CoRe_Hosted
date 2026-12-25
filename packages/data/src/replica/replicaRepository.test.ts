@@ -4,6 +4,7 @@ import test from "node:test";
 import { REVIEW_PERSIST_MEASURE } from "../appPerformance.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planCardBatchUndo, planNoteContentChange, planNoteDeletion, planNoteGraphContentChange, planNoteRestore, setNoteReverse } from "#core/coreModel.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
+import { ankiReviewId } from "#core/ids.ts";
 import type { CardSearchContext } from "#core/cardSearchQuery.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { answerVariant } from "#core/reviewService.ts";
@@ -1849,4 +1850,23 @@ test("ein neues Gerät zeigt die Kontodaten, während seine Datenbank noch lädt
   assert.equal(reopened.getReplicaStatus().catalogServerCursor, 12);
   assert.deepEqual((await reopened.listDeckSummaries(SUMMARY_CONTEXT)).summaries, shown.summaries);
   reopened.close();
+});
+
+test("eine importierte Anki-Bewertung mit früherer Kennung bekommt beim Öffnen einmal die neue, auch in der Outbox", async () => {
+  const userId = randomUUID();
+  await openRepository(workspaceState(1), userId);
+  const { session } = accountFile(userId);
+  const [former, own] = [randomUUID(), randomUUID()];
+  const review = (id: string, flags: object) => [id, "deck", "card", CREATED_AT, JSON.stringify({ id, cardId: "card", flags })];
+  await session.run("INSERT INTO review_events(id, deck_id, card_id, answered_at, body) VALUES(?, ?, ?, ?, ?)", [
+    review(former, { source: "anki_revlog", ankiCardId: "200", ankiReviewId: "1768080149000" }), review(own, {}),
+  ]);
+  await session.run("INSERT INTO outbox(seq, id, target, body) VALUES(?, ?, ?, ?)", [[90, "mutation_former", `entity-mutation:review_events:${former}`, JSON.stringify({ id: "mutation_former", type: "entity-mutation", table: "review_events", entityId: former })]]);
+  await session.all("DELETE FROM meta WHERE key = 'ankiReviewIds'");
+
+  await openRepository(workspaceState(1), userId);
+
+  const id = ankiReviewId("200", "1768080149000");
+  assert.deepEqual((await bodies(userId, "SELECT body FROM review_events")).map((event) => event.id).sort(), [id, own].sort());
+  assert.deepEqual(await session.all("SELECT target, json_extract(body, '$.entityId') FROM outbox WHERE seq = 90"), [[`entity-mutation:review_events:${id}`, id]]);
 });

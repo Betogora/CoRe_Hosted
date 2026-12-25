@@ -99,6 +99,8 @@ export function loadLocalAuthLifecycleEnvironment() {
   }
 
   return {
+    supabaseUrl,
+    publishableKey: String(environment.VITE_SUPABASE_PUBLISHABLE_KEY).trim(),
     mailpitUrl: mailpitUrl.replace(/\/$/, ""),
     magicEmail: String(environment.CORE_AUTH_MAGIC_EMAIL).trim().toLowerCase(),
     recoveryEmail: String(environment.CORE_AUTH_RECOVERY_EMAIL).trim().toLowerCase(),

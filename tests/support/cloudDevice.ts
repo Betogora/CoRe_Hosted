@@ -3,7 +3,7 @@ import { createCoreRepository } from "#core/coreRepository.ts";
 import type { Deck, NoteContent } from "#core/coreTypes.ts";
 import { stableId } from "#core/ids.ts";
 import { createWorkspaceSyncEngine } from "#data/authenticatedWorkspaceBoot.ts";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import type { Database } from "#data/database.types.ts";
 import { createWorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
 import { isLocalSupabaseUrl } from "../../scripts/localE2EEnvironment.ts";
@@ -44,7 +44,7 @@ export async function openCloudAccount() {
     const repository = await openTestRepository({ userId, initialState: createCoreRepository().getState(), device: createTestDevice() });
     const engine = await createWorkspaceSyncEngine(client, userId, repository, null, { id: stableId(`${userId} ${name} ${Date.now()}`), label: name, userAgent: "CoRe-Test" });
     await engine.initialize();
-    const hydration = createWorkspaceHydrationService({ client, repository, mediaStore: null });
+    const hydration = createWorkspaceHydrationService({ client, repository, mediaStore: () => null });
     return {
       client,
       repository,

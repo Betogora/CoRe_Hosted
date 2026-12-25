@@ -110,7 +110,7 @@ test("Ausgeblendete Belege bleiben intern validiert und erscheinen nicht im Edit
 
 test("Vollständiger Durchlauf: Auswahl → Hydrierung → Browserrequest → Servertool → Editorinhalt", async (context) => {
   const supabase = { auth: { getSession: async () => ({ data: { session: { access_token: "test-session" } }, error: null }) } } as unknown as NonNullable<Parameters<typeof requestAiLearningSummary>[1]>;
-  const handler = createSummaryHandler({ env: { OPENROUTER_API_KEY: "test-provider-key" }, log: () => undefined, authenticate: async (token) => { assert.equal(token, "test-session"); return "user"; }, fetchImpl: async (url, init) => {
+  const handler = createSummaryHandler({ env: { OPENROUTER_API_KEY: "test-provider-key" }, log: () => undefined, authenticate: async (token) => { assert.equal(token, "test-session"); return "user"; }, quota: { async reserve() {}, async settle() {} }, fetchImpl: async (url, init) => {
     assert.equal(url, OPENROUTER_CHAT_ENDPOINT);
     const payload = JSON.parse(String(init?.body));
     const material = JSON.parse(payload.messages[1].content).material;
@@ -119,8 +119,8 @@ test("Vollständiger Durchlauf: Auswahl → Hydrierung → Browserrequest → Se
   } });
   context.mock.method(globalThis, "fetch", async (url: unknown, init: RequestInit) => {
     assert.equal(url, "/api/ai/summary");
-    const response = { statusCode: 0, body: "", setHeader() {}, end(body: string) { this.body = body; } };
-    await handler({ method: "POST", headers: { origin: "https://core.example", host: "core.example", authorization: (init.headers as Record<string, string>).Authorization }, body: JSON.parse(String(init.body)) }, response);
+    const response = { statusCode: 0, body: "", setHeader() {}, once() {}, end(body: string) { this.body = body; } };
+    await handler({ method: "POST", once() {}, headers: { origin: "https://core.example", host: "core.example", authorization: (init.headers as Record<string, string>).Authorization }, body: JSON.parse(String(init.body)) }, response);
     return new Response(response.body, { status: response.statusCode });
   });
   const result = await generateLearningSummary({ deckId: "root", title: "Zusammenhänge", settings: { ...defaults, showReferences: false }, source: null }, async (ids) => { assert.deepEqual(ids, ["root", "child"]); return { decks: [root, child], notes }; }, [{ ...root, cards: [] }, { ...child, cards: [] }], supabase);

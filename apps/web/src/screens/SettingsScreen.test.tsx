@@ -12,6 +12,14 @@ import { SettingsScreen } from "./SettingsScreen.tsx";
 import type { SyncConflict } from "#data/cloudConflicts.ts";
 import { conflictVersion, groupConflicts } from "./SyncConflictPanel.tsx";
 
+const accountData: React.ComponentProps<typeof SettingsScreen>["accountData"] = {
+  download: async () => undefined,
+  downloadPercent: null,
+  loadSize: async () => ({ decks: 2, cards: 3, reviews: 4, media: 1 }),
+  checkPassword: async () => true,
+  deleteAccount: async () => undefined,
+};
+
 type GeneralSection = React.ComponentProps<typeof SettingsScreen>["section"];
 
 function renderSettings(section: GeneralSection = "konto", sync: { syncStatus: SyncStatus; lastSyncedAt?: string } = { syncStatus: { status: "idle" } }) {
@@ -30,6 +38,7 @@ function renderSettings(section: GeneralSection = "konto", sync: { syncStatus: S
       onListConflicts={async () => []}
       onResolveConflicts={async () => ({ conflicts: [] })}
       onSignOut={async () => undefined}
+      accountData={accountData}
       onNavigate={() => createViewRoute("uebersicht")}
     /></WorkspaceStoreContext.Provider>,
   );
@@ -143,7 +152,7 @@ test("the device storage shows its usage and marks only storage the browser may 
     const store = createWorkspaceStore();
     store.set({ storageStatus: supported ? { supported, persisted, usage: 1024 * 1024, quota: 1024 * 1024 * 1024 } : { supported, persisted, usage: null, quota: null } });
     return renderToStaticMarkup(
-      <WorkspaceStoreContext.Provider value={store}><SettingsScreen section="daten" profile={createCoreRepository().getState().profile} onSaveSettings={() => null} onDraftStateChange={() => undefined} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflicts={async () => ({ conflicts: [] })} onSignOut={async () => undefined} onNavigate={() => createViewRoute("uebersicht")} /></WorkspaceStoreContext.Provider>,
+      <WorkspaceStoreContext.Provider value={store}><SettingsScreen section="daten" profile={createCoreRepository().getState().profile} onSaveSettings={() => null} onDraftStateChange={() => undefined} onSyncNow={async () => undefined} onListConflicts={async () => []} onResolveConflicts={async () => ({ conflicts: [] })} onSignOut={async () => undefined} accountData={accountData} onNavigate={() => createViewRoute("uebersicht")} /></WorkspaceStoreContext.Provider>,
     );
   };
   assert.match(render(true), /data-testid="workspace-storage-status"[\s\S]*?<span class="core-settings-row-value">[^<]+ von [^<]+<\/span>/);

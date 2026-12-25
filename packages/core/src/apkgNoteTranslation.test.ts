@@ -341,3 +341,17 @@ test("Nur .apkg und .colpkg bis 2 GiB werden gelesen", async () => {
   await assert.rejects(readAnkiPackage(new File([], "stapel.zip")), /\.apkg oder \.colpkg/);
   await assert.rejects(readAnkiPackage({ name: "gross.colpkg", size: ANKI_PACKAGE_MAX_BYTES + 1 } as Blob & { name: string }), /größer als 2 GiB/);
 });
+
+test("Lernstand: jede Anki-Bewertung behält eine eigene Kennung, auch wenn 32 Bit sie nicht unterschieden, und die Datenbank bildet dieselbe", async () => {
+  const entry = (reviewId: string) => ({ reviewId, cardId: "200", rating: "good" as const, answeredAt: new Date(Number(reviewId)).toISOString(), responseTimeMs: 4000, reviewType: 1, beforeState: "review" as const, afterState: "review" as const, beforeIntervalDays: 1, beforeIntervalMinutes: null, afterIntervalDays: 3, afterIntervalMinutes: null, cram: false });
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 1: basic },
+    notes: [note("100", "1", ["Frage", "A"])],
+    cards: [card("200", "100", 0, { type: 2, queue: 2, due: 100, ivl: 10, factor: 2500, reps: 2 })],
+    reviewHistory: { entries: [entry("1768080149000"), entry("1769954740000")], totalRows: 2, skippedRows: 0, resetsByCard: {} },
+  }), { importedAt: IMPORTED_AT });
+
+  assert.equal(new Set(graph.reviewEvents.map((event) => event.id)).size, 2);
+  // From `extensions.uuid_generate_v5` as in migration 20261224120000.
+  assert.equal(graph.reviewEvents[0].id, "0418fd02-ea14-5f5b-83bb-aefb3b5cad1f");
+});

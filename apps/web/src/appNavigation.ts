@@ -2,7 +2,7 @@ import { defaultViewId, isMenuViewId, type MenuViewId } from "./menuModel.ts";
 
 const studyFallbackViewId: AppViewId = "lernen";
 const reviewReturnViews = ["today", "learn", "decks", "exams"] as const;
-export const SETTINGS_SECTIONS = ["start", "konto", "darstellung", "daten", "konflikte", "ueber", "lerntag", "flaggen", "fokus", "stapel", "tagesrunde", "scheduler"] as const;
+export const SETTINGS_SECTIONS = ["start", "konto", "tarif", "darstellung", "daten", "konflikte", "ueber", "lerntag", "flaggen", "fokus", "stapel", "tagesrunde", "scheduler"] as const;
 export const DECK_SETTINGS_SECTIONS = ["start", "stapel", "tagesrunde", "neue-karten", "scheduler"] as const;
 export const HELP_TOPICS = ["active-recall", "spaced-repetition", "planung", "varianten", "pruefungssitzung", "kartenverwaltung"] as const;
 const deckContentTabs = ["children", "summary", "mind-map", "quiz", "cards"] as const;
@@ -13,7 +13,7 @@ type ReviewReturnView = typeof reviewReturnViews[number];
 export type DeckContentTab = typeof deckContentTabs[number];
 export type CardEditorTab = typeof cardEditorTabs[number];
 export type SettingsSection = typeof SETTINGS_SECTIONS[number];
-export type GeneralSettingsSection = "konto" | "darstellung" | "daten" | "ueber";
+export type GeneralSettingsSection = "konto" | "tarif" | "darstellung" | "daten" | "ueber";
 export type DeckSettingsSection = typeof DECK_SETTINGS_SECTIONS[number];
 export type HelpTopic = typeof HELP_TOPICS[number];
 
@@ -31,7 +31,7 @@ export function settingsContentSection(section: SettingsSection): GeneralSetting
 }
 
 export function settingsSectionGroup(section: SettingsSection): "general" | "learning" {
-  return ["konto", "darstellung", "daten", "ueber"].includes(settingsContentSection(section)) ? "general" : "learning";
+  return ["konto", "tarif", "darstellung", "daten", "ueber"].includes(settingsContentSection(section)) ? "general" : "learning";
 }
 
 export interface ReviewReturnContext {

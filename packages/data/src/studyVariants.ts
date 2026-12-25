@@ -1,4 +1,5 @@
 import { AI_CARD_VARIANT_REJECTIONS, AiCardVariantContractError } from "#core/aiCardVariantContract.ts";
+import { AI_QUOTA_EXHAUSTED } from "#core/aiQuota.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
 import { needsNextVariant, variantGapElapsed } from "#core/coreVariantService.ts";
 import { isReviewDueByLearningDay, type createDailyReviewSessionIndex } from "#core/reviewService.ts";
@@ -78,7 +79,8 @@ export function createStudyVariantQueue(generate: Generate, maxVariants = MAX_VA
         const aboutCard = error instanceof AiCardVariantContractError && (error.code === "not_rephrasable" || AI_CARD_VARIANT_REJECTIONS.has(error.code));
         failuresInRow = aboutCard ? 0 : failuresInRow + 1;
         if (!aboutCard) failed.add(key);
-        if (failuresInRow < FAILURES_BEFORE_PAUSE) return;
+        const quotaEmpty = error instanceof AiCardVariantContractError && error.code === AI_QUOTA_EXHAUSTED;
+        if (!quotaEmpty && failuresInRow < FAILURES_BEFORE_PAUSE) return;
         failuresInRow = 0;
         pausedUntil = Date.now() + PAUSE_MS;
       }).finally(() => { active--; run(); if (!active) listener?.idle(); });

@@ -1,5 +1,5 @@
 import React from "react";
-import { Copy, Moon, RefreshCw, Sun, X, type LucideIcon } from "lucide-react";
+import { Copy, Moon, RefreshCw, Sun, Trash2, X, type LucideIcon } from "lucide-react";
 import { formatSyncStatusText } from "#data/accountSession.ts";
 import { APP_RUNTIME_INFO } from "../appRuntime.ts";
 import type { NavigateToView, SettingsDraftGuard, SettingsSaveOutcome } from "../appScreenProps.ts";
@@ -14,7 +14,10 @@ import { readCoreTheme, setCoreTheme } from "../coreTheme.ts";
 import type { CoreTheme } from "#core/presentationFrame.ts";
 import { useToast } from "../ui/feedbackUi.tsx";
 import { createGeneralSettingsDraft, type GeneralSettingsDraft } from "#core/settingsDraft.ts";
+import { PlanSettings } from "./PlanSettings.tsx";
+import { AccountDeletionDialog, AccountDownloadButton } from "./AccountDeletionDialog.tsx";
 import { SyncConflictPanel, type SyncConflictActions } from "./SyncConflictPanel.tsx";
+import type { useAccountData } from "../useAccountData.ts";
 import { useSettingsDraft } from "./useSettingsDraft.ts";
 import { formatStorageBytes } from "#data/workspaceStorage.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "../useWorkspaceStore.ts";
@@ -28,6 +31,7 @@ export interface SettingsScreenProps extends SyncConflictActions {
   onDraftStateChange: (guard: SettingsDraftGuard | null) => void;
   onSyncNow: () => Promise<unknown>;
   onSignOut: () => Promise<void>;
+  accountData: ReturnType<typeof useAccountData>;
   onNavigate: NavigateToView;
 }
 
@@ -40,7 +44,7 @@ const sectionIds = {
 } as const;
 
 const headingIds = {
-  konto: "settings-account-heading",
+  konto: "settings-account-heading", tarif: "settings-plan-heading",
   darstellung: "settings-appearance-heading",
   daten: "settings-data-heading",
   ueber: "settings-about-heading",
@@ -87,11 +91,12 @@ function describeSyncStatus(syncStatus: SyncStatus, lastSyncedAt: string | null)
   }
 }
 
-export function SettingsScreen({ section, focusConflicts = false, profile, onSaveSettings, onDraftStateChange, onSyncNow, onListConflicts, onResolveConflicts, onSignOut, onNavigate }: SettingsScreenProps) {
+export function SettingsScreen({ section, focusConflicts = false, profile, onSaveSettings, onDraftStateChange, onSyncNow, onListConflicts, onResolveConflicts, onSignOut, accountData, onNavigate }: SettingsScreenProps) {
   const { syncStatus, lastSyncedAt, storageStatus } = useWorkspaceValue(({ syncStatus, lastSyncedAt, storageStatus }) => ({ syncStatus, lastSyncedAt, storageStatus }));
   const { draft, changeDraft, commitDraft } = useSettingsDraft({ persisted: createGeneralSettingsDraft(profile), save: saveDraft, onDiscard: () => setAccountMessage(""), onDraftStateChange });
   const [accountMessage, setAccountMessage] = React.useState("");
   const [accountBusy, setAccountBusy] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const showToast = useToast();
   const [theme, setTheme] = React.useState(readCoreTheme);
   const [deckView, setDeckView] = useStoredDeckTreeView();
@@ -180,10 +185,28 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
                 <ActionButton type="button" variant="destructive-secondary" icon={X} onClick={() => void signOut()} disabled={accountBusy}>Abmelden</ActionButton>
               </div>
             </div>
+            <div className="core-settings-row" data-layout="inline">
+              <div className="core-settings-row-heading">
+                <span className="core-settings-row-title">Meine Daten</span>
+                <InfoHint label="Meine Daten">Eine ZIP-Datei mit allen Inhalten, deinem Lernverlauf und allen Medien.</InfoHint>
+              </div>
+              <div className="core-settings-row-control">
+                <AccountDownloadButton accountData={accountData} />
+              </div>
+            </div>
+            <div className="core-settings-row" data-layout="inline">
+              <span className="core-settings-row-title">Konto löschen</span>
+              <div className="core-settings-row-control">
+                <ActionButton type="button" variant="destructive-secondary" icon={Trash2} onClick={() => setDeleting(true)}>Löschen</ActionButton>
+              </div>
+            </div>
           </div>
           {accountMessage ? <p className="core-status-error core-body" role="alert">{accountMessage}</p> : null}
+          {deleting ? <AccountDeletionDialog email={profile.email} accountData={accountData} onClose={() => setDeleting(false)} /> : null}
         </section>
       ) : null}
+
+      {section === "tarif" ? <PlanSettings /> : null}
 
       {section === "darstellung" ? (
         <section id={sectionIds.appearance} className="core-settings-section" aria-labelledby="settings-appearance-heading">

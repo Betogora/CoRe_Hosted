@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { IDBFactory } from "fake-indexeddb";
 import { resolvePresentationMedia } from "#core/presentationFrame.ts";
-import { createAccountMediaStore } from "./mediaStore.ts";
+import { createAccountMediaStore, deleteAccountMedia } from "./mediaStore.ts";
 import type { OfflineMediaManifestEntry } from "#core/workspaceReplica.ts";
 
 const HASH = "0123456789abcdef0123456789abcdef01234567";
@@ -70,6 +70,17 @@ test("accountgebundene Blobs überleben Schließen und Neueröffnen", async () =
   assert.match(resolved.urls["card.png"], /^blob:/);
   assert.deepEqual(resolved.missing, []);
   resolved.revoke();
+});
+
+test("die Medien eines gelöschten Kontos verschwinden samt Warteschlange, die anderer Konten bleiben", async () => {
+  const indexedDB = new IDBFactory();
+  for (const userId of ["geht", "bleibt"]) await createAccountMediaStore({ client: null, supabaseUrl: LOCAL_URL, userId, indexedDB }).cacheMedia([file, otherFile]);
+  await deleteAccountMedia("geht", indexedDB);
+  assert.deepEqual((await readQueue(indexedDB)).map(({ userId }) => userId), ["bleibt", "bleibt"]);
+  await writeAssets(indexedDB, (store) => {
+    const keys = store.getAllKeys();
+    keys.onsuccess = () => assert.deepEqual(keys.result, [HASH, OTHER_HASH].map((sha1) => `bleibt\u0000${sha1}`));
+  });
 });
 
 test("mehrere Mediennamen mit derselben SHA-1 teilen eine lokale Blob-URL", async () => {

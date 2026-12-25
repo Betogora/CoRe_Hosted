@@ -285,6 +285,13 @@ begin
      or to_regprocedure('public.load_reimport_targets(text[])') is null
      or to_regprocedure('public.list_account_tags()') is null
      or to_regprocedure('public.list_similar_notes(uuid,integer)') is null
+     or to_regprocedure('public.list_stored_files()') is null
+     or to_regprocedure('public.delete_own_account()') is null
+     or to_regprocedure('public.account_exists(uuid)') is null
+     or to_regprocedure('public.reserve_ai_use(text,uuid)') is null
+     or to_regprocedure('public.settle_ai_use(text,uuid,text)') is null
+     or to_regprocedure('public.get_ai_quota()') is null
+     or to_regprocedure('public.choose_ai_plan(text)') is null
      or to_regprocedure('public.patch_account_profile(jsonb,jsonb)') is null then
     raise exception 'Mindestens ein RPC-Vertrag des Kartenmodells fehlt.';
   end if;
@@ -317,6 +324,12 @@ begin
       'public.load_reimport_targets(text[])',
       'public.list_account_tags()',
       'public.list_similar_notes(uuid,integer)',
+      'public.list_stored_files()',
+      'public.delete_own_account()',
+      'public.reserve_ai_use(text,uuid)',
+      'public.settle_ai_use(text,uuid,text)',
+      'public.get_ai_quota()',
+      'public.choose_ai_plan(text)',
       'public.patch_account_profile(jsonb,jsonb)'
     ]) as signatures(signature)
     where not has_function_privilege('authenticated', signatures.signature, 'EXECUTE')
@@ -331,6 +344,11 @@ begin
     where namespace_row.nspname = 'public'
       and not exists (select 1 from pg_depend where objid = procedure_row.oid and deptype = 'e')
       and (procedure_row.prosecdef or has_function_privilege('anon', procedure_row.oid, 'EXECUTE'))
+      -- Die ersten beiden lesen oder löschen in auth.users, die anderen zählen in Tabellen ohne Zugriff für Konten.
+      and procedure_row.oid <> all (array[
+        'public.delete_own_account()', 'public.account_exists(uuid)', 'public.reserve_ai_use(text,uuid)', 'public.settle_ai_use(text,uuid,text)',
+        'public.get_ai_quota()', 'public.choose_ai_plan(text)'
+      ]::regprocedure[]::oid[])
   ) then
     raise exception 'Mindestens eine öffentliche Funktion ist SECURITY DEFINER oder ohne Anmeldung aufrufbar.';
   end if;

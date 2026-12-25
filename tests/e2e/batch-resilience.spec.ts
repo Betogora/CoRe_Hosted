@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import path from "node:path";
 import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import { stableId } from "#core/ids.ts";

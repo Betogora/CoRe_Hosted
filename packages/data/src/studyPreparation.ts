@@ -53,13 +53,10 @@ type StudyStartOutcome =
 interface StudyPreparationContext {
   store: WorkspaceStore;
   repository: WorkspaceRepository;
-  /** Without it the study windows come from the local repository alone. */
-  hydration: WorkspaceHydrationService | null;
+  hydration: WorkspaceHydrationService;
   cloud: CloudClient | null;
   now: () => string;
 }
-
-export type StudyPreparationCommands = ReturnType<typeof createStudyPreparation>;
 
 function studyPreparationFailureMessage(error: unknown) {
   if (!isOnline()) {
@@ -125,9 +122,7 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
     let nextCursorByDeck = cursorByDeck;
     const dueForecast = Object.keys(cursorByDeck).length === 0 ? await repository.loadDueForecast({ now, dayStartHour, timeZone }) : null;
     while (true) {
-      const session = hydration
-        ? await hydration.prepareStudyWindow(ids, { now, dayStartHour, timeZone, cursorByDeck: nextCursorByDeck, answeredSiblings })
-        : await repository.loadReviewSession(ids, { now, dayStartHour, timeZone, limit: 50, cursorByDeck: nextCursorByDeck, answeredSiblings });
+      const session = await hydration.prepareStudyWindow(ids, { now, dayStartHour, timeZone, cursorByDeck: nextCursorByDeck, answeredSiblings });
       const cardsByDeck = groupByDeck<{ deckId: string; card: Card }>(session.cards);
       const eventsByDeck = groupByDeck(session.reviewEvents);
       const decks = ids.flatMap((id) => {
@@ -149,7 +144,7 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
           queue,
           cursorByDeck: session.cursorByDeck,
           hasMoreCards: session.hasMore && cursorAdvanced,
-          bufferSize: "bufferSize" in session ? Math.max(1, Number(session.bufferSize) || 50) : 50,
+          bufferSize: session.bufferSize,
           dueForecast,
         };
       }
@@ -158,7 +153,6 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
   }
 
   async function loadExamPlanningData(deckIds: string[], signal?: AbortSignal, options: { fresh?: boolean } = {}) {
-    if (!hydration) throw new Error("Die Kartenablage ist noch nicht bereit.");
     const cached = examPlanningDataCache;
     if (!options.fresh && cached && Date.now() - cached.loadedAt < 60_000 && deckIds.every((id) => cached.deckIds.has(id))) {
       const requested = new Set(deckIds);
@@ -171,7 +165,7 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
 
   async function prepareExamUnit(blockId: string | null, examId?: string): Promise<StudyPreparation> {
     const currentState = store.get().state;
-    if (!hydration || !currentState) throw new Error("Die Kartenablage ist noch nicht bereit.");
+    if (!currentState) throw new Error("Die Kartenablage ist noch nicht bereit.");
     const preferences = getGlobalSchedulerPreferences(currentState.profile);
     const learningTimeZone = getLearningTimeZone(currentState.profile);
     const { exams, capacity } = preferences.examPlanning;
@@ -205,7 +199,7 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
 
   async function prepareHitSession(cardIds: string[], order: HitStudyOrder | "variants"): Promise<StudyPreparation> {
     const currentState = store.get().state;
-    if (!hydration || !currentState) throw new Error("Die Kartenverwaltung ist noch nicht bereit.");
+    if (!currentState) throw new Error("Die Kartenverwaltung ist noch nicht bereit.");
     const preferences = getGlobalSchedulerPreferences(currentState.profile);
     const now = learningNow();
     // Since the list was made, a card may have been answered or have lost its variant.

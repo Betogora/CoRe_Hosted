@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test as setup } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { CORE_API_HEADERS } from "#data/coreApi.ts";
+import { CORE_API_HEADERS } from "#core/coreApi.ts";
 import { hasSupabaseAuthStorage, readSyncDeviceId, resetTestAccount, sanitizeStorageState } from "./support/appState.ts";
 import { e2eAuthStatePath, ensureLocalE2EAccount, hostedE2EEntryPath, loadE2EEnvironment } from "./support/e2eEnvironment.ts";
 import { stableId } from "#core/ids.ts";

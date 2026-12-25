@@ -35,12 +35,14 @@ export interface CardVariantBatchView {
   }) | null;
 }
 
-export function useCardVariantBatch({ cards, store, generate, clock, onToast }: {
+export function useCardVariantBatch({ cards, store, generate, clock, mayStart, onToast }: {
   cards: BatchCardSource | null;
   store: Pick<WorkspaceStore, "get">;
   /** Need not be stable. */
   generate: (cardId: string, mode: CardVariantBatchMode, isWanted: (body: { card: Card; note: Note }) => boolean) => Promise<unknown>;
   clock: { getLearningNow: () => string; globalSchedulerPreferences: { dayStartHour: number }; learningTimeZone: string };
+  /** Says itself why not. */
+  mayStart: () => boolean;
   onToast: (message: string, options?: { tone?: ToastTone }) => void;
 }) {
   const [view, setView] = React.useState<CardVariantBatchView | null>(null);
@@ -48,6 +50,7 @@ export function useCardVariantBatch({ cards, store, generate, clock, onToast }: 
   const countRef = React.useRef(0);
   React.useEffect(() => () => controllerRef.current?.abort(), []);
   const generateVariant = useStableCallback(generate);
+  const allowed = useStableCallback(mayStart);
   const notify = useStableCallback(onToast);
   /** The deck itself always counts; subdecks only with CoRe on. */
   const candidateDecks = React.useCallback((deck: Deck) => {
@@ -80,9 +83,10 @@ export function useCardVariantBatch({ cards, store, generate, clock, onToast }: 
     };
   }, [candidateList, cards, store]);
 
+  /** False when no run started. */
   const start = React.useCallback((deck: Deck, run: VariantRun = {}) => {
     const selected = selection(deck, run);
-    if (!selected || controllerRef.current) return;
+    if (!selected || controllerRef.current || !allowed()) return false;
     const { mode } = selected;
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -109,7 +113,8 @@ export function useCardVariantBatch({ cards, store, generate, clock, onToast }: 
     }).finally(() => {
       controllerRef.current = null;
     });
-  }, [candidateDecks, generateVariant, notify, selection]);
+    return true;
+  }, [allowed, candidateDecks, generateVariant, notify, selection]);
 
   /** The cards a run with the same arguments would generate for. */
   const count = React.useCallback(async (deck: Deck | null, run: VariantRun, signal?: AbortSignal): Promise<VariantCandidates> => {

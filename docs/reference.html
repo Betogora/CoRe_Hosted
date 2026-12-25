@@ -2189,6 +2189,9 @@ video {
 .min-h-60 {
   min-height: 15rem;
 }
+.min-h-7 {
+  min-height: 1.75rem;
+}
 .min-h-72 {
   min-height: 18rem;
 }
@@ -6398,6 +6401,42 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-header-bar > .core-close-button { justify-self: start; margin-inline-start: calc((1.3125rem - var(--core-button-height)) / 2); }
 .core-study-header-actions { display: flex; align-items: center; justify-self: end; gap: var(--core-space-xs); margin-inline-end: calc((1rem - var(--core-button-height)) / 2); }
 
+/* Over the dialog a start may come from. */
+.core-study-loading { position: fixed; inset: 0; z-index: 80; }
+.core-study-loading .core-daily-progress { overflow: hidden; }
+
+/* Appears late, so a quick start does not flash it. */
+.core-study-placeholder {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 0.875rem;
+  animation: core-study-placeholder-in 200ms ease-out 150ms backwards;
+}
+.core-study-placeholder > [aria-hidden] {
+  position: relative;
+  width: min(60%, 32rem);
+  height: 1rem;
+  overflow: hidden;
+  border-radius: var(--core-radius-round);
+  background: color-mix(in srgb, var(--core-text) 11%, transparent);
+}
+.core-study-placeholder > [aria-hidden]:nth-child(3) { width: min(47%, 25rem); }
+.core-study-placeholder > [aria-hidden]:nth-child(4) { width: min(34%, 18rem); }
+.core-study-placeholder > [aria-hidden]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--core-canvas) 75%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: core-study-placeholder-shine 1.4s ease-in-out infinite;
+}
+.core-study-placeholder > [aria-hidden]:nth-child(3)::after { animation-delay: 90ms; }
+.core-study-placeholder > [aria-hidden]:nth-child(4)::after { animation-delay: 180ms; }
+
+@keyframes core-study-placeholder-in { from { opacity: 0; } }
+@keyframes core-study-placeholder-shine { 65%, 100% { transform: translateX(100%); } }
+
 .core-study-title { display: flex; min-width: 0; flex-direction: column; align-items: center; }
 .core-study-deck { max-width: 100%; }
 
@@ -7372,6 +7411,22 @@ button.core-statistics-deck-toggle:hover { color: var(--core-text); }
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: var(--core-space-sm);
 }
+.core-plan-card {
+  display: grid;
+  align-content: start;
+  gap: var(--core-space-xs);
+  min-width: 0;
+  padding: var(--core-space-md);
+  cursor: pointer;
+  border: var(--core-border-width) solid var(--core-border);
+  border-radius: var(--core-radius-panel);
+  background: var(--core-surface);
+  color: var(--core-text);
+  text-align: left;
+}
+.core-plan-card:hover { border-color: var(--core-border-interactive); }
+.core-plan-card:disabled { cursor: progress; }
+.core-plan-card[aria-pressed="true"] { border-color: transparent; box-shadow: inset 0 0 0 2px var(--core-success); }
 .core-ai-source-format {
   display: flex;
   align-items: center;
@@ -10217,6 +10272,22 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td><code>patch_account_profile</code></td>
 <td>Profilpatch je Schlüssel</td>
 </tr>
+<tr>
+<td><code>list_stored_files</code>, <code>delete_own_account</code></td>
+<td>Dateien des Kontos; danach das Konto mit allen Zeilen (ADR-061)</td>
+</tr>
+<tr>
+<td><code>account_exists</code></td>
+<td>ob es ein Konto noch gibt, auch ohne Anmeldung</td>
+</tr>
+<tr>
+<td><code>reserve_ai_use</code>, <code>settle_ai_use</code></td>
+<td>KI-Kontingent belegen und zählen, nur für die KI-Routen (ADR-062)</td>
+</tr>
+<tr>
+<td><code>get_ai_quota</code>, <code>choose_ai_plan</code></td>
+<td>Tarif, Grenzen und Verbrauch des Monats; Tarifwahl im Testbetrieb</td>
+</tr>
 </tbody></table>
 <h3 id="architecture--medien" class="core-heading-3" tabindex="-1">Medien <a class="docs-anchor" href="#architecture--medien" aria-label="Link zu Medien">#</a></h3>
 <ul>
@@ -10252,6 +10323,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <ul>
 <li><code>POST /api/ai/card-variant</code>, <code>/card-help</code>, <code>/summary</code> und <code>/source-cards</code> sind die einzigen CoRe-Serverendpunkte. Sie teilen <code>server/aiRoute.ts</code>, der Browser ruft sie über <code>aiRouteRequest.ts</code>; <code>npm run dev</code> stellt sie per Vite-Middleware bereit.</li>
 <li>Jede Route verlangt Same Origin, einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit <code>no-store</code>, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.</li>
+<li>Nach der Prüfung der Eingabe belegt die Route einen Platz im <a href="specs.html#specs--kontingent-und-tarif">Kontingent</a> des Kontos und meldet danach, ob ein Ergebnis entstand (<code>server/aiQuota.ts</code>). Ohne freien Platz antwortet sie mit 403, ohne den Anbieter zu fragen (<code>quota_exhausted</code>, <code>not_in_plan</code>); ist das Kontingent nicht prüfbar, mit 503. Die Anfragen eines Quiz oder Quellenauftrags tragen dieselbe <code>job.id</code>.</li>
 <li>Eingaben, Grenzen, Fristen und Antwortprüfung stehen in den <code>ai*Contract.ts</code>.</li>
 <li>Modell: <code>OPENROUTER_MODEL</code> (<code>server/aiRoute.ts</code>), für Varianten je Kartenart <code>CARD_VARIANT_MODELS</code>; Reasoning je Route; ZDR, <code>data_collection: &quot;deny&quot;</code>; ohne Katalog und Fallback (ADR-011).</li>
 <li>Der OpenRouter-Zugang steht nur in <code>process.env</code>; Secrets gehören weder in <code>VITE_*</code>, Browsercode, <code>localStorage</code>, Exporte noch Logs. Alle anderen Datenzugriffe laufen über die Supabase-Module. Betrieb: <a href="reference.html#operations--document">Operations</a>.</li>
@@ -10359,7 +10431,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>App.tsx</code></td>
-<td>App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge; erzeugt die Befehle je Arbeitsbereich</td>
+<td>App-Shell des angemeldeten Kontos: Ladezustand, Navigation, aktiver Bildschirm, globale Dialoge</td>
 </tr>
 <tr>
 <td><code>screens/</code>, <code>screens/*Wiring.tsx</code></td>
@@ -10391,12 +10463,20 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>einziger Zugang der Verdrahtungen zu den Diensten des geöffneten Arbeitsbereichs</td>
 </tr>
 <tr>
-<td><code>loginActions.ts</code>, <code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code></td>
-<td>Aktionen der Anmeldung, Sitzungsprüfung und accountgebundener Start (ADR-038)</td>
+<td><code>loginActions.ts</code>, <code>useAccountWorkspace.ts</code>, <code>authenticatedWorkspaceBoot.ts</code>, <code>cloudAuth.ts</code>, <code>accountDeletion.ts</code>, <code>deletedAccounts.ts</code></td>
+<td>Aktionen der Anmeldung, Sitzungsprüfung, accountgebundener Start (ADR-038) und Kontolöschung samt Kopien auf den Geräten (ADR-061)</td>
+</tr>
+<tr>
+<td><code>useAccountData.ts</code>, <code>accountExport.ts</code>, <code>zipWriter.ts</code></td>
+<td>Datenabruf: ausstehende Änderungen senden, Tabellen und Medien aus der Cloud als ZIP-Archiv; der ZIP-Schreiber kennt CoRe nicht</td>
+</tr>
+<tr>
+<td><code>workspace.ts</code></td>
+<td>geöffneter Arbeitsbereich ohne React: verbindet Repository, Hydrierung, Sync und Befehle; lebt so lange wie das Repository</td>
 </tr>
 <tr>
 <td><code>useWorkspaceSync.ts</code>, <code>appSyncLifecycle.ts</code></td>
-<td>Sync-Lebenszyklus, Status und Konflikte</td>
+<td>Sync im Hintergrund, Warnung vor dem Schließen mit Ungesendetem</td>
 </tr>
 <tr>
 <td><code>workspaceStore.ts</code>, <code>useWorkspaceStore.ts</code></td>
@@ -10412,7 +10492,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>studyPreparation.ts</code>, <code>useStudyStart.ts</code>, <code>useStudySession.ts</code></td>
-<td>Lernsitzung vorbereiten (ohne React), starten und führen</td>
+<td>Lernsitzung vorbereiten (ohne React), starten samt Platzhalter und führen</td>
 </tr>
 <tr>
 <td><code>useLearningClock.ts</code>, <code>learningDay.ts</code>, <code>simulationClock.ts</code></td>
@@ -10440,7 +10520,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 </tbody></table>
 <h3 id="modules--befehle" class="core-heading-3" tabindex="-1">Befehle <a class="docs-anchor" href="#modules--befehle" aria-label="Link zu Befehle">#</a></h3>
-<p>Befehlsmodule laufen ohne React, je Arbeitsbereich aus Store, Repository und Sync. Jede Schreibung übernimmt den Repository-Stand in den Store und fordert einen Sync an.</p>
+<p>Befehlsmodule laufen ohne React; <code>workspace.ts</code> erzeugt sie je Arbeitsbereich aus Store, Repository und Sync. Jede Schreibung übernimmt den Repository-Stand in den Store und fordert einen Sync an.</p>
 <table>
 <thead>
 <tr>
@@ -10555,11 +10635,15 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>learningSummaries.ts</code>, <code>learningMindMaps.ts</code></td>
-<td>Zusammenfassungen und Mindmaps: Format, Operationen, lokale Ablage und Abgleich</td>
+<td>Zusammenfassungen und Mindmaps: Format und Operationen</td>
+</tr>
+<tr>
+<td><code>learningDocumentStore.ts</code>, <code>cloudLearningDocuments.ts</code></td>
+<td>Zusammenfassungen, Mindmaps und Quizze: lokale Ablage samt Warteschlange, Abgleich mit der Cloud</td>
 </tr>
 <tr>
 <td><code>quiz.ts</code>, <code>learningQuizzes.ts</code></td>
-<td>Quiz: Format, Bewertung, Erstellung über <code>source-cards</code>, Abgleich</td>
+<td>Quiz: Format, Bewertung, Erstellung über <code>source-cards</code></td>
 </tr>
 <tr>
 <td><code>aiSourceCreation.ts</code>, <code>aiSourceCardsContract.ts</code>, <code>aiSourceCards.ts</code></td>
@@ -10640,7 +10724,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>offene Textkonflikte lesen und entscheiden</td>
 </tr>
 <tr>
-<td><code>coreApi.ts</code></td>
+<td><code>packages/core/src/coreApi.ts</code></td>
 <td>Version der Cloud-Schnittstelle</td>
 </tr>
 <tr>
@@ -10660,8 +10744,12 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Browseraufrufe und validierte Verträge der KI-Routen</td>
 </tr>
 <tr>
-<td><code>api/ai/*.ts</code>, <code>server/aiRoute.ts</code></td>
+<td><code>api/ai/*.ts</code>, <code>server/aiRoute.ts</code>, <code>server/httpError.ts</code></td>
 <td>Vercel Functions; <code>createAiRoute</code> bildet die Hülle, jede Route liefert Parse, Payload und Extraktion</td>
+</tr>
+<tr>
+<td><code>server/aiQuota.ts</code>, <code>packages/core/src/aiQuota.ts</code>, <code>packages/data/src/aiPlan.ts</code>, <code>useAiPlan.ts</code>, <code>ui/aiPlanContext.ts</code>, <code>ui/AiQuotaNotice.tsx</code></td>
+<td>Kontingent je Konto (ADR-062): Prüfung in den Routen; gemeinsame Funktionsnamen und die Regel, wann eines fehlt; Tarif und Verbrauch lesen und wechseln; Hinweis statt der Eingaben</td>
 </tr>
 <tr>
 <td><code>supabase/migrations/</code>, <code>supabase/verify_schema_v1.sql</code></td>
@@ -10688,7 +10776,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </article><article id="decisions--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="decisions.md">decisions.md</a></p><h1 id="decisions--gültige-entscheidungen" class="core-heading-1" tabindex="-1">Gültige Entscheidungen <a class="docs-anchor" href="#decisions--gültige-entscheidungen" aria-label="Link zu Gültige Entscheidungen">#</a></h1>
 <p><a href="index.html#readme--wann-ein-adr-entsteht">Aufnahmekriterien</a>. Nummern bleiben stabil. Die Begründung steht hier, der aktuelle Vertrag beim jeweiligen Fachthema.</p>
 <h2 id="decisions--adr-011--schmale-ki-routen-über-openrouter" class="core-heading-2" tabindex="-1">ADR-011 — Schmale KI-Routen über OpenRouter <a class="docs-anchor" href="#decisions--adr-011--schmale-ki-routen-über-openrouter" aria-label="Link zu ADR-011 — Schmale KI-Routen über OpenRouter">#</a></h2>
-<p>Vier authentifizierte Serverrouten begrenzen Zugriff, Kosten und Datenabfluss ohne allgemeine Chat- oder Jobplattform. Quiz und Quellenkarten teilen <code>source-cards</code>. Nur bereinigter, erforderlicher Text geht an festgelegte bezahlte OpenRouter-Modelle mit ZDR und Trainingsverbot. Keine Bilder, keine gespeicherten Chats. Ohne Einzelauftrag laufen im geöffneten Tab nur die begrenzte Varianten-Vorausschau und ein kleiner Variantenvorrat je Stapel: Lernen wartet nie auf die KI, deshalb müssen die nächsten Varianten vor dem Lernstart bereitliegen. Das Schlüssellimit schützt das Gesamtbudget. Vor externer Lernhilfe sind Kontingent je Konto und Ergänzung dieses ADR erforderlich.</p>
+<p>Vier authentifizierte Serverrouten begrenzen Zugriff, Kosten und Datenabfluss ohne allgemeine Chat- oder Jobplattform. Quiz und Quellenkarten teilen <code>source-cards</code>. Nur bereinigter, erforderlicher Text geht an festgelegte bezahlte OpenRouter-Modelle mit ZDR und Trainingsverbot. Keine Bilder, keine gespeicherten Chats. Ohne Einzelauftrag laufen im geöffneten Tab nur die begrenzte Varianten-Vorausschau und ein kleiner Variantenvorrat je Stapel: Lernen wartet nie auf die KI, deshalb müssen die nächsten Varianten vor dem Lernstart bereitliegen. Das Schlüssellimit schützt das Gesamtbudget, das Kontingent je Konto den Einzelnen (ADR-062).</p>
 <h2 id="decisions--adr-013--transiente-lernuhr-für-echte-accountkarten" class="core-heading-2" tabindex="-1">ADR-013 — Transiente Lernuhr für echte Accountkarten <a class="docs-anchor" href="#decisions--adr-013--transiente-lernuhr-für-echte-accountkarten" aria-label="Link zu ADR-013 — Transiente Lernuhr für echte Accountkarten">#</a></h2>
 <p>Nur echte Kontokarten bilden den tatsächlichen Lernverlauf ab. Daher ist der Zeitversatz flüchtig und berührt keine Betriebszeit. Das Umstellen schreibt nichts, eine Bewertung in der simulierten Zukunft ist dagegen ein echtes synchronisiertes Review.</p>
 <h2 id="decisions--adr-015--globale-fsrs-statistik-und-anki-historie" class="core-heading-2" tabindex="-1">ADR-015 — Globale FSRS-Statistik und Anki-Historie <a class="docs-anchor" href="#decisions--adr-015--globale-fsrs-statistik-und-anki-historie" aria-label="Link zu ADR-015 — Globale FSRS-Statistik und Anki-Historie">#</a></h2>
@@ -10762,6 +10850,14 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li><strong>Ein Anfangsschema:</strong> 22 Migrationen wurden zu einer. Vor dem ersten externen Release genügt ein einmaliger Umzug der bestehenden Konten außerhalb des Repositorys.</li>
 </ul>
 <p>Verworfen: Zusammenführen in SQL (doppelte Regeln, schwer zu testen) und CRDTs (Textverschmelzung Zeichen für Zeichen erzeugt bei Karteikarten Texte, die niemand geschrieben hat).</p>
+<h2 id="decisions--adr-061--konto-löscht-sich-selbst-in-der-datenbank" class="core-heading-2" tabindex="-1">ADR-061 — Konto löscht sich selbst in der Datenbank <a class="docs-anchor" href="#decisions--adr-061--konto-löscht-sich-selbst-in-der-datenbank" aria-label="Link zu ADR-061 — Konto löscht sich selbst in der Datenbank">#</a></h2>
+<p>Ein Konto löscht die App in zwei Schritten: erst alle Dateien über die Storage-API, dann mit <code>delete_own_account</code> die Zeile in <code>auth.users</code>, an der jede Tabelle hängt. Die Funktion nimmt keine Kennung entgegen, verlangt eine Anmeldung aus den letzten fünf Minuten und weigert sich, solange Dateien übrig sind; bis dahin bleibt das Konto benutzbar, ein abgebrochener Lauf beginnt einfach neu. Sie, <code>account_exists</code> und die Kontingentfunktionen (ADR-062) sind die einzigen öffentlichen Funktionen mit erhöhten Rechten. Ein eigener Server-Endpunkt mit Admin-Schlüssel entfällt: Er brächte einen Schlüssel für alle Konten in eine weitere Umgebung.</p>
+<p>Ein Token gilt nach der Löschung noch bis zu einer Stunde; die Fremdschlüssel verhindern neue Zeilen, die Einfügeregeln der Buckets neue Dateien. <code>account_exists</code> beantwortet auch ohne Anmeldung, ob eine ID vergeben ist, damit andere Geräte ihre Kopie löschen können. IDs sind zufällig und nicht öffentlich, deshalb verrät das nichts über Personen.</p>
+<p>Jedes Gerät räumt selbst auf, auch das löschende: Sobald die Anmeldung erscheint, fragt es für jede Kontodatei, ob es das Konto noch gibt, und entfernt sonst Kartenspeicher, Medien, Lerninhalte, Warteschlangen und gespeicherte Sitzung. Die Kontodatei geht zuletzt; ein unterbrochener Lauf beginnt damit beim nächsten Mal neu. Ohne eindeutige Antwort der Cloud bleibt alles liegen. Ist auf einem geteilten Gerät ständig ein anderes Konto angemeldet, bleibt die Kopie bis zu dessen Abmeldung.</p>
+<h2 id="decisions--adr-062--ki-kontingente-zählt-die-datenbank" class="core-heading-2" tabindex="-1">ADR-062 — KI-Kontingente zählt die Datenbank <a class="docs-anchor" href="#decisions--adr-062--ki-kontingente-zählt-die-datenbank" aria-label="Link zu ADR-062 — KI-Kontingente zählt die Datenbank">#</a></h2>
+<p>Die KI-Routen laufen in mehreren Instanzen ohne gemeinsamen Speicher; deshalb zählt die Datenbank je Konto, Funktion und Kalendermonat (UTC). Eine Route belegt vor der Anfrage an den Anbieter einen Platz und meldet danach das Ergebnis. Belegte Plätze zählen gegen die Grenze, damit parallele Anfragen sie nicht überziehen; verbraucht ist ein Platz erst mit einem Ergebnis. Stirbt eine Route, wird ihr Platz nach fünf Minuten frei. Bricht die Person ab, endet auch die Anfrage an den Anbieter, und nichts zählt.</p>
+<p>Ein Quiz und Karten aus einer Quelle bestehen aus vielen Anfragen. Sie tragen eine gemeinsame Auftrags-ID des Browsers und zählen einmal, mit den ersten Karten. Der Preis: Ein manipulierter Client kann in einem Auftrag bis zu 1.000 Anfragen bündeln. Damit Fehlversuche und Vorarbeiten ohne Ergebnis nicht unbegrenzt Kosten verursachen, darf ein Konto je Monat höchstens fünfmal so viele Aufträge beginnen, wie sein Kontingent Ergebnisse erlaubt. Verwirft erst der Browser ein Ergebnis, etwa eine schon vorhandene Variante, hat die Route es bereits gezählt.</p>
+<p>Zähler und Tarif liegen in Tabellen, die über die Schnittstelle nicht erreichbar sind. Belegen und Melden verlangt zwei Nachweise zugleich: das Token der Person und einen Schlüssel, den nur die Routen kennen (<code>CORE_SERVER_KEY</code>; die Datenbank speichert seinen Hash). Allein öffnet er nichts, anders als ein Admin-Schlüssel, der alle Konten öffnen würde. Im Testbetrieb wählt jedes Konto seinen Tarif selbst.</p>
 </article><article id="test-portfolio--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="test-portfolio.md">test-portfolio.md</a></p><h1 id="test-portfolio--tests-und-prüfläufe" class="core-heading-1" tabindex="-1">Tests und Prüfläufe <a class="docs-anchor" href="#test-portfolio--tests-und-prüfläufe" aria-label="Link zu Tests und Prüfläufe">#</a></h1>
 <p>Einzige Quelle für Testkategorien, automatische und lokale Prüfläufe, die visuelle
 Pflichtmatrix und die Performance-Gates. Release, Rollback und Restore stehen in
@@ -11465,7 +11561,7 @@ npm run dev
 KI-Routen <code>/api/ai/summary</code>, <code>/api/ai/card-variant</code>, <code>/api/ai/card-help</code> und
 <code>/api/ai/source-cards</code> (Vite-Plugin
 <code>localAiRoutes</code> in <code>apps/web/vite.config.ts</code>); ihre serverseitigen Variablen
-(<code>OPENROUTER_API_KEY</code>, <code>SUPABASE_URL</code>, <code>SUPABASE_PUBLISHABLE_KEY</code>, ersatzweise
+(<code>OPENROUTER_API_KEY</code>, <code>CORE_SERVER_KEY</code>, <code>SUPABASE_URL</code>, <code>SUPABASE_PUBLISHABLE_KEY</code>, ersatzweise
 die <code>VITE_SUPABASE_*</code>-Werte) kommen aus der Umgebung oder der ignorierten
 <code>.env.local</code>.</p>
 <p>Bei „Ein Programmteil konnte nicht geladen werden“ zuerst Verbindung prüfen,
@@ -11492,13 +11588,18 @@ außerhalb des Browsers. Nachweise enthalten keine Werte, Tokens, Passwörter,
 <li>Im OpenRouter-Account gibt es einen modellagnostischen Schlüssel <code>CoRe</code> mit Ausgabenlimit. Die Routen verlangen ZDR und verbieten Training je Anfrage selbst.</li>
 <li>In Vercel steht <code>OPENROUTER_API_KEY</code> für Production und Preview als sensitive Variable; Sensitive-Werte lassen sich nicht mehr auslesen.</li>
 <li>Lokal gilt ein eigener Schlüssel <code>CoRe lokal</code> mit kleinem Limit als Benutzer-Umgebungsvariable <code>OPENROUTER_API_KEY</code> des Betriebssystems, nicht in <code>.env.local</code>: Neue Worktrees erhalten keine ignorierten Dateien, und <code>vercel env pull</code> überschreibt <code>.env.local</code>. Umgebungswerte haben Vorrang vor <code>.env.local</code>; nach dem Setzen Terminal und Agent-App neu starten. Den Wert trägt nur die berechtigte Person direkt ein, nie über Chat, Logs oder Nachweise.</li>
-<li>Das Key-Limit ist die Kostenbremse, bis das KI-Kontingent pro Nutzer steht: Die Routen nutzen <code>openai/gpt-6-luna</code> (<code>OPENROUTER_MODEL</code>), Reasoning <code>medium</code> außer bei Karten aus einer Quelle (<code>low</code>); Frage/Antwort- und Auswahlvarianten laufen auf <code>deepseek/deepseek-v4.1-flash-1214</code> (<code>low</code> bzw. ohne Reasoning, <code>CARD_VARIANT_MODELS</code>) (gemessen etwa 0,0001 USD je Variante und 0,001 USD je Zusammenfassung). Kostenziele je Anfragetyp sind die Richtwerte in <a href="ai-eval.html#ai-eval--document">KI-Eval</a>. Ist das Limit erreicht, meldet die Route <code>provider_budget_exhausted</code>; es wird dann bewusst im Account angehoben.</li>
+<li>Das Key-Limit ist die Kostenbremse über alle Konten; je Konto gilt zusätzlich das Kontingent. Die Routen nutzen <code>openai/gpt-6-luna</code> (<code>OPENROUTER_MODEL</code>), Reasoning <code>medium</code> außer bei Karten aus einer Quelle (<code>low</code>); Frage/Antwort- und Auswahlvarianten laufen auf <code>deepseek/deepseek-v4.1-flash-1214</code> (<code>low</code> bzw. ohne Reasoning, <code>CARD_VARIANT_MODELS</code>) (gemessen etwa 0,0001 USD je Variante und 0,001 USD je Zusammenfassung). Kostenziele je Anfragetyp sind die Richtwerte in <a href="ai-eval.html#ai-eval--document">KI-Eval</a>. Ist das Limit erreicht, meldet die Route <code>provider_budget_exhausted</code>; es wird dann bewusst im Account angehoben.</li>
 <li>Der KI-Eval (<code>npm run ai-eval</code>) läuft nur lokal mit diesem lokalen Schlüssel; dessen Limit ist seine Kostenbremse, dazu hält jeder Lauf ein eigenes Budget (<code>--budget</code>, Vorgabe 1 USD). Rohdaten legt er unter <code>CORE_AI_EVAL_DIR</code> ab, einer Benutzer-Umgebungsvariable wie der Schlüssel, ohne sie unter <code>output/ai-eval/</code> des jeweiligen Worktrees.</li>
 <li>Nach Anlage oder Rotation ist ein neues Deployment nötig. Geprüft werden nur Variablenname, Umgebungszuordnung und ein authentifizierter Aufruf mit einer freigegebenen Testkarte.</li>
 <li>Verbrauch und Restbudget zeigt <code>GET https://openrouter.ai/api/v1/key</code> (<code>usage</code>, <code>limit_remaining</code>). Andere Projekte desselben Accounts teilen das Guthaben, nicht das Key-Limit.</li>
 <li>Jeder Erzeugungsversuch schreibt genau eine JSON-Logzeile <code>ai_card_variant</code>, <code>ai_card_help</code>, <code>ai_learning_summary</code> bzw. <code>ai_source_cards</code> mit Ergebnis-Code, HTTP-Status, Latenz, Modell, Tokenzahl und Kosten in die Vercel-Logs. <code>rate_limited</code> ist ein Anfragelimit, <code>provider_budget_exhausted</code> das Key-Limit, <code>no_provider_endpoint</code> ein fehlender ZDR-Endpunkt.</li>
 <li>Bei Providerfehlern zuerst diese Logzeilen, OpenRouter-Verfügbarkeit und Key-Limit prüfen. Karteninhalte, Bearer und Providerantworten gehören nie in Diagnoseausgaben.</li>
 </ul>
+<h3 id="operations--schlüssel-der-ki-routen" class="core-heading-3" tabindex="-1">Schlüssel der KI-Routen <a class="docs-anchor" href="#operations--schlüssel-der-ki-routen" aria-label="Link zu Schlüssel der KI-Routen">#</a></h3>
+<p>Ohne <code>CORE_SERVER_KEY</code> lehnen die KI-Routen jede Anfrage mit <code>quota_unavailable</code> ab (<a href="reference.html#decisions--adr-062--ki-kontingente-z%C3%A4hlt-die-datenbank">ADR-062</a>). Er ist ein zufälliger Wert (<code>openssl rand -hex 32</code>), steht in Vercel als sensitive Variable für Production und Preview und sonst nirgends. Die Datenbank kennt nur seinen Hash:</p>
+<pre><code class="language-sql">insert into private.server_keys (key_hash) values (sha256(&#39;&lt;Schlüssel&gt;&#39;));
+</code></pre>
+<p>Beim Wechsel zuerst den neuen Hash eintragen, dann die Variable setzen und neu deployen, zuletzt den alten Hash löschen. Lokal legt <code>supabase/seed.sql</code> den Hash von <code>LOCAL_SERVER_KEY</code> an; für <code>npm run dev</code> gehört dieser Wert in <code>.env.local</code>.</p>
 <h2 id="operations--3-preview--und-production-freigabe" class="core-heading-2" tabindex="-1">3. Preview- und Production-Freigabe <a class="docs-anchor" href="#operations--3-preview--und-production-freigabe" aria-label="Link zu 3. Preview- und Production-Freigabe">#</a></h2>
 <h3 id="operations--voraussetzungen" class="core-heading-3" tabindex="-1">Voraussetzungen <a class="docs-anchor" href="#operations--voraussetzungen" aria-label="Link zu Voraussetzungen">#</a></h3>
 <ul>
