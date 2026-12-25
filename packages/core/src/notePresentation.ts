@@ -36,7 +36,7 @@ export function notePlainText(value: string): string {
       return code <= 0x10ffff ? String.fromCodePoint(code) : match;
     }).replace(/\s+/g, " ").trim();
 }
-const showsContent = (html: string) => /<(?:img|audio|video|svg)\b|\[sound:/i.test(html) || Boolean(notePlainText(html));
+const showsContent = (html: string) => /^\s*[^\s<&]/.test(html) || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html) || Boolean(notePlainText(html));
 
 // Inline: \(…\) and [$]…[/$]; display: \[…\], [$$]…[/$$] and [latex]…[/latex].
 const MATH = /\\\(([\s\S]*?)\\\)|\[\$\]([\s\S]*?)\[\/\$\]|\\\[([\s\S]*?)\\\]|\[\$\$\]([\s\S]*?)\[\/\$\$\]|\[latex\]([\s\S]*?)\[\/latex\]/gi;
@@ -52,7 +52,8 @@ function inTemplates(pattern: RegExp, source: NoteTypeSource) {
   return found;
 }
 /** The contents that show the texts of their note type's template; no other reads one. */
-export const showsTemplate = (note: Note) => /^(?:generic|anki-image-occlusion|image-occlusion-enhanced|multiple-choice-for-anki)$/.test(note.translator?.id ?? "");
+const SHOWS_TEMPLATE = new Set(["generic", "anki-image-occlusion", "image-occlusion-enhanced", "multiple-choice-for-anki"]);
+export const showsTemplate = (note: Note) => SHOWS_TEMPLATE.has(note.translator?.id ?? "");
 /** A pattern in the texts of a content or in the note type whose template it shows. */
 const inNoteTexts = (pattern: RegExp, note: Note, source: NoteTypeSource | null | undefined) => note.content.fields.some((field) => pattern.test(field.html))
   || (note.content.interaction.kind === "choice" && note.content.interaction.options.some((option) => pattern.test(option.html)))
@@ -405,7 +406,7 @@ const ANSWER_MARK = "\uE000";
 const PICTURE_MARK = "\uE001";
 const OPTION_MARK = "\uE002";
 const BLOCK_TAG = /(<\/?(?:br|div|hr|li|ol|p|section|table|tbody|td|tr|ul|h[1-6])\b[^>]*>)/i;
-/** Around every field value, whose content is no text of the template. */
+/** Stands for a field value, whose content is no text of the template. */
 const FIELD_MARK = "\uE003";
 /** Equal elements in a row hold the places a script fills with options. */
 const PLACEHOLDERS = /(<(\w+)\b[^>]*>([^<>]+)<\/\2>)(?:\s*\1)+/g;
@@ -430,17 +431,20 @@ function withoutOptionLines(html: string) {
   return lines.join("").replace(/<li\b[^>]*>\s*<\/li>|<table\b[^>]*>(?:\s|<\/?(?:tbody|thead|tr|td|th)\b[^>]*>)*<\/table>/gi, "");
 }
 
-/** Clears the texts of the template of what belonged to parts left out; the values between the marks stay as they are. */
-function withoutLeftOut(html: string, options: boolean) {
-  if (!options && !html.includes(LEFT_OUT_MARK)) return html.replaceAll(FIELD_MARK, "");
-  const parts = html.split(FIELD_MARK);
+/** Clears the texts of the template of what belonged to parts left out; the field values, given by their places, stay as they are. */
+function withoutLeftOut(html: string, places: Array<{ start: number; end: number }>, options: boolean) {
+  if (!options && !html.includes(LEFT_OUT_MARK)) return html;
   const values: string[] = [];
-  let texts = parts[0];
-  for (let index = 1; index < parts.length; index += 2) {
-    if (parts[index].trim()) { values.push(parts[index]); texts += FIELD_MARK; }
-    texts += parts[index + 1];
+  let texts = "";
+  let cursor = 0;
+  for (const { start, end } of places) {
+    const value = html.slice(start, end);
+    if (!value.trim()) continue;
+    values.push(value);
+    texts += html.slice(cursor, start) + FIELD_MARK;
+    cursor = end;
   }
-  const cleared = withoutRemains(options ? withoutOptionLines(texts) : texts).split(FIELD_MARK);
+  const cleared = withoutRemains(options ? withoutOptionLines(texts + html.slice(cursor)) : texts + html.slice(cursor)).split(FIELD_MARK);
   return cleared.map((text, index) => text + (values[index] ?? "")).join("");
 }
 
@@ -451,6 +455,8 @@ interface CoreTemplate {
   clean: boolean;
   /** The back's own texts: whether one shows nothing or the same as one of the front, its tags alone, its HTML without breaks at its start, and whether it goes on with the last line and what it adds to it. */
   leading: Map<SafeTemplateAstNode, { blank: boolean; repeats: boolean; marksAnswer: boolean; tags: string; html: string; line: { continues: boolean; starts: boolean; html: string; tags: string } }>;
+  /** Holds a folded section of its own. */
+  folds: boolean;
   /** Fields that only a script or a control would reveal, by the side they stand on. */
   concealed: Record<"front" | "back", string[]>;
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
@@ -480,6 +486,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const concealed = { front: invisible(markupFront.replace(/<[^>]*>/g, "")), back: invisible(markupBack.replace(/<[^>]*>/g, "")) };
     prepared = {
       front, back, clean,
+      folds: sides.some((side) => side.includes("<details")),
       leading: new Map(flat(back).flatMap((node) => {
         if (node.kind !== "text") return [];
         const value = node.value.replaceAll(ANSWER_MARK, "");
@@ -567,7 +574,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
   let html = "";
   let inTag = false;
   let tagStart = 0;
-  let folds = false;
+  let values: Array<{ start: number; end: number }> = [];
   const core = isCoreContext(context) ? context : null;
   // An answer below its question does not begin with a break, nor by repeating the question up to its end mark.
   let leading = Boolean(core?.asked);
@@ -588,6 +595,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
   const repeatLine = () => {
     if (!repeating || !line.nodes.some((part) => part.kind === "field")) return;
     html = html.slice(0, line.start);
+    values = values.filter(({ end }) => end <= line.start);
     walk(line.nodes);
   };
   const walk = (items: SafeTemplateAstNode[]) => {
@@ -604,11 +612,11 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         }
         if (start?.marksAnswer) repeating = false;
         if (!inTag) tagStart = length;
-        folds ||= node.value.includes("<details");
         inTag = !core?.template.clean && (inTag ? !node.value.includes(">") || OPEN_TAG.test(html.slice(tagStart)) : endsInTag(node));
       }
       else if (node.kind === "front-side") {
-        html += core ? FIELD_MARK + context.special.FrontSide + FIELD_MARK : context.special.FrontSide;
+        values.push({ start: html.length, end: html.length + context.special.FrontSide.length });
+        html += context.special.FrontSide;
         repeating = false;
         context.shown.add("special:FrontSide");
       }
@@ -635,7 +643,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         // One that the back repeats above its answer follows the answer with its name.
         if (supplement && leading && repeating && core!.withheld.has(node.fieldId)) continue;
         // An answer that shows openly what the question folds away or only holds in a tag, such as a link to a dictionary, does not repeat it.
-        const use = core && `${inTag ? "tag:" : folds && folded() ? "folded:" : ""}${fieldUse(node)}`;
+        const use = core && `${inTag ? "tag:" : core.template.folds && folded() ? "folded:" : ""}${fieldUse(node)}`;
         if (leading && repeating && core!.asked!.has(use!)) {
           line.nodes.push(node);
           repeated.add(use!);
@@ -656,13 +664,14 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shown);
         const hinted = core?.side === "question" && core.fields.get(node.fieldId)?.role === "hint" && !node.filters.includes("hint") && !emptyField(filtered)
           && html.lastIndexOf("<details") <= html.lastIndexOf("</details");
-        const mark = core && !inTag ? FIELD_MARK : "";
-        html += mark + (inTag ? escapeHtml(notePlainText(filtered)) : hinted ? hintHtml(node.sourceName, filtered) : filtered) + mark;
+        const start = html.length;
+        html += inTag ? escapeHtml(notePlainText(filtered)) : hinted ? hintHtml(node.sourceName, filtered) : filtered;
+        if (!inTag) values.push({ start, end: html.length });
       }
     }
   };
   walk(nodes);
-  return core ? withoutLeftOut(html, core.stand === OPTION_MARK) : html;
+  return core ? withoutLeftOut(html, values, core.stand === OPTION_MARK) : html;
 }
 
 /** Without a plain `{{cloze:}}` on the side, `{{type:cloze:}}` shows its deletion. */

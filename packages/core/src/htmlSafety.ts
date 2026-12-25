@@ -232,6 +232,7 @@ const styledNoteHtmlFilter = noteFilter(sanitizeLayoutStyle);
 
 /** KaTeX writes every formula twice; without its stylesheet the visual half reads as loose letters. */
 export function withoutKatexLayout(html: string): string {
+  if (!html.includes("katex-html")) return html;
   let output = "";
   let cursor = 0;
   for (const opening of html.matchAll(/<span\b[^>]*\bclass="katex-html"[^>]*>/gi)) {
