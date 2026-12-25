@@ -1,0 +1,91 @@
+import type { CardScriptEvent, CardScriptInput, CardScriptResult, CardScripts, CardScriptSides } from "#core/cardScriptProtocol.ts";
+import type { Card, Note } from "#core/coreTypes.ts";
+
+/** For the start and for each card. The steps are counted in the engine; this ends a card on a device far slower than any that was measured. */
+const TIME_LIMIT = 15_000;
+const TEXT_FILE = /^_.*\.(?:js|css|json)$/i;
+
+let engine: Promise<Worker> | null = null;
+let last: Promise<unknown> = Promise.resolve();
+
+const startEngine = () => new Promise<Worker>((resolve, reject) => {
+  const worker = new Worker(new URL("./cardScriptWorker.ts", import.meta.url), { type: "module" });
+  const fail = () => {
+    clearTimeout(timer);
+    worker.terminate();
+    reject(new Error("Der Script-Interpreter konnte nicht geladen werden."));
+  };
+  const timer = setTimeout(fail, TIME_LIMIT);
+  worker.onmessage = ({ data }: MessageEvent<boolean>) => {
+    clearTimeout(timer);
+    if (data) resolve(worker); else fail();
+  };
+  worker.onerror = fail;
+});
+
+/** Null for a card that the engine refuses; throws where the engine itself is missing or fails. */
+async function runCard(input: CardScriptInput): Promise<CardScriptResult | null> {
+  const starting = engine ??= startEngine();
+  const worker = await starting.catch((error) => {
+    // Without a connection the next card tries again.
+    engine = null;
+    throw error;
+  });
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      worker.terminate();
+      engine = null;
+    };
+    const timer = setTimeout(() => { stop(); resolve(null); }, TIME_LIMIT);
+    worker.onerror = () => { stop(); reject(new Error("Der Script-Interpreter ist ausgefallen.")); };
+    worker.onmessage = ({ data }: MessageEvent<CardScriptResult | null>) => {
+      clearTimeout(timer);
+      resolve(data);
+    };
+    worker.postMessage(input);
+  });
+}
+
+/** One card at a time, so that the time limit counts for the card it belongs to. */
+function runInWorker(input: CardScriptInput) {
+  const result = last.then(() => runCard(input));
+  last = result.catch(() => undefined);
+  return result;
+}
+
+/**
+ * The scripts of one card, `after` the clicks so far. The random numbers follow the card and its number of answers: both
+ * sides of a showing agree and a reload changes nothing, while the next showing mixes options anew.
+ */
+export function createCardScripts(note: Note, card: Card, loadMediaText: (sha1: string) => Promise<string | null>) {
+  const results = new Map<string, Promise<CardScriptResult | null>>();
+  let texts: Promise<Record<string, string>> | null = null;
+  let unavailable = false;
+  const loadTexts = async () => Object.fromEntries(await Promise.all(Object.entries(note.media).filter(([name]) => TEXT_FILE.test(name)).map(async ([name, sha1]) => {
+    const text = await loadMediaText(sha1);
+    if (text === null) throw new Error(`Die Datei ${name} fehlt.`);
+    return [name, text] as const;
+  })));
+  const media = Object.keys(note.media);
+  const start = async (sides: CardScriptSides, events: CardScriptEvent[]) =>
+    runInWorker({ ...sides, seed: `${card.id}:${card.study.reps}`, media, files: await (texts ??= loadTexts()), events });
+  return {
+    /** Whether a run lacked the engine or a file, as without a connection: what was rendered then must not be kept. */
+    unavailable: () => unavailable,
+    after: (events: CardScriptEvent[]): CardScripts => ({
+      media: new Set(media),
+      run(sides) {
+        const key = JSON.stringify([sides, events]);
+        let result = results.get(key);
+        if (!result) results.set(key, result = start(sides, events).catch(() => {
+          unavailable = true;
+          texts = null;
+          results.delete(key);
+          return null;
+        }));
+        return result;
+      },
+    }),
+  };
+}

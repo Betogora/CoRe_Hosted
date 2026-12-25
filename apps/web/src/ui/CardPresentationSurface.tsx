@@ -1,6 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { finishFieldTiming } from "../fieldTimings.ts";
+import { TARGET_ATTRIBUTE } from "#core/cardScriptProtocol.ts";
 import { resolvePresentationMedia, ZOOMABLE_IMAGE } from "#core/presentationFrame.ts";
 import type { NotePresentationResult } from "#core/notePresentation.ts";
 import { CloseButton } from "./actionUi.tsx";
@@ -78,6 +79,27 @@ export interface CardPresentationSurfaceProps {
   /** Loaded ahead and absent for people and assistive technology until shown; showing it ends the field timing. */
   concealed?: boolean;
   onLoad?: () => void;
+  /** A click on, or an entry into, what the card's scripts listen to, by its number in the frame. */
+  onAction?: (target: number, value?: string) => void;
+}
+
+/** Fields that take an entry report it once it is made; a click only focuses them. */
+const ENTRY_FIELD = "select,textarea,input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=image])";
+
+interface ActionPad { target: number; label: string; left: number; top: number; width: number; height: number }
+
+/**
+ * WebKit runs no listener in a frame without scripts, not even the host's own. There the host lays buttons of its own
+ * over what the card's scripts listen to; `[]` where the frame's listeners work.
+ */
+function actionPads(frameDocument: Document): ActionPad[] {
+  let listens = false;
+  frameDocument.addEventListener("core-probe", () => { listens = true; }, { once: true });
+  frameDocument.dispatchEvent(new Event("core-probe"));
+  return listens ? [] : Array.from(frameDocument.querySelectorAll(`[${TARGET_ATTRIBUTE}]:not(${ENTRY_FIELD})`), (element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return { target: Number(element.getAttribute(TARGET_ATTRIBUTE)), label: (element.textContent || element.getAttribute("value") || "").trim(), left, top, width, height };
+  }).filter((pad) => pad.width && pad.height);
 }
 
 export function CardPresentationSurface({
@@ -90,6 +112,7 @@ export function CardPresentationSurface({
   scrollTargetId,
   concealed = false,
   onLoad,
+  onAction,
 }: CardPresentationSurfaceProps) {
   const [fontFaceCss, setFontFaceCss] = React.useState(cachedPresentationFontCss);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
@@ -98,6 +121,11 @@ export function CardPresentationSurface({
   const loadedRef = React.useRef(false);
   const concealedRef = React.useRef(concealed);
   concealedRef.current = concealed;
+  const onActionRef = React.useRef(onAction);
+  onActionRef.current = onAction;
+  /** Not from a page that the next one is already replacing. */
+  const act = (target: number, value?: string) => { if (loadedRef.current) onActionRef.current?.(target, value); };
+  const [pads, setPads] = React.useState<ActionPad[]>([]);
   const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
 
   React.useEffect(() => {
@@ -142,7 +170,11 @@ export function CardPresentationSurface({
     const frame = frameRef.current;
     const frameDocument = frame?.contentDocument;
     if (!frame || !frameDocument) return;
-    const updateHeight = () => fitReviewFrameToContent(frame, frameDocument, window.innerHeight, !concealedRef.current);
+    const updateHeight = () => {
+      fitReviewFrameToContent(frame, frameDocument, window.innerHeight, !concealedRef.current);
+      const next = onActionRef.current ? actionPads(frameDocument) : [];
+      setPads((current) => current.length || next.length ? next : current);
+    };
     frameFitCleanupRef.current?.();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateHeight);
     observer?.observe(frameDocument.body);
@@ -176,7 +208,19 @@ export function CardPresentationSurface({
               const forwarded = new KeyboardEvent("keydown", { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing, bubbles: true, cancelable: true });
               if (!frameRef.current?.dispatchEvent(forwarded)) event.preventDefault();
             });
+            frameDocument?.addEventListener("change", (event) => {
+              const field = event.target as HTMLInputElement;
+              const target = field.getAttribute(TARGET_ATTRIBUTE);
+              if (target !== null && field.matches(ENTRY_FIELD)) act(Number(target), field.value);
+            });
             frameDocument?.addEventListener("click", (event) => {
+              const pressed = (event.target as Partial<Element> | null)?.closest?.(`[${TARGET_ATTRIBUTE}]`);
+              if (pressed && onActionRef.current && !(event.target as Element).closest("a[href]")) {
+                if (pressed.matches(ENTRY_FIELD)) return;
+                event.preventDefault();
+                act(Number(pressed.getAttribute(TARGET_ATTRIBUTE)));
+                return;
+              }
               const image = zoomableImage(event.target);
               if (!image) return;
               event.preventDefault();
@@ -186,6 +230,7 @@ export function CardPresentationSurface({
             onLoad?.();
           }}
         />
+        {pads.map(({ target, label, ...style }) => <button key={target} type="button" aria-label={label || "Bedienfeld der Karte"} className="absolute cursor-pointer opacity-0" style={style} onClick={() => act(target)} />)}
       </div>
       {zoomedImage ? <ImageZoom image={zoomedImage} onClose={() => setZoomedImage(null)} /> : null}
     </div>

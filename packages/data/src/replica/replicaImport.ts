@@ -1,6 +1,7 @@
 import { deriveNotePromptKeys, normalizeCoreDeck, outdateVariantsOfChangedSource, planImportedNoteUpdate, type NoteTextIndex } from "#core/coreModel.ts";
 import type { ImportDeck, ImportReviewEvent, NoteSource, NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import type { Card, Deck, DeckSettings, ImportVerificationRepairScope, ImportVerificationScope, Note, ReviewEvent } from "#core/coreTypes.ts";
+import { packagedScriptFiles, withEarlierScriptFiles } from "#core/originalLayout.ts";
 import { insertEntityMutation, planEntityMutations } from "../syncMutationPlanner.ts";
 import type { ImportSource, InterruptedImport, NoteGraphChange, ReimportTargets, WorkspaceDeckSummary } from "../workspaceRepository.ts";
 import { putDecks, putNoteTypeSources, readDecks, touchShell, type ReplicaWrite } from "./replicaCatalog.ts";
@@ -132,11 +133,14 @@ export async function runImportCommit(
   };
 
   const commitNoteTypeSources = async (write: ReplicaWrite, values: readonly NoteTypeSource[]) => {
-    const stored = new Map((await write.all("SELECT anki_id, id FROM note_type_sources WHERE anki_id IN (SELECT value FROM json_each(?))", [idList(values.map((incoming) => incoming.ankiNotetypeId))])).map(([ankiId, id]) => [ankiId, id as string]));
+    const stored = new Map((await write.all("SELECT anki_id, id, json_extract(body, '$.config') FROM note_type_sources WHERE anki_id IN (SELECT value FROM json_each(?))", [idList(values.map((incoming) => incoming.ankiNotetypeId))]))
+      .map(([ankiId, id, config]) => [ankiId, { id: id as string, files: packagedScriptFiles({ config: JSON.parse(config as string | null ?? "null") }) }]));
     const sources = values.map((incoming) => {
-      const id = stored.get(incoming.ankiNotetypeId) ?? targetSourceByAnkiId.get(incoming.ankiNotetypeId) ?? incoming.id;
+      const local = stored.get(incoming.ankiNotetypeId);
+      const id = local?.id ?? targetSourceByAnkiId.get(incoming.ankiNotetypeId) ?? incoming.id;
       persistedNoteTypeSourceIds.set(incoming.id, id);
-      return { ...incoming, id, revision: 1, createdAt: now, updatedAt: now };
+      const config = id === incoming.id ? incoming.config : withEarlierScriptFiles(incoming.config, local?.files ?? null);
+      return { ...incoming, id, config, revision: 1, createdAt: now, updatedAt: now };
     });
     scope.noteTypeSourceIds.push(...sources.map((entry) => entry.id));
     await putNoteTypeSources(write, sources);

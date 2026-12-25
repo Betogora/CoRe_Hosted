@@ -1,8 +1,9 @@
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
+import { SOUND_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptPage, type CardScripts } from "./cardScriptProtocol.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
 import { compileSafeTemplate, LEFT_OUT_MARK, rubyText, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
-import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
-import { sanitizeLayoutHtml, sanitizeNoteHtml, withoutKatexLayout } from "./htmlSafety.ts";
+import { cssMediaNames, hasOwnDesign, needsScript, packagedScriptFiles, readsTemplate, showsOwnTemplate, showsTemplateTexts } from "./originalLayout.ts";
+import { sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
 import { buildSrcdoc, type CoreTheme } from "./presentationFrame.ts";
 import { colorContrast, ensureTextContrast, hexToHsv, resolveCssColor } from "./colorMath.ts";
@@ -22,6 +23,8 @@ export interface NotePresentationResult {
   interactions: Array<"hint" | "typed-answer" | "tts" | "audio" | "video" | "choice">;
   diagnostics: TemplateDiagnostic[];
   layout: "core" | "original";
+  /** The card's scripts ran; clicks on their controls go back to them. */
+  scripted?: boolean;
 }
 
 const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -54,13 +57,10 @@ function inTemplates(pattern: RegExp, source: NoteTypeSource) {
   if (found === undefined) matches.set(pattern, found = source.templates.some((template) => pattern.test(template.front) || pattern.test(template.back)));
   return found;
 }
-/** The contents that show the texts of their note type's template; no other reads one. */
-const SHOWS_TEMPLATE = new Set(["generic", "anki-image-occlusion", "image-occlusion-enhanced", "multiple-choice-for-anki"]);
-export const showsTemplate = (note: Note) => SHOWS_TEMPLATE.has(note.translator?.id ?? "");
 /** A pattern in the texts of a content or in the note type whose template it shows. */
 const inNoteTexts = (pattern: RegExp, note: Note, source: NoteTypeSource | null | undefined) => note.content.fields.some((field) => pattern.test(field.html))
   || (note.content.interaction.kind === "choice" && note.content.interaction.options.some((option) => pattern.test(option.html)))
-  || (showsTemplate(note) && Boolean(source && inTemplates(pattern, source)));
+  || (readsTemplate(note.translator?.id) && Boolean(source && inTemplates(pattern, source)));
 export const noteHasMath = (note: Note, source?: NoteTypeSource | null) => inNoteTexts(MATH_START, note, source);
 
 async function loadKatex(note: Note, source: NoteTypeSource | null | undefined) {
@@ -70,7 +70,13 @@ async function loadKatex(note: Note, source: NoteTypeSource | null | undefined) 
   return katex;
 }
 
-function renderClozes(value: string, ordinal: number, side: "question" | "answer", math: boolean | "grouped", accent: string, anki = false): string {
+/** Anki's own markup, which scripts read: the hidden text stands in `data-cloze`. */
+function pageCloze(token: { ordinals: number[]; hint: string }, hidden: boolean, active: boolean, text: string) {
+  const data = hidden ? ` data-cloze="${escapeHtml(text)}"` : "";
+  return `<span class="cloze${active ? "" : "-inactive"}"${data} data-ordinal="${token.ordinals.join(",")}">${hidden ? `[${token.hint || "..."}]` : text}</span>`;
+}
+
+function renderClozes(value: string, ordinal: number, side: "question" | "answer", math: boolean | "grouped", accent: string, anki: false | "layout" | "page" = false): string {
   let output = "";
   let cursor = 0;
   // A deletion inside a formula is left for the formula's own pass; one around a whole formula is marked here.
@@ -81,6 +87,11 @@ function renderClozes(value: string, ordinal: number, side: "question" | "answer
     if (!token) continue;
     output += value.slice(cursor, start);
     const active = token.ordinals.includes(ordinal);
+    if (anki === "page") {
+      output += pageCloze(token, active && side === "question", active, renderClozes(token.text, ordinal, side, math, accent, anki));
+      cursor = token.end;
+      continue;
+    }
     const asked = active && side === "question";
     const inner = !asked ? renderClozes(token.text, ordinal, side, math, accent, anki) : math ? `[${notePlainText(token.hint) || "…"}]` : `[${showsContent(token.hint) ? token.hint : "…"}]`;
     const marked = !active || (math && !accent) ? inner : math
@@ -194,14 +205,14 @@ function latexText(source: string, formula: (tex: string, display: boolean) => s
   return output + text(body.slice(cursor));
 }
 
-async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, side: "question" | "answer", theme: NotePresentationTheme, diagnostics: TemplateDiagnostic[], interactions: Set<NotePresentationResult["interactions"][number]>, source: NoteTypeSource | null = null, layout = false) {
+async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, side: "question" | "answer", theme: NotePresentationTheme, diagnostics: TemplateDiagnostic[], interactions: Set<NotePresentationResult["interactions"][number]>, source: NoteTypeSource | null = null, layout: false | "layout" | "scripted" = false) {
   const interaction = note.content.interaction;
   const clozes = interaction.kind === "cloze" && !layout;
   const ordinal = Number(card.promptKey.split(":")[1]);
   const katex = await loadKatex(note, source);
   /** `clean` HTML went through the sanitizer before. */
   const html = (raw: string, clean = false) => {
-    let sanitized = layout ? sanitizeLayoutHtml(raw) : adjustedColors(clean ? raw : sanitizeNoteHtml(raw), theme.colors);
+    let sanitized = layout === "scripted" ? raw : layout ? sanitizeLayoutHtml(raw) : adjustedColors(clean ? raw : sanitizeNoteHtml(raw), theme.colors);
     if (clozes) sanitized = renderClozes(sanitized, ordinal, side, false, theme.colors["success-surface"]);
     const formula = (source: string, displayMode: boolean) => {
       const marked = (accent: string, math: true | "grouped" = true) => renderClozes(source, ordinal, side, math, accent);
@@ -349,6 +360,8 @@ interface LayoutContext {
   shown: Set<string>;
   /** A deletion of this card was shown. */
   deletion: boolean;
+  /** Expands to the markup of Anki's page, which the template's scripts expect. */
+  page: boolean;
   /** What becomes of `{{type:cloze:}}`, which has no input in CoRe; null until one is met. */
   typedCloze: "hidden" | "shown" | null;
 }
@@ -376,10 +389,12 @@ const coreTemplateCache = new WeakMap<LayoutTemplate, CoreTemplate>();
 const CSS_IMPORTS = /\/\*[\s\S]*?\*\/|"[^"\\\n]*(?:\\[\s\S][^"\\\n]*)*"|'[^'\\\n]*(?:\\[\s\S][^'\\\n]*)*'|@import(?:\/\*[\s\S]*?\*\/|"[^"\n]*"|'[^'\n]*'|\([^"')\n]*\)|[^;"'{}])*;?/gi;
 
 /** `@import` and remote `url()` would load from outside the frame; `</style` would end its style element. */
+const frameCss = (css: string) => css.replace(CSS_IMPORTS, (match) => match.startsWith("@") ? "" : match).replace(/url\(['"\s]*(?:[a-z][\w+.-]*:)?\/\/[^)]*\)/gi, "none").replace(/<\/style/gi, "<\\/style");
+
 function layoutCss(source: NoteTypeSource) {
   let prepared = layoutCssCache.get(source);
   if (!prepared) {
-    const css = source.css.replace(CSS_IMPORTS, (match) => match.startsWith("@") ? "" : match).replace(/url\(['"\s]*(?:[a-z][\w+.-]*:)?\/\/[^)]*\)/gi, "none").replace(/<\/style/gi, "<\\/style");
+    const css = frameCss(source.css);
     prepared = {
       ownDesign: hasOwnDesign(source.css),
       css,
@@ -392,7 +407,7 @@ function layoutCss(source: NoteTypeSource) {
 }
 
 function ownTemplate(note: Note, card: Card, source: NoteTypeSource | null | undefined): LayoutTemplate | null {
-  if (!source || source.id !== note.noteTypeSourceId || !showsTemplate(note)) return null;
+  if (!source || source.id !== note.noteTypeSourceId || !readsTemplate(note.translator?.id)) return null;
   return (source.kind === 1 || note.content.interaction.kind !== "reveal" ? source.templates[0] : source.templates.find((item) => `anki-${item.ordinal}` === card.promptKey)) ?? null;
 }
 
@@ -531,19 +546,27 @@ function hasCloze(value: string, ordinal: number) {
   return false;
 }
 
+const pageTypeIn = (value: string, context: LayoutContext) =>
+  context.solved ? `<code id=typeans>${escapeHtml(notePlainText(value))}</code>` : `<center><input type=text id=typeans ${TYPE_IN_ATTRIBUTE}></center>`;
+
 function layoutFilter(value: string, filter: string, name: string, context: LayoutContext) {
   if (filter === "text") return escapeHtml(notePlainText(value));
   // Anki shows nothing for a field without a deletion of this card, e.g. `{{cloze:Extra}}` on another card.
   if (filter === "cloze") {
     if (!hasCloze(value, context.ordinal) || (isCoreContext(context) && context.cloze === "skip")) return "";
     context.deletion = true;
-    return !isCoreContext(context) ? renderClozes(value, context.ordinal, context.side, false, "", true)
+    return !isCoreContext(context) ? renderClozes(value, context.ordinal, context.side, false, "", context.page ? "page" : "layout")
       : context.cloze ? value : renderClozes(value, context.ordinal, context.side, false, context.accent);
   }
   if (filter === "hint") {
+    if (context.page && !emptyField(value)) {
+      const id = `hint${context.side}${context.shown.size}x${value.length}`;
+      return `<a class=hint href="#" onclick="this.style.display='none'; document.getElementById('${id}').style.display='block'; return false;" draggable=false>${name}</a><div id="${id}" class=hint style="display: none">${value}</div>`;
+    }
     return emptyField(value) ? "" : isCoreContext(context) ? hintHtml(name, value) : `<details><summary>${escapeHtml(name)}</summary>${value}</details>`;
   }
   if (filter === "type") {
+    if (context.page) return pageTypeIn(value, context);
     if (!context.solved) return "";
     return context.typedAnswer !== undefined ? typedComparisonHtml(notePlainText(value), context.typedAnswer) : isCoreContext(context) && context.cloze ? "" : value;
   }
@@ -638,6 +661,10 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const typedCloze = node.filters.includes("type") && node.filters.includes("cloze");
         if (typedCloze && context.typedCloze !== "shown") {
           context.typedCloze = "hidden";
+          if (context.page) {
+            const solution = renderClozes(value(node.fieldId, node.sourceName), context.ordinal, "answer", false, "", "page");
+            html += pageTypeIn([...solution.matchAll(/<span class="cloze"[^>]*>([\s\S]*?)<\/span>/g)].map(([, text]) => text).join(", "), context);
+          }
           continue;
         }
         const role = core?.fields.get(node.fieldId)?.role ?? "";
@@ -692,14 +719,22 @@ function expandSide(nodes: SafeTemplateAstNode[], context: LayoutContext | CoreC
 
 interface TemplateCard { note: Note; card: Card; source: NoteTypeSource; template: LayoutTemplate; deckName: string; typedAnswer: string | undefined }
 
-function questionContext({ note, card, source, template, deckName, typedAnswer }: TemplateCard): LayoutContext {
-  // Anki's card number: the deletion number of a cloze card, otherwise the template's; `{{cloze:}}` and `{{#c2}}` use it.
+/** Anki's card number: the deletion number of a cloze card, otherwise the template's; `{{cloze:}}` and `{{#c2}}` use it. */
+function cardNumber({ card, template }: TemplateCard) {
   const deletion = Number(card.promptKey.split(":")[1]);
-  const ordinal = Number.isFinite(deletion) ? deletion : template.ordinal + 1;
+  return Number.isFinite(deletion) ? deletion : template.ordinal + 1;
+}
+
+/** In Anki's order, which imported tags mostly have. */
+const sortedTags = (tags: string[]) => tags.every((tag, index) => !index || tags[index - 1].toLowerCase() <= tag.toLowerCase()) ? tags : tags.map((tag) => [tag.toLowerCase(), tag]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, tag]) => tag);
+
+function questionContext(input: TemplateCard, page = false): LayoutContext {
+  const { note, card, source, template, deckName, typedAnswer } = input;
+  const ordinal = cardNumber(input);
   return {
     fields: new Map(note.content.fields.map((field) => [field.id, field])),
     special: {
-      Tags: note.content.tags.join(" "), Type: source.name, Card: template.name, CardFlag: card.ankiFlag ? `flag${card.ankiFlag}` : "",
+      Tags: sortedTags(note.content.tags).join(" "), Type: source.name, Card: template.name, CardFlag: card.ankiFlag ? `flag${card.ankiFlag}` : "",
       Deck: deckName, Subdeck: deckName.split("::").at(-1)!,
       FrontSide: "", [`c${ordinal}`]: "1",
     },
@@ -709,8 +744,27 @@ function questionContext({ note, card, source, template, deckName, typedAnswer }
     solved: false,
     shown: new Set(),
     deletion: false,
+    page,
     typedCloze: null,
   };
+}
+
+/** Fields added in CoRe's editor have no place in the template; a reverse card answers the forward card's additional questions. */
+function addedFields({ content: { fields, interaction } }: Note, { promptKey }: Card) {
+  const added = fields.filter((field) => !/^f\d+$/.test(field.id) && field.html.trim());
+  if (!added.length) return added;
+  const answered = interaction.kind === "reveal" ? interaction.prompts.find((prompt) => prompt.key === promptKey)?.answerFieldIds ?? [] : [];
+  return added.map((field) => field.role === "prompt" && answered.includes(field.id) ? { ...field, role: "answer" as const } : field);
+}
+
+/** They follow the original layout, which neither the template nor its scripts can know of. */
+function addedBelow(note: Note, card: Card, ordinal: number, side: LayoutSide): string {
+  return addedFields(note, card).map((field) => {
+    const html = note.content.interaction.kind === "cloze" ? renderClozes(field.html, ordinal, side, false, "", "layout") : field.html;
+    if (field.role === "prompt") return `<div>${html}</div>`;
+    if (field.role === "hint") return `<details><summary>${escapeHtml(field.name)}</summary>${html}</details>`;
+    return side === "question" || field.role === "note" ? "" : `<div><b>${escapeHtml(field.name)}</b><br>${html}</div>`;
+  }).join("");
 }
 
 /**
@@ -746,8 +800,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   }
   const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim());
   const unasked = (ids: string[]) => ids.filter((id) => !asked.some((field) => field.id === id));
-  // Fields added in CoRe's editor have no place in the template.
-  const added = note.content.fields.filter((field) => !/^f\d+$/.test(field.id) && field.html.trim() && !asked.includes(field));
+  const added = addedFields(note, card).filter((field) => !asked.includes(field));
   const addedText = blocks(added.filter((field) => field.role === "prompt"));
   question += addedText;
   const hints = [...fields(concealed.front), ...added].filter((field) => field.role === "hint");
@@ -761,7 +814,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   if (answer.includes("<details")) answer = answer.replace(/<details\b[^>]*>\s*<summary\b[^>]*>\s*<\/summary>\s*<\/details>/gi, "");
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
   const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source"),
-    ...added.filter((field) => field.role === "extra" || field.role === "source")];
+    ...added.filter((field) => field.role === "answer" || field.role === "extra" || field.role === "source")];
   // An answer that would hold nothing beyond the question was up to a script; its fields follow instead.
   const solved = extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
   // So does a field that another card of the note asks or answers, such as the solution a script marks among buttons.
@@ -770,31 +823,39 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   return { ...shared, answer, extras: [...extras, ...scriptFields, ...rest] };
 }
 
-/** Null when the question side would show nothing, e.g. because a script was meant to fill it. */
-async function renderOriginalLayout({ side, surface, theme, mathCss, ...input }: TemplateCard & {
-  side: LayoutSide; surface: "review" | "preview" | "management"; theme: NotePresentationTheme; mathCss: string;
-}): Promise<NotePresentationResult | null> {
-  const { note, card, source, template } = input;
+interface LayoutRequest extends TemplateCard { side: LayoutSide; surface: "review" | "preview" | "management"; theme: NotePresentationTheme; mathCss: string }
+
+/** The sides as Anki's template engine writes them; the answer only for `side` "answer". */
+function expandSides(input: TemplateCard, side: LayoutSide, page = false): { question: string; answer: string } {
+  const { source, template } = input;
   const ast = layoutAst(source, template);
-  const context = questionContext(input);
-  const { ordinal } = context;
+  const context = questionContext(input, page);
   const question = expandSide(ast.front, context);
-  if (!showsContent(question)) return null;
-  let raw = question;
-  if (side === "answer") {
-    // In Anki the comparison takes the place of the input, also in the repeated front.
-    const FrontSide = expandSide(ast.front, { ...context, solved: true, shown: new Set(), deletion: false, typedCloze: null });
-    const back: LayoutContext = { ...context, side: "answer", solved: true, special: { ...context.special, FrontSide }, shown: new Set(), deletion: false, typedCloze: null };
-    raw = expandSide(ast.back, back);
-    // A back that shows none of the question would leave the answer without it; one that shows a part does so on purpose.
-    const asked = [...context.shown].filter((id) => context.fields.has(id));
-    if (source.kind === 0 && asked.length && !["special:FrontSide", ...asked].some((id) => back.shown.has(id))) {
-      raw = `${question}${/\bid\s*=\s*["']?answer\b/i.test(raw) ? "" : '<hr id="answer">'}${raw}`;
-    }
-  }
+  if (side === "question") return { question, answer: "" };
+  // In Anki the comparison takes the place of the input, also in the repeated front.
+  const FrontSide = expandSide(ast.front, { ...context, solved: true, shown: new Set(), deletion: false, typedCloze: null });
+  const back: LayoutContext = { ...context, side: "answer", solved: true, special: { ...context.special, FrontSide }, shown: new Set(), deletion: false, typedCloze: null };
+  const answer = expandSide(ast.back, back);
+  // A back that shows none of the question would leave the answer without it; one that shows a part does so on purpose.
+  const asked = [...context.shown].filter((id) => context.fields.has(id));
+  if (page || source.kind !== 0 || !asked.length || ["special:FrontSide", ...asked].some((id) => back.shown.has(id))) return { question, answer };
+  return { question, answer: `${question}${/\bid\s*=\s*["']?answer\b/i.test(answer) ? "" : '<hr id="answer">'}${answer}` };
+}
+
+/** Null when the question side would show nothing, e.g. because a script was meant to fill it. */
+async function renderOriginalLayout(request: LayoutRequest): Promise<NotePresentationResult | null> {
+  const { question, answer } = expandSides(request, request.side);
+  return showsContent(question) ? layoutFrame(request, request.side === "question" ? question : answer) : null;
+}
+
+/** The frame of an original layout around its expanded template, or around what the template's scripts made of it. */
+async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css: string; media: string[] } & Pick<CardScriptPage, "body" | "root">): Promise<NotePresentationResult> {
+  const { side, surface, theme, mathCss, note, card, source } = request;
   const diagnostics: TemplateDiagnostic[] = [];
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
-  const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, source, true))(raw);
+  const ordinal = cardNumber(request);
+  const added = addedBelow(note, card, ordinal, side);
+  const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, source, scripted ? "scripted" : "layout"))(raw + (scripted ? sanitizeLayoutHtml(added) : added));
   const interaction = note.content.interaction;
   if (interaction.kind === "reveal" && interaction.prompts.find((prompt) => prompt.key === card.promptKey)?.typeInFieldId) interactions.add("typed-answer");
   if (/<details\b/i.test(body)) interactions.add("hint");
@@ -807,25 +868,99 @@ async function renderOriginalLayout({ side, surface, theme, mathCss, ...input }:
   const sound = "audio.core-sound{width:108px;height:40px;margin:3px;vertical-align:middle}";
   const night = theme.mode === "dark" ? "body.nightMode{background-color:#2c2c2c;color:#fcfcfc}" : "";
   return {
-    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${css}${mathCss}`, theme.mode, surface === "review", `card card${ordinal}`),
+    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${scripted?.css ?? css}${mathCss}`, theme.mode, surface === "review", `card card${ordinal}`,
+      scripted),
     accessibleText: notePlainText(body),
-    mediaReferences: [...new Set([...noteContentMediaRefs(note.content), ...media])],
+    mediaReferences: [...new Set([...noteContentMediaRefs(note.content), ...media, ...(scripted?.media ?? [])])],
     interactions: [...interactions],
     diagnostics,
     layout: "original",
+    ...(scripted ? { scripted: true } : {}),
   };
 }
 
-export async function renderCard({ note, card, side, surface, theme, mathCss = "", typedAnswer, noteTypeSource, deckName = "" }: {
+/** Anki's comparison of the typed answer, in sanitized HTML; the ends are searched by hand, because a card may hold millions of characters. */
+function withComparison(html: string, typedAnswer: string) {
+  let result = "";
+  let at = 0;
+  for (const code of html.matchAll(/<code\b[^<>]*\sid="typeans"[^<>]*>/g)) {
+    if (code.index < at) continue;
+    const end = html.indexOf("</code>", code.index);
+    if (end < 0) break;
+    result += html.slice(at, code.index) + typedComparisonHtml(notePlainText(html.slice(code.index, end)), typedAnswer);
+    at = end + "</code>".length;
+  }
+  return result + html.slice(at);
+}
+
+/** What the engine never writes. Without it, patterns that look for the end of a tag stay fast on millions of characters. */
+const BROKEN_TAG = /<[^<>]*(?:<|$)/;
+const FORMULAS = [[/\\\(/g, "\\)"], [/\\\[/g, "\\]"], [/\[\$\]/g, "[/$]"], [/\[\$\$\]/g, "[/$$]"], [/\[latex\]/g, "[/latex]"], [/<math\b/g, "</math>"], [/<annotation\b/g, "</annotation>"]] as const;
+/** Setting so many or so long formulas would hold the app up; so would the search, which runs from every start without an end to the end of the card. */
+const tooManyFormulas = (html: string) => {
+  const text = html.toLowerCase();
+  return FORMULAS.some(([start, end]) => {
+    const last = text.lastIndexOf(end);
+    let [count, open, length, at] = [0, 0, 0, 0];
+    for (const { index } of text.matchAll(start)) {
+      if (index > last) open += 1;
+      else if (index >= at) {
+        at = text.indexOf(end, index);
+        length += at - index;
+      }
+      if (++count > 2_000 || open > 10 || length > 40_000) return true;
+    }
+    return false;
+  });
+};
+
+/** The card after its own scripts, null when they cannot run here or leave nothing to see. */
+async function renderScripted(request: LayoutRequest, scripts: CardScripts): Promise<NotePresentationResult | null> {
+  const { side, theme, typedAnswer, source } = request;
+  const expanded = expandSides(request, "answer", true);
+  const sound = (html: string) => html.replace(/\[sound:([^\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
+  const style = `<style>${source.css}</style>`;
+  const [question, answer] = [sound(expanded.question), sound(expanded.answer)];
+  const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark", packaged: packagedScriptFiles(source) });
+  if (!result || [result.question, result.answer].some(({ html }) => BROKEN_TAG.test(html) || tooManyFormulas(html)) || !showsContent(result.question.html)) return null;
+  const page = result[side];
+  const media: string[] = [];
+  const known = new Map([...scripts.media].map((name) => [name.normalize("NFC").toLowerCase(), name]));
+  // An address that a script put together could carry the card's text away: only the package's files and the author's own links stay.
+  const file = (name: string) => {
+    const found = known.get(name.normalize("NFC").toLowerCase()) ?? null;
+    if (found) media.push(found);
+    return found;
+  };
+  // The note type's own CSS stands before what the template and its scripts add.
+  const added = page.styles.filter((text) => text !== source.css).map((text) => sanitizeScriptedCss(text, file)).join("\n");
+  const { html, css } = sanitizeScriptedHtml(page.html, `${layoutCss(source).css}\n${added}`, { links: linkAddresses(question + answer), file });
+  // Like the author's links, a sound the author wrote stays even if the package lacks it.
+  const written = new Set([...(expanded.question + expanded.answer).matchAll(/\[sound:([^\]\r\n]+)\]/gi)].map((match) => match[1].replace(/&amp;/g, "&").trim()));
+  const sounds = html.replace(/\[sound:([^[\]\r\n]*)?(\])?/gi, (match, name: string | undefined, end: string | undefined) => {
+    if (!name || !end) return `&#91;${match.slice(1)}`;
+    const wanted = name.replace(/&amp;/g, "&").trim();
+    const found = file(wanted) ?? (written.has(wanted) ? wanted : null);
+    return found ? `[sound:${found}]` : "<audio controls></audio>";
+  });
+  return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer), { css, media, body: sanitizeScriptedAttributes(page.body, file), root: sanitizeScriptedAttributes(page.root, file) });
+}
+
+export async function renderCard({ note, card, side, surface, theme, mathCss = "", typedAnswer, noteTypeSource, deckName = "", scripts }: {
   note: Note; card: Card; side: "question" | "answer"; surface: "review" | "preview" | "management"; theme: NotePresentationTheme; mathCss?: string;
   typedAnswer?: string;
   noteTypeSource?: NoteTypeSource | null;
   deckName?: string;
+  scripts?: CardScripts | null;
 }): Promise<NotePresentationResult> {
   if (card.noteId !== note.id) throw new Error("Die Karte gehört zu einem anderen Inhalt.");
   const diagnostics: TemplateDiagnostic[] = [];
   const template = ownTemplate(note, card, noteTypeSource);
   const input = template && { note, card, source: noteTypeSource!, template, deckName, typedAnswer };
+  if (input && scripts && showsOwnTemplate(note.translator?.id) && needsScript(input.template)) {
+    const scripted = await renderScripted({ ...input, side, surface, theme, mathCss }, scripts);
+    if (scripted) return scripted;
+  }
   if (input && note.translator?.id === "generic" && layoutCss(input.source).ownDesign && !needsScript(input.template)) {
     const original = await renderOriginalLayout({ ...input, side, surface, theme, mathCss });
     if (original) return original;
@@ -867,7 +1002,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
     const header = notePlainText(html(content.fields.find((field) => field.role === "prompt" && field.html.trim())?.html ?? ""));
     return occlusionHtml(interaction, ordinal, side, header ? `${header} – Bild mit verdeckten Bereichen` : "Bild mit verdeckten Bereichen");
   };
-  const own = input && expandCoreTemplate(input, side, theme.colors["success-surface"]);
+  const own = input && showsTemplateTexts(note.translator?.id) && expandCoreTemplate(input, side, theme.colors["success-surface"]);
   if (own) {
     const body = (raw: string) => {
       // Notes imported before the template's own images have none of them stored.

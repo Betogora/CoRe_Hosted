@@ -62,10 +62,17 @@ Karte
 - Review, Vorschau, Editor und Importvorschau zeigen dieselbe Karte gleich, im CoRe-Design.
 - Beim Aufdecken bleibt die Frage stehen; die Antwort folgt und wiederholt die Frage nicht.
 - Generisch übersetzte Importe zeigen auch im CoRe-Design Text, Reihenfolge, Abschnitte und Bilder ihrer Vorlage, nur nicht deren Gestaltung. Was die Vorlage versteckt oder erst ein Script oder Bedienelement zeigt, steht vorn nicht und folgt nach der Antwort als Zusatz. `Zusatz`, `Quelle` und `Notiz` bleiben vorn auch dann aus, wenn die Vorlage sie dort zeigt. Baut erst ein Script die Vorderseite auf, stehen die Fragefelder unter dem Text, den die Vorlage selbst zeigt; eingeklappte Abschnitte sind dann Hinweise und folgen darunter. Eine Lücke, die Anki eintippen lässt, bleibt eine gezeigte Lücke; Eintippen gibt es nur bei Frage und Antwort. Dasselbe gilt für importierte Bildverdeckungen und Auswahlfragen: Das Bild mit seinen Masken steht an seinem Platz in der Vorlage; Optionen und Lösung zeigt CoRe selbst, deren Beschriftung in der Vorlage entfällt.
+- Im Editor ergänzte Felder eines Imports kennt dessen Vorlage nicht. Sie folgen ihrer Rolle nach unter der Karte, auch im Originallayout und neben einem Script.
 - Single Choice deckt mit der Auswahl auf, Multiple Choice und Kprim erst nach ausdrücklicher Prüfung.
 - **Ausnahme Originallayout** ([ADR-047](../decisions.md#adr-047--originallayout-importierter-karten)): Generisch übersetzte Importe, deren Notiztyp ohne Script eigene Bausteine gestaltet, erscheinen ohne Schalter im Layout ihres Autors, mit CoRe-Bedienung. Passt das CSS nur Ankis Standardkarte an (etwa Schrift, Farben, Bildgröße, Lücken), gilt das CoRe-Design. Auch hier bleibt die Frage beim Aufdecken stehen: Zeigt die Rückseite einer Frage–Antwort-Karte nichts von der Frage, setzt CoRe sie davor; wiederholt sie einen Teil, gilt das Layout des Autors. Bei leerer Vorderseite gilt das CoRe-Design mit Hinweis.
 - Formeln werden gesetzt, ein `[latex]`-Block als Text mit seinen Formeln; bei Fehlern bleibt der Quelltext sichtbar.
-- Skripte aus Karten werden nie ausgeführt.
+- **Scripts aus Vorlagen** ([ADR-064](../decisions.md#adr-064--karten-scripts-in-einem-interpreter-ohne-außenwelt)) laufen nur in einer abgeschlossenen Umgebung, aus der allein der Text der fertigen Karte herauskommt. Für sie gilt:
+  - Kein Netz, kein Speicher, kein Zugriff auf App, Lernstand oder andere Karten. Bilder, Töne und Schriften kommen nur aus dem Paket; Links bleiben nur, wenn der Autor sie so geschrieben hat.
+  - Jeder Lauf endet nach einer festen Zahl von Rechenschritten, und dieselbe Karte sieht auf jedem Gerät gleich aus. Gemischte Optionen stehen auf Vorder- und Rückseite gleich und bei der nächsten Wiederholung neu.
+  - Die Karte erscheint im Originallayout, auch ohne eigene Bausteine. Die Vorderseite zeigt, was Anki dort zeigt; eingetippt wird wie sonst über CoRe.
+  - Knöpfe, Auswahl und Aufklappen der Vorlage wirken wie in Anki, ändern aber nie eine Bewertung. Auswahllisten und Textfelder einer Vorlage bleiben in Safari ohne Wirkung.
+  - Gelingt der Lauf nicht vollständig, erscheint die Karte wie ohne Scripts, nie halb. Vor dieser Regel importierte Stapel brauchen für Vorlagen mit eigenen Script-Dateien einen Reimport; fehlt dem Paket selbst eine verlangte Datei, bleiben sie auch danach ohne Scripts.
+  - Auswahlfragen und Bildverdeckungen, die CoRe selbst erkennt, behalten ihre CoRe-Bedienung; ihre Scripts laufen nicht.
 
 ### Tags
 

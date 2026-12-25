@@ -5,6 +5,7 @@ import { REVIEW_PERSIST_MEASURE } from "../appPerformance.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planCardBatchUndo, planNoteContentChange, planNoteDeletion, planNoteGraphContentChange, planNoteRestore, setNoteReverse } from "#core/coreModel.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
 import { ankiReviewId } from "#core/ids.ts";
+import { packagedScriptFiles, SCRIPT_FILES } from "#core/originalLayout.ts";
 import type { CardSearchContext } from "#core/cardSearchQuery.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { answerVariant } from "#core/reviewService.ts";
@@ -608,6 +609,22 @@ test("Anki-Vorlagen aus dem Katalog-Delta liegen lokal vor; Löschungen entferne
 
   await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: [source("vorlage", ".card{}", CREATED_AT)], cursor: 2 }]);
   assert.equal(await repository.loadNoteTypeSource("vorlage"), null);
+  repository.close();
+});
+
+test("ein zweites Paket mit demselben Notiztyp vergisst nicht, welche Script-Dateien das erste hielt", async () => {
+  const repository = await openRepository(workspaceState(0));
+  const source = (id: string, ankiNotetypeId: string, config: unknown) => ({
+    id, ankiNotetypeId, name: "Script", translator: { id: "generic", version: 3 }, kind: 0, originalStockKind: 0, css: "",
+    fields: [{ name: "Name", ordinal: 0 }], templates: [{ name: "Karte 1", ordinal: 0, front: "{{Name}}", back: "{{Name}}", targetDeckId: null }], config,
+  });
+  const commit = (...values: ReturnType<typeof source>[]) => repository.commitImportGraph(importGraph([{ kind: "note-type-sources", values }]), { deckSettings: {}, reimportTargets: { notes: [], cards: [], noteTypeSources: [{ id: "nur-cloud", ankiNotetypeId: "wolke" }] } });
+  const files = async (id: string) => packagedScriptFiles((await repository.loadNoteTypeSource(id))!);
+
+  await commit(source("neu", "typ", { [SCRIPT_FILES]: ["_a.js"] }), source("alt", "alt", {}));
+  await commit(source("neu-2", "typ", { [SCRIPT_FILES]: ["_b.js"] }), source("alt-2", "alt", { [SCRIPT_FILES]: ["_b.js"] }), source("wolke-2", "wolke", { [SCRIPT_FILES]: ["_b.js"] }));
+  assert.deepEqual(await files("neu"), ["_a.js", "_b.js"]);
+  assert.deepEqual([await files("alt"), await files("nur-cloud")], [null, null], "ohne bekannte Liste gilt keine als vollständig");
   repository.close();
 });
 

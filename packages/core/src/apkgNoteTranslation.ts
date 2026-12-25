@@ -25,7 +25,7 @@ import {
 import { closeClozes, nextCloze } from "./clozeSyntax.ts";
 import { ankiReviewId, makeId, stableContentHash, stableId } from "./ids.ts";
 import { sanitizeNoteHtml } from "./htmlSafety.ts";
-import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
+import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, SCRIPT_FILES } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
 import { compileSafeTemplate, fieldUses, rubyText, scriptFieldUses, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
@@ -162,9 +162,9 @@ const CLOZE = { id: "anki-cloze", version: 1 };
 const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 5 };
 const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 3 };
 const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 2 };
-const ANKING = { id: "anking", version: 4 };
-const GENERIC = { id: "generic", version: 8 };
-const FIELD_LIST = { id: "field-list", version: 4 };
+const ANKING = { id: "anking", version: 5 };
+const GENERIC = { id: "generic", version: 9 };
+const FIELD_LIST = { id: "field-list", version: 5 };
 const DAY_MS = 86_400_000;
 
 /** Null for a time beyond year 9999: some generators write milliseconds or arbitrary numbers into Anki's seconds. */
@@ -193,6 +193,29 @@ function decodeHtmlEntities(value: string): string {
 function firstImageSource(html: string): string {
   const match = html.match(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
   return match ? decodeHtmlEntities(match[1] ?? match[2] ?? match[3] ?? "").trim() : "";
+}
+
+const runsScripts = (model: AnkiModel, translator: TranslatorId) => showsOwnTemplate(translator.id) && model.templates.some(needsScript);
+
+/** The package's own scripts and stylesheets, by Anki convention with a leading `_`: their text names further files. */
+async function scriptFiles(files: AnkiPackageMediaFile[]): Promise<Map<string, string>> {
+  const found = files.filter((file) => /^_.*\.(?:js|css|json)$/i.test(file.name));
+  return new Map(await Promise.all(found.map(async (file) => [file.name, new TextDecoder().decode(await file.readBytes())] as const)));
+}
+
+/** Every `_`-prefixed file whose name stands in the note type or in one of the scripts and stylesheets it uses. */
+function scriptMediaNames(model: AnkiModel, files: AnkiPackageMediaFile[], texts: ReadonlyMap<string, string>): string[] {
+  const names = files.map((file) => file.name).filter((name) => name.startsWith("_"));
+  const used = new Set<string>();
+  const pending = [model.css + model.templates.map((template) => template.front + template.back).join("")];
+  for (let text = pending.pop(); text !== undefined; text = pending.pop()) {
+    for (const name of names) {
+      if (used.has(name) || !text.includes(name)) continue;
+      used.add(name);
+      pending.push(texts.get(name) ?? "");
+    }
+  }
+  return [...used];
 }
 
 /**
@@ -471,7 +494,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     if (typeIn !== null) assign(typeIn, "answer");
   }
   model.fields.forEach((name, ordinal) => assign(ordinal, folds.has(ordinal) ? "hint" : concealed.has(name) || speech.has(ordinal) || scriptedFields.has(name) ? "extra" : "note"));
-  const original = hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template));
+  const original = hasOwnDesign(model.css) || model.templates.some(needsScript);
   const transform = (ordinal: number, source: string) => {
     const html = original || !/\sstyle\s*=/i.test(source) ? source : sanitizeNoteHtml(source);
     const ruby = rubyModes.get(ordinal);
@@ -1117,17 +1140,21 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
   const media = mediaResolver(pkg.media.files);
   // Field text references canonical names after `media.rewrite`; each note keeps the SHA-1 of the names it uses.
   const mediaSha1ByName = Object.fromEntries([...media.canonical].map((file) => [file.name, file.sha1]));
-  const planNotetypeId = (notetypeId: string) => {
-    const model = normalizeModel(pkg.models[notetypeId]);
+  const models = new Map(Object.entries(pkg.models).map(([id, raw]) => [id, normalizeModel(raw)]));
+  const planNotetypeId = (notetypeId: string, scriptTexts: ReadonlyMap<string, string>) => {
+    const model = models.get(notetypeId) ?? normalizeModel(undefined);
     const plan = planNotetype(model);
     const generic = plan.translator.id === GENERIC.id;
-    const layout = generic && hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template)) ? "original" as const : "core" as const;
-    // Only the generic translator's contents show their template.
-    const layoutNames = generic || plan.otherwise ? layoutMediaNames(model, layout === "original") : [];
+    const scripted = runsScripts(model, plan.translator);
+    const layout = scripted || (generic && hasOwnDesign(model.css)) ? "original" as const : "core" as const;
+    const layoutNames = generic || scripted || plan.otherwise ? layoutMediaNames(model, layout === "original") : [];
+    // Also for a translator of its own: notes that do not fit it show the template instead.
+    const needsFiles = runsScripts(model, GENERIC);
+    const kept = [...new Set([...layoutNames, ...(needsFiles ? scriptMediaNames(model, pkg.media.files, scriptTexts) : [])])];
     return {
       model,
       plan,
-      layoutMedia: layoutNames,
+      layoutMedia: kept,
       source: {
         id: idOf(`notetype:${notetypeId}`),
         ankiNotetypeId: notetypeId,
@@ -1138,7 +1165,7 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
         css: model.css,
         fields: model.fields.map((name, ordinal) => ({ name, ordinal, tag: model.fieldTags[ordinal] })),
         templates: model.templates,
-        config: model.config,
+        config: needsFiles ? { ...model.config as object, [SCRIPT_FILES]: pkg.media.files.map((file) => file.name).filter((name) => /^_|\.(?:m?js|css|json)$/i.test(name)) } : model.config,
       },
       report: {
         ankiNotetypeId: notetypeId,
@@ -1157,8 +1184,10 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
     };
   };
   const notetypePlans = new Map<string, ReturnType<typeof planNotetypeId>>();
+  let readScripts: Promise<ReadonlyMap<string, string>> | undefined;
 
   return async (rows: AnkiPackageRows): Promise<ApkgTranslationPart> => {
+    const scriptTexts = await (readScripts ??= [...models.values()].some((model) => runsScripts(model, GENERIC)) ? scriptFiles(pkg.media.files) : Promise.resolve(new Map()));
     const cardsByNote = new Map<string, any[]>();
     for (const card of rows.cards) {
       const noteCards = cardsByNote.get(String(card.nid));
@@ -1178,7 +1207,7 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
       const known = plans.get(notetypeId);
       if (known) return known;
       let planned = notetypePlans.get(notetypeId);
-      if (!planned) notetypePlans.set(notetypeId, planned = planNotetypeId(notetypeId));
+      if (!planned) notetypePlans.set(notetypeId, planned = planNotetypeId(notetypeId, scriptTexts));
       const { report } = planned;
       const entry = { ...planned, report: { ...report, missingMedia: [...report.missingMedia], study: { ...report.study } } };
       plans.set(notetypeId, entry);
@@ -1226,6 +1255,7 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
         const file = media.byName.get(filled);
         return file ? [{ name: filled, file }] : [];
       });
+      const layoutMediaSha1 = Object.fromEntries(layoutMedia.map(({ name, file }) => [name, file.sha1]));
       let created: ReturnType<typeof createNote>;
       let keyOf = entry.plan.promptKey;
       try {
@@ -1233,10 +1263,10 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
         if (!translated) throw new Error("Der Inhalt passt nicht zum Übersetzer.");
         keyOf = translated.plan.promptKey;
         created = createNote({ ...input, content: { ...translated.content, tags }, translator: translated.plan.translator,
-          layoutMedia: translated.plan.translator.id === GENERIC.id ? Object.fromEntries(layoutMedia.map(({ name, file }) => [name, file.sha1])) : {} });
+          layoutMedia: showsOwnTemplate(translated.plan.translator.id) ? layoutMediaSha1 : {} });
       } catch {
         try {
-          created = createNote({ ...input, content: { ...fieldListContent(entry.model, values, ankiCards.map((card) => Number(card.ord ?? 0))), tags }, translator: FIELD_LIST });
+          created = createNote({ ...input, content: { ...fieldListContent(entry.model, values, ankiCards.map((card) => Number(card.ord ?? 0))), tags }, translator: FIELD_LIST, layoutMedia: layoutMediaSha1 });
           keyOf = (ordinal) => `anki-${ordinal}`;
           entry.report.fallbackNotes += 1;
         } catch {
@@ -1280,7 +1310,7 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
         if (media.byName.has(name)) usedMedia.add(media.byName.get(name)!.name);
         else if (!entry.report.missingMedia.includes(name)) entry.report.missingMedia.push(name);
       }
-      if (note.translator?.id === GENERIC.id) for (const { file } of layoutMedia) usedMedia.add(file.name);
+      if (showsOwnTemplate(note.translator?.id)) for (const { file } of layoutMedia) usedMedia.add(file.name);
       entry.report.notes += 1;
       entry.report.cards += created.cards.length;
       notes.push(note);

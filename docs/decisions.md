@@ -72,7 +72,7 @@ Tags dürfen weder Inhaltsänderungen vortäuschen noch beim Reimport verloren g
 
 ## ADR-047 — Originallayout importierter Karten
 
-Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Aktive Inhalte bleiben ausgeschlossen. Die [Darstellungsregeln](specs/kartenmodell.md#kartendarstellung) gelten geräteübergreifend.
+Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Vorlagen mit Scripts folgen ADR-064. Die [Darstellungsregeln](specs/kartenmodell.md#kartendarstellung) gelten geräteübergreifend.
 
 ## ADR-048 — Kartensuche lokal über den vollständigen Katalog
 
@@ -170,3 +170,18 @@ Der Import großer Pakete kostete im Browser vor allem drei Dinge: Übersetzen i
 - **Abhängigkeit:** `ruzstd` (MIT) entpackt Zstandard ohne C-Code. Sonst nutzt das Crate nur die Standardbibliothek; Ankis Rust-Code (AGPL) ist weder kopiert noch nacherzählt.
 
 Eine Content-Security-Policy muss wie für den Kartenspeicher `wasm-unsafe-eval` erlauben. Startet ein Browser keine Worker aus Workern oder hat das Gerät wenige Kerne, übersetzt der Import-Worker selbst. Das Crate kennt weder Browser noch JavaScript-Objekte und eignet sich so auch für den Import auf dem Telefon.
+
+## ADR-064 — Karten-Scripts in einem Interpreter ohne Außenwelt
+
+Viele Vorlagen bauen ihre Karte erst mit einem Script auf. Ohne es fehlen Inhalte oder steht die Lösung offen da. Fremder Code darf aber nur laufen, wenn er nichts Unerwünschtes tun kann und immer dasselbe Ergebnis liefert. Verbote genügen dafür nicht: Ein Browser-Rahmen mit erlaubten Scripts hält WebKit bei einer Endlosschleife an und lässt in Chromium WebRTC als Weg nach außen offen.
+
+Deshalb läuft das Script in einem eigenen JavaScript-Interpreter (QuickJS-ng 0.18, MIT) als WebAssembly-Modul in einem Worker, gegen ein nachgebildetes Dokument. Das Modul hat keine Importe: Es kann Text annehmen und Text zurückgeben, sonst nichts. Heraus kommt HTML, das durch Bereinigung und scriptfreien Rahmen geht wie jedes Feld.
+
+- **Zählwerk:** Ein Umbau des übersetzten Moduls (`harden.ts`) zieht an jeder Schleife, jedem Aufruf und jeder Blockkopie von einem Budget ab. Damit enden auch reguläre Ausdrücke und eingebaute Funktionen, die eine Zählung im Interpreter nicht sähe. `inspectEngine` prüft die fertige Datei unabhängig vom Umbau.
+- **Gleiches Ergebnis:** Uhr, Sprache, Fenstergröße und Zufall sind fest. Der Startwert des Zufalls ist die Karten-ID mit der Zahl ihrer Antworten: Er gilt für jede Seite von vorn, weil viele Rückseiten das Script der Vorderseite wiederholen: Beide Seiten einer Anzeige passen zusammen, Neuladen ändert nichts, und die nächste Wiederholung mischt neu, damit sich die Position der Lösung nicht einprägt.
+- **Positivliste:** Fragt ein Script nach etwas, das nicht nachgebildet ist (etwa Maße, Zeichenflächen, eingebettete Seiten), endet der Lauf, auch hinter einem `catch`. Dasselbe gilt für eine Datei, die im Paket lag und nicht mitkam: Der Import hält je Notiztyp fest, welche solchen Dateien das Paket enthielt; bringt ein weiteres Paket denselben Notiztyp, gelten beide Listen zusammen. Ohne vollständige Liste (ältere Importe) endet jede Karte, die eine fehlende Datei verlangt; ebenso eine, deren Script den Namen einer fehlenden Datei selbst zusammensetzt. Die Karte erscheint dann ohne Scripts, nie halb.
+- **Bedienung:** Ein Klick wird nicht im Rahmen verarbeitet, sondern dem Interpreter mit allen früheren Klicks neu vorgespielt. Weil WebKit in einem Rahmen ohne `allow-scripts` gar keine Ereignisse meldet, liegen über den klickbaren Stellen unsichtbare Knöpfe der App; der Rahmen wird dafür nicht gelockert.
+
+Verglichen wurden `quickjs-emscripten` und `quickjs-wasi` (fertige Module mit Importen, die erst Hostcode begrenzt) und Boa in Rust (größer, reguläre Ausdrücke ohne Zählung). Der eigene Bau aus QuickJS-ng ist die einzige Variante ohne Importe und mit lückenlosem Zählwerk; der Preis ist eine eingecheckte Binärdatei, die `npm run engine:build` aus gepinnten Quellen erzeugt. jQuery steckt im nachgebildeten Dokument, weil Ankis Kartenfenster es mitbringt.
+
+Offen bleibt das Vertrauen in die WebAssembly-Sandbox des Browsers. Ein Fehler im Interpreter selbst erreicht nur dessen eigenen Speicher; danach schützen Bereinigung, die CSP `default-src 'none'` und das Beenden des Workers.

@@ -1,0 +1,200 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import type { CardScriptInput } from "#core/cardScriptProtocol.ts";
+import { inspectEngine } from "../../../packages/core/engine/harden.ts";
+import { bundleDocument, ENGINE_FILE, interpreterSource } from "../../../scripts/buildCardScriptEngine.ts";
+import { CARD_SCRIPT_PROBE_HASH, cardScriptProbe } from "../../../tests/e2e/support/cardScriptProbe.ts";
+import { createCardScriptEngine } from "./cardScriptEngine.ts";
+
+const file = readFileSync(ENGINE_FILE);
+const module = new WebAssembly.Module(new Uint8Array(file));
+const run = createCardScriptEngine(module);
+/** The same machine with a small budget: whoever ends there ends with the real one, only later. */
+const runShort = createCardScriptEngine(module, 30_000_000);
+
+const card = (question: string, more: Partial<CardScriptInput> = {}): CardScriptInput =>
+  ({ question, answer: "<p>Rückseite</p>", css: "", ordinal: 1, night: false, seed: "karte:0", media: [], files: {}, packaged: [], events: [], ...more });
+const script = (code: string) => `<p id="p">vorher</p><script>${code}</script>`;
+function finished(input: CardScriptInput) {
+  const outcome = run(input);
+  assert.ok("result" in outcome, `abgelehnt: ${"refused" in outcome ? outcome.refused : ""}`);
+  return outcome.result;
+}
+/** Text that a front leaves in `#p`. */
+const shown = (code: string, more?: Partial<CardScriptInput>) => /<p id="p">([\s\S]*?)<\/p>/.exec(finished(card(script(code), more)).question.html)?.[1];
+const refusal = (input: CardScriptInput, runner = run) => {
+  const outcome = runner(input);
+  return "refused" in outcome ? outcome.refused : null;
+};
+const text = (section: string) => new TextDecoder().decode(WebAssembly.Module.customSections(module, section)[0]);
+
+test("engine file: built from the current sources, without imports, with a counted step at every loop and call", () => {
+  assert.equal(text("document"), bundleDocument(), "npm run engine:build");
+  assert.equal(text("sources"), interpreterSource(), "npm run engine:build -- --interpreter");
+  assert.deepEqual(WebAssembly.Module.imports(module), []);
+  const { problems, loops, maximumPages } = inspectEngine(file);
+  assert.deepEqual(problems, []);
+  assert.ok(loops > 1000);
+  assert.equal(maximumPages * 65_536, 128 * 1024 * 1024);
+});
+
+test("engine: a script changes its page and leaves nothing that reaches outside", () => {
+  assert.equal(shown("p.textContent = 'nachher'"), "nachher");
+  // What a browser has and this page lacks ends the run; what belongs to no browser is unknown.
+  for (const name of ["WebAssembly", "Worker", "SharedWorker", "indexedDB", "caches", "WebSocket", "RTCPeerConnection", "EventSource", "BroadcastChannel"]) {
+    assert.equal(refusal(card(script(`p.textContent = typeof ${name}`))), `window.${name}`);
+  }
+  assert.equal(shown(`p.textContent = ["process", "Deno", "Bun", "importScripts", "std", "os", "bjson", "scriptArgs", "gc", "postMessageToHost"].filter((name) => new Function("return typeof " + name + " !== 'undefined'")()).join()`), "");
+});
+
+test("engine: ways out over constructors end in the same page", () => {
+  for (const code of [
+    "p.textContent = [].constructor.constructor('return typeof process')()",
+    "p.textContent = (async () => {}).constructor('return 1').constructor.constructor('return typeof process')()",
+    "p.textContent = Object.getPrototypeOf(function* () {}).constructor('yield typeof process')().next().value",
+    "p.textContent = new Error('x').constructor.constructor('return typeof process')()",
+    "p.textContent = document.defaultView.eval('typeof process')",
+  ]) assert.equal(shown(code), "undefined", code);
+});
+
+test("engine: the network, navigation and messages do not exist", () => {
+  assert.equal(shown("fetch('https://example.org/?' + p.textContent).then(() => { p.textContent = 'fort'; }, (error) => { p.textContent = error.message; })"), "Failed to fetch");
+  assert.equal(shown("const image = new Image(); image.onload = () => { p.textContent = 'fort'; }; image.src = 'https://example.org/' + p.textContent"), "vorher");
+  assert.equal(shown("p.textContent = String(window.open('https://example.org/'))"), "null");
+  for (const code of ["new WebSocket('wss://example.org')", "new RTCPeerConnection()", "navigator.sendBeacon('https://example.org', 'x')", "navigator.serviceWorker.ready", "new Worker('x.js')"]) {
+    const outcome = run(card(script(`${code}; p.textContent = 'fort'`)));
+    assert.ok("refused" in outcome || !outcome.result.question.html.includes(">fort<"), code);
+  }
+});
+
+test("engine: a file of the package that did not come along ends the card, one that the package lacks does not", () => {
+  const front = '<p id="p">Lösung</p><script src="_lib.js"></script><script>if (window.start) start();</script>';
+  assert.equal(refusal(card(front, { packaged: null })), "file _lib.js", "an import that did not record its files");
+  assert.equal(refusal(card(front, { packaged: ["_LIB.js"] })), "file _lib.js");
+  assert.equal(refusal(card(front, { media: ["_lib.js"] })), "file _lib.js");
+  assert.equal(refusal(card(front)), null);
+  for (const code of ["fetch('_daten.json')", "const all = new XMLHttpRequest(); all.open('GET', '_daten.json'); all.send()", "import('./_daten.json')", "p.innerHTML = '<link rel=stylesheet href=_daten.json>'", "p.innerHTML = '<img src=_daten.json>'"]) {
+    assert.equal(refusal(card(script(`try { ${code}; } catch {}`), { packaged: ["_daten.json"] })), "file _daten.json", code);
+  }
+  for (const code of ["p.style.backgroundImage = 'url(_bild.png)'", "p.innerHTML = '<style>p{background:url( \"_bild.png\" )}</style>'", "p.innerHTML = '<audio src=_bild.png>'", "p.innerHTML = '<video><source src=_bild.png></video>'", "p.innerHTML = '<img src=_bild.png>'"]) {
+    assert.equal(refusal(card(script(code), { packaged: ["_bild.png"] })), "file _bild.png", code);
+    assert.equal(refusal(card(script(code), { packaged: null })), "file _bild.png", code);
+    assert.equal(refusal(card(script(code), { packaged: ["_bild.png"], media: ["_bild.png"] })), null, code);
+    assert.equal(refusal(card(script(code))), null, code);
+  }
+  // Only fields and templates are sure to have brought along a file without the underscore.
+  assert.equal(refusal(card(script("p.innerHTML = '<img src=pk' + 129 + '.png>'"))), "file pk129.png");
+  assert.equal(refusal(card(script("p.innerHTML = '<style>p{background:url(\\\\5f bild.png)}</style>'"), { packaged: ["_bild.png"] })), "file _bild.png");
+  assert.equal(refusal(card(script("p.innerHTML = '<style>p{background:url(\\\\68ttps://evil.example/a)}</style>'"))), null);
+  assert.equal(refusal(card(`<p>21.png</p>${script("p.innerHTML = '<img src=1.png>'")}`)), "file 1.png");
+  assert.match(finished(card(script(`p.style.backgroundImage = 'url("data:image/png;base64,AA==")'`))).question.html, /url\(&quot;data:image\/png;base64,AA==/);
+  assert.equal(refusal(card(`<img src="Bild%20(1).png">${script("document.images[0].src += ''")}`)), null);
+  assert.equal(refusal(card(script("p.innerHTML = '<svg><image href=x.png /></svg>'"), { media: ["x.png"] })), "image inside a drawing");
+  assert.equal(refusal(card('<script src="/_anki/js/mathjax.js"></script>')), "file _anki/js/mathjax.js");
+});
+
+test("engine: the page holds no markup that breaks off inside a tag", () => {
+  for (const front of ['<p id="p">Lösung</p><template>a < b</template>', '<p id="p">Lösung</p><noscript>a < b</noscript>', '<p id="p" a<b="1" <c>Lösung</p>', '<p id="p">Lösung</p><style>a < b</style>']) {
+    const { html } = finished(card(front)).question;
+    assert.match(html, />Lösung<\/p>/, front);
+    assert.doesNotMatch(html, /<[^<>]*(?:<|$)/, front);
+  }
+});
+
+test("engine: a back that repeats the front mixes its options in the same order", () => {
+  const front = script("p.textContent = Array.from({ length: 6 }, Math.random).join()");
+  const result = finished(card(front, { answer: `${front}<hr id=answer>` }));
+  assert.equal(result.answer.html.split("<hr")[0], result.question.html);
+});
+
+test("engine: every attack on time ends by counted steps", () => {
+  for (const [name, code] of Object.entries({
+    loop: "for (;;);",
+    promises: "(function again() { Promise.resolve().then(again); })()",
+    generator: "const all = { *[Symbol.iterator]() { for (;;) yield 1; } }; for (const one of all);",
+    expression: "/^(a+)+$/.test('a'.repeat(60) + 'b')",
+    lookbehind: "/(?<=z(x+x+)+y)z/.test('x'.repeat(60) + 'yz')",
+    replace: "'a'.repeat(5000).replace(/(.*)*b/g, '')",
+    native: "const long = 'a'.repeat(5e6); for (;;) long.indexOf(long.slice(1) + 'b')",
+    sort: "Array.from({ length: 1e6 }, (_, index) => index).sort(() => 1)",
+    getter: "const loop = {}; Object.defineProperty(loop, 'x', { get() { for (;;); } }); JSON.stringify(loop, null, loop.x)",
+    proxy: "const trap = new Proxy({}, { ownKeys: () => { for (;;); } }); Object.keys(trap)",
+    date: "const end = Date.now() + 1000; while (Date.now() < end);",
+  })) assert.equal(refusal(card(script(code)), runShort), "too many steps", name);
+});
+
+test("engine: recursion and memory end inside the machine", () => {
+  assert.match(shown("try { (function again() { again(); })(); } catch (error) { p.textContent = error.message; }")!, /call stack/i);
+  for (const [name, code] of Object.entries({
+    strings: "let bomb = 'x'; for (;;) bomb += bomb;",
+    arrays: "const all = []; for (;;) all.push(new Uint8Array(1e6));",
+    nodes: "for (;;) document.body.append(document.createElement('div'));",
+    nesting: "let deep = '['.repeat(1e6); try { JSON.parse(deep); } catch {} eval('('.repeat(1e5));",
+  })) {
+    const outcome = runShort(card(script(code)));
+    assert.ok("refused" in outcome || outcome.result.errors.length, name);
+  }
+  assert.equal(refusal(card(script("p.textContent = 'x'.repeat(5e6)"))), "output too large");
+  // The machine survives each of them.
+  assert.equal(shown("p.textContent = 'nachher'"), "nachher");
+});
+
+test("engine: the same input gives the same bytes", () => {
+  const first = JSON.stringify(run(cardScriptProbe));
+  for (let round = 0; round < 20; round += 1) assert.equal(JSON.stringify(run(cardScriptProbe)), first);
+  for (let round = 0; round < 3; round += 1) assert.equal(JSON.stringify(createCardScriptEngine(module)(cardScriptProbe)), first);
+  assert.notEqual(JSON.stringify(run({ ...cardScriptProbe, seed: "karte:1" })), first);
+  assert.equal(createHash("sha256").update(JSON.stringify(finished(cardScriptProbe))).digest("hex").slice(0, 16), CARD_SCRIPT_PROBE_HASH);
+});
+
+test("engine: what the page does not know ends the whole card, even behind a catch", () => {
+  for (const code of ["document.body.requestPointerLock()", "navigator.bluetooth", "try { p.getBoundingClientRect() } catch {} p.textContent = 'halb'", "'getBattery' in navigator", "document.createElement('canvas').getContext('2d')"]) {
+    assert.ok(refusal(card(script(code))), code);
+  }
+  assert.equal(refusal(card(`<p>x</p><script src="https://example.org/lib.js"></script><script>lib.start()</script>`)), "script https://example.org/lib.js: ReferenceError: lib is not defined");
+});
+
+test("engine: a card knows neither the answer beforehand nor the card before it", () => {
+  const search = `const seen = new Set(); let found = "";
+    (function look(value, path, depth) {
+      if (depth > 5 || (typeof value !== "object" && typeof value !== "function") || !value || seen.has(value)) { if (typeof value === "string" && value.includes("geheim" + "nis")) found = path; return; }
+      seen.add(value);
+      const keys = [];
+      try { for (let from = value; from; from = Object.getPrototypeOf(from)) keys.push(...Reflect.ownKeys(from)); } catch {}
+      for (const key of keys) { let next; try { next = value[key]; } catch { continue; } look(next, path + "." + String(key), depth + 1); }
+    })(Object.assign({}, { document, location, navigator, storage: localStorage, own: Object.fromEntries(Object.getOwnPropertyNames(globalThis).map((key) => [key, globalThis[key]])) }), "window", 0);
+    p.textContent = found || "nichts";`;
+  assert.equal(shown(search, { answer: "<p>geheimnis</p>" }), "nichts");
+  assert.notEqual(shown(search, { question: `<i data-x="geheimnis"></i>${script(search)}` }), "nichts", "Die Suche findet, was da ist.");
+  finished(card(script("window.mark = 1; localStorage.setItem('mark', 'x'); Array.prototype.mark = 1; Object.prototype.mark = 1; String.prototype.trim = () => 'kaputt'; document.title = 'mark'")));
+  assert.equal(shown("p.textContent = [typeof mark, localStorage.getItem('mark'), [].mark, ({}).mark, ' a '.trim(), document.title].join()"), "undefined,,,,a,");
+});
+
+test("engine: a changed prototype breaks at most its own card", () => {
+  for (const code of [
+    "Array.prototype.map = Array.prototype.push = Array.prototype.filter = () => { throw 1; }",
+    "JSON.stringify = () => '{\"question\":1}'; JSON.parse = () => ({ question: 'x' })",
+    "Object.defineProperty(Object.prototype, 'question', { get: () => 'x', set() {} })",
+    "Map.prototype.get = Map.prototype.has = () => 1; Symbol.iterator = 0; String.prototype.replace = () => ''",
+    "delete Object.prototype.hasOwnProperty; Promise.prototype.then = () => {}; Reflect.apply = null",
+    "Object.prototype.toJSON = () => ({ question: { html: 1 } })",
+    "for (const key of Object.getOwnPropertyNames(window)) try { delete window[key]; } catch {}",
+  ]) {
+    const outcome = run(card(script(code)));
+    if ("result" in outcome) assert.deepEqual([typeof outcome.result.question.html, Array.isArray(outcome.result.question.styles)], ["string", true], code);
+    else assert.ok(outcome.refused, code);
+  }
+  assert.equal(shown("p.textContent = [1, 2].map((one) => one + 1).join()"), "2,3");
+});
+
+test("engine: both sides share one page, clicks are played again", () => {
+  const front = `<button id="b">0</button><script>let count = 0; b.onclick = () => { b.textContent = ++count; sessionStorage.setItem("count", count); }</script>`;
+  const back = `<p id="p"></p><script>p.textContent = sessionStorage.getItem("count")</script>`;
+  const target = Number(/data-core-target="(\d+)"/.exec(finished(card(front)).question.html)![1]);
+  const click = { side: "question" as const, target };
+  const result = finished(card(front, { answer: back, events: [click, click] }));
+  assert.match(result.question.html, />2<\/button>/);
+  assert.match(result.answer.html, /<p id="p">2<\/p>/);
+});

@@ -33,12 +33,41 @@ export function hasOwnDesign(css: string): boolean {
     .some(({ selector }) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
 }
 
+/**
+ * Whether contents of a translator can appear in the note type's own template. The others draw them with CoRe's own
+ * controls; AnKing's and unfitting contents are a plain list, which stands in where the template's scripts do not run.
+ */
+export const showsOwnTemplate = (translatorId: string | undefined) => translatorId === "generic" || translatorId === "anking" || translatorId === "field-list";
+
+const TEMPLATE_TEXTS = new Set(["generic", "anki-image-occlusion", "image-occlusion-enhanced", "multiple-choice-for-anki"]);
+/** Whether the CoRe design shows the texts and pictures that the note type's template puts around the fields. */
+export const showsTemplateTexts = (translatorId: string | undefined) => TEMPLATE_TEXTS.has(translatorId ?? "");
+export const readsTemplate = (translatorId: string | undefined) => showsTemplateTexts(translatorId) || showsOwnTemplate(translatorId);
+
 // Templates can hold a hundred kilobytes of script, and every card asks again.
 const scripted = new WeakMap<object, boolean>();
 export function needsScript(template: { front: string; back: string }): boolean {
   let needs = scripted.get(template);
   if (needs === undefined) scripted.set(template, needs = /<script\b|\son[a-z]+\s*=|<button\b|javascript:/i.test(template.front + template.back));
   return needs;
+}
+
+/** Stands beside Anki's own settings of a note type. */
+export const SCRIPT_FILES = "coreScriptFiles";
+
+/** Files of the package that scripts could ask for, whether or not a note keeps them; null for an import that did not record them. */
+export function packagedScriptFiles({ config }: { config: unknown }): string[] | null {
+  const names = (config as Record<string, unknown> | null)?.[SCRIPT_FILES];
+  return Array.isArray(names) ? names.map(String) : null;
+}
+
+/**
+ * The config of a note type that another package replaces while notes of the earlier one stay. Those must not take a file
+ * that only the earlier package held for one that Anki lacks too, so without its list there is none.
+ */
+export function withEarlierScriptFiles(config: unknown, earlier: string[] | null): unknown {
+  const names = packagedScriptFiles({ config });
+  return names ? { ...config as object, [SCRIPT_FILES]: earlier && [...new Set([...earlier, ...names])] } : config;
 }
 
 export function cssMediaNames(css: string): string[] {
