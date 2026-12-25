@@ -493,7 +493,7 @@ test("Das CoRe-Design wiederholt am Anfang der Antwort weder Fragefelder noch de
 });
 
 test("Eine Kopfzeile aus Knöpfen hinterlässt weder Trennstriche noch Linie, und Blöcke im Satz brechen ihn nicht um", async () => {
-  const header = '<div class="kopf"><div class="knopf">{{#Nummer}}<button onclick="zeige()">Tags</button>{{/Nummer}}</div> &#8203; | <div class="knopf"><strong>{{Quelle}}&#8203;</strong></div> | <button>ID</button></div><hr>';
+  const header = '<div class="kopf"><div class="knopf">{{#Nummer}}<button onclick="zeige()">Tags</button>{{/Nummer}}</div> &#8203; | <div class="knopf"><strong>{{Quelle}}&#8203;</strong></div> | <button>ID</button> <a href="https://example.com/?id={{Nummer}}"><button>Errata</button></a></div><hr>';
   const css = `${PLAIN_CSS} .muskel { display: inline-block }`;
   const fields = { fields: [["Nummer", "note"], ["Quelle", "source"], ["Muskel", "prompt"], ["Ursprung", "answer"]] as Array<[string, NoteField["role"]]>, interaction: asks(["f2"], ["f3"]) };
   const source = layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], `${header}Wo liegt der Ursprung des <div class="muskel">{{Muskel}}</div>? <div class="muskel">Tipp</div>{{Muskel}}`, `${header}{{Ursprung}}`, { css });

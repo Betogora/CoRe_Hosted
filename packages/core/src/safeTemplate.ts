@@ -174,7 +174,7 @@ const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|so
 
 /** Stands for a control or field left out until `withoutRemains` has looked at what stands beside it. */
 export const LEFT_OUT_MARK = "\uE004";
-const NOTHING_SHOWN = String.raw`\s|&nbsp;|&#8203;|&zwnj;|[\u200b\u200c]|<\/?(?:a|b|div|em|font|i|small|span|strong|u)\b[^<>{}]*>|\{\{[#^/][^{}]*\}\}`;
+const NOTHING_SHOWN = String.raw`\s|&nbsp;|&#8203;|&zwnj;|[\u200b\u200c]|<\/?(?:a|b|div|em|font|i|small|span|strong|u)\b(?:[^<>{}]|\{\{[^{}]*\}\})*>|\{\{[#^/][^{}]*\}\}`;
 const REMAINS = new RegExp(`(?:${NOTHING_SHOWN}|[|•·]|${LEFT_OUT_MARK})+`, "g");
 const ABOVE_LINE = new RegExp(`^((?:${NOTHING_SHOWN}|<\\/?(?:p|br)\\b[^<>{}]*>|${LEFT_OUT_MARK})*)<hr\\b[^>]*>`, "i");
 
@@ -253,7 +253,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
       // Of two class attributes the first counts; a field keeps its own.
       output += (inSentence && output.endsWith(">") ? " " : apart) + (added || inSentence ? markup.replace(/^<[\w:-]+/, (start) => (inSentence ? "<span" : start) + added) : markup);
       if (shows && !VOID_ELEMENT.test(tag)) output += styles.before?.value ?? "";
-    } else if (!depth && !field && drives) output += LEFT_OUT_MARK;
+    } else if (!depth && !field) output += LEFT_OUT_MARK;
     if (!VOID_ELEMENT.test(tag)) {
       open.push({ ...element, hides, row: /^(?:inline-)?(?:flex|grid)$/.test(display), inline: inSentence ? display === "inline" ? "inline" : "box" : "", after: (shows && !hides && styles.after?.value) || "", apart });
       if (hides) depth += 1;
