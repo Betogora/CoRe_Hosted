@@ -158,3 +158,15 @@ Die KI-Routen laufen in mehreren Instanzen ohne gemeinsamen Speicher; deshalb z�
 Ein Quiz und Karten aus einer Quelle bestehen aus vielen Anfragen. Sie tragen eine gemeinsame Auftrags-ID des Browsers und zählen einmal, mit den ersten Karten. Der Preis: Ein manipulierter Client kann in einem Auftrag bis zu 1.000 Anfragen bündeln. Damit Fehlversuche und Vorarbeiten ohne Ergebnis nicht unbegrenzt Kosten verursachen, darf ein Konto je Monat höchstens fünfmal so viele Aufträge beginnen, wie sein Kontingent Ergebnisse erlaubt. Verwirft erst der Browser ein Ergebnis, etwa eine schon vorhandene Variante, hat die Route es bereits gezählt.
 
 Zähler und Tarif liegen in Tabellen, die über die Schnittstelle nicht erreichbar sind. Belegen und Melden verlangt zwei Nachweise zugleich: das Token der Person und einen Schlüssel, den nur die Routen kennen (`CORE_SERVER_KEY`; die Datenbank speichert seinen Hash). Allein öffnet er nichts, anders als ein Admin-Schlüssel, der alle Konten öffnen würde. Im Testbetrieb wählt jedes Konto seinen Tarif selbst.
+
+## ADR-063 — Anki-Datenbank lesen in Rust, übersetzen in TypeScript
+
+Der Import großer Pakete kostete im Browser vor allem drei Dinge: Übersetzen in einem Thread, tausende kleine Dateizugriffe und das Speichern. Der frühere SQLite-Leser in TypeScript machte nur rund 5 % aus.
+
+- **In Rust liegt**, was Bytes verarbeitet: Zstandard, SQLite-Seiten und Records, die Zuordnung von Karten und Bewertungen zu ihren Notizen und die Ausgabe in Blöcken. Erst diese Blöcke erlauben es, in mehreren Threads zu übersetzen, ohne die Datenbank zu kopieren.
+- **In TypeScript bleiben** Bereinigung und Übersetzungsregeln. Anzeige, Editor und Neuübersetzung nutzen dieselben Funktionen; eine zweite Fassung in Rust müsste jede Regeländerung doppelt nachvollziehen, und Abweichungen wären Sicherheitslücken. Deflate, SHA-1 und das Packen der Teile erledigt der Browser nativ.
+- **Ein Weg:** Der TypeScript-Leser und `fzstd` sind entfallen. Fehlt WebAssembly, scheitert der Import sichtbar; der Kartenspeicher braucht es ohnehin.
+- **Eingecheckte Binärdatei:** CI und Vercel haben kein Rust. `npm run wasm:build` erzeugt `ankiCollectionBinary.ts` mit einer Prüfsumme der Rust-Quellen, die ein Test vergleicht. Das Modul lädt erst mit dem Import-Worker. Als Text in einer TypeScript-Datei funktioniert es in Browser, Node und einer WebView gleich.
+- **Abhängigkeit:** `ruzstd` (MIT) entpackt Zstandard ohne C-Code. Sonst nutzt das Crate nur die Standardbibliothek; Ankis Rust-Code (AGPL) ist weder kopiert noch nacherzählt.
+
+Eine Content-Security-Policy muss wie für den Kartenspeicher `wasm-unsafe-eval` erlauben. Startet ein Browser keine Worker aus Workern oder hat das Gerät wenige Kerne, übersetzt der Import-Worker selbst. Das Crate kennt weder Browser noch JavaScript-Objekte und eignet sich so auch für den Import auf dem Telefon.

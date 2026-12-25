@@ -364,7 +364,7 @@ export function createReplicaStore({ database, userId, publish }: { database: Sq
       return opened.shell.decks.length ? { ...opened, startSummaries: await readStartSummaries(session, opened) } : opened;
     }),
     /** `chunks` are read one at a time, each only after the one before is stored. */
-    commitImport: (chunks: AsyncIterable<ImportGraphChunk>, settings: ImportCommitSettings, onCommittedCards: (count: number) => void) => runImportCommit(write, chunks, settings, onCommittedCards),
+    commitImport: (chunks: AsyncIterable<ImportGraphChunk>, settings: ImportCommitSettings, onCommittedCards: (count: number) => void) => runImportCommit({ write, isAwaited: database.isAwaited }, chunks, settings, onCommittedCards),
     /** Another tab changed the database. */
     changedElsewhere: followSearch,
     close: () => database.close(),

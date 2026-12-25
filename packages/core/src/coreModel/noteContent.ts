@@ -262,6 +262,7 @@ export function noteContentMediaRefs(content: NoteContent): string[] {
     ...(content.interaction.kind === "choice" ? content.interaction.options.map((option) => option.html) : []),
   ];
   for (const html of htmlParts) {
+    if (!/="|\[/.test(html)) continue;
     for (const match of html.matchAll(MEDIA_SOURCE)) if (!match[1].startsWith("data:")) refs.add(decodeAttribute(match[1]));
     for (const match of html.matchAll(SOUND_TAG)) refs.add(match[1].trim());
   }

@@ -34,7 +34,7 @@ const IMPORT_RULES: readonly ImportRule[] = [
     id: "2 APKG-Interna privat",
     appliesTo: (file) => (inUiLayer(file) || file === "apps/web/src/App.tsx") && !isTest(file),
     forbids: (target) =>
-      /\/src\/(?:apkgImportWorker|apkgImportWorkerProtocol|apkgImportInternal|zipReader|sqliteReader)\.ts$/.test(target),
+      /\/src\/(?:apkgImportWorker|apkgImportWorkerProtocol|apkgTranslation|apkgTranslationWorker|apkgImportInternal|apkgImportGraph|zipReader|ankiCollection|ankiCollectionBinary)\.ts$/.test(target),
     typeImportsAllowed: false,
     remedy: "nur die öffentliche Grenze apps/web/src/apkgImport.ts verwenden, auch für Typen",
   },

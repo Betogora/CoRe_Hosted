@@ -24,3 +24,19 @@ test("more files than the classic directory counts use the ZIP64 one", async () 
   assert.equal(archive.listEntries().length, 65_536);
   assert.equal(await text(archive, "65535.txt"), "x");
 });
+
+test("few entries are unpacked at the same time, however small their compressed size", async () => {
+  const zip = createZipWriter();
+  for (let index = 0; index < 40; index += 1) await zip.add(String(index), new Blob([new Uint8Array(10_000)]), { compress: true });
+  const archive = await readZipArchive(zip.finish());
+  let active = 0, most = 0, read = 0;
+  await archive.readEntries([...archive.entries.values()], async (_entry, bytes) => {
+    active += 1;
+    most = Math.max(most, active);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    active -= 1;
+    read += bytes.length;
+  });
+  assert.equal(read, 400_000);
+  assert.ok(most <= 6, `${most} gleichzeitig`);
+});

@@ -5,7 +5,7 @@ import { createCoreRepository } from "#core/coreRepository.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { withGlobalSchedulerPreferences } from "#core/deckSettings.ts";
 import { normalizeUiPreferences } from "#core/uiPreferences.ts";
-import { readImportGraph, serveImportGraph } from "#data/replica/importGraphPort.ts";
+import { readImportGraph, serveImportGraph, type ImportGraphStreams } from "#data/replica/importGraphPort.ts";
 import { createReplicaRepository, type ReplicaConnection } from "#data/replica/replicaRepository.ts";
 import { createReplicaStore, type ReplicaMessage } from "#data/replica/replicaStore.ts";
 import { createSqlQueue, runTransaction, type SqlDatabase, type SqlRow, type SqlSession } from "#data/replica/sqlDatabase.ts";
@@ -103,10 +103,10 @@ export const openTestRepository = ({ userId, initialState, device }: { userId: s
   createReplicaRepository({ userId, connection: connectReplica({ userId, initialState: completeState(initialState), device }) })
 );
 
-export function createTestImportGraph(counts: Partial<Omit<ImportGraph, "serve" | "dispose">>, chunks: () => Parameters<typeof serveImportGraph>[1]): ImportGraph {
+export function createTestImportGraph(counts: Partial<Omit<ImportGraph, "serve" | "dispose">>, chunks: () => ImportGraphStreams["chunks"], media: ImportGraphStreams["media"] = []): ImportGraph {
   return {
     deckCount: 0, noteCount: 0, cardCount: 0, reviewEventCount: 0, mediaCount: 0, ankiGuids: [], ...counts,
-    serve: (port, saveMedia) => serveImportGraph(port, chunks(), saveMedia),
+    serve: (port, saveMedia) => serveImportGraph(port, { chunks: chunks(), media }, saveMedia),
     dispose() {},
   };
 }

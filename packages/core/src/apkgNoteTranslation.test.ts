@@ -27,7 +27,7 @@ function model(id: string, fields: string[], templates: Array<[string, string]>,
 }
 
 function media(name: string, sha1: string): AnkiPackageMediaFile {
-  return { name, sha1, size: 1, mimeType: "image/png", readBytes: async () => new Uint8Array([1]) };
+  return { name, entryName: name, sha1, size: 1, mimeType: "image/png", readBytes: async () => new Uint8Array([1]) };
 }
 
 function ankiPackage(input: Partial<AnkiPackage> & Pick<AnkiPackage, "models" | "notes" | "cards">): AnkiPackage {
@@ -38,6 +38,7 @@ function ankiPackage(input: Partial<AnkiPackage> & Pick<AnkiPackage, "models" | 
     decks: [{ id: "10", name: "Stapel", filtered: false }],
     reviewHistory: { entries: [], totalRows: 0, skippedRows: 0, resetsByCard: {} },
     media: { format: "media-entries", files: [] },
+    detected: { notes: input.notes.length, cards: input.cards.length, reviews: 0 },
     ...input,
   };
 }

@@ -14,6 +14,7 @@ import { createSyncEngine, type SyncOutboxMutation } from "../syncEngine.ts";
 import type { ImportGraph } from "../workspaceRepository.ts";
 import type { ImportGraphChunk } from "./replicaImport.ts";
 import { createReplicaRepository } from "./replicaRepository.ts";
+import { readEntries } from "./replicaRows.ts";
 import { initialSnapshot } from "./replicaSnapshot.ts";
 import { StorageFullError } from "./sqlDatabase.ts";
 
@@ -638,6 +639,36 @@ test("ein Sync wartet auf den laufenden Import, Schreibvorgänge der Replica nic
   await committed;
   await flush;
   assert.equal(flushed, true);
+  repository.close();
+});
+
+test("ein Import speichert die ersten Karten sofort und danach mehrere Stapel je Transaktion", async () => {
+  const repository = await openRepository(workspaceState(0));
+  const chunks: ImportGraphChunk[] = [
+    { kind: "decks", decks: [{ id: "import-deck", ankiDeckId: "anki-deck", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] },
+    ...Array.from({ length: 9 }, (_, index): ImportGraphChunk => {
+      const { note, cards } = importedNote(`incoming-${index}`, `guid-${index}`, `Frage ${index}`);
+      return { kind: "notes", notes: [note], noteSources: [], cards: cards.map((card) => ({ ...card, id: `card-${index}`, deckId: "import-deck", ankiCardId: `anki-${index}` })) };
+    }),
+  ];
+  const stored: number[] = [];
+  const result = await repository.commitImportGraph(importGraph(chunks, 9), { deckSettings: {}, onCommittedCards: (count) => stored.push(count) });
+
+  assert.equal(stored[0], 1);
+  assert.ok(stored.length < 9, `${stored.length} Transaktionen`);
+  assert.equal(stored.reduce((sum, count) => sum + count, 0), 9);
+  assert.equal(result.scope.cardIds.length, 9);
+  repository.close();
+});
+
+test("Schlagworte liegen ohne ihre Oberpfade im Speicher und kommen mit ihnen zurück", async () => {
+  const userId = randomUUID();
+  const { note, cards } = basicGraph("deck-0", 0);
+  const repository = await openRepository(state([createCoreDeck({ id: "deck-0", name: "Stapel", source: "manual", cards })], [{ ...note, content: { ...note.content, tags: ["#AK::Herz::Klappen", "#AK::Herz", "Pharma"] } }]), userId);
+  const { session } = accountFile(userId);
+
+  assert.deepEqual(await session.all("SELECT tag_keys FROM notes"), [['["#ak::herz::klappen","pharma"]']]);
+  assert.deepEqual((await readEntries(session, [cards[0].id])).get(cards[0].id)?.tagKeys, ["#ak", "#ak::herz", "#ak::herz::klappen", "pharma"]);
   repository.close();
 });
 

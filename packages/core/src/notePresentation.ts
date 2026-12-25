@@ -25,18 +25,21 @@ export interface NotePresentationResult {
 }
 
 const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// Every card is read for screen readers, so each step runs only where its characters occur.
+/** Leaves the single spaces, most of a text, untouched. */
+const singleSpaced = (text: string) => text.replace(/[^\S ]\s*| \s+/g, " ").trim();
 export function notePlainText(value: string): string {
-  if (!/[<&]/.test(value)) return value.replace(/\s+/g, " ").trim();
-  const output = withoutKatexLayout(value.replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/gi, ""));
-  return output.replace(/<math\b[^>]*>([\s\S]*?)<\/math>/g, (_match, math: string) => math.replace(/<[^>]*>/g, ""))
-    .replace(/<\/?(?:br|hr|p|div|section|details|summary|h[1-6]|li|ul|ol|table|tr|td|th|blockquote|pre)\b[^>]*>/gi, " ")
-    .replace(/<[^>]*>/g, "").replace(/&(nbsp|amp|lt|gt|quot|apos);/g, (_match, name: string) => ({ nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name]!)
+  if (!/[<&]/.test(value)) return singleSpaced(value);
+  const output = !/<(?:annotation|math|span)\b/i.test(value) ? value : withoutKatexLayout(value.replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/gi, ""))
+    .replace(/<math\b[^>]*>([\s\S]*?)<\/math>/g, (_match, math: string) => math.replace(/<[^>]*>/g, ""));
+  const text = output.replace(/<\/?(?:br|hr|p|div|section|details|summary|h[1-6]|li|ul|ol|table|tr|td|th|blockquote|pre)\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "");
+  return singleSpaced(!text.includes("&") ? text : text.replace(/&(nbsp|amp|lt|gt|quot|apos);/g, (_match, name: string) => ({ nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name]!)
     .replace(/&#(x[\da-f]+|\d+);/gi, (match, number: string) => {
       const code = number[0].toLowerCase() === "x" ? Number.parseInt(number.slice(1), 16) : Number(number);
       return code <= 0x10ffff ? String.fromCodePoint(code) : match;
-    }).replace(/\s+/g, " ").trim();
+    }));
 }
-const showsContent = (html: string) => /<(?:img|audio|video|svg)\b|\[sound:/i.test(html) || Boolean(notePlainText(html));
+const showsContent = (html: string, text = notePlainText(html)) => Boolean(text) || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html);
 
 // Inline: \(…\) and [$]…[/$]; display: \[…\], [$$]…[/$$] and [latex]…[/latex].
 const MATH = /\\\(([\s\S]*?)\\\)|\[\$\]([\s\S]*?)\[\/\$\]|\\\[([\s\S]*?)\\\]|\[\$\$\]([\s\S]*?)\[\/\$\$\]|\[latex\]([\s\S]*?)\[\/latex\]/gi;
@@ -216,7 +219,7 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
     };
     let output = "";
     let cursor = 0;
-    for (const match of sanitized.matchAll(MATH)) {
+    for (const match of /[\\[]/.test(sanitized) ? sanitized.matchAll(MATH) : []) {
       output += sanitized.slice(cursor, match.index);
       const latex = match[5];
       output += (latex !== undefined && !latex.includes("{{c") ? latexText(latex, formula) : null)
@@ -326,7 +329,12 @@ const NOTE_CARD_CSS = `
 /** The review frame below the question holds the answer alone; `:first-child` would also match a line below plain text. */
 const REVIEW_ANSWER_CSS = "body:has(>.core-card-answer-separator:first-child){padding-top:0}.core-card-answer-separator:first-child{margin-top:.25rem}";
 
-const themeVariables = (theme: NotePresentationTheme) => `:root{${Object.entries(theme.colors).map(([name, value]) => `--core-${name}:${value}`).join(";")}}`;
+const themeCss = new WeakMap<NotePresentationTheme["colors"], string>();
+function themeVariables({ colors }: NotePresentationTheme) {
+  let css = themeCss.get(colors);
+  if (css === undefined) themeCss.set(colors, css = `:root{${Object.entries(colors).map(([name, value]) => `--core-${name}:${value}`).join(";")}}`);
+  return css;
+}
 
 type LayoutTemplate = NoteTypeSource["templates"][number];
 type LayoutSide = "question" | "answer";
@@ -818,15 +826,18 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   }
   if (!own) question += hintsHtml(content.fields.filter((field) => field.role === "hint" && field.html.trim()));
   if (content.speech.length) interactions.add("tts");
-  if (/<audio\b/i.test(question + answer)) interactions.add("audio");
-  if (/<video\b/i.test(question + answer)) interactions.add("video");
+  const shown = question + answer;
+  if (/<audio\b/i.test(shown)) interactions.add("audio");
+  if (/<video\b/i.test(shown)) interactions.add("video");
   const replacesFront = interaction.kind === "cloze" || interaction.kind === "image-occlusion";
   const below = side === "question" || replacesFront ? "" : answer + (own ? "" : supplements(supplementFields()));
+  const alone = side === "answer" && !replacesFront && surface === "review";
+  const belowText = side === "question" || replacesFront ? "" : notePlainText(below);
   const body = side === "question" ? question : replacesFront ? own ? answer : question + supplements(supplementFields())
-    : `${surface === "review" ? "" : question}${showsContent(below) ? `<hr class="core-card-answer-separator"/>${below}` : ""}`;
+    : `${surface === "review" ? "" : question}${showsContent(below, belowText) ? `<hr class="core-card-answer-separator"/>${below}` : ""}`;
   return {
     srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${NOTE_CARD_CSS}${surface === "review" ? REVIEW_ANSWER_CSS : ""}${mathCss}`, theme.mode, surface === "review"),
-    accessibleText: notePlainText(body),
+    accessibleText: alone ? belowText : notePlainText(body),
     mediaReferences: noteContentMediaRefs(content),
     interactions: [...interactions],
     diagnostics,
