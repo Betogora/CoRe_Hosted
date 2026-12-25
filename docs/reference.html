@@ -10338,7 +10338,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
 <ul>
-<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest. Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt: Jede gespeicherte steht für höchstens eine davon, zuerst nach der Anki-Karten-ID.</li>
+<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest. Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt: Jede gespeicherte steht für höchstens eine davon, erkannt an der Anki-Karten-ID oder an gleichem Inhalt; sonst entsteht eine neue.</li>
 <li>Paketbewertungen gehen nur an neue Karten, mit <code>resume</code> an alle; Ereignis-IDs sind stabil. Tags werden dreiseitig gegen <code>importedTags</code> zusammengeführt; eine Notiz mit <code>mod</code> älter als <code>importedAnkiModifiedAt</code> schreibt nichts.</li>
 <li>Vorhandene Stapel behalten Name, Oberstapel und Einstellungen; ohne Anki-ID erkennt sie der Reimport an Oberstapel und Name. Neue entstehen unter dem Pfad ihres persistierten Oberstapels.</li>
 </ul>
