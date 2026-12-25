@@ -394,7 +394,9 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     const scripted = clozeText.length ? clozeText : hidden.sort((left, right) => left.ordinal - right.ordinal).slice(0, 1);
     // As in Anki, any filled field on the front makes a card: a front of only `tts:`, `hint:` or extra fields asks with them.
     const asking = [displayed, scripted, front.refs.filter((ref) => !ref.href && !isTypeIn(ref))].find((refs) => refs.length) ?? [];
-    const question = [...new Set(asking.map((ref) => ref.ordinal))];
+    // Speech that stands in for an empty question field, as in `{{Audio}}{{^Audio}}{{tts de_DE:Word}}{{/Audio}}`, asks as well.
+    const spoken = front.refs.filter((ref) => ttsLanguage(ref) !== null && ref.negations.some((ordinal) => asking.some((other) => other.ordinal === ordinal)));
+    const question = [...new Set([...asking, ...spoken].map((ref) => ref.ordinal))];
     if (!displayed.length) for (const ordinal of question) roles[model.fields[ordinal]] = "prompt";
     const typeIn = front.refs.find(isTypeIn)?.ordinal ?? null;
     const answerRefs = back.refs.filter((ref) => !isHint(ref) && ttsLanguage(ref) === null && !ref.href

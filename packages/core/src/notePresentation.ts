@@ -336,6 +336,8 @@ type LayoutTemplate = NoteTypeSource["templates"][number];
 type LayoutSide = "question" | "answer";
 interface LayoutContext {
   fields: Map<string, NoteField>; special: Record<string, string>; side: LayoutSide; ordinal: number; typedAnswer: string | undefined;
+  /** `{{type:}}` shows the answer; the question leaves the input to the app. */
+  solved: boolean;
   /** Fields the expansion has shown so far, `special:FrontSide` included. */
   shown: Set<string>;
   /** A deletion of this card was shown. */
@@ -480,8 +482,8 @@ function layoutFilter(value: string, filter: string, name: string, context: Layo
     return emptyField(value) ? "" : isCoreContext(context) ? hintHtml(name, value) : `<details><summary>${escapeHtml(name)}</summary>${value}</details>`;
   }
   if (filter === "type") {
-    if (context.side === "question") return "";
-    return context.typedAnswer !== undefined ? typedComparisonHtml(notePlainText(value), context.typedAnswer) : isCoreContext(context) && !context.cloze ? value : "";
+    if (!context.solved) return "";
+    return context.typedAnswer !== undefined ? typedComparisonHtml(notePlainText(value), context.typedAnswer) : isCoreContext(context) && context.cloze ? "" : value;
   }
   if (filter === "furigana" || filter === "kana" || filter === "kanji") return rubyText(value, filter);
   // Speech runs through the app's read-aloud buttons; Anki leaves unknown add-on filters' text unchanged.
@@ -624,6 +626,7 @@ function questionContext({ note, card, source, template, deckName, typedAnswer }
     side: "question",
     ordinal,
     typedAnswer,
+    solved: false,
     shown: new Set(),
     deletion: false,
     typedCloze: null,
@@ -660,7 +663,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const hints = fields(concealed.front).filter((field) => field.role === "hint");
   const shared = { question, clean: prepared.clean, rtl: layoutCss(source).rtl, hints };
   if (side === "question") return { ...shared, answer: "", extras: [] };
-  const answerContext: CoreContext = { ...context, side: "answer", shown: new Set(), uses: new Set(), asked: cloze ? null : context.uses, deletion: false, typedCloze: null };
+  const answerContext: CoreContext = { ...context, side: "answer", solved: true, shown: new Set(), uses: new Set(), asked: cloze ? null : context.uses, deletion: false, typedCloze: null };
   // The answer of a cloze card replaces its question: the front adds what stands around the text there.
   const surroundings = () => expandLayout(front, { ...context, cloze: "skip", shown: new Set() });
   if (cloze) answerContext.special = { ...context.special, FrontSide: surroundings() };
@@ -685,7 +688,9 @@ async function renderOriginalLayout({ side, surface, theme, mathCss, ...input }:
   if (!showsContent(question)) return null;
   let raw = question;
   if (side === "answer") {
-    const back: LayoutContext = { ...context, side: "answer", special: { ...context.special, FrontSide: question }, shown: new Set(), deletion: false, typedCloze: null };
+    // In Anki the comparison takes the place of the input, also in the repeated front.
+    const FrontSide = expandSide(ast.front, { ...context, solved: true, shown: new Set(), deletion: false, typedCloze: null });
+    const back: LayoutContext = { ...context, side: "answer", solved: true, special: { ...context.special, FrontSide }, shown: new Set(), deletion: false, typedCloze: null };
     raw = expandSide(ast.back, back);
     // A back that shows none of the question would leave the answer without it; one that shows a part does so on purpose.
     const asked = [...context.shown].filter((id) => context.fields.has(id));

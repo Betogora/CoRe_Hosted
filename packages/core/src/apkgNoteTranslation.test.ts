@@ -380,13 +380,14 @@ test("Fehlende Karten werden aus dem Inhalt abgeleitet, überzählige Anki-Karte
 test("Wie in Anki entsteht eine Karte aus jeder Vorderseite mit gefülltem Feld, auch nur mit tts:", async () => {
   const listening = model("8", ["Word", "Meaning"], [["{{Word}}", "{{FrontSide}}<hr id=answer>{{Meaning}}"], ["{{tts ja_JP:Word}}", "{{FrontSide}}<hr id=answer>{{Word}}<br>{{Meaning}}"]]);
   const cloze = model("5", ["Text", "Back Extra"], [["{{cloze:Text}}", "{{cloze:Text}}<br>{{Back Extra}}"]], { kind: 1, stock: 5 });
+  const substitute = model("9", ["Ton", "Wort"], [["{{Ton}}{{^Ton}}{{tts de_DE:Wort}}{{/Ton}}", "{{Wort}}"]]);
   const graph = await translateAnkiPackage(ankiPackage({
-    models: { 8: listening, 5: cloze },
-    notes: [note("100", "8", ["日本", "Japan"]), note("101", "5", ["{{c1::A}}", "Extra"])],
-    cards: [card("200", "100", 0), card("201", "100", 1, { type: 2, queue: 2, due: 100, ivl: 30, reps: 5 }), card("210", "101", 0)],
+    models: { 8: listening, 5: cloze, 9: substitute },
+    notes: [note("100", "8", ["日本", "Japan"]), note("101", "5", ["{{c1::A}}", "Extra"]), note("102", "9", ["", "Haus"])],
+    cards: [card("200", "100", 0), card("201", "100", 1, { type: 2, queue: 2, due: 100, ivl: 30, reps: 5 }), card("210", "101", 0), card("220", "102", 0)],
   }), { importedAt: IMPORTED_AT });
 
-  assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["anki-0", "200"], ["anki-1", "201"], ["cloze:1", "210"]]);
+  assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["anki-0", "200"], ["anki-1", "201"], ["cloze:1", "210"], ["anki-0", "220"]]);
   assert.equal(graph.cards[1].study.state, "review", "die Hörkarte behält ihren Lernstand");
   assert.deepEqual([graph.report.addedCards, graph.report.droppedCards], [0, 0]);
 });

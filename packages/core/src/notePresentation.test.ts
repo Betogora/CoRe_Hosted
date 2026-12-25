@@ -680,3 +680,13 @@ test("Setzt die Rückseite die Zeile der Frage fort, steht die Zeile ganz in der
   assert.match(formula.srcdoc, /class="katex"/);
   assert.doesNotMatch(formula.accessibleText, /^\\\)/);
 });
+
+test("Steht die Eingabe nur auf der Vorderseite, zeigt das wiederholte {{FrontSide}} wie in Anki den Vergleich", async () => {
+  const source = layoutSource(["Frage", "Antwort"], '<p class="k">{{Frage}}</p> {{type:Antwort}}', "{{FrontSide}}<hr id=answer>", { css: ".k { background: #eef; border-radius: 8px }" });
+  const options = { fields: [["Frage", "prompt"], ["Antwort", "answer"]], interaction: { ...asks(["f0"], ["f1"]) } } satisfies Parameters<typeof renderLayout>[3];
+  const question = await renderLayout(source, ["2 + 2?", "vier"], "question", options);
+  assert.equal(question.layout, "original");
+  assert.equal(question.accessibleText, "2 + 2?");
+  assert.equal((await renderLayout(source, ["2 + 2?", "vier"], "answer", options)).accessibleText, "2 + 2? vier");
+  assert.match((await renderLayout(source, ["2 + 2?", "vier"], "answer", { ...options, typedAnswer: "drei" })).accessibleText, /^2 \+ 2\? Deine Antwort drei Richtig vier$/);
+});
