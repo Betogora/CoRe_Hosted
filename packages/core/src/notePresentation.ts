@@ -231,7 +231,7 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
     return output.replace(/\[sound:([^\]\r\n]+)\]/gi, (_match, name: string) => {
       const video = /\.(?:mp4|webm|mov)(?:[?#].*)?$/i.test(name);
       interactions.add(video ? "video" : "audio");
-      return `<${video ? "video" : "audio"} controls preload="none" src="${escapeHtml(name.trim())}"></${video ? "video" : "audio"}>`;
+      return `<${video ? "video" : layout ? 'audio class="core-sound"' : "audio"} controls preload="none" src="${escapeHtml(name.trim())}"></${video ? "video" : "audio"}>`;
     }).replace(/<a\b([^>]*?)>/gi, (_match, attrs: string) => `<a${attrs.replace(/\s(?:target|rel)="[^"]*"/gi, "")} target="_blank" rel="noopener noreferrer">`);
   };
   return html;
@@ -696,9 +696,11 @@ async function renderOriginalLayout({ side, surface, theme, mathCss, ...input }:
   if (/<video\b/i.test(body)) interactions.add("video");
   const { css, media } = layoutCss(source);
   // Anki's own rule and place: it wins over a `.card` meant for the light design, and loses to the note type's `.card.nightMode`.
+  // Anki's play button stands in the line; below 100 px Chromium's player loses its own.
+  const sound = "audio.core-sound{width:108px;height:40px;margin:3px;vertical-align:middle}";
   const night = theme.mode === "dark" ? "body.nightMode{background-color:#2c2c2c;color:#fcfcfc}" : "";
   return {
-    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${night}${css}${mathCss}`, theme.mode, surface === "review", `card card${ordinal}`),
+    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${css}${mathCss}`, theme.mode, surface === "review", `card card${ordinal}`),
     accessibleText: notePlainText(body),
     mediaReferences: [...new Set([...noteContentMediaRefs(note.content), ...media])],
     interactions: [...interactions],

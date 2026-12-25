@@ -407,7 +407,7 @@ test("Originallayout wie in Anki: {{cloze:Extra}} nur mit eigener Lücke, {{#cN}
   assert.match(first.srcdoc, /<div class="x"><\/div>/);
   assert.doesNotMatch(first.srcdoc, /zweite Karte/);
   assert.match(first.srcdoc, /<p class="n">Notiz<\/p>/);
-  assert.match(first.srcdoc, /<ruby>川<rt>かわ<\/rt><\/ruby><audio controls preload="none" src="fluss\.mp3"><\/audio>/);
+  assert.match(first.srcdoc, /<ruby>川<rt>かわ<\/rt><\/ruby><audio class="core-sound" controls preload="none" src="fluss\.mp3"><\/audio>/);
   const second = await renderLayout(source, values, "question", { fields, interaction: { kind: "cloze" }, promptKey: "cloze:2" });
   assert.match(second.srcdoc, /<div class="x"><span class="cloze">\[…\]<\/span>/);
   assert.match(second.srcdoc, /<p>zweite Karte<\/p>/);
@@ -416,12 +416,12 @@ test("Originallayout wie in Anki: {{cloze:Extra}} nur mit eigener Lücke, {{#cN}
   assert.match(basicCloze.srcdoc, /<div class="c"><span class="cloze">\[…\]<\/span> liegt an der Seine\.<\/div>/, "ein normaler Notiztyp nutzt die Vorlagennummer");
 });
 
-test("Das Originallayout steht in Ankis Kartenrahmen mit dessen Rand und Zeilenhöhe und behält das Gerüst der Vorlage", async () => {
+test("Das Originallayout steht in Ankis Kartenrahmen mit dessen Rand, Grundschrift und Zeilenhöhe und behält das Gerüst der Vorlage", async () => {
   const source = layoutSource(["Karte", "Name"], '<main class="front ort">{{Name}}{{Karte}}</main>', "{{Name}}", { css: ".card{display:flex} .front.ort .ziel{display:none}" });
   const question = await renderLayout(source, ['<svg viewBox="0 0 9 9"><path class="ziel" d="M0 0L9 9"/></svg>', "Merton"], "question", { fields: [["Karte", "prompt"], ["Name", "prompt"]], interaction: asks(["f0", "f1"], []) });
   assert.equal(question.layout, "original");
   assert.match(question.srcdoc, /<body class="card card1"><div id="qa"><main class="front ort">Merton<svg viewbox="0 0 9 9"><path class="ziel"/);
-  assert.match(question.srcdoc, /body\{margin:20px;line-height:normal\}/);
+  assert.match(question.srcdoc, /html\{font-size:93\.75%\}.*body\{margin:20px;font-family:initial;line-height:normal;/);
 });
 
 test("Im Dark Mode trägt das Originallayout Ankis Nachtklassen und Kartenfarben, die nur gezielte Nachtregeln des Stapels ändern", async () => {
