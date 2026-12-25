@@ -491,7 +491,7 @@ test("Zeitstempel außerhalb jedes Kalenders brechen den Import nicht ab", async
   assert.equal(graph.cards[1].study.intervalDays, 36500);
 });
 
-test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz daraus auf, fragt nur das erste oder der Lückentext", async () => {
+test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz daraus auf, fragt nur das erste, das die Rückseite nicht zeigt, oder der Lückentext", async () => {
   const partly = model("11", ["Wort", "Bedeutung"], [['{{Wort}}<div class="daten" hidden>{{Bedeutung}}</div>', "{{FrontSide}}<script>show()</script>"]]);
   const scripted = model("12", ["Frage", "Antwort", "Notiz"], [['<div id="ziel"></div><div style="display: none">{{Antwort}}{{Frage}}</div><script>build()</script>', "{{FrontSide}}{{Notiz}}"]]);
   const overlapping = model("13", ["Titel", "Text"], [['<div hidden>{{Titel}}{{cloze:Text}}</div><script>build()</script>', "{{cloze:Text}}"]], { kind: 1 });
@@ -499,19 +499,20 @@ test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz d
   const folded = model("14", ["Wort", "Satz"], [[`<div hidden>{{Wort}}</div>${hints}<script>build()</script>`, "{{Wort}}<hr id=answer>{{Satz}}"]]);
   const hintOnly = model("16", ["Wort", "Satz", "Antwort"], [[`<div hidden>{{Wort}}</div>${hints}<script>build()</script>`, "{{Wort}}<hr id=answer>{{Antwort}}"]]);
   const onlyFolded = model("15", ["Wort", "Satz"], [[hints, "{{Wort}}"]]);
+  const drawn = model("17", ["Buchstabe", "Code"], [["<i hidden>{{Buchstabe}}{{Code}}</i><script>build()</script>", "{{Buchstabe}}<i hidden>{{Code}}</i><script>build()</script>"]]);
   const graph = await translateAnkiPackage(ankiPackage({
-    models: { 11: partly, 12: scripted, 13: overlapping, 14: folded, 15: onlyFolded, 16: hintOnly },
-    notes: [note("100", "11", ["Hund", "dog"]), note("101", "12", ["F", "A", "N"]), note("102", "13", ["T", "{{c1::Paris}}"]), note("103", "14", ["W", "S"]), note("104", "15", ["W", "S"]), note("105", "16", ["W", "S", "A"])],
-    cards: [card("200", "100"), card("201", "101"), card("202", "102"), card("203", "103"), card("204", "104"), card("205", "105")],
+    models: { 11: partly, 12: scripted, 13: overlapping, 14: folded, 15: onlyFolded, 16: hintOnly, 17: drawn },
+    notes: [note("100", "11", ["Hund", "dog"]), note("101", "12", ["F", "A", "N"]), note("102", "13", ["T", "{{c1::Paris}}"]), note("103", "14", ["W", "S"]), note("104", "15", ["W", "S"]), note("105", "16", ["W", "S", "A"]), note("106", "17", ["P", ".--."])],
+    cards: [card("200", "100"), card("201", "101"), card("202", "102"), card("203", "103"), card("204", "104"), card("205", "105"), card("206", "106")],
   }), { importedAt: IMPORTED_AT });
 
   assert.deepEqual(graph.report.notetypes.map((report) => report.fieldRoles), [
     { Wort: "prompt", Bedeutung: "extra" }, { Frage: "prompt", Antwort: "extra", Notiz: "answer" }, { Titel: "extra", Text: "prompt" },
     { Wort: "prompt", Satz: "answer" }, { Satz: "prompt", Wort: "answer" },
-    { Wort: "prompt", Satz: "hint", Antwort: "answer" },
+    { Wort: "prompt", Satz: "hint", Antwort: "answer" }, { Code: "prompt", Buchstabe: "answer" },
   ]);
   const asked = graph.notes.map(({ content }) => content.interaction.kind === "reveal" ? content.interaction.prompts[0].questionFieldIds : null);
-  assert.deepEqual(asked, [["f0"], ["f0"], null, ["f0"], ["f1"], ["f0"]]);
+  assert.deepEqual(asked, [["f0"], ["f0"], null, ["f0"], ["f1"], ["f0"], ["f1"]]);
 });
 
 test("Eine Bedingung um die ganze Vorderseite bleibt an der Karte, auch mit Knopf im Abschnitt und mit gezeigtem Feld", async () => {

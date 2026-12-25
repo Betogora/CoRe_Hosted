@@ -383,7 +383,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     const candidates = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
     const unfolded = /<details\b/i.test(shown) ? ordinals(shown.replace(/<details\b(?![^>]*\sopen\b)[\s\S]*?<\/details>/gi, "")) : visible;
     // Fields only a script or a control reveals may hold the answer. When a script builds the whole front from them, the
-    // cloze text asks, otherwise the first one.
+    // cloze text asks, otherwise the first one that the back does not show as the solution.
     const hidden = candidates.filter((ref) => !visible.has(ref.ordinal));
     // Folded fields are hints below another one, which a script may have to show.
     const open = candidates.filter((ref) => unfolded.has(ref.ordinal));
@@ -391,7 +391,9 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     for (const ref of candidates) if (visible.has(ref.ordinal) && !displayed.includes(ref)) folds.add(ref.ordinal);
     for (const ref of hidden) concealed.add(model.fields[ref.ordinal]);
     const clozeText = hidden.filter((ref) => ref.filters.includes("cloze"));
-    const scripted = clozeText.length ? clozeText : hidden.sort((left, right) => left.ordinal - right.ordinal).slice(0, 1);
+    const solution = hidden.length ? ordinals(visibleTemplate(template.back, model.css, template.ordinal)) : new Set<number>();
+    const unsolved = hidden.filter((ref) => !solution.has(ref.ordinal));
+    const scripted = clozeText.length ? clozeText : (unsolved.length ? unsolved : hidden).sort((left, right) => left.ordinal - right.ordinal).slice(0, 1);
     // As in Anki, any filled field on the front makes a card: a front of only `tts:`, `hint:` or extra fields asks with them.
     const asking = [displayed, scripted, front.refs.filter((ref) => !ref.href && !isTypeIn(ref))].find((refs) => refs.length) ?? [];
     // Speech that stands in for an empty question field, as in `{{Audio}}{{^Audio}}{{tts de_DE:Word}}{{/Audio}}`, asks as well.
@@ -400,7 +402,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     if (!displayed.length) for (const ordinal of question) roles[model.fields[ordinal]] = "prompt";
     const typeIn = front.refs.find(isTypeIn)?.ordinal ?? null;
     const answerRefs = back.refs.filter((ref) => !isHint(ref) && ttsLanguage(ref) === null && !ref.href
-      && (back.hasAnswerMarker ? ref.answerSide : !frontOrdinals.has(ref.ordinal)));
+      && (back.hasAnswerMarker ? ref.answerSide : !frontOrdinals.has(ref.ordinal) || (!visible.has(ref.ordinal) && solution.has(ref.ordinal))));
     for (const ordinal of question) assign(ordinal, "prompt");
     for (const ref of answerRefs) assign(ref.ordinal, cloze || ref.behindButton || ref.hidden ? "extra" : "answer");
     const answer = [...new Set(answerRefs.map((ref) => ref.ordinal))].filter((ordinal) => !question.includes(ordinal));
