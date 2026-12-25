@@ -6,7 +6,10 @@ import { MessageChannel } from "node:worker_threads";
 import { createApkgImportPreview } from "./apkgImport.ts";
 import { APKG_WORKER_PROTOCOL_VERSION, APKG_WORKER_VERSION_MESSAGE } from "./apkgImportWorkerProtocol.ts";
 import { zstdCompressSync } from "node:zlib";
-import { createImportGraphChunks, createImportMediaGroups } from "#core/apkgImportGraph.ts";
+import { createImportGraphChunks, createImportMediaGroups, encodeTranslationPart } from "#core/apkgImportGraph.ts";
+import { attachPackageHead, decodeAnkiPackageRows, detachPackageHead, openAnkiPackage } from "#core/apkgImportInternal.ts";
+import { createPackageTranslator, importIds } from "#core/apkgNoteTranslation.ts";
+import { noteText } from "#data/replica/replicaRows.ts";
 import { readZipArchive } from "#core/zipReader.ts";
 import { createZipWriter } from "#core/zipWriter.ts";
 import { translateFile } from "./apkgTranslation.ts";
@@ -264,6 +267,23 @@ test("nicht speicherbare Medien beenden den Import erst nach dem letzten Notizbl
     for await (const _ of reader.chunks) received += 1;
   }, { message: "Speicher voll." });
   assert.equal(received, 6);
+});
+
+test("die gepackten Teile eines großen Pakets, auch aus einem anderen Thread, enthalten dasselbe wie ungepackte", async () => {
+  const file = await fixtureFile("matrix/learning-latest.apkg");
+  const { head, rowBatches } = await openAnkiPackage(file);
+  const threadHead = attachPackageHead(structuredClone(detachPackageHead(head)), file);
+  const [batch] = rowBatches();
+  const part = await createPackageTranslator(threadHead, { importedAt: "2026-01-01T00:00:00.000Z", idOf: importIds("seed") })(decodeAnkiPackageRows(batch, threadHead));
+  assert.ok(part.notes.length > 1 && part.reviewEvents.length > 1);
+  const chunksOfPart = async (deflated: boolean) => {
+    const encoded = structuredClone(await encodeTranslationPart(part, noteText, deflated));
+    assert.equal(encoded.noteChunks[0] instanceof Uint8Array, deflated);
+    const chunks: ImportChunk[] = [];
+    for await (const chunk of createImportGraphChunks({ decks: [], noteTypeSources: [], parts: [encoded] })) chunks.push(chunk);
+    return JSON.parse(JSON.stringify(chunks));
+  };
+  assert.deepEqual(await chunksOfPart(true), await chunksOfPart(false));
 });
 
 test("Pakete ohne importierbare Inhalte und kaputte Archive werden sichtbar abgelehnt", async () => {

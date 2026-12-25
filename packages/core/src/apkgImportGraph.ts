@@ -118,10 +118,10 @@ async function translateBatches(first: Uint8Array<ArrayBuffer>[], rest: Iterable
   return parts;
 }
 
-/**
- * Reads and translates a package file. `openThreads` provides more threads for a package beyond two batches; a smaller
- * one is done before they would have started.
- */
+/** Up to 8,000 notes; more threads would take longer to start than they save. */
+const SMALL_PACKAGE_BATCHES = 16;
+
+/** Reads and translates a package file. `openThreads` provides more threads for a large package. */
 export async function translatePackageFile(
   file: Blob & { name: string },
   { onStep, translatorFor, openThreads }: {
@@ -133,10 +133,11 @@ export async function translatePackageFile(
   const { head, rowBatches, detected } = await openAnkiPackage(file, onStep);
   onStep("translate");
   const batches = rowBatches();
-  const first = [...take(batches, 3)];
-  const threads = first.length > 2 ? openThreads(head) : null;
+  const first = [...take(batches, SMALL_PACKAGE_BATCHES + 1)];
+  const large = first.length > SMALL_PACKAGE_BATCHES;
+  const threads = large ? openThreads(head) : null;
   try {
-    const parts = await translateBatches(first, batches, threads?.translators ?? [translatorFor(head, first.length > 2)]);
+    const parts = await translateBatches(first, batches, threads?.translators ?? [translatorFor(head, large)]);
     return { ...mergeTranslations(head, detected(), parts), parts };
   } finally {
     threads?.close();
