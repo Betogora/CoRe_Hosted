@@ -382,13 +382,13 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     const visible = ordinals(shown);
     const candidates = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
     const unfolded = /<details\b/i.test(shown) ? ordinals(shown.replace(/<details\b(?![^>]*\sopen\b)[\s\S]*?<\/details>/gi, "")) : visible;
-    // Folded fields are hints as long as a script puts another one above them.
-    const folded = candidates.some((ref) => !visible.has(ref.ordinal)) && !candidates.some((ref) => unfolded.has(ref.ordinal));
-    const displayed = folded ? [] : candidates.filter((ref) => visible.has(ref.ordinal));
-    if (folded) for (const ref of candidates) if (visible.has(ref.ordinal)) folds.add(ref.ordinal);
     // Fields only a script or a control reveals may hold the answer. When a script builds the whole front from them, the
     // cloze text asks, otherwise the first one.
     const hidden = candidates.filter((ref) => !visible.has(ref.ordinal));
+    // Folded fields are hints below another one, which a script may have to show.
+    const open = candidates.filter((ref) => unfolded.has(ref.ordinal));
+    const displayed = open.length || hidden.length ? open : candidates;
+    for (const ref of candidates) if (visible.has(ref.ordinal) && !displayed.includes(ref)) folds.add(ref.ordinal);
     for (const ref of hidden) concealed.add(model.fields[ref.ordinal]);
     const clozeText = hidden.filter((ref) => ref.filters.includes("cloze"));
     const scripted = clozeText.length ? clozeText : hidden.sort((left, right) => left.ordinal - right.ordinal).slice(0, 1);
@@ -504,8 +504,15 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   const numbered = list < 0 || /(?:parseInt|Number)\([^;\n]*\)\s*-\s*1\b/.test(front);
   const place = (name: string) => front.includes(`{{${name}}}`) ? front.indexOf(`{{${name}}}`) : front.length;
   const otherwise = genericPlan(model, GENERIC, (ordinal) => `anki-${ordinal}`);
+  // Besides the solution, what the back shows openly explains it, also when the front holds it folded for its script.
+  const shownAfter = new Set(analyzeTemplate(model.templates[0].back, model).refs.map((ref) => ref.ordinal));
+  const hints = new Set(analyzeTemplate(front, model).refs.filter(isHint).map((ref) => ref.ordinal));
+  const roleOf = (name: string, ordinal: number): FieldRole => {
+    const role = otherwise.fieldRoles[name];
+    return role === "answer" || (role === "hint" && shownAfter.has(ordinal) && !hints.has(ordinal)) ? "extra" : role;
+  };
   const roles = Object.fromEntries(model.fields.map((name, ordinal): [string, FieldRole] => [name, ordinal === question ? "prompt"
-    : ordinal === answer || (list < 0 ? options.includes(ordinal) : ordinal === list) ? "consumed" : otherwise.fieldRoles[name] === "answer" ? "extra" : otherwise.fieldRoles[name]]));
+    : ordinal === answer || (list < 0 ? options.includes(ordinal) : ordinal === list) ? "consumed" : roleOf(name, ordinal)]));
   return {
     translator: MULTIPLE_CHOICE,
     fieldRoles: roles,

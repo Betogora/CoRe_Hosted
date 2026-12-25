@@ -98,6 +98,8 @@ test("Quizvorlagen mit einem Feld je Option und Buchstaben als Lösung werden Au
   assert.equal((await quiz("ca")).interaction.kind, "reveal", "Buchstaben ohne Trenner zählen nur in ihrer Reihenfolge");
   assert.equal((await quiz("B")).interaction.kind, "reveal", "eine leere Option ist keine Lösung");
   assert.equal((await translate(["Welche?", "Eins", "Zwei", "", "A", ""], "")).notes[0].content.interaction.kind, "reveal", "ohne Script zeigt die Vorlage selbst, was sie fragt");
+  const folded = await translate(["Welche?", "Eins", "Zwei", "", "A", "Darum A"], "<details><summary>Prüfen</summary>{{Explanation}}</details><script>pruefe()</script>");
+  assert.deepEqual(folded.notes[0].content.fields.map((field) => [field.name, field.role]), [["Question", "prompt"], ["Explanation", "extra"]], "eine vorn eingeklappte Erklärung verrät nichts");
 });
 
 test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async () => {
