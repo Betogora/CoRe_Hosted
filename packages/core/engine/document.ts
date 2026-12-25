@@ -877,10 +877,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     return name.normalize("NFC").toLowerCase();
   };
   const mediaFile = (value: string) => media.get(localName(value) ?? "") ?? null;
+  let shownFiles: Set<string | null> | undefined;
   /** Whether the card shows a file even without its scripts. The import keeps those, so that the package lacks what is missing. */
   const named = (name: string) => {
-    const text = (input.question + input.answer).replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&amp;", "&");
-    return [...text.matchAll(/\s(?:src|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))|url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s][^()"']*))/gi)].some(([, ...forms]) => localName(forms.find((form) => form !== undefined) ?? "") === name);
+    const text = shownFiles ? "" : (input.question + input.answer).replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&#39;", "'").replaceAll("&amp;", "&");
+    shownFiles ??= new Set([...text.matchAll(/\s(?:src|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))|url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s][^()"']*))/gi)].map(([, ...forms]) => localName(forms.find((form) => form !== undefined) ?? "")));
+    return shownFiles.has(name);
   };
   /** Ends the run over a file that Anki may have. One that the package itself lacks is missing there too. */
   const lacks = (value: string) => {
