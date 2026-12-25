@@ -81,11 +81,11 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const workspaceStore = useWorkspaceStore();
   const showToast = useToast();
   const account = useAccountWorkspace({
-    opened(boot) {
+    opened({ state, pendingCount, repository: { startDeckSummaries } }) {
       workspaceStore.clear();
-      sync.setAppState(boot.state);
-      if (boot.initialDeckSummaries) workspaceStore.set({ deckSummaries: boot.initialDeckSummaries.summaries, studyHeatmap: boot.initialDeckSummaries.studyHeatmap });
-      sync.setSyncStatus(boot.pendingCount > 0 ? createSyncPendingStatus(boot.pendingCount) : createSyncSavingStatus());
+      sync.setAppState(state);
+      if (startDeckSummaries) workspaceStore.set({ deckSummaries: startDeckSummaries.summaries, studyHeatmap: startDeckSummaries.studyHeatmap });
+      sync.setSyncStatus(pendingCount > 0 ? createSyncPendingStatus(pendingCount) : createSyncSavingStatus());
     },
     cloudState(nextState, status) {
       sync.setAppState(nextState, { preserveCardPages: true });

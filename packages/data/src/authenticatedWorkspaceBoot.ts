@@ -29,8 +29,6 @@ interface AuthenticatedWorkspaceSessionLifecycleOptions {
 export interface AuthenticatedWorkspaceBootResult {
   repository: WorkspaceRepository;
   state: WorkspaceState;
-  /** `null` without decks. */
-  initialDeckSummaries: Awaited<ReturnType<WorkspaceRepository["listDeckSummaries"]>> | null;
   pendingCount: number;
   baselineState: ReturnType<WorkspaceRepository["getReplicaStatus"]>["accountBaselineState"];
   bootstrapFirstAttempt: Promise<AuthenticatedWorkspaceBootstrapResult>;
@@ -64,17 +62,11 @@ export async function bootAuthenticatedWorkspace(
     initialState: seedRepository.getState(),
   });
   const state = repository.getShellState();
-  // On a new device the database is still loading; without decks the start does not wait for it.
-  const initialDeckSummaries = state.decks.length ? await repository.listDeckSummaries({
-    dayStartHour: Number(state.profile.schedulerPreferences?.dayStartHour ?? 0),
-    timeZone: state.profile.timezone,
-  }) : null;
   const bootstrap = createBootstrapRetryCoordinator(supabase, user, repository);
   const cloudSync = bootstrap.ready.then((result) => finishAuthenticatedWorkspaceCloudSync(supabase, user.id, repository, result));
   return {
     repository,
     state,
-    initialDeckSummaries,
     pendingCount: repository.outbox.count(),
     baselineState: repository.getReplicaStatus().accountBaselineState,
     bootstrapFirstAttempt: bootstrap.firstAttempt,

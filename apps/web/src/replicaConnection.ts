@@ -1,6 +1,6 @@
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { createReplicaRepository, type ReplicaConnection } from "#data/replica/replicaRepository.ts";
-import { initialSnapshot, type ReplicaSnapshot } from "#data/replica/replicaSnapshot.ts";
+import { initialSnapshot, type OpenedReplica } from "#data/replica/replicaSnapshot.ts";
 import { LocalStorageError, StorageFullError } from "#data/replica/sqlDatabase.ts";
 import type { ImportCommitResult } from "#data/replica/replicaImport.ts";
 import type { ImportGraphPort } from "#data/workspaceRepository.ts";
@@ -81,7 +81,7 @@ function connectReplicaWorker(userId: string, initialState: WorkspaceState): Rep
     // Failures of single calls arrive as messages, so this worker could not start or has died.
     started.onerror = () => stop(new LocalStorageError("Der Kartenspeicher dieses Geräts ist nicht erreichbar. Falls das so bleibt, lade CoRe neu."));
     sendVisibility();
-    const opening = request<ReplicaSnapshot>(nextId += 1, { kind: "open", userId, fileName, initialState });
+    const opening = request<OpenedReplica>(nextId += 1, { kind: "open", userId, fileName, initialState });
     opening.then(() => {
       rememberReplica(userId);
       return deleteFormerDatabase(userId);

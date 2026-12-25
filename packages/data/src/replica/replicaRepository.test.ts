@@ -1850,3 +1850,21 @@ test("ein neues Gerät zeigt die Kontodaten, während seine Datenbank noch lädt
   assert.deepEqual((await reopened.listDeckSummaries(SUMMARY_CONTEXT)).summaries, shown.summaries);
   reopened.close();
 });
+
+test("ein bekanntes Gerät hat die Stapelzahlen schon mit dem Öffnen, ein neues ohne Stapel keine", async () => {
+  const userId = randomUUID();
+  const first = await openRepository(workspaceState(3), userId);
+  first.close();
+  const connection = connectReplica({ userId, initialState: state([], []) });
+  const calls: string[] = [];
+  const repository = await createReplicaRepository({ userId, connection: { ...connection, call: (operation, ...args) => { calls.push(operation); return connection.call(operation, ...args); } } });
+  const start = repository.startDeckSummaries?.summaries.get("deck-idb");
+  assert.deepEqual(calls, []);
+  assert.equal(start?.inventory.totalCards, 3);
+  assert.deepEqual(start, (await repository.listDeckSummaries({ dayStartHour: 0, timeZone: repository.getShellState().profile.timezone })).summaries.get("deck-idb"));
+  repository.close();
+
+  const empty = await openRepository(state([], []), randomUUID());
+  assert.equal(empty.startDeckSummaries, null);
+  empty.close();
+});
