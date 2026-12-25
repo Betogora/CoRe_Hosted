@@ -21,6 +21,19 @@ test("Im Stapelvergleich bleiben lange Namen begrenzt und Unterstapel klappbar",
   expect(await frame.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 });
 
+// Zoom extensions set the property. WebKit does not report it, so menus there still miss their trigger.
+test("Ein Auswahlmenü öffnet auch bei per CSS vergrößerter Seite an seinem Feld @chromium", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/docs/ui-elements.html?preview=statistics");
+  await page.evaluate(() => { document.documentElement.style.zoom = "2"; });
+  const trigger = page.getByLabel("Heatmap-Zeitraum");
+  await trigger.click();
+  const list = page.getByRole("listbox");
+  await expect(list).toBeInViewport({ ratio: 1 });
+  const left = (element: Element) => element.getBoundingClientRect().left;
+  expect(Math.abs(await list.evaluate(left) - await trigger.evaluate(left))).toBeLessThanOrEqual(2);
+});
+
 test("Eine lange Frage lässt den Kopf des Karteneditors einzeilig", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 900 });
   await page.goto("/docs/ui-elements.html?preview=deck-content");

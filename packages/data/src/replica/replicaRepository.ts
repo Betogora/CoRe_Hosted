@@ -2,7 +2,7 @@ import { createDefaultDeckSettings } from "#core/coreModel.ts";
 import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import type { Card, CardStudyState, Deck, Note, Profile } from "#core/coreTypes.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
-import { markStartupPhaseReady, markStartupPhaseStarted, measureReviewPersisted } from "../appPerformance.ts";
+import { markStartSummariesRead, markStartupPhaseReady, markStartupPhaseStarted, measureReviewPersisted } from "../appPerformance.ts";
 import { changeProfile, requireCompleteProfile, type ProfileChange } from "../profileIntegrity.ts";
 import type { SyncOutboxMutation } from "../syncEngine.ts";
 import { planEntityMutations } from "../syncMutationPlanner.ts";
@@ -12,12 +12,12 @@ import type { ImportCommitResult, ImportCommitSettings } from "./replicaImport.t
 import { createReplicaMirror, type ReplicaView } from "./replicaMirror.ts";
 import { answerMutation, identified, reviewPayload, type StudyAnswer } from "./outboxMutations.ts";
 import type { StudyChange } from "./replicaReviews.ts";
-import { deckRecord, type ReplicaDelta, type ReplicaSnapshot } from "./replicaSnapshot.ts";
+import { deckRecord, type OpenedReplica, type ReplicaDelta } from "./replicaSnapshot.ts";
 import type { ReplicaOperations } from "./replicaStore.ts";
 
 /** The database as the app reaches it: next to it in tests, in a worker on the web. */
 export interface ReplicaConnection {
-  open(): Promise<ReplicaSnapshot>;
+  open(): Promise<OpenedReplica>;
   /** Calls run in the order they were made. The deltas of a write arrive before its result. */
   call<Name extends keyof ReplicaOperations>(operation: Name, ...args: Parameters<ReplicaOperations[Name]>): Promise<Awaited<ReturnType<ReplicaOperations[Name]>>>;
   importGraph(graph: ImportGraph, settings: ImportCommitSettings, options: Pick<ImportCommitOptions, "onMedia" | "onCommittedCards">): Promise<ImportCommitResult>;
@@ -40,6 +40,8 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
   markStartupPhaseStarted("databaseOpen");
   const opened = await connection.open();
   markStartupPhaseReady("databaseOpen", { deckCount: opened.shell.decks.length, outboxCount: opened.outbox.length });
+  const startDeckSummaries = opened.startSummaries ?? null;
+  if (startDeckSummaries) markStartSummariesRead(startDeckSummaries.readMs, startDeckSummaries.summaries.size);
   const mirror = createReplicaMirror(userId, opened);
 
   let changedElsewhere = false;
@@ -115,7 +117,7 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
 
   // A sync waits for a running import; otherwise it uploads and pulls back the import chunk by chunk while it grows.
   let importing: Promise<unknown> = Promise.resolve();
-  let firstSummariesAsked = false;
+  let firstSummariesAsked = startDeckSummaries !== null;
   const flushChanges = async () => {
     await Promise.all(underWay);
     if (unsaved.length) await retryUnsaved();
@@ -215,6 +217,7 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
 
   return {
     outbox,
+    startDeckSummaries,
     flush: async () => { await Promise.all([flushChanges(), importing.catch(() => undefined)]); },
     close: () => {
       closed = true;

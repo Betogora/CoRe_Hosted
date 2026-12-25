@@ -73,7 +73,7 @@ function pageCloze(token: { ordinals: number[]; hint: string }, hidden: boolean,
   return `<span class="cloze${active ? "" : "-inactive"}"${data} data-ordinal="${token.ordinals.join(",")}">${hidden ? `[${token.hint || "..."}]` : text}</span>`;
 }
 
-function renderClozes(value: string, ordinal: number, side: "question" | "answer", math: boolean, accent: string, anki: false | "layout" | "page" = false): string {
+function renderClozes(value: string, ordinal: number, side: "question" | "answer", math: boolean | "grouped", accent: string, anki: false | "layout" | "page" = false): string {
   let output = "";
   let cursor = 0;
   // A deletion inside a formula is left for the formula's own pass; one around a whole formula is marked here.
@@ -91,9 +91,10 @@ function renderClozes(value: string, ordinal: number, side: "question" | "answer
     }
     const inner = active && side === "question" ? `[${notePlainText(token.hint) || "…"}]` : renderClozes(token.text, ordinal, side, math, accent, anki);
     const shown = active && side === "question" ? escapeHtml(inner) : inner;
-    output += !active || (math && !accent) ? inner : math
+    const marked = !active || (math && !accent) ? inner : math
       ? `\\colorbox{${accent}}{${side === "question" ? `\\text{${inner.replace(/[\\{}$%&#_^~]/g, (character) => `\\char"${character.charCodeAt(0).toString(16)}{}`)}}` : `$${inner}$`}}`
       : anki ? `<span class="cloze">${shown}</span>` : `<mark class="core-active-cloze">${shown}</mark>`;
+    output += math === "grouped" ? `{${marked}}` : marked;
     cursor = token.end;
   }
   return output + value.slice(cursor);
@@ -211,9 +212,10 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
     let sanitized = layout === "scripted" ? raw : layout ? sanitizeLayoutHtml(raw) : adjustedColors(clean ? raw : sanitizeNoteHtml(raw), theme.colors);
     if (clozes) sanitized = renderClozes(sanitized, ordinal, side, false, theme.colors["success-surface"]);
     const formula = (source: string, displayMode: boolean) => {
-      const marked = (accent: string) => renderClozes(source, ordinal, side, true, accent);
-      // A deletion across cells or lines cannot be marked.
-      const candidates = !clozes ? [source] : [marked(theme.colors["success-surface"]), ...(side === "answer" ? [marked("")] : [])];
+      const marked = (accent: string, math: true | "grouped" = true) => renderClozes(source, ordinal, side, math, accent);
+      const accent = theme.colors["success-surface"];
+      // As an exponent or index the mark needs braces of its own; a deletion across cells or lines cannot be marked.
+      const candidates = !clozes ? [source] : [marked(accent), marked(accent, "grouped"), ...(side === "answer" ? [marked("")] : [])];
       for (const candidate of candidates) {
         // `\require` only loads an extension of MathJax. Trimming took the space of a final `\ `.
         const tex = literalText(candidate.replace(/\\require\s*\{[^{}]*\}/g, "").replace(/(?<!\\)((?:\\\\)*\\)$/, "$1 "));
@@ -358,7 +360,7 @@ interface LayoutContext {
 /** The CoRe design's expansion: `cloze` leaves the deletions of a cloze text to the renderer, null outside of cloze contents. */
 interface CoreContext extends LayoutContext {
   cloze: "keep" | "skip" | null; accent: string;
-  /** Shown fields with their filters, but not deletions, which an answer shows anew. */
+  /** Shown fields with their filters and whether they are folded or in a tag, but not deletions, which an answer shows anew. */
   uses: Set<string>;
   /** Fields the question leaves for the answer, whole or the parts that the template's CSS hides. */
   withheld: Set<string>;
@@ -377,7 +379,7 @@ const coreTemplateCache = new WeakMap<LayoutTemplate, CoreTemplate>();
 const CSS_IMPORTS = /\/\*[\s\S]*?\*\/|"[^"\\\n]*(?:\\[\s\S][^"\\\n]*)*"|'[^'\\\n]*(?:\\[\s\S][^'\\\n]*)*'|@import(?:\/\*[\s\S]*?\*\/|"[^"\n]*"|'[^'\n]*'|\([^"')\n]*\)|[^;"'{}])*;?/gi;
 
 /** `@import` and remote `url()` would load from outside the frame; `</style` would end its style element. */
-const frameCss = (css: string) => css.replace(CSS_IMPORTS, (match) => match.startsWith("@") ? "" : match).replace(/url\(\s*['"]?\s*(?:[a-z][\w+.-]*:)?\/\/[^)]*\)/gi, "none").replace(/<\/style/gi, "<\\/style");
+const frameCss = (css: string) => css.replace(CSS_IMPORTS, (match) => match.startsWith("@") ? "" : match).replace(/url\(['"\s]*(?:[a-z][\w+.-]*:)?\/\/[^)]*\)/gi, "none").replace(/<\/style/gi, "<\\/style");
 
 function layoutCss(source: NoteTypeSource) {
   let prepared = layoutCssCache.get(source);
@@ -542,6 +544,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
   let html = "";
   let inTag = false;
   let tagStart = 0;
+  let folds = false;
   const core = isCoreContext(context) ? context : null;
   // An answer below its question does not begin with a break, nor by repeating the question up to its end mark.
   let leading = Boolean(core?.asked);
@@ -554,6 +557,10 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
     const field = context.fields.get(fieldId);
     if (!core) return value(fieldId, name);
     return field ? styledField(field, name, core) : escapeHtml(value(fieldId, name));
+  };
+  const folded = () => {
+    const start = html.lastIndexOf("<details");
+    return start > html.lastIndexOf("</details") && !/\sopen\b/.test(html.slice(start, html.indexOf(">", start)));
   };
   const repeatLine = () => {
     if (!repeating || !line.nodes.some((part) => part.kind === "field")) return;
@@ -574,6 +581,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         }
         if (start?.marksAnswer) repeating = false;
         if (!inTag) tagStart = length;
+        folds ||= node.value.includes("<details");
         inTag = !core?.template.clean && (inTag ? !node.value.includes(">") || OPEN_TAG.test(html.slice(tagStart)) : endsInTag(node));
       }
       else if (node.kind === "front-side") {
@@ -600,9 +608,11 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
           if (!node.filters.some((filter) => filter.startsWith("tts"))) core!.withheld.add(node.fieldId);
           continue;
         }
-        if (leading && repeating && core!.asked!.has(fieldUse(node))) {
+        // An answer that shows openly what the question folds away or only holds in a tag, such as a link to a dictionary, does not repeat it.
+        const use = core && `${inTag ? "tag:" : folds && folded() ? "folded:" : ""}${fieldUse(node)}`;
+        if (leading && repeating && core!.asked!.has(use!)) {
           line.nodes.push(node);
-          repeated.add(fieldUse(node));
+          repeated.add(use!);
           continue;
         }
         // The question left a supplement out, so the texts around it may still repeat the front's.
@@ -614,7 +624,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const shown = shownValue(node.fieldId, node.sourceName);
         if (!node.filters.includes("type") && !emptyField(shown)) {
           context.shown.add(node.fieldId);
-          if (!node.filters.includes("cloze") && !core?.withheld.has(node.fieldId)) core?.uses.add(fieldUse(node));
+          if (!node.filters.includes("cloze") && !core?.withheld.has(node.fieldId)) core?.uses.add(use!);
         }
         // Anki applies the filter next to the field name first.
         const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shown);
@@ -660,6 +670,19 @@ function questionContext({ note, card, source, template, deckName, typedAnswer }
   };
 }
 
+/** Fields added in CoRe's editor have no place in the template. */
+const addedFields = (note: Note) => note.content.fields.filter((field) => !/^f\d+$/.test(field.id) && field.html.trim());
+
+/** They follow the original layout, which neither the template nor its scripts can know of. */
+function addedBelow(note: Note, ordinal: number, side: LayoutSide): string {
+  return addedFields(note).map((field) => {
+    const html = note.content.interaction.kind === "cloze" ? renderClozes(field.html, ordinal, side, false, "", "layout") : field.html;
+    if (field.role === "prompt") return `<div>${html}</div>`;
+    if (field.role === "hint") return `<details><summary>${escapeHtml(field.name)}</summary>${html}</details>`;
+    return side === "question" || field.role === "note" ? "" : `<div><b>${escapeHtml(field.name)}</b><br>${html}</div>`;
+  }).join("");
+}
+
 /**
  * The card's own template without its design, for the CoRe design: the text, order, sections and pictures its author
  * put around the fields. Null when the question would show no field.
@@ -687,7 +710,10 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   }
   const fields = (ids: string[]) => ids.flatMap((id) => context.fields.get(id) ?? []).filter((field) => field.role !== "note" && field.html.trim());
   const unasked = (ids: string[]) => ids.filter((id) => !asked.some((field) => field.id === id));
-  const hints = fields(concealed.front).filter((field) => field.role === "hint");
+  const added = addedFields(note).filter((field) => !asked.includes(field));
+  const addedText = added.filter((field) => field.role === "prompt").map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("");
+  question += addedText;
+  const hints = [...fields(concealed.front), ...added].filter((field) => field.role === "hint");
   const shared = { question, clean: prepared.clean, rtl: layoutCss(source).rtl, hints };
   if (side === "question") return { ...shared, answer: "", extras: [] };
   const answerContext: CoreContext = { ...context, side: "answer", solved: true, shown: new Set(), uses: new Set(), asked: cloze ? null : context.uses, deletion: false, typedCloze: null };
@@ -695,9 +721,11 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const surroundings = () => expandLayout(front, { ...context, cloze: "skip", shown: new Set() });
   if (cloze) answerContext.special = { ...context.special, FrontSide: surroundings() };
   let answer = expandSide(back, answerContext);
-  if (cloze && !answerContext.deletion) answer = question + answer;
+  if (cloze) answer = answerContext.deletion ? answer + addedText : question + answer;
+  if (answer.includes("<details")) answer = answer.replace(/<details\b[^>]*>\s*<summary\b[^>]*>\s*<\/summary>\s*<\/details>/gi, "");
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));
-  const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source")];
+  const extras = [...fields([...new Set([...unasked([...concealed.front, ...concealed.back]), ...withheld])]).filter((field) => !hints.includes(field)), ...fields(unasked(inTags)).filter((field) => scripted || field.role === "source"),
+    ...added.filter((field) => field.role === "extra" || field.role === "source")];
   // An answer that would hold nothing beyond the question was up to a script; its fields follow instead.
   const solved = extras.length > 0 || [...answerContext.shown].some((id) => context.fields.has(id) && !context.shown.has(id));
   // So does a field that another card of the note asks or answers, such as the solution a script marks among buttons.
@@ -735,7 +763,9 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   const { side, surface, theme, mathCss, note, card, source } = request;
   const diagnostics: TemplateDiagnostic[] = [];
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
-  const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, source, scripted ? "scripted" : "layout"))(raw);
+  const { ordinal } = questionContext(request);
+  const added = addedBelow(note, ordinal, side);
+  const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, source, scripted ? "scripted" : "layout"))(raw + (scripted ? sanitizeLayoutHtml(added) : added));
   const interaction = note.content.interaction;
   if (interaction.kind === "reveal" && interaction.prompts.find((prompt) => prompt.key === card.promptKey)?.typeInFieldId) interactions.add("typed-answer");
   if (/<details\b/i.test(body)) interactions.add("hint");
@@ -748,7 +778,7 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   const sound = "audio.core-sound{width:108px;height:40px;margin:3px;vertical-align:middle}";
   const night = theme.mode === "dark" ? "body.nightMode{background-color:#2c2c2c;color:#fcfcfc}" : "";
   return {
-    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${scripted?.css ?? css}${mathCss}`, theme.mode, surface === "review", `card card${questionContext(request).ordinal}`,
+    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${scripted?.css ?? css}${mathCss}`, theme.mode, surface === "review", `card card${ordinal}`,
       scripted && { body: sanitizeScriptedAttributes(scripted.page.body), root: sanitizeScriptedAttributes(scripted.page.root) }),
     accessibleText: notePlainText(body),
     mediaReferences: [...new Set([...noteContentMediaRefs(note.content), ...media, ...(scripted?.media ?? [])])],

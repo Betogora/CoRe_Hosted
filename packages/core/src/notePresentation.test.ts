@@ -201,6 +201,15 @@ test("Lücken in Formeln erhalten Sonderzeichen im Hinweis und escaped geschweif
   assert.match(question.accessibleText, /a_b.*10%/);
 });
 
+test("Lücken im Exponenten, Index und Bruch einer Formel werden verdeckt und aufgedeckt gesetzt", async () => {
+  const value = content({ kind: "cloze" }, [field("Text", "prompt", String.raw`\(x^{{c1::2}} + a_{{c1::i}} = \frac{{c1::b}}{2}\)`)]);
+  for (const side of ["question", "answer"] as const) {
+    const result = await render(value, side, "cloze:1");
+    assert.deepEqual(result.diagnostics, []);
+    assert.equal((bodyOf(result).match(/stretchy colorbox/g) ?? []).length, 3);
+  }
+});
+
 test("Formeln, die Anki setzt, gelingen auch mit Lücken über Spalten, align in der Zeile, Matrizen aus Plain TeX und Sonderzeichen in \\text", async () => {
   const value = content({ kind: "cloze" }, [field("Text", "prompt", [
     String.raw`\[\begin{align} a = {{c1:: & b\\ + & c }} \end{align}\]`, String.raw`\(\begin{align} x &= y \end{align}\)`, String.raw`\(\pmatrix{1&0\\0&1}\)`, String.raw`\(2 \times 3 \ \)`,
@@ -562,6 +571,57 @@ test("Das CoRe-Design wiederholt am Anfang der Antwort weder Fragefelder noch de
   const source = layoutSource(["Bild", "Quelle", "Diagnose"], "{{Quelle}} | <b>Blickdiagnose?</b>{{Bild}}", "{{Quelle}} | <b>Blickdiagnose?</b>{{Diagnose}}", { css: PLAIN_CSS });
   const sourced = await renderLayout(source, ["Bild 1", "IMPP", "Perthes"], "answer", { fields: [["Bild", "prompt"], ["Quelle", "source"], ["Diagnose", "answer"]], interaction: asks(["f0"], ["f2"]) });
   assert.equal(sourced.accessibleText, "IMPP Perthes", "eine vorn verborgene Quelle hält die Wiederholung nicht auf");
+});
+
+test("Was vorn nur in einem Tag oder eingeklappt steht, zeigt das CoRe-Design als Antwort trotzdem", async () => {
+  const answer = async (front: string, back: string) => renderLayout(layoutSource(POKEMON_NAMES, front, back, { css: PLAIN_CSS }), pokemon, "answer");
+  const link = '{{Nummer}} <a href="https://example.org/{{Name}}">Suche</a>';
+  assert.equal((await answer(link, "{{Name}}")).accessibleText, "Karpador");
+  assert.equal((await answer(link, "{{Nummer}}<br>{{Name}}")).accessibleText, "Karpador");
+  const folded = "{{Nummer}}<details><summary>Lösung</summary>{{Name}}</details>";
+  assert.equal((await answer(folded, "{{Name}}")).accessibleText, "Karpador");
+  const repeated = await answer("{{Nummer}}<details><summary>Mehr</summary>{{Generation}}</details>", "{{Nummer}}<details><summary>Mehr</summary>{{Generation}}</details><hr id=answer>{{Name}}");
+  assert.equal(repeated.accessibleText, "Karpador");
+  assert.doesNotMatch(bodyOf(repeated), /<details/, "der wiederholte Abschnitt hinterlässt keine leere Klappe");
+});
+
+test("Im Editor ergänzte Felder eines Imports erscheinen auch neben dem Aufbau seiner Vorlage", async () => {
+  const added = async (role: NoteField["role"], side: "question" | "answer", interaction?: NoteContent["interaction"]) => {
+    const cloze = interaction?.kind === "cloze";
+    const source = cloze ? layoutSource(["Text"], "Merke: {{cloze:Text}}", "{{cloze:Text}}", { kind: 1, css: PLAIN_CSS }) : layoutSource(["Vorn", "Hinten"], "Frage: {{Vorn}}", "{{FrontSide}}<hr id=answer>{{Hinten}}", { css: PLAIN_CSS });
+    const fields: NoteField[] = [
+      { id: "f0", name: "Vorn", role: "prompt", html: cloze ? "Die {{c1::Sonne}} scheint" : "Hund" },
+      ...(cloze ? [] : [{ id: "f1", name: "Hinten", role: "answer" as const, html: "dog" }]), { id: "field-1", name: "Eigenes", role, html: "ergänzt" },
+    ];
+    const graph = createNote({ content: content(interaction ?? asks(["f0"], ["f1"]), fields), deckId: "deck", translator: { id: "generic", version: 7 }, noteTypeSourceId: "vorlage" });
+    return (await renderCard({ note: graph.note, card: graph.cards[0], side, surface: "review", theme, noteTypeSource: source })).accessibleText;
+  };
+  assert.equal(await added("hint", "question"), "Frage: Hund Eigenes ergänzt");
+  assert.equal(await added("extra", "question"), "Frage: Hund");
+  assert.equal(await added("extra", "answer"), "dog Eigenes ergänzt");
+  assert.equal(await added("source", "answer"), "dog Eigenes ergänzt");
+  assert.equal(await added("prompt", "question", { kind: "cloze" }), "Merke: Die […] scheint ergänzt");
+  assert.equal(await added("prompt", "answer", { kind: "cloze" }), "Die Sonne scheint ergänzt");
+});
+
+test("Im Editor ergänzte Felder stehen im Originallayout unter der Karte, auch wenn ein Script sie aufbaut", async () => {
+  const page = (html: string) => ({ html, styles: [], body: {}, root: {} });
+  const scripts: CardScripts = { media: new Set(), run: async () => ({ question: page("Gebaut"), answer: page("Gebaut: dog"), errors: [] }) };
+  for (const [front, text] of [["Frage: {{Vorn}}", "Frage: Hund"], ["{{Vorn}}<script>build()</script>", "Gebaut"]]) {
+    const source = layoutSource(["Vorn", "Hinten"], front, "{{FrontSide}}: {{Hinten}}");
+    const fields: NoteField[] = [
+      { id: "f0", name: "Vorn", role: "prompt", html: "Hund" }, { id: "f1", name: "Hinten", role: "answer", html: "dog" },
+      { id: "field-1", name: "Frage dazu", role: "prompt", html: "Welche Rasse?" }, { id: "field-2", name: "Tipp", role: "hint", html: "bellt" },
+      { id: "field-3", name: "Zusatz", role: "extra", html: "<b onclick=\"x()\">Tier</b>" }, { id: "field-4", name: "Intern", role: "note", html: "geheim" },
+    ];
+    const graph = createNote({ content: content(asks(["f0"], ["f1"]), fields), deckId: "deck", translator: { id: "generic", version: 8 }, noteTypeSourceId: "vorlage" });
+    const render = (side: "question" | "answer") => renderCard({ note: graph.note, card: graph.cards[0], side, surface: "review", theme, noteTypeSource: source, scripts });
+    const [question, answer] = [await render("question"), await render("answer")];
+    assert.equal(question.layout, "original");
+    assert.equal(question.accessibleText, `${text} Welche Rasse? Tipp bellt`);
+    assert.equal(answer.accessibleText, `${text}: dog Welche Rasse? Tipp bellt Zusatz Tier`);
+    assert.doesNotMatch(answer.srcdoc, /onclick/);
+  }
 });
 
 test("Verstecktes und Bedienelemente der Vorlage verraten vorn nichts und stehen nach der Antwort als Zusatz", async () => {

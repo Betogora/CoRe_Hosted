@@ -48,5 +48,5 @@ export function needsScript(template: { front: string; back: string }): boolean 
 }
 
 export function cssMediaNames(css: string): string[] {
-  return [...css.matchAll(/url\(\s*['"]?([^'")]+?)['"]?\s*\)/gi)].map((match) => match[1].trim()).filter((name) => !/^(?:data|blob):|\/\//i.test(name));
+  return [...css.matchAll(/url\(['"\s]*([^'")\s][^'")]*)(?=['")])/gi)].map((match) => match[1].trim()).filter((name) => !/^(?:data|blob):|\/\//i.test(name));
 }

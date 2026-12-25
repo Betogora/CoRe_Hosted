@@ -104,7 +104,7 @@ test("note HTML filters attributes without touching text and decodes entities be
 });
 
 test("fields for the original layout keep inline styles, but load and play nothing, and stay the same when sanitized again", () => {
-  const once = sanitizeStyledNoteHtml('<p style="font-family:&quot;Arial&quot;;font-size:22px;background:url(x.png)">a</p><img src="&#104;ttps://evil.example/p.png"><audio autoplay src="a.mp3"></audio>');
+  const once = sanitizeStyledNoteHtml('<p style="\n  font-family:&quot;Arial&quot;;font-size:22px;background:url(x.png)">a</p><img src="&#104;ttps://evil.example/p.png"><audio autoplay src="a.mp3"></audio>');
   assert.equal(once, '<p style="font-family:&quot;Arial&quot;;font-size:22px">a</p><audio src="a.mp3"></audio>');
   assert.equal(sanitizeStyledNoteHtml(once), once);
   assert.equal(sanitizeLayoutHtml(once), once);
