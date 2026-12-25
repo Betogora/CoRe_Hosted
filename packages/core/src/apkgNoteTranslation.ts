@@ -22,7 +22,7 @@ import {
   normalizeTags,
   splitAnkiSystemTags,
 } from "./coreModel.ts";
-import { closeClozes } from "./clozeSyntax.ts";
+import { closeClozes, nextCloze } from "./clozeSyntax.ts";
 import { ankiReviewId, makeId, stableId } from "./ids.ts";
 import { sanitizeNoteHtml } from "./htmlSafety.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
@@ -346,6 +346,8 @@ function analyzeTemplate(source: string, model: AnkiModel) {
   return { refs, hasAnswerMarker: answerSide };
 }
 
+const fieldNames = (source: string) => [...source.matchAll(/\{\{([^{}#^/]+)\}\}/g)].map((match) => match[1].split(":").at(-1)!.trim());
+
 const isHint = (ref: TemplateRef) => ref.filters.includes("hint");
 const isTypeIn = (ref: TemplateRef) => ref.filters.includes("type");
 const ttsLanguage = (ref: TemplateRef) => ref.filters.find((filter) => filter.startsWith("tts "))?.split(/\s+/)[1]?.replace("_", "-") ?? null;
@@ -360,6 +362,8 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   const rubyModes = new Map<number, "furigana" | "kana" | "kanji">();
   const concealed = new Set<string>();
   const folds = new Set<number>();
+  // What only a script writes onto the card follows the answer, as other concealed fields do.
+  const scriptedFields = new Set((templateSource(model).match(/<script\b[\s\S]*?<\/script>/gi) ?? []).flatMap(fieldNames));
   model.fields.forEach((name, ordinal) => {
     if (METADATA_FIELD.test(name.trim())) assign(ordinal, "note");
     else if (SOURCE_FIELD.test(name.trim())) assign(ordinal, "source");
@@ -438,7 +442,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     });
     if (typeIn !== null) assign(typeIn, "answer");
   }
-  model.fields.forEach((name, ordinal) => assign(ordinal, folds.has(ordinal) ? "hint" : concealed.has(name) || speech.has(ordinal) ? "extra" : "note"));
+  model.fields.forEach((name, ordinal) => assign(ordinal, folds.has(ordinal) ? "hint" : concealed.has(name) || speech.has(ordinal) || scriptedFields.has(name) ? "extra" : "note"));
   const original = hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template));
   const transform = (ordinal: number, source: string) => {
     const html = original || !/\sstyle\s*=/i.test(source) ? source : sanitizeNoteHtml(source);
@@ -495,7 +499,7 @@ function splitOptions(html: string): string[] {
   const rows = lines.map((line, index) => index < lines.length - 1 ? line.replace(/\|$/, "") : line);
   const separated = lines.slice(0, -1).every((line) => line.endsWith("|"));
   const parts = html.includes("||") ? split("||") : lines.length < 2 ? split("|") : separated ? rows : lines;
-  if (parts.some((part) => part.includes("|"))) return [];
+  if (!html.includes("||") && parts.some((part) => part.includes("|"))) return [];
   const label = /^((?:<[^>]*>|\s)*)([a-z])\s?[).:]\s*/i;
   const letters = parts.map((part) => label.exec(part)?.[2].toLowerCase());
   // A single one, as in `A. Einstein`, belongs to its option.
@@ -509,12 +513,14 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
   const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung)$/i);
   const options = model.fields.flatMap((name, ordinal) => /^(?:option|choice|antwort)[ _]?(?:[a-z]|\d+)(?:[ _]?\([a-z]\))?$/i.test(name.trim()) ? [ordinal] : []);
   const list = options.length > 1 ? -1 : fieldByName(model, /^(?:options?|choices?|optionen|antworten|选项)$/i);
-  if (model.kind !== 0 || model.templates.length !== 1 || question < 0 || answer < 0 || (options.length < 2 && list < 0) || !needsScript(model.templates[0])) return null;
+  if (model.templates.length !== 1 || question < 0 || answer < 0 || (options.length < 2 && list < 0) || !needsScript(model.templates[0])) return null;
   const { front } = model.templates[0];
-  // Numbers for the parts of one field may count from 0; only a script that subtracts one counts from 1.
-  const numbered = list < 0 || /(?:parseInt|Number)\([^;\n]*\)\s*-\s*1\b/.test(front);
+  // Numbers for the parts of one field may count from 0; a script that subtracts one, or adds one to an index, counts from 1.
+  const numbered = list < 0 || /(?:parseInt|Number)\([^;\n]*\)\s*-\s*1\b|\b(?:parseInt|Number)\((?:i|idx|index)\)\s*\+\s*1\b/.test(front);
+  // A field written into a script string has its backslashes doubled there.
+  const inString = list >= 0 && [`"{{${model.fields[list]}}}"`, `'{{${model.fields[list]}}}'`].some((quoted) => front.includes(quoted));
   const place = (name: string) => front.includes(`{{${name}}}`) ? front.indexOf(`{{${name}}}`) : front.length;
-  const otherwise = genericPlan(model, GENERIC, (ordinal) => `anki-${ordinal}`);
+  const otherwise = genericPlan(model, GENERIC, (ordinal) => model.kind === 1 ? `cloze:${ordinal + 1}` : `anki-${ordinal}`);
   // Besides the solution, what the back shows openly explains it, also when the front holds it folded for its script.
   const shownAfter = new Set(analyzeTemplate(model.templates[0].back, model).refs.map((ref) => ref.ordinal));
   const hints = new Set(analyzeTemplate(front, model).refs.filter(isHint).map((ref) => ref.ordinal));
@@ -528,13 +534,16 @@ function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
     translator: MULTIPLE_CHOICE,
     fieldRoles: roles,
     promptKey: () => "choice",
-    content: (values) => {
+    content: (filledValues) => {
+      // An empty deletion only makes the card of a cloze type; a filled one would ask for itself.
+      const values = filledValues.map((value, ordinal) => ordinal === question ? value.replace(/\{\{c1::(?:\s|&nbsp;)*\}\}/gi, "") : value);
+      if (model.kind === 1 && nextCloze(values[question] ?? "", 0) >= 0) return null;
       const keys = plainText(values[answer] ?? "").toLowerCase().split(/[\s,;+&/|).]+/).filter(Boolean);
       const correct = keys.join("");
       // Letters without separators are only a solution in order; "Bad" is a word.
       if (!(numbered ? /^(?:[a-z]+|\d+)$/ : /^[a-z]+$/).test(correct) || (keys.length > 1 ? keys.some((key) => key.length > 1) : [...correct].sort().join("") !== correct)) return null;
       const chosen = new Set([...correct].map((key) => /\d/.test(key) ? Number(key) - 1 : key.charCodeAt(0) - 97));
-      const filled = (list < 0 ? options.map((ordinal) => values[ordinal] ?? "") : splitOptions(values[list] ?? ""))
+      const filled = (list < 0 ? options.map((ordinal) => values[ordinal] ?? "") : splitOptions(inString ? (values[list] ?? "").replace(/\\\\/g, "\\") : values[list] ?? ""))
         .flatMap((html, index) => hasContent(html) ? [{ html, correct: chosen.has(index) }] : []);
       if (filled.length < 2 || filled.filter((option) => option.correct).length !== chosen.size) return null;
       return {

@@ -102,6 +102,19 @@ test("Quizvorlagen mit einem Feld je Option und Buchstaben als Lösung werden Au
   assert.deepEqual(folded.notes[0].content.fields.map((field) => [field.name, field.role]), [["Question", "prompt"], ["Explanation", "extra"]], "eine vorn eingeklappte Erklärung verrät nichts");
 });
 
+test("Eine Quizvorlage als Lückentext wird Auswahlfrage, solange ihre Lücke leer ist", async () => {
+  const front = "<p>{{cloze:Question}}</p><script>baue('{{Options}}', '{{Answer}}')</script>";
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", ["Question", "Options", "Answer", "Notes"], [[front, `${front}<script>zeige('{{Notes}}')</script>`]], { kind: 1 }) },
+    notes: [note("100", "2", ["Hauptstadt?{{c1:: }}", "Rom||Paris", "B", "Seine"]), note("101", "2", ["An der Seine liegt {{c1::Paris}}.", "Rom||Paris", "B", "Seine"])],
+    cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.notes[0].content.interaction, { kind: "choice", mode: "single", options: [{ id: "o1", html: "Rom", correct: false }, { id: "o2", html: "Paris", correct: true }] });
+  assert.deepEqual(graph.notes[0].content.fields.map((field) => [field.html, field.role]), [["Hauptstadt?", "prompt"], ["Seine", "extra"]]);
+  assert.equal(graph.notes[1].content.interaction.kind, "cloze", "eine gefüllte Lücke fragt selbst");
+  assert.deepEqual(graph.cards.map((item) => item.ankiCardId), ["200", "201"]);
+});
+
 test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async () => {
   const translate = async (options: string, answer: string, script = "baue(feld.split('|'))") => (await translateAnkiPackage(ankiPackage({
     models: { 2: model("2", ["Question", "Options", "Answer", "Kind"], [[`<b>{{Kind}}</b>{{Question}}<i hidden>{{Options}}</i><script>${script}</script>`, "{{Question}}{{Answer}}"]]) },
@@ -123,6 +136,8 @@ test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async
   assert.deepEqual(await chosen("Rom||Paris", "2", "const richtig = parseInt(feld.textContent, 10) - 1"), ["Rom", "Paris+"]);
   assert.equal(await chosen("Rom||Paris", "1"), false, "ohne Hinweis im Script kann die Zählung bei null beginnen");
   assert.equal(await chosen("Rom||Paris", "D"), false);
+  assert.deepEqual(await chosen("P(A|B)||P(B)", "A"), ["P(A|B)+", "P(B)"], "ein doppelter Strich lässt den einfachen in der Option");
+  assert.deepEqual(await chosen("\\\\(x\\\\)||\\\\(y\\\\)", "2", "const optionen = '{{Options}}'.split('||').map((text, i) => ({ key: Number.parseInt(i) + 1, text }))"), ["\\(x\\)", "\\(y\\)+"], "im Script-Text verdoppelte Rückstriche");
   assert.deepEqual((await translate("Rom|Paris", "A")).fields.map((field) => field.name), ["Kind", "Question"], "die Felder stehen wie auf der Vorderseite");
 });
 
