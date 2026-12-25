@@ -41,8 +41,10 @@ function solutions(note: Note, card: Card): string[] {
  */
 export async function checkImportedPackage(source: AnkiPackage, graph: ApkgImportGraph): Promise<ApkgFinding[]> {
   const findings: ApkgFinding[] = [];
-  const notes = new Map(graph.notes.map((note) => [note.id, note]));
-  const noteIds = new Map(graph.cards.flatMap((card) => card.ankiCardId ? [[card.ankiCardId, card.noteId]] : []));
+  // Notes of one package may share a GUID, so their cards name them first.
+  const notes = new Map(graph.notes.map((note) => [note.ankiGuid, note]));
+  const noteOfCard = new Map(graph.cards.map((card) => [card.ankiCardId, card.noteId]));
+  const noteById = new Map(graph.notes.map((note) => [note.id, note]));
   const cards = grouped(graph.cards, (card) => card.noteId);
   const rawCards = grouped(source.cards, (card) => String(card.nid));
   const media = new Map(source.media.files.map((file) => [file.name.normalize("NFC"), file.sha1]));
@@ -54,7 +56,7 @@ export async function checkImportedPackage(source: AnkiPackage, graph: ApkgImpor
     if (!own.length) continue;
     const model = source.models[String(raw.mid)];
     const add = (problem: string, subject: string, detail = "") => { findings.push({ problem, notetype: String(model?.name ?? raw.mid), subject, detail: detail.slice(0, 200) }); };
-    const note = notes.get(own.map((card) => noteIds.get(String(card.id))).find(Boolean) ?? "");
+    const note = noteById.get(own.map((card) => noteOfCard.get(String(card.id))).find(Boolean) ?? "") ?? notes.get(raw.guid);
     if (!note) { add("Notiz fehlt", String(raw.id)); continue; }
     if (note.translator?.id === "field-list") add("Nur als Feldliste", String(raw.id));
 

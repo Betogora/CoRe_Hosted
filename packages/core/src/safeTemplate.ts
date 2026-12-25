@@ -293,6 +293,7 @@ export function visibleField(source: string, css: string, ordinal: number, side:
  * ruby text when one side shows it, so `{{kanji:…}}` on the other takes it apart again.
  */
 export function rubyText(html: string, mode: "furigana" | "kana" | "kanji"): string {
+  if (!/\[|<ruby>/.test(html)) return html.replace(/&nbsp;/g, " ");
   const part = (base: string, reading: string) => mode === "kana" ? reading : mode === "kanji" ? base : `<ruby>${base}<rt>${reading}</rt></ruby>`;
   return html.replace(/<ruby>([^<]*)<rt>([^<]*)<\/rt><\/ruby>/g, (_match, base: string, reading: string) => part(base, reading))
     .replace(/&nbsp;/g, " ").replace(/ ?([^ >[\]]+?)\[([^\]]+?)\]/g, (match, base: string, reading: string) => reading.startsWith("sound:") ? match : part(base, reading));

@@ -203,7 +203,7 @@ function isNoteMediaReference(value: string) {
 
 /** The original layout keeps any inline declaration whose value cannot load or run anything. */
 const sanitizeLayoutStyle = (value: string) => withoutPaintReferences(value).split(";")
-  .filter((declaration) => /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";");
+  .filter((declaration) => /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";").trim();
 
 const noteFilter = (sanitizeStyles: (value: string) => string) => new FilterXSS({
   allowList: noteAllowList,

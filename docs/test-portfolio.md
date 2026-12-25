@@ -180,6 +180,9 @@ Geprüft werden sie so:
   test-results/performance.json` prüft es gegen die festen Grenzen (u. a. keine
   automatischen 3G-Preloads, höchstens 50 ms je 4G-Preload-Task, Statistik-RPC p95
   ≤ 1.000 ms, Katalogseite mit 100.000 Karten ≤ 2.000 ms, Clientprojektion ≤ 50 ms).
+  Die persistierte Stapelzusammenfassung (≤ 50 ms) ist die Lesezeit im
+  Datenbank-Worker; wartet ihre Antwort auf den Haupt-Thread, zählt das im
+  Wiederholungsstart.
 - Bei Änderungen an Bootstrap, Preload, Sync, Katalog, Statistik, Service Worker,
   Abhängigkeiten oder Chunking läuft `weekly-performance.yml` vor dem Merge auf
   dem gepushten Branch (`gh workflow run weekly-performance.yml --ref <branch>`,

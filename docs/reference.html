@@ -10338,7 +10338,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
 <ul>
-<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest.</li>
+<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest. Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt: Jede gespeicherte steht für höchstens eine davon, zuerst nach der Anki-Karten-ID.</li>
 <li>Paketbewertungen gehen nur an neue Karten, mit <code>resume</code> an alle; Ereignis-IDs sind stabil. Tags werden dreiseitig gegen <code>importedTags</code> zusammengeführt; eine Notiz mit <code>mod</code> älter als <code>importedAnkiModifiedAt</code> schreibt nichts.</li>
 <li>Vorhandene Stapel behalten Name, Oberstapel und Einstellungen; ohne Anki-ID erkennt sie der Reimport an Oberstapel und Name. Neue entstehen unter dem Pfad ihres persistierten Oberstapels.</li>
 </ul>
@@ -11186,7 +11186,10 @@ seinem Zeitfenster). Im selben Lauf misst er den Statistikpfad mit
 <li>Das Artefakt <code>test-results/performance.json</code> enthält nur Laufzeiten, Stapel- und
 Outboxanzahl und den Service-Worker-Status; <code>npm run performance:gates -- test-results/performance.json</code> prüft es gegen die festen Grenzen (u. a. keine
 automatischen 3G-Preloads, höchstens 50 ms je 4G-Preload-Task, Statistik-RPC p95
-≤ 1.000 ms, Katalogseite mit 100.000 Karten ≤ 2.000 ms, Clientprojektion ≤ 50 ms).</li>
+≤ 1.000 ms, Katalogseite mit 100.000 Karten ≤ 2.000 ms, Clientprojektion ≤ 50 ms).
+Die persistierte Stapelzusammenfassung (≤ 50 ms) ist die Lesezeit im
+Datenbank-Worker; wartet ihre Antwort auf den Haupt-Thread, zählt das im
+Wiederholungsstart.</li>
 <li>Bei Änderungen an Bootstrap, Preload, Sync, Katalog, Statistik, Service Worker,
 Abhängigkeiten oder Chunking läuft <code>weekly-performance.yml</code> vor dem Merge auf
 dem gepushten Branch (<code>gh workflow run weekly-performance.yml --ref &lt;branch&gt;</code>,
