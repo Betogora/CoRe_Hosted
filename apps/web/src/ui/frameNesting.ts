@@ -1,15 +1,16 @@
+import { VOID_ELEMENT } from "#core/safeTemplate.ts";
+
 /** Elements inside each other from which on a page is looked at more closely; most cards stay far below. */
 const DEEP = 10;
 /** Boxes inside each other whose size a browser works out anew for each level, so that every level doubles the time. */
 const NESTED_BOXES = 8;
 /** Elements inside each other of any kind; Chromium's renderer dies of a few hundred. */
 const NESTED_ELEMENTS = 100;
-const VOID = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
 
 function depthOf(html: string) {
   let [depth, deepest] = [0, 0];
   for (const [, end, name] of html.matchAll(/<(\/?)([a-z][^\s/>]*)/gi)) {
-    if (VOID.test(name)) continue;
+    if (VOID_ELEMENT.test(name)) continue;
     depth = Math.max(0, depth + (end ? -1 : 1));
     deepest = Math.max(deepest, depth);
   }

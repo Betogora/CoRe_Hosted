@@ -392,7 +392,7 @@ function packageFile(address: string, file: PackageFile) {
 }
 
 const CSS_ESCAPE = /\\(?:([\da-f]{1,6})(?:\r\n|\s)?|([\s\S]))/gi;
-const unescapeCss = (text: string) => text.replace(CSS_ESCAPE, (_match, code: string | undefined, character: string) => code ? String.fromCodePoint(Math.min(Number.parseInt(code, 16), 0x10ffff)) : character);
+export const unescapeCss = (text: string) => text.replace(CSS_ESCAPE, (_match, code: string | undefined, character: string) => code ? String.fromCodePoint(Math.min(Number.parseInt(code, 16), 0x10ffff)) : character);
 // Quoted or bare, up to a closing bracket that may be missing.
 const CSS_URL = /url\(\s*(?:"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|([^)\\]*(?:\\[\s\S][^)\\]*)*))[^)]*\)?/gi;
 

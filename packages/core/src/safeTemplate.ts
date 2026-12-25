@@ -1,3 +1,4 @@
+import { unescapeCss } from "./htmlSafety.ts";
 import { cssRules } from "./originalLayout.ts";
 
 export type SafeTemplateAstNode =
@@ -128,9 +129,9 @@ function styleDeclarations(style: string): Declaration[] {
 function generatedText(body: string, side: string) {
   const content = /(?:^|;)\s*content\s*:\s*(?:"([^"]*)"|'([^']*)'|[^;]*)/i.exec(body);
   if (!content) return null;
-  const words = (content[1] ?? content[2] ?? "").replace(/\\([\da-f]{1,6})\s?/gi, (_match, code: string) => Number.parseInt(code, 16) <= 0x10ffff ? String.fromCodePoint(Number.parseInt(code, 16)) : "")
+  const words = unescapeCss(content[1] ?? content[2] ?? "")
     // Icon fonts draw the private characters.
-    .replace(/[\\\uE000-\uF8FF]/g, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    .replace(/[\uE000-\uF8FF]/g, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;");
   if (!/[\p{L}\p{N}]/u.test(words) || styleDeclarations(body).some(hidesElement)) return "";
   const ownLine = /(?:^|;)\s*(?:display\s*:\s*(?:block|flex)|position\s*:\s*absolute)/i.test(body);
   return ownLine ? side === "before" ? `${words}<br>` : `<br>${words}` : ` ${words} `;
@@ -180,7 +181,7 @@ const DESIGN_ATTRIBUTE = /\s(?:class|id|data-[\w-]+|on\w+)\s*=\s*(?:"[^"]*"|'[^'
 const DRAWING = /^(?:svg|g|path|circle|ellipse|line|polygon|polyline|rect|text|tspan)$/;
 const UNSHOWN_ELEMENT = /^(?:template|noscript|datalist)$/;
 const INLINE_ELEMENT = /^(?:a|b|big|cite|code|em|font|i|kbd|label|q|s|small|span|strong|u)$/;
-const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
+export const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 
 /** Stands for a control or field left out until `withoutRemains` has looked at what stands beside it. */
 export const LEFT_OUT_MARK = "\uE004";
