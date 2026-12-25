@@ -505,6 +505,13 @@ test("Eine Kopfzeile aus Knöpfen hinterlässt weder Trennstriche noch Linie, un
   const withheld = async (front: string) => (await renderLayout(layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], front, "{{Ursprung}}", { css: PLAIN_CSS }), values, "question", fields)).accessibleText;
   assert.equal(await withheld("{{Quelle}} | <b>{{Muskel}}</b>"), "M. sartorius", "eine vorn verborgene Quelle nimmt ihren Strich mit");
   assert.equal(await withheld("{{Muskel}} | {{Quelle}} | Ansatz"), "M. sartorius | Ansatz", "zwischen zwei gezeigten Teilen bleibt einer");
+  assert.equal(await withheld("{{Muskel}} {{Quelle}} | Ansatz"), "M. sartorius | Ansatz");
+  assert.equal(await withheld("{{Muskel}} | {{Quelle}} {{Quelle}} | Ansatz"), "M. sartorius | Ansatz");
+  const formula = [values[0], "", "|x| oder |y|", "• a"];
+  for (const front of ["<div>{{Quelle}}</div><div>{{Muskel}}</div>", "<div>{{Muskel}}</div><div>{{Quelle}}</div>"]) {
+    const own = layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], front, "{{Ursprung}}", { css: PLAIN_CSS });
+    assert.equal((await renderLayout(own, formula, "question", fields)).accessibleText, "|x| oder |y|", "Striche im Feld gehören zum Inhalt");
+  }
   const bar = layoutSource(["Nummer", "Quelle", "Muskel", "Ursprung"], "<hr><span>{{Muskel}}</span> | <span>{{Nummer}}</span>", "{{Ursprung}}", { css: PLAIN_CSS });
   const kept = await renderLayout(bar, values, "question", { ...fields, fields: [["Nummer", "prompt"], ...fields.fields.slice(1)] });
   assert.equal(kept.accessibleText, "M. sartorius | 7", "ohne Knöpfe bleiben Strich und Linie des Autors");
@@ -828,6 +835,10 @@ test("Eine Auswahlfrage zeigt die Texte ihrer Vorlage, aber keine Beschriftung i
   const scripted = layoutSource(names, "<div id=q></div><script>build('{{Frage}}')</script>", "<div id=q></div><script>build('{{Warum}}')</script>", { css: PLAIN_CSS });
   assert.equal((await show("question", scripted)).accessibleText, "Au?");
   assert.equal((await show("answer", scripted)).accessibleText, "Warum Aurum");
+  const blocks = layoutSource(names, "{{Frage}}<ul><li>{{A}}</li></ul><table><tr><td>A)</td><td>{{A}}</td></tr><tr><td>B)</td><td>{{B}}</td></tr></table>", "<h3>Richtige Antwort</h3><div>{{Lösung}}</div><h3>Warum</h3>{{Warum}}", { css: PLAIN_CSS });
+  assert.equal((await show("question", blocks)).accessibleText, "Au?");
+  assert.doesNotMatch(bodyOf(await show("question", blocks)), /<(?:li|td)/);
+  assert.equal((await show("answer", blocks)).accessibleText, "Warum Aurum");
 });
 
 test("Ein Lückenhinweis behält Formatierung und Bild; eine Lücke darin gehört wie in Anki zum Text", async () => {
@@ -845,4 +856,6 @@ test("Ein nur vorgeladenes Bild bleibt vorn weg, wenn die Vorlage dort auf die R
   assert.match(bodyOf(await renderLayout(source, ['<img src="beschriftet.png">'], "answer", options)), /beschriftet\.png/);
   const addressed = layoutSource(["Bild"], '<div id="b" hidden>{{Bild}}</div><script>b.hidden=false</script>', "{{Bild}}", { css: PLAIN_CSS });
   assert.match(bodyOf(await renderLayout(addressed, ['<img src="beschriftet.png">'], "question", options)), /beschriftet\.png/);
+  const drawn = layoutSource(["Bild"], '<p>Welche Struktur?</p><div hidden>{{Bild}}</div><canvas></canvas><script>draw(document.querySelector("div[hidden] img"))</script>', "{{Bild}}", { css: PLAIN_CSS });
+  assert.match(bodyOf(await renderLayout(drawn, ['<img src="frage.png">'], "question", options)), /frage\.png/);
 });

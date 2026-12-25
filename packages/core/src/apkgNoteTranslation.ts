@@ -442,7 +442,10 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     for (const ref of answerRefs) assign(ref.ordinal, cloze || ref.behindButton || ref.hidden ? "extra" : "answer");
     const answer = [...new Set(answerRefs.map((ref) => ref.ordinal))].filter((ordinal) => !question.includes(ordinal));
     if (cloze || question.length === 0) continue;
-    if (!displayed.length && revealed.length > 1) substitutes.set(revealed[0].ordinal, revealed.map((ref) => ref.ordinal));
+    // Only fields of one series, such as `Bild 1` and `Bild 2`: another one may hold the solution.
+    const series = (ref: TemplateRef) => model.fields[ref.ordinal].replace(/\d+/g, "");
+    const alike = displayed.length ? [] : revealed.filter((ref) => series(ref) === series(revealed[0]));
+    if (alike.length > 1) substitutes.set(alike[0].ordinal, alike.map((ref) => ref.ordinal));
     // A front that is entirely wrapped in `{{#Field}}` only exists when that field is filled, one wrapped in
     // `{{^Field}}` only when it is empty; a prompt holds one of the two, and the filled condition wins.
     const enclosing = (of: (ref: TemplateRef) => number[]) => displayed.length
@@ -783,10 +786,11 @@ function withinImage(shape: Extract<OcclusionShape, { kind: "rect" | "ellipse" |
     return polygon ? { kind: "polygon", points: shape.points.map(([x, y]) => [clamped(x), clamped(y)]) }
       : { ...shape, left: clamped(shape.left), top: clamped(shape.top), width: clamped(shape.width), height: clamped(shape.height) };
   }
-  const turned = !polygon && shape.angle ? Math.hypot(shape.width, shape.height) : 0;
   const edges = (axis: 0 | 1) => {
-    const [start, size] = polygon ? [] : axis ? [shape.top, shape.height] : [shape.left, shape.width];
-    const ends = polygon ? shape.points.map((point) => point[axis]) : [start! - turned, start! + size! + turned];
+    const [start, size, across] = polygon ? [0, 0, 0] : axis ? [shape.top, shape.height, shape.width] : [shape.left, shape.width, shape.height];
+    // The sides of a turned mask are fractions of different lengths, here for an image up to three times as long as wide.
+    const turned = polygon || !shape.angle ? 0 : Math.hypot(size, 3 * across);
+    const ends = polygon ? shape.points.map((point) => point[axis]) : [start - turned, start + size + turned];
     // A mask outside the image keeps its card.
     const near = Math.min(.999, clamped(Math.min(...ends)));
     return { start: near, size: Math.max(.001, clamped(Math.max(...ends)) - near) };

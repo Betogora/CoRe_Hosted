@@ -174,17 +174,23 @@ const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|so
 
 /** Stands for a control or field left out until `withoutRemains` has looked at what stands beside it. */
 export const LEFT_OUT_MARK = "\uE004";
-const NOTHING_SHOWN = String.raw`\s|&nbsp;|&#8203;|&zwnj;|[\u200b\u200c]|<\/?(?:a|b|div|span|strong)\b[^<>{}]*>|\{\{[#^/][^{}]*\}\}`;
-const [SEPARATOR, GAP] = ["[|•·]", `(?:${NOTHING_SHOWN})*`];
-const BETWEEN_SEPARATORS = new RegExp(`${SEPARATOR}(?:${GAP}${LEFT_OUT_MARK}${GAP}${SEPARATOR})+`, "g");
-const BESIDE_SEPARATOR = new RegExp(`(${LEFT_OUT_MARK}${GAP})${SEPARATOR}|${SEPARATOR}(?=${GAP}${LEFT_OUT_MARK})`, "g");
+const NOTHING_SHOWN = String.raw`\s|&nbsp;|&#8203;|&zwnj;|[\u200b\u200c]|<\/?(?:a|b|div|em|font|i|small|span|strong|u)\b[^<>{}]*>|\{\{[#^/][^{}]*\}\}`;
+const REMAINS = new RegExp(`(?:${NOTHING_SHOWN}|[|•·]|${LEFT_OUT_MARK})+`, "g");
 const ABOVE_LINE = new RegExp(`^((?:${NOTHING_SHOWN}|<\\/?(?:p|br)\\b[^<>{}]*>|${LEFT_OUT_MARK})*)<hr\\b[^>]*>`, "i");
 
-/** Leaves out the separators around what is left out, and the line below when nothing else stands above it. */
+/** Of the separators around what a template leaves out keeps one between two shown parts, and drops the line below when nothing else stands above it. */
 export function withoutRemains(html: string): string {
   if (!html.includes(LEFT_OUT_MARK)) return html;
-  return html.replace(BETWEEN_SEPARATORS, (run) => run[0] + run.slice(1).replace(/[\uE004|•·]/g, "")).replace(BESIDE_SEPARATOR, "$1")
-    .replace(ABOVE_LINE, (line, above: string) => above.includes(LEFT_OUT_MARK) ? (above.match(/<[^>]*>|\{\{[^{}]*\}\}/g) ?? []).join("") : line)
+  return html.replace(REMAINS, (run, offset: number) => {
+    if (!run.includes(LEFT_OUT_MARK)) return run;
+    const [before, after] = [html[offset - 1] ?? ">", html[offset + run.length] ?? "<"];
+    let keeps = before !== ">" && after !== "<" && (run.split(/[|•·]/).length > 2 || !/<\/?div\b/i.test(run));
+    return run.replace(/[|•·]/g, (separator) => {
+      const kept = keeps ? separator : "";
+      keeps = false;
+      return kept;
+    });
+  }).replace(ABOVE_LINE, (line, above: string) => above.includes(LEFT_OUT_MARK) ? (above.match(/<[^>]*>|\{\{[^{}]*\}\}/g) ?? []).join("") : line)
     .replaceAll(LEFT_OUT_MARK, "");
 }
 

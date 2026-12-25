@@ -691,6 +691,10 @@ test("Ist das erste Feld leer, aus dem ein Script wählt, fragt das nächste gef
 
   assert.deepEqual(graph.notes.map(({ content }) => content.interaction.kind === "reveal" && content.interaction.prompts[0].questionFieldIds), [["f1"], ["f2"]]);
   assert.deepEqual(graph.notes[1].content.fields.map((item) => item.role), ["answer", "prompt", "prompt"]);
+
+  const built = model("12", ["Frage", "Antwort", "Bild"], [["<script>build('{{Frage}}','{{Antwort}}','{{Bild}}')</script>", "<script>build('{{Frage}}','{{Antwort}}','{{Bild}}')</script>"]]);
+  const other = await translateAnkiPackage(ankiPackage({ models: { 12: built }, notes: [note("100", "12", ["", "Kahnbeinfraktur", "x"])], cards: [card("200", "100")] }), { importedAt: IMPORTED_AT });
+  assert.notEqual(other.notes[0].translator?.id, "generic", "kein anderes Feld springt ein, es könnte die Lösung sein");
 });
 
 test("Ohne Lösung im Feld fragt eine Karte wie in Anki nicht nach einer Eingabe", async () => {

@@ -23,6 +23,8 @@ export interface ImportCommitSettings {
   deckSettings: Partial<DeckSettings>;
   /** Cloud targets, loaded before the commit; local records go first. */
   reimportTargets?: ReimportTargets;
+  /** Anki GUIDs of more than one note of the package, which Anki keeps apart. */
+  sharedGuids: string[];
   source?: ImportSource;
   /**
    * Continues an interrupted import of the same package: cards it already took over still get their history. Otherwise,
@@ -67,7 +69,7 @@ const grouped = <T>(items: readonly T[], keyOf: (item: T) => string | null | und
 export async function runImportCommit(
   transact: <T>(work: (write: ReplicaWrite) => Promise<T>) => Promise<T>,
   chunks: AsyncIterable<ImportGraphChunk>,
-  { cardCount, deckSettings, reimportTargets, source, resume }: ImportCommitSettings,
+  { cardCount, deckSettings, reimportTargets, sharedGuids, source, resume }: ImportCommitSettings,
   onCommittedCards: (count: number) => void = () => {},
 ): Promise<ImportCommitResult> {
   const now = new Date().toISOString();
@@ -75,7 +77,8 @@ export async function runImportCommit(
   const persistedDeckIds = new Map<string, string>();
   const persistedNoteTypeSourceIds = new Map<string, string>();
   const persistedCardIds = new Map<string, string>();
-  // Anki keeps notes of one package that share a GUID, so each stored note stands for only one of them.
+  const shared = new Set(sharedGuids);
+  /** Stored notes stand for only one note of the package each. */
   const claimedNoteIds = new Set<string>();
   const counts = { keptLocalEdits: 0, olderInPackage: 0, missingInPackage: 0 };
   const targetSourceByAnkiId = new Map(reimportTargets?.noteTypeSources.map((target) => [target.ankiNotetypeId, target.id]));
@@ -149,8 +152,14 @@ export async function runImportCommit(
       const noteTypeSourceId = incoming.noteTypeSourceId ? persistedNoteTypeSourceIds.get(incoming.noteTypeSourceId) ?? incoming.noteTypeSourceId : null;
       const incomingCards = (incomingCardsByNote.get(incoming.id) ?? []).map((card) => ({ ...card, deckId: persistedDeckIds.get(card.deckId) ?? card.deckId }));
       const candidates = incoming.ankiGuid ? [...(localByGuid.get(incoming.ankiGuid) ?? []), ...(targetNotesByGuid.get(incoming.ankiGuid) ?? [])].filter((note) => !claimedNoteIds.has(note.id)) : [];
-      const ankiCardIds = new Set(candidates.length > 1 ? incomingCards.map((card) => card.ankiCardId) : []);
-      const existing = candidates.find((note) => [...(localCardsByNote.get(note.id) ?? []), ...(targetCardsByNote.get(note.id) ?? [])].some((card) => card.ankiCardId && ankiCardIds.has(card.ankiCardId))) ?? candidates[0];
+      let existing = candidates.at(0);
+      if (candidates.length > 1 || shared.has(incoming.ankiGuid ?? "")) {
+        const ankiCardIds = new Set(incomingCards.map((card) => card.ankiCardId));
+        const fields = JSON.stringify(incoming.content.fields);
+        // The stored note of a shared GUID may belong to a later one of the package.
+        existing = candidates.find((note) => [...(localCardsByNote.get(note.id) ?? []), ...(targetCardsByNote.get(note.id) ?? [])].some((card) => card.ankiCardId && ankiCardIds.has(card.ankiCardId)))
+          ?? candidates.find((note) => JSON.stringify(note.content.fields) === fields) ?? (shared.has(incoming.ankiGuid ?? "") ? undefined : existing);
+      }
       claimedNoteIds.add(existing?.id ?? incoming.id);
       if (!existing) {
         persistedNoteIds.set(incoming.id, incoming.id);

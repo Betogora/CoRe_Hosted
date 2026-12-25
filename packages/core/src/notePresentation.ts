@@ -401,17 +401,48 @@ function layoutAst(source: NoteTypeSource, template: LayoutTemplate) {
 
 /** Stands before Anki's `<hr id=answer>` while the sanitizer drops the id. */
 const ANSWER_MARK = "\uE000";
-/** Equal elements in a row hold the places a script fills with options. */
-const PLACEHOLDERS = /(<(\w+)\b[^>]*>[^<>{}]*\p{L}[^<>{}]*<\/\2>)(?:\s*\1)+/gu;
 /** Stands for the picture with its masks, and for an option or solution, which the app shows itself. */
 const PICTURE_MARK = "\uE001";
 const OPTION_MARK = "\uE002";
 const BLOCK_TAG = /(<\/?(?:br|div|hr|li|ol|p|section|table|tbody|td|tr|ul|h[1-6])\b[^>]*>)/i;
-/** Around every field between option marks, whose line keeps its content. */
+/** Around every field value, whose content is no text of the template. */
 const FIELD_MARK = "\uE003";
+/** Equal elements in a row hold the places a script fills with options. */
+const PLACEHOLDERS = /(<(\w+)\b[^>]*>([^<>]+)<\/\2>)(?:\s*\1)+/g;
+/** What stands in a line of its own above an option or the solution. */
+const OPTION_LABEL = /^(?:\(?[a-z\d]{1,2}[).:]?|(?:(?:richtige?|korrekte?|correct|right)\s+)?(?:antwort(?:en|möglichkeiten)?|lösung(?:en)?|optionen|answers?|solutions?|options|choices)\s*:?)$/i;
+const tagsOf = (html: string) => (html.match(/<[^>]*>/g) ?? []).join("");
+
 /** A line that only labels an option, the solution or, as `x %`, the result a script fills in goes with it. */
-const withoutOptionLines = (html: string) => html.split(FIELD_MARK).map((text, index) => index % 2 ? text
-  : text.split(BLOCK_TAG).map((line) => line.includes(OPTION_MARK) || /\bx %/.test(line) ? (line.match(/<[^>]*>/g) ?? []).join("") : line).join("")).join("");
+function withoutOptionLines(html: string) {
+  const lines = html.replace(PLACEHOLDERS, (row, _first, _tag, text: string) => /\p{L}/u.test(text) ? "" : row).split(BLOCK_TAG);
+  let above = false;
+  for (let index = lines.length - 1; index >= 0; index -= 2) {
+    const line = lines[index];
+    if (line.includes(OPTION_MARK) || /\bx %/.test(line)) {
+      lines[index] = line.split(FIELD_MARK).map((part) => part.includes(OPTION_MARK) || /\bx %/.test(part) ? tagsOf(part) : part).join(FIELD_MARK);
+      above = true;
+    } else if (notePlainText(line)) {
+      if (above && OPTION_LABEL.test(notePlainText(line))) lines[index] = tagsOf(line);
+      above = false;
+    }
+  }
+  return lines.join("").replace(/<li\b[^>]*>\s*<\/li>|<table\b[^>]*>(?:\s|<\/?(?:tbody|thead|tr|td|th)\b[^>]*>)*<\/table>/gi, "");
+}
+
+/** Clears the texts of the template of what belonged to parts left out; the values between the marks stay as they are. */
+function withoutLeftOut(html: string, options: boolean) {
+  if (!options && !html.includes(LEFT_OUT_MARK)) return html.replaceAll(FIELD_MARK, "");
+  const parts = html.split(FIELD_MARK);
+  const values: string[] = [];
+  let texts = parts[0];
+  for (let index = 1; index < parts.length; index += 2) {
+    if (parts[index].trim()) { values.push(parts[index]); texts += FIELD_MARK; }
+    texts += parts[index + 1];
+  }
+  const cleared = withoutRemains(options ? withoutOptionLines(texts) : texts).split(FIELD_MARK);
+  return cleared.map((text, index) => text + (values[index] ?? "")).join("");
+}
 
 interface CoreTemplate {
   front: SafeTemplateAstNode[];
@@ -425,7 +456,7 @@ interface CoreTemplate {
   /** Fields that only stand inside tags: a link behind a control, or values for a script. */
   inTags: string[];
   inScripts: string[];
-  /** Front fields in `<div hidden>`, which has no name for a script to show it: a picture there loads for the back and may hold its solution. */
+  /** Front fields in `<div hidden>`, unless a script there looks for it or draws: a picture then only loads for the back and may hold its solution. */
   preloaded: string[];
   /** A field as the CSS shows it on a side. */
   field: Record<"question" | "answer", ReturnType<typeof visibleField>>;
@@ -438,7 +469,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const fieldIds = (nodes: SafeTemplateAstNode[]) => flat(nodes).flatMap((node) => node.kind === "field" && !node.filters.some((filter) => filter === "type" || filter.startsWith("tts")) ? [node.fieldId] : []);
     const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side) =>
       // A logo or icon of the template gets its size from the CSS; a picture from a field sits in a tag of its own.
-      visibleTemplate(needsScript(template) ? side.replace(PLACEHOLDERS, "") : side, source.css, template.ordinal).replace(/<img\b(?![^>]*(?:\{\{|\s(?:width|height)\s*=))/gi, '<img class="core-template-image"'));
+      visibleTemplate(side, source.css, template.ordinal).replace(/<img\b(?![^>]*(?:\{\{|\s(?:width|height)\s*=))/gi, '<img class="core-template-image"'));
     const cleaned = sides.map((side) => sanitizeNoteHtml(side).replace(/\{\{[^{}]*\}\}/g, (field) => field.replace(/&lt;/g, "<").replace(/&gt;/g, ">")));
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
     const [front, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
@@ -468,7 +499,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
       })),
       concealed,
       inScripts: invisible(scriptFieldUses(`${template.front}${template.back}`).join("")),
-      preloaded: fieldIds(templateNodes(source, [...markupFront.matchAll(/<(\w+) hidden>\s*(\{\{[^{}]*\}\})\s*<\/\1>/gi)].map((match) => match[2]).join(""))),
+      preloaded: /<canvas\b|\[hidden\]|\(\s*["'`][^"'`]*\bimg\b/i.test(template.front) ? [] : fieldIds(templateNodes(source, [...markupFront.matchAll(/<(\w+) hidden>\s*(\{\{[^{}]*\}\})\s*<\/\1>/gi)].map((match) => match[2]).join(""))),
       inTags: invisible(markupFront + markupBack).filter((id) => !concealed.front.includes(id) && !concealed.back.includes(id)),
       field: { question: visibleField(template.front, source.css, template.ordinal, "front"), answer: visibleField(template.back, source.css, template.ordinal, "back") },
     };
@@ -577,7 +608,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         inTag = !core?.template.clean && (inTag ? !node.value.includes(">") || OPEN_TAG.test(html.slice(tagStart)) : endsInTag(node));
       }
       else if (node.kind === "front-side") {
-        html += context.special.FrontSide;
+        html += core ? FIELD_MARK + context.special.FrontSide + FIELD_MARK : context.special.FrontSide;
         repeating = false;
         context.shown.add("special:FrontSide");
       }
@@ -625,13 +656,13 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shown);
         const hinted = core?.side === "question" && core.fields.get(node.fieldId)?.role === "hint" && !node.filters.includes("hint") && !emptyField(filtered)
           && html.lastIndexOf("<details") <= html.lastIndexOf("</details");
-        const mark = core?.stand === OPTION_MARK && !inTag ? FIELD_MARK : "";
+        const mark = core && !inTag ? FIELD_MARK : "";
         html += mark + (inTag ? escapeHtml(notePlainText(filtered)) : hinted ? hintHtml(node.sourceName, filtered) : filtered) + mark;
       }
     }
   };
   walk(nodes);
-  return withoutRemains(html);
+  return core ? withoutLeftOut(html, core.stand === OPTION_MARK) : html;
 }
 
 /** Without a plain `{{cloze:}}` on the side, `{{type:cloze:}}` shows its deletion. */
@@ -680,9 +711,8 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const replacesFront = cloze || occlusion;
   const stand = occlusion ? PICTURE_MARK : interaction.kind === "choice" ? OPTION_MARK : null;
   const context: CoreContext = { ...questionContext(input), cloze: cloze ? "keep" : null, accent, uses: new Set(), withheld: new Set(), asked: null, stand, template: prepared };
-  const expanded = (nodes: SafeTemplateAstNode[], sideContext: CoreContext) => stand === OPTION_MARK ? withoutOptionLines(expandSide(nodes, sideContext)) : expandSide(nodes, sideContext);
   const blocks = (items: NoteField[]) => items.map((field) => `<div class="core-note-field">${styledField(field, field.name, context)}</div>`).join("");
-  let question = expanded(front, context);
+  let question = expandSide(front, context);
   // A script was meant to fill the front: the fields that ask follow its own text, above what it folds away.
   const prompt = interaction.kind === "reveal" && interaction.prompts.find((item) => item.key === card.promptKey);
   const asking = cloze ? context.deletion ? [] : note.content.fields.filter((field) => field.role === "prompt" && hasCloze(field.html, context.ordinal))
@@ -709,7 +739,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   const answerContext: CoreContext = { ...context, side: "answer", solved: true, shown: new Set(), uses: new Set(), asked: replacesFront ? null : context.uses, deletion: false, typedCloze: null };
   // Of the front only what stands around the text is repeated.
   if (replacesFront) answerContext.special = { ...context.special, FrontSide: expandLayout(front, { ...context, cloze: "skip", shown: new Set() }) };
-  let answer = expanded(back, answerContext);
+  let answer = expandSide(back, answerContext);
   if (replacesFront) answer = (cloze ? answerContext.deletion : answer.includes(PICTURE_MARK)) ? answer + addedText : question + answer;
   if (answer.includes("<details")) answer = answer.replace(/<details\b[^>]*>\s*<summary\b[^>]*>\s*<\/summary>\s*<\/details>/gi, "");
   const withheld = [...context.withheld].filter((id) => !answerContext.shown.has(id));

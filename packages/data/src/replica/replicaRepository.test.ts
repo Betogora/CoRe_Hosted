@@ -685,13 +685,13 @@ test("neue Unterstapel eines Reimports übernehmen den Pfad ihres lokal verschob
 
 test("Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt, auch über Blockgrenzen und beim zweiten Import", async () => {
   const repository = await openRepository(workspaceState(0));
-  const load = (run: string, order: string[]) => repository.commitImportGraph(importGraph([
+  const load = (run: string, order: string[]) => repository.commitImportGraph(createTestImportGraph({ deckCount: 1, cardCount: 2, ankiGuids: order.map(() => "guid-doppelt") }, () => [
     { kind: "decks", decks: [{ id: `deck-${run}`, ankiDeckId: "anki-deck", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] },
     ...order.map((name): ImportGraphChunk => {
       const { note, cards } = importedNote(`${run}-${name}`, "guid-doppelt", `Frage ${name}`);
       return { kind: "notes", notes: [note], cards: cards.map((card) => ({ ...card, id: `${run}-karte-${name}`, deckId: `deck-${run}`, ankiCardId: `anki-${name}` })), noteSources: [] };
     }),
-  ], 2), { deckSettings: {} });
+  ]), { deckSettings: {} });
   const stored = async () => (await repository.loadNoteGraphs(["erst-A", "erst-B"])).flatMap((graph) => graph ? [[graph.note.id, graph.note.content.fields[0].html, graph.cards.map((card) => card.id)]] : []).sort();
   const expected = [["erst-A", "Frage A", ["erst-karte-A"]], ["erst-B", "Frage B", ["erst-karte-B"]]];
 
@@ -699,6 +699,9 @@ test("Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt, auch
   assert.deepEqual(await stored(), expected);
   await load("dann", ["B", "A"]);
   assert.deepEqual(await stored(), expected, "die Anki-Karten-ID ordnet zu, nicht die Reihenfolge");
+  await load("neu", ["C", "B", "A"]);
+  assert.deepEqual(await stored(), expected, "eine neue Notiz mit derselben GUID übernimmt keine gespeicherte");
+  assert.equal((await repository.loadNoteGraphs(["neu-C"]))[0]?.note.content.fields[0].html, "Frage C");
   assert.equal(repository.getShellState().decks.find((deck) => deck.name === "Anki")?.id, "deck-erst");
   repository.close();
 });
