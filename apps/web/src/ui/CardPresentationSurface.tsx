@@ -1,6 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { finishFieldTiming } from "../fieldTimings.ts";
+import { TARGET_ATTRIBUTE } from "#core/cardScriptProtocol.ts";
 import { resolvePresentationMedia, ZOOMABLE_IMAGE } from "#core/presentationFrame.ts";
 import type { NotePresentationResult } from "#core/notePresentation.ts";
 import { CloseButton } from "./actionUi.tsx";
@@ -78,7 +79,12 @@ export interface CardPresentationSurfaceProps {
   /** Loaded ahead and absent for people and assistive technology until shown; showing it ends the field timing. */
   concealed?: boolean;
   onLoad?: () => void;
+  /** A click on, or an entry into, what the card's scripts listen to, by its number in the frame. */
+  onAction?: (target: number, value?: string) => void;
 }
+
+/** Fields that take an entry report it once it is made; a click only focuses them. */
+const ENTRY_FIELD = "select,textarea,input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=image])";
 
 export function CardPresentationSurface({
   presentation,
@@ -90,6 +96,7 @@ export function CardPresentationSurface({
   scrollTargetId,
   concealed = false,
   onLoad,
+  onAction,
 }: CardPresentationSurfaceProps) {
   const [fontFaceCss, setFontFaceCss] = React.useState(cachedPresentationFontCss);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
@@ -98,6 +105,8 @@ export function CardPresentationSurface({
   const loadedRef = React.useRef(false);
   const concealedRef = React.useRef(concealed);
   concealedRef.current = concealed;
+  const onActionRef = React.useRef(onAction);
+  onActionRef.current = onAction;
   const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
 
   React.useEffect(() => {
@@ -176,7 +185,19 @@ export function CardPresentationSurface({
               const forwarded = new KeyboardEvent("keydown", { key, code, repeat, ctrlKey, metaKey, altKey, shiftKey, isComposing, bubbles: true, cancelable: true });
               if (!frameRef.current?.dispatchEvent(forwarded)) event.preventDefault();
             });
+            frameDocument?.addEventListener("change", (event) => {
+              const field = event.target as HTMLInputElement;
+              const target = field.getAttribute(TARGET_ATTRIBUTE);
+              if (target !== null && field.matches(ENTRY_FIELD)) onActionRef.current?.(Number(target), field.value);
+            });
             frameDocument?.addEventListener("click", (event) => {
+              const pressed = (event.target as Partial<Element> | null)?.closest?.(`[${TARGET_ATTRIBUTE}]`);
+              if (pressed && onActionRef.current && !(event.target as Element).closest("a[href]")) {
+                if (pressed.matches(ENTRY_FIELD)) return;
+                event.preventDefault();
+                onActionRef.current(Number(pressed.getAttribute(TARGET_ATTRIBUTE)));
+                return;
+              }
               const image = zoomableImage(event.target);
               if (!image) return;
               event.preventDefault();

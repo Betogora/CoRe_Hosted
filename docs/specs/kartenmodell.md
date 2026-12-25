@@ -65,7 +65,13 @@ Karte
 - Single Choice deckt mit der Auswahl auf, Multiple Choice und Kprim erst nach ausdrücklicher Prüfung.
 - **Ausnahme Originallayout** ([ADR-047](../decisions.md#adr-047--originallayout-importierter-karten)): Generisch übersetzte Importe, deren Notiztyp ohne Script eigene Bausteine gestaltet, erscheinen ohne Schalter im Layout ihres Autors, mit CoRe-Bedienung. Passt das CSS nur Ankis Standardkarte an (etwa Schrift, Farben, Bildgröße, Lücken), gilt das CoRe-Design. Auch hier bleibt die Frage beim Aufdecken stehen: Zeigt die Rückseite einer Frage–Antwort-Karte nichts von der Frage, setzt CoRe sie davor; wiederholt sie einen Teil, gilt das Layout des Autors. Bei leerer Vorderseite gilt das CoRe-Design mit Hinweis.
 - Formeln werden gesetzt, ein `[latex]`-Block als Text mit seinen Formeln; bei Fehlern bleibt der Quelltext sichtbar.
-- Skripte aus Karten werden nie ausgeführt.
+- **Scripts aus Vorlagen** ([ADR-063](../decisions.md#adr-063--karten-scripts-in-einem-interpreter-ohne-außenwelt)) laufen nur in einer abgeschlossenen Umgebung, aus der allein der Text der fertigen Karte herauskommt. Für sie gilt:
+  - Kein Netz, kein Speicher, kein Zugriff auf App, Lernstand oder andere Karten. Bilder, Töne und Schriften kommen nur aus dem Paket; Links bleiben nur, wenn der Autor sie so geschrieben hat.
+  - Jeder Lauf endet nach einer festen Zahl von Rechenschritten, und dieselbe Karte sieht auf jedem Gerät gleich aus. Gemischte Optionen stehen auf Vorder- und Rückseite gleich und bei der nächsten Wiederholung neu.
+  - Die Karte erscheint im Originallayout, auch ohne eigene Bausteine. Die Vorderseite zeigt, was Anki dort zeigt; eingetippt wird wie sonst über CoRe.
+  - Knöpfe, Auswahl und Aufklappen der Vorlage wirken wie in Anki, ändern aber nie eine Bewertung.
+  - Gelingt der Lauf nicht vollständig, erscheint die Karte wie ohne Scripts, nie halb.
+  - Auswahlfragen und Bildverdeckungen, die CoRe selbst erkennt, behalten ihre CoRe-Bedienung; ihre Scripts laufen nicht.
 
 ### Tags
 

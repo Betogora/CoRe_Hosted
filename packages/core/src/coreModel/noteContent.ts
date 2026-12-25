@@ -11,6 +11,7 @@ import type {
   RevealPrompt,
 } from "../coreTypes.ts";
 import { sanitizeNoteHtml, sanitizeStyledNoteHtml, stripSanitizedHtml } from "../htmlSafety.ts";
+import { showsOwnTemplate } from "../originalLayout.ts";
 import { objectRecord } from "../objectRecord.ts";
 import { normalizeTags } from "./tags.ts";
 
@@ -276,12 +277,12 @@ export function noteContentMediaRefs(content: NoteContent): string[] {
   return [...refs].sort();
 }
 
-/** `translatorId` of the note: the original layout of generic imports needs the author's inline declarations. */
+/** `translatorId` of the note: a note type's own template needs the author's inline declarations. */
 export function parseNoteContent(input: unknown, translatorId?: string): NoteContentParseResult {
   const errors: string[] = [];
   const source = objectRecord(input);
   if (source.schemaVersion !== 1) errors.push("Unbekannte Version des Inhaltsschemas.");
-  const fields = parseFields(source.fields, errors, translatorId === "generic" ? sanitizeStyledNoteHtml : sanitizeNoteHtml);
+  const fields = parseFields(source.fields, errors, showsOwnTemplate(translatorId) ? sanitizeStyledNoteHtml : sanitizeNoteHtml);
   const interaction = parseInteraction(source.interaction, fields, errors);
   const speech = parseSpeech(source.speech, new Set(fields.map((field) => field.id)), errors);
   if (errors.length > 0) return { ok: false, errors };

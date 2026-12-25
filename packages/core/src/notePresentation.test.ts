@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { CardScripts, CardScriptSides } from "./cardScriptProtocol.ts";
 import test from "node:test";
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import type { NoteContent, NoteField, OcclusionShape } from "./coreTypes.ts";
@@ -293,7 +294,7 @@ function layoutSource(names: string[], front: string, back: string, options: { c
 
 async function renderLayout(source: NoteTypeSource | null, values: string[], side: "question" | "answer", options: {
   fields?: Array<[string, NoteField["role"]]>; interaction?: NoteContent["interaction"]; promptKey?: string; translator?: string; tags?: string[];
-  typedAnswer?: string; mode?: NotePresentationTheme["mode"]; deckName?: string; layoutMedia?: Record<string, string>;
+  typedAnswer?: string; mode?: NotePresentationTheme["mode"]; deckName?: string; layoutMedia?: Record<string, string>; scripts?: CardScripts;
 } = {}) {
   const fields = (options.fields ?? POKEMON_FIELDS).map(([name, role], ordinal): NoteField => ({ id: `f${ordinal}`, name, role, html: values[ordinal] ?? "" }));
   const value = content(options.interaction ?? { kind: "reveal", prompts: [{ key: "anki-0", name: "Bilderkennung", instruction: "", questionFieldIds: ["f1", "f2", "f3"], answerFieldIds: ["f0"], requires: null, typeInFieldId: null }] }, fields);
@@ -301,7 +302,7 @@ async function renderLayout(source: NoteTypeSource | null, values: string[], sid
   const graph = createNote({ content: value, deckId: "deck", layoutMedia: options.layoutMedia ?? { "_logo.png": "a".repeat(40) } });
   const note = { ...graph.note, noteTypeSourceId: "vorlage", translator: { id: options.translator ?? "generic", version: 3 } };
   const card = graph.cards.find((item) => item.promptKey === (options.promptKey ?? "anki-0"))!;
-  return renderCard({ note, card, side, surface: "review", theme: { ...theme, mode: options.mode ?? "light" }, typedAnswer: options.typedAnswer, noteTypeSource: source, deckName: options.deckName });
+  return renderCard({ note, card, side, surface: "review", theme: { ...theme, mode: options.mode ?? "light" }, typedAnswer: options.typedAnswer, noteTypeSource: source, deckName: options.deckName, scripts: options.scripts });
 }
 
 test("Originallayout setzt Zeilen aus mehreren Feldern wie das Template zusammen", async () => {
@@ -316,6 +317,74 @@ test("Originallayout setzt Zeilen aus mehreren Feldern wie das Template zusammen
   const answer = await renderLayout(source, pokemon, "answer");
   assert.match(answer.srcdoc, /<hr id="answer" \/><div class="name">Karpador<\/div>/);
   assert.equal(answer.accessibleText, "??? · Generation X Karpador");
+});
+
+const SCRIPTED_FRONT = '<setting id="art">eins</setting>{{Nummer}} <a href="https://autor.example/hilfe">Hilfe</a><script>build("{{Name}}")</script>';
+/** Renders a card whose scripts left `html`, `styles` and body attributes. */
+async function renderScripted(html: string, options: { styles?: string[]; body?: Record<string, string>; side?: "question" | "answer"; front?: string; media?: string[]; css?: string; result?: null; translator?: string } = {}) {
+  const page = { html, styles: options.styles ?? [], body: options.body ?? {}, root: {} };
+  const asked: CardScriptSides[] = [];
+  const result = await renderLayout(layoutSource(POKEMON_NAMES, options.front ?? SCRIPTED_FRONT, "{{FrontSide}}<hr id=answer>{{Name}}", { css: options.css }), ["Karpador", "129", "X"], options.side ?? "question", {
+    translator: options.translator,
+    scripts: { media: new Set(options.media ?? ["pk0129.png", "_logo.png"]), run: async (sides) => { asked.push(sides); return options.result === null ? null : { question: page, answer: page, errors: [] }; } },
+  });
+  return { ...result, asked, body: result.srcdoc.slice(result.srcdoc.indexOf("<body")) };
+}
+
+test("Karten mit Scripts: das Ergebnis der Scripts erscheint im Originallayout, ohne eines bleibt der Weg ohne Scripts", async () => {
+  const shown = await renderScripted('<div id="ziel">129 <button data-core-target="0">Prüfen</button></div>', { styles: [".ziel{color:red}"], body: { class: "card card1 fertig" } });
+  assert.deepEqual([shown.layout, shown.scripted], ["original", true]);
+  assert.match(shown.body, /<body class="card card1 fertig">[\s\S]*<button data-core-target="0">Prüfen<\/button>/);
+  assert.match(shown.srcdoc, /\.ziel\{color:red\}/);
+  assert.match(shown.asked[0].question, /<setting id="art">eins<\/setting>129/);
+  for (const result of [await renderScripted("", { result: null }), await renderScripted("  "), await renderScripted("x", { translator: "multiple-choice-for-anki" })]) {
+    assert.deepEqual([result.layout, result.scripted], ["core", undefined]);
+  }
+  assert.equal((await renderScripted("x", { front: "{{Nummer}}" })).asked.length, 0, "ohne Script läuft nichts");
+});
+
+test("Karten mit Scripts: kein erzeugtes Script, Ereignis oder eingebettetes Dokument gelangt in den Rahmen", async () => {
+  for (const attack of [
+    "<script>alert(1)</script>", "<scr<script></script>ipt>alert(1)</script>", '<img src="pk0129.png" onerror="alert(1)">', "<svg onload=alert(1)><script>alert(1)</script></svg>",
+    '<svg><animate attributeName="href" values="javascript:alert(1)"/><set attributeName="onload" to="alert(1)"/></svg>', '<svg><foreignObject><iframe srcdoc="<script>alert(1)</script>"></iframe></foreignObject></svg>',
+    '<iframe src="javascript:alert(1)"></iframe>', '<object data="data:text/html,<script>alert(1)</script>"></object>', '<embed src="x.swf">', '<math><mtext></mtext><mglyph><style><!--</style><img title="--&gt;&lt;img src=1 onerror=alert(1)&gt;">',
+    '<details open ontoggle="alert(1)">x</details>', '<button formaction="javascript:alert(1)">x</button>', '<form action="https://evil.example"><input name="a"></form>', '<a href="javascript:alert(1)">x</a>',
+    '<base href="https://evil.example/">', '<meta http-equiv="refresh" content="0;url=https://evil.example/">', '<link rel="stylesheet" href="https://evil.example/a.css">', '<template><script>alert(1)</script></template>',
+    '<noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript>', '<x-eigen onclick="alert(1)" is="x">x</x-eigen>', '</div></body><script>alert(1)</script>', '<plaintext><script>alert(1)</script>',
+  ]) {
+    const { body } = await renderScripted(`129 ${attack}`, { body: { class: "card", onload: "alert(1)", 'data-x"><script>alert(1)</script>': "1" }, media: ["pk0129.png", "x"] });
+    // Text in a harmless attribute stays text; only addresses count there.
+    const tags = body.match(/<[^>]*>/g)!.join("").replace(/\s(?!href|src|action|formaction)([\w-]+)="[^"]*"/g, " $1");
+    assert.doesNotMatch(tags, /<script|<iframe|<object|<embed|<form|<base|<meta|<link|<animate|<set\b|<foreignobject|<template|<noscript|<plaintext|\son\w+|javascript:|formaction|srcdoc=|evil\.example/i, attack);
+  }
+});
+
+test("Karten mit Scripts: erzeugte Adressen führen nur zu Dateien des Pakets, Verweise nur dorthin, wohin der Autor sie schrieb", async () => {
+  const carried = "https://evil.example/?frage=129";
+  const { body, srcdoc, mediaReferences } = await renderScripted([
+    `129<img src="${carried}" srcset="${carried} 2x">`, `<img src="//evil.example/129">`, `<img src="\\\\evil.example/129">`, `<video poster="${carried}" src="${carried}"></video>`, `<audio src="${carried}"></audio>`,
+    `<a href="${carried}">x</a><a href="https://autor.example/hilfe?129">x</a><a id="gut" href="https://autor.example/hilfe">x</a>`, `<div style="background:url(${carried})">x</div>`,
+    `<svg><image href="${carried}"/><use href="${carried}#a"/><path fill="url(${carried})" d="M0 0"/></svg>`, '<img id="bild" src="PK0129.png?a=1">', '<img src="fremd.png">',
+  ].join(""), {
+    styles: [`.a{background:url(${carried})}.b{background:url("//evil.example/129")}@import "${carried}";@import url(${carried});.c{background:url(_logo.png)}</style><script>alert(1)</script>`],
+  });
+  assert.doesNotMatch(srcdoc, /evil\.example|fremd\.png|hilfe\?129|<\/style>(?!<\/head>)/);
+  assert.match(body, /<a[^>]* id="gut" href="https:\/\/autor\.example\/hilfe"/);
+  assert.match(body, /<img id="bild" src="pk0129\.png" \/>/);
+  assert.deepEqual(mediaReferences, ["pk0129.png", "_logo.png"]);
+  assert.match(srcdoc, /default-src 'none'/);
+});
+
+test("Karten mit Scripts: eigene Elemente und Attribute des Autors behalten ihre Regeln unter harmlosen Namen", async () => {
+  const { srcdoc, body } = await renderScripted('<setting id="art">eins</setting><div theme="dunkel" data-theme="x">129</div>', { css: 'setting, div > setting:hover{display:none}#setting{color:red}[theme="dunkel"] p{color:blue}[data-theme]{top:0}' });
+  assert.match(body, /<x-setting id="art">eins<\/x-setting><div data-x-theme="dunkel" data-theme="x">129<\/div>/);
+  assert.match(srcdoc, /x-setting, div > x-setting:hover\{display:none\}#setting\{color:red\}:is\(\[theme="dunkel"\],\[data-x-theme="dunkel"\]\) p\{color:blue\}\[data-theme\]\{top:0\}/);
+});
+
+test("Karten mit Scripts: Formeln und Töne entstehen nur aus Text, versteckter Text bleibt versteckt", async () => {
+  const { body } = await renderScripted('129<div hidden>Karpador</div><span class="cloze" data-cloze="\\(x^2\\) [sound:geheim.mp3]">[...]</span>');
+  assert.match(body, /<div hidden[^>]*>Karpador<\/div>/);
+  assert.doesNotMatch(body, /class="katex|<audio/);
 });
 
 test("Originallayout setzt Felder in Attributen als Text ein und entfernt Nachladen und Schadcode aus Template und CSS", async () => {

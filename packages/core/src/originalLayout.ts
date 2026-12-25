@@ -33,6 +33,12 @@ export function hasOwnDesign(css: string): boolean {
     .some(({ selector }) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
 }
 
+/**
+ * Whether contents of a translator can appear in the note type's own template. The others draw them with CoRe's own
+ * controls; AnKing's and unfitting contents are a plain list, which stands in where the template's scripts do not run.
+ */
+export const showsOwnTemplate = (translatorId: string | undefined) => translatorId === "generic" || translatorId === "anking" || translatorId === "field-list";
+
 // Templates can hold a hundred kilobytes of script, and every card asks again.
 const scripted = new WeakMap<object, boolean>();
 export function needsScript(template: { front: string; back: string }): boolean {

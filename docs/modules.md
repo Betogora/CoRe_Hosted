@@ -66,6 +66,7 @@ Befehlsmodule laufen ohne React; `workspace.ts` erzeugt sie je Arbeitsbereich au
 | `statisticsModel.ts`, `studyHeatmapModel.ts` | Statistikreihen, Tageszähler, Streak, Kalender |
 | `creationWorkflow.ts`, `creationBatch.ts`, `manualCreationDraft.ts` | manuelle Erstellung mit Bildverdeckung, Medienvorbereitung und Entwurf im Tab |
 | `notePresentation.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
+| `cardScripts.ts`, `cardScriptWorker.ts`, `cardScriptEngine.ts`, `cardScriptProtocol.ts`, `packages/core/engine/` | Scripts importierter Karten: Client, Worker, Interpreter, Vertrag und Quellen des Interpreters |
 | `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung |
 | `textImport.ts` | Text- und CSV-Import |
 | `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format und Operationen |

@@ -89,7 +89,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - Konto-IDs sind `uuid`: neue UUIDv7, feste UUIDv5 eines Namens (ADR-056).
 - Fremdpayloads bleiben `unknown`, bis das besitzende Modul sie validiert; ohne zentrale Sammelvalidierung und Anbieter-Adapterebene.
 - React kennt keine Parser-, Storage-, RLS-, Scheduler-, Provider- oder Persistenzdetails. Fehler des APKG-Workers bleiben sichtbar, ohne stillen Direktparser-Retry.
-- Gerendertes HTML wird nie persistiert. Kartenrahmen führen kein Script aus und laden nichts von außen.
+- Gerendertes HTML wird nie persistiert. Kartenrahmen führen kein Script aus und laden nichts von außen; Scripts der Vorlagen laufen nur im Interpreter (ADR-063).
 - Ownership stammt aus Supabase Auth, nie aus veränderbaren User-Metadaten; RLS schützt jede Nutzertabelle.
 
 ## Inhalte und Karten
@@ -118,6 +118,8 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - Feld-HTML durchläuft `sanitizeNoteHtml`, beim Speichern generisch übersetzter Notizen `sanitizeStyledNoteHtml`, das ihre Inline-Gestaltung für das Originallayout behält; Vorlagen-HTML durchläuft `sanitizeLayoutHtml` (`htmlSafety.ts`). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.
 - `safeTemplate.ts` liefert mit `visibleTemplate` die Vorlage ohne Scripts, Bedienelemente und alles, was ihr CSS auf der Seite versteckt, aber mit den Wörtern aus `::before` und `::after`. `visibleField` wertet dasselbe CSS im Inhalt eines Felds aus. Daraus bestimmt der Übersetzer die Fragefelder und der Renderer den Vorlagenaufbau im CoRe-Design; Varianten und die Feldliste folgen den Feldrollen.
 - Originallayout (ADR-047): Die Regel steht einmal in `originalLayout.ts`, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über `NoteLayoutContext`, den die App an die replizierten `noteTypeSources` und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose. Unter dem CSS des Stapels liegt Ankis Grundgestaltung aus `presentationFrame.ts` (Schriftgröße, Ränder, Links, Hintergrund), weil Vorlagen darauf aufbauen.
+- Karten-Scripts (ADR-063): `renderCard` gibt beide Seiten in Ankis Markup an `CardScripts` (`cardScriptProtocol.ts`) und macht aus dem Ergebnis über `sanitizeScriptedHtml` das Originallayout. `apps/web/src/cardScripts.ts` liefert Startwert, Dateien des Pakets und Klicks und lädt den Worker mit `cardScriptEngine.wasm` erst bei der ersten Karte, die ihn braucht. Jede Karte bekommt eine frische Kopie des vorbereiteten Speichers. `packages/core/engine/` hält die Quellen dieser Datei: C-Anbindung, Zählwerk und das nachgebildete Dokument (`document.ts`), das im Interpreter läuft und keinen App-Code importiert. Bedienbare Elemente tragen im Rahmen `data-core-target`; `CardPresentationSurface` meldet Klicks darauf an den Host, der die Karte neu rendert.
+- Eigene Elemente und Attribute eines Autors stehen im Rahmen unter Namen mit Bindestrich (`x-…`, `data-x-…`), denen kein Browser je eine Bedeutung gibt; das CSS folgt.
 - Vorgerenderte Ergebnisse und aufgelöste Medien werden je Inhaltsobjekt bzw. Medienmenge geteilt; Varianten sind eigene Objekte und teilen nichts mit ihrem Original.
 
 ## Persistenz, Sync und Medien
@@ -239,7 +241,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - Standardtypen zählen nur mit unveränderten Standardvorlagen, weil Anki `originalStockKind` auch an geklonte Notiztypen vergibt.
 - Der generische Übersetzer leitet Feldrollen aus der Position im Template ab, das `compileSafeTemplate` ohne Scripts auswertet. Ein Inhalt, der zu keinem Übersetzer passt, wird Feldliste (`field-list`), statt verloren zu gehen.
 - Der Lernstand folgt einem FSRS-7-Replay der vollständigen Historie, sonst Ankis FSRS-Gedächtnis, klassischem Intervall oder bleibt neu.
-- Medien zählen nur aus `src`, `poster` und `[sound:…]`; je SHA-1 bleibt eine Datei, nur referenzierte kommen mit.
+- Medien zählen nur aus `src`, `poster` und `[sound:…]`; je SHA-1 bleibt eine Datei, nur referenzierte kommen mit. Vorlagen mit Scripts behalten dazu jede Datei mit `_` am Anfang, deren Name in Vorlage, CSS oder einem ihrer Scripts steht.
 - `noteTypeSources` (Vorlage je Notiztyp) und `noteSources` (rohe Feldwerte je Inhalt) sind die Eingabe jeder Neuübersetzung. Ankis Format- und Templatedetails stehen in der [Anki-Referenz](anki-format-analysis.md).
 
 ### Neuübersetzung

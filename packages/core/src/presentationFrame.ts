@@ -6,9 +6,10 @@ export const ZOOMABLE_IMAGE = "img:not(:is(a, .core-occlusion, #image-occlusion-
 /**
  * `cardClass` marks the original layout of an imported card: body and root carry Anki's `card`/`nightMode` classes and
  * the template's CSS brings its own typography. Anki's `#qa` around the card keeps a `.card` with a flex or grid layout
- * from arranging the template's elements.
+ * from arranging the template's elements. `around` holds the sanitized attributes that the card's own scripts gave the
+ * two.
  */
-export function buildSrcdoc(html: string, css: string, theme: CoreTheme, reviewSurface = false, cardClass = ""): string {
+export function buildSrcdoc(html: string, css: string, theme: CoreTheme, reviewSurface = false, cardClass = "", around: { body: Record<string, string>; root: Record<string, string> } = { body: {}, root: {} }): string {
   const background = reviewSurface ? "transparent" : theme === "dark" ? "#17151f" : "#ffffff";
   const foreground = theme === "dark" ? "#f4f0ff" : cardClass ? "#020202" : "#211b2b";
   const separator = theme === "dark" ? "#536078" : "#d5dbe5";
@@ -25,15 +26,19 @@ export function buildSrcdoc(html: string, css: string, theme: CoreTheme, reviewS
   // The original layout keeps the template's card background up to the frame's rounded edge: a reserved scrollbar
   // gutter would leave an unpainted strip there, and the content-sized review frame never scrolls anyway.
   const reviewOverrides = !reviewSurface || cardClass ? "" : "html{scrollbar-gutter:stable}html,body{background:transparent!important}body{font-size:1.375rem;font-weight:500}";
-  const rootClass = cardClass && night ? ` class="${night}"` : "";
-  const bodyClass = cardClass ? ` class="${[cardClass, night].filter(Boolean).join(" ")}"` : "";
+  const attributes = (classes: string, { class: added = "", ...others }: Record<string, string>) => {
+    const all = [...new Set(`${classes} ${added.replace(/\bis(?:Win|Mac|Lin)\b/g, "")}`.split(/\s+/).filter(Boolean))].join(" ");
+    return Object.entries({ ...(all ? { class: all } : {}), ...others }).map(([name, value]) => ` ${name}="${value}"`).join("");
+  };
+  const rootClass = cardClass ? attributes(night, around.root) : "";
+  const bodyClass = cardClass ? attributes([cardClass, night].filter(Boolean).join(" "), around.body) : "";
   return `<!doctype html><html${rootClass}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; font-src data: blob:; form-action 'none'; frame-src 'none'; img-src data: blob:; media-src data: blob:; object-src 'none'; script-src 'none'; style-src 'unsafe-inline'"><meta name="color-scheme" content="${theme}"><style>:root{color-scheme:${theme}}${scrollbar}${selection}${ZOOMABLE_IMAGE}{cursor:zoom-in}html,body{margin:0;max-width:100%;overflow-wrap:anywhere}body{box-sizing:border-box;background:${background};color:${foreground};font-family:"Manrope Variable",Manrope,ui-sans-serif,system-ui,sans-serif;font-size:1rem;line-height:1.5}${typography}:where(img,video){height:auto;max-width:100%;max-height:var(--core-media-max-height,none);object-fit:contain}${css}${reviewOverrides}</style></head><body${bodyClass}>${cardClass ? `<div id="qa">${html}</div>` : html}</body></html>`;
 }
 
 export function resolvePresentationMedia(srcdoc: string, mediaUrls: Record<string, string>): string {
   const safeUrls = Object.fromEntries(Object.entries(mediaUrls).filter(([, value]) => /^(?:blob:|data:)/i.test(value)));
   const resolve = (raw: string) => {
-    const value = raw.replace(/^['"]|['"]$/g, "");
+    const value = raw.replace(/^['"]|['"]$/g, "").replace(/&amp;/g, "&");
     const name = value.split(/[?#]/)[0].replace(/\\/g, "/").split("/").at(-1) ?? value;
     return safeUrls[value] ?? safeUrls[name] ?? null;
   };

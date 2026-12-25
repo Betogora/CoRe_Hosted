@@ -76,7 +76,11 @@ function ImportCardSample({ note, card, noteTypeSource, urlsBySha1 }: ImportSamp
     [note.media, urlsBySha1],
   );
   // The package is not saved yet, so the preview reads its template from the translation.
-  const layout = React.useMemo<NoteLayoutSource>(() => ({ loadNoteTypeSource: async () => noteTypeSource, deckName: () => "" }), [noteTypeSource]);
+  const layout = React.useMemo<NoteLayoutSource>(() => ({
+    loadNoteTypeSource: async () => noteTypeSource,
+    loadMediaText: async (sha1) => urlsBySha1[sha1] ? (await fetch(urlsBySha1[sha1])).text() : null,
+    deckName: () => "",
+  }), [noteTypeSource, urlsBySha1]);
   return (
     <div className="grid content-center rounded-panel border border-core-border py-2">
       <NoteLayoutContext.Provider value={layout}>

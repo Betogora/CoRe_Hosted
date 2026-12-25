@@ -260,6 +260,8 @@ async function buildCatalogRuntime(fonts: Map<string, string>, images: Map<strin
       for (const [file, url] of [...fonts, ...images]) result = result.replaceAll(file, url);
       if (normalized.endsWith("/apps/web/src/pdfRuntime.ts")) result = result.replace('new URL("pdfjs-dist/build/pdf.worker.mjs", import.meta.url).toString()', () => `URL.createObjectURL(new Blob([${JSON.stringify(pdfWorker)}], { type: "application/javascript" }))`);
       if (normalized.endsWith("/apps/web/src/apkgImport.ts")) result = 'import CatalogApkgWorker from "./apkgImportWorker.ts?worker&inline";\n' + result.replace('new Worker(new URL("./apkgImportWorker.ts", import.meta.url), { type: "module" })', 'new CatalogApkgWorker()');
+      // The catalog stays without the interpreter, which would add two megabytes to each page.
+      if (normalized.endsWith("/apps/web/src/cardScripts.ts")) result = "export const createCardScripts = () => () => ({ media: new Set(), run: async () => null });";
       return result === code ? undefined : { code: result, map: null };
     } }],
     build: { write: false, emptyOutDir: false, target: "es2022", minify: "esbuild", lib: { entry: path.join(root, "scripts/uiCatalog.tsx"), formats: ["iife"], name: "CoReCatalog" }, rollupOptions: { output: { inlineDynamicImports: true } } },

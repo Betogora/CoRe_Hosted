@@ -72,7 +72,7 @@ Tags dürfen weder Inhaltsänderungen vortäuschen noch beim Reimport verloren g
 
 ## ADR-047 — Originallayout importierter Karten
 
-Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Aktive Inhalte bleiben ausgeschlossen. Die [Darstellungsregeln](specs/kartenmodell.md#kartendarstellung) gelten geräteübergreifend.
+Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Vorlagen mit Scripts folgen ADR-063. Die [Darstellungsregeln](specs/kartenmodell.md#kartendarstellung) gelten geräteübergreifend.
 
 ## ADR-048 — Kartensuche lokal über den vollständigen Katalog
 
@@ -158,3 +158,18 @@ Die KI-Routen laufen in mehreren Instanzen ohne gemeinsamen Speicher; deshalb z�
 Ein Quiz und Karten aus einer Quelle bestehen aus vielen Anfragen. Sie tragen eine gemeinsame Auftrags-ID des Browsers und zählen einmal, mit den ersten Karten. Der Preis: Ein manipulierter Client kann in einem Auftrag bis zu 1.000 Anfragen bündeln. Damit Fehlversuche und Vorarbeiten ohne Ergebnis nicht unbegrenzt Kosten verursachen, darf ein Konto je Monat höchstens fünfmal so viele Aufträge beginnen, wie sein Kontingent Ergebnisse erlaubt. Verwirft erst der Browser ein Ergebnis, etwa eine schon vorhandene Variante, hat die Route es bereits gezählt.
 
 Zähler und Tarif liegen in Tabellen, die über die Schnittstelle nicht erreichbar sind. Belegen und Melden verlangt zwei Nachweise zugleich: das Token der Person und einen Schlüssel, den nur die Routen kennen (`CORE_SERVER_KEY`; die Datenbank speichert seinen Hash). Allein öffnet er nichts, anders als ein Admin-Schlüssel, der alle Konten öffnen würde. Im Testbetrieb wählt jedes Konto seinen Tarif selbst.
+
+## ADR-063 — Karten-Scripts in einem Interpreter ohne Außenwelt
+
+Viele Vorlagen bauen ihre Karte erst mit einem Script auf. Ohne es fehlen Inhalte oder steht die Lösung offen da. Fremder Code darf aber nur laufen, wenn er nichts Unerwünschtes tun kann und immer dasselbe Ergebnis liefert. Verbote genügen dafür nicht: Ein Browser-Rahmen mit erlaubten Scripts hält WebKit bei einer Endlosschleife an und lässt in Chromium WebRTC als Weg nach außen offen.
+
+Deshalb läuft das Script in einem eigenen JavaScript-Interpreter (QuickJS-ng 0.18, MIT) als WebAssembly-Modul in einem Worker, gegen ein nachgebildetes Dokument. Das Modul hat keine Importe: Es kann Text annehmen und Text zurückgeben, sonst nichts. Heraus kommt HTML, das durch Bereinigung und scriptfreien Rahmen geht wie jedes Feld.
+
+- **Zählwerk:** Ein Umbau des übersetzten Moduls (`harden.ts`) zieht an jeder Schleife, jedem Aufruf und jeder Blockkopie von einem Budget ab. Damit enden auch reguläre Ausdrücke und eingebaute Funktionen, die eine Zählung im Interpreter nicht sähe. `inspectEngine` prüft die fertige Datei unabhängig vom Umbau.
+- **Gleiches Ergebnis:** Uhr, Sprache, Fenstergröße und Zufall sind fest. Der Startwert des Zufalls ist die Karten-ID mit der Zahl ihrer Antworten: Beide Seiten einer Anzeige passen zusammen, Neuladen ändert nichts, und die nächste Wiederholung mischt neu, damit sich die Position der Lösung nicht einprägt.
+- **Positivliste:** Fragt ein Script nach etwas, das nicht nachgebildet ist (etwa Maße, Zeichenflächen, eingebettete Seiten), endet der Lauf, auch hinter einem `catch`. Die Karte erscheint dann ohne Scripts, nie halb.
+- **Bedienung:** Ein Klick wird nicht im Rahmen verarbeitet, sondern dem Interpreter mit allen früheren Klicks neu vorgespielt.
+
+Verglichen wurden `quickjs-emscripten` und `quickjs-wasi` (fertige Module mit Importen, die erst Hostcode begrenzt) und Boa in Rust (größer, reguläre Ausdrücke ohne Zählung). Der eigene Bau aus QuickJS-ng ist die einzige Variante ohne Importe und mit lückenlosem Zählwerk; der Preis ist eine eingecheckte Binärdatei, die `npm run engine:build` aus gepinnten Quellen erzeugt. jQuery steckt im nachgebildeten Dokument, weil Ankis Kartenfenster es mitbringt.
+
+Offen bleibt das Vertrauen in die WebAssembly-Sandbox des Browsers. Ein Fehler im Interpreter selbst erreicht nur dessen eigenen Speicher; danach schützen Bereinigung, die CSP `default-src 'none'` und das Beenden des Workers.

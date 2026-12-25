@@ -125,8 +125,16 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   // Stable across state changes, so cards do not render again; deck names come from the latest state.
   const noteLayout = React.useMemo<NoteLayoutSource>(() => ({
     loadNoteTypeSource: async (id) => workspaceRepository?.loadNoteTypeSource(id) ?? null,
+    loadMediaText: async (sha1) => {
+      const media = await mediaStore?.resolveMedia({ [sha1]: sha1 });
+      try {
+        return media?.urls[sha1] ? await (await fetch(media.urls[sha1])).text() : null;
+      } finally {
+        media?.revoke();
+      }
+    },
     deckName: (deckId) => workspaceStore.get().state?.decks.find((deck) => deck.id === deckId)?.hierarchyPath.join("::") ?? "",
-  }), [workspaceRepository, workspaceStore]);
+  }), [mediaStore, workspaceRepository, workspaceStore]);
   React.useEffect(() => {
     let active = true;
     if (!workspaceRepository) {

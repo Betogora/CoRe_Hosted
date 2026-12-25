@@ -205,8 +205,8 @@ function isNoteMediaReference(value: string) {
 const sanitizeLayoutStyle = (value: string) => withoutPaintReferences(value).split(";")
   .filter((declaration) => /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";");
 
-const noteFilter = (sanitizeStyles: (value: string) => string) => new FilterXSS({
-  allowList: noteAllowList,
+const noteFilter = (sanitizeStyles: (value: string) => string, allowList = noteAllowList) => new FilterXSS({
+  allowList,
   stripIgnoreTag: true,
   onIgnoreTagAttr(_tag, name, value) {
     return /^(?:data|aria)-[\w-]+$/i.test(name) ? `${name}="${escapeAttrValue(value)}"` : undefined;
@@ -228,7 +228,8 @@ const noteFilter = (sanitizeStyles: (value: string) => string) => new FilterXSS(
   },
 });
 const noteHtmlFilter = noteFilter(sanitizeNoteStyle);
-const styledNoteHtmlFilter = noteFilter(sanitizeLayoutStyle);
+// A template's scripts and stylesheet find elements of a field by their id.
+const styledNoteHtmlFilter = noteFilter(sanitizeLayoutStyle, Object.fromEntries(Object.entries(noteAllowList).map(([tag, attributes]) => [tag, [...(attributes ?? []), "id"]])));
 
 /** KaTeX writes every formula twice; without its stylesheet the visual half reads as loose letters. */
 export function withoutKatexLayout(html: string): string {
@@ -303,8 +304,10 @@ export function sanitizeStyledNoteHtml(html: string) {
   return sanitize(styledNoteHtmlFilter, html);
 }
 
+const layoutAllowList = Object.fromEntries(Object.entries(allowList).map(([tag, attributes]) => [tag, [...(attributes ?? []), "hidden"]]));
 const layoutHtmlFilter = new FilterXSS({
   ...options,
+  allowList: layoutAllowList,
   safeAttrValue(tag, name, value, cssFilter) {
     return name === "style" ? escapeAttrValue(sanitizeLayoutStyle(friendlyAttrValue(value))) : options.safeAttrValue!(tag, name, value, cssFilter);
   },
@@ -313,6 +316,91 @@ const layoutHtmlFilter = new FilterXSS({
 /** Expanded template of an imported card's original layout: classes, ids, `data-*` and inline layout stay. */
 export function sanitizeLayoutHtml(html: string) {
   return sanitize(layoutHtmlFilter, html);
+}
+
+const CONTROL_ATTRIBUTES: Record<string, string[]> = {
+  button: ["type", "disabled"], input: ["type", "name", "value", "checked", "disabled", "placeholder", "min", "max", "step"], textarea: ["rows", "cols", "placeholder", "disabled"],
+  select: ["disabled", "multiple"], option: ["value", "selected", "disabled"], optgroup: ["label"], label: ["for"], details: ["open"], dialog: ["open"], summary: [], fieldset: [], legend: [], canvas: ["width", "height"],
+};
+const SCRIPTED_GLOBAL_ATTRIBUTES = [...GLOBAL_ATTRIBUTES, "hidden"];
+const scriptedAllowList: Record<string, string[]> = { ...layoutAllowList, ...Object.fromEntries(Object.entries(CONTROL_ATTRIBUTES).map(([tag, attributes]) => [tag, [...SCRIPTED_GLOBAL_ATTRIBUTES, ...attributes]])) };
+const scriptedHtmlFilter = (elements: Iterable<string> = [], attributes: ReadonlySet<string> = new Set()) => new FilterXSS({
+  ...options,
+  allowList: { ...scriptedAllowList, ...Object.fromEntries([...elements].map((name) => [`x-${name}`, SCRIPTED_GLOBAL_ATTRIBUTES])) },
+  onIgnoreTagAttr(tag, name, value, isWhiteAttr) {
+    return attributes.has(name.toLowerCase()) ? `data-x-${name.toLowerCase()}="${escapeAttrValue(value)}"` : options.onIgnoreTagAttr!(tag, name, value, isWhiteAttr);
+  },
+  safeAttrValue(tag, name, value, cssFilter) {
+    return name === "style" ? escapeAttrValue(sanitizeLayoutStyle(friendlyAttrValue(value))) : options.safeAttrValue!(tag, name, value, cssFilter);
+  },
+});
+const plainScriptedHtmlFilter = scriptedHtmlFilter();
+
+const ATTRIBUTE_SELECTOR = /\[\s*([a-z][\w-]*)((?:\s*[~|^$*]?=\s*(?:"[^"]*"|'[^']*'|[^\]"'\s]+)(?:\s+[is])?)?\s*)\]/gi;
+
+/** Changes the selectors of a stylesheet. Split at the braces: a pattern takes minutes on embedded fonts. */
+function mapSelectors(css: string, change: (selector: string) => string) {
+  const parts = css.split(/([{}])/);
+  return parts.map((part, index) => {
+    if (parts[index + 1] !== "{") return part;
+    const start = part.lastIndexOf(";") + 1;
+    return part.slice(0, start) + change(part.slice(start));
+  }).join("");
+}
+
+/**
+ * Elements and attributes of the author's own, such as `<setting>` and `theme="…"`, which the design hides or styles by
+ * name. They stay under names with a hyphen: no browser will ever give one of those a meaning.
+ */
+function ownNames(html: string, css: string) {
+  const elements = new Set<string>();
+  const attributes = new Set<string>();
+  const renamed = html.replace(/<(\/?)([a-z][\w-]*)(?=[\s/>])/gi, (match, end: string, name: string) => {
+    const tag = name.toLowerCase();
+    if (tag in scriptedAllowList || /^(?:script|style|iframe|template|title)$/.test(tag)) return match;
+    elements.add(tag);
+    return `<${end}x-${tag}`;
+  });
+  const element = elements.size ? new RegExp(`(^|[\\s,>+~(])(${[...elements].join("|")})(?![\\w-])`, "gi") : null;
+  if (!element && !css.includes("[")) return { html: renamed, css, elements, attributes };
+  return {
+    html: renamed, elements, attributes,
+    css: mapSelectors(css, (selector) => {
+      const marked = selector.replace(ATTRIBUTE_SELECTOR, (match, name: string, value: string) => {
+        if (/^(?:data|aria)-/i.test(name)) return match;
+        attributes.add(name.toLowerCase());
+        return `:is(${match},[data-x-${name.toLowerCase()}${value}])`;
+      });
+      return element ? marked.replace(element, "$1x-$2") : marked;
+    }),
+  };
+}
+
+/**
+ * A card after its own scripts: like the original layout, with its controls. `file` names the package's file behind an
+ * address, or null; every other address goes, except those in `links`, which the author wrote.
+ */
+export function sanitizeScriptedHtml(card: string, styles: string, { links, file }: { links: ReadonlySet<string>; file: (name: string) => string | null }) {
+  const own = ownNames(card, styles);
+  const filter = own.elements.size || own.attributes.size ? scriptedHtmlFilter(own.elements, own.attributes) : plainScriptedHtmlFilter;
+  const html = sanitize(filter, own.html).replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/\s(src|srcset|poster|href)="([^"]*)"/gi, (_match, attribute: string, escaped: string) => {
+    const value = friendlyAttrValue(escaped).replace(/&amp;/g, "&").trim();
+    if (attribute.toLowerCase() === "href") return links.has(value) && !value.startsWith("#") ? ` href="${escaped}"` : "";
+    if (/^data:(?:image|audio|video)\//i.test(value)) return ` ${attribute}="${escaped}"`;
+    let name = value.replace(/^\.?\//, "").split(/[?#]/)[0];
+    try { name = decodeURIComponent(name); } catch { /* A literal percent sign. */ }
+    const known = file(value) ?? file(name);
+    return known ? ` ${attribute}="${escapeAttrValue(known).replace(/&/g, "&amp;")}"` : "";
+    // Only text becomes a formula or a sound.
+  }).replace(/\\/g, "&#92;").replace(/\[/g, "&#91;"));
+  // A player whose address went would play nothing.
+  return { html: html.replace(/<(audio|video)\b(?![^>]*\ssrc=)[^>]*>(?:(?!<source)[^<])*<\/\1>/gi, ""), css: own.css };
+}
+
+/** Class, style and `data-*` that scripts set on the elements around a card. */
+export function sanitizeScriptedAttributes(attributes: Record<string, string>) {
+  const element = plainScriptedHtmlFilter.process(`<div${Object.entries(attributes).map(([name, value]) => ` ${name}="${escapeAttrValue(value)}"`).join("")}></div>`);
+  return Object.fromEntries([...element.matchAll(/\s([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value]));
 }
 
 export function sanitizeCardHtml(html: unknown) {
