@@ -46,6 +46,8 @@ export function compileSafeTemplate(source: string, fields: readonly { id: strin
 
 interface TemplateElement {
   tag: string;
+  /** Between single spaces, also at both ends. */
+  classes: string;
   attributes: Map<string, string>;
 }
 
@@ -55,6 +57,8 @@ interface StyleRule {
   value: string;
   /** Outermost first; `child` marks a part directly below the one before it. */
   parts: Array<{ child: boolean; matches: (element: TemplateElement) => boolean }>;
+  /** Without this text, a class or an opening tag, HTML holds no element for the rule; empty if unknown. */
+  needs: string;
   active: boolean;
   specificity: number;
 }
@@ -65,16 +69,18 @@ const SIMPLE_SELECTOR = /([a-z][\w-]*|\*)|\.([\w-]+)|#([\w-]+)|\[([\w-]+)(?:([*^
 function styleRule(selector: string, { property, value, active, important }: Omit<Declaration, "property"> & Pick<StyleRule, "property">): StyleRule | null {
   const parts: StyleRule["parts"] = [];
   let specificity = important ? 1_000_000_000 : 0;
+  let needs = "";
   for (const compound of selector.trim().replace(/\s*>\s*/g, " >").split(/\s+/)) {
     const tests: Array<(element: TemplateElement) => boolean> = [];
     const child = compound.startsWith(">");
+    needs = "";
     SIMPLE_SELECTOR.lastIndex = child ? 1 : 0;
     while (SIMPLE_SELECTOR.lastIndex < compound.length) {
       const match = SIMPLE_SELECTOR.exec(compound);
       if (!match) return null;
       const [, tag, className, id, key, operator, expected] = match;
       if (tag) tests.push((element) => tag === "*" || element.tag === tag.toLowerCase());
-      else if (className) tests.push((element) => (element.attributes.get("class") ?? "").split(/\s+/).includes(className));
+      else if (className) tests.push((element) => element.classes.includes(` ${className} `));
       else if (id) tests.push((element) => element.attributes.get("id") === id);
       else tests.push((element) => {
         const value = element.attributes.get(key);
@@ -84,12 +90,13 @@ function styleRule(selector: string, { property, value, active, important }: Omi
         if (operator === "$") return value.endsWith(expected);
         return value === expected;
       });
+      if (className || (tag && tag !== "*")) needs = className ?? `<${tag.toLowerCase()}`;
       specificity += id ? 10_000 : tag ? 1 : 100;
     }
     if (!tests.length) return null;
     parts.push({ child, matches: (element) => tests.every((test) => test(element)) });
   }
-  return { property, value, parts, active, specificity };
+  return { property, value, parts, needs, active, specificity };
 }
 
 /** What of a style says more than design: `active` is hidden, right-to-left for the direction, and set for the animation. */
@@ -144,11 +151,16 @@ function ruleMatches(parts: StyleRule["parts"], path: TemplateElement[], part = 
   return false;
 }
 
+function templateElement(tag: string, entries: Array<[string, string]>): TemplateElement {
+  const attributes = new Map(entries);
+  return { tag, attributes, classes: ` ${(attributes.get("class") ?? "").replace(/\s+/g, " ")} ` };
+}
+
 /** The elements Anki puts around every card. */
 const cardPath = (ordinal: number): TemplateElement[] => [
-  { tag: "html", attributes: new Map() },
-  { tag: "body", attributes: new Map([["class", `card card${ordinal + 1}`]]) },
-  { tag: "div", attributes: new Map([["id", "qa"]]) },
+  templateElement("html", []),
+  templateElement("body", [["class", `card card${ordinal + 1}`]]),
+  templateElement("div", [["id", "qa"]]),
 ];
 
 const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
@@ -189,7 +201,7 @@ function visibleParts(source: string, rules: StyleRule[], around: TemplateElemen
       if (!inside) output += (closed[0]?.after ?? "") + markup + (closed[0]?.apart ?? "");
       continue;
     }
-    const element: TemplateElement = { tag, attributes: new Map([...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""])) };
+    const element = templateElement(tag, [...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare ?? ""]));
     const attribute = (key: string) => element.attributes.get(key) ?? "";
     const inline = styleDeclarations(attribute("style"));
     const path = [...around, ...open, element];
@@ -240,18 +252,22 @@ export function visibleTemplate(source: string, css: string, ordinal: number): s
 /** A field's HTML as the CSS shows it where the template first shows the field: on the front without hidden parts, and on both sides with inline elements set apart. */
 export function visibleField(source: string, css: string, ordinal: number, side: "front" | "back"): (name: string, html: string) => string {
   const rules = templateRules(source, css).filter(({ property }) => !/^(?:before|after|direction)$/.test(property));
-  if (!rules.some((rule) => hidesElement(rule) || rule.property === "display")) return (_name, html) => html;
+  const changes = (rule: StyleRule) => hidesElement(rule) || rule.property === "display";
+  if (!rules.some(changes)) return (_name, html) => html;
   // Both sides of a card and every visit show the same field.
   const places = new Map<string, { around: TemplateElement[]; html: string; shown: string }>();
   return (name, html) => {
-    if (!/\sclass\s*=/i.test(html)) return html;
+    if (!html.includes(" class=")) return html;
     let place = places.get(name);
     if (!place) {
       const start = [...source.matchAll(/\{\{\s*(?![#^/])(?:[^{}]*:)?\s*([^{}:]*?)\s*\}\}/g)].find((match) => match[1] === name)?.index;
       const around = [...cardPath(ordinal), ...visibleParts(source.slice(0, start), rules, cardPath(ordinal)).open];
       places.set(name, place = { around, html: "", shown: "" });
     }
-    if (place.html !== html) Object.assign(place, { html, shown: visibleParts(html, rules, place.around, side).output });
+    if (place.html !== html) {
+      const relevant = rules.filter((rule) => html.includes(rule.needs));
+      Object.assign(place, { html, shown: relevant.some(changes) ? visibleParts(html, relevant, place.around, side).output : html });
+    }
     return place.shown;
   };
 }
