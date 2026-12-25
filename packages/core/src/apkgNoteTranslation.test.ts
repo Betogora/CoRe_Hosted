@@ -515,6 +515,18 @@ test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz d
   assert.deepEqual(asked, [["f0"], ["f0"], null, ["f0"], ["f1"], ["f0"], ["f1"]]);
 });
 
+test("Eine nicht geschlossene Lücke endet an ihrer einzelnen Klammer, sonst vor dem nächsten Tag oder der nächsten Lücke", async () => {
+  const text = "<b>{{c1::eins}}</b> und {{c2::zwei} oder {{c3::{{c3::drei::Zahl}}, <i>{{c4::vier</i>";
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Text"], [["{{cloze:Text}}", "{{cloze:Text}}"]], { kind: 1 }) },
+    notes: [note("100", "8", [text])],
+    cards: [0, 1, 2, 3].map((ord) => card(String(200 + ord), "100", ord)),
+  }), { importedAt: IMPORTED_AT });
+  assert.equal(graph.notes[0].content.fields[0].html, "<b>{{c1::eins}}</b> und {{c2::zwei}} oder {{c3::drei::Zahl}}, <i>{{c4::vier}}</i>");
+  assert.deepEqual(graph.cards.map((item) => item.ankiCardId), ["200", "201", "202", "203"]);
+  assert.equal(graph.report.notetypes[0].fallbackNotes, 0);
+});
+
 test("Eine Bedingung um die ganze Vorderseite bleibt an der Karte, auch mit Knopf im Abschnitt und mit gezeigtem Feld", async () => {
   const wrapped = model("8", ["Wort", "Satz", "Rückweg", "Deutung"], [
     ["{{Wort}}", "{{Deutung}}"],

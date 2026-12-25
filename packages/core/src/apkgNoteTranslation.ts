@@ -22,6 +22,7 @@ import {
   normalizeTags,
   splitAnkiSystemTags,
 } from "./coreModel.ts";
+import { closeClozes } from "./clozeSyntax.ts";
 import { ankiReviewId, makeId, stableId } from "./ids.ts";
 import { sanitizeNoteHtml } from "./htmlSafety.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
@@ -1068,7 +1069,8 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
   for (const ankiNote of notesWithCards) {
     const entry = planFor(String(ankiNote.mid));
     const ankiCards = cardsByNote.get(String(ankiNote.id))!.sort((left, right) => Number(left.ord ?? 0) - Number(right.ord ?? 0));
-    const values = String(ankiNote.flds ?? "").split("\u001f").map(media.rewrite);
+    const fieldValues = String(ankiNote.flds ?? "").split("\u001f").map(media.rewrite);
+    const values = entry.model.kind === 1 ? fieldValues.map(closeClozes) : fieldValues;
     const { tags, marked, leech } = splitAnkiSystemTags(normalizeTags(String(ankiNote.tags ?? "")));
     const createdMs = Number(ankiNote.id);
     const input = {

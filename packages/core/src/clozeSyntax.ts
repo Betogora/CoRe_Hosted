@@ -71,3 +71,24 @@ export function mapClozes(value: string, replace: (token: ClozeToken, inner: str
   }
   return output + value.slice(cursor);
 }
+
+/**
+ * Closes the deletions that Anki's rule finds open, as in `{{c8::word}`: at the single brace, otherwise before the next
+ * tag or deletion. Without a text of its own the opening goes.
+ */
+export function closeClozes(value: string): string {
+  if (!value.includes("{{")) return value;
+  const open: { index: number; length: number }[] = [];
+  for (const token of value.matchAll(/\{\{c\d+(?:,\d+)*::|\}\}/gi)) {
+    if (token[0] === "}}") open.pop();
+    else open.push({ index: token.index, length: token[0].length });
+  }
+  for (const { index, length } of open.reverse()) {
+    const start = index + length;
+    const end = start + value.slice(start).search(/\}|<|\{\{c\d|$/i);
+    value = end === start
+      ? value.slice(0, index) + value.slice(start)
+      : `${value.slice(0, end)}}}${value.slice(value[end] === "}" ? end + 1 : end)}`;
+  }
+  return value;
+}
