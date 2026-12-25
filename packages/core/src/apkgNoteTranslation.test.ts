@@ -279,15 +279,18 @@ test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schri
   ]);
 });
 
-test("Masken, die den Bildrand um Bruchteile überragen, enden am Rand, statt die Notiz zur Feldliste zu machen", () => {
-  const masks = parseImageOcclusionField(
-    "{{c1::image-occlusion:rect:left=-.0003:top=.25:width=.3:height=1.002}}{{c2::image-occlusion:polygon:points=-.001,.1 .2,.1 .15,1.004}}{{c3::image-occlusion:ellipse:left=-.1:top=.2:rx=.15:ry=.1}}",
-  );
-  assert.deepEqual(masks.map((mask) => mask.shape), [
-    { kind: "rect", left: 0, top: 0.25, width: 0.3, height: 1, angle: 0 },
-    { kind: "polygon", points: [[0, 0.1], [0.2, 0.1], [0.15, 1]] },
-    { kind: "ellipse", left: -0.1, top: 0.2, width: 0.3, height: 0.2, angle: 0 },
-  ], "eine deutlich überstehende Form würde verkleinert die Lösung freigeben");
+test("Masken über den Bildrand hinaus enden am Rand und geben dabei nichts frei, was Anki verdeckt", () => {
+  const masks = parseImageOcclusionField([
+    "{{c1::image-occlusion:rect:left=-.0003:top=.25:width=.3:height=1.002}}", "{{c2::image-occlusion:polygon:points=-.001,.1 .2,.1 .15,1.004}}",
+    "{{c3::image-occlusion:rect:left=-.1:top=.2:width=.3:height=.2}}", "{{c4::image-occlusion:ellipse:left=-.25:top=.5:rx=.25:ry=.125}}",
+    "{{c5::image-occlusion:polygon:points=.5,.5 1.5,.5 .5,1.5}}", "{{c6::image-occlusion:polygon:points=1,2 3,4 5,6}}", "{{c7::image-occlusion:rect:left=.5:top=.5:width=0:height=.1}}",
+  ].join(""));
+  const rounded = masks.map(({ shape }) => JSON.parse(JSON.stringify(shape, (_key, value) => typeof value === "number" ? Number(value.toFixed(6)) : value)));
+  const rect = (left: number, top: number, width: number, height: number) => ({ kind: "rect", left, top, width, height, angle: 0 });
+  assert.deepEqual(rounded, [
+    rect(0, .25, .3, 1), { kind: "polygon", points: [[0, .1], [.2, .1], [.15, 1]] },
+    rect(0, .2, .2, .2), rect(0, .5, .25, .25), rect(.5, .5, .5, .5), rect(1, 1, .001, .001), rect(.5, .5, .001, .1),
+  ]);
 });
 
 test("Bildverdeckung wie in Anki: c0-Beschriftungen bleiben ohne eigene Karte stehen, c1,2 gehört zu beiden Karten", () => {

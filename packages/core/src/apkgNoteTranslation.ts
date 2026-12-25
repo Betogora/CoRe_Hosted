@@ -157,7 +157,7 @@ interface AnkiModel {
 
 const BASIC = { id: "anki-basic", version: 1 };
 const CLOZE = { id: "anki-cloze", version: 1 };
-const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 4 };
+const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 5 };
 const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 3 };
 const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 2 };
 const ANKING = { id: "anking", version: 4 };
@@ -771,8 +771,29 @@ function unescapeOcclusion(value: string) {
   return value.replace(/\\(.)/g, "$1");
 }
 
-/** Anki's editor lets a mask drawn to the edge end a fraction beyond it, which our 0–1 positions exclude. */
-const withinImage = (value: number) => Math.abs(value - Math.min(1, Math.max(0, value))) < .01 ? Math.min(1, Math.max(0, value)) : value;
+const clamped = (value: number) => Math.min(1, Math.max(0, value));
+
+/**
+ * Our positions lie within the image, while Anki's editor lets a mask end beyond it. One by a fraction ends at the
+ * edge; one further out becomes the rectangle around its visible part, which reveals nothing that Anki covers.
+ */
+function withinImage(shape: Extract<OcclusionShape, { kind: "rect" | "ellipse" | "polygon" }>): OcclusionShape {
+  const polygon = shape.kind === "polygon";
+  const values = polygon ? shape.points.flat() : [shape.left, shape.top, shape.width, shape.height];
+  if (values.every((value) => Math.abs(value - clamped(value)) < .01) && (polygon || (shape.width > 0 && shape.height > 0))) {
+    return polygon ? { kind: "polygon", points: shape.points.map(([x, y]) => [clamped(x), clamped(y)]) }
+      : { ...shape, left: clamped(shape.left), top: clamped(shape.top), width: clamped(shape.width), height: clamped(shape.height) };
+  }
+  const turned = !polygon && shape.angle ? Math.hypot(shape.width, shape.height) : 0;
+  const edges = (axis: 0 | 1) => {
+    const [start, size] = polygon ? [] : axis ? [shape.top, shape.height] : [shape.left, shape.width];
+    const ends = polygon ? shape.points.map((point) => point[axis]) : [start! - turned, start! + size! + turned];
+    // A mask outside the image keeps its card.
+    return { start: clamped(Math.min(...ends)), size: Math.max(.001, clamped(Math.max(...ends)) - clamped(Math.min(...ends))) };
+  };
+  const [x, y] = [edges(0), edges(1)];
+  return { kind: "rect", left: x.start, top: y.start, width: x.size, height: y.size, angle: 0 };
+}
 
 /** Native Image Occlusion stores relative shapes as clozes: `{{c1::image-occlusion:rect:left=.1:…:oi=1}}`. */
 export function parseImageOcclusionField(html: string): OcclusionMask[] {
@@ -792,15 +813,15 @@ export function parseImageOcclusionField(html: string): OcclusionMask[] {
     if (kind === "rect" || kind === "ellipse") {
       const width = props.has("rx") ? number("rx") * 2 : number("width");
       const height = props.has("ry") ? number("ry") * 2 : number("height");
-      shape = { kind, left: withinImage(number("left")), top: withinImage(number("top")), width: withinImage(width), height: withinImage(height), angle };
+      shape = withinImage({ kind, left: number("left"), top: number("top"), width, height, angle });
     } else if (kind === "polygon") {
       // Anki ignores the angle of polygons and moves their points so that their top-left corner lies at left/top.
       const points = (props.get("points") ?? "").trim().split(/\s+/).map((point) => point.split(",").map(Number) as [number, number]);
       const dx = props.has("left") ? number("left") - Math.min(...points.map(([x]) => x)) : 0;
       const dy = props.has("top") ? number("top") - Math.min(...points.map(([, y]) => y)) : 0;
-      shape = { kind, points: points.map(([x, y]) => [withinImage(Number((x + dx).toFixed(6))), withinImage(Number((y + dy).toFixed(6)))]) };
+      shape = withinImage({ kind, points: points.map(([x, y]) => [Number((x + dx).toFixed(6)), Number((y + dy).toFixed(6))]) });
     } else if (kind === "text") {
-      shape = { kind, left: withinImage(number("left")), top: withinImage(number("top")), text: props.get("text") ?? "", scale: number("scale", 1), fontSize: number("fs") || null, angle };
+      shape = { kind, left: clamped(number("left")), top: clamped(number("top")), text: props.get("text") ?? "", scale: number("scale", 1), fontSize: number("fs") || null, angle };
     } else continue;
     // Anki draws `c0` shapes (text labels) on every card without asking them; `{{c1,2::…}}` belongs to both cards.
     for (const ordinal of new Set(match[1].split(",").filter(Boolean).map(Number))) {

@@ -405,7 +405,9 @@ const PLACEHOLDERS = /(<(\w+)\b[^>]*>[^<>{}]*\p{L}[^<>{}]*<\/\2>)(?:\s*\1)+/gu;
 const PICTURE_MARK = "\uE001";
 const OPTION_MARK = "\uE002";
 const BLOCK_TAG = /(<\/?(?:br|div|hr|li|ol|p|section|table|tbody|td|tr|ul|h[1-6])\b[^>]*>)/i;
-/** A line of the template that only labels an option or the solution goes with it. */
+/** The share of correct answers, which the script of the multiple-choice add-on fills in. */
+const RESULT = /\bx %/g;
+/** A line of the template that only labels an option, the solution or the result goes with it. */
 const withoutOptionLines = (html: string) => !html.includes(OPTION_MARK) ? html
   : html.split(BLOCK_TAG).map((part) => part.includes(OPTION_MARK) ? (part.match(/<[^>]*>/g) ?? []).join("") : part).join("");
 
@@ -432,7 +434,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const fieldIds = (nodes: SafeTemplateAstNode[]) => flat(nodes).flatMap((node) => node.kind === "field" && !node.filters.some((filter) => filter === "type" || filter.startsWith("tts")) ? [node.fieldId] : []);
     const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side) =>
       // A logo or icon of the template gets its size from the CSS; a picture from a field sits in a tag of its own.
-      visibleTemplate(needsScript(template) ? side.replace(PLACEHOLDERS, "") : side, source.css, template.ordinal).replace(/<img\b(?![^>]*(?:\{\{|\s(?:width|height)\s*=))/gi, '<img class="core-template-image"'));
+      visibleTemplate(needsScript(template) ? side.replace(PLACEHOLDERS, "").replace(RESULT, OPTION_MARK) : side, source.css, template.ordinal).replace(/<img\b(?![^>]*(?:\{\{|\s(?:width|height)\s*=))/gi, '<img class="core-template-image"'));
     const cleaned = sides.map((side) => sanitizeNoteHtml(side).replace(/\{\{[^{}]*\}\}/g, (field) => field.replace(/&lt;/g, "<").replace(/&gt;/g, ">")));
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
     const [front, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
