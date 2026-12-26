@@ -14,6 +14,7 @@ import { useToast } from "../ui/feedbackUi.tsx";
 import { sharedFileTarget } from "../sharedFile.ts";
 import { isTextImportFile } from "#core/textImport.ts";
 import type { Deck } from "#core/coreTypes.ts";
+import { shownMedia } from "#core/coreModel.ts";
 import { VARIANT_STOCK_SIZE } from "#data/variantSupply.ts";
 import { ImportFileCard } from "./ImportFileCard.tsx";
 import type { InterruptedImport, ImportMediaFile } from "#data/workspaceRepository.ts";
@@ -72,8 +73,8 @@ function useSampleMediaUrls(files: ImportMediaFile[]) {
 
 function ImportCardSample({ note, card, noteTypeSource, urlsBySha1 }: ImportSample & { urlsBySha1: Record<string, string> }) {
   const mediaUrls = React.useMemo(
-    () => Object.fromEntries(Object.entries(note.media).flatMap(([name, sha1]) => urlsBySha1[sha1] ? [[name, urlsBySha1[sha1]]] : [])),
-    [note.media, urlsBySha1],
+    () => Object.fromEntries(Object.entries(shownMedia(note, noteTypeSource)).flatMap(([name, sha1]) => urlsBySha1[sha1] ? [[name, urlsBySha1[sha1]]] : [])),
+    [note, noteTypeSource, urlsBySha1],
   );
   // The package is not saved yet, so the preview reads its template from the translation.
   const layout = React.useMemo<NoteLayoutSource>(() => ({

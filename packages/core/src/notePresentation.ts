@@ -4,7 +4,7 @@ import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
 import { authorHeadings, compileSafeTemplate, LEFT_OUT_MARK, rubyText, fieldUses, hiddenByScripts, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript, packagedScriptFiles, pictureBlur, readsTemplate, showsOwnTemplate, showsTemplateTexts } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
-import { noteContentMediaRefs } from "./coreModel.ts";
+import { noteContentMediaRefs, shownMedia } from "./coreModel.ts";
 import { buildSrcdoc, veilPictures, windowLengths, type CoreTheme } from "./presentationFrame.ts";
 import { colorContrast, ensureTextContrast, hexToHsv, resolveCssColor } from "./colorMath.ts";
 import { clozeAt, nextCloze } from "./clozeSyntax.ts";
@@ -517,12 +517,12 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const hidden = hiddenByScripts(template.front, source.css);
     const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side, index) =>
       // A logo or icon of the template gets its size from the CSS; a picture from a field sits in a tag of its own.
-      visibleTemplate(side, source.css, template.ordinal, index ? null : hidden.css).replace(/<img\b(?![^>]*(?:\{\{|\s(?:(?:width|height)\s*=|class\s*=\s*["']?[^"'>]*\bblur\b)))/gi, '<img class="core-template-image"'));
+      visibleTemplate(side, source.css, template.ordinal, index ? null : hidden).replace(/<img\b(?![^>]*(?:\{\{|\s(?:(?:width|height)\s*=|class\s*=\s*["']?[^"'>]*\bblur\b)))/gi, '<img class="core-template-image"'));
     const cleaned = sides.map((side) => sanitizeNoteHtml(side).replace(/\{\{[^{}]*\}\}/g, (field) => field.replace(/&lt;/g, "<").replace(/&gt;/g, ">")));
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
     const [wholeFront, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
-    // A back that repeats the front and shows one of its fields again counts on a script that kept the field hidden before, if one hides what cannot be told here.
-    const again = source.kind !== 1 && hidden.unknown && flat(back).some((node) => node.kind === "front-side") ? fieldIds(back) : [];
+    // A back that repeats the front and shows one of its fields again counts on a script that kept the field hidden before, if there is one.
+    const again = source.kind !== 1 && /<script\b/i.test(template.front) && flat(back).some((node) => node.kind === "front-side") ? fieldIds(back) : [];
     const keepsBack = fieldIds(wholeFront).some((id) => !again.includes(id)) ? again : [];
     const front = keepsBack.length ? withoutFields(wholeFront, keepsBack) : wholeFront;
     const frontTexts = new Set(flat(front).map((node) => node.kind === "text" ? notePlainText(node.value) : ""));
@@ -1065,9 +1065,10 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   };
   const own = input && showsTemplateTexts(note.translator?.id) && expandCoreTemplate(input, side, theme.colors["success-surface"]);
   if (own) {
+    const files = shownMedia(note, noteTypeSource);
     const body = (raw: string) => {
       // Notes imported before the template's own images have none of them stored.
-      const rendered = html(raw, own.clean).replace(/<img\b[^>]*?\ssrc="(_[^"]*)"[^>]*>/gi, (image, name: string) => name.replace(/&amp;/g, "&") in note.media ? image : "");
+      const rendered = html(raw, own.clean).replace(/<img\b[^>]*?\ssrc="(_[^"]*)"[^>]*>/gi, (image, name: string) => name.replace(/&amp;/g, "&") in files ? image : "");
       if (rendered.includes("<details")) interactions.add("hint");
       const [before, ...after] = rendered.split(PICTURE_MARK);
       const placed = after.length ? before + picture() + after.join("") : before + picture();

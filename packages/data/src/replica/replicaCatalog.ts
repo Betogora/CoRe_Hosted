@@ -82,7 +82,7 @@ export async function reloadNotes(write: ReplicaWrite, noteIds: Iterable<string>
   if (waiting.length) await patchReplicaStatus(write, (status) => ({ notesToReload: [...new Set([...status.notesToReload ?? [], ...waiting])] }));
 }
 
-/** An offline deck with changed cards or contents needs a new download. */
+/** An offline deck with changed cards or contents or new files of a template needs a new download. */
 async function outdateDownloads(write: ReplicaWrite, changedDeckIds: () => Promise<Iterable<string>>) {
   const downloads = jsonRows<OfflineDeckRecord>(await write.all("SELECT body FROM offline_decks")).filter((download) => download.state === "available");
   if (!downloads.length) return;
@@ -171,7 +171,14 @@ export async function applyCloudCatalogPages(write: ReplicaWrite, pages: readonl
       const pending = await pendingMutations(write, "note_type_sources", sources.map((source) => source.id));
       const incoming = sources.filter((source) => !pending.has(source.id));
       await write.all("DELETE FROM note_type_sources WHERE id IN (SELECT value FROM json_each(?))", [idList(incoming.filter((source) => source.deletedAt).map((source) => source.id))]);
-      await putNoteTypeSources(write, incoming.filter((source) => !source.deletedAt));
+      const current = incoming.filter((source) => !source.deletedAt);
+      await outdateDownloads(write, async () => {
+        const stored = new Map((await write.all("SELECT id, json_extract(body, '$.media') FROM note_type_sources WHERE id IN (SELECT value FROM json_each(?))", [idList(current.map((source) => source.id))]))
+          .map(([id, media]) => [id, Object.values(JSON.parse(media as string ?? "{}"))]));
+        const changed = current.filter((source) => Object.values(source.media ?? {}).some((sha1) => !stored.get(source.id)?.includes(sha1)));
+        return (await write.all("SELECT DISTINCT deck_id FROM cards WHERE note_id IN (SELECT id FROM notes WHERE note_type_id IN (SELECT value FROM json_each(?)))", [idList(changed.map((source) => source.id))])).map(([id]) => id as string);
+      });
+      await putNoteTypeSources(write, current);
     } else if (page.table === "deck_study_summaries") {
       await putDeckStudySummaries(write, page.entities as DeckStudySummary[]);
     } else if (page.table === "notes") {

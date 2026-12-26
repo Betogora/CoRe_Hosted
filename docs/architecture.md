@@ -114,7 +114,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 - `notePresentation.ts` rendert validierte `Note`/`Card`-Paare asynchron. Das Ergebnis trägt `srcdoc`, zugänglichen Text, Medienverweise, Interaktionen, Diagnosen und das Layout `core` oder `original`.
 - `presentationFrame.ts` besitzt das gemeinsame CSP-Gerüst und die Auflösung zu `blob:`/`data:`-URLs. `CardPresentationSurface` zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als `blob:` vom Host; der Rahmen lädt nichts nach. Vor dem Anzeigen begrenzt `limitNesting` (`frameNesting.ts`), wie tief Raster und Elemente verschachtelt sind (ADR-064). Eingebettete Webseiten macht die Bereinigung über `embeddedPages.ts` zu Links (ADR-065).
-- `ui/NoteCardContent.tsx` ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien kommen aus `note.media`. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als `data-*` (Feedback).
+- `ui/NoteCardContent.tsx` ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien nennt `shownMedia`: die des Inhalts und die seines Notiztyps. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als `data-*` (Feedback).
 - Feld-HTML durchläuft `sanitizeNoteHtml`, beim Speichern generisch übersetzter Notizen `sanitizeStyledNoteHtml`, das ihre Inline-Gestaltung für das Originallayout behält; Vorlagen-HTML durchläuft `sanitizeLayoutHtml` (`htmlSafety.ts`). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.
 - `safeTemplate.ts` liefert mit `visibleTemplate` die Vorlage ohne Scripts, Bedienelemente und alles, was ihr CSS auf der Seite versteckt, aber mit den Wörtern aus `::before` und `::after`. `visibleField` wertet dasselbe CSS im Inhalt eines Felds aus. Daraus bestimmt der Übersetzer die Fragefelder und der Renderer den Vorlagenaufbau im CoRe-Design; Varianten und die Feldliste folgen den Feldrollen.
 - Originallayout (ADR-047): Die Regel steht einmal in `originalLayout.ts`, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über `NoteLayoutContext`, den die App an die replizierten `noteTypeSources` und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose. Unter dem CSS des Stapels liegt Ankis Grundgestaltung aus `presentationFrame.ts` (Schriftgröße, Ränder, Links, Hintergrund), weil Vorlagen darauf aufbauen.
@@ -186,9 +186,10 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 ### Medien
 
-- Medien liegen privat unter `<userId>/<sha1>` im Bucket `core-media`; `media_files` registriert jede Datei einmal je Konto, `note_media` folgt per Trigger `notes.media`.
+- Medien liegen privat unter `<userId>/<sha1>` im Bucket `core-media`; `media_files` registriert jede Datei einmal je Konto, `note_media` folgt per Trigger `notes.media`. Dateien einer Vorlage stehen einmal am Notiztyp ([ADR-066](decisions.md#adr-066--vorlagendateien-einmal-je-notiztyp)).
 - Inhalte speichern nur Namen und SHA-1, keine Bytes, Tokens oder Signed URLs. Uploads warten auf bestätigte Cloud-Eltern.
-- Vorlagenmedien mit `_`-Präfix, auch mit Feldwert im Namen, stehen in `notes.media` jedes Inhalts, dessen Vorlage sie zeigt, und überleben Bearbeiten und Bereinigen, damit sie offline bereitstehen und nicht freigegeben werden. Ein Reimport ergänzt fehlende auch bei unverändertem Inhalt.
+- Vorlagendateien (`_`-Präfix) nennt `media` in `note_type_sources.definition`, sobald ein Inhalt seine Vorlage zeigt. Freigabe und Offline-Manifest rechnen sie jedem Inhalt des Notiztyps zu. Ein weiterer Import ergänzt das Verzeichnis und löscht nichts daraus. Bringt der Abgleich neue Dateien, gelten Downloads von Stapeln mit Inhalten dieses Notiztyps als veraltet.
+- In `notes.media` stehen nur Vorlagendateien mit Feldwert im Namen und die aus älteren Importen. Sie überleben Bearbeiten und Bereinigen; ein Reimport ergänzt fehlende auch bei unverändertem Inhalt.
 
 ### Katalog und Suche
 
@@ -248,7 +249,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 ### Neuübersetzung
 
-- `TRANSLATOR_VERSIONS` nennt die Version je Übersetzer. Nach dem Sync prüft `runAccountRetranslation` einmal je Übersetzerstand und Gerät die Kandidaten aus `list_retranslation_candidates`.
+- `TRANSLATOR_VERSIONS` nennt die Version je Übersetzer. Nach dem Sync prüft `runAccountRetranslation` einmal je Übersetzerstand und Gerät die Kandidaten aus `list_retranslation_candidates`. Vorher lädt es alle Notiztypen neu, weil eine ältere App beim Abgleich verwirft, was sie davon nicht kennt.
 - Karten behalten Identität und Lernstand. Würde eine Karte mit Lernstand entfallen, fehlt die Eingabe (Image Occlusion Enhanced) oder wartet eine lokale Änderung, bleibt der Inhalt unverändert.
 - Geschrieben werden nur geänderte Inhalte, mit `importedContentRevision` = `contentRevision`.
 

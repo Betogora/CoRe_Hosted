@@ -628,6 +628,46 @@ test("ein zweites Paket mit demselben Notiztyp vergisst nicht, welche Script-Dat
   repository.close();
 });
 
+test("ein zweites Paket mit demselben Notiztyp behält die Vorlagendateien des ersten für dessen Notizen", async () => {
+  const repository = await openRepository(workspaceState(0));
+  const source = (id: string, ankiNotetypeId: string, media?: Record<string, string>) => ({
+    id, ankiNotetypeId, name: "Vorlage", translator: { id: "generic", version: 3 }, kind: 0, originalStockKind: 0, css: "",
+    fields: [{ name: "Name", ordinal: 0 }], templates: [{ name: "Karte 1", ordinal: 0, front: "{{Name}}", back: "{{Name}}", targetDeckId: null }], config: {}, ...(media && { media }),
+  });
+  const commit = (...values: ReturnType<typeof source>[]) => repository.commitImportGraph(importGraph([{ kind: "note-type-sources", values }]), { deckSettings: {}, reimportTargets: { notes: [], cards: [], noteTypeSources: [] } });
+
+  await commit(source("neu", "typ", { "_a.woff2": "a1", "_logo.png": "b1" }), source("alt", "alt"));
+  await commit(source("neu-2", "typ", { "_logo.png": "b2" }), source("alt-2", "alt", { "_logo.png": "b2" }));
+  assert.deepEqual((await repository.loadNoteTypeSource("neu"))!.media, { "_a.woff2": "a1", "_logo.png": "b2" });
+  assert.deepEqual((await repository.loadNoteTypeSource("alt"))!.media, { "_logo.png": "b2" }, "Ein Notiztyp von vor dem Verzeichnis bekommt es mit dem nächsten Import");
+  await commit(source("neu-3", "typ"));
+  assert.deepEqual((await repository.loadNoteTypeSource("neu"))!.media, { "_a.woff2": "a1", "_logo.png": "b2" });
+  repository.close();
+});
+
+test("neue Dateien einer Vorlage machen Downloads mit ihren Karten unvollständig, andere nicht", async () => {
+  const [plain, typed] = [basicGraph("deck-a", 0), basicGraph("deck-b", 1)];
+  const repository = await openRepository(state([
+    createCoreDeck({ id: "deck-a", name: "A", source: "manual", cards: plain.cards }),
+    createCoreDeck({ id: "deck-b", name: "B", source: "manual", cards: typed.cards }),
+  ], [plain.note, { ...typed.note, noteTypeSourceId: "typ" }]));
+  for (const deckId of ["deck-a", "deck-b"]) await repository.saveOfflineDeck(offlineDeck(deckId));
+  const receive = async (id: string, media?: Record<string, string>) => {
+    await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: [{
+      id, ankiNotetypeId: `anki-${id}`, name: "Vorlage", translator: { id: "generic", version: 3 }, kind: 0, originalStockKind: 0, css: "", fields: [{ name: "Name", ordinal: 0 }],
+      templates: [{ name: "Karte 1", ordinal: 0, front: "{{Name}}", back: "{{Name}}", targetDeckId: null }], config: {}, ...(media && { media }), revision: 1, updatedAt: CREATED_AT, deletedAt: null,
+    }], cursor: 1 }]);
+    return (await repository.listOfflineDecks()).map((deck) => deck.state);
+  };
+  assert.deepEqual(await receive("typ"), ["available", "available"]);
+  assert.deepEqual(await receive("anderer", { "_a.woff2": "a1" }), ["available", "available"]);
+  assert.deepEqual(await receive("typ", { "_a.woff2": "a1", "_b.png": "b1" }), ["available", "outdated"]);
+  await repository.saveOfflineDeck(offlineDeck("deck-b"));
+  assert.deepEqual(await receive("typ", { "_b.png": "b1", "_a.woff2": "a1" }), ["available", "available"]);
+  assert.deepEqual(await receive("typ", { "_b.png": "b2" }), ["available", "outdated"]);
+  repository.close();
+});
+
 function importedNote(id: string, ankiGuid: string, front: string, { reverse = false, contentRevision = 1 } = {}) {
   const created = createBasicNote("deck-anki", front, "Antwort", { reverse, createdAt: CREATED_AT });
   const note: Note = { ...created.note, id, source: "anki-apkg", ankiGuid, contentRevision, importedContentRevision: 1 };

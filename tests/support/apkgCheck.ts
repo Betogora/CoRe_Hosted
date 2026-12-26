@@ -1,7 +1,7 @@
 import type { AnkiPackage } from "#core/apkgImportInternal.ts";
 import { createImportGraphChunks, describeTranslatedPackage, encodeTranslationPart } from "#core/apkgImportGraph.ts";
 import { translateAnkiPackage, type ApkgImportGraph } from "#core/apkgNoteTranslation.ts";
-import { createDefaultDeckSettings } from "#core/coreModel.ts";
+import { createDefaultDeckSettings, shownMedia } from "#core/coreModel.ts";
 import { createCoreRepository } from "#core/coreRepository.ts";
 import type { Card, Note } from "#core/coreTypes.ts";
 import { notePlainText, renderCard, renderNoteChoiceOptions, type NotePresentationTheme } from "#core/notePresentation.ts";
@@ -110,7 +110,7 @@ export async function checkImportedPackage(source: AnkiPackage, graph: ApkgImpor
       }
       for (const [, name] of shown.answer.matchAll(/<img\b[^>]*?\ssrc="([^":]*)"/g)) {
         const file = notePlainText(name);
-        if (media.has(file.normalize("NFC")) && !(file in note.media)) add("Medium nicht zugeordnet", subject, file);
+        if (media.has(file.normalize("NFC")) && !(file in shownMedia(note, noteTypes.get(note.noteTypeSourceId ?? "")))) add("Medium nicht zugeordnet", subject, file);
       }
     }
   }

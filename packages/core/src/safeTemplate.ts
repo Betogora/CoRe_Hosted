@@ -291,37 +291,42 @@ export const fieldUses = (source: string): string[] => source.match(/\{\{[^{}#^/
 
 export const scriptFieldUses = (source: string): string[] => (source.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).flatMap(fieldUses);
 
-/** What takes an element away: `a.style.display = "none"`, `$(a).css("opacity", 0)`, `a.classList.add("hidden")`. */
-const HIDING = /display["'`]?\s*\]?\s*[=:,]\s*["'`]none|visibility["'`]?\s*\]?\s*[=:,]\s*["'`]hidden|opacity["'`]?\s*\]?\s*[=:,]\s*["'`]?0(?![.\d])|\.hidden\s*=\s*(?:true|!0)|setAttribute\(\s*["'`]hidden|\.(?:hide|fadeOut|slideUp)\((?![^;\n]*\.(?:show|fadeIn|slideDown)\()|\.remove\(\s*\)|\.(?:innerHTML|textContent|innerText)\s*=\s*(["'`])\1|(?:(?:classList\.(?:add|toggle)|addClass|toggleClass)\(|\.className\s*\+?=)\s*["'`]\s*([\w-]+)/g;
-/** What may take one away: a size of nothing, a class or style that is put together, a script from a file. */
-const PERHAPS_HIDING = /(?:height|width|font-?size|scale|transform|filter|clip-?path)["'`]?\s*\]?\s*[=:,]\s*["'`]?(?:0(?![.\d]|\s*\w)|0(?:px|em|rem|%)|scale|blur|inset|circle)|(?:(?:classList\.(?:add|toggle|replace)|addClass|toggleClass)\(|\.className\s*\+?=|\.cssText\s*\+?=|setAttribute\(\s*["'`](?:class|style)["'`]\s*,)(?!\s*["'`][^"'`$]*["'`]\s*[;,)}\n<])|<script\b[^<>]*\ssrc\s*=/i;
+/** What takes an element away: `a.style.display = "none"`, `a.style = "display:none"`, `a.hidden = true`, `$(a).hide()`, `a.textContent = ""`, `a.classList.add("hidden")` with the classes as last group. */
+const HIDING = new RegExp([
+  /display["'`]?\s*\]?\s*[=:,]\s*["'`]none|visibility["'`]?\s*\]?\s*[=:,]\s*["'`]hidden|opacity["'`]?\s*\]?\s*[=:,]\s*["'`]?0(?![.\d])/,
+  /(?:\.(?:style|cssText)\s*\+?=|["'`]style["'`]\s*,)\s*["'`][^"'`]{0,500}?(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d]))/,
+  /\.hidden\s*=\s*(?:true|!0|1)|(?:setAttribute|toggleAttribute|attr|prop)\(\s*["'`]hidden["'`](?!\s*,\s*(?:false|!1))/,
+  /\.(?:hide|fadeOut|slideUp)\((?![^;\n]*\.(?:show|fadeIn|slideDown)\()|\.(?:remove|empty|replaceChildren)\(\s*\)/,
+  /\.(?:(?:innerHTML|outerHTML|textContent|innerText)\s*=|(?:text|html)\()\s*(["'`])\1/,
+  /(?:(?:classList\.(?:add|toggle|replace)|addClass|toggleClass)\(|\.className\s*\+?=|(?:setAttribute|attr)\(\s*["'`]class["'`]\s*,)((?:\s*["'`][^"'`]{0,200}["'`],?){1,9})/,
+].map(({ source }) => source).join("|"), "g");
 /** The same statement up to there: a line goes on behind an open bracket, an arrow or a comma. */
 const STATEMENT_BEFORE = /(?:[^;\n]|(?<=[{(>,][ \t]*)\n|\n(?=\s*\.))*$/;
 const LOOKUP = /(?:(?<![\w$.])([\w$]+)\s*=\s*)?(?:document\s*\.\s*)?(?:(getElementById)|(getElementsByClassName)|querySelector(?:All)?|(?<![\w$])(?:\$|jQuery))\(\s*(["'`])([^"'`{}<>\n]{1,200})\4\s*\)/g;
 const lookedUp = ([, , id, className, , name]: RegExpMatchArray) => (id ? "#" : className ? "." : "") + name;
 
-/** Rules for what the scripts of a source hide, by itself or over a variable: without them it would stand there. `unknown` says that they hide more than was found. */
-export function hiddenByScripts(source: string, css: string): { css: string; unknown: boolean } {
-  const scripts = (source.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).join("\n").replace(/\/\*[\s\S]*?\*\/|(?<![:"'`\\])\/\/[^\n]*/g, "");
-  if (!scripts) return { css: "", unknown: false };
+/** Rules for what the scripts of a source hide, by itself or over a variable: without them it would stand there. They may hide more: only running them tells. */
+export function hiddenByScripts(source: string, css: string): string {
+  const scripts = (source.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).join("\n").replace(/\/\*[\s\S]*?\*\/|(?<![:"'`\\])\/\/[^\n]*/g, "")
+    // Long blanks would make the patterns below slow.
+    .replace(/\s+/g, (blank) => blank.includes("\n") ? "\n" : " ");
+  if (!scripts) return "";
   const hidingClasses = new Set(cssRules(css).flatMap(({ selector, body }) => styleDeclarations(body).some(hidesElement) ? selector.split(",").flatMap((single) => /\.([\w-]+)$/.exec(single.trim())?.[1] ?? []) : []));
   const selectors = new Set<string>();
   const variables = new Set<string>();
   // A browser makes every id a variable.
   const named: Array<[string, string]> = [...[...scripts.matchAll(LOOKUP)].map((lookup): [string, string] => [lookup[1], lookedUp(lookup)]), ...[...source.matchAll(/\sid\s*=\s*["']?([A-Za-z_$][\w$]*)/gi)].map(([, id]): [string, string] => [id, `#${id}`])];
   const names = new Set(named.map(([name]) => name));
-  let unknown = PERHAPS_HIDING.test(scripts);
-  const hidings = [...scripts.matchAll(HIDING)].filter((match) => !match[2] || hidingClasses.has(match[2]));
+  const hidings = [...scripts.matchAll(HIDING)].filter((match) => !match[2] || (match[2].match(/[\w-]+/g) ?? []).some((name) => hidingClasses.has(name)));
   for (const match of hidings) {
     const statement = STATEMENT_BEFORE.exec(scripts.slice(Math.max(0, match.index - 200), match.index))![0];
     const used = [...statement.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)].map(([variable]) => variable).filter((variable) => names.has(variable));
     const found = [...statement.matchAll(LOOKUP)].map(lookedUp);
     for (const variable of used) variables.add(variable);
     for (const selector of found) selectors.add(selector);
-    unknown ||= !used.length && !found.length;
   }
   for (const [name, selector] of named) if (variables.has(name)) selectors.add(selector);
-  return { css: [...selectors].map((selector) => `\n${selector}{display:none!important}`).join(""), unknown };
+  return [...selectors].map((selector) => `\n${selector}{display:none!important}`).join("");
 }
 
 /**

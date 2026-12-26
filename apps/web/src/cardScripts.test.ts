@@ -16,10 +16,10 @@ test("Karten-Scripts: ohne eine Datei der Karte läuft nichts, und der Fehlschla
     postMessage(input: { files: Record<string, string> }) { inputs.push(input); queueMicrotask(() => this.onmessage?.({ data: { question: page, answer: page, errors: [] } })); }
     terminate() { /* Nothing runs. */ }
   } as unknown as typeof Worker;
-  const { note, cards } = createBasicNote("deck", "Frage", "Antwort");
+  const { cards } = createBasicNote("deck", "Frage", "Antwort");
   let online = false;
   const sides = { question: "", answer: "", css: "", ordinal: 1, night: false, packaged: [] };
-  const scripts = createCardScripts({ ...note, media: { "_lib.js": "a".repeat(40) } }, cards[0], async () => online ? "start()" : null);
+  const scripts = createCardScripts({ "_lib.js": "a".repeat(40) }, cards[0], async () => online ? "start()" : null);
   assert.equal(await scripts.after([]).run(sides), null);
   assert.equal(scripts.unavailable(), true);
   assert.equal(inputs.length, 0);
@@ -36,7 +36,7 @@ test("Karten-Scripts: ein Klick kommt vor den Karten dran, die nur vorbereitet w
   context.after(() => { globalThis.Worker = previous; });
   const posted: string[] = [];
   let answer: (() => void) | null = null;
-  const { note, cards } = createBasicNote("deck", "Frage", "Antwort");
+  const { cards } = createBasicNote("deck", "Frage", "Antwort");
   globalThis.Worker = class {
     onmessage: ((event: { data: unknown }) => void) | null = null;
     constructor() { queueMicrotask(() => this.onmessage?.({ data: true })); }
@@ -50,7 +50,7 @@ test("Karten-Scripts: ein Klick kommt vor den Karten dran, die nur vorbereitet w
   // Its own copy of the module: the other one still holds the worker of the test before.
   const instance = await import(`./cardScripts.ts?${"klick"}`) as typeof import("./cardScripts.ts");
   const sides = { question: "", answer: "", css: "", ordinal: 1, night: false, packaged: [] };
-  const of = (id: string) => instance.createCardScripts(note, { ...cards[0], id }, async () => null);
+  const of = (id: string) => instance.createCardScripts({}, { ...cards[0], id }, async () => null);
   const shown = of("gezeigt");
   const runs = [shown.after([]).run(sides), of("nächste").after([]).run(sides), of("übernächste").after([]).run(sides)];
   await new Promise((resolve) => setTimeout(resolve, 5));
