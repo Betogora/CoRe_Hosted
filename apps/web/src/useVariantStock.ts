@@ -6,7 +6,7 @@ import { useOnline } from "./screens/cardEditor/useOnline.ts";
 import { createStudyVariantQueue } from "#data/studyVariants.ts";
 import type { useLearningClock } from "./useLearningClock.ts";
 import { useWorkspaceStore, useWorkspaceValue } from "./useWorkspaceStore.ts";
-import { loadVariantStockGaps, type ImportVariantProgress } from "#data/variantSupply.ts";
+import { loadVariantBaseGaps, loadVariantStockGaps, type ImportVariantProgress } from "#data/variantSupply.ts";
 import type { WorkspaceHydrationService } from "#data/workspaceHydrationService.ts";
 
 /** Lets the opened screen load first. */
@@ -15,15 +15,15 @@ const START_DELAY_MS = 1_000;
 const FULL_CHECK_MS = 10 * 60_000;
 
 /**
- * Keeps the next cards of every deck supplied with a variant while the app is open outside a session: after the start,
- * a session, an import and a changed deck, and whenever the learn overview opens. Failures stay silent; the original
- * is asked instead.
+ * Keeps the first cards of every deck supplied with a variant while the app is open outside a session, and more of the
+ * opened or imported one: after the start, a session, an import and a changed deck, and whenever the learn overview
+ * opens. Failures stay silent; the original is asked instead.
  */
 export function useVariantStock({ cards, generate, clock, firstDeckId, importedDeckId, overviewShown }: {
   cards: WorkspaceHydrationService | null;
   generate: CardCommands["generateStudyVariant"];
   clock: ReturnType<typeof useLearningClock>;
-  /** The deck about to be studied; its cards go first. */
+  /** The deck about to be studied; more of its cards are supplied, and they go first. */
   firstDeckId: string;
   /** The deck whose import was just completed; empty without one. Its progress goes to the store. */
   importedDeckId: string;
@@ -32,8 +32,8 @@ export function useVariantStock({ cards, generate, clock, firstDeckId, importedD
   const store = useWorkspaceStore();
   const online = useOnline();
   const decksKey = useWorkspaceValue((snapshot) => snapshot.state?.decks.map((deck) => {
-    const { coreMode, variantThresholdDays, maxActiveVariantsPerCard } = createDefaultDeckSettings(deck.deckSettings);
-    return [deck.id, deck.parentDeckId, coreMode, variantThresholdDays, maxActiveVariantsPerCard].join(":");
+    const { coreMode, variantThresholdDays, maxActiveVariantsPerCard, reviewCardSortOrder } = createDefaultDeckSettings(deck.deckSettings);
+    return [deck.id, deck.parentDeckId, coreMode, variantThresholdDays, maxActiveVariantsPerCard, reviewCardSortOrder].join(":");
   // The order changes with the first sync after an import.
   }).sort().join() ?? "");
   const openRef = React.useRef(new Set<string>());
@@ -58,11 +58,11 @@ export function useVariantStock({ cards, generate, clock, firstDeckId, importedD
     const timer = window.setTimeout(() => void (async () => {
       const decks = store.get().state?.decks ?? [];
       const checked = fullCheckRef.current.decksKey === decksKey && Date.now() - fullCheckRef.current.at < FULL_CHECK_MS;
-      const roots = checked ? [] : decks.filter((deck) => !deck.parentDeckId).map((deck) => deck.id);
       const gaps: Array<{ card: Card; note: Note; deck: Deck }> = [];
       const allDueIds = store.get().allDueVariantDeckIds;
-      for (const deckId of new Set([...[firstDeckId, ...allDueIds].filter((id) => decks.some((deck) => deck.id === id)), ...roots])) {
-        const load = (allDue: boolean) => loadVariantStockGaps({ source: cards, signal: controller.signal, decks, deckId, now: getLearningNow(), dayStartHour, timeZone: learningTimeZone, allDue });
+      const scope = { source: cards, signal: controller.signal, decks, now: getLearningNow(), dayStartHour, timeZone: learningTimeZone };
+      for (const deckId of new Set([firstDeckId, ...allDueIds].filter((id) => decks.some((deck) => deck.id === id)))) {
+        const load = (allDue: boolean) => loadVariantStockGaps({ ...scope, deckId, allDue });
         const found = await load(false);
         if (allDueIds.includes(deckId)) {
           const due = await load(true);
@@ -80,7 +80,11 @@ export function useVariantStock({ cards, generate, clock, firstDeckId, importedD
         gaps.push(...found);
         queue.refill(gaps);
       }
-      if (!checked) fullCheckRef.current = { decksKey, at: Date.now() };
+      if (checked) return;
+      const base = await loadVariantBaseGaps(scope);
+      if (controller.signal.aborted) return;
+      queue.refill([...gaps, ...base.filter(({ card }) => !gaps.some((gap) => gap.card.id === card.id))]);
+      fullCheckRef.current = { decksKey, at: Date.now() };
     })().catch(() => {
       if (importedDeckId && !controller.signal.aborted) store.set({ importVariants: { deckId: importedDeckId, total: 0, ready: 0, finished: true } });
     }), importedDeckId ? 0 : START_DELAY_MS);

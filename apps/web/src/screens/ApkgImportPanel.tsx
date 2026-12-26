@@ -15,7 +15,6 @@ import { sharedFileTarget } from "../sharedFile.ts";
 import { isTextImportFile } from "#core/textImport.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { shownMedia } from "#core/coreModel.ts";
-import { VARIANT_STOCK_SIZE } from "#data/variantSupply.ts";
 import { ImportFileCard } from "./ImportFileCard.tsx";
 import type { InterruptedImport, ImportMediaFile } from "#data/workspaceRepository.ts";
 
@@ -47,7 +46,7 @@ const ANALYSIS_PROGRESS_BY_STEP: Record<string, number> = {
 };
 
 const APKG_SAMPLE_CARD_LIMIT = 3;
-const VARIANT_SCOPES = [{ value: "next", label: `Die nächsten ${VARIANT_STOCK_SIZE}` }, { value: "due", label: "Alle fälligen" }] as const;
+const VARIANT_SCOPES = [{ value: "next", label: "Nächste Karten" }, { value: "due", label: "Alle fälligen" }] as const;
 const IMPORT_FILE_ACCEPT = ".apkg,.colpkg,.txt,.csv,.tsv";
 
 /** What is imported beside how its cards look. */

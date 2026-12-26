@@ -1,9 +1,11 @@
-import { createDefaultDeckSettings } from "#core/coreModel.ts";
+import { createDefaultDeckSettings, reviewStateFromCardStudy } from "#core/coreModel.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
 import { collectDeckTreeIds } from "#core/coreWorkspace.ts";
 import { needsNextVariant, selectReviewVariant, variantGapElapsed } from "#core/coreVariantService.ts";
 import { createCardSearchContext, type CardTableSort } from "#core/libraryModel.ts";
 import { isOnline } from "#core/host.ts";
+import { isReviewDueByLearningDay } from "#core/reviewService.ts";
+import { calculateRetrievability } from "#core/scheduler.ts";
 
 /** Variants for the cards of a deck tree that are due today and allowed to ask one. */
 export interface VariantSupply {
@@ -35,15 +37,19 @@ interface SupplyScope {
   timeZone?: string;
 }
 
-/** The decks of a tree with CoRe on; null without one. */
-function variantDecks({ decks, deckId }: SupplyScope) {
-  const tree = collectDeckTreeIds(decks, deckId);
-  const inTree = decks.filter((deck) => tree.has(deck.id)).map((deck) => ({ deck, settings: createDefaultDeckSettings(deck.deckSettings) })).filter(({ settings }) => settings.coreMode === "on");
-  if (!inTree.length) return null;
-  const byId = new Map(inTree.map((entry) => [entry.deck.id, entry]));
-  const threshold = Math.min(...inTree.map(({ settings }) => settings.variantThresholdDays));
+/** Those of the decks with CoRe on; null without one. */
+function coreDecks(decks: readonly Deck[]) {
+  const active = decks.map((deck) => ({ deck, settings: createDefaultDeckSettings(deck.deckSettings) })).filter(({ settings }) => settings.coreMode === "on");
+  if (!active.length) return null;
+  const byId = new Map(active.map((entry) => [entry.deck.id, entry]));
+  const threshold = Math.min(...active.map(({ settings }) => settings.variantThresholdDays));
   // Negated, so cards of an import, whose durability the catalog does not know, stay in.
   return { byId, deckIds: [...byId.keys()], ripe: `-prop:s<${threshold}` };
+}
+
+function variantDecks({ decks, deckId }: SupplyScope) {
+  const tree = collectDeckTreeIds(decks, deckId);
+  return coreDecks(decks.filter((deck) => tree.has(deck.id)));
 }
 
 export async function loadVariantSupply({ source, ...scope }: SupplyScope & { source: VariantSupplySource }): Promise<VariantSupply> {
@@ -79,11 +85,19 @@ export async function loadVariantSupply({ source, ...scope }: SupplyScope & { so
 }
 
 /**
- * The next cards of a deck that keep a variant ready. Ten bridge the longest request at three seconds per card; five
- * more make up for cards already passed when learning starts right after an import.
+ * The next cards of an opened or imported deck that keep a variant ready. Ten bridge the longest request at three
+ * seconds per card; five more make up for cards already passed when learning starts right after an import.
  */
 export const VARIANT_STOCK_SIZE = 15;
+/** The first cards of every deck: they bridge a usual request, from there the session stays ahead. */
+export const VARIANT_BASE_SIZE = 5;
+/** Tomorrow's cards too, so learning can start right after opening the app. */
+const DUE_SOON_REVIEWS = `${REVIEWS} prop:due<=1`;
 const STOCK_PAGE_SIZE = 25;
+/** Spares bodies from the cloud, since every deck is checked. */
+const BASE_PAGE_SIZE = 10;
+/** A session orders by recall within its window of the most overdue cards. */
+const RECALL_PAGE_SIZE = 50;
 const STOCK_CHECK_LIMIT = 100;
 /** Variants after which learning starts right after an import; the queue stays ahead from there. */
 const LEARN_START_COUNT = 10;
@@ -107,27 +121,76 @@ export interface VariantStockSource {
   openCards: VariantSupplySource["openCards"];
 }
 
-/** Those of the next cards, due or not yet, that lack a variant for the time they are asked; with `allDue` all due ones without any. */
-export async function loadVariantStockGaps({ source, signal, allDue = false, ...scope }: SupplyScope & { source: VariantStockSource; signal: AbortSignal; allDue?: boolean }) {
+interface VariantGap { card: Card; note: Note; deck: Deck }
+type StockScope = SupplyScope & { source: VariantStockSource; signal: AbortSignal };
+
+const ordersByRecall = (deck: Deck | undefined) => createDefaultDeckSettings(deck?.deckSettings).reviewCardSortOrder === "lowest-retrievability";
+
+/** As a session started in the deck asks them: today's by recall, later ones by date. */
+function sortByRecall(bodies: Array<{ card: Card; note: Note } | null>, { now, dayStartHour, timeZone }: SupplyScope) {
+  return bodies.filter((body) => body !== null)
+    .map((body) => ({ body, recall: isReviewDueByLearningDay(body.card.study, now, { dayStartHour, timeZone }) ? calculateRetrievability(reviewStateFromCardStudy(body.card.study), now) : 2 }))
+    .sort((left, right) => left.recall - right.recall)
+    .map(({ body }) => body);
+}
+
+/** The gaps among the first `size` cards of the query that would ask a variant, in the order of the started deck. */
+async function loadGaps({ source, signal, ...scope }: StockScope, { byId, deckIds, query, list, size, pageSize }: { byId: NonNullable<ReturnType<typeof coreDecks>>["byId"]; deckIds: string[]; query: string; list: string; size: number; pageSize: number }) {
   const { decks, deckId, now, dayStartHour, timeZone } = scope;
-  const gaps: Array<{ card: Card; note: Note; deck: Deck }> = [];
-  const inScope = variantDecks(scope);
-  if (!inScope) return gaps;
-  const query = `${allDue ? `${DUE_REVIEWS} -has:variant -is:unrephrasable` : REVIEWS} ${inScope.ripe}`;
+  const gaps: VariantGap[] = [];
   const searchContext = createCardSearchContext(query, decks, { now, dayStartHour, timeZone });
+  const byRecall = ordersByRecall(decks.find((deck) => deck.id === deckId));
+  const cardsPerPage = byRecall ? RECALL_PAGE_SIZE : pageSize;
   let ready = 0;
-  for (let page = 0; (allDue || page * STOCK_PAGE_SIZE < STOCK_CHECK_LIMIT) && !signal.aborted; page += 1) {
-    const { items, hasMore } = await source.queryCardPage({ deckId: `variants:${allDue ? "due" : "stock"}:${deckId}`, deckIds: inScope.deckIds, query, searchContext, page, pageSize: STOCK_PAGE_SIZE, sort: MOST_OVERDUE });
-    if (signal.aborted) break;
-    for (const body of await source.openCards(items.map((item) => item.id), { allowMissing: true })) {
-      const entry = body && inScope.byId.get(body.card.deckId);
+  for (let page = 0; (size === Infinity || page * cardsPerPage < STOCK_CHECK_LIMIT) && !signal.aborted; page += 1) {
+    const { items, hasMore } = await source.queryCardPage({ deckId: `variants:${list}:${deckId}`, deckIds, query, searchContext, page, pageSize: cardsPerPage, sort: MOST_OVERDUE });
+    if (signal.aborted || !items.length) break;
+    const bodies = await source.openCards(items.map((item) => item.id), { allowMissing: true });
+    for (const body of byRecall ? sortByRecall(bodies, scope) : bodies) {
+      const entry = body && byId.get(body.card.deckId);
       if (!body || !entry) continue;
       const askedAt = Math.max(Date.parse(now), Date.parse(body.card.study.dueAt));
       if (selectReviewVariant(body.card, entry.settings, askedAt)) ready += 1;
       else if (variantGapElapsed(body.card, askedAt) && needsNextVariant(body.note, body.card, entry.settings)) gaps.push({ ...body, deck: entry.deck });
-      if (!allDue && ready + gaps.length === VARIANT_STOCK_SIZE) return gaps;
+      if (ready + gaps.length === size) return gaps;
     }
     if (!hasMore) break;
   }
   return gaps;
+}
+
+/** Those of the next cards, due or not yet, that lack a variant for the time they are asked; with `allDue` all due ones without any. */
+export async function loadVariantStockGaps({ allDue = false, ...scope }: StockScope & { allDue?: boolean }): Promise<VariantGap[]> {
+  const inScope = variantDecks(scope);
+  if (!inScope) return [];
+  return loadGaps(scope, {
+    ...inScope,
+    query: `${allDue ? `${DUE_REVIEWS} -has:variant -is:unrephrasable` : REVIEWS} ${inScope.ripe}`,
+    list: allDue ? "due" : "stock", size: allDue ? Infinity : VARIANT_STOCK_SIZE, pageSize: STOCK_PAGE_SIZE,
+  });
+}
+
+/**
+ * Those of the first cards due by tomorrow that lack a variant, whichever deck learning starts in: the first of every
+ * deck, then the second of every deck, and so on.
+ */
+export async function loadVariantBaseGaps(scope: Omit<StockScope, "deckId">): Promise<VariantGap[]> {
+  const { decks, signal } = scope;
+  const active = coreDecks(decks);
+  if (!active) return [];
+  // The first cards of a tree by date are among the first of its decks; by recall every tree has first cards of its own.
+  const wholeTrees = decks.some(ordersByRecall);
+  // The same query for every deck, so the catalog is searched once.
+  const query = `${DUE_SOON_REVIEWS} ${active.ripe}`;
+  const gapsByDeck: VariantGap[][] = [];
+  for (const { id: deckId } of decks) {
+    if (signal.aborted) return [];
+    const deckIds = (wholeTrees ? [...collectDeckTreeIds(decks, deckId)] : [deckId]).filter((id) => active.byId.has(id));
+    if (deckIds.length) gapsByDeck.push(await loadGaps({ ...scope, deckId }, { byId: active.byId, deckIds, query, list: "base", size: VARIANT_BASE_SIZE, pageSize: BASE_PAGE_SIZE }));
+  }
+  const byCard = new Map<string, VariantGap>();
+  for (let rank = 0; rank < VARIANT_BASE_SIZE; rank += 1) {
+    for (const gaps of gapsByDeck) if (gaps[rank]) byCard.set(gaps[rank].card.id, gaps[rank]);
+  }
+  return [...byCard.values()];
 }
