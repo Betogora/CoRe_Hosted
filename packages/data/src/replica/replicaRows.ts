@@ -109,6 +109,11 @@ export async function readEntries(session: SqlSession, cardIds: Iterable<string>
   return new Map(rows.map((row) => [row[0] as string, entryFromRow(row)]));
 }
 
+/** Whether `after` holds another state of the card than `before`. */
+export const entryDiffers = (before: CardCatalogEntry | null | undefined, after: CardCatalogEntry) => (
+  !before || before.bodyRevision !== after.bodyRevision || before.studyRevision !== after.studyRevision || before.variantRevision !== after.variantRevision
+);
+
 export async function readEntriesOfNotes(session: SqlSession, noteIds: Iterable<string>): Promise<CardCatalogEntry[]> {
   return (await session.all(`${ENTRY_SELECT} WHERE c.note_id IN (SELECT value FROM json_each(?))`, [idList(noteIds)])).map(entryFromRow);
 }

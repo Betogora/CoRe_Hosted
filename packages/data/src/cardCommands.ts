@@ -83,7 +83,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   const answeredRequests = new Map<string, DecksCardPageRequest>();
   /** Counts what makes a page read before it outdated. */
   let listVersion = 0;
-  let renewal: Promise<void> | null = null;
+  let renewing = false;
   let cardWriteChain: Promise<unknown> = Promise.resolve();
   const requestSync = () => syncEngine()?.requestSync();
 
@@ -98,37 +98,38 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     cardPageRequests.clear();
   }
 
-  /** Reads the pages of the shown lists again after changes from elsewhere; each list stays until all of its pages are there. */
-  function renewCardPages() {
-    abortCardPageRequests();
-    renewal ??= (async () => {
-      const runId = bootRun.current;
-      for (let renewed = -1; renewed !== listVersion;) {
-        renewed = listVersion;
-        for (const [listKey, list] of Object.entries(store.get().cardPages)) {
-          const request = answeredRequests.get(listKey);
-          if (!list || !request) continue;
-          const pages: Record<number, DecksCardPage["pages"][number]> = {};
-          let totalCount = list.totalCount;
-          // One after another, so a card to learn does not wait for all of them.
-          for (const page of Object.keys(list.pages)) {
-            const loaded = await hydration.queryCardPage({ ...request, page: Number(page), selectedCardId: null });
-            pages[loaded.page] = loaded.items;
-            totalCount = loaded.totalCount;
-          }
-          if (bootRun.current !== runId) return;
-          const current = store.get().cardPages[listKey];
-          // A write, or a page or search that came in meanwhile: read once more.
-          if (renewed !== listVersion || current?.pages !== list.pages) {
-            renewed = -1;
-            break;
-          }
-          setCardPages((all) => ({ ...all, [listKey]: { ...current, pages, totalCount } }));
-        }
+  /** Reads the lists' pages and shows each list once all are there; false when a write, a page or a search came in meanwhile. */
+  async function readShownLists(version: number) {
+    for (const [listKey, list] of Object.entries(store.get().cardPages)) {
+      const request = answeredRequests.get(listKey);
+      if (!list || !request) continue;
+      const pages: Record<number, DecksCardPage["pages"][number]> = {};
+      let totalCount = list.totalCount;
+      // One after another, so a card to learn does not wait for all of them.
+      for (const page of Object.keys(list.pages)) {
+        const loaded = await hydration.queryCardPage({ ...request, page: Number(page), selectedCardId: null });
+        pages[loaded.page] = loaded.items;
+        totalCount = loaded.totalCount;
       }
-    // After a failed read the list stays as it is until the next change.
-    })().catch(() => undefined).finally(() => { renewal = null; });
-    return renewal;
+      const current = store.get().cardPages[listKey];
+      if (version !== listVersion || current?.pages !== list.pages) return false;
+      setCardPages((all) => ({ ...all, [listKey]: { ...current, pages, totalCount } }));
+    }
+    return true;
+  }
+
+  /** Renews the shown lists after changes from elsewhere. */
+  async function renewCardPages() {
+    abortCardPageRequests();
+    if (renewing) return;
+    renewing = true;
+    const runId = bootRun.current;
+    for (let version = -1; version !== listVersion && bootRun.current === runId;) {
+      version = listVersion;
+      // After a failed read the lists stay as they are until the next change.
+      if (!await readShownLists(version).catch(() => true)) version = -1;
+    }
+    renewing = false;
   }
 
   async function requestCardPage(request: DecksCardPageRequest) {

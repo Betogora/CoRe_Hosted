@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { createBasicNote, createCoreDeck } from "#core/coreModel.ts";
+import { addCardVariant, createBasicNote, createCoreDeck } from "#core/coreModel.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { DEFAULT_CARD_TABLE_SORT } from "#core/libraryModel.ts";
 import { openTestRepository } from "../../../tests/support/localReplica.ts";
@@ -32,7 +32,7 @@ test("Karten von einem anderen Gerät erneuern eine offene Kartenliste, zurückk
   const pageSizes = () => Object.entries(list().pages).map(([page, items]) => [page, items.length]);
   const pull = async (pages: Parameters<typeof repository.applyCloudCatalogPages>[0], renews: boolean) => {
     const before = list();
-    await repository.applyCloudCatalogPages(pages, { keepComplete: true });
+    if (pages.length) await repository.applyCloudCatalogPages(pages, { keepComplete: true });
     workspace.sync.refresh({ preserveCardPages: true });
     assert.equal(list(), before, "die Liste bleibt stehen, bis alle ihre Seiten neu gelesen sind");
     for (const end = Date.now() + (renews ? 5_000 : 50); list() === before && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 1));
@@ -41,6 +41,7 @@ test("Karten von einem anderen Gerät erneuern eine offene Kartenliste, zurückk
   await showPage(0);
   await showPage(1);
   const [entry] = list().pages[0];
+  const body = (await repository.loadCardBody(entry.id))!;
 
   await workspace.cardCommands.setCardStudyState("deck-a", entry.id, { marked: true });
   const own = (await repository.loadCatalogEntries([entry.id])).get(entry.id)!;
@@ -55,6 +56,10 @@ test("Karten von einem anderen Gerät erneuern eine offene Kartenliste, zurückk
 
   await pull([{ table: "notes", entities: [noteRow(own.noteRevision! + 1, "Neuer Text")], cursor: 3 }], true);
   assert.ok(Object.values(list().pages).flat().some((item) => item.id === entry.id && item.frontPreview === "Neuer Text"));
+
+  await repository.applyHydratedBodies({ notes: [], cards: [addCardVariant(body.card, { id: randomUUID(), front: "Anders gefragt", back: "Antwort", qualityStatus: "active" })] });
+  await pull([], true);
+  assert.equal(Object.values(list().pages).flat().find((item) => item.id === entry.id)?.activeVariantCount, 1, "eine vor dem Abgleich geöffnete Karte erneuert die Liste auch");
 
   await pull([{ table: "cards", entities: [{ ...own, id: "card-neu" }], cursor: 4 }], true);
   assert.deepEqual([list().totalCount, pageSizes()], [52, [["0", 50], ["1", 2]]]);

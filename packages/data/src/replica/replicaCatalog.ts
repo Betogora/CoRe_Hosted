@@ -7,7 +7,7 @@ import type { ReplicatedNoteTypeSource } from "../cloudRepositoryValidation.ts";
 import type { WorkspaceDeckSummary, WorkspaceShell } from "../workspaceRepository.ts";
 import { entityPayload, type OutboxChanges } from "./outboxMutations.ts";
 import { pendingMutations } from "./replicaOutbox.ts";
-import { deleteAbandonedNotes, deleteCards, jsonRows, putEntries, putMeta, putNoteFields, readEntries, readMeta } from "./replicaRows.ts";
+import { deleteAbandonedNotes, deleteCards, entryDiffers, jsonRows, putEntries, putMeta, putNoteFields, readEntries, readMeta } from "./replicaRows.ts";
 import { deckRecord } from "./replicaSnapshot.ts";
 import { applyCatalogChanges, putDeckStudySummaries, type CatalogChange } from "./replicaStudyOverview.ts";
 import { idList, type SqlSession } from "./sqlDatabase.ts";
@@ -123,7 +123,7 @@ async function applyCards(write: ReplicaWrite, entries: readonly CardCatalogEntr
   for (const entry of incoming) {
     const before = stored.get(entry.id) ?? null;
     changes.push({ before, after: entry.deletedAt ? null : entry });
-    const differs = !before || before.bodyRevision !== entry.bodyRevision || before.studyRevision !== entry.studyRevision || before.variantRevision !== entry.variantRevision;
+    const differs = entryDiffers(before, entry);
     if (entry.deletedAt || differs) changedDeckIds.add(entry.deckId);
     changed ||= entry.deletedAt ? before !== null : differs;
     write.changes.cardIds.add(entry.id);
