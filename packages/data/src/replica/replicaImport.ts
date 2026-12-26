@@ -133,14 +133,16 @@ export async function runImportCommit(
   };
 
   const commitNoteTypeSources = async (write: ReplicaWrite, values: readonly NoteTypeSource[]) => {
-    const stored = new Map((await write.all("SELECT anki_id, id, json_extract(body, '$.config') FROM note_type_sources WHERE anki_id IN (SELECT value FROM json_each(?))", [idList(values.map((incoming) => incoming.ankiNotetypeId))]))
-      .map(([ankiId, id, config]) => [ankiId, { id: id as string, files: packagedScriptFiles({ config: JSON.parse(config as string | null ?? "null") }) }]));
+    const stored = new Map((await write.all("SELECT anki_id, id, json_extract(body, '$.config'), json_extract(body, '$.media') FROM note_type_sources WHERE anki_id IN (SELECT value FROM json_each(?))", [idList(values.map((incoming) => incoming.ankiNotetypeId))]))
+      .map(([ankiId, id, config, media]) => [ankiId, { id: id as string, files: packagedScriptFiles({ config: JSON.parse(config as string | null ?? "null") }), media: JSON.parse(media as string | null ?? "null") as NoteTypeSource["media"] | null }]));
     const sources = values.map((incoming) => {
       const local = stored.get(incoming.ankiNotetypeId);
       const id = local?.id ?? targetSourceByAnkiId.get(incoming.ankiNotetypeId) ?? incoming.id;
       persistedNoteTypeSourceIds.set(incoming.id, id);
       const config = id === incoming.id ? incoming.config : withEarlierScriptFiles(incoming.config, local?.files ?? null);
-      return { ...incoming, id, config, revision: 1, createdAt: now, updatedAt: now };
+      // Notes that the package lacks may still need a file of the earlier one.
+      const media = local?.media ? { media: { ...local.media, ...incoming.media } } : {};
+      return { ...incoming, ...media, id, config, revision: 1, createdAt: now, updatedAt: now };
     });
     scope.noteTypeSourceIds.push(...sources.map((entry) => entry.id));
     await putNoteTypeSources(write, sources);

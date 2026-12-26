@@ -899,6 +899,7 @@ test("Ein Vorlagenbild, das ein älterer Import nicht mitgenommen hat, hinterlä
   const source = layoutSource(POKEMON_NAMES, '{{Nummer}}<img src="_logo.png">{{Bild}}', "{{Name}}", { css: PLAIN_CSS });
   assert.match(bodyOf(await renderLayout(source, pokemon, "question")), /_logo\.png/);
   assert.doesNotMatch(bodyOf(await renderLayout(source, pokemon, "question", { layoutMedia: {} })), /_logo\.png/);
+  assert.match(bodyOf(await renderLayout({ ...source, media: { "_logo.png": "a".repeat(40) } }, pokemon, "question", { layoutMedia: {} })), /_logo\.png/, "vom Notiztyp");
 });
 
 test("Aus Webseiten eingefügte Formeln erscheinen einmal, gesetzt aus ihrer TeX-Quelle", async () => {

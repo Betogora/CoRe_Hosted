@@ -202,3 +202,9 @@ Entscheidung des Nutzers vom 25.12.2026 zu importierten Karten.
 - **Countdowns entfallen** ohne leere Stelle; CoRe hat keine Zeitvorgabe je Karte.
 
 Verworfen: Rahmen nach einem Klick laden (die Adresse bestimmt der Autor, und fremde Scripts liefen in der App) und eine Vorschau vom Anbieter (verrät die Karte schon vor dem Klick).
+
+## ADR-066 — Vorlagendateien einmal je Notiztyp
+
+Entscheidung des Nutzers vom 26.12.2026. Schriften, Bilder und Scripts gehören zur Vorlage und sind für alle Inhalte eines Notiztyps gleich. An jedem Inhalt wiederholt machte ihr Verzeichnis bei einem Stapel mit 46.729 Notizen 63 MB aus, auf dem Gerät und beim Sync; am Notiztyp sind es 3 KB.
+
+Das Verzeichnis liegt in der gespeicherten Vorlage statt in einer eigenen Tabelle, weil es nur mit ihr gelesen und ersetzt wird. Die Datenbank ergänzt es bei jedem Schreiben, statt es zu ersetzen: Ein späteres Paket muss nicht alle Notizen des früheren enthalten, und eine noch offene ältere App kennt das Verzeichnis nicht. Vorhandene Inhalte werden nicht umgeschrieben; ihre eigenen Einträge gelten weiter, bis ein Reimport sie ersetzt.

@@ -48,6 +48,7 @@ export {
   planNoteRestore,
   removeUnusedNoteMedia,
   /** @internal */ setNoteMarked,
+  shownMedia,
 } from "./coreModel/notes.ts";
 export {
   deriveNotePromptKeys,

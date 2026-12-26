@@ -70,6 +70,8 @@ export interface NoteTypeSource {
   fields: Array<{ name: string; ordinal: number; tag?: number | null }>;
   templates: Array<{ name: string; ordinal: number; front: string; back: string; targetDeckId: string | null }>;
   config: unknown;
+  /** SHA-1 by name of the template's own files, once for all of its notes. Imports before that kept them with each note. */
+  media?: Record<string, string>;
 }
 
 /** Raw Anki field values of an imported note (media names already canonical), the input of any re-translation. */
@@ -1150,7 +1152,12 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
     return {
       model,
       plan,
-      layoutMedia: kept,
+      // A name that holds fields means another file for each note.
+      noteFiles: kept.filter((name) => name.includes("{{")),
+      templateFiles: kept.flatMap((name) => {
+        const file = name.includes("{{") ? undefined : media.byName.get(name);
+        return file ? [{ name, file }] : [];
+      }),
       source: {
         id: idOf(`notetype:${notetypeId}`),
         ankiNotetypeId: notetypeId,
@@ -1198,14 +1205,14 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
       if (entries) entries.push(entry);
       else historyByCard.set(entry.cardId, [entry]);
     }
-    const plans = new Map<string, ReturnType<typeof planNotetypeId>>();
+    const plans = new Map<string, ReturnType<typeof planNotetypeId> & { showsTemplate: boolean }>();
     const planFor = (notetypeId: string) => {
       const known = plans.get(notetypeId);
       if (known) return known;
       let planned = notetypePlans.get(notetypeId);
       if (!planned) notetypePlans.set(notetypeId, planned = planNotetypeId(notetypeId, scriptTexts));
       const { report } = planned;
-      const entry = { ...planned, report: { ...report, missingMedia: [...report.missingMedia], study: { ...report.study } } };
+      const entry = { ...planned, showsTemplate: false, report: { ...report, missingMedia: [...report.missingMedia], study: { ...report.study } } };
       plans.set(notetypeId, entry);
       return entry;
     };
@@ -1246,7 +1253,7 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
         noteTypeSourceId: entry.source.id,
         createdAt: createdMs > 1_000_000_000_000 && createdMs < Date.parse(importedAt) ? new Date(createdMs).toISOString() : importedAt,
       };
-      const layoutMedia = entry.layoutMedia.flatMap((name) => {
+      const layoutMedia = entry.noteFiles.flatMap((name) => {
         const filled = filledMediaName(name, entry.model, values);
         const file = media.byName.get(filled);
         return file ? [{ name: filled, file }] : [];
@@ -1306,20 +1313,28 @@ export function createPackageTranslator(pkg: PackageFacts, { importedAt, idOf }:
         if (media.byName.has(name)) usedMedia.add(media.byName.get(name)!.name);
         else if (!entry.report.missingMedia.includes(name)) entry.report.missingMedia.push(name);
       }
-      if (showsOwnTemplate(note.translator?.id)) for (const { file } of layoutMedia) usedMedia.add(file.name);
+      if (showsOwnTemplate(note.translator?.id)) {
+        entry.showsTemplate = true;
+        for (const { file } of layoutMedia) usedMedia.add(file.name);
+      }
       entry.report.notes += 1;
       entry.report.cards += created.cards.length;
       notes.push(note);
       noteSources.push({ noteId: note.id, noteTypeSourceId: entry.source.id, fields: values });
     }
 
+    const noteTypeSources = [...plans.values()].map(({ source, templateFiles, showsTemplate }): NoteTypeSource => {
+      if (!showsTemplate || !templateFiles.length) return source;
+      for (const { file } of templateFiles) usedMedia.add(file.name);
+      return { ...source, media: Object.fromEntries(templateFiles.map(({ name, file }) => [name, file.sha1])) };
+    });
     const importedCardIds = new Set(cards.map((card) => card.ankiCardId));
     return {
       decks,
       notes,
       cards,
       reviewEvents: [...reviewEvents.values()],
-      noteTypeSources: [...plans.values()].map(({ source }) => source),
+      noteTypeSources,
       noteSources,
       notetypes: [...plans.values()].map(({ report }) => report),
       usedMedia: [...usedMedia],
@@ -1354,6 +1369,9 @@ export function mergeTranslations(
     for (const migration of Object.keys(known.study) as StudyMigration[]) known.study[migration] += report.study[migration];
     known.missingMedia = [...new Set([...known.missingMedia, ...report.missingMedia])];
   }
+  // Only a part whose notes show the template names its files.
+  const noteTypeSources = new Map<string, NoteTypeSource>();
+  for (const source of parts.flatMap((part) => part.noteTypeSources)) if (source.media || !noteTypeSources.has(source.id)) noteTypeSources.set(source.id, source);
   const usedMedia = new Set(parts.flatMap((part) => part.usedMedia));
   const mediaFiles = [...mediaResolver(pkg.media.files).canonical].filter((file) => usedMedia.has(file.name));
   const missingMedia = [...new Set([...notetypes.values()].flatMap((report) => report.missingMedia))].sort();
@@ -1366,7 +1384,7 @@ export function mergeTranslations(
   return {
     decks,
     mediaFiles,
-    noteTypeSources: [...new Map(parts.flatMap((part) => part.noteTypeSources).map((source) => [source.id, source])).values()],
+    noteTypeSources: [...noteTypeSources.values()],
     report: {
       packageFormat: pkg.packageFormat,
       mediaFormat: pkg.media.format,

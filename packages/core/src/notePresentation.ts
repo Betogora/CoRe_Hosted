@@ -4,7 +4,7 @@ import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
 import { authorHeadings, compileSafeTemplate, LEFT_OUT_MARK, rubyText, fieldUses, hiddenByScripts, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript, packagedScriptFiles, pictureBlur, readsTemplate, showsOwnTemplate, showsTemplateTexts } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
-import { noteContentMediaRefs } from "./coreModel.ts";
+import { noteContentMediaRefs, shownMedia } from "./coreModel.ts";
 import { buildSrcdoc, veilPictures, windowLengths, type CoreTheme } from "./presentationFrame.ts";
 import { colorContrast, ensureTextContrast, hexToHsv, resolveCssColor } from "./colorMath.ts";
 import { clozeAt, nextCloze } from "./clozeSyntax.ts";
@@ -1065,9 +1065,10 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   };
   const own = input && showsTemplateTexts(note.translator?.id) && expandCoreTemplate(input, side, theme.colors["success-surface"]);
   if (own) {
+    const files = shownMedia(note, noteTypeSource);
     const body = (raw: string) => {
       // Notes imported before the template's own images have none of them stored.
-      const rendered = html(raw, own.clean).replace(/<img\b[^>]*?\ssrc="(_[^"]*)"[^>]*>/gi, (image, name: string) => name.replace(/&amp;/g, "&") in note.media ? image : "");
+      const rendered = html(raw, own.clean).replace(/<img\b[^>]*?\ssrc="(_[^"]*)"[^>]*>/gi, (image, name: string) => name.replace(/&amp;/g, "&") in files ? image : "");
       if (rendered.includes("<details")) interactions.add("hint");
       const [before, ...after] = rendered.split(PICTURE_MARK);
       const placed = after.length ? before + picture() + after.join("") : before + picture();

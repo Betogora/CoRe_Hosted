@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { ANKI_PACKAGE_MAX_BYTES, readAnkiPackage, type AnkiPackage, type AnkiPackageMediaFile } from "./apkgImportInternal.ts";
 import { createNote, planNoteContentChange } from "./coreModel.ts";
-import { parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
+import { mergeTranslations, parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { renderCard, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
 import { packagedScriptFiles } from "./originalLayout.ts";
 import { createZipWriter } from "./zipWriter.ts";
@@ -256,14 +256,32 @@ test("Vorlagenmedien mit `_` kommen mit, auch mit Feld im Namen und aus Scripts;
     media: { format: "media-entries", files: [media("_eigen.woff2", "a1"), media("_hintergrund.png", "b2"), media("_logo.png", "c3"), media("_karte-Frage.png", "e5"), media("_ungenutzt.png", "d4"), loader, media("_vom-script.png", "a7"), damaged] },
   }), { importedAt: IMPORTED_AT });
 
-  assert.deepEqual(graph.notes[0].media, { "_eigen.woff2": "a1", "_hintergrund.png": "b2", "_logo.png": "c3" });
-  assert.deepEqual(graph.notes[1].media, {});
-  assert.deepEqual(graph.notes[2].media, { "_karte-Frage.png": "e5", "_lader.js": "f6", "_vom-script.png": "a7" });
+  // The template's files stand once with the note type; a name with a field in it means another file for each note.
+  assert.deepEqual(graph.notes.map((entry) => entry.media), [{}, {}, { "_karte-Frage.png": "e5" }]);
+  assert.deepEqual(graph.noteTypeSources.map((source) => source.media), [{ "_eigen.woff2": "a1", "_hintergrund.png": "b2", "_logo.png": "c3" }, undefined, { "_lader.js": "f6", "_vom-script.png": "a7" }]);
   assert.deepEqual(graph.mediaFiles.map((file) => file.name).sort(), ["_eigen.woff2", "_hintergrund.png", "_karte-Frage.png", "_lader.js", "_logo.png", "_vom-script.png"]);
   assert.deepEqual(graph.report.missingMedia, ["_fehlt.png"]);
   assert.deepEqual(graph.report.notetypes.map((report) => report.layout), ["original", "core", "original"]);
   // Everything the package held: a script that asks for one of these must not run as if it had never existed.
   assert.deepEqual(graph.noteTypeSources.map(packagedScriptFiles), [null, null, ["_eigen.woff2", "_hintergrund.png", "_logo.png", "_karte-Frage.png", "_ungenutzt.png", "_lader.js", "_vom-script.png", "_beschädigt.js"]]);
+});
+
+test("Vorlagendateien stehen am Notiztyp, sobald in irgendeinem Teil des Pakets eine Notiz sie zeigt; eine im Feld genannte bleibt auch an der Notiz", async () => {
+  const cloze = { ...model("8", ["Text", "Extra"], [['<img src="_logo.png">{{cloze:Text}}<button onclick="f()">Mehr</button>', "{{cloze:Text}}{{Extra}}"]], { kind: 1 }), config: { kind: 1, originalStockKind: 0, css: ".eigen{color:red}" } };
+  const notes = [note("100", "8", ["{{c1::Herz}}", '<img src="_logo.png">']), note("101", "8", ["{{c1::Lunge}}", ""])];
+  const cards = [card("200", "100"), card("201", "101")];
+  const pkg = ankiPackage({ models: { 8: cloze }, notes, cards, media: { format: "media-entries", files: [media("_logo.png", "c3")] } });
+  const whole = await translateAnkiPackage(pkg, { importedAt: IMPORTED_AT });
+  assert.deepEqual(whole.notes.map((entry) => entry.media), [{ "_logo.png": "c3" }, {}]);
+  assert.deepEqual(whole.noteTypeSources[0].media, { "_logo.png": "c3" });
+
+  const { media: _media, ...bare } = whole.noteTypeSources[0];
+  const part = (source: typeof whole.noteTypeSources[0], usedMedia: string[]) => ({ decks: [], noteTypeSources: [source], notetypes: [], usedMedia, addedCards: 0, droppedCards: 0, reviewHistory: { skipped: 0, unmapped: 0, duplicates: 0 }, noteCount: 0, cardCount: 0, reviewEventCount: 0 });
+  for (const parts of [[part(whole.noteTypeSources[0], ["_logo.png"]), part(bare, [])], [part(bare, []), part(whole.noteTypeSources[0], ["_logo.png"])]]) {
+    const merged = mergeTranslations(pkg, pkg.detected, parts);
+    assert.deepEqual(merged.noteTypeSources.map((source) => source.media), [{ "_logo.png": "c3" }]);
+    assert.deepEqual(merged.mediaFiles.map((file) => file.name), ["_logo.png"]);
+  }
 });
 
 test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schriftgröße und dauerhaft verdeckte Formen", async () => {

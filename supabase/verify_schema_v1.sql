@@ -259,6 +259,12 @@ begin
   ) then
     raise exception 'Delta-Sync-Stempel der Anki-Vorlagen fehlt.';
   end if;
+  if not exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.note_type_sources'::regclass and tgname = 'note_type_sources_keep_media' and not tgisinternal
+  ) then
+    raise exception 'Ein Import könnte Dateien der Anki-Vorlagen verlieren.';
+  end if;
   if (select count(*) from pg_trigger
       where tgname in ('decks_revision', 'notes_revision', 'cards_revision', 'card_variants_revision') and not tgisinternal) <> 4 then
     raise exception 'Bearbeitungsstempel der Stapel, Inhalte, Karten oder Varianten fehlt.';

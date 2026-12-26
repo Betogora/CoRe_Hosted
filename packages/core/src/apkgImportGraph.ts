@@ -1,6 +1,6 @@
 import { openAnkiPackage, type AnkiPackageHead, type AnkiPackageMediaFile } from "./apkgImportInternal.ts";
 import { mergeTranslations, type ApkgImportGraph, type ApkgTranslationPart, type ImportReviewEvent, type NoteSource, type NoteTypeSource } from "./apkgNoteTranslation.ts";
-import type { NoteTextIndex } from "./coreModel.ts";
+import { shownMedia, type NoteTextIndex } from "./coreModel.ts";
 import type { Card, Note } from "./coreTypes.ts";
 import { sha1DigestHex } from "./sha1.ts";
 
@@ -182,11 +182,11 @@ export async function describeTranslatedPackage({ decks, mediaFiles, noteTypeSou
 }
 
 /** Checked like the commit and capped so the preview stays light. */
-export async function readSampleMedia(mediaFiles: readonly AnkiPackageMediaFile[], samples: ReadonlyArray<{ note: Note }>) {
+export async function readSampleMedia(mediaFiles: readonly AnkiPackageMediaFile[], samples: ReadonlyArray<Pick<ImportSample, "note" | "noteTypeSource">>) {
   const filesBySha1 = new Map(mediaFiles.map((file) => [file.sha1, file]));
   const result: Array<{ name: string; sha1: string; size: number; mimeType: string; bytes: Uint8Array }> = [];
   let total = 0;
-  for (const sha1 of new Set(samples.flatMap(({ note }) => Object.values(note.media)))) {
+  for (const sha1 of new Set(samples.flatMap(({ note, noteTypeSource }) => Object.values(shownMedia(note, noteTypeSource))))) {
     const file = filesBySha1.get(sha1);
     if (!file || total + file.size > SAMPLE_MEDIA_MAX_BYTES) continue;
     const bytes = await file.readBytes();

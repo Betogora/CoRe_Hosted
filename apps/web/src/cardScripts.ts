@@ -1,5 +1,5 @@
 import type { CardScriptEvent, CardScriptInput, CardScriptResult, CardScripts, CardScriptSides } from "#core/cardScriptProtocol.ts";
-import type { Card, Note } from "#core/coreTypes.ts";
+import type { Card } from "#core/coreTypes.ts";
 
 /** For the start and for each card. The steps are counted in the engine; this ends a card on a device far slower than any that was measured. */
 const TIME_LIMIT = 15_000;
@@ -62,17 +62,17 @@ function runInWorker(input: CardScriptInput) {
  * The scripts of one card, `after` the clicks so far. The random numbers follow the card and its number of answers: both
  * sides of a showing agree and a reload changes nothing, while the next showing mixes options anew.
  */
-export function createCardScripts(note: Note, card: Card, loadMediaText: (sha1: string) => Promise<string | null>) {
+export function createCardScripts(sha1ByName: Record<string, string>, card: Card, loadMediaText: (sha1: string) => Promise<string | null>) {
   const results = new Map<string, Promise<CardScriptResult | null>>();
   let texts: Promise<Record<string, string>> | null = null;
   let unavailable = false;
   const loadTexts = async () => Object.fromEntries(await Promise.all(media.filter((name) => TEXT_FILE.test(name)).map(async (name) => {
-    const text = await loadMediaText(note.media[name]);
+    const text = await loadMediaText(sha1ByName[name]);
     if (text === null) throw new Error(`Die Datei ${name} fehlt.`);
     return [name, text] as const;
   })));
   // The database keeps no order of its own: names that differ only in case must mean the same file on every device.
-  const media = Object.keys(note.media).sort();
+  const media = Object.keys(sha1ByName).sort();
   const start = async (sides: CardScriptSides, events: CardScriptEvent[]) =>
     runInWorker({ ...sides, seed: `${card.id}:${card.study.reps}`, media, files: await (texts ??= loadTexts()), events });
   return {

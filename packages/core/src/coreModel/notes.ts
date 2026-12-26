@@ -2,6 +2,7 @@ import type { Card, CardStudyStatePatch, Note, NoteContent } from "../coreTypes.
 import { stripSanitizedHtml } from "../htmlSafety.ts";
 import { setCardFlag, setCardSuspended } from "./cards.ts";
 import { makeId, stableId } from "../ids.ts";
+import { showsOwnTemplate } from "../originalLayout.ts";
 import { noteContentMediaRefs, parseNoteContent } from "./noteContent.ts";
 import { createCardStudy } from "./reviewState.ts";
 import { mergeImportedTags, normalizeTags } from "./tags.ts";
@@ -29,6 +30,11 @@ interface CreateNoteInput {
 // Anki names template media with a leading `_`; they belong to the original layout, not to the fields.
 const isLayoutMedia = (name: string) => name.startsWith("_");
 export const layoutMediaOf = (media: Record<string, string>) => Object.fromEntries(Object.entries(media).filter(([name]) => isLayoutMedia(name)));
+
+/** The files of a note with those of the template it shows; an import before `NoteTypeSource.media` has both in the note. */
+export function shownMedia(note: Pick<Note, "media" | "translator" | "noteTypeSourceId">, source: { id: string; media?: Record<string, string> } | null | undefined): Record<string, string> {
+  return source?.media && source.id === note.noteTypeSourceId && showsOwnTemplate(note.translator?.id) ? { ...note.media, ...source.media } : note.media;
+}
 
 /** Manual images are named by their SHA-1, so an unmapped SHA-1 name maps to itself. */
 export function noteMediaFor(content: NoteContent, media: Record<string, string> = {}): Record<string, string> {

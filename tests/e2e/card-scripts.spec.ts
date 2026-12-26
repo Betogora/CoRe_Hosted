@@ -3,7 +3,7 @@ import path from "node:path";
 import { CARD_SCRIPT_PROBE_HASH, cardScriptProbe } from "./support/cardScriptProbe.ts";
 
 const HOST = `/@fs/${path.resolve("tests/e2e/support/cardScriptHost.tsx").replaceAll("\\", "/")}`;
-type Card = { front: string; back: string; css?: string; files?: Record<string, string> };
+type Card = { front: string; back: string; css?: string; files?: Record<string, string>; olderImport?: boolean };
 const mount = async (page: Page, card: Card) => {
   await page.goto("/");
   await page.evaluate(async ([host, value]) => (await import(host)).mountCard(value), [HOST, card] as const);
@@ -39,6 +39,18 @@ test("Karten-Scripts: Auswahl und Aufklappen werden auf beiden Seiten nachgespie
   await answer.locator("#mehr").click({ force: true });
   await expect(answer.locator("#text")).toBeVisible();
 });
+
+for (const olderImport of [false, true]) {
+  test(`Vorlagendateien: Bild und Script erscheinen, wenn sie ${olderImport ? "wie in älteren Importen an der Notiz" : "am Notiztyp"} stehen`, async ({ page }) => {
+    await mount(page, {
+      olderImport, css: ".kopf{background:url(_logo.svg)}", front: `<p class="kopf">{{Frage}}</p><img src="_logo.svg"><p id="stand"></p><script src="_stand.js"></script>`, back: "{{Antwort}}",
+      files: { "_stand.js": `stand.textContent = "bereit"`, "_logo.svg": `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>')}` },
+    });
+    const question = page.frameLocator('iframe[title="Frage"]');
+    await expect(question.locator("#stand")).toHaveText("bereit");
+    await expect.poll(() => question.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(40);
+  });
+}
 
 test("Karten-Scripts: ein abgelehnter Klick sperrt die anderen nicht, ein Doppelklick trifft kein nachrückendes Element", async ({ page }) => {
   await mount(page, {

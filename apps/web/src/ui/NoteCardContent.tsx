@@ -10,6 +10,7 @@ import { CardPresentationSurface } from "./CardPresentationSurface.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "./noteLayoutContext.ts";
 import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import type { CardScriptEvent } from "#core/cardScriptProtocol.ts";
+import { shownMedia } from "#core/coreModel.ts";
 import { readsTemplate } from "#core/originalLayout.ts";
 import { createCardScripts } from "../cardScripts.ts";
 
@@ -62,7 +63,7 @@ function cardBundle(note: Note, card: Card, surface: NonNullable<NoteCardContent
   const promise = (async (): Promise<CardBundle> => {
     const noteTypeSource = await noteTypeSourceFor(note, layout);
     const mathCss = await loadMathCss(note, noteTypeSource);
-    const scripts = createCardScripts(note, card, layout.loadMediaText);
+    const scripts = createCardScripts(shownMedia(note, noteTypeSource), card, layout.loadMediaText);
     const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss, noteTypeSource, deckName, scripts: scripts.after(NO_EVENTS) });
     const [question, answer, options, questionSpeech, answerSpeech] = await Promise.all([
       side("question"), side("answer"), renderNoteChoiceOptions(note, theme), renderNoteSpeech(note, card, "question", theme), renderNoteSpeech(note, card, "answer", theme),

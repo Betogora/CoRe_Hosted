@@ -516,6 +516,7 @@ const noteTypeDefinitionSchema = v.object({
   fields: v.array(v.object({ name: v.string(), ordinal: nonNegativeIntegerSchema, tag: v.optional(v.nullable(v.number())) })),
   templates: v.array(v.object({ name: v.string(), ordinal: nonNegativeIntegerSchema, front: v.string(), back: v.string(), targetDeckId: v.nullable(v.string()) })),
   config: v.unknown(),
+  media: v.optional(v.record(v.string(), v.string())),
 });
 
 /** Null when the cloud definition does not have the expected shape. */
