@@ -517,12 +517,12 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const hidden = hiddenByScripts(template.front, source.css);
     const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side, index) =>
       // A logo or icon of the template gets its size from the CSS; a picture from a field sits in a tag of its own.
-      visibleTemplate(side, source.css, template.ordinal, index ? null : hidden.css).replace(/<img\b(?![^>]*(?:\{\{|\s(?:(?:width|height)\s*=|class\s*=\s*["']?[^"'>]*\bblur\b)))/gi, '<img class="core-template-image"'));
+      visibleTemplate(side, source.css, template.ordinal, index ? null : hidden).replace(/<img\b(?![^>]*(?:\{\{|\s(?:(?:width|height)\s*=|class\s*=\s*["']?[^"'>]*\bblur\b)))/gi, '<img class="core-template-image"'));
     const cleaned = sides.map((side) => sanitizeNoteHtml(side).replace(/\{\{[^{}]*\}\}/g, (field) => field.replace(/&lt;/g, "<").replace(/&gt;/g, ">")));
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
     const [wholeFront, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
-    // A back that repeats the front and shows one of its fields again counts on a script that kept the field hidden before, if one hides what cannot be told here.
-    const again = source.kind !== 1 && hidden.unknown && flat(back).some((node) => node.kind === "front-side") ? fieldIds(back) : [];
+    // A back that repeats the front and shows one of its fields again counts on a script that kept the field hidden before, if there is one.
+    const again = source.kind !== 1 && /<script\b/i.test(template.front) && flat(back).some((node) => node.kind === "front-side") ? fieldIds(back) : [];
     const keepsBack = fieldIds(wholeFront).some((id) => !again.includes(id)) ? again : [];
     const front = keepsBack.length ? withoutFields(wholeFront, keepsBack) : wholeFront;
     const frontTexts = new Set(flat(front).map((node) => node.kind === "text" ? notePlainText(node.value) : ""));

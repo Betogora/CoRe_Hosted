@@ -1225,8 +1225,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const document = new Document();
 
   // ---- Time ------------------------------------------------------------------------------------------------------
-  /** What a timer did in all its runs, and those that led to it: the numbers it wrote with when each last changed and how long after the time before, and whether it changed other text. */
-  interface Trail { runs: number; counts: Map<Node, { at: number; run: number; moves: boolean; pace: number }>; writes: boolean }
+  /** What a timer did in all its runs, and those that led to it: the numbers it wrote with when each last changed and how long after the time before, which of them have not changed yet, and whether it changed other text. */
+  interface Trail { runs: number; counts: Map<Node, { at: number; run: number; moves: boolean; pace: number; text: string; still: number[] }>; writes: boolean }
   interface Timer { id: number; at: number; every: number | null; run: () => void; trail: Trail }
   let timers: Timer[] = [];
   let lastTimer = 0;
@@ -1240,8 +1240,11 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   /** A number that has not changed for so many runs and milliseconds has come to rest. */
   const REST = { runs: 3, time: 5000 };
   const digits = (text: string) => text.replace(/-?\d+/g, "0");
+  const UNITS = /(?<!\p{L})(?:h|std|min|m|s|sek|sec|hours?|minutes?|seconds?|stunden?|minuten?|sekunden?|uhr)(?!\p{L})/giu;
   /** No more than a clock and its units. */
-  const isBare = (text: string) => !/\p{L}/u.test(text.replace(/(?<!\p{L})(?:h|std|min|m|s|sek|sec|hours?|minutes?|seconds?|stunden?|minuten?|sekunden?|uhr)(?!\p{L})/giu, ""));
+  const isBare = (text: string) => !/\p{L}/u.test(text.replace(UNITS, ""));
+  /** The numbers in a text; the hours, minutes and seconds of one time are one. */
+  const figures = (text: string): string[] => text.replace(UNITS, ":").match(/\d+(?:(?:\s*:\s*|[.,])\d+)*/g) ?? [];
   const later = (run: () => void, delay: unknown, every = false) => {
     const wait = Math.max(0, Math.trunc(Number(delay)) || 0);
     timers.push({ id: ++lastTimer, at: now + wait, every: every ? Math.max(1, wait) : null, run, trail: (!every && running?.trail) || { runs: 0, counts: new Map(), writes: false } });
@@ -1269,8 +1272,10 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
         const starts = !before.trim() && isBare(after);
         if (after.length <= BRIEF && /\d/.test(after) && (starts || digits(before) === digits(after))) {
           const known = trail.counts.get(element);
-          if (before !== after) trail.counts.set(element, { at: now, run: trail.runs, moves: starts ? known?.moves ?? false : true, pace: now - (known?.at ?? -Infinity) });
-          else if (!known?.moves) trail.counts.set(element, { at: -Infinity, run: -Infinity, moves: false, pace: Infinity });
+          const last = figures(starts ? known?.text ?? after : before);
+          const still = figures(after).flatMap((figure, index) => figure === last[index] && (known?.still.includes(index) ?? true) ? [index] : []);
+          if (before !== after) trail.counts.set(element, { at: now, run: trail.runs, moves: starts ? known?.moves ?? false : true, pace: now - (known?.at ?? -Infinity), text: after, still });
+          else if (!known?.moves) trail.counts.set(element, { at: -Infinity, run: -Infinity, moves: false, pace: Infinity, text: after, still });
         }
         else if (before !== after) {
           trail.writes = true;
@@ -1472,7 +1477,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   }
 
   Object.assign(window, {
-    window, self: window, top: window, parent: window, frames: window, document, location, navigator, opener: null, frameElement: null, name: "", closed: false, origin: "http://127.0.0.1", length: 0, status: "", event: undefined,
+    window, self: window, top: window, parent: window, frames: window, document, location, navigator, opener: null, frameElement: null, name: "", closed: false, origin: "http://127.0.0.1", status: "", event: undefined,
     Node, Element, SVGElement, Document, HTMLDocument: Document, DocumentFragment, CharacterData, Text, Comment, NodeList, HTMLCollection, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent: MouseEvent, KeyboardEvent, InputEvent, FocusEvent, MutationObserver, Audio, Image, DOMParser, XMLSerializer, Storage, XMLHttpRequest, URL, URLSearchParams, ResizeObserver, IntersectionObserver,
     innerWidth: WIDTH, innerHeight: HEIGHT, outerWidth: WIDTH, outerHeight: HEIGHT, devicePixelRatio: 1, screen: { width: WIDTH, height: HEIGHT, availWidth: WIDTH, availHeight: HEIGHT, colorDepth: 24, orientation: { type: "landscape-primary", angle: 0 } },
     trustedTypes: { createPolicy: (name: string, rules: any) => ({ createHTML: String, createScript: String, createScriptURL: String, ...rules, name }), isHTML: () => false, isScript: () => false, isScriptURL: () => false, defaultPolicy: null, emptyHTML: "" },
@@ -1524,14 +1529,17 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   });
   // The names above are the page's own, as in a browser: they do not turn up when a script lists what it defined.
   for (const key of Object.keys(window)) Object.defineProperty(window, key, { enumerable: false });
+  const pages = (): any[] => document.kids.length ? [...document.getElementsByTagName("iframe") as any] : [];
+  Object.defineProperty(window, "length", { get: () => pages().length, set: (value) => { Object.defineProperty(window, "length", { value, writable: true, configurable: true }); }, configurable: true });
+  const isPage = (key: string) => pages().some((element, index) => key === String(index) || key === element.getAttribute("name"));
   // The end of the global scope: an element's id is a name there, and a known but missing name ends the run.
   Object.setPrototypeOf(window, new Proxy(Object.create(Object.prototype), {
-    has: (target, key) => typeof key === "string" && !(key in target) ? names.window.has(key) || HANDLERS.has(key) || Boolean(document.kids.length && document.getElementById(key)) : key in target,
+    has: (target, key) => typeof key === "string" && !(key in target) ? names.window.has(key) || HANDLERS.has(key) || Boolean(document.kids.length && document.getElementById(key)) || isPage(key) : key in target,
     get(target, key, receiver) {
       if (typeof key !== "string" || key in target) return Reflect.get(target, key, receiver);
       if (HANDLERS.has(key)) return handlers.get(window)?.get(key) ?? null;
       const element = document.kids.length ? document.getElementById(key) : null;
-      return element ?? (names.window.has(key) ? refuse(`window.${key}`) : undefined);
+      return element ?? (names.window.has(key) || isPage(key) ? refuse(`window.${key}`) : undefined);
     },
     set(target, key, value, receiver) {
       if (typeof key === "string" && HANDLERS.has(key)) { setHandler(window, key, value); return true; }
@@ -1683,11 +1691,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       twin.held.delete(TARGET_ATTRIBUTE);
       if (targets.has(element)) twin.held.set(TARGET_ATTRIBUTE, String(targets.get(element)));
     });
+    // CoRe shows a link instead. What a script put together or waits to hear from is no page that the author names.
+    if (pages().length && (listeners.get(window)?.some(({ type }: any) => type === "message") || window.onmessage)) refuse("page inside the card");
     for (const [index, element] of elements.entries()) if (element.localName === "iframe") {
       const address = element.getAttribute("src") ?? "";
       if (!isRendered(element) || computed(element, "visibility") !== "visible" || Number(computed(element, "opacity")) === 0) copies[index].remove();
-      // CoRe shows a link instead. What a script put together or waits to hear from is no page that the author names.
-      else if (!/^\s*(?:https?:)?\/\//i.test(address) || !written().has(address) || listeners.get(window)?.some(({ type }: any) => type === "message") || window.onmessage) refuse("page inside the card");
+      else if (!/^\s*(?:https?:)?\/\//i.test(address) || !written().has(address)) refuse("page inside the card");
     }
     for (const element of [copy, ...copy.descendants()] as any[]) for (const node of [...element.kids]) if (node instanceof Comment) node.remove();
     for (const [twin, name] of sounds) twin.replaceWith(document.createTextNode(`[sound:${name}]`));
@@ -1734,13 +1743,19 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       // The bar of a countdown takes long in its width; the display does not pass over, unless it is told to.
       return times[delay ? 0 : 1] >= 1000 || !(/^\s*width\b/i.test(part) ? !widths : /^\s*display\b/i.test(part) && !/allow-discrete/i.test(css)) && times[0] + (times[1] ?? 0) >= 5000;
     }));
-  /** Whether a width that grows for long uncovers something: the bar of a countdown is empty. */
+  /** Whether a width that changes for long may uncover something: the bar of a countdown is empty and lies over nothing. */
   const widens = (elements: any[], styles: string[]) => {
     const growing = cssRules(styles.join("\n")).filter(({ body }) => isHeldBack(body, true)).map(({ selector }) => {
       try { return parseSelectors(selector, (() => { throw new SelectorSyntaxError(selector); }) as never); } catch { return null; }
     });
-    return elements.some((element) => (element.textContent.trim() || element.querySelector("img,svg"))
-      && (isHeldBack(element.getAttribute("style") ?? "", true) || growing.some((selectors) => !selectors || selectors.some((selector) => !selector.pseudoElement && matchesSelector(selector, element, null)))));
+    const matches = (element: any, pseudo: boolean) => growing.some((selectors) => !selectors || selectors.some((selector) => Boolean(selector.pseudoElement) === pseudo && matchesSelector(selector, element, null)));
+    /** Too low to hide a line of text. */
+    const isThin = (element: any) => /^(?:\d|1[0-2])(?:\.\d+)?px$/.test(computed(element, "height", false));
+    const covers = (element: any): boolean => element instanceof Element && (/^(?:absolute|fixed|sticky)$/.test(computed(element, "position"))
+      || ["top", "bottom", "left", "right", "inset"].some((name) => computed(element, name, false)) || ["margin", "margin-top", "margin-bottom", "transform", "translate"].some((name) => computed(element, name, false).includes("-"))
+      || covers(element.parentElement));
+    return elements.some((element) => matches(element, true)
+      || ((isHeldBack(element.getAttribute("style") ?? "", true) || matches(element, false)) && (element.textContent.trim() || /^(?:img|svg)$/.test(element.localName) || element.querySelector("img,svg") || (!isThin(element) && covers(element)))));
   };
   /** Text and pictures that can be seen. */
   const seen = () => {
@@ -1773,7 +1788,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       for (const element of content.descendants()) if (element instanceof HTMLMediaElement) element.pause();
       // Timers outlive the turn. Where the back holds the same scripts, it starts them anew, and what they were still to
       // write would come twice; what found nothing to write may wait for the back.
-      const anew = (input.question.match(/<script\b[^]*?(?:<\/script>|$)/gi) ?? []).every((script) => turn.answer.includes(script));
+      const scripts: string[] = input.question.match(/<script\b[^]*?(?:<\/script>|$)/gi) ?? [];
+      const anew = scripts.length > 0 && scripts.every((script) => turn.answer.includes(script));
       if (anew) timers = timers.filter(({ trail }) => trail.runs && !trail.writes && !trail.counts.size);
     }
     const html = "question" in turn ? turn.question : turn.answer;
@@ -1805,7 +1821,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     advance(now + LATE, LOOP);
     let late = timers.some(({ trail }) => trail.writes || !trail.runs || trail.runs >= LOOP) || leavesText() || [...before.values()].some((text) => !isBare(text))
       // Every clock changes within a minute, except where it stands at zero.
-      || [...before].some(([element, text]) => clocks.has(element) && Number(text) !== 0 && !timers.some(({ trail }) => trail.counts.get(element)?.at! >= since));
+      || [...before].some(([element, text]) => clocks.has(element) && Number(text) !== 0 && !timers.some(({ trail }) => trail.counts.get(element)?.at! >= since))
+      || timers.some(({ trail }) => [...trail.counts].some(([element, { text, still }]) => clocks.has(element) && still.some((index) => /[1-9]/.test(figures(text)[index]))));
     for (const [element, text] of before) if (!clocks.has(element)) {
       const end = element.textContent ?? "";
       // Someone who has only just looked is not told that the time is up. What else than `0:14` leads to a word may have counted down to the answer.

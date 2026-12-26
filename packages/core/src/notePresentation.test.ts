@@ -364,11 +364,10 @@ test("Karten mit Scripts: ein Script voller angefangener Scripts hält nichts au
   assert.ok(performance.now() - started < 2000);
 });
 
-test("Ohne laufendes Script steht ein Feld, das hinten noch einmal kommt, vorn nicht offen, wenn das Script es verdeckt haben kann", async () => {
+test("Ohne laufendes Script steht ein Feld, das hinten noch einmal kommt, vorn nicht offen", async () => {
   const front = (code: string) => `<p>{{Nummer}}</p><p id="l">{{Name}}</p><script>${code}</script>`;
   const question = (code: string) => renderLayout(layoutSource(POKEMON_NAMES, front(code), "{{FrontSide}}<hr id=answer>{{Name}}", { css: "" }), ["Karpador", "129", "X"], "question", { scripts: { media: new Set(), run: async () => null } });
-  for (const code of ["l.className = verdeckt", "l.style.height = 0"]) assert.equal((await question(code)).accessibleText, "129", code);
-  assert.match((await question("l.style.color = 'red'")).accessibleText, /Karpador/);
+  for (const code of ["l.className = verdeckt", "l.style.height = 0", "l.className = 'rot'", "l.toggleAttribute('hidden', true)"]) assert.equal((await question(code)).accessibleText, "129", code);
 });
 
 test("Karten mit Scripts: ein eingebettetes Video wird erst nach den Scripts ein Link; einer mit Kartentext fragt nach", async () => {
@@ -809,7 +808,7 @@ test("Ohne ihr Script verrät eine Vorderseite nicht, was erst hinten steht", as
   assert.equal(await text('<p>Welches Land?</p><b hidden>{{Name}}</b><script>karte("{{Daten}}")</script>', "<b>{{Name}}</b>", ["KN", "Nevis"], "question"), "Welches Land? KN");
   assert.equal(await text('<script>karte("{{Daten}}")</script>', "{{Name}}", ["KN", "Nevis"], "question"), "KN Nevis", "Beide Felder fragen.");
   const repeated = (script: string) => text(`{{Daten}} <b>{{Name}}</b><i id="tipp">Tipp</i><script>${script}</script>`, "{{FrontSide}}<hr id=answer>{{Name}}", ["KN", "Nevis"], "question");
-  assert.equal(await repeated("document.getElementById('tipp').style.display = 'none'"), "KN Nevis");
+  assert.equal(await repeated("document.getElementById('tipp').style.display = 'none'"), "KN");
   assert.equal(await repeated("teile.forEach((teil) => teil.hide())"), "KN Tipp", "Was genau verschwindet, ist nicht zu erkennen.");
 });
 

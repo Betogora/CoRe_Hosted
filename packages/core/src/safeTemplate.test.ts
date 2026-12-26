@@ -24,22 +24,20 @@ test("Auch zusammengeklappt, durchsichtig oder aus dem Bild geschoben ist verste
 test("Läuft das Script nicht, fehlt vorn, was es ausgeblendet hätte", () => {
   const side = (script: string) => {
     const front = `{{Frage}}<b id="a" class="b">{{Lösung}}</b><script>${script}</script>`;
-    return visibleTemplate(front, "", 0, hiddenByScripts(front, ".weg{display:none}.rot{color:red}").css).includes("Lösung");
+    return visibleTemplate(front, "", 0, hiddenByScripts(front, ".weg{display:none}.rot{color:red}")).includes("Lösung");
   };
   for (const script of ["document.getElementById('a').style.display = 'none'", "const box = document.querySelector('#a'); if (x) { box.hidden = true; }", "$('#a').hide()", "document.getElementById(\"a\").remove()",
     "document.getElementById('a').classList.add('weg')", "document.getElementById('a').className = 'weg'", "$('#a').css('display', 'none')", "$('.b').css({ opacity: 0 })", "document.querySelectorAll('.b').forEach((box) => {\n  box.style.display = 'none'; });", "a.style.display = 'none'",
-    "document.getElementById('a').innerHTML = ''", `const text = "${"a".repeat(200_000)}"; a.hidden = true`]) assert.equal(side(script), false, script.slice(0, 99));
+    "document.getElementById('a').innerHTML = ''", "a.setAttribute('style', 'color:red; display: none')", "a.style.cssText = 'display:none'", "a.style = 'opacity:0'", "$('#a').attr('style', 'display:none')",
+    "a.className = 'box weg'", "a.classList.add('box', 'weg')", "a.classList.replace('box', 'weg')", "a.setAttribute('class', 'weg')", "a.toggleAttribute('hidden', true)", "a.hidden = 1", "a.replaceChildren()", "$('#a').empty()", "$('#a').text('')", `const text = "${"a".repeat(200_000)}"; a.hidden = true`]) assert.equal(side(script), false, script.slice(0, 99));
   for (const script of ["document.getElementById('a').style.color = 'red'", "const box = document.querySelector('#a'); other.hidden = true", "document.getElementById('a').style.opacity = 0.5",
-    "document.getElementById('a').classList.add('rot')", "// document.getElementById('a').hidden = true", "$('#a').hide().fadeIn()"]) assert.equal(side(script), true, script);
+    "document.getElementById('a').classList.add('rot')", "// document.getElementById('a').hidden = true", "$('#a').hide().fadeIn()", "a.className = 'box rot'", "a.toggleAttribute('hidden', false)", "a.style.cssText = 'opacity: 0.5'", "a.innerHTML = '<i style=\"display:none\">x</i>'", "$('#a').text('x')"]) assert.equal(side(script), true, script);
 });
 
-test("Was ein Script vielleicht versteckt, ist als unbekannt gemeldet", () => {
-  const unknown = (script: string) => hiddenByScripts(`{{Frage}}<b id="a">{{Lösung}}</b>${script}`, "").unknown;
-  for (const code of ["a.className = verdeckt", "a.classList.add(`x${art}`)", "a.style.height = 0", "$('#a').css('font-size', '0px')", "a.setAttribute('style', stil)", "a.style.filter = 'blur(9px)'"]) assert.equal(unknown(`<script>${code}</script>`), true, code);
-  assert.equal(unknown('<script src="_verdecken.js"></script>'), true);
-  for (const code of ["a.className = 'rot'", "a.classList.add('rot');", "a.style.height = '0.5em'", "a.style.color = 'red'"]) assert.equal(unknown(`<script>${code}</script>`), false, code);
+test("Auch ein Script aus lauter Leerraum oder Wiederholungen ist schnell geprüft", () => {
   const started = performance.now();
-  for (const start of ["<script ", "a.className =", "height ", "setAttribute('class',"]) unknown(`<script>${start.repeat(30_000)}</script>`);
+  for (const start of ["<script ", "a.className =", "display ", "setAttribute('class',", ".style='", "a.className='x',", "' "]) hiddenByScripts(`<b id="a">x</b><script>${start.repeat(30_000)}</script>`, "");
+  for (const word of ["display", "opacity", "a"]) hiddenByScripts(`<b id="a">x</b><script>${word}${" ".repeat(100_000)}</script>`, "");
   assert.ok(performance.now() - started < 2000);
 });
 

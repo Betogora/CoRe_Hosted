@@ -2,13 +2,14 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import { createNote } from "#core/coreModel.ts";
+import type { Note } from "#core/coreTypes.ts";
 import type { AccountMediaStore } from "#web/mediaStore.ts";
 import { useNoteMediaUrls } from "#web/ui/cardMedia.tsx";
 import { NoteCardContent } from "#web/ui/NoteCardContent.tsx";
 import { NoteLayoutContext } from "#web/ui/noteLayoutContext.ts";
 
-/** Shows a card of an imported note type in the app's own card host, with files of the note type by name. */
-export function mountCard({ front, back, css = "", files = {}, olderImport = false }: { front: string; back: string; css?: string; files?: Record<string, string>; olderImport?: boolean }) {
+/** Shows a card of an imported note type in the app's own card host, with files of the note type by name. With `lateFiles` a sync brings them only when the next card is asked for. */
+export function mountCard({ front, back, css = "", files = {}, olderImport = false, lateFiles = false }: { front: string; back: string; css?: string; files?: Record<string, string>; olderImport?: boolean; lateFiles?: boolean }) {
   const field = (id: string, name: string, html: string, role: "prompt" | "answer") => ({ id, name, html, role });
   const media = Object.fromEntries(Object.keys(files).map((name) => [name, name]));
   const { note, cards } = createNote({
@@ -22,18 +23,23 @@ export function mountCard({ front, back, css = "", files = {}, olderImport = fal
     id: "vorlage", ankiNotetypeId: "1", name: "Vorlage", translator: { id: "generic", version: 1 }, kind: 0, originalStockKind: 0, css,
     fields: ["Frage", "Antwort"].map((name, ordinal) => ({ name, ordinal })), templates: [{ name: "Karte 1", ordinal: 0, front, back, targetDeckId: null }], config: {}, ...(olderImport ? {} : { media }),
   };
-  const layout = { loadNoteTypeSource: async () => source, loadMediaText: async (name: string) => files[name] ?? null, deckName: () => "Stapel" };
+  const { media: _late, ...earlier } = source;
+  let stored = lateFiles ? earlier : source;
+  const layout = { loadNoteTypeSource: async () => stored, loadMediaText: async (name: string) => files[name] ?? null, deckName: () => "Stapel" };
   const store = { resolveMedia: async (wanted: Record<string, string>) => ({ urls: Object.fromEntries(Object.entries(wanted).map(([name, sha1]) => [name, files[sha1]])), missing: [], revoke: () => undefined }) } as unknown as AccountMediaStore;
-  function Card({ revealed, onReveal }: { revealed: boolean; onReveal: () => void }) {
+  const nextNote = { ...note, id: "nächste" };
+  function Card({ note, revealed, onReveal }: { note: Note; revealed: boolean; onReveal: () => void }) {
     const { urls } = useNoteMediaUrls(note, store);
-    return <NoteCardContent note={note} card={{ ...cards[0], id: "karte" }} mediaUrls={urls} revealed={revealed} onReveal={onReveal} />;
+    return <NoteCardContent note={note} card={{ ...cards[0], id: `karte-${note.id}`, noteId: note.id }} mediaUrls={urls} revealed={revealed} onReveal={onReveal} />;
   }
   function Host() {
     const [revealed, setRevealed] = React.useState(false);
     const [ticks, setTicks] = React.useState(0);
+    const [shown, setShown] = React.useState(note);
     return <NoteLayoutContext.Provider value={layout}>
-      <Card revealed={revealed} onReveal={() => setRevealed(true)} />
+      <Card note={shown} revealed={revealed} onReveal={() => setRevealed(true)} />
       <button type="button" onClick={() => setRevealed(true)}>Aufdecken</button>
+      <button type="button" onClick={() => { stored = source; setShown(nextNote); }}>Nächste Karte</button>
       <button type="button" onClick={() => setTicks(ticks + 1)}>{`Bedienbar ${ticks}`}</button>
     </NoteLayoutContext.Provider>;
   }

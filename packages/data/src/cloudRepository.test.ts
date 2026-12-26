@@ -26,7 +26,8 @@ import {
   validateRevisionAcknowledgements,
   validateSyncConflictRows,
 } from "./cloudRepositoryValidation.ts";
-import { noteToCloudRow } from "./cloudRows.ts";
+import { noteToCloudRow, noteTypeSourceToCloudRow } from "./cloudRows.ts";
+import { runAccountRetranslation } from "./importRetranslation.ts";
 import { openTestRepository } from "../../../tests/support/localReplica.ts";
 import { createAccountSyncEngine } from "./syncEngine.ts";
 import type { NoteIndexEntry } from "#core/workspaceReplica.ts";
@@ -254,6 +255,29 @@ function fakeTableClient(userId: string, answer: (table: string, operation: "sel
     },
   });
 }
+
+test("die Neuübersetzung nach einem Update holt Notiztypen nach, von denen eine frühere Fassung die Dateien verwarf", async () => {
+  const userId = randomUUID();
+  const repository = await openTestRepository({ userId, initialState: { version: 6, profile: { userId, uiPreferences: {} }, decks: [], notes: [], updatedAt: now } as unknown as WorkspaceState });
+  const source = {
+    id: "typ", ankiNotetypeId: "anki-typ", name: "Vorlage", translator: { id: "generic", version: 3 }, kind: 0, originalStockKind: 0, css: "",
+    fields: [{ name: "Name", ordinal: 0 }], templates: [{ name: "Karte 1", ordinal: 0, front: "{{Name}}", back: "{{Name}}", targetDeckId: null }], config: {}, media: { "_a.woff2": "a1" },
+  };
+  const { media: _dropped, ...known } = source;
+  await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: [{ ...known, revision: 1, updatedAt: now, deletedAt: null }], cursor: 7 }]);
+  const row = { ...noteTypeSourceToCloudRow(source, userId), revision: 1, updated_at: now, deleted_at: null };
+  let asked = 0;
+  const client = fakeCloudClient({
+    ...fakeTableClient(userId, (table) => { asked += 1; return table === "note_type_sources" ? [row] : []; }),
+    rpc: async () => ({ data: { notes: [], noteSources: [], noteTypeSources: [], cards: [], nextCursor: "", hasMore: false }, error: null }),
+  });
+  await runAccountRetranslation(client, repository);
+  assert.deepEqual((await repository.loadNoteTypeSource("typ"))?.media, source.media);
+  assert.equal(repository.getReplicaStatus().catalogCursor, 7);
+  await runAccountRetranslation(client, repository);
+  assert.equal(asked, 1, "nur einmal je Fassung der Übersetzer");
+  repository.close();
+});
 
 test("eine ungültige Cloud-Bestätigung lässt lokale Revision und Outbox unverändert", async () => {
   const userId = randomUUID();

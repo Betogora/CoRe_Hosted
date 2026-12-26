@@ -71,6 +71,11 @@ test("engine: a number that leaves with the clock beside it does not leave witho
   assert.equal(beside("a.textContent = '80'; u.textContent = 90 - n").late, true);
   assert.equal(beside("a.textContent = Math.floor((600 - n) / 60); u.textContent = (600 - n) % 60").late, false, "Minuten");
   assert.equal(beside("a.textContent = '00'; u.textContent = 90 - n").late, false, "abgelaufene Minuten");
+  const inside = (code: string) => beside(`u.textContent = ${code}`).late;
+  assert.equal(inside("'80 / ' + (90 - n)"), true, "in einem Element");
+  assert.equal(inside("'01:' + (59 - n)"), false, "Minuten in einem Element");
+  assert.equal(inside("'0 h 1 min ' + (59 - n) + ' s'"), false, "Einheiten");
+  assert.equal(inside("'0 / ' + (90 - n)"), false, "nichts als Null");
   const counted = beside("a.textContent = Math.min(n, 42); u.textContent = 90 - n");
   assert.match(counted.html, /<b id="a">42<\/b>/, "Eine Zählung, die zur Ruhe kam, ist keine Minute.");
   assert.equal(counted.late, false);
@@ -83,6 +88,8 @@ test("engine: timers of the front go on behind the answer, except where the back
   assert.equal(turned(`setTimeout(() => { ${fill} }, 5000)`).late, true, "kommt erst nach dem Umdrehen dran");
   const typing = "{ const f = document.getElementById('f'); let n = 0; setInterval(() => { if (n < 30) f.textContent += 'abc'[n++ % 3]; }, 100) }";
   assert.match(turned(typing, `<p id=f></p>${script(typing)}`).html, />(?:abc){10}</, "steht hinten noch einmal");
+  const click = `<button onclick="setTimeout(() => { ${fill} }, 5000)">Zeigen</button>`;
+  assert.equal(finished(card(click, { answer: "<p id=ziel>…</p>", events: [{ side: "question", target: 0 }] })).answer.late, true, "aus einem Klick, ohne Script");
 });
 
 test("engine: a page inside the card stays for the scripts and leaves as the author named it", () => {
@@ -93,6 +100,13 @@ test("engine: a page inside the card stays for the scripts and leaves as the aut
   for (const code of ["d.children[0].src += '&autoplay=1'", "try { d.children[0].contentWindow.document } catch {}", "addEventListener('message', () => { p.textContent = 'x'; })", "d.innerHTML = '<iframe src=\"https://autor.example/' + 'x\"></iframe>'"]) {
     assert.ok(refusal(card(`<div id=d>${frame}</div><p id=p></p>${script(code)}`)), code);
   }
+  const listening = "addEventListener('message', () => { p.textContent = 'x'; })";
+  for (const code of [listening, `d.firstChild.remove(); document.body.append(Object.assign(document.createElement('iframe'), { src: 'https://autor.example/x' })); d.nextSibling.nextSibling.style.display = 'none'; ${listening}`]) {
+    assert.ok(refusal(card(`<div id=d>${frame.replace("title", "style='display:none' title")}</div><p id=p></p>${script(code)}`)), "Ein verborgener Rahmen antwortet auch.");
+  }
+  for (const code of ["frames[0]", "window[0]", "frames.atlas", "atlas.postMessage"]) assert.match(String(refusal(card(`${frame.replace("title", "name=atlas title")}${script(code)}`))), /^window\./, code);
+  assert.match(page("p.textContent = window.length + ' Rahmen'"), />1 Rahmen</);
+  assert.match(page("var length = 3; for (let i = 0; i < length; i += 1) p.textContent += i"), />012</);
   assert.equal(refusal(card(`${frame.replace("https://autor.example/v", "seite.html")}${script("1")}`)), "page inside the card");
   assert.equal(refusal(card(`<p>x</p>${script("document.body.append('Paris')")}`)), "text beside the card");
 });
@@ -285,6 +299,14 @@ test("engine: what the page does not know ends the whole card, even behind a cat
       assert.equal(refusal(card(`<style>${css}</style><p>Frage</p><p id="l">${inside}</p>${script("l.style.width = '9em'")}`, { media: ["a.png"] })), reason, css + inside);
     }
   }
+  const bar = (css: string, html: string) => refusal(card(`<style>${css}</style><p>Frage</p>${html}${script("l.className = 'an'; l.style.width = '9em'")}`, { media: ["a.png"] }));
+  assert.equal(bar("#l { transition: width 20s }", "<img id=l src='a.png'>"), "delayed transition", "das Bild selbst");
+  assert.equal(bar("#l { position: absolute; background: white; transition: width 20s }", "<p>Lösung</p><div id=l></div>"), "delayed transition", "liegt über der Lösung");
+  assert.equal(bar("#k { position: absolute } #l { transition: width 20s }", "<p>Lösung</p><div id=k><div id=l></div></div>"), "delayed transition", "in einem Kasten darüber");
+  assert.equal(bar("#l { margin-top: -60px; transition: width 20s }", "<p>Lösung</p><div id=l></div>"), "delayed transition", "darüber geschoben");
+  assert.equal(bar("#k { position: relative; margin: 4px } #l { transition: width 20s }", "<div id=k><div id=l></div></div>"), null, "an seiner Stelle");
+  assert.equal(bar("#k { position: fixed; top: 0 } #l { height: 6px; transition: width 20s }", "<p>Lösung</p><div id=k><div id=l></div></div>"), null, "zu dünn zum Verdecken");
+  assert.equal(bar("#l::before { content: 'Lösung'; width: 0; transition: width 20s } #l.an::before { width: 9em }", "<div id=l></div>"), "delayed transition", "Text aus dem CSS");
   assert.equal(refusal(held("opacity 2s .2s, color .3s")), null);
   assert.equal(refusal(card(`<p>x</p><script src="https://example.org/lib.js"></script><script>lib.start()</script>`)), "script https://example.org/lib.js: ReferenceError: lib is not defined");
 });

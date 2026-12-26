@@ -645,6 +645,29 @@ test("ein zweites Paket mit demselben Notiztyp behält die Vorlagendateien des e
   repository.close();
 });
 
+test("neue Dateien einer Vorlage machen Downloads mit ihren Karten unvollständig, andere nicht", async () => {
+  const [plain, typed] = [basicGraph("deck-a", 0), basicGraph("deck-b", 1)];
+  const repository = await openRepository(state([
+    createCoreDeck({ id: "deck-a", name: "A", source: "manual", cards: plain.cards }),
+    createCoreDeck({ id: "deck-b", name: "B", source: "manual", cards: typed.cards }),
+  ], [plain.note, { ...typed.note, noteTypeSourceId: "typ" }]));
+  for (const deckId of ["deck-a", "deck-b"]) await repository.saveOfflineDeck(offlineDeck(deckId));
+  const receive = async (id: string, media?: Record<string, string>) => {
+    await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: [{
+      id, ankiNotetypeId: `anki-${id}`, name: "Vorlage", translator: { id: "generic", version: 3 }, kind: 0, originalStockKind: 0, css: "", fields: [{ name: "Name", ordinal: 0 }],
+      templates: [{ name: "Karte 1", ordinal: 0, front: "{{Name}}", back: "{{Name}}", targetDeckId: null }], config: {}, ...(media && { media }), revision: 1, updatedAt: CREATED_AT, deletedAt: null,
+    }], cursor: 1 }]);
+    return (await repository.listOfflineDecks()).map((deck) => deck.state);
+  };
+  assert.deepEqual(await receive("typ"), ["available", "available"]);
+  assert.deepEqual(await receive("anderer", { "_a.woff2": "a1" }), ["available", "available"]);
+  assert.deepEqual(await receive("typ", { "_a.woff2": "a1", "_b.png": "b1" }), ["available", "outdated"]);
+  await repository.saveOfflineDeck(offlineDeck("deck-b"));
+  assert.deepEqual(await receive("typ", { "_b.png": "b1", "_a.woff2": "a1" }), ["available", "available"]);
+  assert.deepEqual(await receive("typ", { "_b.png": "b2" }), ["available", "outdated"]);
+  repository.close();
+});
+
 function importedNote(id: string, ankiGuid: string, front: string, { reverse = false, contentRevision = 1 } = {}) {
   const created = createBasicNote("deck-anki", front, "Antwort", { reverse, createdAt: CREATED_AT });
   const note: Note = { ...created.note, id, source: "anki-apkg", ankiGuid, contentRevision, importedContentRevision: 1 };

@@ -3,7 +3,7 @@ import path from "node:path";
 import { CARD_SCRIPT_PROBE_HASH, cardScriptProbe } from "./support/cardScriptProbe.ts";
 
 const HOST = `/@fs/${path.resolve("tests/e2e/support/cardScriptHost.tsx").replaceAll("\\", "/")}`;
-type Card = { front: string; back: string; css?: string; files?: Record<string, string>; olderImport?: boolean };
+type Card = { front: string; back: string; css?: string; files?: Record<string, string>; olderImport?: boolean; lateFiles?: boolean };
 const mount = async (page: Page, card: Card) => {
   await page.goto("/");
   await page.evaluate(async ([host, value]) => (await import(host)).mountCard(value), [HOST, card] as const);
@@ -51,6 +51,17 @@ for (const olderImport of [false, true]) {
     await expect.poll(() => question.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(40);
   });
 }
+
+test("Vorlagendateien: was ein Abgleich dem Notiztyp nachreicht, zeigt schon die nächste Karte", async ({ page }) => {
+  await mount(page, {
+    lateFiles: true, front: `<p>{{Frage}}</p><img src="_logo.svg">`, back: "{{Antwort}}",
+    files: { "_logo.svg": `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>')}` },
+  });
+  const question = page.frameLocator('iframe[title="Frage"]');
+  await expect(question.locator("body")).toContainText("Welches Organ");
+  await page.getByRole("button", { name: "Nächste Karte" }).click();
+  await expect.poll(() => question.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(40);
+});
 
 test("Karten-Scripts: ein abgelehnter Klick sperrt die anderen nicht, ein Doppelklick trifft kein nachrückendes Element", async ({ page }) => {
   await mount(page, {
