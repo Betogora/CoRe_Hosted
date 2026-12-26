@@ -53,12 +53,11 @@ function link(attributes: string, masked: boolean): string | null {
 
 /**
  * Pages that an author embedded, as links to them: a frame would load by itself and see who learns when. One without an
- * address on the web stays for the sanitizer, which drops it. Before the card's scripts run, `scripted`, one that has a
- * name for them stays too: they would look for a frame, and without one the card would come out half.
+ * address on the web stays for the sanitizer, which drops it.
  */
-export function linkEmbeddedPages(html: string, scripted = false): string {
+export function linkEmbeddedPages(html: string): string {
   if (!/iframe/i.test(html)) return html;
-  return html.replace(FRAME, (frame, attributes?: string) => (attributes === undefined || (scripted && /(?:^|[\s"'])(?:id|class|name)\s*=/i.test(attributes)) ? null : link(attributes, false)) ?? frame)
+  return html.replace(FRAME, (frame, attributes?: string) => (attributes === undefined ? null : link(attributes, false)) ?? frame)
     .replace(MASKED_FRAME, (code, _block: string, attributes?: string) => {
       const found = attributes && link(decodeHtmlEntities(attributes.replace(/<[^>]*>/g, "")), true);
       // What opens or closes in between belongs to the text around.

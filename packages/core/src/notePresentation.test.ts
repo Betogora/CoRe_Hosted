@@ -364,16 +364,20 @@ test("Karten mit Scripts: ein Script voller angefangener Scripts hält nichts au
   assert.ok(performance.now() - started < 2000);
 });
 
-test("Karten mit Scripts: ein eingebettetes Video ist schon für die Scripts ein Link; einer mit Kartentext fragt nach", async () => {
-  const front = `${VIDEO}<iframe src="https://autor.example/?q={{Nummer}}"></iframe><iframe id="player" src="https://autor.example/p"></iframe><iframe class=yt src="https://autor.example/k"></iframe><script>zeige()</script>{{Generation}}`;
+test("Ohne laufendes Script steht ein Feld, das hinten noch einmal kommt, vorn nicht offen, wenn das Script es verdeckt haben kann", async () => {
+  const front = (code: string) => `<p>{{Nummer}}</p><p id="l">{{Name}}</p><script>${code}</script>`;
+  const question = (code: string) => renderLayout(layoutSource(POKEMON_NAMES, front(code), "{{FrontSide}}<hr id=answer>{{Name}}", { css: "" }), ["Karpador", "129", "X"], "question", { scripts: { media: new Set(), run: async () => null } });
+  for (const code of ["l.className = verdeckt", "l.style.height = 0"]) assert.equal((await question(code)).accessibleText, "129", code);
+  assert.match((await question("l.style.color = 'red'")).accessibleText, /Karpador/);
+});
+
+test("Karten mit Scripts: ein eingebettetes Video wird erst nach den Scripts ein Link; einer mit Kartentext fragt nach", async () => {
+  const front = `${VIDEO}<iframe src="https://autor.example/?q={{Nummer}}"></iframe><script>zeige()</script>{{Generation}}`;
   const { asked } = await renderScripted("x", { front });
-  assert.match(asked[0].question, VIDEO_LINK);
   assert.equal(asked[0].question.match(/<iframe/g)?.length, 2);
-  assert.equal((await renderScripted("x", { front, errors: ["TypeError"] })).scripted, undefined, "Ein Script, dem der Rahmen fehlt, baut keine halbe Karte.");
-  const seeking = await renderScripted("x", { front: `${VIDEO}<script>document.querySelector('iframe').src += '?autoplay=1'</script>{{Generation}}` });
-  assert.match(seeking.asked[0].question, /<iframe/);
-  const { body } = await renderScripted(asked[0].question.replace(/<iframe id[^]*<\/script>/, ""), { front });
+  const { body } = await renderScripted(asked[0].question.replace(/<script>[^]*<\/script>/, ""), { front });
   assert.match(body, VIDEO_LINK);
+  assert.doesNotMatch(body, /<iframe/);
   assert.match(body, /data-core-link="https:\/\/autor\.example\/\?q=129"[^>]*>Webinhalt auf autor\.example öffnen/);
 });
 

@@ -943,13 +943,14 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const cssAddresses = (css: string) => [...css.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s][^()"']*))/gi)].map(([, double, single, bare]) => unescapeCss((double ?? single ?? bare).trim()));
   /** The side on show; the back arrives only after the front is finished. */
   let shownHtml = "";
-  let shownFiles: Set<string | null> | undefined;
-  /** Whether the card shows a file even without its scripts. The import keeps those, so that the package lacks what is missing. */
-  const named = (name: string) => {
-    const text = shownFiles ? "" : shownHtml.replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&#39;", "'").replaceAll("&amp;", "&");
-    shownFiles ??= new Set([...[...text.matchAll(/\s(?:src|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map(([, ...forms]) => forms.find((form) => form !== undefined) ?? ""), ...cssAddresses(text)].map(localName));
-    return shownFiles.has(name);
+  let shownAddresses: Set<string> | undefined;
+  /** The addresses that the card shows even without its scripts. */
+  const written = () => {
+    const text = shownAddresses ? "" : shownHtml.replace(/<script\b[\s\S]*?<\/script>/gi, "").replaceAll("&#39;", "'").replaceAll("&amp;", "&");
+    return shownAddresses ??= new Set([...[...text.matchAll(/\s(?:src|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map(([, ...forms]) => forms.find((form) => form !== undefined) ?? ""), ...cssAddresses(text)]);
   };
+  /** The import keeps the files among them, so that the package lacks what is missing. */
+  const named = (name: string) => [...written()].some((address) => localName(address) === name);
   /** Ends the run over a file that Anki may have. One that the package itself lacks is missing there too. */
   const lacks = (value: string) => {
     const name = localName(value);
@@ -1095,7 +1096,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   for (const [tags, name] of [["div", "HTMLDivElement"], ["span", "HTMLSpanElement"], ["p", "HTMLParagraphElement"], ["br", "HTMLBRElement"], ["hr", "HTMLHRElement"], ["ul", "HTMLUListElement"], ["ol", "HTMLOListElement"], ["dl", "HTMLDListElement"], ["h1 h2 h3 h4 h5 h6", "HTMLHeadingElement"], ["pre", "HTMLPreElement"], ["details", "HTMLDetailsElement"], ["link", "HTMLLinkElement"], ["source", "HTMLSourceElement"], ["fieldset", "HTMLFieldSetElement"], ["legend", "HTMLLegendElement"], ["body", "HTMLBodyElement"], ["head", "HTMLHeadElement"], ["blockquote q", "HTMLQuoteElement"], ["picture", "HTMLPictureElement"], ["output", "HTMLOutputElement"], ["optgroup", "HTMLOptGroupElement"], ["object", "HTMLObjectElement"], ["embed", "HTMLEmbedElement"]]) elementClass(tags, name);
   elementClass("canvas", "HTMLCanvasElement", HTMLCanvasElement);
   elementClass("html", "HTMLHtmlElement", class extends HTMLElement { get clientWidth() { return WIDTH; } get clientHeight() { return HEIGHT; } });
-  elementClass("iframe", "HTMLIFrameElement", class extends HTMLElement { contentWindow = { postMessage: nothing }; contentDocument = null; });
+  elementClass("iframe", "HTMLIFrameElement", class extends HTMLElement { contentWindow = new Proxy({ postMessage: nothing }, { get: (target, key) => key === "postMessage" ? target[key] : refuse(`contentWindow.${String(key)}`) }); contentDocument = null; });
   // Nothing on a card is one of these, but scripts ask.
   for (const name of names.window) if (/^(?:HTML|SVG)\w+Element$/.test(name) && !(name in window)) window[name] = class extends HTMLElement {};
   const createElement = (name: string, namespace = HTML): any => {
@@ -1225,8 +1226,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const document = new Document();
 
   // ---- Time ------------------------------------------------------------------------------------------------------
-  /** What a timer did in all its runs, and those that led to it: the numbers it wrote with when each last changed, and whether it changed other text. */
-  interface Trail { runs: number; counts: Map<Node, { at: number; run: number; moves: boolean }>; writes: boolean }
+  /** What a timer did in all its runs, and those that led to it: the numbers it wrote with when each last changed and how long after the time before, and whether it changed other text. */
+  interface Trail { runs: number; counts: Map<Node, { at: number; run: number; moves: boolean; pace: number }>; writes: boolean }
   interface Timer { id: number; at: number; every: number | null; run: () => void; trail: Trail }
   let timers: Timer[] = [];
   let lastTimer = 0;
@@ -1269,8 +1270,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
         const starts = !before.trim() && isBare(after);
         if (after.length <= BRIEF && /\d/.test(after) && (starts || digits(before) === digits(after))) {
           const known = trail.counts.get(element);
-          if (before !== after) trail.counts.set(element, { at: now, run: trail.runs, moves: starts ? known?.moves ?? false : true });
-          else if (!known?.moves) trail.counts.set(element, { at: -Infinity, run: -Infinity, moves: false });
+          if (before !== after) trail.counts.set(element, { at: now, run: trail.runs, moves: starts ? known?.moves ?? false : true, pace: now - (known?.at ?? -Infinity) });
+          else if (!known?.moves) trail.counts.set(element, { at: -Infinity, run: -Infinity, moves: false, pace: Infinity });
         }
         else if (before !== after) {
           trail.writes = true;
@@ -1282,8 +1283,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     for (const timer of timers) timer.at = Math.max(timer.at, until);
     clocks = new Set(timers.flatMap(({ trail: { counts, runs } }) => {
       const moving = [...counts].filter(([, { at, run }]) => runs - run < REST.runs || until - at < REST.time).map(([element]) => element);
-      // Minutes that stand still beside the seconds belong to them.
-      return [...moving, ...[...counts.keys()].filter((element) => /^\s*\d{1,2}\s*$/.test(element.textContent ?? "") && moving.some((other) => isBeside(element, other)))];
+      // Minutes that stand still beside the seconds belong to them; a count that ran faster has come to its end.
+      return [...moving, ...[...counts].filter(([element, { pace }]) => pace >= LATE / 2 && /^\s*\d{1,2}\s*$/.test(element.textContent ?? "") && moving.some((other) => isBeside(element, other))).map(([element]) => element)];
     }));
     now = until;
   };
@@ -1649,6 +1650,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const attributesOf = (element: any) => Object.fromEntries([...element.held].filter(([name]: [string]) => /^(?:class|style|data-[\w-]+)$/.test(name)));
   const page = (): CardScriptPage => {
     const targets = new Map<any, number>(reachable().map((element, index) => [element, index]));
+    if (Array.from(body.childNodes as any).some((node: any) => node instanceof Text && node.data.trim())) refuse("text beside the card");
     const around = (Array.from(body.children) as any[]).filter((node) => node !== content && node !== mark && node !== flag && node.localName !== "script" && node.localName !== "style" && isRendered(node) && (node.textContent!.trim() || node.querySelector("img,svg")));
     const parts = [content, ...around].filter((node: any) => node.isConnected);
     const elements: any[] = parts.flatMap((part: any) => [part, ...part.descendants()]);
@@ -1682,6 +1684,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       twin.held.delete(TARGET_ATTRIBUTE);
       if (targets.has(element)) twin.held.set(TARGET_ATTRIBUTE, String(targets.get(element)));
     });
+    for (const [index, element] of elements.entries()) if (element.localName === "iframe") {
+      const address = element.getAttribute("src") ?? "";
+      if (!isRendered(element) || computed(element, "visibility") !== "visible" || Number(computed(element, "opacity")) === 0) copies[index].remove();
+      // CoRe shows a link instead. What a script put together or waits to hear from is no page that the author names.
+      else if (!/^\s*(?:https?:)?\/\//i.test(address) || !written().has(address) || listeners.get(window)?.some(({ type }: any) => type === "message") || window.onmessage) refuse("page inside the card");
+    }
     for (const element of [copy, ...copy.descendants()] as any[]) for (const node of [...element.kids]) if (node instanceof Comment) node.remove();
     for (const [twin, name] of sounds) twin.replaceWith(document.createTextNode(`[sound:${name}]`));
     // Anki's own fold for a hint, while it is closed, is one that works without a script.
@@ -1705,8 +1713,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     }
     styles.forEach(paints);
     // What a script starts and the styles hold back would stand there at once: the finished page starts at its end.
-    if (side === "question" && [...styles, ...[...copy.descendants()].map((element: any) => element.getAttribute("style") ?? "")].some(isHeldBack)) refuse("delayed transition");
-    if (elements.some((element: any) => /^(?:iframe|object|embed)$/.test(element.localName) && isRendered(element))) refuse("page inside the card");
+    if (side === "question" && ([...styles, ...[...copy.descendants()].map((element: any) => element.getAttribute("style") ?? "")].some((css) => isHeldBack(css)) || widens(elements, styles))) refuse("delayed transition");
+    if (elements.some((element: any) => /^(?:object|embed)$/.test(element.localName) && isRendered(element))) refuse("page inside the card");
     if (parts[0] === content) copy.firstChild!.replaceWith(...copy.firstChild!.kids);
     // A card that lost its footing without a library is no whole card.
     for (const reason of unheard.values()) failed(reason);
@@ -1720,13 +1728,21 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   let randoms: Record<CardScriptEvent["side"], () => number>;
   let side: CardScriptEvent["side"];
   let shown: { page: string; words: string[] };
-  /** A transition that begins a second or more after its cause, takes five or keeps its time where this does not look. */
-  const isHeldBack = (css: string) => /transition|\\/i.test(css) && [...css.replace(/\/\*[^]*?\*\//g, "").replace(/\\([\da-f]{1,6})\s?/gi, (_escape, code) => String.fromCodePoint(Math.min(0x10ffff, parseInt(code, 16)))).matchAll(/transition(-delay)?(?:-duration)?\s*:([^;}]*)/gi)].some(([, delay, value]) =>
+  /** A transition that begins a second or more after its cause, takes five or keeps its time where this does not look; that of a width counts if `widths`. */
+  const isHeldBack = (css: string, widths = false) => /transition|\\/i.test(css) && [...css.replace(/\/\*[^]*?\*\//g, "").replace(/\\([\da-f]{1,6})\s?/gi, (_escape, code) => String.fromCodePoint(Math.min(0x10ffff, parseInt(code, 16)))).matchAll(/transition(-delay)?(?:-duration)?\s*:([^;}]*)/gi)].some(([, delay, value]) =>
     /(?:var|calc|min|max|clamp|env)\(/i.test(value) || value.replace(/\([^()]*\)/g, "").split(",").some((part) => {
       const times = [...part.matchAll(/(?<![\w.-])(\d*\.?\d+(?:e[+-]?\d+)?)(m?s)\b/gi)].map(([, amount, unit]) => Number(amount) * (unit.toLowerCase() === "s" ? 1000 : 1));
-      // Only the bar of a countdown takes long in its width; the display does not pass over.
-      return times[delay ? 0 : 1] >= 1000 || !/^\s*(?:width|display)\b/i.test(part) && times[0] + (times[1] ?? 0) >= 5000;
+      // The bar of a countdown takes long in its width; the display does not pass over, unless it is told to.
+      return times[delay ? 0 : 1] >= 1000 || !(/^\s*width\b/i.test(part) ? !widths : /^\s*display\b/i.test(part) && !/allow-discrete/i.test(css)) && times[0] + (times[1] ?? 0) >= 5000;
     }));
+  /** Whether a width that grows for long uncovers something: the bar of a countdown is empty. */
+  const widens = (elements: any[], styles: string[]) => {
+    const growing = cssRules(styles.join("\n")).filter(({ body }) => isHeldBack(body, true)).map(({ selector }) => {
+      try { return parseSelectors(selector, (() => { throw new SelectorSyntaxError(selector); }) as never); } catch { return null; }
+    });
+    return elements.some((element) => (element.textContent.trim() || element.querySelector("img,svg"))
+      && (isHeldBack(element.getAttribute("style") ?? "", true) || growing.some((selectors) => !selectors || selectors.some((selector) => !selector.pseudoElement && matchesSelector(selector, element, null)))));
+  };
   /** Text and pictures that can be seen. */
   const seen = () => {
     const words: string[] = [];
@@ -1756,14 +1772,14 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       body.setAttribute("class", `card card${input.ordinal} isWin${input.night ? " nightMode night_mode" : ""}`);
     } else {
       for (const element of content.descendants()) if (element instanceof HTMLMediaElement) element.pause();
-      // Whoever turned the card over saw how the front ended, so what it was still to write would come twice. What found nothing to write may wait for the back.
-      // A clock goes on too, unless the back holds the same scripts and starts it anew.
+      // Timers outlive the turn. Where the back holds the same scripts, it starts them anew, and what they were still to
+      // write would come twice; what found nothing to write may wait for the back.
       const anew = (input.question.match(/<script\b[^]*?(?:<\/script>|$)/gi) ?? []).every((script) => turn.answer.includes(script));
-      timers = timers.filter(({ trail }) => trail.runs && !trail.writes && !(anew && trail.counts.size));
+      if (anew) timers = timers.filter(({ trail }) => trail.runs && !trail.writes && !trail.counts.size);
     }
     const html = "question" in turn ? turn.question : turn.answer;
     shownHtml += html;
-    shownFiles = undefined;
+    shownAddresses = undefined;
     random = randoms[side];
     let finished = false;
     show(html, () => { finished = true; }).catch(failed);
@@ -1785,9 +1801,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   /** What the card still comes to; `keeps` if it only adds to what was seen. */
   const wait = () => {
     const before = new Map([...clocks].map((element) => [element, element.textContent ?? ""]));
+    const since = now;
     wrote = false;
     advance(now + LATE, LOOP);
-    let late = timers.some(({ trail }) => trail.writes || !trail.runs || trail.runs >= LOOP) || leavesText() || [...before.values()].some((text) => !isBare(text));
+    let late = timers.some(({ trail }) => trail.writes || !trail.runs || trail.runs >= LOOP) || leavesText() || [...before.values()].some((text) => !isBare(text))
+      // Every clock changes within a minute, except where it stands at zero.
+      || [...before].some(([element, text]) => clocks.has(element) && Number(text) !== 0 && !timers.some(({ trail }) => trail.counts.get(element)?.at! >= since));
     for (const [element, text] of before) if (!clocks.has(element)) {
       const end = element.textContent ?? "";
       // Someone who has only just looked is not told that the time is up. What else than `0:14` leads to a word may have counted down to the answer.

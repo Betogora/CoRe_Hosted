@@ -33,6 +33,16 @@ test("Läuft das Script nicht, fehlt vorn, was es ausgeblendet hätte", () => {
     "document.getElementById('a').classList.add('rot')", "// document.getElementById('a').hidden = true", "$('#a').hide().fadeIn()"]) assert.equal(side(script), true, script);
 });
 
+test("Was ein Script vielleicht versteckt, ist als unbekannt gemeldet", () => {
+  const unknown = (script: string) => hiddenByScripts(`{{Frage}}<b id="a">{{Lösung}}</b>${script}`, "").unknown;
+  for (const code of ["a.className = verdeckt", "a.classList.add(`x${art}`)", "a.style.height = 0", "$('#a').css('font-size', '0px')", "a.setAttribute('style', stil)", "a.style.filter = 'blur(9px)'"]) assert.equal(unknown(`<script>${code}</script>`), true, code);
+  assert.equal(unknown('<script src="_verdecken.js"></script>'), true);
+  for (const code of ["a.className = 'rot'", "a.classList.add('rot');", "a.style.height = '0.5em'", "a.style.color = 'red'"]) assert.equal(unknown(`<script>${code}</script>`), false, code);
+  const started = performance.now();
+  for (const start of ["<script ", "a.className =", "height ", "setAttribute('class',"]) unknown(`<script>${start.repeat(30_000)}</script>`);
+  assert.ok(performance.now() - started < 2000);
+});
+
 test("Abschnittsmarken in versteckten Elementen bleiben, spätere Regeln und Inline-Stile gehen vor", () => {
   assert.equal(visibleTemplate(`<i class="a">x{{#Feld}}y</i>z{{/Feld}}`, ".a { display: none }", 0), "{{#Feld}}z{{/Feld}}");
   assert.equal(visibleTemplate(`<i class="a">x</i>`, ".a { display: none } .a { display: inline }", 0), "<i>x</i>");

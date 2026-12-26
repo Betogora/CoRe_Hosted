@@ -204,7 +204,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
       .catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });
     return () => { active = false; };
   }, [bundle, reps]);
-  /** Runs the card's scripts again from the start with every click so far; null when they do not survive one. */
+  /** The card after every click so far; null when they do not survive one. */
   const renderAfter = React.useCallback(async (events: CardScriptEvent[]) => {
     if (!bundle || !theme) return null;
     const value = await bundle.promise;

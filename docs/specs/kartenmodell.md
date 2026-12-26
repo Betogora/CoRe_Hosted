@@ -76,7 +76,7 @@ Karte
   - Knöpfe, Auswahl und Aufklappen der Vorlage wirken wie in Anki, ändern aber nie eine Bewertung. Auswahllisten und Textfelder einer Vorlage bleiben in Safari ohne Wirkung.
   - Gelingt der Lauf nicht vollständig, erscheint die Karte wie ohne Scripts, nie halb. Vorn steht dann nicht, was die Vorlage oder ihr Script dort versteckt; bleibt so keine Frage übrig, sagt das ein Hinweis. Vor dieser Regel importierte Stapel brauchen für Vorlagen mit eigenen Script-Dateien einen Reimport; fehlt dem Paket selbst eine verlangte Datei, bleiben sie auch danach ohne Scripts. Eine Bibliothek aus dem Netz wird nie geladen; die Karte gilt nur, wenn ihre Scripts ohne sie auskommen.
   - Gezeigt wird der Stand nach einer Sekunde Kartenzeit, nach jedem Klick eine Sekunde später. Was auf der Rückseite binnen einer Minute Kartenzeit noch hinzukommt, steht gleich mit da. Ändert sich dort Gezeigtes oder vorn überhaupt noch etwas, bleibt es beim ersten Stand, denn vorn kann das Spätere die Lösung sein; das sagt ein Hinweis, ebenso, wenn eine Vorlage nie zur Ruhe kommt.
-  - Uhren und Countdowns zeigt CoRe nicht, denn sie stünden still; auch die kurze Meldung an ihrer Stelle, wenn die Zeit um ist, fehlt. Stehen dort noch andere Wörter, etwa die Frage, sagt es ein Hinweis. Eine leere Stelle bleibt nicht zurück.
+  - Uhren und Countdowns zeigt CoRe nicht, denn sie stünden still; auch die kurze Meldung an ihrer Stelle, wenn die Zeit um ist, fehlt. Stehen dort noch andere Wörter, etwa die Frage, oder verschwindet daneben eine feste Zahl, sagt es ein Hinweis. Eine leere Stelle bleibt nicht zurück.
   - Auswahlfragen und Bildverdeckungen, die CoRe selbst erkennt, behalten ihre CoRe-Bedienung; ihre Scripts laufen nicht.
 
 ### Tags
