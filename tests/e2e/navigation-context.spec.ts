@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Deck } from "#core/coreTypes.ts";
+import { stableId } from "#core/ids.ts";
 import { readActiveAccountState, resetToFreshLocalState } from "./support/appState.ts";
-import { CARD_IDS, DECK_IDS, mainMenu, resetToNavigationDecks, seedAccount, startDeckFromCards, waitForApp } from "./support/navigationDecks.ts";
+import { card, CARD_IDS, DECK_IDS, mainMenu, resetToNavigationDecks, seedAccount, seedDecks, startDeckFromCards, waitForApp } from "./support/navigationDecks.ts";
 import { deckSettingsDialog, openSettingsArea, settingsDialog } from "./support/settingsDialog.ts";
 import { openNavigationMenuItem } from "./support/navigationMenu.ts";
 
@@ -21,6 +22,17 @@ async function completeReview(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await resetToNavigationDecks(page);
+});
+
+test("[Vertrag: Kartenliste] Karten von einem anderen Gerät erscheinen in der offenen Liste ohne Neuladen", async ({ page }) => {
+  await page.goto("/kartenstapel");
+  await expect(page.getByTestId(`deck-card-${CARD_IDS.b1}`)).toBeVisible();
+  await page.locator('[data-navigation-utilities="true"][data-sync-status="saved"]:visible').waitFor();
+  const cardId = stableId("navigation-other-device");
+  await seedAccount(seedDecks().map((deck) => deck.id === DECK_IDS.childA ? { ...deck, cards: [...deck.cards, card(cardId, deck.id, "Karte vom anderen Gerät", "Antwort")] } : deck));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByTestId(`deck-card-${cardId}`)).toBeVisible();
+  await expect(page.getByTestId(`deck-card-${CARD_IDS.b1}`)).toBeVisible();
 });
 
 test("[Vertrag: Stapelinhalte] Flächeneinstieg, Vorschautabs und gemeinsamer Editor behalten den Stapel", async ({ page }) => {

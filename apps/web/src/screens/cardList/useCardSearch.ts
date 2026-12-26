@@ -113,10 +113,11 @@ export function useCardSearch({ decks, libraryDecks, cardPages, noteTypes, now, 
     };
     const needed = new Map<string, { listKey: string; page: number }>();
     const need = (listKey: string, page: number) => needed.set(`${listKey}#${page}`, { listKey, page });
-    if (!isShown(HIT_LIST_KEY)) need(HIT_LIST_KEY, 0);
+    const outdated = Boolean(cardPages?.[HIT_LIST_KEY]?.outdated);
+    if (!isShown(HIT_LIST_KEY) || (outdated && !cardItems.length)) need(HIT_LIST_KEY, 0);
     for (let index = Math.max(0, virtual.start); index <= virtual.end; index += 1) {
       const item = items.item(index);
-      if (item?.kind === "card" && (!rowOf(item) || !isShown(item.listKey))) need(item.listKey, Math.floor(item.index / CARD_TABLE_PAGE_SIZE));
+      if (item?.kind === "card" && (outdated || !rowOf(item) || !isShown(item.listKey))) need(item.listKey, Math.floor(item.index / CARD_TABLE_PAGE_SIZE));
     }
     if (pendingHit) need(pendingHit.listKey, Math.floor(pendingHit.index / CARD_TABLE_PAGE_SIZE));
     const requested = requestedPagesRef.current;
@@ -140,7 +141,7 @@ export function useCardSearch({ decks, libraryDecks, cardPages, noteTypes, now, 
           setDroppedPages((count) => count + 1);
         });
     }
-  }, [cardPages, cardSort, deferredQuery, droppedPages, hitList, hitScope, items, onRequestCardPage, paused, pendingHit, searchContext, virtual.end, virtual.start]);
+  }, [cardItems, cardPages, cardSort, deferredQuery, droppedPages, hitList, hitScope, items, onRequestCardPage, paused, pendingHit, searchContext, virtual.end, virtual.start]);
 
   // The open card loads with a page of its list: a shown page when there is one, so only the card is read.
   React.useEffect(() => {

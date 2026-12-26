@@ -45,6 +45,7 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
   const mirror = createReplicaMirror(userId, opened);
 
   let changedElsewhere = false;
+  let listsOutdated = false;
   let newestVersion = opened.version;
   let catchingUp: Promise<void> | null = null;
   const catchUp = () => catchingUp ??= (async () => {
@@ -56,6 +57,7 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
   })().finally(() => { catchingUp = null; });
   connection.onDelta((delta, elsewhere) => {
     changedElsewhere ||= elsewhere;
+    listsOutdated ||= elsewhere;
     if (delta.version <= mirror.version()) return;
     newestVersion = Math.max(newestVersion, delta.version);
     if (!catchingUp && !mirror.apply(delta)) catchUp().catch(() => undefined);
@@ -229,6 +231,11 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
       changedElsewhere = false;
       return changed;
     },
+    takeOutdatedLists() {
+      const outdated = listsOutdated;
+      listsOutdated = false;
+      return outdated;
+    },
 
     getShellState(): WorkspaceState {
       const shell = mirror.shell();
@@ -368,7 +375,9 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
       else await stored;
     },
     completeCatalogReconciliation: (serverCatalogCursor) => call("completeCatalog", serverCatalogCursor ?? null),
-    applyCloudCatalogPages: (pages, options = {}) => call("applyCloudCatalogPages", pages, options),
+    async applyCloudCatalogPages(pages, options = {}) {
+      if (await call("applyCloudCatalogPages", pages, options)) listsOutdated = true;
+    },
     applyDueForecast: (forecast) => call("applyDueForecast", forecast),
     applyHydratedBodies: (bodies, state = "cached", reloadedNoteIds = []) => call("applyHydratedBodies", bodies, state, reloadedNoteIds),
     /** Waits for room like any shown change, so the sync can go on and later deck changes build on the new revision. */

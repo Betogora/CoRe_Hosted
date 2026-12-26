@@ -37,10 +37,16 @@ export function createWorkspace({ store, repository, cloud, mediaStore, syncEngi
     // Lists read before the catalog was complete show only a part.
     const listsArePartial = repository.getReplicaStatus().catalogCompleteness === "complete" && Object.values(store.get().cardPages).some((page) => page?.limitedToLocalCatalog);
     const keepCardPages = preserveCardPages && !listsArePartial;
+    const listsOutdated = repository.takeOutdatedLists();
     // Card page requests started before a write would show the older state.
-    if (!keepCardPages) cardCommands.abortCardPageRequests();
+    if (!keepCardPages || listsOutdated) cardCommands.abortCardPageRequests();
     const state = repository.getShellState();
-    store.set({ state, syncConflictCardIds: repository.getSyncConflictCardIds(), ...(keepCardPages ? {} : { cardPages: {} }) });
+    store.set(({ cardPages }) => ({
+      state,
+      syncConflictCardIds: repository.getSyncConflictCardIds(),
+      ...(!keepCardPages ? { cardPages: {} }
+        : listsOutdated ? { cardPages: Object.fromEntries(Object.entries(cardPages).map(([key, list]) => [key, list && { ...list, outdated: true }])) } : {}),
+    }));
     return state;
   }
 

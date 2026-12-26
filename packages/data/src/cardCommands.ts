@@ -127,6 +127,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         [listKey]: {
           ...(current[listKey] ?? { deckId: listKey, pages: {}, pageSize: request.pageSize, totalCount: 0, query: request.query, sort: request.sort, deckIds: request.deckIds }),
           requestedCardId: request.selectedCardId,
+          outdated: false,
           loadError: error instanceof Error ? error.message : "Karten konnten nicht geladen werden.",
         },
       }));
@@ -140,7 +141,8 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     if (loaded.limitedToLocalCatalog && repository.getReplicaStatus().catalogCompleteness === "complete") return false;
     setCardPages((current) => {
       const previous = sameView(current[listKey]) ? current[listKey]! : null;
-      const pages = { ...previous?.pages };
+      // The first page read again replaces the outdated ones; the list asks for its other visible pages.
+      const pages = loaded.items && previous?.outdated ? {} : { ...previous?.pages };
       if (loaded.items) pages[loaded.page ?? request.page] = loaded.items;
       // Only a request that names the open card changes it; scrolling loads pages without one.
       const selection = request.selectedCardId ? { selected: loaded.selected ?? null, requestedCardId: request.selectedCardId } : { selected: previous?.selected, requestedCardId: previous?.requestedCardId };
@@ -157,6 +159,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
           ...selection,
           loadError: null,
           limitedToLocalCatalog: loaded.limitedToLocalCatalog ?? previous?.limitedToLocalCatalog,
+          outdated: Boolean(!loaded.items && previous?.outdated),
         },
       };
     });
