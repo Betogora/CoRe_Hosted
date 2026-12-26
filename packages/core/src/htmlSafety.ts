@@ -26,6 +26,7 @@ const tagAttributes: Record<string, string[]> = {
   a: ["href", "name", "target", "rel"],
   audio: ["src", "controls", "preload", "loop", "muted"],
   img: ["src", "alt", "width", "height", "loading", "decoding"],
+  li: ["value"],
   ol: ["start", "type", "reversed"],
   source: ["src", "srcset", "type", "media", "sizes"],
   table: ["summary"],
@@ -35,8 +36,38 @@ const tagAttributes: Record<string, string[]> = {
   video: ["src", "controls", "preload", "loop", "muted", "poster", "width", "height"],
 };
 
-const allowList = getDefaultWhiteList();
-for (const tag of ["audio", "img", "mark", "picture", "ruby", "rt", "source", "track", "video"]) {
+// Drawings inside a field, such as pitch accents and maps. No element that runs, loads, links or embeds HTML.
+const SVG_PAINT = [
+  "fill", "fill-opacity", "fill-rule", "stroke", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "stroke-opacity", "stroke-width",
+  "opacity", "font-family", "font-size", "font-weight", "text-anchor",
+];
+const SVG_TAGS = Object.fromEntries(Object.entries({
+  svg: ["viewbox", "preserveaspectratio", "width", "height"],
+  g: [],
+  path: ["d"],
+  circle: ["cx", "cy", "r"],
+  ellipse: ["cx", "cy", "rx", "ry"],
+  line: ["x1", "x2", "y1", "y2"],
+  polygon: ["points"],
+  polyline: ["points"],
+  rect: ["x", "y", "width", "height", "rx", "ry"],
+  text: ["x", "y", "dx", "dy"],
+  tspan: ["x", "y", "dx", "dy"],
+}).map(([tag, attributes]) => [tag, [...attributes, "transform", ...SVG_PAINT]]));
+const SVG_STYLE_PROPERTIES = new Set([...SVG_PAINT, "width", "height", "max-width", "vertical-align"]);
+
+/** A pattern or gradient that a drawing refers to does not stay; without any paint its shape would be black. */
+const withoutPaintReferences = (style: string) => style.replace(/\b(fill|stroke)\s*:\s*url\s*\([^)]*\)[^;]*/gi, "$1:none");
+
+function sanitizeSvgStyle(value: string) {
+  return withoutPaintReferences(value).split(";").filter((declaration) => {
+    const [property, ...rest] = declaration.split(":");
+    return SVG_STYLE_PROPERTIES.has(property.trim().toLowerCase()) && SAFE_CSS_VALUE.test(rest.join(":").trim());
+  }).map((declaration) => declaration.trim()).join(";");
+}
+
+const allowList: Record<string, string[] | undefined> = { ...getDefaultWhiteList(), ...SVG_TAGS };
+for (const tag of ["audio", "img", "label", "main", "mark", "picture", "rb", "rp", "ruby", "rt", "source", "track", "video"]) {
   allowList[tag] ??= [];
 }
 for (const [tag, attributes] of Object.entries(allowList)) {
@@ -60,32 +91,41 @@ function sanitizeStyle(value: string) {
     .join(";");
 }
 
+/** The address a browser would load for this attribute value, however often its characters are encoded. */
+function browserAddress(value: string) {
+  for (let previous = ""; previous !== value;) {
+    previous = value;
+    value = friendlyAttrValue(value).replace(/&(?:tab|newline);?/gi, "").replace(/&b?sol;?/gi, "/").replace(/&colon;?/gi, ":");
+  }
+  return value.replace(/[\u0000-\u0020\u007f]+/g, "").replace(/\\/g, "/").toLowerCase();
+}
+
 function isSafeLink(value: string) {
-  const normalized = value.trim().toLowerCase();
+  const normalized = browserAddress(value);
   return !normalized.startsWith("//")
     && (/^(?:https?:|mailto:)/.test(normalized) || !/^[a-z][a-z\d+.-]*:/i.test(normalized));
 }
 
 function isSafeMediaReference(value: string) {
-  const normalized = value.replace(/[\u0000-\u001f\u007f\s]+/g, "").toLowerCase();
-  return !normalized.startsWith("//")
-    && !/(?:^|,)(?:https?:|javascript:|vbscript:)/.test(normalized)
+  const normalized = browserAddress(value);
+  return !/(?:^|,)(?:\/\/|https?:|javascript:|vbscript:)/.test(normalized)
     && (!/^[a-z][a-z\d+.-]*:/i.test(normalized) || normalized.startsWith("data:") || normalized.startsWith("blob:"));
 }
 
 const options: IFilterXSSOptions = {
   allowList,
   stripIgnoreTag: true,
-  stripIgnoreTagBody: ["script", "style", "iframe", "object", "embed", "form"],
   onIgnoreTagAttr(_tag, name, value) {
     if (/^(?:data|aria)-[\w-]+$/i.test(name)) return `${name}="${escapeAttrValue(value)}"`;
     return undefined;
   },
-  safeAttrValue(tag, name, value, cssFilter) {
-    if (name === "style") return escapeAttrValue(sanitizeStyle(value));
+  safeAttrValue(tag, name, rawValue, cssFilter) {
+    const value = friendlyAttrValue(rawValue);
+    if (name === "style") return escapeAttrValue(tag in SVG_TAGS ? sanitizeSvgStyle(value) : sanitizeStyle(value));
+    if (tag in SVG_TAGS && /url\s*\(/i.test(value)) return "none";
     if (name === "href") return isSafeLink(value) ? escapeAttrValue(value) : "";
     if (MEDIA_ATTRIBUTES.has(name)) return isSafeMediaReference(value) ? escapeAttrValue(value) : "";
-    return safeAttrValue(tag, name, value, cssFilter);
+    return safeAttrValue(tag, name, rawValue, cssFilter);
   },
 };
 
@@ -95,8 +135,10 @@ const NOTE_GLOBAL_ATTRIBUTES = ["class", "title", "dir", "lang", "style"];
 const NOTE_TAG_ATTRIBUTES: Record<string, string[]> = {
   a: ["href"],
   audio: ["src", "controls"],
+  details: ["open"],
   font: ["color"],
   img: ["src", "alt", "width", "height"],
+  li: ["value"],
   ol: ["start", "type", "reversed"],
   source: ["src", "type"],
   td: ["colspan", "rowspan"],
@@ -129,11 +171,12 @@ const NOTE_STYLE_PROPERTIES = new Set([
 ]);
 const RELATIVE_FONT_SIZE = /^(?:\d+(?:\.\d+)?(?:em|rem|%)|smaller|larger)$/i;
 const PERCENT_WIDTH = /^\d+(?:\.\d+)?%$/;
-const noteAllowList = getDefaultWhiteList();
-for (const tag of ["audio", "img", "mark", "rp", "rt", "ruby", "source", "video"]) noteAllowList[tag] = [];
+const noteAllowList: Record<string, string[] | undefined> = getDefaultWhiteList();
+for (const tag of ["audio", "img", "mark", "rb", "rp", "rt", "ruby", "source", "video"]) noteAllowList[tag] = [];
 for (const tag of Object.keys(noteAllowList)) {
   noteAllowList[tag] = [...NOTE_GLOBAL_ATTRIBUTES, ...(NOTE_TAG_ATTRIBUTES[tag] ?? [])];
 }
+for (const [tag, attributes] of Object.entries(SVG_TAGS)) noteAllowList[tag] = [...NOTE_GLOBAL_ATTRIBUTES, ...attributes];
 
 function sanitizeNoteStyle(value: string) {
   return value
@@ -152,38 +195,98 @@ function sanitizeNoteStyle(value: string) {
 }
 
 function isNoteMediaReference(value: string) {
-  const normalized = value.replace(/[\u0000-\u001f\u007f\s]+/g, "").toLowerCase();
+  const normalized = browserAddress(value);
   if (!normalized || normalized.startsWith("//")) return false;
   if (/^data:(?:image|audio|video)\/[\w.+-]+;base64,/.test(normalized)) return true;
   return !/^[a-z][a-z\d+.-]*:/.test(normalized);
 }
 
-const noteHtmlFilter = new FilterXSS({
+/** The original layout keeps any inline declaration whose value cannot load or run anything. */
+const sanitizeLayoutStyle = (value: string) => withoutPaintReferences(value).split(";")
+  .filter((declaration) => /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";").trim();
+
+const noteFilter = (sanitizeStyles: (value: string) => string) => new FilterXSS({
   allowList: noteAllowList,
   stripIgnoreTag: true,
-  stripIgnoreTagBody: ["script", "style", "iframe", "object", "embed", "form", "template"],
   onIgnoreTagAttr(_tag, name, value) {
     return /^(?:data|aria)-[\w-]+$/i.test(name) ? `${name}="${escapeAttrValue(value)}"` : undefined;
   },
-  onTagAttr(_tag, name, rawValue, isWhiteAttr) {
+  onTagAttr(tag, name, rawValue, isWhiteAttr) {
     if (!isWhiteAttr) return undefined;
     const value = friendlyAttrValue(rawValue);
     const trimmed = value.trim();
+    const drawing = tag in SVG_TAGS;
     const safe = name === "style"
-      ? sanitizeNoteStyle(value)
+      ? drawing ? sanitizeSvgStyle(value) : sanitizeStyles(value)
       : name === "href"
         ? /^(?:https?:\/\/|mailto:)/i.test(trimmed) ? trimmed : ""
         : name === "src" || name === "poster"
           ? isNoteMediaReference(value) ? trimmed : ""
-          : null;
+          : drawing && /url\s*\(/i.test(value) ? "none" : null;
     if (safe === null) return undefined;
     return safe ? `${name}="${escapeAttrValue(safe)}"` : "";
   },
 });
+const noteHtmlFilter = noteFilter(sanitizeNoteStyle);
+const styledNoteHtmlFilter = noteFilter(sanitizeLayoutStyle);
 
-function closeVoidTagsAndProtectLinks(html: string) {
-  return html
-    .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
+/** KaTeX writes every formula twice; without its stylesheet the visual half reads as loose letters. */
+export function withoutKatexLayout(html: string): string {
+  let output = "";
+  let cursor = 0;
+  for (const opening of html.matchAll(/<span\b[^>]*\bclass="katex-html"[^>]*>/gi)) {
+    if (opening.index < cursor) continue;
+    let depth = 0;
+    const tags = /<\/?span\b[^>]*>/gi;
+    tags.lastIndex = opening.index;
+    for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
+      depth += tag[0].startsWith("</") ? -1 : 1;
+      if (depth > 0) continue;
+      output += html.slice(cursor, opening.index);
+      cursor = tags.lastIndex;
+      break;
+    }
+    if (depth > 0) break;
+  }
+  return output + html.slice(cursor);
+}
+
+const clozeCount = (html: string) => html.match(/\{\{c\d/g)?.length;
+
+/** Formulas copied from Wikipedia or a KaTeX page carry their TeX source beside MathML that would end up as loose letters. */
+function pastedFormulas(html: string): string {
+  if (!/application\/x-tex/i.test(html)) return html;
+  const formulas = html.replace(/(<math\b[\s\S]*?<\/math>)((?:\s*<\/span>)*)(\s*<img\b[^>]*\bmwe-math-fallback-image[^>]*>)?/gi, (match, math: string, end: string) => {
+    const tex = /<annotation\b[^>]*\bapplication\/x-tex\b[^>]*>([\s\S]*?)<\/annotation>/i.exec(math);
+    return tex ? `\\(${tex[1]}\\)${end}` : match;
+  });
+  const output = withoutKatexLayout(formulas).replace(/\sclass="katex(?:-display)?"/gi, "");
+  // A deletion inside the MathML is missing from the source, and its card would go with it.
+  return clozeCount(output) === clozeCount(html) ? output : html;
+}
+
+/**
+ * Drops elements whose content is no card text, up to the end if unclosed as in a browser, and keeps a `<` that starts
+ * no tag, as in `pH < 7`: xss would drop the text up to the next `>`.
+ */
+function markupOnly(html: string) {
+  const text = pastedFormulas(html.replace(/<!--[\s\S]*?-->/g, ""));
+  // Shapes a drawing only refers to would cover it; its empty elements have no closing tag.
+  const drawn = /<svg\b/i.test(text)
+    ? text.replace(/<(?:defs|clipPath|mask|marker|pattern|symbol|style|title)\b[^>]*\/>/gi, "").replace(/<(defs|clipPath|mask|marker|pattern|symbol)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    : text;
+  // A tag cut short, as in `<div id= <div id="b">`, is part of the next one in a browser.
+  return drawn.replace(/<(?:div|span|p|table|tr|td|a|img|font)\b[^<>"']*=\s*(?=<[a-z][^<>]*>)/gi, "").replace(/<(script|style|iframe|template|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "").replace(/<(?![a-z/!?])/gi, "&lt;");
+}
+
+/** Most fields: text and allowed tags with at most a class, which the filter would return unchanged at many times the cost. */
+const PLAIN_MARKUP = /^[^<>]*(?:<(?:br|(?:b|i|u|s|em|strong|sub|sup|div|p|span|ul|ol|li|table|tbody|thead|tr|td|th|h[1-6]|ruby|rt|rp|code|pre)(?: class="[\w -]+")?|\/(?:b|i|u|s|em|strong|sub|sup|div|p|span|ul|ol|li|table|tbody|thead|tr|td|th|h[1-6]|ruby|rt|rp|code|pre))>[^<>]*)*$/;
+
+function sanitize(filter: { process(html: string): string }, html: string) {
+  if (!/[<>]/.test(html)) return html;
+  if (PLAIN_MARKUP.test(html)) return html.replaceAll("<br>", "<br />");
+  return filter.process(markupOnly(html))
+    .replace(VOID_TAG_PATTERN, (_match, tag: string, attributes: string) => /^img$/i.test(tag) && !/\s(?:src|alt)="[^"]/i.test(attributes) ? "" : `<${tag}${attributes.replace(/\s*\/$/, "")} />`)
     .replace(/<a\b(?![^>]*\brel=)/gi, '<a rel="noopener noreferrer"');
 }
 
@@ -192,25 +295,28 @@ function closeVoidTagsAndProtectLinks(html: string) {
  * cards; the CoRe design ignores them.
  */
 export function sanitizeNoteHtml(html: unknown) {
-  return closeVoidTagsAndProtectLinks(noteHtmlFilter.process(String(html ?? "")));
+  return sanitize(noteHtmlFilter, String(html ?? ""));
+}
+
+/** Fields of notes with an original layout: note markup with its inline styles, which `sanitizeNoteHtml` drops for the CoRe design. */
+export function sanitizeStyledNoteHtml(html: string) {
+  return sanitize(styledNoteHtmlFilter, html);
 }
 
 const layoutHtmlFilter = new FilterXSS({
   ...options,
   safeAttrValue(tag, name, value, cssFilter) {
-    if (name !== "style") return options.safeAttrValue!(tag, name, value, cssFilter);
-    // The original layout keeps any inline declaration whose value cannot load or run anything.
-    return escapeAttrValue(value.split(";").filter((declaration) => /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";"));
+    return name === "style" ? escapeAttrValue(sanitizeLayoutStyle(friendlyAttrValue(value))) : options.safeAttrValue!(tag, name, value, cssFilter);
   },
 });
 
 /** Expanded template of an imported card's original layout: classes, ids, `data-*` and inline layout stay. */
 export function sanitizeLayoutHtml(html: string) {
-  return closeVoidTagsAndProtectLinks(layoutHtmlFilter.process(html));
+  return sanitize(layoutHtmlFilter, html);
 }
 
 export function sanitizeCardHtml(html: unknown) {
-  return closeVoidTagsAndProtectLinks(cardHtmlFilter.process(String(html ?? "")));
+  return sanitize(cardHtmlFilter, String(html ?? ""));
 }
 
 export function stripHtml(html: unknown) {

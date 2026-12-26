@@ -8,6 +8,7 @@ import { ChoiceOptionList } from "./ChoiceOptionList.tsx";
 import { StatusMessage } from "./feedbackUi.tsx";
 import { CardPresentationSurface } from "./CardPresentationSurface.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "./noteLayoutContext.ts";
+import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 
 export interface NoteCardContentProps {
   note: Note;
@@ -29,7 +30,7 @@ function readTheme(): NotePresentationTheme | null {
   return { mode: document.documentElement.dataset.coreTheme === "dark" ? "dark" : "light", colors: colors as NotePresentationTheme["colors"] };
 }
 
-const loadMathCss = (note: Note) => noteHasMath(note) ? import("../noteMathAssets.ts").then((assets) => assets.loadNoteMathCss()) : Promise.resolve("");
+const loadMathCss = (note: Note, source: NoteTypeSource | null) => noteHasMath(note, source) ? import("../noteMathAssets.ts").then((assets) => assets.loadNoteMathCss()) : Promise.resolve("");
 
 interface CardBundle {
   question: NotePresentationResult;
@@ -55,7 +56,8 @@ function cardBundle(note: Note, card: Card, surface: NonNullable<NoteCardContent
   const known = entries.get(key);
   if (known) return known;
   const promise = (async (): Promise<CardBundle> => {
-    const [mathCss, noteTypeSource] = await Promise.all([loadMathCss(note), noteTypeSourceFor(note, layout)]);
+    const noteTypeSource = await noteTypeSourceFor(note, layout);
+    const mathCss = await loadMathCss(note, noteTypeSource);
     const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss, noteTypeSource, deckName });
     const [question, answer, options, questionSpeech, answerSpeech] = await Promise.all([
       side("question"), side("answer"), renderNoteChoiceOptions(note, theme), renderNoteSpeech(note, card, "question", theme), renderNoteSpeech(note, card, "answer", theme),
@@ -191,7 +193,8 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
     if (!theme || typedAnswer === undefined) return;
     let active = true;
     void (async () => {
-      const [mathCss, noteTypeSource] = await Promise.all([loadMathCss(note), noteTypeSourceFor(note, layout)]);
+      const noteTypeSource = await noteTypeSourceFor(note, layout);
+      const mathCss = await loadMathCss(note, noteTypeSource);
       const result = await renderCard({ note, card, side: "answer", surface, theme, mathCss, typedAnswer, noteTypeSource, deckName: layout.deckName(card.deckId) });
       if (active) setTypedResult({ result, typed: typedAnswer });
     })().catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });

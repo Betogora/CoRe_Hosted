@@ -392,5 +392,10 @@ test("ein Reimport ersetzt nur unbearbeitete Inhalte und übergeht ältere Notiz
   const kept = planImportedNoteUpdate(edited, incoming, imported.noteTypeSourceId, CHANGED_AT);
   assert.equal(kept.status === "update" && kept.locallyEdited, true);
   assert.equal(kept.status === "update" && kept.note.contentRevision, 2, "eine lokale Bearbeitung bleibt");
+  const template = { "_logo.png": "a".repeat(40) };
+  for (const note of [imported, edited]) {
+    const completed = planImportedNoteUpdate(note, { ...imported, media: { ...imported.media, ...template } }, imported.noteTypeSourceId, CHANGED_AT);
+    assert.deepEqual(completed.status === "update" && [completed.note.media["_logo.png"], completed.note.contentRevision], [template["_logo.png"], note.contentRevision], "fehlende Vorlagenbilder kommen nach");
+  }
   assert.deepEqual(planImportedNoteUpdate({ ...imported, importedAnkiModifiedAt: CHANGED_AT }, { ...incoming, importedAnkiModifiedAt: CREATED_AT }, imported.noteTypeSourceId, CHANGED_AT), { status: "older" });
 });

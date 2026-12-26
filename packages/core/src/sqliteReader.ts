@@ -25,18 +25,16 @@ function readUint32(buffer: Uint8Array, offset: number) {
   );
 }
 
+/** Text beyond 2^53, so that ids of generated decks keep all their digits. */
+function exactInteger(bits: bigint) {
+  const value = BigInt.asIntN(64, bits);
+  const number = Number(value);
+  return Number.isSafeInteger(number) ? number : value.toString();
+}
+
 function readInt64(buffer: Uint8Array, offset: number) {
   assertBufferRange(buffer, offset, 8, "SQLite-64-Bit-Feld");
-  const high = readUint32(buffer, offset);
-  const low = readUint32(buffer, offset + 4);
-  const value = BigInt(high) << 32n | BigInt(low);
-  const signed = value & (1n << 63n) ? value - (1n << 64n) : value;
-
-  if (signed <= BigInt(Number.MAX_SAFE_INTEGER) && signed >= BigInt(Number.MIN_SAFE_INTEGER)) {
-    return Number(signed);
-  }
-
-  return signed.toString();
+  return exactInteger(BigInt(readUint32(buffer, offset)) << 32n | BigInt(readUint32(buffer, offset + 4)));
 }
 
 function readVarint(buffer: Uint8Array, offset: number) {
@@ -48,14 +46,13 @@ function readVarint(buffer: Uint8Array, offset: number) {
 
     if (index === 8) {
       value = (value << 8n) | BigInt(byte);
-      return { value: Number(value), length: 9 };
+      return { value: exactInteger(value), length: 9 };
     }
 
     value = (value << 7n) | BigInt(byte & 0x7f);
 
     if ((byte & 0x80) === 0) {
-      const numeric = value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : value.toString();
-      return { value: numeric, length: index + 1 };
+      return { value: exactInteger(value), length: index + 1 };
     }
   }
 

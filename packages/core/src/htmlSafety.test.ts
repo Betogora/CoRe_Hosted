@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sanitizeCardHtml, sanitizeNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
+import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
 
 test("card HTML sanitizer preserves rich card markup and local media", () => {
   const sanitized = sanitizeCardHtml(
@@ -85,7 +85,7 @@ test("note HTML allows only absolute web links and local or embedded media", () 
   );
   assert.equal(
     sanitizeNoteHtml('<img src="bild 1.png" onerror="x()"><img src="https://tracker.example/p.png"><img src="blob:https://core.local/x"><img src="data:image/png;base64,AAAA">'),
-    '<img src="bild 1.png" /><img /><img /><img src="data:image/png;base64,AAAA" />',
+    '<img src="bild 1.png" /><img src="data:image/png;base64,AAAA" />',
   );
   assert.equal(sanitizeNoteHtml('<video src="v.mp4" controls autoplay></video>'), '<video src="v.mp4" controls></video>');
   assert.equal(
@@ -99,6 +99,60 @@ test("note HTML filters attributes without touching text and decodes entities be
   assert.equal(sanitizeNoteHtml('<p src="x.png" href="https://example.com">P</p>'), "<p>P</p>");
   assert.equal(
     sanitizeNoteHtml('<a href="&#106;avascript:alert(1)">J</a><img src="&#106;avascript:alert(1)">'),
-    '<a rel="noopener noreferrer">J</a><img />',
+    '<a rel="noopener noreferrer">J</a>',
   );
+});
+
+test("fields for the original layout keep inline styles, but load and play nothing, and stay the same when sanitized again", () => {
+  const once = sanitizeStyledNoteHtml('<p style="\n  font-family:&quot;Arial&quot;;font-size:22px;background:url(x.png)">a</p><img src="&#104;ttps://evil.example/p.png"><audio autoplay src="a.mp3"></audio>');
+  assert.equal(once, '<p style="font-family:&quot;Arial&quot;;font-size:22px">a</p><audio src="a.mp3"></audio>');
+  assert.equal(sanitizeStyledNoteHtml(once), once);
+  assert.equal(sanitizeLayoutHtml(once), once);
+  assert.doesNotMatch(sanitizeCardHtml('<img src="&#104;ttps://evil.example/p.png"><a href="&#106;avascript:x()">b</a>'), /ttps|avascript/);
+});
+
+test("a single < is text, and an active element vanishes without a trace, unclosed ones like in a browser up to the end", () => {
+  assert.equal(sanitizeNoteHtml("pH < 7 und <b>Na<sup>+</sup></b> <3"), "pH &lt; 7 und <b>Na<sup>+</sup></b> &lt;3");
+  assert.equal(sanitizeNoteHtml(sanitizeNoteHtml("a < b")), "a &lt; b");
+  assert.equal(sanitizeNoteHtml('A<embed src="x.swf">B<object data="x">C</object><form>D</form>'), "ABCD");
+  assert.equal(sanitizeCardHtml("A<iframe src=x></iframe>B<script>c()"), "AB");
+  assert.doesNotMatch(sanitizeNoteHtml("<scr<script></script>ipt>x()</script>"), /<script/i);
+  assert.equal(sanitizeNoteHtml('<div id= \n<div class="b">Antwort</div>'), '<div class="b">Antwort</div>');
+});
+
+test("drawings in fields keep shapes, paint and size, but nothing that runs, loads or embeds HTML", () => {
+  const drawing = '<svg viewBox="0 0 250 100" style="display:inline-block;height:1.5em" onload="f()"><title>Tonhöhe</title><style>*{fill:red}</style>'
+    + '<path d="M25 75 L75 25" style="fill:none;stroke:currentColor;background:url(x)" onclick="f()"></path><circle cx="25" cy="75" r="15" fill="url(https://example.com/a#b)"/>'
+    + '<text x="5" y="67.5" font-size="20">そ</text><rect width="9" style="fill:url(#muster) red;stroke:red"/><a href="javascript:f()"><foreignObject><img src="https://example.com/a.png"></foreignObject></a><use href="https://example.com/a.svg#b"/><script>f()</script></svg>';
+  for (const sanitizer of [sanitizeNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) {
+    const safe = sanitizer(drawing);
+    assert.match(safe, /<svg viewbox="0 0 250 100" style="[^"]*height:1\.5em">/);
+    assert.match(safe, /<path d="M25 75 L75 25" style="fill:none;stroke:currentColor">/);
+    assert.match(safe, /<circle cx="25" cy="75" r="15"[^>]*><text x="5" y="67\.5" font-size="20">そ<\/text>|<circle cx="25" cy="75" r="15"[^>]*\/><text x="5" y="67\.5" font-size="20">そ<\/text>/);
+    assert.match(safe, /r="15" fill="none".*<rect width="9" style="fill:none;stroke:red"/);
+    assert.doesNotMatch(safe, /example\.com|url\(|javascript|on(?:load|click)|<style|<use|foreignobject|Tonhöhe|f\(\)/i);
+  }
+});
+
+test("definitions of a drawing and unclosed leftovers neither cover it nor swallow the text behind it", () => {
+  const drawing = '<svg viewBox="0 0 9 9"><title/><style/><defs/><defs><rect width="9" height="9"/></defs><clipPath id="a"><path d="M0 0h9v9z"/></clipPath><circle cx="4" cy="4" r="2"/></svg> danach';
+  for (const sanitizer of [sanitizeNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) {
+    const safe = sanitizer(drawing);
+    assert.match(safe, /<circle[^>]*>(?:<\/circle>)?<\/svg> danach$/);
+    assert.doesNotMatch(safe, /<rect|<path/);
+    assert.equal(sanitizer("davor <!-- <style> -->danach"), "davor danach");
+  }
+});
+
+test("remote addresses do not pass encoded, with whitespace or with backslashes", () => {
+  for (const address of ["&sol;&sol;evil.example/p.png", "h&Tab;ttps://evil.example/p.png", "/\\evil.example/p.png", "&#38;#104;ttps://evil.example/p.png", "https&colon;//evil.example/p.png"]) {
+    for (const sanitizer of [sanitizeNoteHtml, sanitizeStyledNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) assert.doesNotMatch(sanitizer(`<img alt="Karte" src="${address}">`), /evil/, address);
+  }
+  assert.doesNotMatch(sanitizeCardHtml('<picture><source srcset="a.png 1x, //evil.example/p.png 2x"></picture>'), /evil/);
+  assert.match(sanitizeNoteHtml('<img src="Bild &amp; Text (1).png">'), /src="Bild &amp; Text \(1\)\.png"/);
+});
+
+test("lists keep their own numbering", () => {
+  const list = '<ol start="3" type="a"><li>drei</li><li value="18">achtzehn</li></ol>';
+  for (const sanitizer of [sanitizeNoteHtml, sanitizeCardHtml, sanitizeLayoutHtml]) assert.equal(sanitizer(list), list);
 });

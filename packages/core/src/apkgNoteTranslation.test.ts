@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { ANKI_PACKAGE_MAX_BYTES, readAnkiPackage, type AnkiPackage, type AnkiPackageMediaFile } from "./apkgImportInternal.ts";
-import { createNote } from "./coreModel.ts";
+import { createNote, planNoteContentChange } from "./coreModel.ts";
 import { parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
+import { renderCard, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
+import { createZipWriter } from "./zipWriter.ts";
 
 const IMPORTED_AT = "2026-10-07T12:00:00.000Z";
 const CREATED_SECONDS = Date.parse("2026-01-01T00:00:00.000Z") / 1000;
@@ -66,7 +72,7 @@ test("Ungültige Übersetzungen fallen auf eine Feldliste zurück, ohne die Anki
     cards: [card("200", "100")],
   }), { importedAt: IMPORTED_AT });
 
-  assert.deepEqual(graph.notes[0].translator, { id: "field-list", version: 3 });
+  assert.deepEqual(graph.notes[0].translator, { id: "field-list", version: 4 });
   assert.equal(graph.notes[0].content.interaction.kind, "reveal");
   assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["anki-0", "200"]]);
   assert.equal(graph.report.notetypes[0].translator.id, "multiple-choice-for-anki");
@@ -75,11 +81,112 @@ test("Ungültige Übersetzungen fallen auf eine Feldliste zurück, ohne die Anki
   assert.deepEqual(graph.noteSources, [{ noteId: graph.notes[0].id, noteTypeSourceId: graph.noteTypeSources[0].id, fields: ["Welche?", "1", "A", "B", "C", "1 0"] }]);
 });
 
+test("Quizvorlagen mit einem Feld je Option und Buchstaben als Lösung werden Auswahlfragen, wenn ein Script die Optionen aufbaut", async () => {
+  const names = ["Question", "option_1 (A)", "option_2 (B)", "option_3 (C)", "Ans", "Explanation"];
+  const front = "<div>{{Question}}</div>{{option_1 (A)}}{{option_2 (B)}}{{option_3 (C)}}";
+  const translate = (fields: string[], script: string) => translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", names, [[front + script, "{{Question}}{{Ans}}{{Explanation}}"]]) }, notes: [note("100", "2", fields)], cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  const quiz = async (answer: string) => (await translate(["Welche?", "Eins", "", "Drei", answer, "Darum"], "<script>shuffle()</script>")).notes[0].content;
+
+  const single = await quiz(" c ");
+  assert.deepEqual(single.interaction, { kind: "choice", mode: "single", options: [{ id: "o1", html: "Eins", correct: false }, { id: "o2", html: "Drei", correct: true }] });
+  assert.deepEqual(single.fields.map((field) => [field.name, field.role]), [["Question", "prompt"], ["Explanation", "extra"]]);
+  const multiple = (await quiz("A, C")).interaction;
+  assert.deepEqual(multiple.kind === "choice" && [multiple.mode, multiple.options.every((option) => option.correct)], ["multiple", true]);
+  assert.equal((await quiz("siehe Buch")).interaction.kind, "reveal", "eine Lösung aus Worten folgt der Vorlage");
+  assert.equal((await quiz("ca")).interaction.kind, "reveal", "Buchstaben ohne Trenner zählen nur in ihrer Reihenfolge");
+  assert.equal((await quiz("B")).interaction.kind, "reveal", "eine leere Option ist keine Lösung");
+  assert.equal((await translate(["Welche?", "Eins", "Zwei", "", "A", ""], "")).notes[0].content.interaction.kind, "reveal", "ohne Script zeigt die Vorlage selbst, was sie fragt");
+  const folded = await translate(["Welche?", "Eins", "Zwei", "", "A", "Darum A"], "<details><summary>Prüfen</summary>{{Explanation}}</details><script>pruefe()</script>");
+  assert.deepEqual(folded.notes[0].content.fields.map((field) => [field.name, field.role]), [["Question", "prompt"], ["Explanation", "extra"]], "eine vorn eingeklappte Erklärung verrät nichts");
+});
+
+test("Eine Quizvorlage als Lückentext wird Auswahlfrage, solange ihre Lücke leer ist", async () => {
+  const front = "<p>{{cloze:Question}}</p><script>baue('{{Options}}', '{{Answer}}')</script>";
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", ["Question", "Options", "Answer", "Notes", "Shuffle"], [[front, `${front}<script>zeige('{{Notes}}', '{{Shuffle}}')</script>`]], { kind: 1 }) },
+    notes: [note("100", "2", ["Hauptstadt?{{c1:: }}", "Rom||Paris", "B", "Seine", "true"]), note("101", "2", ["An der Seine liegt {{c1::Paris}}.", "Rom||Paris", "B", "Seine", ""])],
+    cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.notes[0].content.interaction, { kind: "choice", mode: "single", options: [{ id: "o1", html: "Rom", correct: false }, { id: "o2", html: "Paris", correct: true }] });
+  assert.deepEqual(graph.notes[0].content.fields.map((field) => [field.html, field.role]), [["Hauptstadt?", "prompt"], ["Seine", "extra"], ["true", "note"]], "ein Schalter ist kein Inhalt");
+  assert.equal(graph.notes[1].content.interaction.kind, "cloze", "eine gefüllte Lücke fragt selbst");
+  assert.deepEqual(graph.cards.map((item) => item.ankiCardId), ["200", "201"]);
+});
+
+test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async () => {
+  const translate = async (options: string, answer: string, script = "baue(feld.split('|'))") => (await translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", ["Question", "Options", "Answer", "Kind"], [[`<b>{{Kind}}</b>{{Question}}<i hidden>{{Options}}</i><script>${script}</script>`, "{{Question}}{{Answer}}"]]) },
+    notes: [note("100", "2", ["Welche?", options, answer, "Fall"])], cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT })).notes[0].content;
+  const chosen = async (...input: Parameters<typeof translate>) => {
+    const { interaction } = await translate(...input);
+    return interaction.kind === "choice" && interaction.options.map((option) => `${option.html}${option.correct ? "+" : ""}`);
+  };
+
+  assert.deepEqual(await chosen("a) Rom|<b>b) Paris</b>|c) Oslo", "a), c)"), ["Rom+", "<b>Paris</b>", "Oslo+"]);
+  assert.deepEqual(await chosen("Rom || A. Paris", "B"), ["Rom", "A. Paris+"], "nur fortlaufende Kennungen gehören nicht zur Option");
+  for (const unclear of ["P(A|B)<br>P(B|A)", "a) Erste Zeile<br>zweite Zeile<br>b) Paris", "Wähle:<br>a) Rom<br>b) Paris", "b) Paris|a) Rom", "a) Rom|c) Paris|d) Oslo", "a) |x|<br>b) |y|"]) {
+    assert.equal(await chosen(unclear, "A"), false, `offen bleibt, was eine Option ist: ${unclear}`);
+  }
+  assert.deepEqual(await chosen("<div>a) Rom|</div><div>b) Paris</div>", "b.)"), ["Rom", "Paris+"], "ein Trenner am Zeilenende trennt nur einmal");
+  assert.equal(await chosen("0|A|B|AB", "D) AB"), false, "der Text der Lösung zählt nicht als weitere Buchstaben");
+  assert.deepEqual(await chosen("Rom<br>Paris<div>Oslo</div>", "C"), ["Rom", "Paris", "Oslo+"]);
+  const button = (letter: string, text: string) => `<details><summary><span>${letter}</span><b>${text}</b></summary></details>`;
+  assert.deepEqual(await chosen(`${button("A", "Rom")}\n${button("B", "Paris")}`, "B"), ["<span></span><b>Rom</b>", "<span></span><b>Paris</b>+"], "aufklappbar war nur die Schaltfläche der Vorlage");
+  assert.deepEqual(await chosen("<span>A</span>|<span>B</span>", "B"), ["<span>A</span>", "<span>B</span>+"], "ein Buchstabe allein ist die Option");
+  assert.deepEqual(await chosen("Rom||Paris", "2", "const richtig = parseInt(feld.textContent, 10) - 1"), ["Rom", "Paris+"]);
+  assert.equal(await chosen("Rom||Paris", "1"), false, "ohne Hinweis im Script kann die Zählung bei null beginnen");
+  assert.equal(await chosen("Rom||Paris", "D"), false);
+  assert.deepEqual(await chosen("P(A|B)||P(B)", "A"), ["P(A|B)+", "P(B)"], "ein doppelter Strich lässt den einfachen in der Option");
+  assert.deepEqual(await chosen("\\\\(x\\\\)||\\\\(y\\\\)", "2", "const optionen = '{{Options}}'.split('||').map((text, i) => ({ key: Number.parseInt(i) + 1, text }))"), ["\\(x\\)", "\\(y\\)+"], "im Script-Text verdoppelte Rückstriche");
+  assert.deepEqual(await chosen("\\\\(x\\\\)||y", "A", "baue()\"></script><i data-x=\"{{Options}}\"></i><script>"), ["\\\\(x\\\\)+", "y"], "in einem Attribut steht das Feld unverändert");
+  assert.deepEqual((await translate("Rom|Paris", "A")).fields.map((field) => field.name), ["Kind", "Question"], "die Felder stehen wie auf der Vorderseite");
+});
+
+test("Quizvorlagen ohne Lösungsfeld: richtig ist die markierte oder die erste Option der Quelle", async () => {
+  const translate = async (names: string[], front: string, rows: string[][]) => (await translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", names, [[front, "{{FrontSide}}"]]) },
+    notes: rows.map((row, index) => note(String(100 + index), "2", row)), cards: rows.map((_row, index) => card(String(200 + index), String(100 + index))),
+  }), { importedAt: IMPORTED_AT })).notes.map(({ content: { interaction } }) => interaction.kind === "choice" ? interaction.options.map((option) => `${option.html}${option.correct ? "+" : ""}`) : interaction.kind);
+
+  const flags = ["questionText", "answer1", "answer2", "is-correct-answer-1", "is-correct-answer-2"];
+  assert.deepEqual(await translate(flags, "{{questionText}}<i hidden>{{answer1}}{{answer2}}</i><script>baue()</script>", [
+    ["Welche?", "Rom", "Paris", "false", "true"], ["Welche?", "Rom", "Paris", "n", "Y"], ["Welche?", "Rom", "Paris", "false", ""], ["Welche?", "Rom", "Paris", "wrong", "true"],
+  ]), [["Rom", "Paris+"], ["Rom", "Paris+"], "reveal", "reveal"]);
+  assert.deepEqual(await translate(["Front", "Answer", "Answer 2", "Answer 3"], "{{Front}}<button>Prüfen</button>", [["Ampere?", "a", "Ampere", "amp"]]), ["reveal"], "weitere Schreibweisen einer Antwort sind keine Optionen");
+
+  const quizzes = await translate(["Front", "Choices"], '{{Front}}<textarea id="multiple-choice-choices" hidden>{{Choices}}</textarea><script>baue()</script>',
+    Array.from({ length: 8 }, (_, index) => [`Frage ${index}`, `Richtig ${index}<br>Falsch A<br>Falsch B`]));
+  assert.ok(quizzes.every((options, index) => Array.isArray(options) && options.length === 3 && options.includes(`Richtig ${index}+`)));
+  assert.ok(new Set(quizzes.map((options, index) => options.indexOf(`Richtig ${index}+`))).size > 1, "die Stelle verrät die Lösung nicht");
+  assert.deepEqual(await translate(["Front", "Choices"], "{{Front}}<i hidden>{{Choices}}</i><script>baue()</script>", [["Frage", "Rom<br>Paris"]]), ["reveal"], "ohne das bekannte Script bleibt die Lösung offen");
+});
+
+test("Quizvorlagen behalten Fallbericht, alle Karten und die Frage, wenn keine Auswahlfrage entsteht", async () => {
+  const names = ["ID", "Passage", "Question", "Option A", "Option B", "Answer"];
+  const front = "{{Passage}}<p>{{Question}}</p>{{Option A}}{{Option B}}<script>baue()</script>";
+  const back = "{{FrontSide}}<hr id=answer>{{Answer}}";
+  const translate = (answer: string, templates: Array<[string, string]>) => translateAnkiPackage(ankiPackage({
+    models: { 2: model("2", names, templates) }, notes: [note("100", "2", ["17", "Ein Fall", "Welche?", "Rom", "Paris", answer])],
+    cards: templates.map((_, ord) => card(String(200 + ord), "100", ord)),
+  }), { importedAt: IMPORTED_AT });
+
+  const quiz = (await translate("B", [[front, back]])).notes[0];
+  assert.equal(quiz.content.interaction.kind, "choice");
+  assert.deepEqual(quiz.content.fields.filter((field) => field.role === "prompt").map((field) => field.name), ["Passage", "Question"]);
+  const words = (await translate("Paris.", [[front, back]])).notes[0];
+  assert.equal(words.translator?.id, "generic");
+  assert.deepEqual(words.content.fields.filter((field) => field.role === "prompt").map((field) => field.name), ["Passage", "Question", "Option A", "Option B"]);
+  assert.deepEqual((await translate("B", [[front, back], ["{{Passage}}<script>x()</script>", back]])).cards.map((item) => item.promptKey), ["anki-0", "anki-1"]);
+});
+
 test("Geänderte Basic-Vorlagen und Zusatzfelder werden generisch übersetzt; nur unveränderte Vorlagen gelten als Basic", async () => {
   const changed = model("3", ["Front", "Back"], [["Frage: {{Front}}", "{{FrontSide}}<hr id=answer>{{Back}}"]], { stock: 1 });
   const anking = model("4", ["Text", "Extra", "Personal Notes", "One by one", "Amboss-Link"], [[
     '{{cloze:Text}}{{#Personal Notes}}<a class="hint" onclick="toggle()">Notizen</a><div>{{Personal Notes}}</div>{{/Personal Notes}}',
-    "{{cloze:Text}}<hr>{{Extra}}{{Amboss-Link}}",
+    "{{cloze:Text}}<hr>{{Extra}}{{Amboss-Link}}<script>var einzeln = '{{One by one}}'</script>",
   ]], { kind: 1, stock: 5 });
   const graph = await translateAnkiPackage(ankiPackage({
     models: { 1: basic, 3: changed, 4: anking },
@@ -134,22 +241,22 @@ test("Felder in Attributen wie data-* zählen weder als sichtbares Feld noch als
   assert.deepEqual(prompt?.questionFieldIds, ["f1", "f2", "f4"]);
 });
 
-test("Vorlagenmedien mit `_` aus CSS und Template kommen nur bei Notiztypen im Originallayout mit; fehlende werden berichtet", async () => {
+test("Vorlagenmedien mit `_` kommen mit, auch mit Feld im Namen; die des CSS nur im Originallayout; fehlende werden berichtet", async () => {
   const css = '@font-face{font-family:Eigen;src:url("_eigen.woff2")}.card{background:url(_hintergrund.png)}.x{background:url(_fehlt.png)}';
   const custom = { ...model("8", ["Vorne", "Hinten"], [['<img src="_logo.png">{{Vorne}}', "{{FrontSide}}<hr id=answer>{{Hinten}}"]]), config: { kind: 0, originalStockKind: 0, css } };
   const stock = { ...basic, id: "9", config: { ...basic.config, css } };
-  const scripted = { ...model("10", ["Vorne", "Hinten"], [['{{Vorne}}<button onclick="f()">Mehr</button>', "{{Hinten}}"]]), config: { kind: 0, originalStockKind: 0, css } };
+  const scripted = { ...model("10", ["Vorne", "Hinten"], [['{{Vorne}}<img src="_karte-{{text:Vorne}}.png"><button onclick="f()">Mehr</button>', "{{Hinten}}"]]), config: { kind: 0, originalStockKind: 0, css } };
   const graph = await translateAnkiPackage(ankiPackage({
     models: { 8: custom, 9: stock, 10: scripted },
     notes: [note("100", "8", ["Frage", "Antwort"]), note("101", "9", ["Frage", "Antwort"]), note("102", "10", ["Frage", "Antwort"])],
     cards: [card("200", "100"), card("201", "101"), card("202", "102")],
-    media: { format: "media-entries", files: [media("_eigen.woff2", "a1"), media("_hintergrund.png", "b2"), media("_logo.png", "c3"), media("_ungenutzt.png", "d4")] },
+    media: { format: "media-entries", files: [media("_eigen.woff2", "a1"), media("_hintergrund.png", "b2"), media("_logo.png", "c3"), media("_karte-Frage.png", "e5"), media("_ungenutzt.png", "d4")] },
   }), { importedAt: IMPORTED_AT });
 
   assert.deepEqual(graph.notes[0].media, { "_eigen.woff2": "a1", "_hintergrund.png": "b2", "_logo.png": "c3" });
   assert.deepEqual(graph.notes[1].media, {});
-  assert.deepEqual(graph.notes[2].media, {}, "Ein Template mit Script zeigt kein Originallayout und braucht keine Vorlagenmedien");
-  assert.deepEqual(graph.mediaFiles.map((file) => file.name).sort(), ["_eigen.woff2", "_hintergrund.png", "_logo.png"]);
+  assert.deepEqual(graph.notes[2].media, { "_karte-Frage.png": "e5" }, "Das CoRe-Design braucht die Bilder der Vorlage, nicht die ihres CSS");
+  assert.deepEqual(graph.mediaFiles.map((file) => file.name).sort(), ["_eigen.woff2", "_hintergrund.png", "_karte-Frage.png", "_logo.png"]);
   assert.deepEqual(graph.report.missingMedia, ["_fehlt.png"]);
   assert.deepEqual(graph.report.notetypes.map((report) => report.layout), ["original", "core", "core"]);
 });
@@ -170,6 +277,17 @@ test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schri
     // Like Anki: the polygon's top-left corner moves to left/top and its angle is ignored.
     [3, false, { kind: "polygon", points: [[0.3, 0.4], [0.4, 0.4], [0.35, 0.5]] }],
   ]);
+});
+
+test("Masken, die den Bildrand um Bruchteile überragen, enden am Rand, statt die Notiz zur Feldliste zu machen", () => {
+  const masks = parseImageOcclusionField(
+    "{{c1::image-occlusion:rect:left=-.0003:top=.25:width=.3:height=1.002}}{{c2::image-occlusion:polygon:points=-.001,.1 .2,.1 .15,1.004}}{{c3::image-occlusion:ellipse:left=-.1:top=.2:rx=.15:ry=.1}}",
+  );
+  assert.deepEqual(masks.map((mask) => mask.shape), [
+    { kind: "rect", left: 0, top: 0.25, width: 0.3, height: 1, angle: 0 },
+    { kind: "polygon", points: [[0, 0.1], [0.2, 0.1], [0.15, 1]] },
+    { kind: "ellipse", left: -0.1, top: 0.2, width: 0.3, height: 0.2, angle: 0 },
+  ], "eine deutlich überstehende Form würde verkleinert die Lösung freigeben");
 });
 
 test("Bildverdeckung wie in Anki: c0-Beschriftungen bleiben ohne eigene Karte stehen, c1,2 gehört zu beiden Karten", () => {
@@ -194,6 +312,19 @@ test("Native Bildverdeckung findet Bild und Masken über die Feld-Tags, auch ums
   const interaction = graph.notes[0].content.interaction;
   assert.equal(interaction.kind, "image-occlusion");
   assert.deepEqual(interaction.kind === "image-occlusion" ? [interaction.image, interaction.masks.length] : null, ["bild.png", 1]);
+});
+
+test("Eigene Felder einer Bildverdeckung bekommen ihre Rolle aus der Vorlage, auch ohne Feld-Tags", async () => {
+  const names = ["Occlusion", "Image", "Größe", "Deck", "Header", "Back Extra", "Mehr"];
+  const front = '<a href="https://example.com/{{Deck}}">Stapel</a>{{Header}}<div style="display:none">{{cloze:Occlusion}}</div><div style="max-width:{{Größe}}">{{Image}}</div>';
+  const io = model("5", names, [[front, `${front}{{Back Extra}}{{Mehr}}`]], { kind: 1, stock: 6 });
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 5: io },
+    notes: [note("100", "5", ["{{c1::image-occlusion:rect:left=.1:top=.1:width=.2:height=.2:oi=1}}", '<img src="a.png">', "500px", "123", "Kopf", "Zusatz", "Noch mehr"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.notes[0].content.fields.map((field) => [field.name, field.role]), [["Größe", "note"], ["Deck", "note"], ["Header", "prompt"], ["Back Extra", "extra"], ["Mehr", "extra"]]);
 });
 
 test("Image Occlusion Enhanced wird zu CoRe-Masken: aktive Form, übrige dauerhaft verdeckt, Pixel auf 0–1", () => {
@@ -300,15 +431,41 @@ test("Fehlende Karten werden aus dem Inhalt abgeleitet, überzählige Anki-Karte
 test("Wie in Anki entsteht eine Karte aus jeder Vorderseite mit gefülltem Feld, auch nur mit tts:", async () => {
   const listening = model("8", ["Word", "Meaning"], [["{{Word}}", "{{FrontSide}}<hr id=answer>{{Meaning}}"], ["{{tts ja_JP:Word}}", "{{FrontSide}}<hr id=answer>{{Word}}<br>{{Meaning}}"]]);
   const cloze = model("5", ["Text", "Back Extra"], [["{{cloze:Text}}", "{{cloze:Text}}<br>{{Back Extra}}"]], { kind: 1, stock: 5 });
+  const substitute = model("9", ["Ton", "Wort"], [["{{Ton}}{{^Ton}}{{tts de_DE:Wort}}{{/Ton}}", "{{Wort}}"]]);
   const graph = await translateAnkiPackage(ankiPackage({
-    models: { 8: listening, 5: cloze },
-    notes: [note("100", "8", ["日本", "Japan"]), note("101", "5", ["{{c1::A}}", "Extra"])],
-    cards: [card("200", "100", 0), card("201", "100", 1, { type: 2, queue: 2, due: 100, ivl: 30, reps: 5 }), card("210", "101", 0)],
+    models: { 8: listening, 5: cloze, 9: substitute },
+    notes: [note("100", "8", ["日本", "Japan"]), note("101", "5", ["{{c1::A}}", "Extra"]), note("102", "9", ["", "Haus"])],
+    cards: [card("200", "100", 0), card("201", "100", 1, { type: 2, queue: 2, due: 100, ivl: 30, reps: 5 }), card("210", "101", 0), card("220", "102", 0)],
   }), { importedAt: IMPORTED_AT });
 
-  assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["anki-0", "200"], ["anki-1", "201"], ["cloze:1", "210"]]);
+  assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["anki-0", "200"], ["anki-1", "201"], ["cloze:1", "210"], ["anki-0", "220"]]);
   assert.equal(graph.cards[1].study.state, "review", "die Hörkarte behält ihren Lernstand");
   assert.deepEqual([graph.report.addedCards, graph.report.droppedCards], [0, 0]);
+});
+
+test("Schriftgrößen aus Feldern gelten im Originallayout auch nach einer Bearbeitung, im CoRe-Design nicht", async () => {
+  const front = '<b style="font-size:22px">drive</b>';
+  const styled = model("8", ["Front", "Back"], [['<div class="kopf">{{Front}}</div>', "{{FrontSide}}<hr id=answer>{{Back}}<i>Quelle</i>"]]);
+  const graphOf = (css: string) => translateAnkiPackage(ankiPackage({
+    models: { 8: { ...styled, config: { ...styled.config, css } } }, notes: [note("100", "8", [front, "fahren"])], cards: [card("200", "100", 0)],
+  }), { importedAt: IMPORTED_AT });
+  const [designed, plain] = [await graphOf(".kopf{color:#174b78}"), await graphOf(".card{color:#174b78}")];
+  assert.deepEqual([designed, plain].map((graph) => graph.notes[0].content.fields[0].html), [front, "<b>drive</b>"]);
+
+  const content = designed.notes[0].content, edited = planNoteContentChange({ note: designed.notes[0], cards: designed.cards }, { ...content, fields: content.fields.map((field) => field.name === "Back" ? { ...field, html: "lenken" } : field) });
+  assert.equal(edited.note.content.fields[0].html, front);
+});
+
+test("Ein Feld nur für die Sprachausgabe lässt sich vorlesen, steht aber nicht als Text da", async () => {
+  const spoken = model("8", ["Wort", "Wort gesprochen", "Bedeutung"], [["{{Wort}}{{tts de_DE:Wort gesprochen}}", "{{FrontSide}}<hr id=answer>{{Bedeutung}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: spoken }, notes: [note("100", "8", ["die Regel, -n", "Regel, Mehrzahl Regeln", "rule"])], cards: [card("200", "100", 0)],
+  }), { importedAt: IMPORTED_AT });
+  const theme = { mode: "light", colors: {} as NotePresentationTheme["colors"] } as const;
+  const [item] = graph.notes, answer = await renderCard({ note: item, card: graph.cards[0], side: "answer", surface: "review", noteTypeSource: graph.noteTypeSources[0], theme });
+
+  assert.deepEqual((await renderNoteSpeech(item, graph.cards[0], "answer", theme)).map((entry) => [entry.language, entry.text]), [["de-DE", "Regel, Mehrzahl Regeln"]]);
+  assert.equal(answer.accessibleText, "rule");
 });
 
 test("Wie in Anki entsteht eine Vorderseite in {{^Feld}} nur, solange das Feld leer ist, auch nach dem Bearbeiten", async () => {
@@ -337,9 +494,177 @@ test("Moderne Pakete ordnen Medien per Position ihrem ZIP-Eintrag zu", async () 
   }
 });
 
+test("Kennungen jenseits von 2^53 behalten alle Ziffern: Notizen, Karten, Notiztyp und Stapel finden zusammen", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "core-apkg-"));
+  try {
+    const file = path.join(directory, "collection.anki2");
+    const database = new DatabaseSync(file);
+    const type = "378289181275277821", deck = "1087209932333213627";
+    database.exec("CREATE TABLE col (id integer primary key, crt integer, models text, decks text); CREATE TABLE notes (id integer primary key, guid text, mid integer, mod integer, tags text, flds text); CREATE TABLE cards (id integer primary key, nid integer, did integer, ord integer, type integer, queue integer, due integer)");
+    database.prepare("INSERT INTO col VALUES (1, 1600000000, ?, ?)").run(
+      `{"${type}":{"id":${type},"name":"Boot","type":0,"css":"","flds":[{"name":"Frage","ord":0},{"name":"Antwort","ord":1}],"tmpls":[{"name":"Karte","ord":0,"qfmt":"{{Frage}}","afmt":"{{Antwort}}"}]}}`,
+      `{"${deck}":{"id":${deck},"name":"Signale","dyn":0}}`,
+    );
+    const ids = [187959987975030921n, 187959987975030923n, 577871035062844711n];
+    ids.forEach((id, index) => {
+      database.prepare("INSERT INTO notes VALUES (?, ?, ?, 1700000000, '', ?)").run(id, `g${index}`, BigInt(type), `Frage ${index}\u001fAntwort ${index}`);
+      database.prepare("INSERT INTO cards VALUES (?, ?, ?, 0, 0, 0, ?)").run(id + 7n, id, BigInt(deck), index);
+    });
+    database.close();
+    const zip = createZipWriter();
+    await zip.add("collection.anki2", new Blob([readFileSync(file)]));
+    const graph = await translateAnkiPackage(await readAnkiPackage(new File([zip.finish()], "boot.apkg")), { importedAt: IMPORTED_AT });
+    assert.deepEqual(graph.notes.map(({ content }) => content.fields[0].html), ["Frage 0", "Frage 1", "Frage 2"]);
+    const signals = graph.decks.find(({ name }) => name === "Signale");
+    assert.deepEqual(graph.cards.map(({ deckId }) => deckId), [signals?.id, signals?.id, signals?.id]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("Nur .apkg und .colpkg bis 2 GiB werden gelesen", async () => {
   await assert.rejects(readAnkiPackage(new File([], "stapel.zip")), /\.apkg oder \.colpkg/);
   await assert.rejects(readAnkiPackage({ name: "gross.colpkg", size: ANKI_PACKAGE_MAX_BYTES + 1 } as Blob & { name: string }), /größer als 2 GiB/);
+});
+
+test("Zeitstempel außerhalb jedes Kalenders brechen den Import nicht ab", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 1: basic },
+    notes: [{ ...note("17785920551272", "1", ["F", "A"]), mod: 17785920551272 }, note("11", "1", ["G", "B"])],
+    cards: [card("200", "17785920551272", 0, { type: 2, queue: 2, due: 17785920551272, ivl: 3, data: '{"s":3,"d":5,"lrt":17785920551272}' }), card("201", "11", 0, { type: 2, queue: 2, due: 3, ivl: 2147483647 })],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.equal(graph.notes[0].importedAnkiModifiedAt, null);
+  assert.equal(graph.notes[0].createdAt, IMPORTED_AT);
+  assert.equal(graph.cards[0].study.dueAt, "2026-10-10T12:00:00.000Z");
+  assert.equal(graph.cards[1].study.intervalDays, 36500);
+});
+
+test("Versteckte Felder der Vorderseite fragen nicht; baut ein Script sie ganz daraus auf, fragt nur das erste, das die Rückseite nicht zeigt, oder der Lückentext", async () => {
+  const partly = model("11", ["Wort", "Bedeutung"], [['{{Wort}}<div class="daten" hidden>{{Bedeutung}}</div>', "{{FrontSide}}<script>show()</script>"]]);
+  const scripted = model("12", ["Frage", "Antwort", "Notiz"], [['<div id="ziel"></div><div style="display: none">{{Antwort}}{{Frage}}</div><script>build()</script>', "{{FrontSide}}{{Notiz}}"]]);
+  const overlapping = model("13", ["Titel", "Text"], [['<div hidden>{{Titel}}{{cloze:Text}}</div><script>build()</script>', "{{cloze:Text}}"]], { kind: 1 });
+  const hints = "<details><summary>Hinweis</summary>{{Satz}}</details>";
+  const folded = model("14", ["Wort", "Satz"], [[`<div hidden>{{Wort}}</div>${hints}<script>build()</script>`, "{{Wort}}<hr id=answer>{{Satz}}"]]);
+  const hintOnly = model("16", ["Wort", "Satz", "Antwort"], [[`<div hidden>{{Wort}}</div>${hints}<script>build()</script>`, "{{Wort}}<hr id=answer>{{Antwort}}"]]);
+  const onlyFolded = model("15", ["Wort", "Satz"], [[hints, "{{Wort}}"]]);
+  const drawn = model("17", ["Buchstabe", "Code"], [["<i hidden>{{Buchstabe}}{{Code}}</i><script>build()</script>", "{{Buchstabe}}<i hidden>{{Code}}</i><script>build()</script>"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: partly, 12: scripted, 13: overlapping, 14: folded, 15: onlyFolded, 16: hintOnly, 17: drawn },
+    notes: [note("100", "11", ["Hund", "dog"]), note("101", "12", ["F", "A", "N"]), note("102", "13", ["T", "{{c1::Paris}}"]), note("103", "14", ["W", "S"]), note("104", "15", ["W", "S"]), note("105", "16", ["W", "S", "A"]), note("106", "17", ["P", ".--."])],
+    cards: [card("200", "100"), card("201", "101"), card("202", "102"), card("203", "103"), card("204", "104"), card("205", "105"), card("206", "106")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.report.notetypes.map((report) => report.fieldRoles), [
+    { Wort: "prompt", Bedeutung: "extra" }, { Frage: "prompt", Antwort: "extra", Notiz: "answer" }, { Titel: "extra", Text: "prompt" },
+    { Wort: "prompt", Satz: "answer" }, { Satz: "prompt", Wort: "answer" },
+    { Wort: "prompt", Satz: "hint", Antwort: "answer" }, { Code: "prompt", Buchstabe: "answer" },
+  ]);
+  const asked = graph.notes.map(({ content }) => content.interaction.kind === "reveal" ? content.interaction.prompts[0].questionFieldIds : null);
+  assert.deepEqual(asked, [["f0"], ["f0"], null, ["f0"], ["f1"], ["f0"], ["f1"]]);
+});
+
+test("Baut ein Script die Vorderseite, fragt sein Feld und nicht eines aus einem Attribut", async () => {
+  const front = '<div data-kategorie="{{Kategorie}}" id="q"></div><script>q.innerHTML = "{{Frage}}"</script>';
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Kategorie", "Frage", "Antwort"], [[front, `${front}<hr id=answer>{{Antwort}}`]]) },
+    notes: [note("100", "8", ["Biologie", "Was ist DNA?", "Molekül"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  const interaction = graph.notes[0].content.interaction;
+  assert.deepEqual(interaction.kind === "reveal" && interaction.prompts[0].questionFieldIds, ["f1"]);
+});
+
+test("Sind alle offenen Felder der Vorderseite leer, fragen die eingeklappten", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Wort", "Satz", "Antwort"], [["{{Wort}}<details><summary>Satz</summary>{{Satz}}</details>", "{{FrontSide}}<hr id=answer>{{Antwort}}"], ["{{Antwort}}", "{{FrontSide}}<hr id=answer>{{Wort}}"]]) },
+    notes: [note("100", "8", ["Haus", "Ein Haus", "house"]), note("101", "8", ["", "Ein Baum", "tree"])],
+    cards: [card("200", "100"), card("203", "100", 1), card("201", "101"), card("202", "101", 1)],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.cards.map((item) => item.ankiCardId), ["200", "203", "201", "202"]);
+  assert.deepEqual(graph.notes.map(({ translator, content }) => [translator?.id, content.fields[1].role]), [["generic", "hint"], ["generic", "prompt"]]);
+});
+
+test("Nennt die Vorderseite ihre Felder nur im Script, fragt das, das die Rückseite nicht zeigt", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Kennung", "Zug", "Stellung"], [['<p id="brett" class="{{Kennung}}"></p><script>zeige("{{Zug}}", "{{Stellung}}")</script>', "{{FrontSide}}<hr id=answer>Zug: {{Zug}}"]]) },
+    notes: [note("100", "8", ["214a", "Dame c7", "8/8"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.report.notetypes[0].fieldRoles, { Stellung: "prompt", Zug: "answer", Kennung: "note" });
+  assert.equal(graph.report.notetypes[0].fallbackNotes, 0);
+});
+
+test("Alte Vorlagen mit Ankis zweiter Klammerschreibweise behalten Frage und Antwort", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Kennung", "Frage", "Antwort"], [["{{=<% %>=}}<%Frage%>", "{{=<% %>=}}<div>{{FrontSide}}<hr id=answer><%Antwort%></div>"]]) },
+    notes: [note("100", "8", ["214a", "Hauptstadt?", "Paris"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.report.notetypes[0].fieldRoles, { Frage: "prompt", Antwort: "answer", Kennung: "note" });
+  assert.equal(graph.report.notetypes[0].fallbackNotes, 0);
+});
+
+test("Eine nicht geschlossene Lücke endet an ihrer einzelnen Klammer, sonst vor dem nächsten Tag oder der nächsten Lücke", async () => {
+  const text = "<b>{{c1::eins}}</b> und {{c2::zwei} oder {{c3::{{c3::drei::Zahl}}, <i>{{c4::vier</i>";
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: model("8", ["Text"], [["{{cloze:Text}}", "{{cloze:Text}}"]], { kind: 1 }) },
+    notes: [note("100", "8", [text])],
+    cards: [0, 1, 2, 3].map((ord) => card(String(200 + ord), "100", ord)),
+  }), { importedAt: IMPORTED_AT });
+  assert.equal(graph.notes[0].content.fields[0].html, "<b>{{c1::eins}}</b> und {{c2::zwei}} oder {{c3::drei::Zahl}}, <i>{{c4::vier}}</i>");
+  assert.deepEqual(graph.cards.map((item) => item.ankiCardId), ["200", "201", "202", "203"]);
+  assert.equal(graph.report.notetypes[0].fallbackNotes, 0);
+});
+
+test("Eine Bedingung um die ganze Vorderseite bleibt an der Karte, auch mit Knopf im Abschnitt und mit gezeigtem Feld", async () => {
+  const wrapped = model("8", ["Wort", "Satz", "Rückweg", "Deutung"], [
+    ["{{Wort}}", "{{Deutung}}"],
+    ["{{#Rückweg}}<button onclick=\"f()\">Ton</button>{{Deutung}}{{Satz}}{{/Rückweg}}", "{{Wort}}"],
+    ["{{#Satz}}{{Wort}}: {{Satz}}{{/Satz}}", "{{Deutung}}"],
+  ]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 8: wrapped },
+    notes: [note("100", "8", ["Haus", "", "", "Gebäude"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+
+  const interaction = graph.notes[0].content.interaction;
+  assert.deepEqual(interaction.kind === "reveal" && interaction.prompts.map((prompt) => prompt.requires), [
+    null, { mode: "all", fieldIds: ["f2"] }, { mode: "all", fieldIds: ["f1"] },
+  ]);
+  assert.deepEqual(graph.cards.map((item) => item.promptKey), ["anki-0"]);
+});
+
+test("Ein Feld nur aus einer Zeichnung fragt wie eines mit Bild", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 9: model("9", ["Karte", "Name"], [["{{Karte}}", "{{Name}}"]]) },
+    notes: [note("100", "9", ['<svg viewBox="0 0 9 9"><path d="M0 0L9 9"/></svg>', "Croydon"])],
+    cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual([graph.notes[0].translator?.id, graph.cards.length], ["generic", 1]);
+});
+
+test("Der Lückentext fragt auch als Feld „Extra“ und hinter {{type:cloze:}}", async () => {
+  const typed = model("10", ["Titel", "Extra"], [["<h3>{{Titel}}</h3>{{type:cloze:Extra}}", "{{Titel}}{{type:cloze:Extra}}"]], { kind: 1 });
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 10: typed }, notes: [note("100", "10", ["Ordner", "{{c1::/boot}}"])], cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.deepEqual(graph.report.notetypes[0].fieldRoles, { Titel: "prompt", Extra: "prompt" });
+});
+
+test("Ein vorn ohne, hinten mit Lesung gezeigtes Feld behält beides und verrät die Lesung vorn nicht", async () => {
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 10: model("10", ["Satz", "Sinn"], [["{{kanji:Satz}}", "{{furigana:Satz}}<br>{{kana:Satz}}<br>{{Sinn}}"]]) },
+    notes: [note("100", "10", ["貸[か]しと", "Leihen"])], cards: [card("200", "100")],
+  }), { importedAt: IMPORTED_AT });
+  assert.equal(graph.notes[0].content.fields[0].html, "<ruby>貸<rt>か</rt></ruby>しと");
+  const side = async (value: "question" | "answer") => (await renderCard({
+    note: graph.notes[0], card: graph.cards[0], side: value, surface: "review", noteTypeSource: graph.noteTypeSources[0], theme: { mode: "light", colors: {} as NotePresentationTheme["colors"] },
+  })).srcdoc;
+  assert.match(await side("question"), />貸しと</);
+  assert.doesNotMatch(await side("question"), /<rt>/);
+  assert.match(await side("answer"), /<rt>か<\/rt><\/ruby>しと.*かしと.*Leihen/);
 });
 
 test("Lernstand: jede Anki-Bewertung behält eine eigene Kennung, auch wenn 32 Bit sie nicht unterschieden, und die Datenbank bildet dieselbe", async () => {

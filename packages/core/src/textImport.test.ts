@@ -123,7 +123,7 @@ test("comment lines are skipped anywhere; a cloze duplicate compares its markup,
 
   const clozes = parseTextImport("{{c1::A}} und B;Extra\n", "x.txt");
   const existing = planTextImport(parseTextImport("{{c1::A}} und {{c2::B}};Extra\n", "y.txt"), { ...defaultTextImportOptions(clozes), kind: "cloze" }, []).creates[0];
-  const plan = planTextImport(clozes, { ...defaultTextImportOptions(clozes), kind: "cloze" }, [{ id: "n1", content: existing, source: "manual" }]);
+  const plan = planTextImport(clozes, { ...defaultTextImportOptions(clozes), kind: "cloze" }, [{ id: "n1", content: existing, source: "manual", translator: null }]);
   assert.deepEqual([plan.creates.length, plan.updates.length], [1, 0], "another deletion set is another content, so no card loses its study state");
 
   const long = "x".repeat(300);
