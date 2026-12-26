@@ -161,15 +161,21 @@ test("Kartenbausteine: Audio und MP4 spielen im scriptfreien Frame, Vorlesen ble
 });
 
 test("Kartenbausteine: Eine spät geladene Kartenschrift lädt den Rahmen nicht neu", async ({ page }) => {
-  let releaseFont = () => {};
-  const released = new Promise<void>((resolve) => { releaseFont = resolve; });
-  await page.route("**/fonts/manrope/manrope-variable.woff2", async (route) => { await released; await route.continue(); });
+  // The built page holds the font as a `data:` URL, so no network route can delay it.
+  await page.addInitScript(() => {
+    const load = window.fetch;
+    const released = new Promise<void>((resolve) => { window.addEventListener("release-card-font", () => resolve(), { once: true }); });
+    window.fetch = async (...request) => {
+      if (/^data:font\/woff2|manrope-variable/.test(String(request[0]))) await released;
+      return load(...request);
+    };
+  });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByLabel("Katalog durchsuchen", { exact: true }).fill("Kartenbausteine");
   const root = page.locator('[data-note-demo="math"]').frameLocator('iframe[title="Frage"]').locator("html");
   await expect(root.locator(".katex")).toHaveCount(4);
   await root.evaluate((element) => { element.dataset.firstDocument = "true"; });
-  releaseFont();
+  await page.evaluate(() => window.dispatchEvent(new Event("release-card-font")));
   await expect.poll(() => root.locator("style").textContent()).toContain('@font-face{font-family:"Manrope Variable"');
   await expect(root).toHaveAttribute("data-first-document", "true");
   await page.locator('[data-note-demo="math"]').getByRole("button", { name: "Aufdecken", exact: true }).click();
