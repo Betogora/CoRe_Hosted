@@ -60,23 +60,24 @@ test("waiting changes of every deck go up at once, or the upload fails", async (
   assert.equal(cloud.state.requests, requests, "nothing waits any more");
 });
 
-/** Holds the first upload of the account back until `release`. */
+/** Holds the uploads of new quizzes back until `release`. */
 function holdUpload(account: ReturnType<ReturnType<typeof fakeCloud>["account"]>) {
-  let release!: () => void, inserting!: () => void;
-  const gate = new Promise<void>((resolve) => { release = resolve; }), started = new Promise<void>((resolve) => { inserting = resolve; });
+  let release!: () => void;
+  const starts: Array<() => void> = [], start = () => new Promise<void>((resolve) => { starts.push(resolve); });
+  const gate = new Promise<void>((resolve) => { release = resolve; }), started = start(), startedAgain = start();
   const from = account.cloud.from.bind(account.cloud);
   Object.assign(account.cloud, { from: (name: string) => {
     type Request = { then: (resolve: (value: unknown) => unknown) => Promise<unknown> };
     const builder = from(name) as unknown as { insert: (row: object) => Request }, insert = builder.insert;
     builder.insert = (row) => {
       const run = insert(row), then = run.then;
-      inserting();
+      starts.shift()?.();
       run.then = (resolve: (value: unknown) => unknown) => gate.then(() => then(resolve));
       return run;
     };
     return builder;
   } });
-  return { started, release };
+  return { started, startedAgain, release };
 }
 
 test("a quiz deleted while its first upload is on its way is deleted online too", async () => {
@@ -95,7 +96,8 @@ test("an attempt finished while the new quiz uploads is what both saves return",
   const saving = saveDeckQuiz(account, quiz("slow"));
   await upload.started;
   const finishing = saveDeckQuiz(account, addQuizAttempt(quiz("slow"), attempt("2026-11-20T10:00:00.000Z")));
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  // An upload starts once its change is stored on this device.
+  await upload.startedAgain;
   upload.release();
   assert.deepEqual((await Promise.all([saving, finishing])).map((item) => item.attempts.length), [1, 1]);
   await loadDeckQuizzes(account, "deck");
