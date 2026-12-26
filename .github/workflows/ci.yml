@@ -88,8 +88,10 @@ jobs:
       - name: Katalogflows ohne Supabase ausführen
         run: npm run test:e2e:catalog -- ${{ matrix.part.arguments }}
 
+      # Only for balancing the shards: a busy artifact storage must not fail green tests.
       - name: Testdauern hochladen
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: catalog-e2e-timings-${{ github.run_id }}-${{ matrix.part.name }}
@@ -176,8 +178,10 @@ jobs:
           test "$(cat "$RUNNER_TEMP/supabase-start.exit")" = 0
           npm run test:e2e:affected:local
 
+      # Only for balancing the shards: a busy artifact storage must not fail green tests.
       - name: Testdauern hochladen
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: affected-e2e-timings-${{ github.run_id }}-${{ matrix.shard }}
