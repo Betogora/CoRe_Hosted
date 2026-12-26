@@ -1,6 +1,6 @@
 ---
 name: visual-ab-review
-description: Legt sichtbare Alternativen (UI, Layout, Farben, Texte, Diagramme, Bilder) oder ganze Abläufe als eigenständige HTML-Vergleichsseite vor – Bilder je Variante, Auswahl und Notiz je Entscheidung, kopierbarer Ergebnis-Prompt. Nutzen, wenn der Nutzer ausdrücklich ein Visual A/B Review oder eine Vergleichsseite verlangt, etwa für Vorher/Nachher über viele Stellen oder ganze Journeys; einzelne Variantenvorschläge gehen stattdessen als Screenshots.
+description: Legt sichtbare Alternativen (UI, Layout, Farben, Texte, Diagramme, Bilder) oder ganze Abläufe als eigenständige HTML-Vergleichsseite vor – Bilder je Variante, Auswahl und Notiz je Entscheidung, kopierbarer Ergebnis-Prompt. Nutzen, wenn der Nutzer ausdrücklich ein Visual A/B Review oder eine Vergleichsseite verlangt, etwa für Vorher/Nachher über viele Stellen oder ganze Journeys, oder wenn die Projektregeln sie vorschreiben; sonst gehen einzelne Variantenvorschläge als Screenshots.
 ---
 
 # Visual A/B Review
@@ -9,7 +9,7 @@ Sichtbare Alternativen als eigenständige HTML-Seite vorlegen; der Nutzer wählt
 
 Werkzeuge in diesem Ordner, Aufruf und Format im Dateikopf:
 - `scenes.mjs`: nimmt Zustände einer Web-Oberfläche mit Playwright auf, gesteuert über eine Projektkonfiguration (Vorlage `visual-review.config.example.mjs`).
-- `build.py`: baut aus einer Spec die Vergleichsseite (Beispiel `review.example.json`), sortiert Aufnahmen nach Pixeländerung.
+- `build.py`: baut aus einer Spec die Vergleichsseite (Beispiel `review.example.json`), sortiert Aufnahmen nach Pixeländerung. Hell und Dunkel der Seite folgen dem System oder dem Knopf im Kopf; die Aufnahmen bleiben davon unberührt.
 
 ## Vorgehen
 

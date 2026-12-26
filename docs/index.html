@@ -10164,8 +10164,8 @@ oder einer öffentlichen Schnittstelle.</li>
 <li><code>npm run check:docs</code> meldet Abschnitte über 600 Wörter und prüft Kapitel, Querverweise, ADR-Nummern und Modulpfade. Der CI-Bericht zählt geänderte Regelpunkte als Orientierung. Eine Umformulierung zählt als Entfernung und Ergänzung.</li>
 <li>Erledigtes verschwindet aus <code>todo.md</code>; Details stehen in Commit und Pull
 Request, Production- und Datenbankschritte als Betriebsnachweis in <code>history.md</code>.</li>
-<li>Offene Gestaltungsvarianten werden per <code>visual-ab-review</code> als temporäre
-Vergleichsseite vorgelegt und danach gelöscht.</li>
+<li>Gestaltungsvarianten werden als Screenshots vorgelegt, auf Wunsch per
+<code>visual-ab-review</code> als temporäre Vergleichsseite, die danach gelöscht wird.</li>
 <li>Historische Roadmaps, Audits und Zwischenstände bleiben nur in Git.</li>
 <li><code>npm run mascots:build</code> erzeugt den lokalen Maskottchen-Vorrat unter
 <code>output/mascots/</code> (nicht im Repository); das App-Logo entsteht in <code>docs:build</code>.</li>
@@ -10270,13 +10270,12 @@ gelöscht. Nummern bleiben stabil.</p>
 <li><input disabled="" type="checkbox"> <strong>Abstand zum Original festlegen (ohne Kosten):</strong> Je Kartenart an den
 Urteilen des Entscheidungsboards ein gutes und ein zu ähnliches Beispiel
 begründen.</li>
-<li><input disabled="" type="checkbox"> <strong>Richter abgleichen:</strong> Neben dem Wortabstand zu Original und Varianten
-(M4/M5) prüfen, ob Satzbau, Lückenmuster oder Optionen die Lösung ohne
-erneutes Lesen erkennen lassen. Sprache, Schwierigkeit und Natürlichkeit
-(M6) getrennt ausweisen. Mit Zustimmung selbst geschriebene Beispiele
-je Kriterium über <code>&lt;typ&gt;.labels.json</code> abgleichen. Erst bei verlässlichem
-Urteil zählt die Struktur zum Hauptwert. Dann vorhandene Antworten nach
-ADR-049 neu bewerten statt neu erzeugen; alte Werte sind nicht vergleichbar.</li>
+<li><input disabled="" type="checkbox"> <strong>Mehr Prüffälle für Quiz und Zusammenfassung (vor der nächsten
+bezahlten Runde):</strong> Den Rückhalt von 7 beziehungsweise 12 auf je
+mindestens 30 Fälle erweitern, mit neuen Fällen, die nie zum Verbessern
+dienten. Beim Quiz verschiebt heute ein einzelner Fall den Wert um rund
+14 Punkte. Dort auch Training (4) und Entscheidungsteil (10) ausbauen.
+Danach je Anfragetyp eine neue Baseline messen.</li>
 <li><input disabled="" type="checkbox"> <strong>Erste bezahlte Runde, Quiz (37,1 %, Ziel 90 %):</strong> Bei 20 Fragen findet
 die Analyse zu wenige eigenständige Lerninhalte. Aus Trainingsfehlern
 einen Kandidaten ableiten. Bei genug Stoff genau 5, 10 und 20 Fragen
