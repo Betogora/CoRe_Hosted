@@ -45,13 +45,12 @@ Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code,
 - [ ] **Abstand zum Original festlegen (ohne Kosten):** Je Kartenart an den
       Urteilen des Entscheidungsboards ein gutes und ein zu ähnliches Beispiel
       begründen.
-- [ ] **Richter abgleichen:** Neben dem Wortabstand zu Original und Varianten
-      (M4/M5) prüfen, ob Satzbau, Lückenmuster oder Optionen die Lösung ohne
-      erneutes Lesen erkennen lassen. Sprache, Schwierigkeit und Natürlichkeit
-      (M6) getrennt ausweisen. Mit Zustimmung selbst geschriebene Beispiele
-      je Kriterium über `<typ>.labels.json` abgleichen. Erst bei verlässlichem
-      Urteil zählt die Struktur zum Hauptwert. Dann vorhandene Antworten nach
-      ADR-049 neu bewerten statt neu erzeugen; alte Werte sind nicht vergleichbar.
+- [ ] **Mehr Prüffälle für Quiz und Zusammenfassung (vor der nächsten
+      bezahlten Runde):** Den Rückhalt von 7 beziehungsweise 12 auf je
+      mindestens 30 Fälle erweitern, mit neuen Fällen, die nie zum Verbessern
+      dienten. Beim Quiz verschiebt heute ein einzelner Fall den Wert um rund
+      14 Punkte. Dort auch Training (4) und Entscheidungsteil (10) ausbauen.
+      Danach je Anfragetyp eine neue Baseline messen.
 - [ ] **Erste bezahlte Runde, Quiz (37,1 %, Ziel 90 %):** Bei 20 Fragen findet
       die Analyse zu wenige eigenständige Lerninhalte. Aus Trainingsfehlern
       einen Kandidaten ableiten. Bei genug Stoff genau 5, 10 und 20 Fragen
