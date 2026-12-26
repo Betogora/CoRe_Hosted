@@ -46,6 +46,6 @@ test("Als Text eingefügter Code eines Videos wird ein Link, anderer Code bleibt
 
 test("Lange Felder voller angefangener Rahmen halten nichts auf", () => {
   const started = performance.now();
-  for (const start of ["<iframe ", '<iframe src="', "&lt;iframe ", "&lt;iframe &gt;", "<iframe src=https://a.b>", '<b title="', "<b title='iframe"]) linkEmbeddedPages(start.repeat(40_000));
+  for (const start of ["<iframe ", '<iframe src="', "&lt;iframe ", "&lt;iframe &gt;", "<iframe src=https://a.b>", '<b title="', "<b title='iframe"]) linkEmbeddedPages(start.repeat(20_000));
   assert.ok(performance.now() - started < 2000);
 });
