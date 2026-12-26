@@ -358,6 +358,12 @@ test("Ein eingebettetes Video steht als Link an seiner Stelle und nie vorn, wenn
   assert.doesNotMatch(cloze.srcdoc, /youtube/i);
 });
 
+test("Karten mit Scripts: ein Script voller angefangener Scripts hält nichts auf", async () => {
+  const started = performance.now();
+  assert.equal((await renderScripted("x", { front: `{{Nummer}}<script>/*${"<script ".repeat(20_000)}*/</script>` })).asked.length, 1);
+  assert.ok(performance.now() - started < 2000);
+});
+
 test("Karten mit Scripts: ein eingebettetes Video ist schon für die Scripts ein Link; einer mit Kartentext fragt nach", async () => {
   const front = `${VIDEO}<iframe src="https://autor.example/?q={{Nummer}}"></iframe><iframe id="player" src="https://autor.example/p"></iframe><iframe class=yt src="https://autor.example/k"></iframe><script>zeige()</script>{{Generation}}`;
   const { asked } = await renderScripted("x", { front });
