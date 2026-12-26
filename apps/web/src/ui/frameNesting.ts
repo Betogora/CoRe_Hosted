@@ -1,7 +1,7 @@
 /** Boxes inside each other whose size a browser works out anew for each level, so that every level doubles the time for all that is inside. */
 const nestedBoxes = (elements: number) => elements > 10_000 ? 2 : elements > 1000 ? 4 : 8;
-/** Elements inside each other of any kind; Chromium's renderer dies of a few hundred. */
-const NESTED_ELEMENTS = 100;
+/** Elements inside each other of any kind: Chromium's renderer dies of a few hundred, and WebKit goes through all of them again for each line. */
+const nestedElements = (elements: number, letters: number) => elements > 10_000 || letters > 200_000 ? 20 : elements > 1000 || letters > 50_000 ? 40 : 100;
 
 /** A value that another element, a variable or a function decides counts too. */
 function isNestedBox(style: CSSStyleDeclaration) {
@@ -79,12 +79,14 @@ function flatten(page: Document) {
   const depths = new Map<Element, number>([[page.body, 0]]);
   let changed = false;
   let deepest = 0;
-  for (const element of Array.from(page.body.querySelectorAll("*"))) {
+  const elements = Array.from(page.body.querySelectorAll("*"));
+  const allowed = nestedElements(elements.length, page.body.textContent.length);
+  for (const element of elements) {
     const above = depths.get(element.parentElement!);
     if (above === undefined) continue;
     const depth = above + 1;
     deepest = Math.max(deepest, depth);
-    if (depth < NESTED_ELEMENTS) { depths.set(element, depth); continue; }
+    if (depth < allowed) { depths.set(element, depth); continue; }
     if (!element.firstElementChild) continue;
     const leaves = page.createDocumentFragment();
     const found: Node[] = [];

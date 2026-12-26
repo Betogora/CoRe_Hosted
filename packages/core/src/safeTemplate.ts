@@ -292,30 +292,34 @@ export const fieldUses = (source: string): string[] => source.match(/\{\{[^{}#^/
 export const scriptFieldUses = (source: string): string[] => (source.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).flatMap(fieldUses);
 
 /** What takes an element away: `a.style.display = "none"`, `$(a).css("opacity", 0)`, `a.classList.add("hidden")`. */
-const HIDING = /display["'`]?\s*\]?\s*[=:,]\s*["'`]none|visibility["'`]?\s*\]?\s*[=:,]\s*["'`]hidden|opacity["'`]?\s*\]?\s*[=:,]\s*["'`]?0(?![.\d])|\.hidden\s*=\s*(?:true|!0)|setAttribute\(\s*["'`]hidden|\.(?:hide|fadeOut|slideUp)\((?![^;\n]*\.(?:show|fadeIn|slideDown)\()|\.remove\(\s*\)|\.(?:innerHTML|textContent|innerText)\s*=\s*(["'`])\1|(?:classList\.(?:add|toggle)|addClass|toggleClass)\(\s*["'`]([\w-]+)/g;
+const HIDING = /display["'`]?\s*\]?\s*[=:,]\s*["'`]none|visibility["'`]?\s*\]?\s*[=:,]\s*["'`]hidden|opacity["'`]?\s*\]?\s*[=:,]\s*["'`]?0(?![.\d])|\.hidden\s*=\s*(?:true|!0)|setAttribute\(\s*["'`]hidden|\.(?:hide|fadeOut|slideUp)\((?![^;\n]*\.(?:show|fadeIn|slideDown)\()|\.remove\(\s*\)|\.(?:innerHTML|textContent|innerText)\s*=\s*(["'`])\1|(?:(?:classList\.(?:add|toggle)|addClass|toggleClass)\(|\.className\s*\+?=)\s*["'`]\s*([\w-]+)/g;
 /** The same statement up to there: a line goes on behind an open bracket, an arrow or a comma. */
 const STATEMENT_BEFORE = /(?:[^;\n]|(?<=[{(>,][ \t]*)\n|\n(?=\s*\.))*$/;
 const LOOKUP = /(?:(?<![\w$.])([\w$]+)\s*=\s*)?(?:document\s*\.\s*)?(?:(getElementById)|(getElementsByClassName)|querySelector(?:All)?|(?<![\w$])(?:\$|jQuery))\(\s*(["'`])([^"'`{}<>\n]{1,200})\4\s*\)/g;
 const lookedUp = ([, , id, className, , name]: RegExpMatchArray) => (id ? "#" : className ? "." : "") + name;
 
-/** Rules for what the scripts of a source hide, by itself or over a variable: without them it would stand there. Null if they hide nothing at all. */
-export function hiddenByScripts(source: string, css: string): string | null {
+/** Rules for what the scripts of a source hide, by itself or over a variable: without them it would stand there. `unknown` says that they hide more than was found. */
+export function hiddenByScripts(source: string, css: string): { css: string; unknown: boolean } {
   const scripts = (source.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).join("\n").replace(/\/\*[\s\S]*?\*\/|(?<![:"'`\\])\/\/[^\n]*/g, "");
-  if (!scripts) return null;
+  if (!scripts) return { css: "", unknown: false };
   const hidingClasses = new Set(cssRules(css).flatMap(({ selector, body }) => styleDeclarations(body).some(hidesElement) ? selector.split(",").flatMap((single) => /\.([\w-]+)$/.exec(single.trim())?.[1] ?? []) : []));
   const selectors = new Set<string>();
   const variables = new Set<string>();
+  // A browser makes every id a variable.
+  const named: Array<[string, string]> = [...[...scripts.matchAll(LOOKUP)].map((lookup): [string, string] => [lookup[1], lookedUp(lookup)]), ...[...source.matchAll(/\sid\s*=\s*["']?([A-Za-z_$][\w$]*)/gi)].map(([, id]): [string, string] => [id, `#${id}`])];
+  const names = new Set(named.map(([name]) => name));
+  let unknown = false;
   const hidings = [...scripts.matchAll(HIDING)].filter((match) => !match[2] || hidingClasses.has(match[2]));
-  if (!hidings.length) return null;
   for (const match of hidings) {
     const statement = STATEMENT_BEFORE.exec(scripts.slice(Math.max(0, match.index - 200), match.index))![0];
-    for (const lookup of statement.matchAll(LOOKUP)) selectors.add(lookedUp(lookup));
-    for (const [variable] of statement.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)) variables.add(variable);
+    const used = [...statement.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)].map(([variable]) => variable).filter((variable) => names.has(variable));
+    const found = [...statement.matchAll(LOOKUP)].map(lookedUp);
+    for (const variable of used) variables.add(variable);
+    for (const selector of found) selectors.add(selector);
+    unknown ||= !used.length && !found.length;
   }
-  for (const lookup of scripts.matchAll(LOOKUP)) if (variables.has(lookup[1])) selectors.add(lookedUp(lookup));
-  // A browser makes every id a variable.
-  for (const [, id] of source.matchAll(/\sid\s*=\s*["']?([A-Za-z_$][\w$]*)/gi)) if (variables.has(id)) selectors.add(`#${id}`);
-  return [...selectors].map((selector) => `\n${selector}{display:none!important}`).join("");
+  for (const [name, selector] of named) if (variables.has(name)) selectors.add(selector);
+  return { css: [...selectors].map((selector) => `\n${selector}{display:none!important}`).join(""), unknown };
 }
 
 /**
@@ -331,13 +335,15 @@ export function visibleTemplate(source: string, css: string, ordinal: number, hi
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
 }
 
-const HEADING_BREAK = /<\/?(?:br|p|div|section|hr|li|ul|ol|table|tr|td|th|h[1-6]|header|details|summary|button)\b[^>]*>/gi;
+const HEADING_BREAK = /(<\/?(?:br|p|div|section|hr|li|ul|ol|table|tr|td|th|h[1-6]|header|details|summary|button|label)\b[^>]*>)/gi;
+/** An element whose text heads what follows. */
+const HEADING_TAG = /^<(?:b|strong|u|td|th|h[1-6]|header|summary|button|label)\b|^<\w+\b[^>]*\sclass\s*=\s*["']?[^"'>]*(?:head|titl|titel|label|caption|name|überschrift)/i;
 /** What a control does names no field. */
 const COMMAND = /^(?:show|hide|tap|click|press|reveal|toggle|open|more|see|(?:hier )?(?:klick|tipp)|zeig|anzeigen|einblenden|aufdecken|öffnen|mehr)|(?:anzeigen|einblenden|zeigen|aufdecken|show|reveal)$/iu;
 
 /**
  * What the author wrote above or before a field, on the button that opens it or as the text of its link, by the field's
- * name. Only what cannot be anything else: it ends with a colon or stands alone, is no sentence and names one field.
+ * name. Only what cannot be anything else: it ends with a colon or stands alone in a heading, is no sentence and names one field.
  */
 export function authorHeadings(source: string): Map<string, string> {
   const headings = new Map<string, string>();
@@ -346,8 +352,8 @@ export function authorHeadings(source: string): Map<string, string> {
     // A field inside a tag is not shown there; that of a link belongs to the link's text.
     .replace(/<(\w+)\b(?:"[^"]*"|'[^']*'|[^"'<>])*>/g, (tag, name: string) => {
       const inside = tag.match(/\{\{[^#^/{}][^{}]*\}\}/g);
-      return inside ? name.toLowerCase() === "a" ? `<br>${inside[0]}<br>` : `<${name}>` : tag;
-    }).replace(/<br>(\{\{[^{}]*\}\})<br>((?:(?!<\/a\s*>)[^{}]){1,500})<\/a\s*>/gi, "<br>$2<br>$1");
+      return inside ? name.toLowerCase() === "a" ? `<label>${inside[0]}<label>` : `<${name}>` : tag;
+    }).replace(/<label>(\{\{[^{}]*\}\})<label>((?:(?!<\/a\s*>)[^{}]){1,500})<\/a\s*>/gi, "<label>$2<br>$1");
   // Behind the field before: text there belongs to that one.
   let from = 0;
   for (const match of html.matchAll(/\{\{([#^/]?)([^{}]*)\}\}/g)) {
@@ -357,11 +363,11 @@ export function authorHeadings(source: string): Map<string, string> {
     // A section holds what is above its field; the end of any other begins anew.
     if (!match[1] || match[1] === "/" || !plain(chunks.at(-1)!)) from = end;
     if (match[1]) continue;
-    const at = chunks.map((chunk) => Boolean(plain(chunk))).lastIndexOf(true);
+    const at = chunks.map((chunk, index) => !(index % 2) && Boolean(plain(chunk))).lastIndexOf(true);
     if (at < 0 || headings.has(name)) continue;
     const said = plain(chunks[at]);
     const colon = /[:：]$/.test(said);
-    const alone = at < chunks.length - 1 || /^<[\s\S]*>$/.test(chunks[at].trim());
+    const alone = [chunks[at - 1] ?? "", chunks[at].trim()].some((start) => HEADING_TAG.test(start)) && (at < chunks.length - 1 || /^<[\s\S]*>$/.test(chunks[at].trim()));
     const text = said.replace(/^[\s•·|–:-]+|[\s•·|–:：-]+$/g, "");
     if ((colon || (alone && text.split(" ").length <= 4)) && text.length <= 40 && /\p{L}{2}/u.test(text) && !/[{}<>=]|&\w+;|[.?!。？！]$|^[^(]*\)|\([^)]*$/.test(text) && !COMMAND.test(text)) headings.set(name, text);
   }

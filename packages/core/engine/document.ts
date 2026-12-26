@@ -1224,8 +1224,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   const document = new Document();
 
   // ---- Time ------------------------------------------------------------------------------------------------------
-  /** What a timer did in all its runs, and those that led to it: the numbers it wrote, and whether it changed other text. */
-  interface Trail { runs: number; counts: Map<Node, "new" | "moves" | "stays">; writes: boolean }
+  /** What a timer did in all its runs, and those that led to it: the numbers it wrote with when each last changed, and whether it changed other text. */
+  interface Trail { runs: number; counts: Map<Node, { at: number; run: number; moves: boolean }>; writes: boolean }
   interface Timer { id: number; at: number; every: number | null; run: () => void; trail: Trail }
   let timers: Timer[] = [];
   let lastTimer = 0;
@@ -1236,7 +1236,11 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   let wrote = false;
   /** Longer than what a clock shows. */
   const BRIEF = 40;
+  /** A number that has not changed for so many runs and milliseconds has come to rest. */
+  const REST = { runs: 3, time: 5000 };
   const digits = (text: string) => text.replace(/-?\d+/g, "0");
+  /** No more than a clock and its units. */
+  const isBare = (text: string) => !/\p{L}/u.test(text.replace(/(?<!\p{L})(?:h|std|min|m|s|sek|sec|hours?|minutes?|seconds?|stunden?|minuten?|sekunden?|uhr)(?!\p{L})/giu, ""));
   const later = (run: () => void, delay: unknown, every = false) => {
     const wait = Math.max(0, Math.trunc(Number(delay)) || 0);
     timers.push({ id: ++lastTimer, at: now + wait, every: every ? Math.max(1, wait) : null, run, trail: (!every && running?.trail) || { runs: 0, counts: new Map(), writes: false } });
@@ -1261,20 +1265,31 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       microtasks();
       for (const [element, before] of rewritten) {
         const after = element.textContent ?? "";
-        const known = trail.counts.get(element);
-        const starts = !before.trim() && !/\p{L}/u.test(after);
-        if (after.length <= BRIEF && /\d/.test(after) && (starts || digits(before) === digits(after))) trail.counts.set(element, starts ? known ?? "new" : before !== after || known === "moves" ? "moves" : "stays");
+        const starts = !before.trim() && isBare(after);
+        if (after.length <= BRIEF && /\d/.test(after) && (starts || digits(before) === digits(after))) {
+          const known = trail.counts.get(element);
+          if (before !== after) trail.counts.set(element, { at: now, run: trail.runs, moves: starts ? known?.moves ?? false : true });
+          else if (!known?.moves) trail.counts.set(element, { at: -Infinity, run: -Infinity, moves: false });
+        }
         else if (before !== after) {
           trail.writes = true;
-          wrote ||= !known;
+          wrote ||= !trail.counts.has(element);
         }
       }
       running = rewritten = null;
     }
     for (const timer of timers) timer.at = Math.max(timer.at, until);
-    clocks = new Set(timers.flatMap(({ trail: { counts } }) => [...counts.values()].every((state) => state === "stays") ? []
-      : [...counts].filter(([element, state]) => state !== "stays" || /^\s*\d{1,2}\s*$/.test(element.textContent ?? "")).map(([element]) => element)));
+    clocks = new Set(timers.flatMap(({ trail: { counts, runs } }) => {
+      const moving = [...counts].filter(([, { at, run }]) => runs - run < REST.runs || until - at < REST.time).map(([element]) => element);
+      // Minutes that stand still beside the seconds belong to them.
+      return [...moving, ...[...counts.keys()].filter((element) => /^\s*\d{1,2}\s*$/.test(element.textContent ?? "") && moving.some((other) => isBeside(element, other)))];
+    }));
     now = until;
+  };
+  const isBeside = (left: Node, right: Node) => {
+    const all = left.parentNode === right.parentNode ? [...left.parentNode?.childNodes ?? []] : [];
+    const [start, end] = [all.indexOf(left), all.indexOf(right)].sort((one, other) => one - other);
+    return start >= 0 && all.slice(start + 1, end).every((node) => isBare(node.textContent ?? ""));
   };
   const RealDate = Date;
   const CardDate: any = function (this: unknown, ...values: any[]) {
@@ -1704,9 +1719,13 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   let randoms: Record<CardScriptEvent["side"], () => number>;
   let side: CardScriptEvent["side"];
   let shown: { page: string; words: string[] };
-  /** A transition that begins a second or more after its cause. */
-  const isHeldBack = (css: string) => [...css.matchAll(/transition(-delay)?\s*:([^;}]*)/gi)].some(([, delay, value]) => value.replace(/\([^()]*\)/g, "").split(",").some((part) =>
-    [...part.matchAll(/(?<![\w.-])(\d*\.?\d+)(m?s)\b/gi)].map(([, amount, unit]) => Number(amount) * (unit.toLowerCase() === "s" ? 1000 : 1))[delay ? 0 : 1] >= 1000));
+  /** A transition that begins a second or more after its cause, takes five or keeps its time where this does not look. */
+  const isHeldBack = (css: string) => /transition|\\/i.test(css) && [...css.replace(/\/\*[^]*?\*\//g, "").replace(/\\([\da-f]{1,6})\s?/gi, (_escape, code) => String.fromCodePoint(Math.min(0x10ffff, parseInt(code, 16)))).matchAll(/transition(-delay)?(?:-duration)?\s*:([^;}]*)/gi)].some(([, delay, value]) =>
+    /(?:var|calc|min|max|clamp|env)\(/i.test(value) || value.replace(/\([^()]*\)/g, "").split(",").some((part) => {
+      const times = [...part.matchAll(/(?<![\w.-])(\d*\.?\d+(?:e[+-]?\d+)?)(m?s)\b/gi)].map(([, amount, unit]) => Number(amount) * (unit.toLowerCase() === "s" ? 1000 : 1));
+      // Only the bar of a countdown takes long in its width; the display does not pass over.
+      return times[delay ? 0 : 1] >= 1000 || !/^\s*(?:width|display)\b/i.test(part) && times[0] + (times[1] ?? 0) >= 5000;
+    }));
   /** Text and pictures that can be seen. */
   const seen = () => {
     const words: string[] = [];
@@ -1736,8 +1755,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       body.setAttribute("class", `card card${input.ordinal} isWin${input.night ? " nightMode night_mode" : ""}`);
     } else {
       for (const element of content.descendants()) if (element instanceof HTMLMediaElement) element.pause();
-      // Whoever turned the card over saw how the front ended; its timers would only write into the back.
-      timers = [];
+      // Whoever turned the card over saw how the front ended, so what it was still to write would come twice. What found nothing to write may wait for the back.
+      timers = timers.filter(({ every, trail }) => every !== null && trail.runs && !trail.writes && !trail.counts.size);
     }
     const html = "question" in turn ? turn.question : turn.answer;
     shownHtml += html;
@@ -1758,12 +1777,14 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     }
     advance(now + SETTLE);
   };
+  /** Whether a clock left out took words along. */
+  const leavesText = () => [...clocks].some((element) => !isBare(element.textContent ?? ""));
   /** What the card still comes to; `keeps` if it only adds to what was seen. */
   const wait = () => {
     const before = new Map([...clocks].map((element) => [element, element.textContent ?? ""]));
     wrote = false;
     advance(now + LATE, LOOP);
-    let late = timers.some(({ trail }) => trail.writes || !trail.runs || trail.runs >= LOOP);
+    let late = timers.some(({ trail }) => trail.writes || !trail.runs || trail.runs >= LOOP) || leavesText() || [...before.values()].some((text) => !isBare(text));
     for (const [element, text] of before) if (!clocks.has(element)) {
       const end = element.textContent ?? "";
       // Someone who has only just looked is not told that the time is up. What else than `0:14` leads to a word may have counted down to the answer.
@@ -1786,7 +1807,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     if ("wait" in turn) return stringify({ ...wait(), errors });
     if ("event" in turn) act(turn.event); else start(turn);
     const result = page();
-    shown = { page: stringify(result), words: timers.length ? seen() : [] };
-    return stringify({ ...result, waits: timers.length > 0, errors });
+    shown = { page: stringify(result), words: side === "answer" && timers.length ? seen() : [] };
+    return stringify({ ...result, late: leavesText(), waits: timers.length > 0, errors });
   };
 }

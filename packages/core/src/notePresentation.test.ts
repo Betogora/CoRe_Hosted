@@ -331,12 +331,12 @@ test("Originallayout setzt Zeilen aus mehreren Feldern wie das Template zusammen
 
 const SCRIPTED_FRONT = '<setting id="art">eins</setting>{{Nummer}} <a href="https://autor.example/hilfe">Hilfe</a><script>build("{{Name}}")</script>';
 /** Renders a card whose scripts left `html`, `styles` and body attributes. */
-async function renderScripted(html: string, options: { styles?: string[]; body?: Record<string, string>; side?: "question" | "answer"; front?: string; media?: string[]; css?: string; result?: null; late?: boolean; translator?: string; typedAnswer?: string } = {}) {
+async function renderScripted(html: string, options: { styles?: string[]; body?: Record<string, string>; side?: "question" | "answer"; errors?: string[]; front?: string; media?: string[]; css?: string; result?: null; late?: boolean; translator?: string; typedAnswer?: string } = {}) {
   const page = { html, styles: options.styles ?? [], body: options.body ?? {}, root: {}, late: options.late };
   const asked: CardScriptSides[] = [];
   const result = await renderLayout(layoutSource(POKEMON_NAMES, options.front ?? SCRIPTED_FRONT, "{{FrontSide}}<hr id=answer>{{Name}}", { css: options.css }), ["Karpador", "129", "X"], options.side ?? "question", {
     translator: options.translator, typedAnswer: options.typedAnswer,
-    scripts: { media: new Set(options.media ?? ["pk0129.png", "_logo.png"]), run: async (sides) => { asked.push(sides); return options.result === null ? null : { question: page, answer: page, errors: [] }; } },
+    scripts: { media: new Set(options.media ?? ["pk0129.png", "_logo.png"]), run: async (sides) => { asked.push(sides); return options.result === null ? null : { question: page, answer: page, errors: options.errors ?? [] }; } },
   });
   return { ...result, asked, body: result.srcdoc.slice(result.srcdoc.indexOf("<body")) };
 }
@@ -359,10 +359,13 @@ test("Ein eingebettetes Video steht als Link an seiner Stelle und nie vorn, wenn
 });
 
 test("Karten mit Scripts: ein eingebettetes Video ist schon für die Scripts ein Link; einer mit Kartentext fragt nach", async () => {
-  const front = `${VIDEO}<iframe src="https://autor.example/?q={{Nummer}}"></iframe><iframe id="player" src="https://autor.example/p"></iframe><script>const code = '<iframe src="https://autor.example/s">';</script>{{Generation}}`;
+  const front = `${VIDEO}<iframe src="https://autor.example/?q={{Nummer}}"></iframe><iframe id="player" src="https://autor.example/p"></iframe><iframe class=yt src="https://autor.example/k"></iframe><script>zeige()</script>{{Generation}}`;
   const { asked } = await renderScripted("x", { front });
   assert.match(asked[0].question, VIDEO_LINK);
   assert.equal(asked[0].question.match(/<iframe/g)?.length, 2);
+  assert.equal((await renderScripted("x", { front, errors: ["TypeError"] })).scripted, undefined, "Ein Script, dem der Rahmen fehlt, baut keine halbe Karte.");
+  const seeking = await renderScripted("x", { front: `${VIDEO}<script>document.querySelector('iframe').src += '?autoplay=1'</script>{{Generation}}` });
+  assert.match(seeking.asked[0].question, /<iframe/);
   const { body } = await renderScripted(asked[0].question.replace(/<iframe id[^]*<\/script>/, ""), { front });
   assert.match(body, VIDEO_LINK);
   assert.match(body, /data-core-link="https:\/\/autor\.example\/\?q=129"[^>]*>Webinhalt auf autor\.example öffnen/);
@@ -795,6 +798,9 @@ test("Ohne ihr Script verrät eine Vorderseite nicht, was erst hinten steht", as
   assert.match(await text("<script>zeige({{text:Daten}})</script>", "<script>loese({{text:Daten}})</script>", only, "answer"), /Frage und Lösung/);
   assert.equal(await text('<p>Welches Land?</p><b hidden>{{Name}}</b><script>karte("{{Daten}}")</script>', "<b>{{Name}}</b>", ["KN", "Nevis"], "question"), "Welches Land? KN");
   assert.equal(await text('<script>karte("{{Daten}}")</script>', "{{Name}}", ["KN", "Nevis"], "question"), "KN Nevis", "Beide Felder fragen.");
+  const repeated = (script: string) => text(`{{Daten}} <b>{{Name}}</b><i id="tipp">Tipp</i><script>${script}</script>`, "{{FrontSide}}<hr id=answer>{{Name}}", ["KN", "Nevis"], "question");
+  assert.equal(await repeated("document.getElementById('tipp').style.display = 'none'"), "KN Nevis");
+  assert.equal(await repeated("teile.forEach((teil) => teil.hide())"), "KN Tipp", "Was genau verschwindet, ist nicht zu erkennen.");
 });
 
 test("Karten mit Scripts: {{text:}} gibt einem Script den reinen Text ohne Maskierung", async () => {
@@ -1099,10 +1105,10 @@ test("Ein nur vorgeladenes Bild bleibt vorn weg, wenn die Vorlage dort auf die R
 });
 
 test("Im Review folgen Fensterhöhen dem Fenster, nicht dem Rahmen, der so hoch wie sein Inhalt ist", async () => {
-  const css = '.x{color:red}img{max-height:60vh}@media (min-height:50vh){.y{margin:-1.5vmin 0}}html{height:100vh;min-height:calc(100dvh - 30px)}.z-10vh::after{content:"10vh"}';
-  const render = async (surface: "review" | "preview") => (await renderLayout(layoutSource(POKEMON_NAMES, '<div class="x" style="height:40vh">{{Nummer}}</div>', "{{FrontSide}}", { css }), ["", "129", ""], "question", { surface })).srcdoc;
+  const css = '.x{color:red}img{max-height:60vh}@media (min-height:50vh){.y{margin:-1.5vmin 0}}html{height:100vh;min-height:calc(100dvh - 30px)}.z-10vh::after{content:"10vh"}.b{background:url(x/50vh.png)}';
+  const render = async (surface: "review" | "preview") => (await renderLayout(layoutSource(POKEMON_NAMES, '<div class="x" style="height:40vh">{{Nummer}}</div><code>style="height:50vh"</code>', "{{FrontSide}}", { css }), ["", "129", ""], "question", { surface })).srcdoc;
   const review = await render("review");
-  for (const rule of ["img{max-height:calc(60*var(--core-vh,1vh))}", "margin:calc(-1.5*min(1vw,var(--core-vh,1vh))) 0", "height:100vh;", "calc(100dvh - 30px)", "(min-height:50vh)", 'content:"10vh"']) assert.ok(review.includes(rule), rule);
+  for (const rule of ["img{max-height:calc(60*var(--core-vh,1vh))}", "margin:calc(-1.5*min(1vw,var(--core-vh,1vh))) 0", "height:100vh;", "calc(100dvh - 30px)", "(min-height:50vh)", 'content:"10vh"', "url(x/50vh.png)", "<code>style=\"height:50vh\"</code>"]) assert.ok(review.includes(rule), rule);
   assert.match(review, /style="height:calc\(40\*var\(--core-vh,1vh\)\)"/);
   assert.ok((await render("preview")).includes("max-height:60vh"));
 });

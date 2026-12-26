@@ -64,7 +64,9 @@ const WINDOW_LENGTH = /(?<![\w.#-])(-?\d{0,9}\.?\d{1,9})([sdl]?vh|vmin|vmax)\b/g
  */
 export function windowLengths(css: string): string {
   if (!/\dv(?:h|min|max)\b|\d[sdl]vh\b/i.test(css)) return css;
-  const parts = css.split(/([;{}])/);
+  const kept: string[] = [];
+  // Neither an address nor a text is a length.
+  const parts = css.replace(/url\([^()"']*\)|"(?:[^"\\]|\\[^])*(?:"|$)|'(?:[^'\\]|\\[^])*(?:'|$)/gi, (text) => `\uE000${kept.push(text) - 1}\uE000`).split(/([;{}])/);
   return parts.map((part, index) => {
     const property = parts[index + 1] === "{" ? undefined : /^\s*([\w-]+)\s*:/.exec(part.replace(/\/\*[\s\S]*?\*\//g, ""))?.[1].toLowerCase();
     if (!property || property === "content") return part;
@@ -73,7 +75,7 @@ export function windowLengths(css: string): string {
       const one = /^vm/i.test(unit) ? `${unit.slice(1).toLowerCase()}(1vw,var(--core-vh,1vh))` : "var(--core-vh,1vh)";
       return `calc(${amount}*${one})`;
     });
-  }).join("");
+  }).join("").replace(/\uE000(\d+)\uE000/g, (_mark, index) => kept[index]);
 }
 
 export function resolvePresentationMedia(srcdoc: string, mediaUrls: Record<string, string>): string {

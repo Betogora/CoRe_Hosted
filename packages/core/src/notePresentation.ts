@@ -518,12 +518,12 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const hidden = hiddenByScripts(template.front, source.css);
     const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side, index) =>
       // A logo or icon of the template gets its size from the CSS; a picture from a field sits in a tag of its own.
-      visibleTemplate(side, source.css, template.ordinal, index ? null : hidden ?? "").replace(/<img\b(?![^>]*(?:\{\{|\s(?:(?:width|height)\s*=|class\s*=\s*["']?[^"'>]*\bblur\b)))/gi, '<img class="core-template-image"'));
+      visibleTemplate(side, source.css, template.ordinal, index ? null : hidden.css).replace(/<img\b(?![^>]*(?:\{\{|\s(?:(?:width|height)\s*=|class\s*=\s*["']?[^"'>]*\bblur\b)))/gi, '<img class="core-template-image"'));
     const cleaned = sides.map((side) => sanitizeNoteHtml(side).replace(/\{\{[^{}]*\}\}/g, (field) => field.replace(/&lt;/g, "<").replace(/&gt;/g, ">")));
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
     const [wholeFront, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
-    // A back that repeats the front and shows one of its fields again counts on a script that kept the field hidden before.
-    const again = source.kind !== 1 && hidden !== null && flat(back).some((node) => node.kind === "front-side") ? fieldIds(back) : [];
+    // A back that repeats the front and shows one of its fields again counts on a script that kept the field hidden before, if one hides what cannot be told here.
+    const again = source.kind !== 1 && hidden.unknown && flat(back).some((node) => node.kind === "front-side") ? fieldIds(back) : [];
     const keepsBack = fieldIds(wholeFront).some((id) => !again.includes(id)) ? again : [];
     const front = keepsBack.length ? withoutFields(wholeFront, keepsBack) : wholeFront;
     const frontTexts = new Set(flat(front).map((node) => node.kind === "text" ? notePlainText(node.value) : ""));
@@ -908,7 +908,7 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   const sound = "audio.core-sound{width:108px;height:40px;margin:3px;vertical-align:middle}";
   const night = theme.mode === "dark" ? "body.nightMode{background-color:#2c2c2c;color:#fcfcfc}" : "";
   return {
-    srcdoc: buildSrcdoc(review ? veiled.html.replace(/\sstyle="[^"]*"/g, (style) => ` style="${windowLengths(style.slice(8, -1))}"`) : veiled.html,
+    srcdoc: buildSrcdoc(review ? veiled.html.replace(/<[a-z](?:"[^"]*"|[^<>"])*>/gi, (tag) => tag.replace(/\sstyle="[^"]*"/, (style) => ` style="${windowLengths(style.slice(8, -1))}"`)) : veiled.html,
       `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${review ? windowLengths(own) : own}${mathCss}${veiled.css}`, theme.mode, review, `card card${ordinal}`,
       scripted),
     accessibleText: notePlainText(body),
@@ -969,10 +969,13 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   const expanded = expandSides(request, "answer", true);
   const sound = (html: string) => html.replace(/\[sound:([^[\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
   const style = `<style>${source.css}</style>`;
-  const pages = (html: string) => html.split(/(<script\b[\s\S]*?(?:<\/script>|$))/i).map((part, index) => index % 2 ? part : linkEmbeddedPages(part, true)).join("");
-  const [question, answer] = [sound(pages(expanded.question)), sound(pages(expanded.answer))];
+  // A script that looks for a frame ends the run where there is one, and would come to nothing where there is a link.
+  const seeksFrames = /<script\b(?:(?!<\/script)[\s\S])*iframe/i.test(expanded.question + expanded.answer);
+  const pages = (html: string) => seeksFrames ? html : html.split(/(<script\b[\s\S]*?(?:<\/script>|$))/i).map((part, index) => index % 2 ? part : linkEmbeddedPages(part, true)).join("");
+  const [question, answer] = [pages(expanded.question), pages(expanded.answer)].map(sound);
+  const replaced = question !== sound(expanded.question) || answer !== sound(expanded.answer);
   const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark", packaged: packagedScriptFiles(source) });
-  if (!result || [result.question, result.answer].some(({ html }) => !isEnginePage(html) || tooManyFormulas(html)) || !showsContent(result.question.html)) return null;
+  if (!result || (replaced && result.errors.length) || [result.question, result.answer].some(({ html }) => !isEnginePage(html) || tooManyFormulas(html)) || !showsContent(result.question.html)) return null;
   const page = result[side];
   const media: string[] = [];
   const known = new Map([...scripts.media].map((name) => [name.normalize("NFC").toLowerCase(), name]));

@@ -24,10 +24,10 @@ test("Auch zusammengeklappt, durchsichtig oder aus dem Bild geschoben ist verste
 test("Läuft das Script nicht, fehlt vorn, was es ausgeblendet hätte", () => {
   const side = (script: string) => {
     const front = `{{Frage}}<b id="a" class="b">{{Lösung}}</b><script>${script}</script>`;
-    return visibleTemplate(front, "", 0, hiddenByScripts(front, ".weg{display:none}.rot{color:red}") ?? "").includes("Lösung");
+    return visibleTemplate(front, "", 0, hiddenByScripts(front, ".weg{display:none}.rot{color:red}").css).includes("Lösung");
   };
   for (const script of ["document.getElementById('a').style.display = 'none'", "const box = document.querySelector('#a'); if (x) { box.hidden = true; }", "$('#a').hide()", "document.getElementById(\"a\").remove()",
-    "document.getElementById('a').classList.add('weg')", "$('#a').css('display', 'none')", "$('.b').css({ opacity: 0 })", "document.querySelectorAll('.b').forEach((box) => {\n  box.style.display = 'none'; });", "a.style.display = 'none'",
+    "document.getElementById('a').classList.add('weg')", "document.getElementById('a').className = 'weg'", "$('#a').css('display', 'none')", "$('.b').css({ opacity: 0 })", "document.querySelectorAll('.b').forEach((box) => {\n  box.style.display = 'none'; });", "a.style.display = 'none'",
     "document.getElementById('a').innerHTML = ''", `const text = "${"a".repeat(200_000)}"; a.hidden = true`]) assert.equal(side(script), false, script.slice(0, 99));
   for (const script of ["document.getElementById('a').style.color = 'red'", "const box = document.querySelector('#a'); other.hidden = true", "document.getElementById('a').style.opacity = 0.5",
     "document.getElementById('a').classList.add('rot')", "// document.getElementById('a').hidden = true", "$('#a').hide().fadeIn()"]) assert.equal(side(script), true, script);
@@ -122,10 +122,10 @@ test("Dreifache Klammern und geschützte Leerzeichen vor Lesungen gelten wie in 
 
 test("Als Überschrift eines Felds gilt nur, was eindeutig eine ist", () => {
   const headings = (back: string) => Object.fromEntries(authorHeadings(back));
-  assert.deepEqual(headings('<div>Merkhilfe</div><div>{{A}}</div><b>Zum Schluss:</b> {{B}}<br><b>Kurz</b> {{C}}'), { A: "Merkhilfe", B: "Zum Schluss", C: "Kurz" });
+  assert.deepEqual(headings('<h3>Merkhilfe</h3><div>{{A}}</div><b>Zum Schluss:</b> {{B}}<br><b>Kurz</b> {{C}}'), { A: "Merkhilfe", B: "Zum Schluss", C: "Kurz" });
   assert.deepEqual(headings('<a class="x" href="https://a.b/{{text:A}}"><button>Zur&nbsp;Quelle</button></a><button>Rot &amp; Weiß</button>{{B}}'), { A: "Zur Quelle", B: "Rot & Weiß" });
   for (const back of [
-    "Was bedeutet {{A}}", "<div>Was ist zu sehen?</div>{{A}}", "<p>Copyright (c) Beispiel GmbH. Alle Rechte vorbehalten.</p>{{A}}", "<div>&nbsp</div>{{A}}", "<div>&uuml;ben</div>{{A}}", "<button>Anzeigen</button>{{A}}",
-    '<div data-a="{{A}}" id="Kasten">Text</div>', '<div title="Titel" class="{{A}}">', "<style>x</style><!-- Notiz: -->{{A}}", "{{A}}, danach (oder: {{A}}", "<div>Form</div>{{A}}<div>Form</div>{{B}}", "<div>12</div>{{A}}",
+    "Was bedeutet {{A}}", "<h3>Was ist zu sehen?</h3>{{A}}", "<div>Created by Max</div>{{A}}", "<b>{{A}}</b><br>mg<br>{{B}}", "<p>Copyright (c) Beispiel GmbH. Alle Rechte vorbehalten.</p>{{A}}", "<div>&nbsp</div>{{A}}", "<h3>&uuml;ben</h3>{{A}}", "<button>Anzeigen</button>{{A}}",
+    '<div data-a="{{A}}" id="Kasten">Text</div>', '<div title="Titel" class="{{A}}">', "<style>x</style><!-- Notiz: -->{{A}}", "{{A}}, danach (oder: {{A}}", "<h3>Form</h3>{{A}}<h3>Form</h3>{{B}}", "<h3>12</h3>{{A}}",
   ]) assert.deepEqual(headings(back), {}, back);
 });

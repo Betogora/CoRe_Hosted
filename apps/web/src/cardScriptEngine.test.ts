@@ -61,6 +61,8 @@ test("engine: a running clock is left out, a number that has come to rest stays"
   const button = `<p id="p">-</p><button id="b">Stopp</button><script>let n = 0; const id = setInterval(() => { p.textContent = ++n; }, 400); b.onclick = () => clearInterval(id)</script>`;
   assert.match(finished(card(button, { events: [{ side: "question", target: 0 }] })).question.html, /<p id="p">2<\/p>/);
   assert.equal(shown("p.textContent = ''; setInterval(() => { p.textContent = '42'; }, 300)"), "42");
+  // Minutes belong to the seconds beside them, another number does not; nor does one that is written once.
+  assert.match(shown(`p.innerHTML = 'Puls <b id=m>80</b>, noch <i id=s></i>'; ${both.replace("'00'", "'80'")}`)!, /<b id="m">80</);
   assert.equal(shown("p.textContent = 'Vitamin B12'; setInterval(() => { p.textContent = 'Vitamin B12'; }, 100)"), "Vitamin B12");
 });
 
@@ -95,6 +97,14 @@ test("engine: what a card puts off is there, but on the front nothing without a 
   // Numbers that a script adds one by one, or counts up to, are no clock.
   assert.match(sides("p.textContent = ''; var years = ['1789', '1815', '1848']; var id = setInterval(() => { p.innerHTML += '<i>' + years.shift() + '</i>'; if (!years.length) clearInterval(id); }, 600)").answer.html, /1789.*1815.*1848/);
   assert.match(sides("var n = 0; var id = setInterval(() => { p.textContent = 'Einwohner: ' + (n += 100); if (n === 2100) clearInterval(id); }, 100)").answer.html, /Einwohner: 2100/);
+  // What stands in the place of a clock is not gone without a word.
+  const asked = sides("var n = 60; setInterval(() => { p.textContent = 'Hauptstadt von Frankreich? ' + --n; }, 1000)");
+  assert.deepEqual([asked.question.late, asked.answer.late], [true, true]);
+  assert.equal(sides("var n = 60; setInterval(() => { p.textContent = 'noch ' + --n + ' s'; }, 1000)").question.late, true);
+  assert.equal(sides("var n = 60; p.textContent = ''; setInterval(() => { p.textContent = --n + ' s'; }, 1000)").question.late, false);
+  assert.match(sides("p.textContent = ''; setInterval(() => { if (!p.textContent) p.textContent = '42'; }, 500)").answer.html, />42</);
+  const bar = sides("var n = 0; p.textContent = ''; setInterval(() => { if (n < 2100) p.textContent = (n += 100); b.style.width = Date.now() % 100 + '%'; }, 100)").answer;
+  assert.match(bar.html, />2100</);
   // An endless check for something may still find it.
   assert.equal(sides("var since = Date.now(); var id = setInterval(() => { if (Date.now() - since > 20000) { clearInterval(id); p.textContent = 'Paris'; } }, 10)").answer.late, true);
   // What goes again was not the end of the card.
@@ -103,6 +113,9 @@ test("engine: what a card puts off is there, but on the front nothing without a 
   assert.equal(passing.late, true);
   // The answer begins where the front was turned over, not a minute later.
   assert.match(finished(card("<p>x</p><script>window.late = false; setTimeout(() => { late = true; }, 30000)</script>", { answer: "<p id=p></p><script>p.textContent = late ? 'zu spät' : 'rechtzeitig'</script>" })).answer.html, /rechtzeitig/);
+  // A check that found nothing on the front goes on, whatever wrote there does not write twice.
+  const seek = "setInterval(() => { const place = document.getElementById('ziel'); if (place) place.textContent = 'Paris'; }, 200)";
+  assert.match(finished(card(`<p>x</p><script>${seek}</script>`, { answer: '<p id="ziel">…</p>' })).answer.html, />Paris</);
   // A look ahead that comes to no end costs only the look.
   assert.equal(sides("setTimeout(() => { for (;;); }, 9000)").answer.late, true);
   assert.match(countdown("Die Aorta führt das Blut vom Herzen in den Körper.").answer.html, /Aorta/);
@@ -230,7 +243,8 @@ test("engine: what the page does not know ends the whole card, even behind a cat
   const select = (code: string) => /<select[\s\S]*<\/select>/.exec(finished(card(`<select id="s"><option>A</option><option>B</option></select><script>${code}</script>`)).question.html)?.[0].replace(/<[^>]*>/g, "");
   assert.deepEqual([select("s.remove(0)"), select("s.options.length = 0"), select("s.options[1] = new Option('C')"), select("s.options.add(new Option('C'))")], ["B", "", "AC", "ABC"]);
   const held = (transition: string) => card(`<style>#l { opacity: 0; transition: ${transition} } #l.a { opacity: 1 }</style><p id="l">x</p><script>l.className = 'a'</script>`);
-  assert.equal(refusal(held("opacity 1s cubic-bezier(.1, 2, .3, 4) 9s")), "delayed transition");
+  for (const transition of ["opacity 1s cubic-bezier(.1, 2, .3, 4) 9s", "opacity 1s var(--d)", "opacity 20s", "opacity 1s 9e0s", "opacity 1s; tr\\61nsition/**/: opacity 1s 9s"]) assert.equal(refusal(held(transition)), "delayed transition", transition);
+  assert.equal(refusal(held("width 20s linear, display 5s, opacity .3s")), null);
   assert.equal(refusal(held("opacity 2s .2s, color .3s")), null);
   assert.equal(refusal(card(`<p>x</p><script src="https://example.org/lib.js"></script><script>lib.start()</script>`)), "script https://example.org/lib.js: ReferenceError: lib is not defined");
 });

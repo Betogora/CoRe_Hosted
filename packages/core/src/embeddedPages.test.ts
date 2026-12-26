@@ -29,6 +29,12 @@ test("Adresse und Titel brechen aus dem Link nicht aus und beenden keine Lücke"
   const html = linkEmbeddedPages(`<iframe src='https://example.org/"onclick="x"><script>' title='{{c1::a}} <img src=x> \\(x\\) [sound:a.mp3]'></iframe>`);
   assert.match(html, /^<a href="https:\/\/example\.org\/%22onclick=%22x%22%3E%3Cscript%3E">[^<>{}[\]\\]*<\/a>$/);
   assert.doesNotMatch(html.slice(html.indexOf(">")), /::|onclick="/);
+  assert.match(linkEmbeddedPages('<iframe title="src=https://falsch.example/" src="https://a.b/[sound:x.mp3]?b=\\(y\\)&c={{c1::z}}"></iframe>'), /^<a href="https:\/\/a\.b\/[^"<>[\]\\{}]*">/);
+  assert.doesNotMatch(linkEmbeddedPages('<iframe src="https://a.b/?x::y"></iframe>'), /::/);
+});
+
+test("Rahmencode in einem Attribut gehört zu dessen Element", () => {
+  for (const html of [`<button onclick="box.innerHTML='<iframe src=https://www.youtube.com/embed/ID></iframe>'">Video</button>`, '<img alt="<iframe src=https://a.b/x>" src="bild.png">', `<img alt="${masked('<iframe src="https://www.youtube.com/embed/ID"></iframe>').replace(/"/g, "&quot;")}" src="bild.png">`]) assert.equal(linkEmbeddedPages(html), html);
 });
 
 test("Als Text eingefügter Code eines Videos wird ein Link, anderer Code bleibt, was die Karte lehrt", () => {
@@ -40,6 +46,6 @@ test("Als Text eingefügter Code eines Videos wird ein Link, anderer Code bleibt
 
 test("Lange Felder voller angefangener Rahmen halten nichts auf", () => {
   const started = performance.now();
-  for (const start of ["<iframe ", '<iframe src="', "&lt;iframe ", "&lt;iframe &gt;", "<iframe src=https://a.b>"]) linkEmbeddedPages(start.repeat(40_000));
+  for (const start of ["<iframe ", '<iframe src="', "&lt;iframe ", "&lt;iframe &gt;", "<iframe src=https://a.b>", '<b title="', "<b title='iframe"]) linkEmbeddedPages(start.repeat(40_000));
   assert.ok(performance.now() - started < 2000);
 });
