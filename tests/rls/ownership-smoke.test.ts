@@ -571,6 +571,36 @@ test("lokales Supabase isoliert Nutzer A, Nutzer B und anon über alle accountge
       }
     });
 
+    await t.test("Dateien einer Vorlage bleiben, solange eine Notiz den Notiztyp nutzt, stehen im Offline-Manifest und überstehen einen Import ohne sie", async () => {
+      assert.ok(userA);
+      const [template, later, unused] = ["1", "2", "3"].map((digit) => digit.repeat(40));
+      const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+      const releasable = async () => {
+        const rows = assertNoError(await clientA.rpc("list_releasable_media", { p_limit: 500 }), "freigebbare Medien lesen");
+        return rows.map((entry: any) => entry.sha1).filter((sha1: string) => [template, later, unused].includes(sha1));
+      };
+      const typeId = fixtureA.note_type_sources.id;
+      const { definition } = assertNoError(await clientA.from("note_type_sources").select("definition").eq("id", typeId).single(), "Vorlage lesen");
+      const importType = async (media?: Record<string, string>) => assertNoError(await clientA.from("note_type_sources")
+        .upsert({ ...fixtureA.note_type_sources, definition: { ...definition, ...(media && { media }) } }, { onConflict: "user_id,id" }).select("definition").single(), "Vorlage importieren").definition.media;
+      try {
+        assertNoError(await clientA.from("media_files").insert([template, later, unused].map((sha1) => ({ ...fixtureA.media_files, sha1, storage_path: `${userA.id}/${sha1}`, created_at: daysAgo(2) }))), "Vorlagendateien registrieren");
+        assert.deepEqual(await importType({ "_a.woff2": template }), { "_a.woff2": template });
+        assert.deepEqual(await importType({ "_b.js": later }), { "_a.woff2": template, "_b.js": later });
+        assert.deepEqual(await importType(), { "_a.woff2": template, "_b.js": later }, "Eine ältere App kennt das Verzeichnis nicht und löscht es nicht");
+        assert.deepEqual(await releasable(), [unused]);
+        const manifest = assertNoError(await clientA.rpc("get_deck_offline_manifest", { p_deck_id: fixtureA.decks.id, p_cursor: "", p_limit: 50 }), "Offline-Manifest lesen");
+        assert.deepEqual(manifest.media.map((entry: any) => entry.sha1).filter((sha1: string) => [template, later, unused].includes(sha1)), [template, later]);
+        assertNoError(await clientA.from("notes").update({ deleted_at: daysAgo(1) }).eq("id", fixtureA.notes.id), "letzte Notiz löschen");
+        assert.deepEqual(await releasable(), [unused], "Löschen lässt sich noch zurücknehmen");
+        assertNoError(await clientA.from("notes").update({ deleted_at: daysAgo(8) }).eq("id", fixtureA.notes.id), "Löschung zurückdatieren");
+        assert.deepEqual(await releasable(), [template, later, unused]);
+      } finally {
+        await clientA.from("notes").update({ deleted_at: null }).eq("id", fixtureA.notes.id);
+        await clientA.from("media_files").delete().in("sha1", [template, later, unused]);
+      }
+    });
+
     await t.test("[Vertrag: TUS über 6 MB] resumierbare Uploads bleiben accountgebunden", {
       skip: process.env.CORE_RLS_GATE === "core" ? "Heavy-Release-Vertrag; im PR-Gate bewusst ausgelassen." : false,
     }, async () => {

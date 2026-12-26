@@ -2117,6 +2117,9 @@ video {
 .max-h-40 {
   max-height: 10rem;
 }
+.max-h-60 {
+  max-height: 15rem;
+}
 .max-h-64 {
   max-height: 16rem;
 }
@@ -3355,6 +3358,9 @@ video {
 }
 .underline-offset-4 {
   text-underline-offset: 4px;
+}
+.opacity-0 {
+  opacity: 0;
 }
 .opacity-100 {
   opacity: 1;
@@ -8455,6 +8461,10 @@ thead[data-stuck] > tr > th {
   border-radius: var(--core-radius-inset);
 }
 
+.focus-visible\:opacity-100:focus-visible {
+  opacity: 1;
+}
+
 .focus-visible\:outline-none:focus-visible {
   outline: 2px solid transparent;
   outline-offset: 2px;
@@ -10066,7 +10076,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>Konto-IDs sind <code>uuid</code>: neue UUIDv7, feste UUIDv5 eines Namens (ADR-056).</li>
 <li>Fremdpayloads bleiben <code>unknown</code>, bis das besitzende Modul sie validiert; ohne zentrale Sammelvalidierung und Anbieter-Adapterebene.</li>
 <li>React kennt keine Parser-, Storage-, RLS-, Scheduler-, Provider- oder Persistenzdetails. Fehler des APKG-Workers bleiben sichtbar, ohne stillen Direktparser-Retry.</li>
-<li>Gerendertes HTML wird nie persistiert. Kartenrahmen führen kein Script aus und laden nichts von außen.</li>
+<li>Gerendertes HTML wird nie persistiert. Kartenrahmen führen kein Script aus und laden nichts von außen; Scripts der Vorlagen laufen nur im Interpreter (ADR-064).</li>
 <li>Ownership stammt aus Supabase Auth, nie aus veränderbaren User-Metadaten; RLS schützt jede Nutzertabelle.</li>
 </ul>
 <h2 id="architecture--inhalte-und-karten" class="core-heading-2" tabindex="-1">Inhalte und Karten <a class="docs-anchor" href="#architecture--inhalte-und-karten" aria-label="Link zu Inhalte und Karten">#</a></h2>
@@ -10123,11 +10133,13 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--kartendarstellung" class="core-heading-2" tabindex="-1">Kartendarstellung <a class="docs-anchor" href="#architecture--kartendarstellung" aria-label="Link zu Kartendarstellung">#</a></h2>
 <ul>
 <li><code>notePresentation.ts</code> rendert validierte <code>Note</code>/<code>Card</code>-Paare asynchron. Das Ergebnis trägt <code>srcdoc</code>, zugänglichen Text, Medienverweise, Interaktionen, Diagnosen und das Layout <code>core</code> oder <code>original</code>.</li>
-<li><code>presentationFrame.ts</code> besitzt das gemeinsame CSP-Gerüst und die Auflösung zu <code>blob:</code>/<code>data:</code>-URLs. <code>CardPresentationSurface</code> zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als <code>blob:</code> vom Host; der Rahmen lädt nichts nach.</li>
-<li><code>ui/NoteCardContent.tsx</code> ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien kommen aus <code>note.media</code>. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als <code>data-*</code> (Feedback).</li>
+<li><code>presentationFrame.ts</code> besitzt das gemeinsame CSP-Gerüst und die Auflösung zu <code>blob:</code>/<code>data:</code>-URLs. <code>CardPresentationSurface</code> zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als <code>blob:</code> vom Host; der Rahmen lädt nichts nach. Vor dem Anzeigen begrenzt <code>limitNesting</code> (<code>frameNesting.ts</code>), wie tief Raster und Elemente verschachtelt sind (ADR-064). Eingebettete Webseiten macht die Bereinigung über <code>embeddedPages.ts</code> zu Links (ADR-065).</li>
+<li><code>ui/NoteCardContent.tsx</code> ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien nennt <code>shownMedia</code>: die des Inhalts und die seines Notiztyps. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als <code>data-*</code> (Feedback).</li>
 <li>Feld-HTML durchläuft <code>sanitizeNoteHtml</code>, beim Speichern generisch übersetzter Notizen <code>sanitizeStyledNoteHtml</code>, das ihre Inline-Gestaltung für das Originallayout behält; Vorlagen-HTML durchläuft <code>sanitizeLayoutHtml</code> (<code>htmlSafety.ts</code>). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.</li>
 <li><code>safeTemplate.ts</code> liefert mit <code>visibleTemplate</code> die Vorlage ohne Scripts, Bedienelemente und alles, was ihr CSS auf der Seite versteckt, aber mit den Wörtern aus <code>::before</code> und <code>::after</code>. <code>visibleField</code> wertet dasselbe CSS im Inhalt eines Felds aus. Daraus bestimmt der Übersetzer die Fragefelder und der Renderer den Vorlagenaufbau im CoRe-Design; Varianten und die Feldliste folgen den Feldrollen.</li>
 <li>Originallayout (ADR-047): Die Regel steht einmal in <code>originalLayout.ts</code>, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über <code>NoteLayoutContext</code>, den die App an die replizierten <code>noteTypeSources</code> und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose. Unter dem CSS des Stapels liegt Ankis Grundgestaltung aus <code>presentationFrame.ts</code> (Schriftgröße, Ränder, Links, Hintergrund), weil Vorlagen darauf aufbauen.</li>
+<li>Karten-Scripts (ADR-064): <code>renderCard</code> gibt beide Seiten in Ankis Markup an <code>CardScripts</code> (<code>cardScriptProtocol.ts</code>) und macht aus dem Ergebnis über <code>sanitizeScriptedHtml</code> das Originallayout. <code>apps/web/src/cardScripts.ts</code> liefert Startwert, Dateien des Pakets und Klicks und lädt den Worker mit <code>cardScriptEngine.wasm</code> erst bei der ersten Karte, die ihn braucht, oder mit dem Offline-Download eines Stapels. Jede Karte bekommt eine frische Kopie des vorbereiteten Speichers. <code>packages/core/engine/</code> hält die Quellen dieser Datei: C-Anbindung, Zählwerk und das nachgebildete Dokument (<code>document.ts</code>), das im Interpreter läuft und keinen App-Code importiert. Bedienbare Elemente tragen im Rahmen <code>data-core-target</code>; <code>CardPresentationSurface</code> meldet Klicks darauf an den Host, der die Karte neu rendert.</li>
+<li>Eigene Elemente und Attribute eines Autors stehen im Rahmen unter Namen mit Bindestrich (<code>x-…</code>, <code>data-x-…</code>), denen kein Browser je eine Bedeutung gibt; das CSS folgt.</li>
 <li>Vorgerenderte Ergebnisse und aufgelöste Medien werden je Inhaltsobjekt bzw. Medienmenge geteilt; Varianten sind eigene Objekte und teilen nichts mit ihrem Original.</li>
 </ul>
 <h2 id="architecture--persistenz-sync-und-medien" class="core-heading-2" tabindex="-1">Persistenz, Sync und Medien <a class="docs-anchor" href="#architecture--persistenz-sync-und-medien" aria-label="Link zu Persistenz, Sync und Medien">#</a></h2>
@@ -10292,9 +10304,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tbody></table>
 <h3 id="architecture--medien" class="core-heading-3" tabindex="-1">Medien <a class="docs-anchor" href="#architecture--medien" aria-label="Link zu Medien">#</a></h3>
 <ul>
-<li>Medien liegen privat unter <code>&lt;userId&gt;/&lt;sha1&gt;</code> im Bucket <code>core-media</code>; <code>media_files</code> registriert jede Datei einmal je Konto, <code>note_media</code> folgt per Trigger <code>notes.media</code>.</li>
+<li>Medien liegen privat unter <code>&lt;userId&gt;/&lt;sha1&gt;</code> im Bucket <code>core-media</code>; <code>media_files</code> registriert jede Datei einmal je Konto, <code>note_media</code> folgt per Trigger <code>notes.media</code>. Dateien einer Vorlage stehen einmal am Notiztyp (<a href="reference.html#decisions--adr-066--vorlagendateien-einmal-je-notiztyp">ADR-066</a>).</li>
 <li>Inhalte speichern nur Namen und SHA-1, keine Bytes, Tokens oder Signed URLs. Uploads warten auf bestätigte Cloud-Eltern.</li>
-<li>Vorlagenmedien mit <code>_</code>-Präfix, auch mit Feldwert im Namen, stehen in <code>notes.media</code> jedes Inhalts, dessen Vorlage sie zeigt, und überleben Bearbeiten und Bereinigen, damit sie offline bereitstehen und nicht freigegeben werden. Ein Reimport ergänzt fehlende auch bei unverändertem Inhalt.</li>
+<li>Vorlagendateien (<code>_</code>-Präfix) nennt <code>media</code> in <code>note_type_sources.definition</code>, sobald ein Inhalt seine Vorlage zeigt. Freigabe und Offline-Manifest rechnen sie jedem Inhalt des Notiztyps zu. Ein weiterer Import ergänzt das Verzeichnis und löscht nichts daraus. Bringt der Abgleich neue Dateien, gelten Downloads von Stapeln mit Inhalten dieses Notiztyps als veraltet.</li>
+<li>In <code>notes.media</code> stehen nur Vorlagendateien mit Feldwert im Namen und die aus älteren Importen. Sie überleben Bearbeiten und Bereinigen; ein Reimport ergänzt fehlende auch bei unverändertem Inhalt.</li>
 </ul>
 <h3 id="architecture--katalog-und-suche" class="core-heading-3" tabindex="-1">Katalog und Suche <a class="docs-anchor" href="#architecture--katalog-und-suche" aria-label="Link zu Katalog und Suche">#</a></h3>
 <ul>
@@ -10333,13 +10346,15 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--import-und-übersetzung" class="core-heading-2" tabindex="-1">Import und Übersetzung <a class="docs-anchor" href="#architecture--import-und-übersetzung" aria-label="Link zu Import und Übersetzung">#</a></h2>
 <h3 id="architecture--ablauf" class="core-heading-3" tabindex="-1">Ablauf <a class="docs-anchor" href="#architecture--ablauf" aria-label="Link zu Ablauf">#</a></h3>
 <ul>
-<li>Der Worker liest die Datei mit <code>readAnkiPackage</code> (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.</li>
-<li>Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.</li>
+<li>Der Worker öffnet die Datei mit <code>openAnkiPackage</code> (ZIP64, nur gebrauchte Bereiche aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen. Medien prüft er, während die Datenbank entpackt.</li>
+<li>Rust (<code>packages/core/rust</code>, ADR-063) entpackt Zstandard, liest die SQLite-Datei und gibt Blöcke aus höchstens 500 Notizen mit allen ihren Karten und Bewertungen aus. Jeder Block lässt sich allein übersetzen: <code>translatePackageFile</code> verteilt sie bei Paketen mit mehr als 16 Blöcken auf zwei <code>apkgTranslationWorker</code> und fügt die Teile in Paketreihenfolge zusammen. Alle Threads leiten die IDs von Stapeln und Notiztypen aus demselben Startwert ab. Fertige Teile liegen bei großen Paketen gepackt im Speicher.</li>
+<li><code>ankiCollection.ts</code> ist der einzige Aufrufer des WebAssembly-Moduls. Größen und Verweise aus dem Paket sind bis zu ihrer Prüfung unglaubwürdig; ein beschädigtes Paket endet mit einer Meldung. Je Paket entsteht eine eigene Instanz, ihr Speicher geht mit ihr.</li>
+<li>Beim Commit reicht der Worker Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker. Der schreibt die ersten Karten sofort und danach bis zu vier Chunks samt Suchtext (ohne DOM) und Outbox je Transaktion, solange kein anderer Aufruf wartet. Der Main Thread speichert daneben die SHA-1-geprüften Medien in Gruppen und zeigt den Fortschritt. Ein Medienfehler beendet den Import erst nach den Karten.</li>
 <li>Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. <code>interruptedImport</code> (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.</li>
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
 <ul>
-<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest.</li>
+<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest. Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt: Jede gespeicherte steht für höchstens eine davon, erkannt an der Anki-Karten-ID oder an gleichem Inhalt; sonst entsteht eine neue.</li>
 <li>Paketbewertungen gehen nur an neue Karten, mit <code>resume</code> an alle; Ereignis-IDs sind stabil. Tags werden dreiseitig gegen <code>importedTags</code> zusammengeführt; eine Notiz mit <code>mod</code> älter als <code>importedAnkiModifiedAt</code> schreibt nichts.</li>
 <li>Vorhandene Stapel behalten Name, Oberstapel und Einstellungen; ohne Anki-ID erkennt sie der Reimport an Oberstapel und Name. Neue entstehen unter dem Pfad ihres persistierten Oberstapels.</li>
 </ul>
@@ -10349,12 +10364,12 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>Standardtypen zählen nur mit unveränderten Standardvorlagen, weil Anki <code>originalStockKind</code> auch an geklonte Notiztypen vergibt.</li>
 <li>Der generische Übersetzer leitet Feldrollen aus der Position im Template ab, das <code>compileSafeTemplate</code> ohne Scripts auswertet. Ein Inhalt, der zu keinem Übersetzer passt, wird Feldliste (<code>field-list</code>), statt verloren zu gehen.</li>
 <li>Der Lernstand folgt einem FSRS-7-Replay der vollständigen Historie, sonst Ankis FSRS-Gedächtnis, klassischem Intervall oder bleibt neu.</li>
-<li>Medien zählen nur aus <code>src</code>, <code>poster</code> und <code>[sound:…]</code>; je SHA-1 bleibt eine Datei, nur referenzierte kommen mit.</li>
+<li>Medien zählen nur aus <code>src</code>, <code>poster</code> und <code>[sound:…]</code>; je SHA-1 bleibt eine Datei, nur referenzierte kommen mit. Vorlagen mit Scripts behalten dazu jede Datei mit <code>_</code> am Anfang, deren Name in Vorlage, CSS oder einem ihrer Scripts steht.</li>
 <li><code>noteTypeSources</code> (Vorlage je Notiztyp) und <code>noteSources</code> (rohe Feldwerte je Inhalt) sind die Eingabe jeder Neuübersetzung. Ankis Format- und Templatedetails stehen in der <a href="reference.html#anki-format-analysis--document">Anki-Referenz</a>.</li>
 </ul>
 <h3 id="architecture--neuübersetzung" class="core-heading-3" tabindex="-1">Neuübersetzung <a class="docs-anchor" href="#architecture--neuübersetzung" aria-label="Link zu Neuübersetzung">#</a></h3>
 <ul>
-<li><code>TRANSLATOR_VERSIONS</code> nennt die Version je Übersetzer. Nach dem Sync prüft <code>runAccountRetranslation</code> einmal je Übersetzerstand und Gerät die Kandidaten aus <code>list_retranslation_candidates</code>.</li>
+<li><code>TRANSLATOR_VERSIONS</code> nennt die Version je Übersetzer. Nach dem Sync prüft <code>runAccountRetranslation</code> einmal je Übersetzerstand und Gerät die Kandidaten aus <code>list_retranslation_candidates</code>. Vorher lädt es alle Notiztypen neu, weil eine ältere App beim Abgleich verwirft, was sie davon nicht kennt.</li>
 <li>Karten behalten Identität und Lernstand. Würde eine Karte mit Lernstand entfallen, fehlt die Eingabe (Image Occlusion Enhanced) oder wartet eine lokale Änderung, bleibt der Inhalt unverändert.</li>
 <li>Geschrieben werden nur geänderte Inhalte, mit <code>importedContentRevision</code> = <code>contentRevision</code>.</li>
 </ul>
@@ -10628,8 +10643,20 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer</td>
 </tr>
 <tr>
+<td><code>cardScripts.ts</code>, <code>cardScriptWorker.ts</code>, <code>cardScriptEngine.ts</code>, <code>cardScriptProtocol.ts</code>, <code>packages/core/engine/</code></td>
+<td>Scripts importierter Karten: Client, Worker, Interpreter, Vertrag und Quellen des Interpreters</td>
+</tr>
+<tr>
 <td><code>apkgImport.ts</code>, <code>apkgNoteTranslation.ts</code>, <code>importRetranslation.ts</code></td>
 <td>APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung</td>
+</tr>
+<tr>
+<td><code>apkgImportInternal.ts</code>, <code>apkgImportGraph.ts</code>, <code>apkgTranslation.ts</code></td>
+<td>Paket öffnen, Blöcke auf Threads verteilen und gepackt halten; privat hinter <code>apkgImport.ts</code></td>
+</tr>
+<tr>
+<td><code>ankiCollection.ts</code>, <code>packages/core/rust</code></td>
+<td>Anki-Datenbank und Zstandard in WebAssembly (ADR-063)</td>
 </tr>
 <tr>
 <td><code>textImport.ts</code></td>
@@ -10812,7 +10839,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-045--tags-flaggen-und-lernbremse-ankitreu-speichern" class="core-heading-2" tabindex="-1">ADR-045 — Tags, Flaggen und Lernbremse ankitreu speichern <a class="docs-anchor" href="#decisions--adr-045--tags-flaggen-und-lernbremse-ankitreu-speichern" aria-label="Link zu ADR-045 — Tags, Flaggen und Lernbremse ankitreu speichern">#</a></h2>
 <p>Tags dürfen weder Inhaltsänderungen vortäuschen noch beim Reimport verloren gehen. Deshalb bleiben Anki-Semantik und Rohwerte erhalten. Der Abgleich nutzt den letzten Import als dritte Vergleichsbasis. Flaggennamen fehlen im APKG.</p>
 <h2 id="decisions--adr-047--originallayout-importierter-karten" class="core-heading-2" tabindex="-1">ADR-047 — Originallayout importierter Karten <a class="docs-anchor" href="#decisions--adr-047--originallayout-importierter-karten" aria-label="Link zu ADR-047 — Originallayout importierter Karten">#</a></h2>
-<p>Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Aktive Inhalte bleiben ausgeschlossen. Die <a href="specs.html#specs--kartendarstellung">Darstellungsregeln</a> gelten geräteübergreifend.</p>
+<p>Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Vorlagen mit Scripts folgen ADR-064. Die <a href="specs.html#specs--kartendarstellung">Darstellungsregeln</a> gelten geräteübergreifend.</p>
 <h2 id="decisions--adr-048--kartensuche-lokal-über-den-vollständigen-katalog" class="core-heading-2" tabindex="-1">ADR-048 — Kartensuche lokal über den vollständigen Katalog <a class="docs-anchor" href="#decisions--adr-048--kartensuche-lokal-über-den-vollständigen-katalog" aria-label="Link zu ADR-048 — Kartensuche lokal über den vollständigen Katalog">#</a></h2>
 <p>Netzlaufzeit verhindert schnelle interaktive Suche. Gesucht wird deshalb nur lokal in einem Speicherindex über den Katalog. Eine zweite Suche in der Cloud für den unvollständigen Katalog entfiel (ADR-060): Sie musste jede Suchregel doppelt führen, und das Verzeichnis ist nach Sekunden vollständig. Die Dublettensuche braucht den vollständigen Katalog. Feldtexte werden pro Inhalt übertragen, damit Bewertungen sie nicht erneut laden.</p>
 <p><code>prop:r</code> (Abrufwahrscheinlichkeit) entfällt, weil sie sich mit der Uhrzeit ändert; <code>is:buried</code> umfasst nur manuell zurückgestellte Karten, weil zurückgestellte Geschwister erst beim Aufbau der Sitzung entstehen. <code>npm run benchmark:search</code> hält das Budget fest (p95 höchstens 100 ms, erste Suche höchstens 250 ms bei 50.000 Karten).</p>
@@ -10860,6 +10887,44 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <p>Die KI-Routen laufen in mehreren Instanzen ohne gemeinsamen Speicher; deshalb zählt die Datenbank je Konto, Funktion und Kalendermonat (UTC). Eine Route belegt vor der Anfrage an den Anbieter einen Platz und meldet danach das Ergebnis. Belegte Plätze zählen gegen die Grenze, damit parallele Anfragen sie nicht überziehen; verbraucht ist ein Platz erst mit einem Ergebnis. Stirbt eine Route, wird ihr Platz nach fünf Minuten frei. Bricht die Person ab, endet auch die Anfrage an den Anbieter, und nichts zählt.</p>
 <p>Ein Quiz und Karten aus einer Quelle bestehen aus vielen Anfragen. Sie tragen eine gemeinsame Auftrags-ID des Browsers und zählen einmal, mit den ersten Karten. Der Preis: Ein manipulierter Client kann in einem Auftrag bis zu 1.000 Anfragen bündeln. Damit Fehlversuche und Vorarbeiten ohne Ergebnis nicht unbegrenzt Kosten verursachen, darf ein Konto je Monat höchstens fünfmal so viele Aufträge beginnen, wie sein Kontingent Ergebnisse erlaubt. Verwirft erst der Browser ein Ergebnis, etwa eine schon vorhandene Variante, hat die Route es bereits gezählt.</p>
 <p>Zähler und Tarif liegen in Tabellen, die über die Schnittstelle nicht erreichbar sind. Belegen und Melden verlangt zwei Nachweise zugleich: das Token der Person und einen Schlüssel, den nur die Routen kennen (<code>CORE_SERVER_KEY</code>; die Datenbank speichert seinen Hash). Allein öffnet er nichts, anders als ein Admin-Schlüssel, der alle Konten öffnen würde. Im Testbetrieb wählt jedes Konto seinen Tarif selbst.</p>
+<h2 id="decisions--adr-063--anki-datenbank-lesen-in-rust-übersetzen-in-typescript" class="core-heading-2" tabindex="-1">ADR-063 — Anki-Datenbank lesen in Rust, übersetzen in TypeScript <a class="docs-anchor" href="#decisions--adr-063--anki-datenbank-lesen-in-rust-übersetzen-in-typescript" aria-label="Link zu ADR-063 — Anki-Datenbank lesen in Rust, übersetzen in TypeScript">#</a></h2>
+<p>Der Import großer Pakete kostete im Browser vor allem drei Dinge: Übersetzen in einem Thread, tausende kleine Dateizugriffe und das Speichern. Der frühere SQLite-Leser in TypeScript machte nur rund 5 % aus.</p>
+<ul>
+<li><strong>In Rust liegt</strong>, was Bytes verarbeitet: Zstandard, SQLite-Seiten und Records, die Zuordnung von Karten und Bewertungen zu ihren Notizen und die Ausgabe in Blöcken. Erst diese Blöcke erlauben es, in mehreren Threads zu übersetzen, ohne die Datenbank zu kopieren.</li>
+<li><strong>In TypeScript bleiben</strong> Bereinigung und Übersetzungsregeln. Anzeige, Editor und Neuübersetzung nutzen dieselben Funktionen; eine zweite Fassung in Rust müsste jede Regeländerung doppelt nachvollziehen, und Abweichungen wären Sicherheitslücken. Deflate, SHA-1 und das Packen der Teile erledigt der Browser nativ.</li>
+<li><strong>Ein Weg:</strong> Der TypeScript-Leser und <code>fzstd</code> sind entfallen. Fehlt WebAssembly, scheitert der Import sichtbar; der Kartenspeicher braucht es ohnehin.</li>
+<li><strong>Eingecheckte Binärdatei:</strong> CI und Vercel haben kein Rust. <code>npm run wasm:build</code> erzeugt <code>ankiCollectionBinary.ts</code> mit einer Prüfsumme der Rust-Quellen, die ein Test vergleicht. Das Modul lädt erst mit dem Import-Worker. Als Text in einer TypeScript-Datei funktioniert es in Browser, Node und einer WebView gleich.</li>
+<li><strong>Abhängigkeit:</strong> <code>ruzstd</code> (MIT) entpackt Zstandard ohne C-Code. Sonst nutzt das Crate nur die Standardbibliothek; Ankis Rust-Code (AGPL) ist weder kopiert noch nacherzählt.</li>
+</ul>
+<p>Eine Content-Security-Policy muss wie für den Kartenspeicher <code>wasm-unsafe-eval</code> erlauben. Startet ein Browser keine Worker aus Workern oder hat das Gerät wenige Kerne, übersetzt der Import-Worker selbst. Das Crate kennt weder Browser noch JavaScript-Objekte und eignet sich so auch für den Import auf dem Telefon.</p>
+<h2 id="decisions--adr-064--karten-scripts-in-einem-interpreter-ohne-außenwelt" class="core-heading-2" tabindex="-1">ADR-064 — Karten-Scripts in einem Interpreter ohne Außenwelt <a class="docs-anchor" href="#decisions--adr-064--karten-scripts-in-einem-interpreter-ohne-außenwelt" aria-label="Link zu ADR-064 — Karten-Scripts in einem Interpreter ohne Außenwelt">#</a></h2>
+<p>Viele Vorlagen bauen ihre Karte erst mit einem Script auf. Ohne es fehlen Inhalte oder steht die Lösung offen da. Fremder Code darf aber nur laufen, wenn er nichts Unerwünschtes tun kann und immer dasselbe Ergebnis liefert. Verbote genügen dafür nicht: Ein Browser-Rahmen mit erlaubten Scripts hält WebKit bei einer Endlosschleife an und lässt in Chromium WebRTC als Weg nach außen offen.</p>
+<p>Deshalb läuft das Script in einem eigenen JavaScript-Interpreter (QuickJS-ng 0.18, MIT) als WebAssembly-Modul in einem Worker, gegen ein nachgebildetes Dokument. Das Modul hat keine Importe: Es kann Text annehmen und Text zurückgeben, sonst nichts. Heraus kommt HTML, das durch Bereinigung und scriptfreien Rahmen geht wie jedes Feld.</p>
+<ul>
+<li><strong>Zählwerk:</strong> Ein Umbau des übersetzten Moduls (<code>harden.ts</code>) zieht an jeder Schleife, jedem Aufruf und jeder Blockkopie von einem Budget ab. Damit enden auch reguläre Ausdrücke und eingebaute Funktionen, die eine Zählung im Interpreter nicht sähe. Ein übergelaufener Aufrufstapel beendet den Lauf genauso, auch hinter einem <code>catch</code>. <code>inspectEngine</code> prüft die fertige Datei unabhängig vom Umbau.</li>
+<li><strong>Gleiches Ergebnis:</strong> Uhr, Sprache, Fenstergröße und Zufall sind fest. Der Startwert des Zufalls ist die Karten-ID mit der Zahl ihrer Antworten: Er gilt für jede Seite von vorn, weil viele Rückseiten das Script der Vorderseite wiederholen: Beide Seiten einer Anzeige passen zusammen, Neuladen ändert nichts, und die nächste Wiederholung mischt neu, damit sich die Position der Lösung nicht einprägt.</li>
+<li><strong>Vorderseite zuerst:</strong> Der Interpreter bekommt die Rückseite erst, wenn das Ergebnis der Vorderseite fertig ist. Verstecken genügt nicht: Ein Script kann jede eingebaute Methode ersetzen und dort mithören.</li>
+<li><strong>Begrenzte Ausgabe:</strong> Was herauskommt, bearbeitet der Hauptthread ohne Zählwerk. Er nimmt deshalb nur Text und vollständige Tags an, höchstens 2 MB und 40.000 Tags je Seite und 500 Formeln; die größte gemessene echte Karte hat 1.520 Elemente.</li>
+<li><strong>Positivliste:</strong> Fragt ein Script nach etwas, das nicht nachgebildet ist (etwa Maße, Zeichenflächen, eingebettete Seiten, die Stelle eines Klicks), endet der Lauf, auch hinter einem <code>catch</code>. Dasselbe gilt für eine Datei, die im Paket lag und nicht mitkam: Der Import hält je Notiztyp fest, welche solchen Dateien das Paket enthielt; bringt ein weiteres Paket denselben Notiztyp, gelten beide Listen zusammen. Ohne vollständige Liste (ältere Importe) endet jede Karte, die eine fehlende Datei verlangt; ebenso eine, deren Script den Namen einer fehlenden Datei selbst zusammensetzt. Die Karte erscheint dann ohne Scripts, nie halb.</li>
+<li><strong>Kartenzeit:</strong> Gezeigt wird der Stand nach einer Sekunde. Der Interpreter schaut auf einer Kopie seines Speichers bis zu einer Minute voraus, sonst fehlte still, was eine Vorlage verzögert zeigt. Hinten gilt der spätere Stand, wenn er zu dem Gezeigten nur etwas hinzufügt; sonst und vorn immer bleibt es beim ersten, mit Hinweis: Ob das Spätere die Lösung ist, lässt sich nicht erkennen, sie kann auch durch eine Farbe oder Höhe erscheinen. Zeitgeber der Vorderseite laufen nach dem Umdrehen weiter wie in Anki. Enthält die Rückseite dieselben Scripts, startet sie sie neu; weiter läuft dann nur, was vorn noch nichts zu schreiben fand, sonst stünde alles doppelt da. Je Kette oder Intervall laufen höchstens 1.000 Durchläufe, sonst verbrauchte eine endlose Bewegung alle Schritte. Uhren bleiben leer, weil eine stehende Uhr eine falsche Restzeit zeigte; standen Wörter an ihrer Stelle oder daneben eine Zahl, die sich binnen einer Minute nicht ändert, sagt das der Hinweis. Eine CSS-Überblendung, die auf der Vorderseite verzögert beginnt, lange dauert oder ihre Zeit nicht offen nennt, beendet den Lauf; ändert sich nur eine Breite, dann, wenn das Element etwas enthält oder über anderem liegen kann: Der Balken eines Countdowns ist leer und verdeckt nichts, auch nicht als dünner Streifen am oberen Rand.</li>
+<li><strong>Links mit Kartentext</strong> öffnen erst nach einer Rückfrage mit der vollen Adresse, denn die Vorlage bestimmt, was darin mitgeht. Als harmlos gilt nur eine Adresse, die so in Vorlage oder Feld steht. Unter mehreren festen Links kann ein Script weiterhin je nach Karte einen auswählen; das verrät höchstens, welcher es war. Ohne laufendes Script öffnet jeder Link direkt, wie in Anki.</li>
+<li><strong>Bedienung:</strong> Ein Klick wird nicht im Rahmen verarbeitet, sondern dem Interpreter mit allen früheren Klicks neu vorgespielt. Weil WebKit in einem Rahmen ohne <code>allow-scripts</code> gar keine Ereignisse meldet, liegen über den klickbaren Stellen unsichtbare Knöpfe der App; der Rahmen wird dafür nicht gelockert. Sie enden am Rand des Rahmens, damit keine Karte Bedienelemente der App verdeckt.</li>
+</ul>
+<p>Auch ohne Script kann eine Karte den Browser anhalten: Jede weitere Ebene verschachtelter Raster, Spalten oder senkrechter Flexkästen verdoppelt in WebKit die Rechenzeit, und sehr tiefe Verschachtelung lässt Chromium abstürzen. <code>limitNesting</code> (<code>frameNesting.ts</code>) stellt deshalb jeden Rahmen ab der neunten solchen Ebene auf einfache Blöcke um, ab der fünften bei über 1.000 und ab der dritten bei über 10.000 Elementen, und hebt alles unter Tiefe 100 an (40 über 200 Elementen oder 5.000 Zeichen, 20 über 10.000 oder 50.000, weil WebKit je Zeile alle Ebenen durchgeht). Welche Kästen das CSS trifft, wird im Zweifel zu weit gelesen. Echte Karten kommen im Korpus auf höchstens 3 Ebenen und Tiefe 36.</p>
+<p>Verglichen wurden <code>quickjs-emscripten</code> und <code>quickjs-wasi</code> (fertige Module mit Importen, die erst Hostcode begrenzt) und Boa in Rust (größer, reguläre Ausdrücke ohne Zählung). Der eigene Bau aus QuickJS-ng ist die einzige Variante ohne Importe und mit lückenlosem Zählwerk; der Preis ist eine eingecheckte Binärdatei, die <code>npm run engine:build</code> aus gepinnten Quellen erzeugt. jQuery steckt im nachgebildeten Dokument, weil Ankis Kartenfenster es mitbringt.</p>
+<p>Offen bleibt das Vertrauen in die WebAssembly-Sandbox des Browsers. Ein Fehler im Interpreter selbst erreicht nur dessen eigenen Speicher; danach schützen Bereinigung, die CSP <code>default-src &#39;none&#39;</code> und das Beenden des Workers.</p>
+<h2 id="decisions--adr-065--webinhalte-als-link-warnbilder-unscharf-überschriften-des-autors" class="core-heading-2" tabindex="-1">ADR-065 — Webinhalte als Link, Warnbilder unscharf, Überschriften des Autors <a class="docs-anchor" href="#decisions--adr-065--webinhalte-als-link-warnbilder-unscharf-überschriften-des-autors" aria-label="Link zu ADR-065 — Webinhalte als Link, Warnbilder unscharf, Überschriften des Autors">#</a></h2>
+<p>Entscheidung des Nutzers vom 25.12.2026 zu importierten Karten.</p>
+<ul>
+<li><strong>Webinhalte werden Links.</strong> Ein eingebetteter Rahmen lädt von selbst und erfährt, wer wann welche Karte lernt; ihn wegzulassen verschweigt Lerninhalt. <code>embeddedPages.ts</code> setzt deshalb an seine Stelle einen Link, ohne Vorschaubild und ohne Anfrage. Die Bereinigung wandelt um, damit Import, Editor und Anzeige dasselbe zeigen. Als Text eingefügter Einbettungscode wird nur bei YouTube ein Link: Anderer Code kann das sein, was die Karte lehrt. Ein Karten-Script findet den Rahmen noch vor, denn einen Link an seiner Stelle könnte es still übergehen; ersetzt wird erst danach. Greift es in die Seite hinein, wartet es auf Nachrichten oder ändert es die Adresse, endet der Lauf. Ein Rahmen, den die Karte verbirgt, ergibt keinen Link; auf seine Nachrichten zu warten beendet den Lauf ebenso, denn auch er kann Inhalt liefern.</li>
+<li><strong>Warnbilder bleiben bis zum Antippen unscharf</strong>, wenn die Vorlage <code>.blur</code> wirklich als Unschärfe eines Bilds definiert. Die Klasse allein genügt nicht, weil sie anderswo etwas anderes heißt. Im Karten-HTML steht nur, dass das Bild verhüllt ist; ob es offen ist, weiß allein <code>CardPresentationSurface</code>, für diese eine Anzeige.</li>
+<li><strong>Überschriften des Autors</strong> ersetzen im CoRe-Design den Feldnamen. Die Vorlage beschriftet Felder für Menschen, der Feldname ist oft ein Kürzel.</li>
+<li><strong>Countdowns entfallen</strong> ohne leere Stelle; CoRe hat keine Zeitvorgabe je Karte.</li>
+</ul>
+<p>Verworfen: Rahmen nach einem Klick laden (die Adresse bestimmt der Autor, und fremde Scripts liefen in der App) und eine Vorschau vom Anbieter (verrät die Karte schon vor dem Klick).</p>
+<h2 id="decisions--adr-066--vorlagendateien-einmal-je-notiztyp" class="core-heading-2" tabindex="-1">ADR-066 — Vorlagendateien einmal je Notiztyp <a class="docs-anchor" href="#decisions--adr-066--vorlagendateien-einmal-je-notiztyp" aria-label="Link zu ADR-066 — Vorlagendateien einmal je Notiztyp">#</a></h2>
+<p>Entscheidung des Nutzers vom 26.12.2026. Schriften, Bilder und Scripts gehören zur Vorlage und sind für alle Inhalte eines Notiztyps gleich. An jedem Inhalt wiederholt machte ihr Verzeichnis bei einem Stapel mit 46.729 Notizen 63 MB aus, auf dem Gerät und beim Sync; am Notiztyp sind es 3 KB.</p>
+<p>Das Verzeichnis liegt in der gespeicherten Vorlage statt in einer eigenen Tabelle, weil es nur mit ihr gelesen und ersetzt wird. Die Datenbank ergänzt es bei jedem Schreiben, statt es zu ersetzen: Ein späteres Paket muss nicht alle Notizen des früheren enthalten, und eine noch offene ältere App kennt das Verzeichnis nicht. Vorhandene Inhalte werden nicht umgeschrieben; ihre eigenen Einträge gelten weiter, bis ein Reimport sie ersetzt. Eine ältere App verwirft das Verzeichnis beim Abgleich, obwohl ihr Cursor weiterrückt; deshalb liest jedes Gerät nach dem Update alle Notiztypen einmal neu.</p>
 </article><article id="test-portfolio--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="test-portfolio.md">test-portfolio.md</a></p><h1 id="test-portfolio--tests-und-prüfläufe" class="core-heading-1" tabindex="-1">Tests und Prüfläufe <a class="docs-anchor" href="#test-portfolio--tests-und-prüfläufe" aria-label="Link zu Tests und Prüfläufe">#</a></h1>
 <p>Einzige Quelle für Testkategorien, automatische und lokale Prüfläufe, die visuelle
 Pflichtmatrix und die Performance-Gates. Release, Rollback und Restore stehen in
@@ -11383,6 +11448,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td>Node.js</td>
 </tr>
 <tr>
+<td><code>apps/web/src/cardScriptEngine.test.ts</code></td>
+<td><code>unit</code></td>
+<td>Garantien des Script-Interpreters (ADR-064): keine Importe, Zählwerk an jeder Schleife, Angriffe auf Zeit, Speicher, Ausgabe und Prototypen, Abbruch bei Unbekanntem, gleiche Bytes, getrennte Karten; die eingecheckte Datei passt zu ihren Quellen.</td>
+<td>Node.js</td>
+</tr>
+<tr>
 <td><code>packages/data/src/importRetranslation.test.ts</code>, <code>packages/core/src/coreVariantService.test.ts</code></td>
 <td><code>unit</code></td>
 <td>Neuübersetzung: unveränderte Inhalte bleiben ungeschrieben, Karten behalten Lernstand, neue Abfragen werden Karten, eine entfallende Karte mit Lernstand hält den Inhalt fest. Variantenquelle, Erzeugungseignung, Variantenwahl im Review und Darstellung.</td>
@@ -11401,10 +11472,22 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td>Node.js, versionierte Fixtures</td>
 </tr>
 <tr>
+<td><code>apps/web/src/apkgFidelity.test.ts</code></td>
+<td><code>contract</code></td>
+<td>Selbst geschriebene Vorlagen, gebaut wie die Stapel aus dem Medizinstudium und von KI-Agenten: Jede Notiz und Karte besteht die Prüfungen aus <code>tests/support/apkgCheck.ts</code> (Inhalte, Medien, Lernstand, leere Vorderseite, roher Vorlagentext, Lösung vorn, zweiter Import), und beide Seiten zeigen, was der Autor wollte.</td>
+<td>Node.js</td>
+</tr>
+<tr>
 <td><code>packages/core/src/apkgNoteTranslation.test.ts</code></td>
 <td><code>contract</code></td>
 <td>Mediendubletten und -normalisierung, Feldlisten-Rückfall, geänderte Standardvorlagen, AnKing-Feldrollen, Image-Occlusion-Eigenschaften, Lernstand, abgeleitete und überzählige Karten, Medienzuordnung, Dateigrenzen.</td>
 <td>Node.js, Matrix-Fixture</td>
+</tr>
+<tr>
+<td><code>packages/core/src/ankiCollection.test.ts</code></td>
+<td><code>contract</code></td>
+<td>Rust-Leser gegen natives SQLite, Aufteilung in Blöcke, abgeschnittene, zyklische und zufällig beschädigte Datenbanken, Prüfsumme der eingecheckten Binärdatei gegen die Rust-Quellen.</td>
+<td>Node.js mit <code>node:sqlite</code></td>
 </tr>
 <tr>
 <td><code>npm run test:integration</code></td>
@@ -11446,6 +11529,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td><code>integration</code></td>
 <td>Jede Kartenform als eigenständige Karte durch Erstellung, Bearbeitung, Persistenz und Review; Begraben reloadfest; Reimport erhält Lernstand; Batch, Löschen, Undo, Importzustände; URL-, Reload- und History-Kontext.</td>
 <td>Chromium, Docker, lokales Supabase</td>
+</tr>
+<tr>
+<td><code>tests/e2e/card-scripts.spec.ts</code></td>
+<td><code>integration</code></td>
+<td>Karten-Scripts (ADR-064): dieselben Bytes wie in Node, nachgespielte Klicks, Bedienbarkeit bei Endlosschleife, Rekursion und Speicherbombe im Worker, keine Anfrage nach außen, Rückfrage bei Links mit Kartentext, Warnbilder unscharf bis zum Antippen (ADR-065), keine Fläche über der App; tief verschachtelte Kartenrahmen.</td>
+<td>Chromium, WebKit, generierte Doku</td>
 </tr>
 <tr>
 <td><code>tests/e2e/replica-crash.spec.ts</code></td>
@@ -11516,7 +11605,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td><code>npm run report:apkg-corpus</code></td>
 <td>Werkzeug</td>
-<td>Übersetzt echte Stapel aus dem gitignorierten <code>fixtures/apkg/corpus/</code> und berichtet je Notiztyp; ohne Dateien Exit-Code 2. Gefundene Muster gehen als Nachbau in die Matrix.</td>
+<td>Übersetzt echte Stapel aus dem gitignorierten <code>fixtures/apkg/corpus/</code> oder ein einzelnes Paket (<code>-- &lt;Datei&gt;</code>), berichtet je Notiztyp und prüft jede Notiz und Karte mit <code>tests/support/apkgCheck.ts</code>; Exit-Code 1 bei Befunden, 2 ohne Dateien. Ob eine Karte aussieht wie in Anki, sagt es nicht. Gefundene Muster gehen als Nachbau in die Matrix.</td>
 <td>Node.js, lokaler Korpus</td>
 </tr>
 </tbody></table>

@@ -1,6 +1,7 @@
 import { deriveNotePromptKeys, normalizeCoreDeck, outdateVariantsOfChangedSource, planImportedNoteUpdate, type NoteTextIndex } from "#core/coreModel.ts";
 import type { ImportDeck, ImportReviewEvent, NoteSource, NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 import type { Card, Deck, DeckSettings, ImportVerificationRepairScope, ImportVerificationScope, Note, ReviewEvent } from "#core/coreTypes.ts";
+import { packagedScriptFiles, withEarlierScriptFiles } from "#core/originalLayout.ts";
 import { insertEntityMutation, planEntityMutations } from "../syncMutationPlanner.ts";
 import type { ImportSource, InterruptedImport, NoteGraphChange, ReimportTargets, WorkspaceDeckSummary } from "../workspaceRepository.ts";
 import { putDecks, putNoteTypeSources, readDecks, touchShell, type ReplicaWrite } from "./replicaCatalog.ts";
@@ -23,6 +24,8 @@ export interface ImportCommitSettings {
   deckSettings: Partial<DeckSettings>;
   /** Cloud targets, loaded before the commit; local records go first. */
   reimportTargets?: ReimportTargets;
+  /** Anki GUIDs of more than one note of the package, which Anki keeps apart. */
+  sharedGuids: string[];
   source?: ImportSource;
   /**
    * Continues an interrupted import of the same package: cards it already took over still get their history. Otherwise,
@@ -63,11 +66,18 @@ const grouped = <T>(items: readonly T[], keyOf: (item: T) => string | null | und
   return groups;
 };
 
-/** Stores a package chunk by chunk, each with its outbox mutations in one transaction. */
+/** Chunks of one transaction. Each transaction waits for the disk, and so does everything that waits for its end. */
+const TRANSACTION_CHUNKS = 4;
+
+/**
+ * Stores a package chunk by chunk, each together with its outbox mutations. The first contents are stored at once so that
+ * learning can begin; later chunks share a transaction until another call waits for the database or the next chunk is not
+ * there yet, as the end of the package waits for its media.
+ */
 export async function runImportCommit(
-  transact: <T>(work: (write: ReplicaWrite) => Promise<T>) => Promise<T>,
+  { write: transact, isAwaited }: { write<T>(work: (write: ReplicaWrite) => Promise<T>): Promise<T>; isAwaited(): Promise<boolean> },
   chunks: AsyncIterable<ImportGraphChunk>,
-  { cardCount, deckSettings, reimportTargets, source, resume }: ImportCommitSettings,
+  { cardCount, deckSettings, reimportTargets, sharedGuids, source, resume }: ImportCommitSettings,
   onCommittedCards: (count: number) => void = () => {},
 ): Promise<ImportCommitResult> {
   const now = new Date().toISOString();
@@ -75,6 +85,9 @@ export async function runImportCommit(
   const persistedDeckIds = new Map<string, string>();
   const persistedNoteTypeSourceIds = new Map<string, string>();
   const persistedCardIds = new Map<string, string>();
+  const shared = new Set(sharedGuids);
+  /** Stored notes stand for only one note of the package each. */
+  const claimedNoteIds = new Set<string>();
   const counts = { keptLocalEdits: 0, olderInPackage: 0, missingInPackage: 0 };
   const targetSourceByAnkiId = new Map(reimportTargets?.noteTypeSources.map((target) => [target.ankiNotetypeId, target.id]));
   const targetNotesByGuid = grouped(reimportTargets?.notes ?? [], (note) => note.ankiGuid);
@@ -120,11 +133,16 @@ export async function runImportCommit(
   };
 
   const commitNoteTypeSources = async (write: ReplicaWrite, values: readonly NoteTypeSource[]) => {
-    const stored = new Map((await write.all("SELECT anki_id, id FROM note_type_sources WHERE anki_id IN (SELECT value FROM json_each(?))", [idList(values.map((incoming) => incoming.ankiNotetypeId))])).map(([ankiId, id]) => [ankiId, id as string]));
+    const stored = new Map((await write.all("SELECT anki_id, id, json_extract(body, '$.config'), json_extract(body, '$.media') FROM note_type_sources WHERE anki_id IN (SELECT value FROM json_each(?))", [idList(values.map((incoming) => incoming.ankiNotetypeId))]))
+      .map(([ankiId, id, config, media]) => [ankiId, { id: id as string, files: packagedScriptFiles({ config: JSON.parse(config as string | null ?? "null") }), media: JSON.parse(media as string | null ?? "null") as NoteTypeSource["media"] | null }]));
     const sources = values.map((incoming) => {
-      const id = stored.get(incoming.ankiNotetypeId) ?? targetSourceByAnkiId.get(incoming.ankiNotetypeId) ?? incoming.id;
+      const local = stored.get(incoming.ankiNotetypeId);
+      const id = local?.id ?? targetSourceByAnkiId.get(incoming.ankiNotetypeId) ?? incoming.id;
       persistedNoteTypeSourceIds.set(incoming.id, id);
-      return { ...incoming, id, revision: 1, createdAt: now, updatedAt: now };
+      const config = id === incoming.id ? incoming.config : withEarlierScriptFiles(incoming.config, local?.files ?? null);
+      // Notes that the package lacks may still need a file of the earlier one.
+      const media = local?.media ? { media: { ...local.media, ...incoming.media } } : {};
+      return { ...incoming, ...media, id, config, revision: 1, createdAt: now, updatedAt: now };
     });
     scope.noteTypeSourceIds.push(...sources.map((entry) => entry.id));
     await putNoteTypeSources(write, sources);
@@ -145,8 +163,17 @@ export async function runImportCommit(
     const texts = new Map(chunk.texts?.map((text, index) => [chunk.notes[index].content, text]));
     for (const incoming of chunk.notes) {
       const noteTypeSourceId = incoming.noteTypeSourceId ? persistedNoteTypeSourceIds.get(incoming.noteTypeSourceId) ?? incoming.noteTypeSourceId : null;
-      const existing = incoming.ankiGuid ? (localByGuid.get(incoming.ankiGuid) ?? targetNotesByGuid.get(incoming.ankiGuid))?.[0] : undefined;
       const incomingCards = (incomingCardsByNote.get(incoming.id) ?? []).map((card) => ({ ...card, deckId: persistedDeckIds.get(card.deckId) ?? card.deckId }));
+      const candidates = incoming.ankiGuid ? [...(localByGuid.get(incoming.ankiGuid) ?? []), ...(targetNotesByGuid.get(incoming.ankiGuid) ?? [])].filter((note) => !claimedNoteIds.has(note.id)) : [];
+      let existing = candidates.at(0);
+      if (candidates.length > 1 || shared.has(incoming.ankiGuid ?? "")) {
+        const ankiCardIds = new Set(incomingCards.map((card) => card.ankiCardId));
+        const fields = JSON.stringify(incoming.content.fields);
+        // The stored note of a shared GUID may belong to a later one of the package.
+        existing = candidates.find((note) => [...(localCardsByNote.get(note.id) ?? []), ...(targetCardsByNote.get(note.id) ?? [])].some((card) => card.ankiCardId && ankiCardIds.has(card.ankiCardId)))
+          ?? candidates.find((note) => JSON.stringify(note.content.fields) === fields) ?? (shared.has(incoming.ankiGuid ?? "") ? undefined : existing);
+      }
+      claimedNoteIds.add(existing?.id ?? incoming.id);
       if (!existing) {
         persistedNoteIds.set(incoming.id, incoming.id);
         planned.push({ previous: null, next: { note: { ...incoming, userId: write.userId, noteTypeSourceId }, cards: incomingCards } });
@@ -257,14 +284,34 @@ export async function runImportCommit(
     scope.reviewEventIds.push(...events.map((event) => event.id));
   };
 
-  for await (const chunk of chunks) {
-    await transact((write) => (
-      chunk.kind === "decks" ? commitDecks(write, chunk.decks)
-        : chunk.kind === "note-type-sources" ? commitNoteTypeSources(write, chunk.values)
-          : chunk.kind === "notes" ? commitNotes(write, chunk)
-            : commitReviews(write, chunk.values)
-    ));
-    if (chunk.kind === "notes") onCommittedCards(chunk.cards.length);
+  const queue = chunks[Symbol.asyncIterator]();
+  let upcoming = queue.next();
+  let started = false;
+  try {
+    for (let next = await upcoming; !next.done; next = await upcoming) {
+      let storedCards = 0;
+      await transact(async (write) => {
+        for (let count = 1; ; count += 1) {
+          const chunk = next.value as ImportGraphChunk;
+          if (chunk.kind === "decks") await commitDecks(write, chunk.decks);
+          else if (chunk.kind === "note-type-sources") await commitNoteTypeSources(write, chunk.values);
+          else if (chunk.kind === "notes") await commitNotes(write, chunk);
+          else await commitReviews(write, chunk.values);
+          if (chunk.kind === "notes") storedCards += chunk.cards.length;
+          let arrived: typeof next | null = null;
+          upcoming = queue.next();
+          upcoming.then((result) => { arrived = result; }, () => undefined);
+          if (await isAwaited() || !started && storedCards || count === TRANSACTION_CHUNKS || !arrived || (arrived as typeof next).done) return;
+          next = arrived;
+        }
+      });
+      if (!storedCards) continue;
+      started = true;
+      onCommittedCards(storedCards);
+    }
+  } finally {
+    // Not awaited: the request already sent may stay unanswered.
+    void queue.return?.();
   }
   if (record) await transact(clearInterruptedImport);
   const unique = (ids: readonly string[]) => [...new Set(ids)].sort();

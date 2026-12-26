@@ -2,17 +2,23 @@ import { noteText } from "./replicaRows.ts";
 import type { ImportGraphChunk } from "./replicaImport.ts";
 import type { ImportGraphPort, ImportMediaFile } from "../workspaceRepository.ts";
 
+export interface ImportGraphStreams {
+  chunks: AsyncIterable<ImportGraphChunk> | Iterable<ImportGraphChunk>;
+  /** Groups small enough to hold two of them in memory. */
+  media: AsyncIterable<ImportMediaFile[]> | Iterable<ImportMediaFile[]>;
+}
+
 type PortAnswer = { chunk: ImportGraphChunk } | { done: true } | { error: string };
 
 /**
  * Hands a translated package to the database, which may live in another thread, one chunk per request, so neither side
- * holds more than two. A failure reaches the reader in its place between the chunks. Search texts are computed here, next to
- * the parsed contents.
+ * holds more than two. A failure reaches the reader in its place between the chunks, one of the media after the last chunk.
+ * Search texts are computed here, next to the parsed contents.
  */
 export async function serveImportGraph(
   port: ImportGraphPort,
-  chunks: AsyncIterable<ImportGraphChunk | { kind: "media"; file: ImportMediaFile }> | Iterable<ImportGraphChunk | { kind: "media"; file: ImportMediaFile }>,
-  saveMedia: (file: ImportMediaFile) => Promise<void>,
+  { chunks, media }: ImportGraphStreams,
+  saveMedia: (files: ImportMediaFile[]) => Promise<void>,
 ) {
   let requests = 0;
   let requested: (() => void) | null = null;
@@ -26,11 +32,28 @@ export async function serveImportGraph(
     requests -= 1;
     port.postMessage(message);
   };
-  try {
-    for await (const chunk of chunks) {
-      if (chunk.kind === "media") await saveMedia(chunk.file);
-      else await answer({ chunk: chunk.kind === "notes" ? { ...chunk, texts: chunk.notes.map(noteText) } : chunk });
+  const saveAllMedia = async () => {
+    let saving = Promise.resolve();
+    for await (const files of media) {
+      await saving;
+      saving = saveMedia(files);
+      saving.catch(() => undefined);
     }
+    await saving;
+  };
+  try {
+    let mediaSaved: Promise<void> | null = null;
+    let noteChunks = 0;
+    for await (const chunk of chunks) {
+      await answer({ chunk: chunk.kind === "notes" ? { ...chunk, texts: chunk.texts ?? chunk.notes.map(noteText) } : chunk });
+      if (chunk.kind !== "notes") continue;
+      noteChunks += 1;
+      // Beside the contents, but not before the first ones are being stored.
+      if (noteChunks !== 2) continue;
+      mediaSaved = saveAllMedia();
+      mediaSaved.catch(() => undefined);
+    }
+    await (mediaSaved ?? saveAllMedia());
     await answer({ done: true });
   } catch (error) {
     port.postMessage({ error: error instanceof Error ? error.message : "Der Import konnte nicht gespeichert werden." } satisfies PortAnswer);

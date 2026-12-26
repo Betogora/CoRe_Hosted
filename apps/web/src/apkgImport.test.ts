@@ -4,13 +4,20 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { MessageChannel } from "node:worker_threads";
 import { createApkgImportPreview } from "./apkgImport.ts";
-import { readAnkiPackage } from "#core/apkgImportInternal.ts";
 import { APKG_WORKER_PROTOCOL_VERSION, APKG_WORKER_VERSION_MESSAGE } from "./apkgImportWorkerProtocol.ts";
-import { createImportGraphChunks, translateAnkiPackage, type ApkgImportGraph } from "#core/apkgNoteTranslation.ts";
-import { readImportGraph } from "#data/replica/importGraphPort.ts";
+import { zstdCompressSync } from "node:zlib";
+import { createImportGraphChunks, createImportMediaGroups, encodeTranslationPart } from "#core/apkgImportGraph.ts";
+import { attachPackageHead, decodeAnkiPackageRows, detachPackageHead, openAnkiPackage } from "#core/apkgImportInternal.ts";
+import { createPackageTranslator, importIds } from "#core/apkgNoteTranslation.ts";
+import { noteText } from "#data/replica/replicaRows.ts";
+import { readZipArchive } from "#core/zipReader.ts";
+import { createZipWriter } from "#core/zipWriter.ts";
+import { translateFile } from "./apkgTranslation.ts";
+import { readImportGraph, serveImportGraph } from "#data/replica/importGraphPort.ts";
 import type { ImportGraph, ImportGraphPort, ImportMediaFile } from "#data/workspaceRepository.ts";
 
-type ImportChunk = ReturnType<typeof createImportGraphChunks> extends AsyncIterable<infer Chunk> ? Chunk : never;
+type Items<Stream> = Stream extends AsyncIterable<infer Item> ? Item : never;
+type ImportChunk = Items<ReturnType<typeof createImportGraphChunks>>;
 
 async function fixtureFile(path: string): Promise<File> {
   const bytes = await readFile(new URL(`../../../fixtures/apkg/${path}`, import.meta.url));
@@ -20,7 +27,7 @@ async function fixtureFile(path: string): Promise<File> {
 /** The chunks a commit of this package writes, in their order. */
 async function collectChunks(file: File): Promise<ImportChunk[]> {
   const chunks: ImportChunk[] = [];
-  for await (const chunk of createImportGraphChunks(await translateAnkiPackage(await readAnkiPackage(file)))) chunks.push(chunk);
+  for await (const chunk of createImportGraphChunks(await translateFile(file, () => {}))) chunks.push(chunk);
   return chunks;
 }
 
@@ -37,7 +44,7 @@ const VALID_DESCRIPTOR = {
   counts: { deckCount: 1, noteCount: 1, cardCount: 1, reviewEventCount: 0, mediaCount: 0, ankiGuids: ["guid-1"] },
 };
 
-type WorkerRequest = { type: string; requestId: string; version: number; port?: MessagePort };
+type WorkerRequest = { type: string; requestId: string; version: number; port?: MessagePort; error?: string | null };
 type WorkerScript = (worker: FakeWorker, request: WorkerRequest) => void;
 
 class FakeWorker {
@@ -79,7 +86,7 @@ const servingScript = (script: WorkerScript): WorkerScript => (worker, request) 
 );
 
 /** Serves the graph as the database's thread would read it. */
-function serve(graph: ImportGraph, saveMedia: (file: ImportMediaFile) => Promise<void> = async () => {}) {
+function serve(graph: ImportGraph, saveMedia: (files: ImportMediaFile[]) => Promise<void> = async () => {}) {
   const { port1, port2 } = new MessageChannel();
   const reader = readImportGraph(port1 as unknown as ImportGraphPort);
   const serving = graph.serve(port2 as unknown as ImportGraphPort, saveMedia);
@@ -208,13 +215,14 @@ test("Lernstände und Wiederholungen werden übernommen und als eigener Abschnit
   assert.equal(cards.filter((card) => card.study.state !== "new").length, 6);
 });
 
-test("Medien werden nach den Inhalten mit geprüfter SHA-1 gestreamt; fehlende Medien stehen im Bericht", async () => {
+test("Medien werden mit geprüfter SHA-1 gestreamt; fehlende Medien stehen im Bericht", async () => {
   const preview = await createApkgImportPreview(await fixtureFile("matrix/media-latest.apkg"));
   const chunks = await collectChunks(await fixtureFile("matrix/media-latest.apkg"));
-  const media = chunksOf(chunks, "media").map((chunk) => chunk.file);
+  const media: ImportMediaFile[] = [];
+  for await (const files of createImportMediaGroups((await translateFile(await fixtureFile("matrix/media-latest.apkg"), () => {})).mediaFiles)) media.push(...files);
   const notes = chunksOf(chunks, "notes").flatMap((chunk) => chunk.notes);
 
-  assert.deepEqual(chunks.map((chunk) => chunk.kind), ["decks", "note-type-sources", "notes", "media", "media", "media"]);
+  assert.deepEqual(chunks.map((chunk) => chunk.kind), ["decks", "note-type-sources", "notes"]);
   assert.deepEqual(media.map((file) => file.name).sort(), ["a&b.png", "mit leerzeichen.png", "Ä-Bild.png"].sort());
   for (const file of media) {
     assert.equal(createHash("sha1").update(file.bytes).digest("hex"), file.sha1, file.name);
@@ -231,23 +239,82 @@ test("Medien werden nach den Inhalten mit geprüfter SHA-1 gestreamt; fehlende M
   for (const file of preview.sampleMedia) assert.equal(createHash("sha1").update(file.bytes).digest("hex"), file.sha1);
 });
 
-test("eine beschädigte Mediendatei bricht den Commit mit ihrem Namen ab", async () => {
-  const graph = {
-    decks: [], notes: [], cards: [], reviewEvents: [], noteTypeSources: [], noteSources: [],
-    mediaFiles: [{ name: "bild.png", sha1: "0".repeat(40), size: 1, mimeType: "image/png", readBytes: async () => new Uint8Array([1]) }],
-  } as unknown as ApkgImportGraph;
+test("eine beschädigte Mediendatei bricht den Commit nach den Inhalten mit ihrem Namen ab", async () => {
+  const damaged = {
+    chunks: [{ kind: "decks" as const, decks: [] }, { kind: "note-type-sources" as const, values: [] }],
+    media: createImportMediaGroups([{ name: "bild.png", entryName: "0", sha1: "0".repeat(40), size: 1, mimeType: "image/png", readBytes: async () => new Uint8Array([1]) }]),
+  };
   const kinds: string[] = [];
 
+  const { port1, port2 } = new MessageChannel();
+  const reader = readImportGraph(port1 as unknown as ImportGraphPort);
+  void serveImportGraph(port2 as unknown as ImportGraphPort, damaged, async () => {});
+
   await assert.rejects(async () => {
-    for await (const chunk of createImportGraphChunks(graph)) kinds.push(chunk.kind);
+    for await (const chunk of reader.chunks) kinds.push(chunk.kind);
   }, { message: "Die Mediendatei „bild.png“ ist beschädigt." });
   assert.deepEqual(kinds, ["decks", "note-type-sources"]);
+});
+
+test("nicht speicherbare Medien beenden den Import erst nach dem letzten Notizblock", async () => {
+  const notes = { kind: "notes" as const, notes: [], cards: [], noteSources: [] };
+  const { port1, port2 } = new MessageChannel();
+  const reader = readImportGraph(port1 as unknown as ImportGraphPort);
+  void serveImportGraph(port2 as unknown as ImportGraphPort, { chunks: Array(6).fill(notes), media: [[], []] }, async () => { throw new Error("Speicher voll."); });
+
+  let received = 0;
+  await assert.rejects(async () => {
+    for await (const _ of reader.chunks) received += 1;
+  }, { message: "Speicher voll." });
+  assert.equal(received, 6);
+});
+
+test("die gepackten Teile eines großen Pakets, auch aus einem anderen Thread, enthalten dasselbe wie ungepackte", async () => {
+  const file = await fixtureFile("matrix/learning-latest.apkg");
+  const { head, rowBatches } = await openAnkiPackage(file);
+  const threadHead = attachPackageHead(structuredClone(detachPackageHead(head)), file);
+  const [batch] = rowBatches();
+  const part = await createPackageTranslator(threadHead, { importedAt: "2026-01-01T00:00:00.000Z", idOf: importIds("seed") })(decodeAnkiPackageRows(batch, threadHead));
+  assert.ok(part.notes.length > 1 && part.reviewEvents.length > 1);
+  const chunksOfPart = async (deflated: boolean) => {
+    const encoded = structuredClone(await encodeTranslationPart(part, noteText, deflated));
+    assert.equal(encoded.noteChunks[0] instanceof Uint8Array, deflated);
+    const chunks: ImportChunk[] = [];
+    for await (const chunk of createImportGraphChunks({ decks: [], noteTypeSources: [], parts: [encoded] })) chunks.push(chunk);
+    return JSON.parse(JSON.stringify(chunks));
+  };
+  assert.deepEqual(await chunksOfPart(true), await chunksOfPart(false));
 });
 
 test("Pakete ohne importierbare Inhalte und kaputte Archive werden sichtbar abgelehnt", async () => {
   await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/empty-latest.apkg")), { message: "Keine importierbaren Anki-Inhalte mit Karten erkannt." });
   await assert.rejects(createApkgImportPreview(await fixtureFile("matrix/broken.apkg")), { message: "Die APKG-Datei enthält kein gültiges ZIP-Verzeichnis." });
   await assert.rejects(createApkgImportPreview(new File([], "stapel.zip")), /\.apkg oder \.colpkg/);
+});
+
+test("beschädigte Datenbanken im Paket enden mit ihrer Ursache", async () => {
+  const collection = await (await readZipArchive(await fixtureFile("world-capitals.apkg"))).getEntry("collection.anki2")!.readBytes();
+  const preview = async (name: string, bytes: Uint8Array<ArrayBuffer>, patch?: (archive: Uint8Array<ArrayBuffer>) => void) => {
+    const writer = createZipWriter();
+    await writer.add(name, new Blob([bytes]), { compress: true });
+    // Newer packages keep a readable stub beside the real collection, which must not take its place.
+    if (name !== "collection.anki2") await writer.add("collection.anki2", new Blob([collection]));
+    const archive = new Uint8Array(await writer.finish().arrayBuffer());
+    patch?.(archive);
+    return createApkgImportPreview(new File([archive], "stapel.apkg"));
+  };
+  const zstd = new Uint8Array(zstdCompressSync(collection));
+
+  assert.equal((await preview("collection.anki21b", zstd)).commitGraph.noteCount, 245);
+  await assert.rejects(preview("collection.anki2", collection.slice(0, collection.length / 2)), /Anki-Collection|SQLite|XX/);
+  await assert.rejects(preview("collection.anki21b", zstd.slice(0, zstd.length / 2)), { message: "Die Zstandard-Daten sind beschädigt." });
+  await assert.rejects(preview("collection.anki2", collection, (archive) => archive.fill(0xff, 200, 300)), { message: 'ZIP-Eintrag "collection.anki2" ist beschädigt.' });
+  // The declared size stands in the local header and again in the directory.
+  await assert.rejects(preview("collection.anki2", collection, (archive) => {
+    const view = new DataView(archive.buffer);
+    view.setUint32(22, 1000, true);
+    view.setUint32(view.getUint32(archive.length - 6, true) + 24, 1000, true);
+  }), { message: 'ZIP-Eintrag "collection.anki2" wurde mit unerwarteter Größe entpackt.' });
 });
 
 test("ohne Worker verweigert ein Browser den APKG-Import", async () => {
@@ -311,7 +378,7 @@ test("Parserfehler und Berichtsfehler des Workers bleiben sichtbar", async () =>
 
 test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede gespeicherte Mediendatei", async () => {
   await withFakeWorker(servingScript((worker, request) => {
-    if (request.type === "serve") worker.reply({ type: "media", requestId: request.requestId, file: MEDIA });
+    if (request.type === "serve") worker.reply({ type: "media", requestId: request.requestId, files: [MEDIA] });
     else worker.reply({ type: "served", requestId: request.requestId });
   }), async () => {
     const preview = await createApkgImportPreview(workerFile());
@@ -322,10 +389,10 @@ test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede ge
     assert.equal(preview.commitGraph.cardCount, 1);
 
     const saved: string[] = [];
-    const { serving, close } = serve(preview.commitGraph, async (file) => {
+    const { serving, close } = serve(preview.commitGraph, async (files) => {
       await new Promise((resolve) => setTimeout(resolve));
       assert.equal(worker.requests.length, 2, "der Worker wartet, bis die Datei gespeichert ist");
-      saved.push(file.name);
+      saved.push(...files.map((file) => file.name));
     });
     await serving;
 
@@ -337,15 +404,19 @@ test("der Worker reicht die Inhalte über den Port weiter und wartet auf jede ge
   });
 });
 
-test("eine nicht speicherbare Mediendatei beendet den Worker mit der Fehlermeldung", async () => {
+test("eine nicht speicherbare Mediendatei meldet der Main Thread dem Worker, statt ihn vor den übrigen Karten zu beenden", async () => {
   await withFakeWorker(servingScript((worker, request) => {
-    assert.equal(request.type, "serve", "nach dem Fehler geht keine Antwort an den Worker");
-    worker.reply({ type: "media", requestId: request.requestId, file: MEDIA });
+    if (request.type === "serve") worker.reply({ type: "media", requestId: request.requestId, files: [MEDIA] });
+    else {
+      assert.equal(worker.terminated, false);
+      assert.equal(request.error, "Speicher voll.");
+      worker.reply({ type: "served", requestId: request.requestId });
+    }
   }), async () => {
     const preview = await createApkgImportPreview(workerFile());
     const { serving, close } = serve(preview.commitGraph, async () => { throw new Error("Speicher voll."); });
-    await assert.rejects(serving, { message: "Speicher voll." });
-    assert.equal(FakeWorker.instances[0].terminated, true);
+    await serving;
+    assert.equal(FakeWorker.instances[0].requests.at(-1)!.type, "media-saved");
     close();
   });
 });

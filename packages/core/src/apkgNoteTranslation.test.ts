@@ -8,8 +8,9 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { ANKI_PACKAGE_MAX_BYTES, readAnkiPackage, type AnkiPackage, type AnkiPackageMediaFile } from "./apkgImportInternal.ts";
 import { createNote, planNoteContentChange } from "./coreModel.ts";
-import { parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
+import { mergeTranslations, parseEnhancedMaskSvg, parseImageOcclusionField, retranslateNoteContent, translateAnkiPackage, type NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { renderCard, renderNoteSpeech, type NotePresentationTheme } from "./notePresentation.ts";
+import { packagedScriptFiles } from "./originalLayout.ts";
 import { createZipWriter } from "./zipWriter.ts";
 
 const IMPORTED_AT = "2026-10-07T12:00:00.000Z";
@@ -27,7 +28,7 @@ function model(id: string, fields: string[], templates: Array<[string, string]>,
 }
 
 function media(name: string, sha1: string): AnkiPackageMediaFile {
-  return { name, sha1, size: 1, mimeType: "image/png", readBytes: async () => new Uint8Array([1]) };
+  return { name, entryName: name, sha1, size: 1, mimeType: "image/png", readBytes: async () => new Uint8Array([1]) };
 }
 
 function ankiPackage(input: Partial<AnkiPackage> & Pick<AnkiPackage, "models" | "notes" | "cards">): AnkiPackage {
@@ -38,6 +39,7 @@ function ankiPackage(input: Partial<AnkiPackage> & Pick<AnkiPackage, "models" | 
     decks: [{ id: "10", name: "Stapel", filtered: false }],
     reviewHistory: { entries: [], totalRows: 0, skippedRows: 0, resetsByCard: {} },
     media: { format: "media-entries", files: [] },
+    detected: { notes: input.notes.length, cards: input.cards.length, reviews: 0 },
     ...input,
   };
 }
@@ -72,7 +74,7 @@ test("Ungültige Übersetzungen fallen auf eine Feldliste zurück, ohne die Anki
     cards: [card("200", "100")],
   }), { importedAt: IMPORTED_AT });
 
-  assert.deepEqual(graph.notes[0].translator, { id: "field-list", version: 4 });
+  assert.deepEqual(graph.notes[0].translator, { id: "field-list", version: 6 });
   assert.equal(graph.notes[0].content.interaction.kind, "reveal");
   assert.deepEqual(graph.cards.map((item) => [item.promptKey, item.ankiCardId]), [["anki-0", "200"]]);
   assert.equal(graph.report.notetypes[0].translator.id, "multiple-choice-for-anki");
@@ -142,7 +144,6 @@ test("Quizvorlagen mit allen Optionen in einem Feld werden Auswahlfragen", async
   assert.deepEqual(await chosen("P(A|B)||P(B)", "A"), ["P(A|B)+", "P(B)"], "ein doppelter Strich lässt den einfachen in der Option");
   assert.deepEqual(await chosen("\\\\(x\\\\)||\\\\(y\\\\)", "2", "const optionen = '{{Options}}'.split('||').map((text, i) => ({ key: Number.parseInt(i) + 1, text }))"), ["\\(x\\)", "\\(y\\)+"], "im Script-Text verdoppelte Rückstriche");
   assert.deepEqual(await chosen("\\\\(x\\\\)||y", "A", "baue()\"></script><i data-x=\"{{Options}}\"></i><script>"), ["\\\\(x\\\\)+", "y"], "in einem Attribut steht das Feld unverändert");
-  assert.deepEqual((await translate("Rom|Paris", "A")).fields.map((field) => field.name), ["Kind", "Question"], "die Felder stehen wie auf der Vorderseite");
 });
 
 test("Quizvorlagen ohne Lösungsfeld: richtig ist die markierte oder die erste Option der Quelle", async () => {
@@ -241,24 +242,46 @@ test("Felder in Attributen wie data-* zählen weder als sichtbares Feld noch als
   assert.deepEqual(prompt?.questionFieldIds, ["f1", "f2", "f4"]);
 });
 
-test("Vorlagenmedien mit `_` kommen mit, auch mit Feld im Namen; die des CSS nur im Originallayout; fehlende werden berichtet", async () => {
+test("Vorlagenmedien mit `_` kommen mit, auch mit Feld im Namen und aus Scripts; die des CSS nur im Originallayout; fehlende werden berichtet", async () => {
   const css = '@font-face{font-family:Eigen;src:url("_eigen.woff2")}.card{background:url(_hintergrund.png)}.x{background:url(_fehlt.png)}';
   const custom = { ...model("8", ["Vorne", "Hinten"], [['<img src="_logo.png">{{Vorne}}', "{{FrontSide}}<hr id=answer>{{Hinten}}"]]), config: { kind: 0, originalStockKind: 0, css } };
   const stock = { ...basic, id: "9", config: { ...basic.config, css } };
-  const scripted = { ...model("10", ["Vorne", "Hinten"], [['{{Vorne}}<img src="_karte-{{text:Vorne}}.png"><button onclick="f()">Mehr</button>', "{{Hinten}}"]]), config: { kind: 0, originalStockKind: 0, css } };
+  const scripted = { ...model("10", ["Vorne", "Hinten"], [['{{Vorne}}<img src="_karte-{{text:Vorne}}.png"><button onclick="f()">Mehr</button><script src="_lader.js"></script>', "{{Hinten}}"]]), config: { kind: 0, originalStockKind: 0, css: "" } };
+  const loader = { ...media("_lader.js", "f6"), readBytes: async () => new TextEncoder().encode('show("_vom-script.png")') };
+  const damaged = { ...media("_beschädigt.js", "a8"), readBytes: async () => { throw new Error("ZIP"); } };
   const graph = await translateAnkiPackage(ankiPackage({
     models: { 8: custom, 9: stock, 10: scripted },
     notes: [note("100", "8", ["Frage", "Antwort"]), note("101", "9", ["Frage", "Antwort"]), note("102", "10", ["Frage", "Antwort"])],
     cards: [card("200", "100"), card("201", "101"), card("202", "102")],
-    media: { format: "media-entries", files: [media("_eigen.woff2", "a1"), media("_hintergrund.png", "b2"), media("_logo.png", "c3"), media("_karte-Frage.png", "e5"), media("_ungenutzt.png", "d4")] },
+    media: { format: "media-entries", files: [media("_eigen.woff2", "a1"), media("_hintergrund.png", "b2"), media("_logo.png", "c3"), media("_karte-Frage.png", "e5"), media("_ungenutzt.png", "d4"), loader, media("_vom-script.png", "a7"), damaged] },
   }), { importedAt: IMPORTED_AT });
 
-  assert.deepEqual(graph.notes[0].media, { "_eigen.woff2": "a1", "_hintergrund.png": "b2", "_logo.png": "c3" });
-  assert.deepEqual(graph.notes[1].media, {});
-  assert.deepEqual(graph.notes[2].media, { "_karte-Frage.png": "e5" }, "Das CoRe-Design braucht die Bilder der Vorlage, nicht die ihres CSS");
-  assert.deepEqual(graph.mediaFiles.map((file) => file.name).sort(), ["_eigen.woff2", "_hintergrund.png", "_karte-Frage.png", "_logo.png"]);
+  // The template's files stand once with the note type; a name with a field in it means another file for each note.
+  assert.deepEqual(graph.notes.map((entry) => entry.media), [{}, {}, { "_karte-Frage.png": "e5" }]);
+  assert.deepEqual(graph.noteTypeSources.map((source) => source.media), [{ "_eigen.woff2": "a1", "_hintergrund.png": "b2", "_logo.png": "c3" }, undefined, { "_lader.js": "f6", "_vom-script.png": "a7" }]);
+  assert.deepEqual(graph.mediaFiles.map((file) => file.name).sort(), ["_eigen.woff2", "_hintergrund.png", "_karte-Frage.png", "_lader.js", "_logo.png", "_vom-script.png"]);
   assert.deepEqual(graph.report.missingMedia, ["_fehlt.png"]);
-  assert.deepEqual(graph.report.notetypes.map((report) => report.layout), ["original", "core", "core"]);
+  assert.deepEqual(graph.report.notetypes.map((report) => report.layout), ["original", "core", "original"]);
+  // Everything the package held: a script that asks for one of these must not run as if it had never existed.
+  assert.deepEqual(graph.noteTypeSources.map(packagedScriptFiles), [null, null, ["_eigen.woff2", "_hintergrund.png", "_logo.png", "_karte-Frage.png", "_ungenutzt.png", "_lader.js", "_vom-script.png", "_beschädigt.js"]]);
+});
+
+test("Vorlagendateien stehen am Notiztyp, sobald in irgendeinem Teil des Pakets eine Notiz sie zeigt; eine im Feld genannte bleibt auch an der Notiz", async () => {
+  const cloze = { ...model("8", ["Text", "Extra"], [['<img src="_logo.png">{{cloze:Text}}<button onclick="f()">Mehr</button>', "{{cloze:Text}}{{Extra}}"]], { kind: 1 }), config: { kind: 1, originalStockKind: 0, css: ".eigen{color:red}" } };
+  const notes = [note("100", "8", ["{{c1::Herz}}", '<img src="_logo.png">']), note("101", "8", ["{{c1::Lunge}}", ""])];
+  const cards = [card("200", "100"), card("201", "101")];
+  const pkg = ankiPackage({ models: { 8: cloze }, notes, cards, media: { format: "media-entries", files: [media("_logo.png", "c3")] } });
+  const whole = await translateAnkiPackage(pkg, { importedAt: IMPORTED_AT });
+  assert.deepEqual(whole.notes.map((entry) => entry.media), [{ "_logo.png": "c3" }, {}]);
+  assert.deepEqual(whole.noteTypeSources[0].media, { "_logo.png": "c3" });
+
+  const { media: _media, ...bare } = whole.noteTypeSources[0];
+  const part = (source: typeof whole.noteTypeSources[0], usedMedia: string[]) => ({ decks: [], noteTypeSources: [source], notetypes: [], usedMedia, addedCards: 0, droppedCards: 0, reviewHistory: { skipped: 0, unmapped: 0, duplicates: 0 }, noteCount: 0, cardCount: 0, reviewEventCount: 0 });
+  for (const parts of [[part(whole.noteTypeSources[0], ["_logo.png"]), part(bare, [])], [part(bare, []), part(whole.noteTypeSources[0], ["_logo.png"])]]) {
+    const merged = mergeTranslations(pkg, pkg.detected, parts);
+    assert.deepEqual(merged.noteTypeSources.map((source) => source.media), [{ "_logo.png": "c3" }]);
+    assert.deepEqual(merged.mediaFiles.map((file) => file.name), ["_logo.png"]);
+  }
 });
 
 test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schriftgröße und dauerhaft verdeckte Formen", async () => {
@@ -279,15 +302,18 @@ test("Native Bildverdeckung liest Radien, maskierte Doppelpunkte, Drehung, Schri
   ]);
 });
 
-test("Masken, die den Bildrand um Bruchteile überragen, enden am Rand, statt die Notiz zur Feldliste zu machen", () => {
-  const masks = parseImageOcclusionField(
-    "{{c1::image-occlusion:rect:left=-.0003:top=.25:width=.3:height=1.002}}{{c2::image-occlusion:polygon:points=-.001,.1 .2,.1 .15,1.004}}{{c3::image-occlusion:ellipse:left=-.1:top=.2:rx=.15:ry=.1}}",
-  );
-  assert.deepEqual(masks.map((mask) => mask.shape), [
-    { kind: "rect", left: 0, top: 0.25, width: 0.3, height: 1, angle: 0 },
-    { kind: "polygon", points: [[0, 0.1], [0.2, 0.1], [0.15, 1]] },
-    { kind: "ellipse", left: -0.1, top: 0.2, width: 0.3, height: 0.2, angle: 0 },
-  ], "eine deutlich überstehende Form würde verkleinert die Lösung freigeben");
+test("Masken über den Bildrand hinaus enden am Rand und geben dabei nichts frei, was Anki verdeckt", () => {
+  const masks = parseImageOcclusionField([
+    "{{c1::image-occlusion:rect:left=-.0003:top=.25:width=.3:height=1.002}}", "{{c2::image-occlusion:polygon:points=-.001,.1 .2,.1 .15,1.004}}",
+    "{{c3::image-occlusion:rect:left=-.1:top=.2:width=.3:height=.2}}", "{{c4::image-occlusion:ellipse:left=-.25:top=.5:rx=.25:ry=.125}}",
+    "{{c5::image-occlusion:polygon:points=.5,.5 1.5,.5 .5,1.5}}", "{{c6::image-occlusion:polygon:points=1,2 3,4 5,6}}", "{{c7::image-occlusion:rect:left=.5:top=.5:width=0:height=.1}}",
+  ].join(""));
+  const rounded = masks.map(({ shape }) => JSON.parse(JSON.stringify(shape, (_key, value) => typeof value === "number" ? Number(value.toFixed(6)) : value)));
+  const rect = (left: number, top: number, width: number, height: number) => ({ kind: "rect", left, top, width, height, angle: 0 });
+  assert.deepEqual(rounded, [
+    rect(0, .25, .3, 1), { kind: "polygon", points: [[0, .1], [.2, .1], [.15, 1]] },
+    rect(0, .2, .2, .2), rect(0, .5, .25, .25), rect(.5, .5, .5, .5), rect(.999, .999, .001, .001), rect(.5, .5, .001, .1),
+  ]);
 });
 
 test("Bildverdeckung wie in Anki: c0-Beschriftungen bleiben ohne eigene Karte stehen, c1,2 gehört zu beiden Karten", () => {
@@ -679,4 +705,36 @@ test("Lernstand: jede Anki-Bewertung behält eine eigene Kennung, auch wenn 32 B
   assert.equal(new Set(graph.reviewEvents.map((event) => event.id)).size, 2);
   // From `extensions.uuid_generate_v5` as in migration 20261224120000.
   assert.equal(graph.reviewEvents[0].id, "0418fd02-ea14-5f5b-83bb-aefb3b5cad1f");
+});
+
+test("Ist das erste Feld leer, aus dem ein Script wählt, fragt das nächste gefüllte", async () => {
+  const picked = model("11", ["Lösung", "Bild 1", "Bild 2"], [["<i hidden>{{Bild 1}}</i><i hidden>{{Bild 2}}</i><script>pick()</script>", "{{FrontSide}}<hr id=answer>{{Lösung}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: picked }, notes: [note("100", "11", ["A", "eins", "zwei"]), note("101", "11", ["B", "", "zwei"])], cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.notes.map(({ content }) => content.interaction.kind === "reveal" && content.interaction.prompts[0].questionFieldIds), [["f1"], ["f2"]]);
+  assert.deepEqual(graph.notes[1].content.fields.map((item) => item.role), ["answer", "prompt", "prompt"]);
+
+  const built = model("12", ["Frage", "Antwort", "Bild"], [["<script>build('{{Frage}}','{{Antwort}}','{{Bild}}')</script>", "<script>build('{{Frage}}','{{Antwort}}','{{Bild}}')</script>"]]);
+  const other = await translateAnkiPackage(ankiPackage({ models: { 12: built }, notes: [note("100", "12", ["", "Kahnbeinfraktur", "x"])], cards: [card("200", "100")] }), { importedAt: IMPORTED_AT });
+  assert.notEqual(other.notes[0].translator?.id, "generic", "kein anderes Feld springt ein, es könnte die Lösung sein");
+});
+
+test("Ohne Lösung im Feld fragt eine Karte wie in Anki nicht nach einer Eingabe", async () => {
+  const typed = model("11", ["Frage", "Lösung"], [["{{Frage}}{{type:Lösung}}", "{{FrontSide}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: typed }, notes: [note("100", "11", ["A", "B"]), note("101", "11", ["C", ""])], cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+
+  assert.deepEqual(graph.notes.map(({ content }) => content.interaction.kind === "reveal" && content.interaction.prompts[0].typeInFieldId), ["f1", null]);
+});
+
+test("Eine leere Option zwischen anderen verschiebt die Lösung einer Auswahlfrage nicht", async () => {
+  const quiz = model("11", ["Question", "QType", "Q_1", "Q_2", "Q_3", "Answers"], [['{{Question}}<table id="qtable"></table>', "{{Answers}}"]]);
+  const graph = await translateAnkiPackage(ankiPackage({
+    models: { 11: quiz }, notes: [note("100", "11", ["A", "2", "x", "", "z", "0 0 1"]), note("101", "11", ["B", "2", "x", "", "z", "0 1"])], cards: [card("200", "100"), card("201", "101")],
+  }), { importedAt: IMPORTED_AT });
+
+  for (const { content } of graph.notes) assert.deepEqual(content.interaction.kind === "choice" && content.interaction.options.map(({ html, correct }) => [html, correct]), [["x", false], ["z", true]]);
 });

@@ -49,8 +49,9 @@ export function renameTag(tags: readonly string[], from: string, to: string | nu
 export function tagSearchKeys(tags: readonly string[]): string[] {
   const keys = new Set<string>();
   for (const tag of tags) {
-    const parts = tagKey(tag).split("::");
-    for (let depth = 1; depth <= parts.length; depth += 1) keys.add(parts.slice(0, depth).join("::"));
+    const key = tagKey(tag);
+    for (let end = key.indexOf("::"); end !== -1; end = key.indexOf("::", end + 2)) keys.add(key.slice(0, end));
+    keys.add(key);
   }
   return [...keys].sort();
 }

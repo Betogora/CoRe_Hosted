@@ -1,5 +1,5 @@
-import { readAnkiPackage } from "#core/apkgImportInternal.ts";
-import { createImportGraphChunks, describeImportGraph, readSampleMedia, translateAnkiPackage } from "#core/apkgNoteTranslation.ts";
+import { createImportGraphChunks, createImportMediaGroups, describeTranslatedPackage, readSampleMedia, type TranslatedPackage } from "#core/apkgImportGraph.ts";
+import { translateFile } from "./apkgTranslation.ts";
 import {
   APKG_WORKER_PROTOCOL_VERSION,
   APKG_WORKER_VERSION_MESSAGE,
@@ -22,12 +22,12 @@ const post = (message: Unversioned<ApkgWorkerResponse>, transfer: Transferable[]
   workerScope.postMessage({ ...message, version: APKG_WORKER_PROTOCOL_VERSION } as ApkgWorkerResponse, transfer);
 };
 let activeRequestId = "";
-let translatedGraph: Awaited<ReturnType<typeof translateAnkiPackage>> | null = null;
-let mediaSaved: (() => void) | null = null;
+let translatedPackage: TranslatedPackage | null = null;
+let mediaSaved: ((error: string | null) => void) | null = null;
 
-const saveMedia = ({ bytes, ...file }: ImportMediaFile) => new Promise<void>((resolve) => {
-  mediaSaved = resolve;
-  post({ type: "media", requestId: activeRequestId, file: { ...file, bytes: bytes as Uint8Array<ArrayBuffer> } }, [bytes.buffer as ArrayBuffer]);
+const saveMedia = (files: ImportMediaFile[]) => new Promise<void>((resolve, reject) => {
+  mediaSaved = (error) => error === null ? resolve() : reject(new Error(error));
+  post({ type: "media", requestId: activeRequestId, files: files.map((file) => ({ ...file, bytes: file.bytes as Uint8Array<ArrayBuffer> })) }, files.map(({ bytes }) => bytes.buffer as ArrayBuffer));
 });
 
 workerScope.onmessage = async (event) => {
@@ -45,32 +45,31 @@ workerScope.onmessage = async (event) => {
   }
 
   if (request.output.type === "media-saved") {
-    mediaSaved?.();
+    mediaSaved?.(request.output.error);
     return;
   }
 
   if (request.output.type === "serve") {
-    if (!translatedGraph || request.output.requestId !== activeRequestId) {
+    if (!translatedPackage || request.output.requestId !== activeRequestId) {
       post({ type: "error", requestId: request.output.requestId, message: "APKG-Vorschau ist nicht mehr verfügbar." });
       workerScope.close();
       return;
     }
-    const graph = translatedGraph;
-    translatedGraph = null;
-    await serveImportGraph(request.output.port as unknown as ImportGraphPort, createImportGraphChunks(graph), saveMedia);
+    const translated = translatedPackage;
+    translatedPackage = null;
+    const streams = { chunks: createImportGraphChunks(translated), media: createImportMediaGroups(translated.mediaFiles) };
+    await serveImportGraph(request.output.port as unknown as ImportGraphPort, streams, saveMedia);
     post({ type: "served", requestId: activeRequestId });
     return;
   }
 
   const { requestId, file } = request.output;
   try {
-    const pkg = await readAnkiPackage(file as File, (step) => post({ type: "progress", requestId, step }));
-    post({ type: "progress", requestId, step: "translate" });
-    translatedGraph = await translateAnkiPackage(pkg);
+    translatedPackage = await translateFile(file as File, (step) => post({ type: "progress", requestId, step }));
     activeRequestId = requestId;
     post({ type: "progress", requestId, step: "preview" });
-    const descriptor = describeImportGraph(translatedGraph);
-    const sampleMedia = await readSampleMedia(translatedGraph, descriptor.samples);
+    const descriptor = await describeTranslatedPackage(translatedPackage);
+    const sampleMedia = await readSampleMedia(translatedPackage.mediaFiles, descriptor.samples);
     post({ type: "result", requestId, result: { ...descriptor, sampleMedia } as any }, sampleMedia.map((file) => file.bytes.buffer as ArrayBuffer));
   } catch (error) {
     post({ type: "error", requestId, message: error instanceof Error ? error.message : "APKG konnte im Import-Worker nicht gelesen werden." });

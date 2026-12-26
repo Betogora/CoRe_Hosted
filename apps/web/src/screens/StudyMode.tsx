@@ -229,7 +229,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
   // For feedback reports only: a learner is not told why a card came without a variant.
   const variantState = !current || !currentNote ? undefined
     : current.variant ? "variant" : missingVariantReason(currentNote, current.card, currentDeck?.deckSettings, getNow()) ?? variants?.stateOf(current.card.id);
-  const { urls: studyMediaUrls, missing: studyMissingMedia } = useNoteMediaUrls(currentNote?.media, mediaStore);
+  const { urls: studyMediaUrls, missing: studyMissingMedia } = useNoteMediaUrls(currentNote, mediaStore);
   const upcomingCards = React.useMemo(() => {
     const items: Array<{ note: Note; card: Card }> = [];
     for (const key of effectiveReviewSession.remainingInitialKeys) {
@@ -241,10 +241,10 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
     return items;
   }, [current?.sessionInfo.key, effectiveReviewSession.remainingInitialKeys, sessionDecks, sessionNotes]);
   useNoteCardPrefetch(upcomingCards);
-  useNoteMediaPrefetch(upcomingCards.map(({ note }) => note.media), mediaStore);
+  useNoteMediaPrefetch(upcomingCards.map(({ note }) => note), mediaStore);
   // Usually the card after this one: when it comes next, rating only reveals its loaded frame.
   const nextCard = useNextNoteCard(upcomingCards[0] ?? null);
-  const { urls: nextMediaUrls } = useNoteMediaUrls(nextCard?.note.media, mediaStore);
+  const { urls: nextMediaUrls } = useNoteMediaUrls(nextCard?.note, mediaStore);
   const presentedKey = presented ? noteCardKey(presented.note, presented.card) : null;
   const nextKey = nextCard ? noteCardKey(nextCard.note, nextCard.card) : null;
 

@@ -133,7 +133,7 @@ export function CardLibrary({
   // Until the page answers for the selected card, the card counts as loading, not missing.
   const selectedCardLoading = selectedCardMissing && !selectedPage?.loadError && selectedPage?.requestedCardId !== selectedCardId;
   const detailOpen = Boolean(selectedGraph || selectedDeckMissing || selectedCardMissing);
-  const { urls: selectedNoteMediaUrls } = useNoteMediaUrls(selectedGraph?.note.media, mediaStore);
+  const { urls: selectedNoteMediaUrls } = useNoteMediaUrls(selectedGraph?.note, mediaStore);
 
   React.useEffect(() => {
     if (!detailOpen) return;

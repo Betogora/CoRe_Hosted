@@ -23,6 +23,7 @@ import { useLearningContent } from "./useLearningContent.ts";
 import { useLearningClock } from "./useLearningClock.ts";
 import { usePomodoroTimer } from "./usePomodoroTimer.ts";
 import { useWorkspaceSync } from "./useWorkspaceSync.ts";
+import { useNoteLayoutSource } from "./useNoteLayoutSource.ts";
 import { useWorkspaceStore, useWorkspaceValue, WorkspaceStoreContext } from "./useWorkspaceStore.ts";
 import { createWorkspaceStore } from "#data/workspaceStore.ts";
 import { formatSimulationDate } from "#core/simulationClock.ts";
@@ -34,7 +35,7 @@ import { AppNavigation } from "./ui/AppNavigation.tsx";
 import { ActionDialog, EmptyState, SoftPanel } from "./ui/coreUi.tsx";
 import { ToastProvider, useToast } from "./ui/feedbackUi.tsx";
 import { LoadingScreen } from "./LoadingScreen.tsx";
-import { NoteLayoutContext, type NoteLayoutSource } from "./ui/noteLayoutContext.ts";
+import { NoteLayoutContext } from "./ui/noteLayoutContext.ts";
 import { ShellBackContext, type ShellBack } from "./ui/shellBack.ts";
 import { useStableCallback } from "./ui/useStableCallback.ts";
 import { useCardVariantBatch } from "./useCardVariantBatch.ts";
@@ -122,11 +123,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     }).catch(() => { if (active) setMediaStore(null); });
     return () => { active = false; };
   }, [cloudUser, supabase, supabaseUrl]);
-  // Stable across state changes, so cards do not render again; deck names come from the latest state.
-  const noteLayout = React.useMemo<NoteLayoutSource>(() => ({
-    loadNoteTypeSource: async (id) => workspaceRepository?.loadNoteTypeSource(id) ?? null,
-    deckName: (deckId) => workspaceStore.get().state?.decks.find((deck) => deck.id === deckId)?.hierarchyPath.join("::") ?? "",
-  }), [workspaceRepository, workspaceStore]);
+  const noteLayout = useNoteLayoutSource(workspaceRepository, mediaStore, workspaceStore);
   React.useEffect(() => {
     let active = true;
     if (!workspaceRepository) {

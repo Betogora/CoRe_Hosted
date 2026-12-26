@@ -259,10 +259,10 @@ export function createCreationWorkflow({
       const persistence = await commitImport(preview.commitGraph, {
         source: { fileName: preview.fileName, fileSize: preview.fileSize },
         coreMode,
-        async onMedia(file) {
-          const cached = await mediaStore.cacheMedia([{ sha1: file.sha1, name: file.name, size: file.size, mimeType: file.mimeType, bytes: file.bytes }]);
-          if (cached.count !== 1) throw new Error(cached.errors[0] || `Die Mediendatei „${file.name}“ konnte nicht lokal gespeichert werden.`);
-          mediaSha1s.push(file.sha1);
+        async onMedia(files) {
+          const cached = await mediaStore.cacheMedia(files);
+          if (cached.count !== files.length) throw new Error(cached.errors[0] || `Die Mediendatei „${files[0].name}“ konnte nicht lokal gespeichert werden.`);
+          mediaSha1s.push(...files.map(({ sha1 }) => sha1));
         },
         onCommittedCards(count) {
           committedCards += count;

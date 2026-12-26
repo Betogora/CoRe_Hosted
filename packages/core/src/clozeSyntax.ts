@@ -18,17 +18,22 @@ export function clozeAt(value: string, start: number): ClozeToken | null {
   const ordinals = opening[1].split(",").map(Number);
   let braces = 0;
   let hintStart = -1;
+  // A deletion inside the hint ends it and belongs to the text again.
+  let hintEnd = -1;
   for (let cursor = textStart; cursor < value.length; cursor += 1) {
     // A backslash never hides an opening: cards are made for every one.
     if (value[cursor] === "\\" && !isClozeOpening(value, cursor + 1)) { cursor += 1; continue; }
     if (isClozeOpening(value, cursor)) {
       const child = clozeAt(value, cursor);
       if (!child) return null;
+      if (hintStart >= 0 && hintEnd < 0) hintEnd = cursor;
       cursor = child.end - 1;
       continue;
     }
     if (braces === 0 && value.startsWith("}}", cursor)) {
-      return { text: value.slice(textStart, hintStart < 0 ? cursor : hintStart), hint: hintStart < 0 ? "" : value.slice(hintStart + 2, cursor), ordinals, end: cursor + 2 };
+      if (hintStart < 0) return { text: value.slice(textStart, cursor), hint: "", ordinals, end: cursor + 2 };
+      const rest = hintEnd < 0 ? cursor : hintEnd;
+      return { text: value.slice(textStart, hintStart) + value.slice(rest, cursor), hint: value.slice(hintStart + 2, rest), ordinals, end: cursor + 2 };
     }
     if (braces === 0 && hintStart < 0 && value.startsWith("::", cursor)) { hintStart = cursor; cursor += 1; }
     else if (value[cursor] === "{") braces += 1;

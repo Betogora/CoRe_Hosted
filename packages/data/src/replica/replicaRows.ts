@@ -1,4 +1,4 @@
-import { type NoteTextIndex, noteTextIndex } from "#core/coreModel.ts";
+import { type NoteTextIndex, noteTextIndex, tagSearchKeys } from "#core/coreModel.ts";
 import type { Card, CardVariant, Note } from "#core/coreTypes.ts";
 import { sanitizedHtmlText } from "#core/htmlText.ts";
 import {
@@ -94,7 +94,7 @@ export function entryFromRow(row: SqlRow): CardCatalogEntry {
     ...(searchFields === null ? {} : { searchFields: JSON.parse(searchFields as string) }),
     sortText: sortText as string,
     marked: marked === 1,
-    tagKeys: JSON.parse(tagKeys as string),
+    tagKeys: tagSearchKeys(JSON.parse(tagKeys as string)),
     editedAt: editedAt as string | null,
     contentKind: (contentKind as string | null) ?? undefined,
     noteTypeId: noteTypeId as string | null,
@@ -184,9 +184,16 @@ export async function deleteAbandonedNotes(session: SqlSession) {
 
 const NOTE_FIELD_COLUMNS = "id, revision, content_revision, preview, sort_text, marked, tag_keys, content_kind, note_type_id, edited_at, search_text, search_fields";
 const NOTE_FIELD_UPDATES = NOTE_FIELD_COLUMNS.split(", ").slice(1).map((column) => `${column} = excluded.${column}`).join(", ");
+
+/** Without the parents of other keys, which reading derives again: in a deep tag tree they are two thirds of the text. */
+function withoutParents(tagKeys: readonly string[]) {
+  const parents = new Set(tagKeys.map((key) => key.slice(0, Math.max(key.lastIndexOf("::"), 0))));
+  return tagKeys.filter((key) => !parents.has(key));
+}
+
 const noteColumns = (id: string, fields: CatalogNoteFields): SqlValue[] => [
   id, fields.noteRevision ?? 1, fields.noteContentRevision ?? null, fields.frontPreview, fields.sortText.slice(0, 128), fields.marked ? 1 : 0,
-  JSON.stringify(fields.tagKeys), fields.contentKind ?? null, fields.noteTypeId ?? null, fields.editedAt ?? null, fields.normalizedSearchText.slice(0, 4_000),
+  JSON.stringify(withoutParents(fields.tagKeys)), fields.contentKind ?? null, fields.noteTypeId ?? null, fields.editedAt ?? null, fields.normalizedSearchText.slice(0, 4_000),
   fields.searchFields ? JSON.stringify(fields.searchFields) : null,
 ];
 

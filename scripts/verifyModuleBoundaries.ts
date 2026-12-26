@@ -34,7 +34,7 @@ const IMPORT_RULES: readonly ImportRule[] = [
     id: "2 APKG-Interna privat",
     appliesTo: (file) => (inUiLayer(file) || file === "apps/web/src/App.tsx") && !isTest(file),
     forbids: (target) =>
-      /\/src\/(?:apkgImportWorker|apkgImportWorkerProtocol|apkgImportInternal|zipReader|sqliteReader)\.ts$/.test(target),
+      /\/src\/(?:apkgImportWorker|apkgImportWorkerProtocol|apkgTranslation|apkgTranslationWorker|apkgImportInternal|apkgImportGraph|zipReader|ankiCollection|ankiCollectionBinary)\.ts$/.test(target),
     typeImportsAllowed: false,
     remedy: "nur die öffentliche Grenze apps/web/src/apkgImport.ts verwenden, auch für Typen",
   },
@@ -97,7 +97,7 @@ const IMPORT_EXCEPTIONS: readonly ImportException[] = [];
 
 /** Obergrenzen, die nur sinken dürfen: Istwert darüber oder darunter bricht ab. */
 const MODULE_LIMITS: readonly ModuleLimit[] = [
-  { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 392 },
+  { file: "apps/web/src/App.tsx", measure: "Zeilen", max: 389 },
   { file: "apps/web/src/appScreenProps.ts", measure: "Zeilen", max: 119 },
   { file: "apps/web/src/screens/cardList/CardLibrary.tsx", measure: "Zeilen", max: 543 },
   { file: "packages/data/src/cloudRepository.ts", measure: "Zeilen", max: 256 },

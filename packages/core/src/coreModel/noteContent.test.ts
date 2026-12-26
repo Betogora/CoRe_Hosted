@@ -70,6 +70,11 @@ test("Notiztypen mit mehr als zwei Richtungen behalten jede Abfrage und ihre Anw
   assert.deepEqual(noteContentMediaRefs(result.value), ["hund.mp3"]);
 });
 
+test("Medienverweise zählen auch in maskiertem Einbettungscode", () => {
+  const result = parsed(note([field("front", "prompt", '&lt;iframe src="https://example.org/video"&gt;'), field("back", "answer", "Ohne Medien")], { kind: "reveal", prompts: [prompt("anki-0", ["front"], ["back"])] }));
+  assert.deepEqual(noteContentMediaRefs(result.value), ["https://example.org/video"]);
+});
+
 test("Eine Abfrage mit leerer Vorderseite erzeugt wie in Anki keine Karte", () => {
   const empty = { ...back, html: "<br>&nbsp;" };
   assert.deepEqual(parsed(note([front, empty], { kind: "reveal", prompts: [prompt("forward", ["front"], ["back"]), prompt("reverse", ["back"], ["front"])] })).promptKeys, ["forward"]);

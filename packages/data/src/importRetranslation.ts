@@ -47,13 +47,20 @@ export function planRetranslation(note: Note, cards: Card[], source: NoteTypeSou
 
 const MARKER_KEY = "retranslatedTranslatorVersions";
 
-export async function runAccountRetranslation(client: CloudClient, repository: Pick<WorkspaceRepository, "readSyncMetadata" | "writeSyncMetadata" | "saveNoteGraphs" | "loadNotes">): Promise<number> {
+export async function runAccountRetranslation(client: CloudClient, repository: Pick<WorkspaceRepository, "readSyncMetadata" | "writeSyncMetadata" | "saveNoteGraphs" | "loadNotes" | "loadNoteTypeSource" | "applyCloudCatalogPages">): Promise<number> {
   const marker = JSON.stringify(TRANSLATOR_VERSIONS);
   if (await repository.readSyncMetadata(MARKER_KEY) === marker) return 0;
-  const [{ listRetranslationCandidates }, { noteSourceForTranslation, noteTypeSourceForTranslation }] = await Promise.all([
+  const [{ listRetranslationCandidates }, { getAuthenticatedUser, selectKeysetRows }, { noteSourceForTranslation, noteTypeSourceForTranslation, replicatedNoteTypeSourceFromRow, validateAccountRows }] = await Promise.all([
     import("./cloudRepository.ts"),
+    import("./cloudQueries.ts"),
     import("./cloudRepositoryValidation.ts"),
   ]);
+  // An earlier release dropped the files of a note type, and its cursor has moved past them. A stored one that names files is as new.
+  const { id: userId } = await getAuthenticatedUser(client);
+  const noteTypeRows = await selectKeysetRows(client, "note_type_sources", userId, (rows) => validateAccountRows("note_type_sources", rows).map((row) => ({ ...row, id: String(row.id) })));
+  const withFiles = noteTypeRows.flatMap((row) => replicatedNoteTypeSourceFromRow(row) ?? []).filter((source) => source.media && !source.deletedAt);
+  const stored = await Promise.all(withFiles.map((source) => repository.loadNoteTypeSource(source.id)));
+  await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: withFiles.filter((_, index) => stored[index] && !stored[index].media), cursor: 0 }], { keepComplete: true });
   let cursor = "";
   let updated = 0;
   for (;;) {

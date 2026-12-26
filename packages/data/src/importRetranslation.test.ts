@@ -4,6 +4,9 @@ import type { AnkiPackage } from "#core/apkgImportInternal.ts";
 import { translateAnkiPackage, type NoteSource } from "#core/apkgNoteTranslation.ts";
 import { createCardStudy } from "#core/coreModel.ts";
 import type { Card } from "#core/coreTypes.ts";
+import { shownMedia } from "#core/coreModel.ts";
+import { noteTypeSourceToCloudRow } from "./cloudRows.ts";
+import { noteTypeSourceForTranslation, noteTypeSourceFromRow } from "./cloudRepositoryValidation.ts";
 import { planRetranslation } from "./importRetranslation.ts";
 
 const IMPORTED_AT = "2026-10-01T12:00:00.000Z";
@@ -38,6 +41,7 @@ async function importNote(notetype: ReturnType<typeof model>, fields: string[], 
     models: { 1: notetype },
     reviewHistory: { entries: [], totalRows: 0, skippedRows: 0, resetsByCard: {} },
     media: { format: "media-entries", files: [] },
+    detected: { notes: 1, cards: ords.length, reviews: 0 },
   };
   const graph = await translateAnkiPackage(pkg, { importedAt: IMPORTED_AT });
   assert.equal(graph.notes.length, 1);
@@ -73,7 +77,7 @@ test("ein geänderter Inhalt wird aktualisiert, ohne den Lernstand der Karten zu
   assert.equal(next.note.importedContentRevision, next.note.contentRevision);
   assert.equal(next.note.revision, note.revision + 1);
   assert.equal(next.note.updatedAt, UPDATED_AT);
-  assert.deepEqual(next.note.translator, { id: "anki-basic", version: 1 });
+  assert.deepEqual(next.note.translator, { id: "anki-basic", version: 2 });
   assert.deepEqual(next.note.content.tags, ["Geografie"]);
   assert.equal(next.note.content.fields.find((field) => field.role === "answer")?.html, "<b>Paris</b>");
   assert.deepEqual(next.cards, [card]);
@@ -124,9 +128,21 @@ test("eine entfallende Karte ohne Lernstand wird weich gelöscht", async () => {
 
 // Known defect: planRetranslation re-keys the cards before planNoteContentChange, which looks up the deck through the
 // previous content's prompt keys (anki-N) and therefore finds no card; the plan ends as "kept" instead of "updated".
+test("Vorlagendateien des Notiztyps kommen aus der Cloud zurück und überstehen eine Neuübersetzung, auch die eines älteren Imports", async () => {
+  const { note, cards, source, noteSource } = await importNote(CHANGED_BASIC, ["Hauptstadt von Frankreich?", "Paris"], [0]);
+  const row = noteTypeSourceToCloudRow({ ...source, media: { "_logo.png": "a".repeat(40) } }, "00000000-0000-4000-8000-000000000001");
+  const stored = noteTypeSourceForTranslation(noteTypeSourceFromRow(JSON.parse(JSON.stringify(row))))!;
+  assert.deepEqual(stored.media, { "_logo.png": "a".repeat(40) });
+  for (const media of [{}, { "_alt.png": "b".repeat(40) }] as Record<string, string>[]) {
+    const plan = planRetranslation({ ...note, media }, [studied(cards[0])], stored, withFields(noteSource, ["Hauptstadt von Spanien?", "Madrid"]), UPDATED_AT);
+    assert.equal(plan.status, "updated");
+    if (plan.status === "updated") assert.deepEqual(shownMedia(plan.change.next.note!, stored), { ...media, "_logo.png": "a".repeat(40) });
+  }
+});
+
 test("generische anki-N-Schlüssel erhalten den Abfrageschlüssel des besseren Übersetzers", async () => {
   const generic = await importNote(CHANGED_BASIC, ["Hauptstadt von Frankreich?", "Paris"], [0]);
-  assert.deepEqual(generic.note.translator, { id: "generic", version: 7 });
+  assert.deepEqual(generic.note.translator, { id: "generic", version: 10 });
   assert.deepEqual(generic.cards.map((card) => card.promptKey), ["anki-0"]);
   const stock = await importNote(BASIC, ["Hauptstadt von Frankreich?", "Paris"], [0]);
   const card = studied(generic.cards[0]);
@@ -143,7 +159,7 @@ test("generische anki-N-Schlüssel erhalten den Abfrageschlüssel des besseren �
   assert.equal(rekeyed.ankiCardId, card.ankiCardId);
   assert.equal(rekeyed.study, card.study);
   assert.equal(rekeyed.studyRevision, card.studyRevision);
-  assert.deepEqual(plan.change.next.note.translator, { id: "anki-basic", version: 1 });
+  assert.deepEqual(plan.change.next.note.translator, { id: "anki-basic", version: 2 });
   assert.equal(plan.change.next.note.content.fields[1].html, "<b>Paris</b>", "bereinigt wird für den neuen Übersetzer");
   assert.deepEqual(plan.change.previous?.cards, [card]);
 });

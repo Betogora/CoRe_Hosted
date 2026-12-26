@@ -1189,7 +1189,7 @@ const noteDemoLayout: NoteTypeSource = {
   }],
   config: {},
 };
-const noteDemoLayoutSource: NoteLayoutSource = { loadNoteTypeSource: async () => noteDemoLayout, deckName: () => "Pokémon" };
+const noteDemoLayoutSource: NoteLayoutSource = { loadMediaText: async () => null, loadNoteTypeSource: async () => noteDemoLayout, deckName: () => "Pokémon" };
 const noteDemoCases = [
   { id: "roles", title: "Feldrollen · Frage und Antwort mit Trennlinie, Hinweise, Zusatz und Quellen", value: noteDemoContent([noteDemoField("Frage", "prompt", "Welches Hormon senkt den Blutzucker?"), noteDemoField("Antwort", "answer", "Insulin"), noteDemoField("Hinweis", "hint", "Es wird in den Betazellen gebildet."), noteDemoField("Zusatz", "extra", "Insulin fördert die Aufnahme von Glukose."), noteDemoField("Quelle", "source", '<a href="https://www.amboss.com/de">AMBOSS</a>'), noteDemoField("Intern", "note", "Dieses Feld erscheint nur im Editor.")], noteDemoReveal()) },
   { id: "cloze", title: "Lücken · Mehrfachnummern und Hinweise", value: noteDemoContent([noteDemoField("Text", "prompt", "{{c1,3::Insulin::Hinweis: Hormon}} senkt, {{c2::Glukagon}} hebt den Blutzucker.")], { kind: "cloze" }) },

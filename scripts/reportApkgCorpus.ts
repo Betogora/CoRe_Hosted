@@ -1,11 +1,14 @@
 import { existsSync, openAsBlob, readdirSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { readAnkiPackage } from "#core/apkgImportInternal.ts";
 import { translateAnkiPackage, type ApkgNotetypeReport } from "#core/apkgNoteTranslation.ts";
+import { checkImportedPackage, checkSecondImport, type ApkgFinding } from "../tests/support/apkgCheck.ts";
 
-const corpusDir = resolve(process.argv[2] ?? "fixtures/apkg/corpus");
+const source = resolve(process.argv[2] ?? "fixtures/apkg/corpus");
+const single = /\.(?:apkg|colpkg)$/i.test(source);
+const corpusDir = single ? dirname(source) : source;
 const reportPath = resolve("test-results/apkg-corpus/report.json");
 
 function quotas(notetype: ApkgNotetypeReport) {
@@ -26,14 +29,19 @@ async function reportFile(path: string) {
   const name = basename(path);
   const bytes = statSync(path).size;
   try {
-    const graph = await translateAnkiPackage(await readAnkiPackage(Object.assign(await openAsBlob(path), { name })));
+    const ankiPackage = await readAnkiPackage(Object.assign(await openAsBlob(path), { name }));
+    const graph = await translateAnkiPackage(ankiPackage);
     if (graph.report.errors.length) return { file: name, bytes, errors: graph.report.errors };
+    const durationMs = Math.round(performance.now() - startedAt);
+    const heapUsedBytes = process.memoryUsage().heapUsed;
     return {
       file: name,
       bytes,
       errors: [] as string[],
-      durationMs: Math.round(performance.now() - startedAt),
-      heapUsedBytes: process.memoryUsage().heapUsed,
+      durationMs,
+      heapUsedBytes,
+      findings: await checkImportedPackage(ankiPackage, graph),
+      secondImport: await checkSecondImport(ankiPackage, graph),
       report: graph.report,
       notetypes: graph.report.notetypes.map((notetype) => ({ ...notetype, quotas: quotas(notetype) })).sort((left, right) => right.notes - left.notes),
     };
@@ -42,7 +50,16 @@ async function reportFile(path: string) {
   }
 }
 
-const files = existsSync(corpusDir)
+function printFindings(findings: ApkgFinding[]) {
+  const groups = new Map<string, ApkgFinding[]>();
+  for (const finding of findings) {
+    const key = `${finding.problem} (${finding.notetype})`;
+    groups.set(key, [...(groups.get(key) ?? []), finding]);
+  }
+  for (const [key, group] of groups) console.log(`  ! ${key}: ${group.length}, etwa ${group.slice(0, 3).map(({ subject, detail }) => `${subject}${detail ? ` „${detail}“` : ""}`).join("; ")}`);
+}
+
+const files = single ? existsSync(source) ? [basename(source)] : [] : existsSync(corpusDir)
   ? readdirSync(corpusDir).filter((name) => /\.(?:apkg|colpkg)$/i.test(name)).sort()
   : [];
 if (files.length === 0) {
@@ -68,8 +85,12 @@ for (const name of files) {
     const unmapped = notetype.unmappedFields.length ? ` [nicht zugeordnet: ${notetype.unmappedFields.join(", ")}]` : "";
     console.log(`  - ${notetype.name} (${notetype.translator.id} v${notetype.translator.version}): ${notetype.notes} Inhalte – voll ${full} %, generisch ${generic} %, Feldliste ${fieldList} %, nicht darstellbar ${notDisplayable} %${notetype.layout === "original" ? " · Originallayout" : ""}${unmapped}`);
   }
+  printFindings(result.findings);
+  if (result.secondImport) console.log(`  ! ${result.secondImport}`);
+  if (!result.findings.length && !result.secondImport) console.log("  Alle Notizen und Karten geprüft, kein Befund. Ob sie aussehen wie in Anki, zeigt nur der Vergleich mit Anki.");
 }
 
 await mkdir(resolve("test-results/apkg-corpus"), { recursive: true });
 await writeFile(reportPath, `${JSON.stringify({ generatedAt: new Date().toISOString(), corpusDir, reports }, null, 2)}\n`, "utf8");
 console.log(`\nBericht: ${reportPath}`);
+if (reports.some((result) => !result.report || result.findings.length || result.secondImport)) process.exitCode = 1;

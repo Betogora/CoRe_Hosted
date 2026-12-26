@@ -4,7 +4,7 @@ import type { Card, NoteContent, RevealPrompt } from "../coreTypes.ts";
 import { addCardVariant, createCardVariant, getActiveVariants, replaceOutdatedVariants } from "./cards.ts";
 import { createManualNoteContent } from "./creation.ts";
 import { notePromptLabel } from "./noteContent.ts";
-import { createBasicNote, createNote, duplicateNote, planImportedNoteUpdate, planNoteContentChange, planNoteDeletion, planNoteGraphContentChange, removeUnusedNoteMedia } from "./notes.ts";
+import { createBasicNote, createNote, duplicateNote, planImportedNoteUpdate, planNoteContentChange, planNoteDeletion, planNoteGraphContentChange, removeUnusedNoteMedia, shownMedia } from "./notes.ts";
 
 const CREATED_AT = "2026-10-06T10:00:00.000Z";
 const CHANGED_AT = "2026-10-06T11:00:00.000Z";
@@ -365,6 +365,27 @@ test("Vorlagenmedien mit `_` bleiben beim Bearbeiten, Duplizieren und Bereinigen
   assert.deepEqual(edited.note.media, font);
   assert.deepEqual(duplicateNote(graph.note, graph.cards, CHANGED_AT).note.media, font);
   assert.equal(removeUnusedNoteMedia(graph.note, ["_schrift.woff2"], CHANGED_AT), graph.note);
+});
+
+test("Dateien der Vorlage kommen vom Notiztyp, bei älteren Importen von der Notiz, und nur zu Inhalten, die ihre Vorlage zeigen", () => {
+  const note = { media: { "herz.png": "a1", "_logo.png": "b1" }, noteTypeSourceId: "typ", translator: { id: "generic", version: 1 } };
+  const source = { id: "typ", media: { "_logo.png": "b2", "_a.woff2": "c1" } };
+  assert.deepEqual(shownMedia(note, source), { "herz.png": "a1", "_logo.png": "b2", "_a.woff2": "c1" });
+  assert.equal(shownMedia(note, { id: "typ" }), note.media, "Import vor dem Verzeichnis");
+  assert.equal(shownMedia(note, null), note.media);
+  assert.equal(shownMedia({ ...note, translator: { id: "anki-basic", version: 1 } }, source), note.media);
+  assert.equal(shownMedia({ ...note, noteTypeSourceId: "anderer" }, source), note.media);
+});
+
+test("ein Reimport nach dem Umzug der Vorlagendateien nimmt sie einem unbearbeiteten Inhalt ab und lässt sie einem bearbeiteten", () => {
+  const existing = { ...createNote({ content: createBasicNote("deck", "Frage", "Antwort").note.content, deckId: "deck", source: "anki-apkg", noteTypeSourceId: "typ", layoutMedia: { "_logo.png": "b1" }, createdAt: CREATED_AT }).note };
+  const incoming = createNote({ content: createBasicNote("deck", "Neue Frage", "Antwort").note.content, deckId: "deck", source: "anki-apkg", noteTypeSourceId: "typ", createdAt: CHANGED_AT }).note;
+  const media = (note: typeof existing) => {
+    const plan = planImportedNoteUpdate(note, incoming, "typ", CHANGED_AT);
+    return plan.status === "update" ? plan.note.media : null;
+  };
+  assert.deepEqual(media(existing), {});
+  assert.deepEqual(media({ ...existing, contentRevision: 2 }), { "_logo.png": "b1" });
 });
 
 test("eine Inhaltsänderung löscht entfallene Karten nur nach ihrer Regel", () => {

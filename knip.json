@@ -7,6 +7,7 @@
     "packages/*/src/**/*.test.ts",
     "server/**/*.test.ts",
     "api/**/*.ts!",
+    "packages/core/engine/document.ts!",
     "scripts/**/*.{ts,tsx,mjs}!",
     "!scripts/**/*.test.ts!",
     "tests/**/*.{ts,tsx}",
@@ -17,6 +18,7 @@
   "project": [
     "apps/*/src/**/*.{ts,tsx}!",
     "packages/*/src/**/*.ts!",
+    "packages/core/engine/*.ts!",
     "server/**/*.ts!",
     "api/**/*.ts!",
     "scripts/**/*.{ts,tsx,mjs}!",

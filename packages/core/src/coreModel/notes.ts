@@ -2,6 +2,7 @@ import type { Card, CardStudyStatePatch, Note, NoteContent } from "../coreTypes.
 import { stripSanitizedHtml } from "../htmlSafety.ts";
 import { setCardFlag, setCardSuspended } from "./cards.ts";
 import { makeId, stableId } from "../ids.ts";
+import { showsOwnTemplate } from "../originalLayout.ts";
 import { noteContentMediaRefs, parseNoteContent } from "./noteContent.ts";
 import { createCardStudy } from "./reviewState.ts";
 import { mergeImportedTags, normalizeTags } from "./tags.ts";
@@ -29,6 +30,11 @@ interface CreateNoteInput {
 // Anki names template media with a leading `_`; they belong to the original layout, not to the fields.
 const isLayoutMedia = (name: string) => name.startsWith("_");
 export const layoutMediaOf = (media: Record<string, string>) => Object.fromEntries(Object.entries(media).filter(([name]) => isLayoutMedia(name)));
+
+/** The files of a note with those of the template it shows; an import before `NoteTypeSource.media` has both in the note. */
+export function shownMedia(note: Pick<Note, "media" | "translator" | "noteTypeSourceId">, source: { id: string; media?: Record<string, string> } | null | undefined): Record<string, string> {
+  return source?.media && source.id === note.noteTypeSourceId && showsOwnTemplate(note.translator?.id) ? { ...note.media, ...source.media } : note.media;
+}
 
 /** Manual images are named by their SHA-1, so an unmapped SHA-1 name maps to itself. */
 export function noteMediaFor(content: NoteContent, media: Record<string, string> = {}): Record<string, string> {
@@ -322,26 +328,26 @@ function plainText(html: string, textOf: (html: string) => string): string {
 }
 
 export function fieldSearchKey(name: string): string {
-  return name.trim().toLocaleLowerCase("de").replace(/\s+/g, "_");
+  return name.trim().toLowerCase().replace(/\s+/g, "_");
 }
 
 export type NoteTextIndex = { searchText: string; sortText: string; searchFields: Array<{ name: string; text: string }> };
 
 /** `textOf` is the text of sanitized HTML; workers pass one without a DOM. */
 export function noteTextIndex(content: NoteContent, textOf: (html: string) => string = stripSanitizedHtml): NoteTextIndex {
-  const sortField = content.fields.find((field) => field.role === "prompt") ?? content.fields[0];
-  const fieldTexts = content.fields.map((field) => ({ name: fieldSearchKey(field.name), text: plainText(field.html, textOf) }));
+  const sortField = Math.max(content.fields.findIndex((field) => field.role === "prompt"), 0);
+  const fieldTexts = content.fields.map((field) => ({ name: fieldSearchKey(field.name), text: field.html && plainText(field.html, textOf) }));
   const parts = [
     ...fieldTexts.map((field) => field.text),
     ...(content.interaction.kind === "choice" ? content.interaction.options.map((option) => plainText(option.html, textOf)) : []),
     ...content.tags,
   ].filter(Boolean);
   return {
-    searchText: parts.join(" ").toLocaleLowerCase("de").slice(0, SEARCH_TEXT_LIMIT),
-    sortText: (sortField ? plainText(sortField.html, textOf) : "").slice(0, SORT_TEXT_LIMIT),
+    searchText: parts.join(" ").toLowerCase().slice(0, SEARCH_TEXT_LIMIT),
+    sortText: (fieldTexts[sortField]?.text ?? "").slice(0, SORT_TEXT_LIMIT),
     searchFields: fieldTexts
       .filter((field) => field.name && field.text)
-      .map((field) => ({ name: field.name, text: field.text.toLocaleLowerCase("de").slice(0, SEARCH_TEXT_LIMIT) })),
+      .map((field) => ({ name: field.name, text: field.text.toLowerCase().slice(0, SEARCH_TEXT_LIMIT) })),
   };
 }
 
