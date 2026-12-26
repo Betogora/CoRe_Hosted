@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import type { CardScriptInput, CardScriptPage } from "#core/cardScriptProtocol.ts";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import type { CardScriptEvent, CardScriptInput, CardScriptPage } from "#core/cardScriptProtocol.ts";
 import { inspectEngine } from "../../../packages/core/engine/harden.ts";
 import { bundleDocument, ENGINE_FILE, interpreterSource } from "../../../scripts/buildCardScriptEngine.ts";
 import { CARD_SCRIPT_PROBE_HASH, cardScriptProbe } from "../../../tests/e2e/support/cardScriptProbe.ts";
@@ -320,4 +322,102 @@ test("engine: both sides share one page, clicks are played again", () => {
   const result = finished(card(front, { answer: back, events: [click, click] }));
   assert.match(result.question.html, />2<\/button>/);
   assert.match(result.answer.html, /<p id="p">2<\/p>/);
+});
+
+const onQuestion = (target: number, value?: string): CardScriptEvent => ({ side: "question", target, ...(value === undefined ? {} : { value }) });
+const onAnswer = (target: number, value?: string): CardScriptEvent => ({ side: "answer", target, ...(value === undefined ? {} : { value }) });
+/** Every outcome of a machine that has seen the clicks before, beside the one of a machine that has seen nothing. */
+function likeReplay(inputs: CardScriptInput[], budget?: number) {
+  const going = createCardScriptEngine(module, budget);
+  return inputs.map((input) => {
+    const outcome = going(input);
+    assert.deepEqual(outcome, createCardScriptEngine(module, budget)(input), JSON.stringify(input.events));
+    return outcome;
+  });
+}
+
+test("engine: going on from the last click gives what a replay gives, on both sides, for timers, chance, entries and the steps", () => {
+  const side = (name: string) => `<p id="p">0</p><i id="spät"></i><input id="feld"><button id="b">+</button><button id="weg">weg</button>
+    <script>var n = Number(sessionStorage.n || 0); b.onclick = () => { sessionStorage.n = ++n; p.textContent = '${name}' + n + ':' + Math.random() + ':' + Date.now(); setTimeout(() => { spät.append('s' + n); }, 700 * n); };
+    feld.onchange = () => { p.append(feld.value); }; weg.onclick = () => { weg.remove(); document.body.dataset.weg = n; }; setInterval(() => { document.title += '.'; }, 400);</script>`;
+  const input = card(side("vorn"), { answer: side("hinten") });
+  const clicks = [onQuestion(1), onQuestion(1), onQuestion(0, "ä<b>"), onQuestion(99), onQuestion(2), onAnswer(1), onAnswer(0, "x"), onAnswer(1), onAnswer(2), onAnswer(1)];
+  const steps = clicks.map((_click, index) => clicks.slice(0, index + 1));
+  // Also fewer clicks than before, another way from the same place, and a click on the front after one on the back.
+  const outcomes = likeReplay([[], ...steps, clicks.slice(0, 3), [clicks[0], onQuestion(2)], [clicks[0], onAnswer(1)], [clicks[0], onAnswer(1), clicks[1]], [],
+    ...["eins", "zwei"].map((value) => [onQuestion(0, value)]), ...["eins", "zwei"].map((value) => [onAnswer(0, value)])].map((events) => ({ ...input, events })));
+  assert.ok(outcomes.every((outcome) => "result" in outcome));
+  assert.match(JSON.stringify(outcomes[10]), /hinten\d/);
+});
+
+test("engine: a click does not play the card again", () => {
+  const going = createCardScriptEngine(module);
+  const heavy = `<button id="b">0</button><script>for (let i = 0; i < 1e6; i += 1); b.onclick = () => { b.textContent = Number(b.textContent) + 1; }</script>`;
+  const input = card(heavy, { answer: heavy });
+  const time = (events: CardScriptEvent[]) => { const start = performance.now(); assert.ok("result" in going({ ...input, events })); return performance.now() - start; };
+  const whole = time([]);
+  const clicks = Array.from({ length: 8 }, (_one, index) => time(Array.from({ length: index + 1 }, () => onAnswer(0))));
+  assert.ok(Math.min(...clicks) < whole / 3, `${clicks} statt ${whole}`);
+  // A new page still has to be made for a back that has not seen the click.
+  assert.match(JSON.stringify(going({ ...input, events: [onQuestion(0)] })), />1</);
+});
+
+test("engine: what a click left serves no other card, no other showing and not the front", () => {
+  const mark = `<button id="b">b</button><p id="p"></p><script>
+    var seen = () => [typeof spur, localStorage.getItem('spur'), [].spur, document.title, document.body.dataset.spur].join();
+    p.textContent = seen(); b.onclick = () => { p.textContent = seen(); window.spur = 'gesehen'; localStorage.setItem('spur', 'gesehen'); Array.prototype.spur = 'gesehen'; document.title = document.body.dataset.spur = 'gesehen'; };</script>`;
+  const input = card(mark, { answer: mark.replaceAll("gesehen", "Lösung") });
+  const marked = [onQuestion(0), onQuestion(0), onAnswer(0)];
+  const others: Array<Partial<CardScriptInput>> = [{ seed: "karte:1" }, { night: true }, { ordinal: 2 }, { answer: mark }, { question: `${mark} ` }, { media: ["a.png"] }, { files: { "_a.js": "1" } }, { packaged: null }];
+  likeReplay([{ ...input, events: marked }, ...others.flatMap((other) => [{ ...input, ...other }, { ...input, ...other, events: [onQuestion(0)] }, { ...input, events: marked }, { ...input, ...other, events: marked }])]);
+  const going = createCardScriptEngine(module);
+  const front = (events: CardScriptEvent[], more = {}) => { const outcome = going({ ...input, ...more, events }); assert.ok("result" in outcome); return outcome.result.question; };
+  front([onQuestion(0)]);
+  front(marked.slice(1));
+  assert.match(JSON.stringify(going({ ...input, events: marked })), /Lösung/);
+  // The same first click once the back has run and left its marks.
+  for (const events of [[onQuestion(0), onQuestion(0)], [onQuestion(0)], []]) assert.doesNotMatch(JSON.stringify(front(events)), /Lösung/);
+  assert.doesNotMatch(JSON.stringify(front([onQuestion(0)], { seed: "karte:1" })), /gesehen,/);
+});
+
+test("engine: a front that goes on after the look ahead has not seen what the look ahead saw", () => {
+  const front = `<button id="b">b</button><p id="p">-</p><script>setTimeout(() => { window.später = 'schon passiert'; }, 9000); b.onclick = () => { p.textContent = window.später ?? 'noch nicht'; };</script>`;
+  const outcomes = likeReplay([[], [onQuestion(0)], [onQuestion(0), onQuestion(0)]].map((events) => card(front, { events })));
+  for (const outcome of outcomes.slice(1)) assert.match(JSON.stringify(outcome), /noch nicht/);
+});
+
+test("engine: clicks share one budget, and a click that ends the run leaves the clicks before it as they were", () => {
+  const costly = (each: number) => `<button id="b">0</button><button id="ende">Ende</button><button id="neu">neu</button><script>b.onclick = () => { for (let i = 0; i < ${each}; i += 1); b.textContent = Number(b.textContent) + 1; }; ende.onclick = () => { for (;;); }; neu.onclick = () => { neu.offsetHeight; };</script>`;
+  for (const [side, click] of [["question", onQuestion], ["answer", onAnswer]] as const) {
+    const input = card(side === "question" ? costly(600_000) : "<p>x</p>", { answer: side === "answer" ? costly(600_000) : "<p>x</p>" });
+    const flood = Array.from({ length: 7 }, (_one, index) => ({ ...input, events: Array.from({ length: index }, () => click(0)) }));
+    const outcomes = likeReplay(flood, 30_000_000);
+    const last = outcomes.findIndex((outcome) => "refused" in outcome);
+    assert.ok(last > 1 && last < 7, `${side}: ${last}`);
+    assert.deepEqual(outcomes.slice(last).map((outcome) => "refused" in outcome && outcome.refused), outcomes.slice(last).map(() => "too many steps"));
+    // Endless and unknown in the second click; the first one goes on afterwards.
+    const [, endless, , unknown, , on] = likeReplay([[click(0)], [click(0), click(1)], [click(0)], [click(0), click(2)], [click(0)], [click(0), click(0)]].map((events) => ({ ...input, events })), 30_000_000);
+    assert.equal("refused" in endless && endless.refused, "too many steps");
+    assert.equal("refused" in unknown && unknown.refused, "element.offsetHeight");
+    assert.match(JSON.stringify(on), />2</);
+  }
+});
+
+test("engine: the look ahead has one budget for all clicks", () => {
+  const front = `<button id="b">b</button><p id="p">-</p><script>b.onclick = () => { p.append('x'); setTimeout(() => { for (let i = 0; i < 3.6e6; i += 1); p.append('spät'); }, 5000); };</script>`;
+  const outcomes = likeReplay([1, 2, 3].map((count) => card("<p>x</p>", { answer: front, events: Array.from({ length: count }, () => onAnswer(0)) })));
+  assert.deepEqual(outcomes.map((outcome) => "result" in outcome && outcome.result.answer.late), [false, false, true]);
+});
+
+test("engine: what is kept for clicks stays small, whatever the cards allocate", () => {
+  setFlagsFromString("--expose-gc");
+  const collect = runInNewContext("gc") as () => void;
+  const held = () => { collect(); return process.memoryUsage().arrayBuffers / 1024 / 1024; };
+  const going = createCardScriptEngine(module);
+  const before = held();
+  for (const megabytes of [1, 8, 40]) {
+    const page = `<button id="b">b</button><script>window.all = Array.from({ length: ${megabytes} }, (_, index) => new Uint8Array(1e6).fill(index + 1)); b.onclick = () => { b.textContent += '!'; };</script>`;
+    for (let index = 0; index < 6; index += 1) for (const events of [[], [onQuestion(0)]]) assert.ok("result" in going(card(page, { seed: `${megabytes}:${index}`, events })));
+    assert.ok(held() - before < 52, `${megabytes} MB je Karte: ${held() - before} MB`);
+  }
 });
