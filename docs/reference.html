@@ -12174,6 +12174,11 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 </tr>
 </thead>
 <tbody><tr>
+<td>2026-12-26</td>
+<td>Sicherung, Migration, Release</td>
+<td>Import und Scripts von Anki-Karten: Vorher Sicherung (104.585 Zeilen, 77 Tabellen, 3.549 Medien, 887 MB) und Rückspielprobe mit gleichen Zeilen und Medien. PR #269 gemergt (<code>ca3c0cbc</code>), danach <code>20261226120000_vorlagendateien</code> per <code>supabase db push --linked</code>, <code>verify_schema_v1.sql</code> grün, <code>migration list --linked</code> gleich. Vorher und nachher gleich: 59 Notiztypen, 10.407 Notizen, 12.335 Karten, 6.650 Bewertungen, 3.547 Medienzeilen. Danach PR #277 (<code>4a88fb08</code>) und #279 (<code>e141ca01</code>) gemergt. Deployment von <code>e141ca01</code> erfolgreich, Startseite und Script-Interpreter in Chromium und WebKit ohne Anmeldung geprüft; Hosted-Smoke mit Anmeldung nicht ausgeführt.</td>
+</tr>
+<tr>
 <td>2026-12-23</td>
 <td>Umzug, Release</td>
 <td>Umzug aller 6 Konten in das neue Anfangsschema <code>20261223150000_anfangsschema</code>. Vorher Sicherung (53.263 Zeilen, 53 Tabellen, 3.549 Medien, 887 MB) und Rückspielprobe mit gleichen Zeilen und Medien. Umzugsskript außerhalb des Repositorys in 36 s in einer Transaktion, danach <code>verify_schema_v1.sql</code> grün. Vorher und nachher gleich: 9.901 Karten, 6.635 Bewertungen, 3.547 Medienzeilen, 342 Stapel. Offene Konflikte 537 → 0; 533 zu Unrecht gelöschte Inhalte sind zurück, 4 Konflikte zu nicht mehr vorhandenen Stapeln entfallen. PR #262 gemergt (<code>f58f189d</code>), Production-Deployment erfolgreich, alte App wird mit PT426 abgewiesen. Mit einem echten Konto wurde nicht angemeldet. Alte Tabellen liegen im Schema <code>umzug_alt</code>.</td>
