@@ -69,7 +69,7 @@ function createCard(note: Note, deckId: string, promptKey: string, createdAt: st
 }
 
 export function createNote(input: CreateNoteInput): { note: Note; cards: Card[] } {
-  const parsed = parseOrThrow(input.content);
+  const parsed = parseOrThrow(input.content, input.translator?.id);
   const createdAt = input.createdAt ?? new Date().toISOString();
   const note: Note = {
     id: input.id ?? makeId(),
@@ -105,8 +105,8 @@ function assertNoteCards(note: Note, cards: readonly Card[]): void {
   if (new Set(cards.map((card) => card.promptKey)).size !== cards.length) throw new Error("Ein Abfrageschlüssel ist mehrfach vergeben.");
 }
 
-function parseOrThrow(content: unknown) {
-  const parsed = parseNoteContent(content);
+function parseOrThrow(content: unknown, translatorId: string | undefined) {
+  const parsed = parseNoteContent(content, translatorId);
   if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
   return parsed;
 }
@@ -142,17 +142,18 @@ export function planNoteContentChange(
   previous: { note: Note; cards: readonly Card[] },
   nextContent: unknown,
   updatedAt = new Date().toISOString(),
+  nextTranslatorId = previous.note.translator?.id,
 ): { changed: boolean; note: Note; keptCards: Card[]; newCards: Card[]; removedCards: Card[] } {
   assertNoteCards(previous.note, previous.cards);
   if (previous.note.deletedAt !== null || previous.cards.some((card) => card.deletedAt !== null)) {
     throw new Error("Gelöschte Inhalte oder Karten können nicht geändert werden.");
   }
-  const previousParsed = parseOrThrow(previous.note.content);
+  const previousParsed = parseOrThrow(previous.note.content, previous.note.translator?.id);
   const cardsByKey = new Map(previous.cards.map((card) => [card.promptKey, card]));
   // Another device may still be sending the cards of a content whose prompts it changed.
   const deckId = (previousParsed.promptKeys.map((key) => cardsByKey.get(key)).find((card) => card !== undefined) ?? previous.cards[0])?.deckId;
   if (deckId === undefined) throw new Error("Dem Inhalt ist keine Karte zugeordnet.");
-  const parsed = parseOrThrow(nextContent);
+  const parsed = parseOrThrow(nextContent, nextTranslatorId);
   const changed = JSON.stringify(parsed.value) !== JSON.stringify(previousParsed.value);
   // Tags are no content change, like the mark: a tag edit keeps contentRevision so reimports still update the fields.
   const contentChanged = changed && JSON.stringify({ ...parsed.value, tags: [] }) !== JSON.stringify({ ...previousParsed.value, tags: [] });
@@ -229,7 +230,9 @@ export function planImportedNoteUpdate(
   const contentChanged = !locallyEdited && !keepContent
     && (existing.noteTypeSourceId !== noteTypeSourceId || JSON.stringify({ ...existing.content, tags: [] }) !== JSON.stringify({ ...incoming.content, tags: [] }));
   const importedAnkiModifiedAt = incoming.importedAnkiModifiedAt ?? existing.importedAnkiModifiedAt;
-  const tagsChanged = JSON.stringify(tags) !== JSON.stringify(existing.content.tags)
+  const layoutMedia = layoutMediaOf(incoming.media);
+  const metadataChanged = Object.entries(layoutMedia).some(([name, sha1]) => existing.media[name] !== sha1)
+    || JSON.stringify(tags) !== JSON.stringify(existing.content.tags)
     || JSON.stringify(importedTags) !== JSON.stringify(existing.importedTags)
     || importedAnkiModifiedAt !== existing.importedAnkiModifiedAt;
   const note: Note = contentChanged
@@ -246,8 +249,8 @@ export function planImportedNoteUpdate(
       revision: existing.revision + 1,
       updatedAt,
     }
-    : tagsChanged
-      ? { ...existing, content: { ...existing.content, tags }, importedTags, importedAnkiModifiedAt, revision: existing.revision + 1, updatedAt }
+    : metadataChanged
+      ? { ...existing, content: { ...existing.content, tags }, media: { ...existing.media, ...layoutMedia }, importedTags, importedAnkiModifiedAt, revision: existing.revision + 1, updatedAt }
       : existing;
   return { status: "update", note, locallyEdited };
 }

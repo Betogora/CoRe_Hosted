@@ -14,16 +14,16 @@ export function planRetranslation(note: Note, cards: Card[], source: NoteTypeSou
   if (!translated) return { status: "kept" };
   let plan: ReturnType<typeof planNoteContentChange>;
   try {
-    plan = planNoteContentChange({ note, cards }, translated.content, updatedAt);
+    plan = planNoteContentChange({ note, cards }, translated.content, updatedAt, translated.translator.id);
   } catch {
     return { status: "kept" };
   }
   if (!plan.changed) return { status: "unchanged" };
-  // Generic and field-list cards are keyed by their Anki template ordinal; when the better translator names that
-  // prompt, the card keeps its identity and study state under the new key instead of being replaced.
+  // Generic and field-list cards are keyed by their Anki template ordinal, cloze cards by the number above it; when the
+  // better translator names that prompt, the card keeps its identity and study state under the new key.
   const renamedByKey = new Map(plan.removedCards.flatMap((card) => {
-    const ordinal = /^anki-(\d+)$/.exec(card.promptKey)?.[1];
-    return ordinal === undefined ? [] : [[translated.promptKey(Number(ordinal)), card] as const];
+    const [, kind, number] = /^(anki-|cloze:)(\d+)$/.exec(card.promptKey) ?? [];
+    return kind ? [[translated.promptKey(Number(number) - (kind === "cloze:" ? 1 : 0)), card] as const] : [];
   }));
   const renamed: Card[] = [];
   const newCards = plan.newCards.filter((card) => {

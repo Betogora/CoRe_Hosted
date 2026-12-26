@@ -96,14 +96,20 @@ export function ensureTextContrast(color: string, background: string): string {
   const lightness = (max + min) / 2;
   const saturation = max === min ? 0 : (max - min) / (1 - Math.abs(2 * lightness - 1));
   const lighten = colorContrast("#ffffff", background) > colorContrast("#000000", background);
-  for (let step = 1; step <= 255; step += 1) {
+  // Contrast only grows with the step, so halving finds the smallest one that suffices.
+  let result = lighten ? "#ffffff" : "#000000";
+  for (let low = 1, high = 255; low <= high;) {
+    const step = Math.floor((low + high) / 2);
     const nextLightness = lighten ? lightness + (1 - lightness) * step / 255 : lightness * (1 - step / 255);
     const chroma = (1 - Math.abs(2 * nextLightness - 1)) * saturation;
     const value = nextLightness + chroma / 2;
     const candidate = hsvToHex({ hue: hsv.hue, value, saturation: value === 0 ? 0 : chroma / value });
-    if (colorContrast(candidate, background) >= 4.5) return candidate;
+    if (colorContrast(candidate, background) >= 4.5) {
+      result = candidate;
+      high = step - 1;
+    } else low = step + 1;
   }
-  return lighten ? "#ffffff" : "#000000";
+  return result;
 }
 
 export function resolveCssColor(input: string, background = "#ffffff"): string | null {

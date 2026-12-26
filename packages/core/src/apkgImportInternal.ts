@@ -76,16 +76,17 @@ export function normalizeAnkiReviewHistory(rows: unknown, { schedulerV1 = false 
     const reviewId = String(row.id ?? "").trim();
     const cardId = String(row.cid ?? row.cardId ?? "").trim();
     const answeredAtMs = Number(reviewId);
+    const dated = answeredAtMs > 0 && answeredAtMs < Date.UTC(10_000, 0);
     const reviewType = Number(row.type);
     const rawEase = Number(row.ease);
     // Anki's v2 upgrade moves Good and Easy of v1 learning rows up by one button (`v2_upgrade.sql`).
     const ease = schedulerV1 && (reviewType === 0 || reviewType === 2) && (rawEase === 2 || rawEase === 3) ? rawEase + 1 : rawEase;
     const rating = ANKI_RATING_BY_EASE[ease];
-    if (reviewType === 4 && Number(row.factor) === 0 && cardId && Number.isFinite(answeredAtMs) && answeredAtMs > 0) {
+    if (reviewType === 4 && Number(row.factor) === 0 && cardId && dated) {
       const resetAt = new Date(answeredAtMs).toISOString();
       if (!resetsByCard[cardId] || resetsByCard[cardId] < resetAt) resetsByCard[cardId] = resetAt;
     }
-    if (!reviewId || !cardId || !rating || !Number.isFinite(answeredAtMs) || answeredAtMs <= 0 || !Number.isInteger(reviewType) || reviewType < 0 || reviewType > 3) {
+    if (!reviewId || !cardId || !rating || !dated || !Number.isInteger(reviewType) || reviewType < 0 || reviewType > 3) {
       skippedRows += 1;
       continue;
     }
@@ -165,8 +166,9 @@ function getDecksFromCollection(colRows: SqliteRow[]) {
   // The collection's JSON column holds an object of decks; it is deliberately not validated here.
   const deckMap = parseJson(first.decks, {}) as Record<string, SqliteRow>;
 
-  return Object.values(deckMap).map((deck) => ({
-    id: String(deck.id ?? ""),
+  // Of an id beyond 2^53 only the key keeps all digits.
+  return Object.entries(deckMap).map(([id, deck]) => ({
+    id,
     name: deck.name ?? "Anki Deck",
     filtered: Number(deck.dyn ?? 0) === 1,
   }));
@@ -375,19 +377,21 @@ async function readAnkiMediaIndex(archive: ZipArchive): Promise<AnkiPackage["med
       sha1: entry.sha1 as string | null,
       size: entry.size,
     }));
-  const files: AnkiPackageMediaFile[] = [];
-  for (const descriptor of descriptors) {
-    const entry = archive.getEntry(descriptor.zipEntryName);
-    if (!descriptor.name || !entry) continue;
+  const files = descriptors.flatMap(({ zipEntryName, name, sha1, size }) => {
+    const entry = archive.getEntry(zipEntryName);
+    if (!name || !entry) return [];
     const readBytes = async () => maybeDecompressZstdBytes(await entry.readBytes()) as Uint8Array<ArrayBuffer>;
-    let { sha1, size } = descriptor;
-    if (sha1 === null) {
-      const bytes = await readBytes();
-      sha1 = await sha1Hex(bytes);
-      size = bytes.length;
+    return [{ name, sha1: sha1 ?? "", size, mimeType: inferMimeType(name), readBytes }];
+  });
+  // Reading and hashing mostly wait, so a few files at once take a fraction of the time and still little memory.
+  const unhashed = files.filter((file) => !file.sha1).values();
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (const file of unhashed) {
+      const bytes = await file.readBytes();
+      file.sha1 = await sha1Hex(bytes);
+      file.size = bytes.length;
     }
-    files.push({ name: descriptor.name, sha1, size, mimeType: inferMimeType(descriptor.name), readBytes });
-  }
+  }));
   return { format: isLegacy ? "legacy-json" : "media-entries", files };
 }
 

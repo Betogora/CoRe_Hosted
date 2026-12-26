@@ -147,6 +147,19 @@ test("Feld-HTML wird nach dem Inhaltsvertrag bereinigt und Medien werden gesamme
   assert.deepEqual(noteContentMediaRefs(result.value), ["a.png", "b.mp3", "c&d.png"]);
 });
 
+test("Generische Importe behalten Inline-Gestaltung für das Originallayout, aber nichts Aktives", () => {
+  const styled = note([
+    field("f0", "prompt", '<div style="font-size:22px;margin:0 0 12px;background:url(https://tracker.example/p.png)" onclick="x()">drive</div><script>x()</script>'), back,
+  ], { kind: "reveal", prompts: [prompt("anki-0", ["f0"], ["back"])] });
+  const html = (translatorId?: string) => {
+    const result = parseNoteContent(styled, translatorId);
+    return result.ok && result.value.fields[0].html;
+  };
+  assert.equal(html("generic"), '<div style="font-size:22px;margin:0 0 12px">drive</div>');
+  assert.equal(html("anki-basic"), "<div>drive</div>");
+  assert.equal(html(), "<div>drive</div>");
+});
+
 test("Strukturfehler werden mit deutschen Meldungen abgewiesen", () => {
   rejected({ schemaVersion: 2, fields: [front], interaction: { kind: "cloze" } }, /Version/);
   rejected(note([front, { ...back, id: "front" }], { kind: "reveal", prompts: [prompt("forward", ["front"], ["back"])] }), /Feld-IDs/);

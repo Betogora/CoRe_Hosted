@@ -61,9 +61,10 @@ Karte
 
 - Review, Vorschau, Editor und Importvorschau zeigen dieselbe Karte gleich, im CoRe-Design.
 - Beim Aufdecken bleibt die Frage stehen; die Antwort folgt und wiederholt die Frage nicht.
+- Generisch übersetzte Importe zeigen auch im CoRe-Design Text, Reihenfolge, Abschnitte und Bilder ihrer Vorlage, nur nicht deren Gestaltung. Was die Vorlage versteckt oder erst ein Script oder Bedienelement zeigt, steht vorn nicht und folgt nach der Antwort als Zusatz. `Zusatz`, `Quelle` und `Notiz` bleiben vorn auch dann aus, wenn die Vorlage sie dort zeigt. Baut erst ein Script die Vorderseite auf, stehen die Fragefelder unter dem Text, den die Vorlage selbst zeigt; eingeklappte Abschnitte sind dann Hinweise und folgen darunter. Eine Lücke, die Anki eintippen lässt, bleibt eine gezeigte Lücke; Eintippen gibt es nur bei Frage und Antwort.
 - Single Choice deckt mit der Auswahl auf, Multiple Choice und Kprim erst nach ausdrücklicher Prüfung.
 - **Ausnahme Originallayout** ([ADR-047](../decisions.md#adr-047--originallayout-importierter-karten)): Generisch übersetzte Importe, deren Notiztyp ohne Script eigene Bausteine gestaltet, erscheinen ohne Schalter im Layout ihres Autors, mit CoRe-Bedienung. Passt das CSS nur Ankis Standardkarte an (etwa Schrift, Farben, Bildgröße, Lücken), gilt das CoRe-Design. Auch hier bleibt die Frage beim Aufdecken stehen: Zeigt die Rückseite einer Frage–Antwort-Karte nichts von der Frage, setzt CoRe sie davor; wiederholt sie einen Teil, gilt das Layout des Autors. Bei leerer Vorderseite gilt das CoRe-Design mit Hinweis.
-- Formeln werden gesetzt; bei Fehlern bleibt der Quelltext sichtbar.
+- Formeln werden gesetzt, ein `[latex]`-Block als Text mit seinen Formeln; bei Fehlern bleibt der Quelltext sichtbar.
 - Skripte aus Karten werden nie ausgeführt.
 
 ### Tags

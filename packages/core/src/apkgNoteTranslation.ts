@@ -22,10 +22,12 @@ import {
   normalizeTags,
   splitAnkiSystemTags,
 } from "./coreModel.ts";
-import { ankiReviewId, makeId, stableId } from "./ids.ts";
+import { closeClozes, nextCloze } from "./clozeSyntax.ts";
+import { ankiReviewId, makeId, stableContentHash, stableId } from "./ids.ts";
+import { sanitizeNoteHtml } from "./htmlSafety.ts";
 import { cssMediaNames, hasOwnDesign, needsScript } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
-import { compileSafeTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
+import { compileSafeTemplate, fieldUses, rubyText, scriptFieldUses, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
 import { sha1DigestHex } from "./sha1.ts";
 
@@ -132,6 +134,13 @@ interface NotetypePlan {
    * `maskSvgs` holds the texts of `maskMedia` and is missing when the package media are unavailable.
    */
   content(values: string[], maskSvgs?: ReadonlyMap<string, string>): Omit<NoteContent, "tags"> | null;
+  /** Takes the notes that `content` refuses. */
+  otherwise?: NotetypePlan;
+}
+
+function translateValues(plan: NotetypePlan, values: string[], maskSvgs?: ReadonlyMap<string, string>): { content: Omit<NoteContent, "tags">; plan: NotetypePlan } | null {
+  const content = plan.content(values, maskSvgs);
+  return content ? { content, plan } : plan.otherwise ? translateValues(plan.otherwise, values) : null;
 }
 
 interface AnkiModel {
@@ -148,13 +157,18 @@ interface AnkiModel {
 
 const BASIC = { id: "anki-basic", version: 1 };
 const CLOZE = { id: "anki-cloze", version: 1 };
-const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 3 };
+const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 4 };
 const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 3 };
 const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 1 };
 const ANKING = { id: "anking", version: 4 };
-const GENERIC = { id: "generic", version: 6 };
-const FIELD_LIST = { id: "field-list", version: 3 };
+const GENERIC = { id: "generic", version: 7 };
+const FIELD_LIST = { id: "field-list", version: 4 };
 const DAY_MS = 86_400_000;
+
+/** Null for a time beyond year 9999: some generators write milliseconds or arbitrary numbers into Anki's seconds. */
+function ankiDate(milliseconds: number): string | null {
+  return milliseconds > 0 && milliseconds < Date.UTC(10_000, 0) ? new Date(milliseconds).toISOString() : null;
+}
 
 function plainText(html: string): string {
   return html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, " ")
@@ -163,7 +177,7 @@ function plainText(html: string): string {
 }
 
 function hasContent(html: string): boolean {
-  return plainText(html).length > 0 || /<(?:img|audio|video)\b|\[sound:/i.test(html);
+  return plainText(html).length > 0 || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html);
 }
 
 function decodeHtmlEntities(value: string): string {
@@ -179,18 +193,23 @@ function firstImageSource(html: string): string {
   return match ? decodeHtmlEntities(match[1] ?? match[2] ?? match[3] ?? "").trim() : "";
 }
 
-/** Template media of a note type: `_`-prefixed files, by Anki convention, that its CSS or static template HTML names. */
-function layoutMediaNames(model: AnkiModel): string[] {
-  const css = cssMediaNames(model.css);
-  const html = model.templates.flatMap((template) => [...`${template.front}${template.back}`.matchAll(/\ssrc\s*=\s*["']([^"'{}]+)["']/gi)].map((match) => match[1]));
-  return [...new Set([...css, ...html].map((name) => name.trim()).filter((name) => name.startsWith("_")))];
+/**
+ * Template media of a note type: `_`-prefixed files, by Anki convention, that its template HTML and, for the original
+ * layout, its CSS name. A name may hold fields, as in `_flag-{{Country}}.svg`.
+ */
+function layoutMediaNames(model: AnkiModel, withCss: boolean): string[] {
+  const html = model.templates.flatMap((template) => [...`${template.front}${template.back}`.matchAll(/\ssrc\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].map((match) => match[1] ?? match[2]));
+  return [...new Set([...(withCss ? cssMediaNames(model.css) : []), ...html].map((name) => name.trim()).filter((name) => name.startsWith("_")))];
 }
 
-/** Anki's `{{furigana:…}}`: `漢字[かんじ]` becomes ruby text; `[sound:…]` stays, as in Anki. */
-function furigana(html: string, mode: "furigana" | "kana" | "kanji"): string {
-  return html.replace(/ ?([^ >[\]]+?)\[([^\]]+?)\]/g, (match, base: string, reading: string) =>
-    reading.startsWith("sound:") ? match : mode === "kana" ? reading : mode === "kanji" ? base : `<ruby>${base}<rt>${reading}</rt></ruby>`);
-}
+const filledMediaName = (name: string, model: AnkiModel, values: string[]) =>
+  name.replace(/\{\{([^}]*)\}\}/g, (_match, field: string) => plainText(values[model.fields.indexOf(field.split(":").at(-1)!.trim())] ?? ""));
+
+/** Old templates may switch to `<%Field%>`, which Anki still reads beside its own braces. */
+const templateText = (source: unknown) => {
+  const text = String(source ?? "");
+  return text.includes("{{=<% %>=}}") ? text.replaceAll("{{=<% %>=}}", "").replace(/<%([^%]*)%>/g, "{{$1}}") : text;
+};
 
 function normalizeModel(raw: any): AnkiModel {
   const config = raw?.config ?? {};
@@ -206,8 +225,8 @@ function normalizeModel(raw: any): AnkiModel {
     templates: templates.map((template, index) => ({
       ordinal: Number(template.ord ?? index),
       name: String(template.name ?? `Karte ${index + 1}`),
-      front: String(template.qfmt ?? ""),
-      back: String(template.afmt ?? ""),
+      front: templateText(template.qfmt),
+      back: templateText(template.afmt),
       targetDeckId: template.did == null ? null : String(template.did),
     })),
     config: jsonSafe(config),
@@ -242,8 +261,8 @@ interface TemplateRef {
   hidden: boolean;
   /** Static text on the same line before and after the field, and the line above it. */
   line: { before: string; after: string; previous: string };
-  /** `href="…{{Field}}…"`: the field holds a link target. */
-  href: boolean;
+  /** `href="…{{Field}}…"`: the field holds a link target, or only a part of one after a fixed address. */
+  href: "target" | "part" | null;
 }
 
 const BLOCK_BREAK = /<(?:br|p|hr|li|tr|table|h[1-6])\b[^>]*>|<\/(?:p|li|tr|table|h[1-6])>/i;
@@ -285,7 +304,7 @@ function analyzeTemplate(source: string, model: AnkiModel) {
   scan(ast.nodes);
   const refs: TemplateRef[] = [];
   let answerSide = false;
-  const visit = (nodes: SafeTemplateAstNode[], conditions: number[], negations: number[], behindButton: boolean) => {
+  const visit = (nodes: SafeTemplateAstNode[], conditions: number[], negations: number[], buttons: number[]) => {
     nodes.forEach((node, index) => {
       if (node.kind === "text") {
         if (/<hr\b[^>]*\bid\s*=\s*["']?answer\b/i.test(node.value)) answerSide = true;
@@ -294,12 +313,13 @@ function analyzeTemplate(source: string, model: AnkiModel) {
       } else if (node.kind === "conditional") {
         const ordinal = model.fields.indexOf(node.sourceName);
         const button = node.children.some((child) => child.kind === "text" && /<button\b|\sonclick\s*=/i.test(child.value));
-        visit(node.children, node.inverted || ordinal < 0 ? conditions : [...conditions, ordinal], node.inverted && ordinal >= 0 ? [...negations, ordinal] : negations, behindButton || button);
+        visit(node.children, node.inverted || ordinal < 0 ? conditions : [...conditions, ordinal], node.inverted && ordinal >= 0 ? [...negations, ordinal] : negations, button ? [...buttons, ordinal] : buttons);
       } else {
         const ordinal = model.fields.indexOf(node.sourceName);
         if (ordinal < 0) return;
         const previous = nodes[index - 1]?.kind === "text" ? (nodes[index - 1] as { value: string }).value : "";
-        const href = /\shref\s*=\s*["'][^"']*$/i.test(previous);
+        const address = /\shref\s*=\s*["']([^"']*)$/i.exec(previous);
+        const href = !address ? null : address[1].trim() ? "part" : "target";
         // Other attributes only style the card; `src` keeps showing the field until image sources are translated.
         if (inTag.has(node) && !href && !/\ssrc\s*=\s*["']?[^"'<>]*$/i.test(previous)) return;
         const before = visibleText.get(nodes[index - 1]) ?? "";
@@ -310,7 +330,7 @@ function analyzeTemplate(source: string, model: AnkiModel) {
           conditions,
           negations,
           answerSide,
-          behindButton,
+          behindButton: buttons.includes(ordinal),
           hidden: /<[a-z][^>]*display\s*:\s*none/i.test(previous.slice(previous.lastIndexOf("</") + 1)),
           line: {
             before: staticText(before.split(BLOCK_BREAK).at(-1)!).replace(LEADING_SEPARATOR, ""),
@@ -322,22 +342,43 @@ function analyzeTemplate(source: string, model: AnkiModel) {
       }
     });
   };
-  visit(ast.nodes, [], [], false);
+  visit(ast.nodes, [], [], []);
   return { refs, hasAnswerMarker: answerSide };
 }
 
+const fieldNames = (uses: string[]) => new Set(uses.map((use) => use.slice(2, -2).split(":").at(-1)!.trim()));
+
+/** The fields only a script names; one that also fills an attribute, such as a colour, is no text there either. */
+function scriptedFieldNames(model: AnkiModel): Set<string> {
+  const source = templateSource(model);
+  const elsewhere = fieldNames(fieldUses(source.replace(/<script\b[\s\S]*?<\/script>/gi, "")));
+  return new Set([...fieldNames(scriptFieldUses(source))].filter((name) => !elsewhere.has(name)));
+}
+
+/** A field that only sets something for a script, such as `Shuffle: true`, holds no content of the note. */
+const withoutSwitches = (fields: NoteField[], scripted: ReadonlySet<string>) => fields.map((field) =>
+  field.role === "extra" && scripted.has(field.name) && /^(?:true|false|yes|no|on|off|[yn])$/i.test(plainText(field.html)) ? { ...field, role: "note" as const } : field);
+
 const isHint = (ref: TemplateRef) => ref.filters.includes("hint");
 const isTypeIn = (ref: TemplateRef) => ref.filters.includes("type");
-const ttsLanguage = (ref: TemplateRef) => ref.filters.find((filter) => filter.startsWith("tts "))?.split(/\s+/)[1] ?? null;
+const ttsLanguage = (ref: TemplateRef) => ref.filters.find((filter) => filter.startsWith("tts "))?.split(/\s+/)[1]?.replace("_", "-") ?? null;
 const isDisplayed = (ref: TemplateRef) => !isHint(ref) && !isTypeIn(ref) && ttsLanguage(ref) === null && !ref.href && !ref.behindButton;
 
-function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ordinal: number) => string): NotetypePlan {
+/** `folding` lets folded fields of a front be hints below its open ones; a note that fills none of those asks with the folded ones. */
+function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ordinal: number) => string, folding = true): NotetypePlan {
   const cloze = model.kind === 1;
   const roles: Record<string, FieldRole> = {};
   const assign = (ordinal: number, role: NoteFieldRole) => { roles[model.fields[ordinal]] ??= role; };
   const prompts: RevealPrompt[] = [];
   const speech = new Map<number, string>();
   const rubyModes = new Map<number, "furigana" | "kana" | "kanji">();
+  const concealed = new Set<string>();
+  const folds = new Set<number>();
+  /** Per front with folded fields: those and the open ones above them. */
+  const folded: { open: number[]; below: number[] }[] = [];
+  // What only a script writes onto the card follows the answer, as other concealed fields do. The known types name no
+  // content there, only switches such as AnKing's `One by one`.
+  const scriptedFields = translator === GENERIC ? scriptedFieldNames(model) : new Set<string>();
   model.fields.forEach((name, ordinal) => {
     if (METADATA_FIELD.test(name.trim())) assign(ordinal, "note");
     else if (SOURCE_FIELD.test(name.trim())) assign(ordinal, "source");
@@ -346,25 +387,53 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
 
   for (const template of model.templates) {
     const front = analyzeTemplate(template.front, model);
+    // A front without any field of its own names them in a script or, failing that, in an attribute; a class or style holds no text.
+    if (!front.refs.length) front.refs = analyzeTemplate(scriptFieldUses(template.front).join(" "), model).refs;
+    if (!front.refs.length) front.refs = analyzeTemplate(fieldUses(template.front.replace(/\s(?:class|style)\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")).join(" "), model).refs;
     const back = analyzeTemplate(template.back, model);
     const frontOrdinals = new Set(front.refs.map((ref) => ref.ordinal));
     for (const ref of [...front.refs, ...back.refs]) {
       const language = ttsLanguage(ref);
       if (language) speech.set(ref.ordinal, language);
       const ruby = ref.filters.find((filter): filter is "furigana" | "kana" | "kanji" => filter === "furigana" || filter === "kana" || filter === "kanji");
-      if (ruby) rubyModes.set(ref.ordinal, ruby);
+      // Ruby text holds both parts, so a field shown in two ways loses neither.
+      if (ruby) rubyModes.set(ref.ordinal, (rubyModes.get(ref.ordinal) ?? ruby) === ruby ? ruby : "furigana");
       if (isHint(ref)) assign(ref.ordinal, "hint");
-      if (ref.href) assign(ref.ordinal, "source");
+      if (ref.href === "target") assign(ref.ordinal, "source");
     }
     for (const ref of front.refs) if (ref.behindButton) assign(ref.ordinal, "hint");
     const asksWith = (ordinal: number) => roles[model.fields[ordinal]] === undefined || roles[model.fields[ordinal]] === "prompt" || roles[model.fields[ordinal]] === "answer";
-    const displayed = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
+    // The text with the deletions asks, also under a name such as "Extra" or behind `{{type:cloze:}}`.
+    const deletions = cloze ? front.refs.filter((ref) => ref.filters.includes("cloze")) : [];
+    if (deletions.length && !deletions.some((ref) => isDisplayed(ref) && asksWith(ref.ordinal))) roles[model.fields[deletions[0].ordinal]] = "prompt";
+    const ordinals = (html: string) => new Set(analyzeTemplate(html, model).refs.map((ref) => ref.ordinal));
+    const shown = visibleTemplate(template.front, model.css, template.ordinal);
+    const visible = ordinals(shown);
+    const candidates = front.refs.filter((ref) => isDisplayed(ref) && asksWith(ref.ordinal));
+    const unfolded = folding && /<details\b/i.test(shown) ? ordinals(shown.replace(/<details\b(?![^>]*\sopen\b)[\s\S]*?<\/details>/gi, "")) : visible;
+    // Fields only a script or a control reveals may hold the answer. When a script builds the whole front from them, the
+    // cloze text asks, otherwise the first one that the back does not show as the solution.
+    const hidden = candidates.filter((ref) => !visible.has(ref.ordinal));
+    // Folded fields are hints below another one, which a script may have to show.
+    const open = candidates.filter((ref) => unfolded.has(ref.ordinal));
+    const displayed = open.length || hidden.length ? open : candidates;
+    const below = candidates.filter((ref) => visible.has(ref.ordinal) && !displayed.includes(ref)).map((ref) => ref.ordinal);
+    for (const ordinal of below) folds.add(ordinal);
+    if (below.length) folded.push({ open: displayed.map((ref) => ref.ordinal), below });
+    for (const ref of hidden) concealed.add(model.fields[ref.ordinal]);
+    const clozeText = hidden.filter((ref) => ref.filters.includes("cloze"));
+    const solution = hidden.length ? ordinals(visibleTemplate(template.back, model.css, template.ordinal)) : new Set<number>();
+    const unsolved = hidden.filter((ref) => !solution.has(ref.ordinal));
+    const scripted = clozeText.length ? clozeText : (unsolved.length ? unsolved : hidden).sort((left, right) => left.ordinal - right.ordinal).slice(0, 1);
     // As in Anki, any filled field on the front makes a card: a front of only `tts:`, `hint:` or extra fields asks with them.
-    const question = [...new Set((displayed.length ? displayed : front.refs.filter((ref) => !ref.href && !isTypeIn(ref))).map((ref) => ref.ordinal))];
+    const asking = [displayed, scripted, front.refs.filter((ref) => !ref.href && !isTypeIn(ref))].find((refs) => refs.length) ?? [];
+    // Speech that stands in for an empty question field, as in `{{Audio}}{{^Audio}}{{tts de_DE:Word}}{{/Audio}}`, asks as well.
+    const spoken = front.refs.filter((ref) => ttsLanguage(ref) !== null && ref.negations.some((ordinal) => asking.some((other) => other.ordinal === ordinal)));
+    const question = [...new Set([...asking, ...spoken].map((ref) => ref.ordinal))];
     if (!displayed.length) for (const ordinal of question) roles[model.fields[ordinal]] = "prompt";
     const typeIn = front.refs.find(isTypeIn)?.ordinal ?? null;
     const answerRefs = back.refs.filter((ref) => !isHint(ref) && ttsLanguage(ref) === null && !ref.href
-      && (back.hasAnswerMarker ? ref.answerSide : !frontOrdinals.has(ref.ordinal)));
+      && (back.hasAnswerMarker ? ref.answerSide : !frontOrdinals.has(ref.ordinal) || (!visible.has(ref.ordinal) && solution.has(ref.ordinal))));
     for (const ordinal of question) assign(ordinal, "prompt");
     for (const ref of answerRefs) assign(ref.ordinal, cloze || ref.behindButton || ref.hidden ? "extra" : "answer");
     const answer = [...new Set(answerRefs.map((ref) => ref.ordinal))].filter((ordinal) => !question.includes(ordinal));
@@ -372,7 +441,7 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     // A front that is entirely wrapped in `{{#Field}}` only exists when that field is filled, one wrapped in
     // `{{^Field}}` only when it is empty; a prompt holds one of the two, and the filled condition wins.
     const enclosing = (of: (ref: TemplateRef) => number[]) => displayed.length
-      ? [...new Set(of(displayed[0]))].filter((ordinal) => !question.includes(ordinal) && displayed.every((ref) => of(ref).includes(ordinal)))
+      ? [...new Set(of(displayed[0]))].filter((ordinal) => (question.length > 1 || question[0] !== ordinal) && displayed.every((ref) => of(ref).includes(ordinal)))
       : [];
     const required = enclosing((ref) => ref.conditions);
     const forbidden = enclosing((ref) => ref.negations);
@@ -391,21 +460,29 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     });
     if (typeIn !== null) assign(typeIn, "answer");
   }
-  for (const name of model.fields) roles[name] ??= "note";
-  const transform = (ordinal: number, html: string) => {
+  model.fields.forEach((name, ordinal) => assign(ordinal, folds.has(ordinal) ? "hint" : concealed.has(name) || speech.has(ordinal) || scriptedFields.has(name) ? "extra" : "note"));
+  const original = hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template));
+  const transform = (ordinal: number, source: string) => {
+    const html = original || !/\sstyle\s*=/i.test(source) ? source : sanitizeNoteHtml(source);
     const ruby = rubyModes.get(ordinal);
-    return ruby ? furigana(html, ruby) : html;
+    return ruby ? rubyText(html, ruby) : html;
   };
   return {
     translator,
     fieldRoles: roles,
     promptKey,
-    content: (values) => ({
-      schemaVersion: 1,
-      fields: contentFields(model, roles, values, transform),
-      interaction: cloze ? { kind: "cloze" } : { kind: "reveal", prompts },
-      speech: [...speech].map(([ordinal, language]): NoteSpeech => ({ fieldId: fieldId(ordinal), language })),
-    }),
+    content: (values) => {
+      const filled = (ordinals: number[]) => ordinals.some((ordinal) => hasContent(values[ordinal] ?? ""));
+      if (!cloze && folded.some(({ open, below }) => open.length && !filled(open) && filled(below))) return null;
+      const fields = contentFields(model, roles, values, transform);
+      return {
+        schemaVersion: 1,
+        fields: cloze ? withoutSwitches(fields, scriptedFields) : fields,
+        interaction: cloze ? { kind: "cloze" } : { kind: "reveal", prompts },
+        speech: [...speech].map(([ordinal, language]): NoteSpeech => ({ fieldId: fieldId(ordinal), language })),
+      };
+    },
+    ...(!cloze && folds.size && { otherwise: genericPlan(model, translator, promptKey, false) }),
   };
 }
 
@@ -437,6 +514,108 @@ function fieldByName(model: AnkiModel, pattern: RegExp): number {
 
 function templateSource(model: AnkiModel) {
   return model.templates.map((template) => `${template.front}\n${template.back}`).join("\n");
+}
+
+/** The options of one field: `a) A|b) B`, `A||B` or one per line, without labels in order. Empty when it is unclear where one begins or which letter it has. */
+function splitOptions(html: string): string[] {
+  const split = (separator: string | RegExp) => html.split(separator).map((part) => part.trim()).filter(hasContent);
+  const lines = split(/<br\b[^>]*>|<\/?(?:div|p|li|ul|ol)\b[^>]*>|\n/i);
+  const rows = lines.map((line, index) => index < lines.length - 1 ? line.replace(/\|$/, "") : line);
+  const separated = lines.slice(0, -1).every((line) => line.endsWith("|"));
+  const parts = (html.includes("||") ? split("||") : lines.length < 2 ? split("|") : separated ? rows : lines)
+    .map((part) => /^<details\b[^>]*>\s*<summary\b[^>]*>([\s\S]*)<\/summary>\s*<\/details>$/i.exec(part)?.[1] ?? part);
+  if (!html.includes("||") && parts.some((part) => part.includes("|"))) return [];
+  const label = /^((?:<[^>]*>|\s)*)([a-z])(?:\s?[).:]\s*|(?=<\/span>))/i;
+  const letters = parts.map((part) => label.exec(part)?.[2].toLowerCase());
+  // A single one, as in `A. Einstein`, belongs to its option.
+  if (letters.filter(Boolean).length > 1 && letters.some((letter, index) => letter && letter.charCodeAt(0) !== 97 + index)) return [];
+  const unlabeled = parts.map((part) => part.replace(label, "$1"));
+  return letters.every(Boolean) && unlabeled.every(hasContent) ? unlabeled : parts;
+}
+
+/** An order of its own per note, never the source's, whose first option is always the correct one. */
+function mixed<Option extends { html: string }>(options: Option[]): Option[] {
+  const list = stableContentHash(options);
+  const rank = ({ html }: Option) => stableContentHash([html, list]);
+  return options.map((option) => ({ option, rank: rank(option) })).sort((left, right) => left.rank < right.rank ? -1 : 1).map(({ option }) => option);
+}
+
+/**
+ * Community quiz types whose script builds the options: a field per option or one for all. The correct ones are named by
+ * letter or number, flagged in a field per option, or come first in the source.
+ */
+function letteredChoicePlan(model: AnkiModel): NotetypePlan | null {
+  const question = fieldByName(model, /^(?:question|frage|front|stem)(?:[ _]?text)?$/i);
+  const answer = fieldByName(model, /^(?:ans|answers?|correct(?:[ _]?(?:answers?|options?))?|antwort|lösung)$/i);
+  const numberedOptions = model.fields.flatMap((name, ordinal) => {
+    const label = /^(?:option|choice|antwort|answer)[ _]?([a-rt-z]|\d+)(?:[ _]?\([a-z]\))?$/i.exec(name.trim())?.[1].toLowerCase();
+    return label ? [{ ordinal, label }] : [];
+  });
+  // A series without its first option, as in `Answer, Answer 2, Answer 3`, holds spellings of one answer.
+  const options = numberedOptions.some(({ label }) => label === "1" || label === "a") ? numberedOptions.map(({ ordinal }) => ordinal) : [];
+  const list = options.length > 1 ? -1 : fieldByName(model, /^(?:options?|choices?|optionen|antworten|选项)$/i);
+  const flags = !options.length ? [] : numberedOptions.map(({ label }) => fieldByName(model, new RegExp(`^(?:is[ _-]?)?(?:correct|richtig)(?:[ _-]?(?:answer|option|antwort))?[ _-]?${label}$`, "i")));
+  const flagged = answer < 0 && flags.length > 1 && flags.every((ordinal) => ordinal >= 0);
+  const firstCorrect = answer < 0 && list >= 0 && /\bid\s*=\s*["']?multiple-choice-choices\b/i.test(model.templates[0]?.front ?? "");
+  if (model.templates.length !== 1 || question < 0 || (answer < 0 && !flagged && !firstCorrect) || (options.length < 2 && list < 0) || !needsScript(model.templates[0])) return null;
+  const { front } = model.templates[0];
+  const scripts = (front.match(/<script\b[\s\S]*?<\/script>/gi) ?? []).join("");
+  // Numbers for the parts of one field may count from 0; a script that subtracts one, or adds one to an index, counts from 1.
+  const numbered = list < 0 || /(?:parseInt|Number)\([^;\n]*\)\s*-\s*1\b|\b(?:parseInt|Number)\((?:i|idx|index)\)\s*\+\s*1\b/.test(front);
+  // A field written into a script string has its backslashes doubled there.
+  const inString = list >= 0 && [`"{{${model.fields[list]}}}"`, `'{{${model.fields[list]}}}'`].some((quoted) => scripts.includes(quoted));
+  const place = (name: string) => front.includes(`{{${name}}}`) ? front.indexOf(`{{${name}}}`) : front.length;
+  const otherwise = genericPlan(model, GENERIC, (ordinal) => model.kind === 1 ? `cloze:${ordinal + 1}` : `anki-${ordinal}`);
+  // Besides the solution, what the back shows openly explains it, also when the front holds it folded for its script.
+  const shownAfter = new Set(analyzeTemplate(model.templates[0].back, model).refs.map((ref) => ref.ordinal));
+  const hints = new Set(analyzeTemplate(front, model).refs.filter(isHint).map((ref) => ref.ordinal));
+  const roleOf = (name: string, ordinal: number): FieldRole => {
+    const role = otherwise.fieldRoles[name];
+    return role === "answer" || (role === "hint" && shownAfter.has(ordinal) && !hints.has(ordinal)) ? "extra" : role;
+  };
+  const roles = Object.fromEntries(model.fields.map((name, ordinal): [string, FieldRole] => [name, ordinal === question ? "prompt"
+    : ordinal === answer || (flagged && flags.includes(ordinal)) || (list < 0 ? options.includes(ordinal) : ordinal === list) ? "consumed" : roleOf(name, ordinal)]));
+  const scripted = scriptedFieldNames(model);
+  /** The positions of the correct options; empty when the field holds anything else. */
+  const solution = (values: string[]): number[] => {
+    if (firstCorrect) return [0];
+    if (flagged) {
+      const marks = flags.map((ordinal) => plainText(values[ordinal] ?? ""));
+      if (!marks.every((mark) => /^(?:0|1|true|false|yes|no|[ynx]|ja|nein|richtig|falsch)?$/i.test(mark))) return [];
+      return marks.flatMap((mark, index) => /^(?:1|true|yes|[yx]|ja|richtig)$/i.test(mark) ? [index] : []);
+    }
+    const keys = plainText(values[answer] ?? "").toLowerCase().split(/[\s,;+&/|).]+/).filter(Boolean);
+    const correct = keys.join("");
+    // Letters without separators are only a solution in order; "Bad" is a word.
+    if (!(numbered ? /^(?:[a-z]+|\d+)$/ : /^[a-z]+$/).test(correct) || (keys.length > 1 ? keys.some((key) => key.length > 1) : [...correct].sort().join("") !== correct)) return [];
+    return [...correct].map((key) => /\d/.test(key) ? Number(key) - 1 : key.charCodeAt(0) - 97);
+  };
+  return {
+    translator: MULTIPLE_CHOICE,
+    fieldRoles: roles,
+    promptKey: () => "choice",
+    content: (filledValues) => {
+      // An empty deletion only makes the card of a cloze type; a filled one would ask for itself.
+      const values = filledValues.map((value, ordinal) => ordinal === question ? value.replace(/\{\{c1::(?:\s|&nbsp;)*\}\}/gi, "") : value);
+      if (model.kind === 1 && values.some((value) => nextCloze(value, 0) >= 0)) return null;
+      const chosen = new Set(solution(values));
+      const parts = (list < 0 ? options.map((ordinal) => values[ordinal] ?? "") : splitOptions(inString ? (values[list] ?? "").replace(/\\\\/g, "\\") : values[list] ?? ""))
+        .flatMap((html, index) => hasContent(html) ? [{ html, correct: chosen.has(index) }] : []);
+      const filled = firstCorrect ? mixed(parts) : parts;
+      if (filled.length < 2 || !chosen.size || filled.filter((option) => option.correct).length !== chosen.size) return null;
+      return {
+        schemaVersion: 1,
+        fields: withoutSwitches(contentFields(model, roles, values), scripted).sort((left, right) => place(left.name) - place(right.name)),
+        interaction: {
+          kind: "choice",
+          mode: chosen.size === 1 ? "single" : "multiple",
+          options: filled.map((option, index): ChoiceOption => ({ id: `o${index + 1}`, ...option })),
+        },
+        speech: [],
+      };
+    },
+    otherwise,
+  };
 }
 
 function multipleChoicePlan(model: AnkiModel): NotetypePlan | null {
@@ -578,6 +757,9 @@ function unescapeOcclusion(value: string) {
   return value.replace(/\\(.)/g, "$1");
 }
 
+/** Anki's editor lets a mask drawn to the edge end a fraction beyond it, which our 0–1 positions exclude. */
+const withinImage = (value: number) => Math.abs(value - Math.min(1, Math.max(0, value))) < .01 ? Math.min(1, Math.max(0, value)) : value;
+
 /** Native Image Occlusion stores relative shapes as clozes: `{{c1::image-occlusion:rect:left=.1:…:oi=1}}`. */
 export function parseImageOcclusionField(html: string): OcclusionMask[] {
   const masks: OcclusionMask[] = [];
@@ -596,15 +778,15 @@ export function parseImageOcclusionField(html: string): OcclusionMask[] {
     if (kind === "rect" || kind === "ellipse") {
       const width = props.has("rx") ? number("rx") * 2 : number("width");
       const height = props.has("ry") ? number("ry") * 2 : number("height");
-      shape = { kind, left: number("left"), top: number("top"), width, height, angle };
+      shape = { kind, left: withinImage(number("left")), top: withinImage(number("top")), width: withinImage(width), height: withinImage(height), angle };
     } else if (kind === "polygon") {
       // Anki ignores the angle of polygons and moves their points so that their top-left corner lies at left/top.
       const points = (props.get("points") ?? "").trim().split(/\s+/).map((point) => point.split(",").map(Number) as [number, number]);
       const dx = props.has("left") ? number("left") - Math.min(...points.map(([x]) => x)) : 0;
       const dy = props.has("top") ? number("top") - Math.min(...points.map(([, y]) => y)) : 0;
-      shape = { kind, points: dx || dy ? points.map(([x, y]) => [Number((x + dx).toFixed(6)), Number((y + dy).toFixed(6))]) : points };
+      shape = { kind, points: points.map(([x, y]) => [withinImage(Number((x + dx).toFixed(6))), withinImage(Number((y + dy).toFixed(6)))]) };
     } else if (kind === "text") {
-      shape = { kind, left: number("left"), top: number("top"), text: props.get("text") ?? "", scale: number("scale", 1), fontSize: number("fs") || null, angle };
+      shape = { kind, left: withinImage(number("left")), top: withinImage(number("top")), text: props.get("text") ?? "", scale: number("scale", 1), fontSize: number("fs") || null, angle };
     } else continue;
     // Anki draws `c0` shapes (text labels) on every card without asking them; `{{c1,2::…}}` belongs to both cards.
     for (const ordinal of new Set(match[1].split(",").filter(Boolean).map(Number))) {
@@ -615,12 +797,13 @@ export function parseImageOcclusionField(html: string): OcclusionMask[] {
 }
 
 function imageOcclusionPlan(model: AnkiModel): NotetypePlan {
-  // Anki's stock fields by tag (by position without tags): Occlusion, Image, Header, Back Extra, Comments.
+  // Anki finds mask and image by tag (by position without tags): 0 and 1. Authors add fields, so the template tells the other roles.
   const tagged = model.fieldTags.some((tag) => tag !== null);
   const tagOf = (ordinal: number) => tagged ? model.fieldTags[ordinal] ?? -1 : ordinal;
   const ordinalOf = (tag: number) => model.fields.findIndex((_, ordinal) => tagOf(ordinal) === tag);
-  const roles: Record<string, FieldRole> = {};
-  model.fields.forEach((name, ordinal) => { roles[name] = (["consumed", "consumed", "prompt", "extra"] as const)[tagOf(ordinal)] ?? "note"; });
+  const shown = genericPlan(model, IMAGE_OCCLUSION, String).fieldRoles;
+  const roles = Object.fromEntries(model.fields.map((name, ordinal): [string, FieldRole] =>
+    [name, tagOf(ordinal) === 0 || tagOf(ordinal) === 1 ? "consumed" : shown[name] === "answer" ? "extra" : shown[name]]));
   return {
     translator: IMAGE_OCCLUSION,
     fieldRoles: roles,
@@ -659,7 +842,7 @@ function isStock(model: AnkiModel, kind: number): boolean {
 /** Registry in detection order: native Image Occlusion, add-on and community signatures, stock types, generic. */
 function planNotetype(model: AnkiModel): NotetypePlan {
   if (model.originalStockKind === 6) return imageOcclusionPlan(model);
-  const specialized = multipleChoicePlan(model) ?? imageOcclusionEnhancedPlan(model) ?? ankingPlan(model);
+  const specialized = multipleChoicePlan(model) ?? letteredChoicePlan(model) ?? imageOcclusionEnhancedPlan(model) ?? ankingPlan(model);
   if (specialized) return specialized;
   if ([1, 2, 3, 4].some((kind) => isStock(model, kind))) {
     return genericPlan(model, BASIC, (ordinal) => ordinal === 0 ? "forward" : ordinal === 1 ? "reverse" : `anki-${ordinal}`);
@@ -689,8 +872,8 @@ export function retranslateNoteContent(source: NoteTypeSource, fields: string[],
     templates: source.templates,
     config: source.config,
   });
-  const content = plan.content(fields);
-  return content ? { content: { ...content, tags }, translator: plan.translator, promptKey: plan.promptKey } : null;
+  const translated = translateValues(plan, source.kind === 1 ? fields.map(closeClozes) : fields);
+  return translated && { content: { ...translated.content, tags }, translator: translated.plan.translator, promptKey: translated.plan.promptKey };
 }
 
 function readFsrsMemory(data: unknown) {
@@ -706,7 +889,7 @@ function readFsrsMemory(data: unknown) {
       stability,
       difficulty,
       desiredRetention: retention > 0 && retention < 1 ? retention : null,
-      lastReviewedAt: lastReview > 0 ? new Date(lastReview * 1_000).toISOString() : null,
+      lastReviewedAt: ankiDate(lastReview * 1_000),
       raw: parsed,
     };
   } catch {
@@ -753,11 +936,11 @@ function translateStudy(ankiCard: any, history: AnkiReviewHistoryEntry[], resetA
     return { status, ankiFlag, migration: "new" as const, study: cardStudyFromReviewState(createReviewState({ dueAt: importedAt })) };
   }
 
-  const intervalDays = Math.max(0, Math.round(Number(ankiCard.ivl ?? 0)));
+  // Anki's longest interval is 100 years; damaged packages hold any number.
+  const intervalDays = Math.min(36_500, Math.max(0, Math.round(Number(ankiCard.ivl ?? 0)) || 0));
   const due = Number(Number(ankiCard.odid ?? 0) ? ankiCard.odue : ankiCard.due);
-  const dueAt = due > 1_000_000_000 ? new Date(due * 1_000).toISOString()
-    : collectionCreatedAt !== null && Number.isFinite(due) ? new Date(collectionCreatedAt * 1_000 + due * DAY_MS).toISOString()
-      : new Date(Date.parse(importedAt) + intervalDays * DAY_MS).toISOString();
+  const dueAt = (due > 1_000_000_000 ? ankiDate(due * 1_000) : collectionCreatedAt !== null ? ankiDate(collectionCreatedAt * 1_000 + due * DAY_MS) : null)
+    ?? new Date(Date.parse(importedAt) + intervalDays * DAY_MS).toISOString();
   let migration: StudyMigration;
   let memoryState: { stability: number; stabilityFast?: number; difficulty: number; lastReviewedAt: string | null; desiredRetention?: number | null };
   const replayable = memoryHistory(history, resetAt);
@@ -895,22 +1078,20 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
   const media = mediaResolver(pkg.media.files);
   // Field text references canonical names after `media.rewrite`; each note keeps the SHA-1 of the names it uses.
   const mediaSha1ByName = Object.fromEntries([...media.canonical].map((file) => [file.name, file.sha1]));
-  const plans = new Map<string, { model: AnkiModel; plan: NotetypePlan; source: NoteTypeSource; report: ApkgNotetypeReport; layoutMedia: Record<string, string> }>();
+  const plans = new Map<string, { model: AnkiModel; plan: NotetypePlan; source: NoteTypeSource; report: ApkgNotetypeReport; layoutMedia: string[] }>();
   const planFor = (notetypeId: string) => {
     const known = plans.get(notetypeId);
     if (known) return known;
     const model = normalizeModel(pkg.models[notetypeId]);
     const plan = planNotetype(model);
-    // Only note types that keep their original layout bring their template media along.
-    const layout = plan.translator.id === GENERIC.id && hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template)) ? "original" as const : "core" as const;
-    const layoutNames = layout === "original" ? layoutMediaNames(model) : [];
+    const generic = plan.translator.id === GENERIC.id;
+    const layout = generic && hasOwnDesign(model.css) && model.templates.some((template) => !needsScript(template)) ? "original" as const : "core" as const;
+    // Only the generic translator's contents show their template.
+    const layoutNames = generic || plan.otherwise ? layoutMediaNames(model, layout === "original") : [];
     const entry = {
       model,
       plan,
-      layoutMedia: Object.fromEntries(layoutNames.flatMap((name) => {
-        const file = media.byName.get(name);
-        return file ? [[file.name, file.sha1]] : [];
-      })),
+      layoutMedia: layoutNames,
       source: {
         id: makeId(),
         ankiNotetypeId: notetypeId,
@@ -933,7 +1114,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
         untranslatableNotes: 0,
         fieldRoles: plan.fieldRoles,
         unmappedFields: Object.entries(plan.fieldRoles).filter(([, role]) => role === "note").map(([name]) => name),
-        missingMedia: layoutNames.filter((name) => !media.byName.has(name)),
+        missingMedia: layoutNames.filter((name) => !name.includes("{{") && !media.byName.has(name)),
         study: { "fsrs-memory-state": 0, "revlog-replay": 0, "classic-state": 0, new: 0 },
         layout,
       },
@@ -965,7 +1146,8 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
   for (const ankiNote of notesWithCards) {
     const entry = planFor(String(ankiNote.mid));
     const ankiCards = cardsByNote.get(String(ankiNote.id))!.sort((left, right) => Number(left.ord ?? 0) - Number(right.ord ?? 0));
-    const values = String(ankiNote.flds ?? "").split("\u001f").map(media.rewrite);
+    const fieldValues = String(ankiNote.flds ?? "").split("\u001f").map(media.rewrite);
+    const values = entry.model.kind === 1 ? fieldValues.map(closeClozes) : fieldValues;
     const { tags, marked, leech } = splitAnkiSystemTags(normalizeTags(String(ankiNote.tags ?? "")));
     const createdMs = Number(ankiNote.id);
     const input = {
@@ -973,16 +1155,23 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
       media: mediaSha1ByName,
       source: "anki-apkg" as const,
       ankiGuid: String(ankiNote.guid ?? "") || null,
-      importedAnkiModifiedAt: Number(ankiNote.mod) > 0 ? new Date(Number(ankiNote.mod) * 1000).toISOString() : null,
+      importedAnkiModifiedAt: ankiDate(Number(ankiNote.mod) * 1000),
       noteTypeSourceId: entry.source.id,
       createdAt: createdMs > 1_000_000_000_000 && createdMs < Date.parse(importedAt) ? new Date(createdMs).toISOString() : importedAt,
     };
+    const layoutMedia = entry.layoutMedia.flatMap((name) => {
+      const filled = filledMediaName(name, entry.model, values);
+      const file = media.byName.get(filled);
+      return file ? [{ name: filled, file }] : [];
+    });
     let created: ReturnType<typeof createNote>;
     let keyOf = entry.plan.promptKey;
     try {
-      const content = entry.plan.content(values, maskSvgs);
-      if (!content) throw new Error("Der Inhalt passt nicht zum Übersetzer.");
-      created = createNote({ ...input, content: { ...content, tags }, translator: entry.plan.translator, layoutMedia: entry.layoutMedia });
+      const translated = translateValues(entry.plan, values, maskSvgs);
+      if (!translated) throw new Error("Der Inhalt passt nicht zum Übersetzer.");
+      keyOf = translated.plan.promptKey;
+      created = createNote({ ...input, content: { ...translated.content, tags }, translator: translated.plan.translator,
+        layoutMedia: translated.plan.translator.id === GENERIC.id ? Object.fromEntries(layoutMedia.map(({ name, file }) => [name, file.sha1])) : {} });
     } catch {
       try {
         created = createNote({ ...input, content: { ...fieldListContent(entry.model, values, ankiCards.map((card) => Number(card.ord ?? 0))), tags }, translator: FIELD_LIST });
@@ -1029,7 +1218,7 @@ export async function translateAnkiPackage(pkg: AnkiPackage, options: { imported
       if (media.byName.has(name)) usedMedia.add(media.byName.get(name)!.name);
       else if (!entry.report.missingMedia.includes(name)) entry.report.missingMedia.push(name);
     }
-    for (const name of Object.keys(note.media)) if (name in entry.layoutMedia) usedMedia.add(name);
+    if (note.translator?.id === GENERIC.id) for (const { file } of layoutMedia) usedMedia.add(file.name);
     entry.report.notes += 1;
     entry.report.cards += created.cards.length;
     notes.push(note);

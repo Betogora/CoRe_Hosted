@@ -2130,7 +2130,7 @@
           },
           "instruction": {},
           "speech": {
-            "Frage": "de_DE"
+            "Frage": "de-DE"
           },
           "choice": null,
           "occlusion": null,
@@ -2324,18 +2324,19 @@
               "key": "cloze:1",
               "deckPath": "Matrix Sonderformate::Zwei Lückenfelder",
               "frontIncludes": [
-                "wirkt an",
-                "Atropin"
+                "wirkt an"
               ],
               "frontExcludes": [
-                "Adrenalin"
+                "Adrenalin",
+                "blockiert"
               ],
               "backIncludes": [
                 "Adrenalin wirkt an",
-                "Atropin blockiert",
                 "Pharmakologie"
               ],
-              "backExcludes": [],
+              "backExcludes": [
+                "Atropin"
+              ],
               "links": [],
               "learning": {
                 "state": "new",
@@ -2348,18 +2349,19 @@
               "key": "cloze:2",
               "deckPath": "Matrix Sonderformate::Zwei Lückenfelder",
               "frontIncludes": [
-                "Adrenalin",
                 "blockiert"
               ],
               "frontExcludes": [
-                "Atropin"
+                "Atropin",
+                "wirkt an"
               ],
               "backIncludes": [
-                "Adrenalin wirkt an",
                 "Atropin blockiert",
                 "Pharmakologie"
               ],
-              "backExcludes": [],
+              "backExcludes": [
+                "Adrenalin"
+              ],
               "links": [],
               "learning": {
                 "state": "new",
