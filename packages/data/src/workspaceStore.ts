@@ -34,8 +34,6 @@ export interface DecksCardPage {
   requestedCardId?: string | null;
   loadError?: string | null;
   limitedToLocalCatalog?: boolean;
-  /** Changes came in from elsewhere since; the list stays shown until its visible pages are read again. */
-  outdated?: boolean;
 }
 
 export interface WorkspaceSnapshot {

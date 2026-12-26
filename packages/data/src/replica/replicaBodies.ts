@@ -56,6 +56,7 @@ async function notesAheadOfTheirCards(write: ReplicaWrite, notes: readonly Note[
  * Bodies from the cloud. Local changes still waiting for sync win, and so does anything newer the device already knows.
  * What another device deleted stays unloaded until the next sync removes it here.
  */
+/** Returns whether one of them is newer than what this device held. */
 export async function applyHydratedBodies(write: ReplicaWrite, { cards, notes }: { cards: Card[]; notes: Note[] }, state: ResidentState = "cached") {
   const pendingCards = await pendingMutations(write, "cards", cards.map((card) => card.id));
   const stored = await readEntries(write, cards.map((card) => card.id));
@@ -89,6 +90,10 @@ export async function applyHydratedBodies(write: ReplicaWrite, { cards, notes }:
     for (const card of freshCards) write.changes.cardIds.add(card.id);
   }
   await deleteAbandonedNotes(write);
+  return freshNotes.some((note) => (noteRevisions.get(note.id) ?? note.revision) < note.revision) || freshCards.some((card) => {
+    const entry = stored.get(card.id);
+    return !entry || entry.bodyRevision < card.revision || entry.studyRevision < card.studyRevision;
+  });
 }
 
 export async function markCardBodiesResident(session: SqlSession, cardIds: readonly string[], state: ResidentState) {

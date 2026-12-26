@@ -79,6 +79,11 @@ export type CardCommands = ReturnType<typeof createCardCommands>;
 
 export function createCardCommands({ store, repository, hydration, cloud, syncEngine, refresh, now, bootRun }: CardCommandsContext) {
   const cardPageRequests = new Map<string, { controller: AbortController; listKey: string; view: string }>();
+  /** What each shown list last asked for. */
+  const answeredRequests = new Map<string, DecksCardPageRequest>();
+  /** Counts what makes a page read before it outdated. */
+  let listVersion = 0;
+  let renewal: Promise<void> | null = null;
   let cardWriteChain: Promise<unknown> = Promise.resolve();
   const requestSync = () => syncEngine()?.requestSync();
 
@@ -88,8 +93,42 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
 
   /** Page requests started before a write would land later with the old preview; the request loop asks again. */
   function abortCardPageRequests() {
+    listVersion += 1;
     for (const { controller } of cardPageRequests.values()) controller.abort();
     cardPageRequests.clear();
+  }
+
+  /** Reads the pages of the shown lists again after changes from elsewhere; each list stays until all of its pages are there. */
+  function renewCardPages() {
+    abortCardPageRequests();
+    renewal ??= (async () => {
+      const runId = bootRun.current;
+      for (let renewed = -1; renewed !== listVersion;) {
+        renewed = listVersion;
+        for (const [listKey, list] of Object.entries(store.get().cardPages)) {
+          const request = answeredRequests.get(listKey);
+          if (!list || !request) continue;
+          const pages: Record<number, DecksCardPage["pages"][number]> = {};
+          let totalCount = list.totalCount;
+          // One after another, so a card to learn does not wait for all of them.
+          for (const page of Object.keys(list.pages)) {
+            const loaded = await hydration.queryCardPage({ ...request, page: Number(page), selectedCardId: null });
+            pages[loaded.page] = loaded.items;
+            totalCount = loaded.totalCount;
+          }
+          if (bootRun.current !== runId) return;
+          const current = store.get().cardPages[listKey];
+          // A write, or a page or search that came in meanwhile: read once more.
+          if (renewed !== listVersion || current?.pages !== list.pages) {
+            renewed = -1;
+            break;
+          }
+          setCardPages((all) => ({ ...all, [listKey]: { ...current, pages, totalCount } }));
+        }
+      }
+    // After a failed read the list stays as it is until the next change.
+    })().catch(() => undefined).finally(() => { renewal = null; });
+    return renewal;
   }
 
   async function requestCardPage(request: DecksCardPageRequest) {
@@ -127,7 +166,6 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
         [listKey]: {
           ...(current[listKey] ?? { deckId: listKey, pages: {}, pageSize: request.pageSize, totalCount: 0, query: request.query, sort: request.sort, deckIds: request.deckIds }),
           requestedCardId: request.selectedCardId,
-          outdated: false,
           loadError: error instanceof Error ? error.message : "Karten konnten nicht geladen werden.",
         },
       }));
@@ -139,10 +177,10 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     cardPageRequests.delete(requestKey);
     // The catalog was completed while this page was on its way, and the refresh for it found no list to renew.
     if (loaded.limitedToLocalCatalog && repository.getReplicaStatus().catalogCompleteness === "complete") return false;
+    if (loaded.items) answeredRequests.set(listKey, request);
     setCardPages((current) => {
       const previous = sameView(current[listKey]) ? current[listKey]! : null;
-      // The first page read again replaces the outdated ones; the list asks for its other visible pages.
-      const pages = loaded.items && previous?.outdated ? {} : { ...previous?.pages };
+      const pages = { ...previous?.pages };
       if (loaded.items) pages[loaded.page ?? request.page] = loaded.items;
       // Only a request that names the open card changes it; scrolling loads pages without one.
       const selection = request.selectedCardId ? { selected: loaded.selected ?? null, requestedCardId: request.selectedCardId } : { selected: previous?.selected, requestedCardId: previous?.requestedCardId };
@@ -159,7 +197,6 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
           ...selection,
           loadError: null,
           limitedToLocalCatalog: loaded.limitedToLocalCatalog ?? previous?.limitedToLocalCatalog,
-          outdated: Boolean(!loaded.items && previous?.outdated),
         },
       };
     });
@@ -551,6 +588,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   return {
     requestCardPage,
     abortCardPageRequests,
+    renewCardPages,
     applyCardStudyState,
     setCardStudyState,
     saveDeckNote,

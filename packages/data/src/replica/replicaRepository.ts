@@ -197,7 +197,11 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
       for (const mutation of wanted) if (mutation.table === "decks" && findDeck(mutation.entityId!)) entities.set(mutation.id, findDeck(mutation.entityId!));
       return entities;
     },
-    applyCloudVersions: (versions) => call("applyCloudVersions", [...versions]),
+    async applyCloudVersions(versions) {
+      const again = await call("applyCloudVersions", [...versions]);
+      listsOutdated ||= versions.length > 0;
+      return again;
+    },
     forgetAnswersOfGoneCards: (mutationIds) => call("forgetAnswersOfGoneCards", [...mutationIds]),
     markFailed(ids = [], error = null) {
       if (!ids.length) return;
@@ -379,7 +383,9 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
       if (await call("applyCloudCatalogPages", pages, options)) listsOutdated = true;
     },
     applyDueForecast: (forecast) => call("applyDueForecast", forecast),
-    applyHydratedBodies: (bodies, state = "cached", reloadedNoteIds = []) => call("applyHydratedBodies", bodies, state, reloadedNoteIds),
+    async applyHydratedBodies(bodies, state = "cached", reloadedNoteIds = []) {
+      if (await call("applyHydratedBodies", bodies, state, reloadedNoteIds)) listsOutdated = true;
+    },
     /** Waits for room like any shown change, so the sync can go on and later deck changes build on the new revision. */
     persistMutationAcknowledgements: (rows = []) => show({
       apply(view) {

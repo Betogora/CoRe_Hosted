@@ -10306,7 +10306,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h3 id="architecture--kartenverwaltung" class="core-heading-3" tabindex="-1">Kartenverwaltung <a class="docs-anchor" href="#architecture--kartenverwaltung" aria-label="Link zu Kartenverwaltung">#</a></h3>
 <ul>
 <li>Seitenabfragen der Kartenliste warten auf das Nachlesen geänderter Zeilen in den Suchindex, damit keine Seite einen veralteten Stand zeigt.</li>
-<li>Bringt ein Abgleich Karten oder Inhalte von einem anderen Gerät oder Tab, bleibt eine offene Kartenliste stehen, bis ihre sichtbaren Seiten neu gelesen sind. Zurückkommende eigene Änderungen lösen das nicht aus.</li>
+<li>Bringt ein Abgleich Karten oder Inhalte von einem anderen Gerät oder Tab, bleibt eine offene Kartenliste stehen, bis alle geladenen Seiten neu gelesen sind, und wechselt dann in einem Schritt. Zurückkommende eigene Änderungen lösen das nicht aus.</li>
 <li>Massenaktionen planen über <code>coreModel.ts</code> und schreiben mit einem Repository-Aufruf; Lernstandsänderungen laufen als manuelle Ereignisse. Rückgängig stellt nur Werte zurück, die noch dem Ergebnis entsprechen, Lernstände nur bei unveränderter <code>studyRevision</code>.</li>
 <li>Suchen und Ersetzen ändert nur Text zwischen HTML-Tags und plant jeden Inhalt über <code>coreModel.ts</code>; Inhalte, deren Kartenmenge sich ändern würde, bleiben unverändert.</li>
 <li><code>is:duplicate</code> kennt nur der vollständige lokale Katalog, nicht die Cloud. Vor dem Laden des Cloud-Tag-Verzeichnisses wird die Outbox gesendet.</li>

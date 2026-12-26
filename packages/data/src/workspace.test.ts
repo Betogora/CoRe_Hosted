@@ -29,18 +29,38 @@ test("Karten von einem anderen Gerät erneuern eine offene Kartenliste, zurückk
     deckId: "liste", deckIds: ["deck-a"], page, pageSize: 50, query: "", sort: DEFAULT_CARD_TABLE_SORT, selectedCardId: null, searchContext: { todayStart: Date.parse(NOW) },
   });
   const list = () => store.get().cardPages.liste!;
+  const pageSizes = () => Object.entries(list().pages).map(([page, items]) => [page, items.length]);
+  const pull = async (pages: Parameters<typeof repository.applyCloudCatalogPages>[0], renews: boolean) => {
+    const before = list();
+    await repository.applyCloudCatalogPages(pages, { keepComplete: true });
+    workspace.sync.refresh({ preserveCardPages: true });
+    assert.equal(list(), before, "die Liste bleibt stehen, bis alle ihre Seiten neu gelesen sind");
+    for (const end = Date.now() + (renews ? 5_000 : 50); list() === before && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 1));
+    assert.equal(list() !== before, renews);
+  };
   await showPage(0);
+  await showPage(1);
   const [entry] = list().pages[0];
 
-  await repository.applyCloudCatalogPages([{ table: "cards", entities: [entry], cursor: 2 }], { keepComplete: true });
-  workspace.sync.refresh({ preserveCardPages: true });
-  assert.ok(!list().outdated);
+  await workspace.cardCommands.setCardStudyState("deck-a", entry.id, { marked: true });
+  const own = (await repository.loadCatalogEntries([entry.id])).get(entry.id)!;
+  const sent = repository.outbox.listPending();
+  repository.outbox.remove(sent.map(({ id }) => id));
+  await repository.flush();
+  const noteRow = (revision: number, preview: string) => ({
+    noteId: own.noteId, revision, contentRevision: 1, preview, tagKeys: [], contentKind: "reveal" as const, marked: true, noteTypeId: null,
+    editedAt: NOW, searchText: preview, searchFields: [], deletedAt: null,
+  });
+  await pull([{ table: "notes", entities: [noteRow(own.noteRevision!, own.frontPreview)], cursor: 2 }, { table: "cards", entities: [own], cursor: 2 }], false);
 
-  await repository.applyCloudCatalogPages([{ table: "cards", entities: [{ ...entry, id: "card-neu" }], cursor: 3 }], { keepComplete: true });
-  workspace.sync.refresh({ preserveCardPages: true });
-  assert.deepEqual([list().outdated, list().totalCount, list().pages[0].length], [true, 51, 50], "die Liste bleibt bis zur Antwort stehen");
+  await pull([{ table: "notes", entities: [noteRow(own.noteRevision! + 1, "Neuer Text")], cursor: 3 }], true);
+  assert.ok(Object.values(list().pages).flat().some((item) => item.id === entry.id && item.frontPreview === "Neuer Text"));
 
-  await showPage(1);
-  assert.deepEqual([list().outdated, list().totalCount, Object.keys(list().pages)], [false, 52, ["1"]], "keine Seite des alten Stands bleibt neben der neuen");
+  await pull([{ table: "cards", entities: [{ ...own, id: "card-neu" }], cursor: 4 }], true);
+  assert.deepEqual([list().totalCount, pageSizes()], [52, [["0", 50], ["1", 2]]]);
+
+  const others = list().pages[0].filter((item) => item.id !== entry.id).slice(0, 5);
+  await pull([{ table: "cards", entities: others.map((item) => ({ ...item, deletedAt: NOW })), cursor: 5 }], true);
+  assert.deepEqual([list().totalCount, pageSizes()], [47, [["0", 47], ["1", 0]]], "keine gelöschte Karte bleibt als Zeile stehen");
   repository.close();
 });

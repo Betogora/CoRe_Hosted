@@ -295,8 +295,9 @@ export function createReplicaStore({ database, userId, publish }: { database: Sq
       return changed;
     },
     applyHydratedBodies: (bodies: { cards: Card[]; notes: Note[] }, state: "cached" | "downloaded", reloadedNoteIds: readonly string[]) => write(async (session) => {
-      await applyHydratedBodies(session, bodies, state);
+      const changed = await applyHydratedBodies(session, bodies, state);
       if (reloadedNoteIds.length) await patchReplicaStatus(session, (status) => ({ notesToReload: status.notesToReload?.filter((id) => !reloadedNoteIds.includes(id)) }));
+      return changed;
     }),
     applyDueForecast: (forecast: { contextKey: string; forecastByDay: Record<string, number> }) => write((session) => applyDueForecast(session, forecast)),
     setSyncConflicts: (conflicts: Parameters<typeof setSyncConflicts>[1]) => write((session) => setSyncConflicts(session, conflicts)),

@@ -225,6 +225,7 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
       window.removeEventListener("resize", update);
     };
   }, [tableShown]);
+  const renderedCardIds = new Set<string>();
   return tableShown ? (
     <div className="min-w-0 max-w-full overflow-clip max-md:[--core-surface:var(--core-canvas)] md:rounded-panel md:border md:border-core-border md:bg-core-surface" data-testid="card-library-sheet">
   <table className="w-full table-fixed border-collapse" data-testid="card-library-table" aria-busy={loading || undefined} aria-rowcount={items.length}>
@@ -293,9 +294,12 @@ export function CardHitTable({ items, rowOf, virtual, loading, searching, select
             );
           }
           const { entry: card, frontPreview, nextStudyLabel } = row;
+          // The card, so focus stays on it when a sync moves it; pages read at different times may both hold it.
+          const key = renderedCardIds.has(card.id) ? item.key : card.id;
+          renderedCardIds.add(card.id);
           return (
             <CardTableRowView
-              key={item.key}
+              key={key}
               virtualKey={item.key}
               deckId={card.deckId}
               card={card}
