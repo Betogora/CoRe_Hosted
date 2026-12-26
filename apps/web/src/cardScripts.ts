@@ -6,7 +6,8 @@ const TIME_LIMIT = 15_000;
 const TEXT_FILE = /^_.*\.(?:js|css|json)$/i;
 
 let engine: Promise<Worker> | null = null;
-let last: Promise<unknown> = Promise.resolve();
+const waiting: Array<() => Promise<void>> = [];
+let working = false;
 
 const startEngine = () => new Promise<Worker>((resolve, reject) => {
   const worker = new Worker(new URL("./cardScriptWorker.ts", import.meta.url), { type: "module" });
@@ -51,12 +52,18 @@ async function runCard(input: CardScriptInput): Promise<CardScriptResult | null>
   });
 }
 
-/** One card at a time, so that the time limit counts for the card it belongs to. */
-function runInWorker(input: CardScriptInput) {
-  const result = last.then(() => runCard(input));
-  last = result.catch(() => undefined);
-  return result;
+async function work() {
+  if (working) return;
+  working = true;
+  for (let job = waiting.shift(); job; job = waiting.shift()) await job();
+  working = false;
 }
+
+/** One card at a time, so that the time limit counts for the card it belongs to. A click goes before the cards that are only prepared. */
+const runInWorker = (input: CardScriptInput) => new Promise<CardScriptResult | null>((resolve, reject) => {
+  waiting[input.events.length ? "unshift" : "push"](() => runCard(input).then(resolve, reject));
+  void work();
+});
 
 /**
  * The scripts of one card, `after` the clicks so far. The random numbers follow the card and its number of answers: both

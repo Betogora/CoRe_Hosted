@@ -582,11 +582,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
 
   // The cascade, for the properties whose value needs no layout.
   interface Rule { selectors: ReturnType<typeof parseSelectors>; declarations: Map<string, string> }
-  let rules: { version: number; list: Rule[] } = { version: -1, list: [] };
+  let rules: { version: number; css: string; list: Rule[] } = { version: -1, css: "", list: [] };
   const sheet = () => {
     if (rules.version === version) return rules.list;
     const css = [input.css, ...[...document.descendants()].filter((node) => node.localName === "style").map((node) => node.textContent)].join("\n");
-    rules = { version, list: cssRules(css).filter(({ selector, within }) => !within && !selector.startsWith("@")).flatMap(({ selector, body }) => {
+    // Most changes leave the styles as they are.
+    rules = { version, css, list: css === rules.css ? rules.list : cssRules(css).filter(({ selector, within }) => !within && !selector.startsWith("@")).flatMap(({ selector, body }) => {
       try { return [{ selectors: parseSelectors(selector, (() => { throw new SelectorSyntaxError(selector); }) as never), declarations: declarations(body) }]; } catch { return []; }
     }) };
     return rules.list;
