@@ -20,6 +20,20 @@ test("Karten-Scripts: dieselben Bytes wie in Node", async ({ page }) => {
   expect(hash.slice(0, 16)).toBe(CARD_SCRIPT_PROBE_HASH);
 });
 
+test("Karten-Scripts: fortgesetzte Klicks ergeben dieselben Bytes wie ein Neuabspielen", async ({ page }) => {
+  await page.goto("/");
+  const side = `<button id="b">+</button><p id="p"></p><script>var n = Number(sessionStorage.n || 0); b.onclick = () => { sessionStorage.n = ++n; p.append(n + ':' + Math.random()); setTimeout(() => p.append('s'), 900 * n); };</script>`;
+  const events = [...Array.from({ length: 4 }, () => ({ side: "question", target: 0 })), ...Array.from({ length: 4 }, () => ({ side: "answer", target: 0 }))];
+  const pairs = await page.evaluate(async ({ input, events }) => {
+    const [{ createCardScriptEngine }, { default: url }] = await Promise.all([import("/src/cardScriptEngine.ts" as string), import("/src/cardScriptEngine.wasm?url" as string)]);
+    const module = await WebAssembly.compile(await (await fetch(url)).arrayBuffer());
+    const going = createCardScriptEngine(module);
+    return Array.from({ length: events.length + 1 }, (_one, count) => ({ ...input, events: events.slice(0, count) })).map((one) => [JSON.stringify(going(one)), JSON.stringify(createCardScriptEngine(module)(one))]);
+  }, { input: { ...cardScriptProbe, question: side, answer: side }, events });
+  for (const [gone, replayed] of pairs) expect(gone).toBe(replayed);
+  expect(new Set(pairs.map(([gone]) => gone)).size).toBe(events.length + 1);
+});
+
 test("Karten-Scripts: Auswahl und Aufklappen werden auf beiden Seiten nachgespielt", async ({ page }) => {
   await mount(page, {
     css: ".gewaehlt{font-weight:700}.offen{color:green}",

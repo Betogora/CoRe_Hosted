@@ -30,3 +30,32 @@ test("Karten-Scripts: ohne eine Datei der Karte läuft nichts, und der Fehlschla
   assert.deepEqual(inputs[0].files, { "_lib.js": "start()" });
   assert.equal(started, 1);
 });
+
+test("Karten-Scripts: ein Klick kommt vor den Karten dran, die nur vorbereitet werden, und immer läuft nur eine", async (context) => {
+  const previous = globalThis.Worker;
+  context.after(() => { globalThis.Worker = previous; });
+  const posted: string[] = [];
+  let answer: (() => void) | null = null;
+  const { cards } = createBasicNote("deck", "Frage", "Antwort");
+  globalThis.Worker = class {
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    constructor() { queueMicrotask(() => this.onmessage?.({ data: true })); }
+    postMessage(input: { seed: string; events: unknown[] }) {
+      assert.equal(answer, null, "Der Interpreter arbeitet noch an der Karte davor.");
+      posted.push(`${input.seed}/${input.events.length}`);
+      answer = () => { answer = null; this.onmessage?.({ data: { question: page, answer: page, errors: [] } }); };
+    }
+    terminate() { /* Nothing runs. */ }
+  } as unknown as typeof Worker;
+  // Its own copy of the module: the other one still holds the worker of the test before.
+  const instance = await import(`./cardScripts.ts?${"klick"}`) as typeof import("./cardScripts.ts");
+  const sides = { question: "", answer: "", css: "", ordinal: 1, night: false, packaged: [] };
+  const of = (id: string) => instance.createCardScripts({}, { ...cards[0], id }, async () => null);
+  const shown = of("gezeigt");
+  const runs = [shown.after([]).run(sides), of("nächste").after([]).run(sides), of("übernächste").after([]).run(sides)];
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  runs.push(shown.after([{ side: "question", target: 0 }]).run(sides));
+  for (let step = 0; step < 4; step += 1) { await new Promise((resolve) => setTimeout(resolve, 5)); (answer as (() => void) | null)?.(); }
+  assert.deepEqual((await Promise.all(runs)).map((result) => result?.question.html), ["fertig", "fertig", "fertig", "fertig"]);
+  assert.deepEqual(posted, ["gezeigt:0/0", "gezeigt:0/1", "nächste:0/0", "übernächste:0/0"]);
+});
