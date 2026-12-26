@@ -65,8 +65,8 @@ const WINDOW_LENGTH = /(?<![\w.#-])(-?\d{0,9}\.?\d{1,9})([sdl]?vh|vmin|vmax)\b/g
 export function windowLengths(css: string): string {
   if (!/\dv(?:h|min|max)\b|\d[sdl]vh\b/i.test(css)) return css;
   const kept: string[] = [];
-  // Neither an address nor a text is a length; an apostrophe in a comment begins none.
-  const parts = css.replace(/\/\*[^]*?(?:\*\/|$)|url\([^()"']*\)|"(?:[^"\\\n]|\\[^])*"?|'(?:[^'\\\n]|\\[^])*'?/gi, (text) => `\uE000${kept.push(text) - 1}\uE000`).split(/([;{}])/);
+  // Neither an address nor a text is a length; an apostrophe in a comment begins none. The author's own U+E000 is no mark.
+  const parts = css.replace(/\uE000|\/\*[^]*?(?:\*\/|$)|url\([^()"']*\)|"(?:[^"\\\n]|\\[^])*"?|'(?:[^'\\\n]|\\[^])*'?/gi, (text) => `\uE000${kept.push(text) - 1}\uE000`).split(/([;{}])/);
   return parts.map((part, index) => {
     const property = parts[index + 1] === "{" ? undefined : /^\s*([\w-]+)\s*:/.exec(part.replace(/\uE000\d+\uE000/g, ""))?.[1].toLowerCase();
     if (!property || property === "content") return part;

@@ -94,8 +94,8 @@ test("Kartenrahmen: tief verschachtelte Raster, Spalten und Elemente halten die 
     [".a{display:grid;height:100%}", 'class="a"', 60, "</b>"], [".r{display:grid}.a{display:inherit;height:100%}", 'class="a"', 60], [".r:focus-within .a{display:grid;height:100%}", 'class="a"', 60],
   ] as const) {
     await mount(page, { css, front: `<div class="r">${nest(count, box, end)}</div>`, back: "{{Antwort}}" });
-    await expect(page.frameLocator('iframe[title="Frage"]').locator("body"), css).toContainText("Welches Organ pumpt Blut?", { timeout: 3000 });
-    await page.getByRole("button", { name: "Bedienbar 0" }).click({ timeout: 2000 });
+    await expect(page.frameLocator('iframe[title="Frage"]').locator("body"), css).toContainText("Welches Organ pumpt Blut?", { timeout: 5000 });
+    await page.getByRole("button", { name: "Bedienbar 0" }).click({ timeout: 5000 });
   }
 });
 

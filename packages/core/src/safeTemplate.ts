@@ -335,9 +335,9 @@ export function visibleTemplate(source: string, css: string, ordinal: number, hi
   return /<pre\b/i.test(output) ? output : output.replace(/\s*\n\s*/g, "\n");
 }
 
-const HEADING_BREAK = /(<\/?(?:br|p|div|section|hr|li|ul|ol|table|tr|td|th|h[1-6]|header|details|summary|button|label)\b[^>]*>)/gi;
+const HEADING_BREAK = /(<\/?(?:br|p|div|section|hr|li|ul|ol|table|tr|td|th|h[1-6]|header|details|summary|button|label|d[dlt]|legend|figcaption)\b[^>]*>)/gi;
 /** An element whose text heads what follows. */
-const HEADING_TAG = /^<(?:b|strong|u|td|th|h[1-6]|header|summary|button|label)\b|^<\w+\b[^>]*\sclass\s*=\s*["']?[^"'>]*(?:head|titl|titel|label|caption|name|überschrift)/i;
+const HEADING_TAG = /^<(?:b|strong|u|td|th|h[1-6]|header|summary|button|label|dt|legend|figcaption)\b|^<\w+\b[^>]*\sclass\s*=\s*["']?[^"'>]*(?:head|titl|titel|label|caption|name|überschrift)/i;
 /** What a control does names no field. */
 const COMMAND = /^(?:show|hide|tap|click|press|reveal|toggle|open|more|see|(?:hier )?(?:klick|tipp)|zeig|anzeigen|einblenden|aufdecken|öffnen|mehr)|(?:anzeigen|einblenden|zeigen|aufdecken|show|reveal)$/iu;
 

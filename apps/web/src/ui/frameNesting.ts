@@ -1,7 +1,7 @@
 /** Boxes inside each other whose size a browser works out anew for each level, so that every level doubles the time for all that is inside. */
 const nestedBoxes = (elements: number) => elements > 10_000 ? 2 : elements > 1000 ? 4 : 8;
 /** Elements inside each other of any kind: Chromium's renderer dies of a few hundred, and WebKit goes through all of them again for each line. */
-const nestedElements = (elements: number, letters: number) => elements > 10_000 || letters > 200_000 ? 20 : elements > 1000 || letters > 50_000 ? 40 : 100;
+const nestedElements = (elements: number, letters: number) => elements > 10_000 || letters > 50_000 ? 20 : elements > 200 || letters > 5000 ? 40 : 100;
 
 /** A value that another element, a variable or a function decides counts too. */
 function isNestedBox(style: CSSStyleDeclaration) {

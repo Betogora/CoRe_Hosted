@@ -970,9 +970,9 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   const sound = (html: string) => html.replace(/\[sound:([^[\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
   const style = `<style>${source.css}</style>`;
   // A script that looks for a frame ends the run where there is one, and would come to nothing where there is a link.
-  const seeksFrames = /<script\b(?:(?!<\/script)[\s\S])*iframe/i.test(expanded.question + expanded.answer);
-  const pages = (html: string) => seeksFrames ? html : html.split(/(<script\b[\s\S]*?(?:<\/script>|$))/i).map((part, index) => index % 2 ? part : linkEmbeddedPages(part, true)).join("");
-  const [question, answer] = [pages(expanded.question), pages(expanded.answer)].map(sound);
+  const parts = [expanded.question, expanded.answer].map((html) => html.split(/(<script\b[\s\S]*?(?:<\/script>|$))/i));
+  const seeksFrames = parts.some((side) => side.some((part, index) => index % 2 && /iframe/i.test(part)));
+  const [question, answer] = parts.map((side) => sound(side.map((part, index) => index % 2 || seeksFrames ? part : linkEmbeddedPages(part, true)).join("")));
   const replaced = question !== sound(expanded.question) || answer !== sound(expanded.answer);
   const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark", packaged: packagedScriptFiles(source) });
   if (!result || (replaced && result.errors.length) || [result.question, result.answer].some(({ html }) => !isEnginePage(html) || tooManyFormulas(html)) || !showsContent(result.question.html)) return null;

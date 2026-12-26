@@ -1756,7 +1756,9 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     } else {
       for (const element of content.descendants()) if (element instanceof HTMLMediaElement) element.pause();
       // Whoever turned the card over saw how the front ended, so what it was still to write would come twice. What found nothing to write may wait for the back.
-      timers = timers.filter(({ every, trail }) => every !== null && trail.runs && !trail.writes && !trail.counts.size);
+      // A clock goes on too, unless the back holds the same scripts and starts it anew.
+      const anew = (input.question.match(/<script\b[^]*?(?:<\/script>|$)/gi) ?? []).every((script) => turn.answer.includes(script));
+      timers = timers.filter(({ trail }) => trail.runs && !trail.writes && !(anew && trail.counts.size));
     }
     const html = "question" in turn ? turn.question : turn.answer;
     shownHtml += html;

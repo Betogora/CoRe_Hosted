@@ -123,6 +123,7 @@ test("Dreifache Klammern und geschützte Leerzeichen vor Lesungen gelten wie in 
 test("Als Überschrift eines Felds gilt nur, was eindeutig eine ist", () => {
   const headings = (back: string) => Object.fromEntries(authorHeadings(back));
   assert.deepEqual(headings('<h3>Merkhilfe</h3><div>{{A}}</div><b>Zum Schluss:</b> {{B}}<br><b>Kurz</b> {{C}}'), { A: "Merkhilfe", B: "Zum Schluss", C: "Kurz" });
+  assert.deepEqual(headings("<dl><dt>⚠️ Nebenwirkungen</dt><dd>{{A}}</dd></dl><fieldset><legend>Klinik</legend>{{B}}</fieldset>"), { A: "⚠️ Nebenwirkungen", B: "Klinik" });
   assert.deepEqual(headings('<a class="x" href="https://a.b/{{text:A}}"><button>Zur&nbsp;Quelle</button></a><button>Rot &amp; Weiß</button>{{B}}'), { A: "Zur Quelle", B: "Rot & Weiß" });
   for (const back of [
     "Was bedeutet {{A}}", "<h3>Was ist zu sehen?</h3>{{A}}", "<div>Created by Max</div>{{A}}", "<b>{{A}}</b><br>mg<br>{{B}}", "<p>Copyright (c) Beispiel GmbH. Alle Rechte vorbehalten.</p>{{A}}", "<div>&nbsp</div>{{A}}", "<h3>&uuml;ben</h3>{{A}}", "<button>Anzeigen</button>{{A}}",

@@ -114,8 +114,10 @@ test("engine: what a card puts off is there, but on the front nothing without a 
   // The answer begins where the front was turned over, not a minute later.
   assert.match(finished(card("<p>x</p><script>window.late = false; setTimeout(() => { late = true; }, 30000)</script>", { answer: "<p id=p></p><script>p.textContent = late ? 'zu spät' : 'rechtzeitig'</script>" })).answer.html, /rechtzeitig/);
   // A check that found nothing on the front goes on, whatever wrote there does not write twice.
-  const seek = "setInterval(() => { const place = document.getElementById('ziel'); if (place) place.textContent = 'Paris'; }, 200)";
-  assert.match(finished(card(`<p>x</p><script>${seek}</script>`, { answer: '<p id="ziel">…</p>' })).answer.html, />Paris</);
+  for (const repeat of ["setInterval(seek, 200)", "(function again() { if (!seek()) setTimeout(again, 200); })()", "(function again() { if (!seek()) requestAnimationFrame(again); })()", "let left = 60; setInterval(() => { document.getElementById('uhr')?.replaceChildren(String(--left)); seek(); }, 1000)"]) {
+    const seek = `const seek = () => { const place = document.getElementById('ziel'); if (place) place.textContent = 'Paris'; return place; }; ${repeat}`;
+    assert.match(finished(card(`<p>x</p><i id="uhr"></i><script>${seek}</script>`, { answer: '<p id="ziel">…</p>' })).answer.html, />Paris</, repeat);
+  }
   // A look ahead that comes to no end costs only the look.
   assert.equal(sides("setTimeout(() => { for (;;); }, 9000)").answer.late, true);
   assert.match(countdown("Die Aorta führt das Blut vom Herzen in den Körper.").answer.html, /Aorta/);

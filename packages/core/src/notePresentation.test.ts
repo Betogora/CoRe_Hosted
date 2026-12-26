@@ -1105,10 +1105,10 @@ test("Ein nur vorgeladenes Bild bleibt vorn weg, wenn die Vorlage dort auf die R
 });
 
 test("Im Review folgen Fensterhöhen dem Fenster, nicht dem Rahmen, der so hoch wie sein Inhalt ist", async () => {
-  const css = '.x{color:red}/* don\'t */img{/* Author\'s */max-height:60vh}@media (min-height:50vh){.y{margin:-1.5vmin 0}}html{height:100vh;min-height:calc(100dvh - 30px)}.z-10vh::after{content:"10vh"}.b{background:url(x/50vh.png)}';
+  const css = '.x{color:red}/* don\'t */img{/* Author\'s */max-height:60vh}@media (min-height:50vh){.y{margin:-1.5vmin 0}}html{height:100vh;min-height:calc(100dvh - 30px)}.z-10vh::after{content:"10vh"}.b{background:url(x/50vh.png)}.i::before{content:"\uE0000\uE000"}';
   const render = async (surface: "review" | "preview") => (await renderLayout(layoutSource(POKEMON_NAMES, '<div class="x" style="height:40vh">{{Nummer}}</div><code>style="height:50vh"</code>', "{{FrontSide}}", { css }), ["", "129", ""], "question", { surface })).srcdoc;
   const review = await render("review");
-  for (const rule of ["*/max-height:calc(60*var(--core-vh,1vh))}", "margin:calc(-1.5*min(1vw,var(--core-vh,1vh))) 0", "height:100vh;", "calc(100dvh - 30px)", "(min-height:50vh)", 'content:"10vh"', "url(x/50vh.png)", "<code>style=\"height:50vh\"</code>"]) assert.ok(review.includes(rule), rule);
+  for (const rule of ["*/max-height:calc(60*var(--core-vh,1vh))}", "margin:calc(-1.5*min(1vw,var(--core-vh,1vh))) 0", "height:100vh;", "calc(100dvh - 30px)", "(min-height:50vh)", 'content:"10vh"', "url(x/50vh.png)", '.i::before{content:"\uE0000\uE000"}', "<code>style=\"height:50vh\"</code>"]) assert.ok(review.includes(rule), rule);
   assert.match(review, /style="height:calc\(40\*var\(--core-vh,1vh\)\)"/);
   assert.ok((await render("preview")).includes("max-height:60vh"));
 });
