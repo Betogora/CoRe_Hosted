@@ -1,6 +1,7 @@
 import { makeId } from "#core/ids.ts";
-import type { ApkgTranslationReport, ImportSample } from "#core/apkgNoteTranslation.ts";
-import { serveImportGraph } from "#data/replica/importGraphPort.ts";
+import type { ImportSample } from "#core/apkgImportGraph.ts";
+import type { ApkgTranslationReport } from "#core/apkgNoteTranslation.ts";
+import { serveImportGraph, type ImportGraphStreams } from "#data/replica/importGraphPort.ts";
 import {
   APKG_WORKER_PROTOCOL_VERSION,
   APKG_WORKER_VERSION_MESSAGE,
@@ -12,7 +13,8 @@ import {
 import type { ImportGraph, ImportMediaFile } from "#data/workspaceRepository.ts";
 
 export { ANKI_PACKAGE_MAX_BYTES } from "#core/apkgImportInternal.ts";
-export type { ImportSample, NoteTypeSource } from "#core/apkgNoteTranslation.ts";
+export type { ImportSample } from "#core/apkgImportGraph.ts";
+export type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
 
 type ImportGraphCounts = Omit<ImportGraph, "serve" | "dispose">;
 
@@ -42,21 +44,16 @@ function canUseWorker(): boolean {
 }
 
 /** Serves the chunks from this thread: Node tests and scripts, and graphs built in the app such as the demo. */
-export function createInProcessImportGraph(counts: ImportGraphCounts, chunks: () => Parameters<typeof serveImportGraph>[1]): ImportGraph {
-  return { ...counts, serve: (port, saveMedia) => serveImportGraph(port, chunks(), saveMedia), dispose() {} };
+export function createInProcessImportGraph(counts: ImportGraphCounts, streams: () => ImportGraphStreams): ImportGraph {
+  return { ...counts, serve: (port, saveMedia) => serveImportGraph(port, streams(), saveMedia), dispose() {} };
 }
 
 async function translateInProcess(file: Blob & { name: string }, onStep: (step: string) => void) {
-  const [{ readAnkiPackage }, { translateAnkiPackage, createImportGraphChunks, describeImportGraph, readSampleMedia }] = await Promise.all([
-    import("#core/apkgImportInternal.ts"),
-    import("#core/apkgNoteTranslation.ts"),
-  ]);
-  const pkg = await readAnkiPackage(file, onStep);
-  onStep("translate");
-  const graph = await translateAnkiPackage(pkg);
-  const description = describeImportGraph(graph);
-  const descriptor: ApkgPreviewDescriptor = { ...description, sampleMedia: await readSampleMedia(graph, description.samples) };
-  return { descriptor, commitGraph: createInProcessImportGraph(descriptor.counts, () => createImportGraphChunks(graph)) };
+  const [{ translateFile }, { createImportGraphChunks, createImportMediaGroups, describeTranslatedPackage, readSampleMedia }] = await Promise.all([import("./apkgTranslation.ts"), import("#core/apkgImportGraph.ts")]);
+  const translated = await translateFile(file, onStep);
+  const description = await describeTranslatedPackage(translated);
+  const descriptor: ApkgPreviewDescriptor = { ...description, sampleMedia: await readSampleMedia(translated.mediaFiles, description.samples) };
+  return { descriptor, commitGraph: createInProcessImportGraph(descriptor.counts, () => ({ chunks: createImportGraphChunks(translated), media: createImportMediaGroups(translated.mediaFiles) })) };
 }
 
 function translateInWorker(file: File, onStep: (step: string) => void, signal?: AbortSignal): Promise<{ descriptor: ApkgPreviewDescriptor; commitGraph: ImportGraph }> {
@@ -133,9 +130,9 @@ function translateInWorker(file: File, onStep: (step: string) => void, signal?: 
               const message = readResponse(event.data, stop, "APKG-Worker hat eine ungültige Importnachricht geliefert.");
               if (message?.type === "served") finish(served);
               else if (message?.type === "media") {
-                saveMedia(message.file as unknown as ImportMediaFile)
-                  .then(() => { if (stopServing) send({ type: "media-saved", requestId }); })
-                  .catch((error) => stop(error instanceof Error ? error : new Error("Eine Mediendatei konnte nicht gespeichert werden.")));
+                const answer = (error: string | null) => { if (stopServing) send({ type: "media-saved", requestId, error }); };
+                saveMedia(message.files as unknown as ImportMediaFile[])
+                  .then(() => answer(null), (error) => answer(error instanceof Error && error.message || "Eine Mediendatei konnte nicht gespeichert werden."));
               } else if (message) stop(new Error("APKG-Worker hat eine unerwartete Importnachricht geliefert."));
             };
             send({ type: "serve", requestId, port: port as unknown as MessagePort }, [port as unknown as MessagePort]);

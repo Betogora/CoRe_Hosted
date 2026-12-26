@@ -72,7 +72,7 @@ Tags dürfen weder Inhaltsänderungen vortäuschen noch beim Reimport verloren g
 
 ## ADR-047 — Originallayout importierter Karten
 
-Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Aktive Inhalte bleiben ausgeschlossen. Die [Darstellungsregeln](specs/kartenmodell.md#kartendarstellung) gelten geräteübergreifend.
+Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Vorlagen mit Scripts folgen ADR-064. Die [Darstellungsregeln](specs/kartenmodell.md#kartendarstellung) gelten geräteübergreifend.
 
 ## ADR-048 — Kartensuche lokal über den vollständigen Katalog
 
@@ -158,3 +158,53 @@ Die KI-Routen laufen in mehreren Instanzen ohne gemeinsamen Speicher; deshalb z�
 Ein Quiz und Karten aus einer Quelle bestehen aus vielen Anfragen. Sie tragen eine gemeinsame Auftrags-ID des Browsers und zählen einmal, mit den ersten Karten. Der Preis: Ein manipulierter Client kann in einem Auftrag bis zu 1.000 Anfragen bündeln. Damit Fehlversuche und Vorarbeiten ohne Ergebnis nicht unbegrenzt Kosten verursachen, darf ein Konto je Monat höchstens fünfmal so viele Aufträge beginnen, wie sein Kontingent Ergebnisse erlaubt. Verwirft erst der Browser ein Ergebnis, etwa eine schon vorhandene Variante, hat die Route es bereits gezählt.
 
 Zähler und Tarif liegen in Tabellen, die über die Schnittstelle nicht erreichbar sind. Belegen und Melden verlangt zwei Nachweise zugleich: das Token der Person und einen Schlüssel, den nur die Routen kennen (`CORE_SERVER_KEY`; die Datenbank speichert seinen Hash). Allein öffnet er nichts, anders als ein Admin-Schlüssel, der alle Konten öffnen würde. Im Testbetrieb wählt jedes Konto seinen Tarif selbst.
+
+## ADR-063 — Anki-Datenbank lesen in Rust, übersetzen in TypeScript
+
+Der Import großer Pakete kostete im Browser vor allem drei Dinge: Übersetzen in einem Thread, tausende kleine Dateizugriffe und das Speichern. Der frühere SQLite-Leser in TypeScript machte nur rund 5 % aus.
+
+- **In Rust liegt**, was Bytes verarbeitet: Zstandard, SQLite-Seiten und Records, die Zuordnung von Karten und Bewertungen zu ihren Notizen und die Ausgabe in Blöcken. Erst diese Blöcke erlauben es, in mehreren Threads zu übersetzen, ohne die Datenbank zu kopieren.
+- **In TypeScript bleiben** Bereinigung und Übersetzungsregeln. Anzeige, Editor und Neuübersetzung nutzen dieselben Funktionen; eine zweite Fassung in Rust müsste jede Regeländerung doppelt nachvollziehen, und Abweichungen wären Sicherheitslücken. Deflate, SHA-1 und das Packen der Teile erledigt der Browser nativ.
+- **Ein Weg:** Der TypeScript-Leser und `fzstd` sind entfallen. Fehlt WebAssembly, scheitert der Import sichtbar; der Kartenspeicher braucht es ohnehin.
+- **Eingecheckte Binärdatei:** CI und Vercel haben kein Rust. `npm run wasm:build` erzeugt `ankiCollectionBinary.ts` mit einer Prüfsumme der Rust-Quellen, die ein Test vergleicht. Das Modul lädt erst mit dem Import-Worker. Als Text in einer TypeScript-Datei funktioniert es in Browser, Node und einer WebView gleich.
+- **Abhängigkeit:** `ruzstd` (MIT) entpackt Zstandard ohne C-Code. Sonst nutzt das Crate nur die Standardbibliothek; Ankis Rust-Code (AGPL) ist weder kopiert noch nacherzählt.
+
+Eine Content-Security-Policy muss wie für den Kartenspeicher `wasm-unsafe-eval` erlauben. Startet ein Browser keine Worker aus Workern oder hat das Gerät wenige Kerne, übersetzt der Import-Worker selbst. Das Crate kennt weder Browser noch JavaScript-Objekte und eignet sich so auch für den Import auf dem Telefon.
+
+## ADR-064 — Karten-Scripts in einem Interpreter ohne Außenwelt
+
+Viele Vorlagen bauen ihre Karte erst mit einem Script auf. Ohne es fehlen Inhalte oder steht die Lösung offen da. Fremder Code darf aber nur laufen, wenn er nichts Unerwünschtes tun kann und immer dasselbe Ergebnis liefert. Verbote genügen dafür nicht: Ein Browser-Rahmen mit erlaubten Scripts hält WebKit bei einer Endlosschleife an und lässt in Chromium WebRTC als Weg nach außen offen.
+
+Deshalb läuft das Script in einem eigenen JavaScript-Interpreter (QuickJS-ng 0.18, MIT) als WebAssembly-Modul in einem Worker, gegen ein nachgebildetes Dokument. Das Modul hat keine Importe: Es kann Text annehmen und Text zurückgeben, sonst nichts. Heraus kommt HTML, das durch Bereinigung und scriptfreien Rahmen geht wie jedes Feld.
+
+- **Zählwerk:** Ein Umbau des übersetzten Moduls (`harden.ts`) zieht an jeder Schleife, jedem Aufruf und jeder Blockkopie von einem Budget ab. Damit enden auch reguläre Ausdrücke und eingebaute Funktionen, die eine Zählung im Interpreter nicht sähe. Ein übergelaufener Aufrufstapel beendet den Lauf genauso, auch hinter einem `catch`. `inspectEngine` prüft die fertige Datei unabhängig vom Umbau.
+- **Gleiches Ergebnis:** Uhr, Sprache, Fenstergröße und Zufall sind fest. Der Startwert des Zufalls ist die Karten-ID mit der Zahl ihrer Antworten: Er gilt für jede Seite von vorn, weil viele Rückseiten das Script der Vorderseite wiederholen: Beide Seiten einer Anzeige passen zusammen, Neuladen ändert nichts, und die nächste Wiederholung mischt neu, damit sich die Position der Lösung nicht einprägt.
+- **Vorderseite zuerst:** Der Interpreter bekommt die Rückseite erst, wenn das Ergebnis der Vorderseite fertig ist. Verstecken genügt nicht: Ein Script kann jede eingebaute Methode ersetzen und dort mithören.
+- **Begrenzte Ausgabe:** Was herauskommt, bearbeitet der Hauptthread ohne Zählwerk. Er nimmt deshalb nur Text und vollständige Tags an, höchstens 2 MB und 40.000 Tags je Seite und 500 Formeln; die größte gemessene echte Karte hat 1.520 Elemente.
+- **Positivliste:** Fragt ein Script nach etwas, das nicht nachgebildet ist (etwa Maße, Zeichenflächen, eingebettete Seiten, die Stelle eines Klicks), endet der Lauf, auch hinter einem `catch`. Dasselbe gilt für eine Datei, die im Paket lag und nicht mitkam: Der Import hält je Notiztyp fest, welche solchen Dateien das Paket enthielt; bringt ein weiteres Paket denselben Notiztyp, gelten beide Listen zusammen. Ohne vollständige Liste (ältere Importe) endet jede Karte, die eine fehlende Datei verlangt; ebenso eine, deren Script den Namen einer fehlenden Datei selbst zusammensetzt. Die Karte erscheint dann ohne Scripts, nie halb.
+- **Kartenzeit:** Gezeigt wird der Stand nach einer Sekunde. Der Interpreter schaut auf einer Kopie seines Speichers bis zu einer Minute voraus, sonst fehlte still, was eine Vorlage verzögert zeigt. Hinten gilt der spätere Stand, wenn er zu dem Gezeigten nur etwas hinzufügt; sonst und vorn immer bleibt es beim ersten, mit Hinweis: Ob das Spätere die Lösung ist, lässt sich nicht erkennen, sie kann auch durch eine Farbe oder Höhe erscheinen. Zeitgeber der Vorderseite laufen nach dem Umdrehen weiter wie in Anki. Enthält die Rückseite dieselben Scripts, startet sie sie neu; weiter läuft dann nur, was vorn noch nichts zu schreiben fand, sonst stünde alles doppelt da. Je Kette oder Intervall laufen höchstens 1.000 Durchläufe, sonst verbrauchte eine endlose Bewegung alle Schritte. Uhren bleiben leer, weil eine stehende Uhr eine falsche Restzeit zeigte; standen Wörter an ihrer Stelle oder daneben eine Zahl, die sich binnen einer Minute nicht ändert, sagt das der Hinweis. Eine CSS-Überblendung, die auf der Vorderseite verzögert beginnt, lange dauert oder ihre Zeit nicht offen nennt, beendet den Lauf; ändert sich nur eine Breite, dann, wenn das Element etwas enthält oder über anderem liegen kann: Der Balken eines Countdowns ist leer und verdeckt nichts, auch nicht als dünner Streifen am oberen Rand.
+- **Links mit Kartentext** öffnen erst nach einer Rückfrage mit der vollen Adresse, denn die Vorlage bestimmt, was darin mitgeht. Als harmlos gilt nur eine Adresse, die so in Vorlage oder Feld steht. Unter mehreren festen Links kann ein Script weiterhin je nach Karte einen auswählen; das verrät höchstens, welcher es war. Ohne laufendes Script öffnet jeder Link direkt, wie in Anki.
+- **Bedienung:** Ein Klick wird nicht im Rahmen verarbeitet, sondern dem Interpreter mit allen früheren Klicks neu vorgespielt. Weil WebKit in einem Rahmen ohne `allow-scripts` gar keine Ereignisse meldet, liegen über den klickbaren Stellen unsichtbare Knöpfe der App; der Rahmen wird dafür nicht gelockert. Sie enden am Rand des Rahmens, damit keine Karte Bedienelemente der App verdeckt.
+
+Auch ohne Script kann eine Karte den Browser anhalten: Jede weitere Ebene verschachtelter Raster, Spalten oder senkrechter Flexkästen verdoppelt in WebKit die Rechenzeit, und sehr tiefe Verschachtelung lässt Chromium abstürzen. `limitNesting` (`frameNesting.ts`) stellt deshalb jeden Rahmen ab der neunten solchen Ebene auf einfache Blöcke um, ab der fünften bei über 1.000 und ab der dritten bei über 10.000 Elementen, und hebt alles unter Tiefe 100 an (40 über 200 Elementen oder 5.000 Zeichen, 20 über 10.000 oder 50.000, weil WebKit je Zeile alle Ebenen durchgeht). Welche Kästen das CSS trifft, wird im Zweifel zu weit gelesen. Echte Karten kommen im Korpus auf höchstens 3 Ebenen und Tiefe 36.
+
+Verglichen wurden `quickjs-emscripten` und `quickjs-wasi` (fertige Module mit Importen, die erst Hostcode begrenzt) und Boa in Rust (größer, reguläre Ausdrücke ohne Zählung). Der eigene Bau aus QuickJS-ng ist die einzige Variante ohne Importe und mit lückenlosem Zählwerk; der Preis ist eine eingecheckte Binärdatei, die `npm run engine:build` aus gepinnten Quellen erzeugt. jQuery steckt im nachgebildeten Dokument, weil Ankis Kartenfenster es mitbringt.
+
+Offen bleibt das Vertrauen in die WebAssembly-Sandbox des Browsers. Ein Fehler im Interpreter selbst erreicht nur dessen eigenen Speicher; danach schützen Bereinigung, die CSP `default-src 'none'` und das Beenden des Workers.
+
+## ADR-065 — Webinhalte als Link, Warnbilder unscharf, Überschriften des Autors
+
+Entscheidung des Nutzers vom 25.12.2026 zu importierten Karten.
+
+- **Webinhalte werden Links.** Ein eingebetteter Rahmen lädt von selbst und erfährt, wer wann welche Karte lernt; ihn wegzulassen verschweigt Lerninhalt. `embeddedPages.ts` setzt deshalb an seine Stelle einen Link, ohne Vorschaubild und ohne Anfrage. Die Bereinigung wandelt um, damit Import, Editor und Anzeige dasselbe zeigen. Als Text eingefügter Einbettungscode wird nur bei YouTube ein Link: Anderer Code kann das sein, was die Karte lehrt. Ein Karten-Script findet den Rahmen noch vor, denn einen Link an seiner Stelle könnte es still übergehen; ersetzt wird erst danach. Greift es in die Seite hinein, wartet es auf Nachrichten oder ändert es die Adresse, endet der Lauf. Ein Rahmen, den die Karte verbirgt, ergibt keinen Link; auf seine Nachrichten zu warten beendet den Lauf ebenso, denn auch er kann Inhalt liefern.
+- **Warnbilder bleiben bis zum Antippen unscharf**, wenn die Vorlage `.blur` wirklich als Unschärfe eines Bilds definiert. Die Klasse allein genügt nicht, weil sie anderswo etwas anderes heißt. Im Karten-HTML steht nur, dass das Bild verhüllt ist; ob es offen ist, weiß allein `CardPresentationSurface`, für diese eine Anzeige.
+- **Überschriften des Autors** ersetzen im CoRe-Design den Feldnamen. Die Vorlage beschriftet Felder für Menschen, der Feldname ist oft ein Kürzel.
+- **Countdowns entfallen** ohne leere Stelle; CoRe hat keine Zeitvorgabe je Karte.
+
+Verworfen: Rahmen nach einem Klick laden (die Adresse bestimmt der Autor, und fremde Scripts liefen in der App) und eine Vorschau vom Anbieter (verrät die Karte schon vor dem Klick).
+
+## ADR-066 — Vorlagendateien einmal je Notiztyp
+
+Entscheidung des Nutzers vom 26.12.2026. Schriften, Bilder und Scripts gehören zur Vorlage und sind für alle Inhalte eines Notiztyps gleich. An jedem Inhalt wiederholt machte ihr Verzeichnis bei einem Stapel mit 46.729 Notizen 63 MB aus, auf dem Gerät und beim Sync; am Notiztyp sind es 3 KB.
+
+Das Verzeichnis liegt in der gespeicherten Vorlage statt in einer eigenen Tabelle, weil es nur mit ihr gelesen und ersetzt wird. Die Datenbank ergänzt es bei jedem Schreiben, statt es zu ersetzen: Ein späteres Paket muss nicht alle Notizen des früheren enthalten, und eine noch offene ältere App kennt das Verzeichnis nicht. Vorhandene Inhalte werden nicht umgeschrieben; ihre eigenen Einträge gelten weiter, bis ein Reimport sie ersetzt. Eine ältere App verwirft das Verzeichnis beim Abgleich, obwohl ihr Cursor weiterrückt; deshalb liest jedes Gerät nach dem Update alle Notiztypen einmal neu.

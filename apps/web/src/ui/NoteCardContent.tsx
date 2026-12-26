@@ -9,6 +9,10 @@ import { StatusMessage } from "./feedbackUi.tsx";
 import { CardPresentationSurface } from "./CardPresentationSurface.tsx";
 import { NoteLayoutContext, type NoteLayoutSource } from "./noteLayoutContext.ts";
 import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
+import type { CardScriptEvent } from "#core/cardScriptProtocol.ts";
+import { shownMedia } from "#core/coreModel.ts";
+import { readsTemplate } from "#core/originalLayout.ts";
+import { createCardScripts } from "../cardScripts.ts";
 
 export interface NoteCardContentProps {
   note: Note;
@@ -39,33 +43,36 @@ interface CardBundle {
   options: Array<{ id: string; html: string }>;
   speech: Record<"question" | "answer", Speech>;
   mathCss: string;
+  scripts: ReturnType<typeof createCardScripts>;
 }
-type BundleEntry = { promise: Promise<CardBundle>; value?: CardBundle };
+type BundleEntry = { layout: NoteLayoutSource; promise: Promise<CardBundle>; value?: CardBundle };
+const NO_EVENTS: CardScriptEvent[] = [];
 
-// Only the generic translator's contents can show their template's own layout; others never read a template.
 const noteTypeSourceFor = (note: Note, layout: NoteLayoutSource) =>
-  note.translator?.id === "generic" && note.noteTypeSourceId ? layout.loadNoteTypeSource(note.noteTypeSourceId).catch(() => null) : null;
+  readsTemplate(note.translator?.id) && note.noteTypeSourceId ? layout.loadNoteTypeSource(note.noteTypeSourceId).catch(() => null) : null;
 // Rendered sides per content object: a prefetched card shows at once, and a variant (its own object) never mixes up.
 const bundleCache = new WeakMap<Note, Map<string, BundleEntry>>();
 
 function cardBundle(note: Note, card: Card, surface: NonNullable<NoteCardContentProps["surface"]>, theme: NotePresentationTheme, layout: NoteLayoutSource): BundleEntry {
   const deckName = layout.deckName(card.deckId);
-  const key = JSON.stringify([card.id, card.promptKey, card.ankiFlag, deckName, surface, theme]);
+  const key = JSON.stringify([card.id, card.study.reps, card.promptKey, card.ankiFlag, deckName, surface, theme]);
   let entries = bundleCache.get(note);
   if (!entries) bundleCache.set(note, entries = new Map());
   const known = entries.get(key);
-  if (known) return known;
+  if (known?.layout === layout) return known;
   const promise = (async (): Promise<CardBundle> => {
     const noteTypeSource = await noteTypeSourceFor(note, layout);
     const mathCss = await loadMathCss(note, noteTypeSource);
-    const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss, noteTypeSource, deckName });
+    const scripts = createCardScripts(shownMedia(note, noteTypeSource), card, layout.loadMediaText);
+    const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss, noteTypeSource, deckName, scripts: scripts.after(NO_EVENTS) });
     const [question, answer, options, questionSpeech, answerSpeech] = await Promise.all([
       side("question"), side("answer"), renderNoteChoiceOptions(note, theme), renderNoteSpeech(note, card, "question", theme), renderNoteSpeech(note, card, "answer", theme),
     ]);
-    return { question, answer, options, speech: { question: questionSpeech, answer: answerSpeech }, mathCss };
+    return { question, answer, options, speech: { question: questionSpeech, answer: answerSpeech }, mathCss, scripts };
   })();
-  const entry: BundleEntry = { promise };
-  promise.then((value) => { entry.value = value; }, () => entries.delete(key));
+  const entry: BundleEntry = { layout, promise };
+  const forget = () => { if (entries.get(key) === entry) entries.delete(key); };
+  promise.then((value) => { entry.value = value; if (value.scripts.unavailable()) forget(); }, forget);
   entries.set(key, entry);
   return entry;
 }
@@ -159,13 +166,22 @@ export function NoteCardContent(props: NoteCardContentProps) {
 function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review", mediaUrls = {}, concealed = false }: NoteCardContentProps) {
   const [theme, setTheme] = React.useState(readTheme);
   const layout = React.useContext(NoteLayoutContext);
-  const bundle = theme ? cardBundle(note, card, surface, theme, layout) : null;
-  const [presentation, setPresentation] = React.useState<CardBundle | null>(() => bundle?.value ?? null);
-  const [typedResult, setTypedResult] = React.useState<{ result: NotePresentationResult; typed: string } | null>(null);
+  const deckName = layout.deckName(card.deckId);
+  // Kept per input: an entry that the cache forgets would otherwise start anew with every render.
+  const bundle = React.useMemo(() => theme ? cardBundle(note, card, surface, theme, layout) : null, [card, deckName, layout, note, surface, theme]);
+  const reps = card.study.reps;
+  const [shown, setShown] = React.useState<{ reps: number; value: CardBundle } | null>(() => bundle?.value ? { reps, value: bundle.value } : null);
+  // Scripts mix each showing anew: a page of the one before would show another order, and its targets would not match.
+  const presentation = shown && (shown.reps === reps || !shown.value.question.scripted) ? shown.value : bundle?.value ?? null;
+  const [typedResult, setTypedResult] = React.useState<{ result: NotePresentationResult; typed: string; reps: number } | null>(null);
   const [error, setError] = React.useState("");
   const [typed, setTyped] = React.useState("");
   const [selected, setSelected] = React.useState<Record<string, boolean>>({});
   const [speechError, setSpeechError] = React.useState("");
+  // The clicks belong to one showing: the next one mixes the card anew.
+  const [clicks, setClicks] = React.useState({ reps, events: NO_EVENTS });
+  const events = clicks.reps === reps ? clicks.events : NO_EVENTS;
+  const clicking = React.useRef(false);
   // At most one answer frame is prepared, per card: a new card starts a new body.
   const [answerAhead, setAnswerAhead] = React.useState<AnswerAhead>("none");
   const [questionLoaded, setQuestionLoaded] = React.useState(false);
@@ -185,21 +201,36 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   React.useEffect(() => {
     if (!bundle) return;
     let active = true;
-    bundle.promise.then((value) => { if (active) { setPresentation(value); setError(""); } })
+    bundle.promise.then((value) => { if (active) { setShown({ reps, value }); setError(""); } })
       .catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });
     return () => { active = false; };
-  }, [bundle]);
+  }, [bundle, reps]);
+  /** Runs the card's scripts again from the start with every click so far; null when they do not survive one. */
+  const renderAfter = React.useCallback(async (events: CardScriptEvent[]) => {
+    if (!bundle || !theme) return null;
+    const value = await bundle.promise;
+    const noteTypeSource = await noteTypeSourceFor(note, layout);
+    const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss: value.mathCss, noteTypeSource, deckName, scripts: value.scripts.after(events) });
+    const [question, answer] = await Promise.all([side("question"), side("answer")]);
+    return question.scripted && answer.scripted ? { ...value, question, answer } : null;
+  }, [bundle, card, deckName, layout, note, surface, theme]);
   React.useEffect(() => {
-    if (!theme || typedAnswer === undefined) return;
+    if (!events.length) return;
+    let active = true;
+    renderAfter(events).then((next) => { if (active && next) setShown({ reps, value: next }); }, () => undefined);
+    return () => { active = false; };
+  }, [events, renderAfter, reps]);
+  React.useEffect(() => {
+    if (!bundle || !theme || typedAnswer === undefined) return;
     let active = true;
     void (async () => {
       const noteTypeSource = await noteTypeSourceFor(note, layout);
-      const mathCss = await loadMathCss(note, noteTypeSource);
-      const result = await renderCard({ note, card, side: "answer", surface, theme, mathCss, typedAnswer, noteTypeSource, deckName: layout.deckName(card.deckId) });
-      if (active) setTypedResult({ result, typed: typedAnswer });
+      const { mathCss, scripts } = await bundle.promise;
+      const result = await renderCard({ note, card, side: "answer", surface, theme, mathCss, typedAnswer, noteTypeSource, deckName, scripts: scripts.after(events) });
+      if (active) setTypedResult({ result, typed: typedAnswer, reps });
     })().catch(() => { if (active) setError("Die Karte konnte nicht dargestellt werden."); });
     return () => { active = false; };
-  }, [card, layout, note, surface, theme, typedAnswer]);
+  }, [bundle, card, deckName, events, layout, note, reps, surface, theme, typedAnswer]);
   const preparesAnswer = Boolean(presentation && preparesAnswerAhead(note, card, surface, presentation.answer));
   // Never in the same step as the card change: only once the shown question has loaded and is drawn.
   React.useEffect(() => preparesAnswer && questionLoaded && !concealed && !revealed && answerAhead === "none"
@@ -213,7 +244,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   if (error) return <div {...host}>{concealed ? null : <StatusMessage tone="error" announce="assertive">{error}</StatusMessage>}</div>;
   if (!presentation) return <div {...host}>{concealed ? null : <StatusMessage tone="info" announce="polite">Kartendarstellung wird vorbereitet …</StatusMessage>}</div>;
   // Until the answer side matches the final input, the question stays visible instead of a loading state.
-  const answerResult = !revealed ? null : typedAnswer === undefined ? presentation.answer : typedResult?.typed === typedAnswer ? typedResult.result : null;
+  const answerResult = !revealed ? null : typedAnswer === undefined ? presentation.answer : typedResult?.typed === typedAnswer && typedResult.reps === reps ? typedResult.result : null;
   // An original layout turns to its back like in Anki; its back includes the front.
   const original = presentation.question.layout === "original";
   const oneFrame = interaction.kind === "cloze" || interaction.kind === "image-occlusion" || surface !== "review" || original;
@@ -222,6 +253,13 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   const frameProps = { surface: "review" as const, mediaUrls };
   const prepared = preparedAnswerFrame(answerAhead, revealed, oneFrame);
   const questionFrame = !(concealed && mayPlayMedia(presentation.question));
+  // One at a time: the numbers of the targets hold for the page on screen, not for the one a click is about to make.
+  const onAction = (side: CardScriptEvent["side"], presentation: NotePresentationResult) => presentation.scripted ? (target: number, value?: string) => {
+    if (clicking.current) return;
+    clicking.current = true;
+    const next = [...events, { side, target, ...(value === undefined ? {} : { value }) }];
+    void renderAfter(next).then((survived) => { if (!survived) return; setClicks({ reps, events: next }); setShown({ reps, value: survived }); }, () => undefined).finally(() => { clicking.current = false; });
+  } : undefined;
   const speak = (item: Speech[number]) => {
     const utterance = new SpeechSynthesisUtterance(item.text);
     utterance.lang = item.language;
@@ -236,7 +274,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
 
   return <div {...host} className={`${host.className} ${column}`.trim()}>
     {presentation.mathCss && interaction.kind === "choice" && !concealed ? <style>{presentation.mathCss}</style> : null}
-    {(oneFrame && prepared === "shown") || !questionFrame ? null : <CardPresentationSurface {...frameProps} presentation={oneFrame && answerResult ? answerResult : presentation.question} title={concealed ? "Nächste Karte" : oneFrame && answerResult ? "Aufgedeckte Karte" : "Frage"} concealed={concealed} scrollTargetId={original && answerResult && surface === "review" ? "answer" : undefined} onLoad={() => setQuestionLoaded(true)} />}
+    {(oneFrame && prepared === "shown") || !questionFrame ? null : <CardPresentationSurface {...frameProps} presentation={oneFrame && answerResult ? answerResult : presentation.question} title={concealed ? "Nächste Karte" : oneFrame && answerResult ? "Aufgedeckte Karte" : "Frage"} concealed={concealed} showing={`${reps}:${oneFrame && answerResult ? "answer" : "question"}`} scrollTargetId={original && answerResult && surface === "review" ? "answer" : undefined} onAction={oneFrame && answerResult ? onAction("answer", answerResult) : onAction("question", presentation.question)} onLoad={() => setQuestionLoaded(true)} />}
 
     {typeIn && !revealed && !concealed ? <div className="grid gap-2">
       <label className="core-field-label" htmlFor={`typed-${card.id}`}>Antwort eingeben</label>
@@ -255,7 +293,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
         if (interaction.mode === "single") onReveal();
       }} /> : null}
 
-    {prepared || (answerResult && !oneFrame && !isEmptyAnswer(answerResult)) ? <CardPresentationSurface {...frameProps} presentation={answerResult ?? presentation.answer} title={oneFrame ? "Aufgedeckte Karte" : "Antwort"} concealed={prepared === "hidden"} scrollTargetId={original ? "answer" : undefined} onLoad={revealed ? undefined : () => setAnswerAhead("ready")} /> : null}
+    {prepared || (answerResult && !oneFrame && !isEmptyAnswer(answerResult)) ? <CardPresentationSurface {...frameProps} presentation={answerResult ?? presentation.answer} title={oneFrame ? "Aufgedeckte Karte" : "Antwort"} concealed={prepared === "hidden"} showing={`${reps}:answer`} scrollTargetId={original ? "answer" : undefined} onAction={onAction("answer", answerResult ?? presentation.answer)} onLoad={revealed ? undefined : () => setAnswerAhead("ready")} /> : null}
     {diagnostics.length && !concealed ? <StatusMessage tone="warning">{diagnostics.map((item, index) => <p key={index}>{item.message}</p>)}</StatusMessage> : null}
 
     {speech.length && !concealed ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

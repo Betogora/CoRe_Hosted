@@ -36,7 +36,7 @@ const AREAS: [RegExp, string[]][] = [
   [/deck|Deck|libraryModel|cardSearch|catalogSearch|LearningArea/, ["world-capitals-hierarchy", ...NAVIGATION_DECKS]],
   [/StudyMode|StudySession|[Ss]tudy(?:Start|Preparation)|LearnScreen|[Ss]cheduler|studyQueue|(?<![Pp])[Rr]eview|learningDay|siblingBury|easyDays|simulationClock/, ["first-learning", "card-lifecycle", "core-stabilization", "card-content"]],
   [/auth|Auth/, ["auth-gate", "auth-lifecycle", "auth-resilience"]],
-  [/apkg|Apkg|[Tt]extImport|media|Media|zipReader|sqliteReader|importRetranslation|[Ii]mportSession|InterruptedImport|importCommands|ImportCommit/, ["apkg-quality-report", "first-learning", "zz-media-import", "batch-resilience", "world-capitals-hierarchy", "product-surfaces"]],
+  [/apkg|Apkg|[Tt]extImport|media|Media|zipReader|ankiCollection|importRetranslation|[Ii]mportSession|InterruptedImport|importCommands|ImportCommit/, ["apkg-quality-report", "first-learning", "zz-media-import", "batch-resilience", "world-capitals-hierarchy", "product-surfaces"]],
   [/cloud|Cloud|sync|Sync|[Cc]oreRepository|replica|Replica|[Hh]ydration|accountDatabase|accountStorage|offline/, ["batch-resilience", "card-lifecycle", "core-stabilization", "card-content", ...NAVIGATION_DECKS, "exam-planning", "auth-resilience", "zz-media-import"]],
   [/replicaSqlite|sqlDatabase/, ["replica-crash"]],
   [/appNavigation|AppNavigation|menuModel|appRoute/, [...NAVIGATION_DECKS, "product-surfaces"]],

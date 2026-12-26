@@ -89,7 +89,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - Konto-IDs sind `uuid`: neue UUIDv7, feste UUIDv5 eines Namens (ADR-056).
 - Fremdpayloads bleiben `unknown`, bis das besitzende Modul sie validiert; ohne zentrale Sammelvalidierung und Anbieter-Adapterebene.
 - React kennt keine Parser-, Storage-, RLS-, Scheduler-, Provider- oder Persistenzdetails. Fehler des APKG-Workers bleiben sichtbar, ohne stillen Direktparser-Retry.
-- Gerendertes HTML wird nie persistiert. Kartenrahmen führen kein Script aus und laden nichts von außen.
+- Gerendertes HTML wird nie persistiert. Kartenrahmen führen kein Script aus und laden nichts von außen; Scripts der Vorlagen laufen nur im Interpreter (ADR-064).
 - Ownership stammt aus Supabase Auth, nie aus veränderbaren User-Metadaten; RLS schützt jede Nutzertabelle.
 
 ## Inhalte und Karten
@@ -113,11 +113,13 @@ Supabase | Postgres mit RLS und RPCs, Storage
 ## Kartendarstellung
 
 - `notePresentation.ts` rendert validierte `Note`/`Card`-Paare asynchron. Das Ergebnis trägt `srcdoc`, zugänglichen Text, Medienverweise, Interaktionen, Diagnosen und das Layout `core` oder `original`.
-- `presentationFrame.ts` besitzt das gemeinsame CSP-Gerüst und die Auflösung zu `blob:`/`data:`-URLs. `CardPresentationSurface` zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als `blob:` vom Host; der Rahmen lädt nichts nach.
-- `ui/NoteCardContent.tsx` ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien kommen aus `note.media`. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als `data-*` (Feedback).
+- `presentationFrame.ts` besitzt das gemeinsame CSP-Gerüst und die Auflösung zu `blob:`/`data:`-URLs. `CardPresentationSurface` zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als `blob:` vom Host; der Rahmen lädt nichts nach. Vor dem Anzeigen begrenzt `limitNesting` (`frameNesting.ts`), wie tief Raster und Elemente verschachtelt sind (ADR-064). Eingebettete Webseiten macht die Bereinigung über `embeddedPages.ts` zu Links (ADR-065).
+- `ui/NoteCardContent.tsx` ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien nennt `shownMedia`: die des Inhalts und die seines Notiztyps. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als `data-*` (Feedback).
 - Feld-HTML durchläuft `sanitizeNoteHtml`, beim Speichern generisch übersetzter Notizen `sanitizeStyledNoteHtml`, das ihre Inline-Gestaltung für das Originallayout behält; Vorlagen-HTML durchläuft `sanitizeLayoutHtml` (`htmlSafety.ts`). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.
 - `safeTemplate.ts` liefert mit `visibleTemplate` die Vorlage ohne Scripts, Bedienelemente und alles, was ihr CSS auf der Seite versteckt, aber mit den Wörtern aus `::before` und `::after`. `visibleField` wertet dasselbe CSS im Inhalt eines Felds aus. Daraus bestimmt der Übersetzer die Fragefelder und der Renderer den Vorlagenaufbau im CoRe-Design; Varianten und die Feldliste folgen den Feldrollen.
 - Originallayout (ADR-047): Die Regel steht einmal in `originalLayout.ts`, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über `NoteLayoutContext`, den die App an die replizierten `noteTypeSources` und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose. Unter dem CSS des Stapels liegt Ankis Grundgestaltung aus `presentationFrame.ts` (Schriftgröße, Ränder, Links, Hintergrund), weil Vorlagen darauf aufbauen.
+- Karten-Scripts (ADR-064): `renderCard` gibt beide Seiten in Ankis Markup an `CardScripts` (`cardScriptProtocol.ts`) und macht aus dem Ergebnis über `sanitizeScriptedHtml` das Originallayout. `apps/web/src/cardScripts.ts` liefert Startwert, Dateien des Pakets und Klicks und lädt den Worker mit `cardScriptEngine.wasm` erst bei der ersten Karte, die ihn braucht, oder mit dem Offline-Download eines Stapels. Jede Karte bekommt eine frische Kopie des vorbereiteten Speichers. `packages/core/engine/` hält die Quellen dieser Datei: C-Anbindung, Zählwerk und das nachgebildete Dokument (`document.ts`), das im Interpreter läuft und keinen App-Code importiert. Bedienbare Elemente tragen im Rahmen `data-core-target`; `CardPresentationSurface` meldet Klicks darauf an den Host, der die Karte neu rendert.
+- Eigene Elemente und Attribute eines Autors stehen im Rahmen unter Namen mit Bindestrich (`x-…`, `data-x-…`), denen kein Browser je eine Bedeutung gibt; das CSS folgt.
 - Vorgerenderte Ergebnisse und aufgelöste Medien werden je Inhaltsobjekt bzw. Medienmenge geteilt; Varianten sind eigene Objekte und teilen nichts mit ihrem Original.
 
 ## Persistenz, Sync und Medien
@@ -184,9 +186,10 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 ### Medien
 
-- Medien liegen privat unter `<userId>/<sha1>` im Bucket `core-media`; `media_files` registriert jede Datei einmal je Konto, `note_media` folgt per Trigger `notes.media`.
+- Medien liegen privat unter `<userId>/<sha1>` im Bucket `core-media`; `media_files` registriert jede Datei einmal je Konto, `note_media` folgt per Trigger `notes.media`. Dateien einer Vorlage stehen einmal am Notiztyp ([ADR-066](decisions.md#adr-066--vorlagendateien-einmal-je-notiztyp)).
 - Inhalte speichern nur Namen und SHA-1, keine Bytes, Tokens oder Signed URLs. Uploads warten auf bestätigte Cloud-Eltern.
-- Vorlagenmedien mit `_`-Präfix, auch mit Feldwert im Namen, stehen in `notes.media` jedes Inhalts, dessen Vorlage sie zeigt, und überleben Bearbeiten und Bereinigen, damit sie offline bereitstehen und nicht freigegeben werden. Ein Reimport ergänzt fehlende auch bei unverändertem Inhalt.
+- Vorlagendateien (`_`-Präfix) nennt `media` in `note_type_sources.definition`, sobald ein Inhalt seine Vorlage zeigt. Freigabe und Offline-Manifest rechnen sie jedem Inhalt des Notiztyps zu. Ein weiterer Import ergänzt das Verzeichnis und löscht nichts daraus. Bringt der Abgleich neue Dateien, gelten Downloads von Stapeln mit Inhalten dieses Notiztyps als veraltet.
+- In `notes.media` stehen nur Vorlagendateien mit Feldwert im Namen und die aus älteren Importen. Sie überleben Bearbeiten und Bereinigen; ein Reimport ergänzt fehlende auch bei unverändertem Inhalt.
 
 ### Katalog und Suche
 
@@ -224,13 +227,15 @@ Supabase | Postgres mit RLS und RPCs, Storage
 
 ### Ablauf
 
-- Der Worker liest die Datei mit `readAnkiPackage` (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.
-- Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien und zeigt den Fortschritt.
+- Der Worker öffnet die Datei mit `openAnkiPackage` (ZIP64, nur gebrauchte Bereiche aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen. Medien prüft er, während die Datenbank entpackt.
+- Rust (`packages/core/rust`, ADR-063) entpackt Zstandard, liest die SQLite-Datei und gibt Blöcke aus höchstens 500 Notizen mit allen ihren Karten und Bewertungen aus. Jeder Block lässt sich allein übersetzen: `translatePackageFile` verteilt sie bei Paketen mit mehr als 16 Blöcken auf zwei `apkgTranslationWorker` und fügt die Teile in Paketreihenfolge zusammen. Alle Threads leiten die IDs von Stapeln und Notiztypen aus demselben Startwert ab. Fertige Teile liegen bei großen Paketen gepackt im Speicher.
+- `ankiCollection.ts` ist der einzige Aufrufer des WebAssembly-Moduls. Größen und Verweise aus dem Paket sind bis zu ihrer Prüfung unglaubwürdig; ein beschädigtes Paket endet mit einer Meldung. Je Paket entsteht eine eigene Instanz, ihr Speicher geht mit ihr.
+- Beim Commit reicht der Worker Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker. Der schreibt die ersten Karten sofort und danach bis zu vier Chunks samt Suchtext (ohne DOM) und Outbox je Transaktion, solange kein anderer Aufruf wartet. Der Main Thread speichert daneben die SHA-1-geprüften Medien in Gruppen und zeigt den Fortschritt. Ein Medienfehler beendet den Import erst nach den Karten.
 - Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. `interruptedImport` (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.
 
 ### Reimport
 
-- Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über `load_reimport_targets`; persistierte IDs stehen vor dem Schreiben fest.
+- Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über `load_reimport_targets`; persistierte IDs stehen vor dem Schreiben fest. Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt: Jede gespeicherte steht für höchstens eine davon, erkannt an der Anki-Karten-ID oder an gleichem Inhalt; sonst entsteht eine neue.
 - Paketbewertungen gehen nur an neue Karten, mit `resume` an alle; Ereignis-IDs sind stabil. Tags werden dreiseitig gegen `importedTags` zusammengeführt; eine Notiz mit `mod` älter als `importedAnkiModifiedAt` schreibt nichts.
 - Vorhandene Stapel behalten Name, Oberstapel und Einstellungen; ohne Anki-ID erkennt sie der Reimport an Oberstapel und Name. Neue entstehen unter dem Pfad ihres persistierten Oberstapels.
 
@@ -240,12 +245,12 @@ Supabase | Postgres mit RLS und RPCs, Storage
 - Standardtypen zählen nur mit unveränderten Standardvorlagen, weil Anki `originalStockKind` auch an geklonte Notiztypen vergibt.
 - Der generische Übersetzer leitet Feldrollen aus der Position im Template ab, das `compileSafeTemplate` ohne Scripts auswertet. Ein Inhalt, der zu keinem Übersetzer passt, wird Feldliste (`field-list`), statt verloren zu gehen.
 - Der Lernstand folgt einem FSRS-7-Replay der vollständigen Historie, sonst Ankis FSRS-Gedächtnis, klassischem Intervall oder bleibt neu.
-- Medien zählen nur aus `src`, `poster` und `[sound:…]`; je SHA-1 bleibt eine Datei, nur referenzierte kommen mit.
+- Medien zählen nur aus `src`, `poster` und `[sound:…]`; je SHA-1 bleibt eine Datei, nur referenzierte kommen mit. Vorlagen mit Scripts behalten dazu jede Datei mit `_` am Anfang, deren Name in Vorlage, CSS oder einem ihrer Scripts steht.
 - `noteTypeSources` (Vorlage je Notiztyp) und `noteSources` (rohe Feldwerte je Inhalt) sind die Eingabe jeder Neuübersetzung. Ankis Format- und Templatedetails stehen in der [Anki-Referenz](anki-format-analysis.md).
 
 ### Neuübersetzung
 
-- `TRANSLATOR_VERSIONS` nennt die Version je Übersetzer. Nach dem Sync prüft `runAccountRetranslation` einmal je Übersetzerstand und Gerät die Kandidaten aus `list_retranslation_candidates`.
+- `TRANSLATOR_VERSIONS` nennt die Version je Übersetzer. Nach dem Sync prüft `runAccountRetranslation` einmal je Übersetzerstand und Gerät die Kandidaten aus `list_retranslation_candidates`. Vorher lädt es alle Notiztypen neu, weil eine ältere App beim Abgleich verwirft, was sie davon nicht kennt.
 - Karten behalten Identität und Lernstand. Würde eine Karte mit Lernstand entfallen, fehlt die Eingabe (Image Occlusion Enhanced) oder wartet eine lokale Änderung, bleibt der Inhalt unverändert.
 - Geschrieben werden nur geänderte Inhalte, mit `importedContentRevision` = `contentRevision`.
 

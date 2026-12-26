@@ -5,6 +5,7 @@ import { REVIEW_PERSIST_MEASURE } from "../appPerformance.ts";
 import { addCardVariant, createBasicNote, createCoreDeck, planCardBatchEdit, planCardBatchUndo, planNoteContentChange, planNoteDeletion, planNoteGraphContentChange, planNoteRestore, setNoteReverse } from "#core/coreModel.ts";
 import type { Card, Deck, Note } from "#core/coreTypes.ts";
 import { ankiReviewId } from "#core/ids.ts";
+import { packagedScriptFiles, SCRIPT_FILES } from "#core/originalLayout.ts";
 import type { CardSearchContext } from "#core/cardSearchQuery.ts";
 import type { WorkspaceState } from "#core/coreWorkspace.ts";
 import { answerVariant } from "#core/reviewService.ts";
@@ -14,6 +15,7 @@ import { createSyncEngine, type SyncOutboxMutation } from "../syncEngine.ts";
 import type { ImportGraph } from "../workspaceRepository.ts";
 import type { ImportGraphChunk } from "./replicaImport.ts";
 import { createReplicaRepository } from "./replicaRepository.ts";
+import { readEntries } from "./replicaRows.ts";
 import { initialSnapshot } from "./replicaSnapshot.ts";
 import { StorageFullError } from "./sqlDatabase.ts";
 
@@ -610,6 +612,62 @@ test("Anki-Vorlagen aus dem Katalog-Delta liegen lokal vor; Löschungen entferne
   repository.close();
 });
 
+test("ein zweites Paket mit demselben Notiztyp vergisst nicht, welche Script-Dateien das erste hielt", async () => {
+  const repository = await openRepository(workspaceState(0));
+  const source = (id: string, ankiNotetypeId: string, config: unknown) => ({
+    id, ankiNotetypeId, name: "Script", translator: { id: "generic", version: 3 }, kind: 0, originalStockKind: 0, css: "",
+    fields: [{ name: "Name", ordinal: 0 }], templates: [{ name: "Karte 1", ordinal: 0, front: "{{Name}}", back: "{{Name}}", targetDeckId: null }], config,
+  });
+  const commit = (...values: ReturnType<typeof source>[]) => repository.commitImportGraph(importGraph([{ kind: "note-type-sources", values }]), { deckSettings: {}, reimportTargets: { notes: [], cards: [], noteTypeSources: [{ id: "nur-cloud", ankiNotetypeId: "wolke" }] } });
+  const files = async (id: string) => packagedScriptFiles((await repository.loadNoteTypeSource(id))!);
+
+  await commit(source("neu", "typ", { [SCRIPT_FILES]: ["_a.js"] }), source("alt", "alt", {}));
+  await commit(source("neu-2", "typ", { [SCRIPT_FILES]: ["_b.js"] }), source("alt-2", "alt", { [SCRIPT_FILES]: ["_b.js"] }), source("wolke-2", "wolke", { [SCRIPT_FILES]: ["_b.js"] }));
+  assert.deepEqual(await files("neu"), ["_a.js", "_b.js"]);
+  assert.deepEqual([await files("alt"), await files("nur-cloud")], [null, null], "ohne bekannte Liste gilt keine als vollständig");
+  repository.close();
+});
+
+test("ein zweites Paket mit demselben Notiztyp behält die Vorlagendateien des ersten für dessen Notizen", async () => {
+  const repository = await openRepository(workspaceState(0));
+  const source = (id: string, ankiNotetypeId: string, media?: Record<string, string>) => ({
+    id, ankiNotetypeId, name: "Vorlage", translator: { id: "generic", version: 3 }, kind: 0, originalStockKind: 0, css: "",
+    fields: [{ name: "Name", ordinal: 0 }], templates: [{ name: "Karte 1", ordinal: 0, front: "{{Name}}", back: "{{Name}}", targetDeckId: null }], config: {}, ...(media && { media }),
+  });
+  const commit = (...values: ReturnType<typeof source>[]) => repository.commitImportGraph(importGraph([{ kind: "note-type-sources", values }]), { deckSettings: {}, reimportTargets: { notes: [], cards: [], noteTypeSources: [] } });
+
+  await commit(source("neu", "typ", { "_a.woff2": "a1", "_logo.png": "b1" }), source("alt", "alt"));
+  await commit(source("neu-2", "typ", { "_logo.png": "b2" }), source("alt-2", "alt", { "_logo.png": "b2" }));
+  assert.deepEqual((await repository.loadNoteTypeSource("neu"))!.media, { "_a.woff2": "a1", "_logo.png": "b2" });
+  assert.deepEqual((await repository.loadNoteTypeSource("alt"))!.media, { "_logo.png": "b2" }, "Ein Notiztyp von vor dem Verzeichnis bekommt es mit dem nächsten Import");
+  await commit(source("neu-3", "typ"));
+  assert.deepEqual((await repository.loadNoteTypeSource("neu"))!.media, { "_a.woff2": "a1", "_logo.png": "b2" });
+  repository.close();
+});
+
+test("neue Dateien einer Vorlage machen Downloads mit ihren Karten unvollständig, andere nicht", async () => {
+  const [plain, typed] = [basicGraph("deck-a", 0), basicGraph("deck-b", 1)];
+  const repository = await openRepository(state([
+    createCoreDeck({ id: "deck-a", name: "A", source: "manual", cards: plain.cards }),
+    createCoreDeck({ id: "deck-b", name: "B", source: "manual", cards: typed.cards }),
+  ], [plain.note, { ...typed.note, noteTypeSourceId: "typ" }]));
+  for (const deckId of ["deck-a", "deck-b"]) await repository.saveOfflineDeck(offlineDeck(deckId));
+  const receive = async (id: string, media?: Record<string, string>) => {
+    await repository.applyCloudCatalogPages([{ table: "note_type_sources", entities: [{
+      id, ankiNotetypeId: `anki-${id}`, name: "Vorlage", translator: { id: "generic", version: 3 }, kind: 0, originalStockKind: 0, css: "", fields: [{ name: "Name", ordinal: 0 }],
+      templates: [{ name: "Karte 1", ordinal: 0, front: "{{Name}}", back: "{{Name}}", targetDeckId: null }], config: {}, ...(media && { media }), revision: 1, updatedAt: CREATED_AT, deletedAt: null,
+    }], cursor: 1 }]);
+    return (await repository.listOfflineDecks()).map((deck) => deck.state);
+  };
+  assert.deepEqual(await receive("typ"), ["available", "available"]);
+  assert.deepEqual(await receive("anderer", { "_a.woff2": "a1" }), ["available", "available"]);
+  assert.deepEqual(await receive("typ", { "_a.woff2": "a1", "_b.png": "b1" }), ["available", "outdated"]);
+  await repository.saveOfflineDeck(offlineDeck("deck-b"));
+  assert.deepEqual(await receive("typ", { "_b.png": "b1", "_a.woff2": "a1" }), ["available", "available"]);
+  assert.deepEqual(await receive("typ", { "_b.png": "b2" }), ["available", "outdated"]);
+  repository.close();
+});
+
 function importedNote(id: string, ankiGuid: string, front: string, { reverse = false, contentRevision = 1 } = {}) {
   const created = createBasicNote("deck-anki", front, "Antwort", { reverse, createdAt: CREATED_AT });
   const note: Note = { ...created.note, id, source: "anki-apkg", ankiGuid, contentRevision, importedContentRevision: 1 };
@@ -638,6 +696,36 @@ test("ein Sync wartet auf den laufenden Import, Schreibvorgänge der Replica nic
   await committed;
   await flush;
   assert.equal(flushed, true);
+  repository.close();
+});
+
+test("ein Import speichert die ersten Karten sofort und danach mehrere Stapel je Transaktion", async () => {
+  const repository = await openRepository(workspaceState(0));
+  const chunks: ImportGraphChunk[] = [
+    { kind: "decks", decks: [{ id: "import-deck", ankiDeckId: "anki-deck", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] },
+    ...Array.from({ length: 9 }, (_, index): ImportGraphChunk => {
+      const { note, cards } = importedNote(`incoming-${index}`, `guid-${index}`, `Frage ${index}`);
+      return { kind: "notes", notes: [note], noteSources: [], cards: cards.map((card) => ({ ...card, id: `card-${index}`, deckId: "import-deck", ankiCardId: `anki-${index}` })) };
+    }),
+  ];
+  const stored: number[] = [];
+  const result = await repository.commitImportGraph(importGraph(chunks, 9), { deckSettings: {}, onCommittedCards: (count) => stored.push(count) });
+
+  assert.equal(stored[0], 1);
+  assert.ok(stored.length < 9, `${stored.length} Transaktionen`);
+  assert.equal(stored.reduce((sum, count) => sum + count, 0), 9);
+  assert.equal(result.scope.cardIds.length, 9);
+  repository.close();
+});
+
+test("Schlagworte liegen ohne ihre Oberpfade im Speicher und kommen mit ihnen zurück", async () => {
+  const userId = randomUUID();
+  const { note, cards } = basicGraph("deck-0", 0);
+  const repository = await openRepository(state([createCoreDeck({ id: "deck-0", name: "Stapel", source: "manual", cards })], [{ ...note, content: { ...note.content, tags: ["#AK::Herz::Klappen", "#AK::Herz", "Pharma"] } }]), userId);
+  const { session } = accountFile(userId);
+
+  assert.deepEqual(await session.all("SELECT tag_keys FROM notes"), [['["#ak::herz::klappen","pharma"]']]);
+  assert.deepEqual((await readEntries(session, [cards[0].id])).get(cards[0].id)?.tagKeys, ["#ak", "#ak::herz", "#ak::herz::klappen", "pharma"]);
   repository.close();
 });
 
@@ -680,6 +768,29 @@ test("neue Unterstapel eines Reimports übernehmen den Pfad ihres lokal verschob
 
   const second = await reimport("second");
   assert.deepEqual(second.decks.map((deck) => deck.id).sort(), ["child-first", "deck-moved", "deck-root", "grandchild-first"], "ein Stapel ohne Anki-ID wird an seiner Baumposition wiedererkannt");
+  repository.close();
+});
+
+test("Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt, auch über Blockgrenzen und beim zweiten Import", async () => {
+  const repository = await openRepository(workspaceState(0));
+  const load = (run: string, order: string[]) => repository.commitImportGraph(createTestImportGraph({ deckCount: 1, cardCount: 2, ankiGuids: order.map(() => "guid-doppelt") }, () => [
+    { kind: "decks", decks: [{ id: `deck-${run}`, ankiDeckId: "anki-deck", name: "Anki", hierarchyPath: ["Anki"], parentDeckId: null }] },
+    ...order.map((name): ImportGraphChunk => {
+      const { note, cards } = importedNote(`${run}-${name}`, "guid-doppelt", `Frage ${name}`);
+      return { kind: "notes", notes: [note], cards: cards.map((card) => ({ ...card, id: `${run}-karte-${name}`, deckId: `deck-${run}`, ankiCardId: `anki-${name}` })), noteSources: [] };
+    }),
+  ]), { deckSettings: {} });
+  const stored = async () => (await repository.loadNoteGraphs(["erst-A", "erst-B"])).flatMap((graph) => graph ? [[graph.note.id, graph.note.content.fields[0].html, graph.cards.map((card) => card.id)]] : []).sort();
+  const expected = [["erst-A", "Frage A", ["erst-karte-A"]], ["erst-B", "Frage B", ["erst-karte-B"]]];
+
+  await load("erst", ["A", "B"]);
+  assert.deepEqual(await stored(), expected);
+  await load("dann", ["B", "A"]);
+  assert.deepEqual(await stored(), expected, "die Anki-Karten-ID ordnet zu, nicht die Reihenfolge");
+  await load("neu", ["C", "B", "A"]);
+  assert.deepEqual(await stored(), expected, "eine neue Notiz mit derselben GUID übernimmt keine gespeicherte");
+  assert.equal((await repository.loadNoteGraphs(["neu-C"]))[0]?.note.content.fields[0].html, "Frage C");
+  assert.equal(repository.getShellState().decks.find((deck) => deck.name === "Anki")?.id, "deck-erst");
   repository.close();
 });
 

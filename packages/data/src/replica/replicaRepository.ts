@@ -353,7 +353,9 @@ export async function createReplicaRepository({ userId, connection }: { userId: 
     loadDueForecast: (options = {}) => call("loadDueForecast", options),
 
     async commitImportGraph(graph, { onMedia, onCommittedCards, ...settings }) {
-      const committing = connection.importGraph(graph, { ...settings, cardCount: graph.cardCount, resume: settings.resume ?? false }, { onMedia, onCommittedCards });
+      const seen = new Set<string>();
+      const sharedGuids = graph.ankiGuids.filter((guid) => seen.has(guid) || !seen.add(guid));
+      const committing = connection.importGraph(graph, { ...settings, sharedGuids, cardCount: graph.cardCount, resume: settings.resume ?? false }, { onMedia, onCommittedCards });
       importing = committing;
       const result = await committing;
       if (catchingUp) await catchingUp;
