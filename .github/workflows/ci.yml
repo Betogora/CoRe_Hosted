@@ -88,8 +88,10 @@ jobs:
       - name: Katalogflows ohne Supabase ausführen
         run: npm run test:e2e:catalog -- ${{ matrix.part.arguments }}
 
+      # Only for balancing the shards: a busy artifact storage must not fail green tests.
       - name: Testdauern hochladen
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: catalog-e2e-timings-${{ github.run_id }}-${{ matrix.part.name }}
@@ -130,6 +132,10 @@ jobs:
       SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
       CORE_E2E_SHARD: ${{ matrix.shard }}
     steps:
+      # Linux hands these ports to outgoing connections, so a parallel download could occupy one before Supabase binds it.
+      - name: Supabase-Ports freihalten
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - name: Repository auschecken
         uses: actions/checkout@v7
         with:
@@ -172,8 +178,10 @@ jobs:
           test "$(cat "$RUNNER_TEMP/supabase-start.exit")" = 0
           npm run test:e2e:affected:local
 
+      # Only for balancing the shards: a busy artifact storage must not fail green tests.
       - name: Testdauern hochladen
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: affected-e2e-timings-${{ github.run_id }}-${{ matrix.shard }}

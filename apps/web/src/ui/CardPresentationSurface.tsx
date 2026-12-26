@@ -91,7 +91,6 @@ export function CardPresentationSurface({
   concealed = false,
   onLoad,
 }: CardPresentationSurfaceProps) {
-  const [fontFaceCss, setFontFaceCss] = React.useState(cachedPresentationFontCss);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const [initialReviewHeight] = React.useState(() => lastReviewFrameHeight);
   const frameFitCleanupRef = React.useRef<(() => void) | null>(null);
@@ -100,16 +99,11 @@ export function CardPresentationSurface({
   concealedRef.current = concealed;
   const [zoomedImage, setZoomedImage] = React.useState<ZoomedImage | null>(null);
 
-  React.useEffect(() => {
-    let active = true;
-    void loadPresentationFontCss().then((css) => {
-      if (active) setFontFaceCss(css);
-    });
-    return () => { active = false; };
-  }, []);
-
+  React.useEffect(() => { void loadPresentationFontCss(); }, []);
   React.useEffect(() => () => { frameFitCleanupRef.current?.(); }, []);
 
+  // Fixed per presentation: a later render must not put a font loaded meanwhile into `srcdoc`, which would reload the frame.
+  const fontFaceCss = React.useMemo(() => cachedPresentationFontCss, [presentation]);
   const srcdoc = React.useMemo(
     () => presentation ? resolvePresentationMedia(presentation.srcdoc.replace("<style>", `<style>${fontFaceCss}`), mediaUrls) : "",
     [fontFaceCss, mediaUrls, presentation],
@@ -168,6 +162,11 @@ export function CardPresentationSurface({
             loadedRef.current = true;
             resizeReviewFrame();
             const frameDocument = frameRef.current?.contentDocument;
+            // A font that arrives after the document joins its style instead.
+            void loadPresentationFontCss().then((css) => {
+              const style = frameDocument?.querySelector("style");
+              if (style && !style.textContent.includes(css)) style.prepend(css);
+            });
             // Keys pressed after a click into the card stay in the frame's document; the host's shortcuts get them from
             // the frame element. A control of the card's own HTML keeps its keys.
             frameDocument?.addEventListener("keydown", (event) => {

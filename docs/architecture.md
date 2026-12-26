@@ -198,6 +198,7 @@ Supabase | Postgres mit RLS und RPCs, Storage
 ### Kartenverwaltung
 
 - Seitenabfragen der Kartenliste warten auf das Nachlesen geänderter Zeilen in den Suchindex, damit keine Seite einen veralteten Stand zeigt.
+- Bringt ein Abgleich Karten oder Inhalte von einem anderen Gerät oder Tab, bleibt eine offene Kartenliste stehen, bis alle geladenen Seiten neu gelesen sind, und wechselt dann in einem Schritt. Zurückkommende eigene Änderungen lösen das nicht aus.
 - Massenaktionen planen über `coreModel.ts` und schreiben mit einem Repository-Aufruf; Lernstandsänderungen laufen als manuelle Ereignisse. Rückgängig stellt nur Werte zurück, die noch dem Ergebnis entsprechen, Lernstände nur bei unveränderter `studyRevision`.
 - Suchen und Ersetzen ändert nur Text zwischen HTML-Tags und plant jeden Inhalt über `coreModel.ts`; Inhalte, deren Kartenmenge sich ändern würde, bleiben unverändert.
 - `is:duplicate` kennt nur der vollständige lokale Katalog, nicht die Cloud. Vor dem Laden des Cloud-Tag-Verzeichnisses wird die Outbox gesendet.

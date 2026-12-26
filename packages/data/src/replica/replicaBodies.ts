@@ -4,7 +4,7 @@ import type { NoteGraph, OfflineCardManifestEntry, OfflineMediaManifestEntry } f
 import type { CardBody, WorkspaceRepository } from "../workspaceRepository.ts";
 import type { ReplicaWrite } from "./replicaCatalog.ts";
 import { pendingIdsOfTable, pendingMutations } from "./replicaOutbox.ts";
-import { BODY_IS_CURRENT, cardEntry, deleteAbandonedNotes, putCards, putNotes, putVariants, readCards, readEntries, readNotes, readVariants, RESIDENT, type CardRow } from "./replicaRows.ts";
+import { BODY_IS_CURRENT, cardEntry, deleteAbandonedNotes, entryDiffers, putCards, putNotes, putVariants, readCards, readEntries, readNotes, readVariants, RESIDENT, type CardRow } from "./replicaRows.ts";
 import { applyCatalogChanges, type CatalogChange } from "./replicaStudyOverview.ts";
 import { idList, type SqlSession } from "./sqlDatabase.ts";
 
@@ -55,6 +55,7 @@ async function notesAheadOfTheirCards(write: ReplicaWrite, notes: readonly Note[
 /**
  * Bodies from the cloud. Local changes still waiting for sync win, and so does anything newer the device already knows.
  * What another device deleted stays unloaded until the next sync removes it here.
+ * Returns whether they brought something this device did not hold.
  */
 export async function applyHydratedBodies(write: ReplicaWrite, { cards, notes }: { cards: Card[]; notes: Note[] }, state: ResidentState = "cached") {
   const pendingCards = await pendingMutations(write, "cards", cards.map((card) => card.id));
@@ -71,6 +72,7 @@ export async function applyHydratedBodies(write: ReplicaWrite, { cards, notes }:
   await putNotes(write, freshNotes);
   for (const note of freshNotes) write.changes.noteIds.add(note.id);
 
+  let changed = freshNotes.some((note) => (noteRevisions.get(note.id) ?? note.revision) < note.revision);
   if (freshCards.length) {
     // Variants still waiting for sync, such as a freshly generated one, win over those of the cloud body.
     const storedVariants = await readVariants(write, freshCards.map((card) => card.id));
@@ -87,8 +89,10 @@ export async function applyHydratedBodies(write: ReplicaWrite, { cards, notes }:
     await putCards(write, written, state);
     await applyCatalogChanges(write, written.map(({ card, entry }): CatalogChange => ({ before: stored.get(card.id) ?? null, after: entry })));
     for (const card of freshCards) write.changes.cardIds.add(card.id);
+    changed ||= written.some(({ card, entry }) => entryDiffers(stored.get(card.id), entry));
   }
   await deleteAbandonedNotes(write);
+  return changed;
 }
 
 export async function markCardBodiesResident(session: SqlSession, cardIds: readonly string[], state: ResidentState) {
