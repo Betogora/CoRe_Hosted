@@ -66,6 +66,37 @@ test("engine: a running clock is left out, a number that has come to rest stays"
   assert.equal(shown("p.textContent = 'Vitamin B12'; setInterval(() => { p.textContent = 'Vitamin B12'; }, 100)"), "Vitamin B12");
 });
 
+test("engine: a number that leaves with the clock beside it does not leave without a word", () => {
+  const beside = (code: string) => finished(card("<p>Frage</p>", { answer: `<b id=a></b> / <i id=u></i>${script(`let n = 0; setInterval(() => { n += 1; ${code} }, 1000)`)}` })).answer;
+  assert.equal(beside("a.textContent = '80'; u.textContent = 90 - n").late, true);
+  assert.equal(beside("a.textContent = Math.floor((600 - n) / 60); u.textContent = (600 - n) % 60").late, false, "Minuten");
+  assert.equal(beside("a.textContent = '00'; u.textContent = 90 - n").late, false, "abgelaufene Minuten");
+  const counted = beside("a.textContent = Math.min(n, 42); u.textContent = 90 - n");
+  assert.match(counted.html, /<b id="a">42<\/b>/, "Eine Zählung, die zur Ruhe kam, ist keine Minute.");
+  assert.equal(counted.late, false);
+});
+
+test("engine: timers of the front go on behind the answer, except where the back starts them anew", () => {
+  const fill = "const z = document.getElementById('ziel'); if (z) z.textContent = 'Paris';";
+  const turned = (code: string, answer = "<p id=ziel>…</p>") => finished(card(`<p id=f></p>${script(code)}`, { answer })).answer;
+  assert.match(turned(`setInterval(() => { const f = document.getElementById('f'); if (f) f.textContent = 'Frage'; ${fill} }, 200)`).html, />Paris</, "schreibt auch vorn");
+  assert.equal(turned(`setTimeout(() => { ${fill} }, 5000)`).late, true, "kommt erst nach dem Umdrehen dran");
+  const typing = "{ const f = document.getElementById('f'); let n = 0; setInterval(() => { if (n < 30) f.textContent += 'abc'[n++ % 3]; }, 100) }";
+  assert.match(turned(typing, `<p id=f></p>${script(typing)}`).html, />(?:abc){10}</, "steht hinten noch einmal");
+});
+
+test("engine: a page inside the card stays for the scripts and leaves as the author named it", () => {
+  const frame = '<iframe src="https://autor.example/v?a=1&amp;b=2" title="Atlas"></iframe>';
+  const page = (code: string, html = frame) => finished(card(`<div id=d>${html}</div><p id=p></p>${script(code)}`)).question.html;
+  assert.match(page("if (document.getElementsByTagName('IFR' + 'AME').length) p.textContent = 'da'"), /<iframe src="https:\/\/autor\.example\/v\?a=1&amp;b=2"[^>]*><\/iframe>[^]*>da</);
+  assert.doesNotMatch(page("d.firstChild.style.display = 'none'"), /iframe|Atlas/, "Was verborgen ist, wird kein Link.");
+  for (const code of ["d.children[0].src += '&autoplay=1'", "try { d.children[0].contentWindow.document } catch {}", "addEventListener('message', () => { p.textContent = 'x'; })", "d.innerHTML = '<iframe src=\"https://autor.example/' + 'x\"></iframe>'"]) {
+    assert.ok(refusal(card(`<div id=d>${frame}</div><p id=p></p>${script(code)}`)), code);
+  }
+  assert.equal(refusal(card(`${frame.replace("https://autor.example/v", "seite.html")}${script("1")}`)), "page inside the card");
+  assert.equal(refusal(card(`<p>x</p>${script("document.body.append('Paris')")}`)), "text beside the card");
+});
+
 test("engine: what a card puts off is there, but on the front nothing without a word", () => {
   const delayed = (code: string) => `<p id="p">vorher</p><b id="b" style="opacity:0">spät</b><script>${code}</script>`;
   const sides = (code: string) => finished(card(delayed(code), { answer: delayed(code) }));
@@ -246,7 +277,14 @@ test("engine: what the page does not know ends the whole card, even behind a cat
   assert.deepEqual([select("s.remove(0)"), select("s.options.length = 0"), select("s.options[1] = new Option('C')"), select("s.options.add(new Option('C'))")], ["B", "", "AC", "ABC"]);
   const held = (transition: string) => card(`<style>#l { opacity: 0; transition: ${transition} } #l.a { opacity: 1 }</style><p id="l">x</p><script>l.className = 'a'</script>`);
   for (const transition of ["opacity 1s cubic-bezier(.1, 2, .3, 4) 9s", "opacity 1s var(--d)", "opacity 20s", "opacity 1s 9e0s", "opacity 1s; tr\\61nsition/**/: opacity 1s 9s"]) assert.equal(refusal(held(transition)), "delayed transition", transition);
-  assert.equal(refusal(held("width 20s linear, display 5s, opacity .3s")), null);
+  assert.equal(refusal(held("display 5s, opacity .3s")), null);
+  assert.equal(refusal(held("display 5s allow-discrete")), "delayed transition");
+  // The bar of a countdown is empty; with words in it the width uncovers them.
+  for (const css of ["#l { width: 0; transition: width 20s }", "@media screen { p#l { transition: width 20s linear } }", "#l { transition-property: width; transition: width 9s }"]) {
+    for (const [inside, reason] of [["", null], ["Lösung", "delayed transition"], ["<img src='a.png'>", "delayed transition"]] as const) {
+      assert.equal(refusal(card(`<style>${css}</style><p>Frage</p><p id="l">${inside}</p>${script("l.style.width = '9em'")}`, { media: ["a.png"] })), reason, css + inside);
+    }
+  }
   assert.equal(refusal(held("opacity 2s .2s, color .3s")), null);
   assert.equal(refusal(card(`<p>x</p><script src="https://example.org/lib.js"></script><script>lib.start()</script>`)), "script https://example.org/lib.js: ReferenceError: lib is not defined");
 });

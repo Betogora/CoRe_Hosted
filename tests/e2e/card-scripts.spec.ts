@@ -97,6 +97,16 @@ test("Kartenrahmen: tief verschachtelte Raster, Spalten und Elemente halten die 
     await expect(page.frameLocator('iframe[title="Frage"]').locator("body"), css).toContainText("Welches Organ pumpt Blut?", { timeout: 5000 });
     await page.getByRole("button", { name: "Bedienbar 0" }).click({ timeout: 5000 });
   }
+  // Long text costs WebKit a pass through every level for each line.
+  for (const [letters, allowed] of [[0, 100], [6_000, 40], [60_000, 20]]) {
+    await mount(page, { front: `${nest(90, "")}<p>${"Wort ".repeat(letters / 5)}</p>`, back: "{{Antwort}}", css: ".r{color:green}" });
+    const deepest = await page.locator('iframe[title="Frage"]').evaluate((frame: HTMLIFrameElement) => {
+      const levels = (element: Element): number => 1 + Math.max(0, ...Array.from(element.children, levels));
+      return levels(new DOMParser().parseFromString(frame.srcdoc, "text/html").body) - 1;
+    });
+    expect(deepest, `${letters} Zeichen`).toBeLessThanOrEqual(allowed);
+    expect(deepest, `${letters} Zeichen`).toBeGreaterThan(allowed / 2);
+  }
 });
 
 test("Karten-Scripts: eine Endlosschleife hält die App nicht an und führt zur Karte ohne Scripts", async ({ page }) => {

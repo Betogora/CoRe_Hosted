@@ -293,6 +293,8 @@ export const scriptFieldUses = (source: string): string[] => (source.match(/<scr
 
 /** What takes an element away: `a.style.display = "none"`, `$(a).css("opacity", 0)`, `a.classList.add("hidden")`. */
 const HIDING = /display["'`]?\s*\]?\s*[=:,]\s*["'`]none|visibility["'`]?\s*\]?\s*[=:,]\s*["'`]hidden|opacity["'`]?\s*\]?\s*[=:,]\s*["'`]?0(?![.\d])|\.hidden\s*=\s*(?:true|!0)|setAttribute\(\s*["'`]hidden|\.(?:hide|fadeOut|slideUp)\((?![^;\n]*\.(?:show|fadeIn|slideDown)\()|\.remove\(\s*\)|\.(?:innerHTML|textContent|innerText)\s*=\s*(["'`])\1|(?:(?:classList\.(?:add|toggle)|addClass|toggleClass)\(|\.className\s*\+?=)\s*["'`]\s*([\w-]+)/g;
+/** What may take one away: a size of nothing, a class or style that is put together, a script from a file. */
+const PERHAPS_HIDING = /(?:height|width|font-?size|scale|transform|filter|clip-?path)["'`]?\s*\]?\s*[=:,]\s*["'`]?(?:0(?![.\d]|\s*\w)|0(?:px|em|rem|%)|scale|blur|inset|circle)|(?:(?:classList\.(?:add|toggle|replace)|addClass|toggleClass)\(|\.className\s*\+?=|\.cssText\s*\+?=|setAttribute\(\s*["'`](?:class|style)["'`]\s*,)(?!\s*["'`][^"'`$]*["'`]\s*[;,)}\n<])|<script\b[^<>]*\ssrc\s*=/i;
 /** The same statement up to there: a line goes on behind an open bracket, an arrow or a comma. */
 const STATEMENT_BEFORE = /(?:[^;\n]|(?<=[{(>,][ \t]*)\n|\n(?=\s*\.))*$/;
 const LOOKUP = /(?:(?<![\w$.])([\w$]+)\s*=\s*)?(?:document\s*\.\s*)?(?:(getElementById)|(getElementsByClassName)|querySelector(?:All)?|(?<![\w$])(?:\$|jQuery))\(\s*(["'`])([^"'`{}<>\n]{1,200})\4\s*\)/g;
@@ -308,7 +310,7 @@ export function hiddenByScripts(source: string, css: string): { css: string; unk
   // A browser makes every id a variable.
   const named: Array<[string, string]> = [...[...scripts.matchAll(LOOKUP)].map((lookup): [string, string] => [lookup[1], lookedUp(lookup)]), ...[...source.matchAll(/\sid\s*=\s*["']?([A-Za-z_$][\w$]*)/gi)].map(([, id]): [string, string] => [id, `#${id}`])];
   const names = new Set(named.map(([name]) => name));
-  let unknown = false;
+  let unknown = PERHAPS_HIDING.test(scripts);
   const hidings = [...scripts.matchAll(HIDING)].filter((match) => !match[2] || hidingClasses.has(match[2]));
   for (const match of hidings) {
     const statement = STATEMENT_BEFORE.exec(scripts.slice(Math.max(0, match.index - 200), match.index))![0];
