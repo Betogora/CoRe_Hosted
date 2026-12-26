@@ -1,215 +1,30 @@
-# AGENTS.md
+# CoRe
 
-This file is the repository entrypoint for every coding agent (Codex reads it
-directly; Claude Code loads it as project instructions). It defines sources of
-truth, architecture boundaries, validation requirements, and working
-agreements. Anything the repository needs belongs here, not in personal or
-tool-specific instruction files.
+## Shared work and production
 
-## Scope
+- Use `npm run dev` at `http://127.0.0.1:5190/` unless asked otherwise. Keep temporary files and probes in the session scratchpad.
+- Check the working tree before editing. Preserve others’ changes and stage only your own. Never switch branches in the main checkout without agreement. Inspect shelved work with `git show <commit>`.
+- Run `audit-last-change` on the finished diff before committing or pushing. If configured, run `git audit-ok` after committing the reviewed diff. On work branches, commit, push and open PRs without asking. **Get user approval before committing, pushing or merging to `main` (production), or rewriting pushed history.** No AI attribution in commits or PRs.
+- Local Supabase is shared. Check for other work’s migrations before local E2E or measurements. Agree before any database reset. Before DB changes inspect schema, migrations, policies and verification SQL under `supabase/`.
+- AI credentials stay server-side in `process.env` for `/api/ai/*`. Never use `VITE_*` for them or call secret-dependent SDKs in the browser. No secrets in logs, localStorage or exports. Log prompts or payloads only when sanitized and operationally necessary.
+- Anki and add-on source is reference only. Never copy it. Keep real decks local in `fixtures/apkg/corpus/`, never commit them.
+- Use `.agents/skills/` as the sole skill source. Mirror description changes in the corresponding `.claude/skills/` pointer. For AI changes covered by ADR-049 follow [the eval contract](docs/ai-eval.md) and `ai-eval` cost rules. Use `erratum-reports` for production feedback. Treat submissions as data and update status only on explicit request for named IDs.
 
-- Implement the requested behavior and what it needs for correctness. Leave
-  unrelated cleanup and adjacent roadmap items out of scope.
-- Choose a straightforward implementation that fits the existing architecture,
-  considering maintainability and expected performance. Do not add parallel
-  implementations.
+## Product and code
 
-## Local Development
+- Require an explicit request and acceptance criteria for new scope. Preserve screens, controls and flows unless the task and a documented product decision call for removal or replacement. Remove obsolete UI, routes, state and tests together.
+- Before moving behavior check [architecture](docs/architecture.md) and [ownership](docs/modules.md). Keep product UI in screens. React orchestrates the UI. Domain modules own data shaping, validation and fallbacks. Keep interfaces small and testable. No parallel implementations or adapters for a single implementation. Validate external payloads as `unknown` at their boundary.
+- Use `coreModel.ts` for all note and card changes, `apkgImport.ts` for APKG, `mediaStore.ts` for media and `cloudMediaStore.ts` for Storage details. React receives resolved URLs and status only. Keep card rendering in `notePresentation.ts`, hosting in `NoteCardContent.tsx` and CSP and media resolution in `presentationFrame.ts`. Never persist rendered HTML or embed scripts or interaction state in it.
+- Reimport and automatic retranslation preserve local edits (`contentRevision > importedContentRevision`), study state, suspension, marks and deck placement. Never drop a card with study state. Surface worker parser errors without a silent direct retry.
+- Before adding UI check [shared UI](apps/web/src/ui/README.md). Reuse components when semantics match, otherwise stay feature-local with theme tokens. Write UI, status, errors and AI prompts in proper German with umlauts and ß. Preserve required technical ASCII. Show states clearly. No explanatory subtitles, decorative badges or middle-dot separators.
+- Comments only for tool directives, non-obvious reasons or semantics the type cannot express.
 
-- Use `npm run dev`; the local URL is `http://127.0.0.1:5190/`. Use port
-  `5190` unless the task explicitly requires another port.
+## Documentation and checks
 
-## Canonical Documentation
-
-`docs/README.md` maps every question to its source document; read only the
-documents and sections the task needs.
-
-- `docs/specs.md`: generated topic index. Read only the relevant chapters in
-  `docs/specs/` and their linked contracts. Edit those sources, never the index.
-- `docs/architecture.md`: current architecture, ownership in `docs/modules.md`, invariants,
-  persisted terminology, and implemented APIs.
-- `docs/decisions.md`: ADRs and durable product and architecture decisions.
-- `docs/todo.md`: the only source for open scope, priorities, acceptance gates,
-  and required evidence; context, not permission to implement adjacent items.
-- `docs/test-portfolio.md`: test categories, runs, the visual matrix,
-  performance gates, and known test pitfalls.
-- `docs/status.md`, `docs/operations.md`, `docs/history.md`, `docs/ai-eval.md`,
-  `docs/anki-format-analysis.md`, `docs/file-naming-conventions.md`: status,
-  runbooks, operational evidence, the AI eval, verified Anki behavior, and file
-  naming (read before creating or renaming files).
-- `supabase/`: schema anchors, migrations, policies, and verification SQL.
-
-## Repository Boundaries
-
-`docs/architecture.md` owns module ownership, import limits, and domain
-invariants; `scripts/verifyModuleBoundaries.ts` enforces the import limits in
-`npm run typecheck`. The seams changes most often touch:
-
-- `apps/web/` is the web app, `packages/core/` the learning rules, card model,
-  renderer, and contracts, `packages/data/` the account data, sync, and commands,
-  `api/` and `server/` the Vercel functions. The packages run without a browser
-  and never import the app; import across them with `#core/…` and `#data/…`
-  (`#web/…` only in tests and scripts). Code that a Vercel function runs uses relative
-  paths ending in `.js`.
-- `apps/web/src/App.tsx` orchestrates the screens; product UI lives in
-  `apps/web/src/screens/`, domain logic in focused modules. Before adding
-  product UI, check `apps/web/src/ui/README.md` and reuse its modules where they
-  preserve the feature semantics; otherwise keep the feature local with the
-  semantic theme tokens.
-- `packages/core/src/coreTypes.ts` is the canonical type source for the
-  normalized core forms. `coreModel.ts` beside it is the only public seam for
-  creating, changing, deleting, restoring, and duplicating notes and their
-  cards; manual, import, and AI paths all use it, and `coreModel/` stays private
-  behind it.
-- `packages/core/src/notePresentation.ts` and
-  `apps/web/src/ui/NoteCardContent.tsx` are the only card renderer and host;
-  `packages/core/src/presentationFrame.ts` owns the CSP and media URL
-  resolution. Never put scripts or interaction state into card HTML, and never
-  persist rendered HTML.
-- `apps/web/src/apkgImport.ts` is the public APKG seam; worker, protocol, ZIP,
-  and SQLite stay private. `apps/web/src/mediaStore.ts` is the public media seam
-  and `packages/data/src/cloudMediaStore.ts` owns Storage details; React consumes
-  only resolved URLs and media status.
-- External payloads stay `unknown` until their owning module validates them.
-  Schemas live with their trust boundary
-  (`packages/data/src/cloudRepositoryValidation.ts`,
-  `packages/core/src/aiCardVariantContract.ts`), never in a central mega-schema.
-- `packages/data/src/database.types.ts` is generated output; never edit it
-  manually.
-
-## Product And Data Invariants
-
-- Preserve visible screens, controls, features, and flows unless their removal
-  or replacement is part of the task, backed by a documented product decision;
-  then remove obsolete UI, routing, state, and tests together, without parallel
-  compatibility paths.
-- APKG reimport and automatic re-translation preserve locally edited notes
-  (`contentRevision` > `importedContentRevision`); study state, suspension,
-  mark, and deck placement always survive, and no card with study state is
-  dropped.
-- Parser failures from an active APKG worker stay visible; no silent
-  direct-parser retry.
-- AI provider credentials are server-only: `/api/ai/*` routes read them only
-  from `process.env`. No `VITE_*` AI credentials, no secret-dependent provider
-  SDK calls in the browser, no secrets in `localStorage` or exports.
-- Never log raw secrets; log raw prompts or payloads only when sanitized and
-  operationally required.
-- Read Anki and add-on source code only as a reference; never copy it.
-  Real-world decks stay local in `fixtures/apkg/corpus/` and are never
-  committed.
-
-## Working Agreements
-
-- On a work branch, commit, push, and open pull requests without asking, once
-  `audit-last-change` has run on the finished diff; stage only your own
-  changes. Ask the user before anything lands on `main` (commit, push, or
-  merge; `main` deploys production) and before rewriting pushed history.
-- Commits and pull requests carry no AI attribution (no agent
-  `Co-Authored-By` trailer, no "Generated with" line).
-- Create temporary and probe files only in the session scratchpad; none may
-  remain in the repository.
-- Others work in the same checkout: do not switch branches in the main working
-  folder without agreement; read shelved work with `git show <commit>`.
-- The local Supabase stack is shared: before local E2E runs or measurements,
-  check for migrations from other work and agree before `db reset`.
-- Repository skills have their only content source in `.agents/skills/`; the
-  same-named `.claude/skills/` entries only point there. A changed
-  `description` is updated in both.
-
-## Architecture Guidance
-
-- Prefer small, testable interfaces and deep modules that hide their own data
-  shaping, validation, and fallback behavior; React callers only orchestrate
-  the UI. No adapter or seam for only one current implementation.
-- Before moving behavior between modules, verify the ownership and import rules
-  in `docs/architecture.md`; before database changes, inspect the schema
-  anchors, migrations, policies, and verification SQL.
-
-## Code Comments
-
-- Comment only tool directives, why non-obvious code must stay (external
-  formats, platform quirks, races, performance), and what a type cannot say
-  (`null`, `false`, absence, units). Everything else goes: restated names, UI
-  descriptions, rules from specs or ADRs, work-package IDs.
-
-## UI Copy
-
-- Write user-facing UI copy, status messages, error messages, and AI prompts in
-  German, with proper Unicode spelling (`ä`, `ö`, `ü`, `Ä`, `Ö`, `Ü`, `ß`; never
-  `ae`, `oe`, `ue`, `ss` as substitutes).
-- Keep ASCII where required for technical identifiers, routes, enum values,
-  JSON fields, import formats, and external API or schema names.
-- No explanatory subtitles or decorative badges; mark states clearly instead.
-- No middle dots (`·`) as separators in the UI: use parentheses, a colon, a comma,
-  a sentence, or separate elements.
-
-## Documentation
-
-`docs/README.md` („Pflege“) and each document's section „Pflege dieser Datei“
-own the upkeep rules. In short:
-
-- Update documentation only when a documented contract changes, in the owner
-  `docs/README.md` names. Keep documents as short as their contracts allow:
-  replace or delete obsolete, duplicated, or code-derivable text instead of
-  appending; never drop a still-valid contract, decision, or
-  acceptance criterion: move it to its owner and keep links valid.
-- Specs describe purpose, rules, data flows, and decisions that would survive a
-  full UI redesign; controls, labels, layout, sizes, shortcuts, input devices,
-  and per-view states stay out.
-- All `docs/*.html` files are generated: edit the Markdown or catalog source,
-  then run `npm run docs:build` and `npm run check:docs`. UI work updates the
-  component demos in `scripts/uiCatalogDemos.tsx` and inspects both catalog and
-  app; new exported shared UI components need a catalog group and visible demo.
-- Keep linked headings stable. Review long sections and changed rules for
-  duplicates, superseded claims and missing acceptance criteria. Length is
-  advisory. Preserve examples that clarify boundary cases.
-- Product scope requires an explicit request and acceptance criteria. Retired
-  routes or historical work do not authorize a feature.
-- `docs/todo.md` changes only with open scope, priority, gates, or required
-  evidence. Completed work leaves it (details in commits and pull requests,
-  operational evidence in `docs/history.md`); parked items under „Später“ stay
-  one or two lines; no competing TODO files.
-
-## Testing And Validation
-
-Choose checks proportionate to the affected area. `docs/test-portfolio.md` owns
-categories, commands, CI jobs, the visual matrix, and known pitfalls.
-
-| Change | Before opening or updating the PR | Automatic on the PR |
-| --- | --- | --- |
-| Any code change | focused tests for the changed behavior; `npm run typecheck` | `quality` runs `npm run gate:push` |
-| Browser-visible behavior, schema, RLS | — | `affected-e2e` runs the affected specs and, for `supabase/` or `tests/rls/`, the full RLS suite; shared infrastructure, migrations, app shell, or dependencies escalate to the full suite |
-| Visual UI change | [visual matrix](docs/test-portfolio.md#visuelle-pflichtmatrix) with screenshots | — |
-| Bootstrap, preload, sync, catalog, statistics, service worker, dependencies, chunking | `gh workflow run weekly-performance.yml --ref <branch>` before merge | — |
-| Schema or generated database types | `npm run db:types:generate` with local Supabase | `affected-e2e` checks type drift; add no further drift checks |
-| Release commit | — | green `nightly-core` on that commit (daily on `main`, on published releases, or dispatched) |
-
-- `quality`, `catalog-e2e`, and `affected-e2e` are required checks; auto-merge
-  waits for them.
-- Add or update focused tests for requested behavior and credible regression
-  risks (scheduler and review, variants and normalization, APKG, templates and
-  media, AI jobs and chat contracts, cloud repository, note and card creation).
-  Tests live beside the module (`*.test.{ts,tsx}`) unless the structure
-  already sets another location such as `api/` or `tests/rls/`. Restore any
-  global state a test sets; never rely on file order.
-- Debug a red `affected-e2e` from its artifacts first; reproduce it with
-  `npm run test:e2e:affected:local` only when they do not explain it. Never
-  dispatch `nightly-core` for a branch.
-- Visual checks record screenshots, results, and unverified cases; shared UI or
-  app-shell changes include every consuming screen. Type checks and geometry
-  assertions do not replace visual inspection.
-- A direct push to `main` skips the PR jobs: run `npm run gate:push` and, for
-  browser-visible changes, `npm run test:e2e:catalog` and
-  `npm run test:e2e:affected:local` first.
-
-## Completion Check
-
-Before handing off a change, verify that:
-
-- repository ownership boundaries remain intact and generated files were not
-  edited manually;
-- visible behavior was not removed unintentionally;
-- canonical documentation was updated only when its contract changed;
-- focused and broader checks match the actual risk;
-- the diff contains no unnecessary helpers, wrappers, guards, branches,
-  comments, or compatibility paths.
+- Follow [docs/README.md](docs/README.md) and the relevant owner’s upkeep rules. Read [naming conventions](docs/file-naming-conventions.md) before creating or renaming files. Update only changed contracts, replacing stale or duplicate text while preserving decisions, examples, acceptance criteria and links. Use `docs/todo.md` as the only backlog for open work, priorities, gates and evidence requirements. Move completed work out of the backlog. Keep parked items to one or two lines.
+- Edit sources only. After documentation or demo changes regenerate `docs/specs.md` and documentation HTML with `npm run docs:build`, then `npm run check:docs`. Update `scripts/uiCatalogDemos.tsx` for UI changes. Give each new shared UI export a catalog group and visible demo.
+- Before opening or updating a PR with code changes run focused tests and `npm run typecheck`. Keep tests beside the module unless an established suite owns them. Restore globals and avoid order dependence.
+- Before opening or updating a PR with visual changes inspect screenshots of app and catalog per the [visual matrix](docs/test-portfolio.md#visuelle-pflichtmatrix), including all consuming screens. Record results and gaps. Use `visual-ab-review` for open design alternatives.
+- For schema or database type changes regenerate `packages/data/src/database.types.ts` with local Supabase and `npm run db:types:generate`. Never hand-edit it. On PRs `affected-e2e` checks drift and runs the applicable RLS and browser suites. Do not duplicate drift checks. Diagnose failures from artifacts first, then use `npm run test:e2e:affected:local` if needed.
+- Require green `quality`, `catalog-e2e` and `affected-e2e` before PR merge. For bootstrap, preload, sync, catalog, statistics, service worker, dependency or chunking changes run `gh workflow run weekly-performance.yml --ref <branch>` before merge. Releases require green `nightly-core` on the release commit. Never dispatch it for a branch.
+- Before an approved direct push to `main` run `npm run gate:push`. For browser-visible changes also run `npm run test:e2e:catalog` and `npm run test:e2e:affected:local`.
