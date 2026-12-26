@@ -285,16 +285,19 @@ export function createReplicaStore({ database, userId, publish }: { database: Sq
     // One transaction per page, as each one rewrites a large part of the indexes, unless something waits for its turn.
     async applyCloudCatalogPages(pages: CloudCatalogPage[], options: { keepComplete?: boolean }) {
       const steps = catalogSteps(pages);
+      let changed = false;
       while (steps.length) {
         await write(async (session) => {
-          do await applyCloudCatalogPages(session, steps.shift()!, options);
+          do changed = await applyCloudCatalogPages(session, steps.shift()!, options) || changed;
           while (steps.length && !await database.isAwaited());
         });
       }
+      return changed;
     },
     applyHydratedBodies: (bodies: { cards: Card[]; notes: Note[] }, state: "cached" | "downloaded", reloadedNoteIds: readonly string[]) => write(async (session) => {
-      await applyHydratedBodies(session, bodies, state);
+      const changed = await applyHydratedBodies(session, bodies, state);
       if (reloadedNoteIds.length) await patchReplicaStatus(session, (status) => ({ notesToReload: status.notesToReload?.filter((id) => !reloadedNoteIds.includes(id)) }));
+      return changed;
     }),
     applyDueForecast: (forecast: { contextKey: string; forecastByDay: Record<string, number> }) => write((session) => applyDueForecast(session, forecast)),
     setSyncConflicts: (conflicts: Parameters<typeof setSyncConflicts>[1]) => write((session) => setSyncConflicts(session, conflicts)),

@@ -60,8 +60,8 @@ Technische Einstiege außerhalb von `docs/`:
 - `npm run check:docs` meldet Abschnitte über 600 Wörter und prüft Kapitel, Querverweise, ADR-Nummern und Modulpfade. Der CI-Bericht zählt geänderte Regelpunkte als Orientierung. Eine Umformulierung zählt als Entfernung und Ergänzung.
 - Erledigtes verschwindet aus `todo.md`; Details stehen in Commit und Pull
   Request, Production- und Datenbankschritte als Betriebsnachweis in `history.md`.
-- Offene Gestaltungsvarianten werden per `visual-ab-review` als temporäre
-  Vergleichsseite vorgelegt und danach gelöscht.
+- Gestaltungsvarianten werden als Screenshots vorgelegt, auf Wunsch per
+  `visual-ab-review` als temporäre Vergleichsseite, die danach gelöscht wird.
 - Historische Roadmaps, Audits und Zwischenstände bleiben nur in Git.
 - `npm run mascots:build` erzeugt den lokalen Maskottchen-Vorrat unter
   `output/mascots/` (nicht im Repository); das App-Logo entsteht in `docs:build`.

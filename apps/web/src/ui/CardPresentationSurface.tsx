@@ -133,7 +133,6 @@ export function CardPresentationSurface({
   onLoad,
   onAction,
 }: CardPresentationSurfaceProps) {
-  const [fontFaceCss, setFontFaceCss] = React.useState(cachedPresentationFontCss);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const [initialReviewHeight] = React.useState(() => lastReviewFrameHeight);
   const frameFitCleanupRef = React.useRef<(() => void) | null>(null);
@@ -152,16 +151,11 @@ export function CardPresentationSurface({
   /** As the browser opens it: written out, characters that turn or hide text show themselves. */
   const askLink = (address: string) => { if (URL.canParse(address, document.baseURI)) setAskedLink(new URL(address, document.baseURI).href); };
 
-  React.useEffect(() => {
-    let active = true;
-    void loadPresentationFontCss().then((css) => {
-      if (active) setFontFaceCss(css);
-    });
-    return () => { active = false; };
-  }, []);
-
+  React.useEffect(() => { void loadPresentationFontCss(); }, []);
   React.useEffect(() => () => { frameFitCleanupRef.current?.(); }, []);
 
+  // Fixed per document: a later render, or a click that leaves the page as it was, must not put a font loaded meanwhile into `srcdoc`, which would reload the frame.
+  const fontFaceCss = React.useMemo(() => cachedPresentationFontCss, [presentation?.srcdoc]);
   const srcdoc = React.useMemo(
     () => presentation ? resolvePresentationMedia(limitNesting(presentation.srcdoc).replace("<style>", `<style>${fontFaceCss}`), mediaUrls) : "",
     [fontFaceCss, mediaUrls, presentation],
@@ -233,6 +227,11 @@ export function CardPresentationSurface({
             const frameDocument = frameRef.current?.contentDocument;
             frameDocument?.querySelectorAll(`[${VEIL_ATTRIBUTE}]`).forEach((image) => { if (unveiledRef.current.pictures.has(image.getAttribute("src") ?? "")) unveilPicture(image); });
             resizeReviewFrame();
+            // A font that arrives after the document joins its style instead.
+            void loadPresentationFontCss().then((css) => {
+              const style = frameDocument?.querySelector("style");
+              if (style && !style.textContent.includes(css)) style.prepend(css);
+            });
             // Keys pressed after a click into the card stay in the frame's document; the host's shortcuts get them from
             // the frame element. A control of the card's own HTML keeps its keys.
             frameDocument?.addEventListener("keydown", (event) => {

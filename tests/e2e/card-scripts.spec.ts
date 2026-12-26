@@ -77,6 +77,33 @@ test("Vorlagendateien: was ein Abgleich dem Notiztyp nachreicht, zeigt schon die
   await expect.poll(() => question.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(40);
 });
 
+test("Karten-Scripts: eine späte Kartenschrift und ein Klick ohne Wirkung laden den Rahmen nicht neu", async ({ page }) => {
+  await page.addInitScript(() => {
+    const load = window.fetch;
+    const released = new Promise<void>((resolve) => { window.addEventListener("release-card-font", () => resolve(), { once: true }); });
+    window.fetch = async (...request) => {
+      if (/^data:font\/woff2|manrope-variable/.test(String(request[0]))) await released;
+      return load(...request);
+    };
+  });
+  await mount(page, {
+    front: `<p>{{Frage}}</p><button id="merken">Merken</button><button id="zeigen">Zeigen</button><p id="stand"></p>
+      <script>merken.onclick = () => sessionStorage.setItem("wort", "gemerkt"); zeigen.onclick = () => { stand.textContent = sessionStorage.getItem("wort"); };</script>`,
+    back: "{{Antwort}}",
+  });
+  const question = page.frameLocator('iframe[title="Frage"]');
+  await expect(question.getByRole("button", { name: "Zeigen" })).toBeVisible();
+  await page.locator('iframe[title="Frage"]').evaluate((frame) => frame.addEventListener("load", () => { frame.dataset.loads = `${Number(frame.dataset.loads ?? 0) + 1}`; }));
+  await page.evaluate(() => window.dispatchEvent(new Event("release-card-font")));
+  await expect.poll(() => question.locator("style").first().textContent()).toContain('@font-face{font-family:"Manrope Variable"');
+  await question.getByRole("button", { name: "Merken" }).click({ force: true });
+  await expect(async () => {
+    await question.getByRole("button", { name: "Zeigen" }).click({ force: true, timeout: 1000 });
+    await expect(question.locator("#stand")).toHaveText("gemerkt", { timeout: 1000 });
+  }).toPass();
+  await expect(page.locator('iframe[title="Frage"]')).toHaveAttribute("data-loads", "1");
+});
+
 test("Karten-Scripts: ein abgelehnter Klick sperrt die anderen nicht, ein Doppelklick trifft kein nachrückendes Element", async ({ page }) => {
   await mount(page, {
     front: `<p>{{Frage}}</p><button id="maße">Maße</button><button id="weiter">Weiter</button><button id="lösung">Lösung zeigen</button><p id="stand"></p>

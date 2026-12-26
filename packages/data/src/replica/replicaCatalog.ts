@@ -7,7 +7,7 @@ import type { ReplicatedNoteTypeSource } from "../cloudRepositoryValidation.ts";
 import type { WorkspaceDeckSummary, WorkspaceShell } from "../workspaceRepository.ts";
 import { entityPayload, type OutboxChanges } from "./outboxMutations.ts";
 import { pendingMutations } from "./replicaOutbox.ts";
-import { deleteAbandonedNotes, deleteCards, jsonRows, putEntries, putMeta, putNoteFields, readEntries, readMeta } from "./replicaRows.ts";
+import { deleteAbandonedNotes, deleteCards, entryDiffers, jsonRows, putEntries, putMeta, putNoteFields, readEntries, readMeta } from "./replicaRows.ts";
 import { deckRecord } from "./replicaSnapshot.ts";
 import { applyCatalogChanges, putDeckStudySummaries, type CatalogChange } from "./replicaStudyOverview.ts";
 import { idList, type SqlSession } from "./sqlDatabase.ts";
@@ -94,42 +94,45 @@ export const putOfflineDecks = (session: SqlSession, records: readonly OfflineDe
   session.run("INSERT INTO offline_decks(deck_id, body) VALUES(?, ?) ON CONFLICT(deck_id) DO UPDATE SET body = excluded.body", records.map((record) => [record.deckId, JSON.stringify({ ...record, id: record.deckId })]))
 );
 
-async function applyNotes(write: ReplicaWrite, entries: readonly NoteIndexEntry[]): Promise<{ passedOver: boolean }> {
+async function applyNotes(write: ReplicaWrite, entries: readonly NoteIndexEntry[]): Promise<{ passedOver: boolean; changed: boolean }> {
   // A pending local edit keeps its own, newer text until its upload comes back.
   const pending = await pendingMutations(write, "notes", entries.map((entry) => entry.noteId));
   const incoming = entries.filter((entry) => !pending.has(entry.noteId));
   const current = incoming.filter((entry) => !entry.deletedAt);
-  await outdateDownloads(write, async () => {
-    const revisions = new Map((await write.all("SELECT id, revision FROM notes WHERE id IN (SELECT value FROM json_each(?))", [idList(current.map((entry) => entry.noteId))])).map(([id, revision]) => [id, revision as number]));
-    const changed = current.filter((entry) => entry.revision > (revisions.get(entry.noteId) ?? entry.revision));
-    return (await write.all("SELECT DISTINCT deck_id FROM cards WHERE note_id IN (SELECT value FROM json_each(?))", [idList(changed.map((entry) => entry.noteId))])).map(([id]) => id as string);
-  });
+  const revisions = new Map((await write.all("SELECT id, revision FROM notes WHERE id IN (SELECT value FROM json_each(?))", [idList(current.map((entry) => entry.noteId))])).map(([id, revision]) => [id, revision as number]));
+  const changed = current.filter((entry) => entry.revision > (revisions.get(entry.noteId) ?? entry.revision));
+  if (changed.length) await outdateDownloads(write, async () => (
+    (await write.all("SELECT DISTINCT deck_id FROM cards WHERE note_id IN (SELECT value FROM json_each(?))", [idList(changed.map((entry) => entry.noteId))])).map(([id]) => id as string)
+  ));
   await putNoteFields(write, current.map((entry) => ({ id: entry.noteId, fields: catalogNoteFields(entry) })));
   for (const entry of current) write.changes.noteIds.add(entry.noteId);
   const deleted = incoming.filter((entry) => entry.deletedAt);
   if (deleted.length) await write.all("UPDATE notes SET deleted = 1 WHERE id IN (SELECT value FROM json_each(?))", [idList(deleted.map((entry) => entry.noteId))]);
-  return { passedOver: pending.size > 0 };
+  return { passedOver: pending.size > 0, changed: changed.length > 0 };
 }
 
-async function applyCards(write: ReplicaWrite, entries: readonly CardCatalogEntry[]): Promise<{ passedOver: boolean }> {
+async function applyCards(write: ReplicaWrite, entries: readonly CardCatalogEntry[]): Promise<{ passedOver: boolean; changed: boolean }> {
   const pending = await pendingMutations(write, "cards", entries.map((entry) => entry.id));
   // A card changed twice within the page counts once, in its last state.
   const incoming = [...new Map(entries.filter((entry) => !pending.has(entry.id)).map((entry) => [entry.id, entry])).values()];
-  if (!incoming.length) return { passedOver: pending.size > 0 };
+  if (!incoming.length) return { passedOver: pending.size > 0, changed: false };
   const stored = await readEntries(write, incoming.map((entry) => entry.id));
   const changes: CatalogChange[] = [];
   const changedDeckIds = new Set<string>();
+  let changed = false;
   for (const entry of incoming) {
     const before = stored.get(entry.id) ?? null;
     changes.push({ before, after: entry.deletedAt ? null : entry });
-    if (entry.deletedAt || !before || before.bodyRevision !== entry.bodyRevision || before.studyRevision !== entry.studyRevision || before.variantRevision !== entry.variantRevision) changedDeckIds.add(entry.deckId);
+    const differs = entryDiffers(before, entry);
+    if (entry.deletedAt || differs) changedDeckIds.add(entry.deckId);
+    changed ||= entry.deletedAt ? before !== null : differs;
     write.changes.cardIds.add(entry.id);
   }
   await putEntries(write, incoming.filter((entry) => !entry.deletedAt));
   await deleteCards(write, incoming.filter((entry) => entry.deletedAt).map((entry) => entry.id));
   await applyCatalogChanges(write, changes);
   await outdateDownloads(write, async () => changedDeckIds);
-  return { passedOver: pending.size > 0 };
+  return { passedOver: pending.size > 0, changed };
 }
 
 /** Decks this device removed and the cloud still has. Whatever stays of them there comes back with a new change. */
@@ -155,11 +158,17 @@ export function catalogSteps(pages: readonly CloudCatalogPage[]): CloudCatalogPa
 
 /**
  * Applies the tables of one catalog delta page in the given order. Account deltas (`keepComplete`) only advance a complete
- * replica, which stays searchable while the pull catches up.
+ * replica, which stays searchable while the pull catches up. Returns whether cards or contents came in that this device
+ * did not hold; its own changes coming back do not count.
  */
 export async function applyCloudCatalogPages(write: ReplicaWrite, pages: readonly CloudCatalogPage[], { keepComplete = false } = {}) {
   const removedDeckIds = await pendingDeckRemovals(write);
   let passedOver = false;
+  let changed = false;
+  const note = (applied: { passedOver: boolean; changed: boolean }) => {
+    passedOver ||= applied.passedOver;
+    changed ||= applied.changed;
+  };
   for (const page of pages) {
     if (!page.entities.length) continue;
     if (page.table === "decks") {
@@ -182,9 +191,9 @@ export async function applyCloudCatalogPages(write: ReplicaWrite, pages: readonl
     } else if (page.table === "deck_study_summaries") {
       await putDeckStudySummaries(write, page.entities as DeckStudySummary[]);
     } else if (page.table === "notes") {
-      passedOver = (await applyNotes(write, page.entities as NoteIndexEntry[])).passedOver || passedOver;
+      note(await applyNotes(write, page.entities as NoteIndexEntry[]));
     } else {
-      passedOver = (await applyCards(write, (page.entities as CardCatalogEntry[]).filter((entry) => !removedDeckIds.has(entry.deckId)))).passedOver || passedOver;
+      note(await applyCards(write, (page.entities as CardCatalogEntry[]).filter((entry) => !removedDeckIds.has(entry.deckId))));
     }
   }
   await deleteAbandonedNotes(write);
@@ -193,6 +202,7 @@ export async function applyCloudCatalogPages(write: ReplicaWrite, pages: readonl
     catalogCompleteness: keepComplete && status.catalogCompleteness === "complete" ? "complete" : "partial",
     ...(passedOver ? { passedOver: { since: status.passedOver?.since ?? status.catalogCursor, current: true } } : {}),
   }));
+  return changed;
 }
 
 export const putNoteTypeSources = (session: SqlSession, sources: ReadonlyArray<{ id: string; ankiNotetypeId?: string | null }>) => (
