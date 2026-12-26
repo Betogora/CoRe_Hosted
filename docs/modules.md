@@ -31,7 +31,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | `useImportSession.ts`, `apkgImportSession.ts` | flüchtige APKG-Importsitzung bis zum Kontowechsel, Warnung beim Schließen und Hinweis auf eine unterbrochene Übernahme |
 | `useCardVariantBatch.ts` | der eine app-weite Variantenlauf und seine Rückmeldung |
 | `useLearningContent.ts` | Zusammenfassungen, Quiz und Quellkarten des angemeldeten Kontos erzeugen und laden, Beispielstapel; entsteht in `App.tsx`, damit kein Bildschirm diese Dateien vorlädt |
-| `useVariantStock.ts` | Variantenvorrat der nächsten Karten jedes Stapels außerhalb der Sitzung |
+| `useVariantStock.ts` | Variantenvorrat der ersten Karten jedes Stapels außerhalb der Sitzung, größer für den geöffneten |
 
 ### Befehle
 

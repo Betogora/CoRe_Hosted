@@ -71,7 +71,7 @@ test("die Vorschau zeigt Kennzahlen und eine blätterbare Beispielkarte, aber ke
 test("die Vorschau zeigt CoRe-Schalter und Umfang immer; ein Reimport beginnt mit der Einstellung des vorhandenen Stapels", async () => {
   const preview = await fixturePreview("matrix/standard-latest.apkg");
   const switchOf = (markup: string) => /<input[^>]*aria-label="CoRe"[^>]*>|<button[^>]*aria-label="CoRe"[^>]*>/.exec(markup)?.[0] ?? "";
-  const scopeOf = (markup: string) => [...markup.matchAll(/<button[^>]*>(?=Die nächsten 15|Alle fälligen)/g)].map(([tag]) => tag);
+  const scopeOf = (markup: string) => [...markup.matchAll(/<button[^>]*>(?=Nächste Karten|Alle fälligen)/g)].map(([tag]) => tag);
   const fresh = renderPanel(previewSession(preview));
   assert.match(switchOf(fresh), /checked/);
   assert.equal(scopeOf(fresh).length, 2);
