@@ -137,3 +137,35 @@ test("Karten-Scripts: eine Karte schickt nichts hinaus, auch ohne die Sperre des
   await page.waitForTimeout(500);
   expect(requests).toEqual([]);
 });
+
+const PICTURE = `<img class="blur" alt="Wunde" src="data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect width="100" height="120" fill="red"/></svg>')}">`;
+for (const [way, script] of [["ohne Script", ""], ["mit laufendem Script", "<script>for (const image of document.querySelectorAll('.blur')) { image.classList.add('tappable'); image.onclick = () => image.classList.toggle('blur'); } mehr.onclick = () => { mehr.textContent = 'Gedrückt'; }</script>"], ["mit abgelehntem Script", "<script>mehr.offsetWidth</script>"]]) {
+  test(`Ein Bild der Klasse blur bleibt unscharf bis zum Antippen (${way})`, async ({ page }) => {
+    await mount(page, { css: ".blur{filter:blur(15px)}", front: `<p>{{Frage}}</p><button id="mehr">Mehr</button>${PICTURE}${script}`, back: `<p>{{Antwort}}</p>${PICTURE}${script.replaceAll("mehr.", "document.body.")}` });
+    const picture = page.frameLocator('iframe[title="Frage"]').locator("img");
+    const filter = () => picture.evaluate((image) => getComputedStyle(image).filter);
+    await expect(picture).toHaveAttribute("aria-label", "Unscharfes Bild zeigen");
+    expect(await filter()).toBe("blur(15px)");
+    await picture.click({ force: true });
+    await expect.poll(filter).toBe("none");
+    await expect(picture).not.toHaveAttribute("role");
+    await expect(page.getByTestId("card-image-zoom")).toHaveCount(0);
+    if (way === "mit laufendem Script") {
+      const more = page.frameLocator('iframe[title="Frage"]').locator("#mehr");
+      await more.click({ force: true });
+      await expect(more).toHaveText("Gedrückt");
+      expect(await filter()).toBe("none");
+    }
+    await page.getByRole("button", { name: "Aufdecken" }).click();
+    const back = page.locator('iframe[title="Aufgedeckte Karte"]:visible, iframe[title="Antwort"]:visible').contentFrame().locator("img").last();
+    await expect.poll(() => back.evaluate((image) => getComputedStyle(image).filter)).toBe("blur(15px)");
+  });
+}
+
+test("Ein unscharfes Bild wird auch mit der Tastatur scharf", async ({ page, browserName }) => {
+  await mount(page, { css: ".blur{filter:blur(15px)}", front: `<p>{{Frage}}</p>${PICTURE}`, back: "{{Antwort}}" });
+  const picture = page.frameLocator('iframe[title="Frage"]').locator("img");
+  // In WebKit the host's own button takes the key.
+  await (browserName === "webkit" ? page.getByRole("button", { name: "Unscharfes Bild zeigen" }) : picture).press("Enter");
+  await expect.poll(() => picture.evaluate((image) => getComputedStyle(image).filter)).toBe("none");
+});

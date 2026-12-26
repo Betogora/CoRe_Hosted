@@ -1,4 +1,5 @@
 import { LINK_ATTRIBUTE } from "./cardScriptProtocol.js";
+import { linkEmbeddedPages } from "./embeddedPages.js";
 import { host } from "./host.js";
 import xss, { type IFilterXSSOptions } from "xss";
 
@@ -287,7 +288,8 @@ function markupOnly(html: string) {
 /** Most fields: text and allowed tags with at most a class, which the filter would return unchanged at many times the cost. */
 const PLAIN_MARKUP = /^[^<>]*(?:<(?:br|(?:b|i|u|s|em|strong|sub|sup|div|p|span|ul|ol|li|table|tbody|thead|tr|td|th|h[1-6]|ruby|rt|rp|code|pre)(?: class="[\w -]+")?|\/(?:b|i|u|s|em|strong|sub|sup|div|p|span|ul|ol|li|table|tbody|thead|tr|td|th|h[1-6]|ruby|rt|rp|code|pre))>[^<>]*)*$/;
 
-function sanitize(filter: { process(html: string): string }, html: string) {
+function sanitize(filter: { process(html: string): string }, source: string) {
+  const html = linkEmbeddedPages(source);
   if (!/[<>]/.test(html)) return html;
   if (PLAIN_MARKUP.test(html)) return html.replaceAll("<br>", "<br />");
   return filter.process(markupOnly(html))
@@ -423,7 +425,7 @@ export function sanitizeScriptedCss(css: string, file: PackageFile, quote = '"')
 export function sanitizeScriptedHtml(card: string, styles: string, { links, carriesText, file }: { links: ReadonlySet<string>; carriesText: (address: string) => boolean; file: PackageFile }) {
   const own = ownNames(card, styles);
   // What was compared, not what the script wrote: a second round of decoding would find another address in that.
-  const written = (address: string) => escapeAttrValue(address).replace(/&/g, "&amp;");
+  const written = (address: string) => escapeAttrValue(address.replace(/&/g, "&amp;"));
   const html = sanitize(scriptedHtmlFilter(file, own.elements, own.attributes), own.html).replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/\s(src|srcset|poster|href)="([^"]*)"/gi, (_match, attribute: string, escaped: string) => {
     const value = friendlyAttrValue(escaped).replace(/&amp;/g, "&").trim();
     if (attribute.toLowerCase() === "href") return !links.has(value) || value.startsWith("#") ? "" : carriesText(value) ? ` ${LINK_ATTRIBUTE}="${written(value)}" role="link" tabindex="0"` : ` href="${written(value)}"`;
@@ -437,7 +439,7 @@ export function sanitizeScriptedHtml(card: string, styles: string, { links, carr
 }
 
 /** Where the author's own links lead, as `sanitizeScriptedHtml` compares them. */
-export const linkAddresses = (html: string) => new Set([...html.replace(/<script\b[\s\S]*?(?:<\/script>|$)/gi, "").matchAll(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)]
+export const linkAddresses = (html: string) => new Set([...linkEmbeddedPages(html).replace(/<script\b[\s\S]*?(?:<\/script>|$)/gi, "").matchAll(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)]
   .map((match) => friendlyAttrValue(match[1] ?? match[2] ?? match[3]).replace(/&amp;/g, "&").trim()));
 
 /** Class, style and `data-*` that scripts set on the elements around a card. */

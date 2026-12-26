@@ -74,7 +74,7 @@ test("ein geänderter Inhalt wird aktualisiert, ohne den Lernstand der Karten zu
   assert.equal(next.note.importedContentRevision, next.note.contentRevision);
   assert.equal(next.note.revision, note.revision + 1);
   assert.equal(next.note.updatedAt, UPDATED_AT);
-  assert.deepEqual(next.note.translator, { id: "anki-basic", version: 1 });
+  assert.deepEqual(next.note.translator, { id: "anki-basic", version: 2 });
   assert.deepEqual(next.note.content.tags, ["Geografie"]);
   assert.equal(next.note.content.fields.find((field) => field.role === "answer")?.html, "<b>Paris</b>");
   assert.deepEqual(next.cards, [card]);
@@ -127,7 +127,7 @@ test("eine entfallende Karte ohne Lernstand wird weich gelöscht", async () => {
 // previous content's prompt keys (anki-N) and therefore finds no card; the plan ends as "kept" instead of "updated".
 test("generische anki-N-Schlüssel erhalten den Abfrageschlüssel des besseren Übersetzers", async () => {
   const generic = await importNote(CHANGED_BASIC, ["Hauptstadt von Frankreich?", "Paris"], [0]);
-  assert.deepEqual(generic.note.translator, { id: "generic", version: 9 });
+  assert.deepEqual(generic.note.translator, { id: "generic", version: 10 });
   assert.deepEqual(generic.cards.map((card) => card.promptKey), ["anki-0"]);
   const stock = await importNote(BASIC, ["Hauptstadt von Frankreich?", "Paris"], [0]);
   const card = studied(generic.cards[0]);
@@ -144,7 +144,7 @@ test("generische anki-N-Schlüssel erhalten den Abfrageschlüssel des besseren �
   assert.equal(rekeyed.ankiCardId, card.ankiCardId);
   assert.equal(rekeyed.study, card.study);
   assert.equal(rekeyed.studyRevision, card.studyRevision);
-  assert.deepEqual(plan.change.next.note.translator, { id: "anki-basic", version: 1 });
+  assert.deepEqual(plan.change.next.note.translator, { id: "anki-basic", version: 2 });
   assert.equal(plan.change.next.note.content.fields[1].html, "<b>Paris</b>", "bereinigt wird für den neuen Übersetzer");
   assert.deepEqual(plan.change.previous?.cards, [card]);
 });

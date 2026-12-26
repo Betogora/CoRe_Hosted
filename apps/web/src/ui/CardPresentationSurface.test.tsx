@@ -90,6 +90,7 @@ test("remeasures review content from a collapsed frame instead of retaining a ta
   assert.equal(style.height, "73px");
   // Media stay within the window, because `vh` inside the content-sized frame would refer to the frame itself.
   assert.equal(rootStyle.get("--core-media-max-height"), "500px");
+  assert.equal(rootStyle.get("--core-vh"), "10px");
 });
 
 test("a new review frame starts at the height of the last shown frame, not of one loaded ahead", () => {

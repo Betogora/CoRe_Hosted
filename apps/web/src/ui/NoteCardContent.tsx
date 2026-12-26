@@ -273,7 +273,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
 
   return <div {...host} className={`${host.className} ${column}`.trim()}>
     {presentation.mathCss && interaction.kind === "choice" && !concealed ? <style>{presentation.mathCss}</style> : null}
-    {(oneFrame && prepared === "shown") || !questionFrame ? null : <CardPresentationSurface {...frameProps} presentation={oneFrame && answerResult ? answerResult : presentation.question} title={concealed ? "Nächste Karte" : oneFrame && answerResult ? "Aufgedeckte Karte" : "Frage"} concealed={concealed} scrollTargetId={original && answerResult && surface === "review" ? "answer" : undefined} onAction={oneFrame && answerResult ? onAction("answer", answerResult) : onAction("question", presentation.question)} onLoad={() => setQuestionLoaded(true)} />}
+    {(oneFrame && prepared === "shown") || !questionFrame ? null : <CardPresentationSurface {...frameProps} presentation={oneFrame && answerResult ? answerResult : presentation.question} title={concealed ? "Nächste Karte" : oneFrame && answerResult ? "Aufgedeckte Karte" : "Frage"} concealed={concealed} showing={`${reps}:${oneFrame && answerResult ? "answer" : "question"}`} scrollTargetId={original && answerResult && surface === "review" ? "answer" : undefined} onAction={oneFrame && answerResult ? onAction("answer", answerResult) : onAction("question", presentation.question)} onLoad={() => setQuestionLoaded(true)} />}
 
     {typeIn && !revealed && !concealed ? <div className="grid gap-2">
       <label className="core-field-label" htmlFor={`typed-${card.id}`}>Antwort eingeben</label>
@@ -292,7 +292,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
         if (interaction.mode === "single") onReveal();
       }} /> : null}
 
-    {prepared || (answerResult && !oneFrame && !isEmptyAnswer(answerResult)) ? <CardPresentationSurface {...frameProps} presentation={answerResult ?? presentation.answer} title={oneFrame ? "Aufgedeckte Karte" : "Antwort"} concealed={prepared === "hidden"} scrollTargetId={original ? "answer" : undefined} onAction={onAction("answer", answerResult ?? presentation.answer)} onLoad={revealed ? undefined : () => setAnswerAhead("ready")} /> : null}
+    {prepared || (answerResult && !oneFrame && !isEmptyAnswer(answerResult)) ? <CardPresentationSurface {...frameProps} presentation={answerResult ?? presentation.answer} title={oneFrame ? "Aufgedeckte Karte" : "Antwort"} concealed={prepared === "hidden"} showing={`${reps}:answer`} scrollTargetId={original ? "answer" : undefined} onAction={onAction("answer", answerResult ?? presentation.answer)} onLoad={revealed ? undefined : () => setAnswerAhead("ready")} /> : null}
     {diagnostics.length && !concealed ? <StatusMessage tone="warning">{diagnostics.map((item, index) => <p key={index}>{item.message}</p>)}</StatusMessage> : null}
 
     {speech.length && !concealed ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

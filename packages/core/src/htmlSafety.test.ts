@@ -26,8 +26,11 @@ test("card HTML sanitizer removes active content and external media requests", (
       + '<span style="background-image:url(https://tracker.example/x)">Text</span>',
   );
 
-  assert.doesNotMatch(sanitized, /script|iframe|onerror|onclick|javascript:|tracker\.example/i);
-  assert.equal(stripHtml(sanitized).replace(/\s+/g, " ").trim(), "LinkText");
+  const link = '<a rel="noopener noreferrer" href="https://tracker.example/frame">Webinhalt auf tracker.example öffnen</a>';
+  assert.ok(sanitized.includes(link));
+  const rest = sanitized.replace(link, "");
+  assert.doesNotMatch(rest, /script|iframe|onerror|onclick|javascript:|tracker\.example/i);
+  assert.equal(stripHtml(rest).replace(/\s+/g, " ").trim(), "LinkText");
 });
 
 test("card HTML sanitizer preserves accessibility metadata without executable attributes", () => {

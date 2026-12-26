@@ -1,7 +1,26 @@
+import { TARGET_ATTRIBUTE } from "./cardScriptProtocol.ts";
+
 export type CoreTheme = "light" | "dark";
 
 /** Images that a click shows enlarged: not a link's, whose click follows it, and not one under occlusion masks. */
 export const ZOOMABLE_IMAGE = "img:not(:is(a, .core-occlusion, #image-occlusion-container) img)";
+
+/** Marks a picture that stays blurred until someone asks for it; the host takes the mark away in the frame on screen, never in the card. */
+export const VEIL_ATTRIBUTE = "data-core-veil";
+/** What a veiled picture has besides, so that keys and screen readers reach it. */
+export const VEIL_NAMES = { role: "button", tabindex: "0", "aria-label": "Unscharfes Bild zeigen" };
+
+/** The pictures of class `blur` under their veil, and the rule for it. Without the template's CSS or script the class alone would show them. */
+export function veilPictures(html: string, blur: string | null): { html: string; css: string } {
+  let css = "";
+  const veiled = blur === null || !html.includes("blur") ? html : html.replace(/<img\b[^>]*?\sclass="(?:[^"]*\s)?blur(?:\s[^"]*)?"[^>]*>/gi, (image) => {
+    css = `img[${VEIL_ATTRIBUTE}]{filter:blur(${blur})!important;cursor:pointer!important}:has(>img[${VEIL_ATTRIBUTE}]:focus-visible){outline:2px solid;outline-offset:3px}`;
+    // The host answers its clicks, not the card's script.
+    return image.replace(new RegExp(`\\s(?:${[TARGET_ATTRIBUTE, ...Object.keys(VEIL_NAMES)].join("|")})="[^"]*"`, "gi"), "")
+      .replace(/\s*\/?>$/, ` ${VEIL_ATTRIBUTE}=""${Object.entries(VEIL_NAMES).map(([name, value]) => ` ${name}="${value}"`).join("")}>`);
+  });
+  return { html: veiled, css };
+}
 
 /**
  * `cardClass` marks the original layout of an imported card: body and root carry Anki's `card`/`nightMode` classes and
@@ -35,6 +54,26 @@ export function buildSrcdoc(html: string, css: string, theme: CoreTheme, reviewS
   const rootClass = cardClass ? attributes(night, around?.root) : "";
   const bodyClass = cardClass ? attributes([cardClass, night].filter(Boolean).join(" "), around?.body) : "";
   return `<!doctype html><html${rootClass}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; font-src data: blob:; form-action 'none'; frame-src 'none'; img-src data: blob:; media-src data: blob:; object-src 'none'; script-src 'none'; style-src 'unsafe-inline'"><meta name="color-scheme" content="${theme}"><style>:root{color-scheme:${theme}}${scrollbar}${selection}${ZOOMABLE_IMAGE}{cursor:zoom-in}html,body{margin:0;max-width:100%;overflow-wrap:anywhere}body{box-sizing:border-box;background:${background};color:${foreground};font-family:"Manrope Variable",Manrope,ui-sans-serif,system-ui,sans-serif;font-size:1rem;line-height:1.5}${typography}:where(img,video){height:auto;max-width:100%;max-height:var(--core-media-max-height,none);object-fit:contain}${css}${reviewOverrides}</style></head><body${bodyClass}>${cardClass ? `<div id="qa">${html}</div>` : html}</body></html>`;
+}
+
+const WINDOW_LENGTH = /(?<![\w.#-])(-?\d{0,9}\.?\d{1,9})([sdl]?vh|vmin|vmax)\b/gi;
+/**
+ * Lengths that follow the window's height, for a frame that takes the height of its content: there they would follow the
+ * frame, and a picture of at most 60vh would vanish while it is measured. The host sets --core-vh. What fills a whole
+ * page stays: it would only add empty space.
+ */
+export function windowLengths(css: string): string {
+  if (!/\dv(?:h|min|max)\b|\d[sdl]vh\b/i.test(css)) return css;
+  const parts = css.split(/([;{}])/);
+  return parts.map((part, index) => {
+    const property = parts[index + 1] === "{" ? undefined : /^\s*([\w-]+)\s*:/.exec(part.replace(/\/\*[\s\S]*?\*\//g, ""))?.[1].toLowerCase();
+    if (!property || property === "content") return part;
+    return part.replace(WINDOW_LENGTH, (length, amount: string, unit: string) => {
+      if (/^(?:min-)?height$/.test(property) && Number(amount) >= 80) return length;
+      const one = /^vm/i.test(unit) ? `${unit.slice(1).toLowerCase()}(1vw,var(--core-vh,1vh))` : "var(--core-vh,1vh)";
+      return `calc(${amount}*${one})`;
+    });
+  }).join("");
 }
 
 export function resolvePresentationMedia(srcdoc: string, mediaUrls: Record<string, string>): string {

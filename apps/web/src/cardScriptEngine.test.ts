@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import type { CardScriptInput } from "#core/cardScriptProtocol.ts";
+import type { CardScriptInput, CardScriptPage } from "#core/cardScriptProtocol.ts";
 import { inspectEngine } from "../../../packages/core/engine/harden.ts";
 import { bundleDocument, ENGINE_FILE, interpreterSource } from "../../../scripts/buildCardScriptEngine.ts";
 import { CARD_SCRIPT_PROBE_HASH, cardScriptProbe } from "../../../tests/e2e/support/cardScriptProbe.ts";
@@ -23,7 +23,7 @@ function finished(input: CardScriptInput) {
   return outcome.result;
 }
 /** Text that a front leaves in `#p`. */
-const shown = (code: string, more?: Partial<CardScriptInput>) => /<p id="p">([\s\S]*?)<\/p>/.exec(finished(card(script(code), more)).question.html)?.[1];
+const shown = (code: string, more?: Partial<CardScriptInput>) => /<p id="p"[^>]*>([\s\S]*?)<\/p>/.exec(finished(card(script(code), more)).question.html)?.[1];
 const refusal = (input: CardScriptInput, runner = run) => {
   const outcome = runner(input);
   return "refused" in outcome ? outcome.refused : null;
@@ -52,7 +52,11 @@ test("engine: a script changes its page and leaves nothing that reaches outside"
 test("engine: a running clock is left out, a number that has come to rest stays", () => {
   const seconds = "const end = Date.now() + 15000; const tick = () => { const left = end - Date.now(); p.textContent = '0:' + Math.floor(left / 1000); setTimeout(tick, left % 1000 + 500); }; tick()";
   assert.equal(shown(seconds), "");
-  assert.equal(shown("p.innerHTML = '<b id=m>00</b>:<b id=s>00</b>'; let n = 0; setInterval(() => { s.innerHTML = String(++n).padStart(2, '0'); m.innerHTML = '00'; }, 1000)"), '<b id="m"></b>:<b id="s"></b>');
+  // No empty box and no lone colon stays behind.
+  const both = "let n = 0; setInterval(() => { s.innerHTML = String(++n).padStart(2, '0'); m.innerHTML = '00'; }, 1000)";
+  for (const [colon, left] of [[":", " "], ["<i>:</i>", "<i>:</i>"], ["<span>:</span>", '<span style="display:none!important"></span>'], [" Uhr ", " Uhr "]]) {
+    assert.equal(shown(`p.innerHTML = '<b id=m>00</b>${colon}<b id=s>00</b>'; ${both}`), `<b id="m" style="display:none!important"></b>${left}<b id="s" style="display:none!important"></b>`);
+  }
   assert.equal(shown("let n = 3; p.textContent = n; const id = setInterval(() => { p.textContent = ++n; if (n === 7) clearInterval(id); }, 50)"), "7");
   const button = `<p id="p">-</p><button id="b">Stopp</button><script>let n = 0; const id = setInterval(() => { p.textContent = ++n; }, 400); b.onclick = () => clearInterval(id)</script>`;
   assert.match(finished(card(button, { events: [{ side: "question", target: 0 }] })).question.html, /<p id="p">2<\/p>/);
@@ -70,7 +74,7 @@ test("engine: what a card puts off is there, but on the front nothing without a 
     ["var n = 3; var tick = () => { p.textContent = n; if (n--) setTimeout(tick, 1000); else b.textContent = 'Paris'; }; tick()", /Paris/],
     ["setTimeout(() => { b.style.opacity = 1; }, 9000)", /opacity: ?1/],
     ["setTimeout(() => { p.className = 'gruen'; }, 9000)", /class="gruen"/],
-    ["setTimeout(() => { p.innerHTML = '<img src=\"https://a.b/c.png\">'; }, 9000)", /<img/],
+    ["setTimeout(() => { p.innerHTML += '<img src=\"https://a.b/c.png\">'; }, 9000)", /<img/],
   ] as const) {
     const { question, answer } = sides(code);
     assert.deepEqual([question.late, answer.late], [true, false], code);
@@ -82,11 +86,25 @@ test("engine: what a card puts off is there, but on the front nothing without a 
     assert.equal(sides(code).answer.late, true, code);
   }
   // A clock that starts in an empty place is no text to come.
-  const countdown = (end: string) => sides(`p.textContent = ''; var left = 15; var id = setInterval(() => { p.textContent = '0:' + --left; if (!left) { p.textContent = '${end}'; clearInterval(id); } }, 1000)`);
-  for (const page of [countdown("Zeit!").question, countdown("Zeit!").answer]) {
-    assert.equal(page.late, false);
-    assert.match(page.html, /<p id="p"><\/p>/);
+  const countdown = (end: string) => sides(`p.textContent = ''; var left = 15; var id = setInterval(() => { p.textContent = '0:' + String(--left).padStart(2, '0'); if (!left) { p.textContent = '${end}'; clearInterval(id); } }, 1000)`);
+  for (const [end, late] of [["0:00", false], ["", false], ["Zeit!", false]] as const) for (const page of Object.values(countdown(end)).slice(0, 2) as CardScriptPage[]) {
+    assert.equal(page.late, late, end);
+    assert.match(page.html, /<p id="p" style="display:none!important"><\/p>/);
   }
+  assert.equal(sides("var left = 3; var id = setInterval(() => { p.textContent = left--; if (left < 0) { p.textContent = 'Paris'; clearInterval(id); } }, 900)").answer.late, true);
+  // Numbers that a script adds one by one, or counts up to, are no clock.
+  assert.match(sides("p.textContent = ''; var years = ['1789', '1815', '1848']; var id = setInterval(() => { p.innerHTML += '<i>' + years.shift() + '</i>'; if (!years.length) clearInterval(id); }, 600)").answer.html, /1789.*1815.*1848/);
+  assert.match(sides("var n = 0; var id = setInterval(() => { p.textContent = 'Einwohner: ' + (n += 100); if (n === 2100) clearInterval(id); }, 100)").answer.html, /Einwohner: 2100/);
+  // An endless check for something may still find it.
+  assert.equal(sides("var since = Date.now(); var id = setInterval(() => { if (Date.now() - since > 20000) { clearInterval(id); p.textContent = 'Paris'; } }, 10)").answer.late, true);
+  // What goes again was not the end of the card.
+  const passing = sides("p.textContent = 'kurz'; setTimeout(() => { p.textContent = ''; }, 5000)").answer;
+  assert.match(passing.html, />kurz</);
+  assert.equal(passing.late, true);
+  // The answer begins where the front was turned over, not a minute later.
+  assert.match(finished(card("<p>x</p><script>window.late = false; setTimeout(() => { late = true; }, 30000)</script>", { answer: "<p id=p></p><script>p.textContent = late ? 'zu spät' : 'rechtzeitig'</script>" })).answer.html, /rechtzeitig/);
+  // A look ahead that comes to no end costs only the look.
+  assert.equal(sides("setTimeout(() => { for (;;); }, 9000)").answer.late, true);
   assert.match(countdown("Die Aorta führt das Blut vom Herzen in den Körper.").answer.html, /Aorta/);
   assert.equal(sides("(function again() { b.hidden = !b.hidden; setTimeout(again, 200); })()").answer.late, false);
 });
@@ -211,6 +229,9 @@ test("engine: what the page does not know ends the whole card, even behind a cat
   assert.equal(shown("const link = document.createElement('link'); link.type = 'text/css'; link.integrity = 'x'; const audio = new Audio(); audio.preservesPitch = false; p.textContent = link.getAttribute('type') + audio.preservesPitch"), "text/cssfalse");
   const select = (code: string) => /<select[\s\S]*<\/select>/.exec(finished(card(`<select id="s"><option>A</option><option>B</option></select><script>${code}</script>`)).question.html)?.[0].replace(/<[^>]*>/g, "");
   assert.deepEqual([select("s.remove(0)"), select("s.options.length = 0"), select("s.options[1] = new Option('C')"), select("s.options.add(new Option('C'))")], ["B", "", "AC", "ABC"]);
+  const held = (transition: string) => card(`<style>#l { opacity: 0; transition: ${transition} } #l.a { opacity: 1 }</style><p id="l">x</p><script>l.className = 'a'</script>`);
+  assert.equal(refusal(held("opacity 1s cubic-bezier(.1, 2, .3, 4) 9s")), "delayed transition");
+  assert.equal(refusal(held("opacity 2s .2s, color .3s")), null);
   assert.equal(refusal(card(`<p>x</p><script src="https://example.org/lib.js"></script><script>lib.start()</script>`)), "script https://example.org/lib.js: ReferenceError: lib is not defined");
 });
 

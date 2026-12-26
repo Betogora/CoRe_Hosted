@@ -24,6 +24,7 @@ import {
 } from "./coreModel.ts";
 import { closeClozes, nextCloze } from "./clozeSyntax.ts";
 import { ankiReviewId, makeId, stableContentHash, stableId } from "./ids.ts";
+import { decodeHtmlEntities } from "./htmlEntities.ts";
 import { sanitizeNoteHtml } from "./htmlSafety.ts";
 import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, SCRIPT_FILES } from "./originalLayout.ts";
 import { escapeCardHtmlText } from "./richText.ts";
@@ -157,14 +158,14 @@ interface AnkiModel {
   config: unknown;
 }
 
-const BASIC = { id: "anki-basic", version: 1 };
-const CLOZE = { id: "anki-cloze", version: 1 };
-const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 5 };
-const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 3 };
-const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 2 };
-const ANKING = { id: "anking", version: 5 };
-const GENERIC = { id: "generic", version: 9 };
-const FIELD_LIST = { id: "field-list", version: 5 };
+const BASIC = { id: "anki-basic", version: 2 };
+const CLOZE = { id: "anki-cloze", version: 2 };
+const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 6 };
+const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 4 };
+const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 3 };
+const ANKING = { id: "anking", version: 6 };
+const GENERIC = { id: "generic", version: 10 };
+const FIELD_LIST = { id: "field-list", version: 6 };
 const DAY_MS = 86_400_000;
 
 /** Null for a time beyond year 9999: some generators write milliseconds or arbitrary numbers into Anki's seconds. */
@@ -179,15 +180,7 @@ function plainText(html: string): string {
 }
 
 function hasContent(html: string): boolean {
-  return plainText(html).length > 0 || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html);
-}
-
-function decodeHtmlEntities(value: string): string {
-  return value.replace(/&(amp|lt|gt|quot|#39|apos);/gi, (_match, name: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'" })[name.toLowerCase()]!)
-    .replace(/&#(x[\da-f]+|\d+);/gi, (match, number: string) => {
-      const code = number[0].toLowerCase() === "x" ? Number.parseInt(number.slice(1), 16) : Number(number);
-      return code <= 0x10ffff ? String.fromCodePoint(code) : match;
-    });
+  return plainText(html).length > 0 || /<(?:img|audio|video|svg|iframe)\b|\[sound:/i.test(html);
 }
 
 function firstImageSource(html: string): string {

@@ -33,6 +33,17 @@ export function hasOwnDesign(css: string): boolean {
     .some(({ selector }) => [...selector.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/[.#](-?[a-z_][\w-]*)/gi)].some(([, name]) => !ANKI_NAMES.test(name)));
 }
 
+/** How strongly a note type blurs the pictures of its class `blur`, which warns of what they show; null if that class means something else there. */
+export function pictureBlur({ css, templates }: { css: string; templates: Array<{ front: string; back: string }> }): string | null {
+  const styles = [css, ...templates.flatMap(({ front, back }) => [...`${front}${back}`.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1]))];
+  if (!styles.some((style) => style.includes(".blur"))) return null;
+  for (const { selector, body, within } of cssRules(styles.join("\n"))) {
+    const amount = !within && selector.split(",").some((single) => /^(?:\.card\s+)?(?:img)?\.blur$/.test(single.trim())) && /(?:^|;)\s*(?:-webkit-)?filter\s*:[^;]*\bblur\(\s*([\d.]+(?:px|r?em))\s*\)/i.exec(body)?.[1];
+    if (amount && Number.parseFloat(amount) > 0) return amount;
+  }
+  return null;
+}
+
 /**
  * Whether contents of a translator can appear in the note type's own template. The others draw them with CoRe's own
  * controls; AnKing's and unfitting contents are a plain list, which stands in where the template's scripts do not run.

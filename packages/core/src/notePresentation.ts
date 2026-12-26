@@ -1,11 +1,12 @@
 import type { NoteTypeSource } from "./apkgNoteTranslation.ts";
 import { SOUND_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptPage, type CardScripts } from "./cardScriptProtocol.ts";
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
-import { compileSafeTemplate, LEFT_OUT_MARK, rubyText, fieldUses, hiddenByScripts, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
-import { cssMediaNames, hasOwnDesign, needsScript, packagedScriptFiles, readsTemplate, showsOwnTemplate, showsTemplateTexts } from "./originalLayout.ts";
+import { authorHeadings, compileSafeTemplate, LEFT_OUT_MARK, rubyText, fieldUses, hiddenByScripts, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
+import { cssMediaNames, hasOwnDesign, needsScript, packagedScriptFiles, pictureBlur, readsTemplate, showsOwnTemplate, showsTemplateTexts } from "./originalLayout.ts";
 import { sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs } from "./coreModel.ts";
-import { buildSrcdoc, type CoreTheme } from "./presentationFrame.ts";
+import { linkEmbeddedPages } from "./embeddedPages.ts";
+import { buildSrcdoc, veilPictures, windowLengths, type CoreTheme } from "./presentationFrame.ts";
 import { colorContrast, ensureTextContrast, hexToHsv, resolveCssColor } from "./colorMath.ts";
 import { clozeAt, nextCloze } from "./clozeSyntax.ts";
 
@@ -42,7 +43,7 @@ export function notePlainText(value: string): string {
       return code <= 0x10ffff ? String.fromCodePoint(code) : match;
     }));
 }
-const showsContent = (html: string, text?: string) => /^\s*[^\s<&]/.test(html) || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html) || Boolean(text ?? notePlainText(html));
+const showsContent = (html: string, text?: string) => /^\s*[^\s<&]/.test(html) || /<(?:img|audio|video|svg|iframe)\b|\[sound:/i.test(html) || Boolean(text ?? notePlainText(html));
 
 // Inline: \(…\) and [$]…[/$]; display: \[…\], [$$]…[/$$] and [latex]…[/latex].
 const MATH = /\\\(([\s\S]*?)\\\)|\[\$\]([\s\S]*?)\[\/\$\]|\\\[([\s\S]*?)\\\]|\[\$\$\]([\s\S]*?)\[\/\$\$\]|\[latex\]([\s\S]*?)\[\/latex\]/gi;
@@ -381,7 +382,7 @@ interface CoreContext extends LayoutContext {
   template: CoreTemplate;
 }
 
-interface PreparedLayoutCss { ownDesign: boolean; css: string; media: string[]; rtl: boolean }
+interface PreparedLayoutCss { ownDesign: boolean; css: string; media: string[]; rtl: boolean; blur: string | null }
 // Each note type's CSS and each template's parsed sides are prepared once, not per card or page turn.
 const layoutCssCache = new WeakMap<NoteTypeSource, PreparedLayoutCss>();
 const layoutAstCache = new WeakMap<LayoutTemplate, Record<"front" | "back", SafeTemplateAstNode[]>>();
@@ -402,6 +403,7 @@ function layoutCss(source: NoteTypeSource) {
       css,
       media: cssMediaNames(css),
       rtl: /\.card\b[^{}]*\{[^}]*direction\s*:\s*rtl/i.test(css),
+      blur: pictureBlur(source),
     };
     layoutCssCache.set(source, prepared);
   }
@@ -474,7 +476,9 @@ function withoutLeftOut(html: string, places: Array<{ start: number; end: number
 }
 
 interface CoreTemplate {
+  /** Without what a script would have kept for the back; the app itself hides the solution of a picture or a choice. */
   front: SafeTemplateAstNode[];
+  wholeFront: SafeTemplateAstNode[];
   back: SafeTemplateAstNode[];
   /** The template's own HTML is sanitized once here; with fields inside its tags only the expanded card can be. */
   clean: boolean;
@@ -496,17 +500,32 @@ interface CoreTemplate {
   field: Record<"question" | "answer", ReturnType<typeof visibleField>>;
 }
 
+const headingsCache = new WeakMap<LayoutTemplate, Map<string, string>>();
+function templateHeadings(template: LayoutTemplate) {
+  let headings = headingsCache.get(template);
+  if (!headings) headingsCache.set(template, headings = authorHeadings(template.back));
+  return headings;
+}
+
+const withoutFields = (nodes: SafeTemplateAstNode[], ids: string[]): SafeTemplateAstNode[] => nodes.map((node) =>
+  node.kind === "conditional" ? { ...node, children: withoutFields(node.children, ids) } : node.kind === "field" && ids.includes(node.fieldId) ? { kind: "text", value: LEFT_OUT_MARK } : node);
+
 function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
   let prepared = coreTemplateCache.get(template);
   if (!prepared) {
     const flat = (nodes: SafeTemplateAstNode[]): SafeTemplateAstNode[] => nodes.flatMap((node) => node.kind === "conditional" ? flat(node.children) : [node]);
     const fieldIds = (nodes: SafeTemplateAstNode[]) => flat(nodes).flatMap((node) => node.kind === "field" && !node.filters.some((filter) => filter === "type" || filter.startsWith("tts")) ? [node.fieldId] : []);
+    const hidden = hiddenByScripts(template.front, source.css);
     const sides = [template.front, template.back.replace(/<hr\b[^>]*\bid\s*=\s*["']?answer\b/gi, `${ANSWER_MARK}$&`)].map((side, index) =>
       // A logo or icon of the template gets its size from the CSS; a picture from a field sits in a tag of its own.
-      visibleTemplate(side, source.css, template.ordinal, index ? "" : hiddenByScripts(template.front)).replace(/<img\b(?![^>]*(?:\{\{|\s(?:width|height)\s*=))/gi, '<img class="core-template-image"'));
+      visibleTemplate(side, source.css, template.ordinal, index ? null : hidden ?? "").replace(/<img\b(?![^>]*(?:\{\{|\s(?:(?:width|height)\s*=|class\s*=\s*["']?[^"'>]*\bblur\b)))/gi, '<img class="core-template-image"'));
     const cleaned = sides.map((side) => sanitizeNoteHtml(side).replace(/\{\{[^{}]*\}\}/g, (field) => field.replace(/&lt;/g, "<").replace(/&gt;/g, ">")));
     const clean = ![...sides, ...cleaned].some((html) => /<[a-z/][^<>]*\{\{/i.test(html));
-    const [front, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
+    const [wholeFront, back] = (clean ? cleaned : sides).map((html) => templateNodes(source, html));
+    // A back that repeats the front and shows one of its fields again counts on a script that kept the field hidden before.
+    const again = source.kind !== 1 && hidden !== null && flat(back).some((node) => node.kind === "front-side") ? fieldIds(back) : [];
+    const keepsBack = fieldIds(wholeFront).some((id) => !again.includes(id)) ? again : [];
+    const front = keepsBack.length ? withoutFields(wholeFront, keepsBack) : wholeFront;
     const frontTexts = new Set(flat(front).map((node) => node.kind === "text" ? notePlainText(node.value) : ""));
     const shownBehind = fieldIds(back);
     const visible = new Set([...fieldIds(front), ...shownBehind]);
@@ -514,7 +533,7 @@ function coreTemplate(source: NoteTypeSource, template: LayoutTemplate) {
     const invisible = (html: string) => [...new Set(fieldIds(templateNodes(source, html)))].filter((id) => !visible.has(id));
     const concealed = { front: invisible(markupFront.replace(/<[^>]*>/g, "")), back: invisible(markupBack.replace(/<[^>]*>/g, "")) };
     prepared = {
-      front, back, clean,
+      front, wholeFront, back, clean,
       folds: sides.some((side) => side.includes("<details")),
       leading: new Map(flat(back).flatMap((node) => {
         if (node.kind !== "text") return [];
@@ -786,8 +805,9 @@ function addedBelow(note: Note, card: Card, ordinal: number, side: LayoutSide): 
 function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: string) {
   const { note, card, source, template } = input;
   const prepared = coreTemplate(source, template);
-  const { front, back, concealed, inTags } = prepared;
+  const { back, concealed, inTags } = prepared;
   const { interaction } = note.content;
+  const front = interaction.kind === "reveal" ? prepared.front : prepared.wholeFront;
   const cloze = interaction.kind === "cloze";
   const occlusion = interaction.kind === "image-occlusion";
   // Its answer takes the place of the question.
@@ -879,13 +899,17 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   if (note.content.speech.length) interactions.add("tts");
   if (/<audio\b/i.test(body)) interactions.add("audio");
   if (/<video\b/i.test(body)) interactions.add("video");
-  const { css, media } = layoutCss(source);
+  const { css, media, blur } = layoutCss(source);
+  const veiled = veilPictures(body, blur);
+  const review = surface === "review";
+  const own = scripted?.css ?? css;
   // Anki's own rule and place: it wins over a `.card` meant for the light design, and loses to the note type's `.card.nightMode`.
   // Anki's play button stands in the line; below 100 px Chromium's player loses its own.
   const sound = "audio.core-sound{width:108px;height:40px;margin:3px;vertical-align:middle}";
   const night = theme.mode === "dark" ? "body.nightMode{background-color:#2c2c2c;color:#fcfcfc}" : "";
   return {
-    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${scripted?.css ?? css}${mathCss}`, theme.mode, surface === "review", `card card${ordinal}`,
+    srcdoc: buildSrcdoc(review ? veiled.html.replace(/\sstyle="[^"]*"/g, (style) => ` style="${windowLengths(style.slice(8, -1))}"`) : veiled.html,
+      `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${review ? windowLengths(own) : own}${mathCss}${veiled.css}`, theme.mode, review, `card card${ordinal}`,
       scripted),
     accessibleText: notePlainText(body),
     mediaReferences: [...new Set([...noteContentMediaRefs(note.content), ...media, ...(scripted?.media ?? [])])],
@@ -945,7 +969,8 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
   const expanded = expandSides(request, "answer", true);
   const sound = (html: string) => html.replace(/\[sound:([^[\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
   const style = `<style>${source.css}</style>`;
-  const [question, answer] = [sound(expanded.question), sound(expanded.answer)];
+  const pages = (html: string) => html.split(/(<script\b[\s\S]*?(?:<\/script>|$))/i).map((part, index) => index % 2 ? part : linkEmbeddedPages(part, true)).join("");
+  const [question, answer] = [sound(pages(expanded.question)), sound(pages(expanded.answer))];
   const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark", packaged: packagedScriptFiles(source) });
   if (!result || [result.question, result.answer].some(({ html }) => !isEnginePage(html) || tooManyFormulas(html)) || !showsContent(result.question.html)) return null;
   const page = result[side];
@@ -1006,9 +1031,11 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   const ordinal = Number(card.promptKey.split(":")[1]);
   const html = await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, noteTypeSource);
   const fieldsHtml = (fields: NoteField[]) => fields.filter((field) => field.role === "prompt" || field.role === "answer").map((field) => `<div class="core-note-field">${html(cleanHtml(field), true)}</div>`).join("");
+  const headings = template && templateHeadings(template);
+  const heading = (field: NoteField) => headings?.get(field.name) ?? field.name;
   const hintsHtml = (hints: NoteField[]) => {
     if (hints.length) interactions.add("hint");
-    return hints.map((hint) => hintHtml(hint.name, html(cleanHtml(hint), true))).join("");
+    return hints.map((hint) => hintHtml(heading(hint), html(cleanHtml(hint), true))).join("");
   };
   /** Links of source fields follow the other sections. */
   const supplements = (fields: NoteField[]) => {
@@ -1017,13 +1044,15 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
       let value = html(cleanHtml(field), true);
       if (field.role === "source") {
         const url = notePlainText(value);
-        if (!/<a\b/.test(value) && /^https?:\/\/\S+$/.test(url)) value = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(field.name)}</a>`;
+        if (!/<a\b/.test(value) && /^https?:\/\/\S+$/.test(url)) value = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(heading(field))}</a>`;
         if (/<a\b/.test(value)) {
           links.push(value.replace(/<a\b/g, '<a class="core-source-link"').replace(/<\/a>/g, `${LINK_ICON}</a>`));
           return "";
         }
       }
-      return `<section class="core-note-supplement"><h3>${escapeHtml(field.name)}</h3>${value}</section>`;
+      const title = heading(field);
+      const named = notePlainText(value).toLowerCase().startsWith(`${title.toLowerCase()}:`);
+      return `<section class="core-note-supplement">${named ? "" : `<h3>${escapeHtml(title)}</h3>`}${value}</section>`;
     }).join("");
     return sections + (links.length ? `<div class="core-note-sources">${links.join("")}</div>` : "");
   };
@@ -1083,8 +1112,9 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   const belowText = side === "question" || replacesFront ? "" : notePlainText(below);
   const body = side === "question" ? question : replacesFront ? own ? answer : question + supplements(supplementFields())
     : `${surface === "review" ? "" : question}${showsContent(below, belowText) ? `<hr class="core-card-answer-separator"/>${below}` : ""}`;
+  const veiled = veilPictures(body, noteTypeSource?.id === note.noteTypeSourceId ? layoutCss(noteTypeSource).blur : null);
   return {
-    srcdoc: buildSrcdoc(body, `${themeVariables(theme)}${NOTE_CARD_CSS}${surface === "review" ? REVIEW_ANSWER_CSS : ""}${mathCss}`, theme.mode, surface === "review"),
+    srcdoc: buildSrcdoc(veiled.html, `${themeVariables(theme)}${NOTE_CARD_CSS}${surface === "review" ? REVIEW_ANSWER_CSS : ""}${mathCss}${veiled.css}`, theme.mode, surface === "review"),
     accessibleText: alone ? belowText : notePlainText(body),
     mediaReferences: noteContentMediaRefs(content),
     interactions: [...interactions],

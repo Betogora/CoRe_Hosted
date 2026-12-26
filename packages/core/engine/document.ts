@@ -24,7 +24,7 @@ export type Natives = [
 
 /** Virtual milliseconds that timers get after each side is shown. */
 const SETTLE = 1000;
-/** What a card puts off comes too, at most this much later. */
+/** What a card puts off by at most this much is looked for. */
 const LATE = 60_000;
 /** In that time a chain of timers or an interval gets so many runs; one without an end would use up all steps. */
 const LOOP = 1000;
@@ -1230,8 +1230,10 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
   let timers: Timer[] = [];
   let lastTimer = 0;
   let running: Timer | null = null;
-  /** Elements in which a clock still runs. The page that leaves here stands still, so it shows none. */
-  let clocks = new Map<Node, "runs" | "ran out">();
+  /** Elements in which a clock runs, or ran out while nobody looked. The page that leaves here stands still, so it shows none. */
+  let clocks = new Set<Node>();
+  /** Whether a timer changed text where no number stood. */
+  let wrote = false;
   /** Longer than what a clock shows. */
   const BRIEF = 40;
   const digits = (text: string) => text.replace(/-?\d+/g, "0");
@@ -1262,18 +1264,16 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
         const known = trail.counts.get(element);
         const starts = !before.trim() && !/\p{L}/u.test(after);
         if (after.length <= BRIEF && /\d/.test(after) && (starts || digits(before) === digits(after))) trail.counts.set(element, starts ? known ?? "new" : before !== after || known === "moves" ? "moves" : "stays");
-        else if (before !== after) trail.writes = true;
+        else if (before !== after) {
+          trail.writes = true;
+          wrote ||= !known;
+        }
       }
       running = rewritten = null;
     }
     for (const timer of timers) timer.at = Math.max(timer.at, until);
-    const ticking: typeof clocks = new Map();
-    for (const { trail: { counts } } of timers) if ([...counts.values()].some((state) => state !== "stays")) {
-      for (const [element, state] of counts) if (state !== "stays" || /^\s*\d{1,2}\s*$/.test(element.textContent ?? "")) ticking.set(element, "runs");
-    }
-    // One that ran out meanwhile would tell someone who has only just looked that the time is up.
-    if (runs < Infinity) for (const [element] of clocks) if (!ticking.has(element) && (element.textContent ?? "").length <= BRIEF && !(element as any).querySelector?.("img")) ticking.set(element, "ran out");
-    clocks = ticking;
+    clocks = new Set(timers.flatMap(({ trail: { counts } }) => [...counts.values()].every((state) => state === "stays") ? []
+      : [...counts].filter(([element, state]) => state !== "stays" || /^\s*\d{1,2}\s*$/.test(element.textContent ?? "")).map(([element]) => element)));
     now = until;
   };
   const RealDate = Date;
@@ -1642,12 +1642,22 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     copy.append(...parts.map((part: any) => part.cloneNode(true)));
     const copies: any[] = [...copy.descendants()];
     const sounds = new Map<any, string>();
+    // The place of a clock closes, with the colon between its minutes and seconds.
+    const leaveOut = (twin: any) => { twin.replaceKids([]); twin.held.set("style", [twin.getAttribute("style"), "display:none!important"].filter(Boolean).join(";")); };
+    const stopped = new Set(copies.filter((_twin, index) => clocks.has(elements[index])));
+    for (const twin of stopped) {
+      const between: any[] = [];
+      let next = twin.nextSibling;
+      while (next && !stopped.has(next) && /^\s*:?\s*$/.test(next.textContent) && (next instanceof Text || (/^(?:span|label|b|strong|div)$/.test(next.localName) && !next.firstElementChild))) { between.push(next); next = next.nextSibling; }
+      if (next && stopped.has(next)) for (const colon of between) if (colon instanceof Text) colon.data = " "; else leaveOut(colon);
+    }
+    stopped.forEach(leaveOut);
     elements.forEach((element: any, index: number) => {
       const twin = copies[index];
       if (element instanceof HTMLInputElement) { twin.toggleAttribute("checked", element.checked); if (element.value !== element.defaultValue && !/^(?:checkbox|radio)$/.test(element.type)) twin.held.set("value", element.value); }
       if (element instanceof HTMLTextAreaElement) twin.textContent = element.value;
       if (element instanceof HTMLOptionElement) twin.toggleAttribute("selected", element.selected);
-      if (element instanceof HTMLScriptElement || clocks.has(element)) twin.replaceKids([]);
+      if (element instanceof HTMLScriptElement) twin.replaceKids([]);
       // Neither shows what it holds, and the text of both may look like markup.
       if (/^(?:style|template|noscript)$/.test(element.localName) || element.hasAttribute(TYPE_IN_ATTRIBUTE)) twin.remove();
       for (const name of [...twin.held.keys()]) if (/[<>"'=]/.test(name)) twin.held.delete(name);
@@ -1678,6 +1688,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       paints(element.getAttribute("style"));
     }
     styles.forEach(paints);
+    // What a script starts and the styles hold back would stand there at once: the finished page starts at its end.
+    if (side === "question" && [...styles, ...[...copy.descendants()].map((element: any) => element.getAttribute("style") ?? "")].some(isHeldBack)) refuse("delayed transition");
     if (elements.some((element: any) => /^(?:iframe|object|embed)$/.test(element.localName) && isRendered(element))) refuse("page inside the card");
     if (parts[0] === content) copy.firstChild!.replaceWith(...copy.firstChild!.kids);
     // A card that lost its footing without a library is no whole card.
@@ -1690,9 +1702,27 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
 
   const key = (name: string) => name.normalize("NFC").toLowerCase();
   let randoms: Record<CardScriptEvent["side"], () => number>;
-  /** Called with the front and, once that is finished, with the back: until then no memory of this machine holds it. */
-  return (turn: CardScriptTurn): string => {
-    const side = "question" in turn ? "question" : "answer";
+  let side: CardScriptEvent["side"];
+  let shown: { page: string; words: string[] };
+  /** A transition that begins a second or more after its cause. */
+  const isHeldBack = (css: string) => [...css.matchAll(/transition(-delay)?\s*:([^;}]*)/gi)].some(([, delay, value]) => value.replace(/\([^()]*\)/g, "").split(",").some((part) =>
+    [...part.matchAll(/(?<![\w.-])(\d*\.?\d+)(m?s)\b/gi)].map(([, amount, unit]) => Number(amount) * (unit.toLowerCase() === "s" ? 1000 : 1))[delay ? 0 : 1] >= 1000));
+  /** Text and pictures that can be seen. */
+  const seen = () => {
+    const words: string[] = [];
+    const walk = (parent: any, visible: boolean) => {
+      for (const child of parent.childNodes) {
+        if (child instanceof Text) { if (visible) words.push(...child.data.split(/\s+/).filter(Boolean)); continue; }
+        if (!(child instanceof Element) || clocks.has(child) || /^(?:script|style)$/.test(child.localName) || computed(child, "display") === "none" || Number(computed(child, "opacity")) === 0) continue;
+        if (child.localName === "img") words.push(child.getAttribute("src") ?? "");
+        walk(child, computed(child, "visibility") === "visible");
+      }
+    };
+    walk(content, true);
+    return words;
+  };
+  const start = (turn: Exclude<CardScriptTurn, { event: unknown } | { wait: true }>) => {
+    side = "question" in turn ? "question" : "answer";
     if ("question" in turn) {
       input = turn;
       for (const name of [...Object.keys(input.files), ...input.media]) media[key(name)] = name;
@@ -1704,35 +1734,59 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
       randoms = { question: createRandom(input.seed), answer: createRandom(input.seed) };
       root.setAttribute("class", input.night ? "night-mode" : "");
       body.setAttribute("class", `card card${input.ordinal} isWin${input.night ? " nightMode night_mode" : ""}`);
-    } else for (const element of content.descendants()) if (element instanceof HTMLMediaElement) element.pause();
+    } else {
+      for (const element of content.descendants()) if (element instanceof HTMLMediaElement) element.pause();
+      // Whoever turned the card over saw how the front ended; its timers would only write into the back.
+      timers = [];
+    }
     const html = "question" in turn ? turn.question : turn.answer;
     shownHtml += html;
     shownFiles = undefined;
     random = randoms[side];
     let finished = false;
     show(html, () => { finished = true; }).catch(failed);
-    /** A click hits what is seen: on the back what the card came to, on the front what it was after a moment. */
-    const settle = () => { advance(now + SETTLE); if (side === "answer") advance(now + LATE, LOOP); };
-    settle();
+    advance(now + SETTLE);
     if (!finished) refuse("page never shown");
-    for (const event of input.events.filter((item) => item.side === side)) {
-      const target: any = reachable()[event.target];
-      if (!target) continue;
-      if (event.value !== undefined && "value" in target) { target.value = event.value; for (const type of ["input", "change"]) dispatch(target, new Event(type, { bubbles: true })); }
-      else {
-        for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) dispatch(target, press(type));
-        activate(target, press("click"));
-      }
-      settle();
+  };
+  const act = ({ target: number, value }: CardScriptEvent) => {
+    const target: any = reachable()[number];
+    if (!target) return;
+    if (value !== undefined && "value" in target) { target.value = value; for (const type of ["input", "change"]) dispatch(target, new Event(type, { bubbles: true })); }
+    else {
+      for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) dispatch(target, press(type));
+      activate(target, press("click"));
     }
-    const shown = page();
-    let late = false;
-    if (side === "question" && timers.length) {
-      // On the front that may be the solution, which Anki too holds back for a while.
-      advance(now + LATE, LOOP);
-      late = stringify(page()) !== stringify(shown);
+    advance(now + SETTLE);
+  };
+  /** What the card still comes to; `keeps` if it only adds to what was seen. */
+  const wait = () => {
+    const before = new Map([...clocks].map((element) => [element, element.textContent ?? ""]));
+    wrote = false;
+    advance(now + LATE, LOOP);
+    let late = timers.some(({ trail }) => trail.writes || !trail.runs || trail.runs >= LOOP);
+    for (const [element, text] of before) if (!clocks.has(element)) {
+      const end = element.textContent ?? "";
+      // Someone who has only just looked is not told that the time is up. What else than `0:14` leads to a word may have counted down to the answer.
+      const says = end.length <= BRIEF && /\p{L}/u.test(end) && digits(end) !== digits(text) && !(element as any).querySelector?.("img");
+      if (says || !/[\p{L}1-9]/u.test(end)) clocks.add(element);
+      late ||= says && !/\d:\d\d/.test(text);
     }
-    late ||= timers.some(({ every, trail }) => trail.writes || (every === null && !trail.runs)) || [...clocks].some(([element, state]) => state === "runs" && /\p{L}/u.test(element.textContent ?? ""));
-    return stringify({ ...shown, late, errors });
+    const later = page();
+    const same = stringify(later) === shown.page;
+    let at = 0;
+    if (!same && side === "answer") for (const word of seen()) if (at < shown.words.length && word.includes(shown.words[at])) at += 1;
+    const keeps = !same && side === "answer" && at === shown.words.length;
+    return { ...later, keeps, late: late || (!same && !keeps) || (side === "question" && wrote) };
+  };
+  /**
+   * Called with the front, each click on it and then, once that is finished, with the back: until then no memory of this
+   * machine holds it. Whoever asks to `wait` decides afterwards whether that has happened.
+   */
+  return (turn: CardScriptTurn): string => {
+    if ("wait" in turn) return stringify({ ...wait(), errors });
+    if ("event" in turn) act(turn.event); else start(turn);
+    const result = page();
+    shown = { page: stringify(result), words: timers.length ? seen() : [] };
+    return stringify({ ...result, waits: timers.length > 0, errors });
   };
 }

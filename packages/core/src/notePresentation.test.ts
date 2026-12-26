@@ -304,7 +304,7 @@ function layoutSource(names: string[], front: string, back: string, options: { c
 
 async function renderLayout(source: NoteTypeSource | null, values: string[], side: "question" | "answer", options: {
   fields?: Array<[string, NoteField["role"]]>; interaction?: NoteContent["interaction"]; promptKey?: string; translator?: string; tags?: string[];
-  typedAnswer?: string; mode?: NotePresentationTheme["mode"]; deckName?: string; layoutMedia?: Record<string, string>; scripts?: CardScripts;
+  typedAnswer?: string; surface?: "review" | "preview"; mode?: NotePresentationTheme["mode"]; deckName?: string; layoutMedia?: Record<string, string>; scripts?: CardScripts;
 } = {}) {
   const fields = (options.fields ?? POKEMON_FIELDS).map(([name, role], ordinal): NoteField => ({ id: `f${ordinal}`, name, role, html: values[ordinal] ?? "" }));
   const value = content(options.interaction ?? { kind: "reveal", prompts: [{ key: "anki-0", name: "Bilderkennung", instruction: "", questionFieldIds: ["f1", "f2", "f3"], answerFieldIds: ["f0"], requires: null, typeInFieldId: null }] }, fields);
@@ -312,7 +312,7 @@ async function renderLayout(source: NoteTypeSource | null, values: string[], sid
   const graph = createNote({ content: value, deckId: "deck", layoutMedia: options.layoutMedia ?? { "_logo.png": "a".repeat(40) } });
   const note = { ...graph.note, noteTypeSourceId: "vorlage", translator: { id: options.translator ?? "generic", version: 3 } };
   const card = graph.cards.find((item) => item.promptKey === (options.promptKey ?? "anki-0"))!;
-  return renderCard({ note, card, side, surface: "review", theme: { ...theme, mode: options.mode ?? "light" }, typedAnswer: options.typedAnswer, noteTypeSource: source, deckName: options.deckName, scripts: options.scripts });
+  return renderCard({ note, card, side, surface: options.surface ?? "review", theme: { ...theme, mode: options.mode ?? "light" }, typedAnswer: options.typedAnswer, noteTypeSource: source, deckName: options.deckName, scripts: options.scripts });
 }
 
 test("Originallayout setzt Zeilen aus mehreren Feldern wie das Template zusammen", async () => {
@@ -340,6 +340,64 @@ async function renderScripted(html: string, options: { styles?: string[]; body?:
   });
   return { ...result, asked, body: result.srcdoc.slice(result.srcdoc.indexOf("<body")) };
 }
+
+const VIDEO = '<iframe src="https://www.youtube.com/embed/abcdefghijk?start=5" title="Herztöne"></iframe>';
+const VIDEO_LINK = /<a[^>]* href="https:\/\/www\.youtube\.com\/watch\?v=abcdefghijk&amp;t=5s"[^>]*>Video auf YouTube ansehen&#58; Herztöne<\/a>/;
+
+test("Ein eingebettetes Video steht als Link an seiner Stelle und nie vorn, wenn es zur Antwort gehört", async () => {
+  const back = "{{FrontSide}}<hr id=answer>{{Name}}";
+  const side = (css: string, side: "question" | "answer", translator?: string) => renderLayout(layoutSource(POKEMON_NAMES, "<div>{{Nummer}}</div>", back, { css }), [VIDEO, "129", "X"], side, { translator });
+  for (const [css, translator, layout] of [[".x{color:red}", undefined, "original"], ["", undefined, "core"], ["", "anking", "core"]] as const) {
+    const [question, answer] = [await side(css, "question", translator), await side(css, "answer", translator)];
+    assert.deepEqual([question.layout, answer.layout], [layout, layout]);
+    assert.doesNotMatch(question.srcdoc, /youtube/i);
+    assert.match(answer.srcdoc, VIDEO_LINK);
+    assert.doesNotMatch(answer.srcdoc, /<iframe/);
+  }
+  const cloze = await renderLayout(layoutSource(POKEMON_NAMES, "{{cloze:Nummer}}", "{{cloze:Nummer}}", { css: ".x{color:red}", kind: 1 }), ["", `Ton {{c1::${VIDEO}}}`, ""], "question", { interaction: { kind: "cloze" }, promptKey: "cloze:1" });
+  assert.doesNotMatch(cloze.srcdoc, /youtube/i);
+});
+
+test("Karten mit Scripts: ein eingebettetes Video ist schon für die Scripts ein Link; einer mit Kartentext fragt nach", async () => {
+  const front = `${VIDEO}<iframe src="https://autor.example/?q={{Nummer}}"></iframe><iframe id="player" src="https://autor.example/p"></iframe><script>const code = '<iframe src="https://autor.example/s">';</script>{{Generation}}`;
+  const { asked } = await renderScripted("x", { front });
+  assert.match(asked[0].question, VIDEO_LINK);
+  assert.equal(asked[0].question.match(/<iframe/g)?.length, 2);
+  const { body } = await renderScripted(asked[0].question.replace(/<iframe id[^]*<\/script>/, ""), { front });
+  assert.match(body, VIDEO_LINK);
+  assert.match(body, /data-core-link="https:\/\/autor\.example\/\?q=129"[^>]*>Webinhalt auf autor\.example öffnen/);
+});
+
+test("Bilder der Klasse blur bleiben verhüllt, wenn die Vorlage sie so meint, in jeder Darstellung", async () => {
+  const image = '<img src="pk0129.png" class="blur">';
+  const veiled = /<img [^>]*class="blur[^"]*"[^>]* data-core-veil="" role="button" tabindex="0" aria-label="Unscharfes Bild zeigen">/;
+  const render = (css: string, translator?: string) => renderLayout(layoutSource(POKEMON_NAMES, "{{Nummer}}{{Generation}}", "{{FrontSide}}", { css }), ["", "129", image], "question", { translator });
+  const css = ".nightMode .blur{color:red} img.blur, .y { filter: blur(15px); }";
+  for (const result of [await render(css), await render(css, "anking"), await renderScripted(image.replace('blur"', 'blur tappable" data-core-target="0"'), { css })]) {
+    assert.match(result.srcdoc, veiled);
+    assert.match(result.srcdoc, /img\[data-core-veil\]\{filter:blur\(15px\)!important/);
+    assert.doesNotMatch(result.srcdoc, /data-core-target/);
+  }
+  assert.equal((await render(css, "anking")).layout, "core");
+  // Pictures of the template itself, also where its script does not run.
+  const own = await renderLayout(layoutSource(POKEMON_NAMES, `{{Nummer}}${image}<img src="_logo.png"><script>x.offsetWidth</script>`, "{{FrontSide}}", { css }), ["", "129", ""], "question");
+  assert.match(own.srcdoc, veiled);
+  assert.match(own.srcdoc, /<img class="core-template-image" src="_logo\.png"/);
+  for (const other of [".blur{color:gray}", ".blur{filter:blur(0px)}", ".blur:hover{filter:blur(3px)}", ".bild .blur{filter:blur(3px)}", "@media print{.blur{filter:blur(3px)}}", ".blurred{filter:blur(3px)}"]) assert.doesNotMatch((await render(other)).srcdoc, /data-core-veil/, other);
+});
+
+test("Zusätze tragen die Überschrift des Autors, nicht doppelt und nicht über leeren Feldern", async () => {
+  const fields: Array<[string, NoteField["role"]]> = [["Text", "prompt"], ["Eigene Notizen 2", "extra"], ["Bild", "extra"], ["AMBOSS-Link", "source"], ["Quelle", "extra"], ["Datum", "extra"]];
+  const back = `{{cloze:Text}}{{#Eigene Notizen 2}}<div class="eigene"><b>Meine Notiz:</b> {{Eigene Notizen 2}}</div>{{/Eigene Notizen 2}}
+    {{#Bild}}<button onclick="f()"><img src="_b.svg"> Abbildung</button><div style="display:none">{{Bild}}</div>{{/Bild}}<a href="{{text:AMBOSS-Link}}"><button>AMBOSS</button></a>
+    <h3>Herkunft</h3><div>{{Quelle}}</div><button>Anzeigen</button><div hidden>{{Datum}}</div>`;
+  const render = async (values: string[]) => (await renderLayout(layoutSource(fields.map(([name]) => name), "{{cloze:Text}}", back, { kind: 1 }), values, "answer", { fields, translator: "anking", interaction: { kind: "cloze" }, promptKey: "cloze:1" })).srcdoc;
+  const full = await render(["Das {{c1::Herz}}", "pumpt", "Skizze", "https://amboss.example/x", "Herkunft: Lehrbuch", "2026"]);
+  assert.deepEqual([...full.matchAll(/<h3>([^<]*)<\/h3>/g)].map((match) => match[1]), ["Meine Notiz", "Abbildung", "Datum"]);
+  assert.match(full, />AMBOSS<svg/);
+  assert.doesNotMatch(full, /Eigene Notizen 2|AMBOSS-Link/);
+  assert.doesNotMatch(await render(["Das {{c1::Herz}}", "", "<br>", "", "", ""]), /<h3>/);
+});
 
 test("Karten mit Scripts: das Ergebnis der Scripts erscheint im Originallayout, ohne eines bleibt der Weg ohne Scripts", async () => {
   const shown = await renderScripted('<div id="ziel">129 <button data-core-target="0">Prüfen</button></div>', { styles: [".ziel{color:red}"], body: { class: "card card1 fertig" } });
@@ -464,7 +522,7 @@ test("Originallayout setzt Felder in Attributen als Text ein und entfernt Nachla
   const result = await renderLayout(layoutSource(POKEMON_NAMES, front, front, { css }), ["", 'a"><b>b</b>', "X"], "question");
   assert.equal(result.layout, "original");
   assert.match(result.srcdoc, /title="a&quot;&gt;b"/);
-  assert.doesNotMatch(result.srcdoc, /evil\.example|<iframe|<object|<form|<input/);
+  assert.doesNotMatch(result.srcdoc.replace('<a href="https://evil.example/f" ', "<a "), /https?:\/\/evil\.example|<iframe|<object|<form|<input/);
   assert.doesNotMatch(result.srcdoc, /<\/style><img/);
   assert.deepEqual(result.mediaReferences, ["lokal.png"]);
 });
@@ -1038,4 +1096,13 @@ test("Ein nur vorgeladenes Bild bleibt vorn weg, wenn die Vorlage dort auf die R
   assert.match(bodyOf(await renderLayout(addressed, ['<img src="beschriftet.png">'], "question", options)), /beschriftet\.png/);
   const drawn = layoutSource(["Bild"], '<p>Welche Struktur?</p><div hidden>{{Bild}}</div><canvas></canvas><script>draw(document.querySelector("div[hidden] img"))</script>', "{{Bild}}", { css: PLAIN_CSS });
   assert.match(bodyOf(await renderLayout(drawn, ['<img src="frage.png">'], "question", options)), /frage\.png/);
+});
+
+test("Im Review folgen Fensterhöhen dem Fenster, nicht dem Rahmen, der so hoch wie sein Inhalt ist", async () => {
+  const css = '.x{color:red}img{max-height:60vh}@media (min-height:50vh){.y{margin:-1.5vmin 0}}html{height:100vh;min-height:calc(100dvh - 30px)}.z-10vh::after{content:"10vh"}';
+  const render = async (surface: "review" | "preview") => (await renderLayout(layoutSource(POKEMON_NAMES, '<div class="x" style="height:40vh">{{Nummer}}</div>', "{{FrontSide}}", { css }), ["", "129", ""], "question", { surface })).srcdoc;
+  const review = await render("review");
+  for (const rule of ["img{max-height:calc(60*var(--core-vh,1vh))}", "margin:calc(-1.5*min(1vw,var(--core-vh,1vh))) 0", "height:100vh;", "calc(100dvh - 30px)", "(min-height:50vh)", 'content:"10vh"']) assert.ok(review.includes(rule), rule);
+  assert.match(review, /style="height:calc\(40\*var\(--core-vh,1vh\)\)"/);
+  assert.ok((await render("preview")).includes("max-height:60vh"));
 });

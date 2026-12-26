@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compileSafeTemplate, hiddenByScripts, rubyText, visibleField, visibleTemplate } from "./safeTemplate.ts";
+import { authorHeadings, compileSafeTemplate, hiddenByScripts, rubyText, visibleField, visibleTemplate } from "./safeTemplate.ts";
 
 test("Vorlagen ohne Skripte lassen weg, was ihr CSS auf dieser Seite versteckt", () => {
   const css = `
@@ -17,17 +17,20 @@ test("Vorlagen ohne Skripte lassen weg, was ihr CSS auf dieser Seite versteckt",
 
 test("Auch zusammengeklappt, durchsichtig oder aus dem Bild geschoben ist versteckt", () => {
   const side = (css: string) => visibleTemplate('<b class="a">{{Lösung}}</b>{{Frage}}', css, 0);
-  for (const css of [".a{max-height:0;overflow:hidden}", ".a{height:0px;overflow:hidden}", ".a{color:transparent}", ".a{position:absolute;left:-9999px}"]) assert.equal(side(css), "{{Frage}}", css);
-  for (const css of [".a{height:0}", ".a{max-height:0.5em;overflow:hidden}", ".a{color:transparent;-webkit-background-clip:text}", ".a{left:-10px}", ".a{background-color:transparent}"]) assert.match(side(css), /Lösung/, css);
+  for (const css of [".a{max-height:0;overflow:hidden}", ".a{height:0px;overflow:hidden}", ".a{color:transparent}", ".a{position:absolute;left:-9999px}", ".a{text-indent:-9999px}", ".a{color:rgba(0, 0, 0, 0)}"]) assert.equal(side(css), "{{Frage}}", css);
+  for (const css of [".a{height:0}", ".a{max-height:0.5em;overflow:hidden}", ".a{color:transparent;-webkit-background-clip:text}", ".a{left:-10px}", ".a{left:-100%}", ".a{height:0;overflow:hidden;padding-bottom:56.25%}", ".a{color:rgba(0, 0, 0, 0.5)}", ".a{background-color:transparent}"]) assert.match(side(css), /Lösung/, css);
 });
 
 test("Läuft das Script nicht, fehlt vorn, was es ausgeblendet hätte", () => {
   const side = (script: string) => {
-    const front = `{{Frage}}<b id="a">{{Lösung}}</b><script>${script}</script>`;
-    return visibleTemplate(front, "", 0, hiddenByScripts(front)).includes("Lösung");
+    const front = `{{Frage}}<b id="a" class="b">{{Lösung}}</b><script>${script}</script>`;
+    return visibleTemplate(front, "", 0, hiddenByScripts(front, ".weg{display:none}.rot{color:red}") ?? "").includes("Lösung");
   };
-  for (const script of ["document.getElementById('a').style.display = 'none'", "const box = document.querySelector('#a'); if (x) { box.hidden = true; }", "$('#a').hide()", "document.getElementById(\"a\").remove()"]) assert.equal(side(script), false, script);
-  for (const script of ["document.getElementById('a').style.color = 'red'", "const box = document.querySelector('#a'); other.hidden = true", "document.getElementById('a').style.opacity = 0.5"]) assert.equal(side(script), true, script);
+  for (const script of ["document.getElementById('a').style.display = 'none'", "const box = document.querySelector('#a'); if (x) { box.hidden = true; }", "$('#a').hide()", "document.getElementById(\"a\").remove()",
+    "document.getElementById('a').classList.add('weg')", "$('#a').css('display', 'none')", "$('.b').css({ opacity: 0 })", "document.querySelectorAll('.b').forEach((box) => {\n  box.style.display = 'none'; });", "a.style.display = 'none'",
+    "document.getElementById('a').innerHTML = ''", `const text = "${"a".repeat(200_000)}"; a.hidden = true`]) assert.equal(side(script), false, script.slice(0, 99));
+  for (const script of ["document.getElementById('a').style.color = 'red'", "const box = document.querySelector('#a'); other.hidden = true", "document.getElementById('a').style.opacity = 0.5",
+    "document.getElementById('a').classList.add('rot')", "// document.getElementById('a').hidden = true", "$('#a').hide().fadeIn()"]) assert.equal(side(script), true, script);
 });
 
 test("Abschnittsmarken in versteckten Elementen bleiben, spätere Regeln und Inline-Stile gehen vor", () => {
@@ -115,4 +118,14 @@ test("Dreifache Klammern und geschützte Leerzeichen vor Lesungen gelten wie in 
   assert.deepEqual(compileSafeTemplate("{{{Wort}}}", [{ id: "f0", name: "Wort" }]).ast.nodes, [{ kind: "field", fieldId: "f0", sourceName: "Wort", filters: [] }, { kind: "text", value: "}" }]);
   assert.equal(rubyText("これは&nbsp;漢字[かんじ]", "furigana"), "これは<ruby>漢字<rt>かんじ</rt></ruby>");
   assert.equal(rubyText("日本&nbsp;語[ご]", "kanji"), "日本語");
+});
+
+test("Als Überschrift eines Felds gilt nur, was eindeutig eine ist", () => {
+  const headings = (back: string) => Object.fromEntries(authorHeadings(back));
+  assert.deepEqual(headings('<div>Merkhilfe</div><div>{{A}}</div><b>Zum Schluss:</b> {{B}}<br><b>Kurz</b> {{C}}'), { A: "Merkhilfe", B: "Zum Schluss", C: "Kurz" });
+  assert.deepEqual(headings('<a class="x" href="https://a.b/{{text:A}}"><button>Zur&nbsp;Quelle</button></a><button>Rot &amp; Weiß</button>{{B}}'), { A: "Zur Quelle", B: "Rot & Weiß" });
+  for (const back of [
+    "Was bedeutet {{A}}", "<div>Was ist zu sehen?</div>{{A}}", "<p>Copyright (c) Beispiel GmbH. Alle Rechte vorbehalten.</p>{{A}}", "<div>&nbsp</div>{{A}}", "<div>&uuml;ben</div>{{A}}", "<button>Anzeigen</button>{{A}}",
+    '<div data-a="{{A}}" id="Kasten">Text</div>', '<div title="Titel" class="{{A}}">', "<style>x</style><!-- Notiz: -->{{A}}", "{{A}}, danach (oder: {{A}}", "<div>Form</div>{{A}}<div>Form</div>{{B}}", "<div>12</div>{{A}}",
+  ]) assert.deepEqual(headings(back), {}, back);
 });

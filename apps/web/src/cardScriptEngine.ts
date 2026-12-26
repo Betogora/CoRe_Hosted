@@ -1,8 +1,10 @@
 import * as v from "valibot";
-import type { CardScriptInput, CardScriptPage, CardScriptResult, CardScriptTurn } from "#core/cardScriptProtocol.ts";
+import type { CardScriptEvent, CardScriptInput, CardScriptPage, CardScriptResult, CardScriptTurn } from "#core/cardScriptProtocol.ts";
 
 /** Steps for one card: far beyond what decks need, and a few seconds at most on a slow phone. */
 const CARD_SCRIPT_STEPS = 300_000_000;
+/** Steps to look at what the timers of a card would still change; without a result the card says that something may be missing. */
+const WAIT_STEPS = 100_000_000;
 /** Steps to build the page once per session. */
 const PREPARE_STEPS = 2_000_000_000;
 /** Bytes of one side; a frame with more would hold the app up. */
@@ -11,7 +13,10 @@ const PAGE = 65_536;
 
 const attributesSchema = v.record(v.string(), v.string());
 /** A script can reach the code that writes its result, so even its shape is a claim. */
-const pageSchema: v.GenericSchema<unknown, CardScriptPage & Pick<CardScriptResult, "errors">> = v.object({ html: v.string(), styles: v.array(v.string()), body: attributesSchema, root: attributesSchema, late: v.optional(v.boolean()), errors: v.array(v.string()) });
+const pageSchema = v.object({
+  html: v.string(), styles: v.array(v.string()), body: attributesSchema, root: attributesSchema, errors: v.array(v.string()),
+  late: v.optional(v.boolean()), waits: v.optional(v.boolean()), keeps: v.optional(v.boolean()),
+});
 
 interface EngineExports {
   memory: WebAssembly.Memory;
@@ -52,13 +57,19 @@ export function createCardScriptEngine(module: WebAssembly.Module, budget = CARD
   const refusalAt = first.refusalStart();
   const prepared = new Uint8Array(first.memory.buffer).slice();
 
-  return ({ answer, ...front }) => {
+  const copyOf = (memory: Uint8Array) => {
     const engine = start();
-    engine.memory.grow((prepared.length - engine.memory.buffer.byteLength) / PAGE);
-    new Uint8Array(engine.memory.buffer).set(prepared);
-    engine.fuel.value = budget;
-    const steps = () => budget - engine.fuel.value;
-    const play = (turn: CardScriptTurn) => {
+    engine.memory.grow((memory.length - engine.memory.buffer.byteLength) / PAGE);
+    new Uint8Array(engine.memory.buffer).set(memory);
+    return engine;
+  };
+
+  return ({ answer, events, ...front }) => {
+    let engine = copyOf(prepared);
+    let steps = 0;
+    let waited = 0;
+    const play = (turn: CardScriptTurn, fuel: number) => {
+      engine.fuel.value = fuel;
       const finished = engine.run(...write(engine, new TextEncoder().encode(JSON.stringify(turn))));
       const length = engine.outputLength();
       if (length > MAX_OUTPUT) throw new Error("output too large");
@@ -66,15 +77,34 @@ export function createCardScriptEngine(module: WebAssembly.Module, budget = CARD
       if (!finished) throw new Error(output || "no result");
       return v.parse(pageSchema, JSON.parse(output));
     };
+    const next = (turn: CardScriptTurn) => {
+      try { return play(turn, budget - steps); } finally { steps += budget - steps - engine.fuel.value; }
+    };
+    /** The page with what its timers only add on the back; a page that they change otherwise stays as it is, and so does its machine. */
+    const settled = (page: ReturnType<typeof play>, side: CardScriptEvent["side"]) => {
+      if (!page.waits) return page;
+      const memory = new Uint8Array(engine.memory.buffer).slice();
+      const fuel = WAIT_STEPS - waited;
+      let later: ReturnType<typeof play> | null = null;
+      try { later = play({ wait: true }, fuel); } catch { /* What it comes to is not known. */ }
+      waited += fuel - engine.fuel.value;
+      if (later?.keeps && side === "answer") return later;
+      engine = copyOf(memory);
+      return { ...page, late: later?.late ?? true };
+    };
     try {
+      let question = next(front);
+      for (const event of events) if (event.side === "question") question = next({ event });
+      question = settled(question, "question");
       // The front has left the machine before the back enters it: neither can its scripts know the back, nor can those of the back change it.
-      const { errors: _errors, ...question } = play(front);
-      const { errors, ...page } = play({ answer });
-      return { result: { question, answer: page, errors }, steps: steps() };
+      let page = settled(next({ answer }), "answer");
+      for (const event of events) if (event.side === "answer") page = settled(next({ event }), "answer");
+      const side = ({ html, styles, body, root, late }: typeof page): CardScriptPage => ({ html, styles, body, root, late });
+      return { result: { question: side(question), answer: side(page), errors: page.errors }, steps: steps + waited };
     } catch (error) {
       const memory = new Uint8Array(engine.memory.buffer);
       const reason = read(engine, refusalAt, memory.indexOf(0, refusalAt) - refusalAt);
-      return { refused: reason || (engine.fuel.value > 0 ? String(error).replace(/^Error: /, "") : "too many steps"), steps: steps() };
+      return { refused: reason || (steps < budget ? String(error).replace(/^Error: /, "") : "too many steps"), steps: steps + waited };
     }
   };
 }
