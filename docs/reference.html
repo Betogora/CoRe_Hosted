@@ -11623,8 +11623,8 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td><code>apps/web/src/apkgFidelity.test.ts</code></td>
 <td><code>contract</code></td>
-<td>Selbst geschriebene Vorlagen, gebaut wie die Stapel aus dem Medizinstudium und von KI-Agenten: Jede Notiz und Karte besteht die Prüfungen aus <code>tests/support/apkgCheck.ts</code> (Inhalte, Medien, Lernstand, leere Vorderseite, roher Vorlagentext, Lösung vorn, zweiter Import), und beide Seiten zeigen, was der Autor wollte.</td>
-<td>Node.js</td>
+<td>Selbst geschriebene Vorlagen, gebaut wie die Stapel aus dem Medizinstudium und von KI-Agenten: Jede Notiz und Karte besteht die Prüfungen aus <code>tests/support/apkgCheck.ts</code> (Inhalte, Medien, Lernstand, leere Vorderseite, roher Vorlagentext, Lösung vorn, zweiter Import), und beide Seiten zeigen, was der Autor wollte. Dazu 116 Regeln der Kartendarstellung aus <code>fixtures/apkg/anki-rules.json</code> gegen Ankis eigene Ausgabe; Abweichungen stehen mit Grund streng in <code>DIFFERS_FROM_ANKI</code>.</td>
+<td>Node.js, versionierte Fixture</td>
 </tr>
 <tr>
 <td><code>packages/core/src/apkgNoteTranslation.test.ts</code></td>
@@ -11749,6 +11749,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td><code>npm run fixtures:apkg-matrix</code></td>
 <td>Werkzeug</td>
 <td>Erzeugt Matrix-Pakete und Erwartungsmanifest gemeinsam neu; nie einzeln bearbeiten.</td>
+<td>Python <code>anki==26.5</code></td>
+</tr>
+<tr>
+<td><code>npm run fixtures:anki-rules</code></td>
+<td>Werkzeug</td>
+<td>Trägt Ankis Ausgabe (<code>cards</code>) zu jeder Regel in <code>anki-rules.json</code> ein; Regeln von Hand ergänzen, Ausgaben nie.</td>
 <td>Python <code>anki==26.5</code></td>
 </tr>
 <tr>
@@ -12146,7 +12152,7 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 <li>Native Image Occlusion speichert Masken als Lückentext im Feld <code>Occlusion</code>, etwa <code>{{c1::image-occlusion:rect:left=.1:top=.2:width=.3:height=.4:oi=1}}</code>. Formen: <code>rect</code>, <code>ellipse</code>, <code>polygon:points=x,y …</code>, <code>text:text=…</code>. <code>oi=1</code> (occludeInactive) hält eine Form auch auf Karten anderer Gruppen verdeckt.</li>
 <li>Aktuelle Versionen speichern Ellipsen mit <code>rx</code>/<code>ry</code> statt <code>width</code>/<code>height</code>; Text maskiert <code>:</code> als <code>\:</code>.</li>
 <li>Editor und Reviewer (26.9) normieren x-Werte (<code>left</code>, <code>width</code>, <code>rx</code>, Polygon-x) auf die Bildbreite, y-Werte auf die Bildhöhe; <code>fs</code> ist die Schriftgröße relativ zur Bildhöhe, <code>scale</code> vergrößert Text zusätzlich.</li>
-<li>Rechtecke, Ellipsen und Text drehen sich um <code>angle</code> Grad in Bildpixeln um ihre linke obere Ecke. Polygone ignorieren <code>angle</code>; ihre Punkte werden so verschoben, dass die linke obere Ecke ihres Umrisses auf <code>left</code>/<code>top</code> liegt. Text zeichnet Anki in Arial auf weißem Kasten.</li>
+<li>Rechtecke, Ellipsen und Text drehen sich in Bildpixeln um ihre linke obere Ecke; <code>angle</code> zählt 10.000 Schritte je Umdrehung (1250 sind 45°). Polygone ignorieren <code>angle</code>; ihre Punkte werden so verschoben, dass die linke obere Ecke ihres Umrisses auf <code>left</code>/<code>top</code> liegt. Text zeichnet Anki in Arial auf weißem Kasten.</li>
 <li>Das Template zeichnet die Masken per <code>anki.imageOcclusion.setup()</code> aus der Anki-Laufzeit, nicht aus dem Paket.</li>
 <li>Image Occlusion Enhanced (Add-on) legt je Maske eine Note mit <code>Image</code>, <code>Question Mask</code>, <code>Answer Mask</code> und <code>Original Mask</code> an. Die Maskenfelder verweisen auf SVGs in Bildgröße. Das Frage-SVG markiert die abgefragte Form mit <code>class=&quot;qshape&quot;</code> (auch an einer Gruppe); im Modus „alle verdecken“ (<code>ao</code>, ID <code>…-ao-N</code>) enthält es alle übrigen Formen, im Modus „eine verdecken“ (<code>oa</code>) nur die abgefragte. Der Korpus (66 Notes) enthält nur ungedrehte <code>rect</code>-Formen ohne Beschriftung.</li>
 </ul>

@@ -51,6 +51,7 @@
     "benchmark:local-data": "tsx scripts/benchmarkLocalData.ts",
     "benchmark:exams": "tsx scripts/benchmarkExamPlanning.ts",
     "fixtures:apkg-matrix": "python scripts/create_apkg_matrix_fixtures.py",
+    "fixtures:anki-rules": "python scripts/create_anki_rule_reference.py",
     "report:apkg-corpus": "tsx scripts/reportApkgCorpus.ts",
     "ai-eval": "tsx scripts/aiEval/cli.ts",
     "measure:footprint": "python scripts/create_footprint_apkg.py && tsx scripts/measureContentFootprint.ts",
