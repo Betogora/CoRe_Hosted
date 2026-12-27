@@ -8,7 +8,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as lucide from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
 import { build, transformWithEsbuild, type Rollup } from "vite";
 import postcss from "postcss";
 import tailwindcss from "tailwindcss";
@@ -131,6 +132,8 @@ export function specsDocument(markdown: string, appendix?: { title: string; html
   return `<article id="specs--document" class="docs-document">${html}</article>`;
 }
 
+const compiler = new API();
+
 export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
   const sources = SOURCE_ROOTS.flatMap(sourceFiles).map((file) => ({ file, source: text(file) }));
   const assignments = DEMO_GROUPS.flatMap((group) => group.components.map((name) => [name, group.id] as const));
@@ -139,7 +142,7 @@ export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
   const components: CatalogData["components"] = [];
   const iconFiles = new Map<string, Set<string>>();
   for (const { file, source } of sources.filter(({ file }) => file.endsWith(".tsx"))) {
-    const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const ast = compiler.createSourceFile(file, source, { scriptKind: ts.ScriptKind.TSX }).sourceFile;
     for (const statement of ast.statements) {
       if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === "lucide-react") {
         const bindings = statement.importClause?.namedBindings;
@@ -150,7 +153,7 @@ export function createCatalogData(): Omit<CatalogData, "sourceHash"> {
         }
       }
       if (!(file.startsWith("apps/web/src/ui/") || file.startsWith("apps/web/src/screens/"))) continue;
-      if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
+      if (!ts.canHaveModifiers(statement) || !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
       const names = ts.isFunctionDeclaration(statement) && statement.name ? [statement.name.text]
         : ts.isVariableStatement(statement) ? statement.declarationList.declarations.filter((declaration) => ts.isIdentifier(declaration.name)).map((declaration) => declaration.name.getText(ast)) : [];
       for (const name of names.filter((name) => /^[A-Z][A-Za-z]+$/.test(name) && /[a-z]/.test(name))) {
@@ -281,7 +284,7 @@ export async function synchronizeDocs(mode: "write" | "check") {
   for (const [file, url] of fonts) styles = styles.replaceAll(file, url);
   const images = new Map([["/core-brain.svg", `data:image/svg+xml;base64,${Buffer.from(text("apps/web/public/core-brain.svg")).toString("base64")}`]]);
   const css = `${styles}\n${text("apps/web/src/ui/brainMascot.css")}\n${text("scripts/docsSite.css")}\n${text("scripts/uiCatalog.css")}`;
-  const viewer = ts.transpileModule(text("scripts/docsViewer.ts"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
+  const viewer = compiler.transpileModule(text("scripts/docsViewer.ts"), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const runtime = currentRuntime(inputs) ?? inlineScript(await buildCatalogRuntime(fonts, images));
   const results = new Map<string, string>();
   function reader(file: string, contents: string) {
