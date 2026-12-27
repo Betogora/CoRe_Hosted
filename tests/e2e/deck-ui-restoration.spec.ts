@@ -164,6 +164,29 @@ test("Escape schließt einen Dialog auch nach einem Klick auf seinen Titel", asy
   await expect(dialog).toHaveCount(0);
 });
 
+test("Wer in einem neuen Dialog schon ein Element gewählt hat, behält den Fokus", async ({ page }) => {
+  await page.goto("/docs/ui-elements.html#dialogs");
+  await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Dialoge");
+  // Holds the page's frames as a busy device does, so the choice falls before the dialog sets its start focus.
+  await page.evaluate(() => {
+    const request = window.requestAnimationFrame;
+    const held: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (callback) => held.push(callback);
+    Object.assign(window, { releaseFrames: () => {
+      window.requestAnimationFrame = request;
+      held.splice(0).forEach((callback) => callback(performance.now()));
+      return new Promise((resolve) => request(() => request(resolve)));
+    } });
+  });
+  await page.getByRole("button", { name: "Dialog S öffnen", exact: true }).click();
+  const save = page.getByRole("dialog", { name: "Tags verwalten", exact: true }).getByRole("button", { name: "Speichern", exact: true });
+  await save.focus();
+  // Set together with the request for the start focus.
+  await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
+  await page.evaluate(() => (window as unknown as { releaseFrames: () => Promise<void> }).releaseFrames());
+  await expect(save).toBeFocused();
+});
+
 test("Gestapelte Dialoge: Escape schließt nur den obersten, Fokus kehrt zurück, die Seite bleibt bis zuletzt gesperrt", async ({ page }) => {
   await page.goto("/docs/ui-elements.html#dialogs");
   await page.getByRole("searchbox", { name: "Katalog durchsuchen", exact: true }).fill("Dialoge");
