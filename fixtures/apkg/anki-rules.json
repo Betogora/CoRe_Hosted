@@ -1675,8 +1675,8 @@
       "cards": [
         {
           "ord": 0,
-          "front": "I=1798377275234 Frage",
-          "back": "I=1798377275234 Frage<hr id=answer>Antwort"
+          "front": "I=1620 Frage",
+          "back": "I=1620 Frage<hr id=answer>Antwort"
         }
       ]
     },
@@ -3045,6 +3045,305 @@
           "ord": 1,
           "front": "<br><span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span>",
           "back": "<br><span class=\"cloze\" data-ordinal=\"2\">b</span>"
+        }
+      ]
+    },
+    {
+      "name": "F20 cloze-only vorn",
+      "fields": [
+        "Text"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}<br>{{cloze-only:Text}}",
+          "{{cloze:Text}}<br>{{cloze-only:Text}}"
+        ]
+      ],
+      "values": [
+        "Das {{c1::Herz::Organ}} pumpt {{c1::Blut}}, {{c2::immer}}"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Das <span class=\"cloze\" data-cloze=\"Herz\" data-ordinal=\"1\">[Organ]</span> pumpt <span class=\"cloze\" data-cloze=\"Blut\" data-ordinal=\"1\">[...]</span>, <span class=\"cloze-inactive\" data-ordinal=\"2\">immer</span><br>Organ, ...",
+          "back": "Das <span class=\"cloze\" data-ordinal=\"1\">Herz</span> pumpt <span class=\"cloze\" data-ordinal=\"1\">Blut</span>, <span class=\"cloze-inactive\" data-ordinal=\"2\">immer</span><br>Herz, Blut"
+        },
+        {
+          "ord": 1,
+          "front": "Das <span class=\"cloze-inactive\" data-ordinal=\"1\">Herz</span> pumpt <span class=\"cloze-inactive\" data-ordinal=\"1\">Blut</span>, <span class=\"cloze\" data-cloze=\"immer\" data-ordinal=\"2\">[...]</span><br>...",
+          "back": "Das <span class=\"cloze-inactive\" data-ordinal=\"1\">Herz</span> pumpt <span class=\"cloze-inactive\" data-ordinal=\"1\">Blut</span>, <span class=\"cloze\" data-ordinal=\"2\">immer</span><br>immer"
+        }
+      ]
+    },
+    {
+      "name": "F21 cloze-only verschachtelt",
+      "fields": [
+        "Text"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{cloze-only:Text}}"
+        ]
+      ],
+      "values": [
+        "{{c1::außen {{c2::innen}} Ende}} Rest"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"au&#xDF;en&#x20;&lt;span&#x20;class&#x3D;&quot;cloze&#x2D;inactive&quot;&#x20;data&#x2D;ordinal&#x3D;&quot;2&quot;&gt;innen&lt;&#x2F;span&gt;&#x20;Ende\" data-ordinal=\"1\">[...]</span> Rest",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">außen <span class=\"cloze-inactive\" data-ordinal=\"2\">innen</span> Ende</span> Rest<br>außen innen Ende"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">außen <span class=\"cloze\" data-cloze=\"innen\" data-ordinal=\"2\">[...]</span> Ende</span> Rest",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">außen <span class=\"cloze\" data-ordinal=\"2\">innen</span> Ende</span> Rest<br>innen"
+        }
+      ]
+    },
+    {
+      "name": "F22 nc",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} {{type:nc:Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "é"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage [[type:nc:Hinten]]",
+          "back": "Frage [[type:nc:Hinten]]<hr id=answer>é"
+        }
+      ]
+    },
+    {
+      "name": "L01 vorlesen",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}{{tts en_US:Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}{{tts de_DE voices=Apple_Anna,Microsoft_Hedda speed=0.8:Hinten}}"
+        ]
+      ],
+      "values": [
+        "<b>heart</b>&nbsp;rate",
+        "Herz"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<b>heart</b>&nbsp;rate[anki:play:q:0]",
+          "back": "<b>heart</b>&nbsp;rate[anki:play:q:0]<hr id=answer>Herz[anki:play:a:0]",
+          "frontSpeech": [
+            {
+              "language": "en-US",
+              "speed": 1.0,
+              "voices": [],
+              "text": "heart rate"
+            }
+          ],
+          "backSpeech": [
+            {
+              "language": "de-DE",
+              "speed": 0.800000011920929,
+              "voices": [
+                "Apple_Anna",
+                "Microsoft_Hedda"
+              ],
+              "text": "Herz"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "L02 vorlesen Lücke",
+      "fields": [
+        "Text"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}{{tts de_DE:cloze:Text}}",
+          "{{cloze:Text}}{{tts de_DE:cloze:Text}}{{tts de_DE:cloze-only:Text}}"
+        ]
+      ],
+      "values": [
+        "Das {{c1::Herz}} pumpt {{c2::Blut}}"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Das <span class=\"cloze\" data-cloze=\"Herz\" data-ordinal=\"1\">[...]</span> pumpt <span class=\"cloze-inactive\" data-ordinal=\"2\">Blut</span>[anki:play:q:0]",
+          "back": "Das <span class=\"cloze\" data-ordinal=\"1\">Herz</span> pumpt <span class=\"cloze-inactive\" data-ordinal=\"2\">Blut</span>[anki:play:a:0][anki:play:a:1]",
+          "frontSpeech": [
+            {
+              "language": "de-DE",
+              "speed": 1.0,
+              "voices": [],
+              "text": "Das blank pumpt Blut"
+            }
+          ],
+          "backSpeech": [
+            {
+              "language": "de-DE",
+              "speed": 1.0,
+              "voices": [],
+              "text": "Das Herz pumpt Blut"
+            },
+            {
+              "language": "de-DE",
+              "speed": 1.0,
+              "voices": [],
+              "text": "Herz"
+            }
+          ]
+        },
+        {
+          "ord": 1,
+          "front": "Das <span class=\"cloze-inactive\" data-ordinal=\"1\">Herz</span> pumpt <span class=\"cloze\" data-cloze=\"Blut\" data-ordinal=\"2\">[...]</span>[anki:play:q:0]",
+          "back": "Das <span class=\"cloze-inactive\" data-ordinal=\"1\">Herz</span> pumpt <span class=\"cloze\" data-ordinal=\"2\">Blut</span>[anki:play:a:0][anki:play:a:1]",
+          "frontSpeech": [
+            {
+              "language": "de-DE",
+              "speed": 1.0,
+              "voices": [],
+              "text": "Das Herz pumpt blank"
+            }
+          ],
+          "backSpeech": [
+            {
+              "language": "de-DE",
+              "speed": 1.0,
+              "voices": [],
+              "text": "Das Herz pumpt Blut"
+            },
+            {
+              "language": "de-DE",
+              "speed": 1.0,
+              "voices": [],
+              "text": "Blut"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "L03 vorlesen Block",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}[anki:tts lang=en_US speed=1.2]the {{Vorn}}[/anki:tts]",
+          "{{FrontSide}}<hr id=answer>[anki:tts lang=de_DE]das {{Hinten}} und {{Vorn}}[/anki:tts]{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "heart",
+        "Herz"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "heart[anki:play:q:0]",
+          "back": "heart[anki:play:q:0]<hr id=answer>[anki:play:a:0]Herz",
+          "frontSpeech": [
+            {
+              "language": "en-US",
+              "speed": 1.2000000476837158,
+              "voices": [],
+              "text": "the heart"
+            }
+          ],
+          "backSpeech": [
+            {
+              "language": "de-DE",
+              "speed": 1.0,
+              "voices": [],
+              "text": "das Herz und heart"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "L04 vorlesen im CoRe-Design",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} {{tts fr_FR:Vorn}}",
+          "{{FrontSide}}\n\n<hr id=answer>\n\n{{Hinten}} {{tts de_DE:Hinten}}"
+        ]
+      ],
+      "values": [
+        "cœur",
+        "Herz"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "cœur [anki:play:q:0]",
+          "back": "cœur [anki:play:q:0]\n\n<hr id=answer>\n\nHerz [anki:play:a:0]",
+          "frontSpeech": [
+            {
+              "language": "fr-FR",
+              "speed": 1.0,
+              "voices": [],
+              "text": "cœur"
+            }
+          ],
+          "backSpeech": [
+            {
+              "language": "de-DE",
+              "speed": 1.0,
+              "voices": [],
+              "text": "Herz"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "M01 MathML",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<math><mfrac><msup><mi>x</mi><mn>2</mn></msup><mi>y</mi></mfrac></math>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<math><mfrac><msup><mi>x</mi><mn>2</mn></msup><mi>y</mi></mfrac></math>",
+          "back": "<math><mfrac><msup><mi>x</mi><mn>2</mn></msup><mi>y</mi></mfrac></math><hr id=answer>b"
         }
       ]
     }

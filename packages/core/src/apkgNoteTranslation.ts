@@ -31,7 +31,7 @@ import { cssMediaNames, hasOwnDesign, needsScript, showsOwnTemplate, SCRIPT_FILE
 import { escapeCardHtmlText } from "./richText.ts";
 import { compileSafeTemplate, fieldUses, rubyText, scriptFieldUses, visibleTemplate, type SafeTemplateAstNode } from "./safeTemplate.ts";
 import { scheduleWithFsrs } from "./scheduler.ts";
-import { sha1DigestHex } from "./sha1.ts";
+import { sha1DigestHex, sha1HexSync } from "./sha1.ts";
 
 type PackageFacts = Omit<AnkiPackage, keyof AnkiPackageRows | "detected">;
 
@@ -1074,6 +1074,11 @@ function reviewEvent(entry: AnkiReviewHistoryEntry, cardId: string): ImportRevie
   };
 }
 
+/** What a formula or the simple text of a `[latex]` block may hold; anything else, such as a table or a drawing, needs LaTeX itself. */
+const SETTABLE_LATEX = /^(?:itemize|enumerate|(?:align|alignat|flalign|gather|equation|eqnarray|multline|xx?alignat)\*?|(?:align|alignedat|lgather|rgather|gather|multlin)(?:ed)?|split|array|(?:cramped)?subarray|(?:[pbBvV]?(?:small)?matrix|(?:d|r|dr|num|subnum)?cases)\*?|CD|prooftree)$/;
+const needsLatex = (source: string) => /\\(?:includegraphics|tikz|chemfig|schemestart|Tree|qtree|verb)(?![a-z])/i.test(source)
+  || [...source.matchAll(/\\begin\s*\{([^{}]*)\}/g)].some(([, name]) => !SETTABLE_LATEX.test(name));
+
 function mediaResolver(files: AnkiPackageMediaFile[]) {
   const canonicalBySha1 = new Map<string, AnkiPackageMediaFile>();
   const byName = new Map<string, AnkiPackageMediaFile>();
@@ -1089,8 +1094,17 @@ function mediaResolver(files: AnkiPackageMediaFile[]) {
     const candidates = [raw.trim(), html, url].map((name) => name.normalize("NFC"));
     return candidates.map((name) => byName.get(name)?.name).find(Boolean) ?? candidates.at(-1)!;
   };
+  // Anki names the picture it made of a block after the block's text; a block with a cloze has one per card and side.
+  const latexPicture = (block: string, text?: string, inline?: string, display?: string) => {
+    const plain = decodeHtmlEntities((text ?? inline ?? display ?? "").replace(/<br(?: ?\/)?>|<div>/g, "\n").replace(/<[^>]*>/g, "")).replace(/\u00a0/g, " ");
+    if (!needsLatex(plain) || /\{\{c\d/i.test(plain)) return block;
+    const source = inline !== undefined ? `$${plain}$` : display !== undefined ? `\\begin{displaymath}${plain}\\end{displaymath}` : plain;
+    const name = `latex-${sha1HexSync(new TextEncoder().encode(source))}`;
+    const file = byName.get(`${name}.svg`) ?? byName.get(`${name}.png`);
+    return file ? `<img class="latex" src="${escapeCardHtmlText(file.name)}" alt="${escapeCardHtmlText(plain.trim())}">` : block;
+  };
   // Only `src`, `poster` and `[sound:…]` reference media; links (`href`) and template CSS never do.
-  const rewrite = (html: string) => html
+  const rewrite = (html: string) => (/\[(?:latex|\$)/i.test(html) ? html.replace(/\[latex\]([\s\S]*?)\[\/latex\]|\[\$\]([\s\S]*?)\[\/\$\]|\[\$\$\]([\s\S]*?)\[\/\$\$\]/gi, latexPicture) : html)
     .replace(/(\s(?:src|poster)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi, (match, prefix: string, double?: string, single?: string, bare?: string) => {
       const value = double ?? single ?? bare ?? "";
       if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value.trim())) return match;
