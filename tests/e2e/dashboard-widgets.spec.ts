@@ -1,7 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { execFileSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
-import path from "node:path";
 import { matrixThemes, matrixViewports, visualOutput } from "./support/visualMatrix.ts";
 import { switchColorScheme } from "./support/navigationMenu.ts";
 

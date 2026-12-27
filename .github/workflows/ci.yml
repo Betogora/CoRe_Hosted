@@ -46,8 +46,8 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: chromium-1, browser: chromium, shard: "1,2" }
-          - { name: chromium-2, browser: chromium, shard: "3,4" }
+          - { name: chromium-1, browser: chromium, shard: "1,4" }
+          - { name: chromium-2, browser: chromium, shard: "2,3" }
           - { name: webkit-1, browser: webkit, shard: 1 }
           - { name: webkit-2, browser: webkit, shard: 2 }
           - { name: webkit-3, browser: webkit, shard: 3 }

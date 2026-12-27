@@ -5,11 +5,11 @@ export type AffectedE2ESpecs = { full: true } | { full: false; supabase: string[
 // Fixed lists instead of Playwright's `--shard`, which balances by test count rather than by measured seconds.
 // Balanced on the `affected-e2e-timings-*` artifacts; the first shard also runs RLS, schema, type and beta checks (about 50 s).
 export const SUPABASE_SHARDS = [
-  ["auth-gate", "auth-lifecycle", "auth-resilience", "replica-crash", "feedback", "apkg-quality-report", "ai-plan", "zz-media-import"],
-  ["navigation-context", "first-learning"],
-  ["card-lifecycle", "batch-resilience"],
+  ["auth-gate", "auth-lifecycle", "auth-resilience", "replica-crash", "ai-plan", "zz-media-import"],
+  ["navigation-context", "first-learning", "exam-planning", "apkg-quality-report"],
+  ["card-lifecycle", "batch-resilience", "feedback"],
   ["core-stabilization", "product-surfaces", "app-navigation"],
-  ["card-content", "world-capitals-hierarchy", "learning-content", "exam-planning"],
+  ["card-content", "world-capitals-hierarchy", "learning-content"],
 ];
 
 const FULL_RUN = [

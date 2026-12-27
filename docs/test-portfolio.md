@@ -11,8 +11,8 @@ Laufzeiten bei jedem Lauf selbst.
 | Auslöser | Workflow / Ort | Befehl | Blockiert |
 | --- | --- | --- | --- |
 | Pull Request, Push auf `main`, manuell | GitHub `ci.yml`, Job `quality` | `npm run gate:push` | ja, Pflicht-Check für `main` |
-| wie oben | GitHub `ci.yml`, Job `catalog-e2e` (vier Teile) | `npm run test:e2e:catalog` | ja, Pflicht-Check für `main` |
-| Pull Request | GitHub `ci.yml`, sieben Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
+| wie oben | GitHub `ci.yml`, sechs Jobs `catalog-e2e-shard`, Sammeljob `catalog-e2e` | `npm run test:e2e:catalog` | ja, Pflicht-Check für `main` |
+| Pull Request | GitHub `ci.yml`, fünf Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
 | jedes Vercel-Deployment | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
 | täglich 02:17 UTC, veröffentlichtes Release, manuell | GitHub `nightly-core.yml` | `npm run gate:nightly` | ja |
 | montags 04:17 UTC, manuell | GitHub `weekly-performance.yml` | `npm run performance:measure:local` | ja |
@@ -24,9 +24,11 @@ Pull Request bricht dessen überholten Lauf ab; Läufe auf `main` brechen nie ab
 Die zeitgesteuerten Workflows haben je genau einen blockierenden Job ohne
 Abhängigkeiten oder `continue-on-error`. Jobs mit Supabase ziehen die Images
 über `SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io`, weil `public.ecr.aws`
-GitHub-Runnern wiederholt „Data limit exceeded“ meldete. Browser und
-`.deb`-Pakete für Chromium kommen in `ci.yml` aus dem Actions-Cache, weil der
-Ubuntu-Mirror ihre Downloads bis zu zwölf Minuten hängen ließ.
+GitHub-Runnern wiederholt „Data limit exceeded“ meldete. Fertige
+`node_modules`, Browser und die `.deb`-Pakete für WebKit kommen in `ci.yml` aus dem
+Actions-Cache (`.github/actions/setup`), weil der Ubuntu-Mirror Downloads bis zu
+zwölf Minuten hängen ließ; Chromiums Systempakete enthält das Runner-Image. Die
+Läufe auf `main` füllen den Cache für alle Pull Requests.
 
 ## Lokale Befehle
 
@@ -44,17 +46,19 @@ Ubuntu-Mirror ihre Downloads bis zu zwölf Minuten hängen ließ.
   vollständig abgefangene App-Flows, ohne Docker und Supabase, eigener Vite-Server
   auf Port 5195, in Chromium und WebKit (Safari; einmalig `npx playwright install
   chromium webkit`). `-- --project=chromium` nimmt nur einen; `@chromium` markiert
-  Flows, die Playwrights WebKit technisch nicht ausführen kann. In CI läuft
-  Chromium in einem Job, WebKit in dreien, weil es dort dreimal so lange braucht.
+  Flows, die Playwrights WebKit technisch nicht ausführen kann. In CI wählt
+  `CORE_CATALOG_SHARD` aus den vier Listen in `CATALOG_SHARDS`: WebKit nimmt je Job
+  eine, Chromium zwei, weil es nur ein Drittel der Zeit braucht.
 - `npm run test:e2e:affected:local`: wählt die Specs aus den Änderungen gegenüber
   der Merge-Basis mit `origin/main`, auch uncommittet (`scripts/affectedE2ESpecs.ts`),
   und läuft als PR-Job `affected-e2e`; lokal dient er der Fehlersuche.
   Katalogflows laufen dort nicht, sie prüft der Job `catalog-e2e` vollständig.
-  In CI teilt `CORE_E2E_SHARD` die Auswahl auf sieben Jobs mit festen
+  In CI teilt `CORE_E2E_SHARD` die Auswahl auf fünf Jobs mit festen
   Spec-Listen (`SUPABASE_SHARDS`, nach den Testdauer-Artefakten verteilt); RLS,
   Schema-, Typprüfung und Beta-Artefakt laufen im ersten. In CI startet Supabase
-  mit `--supabase-only` schon während der Chromium-Installation und wird am Ende
-  nicht gestoppt. Ohne die Variable läuft lokal die ganze Auswahl.
+  mit `--supabase-only` im Hintergrund auf Docker-Daten im Arbeitsspeicher; die Tests
+  beginnen, sobald Auth und Storage antworten, und niemand stoppt den Stack. Zwei
+  Worker laufen dort nebeneinander, jeder mit eigenem Testkonto. Ohne die Variable läuft lokal die ganze Auswahl.
   Geänderte Supabase-Specs laufen immer; Produktquellen wählen über ihren Bereich, Doku und
   Modultests keine, geänderte RLS-Tests die vollständige RLS-Suite. Gemeinsame
   E2E-Infrastruktur, Playwright- und Build-Konfiguration, Abhängigkeiten,
@@ -318,7 +322,7 @@ getrennt mit realer SMTP-Zustellung abgenommen.
 
 - **Linux rendert Text breiter:** Chromium in CI rundet Glyphenbreiten auf ganze Pixel (ein Datum ist dort etwa 80 statt 76,5 px breit). Spaltenbreiten nicht auf ein unter Windows gemessenes Textmaß festlegen, sondern Reserve lassen oder die gerenderte Breite messen; enge Spalten vor dem Push mit `letter-spacing: 0.35px` auf `body *` simulieren.
 - **Toast über dem Dialog-Kreuz:** Der Toast steht bewusst oben rechts über dem Schließen-Kreuz offener Dialoge und pausiert dort mit Rückgängig. Hängt ein Klick auf „Schließen“, im Call-Log nach einem abfangenden Toast suchen und den Dialog per `Escape` schließen.
-- **Supabase-Specs nur mit einem Worker:** `playwright.config.ts` setzt `workers: 1`, weil alle Flows ein Konto teilen; `--workers=2` erzeugt Dutzende Scheinfehler.
+- **Ein Konto je Worker:** Supabase-Flows setzen ihr Konto zurück und stören sich deshalb in einem gemeinsamen. In CI laufen zwei Worker mit je einem Konto (`E2E_ACCOUNT_COUNT` in `scripts/localE2EEnvironment.ts`), lokal einer; `--workers` auf der Befehlszeile legt keine weiteren Konten an und erzeugt Dutzende Scheinfehler. Ein dritter Worker lohnt nicht: Schon mit zweien dauert jeder Test 35 bis 50 % länger.
 - **Katalogseiten sind gebaut:** Katalogtests öffnen `docs/*.html`. Eine Änderung an App-Code wirkt dort erst nach `npm run docs:build`, auch bei einer Gegenprobe mit altem Code. Schriften stecken als `data:`-URL in der Seite, `page.route` fängt sie nicht ab.
 - **Klick direkt nach dem Öffnen:** Trifft eine Berechnung erst später ein und verschiebt die Seite, geht ein Klick daneben, vor allem in WebKit. Vorher auf den sichtbaren Inhalt warten, der die Verschiebung auslöst.
 - **Supabase-Ports in CI:** Linux vergibt 54320 bis 54329 sonst auch an ausgehende Verbindungen, und Supabase startet dann nicht („port is already allocated“). Jeder Job mit Supabase beginnt deshalb mit „Supabase-Ports freihalten“.
@@ -330,8 +334,8 @@ getrennt mit realer SMTP-Zustellung abgenommen.
 - Ein Test wird nur entfernt, wenn sein Vertrag anderswo nachweisbar bleibt oder aus dem Produkt entfernt wurde.
 - Ein Export, den außer Tests niemand nutzt, ist toter Code; Funktion und Test entfallen gemeinsam. Ausnahmen tragen `/** @internal */` (bewusst nur für Tests angebotene Seam-Hilfe) oder `/** @public */` (fertige Schnittstelle mit ausstehendem Aufrufer).
 - Abwesenheitsprüfungen gehören zur Entfernung selbst. Ausgenommen sind die Browserprüfungen für [Beta-Abnahme Punkt 4](specs/qualitaet.md#beta-abnahme), auch hosted.
-- Jeder Supabase-Browserflow beginnt mit einem Konto-Reset (`resetToFreshLocalState` oder der Seeder seiner Spec), weil alle Flows ein Konto teilen; kein Flow räumt nach sich auf. Tests, die weder Konto noch gespeicherten App-Zustand ändern, teilen sich in einem Block über `shareFreshLocalState` einen Reset. Feste Wartezeiten stehen nur dort, wo die Dauer selbst geprüft wird.
-- Eine neue Spec steht in `tests/e2e/support/catalogSpecs.ts` (ohne Supabase, läuft immer vollständig in `catalog-e2e`) oder in einem Projekt von `playwright.config.ts` und ist dann in `AREAS` von `scripts/affectedE2ESpecs.ts` zugeordnet; `apps/web/src/affectedE2ESpecs.test.ts` meldet Lücken.
+- Jeder Supabase-Browserflow beginnt mit einem Konto-Reset (`resetToFreshLocalState` oder der Seeder seiner Spec), weil alle Flows eines Workers ein Konto teilen; kein Flow räumt nach sich auf. Tests, die weder Konto noch gespeicherten App-Zustand ändern, teilen sich in einem Block über `shareFreshLocalState` einen Reset; der Block bleibt auf einem Worker. Feste Wartezeiten stehen nur dort, wo die Dauer selbst geprüft wird.
+- Eine neue Spec steht in einer Liste von `CATALOG_SHARDS` in `tests/e2e/support/catalogSpecs.ts` (ohne Supabase, läuft immer vollständig in `catalog-e2e`) oder in einem Projekt von `playwright.config.ts` und ist dann in `AREAS` von `scripts/affectedE2ESpecs.ts` zugeordnet; `apps/web/src/affectedE2ESpecs.test.ts` meldet Lücken.
 - Golden- und RLS-Testnamen beginnen mit `[Vertrag: …]`.
 - Neue schwere Browser-, Storage-, Großdatei- oder Restore-Pfade werden `heavy-release`; ins PR-Gate darf nur ein enges Golden- oder Security-Smoke.
 - APKG-Matrix: Erwartungen ändern sich nur im Generator `scripts/create_apkg_matrix_fixtures.py` und nur bei belegter Abweichung von Anki oder einer ADR. Neue `KNOWN_GAPS` nur für bisher unentdeckte Lücken, nie um ein Gate grün zu machen.
