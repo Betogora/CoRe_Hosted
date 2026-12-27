@@ -3,7 +3,7 @@ import { SOUND_ATTRIBUTE, TYPE_IN_ATTRIBUTE, type CardScriptPage, type CardScrip
 import type { Card, Note, NoteField, NoteInteraction } from "./coreTypes.ts";
 import { authorHeadings, compileSafeTemplate, LEFT_OUT_MARK, rubyText, fieldUses, hiddenByScripts, scriptFieldUses, visibleField, visibleTemplate, withoutRemains, type SafeTemplateAstNode, type TemplateDiagnostic } from "./safeTemplate.ts";
 import { cssMediaNames, hasOwnDesign, needsScript, packagedScriptFiles, pictureBlur, readsTemplate, showsOwnTemplate, showsTemplateTexts } from "./originalLayout.ts";
-import { sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
+import { mathText, sanitizeLayoutHtml, sanitizeNoteHtml, linkAddresses, sanitizeScriptedAttributes, sanitizeScriptedCss, sanitizeScriptedHtml, withoutKatexLayout } from "./htmlSafety.ts";
 import { noteContentMediaRefs, shownMedia } from "./coreModel.ts";
 import { buildSrcdoc, veilPictures, windowLengths, type CoreTheme } from "./presentationFrame.ts";
 import { colorContrast, ensureTextContrast, hexToHsv, resolveCssColor } from "./colorMath.ts";
@@ -31,10 +31,11 @@ const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g,
 // Every card is read for screen readers, so each step runs only where its characters occur.
 /** Leaves the single spaces, most of a text, untouched. */
 const singleSpaced = (text: string) => text.replace(/[^\S ]\s*| \s+/g, " ").trim();
+/** A drawing holds no text, only its TeX source as a label. */
+const DRAWN_FORMULA = /<span class="core-math[^"]*" role="img" aria-label="([^"]*)">[\s\S]*?<\/svg><\/span>/g;
 export function notePlainText(value: string): string {
   if (!/[<&]/.test(value)) return singleSpaced(value);
-  const output = !/<(?:annotation|math|span)\b/i.test(value) ? value : withoutKatexLayout(value.replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/gi, ""))
-    .replace(/<math\b[^>]*>([\s\S]*?)<\/math>/g, (_match, math: string) => math.replace(/<[^>]*>/g, ""));
+  const output = !/<(?:annotation|math|span)\b/i.test(value) ? value : mathText(withoutKatexLayout(value.replace(DRAWN_FORMULA, "$1").replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/gi, "")));
   const text = output.replace(/<\/?(?:br|hr|p|div|section|details|summary|h[1-6]|li|ul|ol|table|tr|td|th|blockquote|pre)\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "");
   return singleSpaced(!text.includes("&") ? text : text.replace(/&(nbsp|amp|lt|gt|quot|apos);/g, (_match, name: string) => ({ nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name]!)
     .replace(/&#(x[\da-f]+|\d+);/gi, (match, number: string) => {
@@ -64,6 +65,32 @@ const inNoteTexts = (pattern: RegExp, note: Note, source: NoteTypeSource | null 
   || (note.content.interaction.kind === "choice" && note.content.interaction.options.some((option) => pattern.test(option.html)))
   || (readsTemplate(note.translator?.id) && Boolean(source && inTemplates(pattern, source)));
 export const noteHasMath = (note: Note, source?: NoteTypeSource | null) => inNoteTexts(MATH_START, note, source);
+
+/** What defines commands for the formulas after it. */
+const DEFINITIONS = /\\(?:(?:re)?newcommand|newenvironment|def|let|DeclareMathOperator)(?![a-z])/i;
+
+const COMMAND = /\\(?:[a-z]+|[^a-z])/gi;
+const DEFINED = /\\(?:(?:re)?newcommand|def|let|DeclareMathOperator)\*?\s*\{?\s*(\\(?:[a-z]+|[^a-z]))/gi;
+
+/** MathJax once a formula has asked for it, null where it cannot load, such as offline. */
+type MathJax = typeof import("./mathJaxFormula.ts") | null | undefined;
+const MATHJAX_WANTED = Symbol("MathJax");
+let loadedMathJax: MathJax;
+let mathJaxFailed = false;
+/** Whether MathJax could not load last time, so that a card may show the source of a formula it could draw. */
+export const formulasUnavailable = () => mathJaxFailed;
+
+/** Few cards hold a formula beyond KaTeX: only then the larger MathJax loads, and the card is rendered again. */
+async function withMathJax<Result>(render: (mathJax: MathJax) => Promise<Result>): Promise<Result> {
+  try {
+    return await render(loadedMathJax);
+  } catch (error) {
+    if (error !== MATHJAX_WANTED) throw error;
+    loadedMathJax = await import("./mathJaxFormula.ts").catch(() => undefined);
+    mathJaxFailed = !loadedMathJax;
+    return render(loadedMathJax ?? null);
+  }
+}
 
 async function loadKatex(note: Note, source: NoteTypeSource | null | undefined) {
   if (!noteHasMath(note, source)) return null;
@@ -124,7 +151,7 @@ function adjustedColors(html: string, colors: NotePresentationTheme["colors"]): 
       return `${separator}background-color:${backdrop}`;
     });
     return `style="${withMarker.replace(/(^|;)\s*color\s*:\s*([^;]+)/gi, (_part, separator: string, color: string) => textColor(separator, color, backdrop))}"`;
-  }).replace(/\scolor="([^"]*)"(?=[^<>]*>)/gi, (_match, color: string) => ` color="${adjust(color, colors.surface)}"`);
+  }).replace(/\s(math)?color="([^"]*)"(?=[^<>]*>)/gi, (_match, math: string | undefined, color: string) => ` ${math ?? ""}color="${adjust(color, colors.surface)}"`);
 }
 
 function percent(value: number): string {
@@ -174,7 +201,7 @@ const DISPLAY_ENVIRONMENT = /\\begin\{(?:align|alignat|gather|equation)\*?\}/;
 const PLAIN_TEX_MACROS = Object.fromEntries(["matrix", "pmatrix", "cases"].map((name) => [`\\${name}`, `\\begin{${name}}#1\\end{${name}}`]));
 /** MathJax takes `%`, `#`, `&`, `_` and `^` inside `\text{…}` literally; content with commands of its own stays. */
 const literalText = (tex: string) => tex.replace(/(\\(?:text(?:tt|bf|it|rm|sf|normal)?|mbox)\s*\{)((?:[^{}]|\{[^{}]*\})*)(?=\})/g, (match, open: string, content: string) =>
-  /\\(?:[a-z]+|\()|(?<!\\)\$/i.test(content) ? match : open + content.replace(/(?<!\\)[%#&_]/g, "\\$&").replace(/(?<!\\)\^/g, "\\textasciicircum "));
+  /\\(?:[a-z]+|\()|(?<!\\)\$/i.test(content) ? match : open + content.replace(DEFINITIONS.test(tex) ? /(?<!\\)(?:[%&_]|#(?!\d))/g : /(?<!\\)[%#&_]/g, "\\$&").replace(/(?<!\\)\^/g, "\\textasciicircum "));
 const LATEX_MATH = /(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|(?<!\\)\\\[([\s\S]+?)\\\]|(?<!\\)\$([\s\S]+?)(?<!\\)\$|\\\(([\s\S]+?)\\\)|(\\begin\{((?:align|equation|gather)\*?)\}[\s\S]+?\\end\{\6\})/g;
 const LATEX_STYLES: Record<string, string> = { textbf: "b", textit: "i", emph: "i", textsl: "i", underline: "u", textrm: "span", text: "span", mbox: "span" };
 
@@ -207,13 +234,54 @@ function latexText(source: string, formula: (tex: string, display: boolean) => s
   return output + text(body.slice(cursor));
 }
 
-async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, side: "question" | "answer", theme: NotePresentationTheme, diagnostics: TemplateDiagnostic[], interactions: Set<NotePresentationResult["interactions"][number]>, source: NoteTypeSource | null = null, layout: false | "layout" | "scripted" = false) {
+async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, side: "question" | "answer", theme: NotePresentationTheme, diagnostics: TemplateDiagnostic[], interactions: Set<NotePresentationResult["interactions"][number]>, mathJax: MathJax, source: NoteTypeSource | null = null, layout: false | "layout" | "scripted" = false) {
   const interaction = note.content.interaction;
   const clozes = interaction.kind === "cloze" && !layout;
   const ordinal = Number(card.promptKey.split(":")[1]);
   const katex = await loadKatex(note, source);
+  // As in Anki, a definition holds for all formulas of the card.
+  let macros: Record<string, string> = { ...PLAIN_TEX_MACROS };
+  const definitions: string[] = [];
+  /** Commands whose definition KaTeX refused; it would set them as something else. */
+  const refused = new Set<string>();
+  let drawFormula: ReturnType<NonNullable<MathJax>["createMathJaxFormula"]> | undefined;
+  const katexFormula = (tex: string, displayMode: boolean): string | null => {
+    if (refused.size && tex.match(COMMAND)?.some((name) => refused.has(name))) return null;
+    const defines = DEFINITIONS.test(tex);
+    const attempt = defines ? { ...macros } : macros;
+    // Shown on both sides, a definition comes twice; KaTeX would refuse the second one.
+    const known = !defines ? tex : tex.replace(/\\(?:re)?newcommand\*?(\s*\{?\s*)(\\(?:[a-z]+|[^a-z]))/gi, (_match, brace: string, name: string) => {
+      attempt[name] ??= "";
+      return `\\renewcommand${brace}${name}`;
+    });
+    try {
+      let blocked = false;
+      const rendered = katex!.renderToString(known, { displayMode, macros: attempt, globalGroup: defines, throwOnError: true, trust: () => { blocked = true; return false; }, strict: "ignore", maxExpand: 1000, maxSize: 20 });
+      if (!blocked) {
+        macros = attempt;
+        return rendered;
+      }
+    } catch { /* MathJax takes over. */ }
+    if (defines) for (const [, name] of tex.matchAll(DEFINED)) refused.add(name);
+    return null;
+  };
+  const mathJaxFormula = (tex: string, displayMode: boolean, label: string): string | null => {
+    if (mathJax === undefined) throw MATHJAX_WANTED;
+    if (mathJax && !drawFormula) {
+      drawFormula = mathJax.createMathJaxFormula();
+      for (const definition of definitions) drawFormula(definition, false);
+    }
+    // On a box of its own colour the text stays readable, also in the dark design.
+    const drawing = drawFormula?.(tex, displayMode)?.replace(/<g\b(?![^>]*\sfill=)(?=[^>]*><rect fill="([^"]*)"[^>]*data-bgcolor)/g, (tag, color: string) => {
+      const backdrop = !layout && resolveCssColor(color, theme.colors.surface);
+      const text = backdrop && ensureTextContrast(theme.colors.text, backdrop);
+      return text ? `${tag} fill="${text}" stroke="${text}"` : tag;
+    });
+    return drawing ? `<span class="core-math${displayMode ? " core-math-display" : ""}" role="img" aria-label="${escapeHtml(label)}">${drawing}</span>` : null;
+  };
   /** `clean` HTML went through the sanitizer before. */
   const html = (raw: string, clean = false) => {
+    raw = withoutSpoken(raw);
     let sanitized = layout === "scripted" ? raw : layout ? sanitizeLayoutHtml(raw) : adjustedColors(clean ? raw : sanitizeNoteHtml(raw), theme.colors);
     if (clozes) sanitized = renderClozes(sanitized, ordinal, side, false, theme.colors["success-surface"]);
     const formula = (source: string, displayMode: boolean) => {
@@ -221,18 +289,20 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
       const accent = theme.colors["success-surface"];
       // As an exponent or index the mark needs braces of its own; a deletion across cells or lines cannot be marked.
       const candidates = !clozes ? [source] : [marked(accent), marked(accent, "grouped"), ...(side === "answer" ? [marked("")] : [])];
-      for (const candidate of candidates) {
-        // `\require` only loads an extension of MathJax. Trimming took the space of a final `\ `.
-        const tex = literalText(candidate.replace(/\\require\s*\{[^{}]*\}/g, "").replace(/(?<!\\)((?:\\\\)*\\)$/, "$1 "));
-        try {
-          let blocked = false;
-          const rendered = katex!.renderToString(tex, { displayMode: displayMode || DISPLAY_ENVIRONMENT.test(tex), macros: { ...PLAIN_TEX_MACROS }, throwOnError: true, trust: () => { blocked = true; return false; }, strict: "ignore", maxExpand: 1000, maxSize: 20 });
-          if (!blocked) return rendered;
-        } catch { /* The next candidate or the source is shown. */ }
+      // `\require` only loads an extension of MathJax. Trimming took the space of a final `\ `.
+      const texts = candidates.map((candidate) => literalText(candidate.replace(/\\require\s*\{[^{}]*\}/g, "").replace(/(?<!\\)((?:\\\\)*\\)$/, "$1 ")));
+      for (const set of [katexFormula, mathJaxFormula]) for (const tex of texts) {
+        const rendered = set(tex, displayMode || DISPLAY_ENVIRONMENT.test(tex), clozes ? marked("") : source);
+        if (rendered === null) continue;
+        if (DEFINITIONS.test(tex)) definitions.push(tex);
+        return rendered;
       }
-      diagnostics.push({ code: "math-error", level: "warning", message: "Diese Formel kann CoRe nicht anzeigen.", detail: candidates[0] });
-      return `<span class="core-math-error" role="note"><code>${escapeHtml(candidates[0])}</code><span>Diese Formel kann CoRe nicht anzeigen.</span></span>`;
+      const message = mathJax === null ? "Diese Formel konnte nicht geladen werden." : "Diese Formel kann CoRe nicht anzeigen.";
+      diagnostics.push({ code: "math-error", level: "warning", message, detail: candidates[0] });
+      return `<span class="core-math-error" role="note"><code>${escapeHtml(candidates[0])}</code><span>${message}</span></span>`;
     };
+    // Only text becomes a formula or a sound.
+    sanitized = sanitized.replace(/\salt="[^"]*[\\[][^"]*"/g, (alt) => alt.replace(/\\/g, "&#92;").replace(/\[/g, "&#91;"));
     let output = "";
     let cursor = 0;
     for (const match of /[\\[]/.test(sanitized) ? sanitized.matchAll(MATH) : []) {
@@ -249,32 +319,84 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
       return `<${video ? "video" : layout ? 'audio class="core-sound"' : "audio"} controls preload="none" src="${escapeHtml(name.trim())}"></${video ? "video" : "audio"}>`;
     }).replace(/<a\b([^>]*?)>/gi, (_match, attrs: string) => `<a${attrs.replace(/\s(?:target|rel)="[^"]*"/gi, "")} target="_blank" rel="noopener noreferrer">`);
   };
+  if (katex && inNoteTexts(DEFINITIONS, note, source)) {
+    // They may stand in a field or template that the side at hand does not show.
+    const reported = diagnostics.length;
+    for (const text of [...(source?.templates.map((template) => template.front) ?? []), ...note.content.fields.map((field) => field.html)]) {
+      for (const [formula] of text.matchAll(MATH)) if (DEFINITIONS.test(formula)) html(formula);
+    }
+    diagnostics.length = reported;
+  }
   return html;
 }
 
 export async function renderNoteChoiceOptions(note: Note, theme: NotePresentationTheme) {
-  if (note.content.interaction.kind !== "choice") return [];
-  const html = await createHtmlRenderer(note, { promptKey: "choice" }, "question", theme, [], new Set());
+  const { interaction } = note.content;
+  if (interaction.kind !== "choice") return [];
   // These stand in the app's own page, whose classes could lay an option over it.
   const plain = (option: string) => sanitizeNoteHtml(option).replace(/<[^<>]*>/g, (tag) => tag.replace(/\sclass="[^"]*"/gi, ""));
-  return note.content.interaction.options.map((option) => ({ id: option.id, html: html(plain(option.html), true) }));
-}
-
-export async function renderNoteSpeech(note: Note, card: Card, side: "question" | "answer", theme: NotePresentationTheme) {
-  const interaction = note.content.interaction;
-  const prompt = interaction.kind === "reveal" ? interaction.prompts.find((item) => item.key === card.promptKey) : null;
-  const html = await createHtmlRenderer(note, card, side, theme, [], new Set());
-  return note.content.speech.flatMap((speech) => {
-    const field = note.content.fields.find((item) => item.id === speech.fieldId)!;
-    const visible = field.role !== "note" && (field.role === "hint"
-      || ((field.role === "prompt" || field.role === "answer") && (prompt ? prompt.questionFieldIds.includes(field.id) || (side === "answer" && prompt.answerFieldIds.includes(field.id)) : field.role === "prompt" || (side === "answer" && field.role === "answer")))
-      || (side === "answer" && ["extra", "source"].includes(field.role)));
-    return visible ? [{ ...speech, label: field.name, text: notePlainText(html(cleanHtml(field), true)) }] : [];
+  return withMathJax(async (mathJax) => {
+    const html = await createHtmlRenderer(note, { promptKey: "choice" }, "question", theme, [], new Set(), mathJax);
+    return interaction.options.map((option) => ({ id: option.id, html: html(plain(option.html), true) }));
   });
 }
 
-function typedComparisonHtml(expected: string, typed: string): string {
-  const result = compareTypedAnswer(expected, typed);
+/** Anki's `[anki:tts lang=… voices=… speed=…]…[/anki:tts]`: it reads the text aloud instead of showing it. */
+const SPOKEN = /\[anki:tts\b([^[\]]*)\]([\s\S]*?)\[\/anki:tts\]/gi;
+const SPEECH = /\btts\b/i;
+const withoutSpoken = (html: string) => html.includes("[anki:tts") ? html.replace(SPOKEN, "") : html;
+const LABEL_SPACE = "\uE005";
+/** A field with the filter `tts en_US voices=… speed=…` in the form of such a block. */
+const spokenField = (options: string, name: string, html: string) => `[anki:tts label=${name.replace(/[\s[\]]+/g, LABEL_SPACE)} lang=${options.trim().replace(/[[\]]/g, "")}]${html}[/anki:tts]`;
+
+export interface SpokenText {
+  language: string;
+  /** 1 is the normal speed. */
+  speed: number;
+  /** Names the author prefers, such as `Apple_Samantha`; most devices know none of them. */
+  voices: string[];
+  /** The field that is read; empty for a text of the template. */
+  label: string;
+  text: string;
+}
+
+/** What a side reads aloud: where the note shows its own template as that says, the question's before the answer's. */
+export async function renderNoteSpeech(note: Note, card: Card, side: "question" | "answer", theme: NotePresentationTheme, source?: NoteTypeSource | null, deckName = ""): Promise<SpokenText[]> {
+  if (!note.content.speech.length && !inNoteTexts(SPEECH, note, source)) return [];
+  const template = ownTemplate(note, card, source);
+  let spoken: string;
+  if (template) {
+    const ast = layoutAst(source!, template);
+    const context = { ...questionContext({ note, card, source: source!, template, deckName, typedAnswer: undefined }), side, solved: side === "answer", spoken: true };
+    spoken = expandSide(ast.front, context) + (side === "answer" ? expandSide(ast.back, { ...context, shown: new Set(), deletion: false, typedCloze: null }) : "");
+  } else {
+    const { interaction, fields, speech } = note.content;
+    const prompt = interaction.kind === "reveal" ? interaction.prompts.find((item) => item.key === card.promptKey) : null;
+    spoken = fields.filter((field) => field.role !== "note" && (field.role === "hint"
+      || ((field.role === "prompt" || field.role === "answer") && (prompt ? prompt.questionFieldIds.includes(field.id) || (side === "answer" && prompt.answerFieldIds.includes(field.id)) : field.role === "prompt" || (side === "answer" && field.role === "answer")))
+      || (side === "answer" && ["extra", "source"].includes(field.role)))).map((field) => {
+      const language = speech.find((entry) => entry.fieldId === field.id)?.language;
+      return language ? spokenField(language, field.name, field.html) : field.html;
+    }).join("");
+  }
+  return withMathJax(async (mathJax) => {
+    const html = await createHtmlRenderer(note, card, side, theme, [], new Set(), mathJax, source, template ? "layout" : false);
+    const texts = new Map<string, SpokenText>();
+    for (const [, options, content] of spoken.matchAll(SPOKEN)) {
+      const option = (name: string) => new RegExp(`(?:^|\\s)${name}=(\\S+)`, "i").exec(options)?.[1] ?? "";
+      // A voice would skip the sign or spell it out.
+      const text = notePlainText(html(content)).replaceAll("[…]", "Lücke");
+      const language = option("lang").replaceAll("_", "-");
+      const speed = Number(option("speed"));
+      // The answer repeats the question, in most templates also what is read there.
+      if (text) texts.set(`${language} ${text}`, { language, speed: speed > 0 ? Math.min(speed, 10) : 1, voices: option("voices").split(",").filter(Boolean), label: option("label").replaceAll(LABEL_SPACE, " ").trim(), text });
+    }
+    return [...texts.values()];
+  });
+}
+
+function typedComparisonHtml(expected: string, typed: string, ignoresAccents: boolean): string {
+  const result = compareTypedAnswer(expected, typed, ignoresAccents);
   const tokens = (items: TypedToken[]) => items.map((token) => `<span class="typed-${token.kind}">${escapeHtml(token.text)}</span>`).join("");
   const row = (label: string, value: string) => `<p><span class="core-typed-label">${label}</span> <span class="core-typed-value">${value}</span></p>`;
   const typedRow = row("Deine Antwort", typed ? tokens(result.typed) : '<span class="typed-empty">Keine Eingabe</span>');
@@ -283,6 +405,8 @@ function typedComparisonHtml(expected: string, typed: string): string {
 
 const LINK_ICON = '<svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
 
+/** Also for the options of a choice, which stand in the app's own page. */
+export const DRAWN_FORMULA_CSS = ".core-math{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle}.core-math svg{display:inline;max-width:none}.core-math-display{display:block;margin:1em 0;text-align:center}";
 const APP_PART_CSS = `
   .core-typed-comparison{display:grid;gap:.625rem;padding:.75rem 1rem;border-radius:.875rem;background:var(--core-danger-surface);box-shadow:inset 0 0 0 2px var(--core-danger)}
   .core-typed-comparison[data-correct="true"]{background:var(--core-success-surface);box-shadow:inset 0 0 0 2px var(--core-success)}
@@ -298,7 +422,12 @@ const APP_PART_CSS = `
   .core-math-error>span{color:var(--core-text-muted);font-size:.75rem;font-weight:600}
   .katex{display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle}
   .katex-display{max-width:100%;overflow:auto}
+  ${DRAWN_FORMULA_CSS}
+  math{max-width:100%}
+  img.latex{vertical-align:middle}
 `;
+/** The pictures that Anki makes of LaTeX are black on transparent. */
+const DARK_LATEX_CSS = "img.latex{filter:invert(1)}";
 
 const NOTE_CARD_CSS = `
   body{background:var(--core-surface);color:var(--core-text)}
@@ -359,6 +488,10 @@ type LayoutTemplate = NoteTypeSource["templates"][number];
 type LayoutSide = "question" | "answer";
 interface LayoutContext {
   fields: Map<string, NoteField>; special: Record<string, string>; side: LayoutSide; ordinal: number; typedAnswer: string | undefined;
+  ignoresAccents: boolean;
+  choice: boolean;
+  /** Keeps what is read aloud, as blocks for `SPOKEN`. */
+  spoken: boolean;
   /** `{{type:}}` shows the answer; the question leaves the input to the app. */
   solved: boolean;
   /** Fields the expansion has shown so far, `special:FrontSide` included. */
@@ -575,6 +708,18 @@ function hasCloze(value: string, ordinal: number) {
   return false;
 }
 
+/** The deletions of this card alone, as `{{cloze-only:Field}}` shows them. */
+function onlyClozes(value: string, context: Pick<LayoutContext, "ordinal" | "side">): string[] {
+  const { ordinal, side } = context;
+  const texts: string[] = [];
+  for (let start = nextCloze(value, 0); start >= 0;) {
+    const token = clozeAt(value, start);
+    if (token) texts.push(...(!token.ordinals.includes(ordinal) ? onlyClozes(token.text, context) : [side === "question" ? token.hint || "…" : renderClozes(token.text, ordinal, side, false, "", "page").replace(/<\/?span\b[^>]*>/g, "")]));
+    start = nextCloze(value, token ? token.end : start + 1);
+  }
+  return texts;
+}
+
 const pageTypeIn = (value: string, context: LayoutContext) =>
   context.solved ? `<code id=typeans>${escapeHtml(typedText(value))}</code>` : `<center><input type=text id=typeans ${TYPE_IN_ATTRIBUTE}></center>`;
 
@@ -582,7 +727,14 @@ function layoutFilter(value: string, filter: string, name: string, context: Layo
   // On Anki's page the plain text is markup again, so a script can take a field as JSON.
   if (filter === "text") return context.page ? notePlainText(value.replace(/<!--[\s\S]*?-->|<[^>]*>/g, "")) : escapeHtml(notePlainText(value));
   // Anki shows nothing for a field without a deletion of this card, e.g. `{{cloze:Extra}}` on another card.
+  if (filter === "cloze-only") {
+    const texts = onlyClozes(value, context);
+    if (texts.length && context.side === "question") context.deletion = true;
+    return texts.join(", ");
+  }
   if (filter === "cloze") {
+    // The deletion only made the card of a choice; the import took it out of the question.
+    if (context.choice) return value;
     if (!hasCloze(value, context.ordinal) || (isCoreContext(context) && context.cloze === "skip")) return "";
     context.deletion = true;
     // Anki leaves no tag inside a formula, so a script finds it in one piece.
@@ -600,11 +752,11 @@ function layoutFilter(value: string, filter: string, name: string, context: Layo
   if (filter === "type") {
     if (context.page) return pageTypeIn(value, context);
     if (!context.solved) return "";
-    return context.typedAnswer !== undefined ? typedComparisonHtml(typedText(value), context.typedAnswer) : isCoreContext(context) && context.cloze ? "" : value;
+    return context.typedAnswer !== undefined ? typedComparisonHtml(typedText(value), context.typedAnswer, context.ignoresAccents) : isCoreContext(context) && context.cloze ? "" : value;
   }
   if (filter === "furigana" || filter === "kana" || filter === "kanji") return rubyText(value, filter);
   // Speech runs through the app's read-aloud buttons; Anki leaves unknown add-on filters' text unchanged.
-  return filter.startsWith("tts") ? "" : value;
+  return !/^tts(?:\s|$)/.test(filter) ? value : context.spoken ? spokenField(filter.slice(3), name, value) : "";
 }
 
 /** Without what `visibleField` adds, so that only parts left out make a difference. */
@@ -725,7 +877,7 @@ function expandLayout(nodes: SafeTemplateAstNode[], context: LayoutContext | Cor
         const shown = shownValue(node.fieldId, node.sourceName);
         if (!node.filters.includes("type") && !emptyField(shown)) {
           context.shown.add(node.fieldId);
-          if (!node.filters.includes("cloze") && !core?.withheld.has(node.fieldId)) core?.uses.add(use!);
+          if (!(core?.cloze && node.filters.includes("cloze")) && !core?.withheld.has(node.fieldId)) core?.uses.add(use!);
         }
         // Anki applies the filter next to the field name first.
         const filtered = node.filters.reduceRight((current, filter) => typedCloze && filter === "type" ? current : layoutFilter(current, filter, node.sourceName, context), shown);
@@ -749,6 +901,9 @@ function expandSide(nodes: SafeTemplateAstNode[], context: LayoutContext | CoreC
   return expandLayout(nodes, context);
 }
 
+/** `{{type:nc:Field}}` takes an answer without its accents. */
+const ignoresAccents = ({ front, back }: LayoutTemplate) => /\{\{[^{}]*\btype:\s*nc:/.test(front + back);
+
 interface TemplateCard { note: Note; card: Card; source: NoteTypeSource; template: LayoutTemplate; deckName: string; typedAnswer: string | undefined }
 
 /** Anki's card number: the deletion number of a cloze card, otherwise the template's; `{{cloze:}}` and `{{#c2}}` use it. */
@@ -767,13 +922,16 @@ function questionContext(input: TemplateCard, page = false): LayoutContext {
   return {
     fields: new Map(note.content.fields.map((field) => [field.id, field])),
     special: {
-      Tags: sortedTags(note.content.tags).join(" "), Type: source.name, Card: template.name, CardFlag: card.ankiFlag ? `flag${card.ankiFlag}` : "",
+      Tags: sortedTags(note.content.tags).join(" "), Type: source.name, Card: template.name, CardID: card.ankiCardId ?? "", CardFlag: card.ankiFlag ? `flag${card.ankiFlag}` : "",
       Deck: deckName, Subdeck: deckName.split("::").at(-1)!,
       FrontSide: "", [`c${ordinal}`]: "1",
     },
     side: "question",
     ordinal,
     typedAnswer,
+    ignoresAccents: typedAnswer !== undefined && ignoresAccents(template),
+    choice: note.content.interaction.kind === "choice",
+    spoken: false,
     solved: false,
     shown: new Set(),
     deletion: false,
@@ -861,7 +1019,7 @@ function expandCoreTemplate(input: TemplateCard, side: LayoutSide, accent: strin
   return { ...shared, answer, extras: [...extras, ...scriptFields, ...rest] };
 }
 
-interface LayoutRequest extends TemplateCard { side: LayoutSide; surface: "review" | "preview" | "management"; theme: NotePresentationTheme; mathCss: string }
+interface LayoutRequest extends TemplateCard { mathJax: MathJax; side: LayoutSide; surface: "review" | "preview" | "management"; theme: NotePresentationTheme; mathCss: string }
 
 /** The sides as Anki's template engine writes them; the answer only for `side` "answer". */
 function expandSides(input: TemplateCard, side: LayoutSide, page = false): { question: string; answer: string } {
@@ -888,13 +1046,13 @@ async function renderOriginalLayout(request: LayoutRequest): Promise<NotePresent
 
 /** The frame of an original layout around its expanded template, or around what the template's scripts made of it. */
 async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css: string; media: string[] } & Pick<CardScriptPage, "body" | "root" | "late">): Promise<NotePresentationResult> {
-  const { side, surface, theme, mathCss, note, card, source } = request;
+  const { side, surface, theme, mathCss, note, card, source, mathJax } = request;
   const diagnostics: TemplateDiagnostic[] = [];
   if (scripted?.late) diagnostics.push({ code: "script-late", level: "warning", message: "Diese Vorlage ändert die Karte später noch. CoRe zeigt das hier nicht.", detail: null });
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
   const ordinal = cardNumber(request);
   const added = addedBelow(note, card, ordinal, side);
-  const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, source, scripted ? "scripted" : "layout"))(raw + (scripted ? sanitizeLayoutHtml(added) : added));
+  const body = (await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, mathJax, source, scripted ? "scripted" : "layout"))(raw + (scripted ? sanitizeLayoutHtml(added) : added));
   const interaction = note.content.interaction;
   if (interaction.kind === "reveal" && interaction.prompts.find((prompt) => prompt.key === card.promptKey)?.typeInFieldId) interactions.add("typed-answer");
   if (/<details\b/i.test(body)) interactions.add("hint");
@@ -908,7 +1066,7 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
   // Anki's own rule and place: it wins over a `.card` meant for the light design, and loses to the note type's `.card.nightMode`.
   // Anki's play button stands in the line; below 100 px Chromium's player loses its own.
   const sound = "audio.core-sound{width:108px;height:40px;margin:3px;vertical-align:middle}";
-  const night = theme.mode === "dark" ? "body.nightMode{background-color:#2c2c2c;color:#fcfcfc}" : "";
+  const night = theme.mode === "dark" ? `body.nightMode{background-color:#2c2c2c;color:#fcfcfc}${DARK_LATEX_CSS}` : "";
   return {
     srcdoc: buildSrcdoc(review ? veiled.html.replace(/<[a-z](?:"[^"]*"|[^<>"])*>/gi, (tag) => tag.replace(/\sstyle="[^"]*"/, (style) => ` style="${windowLengths(style.slice(8, -1))}"`)) : veiled.html,
       `${themeVariables(theme)}${APP_PART_CSS}${sound}${night}${review ? windowLengths(own) : own}${mathCss}${veiled.css}`, theme.mode, review, `card card${ordinal}`,
@@ -923,14 +1081,14 @@ async function layoutFrame(request: LayoutRequest, raw: string, scripted?: { css
 }
 
 /** Anki's comparison of the typed answer, in sanitized HTML; the ends are searched by hand, because a card may hold millions of characters. */
-function withComparison(html: string, typedAnswer: string) {
+function withComparison(html: string, typedAnswer: string, ignoresAccents: boolean) {
   let result = "";
   let at = 0;
   for (const code of html.matchAll(/<code\b[^<>]*\sid="typeans"[^<>]*>/g)) {
     if (code.index < at) continue;
     const end = html.indexOf("</code>", code.index);
     if (end < 0) break;
-    result += html.slice(at, code.index) + typedComparisonHtml(notePlainText(html.slice(code.index, end)), typedAnswer);
+    result += html.slice(at, code.index) + typedComparisonHtml(notePlainText(html.slice(code.index, end)), typedAnswer, ignoresAccents);
     at = end + "</code>".length;
   }
   return result + html.slice(at);
@@ -969,7 +1127,7 @@ const tooManyFormulas = (html: string) => {
 async function renderScripted(request: LayoutRequest, scripts: CardScripts): Promise<NotePresentationResult | null> {
   const { side, theme, typedAnswer, source } = request;
   const expanded = expandSides(request, "answer", true);
-  const sound = (html: string) => html.replace(/\[sound:([^[\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
+  const sound = (html: string) => withoutSpoken(html).replace(/\[sound:([^[\]\r\n]+)\]/gi, (_match, name: string) => `<a class="replay-button soundLink" href="#" ${SOUND_ATTRIBUTE}="${escapeHtml(name.trim())}"><svg class="playImage" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z"/></svg></a>`);
   const style = `<style>${source.css}</style>`;
   const [question, answer] = [sound(expanded.question), sound(expanded.answer)];
   const result = await scripts.run({ question: style + question, answer: style + answer, css: "", ordinal: cardNumber(request), night: theme.mode === "dark", packaged: packagedScriptFiles(source) });
@@ -1003,20 +1161,24 @@ async function renderScripted(request: LayoutRequest, scripts: CardScripts): Pro
     const found = file(wanted) ?? (written.has(wanted) ? wanted : null);
     return found ? `[sound:${found}]` : "<audio controls></audio>";
   });
-  return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer), { css, media, late: page.late, body: sanitizeScriptedAttributes(page.body, file), root: sanitizeScriptedAttributes(page.root, file) });
+  return layoutFrame(request, typedAnswer === undefined ? sounds : withComparison(sounds, typedAnswer, ignoresAccents(request.template)), { css, media, late: page.late, body: sanitizeScriptedAttributes(page.body, file), root: sanitizeScriptedAttributes(page.root, file) });
 }
 
-export async function renderCard({ note, card, side, surface, theme, mathCss = "", typedAnswer, noteTypeSource, deckName = "", scripts }: {
+interface CardRequest {
   note: Note; card: Card; side: "question" | "answer"; surface: "review" | "preview" | "management"; theme: NotePresentationTheme; mathCss?: string;
   typedAnswer?: string;
   noteTypeSource?: NoteTypeSource | null;
   deckName?: string;
   scripts?: CardScripts | null;
-}): Promise<NotePresentationResult> {
+}
+
+export const renderCard = (request: CardRequest): Promise<NotePresentationResult> => withMathJax((mathJax) => renderCardWith(request, mathJax));
+
+async function renderCardWith({ note, card, side, surface, theme, mathCss = "", typedAnswer, noteTypeSource, deckName = "", scripts }: CardRequest, mathJax: MathJax): Promise<NotePresentationResult> {
   if (card.noteId !== note.id) throw new Error("Die Karte gehört zu einem anderen Inhalt.");
   const diagnostics: TemplateDiagnostic[] = [];
   const template = ownTemplate(note, card, noteTypeSource);
-  const input = template && { note, card, source: noteTypeSource!, template, deckName, typedAnswer };
+  const input = template && { mathJax, note, card, source: noteTypeSource!, template, deckName, typedAnswer };
   if (input && scripts && showsOwnTemplate(note.translator?.id) && needsScript(input.template)) {
     const scripted = await renderScripted({ ...input, side, surface, theme, mathCss }, scripts);
     if (scripted) return scripted;
@@ -1030,7 +1192,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   const content = note.content;
   const interaction = content.interaction;
   const ordinal = Number(card.promptKey.split(":")[1]);
-  const html = await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, noteTypeSource);
+  const html = await createHtmlRenderer(note, card, side, theme, diagnostics, interactions, mathJax, noteTypeSource);
   const fieldsHtml = (fields: NoteField[]) => fields.filter((field) => field.role === "prompt" || field.role === "answer").map((field) => `<div class="core-note-field">${html(cleanHtml(field), true)}</div>`).join("");
   const headings = template && templateHeadings(template);
   const heading = (field: NoteField) => headings?.get(field.name) ?? field.name;
@@ -1083,7 +1245,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
     if (side === "answer") {
       answer = body(own.answer) + (replacesFront ? hintsHtml(own.hints) : "") + supplements(own.extras);
       // The input often stands on the front only, whose place on the back goes to the question above.
-      if (typeIn && typedAnswer !== undefined && !answer.includes('class="core-typed-comparison"')) answer = typedComparisonHtml(typedText(sanitizeNoteHtml(typeIn.html)), typedAnswer) + answer;
+      if (typeIn && typedAnswer !== undefined && !answer.includes('class="core-typed-comparison"')) answer = typedComparisonHtml(typedText(sanitizeNoteHtml(typeIn.html)), typedAnswer, ignoresAccents(template!)) + answer;
     }
   } else if (interaction.kind === "reveal") {
     const prompt = interaction.prompts.find((item) => item.key === card.promptKey);
@@ -1092,7 +1254,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
     const byId = new Map(content.fields.map((field) => [field.id, field]));
     question = `${prompt.instruction ? `<p class="core-note-instruction">${escapeHtml(prompt.instruction)}</p>` : ""}${fieldsHtml(prompt.questionFieldIds.flatMap((id) => byId.get(id) ?? []))}`;
     answer = side === "answer" ? prompt.answerFieldIds.flatMap((id) => byId.get(id) ?? []).map((field) => field.id === prompt.typeInFieldId && typedAnswer !== undefined
-      ? typedComparisonHtml(typedText(sanitizeNoteHtml(field.html)), typedAnswer)
+      ? typedComparisonHtml(typedText(sanitizeNoteHtml(field.html)), typedAnswer, Boolean(template && ignoresAccents(template)))
       : fieldsHtml([field])).join("") : "";
   } else {
     question = fieldsHtml(content.fields.filter((field) => field.role === "prompt"));
@@ -1116,7 +1278,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
     : `${surface === "review" ? "" : question}${showsContent(below, belowText) ? `<hr class="core-card-answer-separator"/>${below}` : ""}`;
   const veiled = veilPictures(body, noteTypeSource?.id === note.noteTypeSourceId ? layoutCss(noteTypeSource).blur : null);
   return {
-    srcdoc: buildSrcdoc(veiled.html, `${themeVariables(theme)}${NOTE_CARD_CSS}${surface === "review" ? REVIEW_ANSWER_CSS : ""}${mathCss}${veiled.css}`, theme.mode, surface === "review"),
+    srcdoc: buildSrcdoc(veiled.html, `${themeVariables(theme)}${NOTE_CARD_CSS}${theme.mode === "dark" ? DARK_LATEX_CSS : ""}${surface === "review" ? REVIEW_ANSWER_CSS : ""}${mathCss}${veiled.css}`, theme.mode, surface === "review"),
     accessibleText: alone ? belowText : notePlainText(body),
     mediaReferences: noteContentMediaRefs(content),
     interactions: [...interactions],
@@ -1126,13 +1288,16 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
 }
 
 interface TypedToken { kind: "correct" | "wrong" | "missing"; text: string }
-export function compareTypedAnswer(expected: string, typed: string): { correct: boolean; typed: TypedToken[]; expected: TypedToken[] } {
-  const a = Array.from(expected.normalize("NFC"));
-  const b = Array.from(typed.normalize("NFC"));
+export function compareTypedAnswer(expected: string, typed: string, ignoresAccents = false): { correct: boolean; typed: TypedToken[]; expected: TypedToken[] } {
+  const letters = (text: string) => ignoresAccents ? text.normalize("NFC").match(/\P{M}\p{M}*/gu) ?? [] : Array.from(text.normalize("NFC"));
+  const plain = (letter: string) => ignoresAccents ? letter.normalize("NFD").replace(/\p{M}/gu, "") : letter;
+  const a = letters(expected);
+  const b = letters(typed);
+  const same = (i: number, j: number) => a[i] === b[j] || plain(a[i]) === plain(b[j]);
   const width = b.length + 1;
   const lengths = new Uint32Array((a.length + 1) * width);
   for (let i = a.length - 1; i >= 0; i -= 1) for (let j = b.length - 1; j >= 0; j -= 1) {
-    lengths[i * width + j] = a[i] === b[j] ? 1 + lengths[(i + 1) * width + j + 1] : Math.max(lengths[(i + 1) * width + j], lengths[i * width + j + 1]);
+    lengths[i * width + j] = same(i, j) ? 1 + lengths[(i + 1) * width + j + 1] : Math.max(lengths[(i + 1) * width + j], lengths[i * width + j + 1]);
   }
   const actual: TypedToken[] = [];
   const target: TypedToken[] = [];
@@ -1146,12 +1311,12 @@ export function compareTypedAnswer(expected: string, typed: string): { correct: 
   let i = 0;
   let j = 0;
   while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) { finishMismatch(); actual.push({ kind: "correct", text: b[j++] }); target.push({ kind: "correct", text: a[i++] }); }
+    if (i < a.length && j < b.length && same(i, j)) { finishMismatch(); actual.push({ kind: "correct", text: b[j++] }); target.push({ kind: "correct", text: a[i++] }); }
     else if (j < b.length && (i === a.length || lengths[i * width + j + 1] >= lengths[(i + 1) * width + j])) { actual.push({ kind: "wrong", text: b[j++] }); wrongCount += 1; }
     else { pendingExpected.push(target.length); target.push({ kind: "missing", text: a[i++] }); }
   }
   finishMismatch();
-  return { correct: expected.normalize("NFC") === typed.normalize("NFC"), typed: actual, expected: target };
+  return { correct: target.length === actual.length && [...target, ...actual].every((token) => token.kind === "correct"), typed: actual, expected: target };
 }
 
 export function evaluateNoteChoice(choice: { kind?: "choice"; mode: "single" | "multiple" | "kprim"; options: ReadonlyArray<{ id: string; correct: boolean }> }, answers: Readonly<Record<string, boolean>>) {

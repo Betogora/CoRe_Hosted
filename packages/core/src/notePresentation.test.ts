@@ -81,7 +81,7 @@ test("Feldrollen gelten auch bei expliziten Abfragereferenzen und beim Vorlesen"
   assert.doesNotMatch(question.accessibleText, /Zusatztext|Privater/);
   assert.equal(question.accessibleText.match(/Hinweistext/g)?.length, 1);
   assert.doesNotMatch(answer.accessibleText, /Privater/);
-  assert.deepEqual((await renderNoteSpeech(graph.note, graph.cards[0], "question", theme)).map((item) => item.fieldId), ["front", "Hinweis"]);
+  assert.deepEqual((await renderNoteSpeech(graph.note, graph.cards[0], "question", theme)).map((item) => item.label), ["front", "Hinweis"]);
 });
 
 test("Bildmasken verdecken fremde Gruppen dauerhaft und decken die aktive Gruppe ohne Scripts auf", async () => {
@@ -153,13 +153,13 @@ test("Medien sind lokal auflösbar, MP4-Sound wird Video und TTS dupliziert kein
 });
 
 test("Formeln einschließlich Lücken und Anki-LaTeX werden vorgerendert; Fehler bleiben sichtbar", async () => {
-  const value = content({ kind: "cloze" }, [field("Text", "prompt", "\\({{c1::\\frac{x}{y}}} + {{c2::z}}\\) [latex]x^2[/latex] [$]y^2[/$] [$$]z^2[/$$] \\[\\unknowncommand\\]")]);
+  const value = content({ kind: "cloze" }, [field("Text", "prompt", "\\({{c1::\\frac{x}{y}}} + {{c2::z}}\\) [latex]x^2[/latex] [$]y^2[/$] [$$]z^2[/$$] \\[\\frac{unvollständig}\\]")]);
   const question = await render(value, "question", "cloze:1");
   const answer = await render(value, "answer", "cloze:1");
   assert.match(question.srcdoc, /class="katex/);
   assert.match(answer.srcdoc, /class="katex/);
   assert.equal(question.diagnostics.filter((diagnostic) => diagnostic.code === "math-error").length, 1);
-  assert.match(question.srcdoc, /<code[^>]*>.*unknowncommand/);
+  assert.match(question.srcdoc, /<code[^>]*>.*unvollständig/);
   assert.equal((question.srcdoc.match(/class="katex-display"/g) ?? []).length, 2);
   assert.doesNotMatch(question.accessibleText, /\[\/?\$/);
   assert.doesNotMatch(answer.srcdoc, /\{\{c/);
@@ -176,19 +176,19 @@ test("Zeichenvergleich unterscheidet richtige, falsche und fehlende Unicode-Zeic
   assert.deepEqual(compareTypedAnswer("Herz", "Hart").expected.filter((token) => token.kind === "wrong").map((token) => token.text), ["e", "z"]);
 });
 
-test("Formeltext bleibt zugänglich ohne doppelte MathML-/HTML-Fassung; gefährliche Befehle werden diagnostiziert", async () => {
+test("Formeltext bleibt zugänglich ohne doppelte MathML-/HTML-Fassung; gefährliche Befehle bleiben ohne Wirkung", async () => {
   const value = basic();
   value.fields[0].html = "\\(x\\)";
   assert.equal((await render(value, "question")).accessibleText.match(/\bx\b/g)?.length, 1);
   value.fields[0].html = "\\(\\href{javascript:alert(1)}{x}\\)";
   const result = await render(value, "question");
-  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === "math-error"));
-  assert.doesNotMatch(result.srcdoc, /href="javascript:/);
+  assert.match(result.srcdoc, /core-math/);
+  assert.doesNotMatch(result.srcdoc, /href="/);
 });
 
 test("Formeldiagnosen der Rückseite bleiben bis zum Aufdecken verborgen", async () => {
   const value = basic();
-  value.fields[1].html = "\\(\\unsupportedcommand\\)";
+  value.fields[1].html = "\\(\\frac{1}\\)";
   assert.deepEqual((await render(value, "question")).diagnostics, []);
   assert.equal((await render(value, "answer")).diagnostics.length, 1);
 });
@@ -236,6 +236,84 @@ test("Vorlesen gibt weder aktive Lückenantworten noch interne Notizfelder preis
   const broken = createNote({ content: value, deckId: "deck" });
   const brokenQuestion = await renderCard({ note: broken.note, card: broken.cards[0], side: "question", surface: "review", theme });
   assert.doesNotMatch(brokenQuestion.accessibleText, /Insulin/);
+});
+
+test("Was KaTeX nicht setzt, zeichnet Ankis MathJax: ohne Adressen und Schriften, unbekannte Befehle rot, mit den Lücken und Definitionen der Karte", async () => {
+  const value = basic();
+  const show = async (html: string, side: "question" | "answer" = "question") => { value.fields[0].html = html; return render(value, side); };
+  const drawn = await show(String.raw`Fall \(\begin{array}{c}a\\\hline\end{array}\bbox[yellow]{x}\)`);
+  assert.deepEqual(drawn.diagnostics, []);
+  assert.match(drawn.srcdoc, /<span class="core-math" role="img" aria-label="[^"]*bbox[^"]*"><svg /);
+  assert.match(drawn.accessibleText, /Fall .*\\bbox\[yellow\]\{x\}$/);
+  const unknown = await show(String.raw`\(\unsupportedcommand + x\)`);
+  assert.deepEqual(unknown.diagnostics, []);
+  assert.match(unknown.srcdoc, /<svg [\s\S]*fill="red"/);
+  const loading = await show(String.raw`\(\bbox[yellow]{x}\mmlToken{mi}[href="https://example.org" style="background:url(https://example.org)"]{x}\)`);
+  assert.doesNotMatch(bodyOf(loading).replace(/aria-label="[^"]*"/g, ""), /example\.org/);
+
+  const defined = await show(String.raw`\(\newcommand{\vek}[1]{\mathbf{#1}}\) \(\vek{a}\) und \(\vek{b} \bbox[yellow]{\vek{c}}\)`, "answer");
+  assert.deepEqual(defined.diagnostics, []);
+  assert.doesNotMatch(defined.srcdoc, /fill="red"/, "auch beim zweiten Mal und in beiden Setzern");
+  const named = await show(String.raw`\(\newcommand{\konz}[1]{\left[\text{#1}\right]}\konz{ES}\)`);
+  assert.match(notePlainText(bodyOf(named)), /ES/);
+  assert.doesNotMatch(bodyOf(named).replace(/<annotation[\s\S]*?<\/annotation>/g, ""), /#1/);
+  const optional = await show(String.raw`\(\newcommand{\vek}[2][x]{\mathbf{#1}_{#2}}\) \(\vek{a} + 1\) und \(\vek[y]{b}\)`);
+  assert.deepEqual(optional.diagnostics, []);
+  assert.equal(bodyOf(optional).match(/class="core-math"/g)?.length, 3, "was KaTeX nicht definieren kann, setzt es auch danach nicht");
+  const dark = { ...theme, mode: "dark" as const, colors: { ...theme.colors, text: "#f5f5f5", surface: "#111111" } };
+  value.fields[0].html = String.raw`\(\bbox[yellow]{x}\)`;
+  const box = createNote({ content: value, deckId: "deck" });
+  const fill = /<g fill="(#[\da-f]{6})" stroke="\1"[^>]*><rect fill="yellow"/i.exec((await renderCard({ note: box.note, card: box.cards[0], side: "question", surface: "review", theme: dark })).srcdoc)?.[1];
+  assert.ok(fill && colorContrast(fill, "#ffff00") >= 4.5, "dunkle Schrift auf gelbem Kasten");
+
+  const cloze = content({ kind: "cloze" }, [field("Text", "prompt", String.raw`\(\bbox[yellow]{ {{c1::geheim}} }\)`)]);
+  assert.doesNotMatch((await render(cloze, "question", "cloze:1")).srcdoc, /geheim/);
+  assert.match((await render(cloze, "question", "cloze:1")).accessibleText, /\{ \[…\] \}$/, "die Beschriftung nennt die Lücke ohne ihre Farbe");
+  assert.match((await render(cloze, "answer", "cloze:1")).srcdoc, /geheim/);
+});
+
+test("MathML steht als Formel da und liest sich mit Hochzahl und Bruchstrich", async () => {
+  const value = basic();
+  value.fields[0].html = '<math><mfrac><msup><mi>x</mi><mn>2</mn></msup><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow></mfrac><mfenced open="[" close="]"><mfenced><mi>y</mi></mfenced></mfenced><maction actiontype="toggle"><mi href="https://example.org">z</mi></maction></math>';
+  const result = await render(value, "question");
+  assert.match(result.srcdoc, /<math><mfrac><msup><mi>x<\/mi><mn>2<\/mn><\/msup>/);
+  assert.match(result.srcdoc, /<mo>\[<\/mo><mrow><mo>\(<\/mo><mi>y<\/mi><mo>\)<\/mo><\/mrow><mo>\]<\/mo>/);
+  assert.doesNotMatch(result.srcdoc, /maction|example\.org/);
+  assert.match(result.accessibleText, / \(x\^2\)\/\(a\+b\)\[\(y\)\]z$/);
+});
+
+test("Vorlesen folgt der Vorlage: Tempo, Stimmen, nur die Lücke, feste Texte und ganze Blöcke", async () => {
+  const fields: Array<[string, NoteField["role"]]> = [["Text", "prompt"], ["Extra", "extra"]];
+  const speak = async (front: string, back: string, side: "question" | "answer") => {
+    const source = layoutSource(["Text", "Extra"], front, back, { kind: 1 });
+    const { note, card } = layoutNote(["Das {{c1::Herz}} pumpt {{c2::Blut}}", "Muskel"], { fields, interaction: { kind: "cloze" }, promptKey: "cloze:1" });
+    return renderNoteSpeech(note, card, side, theme, source);
+  };
+  const front = '<div class="c">{{cloze:Text}}</div>{{tts de_DE voices=Apple_Anna,Microsoft_Hedda speed=1.5:cloze:Text}}';
+  assert.deepEqual(await speak(front, "{{FrontSide}}{{tts de_DE:cloze-only:Text}}[anki:tts lang=en_US]heart: {{Extra}}[/anki:tts]", "question"),
+    [{ language: "de-DE", speed: 1.5, voices: ["Apple_Anna", "Microsoft_Hedda"], label: "Text", text: "Das Lücke pumpt Blut" }]);
+  assert.deepEqual((await speak(front, "{{FrontSide}}{{tts de_DE:cloze-only:Text}}[anki:tts lang=en_US]heart: {{Extra}}[/anki:tts]", "answer")).slice(1).map(({ language, speed, text }) => [language, speed, text]),
+    [["de-DE", 1, "Herz"], ["en-US", 1, "heart: Muskel"]]);
+});
+
+test("Vorlesen übersteht fremde Angaben im Block und liest die Frage einer Auswahlvorlage", async () => {
+  const fields: Array<[string, NoteField["role"]]> = [["Text", "prompt"], ["Mein Feld", "extra"]];
+  const { note, card } = layoutNote(["Das {{c1::Herz}}", "Muskel"], { fields, interaction: { kind: "cloze" }, promptKey: "cloze:1" });
+  const source = layoutSource(["Text", "Mein Feld"], "{{cloze:Text}}", "{{cloze:Text}}[anki:tts lang=de_DE label=100%]fest[/anki:tts]{{tts de_DE:Mein Feld}}", { kind: 1 });
+  assert.deepEqual((await renderNoteSpeech(note, card, "answer", theme, source)).map(({ label, text }) => [label, text]), [["100%", "fest"], ["Mein Feld", "Muskel"]]);
+
+  const graph = createNote({ content: content({ kind: "choice", mode: "single", options: [{ id: "a", html: "Rom", correct: true }, { id: "b", html: "Bern", correct: false }] }, [{ ...field("f0", "prompt", "Welche?"), name: "Frage" }]), deckId: "deck" });
+  const choice = { ...graph.note, noteTypeSourceId: "vorlage", translator: { id: "multiple-choice-for-anki", version: 3 } };
+  const template = layoutSource(["Frage"], "{{cloze:Frage}}{{tts de_DE:cloze:Frage}}<script>build()</script>", "{{cloze:Frage}}", { css: PLAIN_CSS });
+  assert.deepEqual((await renderNoteSpeech(choice, graph.cards[0], "question", theme, template)).map(({ text }) => text), ["Welche?"]);
+});
+
+test("Eine Formel in der Bildbeschreibung bleibt Text", async () => {
+  const value = basic();
+  value.fields[0].html = '<img src="a.png" alt="\\(x^2\\) &amp; \\\\[2mm]"> davor \\[y\\]';
+  const body = bodyOf(await render(value, "question"));
+  assert.match(body, /<img [^>]*alt="&#92;\(x\^2&#92;\) &amp; &#92;&#92;&#91;2mm\]"/);
+  assert.equal(body.match(/class="katex"/g)?.length, 1);
 });
 
 test("Auswahloptionen erhalten denselben sicheren Formel- und Medienrenderer", async () => {
@@ -302,17 +380,23 @@ function layoutSource(names: string[], front: string, back: string, options: { c
   };
 }
 
-async function renderLayout(source: NoteTypeSource | null, values: string[], side: "question" | "answer", options: {
-  fields?: Array<[string, NoteField["role"]]>; interaction?: NoteContent["interaction"]; promptKey?: string; translator?: string; tags?: string[];
-  typedAnswer?: string; surface?: "review" | "preview"; mode?: NotePresentationTheme["mode"]; deckName?: string; layoutMedia?: Record<string, string>; scripts?: CardScripts;
-} = {}) {
+type LayoutNote = {
+  fields?: Array<[string, NoteField["role"]]>; interaction?: NoteContent["interaction"]; promptKey?: string; translator?: string; tags?: string[]; layoutMedia?: Record<string, string>;
+};
+function layoutNote(values: string[], options: LayoutNote) {
   const fields = (options.fields ?? POKEMON_FIELDS).map(([name, role], ordinal): NoteField => ({ id: `f${ordinal}`, name, role, html: values[ordinal] ?? "" }));
   const value = content(options.interaction ?? { kind: "reveal", prompts: [{ key: "anki-0", name: "Bilderkennung", instruction: "", questionFieldIds: ["f1", "f2", "f3"], answerFieldIds: ["f0"], requires: null, typeInFieldId: null }] }, fields);
   value.tags = options.tags ?? [];
   const graph = createNote({ content: value, deckId: "deck", layoutMedia: options.layoutMedia ?? { "_logo.png": "a".repeat(40) } });
   const note = { ...graph.note, noteTypeSourceId: "vorlage", translator: { id: options.translator ?? "generic", version: 3 } };
   const card = graph.cards.find((item) => item.promptKey === (options.promptKey ?? "anki-0"))!;
-  return renderCard({ note, card, side, surface: options.surface ?? "review", theme: { ...theme, mode: options.mode ?? "light" }, typedAnswer: options.typedAnswer, noteTypeSource: source, deckName: options.deckName, scripts: options.scripts });
+  return { note, card };
+}
+
+async function renderLayout(source: NoteTypeSource | null, values: string[], side: "question" | "answer", options: LayoutNote & {
+  typedAnswer?: string; surface?: "review" | "preview"; mode?: NotePresentationTheme["mode"]; deckName?: string; scripts?: CardScripts;
+} = {}) {
+  return renderCard({ ...layoutNote(values, options), side, surface: options.surface ?? "review", theme: { ...theme, mode: options.mode ?? "light" }, typedAnswer: options.typedAnswer, noteTypeSource: source, deckName: options.deckName, scripts: options.scripts });
 }
 
 test("Originallayout setzt Zeilen aus mehreren Feldern wie das Template zusammen", async () => {
@@ -921,10 +1005,10 @@ test("Aus Webseiten eingefügte Formeln erscheinen einmal, gesetzt aus ihrer TeX
   for (const shown of [wikipedia, katex]) {
     assert.equal(shown.match(/<span class="katex">/g)?.length, 1);
     assert.doesNotMatch(shown, /<img|display:\s*none/);
-    assert.match(notePlainText(shown), /^Aufwand O\(n3\) oder mehr$/);
+    assert.match(notePlainText(shown), /^Aufwand O\(n\^3\) oder mehr$/);
   }
   assert.match(sanitizeNoteHtml(`<span style="color:red;display:none">${math}</span>`), /^<span style="color:red">\\\(O\(n\^3\)\\\)<\/span>$/);
-  assert.match(await show("<math><mi>x</mi></math> bleibt"), /x bleibt/);
+  assert.match(await show("<math><mi>x</mi></math> bleibt"), /<math><mi>x<\/mi><\/math> bleibt/);
   assert.match(await show(`${math} und <img alt="b" class="mwe-math-fallback-image-inline" src="b.png">`), /<img/);
   assert.match(sanitizeNoteHtml(math.replace("<mn>3</mn>", "{{c1::<mn>3</mn>}}")), /\{\{c1::3\}\}/);
 });
@@ -1099,6 +1183,9 @@ test("Eine Auswahlfrage zeigt die Texte ihrer Vorlage, aber keine Beschriftung i
   assert.equal((await show("question")).accessibleText, "Fach: Chemie Au?");
   assert.deepEqual((await show("question")).interactions, ["choice"]);
   assert.equal((await show("answer")).accessibleText, "Begründung: Aurum");
+  const deletion = layoutSource(names, "<p>{{cloze:Frage}}</p><script>build()</script>", "<p>{{cloze:Frage}}</p><p>{{Warum}}</p><script>build()</script>", { css: PLAIN_CSS });
+  assert.equal((await show("question", deletion)).accessibleText, "Au?");
+  assert.equal((await show("answer", deletion)).accessibleText, "Aurum", "die Frage steht schon oben");
   const scripted = layoutSource(names, "<div id=q></div><script>build('{{Frage}}')</script>", "<div id=q></div><script>build('{{Warum}}')</script>", { css: PLAIN_CSS });
   assert.equal((await show("question", scripted)).accessibleText, "Au?");
   assert.equal((await show("answer", scripted)).accessibleText, "Warum Aurum");

@@ -44,7 +44,7 @@ const SVG_PAINT = [
   "opacity", "font-family", "font-size", "font-weight", "text-anchor",
 ];
 const SVG_TAGS = Object.fromEntries(Object.entries({
-  svg: ["viewbox", "preserveaspectratio", "width", "height"],
+  svg: ["viewbox", "preserveaspectratio", "x", "y", "width", "height"],
   g: [],
   path: ["d"],
   circle: ["cx", "cy", "r"],
@@ -68,7 +68,18 @@ function sanitizeSvgStyle(value: string) {
   }).map((declaration) => declaration.trim()).join(";");
 }
 
-const allowList: Record<string, string[] | undefined> = { ...getDefaultWhiteList(), ...SVG_TAGS };
+// Formulas as MathML, which every browser sets by itself. Neither links nor `maction`, and nothing that embeds HTML.
+const MATH_ATTRIBUTES = ["display", "displaystyle", "scriptlevel", "mathvariant", "mathcolor", "mathsize"];
+const MATH_TAGS = Object.fromEntries(Object.entries({
+  math: [], mrow: [], mi: [], mn: [], ms: [], mtext: [], msqrt: [], mroot: [], mstyle: [], mphantom: [], merror: [], semantics: [],
+  mo: ["stretchy", "fence", "separator", "symmetric", "largeop", "movablelimits", "form", "lspace", "rspace", "minsize", "maxsize"],
+  mspace: ["width", "height", "depth"], mpadded: ["width", "height", "depth", "lspace", "voffset"], mfrac: ["linethickness"],
+  msub: [], msup: [], msubsup: [], mmultiscripts: [], mprescripts: [], none: [],
+  munder: ["accentunder"], mover: ["accent"], munderover: ["accent", "accentunder"],
+  mtable: [], mtr: [], mtd: ["columnspan", "rowspan"],
+}).map(([tag, attributes]) => [tag, [...attributes, ...MATH_ATTRIBUTES]]));
+
+const allowList: Record<string, string[] | undefined> = { ...getDefaultWhiteList(), ...SVG_TAGS, ...MATH_TAGS };
 for (const tag of ["audio", "img", "label", "main", "mark", "picture", "rb", "rp", "ruby", "rt", "source", "track", "video"]) {
   allowList[tag] ??= [];
 }
@@ -182,7 +193,7 @@ for (const tag of ["audio", "img", "mark", "rb", "rp", "rt", "ruby", "source", "
 for (const tag of Object.keys(noteAllowList)) {
   noteAllowList[tag] = [...NOTE_GLOBAL_ATTRIBUTES, ...(NOTE_TAG_ATTRIBUTES[tag] ?? [])];
 }
-for (const [tag, attributes] of Object.entries(SVG_TAGS)) noteAllowList[tag] = [...NOTE_GLOBAL_ATTRIBUTES, ...attributes];
+for (const [tag, attributes] of Object.entries({ ...SVG_TAGS, ...MATH_TAGS })) noteAllowList[tag] = [...NOTE_GLOBAL_ATTRIBUTES, ...attributes];
 
 function sanitizeNoteStyle(value: string) {
   return value
@@ -260,6 +271,63 @@ export function withoutKatexLayout(html: string): string {
   return output + html.slice(cursor);
 }
 
+const group = (text: string) => /^(?:[\p{L}\p{N}.,]*|.)$/u.test(text) ? text : `(${text})`;
+const MATH_TEXT: Record<string, (parts: string[]) => string> = {
+  msup: ([base, above]) => `${base}^${group(above)}`, mover: ([base, above]) => `${base}^${group(above)}`,
+  msub: ([base, below]) => `${base}_${group(below)}`, munder: ([base, below]) => `${base}_${group(below)}`,
+  msubsup: ([base, below, above]) => `${base}_${group(below)}^${group(above)}`, munderover: ([base, below, above]) => `${base}_${group(below)}^${group(above)}`,
+  mfrac: ([above, below]) => `${group(above)}/${group(below)}`, mroot: ([base, degree]) => `${group(degree)}√${group(base)}`,
+  msqrt: (parts) => `√${group(parts.join(""))}`, mtr: (parts) => parts.join(", "), mtable: (parts) => parts.join("; "),
+};
+/** MathML in one line: `x^2` and `a/b`, where the bare letters would read as `x2` and `ab`. */
+export const mathText = (html: string) => html.replace(/<math\b[^>]*>[\s\S]*?<\/math>/gi, (formula) => {
+  const open: Array<{ tag: string; parts: string[] }> = [{ tag: "", parts: [] }];
+  const close = () => {
+    const { tag, parts } = open.pop()!;
+    const needed = /^m(?:subsup|underover)$/.test(tag) ? 3 : /^m(?:sup|sub|over|under|frac|root)$/.test(tag) ? 2 : 0;
+    open.at(-1)!.parts.push(parts.length < needed || !MATH_TEXT[tag] ? parts.join("") : MATH_TEXT[tag](parts));
+  };
+  for (const [, tag, text] of formula.replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/gi, "").matchAll(/<([^>]*)>|([^<]+)/g)) {
+    if (text !== undefined) { if (text.trim()) open.at(-1)!.parts.push(text.trim()); }
+    else if (!tag.startsWith("/")) { if (!tag.endsWith("/")) open.push({ tag: /^[\w-]*/.exec(tag)![0].toLowerCase(), parts: [] }); }
+    else if (open.length > 1) close();
+  }
+  while (open.length > 1) close();
+  return open[0].parts.join("");
+});
+
+const ENDS_PARAGRAPH = /^(?:p|div|ul|ol|table|h[1-6]|hr|blockquote|pre|section)$/;
+/** Sanitized HTML without the elements that its own markup hides: what a card shows, for whoever reads it as text. */
+export function withoutHidden(html: string): string {
+  if (!/\shidden\b|(?:display|visibility|opacity|font-size)\s*:/i.test(html)) return html;
+  let output = "";
+  let cursor = 0;
+  let hidden: { tag: string; depth: number } | null = null;
+  for (const match of html.matchAll(/<(\/?)([a-z][\w-]*)((?:"[^"]*"|[^>"])*)>/gi)) {
+    const [whole, closing, name, attributes] = match;
+    const tag = name.toLowerCase();
+    // A paragraph without its end reaches to the next block.
+    if (hidden?.tag === "p" && !closing && ENDS_PARAGRAPH.test(tag)) {
+      hidden = null;
+      cursor = match.index;
+    }
+    if (hidden) {
+      if (tag !== hidden.tag || attributes.endsWith("/")) continue;
+      hidden.depth += closing ? -1 : 1;
+      if (hidden.depth) continue;
+      hidden = null;
+    } else {
+      const style = /\sstyle="([^"]*)"/i.exec(attributes)?.[1] ?? "";
+      const hides = /\shidden\b/i.test(attributes.replace(/"[^"]*"/g, "")) || style.split(";").some((declaration) => HIDING_STYLE.test(declaration.replace(/\s*:\s*/, ":").trim()));
+      if (closing || !hides) continue;
+      output += html.slice(cursor, match.index);
+      if (!attributes.endsWith("/") && !/^(?:br|hr|img|source|wbr)$/.test(tag)) hidden = { tag, depth: 1 };
+    }
+    cursor = match.index + whole.length;
+  }
+  return hidden ? output : output + html.slice(cursor);
+}
+
 const clozeCount = (html: string) => html.match(/\{\{c\d/g)?.length;
 
 /** Formulas copied from Wikipedia or a KaTeX page carry their TeX source beside MathML that would end up as loose letters. */
@@ -275,12 +343,28 @@ function pastedFormulas(html: string): string {
   return clozeCount(output) === clozeCount(html) ? output : html;
 }
 
+const FENCED = /<mfenced\b([^>]*)>((?:(?!<mfenced\b)[\s\S])*?)<\/mfenced\s*>/gi;
+/**
+ * MathML as browsers set it: without the source beside it, and with the brackets of `mfenced`, which they no longer draw.
+ * A formula with a deletion inside becomes its letters: the mark of the deletion would not show between its elements.
+ */
+function plainMath(html: string): string {
+  let output = html.replace(/<(annotation(?:-xml)?)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
+  // One pass per level of nesting.
+  for (let level = 0; level < 8 && /<mfenced\b/i.test(output); level += 1) output = output.replace(FENCED, (_match, attributes: string, content: string) => {
+    const bracket = (name: string, usual: string) => new RegExp(`\\s${name}\\s*=\\s*["']([^"'<>]*)["']`, "i").exec(attributes)?.[1] ?? usual;
+    return `<mrow><mo>${bracket("open", "(")}</mo>${content}<mo>${bracket("close", ")")}</mo></mrow>`;
+  });
+  return output.replace(/<math\b[^>]*>[\s\S]*?<\/math\s*>/gi, (formula) => clozeCount(formula) ? formula.replace(/<\/?(?:m(?!ark\b)[a-z]+|semantics|none)\b[^>]*>/gi, "") : formula);
+}
+
 /**
  * Drops elements whose content is no card text, up to the end if unclosed as in a browser, and keeps a `<` that starts
  * no tag, as in `pH < 7`: xss would drop the text up to the next `>`.
  */
 function markupOnly(html: string) {
-  const text = pastedFormulas(html.replace(/<!--[\s\S]*?-->/g, ""));
+  const uncommented = pastedFormulas(html.replace(/<!--[\s\S]*?-->/g, ""));
+  const text = /<math\b/i.test(uncommented) ? plainMath(uncommented) : uncommented;
   // Shapes a drawing only refers to would cover it; its empty elements have no closing tag.
   const drawn = /<svg\b/i.test(text)
     ? text.replace(/<(?:defs|clipPath|mask|marker|pattern|symbol|style|title)\b[^>]*\/>/gi, "").replace(/<(defs|clipPath|mask|marker|pattern|symbol)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")

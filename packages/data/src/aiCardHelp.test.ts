@@ -22,6 +22,11 @@ test("reveal cards send the side the learner saw as question, plus supplements b
   assert.equal(aiCardHelpCard(reveal, { promptKey: "missing" }), null);
 });
 
+test("what the card hides stays out, and MathML reads as a formula", () => {
+  const hidden = note([{ id: "front", role: "prompt", html: 'Wert von <math><msup><mi>x</mi><mn>2</mn></msup></math>?<div style="display:none">intern <div>noch</div> mehr</div> Ende<span hidden> weg</span>' }, { id: "back", role: "answer", html: "4" }], reveal.content.interaction);
+  assert.deepEqual(aiCardHelpCard(hidden, { promptKey: "forward" }), { prompt: "Wert von x^2? Ende", answer: "4" });
+});
+
 test("cloze cards hide only their own gap and answer with its content", () => {
   const cloze = note([{ id: "text", role: "prompt", html: "{{c1::Mitochondrien}} bilden {{c2::ATP::Molekül}}." }], { kind: "cloze" });
   assert.deepEqual(aiCardHelpCard(cloze, { promptKey: "cloze:2" }), { prompt: "Mitochondrien bilden […].", answer: "ATP" });

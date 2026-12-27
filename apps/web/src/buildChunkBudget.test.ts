@@ -49,6 +49,14 @@ test("compressed budgets cover the initial graph, lazy additions and workers", (
   ]);
 });
 
+test("the formula engine for rare cards has budgets of its own", () => {
+  const formulas = { "mathJaxFormula.ts": { file: "assets/formula.js", isDynamicEntry: true, name: "mathJaxFormula" } };
+  assert.deepEqual(findOversizedBuildChunks(formulas, { "assets/formula.js": 1_850_000 }), []);
+  assert.equal(findOversizedBuildChunks(formulas, { "assets/formula.js": 1_850_001 }).length, 1);
+  assert.deepEqual(findCompressedBudgetViolations(formulas, { "assets/formula.js": 625 * 1024 }), []);
+  assert.equal(findCompressedBudgetViolations(formulas, { "assets/formula.js": 625 * 1024 + 1 }).length, 1);
+});
+
 test("modulepreloaded chunks count toward the initial graph instead of the lazy route", () => {
   const preloaded = readModulePreloads('<link rel="modulepreload" crossorigin href="/assets/vendor.js"><script type="module" src="/assets/index.js"></script>');
   assert.deepEqual(preloaded, ["assets/vendor.js"]);

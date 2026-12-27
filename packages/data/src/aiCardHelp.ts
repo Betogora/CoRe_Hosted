@@ -5,12 +5,13 @@ import {
 import { postAiRoute } from "./aiRouteRequest.ts";
 import type { Card, Note, NoteFieldRole } from "#core/coreTypes.ts";
 import type { Database } from "./database.types.ts";
+import { withoutHidden } from "#core/htmlSafety.ts";
 import { notePlainText } from "#core/notePresentation.ts";
 
 const CLOZE = /\{\{c(\d+)::([\s\S]*?)(?:::[\s\S]*?)?\}\}/g;
 
 function plain(html: string) {
-  return notePlainText(html).replace(/\s+/g, " ").trim();
+  return notePlainText(withoutHidden(html)).replace(/\s+/g, " ").trim();
 }
 
 function clip(text: string) {

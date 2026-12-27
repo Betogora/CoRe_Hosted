@@ -10,6 +10,11 @@ export const DEFAULT_INITIAL_GZIP_BYTES = 225 * 1024;
 export const TARGET_INITIAL_GZIP_BYTES = 220 * 1024;
 export const DEFAULT_LAZY_ROUTE_GZIP_BYTES = 200 * 1024;
 export const DEFAULT_WORKER_GZIP_BYTES = 525 * 1024;
+/**
+ * Loaded only for a card with a formula that KaTeX refuses, never ahead. Most of it are the outlines of the glyphs, which
+ * MathJax loads as one.
+ */
+const OWN_BUDGETS: Record<string, { bytes: number; gzipBytes: number }> = { mathJaxFormula: { bytes: 1_850_000, gzipBytes: 625 * 1024 } };
 
 interface ViteManifestEntry {
   file: string;
@@ -69,7 +74,8 @@ export function findCompressedBudgetViolations(
   if (initialBytes > budgets.initial) violations.push({ kind: "initial", name: "initialer Importgraph", bytes: initialBytes, maxBytes: budgets.initial });
   for (const [name, files] of Object.entries(groups.lazyRoutes)) {
     const bytes = total(files);
-    if (bytes > budgets.lazyRoute) violations.push({ kind: "lazy-route", name, bytes, maxBytes: budgets.lazyRoute });
+    const maxBytes = OWN_BUDGETS[name]?.gzipBytes ?? budgets.lazyRoute;
+    if (bytes > maxBytes) violations.push({ kind: "lazy-route", name, bytes, maxBytes });
   }
   for (const file of groups.workers) {
     const bytes = total([file]);
@@ -89,9 +95,10 @@ export function collectBudgetedJavaScriptFiles(manifest: ViteManifest = {}) {
 }
 
 export function findOversizedBuildChunks(manifest: ViteManifest = {}, sizeByFile: Record<string, number> = {}, maxBytes = DEFAULT_MAX_CHUNK_BYTES) {
+  const own = new Map(Object.values(manifest).flatMap(({ file, name = "" }) => name in OWN_BUDGETS ? [[file, OWN_BUDGETS[name].bytes]] : []));
   return collectBudgetedJavaScriptFiles(manifest)
     .map((file) => ({ file, bytes: Number(sizeByFile[file] ?? 0) }))
-    .filter((entry) => entry.bytes > maxBytes)
+    .filter((entry) => entry.bytes > (own.get(entry.file) ?? maxBytes))
     .sort((left, right) => right.bytes - left.bytes);
 }
 
@@ -113,7 +120,7 @@ export async function verifyBuildChunks({ distDirectory = "dist", maxBytes = DEF
   const oversized = findOversizedBuildChunks(manifest, sizeByFile, maxBytes);
   if (oversized.length > 0) {
     const details = oversized.map((entry) => `${entry.file}: ${(entry.bytes / 1000).toFixed(1)} kB`).join("\n");
-    throw new Error(`Build-Chunk-Budget von ${(maxBytes / 1000).toFixed(0)} kB überschritten:\n${details}`);
+    throw new Error(`Build-Chunk-Budget von ${(maxBytes / 1000).toFixed(0)} kB oder eigenes Budget überschritten:\n${details}`);
   }
   const gzipSizeByFile = Object.fromEntries(await Promise.all(compressedFiles.map(async (file) => [file, gzipSync(await readFile(path.join(distDirectory, file))).byteLength])));
   const compressedViolations = findCompressedBudgetViolations(manifest, gzipSizeByFile, undefined, preloadedFiles);

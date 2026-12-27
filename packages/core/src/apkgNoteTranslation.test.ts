@@ -64,6 +64,21 @@ test("Medien werden normalisiert, je SHA-1 einmal übernommen und nur aus src, p
   assert.deepEqual(graph.report.missingMedia, ["fehlt.mp3"]);
 });
 
+test("Ein [latex]-Block, den nur LaTeX setzen kann, wird zum fertigen Bild des Pakets", async () => {
+  const table = String.raw`\begin{tabular}{ll}a &amp; b\\c & d\end{tabular}`;
+  const picture = "latex-e42335b5f3308ff25cd8c15e3d7b88eb55a31d72.png";
+  const translate = async (field: string, name = picture) => {
+    const graph = await translateAnkiPackage(ankiPackage({ models: { 1: basic }, notes: [note("100", "1", [field, "x"])], cards: [card("200", "100")], media: { format: "media-entries", files: [media(name, "aaa")] } }), { importedAt: IMPORTED_AT });
+    return { html: graph.notes[0].content.fields[0].html, media: graph.mediaFiles.map((file) => file.name) };
+  };
+  const drawn = await translate(`Tabelle [latex]${table}[/latex]`);
+  assert.match(drawn.html, new RegExp(`^Tabelle <img class="latex" src="${picture}" alt="[^"]*tabular`));
+  assert.deepEqual(drawn.media, [picture]);
+  assert.match((await translate(`[latex]${table}[/latex]`, "anderes.png")).html, /^\[latex\]/, "ohne Bild im Paket bleibt der Quelltext");
+  const formula = await translate("[latex]$x^2$[/latex]", "latex-5ad3a4d0c3f0eb8c5dd8b8ea2d6f5a4d8c1a0d0e.png");
+  assert.deepEqual([formula.html, formula.media], ["[latex]$x^2$[/latex]", []], "Formeln setzt CoRe selbst");
+});
+
 test("Ungültige Übersetzungen fallen auf eine Feldliste zurück, ohne die Anki-Karte zu verlieren", async () => {
   const choice = model("2", ["Question", "QType (0=kprim,1=mc,2=sc)", "Q_1", "Q_2", "Q_3", "Answers"], [[
     '{{Question}}<table id="qtable"></table><div id="Q_solutions">{{Answers}}</div>', "{{Question}}",

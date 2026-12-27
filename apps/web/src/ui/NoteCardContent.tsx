@@ -2,7 +2,7 @@ import React from "react";
 import { Volume2 } from "lucide-react";
 import type { Card, Note } from "#core/coreTypes.ts";
 import { resolvePresentationMedia } from "#core/presentationFrame.ts";
-import { NOTE_THEME_COLORS, noteHasMath, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationResult, type NotePresentationTheme } from "#core/notePresentation.ts";
+import { DRAWN_FORMULA_CSS, formulasUnavailable, NOTE_THEME_COLORS, noteHasMath, notePlainText, renderCard, renderNoteChoiceOptions, renderNoteSpeech, type NotePresentationResult, type NotePresentationTheme, type SpokenText } from "#core/notePresentation.ts";
 import { ActionButton } from "./actionUi.tsx";
 import { ChoiceOptionList } from "./ChoiceOptionList.tsx";
 import { StatusMessage } from "./feedbackUi.tsx";
@@ -25,7 +25,18 @@ export interface NoteCardContentProps {
   concealed?: boolean;
 }
 
-type Speech = Awaited<ReturnType<typeof renderNoteSpeech>>;
+/** The voice the author named, if the device has it: `Apple_Samantha` is its "Samantha". */
+function preferredVoice(names: string[]) {
+  const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const voices = window.speechSynthesis.getVoices();
+  return names.map((name) => plain(name.replace(/^[a-z]+_/i, ""))).flatMap((name) => voices.find((voice) => name && ` ${plain(voice.name)} `.includes(` ${name} `)) ?? [])[0] ?? null;
+}
+
+/** The field that is read, or the words themselves where two of the same field stand side by side. */
+function speechName(item: SpokenText, all: SpokenText[]) {
+  if (all.filter(({ label }) => label === item.label).length === 1) return item.label || "Text";
+  return `„${item.text.length > 24 ? `${item.text.slice(0, 24).trimEnd()} …` : item.text}“`;
+}
 
 function readTheme(): NotePresentationTheme | null {
   if (typeof document === "undefined") return null;
@@ -41,7 +52,7 @@ interface CardBundle {
   /** The answer side without typed input; a typed answer renders its comparison separately. */
   answer: NotePresentationResult;
   options: Array<{ id: string; html: string }>;
-  speech: Record<"question" | "answer", Speech>;
+  speech: Record<"question" | "answer", SpokenText[]>;
   mathCss: string;
   scripts: ReturnType<typeof createCardScripts>;
 }
@@ -66,13 +77,13 @@ function cardBundle(note: Note, card: Card, surface: NonNullable<NoteCardContent
     const scripts = createCardScripts(shownMedia(note, noteTypeSource), card, layout.loadMediaText);
     const side = (side: "question" | "answer") => renderCard({ note, card, side, surface, theme, mathCss, noteTypeSource, deckName, scripts: scripts.after(NO_EVENTS) });
     const [question, answer, options, questionSpeech, answerSpeech] = await Promise.all([
-      side("question"), side("answer"), renderNoteChoiceOptions(note, theme), renderNoteSpeech(note, card, "question", theme), renderNoteSpeech(note, card, "answer", theme),
+      side("question"), side("answer"), renderNoteChoiceOptions(note, theme), renderNoteSpeech(note, card, "question", theme, noteTypeSource, deckName), renderNoteSpeech(note, card, "answer", theme, noteTypeSource, deckName),
     ]);
     return { question, answer, options, speech: { question: questionSpeech, answer: answerSpeech }, mathCss, scripts };
   })();
   const entry: BundleEntry = { layout, promise };
   const forget = () => { if (entries.get(key) === entry) entries.delete(key); };
-  promise.then((value) => { entry.value = value; if (value.scripts.unavailable()) forget(); }, forget);
+  promise.then((value) => { entry.value = value; if (value.scripts.unavailable() || formulasUnavailable()) forget(); }, forget);
   entries.set(key, entry);
   return entry;
 }
@@ -260,9 +271,11 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
     const next = [...events, { side, target, ...(value === undefined ? {} : { value }) }];
     void renderAfter(next).then((survived) => { if (!survived) return; setClicks({ reps, events: next }); setShown({ reps, value: survived }); }, () => undefined).finally(() => { clicking.current = false; });
   } : undefined;
-  const speak = (item: Speech[number]) => {
+  const speak = (item: SpokenText) => {
     const utterance = new SpeechSynthesisUtterance(item.text);
     utterance.lang = item.language;
+    utterance.rate = item.speed;
+    utterance.voice = preferredVoice(item.voices);
     utterance.onerror = (event) => { if (event.error !== "canceled" && event.error !== "interrupted") setSpeechError("Der Text konnte nicht vorgelesen werden."); };
     setSpeechError("");
     window.speechSynthesis.cancel();
@@ -273,7 +286,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
   const column = original || interaction.kind === "image-occlusion" ? "" : "mx-auto w-full max-w-[50rem]";
 
   return <div {...host} className={`${host.className} ${column}`.trim()}>
-    {presentation.mathCss && interaction.kind === "choice" && !concealed ? <style>{presentation.mathCss}</style> : null}
+    {presentation.mathCss && interaction.kind === "choice" && !concealed ? <style>{presentation.mathCss + DRAWN_FORMULA_CSS}</style> : null}
     {(oneFrame && prepared === "shown") || !questionFrame ? null : <CardPresentationSurface {...frameProps} presentation={oneFrame && answerResult ? answerResult : presentation.question} title={concealed ? "Nächste Karte" : oneFrame && answerResult ? "Aufgedeckte Karte" : "Frage"} concealed={concealed} showing={`${reps}:${oneFrame && answerResult ? "answer" : "question"}`} scrollTargetId={original && answerResult && surface === "review" ? "answer" : undefined} onAction={oneFrame && answerResult ? onAction("answer", answerResult) : onAction("question", presentation.question)} onLoad={() => setQuestionLoaded(true)} />}
 
     {typeIn && !revealed && !concealed ? <div className="grid gap-2">
@@ -297,7 +310,7 @@ function NoteCardContentBody({ note, card, revealed, onReveal, surface = "review
     {diagnostics.length && !concealed ? <StatusMessage tone="warning">{diagnostics.map((item, index) => <p key={index}>{item.message}</p>)}</StatusMessage> : null}
 
     {speech.length && !concealed ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {speech.map((item) => <ActionButton key={item.fieldId} variant="secondary" icon={Volume2} disabled={typeof window === "undefined" || !("speechSynthesis" in window)} onClick={() => speak(item)}>{item.label} vorlesen</ActionButton>)}
+      {speech.map((item, index) => <ActionButton key={index} variant="secondary" icon={Volume2} disabled={typeof window === "undefined" || !("speechSynthesis" in window)} onClick={() => speak(item)}>{speechName(item, speech)} vorlesen</ActionButton>)}
     </div> : null}
     {speechError ? <StatusMessage tone="error" announce="assertive">{speechError}</StatusMessage> : null}
   </div>;
