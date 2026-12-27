@@ -8,7 +8,7 @@ import type { AccountMediaStore } from "./mediaStore.ts";
 import type { useLearningContent } from "./useLearningContent.ts";
 import type { useToast } from "./ui/feedbackUi.tsx";
 
-const UNSENT_CHANGES = "Nicht alle Änderungen dieses Geräts sind schon in der Cloud. Versuche es mit Verbindung noch einmal.";
+const UNSENT_CHANGES = "Einige Änderungen sind noch nicht synchronisiert. Geh online und versuche es erneut.";
 
 function saveFile(file: Blob, name: string) {
   const link = document.createElement("a"), url = URL.createObjectURL(file);
@@ -52,12 +52,12 @@ export function useAccountData({ cloud, user, workspace, mediaStore, learningCon
       });
       saveFile(file, `CoRe-Daten-${new Date().toLocaleDateString("sv-SE")}.zip`);
       const missing = missingMedia + media.progress.total - media.progress.completed;
-      showToast(missing ? `Heruntergeladen. ${missing.toLocaleString("de-DE")} ${missing === 1 ? "Mediendatei fehlt" : "Mediendateien fehlen"} in der Cloud.` : "Deine Daten sind heruntergeladen.");
+      showToast(missing ? `Download fertig. Im Konto ${missing === 1 ? "fehlt 1 Bild oder Ton" : `fehlen ${missing.toLocaleString("de-DE")} Bilder oder Töne`}.` : "Deine Daten sind heruntergeladen.");
     } catch (error) {
       if (signal.aborted) return;
       // Other files of the archive may still be loading.
       controller.abort();
-      showToast(formatCloudAuthError(error, "Der Download ist fehlgeschlagen. Versuche es noch einmal."), { tone: "error" });
+      showToast(formatCloudAuthError(error, "Der Download hat nicht geklappt. Versuche es erneut."), { tone: "error" });
     } finally {
       running.current = null;
       setDownloadPercent(null);

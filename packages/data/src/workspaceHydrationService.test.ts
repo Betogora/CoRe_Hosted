@@ -239,7 +239,7 @@ test("die Statistik nennt offline eine Auswahl ohne gespeicherten Kontostand", a
   const repository = await openTestRepository({ userId, initialState: workspace(userId, [], []), device: createTestDevice() });
   const service = createWorkspaceHydrationService({ repository, mediaStore: () => null, client: { async rpc() { throw new Error("offline"); } } });
   await withNavigator({ onLine: false }, async () => {
-    await assert.rejects(service.queryStatistics({ period: "30d", deckIds: "all", now: "2026-08-21T12:00:00.000Z", timeZone: "UTC" }), /keine vollständige Offline-Statistik/);
+    await assert.rejects(service.queryStatistics({ period: "30d", deckIds: "all", now: "2026-08-21T12:00:00.000Z", timeZone: "UTC" }), /fehlen offline noch Daten/);
   });
   repository.close();
 });
@@ -350,7 +350,7 @@ test("ein lokal erstellter, noch nicht hochgeladener Inhalt öffnet sich aus der
     const loaded = await service.loadNoteGraph("note-local");
     assert.equal(loaded.note.id, "note-local");
     assert.deepEqual(loaded.cards.map((card) => card.id), ["card-local"]);
-    await assert.rejects(service.loadNoteGraph("note-unbekannt"), /in der Cloud nicht mehr verfügbar/);
+    await assert.rejects(service.loadNoteGraph("note-unbekannt"), /konnte nicht geladen werden/);
   });
 });
 
@@ -459,7 +459,7 @@ test("summary material loads beyond the first catalog page and deduplicates note
     assert.equal(loaded.notes.length, 55);
     assert.deepEqual(new Set(loaded.decks[0].cards.map(card => card.id)), new Set(cards.map(card => card.id)));
     assert.ok(loaded.notes.every(note => note.content.fields.length > 0));
-    await assert.rejects(service.prepareContentDecks(["missing"]), /nicht mehr verfügbar/);
+    await assert.rejects(service.prepareContentDecks(["missing"]), /Diesen Stapel gibt es nicht mehr/);
     const counts: number[] = [];
     await assert.rejects(service.prepareContentDecks([deck.id], { budget: (count) => { counts.push(count); if (count > 20) throw new Error("zu umfangreich"); } }), /zu umfangreich/);
     assert.deepEqual(counts, [25]);

@@ -129,7 +129,7 @@ test("[Vertrag: typgerechter Basic-Lebenszyklus] @beta-core Basic erstellen, bea
   expect("versionLog" in savedCard.note).toBe(false);
   const sourceUrl = page.url();
   await page.getByTestId("card-detail-dialog").getByRole("button", { name: "Duplizieren", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Kopie unter der Karte angelegt." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Kopie unter der Karte eingefügt." })).toBeVisible();
   await expect(page).toHaveURL(sourceUrl);
   const copiedState = await readActiveAccountState(page);
   const copiedDeck = copiedState.decks.find((candidate: { id: string }) => candidate.id === deck.id);
@@ -411,7 +411,7 @@ test("[Vertrag: KI-Basic-Variante] @golden-e2e @beta-core @hosted-core abgefange
   await expect(generateButton).toBeDisabled();
   await expect(generateButton).toHaveAttribute("aria-busy", "true");
   releaseProvider();
-  await expect(page.getByRole("status").filter({ hasText: "Variante generiert." }).last()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Variante erstellt." }).last()).toBeVisible();
 
   await expect.poll(async () => {
     const state = await readActiveAccountState(page);
@@ -783,7 +783,7 @@ test("[Vertrag: typgerechter Cloze-Lebenszyklus] @beta-core jede Lückengruppe b
   await page.getByRole("textbox", { name: "Feld Zusatzinfo", exact: true }).fill("Zellatmung und Phosphorylierung");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   const removalDialog = page.getByRole("dialog", { name: "Karten entfernen?" });
-  await expect(removalDialog).toContainText("Durch diese Änderung entfällt diese Karte samt ihrem Lernstand:");
+  await expect(removalDialog).toContainText("Mit dieser Änderung wird diese Karte samt Lernstand gelöscht:");
   await expect(removalDialog.getByTestId("removed-cards")).toContainText("Lücke 2");
   await removalDialog.getByRole("button", { name: "Weiter bearbeiten" }).click();
   await expect(removalDialog).toHaveCount(0);
@@ -829,7 +829,7 @@ test("[Vertrag: Bildverdeckung erstellen und bearbeiten] @beta-core gezeichnete 
   await occlusion.getByRole("button", { name: "Auswählen", exact: true }).click();
   await occlusion.locator('[data-mask-id="mask-1"]').click();
   await occlusion.getByRole("button", { name: "Löschen", exact: true }).click();
-  await expect(page.getByTestId("draft-change-summary")).toContainText("1 Karte entfällt (Maske 1)");
+  await expect(page.getByTestId("draft-change-summary")).toContainText("Beim Speichern: 1 gelöscht (Maske 1).");
   await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
   const removalDialog = page.getByRole("dialog", { name: "Karten entfernen?" });
   await expect(removalDialog.getByTestId("removed-cards")).toContainText("Maske 1");
@@ -842,7 +842,7 @@ test("[Vertrag: typgerechter Multiple-Choice-Lebenszyklus] @beta-core Optionen, 
   const deckName = "Lebenszyklus Multiple Choice";
   await openManualCreation(page, deckName, "multiple-choice");
   await page.getByRole("button", { name: "Karte speichern" }).click();
-  await expect(page.getByText("Bitte eine Frage eingeben.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Gib eine Frage ein.", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Multiple-Choice-Frage" })).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("textbox", { name: "Antwortoption 1", exact: true })).toHaveAttribute("aria-invalid", "true");
   await page.getByRole("textbox", { name: "Multiple-Choice-Frage" }).fill("Welche Option ist richtig?");

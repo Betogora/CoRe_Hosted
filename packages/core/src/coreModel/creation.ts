@@ -46,24 +46,24 @@ function additionalFieldId(id: string | undefined, index: number, used: Set<stri
 export function validateManualNoteInput(input: ManualNoteInput): ManualNoteErrors {
   const errors: ManualNoteErrors = {};
   if (input.kind === "cloze") {
-    if (!hasCardRichTextContent(input.front)) errors.front = "Bitte einen Cloze-Text eingeben.";
-    else if (!clozeOrdinals(input.front)?.length || /\{\{c\d+::\s*\}\}/i.test(input.front)) errors.front = "Bitte gültige Lücken wie {{c1::Begriff}} verwenden.";
+    if (!hasCardRichTextContent(input.front)) errors.front = "Der Lückentext ist noch leer.";
+    else if (!clozeOrdinals(input.front)?.length || /\{\{c\d+::\s*\}\}/i.test(input.front)) errors.front = "Markiere mindestens eine Lücke, zum Beispiel {{c1::Begriff}}.";
     return errors;
   }
   if (isChoice(input.kind)) {
-    if (!hasCardRichTextContent(input.front)) errors.front = "Bitte eine Frage eingeben.";
+    if (!hasCardRichTextContent(input.front)) errors.front = "Gib eine Frage ein.";
     const options = (input.answerOptions ?? []).map((option) => String(option).trim());
     const nonEmpty = options.filter(Boolean);
-    if (nonEmpty.length < 2) errors.options = "Bitte mindestens zwei nichtleere Antwortoptionen eingeben.";
-    else if (nonEmpty.length !== options.length) errors.options = "Bitte leere Antwortoptionen ausfüllen oder entfernen.";
-    else if (new Set(nonEmpty.map((option) => option.toLocaleLowerCase("de-DE"))).size !== nonEmpty.length) errors.options = "Antwortoptionen müssen eindeutig sein.";
+    if (nonEmpty.length < 2) errors.options = "Gib mindestens zwei Antworten ein.";
+    else if (nonEmpty.length !== options.length) errors.options = "Fülle leere Antworten aus oder entferne sie.";
+    else if (new Set(nonEmpty.map((option) => option.toLocaleLowerCase("de-DE"))).size !== nonEmpty.length) errors.options = "Zwei Antworten sind gleich.";
     const indices = [...new Set(input.correctOptionIndices ?? [])].filter((index) => Number.isInteger(index) && index >= 0 && index < options.length && Boolean(options[index]));
-    if (input.kind === "single-choice" && indices.length !== 1) errors.correctOptions = "Bitte genau eine gültige richtige Antwort auswählen.";
-    if (input.kind === "multiple-choice" && indices.length === 0) errors.correctOptions = "Bitte mindestens eine gültige richtige Antwort auswählen.";
+    if (input.kind === "single-choice" && indices.length !== 1) errors.correctOptions = "Markiere genau eine richtige Antwort.";
+    if (input.kind === "multiple-choice" && indices.length === 0) errors.correctOptions = "Markiere mindestens eine richtige Antwort.";
     return errors;
   }
-  if (!hasCardRichTextContent(input.front)) errors.front = "Bitte eine Vorderseite eingeben.";
-  if (!hasCardRichTextContent(input.back)) errors.back = "Bitte eine Rückseite eingeben.";
+  if (!hasCardRichTextContent(input.front)) errors.front = "Gib eine Vorderseite ein.";
+  if (!hasCardRichTextContent(input.back)) errors.back = "Gib eine Rückseite ein.";
   return errors;
 }
 

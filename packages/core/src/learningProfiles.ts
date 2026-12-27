@@ -94,7 +94,7 @@ const presetDefinitions = {
   standard: {
     id: "standard",
     label: "Standard",
-    description: "Ausgewogen für kontinuierliches Lernen.",
+    description: "Für regelmäßiges Lernen.",
     settings: {
       newCardsPerDay: 20,
       maximumReviewsPerDay: 200,
@@ -117,7 +117,7 @@ const presetDefinitions = {
   intensive: {
     id: "intensive",
     label: "Intensiv",
-    description: "Höhere Zielerinnerung und engere Wiederholungen.",
+    description: "Du vergisst weniger, wiederholst aber öfter.",
     settings: {
       newCardsPerDay: 30,
       maximumReviewsPerDay: 300,
@@ -140,7 +140,7 @@ const presetDefinitions = {
   relaxed: {
     id: "relaxed",
     label: "Entspannt",
-    description: "Weniger neue Karten und längere Abstände.",
+    description: "Weniger neue Karten, längere Abstände.",
     settings: {
       newCardsPerDay: 10,
       maximumReviewsPerDay: 100,

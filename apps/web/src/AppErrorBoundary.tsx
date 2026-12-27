@@ -19,7 +19,7 @@ function AppErrorFallback({ onReload, onOpenHome }: AppErrorFallbackProps) {
           </div>
         </div>
         <p className="core-body mt-6 text-core-muted">
-          Lade die Seite neu oder öffne die Startseite. Nicht synchronisierte Änderungen seit dem letzten erfolgreichen Speichern können verloren gehen.
+          Noch nicht synchronisierte Änderungen können verloren gehen. Lade die Seite neu oder gehe zur Startseite.
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <ActionButton type="button" variant="primary" icon={RefreshCw} onClick={onReload}>Seite neu laden</ActionButton>

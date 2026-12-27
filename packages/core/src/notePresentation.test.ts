@@ -565,7 +565,7 @@ test("Ohne eigenes Design, mit Script oder Button und außerhalb des generischen
 test("Eine leere Vorderseite fällt mit Hinweis auf das CoRe-Design zurück", async () => {
   const result = await renderLayout(layoutSource(POKEMON_NAMES, '<div class="ziel">{{#Hinweis}}{{Hinweis}}{{/Hinweis}}</div>', ""), pokemon, "question");
   assert.equal(result.layout, "core");
-  assert.deepEqual(result.diagnostics.map((item) => item.message), ["Originallayout nicht darstellbar."]);
+  assert.deepEqual(result.diagnostics.map((item) => item.message), ["Das ursprüngliche Anki-Layout lässt sich nicht anzeigen."]);
   assert.match(result.accessibleText, /\?\?\? X/);
 });
 
@@ -885,6 +885,18 @@ test("Feldnamen mit spitzer Klammer, Hinweise und Quellen hinter Bedienelementen
   assert.match(bodyOf(answer), /house.*Ein Gebäude.*<a class="core-source-link" href="https:\/\/example\.com\/haus"/);
 });
 
+test("Ein Ton im Feld zählt beim Eintippen nicht mit", async () => {
+  const interaction = asks(["f0"], ["f1"]);
+  if (interaction.kind === "reveal") interaction.prompts[0].typeInFieldId = "f1";
+  const fields: Array<[string, NoteField["role"]]> = [["Frage", "prompt"], ["Antwort", "answer"]];
+  for (const css of [undefined, PLAIN_CSS]) {
+    const source = layoutSource(["Frage", "Antwort"], "{{Frage}}{{type:Antwort}}", "{{FrontSide}}<hr id=answer>{{type:Antwort}}", css ? { css } : {});
+    const shown = await renderLayout(source, ["dog", "Hund[sound:ton.mp3]"], "answer", { fields, interaction, typedAnswer: "Hund" });
+    assert.match(bodyOf(shown), /data-correct="true"/);
+    assert.doesNotMatch(bodyOf(shown), /sound:|data-correct="false"/);
+  }
+});
+
 test("Der Eintippvergleich steht auf der Antwort, auch wenn die Vorlage nur vorn nach der Eingabe fragt", async () => {
   const source = layoutSource(["Frage", "Antwort"], "{{Frage}}{{type:Antwort}}", "{{FrontSide}}<hr id=answer>Merksatz", { css: PLAIN_CSS });
   const interaction = asks(["f0"], ["f1"]);
@@ -911,6 +923,7 @@ test("Aus Webseiten eingefügte Formeln erscheinen einmal, gesetzt aus ihrer TeX
     assert.doesNotMatch(shown, /<img|display:\s*none/);
     assert.match(notePlainText(shown), /^Aufwand O\(n3\) oder mehr$/);
   }
+  assert.match(sanitizeNoteHtml(`<span style="color:red;display:none">${math}</span>`), /^<span style="color:red">\\\(O\(n\^3\)\\\)<\/span>$/);
   assert.match(await show("<math><mi>x</mi></math> bleibt"), /x bleibt/);
   assert.match(await show(`${math} und <img alt="b" class="mwe-math-fallback-image-inline" src="b.png">`), /<img/);
   assert.match(sanitizeNoteHtml(math.replace("<mn>3</mn>", "{{c1::<mn>3</mn>}}")), /\{\{c1::3\}\}/);

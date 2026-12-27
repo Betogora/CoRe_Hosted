@@ -58,9 +58,9 @@ export function VariantSelectionDialog({ selectedCount, count, onGenerate, onClo
         ))}
       </dl>
       <p className="mt-4 core-body text-core-secondary" role="status">
-        {error || (!candidates ? "Die Karten werden geprüft …"
-          : missing === 0 ? "Für diese Auswahl gibt es nichts zu generieren."
-            : missing === 1 ? "1 neue Variante wird generiert." : `${missing.toLocaleString("de-DE")} neue Varianten werden generiert.`)}
+        {error || (!candidates ? "Karten werden geprüft …"
+          : missing === 0 ? "Für diese Karten gibt es nichts zu erstellen."
+            : missing === 1 ? "1 neue Variante wird erstellt." : `${missing.toLocaleString("de-DE")} neue Varianten werden erstellt.`)}
       </p>
     </DialogFrame>
   );

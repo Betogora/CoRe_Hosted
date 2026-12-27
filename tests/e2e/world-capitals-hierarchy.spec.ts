@@ -463,7 +463,7 @@ test("learning rows activate directly while expand and settings remain independe
   await expect(deckNameInput).toBeFocused();
   await expect(deckNameInput).toHaveValue("");
   await expect(parentSelect).toContainText("Welt-Hauptstädte / Europa");
-  await expect(page.getByText("Unterstapel „Europa Ergänzung“ angelegt.")).toBeVisible();
+  await expect(page.getByText("Unterstapel „Europa Ergänzung“ erstellt.")).toBeVisible();
 
   await rootRow.getByRole("button", { name: "Unterstapel von Welt-Hauptstädte ausblenden" }).click();
   await expect(europeRow).toBeHidden();
@@ -510,7 +510,7 @@ test("deck presentation form saves name, icon and color together", async ({ page
 
   await nameInput.fill("   ");
   await saveButton.click();
-  await expect(page.getByRole("alert")).toHaveText("Bitte gib einen Stapelnamen ein.");
+  await expect(page.getByRole("alert")).toHaveText("Gib dem Stapel einen Namen.");
   await nameInput.fill("Europa kompakt");
   await expect(page.getByRole("alert")).toBeHidden();
 
@@ -658,7 +658,7 @@ test("learning drag-and-drop handles child, root, no-op and invalid targets with
   await expect(africaRow).toHaveAttribute("data-deck-depth", "1");
 
   await dispatchTopLevelDrop(page, southAmericaRow, "learn-top-drop-zone");
-  await expect(page.getByRole("status")).toContainText("Stapel bleibt an dieser Stelle.");
+  await expect(page.getByRole("status")).toContainText("Stapel nicht verschoben.");
   await expect.poll(() => storedParentDeckId(page, DECK_IDS.southAmerica)).toBe(null);
 
   await dispatchDeckDrop(page, rootRow, europeRow);
@@ -708,7 +708,7 @@ test("unlimited logical hierarchy keeps deep drag, subtree moves, dialogs and vi
   await expect.poll(() => storedParentDeckId(page, deepLevel(12))).toBe(deepLevel(11));
 
   await dispatchDeckDrop(page, leafRow, level(12));
-  await expect(page.getByRole("status")).toContainText("Stapel bleibt an dieser Stelle.");
+  await expect(page.getByRole("status")).toContainText("Stapel nicht verschoben.");
 
   await dispatchTopLevelDrop(page, subtreeRow, "learn-top-drop-zone");
   await expect.poll(() => storedParentDeckId(page, DEEP_DECK_IDS.subtree)).toBe(null);

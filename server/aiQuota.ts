@@ -24,7 +24,7 @@ export function createAiQuota(env: Record<string, string | undefined>, fetchImpl
     global: { fetch: fetchImpl, headers: { ...CORE_API_HEADERS, "x-core-server-key": serverKey } },
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   }) : null;
-  const unavailable = () => new HttpError(503, "quota_unavailable", "Dein KI-Kontingent kann gerade nicht geprüft werden.");
+  const unavailable = () => new HttpError(503, "quota_unavailable", "Dein KI-Kontingent lässt sich gerade nicht prüfen. Versuche es später erneut.");
   return {
     async reserve(accessToken, { feature, jobId }) {
       if (!client) throw unavailable();

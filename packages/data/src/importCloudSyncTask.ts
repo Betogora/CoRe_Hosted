@@ -8,7 +8,7 @@ export interface ImportCloudSyncTask {
 }
 
 function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : "Die Cloud-Synchronisierung ist fehlgeschlagen.";
+  return error instanceof Error ? error.message : "Synchronisieren fehlgeschlagen.";
 }
 
 export function createImportCloudSyncTask(run: () => Promise<ImportCloudSyncResult>): ImportCloudSyncTask {

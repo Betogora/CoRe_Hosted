@@ -108,7 +108,7 @@ async function uploadSmall(client: any, file: CloudMediaFile, path: string) {
   if (!file.blob) throw mediaError("storage", "Für den Medien-Upload fehlen die Dateidaten.");
   const { error } = await client.storage.from(CORE_MEDIA_BUCKET).upload(path, file.blob, { contentType: file.mimeType, upsert: false });
   if (!error) return "uploaded" as const;
-  if (classifyMediaError(error) !== "duplicate") throw mediaError(classifyMediaError(error), "Das Medium konnte nicht hochgeladen werden.", error);
+  if (classifyMediaError(error) !== "duplicate") throw mediaError(classifyMediaError(error), "Hochladen fehlgeschlagen. Versuche es erneut.", error);
   await verifyStoredObject(client, path, file.size);
   return "reused" as const;
 }
@@ -142,11 +142,11 @@ async function uploadLarge(client: any, supabaseUrl: string, userId: string, fil
           try { resolve(await run()); } catch (restartError) { reject(restartError); }
           return;
         }
-        reject(mediaError(kind, "Der fortsetzbare Medien-Upload ist fehlgeschlagen.", error));
+        reject(mediaError(kind, "Hochladen fehlgeschlagen. Starte es erneut.", error));
       },
     });
     control.setActiveUpload(upload);
-    control.setCancelHandler(() => reject(mediaError("cancelled", "Der Medien-Upload wurde abgebrochen.")));
+    control.setCancelHandler(() => reject(mediaError("cancelled", "Hochladen abgebrochen.")));
     void upload.findPreviousUploads().then((previous) => {
       if (previous[0] && !restarted) upload.resumeFromPreviousUpload(previous[0]);
       upload.start();
@@ -191,7 +191,7 @@ export async function uploadMediaFiles({ client, supabaseUrl, userId, files, con
   const existingBySha1 = new Map((await selectMediaFiles(client, userId, unique.map((file) => file.sha1))).map((row) => [row.sha1, row]));
   const processFile = async (file: CloudMediaFile) => {
     await control.waitUntilResumed();
-    if (control.isCancelled()) throw mediaError("cancelled", "Der Medien-Upload wurde abgebrochen.");
+    if (control.isCancelled()) throw mediaError("cancelled", "Hochladen abgebrochen.");
     const sha1 = requireSha1(file.sha1);
     const path = accountMediaPath(userId, sha1);
     const existing = existingBySha1.get(sha1);
@@ -217,7 +217,7 @@ export async function uploadMediaFiles({ client, supabaseUrl, userId, files, con
       }, { onConflict: "user_id,sha1", ignoreDuplicates: true });
       if (error) throw mediaError(classifyMediaError(error), "Die Mediendatei konnte nicht gespeichert werden.", error);
     }
-    if (control.isCancelled()) throw mediaError("cancelled", "Der Medien-Upload wurde abgebrochen.");
+    if (control.isCancelled()) throw mediaError("cancelled", "Hochladen abgebrochen.");
     activeBytes -= inFlightBytes.get(file) ?? 0;
     inFlightBytes.delete(file);
     completedBytes += file.size;

@@ -135,7 +135,7 @@ const options: IFilterXSSOptions = {
 
 const cardHtmlFilter = new FilterXSS(options);
 
-const NOTE_GLOBAL_ATTRIBUTES = ["class", "title", "dir", "lang", "style"];
+const NOTE_GLOBAL_ATTRIBUTES = ["class", "title", "dir", "lang", "style", "hidden"];
 const NOTE_TAG_ATTRIBUTES: Record<string, string[]> = {
   a: ["href"],
   audio: ["src", "controls"],
@@ -174,6 +174,8 @@ const NOTE_STYLE_PROPERTIES = new Set([
   "vertical-align",
 ]);
 const RELATIVE_FONT_SIZE = /^(?:\d+(?:\.\d+)?(?:em|rem|%)|smaller|larger)$/i;
+/** Without these the note would show what its author hides, which may be the solution. */
+const HIDING_STYLE = /^(?:display:none|visibility:(?:hidden|collapse)|opacity:0*(?:\.0+|0)%?|font-size:0(?:\.0+)?[a-z%]*)(?:\s*!important)?$/i;
 const PERCENT_WIDTH = /^\d+(?:\.\d+)?%$/;
 const noteAllowList: Record<string, string[] | undefined> = getDefaultWhiteList();
 for (const tag of ["audio", "img", "mark", "rb", "rp", "rt", "ruby", "source", "video"]) noteAllowList[tag] = [];
@@ -190,6 +192,7 @@ function sanitizeNoteStyle(value: string) {
       if (separator <= 0) return [];
       const property = declaration.slice(0, separator).trim().toLowerCase();
       const propertyValue = declaration.slice(separator + 1).trim();
+      if (HIDING_STYLE.test(`${property}:${propertyValue}`)) return [`${property}:${propertyValue}`];
       if (!SAFE_CSS_VALUE.test(propertyValue)) return [];
       if (property === "font-size") return RELATIVE_FONT_SIZE.test(propertyValue) ? [`${property}:${propertyValue}`] : [];
       if (property === "width") return PERCENT_WIDTH.test(propertyValue) ? [`${property}:${propertyValue}`] : [];
@@ -207,7 +210,7 @@ function isNoteMediaReference(value: string) {
 
 /** The original layout keeps any inline declaration whose value cannot load or run anything. */
 const sanitizeLayoutStyle = (value: string) => withoutPaintReferences(value).split(";")
-  .filter((declaration) => /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";").trim();
+  .filter((declaration) => HIDING_STYLE.test(declaration.replace(/^\s*([\w-]+)\s*:\s*/, "$1:").trim()) || /^\s*[\w-]+\s*:/.test(declaration) && SAFE_CSS_VALUE.test(declaration.slice(declaration.indexOf(":") + 1).trim())).join(";").trim();
 
 const noteFilter = (sanitizeStyles: (value: string) => string, allowList = noteAllowList) => new FilterXSS({
   allowList,
@@ -262,9 +265,10 @@ const clozeCount = (html: string) => html.match(/\{\{c\d/g)?.length;
 /** Formulas copied from Wikipedia or a KaTeX page carry their TeX source beside MathML that would end up as loose letters. */
 function pastedFormulas(html: string): string {
   if (!/application\/x-tex/i.test(html)) return html;
-  const formulas = html.replace(/(<math\b[\s\S]*?<\/math>)((?:\s*<\/span>)*)(\s*<img\b[^>]*\bmwe-math-fallback-image[^>]*>)?/gi, (match, math: string, end: string) => {
+  const formulas = html.replace(/(<span\b[^<>]*>\s*)?(<math\b[\s\S]*?<\/math>)((?:\s*<\/span>)*)(\s*<img\b[^>]*\bmwe-math-fallback-image[^>]*>)?/gi, (match, wrapper: string | undefined, math: string, end: string) => {
     const tex = /<annotation\b[^>]*\bapplication\/x-tex\b[^>]*>([\s\S]*?)<\/annotation>/i.exec(math);
-    return tex ? `\\(${tex[1]}\\)${end}` : match;
+    // Wikipedia hides the source behind the image that goes here.
+    return tex ? `${wrapper?.replace(/display\s*:\s*none/i, "") ?? ""}\\(${tex[1]}\\)${end}` : match;
   });
   const output = withoutKatexLayout(formulas).replace(/\sclass="katex(?:-display)?"/gi, "");
   // A deletion inside the MathML is missing from the source, and its card would go with it.

@@ -38,5 +38,5 @@ test("offline sync status keeps pending changes visible without exposing technic
   assert.equal(status.status, "offline");
   assert.equal(status.pendingCount, 2);
   assert.equal(status.nextRetryAt, "2026-07-13T12:00:30.000Z");
-  assert.match(formatSyncStatusText(status), /^Offline\. 2 Änderungen bleiben vorgemerkt und werden automatisch synchronisiert\. Nächster Versuch: .+\.$/);
+  assert.match(formatSyncStatusText(status), /^Offline\. CoRe synchronisiert 2 Änderungen, sobald du wieder online bist\. Nächster Versuch: .+\.$/);
 });

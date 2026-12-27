@@ -42,6 +42,8 @@ export function notePlainText(value: string): string {
       return code <= 0x10ffff ? String.fromCodePoint(code) : match;
     }));
 }
+/** What a learner can type: like Anki without the sounds of the field. */
+const typedText = (html: string) => notePlainText(html.replace(/\[sound:[^\]]*\]/gi, ""));
 const showsContent = (html: string, text?: string) => /^\s*[^\s<&]/.test(html) || /<(?:img|audio|video|svg|iframe)\b|\[sound:/i.test(html) || Boolean(text ?? notePlainText(html));
 
 // Inline: \(…\) and [$]…[/$]; display: \[…\], [$$]…[/$$] and [latex]…[/latex].
@@ -228,8 +230,8 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
           if (!blocked) return rendered;
         } catch { /* The next candidate or the source is shown. */ }
       }
-      diagnostics.push({ code: "math-error", level: "warning", message: "Diese Formel konnte nicht dargestellt werden.", detail: candidates[0] });
-      return `<span class="core-math-error" role="note"><code>${escapeHtml(candidates[0])}</code><span>Formel nicht darstellbar</span></span>`;
+      diagnostics.push({ code: "math-error", level: "warning", message: "Diese Formel kann CoRe nicht anzeigen.", detail: candidates[0] });
+      return `<span class="core-math-error" role="note"><code>${escapeHtml(candidates[0])}</code><span>Diese Formel kann CoRe nicht anzeigen.</span></span>`;
     };
     let output = "";
     let cursor = 0;
@@ -302,6 +304,7 @@ const NOTE_CARD_CSS = `
   body{background:var(--core-surface);color:var(--core-text)}
   .core-card-answer-separator{height:1px;margin:1.5rem 0;max-width:none;background:var(--core-border-interactive)}
   .core-note-instruction{margin:0 0 .5rem;color:var(--core-text-muted);font-size:.875rem;font-weight:600}
+  [hidden]{display:none!important}
   .core-note-field+.core-note-field{margin-top:.75rem}
   details{margin-top:.75rem;border:1px solid var(--core-border);border-radius:.75rem}
   details+details{margin-top:.5rem}
@@ -573,7 +576,7 @@ function hasCloze(value: string, ordinal: number) {
 }
 
 const pageTypeIn = (value: string, context: LayoutContext) =>
-  context.solved ? `<code id=typeans>${escapeHtml(notePlainText(value))}</code>` : `<center><input type=text id=typeans ${TYPE_IN_ATTRIBUTE}></center>`;
+  context.solved ? `<code id=typeans>${escapeHtml(typedText(value))}</code>` : `<center><input type=text id=typeans ${TYPE_IN_ATTRIBUTE}></center>`;
 
 function layoutFilter(value: string, filter: string, name: string, context: LayoutContext) {
   // On Anki's page the plain text is markup again, so a script can take a field as JSON.
@@ -597,7 +600,7 @@ function layoutFilter(value: string, filter: string, name: string, context: Layo
   if (filter === "type") {
     if (context.page) return pageTypeIn(value, context);
     if (!context.solved) return "";
-    return context.typedAnswer !== undefined ? typedComparisonHtml(notePlainText(value), context.typedAnswer) : isCoreContext(context) && context.cloze ? "" : value;
+    return context.typedAnswer !== undefined ? typedComparisonHtml(typedText(value), context.typedAnswer) : isCoreContext(context) && context.cloze ? "" : value;
   }
   if (filter === "furigana" || filter === "kana" || filter === "kanji") return rubyText(value, filter);
   // Speech runs through the app's read-aloud buttons; Anki leaves unknown add-on filters' text unchanged.
@@ -1021,7 +1024,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   if (input && note.translator?.id === "generic" && layoutCss(input.source).ownDesign && !needsScript(input.template)) {
     const original = await renderOriginalLayout({ ...input, side, surface, theme, mathCss });
     if (original) return original;
-    diagnostics.push({ code: "original-layout", level: "warning", message: "Originallayout nicht darstellbar.", detail: null });
+    diagnostics.push({ code: "original-layout", level: "warning", message: "Das ursprüngliche Anki-Layout lässt sich nicht anzeigen.", detail: null });
   }
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
   const content = note.content;
@@ -1080,7 +1083,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
     if (side === "answer") {
       answer = body(own.answer) + (replacesFront ? hintsHtml(own.hints) : "") + supplements(own.extras);
       // The input often stands on the front only, whose place on the back goes to the question above.
-      if (typeIn && typedAnswer !== undefined && !answer.includes('class="core-typed-comparison"')) answer = typedComparisonHtml(notePlainText(sanitizeNoteHtml(typeIn.html)), typedAnswer) + answer;
+      if (typeIn && typedAnswer !== undefined && !answer.includes('class="core-typed-comparison"')) answer = typedComparisonHtml(typedText(sanitizeNoteHtml(typeIn.html)), typedAnswer) + answer;
     }
   } else if (interaction.kind === "reveal") {
     const prompt = interaction.prompts.find((item) => item.key === card.promptKey);
@@ -1089,7 +1092,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
     const byId = new Map(content.fields.map((field) => [field.id, field]));
     question = `${prompt.instruction ? `<p class="core-note-instruction">${escapeHtml(prompt.instruction)}</p>` : ""}${fieldsHtml(prompt.questionFieldIds.flatMap((id) => byId.get(id) ?? []))}`;
     answer = side === "answer" ? prompt.answerFieldIds.flatMap((id) => byId.get(id) ?? []).map((field) => field.id === prompt.typeInFieldId && typedAnswer !== undefined
-      ? typedComparisonHtml(notePlainText(sanitizeNoteHtml(field.html)), typedAnswer)
+      ? typedComparisonHtml(typedText(sanitizeNoteHtml(field.html)), typedAnswer)
       : fieldsHtml([field])).join("") : "";
   } else {
     question = fieldsHtml(content.fields.filter((field) => field.role === "prompt"));

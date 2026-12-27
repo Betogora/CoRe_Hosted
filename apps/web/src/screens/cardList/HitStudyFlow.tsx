@@ -23,7 +23,7 @@ export function HitStudyFlow({ onStudy, loadPracticeCards, mediaStore, onClose, 
       return;
     }
     const bodies = await loadPracticeCards(cardIds);
-    if (!bodies.length) throw new Error("Diese Karten sind erst online verfügbar.");
+    if (!bodies.length) throw new Error("Für diese Karten brauchst du Internet.");
     setPracticeBodies(orderHits(bodies, order));
   }
 

@@ -74,7 +74,7 @@ export function isTextImportFile(name: string): boolean {
 
 /** UTF-8, else Windows-1252 as German Excel saves CSV. */
 export async function readTextImportFile(file: Blob & { name: string }): Promise<ParsedTextImport> {
-  if (file.size > TEXT_IMPORT_MAX_BYTES) throw new Error("Die Datei ist größer als 20 MB. Bitte teile sie in kleinere Dateien auf.");
+  if (file.size > TEXT_IMPORT_MAX_BYTES) throw new Error("Die Datei ist zu groß (höchstens 20 MB). Teile sie auf.");
   const bytes = new Uint8Array(await file.arrayBuffer());
   let text: string;
   try {
@@ -161,28 +161,28 @@ export function parseTextImport(source: string, fileName: string): ParsedTextImp
     const match = /^#([^:]+):(.*)$/.exec(line);
     const key = match?.[1].trim().toLowerCase() ?? "";
     if (match && ["separator", "html", "tags", "columns", "deck", "notetype", "tags column"].includes(key)) headers.set(key, match[2].trim());
-    else warnings.push(`Kopfzeile „${line}“ wird nicht unterstützt und ignoriert.`);
+    else warnings.push(`Die Kopfzeile „${line}“ kennt CoRe nicht und überspringt sie.`);
   }
   const body = lines.slice(headerCount).join("\n");
   const firstLine = headerCount + 1;
 
   const separatorHeader = headers.get("separator");
   let separator = separatorHeader ? SEPARATOR_NAMES[separatorHeader.toLowerCase()] ?? (separatorHeader.length === 1 ? separatorHeader : null) : null;
-  if (separatorHeader && !separator) warnings.push(`Trennzeichen „${separatorHeader}“ ist unbekannt und wird erkannt.`);
+  if (separatorHeader && !separator) warnings.push(`Das Trennzeichen „${separatorHeader}“ kennt CoRe nicht und bestimmt es selbst.`);
   separator ??= detectSeparator(body, firstLine, fileName);
 
   const htmlHeader = headers.get("html")?.toLowerCase();
   const notetype = headers.get("notetype");
   const kind = notetype === undefined ? null : NOTETYPES[notetype.toLowerCase()] ?? null;
-  if (notetype !== undefined && !kind) warnings.push(`Notiztyp „${notetype}“ wird nicht unterstützt.`);
+  if (notetype !== undefined && !kind) warnings.push(`Den Notiztyp „${notetype}“ kennt CoRe nicht.`);
   const tagsColumnHeader = headers.get("tags column");
   const tagsColumn = tagsColumnHeader === undefined ? null : Number(tagsColumnHeader);
-  if (tagsColumn !== null && !(Number.isInteger(tagsColumn) && tagsColumn >= 1)) warnings.push(`Tag-Spalte „${tagsColumnHeader}“ ist ungültig.`);
+  if (tagsColumn !== null && !(Number.isInteger(tagsColumn) && tagsColumn >= 1)) warnings.push(`Die Tag-Spalte „${tagsColumnHeader}“ gibt es nicht.`);
   const columns = headers.get("columns");
 
   const rows = parseRecords(body, separator, firstLine);
-  if (rows.length > TEXT_IMPORT_MAX_ROWS) throw new Error("Die Datei hat mehr als 50.000 Zeilen. Bitte teile sie in kleinere Dateien auf.");
-  if (!rows.length) throw new Error("Die Datei enthält keine Zeilen.");
+  if (rows.length > TEXT_IMPORT_MAX_ROWS) throw new Error("Die Datei hat zu viele Zeilen (höchstens 50.000). Teile sie auf.");
+  if (!rows.length) throw new Error("Die Datei ist leer.");
   const columnNames = columns === undefined ? null : parseRecords(columns, separator, 1, 1)[0]?.values.map((name) => name.trim()) ?? [];
   return {
     separator,

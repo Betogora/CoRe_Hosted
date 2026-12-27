@@ -165,12 +165,12 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
     if (!deck || !draft || !baseline) return "failed";
     const normalized = normalizeDeckSettingsDraft(draft);
     if (!normalized.name) {
-      setFeedback("Bitte gib einen Stapelnamen ein.");
+      setFeedback("Gib dem Stapel einen Namen.");
       return "invalid";
     }
     const result = onSaveSettings(deck.id, normalized, scope, baseline);
     if (!result?.ok || !result.deck) {
-      setFeedback(result?.error ?? "Die Stapeleinstellungen konnten nicht gespeichert werden.");
+      setFeedback(result?.error ?? "Stapeleinstellungen nicht gespeichert. Versuche es erneut.");
       return "failed";
     }
     commitDraft(createDeckSettingsDraft(result.deck));
@@ -226,7 +226,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
   function applyLearningProfile(learning: DeckLearningSettingsDraft): boolean {
     const savedDeck = onApplyLearningProfile(activeDeck.id, learning);
     if (!savedDeck) {
-      setFeedback("Das Lernprofil konnte nicht auf diesen Stapel angewandt werden.");
+      setFeedback("Lernprofil nicht übernommen. Versuche es erneut.");
       return false;
     }
     changeLearningDraft(createDeckLearningSettingsDraft(savedDeck.deckSettings));
@@ -261,7 +261,7 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
       if (remove) await onRemoveDeckDownload(activeDeck.id);
       else await onDownloadDeck(activeDeck.id);
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : "Offline-Daten konnten nicht aktualisiert werden.");
+      setFeedback(error instanceof Error ? error.message : "Der Stapel konnte nicht für offline geladen werden. Versuche es erneut.");
     } finally {
       setOfflineBusy(false);
     }
@@ -395,9 +395,9 @@ export function DeckSettingsScreen({ section, onSelectSection, deck, decks, lear
         open={refreshDialogOpen}
         title="Ältere Varianten ersetzen?"
         description={olderVariants === null ? "Ältere Varianten werden gezählt …"
-          : olderVariants === "failed" ? "Die Varianten konnten nicht gezählt werden. Bitte versuche es erneut."
+          : olderVariants === "failed" ? "CoRe konnte die Varianten nicht zählen. Versuche es erneut."
             : olderVariants === 0 ? "Alle Varianten sind aktuell. Es gibt nichts zu ersetzen."
-              : `${olderVariants === 1 ? "1 neue Variante wird" : `${olderVariants.toLocaleString("de-DE")} neue Varianten werden`} generiert. Die bisherige bleibt bei jeder Karte aktiv, bis ihre neue gespeichert ist. Selbst bearbeitete Varianten bleiben erhalten.`}
+              : `CoRe erstellt ${olderVariants === 1 ? "1 neue Variante und ersetzt damit die alte" : `${olderVariants.toLocaleString("de-DE")} neue Varianten und ersetzt damit die alten`}. Was du selbst bearbeitet hast, bleibt.`}
         confirmLabel="Ersetzen"
         cancelLabel={olderVariants === 0 || olderVariants === "failed" ? "Schließen" : "Abbrechen"}
         actionIcons={{ confirm: RefreshCw }}

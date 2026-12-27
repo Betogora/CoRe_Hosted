@@ -18,7 +18,7 @@ import { AI_SOURCE_CARDS_PROMPT_VERSION, MAX_SOURCE_CARDS_REQUEST_BYTES } from "
 import { createAiSourceCreationDraft } from "../packages/core/src/aiSourceCreation.ts";
 import { createSummarySettings } from "../packages/core/src/learningSummarySettings.ts";
 
-const texts = { rateLimited: "zu viele", unavailable: "nicht verfügbar", rejected: "abgelehnt", failed: "fehlgeschlagen", invalid: "ungültig", filtered: "gefiltert", tool: "Werkzeug", fields: "Felder" };
+const texts = { rateLimited: "zu viele", unavailable: "nicht verfügbar", timeout: "zu lange", rejected: "abgelehnt", failed: "fehlgeschlagen", invalid: "ungültig", filtered: "gefiltert", tool: "Werkzeug", fields: "Felder" };
 
 test("AI routes accept only their own origin and a bearer session", () => {
   assert.equal(isAllowedOrigin({ headers: { host: "core.example", origin: "https://core.example" } }), true);
@@ -58,7 +58,7 @@ test("provider errors map to stable codes without exposing configuration", () =>
 test("provider requests report timeouts and error bodies once without leaking details", async () => {
   let calls = 0;
   const timeout = () => { calls += 1; throw Object.assign(new Error("timeout"), { name: "TimeoutError" }); };
-  await assert.rejects(requestOpenRouter(async () => timeout(), "secret", {}, AbortSignal.timeout(1_000), texts), { statusCode: 502, code: "provider_timeout" });
+  await assert.rejects(requestOpenRouter(async () => timeout(), "secret", {}, AbortSignal.timeout(1_000), texts), { statusCode: 502, code: "provider_timeout", message: texts.timeout });
   assert.equal(calls, 1);
 
   const providerError = await requestOpenRouter(async () => new Response(JSON.stringify({ error: "provider details stay private" }), { status: 400 }), "secret", {}, AbortSignal.timeout(1_000), texts).catch((error: unknown) => error);

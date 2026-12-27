@@ -159,7 +159,7 @@ async function readPdfText(file: Pick<File, "arrayBuffer">) {
 
 export async function createDocumentFromFile(file: File) {
   if (!file) {
-    throw new Error("Es wurde keine Datei übergeben.");
+    throw new Error("Wähle eine Datei aus.");
   }
 
   const canReadText = isTextReadableFile(file);
@@ -213,7 +213,7 @@ export async function createDocumentFromFile(file: File) {
         metadata: createBaseMetadata(file, {
           browserReadableText: false,
           extractionMethod: "pdfjs-dist",
-          extractionError: error instanceof Error ? error.message : "PDF konnte nicht ausgelesen werden.",
+          extractionError: error instanceof Error ? error.message : "Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt oder mit einem Passwort geschützt.",
         }),
       });
     }

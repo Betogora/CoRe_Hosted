@@ -45,7 +45,7 @@ test("the variants tab shows the original, state marks and one row of actions pe
   assert.match(markup, /aria-label="Variante 1 bearbeiten"/);
   assert.match(markup, /aria-label="Weitere Aktionen für Variante 1"/);
   assert.doesNotMatch(markup, /reaktivieren/);
-  assert.match(markup, /data-testid="variant-readiness"[^>]*>0 Tage Haltbarkeit, Varianten ab \d+ Tagen\. Varianten kommen erst nach der nächsten richtigen Wiederholung\./);
+  assert.match(markup, /data-testid="variant-readiness"[^>]*>Haltbarkeit: 0 Tage\. Ab \d+ Tagen gibt es Varianten\. Varianten kommen nach der nächsten richtigen Antwort\./);
   assert.match(markup, /Stapeleinstellungen/);
   assert.match(markup, />Weitere Variante generieren</);
 });
@@ -81,7 +81,7 @@ test("variants stay manageable when the question lost its text and the card has 
   assert.match(markup, />veraltet</);
   assert.match(markup, /aria-label="Variante 1 bearbeiten"/);
   assert.match(markup, /aria-label="Weitere Aktionen für Variante 1"/);
-  assert.match(markup, />Frage oder Antwort fehlt\.</);
+  assert.match(markup, />Frage oder Antwort leer\.</);
 });
 
 test("a typed card's variant row shows the card's own answer, which the review asks for, not an older rephrased one", () => {

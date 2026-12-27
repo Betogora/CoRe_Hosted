@@ -46,7 +46,7 @@ export function useDeckLeaveGuard(onDraftStateChange: (guard: CardDraftGuard | n
       open={Boolean(pending)}
       destructive={Boolean(pending?.leave)}
       title={pending?.leave?.title ?? "Änderungen übernehmen?"}
-      description={pending?.leave?.description ?? "Du hast ungespeicherte Änderungen in diesem Entwurf. Speichere oder verwirf sie, bevor du den Editor verlässt."}
+      description={pending?.leave?.description ?? "Ohne Speichern gehen deine Änderungen am Entwurf verloren."}
       confirmLabel={pending?.leave ? "Verlassen" : "Speichern"}
       cancelLabel={pending?.leave ? "Weitermachen" : "Weiter bearbeiten"}
       discardLabel={pending?.leave ? undefined : "Verwerfen"}

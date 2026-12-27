@@ -279,7 +279,7 @@ test("achieved dashboard offers additional new cards only when stock remains bey
   const noExtraMarkup = renderToStaticMarkup(<DashboardScreen state={{ ...baseState, decks: [noExtraDeck] }} now="2026-08-06T10:00:00.000Z" {...dashboardCallbacks} />);
 
   assert.match(extraMarkup, /Karten gelernt\./);
-  assert.match(extraMarkup, /<button type="button" class="dashboard-poster-action dashboard-learning-action" data-shade="true">(?:(?!<\/button>)[\s\S])*Zusätzliche Karten lernen/);
+  assert.match(extraMarkup, /<button type="button" class="dashboard-poster-action dashboard-learning-action" data-shade="true">(?:(?!<\/button>)[\s\S])*Mehr Karten lernen/);
   assert.doesNotMatch(extraMarkup, /Plan ansehen|Plan für morgen ansehen/);
-  assert.match(noExtraMarkup, /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>)[\s\S])*Zusätzliche Karten lernen/);
+  assert.match(noExtraMarkup, /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>)[\s\S])*Mehr Karten lernen/);
 });

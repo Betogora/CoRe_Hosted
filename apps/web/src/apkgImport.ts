@@ -5,6 +5,7 @@ import { serveImportGraph, type ImportGraphStreams } from "#data/replica/importG
 import {
   APKG_WORKER_PROTOCOL_VERSION,
   APKG_WORKER_VERSION_MESSAGE,
+  importStopped,
   isCurrentApkgWorkerMessage,
   parseApkgWorkerResponse,
   type ApkgWorkerRequest,
@@ -62,14 +63,14 @@ function translateInWorker(file: File, onStep: (step: string) => void, signal?: 
     const worker = new Worker(new URL("./apkgImportWorker.ts", import.meta.url), { type: "module" });
     const send = (request: Unversioned<ApkgWorkerRequest>, transfer: Transferable[] = []) => worker.postMessage({ ...request, version: APKG_WORKER_PROTOCOL_VERSION }, transfer);
     /** Reads a response of this request; null after a visible failure. */
-    const readResponse = (data: unknown, fail: (error: Error) => void, invalid: string) => {
+    const readResponse = (data: unknown, fail: (error: Error) => void) => {
       if (!isCurrentApkgWorkerMessage(data)) {
         fail(new Error(APKG_WORKER_VERSION_MESSAGE));
         return null;
       }
       const response = parseApkgWorkerResponse(data);
       if (!response.success || (response.output.requestId !== requestId && response.output.requestId !== "invalid")) {
-        fail(new Error(invalid));
+        fail(importStopped("ungültige Worker-Nachricht"));
         return null;
       }
       if (response.output.type === "error") {
@@ -92,16 +93,16 @@ function translateInWorker(file: File, onStep: (step: string) => void, signal?: 
     };
     const abort = () => fail(new DOMException("APKG-Import wurde abgebrochen.", "AbortError"));
     signal?.addEventListener("abort", abort, { once: true });
-    worker.onerror = () => fail(new Error("APKG-Import-Worker ist unerwartet abgebrochen."));
+    worker.onerror = () => fail(importStopped("Worker abgebrochen"));
     worker.onmessage = (event: MessageEvent<unknown>) => {
-      const response = readResponse(event.data, fail, "APKG-Worker hat eine ungültige Nachricht geliefert.");
+      const response = readResponse(event.data, fail);
       if (!response) return;
       if (response.type === "progress") {
         onStep(response.step);
         return;
       }
       if (response.type !== "result") {
-        fail(new Error("APKG-Worker hat vorzeitig Importdaten geliefert."));
+        fail(importStopped("Importdaten vor dem Ergebnis"));
         return;
       }
       if (settled) return;
@@ -125,15 +126,15 @@ function translateInWorker(file: File, onStep: (step: string) => void, signal?: 
             };
             const stop = (error: Error) => finish(() => rejected(error));
             stopServing = stop;
-            worker.onerror = () => stop(new Error("APKG-Import-Worker ist unerwartet abgebrochen."));
+            worker.onerror = () => stop(importStopped("Worker abgebrochen"));
             worker.onmessage = (event: MessageEvent<unknown>) => {
-              const message = readResponse(event.data, stop, "APKG-Worker hat eine ungültige Importnachricht geliefert.");
+              const message = readResponse(event.data, stop);
               if (message?.type === "served") finish(served);
               else if (message?.type === "media") {
                 const answer = (error: string | null) => { if (stopServing) send({ type: "media-saved", requestId, error }); };
                 saveMedia(message.files as unknown as ImportMediaFile[])
                   .then(() => answer(null), (error) => answer(error instanceof Error && error.message || "Eine Mediendatei konnte nicht gespeichert werden."));
-              } else if (message) stop(new Error("APKG-Worker hat eine unerwartete Importnachricht geliefert."));
+              } else if (message) stop(importStopped("unerwartete Importnachricht"));
             };
             send({ type: "serve", requestId, port: port as unknown as MessagePort }, [port as unknown as MessagePort]);
           }),
@@ -149,7 +150,7 @@ export async function createApkgImportPreview(
   file: Blob & { name: string; size: number },
   { onStep = () => {}, signal }: { onStep?: (step: string) => void; signal?: AbortSignal } = {},
 ): Promise<ApkgImportPreview> {
-  if (!canUseWorker() && typeof window !== "undefined") throw new Error("APKG-Import benötigt einen unterstützten Web Worker.");
+  if (!canUseWorker() && typeof window !== "undefined") throw importStopped("kein Web Worker");
   const { descriptor, commitGraph } = canUseWorker()
     ? await translateInWorker(file as File, onStep, signal)
     : await translateInProcess(file, onStep);

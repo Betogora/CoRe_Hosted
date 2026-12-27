@@ -86,7 +86,7 @@ export function ExamCalendar({ exams, capacity, forecast, decks, today, busy, di
   }
 
   function change(nextExams: ExamPlan[], nextCapacity: StudyTimeCapacity) {
-    if (!isValidExamCalendar(nextExams, nextCapacity)) { setError("Bitte prüfe die Zeiten: Blöcke dürfen sich nicht überschneiden und müssen zwischen Lernstart und Prüfung liegen."); return false; }
+    if (!isValidExamCalendar(nextExams, nextCapacity)) { setError("Prüfe die Zeiten. Lernblöcke dürfen sich nicht überschneiden und müssen zwischen Lernstart und Prüfung liegen."); return false; }
     setError(""); onChange(nextExams, nextCapacity); return true;
   }
   function setDayMinutes(target: ExamPlan, minutes: number | null) {
@@ -120,7 +120,7 @@ export function ExamCalendar({ exams, capacity, forecast, decks, today, busy, di
     {detailsOpen ? <div className="grid min-w-0 gap-4">
     <SoftPanel className="grid min-w-0 gap-5 p-5 sm:p-6" data-testid="exam-day-editor">
       <div className="flex justify-between gap-3"><div><h4 className="core-heading-3 text-core-text">{formatExamDate(date)}</h4><p className="mt-0.5 flex flex-wrap gap-x-3 core-body text-core-secondary"><span>{hasSelectedForecast ? formatExamCount(selectedWork.newCards, "neue Karte", "neue Karten") : "Karten: –"}</span><span>{formatExamMinutes(dayMinutes)} Lernzeit</span></p></div><CloseButton label="Tagesdetails schließen" className="-mr-[calc(1.25rem+var(--core-border-width)-var(--core-dialog-corner-inset))] -mt-[calc(1.25rem+var(--core-border-width)-var(--core-dialog-corner-inset))] shrink-0 self-start sm:-mr-[calc(1.5rem+var(--core-border-width)-var(--core-dialog-corner-inset))] sm:-mt-[calc(1.5rem+var(--core-border-width)-var(--core-dialog-corner-inset))]" onClick={() => setDetailsOpen(false)} /></div>
-      {isExamDayOverloaded(selectedWork.newCards, dayMinutes) ? <StatusMessage tone="warning">Mehr als {EXAM_NEW_CARDS_PER_MINUTE_LIMIT} neue Karten pro Minute Lernzeit</StatusMessage> : null}
+      {isExamDayOverloaded(selectedWork.newCards, dayMinutes) ? <StatusMessage tone="warning">Pro Minute über {EXAM_NEW_CARDS_PER_MINUTE_LIMIT} neue Karten</StatusMessage> : null}
       {shown.filter((exam) => exam.examDate === date).map((exam) => <StatusMessage key={exam.id} tone="info">Prüfungstag: {exam.name}</StatusMessage>)}
       <fieldset disabled={disabled || locked} className="grid min-w-0 gap-5">
       {selectedSubjects.length ? <ul className="grid gap-3" aria-label="Lernaufgaben an diesem Tag">{selectedSubjects.map(({ exam, newCards, topics: subjectTopics, summaries }) => {
@@ -153,7 +153,7 @@ export function ExamCalendar({ exams, capacity, forecast, decks, today, busy, di
     </SoftPanel>
     {selectedExam ? <SoftPanel className="exam-topic-panel grid min-w-0 gap-4 p-5 sm:p-6">
       <h4 className="core-heading-3 text-core-text">Themen verschieben oder tauschen</h4>
-      {!topics.length ? <p className="core-body text-core-muted">Für diese Prüfung ist kein neuer Stoff offen.</p> : <ul className="grid gap-3">{topics.map((id) => <li key={id} className="exam-topic-row grid min-w-0 items-center gap-3 rounded-inset bg-core-subtle p-3">
+      {!topics.length ? <p className="core-body text-core-muted">Keine neuen Karten mehr für diese Prüfung.</p> : <ul className="grid gap-3">{topics.map((id) => <li key={id} className="exam-topic-row grid min-w-0 items-center gap-3 rounded-inset bg-core-subtle p-3">
         <div><p className="break-words core-body font-semibold text-core-text">{deckName(id)}</p><p className="core-caption text-core-muted">{formatExamCount(topicSummary?.decks.find((deck) => deck.deckId === id)?.total ?? 0, "Karte", "Karten")}, {topicDate(id) ? `Ab ${formatExamDate(topicDate(id)!, "short")}` : "Noch nicht eingeplant"}</p></div>
         <CoreDatePicker value={topicDate(id) ?? date} min={earliestStart(id)} max={getExamLastNewDate(selectedExam)} today={today} ariaLabel={`Starttag für ${deckName(id)}`} onValueChange={(key) => moveTopic(id, key)} />
         <div className="flex flex-wrap gap-2"><ActionButton variant="secondary" disabled={!topicDate(id)} aria-expanded={swap === id} onClick={() => setSwap(swap === id ? "" : id)}>Mit Thema tauschen</ActionButton>{selectedExam.topicDates?.some((topic) => topic.deckId === id) ? <ActionButton variant="secondary" onClick={() => change(exams.map((exam) => exam.id === selectedExam.id ? { ...exam, topicDates: exam.topicDates?.filter((topic) => topic.deckId !== id) } : exam), capacity)}>Automatisch planen</ActionButton> : null}</div>

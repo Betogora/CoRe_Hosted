@@ -58,7 +58,7 @@ for (const [width, height, scale] of viewports) test.describe(`${width}×${heigh
     await expect(editor.getByRole("combobox", { name: "Abrufziel für Wiederholungen", exact: true })).toHaveCount(0);
     await editor.getByRole("spinbutton", { name: "Lernzeit pro Lerntag (Min.)", exact: true }).fill("15");
     await expect(editor.getByTestId("exam-calendar")).toHaveCount(0);
-    await expect(editor.getByText("Konkrete Lernzeiten kannst du später im Kalender der Planerübersicht festlegen.", { exact: true })).toBeVisible();
+    await expect(editor.getByText("Genaue Uhrzeiten legst du später im Kalender fest.", { exact: true })).toBeVisible();
     if (visualOutput) await product.screenshot({ path: info.outputPath("04-lernzeit.png") });
     await editor.getByRole("button", { name: "Lernplan ansehen", exact: true }).click();
     await expect(editor.getByTestId("exam-plan-preview").getByText("Noch neu", { exact: true })).toBeVisible();
@@ -242,7 +242,7 @@ test("Weiter und die Schrittleiste markieren fehlende Angaben, führen genau ein
   await expect(step("Lernzeit")).toBeDisabled();
   await editor.getByRole("button", { name: "Weiter zum Lernstoff", exact: true }).click();
   await expect(current).toHaveText(/^\d+Prüfung$/);
-  await expect(editor.getByRole("alert").filter({ hasText: "Bitte gib der Prüfung einen Namen." })).toBeVisible();
+  await expect(editor.getByRole("alert").filter({ hasText: "Gib der Prüfung einen Namen." })).toBeVisible();
   await expect(name).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await name.fill("Navigationstest");

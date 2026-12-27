@@ -220,11 +220,11 @@ export function CreationScreen({
             {resolvedCompletionKind !== "import" ? "Deine Karten sind bereit" : "Import erfolgreich"}
           </h2>
           <p className="mx-auto mt-3 max-w-xl core-body text-core-secondary">
-            {resolvedCompletedCount.toLocaleString("de-DE")} {resolvedCompletedCount === 1 ? "Karte wurde" : "Karten wurden"} {resolvedCompletionKind === "import" ? "aus" : "in"} „{(completedDeck.hierarchyPath.length ? completedDeck.hierarchyPath : [completedDeck.name]).join(" / ")}“ gespeichert.
+            {resolvedCompletedCount.toLocaleString("de-DE")} {resolvedCompletedCount === 1 ? "Karte" : "Karten"} {resolvedCompletionKind === "import" ? "aus" : "in"} „{(completedDeck.hierarchyPath.length ? completedDeck.hierarchyPath : [completedDeck.name]).join(" / ")}“ {resolvedCompletionKind === "import" ? "übernommen" : "gespeichert"}.
           </p>
-          {importResult?.reimport?.keptLocalEdits ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.keptLocalEdits} lokal {importResult.reimport.keptLocalEdits === 1 ? "bearbeiteter Inhalt blieb" : "bearbeitete Inhalte blieben"} unverändert.</p> : null}
-          {importResult?.reimport?.olderInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.olderInPackage} {importResult.reimport.olderInPackage === 1 ? "Inhalt ist" : "Inhalte sind"} im Paket älter als in CoRe und {importResult.reimport.olderInPackage === 1 ? "blieb" : "blieben"} unverändert.</p> : null}
-          {importResult?.reimport?.missingInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.missingInPackage} {importResult.reimport.missingInPackage === 1 ? "Karte fehlt" : "Karten fehlen"} im Paket und {importResult.reimport.missingInPackage === 1 ? "bleibt" : "bleiben"} erhalten.</p> : null}
+          {importResult?.reimport?.keptLocalEdits ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">Deine Änderungen an {importResult.reimport.keptLocalEdits} {importResult.reimport.keptLocalEdits === 1 ? "Inhalt" : "Inhalten"} bleiben erhalten.</p> : null}
+          {importResult?.reimport?.olderInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">Bei {importResult.reimport.olderInPackage} {importResult.reimport.olderInPackage === 1 ? "Inhalt" : "Inhalten"} behält CoRe die neuere Fassung aus der App.</p> : null}
+          {importResult?.reimport?.missingInPackage ? <p className="mx-auto mt-2 max-w-xl core-body text-core-muted">{importResult.reimport.missingInPackage} {importResult.reimport.missingInPackage === 1 ? "Karte bleibt, obwohl sie" : "Karten bleiben, obwohl sie"} im Paket {importResult.reimport.missingInPackage === 1 ? "fehlt" : "fehlen"}.</p> : null}
           {importVariants ? <ImportVariantStatus {...importVariants} /> : null}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <ActionButton type="button" variant="primary" disabled={awaitsVariants} onClick={() => onStartDeck(completedDeck)}>Jetzt lernen</ActionButton>

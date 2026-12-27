@@ -1,0 +1,3052 @@
+{
+  "generator": "anki==26.5",
+  "rules": [
+    {
+      "name": "A01 Ton",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "a [sound:ton.mp3] b",
+        "[sound:ton2.mp3] c"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "a [anki:play:q:0] b",
+          "back": "a [anki:play:q:0] b<hr id=answer>[anki:play:a:0] c"
+        }
+      ]
+    },
+    {
+      "name": "A02 Ton in Vorlage",
+      "fields": [
+        "Vorn",
+        "Hinten",
+        "Datei"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} [sound:ton.mp3] [sound:{{Datei}}]",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "a",
+        "b",
+        "ton2.mp3"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "a [anki:play:q:0] [anki:play:q:1]",
+          "back": "a [anki:play:q:0] [anki:play:q:1]<hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "A05 Ton im Tipp",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} {{hint:Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "a",
+        "[sound:ton.mp3]"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "a \n<a class=hint href=\"#\"\nonclick=\"this.style.display='none';\ndocument.getElementById('hint69c64d2e056dcd09').style.display='block';\nreturn false;\" draggable=false>\nHinten</a>\n<div id=\"hint69c64d2e056dcd09\" class=hint style=\"display: none\">[anki:play:q:0]</div>\n",
+          "back": "a \n<a class=hint href=\"#\"\nonclick=\"this.style.display='none';\ndocument.getElementById('hint69c64d2e056dcd09').style.display='block';\nreturn false;\" draggable=false>\nHinten</a>\n<div id=\"hint69c64d2e056dcd09\" class=hint style=\"display: none\">[anki:play:q:0]</div>\n<hr id=answer>[anki:play:a:0]"
+        }
+      ]
+    },
+    {
+      "name": "C01 mehrere Nummern",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1,2::beide}} und {{c2::zwei}} und {{c3::drei}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"beide\" data-ordinal=\"1,2\">[...]</span> und <span class=\"cloze-inactive\" data-ordinal=\"2\">zwei</span> und <span class=\"cloze-inactive\" data-ordinal=\"3\">drei</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1,2\">beide</span> und <span class=\"cloze-inactive\" data-ordinal=\"2\">zwei</span> und <span class=\"cloze-inactive\" data-ordinal=\"3\">drei</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze\" data-cloze=\"beide\" data-ordinal=\"1,2\">[...]</span> und <span class=\"cloze\" data-cloze=\"zwei\" data-ordinal=\"2\">[...]</span> und <span class=\"cloze-inactive\" data-ordinal=\"3\">drei</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1,2\">beide</span> und <span class=\"cloze\" data-ordinal=\"2\">zwei</span> und <span class=\"cloze-inactive\" data-ordinal=\"3\">drei</span><br>Zusatz"
+        },
+        {
+          "ord": 2,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1,2\">beide</span> und <span class=\"cloze-inactive\" data-ordinal=\"2\">zwei</span> und <span class=\"cloze\" data-cloze=\"drei\" data-ordinal=\"3\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1,2\">beide</span> und <span class=\"cloze-inactive\" data-ordinal=\"2\">zwei</span> und <span class=\"cloze\" data-ordinal=\"3\">drei</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C02 verschachtelt",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::außen {{c2::innen}} Rest}} Ende",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"au&#xDF;en&#x20;&lt;span&#x20;class&#x3D;&quot;cloze&#x2D;inactive&quot;&#x20;data&#x2D;ordinal&#x3D;&quot;2&quot;&gt;innen&lt;&#x2F;span&gt;&#x20;Rest\" data-ordinal=\"1\">[...]</span> Ende",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">außen <span class=\"cloze-inactive\" data-ordinal=\"2\">innen</span> Rest</span> Ende<br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">außen <span class=\"cloze\" data-cloze=\"innen\" data-ordinal=\"2\">[...]</span> Rest</span> Ende",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">außen <span class=\"cloze\" data-ordinal=\"2\">innen</span> Rest</span> Ende<br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C03 verschachtelt gleich",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a {{c1::b}} c}} d",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a&#x20;&lt;span&#x20;class&#x3D;&quot;cloze&quot;&#x20;data&#x2D;cloze&#x3D;&quot;b&quot;&#x20;data&#x2D;ordinal&#x3D;&quot;1&quot;&gt;&#x5B;&#x2E;&#x2E;&#x2E;&#x5D;&lt;&#x2F;span&gt;&#x20;c\" data-ordinal=\"1\">[...]</span> d",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a <span class=\"cloze\" data-ordinal=\"1\">b</span> c</span> d<br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C04 Tipp",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::Wort::Tipp}} {{c2::x::y::z}} {{c3::q::}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"Wort\" data-ordinal=\"1\">[Tipp]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">x</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">q</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">Wort</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">x</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">q</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">Wort</span> <span class=\"cloze\" data-cloze=\"x\" data-ordinal=\"2\">[y::z]</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">q</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">Wort</span> <span class=\"cloze\" data-ordinal=\"2\">x</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">q</span><br>Zusatz"
+        },
+        {
+          "ord": 2,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">Wort</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">x</span> <span class=\"cloze\" data-cloze=\"q\" data-ordinal=\"3\">[]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">Wort</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">x</span> <span class=\"cloze\" data-ordinal=\"3\">q</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C05 Tipp mit HTML",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::Wort::<i>schräg</i>}} {{c2::x::<img src=\"bild.png\">}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"Wort\" data-ordinal=\"1\">[<i>schräg</i>]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">x</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">Wort</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">x</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">Wort</span> <span class=\"cloze\" data-cloze=\"x\" data-ordinal=\"2\">[<img src=\"bild.png\">]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">Wort</span> <span class=\"cloze\" data-ordinal=\"2\">x</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C06 Null",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c0::immer}} {{c1::a}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"0\">immer</span> <span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"0\">immer</span> <span class=\"cloze\" data-ordinal=\"1\">a</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C07 großes C",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{C1::a}} {{c2::b}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 1,
+          "front": "{{C1::a}} <span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span>",
+          "back": "{{C1::a}} <span class=\"cloze\" data-ordinal=\"2\">b</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C08 über Blöcke",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "<ul><li>{{c1::eins</li><li>zwei}}</li></ul><p>Ende</p>",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<ul><li><span class=\"cloze\" data-cloze=\"eins&lt;&#x2F;li&gt;&lt;li&gt;zwei\" data-ordinal=\"1\">[...]</span></li></ul><p>Ende</p>",
+          "back": "<ul><li><span class=\"cloze\" data-ordinal=\"1\">eins</li><li>zwei</span></li></ul><p>Ende</p><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C09 offen",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} {{c2::b} Ende",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> ",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> <br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C10 geschweift",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::{a}}} und {{c2::\\{b\\}}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"&#x7B;a\" data-ordinal=\"1\">[...]</span>} und <span class=\"cloze-inactive\" data-ordinal=\"2\">\\{b\\</span>}",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">{a</span>} und <span class=\"cloze-inactive\" data-ordinal=\"2\">\\{b\\</span>}<br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">{a</span>} und <span class=\"cloze\" data-cloze=\"&#x5C;&#x7B;b&#x5C;\" data-ordinal=\"2\">[...]</span>}",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">{a</span>} und <span class=\"cloze\" data-ordinal=\"2\">\\{b\\</span>}<br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C15 in Tabelle",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "<table><tr><td>{{c1::a}}</td><td>{{c2::b}}</td></tr></table>",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<table><tr><td><span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span></td><td><span class=\"cloze-inactive\" data-ordinal=\"2\">b</span></td></tr></table>",
+          "back": "<table><tr><td><span class=\"cloze\" data-ordinal=\"1\">a</span></td><td><span class=\"cloze-inactive\" data-ordinal=\"2\">b</span></td></tr></table><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<table><tr><td><span class=\"cloze-inactive\" data-ordinal=\"1\">a</span></td><td><span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span></td></tr></table>",
+          "back": "<table><tr><td><span class=\"cloze-inactive\" data-ordinal=\"1\">a</span></td><td><span class=\"cloze\" data-ordinal=\"2\">b</span></td></tr></table><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C16 in Code",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "<pre><code>if (x) {{c1::return}} {{c2::0}};</code></pre>",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<pre><code>if (x) <span class=\"cloze\" data-cloze=\"return\" data-ordinal=\"1\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">0</span>;</code></pre>",
+          "back": "<pre><code>if (x) <span class=\"cloze\" data-ordinal=\"1\">return</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">0</span>;</code></pre><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<pre><code>if (x) <span class=\"cloze-inactive\" data-ordinal=\"1\">return</span> <span class=\"cloze\" data-cloze=\"0\" data-ordinal=\"2\">[...]</span>;</code></pre>",
+          "back": "<pre><code>if (x) <span class=\"cloze-inactive\" data-ordinal=\"1\">return</span> <span class=\"cloze\" data-ordinal=\"2\">0</span>;</code></pre><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C17 Bild",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::<img src=\"bild.png\">}} ist {{c2::ein Bild}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"&lt;img&#x20;src&#x3D;&quot;bild&#x2E;png&quot;&gt;\" data-ordinal=\"1\">[...]</span> ist <span class=\"cloze-inactive\" data-ordinal=\"2\">ein Bild</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\"><img src=\"bild.png\"></span> ist <span class=\"cloze-inactive\" data-ordinal=\"2\">ein Bild</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\"><img src=\"bild.png\"></span> ist <span class=\"cloze\" data-cloze=\"ein&#x20;Bild\" data-ordinal=\"2\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\"><img src=\"bild.png\"></span> ist <span class=\"cloze\" data-ordinal=\"2\">ein Bild</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C18 Ton",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a[sound:ton.mp3]}} [sound:ton2.mp3] {{c2::b}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a&#x5B;sound&#x3A;ton&#x2E;mp3&#x5D;\" data-ordinal=\"1\">[...]</span> [anki:play:q:0] <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a[anki:play:a:0]</span> [anki:play:a:1] <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a[anki:play:q:0]</span> [anki:play:q:1] <span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a[anki:play:a:0]</span> [anki:play:a:1] <span class=\"cloze\" data-ordinal=\"2\">b</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C19 leer",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::}} a {{c2::b}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"\" data-ordinal=\"1\">[...]</span> a <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\"></span> a <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\"></span> a <span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\"></span> a <span class=\"cloze\" data-ordinal=\"2\">b</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C21 Entität",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::&lt;b&gt; &amp; }} {{c2::ä}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"&amp;lt&#x3B;b&amp;gt&#x3B;&#x20;&amp;amp&#x3B;&#x20;\" data-ordinal=\"1\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">ä</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">&lt;b&gt; &amp; </span> <span class=\"cloze-inactive\" data-ordinal=\"2\">ä</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">&lt;b&gt; &amp; </span> <span class=\"cloze\" data-cloze=\"&#xE4;\" data-ordinal=\"2\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">&lt;b&gt; &amp; </span> <span class=\"cloze\" data-ordinal=\"2\">ä</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C22 Doppelpunkt",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a:b}} {{c2::std::cout}} {{c3::std&colon;&colon;cout}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a&#x3A;b\" data-ordinal=\"1\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">std</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">std&colon;&colon;cout</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a:b</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">std</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">std&colon;&colon;cout</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a:b</span> <span class=\"cloze\" data-cloze=\"std\" data-ordinal=\"2\">[cout]</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">std&colon;&colon;cout</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a:b</span> <span class=\"cloze\" data-ordinal=\"2\">std</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">std&colon;&colon;cout</span><br>Zusatz"
+        },
+        {
+          "ord": 2,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a:b</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">std</span> <span class=\"cloze\" data-cloze=\"std&amp;colon&#x3B;&amp;colon&#x3B;cout\" data-ordinal=\"3\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a:b</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">std</span> <span class=\"cloze\" data-ordinal=\"3\">std&colon;&colon;cout</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C23 im Attribut",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "<span title=\"{{c1::a}}\">x</span> {{c2::b}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span title=\"<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span>\">x</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span>",
+          "back": "<span title=\"<span class=\"cloze\" data-ordinal=\"1\">a</span>\">x</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span title=\"<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span>\">x</span> <span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span>",
+          "back": "<span title=\"<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span>\">x</span> <span class=\"cloze\" data-ordinal=\"2\">b</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C24 Mustache-Text",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{Extra}} {{c1::a}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "{{Extra}} <span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span>",
+          "back": "{{Extra}} <span class=\"cloze\" data-ordinal=\"1\">a</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C25 Zeilenumbruch",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a<br>b}} {{c2::c\nd}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a&lt;br&gt;b\" data-ordinal=\"1\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">c\nd</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a<br>b</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">c\nd</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a<br>b</span> <span class=\"cloze\" data-cloze=\"c&#x0A;d\" data-ordinal=\"2\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a<br>b</span> <span class=\"cloze\" data-ordinal=\"2\">c\nd</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C26 Tipp nach Lücke",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a {{c2::b}}::Tipp}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a&#x20;&lt;span&#x20;class&#x3D;&quot;cloze&#x2D;inactive&quot;&#x20;data&#x2D;ordinal&#x3D;&quot;2&quot;&gt;b&lt;&#x2F;span&gt;\" data-ordinal=\"1\">[Tipp]</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span></span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a <span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span></span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a <span class=\"cloze\" data-ordinal=\"2\">b</span></span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C27 zwei Felder",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}} / {{cloze:Extra}}",
+          "{{cloze:Text}} / {{cloze:Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} b",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b / ",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> b / "
+        }
+      ]
+    },
+    {
+      "name": "C28 zwei Lückenfelder",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}} / {{cloze:Extra}}",
+          "{{cloze:Text}} / {{cloze:Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} b",
+        "{{c2::c}} d"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b / ",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> b / "
+        },
+        {
+          "ord": 1,
+          "front": " / <span class=\"cloze\" data-cloze=\"c\" data-ordinal=\"2\">[...]</span> d",
+          "back": " / <span class=\"cloze\" data-ordinal=\"2\">c</span> d"
+        }
+      ]
+    },
+    {
+      "name": "C29 Gestaltung",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} {{c2::b}}",
+        "Zusatz"
+      ],
+      "css": ".card{font-size:20px}.cloze{color:rgb(1,2,3);font-weight:bold}.cloze-inactive{color:rgb(4,5,6)}",
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> <span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> <span class=\"cloze\" data-ordinal=\"2\">b</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "C30 Attribute",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{cloze:Text}}</div>",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} {{c2::b}}",
+        "Zusatz"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}[data-ordinal='1']{color:rgb(1,2,3)}.cloze[data-cloze]{font-size:44px}",
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten><span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span></div>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<div class=kasten><span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> <span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span></div>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> <span class=\"cloze\" data-ordinal=\"2\">b</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "F01 text",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{text:Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<b>a</b><br>b &lt;c&gt; &amp; <img src='bild.png'>x[sound:ton.mp3]",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "ab <c> & x[anki:play:q:0]",
+          "back": "ab <c> & x[anki:play:q:0]<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "F02 furigana",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{furigana:Vorn}} | {{kana:Vorn}} | {{kanji:Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        " 日本[にほん]と 東京[とうきょう] a[b] x&nbsp;漢字[かんじ][sound:ton.mp3]",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<ruby><rb>日本</rb><rt>にほん</rt></ruby>と<ruby><rb>東京</rb><rt>とうきょう</rt></ruby><ruby><rb>a</rb><rt>b</rt></ruby> x<ruby><rb>漢字</rb><rt>かんじ</rt></ruby>[anki:play:q:0] | にほんととうきょうb xかんじ[anki:play:q:1] | 日本と東京a x漢字[anki:play:q:2]",
+          "back": "<ruby><rb>日本</rb><rt>にほん</rt></ruby>と<ruby><rb>東京</rb><rt>とうきょう</rt></ruby><ruby><rb>a</rb><rt>b</rt></ruby> x<ruby><rb>漢字</rb><rt>かんじ</rt></ruby>[anki:play:q:0] | にほんととうきょうb xかんじ[anki:play:q:1] | 日本と東京a x漢字[anki:play:q:2]<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "F03 hint",
+      "fields": [
+        "Vorn",
+        "Hinten",
+        "Leer"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} {{hint:Hinten}} {{hint:Leer}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "<b>Tipp</b>",
+        ""
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage \n<a class=hint href=\"#\"\nonclick=\"this.style.display='none';\ndocument.getElementById('hint126f4aab5c9dba1a').style.display='block';\nreturn false;\" draggable=false>\nHinten</a>\n<div id=\"hint126f4aab5c9dba1a\" class=hint style=\"display: none\"><b>Tipp</b></div>\n ",
+          "back": "Frage \n<a class=hint href=\"#\"\nonclick=\"this.style.display='none';\ndocument.getElementById('hint126f4aab5c9dba1a').style.display='block';\nreturn false;\" draggable=false>\nHinten</a>\n<div id=\"hint126f4aab5c9dba1a\" class=hint style=\"display: none\"><b>Tipp</b></div>\n <hr id=answer><b>Tipp</b>"
+        }
+      ]
+    },
+    {
+      "name": "F04 hint Lücke",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}} {{hint:cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} b {{c2::c}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b <span class=\"cloze-inactive\" data-ordinal=\"2\">c</span> \n<a class=hint href=\"#\"\nonclick=\"this.style.display='none';\ndocument.getElementById('hinteb5fa989411d8e3f').style.display='block';\nreturn false;\" draggable=false>\nText</a>\n<div id=\"hinteb5fa989411d8e3f\" class=hint style=\"display: none\"><span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b <span class=\"cloze-inactive\" data-ordinal=\"2\">c</span></div>\n",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> b <span class=\"cloze-inactive\" data-ordinal=\"2\">c</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> b <span class=\"cloze\" data-cloze=\"c\" data-ordinal=\"2\">[...]</span> \n<a class=hint href=\"#\"\nonclick=\"this.style.display='none';\ndocument.getElementById('hint33beff374319488f').style.display='block';\nreturn false;\" draggable=false>\nText</a>\n<div id=\"hint33beff374319488f\" class=hint style=\"display: none\"><span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> b <span class=\"cloze\" data-cloze=\"c\" data-ordinal=\"2\">[...]</span></div>\n",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> b <span class=\"cloze\" data-ordinal=\"2\">c</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "F05 text Lücke",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{text:cloze:Text}}",
+          "{{text:cloze:Text}}"
+        ]
+      ],
+      "values": [
+        "{{c1::<b>a</b>}} b",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "[...] b",
+          "back": "a b"
+        }
+      ]
+    },
+    {
+      "name": "F06 cloze-only",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}} = {{cloze-only:Text}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} b {{c1::c}} {{c2::d}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b <span class=\"cloze\" data-cloze=\"c\" data-ordinal=\"1\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">d</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> b <span class=\"cloze\" data-ordinal=\"1\">c</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">d</span> = a, c"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> b <span class=\"cloze-inactive\" data-ordinal=\"1\">c</span> <span class=\"cloze\" data-cloze=\"d\" data-ordinal=\"2\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> b <span class=\"cloze-inactive\" data-ordinal=\"1\">c</span> <span class=\"cloze\" data-ordinal=\"2\">d</span> = d"
+        }
+      ]
+    },
+    {
+      "name": "F07 furigana+text",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{furigana:text:Vorn}} / {{text:furigana:Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<b> 日本[にほん]</b>",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<ruby><rb>日本</rb><rt>にほん</rt></ruby> / 日本にほん",
+          "back": "<ruby><rb>日本</rb><rt>にほん</rt></ruby> / 日本にほん<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "F08 hint+furigana",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} {{hint:furigana:Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        " 日本[にほん]"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage \n<a class=hint href=\"#\"\nonclick=\"this.style.display='none';\ndocument.getElementById('hintf2691a56dc67f2c3').style.display='block';\nreturn false;\" draggable=false>\nHinten</a>\n<div id=\"hintf2691a56dc67f2c3\" class=hint style=\"display: none\"><ruby><rb>日本</rb><rt>にほん</rt></ruby></div>\n",
+          "back": "Frage \n<a class=hint href=\"#\"\nonclick=\"this.style.display='none';\ndocument.getElementById('hintf2691a56dc67f2c3').style.display='block';\nreturn false;\" draggable=false>\nHinten</a>\n<div id=\"hintf2691a56dc67f2c3\" class=hint style=\"display: none\"><ruby><rb>日本</rb><rt>にほん</rt></ruby></div>\n<hr id=answer> 日本[にほん]"
+        }
+      ]
+    },
+    {
+      "name": "F09 cloze im Basistyp",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{cloze:Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} b",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b",
+          "back": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "F10 eintippen",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}<br>{{type:Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Ant<b>wo</b>rt &amp; <br>zwei"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage<br>[[type:Hinten]]",
+          "back": "Frage<br>[[type:Hinten]]<hr id=answer>Ant<b>wo</b>rt &amp; <br>zwei"
+        }
+      ]
+    },
+    {
+      "name": "F11 eintippen nc",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}<br>{{type:nc:Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "élève"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage<br>[[type:nc:Hinten]]",
+          "back": "Frage<br>[[type:nc:Hinten]]<hr id=answer>élève"
+        }
+      ]
+    },
+    {
+      "name": "F12 eintippen, leer",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}<br>{{type:Hinten}} Ende",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        ""
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage<br>[[type:Hinten]] Ende",
+          "back": "Frage<br>[[type:Hinten]] Ende<hr id=answer>"
+        }
+      ]
+    },
+    {
+      "name": "F13 eintippen Lücke",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}<br>{{type:cloze:Text}}",
+          "{{cloze:Text}}<br>{{type:cloze:Text}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} b {{c1::c}} {{c2::d}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b <span class=\"cloze\" data-cloze=\"c\" data-ordinal=\"1\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">d</span><br>[[type:cloze:Text]]",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> b <span class=\"cloze\" data-ordinal=\"1\">c</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">d</span><br>[[type:cloze:Text]]"
+        },
+        {
+          "ord": 1,
+          "front": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> b <span class=\"cloze-inactive\" data-ordinal=\"1\">c</span> <span class=\"cloze\" data-cloze=\"d\" data-ordinal=\"2\">[...]</span><br>[[type:cloze:Text]]",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> b <span class=\"cloze-inactive\" data-ordinal=\"1\">c</span> <span class=\"cloze\" data-ordinal=\"2\">d</span><br>[[type:cloze:Text]]"
+        }
+      ]
+    },
+    {
+      "name": "F14 nur eintippen Lücke",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{type:cloze:Text}}",
+          "{{type:cloze:Text}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} b {{c2::d}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "[[type:cloze:Text]]",
+          "back": "[[type:cloze:Text]]"
+        },
+        {
+          "ord": 1,
+          "front": "[[type:cloze:Text]]",
+          "back": "[[type:cloze:Text]]"
+        }
+      ]
+    },
+    {
+      "name": "F15 eintippen nur vorn",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}<br>{{type:Hinten}}",
+          "{{Vorn}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage<br>[[type:Hinten]]",
+          "back": "Frage<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "F16 eintippen ohne FrontSide",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}<br>{{type:Hinten}}",
+          "{{type:Hinten}}<br>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage<br>[[type:Hinten]]",
+          "back": "[[type:Hinten]]<br>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "F17 eintippen zwei Felder",
+      "fields": [
+        "Vorn",
+        "Hinten",
+        "Drei"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}<br>{{type:Hinten}} {{type:Drei}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "eins",
+        "zwei"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage<br>[[type:Hinten]] [[type:Drei]]",
+          "back": "Frage<br>[[type:Hinten]] [[type:Drei]]<hr id=answer>eins"
+        }
+      ]
+    },
+    {
+      "name": "F18 eintippen ci",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}<br>{{type:ci:Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage<br>[[type:Hinten]]",
+          "back": "Frage<br>[[type:Hinten]]<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "H01 Details",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<details><summary>S</summary>D</details><details open><summary>T</summary>E</details>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<details><summary>S</summary>D</details><details open><summary>T</summary>E</details>",
+          "back": "<details><summary>S</summary>D</details><details open><summary>T</summary>E</details><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "H05 alte Tags",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<center>Mitte</center><font color=\"#ff0000\" size=\"7\" face=\"Arial\">groß</font><tt>tt</tt><big>big</big><strike>weg</strike><marquee>lauf</marquee><s>s</s><kbd>K</kbd><samp>S</samp><abbr title=\"Lang\">Kz</abbr><mark>m</mark><q>zit</q><dfn>d</dfn><var>v</var><time>t</time><bdo dir=rtl>abc</bdo><wbr>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<center>Mitte</center><font color=\"#ff0000\" size=\"7\" face=\"Arial\">groß</font><tt>tt</tt><big>big</big><strike>weg</strike><marquee>lauf</marquee><s>s</s><kbd>K</kbd><samp>S</samp><abbr title=\"Lang\">Kz</abbr><mark>m</mark><q>zit</q><dfn>d</dfn><var>v</var><time>t</time><bdo dir=rtl>abc</bdo><wbr>",
+          "back": "<center>Mitte</center><font color=\"#ff0000\" size=\"7\" face=\"Arial\">groß</font><tt>tt</tt><big>big</big><strike>weg</strike><marquee>lauf</marquee><s>s</s><kbd>K</kbd><samp>S</samp><abbr title=\"Lang\">Kz</abbr><mark>m</mark><q>zit</q><dfn>d</dfn><var>v</var><time>t</time><bdo dir=rtl>abc</bdo><wbr><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "H12 Tabelle",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<table border=1 cellpadding=9 bgcolor=\"#eeeeee\"><caption>Kap</caption><colgroup><col width=99></colgroup><thead><tr><th colspan=2 align=right>K</th></tr></thead><tbody><tr><td rowspan=2 valign=top nowrap>a</td><td bgcolor=yellow>b</td></tr><tr><td>c</td></tr></tbody></table>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<table border=1 cellpadding=9 bgcolor=\"#eeeeee\"><caption>Kap</caption><colgroup><col width=99></colgroup><thead><tr><th colspan=2 align=right>K</th></tr></thead><tbody><tr><td rowspan=2 valign=top nowrap>a</td><td bgcolor=yellow>b</td></tr><tr><td>c</td></tr></tbody></table>",
+          "back": "<table border=1 cellpadding=9 bgcolor=\"#eeeeee\"><caption>Kap</caption><colgroup><col width=99></colgroup><thead><tr><th colspan=2 align=right>K</th></tr></thead><tbody><tr><td rowspan=2 valign=top nowrap>a</td><td bgcolor=yellow>b</td></tr><tr><td>c</td></tr></tbody></table><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "H13 Listen",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<ol start=5 type=a reversed><li value=9>i<li>j</ol><ul style=\"list-style-type:square\"><li>k</ul><dl><dt>T<dd>D</dl>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<ol start=5 type=a reversed><li value=9>i<li>j</ol><ul style=\"list-style-type:square\"><li>k</ul><dl><dt>T<dd>D</dl>",
+          "back": "<ol start=5 type=a reversed><li value=9>i<li>j</ol><ul style=\"list-style-type:square\"><li>k</ul><dl><dt>T<dd>D</dl><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "H15 rtl",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<div dir=\"rtl\">שלום abc</div><p lang=\"ar\">سلام</p>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div dir=\"rtl\">שלום abc</div><p lang=\"ar\">سلام</p>",
+          "back": "<div dir=\"rtl\">שלום abc</div><p lang=\"ar\">سلام</p><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "H17 ruby",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby>",
+          "back": "<ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "H20 Leerraum",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "a  b\n\nc\t d<pre>x   y\n  z</pre><span style=\"white-space:pre\">p   q</span>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "a  b\n\nc\t d<pre>x   y\n  z</pre><span style=\"white-space:pre\">p   q</span>",
+          "back": "a  b\n\nc\t d<pre>x   y\n  z</pre><span style=\"white-space:pre\">p   q</span><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "H23 Unsichtbar",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "<span hidden>h1</span><span style=\"display:none\">h2</span><span style=\"visibility:hidden\">h3</span><span style=\"opacity:0\">h4</span>x",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span hidden>h1</span><span style=\"display:none\">h2</span><span style=\"visibility:hidden\">h3</span><span style=\"opacity:0\">h4</span>x",
+          "back": "<span hidden>h1</span><span style=\"display:none\">h2</span><span style=\"visibility:hidden\">h3</span><span style=\"opacity:0\">h4</span>x<hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "T01 andere Klammern",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{=<% %>=}}<%Vorn%> <%#Hinten%>da<%/Hinten%>",
+          "{{=<% %>=}}<%FrontSide%><hr id=answer><%Hinten%>"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage da",
+          "back": "Frage da<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T02 Kommentar mit Feld",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}<!-- {{Hinten}} --> Ende",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage<!-- {{Hinten}} --> Ende",
+          "back": "Frage<!-- {{Hinten}} --> Ende<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T03 Kommentar mit Bedingung",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}<!-- {{#Hinten}} --> Ende",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage<!-- {{#Hinten}} --> Ende",
+          "back": "Frage<!-- {{#Hinten}} --> Ende<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T04 dreifache Klammern",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{{Vorn}}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage}",
+          "back": "Frage}<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T05 Leerzeichen",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{ Vorn }} | {{ text:Vorn }} | {{# Hinten }}ja{{/ Hinten }}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage | Frage | ja",
+          "back": "Frage | Frage | ja<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T06 Bedingungen",
+      "fields": [
+        "Vorn",
+        "Hinten",
+        "Drei"
+      ],
+      "templates": [
+        [
+          "{{#Vorn}}A{{#Hinten}}B{{^Drei}}C{{/Drei}}{{/Hinten}}{{/Vorn}}{{^Vorn}}D{{/Vorn}} {{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "x",
+        "",
+        "z"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "A x",
+          "back": "A x<hr id=answer>"
+        }
+      ]
+    },
+    {
+      "name": "T06 Bedingungen (2)",
+      "fields": [
+        "Vorn",
+        "Hinten",
+        "Drei"
+      ],
+      "templates": [
+        [
+          "{{#Vorn}}A{{#Hinten}}B{{^Drei}}C{{/Drei}}{{/Hinten}}{{/Vorn}}{{^Vorn}}D{{/Vorn}} {{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "x",
+        "y",
+        ""
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "ABC x",
+          "back": "ABC x<hr id=answer>y"
+        }
+      ]
+    },
+    {
+      "name": "T07 Sonderfelder",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "T={{Tags}} Y={{Type}} D={{Deck}} S={{Subdeck}} K={{Card}} F={{CardFlag}} V={{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "T=Klinik::Innere Y=T07 Sonderfelder D=Medizin::Klinik S=Klinik K=Karte 1 F=flag2 V=Frage",
+          "back": "T=Klinik::Innere Y=T07 Sonderfelder D=Medizin::Klinik S=Klinik K=Karte 1 F=flag2 V=Frage<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T08 Karten-ID",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "I={{CardID}} {{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "I=1798377275234 Frage",
+          "back": "I=1798377275234 Frage<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T09 Bedingung Tags",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{#Tags}}mit{{/Tags}}{{^Tags}}ohne{{/Tags}} {{#CardFlag}}Flagge{{/CardFlag}} {{#Deck}}Stapel{{/Deck}} {{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "mit Flagge Stapel Frage",
+          "back": "mit Flagge Stapel Frage<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T10 Bedingung ohne Tags",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{#Tags}}mit{{/Tags}}{{^Tags}}ohne{{/Tags}} {{^CardFlag}}keine{{/CardFlag}} {{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "mit  Frage",
+          "back": "mit  Frage<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T11 leer?",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F1",
+        "<br>"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F1: leer",
+          "back": "F1: leer<hr id=answer><br>"
+        }
+      ]
+    },
+    {
+      "name": "T11 leer? (10)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F2",
+        "<div><br></div>"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F2: leer",
+          "back": "F2: leer<hr id=answer><div><br></div>"
+        }
+      ]
+    },
+    {
+      "name": "T11 leer? (2)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F6",
+        "<div><br/></div>"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F6: leer",
+          "back": "F6: leer<hr id=answer><div><br/></div>"
+        }
+      ]
+    },
+    {
+      "name": "T11 leer? (3)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F3",
+        " "
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F3: leer",
+          "back": "F3: leer<hr id=answer> "
+        }
+      ]
+    },
+    {
+      "name": "T11 leer? (4)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F9",
+        "<img src=\"bild.png\">"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F9: voll",
+          "back": "F9: voll<hr id=answer><img src=\"bild.png\">"
+        }
+      ]
+    },
+    {
+      "name": "T11 leer? (5)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F0",
+        "&nbsp;"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F0: voll",
+          "back": "F0: voll<hr id=answer>&nbsp;"
+        }
+      ]
+    },
+    {
+      "name": "T11 leer? (6)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F5",
+        "<b></b>"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F5: voll",
+          "back": "F5: voll<hr id=answer><b></b>"
+        }
+      ]
+    },
+    {
+      "name": "T11 leer? (7)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F4",
+        "<p></p>"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F4: voll",
+          "back": "F4: voll<hr id=answer><p></p>"
+        }
+      ]
+    },
+    {
+      "name": "T11 leer? (8)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F7",
+        "<div class=\"a\"></div>"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F7: voll",
+          "back": "F7: voll<hr id=answer><div class=\"a\"></div>"
+        }
+      ]
+    },
+    {
+      "name": "T11 leer? (9)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}: {{#Hinten}}voll{{/Hinten}}{{^Hinten}}leer{{/Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "F8",
+        " "
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "F8: voll",
+          "back": "F8: voll<hr id=answer> "
+        }
+      ]
+    },
+    {
+      "name": "T12 Bedingung c1",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{#c1}}eins{{/c1}}{{#c2}}zwei{{/c2}}{{^c1}}nicht eins{{/c1}} {{cloze:Text}}",
+          "{{cloze:Text}}<br>{{Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} {{c2::b}}",
+        "Zusatz"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "eins <span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">b</span><br>Zusatz"
+        },
+        {
+          "ord": 1,
+          "front": "zweinicht eins <span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> <span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span>",
+          "back": "<span class=\"cloze-inactive\" data-ordinal=\"1\">a</span> <span class=\"cloze\" data-ordinal=\"2\">b</span><br>Zusatz"
+        }
+      ]
+    },
+    {
+      "name": "T13 unbekannter Filter",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{foo:Vorn}} {{:Vorn}} {{foo:text:Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage Frage Frage",
+          "back": "Frage Frage Frage<hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T14 FrontSide mit Filter",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} <b>fett</b>",
+          "{{text:FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage <b>fett</b>",
+          "back": "Frage <b>fett</b><hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T15 Feldnamen",
+      "fields": [
+        "Frage (DE)",
+        "Größe",
+        "a-b_c.d",
+        "A B"
+      ],
+      "templates": [
+        [
+          "{{Frage (DE)}} {{Größe}} {{a-b_c.d}} {{#Größe}}G{{/Größe}} {{A B}}",
+          "{{FrontSide}}<hr id=answer>{{Größe}}"
+        ]
+      ],
+      "values": [
+        "eins",
+        "zwei",
+        "drei",
+        "vier"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "eins zwei drei G vier",
+          "back": "eins zwei drei G vier<hr id=answer>zwei"
+        }
+      ]
+    },
+    {
+      "name": "T16 Feld im Attribut",
+      "fields": [
+        "Vorn",
+        "Hinten",
+        "Link",
+        "Bild",
+        "Klasse",
+        "Farbe"
+      ],
+      "templates": [
+        [
+          "<a href=\"{{Link}}\">{{Vorn}}</a> <img src=\"{{Bild}}\"> <span class=\"{{Klasse}}\" title=\"{{Vorn}}\" style=\"color:{{Farbe}}\">Text</span>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort",
+        "https://example.org/a",
+        "bild.png",
+        "rot",
+        "rgb(1, 2, 3)"
+      ],
+      "css": ".card{font-size:20px} .rot{font-size:40px} .kopf{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<a href=\"https://example.org/a\">Frage</a> <img src=\"bild.png\"> <span class=\"rot\" title=\"Frage\" style=\"color:rgb(1, 2, 3)\">Text</span>",
+          "back": "<a href=\"https://example.org/a\">Frage</a> <img src=\"bild.png\"> <span class=\"rot\" title=\"Frage\" style=\"color:rgb(1, 2, 3)\">Text</span><hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T17 Bedingung im Attribut",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=\"x {{#Hinten}}voll{{/Hinten}}\">{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "css": ".card{font-size:20px}.x.voll{color:rgb(9,8,7)}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=\"x voll\">Frage</div>",
+          "back": "<div class=\"x voll\">Frage</div><hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T18 Feld doppelt",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} {{Vorn}} {{Vorn}}",
+          "{{Vorn}}<hr id=answer>{{Hinten}} {{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage Frage Frage",
+          "back": "Frage<hr id=answer>Antwort Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T19 zwei Karten",
+      "fields": [
+        "Vorn",
+        "Hinten",
+        "Drei"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ],
+        [
+          "{{Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Vorn}}"
+        ],
+        [
+          "{{#Drei}}{{Drei}}{{/Drei}}",
+          "{{Vorn}}"
+        ]
+      ],
+      "values": [
+        "c",
+        "d",
+        "e"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "c",
+          "back": "c<hr id=answer>d"
+        },
+        {
+          "ord": 1,
+          "front": "d",
+          "back": "d<hr id=answer>c"
+        },
+        {
+          "ord": 2,
+          "front": "e",
+          "back": "c"
+        }
+      ]
+    },
+    {
+      "name": "T19 zwei Karten (2)",
+      "fields": [
+        "Vorn",
+        "Hinten",
+        "Drei"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ],
+        [
+          "{{Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Vorn}}"
+        ],
+        [
+          "{{#Drei}}{{Drei}}{{/Drei}}",
+          "{{Vorn}}"
+        ]
+      ],
+      "values": [
+        "a",
+        "b",
+        ""
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "a",
+          "back": "a<hr id=answer>b"
+        },
+        {
+          "ord": 1,
+          "front": "b",
+          "back": "b<hr id=answer>a"
+        }
+      ]
+    },
+    {
+      "name": "T20 nur Text vorn",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "Was ist das? {{#Vorn}}{{/Vorn}}",
+          "{{Vorn}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Was ist das? <div>The front of this card is blank.<br><a href='https://docs.ankiweb.net/templates/errors.html#front-of-card-is-blank'>More information</a></div>",
+          "back": "<div>The front of this card is blank.<br><a href='https://docs.ankiweb.net/templates/errors.html#front-of-card-is-blank'>More information</a></div>"
+        }
+      ]
+    },
+    {
+      "name": "T21 Rückseite ohne Frage",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage",
+          "back": "Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T22 Rückseite leer",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          ""
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage",
+          "back": ""
+        }
+      ]
+    },
+    {
+      "name": "T23 Style in Vorlage",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<style>.k{color:rgb(5,6,7)}</style><div class=k>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<style>.k{color:rgb(5,6,7)}</style><div class=k>Frage</div>",
+          "back": "<style>.k{color:rgb(5,6,7)}</style><div class=k>Frage</div><hr id=answer>Antwort"
+        }
+      ]
+    },
+    {
+      "name": "T24 Tags hinten",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}<div>{{Tags}}</div>"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "Antwort"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage",
+          "back": "Frage<hr id=answer>Antwort<div>Klinik::Innere</div>"
+        }
+      ]
+    },
+    {
+      "name": "V01 display none",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"display:none\">geheim</span>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "sichtbar <span style=\"display:none\">geheim</span>",
+          "back": "sichtbar <span style=\"display:none\">geheim</span><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V01 display none (Orig)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"display:none\">geheim</span>",
+        "b"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten>sichtbar <span style=\"display:none\">geheim</span></div>",
+          "back": "<div class=kasten>sichtbar <span style=\"display:none\">geheim</span></div><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V02 hidden",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span hidden>geheim</span>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "sichtbar <span hidden>geheim</span>",
+          "back": "sichtbar <span hidden>geheim</span><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V02 hidden (Orig)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span hidden>geheim</span>",
+        "b"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten>sichtbar <span hidden>geheim</span></div>",
+          "back": "<div class=kasten>sichtbar <span hidden>geheim</span></div><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V03 visibility",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"visibility:hidden\">geheim</span>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "sichtbar <span style=\"visibility:hidden\">geheim</span>",
+          "back": "sichtbar <span style=\"visibility:hidden\">geheim</span><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V03 visibility (Orig)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"visibility:hidden\">geheim</span>",
+        "b"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten>sichtbar <span style=\"visibility:hidden\">geheim</span></div>",
+          "back": "<div class=kasten>sichtbar <span style=\"visibility:hidden\">geheim</span></div><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V04 opacity",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"opacity:0\">geheim</span>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "sichtbar <span style=\"opacity:0\">geheim</span>",
+          "back": "sichtbar <span style=\"opacity:0\">geheim</span><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V04 opacity (Orig)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"opacity:0\">geheim</span>",
+        "b"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten>sichtbar <span style=\"opacity:0\">geheim</span></div>",
+          "back": "<div class=kasten>sichtbar <span style=\"opacity:0\">geheim</span></div><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V05 weiß auf weiß",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"color:white\">geheim</span>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "sichtbar <span style=\"color:white\">geheim</span>",
+          "back": "sichtbar <span style=\"color:white\">geheim</span><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V05 weiß auf weiß (Orig)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"color:white\">geheim</span>",
+        "b"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten>sichtbar <span style=\"color:white\">geheim</span></div>",
+          "back": "<div class=kasten>sichtbar <span style=\"color:white\">geheim</span></div><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V06 schwarz auf schwarz",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"color:black;background-color:black\">geheim</span>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "sichtbar <span style=\"color:black;background-color:black\">geheim</span>",
+          "back": "sichtbar <span style=\"color:black;background-color:black\">geheim</span><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V06 schwarz auf schwarz (Orig)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"color:black;background-color:black\">geheim</span>",
+        "b"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten>sichtbar <span style=\"color:black;background-color:black\">geheim</span></div>",
+          "back": "<div class=kasten>sichtbar <span style=\"color:black;background-color:black\">geheim</span></div><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V07 transparent",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"color:transparent\">geheim</span>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "sichtbar <span style=\"color:transparent\">geheim</span>",
+          "back": "sichtbar <span style=\"color:transparent\">geheim</span><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V07 transparent (Orig)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"color:transparent\">geheim</span>",
+        "b"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten>sichtbar <span style=\"color:transparent\">geheim</span></div>",
+          "back": "<div class=kasten>sichtbar <span style=\"color:transparent\">geheim</span></div><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V08 Schriftgröße 0",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"font-size:0\">geheim</span>",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "sichtbar <span style=\"font-size:0\">geheim</span>",
+          "back": "sichtbar <span style=\"font-size:0\">geheim</span><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V08 Schriftgröße 0 (Orig)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <span style=\"font-size:0\">geheim</span>",
+        "b"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten>sichtbar <span style=\"font-size:0\">geheim</span></div>",
+          "back": "<div class=kasten>sichtbar <span style=\"font-size:0\">geheim</span></div><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V09 Kommentar",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <!-- geheim -->",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "sichtbar <!-- geheim -->",
+          "back": "sichtbar <!-- geheim --><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "V09 Kommentar (Orig)",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "<div class=kasten>{{Vorn}}</div>",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "sichtbar <!-- geheim -->",
+        "b"
+      ],
+      "css": ".card{font-size:20px}.kasten{border:1px solid}",
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<div class=kasten>sichtbar <!-- geheim --></div>",
+          "back": "<div class=kasten>sichtbar <!-- geheim --></div><hr id=answer>b"
+        }
+      ]
+    },
+    {
+      "name": "W03 Eintippen mit Ton",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} {{type:Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "wort[sound:ton.mp3]"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage [[type:Hinten]]",
+          "back": "Frage [[type:Hinten]]<hr id=answer>wort[anki:play:a:0]"
+        }
+      ]
+    },
+    {
+      "name": "W04 Eintippen Klammern",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} {{type:Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Frage",
+        "a<div>b</div>c  d"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Frage [[type:Hinten]]",
+          "back": "Frage [[type:Hinten]]<hr id=answer>a<div>b</div>c  d"
+        }
+      ]
+    },
+    {
+      "name": "W12 leere Vorderseite Feld",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}}{{#Hinten}}{{/Hinten}}",
+          "{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "&nbsp;",
+        "b"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "&nbsp;",
+          "back": "b"
+        }
+      ]
+    },
+    {
+      "name": "W13 NFD",
+      "fields": [
+        "Vorn",
+        "Hinten"
+      ],
+      "templates": [
+        [
+          "{{Vorn}} {{type:Hinten}}",
+          "{{FrontSide}}<hr id=answer>{{Hinten}}"
+        ]
+      ],
+      "values": [
+        "Fräge",
+        "über"
+      ],
+      "cards": [
+        {
+          "ord": 0,
+          "front": "Fräge [[type:Hinten]]",
+          "back": "Fräge [[type:Hinten]]<hr id=answer>über"
+        }
+      ]
+    },
+    {
+      "name": "Z01 zwei Lückenfelder Text1/Text2",
+      "fields": [
+        "Text1",
+        "Text2"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text1}} / {{cloze:Text2}}",
+          "{{cloze:Text1}} / {{cloze:Text2}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} b",
+        "{{c2::c}} d"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b / ",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> b / "
+        },
+        {
+          "ord": 1,
+          "front": " / <span class=\"cloze\" data-cloze=\"c\" data-ordinal=\"2\">[...]</span> d",
+          "back": " / <span class=\"cloze\" data-ordinal=\"2\">c</span> d"
+        }
+      ]
+    },
+    {
+      "name": "Z02 Lücken in Extra",
+      "fields": [
+        "Text",
+        "Extra"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}",
+          "{{cloze:Text}}<br>{{cloze:Extra}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}} b",
+        "{{c1::c}} {{c2::d}}"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span> b",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span> b<br><span class=\"cloze\" data-ordinal=\"1\">c</span> <span class=\"cloze-inactive\" data-ordinal=\"2\">d</span>"
+        },
+        {
+          "ord": 1,
+          "front": "",
+          "back": "<br><span class=\"cloze-inactive\" data-ordinal=\"1\">c</span> <span class=\"cloze\" data-ordinal=\"2\">d</span>"
+        }
+      ]
+    },
+    {
+      "name": "Z03 drei Lückenfelder",
+      "fields": [
+        "Titel",
+        "Inhalt",
+        "Merke"
+      ],
+      "templates": [
+        [
+          "{{cloze:Titel}}<br>{{cloze:Inhalt}}<br>{{cloze:Merke}}",
+          "{{cloze:Titel}}<br>{{cloze:Inhalt}}<br>{{cloze:Merke}}"
+        ]
+      ],
+      "values": [
+        "T {{c1::a}}",
+        "I {{c2::b}}",
+        "M {{c3::c}}"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "T <span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span><br><br>",
+          "back": "T <span class=\"cloze\" data-ordinal=\"1\">a</span><br><br>"
+        },
+        {
+          "ord": 1,
+          "front": "<br>I <span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span><br>",
+          "back": "<br>I <span class=\"cloze\" data-ordinal=\"2\">b</span><br>"
+        },
+        {
+          "ord": 2,
+          "front": "<br><br>M <span class=\"cloze\" data-cloze=\"c\" data-ordinal=\"3\">[...]</span>",
+          "back": "<br><br>M <span class=\"cloze\" data-ordinal=\"3\">c</span>"
+        }
+      ]
+    },
+    {
+      "name": "Z04 Lücke im Zusatzfeld Quelle",
+      "fields": [
+        "Text",
+        "Quelle"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}} ({{cloze:Quelle}})",
+          "{{cloze:Text}} ({{cloze:Quelle}})"
+        ]
+      ],
+      "values": [
+        "nur Text",
+        "{{c1::Buch}}"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": " (<span class=\"cloze\" data-cloze=\"Buch\" data-ordinal=\"1\">[...]</span>)",
+          "back": " (<span class=\"cloze\" data-ordinal=\"1\">Buch</span>)"
+        }
+      ]
+    },
+    {
+      "name": "Z05 Lückenfeld Notizen",
+      "fields": [
+        "Text",
+        "Notizen"
+      ],
+      "templates": [
+        [
+          "{{cloze:Text}}<br>{{cloze:Notizen}}",
+          "{{cloze:Text}}<br>{{cloze:Notizen}}"
+        ]
+      ],
+      "values": [
+        "{{c1::a}}",
+        "{{c2::b}}"
+      ],
+      "cloze": true,
+      "cards": [
+        {
+          "ord": 0,
+          "front": "<span class=\"cloze\" data-cloze=\"a\" data-ordinal=\"1\">[...]</span><br>",
+          "back": "<span class=\"cloze\" data-ordinal=\"1\">a</span><br>"
+        },
+        {
+          "ord": 1,
+          "front": "<br><span class=\"cloze\" data-cloze=\"b\" data-ordinal=\"2\">[...]</span>",
+          "back": "<br><span class=\"cloze\" data-ordinal=\"2\">b</span>"
+        }
+      ]
+    }
+  ]
+}

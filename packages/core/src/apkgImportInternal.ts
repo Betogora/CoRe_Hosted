@@ -1,7 +1,7 @@
 import type { ReviewRating, ReviewSchedulerState } from "./coreTypes.ts";
 import { decodeAnkiRowBatch, hasZstdSignature, openAnkiCollection, unpackAnkiFile, type AnkiCollection, type SqliteRow } from "./ankiCollection.ts";
 import { sha1DigestHex } from "./sha1.ts";
-import { readZipArchive, type ZipEntry } from "./zipReader.ts";
+import { damagedPackage, unsupportedPackage, readZipArchive, type ZipEntry } from "./zipReader.ts";
 
 const COLLECTION_NAMES = ["collection.anki21b", "collection.anki21", "collection.anki2"];
 const FIELD_SEPARATOR = "\u001f";
@@ -209,7 +209,7 @@ async function openCollection(archive: ZipArchive): Promise<AnkiCollection> {
   const entries = COLLECTION_NAMES.map((name) => archive.getEntry(name)).filter((entry) => entry !== undefined);
 
   if (entries.length === 0) {
-    throw new Error("Keine Anki-Collection gefunden. Erwartet wurde collection.anki2, collection.anki21 oder collection.anki21b.");
+    throw unsupportedPackage();
   }
 
   for (const entry of entries) {
@@ -217,7 +217,7 @@ async function openCollection(archive: ZipArchive): Promise<AnkiCollection> {
     if (collection) return collection;
   }
 
-  throw new Error("Keine lesbare SQLite-Collection gefunden. Dieses APKG nutzt vermutlich ein neueres Collection-Format, das der lokale MVP noch nicht entpacken kann.");
+  throw unsupportedPackage();
 }
 
 /** Null when the entry holds no SQLite file, neither plain nor compressed; newer packages keep a stub beside the real one. */
@@ -291,7 +291,7 @@ async function parsePackageMetadataBytes(bytes: Uint8Array) {
     const { decodePackageMetadata } = await loadProtobufDecoders();
     return decodePackageMetadata(bytes);
   } catch (error) {
-    throw new Error("Ungültige Package-Metadaten im Protobuf-Format.", { cause: error });
+    throw damagedPackage("Ungültige Package-Metadaten im Protobuf-Format", { cause: error });
   }
 }
 
@@ -300,7 +300,7 @@ async function parseMediaEntriesBytes(bytes: Uint8Array) {
     const { decodeMediaEntries } = await loadProtobufDecoders();
     return decodeMediaEntries(bytes);
   } catch (error) {
-    throw new Error("Ungültiges MediaEntries-Varint/Protobuf.", { cause: error });
+    throw damagedPackage("Ungültiges MediaEntries-Varint/Protobuf", { cause: error });
   }
 }
 
@@ -422,8 +422,8 @@ export async function openAnkiPackage(file: Blob & { name: string }, onStep: (st
   rowBatches: AnkiCollection["rowBatches"];
   detected: AnkiCollection["counts"];
 }> {
-  if (!/\.(?:apkg|colpkg)$/i.test(file.name)) throw new Error("Es werden nur Anki-Pakete im Format .apkg oder .colpkg akzeptiert.");
-  if (file.size > ANKI_PACKAGE_MAX_BYTES) throw new Error("Die Datei ist größer als 2 GiB und wird nicht im Browser importiert.");
+  if (!/\.(?:apkg|colpkg)$/i.test(file.name)) throw new Error("Hier gehen nur Anki-Pakete (.apkg, .colpkg).");
+  if (file.size > ANKI_PACKAGE_MAX_BYTES) throw new Error("Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel.");
   onStep("validate");
   const archive = await readZipArchive(file);
   onStep("collection");

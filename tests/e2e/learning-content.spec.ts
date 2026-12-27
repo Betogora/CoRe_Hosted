@@ -59,7 +59,7 @@ test("[Vertrag: Lerninhalte] KI-Ergebnis bleibt Entwurf und wird beim Verlassen 
   await summaries.getByRole("button", { name: "Zusammenfassung mit KI erstellen", exact: true }).click();
   await form.getByRole("button", { name: "Mit KI erstellen", exact: true }).click();
   await expect.poll(() => requests.length).toBe(2);
-  await expect(form).toContainText("KI-Zusammenfassung wird erstellt …");
+  await expect(form).toContainText("Zusammenfassung wird erstellt …");
   await form.getByRole("button", { name: "Abbrechen", exact: true }).click();
   await expect(form.getByRole("button", { name: "Mit KI erstellen", exact: true })).toBeEnabled();
 });

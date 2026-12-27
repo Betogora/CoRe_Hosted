@@ -60,7 +60,7 @@ export function useExamForecast({ decks, exams, capacity, preferences, timeZone,
       if (signal.aborted) return;
       // Without a connection nothing is planned anew; the stored targets of today remain.
       if (!isOnline()) setOffline(true);
-      else setError(failure instanceof Error ? failure.message : "Die Prüfungsplanung konnte nicht berechnet werden.");
+      else setError(failure instanceof Error ? failure.message : "Dein Plan konnte nicht berechnet werden.");
     } finally {
       if (!signal.aborted) setBusy(false);
     }

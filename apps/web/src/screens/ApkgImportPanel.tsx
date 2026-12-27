@@ -182,7 +182,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
         fileSize: file.size,
         status: "error",
         warnings: [],
-        errors: ["Die Anki-Datei ist größer als 2 GiB. Bitte wähle eine kleinere Datei aus."],
+        errors: ["Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel."],
       });
       return;
     }
@@ -214,7 +214,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
         fileSize: file.size,
         status: "error",
         warnings: [],
-        errors: [error instanceof Error ? error.message : "Der Import ist fehlgeschlagen."],
+        errors: [error instanceof Error ? error.message : "Der Import hat nicht geklappt. Versuche es erneut."],
       });
     } finally {
       setIsParsing(false);
@@ -232,14 +232,14 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
         onProgress: (percent) => reportProgress("committing", percent),
         coreMode: { value: coreMode, chosen: session.coreMode !== null },
       });
-      if (!result.rootDeck) throw new Error("Der Import hat keinen Stapel angelegt.");
+      if (!result.rootDeck) throw new Error("Der Import hat nicht geklappt. Versuche es erneut.");
       const { rootDeck, rootDeckIds, createdCount, keptLocalEdits, olderInPackage, missingInPackage, cloudTask, mediaTask } = result;
       // The cards are learnable now; cloud confirmation and media upload continue in the background, and a failure
       // there still reaches the learner after the screen moved on.
       cloudTask.subscribe((cloudResult) => { if (cloudResult.status === "blocked") showToast(cloudResult.message, { tone: "error" }); });
       void mediaTask?.result.then(
         (mediaResult) => { if (mediaResult.status !== "cloud-ready") showToast(mediaResult.message, { tone: mediaResult.status === "local-pending" || mediaResult.status === "paused" ? "info" : "error" }); },
-        () => { if (cloudTask.status !== "blocked") showToast("Die Medien sind auf diesem Gerät gespeichert; ihr Upload wird später wiederholt.", { tone: "info" }); },
+        () => { if (cloudTask.status !== "blocked") showToast("Bilder und Töne sind auf diesem Gerät und werden später hochgeladen.", { tone: "info" }); },
       );
       updateSession((current) => ({
         ...current,
@@ -258,7 +258,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
       setJob((current) => ({
         ...(current ?? { warnings: [], errors: [] }),
         status: "error",
-        errors: [...(current?.errors ?? []), error instanceof Error ? error.message : "Der Import ist fehlgeschlagen."],
+        errors: [...(current?.errors ?? []), error instanceof Error ? error.message : "Der Import hat nicht geklappt. Versuche es erneut."],
       }));
     } finally {
       setIsParsing(false);
@@ -322,23 +322,23 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
         >
           {uiStatus === "failed" ? (
             <div className="core-status-error mt-4 core-body" role="alert">
-              {(job?.errors.length ? job.errors : ["Die APKG-Datei konnte nicht verarbeitet werden."]).map((error, index) => (
+              {(job?.errors.length ? job.errors : ["Der Import hat nicht geklappt. Versuche es erneut."]).map((error, index) => (
                 <p key={`${error}-${index}`}>{error}</p>
               ))}
             </div>
           ) : null}
           {uiStatus === "cancelled" ? (
             <div className="core-status-info mt-4 core-body" role="status">
-              <p>Analyse abgebrochen. Es wurden keine Karten übernommen; wähle die Datei erneut, um neu zu beginnen.</p>
+              <p>Abgebrochen. Es wurden keine Karten importiert.</p>
             </div>
           ) : null}
           {previewVisible && report && (fallbackNotes > 0 || report.missingMedia.length > 0 || previewWarnings.length > 0) ? (
             <div className="mt-4 grid gap-3">
-              {fallbackNotes > 0 ? <p className="core-body text-core-secondary" data-testid="apkg-fallback-notes">{formatCount(fallbackNotes)} {fallbackNotes === 1 ? "Inhalt wird" : "Inhalte werden"} generisch als Feldliste übernommen.</p> : null}
+              {fallbackNotes > 0 ? <p className="core-body text-core-secondary" data-testid="apkg-fallback-notes">Bei {formatCount(fallbackNotes)} {fallbackNotes === 1 ? "Inhalt" : "Inhalten"} zeigt CoRe die Felder als Liste.</p> : null}
               {report.missingMedia.length > 0 ? (
                 <div className="core-status-warning flex gap-3">
                   <AlertCircle className="mt-0.5 shrink-0" size={16} aria-hidden="true" />
-                  <span>{report.missingMedia.length === 1 ? "1 referenziertes Medium fehlt" : `${formatCount(report.missingMedia.length)} referenzierte Medien fehlen`} im Paket. Betroffene Karten können ohne Bild oder Ton erscheinen.</span>
+                  <span>Im Paket {report.missingMedia.length === 1 ? "fehlt 1 Datei" : `fehlen ${formatCount(report.missingMedia.length)} Dateien`}. Auf manchen Karten kann deshalb Bild oder Ton fehlen.</span>
                 </div>
               ) : null}
               {previewWarnings.length > 0 ? (
@@ -362,7 +362,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
         <SoftPanel className="grid gap-4 p-4 sm:p-6 lg:[&_.core-file-drop]:min-h-64">
           {interruptedImport ? (
             <div className="core-status-warning core-body" role="status" data-testid="apkg-interrupted-import">
-              <p>Der Import von „{interruptedImport.fileName}“ wurde unterbrochen: {formatCount(interruptedImport.committedCards)} von {formatCount(interruptedImport.cardCount)} Karten sind übernommen. Wähle dieselbe Datei erneut, um ihn zu vervollständigen.</p>
+              <p>{formatCount(interruptedImport.committedCards)} von {formatCount(interruptedImport.cardCount)} Karten importiert. Wähle „{interruptedImport.fileName}“ erneut, um die übrigen zu importieren.</p>
             </div>
           ) : null}
           <FileDropField
@@ -373,7 +373,7 @@ export function ApkgImportPanel({ decks, workflow, session, onSessionChange, isS
             actionLabel="Datei auswählen"
             onFile={chooseFile}
           />
-          <p className="core-body text-core-muted">Tabellen aus Excel, Numbers oder Quizlet vorher als CSV oder Text speichern.</p>
+          <p className="core-body text-core-muted">Speichere Tabellen aus Excel, Numbers oder Quizlet zuerst als CSV oder Text.</p>
         </SoftPanel>
       )}
 

@@ -1,6 +1,7 @@
 import { createCloudProfile } from "./cloudAuth.ts";
 import type { CardVariant, Deck, Note, ReviewEvent } from "#core/coreTypes.ts";
 import {
+  invalidCloudResponse,
   cardFromRow,
   deckFromRow,
   noteFromRow,
@@ -28,12 +29,7 @@ import type {
   OfflineCardManifestEntry,
   OfflineMediaManifestEntry,
 } from "#core/workspaceReplica.ts";
-import {
-  type CloudRow,
-  type CloudClient,
-  cloudTable,
-  requireNonEmptyString,
-} from "./cloudQueries.ts";
+import { cloudTable, requireNonEmptyString, type CloudClient, type CloudRow } from "./cloudQueries.ts";
 export type { CloudClient } from "./cloudQueries.ts";
 export { deckToCloudRow, reviewEventToCloudRow, createCloudStateRows } from "./cloudRows.ts";
 export { applyEntityWrites, patchAccountCloudProfile, recordAtomicReviews, registerAccountSyncDevice, undoAtomicReview } from "./cloudRevisionedWrites.ts";
@@ -67,12 +63,12 @@ export async function loadAccountCloudBootstrap(
   if (error) throw error;
   const candidate = requireJsonRecord(data, "Account-Bootstrap-Antwort ist ungültig.");
   if (!Array.isArray(candidate.decks) || typeof candidate.nextCursor !== "string" || typeof candidate.hasMore !== "boolean" || typeof candidate.confirmedEmpty !== "boolean") {
-    throw new Error("Account-Bootstrap-Antwort ist unvollständig.");
+    throw invalidCloudResponse("Account-Bootstrap-Antwort ist unvollständig.");
   }
   const conflictCount = Number(candidate.conflictCount ?? 0);
   const serverCatalogCursor = Number(candidate.serverCatalogCursor ?? 0);
   if (!Number.isSafeInteger(conflictCount) || conflictCount < 0 || !Number.isSafeInteger(serverCatalogCursor) || serverCatalogCursor < 0) {
-    throw new Error("Account-Bootstrap enthält ungültige Zähler.");
+    throw invalidCloudResponse("Account-Bootstrap enthält ungültige Zähler.");
   }
   const profileRows = candidate.profile == null ? [] : validateProfileRows([candidate.profile]);
   const decks = candidate.decks.map((value) => {
@@ -153,7 +149,7 @@ export async function loadDeckOfflineManifest(
   const candidate = requireJsonRecord(data, "Offline-Manifest-Antwort ist ungültig.");
   const totalCount = candidate.totalCount == null ? null : Number(candidate.totalCount);
   if (typeof candidate.nextCursor !== "string" || typeof candidate.hasMore !== "boolean" || (totalCount !== null && (!Number.isSafeInteger(totalCount) || totalCount < 0))) {
-    throw new Error("Offline-Manifest-Antwort ist unvollständig.");
+    throw invalidCloudResponse("Offline-Manifest-Antwort ist unvollständig.");
   }
   const rows = validateOfflineManifestRows({ cards: candidate.cards, media: candidate.media });
   return { ...rows, nextCursor: candidate.nextCursor, hasMore: candidate.hasMore, totalCount };
@@ -188,7 +184,7 @@ export async function listRetranslationCandidates(client: CloudClient, currentVe
   });
   if (error) throw error;
   const candidate = requireJsonRecord(data, "Neuübersetzungs-Antwort ist ungültig.");
-  if (typeof candidate.nextCursor !== "string" || typeof candidate.hasMore !== "boolean") throw new Error("Neuübersetzungs-Antwort ist unvollständig.");
+  if (typeof candidate.nextCursor !== "string" || typeof candidate.hasMore !== "boolean") throw invalidCloudResponse("Neuübersetzungs-Antwort ist unvollständig.");
   return {
     notes: validateAccountRows("notes", candidate.notes).map(noteFromRow),
     noteSources: validateAccountRows("note_sources", candidate.noteSources).map(noteSourceFromRow),
@@ -204,7 +200,7 @@ export async function listReleasableMedia(client: CloudClient, limit = 100): Pro
   const { data, error } = await client.rpc("list_releasable_media", { p_limit: limit });
   if (error) throw error;
   if (!Array.isArray(data) || data.some((entry) => !entry || typeof entry.sha1 !== "string" || typeof entry.storagePath !== "string")) {
-    throw new Error("Medienfreigabe-Antwort ist ungültig.");
+    throw invalidCloudResponse("Medienfreigabe-Antwort ist ungültig.");
   }
   return data;
 }
@@ -239,16 +235,16 @@ export async function loadReimportTargets(client: CloudClient, ankiGuids: string
     const { data, error } = await client.rpc("load_reimport_targets", { p_guids: guids.slice(offset, offset + 2_000) });
     if (error) throw error;
     const candidate = requireJsonRecord(data, "Reimport-Antwort ist ungültig.");
-    if (!Array.isArray(candidate.cards) || !Array.isArray(candidate.noteTypeSources)) throw new Error("Reimport-Antwort ist unvollständig.");
+    if (!Array.isArray(candidate.cards) || !Array.isArray(candidate.noteTypeSources)) throw invalidCloudResponse("Reimport-Antwort ist unvollständig.");
     notes.push(...validateAccountRows("notes", candidate.notes).map(noteFromRow));
     for (const card of candidate.cards as Array<CloudRow | null>) {
       if (typeof card?.id !== "string" || typeof card.noteId !== "string" || typeof card.deckId !== "string" || typeof card.promptKey !== "string") {
-        throw new Error("Reimport-Antwort enthält eine ungültige Karte.");
+        throw invalidCloudResponse("Reimport-Antwort enthält eine ungültige Karte.");
       }
       cards.push({ id: card.id, noteId: card.noteId, deckId: card.deckId, promptKey: card.promptKey, ankiCardId: typeof card.ankiCardId === "string" ? card.ankiCardId : null });
     }
     for (const source of candidate.noteTypeSources as Array<CloudRow | null>) {
-      if (typeof source?.id !== "string" || typeof source.ankiNotetypeId !== "string") throw new Error("Reimport-Antwort enthält eine ungültige Vorlage.");
+      if (typeof source?.id !== "string" || typeof source.ankiNotetypeId !== "string") throw invalidCloudResponse("Reimport-Antwort enthält eine ungültige Vorlage.");
       noteTypeSources.push({ id: source.id, ankiNotetypeId: source.ankiNotetypeId });
     }
   }

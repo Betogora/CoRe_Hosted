@@ -75,6 +75,6 @@ test("a high retention target warns in the row text instead of an alert", () => 
   const html = renderPanel({ ...draft, schedulerProfile: { ...draft.schedulerProfile, desiredRetention: 0.98 } });
 
   assert.match(html, /aria-valuetext="98 %"/);
-  assert.match(html, /Über 97 % steigt die Last stark\./);
+  assert.match(html, /Über 97 % werden es sehr viele Wiederholungen\./);
   assert.doesNotMatch(html, /role="alert"/);
 });

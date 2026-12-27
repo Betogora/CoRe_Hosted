@@ -3,7 +3,7 @@ import { stripSanitizedHtml } from "../htmlSafety.ts";
 import { setCardFlag, setCardSuspended } from "./cards.ts";
 import { makeId, stableId } from "../ids.ts";
 import { showsOwnTemplate } from "../originalLayout.ts";
-import { noteContentMediaRefs, parseNoteContent } from "./noteContent.ts";
+import { INVALID_NOTE_CONTENT_MESSAGE, noteContentMediaRefs, parseNoteContent } from "./noteContent.ts";
 import { createCardStudy } from "./reviewState.ts";
 import { mergeImportedTags, normalizeTags } from "./tags.ts";
 
@@ -113,7 +113,7 @@ function assertNoteCards(note: Note, cards: readonly Card[]): void {
 
 function parseOrThrow(content: unknown, translatorId: string | undefined) {
   const parsed = parseNoteContent(content, translatorId);
-  if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+  if (!parsed.ok) throw new Error(`${INVALID_NOTE_CONTENT_MESSAGE} (${parsed.errors.join(" ")})`);
   return parsed;
 }
 

@@ -9,8 +9,8 @@ import { StatusMessage } from "../ui/feedbackUi.tsx";
 import { useModalDialog } from "../ui/useModalDialog.ts";
 
 const SUBJECTS = {
-  card: { greeting: "Hi! Stell mir eine Frage zu dieser Karte.", explain: "Erkläre mir diese Karte.", field: "Frage zu dieser Karte" },
-  question: { greeting: "Hi! Was möchtest du zu dieser Frage wissen?", explain: "Erkläre mir diese Frage.", field: "Rückfrage zu dieser Frage" },
+  card: { greeting: "Hi! Stell mir eine Frage zu dieser Karte.", explain: "Erklär mir die Karte.", field: "Frage zu dieser Karte" },
+  question: { greeting: "Hi! Was möchtest du zu dieser Frage wissen?", explain: "Erklär mir die Frage.", field: "Rückfrage zu dieser Frage" },
 } as const;
 
 interface Exchange { question: string; answer?: string; error?: string }
@@ -34,7 +34,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
   const texts = SUBJECTS[subject];
   const quickQuestions = [
     { label: "Erklären", icon: Lightbulb, mode: "explain", question: texts.explain },
-    { label: "Beispiel", icon: Shapes, mode: "example", question: "Gib mir ein Beispiel dazu." },
+    { label: "Beispiel", icon: Shapes, mode: "example", question: "Hast du ein Beispiel?" },
   ] as const;
   const [exchanges, setExchanges] = React.useState<Exchange[]>([]);
   const [draft, setDraft] = React.useState("");
@@ -61,7 +61,7 @@ export function StudyAiHelp({ card, onAsk, open, onOpenChange, returnFocusRef, s
     };
     onAsk({ card, mode, ...(mode === "question" ? { question } : {}), ...(history.length ? { history } : {}) }, controller.signal).then(
       (answer) => settle({ answer }),
-      (error: unknown) => settle({ error: error instanceof Error ? error.message : "„Erklär mal“ konnte nicht antworten." }),
+      (error: unknown) => settle({ error: error instanceof Error ? error.message : "Das hat nicht geklappt. Frag noch einmal." }),
     );
   };
 

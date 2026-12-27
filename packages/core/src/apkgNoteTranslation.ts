@@ -16,6 +16,7 @@ import type {
 } from "./coreTypes.ts";
 import {
   cardStudyFromReviewState,
+  clozeOrdinals,
   createNote,
   createReviewState,
   noteContentMediaRefs,
@@ -161,12 +162,12 @@ interface AnkiModel {
 }
 
 const BASIC = { id: "anki-basic", version: 2 };
-const CLOZE = { id: "anki-cloze", version: 2 };
-const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 6 };
+const CLOZE = { id: "anki-cloze", version: 3 };
+const IMAGE_OCCLUSION = { id: "anki-image-occlusion", version: 7 };
 const IMAGE_OCCLUSION_ENHANCED = { id: "image-occlusion-enhanced", version: 4 };
 const MULTIPLE_CHOICE = { id: "multiple-choice-for-anki", version: 3 };
 const ANKING = { id: "anking", version: 6 };
-const GENERIC = { id: "generic", version: 10 };
+const GENERIC = { id: "generic", version: 11 };
 const FIELD_LIST = { id: "field-list", version: 6 };
 const DAY_MS = 86_400_000;
 
@@ -405,6 +406,8 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
   // What only a script writes onto the card follows the answer, as other concealed fields do. The known types name no
   // content there, only switches such as AnKing's `One by one`.
   const scriptedFields = translator === GENERIC ? scriptedFieldNames(model) : new Set<string>();
+  /** The fields behind `{{cloze:}}`, those of the front first. */
+  const deletions = { front: new Set<number>(), back: new Set<number>() };
   model.fields.forEach((name, ordinal) => {
     if (METADATA_FIELD.test(name.trim())) assign(ordinal, "note");
     else if (SOURCE_FIELD.test(name.trim())) assign(ordinal, "source");
@@ -430,8 +433,9 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
     for (const ref of front.refs) if (ref.behindButton) assign(ref.ordinal, "hint");
     const asksWith = (ordinal: number) => roles[model.fields[ordinal]] === undefined || roles[model.fields[ordinal]] === "prompt" || roles[model.fields[ordinal]] === "answer";
     // The text with the deletions asks, also under a name such as "Extra" or behind `{{type:cloze:}}`.
-    const deletions = cloze ? front.refs.filter((ref) => ref.filters.includes("cloze")) : [];
-    if (deletions.length && !deletions.some((ref) => isDisplayed(ref) && asksWith(ref.ordinal))) roles[model.fields[deletions[0].ordinal]] = "prompt";
+    const clozeRefs = cloze ? front.refs.filter((ref) => ref.filters.includes("cloze")) : [];
+    if (clozeRefs.length && !clozeRefs.some((ref) => isDisplayed(ref) && asksWith(ref.ordinal))) roles[model.fields[clozeRefs[0].ordinal]] = "prompt";
+    for (const [side, refs] of [["front", front.refs], ["back", back.refs]] as const) for (const ref of refs) if (cloze && ref.filters.includes("cloze")) deletions[side].add(ref.ordinal);
     const ordinals = (html: string) => new Set(analyzeTemplate(html, model).refs.map((ref) => ref.ordinal));
     const shown = visibleTemplate(template.front, model.css, template.ordinal);
     const visible = ordinals(shown);
@@ -513,6 +517,15 @@ function genericPlan(model: AnkiModel, translator: TranslatorId, promptKey: (ord
         questionFieldIds: prompt.questionFieldIds.map((id) => fieldId(asking(fieldOrdinal(id)))),
         typeInFieldId: prompt.typeInFieldId && filled([fieldOrdinal(prompt.typeInFieldId)]) ? prompt.typeInFieldId : null,
       }));
+      // Anki makes a card for every deletion in these fields, also in one called "Extra" or "Quelle", and of the back alone.
+      const asked = new Set(fields.flatMap((field) => field.role === "prompt" ? clozeOrdinals(field.html) ?? [] : []));
+      for (const side of ["front", "back"] as const) for (const ordinal of deletions[side]) {
+        const field = fields.find((item) => item.id === fieldId(ordinal))!;
+        const numbers = field.role === "prompt" ? [] : clozeOrdinals(field.html) ?? [];
+        if (!numbers.length || (side === "back" && numbers.every((number) => asked.has(number)))) continue;
+        field.role = "prompt";
+        for (const number of numbers) asked.add(number);
+      }
       for (const ordinal of substitutes.keys()) if (!filled([ordinal])) for (const field of fields) if (field.id === fieldId(asking(ordinal))) field.role = "prompt";
       return {
         schemaVersion: 1,
@@ -835,7 +848,8 @@ export function parseImageOcclusionField(html: string): OcclusionMask[] {
       const value = Number(props.get(name));
       return Number.isFinite(value) ? value : fallback;
     };
-    const angle = number("angle");
+    // Anki counts 10,000 steps to a full turn.
+    const angle = Number(((number("angle") % 10_000) * .036).toFixed(3));
     let shape: OcclusionShape;
     if (kind === "rect" || kind === "ellipse") {
       const width = props.has("rx") ? number("rx") * 2 : number("width");
@@ -1377,10 +1391,10 @@ export function mergeTranslations(
   const missingMedia = [...new Set([...notetypes.values()].flatMap((report) => report.missingMedia))].sort();
   const [notes, cards, addedCards, droppedCards] = [total((part) => part.noteCount), total((part) => part.cardCount), total((part) => part.addedCards), total((part) => part.droppedCards)];
   const warnings: string[] = [];
-  if (droppedCards) warnings.push(`${droppedCards} Anki-Karten ohne passende Abfrage im übersetzten Inhalt wurden nicht übernommen.`);
-  if (addedCards) warnings.push(`${addedCards} Karten wurden aus dem Inhalt neu abgeleitet, weil sie im Paket fehlten.`);
+  if (droppedCards) warnings.push(droppedCards === 1 ? "1 Karte ohne Frage wurde nicht übernommen." : `${droppedCards} Karten ohne Frage wurden nicht übernommen.`);
+  if (addedCards) warnings.push(addedCards === 1 ? "1 fehlende Karte wurde ergänzt." : `${addedCards} fehlende Karten wurden ergänzt.`);
   const untranslatableNotes = [...notetypes.values()].reduce((sum, report) => sum + report.untranslatableNotes, 0);
-  if (untranslatableNotes) warnings.push(`${untranslatableNotes} Anki-Notizen enthielten keinen darstellbaren Inhalt und wurden übersprungen.`);
+  if (untranslatableNotes) warnings.push(untranslatableNotes === 1 ? "1 leere Notiz wurde übersprungen." : `${untranslatableNotes} leere Notizen wurden übersprungen.`);
   return {
     decks,
     mediaFiles,
@@ -1400,7 +1414,7 @@ export function mergeTranslations(
       },
       missingMedia,
       warnings,
-      errors: notes ? [] : ["Keine importierbaren Anki-Inhalte mit Karten erkannt."],
+      errors: notes ? [] : ["Keine passenden Karten. Prüfe das Anki-Paket."],
     },
   };
 }

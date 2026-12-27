@@ -105,7 +105,7 @@ export function createDeckCommands({ store, repository, hydration, refresh, requ
     );
 
     if (currentPlan.status !== "achieved" || !session || additionalCount === 0) {
-      return { ok: false, message: "Für diesen Stapel sind keine zusätzlichen neuen Karten verfügbar." };
+      return { ok: false, message: "In diesem Stapel gibt es keine weiteren neuen Karten." };
     }
 
     const deck = store.get().state?.decks.find((candidate) => candidate.id === deckId);
@@ -114,7 +114,7 @@ export function createDeckCommands({ store, repository, hydration, refresh, requ
       Math.max(session.effectiveNewLimit, session.introducedTodayCount) + additionalCount,
       { dateKey: currentPlan.dateKey, updatedAt: new Date().toISOString() },
     )) : null;
-    if (!updatedDeck) return { ok: false, message: "Die zusätzlichen Karten konnten nicht gespeichert werden." };
+    if (!updatedDeck) return { ok: false, message: "Die zusätzlichen Karten konnten nicht geladen werden. Versuche es erneut." };
     return { ok: true, deck: updatedDeck };
   }
 
@@ -173,7 +173,7 @@ export function createDeckCommands({ store, repository, hydration, refresh, requ
     return {
       ...placement,
       ok: Boolean(savedDeck),
-      error: savedDeck ? null : "Die Stapeleinstellungen konnten nicht gespeichert werden.",
+      error: savedDeck ? null : "Stapeleinstellungen nicht gespeichert. Versuche es erneut.",
       deck: savedDeck,
       updatedDecks: savedDecks,
       changedDeckIds: savedDecks.map((candidate) => candidate.id),
@@ -224,12 +224,12 @@ export function createDeckCommands({ store, repository, hydration, refresh, requ
     const saved = currentState
       ? runRepositoryMutation((current) => current.patchProfile({ schedulerPreferences: { examPlanning: validateExamPlanningSettings(settings) } }), { preserveCardPages: true })
       : null;
-    if (!saved) throw new Error("Die Prüfungsplanung konnte nicht gespeichert werden.");
+    if (!saved) throw new Error("Dein Plan konnte nicht gespeichert werden.");
   }
 
   async function saveExamTasks(dailyTasks: ExamDailyTask[]) {
     const latest = store.get().state;
-    if (!latest) throw new Error("Die Prüfungsplanung ist noch nicht bereit.");
+    if (!latest) throw new Error("CoRe lädt noch. Versuche es gleich noch einmal.");
     const { withExamDailyTasks } = await import("#core/examDailyTasks.ts");
     await saveExamPlanning(withExamDailyTasks(getGlobalSchedulerPreferences(latest.profile).examPlanning, dailyTasks));
   }

@@ -70,7 +70,7 @@ test("ein ausgeschlossenes „Ohne Flagge“ heißt „Mit Flagge“, die Suche 
   assert.deepEqual(cardSearchTermLabel("-tag:none", menu), { label: "Mit Tags", category: null, negated: false });
   assert.deepEqual(cardSearchTermLabel("-flag:5", menu), { label: "Prüfung", category: "Flaggen", negated: true });
   assert.equal(suggestedSearchName("-flag:0", menu), "Mit Flagge");
-  assert.equal(cardSearchConflictMessage("flag:0 -flag:0", menu), "So passt keine Karte: „Ohne Flagge“ und „Mit Flagge“ schließen sich aus.");
+  assert.equal(cardSearchConflictMessage("flag:0 -flag:0", menu), "„Ohne Flagge“ und „Mit Flagge“ passen nicht zusammen. Entferne einen.");
 });
 
 test("Bedingungen zählen nur Begriffe, die keine feste Zeile haben", () => {
@@ -140,11 +140,11 @@ test("Filter, die sich ausschließen, bleiben erlaubt und werden benannt (5.5)",
 });
 
 test("der Hinweis nennt die widersprüchlichen Filter samt Kategorie im Menü und unter der Suchzeile (5.5)", () => {
-  assert.equal(cardSearchConflictMessage("is:new prop:due<0", menu), "So passt keine Karte: „Neu“ (Kartenstatus) und „Überfällig“ (Heute) schließen sich aus.");
-  assert.equal(cardSearchConflictMessage("is:suspended -is:suspended is:due prop:due=1", menu), "So passt keine Karte: „Ausgesetzt“ (Kartenstatus) und „Fällig“ (Heute) schließen sich aus. „Ausgesetzt“ und „ohne Ausgesetzt“ (Kartenstatus) schließen sich aus. „Fällig“ und „Morgen fällig“ (Heute) schließen sich aus.");
+  assert.equal(cardSearchConflictMessage("is:new prop:due<0", menu), "„Neu“ (Kartenstatus) und „Überfällig“ (Heute) passen nicht zusammen. Entferne einen.");
+  assert.equal(cardSearchConflictMessage("is:suspended -is:suspended is:due prop:due=1", menu), "„Ausgesetzt“ (Kartenstatus) und „Fällig“ (Heute) passen nicht zusammen. „Ausgesetzt“ und „ohne Ausgesetzt“ (Kartenstatus) passen nicht zusammen. „Fällig“ und „Morgen fällig“ (Heute) passen nicht zusammen. Entferne einen.");
   assert.equal(cardSearchConflictMessage("is:new herz", menu), null);
   const advanced = renderToStaticMarkup(<AdvancedCardSearch id="menu" query="is:new prop:due&lt;0" onQueryChange={() => undefined} categories={menu} resultCount={0} onClose={() => undefined} savedSearches={[]} onSavedSearchesChange={() => undefined} />);
-  assert.match(advanced, /data-testid="card-search-conflict" role="status"[\s\S]*?„Neu“ \(Kartenstatus\) und „Überfällig“ \(Heute\) schließen sich aus\./);
+  assert.match(advanced, /data-testid="card-search-conflict" role="status"[\s\S]*?„Neu“ \(Kartenstatus\) und „Überfällig“ \(Heute\) passen nicht zusammen\. Entferne einen\./);
   const bar = (advancedOpen: boolean) => renderToStaticMarkup(<CardSearchBar query="is:new prop:due&lt;0" onQueryChange={() => undefined} decks={[parent]} categories={menu} advancedOpen={advancedOpen} onAdvancedOpenChange={() => undefined} advancedId="menu" resultCount={0} placeholder="Suchen" />);
   assert.match(bar(false), /data-testid="card-search-conflict"/);
   assert.doesNotMatch(bar(true), /card-search-conflict/, "das offene Menü zeigt den Hinweis selbst");

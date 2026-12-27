@@ -549,7 +549,7 @@ export function DeckTree({ rows: modelRows, rootDeckIds, mode, view = "list", co
     const result = onMoveDeck(sourceDeckId, intent.targetDeckId);
     const moved = Boolean(result && !result.error && result.changedDeckIds.length > 0);
     if (result?.error) setDragStatus(result.error);
-    else if (!moved) setDragStatus("Stapel bleibt an dieser Stelle.");
+    else if (!moved) setDragStatus("Stapel nicht verschoben.");
     else {
       setDragStatus(intent.targetDeckId
         ? "Stapel als Unterstapel verschoben."
