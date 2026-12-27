@@ -37,7 +37,7 @@ jobs:
       - name: Lokales Push-Gate ausführen
         run: npm run gate:push
 
-  # WebKit needs about three times as long as Chromium; five runners keep the check as short as the other ones.
+  # WebKit needs about three times as long as Chromium; six runners keep the check as short as the other ones.
   catalog-e2e-shard:
     name: catalog-e2e-shard (${{ matrix.part.name }})
     runs-on: ubuntu-latest
@@ -46,7 +46,8 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: chromium, browser: chromium }
+          - { name: chromium-1, browser: chromium, shard: "1,2" }
+          - { name: chromium-2, browser: chromium, shard: "3,4" }
           - { name: webkit-1, browser: webkit, shard: 1 }
           - { name: webkit-2, browser: webkit, shard: 2 }
           - { name: webkit-3, browser: webkit, shard: 3 }
@@ -112,6 +113,17 @@ jobs:
       # Linux hands these ports to outgoing connections, so a parallel download could occupy one before Supabase binds it.
       - name: Supabase-Ports freihalten
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
+      # Unpacking 3.4 GB of images onto the runner's disk took 20 s and left it busy for another 8 s; in memory both take 13 s.
+      - name: Docker-Daten in den Arbeitsspeicher legen
+        run: |
+          sudo systemctl stop docker.socket docker containerd
+          sudo mount -t tmpfs -o size=8g tmpfs /mnt
+          for part in docker containerd; do
+            sudo mkdir "/mnt/$part"
+            sudo mount --bind "/mnt/$part" "/var/lib/$part"
+          done
+          sudo systemctl start containerd docker
 
       - name: Repository auschecken
         uses: actions/checkout@v7
