@@ -107,7 +107,7 @@ export function StudyModeWiring() {
     <ActionDialog
       open={Boolean(pendingLeave)}
       title="Änderungen übernehmen?"
-      description="Du hast ungespeicherte Änderungen an dieser Zusammenfassung. Speichere oder verwirf sie, bevor du den Lernmodus verlässt."
+      description="Ohne Speichern gehen deine Änderungen an der Zusammenfassung verloren."
       confirmLabel="Speichern"
       cancelLabel="Weiter bearbeiten"
       discardLabel="Verwerfen"

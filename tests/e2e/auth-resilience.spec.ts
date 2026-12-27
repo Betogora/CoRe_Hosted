@@ -54,7 +54,7 @@ test("missing Supabase configuration stays behind a disabled login gate", async 
   await page.goto(UNCONFIGURED_APP_URL);
 
   await expect(page.getByRole("heading", { name: "Login" })).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveText("Supabase ist für diese Umgebung noch nicht konfiguriert.");
+  await expect(page.getByRole("alert")).toHaveText("Die Anmeldung ist hier noch nicht eingerichtet.");
   await expect(page.locator("form").getByRole("button", { name: "Anmelden", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Magic Link", exact: true })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: /Hauptmen/ })).toHaveCount(0);
@@ -67,7 +67,7 @@ test("offline Supabase start without a local baseline never shows an empty accou
 
   await page.goto("/");
 
-  await expect(page.getByRole("status")).toHaveText("Daten konnten auf diesem Gerät noch nicht geladen werden.");
+  await expect(page.getByRole("status")).toHaveText("Deine Daten laden hier nicht. Versuche es erneut.");
   await expect(page.getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Login" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: /Hauptmen/ })).toHaveCount(0);
@@ -90,6 +90,6 @@ test("expired Supabase session returns to login with reauthentication guidance",
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Login" })).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveText("Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.");
+  await expect(page.getByRole("alert")).toHaveText("Deine Anmeldung ist abgelaufen. Melde dich neu an.");
   await expect(page.getByRole("navigation", { name: /Hauptmen/ })).toHaveCount(0);
 });

@@ -23,7 +23,7 @@ test("Schritte erhalten Text, Lernwünsche und ein einziges Stapelziel bis zur P
   const panel = await openCatalogFlow(page);
   await expect(panel.getByRole("heading", { name: "Quelle und Stapel", exact: true })).toBeVisible();
   await next(panel);
-  await expect(panel.getByRole("alert").filter({ hasText: "Wähle eine Quelldatei" })).toBeVisible();
+  await expect(panel.getByRole("alert").filter({ hasText: "Wähle eine Datei aus." })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Datei auswählen", exact: true })).toBeFocused();
   await panel.getByRole("button", { name: "Text einfügen", exact: true }).click();
   await panel.getByLabel("Dein Quelltext").fill("   ");
@@ -166,7 +166,7 @@ test("Karten aus einer Quelle: Lauf mit Fortschritt, belegte Vorschläge, Abbrec
   await expect(proposals.getByRole("heading", { name: "3 Vorschläge", exact: true })).toBeVisible();
   await proposals.getByRole("button", { name: "3 Vorschläge übernehmen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Deine Karten sind bereit", exact: true })).toBeVisible();
-  await expect(page.getByText(/3 Karten wurden in/)).toBeVisible();
+  await expect(page.getByText(/3 Karten in „.+“ gespeichert\./)).toBeVisible();
   expect(remoteRequests).toEqual([]);
 });
 
@@ -199,12 +199,12 @@ test("echte App: Vorschläge der Route belegen ihre Stelle und werden erst bei d
     await route.fulfill({ json: sourceCardsResponse([basicProposal, choiceProposal], { warnings: ["Die Quelle ist sehr kurz."], discarded: 1 }) });
   });
   const summary = await openAppOrder(page);
-  await expect(page.getByText("Die automatische Erstellung ist noch nicht verfügbar.")).toHaveCount(0);
+  await expect(page.getByText("Karten mit KI sind noch nicht verfügbar.")).toHaveCount(0);
   await summary.getByRole("button", { name: "Karten erstellen", exact: true }).click();
   const proposals = page.getByTestId("ai-source-proposals");
   await expect(proposals.getByRole("heading", { name: "2 Vorschläge", exact: true })).toBeVisible();
   await expect(proposals).toContainText("Die Quelle ist sehr kurz.");
-  await expect(proposals).toContainText("1 Vorschlag wurde verworfen");
+  await expect(proposals).toContainText("1 doppelten oder ungültigen Vorschlag entfernt.");
   await expect(proposals.getByTestId("ai-source-proposal").nth(1)).toContainText("Single Choice, Eingefügter Text · Glykolyse · Zeilen 4–5");
 
   await proposals.getByRole("button", { name: "Alle verwerfen", exact: true }).click();
@@ -219,7 +219,7 @@ test("echte App: Vorschläge der Route belegen ihre Stelle und werden erst bei d
   await proposals.getByTestId("ai-source-proposal").nth(1).getByRole("button", { name: "Vorschlag verwerfen", exact: true }).click();
   await proposals.getByRole("button", { name: "1 Vorschlag übernehmen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Deine Karten sind bereit", exact: true })).toBeVisible();
-  await expect(page.getByText("1 Karte wurde in „Zellatmung aus Quelle“ gespeichert.")).toBeVisible();
+  await expect(page.getByText("1 Karte in „Zellatmung aus Quelle“ gespeichert.")).toBeVisible();
   await expect(page).toHaveURL(/doneKind=ai-source/);
   expect(requested).toBe(2);
 });
@@ -231,7 +231,7 @@ test("echte App: Fehler für alle Abschnitte führen mit Grund zum Auftrag zurü
   await expect(summary.getByRole("alert")).toContainText("Gestoppt: Gerade wurden zu viele Karten angefordert. Zellatmung · Zeilen 1–2 bis Glykolyse · Zeilen 4–5 wurde nicht ausgewertet.");
   await expect(page.getByTestId("ai-source-proposals")).toHaveCount(0);
   await context.setOffline(true);
-  await expect(summary).toContainText("Ohne Verbindung kann die KI keine Karten erstellen.");
+  await expect(summary).toContainText("Die KI braucht Internet, um Karten zu erstellen.");
   await expect(summary.getByRole("button", { name: "Karten erstellen", exact: true })).toBeDisabled();
   await context.setOffline(false);
   await expect(summary.getByRole("button", { name: "Karten erstellen", exact: true })).toBeEnabled();
@@ -240,7 +240,7 @@ test("echte App: Fehler für alle Abschnitte führen mit Grund zum Auftrag zurü
 test("ungültige und unlesbare Quellen bleiben im ersten Schritt; fehlende Kartenformen blockieren den nächsten", async ({ page }) => {
   const panel = await openCatalogFlow(page);
   await next(panel);
-  await expect(panel.getByRole("alert").filter({ hasText: "Wähle eine Quelldatei" })).toBeVisible();
+  await expect(panel.getByRole("alert").filter({ hasText: "Wähle eine Datei aus." })).toBeVisible();
   await panel.locator('input[type="file"]').setInputFiles(sourceFile);
   await panel.locator('input[type="file"]').setInputFiles({ ...sourceFile, name: "Nicht_unterstützt.png" });
   await expect(panel.getByTestId("ai-source-file-name")).toHaveText(sourceFile.name);

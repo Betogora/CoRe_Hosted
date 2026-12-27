@@ -59,7 +59,7 @@ export function SimulatorScreen({ systemNow, offsetMinutes, onOffsetChange }: Si
       <PageHeader title="Simulator" tag={<CoreTag tone="neutral">Nur lokal</CoreTag>} />
 
       <StatusMessage tone="warning">
-        Das Verschieben der Zeit verändert keine Karten. Bewertungen an einem simulierten Zukunftstag sind echte Reviews und werden dauerhaft gespeichert und synchronisiert. „Heute“ setzt nur die simulierte Uhr zurück, nicht bereits gespeicherte Reviews.
+        Achtung: Wenn du an einem simulierten Tag lernst, zählen deine Bewertungen wirklich und bleiben gespeichert. „Heute“ stellt nur die Uhr zurück, nicht deine Bewertungen.
       </StatusMessage>
 
       <SoftPanel className="p-5 sm:p-6">

@@ -183,7 +183,7 @@ test("learning keeps duplicate subdeck names distinguishable and handles unavail
 
   assert.match(hierarchyMarkup, /aria-label="Inhalte von Bereich A \/ Gemeinsam öffnen"/);
   assert.match(hierarchyMarkup, /aria-label="Inhalte von Bereich B \/ Gemeinsam öffnen"/);
-  assert.match(fallbackMarkup, /Stapel nicht gefunden oder nicht verfügbar\./);
+  assert.match(fallbackMarkup, /Stapel nicht gefunden[\s\S]*Er wurde gelöscht oder gehört zu einem anderen Konto\./);
   assert.match(fallbackMarkup, /Zu Lernen/);
   assert.match(fallbackMarkup, /Zur Kartenverwaltung/);
   assert.match(fallbackMarkup, /data-testid="learn-deck-create-form"/);

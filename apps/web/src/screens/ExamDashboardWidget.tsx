@@ -109,7 +109,7 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
     return <li key={task.id} data-exam-todo={task.id} data-exam-block={task.kind} className={preview ? "dashboard-todo" : "flex min-w-0 items-center gap-2 py-1.5"} style={preview ? { "--dashboard-exam-color": color } as React.CSSProperties : undefined}>
       <div className="min-h-control min-w-0 flex-1 content-center">
         {preview ? <DashboardTaskText checkbox={checkbox}>{text}</DashboardTaskText> : <label className="flex min-h-control min-w-0 cursor-pointer items-center gap-3">{checkbox}{text}</label>}
-        {local !== undefined && local < task.cardIds.length ? <span className="block core-caption text-core-muted">{local ? `${local} offline, Rest erst online verfügbar` : "Erst online verfügbar"}</span> : null}
+        {local !== undefined && local < task.cardIds.length ? <span className="block core-caption text-core-muted">{local ? `${local} offline bereit, der Rest braucht Internet.` : "Braucht Internet"}</span> : null}
         {task.kind === "summary" && summaryAvailability[task.deckIds[0]] === false ? <span className="block core-caption text-core-muted">Noch keine Zusammenfassung vorhanden</span> : null}
         {task.kind === "summary" && summaryAvailability[task.deckIds[0]] === null ? <span className="block core-caption text-core-muted">Zusammenfassung konnte nicht geprüft werden</span> : null}
       </div>
@@ -118,7 +118,7 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
   }
   const statuses = <>
     {busy ? <p role="status" className="core-body text-core-muted">Deine Aufgaben werden berechnet …</p> : null}
-    {offline ? <StatusMessage tone="info">{tasks.length ? "Offline: zuletzt geplante Aufgaben" : "Die Prüfungsplanung braucht eine Verbindung."}</StatusMessage> : null}
+    {offline ? <StatusMessage tone="info">{tasks.length ? "Offline: zuletzt geplante Aufgaben" : "Zum Planen brauchst du Internet."}</StatusMessage> : null}
     {error || startError ? <StatusMessage tone="error">{startError || error}</StatusMessage> : null}
     {saveError ? <StatusMessage tone="error">{saveError} <button type="button" className="underline" disabled={saving} onClick={() => void persist(tasks)}>Erneut speichern</button></StatusMessage> : null}
   </>;
@@ -150,7 +150,7 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2"><h3 id={`${taskListId}-today`} className="core-heading-3 text-core-text">Heute</h3><span className="mr-auto core-body text-core-muted">{openLabel}</span>
         <ActionButton variant="primary" icon={Play} loading={starting} disabled={startDisabled} onClick={() => void start(null)}>Heutige Einheit lernen</ActionButton></div>
       {statuses}
-      {group?.tasks.length ? renderTaskList(group.exam, group.tasks, examColor(exams.indexOf(group.exam), group.exam)) : ready ? <p className="core-body text-core-muted">Heute keine offenen Aufgaben für diese Prüfung.</p> : null}
+      {group?.tasks.length ? renderTaskList(group.exam, group.tasks, examColor(exams.indexOf(group.exam), group.exam)) : ready ? <p className="core-body text-core-muted">Für diese Prüfung ist heute nichts offen.</p> : null}
     </section>;
   }
   return <section className="exam-today-layout grid min-w-0" data-testid="dashboard-exam-unit">
@@ -168,7 +168,7 @@ export function ExamDashboardWidget({ state, now, onLoad, onStart, onSaveTasks, 
       return <section key={exam.id} className="grid min-w-0 content-start gap-3 py-3 min-[360px]:py-4" aria-label={exam.name}>
         <div><h3 className="flex min-w-0 items-center gap-2 core-heading-3 text-core-text"><span aria-hidden="true" className="size-2.5 shrink-0 rounded-round" style={{ backgroundColor: color }} /><span className="min-w-0 break-words">{exam.name}</span></h3><p className="mt-0.5 core-caption text-core-muted">Prüfung {formatExamDistance(examDayDistance(civilToday, exam.examDate))}, {ready ? formatExamCount(ownOpen, "offene Aufgabe", "offene Aufgaben") : "Aufgaben werden berechnet …"}</p></div>
         {renderTaskList(exam, own, color)}
-        {ready && !own.length ? <p className="core-body text-core-muted">Heute keine offenen Aufgaben für diese Prüfung.</p> : null}
+        {ready && !own.length ? <p className="core-body text-core-muted">Für diese Prüfung ist heute nichts offen.</p> : null}
       </section>;
     })}</div>
     </div>

@@ -1,6 +1,7 @@
 import { createProfilePatchRow, createProfileRow } from "./cloudAuth.ts";
 import type { Card, CardVariant, ReviewEvent } from "#core/coreTypes.ts";
 import {
+  invalidCloudResponse,
   cardFromRow,
   validateAccountRows,
   requireJsonRecord,
@@ -57,7 +58,7 @@ export async function registerAccountSyncDevice(client: CloudClient, device: { i
     .select("*")
     .single();
   if (error) throw error;
-  if (!data) throw new Error("Dieses Gerät konnte nicht für die Synchronisierung registriert werden.");
+  if (!data) throw new Error("Dieses Gerät kann gerade nicht synchronisieren. Versuche es später erneut.");
   return data;
 }
 
@@ -117,7 +118,7 @@ const WRITE_STATUSES = ["applied", "idempotent", "changed", "superseded", "retry
 const entityWriteResponseSchema = (data: unknown) => {
   if (!Array.isArray(data) || data.some((entry) => !entry || typeof entry !== "object" || typeof entry.id !== "string"
     || !WRITE_STATUSES.includes(entry.status) || entry.status !== "retry" && typeof entry.row?.id !== "string")) {
-    throw new Error("Die Cloud-Antwort auf eine Mengenänderung hatte ein ungültiges Format.");
+    throw invalidCloudResponse("Die Cloud-Antwort auf eine Mengenänderung hatte ein ungültiges Format.");
   }
   return data as Array<{ id: string; status: string; row: CloudRow }>;
 };
@@ -131,9 +132,9 @@ async function applyRevisionedWrites(client: CloudClient, entityTable: AccountTa
   });
   if (error) throw error;
   const responses = entityWriteResponseSchema(data);
-  if (responses.length !== page.length) throw new Error("Die Cloud-Antwort auf eine Mengenänderung ist unvollständig.");
+  if (responses.length !== page.length) throw invalidCloudResponse("Die Cloud-Antwort auf eine Mengenänderung ist unvollständig.");
   return responses.map(({ id, status, row }, index): EntityWriteResult => {
-    if (id !== page[index].write.entityId) throw new Error("Die Cloud-Antwort auf eine Mengenänderung passt nicht zu ihren Zeilen.");
+    if (id !== page[index].write.entityId) throw invalidCloudResponse("Die Cloud-Antwort auf eine Mengenänderung passt nicht zu ihren Zeilen.");
     if (status === "retry") return { error: retryableWriteError(entityTable, id) };
     return status === "changed" || status === "superseded" ? { cloudRow: validateAccountRows(entityTable, [row])[0] } : { persistedRow: validateRevisionAcknowledgements([row])[0] };
   });
@@ -239,7 +240,7 @@ export async function recordAtomicReviews(client: CloudClient, inputs: AtomicRev
     p_device_id: deviceId,
   });
   throwReviewRpcError(error, "record_reviews_atomic", "Die atomare Review-Synchronisierung");
-  if (!Array.isArray(data) || data.length !== inputs.length) throw new Error("Die atomare Review-Antwort hatte ein ungültiges Format.");
+  if (!Array.isArray(data) || data.length !== inputs.length) throw invalidCloudResponse("Die atomare Review-Antwort hatte ein ungültiges Format.");
   return data.map((response) => atomicReviewRows(response, "Die atomare Review-Antwort hatte ein ungültiges Format."));
 }
 

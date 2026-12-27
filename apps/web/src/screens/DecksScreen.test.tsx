@@ -186,7 +186,7 @@ test("deck content opens on its subdecks with path, heading and branch actions",
 
   const leaf = renderScreen([root, child, grandchild], { contentDeckId: grandchild.id, contentTab: "children" });
   const leafPanel = leaf.slice(leaf.indexOf('data-testid="deck-content-substacks"'));
-  assert.match(leafPanel, /role="status">Keine Unterstapel</);
+  assert.match(leafPanel, /role="status">Keine Unterstapel vorhanden</);
   assert.match(leafPanel, /<button(?=[^>]*disabled="")(?=[^>]*core-action-primary)[^>]*>[\s\S]*?Karten lernen/);
   assert.doesNotMatch(leaf, /content-deck-row-/);
   const top = renderScreen([root, child], { contentDeckId: root.id, contentTab: "summary" });
@@ -462,7 +462,7 @@ test("card selection opens the full-surface editor dialog with header, tabs and 
   assert.match(markup, /Tags bearbeiten/);
   assert.match(markup, /data-testid="card-details"/);
   assert.match(markup, /aria-label="Karten-ID kopieren"/);
-  assert.doesNotMatch(markup, /Ähnliche Inhalte/, "ohne Cloud entfällt der Bereich");
+  assert.doesNotMatch(markup, /Ähnliche (?:Inhalte|Karten)/, "ohne Cloud entfällt der Bereich");
   assert.doesNotMatch(markup, /aria-label="Feld Vorderseite"|data-testid="card-variant-tools"/, "nur der geöffnete Reiter wird geladen");
   assert.doesNotMatch(markup, /Karten entfernen\?|Karte löschen\?|Synchronisierung klären/);
 });
@@ -573,7 +573,7 @@ test("the editor names the card type and lists the card's siblings with deck and
 test("cards page shows safe deterministic fallbacks for unavailable URL targets", () => {
   const deck = deckOf("deck-bio", "Biologie", [basicGraph("deck-bio", "ATP", "Energie")]);
   const missingDeckMarkup = renderScreen([deck], { selectedDeckId: "missing-deck" });
-  assert.match(missingDeckMarkup, /Stapel nicht gefunden/);
+  assert.match(missingDeckMarkup, /Stapel nicht gefunden[\s\S]*Er wurde gelöscht oder gehört zu einem anderen Konto\./);
   assert.match(missingDeckMarkup, /Zu Lernen/);
   assert.match(missingDeckMarkup, /Alle Karten/);
 
@@ -582,7 +582,7 @@ test("cards page shows safe deterministic fallbacks for unavailable URL targets"
   assert.match(missingCardMarkup, /Zur Kartenliste/);
   assert.doesNotMatch(missingCardMarkup, /aria-label="Feld Vorderseite"/);
 
-  const failedPage = { ...cardPage(deck.id, []), loadError: "Die Karte konnte nicht geladen werden." };
+  const failedPage = { ...cardPage(deck.id, []), loadError: "Die Karte konnte nicht geladen werden. Vielleicht wurde sie gelöscht." };
   const failedMarkup = renderScreen([deck], { selectedDeckId: deck.id, selectedCardId: "missing-card", cardPages: { [deck.id]: failedPage } });
   assert.match(failedMarkup, /Karte noch nicht geladen/);
   assert.match(failedMarkup, /Die Karte konnte nicht geladen werden\./);
@@ -632,7 +632,7 @@ test("detail editor renders one rich-text editor per content field plus choice o
   assert.match(clozeMarkup, />Lückentext</);
   assert.match(clozeMarkup, /aria-label="Feld Text"/);
   assert.match(clozeMarkup, /aria-label="Feld Zusatzinfo"/);
-  assert.match(clozeMarkup, /Lücken mit <code>\{\{c1::Begriff\}\}<\/code> markieren/);
+  assert.match(clozeMarkup, /Markiere Lücken mit <code>\{\{c1::Begriff\}\}<\/code>\./);
 
   const scMarkup = renderEditorFor(manualGraph("deck-editor", { kind: "single-choice", front: "Welche?", back: "Darum", answerOptions: ["A", "B"], correctOptionIndices: [1], tags: [] }));
   assert.match(scMarkup, />Single Choice</);

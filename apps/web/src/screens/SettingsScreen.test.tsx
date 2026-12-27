@@ -116,7 +116,7 @@ test("the conflict panel is a focusable deep-link target inside data and sync", 
   assert.match(dataSection, /<section id="settings-sync-conflicts" aria-labelledby="settings-sync-conflicts-heading"/);
   assert.match(dataSection, /<h3 id="settings-sync-conflicts-heading" tabindex="-1"[^>]*>Änderungskonflikte lösen<\/h3>/);
   assert.doesNotMatch(dataSection, /core-surface-raised|rounded-panel/);
-  assert.doesNotMatch(dataSection, /Derselbe Text wurde auf zwei Geräten/);
+  assert.doesNotMatch(dataSection, /denselben Text auf zwei Geräten/);
 });
 
 const syncConflict = (table: string, id: string, extra: Partial<SyncConflict> = {}): SyncConflict => ({

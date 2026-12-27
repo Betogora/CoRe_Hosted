@@ -81,16 +81,17 @@ function toolParameters(kind: AiCardVariantRequest["kind"]) {
 }
 
 const TEXTS: AiRouteTexts = {
-  rateLimited: "Gerade wurden zu viele Varianten angefordert. Bitte versuche es in einer Minute erneut.",
-  unavailable: "Varianten können gerade nicht generiert werden.",
-  rejected: "OpenRouter hat die Kartenanfrage abgelehnt.",
-  failed: "Das Modell konnte keine Kartenvariante erstellen.",
-  invalid: "Das Modell hat keine gültige Kartenvariante geliefert.",
-  filtered: "Der Inhaltsfilter des KI-Anbieters hat die Variante für diese Karte blockiert.",
-  tool: "Das Modell hat das Kartenwerkzeug nicht korrekt verwendet.",
-  fields: "Das Modell hat ungültige Kartenfelder geliefert.",
-  unconfigured: "Die Variantengenerierung ist noch nicht eingerichtet.",
-  internal: "Die Variante konnte nicht generiert werden.",
+  rateLimited: "Gerade sind es zu viele Anfragen. Versuche es in einer Minute erneut.",
+  unavailable: "Die KI kann gerade keine Varianten erstellen.",
+  timeout: "Das hat zu lange gedauert. Versuche es erneut.",
+  rejected: "Die KI hat die Anfrage zur Karte abgelehnt.",
+  failed: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  invalid: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  filtered: "Der Inhaltsfilter der KI hat diese Variante blockiert.",
+  tool: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  fields: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  unconfigured: "CoRe kann noch keine Varianten erstellen.",
+  internal: "Die KI konnte keine Variante erstellen.",
 };
 
 const DEEPSEEK_FLASH = "deepseek/deepseek-v4.1-flash-1214";
@@ -145,7 +146,7 @@ export const createCardVariantHandler = createAiRoute({
   texts: TEXTS,
   parse(body) {
     const input = parseAiCardVariantRequest(body);
-    if (!input.success) throw new HttpError(400, "invalid_request", "Die Karte ist leer, zu lang oder ungültig.");
+    if (!input.success) throw new HttpError(400, "invalid_request", "Die Karte ist leer oder zu lang für eine Variante.");
     return input.output;
   },
   buildPayload: buildOpenRouterPayload,

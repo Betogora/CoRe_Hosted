@@ -860,7 +860,7 @@ test("@beta-core @hosted-core settings resolve a text that two devices changed",
     await openNavigationMenuItem(page, "Einstellungen");
     await openSettingsArea(settingsDialog(page), "daten");
     const panel = page.getByTestId("sync-conflict-panel");
-    await expect(panel.getByTestId("sync-conflict-count")).toContainText("1 offener Konflikt");
+    await expect(panel.getByTestId("sync-conflict-hint")).toBeVisible();
     await panel.getByRole("button", { name: "Einzeln prüfen", exact: true }).click();
     const review = page.getByTestId("sync-conflict-review");
     const conflict = review.getByTestId(`sync-conflict-notes:${card.note_id}`);

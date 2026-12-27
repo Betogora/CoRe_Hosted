@@ -3,6 +3,7 @@ import { decodeAnkiPackageRows, detachPackageHead, type AnkiPackageHead, type An
 import { createPackageTranslator, importIds } from "#core/apkgNoteTranslation.ts";
 import { makeId } from "#core/ids.ts";
 import { noteText } from "#data/replica/replicaRows.ts";
+import { importStopped } from "./apkgImportWorkerProtocol.ts";
 
 /** What all threads of one import share. */
 export interface TranslationSettings { seed: string; importedAt: string }
@@ -31,7 +32,7 @@ function openThread(message: TranslationThreadRequest) {
     else caller?.reject(new Error(data.error));
   };
   worker.onerror = () => {
-    for (const { reject } of waiting.values()) reject(new Error("APKG-Import-Worker ist unerwartet abgebrochen."));
+    for (const { reject } of waiting.values()) reject(importStopped("Übersetzungs-Worker abgebrochen"));
   };
   worker.postMessage(message);
   const translate: RowTranslator = (batch) => new Promise((resolve, reject) => {

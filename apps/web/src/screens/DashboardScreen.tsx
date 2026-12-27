@@ -100,12 +100,12 @@ function AdditionalCardsDialog({
 
   function confirmAdditionalCards() {
     if (!selectedSession || !selectedAmount) {
-      setStatus("Für diesen Stapel sind keine zusätzlichen neuen Karten verfügbar.");
+      setStatus("In diesem Stapel gibt es keine weiteren neuen Karten.");
       return;
     }
     const result = onStartAdditionalCards(selectedSession.deckId, Number(selectedAmount));
     if (!result.ok) {
-      setStatus(result.message ?? "Die zusätzlichen Karten konnten nicht vorbereitet werden.");
+      setStatus(result.message ?? "Die zusätzlichen Karten konnten nicht geladen werden. Versuche es erneut.");
       return;
     }
     closeDialog();
@@ -114,7 +114,7 @@ function AdditionalCardsDialog({
   return (
     <DialogFrame
       open={open}
-      title="Zusätzliche Karten lernen"
+      title="Mehr Karten lernen"
       size="s"
       onClose={closeDialog}
       footer={(
@@ -141,7 +141,7 @@ function AdditionalCardsDialog({
             />
           </div>
           <div className="core-field-group">
-            <span className="core-field-label">Zusätzliche neue Karten</span>
+            <span className="core-field-label">Weitere neue Karten</span>
             <CoreSegmentedControl
               ariaLabel="Anzahl zusätzlicher neuer Karten"
               options={amountOptions.map((count) => ({ value: String(count), label: `+${count}` }))}
@@ -179,7 +179,7 @@ function DailyLearningOverview({
   const goalCount = achieved ? progress.completedTodayCount : remaining;
   const one = goalCount === 1;
   const goalLabel = achieved ? `${one ? "Karte" : "Karten"} gelernt.` : plan.status === "waiting" ? `${one ? "Karte kommt" : "Karten kommen"} später wieder.` : `${one ? "Karte" : "Karten"} noch heute`;
-  const primaryLabel = achieved ? "Zusätzliche Karten lernen" : plan.status === "waiting" ? "Später weiterlernen" : "Jetzt lernen";
+  const primaryLabel = achieved ? "Mehr Karten lernen" : plan.status === "waiting" ? "Später weiterlernen" : "Jetzt lernen";
   const primaryDisabled = achieved ? additionalSessions.length === 0 : plan.status === "waiting" || !firstStartableDeck;
   const parts = DAILY_REVIEW_PROGRESS_SEGMENTS.filter((segment) => segment.key !== "learned" && progress[segment.countKey] > 0);
 
@@ -282,7 +282,7 @@ export function DashboardScreen({ state, now, onNavigate, onStartDeck, onStartAd
                 {title}<ChevronRight size={24} aria-hidden="true" />
               </button>
             ))}
-            {demoStatus === "error" ? <StatusMessage tone="error" announce="assertive">Die Demo konnte nicht angelegt werden. Bitte versuche es erneut.</StatusMessage> : null}
+            {demoStatus === "error" ? <StatusMessage tone="error" announce="assertive">Die Demo konnte nicht angelegt werden. Versuche es erneut.</StatusMessage> : null}
           </div>
         </section>
       </div>

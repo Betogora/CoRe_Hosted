@@ -4,9 +4,16 @@ const LOCAL_HEADER_BYTES = 30;
 
 type ZipSource = Blob | { arrayBuffer(): Promise<ArrayBuffer> };
 
+/** The learner reads what to do, a report names the technical reason. */
+export function damagedPackage(reason: string, options?: ErrorOptions) {
+  return new Error(`Die Anki-Datei ist beschädigt. Exportiere sie in Anki noch einmal. (${reason})`, options);
+}
+
+export const unsupportedPackage = () => new Error("CoRe kann dieses Anki-Format noch nicht lesen. Setze beim Export in Anki den Haken „Unterstütze ältere Anki-Versionen“.");
+
 function assertRange(length: number, offset: number, size: number, label: string) {
   if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(size) || offset < 0 || size < 0 || offset + size > length) {
-    throw new Error(`${label} liegt außerhalb der ZIP-Datei.`);
+    throw damagedPackage(`${label} liegt außerhalb der ZIP-Datei`);
   }
 }
 
@@ -23,7 +30,7 @@ function readUint32(view: DataView, offset: number) {
 function readUint64(view: DataView, offset: number) {
   assertRange(view.byteLength, offset, 8, "ZIP-Feld");
   const value = view.getBigUint64(offset, true);
-  if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Ein ZIP64-Wert ist zu groß.");
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw damagedPackage("Ein ZIP64-Wert ist zu groß");
   return Number(value);
 }
 
@@ -41,13 +48,13 @@ async function readZip64End(blob: Blob, eocdOffset: number, required: boolean) {
   const locator = locatorOffset < 0 ? null : await readRange(blob, locatorOffset, ZIP64_LOCATOR_BYTES, "ZIP64-Verweis");
   const locatorView = locator && new DataView(locator.buffer, locator.byteOffset, locator.byteLength);
   if (!locatorView || readUint32(locatorView, 0) !== 0x07064b50) {
-    if (required) throw new Error("Das ZIP64-Endverzeichnis fehlt.");
+    if (required) throw damagedPackage("Das ZIP64-Endverzeichnis fehlt");
     return null;
   }
   const endOffset = readUint64(locatorView, 8);
   const end = await readRange(blob, endOffset, ZIP64_END_BYTES, "ZIP64-Endverzeichnis");
   const endView = new DataView(end.buffer, end.byteOffset, end.byteLength);
-  if (readUint32(endView, 0) !== 0x06064b50) throw new Error("Das ZIP64-Endverzeichnis ist beschädigt.");
+  if (readUint32(endView, 0) !== 0x06064b50) throw damagedPackage("Das ZIP64-Endverzeichnis ist beschädigt");
   return { endOffset, entryCount: readUint64(endView, 32), centralDirectorySize: readUint64(endView, 40), centralDirectoryOffset: readUint64(endView, 48) };
 }
 
@@ -69,7 +76,7 @@ function applyZip64Extra(view: DataView, extraStart: number, extraLength: number
     }
     offset += 4 + size;
   }
-  throw new Error("Ein ZIP64-Eintrag hat kein gültiges Zusatzfeld.");
+  throw damagedPackage("Ein ZIP64-Eintrag hat kein gültiges Zusatzfeld");
 }
 
 async function readRange(blob: Blob, offset: number, size: number, label: string) {
@@ -81,7 +88,7 @@ function findEndOfCentralDirectory(tail: Uint8Array) {
   for (let offset = tail.length - 22; offset >= 0; offset -= 1) {
     if (tail[offset] === 0x50 && tail[offset + 1] === 0x4b && tail[offset + 2] === 0x05 && tail[offset + 3] === 0x06) return offset;
   }
-  throw new Error("Die APKG-Datei enthält kein gültiges ZIP-Verzeichnis.");
+  throw damagedPackage("Die APKG-Datei enthält kein gültiges ZIP-Verzeichnis");
 }
 
 function getName(bytes: Uint8Array, start: number, length: number) {
@@ -99,7 +106,7 @@ async function inflateRaw(name: string, deflated: Blob, onPiece: (piece: Uint8Ar
   const reader = deflated.stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
   // The stream reports damaged data as a TypeError whose text depends on the runtime and may be empty.
   const read = () => reader.read().catch((cause) => {
-    throw cause instanceof TypeError ? new Error(`ZIP-Eintrag "${name}" ist beschädigt.`, { cause }) : cause;
+    throw cause instanceof TypeError ? damagedPackage(`ZIP-Eintrag "${name}" ist beschädigt`, { cause }) : cause;
   });
   try {
     for (let piece = await read(); !piece.done; piece = await read()) onPiece(piece.value);
@@ -124,22 +131,22 @@ function dataOffset(header: Uint8Array, entry: ZipEntryDescriptor) {
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
 
   if (readUint32(view, 0) !== 0x04034b50) {
-    throw new Error(`ZIP-Eintrag "${entry.name}" hat einen ungültigen lokalen Header.`);
+    throw damagedPackage(`ZIP-Eintrag "${entry.name}" hat einen ungültigen lokalen Header`);
   }
 
   const flags = readUint16(view, 6);
   if ((flags & 0x0001) !== 0) throw new Error(`ZIP-Eintrag "${entry.name}" ist verschlüsselt und wird nicht unterstützt.`);
-  if (readUint16(view, 8) !== entry.compressionMethod) throw new Error(`ZIP-Eintrag "${entry.name}" widerspricht dem zentralen Kompressionsverfahren.`);
+  if (readUint16(view, 8) !== entry.compressionMethod) throw damagedPackage(`ZIP-Eintrag "${entry.name}" widerspricht dem zentralen Kompressionsverfahren`);
   const fileNameLength = readUint16(view, 26);
   const extraLength = readUint16(view, 28);
-  if (fileNameLength !== entry.nameLength || getName(header, LOCAL_HEADER_BYTES, fileNameLength) !== entry.name) throw new Error(`ZIP-Eintrag "${entry.name}" widerspricht dem lokalen Dateinamen.`);
+  if (fileNameLength !== entry.nameLength || getName(header, LOCAL_HEADER_BYTES, fileNameLength) !== entry.name) throw damagedPackage(`ZIP-Eintrag "${entry.name}" widerspricht dem lokalen Dateinamen`);
   // A ZIP64 entry marks its local sizes and keeps the real ones in the local extra field; the central values count.
   if ((flags & 0x0008) === 0 && readUint32(view, 18) !== ZIP64_MARK_32) {
     if (readUint32(view, 18) !== entry.compressedSize || readUint32(view, 22) !== entry.uncompressedSize) {
-      throw new Error(`ZIP-Eintrag "${entry.name}" enthält widersprüchliche Größenangaben.`);
+      throw damagedPackage(`ZIP-Eintrag "${entry.name}" enthält widersprüchliche Größenangaben`);
     }
   }
-  if (entry.compressedSize === 0 && entry.uncompressedSize > 0) throw new Error(`ZIP-Eintrag "${entry.name}" enthält eine ungültige deklarierte Größe.`);
+  if (entry.compressedSize === 0 && entry.uncompressedSize > 0) throw damagedPackage(`ZIP-Eintrag "${entry.name}" enthält eine ungültige deklarierte Größe`);
   return LOCAL_HEADER_BYTES + fileNameLength + extraLength;
 }
 
@@ -148,14 +155,14 @@ async function unpackEntry(entry: ZipEntryDescriptor, compressed: Blob, onPiece:
   let size = 0;
   await inflateRaw(entry.name, compressed, (piece) => {
     size += piece.length;
-    if (size > entry.uncompressedSize) throw new Error(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt.`);
+    if (size > entry.uncompressedSize) throw damagedPackage(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt`);
     onPiece(piece);
   });
-  if (size !== entry.uncompressedSize) throw new Error(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt.`);
+  if (size !== entry.uncompressedSize) throw damagedPackage(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt`);
 }
 
 async function inflateEntry(entry: ZipEntryDescriptor, compressed: Blob) {
-  if (entry.uncompressedSize > entry.compressedSize * MAX_DEFLATE_RATIO) throw new Error(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt.`);
+  if (entry.uncompressedSize > entry.compressedSize * MAX_DEFLATE_RATIO) throw damagedPackage(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt`);
   const bytes = new Uint8Array(entry.uncompressedSize);
   let offset = 0;
   await unpackEntry(entry, compressed, (piece) => {
@@ -176,7 +183,7 @@ async function readEntry(blob: Blob, entry: ZipEntryDescriptor) {
   const compressed = await entryData(blob, entry);
   if (entry.compressionMethod !== 0) return inflateEntry(entry, compressed);
   const stored = new Uint8Array(await compressed.arrayBuffer());
-  if (stored.length !== entry.uncompressedSize) throw new Error(`ZIP-Eintrag "${entry.name}" hat eine ungültige Größe.`);
+  if (stored.length !== entry.uncompressedSize) throw damagedPackage(`ZIP-Eintrag "${entry.name}" hat eine ungültige Größe`);
   return stored;
 }
 
@@ -227,7 +234,7 @@ export interface ZipEntry extends ZipEntryDescriptor {
 
 export async function readZipArchive(file: ZipSource) {
   const blob = file instanceof Blob ? file : new Blob([await file.arrayBuffer()]);
-  if (blob.size < 22) throw new Error("Die APKG-Datei ist als ZIP-Datei abgeschnitten.");
+  if (blob.size < 22) throw damagedPackage("Die APKG-Datei ist als ZIP-Datei abgeschnitten");
   const tailOffset = Math.max(0, blob.size - EOCD_SEARCH_BYTES);
   const tail = await readRange(blob, tailOffset, blob.size - tailOffset, "ZIP-Endverzeichnis");
   const tailView = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
@@ -244,7 +251,7 @@ export async function readZipArchive(file: ZipSource) {
   const zip64 = classic.entryCount === ZIP64_MARK_16 || sizesMarked ? await readZip64End(blob, eocdOffset, sizesMarked) : null;
   const { entryCount, centralDirectorySize, centralDirectoryOffset } = zip64 ?? classic;
   assertRange(blob.size, centralDirectoryOffset, centralDirectorySize, "Zentrales ZIP-Verzeichnis");
-  if (centralDirectoryOffset + centralDirectorySize > (zip64?.endOffset ?? eocdOffset)) throw new Error("Das ZIP-Verzeichnis überlappt sein Endverzeichnis.");
+  if (centralDirectoryOffset + centralDirectorySize > (zip64?.endOffset ?? eocdOffset)) throw damagedPackage("Das ZIP-Verzeichnis überlappt sein Endverzeichnis");
   const directory = await readRange(blob, centralDirectoryOffset, centralDirectorySize, "Zentrales ZIP-Verzeichnis");
   const view = new DataView(directory.buffer, directory.byteOffset, directory.byteLength);
   const entries = new Map<string, ZipEntry>();
@@ -253,7 +260,7 @@ export async function readZipArchive(file: ZipSource) {
   for (let index = 0; index < entryCount; index += 1) {
     assertRange(directory.length, offset, 46, "ZIP-Verzeichniseintrag");
     if (readUint32(view, offset) !== 0x02014b50) {
-      throw new Error("Das ZIP-Verzeichnis der APKG-Datei ist beschädigt.");
+      throw damagedPackage("Das ZIP-Verzeichnis der APKG-Datei ist beschädigt");
     }
 
     const compressionMethod = readUint16(view, offset + 10);
@@ -269,9 +276,9 @@ export async function readZipArchive(file: ZipSource) {
       localHeaderOffset: readUint32(view, offset + 42),
     });
     if ((flags & 0x0001) !== 0) throw new Error("Verschlüsselte ZIP-Einträge werden nicht unterstützt.");
-    if (compressionMethod !== 0 && compressionMethod !== 8) throw new Error(`ZIP-Kompression ${compressionMethod} wird im MVP noch nicht unterstützt.`);
+    if (compressionMethod !== 0 && compressionMethod !== 8) throw unsupportedPackage();
     const name = getName(directory, offset + 46, fileNameLength);
-    if (!name || entries.has(name)) throw new Error("Das ZIP-Verzeichnis enthält ungültige oder doppelte Dateinamen.");
+    if (!name || entries.has(name)) throw damagedPackage("Das ZIP-Verzeichnis enthält ungültige oder doppelte Dateinamen");
 
     const descriptor: ZipEntryDescriptor = {
       name,
@@ -293,7 +300,7 @@ export async function readZipArchive(file: ZipSource) {
     offset += entryLength;
   }
 
-  if (offset !== centralDirectorySize) throw new Error("Das ZIP-Verzeichnis hat eine inkonsistente Größe.");
+  if (offset !== centralDirectorySize) throw damagedPackage("Das ZIP-Verzeichnis hat eine inkonsistente Größe");
 
   return {
     entries,

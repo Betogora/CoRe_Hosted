@@ -112,7 +112,7 @@ export function validateAiSourceCreation(draft: AiSourceCreationDraft, decks: re
   return {
     source: draft.sourceMode === "text"
       ? draft.sourceText.trim() ? null : "Füge einen Text als Quelle ein."
-      : draft.file ? aiSourceFileError(draft.file) : "Wähle eine Quelldatei aus.",
+      : draft.file ? aiSourceFileError(draft.file) : "Wähle eine Datei aus.",
     cardForms: draft.settings.cardForms.length ? null : "Wähle mindestens eine Kartenform aus.",
     count: draft.settings.amount !== "custom" || isValidAiSourceCount(draft.settings.count) ? null : `Gib eine Anzahl von 1 bis ${MAX_AI_SOURCE_CARDS} ein.`,
     target: draft.targetMode === "new"

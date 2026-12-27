@@ -58,7 +58,7 @@ export const SUMMARY_NOTES_HEADING = "Hinweise zum Material";
 export function readLearningSummary(value: unknown): LearningSummary {
   const parsed = v.safeParse(summarySchema, value);
   if (!parsed.success || !parsed.output.title.trim() || Date.parse(parsed.output.updatedAt) < Date.parse(parsed.output.createdAt)) {
-    throw new Error("Die gespeicherte Zusammenfassung ist ungültig und kann nicht geöffnet werden.");
+    throw new Error("Diese Zusammenfassung ist beschädigt und lässt sich nicht öffnen.");
   }
   const pages = parsed.output.pages?.map((page) => ({ ...page, html: sanitizeCardHtml(page.html) }));
   if (pages && new Set(pages.map((page) => page.id)).size !== pages.length) {
@@ -100,7 +100,7 @@ const store = createLearningDocumentStore({
   store: "summaries",
   field: "summary",
   read: readLearningSummary,
-  saveFailure: "Die Zusammenfassung konnte nicht lokal gespeichert werden. Dein Entwurf bleibt geöffnet.",
+  saveFailure: "Die Zusammenfassung konnte nicht gespeichert werden. Dein Text ist noch da, versuche es erneut.",
   resolveConflict: (draft) => duplicateLearningSummary(draft, undefined, "Konfliktfassung von"),
 });
 

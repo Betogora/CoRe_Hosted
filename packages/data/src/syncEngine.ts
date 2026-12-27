@@ -32,7 +32,7 @@ import {
 } from "./accountSession.ts";
 const DEFAULT_RETRY_BASE_DELAY_MS = 1_000;
 const DEFAULT_RETRY_MAX_DELAY_MS = 30_000;
-const UNSAVED_OFFLINE = "Offline, und dieses Gerät kann gerade nichts speichern, etwa weil der Speicher voll ist. Lass CoRe geöffnet, bis wieder eine Verbindung besteht, sonst gehen die letzten Änderungen verloren.";
+const UNSAVED_OFFLINE = "Lass CoRe offen, bis du wieder online bist. Sonst gehen deine letzten Änderungen verloren, weil dein Gerät gerade nichts speichern kann.";
 const RETRYABLE_HTTP_STATUSES = new Set([408, 429]);
 
 type ThrownValue = { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown; message?: unknown; cause?: unknown } | null | undefined;
@@ -83,7 +83,7 @@ function isRetryableSyncError(error: unknown) {
 }
 
 function createRetryableMutationError() {
-  const error = new Error("Mindestens eine vorgemerkte Änderung konnte noch nicht synchronisiert werden.") as Error & { code: string };
+  const error = new Error("Noch nicht alle Änderungen sind synchronisiert.") as Error & { code: string };
   error.code = "sync_mutation_retry";
   return error;
 }
@@ -160,7 +160,7 @@ function normalizeDevice(device: { id?: unknown; label?: unknown; userAgent?: un
 }
 
 function createDeviceRegistrationError(error: unknown) {
-  const registrationError = new Error("Dieses Gerät konnte nicht für die Synchronisierung registriert werden.", { cause: error }) as Error & { code: string };
+  const registrationError = new Error("Dieses Gerät kann gerade nicht synchronisieren. Versuche es später erneut.", { cause: error }) as Error & { code: string };
   registrationError.name = "SyncDeviceRegistrationError";
   registrationError.code = "sync_device_registration_failed";
   return registrationError;
@@ -440,7 +440,7 @@ export function createSyncEngine({
     if (!lifecycleActive) {
       emitStatus(isConnectivityError(error)
         ? createSyncOfflineStatus({ pendingCount })
-        : { ...createSyncPendingStatus(pendingCount), message: "Synchronisierung wird automatisch erneut versucht." } as SyncStatus);
+        : { ...createSyncPendingStatus(pendingCount), message: "CoRe versucht es automatisch noch einmal." } as SyncStatus);
       return null;
     }
 
@@ -453,7 +453,7 @@ export function createSyncEngine({
           ...createSyncPendingStatus(pendingCount),
           pendingCount,
           nextRetryAt,
-          message: "Synchronisierung wird automatisch erneut versucht.",
+          message: "CoRe versucht es automatisch noch einmal.",
         };
     emitStatus(retryStatus);
     retryTimer = setTimer(() => {
@@ -487,7 +487,7 @@ export function createSyncEngine({
         return mutation?.type === SYNC_MUTATION_TYPES.entityMutation && Number.isSafeInteger(row?.revision) ? [{ ...mutation, revision: row!.revision as number }] : [];
       }));
       outbox.remove(acknowledged);
-      outbox.markFailed(kept, new Error("Mutation konnte nicht synchronisiert werden."));
+      outbox.markFailed(kept, new Error("Änderung nicht synchronisiert."));
       for (const id of kept) failures.set(outboxTarget(sliceById.get(id)!), errors.get(id) ?? createRetryableMutationError());
       return result?.versions ?? [];
     } catch (error) {

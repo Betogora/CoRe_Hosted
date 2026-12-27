@@ -95,7 +95,7 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
       await onSavePlanning(next);
       return true;
     } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : "Die Prüfungsplanung konnte nicht gespeichert werden.");
+      setActionError(failure instanceof Error ? failure.message : "Dein Plan konnte nicht gespeichert werden.");
       return false;
     } finally {
       setSaving(false);
@@ -124,14 +124,14 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
   }
 
   const dialogs = <>
-      <ActionDialog open={Boolean(pendingEditor)} title="Änderungen verwerfen?" description="Deine Änderungen an dieser Prüfung wurden noch nicht gespeichert." cancelLabel="Weiter bearbeiten" confirmLabel="Verwerfen" onCancel={() => setPendingEditor(null)} onConfirm={() => { setEditing(pendingEditor?.next ?? null); setEditorDirty(false); setPendingEditor(null); if (pendingEditor?.leave) leaveExam(); }} />
-      <ActionDialog open={Boolean(statusChange)} title={statusChange?.status === "paused" ? "Prüfung pausieren?" : statusChange?.status === "completed" ? "Prüfung abschließen?" : "Prüfung fortsetzen?"} description={statusChange ? `${statusChange.exam.name}: ${statusChange.status === "paused" ? "Die Prüfungsplanung wird pausiert. Termin, Karten und Lernstand bleiben erhalten; normale Wiederholungen laufen weiter." : statusChange.status === "completed" ? "Die Prüfung wird als abgeschlossen geführt. Du kannst sie vor ihrem Termin wieder öffnen. Karten und Lernstand bleiben erhalten." : "Die Prüfung wird wieder in die gemeinsame Lernplanung aufgenommen."}` : ""} confirmLabel={statusChange?.status === "paused" ? "Pausieren" : statusChange?.status === "completed" ? "Abschließen" : "Fortsetzen"} cancelLabel="Abbrechen" confirmLoading={saving} onCancel={() => setStatusChange(null)} onConfirm={async () => {
+      <ActionDialog open={Boolean(pendingEditor)} title="Änderungen verwerfen?" description="Ohne Speichern gehen die Änderungen an der Prüfung verloren." cancelLabel="Weiter bearbeiten" confirmLabel="Verwerfen" onCancel={() => setPendingEditor(null)} onConfirm={() => { setEditing(pendingEditor?.next ?? null); setEditorDirty(false); setPendingEditor(null); if (pendingEditor?.leave) leaveExam(); }} />
+      <ActionDialog open={Boolean(statusChange)} title={statusChange?.status === "paused" ? "Prüfung pausieren?" : statusChange?.status === "completed" ? "Prüfung abschließen?" : "Prüfung fortsetzen?"} description={statusChange ? `${statusChange.exam.name}: ${statusChange.status === "paused" ? "Der Plan pausiert. Termin, Karten und Lernstand bleiben erhalten und du wiederholst wie gewohnt." : statusChange.status === "completed" ? "Die Prüfung ist damit erledigt. Bis zum Termin kannst du sie wieder öffnen. Karten und Lernstand bleiben." : "Dein Lernplan berücksichtigt diese Prüfung wieder."}` : ""} confirmLabel={statusChange?.status === "paused" ? "Pausieren" : statusChange?.status === "completed" ? "Abschließen" : "Fortsetzen"} cancelLabel="Abbrechen" confirmLoading={saving} onCancel={() => setStatusChange(null)} onConfirm={async () => {
         if (statusChange && await save(upsertExamPlan(preferences.examPlanning, { ...statusChange.exam, status: statusChange.status, updatedAt: new Date().toISOString() }))) setStatusChange(null);
       }} />
       <ActionDialog
         open={Boolean(deleting)}
         title="Prüfung löschen?"
-        description={deleting ? `${deleting.name} wird aus der Planung entfernt. Karten und Lernstände bleiben erhalten.` : ""}
+        description={deleting ? `Du entfernst „${deleting.name}“ aus dem Plan. Karten und Lernstände bleiben.` : ""}
         confirmLabel="Löschen"
         destructive
         cancelLabel="Abbrechen"
@@ -140,7 +140,7 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
         onConfirm={async () => {
           if (deleting && await save(removeExamPlan(preferences.examPlanning, deleting.id))) {
             const deleted = { exam: deleting, index: exams.findIndex((exam) => exam.id === deleting.id), blocks: capacity.timeBlocks?.filter((block) => block.examId === deleting.id) ?? [], tasks: preferences.examPlanning.dailyTasks?.filter((task) => task.examId === deleting.id) ?? [] };
-            showToast(`Prüfung „${deleting.name}“ gelöscht.`, { undo: () => void restorePlan(deleted) });
+            showToast(`„${deleting.name}“ gelöscht.`, { undo: () => void restorePlan(deleted) });
             setDeleting(null);
             leaveExam();
           }
@@ -201,7 +201,7 @@ export function ExamPlanningScreen({ state, now, onLoadPlanningData, onSetDeckCo
         <EmptyState
           icon={CalendarCheck}
           title="Noch keine Prüfung geplant"
-          body={state.decks.length ? "Füge deine erste Prüfung hinzu. Ihr Termin und dein Lernplan erscheinen im Kalender." : "Erstelle oder importiere zuerst einen Stapel, um eine Prüfung zu planen."}
+          body={state.decks.length ? "Trage eine Prüfung ein. Im Kalender siehst du dann, wann du welche Karten lernst." : "Erstelle oder importiere zuerst einen Stapel."}
         />
       ) : (
         <>

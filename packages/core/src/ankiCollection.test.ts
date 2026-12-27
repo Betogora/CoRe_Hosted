@@ -142,7 +142,7 @@ test("zufällig beschädigte Datenbanken liefern Zeilen oder eine Meldung, aber 
       for (const batch of collection.rowBatches()) decodeAnkiRowBatch(batch);
     } catch (error) {
       // A crash of the module would arrive as a lack of memory.
-      assert.match((error as Error).message, /SQLite|Collection/, `Runde ${round}`);
+      assert.match((error as Error).message, /SQLite|Collection|Anki-Format/, `Runde ${round}`);
     }
   }
 });

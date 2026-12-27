@@ -15,10 +15,10 @@ export async function postAiRoute(endpoint: string, body: unknown, supabase: Sup
   fail: (code: string, message: string) => Error;
   messages: { timeout: string; network: string; failed: string };
 }): Promise<unknown> {
-  if (!supabase) throw fail("auth_unavailable", "Die Anmeldung ist noch nicht bereit.");
+  if (!supabase) throw fail("auth_unavailable", "CoRe lädt noch. Versuche es gleich noch einmal.");
   const { data, error } = await supabase.auth.getSession();
   const accessToken = data.session?.access_token;
-  if (error || !accessToken) throw fail("unauthorized", "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.");
+  if (error || !accessToken) throw fail("unauthorized", "Deine Anmeldung ist abgelaufen. Melde dich neu an.");
 
   const timeout = AbortSignal.timeout(timeoutMs);
   let response: Response;

@@ -33,8 +33,8 @@ export function formatExamClock(minutes: number) {
 /** Why a time field of a block form cannot be used, or null; `stepMinutes` is its grid and `min` its earliest time. */
 export function examTimeFieldError(value: string, stepMinutes: number, min = "") {
   const match = /^(\d{2}):(\d{2})(:\d{2})?$/.exec(value);
-  if (!match) return "Bitte gib eine Uhrzeit ein.";
-  if (min && value < min) return `Bitte wähle eine Uhrzeit ab ${min} Uhr.`;
-  if ((Number(match[1]) * 60 + Number(match[2])) % stepMinutes) return `Bitte wähle eine Uhrzeit im ${stepMinutes}-Minuten-Takt.`;
+  if (!match) return "Gib eine Uhrzeit ein.";
+  if (min && value < min) return `Wähle eine Uhrzeit ab ${min} Uhr.`;
+  if ((Number(match[1]) * 60 + Number(match[2])) % stepMinutes) return `Wähle eine Uhrzeit im ${stepMinutes}-Minuten-Takt.`;
   return null;
 }

@@ -5023,7 +5023,7 @@
         "learning": []
       },
       "notes": [],
-      "expectError": "Keine importierbaren"
+      "expectError": "Keine passenden Karten"
     },
     "broken": {
       "file": "broken.apkg",

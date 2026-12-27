@@ -2,7 +2,7 @@ import type { ChoiceOption, Note, NoteContent, NoteField, NoteFieldRole, RevealP
 import { stripSanitizedHtml } from "../htmlSafety.ts";
 import { escapeCardHtmlText, hasCardRichTextContent } from "../richText.ts";
 import { normalizeTags } from "./tags.ts";
-import { parseNoteContent } from "./noteContent.ts";
+import { clozeOrdinals, INVALID_NOTE_CONTENT_MESSAGE, parseNoteContent } from "./noteContent.ts";
 
 export interface NoteEditorValue {
   fields: Record<string, string>;
@@ -125,7 +125,7 @@ export function canRemoveNoteField(content: NoteContent, fieldId: string): boole
 }
 
 export function removeNoteField(content: NoteContent, fieldId: string): NoteContent {
-  if (!canRemoveNoteField(content, fieldId)) throw new Error("Dieses Feld trägt eine Abfrage und kann nicht entfernt werden.");
+  if (!canRemoveNoteField(content, fieldId)) throw new Error("Dieses Feld wird abgefragt und kann nicht entfernt werden.");
   const without = (ids: string[]) => ids.filter((id) => id !== fieldId);
   const interaction = content.interaction.kind === "reveal"
     ? {
@@ -151,8 +151,8 @@ export function isMovableNoteField(field: NoteField): boolean {
 export function setNoteFieldRole(content: NoteContent, fieldId: string, role: AddableFieldRole): NoteContent {
   const field = content.fields.find((candidate) => candidate.id === fieldId);
   if (!field || field.role === role) return content;
-  if (!isMovableNoteField(field) || !noteBlocks(content).fieldRoles.includes(role)) throw new Error("Dieses Feld kann diese Rolle nicht übernehmen.");
-  if (field.role === "prompt" && !canRemoveNoteField(content, fieldId)) throw new Error("Dieses Feld trägt eine Abfrage und behält seine Rolle.");
+  if (!isMovableNoteField(field) || !noteBlocks(content).fieldRoles.includes(role)) throw new Error("Diese Rolle passt nicht zu diesem Feld.");
+  if (field.role === "prompt" && !canRemoveNoteField(content, fieldId)) throw new Error("Dieses Feld wird abgefragt, seine Rolle bleibt.");
   const fields = content.fields.map((candidate) => candidate.id === fieldId ? { ...candidate, role } : candidate);
   const plain = plainRevealPrompts(content);
   if (!plain || (field.role !== "prompt" && role !== "prompt")) return { ...content, fields };
@@ -188,16 +188,25 @@ export function validateNoteEditorValue(note: Pick<Note, "content" | "source" | 
   if (note.source === "manual" && candidate.interaction.kind === "reveal") {
     for (const id of ["front", "back"]) {
       const field = candidate.fields.find((entry) => entry.id === id);
-      if (field && !hasCardRichTextContent(field.html)) errors[id] = id === "front" ? "Bitte eine Vorderseite eingeben." : "Bitte eine Rückseite eingeben.";
+      if (field && !hasCardRichTextContent(field.html)) errors[id] = id === "front" ? "Gib eine Vorderseite ein." : "Gib eine Rückseite ein.";
     }
   }
   if (candidate.interaction.kind === "choice") {
     const texts = (value.options ?? []).map((option) => option.text.trim());
-    if (texts.some((text) => !text)) errors.options = "Bitte mindestens zwei nichtleere Antwortoptionen eingeben.";
-    else if (new Set(texts.map((text) => text.toLocaleLowerCase("de-DE"))).size !== texts.length) errors.options = "Antwortoptionen müssen eindeutig sein.";
+    if (texts.some((text) => !text)) errors.options = "Gib mindestens zwei Antworten ein.";
+    else if (new Set(texts.map((text) => text.toLocaleLowerCase("de-DE"))).size !== texts.length) errors.options = "Zwei Antworten sind gleich.";
+    else {
+      const correct = (value.options ?? []).filter((option) => option.correct).length;
+      if (candidate.interaction.mode === "single" && correct !== 1) errors.options = "Markiere genau eine richtige Antwort.";
+      if (candidate.interaction.mode === "multiple" && correct === 0) errors.options = "Markiere mindestens eine richtige Antwort.";
+    }
+  }
+  if (candidate.interaction.kind === "cloze") {
+    const open = candidate.fields.find((field) => field.role === "prompt" && clozeOrdinals(field.html) === null);
+    if (open) errors.form = `Feld „${open.name}“ enthält eine nicht geschlossene Lücke.`;
   }
   const parsed = parseNoteContent(candidate, note.translator?.id);
-  if (!parsed.ok && Object.keys(errors).length === 0) errors.form = parsed.errors.join(" ");
+  if (!parsed.ok && Object.keys(errors).length === 0) errors.form = INVALID_NOTE_CONTENT_MESSAGE;
   return Object.keys(errors).length > 0 || !parsed.ok
     ? { ok: false, content: null, errors }
     : { ok: true, content: parsed.value, errors: {} };

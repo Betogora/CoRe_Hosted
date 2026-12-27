@@ -80,7 +80,7 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
     void started.bootstrapFirstAttempt.catch((error) => {
       if (bootRunRef.current !== runId) return;
       const outdated = error?.code === OUTDATED_APP_CODE;
-      setBaselineLoadError(outdated ? error.message : "Daten konnten auf diesem Gerät noch nicht geladen werden.");
+      setBaselineLoadError(outdated ? error.message : "Deine Daten laden hier nicht. Versuche es erneut.");
       if (outdated) eventsRef.current.syncStatus(createSyncErrorStatus(error.message));
     });
 
@@ -106,7 +106,7 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
       markCloudSyncReady();
     }).catch((error) => {
       if (bootRunRef.current !== runId) return;
-      eventsRef.current.syncStatus(createSyncErrorStatus(formatCloudAuthError(error, "Cloud-Abgleich wird später erneut versucht.")));
+      eventsRef.current.syncStatus(createSyncErrorStatus(formatCloudAuthError(error, "CoRe versucht es später noch einmal.")));
     });
   }
 
@@ -118,13 +118,13 @@ export function useAccountWorkspace(events: AccountWorkspaceEvents, signedInHere
       confirmed: signedInHere,
       onSignedOut() { requireAuth("", "status"); },
       onRedirectError(message) { requireAuth(message, "alert"); },
-      onPasswordRecovery() { requireAuth("Bitte lege ein neues Passwort fest.", "status", true); },
+      onPasswordRecovery() { requireAuth("Lege ein neues Passwort fest.", "status", true); },
       onBoot: boot,
       onSessionRejected(error) {
-        if (error) requireAuth(formatCloudAuthError(error, "Sitzung konnte nicht geladen werden."), "alert");
-        else requireAuth("Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.", "status");
+        if (error) requireAuth(formatCloudAuthError(error, "Die Anmeldung konnte nicht geladen werden. Lade die Seite neu."), "alert");
+        else requireAuth("Deine Anmeldung ist abgelaufen. Melde dich neu an.", "status");
       },
-      onFailure(error) { requireAuth(formatCloudAuthError(error, "Sitzung konnte nicht geladen werden."), "alert"); },
+      onFailure(error) { requireAuth(formatCloudAuthError(error, "Die Anmeldung konnte nicht geladen werden. Lade die Seite neu."), "alert"); },
     });
     return () => {
       bootRunRef.current += 1;

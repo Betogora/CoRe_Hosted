@@ -34,7 +34,7 @@ const SHORTCUTS: ShortcutGroup[] = [
   { title: "Bearbeiten", shortcuts: [["Enter oder F2", "Karte bearbeiten"], [`${MOD} + Enter`, "Unterknoten anlegen"], ["⇧ + Enter", "Geschwister anlegen"], ["Entf", "Auswahl entfernen"], [`${MOD} + C / ${MOD} + V`, "Kopieren und einfügen"], [`${MOD} + D`, "Duplizieren"], [`${MOD} + Z / ${MOD} + Y`, "Rückgängig und wiederholen"], ["Enter oder Leertaste", "Im Modus Verknüpfen Quelle und Ziel wählen"]] },
   { title: "Ansicht", shortcuts: [["+ / −", "Vergrößern und verkleinern"], ["0", "100 %"], ["⇧ + 1", "Alles anzeigen"], ["?", "Diese Übersicht"]] },
 ];
-const UNSYNCED = "Noch nicht synchronisiert", OVERWRITTEN = "Gespeichert. Dein Stand hat eine Änderung von einem anderen Gerät ersetzt.";
+const UNSYNCED = "Noch nicht synchronisiert", OVERWRITTEN = "Gespeichert. Eine Änderung von einem anderen Gerät wurde dabei überschrieben.";
 function hasDefaultTitle(node: MindMapNode) { return node.label === "Neue Notiz" || node.label === "Neues Stichwort"; }
 const colorTokens: Record<string, string> = { default: "var(--core-text)", blue: "var(--core-info)", purple: "var(--core-success)", yellow: "var(--core-warning)", red: "var(--core-danger)" };
 function inkColor(color: MindMapColor = "default") { return colorTokens[color] ?? color; }
@@ -120,7 +120,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
       if (result === "saved") setNotice(last?.unsynced ? UNSYNCED : last?.overwritten ? OVERWRITTEN : "Gespeichert");
       return result !== "stopped";
     }
-    catch (cause: unknown) { setSaveFailed(true); setError(cause instanceof Error ? cause.message : "Die Mindmap konnte nicht gespeichert werden. Dein Entwurf bleibt geöffnet."); return false; }
+    catch (cause: unknown) { setSaveFailed(true); setError(cause instanceof Error ? cause.message : "Die Mindmap konnte nicht gespeichert werden. Lass die Seite offen und versuche es erneut."); return false; }
     finally { setBusy(false); }
   }, [saveLatest]);
   useSaveShortcut(true, dirty && !busy ? () => void persist() : null);
@@ -193,7 +193,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
       const { saved: stored } = await saveLearningSummary(account, { ...createLearningSummary(deck.id, title, settings), ...result });
       if (controller.signal.aborted) return;
       setSummaries((items) => [stored, ...items]); setSummaryId(stored.id); buildFromSummary(stored);
-    } catch (cause: unknown) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die Zusammenfassung konnte nicht erstellt werden."); }
+    } catch (cause: unknown) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut."); }
     finally { if (generationRef.current === controller) { generationRef.current = null; setGenerating(false); } }
   }
   function fit(map = draftRef.current) {
@@ -306,7 +306,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
         const stored = await storeMindMapImages(account, files), current = draftRef.current, n = current?.nodes.find((n) => n.id === id);
         if (!current || !n) return false;
         const images = stored.filter((image, index) => !n.images?.some((known) => known.id === image.id) && stored.findIndex((other) => other.id === image.id) === index);
-        if ((n.images?.length ?? 0) + images.length > 4) throw new Error("Pro Kasten sind bis zu vier Bilder möglich.");
+        if ((n.images?.length ?? 0) + images.length > 4) throw new Error("Pro Karte gehen höchstens vier Bilder.");
         update(editMindMapNode(current, id, { images: [...(n.images ?? []), ...images] })); setExpanded(id); return true;
       } catch (cause: unknown) { setError(cause instanceof Error ? cause.message : "Das Bild konnte nicht hinzugefügt werden."); return false; }
       finally { setReadingImages(false); pendingImagesRef.current = null; }
@@ -413,7 +413,7 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
             </div>
             {mode === "connect" && <>
               <div className="core-editor-tool-group"><CoreSegmentedControl ariaLabel="Verbindungslinien" value={draft.connectionColor} onValueChange={(connectionColor) => update({ ...draft, connectionColor })} options={[{ value: "gray", label: "Graue Linien" }, { value: "node", label: "Kastenfarben" }]}/></div>
-              <p className="core-editor-tool-group core-caption text-core-muted" role="status">{linkFrom ? "Jetzt das zweite Element wählen." : "Zwei Elemente wählen, um sie zu verbinden oder zu trennen."}</p>
+              <p className="core-editor-tool-group core-caption text-core-muted" role="status">{linkFrom ? "Wähle nun die zweite Karte." : "Wähle zwei Karten zum Verbinden oder Trennen."}</p>
             </>}
             {mode === "add" && <div className="core-editor-tool-group" role="group" aria-label="Zusätzliche Elemente"><ActionButton variant={multipleSelection ? "primary" : "secondary"} icon={SquareDashedMousePointer} aria-pressed={multipleSelection} onClick={() => { setMultipleSelection(!multipleSelection); setSelection({ kind: "node", ids: [] }); setEditing(null); setExpanded(null); }}>Mehrfachauswahl</ActionButton><ActionButton variant="secondary" icon={Network} onClick={() => createExtra("summary")}>Zusammenfassung</ActionButton><ActionButton variant="secondary" icon={Scan} onClick={() => createExtra("boundary")}>Umrandung</ActionButton></div>}
             {mode === "design" && designTool === "pen" && <>
@@ -435,8 +435,8 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
             <CoreCheckbox label="Unterstapel einbeziehen" checked={generationScope === "tree"} disabled={generating} onCheckedChange={(checked) => setGenerationScope(checked ? "tree" : "deck")}/>
             {generating && <ActionButton variant="secondary" onClick={() => generationRef.current?.abort()}>KI-Erstellung abbrechen</ActionButton>}
           </div>
-          {generating && <StatusMessage tone="info" announce="polite">Material wird geladen und die KI-Zusammenfassung erstellt …</StatusMessage>}
-        </> : <p className="core-body">Speichere zuerst eine Zusammenfassung.</p>}
+          {generating && <StatusMessage tone="info" announce="polite">Zusammenfassung wird erstellt …</StatusMessage>}
+        </> : <p className="core-body">Erstelle zuerst eine Zusammenfassung.</p>}
       </SoftPanel>}
       <div className="core-mindmap-canvas rounded-panel border border-core-border" ref={canvasRef} data-testid="mindmap-canvas" data-tool={mode === "design" ? designTool : mode} tabIndex={0} aria-label="Unendliche Mindmap-Fläche" onPointerDown={(e) => startGesture(e)} onPointerMove={moveGesture} onPointerUp={(e) => finishGesture(e)} onPointerCancel={(e) => finishGesture(e, true)} onDoubleClick={(e) => { if (e.target === e.currentTarget && mode === "idle") addNode("root", "keyword", worldPoint({ x: e.clientX, y: e.clientY })); }} onKeyDown={handleKeyDown} style={{ backgroundPosition: `${viewportRef.current.x}px ${viewportRef.current.y}px`, backgroundSize: `${Math.max(16, 24 * viewport.zoom)}px ${Math.max(16, 24 * viewport.zoom)}px` }}>
         <div ref={stageRef} className="core-mindmap-stage" style={{ transform: stageTransform(viewportRef.current) }}>
@@ -459,8 +459,8 @@ export function DeckMindMapsPanel({ deck, userId, cloud = null, onGenerateSummar
       </div>
       {notice && <p className="sr-only" role="status">{notice}</p>}
     </div>
-    <ActionDialog open={confirmClear} destructive title="Fläche leeren?" description="Alle Karten, Verbindungen, Klammern, Umrandungen, Zeichnungen und Bilder werden entfernt. Rückgängig stellt sie wieder her." confirmLabel="Fläche leeren" cancelLabel="Abbrechen" onCancel={() => setConfirmClear(false)} restoreFocus={() => canvasRef.current?.focus()} onConfirm={() => { setConfirmClear(false); setSelection({ kind: "node", ids: [] }); setEditing(null); setExpanded(null); update(clearMindMap(draftRef.current!)); }}/>
+    <ActionDialog open={confirmClear} destructive title="Fläche leeren?" description="Die ganze Mindmap wird geleert. Mit „Rückgängig“ holst du sie zurück." confirmLabel="Fläche leeren" cancelLabel="Abbrechen" onCancel={() => setConfirmClear(false)} restoreFocus={() => canvasRef.current?.focus()} onConfirm={() => { setConfirmClear(false); setSelection({ kind: "node", ids: [] }); setEditing(null); setExpanded(null); update(clearMindMap(draftRef.current!)); }}/>
     <ShortcutsDialog open={shortcutsOpen} groups={SHORTCUTS} onClose={() => setShortcutsOpen(false)} restoreFocus={() => canvasRef.current?.focus()}/>
-    <ActionDialog open={Boolean(replaceRequest)} title="Mindmap neu erstellen?" description={`Die aus „${replaceRequest?.summary.title ?? ""}“ erstellten Karten wurden bearbeitet. Überschreiben ersetzt ${replaceRequest?.cards ?? 0} Karten samt deinen Änderungen daran.`} confirmLabel="Überschreiben" discardLabel="Daneben neu anlegen" cancelLabel="Abbrechen" onCancel={() => setReplaceRequest(null)} onDiscard={() => { const request = replaceRequest; setReplaceRequest(null); if (request) buildFromSummary(request.summary, "beside"); }} onConfirm={() => { const request = replaceRequest; setReplaceRequest(null); if (request) buildFromSummary(request.summary, "replace"); }}/>
+    <ActionDialog open={Boolean(replaceRequest)} title="Mindmap neu erstellen?" description={`Du hast die Karten aus „${replaceRequest?.summary.title ?? ""}“ bearbeitet. Beim Überschreiben gehen deine Änderungen an ${replaceRequest?.cards ?? 0} Karten verloren.`} confirmLabel="Überschreiben" discardLabel="Daneben neu anlegen" cancelLabel="Abbrechen" onCancel={() => setReplaceRequest(null)} onDiscard={() => { const request = replaceRequest; setReplaceRequest(null); if (request) buildFromSummary(request.summary, "beside"); }} onConfirm={() => { const request = replaceRequest; setReplaceRequest(null); if (request) buildFromSummary(request.summary, "replace"); }}/>
   </section>;
 }

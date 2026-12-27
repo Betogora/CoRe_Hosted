@@ -19,7 +19,7 @@ export interface QuizRunState {
   confirm: "submit" | "leave" | null;
 }
 
-export const quizLeaveDescription = (answered: number) => answered === 1 ? "Deine Antwort wird verworfen." : `Deine ${answered} Antworten werden verworfen.`;
+export const quizLeaveDescription = (answered: number) => answered === 1 ? "Deine Antwort geht verloren." : `Deine ${answered} Antworten gehen verloren.`;
 
 export function QuizViewHeader({ title, backLabel, onBack }: { title: string; backLabel: string; onBack: () => void }) {
   return <div className="core-quiz-view-header">

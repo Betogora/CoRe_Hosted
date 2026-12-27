@@ -63,11 +63,11 @@ test("the AI help gets the question and its options without the solution", () =>
 
 test("a stored quiz is validated before it opens", () => {
   assert.deepEqual(readQuiz(structuredClone(quiz)), quiz);
-  assert.throws(() => readQuiz({ ...quiz, questions: [question("a", "single-choice", [true, true])] }), /ungültig/);
-  assert.throws(() => readQuiz({ ...quiz, questions: [question("a", "multiple-choice", [true, true])] }), /ungültig/);
-  assert.throws(() => readQuiz({ ...quiz, questions: [single, single] }), /ungültig/);
-  assert.throws(() => readQuiz({ ...quiz, questions: [] }), /ungültig/);
-  assert.throws(() => readQuiz({ ...quiz, source: { kind: "cards", withSubdecks: false, sourceLabels: ["Seite 1"] } }), /ungültig/);
+  assert.throws(() => readQuiz({ ...quiz, questions: [question("a", "single-choice", [true, true])] }), /beschädigt/);
+  assert.throws(() => readQuiz({ ...quiz, questions: [question("a", "multiple-choice", [true, true])] }), /beschädigt/);
+  assert.throws(() => readQuiz({ ...quiz, questions: [single, single] }), /beschädigt/);
+  assert.throws(() => readQuiz({ ...quiz, questions: [] }), /beschädigt/);
+  assert.throws(() => readQuiz({ ...quiz, source: { kind: "cards", withSubdecks: false, sourceLabels: ["Seite 1"] } }), /beschädigt/);
 });
 
 test("generated cards become questions with shuffled options; other forms fall out", () => {
@@ -170,10 +170,10 @@ test("a PDF quiz reads its pages, and a quiz without questions is not created", 
       return { cards: [], warnings: [], discarded: 2 };
     }) as AiSourceCardsRequester,
   };
-  await assert.rejects(generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: quiz.settings }, sources, new AbortController().signal), /keine verwendbaren Fragen/);
-  await assert.rejects(generateQuizQuestions({ deckIds: ["deck"], file: null, settings: quiz.settings }, { ...sources, listCardIds: async () => [] }, new AbortController().signal), /keine Karten mit lesbarem Text/);
+  await assert.rejects(generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: quiz.settings }, sources, new AbortController().signal), /keine brauchbaren Fragen/);
+  await assert.rejects(generateQuizQuestions({ deckIds: ["deck"], file: null, settings: quiz.settings }, { ...sources, listCardIds: async () => [] }, new AbortController().signal), /keine Karten mit Text/);
   const answered = { ...sources, request: (async () => ({ cards: [choice("Eins?"), choice("Zwei?")], warnings: [], discarded: 0 })) as AiSourceCardsRequester };
   assert.equal((await generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: quiz.settings }, answered, new AbortController().signal)).shortfall, "Seite 2 ohne Textlayer wurde nicht ausgewertet.");
-  const timedOut = { ...sources, request: (async () => { throw new AiSourceCardsError("timeout", "Die KI hat nicht rechtzeitig geantwortet."); }) as AiSourceCardsRequester };
-  await assert.rejects(generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: quiz.settings }, timedOut, new AbortController().signal), /nicht rechtzeitig/);
+  const timedOut = { ...sources, request: (async () => { throw new AiSourceCardsError("timeout", "Das hat zu lange gedauert. Versuche es erneut."); }) as AiSourceCardsRequester };
+  await assert.rejects(generateQuizQuestions({ deckIds: [], file: new File(["%PDF"], "skript.pdf"), settings: quiz.settings }, timedOut, new AbortController().signal), /zu lange gedauert/);
 });

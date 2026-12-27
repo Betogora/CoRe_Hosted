@@ -230,7 +230,7 @@ export function SummaryDocumentEditor({ value, onChange, busy, compact = false }
             <CoreTooltip label="Alle Zeichnungen entfernen"><IconButton variant="destructive-quiet" label="Alle Zeichnungen entfernen" icon={Trash2} disabled={!pages.some((page) => page.strokes.length)} onClick={() => changeInk(pages.map((page) => ({ ...page, strokes: [] })))}/></CoreTooltip>
           </div>}
       </EditorToolbarContext>
-      <span className="sr-only" id={`${fieldId}-hint`}>Eine durchgehende Seite. Der Text und die Zeichenfläche wachsen nach unten.</span>
+      <span className="sr-only" id={`${fieldId}-hint`}>Beim Schreiben und Zeichnen wächst die Seite nach unten.</span>
     </EditorToolbar>
     <div className="core-summary-stage" inert={busy}>
       <div ref={sheetRef} className="core-summary-sheet core-summary-editor" style={{ minHeight: Math.max(compact ? 0 : 640, drawing.bottom * scale + 96) }}>

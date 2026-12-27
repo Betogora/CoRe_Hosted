@@ -1377,10 +1377,10 @@ export function mergeTranslations(
   const missingMedia = [...new Set([...notetypes.values()].flatMap((report) => report.missingMedia))].sort();
   const [notes, cards, addedCards, droppedCards] = [total((part) => part.noteCount), total((part) => part.cardCount), total((part) => part.addedCards), total((part) => part.droppedCards)];
   const warnings: string[] = [];
-  if (droppedCards) warnings.push(`${droppedCards} Anki-Karten ohne passende Abfrage im übersetzten Inhalt wurden nicht übernommen.`);
-  if (addedCards) warnings.push(`${addedCards} Karten wurden aus dem Inhalt neu abgeleitet, weil sie im Paket fehlten.`);
+  if (droppedCards) warnings.push(droppedCards === 1 ? "1 Karte ohne Frage wurde nicht übernommen." : `${droppedCards} Karten ohne Frage wurden nicht übernommen.`);
+  if (addedCards) warnings.push(addedCards === 1 ? "1 fehlende Karte wurde ergänzt." : `${addedCards} fehlende Karten wurden ergänzt.`);
   const untranslatableNotes = [...notetypes.values()].reduce((sum, report) => sum + report.untranslatableNotes, 0);
-  if (untranslatableNotes) warnings.push(`${untranslatableNotes} Anki-Notizen enthielten keinen darstellbaren Inhalt und wurden übersprungen.`);
+  if (untranslatableNotes) warnings.push(untranslatableNotes === 1 ? "1 leere Notiz wurde übersprungen." : `${untranslatableNotes} leere Notizen wurden übersprungen.`);
   return {
     decks,
     mediaFiles,
@@ -1400,7 +1400,7 @@ export function mergeTranslations(
       },
       missingMedia,
       warnings,
-      errors: notes ? [] : ["Keine importierbaren Anki-Inhalte mit Karten erkannt."],
+      errors: notes ? [] : ["Keine passenden Karten. Prüfe das Anki-Paket."],
     },
   };
 }

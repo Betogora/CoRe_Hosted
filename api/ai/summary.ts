@@ -8,16 +8,17 @@ import { OPENROUTER_MODEL, createAiRoute, readToolCall, type AiRouteTexts } from
 export const config = { maxDuration: 240 };
 
 const TEXTS: AiRouteTexts = {
-  rateLimited: "Gerade wurden zu viele Zusammenfassungen angefordert. Bitte versuche es in einer Minute erneut.",
-  unavailable: "Zusammenfassungen können gerade nicht erstellt werden.",
-  rejected: "OpenRouter hat die Zusammenfassungsanfrage abgelehnt.",
-  failed: "Die KI konnte keine Zusammenfassung erstellen.",
-  invalid: "Die KI-Antwort war ungültig oder wurde vorzeitig abgeschnitten. Versuche eine kürzere Fassung.",
+  rateLimited: "Gerade sind es zu viele Anfragen. Versuche es in einer Minute erneut.",
+  unavailable: "Die KI ist gerade nicht erreichbar. Versuche es später erneut.",
+  timeout: "Die KI brauchte zu lange. Wähle eine kürzere Fassung.",
+  rejected: "Die KI ist gerade nicht erreichbar. Versuche es später erneut.",
+  failed: "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut.",
+  invalid: "Die KI hat keinen vollständigen, lesbaren Text geliefert. Wähle eine kürzere Fassung.",
   filtered: "Der Inhaltsfilter des KI-Anbieters hat die Zusammenfassung blockiert.",
-  tool: "Die KI hat das Zusammenfassungswerkzeug nicht korrekt verwendet.",
-  fields: "Die KI hat keine lesbaren Zusammenfassungsfelder geliefert.",
-  unconfigured: "Die KI-Route ist noch nicht konfiguriert.",
-  internal: "Die Zusammenfassung konnte nicht erstellt werden.",
+  tool: "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut.",
+  fields: "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut.",
+  unconfigured: "Zusammenfassungen mit KI sind noch nicht verfügbar.",
+  internal: "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut.",
 };
 
 export function buildSummaryToolPayload(input: AiLearningSummaryRequest) {

@@ -31,7 +31,7 @@ export const creationMethods: CreationMethodDefinition[] = [
     id: "ai-source",
     title: "Karten automatisch erstellen lassen",
     pageTitle: "Karten automatisch erstellen lassen",
-    detail: "Aus PDF, Text, Markdown, CSV oder TSV",
+    detail: "PDF, Text, Markdown, CSV, TSV",
     icon: Sparkles,
   },
 ];

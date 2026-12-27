@@ -277,6 +277,9 @@ export function noteContentMediaRefs(content: NoteContent): string[] {
   return [...refs].sort();
 }
 
+/** For the learner; the errors of `parseNoteContent` name the technical reason. */
+export const INVALID_NOTE_CONTENT_MESSAGE = "Karte fehlerhaft. Prüfe den Inhalt.";
+
 /** `translatorId` of the note: a note type's own template needs the author's inline declarations. */
 export function parseNoteContent(input: unknown, translatorId?: string): NoteContentParseResult {
   const errors: string[] = [];

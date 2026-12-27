@@ -145,7 +145,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
       startRun(quiz.id, missing);
       if (!missing) toast("Quiz erstellt.");
     } catch (cause: unknown) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Das Quiz konnte nicht erstellt werden.");
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die KI hat keine brauchbaren Fragen geliefert. Versuche es erneut.");
     } finally {
       if (generationRef.current === controller) { generationRef.current = null; setGenerating(false); }
     }
@@ -265,7 +265,7 @@ export function DeckQuizPanel({ deck, treeDecks, decks, account, onGenerateQuiz,
               </CreationMenu>
               {quizzes.length ? <ul className="core-quiz-list" data-testid="quiz-list">{quizzes.map(quizRow)}</ul> : null}
             </>}
-    <ActionDialog open={Boolean(deleting)} destructive title="Quiz löschen?" description={`„${deleting?.title ?? ""}“ wird mit allen Durchgängen gelöscht.`} confirmLabel="Löschen" cancelLabel="Abbrechen"
+    <ActionDialog open={Boolean(deleting)} destructive title="Quiz löschen?" description={`„${deleting?.title ?? ""}“ und alle Ergebnisse werden gelöscht.`} confirmLabel="Löschen" cancelLabel="Abbrechen"
       onCancel={() => setDeleting(null)} onConfirm={() => void confirmDelete()} />
   </section>;
 }

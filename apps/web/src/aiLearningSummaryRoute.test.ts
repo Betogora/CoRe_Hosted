@@ -21,9 +21,9 @@ test("Zusammenfassungs-Tool nutzt das feste Modell mit ZDR und bindet Auswahl, b
 });
 
 test("Providerantworten mit falschem Werkzeug, Extra-Feldern oder abgeschnittenen Inhalten werden verworfen", () => {
-  assert.throws(() => extractGeneratedSummary(completion(summary, "other"), input), /werkzeug/i);
+  assert.throws(() => extractGeneratedSummary(completion(summary, "other"), input), { code: "invalid_tool_call", message: /keine brauchbare Zusammenfassung/ });
   assert.throws(() => extractGeneratedSummary(completion({ ...summary, html: "unsafe" }), input), /gültige/);
-  assert.throws(() => extractGeneratedSummary(completion(summary, "create_learning_summary", "length"), input), /abgeschnitten/);
+  assert.throws(() => extractGeneratedSummary(completion(summary, "create_learning_summary", "length"), input), { code: "invalid_provider_response", message: /keinen vollständigen, lesbaren Text/ });
   assert.throws(() => extractGeneratedSummary(completion({ ...summary, sections: [{ ...summary.sections[0], references: ["m2"] }] }), input), /verweise/i);
-  assert.throws(() => extractGeneratedSummary({ choices: [{ message: { tool_calls: [] } }] }, input), /werkzeug/i);
+  assert.throws(() => extractGeneratedSummary({ choices: [{ message: { tool_calls: [] } }] }, input), { code: "invalid_tool_call", message: /keine brauchbare Zusammenfassung/ });
 });

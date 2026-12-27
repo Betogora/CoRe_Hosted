@@ -27,12 +27,12 @@ export interface SummaryGenerationInput { deckId: string; title: string; setting
 export interface SummaryGenerationResult { html: string; generation: SummaryGeneration; }
 
 export async function readSummarySourceFile(file: File): Promise<TransientSourceDocument> {
-  if (file.size > 20 * 1_024 * 1_024) throw new AiLearningSummaryError("source_too_large", "Die Quelldatei ist zu groß. Wähle eine Datei bis 20 MiB.");
+  if (file.size > 20 * 1_024 * 1_024) throw new AiLearningSummaryError("source_too_large", "Die Datei ist größer als 20 MB. Nimm eine kleinere.");
   const { createDocumentFromFile } = await import("./documentModel.ts");
   const document = await createDocumentFromFile(file);
   const pages = v.safeParse(v.array(v.looseObject({ textItemCount: v.number() })), document.metadata.pages);
   if (document.textExtractionStatus !== "success" || !document.text.trim() || (pages.success && !pages.output.some((page) => page.textItemCount > 0))) {
-    throw new AiLearningSummaryError("unreadable_source", "Die Quelle enthält keinen lesbaren Text. Gescannten PDFs fehlt möglicherweise ein Textlayer.");
+    throw new AiLearningSummaryError("unreadable_source", "CoRe findet keinen Text. Nimm eine andere Quelle.");
   }
   return document;
 }
@@ -44,7 +44,7 @@ export async function generateLearningSummary(input: SummaryGenerationInput, loa
   const budget = (noteCount: number) => { if (noteCount > MAX_SUMMARY_UNITS) throw new AiLearningSummaryError("material_too_large", MATERIAL_TOO_LARGE_MESSAGE); };
   const loaded = input.settings.material === "source" ? { decks, notes: [] } : await loadDecks(ids, { signal, budget });
   signal?.throwIfAborted();
-  if (input.settings.material !== "source" && ids.some((id) => !loaded.decks.some((deck) => deck.id === id))) throw new AiLearningSummaryError("incomplete_material", "Der gewählte Bereich konnte nicht vollständig geladen werden.");
+  if (input.settings.material !== "source" && ids.some((id) => !loaded.decks.some((deck) => deck.id === id))) throw new AiLearningSummaryError("incomplete_material", "Es sind noch nicht alle Karten geladen. Versuche es gleich noch einmal.");
   const byId = new Map(loaded.decks.map((deck) => [deck.id, deck]));
   const all = decks.map((deck) => byId.get(deck.id) ?? deck);
   const material = prepareSummaryMaterial(all, loaded.notes, input.deckId, input.title, input.settings, input.source);
@@ -63,7 +63,7 @@ export async function generateLearningSummary(input: SummaryGenerationInput, loa
 }
 
 export function summaryScopeDeckIds(decks: Deck[], deckId: string, scope: SummarySettings["scope"]): string[] {
-  if (!decks.some((deck) => deck.id === deckId && !deck.deletedAt)) throw new AiLearningSummaryError("missing_deck", "Der Stapel ist nicht mehr verfügbar.");
+  if (!decks.some((deck) => deck.id === deckId && !deck.deletedAt)) throw new AiLearningSummaryError("missing_deck", "Diesen Stapel gibt es nicht mehr.");
   const ids = scope === "tree" ? collectDeckTreeIds(decks, deckId) : [deckId];
   const selected = new Set(ids);
   return decks.filter((deck) => selected.has(deck.id) && !deck.deletedAt).map((deck) => deck.id);
@@ -108,7 +108,7 @@ export function prepareSummaryMaterial(decks: Deck[], notes: Note[], deckId: str
     for (const deck of scoped) {
       for (const card of deck.cards.filter((candidate) => !candidate.deletedAt)) {
         const note = notesById.get(card.noteId);
-        if (!note || note.deletedAt) throw new AiLearningSummaryError("incomplete_material", "Ein Karteninhalt ist noch nicht vollständig geladen. Versuche es erneut, sobald die Inhalte verfügbar sind.");
+        if (!note || note.deletedAt) throw new AiLearningSummaryError("incomplete_material", "Es sind noch nicht alle Karten geladen. Versuche es gleich noch einmal.");
         if (seen.has(note.id)) continue;
         seen.add(note.id);
         const material = noteMaterialText(note);
@@ -117,18 +117,18 @@ export function prepareSummaryMaterial(decks: Deck[], notes: Note[], deckId: str
         add("card", deck.name + " · " + material.label, material.text, appRouteToUrl({ mode: "view", viewId: "kartenstapel", focusedDeckId: deck.id, selectedCardId: card.id }), deckKeys.get(deck.id));
       }
     }
-    if (excludedImages) notices.push(`${excludedImages} ${excludedImages === 1 ? "Bildverdeckung wurde" : "Bildverdeckungen wurden"} nicht ausgewertet. Die Zusammenfassung berücksichtigt ausschließlich lesbaren Text.`);
+    if (excludedImages) notices.push(`${excludedImages} ${excludedImages === 1 ? "Bildverdeckung fehlt" : "Bildverdeckungen fehlen"}. In die Zusammenfassung fließt nur lesbarer Text ein.`);
   }
   if (settings.material !== "cards") {
-    if (!source || source.textExtractionStatus !== "success" || !source.text.trim()) throw new AiLearningSummaryError("missing_source", "Füge für diese Grundlage eine Quelle mit lesbarem Text an.");
+    if (!source || source.textExtractionStatus !== "success" || !source.text.trim()) throw new AiLearningSummaryError("missing_source", "CoRe findet keinen Text. Nimm eine andere Quelle.");
     const parsed = v.safeParse(v.array(v.looseObject({ pageNumber: v.number(), text: v.string(), textItemCount: v.number() })), source.metadata.pages);
     if (parsed.success) {
       const readable = parsed.output.filter((page) => page.textItemCount > 0 && page.text.trim());
-      if (readable.length !== parsed.output.length) notices.push("Seiten ohne Textlayer wurden nicht ausgewertet. Für gescannte Seiten ist eine Texterkennung erforderlich.");
+      if (readable.length !== parsed.output.length) notices.push("Eingescannte Seiten konnte CoRe nicht lesen und hat sie übersprungen.");
       for (const page of readable) add("source", `${source.fileName} · Seite ${page.pageNumber}`, page.text, null);
     } else add("source", source.fileName, source.text.trim(), null);
   }
-  if (!units.length) throw new AiLearningSummaryError("empty_material", "Die Auswahl enthält keinen lesbaren Text für eine Zusammenfassung.");
+  if (!units.length) throw new AiLearningSummaryError("empty_material", "CoRe findet keinen Text. Nimm eine andere Quelle.");
   const deckEntries = units.some((unit) => unit.deck) ? scoped.map((deck) => {
     const parent = deck.parentDeckId ? deckKeys.get(deck.parentDeckId) : undefined;
     return { id: deckKeys.get(deck.id)!, name: deck.name, ...(parent ? { parent } : {}) };
@@ -144,9 +144,9 @@ export async function requestAiLearningSummary(input: AiLearningSummaryRequest, 
     fetchImpl, signal, timeoutMs: AI_LEARNING_SUMMARY_DEADLINE_MS + 5_000,
     fail: (code, message) => new AiLearningSummaryError(code, message),
     messages: {
-      timeout: "Die KI hat nicht rechtzeitig geantwortet. Versuche eine kürzere Fassung.",
-      network: "Die Zusammenfassung konnte nicht angefordert werden. Prüfe deine Verbindung.",
-      failed: "Die KI-Zusammenfassung konnte nicht erstellt werden.",
+      timeout: "Die KI brauchte zu lange. Wähle eine kürzere Fassung.",
+      network: "Die KI ist gerade nicht erreichbar. Versuche es später erneut.",
+      failed: "Die KI hat keine brauchbare Zusammenfassung geliefert. Versuche es erneut.",
     },
   });
   return parseAiLearningSummarySuccess(body, request);

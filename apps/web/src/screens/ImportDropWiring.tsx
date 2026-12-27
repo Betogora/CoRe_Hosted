@@ -32,7 +32,7 @@ export function ImportDropWiring() {
       if (!active || !file) return;
       const target = sharedFileTarget(file.name);
       if (target) openRef.current(file, target);
-      else showToast("CoRe übernimmt nur Anki-Pakete (.apkg, .colpkg) und PDFs.", { tone: "info" });
+      else showToast("Hier gehen nur Anki-Pakete (.apkg, .colpkg) und PDFs.", { tone: "info" });
     }).catch(() => undefined);
     return () => { active = false; };
   }, [showToast]);
@@ -43,7 +43,7 @@ export function ImportDropWiring() {
       caption="Anki-Paket (.apkg, .colpkg)"
       onFile={(file) => {
         if (sharedFileTarget(file.name) === "import") open(file, "import");
-        else showToast("Hier kannst du nur Anki-Pakete (.apkg, .colpkg) ablegen.", { tone: "info" });
+        else showToast("Hier gehen nur Anki-Pakete (.apkg, .colpkg).", { tone: "info" });
       }}
     />
   );

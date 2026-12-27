@@ -33,7 +33,7 @@ test("completed import shows the verified count and only study or deck actions",
 
   assert.match(markup, /data-screen-heading[^>]*>Karten importieren<\/h2>/);
   assert.match(markup, /Import erfolgreich/);
-  assert.match(markup, /46 Karten wurden/);
+  assert.match(markup, /46 Karten aus „[^“]+“ übernommen\./);
   assert.match(markup, /Jetzt lernen/);
   assert.match(markup, /Zum Stapel/);
   assert.doesNotMatch(markup, /Karten prüfen|Weitere Karten erstellen/);
@@ -73,7 +73,7 @@ test("creation entry presents all three creation methods", () => {
 
 test("source creation offers readable files and settings without a generation action", () => {
   const markup = renderToStaticMarkup(<CreationScreen decks={[]} initialMethod="ai-source" {...callbacks} />);
-  assert.match(markup, /Die automatische Erstellung ist noch nicht verfügbar/);
+  assert.match(markup, /Karten mit KI sind noch nicht verfügbar\./);
   assert.match(markup, /accept="\.pdf,\.txt,\.md,\.markdown,\.csv,\.tsv"/);
   assert.match(markup, /data-screen-heading[^>]*>Karten automatisch erstellen lassen<\/h2>/);
   assert.match(markup, /<h3[^>]*>Quelle und Stapel<\/h3>/);
@@ -86,7 +86,7 @@ test("source creation offers readable files and settings without a generation ac
   assert.doesNotMatch(markup, /class="core-steps-step" disabled/, "Weiter und Schritte bleiben aktiv und markieren fehlende Angaben");
   assert.match(markup, /Weiter zu den Kartenformen/);
   assert.match(markup, /Bis 50 MB \(etwa 300 Seiten\)\. Die Quelle wird nur zum Erstellen genutzt und nicht gespeichert\./);
-  assert.match(markup, />Quelldatei hier ablegen<\/p><p class="core-body text-core-secondary">PDF, Text, Markdown, CSV oder TSV<\/p>/);
+  assert.match(markup, />Datei hier ablegen<\/p><p class="core-body text-core-secondary">PDF, Text, Markdown, CSV oder TSV<\/p>/);
   assert.match(markup, /type="checkbox" role="switch"[^>]*checked=""/);
   assert.doesNotMatch(markup, /type="range"|type="number"|>Karten erstellen<\/span>/);
 });
@@ -99,7 +99,7 @@ test("import creation takes Anki packages and text or table files in one field w
   assert.equal((markup.match(/<h2/g) ?? []).length, 1);
   assert.match(markup, /accept="\.apkg,\.colpkg,\.txt,\.csv,\.tsv"/);
   assert.match(markup, /Anki-Paket oder Tabelle hier ablegen<\/p><p[^>]*>APKG, COLPKG, TXT, CSV oder TSV</);
-  assert.match(markup, /Tabellen aus Excel, Numbers oder Quizlet vorher als CSV oder Text speichern\./);
+  assert.match(markup, /Speichere Tabellen aus Excel, Numbers oder Quizlet zuerst als CSV oder Text\./);
   assert.doesNotMatch(markup, /<a /);
   assert.equal((markup.match(/data-file-drop-field="true"/g) ?? []).length, 1);
   assert.match(markup, />Datei auswählen<\/span>/);
@@ -142,11 +142,11 @@ test("manual creation restores this tab's draft of the account and says which im
     const markup = renderToStaticMarkup(<CreationScreen accountId="konto-a" decks={[deck]} initialMethod="manual" initialTargetDeckId={deck.id} {...callbacks} />);
 
     // The editors take their HTML only after mounting, so static markup cannot show the restored text.
-    assert.match(markup, /Bilder des Entwurfs gehen beim Neuladen verloren\. Füge sie erneut ein\./);
+    assert.match(markup, /Nach dem Neuladen fehlen die Bilder\. Füge sie wieder ein\./);
     assert.match(markup, /<button type="button" class="core-action-secondary core-action-destructive-secondary [^"]*">(?:<span>)?Entwurf verwerfen/);
 
     const otherAccount = renderToStaticMarkup(<CreationScreen accountId="konto-b" decks={[deck]} initialMethod="manual" initialTargetDeckId={deck.id} {...callbacks} />);
-    assert.doesNotMatch(otherAccount, /Bilder des Entwurfs/);
+    assert.doesNotMatch(otherAccount, /fehlen die Bilder/);
     assert.match(otherAccount, /<button type="button" disabled="" class="core-action-secondary core-action-destructive-secondary [^"]*">(?:<span>)?Entwurf verwerfen/);
     assert.equal(values.size, 0, "der Entwurf eines anderen Kontos verlässt den Tab");
   } finally {

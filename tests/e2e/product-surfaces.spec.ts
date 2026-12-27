@@ -349,7 +349,7 @@ test("general and learning settings each save their sections together through on
   await page.getByTestId("card-settings-learn-ahead").fill("45");
   await saveBar.getByRole("button", { name: "Auf alle neuen Stapel anwenden", exact: true }).click();
   await expect(saveBar).toHaveCount(0);
-  await expect(page.getByText("Als Standard für neue Stapel gespeichert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Gilt ab jetzt für neue Stapel.", { exact: true })).toBeVisible();
   await expect.poll(async () => {
     const state = await readActiveAccountState(page);
     return {
@@ -438,7 +438,7 @@ test("pinned decks on Heute stay in the profile and unpin only after confirmatio
   await expect(pinned).toBeVisible();
   await pinned.getByRole("button", { name: "Welt-Hauptstädte / Afrika lösen", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Stapel lösen?" });
-  await expect(dialog).toContainText("„Afrika“ ist nicht mehr angepinnt. Der Stapel und seine Karten bleiben erhalten.");
+  await expect(dialog).toContainText("„Afrika“ verschwindet nur von der Startseite. Der Stapel bleibt erhalten.");
   await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
   await expect(pinned).toBeVisible();
   await pinned.getByRole("button", { name: "Welt-Hauptstädte / Afrika lösen", exact: true }).click();
@@ -758,14 +758,14 @@ test("help opens with a short entry and links its stories and reference topics a
   await referenceTopics.getByRole("link", { name: "So plant CoRe deine Wiederholungen" }).click();
   await expect(page).toHaveURL("/hilfe?topic=planung");
   await expect(page.getByRole("heading", { name: "So plant CoRe deine Wiederholungen" })).toBeFocused();
-  await expect(page.getByText(/CoRe verwendet FSRS-7 mit den offiziellen Standardparametern/)).toBeVisible();
+  await expect(page.getByText(/CoRe nutzt FSRS-7 mit den offiziellen Standardwerten/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "So arbeitet ein Spaced-Repetition-Scheduler" })).toBeVisible();
   await expect(page.getByText(/höhere Zielerinnerung bedeutet kürzere Intervalle und mehr Reviews pro Tag/i)).toBeVisible();
   await page.goBack();
   await referenceTopics.getByRole("link", { name: "Was bei Varianten geschützt bleibt" }).click();
   await expect(page).toHaveURL("/hilfe?topic=varianten");
   await expect(page.getByText(/Varianten erscheinen nur in der Wiederholungsphase und erst ab der Haltbarkeit des Stapels/)).toBeVisible();
-  await expect(page.getByText(/keine garantierte Produktionsschwelle/i)).toBeVisible();
+  await expect(page.getByText(/Der Punkt im Diagramm ist nur ein Beispiel/)).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/hilfe?topic=spaced-repetition");

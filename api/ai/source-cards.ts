@@ -9,16 +9,17 @@ import { OPENROUTER_MODEL, createAiRoute, readToolCall, type AiRouteTexts } from
 export const config = { maxDuration: 240 };
 
 const TEXTS: AiRouteTexts = {
-  rateLimited: "Gerade wurden zu viele Karten angefordert. Bitte versuche es in einer Minute erneut.",
-  unavailable: "Karten können gerade nicht erstellt werden.",
-  rejected: "OpenRouter hat die Kartenanfrage abgelehnt.",
-  failed: "Die KI konnte keine Karten erstellen.",
-  invalid: "Die KI-Antwort war ungültig oder wurde vorzeitig abgeschnitten.",
-  filtered: "Der Inhaltsfilter des KI-Anbieters hat einen Teil der Quelle blockiert.",
-  tool: "Die KI hat ihr Werkzeug nicht korrekt verwendet.",
-  fields: "Die KI hat keine lesbare Antwort geliefert.",
-  unconfigured: "Die KI-Route ist noch nicht konfiguriert.",
-  internal: "Die Karten konnten nicht erstellt werden.",
+  rateLimited: "Gerade sind es zu viele Anfragen. Versuche es in einer Minute erneut.",
+  unavailable: "Die KI ist gerade nicht erreichbar. Versuche es später erneut.",
+  timeout: "Das hat zu lange gedauert. Versuche es erneut.",
+  rejected: "Die KI hat die Anfrage abgelehnt.",
+  failed: "Die KI hat keine brauchbaren Karten geliefert. Versuche es erneut.",
+  invalid: "Die KI hat keine brauchbaren Karten geliefert. Versuche es erneut.",
+  filtered: "Einen Teil deiner Quelle hat der Filter der KI blockiert.",
+  tool: "Die KI hat keine brauchbaren Karten geliefert. Versuche es erneut.",
+  fields: "Die KI hat keine brauchbaren Karten geliefert. Versuche es erneut.",
+  unconfigured: "Karten mit KI sind noch nicht verfügbar.",
+  internal: "Die KI hat keine brauchbaren Karten geliefert. Versuche es erneut.",
 };
 
 const TOOLS = { cards: "create_source_cards", analyze: "record_learning_items", select: "select_learning_items" } as const;

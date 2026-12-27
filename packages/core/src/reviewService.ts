@@ -472,7 +472,7 @@ export function moveDailyReviewProgress(
 
 function assertReviewable(card: Card): void {
   if (isCardReviewBlocked(card)) {
-    throw new Error("Diese Karte ist ausgesetzt oder gelöscht und kann nicht gelernt werden.");
+    throw new Error("Du kannst die Karte nicht lernen. Sie ist ausgesetzt oder gelöscht.");
   }
 }
 

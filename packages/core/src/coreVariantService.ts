@@ -118,19 +118,19 @@ export function variantPresentation(note: Note, card: Card, variant: CardVariant
 export function classifyCardEligibility(note: Pick<Note, "content">, card: Card, deckSettings: DeckSettingsInput = {}) {
   const settings = createDefaultDeckSettings(deckSettings);
   const reasons: string[] = [];
-  if (settings.coreMode === "off") reasons.push("CoRe ist für diesen Stapel ausgeschaltet.");
+  if (settings.coreMode === "off") reasons.push("CoRe ist in diesem Stapel ausgeschaltet.");
   const { kind } = note.content.interaction;
-  if (kind === "image-occlusion") reasons.push("Bildverdeckungen erhalten keine Varianten.");
+  if (kind === "image-occlusion") reasons.push("Karten mit Bildverdeckung bekommen keine Varianten.");
   else {
     const source = cardVariantSource(note, card);
-    if (!source) reasons.push(kind === "cloze" ? "Die Lücke dieser Karte ist leer oder verschachtelt." : kind === "choice" ? "Die Frage oder eine Antwortoption hat keinen Text." : "Frage oder Antwort fehlt.");
+    if (!source) reasons.push(kind === "cloze" ? "Die Lücke ist leer oder enthält eine weitere Lücke." : kind === "choice" ? "Bei der Frage oder einer Antwort fehlt der Text." : "Frage oder Antwort leer.");
     // A card the request contract refuses (too long, too few or too many options) would fail on every generation.
     else {
-      try { createAiCardVariantRequest(source); } catch (error) { reasons.push(error instanceof Error ? error.message : "Die Karte eignet sich nicht für eine Variante."); }
+      try { createAiCardVariantRequest(source); } catch (error) { reasons.push(error instanceof Error ? error.message : "Für diese Karte gibt es keine Varianten."); }
     }
   }
   if (getActiveVariants(card).length >= settings.maxActiveVariantsPerCard) {
-    reasons.push(`Die Karte hat bereits ${settings.maxActiveVariantsPerCard === 1 ? "eine aktive Variante" : `${settings.maxActiveVariantsPerCard} aktive Varianten`}; mehr erlaubt der Stapel nicht.`);
+    reasons.push(`${settings.maxActiveVariantsPerCard === 1 ? "1 aktive Variante ist" : `${settings.maxActiveVariantsPerCard} aktive Varianten sind`} in diesem Stapel das Maximum pro Karte.`);
   }
   return { eligible: reasons.length === 0, reasons };
 }
@@ -180,10 +180,10 @@ export function describeVariantReadiness(card: Card, deckSettings: DeckSettingsI
   const nextReviewAt = Math.max(now, study.dueAt ? Date.parse(study.dueAt) : now);
   const next = selectReviewVariant(card, settings, nextReviewAt);
   const reason = next ? null
-    : settings.coreMode === "off" ? "CoRe ist für diesen Stapel ausgeschaltet."
-      : study.state !== "review" || study.lastRating === "again" ? "Varianten kommen erst nach der nächsten richtigen Wiederholung."
-        : !isCardReadyForVariants(card, settings) ? "Die Haltbarkeit reicht noch nicht aus."
-          : !variantGapElapsed(card, nextReviewAt) ? "Varianten kommen frühestens 72 Stunden nach der letzten Antwort."
+    : settings.coreMode === "off" ? "CoRe ist in diesem Stapel ausgeschaltet."
+      : study.state !== "review" || study.lastRating === "again" ? "Varianten kommen nach der nächsten richtigen Antwort."
+        : !isCardReadyForVariants(card, settings) ? "Die Karte sitzt noch nicht fest genug."
+          : !variantGapElapsed(card, nextReviewAt) ? "Varianten kommen frühestens 3 Tage nach der letzten Antwort."
             : "Noch keine aktive Variante.";
   return {
     durabilityDays: Math.round(getDurabilityDays({ state: study.state, stability: study.stability, stabilityFast: study.extra.stabilityFast, difficulty: study.difficulty })),

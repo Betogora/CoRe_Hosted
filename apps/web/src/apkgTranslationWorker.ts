@@ -1,6 +1,7 @@
 import { encodedPartBuffers, type RowTranslator } from "#core/apkgImportGraph.ts";
 import { attachPackageHead } from "#core/apkgImportInternal.ts";
 import { createRowTranslator, type TranslationThreadRequest, type TranslationThreadResponse } from "./apkgTranslation.ts";
+import { importStopped } from "./apkgImportWorkerProtocol.ts";
 
 const scope = globalThis as unknown as {
   onmessage: ((event: MessageEvent<TranslationThreadRequest>) => void) | null;
@@ -17,6 +18,6 @@ scope.onmessage = async ({ data }) => {
     const part = await translate(data.batch);
     scope.postMessage({ id: data.id, part }, encodedPartBuffers(part));
   } catch (error) {
-    scope.postMessage({ id: data.id, error: error instanceof Error ? error.message : "APKG konnte im Import-Worker nicht gelesen werden." });
+    scope.postMessage({ id: data.id, error: error instanceof Error ? error.message : importStopped().message });
   }
 };

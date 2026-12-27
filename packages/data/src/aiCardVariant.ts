@@ -30,13 +30,13 @@ export async function requestAiCardVariant(
     timeoutMs: AI_CARD_VARIANT_DEADLINE_MS + 5_000,
     fail: (code, message) => new AiCardVariantContractError(code, message),
     messages: {
-      timeout: "Die Generierung hat zu lange gedauert. Bitte versuche es erneut.",
-      network: "Die Variante konnte nicht angefordert werden. Prüfe deine Verbindung.",
-      failed: "Die Variante konnte nicht generiert werden.",
+      timeout: "Das hat zu lange gedauert. Versuche es erneut.",
+      network: "Anfrage nicht möglich. Prüfe deine Verbindung.",
+      failed: "Die KI konnte keine Variante erstellen.",
     },
   });
   const parsed = parseAiCardVariantSuccess(body);
-  if (!parsed.success) throw new AiCardVariantContractError("invalid_response", "Die generierte Antwort hatte ein ungültiges Format.");
+  if (!parsed.success) throw new AiCardVariantContractError("invalid_response", "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.");
   return parsed.output;
 }
 
@@ -68,7 +68,7 @@ export function createAiGeneratedVariantDraft(
   generated: AiCardVariantSuccess,
 ) {
   if (!asksVariantSource(source, current)) {
-    throw new AiCardVariantContractError("source_changed", "Die Karte wurde während der Generierung geändert. Bitte starte sie erneut.");
+    throw new AiCardVariantContractError("source_changed", "Die Karte wurde zwischendurch bearbeitet. Versuche es erneut.");
   }
   const variant = {
     front: normalizeAiCardText(generated.variant.front),

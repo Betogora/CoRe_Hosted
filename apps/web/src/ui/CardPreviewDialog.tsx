@@ -113,7 +113,7 @@ export function CardPreviewDialog({
             {note && card ? (
               <NoteCardContent key={round} note={note} card={card} surface="preview" mediaUrls={mediaUrls} revealed={side === "answer"} onReveal={() => setSide("answer")} />
             ) : (
-              <StatusMessage tone="info" className="mx-4 sm:mx-6">Für die Vorschau fehlen noch Pflichtangaben.</StatusMessage>
+              <StatusMessage tone="info" className="mx-4 sm:mx-6">Fülle zuerst die Karte aus, dann siehst du die Vorschau.</StatusMessage>
             )}
           </div>
         </div>

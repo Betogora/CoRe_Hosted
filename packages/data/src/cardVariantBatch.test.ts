@@ -84,7 +84,7 @@ test("batch keeps going after a single failed card but stops at errors every car
     source: failing.source,
     settingsFor: () => coreOn,
     generate: async (id) => {
-      if (id === "card-2") throw new AiCardVariantContractError("invalid_tool_call", "Das Modell hat ungültige Kartenfelder geliefert.");
+      if (id === "card-2") throw new AiCardVariantContractError("invalid_tool_call", "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.");
       if (id === "card-3") throw new AiCardVariantContractError("not_rephrasable", "Diese Karte lässt sich nicht sinnvoll umformulieren.");
     },
   });
@@ -177,7 +177,7 @@ test("a deck with CoRe switched off creates nothing", async () => {
 test("summary sends clean results to a toast and keeps failures and stops in the bar", () => {
   const base = { created: 3, failed: [], notRephrasable: [], refusedDeckIds: [], open: [], stopped: null };
   assert.deepEqual(summarizeCardVariantBatch(base), { kind: "toast", title: "3 Varianten erstellt.", detail: "" });
-  assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 0 }), { kind: "toast", title: "Keine Karte ohne Variante gefunden.", detail: "" });
+  assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 0 }), { kind: "toast", title: "Keine Variante fehlt.", detail: "" });
   assert.deepEqual(summarizeCardVariantBatch({ ...base, created: 1, open: ["a"], stopped: { reason: "cancelled" } }), { kind: "toast", title: "Gestoppt. 1 Variante bleibt gespeichert.", detail: "1 offen" });
   assert.deepEqual(summarizeCardVariantBatch({ ...base, notRephrasable: ["a", "b"], failed: ["c"] }), { kind: "bar", title: "3 Varianten erstellt", detail: "2 bleiben beim Original, 1 fehlgeschlagen" });
   assert.equal(summarizeCardVariantBatch({ ...base, notRephrasable: ["a"] }, "refresh").detail, "1 bleibt unverändert");

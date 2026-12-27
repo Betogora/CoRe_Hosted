@@ -50,7 +50,7 @@ export const mindMapColors: ReadonlyArray<{ value: MindMapColor; label: string }
 ];
 
 export const MIND_MAP_LIMITS = { nodes: 2_000, edges: 10_000, strokes: 2_000, summaries: 500, boundaries: 500, images: 10 } as const;
-const LIMIT_LABELS: Record<keyof typeof MIND_MAP_LIMITS, string> = { nodes: "Karten und freie Texte", edges: "Querverbindungen", strokes: "Linien", summaries: "Zusammenfassungsklammern", boundaries: "Umrandungen", images: "Bilder" };
+const LIMIT_LABELS: Record<keyof typeof MIND_MAP_LIMITS, string> = { nodes: "Karten und Texte", edges: "Querverbindungen", strokes: "Linien", summaries: "Zusammenfassungsklammern", boundaries: "Umrandungen", images: "Bilder" };
 
 export function mindMapImageIds(map: Pick<LearningMindMap, "nodes">): Set<string> {
   return new Set(map.nodes.flatMap((node) => node.images?.map((image) => image.id) ?? []));
@@ -62,32 +62,37 @@ export function mindMapLimitError(value: unknown): string | null {
   const imageIds = [...new Set(Array.isArray(nodes) ? nodes.flatMap((node) => Array.isArray((node as { images?: unknown } | null)?.images) ? (node as { images: Array<{ id?: unknown } | null> }).images.map((image) => image?.id) : []) : [])];
   for (const key of Object.keys(MIND_MAP_LIMITS) as Array<keyof typeof MIND_MAP_LIMITS>) {
     const items = key === "images" ? imageIds : (value as Record<string, unknown>)[key], count = Array.isArray(items) ? items.length : 0;
-    if (count > MIND_MAP_LIMITS[key]) return `Eine Mindmap umfasst höchstens ${MIND_MAP_LIMITS[key].toLocaleString("de-DE")} ${LIMIT_LABELS[key]} (jetzt ${count.toLocaleString("de-DE")}).`;
+    if (count > MIND_MAP_LIMITS[key]) return `Die Mindmap ist zu groß: höchstens ${MIND_MAP_LIMITS[key].toLocaleString("de-DE")} ${LIMIT_LABELS[key]}, jetzt ${count.toLocaleString("de-DE")}.`;
   }
   return null;
 }
 
-export function readLearningMindMap(value: unknown): LearningMindMap {
+/** The learner reads one sentence; `cause` names the broken rule. */
+const invalidChange = (cause: string) => new Error("Diese Änderung passt nicht in die Mindmap.", { cause });
+
+const damagedMap = (cause?: string) => new Error("Diese Mindmap ist beschädigt und lässt sich nicht öffnen.", { cause });
+
+export function readLearningMindMap(value: unknown, refuse: (cause: string) => Error = invalidChange): LearningMindMap {
   const limit = mindMapLimitError(value);
   if (limit) throw new Error(limit);
   const parsed = v.safeParse(mapSchema, value);
   if (!parsed.success || !parsed.output.title.trim() || Date.parse(parsed.output.updatedAt) < Date.parse(parsed.output.createdAt)) {
-    throw new Error("Die gespeicherte Mindmap ist ungültig.");
+    throw damagedMap();
   }
   const map = parsed.output, nodes = new Set(map.nodes.map((node) => node.id));
   const edges = new Set(map.edges.map((edge) => [edge.from, edge.to].sort().join("\u0000")));
   const allIds = [...map.nodes, ...map.summaries, ...map.boundaries, ...map.strokes].map((item) => item.id);
   const validMembers = (ids: string[]) => new Set(ids).size === ids.length && ids.every((key) => nodes.has(key));
   if (new Set(allIds).size !== allIds.length || edges.size !== map.edges.length || map.nodes.some((node) => (node.sourceId !== undefined || node.sourceText !== undefined) && !mindMapNodeSource(map, node) || new Set(node.images?.map((image) => image.id)).size !== (node.images?.length ?? 0) || node.parentId && !nodes.has(node.parentId)) || map.edges.some((edge) => edge.from === edge.to || !nodes.has(edge.from) || !nodes.has(edge.to)) || map.boundaries.some((item) => !validMembers(item.nodeIds)) || map.summaries.some((item) => !nodes.has(item.nodeId) || item.nodeIds.includes(item.nodeId) || !validMembers(item.nodeIds) || new Set(item.nodeIds.map((key) => map.nodes.find((node) => node.id === key)!.parentId)).size !== 1)) {
-    throw new Error("Die Mindmap enthält ungültige Verbindungen oder doppelte Elemente.");
+    throw refuse("ungültige Verbindungen oder doppelte Elemente");
   }
   const byId = new Map(map.nodes.map((node) => [node.id, node]));
-  if (map.nodes.some((node) => node.kind === "freeText" && node.parentId || node.parentId && byId.get(node.parentId)?.kind === "freeText") || map.summaries.some((item) => [item.nodeId, ...item.nodeIds].some((key) => byId.get(key)?.kind === "freeText"))) throw new Error("Freier Flächentext gehört nicht zur Kartenhierarchie oder zu einer Zusammenfassungsklammer.");
+  if (map.nodes.some((node) => node.kind === "freeText" && node.parentId || node.parentId && byId.get(node.parentId)?.kind === "freeText") || map.summaries.some((item) => [item.nodeId, ...item.nodeIds].some((key) => byId.get(key)?.kind === "freeText"))) throw refuse("freier Flächentext in Hierarchie oder Zusammenfassungsklammer");
   for (const node of map.nodes) {
     const seen = new Set<string>(); let current: MindMapNode | undefined = node;
-    while (current) { if (seen.has(current.id)) throw new Error("Die Mindmap enthält eine zyklische Hierarchie."); seen.add(current.id); current = current.parentId ? byId.get(current.parentId) : undefined; }
+    while (current) { if (seen.has(current.id)) throw refuse("zyklische Hierarchie"); seen.add(current.id); current = current.parentId ? byId.get(current.parentId) : undefined; }
   }
-  if (map.summaries.some((item) => descendantIds(map, item.nodeIds).includes(item.nodeId))) throw new Error("Ein Zusammenfassungsknoten darf nicht Teil seines eigenen Klammerbereichs sein.");
+  if (map.summaries.some((item) => descendantIds(map, item.nodeIds).includes(item.nodeId))) throw refuse("Zusammenfassungsknoten im eigenen Klammerbereich");
   return { ...map, title: map.title.trim(), nodes: map.nodes.map((node) => node.html === undefined ? node : { ...node, ...mindMapText(node.html) }) };
 }
 
@@ -116,7 +121,7 @@ export function connectMindMapElements(map: LearningMindMap, from: string, to: s
   const child = !a.parentId && (b.parentId || !belongsToTree(a) && belongsToTree(b)) ? a : b, parent = child === a ? b : a;
   if (child.parentId) return toggleMindMapEdge(map, from, to);
   const descendants = new Set(descendantIds(map, [child.id]));
-  if (descendants.has(parent.id)) throw new Error("Ein Ast kann nicht mit seinen eigenen Unterknoten verknüpft werden.");
+  if (descendants.has(parent.id)) throw new Error("Wähle eine Karte, die nicht an diesem Ast hängt.");
   const withoutBranch = { ...map, nodes: map.nodes.filter((node) => !descendants.has(node.id)) };
   const placement = addMindMapRelativeNode(withoutBranch, parent.id, "child", child.kind).node;
   const delta = { x: placement.x - child.x, y: placement.y - child.y };
@@ -142,12 +147,12 @@ export function mindMapNodeSource(map: LearningMindMap, node: MindMapNode) {
 }
 
 export async function storeMindMapImages(account: LearningContentAccount, files: File[]): Promise<MindMapImage[]> {
-  if (files.length > 4) throw new Error("Pro Kasten sind bis zu vier Bilder möglich.");
+  if (files.length > 4) throw new Error("Pro Karte gehen höchstens vier Bilder.");
   const images = await Promise.all(files.map(async (file) => {
-    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) throw new Error("Bitte wähle ein PNG-, JPEG-, WebP- oder GIF-Bild.");
-    if (file.size > 20_000_000) throw new Error("Ein Bild darf höchstens 20 MB groß sein.");
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) throw new Error("Nimm ein Bild als PNG, JPEG, WebP oder GIF.");
+    if (file.size > 20_000_000) throw new Error("Das Bild ist zu groß (höchstens 20 MB).");
     const blob = await compressImage(file, 1_600);
-    if (blob.size > 2_000_000) throw new Error("Ein Bild darf auch verkleinert höchstens 2 MB groß sein.");
+    if (blob.size > 2_000_000) throw new Error("Das Bild ist auch verkleinert zu groß. Nimm ein kleineres.");
     return { id: await sha1DigestHex(await blob.arrayBuffer()), name: file.name.slice(0, 240) || "Bild", blob };
   }));
   const createdAt = Date.now(), stored = images.map((image) => ({ id: image.id, blob: image.blob, createdAt, uploaded: false }));
@@ -273,7 +278,7 @@ export function mindMapNodeDirection(node: MindMapNode, parent?: MindMapNode) {
 /** `content` (label, texts) is applied before placement so the card height is already final. */
 export function addMindMapRelativeNode(map: LearningMindMap, anchorId: string | null, relation: "root" | "sibling" | "child", kind: MindMapNode["kind"] = "keyword", position: MindMapPoint = { x: 0, y: 0 }, content: Pick<Partial<MindMapNode>, "label" | "text" | "sourceText"> = {}): { map: LearningMindMap; node: MindMapNode } {
   const anchor = map.nodes.find((node) => node.id === anchorId);
-  if (relation !== "root" && (anchor?.kind === "freeText" || kind === "freeText")) throw new Error("Freier Flächentext hat keine Unterknoten oder Geschwisterkarten.");
+  if (relation !== "root" && (anchor?.kind === "freeText" || kind === "freeText")) throw invalidChange("freier Flächentext hat keine Unterknoten oder Geschwister");
   const parent = relation === "child" ? anchor : relation === "sibling" && anchor?.parentId ? map.nodes.find((node) => node.id === anchor.parentId) : undefined;
   const siblings = map.nodes.filter((node) => node.parentId === parent?.id && node.kind !== "freeText");
   const mainBranch = parent && !parent.parentId && !map.summaries.some((item) => item.nodeId === parent.id);
@@ -301,7 +306,7 @@ export function addMindMapRelativeNode(map: LearningMindMap, anchorId: string | 
 }
 
 export function reparentMindMapNode(map: LearningMindMap, nodeId: string, parentId: string | undefined): LearningMindMap {
-  if (!map.nodes.some((node) => node.id === nodeId) || parentId !== undefined && !map.nodes.some((node) => node.id === parentId)) throw new Error("Der gewählte Knoten ist nicht verfügbar.");
+  if (!map.nodes.some((node) => node.id === nodeId) || parentId !== undefined && !map.nodes.some((node) => node.id === parentId)) throw invalidChange("Knoten nicht verfügbar");
   const next = editMindMapNode(map, nodeId, { parentId });
   next.summaries = next.summaries.map((item) => ({ ...item, nodeIds: item.nodeIds.filter((id) => id !== nodeId || item.nodeIds.every((key) => next.nodes.find((n) => n.id === key)?.parentId === parentId)) })).filter((item) => item.nodeIds.length);
   return readLearningMindMap(next);
@@ -354,7 +359,7 @@ export function stepMindMapSummary(map: LearningMindMap, id: string, step: 1 | -
 
 export function createMindMapBoundary(map: LearningMindMap, nodeIds: string[]): { map: LearningMindMap; id: string } {
   const ids = [...new Set(nodeIds)].filter((key) => map.nodes.some((node) => node.id === key));
-  if (!ids.length) throw new Error("Wähle zuerst die Knoten für die Umrandung.");
+  if (!ids.length) throw new Error("Wähle zuerst Karten für die Umrandung.");
   const boundary: MindMapBoundary = { id: `boundary_${crypto.randomUUID()}`, nodeIds: ids, label: "", shape: "rounded", color: "blue", fillColor: "blue", opacity: 0.08, strokeWidth: 2 };
   return { map: { ...map, boundaries: [...map.boundaries, boundary] }, id: boundary.id };
 }
@@ -424,7 +429,7 @@ export function pasteMindMapNodes(map: LearningMindMap, clipboard: MindMapClipbo
 
 export function mindMapFromSummary(summary: LearningSummary): LearningMindMap {
   const text = summaryPlainText(summary.html);
-  if (!text) throw new Error("Diese Zusammenfassung enthält noch keinen Text.");
+  if (!text) throw new Error("Die Zusammenfassung ist leer. Ergänze Text.");
   const content: Array<{ tag: string; text: string; body: string; keyword?: string }> = [];
   let tag = "p", passage = "";
   const flush = () => {
@@ -461,7 +466,7 @@ export function mindMapFromSummary(summary: LearningSummary): LearningMindMap {
   let map: LearningMindMap = { ...createLearningMindMap(summary.deckId, summary.title), source: { summaryId: summary.id, title: summary.title, text, updatedAt: summary.updatedAt } };
   const ids = new Map<SummaryTreeItem, string>();
   const place = (item: SummaryTreeItem, parentId: string | null) => {
-    if (map.nodes.length >= 2000) throw new Error("Die Zusammenfassung ist für diesen ersten Mindmap-Versuch zu umfangreich. Verwende eine kürzere Fassung.");
+    if (map.nodes.length >= 2000) throw new Error("Die Zusammenfassung ist zu lang für eine Mindmap. Nimm eine kürzere.");
     const sourceText = item.sourceText ?? (item.paragraphs.join("\n\n") || undefined);
     const added = addMindMapRelativeNode(map, parentId, parentId ? "child" : "root", item.children.length ? "keyword" : "text", { x: 0, y: 0 }, { label: item.label, text: sourceText ?? "", ...(sourceText ? { sourceText } : {}) });
     map = added.map; ids.set(item, added.node.id);
@@ -574,8 +579,8 @@ async function pushMindMap(account: LearningCloudAccount, record: StoredMindMap)
   await uploadImages(account, await readImages(userId, [...mindMapImageIds(record.map)]));
   const write = (baseRevision: number | null) => writeLearningDocument(cloud, TABLE, { userId, id: record.deckId, deckId: record.deckId, document: record.map, baseRevision });
   const first = await write(record.revision), result = "conflict" in first ? await write(first.conflict?.revision ?? null) : first;
-  if ("conflict" in result) throw new Error("Die Mindmap wurde gleichzeitig auf einem anderen Gerät gespeichert.");
-  await writeMindMapStores(userId, { maps: [{ ...record, revision: result.revision, pending: false }] }, "Die Mindmap konnte nicht gespeichert werden. Dein Entwurf bleibt geöffnet.");
+  if ("conflict" in result) throw new Error("Die Mindmap wurde auch auf einem anderen Gerät geändert.");
+  await writeMindMapStores(userId, { maps: [{ ...record, revision: result.revision, pending: false }] }, "Die Mindmap konnte nicht gespeichert werden. Lass die Seite offen und versuche es erneut.");
   return { overwritten: "conflict" in first };
 }
 
@@ -606,12 +611,12 @@ export async function loadInfinityMindMap(account: LearningContentAccount, deckI
   const remote = cloud ? await listLearningDocuments(cloud, TABLE, [deckId]).catch(() => null) : null;
   if (remote && !record?.pending) {
     const row = remote.find((item) => !item.deleted);
-    record = row && { deckId, map: readLearningMindMap(row.document), revision: row.revision, pending: false };
+    record = row && { deckId, map: readLearningMindMap(row.document, damagedMap), revision: row.revision, pending: false };
     await writeMindMapStores(userId, record ? { maps: [record] } : { removedMaps: [deckId] }, "Die Mindmap konnte nicht geladen werden.");
   }
   const pushed = cloud && remote && record?.pending ? await pushMindMap({ ...account, cloud }, record).catch(() => null) : null;
   if (record && pushed) record = { ...record, pending: false };
-  return { map: record ? readLearningMindMap(record.map) : { ...createLearningMindMap(deckId, "Mindmap"), infinity: true }, unsynced: Boolean(record?.pending), overwritten: Boolean(pushed?.overwritten) };
+  return { map: record ? readLearningMindMap(record.map, damagedMap) : { ...createLearningMindMap(deckId, "Mindmap"), infinity: true }, unsynced: Boolean(record?.pending), overwritten: Boolean(pushed?.overwritten) };
 }
 
 export async function uploadPendingMindMaps(account: LearningCloudAccount): Promise<void> {
@@ -625,7 +630,7 @@ export async function uploadPendingMindMaps(account: LearningCloudAccount): Prom
 export async function saveLearningMindMap(account: LearningContentAccount, value: unknown): Promise<{ map: LearningMindMap; unsynced: boolean; overwritten: boolean }> {
   const map = readLearningMindMap(value), { userId, cloud } = account, existing = await readMap(userId, map.deckId);
   const record: StoredMindMap = { deckId: map.deckId, map, revision: existing?.revision ?? null, pending: Boolean(cloud) };
-  await writeMindMapStores(userId, { maps: [record] }, "Die Mindmap konnte nicht gespeichert werden. Dein Entwurf bleibt geöffnet.");
+  await writeMindMapStores(userId, { maps: [record] }, "Die Mindmap konnte nicht gespeichert werden. Lass die Seite offen und versuche es erneut.");
   if (!cloud) return { map, unsynced: false, overwritten: false };
   return pushMindMap({ ...account, cloud }, record).then(({ overwritten }) => ({ map, unsynced: false, overwritten }), () => ({ map, unsynced: true, overwritten: false }));
 }

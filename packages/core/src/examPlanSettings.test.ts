@@ -8,10 +8,10 @@ const exam = (id: string) => ({ ...createExamPlan("2026-10-08", ["deck-a"]), id,
 test("Themenfolge, Tagesausnahmen und erledigte Leseaufgaben bleiben validiert", () => {
   const original = exam("a"), settings = upsertExamPlan(normalizeExamPlanningSettings(undefined), { ...original, topicOrder: ["deck-a"], readSummaryBeforeTopics: true, completedSummaryDeckIds: ["deck-a"] });
   assert.deepEqual(normalizeExamPlanningSettings(settings), settings);
-  assert.throws(() => upsertExamPlan(settings, { ...original, topicOrder: ["deck-a", "deck-a"] }), /ungültig/);
-  assert.throws(() => upsertExamPlan(settings, { ...original, excludedDeckIds: ["deck-a"] }), /ungültig/, "ein Stapel ist nicht zugleich gewählt und abgewählt");
-  assert.throws(() => upsertExamPlan(settings, { ...original, bufferDays: 0 }), /ungültig/, "die letzte neue Karte liegt mindestens einen Tag vor der Klausur");
-  assert.throws(() => upsertExamPlan(settings, { ...original, studyTime: { ...original.studyTime, dateOverrides: [{ date: "2026-10-12", minutes: 20 }, { date: "2026-10-12", minutes: 40 }] } }), /ungültig/);
+  assert.throws(() => upsertExamPlan(settings, { ...original, topicOrder: ["deck-a", "deck-a"] }), /Prüfe deine Angaben zur Prüfung/);
+  assert.throws(() => upsertExamPlan(settings, { ...original, excludedDeckIds: ["deck-a"] }), /Prüfe deine Angaben zur Prüfung/, "ein Stapel ist nicht zugleich gewählt und abgewählt");
+  assert.throws(() => upsertExamPlan(settings, { ...original, bufferDays: 0 }), /Prüfe deine Angaben zur Prüfung/, "die letzte neue Karte liegt mindestens einen Tag vor der Klausur");
+  assert.throws(() => upsertExamPlan(settings, { ...original, studyTime: { ...original.studyTime, dateOverrides: [{ date: "2026-10-12", minutes: 20 }, { date: "2026-10-12", minutes: 40 }] } }), /Prüfe deine Angaben zur Prüfung/);
 });
 
 test("Prüfungspläne bleiben beim Ändern anderer Lernwerte im Profil erhalten", () => {
@@ -27,10 +27,10 @@ test("gewählte Prüfungsfarben bleiben im Profil und alte Pläne ohne Farbe gü
   assert.equal(getGlobalSchedulerPreferences(withGlobalSchedulerPreferences({}, { examPlanning: settings })).examPlanning.exams[0].colorIndex, 19);
   assert.equal(upsertExamPlan(settings, { ...exam("a"), colorIndex: 0 }).exams[0].colorIndex, 0);
   assert.equal(normalizeExamPlanningSettings({ exams: [exam("old")] }).exams[0].colorIndex, undefined);
-  for (const colorIndex of [-1, 20, 1.5, "blue"]) assert.throws(() => validateExamPlanningSettings({ ...settings, exams: [{ ...exam("a"), colorIndex }] }), /ungültig/);
+  for (const colorIndex of [-1, 20, 1.5, "blue"]) assert.throws(() => validateExamPlanningSettings({ ...settings, exams: [{ ...exam("a"), colorIndex }] }), /Prüfe deine Angaben zur Prüfung/);
   const custom = upsertExamPlan(settings, { ...exam("a"), color: "#FAE321" });
   assert.equal(getGlobalSchedulerPreferences(withGlobalSchedulerPreferences({}, { examPlanning: custom })).examPlanning.exams[0].color, "#fae321");
-  for (const color of ["red", "#fff", "#00000000", "var(--core-action)"]) assert.throws(() => validateExamPlanningSettings({ ...settings, exams: [{ ...exam("a"), color }] }), /ungültig/);
+  for (const color of ["red", "#fff", "#00000000", "var(--core-action)"]) assert.throws(() => validateExamPlanningSettings({ ...settings, exams: [{ ...exam("a"), color }] }), /Prüfe deine Angaben zur Prüfung/);
 });
 
 test("ungültige Prüfungen fallen einzeln weg, gültige bleiben", () => {
@@ -44,13 +44,13 @@ test("ungültige Prüfungen fallen einzeln weg, gültige bleiben", () => {
 test("Obergrenzen halten das Profil klein: 20 Prüfungen mit je 200 Stapeln", () => {
   let settings = normalizeExamPlanningSettings(undefined);
   for (let index = 0; index < EXAM_PLANNING_LIMITS.exams; index++) settings = upsertExamPlan(settings, exam(`exam-${index}`));
-  assert.throws(() => upsertExamPlan(settings, exam("zu-viel")), /Höchstens 20 Prüfungen/);
+  assert.throws(() => upsertExamPlan(settings, exam("zu-viel")), /höchstens 20 Prüfungen/);
   assert.equal(upsertExamPlan(settings, { ...exam("exam-3"), name: "Neu" }).exams[3].name, "Neu", "bestehende Prüfungen lassen sich weiter bearbeiten");
-  assert.throws(() => upsertExamPlan(removeExamPlan(settings, "exam-0"), { ...exam("x"), deckIds: Array.from({ length: 201 }, (_, index) => `deck-${index}`) }), /ungültig/);
+  assert.throws(() => upsertExamPlan(removeExamPlan(settings, "exam-0"), { ...exam("x"), deckIds: Array.from({ length: 201 }, (_, index) => `deck-${index}`) }), /Prüfe deine Angaben zur Prüfung/);
 });
 
 test("Namen sind nicht leer", () => {
-  assert.throws(() => upsertExamPlan(normalizeExamPlanningSettings(undefined), { ...exam("a"), name: "   " }), /ungültig/);
+  assert.throws(() => upsertExamPlan(normalizeExamPlanningSettings(undefined), { ...exam("a"), name: "   " }), /Prüfe deine Angaben zur Prüfung/);
 });
 
 
@@ -65,11 +65,11 @@ test("überlappende, rückwärts laufende und fremde Zeitblöcke werden abgelehn
   const settings = upsertExamPlan(normalizeExamPlanningSettings(undefined), exam("a"));
   const block = { id: "1", date: "2026-10-12", start: 480, end: 660, examId: "a" };
   for (const extra of [{ ...block, id: "2", start: 650 }, { ...block, id: "2", start: 700, end: 600 }, { ...block, id: "2", date: "2026-10-13", examId: "missing" }]) {
-    assert.throws(() => validateExamPlanningSettings({ ...settings, capacity: { ...settings.capacity, timeBlocks: [block, extra] } }), /ungültig/);
+    assert.throws(() => validateExamPlanningSettings({ ...settings, capacity: { ...settings.capacity, timeBlocks: [block, extra] } }), /Prüfe deine Angaben zur Prüfung/);
   }
   const valid = validateExamPlanningSettings({ ...settings, capacity: { ...settings.capacity, timeBlocks: [block, { ...block, id: "2", start: 660, end: 720 }] } });
   assert.equal(valid.capacity.timeBlocks?.length, 2);
-  assert.throws(() => upsertExamPlan(settings, { ...exam("a"), topicDates: [{ deckId: "deck-a", date: exam("a").examDate }] }), /ungültig/);
+  assert.throws(() => upsertExamPlan(settings, { ...exam("a"), topicDates: [{ deckId: "deck-a", date: exam("a").examDate }] }), /Prüfe deine Angaben zur Prüfung/);
 });
 
 
@@ -78,7 +78,7 @@ test("Lernzeit bleibt ohne Fachzuordnung speicherbar und kollisionsgeprüft", ()
   const settings = { ...normalizeExamPlanningSettings(undefined), capacity: { ...createStudyTimeCapacity(), timeBlocks: [block] } };
   assert.deepEqual(validateExamPlanningSettings(settings), settings);
   assert.deepEqual(getGlobalSchedulerPreferences(withGlobalSchedulerPreferences({}, { examPlanning: settings })).examPlanning.capacity.timeBlocks, [block]);
-  assert.throws(() => validateExamPlanningSettings({ ...settings, capacity: { ...settings.capacity, timeBlocks: [block, { ...block, id: "overlap", start: 870 }] } }), /ungültig/);
+  assert.throws(() => validateExamPlanningSettings({ ...settings, capacity: { ...settings.capacity, timeBlocks: [block, { ...block, id: "overlap", start: 870 }] } }), /Prüfe deine Angaben zur Prüfung/);
   const withExam = upsertExamPlan(settings, exam("a"));
   const assigned = validateExamPlanningSettings({ ...withExam, capacity: { ...withExam.capacity, timeBlocks: [{ ...block, examId: "a" }] } });
   assert.equal(assigned.capacity.timeBlocks?.[0].examId, "a");
@@ -111,7 +111,7 @@ test("Tagesaufgaben speichern höchstens die zulässige Zahl an Kartenverweisen"
   const task = (deck: string, count: number) => ({ id: `topic:a:${deck}`, date: "2026-10-12", examId: "a", kind: "study", deckIds: [deck], cardIds: Array.from({ length: count }, (_, i) => `${deck}-${i}`), capturedAt: "2026-10-12T08:00:00.000Z", completed: null });
   const full = task("deck-a", EXAM_PLANNING_LIMITS.dailyCardRefs);
   assert.deepEqual(normalizeExamPlanningSettings({ ...settings, dailyTasks: [full, task("deck-b", 1)] }).dailyTasks?.map((entry) => entry.id), [full.id]);
-  assert.throws(() => validateExamPlanningSettings({ ...settings, dailyTasks: [full, task("deck-b", 1)] }), /ungültig/);
+  assert.throws(() => validateExamPlanningSettings({ ...settings, dailyTasks: [full, task("deck-b", 1)] }), /Prüfe deine Angaben zur Prüfung/);
 });
 
 test("Kalenderänderungen im aktuellen Format gelten, Überschneidungen und Blöcke nach der Prüfung nicht", () => {
@@ -131,7 +131,7 @@ test("Lernstart ist heute vorbelegt, bleibt im Profil und lässt alte Pläne ohn
   const { studyStartDate: _start, ...legacy } = plan;
   assert.deepEqual(validateExamPlanningSettings({ ...settings, exams: [legacy] }).exams, [legacy]);
   for (const studyStartDate of [plan.examDate, "2026-12-01", "2026-02-30", ""]) {
-    assert.throws(() => validateExamPlanningSettings({ ...settings, exams: [{ ...plan, studyStartDate }] }), /ungültig/);
+    assert.throws(() => validateExamPlanningSettings({ ...settings, exams: [{ ...plan, studyStartDate }] }), /Prüfe deine Angaben zur Prüfung/);
   }
 });
 

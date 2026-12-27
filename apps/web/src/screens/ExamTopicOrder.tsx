@@ -88,7 +88,7 @@ export function ExamTopicOrder({ topics, disabled = false, onChange }: {
       <ChevronDown size={16} aria-hidden="true" className="order-last shrink-0 text-core-muted transition-transform motion-reduce:transition-none" />
       <span className="min-w-0 break-words">Themenreihenfolge ändern</span><CoreTag tone="outline" className="ml-auto shrink-0 tabular-nums">{topics.length}</CoreTag>
     </summary>
-    <p id={helpId} className="sr-only">Am Griff ziehen, um Themen zu verschieben. Alternativ die Pfeilschaltflächen oder am Griff die Pfeiltasten verwenden. Escape bricht das Ziehen ab.</p>
+    <p id={helpId} className="sr-only">Ziehe ein Thema am Griff oder tippe auf die Pfeile. Am Griff gehen auch die Pfeiltasten. Escape bricht das Ziehen ab.</p>
     <ol ref={list} aria-label="Themenreihenfolge" className="grid max-h-[28rem] divide-y divide-core-border overflow-y-auto border-t border-core-border px-3"
       onPointerMove={(event) => { const gesture = drag.current; if (!gesture) return; gesture.x = event.clientX; gesture.y = event.clientY; if (!gesture.moved && Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY) > 6) { gesture.moved = true; animate(); } }}
       onPointerUp={finish} onPointerCancel={() => cancel()} onLostPointerCapture={() => cancel()}

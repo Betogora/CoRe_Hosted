@@ -79,5 +79,5 @@ export function InfoHint({ label, children, id }: InfoHintProps) {
 
 /** Explains the CoRe switch wherever it stands, including what leaves the device. */
 export function CoreVariantHint() {
-  return <InfoHint label="CoRe">Gefestigte Karten erscheinen in neuer Formulierung. Die KI erhält dafür den bereinigten Kartentext ohne Medien; der Anbieter darf ihn weder speichern noch zum Training nutzen. Ausgeschaltet kommen nur Originale, vorhandene Varianten bleiben gespeichert.</InfoHint>;
+  return <InfoHint label="CoRe">Wenn du eine Karte gut kannst, stellt CoRe sie dir in anderen Worten. Die KI erhält nur den bereinigten Text, ohne Bilder oder Ton. Der Anbieter darf ihn weder speichern noch zum Training nutzen. Schaltest du CoRe aus, lernst du nur mit Originalen. Deine Varianten bleiben gespeichert.</InfoHint>;
 }

@@ -169,7 +169,7 @@ export function createAiCardVariantRequest(source: AiCardVariantSource | null, a
     ...(avoidTexts.length ? { avoid: avoidTexts } : {}),
   });
   if (!parsed.success || !withinRequestLimits(parsed.output)) {
-    throw new AiCardVariantContractError("invalid_source", "Die Karte ist leer oder für eine kompakte Variante zu lang.");
+    throw new AiCardVariantContractError("invalid_source", "Die Karte ist leer oder zu lang für eine Variante.");
   }
   return parsed.output;
 }
@@ -195,15 +195,15 @@ export function aiCardVariantSourceKey(source: AiCardVariantRequest["source"]): 
  * provider, account or a changed card say nothing about whether the card can be rephrased.
  */
 export const AI_CARD_VARIANT_REJECTION_MESSAGES = {
-  invalid_gaps: "Das Modell hat die Lücken des Lückentexts verändert.",
-  changed_answer: "Das Modell hat die Lösung der Lücke verändert.",
-  revealed_answer: "Die Variante verrät die Lösung der Lücke.",
-  changed_options: "Das Modell hat die Antwortoptionen verändert.",
-  negated_question: "Die Variante hat eine Verneinung der Frage verändert; richtig und falsch könnten vertauscht sein.",
-  negated_option: "Die Variante hat eine Verneinung in einer Antwortoption verändert; richtig und falsch könnten vertauscht sein.",
-  invalid_variant: "Das Modell hat keine gültige neue Umformulierung geliefert.",
-  unchanged_front: "Das Modell hat die Kartenfrage nicht erkennbar umformuliert.",
-  duplicate_variant: "Diese Variante gibt es schon. Bitte erneut generieren.",
+  invalid_gaps: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  changed_answer: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  revealed_answer: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  changed_options: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  negated_question: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  negated_option: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  invalid_variant: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  unchanged_front: "Die KI hat keine brauchbare Variante geliefert. Versuche es erneut.",
+  duplicate_variant: "Diese Formulierung gibt es schon. Versuche es erneut.",
 } as const;
 type AiCardVariantRejection = keyof typeof AI_CARD_VARIANT_REJECTION_MESSAGES;
 export const AI_CARD_VARIANT_REJECTIONS: ReadonlySet<string> = new Set(Object.keys(AI_CARD_VARIANT_REJECTION_MESSAGES));

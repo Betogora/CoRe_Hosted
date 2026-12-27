@@ -58,9 +58,9 @@ export function DeckDeleteDialog({ open, deckName, descendantCount, totalCards, 
   return (
     <ActionDialog
       open={open}
-      title="Stapelbaum löschen?"
-      description={<div className="grid gap-2"><p>„{deckName}“ und alle Inhalte dieses Stapelbaums werden als gelöscht markiert.</p><ul className="list-disc pl-6"><li>{descendantCount} Unterstapel</li><li>{totalCards} {totalCards === 1 ? "aktive Karte" : "aktive Karten"}</li></ul></div>}
-      confirmLabel="Stapelbaum löschen"
+      title="Stapel und Inhalt löschen?"
+      description={<div className="grid gap-2"><p>„{deckName}“ wird mit allen Karten und Unterstapeln gelöscht.</p><ul className="list-disc pl-6"><li>{descendantCount} Unterstapel</li><li>{totalCards} {totalCards === 1 ? "aktive Karte" : "aktive Karten"}</li></ul></div>}
+      confirmLabel="Stapel und Inhalt löschen"
       cancelLabel="Abbrechen"
       confirmLoading={deleting}
       destructive
@@ -152,8 +152,8 @@ export const DeckOptionsMenu = React.memo(function DeckOptionsMenu({ row, decks,
     }
 
     const target = decks.find((candidate) => candidate.id === moveTargetId);
-    if (result?.changedDeckIds.length === 0) showToast(`Stapel „${row.deck.name}“ bleibt an der bisherigen Stelle.`, { tone: "info" });
-    else showToast(target ? `Stapel „${row.deck.name}“ unter „${target.name}“ verschoben.` : `Stapel „${row.deck.name}“ auf die Hauptebene verschoben.`);
+    if (result?.changedDeckIds.length === 0) showToast(`„${row.deck.name}“ wurde nicht verschoben.`, { tone: "info" });
+    else showToast(target ? `„${row.deck.name}“ liegt jetzt in „${target.name}“.` : `„${row.deck.name}“ ist jetzt ein Hauptstapel.`);
     setMoveDialogOpen(false);
   }
 

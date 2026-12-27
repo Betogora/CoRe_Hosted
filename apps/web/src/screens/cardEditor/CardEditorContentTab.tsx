@@ -211,7 +211,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
       return true;
     } catch {
       setSaveError(true);
-      setSaveStatus("Die Karte konnte nicht gespeichert werden. Deine Eingaben bleiben im Editor – bitte erneut versuchen.");
+      setSaveStatus("Die Karte konnte nicht gespeichert werden. Deine Eingaben sind noch da, versuche es erneut.");
       return false;
     } finally {
       setIsSaving(false);
@@ -224,7 +224,7 @@ export function CardEditorContentTab({ graph, card, mediaUrls, mediaStore, daySt
     if (!validation.ok) {
       setFieldErrors(validation.errors);
       setSaveError(true);
-      setSaveStatus(validation.errors.form ?? "Bitte die markierten Felder prüfen.");
+      setSaveStatus(validation.errors.form ?? "Prüfe die markierten Felder.");
       return false;
     }
     const next = planNoteContentChange(baseGraph, validation.content);

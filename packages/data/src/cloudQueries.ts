@@ -1,4 +1,4 @@
-import { validateAccountRows, type AccountTable } from "./cloudRepositoryValidation.ts";
+import { invalidCloudResponse, validateAccountRows, type AccountTable } from "./cloudRepositoryValidation.ts";
 import { createMainThreadBudget } from "#core/mainThreadBudget.ts";
 
 export type CloudRow = Record<string, unknown>;
@@ -79,7 +79,7 @@ export function uniqueRowsById<Row extends { id?: unknown }>(rows: Row[]) {
 }
 
 export async function getAuthenticatedUser(client: CloudClient | null | undefined) {
-  if (!client?.auth || !client?.from) throw new Error("Supabase ist noch nicht konfiguriert.");
+  if (!client?.auth || !client?.from) throw new Error("Die Anmeldung ist hier noch nicht eingerichtet.");
   const { data, error } = await client.auth.getUser();
   if (error) throw error;
   if (!data?.user) {
@@ -92,7 +92,7 @@ export async function getAuthenticatedUser(client: CloudClient | null | undefine
 
 export function authenticatedUserForKnownSession(client: CloudClient, userId?: string): Promise<CloudUser> {
   if (!userId) return getAuthenticatedUser(client);
-  if (!client?.auth || !client?.from) throw new Error("Supabase ist noch nicht konfiguriert.");
+  if (!client?.auth || !client?.from) throw new Error("Die Anmeldung ist hier noch nicht eingerichtet.");
   return Promise.resolve({ id: requireNonEmptyString(userId, "Nutzer-ID fehlt.") });
 }
 
@@ -184,7 +184,7 @@ export async function selectKeysetRows<Row extends { id: string }>(client: Cloud
     rows.push(...page);
     if (page.length < CLOUD_PAGE_SIZE) break;
     const nextCursor = String(page.at(-1)?.id ?? "");
-    if (!nextCursor || nextCursor === cursor) throw new Error(`Cloud-Pagination für ${table} konnte nicht fortgesetzt werden.`);
+    if (!nextCursor || nextCursor === cursor) throw invalidCloudResponse(`Cloud-Pagination für ${table} konnte nicht fortgesetzt werden.`);
     cursor = nextCursor;
   }
   return rows;

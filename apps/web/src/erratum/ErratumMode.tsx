@@ -145,7 +145,7 @@ export function ErratumMode({ client, onClose }: ErratumModeProps) {
       return;
     }
     setSending(false);
-    setError(outcome === "offline" ? "Keine Verbindung. Dein Feedback wurde nicht gesendet." : "Dein Feedback konnte nicht gesendet werden.");
+    setError(outcome === "offline" ? "Keine Verbindung. Dein Feedback wurde nicht gesendet." : "Senden fehlgeschlagen. Versuche es erneut.");
   }
 
   // In the capture phase at the window, so neither a dialog below nor a screen shortcut reacts to a key meant for the layer.

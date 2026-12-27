@@ -22,7 +22,7 @@ const text = (element: React.ReactElement, access: Partial<AiPlanAccess> = {}) =
 
 test("the plan area shows what is left in the UTC month the cloud counts", () => {
   const shown = text(<PlanSettings />);
-  assert.match(shown, /KI im Dezember Neu ab 1\. Januar/);
+  assert.match(shown, /Deine KI-Nutzung im Dezember Neu ab 1\. Januar/);
   assert.match(shown, /Varianten Noch 286 von 300/);
   assert.match(shown, /Zusammenfassungen Aufgebraucht Quizze Ab Plus/);
   assert.match(text(<PlanSettings />, { status: null, failed: true }), /Dein Tarif konnte nicht geladen werden\./);
@@ -31,7 +31,7 @@ test("the plan area shows what is left in the UTC month the cloud counts", () =>
 test("the notice says what is missing and stays away while the plan is unknown", () => {
   const Notice = ({ feature }: { feature: "summaries" | "source_cards" | "variants" }) => useAiQuotaNotice(feature);
   assert.equal(text(<Notice feature="summaries" />).trim(), "Deine 3 Zusammenfassungen für Dezember sind aufgebraucht. Ab 1. Januar gibt es neue. Tarif ansehen");
-  assert.equal(text(<Notice feature="source_cards" />, { openPlan: null }).trim(), "Karten aus einer Quelle erstellst du ab Plus. Dein Tarif ist Free.");
+  assert.equal(text(<Notice feature="source_cards" />, { openPlan: null }).trim(), "Karten aus einer Quelle gibt es ab Plus. Du hast Free.");
   assert.equal(text(<Notice feature="variants" />), "");
   assert.equal(text(<Notice feature="summaries" />, { status: null }), "");
 });
