@@ -1,14 +1,13 @@
-/** Browser specs that run against the generated catalog or fully intercepted app flows, never against Supabase. */
-export const CATALOG_SPECS = [
-  "ai-source-creation",
-  "card-scripts",
-  "dashboard-widgets",
-  "deck-ui-restoration",
-  "exam-contact-planning",
-  "exam-topic-order",
-  "learning-summaries",
-  "mindmaps",
-  "note-presentation",
-  "quiz",
-  "sync-conflicts",
+/**
+ * The catalog specs as CI divides them among its WebKit runners. Playwright's `--shard` counts tests instead of seconds:
+ * its slowest part took up to three times as long as its fastest. Balanced on the `catalog-e2e-timings-*` artifacts.
+ */
+export const CATALOG_SHARDS = [
+  ["dashboard-widgets", "exam-topic-order"],
+  ["mindmaps", "exam-contact-planning"],
+  ["learning-summaries", "ai-source-creation", "quiz", "sync-conflicts"],
+  ["card-scripts", "deck-ui-restoration", "note-presentation"],
 ];
+
+/** Browser specs that run against the generated catalog or fully intercepted app flows, never against Supabase. */
+export const CATALOG_SPECS = CATALOG_SHARDS.flat();

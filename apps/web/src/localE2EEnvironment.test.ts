@@ -325,6 +325,7 @@ test("provisionLocalE2EAccounts keeps the local secret inside the admin client",
   assert.deepEqual(deletes, ["stale-signup"]);
   assert.equal(updates[0].id, "existing-main");
   assert.equal(updates[0].input.email_confirm, true);
-  assert.equal(creates.length, 5);
+  assert.equal(creates.length, 6);
+  assert.ok(creates.some(({ email }) => email === "core-e2e-local-worker-2@example.com"), "der zweite Worker hat ein eigenes Konto");
   assert.equal(JSON.stringify([...updates, ...creates]).includes("local-secret"), false);
 });

@@ -1,14 +1,21 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_ACCOUNT_COUNT } from "./scripts/localE2EEnvironment.ts";
 import { e2eAuthStatePath } from "./tests/e2e/support/e2eEnvironment.ts";
 
 const localGate = process.env.CORE_E2E_GATE;
 const betaCoreGate = localGate === "beta";
 const focusedCoreGate = betaCoreGate || localGate === "golden" || localGate === "pr";
 
+// Locally the stack, two dev servers and other work already fill the machine.
+const workers = process.env.CI ? E2E_ACCOUNT_COUNT : 1;
+// `auth.setup.ts` signs in one account per worker.
+process.env.CORE_E2E_WORKERS = String(workers);
+
 export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 30_000,
-  workers: 1,
+  workers,
+  fullyParallel: true,
   retries: 0,
   reporter: process.env.CI
     ? [["line"], ["html", { open: "never", outputFolder: "playwright-report" }], ["json", { outputFile: `test-timings/supabase-${process.env.CORE_E2E_GATE ?? "local"}.json` }]]
