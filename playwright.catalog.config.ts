@@ -1,13 +1,20 @@
 import { defineConfig, devices } from "@playwright/test";
-import { CATALOG_SPECS } from "./tests/e2e/support/catalogSpecs.ts";
+import { CATALOG_SHARDS, CATALOG_SPECS } from "./tests/e2e/support/catalogSpecs.ts";
 
 // Catalog flows and intercepted app flows never reach Supabase; the URL only has to be configured.
 process.env.VITE_SUPABASE_URL ||= "http://127.0.0.1:54321";
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||= "catalog-e2e";
 
+const shards = process.env.CORE_CATALOG_SHARD;
+const specs = shards ? shards.split(",").flatMap((shard) => {
+  const names = CATALOG_SHARDS[Number(shard) - 1];
+  if (!names) throw new Error(`Unbekannter Katalog-Shard ${shard}; erlaubt sind 1 bis ${CATALOG_SHARDS.length}.`);
+  return names;
+}) : CATALOG_SPECS;
+
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: CATALOG_SPECS.map((name) => `${name}.spec.ts`),
+  testMatch: specs.map((name) => `${name}.spec.ts`),
   outputDir: "test-results/catalog",
   globalSetup: "./tests/e2e/support/catalogWarmup.ts",
   fullyParallel: true,
@@ -28,7 +35,7 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    // Real touches need Chromium's protocol. Playwright's WebKit also lacks video codecs, `file:` pages while offline and
+    // Real touches need Chromium's protocol. Playwright's WebKit also lacks video codecs and
     // images in IndexedDB without a profile, and like Safari it does not focus a clicked button.
     // On the runner it needs about three times as long as Chromium.
     { name: "webkit", timeout: 90_000, use: { ...devices["Desktop Safari"] }, grepInvert: /@chromium/ },

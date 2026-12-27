@@ -12,10 +12,13 @@ try {
   throw new Error(`CORE_HOSTED_BASE_URL muss eine gültige HTTPS-URL sein. ${error instanceof Error ? error.message : ""}`.trim());
 }
 process.env.CORE_E2E_HOSTED_RUN = baseURL;
+// A hosted project has a single test account.
+process.env.CORE_E2E_WORKERS = "1";
 
 export default defineConfig({
   ...baseConfig,
   webServer: undefined,
+  workers: 1,
   use: {
     ...baseConfig.use,
     baseURL,

@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 
 const LOCAL_E2E_EMAIL = "core-e2e-local@example.com";
+/** Each Playwright worker resets its own account; a shared one would lose its data to the other worker's reset. */
+export const E2E_ACCOUNT_COUNT = 2;
 const LOCAL_E2E_PASSWORD = "CoRe-E2E-local-2026!";
 const LOCAL_RLS_USER_B_EMAIL = "core-rls-user-b-local@example.com";
 const LOCAL_RLS_USER_B_PASSWORD = "CoRe-RLS-user-b-local-2026!";
@@ -28,6 +30,11 @@ const PRIVILEGED_ENVIRONMENT_KEYS = new Set([
   "SUPABASE_REFRESH_TOKEN",
   "SUPABASE_DB_PASSWORD",
 ]);
+
+/** The first worker keeps the configured account, which is the only one a hosted run has. */
+export function e2eAccountEmail(email: string, workerIndex: number) {
+  return workerIndex === 0 ? email : email.replace("@", `-worker-${workerIndex + 1}@`);
+}
 
 function stripOptionalQuotes(value: string) {
   const trimmed = String(value ?? "").trim();
@@ -161,7 +168,7 @@ export async function provisionLocalE2EAccounts(
   if (!isLocalSupabaseUrl(url) || !secret) throw new Error("Lokale E2E-Accounts dürfen nur privilegiert gegen Loopback-Supabase provisioniert werden.");
 
   const accounts: LocalE2EAccount[] = [
-    { email: LOCAL_E2E_EMAIL, password: LOCAL_E2E_PASSWORD },
+    ...Array.from({ length: E2E_ACCOUNT_COUNT }, (_, index) => ({ email: e2eAccountEmail(LOCAL_E2E_EMAIL, index), password: LOCAL_E2E_PASSWORD })),
     { email: LOCAL_RLS_USER_B_EMAIL, password: LOCAL_RLS_USER_B_PASSWORD },
     { email: LOCAL_TWO_DEVICE_EMAIL, password: LOCAL_TWO_DEVICE_PASSWORD },
     { email: LOCAL_AUTH_MAGIC_EMAIL, password: LOCAL_AUTH_MAGIC_PASSWORD },

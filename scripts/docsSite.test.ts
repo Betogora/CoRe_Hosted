@@ -159,8 +159,12 @@ test("Codeumfang ordnet Bildschirmdateien einmal zu und überträgt die Werte in
   assert.deepEqual(values, footprint.areas.map((area) => area.lines));
 });
 
+// Reading and parsing every source file takes seconds.
+let sharedCatalogData: ReturnType<typeof createCatalogData> | undefined;
+const catalogData = () => sharedCatalogData ??= createCatalogData();
+
 test("Jede exportierte gemeinsame UI-Komponente hat Gruppe und Demo; Inventar enthält reale Tokens und Icons", () => {
-  const data = createCatalogData();
+  const data = catalogData();
   assert.ok(data.components.length >= 45);
   for (const name of ["DailyReviewProgress", "LearningSettingsPanel", "CardPresentationSurface", "DeckTree", "StudyHeatmap", "CoreDatePicker", "LearningAreaHeader"]) assert.ok(data.components.some((component) => component.name === name));
   assert.ok(data.tokens.every((token) => token.light && token.dark));
@@ -168,7 +172,7 @@ test("Jede exportierte gemeinsame UI-Komponente hat Gruppe und Demo; Inventar en
 });
 
 test("Katalogbeispiele und Dokumentationsrahmen verwenden nur definierte Design-Tokens", () => {
-  const tokens = new Set(createCatalogData().tokens.map((token) => token.name));
+  const tokens = new Set(catalogData().tokens.map((token) => token.name));
   for (const file of ["scripts/uiCatalogDemos.tsx", "scripts/uiCatalog.css", "scripts/docsSite.css"]) {
     for (const [, token] of readFileSync(file, "utf8").matchAll(/var\((--core-[a-z0-9-]+)/g)) assert.ok(tokens.has(token), `${file}: ${token} fehlt`);
   }

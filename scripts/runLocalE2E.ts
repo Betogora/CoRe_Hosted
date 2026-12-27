@@ -175,7 +175,7 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
       throw new Error("Docker Desktop läuft nicht. Starte Docker Desktop und führe den Befehl danach erneut aus.");
     }
   }
-  // CI starts the stack while Chromium installs; the later start finds it running and returns at once.
+  // CI starts the stack in the background; the later start finds it running and returns at once.
   if (supabaseOnly) {
     if (needsSupabase) await startLocalSupabase();
     return;
@@ -189,10 +189,12 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
   try {
     supabaseStartAttempted = true;
     await startLocalSupabase();
-    console.log("Ausstehende lokale Migrationen anwenden …");
-    await runSupabase(["migration", "up", "--local"]);
-    // The CLI seeds only a fresh database.
-    await runSupabase(["db", "query", "--local", "--file", "supabase/seed.sql"], { capture: true });
+    // `supabase start` migrates and seeds only a fresh database, which a CI runner always has.
+    if (!process.env.CI) {
+      console.log("Ausstehende lokale Migrationen anwenden …");
+      await runSupabase(["migration", "up", "--local"]);
+      await runSupabase(["db", "query", "--local", "--file", "supabase/seed.sql"], { capture: true });
+    }
 
     if (primaryShard) {
       console.log("Versionierte Supabase-Datenbanktypen prüfen …");

@@ -2,9 +2,13 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { loadEnv } from "vite";
-import { isLocalSupabaseUrl } from "../../../scripts/localE2EEnvironment.ts";
+import { e2eAccountEmail, isLocalSupabaseUrl } from "../../../scripts/localE2EEnvironment.ts";
 
-export const e2eAuthStatePath = path.join(process.cwd(), "playwright", ".auth", "user.json");
+// Playwright sets this in each worker before it loads the configuration; the main process counts as the first worker.
+const WORKER_INDEX = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
+
+export const authStatePathFor = (workerIndex: number) => path.join(process.cwd(), "playwright", ".auth", `user-${workerIndex + 1}.json`);
+export const e2eAuthStatePath = authStatePathFor(WORKER_INDEX);
 const e2eEnvironmentFilePath = path.join(process.cwd(), ".env.e2e.local");
 
 const REQUIRED_E2E_VARIABLES = [
@@ -30,7 +34,7 @@ function hasExplicitEnvironmentValue(name: string, fileContent: string) {
   return fileContent.split(/\r?\n/).some((line: string) => line.trimStart().startsWith(`${name}=`) && line.slice(line.indexOf("=") + 1).trim());
 }
 
-export function loadE2EEnvironment() {
+export function loadE2EEnvironment(workerIndex = WORKER_INDEX) {
   const fileEnvironment = loadEnv("e2e", process.cwd(), "");
   const environment = { ...fileEnvironment, ...process.env };
   const e2eFileContent = existsSync(e2eEnvironmentFilePath) ? readFileSync(e2eEnvironmentFilePath, "utf8") : "";
@@ -72,7 +76,7 @@ export function loadE2EEnvironment() {
   return {
     supabaseUrl: supabaseUrl.toString().replace(/\/$/, ""),
     publishableKey: String(environment.VITE_SUPABASE_PUBLISHABLE_KEY).trim(),
-    email: String(environment.CORE_E2E_EMAIL).trim().toLowerCase(),
+    email: e2eAccountEmail(String(environment.CORE_E2E_EMAIL).trim().toLowerCase(), workerIndex),
     password: String(environment.CORE_E2E_PASSWORD),
   };
 }

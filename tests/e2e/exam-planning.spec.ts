@@ -216,6 +216,8 @@ test("Zwei Geräte teilen Plan und Häkchen; offline startet die Einheit aus lok
   // Studying once online keeps the target cards on this device.
   await today.getByRole("button", { name: "Heutige Einheit lernen" }).click();
   await expect(page.getByRole("button", { name: "Antwort anzeigen" })).toBeVisible();
+  // The card shows a moment before the session's history entry exists; Back in between would leave the exams.
+  await expect(page).toHaveURL(/\/review/);
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Prüfungen", exact: true })).toBeVisible();
 
@@ -226,6 +228,7 @@ test("Zwei Geräte teilen Plan und Häkchen; offline startet die Einheit aus lok
     await expect(today.locator('[data-exam-block="study"]').first().getByRole("checkbox")).toBeEnabled();
     await today.getByRole("button", { name: "Heutige Einheit lernen" }).click();
     await expect(page.getByRole("button", { name: "Antwort anzeigen" })).toBeVisible();
+    await expect(page).toHaveURL(/\/review/);
     await page.goBack();
   } finally { await page.context().setOffline(false); }
   await expect(today.getByText("Offline: zuletzt geplante Aufgaben", { exact: true })).toHaveCount(0, { timeout: 20_000 });
