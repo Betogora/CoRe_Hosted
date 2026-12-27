@@ -829,7 +829,7 @@ test("[Vertrag: Bildverdeckung erstellen und bearbeiten] @beta-core gezeichnete 
   await occlusion.getByRole("button", { name: "Auswählen", exact: true }).click();
   await occlusion.locator('[data-mask-id="mask-1"]').click();
   await occlusion.getByRole("button", { name: "Löschen", exact: true }).click();
-  await expect(page.getByTestId("draft-change-summary")).toContainText("1 Karte entfällt (Maske 1)");
+  await expect(page.getByTestId("draft-change-summary")).toContainText("Beim Speichern: 1 gelöscht (Maske 1).");
   await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
   const removalDialog = page.getByRole("dialog", { name: "Karten entfernen?" });
   await expect(removalDialog.getByTestId("removed-cards")).toContainText("Maske 1");
