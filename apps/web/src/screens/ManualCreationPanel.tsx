@@ -26,11 +26,13 @@ import { PdfDocumentViewer } from "../ui/PdfDocumentViewer.tsx";
 import { RichTextEditor, type RichTextImageActions } from "../ui/RichTextEditor.tsx";
 import { CardPreviewDialog } from "../ui/CardPreviewDialog.tsx";
 import { NOTE_FIELD_ROLE_LABELS, NoteBlockControls } from "../ui/NoteBlockControls.tsx";
-import { OcclusionEditor } from "../ui/OcclusionEditor.tsx";
 import { CoreSelect, DeckSelect } from "../ui/selectUi.tsx";
 import { CoreTooltip } from "../ui/tooltipUi.tsx";
 import { formatBytes } from "./screenConstants.ts";
 import type { ManualNoteSaveInput } from "#data/cardCommands.ts";
+
+const loadOcclusionEditor = () => import("../ui/OcclusionEditor.tsx").then((module) => ({ default: module.OcclusionEditor }));
+const OcclusionEditor = React.lazy(loadOcclusionEditor);
 
 type ManualCreationWorkflow = Pick<
   CreationWorkflow,
@@ -161,6 +163,9 @@ export function ManualCreationPanel({
   const [additionalFields, setAdditionalFields] = React.useState<AdditionalField[]>(restored?.snapshot.additionalFields ?? []);
   const [typeIn, setTypeIn] = React.useState(restored?.snapshot.typeIn ?? false);
   const [occlusion, setOcclusion] = React.useState<OcclusionDraft | null>(restored?.snapshot.occlusion ?? null);
+  const masksPictures = Boolean(occlusion);
+  // Before a picture is chosen: it lives in memory only and would be lost with a failed load.
+  React.useEffect(() => { if (masksPictures) loadOcclusionEditor().catch(() => undefined); }, [masksPictures]);
   const [invalidAdditionalFieldIds, setInvalidAdditionalFieldIds] = React.useState<string[]>([]);
   const [saveProgress, setSaveProgress] = React.useState<ManualSaveProgress | null>(null);
   const isSaving = Boolean(saveProgress && saveProgress.percent < 100);
@@ -695,15 +700,17 @@ export function ManualCreationPanel({
             <span>Bild und Masken</span>
             {occlusion.image && inlineMediaUrls[occlusion.image] ? (
               <>
-                <OcclusionEditor
-                  imageUrl={inlineMediaUrls[occlusion.image]}
-                  imageAlt={imageDraftsRef.current.get(occlusion.image)?.attachment.originalName ?? "Bild"}
-                  masks={occlusion.masks}
-                  mode={occlusion.mode}
-                  disabled={isSaving}
-                  onMasksChange={(masks) => { setOcclusion((current) => current && { ...current, masks }); setFieldErrors((current) => ({ ...current, occlusion: undefined })); }}
-                  onModeChange={(mode) => setOcclusion((current) => current && { ...current, mode })}
-                />
+                <React.Suspense fallback={<p className="core-body text-core-muted" role="status">Masken-Editor wird geladen …</p>}>
+                  <OcclusionEditor
+                    imageUrl={inlineMediaUrls[occlusion.image]}
+                    imageAlt={imageDraftsRef.current.get(occlusion.image)?.attachment.originalName ?? "Bild"}
+                    masks={occlusion.masks}
+                    mode={occlusion.mode}
+                    disabled={isSaving}
+                    onMasksChange={(masks) => { setOcclusion((current) => current && { ...current, masks }); setFieldErrors((current) => ({ ...current, occlusion: undefined })); }}
+                    onModeChange={(mode) => setOcclusion((current) => current && { ...current, mode })}
+                  />
+                </React.Suspense>
                 <ActionButton type="button" variant="secondary" icon={ImagePlus} className="w-fit" disabled={isSaving} onClick={() => occlusion.masks.length > 0 ? setImageChangeConfirmOpen(true) : clearOcclusionImage()}>Anderes Bild wählen</ActionButton>
               </>
             ) : (

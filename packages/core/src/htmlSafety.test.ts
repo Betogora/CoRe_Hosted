@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedCss, sanitizeScriptedHtml, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml } from "./htmlSafety.ts";
+import { sanitizeCardHtml, sanitizeLayoutHtml, sanitizeNoteHtml, sanitizeScriptedCss, sanitizeScriptedHtml, sanitizeStyledNoteHtml, stripHtml, stripSanitizedHtml, withoutHidden } from "./htmlSafety.ts";
 import { resolvePresentationMedia } from "./presentationFrame.ts";
 
 test("card HTML sanitizer preserves rich card markup and local media", () => {
@@ -215,4 +215,10 @@ test("CSS from scripts loads files of the package or nothing", () => {
   assert.equal(sanitizeScriptedCss('@i\\6\\64port "//evil.example/a.css";', file), '@i\\6 dport "//evil.example/a.css";');
   assert.equal(sanitizeScriptedCss('.\\31 0{background:url(_bild.png)}@font-face{src:url("Schrift%20(1).woff2")}q{content:"\\201c";fill:url(#a)}', file), '.\\31 0{background:url("_bild.png")}@font-face{src:url("Schrift \\28 1\\29 .woff2")}q{content:"\\201c ";fill:url("#a")}');
   assert.equal(sanitizeScriptedCss('p{content:"</style><img src=x>"}', file), 'p{content:"<\\/style><img src=x>"}');
+});
+
+test("Ohne Verstecktes bleibt der Rest eines Feldes, auch nach leeren Elementen und offenen Absätzen", () => {
+  assert.equal(withoutHidden('<svg><rect style="opacity:0;fill:none" /><path d="M0 0" /></svg> Welche Struktur?'), '<svg><path d="M0 0" /></svg> Welche Struktur?');
+  assert.equal(withoutHidden('<p style="display:none">x<p>Sichtbar</p>'), "<p>Sichtbar</p>");
+  assert.equal(withoutHidden('a<div hidden>b<div>c</div>d</div>e'), "ae");
 });

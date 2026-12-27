@@ -729,6 +729,8 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     updated(_name: string) { /* Images and scripts act on their address. */ }
     get id() { return this.getAttribute("id") ?? ""; }
     set id(value) { this.setAttribute("id", value); }
+    /** `attachShadow` ends the run, so no element has one. */
+    get shadowRoot() { return null; }
     get classList(): any { return this.parts.classList ??= tokenList(this, "class"); }
     set classList(value: any) { this.setAttribute("class", value); }
     get nextElementSibling() { return this.beside(1, true); }
@@ -1204,6 +1206,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     createComment(text: string) { return new Comment(text); }
     createDocumentFragment() { return new DocumentFragment(); }
     createRange() { return new Range(); }
+    getSelection() { return getSelection(); }
     createEvent(type: string) { return new (({ MouseEvents: MouseEvent, MouseEvent, KeyboardEvent, CustomEvent } as any)[type] ?? Event)(""); }
     importNode(node: Node, deep = false) { return node.cloneNode(deep); }
     adoptNode(node: Node) { node.detach(); return node; }
@@ -1313,17 +1316,22 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     prototype[method] = function (...values: unknown[]) { return values.length ? refuse(`Date.${method}`) : original.call(this); };
   }
   Number.prototype.toLocaleString = function (...values: unknown[]) {
-    if (values.length > 1 || (values[0] !== undefined && !/^en/.test(String(values[0])))) refuse("Number.toLocaleString");
+    const german = /^de(?:-DE)?$/i.test(String(values[0]));
+    if (values.length > 1 || (values[0] !== undefined && !german && !/^en(?:-US|-GB)?$/i.test(String(values[0])))) refuse("Number.toLocaleString");
     const [whole, fraction] = String(Math.round(Number(this) * 1000) / 1000).split(".");
-    return whole.replace(/\B(?=(\d{3})+$)/g, ",") + (fraction ? `.${fraction}` : "");
+    return whole.replace(/\B(?=(\d{3})+$)/g, german ? "." : ",") + (fraction ? `${german ? "," : "."}${fraction}` : "");
   };
-  String.prototype.localeCompare = function (this: string, other: string) {
-    const [left, right] = [String(this).normalize("NFC"), String(other).normalize("NFC")];
-    if (left === right) return 0;
-    if (!/^[\w \u00c0-\u024f]*$/.test(left + right)) refuse("localeCompare");
-    const base = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    if (base(left) !== base(right)) return base(left) < base(right) ? -1 : 1;
-    return left > right ? -1 : 1;
+  // Signs before digits before letters, then small before capital: the order of Unicode, which no language here changes.
+  const SIGNS = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
+  String.prototype.localeCompare = function (this: string, other: string, ...options: unknown[]) {
+    if (options.some((option) => option !== undefined && !/^(?:de|en)(?:-[A-Z]{2})?$/i.test(String(option)))) refuse("localeCompare");
+    const decomposed = [String(this), String(other)].map((text) => text.normalize("NFD"));
+    const [left, right] = decomposed.map((text) => text.replace(/[\u0300-\u036f]/g, ""));
+    const [one, two] = [left, right].map((text) => Array.from(text.toLowerCase(), (character) => /[a-z\d]/.test(character) ? character.charCodeAt(0) : SIGNS.includes(character) ? SIGNS.indexOf(character) : refuse("localeCompare")));
+    const at = one.findIndex((character, index) => character !== two[index]);
+    if (at >= 0 || one.length !== two.length) return at < 0 || one[at] < two[at] ? -1 : 1;
+    if (decomposed[0].toLowerCase() !== decomposed[1].toLowerCase()) refuse("localeCompare");
+    return left === right ? 0 : left > right ? -1 : 1;
   };
 
   // ---- Window ----------------------------------------------------------------------------------------------------
@@ -1377,6 +1385,12 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
     }
   }
   class XMLSerializer { serializeToString(node: Node) { return markup(node); } }
+
+  class ShadowRoot extends DocumentFragment { constructor() { super(); throw new TypeError("Illegal constructor"); } }
+
+  /** Nothing is selected. Where the text cursor stands depends on the last click, so that ends the run. */
+  const getSelection = () => Object.setPrototypeOf({ isCollapsed: true, toString: () => "", removeAllRanges: nothing, empty: nothing },
+    missing("selection", "anchorNode anchorOffset focusNode focusOffset baseNode baseOffset extentNode extentOffset rangeCount type direction addRange collapse collapseToEnd collapseToStart containsNode deleteFromDocument extend getComposedRanges getRangeAt modify removeRange selectAllChildren setBaseAndExtent setPosition"));
 
   /** Sizes need a layout, so only a script that never asks for one goes on. */
   class ResizeObserver { observe() { refuse("ResizeObserver"); } unobserve() { /* */ } disconnect() { /* */ } }
@@ -1479,7 +1493,7 @@ export default function setup(...[refuse, evaluate, microtasks, listen]: Natives
 
   Object.assign(window, {
     window, self: window, top: window, parent: window, frames: window, document, location, navigator, opener: null, frameElement: null, name: "", closed: false, origin: "http://127.0.0.1", status: "", event: undefined,
-    Node, Element, SVGElement, Document, HTMLDocument: Document, DocumentFragment, CharacterData, Text, Comment, NodeList, HTMLCollection, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent: MouseEvent, KeyboardEvent, InputEvent, FocusEvent, MutationObserver, Audio, Image, DOMParser, XMLSerializer, Storage, XMLHttpRequest, URL, URLSearchParams, ResizeObserver, IntersectionObserver,
+    Node, Element, SVGElement, Document, HTMLDocument: Document, DocumentFragment, CharacterData, Text, Comment, NodeList, HTMLCollection, EventTarget, Event, CustomEvent, UIEvent, MouseEvent, PointerEvent: MouseEvent, KeyboardEvent, InputEvent, FocusEvent, MutationObserver, Audio, Image, DOMParser, XMLSerializer, Storage, XMLHttpRequest, URL, URLSearchParams, ResizeObserver, IntersectionObserver, ShadowRoot, getSelection,
     innerWidth: WIDTH, innerHeight: HEIGHT, outerWidth: WIDTH, outerHeight: HEIGHT, devicePixelRatio: 1, screen: { width: WIDTH, height: HEIGHT, availWidth: WIDTH, availHeight: HEIGHT, colorDepth: 24, orientation: { type: "landscape-primary", angle: 0 } },
     trustedTypes: { createPolicy: (name: string, rules: any) => ({ createHTML: String, createScript: String, createScriptURL: String, ...rules, name }), isHTML: () => false, isScript: () => false, isScriptURL: () => false, defaultPolicy: null, emptyHTML: "" },
     Range,
