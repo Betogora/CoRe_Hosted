@@ -99,7 +99,7 @@ async function takeReceivedFile(onSlow: () => void) {
   } catch (error) {
     await removeFile(copy).catch(() => undefined);
     throw new UnreadableSharedFileError((error as Error)?.name === "QuotaExceededError"
-      ? "Für diese Datei ist auf dem Gerät nicht genug Speicher frei."
+      ? "Auf deinem Gerät ist nicht genug Platz für diese Datei."
       : "Die Datei konnte nicht gelesen werden.", { cause: error });
   } finally {
     window.clearTimeout(slow);

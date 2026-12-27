@@ -468,7 +468,7 @@ test("ein nicht lokal speicherbares Paketmedium bricht den Commit sichtbar ab", 
 
   await assert.rejects(
     () => workflow.commitApkgPreview({ ...preview, commitGraph: createTestImportGraph({}, () => [], [[media]]) }),
-    { message: "Die Mediendatei „bild.png“ konnte nicht lokal gespeichert werden." },
+    { message: "Ein Bild oder Ton konnte nicht gespeichert werden. Füge die Datei noch einmal ein." },
   );
   assert.equal(uploads, 0);
 });
