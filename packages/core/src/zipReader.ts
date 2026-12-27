@@ -1,8 +1,6 @@
 const textDecoder = new TextDecoder("utf-8");
 const EOCD_SEARCH_BYTES = 0xffff + 22;
 const LOCAL_HEADER_BYTES = 30;
-/** Android takes some 40 ms for each read of a file slice, even a tiny one; neighbouring entries share one read. */
-const READ_AHEAD_BYTES = 4 * 1024 * 1024;
 
 type ZipSource = Blob | { arrayBuffer(): Promise<ArrayBuffer> };
 
@@ -79,27 +77,6 @@ async function readRange(blob: Blob, offset: number, size: number, label: string
   return new Uint8Array(await blob.slice(offset, offset + size).arrayBuffer());
 }
 
-type RangeReader = (offset: number, size: number, label: string) => Promise<Uint8Array<ArrayBuffer>>;
-
-/** Every result is a copy, because callers hand its memory over to other threads. */
-function createReadAhead(blob: Blob): RangeReader {
-  let block = new Uint8Array();
-  let blockStart = 0;
-  return async (offset, size, label) => {
-    if (size > READ_AHEAD_BYTES) return readRange(blob, offset, size, label);
-    assertRange(blob.size, offset, size, label);
-    let bytes = block;
-    let start = blockStart;
-    if (offset < start || offset + size > start + bytes.length) {
-      bytes = await readRange(blob, offset, Math.min(READ_AHEAD_BYTES, blob.size - offset), label);
-      start = offset;
-      block = bytes;
-      blockStart = start;
-    }
-    return bytes.slice(offset - start, offset - start + size);
-  };
-}
-
 function findEndOfCentralDirectory(tail: Uint8Array) {
   for (let offset = tail.length - 22; offset >= 0; offset -= 1) {
     if (tail[offset] === 0x50 && tail[offset + 1] === 0x4b && tail[offset + 2] === 0x05 && tail[offset + 3] === 0x06) return offset;
@@ -112,26 +89,38 @@ function getName(bytes: Uint8Array, start: number, length: number) {
   return textDecoder.decode(bytes.subarray(start, start + length));
 }
 
-async function inflateRaw(deflated: Blob) {
+/** Deflate shrinks data at most 1,032-fold; a larger declared size is a lie that would only reserve memory. */
+const MAX_DEFLATE_RATIO = 1_032;
+
+async function inflateRaw(name: string, deflated: Blob, onPiece: (piece: Uint8Array) => void) {
   if (typeof DecompressionStream === "undefined") {
     throw new Error("Dieses Browser-Umfeld kann komprimierte ZIP-Einträge nicht entpacken.");
   }
-  const stream = deflated.stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = deflated.stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  // The stream reports damaged data as a TypeError whose text depends on the runtime and may be empty.
+  const read = () => reader.read().catch((cause) => {
+    throw cause instanceof TypeError ? new Error(`ZIP-Eintrag "${name}" ist beschädigt.`, { cause }) : cause;
+  });
+  try {
+    for (let piece = await read(); !piece.done; piece = await read()) onPiece(piece.value);
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  }
 }
 
 interface ZipEntryDescriptor {
   name: string;
+  /** In bytes. */
+  nameLength: number;
   compressionMethod: number;
   compressedSize: number;
   uncompressedSize: number;
   localHeaderOffset: number;
 }
 
-// Entries are read one at a time from the file so large packages are never held in memory as a whole.
-async function readEntry(blob: Blob, read: RangeReader, entry: ZipEntryDescriptor) {
-  const localOffset = entry.localHeaderOffset;
-  const header = await read(localOffset, LOCAL_HEADER_BYTES, `Lokaler Header von "${entry.name}"`);
+/** Where the entry's data start after its local header, which must agree with the central directory. */
+function dataOffset(header: Uint8Array, entry: ZipEntryDescriptor) {
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
 
   if (readUint32(view, 0) !== 0x04034b50) {
@@ -143,8 +132,7 @@ async function readEntry(blob: Blob, read: RangeReader, entry: ZipEntryDescripto
   if (readUint16(view, 8) !== entry.compressionMethod) throw new Error(`ZIP-Eintrag "${entry.name}" widerspricht dem zentralen Kompressionsverfahren.`);
   const fileNameLength = readUint16(view, 26);
   const extraLength = readUint16(view, 28);
-  const localName = getName(await read(localOffset + LOCAL_HEADER_BYTES, fileNameLength, `Lokaler Name von "${entry.name}"`), 0, fileNameLength);
-  if (localName !== entry.name) throw new Error(`ZIP-Eintrag "${entry.name}" widerspricht dem lokalen Dateinamen.`);
+  if (fileNameLength !== entry.nameLength || getName(header, LOCAL_HEADER_BYTES, fileNameLength) !== entry.name) throw new Error(`ZIP-Eintrag "${entry.name}" widerspricht dem lokalen Dateinamen.`);
   // A ZIP64 entry marks its local sizes and keeps the real ones in the local extra field; the central values count.
   if ((flags & 0x0008) === 0 && readUint32(view, 18) !== ZIP64_MARK_32) {
     if (readUint32(view, 18) !== entry.compressedSize || readUint32(view, 22) !== entry.uncompressedSize) {
@@ -152,25 +140,89 @@ async function readEntry(blob: Blob, read: RangeReader, entry: ZipEntryDescripto
     }
   }
   if (entry.compressedSize === 0 && entry.uncompressedSize > 0) throw new Error(`ZIP-Eintrag "${entry.name}" enthält eine ungültige deklarierte Größe.`);
-  const dataStart = localOffset + LOCAL_HEADER_BYTES + fileNameLength + extraLength;
-  const label = `Daten von "${entry.name}"`;
-  assertRange(blob.size, dataStart, entry.compressedSize, label);
+  return LOCAL_HEADER_BYTES + fileNameLength + extraLength;
+}
 
-  if (entry.compressionMethod === 0) {
-    const stored = await read(dataStart, entry.compressedSize, label);
-    if (stored.length !== entry.uncompressedSize) throw new Error(`ZIP-Eintrag "${entry.name}" hat eine ungültige Größe.`);
-    return stored;
+/** Unpacks `compressed` piece by piece and stops as soon as it holds more than its directory entry declares. */
+async function unpackEntry(entry: ZipEntryDescriptor, compressed: Blob, onPiece: (piece: Uint8Array) => void) {
+  let size = 0;
+  await inflateRaw(entry.name, compressed, (piece) => {
+    size += piece.length;
+    if (size > entry.uncompressedSize) throw new Error(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt.`);
+    onPiece(piece);
+  });
+  if (size !== entry.uncompressedSize) throw new Error(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt.`);
+}
+
+async function inflateEntry(entry: ZipEntryDescriptor, compressed: Blob) {
+  if (entry.uncompressedSize > entry.compressedSize * MAX_DEFLATE_RATIO) throw new Error(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt.`);
+  const bytes = new Uint8Array(entry.uncompressedSize);
+  let offset = 0;
+  await unpackEntry(entry, compressed, (piece) => {
+    bytes.set(piece, offset);
+    offset += piece.length;
+  });
+  return bytes;
+}
+
+async function entryData(blob: Blob, entry: ZipEntryDescriptor) {
+  const header = await readRange(blob, entry.localHeaderOffset, LOCAL_HEADER_BYTES + entry.nameLength, `Lokaler Header von "${entry.name}"`);
+  const dataStart = entry.localHeaderOffset + dataOffset(header, entry);
+  assertRange(blob.size, dataStart, entry.compressedSize, `Daten von "${entry.name}"`);
+  return blob.slice(dataStart, dataStart + entry.compressedSize);
+}
+
+async function readEntry(blob: Blob, entry: ZipEntryDescriptor) {
+  const compressed = await entryData(blob, entry);
+  if (entry.compressionMethod !== 0) return inflateEntry(entry, compressed);
+  const stored = new Uint8Array(await compressed.arrayBuffer());
+  if (stored.length !== entry.uncompressedSize) throw new Error(`ZIP-Eintrag "${entry.name}" hat eine ungültige Größe.`);
+  return stored;
+}
+
+const RANGE_BYTES = 16 * 1024 ** 2;
+
+async function forEachParallel<Item>(items: readonly Item[], limit: number, work: (item: Item) => Promise<void>) {
+  const queue = items.values();
+  await Promise.all(Array.from({ length: limit }, async () => {
+    for (const item of queue) await work(item);
+  }));
+}
+
+/**
+ * Reads many entries with few file accesses, each of which costs a browser far more than its bytes. At most two ranges of
+ * 16 MiB are in memory, so `onEntry` must not keep the bytes it is given; a larger entry is read on its own. Each range
+ * handles three entries at a time, because a small compressed one may unpack to far more than its range.
+ */
+async function readEntries<Entry extends ZipEntryDescriptor>(blob: Blob, entries: readonly Entry[], onEntry: (entry: Entry, bytes: Uint8Array<ArrayBuffer>) => Promise<void>) {
+  const sorted = [...entries].sort((left, right) => left.localHeaderOffset - right.localHeaderOffset);
+  const ranges: Array<{ start: number; end: number; entries: Entry[] }> = [];
+  for (const entry of sorted) {
+    const start = entry.localHeaderOffset;
+    // The local extra field may be longer than the central one; what does not fit is read on its own.
+    const end = Math.min(blob.size, start + LOCAL_HEADER_BYTES + entry.nameLength + 256 + entry.compressedSize);
+    const range = ranges.at(-1);
+    if (range && end - range.start <= RANGE_BYTES) {
+      range.end = Math.max(range.end, end);
+      range.entries.push(entry);
+    } else ranges.push({ start, end, entries: [entry] });
   }
+  await forEachParallel(ranges, 2, async (range) => {
+    if (range.entries.length === 1) return onEntry(range.entries[0], await readEntry(blob, range.entries[0]));
+    const bytes = await readRange(blob, range.start, range.end - range.start, "ZIP-Daten");
+    await forEachParallel(range.entries, 3, async (entry) => {
+      const local = bytes.subarray(entry.localHeaderOffset - range.start);
+      const dataStart = dataOffset(local, entry);
+      if (entry.compressionMethod !== 0 || entry.compressedSize !== entry.uncompressedSize || dataStart + entry.compressedSize > local.length) await onEntry(entry, await readEntry(blob, entry));
+      else await onEntry(entry, local.subarray(dataStart, dataStart + entry.compressedSize));
+    });
+  });
+}
 
-  if (entry.compressionMethod === 8) {
-    const inflated = await inflateRaw(entry.compressedSize > READ_AHEAD_BYTES
-      ? blob.slice(dataStart, dataStart + entry.compressedSize)
-      : new Blob([await read(dataStart, entry.compressedSize, label)]));
-    if (inflated.length !== entry.uncompressedSize) throw new Error(`ZIP-Eintrag "${entry.name}" wurde mit unerwarteter Größe entpackt.`);
-    return inflated;
-  }
-
-  throw new Error(`ZIP-Kompression ${entry.compressionMethod} wird im MVP noch nicht unterstützt.`);
+export interface ZipEntry extends ZipEntryDescriptor {
+  readBytes(): Promise<Uint8Array<ArrayBuffer>>;
+  /** Hands over the bytes as they are unpacked, without ever holding the whole file. */
+  readPieces(onPiece: (piece: Uint8Array) => void): Promise<void>;
 }
 
 export async function readZipArchive(file: ZipSource) {
@@ -195,8 +247,7 @@ export async function readZipArchive(file: ZipSource) {
   if (centralDirectoryOffset + centralDirectorySize > (zip64?.endOffset ?? eocdOffset)) throw new Error("Das ZIP-Verzeichnis überlappt sein Endverzeichnis.");
   const directory = await readRange(blob, centralDirectoryOffset, centralDirectorySize, "Zentrales ZIP-Verzeichnis");
   const view = new DataView(directory.buffer, directory.byteOffset, directory.byteLength);
-  const read = createReadAhead(blob);
-  const entries = new Map<string, ZipEntryDescriptor & { readBytes(): Promise<Uint8Array> }>();
+  const entries = new Map<string, ZipEntry>();
   let offset = 0;
 
   for (let index = 0; index < entryCount; index += 1) {
@@ -224,12 +275,20 @@ export async function readZipArchive(file: ZipSource) {
 
     const descriptor: ZipEntryDescriptor = {
       name,
+      nameLength: fileNameLength,
       compressionMethod,
       compressedSize,
       uncompressedSize,
       localHeaderOffset,
     };
-    entries.set(name, { ...descriptor, readBytes: () => readEntry(blob, read, descriptor) });
+    entries.set(name, {
+      ...descriptor,
+      readBytes: () => readEntry(blob, descriptor),
+      async readPieces(onPiece) {
+        if (compressionMethod === 0) onPiece(await readEntry(blob, descriptor));
+        else await unpackEntry(descriptor, await entryData(blob, descriptor), onPiece);
+      },
+    });
 
     offset += entryLength;
   }
@@ -248,5 +307,6 @@ export async function readZipArchive(file: ZipSource) {
     getEntry(name: string) {
       return entries.get(name);
     },
+    readEntries: (wanted: readonly ZipEntry[], onEntry: (entry: ZipEntry, bytes: Uint8Array<ArrayBuffer>) => Promise<void>) => readEntries(blob, wanted, onEntry),
   };
 }

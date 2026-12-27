@@ -167,6 +167,8 @@ test("Stapelzweige, Suche und individuelle Wochentagszeiten bleiben beim Speiche
   await card.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await expect(editor.getByRole("radio", { name: "Bestmöglich abschneiden", exact: true })).toBeChecked();
   await expect(editor.getByRole("radio", { name: "Bestmöglich abschneiden", exact: true })).toHaveValue("0.97");
+  // The finished forecast is taller than its status line and moves the page, also under a click.
+  await expect(editor.getByText("Eingeplante Lernzeit", { exact: true })).toBeVisible();
   await editor.getByText("Lernzeit und weitere Einstellungen", { exact: true }).click();
   await expect(editor.getByRole("switch", { name: "Vor neuen Themen Zusammenfassung lesen", exact: true })).toBeChecked();
   await expect(editor.getByRole("spinbutton", { name: "Montag (Min.)", exact: true })).toHaveValue("30");
@@ -217,6 +219,7 @@ test("Lernzeit-Eingabewege übernehmen Defaults, aktivieren Tage direkt und erha
   await editor.getByRole("button", { name: "Plan aktivieren", exact: true }).click();
   await product.getByRole("button", { name: "Zeitplan: Prüfung öffnen", exact: true }).click();
   await product.locator('[data-testid^="exam-page-"]').getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await expect(editor.getByText("Eingeplante Lernzeit", { exact: true })).toBeVisible();
   await editor.getByText("Lernzeit und weitere Einstellungen", { exact: true }).click();
   await expect(exact).toHaveAttribute("aria-expanded", "true");
   await expect(minutes("Montag")).toHaveValue("0");

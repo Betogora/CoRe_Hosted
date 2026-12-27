@@ -1883,6 +1883,9 @@ video {
 .mr-2 {
   margin-right: 0.5rem;
 }
+.mr-3 {
+  margin-right: 0.75rem;
+}
 .mr-auto {
   margin-right: auto;
 }
@@ -2113,6 +2116,9 @@ video {
 }
 .max-h-40 {
   max-height: 10rem;
+}
+.max-h-60 {
+  max-height: 15rem;
 }
 .max-h-64 {
   max-height: 16rem;
@@ -2440,6 +2446,9 @@ video {
 }
 .flex-1 {
   flex: 1 1 0%;
+}
+.flex-\[1_1_16rem\] {
+  flex: 1 1 16rem;
 }
 .flex-none {
   flex: none;
@@ -3349,6 +3358,9 @@ video {
 }
 .underline-offset-4 {
   text-underline-offset: 4px;
+}
+.opacity-0 {
+  opacity: 0;
 }
 .opacity-100 {
   opacity: 1;
@@ -4574,21 +4586,9 @@ button.core-steps-step:disabled {
   display: none;
 }
 
-.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
-.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
-.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
-
-.core-tabs-more {
-  padding-top: 0.5rem;
-  position: absolute;
-  inset-block: 0;
-  display: flex;
-  align-items: center;
-  width: 2.75rem;
-  color: var(--core-text);
-}
-.core-tabs-more[data-side="start"] { left: 0; }
-.core-tabs-more[data-side="end"] { right: 0; justify-content: flex-end; }
+.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
+.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
+.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
 
 .core-tabs-tab {
   display: inline-grid;
@@ -5504,7 +5504,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-heatmap-week-count {
   --heatmap-count-size: 1.625rem;
-  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
+  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits)))/1 var(--core-font-sans);
   letter-spacing: -0.03em;
 }
 
@@ -6466,7 +6466,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-header-bar:has(.core-study-timer-pill) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.375rem; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-title { align-items: flex-start; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-header-actions { gap: 0; }
-  .core-study-header .core-study-timer-pill { margin-inline-end: 0.25rem; }
+  .core-study-header .core-study-timer-pill { gap: 0.3125rem; height: 2rem; margin-inline-end: 0.25rem; padding: 0 0.5625rem 0 0.25rem; font-size: 0.875rem; }
+  .core-study-header .core-study-timer-pill-icon { width: 1.5rem; height: 1.5rem; }
 }
 
 .core-daily-progress-segment { position: relative; height: 100%; }
@@ -6564,12 +6565,11 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  /* Below the dialogs, which ask about the draft in the panel. */
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 78; }
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
-    z-index: 79;
+    z-index: 81;
     display: flex;
     flex-direction: column;
     height: min(70dvh, 38rem);
@@ -6812,7 +6812,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   align-items: baseline;
   margin: 0;
   white-space: nowrap;
-  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
+  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width)))/1 var(--core-font-sans);
   letter-spacing: -0.04em;
 }
 
@@ -7551,7 +7551,7 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
 .dashboard-widget[data-custom-color] .core-play-button-soft { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
-.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
+.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
 @container (max-width: 17rem) {
   .dashboard-learning-scale > div { grid-template-columns: auto; }
   .dashboard-learning-scale dt { grid-row: 3; grid-column: 1; padding-right: 0; }
@@ -7643,7 +7643,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-level { position: absolute; inset: 0 0 auto; background: color-mix(in srgb, #000 22%, transparent); pointer-events: none; transition: height 250ms linear; }
 .core-study-timer-level::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: color-mix(in srgb, var(--core-study-timer-on) 62%, transparent); }
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
-.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits) / var(--core-text-zoom, 1)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
 .core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
 .core-study-timer-field > span { visibility: hidden; }
@@ -7676,20 +7676,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 .core-study-timer-pill { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem 0 0.3125rem; border-radius: var(--core-radius-round); background: linear-gradient(90deg, color-mix(in srgb, var(--core-study-timer) 76%, #000) 0 var(--core-study-timer-elapsed), var(--core-study-timer) var(--core-study-timer-elapsed)); color: var(--core-study-timer-on); font: 750 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-pill-icon { display: grid; flex: none; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: var(--core-radius-round); background: var(--core-study-timer-on); color: var(--core-study-timer); }
-.core-study-timer-pill[data-paused] :is(.core-study-timer-pill-time, .core-study-timer-pill-minutes) { opacity: 0.7; }
-.core-study-timer-pill-minutes { display: none; }
-@media (max-width: 39.9375rem) {
-  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill { gap: 0.3125rem; padding: 0 0.625rem; font-size: 0.8125rem; }
-  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill[data-paused] { padding-inline-start: 0.375rem; }
-  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill-icon { width: 1.25rem; height: 1.25rem; }
-  .core-study-timer-pill:not([data-paused]) .core-study-timer-pill-icon, .core-study-timer-pill-time { display: none; }
-  .core-study-timer-pill-minutes { display: inline; }
-}
-/* Beside three page actions a paused timer has room for its icon only. */
-@media (max-width: 22.4375rem) {
-  .core-mobile-float .core-study-timer-pill[data-paused] { width: 2.5rem; justify-content: center; padding: 0; }
-  .core-mobile-float .core-study-timer-pill[data-paused] .core-study-timer-pill-minutes { display: none; }
-}
+.core-study-timer-pill[data-paused] .core-study-timer-pill-time { opacity: 0.7; }
 @media (prefers-reduced-motion: reduce) { .core-study-timer-level { transition: none; } }
 @media (max-width: 639px) {
   .core-study-timer-clock { margin-top: 2.25rem; }
@@ -7714,7 +7701,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
-  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
+  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
 }
 
 .core-shell-lead {
@@ -8018,19 +8005,6 @@ thead[data-stuck] > tr > th {
   box-shadow: inset 0 calc(-1 * var(--core-border-width)) 0 var(--core-border);
 }
 
-/* Drawn below 44 px on purpose; only the touch area reaches it. */
-@media (pointer: coarse) {
-  .core-mobile-float :is(.core-island-lead, .core-study-timer-pill), .core-tabs-tab, .core-table-header-control { position: relative; }
-
-  :where(.core-segmented-control-option, .core-island-button, .core-mobile-float .core-island-lead, .core-mobile-float .core-study-timer-pill, .core-tabs-tab, .core-table-header-control, .core-study-ai-entry)::before {
-    content: "";
-    position: absolute;
-    inset: min(0px, calc((100% - 2.75rem) / 2));
-  }
-  /* Half of it would lie beyond the screen edge. */
-  .core-study-ai-entry::before { inset-inline-start: -0.5rem; }
-}
-
 /* On phones a stuck head sits at the screen edge; the floating row (back, timer, island) stays away until it unsticks. */
 @media (max-width: 47.9375rem) {
   :root:has(thead[data-stuck]) .core-mobile-float {
@@ -8242,9 +8216,8 @@ thead[data-stuck] > tr > th {
   height: 2.25rem;
 }
 
-.core-mobile-float :is(.core-island-lead, .core-study-timer-pill) {
+.core-mobile-float .core-island-lead {
   height: 2.5rem;
-  min-height: 0;
 }
 
 .core-mobile-header:is([data-shell-mode="app"], [data-shell-scrolled]) .core-island-lead,
@@ -8486,6 +8459,10 @@ thead[data-stuck] > tr > th {
 
 .focus-visible\:rounded-inset:focus-visible {
   border-radius: var(--core-radius-inset);
+}
+
+.focus-visible\:opacity-100:focus-visible {
+  opacity: 1;
 }
 
 .focus-visible\:outline-none:focus-visible {
@@ -8789,18 +8766,6 @@ thead[data-stuck] > tr > th {
     left: 0.5rem;
   }
 
-  .max-sm\:order-1 {
-    order: 1;
-  }
-
-  .max-sm\:order-2 {
-    order: 2;
-  }
-
-  .max-sm\:order-3 {
-    order: 3;
-  }
-
   .max-sm\:order-last {
     order: 9999;
   }
@@ -8821,16 +8786,8 @@ thead[data-stuck] > tr > th {
     width: auto !important;
   }
 
-  .max-sm\:min-w-\[calc\(100\%-2\*var\(--core-button-height\)-1rem\)\] {
-    min-width: calc(100% - 2 * var(--core-button-height) - 1rem);
-  }
-
   .max-sm\:min-w-button {
     min-width: var(--core-button-height);
-  }
-
-  .max-sm\:flex-1 {
-    flex: 1 1 0%;
   }
 
   .max-sm\:basis-\[calc\(100\%-3\.5rem\)\] {
@@ -8863,6 +8820,14 @@ thead[data-stuck] > tr > th {
 
   .max-\[399px\]\:hidden {
     display: none;
+  }
+}
+
+@media (max-width: 359px) {
+
+  .max-\[359px\]\:px-3 {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
   }
 }
 
@@ -8911,10 +8876,6 @@ thead[data-stuck] > tr > th {
 
   .sm\:-mt-\[calc\(1\.5rem\+var\(--core-border-width\)-var\(--core-dialog-corner-inset\)\)\] {
     margin-top: calc(calc(1.5rem + var(--core-border-width) - var(--core-dialog-corner-inset)) * -1);
-  }
-
-  .sm\:mr-3 {
-    margin-right: 0.75rem;
   }
 
   .sm\:block {
@@ -8991,10 +8952,6 @@ thead[data-stuck] > tr > th {
 
   .sm\:flex-none {
     flex: none;
-  }
-
-  .sm\:shrink-0 {
-    flex-shrink: 0;
   }
 
   .sm\:basis-auto {
@@ -10068,11 +10025,6 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td><code>#web/…</code>, nur in Tests und Skripten</td>
 </tr>
 <tr>
-<td><code>apps/mobile/</code></td>
-<td>Android-Projekt der App; <code>npm run app:sync</code> legt den Web-Build hinein</td>
-<td>–</td>
-</tr>
-<tr>
 <td><code>packages/core/</code></td>
 <td>Lernregeln, Kartenmodell, Renderer, Importformate, KI-Verträge</td>
 <td><code>#core/…</code></td>
@@ -10095,7 +10047,6 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <ul>
 <li><code>screens/</code> und <code>ui/</code> laden Persistenz-, Sync- und Cloud-Module höchstens als Typ.</li>
 <li>APKG-Interna (Worker, Protokoll, ZIP, SQLite) nur über <code>apkgImport.ts</code>; <code>coreModel/</code> nur über <code>coreModel.ts</code>.</li>
-<li>Capacitor kennt nur <code>nativeApp.ts</code>.</li>
 <li><code>ui/</code> importiert nichts aus <code>screens/</code>.</li>
 <li><code>erratum/</code> (Feedback) nur über <code>appFeatureLoading.tsx</code>; im Startpaket allein <code>erratumShortcut.ts</code>, Köpfe über <code>ui/feedbackEntry.ts</code>. Kerntypen, Repository, Sync und Replica kennen es nicht.</li>
 <li><code>.ts</code>-Module direkt unter <code>apps/web/src/</code> außer <code>use*.ts</code> und <code>appScreenProps.ts</code> sowie alle Pakete kennen weder React noch <code>screens/</code> oder <code>ui/</code>.</li>
@@ -10125,7 +10076,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>Konto-IDs sind <code>uuid</code>: neue UUIDv7, feste UUIDv5 eines Namens (ADR-056).</li>
 <li>Fremdpayloads bleiben <code>unknown</code>, bis das besitzende Modul sie validiert; ohne zentrale Sammelvalidierung und Anbieter-Adapterebene.</li>
 <li>React kennt keine Parser-, Storage-, RLS-, Scheduler-, Provider- oder Persistenzdetails. Fehler des APKG-Workers bleiben sichtbar, ohne stillen Direktparser-Retry.</li>
-<li>Gerendertes HTML wird nie persistiert. Kartenrahmen führen kein Script aus und laden nichts von außen.</li>
+<li>Gerendertes HTML wird nie persistiert. Kartenrahmen führen kein Script aus und laden nichts von außen; Scripts der Vorlagen laufen nur im Interpreter (ADR-064).</li>
 <li>Ownership stammt aus Supabase Auth, nie aus veränderbaren User-Metadaten; RLS schützt jede Nutzertabelle.</li>
 </ul>
 <h2 id="architecture--inhalte-und-karten" class="core-heading-2" tabindex="-1">Inhalte und Karten <a class="docs-anchor" href="#architecture--inhalte-und-karten" aria-label="Link zu Inhalte und Karten">#</a></h2>
@@ -10182,10 +10133,13 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--kartendarstellung" class="core-heading-2" tabindex="-1">Kartendarstellung <a class="docs-anchor" href="#architecture--kartendarstellung" aria-label="Link zu Kartendarstellung">#</a></h2>
 <ul>
 <li><code>notePresentation.ts</code> rendert validierte <code>Note</code>/<code>Card</code>-Paare asynchron. Das Ergebnis trägt <code>srcdoc</code>, zugänglichen Text, Medienverweise, Interaktionen, Diagnosen und das Layout <code>core</code> oder <code>original</code>.</li>
-<li><code>presentationFrame.ts</code> besitzt das gemeinsame CSP-Gerüst und die Auflösung zu <code>blob:</code>/<code>data:</code>-URLs. <code>CardPresentationSurface</code> zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als <code>blob:</code> vom Host; der Rahmen lädt nichts nach.</li>
-<li><code>ui/NoteCardContent.tsx</code> ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien kommen aus <code>note.media</code>. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als <code>data-*</code> (Feedback).</li>
-<li>Feld-HTML durchläuft <code>sanitizeNoteHtml</code>, Vorlagen-HTML <code>sanitizeLayoutHtml</code> (<code>htmlSafety.ts</code>). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.</li>
-<li>Originallayout (ADR-047): Die Regel steht einmal in <code>originalLayout.ts</code>, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über <code>NoteLayoutContext</code>, den die App an die replizierten <code>noteTypeSources</code> und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose.</li>
+<li><code>presentationFrame.ts</code> besitzt das gemeinsame CSP-Gerüst und die Auflösung zu <code>blob:</code>/<code>data:</code>-URLs. <code>CardPresentationSurface</code> zeigt das Ergebnis im Sandbox-Iframe; Schriften kommen als <code>blob:</code> vom Host; der Rahmen lädt nichts nach. Vor dem Anzeigen begrenzt <code>limitNesting</code> (<code>frameNesting.ts</code>), wie tief Raster und Elemente verschachtelt sind (ADR-064). Eingebettete Webseiten macht die Bereinigung über <code>embeddedPages.ts</code> zu Links (ADR-065).</li>
+<li><code>ui/NoteCardContent.tsx</code> ist der einzige Host für Review, Vorschau, Kartenverwaltung, Erstellung und Importvorschau und besitzt nur transienten Zustand. Medien nennt <code>shownMedia</code>: die des Inhalts und die seines Notiztyps. Sein Wurzelelement nennt Inhalt, Karte und Revisionen als <code>data-*</code> (Feedback).</li>
+<li>Feld-HTML durchläuft <code>sanitizeNoteHtml</code>, beim Speichern generisch übersetzter Notizen <code>sanitizeStyledNoteHtml</code>, das ihre Inline-Gestaltung für das Originallayout behält; Vorlagen-HTML durchläuft <code>sanitizeLayoutHtml</code> (<code>htmlSafety.ts</code>). Eingabevergleich und Auswahlauswertung bleiben reine Helfer des Renderers.</li>
+<li><code>safeTemplate.ts</code> liefert mit <code>visibleTemplate</code> die Vorlage ohne Scripts, Bedienelemente und alles, was ihr CSS auf der Seite versteckt, aber mit den Wörtern aus <code>::before</code> und <code>::after</code>. <code>visibleField</code> wertet dasselbe CSS im Inhalt eines Felds aus. Daraus bestimmt der Übersetzer die Fragefelder und der Renderer den Vorlagenaufbau im CoRe-Design; Varianten und die Feldliste folgen den Feldrollen.</li>
+<li>Originallayout (ADR-047): Die Regel steht einmal in <code>originalLayout.ts</code>, das auch der Importbericht nutzt. Der Host liest Vorlage und Stapelpfad über <code>NoteLayoutContext</code>, den die App an die replizierten <code>noteTypeSources</code> und die Importvorschau an ihre Vorlage bindet; bei leerer Vorderseite gilt das CoRe-Design mit Diagnose. Unter dem CSS des Stapels liegt Ankis Grundgestaltung aus <code>presentationFrame.ts</code> (Schriftgröße, Ränder, Links, Hintergrund), weil Vorlagen darauf aufbauen.</li>
+<li>Karten-Scripts (ADR-064): <code>renderCard</code> gibt beide Seiten in Ankis Markup an <code>CardScripts</code> (<code>cardScriptProtocol.ts</code>) und macht aus dem Ergebnis über <code>sanitizeScriptedHtml</code> das Originallayout. <code>apps/web/src/cardScripts.ts</code> liefert Startwert, Dateien des Pakets und Klicks und lädt den Worker mit <code>cardScriptEngine.wasm</code> erst bei der ersten Karte, die ihn braucht, oder mit dem Offline-Download eines Stapels. Jede Karte bekommt eine frische Kopie des vorbereiteten Speichers; ein Klick setzt eine Kopie des Stands fort, den er sonst neu abspielen würde. Klicks kommen vor Karten dran, die nur vorbereitet werden. <code>packages/core/engine/</code> hält die Quellen dieser Datei: C-Anbindung, Zählwerk und das nachgebildete Dokument (<code>document.ts</code>), das im Interpreter läuft und keinen App-Code importiert. Bedienbare Elemente tragen im Rahmen <code>data-core-target</code>; <code>CardPresentationSurface</code> meldet Klicks darauf an den Host, der die Karte neu rendert.</li>
+<li>Eigene Elemente und Attribute eines Autors stehen im Rahmen unter Namen mit Bindestrich (<code>x-…</code>, <code>data-x-…</code>), denen kein Browser je eine Bedeutung gibt; das CSS folgt.</li>
 <li>Vorgerenderte Ergebnisse und aufgelöste Medien werden je Inhaltsobjekt bzw. Medienmenge geteilt; Varianten sind eigene Objekte und teilen nichts mit ihrem Original.</li>
 </ul>
 <h2 id="architecture--persistenz-sync-und-medien" class="core-heading-2" tabindex="-1">Persistenz, Sync und Medien <a class="docs-anchor" href="#architecture--persistenz-sync-und-medien" aria-label="Link zu Persistenz, Sync und Medien">#</a></h2>
@@ -10229,21 +10183,6 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Theme-Präferenz</td>
 </tr>
 <tr>
-<td><code>core.learnReminder.v1</code></td>
-<td>App</td>
-<td>Uhrzeit der Lernerinnerung; fehlt, wenn sie aus ist</td>
-</tr>
-<tr>
-<td><code>core.liveLearning.v1</code>, <code>core.appIconCount.v1</code></td>
-<td>App</td>
-<td><code>off</code>, wenn laufendes Lernen oder die Zahl am App-Symbol aus ist</td>
-</tr>
-<tr>
-<td><code>core-learn-status</code></td>
-<td>App, <code>SharedPreferences</code></td>
-<td>Tagesziel für das Widget bis zum Ende des Lerntags; leer ohne Konto</td>
-</tr>
-<tr>
 <td><code>core.replica.account</code></td>
 <td>Browser</td>
 <td>Konto, dessen Datenbank der nächste Start vorab öffnet</td>
@@ -10273,7 +10212,6 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <li>Hydrierung lädt begrenzte Karten- und Lernfenster samt Inhalten (<code>hydrate_account_cards</code>). Ein Kartenkörper ist aktuell, wenn Körper-, Lernstands- und Abhängigkeitsrevision zum Katalog passen.</li>
 <li>Die Kartenverwaltung lädt einen Inhalt immer mit allen Geschwistern; offline geht das nur bei vollständigem Katalog.</li>
 <li>Offline-Downloads pinnen Karten, Inhalte, Varianten und hashgeprüfte Medien. Die Quota-Bereinigung entfernt ab 80 % bis 70 % nur ungepinnte, bestätigte Kartenkörper und Medien nach letzter Nutzung, nie Medien mit ausstehendem Upload, und läuft nie parallel.</li>
-<li><code>supplyDevice</code> füllt nur die App voraus und endet bei 70 % des Speichers, damit es der Bereinigung nicht entgegenarbeitet.</li>
 </ul>
 <h3 id="architecture--cloud-schnittstellen" class="core-heading-3" tabindex="-1">Cloud-Schnittstellen <a class="docs-anchor" href="#architecture--cloud-schnittstellen" aria-label="Link zu Cloud-Schnittstellen">#</a></h3>
 <ul>
@@ -10366,9 +10304,10 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tbody></table>
 <h3 id="architecture--medien" class="core-heading-3" tabindex="-1">Medien <a class="docs-anchor" href="#architecture--medien" aria-label="Link zu Medien">#</a></h3>
 <ul>
-<li>Medien liegen privat unter <code>&lt;userId&gt;/&lt;sha1&gt;</code> im Bucket <code>core-media</code>; <code>media_files</code> registriert jede Datei einmal je Konto, <code>note_media</code> folgt per Trigger <code>notes.media</code>.</li>
+<li>Medien liegen privat unter <code>&lt;userId&gt;/&lt;sha1&gt;</code> im Bucket <code>core-media</code>; <code>media_files</code> registriert jede Datei einmal je Konto, <code>note_media</code> folgt per Trigger <code>notes.media</code>. Dateien einer Vorlage stehen einmal am Notiztyp (<a href="reference.html#decisions--adr-066--vorlagendateien-einmal-je-notiztyp">ADR-066</a>).</li>
 <li>Inhalte speichern nur Namen und SHA-1, keine Bytes, Tokens oder Signed URLs. Uploads warten auf bestätigte Cloud-Eltern.</li>
-<li>Vorlagenmedien mit <code>_</code>-Präfix stehen in <code>notes.media</code> jedes Inhalts ihres Notiztyps und überleben Bearbeiten und Bereinigen, damit das Originallayout offline und vor der Freigabe geschützt bleibt.</li>
+<li>Vorlagendateien (<code>_</code>-Präfix) nennt <code>media</code> in <code>note_type_sources.definition</code>, sobald ein Inhalt seine Vorlage zeigt. Freigabe und Offline-Manifest rechnen sie jedem Inhalt des Notiztyps zu. Ein weiterer Import ergänzt das Verzeichnis und löscht nichts daraus. Bringt der Abgleich neue Dateien, gelten Downloads von Stapeln mit Inhalten dieses Notiztyps als veraltet.</li>
+<li>In <code>notes.media</code> stehen nur Vorlagendateien mit Feldwert im Namen und die aus älteren Importen. Sie überleben Bearbeiten und Bereinigen; ein Reimport ergänzt fehlende auch bei unverändertem Inhalt.</li>
 </ul>
 <h3 id="architecture--katalog-und-suche" class="core-heading-3" tabindex="-1">Katalog und Suche <a class="docs-anchor" href="#architecture--katalog-und-suche" aria-label="Link zu Katalog und Suche">#</a></h3>
 <ul>
@@ -10381,6 +10320,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h3 id="architecture--kartenverwaltung" class="core-heading-3" tabindex="-1">Kartenverwaltung <a class="docs-anchor" href="#architecture--kartenverwaltung" aria-label="Link zu Kartenverwaltung">#</a></h3>
 <ul>
 <li>Seitenabfragen der Kartenliste warten auf das Nachlesen geänderter Zeilen in den Suchindex, damit keine Seite einen veralteten Stand zeigt.</li>
+<li>Bringt ein Abgleich Karten oder Inhalte von einem anderen Gerät oder Tab, bleibt eine offene Kartenliste stehen, bis alle geladenen Seiten neu gelesen sind, und wechselt dann in einem Schritt. Zurückkommende eigene Änderungen lösen das nicht aus.</li>
 <li>Massenaktionen planen über <code>coreModel.ts</code> und schreiben mit einem Repository-Aufruf; Lernstandsänderungen laufen als manuelle Ereignisse. Rückgängig stellt nur Werte zurück, die noch dem Ergebnis entsprechen, Lernstände nur bei unveränderter <code>studyRevision</code>.</li>
 <li>Suchen und Ersetzen ändert nur Text zwischen HTML-Tags und plant jeden Inhalt über <code>coreModel.ts</code>; Inhalte, deren Kartenmenge sich ändern würde, bleiben unverändert.</li>
 <li><code>is:duplicate</code> kennt nur der vollständige lokale Katalog, nicht die Cloud. Vor dem Laden des Cloud-Tag-Verzeichnisses wird die Outbox gesendet.</li>
@@ -10397,7 +10337,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--api-vertrag" class="core-heading-2" tabindex="-1">API-Vertrag <a class="docs-anchor" href="#architecture--api-vertrag" aria-label="Link zu API-Vertrag">#</a></h2>
 <ul>
 <li><code>POST /api/ai/card-variant</code>, <code>/card-help</code>, <code>/summary</code> und <code>/source-cards</code> sind die einzigen CoRe-Serverendpunkte. Sie teilen <code>server/aiRoute.ts</code>, der Browser ruft sie über <code>aiRouteRequest.ts</code>; <code>npm run dev</code> stellt sie per Vite-Middleware bereit.</li>
-<li>Jede Route verlangt Same Origin oder die Herkunft der Android-App (<code>https://localhost</code>), einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit <code>no-store</code>, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.</li>
+<li>Jede Route verlangt Same Origin, einen Supabase-Bearer (lokal gegen die gecachten JWKS geprüft) und den Serverschlüssel, bevor sie den begrenzten Body liest; sie antwortet mit <code>no-store</code>, erzeugt genau einen erzwungenen Tool Call und loggt dessen Kosten auch bei verworfener Antwort.</li>
 <li>Nach der Prüfung der Eingabe belegt die Route einen Platz im <a href="specs.html#specs--kontingent-und-tarif">Kontingent</a> des Kontos und meldet danach, ob ein Ergebnis entstand (<code>server/aiQuota.ts</code>). Ohne freien Platz antwortet sie mit 403, ohne den Anbieter zu fragen (<code>quota_exhausted</code>, <code>not_in_plan</code>); ist das Kontingent nicht prüfbar, mit 503. Die Anfragen eines Quiz oder Quellenauftrags tragen dieselbe <code>job.id</code>.</li>
 <li>Eingaben, Grenzen, Fristen und Antwortprüfung stehen in den <code>ai*Contract.ts</code>.</li>
 <li>Modell: <code>OPENROUTER_MODEL</code> (<code>server/aiRoute.ts</code>), für Varianten je Kartenart <code>CARD_VARIANT_MODELS</code>; Reasoning je Route; ZDR, <code>data_collection: &quot;deny&quot;</code>; ohne Katalog und Fallback (ADR-011).</li>
@@ -10406,28 +10346,30 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="architecture--import-und-übersetzung" class="core-heading-2" tabindex="-1">Import und Übersetzung <a class="docs-anchor" href="#architecture--import-und-übersetzung" aria-label="Link zu Import und Übersetzung">#</a></h2>
 <h3 id="architecture--ablauf" class="core-heading-3" tabindex="-1">Ablauf <a class="docs-anchor" href="#architecture--ablauf" aria-label="Link zu Ablauf">#</a></h3>
 <ul>
-<li>Der Worker liest die Datei mit <code>readAnkiPackage</code> (ZIP64, Einträge einzeln aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen.</li>
-<li>Beim Commit reicht er Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker, der je Chunk Zeilen, Suchtext (ohne DOM) und Outbox in einer Transaktion schreibt; der Main Thread speichert die SHA-1-geprüften Medien gebündelt und zeigt den Fortschritt. Der ZIP-Leser liest blockweise voraus: Einzelne kleine Zugriffe kosten auf Android je rund 40 ms.</li>
+<li>Der Worker öffnet die Datei mit <code>openAnkiPackage</code> (ZIP64, nur gebrauchte Bereiche aus dem Blob), übersetzt einmal und hält den Graphen bis Commit oder Verwerfen. Medien prüft er, während die Datenbank entpackt.</li>
+<li>Rust (<code>packages/core/rust</code>, ADR-063) entpackt Zstandard, liest die SQLite-Datei und gibt Blöcke aus höchstens 500 Notizen mit allen ihren Karten und Bewertungen aus. Jeder Block lässt sich allein übersetzen: <code>translatePackageFile</code> verteilt sie bei Paketen mit mehr als 16 Blöcken auf zwei <code>apkgTranslationWorker</code> und fügt die Teile in Paketreihenfolge zusammen. Alle Threads leiten die IDs von Stapeln und Notiztypen aus demselben Startwert ab. Fertige Teile liegen bei großen Paketen gepackt im Speicher.</li>
+<li><code>ankiCollection.ts</code> ist der einzige Aufrufer des WebAssembly-Moduls. Größen und Verweise aus dem Paket sind bis zu ihrer Prüfung unglaubwürdig; ein beschädigtes Paket endet mit einer Meldung. Je Paket entsteht eine eigene Instanz, ihr Speicher geht mit ihr.</li>
+<li>Beim Commit reicht der Worker Chunks in Fremdschlüsselreihenfolge direkt an den Datenbank-Worker. Der schreibt die ersten Karten sofort und danach bis zu vier Chunks samt Suchtext (ohne DOM) und Outbox je Transaktion, solange kein anderer Aufruf wartet. Der Main Thread speichert daneben die SHA-1-geprüften Medien in Gruppen und zeigt den Fortschritt. Ein Medienfehler beendet den Import erst nach den Karten.</li>
 <li>Die flüchtige Importsitzung überlebt interne Navigation; nach Neuladen oder Abmelden laufen nur Outbox und Medienqueue weiter. <code>interruptedImport</code> (Meta-Store) vermerkt eine begonnene Übernahme bis zu ihrem Ende. Die Cloud-Bestätigung je Import wiederholt sich nach jedem gespeicherten Sync, auch im nächsten Arbeitsbereich des Kontos.</li>
 </ul>
 <h3 id="architecture--reimport" class="core-heading-3" tabindex="-1">Reimport <a class="docs-anchor" href="#architecture--reimport" aria-label="Link zu Reimport">#</a></h3>
 <ul>
-<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest.</li>
+<li>Reimport ordnet Inhalte per Anki-GUID und Karten per Anki-Karten-ID zu, lokal und über <code>load_reimport_targets</code>; persistierte IDs stehen vor dem Schreiben fest. Notizen eines Pakets mit derselben GUID bleiben wie in Anki getrennt: Jede gespeicherte steht für höchstens eine davon, erkannt an der Anki-Karten-ID oder an gleichem Inhalt; sonst entsteht eine neue.</li>
 <li>Paketbewertungen gehen nur an neue Karten, mit <code>resume</code> an alle; Ereignis-IDs sind stabil. Tags werden dreiseitig gegen <code>importedTags</code> zusammengeführt; eine Notiz mit <code>mod</code> älter als <code>importedAnkiModifiedAt</code> schreibt nichts.</li>
 <li>Vorhandene Stapel behalten Name, Oberstapel und Einstellungen; ohne Anki-ID erkennt sie der Reimport an Oberstapel und Name. Neue entstehen unter dem Pfad ihres persistierten Oberstapels.</li>
 </ul>
 <h3 id="architecture--note-übersetzung" class="core-heading-3" tabindex="-1">Note-Übersetzung <a class="docs-anchor" href="#architecture--note-übersetzung" aria-label="Link zu Note-Übersetzung">#</a></h3>
 <ul>
-<li>Die Übersetzer-Registry erkennt in fester Reihenfolge: native Bildverdeckung, „Multiple Choice for Anki“, Image Occlusion Enhanced, AnKing-/Ankizin-Familie, Anki-Standardtypen, generischer Übersetzer. Jeder Inhalt trägt <code>translator: { id, version }</code>.</li>
+<li>Die Übersetzer-Registry erkennt in fester Reihenfolge: native Bildverdeckung, „Multiple Choice for Anki“, Quizvorlagen mit einem Feld je Option oder einem für alle und Buchstaben, Ziffern, einer Markierung je Option oder der ersten Option als Lösung, deren Script die Optionen aufbaut (Notizen ohne solche Lösung gehen an den generischen Übersetzer), Image Occlusion Enhanced, AnKing-/Ankizin-Familie, Anki-Standardtypen, generischer Übersetzer. Jeder Inhalt trägt <code>translator: { id, version }</code>.</li>
 <li>Standardtypen zählen nur mit unveränderten Standardvorlagen, weil Anki <code>originalStockKind</code> auch an geklonte Notiztypen vergibt.</li>
 <li>Der generische Übersetzer leitet Feldrollen aus der Position im Template ab, das <code>compileSafeTemplate</code> ohne Scripts auswertet. Ein Inhalt, der zu keinem Übersetzer passt, wird Feldliste (<code>field-list</code>), statt verloren zu gehen.</li>
 <li>Der Lernstand folgt einem FSRS-7-Replay der vollständigen Historie, sonst Ankis FSRS-Gedächtnis, klassischem Intervall oder bleibt neu.</li>
-<li>Medien zählen nur aus <code>src</code>, <code>poster</code> und <code>[sound:…]</code>; je SHA-1 bleibt eine Datei, nur referenzierte kommen mit.</li>
+<li>Medien zählen nur aus <code>src</code>, <code>poster</code> und <code>[sound:…]</code>; je SHA-1 bleibt eine Datei, nur referenzierte kommen mit. Vorlagen mit Scripts behalten dazu jede Datei mit <code>_</code> am Anfang, deren Name in Vorlage, CSS oder einem ihrer Scripts steht.</li>
 <li><code>noteTypeSources</code> (Vorlage je Notiztyp) und <code>noteSources</code> (rohe Feldwerte je Inhalt) sind die Eingabe jeder Neuübersetzung. Ankis Format- und Templatedetails stehen in der <a href="reference.html#anki-format-analysis--document">Anki-Referenz</a>.</li>
 </ul>
 <h3 id="architecture--neuübersetzung" class="core-heading-3" tabindex="-1">Neuübersetzung <a class="docs-anchor" href="#architecture--neuübersetzung" aria-label="Link zu Neuübersetzung">#</a></h3>
 <ul>
-<li><code>TRANSLATOR_VERSIONS</code> nennt die Version je Übersetzer. Nach dem Sync prüft <code>runAccountRetranslation</code> einmal je Übersetzerstand und Gerät die Kandidaten aus <code>list_retranslation_candidates</code>.</li>
+<li><code>TRANSLATOR_VERSIONS</code> nennt die Version je Übersetzer. Nach dem Sync prüft <code>runAccountRetranslation</code> einmal je Übersetzerstand und Gerät die Kandidaten aus <code>list_retranslation_candidates</code>. Vorher lädt es alle Notiztypen neu, weil eine ältere App beim Abgleich verwirft, was sie davon nicht kennt.</li>
 <li>Karten behalten Identität und Lernstand. Würde eine Karte mit Lernstand entfallen, fehlt die Eingabe (Image Occlusion Enhanced) oder wartet eine lokale Änderung, bleibt der Inhalt unverändert.</li>
 <li>Geschrieben werden nur geänderte Inhalte, mit <code>importedContentRevision</code> = <code>contentRevision</code>.</li>
 </ul>
@@ -10517,20 +10459,8 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>gemeinsame UI, semantische Tokens und Theme-Präferenz (<a href="../apps/web/src/ui/README.md">UI-Module</a>, <a href="ui-elements.html">UI-Elements</a>)</td>
 </tr>
 <tr>
-<td><code>appFeatureLoading.tsx</code>, <code>appFeaturePreload.ts</code>, <code>useFeaturePreloading.ts</code></td>
+<td><code>appFeatureLoading.tsx</code>, <code>appFeaturePreload.ts</code></td>
 <td>gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht</td>
-</tr>
-<tr>
-<td><code>platform.ts</code>, <code>nativeApp.ts</code>, <code>nativeSessionStore.ts</code></td>
-<td>was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen, Vorausladen, Anzeigen außerhalb der App); <code>nativeApp.ts</code> kennt als einziges Modul Capacitor und lädt nur im App-Build</td>
-</tr>
-<tr>
-<td><code>learnReminders.ts</code>, <code>outsideApp.ts</code>, <code>useOutsideApp.ts</code></td>
-<td>Lernerinnerungen, Widget, laufendes Lernen und Zahl am App-Symbol: Inhalte, Aktualisierung beim Verlassen, Tippen darauf</td>
-</tr>
-<tr>
-<td><code>dailyGoal.ts</code></td>
-<td>Zahl und Worte des Tagesziels für <code>Heute</code> und das Widget</td>
 </tr>
 <tr>
 <td><code>pwa.ts</code>, <code>apps/web/public/sw.js</code>, <code>sharedFile.ts</code></td>
@@ -10603,7 +10533,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 </tr>
 <tr>
 <td><code>useVariantStock.ts</code></td>
-<td>Variantenvorrat der nächsten Karten jedes Stapels außerhalb der Sitzung</td>
+<td>Variantenvorrat der ersten Karten jedes Stapels außerhalb der Sitzung, größer für den geöffneten</td>
 </tr>
 </tbody></table>
 <h3 id="modules--befehle" class="core-heading-3" tabindex="-1">Befehle <a class="docs-anchor" href="#modules--befehle" aria-label="Link zu Befehle">#</a></h3>
@@ -10713,8 +10643,20 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer</td>
 </tr>
 <tr>
+<td><code>cardScripts.ts</code>, <code>cardScriptWorker.ts</code>, <code>cardScriptEngine.ts</code>, <code>cardScriptProtocol.ts</code>, <code>packages/core/engine/</code></td>
+<td>Scripts importierter Karten: Client, Worker, Interpreter, Vertrag und Quellen des Interpreters</td>
+</tr>
+<tr>
 <td><code>apkgImport.ts</code>, <code>apkgNoteTranslation.ts</code>, <code>importRetranslation.ts</code></td>
 <td>APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung</td>
+</tr>
+<tr>
+<td><code>apkgImportInternal.ts</code>, <code>apkgImportGraph.ts</code>, <code>apkgTranslation.ts</code></td>
+<td>Paket öffnen, Blöcke auf Threads verteilen und gepackt halten; privat hinter <code>apkgImport.ts</code></td>
+</tr>
+<tr>
+<td><code>ankiCollection.ts</code>, <code>packages/core/rust</code></td>
+<td>Anki-Datenbank und Zstandard in WebAssembly (ADR-063)</td>
 </tr>
 <tr>
 <td><code>textImport.ts</code></td>
@@ -10774,16 +10716,12 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <td>Hydrierung, Kartenseiten und Suche, Offline-Download, Quota-Bereinigung</td>
 </tr>
 <tr>
-<td><code>deviceSupply.ts</code>, <code>useDeviceSupply.ts</code></td>
-<td>Vorausladen der App: alle Kartenkörper, im WLAN Medien der nächsten Tage</td>
-</tr>
-<tr>
 <td><code>workspaceReplica.ts</code></td>
 <td>Datensatzformen der Replica (Katalogzeile, Kartenkörper, Status)</td>
 </tr>
 <tr>
 <td><code>host.ts</code></td>
-<td>Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher), Adresse der Website für KI-Routen und E-Mail-Links; einzige Abfrage der Verbindung außerhalb von React</td>
+<td>Browserfunktionen, die Lernregeln und Datenzugriff nutzen, wenn es sie gibt (Fenster, Dokument, Verbindung, Speicher); einzige Abfrage der Verbindung außerhalb von React</td>
 </tr>
 <tr>
 <td><code>syncEngine.ts</code>, <code>syncMutationPlanner.ts</code></td>
@@ -10885,8 +10823,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-035--apkg-kompatibilitätsmatrix-als-abnahmevertrag" class="core-heading-2" tabindex="-1">ADR-035 — APKG-Kompatibilitätsmatrix als Abnahmevertrag <a class="docs-anchor" href="#decisions--adr-035--apkg-kompatibilitätsmatrix-als-abnahmevertrag" aria-label="Link zu ADR-035 — APKG-Kompatibilitätsmatrix als Abnahmevertrag">#</a></h2>
 <p>Einzelne Testpakete übersehen Wechselwirkungen von Format, Medien und Lernstand. Eine erzeugte Matrix mit maschinenlesbaren Erwartungen und ein lokaler Realwelt-Korpus ergänzen sich. Anki-Bibliotheken dienen ausschließlich der Fixture-Erzeugung. Bekannte Lücken stehen als offene Erwartungen in der Matrix. Ein Übersetzer ist erst mit grüner Matrixzeile fertig. Realwelt-Stapel bleiben lokal.</p>
 <h2 id="decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" class="core-heading-2" tabindex="-1">ADR-036 — Native App als lokale Vollreplik mit Capacitor <a class="docs-anchor" href="#decisions--adr-036--native-app-als-lokale-vollreplik-mit-capacitor" aria-label="Link zu ADR-036 — Native App als lokale Vollreplik mit Capacitor">#</a></h2>
-<p>Vollständiges Offline-Lernen auf Android und iOS leistet eine Capacitor-App mit derselben Oberfläche und demselben Umfang wie im schmalen Browser, Großimporte eingeschlossen. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten.</p>
-<p>Die Webseiten liegen in der App und starten ohne Netz; eine Hülle, die nur die Website öffnet, könnte das nicht. SQLite bleibt die Web-Fassung (ADR-034): Im WebView misst sie sich wie im Browser, eine native Anbindung wäre eine zweite Datenschicht. <code>@capacitor/core</code> und <code>@capacitor/android</code> sind die Hülle, <code>@capacitor/app</code> liefert die Zurück-Taste, <code>@capacitor/local-notifications</code> die Lernerinnerungen samt Berechtigung und Neuplanung nach einem Neustart des Geräts. Anmeldung, Dateien und Anzeigen außerhalb der App übernehmen kleine eigene Plugins: Die Sitzung liegt mit einem Schlüssel aus dem Android-Keystore verschlüsselt und wandert in keine Gerätesicherung; ein fremdes Plugin sähe das Sitzungstoken. Widget und Benachrichtigungen zeigen nur Zahlen, Worte und den Stapelnamen, nie Kartentext; gerechnet wird allein in der Webschicht. Links aus E-Mails führen auf die Website, bis die Signatur für App-Links feststeht.</p>
+<p>Für vollständiges Offline-Lernen auf iOS und Android ist eine lokale Capacitor-App mit SQLite und allen Medien vorgesehen. Großimporte bleiben am Computer. Supabase bleibt kanonisch. Daher Domänenlogik browserunabhängig, Kartenmodell relational abbildbar und Darstellung skriptfrei halten. Die Umsetzung steht aus.</p>
 <h2 id="decisions--adr-038--anmeldung-und-sitzungsstart" class="core-heading-2" tabindex="-1">ADR-038 — Anmeldung und Sitzungsstart <a class="docs-anchor" href="#decisions--adr-038--anmeldung-und-sitzungsstart" aria-label="Link zu ADR-038 — Anmeldung und Sitzungsstart">#</a></h2>
 <p>Ein lokaler Passwortprüfer würde eine zweite Identität schaffen. Nur Supabase authentifiziert. Die gespeicherte Sitzung erlaubt einen schnellen Start mit paralleler Bestätigung. Bis dahin nur serverseitig autorisierte Abrufe, bei Ablehnung zurück zur Anmeldung. Magic Link bleibt bis zur Freigabe deaktiviert.</p>
 <h2 id="decisions--adr-039--core-modus-anaus-und-variantenkette" class="core-heading-2" tabindex="-1">ADR-039 — CoRe-Modus An/Aus und Variantenkette <a class="docs-anchor" href="#decisions--adr-039--core-modus-anaus-und-variantenkette" aria-label="Link zu ADR-039 — CoRe-Modus An/Aus und Variantenkette">#</a></h2>
@@ -10902,7 +10839,7 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <h2 id="decisions--adr-045--tags-flaggen-und-lernbremse-ankitreu-speichern" class="core-heading-2" tabindex="-1">ADR-045 — Tags, Flaggen und Lernbremse ankitreu speichern <a class="docs-anchor" href="#decisions--adr-045--tags-flaggen-und-lernbremse-ankitreu-speichern" aria-label="Link zu ADR-045 — Tags, Flaggen und Lernbremse ankitreu speichern">#</a></h2>
 <p>Tags dürfen weder Inhaltsänderungen vortäuschen noch beim Reimport verloren gehen. Deshalb bleiben Anki-Semantik und Rohwerte erhalten. Der Abgleich nutzt den letzten Import als dritte Vergleichsbasis. Flaggennamen fehlen im APKG.</p>
 <h2 id="decisions--adr-047--originallayout-importierter-karten" class="core-heading-2" tabindex="-1">ADR-047 — Originallayout importierter Karten <a class="docs-anchor" href="#decisions--adr-047--originallayout-importierter-karten" aria-label="Link zu ADR-047 — Originallayout importierter Karten">#</a></h2>
-<p>Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Aktive Inhalte bleiben ausgeschlossen. Die <a href="specs.html#specs--kartendarstellung">Darstellungsregeln</a> gelten geräteübergreifend.</p>
+<p>Feldrollen allein verlieren die Struktur individueller Vorlagen. Geeignete generisch übersetzte Inhalte nutzen deshalb ihr eigenes CSS im bestehenden isolierten Rahmen. Vorlagen mit Scripts folgen ADR-064. Die <a href="specs.html#specs--kartendarstellung">Darstellungsregeln</a> gelten geräteübergreifend.</p>
 <h2 id="decisions--adr-048--kartensuche-lokal-über-den-vollständigen-katalog" class="core-heading-2" tabindex="-1">ADR-048 — Kartensuche lokal über den vollständigen Katalog <a class="docs-anchor" href="#decisions--adr-048--kartensuche-lokal-über-den-vollständigen-katalog" aria-label="Link zu ADR-048 — Kartensuche lokal über den vollständigen Katalog">#</a></h2>
 <p>Netzlaufzeit verhindert schnelle interaktive Suche. Gesucht wird deshalb nur lokal in einem Speicherindex über den Katalog. Eine zweite Suche in der Cloud für den unvollständigen Katalog entfiel (ADR-060): Sie musste jede Suchregel doppelt führen, und das Verzeichnis ist nach Sekunden vollständig. Die Dublettensuche braucht den vollständigen Katalog. Feldtexte werden pro Inhalt übertragen, damit Bewertungen sie nicht erneut laden.</p>
 <p><code>prop:r</code> (Abrufwahrscheinlichkeit) entfällt, weil sie sich mit der Uhrzeit ändert; <code>is:buried</code> umfasst nur manuell zurückgestellte Karten, weil zurückgestellte Geschwister erst beim Aufbau der Sitzung entstehen. <code>npm run benchmark:search</code> hält das Budget fest (p95 höchstens 100 ms, erste Suche höchstens 250 ms bei 50.000 Karten).</p>
@@ -10950,6 +10887,45 @@ Produktverhalten: <a href="specs.md">Specs</a>. Ist-Stand: <a href="index.html#s
 <p>Die KI-Routen laufen in mehreren Instanzen ohne gemeinsamen Speicher; deshalb zählt die Datenbank je Konto, Funktion und Kalendermonat (UTC). Eine Route belegt vor der Anfrage an den Anbieter einen Platz und meldet danach das Ergebnis. Belegte Plätze zählen gegen die Grenze, damit parallele Anfragen sie nicht überziehen; verbraucht ist ein Platz erst mit einem Ergebnis. Stirbt eine Route, wird ihr Platz nach fünf Minuten frei. Bricht die Person ab, endet auch die Anfrage an den Anbieter, und nichts zählt.</p>
 <p>Ein Quiz und Karten aus einer Quelle bestehen aus vielen Anfragen. Sie tragen eine gemeinsame Auftrags-ID des Browsers und zählen einmal, mit den ersten Karten. Der Preis: Ein manipulierter Client kann in einem Auftrag bis zu 1.000 Anfragen bündeln. Damit Fehlversuche und Vorarbeiten ohne Ergebnis nicht unbegrenzt Kosten verursachen, darf ein Konto je Monat höchstens fünfmal so viele Aufträge beginnen, wie sein Kontingent Ergebnisse erlaubt. Verwirft erst der Browser ein Ergebnis, etwa eine schon vorhandene Variante, hat die Route es bereits gezählt.</p>
 <p>Zähler und Tarif liegen in Tabellen, die über die Schnittstelle nicht erreichbar sind. Belegen und Melden verlangt zwei Nachweise zugleich: das Token der Person und einen Schlüssel, den nur die Routen kennen (<code>CORE_SERVER_KEY</code>; die Datenbank speichert seinen Hash). Allein öffnet er nichts, anders als ein Admin-Schlüssel, der alle Konten öffnen würde. Im Testbetrieb wählt jedes Konto seinen Tarif selbst.</p>
+<h2 id="decisions--adr-063--anki-datenbank-lesen-in-rust-übersetzen-in-typescript" class="core-heading-2" tabindex="-1">ADR-063 — Anki-Datenbank lesen in Rust, übersetzen in TypeScript <a class="docs-anchor" href="#decisions--adr-063--anki-datenbank-lesen-in-rust-übersetzen-in-typescript" aria-label="Link zu ADR-063 — Anki-Datenbank lesen in Rust, übersetzen in TypeScript">#</a></h2>
+<p>Der Import großer Pakete kostete im Browser vor allem drei Dinge: Übersetzen in einem Thread, tausende kleine Dateizugriffe und das Speichern. Der frühere SQLite-Leser in TypeScript machte nur rund 5 % aus.</p>
+<ul>
+<li><strong>In Rust liegt</strong>, was Bytes verarbeitet: Zstandard, SQLite-Seiten und Records, die Zuordnung von Karten und Bewertungen zu ihren Notizen und die Ausgabe in Blöcken. Erst diese Blöcke erlauben es, in mehreren Threads zu übersetzen, ohne die Datenbank zu kopieren.</li>
+<li><strong>In TypeScript bleiben</strong> Bereinigung und Übersetzungsregeln. Anzeige, Editor und Neuübersetzung nutzen dieselben Funktionen; eine zweite Fassung in Rust müsste jede Regeländerung doppelt nachvollziehen, und Abweichungen wären Sicherheitslücken. Deflate, SHA-1 und das Packen der Teile erledigt der Browser nativ.</li>
+<li><strong>Ein Weg:</strong> Der TypeScript-Leser und <code>fzstd</code> sind entfallen. Fehlt WebAssembly, scheitert der Import sichtbar; der Kartenspeicher braucht es ohnehin.</li>
+<li><strong>Eingecheckte Binärdatei:</strong> CI und Vercel haben kein Rust. <code>npm run wasm:build</code> erzeugt <code>ankiCollectionBinary.ts</code> mit einer Prüfsumme der Rust-Quellen, die ein Test vergleicht. Das Modul lädt erst mit dem Import-Worker. Als Text in einer TypeScript-Datei funktioniert es in Browser, Node und einer WebView gleich.</li>
+<li><strong>Abhängigkeit:</strong> <code>ruzstd</code> (MIT) entpackt Zstandard ohne C-Code. Sonst nutzt das Crate nur die Standardbibliothek; Ankis Rust-Code (AGPL) ist weder kopiert noch nacherzählt.</li>
+</ul>
+<p>Eine Content-Security-Policy muss wie für den Kartenspeicher <code>wasm-unsafe-eval</code> erlauben. Startet ein Browser keine Worker aus Workern oder hat das Gerät wenige Kerne, übersetzt der Import-Worker selbst. Das Crate kennt weder Browser noch JavaScript-Objekte und eignet sich so auch für den Import auf dem Telefon.</p>
+<h2 id="decisions--adr-064--karten-scripts-in-einem-interpreter-ohne-außenwelt" class="core-heading-2" tabindex="-1">ADR-064 — Karten-Scripts in einem Interpreter ohne Außenwelt <a class="docs-anchor" href="#decisions--adr-064--karten-scripts-in-einem-interpreter-ohne-außenwelt" aria-label="Link zu ADR-064 — Karten-Scripts in einem Interpreter ohne Außenwelt">#</a></h2>
+<p>Viele Vorlagen bauen ihre Karte erst mit einem Script auf. Ohne es fehlen Inhalte oder steht die Lösung offen da. Fremder Code darf aber nur laufen, wenn er nichts Unerwünschtes tun kann und immer dasselbe Ergebnis liefert. Verbote genügen dafür nicht: Ein Browser-Rahmen mit erlaubten Scripts hält WebKit bei einer Endlosschleife an und lässt in Chromium WebRTC als Weg nach außen offen.</p>
+<p>Deshalb läuft das Script in einem eigenen JavaScript-Interpreter (QuickJS-ng 0.18, MIT) als WebAssembly-Modul in einem Worker, gegen ein nachgebildetes Dokument. Das Modul hat keine Importe: Es kann Text annehmen und Text zurückgeben, sonst nichts. Heraus kommt HTML, das durch Bereinigung und scriptfreien Rahmen geht wie jedes Feld.</p>
+<ul>
+<li><strong>Zählwerk:</strong> Ein Umbau des übersetzten Moduls (<code>harden.ts</code>) zieht an jeder Schleife, jedem Aufruf und jeder Blockkopie von einem Budget ab. Damit enden auch reguläre Ausdrücke und eingebaute Funktionen, die eine Zählung im Interpreter nicht sähe. Ein übergelaufener Aufrufstapel beendet den Lauf genauso, auch hinter einem <code>catch</code>. <code>inspectEngine</code> prüft die fertige Datei unabhängig vom Umbau.</li>
+<li><strong>Gleiches Ergebnis:</strong> Uhr, Sprache, Fenstergröße und Zufall sind fest. Der Startwert des Zufalls ist die Karten-ID mit der Zahl ihrer Antworten: Er gilt für jede Seite von vorn, weil viele Rückseiten das Script der Vorderseite wiederholen: Beide Seiten einer Anzeige passen zusammen, Neuladen ändert nichts, und die nächste Wiederholung mischt neu, damit sich die Position der Lösung nicht einprägt.</li>
+<li><strong>Vorderseite zuerst:</strong> Der Interpreter bekommt die Rückseite erst, wenn das Ergebnis der Vorderseite fertig ist. Verstecken genügt nicht: Ein Script kann jede eingebaute Methode ersetzen und dort mithören.</li>
+<li><strong>Begrenzte Ausgabe:</strong> Was herauskommt, bearbeitet der Hauptthread ohne Zählwerk. Er nimmt deshalb nur Text und vollständige Tags an, höchstens 2 MB und 40.000 Tags je Seite und 500 Formeln; die größte gemessene echte Karte hat 1.520 Elemente.</li>
+<li><strong>Positivliste:</strong> Fragt ein Script nach etwas, das nicht nachgebildet ist (etwa Maße, Zeichenflächen, eingebettete Seiten, die Stelle eines Klicks), endet der Lauf, auch hinter einem <code>catch</code>. Dasselbe gilt für eine Datei, die im Paket lag und nicht mitkam: Der Import hält je Notiztyp fest, welche solchen Dateien das Paket enthielt; bringt ein weiteres Paket denselben Notiztyp, gelten beide Listen zusammen. Ohne vollständige Liste (ältere Importe) endet jede Karte, die eine fehlende Datei verlangt; ebenso eine, deren Script den Namen einer fehlenden Datei selbst zusammensetzt. Die Karte erscheint dann ohne Scripts, nie halb.</li>
+<li><strong>Kartenzeit:</strong> Gezeigt wird der Stand nach einer Sekunde. Der Interpreter schaut auf einer Kopie seines Speichers bis zu einer Minute voraus, sonst fehlte still, was eine Vorlage verzögert zeigt. Hinten gilt der spätere Stand, wenn er zu dem Gezeigten nur etwas hinzufügt; sonst und vorn immer bleibt es beim ersten, mit Hinweis: Ob das Spätere die Lösung ist, lässt sich nicht erkennen, sie kann auch durch eine Farbe oder Höhe erscheinen. Zeitgeber der Vorderseite laufen nach dem Umdrehen weiter wie in Anki. Enthält die Rückseite dieselben Scripts, startet sie sie neu; weiter läuft dann nur, was vorn noch nichts zu schreiben fand, sonst stünde alles doppelt da. Je Kette oder Intervall laufen höchstens 1.000 Durchläufe, sonst verbrauchte eine endlose Bewegung alle Schritte. Uhren bleiben leer, weil eine stehende Uhr eine falsche Restzeit zeigte; standen Wörter an ihrer Stelle oder daneben eine Zahl, die sich binnen einer Minute nicht ändert, sagt das der Hinweis. Eine CSS-Überblendung, die auf der Vorderseite verzögert beginnt, lange dauert oder ihre Zeit nicht offen nennt, beendet den Lauf; ändert sich nur eine Breite, dann, wenn das Element etwas enthält oder über anderem liegen kann: Der Balken eines Countdowns ist leer und verdeckt nichts, auch nicht als dünner Streifen am oberen Rand.</li>
+<li><strong>Links mit Kartentext</strong> öffnen erst nach einer Rückfrage mit der vollen Adresse, denn die Vorlage bestimmt, was darin mitgeht. Als harmlos gilt nur eine Adresse, die so in Vorlage oder Feld steht. Unter mehreren festen Links kann ein Script weiterhin je nach Karte einen auswählen; das verrät höchstens, welcher es war. Ohne laufendes Script öffnet jeder Link direkt, wie in Anki.</li>
+<li><strong>Bedienung:</strong> Ein Klick wird nicht im Rahmen verarbeitet, sondern im Interpreter mit allen früheren Klicks. Weil WebKit in einem Rahmen ohne <code>allow-scripts</code> gar keine Ereignisse meldet, liegen über den klickbaren Stellen unsichtbare Knöpfe der App; der Rahmen wird dafür nicht gelockert. Sie enden am Rand des Rahmens, damit keine Karte Bedienelemente der App verdeckt.</li>
+<li><strong>Fortsetzen statt Neuabspielen:</strong> Ein Klick macht mit einer Kopie des Speichers weiter, den der letzte hinterlassen hat; sonst kostete jeder Klick die ganze Karte und jeder weitere mehr. Eine solche Kopie gilt nur für genau dieselbe Eingabe (beide Seiten, Startwert, Dateien, Medien) mit genau denselben früheren Klicks, verglichen als ganzer Text. Sie ist damit nur eine Abkürzung zu dem Stand, den ein Neuabspielen Byte für Byte ergäbe, und trägt nichts zu einer anderen Karte oder Anzeige. Die Kopie der Vorderseite entsteht vor der Vorausschau und bevor die Rückseite in den Interpreter kommt. Die verbrauchten Schritte zählen über alle Klicks weiter, ein abgelehnter Klick ändert die Kopie nicht. Kopien liegen nur im Arbeitsspeicher des Workers, zusammen höchstens 48 MB; reicht das nicht, wird neu abgespielt.</li>
+</ul>
+<p>Auch ohne Script kann eine Karte den Browser anhalten: Jede weitere Ebene verschachtelter Raster, Spalten oder senkrechter Flexkästen verdoppelt in WebKit die Rechenzeit, und sehr tiefe Verschachtelung lässt Chromium abstürzen. <code>limitNesting</code> (<code>frameNesting.ts</code>) stellt deshalb jeden Rahmen ab der neunten solchen Ebene auf einfache Blöcke um, ab der fünften bei über 1.000 und ab der dritten bei über 10.000 Elementen, und hebt alles unter Tiefe 100 an (40 über 200 Elementen oder 5.000 Zeichen, 20 über 10.000 oder 50.000, weil WebKit je Zeile alle Ebenen durchgeht). Welche Kästen das CSS trifft, wird im Zweifel zu weit gelesen. Echte Karten kommen im Korpus auf höchstens 3 Ebenen und Tiefe 36.</p>
+<p>Verglichen wurden <code>quickjs-emscripten</code> und <code>quickjs-wasi</code> (fertige Module mit Importen, die erst Hostcode begrenzt) und Boa in Rust (größer, reguläre Ausdrücke ohne Zählung). Der eigene Bau aus QuickJS-ng ist die einzige Variante ohne Importe und mit lückenlosem Zählwerk; der Preis ist eine eingecheckte Binärdatei, die <code>npm run engine:build</code> aus gepinnten Quellen erzeugt. jQuery steckt im nachgebildeten Dokument, weil Ankis Kartenfenster es mitbringt.</p>
+<p>Offen bleibt das Vertrauen in die WebAssembly-Sandbox des Browsers. Ein Fehler im Interpreter selbst erreicht nur dessen eigenen Speicher; danach schützen Bereinigung, die CSP <code>default-src &#39;none&#39;</code> und das Beenden des Workers.</p>
+<h2 id="decisions--adr-065--webinhalte-als-link-warnbilder-unscharf-überschriften-des-autors" class="core-heading-2" tabindex="-1">ADR-065 — Webinhalte als Link, Warnbilder unscharf, Überschriften des Autors <a class="docs-anchor" href="#decisions--adr-065--webinhalte-als-link-warnbilder-unscharf-überschriften-des-autors" aria-label="Link zu ADR-065 — Webinhalte als Link, Warnbilder unscharf, Überschriften des Autors">#</a></h2>
+<p>Entscheidung des Nutzers vom 25.12.2026 zu importierten Karten.</p>
+<ul>
+<li><strong>Webinhalte werden Links.</strong> Ein eingebetteter Rahmen lädt von selbst und erfährt, wer wann welche Karte lernt; ihn wegzulassen verschweigt Lerninhalt. <code>embeddedPages.ts</code> setzt deshalb an seine Stelle einen Link, ohne Vorschaubild und ohne Anfrage. Die Bereinigung wandelt um, damit Import, Editor und Anzeige dasselbe zeigen. Als Text eingefügter Einbettungscode wird nur bei YouTube ein Link: Anderer Code kann das sein, was die Karte lehrt. Ein Karten-Script findet den Rahmen noch vor, denn einen Link an seiner Stelle könnte es still übergehen; ersetzt wird erst danach. Greift es in die Seite hinein, wartet es auf Nachrichten oder ändert es die Adresse, endet der Lauf. Ein Rahmen, den die Karte verbirgt, ergibt keinen Link; auf seine Nachrichten zu warten beendet den Lauf ebenso, denn auch er kann Inhalt liefern.</li>
+<li><strong>Warnbilder bleiben bis zum Antippen unscharf</strong>, wenn die Vorlage <code>.blur</code> wirklich als Unschärfe eines Bilds definiert. Die Klasse allein genügt nicht, weil sie anderswo etwas anderes heißt. Im Karten-HTML steht nur, dass das Bild verhüllt ist; ob es offen ist, weiß allein <code>CardPresentationSurface</code>, für diese eine Anzeige.</li>
+<li><strong>Überschriften des Autors</strong> ersetzen im CoRe-Design den Feldnamen. Die Vorlage beschriftet Felder für Menschen, der Feldname ist oft ein Kürzel.</li>
+<li><strong>Countdowns entfallen</strong> ohne leere Stelle; CoRe hat keine Zeitvorgabe je Karte.</li>
+</ul>
+<p>Verworfen: Rahmen nach einem Klick laden (die Adresse bestimmt der Autor, und fremde Scripts liefen in der App) und eine Vorschau vom Anbieter (verrät die Karte schon vor dem Klick).</p>
+<h2 id="decisions--adr-066--vorlagendateien-einmal-je-notiztyp" class="core-heading-2" tabindex="-1">ADR-066 — Vorlagendateien einmal je Notiztyp <a class="docs-anchor" href="#decisions--adr-066--vorlagendateien-einmal-je-notiztyp" aria-label="Link zu ADR-066 — Vorlagendateien einmal je Notiztyp">#</a></h2>
+<p>Entscheidung des Nutzers vom 26.12.2026. Schriften, Bilder und Scripts gehören zur Vorlage und sind für alle Inhalte eines Notiztyps gleich. An jedem Inhalt wiederholt machte ihr Verzeichnis bei einem Stapel mit 46.729 Notizen 63 MB aus, auf dem Gerät und beim Sync; am Notiztyp sind es 3 KB.</p>
+<p>Das Verzeichnis liegt in der gespeicherten Vorlage statt in einer eigenen Tabelle, weil es nur mit ihr gelesen und ersetzt wird. Die Datenbank ergänzt es bei jedem Schreiben, statt es zu ersetzen: Ein späteres Paket muss nicht alle Notizen des früheren enthalten, und eine noch offene ältere App kennt das Verzeichnis nicht. Vorhandene Inhalte werden nicht umgeschrieben; ihre eigenen Einträge gelten weiter, bis ein Reimport sie ersetzt. Eine ältere App verwirft das Verzeichnis beim Abgleich, obwohl ihr Cursor weiterrückt; deshalb liest jedes Gerät nach dem Update alle Notiztypen einmal neu.</p>
 </article><article id="test-portfolio--document" class="docs-document"><p class="docs-source">Verbindliche Quelle: <a href="test-portfolio.md">test-portfolio.md</a></p><h1 id="test-portfolio--tests-und-prüfläufe" class="core-heading-1" tabindex="-1">Tests und Prüfläufe <a class="docs-anchor" href="#test-portfolio--tests-und-prüfläufe" aria-label="Link zu Tests und Prüfläufe">#</a></h1>
 <p>Einzige Quelle für Testkategorien, automatische und lokale Prüfläufe, die visuelle
 Pflichtmatrix und die Performance-Gates. Release, Rollback und Restore stehen in
@@ -11473,6 +11449,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td>Node.js</td>
 </tr>
 <tr>
+<td><code>apps/web/src/cardScriptEngine.test.ts</code></td>
+<td><code>unit</code></td>
+<td>Garantien des Script-Interpreters (ADR-064): keine Importe, Zählwerk an jeder Schleife, Angriffe auf Zeit, Speicher, Ausgabe und Prototypen, Abbruch bei Unbekanntem, gleiche Bytes, getrennte Karten; fortgesetzte Klicks ergeben Bytes und Schritte eines Neuabspielens, dienen keiner anderen Karte und halten höchstens 48 MB; die eingecheckte Datei passt zu ihren Quellen.</td>
+<td>Node.js</td>
+</tr>
+<tr>
 <td><code>packages/data/src/importRetranslation.test.ts</code>, <code>packages/core/src/coreVariantService.test.ts</code></td>
 <td><code>unit</code></td>
 <td>Neuübersetzung: unveränderte Inhalte bleiben ungeschrieben, Karten behalten Lernstand, neue Abfragen werden Karten, eine entfallende Karte mit Lernstand hält den Inhalt fest. Variantenquelle, Erzeugungseignung, Variantenwahl im Review und Darstellung.</td>
@@ -11491,10 +11473,22 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td>Node.js, versionierte Fixtures</td>
 </tr>
 <tr>
+<td><code>apps/web/src/apkgFidelity.test.ts</code></td>
+<td><code>contract</code></td>
+<td>Selbst geschriebene Vorlagen, gebaut wie die Stapel aus dem Medizinstudium und von KI-Agenten: Jede Notiz und Karte besteht die Prüfungen aus <code>tests/support/apkgCheck.ts</code> (Inhalte, Medien, Lernstand, leere Vorderseite, roher Vorlagentext, Lösung vorn, zweiter Import), und beide Seiten zeigen, was der Autor wollte.</td>
+<td>Node.js</td>
+</tr>
+<tr>
 <td><code>packages/core/src/apkgNoteTranslation.test.ts</code></td>
 <td><code>contract</code></td>
 <td>Mediendubletten und -normalisierung, Feldlisten-Rückfall, geänderte Standardvorlagen, AnKing-Feldrollen, Image-Occlusion-Eigenschaften, Lernstand, abgeleitete und überzählige Karten, Medienzuordnung, Dateigrenzen.</td>
 <td>Node.js, Matrix-Fixture</td>
+</tr>
+<tr>
+<td><code>packages/core/src/ankiCollection.test.ts</code></td>
+<td><code>contract</code></td>
+<td>Rust-Leser gegen natives SQLite, Aufteilung in Blöcke, abgeschnittene, zyklische und zufällig beschädigte Datenbanken, Prüfsumme der eingecheckten Binärdatei gegen die Rust-Quellen.</td>
+<td>Node.js mit <code>node:sqlite</code></td>
 </tr>
 <tr>
 <td><code>npm run test:integration</code></td>
@@ -11536,6 +11530,12 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <td><code>integration</code></td>
 <td>Jede Kartenform als eigenständige Karte durch Erstellung, Bearbeitung, Persistenz und Review; Begraben reloadfest; Reimport erhält Lernstand; Batch, Löschen, Undo, Importzustände; URL-, Reload- und History-Kontext.</td>
 <td>Chromium, Docker, lokales Supabase</td>
+</tr>
+<tr>
+<td><code>tests/e2e/card-scripts.spec.ts</code></td>
+<td><code>integration</code></td>
+<td>Karten-Scripts (ADR-064): dieselben Bytes wie in Node, auch nach fortgesetzten Klicks, nachgespielte Klicks, Bedienbarkeit bei Endlosschleife, Rekursion und Speicherbombe im Worker, keine Anfrage nach außen, Rückfrage bei Links mit Kartentext, Warnbilder unscharf bis zum Antippen (ADR-065), keine Fläche über der App; tief verschachtelte Kartenrahmen.</td>
+<td>Chromium, WebKit, generierte Doku</td>
 </tr>
 <tr>
 <td><code>tests/e2e/replica-crash.spec.ts</code></td>
@@ -11606,7 +11606,7 @@ Dateireihenfolge noch frischen Prozess voraus.</p>
 <tr>
 <td><code>npm run report:apkg-corpus</code></td>
 <td>Werkzeug</td>
-<td>Übersetzt echte Stapel aus dem gitignorierten <code>fixtures/apkg/corpus/</code> und berichtet je Notiztyp; ohne Dateien Exit-Code 2. Gefundene Muster gehen als Nachbau in die Matrix.</td>
+<td>Übersetzt echte Stapel aus dem gitignorierten <code>fixtures/apkg/corpus/</code> oder ein einzelnes Paket (<code>-- &lt;Datei&gt;</code>), berichtet je Notiztyp und prüft jede Notiz und Karte mit <code>tests/support/apkgCheck.ts</code>; Exit-Code 1 bei Befunden, 2 ohne Dateien. Ob eine Karte aussieht wie in Anki, sagt es nicht. Gefundene Muster gehen als Nachbau in die Matrix.</td>
 <td>Node.js, lokaler Korpus</td>
 </tr>
 </tbody></table>
@@ -11628,8 +11628,11 @@ getrennt mit realer SMTP-Zustellung abgenommen.</p>
 <li><strong>Linux rendert Text breiter:</strong> Chromium in CI rundet Glyphenbreiten auf ganze Pixel (ein Datum ist dort etwa 80 statt 76,5 px breit). Spaltenbreiten nicht auf ein unter Windows gemessenes Textmaß festlegen, sondern Reserve lassen oder die gerenderte Breite messen; enge Spalten vor dem Push mit <code>letter-spacing: 0.35px</code> auf <code>body *</code> simulieren.</li>
 <li><strong>Toast über dem Dialog-Kreuz:</strong> Der Toast steht bewusst oben rechts über dem Schließen-Kreuz offener Dialoge und pausiert dort mit Rückgängig. Hängt ein Klick auf „Schließen“, im Call-Log nach einem abfangenden Toast suchen und den Dialog per <code>Escape</code> schließen.</li>
 <li><strong>Supabase-Specs nur mit einem Worker:</strong> <code>playwright.config.ts</code> setzt <code>workers: 1</code>, weil alle Flows ein Konto teilen; <code>--workers=2</code> erzeugt Dutzende Scheinfehler.</li>
+<li><strong>Katalogseiten sind gebaut:</strong> Katalogtests öffnen <code>docs/*.html</code>. Eine Änderung an App-Code wirkt dort erst nach <code>npm run docs:build</code>, auch bei einer Gegenprobe mit altem Code. Schriften stecken als <code>data:</code>-URL in der Seite, <code>page.route</code> fängt sie nicht ab.</li>
+<li><strong>Klick direkt nach dem Öffnen:</strong> Trifft eine Berechnung erst später ein und verschiebt die Seite, geht ein Klick daneben, vor allem in WebKit. Vorher auf den sichtbaren Inhalt warten, der die Verschiebung auslöst.</li>
+<li><strong>Supabase-Ports in CI:</strong> Linux vergibt 54320 bis 54329 sonst auch an ausgehende Verbindungen, und Supabase startet dann nicht („port is already allocated“). Jeder Job mit Supabase beginnt deshalb mit „Supabase-Ports freihalten“.</li>
 <li><strong>Lokal unter Windows:</strong> „Die Marke der Kommandoleiste folgt dem aktiven Ziel …“ in <code>app-navigation.spec.ts</code> scheitert mit <code>[0, -0]</code> statt <code>[0, 0]</code>, auch auf unverändertem <code>main</code>; in CI grün.</li>
-<li><strong>Einzelne Flakes:</strong> „Freie Text- und Markerfarben …“ in <code>mindmaps.spec.ts</code> verliert gelegentlich die Auswahl; die Insel mit klebendem Tabellenkopf in <code>app-navigation.spec.ts</code>, und der Multiple-Choice-Lebenszyklus in <code>card-lifecycle.spec.ts</code> scheitern selten, auch auf <code>main</code>; „Heute“ in <code>exam-planning.spec.ts</code> (Element nicht stabil) bisher nur auf PR-Branches. Erst den Screenshot im Artefakt prüfen, dann den Job neu starten; erst bei Wiederholung untersuchen.</li>
+<li><strong>Einzelne Flakes:</strong> „Freie Text- und Markerfarben …“ in <code>mindmaps.spec.ts</code> verliert gelegentlich die Auswahl; der Multiple-Choice-Lebenszyklus in <code>card-lifecycle.spec.ts</code> scheitert selten, auch auf <code>main</code>; „Heute“ in <code>exam-planning.spec.ts</code> (Element nicht stabil) bisher nur auf PR-Branches. Erst den Screenshot im Artefakt prüfen, dann den Job neu starten; erst bei Wiederholung untersuchen.</li>
 </ul>
 <h2 id="test-portfolio--pflegevertrag" class="core-heading-2" tabindex="-1">Pflegevertrag <a class="docs-anchor" href="#test-portfolio--pflegevertrag" aria-label="Link zu Pflegevertrag">#</a></h2>
 <ul>
@@ -11666,19 +11669,6 @@ können entfernte Chunknamen anfordern. Diagnose: Der betroffene
 <code>/assets/…js</code>-Pfad muss für vorhandene Module JavaScript liefern, für fehlende
 einen Fehlerstatus statt der HTML-Startseite. Der Service Worker speichert HTML
 nie als JavaScript; IndexedDB oder Kontodaten müssen dafür nicht gelöscht werden.</p>
-<h3 id="operations--android-app" class="core-heading-3" tabindex="-1">Android-App <a class="docs-anchor" href="#operations--android-app" aria-label="Link zu Android-App">#</a></h3>
-<p>Voraussetzungen: Android Studio 2026.1.4 oder neuer, JDK 21 (<code>JAVA_HOME</code>) und <code>ANDROID_HOME</code>.</p>
-<pre><code class="language-powershell">npm run app:sync
-cd apps/mobile/android
-./gradlew.bat assembleDebug
-</code></pre>
-<p><code>app:sync</code> baut die Seiten und kopiert sie in das Android-Projekt; das Ergebnis
-liegt unter <code>app/build/outputs/apk/debug/app-debug.apk</code>. <code>VITE_SUPABASE_URL</code> und
-<code>VITE_SUPABASE_PUBLISHABLE_KEY</code> bestimmen die Datenbank, <code>VITE_WEBSITE_ORIGIN</code>
-die Website für KI-Routen und E-Mail-Links (sonst Production). Nur der
-Debug-Build spricht HTTP. Für das lokale Supabase im Emulator den Port
-durchreichen: <code>adb reverse tcp:54321 tcp:54321</code> mit
-<code>VITE_SUPABASE_URL=http://127.0.0.1:54321</code>.</p>
 <h2 id="operations--2-umgebungen-und-secrets" class="core-heading-2" tabindex="-1">2. Umgebungen und Secrets <a class="docs-anchor" href="#operations--2-umgebungen-und-secrets" aria-label="Link zu 2. Umgebungen und Secrets">#</a></h2>
 <p>Kanonische Production-URL: <code>https://core-hosted.vercel.app</code>.</p>
 <p>Erlaubte Supabase-Redirects:</p>
@@ -12184,9 +12174,9 @@ ist – typischerweise beim Erweitern eines Übersetzers oder der APKG-Matrix.</
 </tr>
 </thead>
 <tbody><tr>
-<td>2026-12-25</td>
-<td>Migration, Release</td>
-<td>Etappe 3: <code>20261223230000_kontoloeschung</code>, <code>20261224100000_ki_kontingente</code> und <code>20261224120000_anki_bewertungskennungen</code> per <code>supabase db push --linked</code>, danach PR #265 gemergt (<code>e763c108</code>), Production-Deployment erfolgreich. Vorher Sicherung (102.309 Zeilen, 72 Tabellen, 3.549 Medien, 887 MB) mit Rückspielprobe und Probe der Migrationen an den echten Daten. Inhaltsprüfsumme vorher und nachher gleich, 3.641 Anki-Bewertungen mit neuen Kennungen, <code>verify_schema_v1.sql</code> grün. <code>CORE_SERVER_KEY</code> für Production und Preview angelegt. Auf dem Preview zählte eine abgebrochene KI-Anfrage nicht; Zählen ohne Schlüssel wird abgelehnt (42501). Production-Smoke mit Wegwerfkonto: Anmeldung, Neuladen, Tarifbereich, Kontolöschung; danach 6 Konten und 3.549 Medien wie zuvor. Alle Konten stehen auf Free.</td>
+<td>2026-12-26</td>
+<td>Sicherung, Migration, Release</td>
+<td>Import und Scripts von Anki-Karten: Vorher Sicherung (104.585 Zeilen, 77 Tabellen, 3.549 Medien, 887 MB) und Rückspielprobe mit gleichen Zeilen und Medien. PR #269 gemergt (<code>ca3c0cbc</code>), danach <code>20261226120000_vorlagendateien</code> per <code>supabase db push --linked</code>, <code>verify_schema_v1.sql</code> grün, <code>migration list --linked</code> gleich. Vorher und nachher gleich: 59 Notiztypen, 10.407 Notizen, 12.335 Karten, 6.650 Bewertungen, 3.547 Medienzeilen. Danach PR #277 (<code>4a88fb08</code>) und #279 (<code>e141ca01</code>) gemergt. Deployment von <code>e141ca01</code> erfolgreich, Startseite und Script-Interpreter in Chromium und WebKit ohne Anmeldung geprüft; Hosted-Smoke mit Anmeldung nicht ausgeführt.</td>
 </tr>
 <tr>
 <td>2026-12-23</td>

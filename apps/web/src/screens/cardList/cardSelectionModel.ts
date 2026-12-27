@@ -36,8 +36,8 @@ export interface CardSelection {
   checkedIds: ReadonlySet<string>;
   /** Every hit of the search, also the ones not loaded; `checkedIds` then does not count. */
   allHits: boolean;
-  /** Hit position of the last toggled card, where a range starts; null without one. */
-  anchor: number | null;
+  /** The last toggled card, where a range starts; null without one. */
+  anchor: string | null;
   /** An action asked for by a key; it ends with the selection, so a new selection never reopens its dialog. */
   request: CardSelectionRequest | null;
   /** The card whose context menu is open, and where. */
@@ -77,7 +77,7 @@ export function reduceCardSelection(selection: CardSelection, event: CardSelecti
       return selection.selecting ? selection : { ...selection, selecting: true };
     case "toggle": {
       const position = hitPosition(event.rows, event.cardId);
-      const { anchor } = selection;
+      const anchor = selection.anchor === null ? null : hitPosition(event.rows, selection.anchor);
       const checkedIds = new Set(selection.checkedIds);
       if (event.range && anchor !== null && position !== null) {
         for (let index = Math.min(anchor, position); index <= Math.max(anchor, position); index += 1) {
@@ -86,7 +86,7 @@ export function reduceCardSelection(selection: CardSelection, event: CardSelecti
         }
       } else if (checkedIds.has(event.cardId)) checkedIds.delete(event.cardId);
       else checkedIds.add(event.cardId);
-      return { ...selection, selecting: true, allHits: false, checkedIds, anchor: position };
+      return { ...selection, selecting: true, allHits: false, checkedIds, anchor: position === null ? null : event.cardId };
     }
     case "all-hits":
       return { ...selection, selecting: true, allHits: true };

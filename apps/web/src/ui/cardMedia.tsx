@@ -1,5 +1,10 @@
 import React from "react";
+import type { NoteTypeSource } from "#core/apkgNoteTranslation.ts";
+import type { Note } from "#core/coreTypes.ts";
+import { shownMedia } from "#core/coreModel.ts";
+import { showsOwnTemplate } from "#core/originalLayout.ts";
 import type { AccountMediaStore } from "../mediaStore.ts";
+import { NoteLayoutContext, type NoteLayoutSource } from "./noteLayoutContext.ts";
 
 interface NoteMediaState {
   urls: Record<string, string>;
@@ -14,8 +19,43 @@ const EMPTY_MEDIA: NoteMediaState = { urls: {}, missing: [] };
 const mediaCache = new WeakMap<AccountMediaStore, Map<string, MediaEntry>>();
 const RELEASE_DELAY_MS = 5000;
 
-const mediaSignature = (media: Record<string, string> | null | undefined) =>
-  media && Object.keys(media).length ? JSON.stringify(Object.entries(media).sort(([left], [right]) => left.localeCompare(right))) : "";
+type MediaNote = Pick<Note, "id" | "media" | "translator" | "noteTypeSourceId">;
+
+const shownTypeId = (note: MediaNote | null | undefined) => note && showsOwnTemplate(note.translator?.id) ? note.noteTypeSourceId : null;
+
+/** Note types as last read, null where there was none; every change makes a new map. */
+const noteTypes = new WeakMap<NoteLayoutSource, ReadonlyMap<string, NoteTypeSource | null>>();
+const NONE: ReadonlyMap<string, NoteTypeSource | null> = new Map();
+
+function mediaSignature(media: Record<string, string>): string {
+  const entries = Object.entries(media).sort(([left], [right]) => left.localeCompare(right));
+  return entries.length ? JSON.stringify(entries) : "";
+}
+
+/** The files each note shows, "" without any and until its note type is read. A sync or import can add files to a type, so it is read again with every change of notes. */
+function useMediaSignatures(notes: ReadonlyArray<MediaNote | null | undefined>): string[] {
+  const layout = React.useContext(NoteLayoutContext);
+  const types = noteTypes.get(layout) ?? NONE;
+  const [, show] = React.useState(types);
+  const wanted = JSON.stringify(notes.map((note) => [note?.id, shownTypeId(note)]));
+  React.useEffect(() => {
+    let active = true;
+    const ids = new Set((JSON.parse(wanted) as Array<[string | null, string | null]>).flatMap(([, id]) => id ?? []));
+    for (const id of ids) {
+      void layout.loadNoteTypeSource(id).catch(() => noteTypes.get(layout)?.get(id) ?? null).then((source) => {
+        const known = noteTypes.get(layout) ?? NONE;
+        const current = known.get(id) === source ? known : new Map(known).set(id, source);
+        noteTypes.set(layout, current);
+        if (active) show(current);
+      });
+    }
+    return () => { active = false; };
+  }, [layout, wanted]);
+  return notes.map((note) => {
+    const id = shownTypeId(note);
+    return note && (!id || types.has(id)) ? mediaSignature(shownMedia(note, id ? types.get(id) : null)) : "";
+  });
+}
 
 function acquireMedia(mediaStore: AccountMediaStore, signature: string): MediaEntry {
   let entries = mediaCache.get(mediaStore);
@@ -43,8 +83,8 @@ function releaseMedia(mediaStore: AccountMediaStore, signature: string) {
 }
 
 /** Prefetched media are available on the first render. */
-export function useNoteMediaUrls(media: Record<string, string> | null | undefined, mediaStore?: AccountMediaStore | null): NoteMediaState {
-  const signature = mediaSignature(media);
+export function useNoteMediaUrls(note: MediaNote | null | undefined, mediaStore?: AccountMediaStore | null): NoteMediaState {
+  const [signature] = useMediaSignatures([note]);
   const [resolved, setResolved] = React.useState<{ signature: string; state: NoteMediaState } | null>(null);
 
   React.useEffect(() => {
@@ -60,8 +100,8 @@ export function useNoteMediaUrls(media: Record<string, string> | null | undefine
   return mediaCache.get(mediaStore)?.get(signature)?.value ?? EMPTY_MEDIA;
 }
 
-export function useNoteMediaPrefetch(mediaSets: ReadonlyArray<Record<string, string> | null | undefined>, mediaStore?: AccountMediaStore | null) {
-  const signatures = [...new Set(mediaSets.map(mediaSignature).filter(Boolean))].sort().join("\n");
+export function useNoteMediaPrefetch(notes: readonly MediaNote[], mediaStore?: AccountMediaStore | null) {
+  const signatures = [...new Set(useMediaSignatures(notes).filter(Boolean))].sort().join("\n");
   React.useEffect(() => {
     if (!mediaStore || !signatures) return undefined;
     const held = signatures.split("\n");

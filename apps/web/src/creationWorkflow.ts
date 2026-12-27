@@ -253,22 +253,25 @@ export function createCreationWorkflow({
       if (!preview) throw new Error("Keine Anki-Vorschau zum Importieren vorhanden.");
       const mediaSha1s: string[] = [];
       const { cardCount, mediaCount } = preview.commitGraph;
-      // Many media take far longer than the cards.
-      const cardsEnd = mediaCount ? 40 : 95;
+      // Cards and media are stored side by side; many media take far longer.
+      const cardShare = mediaCount ? 30 : 85;
       let committedCards = 0;
+      const reportStored = () => reportProgress(10
+        + Math.min(1, cardCount > 0 ? committedCards / cardCount : 1) * cardShare
+        + (mediaCount ? mediaSha1s.length / mediaCount * (85 - cardShare) : 0));
       reportProgress(10);
       const persistence = await commitImport(preview.commitGraph, {
         source: { fileName: preview.fileName, fileSize: preview.fileSize },
         coreMode,
         async onMedia(files) {
           const cached = await mediaStore.cacheMedia(files);
-          if (cached.count !== files.length) throw new Error(cached.errors[0] || "Mindestens eine Mediendatei konnte nicht lokal gespeichert werden.");
-          for (const file of files) mediaSha1s.push(file.sha1);
-          reportProgress(cardsEnd + mediaSha1s.length / mediaCount * (95 - cardsEnd));
+          if (cached.count !== files.length) throw new Error(cached.errors[0] || `Die Mediendatei „${files[0].name}“ konnte nicht lokal gespeichert werden.`);
+          mediaSha1s.push(...files.map(({ sha1 }) => sha1));
+          reportStored();
         },
         onCommittedCards(count) {
           committedCards += count;
-          reportProgress(10 + Math.min(1, cardCount > 0 ? committedCards / cardCount : 1) * (cardsEnd - 10));
+          reportStored();
         },
       });
       reportProgress(95);

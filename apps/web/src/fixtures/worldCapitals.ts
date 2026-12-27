@@ -359,5 +359,5 @@ function worldCapitalsImport() {
 /** The demo as an import graph without study history, so it takes the same chunked commit as an Anki package. */
 export function createWorldCapitalsImportGraph(): ImportGraph {
   const { counts, chunks } = worldCapitalsImport();
-  return createInProcessImportGraph(counts, () => chunks);
+  return createInProcessImportGraph(counts, () => ({ chunks, media: [] }));
 }

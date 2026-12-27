@@ -34,7 +34,7 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | `useImportSession.ts`, `apkgImportSession.ts` | flüchtige APKG-Importsitzung bis zum Kontowechsel, Warnung beim Schließen und Hinweis auf eine unterbrochene Übernahme |
 | `useCardVariantBatch.ts` | der eine app-weite Variantenlauf und seine Rückmeldung |
 | `useLearningContent.ts` | Zusammenfassungen, Quiz und Quellkarten des angemeldeten Kontos erzeugen und laden, Beispielstapel; entsteht in `App.tsx`, damit kein Bildschirm diese Dateien vorlädt |
-| `useVariantStock.ts` | Variantenvorrat der nächsten Karten jedes Stapels außerhalb der Sitzung |
+| `useVariantStock.ts` | Variantenvorrat der ersten Karten jedes Stapels außerhalb der Sitzung, größer für den geöffneten |
 
 ### Befehle
 
@@ -69,7 +69,10 @@ Befehlsmodule laufen ohne React; `workspace.ts` erzeugt sie je Arbeitsbereich au
 | `statisticsModel.ts`, `studyHeatmapModel.ts` | Statistikreihen, Tageszähler, Streak, Kalender |
 | `creationWorkflow.ts`, `creationBatch.ts`, `manualCreationDraft.ts` | manuelle Erstellung mit Bildverdeckung, Medienvorbereitung und Entwurf im Tab |
 | `notePresentation.ts`, `presentationFrame.ts`, `originalLayout.ts`, `htmlSafety.ts` | Kartenrenderer, CSP-Rahmen, Regel des Originallayouts, Sanitizer |
+| `cardScripts.ts`, `cardScriptWorker.ts`, `cardScriptEngine.ts`, `cardScriptProtocol.ts`, `packages/core/engine/` | Scripts importierter Karten: Client, Worker, Interpreter, Vertrag und Quellen des Interpreters |
 | `apkgImport.ts`, `apkgNoteTranslation.ts`, `importRetranslation.ts` | APKG-Vorschau und Importgraph, Übersetzung, Neuübersetzung |
+| `apkgImportInternal.ts`, `apkgImportGraph.ts`, `apkgTranslation.ts` | Paket öffnen, Blöcke auf Threads verteilen und gepackt halten; privat hinter `apkgImport.ts` |
+| `ankiCollection.ts`, `packages/core/rust` | Anki-Datenbank und Zstandard in WebAssembly (ADR-063) |
 | `textImport.ts` | Text- und CSV-Import |
 | `learningSummaries.ts`, `learningMindMaps.ts` | Zusammenfassungen und Mindmaps: Format und Operationen |
 | `learningDocumentStore.ts`, `cloudLearningDocuments.ts` | Zusammenfassungen, Mindmaps und Quizze: lokale Ablage samt Warteschlange, Abgleich mit der Cloud |

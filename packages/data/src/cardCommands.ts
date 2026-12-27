@@ -79,6 +79,11 @@ export type CardCommands = ReturnType<typeof createCardCommands>;
 
 export function createCardCommands({ store, repository, hydration, cloud, syncEngine, refresh, now, bootRun }: CardCommandsContext) {
   const cardPageRequests = new Map<string, { controller: AbortController; listKey: string; view: string }>();
+  /** What each shown list last asked for. */
+  const answeredRequests = new Map<string, DecksCardPageRequest>();
+  /** Counts what makes a page read before it outdated. */
+  let listVersion = 0;
+  let renewing = false;
   let cardWriteChain: Promise<unknown> = Promise.resolve();
   const requestSync = () => syncEngine()?.requestSync();
 
@@ -88,8 +93,43 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
 
   /** Page requests started before a write would land later with the old preview; the request loop asks again. */
   function abortCardPageRequests() {
+    listVersion += 1;
     for (const { controller } of cardPageRequests.values()) controller.abort();
     cardPageRequests.clear();
+  }
+
+  /** Reads the lists' pages and shows each list once all are there; false when a write, a page or a search came in meanwhile. */
+  async function readShownLists(version: number) {
+    for (const [listKey, list] of Object.entries(store.get().cardPages)) {
+      const request = answeredRequests.get(listKey);
+      if (!list || !request) continue;
+      const pages: Record<number, DecksCardPage["pages"][number]> = {};
+      let totalCount = list.totalCount;
+      // One after another, so a card to learn does not wait for all of them.
+      for (const page of Object.keys(list.pages)) {
+        const loaded = await hydration.queryCardPage({ ...request, page: Number(page), selectedCardId: null });
+        pages[loaded.page] = loaded.items;
+        totalCount = loaded.totalCount;
+      }
+      const current = store.get().cardPages[listKey];
+      if (version !== listVersion || current?.pages !== list.pages) return false;
+      setCardPages((all) => ({ ...all, [listKey]: { ...current, pages, totalCount } }));
+    }
+    return true;
+  }
+
+  /** Renews the shown lists after changes from elsewhere. */
+  async function renewCardPages() {
+    abortCardPageRequests();
+    if (renewing) return;
+    renewing = true;
+    const runId = bootRun.current;
+    for (let version = -1; version !== listVersion && bootRun.current === runId;) {
+      version = listVersion;
+      // After a failed read the lists stay as they are until the next change.
+      if (!await readShownLists(version).catch(() => true)) version = -1;
+    }
+    renewing = false;
   }
 
   async function requestCardPage(request: DecksCardPageRequest) {
@@ -138,6 +178,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
     cardPageRequests.delete(requestKey);
     // The catalog was completed while this page was on its way, and the refresh for it found no list to renew.
     if (loaded.limitedToLocalCatalog && repository.getReplicaStatus().catalogCompleteness === "complete") return false;
+    if (loaded.items) answeredRequests.set(listKey, request);
     setCardPages((current) => {
       const previous = sameView(current[listKey]) ? current[listKey]! : null;
       const pages = { ...previous?.pages };
@@ -548,6 +589,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   return {
     requestCardPage,
     abortCardPageRequests,
+    renewCardPages,
     applyCardStudyState,
     setCardStudyState,
     saveDeckNote,

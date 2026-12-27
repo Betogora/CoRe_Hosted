@@ -18,6 +18,10 @@ jobs:
     env:
       SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
     steps:
+      # Linux hands these ports to outgoing connections, so a parallel download could occupy one before Supabase binds it.
+      - name: Supabase-Ports freihalten
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - name: Repository auschecken
         uses: actions/checkout@v7
 

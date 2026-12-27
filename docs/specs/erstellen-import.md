@@ -55,7 +55,7 @@ Gruppe: Synchronisierung ins Konto
 - Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.
 - Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.
 - Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.
-- Vor der Übernahme steht fest, ob CoRe für die Stapel an ist und wie viele [Varianten](lernen.md#varianten-im-review) danach entstehen: der [Vorrat](ki.md#kartenvarianten-erzeugen) der nächsten 15 Karten (Vorgabe) oder zusätzlich alle fälligen. Beides ist immer sichtbar. Neue Stapel übernehmen die CoRe-Wahl, vorhandene nur, wenn sie von Hand getroffen wurde.
+- Vor der Übernahme steht fest, ob CoRe für die Stapel an ist und wie viele [Varianten](lernen.md#varianten-im-review) danach entstehen: der [Vorrat](ki.md#kartenvarianten-erzeugen) der nächsten Karten (Vorgabe) oder zusätzlich alle fälligen. Beides ist immer sichtbar. Neue Stapel übernehmen die CoRe-Wahl, vorhandene nur, wenn sie von Hand getroffen wurde.
 - Der Abschluss zeigt den Fortschritt. Der Lernstart dort wartet auf die ersten zehn Varianten oder auf alle, wenn weniger fehlen. Er öffnet sofort ohne reife Karten, ohne CoRe und offline, außerdem wenn keine weitere Variante kommt, spätestens nach 30 Sekunden. Der Weg zum Stapel bleibt immer frei.
 - Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.
 - **Bewusst nicht:** Serverimport, Upload-Fallback.
@@ -71,7 +71,7 @@ Gruppe: Synchronisierung ins Konto
 
 - Registrierte Übersetzer bilden bekannte Notiztypen auf CoRe-Inhalte mit Feldrollen und Inhaltsform ab, unbekannte generisch als Feldliste.
 - Importierte Inhalte behalten Feldnamen, Feldreihenfolge und Anki-Vorlage; nur die Werte sind bearbeitbar.
-- Template-JavaScript und Add-on-Filter laufen nicht; Abweichungen erscheinen als Hinweis. Die Quellwerte bleiben unsichtbar für eine spätere Neuübersetzung erhalten.
+- Scripts der Vorlage laufen nach den [Darstellungsregeln](kartenmodell.md#kartendarstellung), Add-on-Filter nicht; Abweichungen erscheinen als Hinweis. Die Quellwerte bleiben unsichtbar für eine spätere Neuübersetzung erhalten.
 - Ankis Bewertungsverlauf wird übernommen, soweit Karten eindeutig zuordenbar sind.
 - Der erste Lernstand kommt aus der vollständigen Anki-Historie, nachgerechnet mit dem CoRe-Scheduler, sonst aus Ankis FSRS-Zustand, dem klassischen Kartenstatus oder als neue Karte. Wie in Anki zählen Cram und Antworten vor dem letzten Zurücksetzen nicht; ohne Zeitpunkt der letzten Wiederholung gilt die letzte Antwort. Danach gilt nur der CoRe-Scheduler.
 

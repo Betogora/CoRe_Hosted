@@ -3,6 +3,8 @@ const LEECH_TAG = "leech";
 
 /** Like Anki: whitespace and control characters are invalid inside a tag; an empty `::` component becomes `blank`. */
 function normalizeTag(tag: string): string {
+  // Imports normalize every tag several times, and nearly all are already valid: visible Latin characters without combining marks.
+  if (/^[!-~\u00a1-\u02ff]+$/.test(tag) && !/^::|::(?:::|$)/.test(tag)) return tag;
   return tag
     .normalize("NFC")
     .split("::")
@@ -47,8 +49,9 @@ export function renameTag(tags: readonly string[], from: string, to: string | nu
 export function tagSearchKeys(tags: readonly string[]): string[] {
   const keys = new Set<string>();
   for (const tag of tags) {
-    const parts = tagKey(tag).split("::");
-    for (let depth = 1; depth <= parts.length; depth += 1) keys.add(parts.slice(0, depth).join("::"));
+    const key = tagKey(tag);
+    for (let end = key.indexOf("::"); end !== -1; end = key.indexOf("::", end + 2)) keys.add(key.slice(0, end));
+    keys.add(key);
   }
   return [...keys].sort();
 }

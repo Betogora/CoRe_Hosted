@@ -1,5 +1,9 @@
+const HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
+
 export function bytesToHex(bytes: Uint8Array): string {
-  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  let hex = "";
+  for (const byte of bytes) hex += HEX_BYTES[byte];
+  return hex;
 }
 
 export async function sha1DigestHex(data: ArrayBuffer | ArrayBufferView<ArrayBuffer>): Promise<string> {

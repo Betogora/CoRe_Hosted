@@ -10,7 +10,8 @@ import type {
   OcclusionShape,
   RevealPrompt,
 } from "../coreTypes.ts";
-import { sanitizeNoteHtml, stripSanitizedHtml } from "../htmlSafety.ts";
+import { sanitizeNoteHtml, sanitizeStyledNoteHtml, stripSanitizedHtml } from "../htmlSafety.ts";
+import { showsOwnTemplate } from "../originalLayout.ts";
 import { objectRecord } from "../objectRecord.ts";
 import { normalizeTags } from "./tags.ts";
 
@@ -36,7 +37,7 @@ function unitNumber(value: unknown): number | null {
 }
 
 function noteFieldHasContent(html: string): boolean {
-  return stripSanitizedHtml(html).replace(/&nbsp;/gi, " ").trim().length > 0 || /<(?:img|audio|video)\b|\[sound:/i.test(html);
+  return stripSanitizedHtml(html).replace(/&nbsp;/gi, " ").trim().length > 0 || /<(?:img|audio|video|svg)\b|\[sound:/i.test(html);
 }
 
 /** Cloze ordinals in Anki syntax, including `{{c1,2::…}}` and nested deletions; null when a deletion is not closed. */
@@ -54,18 +55,18 @@ export function clozeOrdinals(html: string): number[] | null {
   return depth === 0 ? [...ordinals].sort((left, right) => left - right) : null;
 }
 
-function parseFields(input: unknown, errors: string[]): NoteField[] {
+function parseFields(input: unknown, errors: string[], sanitize: (html: string) => string): NoteField[] {
   const fields = list(input).map((candidate, index): NoteField => {
     const field = objectRecord(candidate);
     const role = field.role as NoteFieldRole;
     if (!text(field.id)) errors.push(`Feld ${index + 1} hat keine ID.`);
     if (!text(field.name)) errors.push(`Feld ${index + 1} hat keinen Namen.`);
     if (!FIELD_ROLES.has(role)) errors.push(`Feld „${text(field.name) || index + 1}“ hat keine gültige Rolle.`);
-    return { id: text(field.id), name: text(field.name), role, html: sanitizeNoteHtml(field.html) };
+    return { id: text(field.id), name: text(field.name), role, html: sanitize(String(field.html ?? "")) };
   });
   if (fields.length === 0) errors.push("Ein Inhalt braucht mindestens ein Feld.");
   if (new Set(fields.map((field) => field.id)).size !== fields.length) errors.push("Feld-IDs müssen eindeutig sein.");
-  if (new Set(fields.map((field) => field.name.toLocaleLowerCase("de"))).size !== fields.length) errors.push("Feldnamen müssen eindeutig sein.");
+  if (new Set(fields.map((field) => field.name.toLowerCase())).size !== fields.length) errors.push("Feldnamen müssen eindeutig sein.");
   return fields;
 }
 
@@ -262,8 +263,8 @@ export function noteContentMediaRefs(content: NoteContent): string[] {
     ...(content.interaction.kind === "choice" ? content.interaction.options.map((option) => option.html) : []),
   ];
   for (const html of htmlParts) {
-    for (const match of html.matchAll(MEDIA_SOURCE)) if (!match[1].startsWith("data:")) refs.add(decodeAttribute(match[1]));
-    for (const match of html.matchAll(SOUND_TAG)) refs.add(match[1].trim());
+    if (html.includes('="')) for (const match of html.matchAll(MEDIA_SOURCE)) if (!match[1].startsWith("data:")) refs.add(decodeAttribute(match[1]));
+    if (html.includes("[")) for (const match of html.matchAll(SOUND_TAG)) refs.add(match[1].trim());
   }
   if (content.interaction.kind === "image-occlusion") {
     refs.add(content.interaction.image);
@@ -276,11 +277,12 @@ export function noteContentMediaRefs(content: NoteContent): string[] {
   return [...refs].sort();
 }
 
-export function parseNoteContent(input: unknown): NoteContentParseResult {
+/** `translatorId` of the note: a note type's own template needs the author's inline declarations. */
+export function parseNoteContent(input: unknown, translatorId?: string): NoteContentParseResult {
   const errors: string[] = [];
   const source = objectRecord(input);
   if (source.schemaVersion !== 1) errors.push("Unbekannte Version des Inhaltsschemas.");
-  const fields = parseFields(source.fields, errors);
+  const fields = parseFields(source.fields, errors, showsOwnTemplate(translatorId) ? sanitizeStyledNoteHtml : sanitizeNoteHtml);
   const interaction = parseInteraction(source.interaction, fields, errors);
   const speech = parseSpeech(source.speech, new Set(fields.map((field) => field.id)), errors);
   if (errors.length > 0) return { ok: false, errors };

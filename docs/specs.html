@@ -1883,6 +1883,9 @@ video {
 .mr-2 {
   margin-right: 0.5rem;
 }
+.mr-3 {
+  margin-right: 0.75rem;
+}
 .mr-auto {
   margin-right: auto;
 }
@@ -2113,6 +2116,9 @@ video {
 }
 .max-h-40 {
   max-height: 10rem;
+}
+.max-h-60 {
+  max-height: 15rem;
 }
 .max-h-64 {
   max-height: 16rem;
@@ -2440,6 +2446,9 @@ video {
 }
 .flex-1 {
   flex: 1 1 0%;
+}
+.flex-\[1_1_16rem\] {
+  flex: 1 1 16rem;
 }
 .flex-none {
   flex: none;
@@ -3349,6 +3358,9 @@ video {
 }
 .underline-offset-4 {
   text-underline-offset: 4px;
+}
+.opacity-0 {
+  opacity: 0;
 }
 .opacity-100 {
   opacity: 1;
@@ -4574,21 +4586,9 @@ button.core-steps-step:disabled {
   display: none;
 }
 
-.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
-.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
-.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); mask-image: linear-gradient(to right, transparent 1.5rem, #000 3.5rem, #000 calc(100% - 3.5rem), transparent calc(100% - 1.5rem)); }
-
-.core-tabs-more {
-  padding-top: 0.5rem;
-  position: absolute;
-  inset-block: 0;
-  display: flex;
-  align-items: center;
-  width: 2.75rem;
-  color: var(--core-text);
-}
-.core-tabs-more[data-side="start"] { left: 0; }
-.core-tabs-more[data-side="end"] { right: 0; justify-content: flex-end; }
+.core-tabs[data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
+.core-tabs[data-overflow-start] .core-tabs-list { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
+.core-tabs[data-overflow-start][data-overflow-end] .core-tabs-list { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
 
 .core-tabs-tab {
   display: inline-grid;
@@ -5504,7 +5504,7 @@ body:has([aria-modal="true"]) .core-toast[data-duration="long"] {
 
 .core-heatmap-week-count {
   --heatmap-count-size: 1.625rem;
-  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
+  font: 750 min(var(--heatmap-count-size), calc(135cqi / var(--heatmap-count-digits)))/1 var(--core-font-sans);
   letter-spacing: -0.03em;
 }
 
@@ -6466,7 +6466,8 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   .core-study-header-bar:has(.core-study-timer-pill) { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.375rem; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-title { align-items: flex-start; }
   .core-study-header-bar:has(.core-study-timer-pill) .core-study-header-actions { gap: 0; }
-  .core-study-header .core-study-timer-pill { margin-inline-end: 0.25rem; }
+  .core-study-header .core-study-timer-pill { gap: 0.3125rem; height: 2rem; margin-inline-end: 0.25rem; padding: 0 0.5625rem 0 0.25rem; font-size: 0.875rem; }
+  .core-study-header .core-study-timer-pill-icon { width: 1.5rem; height: 1.5rem; }
 }
 
 .core-daily-progress-segment { position: relative; height: 100%; }
@@ -6564,12 +6565,11 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 .core-study-side-toggle[aria-pressed="true"] > svg { color: var(--core-action-primary); }
 
 @media (max-width: 63.9375rem) {
-  /* Below the dialogs, which ask about the draft in the panel. */
-  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 78; }
+  .core-study-side-backdrop { position: fixed; inset: 0; z-index: 80; }
   .core-study-side-panel {
     position: fixed;
     inset: auto 0 0;
-    z-index: 79;
+    z-index: 81;
     display: flex;
     flex-direction: column;
     height: min(70dvh, 38rem);
@@ -6812,7 +6812,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
   align-items: baseline;
   margin: 0;
   white-space: nowrap;
-  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width) / var(--core-text-zoom, 1)))/1 var(--core-font-sans);
+  font: 750 min(var(--poster-max), calc(94cqi / var(--poster-value-width)))/1 var(--core-font-sans);
   letter-spacing: -0.04em;
 }
 
@@ -7551,7 +7551,7 @@ button.dashboard-poster-action:not(:disabled):hover { background: color-mix(in s
 .dashboard-widget[data-custom-color] .dashboard-pin > span:first-child { color: inherit !important; }
 .dashboard-widget[data-custom-color] .core-play-button-soft { background: var(--dashboard-widget-fg); color: var(--dashboard-widget-bg); }
 /* --digits comes from DashboardScreen; four-digit backlogs shrink to the tile instead of being clipped. */
-.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
+.dashboard-learning .dashboard-poster-giant { font-size: min(9.75rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
 @container (max-width: 17rem) {
   .dashboard-learning-scale > div { grid-template-columns: auto; }
   .dashboard-learning-scale dt { grid-row: 3; grid-column: 1; padding-right: 0; }
@@ -7643,7 +7643,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 .core-study-timer-level { position: absolute; inset: 0 0 auto; background: color-mix(in srgb, #000 22%, transparent); pointer-events: none; transition: height 250ms linear; }
 .core-study-timer-level::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: color-mix(in srgb, var(--core-study-timer-on) 62%, transparent); }
 /* 38.5cqi keeps five characters (mm:ss) on one line in any tile width; longer minutes shrink the digits. */
-.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits) / var(--core-text-zoom, 1)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.core-study-timer-clock { display: flex; align-items: baseline; margin-top: auto; margin-left: -0.05em; font: 750 min(9.75rem, calc(38.5cqi * 5 / var(--core-study-timer-digits)))/0.82 var(--core-font-sans); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-tile[data-state="paused"] .core-study-timer-clock { opacity: 0.6; }
 .core-study-timer-field { position: relative; display: inline-block; border-radius: var(--core-radius-overlay); white-space: pre; }
 .core-study-timer-field > span { visibility: hidden; }
@@ -7676,20 +7676,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
 }
 .core-study-timer-pill { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem 0 0.3125rem; border-radius: var(--core-radius-round); background: linear-gradient(90deg, color-mix(in srgb, var(--core-study-timer) 76%, #000) 0 var(--core-study-timer-elapsed), var(--core-study-timer) var(--core-study-timer-elapsed)); color: var(--core-study-timer-on); font: 750 1.0625rem/1 var(--core-font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .core-study-timer-pill-icon { display: grid; flex: none; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: var(--core-radius-round); background: var(--core-study-timer-on); color: var(--core-study-timer); }
-.core-study-timer-pill[data-paused] :is(.core-study-timer-pill-time, .core-study-timer-pill-minutes) { opacity: 0.7; }
-.core-study-timer-pill-minutes { display: none; }
-@media (max-width: 39.9375rem) {
-  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill { gap: 0.3125rem; padding: 0 0.625rem; font-size: 0.8125rem; }
-  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill[data-paused] { padding-inline-start: 0.375rem; }
-  :is(.core-study-header, .core-mobile-float) .core-study-timer-pill-icon { width: 1.25rem; height: 1.25rem; }
-  .core-study-timer-pill:not([data-paused]) .core-study-timer-pill-icon, .core-study-timer-pill-time { display: none; }
-  .core-study-timer-pill-minutes { display: inline; }
-}
-/* Beside three page actions a paused timer has room for its icon only. */
-@media (max-width: 22.4375rem) {
-  .core-mobile-float .core-study-timer-pill[data-paused] { width: 2.5rem; justify-content: center; padding: 0; }
-  .core-mobile-float .core-study-timer-pill[data-paused] .core-study-timer-pill-minutes { display: none; }
-}
+.core-study-timer-pill[data-paused] .core-study-timer-pill-time { opacity: 0.7; }
 @media (prefers-reduced-motion: reduce) { .core-study-timer-level { transition: none; } }
 @media (max-width: 639px) {
   .core-study-timer-clock { margin-top: 2.25rem; }
@@ -7714,7 +7701,7 @@ form.dashboard-todos-add:focus-within { outline: 2px solid var(--fg); outline-of
   .dashboard-widget-content > :has([data-heatmap-period="year"]) { max-height: none; }
   .dashboard-poster-goal { margin-top: 1.25rem; }
   .dashboard-poster-giant { font-size: 8.5rem; }
-  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6) / var(--core-text-zoom, 1))); }
+  .dashboard-learning .dashboard-poster-giant { font-size: min(8.5rem, calc(100cqi / (var(--digits, 2) * 0.6))); }
 }
 
 .core-shell-lead {
@@ -8018,19 +8005,6 @@ thead[data-stuck] > tr > th {
   box-shadow: inset 0 calc(-1 * var(--core-border-width)) 0 var(--core-border);
 }
 
-/* Drawn below 44 px on purpose; only the touch area reaches it. */
-@media (pointer: coarse) {
-  .core-mobile-float :is(.core-island-lead, .core-study-timer-pill), .core-tabs-tab, .core-table-header-control { position: relative; }
-
-  :where(.core-segmented-control-option, .core-island-button, .core-mobile-float .core-island-lead, .core-mobile-float .core-study-timer-pill, .core-tabs-tab, .core-table-header-control, .core-study-ai-entry)::before {
-    content: "";
-    position: absolute;
-    inset: min(0px, calc((100% - 2.75rem) / 2));
-  }
-  /* Half of it would lie beyond the screen edge. */
-  .core-study-ai-entry::before { inset-inline-start: -0.5rem; }
-}
-
 /* On phones a stuck head sits at the screen edge; the floating row (back, timer, island) stays away until it unsticks. */
 @media (max-width: 47.9375rem) {
   :root:has(thead[data-stuck]) .core-mobile-float {
@@ -8242,9 +8216,8 @@ thead[data-stuck] > tr > th {
   height: 2.25rem;
 }
 
-.core-mobile-float :is(.core-island-lead, .core-study-timer-pill) {
+.core-mobile-float .core-island-lead {
   height: 2.5rem;
-  min-height: 0;
 }
 
 .core-mobile-header:is([data-shell-mode="app"], [data-shell-scrolled]) .core-island-lead,
@@ -8486,6 +8459,10 @@ thead[data-stuck] > tr > th {
 
 .focus-visible\:rounded-inset:focus-visible {
   border-radius: var(--core-radius-inset);
+}
+
+.focus-visible\:opacity-100:focus-visible {
+  opacity: 1;
 }
 
 .focus-visible\:outline-none:focus-visible {
@@ -8789,18 +8766,6 @@ thead[data-stuck] > tr > th {
     left: 0.5rem;
   }
 
-  .max-sm\:order-1 {
-    order: 1;
-  }
-
-  .max-sm\:order-2 {
-    order: 2;
-  }
-
-  .max-sm\:order-3 {
-    order: 3;
-  }
-
   .max-sm\:order-last {
     order: 9999;
   }
@@ -8821,16 +8786,8 @@ thead[data-stuck] > tr > th {
     width: auto !important;
   }
 
-  .max-sm\:min-w-\[calc\(100\%-2\*var\(--core-button-height\)-1rem\)\] {
-    min-width: calc(100% - 2 * var(--core-button-height) - 1rem);
-  }
-
   .max-sm\:min-w-button {
     min-width: var(--core-button-height);
-  }
-
-  .max-sm\:flex-1 {
-    flex: 1 1 0%;
   }
 
   .max-sm\:basis-\[calc\(100\%-3\.5rem\)\] {
@@ -8863,6 +8820,14 @@ thead[data-stuck] > tr > th {
 
   .max-\[399px\]\:hidden {
     display: none;
+  }
+}
+
+@media (max-width: 359px) {
+
+  .max-\[359px\]\:px-3 {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
   }
 }
 
@@ -8911,10 +8876,6 @@ thead[data-stuck] > tr > th {
 
   .sm\:-mt-\[calc\(1\.5rem\+var\(--core-border-width\)-var\(--core-dialog-corner-inset\)\)\] {
     margin-top: calc(calc(1.5rem + var(--core-border-width) - var(--core-dialog-corner-inset)) * -1);
-  }
-
-  .sm\:mr-3 {
-    margin-right: 0.75rem;
   }
 
   .sm\:block {
@@ -8991,10 +8952,6 @@ thead[data-stuck] > tr > th {
 
   .sm\:flex-none {
     flex: none;
-  }
-
-  .sm\:shrink-0 {
-    flex-shrink: 0;
   }
 
   .sm\:basis-auto {
@@ -10066,7 +10023,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--umfang" class="core-heading-3" tabindex="-1">Umfang <a class="docs-anchor" href="#specs--umfang" aria-label="Link zu Umfang">#</a></h3>
 <p>Was gebaut, vorbereitet oder abgeschaltet ist und welche Lücken bekannt sind, nennt <a href="index.html#status--document"><code>status.md</code></a>.</p>
 <ul>
-<li><strong>Nichtziele:</strong> Einblick in Lernmengen und Lerndaten anderer, Rankings und soziale Leistungsmetriken; generische Backend-, Auth- oder KI-Adapter; KI-Chat ohne Kartenbezug; KI-erzeugte Bilder; Admin-Portal, Zahlungen und Abonnements (die <a href="#specs--kontingent-und-tarif">Tarife</a> laufen im Testbetrieb ohne Bezahlung); Push-Benachrichtigungen vom Server (die App plant <a href="#specs--lernerinnerungen">Lernerinnerungen</a> selbst); vollständige Ausführung von Anki-Templates.</li>
+<li><strong>Nichtziele:</strong> Einblick in Lernmengen und Lerndaten anderer, Rankings und soziale Leistungsmetriken; generische Backend-, Auth- oder KI-Adapter; KI-Chat ohne Kartenbezug; KI-erzeugte Bilder; Admin-Portal, Zahlungen und Abonnements (die <a href="#specs--kontingent-und-tarif">Tarife</a> laufen im Testbetrieb ohne Bezahlung); Push-Benachrichtigungen; vollständige Ausführung von Anki-Templates.</li>
 </ul>
 <h3 id="specs--bereiche-und-gesamtbild" class="core-heading-3" tabindex="-1">Bereiche und Gesamtbild <a class="docs-anchor" href="#specs--bereiche-und-gesamtbild" aria-label="Link zu Bereiche und Gesamtbild">#</a></h3>
 <ul>
@@ -10165,10 +10122,25 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <ul>
 <li>Review, Vorschau, Editor und Importvorschau zeigen dieselbe Karte gleich, im CoRe-Design.</li>
 <li>Beim Aufdecken bleibt die Frage stehen; die Antwort folgt und wiederholt die Frage nicht.</li>
+<li>Generisch übersetzte Importe zeigen auch im CoRe-Design Text, Reihenfolge, Abschnitte und Bilder ihrer Vorlage, nur nicht deren Gestaltung. Was die Vorlage versteckt oder erst ein Script oder Bedienelement zeigt, steht vorn nicht und folgt nach der Antwort als Zusatz. <code>Zusatz</code>, <code>Quelle</code> und <code>Notiz</code> bleiben vorn auch dann aus, wenn die Vorlage sie dort zeigt. Baut erst ein Script die Vorderseite auf, stehen die Fragefelder unter dem Text, den die Vorlage selbst zeigt; eingeklappte Abschnitte sind dann Hinweise und folgen darunter. Eine Lücke, die Anki eintippen lässt, bleibt eine gezeigte Lücke; Eintippen gibt es nur bei Frage und Antwort. Dasselbe gilt für importierte Bildverdeckungen und Auswahlfragen: Das Bild mit seinen Masken steht an seinem Platz in der Vorlage; Optionen und Lösung zeigt CoRe selbst, deren Beschriftung in der Vorlage entfällt.</li>
+<li>Im Editor ergänzte Felder eines Imports kennt dessen Vorlage nicht. Sie folgen ihrer Rolle nach unter der Karte, auch im Originallayout und neben einem Script.</li>
 <li>Single Choice deckt mit der Auswahl auf, Multiple Choice und Kprim erst nach ausdrücklicher Prüfung.</li>
 <li><strong>Ausnahme Originallayout</strong> (<a href="reference.html#decisions--adr-047--originallayout-importierter-karten">ADR-047</a>): Generisch übersetzte Importe, deren Notiztyp ohne Script eigene Bausteine gestaltet, erscheinen ohne Schalter im Layout ihres Autors, mit CoRe-Bedienung. Passt das CSS nur Ankis Standardkarte an (etwa Schrift, Farben, Bildgröße, Lücken), gilt das CoRe-Design. Auch hier bleibt die Frage beim Aufdecken stehen: Zeigt die Rückseite einer Frage–Antwort-Karte nichts von der Frage, setzt CoRe sie davor; wiederholt sie einen Teil, gilt das Layout des Autors. Bei leerer Vorderseite gilt das CoRe-Design mit Hinweis.</li>
-<li>Formeln werden gesetzt; bei Fehlern bleibt der Quelltext sichtbar.</li>
-<li>Skripte aus Karten werden nie ausgeführt.</li>
+<li>Formeln werden gesetzt, ein <code>[latex]</code>-Block als Text mit seinen Formeln; bei Fehlern bleibt der Quelltext sichtbar.</li>
+<li>Beschriftet eine importierte Vorlage ein Feld selbst, steht im CoRe-Design diese Überschrift statt des Feldnamens; über leeren Feldern und vor Inhalten, die schon damit beginnen, steht keine.</li>
+<li>Webinhalte (<a href="reference.html#decisions--adr-065--webinhalte-als-link-warnbilder-unscharf-%C3%BCberschriften-des-autors">ADR-065</a>): Eine eingebettete Webseite erscheint an ihrer Stelle als beschrifteter Link, ein YouTube-Video auch dann, wenn sein Einbettungscode als Text im Feld steht; er führt zur Videoseite und behält die Startzeit. Vor dem Klick geht keine Anfrage hinaus. Nur <code>http</code> und <code>https</code>.</li>
+<li>Warnbilder: Definiert die Vorlage <code>.blur</code> als Unschärfe für Bilder, bleiben diese Bilder in jeder Darstellung unscharf, bis jemand sie antippt oder per Tastatur auslöst. Das gilt nur für die aktuelle Anzeige, wird nicht gespeichert und erst danach lässt sich das Bild vergrößern. Der Editor und Bildverdeckungen sind ausgenommen.</li>
+<li><strong>Scripts aus Vorlagen</strong> (<a href="reference.html#decisions--adr-064--karten-scripts-in-einem-interpreter-ohne-au%C3%9Fenwelt">ADR-064</a>) laufen nur in einer abgeschlossenen Umgebung, aus der allein der Text der fertigen Karte herauskommt. Für sie gilt:<ul>
+<li>Kein Netz, kein Speicher, kein Zugriff auf App, Lernstand oder andere Karten. Bilder, Töne und Schriften kommen nur aus dem Paket; Links bleiben nur, wenn der Autor sie so geschrieben hat. Setzt die Vorlage Kartentext in die Adresse ein, fragt CoRe vor dem Öffnen nach und zeigt die vollständige Adresse.</li>
+<li>Jeder Lauf endet nach einer festen Zahl von Rechenschritten, und dieselbe Karte sieht auf jedem Gerät gleich aus. Gemischte Optionen stehen auf Vorder- und Rückseite gleich und bei der nächsten Wiederholung neu.</li>
+<li>Die Karte erscheint im Originallayout, auch ohne eigene Bausteine. Die Vorderseite zeigt, was Anki dort zeigt; eingetippt wird wie sonst über CoRe.</li>
+<li>Knöpfe, Auswahl und Aufklappen der Vorlage wirken wie in Anki, ändern aber nie eine Bewertung. Auswahllisten und Textfelder einer Vorlage bleiben in Safari ohne Wirkung.</li>
+<li>Gelingt der Lauf nicht vollständig, erscheint die Karte wie ohne Scripts, nie halb. Vorn steht dann nicht, was die Vorlage oder ihr Script dort versteckt; bleibt so keine Frage übrig, sagt das ein Hinweis. Vor dieser Regel importierte Stapel brauchen für Vorlagen mit eigenen Script-Dateien einen Reimport; fehlt dem Paket selbst eine verlangte Datei, bleiben sie auch danach ohne Scripts. Eine Bibliothek aus dem Netz wird nie geladen; die Karte gilt nur, wenn ihre Scripts ohne sie auskommen.</li>
+<li>Gezeigt wird der Stand nach einer Sekunde Kartenzeit, nach jedem Klick eine Sekunde später. Was auf der Rückseite binnen einer Minute Kartenzeit noch hinzukommt, steht gleich mit da. Ändert sich dort Gezeigtes oder vorn überhaupt noch etwas, bleibt es beim ersten Stand, denn vorn kann das Spätere die Lösung sein; das sagt ein Hinweis, ebenso, wenn eine Vorlage nie zur Ruhe kommt.</li>
+<li>Uhren und Countdowns zeigt CoRe nicht, denn sie stünden still; auch die kurze Meldung an ihrer Stelle, wenn die Zeit um ist, fehlt. Stehen dort noch andere Wörter, etwa die Frage, oder verschwindet daneben eine feste Zahl, sagt es ein Hinweis. Eine leere Stelle bleibt nicht zurück.</li>
+<li>Auswahlfragen und Bildverdeckungen, die CoRe selbst erkennt, behalten ihre CoRe-Bedienung; ihre Scripts laufen nicht.</li>
+</ul>
+</li>
 </ul>
 <h3 id="specs--tags" class="core-heading-3" tabindex="-1">Tags <a class="docs-anchor" href="#specs--tags" aria-label="Link zu Tags">#</a></h3>
 <ul>
@@ -10359,7 +10331,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Die Übernahme ist fertig, sobald alles geprüft auf dem Gerät liegt und die Medien eingereiht sind; der Erfolg führt zum importierten Stapel. Scheitern Sync oder Medien-Upload danach, bleiben die Karten lokal lernbar.</li>
 <li>Medien werden erst bei der Übernahme gelesen und gegen ihre Prüfsumme geprüft.</li>
 <li>Fehler beim Lesen des Pakets bleiben sichtbar, ohne stillen Ersatzweg.</li>
-<li>Vor der Übernahme steht fest, ob CoRe für die Stapel an ist und wie viele <a href="#specs--varianten-im-review">Varianten</a> danach entstehen: der <a href="#specs--kartenvarianten-erzeugen">Vorrat</a> der nächsten 15 Karten (Vorgabe) oder zusätzlich alle fälligen. Beides ist immer sichtbar. Neue Stapel übernehmen die CoRe-Wahl, vorhandene nur, wenn sie von Hand getroffen wurde.</li>
+<li>Vor der Übernahme steht fest, ob CoRe für die Stapel an ist und wie viele <a href="#specs--varianten-im-review">Varianten</a> danach entstehen: der <a href="#specs--kartenvarianten-erzeugen">Vorrat</a> der nächsten Karten (Vorgabe) oder zusätzlich alle fälligen. Beides ist immer sichtbar. Neue Stapel übernehmen die CoRe-Wahl, vorhandene nur, wenn sie von Hand getroffen wurde.</li>
 <li>Der Abschluss zeigt den Fortschritt. Der Lernstart dort wartet auf die ersten zehn Varianten oder auf alle, wenn weniger fehlen. Er öffnet sofort ohne reife Karten, ohne CoRe und offline, außerdem wenn keine weitere Variante kommt, spätestens nach 30 Sekunden. Der Weg zum Stapel bleibt immer frei.</li>
 <li>Ein laufender Import übersteht Bereichswechsel, keinen Reload; Schließen fragt nach. Eine abgebrochene Übernahme meldet CoRe beim nächsten Start mit Kartenzahl, bis dieselbe Datei sie vervollständigt oder ihre Stapel gelöscht sind.</li>
 <li><strong>Bewusst nicht:</strong> Serverimport, Upload-Fallback.</li>
@@ -10375,7 +10347,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <ul>
 <li>Registrierte Übersetzer bilden bekannte Notiztypen auf CoRe-Inhalte mit Feldrollen und Inhaltsform ab, unbekannte generisch als Feldliste.</li>
 <li>Importierte Inhalte behalten Feldnamen, Feldreihenfolge und Anki-Vorlage; nur die Werte sind bearbeitbar.</li>
-<li>Template-JavaScript und Add-on-Filter laufen nicht; Abweichungen erscheinen als Hinweis. Die Quellwerte bleiben unsichtbar für eine spätere Neuübersetzung erhalten.</li>
+<li>Scripts der Vorlage laufen nach den <a href="#specs--kartendarstellung">Darstellungsregeln</a>, Add-on-Filter nicht; Abweichungen erscheinen als Hinweis. Die Quellwerte bleiben unsichtbar für eine spätere Neuübersetzung erhalten.</li>
 <li>Ankis Bewertungsverlauf wird übernommen, soweit Karten eindeutig zuordenbar sind.</li>
 <li>Der erste Lernstand kommt aus der vollständigen Anki-Historie, nachgerechnet mit dem CoRe-Scheduler, sonst aus Ankis FSRS-Zustand, dem klassischen Kartenstatus oder als neue Karte. Wie in Anki zählen Cram und Antworten vor dem letzten Zurücksetzen nicht; ohne Zeitpunkt der letzten Wiederholung gilt die letzte Antwort. Danach gilt nur der CoRe-Scheduler.</li>
 </ul>
@@ -10442,21 +10414,6 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Halten nur die Limits Karten zurück, sagt CoRe das und nennt, wie viele fällige und neue Karten warten.</li>
 <li>Ist das Tagesziel erreicht, lassen sich für einen Stapel zusätzliche neue Karten nur für den aktuellen Lerntag freigeben. Wiederholungen rücken dadurch nicht vor; ein geändertes Limit hebt die Freigabe auf.</li>
 </ul>
-<h3 id="specs--lernerinnerungen" class="core-heading-3" tabindex="-1">Lernerinnerungen <a class="docs-anchor" href="#specs--lernerinnerungen" aria-label="Link zu Lernerinnerungen">#</a></h3>
-<ul>
-<li>Nur die installierte App erinnert, auf Wunsch einmal am Tag zu einer gewählten Uhrzeit. Das Gerät plant die Benachrichtigung selbst; kein Server ist beteiligt, und jedes Gerät hat seine eigene Einstellung.</li>
-<li>Die Erinnerung nennt, wie viele Karten beim Verlassen der App noch offen waren. Ist die Tagesrunde geschafft, entfällt sie für diesen Lerntag; für die Tage danach nennt sie keine Zahl.</li>
-<li>Geplant wird für sieben Tage ab der letzten Nutzung; wer länger wegbleibt, wird nicht weiter erinnert. Solange die App offen ist, erscheint keine Erinnerung. Android darf sie bis zu einer Stunde später zeigen, um Strom zu sparen.</li>
-</ul>
-<h3 id="specs--anzeigen-außerhalb-der-app" class="core-heading-3" tabindex="-1">Anzeigen außerhalb der App <a class="docs-anchor" href="#specs--anzeigen-außerhalb-der-app" aria-label="Link zu Anzeigen außerhalb der App">#</a></h3>
-<p>Die installierte App zeigt den Lernstand auch, während sie im Hintergrund ist. Alle Anzeigen entstehen auf dem Gerät aus dem Stand beim Verlassen; was auf anderen Geräten gelernt wird, kennen sie erst nach dem nächsten Öffnen. Mit dem Abmelden und beim Kontowechsel verschwinden sie.</p>
-<ul>
-<li><strong>Widget:</strong> nennt das Tagesziel mit denselben Zahlen und Worten wie <code>Heute</code>. Mit dem Ende des Lerntags verliert es die Zahl, statt eine veraltete zu zeigen.</li>
-<li><strong>Laufendes Lernen:</strong> Wer eine Lernsitzung mit offenen Karten oder einen laufenden Lerntimer verlässt, sieht eine Benachrichtigung mit Stapel, offenen Karten und Restzeit. Sie endet beim Öffnen der App, mit dem Lerntimer oder nach einer Stunde. Läuft der Lerntimer im Hintergrund ab, meldet das Gerät das, sofern die Benachrichtigung noch da ist.</li>
-<li><strong>Zahl am App-Symbol:</strong> offene Karten des Lerntags, nur auf Geräten, deren Startbildschirm eine Zahl von der App annimmt.</li>
-<li>Ein Tippen auf Widget, Benachrichtigung, Lernerinnerung oder Schnellzugriff führt direkt in die Lernsitzung: in die noch offene, sonst in den gemeinten oder den ersten Stapel mit offenen Karten; ist nichts offen, nach <code>Heute</code>. Ein offener Entwurf ist dabei geschützt wie bei jedem Wechsel des Bereichs.</li>
-<li>Laufendes Lernen und die Zahl am App-Symbol sind anfangs an und je Gerät abschaltbar. Benachrichtigungen erscheinen erst, wenn sie erlaubt sind; gefragt wird beim Einschalten, nie beim Start.</li>
-</ul>
 <h3 id="specs--begraben-und-zurückstellen" class="core-heading-3" tabindex="-1">Begraben und Zurückstellen <a class="docs-anchor" href="#specs--begraben-und-zurückstellen" aria-label="Link zu Begraben und Zurückstellen">#</a></h3>
 <ul>
 <li>Wie in Anki lässt sich je Stapel einstellen, ob neue, fällige und tagesübergreifende Lernkarten warten, wenn heute schon eine Geschwisterkarte desselben Inhalts dran war. Standard ist aus.</li>
@@ -10478,7 +10435,6 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Die Karte wechselt erst mit ihrer Bewertung; die nächsten samt Medien werden währenddessen vorbereitet.</li>
 <li>Kein eigener Sitzungsstand: Nach Reload, Verlassen und Sync folgt der Fortschritt aus gespeicherten Bewertungen und Lernständen.</li>
 <li>Das Ende nennt die Zahl beantworteter Karten und führt zum Ausgangspunkt zurück. Ein Reload erhält Sitzung und Rückweg; fremde Rücksprungziele werden nicht angenommen.</li>
-<li>In der installierten App bleibt der Bildschirm während der Sitzung an, bis sie fünf Minuten lang niemand berührt.</li>
 <li>Fehlt ein Stapel oder eine Karte, folgt eine verständliche nächste Aktion; nie öffnet sich stillschweigend eine andere.</li>
 <li>In der Sitzung wirken sofort Flagge, Markierung, Reihenfolge und Timer, Aussetzen nach Rückfrage. Editor und Stapeleinstellungen öffnen sich über der Sitzung und führen zur selben Karte zurück; gespeicherte Einstellungen gelten sofort.</li>
 <li>Aussetzen pausiert die Karte samt Varianten, ohne ihren Lernstand zu ändern; sie fehlt dann in Runde, Tageszahlen und Fortschritt. Nach dem Reaktivieren ist ein vergangener Termin sofort wieder relevant.</li>
@@ -10653,7 +10609,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Ergibt eine Karte keinen erkennbaren Sinn oder braucht sie privaten Kontext, meldet die KI sie als nicht umformulierbar, statt eine Deutung zu erfinden. Das oder drei abgewiesene Ergebnisse in Folge sperren die Karte für Stapelläufe und Vorausschau, bis ihr Inhalt sich ändert oder ein eigener Versuch gelingt.</li>
 <li>Eine Karte erhält Varianten bis zur Höchstzahl aktiver Varianten ihres Stapels. Gespeichert wird nur, wenn sie während der Anfrage unverändert blieb und die Formulierung neu ist.</li>
 <li><strong>Vorausschauend:</strong> Fehlt einer reifen Karte die nächste Variante, entsteht sie im geöffneten Tab ohne eigene Aktion (<a href="reference.html#decisions--adr-011--schmale-ki-routen-%C3%BCber-openrouter">ADR-011</a>): für die nächsten zehn Karten der Sitzung, danach für die gezeigte und die beantworteten, deren Variante der nächsten Wiederholung dient. Kommende Karten gehen immer vor, damit schnelles Lernen die Erzeugung nicht einholt. Je Karte läuft im Tab höchstens eine Anfrage; vor dem Speichern prüft CoRe erneut, ob sie noch fehlt. Eine Sitzung erzeugt so höchstens 200 Varianten; gescheiterte und anderswo erledigte Anfragen zählen nicht. Dieselbe Karte wird je Stufe und Sitzung nur einmal angefragt, und nach fünf Fehlern in Folge pausiert die Vorausschau fünf Minuten. Lernen wartet nie auf die KI, außer beim <a href="#specs--anki-import">Lernstart im Importabschluss</a>; eine gezeigte Frage bleibt bis zur Antwort. Fehlt eine Variante, kommt das Original ohne Hinweis; den Grund trägt nur eine Feedback-Meldung.</li>
-<li><strong>Vorrat:</strong> Außerhalb der Sitzung hält CoRe je oberstem Stapel mit eingeschaltetem CoRe-Modus im Baum für die nächsten 15 reifen Karten eine Variante bereit, auch für noch nicht fällige. So liegt sie nach einer langen Pause schon vor. Ergänzt wird im geöffneten Tab nach dem Start, einer Sitzung, einem Import, geänderten Stapeleinstellungen und bei Netzrückkehr, beim Wechsel der Ansicht höchstens alle zehn Minuten; ein gerade gewählter oder importierter Stapel kommt immer und zuerst dran. Auf Wunsch umfasst der Vorrat eines importierten Stapels alle fälligen Karten ohne Variante; dieser Wunsch gilt, bis alle versorgt sind oder der Tab schließt. Die Zahl folgt aus höchstens 30 Sekunden je Anfrage und drei Sekunden je Karte (zehn) und fünf Karten für einen Lernstart direkt nach dem Import. Fehler bleiben still.</li>
+<li><strong>Vorrat:</strong> Außerhalb der Sitzung hält CoRe Varianten so bereit, dass jeder Stapel und Unterstapel umformuliert beginnen kann: Jeder Stapel mit eingeschaltetem CoRe-Modus hat eine für seine ersten 5 reifen Karten, die heute oder morgen fällig sind. Für den geöffneten oder gerade importierten Stapel sind es samt Unterstapeln 15, auch für noch nicht fällige Karten. Es zählt die Reihenfolge, in der eine Sitzung des Stapels fragt, nach Überfälligkeit oder Abrufwahrscheinlichkeit. Der geöffnete oder importierte Stapel kommt immer und zuerst dran, danach alle Stapel reihum mit je einer Karte. Ergänzt wird im geöffneten Tab nach dem Start, einer Sitzung, einem Import, geänderten Stapeleinstellungen und bei Netzrückkehr, beim Wechsel der Ansicht für alle Stapel höchstens alle zehn Minuten. Auf Wunsch umfasst der Vorrat eines importierten Stapels alle fälligen Karten ohne Variante; dieser Wunsch gilt, bis alle versorgt sind oder der Tab schließt. Fünf Karten überbrücken bei drei Sekunden je Karte eine übliche Anfrage, zehn die längste von 30 Sekunden; fünf weitere gleichen einen Lernstart direkt nach dem Import aus. Der Vorrat zählt zum Kontingent und hat keine eigene Grenze. Fehler bleiben still.</li>
 <li><strong>Für einen Stapel:</strong> Eine Erzeugung gibt nacheinander allen Karten des Stapelbaums mit CoRe-Modus und ohne aktive Variante je eine und speichert jede sofort; wahlweise nur den heute fälligen, die eine bräuchten. Die Stapeleinstellungen nennen beide Zahlen. Für eine Auswahl von Karten steht vor dem Start fest, wie viele Varianten entstehen.</li>
 <li>Die Stapelerzeugung läuft im offenen Tab, höchstens eine zugleich, mit Fortschritt. Abbrechen behält Erzeugtes; ein Fehler, der jede Karte träfe, hält den Lauf mit Grund an. Nicht umformulierbare und gescheiterte Karten zählt das Ergebnis getrennt; gescheiterte und offene lassen sich direkt erneut versuchen, gesperrte zeigt die Kartenverwaltung.</li>
 <li>Varianten aus einer älteren Fassung der Erzeugung ihrer Kartenart lassen sich nach Rückfrage mit Anzahl ersetzen und ihre Sperren erneut versuchen. Jede bisherige bleibt aktiv, bis die neue ihrer Karte gespeichert ist; Karten und Lernstand bleiben.</li>
@@ -10897,15 +10853,15 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <td>Tageslimits, Reihenfolge und Sortierung, Begraben, Lernschritte, Zielerinnerung, maximales Intervall, CoRe-Modus, Variantenschwelle, aktive Varianten, Name und Aussehen, Offline-Nutzung</td>
 </tr>
 <tr>
-<td>Diesen Browser oder diese App</td>
-<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code> (je Konto), Lerntimer, Simulationsuhr, <a href="#specs--lernerinnerungen">Lernerinnerung</a> und <a href="#specs--anzeigen-au%C3%9Ferhalb-der-app">Anzeigen außerhalb der App</a> (nur App)</td>
+<td>Diesen Browser</td>
+<td>heller oder dunkler Modus, Stapelansicht, Anordnung, Farben und eigene To-dos von <code>Heute</code> (je Konto), Lerntimer, Simulationsuhr</td>
 </tr>
 </tbody></table>
 <ul>
 <li>Einstellungen ändern einen Entwurf, den man ausdrücklich speichert oder verwirft; er hält jedes Verlassen auf.</li>
 <li>Stapeleinstellungen werden für diesen Stapel oder samt Unterstapeln gespeichert; übertragen werden nur geänderte Werte.</li>
 <li>Kontowerte werden nie in Stapel kopiert und von Lernprofilen nicht verändert.</li>
-<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf <code>Heute</code>, Stapelansicht, Lernerinnerung, Anzeigen außerhalb der App und Lerneinstellungen einer laufenden Sitzung.</li>
+<li>Ohne Entwurf wirken sofort: Anwenden eines Lernprofils, manueller Sync, Farben auf <code>Heute</code>, Stapelansicht und Lerneinstellungen einer laufenden Sitzung.</li>
 </ul>
 <h3 id="specs--tagesrunde-und-lernprofile" class="core-heading-3" tabindex="-1">Tagesrunde und Lernprofile <a class="docs-anchor" href="#specs--tagesrunde-und-lernprofile" aria-label="Link zu Tagesrunde und Lernprofile">#</a></h3>
 <ul>
@@ -11014,7 +10970,6 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Eine Sitzung hält die nächsten Karteninhalte vor, bei sparsamer oder langsamer Verbindung weniger.</li>
 <li>Fällt das Netz aus, läuft die Sitzung mit dem Vorrat weiter und pausiert dann, ohne fällige Karten zu überspringen; bei Netzrückkehr lädt sie selbst weiter.</li>
 <li>Ein Stapel lässt sich ausdrücklich offline verfügbar machen: Karten, Inhalte, Varianten und Medien werden fortsetzbar geladen und gelten erst nach Prüfung auf Vollständigkeit als verfügbar.</li>
-<li>Die installierte App lädt von selbst alle Karteninhalte des Kontos, im WLAN auch die Medien der Karten der nächsten drei Tage. Bei Datensparen lädt sie nichts voraus, und sie hört auf, bevor der Speicher knapp wird.</li>
 </ul>
 <h3 id="specs--speicherplatz" class="core-heading-3" tabindex="-1">Speicherplatz <a class="docs-anchor" href="#specs--speicherplatz" aria-label="Link zu Speicherplatz">#</a></h3>
 <ul>
@@ -11077,7 +11032,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.894</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">58.905</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">429</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>304</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.400</td><td>30,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.216</td><td>28,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>432</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,6 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.865</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">60.838</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">428</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>306</td><td>3,9 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.385</td><td>30,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.200</td><td>28 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>432</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,6 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

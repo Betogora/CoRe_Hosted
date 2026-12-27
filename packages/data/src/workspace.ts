@@ -42,6 +42,7 @@ export function createWorkspace({ store, repository, cloud, mediaStore, syncEngi
     if (!keepCardPages) cardCommands.abortCardPageRequests();
     const state = repository.getShellState();
     store.set({ state, syncConflictCardIds: repository.getSyncConflictCardIds(), ...(keepCardPages ? {} : { cardPages: {} }) });
+    if (repository.takeOutdatedLists() && keepCardPages) void cardCommands.renewCardPages();
     return state;
   }
 

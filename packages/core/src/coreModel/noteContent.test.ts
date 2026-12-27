@@ -70,6 +70,11 @@ test("Notiztypen mit mehr als zwei Richtungen behalten jede Abfrage und ihre Anw
   assert.deepEqual(noteContentMediaRefs(result.value), ["hund.mp3"]);
 });
 
+test("Medienverweise zählen auch in maskiertem Einbettungscode", () => {
+  const result = parsed(note([field("front", "prompt", '&lt;iframe src="https://example.org/video"&gt;'), field("back", "answer", "Ohne Medien")], { kind: "reveal", prompts: [prompt("anki-0", ["front"], ["back"])] }));
+  assert.deepEqual(noteContentMediaRefs(result.value), ["https://example.org/video"]);
+});
+
 test("Eine Abfrage mit leerer Vorderseite erzeugt wie in Anki keine Karte", () => {
   const empty = { ...back, html: "<br>&nbsp;" };
   assert.deepEqual(parsed(note([front, empty], { kind: "reveal", prompts: [prompt("forward", ["front"], ["back"]), prompt("reverse", ["back"], ["front"])] })).promptKeys, ["forward"]);
@@ -145,6 +150,19 @@ test("Feld-HTML wird nach dem Inhaltsvertrag bereinigt und Medien werden gesamme
   assert.equal(result.value.fields[0].html, '<p style="color:#c00">Rot</p><img src="a.png" />');
   assert.doesNotMatch(result.value.fields[1].html, /tracker/);
   assert.deepEqual(noteContentMediaRefs(result.value), ["a.png", "b.mp3", "c&d.png"]);
+});
+
+test("Generische Importe behalten Inline-Gestaltung für das Originallayout, aber nichts Aktives", () => {
+  const styled = note([
+    field("f0", "prompt", '<div style="font-size:22px;margin:0 0 12px;background:url(https://tracker.example/p.png)" onclick="x()">drive</div><script>x()</script>'), back,
+  ], { kind: "reveal", prompts: [prompt("anki-0", ["f0"], ["back"])] });
+  const html = (translatorId?: string) => {
+    const result = parseNoteContent(styled, translatorId);
+    return result.ok && result.value.fields[0].html;
+  };
+  assert.equal(html("generic"), '<div style="font-size:22px;margin:0 0 12px">drive</div>');
+  assert.equal(html("anki-basic"), "<div>drive</div>");
+  assert.equal(html(), "<div>drive</div>");
 });
 
 test("Strukturfehler werden mit deutschen Meldungen abgewiesen", () => {

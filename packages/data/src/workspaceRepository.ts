@@ -165,6 +165,8 @@ export interface WorkspaceRepository {
 
   /** Whether another tab changed the account's data here since the last call. */
   takeChangesElsewhere(): boolean;
+  /** Whether another tab or device changed cards since the last call, so lists read before lack that. */
+  takeOutdatedLists(): boolean;
 
   getShellState(): WorkspaceState;
   patchProfile(change: ProfileChange | ((profile: Profile) => ProfileChange | null)): Profile;

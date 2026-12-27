@@ -2,6 +2,7 @@ import type { Card, CardStudyStatePatch, Note, NoteContent } from "../coreTypes.
 import { stripSanitizedHtml } from "../htmlSafety.ts";
 import { setCardFlag, setCardSuspended } from "./cards.ts";
 import { makeId, stableId } from "../ids.ts";
+import { showsOwnTemplate } from "../originalLayout.ts";
 import { noteContentMediaRefs, parseNoteContent } from "./noteContent.ts";
 import { createCardStudy } from "./reviewState.ts";
 import { mergeImportedTags, normalizeTags } from "./tags.ts";
@@ -29,6 +30,11 @@ interface CreateNoteInput {
 // Anki names template media with a leading `_`; they belong to the original layout, not to the fields.
 const isLayoutMedia = (name: string) => name.startsWith("_");
 export const layoutMediaOf = (media: Record<string, string>) => Object.fromEntries(Object.entries(media).filter(([name]) => isLayoutMedia(name)));
+
+/** The files of a note with those of the template it shows; an import before `NoteTypeSource.media` has both in the note. */
+export function shownMedia(note: Pick<Note, "media" | "translator" | "noteTypeSourceId">, source: { id: string; media?: Record<string, string> } | null | undefined): Record<string, string> {
+  return source?.media && source.id === note.noteTypeSourceId && showsOwnTemplate(note.translator?.id) ? { ...note.media, ...source.media } : note.media;
+}
 
 /** Manual images are named by their SHA-1, so an unmapped SHA-1 name maps to itself. */
 export function noteMediaFor(content: NoteContent, media: Record<string, string> = {}): Record<string, string> {
@@ -69,7 +75,7 @@ function createCard(note: Note, deckId: string, promptKey: string, createdAt: st
 }
 
 export function createNote(input: CreateNoteInput): { note: Note; cards: Card[] } {
-  const parsed = parseOrThrow(input.content);
+  const parsed = parseOrThrow(input.content, input.translator?.id);
   const createdAt = input.createdAt ?? new Date().toISOString();
   const note: Note = {
     id: input.id ?? makeId(),
@@ -105,8 +111,8 @@ function assertNoteCards(note: Note, cards: readonly Card[]): void {
   if (new Set(cards.map((card) => card.promptKey)).size !== cards.length) throw new Error("Ein Abfrageschlüssel ist mehrfach vergeben.");
 }
 
-function parseOrThrow(content: unknown) {
-  const parsed = parseNoteContent(content);
+function parseOrThrow(content: unknown, translatorId: string | undefined) {
+  const parsed = parseNoteContent(content, translatorId);
   if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
   return parsed;
 }
@@ -142,17 +148,18 @@ export function planNoteContentChange(
   previous: { note: Note; cards: readonly Card[] },
   nextContent: unknown,
   updatedAt = new Date().toISOString(),
+  nextTranslatorId = previous.note.translator?.id,
 ): { changed: boolean; note: Note; keptCards: Card[]; newCards: Card[]; removedCards: Card[] } {
   assertNoteCards(previous.note, previous.cards);
   if (previous.note.deletedAt !== null || previous.cards.some((card) => card.deletedAt !== null)) {
     throw new Error("Gelöschte Inhalte oder Karten können nicht geändert werden.");
   }
-  const previousParsed = parseOrThrow(previous.note.content);
+  const previousParsed = parseOrThrow(previous.note.content, previous.note.translator?.id);
   const cardsByKey = new Map(previous.cards.map((card) => [card.promptKey, card]));
   // Another device may still be sending the cards of a content whose prompts it changed.
   const deckId = (previousParsed.promptKeys.map((key) => cardsByKey.get(key)).find((card) => card !== undefined) ?? previous.cards[0])?.deckId;
   if (deckId === undefined) throw new Error("Dem Inhalt ist keine Karte zugeordnet.");
-  const parsed = parseOrThrow(nextContent);
+  const parsed = parseOrThrow(nextContent, nextTranslatorId);
   const changed = JSON.stringify(parsed.value) !== JSON.stringify(previousParsed.value);
   // Tags are no content change, like the mark: a tag edit keeps contentRevision so reimports still update the fields.
   const contentChanged = changed && JSON.stringify({ ...parsed.value, tags: [] }) !== JSON.stringify({ ...previousParsed.value, tags: [] });
@@ -229,7 +236,9 @@ export function planImportedNoteUpdate(
   const contentChanged = !locallyEdited && !keepContent
     && (existing.noteTypeSourceId !== noteTypeSourceId || JSON.stringify({ ...existing.content, tags: [] }) !== JSON.stringify({ ...incoming.content, tags: [] }));
   const importedAnkiModifiedAt = incoming.importedAnkiModifiedAt ?? existing.importedAnkiModifiedAt;
-  const tagsChanged = JSON.stringify(tags) !== JSON.stringify(existing.content.tags)
+  const layoutMedia = layoutMediaOf(incoming.media);
+  const metadataChanged = Object.entries(layoutMedia).some(([name, sha1]) => existing.media[name] !== sha1)
+    || JSON.stringify(tags) !== JSON.stringify(existing.content.tags)
     || JSON.stringify(importedTags) !== JSON.stringify(existing.importedTags)
     || importedAnkiModifiedAt !== existing.importedAnkiModifiedAt;
   const note: Note = contentChanged
@@ -246,8 +255,8 @@ export function planImportedNoteUpdate(
       revision: existing.revision + 1,
       updatedAt,
     }
-    : tagsChanged
-      ? { ...existing, content: { ...existing.content, tags }, importedTags, importedAnkiModifiedAt, revision: existing.revision + 1, updatedAt }
+    : metadataChanged
+      ? { ...existing, content: { ...existing.content, tags }, media: { ...existing.media, ...layoutMedia }, importedTags, importedAnkiModifiedAt, revision: existing.revision + 1, updatedAt }
       : existing;
   return { status: "update", note, locallyEdited };
 }
@@ -319,26 +328,26 @@ function plainText(html: string, textOf: (html: string) => string): string {
 }
 
 export function fieldSearchKey(name: string): string {
-  return name.trim().toLocaleLowerCase("de").replace(/\s+/g, "_");
+  return name.trim().toLowerCase().replace(/\s+/g, "_");
 }
 
 export type NoteTextIndex = { searchText: string; sortText: string; searchFields: Array<{ name: string; text: string }> };
 
 /** `textOf` is the text of sanitized HTML; workers pass one without a DOM. */
 export function noteTextIndex(content: NoteContent, textOf: (html: string) => string = stripSanitizedHtml): NoteTextIndex {
-  const sortField = content.fields.find((field) => field.role === "prompt") ?? content.fields[0];
-  const fieldTexts = content.fields.map((field) => ({ name: fieldSearchKey(field.name), text: plainText(field.html, textOf) }));
+  const sortField = Math.max(content.fields.findIndex((field) => field.role === "prompt"), 0);
+  const fieldTexts = content.fields.map((field) => ({ name: fieldSearchKey(field.name), text: field.html && plainText(field.html, textOf) }));
   const parts = [
     ...fieldTexts.map((field) => field.text),
     ...(content.interaction.kind === "choice" ? content.interaction.options.map((option) => plainText(option.html, textOf)) : []),
     ...content.tags,
   ].filter(Boolean);
   return {
-    searchText: parts.join(" ").toLocaleLowerCase("de").slice(0, SEARCH_TEXT_LIMIT),
-    sortText: (sortField ? plainText(sortField.html, textOf) : "").slice(0, SORT_TEXT_LIMIT),
+    searchText: parts.join(" ").toLowerCase().slice(0, SEARCH_TEXT_LIMIT),
+    sortText: (fieldTexts[sortField]?.text ?? "").slice(0, SORT_TEXT_LIMIT),
     searchFields: fieldTexts
       .filter((field) => field.name && field.text)
-      .map((field) => ({ name: field.name, text: field.text.toLocaleLowerCase("de").slice(0, SEARCH_TEXT_LIMIT) })),
+      .map((field) => ({ name: field.name, text: field.text.toLowerCase().slice(0, SEARCH_TEXT_LIMIT) })),
   };
 }
 

@@ -38,7 +38,7 @@ export interface TextImportOptions {
   duplicates: TextImportDuplicateMode;
 }
 
-export type ExistingTextImportNote = Pick<Note, "id" | "content" | "source">;
+export type ExistingTextImportNote = Pick<Note, "id" | "content" | "source" | "translator">;
 
 export interface TextImportPlan {
   creates: NoteContent[];

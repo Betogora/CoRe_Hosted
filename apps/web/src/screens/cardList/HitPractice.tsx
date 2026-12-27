@@ -24,7 +24,7 @@ export function HitPractice({ bodies, mediaStore, onClose }: HitPracticeProps) {
   const headingRef = React.useRef<HTMLHeadingElement | null>(null);
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const current = byId.get(practice.queue[0] ?? "") ?? null;
-  const { urls } = useNoteMediaUrls(current?.note.media, mediaStore);
+  const { urls } = useNoteMediaUrls(current?.note, mediaStore);
   const total = practice.known.length + new Set(practice.queue).size;
   const againTotal = Object.values(practice.againCounts).reduce((sum, count) => sum + count, 0);
 
