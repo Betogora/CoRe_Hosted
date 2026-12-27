@@ -2,7 +2,7 @@
 
 ### Erstellungswege
 
-Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach. Ein abgelegtes oder an die installierte App geteiltes Anki-Paket öffnet den Import, ein geteiltes PDF die Erstellung aus einer Quelle; anderes weist CoRe ab.
+Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach. Ein abgelegtes oder an die installierte App geteiltes Anki-Paket öffnet den Import, ein geteiltes PDF die Erstellung aus einer Quelle; für ein geteiltes Bild fragt die Android-App, ob es auf die Vorderseite, auf die Rückseite oder in eine Bildverdeckung soll. Anderes weist CoRe ab.
 
 ### Manuell erstellen
 
@@ -17,6 +17,12 @@ Karten entstehen ohne Dokumentquelle; mehrere Karten nacheinander sind der Norma
 - Scheitert etwas vor der lokalen Kartenspeicherung, bleibt der Entwurf; danach gilt die Karte als gespeichert, Upload und Sync folgen.
 - Der Entwurf überdauert im Browser-Tab Bereichswechsel und Neuladen, nie im Konto; Bilder kein Neuladen (mit Hinweis). Aus einem Stapel geöffnet, gilt dieser. Verworfen wird er nur nach Rückfrage.
 - **Bewusst nicht:** automatisches Speichern von Entwürfen im Konto.
+
+### Aus anderen Apps
+
+- In der Android-App wird markierter oder geteilter Text über `CoRe-Karte erstellen` zur Karte, ohne die andere App zu verlassen: Ein kleines Fenster fragt nach Antwort oder Frage, nimmt die andere Seite und den Stapel auf und meldet `Gespeichert` mit `Rückgängig`. Es schlägt den zuletzt so genutzten Stapel vor.
+- Die Karte liegt sofort auf dem Gerät und erscheint mit dem nächsten Öffnen von CoRe im Stapel; ist er inzwischen gelöscht, im ersten.
+- `Im Editor öffnen` führt mit dem Text in die manuelle Erstellung. Eine dort angefangene Karte ersetzt CoRe nur nach Rückfrage.
 
 ### Bildverdeckung
 

@@ -3,7 +3,7 @@ import { ChevronRight, Layers } from "lucide-react";
 import { createSyncPendingStatus, createSyncSavingStatus, shouldShowAppShell } from "#data/accountSession.ts";
 import { settingsSectionGroup, type AppViewId } from "./appNavigation.ts";
 import { startAppMediaRetryLifecycle } from "./appMediaLifecycle.ts";
-import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, preloadAppView, preloadOpening, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry, VariantGenerationBarWiring } from "./appFeatureLoading.tsx";
+import { CreationScreenWiring, DashboardScreenWiring, DeckSettingsScreenWiring, DecksScreenWiring, ExamPlanningScreenWiring, FeedbackEntryContext, GlobalCardSettingsScreenWiring, HelpScreenWiring, ImportDropWiring, LearnScreenWiring, OutsideAppWiring, preloadAppView, preloadOpening, preloadSettingsDialog, SettingsDialog, SettingsScreenWiring, SimulatorScreenWiring, StatisticsScreenWiring, StudyModeWiring, useErratumEntry, VariantGenerationBarWiring } from "./appFeatureLoading.tsx";
 import { formatLimitSummary } from "./screens/screenConstants.ts";
 import { defaultViewId, navigationItems } from "./menuModel.ts";
 import type { AccountMediaStore } from "./mediaStore.ts";
@@ -192,7 +192,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
   const variantBatch = useCardVariantBatch({ cards: workspace?.hydration ?? null, store: workspaceStore, generate: (...args) => workspace!.cardCommands.generateBatchCardVariant(...args), clock, onToast: showToast, mayStart: () => allowsAiOrder(aiPlan, "variants", showToast) });
 
   useDeviceSupply(workspace, workspaceStore, authPhase === "ready" && mediaStore !== null);
-  useOutsideApp({ repository: workspaceRepository, ready: authPhase === "ready", navigation, startDeck: studyStart.startDeck, study, timer: pomodoro.pomodoroTimer });
+  useOutsideApp({ repository: workspaceRepository, ready: authPhase === "ready", navigation, studyStart, study, timer: pomodoro.pomodoroTimer });
   const mayPreload = useFeaturePreloading(workspaceStore, authPhase === "ready" && workspaceRepository !== null);
 
   React.useEffect(() => {
@@ -237,7 +237,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     return (
       <AppServicesContext.Provider value={services}><AiPlanContext.Provider value={aiPlan}><FeedbackEntryContext.Provider value={erratum.entry}><NoteLayoutContext.Provider value={noteLayout}><React.Suspense fallback={<StudyLoadingWiring />}>
         {studyDeck ? <StudyModeWiring /> : <StudyLoadingWiring />}
-      </React.Suspense>{deckSettingsDialog}{erratum.layer}<React.Suspense fallback={null}><ImportDropWiring /></React.Suspense></NoteLayoutContext.Provider></FeedbackEntryContext.Provider></AiPlanContext.Provider></AppServicesContext.Provider>
+      </React.Suspense>{deckSettingsDialog}{erratum.layer}<React.Suspense fallback={null}><ImportDropWiring /><OutsideAppWiring /></React.Suspense></NoteLayoutContext.Provider></FeedbackEntryContext.Provider></AiPlanContext.Provider></AppServicesContext.Provider>
     );
   }
 
@@ -310,7 +310,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
           </React.Suspense>
         ) : null}
         {deckSettingsDialog}{erratum.layer}{studyStart.startingStudy ? <StudyLoadingWiring /> : null}
-        <React.Suspense fallback={null}><VariantGenerationBarWiring /><ImportDropWiring /></React.Suspense>
+        <React.Suspense fallback={null}><VariantGenerationBarWiring /><ImportDropWiring /><OutsideAppWiring /></React.Suspense>
         <ActionDialog
           open={Boolean(pendingNavigation)}
           title={navigation.pendingLeave?.title ?? (pendingCardNavigation ? "Änderungen übernehmen?" : pendingNavigation === "exams" ? "Änderungen verwerfen?" : "Ungespeicherten Entwurf verlassen?")}

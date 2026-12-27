@@ -138,7 +138,10 @@ Supabase | Postgres mit RLS und RPCs, Storage
 | `core.theme.v1` | Browser | Theme-Präferenz |
 | `core.learnReminder.v1` | App | Uhrzeit der Lernerinnerung; fehlt, wenn sie aus ist |
 | `core.liveLearning.v1`, `core.appIconCount.v1` | App | `off`, wenn laufendes Lernen oder die Zahl am App-Symbol aus ist |
-| `core-learn-status` | App, `SharedPreferences` | Tagesziel für das Widget bis zum Ende des Lerntags; leer ohne Konto |
+| `core.quietTimer.v1`, `core.timerQuestions.v1` | App | `on`, wenn der Lerntimer „Nicht stören“ einschaltet; welche Fragen des Lerntimers schon gestellt sind |
+| `core.quickDecks.v1` | App | Stapelnamen für das Schnellfenster über anderen Apps; leer ohne Konto |
+| `quickCards.v1`, `quickDraft.v1`, `quickDeck.v1` | Accountnamespace, App | Schnellkarten, die CoRe beim nächsten Öffnen übernimmt, Text für den Editor, zuletzt gewählter Stapel |
+| `core-learn-status` | App, `SharedPreferences` | Inhalt der Widgets, geplante Lernerinnerungen, laufendes Lernen und die in der Benachrichtigung geänderte Restzeit; leer ohne Konto |
 | `core.replica.account` | Browser | Konto, dessen Datenbank der nächste Start vorab öffnet |
 | `core.manualDraft.v1.<userId>` | `sessionStorage` | manueller Entwurf ohne Bilder |
 

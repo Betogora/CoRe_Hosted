@@ -9,7 +9,6 @@ android {
 
 dependencies {
     implementation project(':capacitor-app')
-    implementation project(':capacitor-local-notifications')
 
 }
 

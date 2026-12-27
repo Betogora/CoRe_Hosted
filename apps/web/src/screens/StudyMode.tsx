@@ -51,6 +51,7 @@ import type { AccountMediaStore } from "../mediaStore.ts";
 import type { CardEditorTab } from "../appNavigation.ts";
 import { isOnline } from "#core/host.ts";
 import { platform } from "../platform.ts";
+import { NotificationsOffButton } from "./NotificationsOffButton.tsx";
 
 export interface StudyModeProps extends Partial<Pick<GlobalSchedulerPreferences, "dayStartHour" | "learnAheadMinutes" | "leechThreshold" | "easyDays">> {
   shortcutsSuspended?: boolean;
@@ -604,6 +605,7 @@ export function StudyMode({ shortcutsSuspended = false, deck, decks, notes, answ
             </div>
             <div className="core-study-header-actions">
               <PomodoroPill timer={pomodoroTimer} onPauseChange={onPomodoroPauseChange} />
+              {pomodoroTimer && platform.outside ? <NotificationsOffButton outside={platform.outside} /> : null}
               {renderSidePanel ? <CoreTooltip label="Zusammenfassung" side="bottom"><IconButton type="button" variant="ghost" className="core-study-side-toggle" onClick={() => setShowSidePanel((value) => !value)} label="Zusammenfassung" icon={FileText} aria-pressed={showSidePanel} aria-controls={sidePanelId} /></CoreTooltip> : null}
               <FeedbackButton className="max-sm:hidden" />
               <CoreTooltip label="Lerneinstellungen" side="bottom"><IconButton type="button" variant="ghost" onClick={() => setShowSettings((value) => !value)} label="Lerneinstellungen" icon={SlidersHorizontal} aria-haspopup="dialog" aria-expanded={showSettings} aria-controls="study-settings-overlay" /></CoreTooltip>

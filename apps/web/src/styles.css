@@ -272,6 +272,10 @@
   :root { --core-scrollbar-size: 0.5rem; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--core-text-muted) 45%, transparent) transparent; }
 }
 
+/* The window over another app shows that app around its panel, and its message at the bottom instead of below a navigation. */
+html[data-quick-card], html[data-quick-card] body { background: transparent !important; }
+html[data-quick-card] .core-toast { inset: auto 0.75rem 0.75rem; margin-inline: auto; }
+
 body {
   margin: 0;
   min-width: 0;
@@ -3866,6 +3870,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 /* Borderless buttons hang out by their inner margin, so the icons end flush with the progress bar. */
 .core-study-header-bar > .core-close-button { justify-self: start; margin-inline-start: calc((1.3125rem - var(--core-button-height)) / 2); }
+.core-study-notifications-off { color: var(--core-warning) !important; }
 .core-study-header-actions { display: flex; align-items: center; justify-self: end; gap: var(--core-space-xs); margin-inline-end: calc((1rem - var(--core-button-height)) / 2); }
 
 /* Over the dialog a start may come from. */

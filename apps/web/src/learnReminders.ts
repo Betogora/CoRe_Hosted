@@ -3,7 +3,8 @@ import { getLearningDayKey, type LearningDayOptions } from "#core/learningDay.ts
 import { countCardsLeft } from "./dailyGoal.ts";
 
 export interface LearnReminder {
-  at: Date;
+  /** Milliseconds since 1970. */
+  at: number;
   text: string;
   /** The cards left, where known. */
   count?: number;
@@ -11,7 +12,7 @@ export interface LearnReminder {
 
 export const DEFAULT_REMINDER_TIME = "18:00";
 /** Whoever stays away longer is not reminded any more. */
-export const REMINDER_DAYS = 7;
+const REMINDER_DAYS = 7;
 const STORAGE_KEY = "core.learnReminder.v1";
 
 /** `HH:MM` in the time of the device; null while the reminder is off. */
@@ -34,7 +35,7 @@ export function planLearnReminders(time: string, plan: DailyLearningPlan, now: D
     .filter((at) => at > now)
     .slice(0, REMINDER_DAYS)
     .flatMap((at) => {
-      if (getLearningDayKey(at, learningDay) !== plan.dateKey) return [{ at, text: "Schau, welche Karten heute dran sind." }];
-      return left ? [{ at, text: left === 1 ? "Heute noch 1 Karte." : `Heute noch ${left.toLocaleString("de-DE")} Karten.`, count: left }] : [];
+      if (getLearningDayKey(at, learningDay) !== plan.dateKey) return [{ at: at.getTime(), text: "Schau, welche Karten heute dran sind." }];
+      return left ? [{ at: at.getTime(), text: left === 1 ? "Heute noch 1 Karte." : `Heute noch ${left.toLocaleString("de-DE")} Karten.`, count: left }] : [];
     });
 }

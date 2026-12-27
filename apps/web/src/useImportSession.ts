@@ -14,6 +14,8 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
   const [pendingFile, setPendingFile] = React.useState<File | null>(null);
   /** A file another app handed over, until a screen that can open it is shown. */
   const [sharedFile, setSharedFile] = React.useState<File | null>(null);
+  /** Changes when a draft from outside replaces the one in the open editor. */
+  const [draftKey, setDraftKey] = React.useState(0);
   const accountIdRef = React.useRef<string | null>(null);
 
   const setSession = React.useCallback((update: React.SetStateAction<ApkgImportSession>) => {
@@ -94,6 +96,8 @@ export function useImportSession(commands: ImportCommands | null, accountId: str
     setSharedFile,
     pendingFile,
     setPendingFile,
+    draftKey,
+    renewDraft: () => setDraftKey((key) => key + 1),
     reset,
     isCurrent,
     hasVisibleSession: () => hasVisibleApkgImportSession(sessionRef.current),

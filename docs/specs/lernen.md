@@ -86,11 +86,14 @@ Fällig | ausgewählte Wiederholungen
 
 Die installierte App zeigt den Lernstand auch, während sie im Hintergrund ist. Alle Anzeigen entstehen auf dem Gerät aus dem Stand beim Verlassen; was auf anderen Geräten gelernt wird, kennen sie erst nach dem nächsten Öffnen. Mit dem Abmelden und beim Kontowechsel verschwinden sie.
 
-- **Widget:** nennt das Tagesziel mit denselben Zahlen und Worten wie `Heute`. Mit dem Ende des Lerntags verliert es die Zahl, statt eine veraltete zu zeigen.
-- **Laufendes Lernen:** Wer eine Lernsitzung mit offenen Karten oder einen laufenden Lerntimer verlässt, sieht eine Benachrichtigung mit Stapel, offenen Karten und Restzeit. Sie endet beim Öffnen der App, mit dem Lerntimer oder nach einer Stunde. Läuft der Lerntimer im Hintergrund ab, meldet das Gerät das, sofern die Benachrichtigung noch da ist.
+- **Widgets** im Aussehen von CoRe, hell und dunkel wie in der App gewählt, je nach Gerät auch auf dem Sperrbildschirm: `Heute` nennt das Tagesziel mit denselben Zahlen und Worten wie die App, `Angepinnte Stapel` zeigt deren Zähler, `Nächste Prüfung` die Tage bis zum Termin und die Karten für heute, `Lernserie` den Streak und die Woche. Mit dem Ende des Lerntags verlieren sie die Zahlen des Tages, statt veraltete zu zeigen. Karteninhalte zeigt keines.
+- **Laufendes Lernen:** Wer eine Lernsitzung mit offenen Karten oder einen laufenden Lerntimer verlässt, sieht eine Benachrichtigung mit Stapel, offenen Karten und Restzeit. Sie endet beim Öffnen der App, mit dem Lerntimer oder nach einer Stunde. Läuft der Lerntimer im Hintergrund ab, meldet das Gerät das, sofern die Benachrichtigung noch da ist. Der Lerntimer lässt sich dort anhalten, fortsetzen und zurücksetzen; die App übernimmt das.
+- **Lernerinnerung:** `Jetzt lernen` öffnet die Lernsitzung, `In 1 Stunde erinnern` verschiebt sie, ohne die App zu öffnen.
+- **App-Symbol gedrückt halten:** `Lernen`, `Neue Karte` und die ersten beiden angepinnten Stapel.
+- **„Nicht stören“:** Auf Wunsch bleibt das Gerät still, solange der Lerntimer läuft. CoRe fragt einmal, beim zweiten Lerntimer; ein selbst eingeschaltetes „Nicht stören“ bleibt an.
 - **Zahl am App-Symbol:** offene Karten des Lerntags, nur auf Geräten, deren Startbildschirm eine Zahl von der App annimmt.
-- Ein Tippen auf Widget, Benachrichtigung, Lernerinnerung oder Schnellzugriff führt direkt in die Lernsitzung: in die noch offene, sonst in den gemeinten oder den ersten Stapel mit offenen Karten; ist nichts offen, nach `Heute`. Ein offener Entwurf ist dabei geschützt wie bei jedem Wechsel des Bereichs.
-- Laufendes Lernen und die Zahl am App-Symbol sind anfangs an und je Gerät abschaltbar. Benachrichtigungen erscheinen erst, wenn sie erlaubt sind; gefragt wird beim Einschalten, nie beim Start.
+- Ein Tippen führt zu dem, was angezeigt wird: die Prüfung in ihre Einheit, die Lernserie in die Statistik, alles andere direkt in die Lernsitzung: in die noch offene, sonst in den gemeinten oder den ersten Stapel mit offenen Karten; ist nichts offen, nach `Heute`. Ein offener Entwurf ist dabei geschützt wie bei jedem Wechsel des Bereichs.
+- Laufendes Lernen und die Zahl am App-Symbol sind anfangs an und je Gerät abschaltbar. Benachrichtigungen erscheinen erst, wenn sie erlaubt sind; gefragt wird beim Einschalten und einmal beim ersten Lerntimer, nie beim Start. Sind sie verboten, erinnert eine durchgestrichene Glocke neben dem laufenden Lerntimer daran.
 
 ### Begraben und Zurückstellen
 

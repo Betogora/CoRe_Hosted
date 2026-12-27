@@ -2114,6 +2114,9 @@ video {
 .max-h-40 {
   max-height: 10rem;
 }
+.max-h-48 {
+  max-height: 12rem;
+}
 .max-h-60 {
   max-height: 15rem;
 }
@@ -2122,6 +2125,9 @@ video {
 }
 .max-h-80 {
   max-height: 20rem;
+}
+.max-h-\[24dvh\] {
+  max-height: 24dvh;
 }
 .max-h-\[28rem\] {
   max-height: 28rem;
@@ -2140,6 +2146,9 @@ video {
 }
 .max-h-\[min\(88dvh\2c 42rem\)\] {
   max-height: min(88dvh, 42rem);
+}
+.max-h-full {
+  max-height: 100%;
 }
 .\!min-h-0 {
   min-height: 0px !important;
@@ -2560,6 +2569,9 @@ video {
      -moz-user-select: none;
           user-select: none;
 }
+.resize-none {
+  resize: none;
+}
 .resize-y {
   resize: vertical;
 }
@@ -2799,6 +2811,9 @@ video {
 .justify-self-end {
   justify-self: end;
 }
+.justify-self-center {
+  justify-self: center;
+}
 .overflow-auto {
   overflow: auto;
 }
@@ -2993,6 +3008,10 @@ video {
 .fill-\[var\(--core-warning\)\] {
   fill: var(--core-warning);
 }
+.object-contain {
+  -o-object-fit: contain;
+     object-fit: contain;
+}
 .p-0 {
   padding: 0px;
 }
@@ -3004,6 +3023,9 @@ video {
 }
 .p-2 {
   padding: 0.5rem;
+}
+.p-2\.5 {
+  padding: 0.625rem;
 }
 .p-3 {
   padding: 0.75rem;
@@ -3479,6 +3501,9 @@ video {
 .\[-webkit-touch-callout\:none\] {
   -webkit-touch-callout: none;
 }
+.\[field-sizing\:content\] {
+  field-sizing: content;
+}
 .\[grid-area\:1\/1\] {
   grid-area: 1/1;
 }
@@ -3499,6 +3524,9 @@ video {
 }
 .\[text-wrap\:balance\] {
   text-wrap: balance;
+}
+.\[transform\:translateZ\(0\)\] {
+  transform: translateZ(0);
 }
 
 @font-face {
@@ -3770,6 +3798,10 @@ video {
 @supports not selector(::-webkit-scrollbar) {
   :root { --core-scrollbar-size: 0.5rem; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--core-text-muted) 45%, transparent) transparent; }
 }
+
+/* The window over another app shows that app around its panel, and its message at the bottom instead of below a navigation. */
+html[data-quick-card], html[data-quick-card] body { background: transparent !important; }
+html[data-quick-card] .core-toast { inset: auto 0.75rem 0.75rem; margin-inline: auto; }
 
 body {
   margin: 0;
@@ -6411,6 +6443,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 /* Borderless buttons hang out by their inner margin, so the icons end flush with the progress bar. */
 .core-study-header-bar > .core-close-button { justify-self: start; margin-inline-start: calc((1.3125rem - var(--core-button-height)) / 2); }
+.core-study-notifications-off { color: var(--core-warning) !important; }
 .core-study-header-actions { display: flex; align-items: center; justify-self: end; gap: var(--core-space-xs); margin-inline-end: calc((1rem - var(--core-button-height)) / 2); }
 
 /* Over the dialog a start may come from. */
@@ -10311,7 +10344,7 @@ gelöscht. Nummern bleiben stabil.</p>
 <h4 id="todo--etappe-4-mobil-und-apps" class="core-control-label" tabindex="-1">Etappe 4: Mobil und Apps <a class="docs-anchor" href="#todo--etappe-4-mobil-und-apps" aria-label="Link zu Etappe 4: Mobil und Apps">#</a></h4>
 <ul>
 <li><input disabled="" type="checkbox"> <strong>R9 – Android- und iOS-Hülle:</strong> Die Android-App läuft im Emulator (<a href="reference.html#operations--android-app">Betrieb</a>). Offen: Kernabläufe auf zwei echten Android-Geräten, einmal mit doppelter Schriftgröße; die iPhone-Hülle mit denselben Aufgaben (<code>platform.ts</code>) und ihr Nachweis im Simulator, dafür ist ein Mac nötig.</li>
-<li><input disabled="" type="checkbox"> <strong>R10 – Mobil vollständig:</strong> Offen ist der Nachweis auf einem Android-Mittelklassegerät: Ankizin-Import (784 MB) ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst; Start mit SQLite, wiederkehrend und neu (vertagter Rest aus R4); eine Lernerinnerung erscheint, auch nach einem Neustart des Geräts; Widget, laufendes Lernen und, auf einem Samsung-Gerät, die Zahl am App-Symbol erscheinen wie in den <a href="specs.html#specs--anzeigen-au%C3%9Ferhalb-der-app">Anzeigen außerhalb der App</a>. Umzusetzen bleibt außerdem: markierter oder geteilter Text aus anderen Apps wird zur Karte, dazu die Flächen außerhalb der App, die der Nutzer auswählt. Scheitert der Import dort an Speicher oder Zeit, einen nativen Import in Rust erwägen, vor dem serverseitigen Import unter „Später“.</li>
+<li><input disabled="" type="checkbox"> <strong>R10 – Mobil vollständig:</strong> Offen ist der Nachweis auf einem Android-Mittelklassegerät: Ankizin-Import (784 MB) ohne Absturz, gegen das lokale Supabase, solange Production 1 GB Medien fasst; Start mit SQLite, wiederkehrend und neu (vertagter Rest aus R4); eine Lernerinnerung erscheint, auch nach einem Neustart des Geräts; Widgets, laufendes Lernen, „Nicht stören“ und, auf einem Samsung-Gerät, die Zahl am App-Symbol erscheinen wie in den <a href="specs.html#specs--anzeigen-au%C3%9Ferhalb-der-app">Anzeigen außerhalb der App</a>. Dieselben Flächen fürs iPhone, dazu das Widget im StandBy, folgen mit der iPhone-App. Scheitert der Import dort an Speicher oder Zeit, einen nativen Import in Rust erwägen, vor dem serverseitigen Import unter „Später“.</li>
 <li><input disabled="" type="checkbox"> <strong>R11 – Stores:</strong> Impressum und Datenschutzerklärung statt Platzhaltern, Signierung, Testspuren. Vor dem ersten Hochladen die App-Kennung <code>de.contentrepetition.core</code> bestätigen, danach ist sie unveränderlich. Links aus Mails öffnen heute die Website; mit der Signatur öffnen sie die App (App Links). Zuerst Android; iPhone folgt nach Tests auf zwei bis drei echten Geräten.</li>
 </ul>
 <p>Nicht enthalten: echtes Bezahlen, Google- und Apple-Anmeldung, 6-stelliger Code, Community, Server-Push, Anki-Export.</p>

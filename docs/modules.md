@@ -12,8 +12,10 @@ Dateinamen sind über `apps/web/src/`, `packages/core/src/` und `packages/data/s
 | `ui/`, `styles.css`, `coreTheme.ts` | gemeinsame UI, semantische Tokens und Theme-Präferenz ([UI-Module](../apps/web/src/ui/README.md), [UI-Elements](ui-elements.html)) |
 | `appFeatureLoading.tsx`, `appFeaturePreload.ts`, `useFeaturePreloading.ts` | gestuftes Vorladen der Bildschirm-Chunks nach Verbindung und Absicht |
 | `platform.ts`, `nativeApp.ts`, `nativeSessionStore.ts` | was Website und App verschieden lösen (Sitzung, Dateien speichern und empfangen, Vorausladen, Anzeigen außerhalb der App); `nativeApp.ts` kennt als einziges Modul Capacitor und lädt nur im App-Build |
-| `learnReminders.ts`, `outsideApp.ts`, `useOutsideApp.ts` | Lernerinnerungen, Widget, laufendes Lernen und Zahl am App-Symbol: Inhalte, Aktualisierung beim Verlassen, Tippen darauf |
-| `dailyGoal.ts` | Zahl und Worte des Tagesziels für `Heute` und das Widget |
+| `learnReminders.ts`, `outsideApp.ts`, `useOutsideApp.ts` | Lernerinnerungen, laufendes Lernen, „Nicht stören“ und Zahl am App-Symbol: Inhalte, Aktualisierung beim Verlassen, Tippen darauf |
+| `homeWidgets.tsx`, `homeWidgetLook.tsx` | Zahlen und Worte der Widgets; Farben und Stapel-Icons der App in einer Form, die das Gerät zeichnen kann |
+| `quickCards.ts`, `quickCardApp.tsx` | Text aus anderen Apps: Übergabe zwischen Schnellfenster und App, Start der kleinen Seite |
+| `dailyGoal.ts` | Zahl und Worte des Tagesziels für `Heute` und sein Widget |
 | `pwa.ts`, `apps/web/public/sw.js`, `sharedFile.ts` | Service Worker, Share Target, Neuladehinweis bei Modulfehlern |
 
 ### Dienste und Hooks

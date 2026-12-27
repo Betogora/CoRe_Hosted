@@ -2114,6 +2114,9 @@ video {
 .max-h-40 {
   max-height: 10rem;
 }
+.max-h-48 {
+  max-height: 12rem;
+}
 .max-h-60 {
   max-height: 15rem;
 }
@@ -2122,6 +2125,9 @@ video {
 }
 .max-h-80 {
   max-height: 20rem;
+}
+.max-h-\[24dvh\] {
+  max-height: 24dvh;
 }
 .max-h-\[28rem\] {
   max-height: 28rem;
@@ -2140,6 +2146,9 @@ video {
 }
 .max-h-\[min\(88dvh\2c 42rem\)\] {
   max-height: min(88dvh, 42rem);
+}
+.max-h-full {
+  max-height: 100%;
 }
 .\!min-h-0 {
   min-height: 0px !important;
@@ -2560,6 +2569,9 @@ video {
      -moz-user-select: none;
           user-select: none;
 }
+.resize-none {
+  resize: none;
+}
 .resize-y {
   resize: vertical;
 }
@@ -2799,6 +2811,9 @@ video {
 .justify-self-end {
   justify-self: end;
 }
+.justify-self-center {
+  justify-self: center;
+}
 .overflow-auto {
   overflow: auto;
 }
@@ -2993,6 +3008,10 @@ video {
 .fill-\[var\(--core-warning\)\] {
   fill: var(--core-warning);
 }
+.object-contain {
+  -o-object-fit: contain;
+     object-fit: contain;
+}
 .p-0 {
   padding: 0px;
 }
@@ -3004,6 +3023,9 @@ video {
 }
 .p-2 {
   padding: 0.5rem;
+}
+.p-2\.5 {
+  padding: 0.625rem;
 }
 .p-3 {
   padding: 0.75rem;
@@ -3479,6 +3501,9 @@ video {
 .\[-webkit-touch-callout\:none\] {
   -webkit-touch-callout: none;
 }
+.\[field-sizing\:content\] {
+  field-sizing: content;
+}
 .\[grid-area\:1\/1\] {
   grid-area: 1/1;
 }
@@ -3499,6 +3524,9 @@ video {
 }
 .\[text-wrap\:balance\] {
   text-wrap: balance;
+}
+.\[transform\:translateZ\(0\)\] {
+  transform: translateZ(0);
 }
 
 @font-face {
@@ -3770,6 +3798,10 @@ video {
 @supports not selector(::-webkit-scrollbar) {
   :root { --core-scrollbar-size: 0.5rem; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--core-text-muted) 45%, transparent) transparent; }
 }
+
+/* The window over another app shows that app around its panel, and its message at the bottom instead of below a navigation. */
+html[data-quick-card], html[data-quick-card] body { background: transparent !important; }
+html[data-quick-card] .core-toast { inset: auto 0.75rem 0.75rem; margin-inline: auto; }
 
 body {
   margin: 0;
@@ -6411,6 +6443,7 @@ button.core-info-hint:is(:hover, [data-state="open"]) {
 
 /* Borderless buttons hang out by their inner margin, so the icons end flush with the progress bar. */
 .core-study-header-bar > .core-close-button { justify-self: start; margin-inline-start: calc((1.3125rem - var(--core-button-height)) / 2); }
+.core-study-notifications-off { color: var(--core-warning) !important; }
 .core-study-header-actions { display: flex; align-items: center; justify-self: end; gap: var(--core-space-xs); margin-inline-end: calc((1rem - var(--core-button-height)) / 2); }
 
 /* Over the dialog a start may come from. */
@@ -10349,7 +10382,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ul>
 <h2 id="specs--4-karten-erstellen-und-importieren" class="core-heading-2" tabindex="-1">4. Karten erstellen und importieren <a class="docs-anchor" href="#specs--4-karten-erstellen-und-importieren" aria-label="Link zu 4. Karten erstellen und importieren">#</a></h2>
 <h3 id="specs--erstellungswege" class="core-heading-3" tabindex="-1">Erstellungswege <a class="docs-anchor" href="#specs--erstellungswege" aria-label="Link zu Erstellungswege">#</a></h3>
-<p>Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach. Ein abgelegtes oder an die installierte App geteiltes Anki-Paket öffnet den Import, ein geteiltes PDF die Erstellung aus einer Quelle; anderes weist CoRe ab.</p>
+<p>Karten entstehen manuell, durch Import oder automatisch aus einer Quelle. Manuelle Erstellung und Import speichern zuerst auf dem Gerät und synchronisieren danach. Ein abgelegtes oder an die installierte App geteiltes Anki-Paket öffnet den Import, ein geteiltes PDF die Erstellung aus einer Quelle; für ein geteiltes Bild fragt die Android-App, ob es auf die Vorderseite, auf die Rückseite oder in eine Bildverdeckung soll. Anderes weist CoRe ab.</p>
 <h3 id="specs--manuell-erstellen" class="core-heading-3" tabindex="-1">Manuell erstellen <a class="docs-anchor" href="#specs--manuell-erstellen" aria-label="Link zu Manuell erstellen">#</a></h3>
 <p>Karten entstehen ohne Dokumentquelle; mehrere Karten nacheinander sind der Normalfall.</p>
 <ul>
@@ -10362,6 +10395,12 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <li>Scheitert etwas vor der lokalen Kartenspeicherung, bleibt der Entwurf; danach gilt die Karte als gespeichert, Upload und Sync folgen.</li>
 <li>Der Entwurf überdauert im Browser-Tab Bereichswechsel und Neuladen, nie im Konto; Bilder kein Neuladen (mit Hinweis). Aus einem Stapel geöffnet, gilt dieser. Verworfen wird er nur nach Rückfrage.</li>
 <li><strong>Bewusst nicht:</strong> automatisches Speichern von Entwürfen im Konto.</li>
+</ul>
+<h3 id="specs--aus-anderen-apps" class="core-heading-3" tabindex="-1">Aus anderen Apps <a class="docs-anchor" href="#specs--aus-anderen-apps" aria-label="Link zu Aus anderen Apps">#</a></h3>
+<ul>
+<li>In der Android-App wird markierter oder geteilter Text über <code>CoRe-Karte erstellen</code> zur Karte, ohne die andere App zu verlassen: Ein kleines Fenster fragt nach Antwort oder Frage, nimmt die andere Seite und den Stapel auf und meldet <code>Gespeichert</code> mit <code>Rückgängig</code>. Es schlägt den zuletzt so genutzten Stapel vor.</li>
+<li>Die Karte liegt sofort auf dem Gerät und erscheint mit dem nächsten Öffnen von CoRe im Stapel; ist er inzwischen gelöscht, im ersten.</li>
+<li><code>Im Editor öffnen</code> führt mit dem Text in die manuelle Erstellung. Eine dort angefangene Karte ersetzt CoRe nur nach Rückfrage.</li>
 </ul>
 <h3 id="specs--bildverdeckung" class="core-heading-3" tabindex="-1">Bildverdeckung <a class="docs-anchor" href="#specs--bildverdeckung" aria-label="Link zu Bildverdeckung">#</a></h3>
 <p>Bildverdeckungen entstehen im Masken-Editor oder kommen aus Anki (Ankis Bildverdeckung, Image Occlusion Enhanced).</p>
@@ -10476,11 +10515,14 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 <h3 id="specs--anzeigen-außerhalb-der-app" class="core-heading-3" tabindex="-1">Anzeigen außerhalb der App <a class="docs-anchor" href="#specs--anzeigen-außerhalb-der-app" aria-label="Link zu Anzeigen außerhalb der App">#</a></h3>
 <p>Die installierte App zeigt den Lernstand auch, während sie im Hintergrund ist. Alle Anzeigen entstehen auf dem Gerät aus dem Stand beim Verlassen; was auf anderen Geräten gelernt wird, kennen sie erst nach dem nächsten Öffnen. Mit dem Abmelden und beim Kontowechsel verschwinden sie.</p>
 <ul>
-<li><strong>Widget:</strong> nennt das Tagesziel mit denselben Zahlen und Worten wie <code>Heute</code>. Mit dem Ende des Lerntags verliert es die Zahl, statt eine veraltete zu zeigen.</li>
-<li><strong>Laufendes Lernen:</strong> Wer eine Lernsitzung mit offenen Karten oder einen laufenden Lerntimer verlässt, sieht eine Benachrichtigung mit Stapel, offenen Karten und Restzeit. Sie endet beim Öffnen der App, mit dem Lerntimer oder nach einer Stunde. Läuft der Lerntimer im Hintergrund ab, meldet das Gerät das, sofern die Benachrichtigung noch da ist.</li>
+<li><strong>Widgets</strong> im Aussehen von CoRe, hell und dunkel wie in der App gewählt, je nach Gerät auch auf dem Sperrbildschirm: <code>Heute</code> nennt das Tagesziel mit denselben Zahlen und Worten wie die App, <code>Angepinnte Stapel</code> zeigt deren Zähler, <code>Nächste Prüfung</code> die Tage bis zum Termin und die Karten für heute, <code>Lernserie</code> den Streak und die Woche. Mit dem Ende des Lerntags verlieren sie die Zahlen des Tages, statt veraltete zu zeigen. Karteninhalte zeigt keines.</li>
+<li><strong>Laufendes Lernen:</strong> Wer eine Lernsitzung mit offenen Karten oder einen laufenden Lerntimer verlässt, sieht eine Benachrichtigung mit Stapel, offenen Karten und Restzeit. Sie endet beim Öffnen der App, mit dem Lerntimer oder nach einer Stunde. Läuft der Lerntimer im Hintergrund ab, meldet das Gerät das, sofern die Benachrichtigung noch da ist. Der Lerntimer lässt sich dort anhalten, fortsetzen und zurücksetzen; die App übernimmt das.</li>
+<li><strong>Lernerinnerung:</strong> <code>Jetzt lernen</code> öffnet die Lernsitzung, <code>In 1 Stunde erinnern</code> verschiebt sie, ohne die App zu öffnen.</li>
+<li><strong>App-Symbol gedrückt halten:</strong> <code>Lernen</code>, <code>Neue Karte</code> und die ersten beiden angepinnten Stapel.</li>
+<li><strong>„Nicht stören“:</strong> Auf Wunsch bleibt das Gerät still, solange der Lerntimer läuft. CoRe fragt einmal, beim zweiten Lerntimer; ein selbst eingeschaltetes „Nicht stören“ bleibt an.</li>
 <li><strong>Zahl am App-Symbol:</strong> offene Karten des Lerntags, nur auf Geräten, deren Startbildschirm eine Zahl von der App annimmt.</li>
-<li>Ein Tippen auf Widget, Benachrichtigung, Lernerinnerung oder Schnellzugriff führt direkt in die Lernsitzung: in die noch offene, sonst in den gemeinten oder den ersten Stapel mit offenen Karten; ist nichts offen, nach <code>Heute</code>. Ein offener Entwurf ist dabei geschützt wie bei jedem Wechsel des Bereichs.</li>
-<li>Laufendes Lernen und die Zahl am App-Symbol sind anfangs an und je Gerät abschaltbar. Benachrichtigungen erscheinen erst, wenn sie erlaubt sind; gefragt wird beim Einschalten, nie beim Start.</li>
+<li>Ein Tippen führt zu dem, was angezeigt wird: die Prüfung in ihre Einheit, die Lernserie in die Statistik, alles andere direkt in die Lernsitzung: in die noch offene, sonst in den gemeinten oder den ersten Stapel mit offenen Karten; ist nichts offen, nach <code>Heute</code>. Ein offener Entwurf ist dabei geschützt wie bei jedem Wechsel des Bereichs.</li>
+<li>Laufendes Lernen und die Zahl am App-Symbol sind anfangs an und je Gerät abschaltbar. Benachrichtigungen erscheinen erst, wenn sie erlaubt sind; gefragt wird beim Einschalten und einmal beim ersten Lerntimer, nie beim Start. Sind sie verboten, erinnert eine durchgestrichene Glocke neben dem laufenden Lerntimer daran.</li>
 </ul>
 <h3 id="specs--begraben-und-zurückstellen" class="core-heading-3" tabindex="-1">Begraben und Zurückstellen <a class="docs-anchor" href="#specs--begraben-und-zurückstellen" aria-label="Link zu Begraben und Zurückstellen">#</a></h3>
 <ul>
@@ -11102,7 +11144,7 @@ html:has(.catalog-preview) { scroll-behavior: auto; }
 </ol>
 <p>Offene Gates und Nachweise stehen ausschließlich in <a href="index.html#todo--document"><code>todo.md</code></a>.</p>
 <h2 id="specs--codeumfang-der-produktbereiche" class="core-heading-2" tabindex="-1">Codeumfang der Produktbereiche <a class="docs-anchor" href="#specs--codeumfang-der-produktbereiche" aria-label="Link zu Codeumfang der Produktbereiche">#</a></h2>
-<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.898</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">61.715</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">441</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>304</td><td>3,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.400</td><td>30,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.220</td><td>28,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>432</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,5 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
+<p>CoRe ist eine App mit mehreren Bereichen. Die Tabelle zeigt deren Anteil am Bildschirmcode; gemeinsam genutzte Logik, UI und API stehen separat.</p><div class="docs-code-stats"><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Bildschirmcode</dt><dd class="core-metric mt-0.5 text-core-text">7.900</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Gemeinsamer Code &amp; API</dt><dd class="core-metric mt-0.5 text-core-text">62.581</dd></dl><dl class="flex min-w-0 flex-col"><dt class="core-status-label text-core-muted">Quelldateien</dt><dd class="core-metric mt-0.5 text-core-text">450</dd></dl></div><div class="docs-code-chart"><div class="docs-table-scroll" tabindex="0" role="region" aria-label="Codeumfang je Produktbereich"><table><thead><tr><th>Bereich</th><th>Zeilen</th><th>Anteil</th></tr></thead><tbody><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-info)" aria-hidden="true"></span>Heute</th><td>304</td><td>3,8 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-new)" aria-hidden="true"></span>Lernen & Karten</th><td>2.402</td><td>30,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-in-progress)" aria-hidden="true"></span>Erstellen & Import</th><td>2.220</td><td>28,1 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-action-primary)" aria-hidden="true"></span>Prüfungen</th><td>432</td><td>5,5 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-status-due)" aria-hidden="true"></span>Statistik</th><td>652</td><td>8,3 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-learning-progress-completed)" aria-hidden="true"></span>Konto & Sync</th><td>978</td><td>12,4 %</td></tr><tr><th scope="row"><span class="docs-code-dot" style="background:var(--core-text-secondary)" aria-hidden="true"></span>Hilfe</th><td>912</td><td>11,5 %</td></tr></tbody></table></div></div><p class="docs-source">Beim Erzeugen gemessen: nichtleere Zeilen in <code>apps/web/src/</code>, <code>packages/</code> und <code>api/</code> (TS/TSX) sowie <code>apps/web/src/styles.css</code>. Ohne Tests, Typdeklarationen, generierte Datenbanktypen, Dokumentation und Fremdcode. Bereichszuordnung nach Bildschirmdateien in <a href="../apps/web/src/screens/README.md">der Screen-Landkarte</a>; übriger Code zählt gemeinsam. Enthält Kommentare und misst weder Laufzeit noch Komplexität.</p></article></main></div><script>function initializeDocsViewer() {
     const theme = document.getElementById("docs-theme");
     theme.addEventListener("click", () => {
         const dark = document.documentElement.dataset.coreTheme !== "dark";

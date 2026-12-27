@@ -4,6 +4,11 @@
         <item name="android:windowBackground">@color/start_background</item>
     </style>
 
+    <style name="AppTheme.QuickCard" parent="AppTheme.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/launcher_foreground</item>

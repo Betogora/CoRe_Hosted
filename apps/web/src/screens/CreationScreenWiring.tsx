@@ -18,6 +18,7 @@ export function CreationScreenWiring() {
   const preparesVariants = Boolean(hydration) && online && decks.some((deck) => completedTree?.has(deck.id) && deck.deckSettings.coreMode === "on");
   return (
     <CreationScreen
+      key={importSession.draftKey}
       accountId={accountId}
       importVariants={!preparesVariants ? null : importVariants?.deckId === completedDeckId ? importVariants : { deckId: completedDeckId, total: null, ready: 0, finished: false }}
       decks={decks}

@@ -5,8 +5,13 @@
     <string name="learn_now">Jetzt lernen</string>
     <string name="create_card">Neue Karte</string>
     <string name="create_card_long">Neue Karte erstellen</string>
-    <string name="widget_title">Heute</string>
-    <string name="widget_description">Zeigt, wie viele Karten heute noch offen sind, und startet das Lernen.</string>
-    <string name="widget_new_day">Schau, was heute dran ist.</string>
-    <string name="widget_empty">Öffne CoRe, um zu lernen.</string>
+    <string name="quick_card">CoRe-Karte erstellen</string>
+    <string name="widget_today">Heute</string>
+    <string name="widget_today_description">Karten, die heute noch offen sind.</string>
+    <string name="widget_decks">Angepinnte Stapel</string>
+    <string name="widget_decks_description">Tippe auf einen Stapel, um ihn zu lernen.</string>
+    <string name="widget_exam">Nächste Prüfung</string>
+    <string name="widget_exam_description">Tage bis zur Prüfung und Karten für heute.</string>
+    <string name="widget_streak">Lernserie</string>
+    <string name="widget_streak_description">Tage, die du in Folge gelernt hast.</string>
 </resources>

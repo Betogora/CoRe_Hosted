@@ -2,6 +2,5 @@
   "appId": "de.contentrepetition.core",
   "appName": "CoRe",
   "webDir": "apps/mobile/dist",
-  "android": { "path": "apps/mobile/android" },
-  "plugins": { "LocalNotifications": { "smallIcon": "notification", "iconColor": "#E28B68" } }
+  "android": { "path": "apps/mobile/android" }
 }

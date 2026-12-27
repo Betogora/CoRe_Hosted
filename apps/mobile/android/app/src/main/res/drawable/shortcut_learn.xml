@@ -5,7 +5,7 @@
     android:viewportWidth="48"
     android:viewportHeight="48">
     <path
-        android:fillColor="@color/widget_open"
+        android:fillColor="@color/brand"
         android:pathData="M2,24a22,22 0 1,0 44,0a22,22 0 1,0 -44,0z" />
     <path
         android:fillColor="#FFFFFFFF"

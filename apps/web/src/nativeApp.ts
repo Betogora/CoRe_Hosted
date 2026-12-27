@@ -1,11 +1,12 @@
 import { App } from "@capacitor/app";
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle, type PluginListenerHandle } from "@capacitor/core";
-import { LocalNotifications } from "@capacitor/local-notifications";
 import { setWebsiteOrigin } from "#core/host.ts";
-import { REMINDER_DAYS } from "./learnReminders.ts";
+import type { LearnReminder } from "./learnReminders.ts";
 import { createNativeSessionStore } from "./nativeSessionStore.ts";
-import type { LaunchTarget, LiveLearning, OutsideContent, TodayStatus } from "./outsideApp.ts";
+import type { dressWidgets } from "./homeWidgetLook.tsx";
+import { isQuietTimerOn, type HomeWidgetId, type LaunchTarget, type LiveLearning, type OutsideContent, type TimerChange } from "./outsideApp.ts";
 import { platform } from "./platform.ts";
+import { storeQuickDecks, type QuickCardHost } from "./quickCards.ts";
 import { sharedFileTarget, UnreadableSharedFileError } from "./sharedFile.ts";
 
 /** The app's own pages lie on `https://localhost`; server functions and links in mails need the website. */
@@ -29,14 +30,32 @@ const DeviceFiles = registerPlugin<{
 }>("DeviceFiles");
 
 const LearnStatus = registerPlugin<{
-  setToday(options: { today: TodayStatus | null }): Promise<void>;
+  setWidgets(options: { widgets: Awaited<ReturnType<typeof dressWidgets>> | null }): Promise<void>;
+  setReminders(options: { reminders: LearnReminder[] }): Promise<void>;
   setIconCount(options: { count: number }): Promise<void>;
-  showLive(live: LiveLearning): Promise<void>;
+  /** `quiet` tells the buttons of the notification to follow the timer with „Nicht stören“. */
+  showLive(live: LiveLearning & { quiet: boolean }): Promise<void>;
   setLearning(options: { learning: boolean }): Promise<void>;
-  offers(): Promise<{ widget: boolean; iconCount: boolean }>;
-  addWidget(): Promise<void>;
+  offers(): Promise<{ widgets: boolean; iconCount: boolean; quiet: boolean; quietAllowed: boolean }>;
+  addWidget(options: { widget: HomeWidgetId }): Promise<void>;
+  checkPermissions(): Promise<{ notifications: PermissionState }>;
+  requestPermissions(): Promise<{ notifications: PermissionState }>;
+  allowQuiet(): Promise<{ allowed: boolean }>;
+  setQuiet(options: { until: number | null }): Promise<void>;
+  takeTimerChange(): Promise<{ change: TimerChange | null }>;
+  addListener(event: "timerChanged", listener: (change: TimerChange) => void): Promise<PluginListenerHandle>;
   addListener(event: "opened", listener: (target: LaunchTarget) => void): Promise<PluginListenerHandle>;
 }>("LearnStatus");
+
+const QuickCard = registerPlugin<{
+  text(): Promise<{ text: string }>;
+  /** Height in CSS pixels. */
+  shrink(options: { height: number }): Promise<void>;
+  openEditor(): Promise<void>;
+  close(): Promise<void>;
+}>("QuickCard");
+/** Room for the message with its button on a line of its own. */
+const QUICK_MESSAGE_HEIGHT = 128;
 
 const WindowColor = registerPlugin<{ set(options: { color: string }): Promise<void> }>("WindowColor");
 
@@ -83,7 +102,7 @@ async function takeReceivedFile(onSlow: () => void) {
   if (!uri) return null;
   const target = sharedFileTarget(name);
   // Its name alone tells the person that no path takes it.
-  if (!target) return new File([], name, { type });
+  if (!target && !type.startsWith("image/")) return new File([], name, { type });
   const copy = RECEIVED_FILE + crypto.randomUUID();
   const slow = window.setTimeout(onSlow, 1_000);
   try {
@@ -106,32 +125,20 @@ async function takeReceivedFile(onSlow: () => void) {
   }
 }
 
-const REMINDER_CHANNEL = "lernerinnerungen";
 let shown = Promise.resolve();
 
-const notificationsAllowed = async () => (await LocalNotifications.checkPermissions()).display === "granted";
+const notificationsAllowed = async () => (await LearnStatus.checkPermissions()).notifications === "granted";
 
-async function showOutside({ reminders, today, live, iconCount }: OutsideContent) {
-  if (today !== undefined) await LearnStatus.setToday({ today });
+async function showOutside({ reminders, widgets, live, iconCount }: OutsideContent) {
   if (iconCount !== undefined) await LearnStatus.setIconCount({ count: iconCount });
-  await LocalNotifications.cancel({ notifications: Array.from({ length: REMINDER_DAYS }, (_, index) => ({ id: index + 1 })) });
-  await LocalNotifications.removeAllDeliveredNotifications();
-  if ((!reminders.length && !live) || !await notificationsAllowed()) return;
-  if (live) await LearnStatus.showLive(live);
-  if (!reminders.length) return;
-  await LocalNotifications.createChannel({ id: REMINDER_CHANNEL, name: "Lernerinnerungen" });
-  await LocalNotifications.schedule({
-    notifications: reminders.map(({ at, text, count }, index) => ({
-      id: index + 1,
-      title: "Zeit zum Lernen",
-      body: text,
-      badge: count,
-      channelId: REMINDER_CHANNEL,
-      schedule: { at, allowWhileIdle: true },
-      // Android may show it up to an hour later; exact alarms need a permission of their own.
-      isExactNotification: false,
-    })),
-  });
+  // Also takes back what is shown, so it runs without the permission too.
+  await LearnStatus.setReminders({ reminders });
+  if (live && await notificationsAllowed()) await LearnStatus.showLive({ ...live, quiet: isQuietTimerOn() });
+  // Last, because drawing them is the only step that can fail.
+  if (widgets !== undefined) {
+    const { dressWidgets } = await import("./homeWidgetLook.tsx");
+    await LearnStatus.setWidgets({ widgets: widgets && await dressWidgets(widgets) });
+  }
 }
 
 /** One after the other: the app can come back while the notifications of leaving it are still being set. */
@@ -162,9 +169,22 @@ function followTheme() {
   new MutationObserver(() => void apply()).observe(root, { attributeFilter: ["data-core-theme"] });
 }
 
+/** The small window over another app shows a page of its own and starts nothing else of the app. */
+export async function openQuickCardHost(): Promise<QuickCardHost> {
+  const { text } = await QuickCard.text();
+  return {
+    text,
+    shrink: () => QuickCard.shrink({ height: QUICK_MESSAGE_HEIGHT }),
+    openEditor: () => void QuickCard.openEditor(),
+    close: () => void QuickCard.close(),
+  };
+}
+
 /** Has to finish before the first page: the start already asks for the stored sign-in. */
 export async function startNativeApp() {
   setWebsiteOrigin(WEBSITE_ORIGIN);
+  let timerChange = (await LearnStatus.takeTimerChange()).change;
+  let followTimer: (() => void) | null = null;
   // An import reads its file until it ends, so the files of the last start go now.
   const cleared = removeReceivedFiles().catch(() => undefined);
   const sessionStore = createNativeSessionStore((await SessionStore.read()).entries, SessionStore);
@@ -188,11 +208,15 @@ export async function startNativeApp() {
     setLearning: (learning) => void LearnStatus.setLearning({ learning }),
     outside: {
       allowed: notificationsAllowed,
-      allow: async () => (await LocalNotifications.requestPermissions()).display === "granted",
+      allow: async () => (await LearnStatus.requestPermissions()).notifications === "granted",
       show: queueOutside,
-      clear: () => queueOutside({ reminders: [], today: null, live: null, iconCount: 0 }),
+      clear: async () => {
+        storeQuickDecks(null);
+        await LearnStatus.setQuiet({ until: null });
+        await queueOutside({ reminders: [], widgets: null, live: null, iconCount: 0 });
+      },
       offers: () => LearnStatus.offers(),
-      addWidget: () => LearnStatus.addWidget(),
+      addWidget: (widget) => LearnStatus.addWidget({ widget }),
       onOpened: (listener) => {
         followTarget = listener;
         const first = launchTarget;
@@ -200,10 +224,24 @@ export async function startNativeApp() {
         if (first) listener(first);
         return () => { if (followTarget === listener) followTarget = null; };
       },
+      takeTimerChange: () => {
+        const change = timerChange;
+        timerChange = null;
+        return change;
+      },
+      onTimerChange: (listener) => {
+        followTimer = listener;
+        return () => { if (followTimer === listener) followTimer = null; };
+      },
+      allowQuiet: async () => (await LearnStatus.allowQuiet()).allowed,
+      setQuiet: (until) => LearnStatus.setQuiet({ until }),
     },
   } satisfies typeof platform);
   void LearnStatus.addListener("opened", openTarget);
-  void LocalNotifications.addListener("localNotificationActionPerformed", () => openTarget({ view: "learn" }));
+  void LearnStatus.addListener("timerChanged", (change) => {
+    timerChange = change;
+    followTimer?.();
+  });
   followTheme();
   // Android enlarges every font size by the system's factor, also those taken from the width of their tile.
   const root = document.documentElement;

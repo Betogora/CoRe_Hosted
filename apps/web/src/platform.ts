@@ -1,5 +1,5 @@
 import type { DeviceSupplyScope } from "#data/deviceSupply.ts";
-import type { LaunchTarget, OutsideContent } from "./outsideApp.ts";
+import type { HomeWidgetId, LaunchTarget, OutsideContent, TimerChange } from "./outsideApp.ts";
 import { takeSharedFile } from "./sharedFile.ts";
 
 /** What the website and the installed app do differently; `nativeApp.ts` replaces the website's answers. */
@@ -29,10 +29,18 @@ export interface Platform {
     /** Takes everything of an account away. */
     clear: () => Promise<void>;
     /** What the home screen of this device takes from an app. */
-    offers: () => Promise<{ widget: boolean; iconCount: boolean }>;
-    addWidget: () => Promise<void>;
+    offers: () => Promise<{ widgets: boolean; iconCount: boolean; quiet: boolean; quietAllowed: boolean }>;
+    addWidget: (widget: HomeWidgetId) => Promise<void>;
     /** Calls for the tap that opened the app and every later one; returns the unsubscribe. */
     onOpened: (listener: (target: LaunchTarget) => void) => () => void;
+    /** What a notification did to the learning timer while the app was away, once. */
+    takeTimerChange: () => TimerChange | null;
+    /** Calls when a change has come in; returns the unsubscribe. */
+    onTimerChange: (listener: () => void) => () => void;
+    /** Sends the person to the device's settings when it still has to grant switching on „Nicht stören“. */
+    allowQuiet: () => Promise<boolean>;
+    /** Keeps the device still until then in milliseconds since 1970, or ends that; without the permission nothing happens. */
+    setQuiet: (until: number | null) => Promise<void>;
   } | null;
 }
 

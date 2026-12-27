@@ -1,5 +1,6 @@
 import React from "react";
 import { clearPomodoroTimer, createPomodoroTimerFromSeconds, getPomodoroTimerStorageKey, pausePomodoroTimer, readPomodoroTimer, resumePomodoroTimer, writePomodoroTimer, type PomodoroTimer } from "./pomodoroTimer.ts";
+import { platform } from "./platform.ts";
 import { useToast } from "./ui/feedbackUi.tsx";
 
 export function usePomodoroTimer(userId: string | undefined) {
@@ -13,6 +14,11 @@ export function usePomodoroTimer(userId: string | undefined) {
   }, []);
 
   const adoptStored = React.useCallback((accountUserId: string) => {
+    const change = platform.outside?.takeTimerChange();
+    if (change && readPomodoroTimer(accountUserId)?.id === change.id) {
+      if (change.timer) writePomodoroTimer(accountUserId, change.timer);
+      else clearPomodoroTimer(accountUserId, change.id);
+    }
     const timer = readPomodoroTimer(accountUserId);
     const expired = timer && timer.pausedAt === undefined && timer.endsAt <= Date.now();
     adopt(expired ? null : timer);
@@ -52,7 +58,11 @@ export function usePomodoroTimer(userId: string | undefined) {
     const storageKey = getPomodoroTimerStorageKey(userId);
     const handleStorage = (event: StorageEvent) => { if (event.key === storageKey) adoptStored(userId); };
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    const unsubscribe = platform.outside?.onTimerChange(() => adoptStored(userId));
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      unsubscribe?.();
+    };
   }, [adoptStored, userId]);
 
   React.useEffect(() => {

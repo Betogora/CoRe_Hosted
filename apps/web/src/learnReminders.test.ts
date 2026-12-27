@@ -20,16 +20,16 @@ test("today's reminder names the cards left, the next six days name none", () =>
   const reminders = planLearnReminders("18:00", dailyPlan("2026-12-24", 1_000, 34), new Date(2026, 11, 24, 12), learningDay);
 
   assert.equal(reminders.length, 7);
-  assert.deepEqual(reminders[0], { at: new Date(2026, 11, 24, 18), text: "Heute noch 1.034 Karten.", count: 1_034 });
-  assert.deepEqual(reminders[6], { at: new Date(2026, 11, 30, 18), text: "Schau, welche Karten heute dran sind." });
+  assert.deepEqual(reminders[0], { at: new Date(2026, 11, 24, 18).getTime(), text: "Heute noch 1.034 Karten.", count: 1_034 });
+  assert.deepEqual(reminders[6], { at: new Date(2026, 11, 30, 18).getTime(), text: "Schau, welche Karten heute dran sind." });
 });
 
 test("a reached daily goal skips today, a time already past starts tomorrow", () => {
   const reached = planLearnReminders("18:00", dailyPlan("2026-12-24", 0, 0), new Date(2026, 11, 24, 12), learningDay);
   const past = planLearnReminders("08:00", dailyPlan("2026-12-24", 5, 0), new Date(2026, 11, 24, 12), learningDay);
 
-  assert.deepEqual(reached[0].at, new Date(2026, 11, 25, 18));
-  assert.deepEqual(past[0], { at: new Date(2026, 11, 25, 8), text: "Schau, welche Karten heute dran sind." });
+  assert.deepEqual(reached[0].at, new Date(2026, 11, 25, 18).getTime());
+  assert.deepEqual(past[0], { at: new Date(2026, 11, 25, 8).getTime(), text: "Schau, welche Karten heute dran sind." });
   assert.equal(past.length, 7);
 });
 

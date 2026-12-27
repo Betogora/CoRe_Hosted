@@ -16,7 +16,7 @@ Automatisch erzeugter Themenindex. Änderungen im verlinkten Kapitel vornehmen. 
 
 ## [4. Karten erstellen und importieren](specs/erstellen-import.md#4-karten-erstellen-und-importieren)
 
-[Erstellungswege](specs/erstellen-import.md#erstellungswege) / [Manuell erstellen](specs/erstellen-import.md#manuell-erstellen) / [Bildverdeckung](specs/erstellen-import.md#bildverdeckung) / [Anki-Import](specs/erstellen-import.md#anki-import) / [Text- und Tabellenimport](specs/erstellen-import.md#text--und-tabellenimport) / [Übersetzung von Anki-Paketen](specs/erstellen-import.md#übersetzung-von-anki-paketen) / [Reimport und Neuübersetzung](specs/erstellen-import.md#reimport-und-neuübersetzung) / [Automatisch aus einer Quelle](specs/erstellen-import.md#automatisch-aus-einer-quelle)
+[Erstellungswege](specs/erstellen-import.md#erstellungswege) / [Manuell erstellen](specs/erstellen-import.md#manuell-erstellen) / [Aus anderen Apps](specs/erstellen-import.md#aus-anderen-apps) / [Bildverdeckung](specs/erstellen-import.md#bildverdeckung) / [Anki-Import](specs/erstellen-import.md#anki-import) / [Text- und Tabellenimport](specs/erstellen-import.md#text--und-tabellenimport) / [Übersetzung von Anki-Paketen](specs/erstellen-import.md#übersetzung-von-anki-paketen) / [Reimport und Neuübersetzung](specs/erstellen-import.md#reimport-und-neuübersetzung) / [Automatisch aus einer Quelle](specs/erstellen-import.md#automatisch-aus-einer-quelle)
 
 ## [5. Lernen](specs/lernen.md#5-lernen)
 
