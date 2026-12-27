@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { affectedE2ESpecs, shardSelection, SUPABASE_SHARDS } from "../../../scripts/affectedE2ESpecs.ts";
-import { CATALOG_SPECS } from "../../../tests/e2e/support/catalogSpecs.ts";
+import { CATALOG_SHARDS, CATALOG_SPECS } from "../../../tests/e2e/support/catalogSpecs.ts";
 
 test("affected browser gate runs changed Supabase specs and the Supabase specs mapped to changed screens", () => {
   assert.deepEqual(affectedE2ESpecs(["tests/e2e/card-lifecycle.spec.ts", "tests/e2e/mindmaps.spec.ts", "apps/web/src/screens/SummaryDocumentEditor.tsx"]), {
@@ -63,13 +63,23 @@ test("every Supabase spec runs in exactly one CI shard", () => {
   assert.deepEqual(SUPABASE_SHARDS.flat().sort(), specs.sort());
 });
 
+test("CI runs every catalog list in both browsers and every Supabase shard", () => {
+  const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
+  const all = (lists: readonly unknown[]) => lists.map((_, index) => index + 1);
+  for (const browser of ["chromium", "webkit"]) {
+    const shards = [...workflow.matchAll(new RegExp(`browser: ${browser}, shard: "?([\\d,]+)`, "g"))].flatMap((match) => match[1].split(",").map(Number));
+    assert.deepEqual(shards.sort(), all(CATALOG_SHARDS), browser);
+  }
+  assert.deepEqual(JSON.parse(workflow.match(/^ +shard: (\[.+\])$/m)?.[1] ?? "[]"), all(SUPABASE_SHARDS));
+});
+
 test("a shard runs its part of the selection and only the first shard adds RLS and the checks", () => {
   const partial = affectedE2ESpecs(["apps/web/src/screens/cardList/CardHitTable.tsx", "tests/rls/ownership-smoke.test.ts"]);
-  assert.deepEqual(shardSelection(partial, 1), { full: false, specs: [], rls: true, primary: true });
-  assert.deepEqual(shardSelection(partial, 2), { full: false, specs: ["navigation-context"], rls: false, primary: false });
-  assert.deepEqual(shardSelection(partial, 3), { full: false, specs: ["card-lifecycle", "feedback"], rls: false, primary: false });
+  assert.deepEqual(shardSelection(partial, 1), { full: false, specs: ["learning-content"], rls: true, primary: true });
+  assert.deepEqual(shardSelection(partial, 2), { full: false, specs: ["feedback", "navigation-context"], rls: false, primary: false });
+  assert.deepEqual(shardSelection(partial, 3), { full: false, specs: ["card-lifecycle"], rls: false, primary: false });
   assert.deepEqual(shardSelection(partial, 4), { full: false, specs: ["app-navigation"], rls: false, primary: false });
-  assert.deepEqual(shardSelection(partial, 5), { full: false, specs: ["card-content", "learning-content"], rls: false, primary: false });
+  assert.deepEqual(shardSelection(partial, 5), { full: false, specs: ["card-content"], rls: false, primary: false });
   assert.deepEqual(shardSelection({ full: true }, 4), { full: true, specs: SUPABASE_SHARDS[3], rls: false, primary: false });
   assert.deepEqual(shardSelection({ full: true }, null), { full: true, specs: null, rls: true, primary: true });
   assert.throws(() => shardSelection({ full: true }, 6), /Shard 6/);

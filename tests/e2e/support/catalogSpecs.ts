@@ -4,10 +4,10 @@
  * on the `catalog-e2e-timings-*` artifacts.
  */
 export const CATALOG_SHARDS = [
-  ["dashboard-widgets", "note-presentation", "exam-topic-order"],
-  ["mindmaps", "exam-contact-planning"],
-  ["learning-summaries", "ai-source-creation", "quiz", "sync-conflicts"],
-  ["card-scripts", "deck-ui-restoration"],
+  ["dashboard-widgets", "note-presentation"],
+  ["mindmaps", "exam-topic-order", "quiz", "sync-conflicts"],
+  ["card-scripts", "ai-source-creation"],
+  ["learning-summaries", "exam-contact-planning", "deck-ui-restoration"],
 ];
 
 /** Browser specs that run against the generated catalog or fully intercepted app flows, never against Supabase. */

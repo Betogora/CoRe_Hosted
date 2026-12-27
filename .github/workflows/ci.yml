@@ -153,6 +153,11 @@ jobs:
       - name: Betroffene Browserflows und RLS ausführen
         run: npm run test:e2e:affected:local
 
+      # The start may still fail after the first answer.
+      - name: Protokoll des Supabase-Starts zeigen
+        if: failure()
+        run: cat "$RUNNER_TEMP/supabase-start.log"
+
       # Only for balancing the shards: a busy artifact storage must not fail green tests.
       - name: Testdauern hochladen
         if: always()

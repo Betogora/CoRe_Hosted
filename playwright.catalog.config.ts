@@ -35,7 +35,7 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    // Real touches need Chromium's protocol. Playwright's WebKit also lacks video codecs, `file:` pages while offline and
+    // Real touches need Chromium's protocol. Playwright's WebKit also lacks video codecs and
     // images in IndexedDB without a profile, and like Safari it does not focus a clicked button.
     // On the runner it needs about three times as long as Chromium.
     { name: "webkit", timeout: 90_000, use: { ...devices["Desktop Safari"] }, grepInvert: /@chromium/ },

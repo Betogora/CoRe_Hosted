@@ -175,7 +175,7 @@ export async function runLocalE2E(playwrightArguments: string[] = []) {
       throw new Error("Docker Desktop läuft nicht. Starte Docker Desktop und führe den Befehl danach erneut aus.");
     }
   }
-  // CI starts the stack while Chromium installs; the later start finds it running and returns at once.
+  // CI starts the stack in the background; the later start finds it running and returns at once.
   if (supabaseOnly) {
     if (needsSupabase) await startLocalSupabase();
     return;
