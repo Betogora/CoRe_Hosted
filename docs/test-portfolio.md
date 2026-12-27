@@ -13,7 +13,8 @@ Laufzeiten bei jedem Lauf selbst.
 | Pull Request, Push auf `main`, manuell | GitHub `ci.yml`, Job `quality` | `npm run gate:push` | ja, Pflicht-Check für `main` |
 | wie oben | GitHub `ci.yml`, sechs Jobs `catalog-e2e-shard`, Sammeljob `catalog-e2e` | `npm run test:e2e:catalog` | ja, Pflicht-Check für `main` |
 | Pull Request | GitHub `ci.yml`, fünf Jobs `affected-e2e-shard`, Sammeljob `affected-e2e` | `npm run test:e2e:affected:local` mit `CORE_E2E_SHARD` | ja, `affected-e2e` ist Pflicht-Check für `main` |
-| jedes Vercel-Deployment | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
+| Vercel-Deployment für Production | Build-Befehl in `vercel.json` | `npm run gate:push` | ja, ohne Erfolg kein Deployment |
+| Vercel-Vorschau | wie oben | `npm run build` mit Bundlebudgets; den Rest prüft `quality` | ja, ohne Erfolg keine Vorschau |
 | täglich 02:17 UTC, veröffentlichtes Release, manuell | GitHub `nightly-core.yml` | `npm run gate:nightly` | ja |
 | montags 04:17 UTC, manuell | GitHub `weekly-performance.yml` | `npm run performance:measure:local` | ja |
 | manuell | GitHub `paired-performance.yml` | `npm run performance:messlatte` und `tsx scripts/runLocalE2E.ts --gate=paired-performance` | nein, Messung |
@@ -324,7 +325,6 @@ getrennt mit realer SMTP-Zustellung abgenommen.
 - **Toast über dem Dialog-Kreuz:** Der Toast steht bewusst oben rechts über dem Schließen-Kreuz offener Dialoge und pausiert dort mit Rückgängig. Hängt ein Klick auf „Schließen“, im Call-Log nach einem abfangenden Toast suchen und den Dialog per `Escape` schließen.
 - **Ein Konto je Worker:** Supabase-Flows setzen ihr Konto zurück und stören sich deshalb in einem gemeinsamen. In CI laufen zwei Worker mit je einem Konto (`E2E_ACCOUNT_COUNT` in `scripts/localE2EEnvironment.ts`), lokal einer; `--workers` auf der Befehlszeile legt keine weiteren Konten an und erzeugt Dutzende Scheinfehler. Ein dritter Worker lohnt nicht: Schon mit zweien dauert jeder Test 35 bis 50 % länger.
 - **Katalogseiten sind gebaut:** Katalogtests öffnen `docs/*.html`. Eine Änderung an App-Code wirkt dort erst nach `npm run docs:build`, auch bei einer Gegenprobe mit altem Code. Schriften stecken als `data:`-URL in der Seite, `page.route` fängt sie nicht ab.
-- **Zurück direkt nach dem Lernstart:** Die Karte erscheint kurz, bevor der Verlaufseintrag der Sitzung steht; `goBack` springt dann eine Seite zu weit. Vorher auf die URL mit `/review` warten.
 - **Klick direkt nach dem Öffnen:** Trifft eine Berechnung erst später ein und verschiebt die Seite, geht ein Klick daneben, vor allem in WebKit. Vorher auf den sichtbaren Inhalt warten, der die Verschiebung auslöst.
 - **Supabase-Ports in CI:** Linux vergibt 54320 bis 54329 sonst auch an ausgehende Verbindungen, und Supabase startet dann nicht („port is already allocated“). Jeder Job mit Supabase beginnt deshalb mit „Supabase-Ports freihalten“.
 - **Lokal unter Windows:** „Die Marke der Kommandoleiste folgt dem aktiven Ziel …“ in `app-navigation.spec.ts` scheitert mit `[0, -0]` statt `[0, 0]`, auch auf unverändertem `main`; in CI grün.

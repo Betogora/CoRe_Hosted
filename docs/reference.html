@@ -10969,10 +10969,16 @@ Laufzeiten bei jedem Lauf selbst.</p>
 <td>ja, <code>affected-e2e</code> ist Pflicht-Check für <code>main</code></td>
 </tr>
 <tr>
-<td>jedes Vercel-Deployment</td>
+<td>Vercel-Deployment für Production</td>
 <td>Build-Befehl in <code>vercel.json</code></td>
 <td><code>npm run gate:push</code></td>
 <td>ja, ohne Erfolg kein Deployment</td>
+</tr>
+<tr>
+<td>Vercel-Vorschau</td>
+<td>wie oben</td>
+<td><code>npm run build</code> mit Bundlebudgets; den Rest prüft <code>quality</code></td>
+<td>ja, ohne Erfolg keine Vorschau</td>
 </tr>
 <tr>
 <td>täglich 02:17 UTC, veröffentlichtes Release, manuell</td>
@@ -11647,7 +11653,6 @@ getrennt mit realer SMTP-Zustellung abgenommen.</p>
 <li><strong>Toast über dem Dialog-Kreuz:</strong> Der Toast steht bewusst oben rechts über dem Schließen-Kreuz offener Dialoge und pausiert dort mit Rückgängig. Hängt ein Klick auf „Schließen“, im Call-Log nach einem abfangenden Toast suchen und den Dialog per <code>Escape</code> schließen.</li>
 <li><strong>Ein Konto je Worker:</strong> Supabase-Flows setzen ihr Konto zurück und stören sich deshalb in einem gemeinsamen. In CI laufen zwei Worker mit je einem Konto (<code>E2E_ACCOUNT_COUNT</code> in <code>scripts/localE2EEnvironment.ts</code>), lokal einer; <code>--workers</code> auf der Befehlszeile legt keine weiteren Konten an und erzeugt Dutzende Scheinfehler. Ein dritter Worker lohnt nicht: Schon mit zweien dauert jeder Test 35 bis 50 % länger.</li>
 <li><strong>Katalogseiten sind gebaut:</strong> Katalogtests öffnen <code>docs/*.html</code>. Eine Änderung an App-Code wirkt dort erst nach <code>npm run docs:build</code>, auch bei einer Gegenprobe mit altem Code. Schriften stecken als <code>data:</code>-URL in der Seite, <code>page.route</code> fängt sie nicht ab.</li>
-<li><strong>Zurück direkt nach dem Lernstart:</strong> Die Karte erscheint kurz, bevor der Verlaufseintrag der Sitzung steht; <code>goBack</code> springt dann eine Seite zu weit. Vorher auf die URL mit <code>/review</code> warten.</li>
 <li><strong>Klick direkt nach dem Öffnen:</strong> Trifft eine Berechnung erst später ein und verschiebt die Seite, geht ein Klick daneben, vor allem in WebKit. Vorher auf den sichtbaren Inhalt warten, der die Verschiebung auslöst.</li>
 <li><strong>Supabase-Ports in CI:</strong> Linux vergibt 54320 bis 54329 sonst auch an ausgehende Verbindungen, und Supabase startet dann nicht („port is already allocated“). Jeder Job mit Supabase beginnt deshalb mit „Supabase-Ports freihalten“.</li>
 <li><strong>Lokal unter Windows:</strong> „Die Marke der Kommandoleiste folgt dem aktiven Ziel …“ in <code>app-navigation.spec.ts</code> scheitert mit <code>[0, -0]</code> statt <code>[0, 0]</code>, auch auf unverändertem <code>main</code>; in CI grün.</li>

@@ -18,9 +18,19 @@ function fakeBrowser(routes: string[]) {
         stack.splice(index + 1, stack.length, state);
         index += 1;
       },
+      replaceState(state: unknown) {
+        stack[index] = state;
+      },
       go(delta: number) {
         pending.push(delta);
       },
+    },
+    /** Writes a route's entry as the app does. */
+    write(route: string, replace = false) {
+      modals.write((replaceEntry) => {
+        if (replaceEntry) browser.history.replaceState({ route });
+        else browser.history.pushState({ route });
+      }, replace);
     },
     modals,
     routePops,
@@ -100,7 +110,7 @@ test("a route written while dialogs are open lands on the route's own entry", ()
   const browser = fakeBrowser(["a"]);
   const release = browser.modals.open(() => {});
   browser.modals.open(() => {});
-  browser.modals.write(() => browser.history.pushState({ route: "b" }));
+  browser.write("b");
   assert.deepEqual(browser.stack, [{ route: "a" }, { route: "a", coreModalDepth: 1 }, { route: "a", coreModalDepth: 2 }]);
   browser.deliver();
   assert.deepEqual(browser.stack, [{ route: "a" }, { route: "b" }]);
@@ -108,6 +118,36 @@ test("a route written while dialogs are open lands on the route's own entry", ()
   browser.deliver();
   assert.deepEqual(browser.stack, [{ route: "a" }, { route: "b" }]);
   assert.deepEqual(browser.routePops, []);
+});
+
+test("a new route takes the place of a single dialog's entry at once, so an immediate Back reaches the route below", () => {
+  const browser = fakeBrowser(["a", "b"]);
+  const release = browser.modals.open(() => {});
+  browser.write("c");
+  assert.deepEqual(browser.stack, [{ route: "a" }, { route: "b" }, { route: "c" }]);
+  release();
+  browser.travel(-1);
+  assert.deepEqual(browser.stack, [{ route: "a" }, { route: "b" }]);
+  assert.deepEqual(browser.routePops, [{ route: "b" }]);
+});
+
+test("a new route leaves no entry of an already closed upper dialog ahead of it", () => {
+  const browser = fakeBrowser(["a"]);
+  browser.modals.open(() => {});
+  browser.modals.open(() => {})();
+  browser.deliver();
+  browser.write("b");
+  browser.deliver();
+  assert.deepEqual(browser.stack, [{ route: "a" }, { route: "b" }]);
+  assert.equal(browser.forward, 0);
+});
+
+test("replacing the route under a dialog replaces the route's own entry", () => {
+  const browser = fakeBrowser(["a"]);
+  browser.modals.open(() => {});
+  browser.write("b", true);
+  browser.deliver();
+  assert.deepEqual(browser.stack, [{ route: "b" }]);
 });
 
 test("route steps count from the route's entry below the open dialogs", () => {

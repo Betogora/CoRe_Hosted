@@ -43,6 +43,7 @@ export function useModalDialog({
   const dialogRef = React.useRef<HTMLDivElement | null>(null);
   const initialFocusRef = React.useRef<HTMLButtonElement | null>(null);
   const fallbackReturnFocusRef = React.useRef<HTMLElement | null>(null);
+  const openingFocusRef = React.useRef<Element | null>(null);
   const onCloseRef = React.useRef(onClose);
   const returnFocusCallbackRef = React.useRef(returnFocus);
 
@@ -55,6 +56,7 @@ export function useModalDialog({
   React.useLayoutEffect(() => {
     if (!open) return;
     const active = document.activeElement;
+    openingFocusRef.current = active;
     fallbackReturnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : lastClickedButton;
   }, [open]);
 
@@ -70,8 +72,13 @@ export function useModalDialog({
       unlockedOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
     }
-    const frame = window.requestAnimationFrame(() => (startFocusRef ?? initialFocusRef).current?.focus());
     const dialog = dialogRef.current;
+    const frame = window.requestAnimationFrame(() => {
+      // A choice made in the dialog before this frame stays: moved to the close button, the next Enter would close it.
+      const active = document.activeElement;
+      if (active !== openingFocusRef.current && dialog?.contains(active)) return;
+      (startFocusRef ?? initialFocusRef).current?.focus();
+    });
     if (dialog) openDialogs.push(dialog);
 
     function handleKeyDown(event: KeyboardEvent) {

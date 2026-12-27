@@ -29,6 +29,8 @@ export function createModalHistory() {
   let target: ModalHistoryTarget | null = null;
   /** Dialogs whose entry lies above the route's own entry, bottom first; `entries[i]` has depth i + 1. */
   const entries: DialogEntry[] = [];
+  /** The dialog entry written last; nothing lies above it while its dialog is open. */
+  let lastPushed: DialogEntry | null = null;
   /**
    * Traversals started here, in order. Only the first travels: a second `go` before its popstate would count from an
    * entry that is not reached yet. `own` ones only move between dialog entries, so the routes ignore their popstate.
@@ -51,6 +53,7 @@ export function createModalHistory() {
   function push(entry: DialogEntry) {
     if (!target) return;
     entries.push(entry);
+    lastPushed = entry;
     const state = target.history.state && typeof target.history.state === "object" ? target.history.state : {};
     target.history.pushState({ ...state, [DEPTH_KEY]: entries.length }, "");
   }
@@ -87,10 +90,19 @@ export function createModalHistory() {
       traverse(delta - entries.splice(0).length, false);
     },
 
-    /** Runs a write of the route's entry once the dialog entries above it are gone; the dialogs keep no entry. */
-    write(run: () => void) {
+    /**
+     * Writes a route's entry without the dialog entries above the current one; the dialogs keep no entry. `run` learns
+     * whether to replace the entry it finds. A new route takes the place of a single dialog's entry at once: stepping
+     * back first would leave a moment in which the user's Back goes one page too far.
+     */
+    write(run: (replace: boolean) => void, replace: boolean) {
+      if (!replace && entries.length === 1 && entries[0] === lastPushed) {
+        entries.length = 0;
+        run(true);
+        return;
+      }
       if (entries.length) traverse(-entries.splice(0).length, true);
-      settle(run);
+      settle(() => run(replace));
     },
 
     /** Takes every popstate before the routes; true for the dialogs' own steps, which leave the route as it is. */

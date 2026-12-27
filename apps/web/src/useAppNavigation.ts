@@ -144,14 +144,14 @@ export function useAppNavigation({ authPhase, defaultViewId, onBeforeNavigation,
       cancelScrollRestoreRef.current();
       scrollByPositionRef.current.set(historyPositionRef.current, scrollPage.read());
     }
-    modalHistory.write(() => {
+    modalHistory.write((replaceEntry) => {
       const historyState = {
         ...withoutModalDepth(window.history.state),
         [appHistoryPositionKey]: position,
       };
-      if (replace) window.history.replaceState(historyState, "", url);
+      if (replaceEntry) window.history.replaceState(historyState, "", url);
       else window.history.pushState(historyState, "", url);
-    });
+    }, replace);
     historyPositionRef.current = position;
     currentRouteRef.current = normalized;
     setProjection(projectAppRoute(normalized));
