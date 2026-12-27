@@ -116,8 +116,8 @@ test("Lernstandsaktionen laufen als manuelle Ereignisse; Rückgängig übersprin
 
 test("offline ohne lokale Kartenkörper schreibt eine Massenaktion nichts (KV4)", async () => {
   const { repository, dependencies, forward } = await setup(1);
-  const offline = { ...dependencies, openCards: async () => { throw new Error("Diese Karten sind noch nicht offline verfügbar."); } };
-  await assert.rejects(runCardBatch(offline, forward, { kind: "suspended", suspended: true }), /offline/);
+  const offline = { ...dependencies, openCards: async () => { throw new Error("Für diese Karten brauchst du Internet."); } };
+  await assert.rejects(runCardBatch(offline, forward, { kind: "suspended", suspended: true }), /brauchst du Internet/);
   assert.equal((await repository.loadCardBody(forward[0]))?.card.status, "active");
 });
 

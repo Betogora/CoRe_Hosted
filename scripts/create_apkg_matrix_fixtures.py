@@ -759,7 +759,7 @@ def main() -> None:
         finally:
             empty_col.close()
         fixtures["empty-latest"] = fixture_entry(path, "latest", {"package": ["latest"], "content": [], "organization": [], "learning": []}, [],
-                                                 extra={"expectError": "Keine importierbaren"})
+                                                 extra={"expectError": "Keine passenden Karten"})
 
     broken = MATRIX_DIR / "broken.apkg"
     broken.write_bytes((MATRIX_DIR / "standard-latest.apkg").read_bytes()[:2048])

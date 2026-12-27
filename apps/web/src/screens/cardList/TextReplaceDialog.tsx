@@ -76,7 +76,7 @@ export function TextReplaceDialog({ count, prepare, onRun, onClose }: TextReplac
       )}
     >
         <div className="grid gap-4" data-testid="text-replace-dialog">
-          <p className="core-body text-core-secondary">Wörtlicher Text in den Inhalten von <strong className="font-semibold text-core-text">{cardCount(count)}</strong>, nie Formatierung oder Links.</p>
+          <p className="core-body text-core-secondary">Ersetzt nur Text in <strong className="font-semibold text-core-text">{cardCount(count)}</strong>. Formatierung und Links bleiben, wie sie sind.</p>
           <div className="grid gap-3">
             <label className="core-field-group min-w-0"><span className="core-field-label">Suchen</span>
               <input ref={findRef} className="core-field w-full" value={find} onChange={(event) => setFind(event.target.value)} />
@@ -95,7 +95,7 @@ export function TextReplaceDialog({ count, prepare, onRun, onClose }: TextReplac
                 : preview ? (
                   <>
                     <p className="core-body font-semibold text-core-text">{preview.changedCount ? `${cardCount(preview.changedCount)} ${preview.changedCount === 1 ? "ändert" : "ändern"} sich` : "Keine Treffer"}</p>
-                    {preview.skippedCount ? <p className="core-caption text-core-muted">{cardCount(preview.skippedCount)} {preview.skippedCount === 1 ? "bleibt" : "bleiben"} unverändert, weil sich sonst ihre Karten ändern würden.</p> : null}
+                    {preview.skippedCount ? <p className="core-caption text-core-muted">{cardCount(preview.skippedCount)} {preview.skippedCount === 1 ? "bleibt" : "bleiben"} unverändert, weil sonst Karten wegfallen oder dazukommen würden.</p> : null}
                     {preview.examples.length ? (
                       <ul className="grid gap-1.5">
                         {preview.examples.map((example) => (

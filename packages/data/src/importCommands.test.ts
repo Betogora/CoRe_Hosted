@@ -49,7 +49,7 @@ test("ein übernommener Import steht im Store und stößt die Cloud-Bestätigung
   const results: ImportCloudSyncResult[] = [];
   persisted.cloudTask!.subscribe((result) => results.push(result));
   await waitFor(() => results.at(-1)?.status === "local-pending");
-  assert.equal(results.at(-1)?.message, "Die Karten sind lokal gespeichert; die Synchronisierung steht noch aus.", "ohne Sync wartet die Bestätigung lokal");
+  assert.equal(results.at(-1)?.message, "Karten auf diesem Gerät gespeichert, noch nicht synchronisiert.", "ohne Sync wartet die Bestätigung lokal");
 
   results.length = 0;
   store.set({ syncStatus: createSyncSavedStatus() });

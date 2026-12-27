@@ -170,7 +170,7 @@ test("parallele Duplicate-Uploads bestätigen dasselbe Objekt", async () => {
 test("eine Mediendatei wird erst nach bestätigtem Objekt-Upload geschrieben", async () => {
   const client = createClient();
   client.bucket.upload = async () => { assert.equal(client.rows.length, 0); return { data: null, error: { message: "network failed" } }; };
-  await assert.rejects(() => upload(client, [file()]), (error: any) => error.kind === "network" && error.message === "Das Medium konnte nicht hochgeladen werden.");
+  await assert.rejects(() => upload(client, [file()]), (error: any) => error.kind === "network" && error.message === "Hochladen fehlgeschlagen. Versuche es erneut.");
   assert.equal(client.rows.length, 0);
 });
 

@@ -65,7 +65,7 @@ test("Auswahl-Quelle nennt Frage, Art und jede Option mit Richtigkeit; ohne Opti
 
   const imageOption = { ...note, content: { ...note.content, interaction: { kind: "choice" as const, mode: "single" as const, options: [{ id: "a", html: '<img src="a.png">', correct: true }, { id: "b", html: "B", correct: false }] } } };
   assert.equal(cardVariantSource(imageOption, cards[0]), null);
-  assert.deepEqual(classifyCardEligibility(imageOption, cards[0]).reasons, ["Die Frage oder eine Antwortoption hat keinen Text."]);
+  assert.deepEqual(classifyCardEligibility(imageOption, cards[0]).reasons, ["Bei der Frage oder einer Antwort fehlt der Text."]);
 
   const oneOption = { ...note, content: { ...note.content, interaction: { kind: "choice" as const, mode: "single" as const, options: [{ id: "a", html: "A", correct: true }] } } };
   assert.deepEqual(classifyCardEligibility(oneOption, cards[0]).reasons, ["Eine Variante braucht zwei bis 10 Antwortoptionen."]);
@@ -105,7 +105,7 @@ test("Lückentext-Quelle behält nur die eigene Lückengruppe; andere Lücken we
   assert.deepEqual(cardVariantSource(nested.note, nested.cards[1]), { kind: "cloze", front: "Die Aortenklappe liegt {{c2::links}} vom Sternum.", back: "links" });
   const selfNested = cloze("{{c1::außen {{c1::innen}}}}");
   assert.equal(cardVariantSource(selfNested.note, selfNested.cards[0]), null);
-  assert.deepEqual(classifyCardEligibility(selfNested.note, selfNested.cards[0]).reasons, ["Die Lücke dieser Karte ist leer oder verschachtelt."]);
+  assert.deepEqual(classifyCardEligibility(selfNested.note, selfNested.cards[0]).reasons, ["Die Lücke ist leer oder enthält eine weitere Lücke."]);
   assert.equal(classifyCardEligibility(hormones.note, first).eligible, true);
 });
 
@@ -136,13 +136,13 @@ test("Eignung hängt vom CoRe-Modus, vollständiger Frage und Antwort und der Va
   const { note, cards } = createBasicNote("deck", "Frage", "Antwort");
   assert.deepEqual(classifyCardEligibility(note, cards[0]), { eligible: true, reasons: [] });
   const full = addCardVariant(addCardVariant(cards[0], { front: "F1", back: "A" }), { front: "F2", back: "A" });
-  assert.match(classifyCardEligibility(note, full).reasons[0], /bereits 2 aktive Varianten/);
+  assert.match(classifyCardEligibility(note, full).reasons[0], /2 aktive Varianten sind in diesem Stapel das Maximum/);
   assert.equal(classifyCardEligibility(note, full, { maxActiveVariantsPerCard: 3 }).eligible, true);
   const off = classifyCardEligibility(note, cards[0], { coreMode: "off" });
   assert.equal(off.eligible, false);
   assert.match(off.reasons[0], /ausgeschaltet/);
   const empty = createBasicNote("deck", '<img src="bild.png">', "Antwort");
-  assert.deepEqual(classifyCardEligibility(empty.note, empty.cards[0]).reasons, ["Frage oder Antwort fehlt."]);
+  assert.deepEqual(classifyCardEligibility(empty.note, empty.cards[0]).reasons, ["Frage oder Antwort leer."]);
 });
 
 test("Variantendarstellung ersetzt Frage und Antwort und behält Zusatzfelder, Tags und Lernstand", () => {
@@ -296,7 +296,7 @@ test("Bereitschaft nennt Lernstufe, Schwelle und Variantenzahl des Stapels", () 
   assert.deepEqual([describeVariantReadiness(ready).nextVariantId, describeVariantReadiness(ready).reason], ["v1", null]);
   assert.match(describeVariantReadiness(ready, { coreMode: "off" }).reason!, /ausgeschaltet/);
   const dueAt = (days: number) => ({ ...ready, study: { ...ready.study, dueAt: new Date(lastAnswer + days * 86_400_000).toISOString() } });
-  assert.match(describeVariantReadiness(dueAt(1), {}, lastAnswer).reason!, /72 Stunden/, "bei der nächsten Abfrage fehlt der Abstand noch");
+  assert.match(describeVariantReadiness(dueAt(1), {}, lastAnswer).reason!, /frühestens 3 Tage nach der letzten Antwort/, "bei der nächsten Abfrage fehlt der Abstand noch");
   assert.equal(describeVariantReadiness(dueAt(10), {}, lastAnswer).nextVariantId, "v1", "es zählt der Zeitpunkt der nächsten Abfrage");
 });
 

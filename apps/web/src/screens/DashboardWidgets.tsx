@@ -128,11 +128,11 @@ export function DashboardWidgets({ userId, header, children, planner, onOpenPlan
     {header(toggleInIsland ? null : editing
       ? <ActionButton ref={toggle} variant="primary" icon={Check} aria-expanded aria-controls="dashboard-customize" onClick={toggleEditing}>Fertig</ActionButton>
       : <CoreTooltip label="Seite bearbeiten"><IconButton ref={toggle} variant="ghost" icon={Pencil} label="Seite bearbeiten" aria-expanded={false} aria-controls="dashboard-customize" onClick={toggleEditing} /></CoreTooltip>)}
-    {storageError ? <StatusMessage tone="error">Die Änderungen sind aktuell nur bis zum Neuladen verfügbar. Der Browserspeicher ist nicht erreichbar.</StatusMessage> : null}
+    {storageError ? <StatusMessage tone="error">Dein Browser speichert die Anordnung gerade nicht. Beim Neuladen geht sie verloren.</StatusMessage> : null}
     <p className="sr-only" role="status">{announcement}</p>
     {editing ? <section id="dashboard-customize" aria-label="Widgets" className="dashboard-customize core-surface-raised rounded-panel p-5 sm:p-6">
       <SectionHeader level={2} title="Widgets" action={<div className="dashboard-customize-actions">{libraryToggle("header")}<CoreTooltip label="Standardlayout"><IconButton variant="ghost" icon={RotateCcw} label="Standardlayout" onClick={() => update({ ...preferences, widgets: DASHBOARD_WIDGETS.map(({ id }) => ({ id })) })} /></CoreTooltip></div>} />
-      <p id={dragHelpId} className="sr-only">Mit Maus oder Touch ziehen. Escape bricht ab. Alternativ die Pfeiltasten am Griff oder die Pfeilschaltflächen verwenden.</p>
+      <p id={dragHelpId} className="sr-only">Zum Verschieben ziehen, auf die Pfeile tippen oder am Griff die Pfeiltasten nutzen. Mit Esc brichst du ab.</p>
       <div className="mt-4"><div ref={library} id={libraryId} role="group" aria-label="Widgets auswählen" className="dashboard-widget-library">{(libraryExpanded ? DASHBOARD_WIDGETS : DASHBOARD_WIDGETS.slice(0, libraryColumns)).map((widget) => {
         const active = preferences.widgets.some((entry) => entry.id === widget.id);
         return <button key={widget.id} type="button" className="dashboard-widget-miniature" aria-pressed={active} aria-label={widget.title} onPointerDown={active ? undefined : (event) => drag.start(event, widget.id, true)} onClick={() => { if (drag.consumeClick()) return; if (active) remove(widget.id); else add(widget.id); }}>

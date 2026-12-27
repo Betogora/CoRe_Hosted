@@ -20,7 +20,7 @@ export function formatLimitSummary(hiddenDueCount: number, hiddenNewCount: numbe
     hiddenDueCount > 0 ? `${hiddenDueCount} ${hiddenDueCount === 1 ? "fällige Karte" : "fällige Karten"}` : "",
     hiddenNewCount > 0 ? `${hiddenNewCount} ${hiddenNewCount === 1 ? "neue Karte" : "neue Karten"}` : "",
   ].filter(Boolean);
-  return `${parts.join(" und ")} ${parts.length === 1 ? "bleibt" : "bleiben"} wegen deiner Tageslimits für später vorgemerkt.`;
+  return `${parts.join(" und ")} ${hiddenDueCount + hiddenNewCount === 1 ? "kommt" : "kommen"} später dran, weil dein Tageslimit erreicht ist.`;
 }
 
 export function formatReviewIntervalLabel(label: string) {

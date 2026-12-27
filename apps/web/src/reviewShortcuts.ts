@@ -23,13 +23,13 @@ const FLAG_KEY = /^[1-7]$/;
 export function reviewShortcutGroups(mod: string, ratingLabels: readonly string[]) {
   return [
     { title: "Karte", shortcuts: [
-      ["Leertaste oder Enter", "Antwort zeigen, danach mit Gut bewerten"],
+      ["Leertaste oder Enter", "Aufdecken, dann mit „Gut“ bewerten"],
       [`${RATING_SHORTCUT_KEYS.again}–${RATING_SHORTCUT_KEYS.easy}`, `Bewerten: ${ratingLabels.join(", ")}`],
-      [`${mod} + 1–7`, "Flagge setzen, dieselbe noch einmal entfernt sie"],
+      [`${mod} + 1–7`, "Flagge setzen, mit derselben Taste entfernen"],
       [EDIT_KEY.toUpperCase(), "Karte bearbeiten"],
     ] },
     { title: "Sitzung", shortcuts: [
-      [`${UNDO_KEY.toUpperCase()} oder ${mod} + Z`, "Letzte Bewertung zurücknehmen"],
+      [`${UNDO_KEY.toUpperCase()} oder ${mod} + Z`, "Letzte Bewertung aufheben"],
       ["Escape", "Sitzung beenden"],
       ["?", "Diese Übersicht"],
     ] },

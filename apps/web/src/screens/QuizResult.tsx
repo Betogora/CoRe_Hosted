@@ -1,7 +1,7 @@
 import React from "react";
 import { CheckCircle2, ChevronDown, Play, RotateCcw, Save, Timer, XCircle } from "lucide-react";
 import type { CreationScreenProps } from "../appScreenProps.ts";
-import { proposalNoteContent, saveProposals, type ProposalDraft } from "../aiSourceCards.ts";
+import { partlySavedMessage, proposalNoteContent, saveProposals, type ProposalDraft } from "../aiSourceCards.ts";
 import type { Deck } from "#core/coreTypes.ts";
 import { formatQuizDuration, isQuizAnswerCorrect, quizOptionId, quizSelection, scoreQuizAttempt, type Quiz, type QuizAttempt } from "../quiz.ts";
 import { ActionButton } from "../ui/actionUi.tsx";
@@ -118,7 +118,7 @@ export function QuizSaveCards({ quiz, attempt, decks, deckId, onSaveCard, onBack
     setSaving(false);
     if (!outcome.error) { onSaved(outcome.createdCards, target.name); return; }
     setProposals((current) => current.slice(outcome.saved));
-    setSaveError(`${outcome.saved.toLocaleString("de-DE")} von ${proposals.length.toLocaleString("de-DE")} Vorschlägen wurden gespeichert. ${outcome.error} Die übrigen bleiben hier; versuche es erneut.`);
+    setSaveError(partlySavedMessage(outcome.saved, proposals.length, outcome.error));
   }
 
   return <div className="core-quiz-view">

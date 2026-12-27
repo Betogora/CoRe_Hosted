@@ -76,20 +76,20 @@ export function DeckContent({ decks, learningContentAccount = null, onGenerateSu
     contentRow ? contentRow.hasChildren ? <DeckSubstacksPanel key={contentRow.id} rows={contentLibrary.rows} current={contentRow}
       onOpenDeck={(id) => onOpenDeckContent(id, "children")}
       onStudy={onStartDeck} onPractice={onPracticeDeck} variants={deckVariants} onOpenSettings={onOpenDeckSettings} onSetCoreMode={onSetDeckCoreMode} onMoveDeck={onMoveDeck} onDeleteDeck={onDeleteDeck} />
-      : <DeckContentPlaceholder label="Unterstapel" icon={Layers} title="Keine Unterstapel" testId="deck-content-substacks"
+      : <DeckContentPlaceholder label="Unterstapel" icon={Layers} title="Keine Unterstapel vorhanden" testId="deck-content-substacks"
         action={<ActionButton variant="primary" icon={Play} disabled={!hasStudyCards} onClick={() => onStartDeck(contentRow.deck)}>Karten lernen</ActionButton>} />
-      : <EmptyState icon={Layers} title="Stapel nicht gefunden oder nicht verfügbar." />
+      : <EmptyState icon={Layers} title="Stapel nicht gefunden" body="Er wurde gelöscht oder gehört zu einem anderen Konto." />
   ) : contentTab === "summary" ? (
     contentDeck ? <React.Suspense fallback={CONTENT_TAB_LOADING}><DeckSummariesPanel key={`${learningContentAccount?.userId ?? contentDeck.ownerId}:${contentDeck.id}`} deck={contentDeck} treeDecks={libraryDecks}
       userId={learningContentAccount?.userId ?? contentDeck.ownerId} cloud={learningContentAccount?.cloud ?? null} onGenerateSummary={onGenerateSummary} onDraftStateChange={onDraftStateChange} /></React.Suspense>
-      : <EmptyState icon={FileText} title="Stapel nicht gefunden oder nicht verfügbar." />
+      : <EmptyState icon={FileText} title="Stapel nicht gefunden" body="Er wurde gelöscht oder gehört zu einem anderen Konto." />
   ) : contentTab === "mind-map" ? (
     contentDeck ? <React.Suspense fallback={CONTENT_TAB_LOADING}><DeckMindMapsPanel key={`${learningContentAccount?.userId ?? contentDeck.ownerId}:${contentDeck.id}`} deck={contentDeck}
       userId={learningContentAccount?.userId ?? contentDeck.ownerId} cloud={learningContentAccount?.cloud ?? null} onGenerateSummary={onGenerateSummary} onDraftStateChange={onDraftStateChange} /></React.Suspense>
-      : <EmptyState icon={Network} title="Stapel nicht gefunden oder nicht verfügbar." />
+      : <EmptyState icon={Network} title="Stapel nicht gefunden" body="Er wurde gelöscht oder gehört zu einem anderen Konto." />
   ) : contentTab === "quiz" && quiz ? (
     contentDeck ? <React.Suspense fallback={CONTENT_TAB_LOADING}><DeckQuizPanel key={`${quiz.account.userId}:${contentDeck.id}`} deck={contentDeck} treeDecks={libraryDecks} decks={decks} {...quiz} onDraftStateChange={onDraftStateChange} /></React.Suspense>
-      : <EmptyState icon={ListChecks} title="Stapel nicht gefunden oder nicht verfügbar." />
+      : <EmptyState icon={ListChecks} title="Stapel nicht gefunden" body="Er wurde gelöscht oder gehört zu einem anderen Konto." />
   ) : null;
 
   return (

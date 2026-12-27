@@ -222,12 +222,12 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
     return startAppMediaRetryLifecycle({ mediaStore, ensureCloudParents: workspace.sync.syncNow });
   }, [authPhase, mediaStore, syncEngine, workspace]);
 
-  if (authPhase === "checking-session") return <LoadingScreen message="Sitzung wird geprüft." />;
+  if (authPhase === "checking-session") return <LoadingScreen message="Anmeldung wird geprüft …" />;
 
   if (authPhase === "loading-cloud") {
     return (
       <LoadingScreen
-        message={account.accountBaselineState === "uninitialized" && account.baselineLoadError || "Deine Cloud-Daten werden geladen."}
+        message={account.accountBaselineState === "uninitialized" && account.baselineLoadError || "Deine Daten werden geladen …"}
         onRetry={account.baselineLoadError ? account.retryCloudBootstrap : undefined}
       />
     );
@@ -284,8 +284,8 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
                 {studyRequest && !state.decks.some((deck) => deck.id === studyRequest.deckId) ? (
                   <EmptyState
                     icon={Layers}
-                    title="Stapel nicht gefunden oder nicht verfügbar."
-                    body="Die verlinkte Lernsitzung kann nicht geöffnet werden, weil der Stapel gelöscht wurde oder in diesem Account nicht verfügbar ist."
+                    title="Stapel nicht gefunden"
+                    body="Er wurde gelöscht oder gehört zu einem anderen Konto."
                     action={
                       <div className="flex flex-wrap justify-center gap-3">
                         <button type="button" onClick={() => navigateToView("lernen", { focusedDeckId: null })} className="inline-flex min-h-control items-center rounded-control bg-core-subtle px-6 core-body font-semibold text-core-action">
@@ -327,12 +327,12 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
           open={Boolean(pendingNavigation)}
           title={navigation.pendingLeave?.title ?? (pendingCardNavigation ? "Änderungen übernehmen?" : pendingNavigation === "exams" ? "Änderungen verwerfen?" : "Ungespeicherten Entwurf verlassen?")}
           description={navigation.pendingLeave ? navigation.pendingLeave.description : pendingCardNavigation
-            ? "Du hast ungespeicherte Änderungen an dieser Karte. Speichere oder verwirf sie, bevor du die Kartenverwaltung verlässt."
+            ? "Ohne Speichern gehen deine Änderungen an dieser Karte verloren."
             : pendingNavigation === "exams"
-              ? "Deine Änderungen an der Prüfungsplanung wurden noch nicht gespeichert."
+              ? "Ohne Speichern gehen die Änderungen am Prüfungsplan verloren."
               : creationMethod === "ai-source"
-                ? "Deine ausgewählte Quelle und deine Einstellungen werden verworfen."
-                : "Deine bereits gespeicherten Karten bleiben erhalten. Nur die aktuell eingegebenen, noch nicht gespeicherten Inhalte würden verworfen."}
+                ? "Quelle und Einstellungen gehen verloren."
+                : "Nur die aktuelle Eingabe geht verloren. Gespeicherte Karten bleiben."}
           confirmLabel={navigation.pendingLeave ? "Verlassen" : pendingCardNavigation ? "Speichern" : "Verwerfen und verlassen"}
           cancelLabel={navigation.pendingLeave ? "Weitermachen" : "Weiter bearbeiten"}
           discardLabel={pendingCardNavigation ? "Verwerfen" : undefined}
@@ -355,7 +355,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
                 <p>„{emptyStudyStart.deckName}“: {formatLimitSummary(emptyStudyStart.limitSummary.hiddenDueCount, emptyStudyStart.limitSummary.hiddenNewCount)}</p>
               ) : null}
               {emptyStudyStart.hasAdditionalNewCards ? (
-                <p>Möchtest du die Anzahl neuer Karten pro Tag erhöhen?</p>
+                <p>Möchtest du mehr neue Karten pro Tag lernen?</p>
               ) : null}
             </div>
           ) : null}
@@ -371,7 +371,7 @@ function AppContent({ signedInHere, onAuthRequired }: AppProps) {
         />
         <ActionDialog
           open={Boolean(studyPreparationFailure)}
-          title="Lernsitzung konnte nicht vorbereitet werden"
+          title="Lernsitzung startet nicht"
           description={studyPreparationFailure?.message}
           cancelLabel="Schließen"
           confirmLabel="Erneut versuchen"

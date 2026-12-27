@@ -230,8 +230,8 @@ async function createHtmlRenderer(note: Note, card: Pick<Card, "promptKey">, sid
           if (!blocked) return rendered;
         } catch { /* The next candidate or the source is shown. */ }
       }
-      diagnostics.push({ code: "math-error", level: "warning", message: "Diese Formel konnte nicht dargestellt werden.", detail: candidates[0] });
-      return `<span class="core-math-error" role="note"><code>${escapeHtml(candidates[0])}</code><span>Formel nicht darstellbar</span></span>`;
+      diagnostics.push({ code: "math-error", level: "warning", message: "Diese Formel kann CoRe nicht anzeigen.", detail: candidates[0] });
+      return `<span class="core-math-error" role="note"><code>${escapeHtml(candidates[0])}</code><span>Diese Formel kann CoRe nicht anzeigen.</span></span>`;
     };
     let output = "";
     let cursor = 0;
@@ -1024,7 +1024,7 @@ export async function renderCard({ note, card, side, surface, theme, mathCss = "
   if (input && note.translator?.id === "generic" && layoutCss(input.source).ownDesign && !needsScript(input.template)) {
     const original = await renderOriginalLayout({ ...input, side, surface, theme, mathCss });
     if (original) return original;
-    diagnostics.push({ code: "original-layout", level: "warning", message: "Originallayout nicht darstellbar.", detail: null });
+    diagnostics.push({ code: "original-layout", level: "warning", message: "Das ursprüngliche Anki-Layout lässt sich nicht anzeigen.", detail: null });
   }
   const interactions = new Set<NotePresentationResult["interactions"][number]>();
   const content = note.content;

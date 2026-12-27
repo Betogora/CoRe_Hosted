@@ -284,7 +284,7 @@ function DeckPickerContent({
           onKeyDown={(event) => handleDeckOptionKeyDown(event, listboxId)}
         >
           {children}
-          {empty ? <p className="p-4 text-center core-body text-core-muted">Kein passender Stapel.</p> : null}
+          {empty ? <p className="p-4 text-center core-body text-core-muted">Kein Stapel gefunden.</p> : null}
         </div>
       </Popover.Content>
     </Popover.Portal>

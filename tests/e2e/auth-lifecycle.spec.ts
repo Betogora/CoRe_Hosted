@@ -24,7 +24,7 @@ test.describe("lokaler Auth-Lifecycle", () => {
     await page.getByLabel("Passwort", { exact: true }).fill(environment!.signupPassword);
     await page.locator("form").getByRole("button", { name: "Account erstellen", exact: true }).click();
 
-    await expect(page.getByRole("status")).toContainText("Bitte bestätige deine E-Mail-Adresse");
+    await expect(page.getByRole("status")).toContainText("Öffne den Link in deiner E-Mail");
     const message = await waitForAuthEmail(environment!.mailpitUrl, {
       recipient: environment!.signupEmail,
       subject: /E-Mail bestätigen/,
@@ -60,7 +60,7 @@ test.describe("lokaler Auth-Lifecycle", () => {
     await page.goto(link);
 
     await expect(page.getByRole("heading", { name: "Login" })).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText("abgelaufen oder wurde bereits verwendet");
+    await expect(page.getByRole("alert")).toContainText("abgelaufen oder wurde schon benutzt");
   });
 
   test("@beta-core Recovery ersetzt das Passwort und nur das neue Passwort meldet danach an", async ({ page }) => {
@@ -86,9 +86,9 @@ test.describe("lokaler Auth-Lifecycle", () => {
 
   test("unmittelbar wiederholte E-Mail-Anforderung zeigt das lokale Cooldown-Limit", async ({ page }) => {
     await requestEmailLink(page, "Magic Link", environment!.rateEmail, "Magic Link senden");
-    await expect(page.getByRole("status")).toContainText("wurde ein Magic Link verschickt");
+    await expect(page.getByRole("status")).toContainText("ist ein Anmeldelink unterwegs");
     await page.locator("form").getByRole("button", { name: "Magic Link senden" }).click();
-    await expect(page.getByRole("alert")).toContainText("Bitte warte kurz");
+    await expect(page.getByRole("alert")).toContainText("Warte kurz");
   });
 
   // The last two delete the accounts of the tests above.
@@ -104,7 +104,7 @@ test.describe("lokaler Auth-Lifecycle", () => {
 
     await context.setOffline(true);
     await dialog.getByRole("button", { name: "Herunterladen" }).click();
-    await expect(page.getByText(/^Nicht alle Änderungen dieses Geräts/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/^Einige Änderungen sind noch nicht synchronisiert/)).toBeVisible({ timeout: 30_000 });
     await context.setOffline(false);
 
     const download = page.waitForEvent("download");

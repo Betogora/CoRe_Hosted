@@ -2,7 +2,7 @@ import type { Deck } from "#core/coreTypes.ts";
 import type { CardCatalogEntry, DeckStudySummary, NoteIndexEntry } from "#core/workspaceReplica.ts";
 import { catalogMayGoOn } from "./catalogPriority.ts";
 import type { CloudClient } from "./cloudQueries.ts";
-import { requireJsonRecord, validateCatalogDeltaRows, type ReplicatedNoteTypeSource } from "./cloudRepositoryValidation.ts";
+import { invalidCloudResponse, requireJsonRecord, validateCatalogDeltaRows, type ReplicatedNoteTypeSource } from "./cloudRepositoryValidation.ts";
 
 // Contents come before cards, so the cards of a page find the contents of the same page.
 const CATALOG_TABLES = ["decks", "note_type_sources", "notes", "cards", "deck_study_summaries"] as const;
@@ -17,12 +17,12 @@ export interface CloudCatalogPage {
 function validateCatalogDeltaResponse(value: unknown) {
   const candidate = requireJsonRecord(value, "Katalog-Delta-Antwort ist ungültig.");
   const nextCursor = Number(candidate.nextCursor);
-  if (!Number.isSafeInteger(nextCursor) || nextCursor < 0 || typeof candidate.hasMore !== "boolean") throw new Error("Katalog-Delta-Antwort ist unvollständig.");
+  if (!Number.isSafeInteger(nextCursor) || nextCursor < 0 || typeof candidate.hasMore !== "boolean") throw invalidCloudResponse("Katalog-Delta-Antwort ist unvollständig.");
   const rows = new Map(Object.entries(requireJsonRecord(candidate.tables, "Katalog-Delta-Antwort ist unvollständig.")).map(([table, value]) => {
     const { columns, rows: values } = requireJsonRecord(value, "Katalog-Delta-Tabelle ist ungültig.");
     if (!CATALOG_TABLES.includes(table as CatalogCloudTable) || !Array.isArray(columns) || !columns.every((column) => typeof column === "string")
       || !Array.isArray(values) || !values.every((row) => Array.isArray(row) && row.length === columns.length)) {
-      throw new Error("Katalog-Delta-Tabelle ist unvollständig.");
+      throw invalidCloudResponse("Katalog-Delta-Tabelle ist unvollständig.");
     }
     return [table as CatalogCloudTable, { columns: columns as string[], values: values as unknown[][] }];
   }));
@@ -42,7 +42,7 @@ async function pullCatalogDelta(client: CloudClient, cursor: number, steps: numb
   const { data, error } = await client.rpc("pull_account_catalog_delta", { p_cursor: cursor, p_limit: steps * CATALOG_STEP, p_max_bytes: 4 * 1024 * 1024 });
   if (error) throw error;
   const delta = validateCatalogDeltaResponse(data);
-  if (delta.hasMore && delta.nextCursor <= cursor) throw new Error("Katalog-Delta-Cursor konnte nicht fortgesetzt werden.");
+  if (delta.hasMore && delta.nextCursor <= cursor) throw invalidCloudResponse("Katalog-Delta-Cursor konnte nicht fortgesetzt werden.");
   return delta;
 }
 
@@ -50,7 +50,7 @@ async function pullCatalogDelta(client: CloudClient, cursor: number, steps: numb
 async function listCatalogSteps(client: CloudClient, cursor: number): Promise<number[]> {
   const { data, error } = await client.rpc("list_catalog_steps", { p_cursor: cursor });
   if (error) throw error;
-  if (!Array.isArray(data) || !data.every((step, index) => Number.isSafeInteger(step) && step > (index ? data[index - 1] : cursor))) throw new Error("Katalog-Schritte sind ungültig.");
+  if (!Array.isArray(data) || !data.every((step, index) => Number.isSafeInteger(step) && step > (index ? data[index - 1] : cursor))) throw invalidCloudResponse("Katalog-Schritte sind ungültig.");
   return data;
 }
 

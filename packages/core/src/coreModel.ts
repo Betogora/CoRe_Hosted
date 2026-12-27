@@ -53,6 +53,7 @@ export {
 export {
   clozeOrdinals,
   deriveNotePromptKeys,
+  INVALID_NOTE_CONTENT_MESSAGE,
   noteContentMediaRefs,
   notePromptLabel,
   parseNoteContent,

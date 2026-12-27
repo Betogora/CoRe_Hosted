@@ -565,7 +565,7 @@ test("Ohne eigenes Design, mit Script oder Button und außerhalb des generischen
 test("Eine leere Vorderseite fällt mit Hinweis auf das CoRe-Design zurück", async () => {
   const result = await renderLayout(layoutSource(POKEMON_NAMES, '<div class="ziel">{{#Hinweis}}{{Hinweis}}{{/Hinweis}}</div>', ""), pokemon, "question");
   assert.equal(result.layout, "core");
-  assert.deepEqual(result.diagnostics.map((item) => item.message), ["Originallayout nicht darstellbar."]);
+  assert.deepEqual(result.diagnostics.map((item) => item.message), ["Das ursprüngliche Anki-Layout lässt sich nicht anzeigen."]);
   assert.match(result.accessibleText, /\?\?\? X/);
 });
 

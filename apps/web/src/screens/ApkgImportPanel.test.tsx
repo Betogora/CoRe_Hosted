@@ -88,7 +88,7 @@ test("die Vorschau zeigt CoRe-Schalter und Umfang immer; ein Reimport beginnt mi
 test("fehlende Medien stehen als Kennzahl und einmal als Hinweis da, übrige Warnungen zugeklappt", async () => {
   const preview = await fixturePreview("matrix/media-latest.apkg");
   const media = renderPanel(previewSession(preview));
-  assert.match(media, /1 referenziertes Medium fehlt im Paket\. Betroffene Karten können ohne Bild oder Ton erscheinen\./);
+  assert.match(media, /Im Paket fehlt 1 Datei\. Auf manchen Karten kann deshalb Bild oder Ton fehlen\./);
   assert.doesNotMatch(media, /apkg-warnings-heading/);
   const warned = renderPanel(previewSession({ ...preview, report: { ...preview.report, warnings: ["2 Karten wurden neu abgeleitet."] } }));
   assert.match(warned, /<details><summary id="apkg-warnings-heading"[^>]*>[\s\S]*?1 Warnung[\s\S]*?<li>2 Karten wurden neu abgeleitet\.<\/li>/);
@@ -105,18 +105,18 @@ test("Feldlisten-Rückfälle stehen als eine Summe über alle Notiztypen da", as
     },
   }));
 
-  assert.equal((markup.match(/generisch als Feldliste übernommen/g) ?? []).length, 1);
-  assert.match(markup, /3 Inhalte werden generisch als Feldliste übernommen\./);
+  assert.equal((markup.match(/zeigt CoRe die Felder als Liste/g) ?? []).length, 1);
+  assert.match(markup, /Bei 3 Inhalten zeigt CoRe die Felder als Liste\./);
 });
 
 test("ein Analysefehler wird als Alarm ohne Vorschau angezeigt", () => {
   const markup = renderPanel({
     ...createEmptyApkgImportSession(),
     selectedFile: new File([], "gross.apkg"),
-    job: { fileName: "gross.apkg", fileSize: 0, status: "error", warnings: [], errors: ["Die Anki-Datei ist größer als 2 GiB. Bitte wähle eine kleinere Datei aus."] },
+    job: { fileName: "gross.apkg", fileSize: 0, status: "error", warnings: [], errors: ["Die Datei ist zu groß (höchstens 2 GB). Exportiere in Anki einzelne Stapel."] },
   });
 
-  assert.match(markup, /role="alert"[^>]*><p>Die Anki-Datei ist größer als 2 GiB\. Bitte wähle eine kleinere Datei aus\.<\/p>/);
+  assert.match(markup, /role="alert"[^>]*><p>Die Datei ist zu groß \(höchstens 2 GB\)\. Exportiere in Anki einzelne Stapel\.<\/p>/);
   assert.equal((markup.match(/>Fehlgeschlagen</g) ?? []).length, 1);
   assert.doesNotMatch(markup, /Import übernehmen/);
 });
@@ -139,7 +139,7 @@ test("eine laufende Analyse lässt sich abbrechen und endet ohne übernommene Ka
     selectedFile: file,
     job: { fileName: file.name, fileSize: file.size, status: "cancelled", warnings: [], errors: [] },
   });
-  assert.match(cancelled, /Analyse abgebrochen\. Es wurden keine Karten übernommen/);
+  assert.match(cancelled, /Abgebrochen\. Es wurden keine Karten importiert\./);
   assert.match(cancelled, />Abgebrochen</);
   assert.doesNotMatch(cancelled, /aria-label="Analyse abbrechen"/);
 });
@@ -147,8 +147,8 @@ test("eine laufende Analyse lässt sich abbrechen und endet ohne übernommene Ka
 test("ein unterbrochener Import wird vor der Dateiauswahl gemeldet", () => {
   const interruptedImport = { fileName: "Anki.apkg", fileSize: 1_234, deckIds: ["deck"], cardCount: 2_500, committedCards: 1_000 };
   const markup = renderPanel(createEmptyApkgImportSession(), { interruptedImport });
-  assert.match(markup, /Der Import von „Anki\.apkg“ wurde unterbrochen: 1\.000 von 2\.500 Karten sind übernommen\. Wähle dieselbe Datei erneut, um ihn zu vervollständigen\./);
+  assert.match(markup, /1\.000 von 2\.500 Karten importiert\. Wähle „Anki\.apkg“ erneut, um die übrigen zu importieren\./);
 
   const running = renderPanel({ ...createEmptyApkgImportSession(), selectedFile: new File([], "Anki.apkg"), isParsing: true, job: { fileName: "Anki.apkg", fileSize: 0, status: "parsing", warnings: [], errors: [] } }, { interruptedImport });
-  assert.doesNotMatch(running, /wurde unterbrochen/);
+  assert.doesNotMatch(running, /um die übrigen zu importieren/);
 });

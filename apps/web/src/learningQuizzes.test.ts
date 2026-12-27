@@ -23,7 +23,7 @@ test("quizzes stay per account and deck, newest first", async () => {
   assert.deepEqual(await loadDeckQuizzes({ ...account, userId: `${account.userId}-other` }, "deck"), []);
   await deleteDeckQuiz(account, "old");
   assert.deepEqual((await loadDeckQuizzes(account, "deck")).map((item) => item.id), ["new"]);
-  await assert.rejects(saveDeckQuiz(account, { ...quiz("bad"), questions: [] }), /ungültig/);
+  await assert.rejects(saveDeckQuiz(account, { ...quiz("bad"), questions: [] }), /beschädigt/);
 });
 
 test("online quizzes reach a new device, offline changes follow on the next load, and a deletion holds everywhere", async () => {

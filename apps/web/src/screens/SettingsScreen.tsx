@@ -117,13 +117,13 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
     };
     try {
       const saved = await onSaveSettings(normalized);
-      if (!saved) throw new Error("Allgemeine Einstellungen konnten nicht gespeichert werden.");
+      if (!saved) throw new Error("Die Einstellungen konnten nicht gespeichert werden. Versuche es erneut.");
       commitDraft({ ...normalized, displayName: saved.displayName });
       setAccountMessage("");
       showToast("Einstellungen gespeichert.");
       return "saved";
     } catch (error) {
-      setAccountMessage(error instanceof Error ? error.message : "Allgemeine Einstellungen konnten nicht gespeichert werden.");
+      setAccountMessage(error instanceof Error ? error.message : "Die Einstellungen konnten nicht gespeichert werden. Versuche es erneut.");
       return "failed";
     }
   }
@@ -188,7 +188,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
             <div className="core-settings-row" data-layout="inline">
               <div className="core-settings-row-heading">
                 <span className="core-settings-row-title">Meine Daten</span>
-                <InfoHint label="Meine Daten">Eine ZIP-Datei mit allen Inhalten, deinem Lernverlauf und allen Medien.</InfoHint>
+                <InfoHint label="Meine Daten">Alles aus deinem Konto in einer ZIP-Datei: Karten, Lernverlauf, Bilder und Töne.</InfoHint>
               </div>
               <div className="core-settings-row-control">
                 <AccountDownloadButton accountData={accountData} />
@@ -261,7 +261,7 @@ export function SettingsScreen({ section, focusConflicts = false, profile, onSav
                   {storageStatus.persisted || !storageStatus.supported ? null : (
                     <>
                       <CoreTag tone="warning">Nicht dauerhaft</CoreTag>
-                      <InfoHint label="Nicht dauerhaft">Dein Browser darf die lokal gespeicherten Daten bei Platzmangel löschen. Synchronisierte Daten bleiben im Konto; noch nicht synchronisierte Änderungen können verloren gehen.</InfoHint>
+                      <InfoHint label="Nicht dauerhaft">Wird der Speicher knapp, darf dein Browser die Daten auf diesem Gerät löschen. Alles Synchronisierte bleibt in deinem Konto. Nur Änderungen, die noch nicht synchronisiert sind, wären weg.</InfoHint>
                     </>
                   )}
                 </div>

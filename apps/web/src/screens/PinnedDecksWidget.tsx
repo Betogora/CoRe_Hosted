@@ -102,7 +102,7 @@ export function PinnedDecksWidget({ rows, decks, pinnedDeckIds, frequentDeckIds,
     <ActionDialog
       open={unpinning !== null}
       title="Stapel lösen?"
-      description={unpinning ? <p><DeckName deck={unpinning.deck} /> ist nicht mehr angepinnt. Der Stapel und seine Karten bleiben erhalten.</p> : null}
+      description={unpinning ? <p><DeckName deck={unpinning.deck} /> verschwindet nur von der Startseite. Der Stapel bleibt erhalten.</p> : null}
       confirmLabel="Lösen"
       cancelLabel="Abbrechen"
       onCancel={() => setUnpinning(null)}

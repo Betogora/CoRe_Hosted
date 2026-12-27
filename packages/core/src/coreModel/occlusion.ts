@@ -32,8 +32,8 @@ export function createOcclusionNoteContent(input: OcclusionNoteInput): NoteConte
 
 export function validateOcclusionInput(input: Pick<OcclusionNoteInput, "image" | "masks">): { image?: string; masks?: string } {
   return {
-    ...(input.image ? {} : { image: "Bitte ein Bild wählen." }),
-    ...(input.masks.some((mask) => mask.ordinal > 0) ? {} : { masks: "Bitte mindestens eine Maske zeichnen, die abgefragt wird." }),
+    ...(input.image ? {} : { image: "Wähle ein Bild aus." }),
+    ...(input.masks.some((mask) => mask.ordinal > 0) ? {} : { masks: "Zeichne mindestens eine Maske, die abgefragt wird." }),
   };
 }
 

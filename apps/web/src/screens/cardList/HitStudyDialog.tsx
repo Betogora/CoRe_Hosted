@@ -62,7 +62,7 @@ export function HitStudyDialog({ title, practiceDeckName, loadCardIds, onStart, 
     >
         <div className="grid gap-4" data-testid="hit-study-dialog">
           <p className="core-body text-core-secondary" aria-live="polite">
-            {cardIds === null ? "Karten werden gezählt …" : cardIds.length ? <><strong className="font-semibold text-core-text">{cardCount(cardIds.length)}</strong>{practiceOnly ? ` aus „${practiceDeckName}“` : ""} {verb}, unabhängig von Fälligkeit und Tageslimits.</> : `Keine Karte zum ${practiceOnly ? "Üben" : "Lernen"}`}
+            {cardIds === null ? "Karten werden gezählt …" : cardIds.length ? <><strong className="font-semibold text-core-text">{cardCount(cardIds.length)}</strong>{practiceOnly ? ` aus „${practiceDeckName}“` : ""} {verb}, egal ob fällig oder über dem Tageslimit.</> : `Keine Karte zum ${practiceOnly ? "Üben" : "Lernen"}`}
           </p>
           {practiceOnly ? null : (
             <div className="core-field-group"><span className="core-field-label" aria-hidden="true">Lernweg</span>

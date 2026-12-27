@@ -572,8 +572,8 @@ test("Kennungen jenseits von 2^53 behalten alle Ziffern: Notizen, Karten, Notizt
 });
 
 test("Nur .apkg und .colpkg bis 2 GiB werden gelesen", async () => {
-  await assert.rejects(readAnkiPackage(new File([], "stapel.zip")), /\.apkg oder \.colpkg/);
-  await assert.rejects(readAnkiPackage({ name: "gross.colpkg", size: ANKI_PACKAGE_MAX_BYTES + 1 } as Blob & { name: string }), /größer als 2 GiB/);
+  await assert.rejects(readAnkiPackage(new File([], "stapel.zip")), /nur Anki-Pakete \(\.apkg, \.colpkg\)/);
+  await assert.rejects(readAnkiPackage({ name: "gross.colpkg", size: ANKI_PACKAGE_MAX_BYTES + 1 } as Blob & { name: string }), /höchstens 2 GB/);
 });
 
 test("Zeitstempel außerhalb jedes Kalenders brechen den Import nicht ab", async () => {

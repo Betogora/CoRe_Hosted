@@ -431,7 +431,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
   async function generateVariant(cardId: string, mode: CardVariantBatchMode, answered: Card | null = null, replacedId: string | null = null) {
     const body = await repository.loadCardBody(cardId);
     const source = body ? cardVariantSource(body.note, body.card) : null;
-    if (!source || !body) throw new AiCardVariantContractError("card_not_found", "Die Ausgangskarte ist nicht mehr verfügbar.");
+    if (!source || !body) throw new AiCardVariantContractError("card_not_found", "Die Karte konnte nicht geladen werden. Vielleicht wurde sie gelöscht.");
     try {
       const generated = await requestAiCardVariant(source, cloud, { avoid: aiCardVariantAvoidTexts(body.card) });
       let unwanted = false;
@@ -447,7 +447,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
           : replaceOutdatedVariants(replacedId ? deleteVariant(card, replacedId) : card, input), "created", { promptVersion: AI_CARD_VARIANT_PROMPT_VERSIONS[source.kind], contentRevision: note.contentRevision });
       });
       if (!saved) throw new AiCardVariantContractError("save_failed", "Die Variante konnte nicht gespeichert werden.");
-      if (unwanted && !answered) throw new AiCardVariantContractError("variant_not_needed", "Die Karte hat inzwischen genug Varianten oder ist nicht mehr dafür freigegeben.");
+      if (unwanted && !answered) throw new AiCardVariantContractError("variant_not_needed", "Die Karte hat jetzt genug Varianten oder lässt keine weiteren zu.");
       if (!unwanted) await reloadNoteGraph(saved.note.id);
       return { ...generated, card: saved.card };
     } catch (error) {
@@ -514,7 +514,7 @@ export function createCardCommands({ store, repository, hydration, cloud, syncEn
    */
   async function importTextNotes({ deckId, deckName, creates, updates }: TextImportSaveInput) {
     const graphs = await Promise.all(updates.map((update) => hydration.loadNoteGraph(update.noteId).catch(() => null)));
-    if (graphs.some((graph) => !graph)) throw new Error("Vorhandene Inhalte des Stapels konnten nicht geladen werden. Bitte mit Verbindung erneut versuchen.");
+    if (graphs.some((graph) => !graph)) throw new Error("Der Stapel konnte nicht geladen werden. Prüfe deine Verbindung.");
     const deck = creationDeck(deckId, deckName);
     if (!deck) return null;
     const changes = [

@@ -24,7 +24,7 @@ test("Zusammenfassung wird hierarchisch verknüpft; Textstellen bleiben exakt un
   summary.html = "<p>Geänderte Fassung</p>";
   assert.match(map.source!.text, /ATP und ADP/);
   assert.equal(map.source!.summaryId, summary.id);
-  assert.throws(() => mindMapFromSummary({ ...summary, html: "<p><br></p>" }), /keinen Text/);
+  assert.throws(() => mindMapFromSummary({ ...summary, html: "<p><br></p>" }), /Zusammenfassung ist leer/);
 });
 
 test("Absätze ohne Überschriften und langer Text verlieren keine Textstellen", () => {
@@ -78,7 +78,7 @@ test("ungültige Payloads und Verbindungen werden vor dem Speichern abgelehnt", 
   assert.throws(() => readLearningMindMap({ ...map, edges: [{ from: "missing", to: "other" }] }));
   assert.throws(() => readLearningMindMap({ ...map, nodes: [node], edges: [{ from: node.id, to: node.id }] }));
   assert.throws(() => readLearningMindMap({ ...map, nodes: [node], unexpected: true }));
-  assert.equal(map.connectionColor, "node"); assert.throws(() => readLearningMindMap({ ...map, connectionColor: "unknown" }), /ungültig/);
+  assert.equal(map.connectionColor, "node"); assert.throws(() => readLearningMindMap({ ...map, connectionColor: "unknown" }), /beschädigt/);
 });
 
 test("mehrere Zusammenfassungen behalten ihre eigenen Quellen und können wiederholt ergänzt werden", () => {
@@ -102,7 +102,7 @@ test("Bild-, Kasten- und Stiftoptionen werden validiert; Linien ohne Farbe und S
   assert.throws(() => readLearningMindMap({ ...map, strokes: [{ id: "ink", width: 99, points: [{ x: 0, y: 0 }] }] }));
   await assert.rejects(storeMindMapImages(local("images"), [new File(["svg"], "image.svg", { type: "image/svg+xml" })]), /PNG/);
   await assert.rejects(storeMindMapImages(local("images"), [new File([new Uint8Array(20_000_001)], "huge.png", { type: "image/png" })]), /20 MB/);
-  await assert.rejects(storeMindMapImages(local("images"), [new File([new Uint8Array(2_000_001)], "big.gif", { type: "image/gif" })]), /2 MB/);
+  await assert.rejects(storeMindMapImages(local("images"), [new File([new Uint8Array(2_000_001)], "big.gif", { type: "image/gif" })]), /auch verkleinert zu groß/);
 });
 
 test("Bilder liegen einmal je Inhalt im Bildspeicher; Kopien teilen sie und eine Map fasst höchstens zehn", async () => {
@@ -118,7 +118,7 @@ test("Bilder liegen einmal je Inhalt im Bildspeicher; Kopien teilen sie und eine
   assert.deepEqual(pasted.map.nodes.find((node) => node.id === pasted.ids[0])!.images, [first]);
   const ids = Array.from({ length: 11 }, (_, index) => index.toString(16).padStart(40, "0"));
   const full = { ...map, nodes: map.nodes.map((node, index) => index < 3 ? { ...node, images: ids.slice(index * 4, index * 4 + 4).map((id) => ({ id, name: "Bild.png" })) } : node) };
-  assert.equal(mindMapLimitError(full), "Eine Mindmap umfasst höchstens 10 Bilder (jetzt 11).");
+  assert.equal(mindMapLimitError(full), "Die Mindmap ist zu groß: höchstens 10 Bilder, jetzt 11.");
   assert.equal(mindMapLimitError({ ...full, nodes: full.nodes.map((node) => ({ ...node, images: node.images?.filter((item) => item.id !== ids[10]) })) }), null);
 });
 
@@ -190,7 +190,7 @@ test("Hierarchie, Plus-Aktionen und Astfarben lassen manuelle Positionen unverä
   assert.equal(mindMapNodeColor(map, c).depth, 2);
   const next = addMindMapRelativeNode(map, c.id, "child");
   assert.deepEqual(next.map.nodes.slice(0, map.nodes.length), map.nodes);
-  assert.throws(() => reparentMindMapNode(map, root.id, c.id), /zyklische/);
+  assert.throws(() => reparentMindMapNode(map, root.id, c.id), { message: "Diese Änderung passt nicht in die Mindmap.", cause: /zyklische/ });
   const reparented = reparentMindMapNode(map, c.id, b.id);
   assert.equal(reparented.nodes.find((n) => n.id === c.id)!.parentId, b.id);
   assert.equal(mindMapNodeColor(reparented, reparented.nodes.find((n) => n.id === c.id)!).color, mindMapNodeColor(reparented, b).color);
@@ -224,7 +224,7 @@ test("Zusammenfassung umfasst einen zusammenhängenden Geschwisterbereich und pa
   for (const id of [a.id, b.id, extra.node.id, child.node.id]) assert.ok(removed.nodes.some((n) => n.id === id));
   assert.equal(removed.summaries.length, 0); assert.doesNotThrow(() => readLearningMindMap(removed));
   assert.throws(() => createMindMapSummary(map, [a.id]), /mindestens zwei/);
-  assert.throws(() => reparentMindMapNode(result.map, result.map.summaries[0].nodeId, a.id), /eigenen Klammerbereichs/);
+  assert.throws(() => reparentMindMapNode(result.map, result.map.summaries[0].nodeId, a.id), { cause: /eigenen Klammerbereich/ });
   const changed = reparentMindMapNode(resized, b.id, a.id);
   assert.ok(!changed.summaries[0].nodeIds.includes(b.id));
 });
@@ -319,8 +319,8 @@ test("Freier Flächentext nutzt Bearbeitung, Bewegung, Löschung und lokale Pers
   let map = createLearningMindMap("free-text-deck", "Infinity Map");
   const created = addMindMapRelativeNode(map, null, "root", "freeText", { x: 100, y: 200 });
   map = editMindMapNode(created.map, created.node.id, { html: '<p><b>Direkt auf der Fläche</b></p>' });
-  assert.throws(() => addMindMapRelativeNode(map, created.node.id, "child"), /keine Unterknoten/);
-  assert.throws(() => readLearningMindMap({ ...map, nodes: [{ ...map.nodes[0], parentId: map.nodes[0].id }] }), /Flächentext gehört nicht/);
+  assert.throws(() => addMindMapRelativeNode(map, created.node.id, "child"), { cause: /keine Unterknoten/ });
+  assert.throws(() => readLearningMindMap({ ...map, nodes: [{ ...map.nodes[0], parentId: map.nodes[0].id }] }), { cause: /Flächentext in Hierarchie/ });
   assert.equal(map.nodes[0].text, "Direkt auf der Fläche");
   map = moveMindMapElement(map, "node", created.node.id, { x: 30, y: -20 });
   const account = local();
@@ -418,8 +418,8 @@ test("Kopieren und Einfügen dupliziert Unterbäume samt Umrandung versetzt und 
 
 test("Größengrenzen werden mit Grenze und aktuellem Wert gemeldet, beim Lesen wie beim Einfügen", () => {
   assert.equal(mindMapLimitError({ nodes: [], edges: [] }), null);
-  assert.equal(mindMapLimitError({ nodes: new Array(2_001).fill(null) }), "Eine Mindmap umfasst höchstens 2.000 Karten und freie Texte (jetzt 2.001).");
-  assert.match(mindMapLimitError({ boundaries: new Array(501).fill(null) })!, /500 Umrandungen \(jetzt 501\)/);
+  assert.equal(mindMapLimitError({ nodes: new Array(2_001).fill(null) }), "Die Mindmap ist zu groß: höchstens 2.000 Karten und Texte, jetzt 2.001.");
+  assert.match(mindMapLimitError({ boundaries: new Array(501).fill(null) })!, /500 Umrandungen, jetzt 501/);
   const { map, a } = tree();
   assert.throws(() => readLearningMindMap({ ...map, edges: new Array(10_001).fill({ from: a.id, to: a.id }) }), /10.000 Querverbindungen/);
 });

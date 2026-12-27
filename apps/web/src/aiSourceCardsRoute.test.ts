@@ -106,10 +106,10 @@ test("Vorschläge über der erbetenen Anzahl und unbrauchbare Hinweise fallen ei
 });
 
 test("Abgeschnittene oder falsch aufgebaute Antworten werden ganz verworfen", () => {
-  assert.throws(() => extractGeneratedSourceCards(completion(generated, "create_source_cards", "length"), input), /abgeschnitten/);
-  assert.throws(() => extractGeneratedSourceCards(completion(generated, "other"), input), /ihr Werkzeug/);
-  assert.throws(() => extractGeneratedSourceCards(completion({ cards: [basic] }), input), /keine gültige Antwort/);
-  assert.throws(() => extractGeneratedSourceCards(completion({ ...generated, extra: "Ergänzung" }), input), /keine gültige Antwort/);
+  assert.throws(() => extractGeneratedSourceCards(completion(generated, "create_source_cards", "length"), input), { code: "invalid_provider_response", message: /keine brauchbaren Karten/ });
+  assert.throws(() => extractGeneratedSourceCards(completion(generated, "other"), input), { code: "invalid_tool_call", message: /keine brauchbaren Karten/ });
+  assert.throws(() => extractGeneratedSourceCards(completion({ cards: [basic] }), input), /keine brauchbaren Karten/);
+  assert.throws(() => extractGeneratedSourceCards(completion({ ...generated, extra: "Ergänzung" }), input), /keine brauchbaren Karten/);
 });
 
 test("Auftrag ohne Kartenform, mit doppelten Abschnitten, Ergänzungsschalter, falscher Anzahl oder zu großem Abschnitt wird abgewiesen", () => {
@@ -156,7 +156,7 @@ test("Die Analyse hält belegte Lerninhalte mit Lernwert fest, die Auswahl nennt
   const parsedSelection = parseAiSourceCardsRequest(selection) as AiSourceStageRequest<"select">;
   assert.deepEqual(parseGeneratedSourceStage({ selected: ["i9", "i2", "i2", "i1", "i3"] }, parsedSelection), { selected: ["i2", "i1"] });
   assert.deepEqual(extractGeneratedSourceCards(completion({ selected: ["i1"] }, "select_learning_items"), parsedSelection).selected, ["i1"]);
-  assert.throws(() => extractGeneratedSourceCards(completion({ items: [] }, "record_learning_items"), parsedAnalysis), /keine gültige Antwort/);
+  assert.throws(() => extractGeneratedSourceCards(completion({ items: [] }, "record_learning_items"), parsedAnalysis), /keine brauchbaren Karten/);
 });
 
 test("Ausgewählte Lerninhalte werden je genau eine Karte mit ihrem Material", () => {

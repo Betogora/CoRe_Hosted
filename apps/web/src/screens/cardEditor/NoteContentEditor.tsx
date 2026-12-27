@@ -181,7 +181,7 @@ export function NoteContentEditor({ note, value, structure, onValueChange, onStr
               minHeightClass={field.role === "prompt" || field.role === "answer" ? "min-h-24" : "min-h-16"}
             />
             {interaction.kind === "cloze" && field.role === "prompt" ? (
-              <p className="core-caption font-normal text-core-muted">Lücken mit <code>{"{{c1::Begriff}}"}</code> markieren; gleiche Nummern ergeben eine Karte.</p>
+              <p className="core-caption font-normal text-core-muted">Markiere Lücken mit <code>{"{{c1::Begriff}}"}</code>. Lücken mit gleicher Nummer fragt eine Karte zusammen ab.</p>
             ) : null}
             <FieldError errors={errors} field={field.id} />
           </div>

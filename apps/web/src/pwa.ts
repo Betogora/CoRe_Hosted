@@ -2,7 +2,7 @@ export function registerAppModuleLoadErrors(events: EventTarget = window): void 
   events.addEventListener("vite:preloadError", (event) => {
     const payload: unknown = "payload" in event ? event.payload : undefined;
     if (payload instanceof Error) {
-      payload.message = "Ein Programmteil konnte nicht geladen werden. Prüfe deine Internetverbindung. Falls der Fehler bestehen bleibt, sichere deine Änderungen und lade die Seite neu.";
+      payload.message = "Ein Teil von CoRe konnte nicht geladen werden. Prüfe deine Verbindung. Hilft das nicht, speichere und lade die Seite neu.";
     }
   });
 }

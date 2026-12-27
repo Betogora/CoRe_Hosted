@@ -183,7 +183,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
     const nextDraft = createDeckLearningSettingsDraft(next);
     if (!onApplyProfile(nextDraft)) return;
     setSelectedProfileId(selectedProfile.id);
-    if (context !== "global") showToast(`Lernprofil „${selectedProfile.name}“ angewandt.`);
+    if (context !== "global") showToast(`Lernprofil „${selectedProfile.name}“ übernommen.`);
   }
 
   function submitProfileEdit(event: React.FormEvent) {
@@ -193,7 +193,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
       const result = createLearningProfileTemplate(profiles, { name: profileEdit.name, defaultName: defaultProfileName, settings: draft });
       onProfilesChange(result.profiles);
       setSelectedProfileId(result.template.id);
-      showToast(`Lernprofil „${result.template.name}“ angelegt.`);
+      showToast(`Lernprofil „${result.template.name}“ erstellt.`);
     } else if (selectedCustomProfile) {
       onProfilesChange(renameLearningProfileTemplate(profiles, selectedCustomProfile.id, profileEdit.name));
       showToast("Lernprofil umbenannt.");
@@ -212,7 +212,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
     onProfilesChange(deleteLearningProfileTemplate(profiles, deleteProfileId));
     setSelectedProfileId("custom");
     setDeleteProfileId(null);
-    showToast("Lernprofil gelöscht.");
+    showToast("Lernprofil entfernt.");
   }
 
   function handOn(action: () => void) {
@@ -231,7 +231,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
             <div className="core-settings-row md:grid-cols-[auto_minmax(0,1fr)]" data-testid="learning-profile-row" data-profile-edit={editMode ?? undefined}>
               <div className="core-settings-row-heading">
                 <span className="core-settings-row-title">Lernprofil</span>
-                {context === "deck" ? <InfoHint label="Lernprofil">Anwenden kopiert die Werte des Profils in diesen Stapel. Änderst du das Profil später, bleibt der Stapel unverändert, bis du es erneut anwendest.</InfoHint> : null}
+                {context === "deck" ? <InfoHint label="Lernprofil">Anwenden übernimmt die Werte in diesen Stapel. Spätere Änderungen am Profil wirken erst, wenn du es neu anwendest.</InfoHint> : null}
                 {appliedProfileIsStale ? <CoreTag tone="warning" role="status">Neuere Fassung</CoreTag> : null}
               </div>
               {profileEdit ? (
@@ -319,7 +319,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
             <legend className="float-left w-full">
               <span className="core-settings-row-heading">
                 <span className="core-heading-3 text-core-text">Verwandte Karten am selben Tag</span>
-                <InfoHint label="Verwandte Karten am selben Tag">Verwandte Karten stammen aus demselben Inhalt, etwa beide Richtungen einer Vokabel. War eine davon heute dran, lässt jeder eingeschaltete Schalter die verwandten Karten seiner Art bis morgen warten, damit sie sich nicht gegenseitig verraten. Lernschritte desselben Tages warten nie; Lernstand und Fälligkeit ändern sich nicht.</InfoHint>
+                <InfoHint label="Verwandte Karten am selben Tag">Verwandte Karten gehören zusammen, etwa beide Richtungen einer Vokabel. War eine heute dran, warten die anderen bis morgen, damit sie sich nicht gegenseitig verraten. Der Lernstand ändert sich nicht.</InfoHint>
               </span>
             </legend>
             <div className="core-settings-list">
@@ -360,8 +360,8 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
               <SettingsRow
                 title="Gewünschte Erinnerungsrate"
                 htmlFor="learning-settings-retention"
-                info="So sicher willst du eine Karte bei ihrer Wiederholung noch wissen. Ein höherer Wert plant kürzere Abstände und damit mehr Wiederholungen pro Tag."
-                note={draft.schedulerProfile.desiredRetention > 0.97 ? <p className="core-settings-row-hint flex items-center gap-1 text-core-text"><AlertTriangle className="shrink-0 text-core-warning" size={14} aria-hidden="true" />Über 97 % steigt die Last stark.</p> : null}
+                info="Wie sicher du eine Karte noch wissen willst, wenn sie wiederkommt. Höher heißt: kürzere Abstände, mehr Wiederholungen."
+                note={draft.schedulerProfile.desiredRetention > 0.97 ? <p className="core-settings-row-hint flex items-center gap-1 text-core-text"><AlertTriangle className="shrink-0 text-core-warning" size={14} aria-hidden="true" />Über 97 % werden es sehr viele Wiederholungen.</p> : null}
               >
                 <CoreSlider id="learning-settings-retention" className="w-full md:w-72" min={70} max={99} value={retentionPercent} formatValue={(percent) => `${percent} %`} data-testid="learning-settings-retention" onValueChange={(percent) => editLearning({ schedulerProfile: { desiredRetention: percent / 100 } })} />
               </SettingsRow>
@@ -374,19 +374,19 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
           <div className="core-settings-group">
             <div className="core-settings-row-heading">
               <h3 className="core-heading-3 text-core-text">CoRe</h3>
-              <InfoHint label="CoRe">Diese Werte gehören nicht zum Lernprofil. Wendest du ein Profil an, bleiben sie unverändert.</InfoHint>
+              <InfoHint label="CoRe">Lernprofile ändern diese Werte nicht.</InfoHint>
             </div>
             <div className="core-settings-list">
               <PresetRow
                 title="Haltbarkeit für Varianten"
-                info="Die Haltbarkeit ist die Zeit, bis du eine Karte nur noch mit 90 % Wahrscheinlichkeit weißt. Ab diesem Wert fragt CoRe statt des Originals eine Variante ab. Die gewünschte Erinnerungsrate ändert nicht den Wert selbst, sondern wann eine Karte ihn erreicht."
+                info="Die Haltbarkeit sagt, wie viele Tage du eine Karte voraussichtlich noch weißt. Ab diesem Wert fragt CoRe eine Variante statt des Originals ab."
                 value={String(draft.variantThresholdDays)}
                 options={variantThresholdOptions}
                 valueText={(isPreset) => isPreset ? null : `Eigene: ${draft.variantThresholdDays} Tage`}
                 testId="learning-settings-variant-threshold"
                 onChange={(value) => editCore({ variantThresholdDays: Number(value) })}
               />
-              <SettingsRow inline title="Erste Variante kommt" info={`Gerechnet ab dem ersten Lernen einer neuen Karte, wenn du sie jedes Mal mit „Gut“ beantwortest. Eine kürzere Haltbarkeit oder eine höhere Erinnerungsrate (jetzt ${retentionPercent} %) bringt Varianten früher. Zwischen zwei Antworten liegen dafür mindestens 72 Stunden.`}>
+              <SettingsRow inline title="Erste Variante kommt" info={`Gilt, wenn du eine neue Karte jedes Mal mit „Gut“ beantwortest. Mit kürzerer Haltbarkeit oder höherer Erinnerungsrate (jetzt ${retentionPercent} %) kommen Varianten früher, aber frühestens nach 3 Tagen Pause.`}>
                 <span className="core-settings-row-value" data-testid="learning-settings-first-variant" aria-live="polite">{firstVariantDay === null ? "nicht absehbar" : firstVariantDay === 1 ? "nach etwa 1 Tag" : `nach etwa ${firstVariantDay.toLocaleString("de-DE")} Tagen`}</span>
               </SettingsRow>
               <PresetRow
@@ -402,7 +402,7 @@ export function LearningSettingsPanel({ draft, profiles, defaultProfileName, con
         </section>
       ) : null}
 
-      <ActionDialog open={Boolean(deleteProfileId)} title="Lernprofil löschen?" description="Bereits kopierte Stapelwerte bleiben unverändert. Nur die wiederverwendbare Vorlage wird gelöscht." confirmLabel="Lernprofil löschen" cancelLabel="Abbrechen" destructive onCancel={() => setDeleteProfileId(null)} onConfirm={confirmDeleteProfile} />
+      <ActionDialog open={Boolean(deleteProfileId)} title="Lernprofil löschen?" description="Nur das Profil wird gelöscht. Deine Stapel behalten ihre Einstellungen." confirmLabel="Lernprofil löschen" cancelLabel="Abbrechen" destructive onCancel={() => setDeleteProfileId(null)} onConfirm={confirmDeleteProfile} />
     </>
   );
 }

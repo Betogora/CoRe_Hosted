@@ -111,7 +111,7 @@ test("Zusatzkarten erhöhen erst nach erreichtem Tagesplan nur das heutige Neuli
   const now = "2026-11-12T10:00:00.000Z";
   const loadDeckCounts = async () => store.set({ deckSummaries: (await repository.listDeckSummaries({ now, timeZone: "Europe/Berlin" })).summaries });
   await loadDeckCounts();
-  assert.deepEqual(commands.addAdditionalNewCards("deck-other", 3, now), { ok: false, message: "Für diesen Stapel sind keine zusätzlichen neuen Karten verfügbar." }, "solange neue Karten offen sind, bleibt das Limit");
+  assert.deepEqual(commands.addAdditionalNewCards("deck-other", 3, now), { ok: false, message: "In diesem Stapel gibt es keine weiteren neuen Karten." }, "solange neue Karten offen sind, bleibt das Limit");
 
   const preferences = getGlobalSchedulerPreferences(store.get().state!.profile);
   commands.saveGlobalCardSettings(withNewCardsPerDay(createGlobalCardSettingsDraft(preferences, store.get().state!.profile.uiPreferences.flagNames), 0), "all-decks");

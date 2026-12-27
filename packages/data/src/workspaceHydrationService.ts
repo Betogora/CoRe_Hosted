@@ -109,14 +109,14 @@ export function createWorkspaceHydrationService({
     if (!ids.length) return [];
     const missing = await repository.missingCardBodyIds(ids);
     if (missing.length > 0) {
-      if (!isOnline()) throw new Error("Diese Karten sind noch nicht offline verfügbar.");
+      if (!isOnline()) throw new Error("Für diese Karten brauchst du Internet.");
       const { hydrateAccountCards } = await import("./cloudRepository.ts");
       // Up to four requests at once: a long list (an exam unit) waits for a quarter of the round trips.
       for (const group of chunk(chunk(missing), 4)) {
         await Promise.all(group.map(async (batch) => {
           const result = await hydrateAccountCards(client, batch);
           const returnedIds = new Set(result.cards.map((card) => card.id));
-          if (!allowMissing && batch.some((id) => !returnedIds.has(id))) throw new Error("Mindestens eine Karte ist in der Cloud nicht mehr verfügbar.");
+          if (!allowMissing && batch.some((id) => !returnedIds.has(id))) throw new Error("Die Karte konnte nicht geladen werden. Vielleicht wurde sie gelöscht.");
           await repository.applyHydratedBodies(result, residency);
         }));
       }
@@ -136,14 +136,14 @@ export function createWorkspaceHydrationService({
         // A content created on this device stays local until its outbox entry reaches the cloud.
         const localGraph = await repository.loadNoteGraph(noteId);
         if (localGraph) return localGraph;
-        throw new Error("Der Inhalt ist in der Cloud nicht mehr verfügbar.");
+        throw new Error("Die Karte konnte nicht geladen werden. Vielleicht wurde sie gelöscht.");
       }
       await repository.applyHydratedBodies(result);
       await repository.markCardBodiesResident(result.cards.map((card) => card.id), "cached");
     }
     const graph = await repository.loadNoteGraph(noteId);
     if (!graph || (!isOnline() && repository.getReplicaStatus().catalogCompleteness !== "complete")) {
-      throw new Error("Dieser Inhalt ist offline nicht vollständig verfügbar. Bitte verbinde dich mit dem Internet.");
+      throw new Error("Ein Teil des Inhalts fehlt auf diesem Gerät. Verbinde dich mit dem Internet.");
     }
     return graph;
   };
@@ -177,7 +177,7 @@ export function createWorkspaceHydrationService({
 
   /** `is:duplicate` compares every card of the account, so only the complete catalog answers it. */
   const requireCatalogFor = (query: string | undefined) => {
-    if (searchesDuplicates(parseCardSearchQuery(query)) && repository.getReplicaStatus().catalogCompleteness !== "complete") throw new Error("Duplikate lassen sich finden, sobald alle Karten auf diesem Gerät durchsuchbar sind.");
+    if (searchesDuplicates(parseCardSearchQuery(query)) && repository.getReplicaStatus().catalogCompleteness !== "complete") throw new Error("Die Suche nach Duplikaten geht, sobald alle Karten geladen sind.");
   };
 
   /** Lists and searches the cards of this device; while its catalog still loads, those it already has. */
@@ -194,7 +194,7 @@ export function createWorkspaceHydrationService({
 
   const openCard = async (cardId: string): Promise<{ card: Card; note: Note }> => {
     const [body] = await hydrateCards([cardId]);
-    if (!body) throw new Error("Die Karte konnte nicht geladen werden.");
+    if (!body) throw new Error("Die Karte konnte nicht geladen werden. Vielleicht wurde sie gelöscht.");
     return body;
   };
 
@@ -270,7 +270,7 @@ export function createWorkspaceHydrationService({
     let session = await repository.loadReviewSession(deckIds, { ...options, limit: bufferSize, cardIds: hydrationIds });
     if (hydrationIds.length > 0 && session.cards.length === 0) {
       const loaded = (await repository.loadCardBodies(hydrationIds)).filter((body): body is { card: Card; note: Note } => Boolean(body));
-      if (loaded.length === 0) throw new Error("Fällige Karten konnten nicht geladen werden; sie wurden nicht übersprungen.");
+      if (loaded.length === 0) throw new Error("Einige fällige Karten konnten nicht geladen werden. Sie bleiben fällig.");
       session = {
         ...session,
         cards: loaded.map(({ card }) => ({ deckId: card.deckId, card })),
@@ -294,9 +294,9 @@ export function createWorkspaceHydrationService({
   };
 
   const downloadDeck = async (deckId: string, onProgress?: (progress: DownloadProgress) => void) => {
-    if (!isOnline()) throw new Error("Der Stapel-Download benötigt eine Internetverbindung.");
+    if (!isOnline()) throw new Error("Zum Herunterladen brauchst du Internet.");
     const storage = await requestPersistentWorkspaceStorage();
-    if (!storage.supported) throw new Error("Dieser Browser bietet keinen verlässlichen Offline-Speicher.");
+    if (!storage.supported) throw new Error("Dieser Browser speichert Stapel offline nicht zuverlässig.");
     const previous = await repository.getOfflineDeck(deckId);
     const resetManifest = !previous || previous.state === "available" || previous.state === "outdated";
     let cursor = resetManifest ? "" : previous.manifestCursor;
@@ -362,7 +362,7 @@ export function createWorkspaceHydrationService({
       let verifiedBodyBytes = 0;
       record = { ...record, verifiedCardCount: 0, verifiedMediaCount: 0, downloadedBytes: 0 };
       if (storage.quota != null && storage.usage != null && storage.usage + record.expectedBytes > storage.quota * 0.95) {
-        throw new Error("Für diesen Stapel ist nicht genügend Browserspeicher frei.");
+        throw new Error("Auf diesem Gerät ist nicht genug Platz für den Stapel.");
       }
       for (const batch of chunk(manifest.cards.map((card) => card.id))) {
         await hydrateCards(batch, "downloaded");
@@ -384,11 +384,11 @@ export function createWorkspaceHydrationService({
         });
         record = { ...record, verifiedMediaCount: mediaResult.completed, downloadedBytes: verifiedBodyBytes + mediaResult.downloadedBytes };
       } else if (manifest.media.length > 0) {
-        throw new Error("Der lokale Medienspeicher ist nicht bereit.");
+        throw new Error("Der Download ist unvollständig. Versuche es erneut.");
       }
       const missing = await repository.missingCardBodyIds(manifest.cards.map((card) => card.id));
       if (missing.length > 0 || record.verifiedCardCount !== record.expectedCardCount || record.verifiedMediaCount !== record.expectedMediaCount) {
-        throw new Error("Der Offline-Download konnte nicht vollständig verifiziert werden.");
+        throw new Error("Der Download ist unvollständig. Versuche es erneut.");
       }
       record = { ...record, state: "available", failureMessage: null, updatedAt: new Date().toISOString() };
       await repository.saveOfflineDeck(record);
@@ -459,7 +459,7 @@ export function createWorkspaceHydrationService({
         timeZone,
         dayStartHour,
       );
-      if (!snapshot) throw new Error("Für diese Auswahl ist noch keine vollständige Offline-Statistik gespeichert.");
+      if (!snapshot) throw new Error("Zu dieser Auswahl fehlen offline noch Daten. Verbinde dich mit dem Internet.");
       const { mergeAccountStatisticsSnapshot } = await import("#core/statisticsModel.ts");
       return mergeAccountStatisticsSnapshot(projection, snapshot, repository.outbox.pendingReviewEvents());
     } catch (error) {
@@ -469,7 +469,7 @@ export function createWorkspaceHydrationService({
 
   /** Answers still waiting for sync replace the server's values. */
   const loadExamPlanningData = async (deckIds: string[], signal?: AbortSignal) => {
-    if (!isOnline()) throw new Error("Die Prüfungsplanung braucht eine Verbindung.");
+    if (!isOnline()) throw new Error("Zum Planen brauchst du Internet.");
     if (!deckIds.length) return { cards: [] };
     const { listAccountCardStudyStates } = await import("./cloudRepository.ts");
     const cards = new Map((await listAccountCardStudyStates(client, deckIds, signal)).map((card) => [card.cardId, card]));
@@ -501,14 +501,14 @@ export function createWorkspaceHydrationService({
     const notes = new Map<string, Note>();
     for (const deckId of [...new Set(deckIds)]) {
       const deck = shell.decks.find((candidate) => candidate.id === deckId && !candidate.deletedAt);
-      if (!deck) throw new Error("Ein gewählter Stapel ist nicht mehr verfügbar.");
+      if (!deck) throw new Error("Diesen Stapel gibt es nicht mehr.");
       const cards: Card[] = [];
       for (let page = 0; ; page += 1) {
         const result = await queryCardPage({ deckId, page, pageSize: 50 });
         if (result.limitedToLocalCatalog) throw new Error("Der gewählte Stapel ist noch nicht vollständig verfügbar.");
         const bodies = await hydrateCards(result.items.map((entry) => entry.id));
         for (const body of bodies) {
-          if (!body) throw new Error("Ein Karteninhalt konnte nicht geladen werden.");
+          if (!body) throw new Error("Die Karte konnte nicht geladen werden. Vielleicht wurde sie gelöscht.");
           cards.push(body.card);
           notes.set(body.note.id, body.note);
         }

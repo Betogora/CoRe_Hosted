@@ -60,11 +60,11 @@ interface StudyPreparationContext {
 
 function studyPreparationFailureMessage(error: unknown) {
   if (!isOnline()) {
-    return "Du bist offline, und die fälligen Karten dieses Stapels liegen nicht auf diesem Gerät. Versuche es mit Verbindung erneut oder mache den Stapel vorher mit „Offline verfügbar machen“ verfügbar.";
+    return "Du bist offline und dieser Stapel ist nicht auf dem Gerät. Mit „Offline verfügbar machen“ kannst du ihn nächstes Mal auch ohne Internet lernen.";
   }
   return error instanceof Error && error.message.trim()
     ? error.message
-    : "Die benötigten Karten konnten nicht geladen werden. Prüfe die Verbindung und versuche es erneut.";
+    : "Die Karten konnten nicht geladen werden. Prüfe deine Verbindung.";
 }
 
 function createEmptyStudyStart(deckId: string, queue: StudyPreparation["queue"]): EmptyStudyStart {
@@ -165,7 +165,7 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
 
   async function prepareExamUnit(blockId: string | null, examId?: string): Promise<StudyPreparation> {
     const currentState = store.get().state;
-    if (!currentState) throw new Error("Die Kartenablage ist noch nicht bereit.");
+    if (!currentState) throw new Error("CoRe lädt noch. Versuche es gleich noch einmal.");
     const preferences = getGlobalSchedulerPreferences(currentState.profile);
     const learningTimeZone = getLearningTimeZone(currentState.profile);
     const { exams, capacity } = preferences.examPlanning;
@@ -183,23 +183,23 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
       const tasks = reconcileExamDailyTasks(preferences.examPlanning, currentState.decks, forecast, data.cards, now, learningTimeZone, preferences.dayStartHour);
       ids = getExamSessionTargetIds(tasks, forecast.days[0], todayKey, blockId, examId);
     }
-    if (!ids.length) throw new Error("Für heute ist in der Prüfungsplanung nichts mehr offen.");
+    if (!ids.length) throw new Error("Der Lernplan hat für heute keine offenen Aufgaben.");
     // Offline the unit runs on the target cards already on this device.
     if (!isOnline()) {
       ids = await hydration.listLocalCardIds(ids);
-      if (!ids.length) throw new Error("Die Karten der heutigen Einheit sind erst online verfügbar.");
+      if (!ids.length) throw new Error("Geh online, um die heutigen Karten zu lernen.");
     }
     const bodies = (await hydration.openCards(ids)).filter((body): body is { card: Card; note: Note } => Boolean(body));
     const decks = createExamSessionDecks(currentState.decks, bodies.map(({ card }) => card), exams, todayKey);
     const queue = createDailyReviewQueue(decks, { deckId: EXAM_SESSION_DECK_ID, now, dayStartHour: preferences.dayStartHour, learnAheadMinutes: preferences.learnAheadMinutes, timeZone: learningTimeZone });
-    if (!queue.total) throw new Error("Gerade ist keine Karte der heutigen Einheit fällig.");
+    if (!queue.total) throw new Error("Jetzt ist keine Karte der heutigen Einheit dran.");
     const notes = [...new Map(bodies.map(({ note }) => [note.id, note])).values()];
     return { decks, notes, answeredToday: [], queue, cursorByDeck: {}, hasMoreCards: false, bufferSize: 50, dueForecast: null };
   }
 
   async function prepareHitSession(cardIds: string[], order: HitStudyOrder | "variants"): Promise<StudyPreparation> {
     const currentState = store.get().state;
-    if (!currentState) throw new Error("Die Kartenverwaltung ist noch nicht bereit.");
+    if (!currentState) throw new Error("CoRe lädt noch. Versuche es gleich noch einmal.");
     const preferences = getGlobalSchedulerPreferences(currentState.profile);
     const now = learningNow();
     // Since the list was made, a card may have been answered or have lost its variant.
@@ -211,7 +211,7 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
     const bodies = (await hydration.openCards(ids)).filter((body): body is { card: Card; note: Note } => Boolean(body && (order !== "variants" || asksVariant(body.card))));
     const decks = createHitSessionDecks(currentState.decks, bodies.map(({ card }) => card), order, now);
     const queue = createDailyReviewQueue(decks, { deckId: HIT_SESSION_DECK_ID, now, dayStartHour: preferences.dayStartHour, learnAheadMinutes: preferences.learnAheadMinutes, timeZone: getLearningTimeZone(currentState.profile) });
-    if (!queue.total) throw new Error(ids.length ? "Keine dieser Karten kann gerade gelernt werden." : "Diese Karten sind erst online verfügbar.");
+    if (!queue.total) throw new Error(ids.length ? "Von diesen Karten kannst du gerade keine lernen." : "Für diese Karten brauchst du Internet.");
     variantSessionCardIds = order === "variants" ? cardIds : null;
     const notes = [...new Map(bodies.map(({ note }) => [note.id, note])).values()];
     return { decks, notes, answeredToday: [], queue, cursorByDeck: {}, hasMoreCards: false, bufferSize: 50, dueForecast: null };
@@ -225,7 +225,7 @@ export function createStudyPreparation({ store, repository, hydration, cloud, no
     let preparation: StudyPreparation | null;
     try {
       if (deckId === HIT_SESSION_DECK_ID) {
-        if (!variantSessionCardIds) throw new Error("Diese Auswahl ist nach dem Neuladen nicht mehr da. Starte sie erneut.");
+        if (!variantSessionCardIds) throw new Error("Deine Auswahl ging beim Neuladen verloren. Wähle die Karten noch einmal aus.");
         preparation = await prepareHitSession(variantSessionCardIds, "variants");
       } else preparation = deckId === EXAM_SESSION_DECK_ID ? await prepareExamUnit(null) : await prepareWindow(deckId, now);
     } catch (error) {

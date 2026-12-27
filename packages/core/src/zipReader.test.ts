@@ -106,5 +106,5 @@ test("Genau 65.535 Einträge ohne ZIP64-Endverzeichnis, wie Pythons zipfile sie 
 test("ZIP64: ein markiertes Endverzeichnis ohne ZIP64-Verweis bleibt ein sichtbarer Fehler", async () => {
   const valid = new Uint8Array(await storedZip(FILES, { zip64End: true }).arrayBuffer());
   const withoutLocator = new Uint8Array([...valid.subarray(0, valid.length - 42), ...valid.subarray(valid.length - 22)]);
-  await assert.rejects(readZipArchive(new Blob([withoutLocator])), { message: "Das ZIP64-Endverzeichnis fehlt." });
+  await assert.rejects(readZipArchive(new Blob([withoutLocator])), { message: "Die Anki-Datei ist beschädigt. Exportiere sie in Anki noch einmal. (Das ZIP64-Endverzeichnis fehlt)" });
 });

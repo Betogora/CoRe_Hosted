@@ -131,14 +131,14 @@ test("Normalisierung erhält Sync-Metadaten und KI-Varianten", () => {
 
 test("manuelle Eingaben werden mit deutschen Feldmeldungen geprüft", () => {
   assert.deepEqual(validateManualNoteInput({ kind: "basic", front: "<p><br></p>", back: "" }), {
-    front: "Bitte eine Vorderseite eingeben.",
-    back: "Bitte eine Rückseite eingeben.",
+    front: "Gib eine Vorderseite ein.",
+    back: "Gib eine Rückseite ein.",
   });
-  assert.deepEqual(validateManualNoteInput({ kind: "cloze", front: "Ohne Lücke", back: "" }), { front: "Bitte gültige Lücken wie {{c1::Begriff}} verwenden." });
+  assert.deepEqual(validateManualNoteInput({ kind: "cloze", front: "Ohne Lücke", back: "" }), { front: "Markiere mindestens eine Lücke, zum Beispiel {{c1::Begriff}}." });
   assert.deepEqual(validateManualNoteInput({ kind: "cloze", front: "{{c1::ATP}}", back: "" }), {});
-  assert.deepEqual(validateManualNoteInput({ kind: "single-choice", front: "Frage", back: "", answerOptions: ["A", "a"], correctOptionIndices: [0] }), { options: "Antwortoptionen müssen eindeutig sein." });
+  assert.deepEqual(validateManualNoteInput({ kind: "single-choice", front: "Frage", back: "", answerOptions: ["A", "a"], correctOptionIndices: [0] }), { options: "Zwei Antworten sind gleich." });
   assert.deepEqual(validateManualNoteInput({ kind: "multiple-choice", front: "Frage", back: "", answerOptions: ["A", "B"], correctOptionIndices: [0, 1] }), {}, "every option may be correct");
-  assert.deepEqual(validateManualNoteInput({ kind: "multiple-choice", front: "Frage", back: "", answerOptions: ["A", "B"], correctOptionIndices: [] }), { correctOptions: "Bitte mindestens eine gültige richtige Antwort auswählen." });
+  assert.deepEqual(validateManualNoteInput({ kind: "multiple-choice", front: "Frage", back: "", answerOptions: ["A", "B"], correctOptionIndices: [] }), { correctOptions: "Markiere mindestens eine richtige Antwort." });
 });
 
 test("Editorprüfung meldet leere Pflichtfelder manueller Inhalte und doppelte Optionen", () => {
@@ -146,13 +146,13 @@ test("Editorprüfung meldet leere Pflichtfelder manueller Inhalte und doppelte O
   const value = noteEditorValue(basic.note);
   const empty = validateNoteEditorValue(basic.note, { ...value, fields: { ...value.fields, back: "" } });
   assert.equal(empty.ok, false);
-  assert.deepEqual(empty.errors, { back: "Bitte eine Rückseite eingeben." });
+  assert.deepEqual(empty.errors, { back: "Gib eine Rückseite ein." });
 
   const choice = createNote({ deckId: "deck", content: createManualNoteContent({ kind: "single-choice", front: "Frage", back: "", answerOptions: ["A", "B"], correctOptionIndices: [0] }) });
   const choiceValue = noteEditorValue(choice.note);
   assert.deepEqual(choiceValue.options?.map((option) => [option.text, option.correct]), [["A", true], ["B", false]]);
   const duplicate = validateNoteEditorValue(choice.note, { ...choiceValue, options: choiceValue.options!.map((option) => ({ ...option, text: "B" })) });
-  assert.deepEqual(duplicate.errors, { options: "Antwortoptionen müssen eindeutig sein." });
+  assert.deepEqual(duplicate.errors, { options: "Zwei Antworten sind gleich." });
   const unchanged = validateNoteEditorValue(choice.note, choiceValue);
   assert.equal(unchanged.ok, true);
   assert.deepEqual(unchanged.content, choice.note.content);
@@ -375,24 +375,24 @@ test("Auswahlfragen prüfen Optionen und richtige Antworten mit deutschen Meldun
   const base = { front: "Welche?", back: "" };
 
   assert.deepEqual(validateManualNoteInput({ kind: "single-choice", ...base, answerOptions: ["A", ""], correctOptionIndices: [0] }), {
-    options: "Bitte mindestens zwei nichtleere Antwortoptionen eingeben.",
+    options: "Gib mindestens zwei Antworten ein.",
   });
   assert.deepEqual(validateManualNoteInput({ kind: "single-choice", ...base, answerOptions: ["Ja", "Nein", ""], correctOptionIndices: [0] }), {
-    options: "Bitte leere Antwortoptionen ausfüllen oder entfernen.",
+    options: "Fülle leere Antworten aus oder entferne sie.",
   });
   assert.deepEqual(validateManualNoteInput({ kind: "single-choice", ...base, answerOptions: ["Ja", "ja"], correctOptionIndices: [0, 1] }), {
-    options: "Antwortoptionen müssen eindeutig sein.",
-    correctOptions: "Bitte genau eine gültige richtige Antwort auswählen.",
+    options: "Zwei Antworten sind gleich.",
+    correctOptions: "Markiere genau eine richtige Antwort.",
   });
   assert.deepEqual(validateManualNoteInput({ kind: "multiple-choice", ...base, answerOptions: ["A", "B"], correctOptionIndices: [] }), {
-    correctOptions: "Bitte mindestens eine gültige richtige Antwort auswählen.",
+    correctOptions: "Markiere mindestens eine richtige Antwort.",
   });
   assert.deepEqual(validateManualNoteInput({ kind: "multiple-choice", front: "", back: "", answerOptions: ["A", "B"], correctOptionIndices: [5] }), {
-    front: "Bitte eine Frage eingeben.",
-    correctOptions: "Bitte mindestens eine gültige richtige Antwort auswählen.",
+    front: "Gib eine Frage ein.",
+    correctOptions: "Markiere mindestens eine richtige Antwort.",
   });
-  assert.deepEqual(validateManualNoteInput({ kind: "cloze", front: "", back: "" }), { front: "Bitte einen Cloze-Text eingeben." });
-  assert.deepEqual(validateManualNoteInput({ kind: "cloze", front: "{{c1:: }}", back: "" }), { front: "Bitte gültige Lücken wie {{c1::Begriff}} verwenden." });
+  assert.deepEqual(validateManualNoteInput({ kind: "cloze", front: "", back: "" }), { front: "Der Lückentext ist noch leer." });
+  assert.deepEqual(validateManualNoteInput({ kind: "cloze", front: "{{c1:: }}", back: "" }), { front: "Markiere mindestens eine Lücke, zum Beispiel {{c1::Begriff}}." });
 });
 
 test("die Variantenerzeugung sperrt eine Karte sofort bei „nicht umformulierbar“ und nach drei abgewiesenen Ergebnissen", () => {
@@ -468,7 +468,7 @@ test("Variantentext bearbeiten: eigene Formulierung, nicht leer, nicht doppelt; 
   assert.deepEqual([editedVariant.front, editedVariant.revision, isEditedVariant(editedVariant), isEditedVariant(second)], ["Eigene Frage", first.revision + 1, true, false]);
   assert.notEqual(editedVariant.contentHash, first.contentHash);
   assert.equal(editVariantText(edited, first.id, { front: "Eigene Frage", back: "Antwort" }), edited, "unverändert bleibt dieselbe Karte");
-  assert.throws(() => editVariantText(withVariants, first.id, { front: " ", back: "Antwort" }), /nicht leer/);
+  assert.throws(() => editVariantText(withVariants, first.id, { front: " ", back: "Antwort" }), /braucht eine Frage und eine Antwort/);
   assert.throws(() => editVariantText(withVariants, first.id, { front: "Variante B", back: "Antwort" }), /schon/);
 
   const disabled = deactivateVariant(edited, second.id).variants.find((variant) => variant.id === second.id)!;

@@ -53,7 +53,7 @@ export interface ErratumReport {
 export type ErratumReportResult = { report: ErratumReport } | { error: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const INCOMPLETE = "Das Feedback ist unvollständig und wurde nicht gesendet.";
+const INCOMPLETE = "Angaben fehlen. Ergänze sie und sende erneut.";
 const isCount = (value: number) => Number.isFinite(value) && value >= 0;
 const isSize = (size: Size) => isCount(size.width) && isCount(size.height) && size.width > 0 && size.height > 0;
 

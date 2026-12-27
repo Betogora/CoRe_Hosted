@@ -147,7 +147,7 @@ export function useErratumEntry(client: ErratumModeProps["client"] | null | unde
   const showToast = useToast();
   const show = React.useCallback(() => {
     // Loaded before it renders: a failed download stays a message instead of reaching the app's error boundary.
-    void loadAppFeature("erratum").then(() => setOpen(true), () => showToast("Feedback ließ sich nicht laden. Prüfe deine Verbindung.", { tone: "error" }));
+    void loadAppFeature("erratum").then(() => setOpen(true), () => showToast("Laden fehlgeschlagen. Prüfe deine Verbindung.", { tone: "error" }));
   }, [showToast]);
   React.useEffect(() => {
     if (!client) return undefined;

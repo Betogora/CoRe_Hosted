@@ -100,7 +100,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
     setShowErrors(false); setStep(next); requestAnimationFrame(() => { heading.current?.focus(); heading.current?.scrollIntoView({ block: "start", behavior: "instant" }); }); }
   function toggleDeck(deckId: string, on: boolean) {
     const next = toggleExamDeckSelection(decks, plan, deckId, on), scope = getExamDeckIds(decks, next);
-    if (next.deckIds.length > EXAM_PLANNING_LIMITS.decksPerExam || (next.excludedDeckIds?.length ?? 0) > EXAM_PLANNING_LIMITS.decksPerExam) { setSelectionError("Bitte wähle höchstens 200 Stapel aus."); return; }
+    if (next.deckIds.length > EXAM_PLANNING_LIMITS.decksPerExam || (next.excludedDeckIds?.length ?? 0) > EXAM_PLANNING_LIMITS.decksPerExam) { setSelectionError("Du kannst höchstens 200 Stapel wählen."); return; }
     setSelectionError(""); patch({ ...next, topicOrder: topicOrder.filter((id) => scope.has(id)), completedSummaryDeckIds: plan.completedSummaryDeckIds?.filter((id) => scope.has(id)), ...(plan.topicDates ? { topicDates: plan.topicDates.filter((topic) => scope.has(topic.deckId)) } : {}) });
   }
   return <div className="grid w-full min-w-0 gap-6" data-testid="exam-plan-editor" data-embedded={embedded || undefined}>
@@ -116,19 +116,19 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
       {embedded || step === 0 ? <div className="grid min-w-0 gap-5">
         <div className="grid min-w-0 gap-5 lg:grid-cols-2">
         <div className={FIELD_GROUP}><label htmlFor={`${plan.id}-name`} className="core-field-label">Name</label><div className="flex min-w-0 items-center gap-3"><ColorPicker value={plan.color ?? "#6f7e9e"} ariaLabel="Prüfungsfarbe auswählen" onValueCommit={(color) => patch({ color, colorIndex: undefined })} /><input id={`${plan.id}-name`} autoComplete="off" aria-invalid={showErrors && !plan.name.trim()} aria-describedby={showErrors && !plan.name.trim() ? `${plan.id}-name-error` : undefined} placeholder="Zum Beispiel Anatomie" className="core-field" maxLength={120} value={plan.name} onChange={(event) => patch({ name: event.target.value })} /></div>
-          {showErrors && !plan.name.trim() ? <p id={`${plan.id}-name-error`} role="alert" className="core-field-error">Bitte gib der Prüfung einen Namen.</p> : null}</div>
+          {showErrors && !plan.name.trim() ? <p id={`${plan.id}-name-error`} role="alert" className="core-field-error">Gib der Prüfung einen Namen.</p> : null}</div>
         <div className="grid min-w-0 gap-5 sm:grid-cols-2">
           <div className={FIELD_GROUP}><span className="core-field-label">Prüfungsdatum</span><CoreDatePicker value={plan.examDate} min={shiftExamDay(studyStartDate > today ? studyStartDate : today, 1)} max={shiftExamDay(today, 365)} today={today} ariaLabel="Prüfungsdatum auswählen" onValueChange={(examDate) => { patch({ examDate, ...(plan.topicDates ? { topicDates: plan.topicDates.filter((topic) => topic.date < examDate) } : {}) }); if (capacity.timeBlocks) patchCapacity({ timeBlocks: capacity.timeBlocks.filter((block) => block.examId !== plan.id || block.date < examDate) }); }} className="w-full" /></div>
           <div className={FIELD_GROUP}><span className="core-field-label">Lernstart</span><CoreDatePicker value={studyStartDate} min={minStudyStart} max={shiftExamDay(plan.examDate, -1)} today={today} ariaLabel="Lernstart auswählen" onValueChange={(studyStartDate) => { patch({ studyStartDate }); if (capacity.timeBlocks) patchCapacity({ timeBlocks: capacity.timeBlocks.filter((block) => block.examId !== plan.id || block.date >= studyStartDate) }); }} className="w-full" /></div>
         </div>
         </div>
-        {showErrors && (plan.examDate <= today || plan.examDate > shiftExamDay(today, 365)) ? <p role="alert" className="core-field-error">Wähle einen zukünftigen Termin innerhalb der nächsten 365 Tage.</p> : null}
+        {showErrors && (plan.examDate <= today || plan.examDate > shiftExamDay(today, 365)) ? <p role="alert" className="core-field-error">Wähle einen Termin in den nächsten 12 Monaten.</p> : null}
         <fieldset className="grid min-w-0 gap-3" aria-describedby={`${plan.id}-goal-hint`}>
           <legend className="mb-3 core-field-label">Ziel</legend>
           <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">{EXAM_GOALS.map(({ retention, label }) => <label key={retention} className={`flex min-h-12 min-w-0 cursor-pointer items-center justify-between gap-3 rounded-control border px-4 py-2 core-body text-core-text ${plan.desiredRetention === retention ? "border-core-action bg-core-info-soft" : "border-core-border bg-core-surface"}`}>
             <span className="min-w-0 break-words">{label}</span><CoreRadio name={`${plan.id}-goal`} value={retention} checked={plan.desiredRetention === retention} onCheckedChange={() => patch({ desiredRetention: retention })} />
           </label>)}</div>
-          <p id={`${plan.id}-goal-hint`} className={HINT}>Ein höheres Ziel plant häufigere Wiederholungen ein.</p>
+          <p id={`${plan.id}-goal-hint`} className={HINT}>Je höher das Ziel, desto öfter wiederholst du.</p>
         </fieldset>
       </div> : null}
       {embedded || step === 1 ? <details className="group min-w-0" open={embedded ? (showErrors && !selected.size) || undefined : true}>
@@ -137,7 +137,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
         <div className={FIELD_GROUP} data-testid="exam-deck-selection"><span className="core-field-label">Stapel</span><DeckMultiSelect decks={decks} selected={selected} onToggle={toggleDeck} triggerLabel={selected.size ? `${formatExamCount(selected.size, "Stapel", "Stapel")}, ${formatExamCount(selectedCards, "Karte", "Karten")}` : "Stapel wählen"} />
           {showErrors && !selected.size ? <p role="alert" className="core-field-error">Wähle mindestens einen Stapel.</p> : null}
           {selectionError ? <StatusMessage tone="error">{selectionError}</StatusMessage> : null}</div>
-        <div className="grid min-w-0 gap-2"><label htmlFor={`${plan.id}-buffer`} className="core-field-label">Puffer vor der Prüfung (Tage)</label><div className="flex min-w-0 items-center gap-3"><CoreNumberField id={`${plan.id}-buffer`} className="w-20 shrink-0 sm:w-24" value={plan.bufferDays} min={1} max={365} onChange={(bufferDays) => patch({ bufferDays })} /><p className={`min-w-0 ${HINT}`}>Letzte neue Karten am <span className="whitespace-nowrap">{formatExamDate(getExamLastNewDate(plan))}</span></p></div></div>
+        <div className="grid min-w-0 gap-2"><label htmlFor={`${plan.id}-buffer`} className="core-field-label">Puffer vor der Prüfung (Tage)</label><div className="flex min-w-0 items-center gap-3"><CoreNumberField id={`${plan.id}-buffer`} className="w-20 shrink-0 sm:w-24" value={plan.bufferDays} min={1} max={365} onChange={(bufferDays) => patch({ bufferDays })} /><p className={`min-w-0 ${HINT}`}>Neue Karten bis <span className="whitespace-nowrap">{formatExamDate(getExamLastNewDate(plan))}</span></p></div></div>
         </div>
         <ExamTopicOrder topics={topicOrder.map((id) => ({ id, name: decks.find((deck) => deck.id === id)!.name }))} disabled={saving} onChange={(topicOrder) => patch({ topicOrder })} />
       </div></details> : null}
@@ -161,7 +161,7 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
     </> : null}
     </div>
     </div>
-    <ActionDialog open={discarding} title="Änderungen verwerfen?" description="Deine Änderungen an dieser Prüfung wurden noch nicht gespeichert." cancelLabel="Weiter bearbeiten" confirmLabel="Verwerfen" onCancel={() => setDiscarding(false)} onConfirm={onCancel} />
+    <ActionDialog open={discarding} title="Änderungen verwerfen?" description="Ohne Speichern gehen die Änderungen an der Prüfung verloren." cancelLabel="Weiter bearbeiten" confirmLabel="Verwerfen" onCancel={() => setDiscarding(false)} onConfirm={onCancel} />
   </div>;
 
   function renderPlanningOptions() { return <>
@@ -186,13 +186,13 @@ export function ExamPlanEditor({ embedded = false, onDirtyChange, decks, deckSum
           patch({ studyTime: { ...time, weekdays: time.weekdays.map((selected, i) => i === index ? minutes > 0 : selected), weeklyMinutes: time.weeklyMinutes!.map((value, i) => i === index ? minutes : time.weekdays[i] ? value : 0) } });
         }} /></label>)}</div> : null}
       </div>
-      <p className={HINT}>Konkrete Lernzeiten kannst du später im Kalender der Planerübersicht festlegen.</p>
+      <p className={HINT}>Genaue Uhrzeiten legst du später im Kalender fest.</p>
     </div>
     <div className="grid min-w-0 gap-3">
       <CoreSwitch label="Vor neuen Themen Zusammenfassung lesen" checked={plan.readSummaryBeforeTopics ?? false} onCheckedChange={(readSummaryBeforeTopics) => patch({ readSummaryBeforeTopics })} />
       <div ref={variantsSwitch} className="flex min-w-0 items-center gap-1">
         <CoreSwitch label="Varianten einbeziehen" checked={plan.variants} onCheckedChange={(variants) => patch({ variants })} />
-        <InfoHint label="Varianten einbeziehen">Gilt, wenn du „Heutige Einheit lernen“ startest, und für die Prognose dieses Plans. Ausgeschaltet kommen dort nur Originale. Deine normalen Lernrunden bleiben unverändert.</InfoHint>
+        <InfoHint label="Varianten einbeziehen">Gilt nur, wenn du mit „Heutige Einheit lernen“ lernst. Ausgeschaltet siehst du dort nur Originale. Normales Lernen ändert sich nicht.</InfoHint>
       </div>
       {plan.variants && coreOffDecks.length ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-panel bg-core-subtle p-4" data-testid="exam-core-off">
         <div className="grid min-w-0 gap-0.5">

@@ -60,10 +60,10 @@ export function createWorkspace({ store, repository, cloud, mediaStore, syncEngi
 
   async function resolveSyncConflicts(conflictIds: string[], decision: SyncConflictDecision) {
     const engine = syncEngine();
-    if (!engine) throw new Error("Synchronisierung ist noch nicht bereit.");
+    if (!engine) throw new Error("CoRe kann noch nicht synchronisieren.");
     return engine.resolveConflicts(conflictIds, decision)
       .finally(() => refresh())
-      .catch((error) => failSync(error, "Konfliktentscheidung konnte nicht gespeichert werden."));
+      .catch((error) => failSync(error, "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut."));
   }
 
   const requestSync = () => syncEngine()?.requestSync();
